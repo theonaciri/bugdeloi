@@ -1,0 +1,100 @@
+#### Article 293 A bis|LEGIARTI000006304472
+
+Les personnes morales non assujetties qui ont acquitté la taxe sur la valeur ajoutée lors de l'importation d'un bien peuvent obtenir le remboursement de la taxe si elles expédient ou transportent ce bien vers un autre Etat membre de la Communauté européenne, à condition de justifier que l'acquisition intracommunautaire a été soumise à la taxe sur la valeur ajoutée dans cet Etat.
+
+Interface `RemboursementTVAImportRéexpédition@v1`. Version applicable du 1995-10-27 au 2027-01-01 exclu.
+
+L’appelant indique les conditions remplies, apprécie la preuve de la taxation de l’acquisition dans l’État membre d’arrivée et fournit la taxe acquittée à l’importation. La sortie est le montant dont le remboursement peut être obtenu ; elle est absente quand une condition manque. Les modalités du remboursement ne sont pas traduites.
+
+```catala
+déclaration champ d'application RemboursementTVAImportRéexpédition:
+  entrée date_d_application contenu date
+  entrée personne_morale_non_assujettie contenu booléen
+  entrée tva_d_importation_acquittée contenu booléen
+  entrée expédition_ou_transport_du_même_bien_vers_autre_état_membre contenu booléen
+  entrée appréciation_preuve_tva_acquisition_dans_cet_état contenu booléen
+  entrée tva_d_importation contenu argent
+  résultat remboursement_accessible contenu optionnel de argent
+
+champ d'application RemboursementTVAImportRéexpédition:
+  # LEGIARTI000006304472, début de validité de la version.
+  assertion date_d_application >= |1995-10-27|
+  # LEGIARTI000006304472, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2027-01-01|
+  # Cohérence des entrées, CGI, article 293 A bis : une taxe n'est pas négative.
+  assertion tva_d_importation >= 0 €
+  # CGI, article 293 A bis : remboursement à la personne morale non assujettie qui a acquitté la taxe à
+  # l'importation, expédie le bien vers un autre État membre et justifie la taxation de l'acquisition.
+  définition remboursement_accessible égal à
+    si personne_morale_non_assujettie
+      et tva_d_importation_acquittée
+      et expédition_ou_transport_du_même_bien_vers_autre_état_membre
+      et appréciation_preuve_tva_acquisition_dans_cet_état
+    alors Présent contenu tva_d_importation
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestRemboursementTVAImportRéexpédition:
+  conditions_réunies champ d'application RemboursementTVAImportRéexpédition
+  assujetti champ d'application RemboursementTVAImportRéexpédition
+  non_acquittée champ d'application RemboursementTVAImportRéexpédition
+  sans_expédition champ d'application RemboursementTVAImportRéexpédition
+  sans_preuve champ d'application RemboursementTVAImportRéexpédition
+  dernier_jour champ d'application RemboursementTVAImportRéexpédition
+
+champ d'application TestRemboursementTVAImportRéexpédition:
+  # LEGIARTI000006304472, date de début de la version : le cas s'applique dès le premier jour.
+  définition conditions_réunies.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 820 € de taxe remboursables.
+  définition conditions_réunies.personne_morale_non_assujettie égal à vrai
+  définition conditions_réunies.tva_d_importation_acquittée égal à vrai
+  définition conditions_réunies.expédition_ou_transport_du_même_bien_vers_autre_état_membre égal à vrai
+  définition conditions_réunies.appréciation_preuve_tva_acquisition_dans_cet_état égal à vrai
+  définition conditions_réunies.tva_d_importation égal à 820 €
+  assertion conditions_réunies.remboursement_accessible = Présent contenu 820 €
+  # LEGIARTI000006304472, date de début de la version : le cas s'applique dès le premier jour.
+  définition assujetti.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne qui n'est pas une personne morale non assujettie.
+  définition assujetti.personne_morale_non_assujettie égal à faux
+  définition assujetti.tva_d_importation_acquittée égal à vrai
+  définition assujetti.expédition_ou_transport_du_même_bien_vers_autre_état_membre égal à vrai
+  définition assujetti.appréciation_preuve_tva_acquisition_dans_cet_état égal à vrai
+  définition assujetti.tva_d_importation égal à 820 €
+  assertion assujetti.remboursement_accessible = Absent
+  # LEGIARTI000006304472, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_acquittée.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taxe d'importation non acquittée.
+  définition non_acquittée.personne_morale_non_assujettie égal à vrai
+  définition non_acquittée.tva_d_importation_acquittée égal à faux
+  définition non_acquittée.expédition_ou_transport_du_même_bien_vers_autre_état_membre égal à vrai
+  définition non_acquittée.appréciation_preuve_tva_acquisition_dans_cet_état égal à vrai
+  définition non_acquittée.tva_d_importation égal à 820 €
+  assertion non_acquittée.remboursement_accessible = Absent
+  # LEGIARTI000006304472, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_expédition.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bien non expédié vers un autre État membre.
+  définition sans_expédition.personne_morale_non_assujettie égal à vrai
+  définition sans_expédition.tva_d_importation_acquittée égal à vrai
+  définition sans_expédition.expédition_ou_transport_du_même_bien_vers_autre_état_membre égal à faux
+  définition sans_expédition.appréciation_preuve_tva_acquisition_dans_cet_état égal à vrai
+  définition sans_expédition.tva_d_importation égal à 820 €
+  assertion sans_expédition.remboursement_accessible = Absent
+  # LEGIARTI000006304472, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_preuve.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taxation de l'acquisition non justifiée.
+  définition sans_preuve.personne_morale_non_assujettie égal à vrai
+  définition sans_preuve.tva_d_importation_acquittée égal à vrai
+  définition sans_preuve.expédition_ou_transport_du_même_bien_vers_autre_état_membre égal à vrai
+  définition sans_preuve.appréciation_preuve_tva_acquisition_dans_cet_état égal à faux
+  définition sans_preuve.tva_d_importation égal à 820 €
+  assertion sans_preuve.remboursement_accessible = Absent
+  # LEGIARTI000006304472, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions réunies le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2026-12-31|
+  définition dernier_jour.personne_morale_non_assujettie égal à vrai
+  définition dernier_jour.tva_d_importation_acquittée égal à vrai
+  définition dernier_jour.expédition_ou_transport_du_même_bien_vers_autre_état_membre égal à vrai
+  définition dernier_jour.appréciation_preuve_tva_acquisition_dans_cet_état égal à vrai
+  définition dernier_jour.tva_d_importation égal à 820 €
+  assertion dernier_jour.remboursement_accessible = Présent contenu 820 €
+```
