@@ -1,0 +1,102 @@
+#### Article 248 A|LEGIARTI000006304211
+
+Lorsque des actions de sociétés nationalisées figurent à l'actif d'une entreprise, la plus-value ou la moins-value résultant de l'indemnisation prévue aux articles 4,15,16 et 32 de la loi de nationalisation n° 82-155 du 11 février 1982 n'est pas prise en compte pour la détermination du résultat imposable de l'exercice en cours lors de sa réalisation. Les titres reçus en échange sont inscrits au bilan pour la même valeur comptable que celle des titres ayant ouvert droit à l'indemnisation. Lors de la cession ou du remboursement de tout ou partie des nouveaux titres, d'une part, ceux-ci sont réputés avoir été acquis à la date à laquelle les actions des sociétés nationalisées avaient été acquises par l'entreprise, d'autre part, la plus-value ou la moins-value est déterminée à partir de la valeur que les actions des sociétés nationalisées avaient du point de vue fiscal dans les écritures de l'entreprise.
+
+Interface `IndemnisationActionsNationalisées@v1`. Version applicable à compter du 1982-09-01, sans date de fin connue.
+
+L’appelant apprécie si les actions figuraient à l’actif et si leur indemnisation relève des articles cités de la loi n° 82-155 du 11 février 1982. Il fournit leur valeur comptable, leur date d’acquisition et, le cas échéant, une cession ou un remboursement des nouveaux titres avec la valeur fiscale d’origine attribuée aux seuls titres concernés. Les sorties donnent la neutralisation de l’écart, la valeur d’inscription et les références fiscales à employer ; elles sont vides hors du champ.
+
+```catala
+déclaration énumération IndemnisationActionsNationaliséesNature:
+  -- Cession
+  -- Remboursement
+
+déclaration structure IndemnisationActionsNationaliséesOpération:
+  donnée nature contenu IndemnisationActionsNationaliséesNature
+  donnée valeur_fiscale_d_origine_attribuée contenu argent
+
+déclaration structure IndemnisationActionsNationaliséesRéférences:
+  donnée date_d_acquisition_réputée contenu date
+  donnée valeur_fiscale contenu argent
+
+déclaration champ d'application IndemnisationActionsNationalisées:
+  entrée date_d_application contenu date
+  entrée appréciation_actions_à_l_actif_et_indemnisation_visée contenu booléen
+  entrée valeur_comptable_origine contenu argent
+  entrée date_acquisition_origine contenu date
+  entrée opération_ultérieure contenu optionnel de IndemnisationActionsNationaliséesOpération
+  résultat écart_d_indemnisation_neutralisé contenu booléen
+  résultat valeur_d_inscription contenu optionnel de argent
+  résultat références_fiscales_ultérieures contenu optionnel de IndemnisationActionsNationaliséesRéférences
+
+champ d'application IndemnisationActionsNationalisées:
+  # LEGIARTI000006304211, début de validité de la version.
+  assertion date_d_application >= |1982-09-01|
+  # CGI, article 248 A, première phrase : la plus ou moins-value d'indemnisation n'entre pas dans le
+  # résultat de l'exercice en cours lors de sa réalisation.
+  définition écart_d_indemnisation_neutralisé égal à appréciation_actions_à_l_actif_et_indemnisation_visée
+
+  # CGI, article 248 A, deuxième phrase : titres reçus inscrits pour la même valeur comptable.
+  définition valeur_d_inscription égal à
+    si appréciation_actions_à_l_actif_et_indemnisation_visée
+    alors Présent contenu valeur_comptable_origine
+    sinon Absent
+
+  # CGI, article 248 A, troisième phrase : à la cession ou au remboursement, date d'acquisition et valeur
+  # fiscale des actions des sociétés nationalisées.
+  définition références_fiscales_ultérieures égal à
+    si non appréciation_actions_à_l_actif_et_indemnisation_visée alors Absent
+    sinon
+      selon opération_ultérieure sous forme
+      -- Présent contenu opération :
+        Présent contenu IndemnisationActionsNationaliséesRéférences {
+          -- date_d_acquisition_réputée: date_acquisition_origine
+          -- valeur_fiscale: opération.valeur_fiscale_d_origine_attribuée
+        }
+      -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestIndemnisationActionsNationalisées:
+  échange champ d'application IndemnisationActionsNationalisées
+  cession champ d'application IndemnisationActionsNationalisées
+  remboursement champ d'application IndemnisationActionsNationalisées
+  hors_champ champ d'application IndemnisationActionsNationalisées
+
+champ d'application TestIndemnisationActionsNationalisées:
+  # LEGIARTI000006304211, date de début de la version : le cas s'applique dès le premier jour.
+  définition échange.date_d_application égal à |1982-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titres reçus inscrits pour 50 000 €, sans opération ultérieure.
+  définition échange.appréciation_actions_à_l_actif_et_indemnisation_visée égal à vrai
+  définition échange.valeur_comptable_origine égal à 50 000 €
+  définition échange.date_acquisition_origine égal à |1975-03-01|
+  définition échange.opération_ultérieure égal à Absent
+  assertion échange.écart_d_indemnisation_neutralisé
+  assertion échange.valeur_d_inscription = Présent contenu 50 000 €
+  assertion échange.références_fiscales_ultérieures = Absent
+  # LEGIARTI000006304211, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession.date_d_application égal à |1982-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession partielle : valeur fiscale attribuée de 12 000 € et date de 1975.
+  définition cession.appréciation_actions_à_l_actif_et_indemnisation_visée égal à vrai
+  définition cession.valeur_comptable_origine égal à 50 000 €
+  définition cession.date_acquisition_origine égal à |1975-03-01|
+  définition cession.opération_ultérieure égal à Présent contenu IndemnisationActionsNationaliséesOpération { -- nature: Cession -- valeur_fiscale_d_origine_attribuée: 12 000 € }
+  assertion cession.références_fiscales_ultérieures = Présent contenu IndemnisationActionsNationaliséesRéférences { -- date_d_acquisition_réputée: |1975-03-01| -- valeur_fiscale: 12 000 € }
+  # LEGIARTI000006304211, date de début de la version : le cas s'applique dès le premier jour.
+  définition remboursement.date_d_application égal à |1982-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remboursement : 20 000 € attribués.
+  définition remboursement.appréciation_actions_à_l_actif_et_indemnisation_visée égal à vrai
+  définition remboursement.valeur_comptable_origine égal à 50 000 €
+  définition remboursement.date_acquisition_origine égal à |1975-03-01|
+  définition remboursement.opération_ultérieure égal à Présent contenu IndemnisationActionsNationaliséesOpération { -- nature: Remboursement -- valeur_fiscale_d_origine_attribuée: 20 000 € }
+  assertion remboursement.références_fiscales_ultérieures = Présent contenu IndemnisationActionsNationaliséesRéférences { -- date_d_acquisition_réputée: |1975-03-01| -- valeur_fiscale: 20 000 € }
+  # LEGIARTI000006304211, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_champ.date_d_application égal à |1982-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; indemnisation non visée.
+  définition hors_champ.appréciation_actions_à_l_actif_et_indemnisation_visée égal à faux
+  définition hors_champ.valeur_comptable_origine égal à 50 000 €
+  définition hors_champ.date_acquisition_origine égal à |1975-03-01|
+  définition hors_champ.opération_ultérieure égal à Présent contenu IndemnisationActionsNationaliséesOpération { -- nature: Cession -- valeur_fiscale_d_origine_attribuée: 12 000 € }
+  assertion non hors_champ.écart_d_indemnisation_neutralisé
+  assertion hors_champ.valeur_d_inscription = Absent
+  assertion hors_champ.références_fiscales_ultérieures = Absent
+```

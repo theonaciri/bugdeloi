@@ -1,0 +1,197 @@
+#### Article 260 A|LEGIARTI000006304259
+
+Les collectivités locales, leurs groupements ou leurs établissements publics peuvent, sur leur demande, être assujettis à la taxe sur la valeur ajoutée au titre des opérations relatives aux services suivants : fourniture de l'eau dans les communes de moins de 3 000 habitants ou par les établissements publics de coopération intercommunale dont le champ d'action s'exerce sur un territoire de moins de 3 000 habitants ; assainissement ; abattoirs publics ; marchés d'intérêt national ; enlèvement et traitement des ordures, déchets et résidus lorsque ce service donne lieu au paiement de la redevance pour services rendus prévue par l'article L. 2333-76 du code général des collectivités territoriales. L'option peut être exercée pour chacun des services cités ci-dessus, dans des conditions et pour une durée qui sont fixées par décret en Conseil d'Etat (1). (1) Annexe II, art. 201 quinquies à 201 octies.
+
+Interface `OptionTVAServicesLocaux@v1`. Version applicable du 1996-05-12 au 2027-01-01 exclu.
+
+Un appel examine un service. L’appelant apprécie si la personne est une collectivité locale, un groupement ou un établissement public visé, qualifie le service, fournit la population de la commune ou du territoire pour l’eau, apprécie le paiement de la redevance pour les ordures et liste les services pour lesquels une option est demandée. Les sorties donnent le service ouvrant la faculté et l’option demandée pour lui. Les conditions et la durée fixées par décret ne sont pas traduites.
+
+```catala
+déclaration énumération OptionTVAServicesLocauxService:
+  -- Eau
+  -- Assainissement
+  -- AbattoirsPublics
+  -- MarchésDIntérêtNational
+  -- OrduresEtDéchets
+  -- AutreService
+
+déclaration champ d'application OptionTVAServicesLocaux:
+  entrée date_d_application contenu date
+  entrée appréciation_collectivité_groupement_ou_établissement_visé contenu booléen
+  entrée service contenu OptionTVAServicesLocauxService
+  entrée population_de_commune_ou_territoire contenu optionnel de entier
+  entrée appréciation_redevance_l2333_76 contenu booléen
+  entrée demandes_par_service contenu liste de OptionTVAServicesLocauxService
+  interne service_ouvert contenu booléen
+  résultat services_ouvrant_la_faculté contenu liste de OptionTVAServicesLocauxService
+  résultat options_demandées contenu liste de OptionTVAServicesLocauxService
+
+champ d'application OptionTVAServicesLocaux:
+  # LEGIARTI000006304259, début de validité de la version.
+  assertion date_d_application >= |1996-05-12|
+  # LEGIARTI000006304259, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2027-01-01|
+
+  # CGI, article 260 A, deuxième à sixième alinéas : services ouvrant la faculté pour les collectivités,
+  # groupements et établissements publics visés.
+  définition service_ouvert égal à
+    appréciation_collectivité_groupement_ou_établissement_visé
+    et (selon service sous forme
+        -- Eau :
+          (selon population_de_commune_ou_territoire sous forme
+           # CGI, article 260 A, deuxième alinéa : « moins de 3 000 habitants ».
+           -- Présent contenu habitants : habitants < 3000
+           -- Absent : faux)
+        -- Assainissement : vrai
+        -- AbattoirsPublics : vrai
+        -- MarchésDIntérêtNational : vrai
+        -- OrduresEtDéchets : appréciation_redevance_l2333_76
+        -- AutreService : faux)
+
+  définition services_ouvrant_la_faculté égal à
+    si service_ouvert alors [service] sinon []
+
+  # CGI, article 260 A, premier et septième alinéas : assujettissement sur demande, option exercée service
+  # par service.
+  définition options_demandées égal à
+    liste de demande parmi demandes_par_service tel que
+      service_ouvert et demande = service
+
+#[test]
+déclaration champ d'application TestOptionTVAServicesLocaux:
+  eau_sous_le_seuil champ d'application OptionTVAServicesLocaux
+  eau_au_seuil champ d'application OptionTVAServicesLocaux
+  eau_sans_population champ d'application OptionTVAServicesLocaux
+  assainissement champ d'application OptionTVAServicesLocaux
+  abattoirs champ d'application OptionTVAServicesLocaux
+  marchés champ d'application OptionTVAServicesLocaux
+  ordures_avec_redevance champ d'application OptionTVAServicesLocaux
+  ordures_sans_redevance champ d'application OptionTVAServicesLocaux
+  autre_service champ d'application OptionTVAServicesLocaux
+  autre_personne champ d'application OptionTVAServicesLocaux
+  demande_d_un_autre_service champ d'application OptionTVAServicesLocaux
+  dernier_jour champ d'application OptionTVAServicesLocaux
+
+champ d'application TestOptionTVAServicesLocaux:
+  # LEGIARTI000006304259, date de début de la version : le cas s'applique dès le premier jour.
+  définition eau_sous_le_seuil.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; eau pour 2 999 habitants, option demandée.
+  définition eau_sous_le_seuil.appréciation_collectivité_groupement_ou_établissement_visé égal à vrai
+  définition eau_sous_le_seuil.service égal à Eau
+  définition eau_sous_le_seuil.population_de_commune_ou_territoire égal à Présent contenu 2999
+  définition eau_sous_le_seuil.appréciation_redevance_l2333_76 égal à faux
+  définition eau_sous_le_seuil.demandes_par_service égal à [Eau; Assainissement]
+  assertion nombre de eau_sous_le_seuil.services_ouvrant_la_faculté = 1
+  assertion nombre de eau_sous_le_seuil.options_demandées = 1
+  assertion existe sv parmi eau_sous_le_seuil.options_demandées tel que (sv sous forme Eau)
+  # LEGIARTI000006304259, date de début de la version : le cas s'applique dès le premier jour.
+  définition eau_au_seuil.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; eau pour 3 000 habitants.
+  définition eau_au_seuil.appréciation_collectivité_groupement_ou_établissement_visé égal à vrai
+  définition eau_au_seuil.service égal à Eau
+  définition eau_au_seuil.population_de_commune_ou_territoire égal à Présent contenu 3000
+  définition eau_au_seuil.appréciation_redevance_l2333_76 égal à faux
+  définition eau_au_seuil.demandes_par_service égal à [Eau]
+  assertion nombre de eau_au_seuil.services_ouvrant_la_faculté = 0
+  assertion nombre de eau_au_seuil.options_demandées = 0
+  # LEGIARTI000006304259, date de début de la version : le cas s'applique dès le premier jour.
+  définition eau_sans_population.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; population non fournie.
+  définition eau_sans_population.appréciation_collectivité_groupement_ou_établissement_visé égal à vrai
+  définition eau_sans_population.service égal à Eau
+  définition eau_sans_population.population_de_commune_ou_territoire égal à Absent
+  définition eau_sans_population.appréciation_redevance_l2333_76 égal à faux
+  définition eau_sans_population.demandes_par_service égal à [Eau]
+  assertion nombre de eau_sans_population.services_ouvrant_la_faculté = 0
+  assertion nombre de eau_sans_population.options_demandées = 0
+  # LEGIARTI000006304259, date de début de la version : le cas s'applique dès le premier jour.
+  définition assainissement.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assainissement, sans demande.
+  définition assainissement.appréciation_collectivité_groupement_ou_établissement_visé égal à vrai
+  définition assainissement.service égal à Assainissement
+  définition assainissement.population_de_commune_ou_territoire égal à Absent
+  définition assainissement.appréciation_redevance_l2333_76 égal à faux
+  définition assainissement.demandes_par_service égal à []
+  assertion nombre de assainissement.services_ouvrant_la_faculté = 1
+  assertion nombre de assainissement.options_demandées = 0
+  # LEGIARTI000006304259, date de début de la version : le cas s'applique dès le premier jour.
+  définition abattoirs.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; abattoirs publics, option demandée.
+  définition abattoirs.appréciation_collectivité_groupement_ou_établissement_visé égal à vrai
+  définition abattoirs.service égal à AbattoirsPublics
+  définition abattoirs.population_de_commune_ou_territoire égal à Absent
+  définition abattoirs.appréciation_redevance_l2333_76 égal à faux
+  définition abattoirs.demandes_par_service égal à [AbattoirsPublics]
+  assertion nombre de abattoirs.services_ouvrant_la_faculté = 1
+  assertion nombre de abattoirs.options_demandées = 1
+  # LEGIARTI000006304259, date de début de la version : le cas s'applique dès le premier jour.
+  définition marchés.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; marchés d'intérêt national.
+  définition marchés.appréciation_collectivité_groupement_ou_établissement_visé égal à vrai
+  définition marchés.service égal à MarchésDIntérêtNational
+  définition marchés.population_de_commune_ou_territoire égal à Absent
+  définition marchés.appréciation_redevance_l2333_76 égal à faux
+  définition marchés.demandes_par_service égal à [MarchésDIntérêtNational]
+  assertion nombre de marchés.services_ouvrant_la_faculté = 1
+  assertion nombre de marchés.options_demandées = 1
+  # LEGIARTI000006304259, date de début de la version : le cas s'applique dès le premier jour.
+  définition ordures_avec_redevance.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ordures avec redevance.
+  définition ordures_avec_redevance.appréciation_collectivité_groupement_ou_établissement_visé égal à vrai
+  définition ordures_avec_redevance.service égal à OrduresEtDéchets
+  définition ordures_avec_redevance.population_de_commune_ou_territoire égal à Absent
+  définition ordures_avec_redevance.appréciation_redevance_l2333_76 égal à vrai
+  définition ordures_avec_redevance.demandes_par_service égal à [OrduresEtDéchets]
+  assertion nombre de ordures_avec_redevance.services_ouvrant_la_faculté = 1
+  assertion nombre de ordures_avec_redevance.options_demandées = 1
+  # LEGIARTI000006304259, date de début de la version : le cas s'applique dès le premier jour.
+  définition ordures_sans_redevance.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ordures sans redevance.
+  définition ordures_sans_redevance.appréciation_collectivité_groupement_ou_établissement_visé égal à vrai
+  définition ordures_sans_redevance.service égal à OrduresEtDéchets
+  définition ordures_sans_redevance.population_de_commune_ou_territoire égal à Absent
+  définition ordures_sans_redevance.appréciation_redevance_l2333_76 égal à faux
+  définition ordures_sans_redevance.demandes_par_service égal à [OrduresEtDéchets]
+  assertion nombre de ordures_sans_redevance.services_ouvrant_la_faculté = 0
+  assertion nombre de ordures_sans_redevance.options_demandées = 0
+  # LEGIARTI000006304259, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_service.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; service non cité.
+  définition autre_service.appréciation_collectivité_groupement_ou_établissement_visé égal à vrai
+  définition autre_service.service égal à AutreService
+  définition autre_service.population_de_commune_ou_territoire égal à Absent
+  définition autre_service.appréciation_redevance_l2333_76 égal à vrai
+  définition autre_service.demandes_par_service égal à [AutreService]
+  assertion nombre de autre_service.services_ouvrant_la_faculté = 0
+  assertion nombre de autre_service.options_demandées = 0
+  # LEGIARTI000006304259, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_personne.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne qui n'est pas visée.
+  définition autre_personne.appréciation_collectivité_groupement_ou_établissement_visé égal à faux
+  définition autre_personne.service égal à Assainissement
+  définition autre_personne.population_de_commune_ou_territoire égal à Absent
+  définition autre_personne.appréciation_redevance_l2333_76 égal à faux
+  définition autre_personne.demandes_par_service égal à [Assainissement]
+  assertion nombre de autre_personne.services_ouvrant_la_faculté = 0
+  assertion nombre de autre_personne.options_demandées = 0
+  # LEGIARTI000006304259, date de début de la version : le cas s'applique dès le premier jour.
+  définition demande_d_un_autre_service.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande portant sur un autre service que celui examiné.
+  définition demande_d_un_autre_service.appréciation_collectivité_groupement_ou_établissement_visé égal à vrai
+  définition demande_d_un_autre_service.service égal à Assainissement
+  définition demande_d_un_autre_service.population_de_commune_ou_territoire égal à Absent
+  définition demande_d_un_autre_service.appréciation_redevance_l2333_76 égal à faux
+  définition demande_d_un_autre_service.demandes_par_service égal à [AbattoirsPublics]
+  assertion nombre de demande_d_un_autre_service.services_ouvrant_la_faculté = 1
+  assertion nombre de demande_d_un_autre_service.options_demandées = 0
+  # LEGIARTI000006304259, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assainissement le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2026-12-31|
+  définition dernier_jour.appréciation_collectivité_groupement_ou_établissement_visé égal à vrai
+  définition dernier_jour.service égal à Assainissement
+  définition dernier_jour.population_de_commune_ou_territoire égal à Absent
+  définition dernier_jour.appréciation_redevance_l2333_76 égal à faux
+  définition dernier_jour.demandes_par_service égal à [Assainissement]
+  assertion nombre de dernier_jour.services_ouvrant_la_faculté = 1
+  assertion nombre de dernier_jour.options_demandées = 1
+```
