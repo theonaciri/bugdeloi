@@ -1,0 +1,274 @@
+#### Article 769|LEGIARTI000006305393
+
+Les dettes à la charge du défunt, qui ont été contractées pour l'achat de biens compris dans la succession et exonérés des droits de mutation par décès ou dans l'intérêt de tels biens, sont imputées par priorité sur la valeur desdits biens. Il en est de même des dettes garanties par des biens exonérés des droits de mutation par décès, lorsqu'il est établi que le ou les emprunts ont été contractés par le de cujus ou son conjoint en vue de soustraire tout ou partie de son patrimoine à l'application de ces droits.
+
+Interface `ImputationPrioritaireDettesBiensExonérés769@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant fournit les dettes (montant, charge du défunt, souscripteur de l’emprunt, biens exonérés compris dans la succession qui leur sont liés, lien d’acquisition ou d’intérêt, biens exonérés en garantie et intention de soustraire le patrimoine aux droits) et la valeur de ces biens. La sortie donne, dette par dette, l’état (prioritaire, non prioritaire selon cet article, à qualifier), les biens cibles et le montant imputé, limité à leur valeur. La répartition entre plusieurs biens, le concours de plusieurs dettes sur un même bien et le reliquat ne sont pas traduits.
+
+```catala
+déclaration énumération ImputationPrioritaireDettesBiensExonérés769Souscripteur:
+  -- Défunt
+  -- ConjointDuDéfunt
+  -- AutreSouscripteur
+  -- SouscripteurInconnu
+
+déclaration énumération ImputationPrioritaireDettesBiensExonérés769État:
+  -- Prioritaire
+  -- NonPrioritaireSelon769
+  -- ÀQualifier
+
+déclaration structure ImputationPrioritaireDettesBiensExonérés769Dette:
+  donnée identifiant contenu entier
+  donnée montant contenu argent
+  donnée dette_à_la_charge_du_défunt contenu booléen
+  donnée souscripteur_de_l_emprunt contenu ImputationPrioritaireDettesBiensExonérés769Souscripteur
+  donnée biens_successoraux_exonérés_liés contenu liste de entier
+  donnée appréciation_acquisition_ou_intérêt_du_bien contenu booléen
+  donnée biens_exonérés_en_garantie contenu liste de entier
+  donnée appréciation_intention_de_soustraire_aux_droits contenu booléen
+
+déclaration structure ImputationPrioritaireDettesBiensExonérés769Valeur:
+  donnée identifiant_du_bien contenu entier
+  donnée valeur contenu argent
+
+déclaration structure ImputationPrioritaireDettesBiensExonérés769Imputation:
+  donnée identifiant contenu entier
+  donnée état_de_la_dette contenu ImputationPrioritaireDettesBiensExonérés769État
+  donnée biens_cibles contenu liste de entier
+  donnée montant_imputé contenu optionnel de argent
+
+déclaration champ d'application ImputationPrioritaireDettesBiensExonérés769:
+  entrée date_d_application contenu date
+  entrée dettes contenu liste de ImputationPrioritaireDettesBiensExonérés769Dette
+  entrée valeur_des_biens_liés contenu liste de ImputationPrioritaireDettesBiensExonérés769Valeur
+  interne premier_alinéa contenu booléen
+    dépend de dette contenu ImputationPrioritaireDettesBiensExonérés769Dette
+  interne second_alinéa_possible contenu booléen
+    dépend de dette contenu ImputationPrioritaireDettesBiensExonérés769Dette
+  interne cibles contenu liste de entier
+    dépend de dette contenu ImputationPrioritaireDettesBiensExonérés769Dette
+  résultat imputation_prioritaire_selon_769 contenu liste de ImputationPrioritaireDettesBiensExonérés769Imputation
+
+champ d'application ImputationPrioritaireDettesBiensExonérés769:
+  # LEGIARTI000006305393, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 769 : identifiants uniques.
+  assertion pour tout a parmi dettes on a
+    (nombre de (liste de b parmi dettes tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 769 : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 769 : identifiants uniques.
+  assertion pour tout a parmi valeur_des_biens_liés on a
+    (nombre de (liste de b parmi valeur_des_biens_liés tel que b.identifiant_du_bien = a.identifiant_du_bien))
+    # Cohérence des entrées, CGI, article 769 : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 769 : montants non négatifs et valeur fournie pour chaque bien cité.
+  assertion pour tout v parmi valeur_des_biens_liés on a v.valeur >= 0 €
+  # Cohérence des entrées, CGI, article 769 : montant au moins égal à zéro et biens valorisés.
+  assertion pour tout dette parmi dettes on a
+    dette.montant >= 0 €
+    et (pour tout bien parmi (dette.biens_successoraux_exonérés_liés ++ dette.biens_exonérés_en_garantie) on a
+      existe v parmi valeur_des_biens_liés tel que v.identifiant_du_bien = bien)
+
+  # CGI, article 769, premier alinéa : dette à la charge du défunt contractée pour acheter des biens exonérés ou
+  # dans leur intérêt.
+  définition premier_alinéa de dette égal à
+    dette.dette_à_la_charge_du_défunt
+    et dette.appréciation_acquisition_ou_intérêt_du_bien
+    # CGI, article 769, premier alinéa : au moins un bien lié, soit un nombre supérieur à zéro.
+    et nombre de dette.biens_successoraux_exonérés_liés > 0
+
+  # TODO juridique : le second alinéa ne répète pas « à la charge du défunt » ; cette condition n'y est pas
+  # exigée.
+  # CGI, article 769, second alinéa : dette garantie par des biens exonérés, intention de soustraire établie.
+  définition second_alinéa_possible de dette égal à
+    dette.appréciation_intention_de_soustraire_aux_droits
+    # CGI, article 769, second alinéa : au moins un bien en garantie, soit un nombre supérieur à zéro.
+    et nombre de dette.biens_exonérés_en_garantie > 0
+
+  définition cibles de dette égal à
+    soit du_premier égal à
+      si premier_alinéa de dette alors dette.biens_successoraux_exonérés_liés sinon []
+    dans
+    soit du_second égal à
+      si (second_alinéa_possible de dette)
+        et (selon dette.souscripteur_de_l_emprunt sous forme
+            -- Défunt : vrai
+            -- ConjointDuDéfunt : vrai
+            -- AutreSouscripteur : faux
+            -- SouscripteurInconnu : faux)
+      alors dette.biens_exonérés_en_garantie
+      sinon []
+    dans
+    combine tout bien parmi (du_premier ++ du_second) dans retenus initialement []
+    avec
+      (si existe r parmi retenus tel que r = bien alors retenus sinon retenus ++ [bien])
+
+  # CGI, article 769 : imputation par priorité sur la valeur des biens exonérés.
+  définition imputation_prioritaire_selon_769 égal à
+    transforme chaque dette parmi dettes en
+      soit biens égal à cibles de dette dans
+      ImputationPrioritaireDettesBiensExonérés769Imputation {
+        -- identifiant: dette.identifiant
+        -- état_de_la_dette:
+          # CGI, article 769 : au moins un bien cible, soit un nombre supérieur à zéro.
+          si nombre de biens > 0 alors Prioritaire
+          sinon si (second_alinéa_possible de dette)
+            et (dette.souscripteur_de_l_emprunt sous forme SouscripteurInconnu)
+          alors ÀQualifier
+          sinon NonPrioritaireSelon769
+        -- biens_cibles: biens
+        -- montant_imputé:
+          # CGI, article 769 : sans bien cible (zéro), rien à imputer.
+          si nombre de biens = 0 alors Absent
+          sinon Présent contenu
+            (Argent.min de dette.montant,
+              Argent.somme de (transforme chaque v parmi
+                (liste de candidat parmi valeur_des_biens_liés tel que
+                  existe bien parmi biens tel que bien = candidat.identifiant_du_bien)
+                en v.valeur))
+      }
+
+#[test]
+déclaration champ d'application TestImputationPrioritaireDettesBiensExonérés769:
+  acquisition champ d'application ImputationPrioritaireDettesBiensExonérés769
+  dette_supérieure champ d'application ImputationPrioritaireDettesBiensExonérés769
+  sans_lien champ d'application ImputationPrioritaireDettesBiensExonérés769
+  autre_finalité champ d'application ImputationPrioritaireDettesBiensExonérés769
+  pas_à_charge champ d'application ImputationPrioritaireDettesBiensExonérés769
+  garantie_défunt champ d'application ImputationPrioritaireDettesBiensExonérés769
+  garantie_conjoint champ d'application ImputationPrioritaireDettesBiensExonérés769
+  garantie_autre champ d'application ImputationPrioritaireDettesBiensExonérés769
+  souscripteur_inconnu champ d'application ImputationPrioritaireDettesBiensExonérés769
+  inconnu_sans_intention champ d'application ImputationPrioritaireDettesBiensExonérés769
+  inconnu_sans_garantie champ d'application ImputationPrioritaireDettesBiensExonérés769
+  premier_alinéa_prime champ d'application ImputationPrioritaireDettesBiensExonérés769
+  deux_alinéas champ d'application ImputationPrioritaireDettesBiensExonérés769
+  aucune_dette champ d'application ImputationPrioritaireDettesBiensExonérés769
+
+champ d'application TestImputationPrioritaireDettesBiensExonérés769:
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition acquisition.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dette d'acquisition d'un bien exonéré de 50 000 €.
+  définition acquisition.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 10 000 € -- dette_à_la_charge_du_défunt: vrai -- souscripteur_de_l_emprunt: Défunt -- biens_successoraux_exonérés_liés: [1] -- appréciation_acquisition_ou_intérêt_du_bien: vrai -- biens_exonérés_en_garantie: [] -- appréciation_intention_de_soustraire_aux_droits: faux }]
+  définition acquisition.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de acquisition.imputation_prioritaire_selon_769 = 1
+  assertion existe x parmi acquisition.imputation_prioritaire_selon_769 tel que x.identifiant = 1 et (x.état_de_la_dette sous forme Prioritaire) et nombre de x.biens_cibles = 1 et (existe c parmi x.biens_cibles tel que c = 1) et (selon x.montant_imputé sous forme
+      -- Présent contenu v : v = 10 000 €
+      -- Absent : faux)
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition dette_supérieure.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dette de 10 000 € sur un bien de 3 000 €.
+  définition dette_supérieure.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 10 000 € -- dette_à_la_charge_du_défunt: vrai -- souscripteur_de_l_emprunt: Défunt -- biens_successoraux_exonérés_liés: [2] -- appréciation_acquisition_ou_intérêt_du_bien: vrai -- biens_exonérés_en_garantie: [] -- appréciation_intention_de_soustraire_aux_droits: faux }]
+  définition dette_supérieure.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de dette_supérieure.imputation_prioritaire_selon_769 = 1
+  assertion existe x parmi dette_supérieure.imputation_prioritaire_selon_769 tel que x.identifiant = 1 et (x.état_de_la_dette sous forme Prioritaire) et nombre de x.biens_cibles = 1 et (existe c parmi x.biens_cibles tel que c = 2) et (selon x.montant_imputé sous forme
+      -- Présent contenu v : v = 3 000 €
+      -- Absent : faux)
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_lien.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun bien exonéré lié.
+  définition sans_lien.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 10 000 € -- dette_à_la_charge_du_défunt: vrai -- souscripteur_de_l_emprunt: Défunt -- biens_successoraux_exonérés_liés: [] -- appréciation_acquisition_ou_intérêt_du_bien: vrai -- biens_exonérés_en_garantie: [] -- appréciation_intention_de_soustraire_aux_droits: faux }]
+  définition sans_lien.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de sans_lien.imputation_prioritaire_selon_769 = 1
+  assertion existe x parmi sans_lien.imputation_prioritaire_selon_769 tel que x.identifiant = 1 et (x.état_de_la_dette sous forme NonPrioritaireSelon769) et nombre de x.biens_cibles = 0 et (selon x.montant_imputé sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_finalité.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni acquisition ni intérêt du bien.
+  définition autre_finalité.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 10 000 € -- dette_à_la_charge_du_défunt: vrai -- souscripteur_de_l_emprunt: Défunt -- biens_successoraux_exonérés_liés: [1] -- appréciation_acquisition_ou_intérêt_du_bien: faux -- biens_exonérés_en_garantie: [] -- appréciation_intention_de_soustraire_aux_droits: faux }]
+  définition autre_finalité.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de autre_finalité.imputation_prioritaire_selon_769 = 1
+  assertion existe x parmi autre_finalité.imputation_prioritaire_selon_769 tel que x.identifiant = 1 et (x.état_de_la_dette sous forme NonPrioritaireSelon769) et nombre de x.biens_cibles = 0 et (selon x.montant_imputé sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition pas_à_charge.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dette qui n'est pas à la charge du défunt.
+  définition pas_à_charge.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 10 000 € -- dette_à_la_charge_du_défunt: faux -- souscripteur_de_l_emprunt: Défunt -- biens_successoraux_exonérés_liés: [1] -- appréciation_acquisition_ou_intérêt_du_bien: vrai -- biens_exonérés_en_garantie: [] -- appréciation_intention_de_soustraire_aux_droits: faux }]
+  définition pas_à_charge.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de pas_à_charge.imputation_prioritaire_selon_769 = 1
+  assertion existe x parmi pas_à_charge.imputation_prioritaire_selon_769 tel que x.identifiant = 1 et (x.état_de_la_dette sous forme NonPrioritaireSelon769) et nombre de x.biens_cibles = 0 et (selon x.montant_imputé sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition garantie_défunt.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; emprunt du défunt garanti pour soustraire le patrimoine.
+  définition garantie_défunt.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 10 000 € -- dette_à_la_charge_du_défunt: vrai -- souscripteur_de_l_emprunt: Défunt -- biens_successoraux_exonérés_liés: [] -- appréciation_acquisition_ou_intérêt_du_bien: vrai -- biens_exonérés_en_garantie: [2] -- appréciation_intention_de_soustraire_aux_droits: vrai }]
+  définition garantie_défunt.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de garantie_défunt.imputation_prioritaire_selon_769 = 1
+  assertion existe x parmi garantie_défunt.imputation_prioritaire_selon_769 tel que x.identifiant = 1 et (x.état_de_la_dette sous forme Prioritaire) et nombre de x.biens_cibles = 1 et (existe c parmi x.biens_cibles tel que c = 2) et (selon x.montant_imputé sous forme
+      -- Présent contenu v : v = 3 000 €
+      -- Absent : faux)
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition garantie_conjoint.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; emprunt du conjoint.
+  définition garantie_conjoint.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 10 000 € -- dette_à_la_charge_du_défunt: vrai -- souscripteur_de_l_emprunt: ConjointDuDéfunt -- biens_successoraux_exonérés_liés: [] -- appréciation_acquisition_ou_intérêt_du_bien: vrai -- biens_exonérés_en_garantie: [1] -- appréciation_intention_de_soustraire_aux_droits: vrai }]
+  définition garantie_conjoint.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de garantie_conjoint.imputation_prioritaire_selon_769 = 1
+  assertion existe x parmi garantie_conjoint.imputation_prioritaire_selon_769 tel que x.identifiant = 1 et (x.état_de_la_dette sous forme Prioritaire) et nombre de x.biens_cibles = 1 et (existe c parmi x.biens_cibles tel que c = 1) et (selon x.montant_imputé sous forme
+      -- Présent contenu v : v = 10 000 €
+      -- Absent : faux)
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition garantie_autre.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; emprunt d'un tiers.
+  définition garantie_autre.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 10 000 € -- dette_à_la_charge_du_défunt: vrai -- souscripteur_de_l_emprunt: AutreSouscripteur -- biens_successoraux_exonérés_liés: [] -- appréciation_acquisition_ou_intérêt_du_bien: vrai -- biens_exonérés_en_garantie: [1] -- appréciation_intention_de_soustraire_aux_droits: vrai }]
+  définition garantie_autre.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de garantie_autre.imputation_prioritaire_selon_769 = 1
+  assertion existe x parmi garantie_autre.imputation_prioritaire_selon_769 tel que x.identifiant = 1 et (x.état_de_la_dette sous forme NonPrioritaireSelon769) et nombre de x.biens_cibles = 0 et (selon x.montant_imputé sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition souscripteur_inconnu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; souscripteur inconnu : à qualifier.
+  définition souscripteur_inconnu.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 10 000 € -- dette_à_la_charge_du_défunt: vrai -- souscripteur_de_l_emprunt: SouscripteurInconnu -- biens_successoraux_exonérés_liés: [] -- appréciation_acquisition_ou_intérêt_du_bien: vrai -- biens_exonérés_en_garantie: [1] -- appréciation_intention_de_soustraire_aux_droits: vrai }]
+  définition souscripteur_inconnu.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de souscripteur_inconnu.imputation_prioritaire_selon_769 = 1
+  assertion existe x parmi souscripteur_inconnu.imputation_prioritaire_selon_769 tel que x.identifiant = 1 et (x.état_de_la_dette sous forme ÀQualifier) et nombre de x.biens_cibles = 0 et (selon x.montant_imputé sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition inconnu_sans_intention.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; souscripteur inconnu mais intention non établie.
+  définition inconnu_sans_intention.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 10 000 € -- dette_à_la_charge_du_défunt: vrai -- souscripteur_de_l_emprunt: SouscripteurInconnu -- biens_successoraux_exonérés_liés: [] -- appréciation_acquisition_ou_intérêt_du_bien: vrai -- biens_exonérés_en_garantie: [1] -- appréciation_intention_de_soustraire_aux_droits: faux }]
+  définition inconnu_sans_intention.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de inconnu_sans_intention.imputation_prioritaire_selon_769 = 1
+  assertion existe x parmi inconnu_sans_intention.imputation_prioritaire_selon_769 tel que x.identifiant = 1 et (x.état_de_la_dette sous forme NonPrioritaireSelon769) et nombre de x.biens_cibles = 0 et (selon x.montant_imputé sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition inconnu_sans_garantie.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; souscripteur inconnu sans bien en garantie.
+  définition inconnu_sans_garantie.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 10 000 € -- dette_à_la_charge_du_défunt: vrai -- souscripteur_de_l_emprunt: SouscripteurInconnu -- biens_successoraux_exonérés_liés: [] -- appréciation_acquisition_ou_intérêt_du_bien: vrai -- biens_exonérés_en_garantie: [] -- appréciation_intention_de_soustraire_aux_droits: vrai }]
+  définition inconnu_sans_garantie.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de inconnu_sans_garantie.imputation_prioritaire_selon_769 = 1
+  assertion existe x parmi inconnu_sans_garantie.imputation_prioritaire_selon_769 tel que x.identifiant = 1 et (x.état_de_la_dette sous forme NonPrioritaireSelon769) et nombre de x.biens_cibles = 0 et (selon x.montant_imputé sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition premier_alinéa_prime.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier alinéa rempli malgré un souscripteur inconnu.
+  définition premier_alinéa_prime.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 10 000 € -- dette_à_la_charge_du_défunt: vrai -- souscripteur_de_l_emprunt: SouscripteurInconnu -- biens_successoraux_exonérés_liés: [1] -- appréciation_acquisition_ou_intérêt_du_bien: vrai -- biens_exonérés_en_garantie: [2] -- appréciation_intention_de_soustraire_aux_droits: vrai }]
+  définition premier_alinéa_prime.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de premier_alinéa_prime.imputation_prioritaire_selon_769 = 1
+  assertion existe x parmi premier_alinéa_prime.imputation_prioritaire_selon_769 tel que x.identifiant = 1 et (x.état_de_la_dette sous forme Prioritaire) et nombre de x.biens_cibles = 1 et (existe c parmi x.biens_cibles tel que c = 1) et (selon x.montant_imputé sous forme
+      -- Présent contenu v : v = 10 000 €
+      -- Absent : faux)
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_alinéas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux alinéas : biens réunis sans doublon.
+  définition deux_alinéas.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 60 000 € -- dette_à_la_charge_du_défunt: vrai -- souscripteur_de_l_emprunt: Défunt -- biens_successoraux_exonérés_liés: [1] -- appréciation_acquisition_ou_intérêt_du_bien: vrai -- biens_exonérés_en_garantie: [1; 2] -- appréciation_intention_de_soustraire_aux_droits: vrai }]
+  définition deux_alinéas.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de deux_alinéas.imputation_prioritaire_selon_769 = 1
+  assertion existe x parmi deux_alinéas.imputation_prioritaire_selon_769 tel que x.identifiant = 1 et (x.état_de_la_dette sous forme Prioritaire) et nombre de x.biens_cibles = 2 et (existe c parmi x.biens_cibles tel que c = 1) et (existe c parmi x.biens_cibles tel que c = 2) et (selon x.montant_imputé sous forme
+      -- Présent contenu v : v = 53 000 €
+      -- Absent : faux)
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucune_dette.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune dette.
+  définition aucune_dette.dettes égal à []
+  définition aucune_dette.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion nombre de aucune_dette.imputation_prioritaire_selon_769 = 0
+```

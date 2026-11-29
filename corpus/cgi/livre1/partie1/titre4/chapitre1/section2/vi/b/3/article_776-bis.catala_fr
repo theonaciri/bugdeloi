@@ -1,0 +1,248 @@
+#### Article 776 bis|LEGIARTI000006305409
+
+I. – Les dettes qui ont été contractées par le donateur pour l'acquisition ou dans l'intérêt des biens objets de la donation, qui sont mises à la charge du donataire dans l'acte de donation, et dont la prise en charge par le donataire est notifiée au créancier, sont déduites pour la liquidation des droits de mutation à titre gratuit, lorsque la donation porte sur :
+
+a. La totalité ou une quote-part indivise des biens meubles et immeubles corporels et incorporels affectés à l'exploitation d'une entreprise individuelle ayant une activité industrielle, commerciale, artisanale, agricole ou libérale, sous réserve que la dette n'ait pas été contractée par le donateur auprès soit du donataire ou du conjoint de ce dernier, soit de son conjoint ou de ses ascendants, soit de ses frères, soeurs ou descendants, soit de ses ascendants ou de leurs frères et soeurs ;
+
+b. Des biens autres que ceux mentionnés au a, sous réserve que la dette soit contractée auprès d'une personne mentionnée au titre Ier du livre V du code monétaire et financier.
+
+II. – Le bénéfice de la déduction mentionnée au I est subordonné à la condition que le donataire démontre qu'il a supporté le paiement effectif des dettes mises à sa charge, sans que cette démonstration puisse être requise par l'administration au-delà de la troisième année suivant celle de leur échéance telle qu'elle est mentionnée dans l'acte de donation.
+
+Interface `DettesDonationsPrisesEnCharge776Bis@v1`. Version applicable à compter du 2005-01-01, sans date de fin connue.
+
+L’appelant fournit les dettes avec les conditions du I (souscription par le donateur, lien avec les biens donnés, charge dans l’acte, notification, qualité du créancier), l’année d’échéance inscrite dans l’acte et l’appréciation du paiement, qualifie le bien donné (entreprise individuelle du a ou autres biens) et, le cas échéant, l’année de la demande de preuve. Les sorties donnent l’état de chaque dette et la dernière année où la preuve peut être demandée, avec le signalement d’une demande plus tardive. L’appréciation des liens, du créancier et du paiement, et la liquidation, ne sont pas traduites.
+
+```catala
+déclaration énumération DettesDonationsPrisesEnCharge776BisBien:
+  -- EntrepriseIndividuelle
+  -- AutresBiens
+
+déclaration énumération DettesDonationsPrisesEnCharge776BisPaiement:
+  -- PaiementÉtabli
+  -- ConditionDePaiementNonSatisfaite
+  -- PaiementÀQualifier
+
+déclaration structure DettesDonationsPrisesEnCharge776BisDette:
+  donnée identifiant contenu entier
+  donnée montant contenu argent
+  donnée contractée_par_le_donateur contenu booléen
+  donnée appréciation_financement_acquisition_ou_intérêt_du_bien_donné contenu booléen
+  donnée prise_en_charge_dans_l_acte contenu booléen
+  donnée notification_du_créancier contenu booléen
+  donnée appréciation_créancier_dans_les_liens_exclus_du_a contenu booléen
+  donnée appréciation_créancier_visé_par_cmf contenu booléen
+  donnée année_d_échéance_inscrite_dans_l_acte contenu entier
+  donnée appréciation_paiement_effectif_supporté_et_démontré contenu DettesDonationsPrisesEnCharge776BisPaiement
+
+déclaration énumération DettesDonationsPrisesEnCharge776BisÉtat:
+  -- Admise
+  -- ConditionsManquantes
+  -- PaiementÀÉtablir
+
+déclaration structure DettesDonationsPrisesEnCharge776BisAdmission:
+  donnée identifiant contenu entier
+  donnée état_d_admission contenu DettesDonationsPrisesEnCharge776BisÉtat
+
+déclaration structure DettesDonationsPrisesEnCharge776BisLimite:
+  donnée identifiant contenu entier
+  donnée année_limite contenu entier
+  donnée demande_au_delà_de_la_limite contenu optionnel de booléen
+
+déclaration champ d'application DettesDonationsPrisesEnCharge776Bis:
+  entrée date_d_application contenu date
+  entrée dettes contenu liste de DettesDonationsPrisesEnCharge776BisDette
+  entrée bien_donné contenu DettesDonationsPrisesEnCharge776BisBien
+  entrée année_de_demande_de_preuve contenu optionnel de entier
+  interne conditions_du_i contenu booléen
+    dépend de dette contenu DettesDonationsPrisesEnCharge776BisDette
+  résultat dette_admise_selon_776_bis contenu liste de DettesDonationsPrisesEnCharge776BisAdmission
+  résultat limite_annuelle_de_demande_de_preuve contenu liste de DettesDonationsPrisesEnCharge776BisLimite
+
+champ d'application DettesDonationsPrisesEnCharge776Bis:
+  # LEGIARTI000006305409, début de validité de la version.
+  assertion date_d_application >= |2005-01-01|
+  # Cohérence des entrées, CGI, article 776 bis : identifiants uniques.
+  assertion pour tout a parmi dettes on a
+    (nombre de (liste de b parmi dettes tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 776 bis : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 776 bis : un montant de dette n'est pas négatif.
+  assertion pour tout dette parmi dettes on a dette.montant >= 0 €
+
+  # CGI, article 776 bis, I, a et b : dette contractée par le donateur pour les biens donnés, mise à la charge du
+  # donataire et notifiée ; créancier hors des liens du a, ou visé par le code monétaire et financier (b).
+  définition conditions_du_i de dette égal à
+    dette.contractée_par_le_donateur
+    et dette.appréciation_financement_acquisition_ou_intérêt_du_bien_donné
+    et dette.prise_en_charge_dans_l_acte
+    et dette.notification_du_créancier
+    et (selon bien_donné sous forme
+        -- EntrepriseIndividuelle : non dette.appréciation_créancier_dans_les_liens_exclus_du_a
+        -- AutresBiens : dette.appréciation_créancier_visé_par_cmf)
+
+  # CGI, article 776 bis, II : déduction subordonnée à la démonstration du paiement effectif.
+  définition dette_admise_selon_776_bis égal à
+    transforme chaque dette parmi dettes en
+      DettesDonationsPrisesEnCharge776BisAdmission {
+        -- identifiant: dette.identifiant
+        -- état_d_admission:
+          si non (conditions_du_i de dette) alors ConditionsManquantes
+          sinon
+            selon dette.appréciation_paiement_effectif_supporté_et_démontré sous forme
+            -- PaiementÉtabli : Admise
+            -- ConditionDePaiementNonSatisfaite : ConditionsManquantes
+            -- PaiementÀQualifier : PaiementÀÉtablir
+      }
+
+  # TODO juridique : une demande tardive ne vaut pas preuve du paiement ; elle est signalée sans modifier l'état.
+  # CGI, article 776 bis, II : preuve non requise au-delà de la troisième année suivant celle de l'échéance.
+  définition limite_annuelle_de_demande_de_preuve égal à
+    transforme chaque dette parmi dettes en
+      # CGI, article 776 bis, II : troisième année suivante.
+      soit limite égal à dette.année_d_échéance_inscrite_dans_l_acte + 3 dans
+      DettesDonationsPrisesEnCharge776BisLimite {
+        -- identifiant: dette.identifiant
+        -- année_limite: limite
+        -- demande_au_delà_de_la_limite:
+          selon année_de_demande_de_preuve sous forme
+          -- Présent contenu année : Présent contenu (année > limite)
+          -- Absent : Absent
+      }
+
+#[test]
+déclaration champ d'application TestDettesDonationsPrisesEnCharge776Bis:
+  entreprise champ d'application DettesDonationsPrisesEnCharge776Bis
+  lien_exclu champ d'application DettesDonationsPrisesEnCharge776Bis
+  autres_biens_banque champ d'application DettesDonationsPrisesEnCharge776Bis
+  autres_biens_particulier champ d'application DettesDonationsPrisesEnCharge776Bis
+  non_contractée champ d'application DettesDonationsPrisesEnCharge776Bis
+  sans_lien_avec_le_bien champ d'application DettesDonationsPrisesEnCharge776Bis
+  hors_acte champ d'application DettesDonationsPrisesEnCharge776Bis
+  non_notifiée champ d'application DettesDonationsPrisesEnCharge776Bis
+  paiement_non_satisfait champ d'application DettesDonationsPrisesEnCharge776Bis
+  paiement_à_qualifier champ d'application DettesDonationsPrisesEnCharge776Bis
+  demande_dans_la_limite champ d'application DettesDonationsPrisesEnCharge776Bis
+  demande_tardive champ d'application DettesDonationsPrisesEnCharge776Bis
+
+champ d'application TestDettesDonationsPrisesEnCharge776Bis:
+  # LEGIARTI000006305409, date de début de la version : le cas s'applique dès le premier jour.
+  définition entreprise.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dette d'entreprise, paiement établi.
+  définition entreprise.dettes égal à [DettesDonationsPrisesEnCharge776BisDette { -- identifiant: 1 -- montant: 10 000 € -- contractée_par_le_donateur: vrai -- appréciation_financement_acquisition_ou_intérêt_du_bien_donné: vrai -- prise_en_charge_dans_l_acte: vrai -- notification_du_créancier: vrai -- appréciation_créancier_dans_les_liens_exclus_du_a: faux -- appréciation_créancier_visé_par_cmf: faux -- année_d_échéance_inscrite_dans_l_acte: 2020 -- appréciation_paiement_effectif_supporté_et_démontré: PaiementÉtabli }]
+  définition entreprise.bien_donné égal à EntrepriseIndividuelle
+  définition entreprise.année_de_demande_de_preuve égal à Absent
+  assertion existe x parmi entreprise.dette_admise_selon_776_bis tel que x.identifiant = 1 et (x.état_d_admission sous forme Admise)
+  assertion existe x parmi entreprise.limite_annuelle_de_demande_de_preuve tel que x.identifiant = 1 et x.année_limite = 2023 et (selon x.demande_au_delà_de_la_limite sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305409, date de début de la version : le cas s'applique dès le premier jour.
+  définition lien_exclu.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; créancier dans les liens du a.
+  définition lien_exclu.dettes égal à [DettesDonationsPrisesEnCharge776BisDette { -- identifiant: 1 -- montant: 10 000 € -- contractée_par_le_donateur: vrai -- appréciation_financement_acquisition_ou_intérêt_du_bien_donné: vrai -- prise_en_charge_dans_l_acte: vrai -- notification_du_créancier: vrai -- appréciation_créancier_dans_les_liens_exclus_du_a: vrai -- appréciation_créancier_visé_par_cmf: faux -- année_d_échéance_inscrite_dans_l_acte: 2020 -- appréciation_paiement_effectif_supporté_et_démontré: PaiementÉtabli }]
+  définition lien_exclu.bien_donné égal à EntrepriseIndividuelle
+  définition lien_exclu.année_de_demande_de_preuve égal à Absent
+  assertion existe x parmi lien_exclu.dette_admise_selon_776_bis tel que x.identifiant = 1 et (x.état_d_admission sous forme ConditionsManquantes)
+  assertion existe x parmi lien_exclu.limite_annuelle_de_demande_de_preuve tel que x.identifiant = 1 et x.année_limite = 2023 et (selon x.demande_au_delà_de_la_limite sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305409, date de début de la version : le cas s'applique dès le premier jour.
+  définition autres_biens_banque.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autres biens, créancier du code monétaire et financier.
+  définition autres_biens_banque.dettes égal à [DettesDonationsPrisesEnCharge776BisDette { -- identifiant: 1 -- montant: 10 000 € -- contractée_par_le_donateur: vrai -- appréciation_financement_acquisition_ou_intérêt_du_bien_donné: vrai -- prise_en_charge_dans_l_acte: vrai -- notification_du_créancier: vrai -- appréciation_créancier_dans_les_liens_exclus_du_a: vrai -- appréciation_créancier_visé_par_cmf: vrai -- année_d_échéance_inscrite_dans_l_acte: 2020 -- appréciation_paiement_effectif_supporté_et_démontré: PaiementÉtabli }]
+  définition autres_biens_banque.bien_donné égal à AutresBiens
+  définition autres_biens_banque.année_de_demande_de_preuve égal à Absent
+  assertion existe x parmi autres_biens_banque.dette_admise_selon_776_bis tel que x.identifiant = 1 et (x.état_d_admission sous forme Admise)
+  assertion existe x parmi autres_biens_banque.limite_annuelle_de_demande_de_preuve tel que x.identifiant = 1 et x.année_limite = 2023 et (selon x.demande_au_delà_de_la_limite sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305409, date de début de la version : le cas s'applique dès le premier jour.
+  définition autres_biens_particulier.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autres biens, autre créancier.
+  définition autres_biens_particulier.dettes égal à [DettesDonationsPrisesEnCharge776BisDette { -- identifiant: 1 -- montant: 10 000 € -- contractée_par_le_donateur: vrai -- appréciation_financement_acquisition_ou_intérêt_du_bien_donné: vrai -- prise_en_charge_dans_l_acte: vrai -- notification_du_créancier: vrai -- appréciation_créancier_dans_les_liens_exclus_du_a: faux -- appréciation_créancier_visé_par_cmf: faux -- année_d_échéance_inscrite_dans_l_acte: 2020 -- appréciation_paiement_effectif_supporté_et_démontré: PaiementÉtabli }]
+  définition autres_biens_particulier.bien_donné égal à AutresBiens
+  définition autres_biens_particulier.année_de_demande_de_preuve égal à Absent
+  assertion existe x parmi autres_biens_particulier.dette_admise_selon_776_bis tel que x.identifiant = 1 et (x.état_d_admission sous forme ConditionsManquantes)
+  assertion existe x parmi autres_biens_particulier.limite_annuelle_de_demande_de_preuve tel que x.identifiant = 1 et x.année_limite = 2023 et (selon x.demande_au_delà_de_la_limite sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305409, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_contractée.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dette non contractée par le donateur.
+  définition non_contractée.dettes égal à [DettesDonationsPrisesEnCharge776BisDette { -- identifiant: 1 -- montant: 10 000 € -- contractée_par_le_donateur: faux -- appréciation_financement_acquisition_ou_intérêt_du_bien_donné: vrai -- prise_en_charge_dans_l_acte: vrai -- notification_du_créancier: vrai -- appréciation_créancier_dans_les_liens_exclus_du_a: faux -- appréciation_créancier_visé_par_cmf: faux -- année_d_échéance_inscrite_dans_l_acte: 2020 -- appréciation_paiement_effectif_supporté_et_démontré: PaiementÉtabli }]
+  définition non_contractée.bien_donné égal à EntrepriseIndividuelle
+  définition non_contractée.année_de_demande_de_preuve égal à Absent
+  assertion existe x parmi non_contractée.dette_admise_selon_776_bis tel que x.identifiant = 1 et (x.état_d_admission sous forme ConditionsManquantes)
+  assertion existe x parmi non_contractée.limite_annuelle_de_demande_de_preuve tel que x.identifiant = 1 et x.année_limite = 2023 et (selon x.demande_au_delà_de_la_limite sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305409, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_lien_avec_le_bien.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dette sans lien avec les biens donnés.
+  définition sans_lien_avec_le_bien.dettes égal à [DettesDonationsPrisesEnCharge776BisDette { -- identifiant: 1 -- montant: 10 000 € -- contractée_par_le_donateur: vrai -- appréciation_financement_acquisition_ou_intérêt_du_bien_donné: faux -- prise_en_charge_dans_l_acte: vrai -- notification_du_créancier: vrai -- appréciation_créancier_dans_les_liens_exclus_du_a: faux -- appréciation_créancier_visé_par_cmf: faux -- année_d_échéance_inscrite_dans_l_acte: 2020 -- appréciation_paiement_effectif_supporté_et_démontré: PaiementÉtabli }]
+  définition sans_lien_avec_le_bien.bien_donné égal à EntrepriseIndividuelle
+  définition sans_lien_avec_le_bien.année_de_demande_de_preuve égal à Absent
+  assertion existe x parmi sans_lien_avec_le_bien.dette_admise_selon_776_bis tel que x.identifiant = 1 et (x.état_d_admission sous forme ConditionsManquantes)
+  assertion existe x parmi sans_lien_avec_le_bien.limite_annuelle_de_demande_de_preuve tel que x.identifiant = 1 et x.année_limite = 2023 et (selon x.demande_au_delà_de_la_limite sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305409, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_acte.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; charge absente de l'acte.
+  définition hors_acte.dettes égal à [DettesDonationsPrisesEnCharge776BisDette { -- identifiant: 1 -- montant: 10 000 € -- contractée_par_le_donateur: vrai -- appréciation_financement_acquisition_ou_intérêt_du_bien_donné: vrai -- prise_en_charge_dans_l_acte: faux -- notification_du_créancier: vrai -- appréciation_créancier_dans_les_liens_exclus_du_a: faux -- appréciation_créancier_visé_par_cmf: faux -- année_d_échéance_inscrite_dans_l_acte: 2020 -- appréciation_paiement_effectif_supporté_et_démontré: PaiementÉtabli }]
+  définition hors_acte.bien_donné égal à EntrepriseIndividuelle
+  définition hors_acte.année_de_demande_de_preuve égal à Absent
+  assertion existe x parmi hors_acte.dette_admise_selon_776_bis tel que x.identifiant = 1 et (x.état_d_admission sous forme ConditionsManquantes)
+  assertion existe x parmi hors_acte.limite_annuelle_de_demande_de_preuve tel que x.identifiant = 1 et x.année_limite = 2023 et (selon x.demande_au_delà_de_la_limite sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305409, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_notifiée.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; créancier non notifié.
+  définition non_notifiée.dettes égal à [DettesDonationsPrisesEnCharge776BisDette { -- identifiant: 1 -- montant: 10 000 € -- contractée_par_le_donateur: vrai -- appréciation_financement_acquisition_ou_intérêt_du_bien_donné: vrai -- prise_en_charge_dans_l_acte: vrai -- notification_du_créancier: faux -- appréciation_créancier_dans_les_liens_exclus_du_a: faux -- appréciation_créancier_visé_par_cmf: faux -- année_d_échéance_inscrite_dans_l_acte: 2020 -- appréciation_paiement_effectif_supporté_et_démontré: PaiementÉtabli }]
+  définition non_notifiée.bien_donné égal à EntrepriseIndividuelle
+  définition non_notifiée.année_de_demande_de_preuve égal à Absent
+  assertion existe x parmi non_notifiée.dette_admise_selon_776_bis tel que x.identifiant = 1 et (x.état_d_admission sous forme ConditionsManquantes)
+  assertion existe x parmi non_notifiée.limite_annuelle_de_demande_de_preuve tel que x.identifiant = 1 et x.année_limite = 2023 et (selon x.demande_au_delà_de_la_limite sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305409, date de début de la version : le cas s'applique dès le premier jour.
+  définition paiement_non_satisfait.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; paiement effectif non démontré.
+  définition paiement_non_satisfait.dettes égal à [DettesDonationsPrisesEnCharge776BisDette { -- identifiant: 1 -- montant: 10 000 € -- contractée_par_le_donateur: vrai -- appréciation_financement_acquisition_ou_intérêt_du_bien_donné: vrai -- prise_en_charge_dans_l_acte: vrai -- notification_du_créancier: vrai -- appréciation_créancier_dans_les_liens_exclus_du_a: faux -- appréciation_créancier_visé_par_cmf: faux -- année_d_échéance_inscrite_dans_l_acte: 2020 -- appréciation_paiement_effectif_supporté_et_démontré: ConditionDePaiementNonSatisfaite }]
+  définition paiement_non_satisfait.bien_donné égal à EntrepriseIndividuelle
+  définition paiement_non_satisfait.année_de_demande_de_preuve égal à Absent
+  assertion existe x parmi paiement_non_satisfait.dette_admise_selon_776_bis tel que x.identifiant = 1 et (x.état_d_admission sous forme ConditionsManquantes)
+  assertion existe x parmi paiement_non_satisfait.limite_annuelle_de_demande_de_preuve tel que x.identifiant = 1 et x.année_limite = 2023 et (selon x.demande_au_delà_de_la_limite sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305409, date de début de la version : le cas s'applique dès le premier jour.
+  définition paiement_à_qualifier.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; paiement par un assureur, à qualifier.
+  définition paiement_à_qualifier.dettes égal à [DettesDonationsPrisesEnCharge776BisDette { -- identifiant: 1 -- montant: 10 000 € -- contractée_par_le_donateur: vrai -- appréciation_financement_acquisition_ou_intérêt_du_bien_donné: vrai -- prise_en_charge_dans_l_acte: vrai -- notification_du_créancier: vrai -- appréciation_créancier_dans_les_liens_exclus_du_a: faux -- appréciation_créancier_visé_par_cmf: faux -- année_d_échéance_inscrite_dans_l_acte: 2020 -- appréciation_paiement_effectif_supporté_et_démontré: PaiementÀQualifier }]
+  définition paiement_à_qualifier.bien_donné égal à EntrepriseIndividuelle
+  définition paiement_à_qualifier.année_de_demande_de_preuve égal à Absent
+  assertion existe x parmi paiement_à_qualifier.dette_admise_selon_776_bis tel que x.identifiant = 1 et (x.état_d_admission sous forme PaiementÀÉtablir)
+  assertion existe x parmi paiement_à_qualifier.limite_annuelle_de_demande_de_preuve tel que x.identifiant = 1 et x.année_limite = 2023 et (selon x.demande_au_delà_de_la_limite sous forme
+      -- Présent contenu v : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305409, date de début de la version : le cas s'applique dès le premier jour.
+  définition demande_dans_la_limite.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande en 2023.
+  définition demande_dans_la_limite.dettes égal à [DettesDonationsPrisesEnCharge776BisDette { -- identifiant: 1 -- montant: 10 000 € -- contractée_par_le_donateur: vrai -- appréciation_financement_acquisition_ou_intérêt_du_bien_donné: vrai -- prise_en_charge_dans_l_acte: vrai -- notification_du_créancier: vrai -- appréciation_créancier_dans_les_liens_exclus_du_a: faux -- appréciation_créancier_visé_par_cmf: faux -- année_d_échéance_inscrite_dans_l_acte: 2020 -- appréciation_paiement_effectif_supporté_et_démontré: PaiementÀQualifier }]
+  définition demande_dans_la_limite.bien_donné égal à EntrepriseIndividuelle
+  définition demande_dans_la_limite.année_de_demande_de_preuve égal à Présent contenu 2023
+  assertion existe x parmi demande_dans_la_limite.dette_admise_selon_776_bis tel que x.identifiant = 1 et (x.état_d_admission sous forme PaiementÀÉtablir)
+  assertion existe x parmi demande_dans_la_limite.limite_annuelle_de_demande_de_preuve tel que x.identifiant = 1 et x.année_limite = 2023 et (selon x.demande_au_delà_de_la_limite sous forme
+      -- Présent contenu v : non v
+      -- Absent : faux)
+  # LEGIARTI000006305409, date de début de la version : le cas s'applique dès le premier jour.
+  définition demande_tardive.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande en 2024 : au-delà de la limite, sans valoir paiement.
+  définition demande_tardive.dettes égal à [DettesDonationsPrisesEnCharge776BisDette { -- identifiant: 1 -- montant: 10 000 € -- contractée_par_le_donateur: vrai -- appréciation_financement_acquisition_ou_intérêt_du_bien_donné: vrai -- prise_en_charge_dans_l_acte: vrai -- notification_du_créancier: vrai -- appréciation_créancier_dans_les_liens_exclus_du_a: faux -- appréciation_créancier_visé_par_cmf: faux -- année_d_échéance_inscrite_dans_l_acte: 2020 -- appréciation_paiement_effectif_supporté_et_démontré: PaiementÀQualifier }]
+  définition demande_tardive.bien_donné égal à EntrepriseIndividuelle
+  définition demande_tardive.année_de_demande_de_preuve égal à Présent contenu 2024
+  assertion existe x parmi demande_tardive.dette_admise_selon_776_bis tel que x.identifiant = 1 et (x.état_d_admission sous forme PaiementÀÉtablir)
+  assertion existe x parmi demande_tardive.limite_annuelle_de_demande_de_preuve tel que x.identifiant = 1 et x.année_limite = 2023 et (selon x.demande_au_delà_de_la_limite sous forme
+      -- Présent contenu v : v
+      -- Absent : faux)
+```

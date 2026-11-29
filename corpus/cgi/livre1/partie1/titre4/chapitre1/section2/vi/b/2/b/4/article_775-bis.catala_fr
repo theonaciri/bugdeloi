@@ -1,0 +1,68 @@
+#### Article 775 bis|LEGIARTI000006305405
+
+Sont déductibles, pour leur valeur nominale, de l'actif de succession les rentes et indemnités versées ou dues au défunt en réparation de dommages corporels liés à un accident ou à une maladie.
+
+Interface `DéductionDommagesCorporelsSuccession775Bis@v1`. Version applicable à compter du 2006-12-27, sans date de fin connue.
+
+L’appelant fournit les prestations avec leur valeur nominale, leur nature, le fait qu’elles soient versées ou dues au défunt et l’appréciation de leur cause (réparation d’un dommage corporel lié à un accident ou à une maladie). La sortie donne le montant nominal déductible de l’actif successoral. Les qualifications ne sont pas traduites.
+
+```catala
+déclaration énumération DéductionDommagesCorporelsSuccession775BisNature:
+  -- Rente775Bis
+  -- Indemnité775Bis
+  -- AutrePrestation775Bis
+
+déclaration structure DéductionDommagesCorporelsSuccession775BisPrestation:
+  donnée identifiant contenu entier
+  donnée valeur_nominale contenu argent
+  donnée nature contenu DéductionDommagesCorporelsSuccession775BisNature
+  donnée versée_ou_due_au_défunt contenu booléen
+  donnée appréciation_répare_dommage_corporel_lié_accident_ou_maladie contenu booléen
+
+déclaration champ d'application DéductionDommagesCorporelsSuccession775Bis:
+  entrée date_d_application contenu date
+  entrée prestations contenu liste de DéductionDommagesCorporelsSuccession775BisPrestation
+  résultat montant_nominal_déductible contenu argent
+
+champ d'application DéductionDommagesCorporelsSuccession775Bis:
+  # LEGIARTI000006305405, début de validité de la version.
+  assertion date_d_application >= |2006-12-27|
+  # Cohérence des entrées, CGI, article 775 bis : identifiants uniques.
+  assertion pour tout a parmi prestations on a
+    (nombre de (liste de b parmi prestations tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 775 bis : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 775 bis : une valeur nominale n'est pas négative.
+  assertion pour tout p parmi prestations on a p.valeur_nominale >= 0 €
+
+  # CGI, article 775 bis : rentes et indemnités versées ou dues au défunt en réparation de dommages corporels,
+  # déduites pour leur valeur nominale.
+  définition montant_nominal_déductible égal à
+    Argent.somme de
+      (transforme chaque retenue parmi
+        (liste de p parmi prestations tel que
+          p.versée_ou_due_au_défunt
+          et p.appréciation_répare_dommage_corporel_lié_accident_ou_maladie
+          et (selon p.nature sous forme
+              -- Rente775Bis : vrai
+              -- Indemnité775Bis : vrai
+              -- AutrePrestation775Bis : faux))
+      en retenue.valeur_nominale)
+
+#[test]
+déclaration champ d'application TestDéductionDommagesCorporelsSuccession775Bis:
+  mélange champ d'application DéductionDommagesCorporelsSuccession775Bis
+  aucune champ d'application DéductionDommagesCorporelsSuccession775Bis
+
+champ d'application TestDéductionDommagesCorporelsSuccession775Bis:
+  # LEGIARTI000006305405, date de début de la version : le cas s'applique dès le premier jour.
+  définition mélange.date_d_application égal à |2006-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rente de 10 000 € et indemnité de 5 000 € retenues, trois prestations écartées.
+  définition mélange.prestations égal à [DéductionDommagesCorporelsSuccession775BisPrestation { -- identifiant: 1 -- valeur_nominale: 10 000 € -- nature: Rente775Bis -- versée_ou_due_au_défunt: vrai -- appréciation_répare_dommage_corporel_lié_accident_ou_maladie: vrai }; DéductionDommagesCorporelsSuccession775BisPrestation { -- identifiant: 2 -- valeur_nominale: 5 000 € -- nature: Indemnité775Bis -- versée_ou_due_au_défunt: vrai -- appréciation_répare_dommage_corporel_lié_accident_ou_maladie: vrai }; DéductionDommagesCorporelsSuccession775BisPrestation { -- identifiant: 3 -- valeur_nominale: 900 € -- nature: AutrePrestation775Bis -- versée_ou_due_au_défunt: vrai -- appréciation_répare_dommage_corporel_lié_accident_ou_maladie: vrai }; DéductionDommagesCorporelsSuccession775BisPrestation { -- identifiant: 4 -- valeur_nominale: 800 € -- nature: Rente775Bis -- versée_ou_due_au_défunt: faux -- appréciation_répare_dommage_corporel_lié_accident_ou_maladie: vrai }; DéductionDommagesCorporelsSuccession775BisPrestation { -- identifiant: 5 -- valeur_nominale: 700 € -- nature: Rente775Bis -- versée_ou_due_au_défunt: vrai -- appréciation_répare_dommage_corporel_lié_accident_ou_maladie: faux }]
+  assertion mélange.montant_nominal_déductible = 15 000 €
+  # LEGIARTI000006305405, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucune.date_d_application égal à |2006-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune prestation.
+  définition aucune.prestations égal à []
+  assertion aucune.montant_nominal_déductible = 0 €
+```
