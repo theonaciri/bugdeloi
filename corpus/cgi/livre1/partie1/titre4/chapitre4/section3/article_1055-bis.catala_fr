@@ -1,0 +1,267 @@
+#### Article 1055 bis|LEGIARTI000006305820
+
+La première cession à titre onéreux d'immeubles mentionnés au 4° du 2 de l'article 793 bénéficie d'un abattement de 91 000 € sur l'assiette des droits d'enregistrement et de la taxe de publicité foncière. L'application de cet abattement est subordonnée aux conditions suivantes : 1° L'immeuble ne doit pas avoir fait l'objet d'une transmission à titre gratuit depuis son acquisition ; 2° L'immeuble doit avoir été utilisé de manière continue à titre d'habitation principale pendant une durée minimale de cinq ans depuis son acquisition ou son achèvement s'il est postérieur ; 3° L'acquéreur doit prendre l'engagement de ne pas affecter l'immeuble à un autre usage que l'habitation pendant une durée minimale de trois ans à compter de la date de l'acte d'acquisition. Les dispositions qui précèdent ne s'appliquent pas aux immeubles dont l'acquéreur a bénéficié des réductions d'impôt prévues aux articles 199 undecies et 199 undecies A. Un décret en Conseil d'Etat détermine les modalités d'application du présent article, notamment les obligations déclaratives incombant aux redevables et les pièces justificatives à fournir lors de l'enregistrement de la transmission mentionnée au premier alinéa (1). (1) Voir l'article 294 E de l'annexe II.
+
+Interface `AbattementPremièreCessionLogement1055Bis@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant apprécie l’immeuble et le caractère de première cession à titre onéreux, indique une transmission gratuite depuis l’acquisition, les dates d’acquisition, d’achèvement et de l’acte, l’habitation principale continue et sa durée, l’engagement d’habitation de l’acquéreur et l’éventuelle réduction d’impôt des articles 199 undecies et 199 undecies A. Les sorties donnent l’abattement d’assiette et la date de départ de l’engagement fourni. Le suivi de l’engagement, le décret et la note (1) ne sont pas traduits.
+
+```catala
+déclaration champ d'application AbattementPremièreCessionLogement1055Bis:
+  entrée date_d_application contenu date
+  entrée appréciation_immeuble_visé_793_2_4 contenu booléen
+  entrée première_cession_onéreuse contenu booléen
+  entrée transmission_gratuite_depuis_acquisition contenu booléen
+  entrée date_acquisition_initiale contenu date
+  entrée date_achèvement contenu optionnel de date
+  entrée date_acte_acquéreur contenu date
+  entrée appréciation_habitation_principale_continue_depuis_date_de_référence contenu booléen
+  entrée durée_continue_habitation_principale contenu durée
+  entrée engagement_d_habitation_de_l_acquéreur contenu optionnel de durée
+  entrée acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble contenu booléen
+  interne date_de_référence contenu date
+  interne engagement_suffisant contenu booléen
+  résultat abattement_d_assiette_selon_1055_bis contenu optionnel de argent
+  résultat date_de_départ_de_l_engagement contenu optionnel de date
+
+champ d'application AbattementPremièreCessionLogement1055Bis:
+  # LEGIARTI000006305820, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+  # CGI, article 1055 bis, 2° : durée comptée depuis l'acquisition ou l'achèvement s'il est postérieur.
+  définition date_de_référence égal à
+    selon date_achèvement sous forme
+    -- Présent contenu achèvement :
+      (si achèvement > date_acquisition_initiale alors achèvement sinon date_acquisition_initiale)
+    -- Absent : date_acquisition_initiale
+
+  # Cohérence des entrées, CGI, article 1055 bis, 2° : la durée d'habitation tient entre la date de référence et
+  # l'acte de cession.
+  assertion (Date.ajout_arrondi_inférieur de date_de_référence, durée_continue_habitation_principale)
+    <= date_acte_acquéreur
+
+  # CGI, article 1055 bis, 3° : engagement d'au moins trois ans à compter de l'acte.
+  définition engagement_suffisant égal à
+    selon engagement_d_habitation_de_l_acquéreur sous forme
+    # CGI, article 1055 bis, 3° : trois ans.
+    -- Présent contenu durée_engagée : durée_engagée >= 3 an
+    -- Absent : faux
+
+  # CGI, article 1055 bis, alinéas 1 à 6 : abattement de 91 000 € sur la première cession onéreuse, sans
+  # transmission gratuite, après cinq ans d'habitation principale continue, avec engagement et hors réductions.
+  définition abattement_d_assiette_selon_1055_bis égal à
+    si appréciation_immeuble_visé_793_2_4
+      et première_cession_onéreuse
+      et non transmission_gratuite_depuis_acquisition
+      et appréciation_habitation_principale_continue_depuis_date_de_référence
+      # CGI, article 1055 bis, 2° : cinq ans.
+      et durée_continue_habitation_principale >= 5 an
+      et engagement_suffisant
+      et non acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble
+    # CGI, article 1055 bis : abattement de 91 000 €.
+    alors Présent contenu 91 000 €
+    sinon Absent
+
+  définition date_de_départ_de_l_engagement égal à
+    selon engagement_d_habitation_de_l_acquéreur sous forme
+    -- Présent contenu durée_engagée : Présent contenu date_acte_acquéreur
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestAbattementPremièreCessionLogement1055Bis:
+  conditions_réunies champ d'application AbattementPremièreCessionLogement1055Bis
+  cinq_ans champ d'application AbattementPremièreCessionLogement1055Bis
+  quatre_ans_onze_mois champ d'application AbattementPremièreCessionLogement1055Bis
+  achèvement_postérieur champ d'application AbattementPremièreCessionLogement1055Bis
+  transmission_gratuite champ d'application AbattementPremièreCessionLogement1055Bis
+  engagement_court champ d'application AbattementPremièreCessionLogement1055Bis
+  sans_engagement champ d'application AbattementPremièreCessionLogement1055Bis
+  discontinue champ d'application AbattementPremièreCessionLogement1055Bis
+  autre_immeuble champ d'application AbattementPremièreCessionLogement1055Bis
+  seconde_cession champ d'application AbattementPremièreCessionLogement1055Bis
+  réduction champ d'application AbattementPremièreCessionLogement1055Bis
+
+champ d'application TestAbattementPremièreCessionLogement1055Bis:
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  définition conditions_réunies.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions réunies.
+  définition conditions_réunies.appréciation_immeuble_visé_793_2_4 égal à vrai
+  définition conditions_réunies.première_cession_onéreuse égal à vrai
+  définition conditions_réunies.transmission_gratuite_depuis_acquisition égal à faux
+  définition conditions_réunies.date_acquisition_initiale égal à |1990-01-01|
+  définition conditions_réunies.date_achèvement égal à Absent
+  définition conditions_réunies.date_acte_acquéreur égal à |2003-01-01|
+  définition conditions_réunies.appréciation_habitation_principale_continue_depuis_date_de_référence égal à vrai
+  définition conditions_réunies.durée_continue_habitation_principale égal à 13 an
+  définition conditions_réunies.engagement_d_habitation_de_l_acquéreur égal à Présent contenu 3 an
+  définition conditions_réunies.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à faux
+  assertion conditions_réunies.abattement_d_assiette_selon_1055_bis = Présent contenu 91 000 €
+  assertion conditions_réunies.date_de_départ_de_l_engagement = Présent contenu |2003-01-01|
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  définition cinq_ans.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq ans exactement.
+  définition cinq_ans.appréciation_immeuble_visé_793_2_4 égal à vrai
+  définition cinq_ans.première_cession_onéreuse égal à vrai
+  définition cinq_ans.transmission_gratuite_depuis_acquisition égal à faux
+  définition cinq_ans.date_acquisition_initiale égal à |1990-01-01|
+  définition cinq_ans.date_achèvement égal à Absent
+  définition cinq_ans.date_acte_acquéreur égal à |2003-01-01|
+  définition cinq_ans.appréciation_habitation_principale_continue_depuis_date_de_référence égal à vrai
+  définition cinq_ans.durée_continue_habitation_principale égal à 5 an
+  définition cinq_ans.engagement_d_habitation_de_l_acquéreur égal à Présent contenu 3 an
+  définition cinq_ans.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à faux
+  assertion cinq_ans.abattement_d_assiette_selon_1055_bis = Présent contenu 91 000 €
+  assertion cinq_ans.date_de_départ_de_l_engagement = Présent contenu |2003-01-01|
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  définition quatre_ans_onze_mois.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quatre ans et onze mois.
+  définition quatre_ans_onze_mois.appréciation_immeuble_visé_793_2_4 égal à vrai
+  définition quatre_ans_onze_mois.première_cession_onéreuse égal à vrai
+  définition quatre_ans_onze_mois.transmission_gratuite_depuis_acquisition égal à faux
+  définition quatre_ans_onze_mois.date_acquisition_initiale égal à |1990-01-01|
+  définition quatre_ans_onze_mois.date_achèvement égal à Absent
+  définition quatre_ans_onze_mois.date_acte_acquéreur égal à |2003-01-01|
+  définition quatre_ans_onze_mois.appréciation_habitation_principale_continue_depuis_date_de_référence égal à vrai
+  définition quatre_ans_onze_mois.durée_continue_habitation_principale égal à 4 an + 11 mois
+  définition quatre_ans_onze_mois.engagement_d_habitation_de_l_acquéreur égal à Présent contenu 3 an
+  définition quatre_ans_onze_mois.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à faux
+  assertion (selon quatre_ans_onze_mois.abattement_d_assiette_selon_1055_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion quatre_ans_onze_mois.date_de_départ_de_l_engagement = Présent contenu |2003-01-01|
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  définition achèvement_postérieur.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; achèvement après l'acquisition : cinq ans comptés depuis lui.
+  définition achèvement_postérieur.appréciation_immeuble_visé_793_2_4 égal à vrai
+  définition achèvement_postérieur.première_cession_onéreuse égal à vrai
+  définition achèvement_postérieur.transmission_gratuite_depuis_acquisition égal à faux
+  définition achèvement_postérieur.date_acquisition_initiale égal à |1990-01-01|
+  définition achèvement_postérieur.date_achèvement égal à Présent contenu |1997-01-01|
+  définition achèvement_postérieur.date_acte_acquéreur égal à |2003-01-01|
+  définition achèvement_postérieur.appréciation_habitation_principale_continue_depuis_date_de_référence égal à vrai
+  définition achèvement_postérieur.durée_continue_habitation_principale égal à 6 an
+  définition achèvement_postérieur.engagement_d_habitation_de_l_acquéreur égal à Présent contenu 3 an
+  définition achèvement_postérieur.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à faux
+  assertion achèvement_postérieur.abattement_d_assiette_selon_1055_bis = Présent contenu 91 000 €
+  assertion achèvement_postérieur.date_de_départ_de_l_engagement = Présent contenu |2003-01-01|
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  définition transmission_gratuite.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission à titre gratuit depuis l'acquisition.
+  définition transmission_gratuite.appréciation_immeuble_visé_793_2_4 égal à vrai
+  définition transmission_gratuite.première_cession_onéreuse égal à vrai
+  définition transmission_gratuite.transmission_gratuite_depuis_acquisition égal à vrai
+  définition transmission_gratuite.date_acquisition_initiale égal à |1990-01-01|
+  définition transmission_gratuite.date_achèvement égal à Absent
+  définition transmission_gratuite.date_acte_acquéreur égal à |2003-01-01|
+  définition transmission_gratuite.appréciation_habitation_principale_continue_depuis_date_de_référence égal à vrai
+  définition transmission_gratuite.durée_continue_habitation_principale égal à 13 an
+  définition transmission_gratuite.engagement_d_habitation_de_l_acquéreur égal à Présent contenu 3 an
+  définition transmission_gratuite.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à faux
+  assertion (selon transmission_gratuite.abattement_d_assiette_selon_1055_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion transmission_gratuite.date_de_départ_de_l_engagement = Présent contenu |2003-01-01|
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  définition engagement_court.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement de deux ans.
+  définition engagement_court.appréciation_immeuble_visé_793_2_4 égal à vrai
+  définition engagement_court.première_cession_onéreuse égal à vrai
+  définition engagement_court.transmission_gratuite_depuis_acquisition égal à faux
+  définition engagement_court.date_acquisition_initiale égal à |1990-01-01|
+  définition engagement_court.date_achèvement égal à Absent
+  définition engagement_court.date_acte_acquéreur égal à |2003-01-01|
+  définition engagement_court.appréciation_habitation_principale_continue_depuis_date_de_référence égal à vrai
+  définition engagement_court.durée_continue_habitation_principale égal à 13 an
+  définition engagement_court.engagement_d_habitation_de_l_acquéreur égal à Présent contenu 2 an
+  définition engagement_court.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à faux
+  assertion (selon engagement_court.abattement_d_assiette_selon_1055_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion engagement_court.date_de_départ_de_l_engagement = Présent contenu |2003-01-01|
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_engagement.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun engagement.
+  définition sans_engagement.appréciation_immeuble_visé_793_2_4 égal à vrai
+  définition sans_engagement.première_cession_onéreuse égal à vrai
+  définition sans_engagement.transmission_gratuite_depuis_acquisition égal à faux
+  définition sans_engagement.date_acquisition_initiale égal à |1990-01-01|
+  définition sans_engagement.date_achèvement égal à Absent
+  définition sans_engagement.date_acte_acquéreur égal à |2003-01-01|
+  définition sans_engagement.appréciation_habitation_principale_continue_depuis_date_de_référence égal à vrai
+  définition sans_engagement.durée_continue_habitation_principale égal à 13 an
+  définition sans_engagement.engagement_d_habitation_de_l_acquéreur égal à Absent
+  définition sans_engagement.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à faux
+  assertion (selon sans_engagement.abattement_d_assiette_selon_1055_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon sans_engagement.date_de_départ_de_l_engagement sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  définition discontinue.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; habitation non continue.
+  définition discontinue.appréciation_immeuble_visé_793_2_4 égal à vrai
+  définition discontinue.première_cession_onéreuse égal à vrai
+  définition discontinue.transmission_gratuite_depuis_acquisition égal à faux
+  définition discontinue.date_acquisition_initiale égal à |1990-01-01|
+  définition discontinue.date_achèvement égal à Absent
+  définition discontinue.date_acte_acquéreur égal à |2003-01-01|
+  définition discontinue.appréciation_habitation_principale_continue_depuis_date_de_référence égal à faux
+  définition discontinue.durée_continue_habitation_principale égal à 13 an
+  définition discontinue.engagement_d_habitation_de_l_acquéreur égal à Présent contenu 3 an
+  définition discontinue.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à faux
+  assertion (selon discontinue.abattement_d_assiette_selon_1055_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion discontinue.date_de_départ_de_l_engagement = Présent contenu |2003-01-01|
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_immeuble.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; immeuble non visé.
+  définition autre_immeuble.appréciation_immeuble_visé_793_2_4 égal à faux
+  définition autre_immeuble.première_cession_onéreuse égal à vrai
+  définition autre_immeuble.transmission_gratuite_depuis_acquisition égal à faux
+  définition autre_immeuble.date_acquisition_initiale égal à |1990-01-01|
+  définition autre_immeuble.date_achèvement égal à Absent
+  définition autre_immeuble.date_acte_acquéreur égal à |2003-01-01|
+  définition autre_immeuble.appréciation_habitation_principale_continue_depuis_date_de_référence égal à vrai
+  définition autre_immeuble.durée_continue_habitation_principale égal à 13 an
+  définition autre_immeuble.engagement_d_habitation_de_l_acquéreur égal à Présent contenu 3 an
+  définition autre_immeuble.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à faux
+  assertion (selon autre_immeuble.abattement_d_assiette_selon_1055_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion autre_immeuble.date_de_départ_de_l_engagement = Présent contenu |2003-01-01|
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  définition seconde_cession.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession qui n'est pas la première.
+  définition seconde_cession.appréciation_immeuble_visé_793_2_4 égal à vrai
+  définition seconde_cession.première_cession_onéreuse égal à faux
+  définition seconde_cession.transmission_gratuite_depuis_acquisition égal à faux
+  définition seconde_cession.date_acquisition_initiale égal à |1990-01-01|
+  définition seconde_cession.date_achèvement égal à Absent
+  définition seconde_cession.date_acte_acquéreur égal à |2003-01-01|
+  définition seconde_cession.appréciation_habitation_principale_continue_depuis_date_de_référence égal à vrai
+  définition seconde_cession.durée_continue_habitation_principale égal à 13 an
+  définition seconde_cession.engagement_d_habitation_de_l_acquéreur égal à Présent contenu 3 an
+  définition seconde_cession.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à faux
+  assertion (selon seconde_cession.abattement_d_assiette_selon_1055_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion seconde_cession.date_de_départ_de_l_engagement = Présent contenu |2003-01-01|
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  définition réduction.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réduction d'impôt déjà obtenue.
+  définition réduction.appréciation_immeuble_visé_793_2_4 égal à vrai
+  définition réduction.première_cession_onéreuse égal à vrai
+  définition réduction.transmission_gratuite_depuis_acquisition égal à faux
+  définition réduction.date_acquisition_initiale égal à |1990-01-01|
+  définition réduction.date_achèvement égal à Absent
+  définition réduction.date_acte_acquéreur égal à |2003-01-01|
+  définition réduction.appréciation_habitation_principale_continue_depuis_date_de_référence égal à vrai
+  définition réduction.durée_continue_habitation_principale égal à 13 an
+  définition réduction.engagement_d_habitation_de_l_acquéreur égal à Présent contenu 3 an
+  définition réduction.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à vrai
+  assertion (selon réduction.abattement_d_assiette_selon_1055_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion réduction.date_de_départ_de_l_engagement = Présent contenu |2003-01-01|
+```

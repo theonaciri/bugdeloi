@@ -1,0 +1,97 @@
+#### Article 1045 bis|LEGIARTI000006305794
+
+(premier alinéa disjoint) Les acquisitions et échanges d'immeubles situés dans les cœurs d'un parc national faits par l'établissement public de ce parc sont exonérés des droits d'enregistrement et de la taxe de publicité foncière.
+
+Interface `ExonérationImmeublesCœursParc1045Bis@v1`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+L’appelant qualifie l’opération, apprécie pour chaque immeuble sa situation dans le cœur du parc et indique si l’acquéreur est l’établissement public de ce parc. La sortie liste les immeubles dont l’opération est exonérée. Le premier alinéa est disjoint et le classement territorial n’est pas traduit.
+
+```catala
+déclaration énumération ExonérationImmeublesCœursParc1045BisOpération:
+  -- Acquisition
+  -- Échange
+  -- AutreOpération1045
+
+déclaration structure ExonérationImmeublesCœursParc1045BisBien:
+  donnée identifiant contenu entier
+  donnée appréciation_immeuble_dans_le_cœur_du_parc contenu booléen
+
+déclaration champ d'application ExonérationImmeublesCœursParc1045Bis:
+  entrée date_d_application contenu date
+  entrée opération contenu ExonérationImmeublesCœursParc1045BisOpération
+  entrée établissement_est_celui_du_parc_concerné contenu booléen
+  entrée biens contenu liste de ExonérationImmeublesCœursParc1045BisBien
+  résultat immeubles_exonérés_droits_enregistrement_et_tpf contenu liste de entier
+
+champ d'application ExonérationImmeublesCœursParc1045Bis:
+  # LEGIARTI000006305794, début de validité de la version.
+  assertion date_d_application >= |2007-01-01|
+  # Cohérence des entrées, CGI, article 1045 bis : identifiants uniques.
+  assertion pour tout a parmi biens on a
+    (nombre de (liste de b parmi biens tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 1045 bis : sans doublon.
+    = 1
+
+  # CGI, article 1045 bis, second alinéa : acquisitions et échanges de l'établissement public du parc sur des
+  # immeubles de ses cœurs, exonérés.
+  définition immeubles_exonérés_droits_enregistrement_et_tpf égal à
+    si non (établissement_est_celui_du_parc_concerné
+      et (selon opération sous forme
+          -- Acquisition : vrai
+          -- Échange : vrai
+          -- AutreOpération1045 : faux))
+    alors []
+    sinon
+      transforme chaque retenu parmi
+        (liste de bien parmi biens tel que bien.appréciation_immeuble_dans_le_cœur_du_parc)
+      en retenu.identifiant
+
+#[test]
+déclaration champ d'application TestExonérationImmeublesCœursParc1045Bis:
+  acquisition champ d'application ExonérationImmeublesCœursParc1045Bis
+  échange champ d'application ExonérationImmeublesCœursParc1045Bis
+  autre_opération champ d'application ExonérationImmeublesCœursParc1045Bis
+  autre_acquéreur champ d'application ExonérationImmeublesCœursParc1045Bis
+  aucun_bien champ d'application ExonérationImmeublesCœursParc1045Bis
+
+champ d'application TestExonérationImmeublesCœursParc1045Bis:
+  # LEGIARTI000006305794, date de début de la version : le cas s'applique dès le premier jour.
+  définition acquisition.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquisition : immeubles 1 et 3 dans la zone.
+  définition acquisition.opération égal à Acquisition
+  définition acquisition.établissement_est_celui_du_parc_concerné égal à vrai
+  définition acquisition.biens égal à [ExonérationImmeublesCœursParc1045BisBien { -- identifiant: 1 -- appréciation_immeuble_dans_le_cœur_du_parc: vrai }; ExonérationImmeublesCœursParc1045BisBien { -- identifiant: 2 -- appréciation_immeuble_dans_le_cœur_du_parc: faux }; ExonérationImmeublesCœursParc1045BisBien { -- identifiant: 3 -- appréciation_immeuble_dans_le_cœur_du_parc: vrai }]
+  assertion nombre de acquisition.immeubles_exonérés_droits_enregistrement_et_tpf = 2
+  assertion existe i parmi acquisition.immeubles_exonérés_droits_enregistrement_et_tpf tel que i = 1
+  assertion existe i parmi acquisition.immeubles_exonérés_droits_enregistrement_et_tpf tel que i = 3
+  # LEGIARTI000006305794, date de début de la version : le cas s'applique dès le premier jour.
+  définition échange.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange.
+  définition échange.opération égal à Échange
+  définition échange.établissement_est_celui_du_parc_concerné égal à vrai
+  définition échange.biens égal à [ExonérationImmeublesCœursParc1045BisBien { -- identifiant: 1 -- appréciation_immeuble_dans_le_cœur_du_parc: vrai }; ExonérationImmeublesCœursParc1045BisBien { -- identifiant: 2 -- appréciation_immeuble_dans_le_cœur_du_parc: faux }; ExonérationImmeublesCœursParc1045BisBien { -- identifiant: 3 -- appréciation_immeuble_dans_le_cœur_du_parc: vrai }]
+  assertion nombre de échange.immeubles_exonérés_droits_enregistrement_et_tpf = 2
+  assertion existe i parmi échange.immeubles_exonérés_droits_enregistrement_et_tpf tel que i = 1
+  assertion existe i parmi échange.immeubles_exonérés_droits_enregistrement_et_tpf tel que i = 3
+  # LEGIARTI000006305794, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération.
+  définition autre_opération.opération égal à AutreOpération1045
+  définition autre_opération.établissement_est_celui_du_parc_concerné égal à vrai
+  définition autre_opération.biens égal à [ExonérationImmeublesCœursParc1045BisBien { -- identifiant: 1 -- appréciation_immeuble_dans_le_cœur_du_parc: vrai }; ExonérationImmeublesCœursParc1045BisBien { -- identifiant: 2 -- appréciation_immeuble_dans_le_cœur_du_parc: faux }; ExonérationImmeublesCœursParc1045BisBien { -- identifiant: 3 -- appréciation_immeuble_dans_le_cœur_du_parc: vrai }]
+  assertion nombre de autre_opération.immeubles_exonérés_droits_enregistrement_et_tpf = 0
+  # LEGIARTI000006305794, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_acquéreur.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre personne.
+  définition autre_acquéreur.opération égal à Acquisition
+  définition autre_acquéreur.établissement_est_celui_du_parc_concerné égal à faux
+  définition autre_acquéreur.biens égal à [ExonérationImmeublesCœursParc1045BisBien { -- identifiant: 1 -- appréciation_immeuble_dans_le_cœur_du_parc: vrai }; ExonérationImmeublesCœursParc1045BisBien { -- identifiant: 2 -- appréciation_immeuble_dans_le_cœur_du_parc: faux }; ExonérationImmeublesCœursParc1045BisBien { -- identifiant: 3 -- appréciation_immeuble_dans_le_cœur_du_parc: vrai }]
+  assertion nombre de autre_acquéreur.immeubles_exonérés_droits_enregistrement_et_tpf = 0
+  # LEGIARTI000006305794, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucun_bien.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun immeuble.
+  définition aucun_bien.opération égal à Acquisition
+  définition aucun_bien.établissement_est_celui_du_parc_concerné égal à vrai
+  définition aucun_bien.biens égal à []
+  assertion nombre de aucun_bien.immeubles_exonérés_droits_enregistrement_et_tpf = 0
+```
