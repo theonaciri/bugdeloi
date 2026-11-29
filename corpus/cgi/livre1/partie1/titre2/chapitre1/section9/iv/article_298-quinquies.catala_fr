@@ -4,7 +4,7 @@ I. - Le remboursement forfaitaire institué par l'article 298 quater bénéficie
 
 Interface `RemboursementForfaitaireAnimaux@v1`. Version applicable du 1995-10-27 au 2222-02-22 exclu.
 
-L’appelant apprécie si l’exploitant et les animaux sont visés, qualifie le débouché de la vente et l’applicabilité du décret, puis fournit les achats et les ventes d’animaux avec leur référence, l’année au titre de laquelle le remboursement est demandé et les attestations délivrées aux fournisseurs. La première sortie dit si la vente ouvre le remboursement par la voie du a ou du b. La seconde donne les assiettes brutes par bénéficiaire ; le taux, les contrôles et les formalités réglementaires ne sont pas traduits, non plus que les notes de renvoi aux annexes.
+L’appelant apprécie si l’exploitant et les animaux sont visés, qualifie le débouché de la vente et l’applicabilité du décret, puis fournit les achats et les ventes d’animaux avec leur référence (`ventes` doit contenir toutes les ventes du revendeur pouvant correspondre à un achat fourni, quelle que soit leur année, faute de quoi un achat déjà imputé à une vente antérieure serait déduit de nouveau ; le programme ne peut pas détecter une vente omise), l’année au titre de laquelle le remboursement est demandé et les attestations délivrées aux fournisseurs. La première sortie dit si la vente ouvre le remboursement par la voie du a ou du b. La seconde donne les assiettes brutes par bénéficiaire ; le taux, les contrôles et les formalités réglementaires ne sont pas traduits, non plus que les notes de renvoi aux annexes.
 
 ```catala
 déclaration énumération RemboursementForfaitaireAnimauxDébouché:
@@ -112,7 +112,8 @@ champ d'application RemboursementForfaitaireAnimaux:
   # TODO juridique : hors du cas du I-b, la différence de prix porte sur les ventes de l'année précédées d'un
   # achat de même référence (le jour même compris). Chaque achat est imputé une seule fois, sur la première
   # vente de même référence à sa date ou après ; un lot acheté puis vendu sur deux années est ainsi imputé en
-  # entier la première année. Le texte ne règle pas ce rapprochement.
+  # entier la première année. Le texte ne règle pas ce rapprochement. Contrat d'appel : « ventes » contient
+  # toutes les ventes pouvant correspondre à un achat fourni, y compris celles des années antérieures.
   # CGI, article 298 quinquies, II, premier alinéa : remboursement du revendeur sur la différence entre le
   # prix de vente et le prix d'achat de l'animal vivant.
   définition assiettes_de_la_voie_a égal à
@@ -188,6 +189,7 @@ champ d'application RemboursementForfaitaireAnimaux:
 
 #[test]
 déclaration champ d'application TestRemboursementForfaitaireAnimaux:
+  achat_imputé_l_année_précédente champ d'application RemboursementForfaitaireAnimaux
   attestation_d_un_autre_fournisseur champ d'application RemboursementForfaitaireAnimaux
   attestation_sur_achat_inconnu champ d'application RemboursementForfaitaireAnimaux
   attestation_sur_achat_postérieur champ d'application RemboursementForfaitaireAnimaux
@@ -496,6 +498,20 @@ champ d'application TestRemboursementForfaitaireAnimaux:
   assertion nombre de attestation_d_un_autre_fournisseur.assiettes_brutes = 1
   assertion existe a parmi attestation_d_un_autre_fournisseur.assiettes_brutes tel que
     a.montant = 6 900 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lot 202 acheté 500 € en 1995, vendu 700 € en 1995 puis 1 000 € en 1996 : l'historique complet évite une seconde déduction.
+  définition achat_imputé_l_année_précédente.date_d_application égal à |1995-10-27|
+  définition achat_imputé_l_année_précédente.appréciation_exploitant_et_animal_visés égal à vrai
+  définition achat_imputé_l_année_précédente.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀLExportation
+  définition achat_imputé_l_année_précédente.appréciation_décret_applicable égal à vrai
+  définition achat_imputé_l_année_précédente.achats égal à [RemboursementForfaitaireAnimauxAchat { -- identifiant: 5 -- fournisseur: 10 -- date_d_achat: |1995-01-10| -- prix: 500 € -- référence: 202 }]
+  définition achat_imputé_l_année_précédente.ventes égal à [RemboursementForfaitaireAnimauxVente { -- date_de_vente: |1995-03-01| -- prix: 700 € -- référence: 202 }; RemboursementForfaitaireAnimauxVente { -- date_de_vente: |1996-04-01| -- prix: 1 000 € -- référence: 202 }]
+  définition achat_imputé_l_année_précédente.année_de_référence_du_remboursement égal à 1996
+  définition achat_imputé_l_année_précédente.attestations égal à []
+  assertion existe a parmi achat_imputé_l_année_précédente.assiettes_brutes tel que
+    a.montant = 1 000 € et (selon a.bénéficiaire sous forme
       -- Fournisseur contenu f : faux
       -- Revendeur : vrai)
 ```
