@@ -1,0 +1,53 @@
+#### Article 95|LEGIARTI000006302634
+
+En ce qui concerne le mode de détermination du bénéfice à retenir dans les bases de l'impôt sur le revenu, les contribuables qui perçoivent des bénéfices non commerciaux ou des revenus assimilés sont placés soit sous le régime de la déclaration contrôlée du bénéfice net, soit sous le régime déclaratif spécial.
+
+Interface `RegimesBnc95@v1`. Version applicable à compter du 1999-03-31, sans date de fin connue.
+
+L’appelant indique si le contribuable perçoit des bénéfices non commerciaux ou des revenus assimilés. La sortie est la liste des deux régimes sous l’un desquels il est placé : la déclaration contrôlée du bénéfice net ou le régime déclaratif spécial. Les deux figurent dans la liste ; l’article ne dit pas lequel s’applique à un contribuable donné. La liste est vide hors du champ de l’article.
+
+```catala
+déclaration énumération RegimesBnc95Regime:
+  -- DéclarationContrôléeDuBénéficeNet
+  -- RégimeDéclaratifSpécial
+
+déclaration champ d'application RegimesBnc95:
+  entrée date_d_application contenu date
+  entrée bénéfice_non_commercial_ou_revenu_assimilé contenu booléen
+  résultat régimes_envisagés contenu liste de RegimesBnc95Regime
+
+champ d'application RegimesBnc95:
+  # LEGIARTI000006302634, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+  # CGI, article 95 : les contribuables qui perçoivent ces revenus sont placés soit sous la déclaration
+  # contrôlée du bénéfice net, soit sous le régime déclaratif spécial.
+  définition régimes_envisagés égal à
+    si bénéfice_non_commercial_ou_revenu_assimilé
+    alors [DéclarationContrôléeDuBénéficeNet; RégimeDéclaratifSpécial]
+    sinon []
+
+#[test]
+déclaration champ d'application TestRegimesBnc95:
+  titulaire_de_bnc champ d'application RegimesBnc95
+  autre_revenu champ d'application RegimesBnc95
+
+champ d'application TestRegimesBnc95:
+  # LEGIARTI000006302634, date de début de la version : le cas s'applique dès le premier jour.
+  définition titulaire_de_bnc.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : contribuable percevant des bénéfices non commerciaux ; deux régimes envisagés.
+  définition titulaire_de_bnc.bénéfice_non_commercial_ou_revenu_assimilé égal à vrai
+  assertion nombre de titulaire_de_bnc.régimes_envisagés = 2
+  assertion existe régime parmi titulaire_de_bnc.régimes_envisagés tel que
+    (selon régime sous forme
+     -- DéclarationContrôléeDuBénéficeNet : vrai
+     -- RégimeDéclaratifSpécial : faux)
+  assertion existe régime parmi titulaire_de_bnc.régimes_envisagés tel que
+    (selon régime sous forme
+     -- DéclarationContrôléeDuBénéficeNet : faux
+     -- RégimeDéclaratifSpécial : vrai)
+  # LEGIARTI000006302634, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_revenu.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : contribuable sans bénéfice non commercial ni revenu assimilé.
+  définition autre_revenu.bénéfice_non_commercial_ou_revenu_assimilé égal à faux
+  assertion nombre de autre_revenu.régimes_envisagés = 0
+```
