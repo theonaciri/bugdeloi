@@ -1,0 +1,119 @@
+#### Article 86|LEGIARTI000006307128
+
+Toute personne physique ou morale qui paye des sommes imposables est tenue, pour chaque bénéficiaire d'un paiement imposable, de mentionner sur son livre, fichier ou autre document destiné à l'enregistrement de la paye, ou, à défaut, sur un livre spécial (1) : - la date, la nature et le montant de ce paiement ; - le nombre de personnes déclarées par le bénéficiaire comme étant à sa charge.
+
+Interface `MentionsEnregistrementPaye86@v1`. Version applicable à compter du 1982-01-01, sans date de fin connue.
+
+L’appelant fournit les paiements (bénéficiaire, qualification imposable, date, nature désignée par un entier, montant), indique si un document de paye existe et fournit le nombre de personnes à charge que chaque bénéficiaire déclare. Les sorties désignent le support et les mentions à porter pour chaque paiement imposable ; un nombre non déclaré reste à renseigner. La charge de famille et la note (1) ne sont pas traduites.
+
+```catala
+déclaration énumération MentionsEnregistrementPaye86Support:
+  -- DocumentDePaye
+  -- LivreSpécial
+
+déclaration structure MentionsEnregistrementPaye86Paiement:
+  donnée identifiant contenu entier
+  donnée bénéficiaire contenu entier
+  donnée appréciation_somme_imposable contenu booléen
+  donnée date_du_paiement contenu date
+  donnée nature contenu entier
+  donnée montant contenu argent
+
+déclaration structure MentionsEnregistrementPaye86Charges:
+  donnée bénéficiaire contenu entier
+  donnée nombre_déclaré contenu optionnel de entier
+
+déclaration structure MentionsEnregistrementPaye86Mention:
+  donnée paiement contenu entier
+  donnée bénéficiaire contenu entier
+  donnée date_du_paiement contenu date
+  donnée nature contenu entier
+  donnée montant contenu argent
+  donnée personnes_à_charge contenu optionnel de entier
+
+déclaration champ d'application MentionsEnregistrementPaye86:
+  entrée date_d_application contenu date
+  entrée paiements contenu liste de MentionsEnregistrementPaye86Paiement
+  entrée document_de_paye_existant contenu booléen
+  entrée personnes_à_charge_déclarées_par_bénéficiaire contenu liste de MentionsEnregistrementPaye86Charges
+  interne charges_de contenu optionnel de entier
+    dépend de identifiant contenu entier
+  résultat support_de_mention contenu MentionsEnregistrementPaye86Support
+  résultat mentions_de_paiements_imposables contenu liste de MentionsEnregistrementPaye86Mention
+
+champ d'application MentionsEnregistrementPaye86:
+  # LEGIARTI000006307128, début de validité de la version.
+  assertion date_d_application >= |1982-01-01|
+  # Cohérence des entrées, CGI, article 86 : identifiants uniques.
+  assertion pour tout a parmi paiements on a
+    (nombre de (liste de b parmi paiements tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 86 : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 86 : identifiants uniques.
+  assertion pour tout a parmi personnes_à_charge_déclarées_par_bénéficiaire on a
+    (nombre de (liste de b parmi personnes_à_charge_déclarées_par_bénéficiaire tel que b.bénéficiaire = a.bénéficiaire))
+    # Cohérence des entrées, CGI, article 86 : sans doublon.
+    = 1
+
+  définition charges_de de identifiant égal à
+    combine tout c parmi personnes_à_charge_déclarées_par_bénéficiaire dans trouvé initialement Absent
+    avec (si c.bénéficiaire = identifiant alors c.nombre_déclaré sinon trouvé)
+
+  # CGI, article 86 : sur le document de paye ou, à défaut, un livre spécial.
+  définition support_de_mention égal à
+    si document_de_paye_existant alors DocumentDePaye sinon LivreSpécial
+
+  # CGI, article 86 : pour chaque paiement imposable, date, nature, montant et personnes à charge déclarées.
+  définition mentions_de_paiements_imposables égal à
+    transforme chaque paiement parmi
+      (liste de candidat parmi paiements tel que candidat.appréciation_somme_imposable)
+    en MentionsEnregistrementPaye86Mention {
+      -- paiement: paiement.identifiant
+      -- bénéficiaire: paiement.bénéficiaire
+      -- date_du_paiement: paiement.date_du_paiement
+      -- nature: paiement.nature
+      -- montant: paiement.montant
+      -- personnes_à_charge: charges_de de paiement.bénéficiaire
+    }
+
+#[test]
+déclaration champ d'application TestMentionsEnregistrementPaye86:
+  document champ d'application MentionsEnregistrementPaye86
+  livre_spécial champ d'application MentionsEnregistrementPaye86
+
+champ d'application TestMentionsEnregistrementPaye86:
+  # LEGIARTI000006307128, date de début de la version : le cas s'applique dès le premier jour.
+  définition document.date_d_application égal à |1982-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document de paye existant : trois paiements imposables.
+  définition document.paiements égal à [MentionsEnregistrementPaye86Paiement { -- identifiant: 1 -- bénéficiaire: 10 -- appréciation_somme_imposable: vrai -- date_du_paiement: |1982-02-01| -- nature: 1 -- montant: 1 000 € }; MentionsEnregistrementPaye86Paiement { -- identifiant: 2 -- bénéficiaire: 10 -- appréciation_somme_imposable: vrai -- date_du_paiement: |1982-02-02| -- nature: 2 -- montant: 500 € }; MentionsEnregistrementPaye86Paiement { -- identifiant: 3 -- bénéficiaire: 11 -- appréciation_somme_imposable: faux -- date_du_paiement: |1982-02-03| -- nature: 1 -- montant: 1 000 € }; MentionsEnregistrementPaye86Paiement { -- identifiant: 4 -- bénéficiaire: 12 -- appréciation_somme_imposable: vrai -- date_du_paiement: |1982-02-04| -- nature: 1 -- montant: 1 000 € }]
+  définition document.document_de_paye_existant égal à vrai
+  définition document.personnes_à_charge_déclarées_par_bénéficiaire égal à [MentionsEnregistrementPaye86Charges { -- bénéficiaire: 10 -- nombre_déclaré: Présent contenu 2 }; MentionsEnregistrementPaye86Charges { -- bénéficiaire: 12 -- nombre_déclaré: Absent }]
+  assertion document.support_de_mention sous forme DocumentDePaye
+  assertion nombre de document.mentions_de_paiements_imposables = 3
+  assertion existe x parmi document.mentions_de_paiements_imposables tel que x.paiement = 1 et x.bénéficiaire = 10 et x.montant = 1 000 € et x.nature = 1 et x.date_du_paiement = |1982-02-01| et (selon x.personnes_à_charge sous forme
+      -- Présent contenu k : k = 2
+      -- Absent : faux)
+  assertion existe x parmi document.mentions_de_paiements_imposables tel que x.paiement = 2 et x.bénéficiaire = 10 et x.montant = 500 € et x.nature = 2 et x.date_du_paiement = |1982-02-02| et (selon x.personnes_à_charge sous forme
+      -- Présent contenu k : k = 2
+      -- Absent : faux)
+  assertion existe x parmi document.mentions_de_paiements_imposables tel que x.paiement = 4 et x.bénéficiaire = 12 et x.montant = 1 000 € et x.nature = 1 et x.date_du_paiement = |1982-02-04| et (selon x.personnes_à_charge sous forme
+      -- Présent contenu k : faux
+      -- Absent : vrai)
+  # LEGIARTI000006307128, date de début de la version : le cas s'applique dès le premier jour.
+  définition livre_spécial.date_d_application égal à |1982-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun document de paye.
+  définition livre_spécial.paiements égal à [MentionsEnregistrementPaye86Paiement { -- identifiant: 1 -- bénéficiaire: 10 -- appréciation_somme_imposable: vrai -- date_du_paiement: |1982-02-01| -- nature: 1 -- montant: 1 000 € }; MentionsEnregistrementPaye86Paiement { -- identifiant: 2 -- bénéficiaire: 10 -- appréciation_somme_imposable: vrai -- date_du_paiement: |1982-02-02| -- nature: 2 -- montant: 500 € }; MentionsEnregistrementPaye86Paiement { -- identifiant: 3 -- bénéficiaire: 11 -- appréciation_somme_imposable: faux -- date_du_paiement: |1982-02-03| -- nature: 1 -- montant: 1 000 € }; MentionsEnregistrementPaye86Paiement { -- identifiant: 4 -- bénéficiaire: 12 -- appréciation_somme_imposable: vrai -- date_du_paiement: |1982-02-04| -- nature: 1 -- montant: 1 000 € }]
+  définition livre_spécial.document_de_paye_existant égal à faux
+  définition livre_spécial.personnes_à_charge_déclarées_par_bénéficiaire égal à [MentionsEnregistrementPaye86Charges { -- bénéficiaire: 10 -- nombre_déclaré: Présent contenu 2 }; MentionsEnregistrementPaye86Charges { -- bénéficiaire: 12 -- nombre_déclaré: Absent }]
+  assertion livre_spécial.support_de_mention sous forme LivreSpécial
+  assertion nombre de livre_spécial.mentions_de_paiements_imposables = 3
+  assertion existe x parmi livre_spécial.mentions_de_paiements_imposables tel que x.paiement = 1 et x.bénéficiaire = 10 et x.montant = 1 000 € et x.nature = 1 et x.date_du_paiement = |1982-02-01| et (selon x.personnes_à_charge sous forme
+      -- Présent contenu k : k = 2
+      -- Absent : faux)
+  assertion existe x parmi livre_spécial.mentions_de_paiements_imposables tel que x.paiement = 2 et x.bénéficiaire = 10 et x.montant = 500 € et x.nature = 2 et x.date_du_paiement = |1982-02-02| et (selon x.personnes_à_charge sous forme
+      -- Présent contenu k : k = 2
+      -- Absent : faux)
+  assertion existe x parmi livre_spécial.mentions_de_paiements_imposables tel que x.paiement = 4 et x.bénéficiaire = 12 et x.montant = 1 000 € et x.nature = 1 et x.date_du_paiement = |1982-02-04| et (selon x.personnes_à_charge sous forme
+      -- Présent contenu k : faux
+      -- Absent : vrai)
+```

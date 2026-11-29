@@ -1,0 +1,69 @@
+#### Article 1647-00 A|LEGIARTI000006306861
+
+Les prélèvements pour frais d'assiette et de recouvrement mentionnés aux articles 1641 et 1647 sont arrondis à l'euro le plus proche. La fraction d'euro égale à 0,50 est comptée pour 1.
+
+Interface `ArrondiFraisAssietteRecouvrement1647ZéroA@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant indique si le prélèvement est visé aux articles 1641 ou 1647 et fournit les frais avant arrondi. La sortie donne les frais arrondis à l’euro le plus proche, la fraction de 0,50 comptée pour 1 ; elle est absente pour un autre prélèvement. La liquidation initiale n’est pas traduite.
+
+```catala
+déclaration champ d'application ArrondiFraisAssietteRecouvrement1647ZéroA:
+  entrée date_d_application contenu date
+  entrée prélèvement_est_visé_au_1641_ou_1647 contenu booléen
+  entrée frais_avant_arrondi contenu argent
+  résultat frais_arrondis contenu optionnel de argent
+
+champ d'application ArrondiFraisAssietteRecouvrement1647ZéroA:
+  # LEGIARTI000006306861, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+  # Cohérence des entrées, CGI, article 1647-00 A : des frais ne sont pas négatifs.
+  assertion frais_avant_arrondi >= 0 €
+
+  # CGI, article 1647-00 A : arrondi à l'euro le plus proche, 0,50 compté pour 1 ; l'arrondi de Catala applique
+  # cette règle aux montants positifs.
+  définition frais_arrondis égal à
+    si prélèvement_est_visé_au_1641_ou_1647 alors Présent contenu (arrondi de frais_avant_arrondi)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestArrondiFraisAssietteRecouvrement1647ZéroA:
+  sous_la_moitié champ d'application ArrondiFraisAssietteRecouvrement1647ZéroA
+  moitié champ d'application ArrondiFraisAssietteRecouvrement1647ZéroA
+  au_dessus champ d'application ArrondiFraisAssietteRecouvrement1647ZéroA
+  zéro champ d'application ArrondiFraisAssietteRecouvrement1647ZéroA
+  autre champ d'application ArrondiFraisAssietteRecouvrement1647ZéroA
+
+champ d'application TestArrondiFraisAssietteRecouvrement1647ZéroA:
+  # LEGIARTI000006306861, date de début de la version : le cas s'applique dès le premier jour.
+  définition sous_la_moitié.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 8,49 € donne 8 €.
+  définition sous_la_moitié.prélèvement_est_visé_au_1641_ou_1647 égal à vrai
+  définition sous_la_moitié.frais_avant_arrondi égal à 8,49 €
+  assertion sous_la_moitié.frais_arrondis = Présent contenu 8 €
+  # LEGIARTI000006306861, date de début de la version : le cas s'applique dès le premier jour.
+  définition moitié.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 8,50 € donne 9 €.
+  définition moitié.prélèvement_est_visé_au_1641_ou_1647 égal à vrai
+  définition moitié.frais_avant_arrondi égal à 8,50 €
+  assertion moitié.frais_arrondis = Présent contenu 9 €
+  # LEGIARTI000006306861, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_dessus.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 8,51 € donne 9 €.
+  définition au_dessus.prélèvement_est_visé_au_1641_ou_1647 égal à vrai
+  définition au_dessus.frais_avant_arrondi égal à 8,51 €
+  assertion au_dessus.frais_arrondis = Présent contenu 9 €
+  # LEGIARTI000006306861, date de début de la version : le cas s'applique dès le premier jour.
+  définition zéro.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,49 € donne zéro.
+  définition zéro.prélèvement_est_visé_au_1641_ou_1647 égal à vrai
+  définition zéro.frais_avant_arrondi égal à 0,49 €
+  assertion zéro.frais_arrondis = Présent contenu 0 €
+  # LEGIARTI000006306861, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prélèvement non visé.
+  définition autre.prélèvement_est_visé_au_1641_ou_1647 égal à faux
+  définition autre.frais_avant_arrondi égal à 8,50 €
+  assertion (selon autre.frais_arrondis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
