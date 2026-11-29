@@ -1,0 +1,172 @@
+#### Article 1043 A|LEGIARTI000006305785
+
+Dans le département de la Guyane, les tarifs des droits de timbre prévus par le présent code sont réduits de moitié. La même réduction est applicable aux tarifs des droits d'enregistrement et de la taxe de publicité foncière, sauf lorsque ces droits et taxe sont perçus au taux prévu à l'article 1594 D.
+
+Interface `TarifsGuyane1043A@v1`. Version applicable à compter du 2000-03-31, sans date de fin connue.
+
+L’appelant indique si le département est la Guyane, qualifie le droit, fournit le tarif normal (montant ou taux) et indique si la perception se fait au taux de l’article 1594 D. La sortie donne le tarif réduit de moitié ; elle est absente lorsque la réduction ne s’applique pas, le tarif normal restant alors hors de ce calcul. La liquidation et le taux de l’article 1594 D ne sont pas traduits.
+
+```catala
+déclaration énumération TarifsGuyane1043ADroit:
+  -- Timbre
+  -- Enregistrement
+  -- TaxeDePublicitéFoncière
+  -- AutreDroit1043A
+
+déclaration énumération TarifsGuyane1043ATarif:
+  -- MontantDuTarif contenu argent
+  -- TauxDuTarif contenu décimal
+
+déclaration champ d'application TarifsGuyane1043A:
+  entrée date_d_application contenu date
+  entrée département_est_la_guyane contenu booléen
+  entrée droit contenu TarifsGuyane1043ADroit
+  entrée tarif_normal contenu TarifsGuyane1043ATarif
+  entrée perception_selon_taux_1594_d contenu booléen
+  interne réduction_applicable contenu booléen
+  résultat tarif_retenu_selon_1043_a contenu optionnel de TarifsGuyane1043ATarif
+
+champ d'application TarifsGuyane1043A:
+  # LEGIARTI000006305785, début de validité de la version.
+  assertion date_d_application >= |2000-03-31|
+  # Cohérence des entrées, CGI, article 1043 A : un tarif n'est pas négatif.
+  assertion (selon tarif_normal sous forme
+    -- MontantDuTarif contenu montant : montant >= 0 €
+    # Cohérence des entrées, CGI, article 1043 A : taux au moins égal à zéro.
+    -- TauxDuTarif contenu taux : taux >= 0,0)
+
+  # CGI, article 1043 A, alinéas 1 et 2 : timbre réduit en Guyane ; enregistrement et publicité foncière aussi,
+  # sauf au taux de l'article 1594 D.
+  définition réduction_applicable égal à
+    département_est_la_guyane
+    et (selon droit sous forme
+        -- Timbre : vrai
+        -- Enregistrement : non perception_selon_taux_1594_d
+        -- TaxeDePublicitéFoncière : non perception_selon_taux_1594_d
+        -- AutreDroit1043A : faux)
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit la moitié d'un montant au centime.
+  # CGI, article 1043 A : « réduits de moitié ».
+  définition tarif_retenu_selon_1043_a égal à
+    si non réduction_applicable alors Absent
+    sinon Présent contenu
+      (selon tarif_normal sous forme
+       # CGI, article 1043 A : moitié.
+       -- MontantDuTarif contenu montant : MontantDuTarif contenu (montant * 50 %)
+       # CGI, article 1043 A : moitié.
+       -- TauxDuTarif contenu taux : TauxDuTarif contenu (taux * 50 %))
+
+#[test]
+déclaration champ d'application TestTarifsGuyane1043A:
+  timbre champ d'application TarifsGuyane1043A
+  timbre_centimes champ d'application TarifsGuyane1043A
+  enregistrement champ d'application TarifsGuyane1043A
+  publicité champ d'application TarifsGuyane1043A
+  taux_1594_d champ d'application TarifsGuyane1043A
+  publicité_1594_d champ d'application TarifsGuyane1043A
+  timbre_avec_indication champ d'application TarifsGuyane1043A
+  hors_guyane champ d'application TarifsGuyane1043A
+  autre_droit champ d'application TarifsGuyane1043A
+
+champ d'application TestTarifsGuyane1043A:
+  # LEGIARTI000006305785, date de début de la version : le cas s'applique dès le premier jour.
+  définition timbre.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; timbre de 10 € réduit à 5 €.
+  définition timbre.département_est_la_guyane égal à vrai
+  définition timbre.droit égal à Timbre
+  définition timbre.tarif_normal égal à MontantDuTarif contenu 10 €
+  définition timbre.perception_selon_taux_1594_d égal à faux
+  assertion (selon timbre.tarif_retenu_selon_1043_a sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- MontantDuTarif contenu m : m = 5 €
+       -- TauxDuTarif contenu q : faux)
+    -- Absent : faux)
+  # LEGIARTI000006305785, date de début de la version : le cas s'applique dès le premier jour.
+  définition timbre_centimes.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; timbre de 0,05 € : 0,025 € arrondi à 0,03 €.
+  définition timbre_centimes.département_est_la_guyane égal à vrai
+  définition timbre_centimes.droit égal à Timbre
+  définition timbre_centimes.tarif_normal égal à MontantDuTarif contenu 0,05 €
+  définition timbre_centimes.perception_selon_taux_1594_d égal à faux
+  assertion (selon timbre_centimes.tarif_retenu_selon_1043_a sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- MontantDuTarif contenu m : m = 0,03 €
+       -- TauxDuTarif contenu q : faux)
+    -- Absent : faux)
+  # LEGIARTI000006305785, date de début de la version : le cas s'applique dès le premier jour.
+  définition enregistrement.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux d'enregistrement de 5 % réduit à 2,5 %.
+  définition enregistrement.département_est_la_guyane égal à vrai
+  définition enregistrement.droit égal à Enregistrement
+  définition enregistrement.tarif_normal égal à TauxDuTarif contenu 5 %
+  définition enregistrement.perception_selon_taux_1594_d égal à faux
+  assertion (selon enregistrement.tarif_retenu_selon_1043_a sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- MontantDuTarif contenu m : faux
+       -- TauxDuTarif contenu q : q = 2,5 %)
+    -- Absent : faux)
+  # LEGIARTI000006305785, date de début de la version : le cas s'applique dès le premier jour.
+  définition publicité.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux de publicité foncière réduit.
+  définition publicité.département_est_la_guyane égal à vrai
+  définition publicité.droit égal à TaxeDePublicitéFoncière
+  définition publicité.tarif_normal égal à TauxDuTarif contenu 0,7 %
+  définition publicité.perception_selon_taux_1594_d égal à faux
+  assertion (selon publicité.tarif_retenu_selon_1043_a sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- MontantDuTarif contenu m : faux
+       -- TauxDuTarif contenu q : q = 0,35 %)
+    -- Absent : faux)
+  # LEGIARTI000006305785, date de début de la version : le cas s'applique dès le premier jour.
+  définition taux_1594_d.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; perception au taux de l'article 1594 D.
+  définition taux_1594_d.département_est_la_guyane égal à vrai
+  définition taux_1594_d.droit égal à Enregistrement
+  définition taux_1594_d.tarif_normal égal à TauxDuTarif contenu 3,8 %
+  définition taux_1594_d.perception_selon_taux_1594_d égal à vrai
+  assertion (selon taux_1594_d.tarif_retenu_selon_1043_a sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305785, date de début de la version : le cas s'applique dès le premier jour.
+  définition publicité_1594_d.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publicité foncière au taux de l'article 1594 D.
+  définition publicité_1594_d.département_est_la_guyane égal à vrai
+  définition publicité_1594_d.droit égal à TaxeDePublicitéFoncière
+  définition publicité_1594_d.tarif_normal égal à TauxDuTarif contenu 3,8 %
+  définition publicité_1594_d.perception_selon_taux_1594_d égal à vrai
+  assertion (selon publicité_1594_d.tarif_retenu_selon_1043_a sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305785, date de début de la version : le cas s'applique dès le premier jour.
+  définition timbre_avec_indication.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le timbre est réduit même si l'indication 1594 D est vraie.
+  définition timbre_avec_indication.département_est_la_guyane égal à vrai
+  définition timbre_avec_indication.droit égal à Timbre
+  définition timbre_avec_indication.tarif_normal égal à MontantDuTarif contenu 10 €
+  définition timbre_avec_indication.perception_selon_taux_1594_d égal à vrai
+  assertion (selon timbre_avec_indication.tarif_retenu_selon_1043_a sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- MontantDuTarif contenu m : m = 5 €
+       -- TauxDuTarif contenu q : faux)
+    -- Absent : faux)
+  # LEGIARTI000006305785, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_guyane.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre département.
+  définition hors_guyane.département_est_la_guyane égal à faux
+  définition hors_guyane.droit égal à Timbre
+  définition hors_guyane.tarif_normal égal à MontantDuTarif contenu 10 €
+  définition hors_guyane.perception_selon_taux_1594_d égal à faux
+  assertion (selon hors_guyane.tarif_retenu_selon_1043_a sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305785, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_droit.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre droit.
+  définition autre_droit.département_est_la_guyane égal à vrai
+  définition autre_droit.droit égal à AutreDroit1043A
+  définition autre_droit.tarif_normal égal à MontantDuTarif contenu 10 €
+  définition autre_droit.perception_selon_taux_1594_d égal à faux
+  assertion (selon autre_droit.tarif_retenu_selon_1043_a sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
