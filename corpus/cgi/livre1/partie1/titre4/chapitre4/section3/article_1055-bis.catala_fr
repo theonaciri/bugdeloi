@@ -39,11 +39,16 @@ champ d'application AbattementPremièreCessionLogement1055Bis:
   assertion (Date.ajout_arrondi_inférieur de date_de_référence, durée_continue_habitation_principale)
     <= date_acte_acquéreur
 
+  # TODO juridique : les durées sont comparées par leurs échéances, à partir de la même date ; un quantième
+  # absent du mois d'arrivée est ramené à la fin de ce mois.
   # CGI, article 1055 bis, 3° : engagement d'au moins trois ans à compter de l'acte.
   définition engagement_suffisant égal à
     selon engagement_d_habitation_de_l_acquéreur sous forme
     # CGI, article 1055 bis, 3° : trois ans.
-    -- Présent contenu durée_engagée : durée_engagée >= 3 an
+    -- Présent contenu durée_engagée :
+      (Date.ajout_arrondi_inférieur de date_acte_acquéreur, durée_engagée)
+      # CGI, article 1055 bis, 3° : trois ans.
+      >= (Date.ajout_arrondi_inférieur de date_acte_acquéreur, 3 an)
     -- Absent : faux
 
   # CGI, article 1055 bis, alinéas 1 à 6 : abattement de 91 000 € sur la première cession onéreuse, sans
@@ -54,7 +59,9 @@ champ d'application AbattementPremièreCessionLogement1055Bis:
       et non transmission_gratuite_depuis_acquisition
       et appréciation_habitation_principale_continue_depuis_date_de_référence
       # CGI, article 1055 bis, 2° : cinq ans.
-      et durée_continue_habitation_principale >= 5 an
+      et (Date.ajout_arrondi_inférieur de date_de_référence, durée_continue_habitation_principale)
+        # CGI, article 1055 bis, 2° : cinq ans.
+        >= (Date.ajout_arrondi_inférieur de date_de_référence, 5 an)
       et engagement_suffisant
       et non acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble
     # CGI, article 1055 bis : abattement de 91 000 €.
@@ -68,6 +75,9 @@ champ d'application AbattementPremièreCessionLogement1055Bis:
 
 #[test]
 déclaration champ d'application TestAbattementPremièreCessionLogement1055Bis:
+  engagement_en_jours_insuffisant champ d'application AbattementPremièreCessionLogement1055Bis
+  engagement_avec_des_jours champ d'application AbattementPremièreCessionLogement1055Bis
+  habitation_avec_des_jours champ d'application AbattementPremièreCessionLogement1055Bis
   conditions_réunies champ d'application AbattementPremièreCessionLogement1055Bis
   cinq_ans champ d'application AbattementPremièreCessionLogement1055Bis
   quatre_ans_onze_mois champ d'application AbattementPremièreCessionLogement1055Bis
@@ -264,4 +274,48 @@ champ d'application TestAbattementPremièreCessionLogement1055Bis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   assertion réduction.date_de_départ_de_l_engagement = Présent contenu |2003-01-01|
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; habitation continue de cinq ans et un jour, acquisition le 1er janvier 1998, acte le 2 janvier 2003.
+  définition habitation_avec_des_jours.date_d_application égal à |2002-03-31|
+  définition habitation_avec_des_jours.appréciation_immeuble_visé_793_2_4 égal à vrai
+  définition habitation_avec_des_jours.première_cession_onéreuse égal à vrai
+  définition habitation_avec_des_jours.transmission_gratuite_depuis_acquisition égal à faux
+  définition habitation_avec_des_jours.date_acquisition_initiale égal à |1998-01-01|
+  définition habitation_avec_des_jours.date_achèvement égal à Absent
+  définition habitation_avec_des_jours.date_acte_acquéreur égal à |2003-01-02|
+  définition habitation_avec_des_jours.appréciation_habitation_principale_continue_depuis_date_de_référence égal à vrai
+  définition habitation_avec_des_jours.durée_continue_habitation_principale égal à 5 an + 1 jour
+  définition habitation_avec_des_jours.engagement_d_habitation_de_l_acquéreur égal à Présent contenu 3 an
+  définition habitation_avec_des_jours.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à faux
+  assertion habitation_avec_des_jours.abattement_d_assiette_selon_1055_bis = Présent contenu 91 000 €
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement de trois ans et un jour.
+  définition engagement_avec_des_jours.date_d_application égal à |2002-03-31|
+  définition engagement_avec_des_jours.appréciation_immeuble_visé_793_2_4 égal à vrai
+  définition engagement_avec_des_jours.première_cession_onéreuse égal à vrai
+  définition engagement_avec_des_jours.transmission_gratuite_depuis_acquisition égal à faux
+  définition engagement_avec_des_jours.date_acquisition_initiale égal à |1990-01-01|
+  définition engagement_avec_des_jours.date_achèvement égal à Absent
+  définition engagement_avec_des_jours.date_acte_acquéreur égal à |2003-01-01|
+  définition engagement_avec_des_jours.appréciation_habitation_principale_continue_depuis_date_de_référence égal à vrai
+  définition engagement_avec_des_jours.durée_continue_habitation_principale égal à 13 an
+  définition engagement_avec_des_jours.engagement_d_habitation_de_l_acquéreur égal à Présent contenu (3 an + 1 jour)
+  définition engagement_avec_des_jours.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à faux
+  assertion engagement_avec_des_jours.abattement_d_assiette_selon_1055_bis = Présent contenu 91 000 €
+  # LEGIARTI000006305820, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement de deux ans et trois cents jours.
+  définition engagement_en_jours_insuffisant.date_d_application égal à |2002-03-31|
+  définition engagement_en_jours_insuffisant.appréciation_immeuble_visé_793_2_4 égal à vrai
+  définition engagement_en_jours_insuffisant.première_cession_onéreuse égal à vrai
+  définition engagement_en_jours_insuffisant.transmission_gratuite_depuis_acquisition égal à faux
+  définition engagement_en_jours_insuffisant.date_acquisition_initiale égal à |1990-01-01|
+  définition engagement_en_jours_insuffisant.date_achèvement égal à Absent
+  définition engagement_en_jours_insuffisant.date_acte_acquéreur égal à |2003-01-01|
+  définition engagement_en_jours_insuffisant.appréciation_habitation_principale_continue_depuis_date_de_référence égal à vrai
+  définition engagement_en_jours_insuffisant.durée_continue_habitation_principale égal à 13 an
+  définition engagement_en_jours_insuffisant.engagement_d_habitation_de_l_acquéreur égal à Présent contenu (2 an + 300 jour)
+  définition engagement_en_jours_insuffisant.acquéreur_a_bénéficié_réduction_199_undecies_ou_a_pour_immeuble égal à faux
+  assertion (selon engagement_en_jours_insuffisant.abattement_d_assiette_selon_1055_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
 ```
