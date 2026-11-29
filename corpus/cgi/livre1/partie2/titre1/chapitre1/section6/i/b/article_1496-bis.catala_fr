@@ -1,0 +1,182 @@
+#### Article 1496 bis|LEGIARTI000006306249
+
+Le conseil municipal d'une commune dont le territoire était, avant l'entrée en vigueur de la loi n° 83-636 du 13 juillet 1983 modifiée portant modification du statut des agglomérations nouvelles, partiellement inclus dans la zone de compétence d'un syndicat communautaire d'aménagement créé en application de la loi n° 70-610 du 10 juillet 1970, peut décider, par une délibération prise avant le 1er juillet 1986, que l'ensemble des locaux d'habitation et des locaux à usage professionnel de la commune sera évalué, à compter du 1er janvier 1987, par application des tarifs en vigueur dans la partie du territoire communal située hors de la zone de compétence du syndicat.
+
+Interface `TarifsCommuneAgglomération1496Bis@v1`. Version applicable à compter du 1992-07-04, sans date de fin connue.
+
+L’appelant apprécie la situation de la commune avant la loi n° 83-636, fournit la délibération du conseil municipal, la catégorie et la situation du local, la date d’évaluation et la référence du tarif en vigueur hors de la zone du syndicat (un entier). La sortie donne ce tarif lorsque l’article s’applique. La détermination du tarif n’est pas traduite.
+
+```catala
+déclaration énumération TarifsCommuneAgglomération1496BisCatégorie:
+  -- LocalDHabitation
+  -- LocalProfessionnel
+  -- AutreLocal1496Bis
+
+déclaration structure TarifsCommuneAgglomération1496BisDélibération:
+  donnée date_de_délibération contenu date
+  donnée applique_les_tarifs_hors_zone contenu booléen
+
+déclaration champ d'application TarifsCommuneAgglomération1496Bis:
+  entrée date_d_application contenu date
+  entrée appréciation_commune_partiellement_incluse_dans_syndicat_qualifié_avant_loi_1983 contenu booléen
+  entrée délibération_du_conseil contenu optionnel de TarifsCommuneAgglomération1496BisDélibération
+  entrée catégorie_de_local contenu TarifsCommuneAgglomération1496BisCatégorie
+  entrée local_situé_dans_la_commune contenu booléen
+  entrée date_d_évaluation contenu date
+  entrée tarif_en_vigueur_hors_zone_du_syndicat contenu optionnel de entier
+  résultat tarif_retenu_selon_1496_bis contenu optionnel de entier
+
+champ d'application TarifsCommuneAgglomération1496Bis:
+  # LEGIARTI000006306249, début de validité de la version.
+  assertion date_d_application >= |1992-07-04|
+  # CGI, article 1496 bis : délibération avant le 1er juillet 1986, évaluation des locaux d'habitation et
+  # professionnels à compter du 1er janvier 1987 aux tarifs de la partie hors zone.
+  définition tarif_retenu_selon_1496_bis égal à
+    si appréciation_commune_partiellement_incluse_dans_syndicat_qualifié_avant_loi_1983
+      et (selon délibération_du_conseil sous forme
+          -- Présent contenu délibération :
+            délibération.applique_les_tarifs_hors_zone
+            # CGI, article 1496 bis : « avant le 1er juillet 1986 ».
+            et délibération.date_de_délibération < |1986-07-01|
+          -- Absent : faux)
+      et local_situé_dans_la_commune
+      et (selon catégorie_de_local sous forme
+          -- LocalDHabitation : vrai
+          -- LocalProfessionnel : vrai
+          -- AutreLocal1496Bis : faux)
+      # CGI, article 1496 bis : « à compter du 1er janvier 1987 ».
+      et date_d_évaluation >= |1987-01-01|
+    alors tarif_en_vigueur_hors_zone_du_syndicat
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestTarifsCommuneAgglomération1496Bis:
+  habitation champ d'application TarifsCommuneAgglomération1496Bis
+  professionnel champ d'application TarifsCommuneAgglomération1496Bis
+  autre_local champ d'application TarifsCommuneAgglomération1496Bis
+  premier_juillet champ d'application TarifsCommuneAgglomération1496Bis
+  autre_objet champ d'application TarifsCommuneAgglomération1496Bis
+  sans_délibération champ d'application TarifsCommuneAgglomération1496Bis
+  avant_1987 champ d'application TarifsCommuneAgglomération1496Bis
+  autre_commune champ d'application TarifsCommuneAgglomération1496Bis
+  hors_commune champ d'application TarifsCommuneAgglomération1496Bis
+  sans_tarif champ d'application TarifsCommuneAgglomération1496Bis
+
+champ d'application TestTarifsCommuneAgglomération1496Bis:
+  # LEGIARTI000006306249, date de début de la version : le cas s'applique dès le premier jour.
+  définition habitation.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local d'habitation, évaluation au 1er janvier 1987.
+  définition habitation.appréciation_commune_partiellement_incluse_dans_syndicat_qualifié_avant_loi_1983 égal à vrai
+  définition habitation.délibération_du_conseil égal à Présent contenu TarifsCommuneAgglomération1496BisDélibération { -- date_de_délibération: |1986-06-30| -- applique_les_tarifs_hors_zone: vrai }
+  définition habitation.catégorie_de_local égal à LocalDHabitation
+  définition habitation.local_situé_dans_la_commune égal à vrai
+  définition habitation.date_d_évaluation égal à |1987-01-01|
+  définition habitation.tarif_en_vigueur_hors_zone_du_syndicat égal à Présent contenu 77
+  assertion habitation.tarif_retenu_selon_1496_bis = Présent contenu 77
+  # LEGIARTI000006306249, date de début de la version : le cas s'applique dès le premier jour.
+  définition professionnel.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local professionnel.
+  définition professionnel.appréciation_commune_partiellement_incluse_dans_syndicat_qualifié_avant_loi_1983 égal à vrai
+  définition professionnel.délibération_du_conseil égal à Présent contenu TarifsCommuneAgglomération1496BisDélibération { -- date_de_délibération: |1986-06-30| -- applique_les_tarifs_hors_zone: vrai }
+  définition professionnel.catégorie_de_local égal à LocalProfessionnel
+  définition professionnel.local_situé_dans_la_commune égal à vrai
+  définition professionnel.date_d_évaluation égal à |1993-01-01|
+  définition professionnel.tarif_en_vigueur_hors_zone_du_syndicat égal à Présent contenu 77
+  assertion professionnel.tarif_retenu_selon_1496_bis = Présent contenu 77
+  # LEGIARTI000006306249, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_local.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre local.
+  définition autre_local.appréciation_commune_partiellement_incluse_dans_syndicat_qualifié_avant_loi_1983 égal à vrai
+  définition autre_local.délibération_du_conseil égal à Présent contenu TarifsCommuneAgglomération1496BisDélibération { -- date_de_délibération: |1986-06-30| -- applique_les_tarifs_hors_zone: vrai }
+  définition autre_local.catégorie_de_local égal à AutreLocal1496Bis
+  définition autre_local.local_situé_dans_la_commune égal à vrai
+  définition autre_local.date_d_évaluation égal à |1987-01-01|
+  définition autre_local.tarif_en_vigueur_hors_zone_du_syndicat égal à Présent contenu 77
+  assertion (selon autre_local.tarif_retenu_selon_1496_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006306249, date de début de la version : le cas s'applique dès le premier jour.
+  définition premier_juillet.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délibération le 1er juillet 1986.
+  définition premier_juillet.appréciation_commune_partiellement_incluse_dans_syndicat_qualifié_avant_loi_1983 égal à vrai
+  définition premier_juillet.délibération_du_conseil égal à Présent contenu TarifsCommuneAgglomération1496BisDélibération { -- date_de_délibération: |1986-07-01| -- applique_les_tarifs_hors_zone: vrai }
+  définition premier_juillet.catégorie_de_local égal à LocalDHabitation
+  définition premier_juillet.local_situé_dans_la_commune égal à vrai
+  définition premier_juillet.date_d_évaluation égal à |1987-01-01|
+  définition premier_juillet.tarif_en_vigueur_hors_zone_du_syndicat égal à Présent contenu 77
+  assertion (selon premier_juillet.tarif_retenu_selon_1496_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006306249, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_objet.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délibération sur un autre sujet.
+  définition autre_objet.appréciation_commune_partiellement_incluse_dans_syndicat_qualifié_avant_loi_1983 égal à vrai
+  définition autre_objet.délibération_du_conseil égal à Présent contenu TarifsCommuneAgglomération1496BisDélibération { -- date_de_délibération: |1986-06-30| -- applique_les_tarifs_hors_zone: faux }
+  définition autre_objet.catégorie_de_local égal à LocalDHabitation
+  définition autre_objet.local_situé_dans_la_commune égal à vrai
+  définition autre_objet.date_d_évaluation égal à |1987-01-01|
+  définition autre_objet.tarif_en_vigueur_hors_zone_du_syndicat égal à Présent contenu 77
+  assertion (selon autre_objet.tarif_retenu_selon_1496_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006306249, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_délibération.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune délibération.
+  définition sans_délibération.appréciation_commune_partiellement_incluse_dans_syndicat_qualifié_avant_loi_1983 égal à vrai
+  définition sans_délibération.délibération_du_conseil égal à Absent
+  définition sans_délibération.catégorie_de_local égal à LocalDHabitation
+  définition sans_délibération.local_situé_dans_la_commune égal à vrai
+  définition sans_délibération.date_d_évaluation égal à |1987-01-01|
+  définition sans_délibération.tarif_en_vigueur_hors_zone_du_syndicat égal à Présent contenu 77
+  assertion (selon sans_délibération.tarif_retenu_selon_1496_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006306249, date de début de la version : le cas s'applique dès le premier jour.
+  définition avant_1987.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation en 1986.
+  définition avant_1987.appréciation_commune_partiellement_incluse_dans_syndicat_qualifié_avant_loi_1983 égal à vrai
+  définition avant_1987.délibération_du_conseil égal à Présent contenu TarifsCommuneAgglomération1496BisDélibération { -- date_de_délibération: |1986-06-30| -- applique_les_tarifs_hors_zone: vrai }
+  définition avant_1987.catégorie_de_local égal à LocalDHabitation
+  définition avant_1987.local_situé_dans_la_commune égal à vrai
+  définition avant_1987.date_d_évaluation égal à |1986-12-31|
+  définition avant_1987.tarif_en_vigueur_hors_zone_du_syndicat égal à Présent contenu 77
+  assertion (selon avant_1987.tarif_retenu_selon_1496_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006306249, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_commune.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; commune non qualifiée.
+  définition autre_commune.appréciation_commune_partiellement_incluse_dans_syndicat_qualifié_avant_loi_1983 égal à faux
+  définition autre_commune.délibération_du_conseil égal à Présent contenu TarifsCommuneAgglomération1496BisDélibération { -- date_de_délibération: |1986-06-30| -- applique_les_tarifs_hors_zone: vrai }
+  définition autre_commune.catégorie_de_local égal à LocalDHabitation
+  définition autre_commune.local_situé_dans_la_commune égal à vrai
+  définition autre_commune.date_d_évaluation égal à |1987-01-01|
+  définition autre_commune.tarif_en_vigueur_hors_zone_du_syndicat égal à Présent contenu 77
+  assertion (selon autre_commune.tarif_retenu_selon_1496_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006306249, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_commune.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local hors de la commune.
+  définition hors_commune.appréciation_commune_partiellement_incluse_dans_syndicat_qualifié_avant_loi_1983 égal à vrai
+  définition hors_commune.délibération_du_conseil égal à Présent contenu TarifsCommuneAgglomération1496BisDélibération { -- date_de_délibération: |1986-06-30| -- applique_les_tarifs_hors_zone: vrai }
+  définition hors_commune.catégorie_de_local égal à LocalDHabitation
+  définition hors_commune.local_situé_dans_la_commune égal à faux
+  définition hors_commune.date_d_évaluation égal à |1987-01-01|
+  définition hors_commune.tarif_en_vigueur_hors_zone_du_syndicat égal à Présent contenu 77
+  assertion (selon hors_commune.tarif_retenu_selon_1496_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006306249, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_tarif.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tarif non fourni.
+  définition sans_tarif.appréciation_commune_partiellement_incluse_dans_syndicat_qualifié_avant_loi_1983 égal à vrai
+  définition sans_tarif.délibération_du_conseil égal à Présent contenu TarifsCommuneAgglomération1496BisDélibération { -- date_de_délibération: |1986-06-30| -- applique_les_tarifs_hors_zone: vrai }
+  définition sans_tarif.catégorie_de_local égal à LocalDHabitation
+  définition sans_tarif.local_situé_dans_la_commune égal à vrai
+  définition sans_tarif.date_d_évaluation égal à |1987-01-01|
+  définition sans_tarif.tarif_en_vigueur_hors_zone_du_syndicat égal à Absent
+  assertion (selon sans_tarif.tarif_retenu_selon_1496_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
