@@ -320,8 +320,39 @@ déclaration champ d'application TestAbandonCréanceEtCapital:
   non_joint champ d'application AbandonCréanceEtCapital
   autre_bénéficiaire_de_l_engagement champ d'application AbandonCréanceEtCapital
   aucun_abandon_visé champ d'application AbandonCréanceEtCapital
+  autre_mode champ d'application AbandonCréanceEtCapital
+  part_sans_rattachement champ d'application AbandonCréanceEtCapital
+  autre_souscripteur champ d'application AbandonCréanceEtCapital
+  effet_après_observation champ d'application AbandonCréanceEtCapital
+  effet_au_jour_observé champ d'application AbandonCréanceEtCapital
+  autour_de_la_clôture_insuffisant champ d'application AbandonCréanceEtCapital
+  autour_de_la_clôture_suffisant champ d'application AbandonCréanceEtCapital
+  interne opération_unique contenu liste de AbandonCréanceEtCapitalOpération
+    dépend de
+      souscripteur contenu AbandonCréanceEtCapitalBénéficiaire,
+      mode_de_libération contenu AbandonCréanceEtCapitalMode,
+      parts contenu liste de AbandonCréanceEtCapitalPart
 
 champ d'application TestAbandonCréanceEtCapital:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule souscription et une libération de 100 € du 1er mars 1985, parts et solde écarté au choix du scénario.
+  définition opération_unique de souscripteur, mode_de_libération, parts égal à [
+    AbandonCréanceEtCapitalOpération {
+      -- identifiant: 1
+      -- date_de_constat: |1985-03-01|
+      -- souscriptions: [
+        AbandonCréanceEtCapitalSouscription {
+          -- montant_nominal: 100 €
+          -- bénéficiaire: souscripteur
+          -- libérations: [
+            AbandonCréanceEtCapitalLibération {
+              -- identifiant: 1 -- date_de_libération: |1985-03-01| -- montant: 100 € -- mode: mode_de_libération
+              -- appréciation_réalisation: AbandonCréanceEtCapitalRéalisation {
+                -- parts_retenues: parts
+                -- qualification_du_solde: SoldeÉcarté } }
+          ] }
+      ] }
+  ]
+
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; abandon 1 de 100 € dont 80 € non déductibles avec participation, abandon 2 de 40 € déductible, abandon 3 de 30 € sans participation.
   définition abandons_de_référence égal à [
     AbandonCréanceEtCapitalAbandon {
@@ -680,4 +711,143 @@ champ d'application TestAbandonCréanceEtCapital:
   assertion (selon aucun_abandon_visé.suivi_de_l_engagement sous forme
     -- HorsRégime : vrai -- n'importe quel : faux)
   assertion nombre de aucun_abandon_visé.part_déductible_hors_du_champ_de_l_exclusion = 2
+
+  # LEGIARTI000006303505, date de début de la version.
+  définition autre_mode.date_d_application égal à |1983-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 € libérés autrement qu'en numéraire ou par conversion : rien ne compte, manquement à l'échéance et 100 € réintégrés.
+  définition autre_mode.identifiant_de_l_engagement_suivi égal à 7
+  définition autre_mode.exercice_des_abandons égal à 1984
+  définition autre_mode.abandons_rattachés égal à abandon_unique
+  définition autre_mode.engagement_au_profit_du_créancier égal à vrai
+  définition autre_mode.joint_à_la_déclaration égal à vrai
+  définition autre_mode.augmentation_prévue égal à 100 €
+  définition autre_mode.date_d_observation égal à |1987-01-15|
+  définition autre_mode.clôture_du_second_exercice_suivant égal à |1986-12-31|
+  définition autre_mode.augmentations_constatées égal à
+    opération_unique de SociétéCréancière, AutreMode,
+      [ AbandonCréanceEtCapitalPart { -- montant: 100 € -- date_d_effet: |1985-03-01| -- rattachement: AuTitreDeLEngagement contenu 7 } ]
+  définition autre_mode.relevé_complet_à_la_date_d_observation égal à vrai
+  définition autre_mode.appréciation_manquement_établi égal à faux
+  assertion (selon autre_mode.suivi_de_l_engagement sous forme -- ManquementÉtabli : vrai -- n'importe quel : faux)
+  assertion (Argent.somme de (transforme chaque r parmi autre_mode.réintégration en r.montant)) = 100 €
+
+  # LEGIARTI000006303505, date de début de la version.
+  définition part_sans_rattachement.date_d_application égal à |1983-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part de 100 € sans rattachement à un engagement : écartée, manquement à l'échéance.
+  définition part_sans_rattachement.identifiant_de_l_engagement_suivi égal à 7
+  définition part_sans_rattachement.exercice_des_abandons égal à 1984
+  définition part_sans_rattachement.abandons_rattachés égal à abandon_unique
+  définition part_sans_rattachement.engagement_au_profit_du_créancier égal à vrai
+  définition part_sans_rattachement.joint_à_la_déclaration égal à vrai
+  définition part_sans_rattachement.augmentation_prévue égal à 100 €
+  définition part_sans_rattachement.date_d_observation égal à |1987-01-15|
+  définition part_sans_rattachement.clôture_du_second_exercice_suivant égal à |1986-12-31|
+  définition part_sans_rattachement.augmentations_constatées égal à
+    opération_unique de SociétéCréancière, Numéraire,
+      [ AbandonCréanceEtCapitalPart { -- montant: 100 € -- date_d_effet: |1985-03-01| -- rattachement: SansRattachement } ]
+  définition part_sans_rattachement.relevé_complet_à_la_date_d_observation égal à vrai
+  définition part_sans_rattachement.appréciation_manquement_établi égal à faux
+  assertion (selon part_sans_rattachement.suivi_de_l_engagement sous forme -- ManquementÉtabli : vrai -- n'importe quel : faux)
+  assertion (Argent.somme de (transforme chaque r parmi part_sans_rattachement.réintégration en r.montant)) = 100 €
+
+  # LEGIARTI000006303505, date de début de la version.
+  définition autre_souscripteur.date_d_application égal à |1983-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; souscription d'un autre bénéficiaire que la créancière : écartée, manquement à l'échéance.
+  définition autre_souscripteur.identifiant_de_l_engagement_suivi égal à 7
+  définition autre_souscripteur.exercice_des_abandons égal à 1984
+  définition autre_souscripteur.abandons_rattachés égal à abandon_unique
+  définition autre_souscripteur.engagement_au_profit_du_créancier égal à vrai
+  définition autre_souscripteur.joint_à_la_déclaration égal à vrai
+  définition autre_souscripteur.augmentation_prévue égal à 100 €
+  définition autre_souscripteur.date_d_observation égal à |1987-01-15|
+  définition autre_souscripteur.clôture_du_second_exercice_suivant égal à |1986-12-31|
+  définition autre_souscripteur.augmentations_constatées égal à
+    opération_unique de AutreBénéficiaire, Numéraire,
+      [ AbandonCréanceEtCapitalPart { -- montant: 100 € -- date_d_effet: |1985-03-01| -- rattachement: AuTitreDeLEngagement contenu 7 } ]
+  définition autre_souscripteur.relevé_complet_à_la_date_d_observation égal à vrai
+  définition autre_souscripteur.appréciation_manquement_établi égal à faux
+  assertion (selon autre_souscripteur.suivi_de_l_engagement sous forme -- ManquementÉtabli : vrai -- n'importe quel : faux)
+  assertion (Argent.somme de (transforme chaque r parmi autre_souscripteur.réintégration en r.montant)) = 100 €
+
+  # LEGIARTI000006303505, date de début de la version.
+  définition effet_après_observation.date_d_application égal à |1983-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part à effet le 1er juillet 1986, observation la veille : pas encore réalisée, délai en cours.
+  définition effet_après_observation.identifiant_de_l_engagement_suivi égal à 7
+  définition effet_après_observation.exercice_des_abandons égal à 1984
+  définition effet_après_observation.abandons_rattachés égal à abandon_unique
+  définition effet_après_observation.engagement_au_profit_du_créancier égal à vrai
+  définition effet_après_observation.joint_à_la_déclaration égal à vrai
+  définition effet_après_observation.augmentation_prévue égal à 100 €
+  définition effet_après_observation.date_d_observation égal à |1986-06-30|
+  définition effet_après_observation.clôture_du_second_exercice_suivant égal à |1986-12-31|
+  définition effet_après_observation.augmentations_constatées égal à
+    opération_unique de SociétéCréancière, Numéraire,
+      [ AbandonCréanceEtCapitalPart { -- montant: 100 € -- date_d_effet: |1986-07-01| -- rattachement: AuTitreDeLEngagement contenu 7 } ]
+  définition effet_après_observation.relevé_complet_à_la_date_d_observation égal à vrai
+  définition effet_après_observation.appréciation_manquement_établi égal à faux
+  assertion (selon effet_après_observation.suivi_de_l_engagement sous forme -- EnAttente : vrai -- n'importe quel : faux)
+  assertion (Argent.somme de (transforme chaque r parmi effet_après_observation.réintégration en r.montant)) = 0 €
+
+  # LEGIARTI000006303505, date de début de la version.
+  définition effet_au_jour_observé.date_d_application égal à |1983-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même part observée le jour de son effet : engagement exécuté.
+  définition effet_au_jour_observé.identifiant_de_l_engagement_suivi égal à 7
+  définition effet_au_jour_observé.exercice_des_abandons égal à 1984
+  définition effet_au_jour_observé.abandons_rattachés égal à abandon_unique
+  définition effet_au_jour_observé.engagement_au_profit_du_créancier égal à vrai
+  définition effet_au_jour_observé.joint_à_la_déclaration égal à vrai
+  définition effet_au_jour_observé.augmentation_prévue égal à 100 €
+  définition effet_au_jour_observé.date_d_observation égal à |1986-07-01|
+  définition effet_au_jour_observé.clôture_du_second_exercice_suivant égal à |1986-12-31|
+  définition effet_au_jour_observé.augmentations_constatées égal à
+    opération_unique de SociétéCréancière, Numéraire,
+      [ AbandonCréanceEtCapitalPart { -- montant: 100 € -- date_d_effet: |1986-07-01| -- rattachement: AuTitreDeLEngagement contenu 7 } ]
+  définition effet_au_jour_observé.relevé_complet_à_la_date_d_observation égal à vrai
+  définition effet_au_jour_observé.appréciation_manquement_établi égal à faux
+  assertion (selon effet_au_jour_observé.suivi_de_l_engagement sous forme -- Exécuté : vrai -- n'importe quel : faux)
+  assertion (Argent.somme de (transforme chaque r parmi effet_au_jour_observé.réintégration en r.montant)) = 0 €
+
+  # LEGIARTI000006303505, date de début de la version.
+  définition autour_de_la_clôture_insuffisant.date_d_application égal à |1983-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 60 € à effet la veille de la clôture et 40 € le lendemain, 100 € promis : seuls 60 € comptent, manquement.
+  définition autour_de_la_clôture_insuffisant.identifiant_de_l_engagement_suivi égal à 7
+  définition autour_de_la_clôture_insuffisant.exercice_des_abandons égal à 1984
+  définition autour_de_la_clôture_insuffisant.abandons_rattachés égal à abandon_unique
+  définition autour_de_la_clôture_insuffisant.engagement_au_profit_du_créancier égal à vrai
+  définition autour_de_la_clôture_insuffisant.joint_à_la_déclaration égal à vrai
+  définition autour_de_la_clôture_insuffisant.augmentation_prévue égal à 100 €
+  définition autour_de_la_clôture_insuffisant.date_d_observation égal à |1987-01-15|
+  définition autour_de_la_clôture_insuffisant.clôture_du_second_exercice_suivant égal à |1986-12-31|
+  définition autour_de_la_clôture_insuffisant.augmentations_constatées égal à
+    opération_unique de SociétéCréancière, Numéraire,
+      [ AbandonCréanceEtCapitalPart { -- montant: 60 € -- date_d_effet: |1986-12-30| -- rattachement: AuTitreDeLEngagement contenu 7 };
+        AbandonCréanceEtCapitalPart { -- montant: 40 € -- date_d_effet: |1987-01-01| -- rattachement: AuTitreDeLEngagement contenu 7 } ]
+  définition autour_de_la_clôture_insuffisant.relevé_complet_à_la_date_d_observation égal à vrai
+  définition autour_de_la_clôture_insuffisant.appréciation_manquement_établi égal à faux
+  assertion (selon autour_de_la_clôture_insuffisant.suivi_de_l_engagement sous forme -- ManquementÉtabli : vrai -- n'importe quel : faux)
+  assertion (Argent.somme de (transforme chaque r parmi autour_de_la_clôture_insuffisant.réintégration en r.montant)) = 100 €
+
+  # LEGIARTI000006303505, date de début de la version.
+  définition autour_de_la_clôture_suffisant.date_d_application égal à |1983-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; abandon de 60 € et promesse de 60 € : la part à effet la veille de la clôture suffit.
+  définition autour_de_la_clôture_suffisant.identifiant_de_l_engagement_suivi égal à 7
+  définition autour_de_la_clôture_suffisant.exercice_des_abandons égal à 1984
+  définition autour_de_la_clôture_suffisant.abandons_rattachés égal à [
+    AbandonCréanceEtCapitalAbandon {
+      -- identifiant: 1 -- montant_total: 60 € -- montant_non_déductible: 60 €
+      -- appréciation_participation_145: vrai }
+  ]
+  définition autour_de_la_clôture_suffisant.engagement_au_profit_du_créancier égal à vrai
+  définition autour_de_la_clôture_suffisant.joint_à_la_déclaration égal à vrai
+  définition autour_de_la_clôture_suffisant.augmentation_prévue égal à 60 €
+  définition autour_de_la_clôture_suffisant.date_d_observation égal à |1987-01-15|
+  définition autour_de_la_clôture_suffisant.clôture_du_second_exercice_suivant égal à |1986-12-31|
+  définition autour_de_la_clôture_suffisant.augmentations_constatées égal à
+    opération_unique de SociétéCréancière, Numéraire,
+      [ AbandonCréanceEtCapitalPart { -- montant: 60 € -- date_d_effet: |1986-12-30| -- rattachement: AuTitreDeLEngagement contenu 7 };
+        AbandonCréanceEtCapitalPart { -- montant: 40 € -- date_d_effet: |1987-01-01| -- rattachement: AuTitreDeLEngagement contenu 7 } ]
+  définition autour_de_la_clôture_suffisant.relevé_complet_à_la_date_d_observation égal à vrai
+  définition autour_de_la_clôture_suffisant.appréciation_manquement_établi égal à faux
+  assertion (selon autour_de_la_clôture_suffisant.suivi_de_l_engagement sous forme -- Exécuté : vrai -- n'importe quel : faux)
+  assertion (Argent.somme de (transforme chaque r parmi autour_de_la_clôture_suffisant.réintégration en r.montant)) = 0 €
 ```
