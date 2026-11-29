@@ -120,6 +120,9 @@ champ d'application ImputationPrioritaireDettesBiensExonérés769:
           sinon NonPrioritaireSelon769
         -- biens_cibles: biens
         -- montant_imputé:
+          # TODO juridique : si le souscripteur reste inconnu et que le premier alinéa est rempli, le montant ne
+          # tient compte que des biens du premier alinéa ; le texte ne dit pas s'il doit attendre l'identité du
+          # souscripteur, qui pourrait ajouter les biens en garantie.
           # CGI, article 769 : sans bien cible (zéro), rien à imputer.
           si nombre de biens = 0 alors Absent
           sinon Présent contenu
@@ -132,6 +135,7 @@ champ d'application ImputationPrioritaireDettesBiensExonérés769:
 
 #[test]
 déclaration champ d'application TestImputationPrioritaireDettesBiensExonérés769:
+  montant_limité_au_premier_alinéa champ d'application ImputationPrioritaireDettesBiensExonérés769
   acquisition champ d'application ImputationPrioritaireDettesBiensExonérés769
   dette_supérieure champ d'application ImputationPrioritaireDettesBiensExonérés769
   sans_lien champ d'application ImputationPrioritaireDettesBiensExonérés769
@@ -271,4 +275,14 @@ champ d'application TestImputationPrioritaireDettesBiensExonérés769:
   définition aucune_dette.dettes égal à []
   définition aucune_dette.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
   assertion nombre de aucune_dette.imputation_prioritaire_selon_769 = 0
+  # LEGIARTI000006305393, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dette de 10 000 €, bien acquis de 3 000 €, bien en garantie de 50 000 €, souscripteur inconnu : 3 000 € imputés.
+  définition montant_limité_au_premier_alinéa.date_d_application égal à |1979-07-01|
+  définition montant_limité_au_premier_alinéa.dettes égal à [ImputationPrioritaireDettesBiensExonérés769Dette { -- identifiant: 1 -- montant: 10 000 € -- dette_à_la_charge_du_défunt: vrai -- souscripteur_de_l_emprunt: SouscripteurInconnu -- biens_successoraux_exonérés_liés: [2] -- appréciation_acquisition_ou_intérêt_du_bien: vrai -- biens_exonérés_en_garantie: [1] -- appréciation_intention_de_soustraire_aux_droits: vrai }]
+  définition montant_limité_au_premier_alinéa.valeur_des_biens_liés égal à [ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 1 -- valeur: 50 000 € }; ImputationPrioritaireDettesBiensExonérés769Valeur { -- identifiant_du_bien: 2 -- valeur: 3 000 € }]
+  assertion existe x parmi montant_limité_au_premier_alinéa.imputation_prioritaire_selon_769 tel que
+    x.identifiant = 1 et (x.état_de_la_dette sous forme Prioritaire) et nombre de x.biens_cibles = 1
+    et (selon x.montant_imputé sous forme
+      -- Présent contenu v : v = 3 000 €
+      -- Absent : faux)
 ```
