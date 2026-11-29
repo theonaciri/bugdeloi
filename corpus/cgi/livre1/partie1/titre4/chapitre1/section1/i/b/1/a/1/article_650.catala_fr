@@ -1,0 +1,154 @@
+#### Article 650|LEGIARTI000006305188
+
+1. Les notaires ne peuvent faire enregistrer leurs actes qu'aux services des impôts dans le ressort desquels ils résident. 2. Les huissiers et tous autres ayant pouvoir de faire des exploits ou procès-verbaux font enregistrer leurs actes, soit au service des impôts de leur résidence, soit à celui du lieu où ils les ont faits. 3. Les secrétaires-greffiers, greffiers et greffiers en chef ainsi que les secrétaires des administrations centrales et municipales font enregistrer les actes qu'ils sont tenus de soumettre à cette formalité aux services des impôts dans le ressort desquels ils exercent leurs fonctions.
+
+Interface `ServicesEnregistrementActes650@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant qualifie l’auteur de l’acte, apprécie si l’acte est soumis à la formalité et fournit, quand ils sont connus, les services (identifiés par des entiers) de sa résidence, du lieu de l’acte et du ressort de ses fonctions. La sortie liste les services où l’acte peut être enregistré ; elle est absente hors du champ ou si aucun service utile n’est fourni.
+
+```catala
+déclaration énumération ServicesEnregistrementActes650Auteur:
+  -- Notaire
+  -- HuissierOuAutreHabilité
+  -- GreffierOuSecrétaireDésigné
+  -- AutreAuteur
+
+déclaration champ d'application ServicesEnregistrementActes650:
+  entrée date_d_application contenu date
+  entrée auteur contenu ServicesEnregistrementActes650Auteur
+  entrée appréciation_acte_soumis_à_formalité contenu booléen
+  entrée service_de_résidence contenu optionnel de entier
+  entrée service_du_lieu_de_l_acte contenu optionnel de entier
+  entrée service_du_ressort_des_fonctions contenu optionnel de entier
+  interne liste_du_service contenu liste de entier
+    dépend de service contenu optionnel de entier
+  interne services_retenus contenu liste de entier
+  résultat services_admis_selon_650 contenu optionnel de liste de entier
+
+champ d'application ServicesEnregistrementActes650:
+  # LEGIARTI000006305188, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+  définition liste_du_service de service égal à
+    selon service sous forme
+    -- Présent contenu identifiant : [identifiant]
+    -- Absent : []
+
+  # CGI, article 650, 1 à 3 : notaires au service de leur résidence ; huissiers et autres au service de leur
+  # résidence ou du lieu de l'acte ; greffiers et secrétaires au service du ressort de leurs fonctions.
+  définition services_retenus égal à
+    selon auteur sous forme
+    -- Notaire : liste_du_service de service_de_résidence
+    -- HuissierOuAutreHabilité :
+      (liste_du_service de service_de_résidence)
+      ++ (liste de s parmi (liste_du_service de service_du_lieu_de_l_acte) tel que
+            non (existe t parmi (liste_du_service de service_de_résidence) tel que t = s))
+    -- GreffierOuSecrétaireDésigné : liste_du_service de service_du_ressort_des_fonctions
+    -- AutreAuteur : []
+
+  définition services_admis_selon_650 égal à
+    # CGI, article 650 : seuls les actes soumis à la formalité sont en cause.
+    si appréciation_acte_soumis_à_formalité et nombre de services_retenus > 0
+    alors Présent contenu services_retenus
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestServicesEnregistrementActes650:
+  notaire champ d'application ServicesEnregistrementActes650
+  huissier champ d'application ServicesEnregistrementActes650
+  huissier_même_service champ d'application ServicesEnregistrementActes650
+  huissier_lieu_seul champ d'application ServicesEnregistrementActes650
+  greffier champ d'application ServicesEnregistrementActes650
+  notaire_sans_service champ d'application ServicesEnregistrementActes650
+  autre_auteur champ d'application ServicesEnregistrementActes650
+  acte_non_soumis champ d'application ServicesEnregistrementActes650
+
+champ d'application TestServicesEnregistrementActes650:
+  # LEGIARTI000006305188, date de début de la version : le cas s'applique dès le premier jour.
+  définition notaire.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notaire : service de résidence seul.
+  définition notaire.auteur égal à Notaire
+  définition notaire.appréciation_acte_soumis_à_formalité égal à vrai
+  définition notaire.service_de_résidence égal à Présent contenu 1
+  définition notaire.service_du_lieu_de_l_acte égal à Présent contenu 2
+  définition notaire.service_du_ressort_des_fonctions égal à Présent contenu 3
+  assertion (selon notaire.services_admis_selon_650 sous forme
+    -- Présent contenu services : nombre de services = 1 et (existe s parmi services tel que s = 1)
+    -- Absent : faux)
+  # LEGIARTI000006305188, date de début de la version : le cas s'applique dès le premier jour.
+  définition huissier.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; huissier : résidence ou lieu de l'acte.
+  définition huissier.auteur égal à HuissierOuAutreHabilité
+  définition huissier.appréciation_acte_soumis_à_formalité égal à vrai
+  définition huissier.service_de_résidence égal à Présent contenu 1
+  définition huissier.service_du_lieu_de_l_acte égal à Présent contenu 2
+  définition huissier.service_du_ressort_des_fonctions égal à Présent contenu 3
+  assertion (selon huissier.services_admis_selon_650 sous forme
+    -- Présent contenu services : nombre de services = 2 et (existe s parmi services tel que s = 1) et (existe s parmi services tel que s = 2)
+    -- Absent : faux)
+  # LEGIARTI000006305188, date de début de la version : le cas s'applique dès le premier jour.
+  définition huissier_même_service.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence et lieu dans le même service.
+  définition huissier_même_service.auteur égal à HuissierOuAutreHabilité
+  définition huissier_même_service.appréciation_acte_soumis_à_formalité égal à vrai
+  définition huissier_même_service.service_de_résidence égal à Présent contenu 1
+  définition huissier_même_service.service_du_lieu_de_l_acte égal à Présent contenu 1
+  définition huissier_même_service.service_du_ressort_des_fonctions égal à Présent contenu 3
+  assertion (selon huissier_même_service.services_admis_selon_650 sous forme
+    -- Présent contenu services : nombre de services = 1 et (existe s parmi services tel que s = 1)
+    -- Absent : faux)
+  # LEGIARTI000006305188, date de début de la version : le cas s'applique dès le premier jour.
+  définition huissier_lieu_seul.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; service de résidence inconnu.
+  définition huissier_lieu_seul.auteur égal à HuissierOuAutreHabilité
+  définition huissier_lieu_seul.appréciation_acte_soumis_à_formalité égal à vrai
+  définition huissier_lieu_seul.service_de_résidence égal à Absent
+  définition huissier_lieu_seul.service_du_lieu_de_l_acte égal à Présent contenu 2
+  définition huissier_lieu_seul.service_du_ressort_des_fonctions égal à Présent contenu 3
+  assertion (selon huissier_lieu_seul.services_admis_selon_650 sous forme
+    -- Présent contenu services : nombre de services = 1 et (existe s parmi services tel que s = 2)
+    -- Absent : faux)
+  # LEGIARTI000006305188, date de début de la version : le cas s'applique dès le premier jour.
+  définition greffier.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; greffier : service du ressort des fonctions.
+  définition greffier.auteur égal à GreffierOuSecrétaireDésigné
+  définition greffier.appréciation_acte_soumis_à_formalité égal à vrai
+  définition greffier.service_de_résidence égal à Présent contenu 1
+  définition greffier.service_du_lieu_de_l_acte égal à Présent contenu 2
+  définition greffier.service_du_ressort_des_fonctions égal à Présent contenu 3
+  assertion (selon greffier.services_admis_selon_650 sous forme
+    -- Présent contenu services : nombre de services = 1 et (existe s parmi services tel que s = 3)
+    -- Absent : faux)
+  # LEGIARTI000006305188, date de début de la version : le cas s'applique dès le premier jour.
+  définition notaire_sans_service.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; service de résidence non fourni.
+  définition notaire_sans_service.auteur égal à Notaire
+  définition notaire_sans_service.appréciation_acte_soumis_à_formalité égal à vrai
+  définition notaire_sans_service.service_de_résidence égal à Absent
+  définition notaire_sans_service.service_du_lieu_de_l_acte égal à Présent contenu 2
+  définition notaire_sans_service.service_du_ressort_des_fonctions égal à Présent contenu 3
+  assertion (selon notaire_sans_service.services_admis_selon_650 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305188, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_auteur.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre auteur.
+  définition autre_auteur.auteur égal à AutreAuteur
+  définition autre_auteur.appréciation_acte_soumis_à_formalité égal à vrai
+  définition autre_auteur.service_de_résidence égal à Présent contenu 1
+  définition autre_auteur.service_du_lieu_de_l_acte égal à Présent contenu 2
+  définition autre_auteur.service_du_ressort_des_fonctions égal à Présent contenu 3
+  assertion (selon autre_auteur.services_admis_selon_650 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305188, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte_non_soumis.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte non soumis à la formalité.
+  définition acte_non_soumis.auteur égal à Notaire
+  définition acte_non_soumis.appréciation_acte_soumis_à_formalité égal à faux
+  définition acte_non_soumis.service_de_résidence égal à Présent contenu 1
+  définition acte_non_soumis.service_du_lieu_de_l_acte égal à Présent contenu 2
+  définition acte_non_soumis.service_du_ressort_des_fonctions égal à Présent contenu 3
+  assertion (selon acte_non_soumis.services_admis_selon_650 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

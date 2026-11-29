@@ -1,0 +1,73 @@
+#### Article 641|LEGIARTI000006305176
+
+Les délais pour l'enregistrement des déclarations que les héritiers, donataires ou légataires ont à souscrire des biens à eux échus ou transmis par décès sont : De six mois, à compter du jour du décès, lorsque celui dont on recueille la succession est décédé en France métropolitaine; D'une année, dans tous les autres cas.
+
+Interface `DélaiDéclarationSuccession641@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant apprécie s’il s’agit de la déclaration des biens échus ou transmis par décès que souscrivent héritiers, donataires ou légataires, fournit la date du décès et indique s’il est survenu en France métropolitaine. La sortie donne le point de départ et la durée du délai ; les règles de calendrier ne sont pas traduites.
+
+```catala
+déclaration structure DélaiDéclarationSuccession641Délai:
+  donnée date_de_départ contenu date
+  donnée durée_du_délai contenu durée
+
+déclaration champ d'application DélaiDéclarationSuccession641:
+  entrée date_d_application contenu date
+  entrée appréciation_déclaration_successorale_visée contenu booléen
+  entrée date_du_décès contenu date
+  entrée décès_en_france_métropolitaine contenu booléen
+  résultat délai_nominal_d_enregistrement contenu optionnel de DélaiDéclarationSuccession641Délai
+
+champ d'application DélaiDéclarationSuccession641:
+  # LEGIARTI000006305176, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # CGI, article 641 : six mois à compter du décès survenu en France métropolitaine, une année dans les
+  # autres cas.
+  définition délai_nominal_d_enregistrement égal à
+    si appréciation_déclaration_successorale_visée
+    alors Présent contenu DélaiDéclarationSuccession641Délai {
+      -- date_de_départ: date_du_décès
+      -- durée_du_délai:
+        si décès_en_france_métropolitaine
+        # CGI, article 641, deuxième alinéa : six mois.
+        alors 6 mois
+        # CGI, article 641, troisième alinéa : une année.
+        sinon 1 an
+    }
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestDélaiDéclarationSuccession641:
+  métropole champ d'application DélaiDéclarationSuccession641
+  ailleurs champ d'application DélaiDéclarationSuccession641
+  autre_formalité champ d'application DélaiDéclarationSuccession641
+
+champ d'application TestDélaiDéclarationSuccession641:
+  # LEGIARTI000006305176, date de début de la version : le cas s'applique dès le premier jour.
+  définition métropole.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décès en France métropolitaine.
+  définition métropole.appréciation_déclaration_successorale_visée égal à vrai
+  définition métropole.date_du_décès égal à |1980-02-01|
+  définition métropole.décès_en_france_métropolitaine égal à vrai
+  assertion (selon métropole.délai_nominal_d_enregistrement sous forme
+    -- Présent contenu délai : délai.date_de_départ = |1980-02-01| et délai.durée_du_délai = 6 mois
+    -- Absent : faux)
+  # LEGIARTI000006305176, date de début de la version : le cas s'applique dès le premier jour.
+  définition ailleurs.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décès hors de France métropolitaine.
+  définition ailleurs.appréciation_déclaration_successorale_visée égal à vrai
+  définition ailleurs.date_du_décès égal à |1980-02-01|
+  définition ailleurs.décès_en_france_métropolitaine égal à faux
+  assertion (selon ailleurs.délai_nominal_d_enregistrement sous forme
+    -- Présent contenu délai : délai.date_de_départ = |1980-02-01| et délai.durée_du_délai = 1 an
+    -- Absent : faux)
+  # LEGIARTI000006305176, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_formalité.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formalité qui n'est pas la déclaration visée.
+  définition autre_formalité.appréciation_déclaration_successorale_visée égal à faux
+  définition autre_formalité.date_du_décès égal à |1980-02-01|
+  définition autre_formalité.décès_en_france_métropolitaine égal à vrai
+  assertion (selon autre_formalité.délai_nominal_d_enregistrement sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
