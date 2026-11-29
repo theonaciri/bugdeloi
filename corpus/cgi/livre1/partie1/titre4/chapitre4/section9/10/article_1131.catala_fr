@@ -4,7 +4,7 @@ I. - Sous réserve des dispositions de l'article 1020, l'acquéreur, le donatair
 
 Interface `DonBiensCulturelsEtat1131@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
 
-L’appelant fournit la nature et la qualité du donateur, le bien et sa haute valeur, la destination du don et son délai, la réserve de l’article 1020, l’agrément et l’acceptation, la date d’observation, les stipulations de jouissance, les décès, la dissolution, le début de la réserve, l’accès public, l’attache à un immeuble, l’engagement, la transmission de l’immeuble, le suivi des engagements et une renonciation. Les sorties donnent le statut du don, l’exonération, l’état de la réserve de jouissance et l’exigibilité des droits après refus. L’entrée `renonciation_avec_remise_à_l_état` correspond à la renonciation avec remise de la fiche ; les dates de la fiche sont distinguées. Le décret, la conservation, le montant des droits, l’échéance et la note (1) ne sont pas traduits.
+L’appelant fournit la nature et la qualité du donateur, le bien et sa haute valeur, la destination du don et son délai, la réserve de l’article 1020, l’agrément et l’acceptation, la date d’observation, les stipulations de jouissance, les décès, la dissolution, le début de la réserve, l’accès public, l’attache à un immeuble, l’engagement, la transmission de l’immeuble, le suivi des engagements et une renonciation. Les sorties donnent le statut du don, l’exonération, l’état de la réserve de jouissance et l’exigibilité des droits après refus. Le décret, la conservation, le montant des droits, l’échéance et la note (1) ne sont pas traduits.
 
 ```catala
 déclaration énumération DonBiensCulturelsEtat1131Nature:
@@ -80,7 +80,7 @@ déclaration champ d'application DonBiensCulturelsEtat1131:
   entrée engagement_de_conservation_et_visite_pris_par_le_donateur contenu booléen
   entrée état_de_transmission_de_l_immeuble_à_la_date_d_observation contenu DonBiensCulturelsEtat1131Transmission
   entrée suivi_des_engagements contenu liste de DonBiensCulturelsEtat1131Suivi
-  entrée renonciation_avec_remise_à_l_état contenu optionnel de date
+  entrée renonciation_avec_remise_à_l_etat contenu optionnel de date
   interne don_visé contenu booléen
   interne intervenu contenu booléen
     dépend de événement contenu optionnel de date
@@ -179,6 +179,8 @@ champ d'application DonBiensCulturelsEtat1131:
        sinon
          selon date_de_début_de_réserve sous forme
          -- Présent contenu début :
+           # TODO juridique : le texte ne fixe pas le statut d'une réserve dont le début est postérieur à la date
+           # d'observation ; ce cas donne EnCours.
            # CGI, article 1131, I : vingt-cinq ans.
            (si date_d_observation <= (Date.ajout_arrondi_inférieur de début, 25 an) alors EnCours sinon Échue)
          -- Absent : ConditionsÀÉtablir)
@@ -197,11 +199,15 @@ champ d'application DonBiensCulturelsEtat1131:
        alors ConditionsÀÉtablir sinon EnCours)
     sinon ConditionsÀÉtablir
 
+  # TODO juridique : l'interface ne date pas la transmission de l'immeuble. Une fin selon le deuxième alinéa
+  # (décès, dissolution, vingt-cinq ans) ne peut donc pas être ordonnée avec elle : dès la transmission, le régime
+  # successif est appliqué comme dans la fiche, et un bénéficiaire inconnu laisse les conditions à établir. Seule
+  # la renonciation, indépendante de cet ordre, éteint la réserve. Dater la transmission demanderait une fiche v2.
   # CGI, article 1131, I et III : réserve de jouissance d'une donation réalisée, éteinte par renonciation avec
   # remise ; après transmission de l'immeuble, régime des bénéficiaires successifs.
   définition réserve_de_jouissance égal à
     si non ((statut_du_don sous forme Réalisé) et réserve_de_jouissance_stipulée) alors Aucune
-    sinon si intervenu de renonciation_avec_remise_à_l_état alors Échue
+    sinon si intervenu de renonciation_avec_remise_à_l_etat alors Échue
     sinon
       selon état_de_transmission_de_l_immeuble_à_la_date_d_observation sous forme
       -- AucuneTransmission : réserve_selon_le_deuxième_alinéa
@@ -214,6 +220,7 @@ champ d'application DonBiensCulturelsEtat1131:
 
 #[test]
 déclaration champ d'application TestDonBiensCulturelsEtat1131:
+  stipulation_successive_absente champ d'application DonBiensCulturelsEtat1131
   réalisé champ d'application DonBiensCulturelsEtat1131
   acquéreur_livre champ d'application DonBiensCulturelsEtat1131
   donataire_collection champ d'application DonBiensCulturelsEtat1131
@@ -278,7 +285,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition réalisé.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition réalisé.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition réalisé.suivi_des_engagements égal à []
-  définition réalisé.renonciation_avec_remise_à_l_état égal à Absent
+  définition réalisé.renonciation_avec_remise_à_l_etat égal à Absent
   assertion réalisé.statut_du_don sous forme Réalisé
   assertion réalisé.exonération_selon_1131
   assertion réalisé.réserve_de_jouissance sous forme EnCours
@@ -311,7 +318,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition acquéreur_livre.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition acquéreur_livre.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition acquéreur_livre.suivi_des_engagements égal à []
-  définition acquéreur_livre.renonciation_avec_remise_à_l_état égal à Absent
+  définition acquéreur_livre.renonciation_avec_remise_à_l_etat égal à Absent
   assertion acquéreur_livre.statut_du_don sous forme Réalisé
   assertion acquéreur_livre.exonération_selon_1131
   assertion acquéreur_livre.réserve_de_jouissance sous forme Aucune
@@ -344,7 +351,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition donataire_collection.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition donataire_collection.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition donataire_collection.suivi_des_engagements égal à []
-  définition donataire_collection.renonciation_avec_remise_à_l_état égal à Absent
+  définition donataire_collection.renonciation_avec_remise_à_l_etat égal à Absent
   assertion donataire_collection.statut_du_don sous forme Réalisé
   assertion donataire_collection.exonération_selon_1131
   assertion donataire_collection.réserve_de_jouissance sous forme EnCours
@@ -377,7 +384,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition légataire_document.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition légataire_document.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition légataire_document.suivi_des_engagements égal à []
-  définition légataire_document.renonciation_avec_remise_à_l_état égal à Absent
+  définition légataire_document.renonciation_avec_remise_à_l_etat égal à Absent
   assertion légataire_document.statut_du_don sous forme Réalisé
   assertion légataire_document.exonération_selon_1131
   assertion légataire_document.réserve_de_jouissance sous forme EnCours
@@ -410,7 +417,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition réserve_1020.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition réserve_1020.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition réserve_1020.suivi_des_engagements égal à []
-  définition réserve_1020.renonciation_avec_remise_à_l_état égal à Absent
+  définition réserve_1020.renonciation_avec_remise_à_l_etat égal à Absent
   assertion réserve_1020.statut_du_don sous forme Réalisé
   assertion non réserve_1020.exonération_selon_1131
   assertion réserve_1020.réserve_de_jouissance sous forme EnCours
@@ -443,7 +450,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition autre_qualité.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition autre_qualité.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition autre_qualité.suivi_des_engagements égal à []
-  définition autre_qualité.renonciation_avec_remise_à_l_état égal à Absent
+  définition autre_qualité.renonciation_avec_remise_à_l_etat égal à Absent
   assertion autre_qualité.statut_du_don sous forme HorsChamp
   assertion non autre_qualité.exonération_selon_1131
   assertion autre_qualité.réserve_de_jouissance sous forme Aucune
@@ -476,7 +483,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition autre_bien.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition autre_bien.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition autre_bien.suivi_des_engagements égal à []
-  définition autre_bien.renonciation_avec_remise_à_l_état égal à Absent
+  définition autre_bien.renonciation_avec_remise_à_l_etat égal à Absent
   assertion autre_bien.statut_du_don sous forme HorsChamp
   assertion non autre_bien.exonération_selon_1131
   assertion autre_bien.réserve_de_jouissance sous forme Aucune
@@ -509,7 +516,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition sans_haute_valeur.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition sans_haute_valeur.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition sans_haute_valeur.suivi_des_engagements égal à []
-  définition sans_haute_valeur.renonciation_avec_remise_à_l_état égal à Absent
+  définition sans_haute_valeur.renonciation_avec_remise_à_l_etat égal à Absent
   assertion sans_haute_valeur.statut_du_don sous forme HorsChamp
   assertion non sans_haute_valeur.exonération_selon_1131
   assertion sans_haute_valeur.réserve_de_jouissance sous forme Aucune
@@ -542,7 +549,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition autre_bénéficiaire.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition autre_bénéficiaire.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition autre_bénéficiaire.suivi_des_engagements égal à []
-  définition autre_bénéficiaire.renonciation_avec_remise_à_l_état égal à Absent
+  définition autre_bénéficiaire.renonciation_avec_remise_à_l_etat égal à Absent
   assertion autre_bénéficiaire.statut_du_don sous forme HorsChamp
   assertion non autre_bénéficiaire.exonération_selon_1131
   assertion autre_bénéficiaire.réserve_de_jouissance sous forme Aucune
@@ -575,7 +582,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition hors_délai.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition hors_délai.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition hors_délai.suivi_des_engagements égal à []
-  définition hors_délai.renonciation_avec_remise_à_l_état égal à Absent
+  définition hors_délai.renonciation_avec_remise_à_l_etat égal à Absent
   assertion hors_délai.statut_du_don sous forme HorsChamp
   assertion non hors_délai.exonération_selon_1131
   assertion hors_délai.réserve_de_jouissance sous forme Aucune
@@ -608,7 +615,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition agrément_en_attente.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition agrément_en_attente.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition agrément_en_attente.suivi_des_engagements égal à []
-  définition agrément_en_attente.renonciation_avec_remise_à_l_état égal à Absent
+  définition agrément_en_attente.renonciation_avec_remise_à_l_etat égal à Absent
   assertion agrément_en_attente.statut_du_don sous forme EnAttente
   assertion non agrément_en_attente.exonération_selon_1131
   assertion agrément_en_attente.réserve_de_jouissance sous forme Aucune
@@ -641,7 +648,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition refus.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition refus.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition refus.suivi_des_engagements égal à []
-  définition refus.renonciation_avec_remise_à_l_état égal à Absent
+  définition refus.renonciation_avec_remise_à_l_etat égal à Absent
   assertion refus.statut_du_don sous forme RefuséOuDélaiExpiré
   assertion non refus.exonération_selon_1131
   assertion refus.réserve_de_jouissance sous forme Aucune
@@ -672,7 +679,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition refus_futur.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition refus_futur.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition refus_futur.suivi_des_engagements égal à []
-  définition refus_futur.renonciation_avec_remise_à_l_état égal à Absent
+  définition refus_futur.renonciation_avec_remise_à_l_etat égal à Absent
   assertion refus_futur.statut_du_don sous forme EnAttente
   assertion non refus_futur.exonération_selon_1131
   assertion refus_futur.réserve_de_jouissance sous forme Aucune
@@ -705,7 +712,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition sans_acceptation.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition sans_acceptation.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition sans_acceptation.suivi_des_engagements égal à []
-  définition sans_acceptation.renonciation_avec_remise_à_l_état égal à Absent
+  définition sans_acceptation.renonciation_avec_remise_à_l_etat égal à Absent
   assertion sans_acceptation.statut_du_don sous forme RefuséOuDélaiExpiré
   assertion non sans_acceptation.exonération_selon_1131
   assertion sans_acceptation.réserve_de_jouissance sous forme Aucune
@@ -736,7 +743,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition dernier_jour_du_délai.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition dernier_jour_du_délai.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition dernier_jour_du_délai.suivi_des_engagements égal à []
-  définition dernier_jour_du_délai.renonciation_avec_remise_à_l_état égal à Absent
+  définition dernier_jour_du_délai.renonciation_avec_remise_à_l_etat égal à Absent
   assertion dernier_jour_du_délai.statut_du_don sous forme EnAttente
   assertion non dernier_jour_du_délai.exonération_selon_1131
   assertion dernier_jour_du_délai.réserve_de_jouissance sous forme Aucune
@@ -769,7 +776,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition acceptation_au_terme.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition acceptation_au_terme.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition acceptation_au_terme.suivi_des_engagements égal à []
-  définition acceptation_au_terme.renonciation_avec_remise_à_l_état égal à Absent
+  définition acceptation_au_terme.renonciation_avec_remise_à_l_etat égal à Absent
   assertion acceptation_au_terme.statut_du_don sous forme Réalisé
   assertion acceptation_au_terme.exonération_selon_1131
   assertion acceptation_au_terme.réserve_de_jouissance sous forme EnCours
@@ -802,7 +809,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition acceptation_tardive.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition acceptation_tardive.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition acceptation_tardive.suivi_des_engagements égal à []
-  définition acceptation_tardive.renonciation_avec_remise_à_l_état égal à Absent
+  définition acceptation_tardive.renonciation_avec_remise_à_l_etat égal à Absent
   assertion acceptation_tardive.statut_du_don sous forme RefuséOuDélaiExpiré
   assertion non acceptation_tardive.exonération_selon_1131
   assertion acceptation_tardive.réserve_de_jouissance sous forme Aucune
@@ -833,7 +840,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition acceptation_future.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition acceptation_future.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition acceptation_future.suivi_des_engagements égal à []
-  définition acceptation_future.renonciation_avec_remise_à_l_état égal à Absent
+  définition acceptation_future.renonciation_avec_remise_à_l_etat égal à Absent
   assertion acceptation_future.statut_du_don sous forme EnAttente
   assertion non acceptation_future.exonération_selon_1131
   assertion acceptation_future.réserve_de_jouissance sous forme Aucune
@@ -866,7 +873,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition décès_sans_conjoint.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition décès_sans_conjoint.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition décès_sans_conjoint.suivi_des_engagements égal à []
-  définition décès_sans_conjoint.renonciation_avec_remise_à_l_état égal à Absent
+  définition décès_sans_conjoint.renonciation_avec_remise_à_l_etat égal à Absent
   assertion décès_sans_conjoint.statut_du_don sous forme Réalisé
   assertion décès_sans_conjoint.exonération_selon_1131
   assertion décès_sans_conjoint.réserve_de_jouissance sous forme Échue
@@ -899,7 +906,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition conjoint_survivant.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition conjoint_survivant.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition conjoint_survivant.suivi_des_engagements égal à []
-  définition conjoint_survivant.renonciation_avec_remise_à_l_état égal à Absent
+  définition conjoint_survivant.renonciation_avec_remise_à_l_etat égal à Absent
   assertion conjoint_survivant.statut_du_don sous forme Réalisé
   assertion conjoint_survivant.exonération_selon_1131
   assertion conjoint_survivant.réserve_de_jouissance sous forme EnCours
@@ -932,7 +939,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition conjoint_décédé.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition conjoint_décédé.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition conjoint_décédé.suivi_des_engagements égal à []
-  définition conjoint_décédé.renonciation_avec_remise_à_l_état égal à Absent
+  définition conjoint_décédé.renonciation_avec_remise_à_l_etat égal à Absent
   assertion conjoint_décédé.statut_du_don sous forme Réalisé
   assertion conjoint_décédé.exonération_selon_1131
   assertion conjoint_décédé.réserve_de_jouissance sous forme Échue
@@ -965,7 +972,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition décès_futur.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition décès_futur.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition décès_futur.suivi_des_engagements égal à []
-  définition décès_futur.renonciation_avec_remise_à_l_état égal à Absent
+  définition décès_futur.renonciation_avec_remise_à_l_etat égal à Absent
   assertion décès_futur.statut_du_don sous forme Réalisé
   assertion décès_futur.exonération_selon_1131
   assertion décès_futur.réserve_de_jouissance sous forme EnCours
@@ -998,7 +1005,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition personne_morale.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition personne_morale.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition personne_morale.suivi_des_engagements égal à []
-  définition personne_morale.renonciation_avec_remise_à_l_état égal à Absent
+  définition personne_morale.renonciation_avec_remise_à_l_etat égal à Absent
   assertion personne_morale.statut_du_don sous forme Réalisé
   assertion personne_morale.exonération_selon_1131
   assertion personne_morale.réserve_de_jouissance sous forme EnCours
@@ -1031,7 +1038,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition vingt_cinq_ans.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition vingt_cinq_ans.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition vingt_cinq_ans.suivi_des_engagements égal à []
-  définition vingt_cinq_ans.renonciation_avec_remise_à_l_état égal à Absent
+  définition vingt_cinq_ans.renonciation_avec_remise_à_l_etat égal à Absent
   assertion vingt_cinq_ans.statut_du_don sous forme Réalisé
   assertion vingt_cinq_ans.exonération_selon_1131
   assertion vingt_cinq_ans.réserve_de_jouissance sous forme EnCours
@@ -1064,7 +1071,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition après_vingt_cinq_ans.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition après_vingt_cinq_ans.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition après_vingt_cinq_ans.suivi_des_engagements égal à []
-  définition après_vingt_cinq_ans.renonciation_avec_remise_à_l_état égal à Absent
+  définition après_vingt_cinq_ans.renonciation_avec_remise_à_l_etat égal à Absent
   assertion après_vingt_cinq_ans.statut_du_don sous forme Réalisé
   assertion après_vingt_cinq_ans.exonération_selon_1131
   assertion après_vingt_cinq_ans.réserve_de_jouissance sous forme Échue
@@ -1097,7 +1104,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition accès_public.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition accès_public.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition accès_public.suivi_des_engagements égal à []
-  définition accès_public.renonciation_avec_remise_à_l_état égal à Absent
+  définition accès_public.renonciation_avec_remise_à_l_etat égal à Absent
   assertion accès_public.statut_du_don sous forme Réalisé
   assertion accès_public.exonération_selon_1131
   assertion accès_public.réserve_de_jouissance sous forme EnCours
@@ -1130,7 +1137,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition sans_début.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition sans_début.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition sans_début.suivi_des_engagements égal à []
-  définition sans_début.renonciation_avec_remise_à_l_état égal à Absent
+  définition sans_début.renonciation_avec_remise_à_l_etat égal à Absent
   assertion sans_début.statut_du_don sous forme Réalisé
   assertion sans_début.exonération_selon_1131
   assertion sans_début.réserve_de_jouissance sous forme ConditionsÀÉtablir
@@ -1163,7 +1170,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition dissolution.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition dissolution.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition dissolution.suivi_des_engagements égal à []
-  définition dissolution.renonciation_avec_remise_à_l_état égal à Absent
+  définition dissolution.renonciation_avec_remise_à_l_etat égal à Absent
   assertion dissolution.statut_du_don sous forme Réalisé
   assertion dissolution.exonération_selon_1131
   assertion dissolution.réserve_de_jouissance sous forme Échue
@@ -1196,7 +1203,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition renonciation.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition renonciation.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
   définition renonciation.suivi_des_engagements égal à []
-  définition renonciation.renonciation_avec_remise_à_l_état égal à Présent contenu |1986-01-01|
+  définition renonciation.renonciation_avec_remise_à_l_etat égal à Présent contenu |1986-01-01|
   assertion renonciation.statut_du_don sous forme Réalisé
   assertion renonciation.exonération_selon_1131
   assertion renonciation.réserve_de_jouissance sous forme Échue
@@ -1229,7 +1236,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition successeur_respectueux.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition successeur_respectueux.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
   définition successeur_respectueux.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
-  définition successeur_respectueux.renonciation_avec_remise_à_l_état égal à Absent
+  définition successeur_respectueux.renonciation_avec_remise_à_l_etat égal à Absent
   assertion successeur_respectueux.statut_du_don sous forme Réalisé
   assertion successeur_respectueux.exonération_selon_1131
   assertion successeur_respectueux.réserve_de_jouissance sous forme EnCours
@@ -1262,7 +1269,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition successeur_manquement.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition successeur_manquement.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
   définition successeur_manquement.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: ManquementÉtabli }]
-  définition successeur_manquement.renonciation_avec_remise_à_l_état égal à Absent
+  définition successeur_manquement.renonciation_avec_remise_à_l_etat égal à Absent
   assertion successeur_manquement.statut_du_don sous forme Réalisé
   assertion successeur_manquement.exonération_selon_1131
   assertion successeur_manquement.réserve_de_jouissance sous forme Échue
@@ -1295,7 +1302,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition successeur_indéterminé.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition successeur_indéterminé.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
   définition successeur_indéterminé.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectIndéterminé }]
-  définition successeur_indéterminé.renonciation_avec_remise_à_l_état égal à Absent
+  définition successeur_indéterminé.renonciation_avec_remise_à_l_etat égal à Absent
   assertion successeur_indéterminé.statut_du_don sous forme Réalisé
   assertion successeur_indéterminé.exonération_selon_1131
   assertion successeur_indéterminé.réserve_de_jouissance sous forme ConditionsÀÉtablir
@@ -1328,7 +1335,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition successeur_sans_suivi.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition successeur_sans_suivi.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
   définition successeur_sans_suivi.suivi_des_engagements égal à []
-  définition successeur_sans_suivi.renonciation_avec_remise_à_l_état égal à Absent
+  définition successeur_sans_suivi.renonciation_avec_remise_à_l_etat égal à Absent
   assertion successeur_sans_suivi.statut_du_don sous forme Réalisé
   assertion successeur_sans_suivi.exonération_selon_1131
   assertion successeur_sans_suivi.réserve_de_jouissance sous forme ConditionsÀÉtablir
@@ -1361,7 +1368,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition manquement_antérieur.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition manquement_antérieur.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
   définition manquement_antérieur.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 1 -- respect_continu: ManquementÉtabli }; DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
-  définition manquement_antérieur.renonciation_avec_remise_à_l_état égal à Absent
+  définition manquement_antérieur.renonciation_avec_remise_à_l_etat égal à Absent
   assertion manquement_antérieur.statut_du_don sous forme Réalisé
   assertion manquement_antérieur.exonération_selon_1131
   assertion manquement_antérieur.réserve_de_jouissance sous forme ConditionsÀÉtablir
@@ -1394,7 +1401,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition successeur_inconnu.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition successeur_inconnu.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireInconnu
   définition successeur_inconnu.suivi_des_engagements égal à []
-  définition successeur_inconnu.renonciation_avec_remise_à_l_état égal à Absent
+  définition successeur_inconnu.renonciation_avec_remise_à_l_etat égal à Absent
   assertion successeur_inconnu.statut_du_don sous forme Réalisé
   assertion successeur_inconnu.exonération_selon_1131
   assertion successeur_inconnu.réserve_de_jouissance sous forme ConditionsÀÉtablir
@@ -1427,7 +1434,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition stipulation_sans_attache.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition stipulation_sans_attache.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
   définition stipulation_sans_attache.suivi_des_engagements égal à []
-  définition stipulation_sans_attache.renonciation_avec_remise_à_l_état égal à Absent
+  définition stipulation_sans_attache.renonciation_avec_remise_à_l_etat égal à Absent
   assertion stipulation_sans_attache.statut_du_don sous forme Réalisé
   assertion stipulation_sans_attache.exonération_selon_1131
   assertion stipulation_sans_attache.réserve_de_jouissance sous forme Échue
@@ -1460,7 +1467,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition stipulation_sans_engagement.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition stipulation_sans_engagement.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
   définition stipulation_sans_engagement.suivi_des_engagements égal à []
-  définition stipulation_sans_engagement.renonciation_avec_remise_à_l_état égal à Absent
+  définition stipulation_sans_engagement.renonciation_avec_remise_à_l_etat égal à Absent
   assertion stipulation_sans_engagement.statut_du_don sous forme Réalisé
   assertion stipulation_sans_engagement.exonération_selon_1131
   assertion stipulation_sans_engagement.réserve_de_jouissance sous forme EnCours
@@ -1468,4 +1475,31 @@ champ d'application TestDonBiensCulturelsEtat1131:
   assertion (selon stipulation_sans_engagement.délai_d_exigibilité_après_refus_ou_expiration sous forme
     -- Présent contenu v : faux
     -- Absent : vrai)
+  # LEGIARTI000006305929, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la stipulation successive manque : régime du donateur décédé, sans conjoint.
+  définition stipulation_successive_absente.date_d_application égal à |1979-07-01|
+  définition stipulation_successive_absente.nature_juridique_du_donateur égal à PersonnePhysique
+  définition stipulation_successive_absente.qualité_du_donateur égal à Héritier
+  définition stipulation_successive_absente.bien égal à OeuvreDArt
+  définition stipulation_successive_absente.appréciation_haute_valeur_artistique_ou_historique égal à vrai
+  définition stipulation_successive_absente.don_destiné_à_l_etat égal à vrai
+  définition stipulation_successive_absente.don_dans_le_délai_d_enregistrement égal à vrai
+  définition stipulation_successive_absente.réserve_1020_applicable égal à faux
+  définition stipulation_successive_absente.agrément égal à AccordéAvecDélaiDAcceptation contenu |1981-06-30|
+  définition stipulation_successive_absente.acceptation_des_conditions égal à Présent contenu |1981-05-01|
+  définition stipulation_successive_absente.date_d_observation égal à |1990-01-01|
+  définition stipulation_successive_absente.réserve_de_jouissance_stipulée égal à vrai
+  définition stipulation_successive_absente.stipulation_bénéfice_au_conjoint égal à faux
+  définition stipulation_successive_absente.stipulation_transmissions_successives_immeuble égal à faux
+  définition stipulation_successive_absente.date_de_décès_du_donateur égal à Présent contenu |1985-01-01|
+  définition stipulation_successive_absente.date_de_décès_du_conjoint égal à Absent
+  définition stipulation_successive_absente.date_de_dissolution égal à Absent
+  définition stipulation_successive_absente.date_de_début_de_réserve égal à Présent contenu |1981-05-01|
+  définition stipulation_successive_absente.conditions_d_accès_public_fixées_par_agrément_et_remplies égal à faux
+  définition stipulation_successive_absente.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
+  définition stipulation_successive_absente.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
+  définition stipulation_successive_absente.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition stipulation_successive_absente.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
+  définition stipulation_successive_absente.renonciation_avec_remise_à_l_etat égal à Absent
+  assertion stipulation_successive_absente.réserve_de_jouissance sous forme Échue
 ```
