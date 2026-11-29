@@ -1,0 +1,667 @@
+#### Article 727|LEGIARTI000006305306
+
+I. - 1° Lorsqu'elles interviennent dans les trois ans de la réalisation définitive de l'apport fait à la société, les cessions de parts sociales, dans les sociétés dont le capital n'est pas divisé en actions, sont considérées, au point de vue fiscal, comme ayant pour objet les biens en nature représentés par les titres cédés. 2° Pour la perception de l'impôt, chaque élément d'apport est évalué distinctement, avec indication des numéros des parts attribuées en rémunération à chacun d'eux. A défaut de ces évaluations et indications, les droits sont perçus au tarif immobilier. 3° Les dispositions qui précèdent sont applicables aux cessions d'actions d'apport et de parts de fondateur effectuées pendant la période de non-négociabilité. 4° Dans tous les cas où une cession de parts ou d'actions a donné lieu à la perception du droit de mutation en vertu du présent article, l'attribution pure et simple, à la dissolution de la société, des biens représentés par les titres cédés ne donne ouverture au droit de mutation que si elle est faite à un autre que le cessionnaire. II. - Les dispositions du I ne sont pas applicables aux cessions d'actions ou de parts émises par des personnes morales passibles de l'impôt sur les sociétés.
+
+Interface `CessionTitresApports727@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant apprécie si l’émetteur est passible de l’impôt sur les sociétés, fournit la date de cession, les titres cédés (catégorie, apport rémunéré, non-négociabilité), les apports en nature avec leurs éléments, l’état de leur évaluation et des numéros de titres, indique si un droit a déjà été perçu pour cette cession et décrit l’attribution à la dissolution. Les sorties listent les éléments réputés cédés, qualifient le tarif et disent, bien par bien, si l’attribution ouvre le droit. La ventilation avec les titres hors du I, les taux et la liquidation ne sont pas traduits.
+
+```catala
+déclaration énumération CessionTitresApports727Catégorie:
+  -- PartDeSociétéÀCapitalNonDiviséEnActions
+  -- ActionDApport
+  -- PartDeFondateur
+  -- AutreTitre
+
+déclaration énumération CessionTitresApports727Évaluation:
+  -- MontantÉtabliSéparément contenu argent
+  -- ÉvaluationAbsente
+  -- ÉvaluationInconnue
+
+déclaration énumération CessionTitresApports727Numéros:
+  -- NumérosIndiqués contenu liste de entier
+  -- IndicationAbsente
+  -- NumérosInconnus
+
+déclaration structure CessionTitresApports727Titre:
+  donnée identifiant contenu entier
+  donnée catégorie contenu CessionTitresApports727Catégorie
+  donnée apport_rémunéré contenu optionnel de entier
+  donnée non_négociable_à_la_cession contenu booléen
+
+déclaration structure CessionTitresApports727Élément:
+  donnée identifiant contenu entier
+  donnée évaluation contenu CessionTitresApports727Évaluation
+  donnée numéros_des_titres contenu CessionTitresApports727Numéros
+
+déclaration structure CessionTitresApports727Apport:
+  donnée identifiant contenu entier
+  donnée date_de_réalisation_définitive contenu optionnel de date
+  donnée éléments contenu liste de CessionTitresApports727Élément
+
+déclaration structure CessionTitresApports727BienAttribué:
+  donnée identifiant_du_bien contenu entier
+  donnée appréciation_représenté_par_les_titres_cédés contenu booléen
+  donnée attributaire_est_le_cessionnaire contenu booléen
+
+déclaration structure CessionTitresApports727Attribution:
+  donnée pur_et_simple contenu booléen
+  donnée biens contenu liste de CessionTitresApports727BienAttribué
+
+déclaration énumération CessionTitresApports727Tarif:
+  -- SelonÉléments
+  -- TarifImmobilier
+  -- TarifÀQualifier
+
+déclaration énumération CessionTitresApports727Résultat:
+  -- DroitOuvert
+  -- DroitNonOuvert
+  -- HorsDeLaBrancheDuI4
+
+déclaration structure CessionTitresApports727LigneAttribution:
+  donnée identifiant_du_bien contenu entier
+  donnée résultat_au_regard_du_i4 contenu CessionTitresApports727Résultat
+
+déclaration énumération CessionTitresApports727Statut:
+  -- DansLeChamp
+  -- ÀQualifierTitre
+  -- HorsChamp
+
+déclaration champ d'application CessionTitresApports727:
+  entrée date_d_application contenu date
+  entrée appréciation_émetteur_passible_de_l_is contenu booléen
+  entrée date_de_cession contenu date
+  entrée titres_cédés contenu liste de CessionTitresApports727Titre
+  entrée apports_en_nature contenu liste de CessionTitresApports727Apport
+  entrée droit_déjà_perçu_selon_727_pour_cette_cession contenu booléen
+  entrée attribution_à_la_dissolution contenu optionnel de CessionTitresApports727Attribution
+  interne statut_du_titre contenu CessionTitresApports727Statut
+    dépend de titre contenu CessionTitresApports727Titre
+  interne apports_rémunérés_par contenu liste de CessionTitresApports727Apport
+    dépend de titre contenu CessionTitresApports727Titre
+  interne titres_dans_le_champ contenu liste de CessionTitresApports727Titre
+  interne nombre_de_titres_à_qualifier contenu entier
+  interne apports_concernés contenu liste de CessionTitresApports727Apport
+  résultat biens_réputés_cédés contenu optionnel de liste de entier
+  résultat tarif contenu optionnel de CessionTitresApports727Tarif
+  résultat ouverture_du_droit_sur_attribution contenu optionnel de liste de CessionTitresApports727LigneAttribution
+
+champ d'application CessionTitresApports727:
+  # LEGIARTI000006305306, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 727 : titres, apports, éléments et biens attribués identifiés une fois.
+  assertion pour tout a parmi titres_cédés on a
+    (nombre de (liste de b parmi titres_cédés tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 727 : sans doublon.
+    = 1
+  assertion pour tout a parmi apports_en_nature on a
+    (nombre de (liste de b parmi apports_en_nature tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 727 : sans doublon.
+    = 1
+  assertion pour tout a parmi apports_en_nature on a
+    (pour tout e parmi a.éléments on a
+      (Entier.somme de (transforme chaque autre parmi apports_en_nature en
+        (nombre de (liste de f parmi autre.éléments tel que f.identifiant = e.identifiant))))
+      # Cohérence des entrées, CGI, article 727 : sans doublon.
+      = 1)
+  assertion (selon attribution_à_la_dissolution sous forme
+    -- Présent contenu attribution :
+      (pour tout a parmi attribution.biens on a
+        (nombre de (liste de b parmi attribution.biens
+          tel que b.identifiant_du_bien = a.identifiant_du_bien))
+        # Cohérence des entrées, CGI, article 727 : sans doublon.
+        = 1)
+    -- Absent : vrai)
+
+  définition apports_rémunérés_par de titre égal à
+    selon titre.apport_rémunéré sous forme
+    -- Présent contenu identifiant_d_apport :
+      (liste de a parmi apports_en_nature tel que a.identifiant = identifiant_d_apport)
+    -- Absent : []
+
+  # TODO juridique : le troisième anniversaire est inclus dans le délai (date absente du mois ramenée à sa
+  # fin) ; pour les actions d'apport et parts de fondateur, le 3° est appliqué pendant la non-négociabilité
+  # sans condition de délai.
+  # CGI, article 727, I, 1° et 3° : parts cédées dans les trois ans de l'apport ; actions d'apport et parts de
+  # fondateur cédées pendant la période de non-négociabilité.
+  définition statut_du_titre de titre égal à
+    selon titre.catégorie sous forme
+    -- PartDeSociétéÀCapitalNonDiviséEnActions :
+      (si non (existe a parmi (apports_rémunérés_par de titre) tel que
+            (selon a.date_de_réalisation_définitive sous forme
+             -- Présent contenu réalisation : vrai
+             -- Absent : faux))
+       alors ÀQualifierTitre
+       sinon si existe a parmi (apports_rémunérés_par de titre) tel que
+            (selon a.date_de_réalisation_définitive sous forme
+             -- Présent contenu réalisation :
+               date_de_cession >= réalisation
+               # CGI, article 727, I, 1° : trois ans.
+               et date_de_cession <= (Date.ajout_arrondi_inférieur de réalisation, 3 an)
+             -- Absent : faux)
+       alors DansLeChamp
+       sinon HorsChamp)
+    -- ActionDApport :
+      (si titre.non_négociable_à_la_cession alors DansLeChamp sinon HorsChamp)
+    -- PartDeFondateur :
+      (si titre.non_négociable_à_la_cession alors DansLeChamp sinon HorsChamp)
+    -- AutreTitre : HorsChamp
+
+  # CGI, article 727, II : le I ne s'applique pas aux titres de personnes morales passibles de l'impôt sur les
+  # sociétés.
+  définition titres_dans_le_champ égal à
+    si appréciation_émetteur_passible_de_l_is alors []
+    sinon liste de t parmi titres_cédés tel que (statut_du_titre de t) sous forme DansLeChamp
+
+  définition nombre_de_titres_à_qualifier égal à
+    # CGI, article 727, II : aucun titre à qualifier hors du champ, soit zéro.
+    si appréciation_émetteur_passible_de_l_is alors 0
+    sinon nombre de (liste de t parmi titres_cédés tel que (statut_du_titre de t) sous forme ÀQualifierTitre)
+
+  définition apports_concernés égal à
+    liste de a parmi apports_en_nature tel que
+      existe t parmi titres_dans_le_champ tel que
+        existe b parmi (apports_rémunérés_par de t) tel que b.identifiant = a.identifiant
+
+  # CGI, article 727, I, 1° : la cession porte fiscalement sur les biens représentés par les titres cédés,
+  # recoupés avec les numéros indiqués (I, 2°).
+  définition biens_réputés_cédés égal à
+    # CGI, article 727, I : au moins un titre dans le champ, soit un nombre supérieur à zéro.
+    si nombre de titres_dans_le_champ = 0 alors Absent
+    sinon Présent contenu
+      (combine tout a parmi apports_en_nature dans retenus initialement []
+       avec retenus ++
+         (transforme chaque retenu parmi
+            (liste de e parmi a.éléments tel que
+              (selon e.numéros_des_titres sous forme
+               -- NumérosIndiqués contenu numéros :
+                 (existe numéro parmi numéros tel que
+                   existe t parmi titres_dans_le_champ tel que t.identifiant = numéro)
+               -- IndicationAbsente : faux
+               -- NumérosInconnus : faux))
+          en retenu.identifiant))
+
+  # CGI, article 727, I, 2° : à défaut d'évaluation distincte et d'indication des numéros, tarif immobilier ;
+  # une donnée seulement inconnue laisse le tarif à qualifier.
+  définition tarif égal à
+    # CGI, article 727, I : aucun titre dans le champ ni à qualifier, soit zéro.
+    si nombre de titres_dans_le_champ = 0 et nombre_de_titres_à_qualifier = 0 alors Absent
+    sinon si existe a parmi apports_concernés tel que
+      existe e parmi a.éléments tel que
+        (e.évaluation sous forme ÉvaluationAbsente) ou (e.numéros_des_titres sous forme IndicationAbsente)
+    alors Présent contenu TarifImmobilier
+    # CGI, article 727, I : un titre à qualifier, soit un nombre supérieur à zéro.
+    sinon si nombre_de_titres_à_qualifier > 0
+      ou (existe t parmi titres_dans_le_champ tel que
+            # CGI, article 727, I, 2° : apport non retrouvé, soit zéro apport.
+            nombre de (apports_rémunérés_par de t) = 0)
+      ou (existe a parmi apports_concernés tel que
+            # CGI, article 727, I, 2° : apport sans élément décrit, soit zéro élément.
+            nombre de a.éléments = 0
+            ou (existe e parmi a.éléments tel que
+                  (e.évaluation sous forme ÉvaluationInconnue) ou (e.numéros_des_titres sous forme NumérosInconnus)))
+    alors Présent contenu TarifÀQualifier
+    sinon Présent contenu SelonÉléments
+
+  # CGI, article 727, I, 4° : après perception du droit, l'attribution pure et simple des biens représentés par
+  # les titres cédés n'ouvre le droit que si l'attributaire n'est pas le cessionnaire.
+  définition ouverture_du_droit_sur_attribution égal à
+    si appréciation_émetteur_passible_de_l_is ou non droit_déjà_perçu_selon_727_pour_cette_cession
+    alors Absent
+    sinon
+      selon attribution_à_la_dissolution sous forme
+      -- Présent contenu attribution :
+        (si non attribution.pur_et_simple alors Absent
+         sinon Présent contenu
+           (transforme chaque bien parmi attribution.biens en
+             CessionTitresApports727LigneAttribution {
+               -- identifiant_du_bien: bien.identifiant_du_bien
+               -- résultat_au_regard_du_i4:
+                 si non bien.appréciation_représenté_par_les_titres_cédés alors HorsDeLaBrancheDuI4
+                 sinon si bien.attributaire_est_le_cessionnaire alors DroitNonOuvert
+                 sinon DroitOuvert
+             }))
+      -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestCessionTitresApports727:
+  dans_les_trois_ans champ d'application CessionTitresApports727
+  troisième_anniversaire champ d'application CessionTitresApports727
+  après_trois_ans champ d'application CessionTitresApports727
+  avant_apport champ d'application CessionTitresApports727
+  deux_apports champ d'application CessionTitresApports727
+  sans_rattachement champ d'application CessionTitresApports727
+  apport_introuvable champ d'application CessionTitresApports727
+  date_inconnue champ d'application CessionTitresApports727
+  une_part_à_qualifier champ d'application CessionTitresApports727
+  sans_évaluation champ d'application CessionTitresApports727
+  sans_numéros champ d'application CessionTitresApports727
+  évaluation_inconnue champ d'application CessionTitresApports727
+  numéros_inconnus champ d'application CessionTitresApports727
+  défaut_et_inconnu champ d'application CessionTitresApports727
+  sans_élément champ d'application CessionTitresApports727
+  action_d_apport champ d'application CessionTitresApports727
+  part_de_fondateur champ d'application CessionTitresApports727
+  action_négociable champ d'application CessionTitresApports727
+  autre_titre champ d'application CessionTitresApports727
+  attribution champ d'application CessionTitresApports727
+  attribution_conditionnelle champ d'application CessionTitresApports727
+  droit_non_perçu champ d'application CessionTitresApports727
+  société_à_l_is champ d'application CessionTitresApports727
+
+champ d'application TestCessionTitresApports727:
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition dans_les_trois_ans.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part cédée deux ans après l'apport : élément 11 représenté.
+  définition dans_les_trois_ans.appréciation_émetteur_passible_de_l_is égal à faux
+  définition dans_les_trois_ans.date_de_cession égal à |1982-03-01|
+  définition dans_les_trois_ans.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition dans_les_trois_ans.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition dans_les_trois_ans.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition dans_les_trois_ans.attribution_à_la_dissolution égal à Absent
+  assertion (selon dans_les_trois_ans.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 1 et (existe b parmi biens tel que b = 11)
+    -- Absent : faux)
+  assertion (selon dans_les_trois_ans.tarif sous forme
+    -- Présent contenu t : t sous forme SelonÉléments
+    -- Absent : faux)
+  assertion (selon dans_les_trois_ans.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition troisième_anniversaire.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession trois ans jour pour jour après l'apport.
+  définition troisième_anniversaire.appréciation_émetteur_passible_de_l_is égal à faux
+  définition troisième_anniversaire.date_de_cession égal à |1983-03-01|
+  définition troisième_anniversaire.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition troisième_anniversaire.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition troisième_anniversaire.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition troisième_anniversaire.attribution_à_la_dissolution égal à Absent
+  assertion (selon troisième_anniversaire.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 1 et (existe b parmi biens tel que b = 11)
+    -- Absent : faux)
+  assertion (selon troisième_anniversaire.tarif sous forme
+    -- Présent contenu t : t sous forme SelonÉléments
+    -- Absent : faux)
+  assertion (selon troisième_anniversaire.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition après_trois_ans.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un jour de plus : hors délai.
+  définition après_trois_ans.appréciation_émetteur_passible_de_l_is égal à faux
+  définition après_trois_ans.date_de_cession égal à |1983-03-02|
+  définition après_trois_ans.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition après_trois_ans.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition après_trois_ans.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition après_trois_ans.attribution_à_la_dissolution égal à Absent
+  assertion (selon après_trois_ans.biens_réputés_cédés sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon après_trois_ans.tarif sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon après_trois_ans.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition avant_apport.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession antérieure à la réalisation de l'apport.
+  définition avant_apport.appréciation_émetteur_passible_de_l_is égal à faux
+  définition avant_apport.date_de_cession égal à |1980-02-28|
+  définition avant_apport.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition avant_apport.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition avant_apport.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition avant_apport.attribution_à_la_dissolution égal à Absent
+  assertion (selon avant_apport.biens_réputés_cédés sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon avant_apport.tarif sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon avant_apport.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_apports.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession de parts de deux apports : seule la part de l'apport récent est dans le délai.
+  définition deux_apports.appréciation_émetteur_passible_de_l_is égal à faux
+  définition deux_apports.date_de_cession égal à |1984-01-01|
+  définition deux_apports.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }; CessionTitresApports727Titre { -- identifiant: 3 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 2 -- non_négociable_à_la_cession: faux }]
+  définition deux_apports.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }; CessionTitresApports727Apport { -- identifiant: 2 -- date_de_réalisation_définitive: Présent contenu |1983-01-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 21 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [3] }] }]
+  définition deux_apports.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition deux_apports.attribution_à_la_dissolution égal à Absent
+  assertion (selon deux_apports.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 1 et (existe b parmi biens tel que b = 21)
+    -- Absent : faux)
+  assertion (selon deux_apports.tarif sous forme
+    -- Présent contenu t : t sous forme SelonÉléments
+    -- Absent : faux)
+  assertion (selon deux_apports.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_rattachement.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part sans apport identifié : à qualifier.
+  définition sans_rattachement.appréciation_émetteur_passible_de_l_is égal à faux
+  définition sans_rattachement.date_de_cession égal à |1982-03-01|
+  définition sans_rattachement.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Absent -- non_négociable_à_la_cession: faux }]
+  définition sans_rattachement.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition sans_rattachement.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition sans_rattachement.attribution_à_la_dissolution égal à Absent
+  assertion (selon sans_rattachement.biens_réputés_cédés sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon sans_rattachement.tarif sous forme
+    -- Présent contenu t : t sous forme TarifÀQualifier
+    -- Absent : faux)
+  assertion (selon sans_rattachement.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition apport_introuvable.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apport désigné absent de la liste.
+  définition apport_introuvable.appréciation_émetteur_passible_de_l_is égal à faux
+  définition apport_introuvable.date_de_cession égal à |1982-03-01|
+  définition apport_introuvable.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 9 -- non_négociable_à_la_cession: faux }]
+  définition apport_introuvable.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition apport_introuvable.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition apport_introuvable.attribution_à_la_dissolution égal à Absent
+  assertion (selon apport_introuvable.biens_réputés_cédés sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon apport_introuvable.tarif sous forme
+    -- Présent contenu t : t sous forme TarifÀQualifier
+    -- Absent : faux)
+  assertion (selon apport_introuvable.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition date_inconnue.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de réalisation non documentée.
+  définition date_inconnue.appréciation_émetteur_passible_de_l_is égal à faux
+  définition date_inconnue.date_de_cession égal à |1982-03-01|
+  définition date_inconnue.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition date_inconnue.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Absent -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }] }]
+  définition date_inconnue.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition date_inconnue.attribution_à_la_dissolution égal à Absent
+  assertion (selon date_inconnue.biens_réputés_cédés sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon date_inconnue.tarif sous forme
+    -- Présent contenu t : t sous forme TarifÀQualifier
+    -- Absent : faux)
+  assertion (selon date_inconnue.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition une_part_à_qualifier.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une part dans le champ et une part sans rattachement.
+  définition une_part_à_qualifier.appréciation_émetteur_passible_de_l_is égal à faux
+  définition une_part_à_qualifier.date_de_cession égal à |1982-03-01|
+  définition une_part_à_qualifier.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }; CessionTitresApports727Titre { -- identifiant: 2 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Absent -- non_négociable_à_la_cession: faux }]
+  définition une_part_à_qualifier.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition une_part_à_qualifier.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition une_part_à_qualifier.attribution_à_la_dissolution égal à Absent
+  assertion (selon une_part_à_qualifier.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 1 et (existe b parmi biens tel que b = 11)
+    -- Absent : faux)
+  assertion (selon une_part_à_qualifier.tarif sous forme
+    -- Présent contenu t : t sous forme TarifÀQualifier
+    -- Absent : faux)
+  assertion (selon une_part_à_qualifier.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_évaluation.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un élément de l'apport n'est pas évalué : tarif immobilier.
+  définition sans_évaluation.appréciation_émetteur_passible_de_l_is égal à faux
+  définition sans_évaluation.date_de_cession égal à |1982-03-01|
+  définition sans_évaluation.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition sans_évaluation.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: ÉvaluationAbsente -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition sans_évaluation.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition sans_évaluation.attribution_à_la_dissolution égal à Absent
+  assertion (selon sans_évaluation.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 1 et (existe b parmi biens tel que b = 11)
+    -- Absent : faux)
+  assertion (selon sans_évaluation.tarif sous forme
+    -- Présent contenu t : t sous forme TarifImmobilier
+    -- Absent : faux)
+  assertion (selon sans_évaluation.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_numéros.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; numéros non indiqués : tarif immobilier.
+  définition sans_numéros.appréciation_émetteur_passible_de_l_is égal à faux
+  définition sans_numéros.date_de_cession égal à |1982-03-01|
+  définition sans_numéros.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition sans_numéros.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: IndicationAbsente }] }]
+  définition sans_numéros.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition sans_numéros.attribution_à_la_dissolution égal à Absent
+  assertion (selon sans_numéros.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 0
+    -- Absent : faux)
+  assertion (selon sans_numéros.tarif sous forme
+    -- Présent contenu t : t sous forme TarifImmobilier
+    -- Absent : faux)
+  assertion (selon sans_numéros.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition évaluation_inconnue.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; on ignore si l'évaluation figure au dossier.
+  définition évaluation_inconnue.appréciation_émetteur_passible_de_l_is égal à faux
+  définition évaluation_inconnue.date_de_cession égal à |1982-03-01|
+  définition évaluation_inconnue.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition évaluation_inconnue.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: ÉvaluationInconnue -- numéros_des_titres: NumérosIndiqués contenu [1] }] }]
+  définition évaluation_inconnue.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition évaluation_inconnue.attribution_à_la_dissolution égal à Absent
+  assertion (selon évaluation_inconnue.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 1 et (existe b parmi biens tel que b = 11)
+    -- Absent : faux)
+  assertion (selon évaluation_inconnue.tarif sous forme
+    -- Présent contenu t : t sous forme TarifÀQualifier
+    -- Absent : faux)
+  assertion (selon évaluation_inconnue.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition numéros_inconnus.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état des numéros inconnu.
+  définition numéros_inconnus.appréciation_émetteur_passible_de_l_is égal à faux
+  définition numéros_inconnus.date_de_cession égal à |1982-03-01|
+  définition numéros_inconnus.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition numéros_inconnus.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosInconnus }] }]
+  définition numéros_inconnus.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition numéros_inconnus.attribution_à_la_dissolution égal à Absent
+  assertion (selon numéros_inconnus.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 0
+    -- Absent : faux)
+  assertion (selon numéros_inconnus.tarif sous forme
+    -- Présent contenu t : t sous forme TarifÀQualifier
+    -- Absent : faux)
+  assertion (selon numéros_inconnus.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition défaut_et_inconnu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un défaut établi l'emporte sur une donnée inconnue.
+  définition défaut_et_inconnu.appréciation_émetteur_passible_de_l_is égal à faux
+  définition défaut_et_inconnu.date_de_cession égal à |1982-03-01|
+  définition défaut_et_inconnu.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition défaut_et_inconnu.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: ÉvaluationInconnue -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: IndicationAbsente }] }]
+  définition défaut_et_inconnu.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition défaut_et_inconnu.attribution_à_la_dissolution égal à Absent
+  assertion (selon défaut_et_inconnu.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 1 et (existe b parmi biens tel que b = 11)
+    -- Absent : faux)
+  assertion (selon défaut_et_inconnu.tarif sous forme
+    -- Présent contenu t : t sous forme TarifImmobilier
+    -- Absent : faux)
+  assertion (selon défaut_et_inconnu.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_élément.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apport sans élément décrit.
+  définition sans_élément.appréciation_émetteur_passible_de_l_is égal à faux
+  définition sans_élément.date_de_cession égal à |1982-03-01|
+  définition sans_élément.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition sans_élément.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [] }]
+  définition sans_élément.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition sans_élément.attribution_à_la_dissolution égal à Absent
+  assertion (selon sans_élément.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 0
+    -- Absent : faux)
+  assertion (selon sans_élément.tarif sous forme
+    -- Présent contenu t : t sous forme TarifÀQualifier
+    -- Absent : faux)
+  assertion (selon sans_élément.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition action_d_apport.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; action d'apport non négociable, hors du délai de trois ans.
+  définition action_d_apport.appréciation_émetteur_passible_de_l_is égal à faux
+  définition action_d_apport.date_de_cession égal à |1990-01-01|
+  définition action_d_apport.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: ActionDApport -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: vrai }]
+  définition action_d_apport.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition action_d_apport.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition action_d_apport.attribution_à_la_dissolution égal à Absent
+  assertion (selon action_d_apport.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 1 et (existe b parmi biens tel que b = 11)
+    -- Absent : faux)
+  assertion (selon action_d_apport.tarif sous forme
+    -- Présent contenu t : t sous forme SelonÉléments
+    -- Absent : faux)
+  assertion (selon action_d_apport.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition part_de_fondateur.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part de fondateur non négociable.
+  définition part_de_fondateur.appréciation_émetteur_passible_de_l_is égal à faux
+  définition part_de_fondateur.date_de_cession égal à |1982-03-01|
+  définition part_de_fondateur.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeFondateur -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: vrai }]
+  définition part_de_fondateur.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition part_de_fondateur.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition part_de_fondateur.attribution_à_la_dissolution égal à Absent
+  assertion (selon part_de_fondateur.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 1 et (existe b parmi biens tel que b = 11)
+    -- Absent : faux)
+  assertion (selon part_de_fondateur.tarif sous forme
+    -- Présent contenu t : t sous forme SelonÉléments
+    -- Absent : faux)
+  assertion (selon part_de_fondateur.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition action_négociable.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; action d'apport devenue négociable.
+  définition action_négociable.appréciation_émetteur_passible_de_l_is égal à faux
+  définition action_négociable.date_de_cession égal à |1982-03-01|
+  définition action_négociable.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: ActionDApport -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition action_négociable.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition action_négociable.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition action_négociable.attribution_à_la_dissolution égal à Absent
+  assertion (selon action_négociable.biens_réputés_cédés sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon action_négociable.tarif sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon action_négociable.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_titre.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre titre.
+  définition autre_titre.appréciation_émetteur_passible_de_l_is égal à faux
+  définition autre_titre.date_de_cession égal à |1982-03-01|
+  définition autre_titre.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: AutreTitre -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: vrai }]
+  définition autre_titre.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition autre_titre.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition autre_titre.attribution_à_la_dissolution égal à Absent
+  assertion (selon autre_titre.biens_réputés_cédés sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon autre_titre.tarif sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon autre_titre.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition attribution.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droit déjà perçu puis attribution pure et simple.
+  définition attribution.appréciation_émetteur_passible_de_l_is égal à faux
+  définition attribution.date_de_cession égal à |1982-03-01|
+  définition attribution.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition attribution.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition attribution.droit_déjà_perçu_selon_727_pour_cette_cession égal à vrai
+  définition attribution.attribution_à_la_dissolution égal à Présent contenu CessionTitresApports727Attribution { -- pur_et_simple: vrai -- biens: [CessionTitresApports727BienAttribué { -- identifiant_du_bien: 11 -- appréciation_représenté_par_les_titres_cédés: vrai -- attributaire_est_le_cessionnaire: faux }; CessionTitresApports727BienAttribué { -- identifiant_du_bien: 13 -- appréciation_représenté_par_les_titres_cédés: vrai -- attributaire_est_le_cessionnaire: vrai }; CessionTitresApports727BienAttribué { -- identifiant_du_bien: 12 -- appréciation_représenté_par_les_titres_cédés: faux -- attributaire_est_le_cessionnaire: faux }] }
+  assertion (selon attribution.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 1 et (existe b parmi biens tel que b = 11)
+    -- Absent : faux)
+  assertion (selon attribution.tarif sous forme
+    -- Présent contenu t : t sous forme SelonÉléments
+    -- Absent : faux)
+  assertion (selon attribution.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu lignes : nombre de lignes = 3 et (existe l parmi lignes tel que l.identifiant_du_bien = 11 et (l.résultat_au_regard_du_i4 sous forme DroitOuvert)) et (existe l parmi lignes tel que l.identifiant_du_bien = 13 et (l.résultat_au_regard_du_i4 sous forme DroitNonOuvert)) et (existe l parmi lignes tel que l.identifiant_du_bien = 12 et (l.résultat_au_regard_du_i4 sous forme HorsDeLaBrancheDuI4))
+    -- Absent : faux)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition attribution_conditionnelle.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attribution qui n'est pas pure et simple.
+  définition attribution_conditionnelle.appréciation_émetteur_passible_de_l_is égal à faux
+  définition attribution_conditionnelle.date_de_cession égal à |1982-03-01|
+  définition attribution_conditionnelle.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition attribution_conditionnelle.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition attribution_conditionnelle.droit_déjà_perçu_selon_727_pour_cette_cession égal à vrai
+  définition attribution_conditionnelle.attribution_à_la_dissolution égal à Présent contenu CessionTitresApports727Attribution { -- pur_et_simple: faux -- biens: [CessionTitresApports727BienAttribué { -- identifiant_du_bien: 11 -- appréciation_représenté_par_les_titres_cédés: vrai -- attributaire_est_le_cessionnaire: faux }; CessionTitresApports727BienAttribué { -- identifiant_du_bien: 13 -- appréciation_représenté_par_les_titres_cédés: vrai -- attributaire_est_le_cessionnaire: vrai }; CessionTitresApports727BienAttribué { -- identifiant_du_bien: 12 -- appréciation_représenté_par_les_titres_cédés: faux -- attributaire_est_le_cessionnaire: faux }] }
+  assertion (selon attribution_conditionnelle.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 1 et (existe b parmi biens tel que b = 11)
+    -- Absent : faux)
+  assertion (selon attribution_conditionnelle.tarif sous forme
+    -- Présent contenu t : t sous forme SelonÉléments
+    -- Absent : faux)
+  assertion (selon attribution_conditionnelle.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition droit_non_perçu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun droit perçu selon l'article.
+  définition droit_non_perçu.appréciation_émetteur_passible_de_l_is égal à faux
+  définition droit_non_perçu.date_de_cession égal à |1982-03-01|
+  définition droit_non_perçu.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition droit_non_perçu.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition droit_non_perçu.droit_déjà_perçu_selon_727_pour_cette_cession égal à faux
+  définition droit_non_perçu.attribution_à_la_dissolution égal à Présent contenu CessionTitresApports727Attribution { -- pur_et_simple: vrai -- biens: [CessionTitresApports727BienAttribué { -- identifiant_du_bien: 11 -- appréciation_représenté_par_les_titres_cédés: vrai -- attributaire_est_le_cessionnaire: faux }; CessionTitresApports727BienAttribué { -- identifiant_du_bien: 13 -- appréciation_représenté_par_les_titres_cédés: vrai -- attributaire_est_le_cessionnaire: vrai }; CessionTitresApports727BienAttribué { -- identifiant_du_bien: 12 -- appréciation_représenté_par_les_titres_cédés: faux -- attributaire_est_le_cessionnaire: faux }] }
+  assertion (selon droit_non_perçu.biens_réputés_cédés sous forme
+    -- Présent contenu biens : nombre de biens = 1 et (existe b parmi biens tel que b = 11)
+    -- Absent : faux)
+  assertion (selon droit_non_perçu.tarif sous forme
+    -- Présent contenu t : t sous forme SelonÉléments
+    -- Absent : faux)
+  assertion (selon droit_non_perçu.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305306, date de début de la version : le cas s'applique dès le premier jour.
+  définition société_à_l_is.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; émetteur passible de l'impôt sur les sociétés : le I est écarté.
+  définition société_à_l_is.appréciation_émetteur_passible_de_l_is égal à vrai
+  définition société_à_l_is.date_de_cession égal à |1982-03-01|
+  définition société_à_l_is.titres_cédés égal à [CessionTitresApports727Titre { -- identifiant: 1 -- catégorie: PartDeSociétéÀCapitalNonDiviséEnActions -- apport_rémunéré: Présent contenu 1 -- non_négociable_à_la_cession: faux }]
+  définition société_à_l_is.apports_en_nature égal à [CessionTitresApports727Apport { -- identifiant: 1 -- date_de_réalisation_définitive: Présent contenu |1980-03-01| -- éléments: [CessionTitresApports727Élément { -- identifiant: 11 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [1] }; CessionTitresApports727Élément { -- identifiant: 12 -- évaluation: MontantÉtabliSéparément contenu 10 000 € -- numéros_des_titres: NumérosIndiqués contenu [2] }] }]
+  définition société_à_l_is.droit_déjà_perçu_selon_727_pour_cette_cession égal à vrai
+  définition société_à_l_is.attribution_à_la_dissolution égal à Présent contenu CessionTitresApports727Attribution { -- pur_et_simple: vrai -- biens: [CessionTitresApports727BienAttribué { -- identifiant_du_bien: 11 -- appréciation_représenté_par_les_titres_cédés: vrai -- attributaire_est_le_cessionnaire: faux }; CessionTitresApports727BienAttribué { -- identifiant_du_bien: 13 -- appréciation_représenté_par_les_titres_cédés: vrai -- attributaire_est_le_cessionnaire: vrai }; CessionTitresApports727BienAttribué { -- identifiant_du_bien: 12 -- appréciation_représenté_par_les_titres_cédés: faux -- attributaire_est_le_cessionnaire: faux }] }
+  assertion (selon société_à_l_is.biens_réputés_cédés sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon société_à_l_is.tarif sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon société_à_l_is.ouverture_du_droit_sur_attribution sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

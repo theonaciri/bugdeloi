@@ -1,0 +1,132 @@
+#### Article 735|LEGIARTI000006305316
+
+Lorsqu'un acte translatif de propriété ou d'usufruit comprend des meubles et des immeubles, le droit d'enregistrement est perçu sur la totalité du prix au taux réglé pour les immeubles, à moins qu'il ne soit stipulé un prix particulier pour les objets mobiliers, et qu'ils ne soient désignés et estimés, article par article, dans le contrat.
+
+Interface `DroitActeMixte735@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant qualifie la mutation, indique si l’acte comprend des meubles et des immeubles, fournit le prix total, le prix particulier stipulé pour les meubles et indique s’ils sont désignés et estimés article par article dans le contrat. La sortie donne la totalité du prix à soumettre au taux immobilier ; elle est absente hors du champ ou lorsque la ventilation est admise. Le taux et la liquidation séparée ne sont pas traduits.
+
+```catala
+déclaration énumération DroitActeMixte735Mutation:
+  -- Propriété735
+  -- Usufruit735
+  -- AutreMutation735
+
+déclaration champ d'application DroitActeMixte735:
+  entrée date_d_application contenu date
+  entrée nature_de_la_mutation contenu DroitActeMixte735Mutation
+  entrée acte_comprend_meubles_et_immeubles contenu booléen
+  entrée prix_total contenu argent
+  entrée prix_particulier_des_meubles contenu optionnel de argent
+  entrée meubles_désignés_et_estimés_article_par_article contenu booléen
+  interne ventilation_admise contenu booléen
+  résultat assiette_au_taux_immobilier_selon_735 contenu optionnel de argent
+
+champ d'application DroitActeMixte735:
+  # LEGIARTI000006305316, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 735 : prix non négatifs, la part mobilière ne dépassant pas le total.
+  assertion prix_total >= 0 €
+  assertion (selon prix_particulier_des_meubles sous forme
+    -- Présent contenu prix : prix >= 0 € et prix <= prix_total
+    -- Absent : vrai)
+
+  # CGI, article 735 : ventilation admise avec un prix particulier et une désignation et estimation article par
+  # article.
+  définition ventilation_admise égal à
+    meubles_désignés_et_estimés_article_par_article
+    et (selon prix_particulier_des_meubles sous forme
+        -- Présent contenu prix : vrai
+        -- Absent : faux)
+
+  # CGI, article 735 : à défaut, droit sur la totalité du prix au taux des immeubles.
+  définition assiette_au_taux_immobilier_selon_735 égal à
+    si (selon nature_de_la_mutation sous forme
+        -- Propriété735 : vrai
+        -- Usufruit735 : vrai
+        -- AutreMutation735 : faux)
+      et acte_comprend_meubles_et_immeubles et non ventilation_admise
+    alors Présent contenu prix_total
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestDroitActeMixte735:
+  propriété champ d'application DroitActeMixte735
+  usufruit champ d'application DroitActeMixte735
+  prix_seul champ d'application DroitActeMixte735
+  désignation_seule champ d'application DroitActeMixte735
+  les_deux champ d'application DroitActeMixte735
+  autre_mutation champ d'application DroitActeMixte735
+  immeubles_seuls champ d'application DroitActeMixte735
+
+champ d'application TestDroitActeMixte735:
+  # LEGIARTI000006305316, date de début de la version : le cas s'applique dès le premier jour.
+  définition propriété.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte mixte sans ventilation : prix total.
+  définition propriété.nature_de_la_mutation égal à Propriété735
+  définition propriété.acte_comprend_meubles_et_immeubles égal à vrai
+  définition propriété.prix_total égal à 200 000 €
+  définition propriété.prix_particulier_des_meubles égal à Absent
+  définition propriété.meubles_désignés_et_estimés_article_par_article égal à faux
+  assertion propriété.assiette_au_taux_immobilier_selon_735 = Présent contenu 200 000 €
+  # LEGIARTI000006305316, date de début de la version : le cas s'applique dès le premier jour.
+  définition usufruit.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transfert d'usufruit.
+  définition usufruit.nature_de_la_mutation égal à Usufruit735
+  définition usufruit.acte_comprend_meubles_et_immeubles égal à vrai
+  définition usufruit.prix_total égal à 200 000 €
+  définition usufruit.prix_particulier_des_meubles égal à Absent
+  définition usufruit.meubles_désignés_et_estimés_article_par_article égal à faux
+  assertion usufruit.assiette_au_taux_immobilier_selon_735 = Présent contenu 200 000 €
+  # LEGIARTI000006305316, date de début de la version : le cas s'applique dès le premier jour.
+  définition prix_seul.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix des meubles stipulé sans désignation.
+  définition prix_seul.nature_de_la_mutation égal à Propriété735
+  définition prix_seul.acte_comprend_meubles_et_immeubles égal à vrai
+  définition prix_seul.prix_total égal à 200 000 €
+  définition prix_seul.prix_particulier_des_meubles égal à Présent contenu 20 000 €
+  définition prix_seul.meubles_désignés_et_estimés_article_par_article égal à faux
+  assertion prix_seul.assiette_au_taux_immobilier_selon_735 = Présent contenu 200 000 €
+  # LEGIARTI000006305316, date de début de la version : le cas s'applique dès le premier jour.
+  définition désignation_seule.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; meubles désignés sans prix particulier.
+  définition désignation_seule.nature_de_la_mutation égal à Propriété735
+  définition désignation_seule.acte_comprend_meubles_et_immeubles égal à vrai
+  définition désignation_seule.prix_total égal à 200 000 €
+  définition désignation_seule.prix_particulier_des_meubles égal à Absent
+  définition désignation_seule.meubles_désignés_et_estimés_article_par_article égal à vrai
+  assertion désignation_seule.assiette_au_taux_immobilier_selon_735 = Présent contenu 200 000 €
+  # LEGIARTI000006305316, date de début de la version : le cas s'applique dès le premier jour.
+  définition les_deux.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix particulier et désignation article par article : règle écartée.
+  définition les_deux.nature_de_la_mutation égal à Propriété735
+  définition les_deux.acte_comprend_meubles_et_immeubles égal à vrai
+  définition les_deux.prix_total égal à 200 000 €
+  définition les_deux.prix_particulier_des_meubles égal à Présent contenu 20 000 €
+  définition les_deux.meubles_désignés_et_estimés_article_par_article égal à vrai
+  assertion (selon les_deux.assiette_au_taux_immobilier_selon_735 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305316, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_mutation.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mutation ni de propriété ni d'usufruit.
+  définition autre_mutation.nature_de_la_mutation égal à AutreMutation735
+  définition autre_mutation.acte_comprend_meubles_et_immeubles égal à vrai
+  définition autre_mutation.prix_total égal à 200 000 €
+  définition autre_mutation.prix_particulier_des_meubles égal à Absent
+  définition autre_mutation.meubles_désignés_et_estimés_article_par_article égal à faux
+  assertion (selon autre_mutation.assiette_au_taux_immobilier_selon_735 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305316, date de début de la version : le cas s'applique dès le premier jour.
+  définition immeubles_seuls.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte sans mélange de meubles et d'immeubles.
+  définition immeubles_seuls.nature_de_la_mutation égal à Propriété735
+  définition immeubles_seuls.acte_comprend_meubles_et_immeubles égal à faux
+  définition immeubles_seuls.prix_total égal à 200 000 €
+  définition immeubles_seuls.prix_particulier_des_meubles égal à Absent
+  définition immeubles_seuls.meubles_désignés_et_estimés_article_par_article égal à faux
+  assertion (selon immeubles_seuls.assiette_au_taux_immobilier_selon_735 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
