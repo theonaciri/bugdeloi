@@ -1,0 +1,148 @@
+#### Article 220 R|LEGIARTI000006303567
+
+Le crédit d'impôt défini à l'article 220 nonies est imputé sur l'impôt sur les sociétés dû par la société nouvelle au titre des exercices au cours desquels les intérêts d'emprunt ont été comptabilisés. Les intérêts d'emprunt s'entendent des intérêts dus sur les emprunts contractés par la société nouvelle en vue du rachat. L'excédent éventuel est remboursé.
+
+Interface `CréditSociétéNouvelleRachat@v1`. Version applicable à compter du 2006-12-31, sans date de fin connue.
+
+L’appelant apprécie si l’entreprise est la société nouvelle visée et si les emprunts ont été contractés par elle en vue du rachat. Il fournit, exercice par exercice, le crédit d’impôt de l’article 220 nonies et l’impôt sur les sociétés dû, ainsi que la liste des exercices au cours desquels les intérêts de ces emprunts ont été comptabilisés. Chaque exercice figure au plus une fois dans chaque liste ; un montant absent vaut zéro. Les sorties donnent, pour chaque exercice éligible, le crédit imputé et l’excédent remboursé.
+
+```catala
+déclaration structure CréditSociétéNouvelleRachatMontant:
+  donnée exercice contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application CréditSociétéNouvelleRachat:
+  entrée date_d_application contenu date
+  entrée appréciation_société_nouvelle contenu booléen
+  entrée appréciation_emprunt_contracté_pour_rachat contenu booléen
+  entrée crédit_220_nonies contenu liste de CréditSociétéNouvelleRachatMontant
+  entrée is_dû contenu liste de CréditSociétéNouvelleRachatMontant
+  entrée exercices_de_comptabilisation_des_intérêts_du_rachat contenu liste de entier
+  interne article_applicable contenu booléen
+  interne total_de_l_exercice contenu argent
+    dépend de montants contenu liste de CréditSociétéNouvelleRachatMontant, année_d_exercice contenu entier
+  résultat imputation contenu liste de CréditSociétéNouvelleRachatMontant
+  résultat excédent_remboursable contenu liste de CréditSociétéNouvelleRachatMontant
+
+champ d'application CréditSociétéNouvelleRachat:
+  # LEGIARTI000006303567, début de validité de la version.
+  assertion date_d_application >= |2006-12-31|
+  # Cohérence des entrées, CGI, article 220 R : un crédit d'impôt n'est pas négatif.
+  assertion pour tout ligne parmi crédit_220_nonies on a ligne.montant >= 0 €
+  # Cohérence des entrées, CGI, article 220 R : un impôt dû n'est pas négatif.
+  assertion pour tout ligne parmi is_dû on a ligne.montant >= 0 €
+  # Cohérence des entrées, CGI, article 220 R : un crédit par exercice.
+  assertion pour tout ligne parmi crédit_220_nonies on a
+    (nombre de (liste de autre parmi crédit_220_nonies tel que autre.exercice = ligne.exercice))
+    # Cohérence des entrées, CGI, article 220 R : une seule ligne.
+    = 1
+  # Cohérence des entrées, CGI, article 220 R : un impôt dû par exercice.
+  assertion pour tout ligne parmi is_dû on a
+    (nombre de (liste de autre parmi is_dû tel que autre.exercice = ligne.exercice))
+    # Cohérence des entrées, CGI, article 220 R : une seule ligne.
+    = 1
+  # Cohérence des entrées, CGI, article 220 R : un exercice éligible figure une seule fois.
+  assertion pour tout année_d_exercice parmi exercices_de_comptabilisation_des_intérêts_du_rachat on a
+    (nombre de (liste de autre parmi exercices_de_comptabilisation_des_intérêts_du_rachat tel que
+      autre = année_d_exercice))
+    # Cohérence des entrées, CGI, article 220 R : sans doublon.
+    = 1
+
+  # CGI, article 220 R : le crédit vise la société nouvelle et les intérêts des emprunts qu'elle a
+  # contractés en vue du rachat.
+  définition article_applicable égal à
+    appréciation_société_nouvelle et appréciation_emprunt_contracté_pour_rachat
+
+  définition total_de_l_exercice de montants, année_d_exercice égal à
+    Argent.somme de (transforme chaque ligne parmi
+      (liste de candidate parmi montants tel que candidate.exercice = année_d_exercice)
+      en ligne.montant)
+
+  # CGI, article 220 R, première phrase : le crédit est imputé sur l'impôt dû au titre des exercices au
+  # cours desquels les intérêts d'emprunt ont été comptabilisés.
+  définition imputation égal à
+    si non article_applicable alors []
+    sinon
+      transforme chaque année_d_exercice parmi exercices_de_comptabilisation_des_intérêts_du_rachat en
+        CréditSociétéNouvelleRachatMontant {
+          -- exercice: année_d_exercice
+          -- montant:
+            Argent.min de (total_de_l_exercice de crédit_220_nonies, année_d_exercice),
+              (total_de_l_exercice de is_dû, année_d_exercice)
+        }
+
+  # CGI, article 220 R, troisième phrase : l'excédent éventuel est remboursé.
+  définition excédent_remboursable égal à
+    si non article_applicable alors []
+    sinon
+      transforme chaque année_d_exercice parmi exercices_de_comptabilisation_des_intérêts_du_rachat en
+        CréditSociétéNouvelleRachatMontant {
+          -- exercice: année_d_exercice
+          -- montant:
+            Argent.max de
+              # CGI, article 220 R, troisième phrase : seul le crédit supérieur à l'impôt dû est remboursé.
+              0 €,
+              ((total_de_l_exercice de crédit_220_nonies, année_d_exercice)
+                - (total_de_l_exercice de is_dû, année_d_exercice))
+        }
+
+#[test]
+déclaration champ d'application TestCréditSociétéNouvelleRachat:
+  deux_exercices champ d'application CréditSociétéNouvelleRachat
+  autre_société champ d'application CréditSociétéNouvelleRachat
+  autre_emprunt champ d'application CréditSociétéNouvelleRachat
+  interne crédit_d_essai contenu liste de CréditSociétéNouvelleRachatMontant
+
+champ d'application TestCréditSociétéNouvelleRachat:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un crédit de 1 000 € en 2007.
+  définition crédit_d_essai égal à [
+    CréditSociétéNouvelleRachatMontant { -- exercice: 2007 -- montant: 1 000 € }
+  ]
+
+  # LEGIARTI000006303567, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_exercices.date_d_application égal à |2006-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2007 : 1 000 € de crédit pour 4 000 € d'impôt ; 2008 : 6 000 € de crédit pour 2 500 € d'impôt, soit 3 500 € remboursés ; 2009 : crédit sans intérêts comptabilisés, écarté ; 2010 : intérêts comptabilisés sans crédit ni impôt.
+  définition deux_exercices.appréciation_société_nouvelle égal à vrai
+  définition deux_exercices.appréciation_emprunt_contracté_pour_rachat égal à vrai
+  définition deux_exercices.crédit_220_nonies égal à [
+    CréditSociétéNouvelleRachatMontant { -- exercice: 2007 -- montant: 1 000 € };
+    CréditSociétéNouvelleRachatMontant { -- exercice: 2008 -- montant: 6 000 € };
+    CréditSociétéNouvelleRachatMontant { -- exercice: 2009 -- montant: 900 € }
+  ]
+  définition deux_exercices.is_dû égal à [
+    CréditSociétéNouvelleRachatMontant { -- exercice: 2007 -- montant: 4 000 € };
+    CréditSociétéNouvelleRachatMontant { -- exercice: 2008 -- montant: 2 500 € };
+    CréditSociétéNouvelleRachatMontant { -- exercice: 2009 -- montant: 3 000 € }
+  ]
+  définition deux_exercices.exercices_de_comptabilisation_des_intérêts_du_rachat égal à [2007; 2008; 2010]
+  assertion nombre de deux_exercices.imputation = 3
+  assertion existe l parmi deux_exercices.imputation tel que l.exercice = 2007 et l.montant = 1 000 €
+  assertion existe l parmi deux_exercices.imputation tel que l.exercice = 2008 et l.montant = 2 500 €
+  assertion existe l parmi deux_exercices.imputation tel que l.exercice = 2010 et l.montant = 0 €
+  assertion existe l parmi deux_exercices.excédent_remboursable tel que
+    l.exercice = 2007 et l.montant = 0 €
+  assertion existe l parmi deux_exercices.excédent_remboursable tel que
+    l.exercice = 2008 et l.montant = 3 500 €
+  assertion (Argent.somme de (transforme chaque l parmi deux_exercices.excédent_remboursable en l.montant))
+    = 3 500 €
+  # LEGIARTI000006303567, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_société.date_d_application égal à |2006-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entreprise qui n'est pas la société nouvelle.
+  définition autre_société.appréciation_société_nouvelle égal à faux
+  définition autre_société.appréciation_emprunt_contracté_pour_rachat égal à vrai
+  définition autre_société.crédit_220_nonies égal à crédit_d_essai
+  définition autre_société.is_dû égal à []
+  définition autre_société.exercices_de_comptabilisation_des_intérêts_du_rachat égal à [2007]
+  assertion nombre de autre_société.imputation = 0
+  assertion nombre de autre_société.excédent_remboursable = 0
+  # LEGIARTI000006303567, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_emprunt.date_d_application égal à |2006-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; emprunt contracté pour un autre objet.
+  définition autre_emprunt.appréciation_société_nouvelle égal à vrai
+  définition autre_emprunt.appréciation_emprunt_contracté_pour_rachat égal à faux
+  définition autre_emprunt.crédit_220_nonies égal à crédit_d_essai
+  définition autre_emprunt.is_dû égal à []
+  définition autre_emprunt.exercices_de_comptabilisation_des_intérêts_du_rachat égal à [2007]
+  assertion nombre de autre_emprunt.imputation = 0
+  assertion nombre de autre_emprunt.excédent_remboursable = 0
+```

@@ -1,0 +1,55 @@
+#### Article 220 P|LEGIARTI000006303565
+
+Le crédit d'impôt défini à l'article 244 quater O est imputé sur l'impôt sur les sociétés dû par l'entreprise dans les conditions prévues à l'article 199 ter N.
+
+Interface `Crédit244QuaterOSurIS@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L’appelant fournit le crédit d’impôt de l’article 244 quater O, l’impôt sur les sociétés dû par l’entreprise et, sous le nom `modalités_199_ter_n`, le traitement prévu à l’article 199 ter N : une fonction qui, à partir du crédit et de l’impôt dû, rend le montant imputé. La sortie applique ce traitement au crédit et à l’impôt fournis. Le calcul du crédit et le sort d’un éventuel excédent restent régis par les articles renvoyés.
+
+```catala
+déclaration champ d'application Crédit244QuaterOSurIS:
+  entrée date_d_application contenu date
+  entrée crédit_244_quater_o contenu argent
+  entrée is_dû contenu argent
+  entrée modalités_199_ter_n contenu argent
+    dépend de crédit contenu argent, impôt_dû contenu argent
+  résultat imputation_du_crédit_244_quater_o_sur_is contenu argent
+
+champ d'application Crédit244QuaterOSurIS:
+  # LEGIARTI000006303565, début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+  # Cohérence des entrées, CGI, article 220 P : un crédit d'impôt et un impôt dû ne sont pas négatifs.
+  assertion crédit_244_quater_o >= 0 € et is_dû >= 0 €
+
+  # CGI, article 220 P : le crédit d'impôt de l'article 244 quater O est imputé sur l'impôt sur les sociétés dû, dans les
+  # conditions de l'article 199 ter N.
+  définition imputation_du_crédit_244_quater_o_sur_is égal à
+    modalités_199_ter_n de crédit_244_quater_o, is_dû
+  # Cohérence des entrées, CGI, article 220 P : un montant imputé sur l'impôt dû n'est pas négatif et ne
+  # dépasse ni le crédit, ni cet impôt.
+  assertion imputation_du_crédit_244_quater_o_sur_is >= 0 €
+    et imputation_du_crédit_244_quater_o_sur_is <= crédit_244_quater_o
+    et imputation_du_crédit_244_quater_o_sur_is <= is_dû
+
+#[test]
+déclaration champ d'application TestCrédit244QuaterOSurIS:
+  imputation_selon_le_renvoi champ d'application Crédit244QuaterOSurIS
+  traitement_sans_imputation champ d'application Crédit244QuaterOSurIS
+
+champ d'application TestCrédit244QuaterOSurIS:
+  # LEGIARTI000006303565, date de début de la version : le cas s'applique dès le premier jour.
+  définition imputation_selon_le_renvoi.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; traitement d'essai qui impute le moindre des deux montants, 9 000 € de crédit pour 6 500 € d'impôt, soit 6 500 €.
+  définition imputation_selon_le_renvoi.crédit_244_quater_o égal à 9 000 €
+  définition imputation_selon_le_renvoi.is_dû égal à 6 500 €
+  définition imputation_selon_le_renvoi.modalités_199_ter_n de crédit, impôt_dû égal à
+    Argent.min de crédit, impôt_dû
+  assertion imputation_selon_le_renvoi.imputation_du_crédit_244_quater_o_sur_is = 6 500 €
+  # LEGIARTI000006303565, date de début de la version : le cas s'applique dès le premier jour.
+  définition traitement_sans_imputation.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; traitement d'essai qui n'impute rien, la sortie suit le traitement et non les seuls montants.
+  définition traitement_sans_imputation.crédit_244_quater_o égal à 9 000 €
+  définition traitement_sans_imputation.is_dû égal à 6 500 €
+  définition traitement_sans_imputation.modalités_199_ter_n de crédit, impôt_dû égal à 0 €
+  assertion traitement_sans_imputation.imputation_du_crédit_244_quater_o_sur_is = 0 €
+```

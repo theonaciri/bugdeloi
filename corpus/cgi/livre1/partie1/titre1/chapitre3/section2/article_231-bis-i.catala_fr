@@ -1,0 +1,91 @@
+#### Article 231 bis I|LEGIARTI000006303786
+
+1. Les rémunérations versées aux apprentis par les entreprises qui emploient au plus dix salariés sont exonérées de la taxe sur les salaires. 2. (Abrogé pour les salaires versés à compter du 1er janvier 1996). 3. Pour les entreprises autres que celles mentionnées au 1, ainsi qu'il est dit au premier alinéa de l'article L. 118-5 du code du travail, la partie du salaire versé aux apprentis égale à 11 % du salaire minimum de croissance n'est pas soumise à la taxe sur les salaires.
+
+Interface `TaxeSalairesApprentis@v1`. Version applicable à compter du 1997-04-11, sans date de fin connue.
+
+L’appelant apprécie si la rémunération est celle d’un apprenti, fournit l’effectif de l’entreprise, le salaire versé et le salaire minimum de croissance de la période pertinente. Le décompte de l’effectif et la période de référence sont déterminés en amont. La première sortie dit si la rémunération est exonérée en entier au titre du 1 ; la seconde donne la part du salaire qui n’est pas soumise à la taxe sur les salaires, soit tout le salaire en cas d’exonération au titre du 1, soit la fraction prévue au 3 pour les autres entreprises. Le 2 est abrogé pour les salaires versés à compter du 1er janvier 1996.
+
+```catala
+déclaration champ d'application TaxeSalairesApprentis:
+  entrée date_d_application contenu date
+  entrée appréciation_rémunération_d_apprenti contenu booléen
+  entrée effectif_de_l_entreprise contenu entier
+  entrée salaire_versé contenu argent
+  entrée smic_sur_période_pertinente contenu argent
+  résultat exonération_intégrale contenu booléen
+  résultat part_exclue_de_taxe contenu argent
+
+champ d'application TaxeSalairesApprentis:
+  # LEGIARTI000006303786, début de validité de la version.
+  assertion date_d_application >= |1997-04-11|
+  # Cohérence des entrées, CGI, article 231 bis I : effectif, salaire et salaire minimum non négatifs.
+  assertion effectif_de_l_entreprise >= 0
+  # Cohérence des entrées, CGI, article 231 bis I : montants non négatifs.
+  assertion salaire_versé >= 0 € et smic_sur_période_pertinente >= 0 €
+
+  # CGI, article 231 bis I, 1 : rémunérations versées aux apprentis par les entreprises employant au plus
+  # dix salariés.
+  définition exonération_intégrale égal à
+    appréciation_rémunération_d_apprenti
+    # CGI, article 231 bis I, 1 : « au plus dix salariés ».
+    et effectif_de_l_entreprise <= 10
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime la fraction de 11 % du
+  # salaire minimum de croissance.
+  # CGI, article 231 bis I, 1 et 3 : tout le salaire en cas d'exonération du 1 ; pour les autres
+  # entreprises, la partie du salaire égale à 11 % du salaire minimum de croissance.
+  définition part_exclue_de_taxe égal à
+    si non appréciation_rémunération_d_apprenti
+    # CGI, article 231 bis I : aucune part exclue hors des apprentis.
+    alors 0 €
+    sinon si exonération_intégrale alors salaire_versé
+    sinon
+      Argent.min de salaire_versé,
+        # CGI, article 231 bis I, 3 : 11 % du salaire minimum de croissance.
+        (smic_sur_période_pertinente * 11%)
+
+#[test]
+déclaration champ d'application TestTaxeSalairesApprentis:
+  dix_salariés champ d'application TaxeSalairesApprentis
+  onze_salariés champ d'application TaxeSalairesApprentis
+  petit_salaire champ d'application TaxeSalairesApprentis
+  autre_salarié champ d'application TaxeSalairesApprentis
+
+champ d'application TestTaxeSalairesApprentis:
+  # LEGIARTI000006303786, date de début de la version : le cas s'applique dès le premier jour.
+  définition dix_salariés.date_d_application égal à |1997-04-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dix salariés, tout le salaire de 600 € est exclu.
+  définition dix_salariés.appréciation_rémunération_d_apprenti égal à vrai
+  définition dix_salariés.effectif_de_l_entreprise égal à 10
+  définition dix_salariés.salaire_versé égal à 600 €
+  définition dix_salariés.smic_sur_période_pertinente égal à 1 000 €
+  assertion dix_salariés.exonération_intégrale
+  assertion dix_salariés.part_exclue_de_taxe = 600 €
+  # LEGIARTI000006303786, date de début de la version : le cas s'applique dès le premier jour.
+  définition onze_salariés.date_d_application égal à |1997-04-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; onze salariés, 11 % de 1 000,05 € = 110,0055 €, arrondi à 110,01 €.
+  définition onze_salariés.appréciation_rémunération_d_apprenti égal à vrai
+  définition onze_salariés.effectif_de_l_entreprise égal à 11
+  définition onze_salariés.salaire_versé égal à 600 €
+  définition onze_salariés.smic_sur_période_pertinente égal à 1 000,05 €
+  assertion non onze_salariés.exonération_intégrale
+  assertion onze_salariés.part_exclue_de_taxe = 110,01 €
+  # LEGIARTI000006303786, date de début de la version : le cas s'applique dès le premier jour.
+  définition petit_salaire.date_d_application égal à |1997-04-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; salaire de 80 € inférieur à 11 % de 1 000 €.
+  définition petit_salaire.appréciation_rémunération_d_apprenti égal à vrai
+  définition petit_salaire.effectif_de_l_entreprise égal à 50
+  définition petit_salaire.salaire_versé égal à 80 €
+  définition petit_salaire.smic_sur_période_pertinente égal à 1 000 €
+  assertion petit_salaire.part_exclue_de_taxe = 80 €
+  # LEGIARTI000006303786, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_salarié.date_d_application égal à |1997-04-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rémunération qui n'est pas celle d'un apprenti.
+  définition autre_salarié.appréciation_rémunération_d_apprenti égal à faux
+  définition autre_salarié.effectif_de_l_entreprise égal à 3
+  définition autre_salarié.salaire_versé égal à 600 €
+  définition autre_salarié.smic_sur_période_pertinente égal à 1 000 €
+  assertion non autre_salarié.exonération_intégrale
+  assertion autre_salarié.part_exclue_de_taxe = 0 €
+```
