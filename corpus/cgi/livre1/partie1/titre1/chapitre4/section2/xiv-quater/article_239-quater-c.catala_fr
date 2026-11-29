@@ -1,0 +1,102 @@
+#### Article 239 quater C|LEGIARTI000006304115
+
+Les groupements européens d'intérêt économique qui sont constitués et fonctionnent dans les conditions prévues par le règlement n° 2137-85 du 25 juillet 1985 du Conseil des communautés européennes n'entrent pas dans le champ d'application du 1 de l'article 206. Chacun de leurs membres est personnellement passible, pour la part des résultats correspondant à ses droits dans le groupement, soit de l'impôt sur le revenu, soit de l'impôt sur les sociétés s'il s'agit d'une personne morale qui relève de cet impôt (1). (1) Pour le cas où le groupement deviendrait passible de l'impôt sur les sociétés, voir l'article 202 ter.
+
+Interface `FiscalitéMembresGEIE@v1`. Version applicable à compter du 1989-07-14, sans date de fin connue.
+
+L’appelant apprécie si le groupement européen d’intérêt économique est constitué et fonctionne selon le règlement n° 2137-85, fournit le résultat du groupement et la quote-part correspondant aux droits du membre, et apprécie si ce membre est une personne morale relevant de l’impôt sur les sociétés. Les sorties disent si le groupement est hors du 1 de l’article 206, donnent la part du résultat au nom du membre et son impôt. La note (1) renvoie à l’article 202 ter, non traduit.
+
+```catala
+déclaration structure FiscalitéMembresGEIEPart:
+  donnée résultat_du_groupement contenu argent
+  donnée quote_part_du_membre contenu décimal
+
+déclaration énumération FiscalitéMembresGEIEImpôt:
+  -- ImpôtSurLeRevenu
+  -- ImpôtSurLesSociétés
+
+déclaration champ d'application FiscalitéMembresGEIE:
+  entrée date_d_application contenu date
+  entrée appréciation_geie_conforme_au_règlement contenu booléen
+  entrée résultat_et_quote_part_du_membre contenu FiscalitéMembresGEIEPart
+  entrée appréciation_membre_personne_morale_relevant_de_l_is contenu booléen
+  résultat exclusion_206_1_du_groupement contenu booléen
+  résultat base_du_membre contenu optionnel de argent
+  résultat impôt_du_membre contenu optionnel de FiscalitéMembresGEIEImpôt
+
+champ d'application FiscalitéMembresGEIE:
+  # LEGIARTI000006304115, début de validité de la version.
+  assertion date_d_application >= |1989-07-14|
+  # Cohérence des entrées, CGI, article 239 quater C : une quote-part est comprise entre 0 et 1.
+  assertion résultat_et_quote_part_du_membre.quote_part_du_membre >= 0,0 et résultat_et_quote_part_du_membre.quote_part_du_membre <= 1,0
+  # CGI, article 239 quater C : les groupements européens d'intérêt économique conformes au règlement n'entrent pas dans le
+  # champ du 1 de l'article 206.
+  définition exclusion_206_1_du_groupement égal à appréciation_geie_conforme_au_règlement
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime la part du membre.
+  # CGI, article 239 quater C : chaque membre est personnellement passible de l'impôt pour la part
+  # correspondant à ses droits dans le groupement.
+  définition base_du_membre égal à
+    si appréciation_geie_conforme_au_règlement
+    alors Présent contenu (résultat_et_quote_part_du_membre.résultat_du_groupement * résultat_et_quote_part_du_membre.quote_part_du_membre)
+    sinon Absent
+
+  # CGI, article 239 quater C : impôt sur les sociétés pour une personne morale qui en relève, impôt sur le
+  # revenu sinon.
+  définition impôt_du_membre égal à
+    si non appréciation_geie_conforme_au_règlement alors Absent
+    sinon si appréciation_membre_personne_morale_relevant_de_l_is
+    alors Présent contenu ImpôtSurLesSociétés
+    sinon Présent contenu ImpôtSurLeRevenu
+
+#[test]
+déclaration champ d'application TestFiscalitéMembresGEIE:
+  personne_morale_à_l_is champ d'application FiscalitéMembresGEIE
+  autre_membre champ d'application FiscalitéMembresGEIE
+  perte champ d'application FiscalitéMembresGEIE
+  autre_groupement champ d'application FiscalitéMembresGEIE
+
+champ d'application TestFiscalitéMembresGEIE:
+  # LEGIARTI000006304115, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne_morale_à_l_is.date_d_application égal à |1989-07-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 % de 100 000,05 € = 30 000,015 €, arrondi à 30 000,02 €, à l'impôt sur les sociétés.
+  définition personne_morale_à_l_is.appréciation_geie_conforme_au_règlement égal à vrai
+  définition personne_morale_à_l_is.résultat_et_quote_part_du_membre égal à FiscalitéMembresGEIEPart { -- résultat_du_groupement: 100 000,05 € -- quote_part_du_membre: 0,3 }
+  définition personne_morale_à_l_is.appréciation_membre_personne_morale_relevant_de_l_is égal à vrai
+  assertion personne_morale_à_l_is.exclusion_206_1_du_groupement
+  assertion personne_morale_à_l_is.base_du_membre = Présent contenu 30 000,02 €
+  assertion (selon personne_morale_à_l_is.impôt_du_membre sous forme
+    -- Présent contenu impôt : impôt sous forme ImpôtSurLesSociétés
+    -- Absent : faux)
+  # LEGIARTI000006304115, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_membre.date_d_application égal à |1989-07-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un quart de 40 000 € à l'impôt sur le revenu.
+  définition autre_membre.appréciation_geie_conforme_au_règlement égal à vrai
+  définition autre_membre.résultat_et_quote_part_du_membre égal à FiscalitéMembresGEIEPart { -- résultat_du_groupement: 40 000 € -- quote_part_du_membre: 0,25 }
+  définition autre_membre.appréciation_membre_personne_morale_relevant_de_l_is égal à faux
+  assertion autre_membre.exclusion_206_1_du_groupement
+  assertion autre_membre.base_du_membre = Présent contenu 10 000 €
+  assertion (selon autre_membre.impôt_du_membre sous forme
+    -- Présent contenu impôt : impôt sous forme ImpôtSurLeRevenu
+    -- Absent : faux)
+  # LEGIARTI000006304115, date de début de la version : le cas s'applique dès le premier jour.
+  définition perte.date_d_application égal à |1989-07-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la moitié d'une perte de 8 000 €.
+  définition perte.appréciation_geie_conforme_au_règlement égal à vrai
+  définition perte.résultat_et_quote_part_du_membre égal à FiscalitéMembresGEIEPart { -- résultat_du_groupement: (0 € - 8 000 €) -- quote_part_du_membre: 0,5 }
+  définition perte.appréciation_membre_personne_morale_relevant_de_l_is égal à faux
+  assertion perte.exclusion_206_1_du_groupement
+  assertion perte.base_du_membre = Présent contenu (0 € - 4 000 €)
+  assertion (selon perte.impôt_du_membre sous forme
+    -- Présent contenu impôt : impôt sous forme ImpôtSurLeRevenu
+    -- Absent : faux)
+  # LEGIARTI000006304115, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_groupement.date_d_application égal à |1989-07-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; groupement non visé.
+  définition autre_groupement.appréciation_geie_conforme_au_règlement égal à faux
+  définition autre_groupement.résultat_et_quote_part_du_membre égal à FiscalitéMembresGEIEPart { -- résultat_du_groupement: 40 000 € -- quote_part_du_membre: 0,25 }
+  définition autre_groupement.appréciation_membre_personne_morale_relevant_de_l_is égal à vrai
+  assertion non autre_groupement.exclusion_206_1_du_groupement
+  assertion autre_groupement.base_du_membre = Absent
+  assertion autre_groupement.impôt_du_membre = Absent
+```
