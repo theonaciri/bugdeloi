@@ -19,4 +19,17 @@ while IFS= read -r -d '' dir; do
   fi
   mv -- "$dir" "$renamed"
 done < <(find "$target" -mindepth 1 -depth -type d -name '*-*' -print0)
+# « > Inclusion: <chemin> » cite des dossiers : mêmes remplacements, nom du fichier conservé. « > Usage de »
+# cite un nom de module et ne change pas.
+while IFS= read -r -d '' file; do
+  rewritten=$(awk '
+    match($0, /^> Inclusion:[[:space:]]*/) {
+      head = substr($0, 1, RLENGTH); count = split(substr($0, RLENGTH + 1), part, "/"); path = ""
+      for (i = 1; i < count; i++) { gsub(/-/, "_", part[i]); path = path part[i] "/" }
+      print head path part[count]; next
+    }
+    { print }
+  ' "$file")
+  printf '%s\n' "$rewritten" > "$file"
+done < <(grep -rlZ --include='*.catala_fr' '^> Inclusion:' "$target" || true)
 chmod -R a+rX -- "$target"
