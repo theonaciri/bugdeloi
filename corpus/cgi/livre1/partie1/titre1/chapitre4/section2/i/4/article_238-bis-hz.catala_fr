@@ -1,0 +1,105 @@
+#### Article 238 bis HZ|LEGIARTI000006304035
+
+En cas de dissolution de la société ou de réduction de son capital, le ministre de l'économie, des finances et du budget peut ordonner la réintégration des sommes déduites en application de l'article 217 quindecies au résultat imposable de l'exercice au cours duquel elles ont été déduites.
+
+Interface `RéintégrationSurDécision238BisHZ@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L’appelant qualifie l’événement affectant la société, indique si le ministre ordonne la réintégration et fournit les sommes déduites en application de l’article 217 quindecies, avec l’exercice de leur déduction. La première sortie dit si le ministre a la faculté d’ordonner la réintégration ; la seconde liste les sommes réintégrées au résultat imposable de leur exercice de déduction quand il l’exerce.
+
+```catala
+déclaration énumération RéintégrationSurDécision238BisHZÉvénement:
+  -- DissolutionHZ
+  -- RéductionDuCapitalHZ
+  -- AutreÉvénementHZ
+
+déclaration structure RéintégrationSurDécision238BisHZSomme:
+  donnée exercice contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application RéintégrationSurDécision238BisHZ:
+  entrée date_d_application contenu date
+  entrée événement contenu RéintégrationSurDécision238BisHZÉvénement
+  entrée appréciation_ordre_ministériel contenu booléen
+  entrée sommes_déduites_selon_217_quindecies contenu liste de RéintégrationSurDécision238BisHZSomme
+  résultat faculté_ministérielle contenu booléen
+  résultat réintégrations_par_exercice_initial contenu liste de RéintégrationSurDécision238BisHZSomme
+
+champ d'application RéintégrationSurDécision238BisHZ:
+  # LEGIARTI000006304035, début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+  # CGI, article 238 bis HZ : faculté du ministre en cas de dissolution de la société ou de réduction de
+  # son capital.
+  définition faculté_ministérielle égal à
+    selon événement sous forme
+    -- DissolutionHZ : vrai
+    -- RéductionDuCapitalHZ : vrai
+    -- AutreÉvénementHZ : faux
+
+  # CGI, article 238 bis HZ : le ministre « peut ordonner » la réintégration au résultat imposable de
+  # l'exercice au cours duquel les sommes ont été déduites.
+  définition réintégrations_par_exercice_initial égal à
+    si faculté_ministérielle et appréciation_ordre_ministériel
+    alors sommes_déduites_selon_217_quindecies
+    sinon []
+
+#[test]
+déclaration champ d'application TestRéintégrationSurDécision238BisHZ:
+  dissolution champ d'application RéintégrationSurDécision238BisHZ
+  réduction_de_capital champ d'application RéintégrationSurDécision238BisHZ
+  faculté_non_exercée champ d'application RéintégrationSurDécision238BisHZ
+  autre_événement champ d'application RéintégrationSurDécision238BisHZ
+
+champ d'application TestRéintégrationSurDécision238BisHZ:
+  # LEGIARTI000006304035, date de début de la version : le cas s'applique dès le premier jour.
+  définition dissolution.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : dissolution et réintégration ordonnée de 5 000 € et 7 000 € sur leurs exercices.
+  définition dissolution.événement égal à DissolutionHZ
+  définition dissolution.appréciation_ordre_ministériel égal à vrai
+  définition dissolution.sommes_déduites_selon_217_quindecies égal à [
+    RéintégrationSurDécision238BisHZSomme { -- exercice: 2006 -- montant: 5 000 € };
+    RéintégrationSurDécision238BisHZSomme { -- exercice: 2007 -- montant: 7 000 € }
+  ]
+  assertion dissolution.faculté_ministérielle
+  assertion nombre de dissolution.réintégrations_par_exercice_initial = 2
+  assertion existe ligne parmi dissolution.réintégrations_par_exercice_initial tel que
+    ligne.exercice = 2006 et ligne.montant = 5 000 €
+  assertion existe ligne parmi dissolution.réintégrations_par_exercice_initial tel que
+    ligne.exercice = 2007 et ligne.montant = 7 000 €
+  # LEGIARTI000006304035, date de début de la version : le cas s'applique dès le premier jour.
+  définition réduction_de_capital.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : réduction de capital et réintégration ordonnée.
+  définition réduction_de_capital.événement égal à RéductionDuCapitalHZ
+  définition réduction_de_capital.appréciation_ordre_ministériel égal à vrai
+  définition réduction_de_capital.sommes_déduites_selon_217_quindecies égal à [
+    RéintégrationSurDécision238BisHZSomme { -- exercice: 2006 -- montant: 5 000 € };
+    RéintégrationSurDécision238BisHZSomme { -- exercice: 2007 -- montant: 7 000 € }
+  ]
+  assertion réduction_de_capital.faculté_ministérielle
+  assertion nombre de réduction_de_capital.réintégrations_par_exercice_initial = 2
+  assertion existe ligne parmi réduction_de_capital.réintégrations_par_exercice_initial tel que
+    ligne.exercice = 2006 et ligne.montant = 5 000 €
+  assertion existe ligne parmi réduction_de_capital.réintégrations_par_exercice_initial tel que
+    ligne.exercice = 2007 et ligne.montant = 7 000 €
+  # LEGIARTI000006304035, date de début de la version : le cas s'applique dès le premier jour.
+  définition faculté_non_exercée.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : dissolution sans ordre du ministre.
+  définition faculté_non_exercée.événement égal à DissolutionHZ
+  définition faculté_non_exercée.appréciation_ordre_ministériel égal à faux
+  définition faculté_non_exercée.sommes_déduites_selon_217_quindecies égal à [
+    RéintégrationSurDécision238BisHZSomme { -- exercice: 2006 -- montant: 5 000 € };
+    RéintégrationSurDécision238BisHZSomme { -- exercice: 2007 -- montant: 7 000 € }
+  ]
+  assertion faculté_non_exercée.faculté_ministérielle
+  assertion nombre de faculté_non_exercée.réintégrations_par_exercice_initial = 0
+  # LEGIARTI000006304035, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_événement.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : autre événement.
+  définition autre_événement.événement égal à AutreÉvénementHZ
+  définition autre_événement.appréciation_ordre_ministériel égal à vrai
+  définition autre_événement.sommes_déduites_selon_217_quindecies égal à [
+    RéintégrationSurDécision238BisHZSomme { -- exercice: 2006 -- montant: 5 000 € };
+    RéintégrationSurDécision238BisHZSomme { -- exercice: 2007 -- montant: 7 000 € }
+  ]
+  assertion non autre_événement.faculté_ministérielle
+  assertion nombre de autre_événement.réintégrations_par_exercice_initial = 0
+```

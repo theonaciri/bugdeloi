@@ -1,0 +1,73 @@
+#### Article 238 bis HY|LEGIARTI000006304034
+
+En cas de non-respect de leur objet social, les sociétés définies à l'article 238 bis HW doivent verser au Trésor une indemnité égale à 25 % de la fraction du capital qui n'a pas été utilisée de manière conforme à leur objet, sans préjudice de l'application des dispositions de l'article 1649 nonies A. Le montant de cette indemnité est exclu des charges déductibles pour l'assiette du bénéfice imposable. La constatation, le recouvrement et le contentieux de cette indemnité sont exercés et suivis comme en matière d'impôts directs.
+
+Interface `IndemnitéObjetSocial238BisHW@v1`. Version applicable à compter du 2006-12-31, sans date de fin connue.
+
+L’appelant apprécie si la société est définie à l’article 238 bis HW et si son objet social n’est pas respecté, puis fournit la fraction du capital qui n’a pas été utilisée de manière conforme à cet objet. La première sortie est l’indemnité due au Trésor ; la seconde dit si elle est déductible et reste absente quand aucune indemnité n’est due. L’application de l’article 1649 nonies A et la procédure de recouvrement ne sont pas traduites.
+
+```catala
+déclaration champ d'application IndemnitéObjetSocial238BisHW:
+  entrée date_d_application contenu date
+  entrée appréciation_société_238_bis_hw contenu booléen
+  entrée appréciation_non_respect_objet_social contenu booléen
+  entrée capital_non_conforme contenu argent
+  interne indemnité_applicable contenu booléen
+  résultat indemnité_due_au_trésor contenu argent
+  résultat déductibilité contenu optionnel de booléen
+
+champ d'application IndemnitéObjetSocial238BisHW:
+  # LEGIARTI000006304034, début de validité de la version.
+  assertion date_d_application >= |2006-12-31|
+  # Cohérence des entrées, CGI, article 238 bis HY : la fraction de capital n'est pas négative.
+  assertion capital_non_conforme >= 0 €
+
+  # CGI, article 238 bis HY : sociétés de l'article 238 bis HW ne respectant pas leur objet social.
+  définition indemnité_applicable égal à
+    appréciation_société_238_bis_hw et appréciation_non_respect_objet_social
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le quart de la fraction.
+  # CGI, article 238 bis HY : indemnité égale à 25 % de la fraction du capital non conforme.
+  définition indemnité_due_au_trésor égal à
+    si indemnité_applicable
+    # CGI, article 238 bis HY : taux de 25 %.
+    alors capital_non_conforme * 25%
+    # CGI, article 238 bis HY : aucune indemnité hors manquement.
+    sinon 0 €
+
+  # CGI, article 238 bis HY : le montant de l'indemnité est exclu des charges déductibles.
+  définition déductibilité égal à
+    si indemnité_applicable alors Présent contenu faux sinon Absent
+
+#[test]
+déclaration champ d'application TestIndemnitéObjetSocial238BisHW:
+  manquement champ d'application IndemnitéObjetSocial238BisHW
+  autre_société champ d'application IndemnitéObjetSocial238BisHW
+  objet_respecté champ d'application IndemnitéObjetSocial238BisHW
+
+champ d'application TestIndemnitéObjetSocial238BisHW:
+  # LEGIARTI000006304034, date de début de la version : le cas s'applique dès le premier jour.
+  définition manquement.date_d_application égal à |2006-12-31|
+  # Cas d'essai synthétique : 25 % de 80 000,02 € = 20 000,005 €, arrondi à 20 000,01 €.
+  définition manquement.appréciation_société_238_bis_hw égal à vrai
+  définition manquement.appréciation_non_respect_objet_social égal à vrai
+  définition manquement.capital_non_conforme égal à 80 000,02 €
+  assertion manquement.indemnité_due_au_trésor = 20 000,01 €
+  assertion manquement.déductibilité = Présent contenu faux
+  # LEGIARTI000006304034, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_société.date_d_application égal à |2006-12-31|
+  # Cas d'essai synthétique : société qui ne relève pas de l'article 238 bis HW.
+  définition autre_société.appréciation_société_238_bis_hw égal à faux
+  définition autre_société.appréciation_non_respect_objet_social égal à vrai
+  définition autre_société.capital_non_conforme égal à 80 000 €
+  assertion autre_société.indemnité_due_au_trésor = 0 €
+  assertion autre_société.déductibilité = Absent
+  # LEGIARTI000006304034, date de début de la version : le cas s'applique dès le premier jour.
+  définition objet_respecté.date_d_application égal à |2006-12-31|
+  # Cas d'essai synthétique : objet social respecté.
+  définition objet_respecté.appréciation_société_238_bis_hw égal à vrai
+  définition objet_respecté.appréciation_non_respect_objet_social égal à faux
+  définition objet_respecté.capital_non_conforme égal à 80 000 €
+  assertion objet_respecté.indemnité_due_au_trésor = 0 €
+  assertion objet_respecté.déductibilité = Absent
+```

@@ -1,0 +1,199 @@
+#### Article 238 bis HR|LEGIARTI000006304021
+
+I. – En cas de non-respect de la condition d'exclusivité de leur activité ou en cas de cession de leurs parts de copropriété visées à l'article 238 bis HP dans un délai inférieur à cinq ans, les sociétés définies à l'article 238 bis HO doivent verser au Trésor une indemnité égale à 25 % de la fraction du capital qui n'a pas été utilisée de manière conforme à leur objet, sans préjudice de l'application des dispositions de l'article 1649 nonies A. Le montant de cette indemnité est exclu des charges déductibles pour l'assiette du bénéfice imposable. La constatation, le recouvrement et le contentieux de cette indemnité sont exercés et suivis comme en matière d'impôts directs.
+
+II. – En cas de non-respect de l'engagement d'exploitation dans les départements d'outre-mer prévu au dixième alinéa du II de l'article 238 bis HP, les sociétés définies à l'article 238 bis HO ou le propriétaire du navire, si le transfert de propriété des parts du navire de la société agréée au profit de l'artisan pêcheur ou de la société de pêche artisanale ou d'armement à la pêche est déjà intervenu, doivent verser au Trésor une indemnité correspondant au montant de l'aide publique conformément à l'article 3 du règlement (CE) n° 639/2004 du Conseil, du 30 mars 2004, relatif à la gestion des flottes de pêche enregistrées dans les régions ultrapériphériques. Le montant de cette indemnité est exclu des charges déductibles pour l'assiette du bénéfice imposable. La constatation, le recouvrement et le contentieux de cette indemnité sont exercés et suivis comme en matière d'impôts directs.
+
+Interface `IndemnitésPêche238BisHR@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant apprécie si la société est définie à l’article 238 bis HO et qualifie les manquements : condition d’exclusivité de l’activité, cession des parts de copropriété visées à l’article 238 bis HP avant cinq ans, engagement d’exploitation dans les départements d’outre-mer. Il fournit la fraction du capital non utilisée conformément à l’objet, le montant de l’aide publique, indique si le transfert de propriété des parts du navire est intervenu et identifie la société et le propriétaire. La sortie liste les indemnités dues au Trésor, avec leur redevable ; aucune n’est déductible. Le calcul de l’aide, l’article 1649 nonies A et la procédure ne sont pas traduits.
+
+```catala
+déclaration structure IndemnitésPêche238BisHRActeurs:
+  donnée identifiant_de_la_société contenu entier
+  donnée identifiant_du_propriétaire contenu entier
+
+déclaration structure IndemnitésPêche238BisHRIndemnité:
+  donnée redevable contenu entier
+  donnée montant contenu argent
+  donnée déductibilité contenu booléen
+
+déclaration champ d'application IndemnitésPêche238BisHR:
+  entrée date_d_application contenu date
+  entrée appréciation_société_238_bis_ho contenu booléen
+  entrée appréciation_manquement_exclusivité contenu booléen
+  entrée appréciation_cession_parts_visées_avant_cinq_ans contenu booléen
+  entrée appréciation_manquement_exploitation_dom contenu booléen
+  entrée capital_non_conforme contenu argent
+  entrée montant_aide_publique contenu argent
+  entrée transfert_de_propriété_déjà_intervenu contenu booléen
+  entrée société_et_propriétaire contenu IndemnitésPêche238BisHRActeurs
+  interne indemnité_du_i contenu liste de IndemnitésPêche238BisHRIndemnité
+  interne indemnité_du_ii contenu liste de IndemnitésPêche238BisHRIndemnité
+  résultat indemnités contenu liste de IndemnitésPêche238BisHRIndemnité
+
+champ d'application IndemnitésPêche238BisHR:
+  # LEGIARTI000006304021, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+  # Cohérence des entrées, CGI, article 238 bis HR : capital et aide publique non négatifs.
+  assertion capital_non_conforme >= 0 € et montant_aide_publique >= 0 €
+
+  # TODO juridique : quand les deux faits du I sont réunis, une seule indemnité de 25 % est retenue.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le quart de la fraction.
+  # CGI, article 238 bis HR, I : manquement à l'exclusivité ou cession des parts avant cinq ans ;
+  # indemnité égale à 25 % du capital non conforme, due par la société et non déductible.
+  définition indemnité_du_i égal à
+    si appréciation_société_238_bis_ho
+      et (appréciation_manquement_exclusivité ou appréciation_cession_parts_visées_avant_cinq_ans)
+    alors [
+      IndemnitésPêche238BisHRIndemnité {
+        -- redevable: société_et_propriétaire.identifiant_de_la_société
+        # CGI, article 238 bis HR, I : taux de 25 %.
+        -- montant: capital_non_conforme * 25%
+        -- déductibilité: faux
+      }
+    ]
+    sinon []
+
+  # CGI, article 238 bis HR, II : manquement à l'engagement d'exploitation outre-mer ; indemnité égale à
+  # l'aide publique, due par le propriétaire après le transfert et par la société sinon, non déductible.
+  définition indemnité_du_ii égal à
+    si appréciation_société_238_bis_ho et appréciation_manquement_exploitation_dom
+    alors [
+      IndemnitésPêche238BisHRIndemnité {
+        -- redevable:
+          si transfert_de_propriété_déjà_intervenu
+          alors société_et_propriétaire.identifiant_du_propriétaire
+          sinon société_et_propriétaire.identifiant_de_la_société
+        -- montant: montant_aide_publique
+        -- déductibilité: faux
+      }
+    ]
+    sinon []
+
+  # CGI, article 238 bis HR, I et II : les indemnités des deux paragraphes s'additionnent.
+  définition indemnités égal à indemnité_du_i ++ indemnité_du_ii
+
+#[test]
+déclaration champ d'application TestIndemnitésPêche238BisHR:
+  exclusivité champ d'application IndemnitésPêche238BisHR
+  cession_anticipée champ d'application IndemnitésPêche238BisHR
+  deux_faits_du_I champ d'application IndemnitésPêche238BisHR
+  engagement_avant_transfert champ d'application IndemnitésPêche238BisHR
+  engagement_après_transfert champ d'application IndemnitésPêche238BisHR
+  cumul_I_et_II champ d'application IndemnitésPêche238BisHR
+  aucun_manquement champ d'application IndemnitésPêche238BisHR
+  autre_société champ d'application IndemnitésPêche238BisHR
+
+champ d'application TestIndemnitésPêche238BisHR:
+  # LEGIARTI000006304021, date de début de la version : le cas s'applique dès le premier jour.
+  définition exclusivité.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : manquement à l'exclusivité : 25 % de 40 000,02 € = 10 000,005 €, arrondi à 10 000,01 €, dus par la société.
+  définition exclusivité.appréciation_société_238_bis_ho égal à vrai
+  définition exclusivité.appréciation_manquement_exclusivité égal à vrai
+  définition exclusivité.appréciation_cession_parts_visées_avant_cinq_ans égal à faux
+  définition exclusivité.appréciation_manquement_exploitation_dom égal à faux
+  définition exclusivité.capital_non_conforme égal à 40 000,02 €
+  définition exclusivité.montant_aide_publique égal à 15 000 €
+  définition exclusivité.transfert_de_propriété_déjà_intervenu égal à faux
+  définition exclusivité.société_et_propriétaire égal à IndemnitésPêche238BisHRActeurs { -- identifiant_de_la_société: 1 -- identifiant_du_propriétaire: 2 }
+  assertion nombre de exclusivité.indemnités = 1
+  assertion existe i parmi exclusivité.indemnités tel que
+    i.redevable = 1 et i.montant = 10 000,01 € et non i.déductibilité
+  # LEGIARTI000006304021, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_anticipée.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : cession des parts avant cinq ans : 10 000 € dus par la société.
+  définition cession_anticipée.appréciation_société_238_bis_ho égal à vrai
+  définition cession_anticipée.appréciation_manquement_exclusivité égal à faux
+  définition cession_anticipée.appréciation_cession_parts_visées_avant_cinq_ans égal à vrai
+  définition cession_anticipée.appréciation_manquement_exploitation_dom égal à faux
+  définition cession_anticipée.capital_non_conforme égal à 40 000 €
+  définition cession_anticipée.montant_aide_publique égal à 15 000 €
+  définition cession_anticipée.transfert_de_propriété_déjà_intervenu égal à faux
+  définition cession_anticipée.société_et_propriétaire égal à IndemnitésPêche238BisHRActeurs { -- identifiant_de_la_société: 1 -- identifiant_du_propriétaire: 2 }
+  assertion nombre de cession_anticipée.indemnités = 1
+  assertion existe i parmi cession_anticipée.indemnités tel que
+    i.redevable = 1 et i.montant = 10 000 € et non i.déductibilité
+  # LEGIARTI000006304021, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_faits_du_I.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : les deux faits du I réunis : une seule indemnité.
+  définition deux_faits_du_I.appréciation_société_238_bis_ho égal à vrai
+  définition deux_faits_du_I.appréciation_manquement_exclusivité égal à vrai
+  définition deux_faits_du_I.appréciation_cession_parts_visées_avant_cinq_ans égal à vrai
+  définition deux_faits_du_I.appréciation_manquement_exploitation_dom égal à faux
+  définition deux_faits_du_I.capital_non_conforme égal à 40 000 €
+  définition deux_faits_du_I.montant_aide_publique égal à 15 000 €
+  définition deux_faits_du_I.transfert_de_propriété_déjà_intervenu égal à faux
+  définition deux_faits_du_I.société_et_propriétaire égal à IndemnitésPêche238BisHRActeurs { -- identifiant_de_la_société: 1 -- identifiant_du_propriétaire: 2 }
+  assertion nombre de deux_faits_du_I.indemnités = 1
+  assertion existe i parmi deux_faits_du_I.indemnités tel que
+    i.redevable = 1 et i.montant = 10 000 € et non i.déductibilité
+  # LEGIARTI000006304021, date de début de la version : le cas s'applique dès le premier jour.
+  définition engagement_avant_transfert.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : engagement d'exploitation non respecté avant transfert : l'aide de 15 000 € est due par la société.
+  définition engagement_avant_transfert.appréciation_société_238_bis_ho égal à vrai
+  définition engagement_avant_transfert.appréciation_manquement_exclusivité égal à faux
+  définition engagement_avant_transfert.appréciation_cession_parts_visées_avant_cinq_ans égal à faux
+  définition engagement_avant_transfert.appréciation_manquement_exploitation_dom égal à vrai
+  définition engagement_avant_transfert.capital_non_conforme égal à 40 000 €
+  définition engagement_avant_transfert.montant_aide_publique égal à 15 000 €
+  définition engagement_avant_transfert.transfert_de_propriété_déjà_intervenu égal à faux
+  définition engagement_avant_transfert.société_et_propriétaire égal à IndemnitésPêche238BisHRActeurs { -- identifiant_de_la_société: 1 -- identifiant_du_propriétaire: 2 }
+  assertion nombre de engagement_avant_transfert.indemnités = 1
+  assertion existe i parmi engagement_avant_transfert.indemnités tel que
+    i.redevable = 1 et i.montant = 15 000 € et non i.déductibilité
+  # LEGIARTI000006304021, date de début de la version : le cas s'applique dès le premier jour.
+  définition engagement_après_transfert.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : après transfert, l'aide de 15 000 € est due par le propriétaire.
+  définition engagement_après_transfert.appréciation_société_238_bis_ho égal à vrai
+  définition engagement_après_transfert.appréciation_manquement_exclusivité égal à faux
+  définition engagement_après_transfert.appréciation_cession_parts_visées_avant_cinq_ans égal à faux
+  définition engagement_après_transfert.appréciation_manquement_exploitation_dom égal à vrai
+  définition engagement_après_transfert.capital_non_conforme égal à 40 000 €
+  définition engagement_après_transfert.montant_aide_publique égal à 15 000 €
+  définition engagement_après_transfert.transfert_de_propriété_déjà_intervenu égal à vrai
+  définition engagement_après_transfert.société_et_propriétaire égal à IndemnitésPêche238BisHRActeurs { -- identifiant_de_la_société: 1 -- identifiant_du_propriétaire: 2 }
+  assertion nombre de engagement_après_transfert.indemnités = 1
+  assertion existe i parmi engagement_après_transfert.indemnités tel que
+    i.redevable = 2 et i.montant = 15 000 € et non i.déductibilité
+  # LEGIARTI000006304021, date de début de la version : le cas s'applique dès le premier jour.
+  définition cumul_I_et_II.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : manquements du I et du II : deux indemnités.
+  définition cumul_I_et_II.appréciation_société_238_bis_ho égal à vrai
+  définition cumul_I_et_II.appréciation_manquement_exclusivité égal à vrai
+  définition cumul_I_et_II.appréciation_cession_parts_visées_avant_cinq_ans égal à faux
+  définition cumul_I_et_II.appréciation_manquement_exploitation_dom égal à vrai
+  définition cumul_I_et_II.capital_non_conforme égal à 40 000 €
+  définition cumul_I_et_II.montant_aide_publique égal à 15 000 €
+  définition cumul_I_et_II.transfert_de_propriété_déjà_intervenu égal à vrai
+  définition cumul_I_et_II.société_et_propriétaire égal à IndemnitésPêche238BisHRActeurs { -- identifiant_de_la_société: 1 -- identifiant_du_propriétaire: 2 }
+  assertion nombre de cumul_I_et_II.indemnités = 2
+  assertion existe i parmi cumul_I_et_II.indemnités tel que
+    i.redevable = 1 et i.montant = 10 000 € et non i.déductibilité
+  assertion existe i parmi cumul_I_et_II.indemnités tel que
+    i.redevable = 2 et i.montant = 15 000 € et non i.déductibilité
+  # LEGIARTI000006304021, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucun_manquement.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : aucun manquement.
+  définition aucun_manquement.appréciation_société_238_bis_ho égal à vrai
+  définition aucun_manquement.appréciation_manquement_exclusivité égal à faux
+  définition aucun_manquement.appréciation_cession_parts_visées_avant_cinq_ans égal à faux
+  définition aucun_manquement.appréciation_manquement_exploitation_dom égal à faux
+  définition aucun_manquement.capital_non_conforme égal à 40 000 €
+  définition aucun_manquement.montant_aide_publique égal à 15 000 €
+  définition aucun_manquement.transfert_de_propriété_déjà_intervenu égal à faux
+  définition aucun_manquement.société_et_propriétaire égal à IndemnitésPêche238BisHRActeurs { -- identifiant_de_la_société: 1 -- identifiant_du_propriétaire: 2 }
+  assertion nombre de aucun_manquement.indemnités = 0
+  # LEGIARTI000006304021, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_société.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : société qui ne relève pas de l'article 238 bis HO.
+  définition autre_société.appréciation_société_238_bis_ho égal à faux
+  définition autre_société.appréciation_manquement_exclusivité égal à vrai
+  définition autre_société.appréciation_cession_parts_visées_avant_cinq_ans égal à vrai
+  définition autre_société.appréciation_manquement_exploitation_dom égal à vrai
+  définition autre_société.capital_non_conforme égal à 40 000 €
+  définition autre_société.montant_aide_publique égal à 15 000 €
+  définition autre_société.transfert_de_propriété_déjà_intervenu égal à vrai
+  définition autre_société.société_et_propriétaire égal à IndemnitésPêche238BisHRActeurs { -- identifiant_de_la_société: 1 -- identifiant_du_propriétaire: 2 }
+  assertion nombre de autre_société.indemnités = 0
+```
