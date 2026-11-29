@@ -1,0 +1,81 @@
+#### Article 645|LEGIARTI000006305180
+
+Doivent être entendues comme s'appliquant à toute succession comprenant des biens légués aux départements et autres établissements publics ou d'utilité publique, les dispositions de l'article 644 relatives au délai dans lequel les héritiers ou légataires saisis de la succession sont tenus de payer les droits de mutation par décès sur ces biens. Ce délai ne court, pour chaque hérédité, qu'à compter du jour où l'autorité compétente a statué sur la demande en autorisation d'accepter le legs sans que le paiement des droits puisse être différé au-delà de deux années à compter du décès de l'auteur de la succession.
+
+Interface `DélaiLegsÉtablissementPublic645@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant apprécie si la succession comprend des biens légués à un département ou à un établissement visé, fournit la date du décès et, s’ils sont connus, la date à laquelle l’autorité a statué sur la demande d’autorisation d’accepter le legs et la durée applicable selon l’article 644. Les sorties disent si ce délai s’applique, donnent son point de départ et la borne au-delà de laquelle le paiement ne peut être différé. L’échéance n’est pas calculée ; la durée de l’article 644 reste fournie par l’appelant.
+
+```catala
+déclaration champ d'application DélaiLegsÉtablissementPublic645:
+  entrée date_d_application contenu date
+  entrée appréciation_legs_au_département_ou_établissement_visé contenu booléen
+  entrée date_de_décès contenu date
+  entrée date_de_décision_sur_autorisation contenu optionnel de date
+  entrée durée_applicable_selon_644 contenu optionnel de durée
+  résultat application_du_délai_644 contenu booléen
+  résultat point_de_départ contenu optionnel de date
+  résultat borne_de_report_depuis_le_décès contenu optionnel de durée
+
+champ d'application DélaiLegsÉtablissementPublic645:
+  # LEGIARTI000006305180, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # CGI, article 645, première phrase : les dispositions de l'article 644 sur le délai de paiement
+  # s'appliquent à toute succession comprenant ces legs.
+  définition application_du_délai_644 égal à appréciation_legs_au_département_ou_établissement_visé
+
+  # CGI, article 645, seconde phrase : le délai ne court qu'à compter de la décision sur l'autorisation.
+  définition point_de_départ égal à
+    si application_du_délai_644 alors date_de_décision_sur_autorisation sinon Absent
+
+  # CGI, article 645, seconde phrase : paiement différé au plus deux années après le décès.
+  définition borne_de_report_depuis_le_décès égal à
+    si application_du_délai_644
+    # CGI, article 645 : « au-delà de deux années ».
+    alors Présent contenu 2 an
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestDélaiLegsÉtablissementPublic645:
+  décision_connue champ d'application DélaiLegsÉtablissementPublic645
+  décision_inconnue champ d'application DélaiLegsÉtablissementPublic645
+  autre_legs champ d'application DélaiLegsÉtablissementPublic645
+
+champ d'application TestDélaiLegsÉtablissementPublic645:
+  # LEGIARTI000006305180, date de début de la version : le cas s'applique dès le premier jour.
+  définition décision_connue.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; départ à la décision du 15 septembre 1980, borne de deux ans depuis le décès.
+  définition décision_connue.appréciation_legs_au_département_ou_établissement_visé égal à vrai
+  définition décision_connue.date_de_décès égal à |1980-02-01|
+  définition décision_connue.date_de_décision_sur_autorisation égal à Présent contenu |1980-09-15|
+  définition décision_connue.durée_applicable_selon_644 égal à Présent contenu 6 mois
+  assertion décision_connue.application_du_délai_644
+  assertion décision_connue.point_de_départ = Présent contenu |1980-09-15|
+  assertion (selon décision_connue.borne_de_report_depuis_le_décès sous forme
+    -- Présent contenu borne : borne = 2 an
+    -- Absent : faux)
+  # LEGIARTI000006305180, date de début de la version : le cas s'applique dès le premier jour.
+  définition décision_inconnue.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision non connue : la borne demeure.
+  définition décision_inconnue.appréciation_legs_au_département_ou_établissement_visé égal à vrai
+  définition décision_inconnue.date_de_décès égal à |1980-02-01|
+  définition décision_inconnue.date_de_décision_sur_autorisation égal à Absent
+  définition décision_inconnue.durée_applicable_selon_644 égal à Présent contenu 6 mois
+  assertion décision_inconnue.application_du_délai_644
+  assertion décision_inconnue.point_de_départ = Absent
+  assertion (selon décision_inconnue.borne_de_report_depuis_le_décès sous forme
+    -- Présent contenu borne : borne = 2 an
+    -- Absent : faux)
+  # LEGIARTI000006305180, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_legs.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; legs non visé.
+  définition autre_legs.appréciation_legs_au_département_ou_établissement_visé égal à faux
+  définition autre_legs.date_de_décès égal à |1980-02-01|
+  définition autre_legs.date_de_décision_sur_autorisation égal à Présent contenu |1980-09-15|
+  définition autre_legs.durée_applicable_selon_644 égal à Présent contenu 6 mois
+  assertion non autre_legs.application_du_délai_644
+  assertion autre_legs.point_de_départ = Absent
+  assertion (selon autre_legs.borne_de_report_depuis_le_décès sous forme
+    -- Présent contenu borne : faux
+    -- Absent : vrai)
+```
