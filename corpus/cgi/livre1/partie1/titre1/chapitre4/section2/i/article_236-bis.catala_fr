@@ -1,0 +1,251 @@
+#### Article 236 bis|LEGIARTI000006303949
+
+Si une entreprise qui a opté pour le régime défini au deuxième alinéa du 1° bis du 1 de l'article 39 est absorbée par une entreprise qui n'a pas exercé cette option, l'indemnité pour congés payés correspondant aux droits acquis par les salariés transférés, durant la période neutralisée définie ci-après, n'est pas déductible. Cette période neutralisée est celle durant laquelle ont été acquis les droits non utilisés par ces salariés à la date de la fusion. Sa durée ne peut être inférieure à celle de la période d'acquisition des droits à congés payés non utilisés à la clôture de l'exercice de la société absorbante qui est en cours lors de la fusion ; elle est au minimum de sept mois. L'indemnité correspondant à ces derniers droits est considérée comme déduite du point de vue fiscal. Si la charge déduite des résultats imposables de cet exercice par la société absorbante au titre des droits effectivement utilisés durant ce même exercice par les salariés transférés est inférieure à l'indemnité correspondant à la période neutralisée définie au premier alinéa, la différence est réintégrée aux résultats imposables de cet exercice. En cas d'apport partiel d'actif, de scission et de transfert de salariés avec maintien des contrats de travail, il est fait application des dispositions du présent article. Ces dispositions s'appliquent aux charges sociales et fiscales afférentes aux indemnités pour congés payés. Un décret fixe les modalités d'application du présent article.
+
+Interface `CongésPayésRestructuration@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant apprécie si l’opération est une absorption, un apport partiel d’actif, une scission ou un transfert de salariés avec maintien des contrats visé par l’article, et indique l’option exercée par l’entreprise absorbée et par l’absorbante (au sens de la société qui reçoit les salariés). Il fournit, exprimées en mois, la période d’acquisition des droits non utilisés à la date de la fusion et celle des droits non utilisés à la clôture de l’exercice de la société absorbante en cours lors de la fusion, puis les indemnités, charges déduites et charges sociales et fiscales correspondantes.
+
+La période neutralisée est absente quand l’article ne s’applique pas ; les montants sont alors nuls. Chaque montant distingue l’indemnité et les charges sociales et fiscales afférentes. Le décret d’application n’est pas traduit.
+
+```catala
+déclaration structure CongésPayésRestructurationMontants:
+  donnée indemnité contenu argent
+  donnée charges_afférentes contenu argent
+
+déclaration champ d'application CongésPayésRestructuration:
+  entrée date_d_application contenu date
+  entrée appréciation_opération_visée contenu booléen
+  entrée option_absorbée contenu booléen
+  entrée option_absorbante contenu booléen
+  entrée période_droits_inutilisés_à_fusion contenu durée
+  entrée période_droits_inutilisés_à_clôture contenu durée
+  entrée indemnité_période_neutralisée contenu argent
+  entrée indemnité_droits_inutilisés_clôture contenu argent
+  entrée charge_déduite_pour_droits_utilisés contenu argent
+  entrée charges_sociales_et_fiscales_de_la_période_neutralisée contenu argent
+  entrée charges_sociales_et_fiscales_des_droits_inutilisés_à_clôture contenu argent
+  entrée charges_sociales_et_fiscales_déduites_pour_droits_utilisés_durant_l_exercice contenu argent
+  interne article_applicable contenu booléen
+  interne plus_longue_période contenu durée
+  résultat période_neutralisée contenu optionnel de durée
+  résultat non_déductible contenu CongésPayésRestructurationMontants
+  résultat réputé_déduit contenu CongésPayésRestructurationMontants
+  résultat réintégration contenu CongésPayésRestructurationMontants
+
+champ d'application CongésPayésRestructuration:
+  # LEGIARTI000006303949, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+
+  # CGI, article 236 bis, premier et troisième alinéas : l'absorbée a opté, l'absorbante non ; les mêmes
+  # dispositions valent pour les apports partiels, scissions et transferts de salariés visés.
+  définition article_applicable égal à
+    appréciation_opération_visée et option_absorbée et non option_absorbante
+
+  définition plus_longue_période égal à
+    si période_droits_inutilisés_à_fusion >= période_droits_inutilisés_à_clôture
+    alors période_droits_inutilisés_à_fusion
+    sinon période_droits_inutilisés_à_clôture
+
+  # CGI, article 236 bis, premier alinéa : la durée neutralisée n'est pas inférieure à la période des
+  # droits non utilisés à la clôture, et elle est au minimum de sept mois.
+  définition période_neutralisée égal à
+    si non article_applicable alors Absent
+    # CGI, article 236 bis, premier alinéa : « au minimum de sept mois ».
+    sinon si plus_longue_période >= 7 mois alors Présent contenu plus_longue_période
+    # CGI, article 236 bis, premier alinéa : plancher de sept mois.
+    sinon Présent contenu 7 mois
+
+  # CGI, article 236 bis, premier et quatrième alinéas : l'indemnité de la période neutralisée et ses
+  # charges ne sont pas déductibles.
+  définition non_déductible égal à
+    CongésPayésRestructurationMontants {
+      -- indemnité:
+        # CGI, article 236 bis, premier alinéa : nul hors du champ.
+        si article_applicable alors indemnité_période_neutralisée sinon 0 €
+      -- charges_afférentes:
+        # CGI, article 236 bis, quatrième alinéa : charges sociales et fiscales afférentes.
+        si article_applicable alors charges_sociales_et_fiscales_de_la_période_neutralisée sinon 0 €
+    }
+
+  # CGI, article 236 bis, premier et quatrième alinéas : l'indemnité des droits non utilisés à la clôture
+  # et ses charges sont considérées comme déduites.
+  définition réputé_déduit égal à
+    CongésPayésRestructurationMontants {
+      -- indemnité:
+        # CGI, article 236 bis, premier alinéa : nul hors du champ.
+        si article_applicable alors indemnité_droits_inutilisés_clôture sinon 0 €
+      -- charges_afférentes:
+        # CGI, article 236 bis, quatrième alinéa : charges sociales et fiscales afférentes.
+        si article_applicable alors charges_sociales_et_fiscales_des_droits_inutilisés_à_clôture sinon 0 €
+    }
+
+  # CGI, article 236 bis, deuxième et quatrième alinéas : quand la charge déduite pour les droits utilisés
+  # est inférieure à l'indemnité de la période neutralisée, la différence est réintégrée ; de même pour
+  # les charges afférentes.
+  définition réintégration égal à
+    CongésPayésRestructurationMontants {
+      -- indemnité:
+        si article_applicable
+          et charge_déduite_pour_droits_utilisés < indemnité_période_neutralisée
+        alors indemnité_période_neutralisée - charge_déduite_pour_droits_utilisés
+        # CGI, article 236 bis, deuxième alinéa : pas de réintégration sans insuffisance.
+        sinon 0 €
+      -- charges_afférentes:
+        si article_applicable
+          et charges_sociales_et_fiscales_déduites_pour_droits_utilisés_durant_l_exercice
+            < charges_sociales_et_fiscales_de_la_période_neutralisée
+        alors charges_sociales_et_fiscales_de_la_période_neutralisée
+          - charges_sociales_et_fiscales_déduites_pour_droits_utilisés_durant_l_exercice
+        # CGI, article 236 bis, quatrième alinéa : pas de réintégration sans insuffisance.
+        sinon 0 €
+    }
+
+#[test]
+déclaration champ d'application TestCongésPayésRestructuration:
+  fusion_la_plus_longue champ d'application CongésPayésRestructuration
+  clôture_la_plus_longue champ d'application CongésPayésRestructuration
+  plancher champ d'application CongésPayésRestructuration
+  autre_opération champ d'application CongésPayésRestructuration
+  absorbée_sans_option champ d'application CongésPayésRestructuration
+  absorbante_avec_option champ d'application CongésPayésRestructuration
+
+champ d'application TestCongésPayésRestructuration:
+  # LEGIARTI000006303949, date de début de la version : le cas s'applique dès le premier jour.
+  définition fusion_la_plus_longue.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 mois à la fusion contre 8 à la clôture. Indemnité 50 000 € dont 30 000 € déduits : 20 000 € réintégrés ; charges 20 000 € dont 25 000 € déduits : rien.
+  définition fusion_la_plus_longue.appréciation_opération_visée égal à vrai
+  définition fusion_la_plus_longue.option_absorbée égal à vrai
+  définition fusion_la_plus_longue.option_absorbante égal à faux
+  définition fusion_la_plus_longue.période_droits_inutilisés_à_fusion égal à 10 mois
+  définition fusion_la_plus_longue.période_droits_inutilisés_à_clôture égal à 8 mois
+  définition fusion_la_plus_longue.indemnité_période_neutralisée égal à 50 000 €
+  définition fusion_la_plus_longue.indemnité_droits_inutilisés_clôture égal à 12 000 €
+  définition fusion_la_plus_longue.charge_déduite_pour_droits_utilisés égal à 30 000 €
+  définition fusion_la_plus_longue.charges_sociales_et_fiscales_de_la_période_neutralisée
+    égal à 20 000 €
+  définition fusion_la_plus_longue.charges_sociales_et_fiscales_des_droits_inutilisés_à_clôture
+    égal à 5 000 €
+  définition fusion_la_plus_longue.charges_sociales_et_fiscales_déduites_pour_droits_utilisés_durant_l_exercice
+    égal à 25 000 €
+  assertion fusion_la_plus_longue.période_neutralisée = Présent contenu 10 mois
+  assertion fusion_la_plus_longue.non_déductible = CongésPayésRestructurationMontants {
+    -- indemnité: 50 000 €
+    -- charges_afférentes: 20 000 €
+  }
+  assertion fusion_la_plus_longue.réputé_déduit = CongésPayésRestructurationMontants {
+    -- indemnité: 12 000 €
+    -- charges_afférentes: 5 000 €
+  }
+  assertion fusion_la_plus_longue.réintégration = CongésPayésRestructurationMontants {
+    -- indemnité: 20 000 €
+    -- charges_afférentes: 0 €
+  }
+  # LEGIARTI000006303949, date de début de la version : le cas s'applique dès le premier jour.
+  définition clôture_la_plus_longue.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 11 mois à la clôture contre 6 à la fusion. Indemnité entièrement déduite ; charges 9 000 € dont 4 000 € déduits : 5 000 € réintégrés.
+  définition clôture_la_plus_longue.appréciation_opération_visée égal à vrai
+  définition clôture_la_plus_longue.option_absorbée égal à vrai
+  définition clôture_la_plus_longue.option_absorbante égal à faux
+  définition clôture_la_plus_longue.période_droits_inutilisés_à_fusion égal à 6 mois
+  définition clôture_la_plus_longue.période_droits_inutilisés_à_clôture égal à 11 mois
+  définition clôture_la_plus_longue.indemnité_période_neutralisée égal à 30 000 €
+  définition clôture_la_plus_longue.indemnité_droits_inutilisés_clôture égal à 12 000 €
+  définition clôture_la_plus_longue.charge_déduite_pour_droits_utilisés égal à 30 000 €
+  définition clôture_la_plus_longue.charges_sociales_et_fiscales_de_la_période_neutralisée
+    égal à 9 000 €
+  définition clôture_la_plus_longue.charges_sociales_et_fiscales_des_droits_inutilisés_à_clôture
+    égal à 5 000 €
+  définition clôture_la_plus_longue.charges_sociales_et_fiscales_déduites_pour_droits_utilisés_durant_l_exercice
+    égal à 4 000 €
+  assertion clôture_la_plus_longue.période_neutralisée = Présent contenu 11 mois
+  assertion clôture_la_plus_longue.réintégration = CongésPayésRestructurationMontants {
+    -- indemnité: 0 €
+    -- charges_afférentes: 5 000 €
+  }
+  # LEGIARTI000006303949, date de début de la version : le cas s'applique dès le premier jour.
+  définition plancher.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3 et 5 mois, la durée minimale de sept mois s'applique.
+  définition plancher.appréciation_opération_visée égal à vrai
+  définition plancher.option_absorbée égal à vrai
+  définition plancher.option_absorbante égal à faux
+  définition plancher.période_droits_inutilisés_à_fusion égal à 3 mois
+  définition plancher.période_droits_inutilisés_à_clôture égal à 5 mois
+  définition plancher.indemnité_période_neutralisée égal à 1 000 €
+  définition plancher.indemnité_droits_inutilisés_clôture égal à 800 €
+  définition plancher.charge_déduite_pour_droits_utilisés égal à 1 200 €
+  définition plancher.charges_sociales_et_fiscales_de_la_période_neutralisée égal à 400 €
+  définition plancher.charges_sociales_et_fiscales_des_droits_inutilisés_à_clôture égal à 300 €
+  définition plancher.charges_sociales_et_fiscales_déduites_pour_droits_utilisés_durant_l_exercice
+    égal à 400 €
+  assertion plancher.période_neutralisée = Présent contenu 7 mois
+  assertion plancher.réintégration = CongésPayésRestructurationMontants {
+    -- indemnité: 0 €
+    -- charges_afférentes: 0 €
+  }
+  # LEGIARTI000006303949, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération non visée.
+  définition autre_opération.appréciation_opération_visée égal à faux
+  définition autre_opération.option_absorbée égal à vrai
+  définition autre_opération.option_absorbante égal à faux
+  définition autre_opération.période_droits_inutilisés_à_fusion égal à 10 mois
+  définition autre_opération.période_droits_inutilisés_à_clôture égal à 8 mois
+  définition autre_opération.indemnité_période_neutralisée égal à 50 000 €
+  définition autre_opération.indemnité_droits_inutilisés_clôture égal à 12 000 €
+  définition autre_opération.charge_déduite_pour_droits_utilisés égal à 30 000 €
+  définition autre_opération.charges_sociales_et_fiscales_de_la_période_neutralisée égal à 20 000 €
+  définition autre_opération.charges_sociales_et_fiscales_des_droits_inutilisés_à_clôture égal à 5 000 €
+  définition autre_opération.charges_sociales_et_fiscales_déduites_pour_droits_utilisés_durant_l_exercice
+    égal à 1 000 €
+  assertion autre_opération.période_neutralisée = Absent
+  assertion autre_opération.non_déductible = CongésPayésRestructurationMontants {
+    -- indemnité: 0 €
+    -- charges_afférentes: 0 €
+  }
+  assertion autre_opération.réputé_déduit = CongésPayésRestructurationMontants {
+    -- indemnité: 0 €
+    -- charges_afférentes: 0 €
+  }
+  assertion autre_opération.réintégration = CongésPayésRestructurationMontants {
+    -- indemnité: 0 €
+    -- charges_afférentes: 0 €
+  }
+  # LEGIARTI000006303949, date de début de la version : le cas s'applique dès le premier jour.
+  définition absorbée_sans_option.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'absorbée n'avait pas opté.
+  définition absorbée_sans_option.appréciation_opération_visée égal à vrai
+  définition absorbée_sans_option.option_absorbée égal à faux
+  définition absorbée_sans_option.option_absorbante égal à faux
+  définition absorbée_sans_option.période_droits_inutilisés_à_fusion égal à 10 mois
+  définition absorbée_sans_option.période_droits_inutilisés_à_clôture égal à 8 mois
+  définition absorbée_sans_option.indemnité_période_neutralisée égal à 50 000 €
+  définition absorbée_sans_option.indemnité_droits_inutilisés_clôture égal à 12 000 €
+  définition absorbée_sans_option.charge_déduite_pour_droits_utilisés égal à 30 000 €
+  définition absorbée_sans_option.charges_sociales_et_fiscales_de_la_période_neutralisée égal à 20 000 €
+  définition absorbée_sans_option.charges_sociales_et_fiscales_des_droits_inutilisés_à_clôture
+    égal à 5 000 €
+  définition absorbée_sans_option.charges_sociales_et_fiscales_déduites_pour_droits_utilisés_durant_l_exercice
+    égal à 1 000 €
+  assertion absorbée_sans_option.période_neutralisée = Absent
+  assertion absorbée_sans_option.non_déductible.indemnité = 0 €
+  # LEGIARTI000006303949, date de début de la version : le cas s'applique dès le premier jour.
+  définition absorbante_avec_option.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'absorbante a elle aussi opté.
+  définition absorbante_avec_option.appréciation_opération_visée égal à vrai
+  définition absorbante_avec_option.option_absorbée égal à vrai
+  définition absorbante_avec_option.option_absorbante égal à vrai
+  définition absorbante_avec_option.période_droits_inutilisés_à_fusion égal à 10 mois
+  définition absorbante_avec_option.période_droits_inutilisés_à_clôture égal à 8 mois
+  définition absorbante_avec_option.indemnité_période_neutralisée égal à 50 000 €
+  définition absorbante_avec_option.indemnité_droits_inutilisés_clôture égal à 12 000 €
+  définition absorbante_avec_option.charge_déduite_pour_droits_utilisés égal à 30 000 €
+  définition absorbante_avec_option.charges_sociales_et_fiscales_de_la_période_neutralisée
+    égal à 20 000 €
+  définition absorbante_avec_option.charges_sociales_et_fiscales_des_droits_inutilisés_à_clôture
+    égal à 5 000 €
+  définition absorbante_avec_option.charges_sociales_et_fiscales_déduites_pour_droits_utilisés_durant_l_exercice
+    égal à 1 000 €
+  assertion absorbante_avec_option.période_neutralisée = Absent
+  assertion absorbante_avec_option.réintégration.indemnité = 0 €
+```

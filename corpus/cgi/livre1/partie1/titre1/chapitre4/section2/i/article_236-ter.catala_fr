@@ -1,0 +1,242 @@
+#### Article 236 ter|LEGIARTI000006303951
+
+Pour l'établissement de l'impôt sur le revenu ou de l'impôt sur les sociétés, les dépenses exposées à l'occasion d'études archéologiques préalables ou d'opérations archéologiques qui constituent un élément du prix de revient d'une immobilisation peuvent être déduites des résultats de l'exercice au cours duquel elles sont engagées, si elles sont effectuées en application des dispositions de la loi du 27 septembre 1941 modifiée portant réglementation des fouilles archéologiques, de la loi n° 76-629 du 10 juillet 1976 modifiée relative à la protection de la nature et de la loi n° 76-1285 du 31 décembre 1976 portant réforme de l'urbanisme. Les sommes ainsi déduites sont rapportées aux résultats du même exercice et des exercices suivants, au même rythme que l'amortissement de l'immobilisation et, en cas de cession de celle-ci, à ceux de l'exercice en cours à la date de la cession pour leur fraction non encore rapportée ou pour leur totalité selon que l'immobilisation est amortissable ou non.
+
+Interface `DépensesArchéologiquesImmobilisation@v1`. Version applicable à compter du 1997-04-11, sans date de fin connue.
+
+L’appelant apprécie si les études ou opérations archéologiques sont effectuées en application des lois citées et indique si les dépenses entrent dans le prix de revient d’une immobilisation, leur montant, si l’entreprise exerce la faculté de déduction, l’exercice d’engagement et, s’il y a lieu, celui de la cession. Les exercices sont des entiers croissants. Pour une immobilisation amortissable, le rythme d’amortissement donne, exercice par exercice, la fraction de l’immobilisation amortie.
+
+La première sortie est la déduction effectuée ; elle est absente si les dépenses ne sont pas éligibles ou si la faculté n’est pas exercée. La seconde liste les montants rapportés aux résultats, exercice par exercice.
+
+```catala
+déclaration structure DépensesArchéologiquesImmobilisationRythme:
+  donnée exercice contenu entier
+  donnée fraction_amortie contenu décimal
+
+déclaration structure DépensesArchéologiquesImmobilisationMontant:
+  donnée exercice contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application DépensesArchéologiquesImmobilisation:
+  entrée date_d_application contenu date
+  entrée appréciation_opération_prévue_par_les_lois_citées contenu booléen
+  entrée dépenses_incluses_dans_coût_de_l_immobilisation contenu booléen
+  entrée dépenses contenu argent
+  entrée entreprise_exerce_la_faculté_de_déduction contenu booléen
+  entrée exercice_d_engagement contenu entier
+  entrée exercice_de_cession contenu optionnel de entier
+  entrée immobilisation_amortissable contenu booléen
+  entrée rythme_d_amortissement contenu liste de DépensesArchéologiquesImmobilisationRythme
+  interne déduction_ouverte contenu booléen
+  interne cumul_rapporté_avant contenu argent
+    dépend de année_d_exercice contenu entier
+  interne rapports_au_rythme contenu liste de DépensesArchéologiquesImmobilisationMontant
+    dépend de lignes contenu liste de DépensesArchéologiquesImmobilisationRythme
+  résultat déduction_effectuée contenu optionnel de DépensesArchéologiquesImmobilisationMontant
+  résultat réintégrations contenu liste de DépensesArchéologiquesImmobilisationMontant
+
+champ d'application DépensesArchéologiquesImmobilisation:
+  # LEGIARTI000006303951, début de validité de la version.
+  assertion date_d_application >= |1997-04-11|
+  # Cohérence des entrées, CGI, article 236 ter, premier alinéa : des dépenses ne sont pas négatives.
+  assertion dépenses >= 0 €
+  # Cohérence des entrées, CGI, article 236 ter, second alinéa : fractions amorties non négatives, au
+  # titre du même exercice que l'engagement ou d'un exercice suivant.
+  assertion pour tout ligne parmi rythme_d_amortissement on a
+    # Cohérence des entrées, CGI, article 236 ter : ni fraction négative ni exercice antérieur.
+    ligne.fraction_amortie >= 0,0 et ligne.exercice >= exercice_d_engagement
+  # Cohérence des entrées, CGI, article 236 ter, second alinéa : une ligne par exercice.
+  assertion pour tout ligne parmi rythme_d_amortissement on a
+    (nombre de (liste de autre parmi rythme_d_amortissement tel que autre.exercice = ligne.exercice))
+    # Cohérence des entrées, CGI, article 236 ter : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 236 ter, second alinéa : on n'amortit pas plus que
+  # l'immobilisation entière.
+  assertion (Décimal.somme de
+    (transforme chaque ligne parmi rythme_d_amortissement en ligne.fraction_amortie)) <= 1,0
+  # Cohérence des entrées, CGI, article 236 ter, second alinéa : la cession ne précède pas l'engagement.
+  assertion (selon exercice_de_cession sous forme
+    -- Présent contenu cession : cession >= exercice_d_engagement
+    -- Absent : vrai)
+
+  # CGI, article 236 ter, premier alinéa : dépenses archéologiques élément du prix de revient d'une
+  # immobilisation, effectuées en application des lois citées ; la déduction est une faculté (« peuvent »).
+  définition déduction_ouverte égal à
+    appréciation_opération_prévue_par_les_lois_citées
+    et dépenses_incluses_dans_coût_de_l_immobilisation
+    et entreprise_exerce_la_faculté_de_déduction
+
+  # CGI, article 236 ter, premier alinéa : déduction des résultats de l'exercice d'engagement.
+  définition déduction_effectuée égal à
+    si déduction_ouverte
+    alors Présent contenu DépensesArchéologiquesImmobilisationMontant {
+      -- exercice: exercice_d_engagement
+      -- montant: dépenses
+    }
+    sinon Absent
+
+  # TODO juridique : le texte ne fixe pas d'arrondi. Chaque rapport est la différence entre les cumuls
+  # arrondis au centime après et avant l'exercice : quand les fractions font un entier, les rapports font
+  # exactement la somme déduite.
+  # CGI, article 236 ter, second alinéa : sommes rapportées au même rythme que l'amortissement.
+  définition cumul_rapporté_avant de année_d_exercice égal à
+    dépenses * (Décimal.somme de (transforme chaque ligne parmi
+      (liste de candidate parmi rythme_d_amortissement tel que candidate.exercice < année_d_exercice)
+      en ligne.fraction_amortie))
+
+  définition rapports_au_rythme de lignes égal à
+    transforme chaque ligne parmi lignes en
+      DépensesArchéologiquesImmobilisationMontant {
+        -- exercice: ligne.exercice
+        -- montant:
+          # CGI, article 236 ter, second alinéa : exercice suivant de rang immédiatement supérieur.
+          (cumul_rapporté_avant de (ligne.exercice + 1)) - (cumul_rapporté_avant de ligne.exercice)
+      }
+
+  # CGI, article 236 ter, second alinéa : rapport au rythme de l'amortissement ; à la cession, la fraction
+  # non encore rapportée d'une immobilisation amortissable, la totalité sinon, sur l'exercice de cession.
+  définition réintégrations égal à
+    si non déduction_ouverte alors []
+    sinon
+      selon exercice_de_cession sous forme
+      -- Absent :
+        si immobilisation_amortissable
+        alors rapports_au_rythme de rythme_d_amortissement
+        sinon []
+      -- Présent contenu cession :
+        si immobilisation_amortissable
+        alors
+          (rapports_au_rythme de
+            (liste de ligne parmi rythme_d_amortissement tel que ligne.exercice < cession))
+          ++ [
+            DépensesArchéologiquesImmobilisationMontant {
+              -- exercice: cession
+              -- montant: dépenses - (cumul_rapporté_avant de cession)
+            }
+          ]
+        sinon [
+          DépensesArchéologiquesImmobilisationMontant {
+            -- exercice: cession
+            -- montant: dépenses
+          }
+        ]
+
+#[test]
+déclaration champ d'application TestDépensesArchéologiquesImmobilisation:
+  au_rythme champ d'application DépensesArchéologiquesImmobilisation
+  cession_amortissable champ d'application DépensesArchéologiquesImmobilisation
+  cession_non_amortissable champ d'application DépensesArchéologiquesImmobilisation
+  non_amortissable_conservée champ d'application DépensesArchéologiquesImmobilisation
+  autres_lois champ d'application DépensesArchéologiquesImmobilisation
+  hors_prix_de_revient champ d'application DépensesArchéologiquesImmobilisation
+  sans_option champ d'application DépensesArchéologiquesImmobilisation
+  interne rythme_d_essai contenu liste de DépensesArchéologiquesImmobilisationRythme
+
+champ d'application TestDépensesArchéologiquesImmobilisation:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un quart, un quart puis la moitié de 1998 à 2000.
+  définition rythme_d_essai égal à [
+    DépensesArchéologiquesImmobilisationRythme { -- exercice: 1998 -- fraction_amortie: 0,25 };
+    DépensesArchéologiquesImmobilisationRythme { -- exercice: 1999 -- fraction_amortie: 0,25 };
+    DépensesArchéologiquesImmobilisationRythme { -- exercice: 2000 -- fraction_amortie: 0,5 }
+  ]
+  # LEGIARTI000006303951, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_rythme.date_d_application égal à |1997-04-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100,01 € rapportés 25,00 €, 25,01 € puis 50,00 €.
+  définition au_rythme.appréciation_opération_prévue_par_les_lois_citées égal à vrai
+  définition au_rythme.dépenses_incluses_dans_coût_de_l_immobilisation égal à vrai
+  définition au_rythme.dépenses égal à 100,01 €
+  définition au_rythme.entreprise_exerce_la_faculté_de_déduction égal à vrai
+  définition au_rythme.exercice_d_engagement égal à 1998
+  définition au_rythme.exercice_de_cession égal à Absent
+  définition au_rythme.immobilisation_amortissable égal à vrai
+  définition au_rythme.rythme_d_amortissement égal à rythme_d_essai
+  assertion au_rythme.déduction_effectuée = Présent contenu DépensesArchéologiquesImmobilisationMontant {
+    -- exercice: 1998
+    -- montant: 100,01 €
+  }
+  assertion nombre de au_rythme.réintégrations = 3
+  assertion existe r parmi au_rythme.réintégrations tel que r.exercice = 1998 et r.montant = 25,00 €
+  assertion existe r parmi au_rythme.réintégrations tel que r.exercice = 1999 et r.montant = 25,01 €
+  assertion existe r parmi au_rythme.réintégrations tel que r.exercice = 2000 et r.montant = 50,00 €
+  # LEGIARTI000006303951, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_amortissable.date_d_application égal à |1997-04-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession en 1999 : 25,00 € rapportés en 1998 puis le solde de 75,01 € en 1999.
+  définition cession_amortissable.appréciation_opération_prévue_par_les_lois_citées égal à vrai
+  définition cession_amortissable.dépenses_incluses_dans_coût_de_l_immobilisation égal à vrai
+  définition cession_amortissable.dépenses égal à 100,01 €
+  définition cession_amortissable.entreprise_exerce_la_faculté_de_déduction égal à vrai
+  définition cession_amortissable.exercice_d_engagement égal à 1998
+  définition cession_amortissable.exercice_de_cession égal à Présent contenu 1999
+  définition cession_amortissable.immobilisation_amortissable égal à vrai
+  définition cession_amortissable.rythme_d_amortissement égal à rythme_d_essai
+  assertion nombre de cession_amortissable.réintégrations = 2
+  assertion existe r parmi cession_amortissable.réintégrations tel que
+    r.exercice = 1998 et r.montant = 25,00 €
+  assertion existe r parmi cession_amortissable.réintégrations tel que
+    r.exercice = 1999 et r.montant = 75,01 €
+  # LEGIARTI000006303951, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_non_amortissable.date_d_application égal à |1997-04-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; immobilisation non amortissable cédée en 2002, totalité rapportée.
+  définition cession_non_amortissable.appréciation_opération_prévue_par_les_lois_citées égal à vrai
+  définition cession_non_amortissable.dépenses_incluses_dans_coût_de_l_immobilisation égal à vrai
+  définition cession_non_amortissable.dépenses égal à 8 000 €
+  définition cession_non_amortissable.entreprise_exerce_la_faculté_de_déduction égal à vrai
+  définition cession_non_amortissable.exercice_d_engagement égal à 1998
+  définition cession_non_amortissable.exercice_de_cession égal à Présent contenu 2002
+  définition cession_non_amortissable.immobilisation_amortissable égal à faux
+  définition cession_non_amortissable.rythme_d_amortissement égal à []
+  assertion nombre de cession_non_amortissable.réintégrations = 1
+  assertion existe r parmi cession_non_amortissable.réintégrations tel que
+    r.exercice = 2002 et r.montant = 8 000 €
+  # LEGIARTI000006303951, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_amortissable_conservée.date_d_application égal à |1997-04-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; immobilisation non amortissable conservée, rien à rapporter.
+  définition non_amortissable_conservée.appréciation_opération_prévue_par_les_lois_citées égal à vrai
+  définition non_amortissable_conservée.dépenses_incluses_dans_coût_de_l_immobilisation égal à vrai
+  définition non_amortissable_conservée.dépenses égal à 8 000 €
+  définition non_amortissable_conservée.entreprise_exerce_la_faculté_de_déduction égal à vrai
+  définition non_amortissable_conservée.exercice_d_engagement égal à 1998
+  définition non_amortissable_conservée.exercice_de_cession égal à Absent
+  définition non_amortissable_conservée.immobilisation_amortissable égal à faux
+  définition non_amortissable_conservée.rythme_d_amortissement égal à []
+  assertion nombre de non_amortissable_conservée.réintégrations = 0
+  # LEGIARTI000006303951, date de début de la version : le cas s'applique dès le premier jour.
+  définition autres_lois.date_d_application égal à |1997-04-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération hors des lois citées.
+  définition autres_lois.appréciation_opération_prévue_par_les_lois_citées égal à faux
+  définition autres_lois.dépenses_incluses_dans_coût_de_l_immobilisation égal à vrai
+  définition autres_lois.dépenses égal à 8 000 €
+  définition autres_lois.entreprise_exerce_la_faculté_de_déduction égal à vrai
+  définition autres_lois.exercice_d_engagement égal à 1998
+  définition autres_lois.exercice_de_cession égal à Absent
+  définition autres_lois.immobilisation_amortissable égal à vrai
+  définition autres_lois.rythme_d_amortissement égal à rythme_d_essai
+  assertion autres_lois.déduction_effectuée = Absent
+  assertion nombre de autres_lois.réintégrations = 0
+  # LEGIARTI000006303951, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_prix_de_revient.date_d_application égal à |1997-04-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépenses qui n'entrent pas dans le prix de revient.
+  définition hors_prix_de_revient.appréciation_opération_prévue_par_les_lois_citées égal à vrai
+  définition hors_prix_de_revient.dépenses_incluses_dans_coût_de_l_immobilisation égal à faux
+  définition hors_prix_de_revient.dépenses égal à 8 000 €
+  définition hors_prix_de_revient.entreprise_exerce_la_faculté_de_déduction égal à vrai
+  définition hors_prix_de_revient.exercice_d_engagement égal à 1998
+  définition hors_prix_de_revient.exercice_de_cession égal à Absent
+  définition hors_prix_de_revient.immobilisation_amortissable égal à vrai
+  définition hors_prix_de_revient.rythme_d_amortissement égal à rythme_d_essai
+  assertion hors_prix_de_revient.déduction_effectuée = Absent
+  assertion nombre de hors_prix_de_revient.réintégrations = 0
+  # LEGIARTI000006303951, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_option.date_d_application égal à |1997-04-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la faculté n'est pas exercée.
+  définition sans_option.appréciation_opération_prévue_par_les_lois_citées égal à vrai
+  définition sans_option.dépenses_incluses_dans_coût_de_l_immobilisation égal à vrai
+  définition sans_option.dépenses égal à 8 000 €
+  définition sans_option.entreprise_exerce_la_faculté_de_déduction égal à faux
+  définition sans_option.exercice_d_engagement égal à 1998
+  définition sans_option.exercice_de_cession égal à Présent contenu 1999
+  définition sans_option.immobilisation_amortissable égal à vrai
+  définition sans_option.rythme_d_amortissement égal à rythme_d_essai
+  assertion sans_option.déduction_effectuée = Absent
+  assertion nombre de sans_option.réintégrations = 0
+```

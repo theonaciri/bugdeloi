@@ -1,0 +1,74 @@
+#### Article 238 bis HJ|LEGIARTI000006304001
+
+En cas de non-respect de la condition d'exclusivité de leur activité, les sociétés définies à l'article 238 bis HE doivent verser au Trésor une indemnité égale à 25 % de la fraction du capital qui n'a pas été utilisée de manière conforme à leur objet, sans préjudice de l'application des dispositions de l'article 1649 nonies A du code général des impôts. Le montant de cette indemnité est exclu des charges déductibles pour l'assiette du bénéfice imposable. La constatation, le recouvrement et le contentieux de cette indemnité sont exercés et suivis comme en matière d'impôts directs.
+
+Interface `IndemnitéExclusivitéSociétés238BisHE@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant apprécie si la société est définie à l’article 238 bis HE et si la condition d’exclusivité de son activité n’est pas respectée, puis fournit la fraction du capital qui n’a pas été utilisée de manière conforme à son objet. La première sortie est l’indemnité due au Trésor ; la seconde dit si elle est déductible et reste absente quand aucune indemnité n’est due. L’application de l’article 1649 nonies A et la procédure de recouvrement ne sont pas traduites.
+
+```catala
+déclaration champ d'application IndemnitéExclusivitéSociétés238BisHE:
+  entrée date_d_application contenu date
+  entrée appréciation_société_238_bis_he contenu booléen
+  entrée appréciation_manquement_à_l_exclusivité contenu booléen
+  entrée fraction_du_capital_non_conforme contenu argent
+  interne indemnité_applicable contenu booléen
+  résultat indemnité_due_au_trésor contenu argent
+  résultat déductibilité contenu optionnel de booléen
+
+champ d'application IndemnitéExclusivitéSociétés238BisHE:
+  # LEGIARTI000006304001, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+  # Cohérence des entrées, CGI, article 238 bis HJ : la fraction de capital n'est pas négative.
+  assertion fraction_du_capital_non_conforme >= 0 €
+
+  # CGI, article 238 bis HJ : sociétés de l'article 238 bis HE ne respectant pas l'exclusivité de leur
+  # activité.
+  définition indemnité_applicable égal à
+    appréciation_société_238_bis_he et appréciation_manquement_à_l_exclusivité
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le quart de la fraction.
+  # CGI, article 238 bis HJ : indemnité égale à 25 % de la fraction du capital non conforme.
+  définition indemnité_due_au_trésor égal à
+    si indemnité_applicable
+    # CGI, article 238 bis HJ : taux de 25 %.
+    alors fraction_du_capital_non_conforme * 25%
+    # CGI, article 238 bis HJ : aucune indemnité hors manquement.
+    sinon 0 €
+
+  # CGI, article 238 bis HJ : le montant de l'indemnité est exclu des charges déductibles.
+  définition déductibilité égal à
+    si indemnité_applicable alors Présent contenu faux sinon Absent
+
+#[test]
+déclaration champ d'application TestIndemnitéExclusivitéSociétés238BisHE:
+  manquement champ d'application IndemnitéExclusivitéSociétés238BisHE
+  autre_société champ d'application IndemnitéExclusivitéSociétés238BisHE
+  activité_exclusive champ d'application IndemnitéExclusivitéSociétés238BisHE
+
+champ d'application TestIndemnitéExclusivitéSociétés238BisHE:
+  # LEGIARTI000006304001, date de début de la version : le cas s'applique dès le premier jour.
+  définition manquement.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 25 % de 80 000,02 € = 20 000,005 €, arrondi à 20 000,01 €.
+  définition manquement.appréciation_société_238_bis_he égal à vrai
+  définition manquement.appréciation_manquement_à_l_exclusivité égal à vrai
+  définition manquement.fraction_du_capital_non_conforme égal à 80 000,02 €
+  assertion manquement.indemnité_due_au_trésor = 20 000,01 €
+  assertion manquement.déductibilité = Présent contenu faux
+  # LEGIARTI000006304001, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_société.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société qui ne relève pas de l'article 238 bis HE.
+  définition autre_société.appréciation_société_238_bis_he égal à faux
+  définition autre_société.appréciation_manquement_à_l_exclusivité égal à vrai
+  définition autre_société.fraction_du_capital_non_conforme égal à 80 000 €
+  assertion autre_société.indemnité_due_au_trésor = 0 €
+  assertion autre_société.déductibilité = Absent
+  # LEGIARTI000006304001, date de début de la version : le cas s'applique dès le premier jour.
+  définition activité_exclusive.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; condition d'exclusivité respectée.
+  définition activité_exclusive.appréciation_société_238_bis_he égal à vrai
+  définition activité_exclusive.appréciation_manquement_à_l_exclusivité égal à faux
+  définition activité_exclusive.fraction_du_capital_non_conforme égal à 80 000 €
+  assertion activité_exclusive.indemnité_due_au_trésor = 0 €
+  assertion activité_exclusive.déductibilité = Absent
+```
