@@ -1,0 +1,147 @@
+#### Article 167|LEGIARTI000006303080
+
+1. Le contribuable domicilié en France qui transfère son domicile à l'étranger est passible de l'impôt sur le revenu à raison des revenus dont il a disposé pendant l'année de son départ jusqu'à la date de celui-ci, des bénéfices industriels et commerciaux qu'il a réalisés depuis la fin du dernier exercice taxé, et de tous revenus qu'il a acquis sans en avoir la disposition antérieurement à son départ. En ce qui concerne les revenus évalués forfaitairement il est fait état, s'il y a lieu, du montant du forfait fixé pour l'année précédente, ajusté à la durée de la période écoulée entre le 1er janvier et la date du départ. 1 bis. Abrogé 2. Abrogé 3. Les mêmes règles sont applicables dans le cas d'abandon de toute habitation en France.
+
+Interface `RevenusDépartÉtranger@v1`. Version applicable à compter du 2005-01-01, sans date de fin connue.
+
+L’appelant apprécie le transfert du domicile à l’étranger ou l’abandon de toute habitation en France et fournit la date de départ. Il classe les revenus en trois listes de lignes datées : les revenus disponibles depuis le début de l’année (date de mise à disposition), les bénéfices industriels et commerciaux réalisés depuis la fin du dernier exercice taxé (date de réalisation) et les revenus acquis sans que le contribuable en ait eu la disposition avant son départ (date d’acquisition). Il fournit, s’il y en a un, le forfait fixé pour l’année précédente.
+
+La première sortie reprend les lignes visées par le 1. La seconde donne la base et les bornes de l’ajustement du forfait : le montant fixé pour l’année précédente, le 1er janvier de l’année du départ et la date du départ. Le prorata lui-même n’est pas calculé, faute de convention de décompte et d’arrondi dans le texte. Les 1 bis et 2 sont abrogés.
+
+```catala
+déclaration structure RevenusDépartÉtrangerLigne:
+  donnée date_de_rattachement contenu date
+  donnée montant contenu argent
+
+déclaration structure RevenusDépartÉtrangerAjustement:
+  donnée forfait_de_l_année_précédente contenu argent
+  donnée début_de_la_période contenu date
+  donnée fin_de_la_période contenu date
+
+déclaration champ d'application RevenusDépartÉtranger:
+  entrée date_d_application contenu date
+  entrée appréciation_transfert_du_domicile_français_à_l_étranger contenu booléen
+  entrée appréciation_abandon_de_toute_habitation_en_france contenu booléen
+  entrée date_de_départ contenu date
+  entrée revenus_disponibles_depuis_le_début_de_l_année contenu liste de RevenusDépartÉtrangerLigne
+  entrée bic_depuis_la_clôture_du_dernier_exercice_taxé contenu liste de RevenusDépartÉtrangerLigne
+  entrée revenus_acquis_non_disponibles_avant_départ contenu liste de RevenusDépartÉtrangerLigne
+  entrée forfait_précédent contenu optionnel de argent
+  interne règles_applicables contenu booléen
+  interne premier_janvier_du_départ contenu date
+  résultat lignes_visées contenu liste de RevenusDépartÉtrangerLigne
+  résultat ajustement_du_forfait contenu optionnel de RevenusDépartÉtrangerAjustement
+
+champ d'application RevenusDépartÉtranger:
+  # LEGIARTI000006303080, début de validité de la version.
+  assertion date_d_application >= |2005-01-01|
+
+  # CGI, article 167, 1 et 3 : transfert du domicile à l'étranger, ou abandon de toute habitation en
+  # France, auquel les mêmes règles sont applicables.
+  définition règles_applicables égal à
+    appréciation_transfert_du_domicile_français_à_l_étranger
+    ou appréciation_abandon_de_toute_habitation_en_france
+
+  # CGI, article 167, 1 : la période court à compter du 1er janvier de l'année du départ.
+  définition premier_janvier_du_départ égal à Date.premier_jour_de_l_année de date_de_départ
+
+  # TODO juridique : le jour du départ est inclus dans les trois catégories. Pour les revenus acquis sans
+  # en avoir la disposition, « antérieurement à son départ » est rapporté à l'absence de disposition ;
+  # l'acquisition est retenue jusqu'à la date du départ incluse.
+  # CGI, article 167, 1, premier alinéa : revenus disponibles pendant l'année du départ jusqu'à sa date,
+  # bénéfices industriels et commerciaux réalisés depuis le dernier exercice taxé et revenus acquis sans
+  # disposition antérieure au départ.
+  définition lignes_visées égal à
+    si non règles_applicables alors []
+    sinon
+      (liste de ligne parmi revenus_disponibles_depuis_le_début_de_l_année tel que
+        ligne.date_de_rattachement >= premier_janvier_du_départ
+        et ligne.date_de_rattachement <= date_de_départ)
+      ++ (liste de ligne parmi bic_depuis_la_clôture_du_dernier_exercice_taxé tel que
+        ligne.date_de_rattachement <= date_de_départ)
+      ++ (liste de ligne parmi revenus_acquis_non_disponibles_avant_départ tel que
+        ligne.date_de_rattachement <= date_de_départ)
+
+  # CGI, article 167, 1, second alinéa : forfait fixé pour l'année précédente, à ajuster à la durée de la
+  # période écoulée entre le 1er janvier et la date du départ.
+  définition ajustement_du_forfait égal à
+    si non règles_applicables alors Absent
+    sinon
+      selon forfait_précédent sous forme
+      -- Présent contenu forfait :
+        Présent contenu RevenusDépartÉtrangerAjustement {
+          -- forfait_de_l_année_précédente: forfait
+          -- début_de_la_période: premier_janvier_du_départ
+          -- fin_de_la_période: date_de_départ
+        }
+      -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestRevenusDépartÉtranger:
+  transfert champ d'application RevenusDépartÉtranger
+  abandon_sans_forfait champ d'application RevenusDépartÉtranger
+  aucun_départ champ d'application RevenusDépartÉtranger
+
+champ d'application TestRevenusDépartÉtranger:
+  # LEGIARTI000006303080, date de début de la version : le cas s'applique dès le premier jour.
+  définition transfert.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; départ le 30 septembre 2006. Revenus disponibles : 31 décembre 2005 écarté (1 €), 1er janvier (10 €) et jour du départ (20 €) retenus, lendemain écarté (2 €). Bénéfices : 2005 (100 €) et jour du départ (200 €) retenus, lendemain écarté (4 €). Revenus acquis, sans borne en début de période : 31 décembre 2005 (400 €) et jour du départ (1 000 €) retenus, lendemain écarté (8 €). Total 1 730 €.
+  définition transfert.appréciation_transfert_du_domicile_français_à_l_étranger égal à vrai
+  définition transfert.appréciation_abandon_de_toute_habitation_en_france égal à faux
+  définition transfert.date_de_départ égal à |2006-09-30|
+  définition transfert.revenus_disponibles_depuis_le_début_de_l_année égal à [
+    RevenusDépartÉtrangerLigne { -- date_de_rattachement: |2005-12-31| -- montant: 1 € };
+    RevenusDépartÉtrangerLigne { -- date_de_rattachement: |2006-01-01| -- montant: 10 € };
+    RevenusDépartÉtrangerLigne { -- date_de_rattachement: |2006-09-30| -- montant: 20 € };
+    RevenusDépartÉtrangerLigne { -- date_de_rattachement: |2006-10-01| -- montant: 2 € }
+  ]
+  définition transfert.bic_depuis_la_clôture_du_dernier_exercice_taxé égal à [
+    RevenusDépartÉtrangerLigne { -- date_de_rattachement: |2005-11-15| -- montant: 100 € };
+    RevenusDépartÉtrangerLigne { -- date_de_rattachement: |2006-09-30| -- montant: 200 € };
+    RevenusDépartÉtrangerLigne { -- date_de_rattachement: |2006-10-01| -- montant: 4 € }
+  ]
+  définition transfert.revenus_acquis_non_disponibles_avant_départ égal à [
+    RevenusDépartÉtrangerLigne { -- date_de_rattachement: |2005-12-31| -- montant: 400 € };
+    RevenusDépartÉtrangerLigne { -- date_de_rattachement: |2006-09-30| -- montant: 1 000 € };
+    RevenusDépartÉtrangerLigne { -- date_de_rattachement: |2006-10-01| -- montant: 8 € }
+  ]
+  définition transfert.forfait_précédent égal à Présent contenu 6 000 €
+  assertion nombre de transfert.lignes_visées = 6
+  assertion (Argent.somme de (transforme chaque ligne parmi transfert.lignes_visées en ligne.montant))
+    = 1 730 €
+  assertion transfert.ajustement_du_forfait = Présent contenu RevenusDépartÉtrangerAjustement {
+    -- forfait_de_l_année_précédente: 6 000 €
+    -- début_de_la_période: |2006-01-01|
+    -- fin_de_la_période: |2006-09-30|
+  }
+  # LEGIARTI000006303080, date de début de la version : le cas s'applique dès le premier jour.
+  définition abandon_sans_forfait.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; abandon de toute habitation sans autre transfert, une ligne de 500 €, aucun forfait.
+  définition abandon_sans_forfait.appréciation_transfert_du_domicile_français_à_l_étranger égal à faux
+  définition abandon_sans_forfait.appréciation_abandon_de_toute_habitation_en_france égal à vrai
+  définition abandon_sans_forfait.date_de_départ égal à |2007-03-10|
+  définition abandon_sans_forfait.revenus_disponibles_depuis_le_début_de_l_année égal à [
+    RevenusDépartÉtrangerLigne { -- date_de_rattachement: |2007-02-01| -- montant: 500 € }
+  ]
+  définition abandon_sans_forfait.bic_depuis_la_clôture_du_dernier_exercice_taxé égal à []
+  définition abandon_sans_forfait.revenus_acquis_non_disponibles_avant_départ égal à []
+  définition abandon_sans_forfait.forfait_précédent égal à Absent
+  assertion nombre de abandon_sans_forfait.lignes_visées = 1
+  assertion (Argent.somme de
+    (transforme chaque ligne parmi abandon_sans_forfait.lignes_visées en ligne.montant)) = 500 €
+  assertion abandon_sans_forfait.ajustement_du_forfait = Absent
+  # LEGIARTI000006303080, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucun_départ.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni transfert ni abandon.
+  définition aucun_départ.appréciation_transfert_du_domicile_français_à_l_étranger égal à faux
+  définition aucun_départ.appréciation_abandon_de_toute_habitation_en_france égal à faux
+  définition aucun_départ.date_de_départ égal à |2007-03-10|
+  définition aucun_départ.revenus_disponibles_depuis_le_début_de_l_année égal à [
+    RevenusDépartÉtrangerLigne { -- date_de_rattachement: |2007-02-01| -- montant: 500 € }
+  ]
+  définition aucun_départ.bic_depuis_la_clôture_du_dernier_exercice_taxé égal à []
+  définition aucun_départ.revenus_acquis_non_disponibles_avant_départ égal à []
+  définition aucun_départ.forfait_précédent égal à Présent contenu 6 000 €
+  assertion nombre de aucun_départ.lignes_visées = 0
+  assertion aucun_départ.ajustement_du_forfait = Absent
+```

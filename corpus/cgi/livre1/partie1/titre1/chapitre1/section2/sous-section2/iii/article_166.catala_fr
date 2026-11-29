@@ -1,0 +1,57 @@
+#### Article 166|LEGIARTI000006303074
+
+Lorsqu'un contribuable précédemment domicilié à l'étranger transfère son domicile en France, les revenus dont l'imposition est entraînée par l'établissement du domicile en France ne sont comptés que du jour de cet établissement.
+
+Interface `RevenusTransfertDomicileEntrant@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant fournit le jour où le contribuable, précédemment domicilié à l’étranger, établit son domicile en France, et la liste datée des revenus dont l’imposition résulte de cet établissement. La sortie reprend ceux qui sont comptés : les revenus datés du jour de l’établissement ou d’après. La qualification des revenus et la date à retenir pour chacun sont déterminées en amont.
+
+```catala
+déclaration structure RevenusTransfertDomicileEntrantRevenu:
+  donnée date_du_revenu contenu date
+  donnée montant contenu argent
+
+déclaration champ d'application RevenusTransfertDomicileEntrant:
+  entrée date_d_application contenu date
+  entrée date_transfert_domicile_en_france contenu date
+  entrée revenus_dont_imposition_résulte_du_transfert contenu liste de RevenusTransfertDomicileEntrantRevenu
+  résultat revenus_retenus_depuis_le_transfert contenu liste de RevenusTransfertDomicileEntrantRevenu
+
+champ d'application RevenusTransfertDomicileEntrant:
+  # LEGIARTI000006303074, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # TODO juridique : « du jour de cet établissement » est lu comme incluant ce jour.
+  # CGI, article 166 : les revenus dont l'imposition est entraînée par l'établissement du domicile en
+  # France ne sont comptés que du jour de cet établissement.
+  définition revenus_retenus_depuis_le_transfert égal à
+    liste de revenu parmi revenus_dont_imposition_résulte_du_transfert tel que
+      revenu.date_du_revenu >= date_transfert_domicile_en_france
+
+#[test]
+déclaration champ d'application TestRevenusTransfertDomicileEntrant:
+  autour_de_l_établissement champ d'application RevenusTransfertDomicileEntrant
+  revenus_antérieurs champ d'application RevenusTransfertDomicileEntrant
+
+champ d'application TestRevenusTransfertDomicileEntrant:
+  # LEGIARTI000006303074, date de début de la version : le cas s'applique dès le premier jour.
+  définition autour_de_l_établissement.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille écartée (1 000 €), jour même (2 000 €) et lendemain (4 000 €) comptés.
+  définition autour_de_l_établissement.date_transfert_domicile_en_france égal à |1990-05-15|
+  définition autour_de_l_établissement.revenus_dont_imposition_résulte_du_transfert égal à [
+    RevenusTransfertDomicileEntrantRevenu { -- date_du_revenu: |1990-05-14| -- montant: 1 000 € };
+    RevenusTransfertDomicileEntrantRevenu { -- date_du_revenu: |1990-05-15| -- montant: 2 000 € };
+    RevenusTransfertDomicileEntrantRevenu { -- date_du_revenu: |1990-05-16| -- montant: 4 000 € }
+  ]
+  assertion nombre de autour_de_l_établissement.revenus_retenus_depuis_le_transfert = 2
+  assertion (Argent.somme de
+    (transforme chaque revenu parmi autour_de_l_établissement.revenus_retenus_depuis_le_transfert
+     en revenu.montant)) = 6 000 €
+  # LEGIARTI000006303074, date de début de la version : le cas s'applique dès le premier jour.
+  définition revenus_antérieurs.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun revenu à partir de l'établissement.
+  définition revenus_antérieurs.date_transfert_domicile_en_france égal à |1990-05-15|
+  définition revenus_antérieurs.revenus_dont_imposition_résulte_du_transfert égal à [
+    RevenusTransfertDomicileEntrantRevenu { -- date_du_revenu: |1990-01-10| -- montant: 3 000 € }
+  ]
+  assertion nombre de revenus_antérieurs.revenus_retenus_depuis_le_transfert = 0
+```
