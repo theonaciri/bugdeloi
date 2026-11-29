@@ -1,0 +1,70 @@
+#### Article 1584 ter|LEGIARTI000006306347
+
+Les communes peuvent, par une délibération prise dans les conditions prévues à l'article 1639 A bis, exonérer de la taxe additionnelle aux droits d'enregistrement ou à la taxe de publicité foncière les cessions, autres que la première, de chacune des parts de sociétés civiles immobilières de capitalisation mentionnées à l'article L. 443-6-2 du code de la construction et de l'habitation représentatives de fractions d'immeubles. Les dispositions de l'article 1594 E sont applicables.
+
+Interface `ExonerationCommunaleCessionsParts1584Ter@v1`. Version applicable à compter du 2006-07-16, sans date de fin connue.
+
+L’appelant fournit les parts cédées (société visée à l’article L. 443-6-2, fraction d’immeuble, première cession) et indique si une délibération communale d’exonération est applicable. La sortie liste les parts exonérées de la taxe additionnelle. La qualification des sociétés, le rang des cessions et la délibération (article 1594 E compris) ne sont pas traduits.
+
+```catala
+déclaration structure ExonerationCommunaleCessionsParts1584TerPart:
+  donnée identifiant contenu entier
+  donnée société_visée_par_l443_6_2 contenu booléen
+  donnée part_représentant_une_fraction_d_immeuble contenu booléen
+  donnée première_cession_de_cette_part contenu booléen
+
+déclaration champ d'application ExonerationCommunaleCessionsParts1584Ter:
+  entrée date_d_application contenu date
+  entrée parts_cédées contenu liste de ExonerationCommunaleCessionsParts1584TerPart
+  entrée délibération_communale_d_exonération_applicable contenu booléen
+  résultat parts_exonérées_de_taxe_additionnelle contenu liste de entier
+
+champ d'application ExonerationCommunaleCessionsParts1584Ter:
+  # LEGIARTI000006306347, début de validité de la version.
+  assertion date_d_application >= |2006-07-16|
+  # Cohérence des entrées, CGI, article 1584 ter : identifiants uniques.
+  assertion pour tout a parmi parts_cédées on a
+    (nombre de (liste de b parmi parts_cédées tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 1584 ter : sans doublon.
+    = 1
+
+  # CGI, article 1584 ter : cessions autres que la première de parts de ces sociétés, exonérables par
+  # délibération communale.
+  définition parts_exonérées_de_taxe_additionnelle égal à
+    si non délibération_communale_d_exonération_applicable alors []
+    sinon
+      transforme chaque retenue parmi
+        (liste de part parmi parts_cédées tel que
+          part.société_visée_par_l443_6_2
+          et part.part_représentant_une_fraction_d_immeuble
+          et non part.première_cession_de_cette_part)
+      en retenue.identifiant
+
+#[test]
+déclaration champ d'application TestExonerationCommunaleCessionsParts1584Ter:
+  délibération champ d'application ExonerationCommunaleCessionsParts1584Ter
+  sans_délibération champ d'application ExonerationCommunaleCessionsParts1584Ter
+  aucune_part champ d'application ExonerationCommunaleCessionsParts1584Ter
+
+champ d'application TestExonerationCommunaleCessionsParts1584Ter:
+  # LEGIARTI000006306347, date de début de la version : le cas s'applique dès le premier jour.
+  définition délibération.date_d_application égal à |2006-07-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; parts 1 et 5 exonérées ; autre société, autre part et première cession écartées.
+  définition délibération.parts_cédées égal à [ExonerationCommunaleCessionsParts1584TerPart { -- identifiant: 1 -- société_visée_par_l443_6_2: vrai -- part_représentant_une_fraction_d_immeuble: vrai -- première_cession_de_cette_part: faux }; ExonerationCommunaleCessionsParts1584TerPart { -- identifiant: 2 -- société_visée_par_l443_6_2: faux -- part_représentant_une_fraction_d_immeuble: vrai -- première_cession_de_cette_part: faux }; ExonerationCommunaleCessionsParts1584TerPart { -- identifiant: 3 -- société_visée_par_l443_6_2: vrai -- part_représentant_une_fraction_d_immeuble: faux -- première_cession_de_cette_part: faux }; ExonerationCommunaleCessionsParts1584TerPart { -- identifiant: 4 -- société_visée_par_l443_6_2: vrai -- part_représentant_une_fraction_d_immeuble: vrai -- première_cession_de_cette_part: vrai }; ExonerationCommunaleCessionsParts1584TerPart { -- identifiant: 5 -- société_visée_par_l443_6_2: vrai -- part_représentant_une_fraction_d_immeuble: vrai -- première_cession_de_cette_part: faux }]
+  définition délibération.délibération_communale_d_exonération_applicable égal à vrai
+  assertion nombre de délibération.parts_exonérées_de_taxe_additionnelle = 2
+  assertion existe i parmi délibération.parts_exonérées_de_taxe_additionnelle tel que i = 1
+  assertion existe i parmi délibération.parts_exonérées_de_taxe_additionnelle tel que i = 5
+  # LEGIARTI000006306347, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_délibération.date_d_application égal à |2006-07-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune délibération applicable.
+  définition sans_délibération.parts_cédées égal à [ExonerationCommunaleCessionsParts1584TerPart { -- identifiant: 1 -- société_visée_par_l443_6_2: vrai -- part_représentant_une_fraction_d_immeuble: vrai -- première_cession_de_cette_part: faux }; ExonerationCommunaleCessionsParts1584TerPart { -- identifiant: 2 -- société_visée_par_l443_6_2: faux -- part_représentant_une_fraction_d_immeuble: vrai -- première_cession_de_cette_part: faux }; ExonerationCommunaleCessionsParts1584TerPart { -- identifiant: 3 -- société_visée_par_l443_6_2: vrai -- part_représentant_une_fraction_d_immeuble: faux -- première_cession_de_cette_part: faux }; ExonerationCommunaleCessionsParts1584TerPart { -- identifiant: 4 -- société_visée_par_l443_6_2: vrai -- part_représentant_une_fraction_d_immeuble: vrai -- première_cession_de_cette_part: vrai }; ExonerationCommunaleCessionsParts1584TerPart { -- identifiant: 5 -- société_visée_par_l443_6_2: vrai -- part_représentant_une_fraction_d_immeuble: vrai -- première_cession_de_cette_part: faux }]
+  définition sans_délibération.délibération_communale_d_exonération_applicable égal à faux
+  assertion nombre de sans_délibération.parts_exonérées_de_taxe_additionnelle = 0
+  # LEGIARTI000006306347, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucune_part.date_d_application égal à |2006-07-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune part.
+  définition aucune_part.parts_cédées égal à []
+  définition aucune_part.délibération_communale_d_exonération_applicable égal à vrai
+  assertion nombre de aucune_part.parts_exonérées_de_taxe_additionnelle = 0
+```
