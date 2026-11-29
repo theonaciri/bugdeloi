@@ -1,0 +1,77 @@
+#### Article 216 bis|LEGIARTI000006303506
+
+Les intérêts et produits, encaissés après le 31 décembre 1955, des actions A de la Société nationale des chemins de fer français qui demeureront bloquées au-delà de cette date dans le patrimoine des anciennes compagnies concessionnaires ne seront pas retenus pour l'assiette de l'impôt sur les sociétés dû par ces compagnies.
+
+Interface `ExclusionProduitsActionsASncf@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant indique si la société est une ancienne compagnie concessionnaire et si les actions A de la Société nationale des chemins de fer français en cause demeurent bloquées dans son propre patrimoine au-delà du 31 décembre 1955. Il fournit les intérêts et produits de ces actions avec leur date d’encaissement. La sortie liste ceux qui ne sont pas retenus pour l’assiette de l’impôt sur les sociétés de la compagnie.
+
+```catala
+déclaration structure ExclusionProduitsActionsASncfProduit:
+  donnée montant contenu argent
+  donnée date_d_encaissement contenu date
+
+déclaration champ d'application ExclusionProduitsActionsASncf:
+  entrée date_d_application contenu date
+  entrée ancienne_compagnie_concessionnaire contenu booléen
+  entrée actions_a_sncf_bloquées_dans_son_patrimoine_au_delà_du_31_décembre_1955 contenu booléen
+  entrée produits contenu liste de ExclusionProduitsActionsASncfProduit
+  résultat produits_exclus_de_l_assiette_is contenu liste de ExclusionProduitsActionsASncfProduit
+
+champ d'application ExclusionProduitsActionsASncf:
+  # LEGIARTI000006303506, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # CGI, article 216 bis : les intérêts et produits encaissés après le 31 décembre 1955 des actions A
+  # demeurant bloquées dans le patrimoine des anciennes compagnies concessionnaires sont exclus.
+  définition produits_exclus_de_l_assiette_is égal à
+    si ancienne_compagnie_concessionnaire
+      et actions_a_sncf_bloquées_dans_son_patrimoine_au_delà_du_31_décembre_1955
+    alors
+      liste de produit parmi produits tel que
+        # CGI, article 216 bis : « encaissés après le 31 décembre 1955 ».
+        produit.date_d_encaissement > |1955-12-31|
+    sinon []
+
+#[test]
+déclaration champ d'application TestExclusionProduitsActionsASncf:
+  compagnie_visée champ d'application ExclusionProduitsActionsASncf
+  autre_société champ d'application ExclusionProduitsActionsASncf
+  actions_non_bloquées champ d'application ExclusionProduitsActionsASncf
+
+champ d'application TestExclusionProduitsActionsASncf:
+  # LEGIARTI000006303506, date de début de la version : le cas s'applique dès le premier jour.
+  définition compagnie_visée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 € encaissés le 31 décembre 1955 restent dans l'assiette, 200 € du 1er janvier 1956 et 400 € de 1980 sont exclus.
+  définition compagnie_visée.ancienne_compagnie_concessionnaire égal à vrai
+  définition compagnie_visée.actions_a_sncf_bloquées_dans_son_patrimoine_au_delà_du_31_décembre_1955
+    égal à vrai
+  définition compagnie_visée.produits égal à [
+    ExclusionProduitsActionsASncfProduit { -- montant: 100 € -- date_d_encaissement: |1955-12-31| };
+    ExclusionProduitsActionsASncfProduit { -- montant: 200 € -- date_d_encaissement: |1956-01-01| };
+    ExclusionProduitsActionsASncfProduit { -- montant: 400 € -- date_d_encaissement: |1980-05-20| }
+  ]
+  assertion nombre de compagnie_visée.produits_exclus_de_l_assiette_is = 2
+  assertion (Argent.somme de
+    (transforme chaque produit parmi compagnie_visée.produits_exclus_de_l_assiette_is en produit.montant))
+    = 600 €
+  # LEGIARTI000006303506, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_société.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société qui n'est pas une ancienne compagnie concessionnaire.
+  définition autre_société.ancienne_compagnie_concessionnaire égal à faux
+  définition autre_société.actions_a_sncf_bloquées_dans_son_patrimoine_au_delà_du_31_décembre_1955
+    égal à vrai
+  définition autre_société.produits égal à [
+    ExclusionProduitsActionsASncfProduit { -- montant: 400 € -- date_d_encaissement: |1980-05-20| }
+  ]
+  assertion nombre de autre_société.produits_exclus_de_l_assiette_is = 0
+  # LEGIARTI000006303506, date de début de la version : le cas s'applique dès le premier jour.
+  définition actions_non_bloquées.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; actions non bloquées au-delà du 31 décembre 1955.
+  définition actions_non_bloquées.ancienne_compagnie_concessionnaire égal à vrai
+  définition actions_non_bloquées.actions_a_sncf_bloquées_dans_son_patrimoine_au_delà_du_31_décembre_1955
+    égal à faux
+  définition actions_non_bloquées.produits égal à [
+    ExclusionProduitsActionsASncfProduit { -- montant: 400 € -- date_d_encaissement: |1980-05-20| }
+  ]
+  assertion nombre de actions_non_bloquées.produits_exclus_de_l_assiette_is = 0
+```

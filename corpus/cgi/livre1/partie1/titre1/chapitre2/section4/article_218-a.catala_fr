@@ -1,0 +1,107 @@
+#### Article 218 A|LEGIARTI000006303538
+
+1. L'impôt sur les sociétés est établi au lieu du principal établissement de la personne morale. Toutefois, l'administration peut désigner comme lieu d'imposition : soit celui où est assurée la direction effective de la société ; soit celui de son siège social. 2. Les personnes morales exerçant des activités en France ou y possédant des biens, sans y avoir leur siège social, sont imposables au lieu fixé par arrêté du ministre de l'économie et des finances publié au Journal officiel (1).
+
+Interface `LieuImpositionSociétés218A@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+Les lieux sont identifiés par un entier choisi par l’appelant. Il fournit, quand ils existent, le principal établissement, la direction effective, le siège social et le lieu fixé par arrêté, indique si la personne morale exerce des activités ou possède des biens en France sans y avoir son siège social et, le cas échéant, la désignation faite par l’administration. La sortie est le lieu d’imposition ; elle est absente quand le lieu requis n’est pas fourni. La note (1) est une référence éditoriale, sans règle.
+
+```catala
+déclaration énumération LieuImpositionSociétés218ADésignation:
+  -- DésignationDeLaDirectionEffective
+  -- DésignationDuSiègeSocial
+
+déclaration champ d'application LieuImpositionSociétés218A:
+  entrée date_d_application contenu date
+  entrée principal_établissement contenu optionnel de entier
+  entrée direction_effective contenu optionnel de entier
+  entrée siège_social contenu optionnel de entier
+  entrée appréciation_activité_ou_bien_en_france_sans_siège_français contenu booléen
+  entrée appréciation_désignation_administrative contenu
+    optionnel de LieuImpositionSociétés218ADésignation
+  entrée lieu_fixé_par_arrêté contenu optionnel de entier
+  résultat lieu_d_imposition contenu optionnel de entier
+
+champ d'application LieuImpositionSociétés218A:
+  # LEGIARTI000006303538, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # TODO juridique : pour une personne morale sans siège social en France, le 2 est appliqué à la place
+  # du 1, même si une désignation administrative est fournie.
+  # CGI, article 218 A, 1 et 2 : lieu du principal établissement, sauf désignation par l'administration
+  # de la direction effective ou du siège social ; lieu fixé par arrêté sans siège social en France.
+  définition lieu_d_imposition égal à
+    si appréciation_activité_ou_bien_en_france_sans_siège_français
+    alors lieu_fixé_par_arrêté
+    sinon
+      selon appréciation_désignation_administrative sous forme
+      -- Présent contenu désignation :
+        (selon désignation sous forme
+         -- DésignationDeLaDirectionEffective : direction_effective
+         -- DésignationDuSiègeSocial : siège_social)
+      -- Absent : principal_établissement
+
+#[test]
+déclaration champ d'application TestLieuImpositionSociétés218A:
+  principal_établissement_retenu champ d'application LieuImpositionSociétés218A
+  direction_désignée champ d'application LieuImpositionSociétés218A
+  siège_désigné champ d'application LieuImpositionSociétés218A
+  sans_siège_en_france champ d'application LieuImpositionSociétés218A
+  sans_arrêté champ d'application LieuImpositionSociétés218A
+
+champ d'application TestLieuImpositionSociétés218A:
+  # LEGIARTI000006303538, date de début de la version : le cas s'applique dès le premier jour.
+  définition principal_établissement_retenu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : lieux 1, 2, 3 et 4 distincts, aucune désignation.
+  définition principal_établissement_retenu.principal_établissement égal à Présent contenu 1
+  définition principal_établissement_retenu.direction_effective égal à Présent contenu 2
+  définition principal_établissement_retenu.siège_social égal à Présent contenu 3
+  définition principal_établissement_retenu.appréciation_activité_ou_bien_en_france_sans_siège_français
+    égal à faux
+  définition principal_établissement_retenu.appréciation_désignation_administrative égal à Absent
+  définition principal_établissement_retenu.lieu_fixé_par_arrêté égal à Présent contenu 4
+  assertion principal_établissement_retenu.lieu_d_imposition = Présent contenu 1
+  # LEGIARTI000006303538, date de début de la version : le cas s'applique dès le premier jour.
+  définition direction_désignée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : l'administration désigne la direction effective.
+  définition direction_désignée.principal_établissement égal à Présent contenu 1
+  définition direction_désignée.direction_effective égal à Présent contenu 2
+  définition direction_désignée.siège_social égal à Présent contenu 3
+  définition direction_désignée.appréciation_activité_ou_bien_en_france_sans_siège_français égal à faux
+  définition direction_désignée.appréciation_désignation_administrative égal à
+    Présent contenu DésignationDeLaDirectionEffective
+  définition direction_désignée.lieu_fixé_par_arrêté égal à Présent contenu 4
+  assertion direction_désignée.lieu_d_imposition = Présent contenu 2
+  # LEGIARTI000006303538, date de début de la version : le cas s'applique dès le premier jour.
+  définition siège_désigné.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : l'administration désigne le siège social.
+  définition siège_désigné.principal_établissement égal à Présent contenu 1
+  définition siège_désigné.direction_effective égal à Présent contenu 2
+  définition siège_désigné.siège_social égal à Présent contenu 3
+  définition siège_désigné.appréciation_activité_ou_bien_en_france_sans_siège_français égal à faux
+  définition siège_désigné.appréciation_désignation_administrative égal à
+    Présent contenu DésignationDuSiègeSocial
+  définition siège_désigné.lieu_fixé_par_arrêté égal à Présent contenu 4
+  assertion siège_désigné.lieu_d_imposition = Présent contenu 3
+  # LEGIARTI000006303538, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_siège_en_france.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : activités en France sans siège social français, lieu de l'arrêté retenu malgré une désignation.
+  définition sans_siège_en_france.principal_établissement égal à Présent contenu 1
+  définition sans_siège_en_france.direction_effective égal à Présent contenu 2
+  définition sans_siège_en_france.siège_social égal à Présent contenu 3
+  définition sans_siège_en_france.appréciation_activité_ou_bien_en_france_sans_siège_français
+    égal à vrai
+  définition sans_siège_en_france.appréciation_désignation_administrative égal à
+    Présent contenu DésignationDeLaDirectionEffective
+  définition sans_siège_en_france.lieu_fixé_par_arrêté égal à Présent contenu 4
+  assertion sans_siège_en_france.lieu_d_imposition = Présent contenu 4
+  # LEGIARTI000006303538, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_arrêté.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : sans siège social en France et sans lieu d'arrêté fourni.
+  définition sans_arrêté.principal_établissement égal à Présent contenu 1
+  définition sans_arrêté.direction_effective égal à Absent
+  définition sans_arrêté.siège_social égal à Absent
+  définition sans_arrêté.appréciation_activité_ou_bien_en_france_sans_siège_français égal à vrai
+  définition sans_arrêté.appréciation_désignation_administrative égal à Absent
+  définition sans_arrêté.lieu_fixé_par_arrêté égal à Absent
+  assertion sans_arrêté.lieu_d_imposition = Absent
+```

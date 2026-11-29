@@ -1,0 +1,98 @@
+#### Article 219 ter|LEGIARTI000006303539
+
+Par dérogation aux dispositions de l'article 219, les indemnités perçues par les entreprises sinistrées par faits de guerre au titre de la réparation des éléments d'actif immobilisés ou en remplacement de stocks détruits peuvent, sur demande de ces entreprises, n'être soumises à l'impôt sur les sociétés qu'au taux de l'impôt sur les bénéfices industriels et commerciaux ou de l'impôt sur les sociétés en vigueur lors de l'exercice au cours duquel le montant soit des dépenses de réparation, soit de la perte comptable des stocks, a été admis en déduction pour la détermination du bénéfice imposable.
+
+Interface `TauxIndemnitésSinistresGuerre@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant apprécie si l’entreprise est sinistrée par faits de guerre et si l’indemnité répare des éléments d’actif immobilisés ou remplace des stocks détruits. Il indique si l’entreprise demande le régime, l’exercice au cours duquel la dépense de réparation ou la perte comptable des stocks a été admise en déduction, et le taux historique de l’impôt sur les bénéfices industriels et commerciaux ou de l’impôt sur les sociétés applicable à cet exercice. La sortie est ce taux dérogatoire ; elle est absente quand le régime ne s’applique pas ou qu’une donnée manque. Le choix entre les deux impôts et la valeur historique du taux sont déterminés en amont.
+
+```catala
+déclaration champ d'application TauxIndemnitésSinistresGuerre:
+  entrée date_d_application contenu date
+  entrée appréciation_sinistre_de_guerre contenu booléen
+  entrée appréciation_indemnité_de_réparation_actif_ou_remplacement_stocks contenu booléen
+  entrée demande_de_l_entreprise contenu booléen
+  entrée exercice_de_déduction_de_la_réparation_ou_perte contenu optionnel de entier
+  entrée taux_historique_bic_ou_is_applicable contenu optionnel de décimal
+  résultat taux_dérogatoire_selon_219_ter contenu optionnel de décimal
+
+champ d'application TauxIndemnitésSinistresGuerre:
+  # LEGIARTI000006303539, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # CGI, article 219 ter : sur demande, les indemnités des entreprises sinistrées par faits de guerre
+  # peuvent n'être soumises qu'au taux en vigueur lors de l'exercice de déduction de la dépense ou perte.
+  définition taux_dérogatoire_selon_219_ter égal à
+    si appréciation_sinistre_de_guerre
+      et appréciation_indemnité_de_réparation_actif_ou_remplacement_stocks
+      et demande_de_l_entreprise
+    alors
+      selon exercice_de_déduction_de_la_réparation_ou_perte sous forme
+      -- Présent contenu exercice : taux_historique_bic_ou_is_applicable
+      -- Absent : Absent
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestTauxIndemnitésSinistresGuerre:
+  régime_demandé champ d'application TauxIndemnitésSinistresGuerre
+  autre_sinistre champ d'application TauxIndemnitésSinistresGuerre
+  autre_indemnité champ d'application TauxIndemnitésSinistresGuerre
+  sans_demande champ d'application TauxIndemnitésSinistresGuerre
+  sans_exercice champ d'application TauxIndemnitésSinistresGuerre
+  sans_taux champ d'application TauxIndemnitésSinistresGuerre
+
+champ d'application TestTauxIndemnitésSinistresGuerre:
+  # LEGIARTI000006303539, date de début de la version : le cas s'applique dès le premier jour.
+  définition régime_demandé.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux d'essai de 0,24 pour l'exercice 1946.
+  définition régime_demandé.appréciation_sinistre_de_guerre égal à vrai
+  définition régime_demandé.appréciation_indemnité_de_réparation_actif_ou_remplacement_stocks égal à vrai
+  définition régime_demandé.demande_de_l_entreprise égal à vrai
+  définition régime_demandé.exercice_de_déduction_de_la_réparation_ou_perte égal à Présent contenu 1946
+  définition régime_demandé.taux_historique_bic_ou_is_applicable égal à Présent contenu 0,24
+  assertion régime_demandé.taux_dérogatoire_selon_219_ter = Présent contenu 0,24
+  # LEGIARTI000006303539, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_sinistre.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : sinistre sans lien avec des faits de guerre.
+  définition autre_sinistre.appréciation_sinistre_de_guerre égal à faux
+  définition autre_sinistre.appréciation_indemnité_de_réparation_actif_ou_remplacement_stocks égal à vrai
+  définition autre_sinistre.demande_de_l_entreprise égal à vrai
+  définition autre_sinistre.exercice_de_déduction_de_la_réparation_ou_perte égal à Présent contenu 1946
+  définition autre_sinistre.taux_historique_bic_ou_is_applicable égal à Présent contenu 0,24
+  assertion autre_sinistre.taux_dérogatoire_selon_219_ter = Absent
+  # LEGIARTI000006303539, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_indemnité.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : indemnité d'un autre objet.
+  définition autre_indemnité.appréciation_sinistre_de_guerre égal à vrai
+  définition autre_indemnité.appréciation_indemnité_de_réparation_actif_ou_remplacement_stocks égal à faux
+  définition autre_indemnité.demande_de_l_entreprise égal à vrai
+  définition autre_indemnité.exercice_de_déduction_de_la_réparation_ou_perte égal à Présent contenu 1946
+  définition autre_indemnité.taux_historique_bic_ou_is_applicable égal à Présent contenu 0,24
+  assertion autre_indemnité.taux_dérogatoire_selon_219_ter = Absent
+  # LEGIARTI000006303539, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_demande.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : aucune demande de l'entreprise.
+  définition sans_demande.appréciation_sinistre_de_guerre égal à vrai
+  définition sans_demande.appréciation_indemnité_de_réparation_actif_ou_remplacement_stocks égal à vrai
+  définition sans_demande.demande_de_l_entreprise égal à faux
+  définition sans_demande.exercice_de_déduction_de_la_réparation_ou_perte égal à Présent contenu 1946
+  définition sans_demande.taux_historique_bic_ou_is_applicable égal à Présent contenu 0,24
+  assertion sans_demande.taux_dérogatoire_selon_219_ter = Absent
+  # LEGIARTI000006303539, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_exercice.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : exercice de déduction non fourni.
+  définition sans_exercice.appréciation_sinistre_de_guerre égal à vrai
+  définition sans_exercice.appréciation_indemnité_de_réparation_actif_ou_remplacement_stocks égal à vrai
+  définition sans_exercice.demande_de_l_entreprise égal à vrai
+  définition sans_exercice.exercice_de_déduction_de_la_réparation_ou_perte égal à Absent
+  définition sans_exercice.taux_historique_bic_ou_is_applicable égal à Présent contenu 0,24
+  assertion sans_exercice.taux_dérogatoire_selon_219_ter = Absent
+  # LEGIARTI000006303539, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_taux.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : taux historique non fourni.
+  définition sans_taux.appréciation_sinistre_de_guerre égal à vrai
+  définition sans_taux.appréciation_indemnité_de_réparation_actif_ou_remplacement_stocks égal à vrai
+  définition sans_taux.demande_de_l_entreprise égal à vrai
+  définition sans_taux.exercice_de_déduction_de_la_réparation_ou_perte égal à Présent contenu 1946
+  définition sans_taux.taux_historique_bic_ou_is_applicable égal à Absent
+  assertion sans_taux.taux_dérogatoire_selon_219_ter = Absent
+```
