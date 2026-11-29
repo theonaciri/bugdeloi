@@ -1,0 +1,88 @@
+#### Article 1525|LEGIARTI000006306304
+
+Dans les communes dont la population totale ne dépasse pas 5.000 habitants, les délibérations des conseils municipaux relatives à la taxe d'enlèvement des ordures ménagères peuvent prévoir que le produit total de cette taxe sera réparti entre les propriétaires des immeubles imposables d'après un barème indiciaire tenant compte de la valeur locative réelle de ces immeubles et des conditions de leur occupation. Un arrêté des ministres de l'intérieur et de l'économie et des finances détermine les modalités d'établissement de ce barème ainsi que les rapports à fixer entre le montant des cotisations afférentes aux diverses catégories d'immeubles.
+
+Interface `RepartitionTeomCommune1525@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant fournit la population totale de la commune, indique si la délibération prévoit un barème indiciaire et décrit les immeubles imposables (propriétaire, valeur locative réelle et conditions d’occupation, désignées par des entiers). Les sorties disent si la répartition par barème est autorisée et prévue et reprennent les immeubles à y inclure. Le barème, les rapports entre catégories et les cotisations, fixés par arrêté, ne sont pas traduits.
+
+```catala
+déclaration structure RepartitionTeomCommune1525Immeuble:
+  donnée identifiant contenu entier
+  donnée propriétaire contenu entier
+  donnée appréciation_valeur_locative_réelle contenu argent
+  donnée conditions_d_occupation contenu entier
+
+déclaration champ d'application RepartitionTeomCommune1525:
+  entrée date_d_application contenu date
+  entrée population_totale_de_la_commune contenu entier
+  entrée délibération_prévoit_un_barème_indiciaire contenu booléen
+  entrée immeubles_imposables contenu liste de RepartitionTeomCommune1525Immeuble
+  résultat répartition_par_barème_autorisée_et_prévue contenu booléen
+  résultat immeubles_relevant_de_la_répartition contenu liste de RepartitionTeomCommune1525Immeuble
+
+champ d'application RepartitionTeomCommune1525:
+  # LEGIARTI000006306304, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 1525 : identifiants uniques.
+  assertion pour tout a parmi immeubles_imposables on a
+    (nombre de (liste de b parmi immeubles_imposables tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 1525 : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 1525 : population et valeurs non négatives.
+  assertion population_totale_de_la_commune >= 0
+    et (pour tout immeuble parmi immeubles_imposables on a immeuble.appréciation_valeur_locative_réelle >= 0 €)
+
+  # CGI, article 1525, premier alinéa : communes dont la population ne dépasse pas 5.000 habitants, avec
+  # délibération.
+  définition répartition_par_barème_autorisée_et_prévue égal à
+    # CGI, article 1525 : « ne dépasse pas 5.000 habitants ».
+    population_totale_de_la_commune <= 5000
+    et délibération_prévoit_un_barème_indiciaire
+
+  définition immeubles_relevant_de_la_répartition égal à
+    si répartition_par_barème_autorisée_et_prévue alors immeubles_imposables sinon []
+
+#[test]
+déclaration champ d'application TestRepartitionTeomCommune1525:
+  petite_commune champ d'application RepartitionTeomCommune1525
+  au_seuil champ d'application RepartitionTeomCommune1525
+  au_dessus champ d'application RepartitionTeomCommune1525
+  sans_délibération champ d'application RepartitionTeomCommune1525
+
+champ d'application TestRepartitionTeomCommune1525:
+  # LEGIARTI000006306304, date de début de la version : le cas s'applique dès le premier jour.
+  définition petite_commune.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 4 999 habitants.
+  définition petite_commune.population_totale_de_la_commune égal à 4999
+  définition petite_commune.délibération_prévoit_un_barème_indiciaire égal à vrai
+  définition petite_commune.immeubles_imposables égal à [RepartitionTeomCommune1525Immeuble { -- identifiant: 1 -- propriétaire: 11 -- appréciation_valeur_locative_réelle: 1 000 € -- conditions_d_occupation: 1 }; RepartitionTeomCommune1525Immeuble { -- identifiant: 2 -- propriétaire: 12 -- appréciation_valeur_locative_réelle: 2 000 € -- conditions_d_occupation: 2 }]
+  assertion petite_commune.répartition_par_barème_autorisée_et_prévue
+  assertion nombre de petite_commune.immeubles_relevant_de_la_répartition = 2
+  assertion existe x parmi petite_commune.immeubles_relevant_de_la_répartition tel que x.identifiant = 2 et x.propriétaire = 12 et x.appréciation_valeur_locative_réelle = 2 000 € et x.conditions_d_occupation = 2
+  # LEGIARTI000006306304, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_seuil.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 000 habitants.
+  définition au_seuil.population_totale_de_la_commune égal à 5000
+  définition au_seuil.délibération_prévoit_un_barème_indiciaire égal à vrai
+  définition au_seuil.immeubles_imposables égal à [RepartitionTeomCommune1525Immeuble { -- identifiant: 1 -- propriétaire: 11 -- appréciation_valeur_locative_réelle: 1 000 € -- conditions_d_occupation: 1 }; RepartitionTeomCommune1525Immeuble { -- identifiant: 2 -- propriétaire: 12 -- appréciation_valeur_locative_réelle: 2 000 € -- conditions_d_occupation: 2 }]
+  assertion au_seuil.répartition_par_barème_autorisée_et_prévue
+  assertion nombre de au_seuil.immeubles_relevant_de_la_répartition = 2
+  assertion existe x parmi au_seuil.immeubles_relevant_de_la_répartition tel que x.identifiant = 2 et x.propriétaire = 12 et x.appréciation_valeur_locative_réelle = 2 000 € et x.conditions_d_occupation = 2
+  # LEGIARTI000006306304, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_dessus.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 001 habitants.
+  définition au_dessus.population_totale_de_la_commune égal à 5001
+  définition au_dessus.délibération_prévoit_un_barème_indiciaire égal à vrai
+  définition au_dessus.immeubles_imposables égal à [RepartitionTeomCommune1525Immeuble { -- identifiant: 1 -- propriétaire: 11 -- appréciation_valeur_locative_réelle: 1 000 € -- conditions_d_occupation: 1 }; RepartitionTeomCommune1525Immeuble { -- identifiant: 2 -- propriétaire: 12 -- appréciation_valeur_locative_réelle: 2 000 € -- conditions_d_occupation: 2 }]
+  assertion non au_dessus.répartition_par_barème_autorisée_et_prévue
+  assertion nombre de au_dessus.immeubles_relevant_de_la_répartition = 0
+  # LEGIARTI000006306304, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_délibération.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune délibération.
+  définition sans_délibération.population_totale_de_la_commune égal à 4999
+  définition sans_délibération.délibération_prévoit_un_barème_indiciaire égal à faux
+  définition sans_délibération.immeubles_imposables égal à [RepartitionTeomCommune1525Immeuble { -- identifiant: 1 -- propriétaire: 11 -- appréciation_valeur_locative_réelle: 1 000 € -- conditions_d_occupation: 1 }; RepartitionTeomCommune1525Immeuble { -- identifiant: 2 -- propriétaire: 12 -- appréciation_valeur_locative_réelle: 2 000 € -- conditions_d_occupation: 2 }]
+  assertion non sans_délibération.répartition_par_barème_autorisée_et_prévue
+  assertion nombre de sans_délibération.immeubles_relevant_de_la_répartition = 0
+```
