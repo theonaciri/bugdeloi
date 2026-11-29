@@ -1,0 +1,94 @@
+#### Article 757 A|LEGIARTI000006305366
+
+Les versements en capital prévus par l'article 373-2-3 du code civil ne sont soumis aux droits de mutation à titre gratuit que pour la fraction qui excède 2 700 € par année restant à courir jusqu'à la majorité du bénéficiaire.
+
+Interface `AssietteVersementCapital757A@v1`. Version applicable à compter du 2005-01-01, sans date de fin connue.
+
+L’appelant indique si le versement relève de l’article 373-2-3 du code civil, fournit son montant et le nombre d’années restant à courir jusqu’à la majorité du bénéficiaire, compté selon la convention applicable. La sortie donne la fraction soumise aux droits de mutation à titre gratuit ; elle est absente pour un autre versement. La qualification du versement et le décompte des fractions d’année ne sont pas traduits.
+
+```catala
+déclaration champ d'application AssietteVersementCapital757A:
+  entrée date_d_application contenu date
+  entrée versement_relevant_de_373_2_3 contenu booléen
+  entrée montant_versé contenu argent
+  entrée années_restant_à_courir_jusqu_à_majorité contenu entier
+  résultat fraction_soumise_aux_droits_de_mutation_à_titre_gratuit contenu optionnel de argent
+
+champ d'application AssietteVersementCapital757A:
+  # LEGIARTI000006305366, début de validité de la version.
+  assertion date_d_application >= |2005-01-01|
+  # Cohérence des entrées, CGI, article 757 A : montant et nombre d'années non négatifs.
+  assertion montant_versé >= 0 € et années_restant_à_courir_jusqu_à_majorité >= 0
+
+  # CGI, article 757 A : droits sur la seule fraction excédant 2 700 € par année restant à courir.
+  définition fraction_soumise_aux_droits_de_mutation_à_titre_gratuit égal à
+    si non versement_relevant_de_373_2_3 alors Absent
+    sinon Présent contenu
+      (Argent.positif de
+        (montant_versé
+         # CGI, article 757 A : 2 700 € par année.
+         - 2 700 € * (décimal de années_restant_à_courir_jusqu_à_majorité)))
+
+#[test]
+déclaration champ d'application TestAssietteVersementCapital757A:
+  excédent champ d'application AssietteVersementCapital757A
+  au_seuil champ d'application AssietteVersementCapital757A
+  un_centime_au_dessus champ d'application AssietteVersementCapital757A
+  sous_le_seuil champ d'application AssietteVersementCapital757A
+  une_année champ d'application AssietteVersementCapital757A
+  majorité_atteinte champ d'application AssietteVersementCapital757A
+  autre_versement champ d'application AssietteVersementCapital757A
+
+champ d'application TestAssietteVersementCapital757A:
+  # LEGIARTI000006305366, date de début de la version : le cas s'applique dès le premier jour.
+  définition excédent.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 années : seuil de 27 000 €, excédent de 3 000 €.
+  définition excédent.versement_relevant_de_373_2_3 égal à vrai
+  définition excédent.montant_versé égal à 30 000 €
+  définition excédent.années_restant_à_courir_jusqu_à_majorité égal à 10
+  assertion excédent.fraction_soumise_aux_droits_de_mutation_à_titre_gratuit = Présent contenu 3 000 €
+  # LEGIARTI000006305366, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_seuil.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; versement égal au seuil.
+  définition au_seuil.versement_relevant_de_373_2_3 égal à vrai
+  définition au_seuil.montant_versé égal à 27 000 €
+  définition au_seuil.années_restant_à_courir_jusqu_à_majorité égal à 10
+  assertion au_seuil.fraction_soumise_aux_droits_de_mutation_à_titre_gratuit = Présent contenu 0 €
+  # LEGIARTI000006305366, date de début de la version : le cas s'applique dès le premier jour.
+  définition un_centime_au_dessus.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime au-dessus du seuil.
+  définition un_centime_au_dessus.versement_relevant_de_373_2_3 égal à vrai
+  définition un_centime_au_dessus.montant_versé égal à 27 000,01 €
+  définition un_centime_au_dessus.années_restant_à_courir_jusqu_à_majorité égal à 10
+  assertion un_centime_au_dessus.fraction_soumise_aux_droits_de_mutation_à_titre_gratuit = Présent contenu 0,01 €
+  # LEGIARTI000006305366, date de début de la version : le cas s'applique dès le premier jour.
+  définition sous_le_seuil.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; versement inférieur au seuil.
+  définition sous_le_seuil.versement_relevant_de_373_2_3 égal à vrai
+  définition sous_le_seuil.montant_versé égal à 10 000 €
+  définition sous_le_seuil.années_restant_à_courir_jusqu_à_majorité égal à 10
+  assertion sous_le_seuil.fraction_soumise_aux_droits_de_mutation_à_titre_gratuit = Présent contenu 0 €
+  # LEGIARTI000006305366, date de début de la version : le cas s'applique dès le premier jour.
+  définition une_année.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une année : seuil de 2 700 €.
+  définition une_année.versement_relevant_de_373_2_3 égal à vrai
+  définition une_année.montant_versé égal à 5 000 €
+  définition une_année.années_restant_à_courir_jusqu_à_majorité égal à 1
+  assertion une_année.fraction_soumise_aux_droits_de_mutation_à_titre_gratuit = Présent contenu 2 300 €
+  # LEGIARTI000006305366, date de début de la version : le cas s'applique dès le premier jour.
+  définition majorité_atteinte.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune année restante : tout le versement.
+  définition majorité_atteinte.versement_relevant_de_373_2_3 égal à vrai
+  définition majorité_atteinte.montant_versé égal à 5 000 €
+  définition majorité_atteinte.années_restant_à_courir_jusqu_à_majorité égal à 0
+  assertion majorité_atteinte.fraction_soumise_aux_droits_de_mutation_à_titre_gratuit = Présent contenu 5 000 €
+  # LEGIARTI000006305366, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_versement.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; versement non visé.
+  définition autre_versement.versement_relevant_de_373_2_3 égal à faux
+  définition autre_versement.montant_versé égal à 30 000 €
+  définition autre_versement.années_restant_à_courir_jusqu_à_majorité égal à 10
+  assertion (selon autre_versement.fraction_soumise_aux_droits_de_mutation_à_titre_gratuit sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
