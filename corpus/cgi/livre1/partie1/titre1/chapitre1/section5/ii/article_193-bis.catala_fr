@@ -1,0 +1,184 @@
+#### Article 193 bis|LEGIARTI000006303119
+
+Lorsque les fonctionnaires de nationalité française des organisations internationales disposent de revenus autres que la rémunération officielle qu'ils perçoivent en cette qualité, cette rémunération, lorsqu'elle est exonérée de l'impôt sur le revenu, est néanmoins prise en considération pour autant qu'elle eût été imposable, en vue de déterminer si les contribuables intéressés sont passibles de l'impôt sur le revenu à raison de ces autres revenus, sous réserve, le cas échéant, de l'application des conventions internationales relatives aux doubles impositions. Dans l'affirmative, l'impôt est calculé en ajoutant la rémunération aux revenus imposables et en opérant, sur le chiffre obtenu, une déduction proportionnelle au montant de cette rémunération.
+
+Interface `RémunérationOrganisationInternationale@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’article se calcule en deux étapes. La première sortie donne la part de la rémunération officielle exonérée qui aurait été imposable et qui sert à déterminer si les autres revenus sont passibles de l’impôt, quand l’appelant retient que la convention applicable le permet. L’appelant fait ensuite le test de passibilité avec ce montant et en fournit le résultat. S’il est positif, la deuxième sortie ajoute la rémunération aux autres revenus imposables. Une fois l’impôt calculé sur ce total, la troisième sortie donne les paramètres de la déduction proportionnelle : la rémunération retenue et l’impôt sur la base agrégée. La déduction elle-même n’est pas calculée, le texte ne fixant ni dénominateur explicite ni arrondi. Avant le résultat du test de passibilité, l’appelant le fournit à faux.
+
+```catala
+déclaration structure RémunérationOrganisationInternationaleDéduction:
+  donnée rémunération_retenue contenu argent
+  donnée impôt_sur_la_base_agrégée contenu argent
+
+déclaration champ d'application RémunérationOrganisationInternationale:
+  entrée date_d_application contenu date
+  entrée fonctionnaire_français_d_organisation_internationale contenu booléen
+  entrée a_d_autres_revenus contenu booléen
+  entrée rémunération_officielle_exonérée contenu booléen
+  entrée part_officielle_qui_eût_été_imposable contenu argent
+  entrée autres_revenus_imposables contenu argent
+  entrée appréciation_convention_permet_application contenu booléen
+  entrée appréciation_autres_revenus_passibles_après_inclusion contenu booléen
+  entrée impôt_sur_total contenu optionnel de argent
+  résultat rémunération_à_retenir_pour_la_passibilité contenu optionnel de argent
+  résultat base_agrégée contenu optionnel de argent
+  résultat paramètres_de_déduction contenu optionnel de RémunérationOrganisationInternationaleDéduction
+
+champ d'application RémunérationOrganisationInternationale:
+  # LEGIARTI000006303119, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+
+  # CGI, article 193 bis, première phrase : fonctionnaire français d'une organisation internationale qui
+  # dispose d'autres revenus, rémunération officielle exonérée prise en considération « pour autant
+  # qu'elle eût été imposable », sous réserve des conventions contre les doubles impositions.
+  définition rémunération_à_retenir_pour_la_passibilité égal à
+    si fonctionnaire_français_d_organisation_internationale
+      et a_d_autres_revenus
+      et rémunération_officielle_exonérée
+      et appréciation_convention_permet_application
+    alors Présent contenu part_officielle_qui_eût_été_imposable
+    sinon Absent
+
+  # CGI, article 193 bis, seconde phrase : « Dans l'affirmative », la rémunération est ajoutée aux
+  # revenus imposables.
+  définition base_agrégée égal à
+    selon rémunération_à_retenir_pour_la_passibilité sous forme
+    -- Présent contenu rémunération :
+      si appréciation_autres_revenus_passibles_après_inclusion
+      alors Présent contenu (autres_revenus_imposables + rémunération)
+      sinon Absent
+    -- Absent : Absent
+
+  # TODO juridique : la déduction « proportionnelle au montant de cette rémunération » n'est pas
+  # chiffrée ; seuls la rémunération retenue et l'impôt sur le total sont restitués.
+  # CGI, article 193 bis, seconde phrase : une déduction proportionnelle à la rémunération est opérée
+  # sur le chiffre obtenu.
+  définition paramètres_de_déduction égal à
+    selon rémunération_à_retenir_pour_la_passibilité sous forme
+    -- Présent contenu rémunération :
+      si appréciation_autres_revenus_passibles_après_inclusion
+      alors
+        selon impôt_sur_total sous forme
+        -- Présent contenu impôt :
+          Présent contenu RémunérationOrganisationInternationaleDéduction {
+            -- rémunération_retenue: rémunération
+            -- impôt_sur_la_base_agrégée: impôt
+          }
+        -- Absent : Absent
+      sinon Absent
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestRémunérationOrganisationInternationale:
+  calcul_complet champ d'application RémunérationOrganisationInternationale
+  avant_impôt champ d'application RémunérationOrganisationInternationale
+  non_passible champ d'application RémunérationOrganisationInternationale
+  autre_contribuable champ d'application RémunérationOrganisationInternationale
+  sans_autre_revenu champ d'application RémunérationOrganisationInternationale
+  rémunération_imposée champ d'application RémunérationOrganisationInternationale
+  convention_contraire champ d'application RémunérationOrganisationInternationale
+
+champ d'application TestRémunérationOrganisationInternationale:
+  # LEGIARTI000006303119, date de début de la version : le cas s'applique dès le premier jour.
+  définition calcul_complet.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 40 000 € retenus, base 40 000 € + 15 000 € = 55 000 €, impôt de 9 000 € sur ce total.
+  définition calcul_complet.fonctionnaire_français_d_organisation_internationale égal à vrai
+  définition calcul_complet.a_d_autres_revenus égal à vrai
+  définition calcul_complet.rémunération_officielle_exonérée égal à vrai
+  définition calcul_complet.part_officielle_qui_eût_été_imposable égal à 40 000 €
+  définition calcul_complet.autres_revenus_imposables égal à 15 000 €
+  définition calcul_complet.appréciation_convention_permet_application égal à vrai
+  définition calcul_complet.appréciation_autres_revenus_passibles_après_inclusion égal à vrai
+  définition calcul_complet.impôt_sur_total égal à Présent contenu 9 000 €
+  assertion calcul_complet.rémunération_à_retenir_pour_la_passibilité = Présent contenu 40 000 €
+  assertion calcul_complet.base_agrégée = Présent contenu 55 000 €
+  assertion calcul_complet.paramètres_de_déduction
+    = Présent contenu RémunérationOrganisationInternationaleDéduction {
+      -- rémunération_retenue: 40 000 €
+      -- impôt_sur_la_base_agrégée: 9 000 €
+    }
+  # LEGIARTI000006303119, date de début de la version : le cas s'applique dès le premier jour.
+  définition avant_impôt.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autres revenus passibles, impôt sur le total pas encore calculé.
+  définition avant_impôt.fonctionnaire_français_d_organisation_internationale égal à vrai
+  définition avant_impôt.a_d_autres_revenus égal à vrai
+  définition avant_impôt.rémunération_officielle_exonérée égal à vrai
+  définition avant_impôt.part_officielle_qui_eût_été_imposable égal à 40 000 €
+  définition avant_impôt.autres_revenus_imposables égal à 15 000 €
+  définition avant_impôt.appréciation_convention_permet_application égal à vrai
+  définition avant_impôt.appréciation_autres_revenus_passibles_après_inclusion égal à vrai
+  définition avant_impôt.impôt_sur_total égal à Absent
+  assertion avant_impôt.base_agrégée = Présent contenu 55 000 €
+  assertion avant_impôt.paramètres_de_déduction = Absent
+  # LEGIARTI000006303119, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_passible.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; test de passibilité négatif, la rémunération n'est retenue que pour ce test.
+  définition non_passible.fonctionnaire_français_d_organisation_internationale égal à vrai
+  définition non_passible.a_d_autres_revenus égal à vrai
+  définition non_passible.rémunération_officielle_exonérée égal à vrai
+  définition non_passible.part_officielle_qui_eût_été_imposable égal à 2 000 €
+  définition non_passible.autres_revenus_imposables égal à 500 €
+  définition non_passible.appréciation_convention_permet_application égal à vrai
+  définition non_passible.appréciation_autres_revenus_passibles_après_inclusion égal à faux
+  définition non_passible.impôt_sur_total égal à Présent contenu 9 000 €
+  assertion non_passible.rémunération_à_retenir_pour_la_passibilité = Présent contenu 2 000 €
+  assertion non_passible.base_agrégée = Absent
+  assertion non_passible.paramètres_de_déduction = Absent
+  # LEGIARTI000006303119, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_contribuable.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contribuable qui n'est pas un fonctionnaire français d'organisation internationale.
+  définition autre_contribuable.fonctionnaire_français_d_organisation_internationale égal à faux
+  définition autre_contribuable.a_d_autres_revenus égal à vrai
+  définition autre_contribuable.rémunération_officielle_exonérée égal à vrai
+  définition autre_contribuable.part_officielle_qui_eût_été_imposable égal à 40 000 €
+  définition autre_contribuable.autres_revenus_imposables égal à 15 000 €
+  définition autre_contribuable.appréciation_convention_permet_application égal à vrai
+  définition autre_contribuable.appréciation_autres_revenus_passibles_après_inclusion égal à vrai
+  définition autre_contribuable.impôt_sur_total égal à Présent contenu 9 000 €
+  assertion autre_contribuable.rémunération_à_retenir_pour_la_passibilité = Absent
+  assertion autre_contribuable.base_agrégée = Absent
+  assertion autre_contribuable.paramètres_de_déduction = Absent
+  # LEGIARTI000006303119, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_autre_revenu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun autre revenu, malgré une passibilité et un impôt fournis.
+  définition sans_autre_revenu.fonctionnaire_français_d_organisation_internationale égal à vrai
+  définition sans_autre_revenu.a_d_autres_revenus égal à faux
+  définition sans_autre_revenu.rémunération_officielle_exonérée égal à vrai
+  définition sans_autre_revenu.part_officielle_qui_eût_été_imposable égal à 40 000 €
+  définition sans_autre_revenu.autres_revenus_imposables égal à 0 €
+  définition sans_autre_revenu.appréciation_convention_permet_application égal à vrai
+  définition sans_autre_revenu.appréciation_autres_revenus_passibles_après_inclusion égal à vrai
+  définition sans_autre_revenu.impôt_sur_total égal à Présent contenu 9 000 €
+  assertion sans_autre_revenu.rémunération_à_retenir_pour_la_passibilité = Absent
+  assertion sans_autre_revenu.base_agrégée = Absent
+  assertion sans_autre_revenu.paramètres_de_déduction = Absent
+  # LEGIARTI000006303119, date de début de la version : le cas s'applique dès le premier jour.
+  définition rémunération_imposée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rémunération officielle non exonérée.
+  définition rémunération_imposée.fonctionnaire_français_d_organisation_internationale égal à vrai
+  définition rémunération_imposée.a_d_autres_revenus égal à vrai
+  définition rémunération_imposée.rémunération_officielle_exonérée égal à faux
+  définition rémunération_imposée.part_officielle_qui_eût_été_imposable égal à 40 000 €
+  définition rémunération_imposée.autres_revenus_imposables égal à 15 000 €
+  définition rémunération_imposée.appréciation_convention_permet_application égal à vrai
+  définition rémunération_imposée.appréciation_autres_revenus_passibles_après_inclusion égal à vrai
+  définition rémunération_imposée.impôt_sur_total égal à Présent contenu 9 000 €
+  assertion rémunération_imposée.rémunération_à_retenir_pour_la_passibilité = Absent
+  assertion rémunération_imposée.base_agrégée = Absent
+  assertion rémunération_imposée.paramètres_de_déduction = Absent
+  # LEGIARTI000006303119, date de début de la version : le cas s'applique dès le premier jour.
+  définition convention_contraire.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la convention applicable ne permet pas la prise en considération.
+  définition convention_contraire.fonctionnaire_français_d_organisation_internationale égal à vrai
+  définition convention_contraire.a_d_autres_revenus égal à vrai
+  définition convention_contraire.rémunération_officielle_exonérée égal à vrai
+  définition convention_contraire.part_officielle_qui_eût_été_imposable égal à 40 000 €
+  définition convention_contraire.autres_revenus_imposables égal à 15 000 €
+  définition convention_contraire.appréciation_convention_permet_application égal à faux
+  définition convention_contraire.appréciation_autres_revenus_passibles_après_inclusion égal à vrai
+  définition convention_contraire.impôt_sur_total égal à Présent contenu 9 000 €
+  assertion convention_contraire.rémunération_à_retenir_pour_la_passibilité = Absent
+  assertion convention_contraire.base_agrégée = Absent
+  assertion convention_contraire.paramètres_de_déduction = Absent
+```

@@ -1,0 +1,66 @@
+#### Article 199 ter E|LEGIARTI000006303149
+
+Le crédit d'impôt défini à l'article 244 quater F est imputé sur l'impôt sur le revenu dû par le contribuable au titre de l'année au cours de laquelle l'entreprise a engagé les dépenses. Si le montant du crédit d'impôt excède l'impôt dû au titre de ladite année, l'excédent est restitué.
+
+Interface `ImputationCrédit244QuaterF@v1`. Version applicable à compter du 2003-12-31, sans date de fin connue.
+
+L’appelant fournit le crédit d’impôt de l’article 244 quater F, l’impôt sur le revenu dû par le contribuable au titre de l’année au cours de laquelle l’entreprise a engagé les dépenses, et cette année. Les sorties donnent l’année d’imputation, le montant imputé sur l’impôt et l’excédent restitué. Le calcul du crédit et celui de l’impôt avant imputation restent en amont.
+
+```catala
+déclaration champ d'application ImputationCrédit244QuaterF:
+  entrée date_d_application contenu date
+  entrée crédit_244_quater_f contenu argent
+  entrée impôt_sur_le_revenu_dû contenu argent
+  entrée année_des_dépenses contenu entier
+  résultat année_d_imputation contenu entier
+  résultat imputation contenu argent
+  résultat excédent_restituable contenu argent
+
+champ d'application ImputationCrédit244QuaterF:
+  # LEGIARTI000006303149, début de validité de la version.
+  assertion date_d_application >= |2003-12-31|
+  # Cohérence des entrées, CGI, article 199 ter E : un crédit d'impôt et un impôt dû ne sont pas négatifs.
+  assertion crédit_244_quater_f >= 0 € et impôt_sur_le_revenu_dû >= 0 €
+
+  # CGI, article 199 ter E, première phrase : imputation sur l'impôt dû au titre de l'année au cours de
+  # laquelle l'entreprise a engagé les dépenses.
+  définition année_d_imputation égal à année_des_dépenses
+  # CGI, article 199 ter E : le crédit est imputé dans la limite de l'impôt dû pour cette année.
+  définition imputation égal à Argent.min de crédit_244_quater_f, impôt_sur_le_revenu_dû
+  # CGI, article 199 ter E, seconde phrase : l'excédent du crédit sur l'impôt dû est restitué.
+  définition excédent_restituable égal à crédit_244_quater_f - imputation
+
+#[test]
+déclaration champ d'application TestImputationCrédit244QuaterF:
+  crédit_inférieur champ d'application ImputationCrédit244QuaterF
+  crédit_supérieur champ d'application ImputationCrédit244QuaterF
+  sans_impôt champ d'application ImputationCrédit244QuaterF
+
+champ d'application TestImputationCrédit244QuaterF:
+  # LEGIARTI000006303149, date de début de la version : le cas s'applique dès le premier jour.
+  définition crédit_inférieur.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; crédit de 1 500 € imputé en entier sur 4 000 € d'impôt.
+  définition crédit_inférieur.crédit_244_quater_f égal à 1 500 €
+  définition crédit_inférieur.impôt_sur_le_revenu_dû égal à 4 000 €
+  définition crédit_inférieur.année_des_dépenses égal à 2004
+  assertion crédit_inférieur.année_d_imputation = 2004
+  assertion crédit_inférieur.imputation = 1 500 €
+  assertion crédit_inférieur.excédent_restituable = 0 €
+  # LEGIARTI000006303149, date de début de la version : le cas s'applique dès le premier jour.
+  définition crédit_supérieur.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 6 000 € de crédit pour 4 000 € d'impôt, 2 000 € restitués.
+  définition crédit_supérieur.crédit_244_quater_f égal à 6 000 €
+  définition crédit_supérieur.impôt_sur_le_revenu_dû égal à 4 000 €
+  définition crédit_supérieur.année_des_dépenses égal à 2005
+  assertion crédit_supérieur.année_d_imputation = 2005
+  assertion crédit_supérieur.imputation = 4 000 €
+  assertion crédit_supérieur.excédent_restituable = 2 000 €
+  # LEGIARTI000006303149, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_impôt.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun impôt dû, tout le crédit est restitué.
+  définition sans_impôt.crédit_244_quater_f égal à 800 €
+  définition sans_impôt.impôt_sur_le_revenu_dû égal à 0 €
+  définition sans_impôt.année_des_dépenses égal à 2006
+  assertion sans_impôt.imputation = 0 €
+  assertion sans_impôt.excédent_restituable = 800 €
+```

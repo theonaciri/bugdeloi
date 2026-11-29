@@ -1,0 +1,56 @@
+#### Article 208 ter A|LEGIARTI000006303423
+
+Les caisses locales de crédit agricole mutuel imposables en application du 2° du 6 de l'article 206 ne comprennent pas dans leur revenu imposable les intérêts versés aux parts sociales qu'elles détiennent dans le capital des caisses auxquelles elles sont affiliées.
+
+Interface `IntérêtsPartsCaissesAffiliées@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant indique si l’entité est une caisse locale de crédit agricole mutuel, apprécie si elle est imposable en application du 2° du 6 de l’article 206, et fournit les intérêts versés aux parts sociales qu’elle détient dans le capital des caisses auxquelles elle est affiliée. La sortie est le montant de ces intérêts exclu de son revenu imposable ; il est nul quand l’article ne s’applique pas. L’entrée `appréciation_imposable_selon_206_6_2` correspond au « 2° » du texte, le signe « ° » n’étant pas admis dans un identifiant Catala.
+
+```catala
+déclaration champ d'application IntérêtsPartsCaissesAffiliées:
+  entrée date_d_application contenu date
+  entrée caisse_locale_de_crédit_agricole_mutuel contenu booléen
+  entrée appréciation_imposable_selon_206_6_2 contenu booléen
+  entrée intérêts_sur_parts_des_caisses_d_affiliation contenu argent
+  résultat intérêts_exclus_du_revenu_imposable contenu argent
+
+champ d'application IntérêtsPartsCaissesAffiliées:
+  # LEGIARTI000006303423, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # CGI, article 208 ter A : les caisses locales imposables en application du 2° du 6 de l'article 206
+  # ne comprennent pas ces intérêts dans leur revenu imposable.
+  définition intérêts_exclus_du_revenu_imposable égal à
+    si caisse_locale_de_crédit_agricole_mutuel et appréciation_imposable_selon_206_6_2
+    alors intérêts_sur_parts_des_caisses_d_affiliation
+    # CGI, article 208 ter A : hors de ce champ, aucun intérêt n'est exclu par cet article.
+    sinon 0 €
+
+#[test]
+déclaration champ d'application TestIntérêtsPartsCaissesAffiliées:
+  caisse_visée champ d'application IntérêtsPartsCaissesAffiliées
+  autre_entité champ d'application IntérêtsPartsCaissesAffiliées
+  caisse_non_imposable champ d'application IntérêtsPartsCaissesAffiliées
+
+champ d'application TestIntérêtsPartsCaissesAffiliées:
+  # LEGIARTI000006303423, date de début de la version : le cas s'applique dès le premier jour.
+  définition caisse_visée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 750 € d'intérêts exclus.
+  définition caisse_visée.caisse_locale_de_crédit_agricole_mutuel égal à vrai
+  définition caisse_visée.appréciation_imposable_selon_206_6_2 égal à vrai
+  définition caisse_visée.intérêts_sur_parts_des_caisses_d_affiliation égal à 750 €
+  assertion caisse_visée.intérêts_exclus_du_revenu_imposable = 750 €
+  # LEGIARTI000006303423, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_entité.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entité qui n'est pas une caisse locale.
+  définition autre_entité.caisse_locale_de_crédit_agricole_mutuel égal à faux
+  définition autre_entité.appréciation_imposable_selon_206_6_2 égal à vrai
+  définition autre_entité.intérêts_sur_parts_des_caisses_d_affiliation égal à 750 €
+  assertion autre_entité.intérêts_exclus_du_revenu_imposable = 0 €
+  # LEGIARTI000006303423, date de début de la version : le cas s'applique dès le premier jour.
+  définition caisse_non_imposable.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; caisse non imposable sur ce fondement.
+  définition caisse_non_imposable.caisse_locale_de_crédit_agricole_mutuel égal à vrai
+  définition caisse_non_imposable.appréciation_imposable_selon_206_6_2 égal à faux
+  définition caisse_non_imposable.intérêts_sur_parts_des_caisses_d_affiliation égal à 750 €
+  assertion caisse_non_imposable.intérêts_exclus_du_revenu_imposable = 0 €
+```
