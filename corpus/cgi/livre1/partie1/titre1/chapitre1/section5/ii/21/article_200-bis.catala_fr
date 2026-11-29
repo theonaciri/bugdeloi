@@ -102,6 +102,7 @@ déclaration champ d'application TestReportRéduction238BisIR:
   report_sur_trois_années champ d'application ReportRéduction238BisIR
   sans_excédent champ d'application ReportRéduction238BisIR
   fenêtre_dépassée champ d'application ReportRéduction238BisIR
+  constat_différé champ d'application ReportRéduction238BisIR
 
 champ d'application TestReportRéduction238BisIR:
   # LEGIARTI000006303326, date de début de la version : le cas s'applique dès le premier jour.
@@ -159,4 +160,28 @@ champ d'application TestReportRéduction238BisIR:
   assertion fenêtre_dépassée.imputation_initiale = 0 €
   assertion (Argent.somme de
     (transforme chaque i parmi fenêtre_dépassée.imputations_sur_impôt_dû en i.montant)) = 100 €
+  # LEGIARTI000006303326, date de début de la version : le cas s'applique dès le premier jour.
+  définition constat_différé.date_d_application égal à |2003-08-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépenses en 2004, constat en 2006 : 3 000 € imputés en 2004, excédent de 7 000 € ; les impôts de 2005 et 2006 ne reçoivent rien, 4 000 € en 2007 puis le reliquat de 3 000 € en 2011.
+  définition constat_différé.réduction_238_bis égal à 10 000 €
+  définition constat_différé.année_de_dépense égal à 2004
+  définition constat_différé.année_de_constat_de_l_excédent égal à 2006
+  définition constat_différé.impôts_disponibles_par_année égal à [
+    ReportRéduction238BisIRImpôt { -- année: 2004 -- impôt_disponible: 3 000 € };
+    ReportRéduction238BisIRImpôt { -- année: 2005 -- impôt_disponible: 1 000 € };
+    ReportRéduction238BisIRImpôt { -- année: 2006 -- impôt_disponible: 2 000 € };
+    ReportRéduction238BisIRImpôt { -- année: 2007 -- impôt_disponible: 4 000 € };
+    ReportRéduction238BisIRImpôt { -- année: 2011 -- impôt_disponible: 5 000 € }
+  ]
+  assertion constat_différé.imputation_initiale = 3 000 €
+  assertion constat_différé.fenêtre_de_report = ReportRéduction238BisIRFenêtre {
+    -- première_année: 2007
+    -- dernière_année: 2011
+  }
+  assertion existe i parmi constat_différé.imputations_sur_impôt_dû tel que
+    i.année = 2007 et i.montant = 4 000 €
+  assertion existe i parmi constat_différé.imputations_sur_impôt_dû tel que
+    i.année = 2011 et i.montant = 3 000 €
+  assertion (Argent.somme de
+    (transforme chaque i parmi constat_différé.imputations_sur_impôt_dû en i.montant)) = 7 000 €
 ```
