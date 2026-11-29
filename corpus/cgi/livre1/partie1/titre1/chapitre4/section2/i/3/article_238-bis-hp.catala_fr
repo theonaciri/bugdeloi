@@ -4,7 +4,7 @@ I.-(Abrogé) II.-L'agrément prévu à l'article 238 bis HO est accordé aux soc
 
 Interface `ConditionsAgrémentPêche238BisHP@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
 
-Un appel examine un navire, sa copropriété et la société agréée. L’appelant apprécie la forme et l’objet exclusif de la société, l’exploitation directe et continue outre-mer, la qualité de l’exploitant et la liquidité de la créance. Il fournit l’âge de l’exploitant à la demande d’agrément, les avantages antérieurs, les montants, l’historique des parts de copropriété, le capital, les augmentations de capital, la forme des actions, les détentions du capital par personne, les rétrocessions, les dates des événements et la qualification de la convention et des engagements. Les intervalles incluent leur début et excluent leur fin. La durée d’accession est exprimée en années ou en mois.
+Un appel examine un navire, sa copropriété et la société agréée. L’appelant apprécie la forme et l’objet exclusif de la société, l’exploitation directe et continue outre-mer, la qualité de l’exploitant et la liquidité de la créance. Il fournit l’âge de l’exploitant à la demande d’agrément, les avantages antérieurs, les montants, l’historique des parts de copropriété, le capital, les augmentations de capital, la forme des actions, les détentions du capital par personne, les rétrocessions, les dates des événements et la qualification de la convention et des engagements. Les intervalles incluent leur début et excluent leur fin. Les durées peuvent être exprimées en jours, en mois ou en années.
 
 La première sortie dit, condition par condition, si les exigences d’agrément et de suivi sont remplies au vu des données fournies. La seconde donne le montant minimal de la rétrocession. Le I est abrogé.
 
@@ -151,10 +151,16 @@ champ d'application ConditionsAgrémentPêche238BisHP:
       # Cohérence des entrées, CGI, article 238 bis HP : un seul intervalle par personne et par date.
       = 1
 
+  # Cohérence des entrées, CGI, article 238 bis HP, II, « Le capital mentionné… » : une augmentation de
+  # capital ne précède pas la constitution.
+  assertion pour tout augmentation parmi augmentations_de_capital on a
+    augmentation.date_de_l_augmentation >= capital_à_la_constitution.date_de_constitution
+
   # TODO juridique : le texte ne dit pas à partir de quand courent les cinq ans de détention de la
   # copropriété ; ils sont comptés à partir de la mise en exploitation, comme la conservation des parts.
   # Un anniversaire inexistant (29 février) est ramené au 28 février.
-  # CGI, article 238 bis HP, II, quatrième et huitième alinéas : période de cinq ans.
+  # CGI, article 238 bis HP, II, « Plus de la moitié des parts… » et « Les sociétés agréées doivent
+  # conserver… » : période de cinq ans.
   définition fin_des_cinq_ans_d_exploitation égal à
     Date.ajout_arrondi_inférieur de dates_des_événements.mise_en_exploitation, 5 an
 
@@ -163,7 +169,7 @@ champ d'application ConditionsAgrémentPêche238BisHP:
       ligne.début < fin_des_cinq_ans_d_exploitation
       et ligne.fin > dates_des_événements.mise_en_exploitation
 
-  # CGI, article 238 bis HP, II, quatrième alinéa : la détention est exigée « pendant cinq ans », sans
+  # CGI, article 238 bis HP, II, « Plus de la moitié des parts… » : détention « pendant cinq ans », sans
   # interruption : un intervalle couvre le premier jour et chacun est relayé jusqu'au terme.
   définition période_de_détention_couverte égal à
     (existe ligne parmi intervalles_des_cinq_ans tel que
@@ -172,26 +178,29 @@ champ d'application ConditionsAgrémentPêche238BisHP:
       ligne.fin >= fin_des_cinq_ans_d_exploitation
       ou (existe suivant parmi intervalles_des_cinq_ans tel que suivant.début = ligne.fin))
 
-  # CGI, article 238 bis HP, II, quatrième alinéa : l'armement agréé est nécessaire quand la part propre
+  # CGI, article 238 bis HP, II, « Plus de la moitié des parts… » : l'armement agréé est nécessaire quand la part propre
   # du bénéficiaire ne dépasse pas la moitié.
   définition accession_avec_armement égal à
     existe ligne parmi intervalles_des_cinq_ans tel que
       # CGI, article 238 bis HP, II : « plus de la moitié ».
       ligne.part_du_bénéficiaire <= 0,5
 
-  # CGI, article 238 bis HP, II, quatrième alinéa : accession à la propriété dans un délai d'au plus dix
+  # CGI, article 238 bis HP, II, « Plus de la moitié des parts… » : accession à la propriété dans un délai d'au plus dix
   # ans, avec une part initiale propre d'au moins un cinquième.
   définition accession_conforme égal à
     # CGI, article 238 bis HP, II : « au moins un cinquième des parts ».
     copropriété_du_navire.part_initiale_du_bénéficiaire >= 0,2
     et (selon copropriété_du_navire.durée_d_accession_prévue sous forme
         # CGI, article 238 bis HP, II : « ne peut excéder dix ans ».
-        -- Présent contenu durée_prévue : durée_prévue <= 10 an
+        -- Présent contenu durée_prévue :
+          (Date.ajout_arrondi_inférieur de dates_des_événements.mise_en_exploitation, durée_prévue)
+          # CGI, article 238 bis HP, II : dix ans.
+          <= (Date.ajout_arrondi_inférieur de dates_des_événements.mise_en_exploitation, 10 an)
         -- Absent : faux)
 
   # TODO juridique : quand plusieurs augmentations portent la date la plus ancienne, chacune est tenue
   # pour la première.
-  # CGI, article 238 bis HP, II, cinquième alinéa : capital de constitution, première augmentation
+  # CGI, article 238 bis HP, II, « Le capital mentionné… » : capital de constitution, première augmentation
   # intervenant dans les trois mois, et augmentations agréées, chacune comptée une fois.
   définition capital_retenu égal à
     capital_à_la_constitution.montant
@@ -208,12 +217,14 @@ champ d'application ConditionsAgrémentPêche238BisHP:
 
   # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime la limite de 25 % et le
   # minimum de 15 %.
-  # CGI, article 238 bis HP, II, dernier alinéa : rétrocession d'au moins 15 % des souscriptions.
+  # CGI, article 238 bis HP, II, « L'avantage en impôt… » : rétrocession d'au moins 15 % des souscriptions.
   définition rétrocession_minimale égal à souscription * 15%
 
   définition conditions_d_agrément_et_de_suivi égal à
     ConditionsAgrémentPêche238BisHPConditions {
-      # CGI, article 238 bis HP, II, premier alinéa : société anonyme à objet exclusif.
+      # TODO juridique : le II vise des navires de pêche neufs et aucune entrée ne décrit l'état du
+      # navire ; l'appelant apprécie l'objet exclusif en l'incluant.
+      # CGI, article 238 bis HP, II, « L'agrément prévu… » : société anonyme à objet exclusif.
       -- forme_et_objet: appréciation_société_anonyme_à_objet_exclusif
       # CGI, article 238 bis HP, II, a : « âgés de moins de cinquante ans » à la demande d'agrément.
       -- âge_inférieur_à_cinquante_ans: âge_à_la_demande < 50
@@ -227,7 +238,7 @@ champ d'application ConditionsAgrémentPêche238BisHP:
            -- Article199UndeciesB : vrai
            -- Article217Undecies : vrai
            -- AutreAide : faux))
-      # CGI, article 238 bis HP, II, troisième alinéa : dans la limite de 25 % du capital libéré, si la
+      # CGI, article 238 bis HP, II, « Par dérogation… » : dans la limite de 25 % du capital libéré, si la
       # créance est liquide.
       -- disponibilités_placées_conformes:
         # CGI, article 238 bis HP, II : rien n'est placé.
@@ -235,7 +246,7 @@ champ d'application ConditionsAgrémentPêche238BisHP:
         ou (appréciation_créance_liquide
             # CGI, article 238 bis HP, II : limite de 25 % du capital social libéré.
             et disponibilités_placées <= capital_libéré * 25%)
-      # CGI, article 238 bis HP, II, quatrième alinéa : plus de la moitié des parts, seul ou avec
+      # CGI, article 238 bis HP, II, « Plus de la moitié des parts… » : plus de la moitié des parts, seul ou avec
       # l'armement agréé dans le cadre d'une accession à la propriété.
       -- détention_de_la_copropriété:
         période_de_détention_couverte
@@ -249,9 +260,9 @@ champ d'application ConditionsAgrémentPêche238BisHP:
               > 0,5)
         et (non accession_avec_armement ou accession_conforme)
       -- souscription_dans_la_limite_du_capital_retenu: souscription <= capital_retenu
-      # CGI, article 238 bis HP, II, sixième alinéa : actions nominatives.
+      # CGI, article 238 bis HP, II, « Les actions souscrites… » : actions nominatives.
       -- actions_nominatives: forme_des_actions_souscrites sous forme Nominative
-      # CGI, article 238 bis HP, II, sixième alinéa : pendant cinq ans à compter du versement effectif,
+      # CGI, article 238 bis HP, II, « Les actions souscrites… » : pendant cinq ans à compter du versement effectif,
       # pas plus de 25 % du capital par personne, directement ou indirectement.
       -- plafond_de_détention_respecté:
         pour tout ligne parmi détentions_du_capital on a
@@ -261,18 +272,23 @@ champ d'application ConditionsAgrémentPêche238BisHP:
                et ligne.fin > dates_des_événements.versement_effectif)
           # CGI, article 238 bis HP, II : plafond de 25 % du capital.
           ou ligne.taux_direct + ligne.taux_indirect <= 0,25
-      # CGI, article 238 bis HP, II, septième alinéa : parts conservées au moins cinq ans à compter de
+      # CGI, article 238 bis HP, II, « Les sociétés agréées doivent conserver… » : au moins cinq ans à compter de
       # la mise en exploitation.
       -- conservation_des_parts:
         non (existe cession parmi dates_des_événements.cessions_des_parts_du_navire tel que
           cession.cédant_est_la_société_agréée
           et cession.date_de_cession < fin_des_cinq_ans_d_exploitation)
-      # CGI, article 238 bis HP, II, huitième alinéa : transfert dans un délai maximal de dix ans.
+      # CGI, article 238 bis HP, II, « Les sociétés anonymes visées… » : délai maximal de dix ans.
       -- convention_de_transfert_conforme:
         appréciation_convention_et_engagements.convention_de_transfert_au_profit_des_bénéficiaires
         # CGI, article 238 bis HP, II : « délai maximal de dix ans ».
-        et appréciation_convention_et_engagements.délai_maximal_de_transfert <= 10 an
-      # CGI, article 238 bis HP, II, neuvième alinéa : exploitation outre-mer jusqu'au terme de dix ans
+        et (Date.ajout_arrondi_inférieur de dates_des_événements.octroi_de_l_agrément,
+              appréciation_convention_et_engagements.délai_maximal_de_transfert)
+          # TODO juridique : le texte ne fixe pas le point de départ du délai ; les durées sont comparées
+          # à compter de l'agrément (de la mise en exploitation pour l'accession), ce qui admet des jours.
+          # CGI, article 238 bis HP, II : dix ans.
+          <= (Date.ajout_arrondi_inférieur de dates_des_événements.octroi_de_l_agrément, 10 an)
+      # CGI, article 238 bis HP, II, « En cas de financement de navire neuf… » : exploitation jusqu'au terme de dix ans
       # à compter de l'agrément, reprise par tout cessionnaire pendant cette période.
       -- engagement_d_exploitation_conforme:
         appréciation_convention_et_engagements.engagement_d_exploitation_outre_mer
@@ -280,11 +296,13 @@ champ d'application ConditionsAgrémentPêche238BisHP:
           # CGI, article 238 bis HP, II : période de dix ans à compter de l'agrément.
           >= (Date.ajout_arrondi_inférieur de dates_des_événements.octroi_de_l_agrément, 10 an)
         et (pour tout cession parmi dates_des_événements.cessions_des_parts_du_navire on a
-              cession.date_de_cession
+              # CGI, article 238 bis HP, II : cession antérieure à la période ouverte par l'agrément.
+              cession.date_de_cession < dates_des_événements.octroi_de_l_agrément
+              ou cession.date_de_cession
                 # CGI, article 238 bis HP, II : cession au cours de la période de dix ans.
                 >= (Date.ajout_arrondi_inférieur de dates_des_événements.octroi_de_l_agrément, 10 an)
               ou cession.engagement_repris_par_le_cessionnaire)
-      # CGI, article 238 bis HP, II, dernier alinéa : diminution de loyer ou du prix de cession.
+      # CGI, article 238 bis HP, II, « L'avantage en impôt… » : diminution de loyer ou du prix de cession.
       -- rétrocession_suffisante:
         (Argent.somme de (transforme chaque r parmi
           (liste de candidate parmi rétrocessions tel que
@@ -330,6 +348,11 @@ déclaration champ d'application TestConditionsAgrémentPêche238BisHP:
   engagement_trop_court champ d'application ConditionsAgrémentPêche238BisHP
   cession_sans_reprise champ d'application ConditionsAgrémentPêche238BisHP
   cession_après_la_période champ d'application ConditionsAgrémentPêche238BisHP
+  seconde_augmentation_non_agréée champ d'application ConditionsAgrémentPêche238BisHP
+  cession_avant_l_agrément champ d'application ConditionsAgrémentPêche238BisHP
+  cession_le_jour_de_l_agrément champ d'application ConditionsAgrémentPêche238BisHP
+  transfert_en_jours champ d'application ConditionsAgrémentPêche238BisHP
+  transfert_en_jours_trop_long champ d'application ConditionsAgrémentPêche238BisHP
   rétrocession_insuffisante champ d'application ConditionsAgrémentPêche238BisHP
   interne copropriété_du_navire_de_référence contenu ConditionsAgrémentPêche238BisHPCopropriété
   interne capital_à_la_constitution_de_référence contenu ConditionsAgrémentPêche238BisHPConstitution
@@ -1530,6 +1553,198 @@ champ d'application TestConditionsAgrémentPêche238BisHP:
   assertion cession_après_la_période.conditions_d_agrément_et_de_suivi.convention_de_transfert_conforme
   assertion cession_après_la_période.conditions_d_agrément_et_de_suivi.engagement_d_exploitation_conforme
   assertion cession_après_la_période.conditions_d_agrément_et_de_suivi.rétrocession_suffisante
+
+  # LEGIARTI000006304015, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux augmentations non agréées dans les trois mois : seule la première compte, capital de 150 000 € pour 170 000 € souscrits.
+  définition seconde_augmentation_non_agréée.date_d_application égal à |2006-01-01|
+  définition seconde_augmentation_non_agréée.appréciation_société_anonyme_à_objet_exclusif égal à vrai
+  définition seconde_augmentation_non_agréée.appréciation_exploitation_dom égal à vrai
+  définition seconde_augmentation_non_agréée.appréciation_exploitant_qualifié égal à vrai
+  définition seconde_augmentation_non_agréée.appréciation_créance_liquide égal à vrai
+  définition seconde_augmentation_non_agréée.âge_à_la_demande égal à 49
+  définition seconde_augmentation_non_agréée.aides_antérieures égal à [AutreAide]
+  définition seconde_augmentation_non_agréée.capital_libéré égal à 100 000 €
+  définition seconde_augmentation_non_agréée.disponibilités_placées égal à 25 000 €
+  définition seconde_augmentation_non_agréée.souscription égal à 170 000 €
+  définition seconde_augmentation_non_agréée.copropriété_du_navire égal à copropriété_du_navire_de_référence
+  définition seconde_augmentation_non_agréée.capital_à_la_constitution égal à capital_à_la_constitution_de_référence
+  définition seconde_augmentation_non_agréée.augmentations_de_capital égal à [ ConditionsAgrémentPêche238BisHPAugmentation { -- date_de_l_augmentation: |2006-04-01| -- montant: 40 000 € -- agréée_après_avis: faux };
+      ConditionsAgrémentPêche238BisHPAugmentation { -- date_de_l_augmentation: |2006-04-10| -- montant: 20 000 € -- agréée_après_avis: faux };
+      ConditionsAgrémentPêche238BisHPAugmentation { -- date_de_l_augmentation: |2006-09-01| -- montant: 10 000 € -- agréée_après_avis: vrai } ]
+  définition seconde_augmentation_non_agréée.forme_des_actions_souscrites égal à Nominative
+  définition seconde_augmentation_non_agréée.détentions_du_capital égal à détentions_du_capital_de_référence
+  définition seconde_augmentation_non_agréée.rétrocessions égal à [ ConditionsAgrémentPêche238BisHPRétrocession { -- montant: 25 500 € -- forme: DiminutionDuLoyer } ]
+  définition seconde_augmentation_non_agréée.dates_des_événements égal à dates_des_événements_de_référence
+  définition seconde_augmentation_non_agréée.appréciation_convention_et_engagements égal à appréciation_convention_et_engagements_de_référence
+  assertion seconde_augmentation_non_agréée.conditions_d_agrément_et_de_suivi.forme_et_objet
+  assertion seconde_augmentation_non_agréée.conditions_d_agrément_et_de_suivi.âge_inférieur_à_cinquante_ans
+  assertion seconde_augmentation_non_agréée.conditions_d_agrément_et_de_suivi.exploitation_outre_mer_par_exploitant_qualifié
+  assertion seconde_augmentation_non_agréée.conditions_d_agrément_et_de_suivi.absence_d_avantages_antérieurs
+  assertion seconde_augmentation_non_agréée.conditions_d_agrément_et_de_suivi.disponibilités_placées_conformes
+  assertion seconde_augmentation_non_agréée.conditions_d_agrément_et_de_suivi.détention_de_la_copropriété
+  assertion non seconde_augmentation_non_agréée.conditions_d_agrément_et_de_suivi.souscription_dans_la_limite_du_capital_retenu
+  assertion seconde_augmentation_non_agréée.conditions_d_agrément_et_de_suivi.actions_nominatives
+  assertion seconde_augmentation_non_agréée.conditions_d_agrément_et_de_suivi.plafond_de_détention_respecté
+  assertion seconde_augmentation_non_agréée.conditions_d_agrément_et_de_suivi.conservation_des_parts
+  assertion seconde_augmentation_non_agréée.conditions_d_agrément_et_de_suivi.convention_de_transfert_conforme
+  assertion seconde_augmentation_non_agréée.conditions_d_agrément_et_de_suivi.engagement_d_exploitation_conforme
+  assertion seconde_augmentation_non_agréée.conditions_d_agrément_et_de_suivi.rétrocession_suffisante
+
+  # LEGIARTI000006304015, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession par un autre cédant la veille de l'agrément, sans reprise : hors de la période.
+  définition cession_avant_l_agrément.date_d_application égal à |2006-01-01|
+  définition cession_avant_l_agrément.appréciation_société_anonyme_à_objet_exclusif égal à vrai
+  définition cession_avant_l_agrément.appréciation_exploitation_dom égal à vrai
+  définition cession_avant_l_agrément.appréciation_exploitant_qualifié égal à vrai
+  définition cession_avant_l_agrément.appréciation_créance_liquide égal à vrai
+  définition cession_avant_l_agrément.âge_à_la_demande égal à 49
+  définition cession_avant_l_agrément.aides_antérieures égal à [AutreAide]
+  définition cession_avant_l_agrément.capital_libéré égal à 100 000 €
+  définition cession_avant_l_agrément.disponibilités_placées égal à 25 000 €
+  définition cession_avant_l_agrément.souscription égal à 130 000 €
+  définition cession_avant_l_agrément.copropriété_du_navire égal à copropriété_du_navire_de_référence
+  définition cession_avant_l_agrément.capital_à_la_constitution égal à capital_à_la_constitution_de_référence
+  définition cession_avant_l_agrément.augmentations_de_capital égal à augmentations_de_capital_de_référence
+  définition cession_avant_l_agrément.forme_des_actions_souscrites égal à Nominative
+  définition cession_avant_l_agrément.détentions_du_capital égal à détentions_du_capital_de_référence
+  définition cession_avant_l_agrément.rétrocessions égal à rétrocessions_de_référence
+  définition cession_avant_l_agrément.dates_des_événements égal à ConditionsAgrémentPêche238BisHPDates {
+      -- versement_effectif: |2006-03-01|
+      -- mise_en_exploitation: |2007-01-01|
+      -- octroi_de_l_agrément: |2006-02-01|
+      -- cessions_des_parts_du_navire: [ ConditionsAgrémentPêche238BisHPCession { -- date_de_cession: |2006-01-31| -- cédant_est_la_société_agréée: faux -- engagement_repris_par_le_cessionnaire: faux } ]
+    }
+  définition cession_avant_l_agrément.appréciation_convention_et_engagements égal à appréciation_convention_et_engagements_de_référence
+  assertion cession_avant_l_agrément.conditions_d_agrément_et_de_suivi.forme_et_objet
+  assertion cession_avant_l_agrément.conditions_d_agrément_et_de_suivi.âge_inférieur_à_cinquante_ans
+  assertion cession_avant_l_agrément.conditions_d_agrément_et_de_suivi.exploitation_outre_mer_par_exploitant_qualifié
+  assertion cession_avant_l_agrément.conditions_d_agrément_et_de_suivi.absence_d_avantages_antérieurs
+  assertion cession_avant_l_agrément.conditions_d_agrément_et_de_suivi.disponibilités_placées_conformes
+  assertion cession_avant_l_agrément.conditions_d_agrément_et_de_suivi.détention_de_la_copropriété
+  assertion cession_avant_l_agrément.conditions_d_agrément_et_de_suivi.souscription_dans_la_limite_du_capital_retenu
+  assertion cession_avant_l_agrément.conditions_d_agrément_et_de_suivi.actions_nominatives
+  assertion cession_avant_l_agrément.conditions_d_agrément_et_de_suivi.plafond_de_détention_respecté
+  assertion cession_avant_l_agrément.conditions_d_agrément_et_de_suivi.conservation_des_parts
+  assertion cession_avant_l_agrément.conditions_d_agrément_et_de_suivi.convention_de_transfert_conforme
+  assertion cession_avant_l_agrément.conditions_d_agrément_et_de_suivi.engagement_d_exploitation_conforme
+  assertion cession_avant_l_agrément.conditions_d_agrément_et_de_suivi.rétrocession_suffisante
+
+  # LEGIARTI000006304015, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession le jour de l'agrément sans reprise.
+  définition cession_le_jour_de_l_agrément.date_d_application égal à |2006-01-01|
+  définition cession_le_jour_de_l_agrément.appréciation_société_anonyme_à_objet_exclusif égal à vrai
+  définition cession_le_jour_de_l_agrément.appréciation_exploitation_dom égal à vrai
+  définition cession_le_jour_de_l_agrément.appréciation_exploitant_qualifié égal à vrai
+  définition cession_le_jour_de_l_agrément.appréciation_créance_liquide égal à vrai
+  définition cession_le_jour_de_l_agrément.âge_à_la_demande égal à 49
+  définition cession_le_jour_de_l_agrément.aides_antérieures égal à [AutreAide]
+  définition cession_le_jour_de_l_agrément.capital_libéré égal à 100 000 €
+  définition cession_le_jour_de_l_agrément.disponibilités_placées égal à 25 000 €
+  définition cession_le_jour_de_l_agrément.souscription égal à 130 000 €
+  définition cession_le_jour_de_l_agrément.copropriété_du_navire égal à copropriété_du_navire_de_référence
+  définition cession_le_jour_de_l_agrément.capital_à_la_constitution égal à capital_à_la_constitution_de_référence
+  définition cession_le_jour_de_l_agrément.augmentations_de_capital égal à augmentations_de_capital_de_référence
+  définition cession_le_jour_de_l_agrément.forme_des_actions_souscrites égal à Nominative
+  définition cession_le_jour_de_l_agrément.détentions_du_capital égal à détentions_du_capital_de_référence
+  définition cession_le_jour_de_l_agrément.rétrocessions égal à rétrocessions_de_référence
+  définition cession_le_jour_de_l_agrément.dates_des_événements égal à ConditionsAgrémentPêche238BisHPDates {
+      -- versement_effectif: |2006-03-01|
+      -- mise_en_exploitation: |2007-01-01|
+      -- octroi_de_l_agrément: |2006-02-01|
+      -- cessions_des_parts_du_navire: [ ConditionsAgrémentPêche238BisHPCession { -- date_de_cession: |2006-02-01| -- cédant_est_la_société_agréée: faux -- engagement_repris_par_le_cessionnaire: faux } ]
+    }
+  définition cession_le_jour_de_l_agrément.appréciation_convention_et_engagements égal à appréciation_convention_et_engagements_de_référence
+  assertion cession_le_jour_de_l_agrément.conditions_d_agrément_et_de_suivi.forme_et_objet
+  assertion cession_le_jour_de_l_agrément.conditions_d_agrément_et_de_suivi.âge_inférieur_à_cinquante_ans
+  assertion cession_le_jour_de_l_agrément.conditions_d_agrément_et_de_suivi.exploitation_outre_mer_par_exploitant_qualifié
+  assertion cession_le_jour_de_l_agrément.conditions_d_agrément_et_de_suivi.absence_d_avantages_antérieurs
+  assertion cession_le_jour_de_l_agrément.conditions_d_agrément_et_de_suivi.disponibilités_placées_conformes
+  assertion cession_le_jour_de_l_agrément.conditions_d_agrément_et_de_suivi.détention_de_la_copropriété
+  assertion cession_le_jour_de_l_agrément.conditions_d_agrément_et_de_suivi.souscription_dans_la_limite_du_capital_retenu
+  assertion cession_le_jour_de_l_agrément.conditions_d_agrément_et_de_suivi.actions_nominatives
+  assertion cession_le_jour_de_l_agrément.conditions_d_agrément_et_de_suivi.plafond_de_détention_respecté
+  assertion cession_le_jour_de_l_agrément.conditions_d_agrément_et_de_suivi.conservation_des_parts
+  assertion cession_le_jour_de_l_agrément.conditions_d_agrément_et_de_suivi.convention_de_transfert_conforme
+  assertion non cession_le_jour_de_l_agrément.conditions_d_agrément_et_de_suivi.engagement_d_exploitation_conforme
+  assertion cession_le_jour_de_l_agrément.conditions_d_agrément_et_de_suivi.rétrocession_suffisante
+
+  # LEGIARTI000006304015, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délai de transfert de 3 652 jours, soit dix ans à compter de l'agrément.
+  définition transfert_en_jours.date_d_application égal à |2006-01-01|
+  définition transfert_en_jours.appréciation_société_anonyme_à_objet_exclusif égal à vrai
+  définition transfert_en_jours.appréciation_exploitation_dom égal à vrai
+  définition transfert_en_jours.appréciation_exploitant_qualifié égal à vrai
+  définition transfert_en_jours.appréciation_créance_liquide égal à vrai
+  définition transfert_en_jours.âge_à_la_demande égal à 49
+  définition transfert_en_jours.aides_antérieures égal à [AutreAide]
+  définition transfert_en_jours.capital_libéré égal à 100 000 €
+  définition transfert_en_jours.disponibilités_placées égal à 25 000 €
+  définition transfert_en_jours.souscription égal à 130 000 €
+  définition transfert_en_jours.copropriété_du_navire égal à copropriété_du_navire_de_référence
+  définition transfert_en_jours.capital_à_la_constitution égal à capital_à_la_constitution_de_référence
+  définition transfert_en_jours.augmentations_de_capital égal à augmentations_de_capital_de_référence
+  définition transfert_en_jours.forme_des_actions_souscrites égal à Nominative
+  définition transfert_en_jours.détentions_du_capital égal à détentions_du_capital_de_référence
+  définition transfert_en_jours.rétrocessions égal à rétrocessions_de_référence
+  définition transfert_en_jours.dates_des_événements égal à dates_des_événements_de_référence
+  définition transfert_en_jours.appréciation_convention_et_engagements égal à ConditionsAgrémentPêche238BisHPEngagements {
+      -- convention_de_transfert_au_profit_des_bénéficiaires: vrai
+      -- délai_maximal_de_transfert: 3652 jour
+      -- engagement_d_exploitation_outre_mer: vrai
+      -- terme_de_l_engagement: |2016-02-01|
+    }
+  assertion transfert_en_jours.conditions_d_agrément_et_de_suivi.forme_et_objet
+  assertion transfert_en_jours.conditions_d_agrément_et_de_suivi.âge_inférieur_à_cinquante_ans
+  assertion transfert_en_jours.conditions_d_agrément_et_de_suivi.exploitation_outre_mer_par_exploitant_qualifié
+  assertion transfert_en_jours.conditions_d_agrément_et_de_suivi.absence_d_avantages_antérieurs
+  assertion transfert_en_jours.conditions_d_agrément_et_de_suivi.disponibilités_placées_conformes
+  assertion transfert_en_jours.conditions_d_agrément_et_de_suivi.détention_de_la_copropriété
+  assertion transfert_en_jours.conditions_d_agrément_et_de_suivi.souscription_dans_la_limite_du_capital_retenu
+  assertion transfert_en_jours.conditions_d_agrément_et_de_suivi.actions_nominatives
+  assertion transfert_en_jours.conditions_d_agrément_et_de_suivi.plafond_de_détention_respecté
+  assertion transfert_en_jours.conditions_d_agrément_et_de_suivi.conservation_des_parts
+  assertion transfert_en_jours.conditions_d_agrément_et_de_suivi.convention_de_transfert_conforme
+  assertion transfert_en_jours.conditions_d_agrément_et_de_suivi.engagement_d_exploitation_conforme
+  assertion transfert_en_jours.conditions_d_agrément_et_de_suivi.rétrocession_suffisante
+
+  # LEGIARTI000006304015, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délai de transfert de 3 653 jours.
+  définition transfert_en_jours_trop_long.date_d_application égal à |2006-01-01|
+  définition transfert_en_jours_trop_long.appréciation_société_anonyme_à_objet_exclusif égal à vrai
+  définition transfert_en_jours_trop_long.appréciation_exploitation_dom égal à vrai
+  définition transfert_en_jours_trop_long.appréciation_exploitant_qualifié égal à vrai
+  définition transfert_en_jours_trop_long.appréciation_créance_liquide égal à vrai
+  définition transfert_en_jours_trop_long.âge_à_la_demande égal à 49
+  définition transfert_en_jours_trop_long.aides_antérieures égal à [AutreAide]
+  définition transfert_en_jours_trop_long.capital_libéré égal à 100 000 €
+  définition transfert_en_jours_trop_long.disponibilités_placées égal à 25 000 €
+  définition transfert_en_jours_trop_long.souscription égal à 130 000 €
+  définition transfert_en_jours_trop_long.copropriété_du_navire égal à copropriété_du_navire_de_référence
+  définition transfert_en_jours_trop_long.capital_à_la_constitution égal à capital_à_la_constitution_de_référence
+  définition transfert_en_jours_trop_long.augmentations_de_capital égal à augmentations_de_capital_de_référence
+  définition transfert_en_jours_trop_long.forme_des_actions_souscrites égal à Nominative
+  définition transfert_en_jours_trop_long.détentions_du_capital égal à détentions_du_capital_de_référence
+  définition transfert_en_jours_trop_long.rétrocessions égal à rétrocessions_de_référence
+  définition transfert_en_jours_trop_long.dates_des_événements égal à dates_des_événements_de_référence
+  définition transfert_en_jours_trop_long.appréciation_convention_et_engagements égal à ConditionsAgrémentPêche238BisHPEngagements {
+      -- convention_de_transfert_au_profit_des_bénéficiaires: vrai
+      -- délai_maximal_de_transfert: 3653 jour
+      -- engagement_d_exploitation_outre_mer: vrai
+      -- terme_de_l_engagement: |2016-02-01|
+    }
+  assertion transfert_en_jours_trop_long.conditions_d_agrément_et_de_suivi.forme_et_objet
+  assertion transfert_en_jours_trop_long.conditions_d_agrément_et_de_suivi.âge_inférieur_à_cinquante_ans
+  assertion transfert_en_jours_trop_long.conditions_d_agrément_et_de_suivi.exploitation_outre_mer_par_exploitant_qualifié
+  assertion transfert_en_jours_trop_long.conditions_d_agrément_et_de_suivi.absence_d_avantages_antérieurs
+  assertion transfert_en_jours_trop_long.conditions_d_agrément_et_de_suivi.disponibilités_placées_conformes
+  assertion transfert_en_jours_trop_long.conditions_d_agrément_et_de_suivi.détention_de_la_copropriété
+  assertion transfert_en_jours_trop_long.conditions_d_agrément_et_de_suivi.souscription_dans_la_limite_du_capital_retenu
+  assertion transfert_en_jours_trop_long.conditions_d_agrément_et_de_suivi.actions_nominatives
+  assertion transfert_en_jours_trop_long.conditions_d_agrément_et_de_suivi.plafond_de_détention_respecté
+  assertion transfert_en_jours_trop_long.conditions_d_agrément_et_de_suivi.conservation_des_parts
+  assertion non transfert_en_jours_trop_long.conditions_d_agrément_et_de_suivi.convention_de_transfert_conforme
+  assertion transfert_en_jours_trop_long.conditions_d_agrément_et_de_suivi.engagement_d_exploitation_conforme
+  assertion transfert_en_jours_trop_long.conditions_d_agrément_et_de_suivi.rétrocession_suffisante
 
   # LEGIARTI000006304015, date de début de la version : le cas s'applique dès le premier jour.
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 19 499,99 € rétrocédés, plus 5 000 € sous une autre forme.
