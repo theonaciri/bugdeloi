@@ -1,0 +1,87 @@
+#### Article 767|LEGIARTI000006305391
+
+Lorsque les héritiers ou légataires universels sont grevés de legs particuliers de sommes d'argent non existantes dans la succession et qu'ils ont acquitté le droit sur l'intégralité des biens de cette même succession, le même droit n'est pas dû pour ces legs ; conséquemment, les droits déjà payés par les légataires particuliers doivent s'imputer sur ceux dus par les héritiers ou légataires universels.
+
+Interface `ImputationLegsSommes767@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant apprécie si l’héritier ou légataire universel est grevé du legs particulier, indique si la somme léguée existe dans la succession et si le droit a été acquitté sur l’intégralité des biens, et fournit les droits déjà payés par les légataires particuliers sur ces legs. Les sorties disent si le même droit n’est pas dû et donnent le montant à imputer. Un solde créditeur n’est pas traité.
+
+```catala
+déclaration champ d'application ImputationLegsSommes767:
+  entrée date_d_application contenu date
+  entrée appréciation_héritier_ou_légataire_universel_grevé_du_legs contenu booléen
+  entrée somme_d_argent_existante_dans_la_succession contenu booléen
+  entrée droit_acquitté_sur_l_intégralité_de_la_succession contenu booléen
+  entrée droits_déjà_payés_par_les_légataires_particuliers_sur_les_legs_visés contenu argent
+  résultat même_droit_non_dû_sur_les_legs contenu booléen
+  résultat droits_particuliers_à_imputer contenu optionnel de argent
+
+champ d'application ImputationLegsSommes767:
+  # LEGIARTI000006305391, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 767 : des droits payés ne sont pas négatifs.
+  assertion droits_déjà_payés_par_les_légataires_particuliers_sur_les_legs_visés >= 0 €
+
+  # CGI, article 767 : legs de sommes non existantes dans la succession et droit acquitté sur l'intégralité : le
+  # même droit n'est pas dû pour ces legs.
+  définition même_droit_non_dû_sur_les_legs égal à
+    appréciation_héritier_ou_légataire_universel_grevé_du_legs
+    et non somme_d_argent_existante_dans_la_succession
+    et droit_acquitté_sur_l_intégralité_de_la_succession
+
+  # CGI, article 767 : les droits déjà payés par les légataires particuliers s'imputent.
+  définition droits_particuliers_à_imputer égal à
+    si même_droit_non_dû_sur_les_legs alors Présent contenu droits_déjà_payés_par_les_légataires_particuliers_sur_les_legs_visés
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestImputationLegsSommes767:
+  imputation champ d'application ImputationLegsSommes767
+  non_grevé champ d'application ImputationLegsSommes767
+  somme_existante champ d'application ImputationLegsSommes767
+  droit_non_acquitté champ d'application ImputationLegsSommes767
+
+champ d'application TestImputationLegsSommes767:
+  # LEGIARTI000006305391, date de début de la version : le cas s'applique dès le premier jour.
+  définition imputation.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; somme absente de la succession, droit acquitté : 4 000 € à imputer.
+  définition imputation.appréciation_héritier_ou_légataire_universel_grevé_du_legs égal à vrai
+  définition imputation.somme_d_argent_existante_dans_la_succession égal à faux
+  définition imputation.droit_acquitté_sur_l_intégralité_de_la_succession égal à vrai
+  définition imputation.droits_déjà_payés_par_les_légataires_particuliers_sur_les_legs_visés égal à 4 000 €
+  assertion imputation.même_droit_non_dû_sur_les_legs
+  assertion imputation.droits_particuliers_à_imputer = Présent contenu 4 000 €
+  # LEGIARTI000006305391, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_grevé.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; héritier non grevé du legs.
+  définition non_grevé.appréciation_héritier_ou_légataire_universel_grevé_du_legs égal à faux
+  définition non_grevé.somme_d_argent_existante_dans_la_succession égal à faux
+  définition non_grevé.droit_acquitté_sur_l_intégralité_de_la_succession égal à vrai
+  définition non_grevé.droits_déjà_payés_par_les_légataires_particuliers_sur_les_legs_visés égal à 4 000 €
+  assertion non non_grevé.même_droit_non_dû_sur_les_legs
+  assertion (selon non_grevé.droits_particuliers_à_imputer sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305391, date de début de la version : le cas s'applique dès le premier jour.
+  définition somme_existante.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; somme existant dans la succession.
+  définition somme_existante.appréciation_héritier_ou_légataire_universel_grevé_du_legs égal à vrai
+  définition somme_existante.somme_d_argent_existante_dans_la_succession égal à vrai
+  définition somme_existante.droit_acquitté_sur_l_intégralité_de_la_succession égal à vrai
+  définition somme_existante.droits_déjà_payés_par_les_légataires_particuliers_sur_les_legs_visés égal à 4 000 €
+  assertion non somme_existante.même_droit_non_dû_sur_les_legs
+  assertion (selon somme_existante.droits_particuliers_à_imputer sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305391, date de début de la version : le cas s'applique dès le premier jour.
+  définition droit_non_acquitté.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droit non acquitté sur l'intégralité.
+  définition droit_non_acquitté.appréciation_héritier_ou_légataire_universel_grevé_du_legs égal à vrai
+  définition droit_non_acquitté.somme_d_argent_existante_dans_la_succession égal à faux
+  définition droit_non_acquitté.droit_acquitté_sur_l_intégralité_de_la_succession égal à faux
+  définition droit_non_acquitté.droits_déjà_payés_par_les_légataires_particuliers_sur_les_legs_visés égal à 4 000 €
+  assertion non droit_non_acquitté.même_droit_non_dû_sur_les_legs
+  assertion (selon droit_non_acquitté.droits_particuliers_à_imputer sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

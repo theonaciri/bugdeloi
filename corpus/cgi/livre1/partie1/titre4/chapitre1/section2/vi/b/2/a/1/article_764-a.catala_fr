@@ -1,0 +1,307 @@
+#### Article 764 A|LEGIARTI000006305384
+
+En cas de décès : a. - du gérant d'une société à responsabilité limitée ou d'une société en commandite par actions non cotée, b. - de l'un des associés en nom d'une société de personnes, c. - de l'une des personnes qui assument la direction générale d'une société par actions non cotée, d. - de l'exploitant d'un fonds de commerce ou d'une clientèle, e. - du titulaire d'un office public ou ministériel, il est tenu compte, pour la liquidation des droits de mutation par décès dus par ses héritiers, légataires ou donataires, de la dépréciation éventuelle résultant dudit décès et affectant la valeur des titres non cotés ou des actifs incorporels ainsi transmis.
+
+Interface `DepreciationDeces764A@v1`. Version applicable à compter du 2005-01-01, sans date de fin connue.
+
+L’appelant qualifie la fonction du défunt, la forme de la société concernée et, quand c’est utile, sa cotation, indique si la transmission par décès bénéficie à un héritier, légataire ou donataire et fournit les éléments transmis avec leur valeur et la dépréciation qu’il impute au décès. La sortie liste, pour les titres non cotés et actifs incorporels, la dépréciation à prendre en compte. Son chiffrage et la liquidation ne sont pas traduits.
+
+```catala
+déclaration énumération DepreciationDeces764AFonction:
+  -- Gérant
+  -- AssociéEnNom
+  -- DirectionGénérale
+  -- ExploitantDUnFondsOuDUneClientèle
+  -- TitulaireDUnOfficePublicOuMinistériel
+  -- AutreFonction764A
+
+déclaration énumération DepreciationDeces764AForme:
+  -- SARL
+  -- SociétéEnCommanditeParActions
+  -- AutreSociétéParActions
+  -- SociétéDePersonnes
+  -- AutreForme
+  -- SansObjet
+
+déclaration énumération DepreciationDeces764ANature:
+  -- TitreNonCoté
+  -- ActifIncorporel
+  -- AutreBien764A
+
+déclaration structure DepreciationDeces764AÉlément:
+  donnée identifiant contenu entier
+  donnée nature contenu DepreciationDeces764ANature
+  donnée valeur_avant_dépréciation contenu argent
+  donnée appréciation_dépréciation_imputable_au_décès contenu argent
+
+déclaration structure DepreciationDeces764ADépréciation:
+  donnée identifiant contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application DepreciationDeces764A:
+  entrée date_d_application contenu date
+  entrée fonction_du_défunt contenu DepreciationDeces764AFonction
+  entrée forme_de_la_société_concernée contenu DepreciationDeces764AForme
+  entrée société_concernée_cotée contenu optionnel de booléen
+  entrée transmission_par_décès_à_héritier_légataire_ou_donataire contenu booléen
+  entrée éléments_transmis contenu liste de DepreciationDeces764AÉlément
+  interne société_non_cotée contenu booléen
+  interne fonction_visée contenu booléen
+  résultat dépréciations_à_prendre_en_compte contenu liste de DepreciationDeces764ADépréciation
+
+champ d'application DepreciationDeces764A:
+  # LEGIARTI000006305384, début de validité de la version.
+  assertion date_d_application >= |2005-01-01|
+  # Cohérence des entrées, CGI, article 764 A : identifiants uniques.
+  assertion pour tout a parmi éléments_transmis on a
+    (nombre de (liste de b parmi éléments_transmis tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 764 A : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 764 A : la dépréciation est comprise entre zéro et la valeur.
+  assertion pour tout e parmi éléments_transmis on a
+    e.appréciation_dépréciation_imputable_au_décès >= 0 €
+    et e.appréciation_dépréciation_imputable_au_décès <= e.valeur_avant_dépréciation
+
+  # TODO juridique : une cotation non renseignée ne permet pas de tenir la société pour non cotée.
+  définition société_non_cotée égal à
+    selon société_concernée_cotée sous forme
+    -- Présent contenu cotée : non cotée
+    -- Absent : faux
+
+  # TODO juridique : « non cotée » est exigé pour la commandite par actions ; il n'est pas exigé pour la
+  # société à responsabilité limitée, dont les parts ne sont pas cotées.
+  # CGI, article 764 A, a à e : gérant, associé en nom, direction générale, exploitant, titulaire d'office.
+  définition fonction_visée égal à
+    selon fonction_du_défunt sous forme
+    -- Gérant :
+      (selon forme_de_la_société_concernée sous forme
+       -- SARL : vrai
+       -- SociétéEnCommanditeParActions : société_non_cotée
+       -- AutreSociétéParActions : faux
+       -- SociétéDePersonnes : faux
+       -- AutreForme : faux
+       -- SansObjet : faux)
+    -- AssociéEnNom : forme_de_la_société_concernée sous forme SociétéDePersonnes
+    -- DirectionGénérale :
+      société_non_cotée
+      et ((forme_de_la_société_concernée sous forme AutreSociétéParActions)
+          ou (forme_de_la_société_concernée sous forme SociétéEnCommanditeParActions))
+    -- ExploitantDUnFondsOuDUneClientèle : vrai
+    -- TitulaireDUnOfficePublicOuMinistériel : vrai
+    -- AutreFonction764A : faux
+
+  # CGI, article 764 A, dernière partie : dépréciation résultant du décès des titres non cotés ou actifs
+  # incorporels transmis.
+  définition dépréciations_à_prendre_en_compte égal à
+    si non (fonction_visée et transmission_par_décès_à_héritier_légataire_ou_donataire) alors []
+    sinon
+      transforme chaque retenu parmi
+        (liste de élément parmi éléments_transmis tel que
+          (selon élément.nature sous forme
+           -- TitreNonCoté : vrai
+           -- ActifIncorporel : vrai
+           -- AutreBien764A : faux))
+      en DepreciationDeces764ADépréciation {
+        -- identifiant: retenu.identifiant
+        -- montant: retenu.appréciation_dépréciation_imputable_au_décès
+      }
+
+#[test]
+déclaration champ d'application TestDepreciationDeces764A:
+  gérant_sans_objet champ d'application DepreciationDeces764A
+  gérant_société_de_personnes champ d'application DepreciationDeces764A
+  gérant_société_par_actions champ d'application DepreciationDeces764A
+  gérant_sarl champ d'application DepreciationDeces764A
+  gérant_commandite champ d'application DepreciationDeces764A
+  commandite_cotée champ d'application DepreciationDeces764A
+  commandite_cotation_inconnue champ d'application DepreciationDeces764A
+  gérant_autre_forme champ d'application DepreciationDeces764A
+  associé champ d'application DepreciationDeces764A
+  associé_hors_forme champ d'application DepreciationDeces764A
+  direction champ d'application DepreciationDeces764A
+  direction_commandite champ d'application DepreciationDeces764A
+  direction_cotée champ d'application DepreciationDeces764A
+  direction_sarl champ d'application DepreciationDeces764A
+  exploitant champ d'application DepreciationDeces764A
+  office champ d'application DepreciationDeces764A
+  autre_fonction champ d'application DepreciationDeces764A
+  autre_transmission champ d'application DepreciationDeces764A
+
+champ d'application TestDepreciationDeces764A:
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition gérant_sarl.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; gérant de SARL.
+  définition gérant_sarl.fonction_du_défunt égal à Gérant
+  définition gérant_sarl.forme_de_la_société_concernée égal à SARL
+  définition gérant_sarl.société_concernée_cotée égal à Absent
+  définition gérant_sarl.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition gérant_sarl.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de gérant_sarl.dépréciations_à_prendre_en_compte = 2
+  assertion existe x parmi gérant_sarl.dépréciations_à_prendre_en_compte tel que x.identifiant = 1 et x.montant = 20 000 €
+  assertion existe x parmi gérant_sarl.dépréciations_à_prendre_en_compte tel que x.identifiant = 2 et x.montant = 5 000 €
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition gérant_commandite.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; gérant d'une commandite par actions non cotée.
+  définition gérant_commandite.fonction_du_défunt égal à Gérant
+  définition gérant_commandite.forme_de_la_société_concernée égal à SociétéEnCommanditeParActions
+  définition gérant_commandite.société_concernée_cotée égal à Présent contenu faux
+  définition gérant_commandite.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition gérant_commandite.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de gérant_commandite.dépréciations_à_prendre_en_compte = 2
+  assertion existe x parmi gérant_commandite.dépréciations_à_prendre_en_compte tel que x.identifiant = 1 et x.montant = 20 000 €
+  assertion existe x parmi gérant_commandite.dépréciations_à_prendre_en_compte tel que x.identifiant = 2 et x.montant = 5 000 €
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition commandite_cotée.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; commandite par actions cotée.
+  définition commandite_cotée.fonction_du_défunt égal à Gérant
+  définition commandite_cotée.forme_de_la_société_concernée égal à SociétéEnCommanditeParActions
+  définition commandite_cotée.société_concernée_cotée égal à Présent contenu vrai
+  définition commandite_cotée.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition commandite_cotée.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de commandite_cotée.dépréciations_à_prendre_en_compte = 0
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition commandite_cotation_inconnue.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cotation non renseignée.
+  définition commandite_cotation_inconnue.fonction_du_défunt égal à Gérant
+  définition commandite_cotation_inconnue.forme_de_la_société_concernée égal à SociétéEnCommanditeParActions
+  définition commandite_cotation_inconnue.société_concernée_cotée égal à Absent
+  définition commandite_cotation_inconnue.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition commandite_cotation_inconnue.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de commandite_cotation_inconnue.dépréciations_à_prendre_en_compte = 0
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition gérant_autre_forme.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; gérant d'une autre société.
+  définition gérant_autre_forme.fonction_du_défunt égal à Gérant
+  définition gérant_autre_forme.forme_de_la_société_concernée égal à AutreForme
+  définition gérant_autre_forme.société_concernée_cotée égal à Présent contenu faux
+  définition gérant_autre_forme.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition gérant_autre_forme.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de gérant_autre_forme.dépréciations_à_prendre_en_compte = 0
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition associé.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; associé en nom d'une société de personnes.
+  définition associé.fonction_du_défunt égal à AssociéEnNom
+  définition associé.forme_de_la_société_concernée égal à SociétéDePersonnes
+  définition associé.société_concernée_cotée égal à Absent
+  définition associé.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition associé.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de associé.dépréciations_à_prendre_en_compte = 2
+  assertion existe x parmi associé.dépréciations_à_prendre_en_compte tel que x.identifiant = 1 et x.montant = 20 000 €
+  assertion existe x parmi associé.dépréciations_à_prendre_en_compte tel que x.identifiant = 2 et x.montant = 5 000 €
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition associé_hors_forme.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; associé d'une autre forme.
+  définition associé_hors_forme.fonction_du_défunt égal à AssociéEnNom
+  définition associé_hors_forme.forme_de_la_société_concernée égal à AutreForme
+  définition associé_hors_forme.société_concernée_cotée égal à Absent
+  définition associé_hors_forme.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition associé_hors_forme.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de associé_hors_forme.dépréciations_à_prendre_en_compte = 0
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition direction.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; direction générale d'une société par actions non cotée.
+  définition direction.fonction_du_défunt égal à DirectionGénérale
+  définition direction.forme_de_la_société_concernée égal à AutreSociétéParActions
+  définition direction.société_concernée_cotée égal à Présent contenu faux
+  définition direction.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition direction.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de direction.dépréciations_à_prendre_en_compte = 2
+  assertion existe x parmi direction.dépréciations_à_prendre_en_compte tel que x.identifiant = 1 et x.montant = 20 000 €
+  assertion existe x parmi direction.dépréciations_à_prendre_en_compte tel que x.identifiant = 2 et x.montant = 5 000 €
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition direction_commandite.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; direction générale d'une commandite par actions non cotée.
+  définition direction_commandite.fonction_du_défunt égal à DirectionGénérale
+  définition direction_commandite.forme_de_la_société_concernée égal à SociétéEnCommanditeParActions
+  définition direction_commandite.société_concernée_cotée égal à Présent contenu faux
+  définition direction_commandite.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition direction_commandite.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de direction_commandite.dépréciations_à_prendre_en_compte = 2
+  assertion existe x parmi direction_commandite.dépréciations_à_prendre_en_compte tel que x.identifiant = 1 et x.montant = 20 000 €
+  assertion existe x parmi direction_commandite.dépréciations_à_prendre_en_compte tel que x.identifiant = 2 et x.montant = 5 000 €
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition direction_cotée.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société par actions cotée.
+  définition direction_cotée.fonction_du_défunt égal à DirectionGénérale
+  définition direction_cotée.forme_de_la_société_concernée égal à AutreSociétéParActions
+  définition direction_cotée.société_concernée_cotée égal à Présent contenu vrai
+  définition direction_cotée.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition direction_cotée.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de direction_cotée.dépréciations_à_prendre_en_compte = 0
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition direction_sarl.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; direction d'une SARL.
+  définition direction_sarl.fonction_du_défunt égal à DirectionGénérale
+  définition direction_sarl.forme_de_la_société_concernée égal à SARL
+  définition direction_sarl.société_concernée_cotée égal à Présent contenu faux
+  définition direction_sarl.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition direction_sarl.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de direction_sarl.dépréciations_à_prendre_en_compte = 0
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition exploitant.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exploitant d'un fonds ou d'une clientèle.
+  définition exploitant.fonction_du_défunt égal à ExploitantDUnFondsOuDUneClientèle
+  définition exploitant.forme_de_la_société_concernée égal à SansObjet
+  définition exploitant.société_concernée_cotée égal à Absent
+  définition exploitant.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition exploitant.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de exploitant.dépréciations_à_prendre_en_compte = 2
+  assertion existe x parmi exploitant.dépréciations_à_prendre_en_compte tel que x.identifiant = 1 et x.montant = 20 000 €
+  assertion existe x parmi exploitant.dépréciations_à_prendre_en_compte tel que x.identifiant = 2 et x.montant = 5 000 €
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition office.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titulaire d'un office.
+  définition office.fonction_du_défunt égal à TitulaireDUnOfficePublicOuMinistériel
+  définition office.forme_de_la_société_concernée égal à SansObjet
+  définition office.société_concernée_cotée égal à Absent
+  définition office.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition office.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de office.dépréciations_à_prendre_en_compte = 2
+  assertion existe x parmi office.dépréciations_à_prendre_en_compte tel que x.identifiant = 1 et x.montant = 20 000 €
+  assertion existe x parmi office.dépréciations_à_prendre_en_compte tel que x.identifiant = 2 et x.montant = 5 000 €
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_fonction.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre fonction.
+  définition autre_fonction.fonction_du_défunt égal à AutreFonction764A
+  définition autre_fonction.forme_de_la_société_concernée égal à SARL
+  définition autre_fonction.société_concernée_cotée égal à Absent
+  définition autre_fonction.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition autre_fonction.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de autre_fonction.dépréciations_à_prendre_en_compte = 0
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_transmission.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission qui n'est pas visée.
+  définition autre_transmission.fonction_du_défunt égal à Gérant
+  définition autre_transmission.forme_de_la_société_concernée égal à SARL
+  définition autre_transmission.société_concernée_cotée égal à Absent
+  définition autre_transmission.transmission_par_décès_à_héritier_légataire_ou_donataire égal à faux
+  définition autre_transmission.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de autre_transmission.dépréciations_à_prendre_en_compte = 0
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; gérant avec la forme AutreSociétéParActions, société non cotée : écarté.
+  définition gérant_société_par_actions.date_d_application égal à |2005-01-01|
+  définition gérant_société_par_actions.fonction_du_défunt égal à Gérant
+  définition gérant_société_par_actions.forme_de_la_société_concernée égal à AutreSociétéParActions
+  définition gérant_société_par_actions.société_concernée_cotée égal à Présent contenu faux
+  définition gérant_société_par_actions.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition gérant_société_par_actions.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de gérant_société_par_actions.dépréciations_à_prendre_en_compte = 0
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; gérant avec la forme SociétéDePersonnes, société non cotée : écarté.
+  définition gérant_société_de_personnes.date_d_application égal à |2005-01-01|
+  définition gérant_société_de_personnes.fonction_du_défunt égal à Gérant
+  définition gérant_société_de_personnes.forme_de_la_société_concernée égal à SociétéDePersonnes
+  définition gérant_société_de_personnes.société_concernée_cotée égal à Présent contenu faux
+  définition gérant_société_de_personnes.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition gérant_société_de_personnes.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de gérant_société_de_personnes.dépréciations_à_prendre_en_compte = 0
+  # LEGIARTI000006305384, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; gérant avec la forme SansObjet, société non cotée : écarté.
+  définition gérant_sans_objet.date_d_application égal à |2005-01-01|
+  définition gérant_sans_objet.fonction_du_défunt égal à Gérant
+  définition gérant_sans_objet.forme_de_la_société_concernée égal à SansObjet
+  définition gérant_sans_objet.société_concernée_cotée égal à Présent contenu faux
+  définition gérant_sans_objet.transmission_par_décès_à_héritier_légataire_ou_donataire égal à vrai
+  définition gérant_sans_objet.éléments_transmis égal à [DepreciationDeces764AÉlément { -- identifiant: 1 -- nature: TitreNonCoté -- valeur_avant_dépréciation: 100 000 € -- appréciation_dépréciation_imputable_au_décès: 20 000 € }; DepreciationDeces764AÉlément { -- identifiant: 2 -- nature: ActifIncorporel -- valeur_avant_dépréciation: 50 000 € -- appréciation_dépréciation_imputable_au_décès: 5 000 € }; DepreciationDeces764AÉlément { -- identifiant: 3 -- nature: AutreBien764A -- valeur_avant_dépréciation: 10 000 € -- appréciation_dépréciation_imputable_au_décès: 1 000 € }]
+  assertion nombre de gérant_sans_objet.dépréciations_à_prendre_en_compte = 0
+```

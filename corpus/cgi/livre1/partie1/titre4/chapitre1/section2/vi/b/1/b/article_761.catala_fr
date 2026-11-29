@@ -1,0 +1,243 @@
+#### Article 761|LEGIARTI000006305376
+
+Pour la liquidation des droits de mutations à titre gratuit, les immeubles, quelle que soit leur nature, sont estimés d'après leur valeur vénale réelle à la date de la transmission, d'après la déclaration détaillée et estimative des parties, sans distraction des charges, sauf, en ce qui concerne celles-ci, ce qui est dit aux articles 767 et suivants. Pour les immeubles dont le propriétaire a l'usage à la date de la transmission, la valeur vénale réelle mentionnée au premier alinéa est réputée égale à la valeur libre de toute occupation. Néanmoins, si, dans les deux années qui ont précédé ou suivi, soit l'acte de donation, soit le point de départ des délais pour souscrire la déclaration de succession, les immeubles transmis ont fait l'objet d'une adjudication, soit par autorité de justice, soit volontaire, avec admission des étrangers, les droits exigibles ne peuvent être calculés sur une somme inférieure au prix de l'adjudication, en y ajoutant toutes les charges en capital, à moins qu'il ne soit justifié que la consistance des immeubles a subi, dans l'intervalle, des transformations susceptibles d'en modifier la valeur.
+
+Interface `ValeurVenaleImmeubles761@v1`. Version applicable à compter du 1999-03-31, sans date de fin connue.
+
+L’appelant fournit la valeur vénale réelle déclarée à la date de transmission et la valeur libre de toute occupation, indique si le propriétaire a l’usage du bien, désigne l’événement de référence (acte de donation ou point de départ du délai de déclaration de succession) et sa date, l’éventuelle adjudication et la justification d’une transformation survenue dans l’intervalle. Les sorties donnent la valeur retenue avant déduction des charges et le minimum d’adjudication applicable, qu’il relève ou non cette valeur. L’estimation, la déduction des charges (articles 767 et suivants), la qualification de la transformation et le concours de plusieurs adjudications ne sont pas traduits.
+
+```catala
+déclaration énumération ValeurVenaleImmeubles761NatureÉvénement:
+  -- ActeDeDonation
+  -- PointDeDépartDuDélaiDeDéclaration
+
+déclaration structure ValeurVenaleImmeubles761Événement:
+  donnée nature contenu ValeurVenaleImmeubles761NatureÉvénement
+  donnée date_de_l_événement contenu date
+
+déclaration énumération ValeurVenaleImmeubles761Type:
+  -- Judiciaire
+  -- Volontaire
+
+déclaration structure ValeurVenaleImmeubles761Adjudication:
+  donnée date_d_adjudication contenu date
+  donnée prix contenu argent
+  donnée charges_en_capital contenu argent
+  donnée type_d_adjudication contenu ValeurVenaleImmeubles761Type
+  donnée admission_des_tiers contenu booléen
+
+déclaration champ d'application ValeurVenaleImmeubles761:
+  entrée date_d_application contenu date
+  entrée appréciation_valeur_vénale_à_transmission contenu argent
+  entrée appréciation_valeur_libre contenu argent
+  entrée propriétaire_a_l_usage_à_transmission contenu booléen
+  entrée événement_de_référence contenu ValeurVenaleImmeubles761Événement
+  entrée adjudication contenu optionnel de ValeurVenaleImmeubles761Adjudication
+  entrée appréciation_transformation_justifiée_modifiant_valeur contenu booléen
+  interne valeur_avant_plancher contenu argent
+  résultat valeur_immobilière_retenue_avant_déduction_des_charges contenu argent
+  résultat minimum_d_adjudication_appliqué contenu optionnel de argent
+
+champ d'application ValeurVenaleImmeubles761:
+  # LEGIARTI000006305376, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+  # Cohérence des entrées, CGI, article 761 : valeurs non négatives.
+  assertion appréciation_valeur_vénale_à_transmission >= 0 € et appréciation_valeur_libre >= 0 €
+  assertion (selon adjudication sous forme
+    # Cohérence des entrées, CGI, article 761 : prix et charges au moins égaux à zéro.
+    -- Présent contenu a : a.prix >= 0 € et a.charges_en_capital >= 0 €
+    -- Absent : vrai)
+
+  # CGI, article 761, premier et deuxième alinéas : valeur vénale réelle, libre d'occupation si le propriétaire
+  # a l'usage du bien.
+  définition valeur_avant_plancher égal à
+    si propriétaire_a_l_usage_à_transmission alors appréciation_valeur_libre
+    sinon appréciation_valeur_vénale_à_transmission
+
+  # TODO juridique : « avec admission des étrangers » est lu comme une condition des seules adjudications
+  # volontaires ; les bornes des deux années sont incluses et une date absente du mois d'arrivée est ramenée à
+  # sa fin.
+  # CGI, article 761, troisième alinéa : minimum du prix augmenté des charges en capital, sauf transformation
+  # justifiée.
+  définition minimum_d_adjudication_appliqué égal à
+    selon adjudication sous forme
+    -- Présent contenu a :
+      (si (selon a.type_d_adjudication sous forme
+            -- Judiciaire : vrai
+            -- Volontaire : a.admission_des_tiers)
+          # CGI, article 761 : « dans les deux années qui ont précédé ou suivi ».
+          et a.date_d_adjudication
+            >= (Date.soustraction_arrondi_inférieur de événement_de_référence.date_de_l_événement, 2 an)
+          # CGI, article 761 : « dans les deux années qui ont précédé ou suivi ».
+          et a.date_d_adjudication
+            <= (Date.ajout_arrondi_inférieur de événement_de_référence.date_de_l_événement, 2 an)
+          et non appréciation_transformation_justifiée_modifiant_valeur
+       alors Présent contenu (a.prix + a.charges_en_capital)
+       sinon Absent)
+    -- Absent : Absent
+
+  définition valeur_immobilière_retenue_avant_déduction_des_charges égal à
+    selon minimum_d_adjudication_appliqué sous forme
+    -- Présent contenu minimum_applicable : Argent.max de valeur_avant_plancher, minimum_applicable
+    -- Absent : valeur_avant_plancher
+
+#[test]
+déclaration champ d'application TestValeurVenaleImmeubles761:
+  événement_du_29_février champ d'application ValeurVenaleImmeubles761
+  valeur_vénale champ d'application ValeurVenaleImmeubles761
+  usage champ d'application ValeurVenaleImmeubles761
+  plancher champ d'application ValeurVenaleImmeubles761
+  plancher_inférieur champ d'application ValeurVenaleImmeubles761
+  succession champ d'application ValeurVenaleImmeubles761
+  volontaire_fermée champ d'application ValeurVenaleImmeubles761
+  deux_ans_avant champ d'application ValeurVenaleImmeubles761
+  trop_ancienne champ d'application ValeurVenaleImmeubles761
+  deux_ans_après champ d'application ValeurVenaleImmeubles761
+  trop_tardive champ d'application ValeurVenaleImmeubles761
+  transformation champ d'application ValeurVenaleImmeubles761
+
+champ d'application TestValeurVenaleImmeubles761:
+  # LEGIARTI000006305376, date de début de la version : le cas s'applique dès le premier jour.
+  définition valeur_vénale.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans usage ni adjudication : 100 000 €.
+  définition valeur_vénale.appréciation_valeur_vénale_à_transmission égal à 100 000 €
+  définition valeur_vénale.appréciation_valeur_libre égal à 120 000 €
+  définition valeur_vénale.propriétaire_a_l_usage_à_transmission égal à faux
+  définition valeur_vénale.événement_de_référence égal à ValeurVenaleImmeubles761Événement { -- nature: ActeDeDonation -- date_de_l_événement: |2000-03-01| }
+  définition valeur_vénale.adjudication égal à Absent
+  définition valeur_vénale.appréciation_transformation_justifiée_modifiant_valeur égal à faux
+  assertion valeur_vénale.valeur_immobilière_retenue_avant_déduction_des_charges = 100 000 €
+  assertion (selon valeur_vénale.minimum_d_adjudication_appliqué sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305376, date de début de la version : le cas s'applique dès le premier jour.
+  définition usage.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; propriétaire ayant l'usage : valeur libre de 120 000 €.
+  définition usage.appréciation_valeur_vénale_à_transmission égal à 100 000 €
+  définition usage.appréciation_valeur_libre égal à 120 000 €
+  définition usage.propriétaire_a_l_usage_à_transmission égal à vrai
+  définition usage.événement_de_référence égal à ValeurVenaleImmeubles761Événement { -- nature: ActeDeDonation -- date_de_l_événement: |2000-03-01| }
+  définition usage.adjudication égal à Absent
+  définition usage.appréciation_transformation_justifiée_modifiant_valeur égal à faux
+  assertion usage.valeur_immobilière_retenue_avant_déduction_des_charges = 120 000 €
+  assertion (selon usage.minimum_d_adjudication_appliqué sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305376, date de début de la version : le cas s'applique dès le premier jour.
+  définition plancher.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adjudication à 110 000 € plus 5 000 € de charges.
+  définition plancher.appréciation_valeur_vénale_à_transmission égal à 100 000 €
+  définition plancher.appréciation_valeur_libre égal à 120 000 €
+  définition plancher.propriétaire_a_l_usage_à_transmission égal à faux
+  définition plancher.événement_de_référence égal à ValeurVenaleImmeubles761Événement { -- nature: ActeDeDonation -- date_de_l_événement: |2000-03-01| }
+  définition plancher.adjudication égal à Présent contenu ValeurVenaleImmeubles761Adjudication { -- date_d_adjudication: |2001-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_des_tiers: faux }
+  définition plancher.appréciation_transformation_justifiée_modifiant_valeur égal à faux
+  assertion plancher.valeur_immobilière_retenue_avant_déduction_des_charges = 115 000 €
+  assertion plancher.minimum_d_adjudication_appliqué = Présent contenu 115 000 €
+  # LEGIARTI000006305376, date de début de la version : le cas s'applique dès le premier jour.
+  définition plancher_inférieur.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plancher inférieur à la valeur libre : valeur conservée.
+  définition plancher_inférieur.appréciation_valeur_vénale_à_transmission égal à 100 000 €
+  définition plancher_inférieur.appréciation_valeur_libre égal à 120 000 €
+  définition plancher_inférieur.propriétaire_a_l_usage_à_transmission égal à vrai
+  définition plancher_inférieur.événement_de_référence égal à ValeurVenaleImmeubles761Événement { -- nature: ActeDeDonation -- date_de_l_événement: |2000-03-01| }
+  définition plancher_inférieur.adjudication égal à Présent contenu ValeurVenaleImmeubles761Adjudication { -- date_d_adjudication: |2001-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_des_tiers: faux }
+  définition plancher_inférieur.appréciation_transformation_justifiée_modifiant_valeur égal à faux
+  assertion plancher_inférieur.valeur_immobilière_retenue_avant_déduction_des_charges = 120 000 €
+  assertion plancher_inférieur.minimum_d_adjudication_appliqué = Présent contenu 115 000 €
+  # LEGIARTI000006305376, date de début de la version : le cas s'applique dès le premier jour.
+  définition succession.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; point de départ du délai de déclaration, adjudication volontaire ouverte aux tiers.
+  définition succession.appréciation_valeur_vénale_à_transmission égal à 100 000 €
+  définition succession.appréciation_valeur_libre égal à 120 000 €
+  définition succession.propriétaire_a_l_usage_à_transmission égal à faux
+  définition succession.événement_de_référence égal à ValeurVenaleImmeubles761Événement { -- nature: PointDeDépartDuDélaiDeDéclaration -- date_de_l_événement: |2000-03-01| }
+  définition succession.adjudication égal à Présent contenu ValeurVenaleImmeubles761Adjudication { -- date_d_adjudication: |1999-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Volontaire -- admission_des_tiers: vrai }
+  définition succession.appréciation_transformation_justifiée_modifiant_valeur égal à faux
+  assertion succession.valeur_immobilière_retenue_avant_déduction_des_charges = 115 000 €
+  assertion succession.minimum_d_adjudication_appliqué = Présent contenu 115 000 €
+  # LEGIARTI000006305376, date de début de la version : le cas s'applique dès le premier jour.
+  définition volontaire_fermée.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adjudication volontaire sans admission des tiers.
+  définition volontaire_fermée.appréciation_valeur_vénale_à_transmission égal à 100 000 €
+  définition volontaire_fermée.appréciation_valeur_libre égal à 120 000 €
+  définition volontaire_fermée.propriétaire_a_l_usage_à_transmission égal à faux
+  définition volontaire_fermée.événement_de_référence égal à ValeurVenaleImmeubles761Événement { -- nature: ActeDeDonation -- date_de_l_événement: |2000-03-01| }
+  définition volontaire_fermée.adjudication égal à Présent contenu ValeurVenaleImmeubles761Adjudication { -- date_d_adjudication: |2001-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Volontaire -- admission_des_tiers: faux }
+  définition volontaire_fermée.appréciation_transformation_justifiée_modifiant_valeur égal à faux
+  assertion volontaire_fermée.valeur_immobilière_retenue_avant_déduction_des_charges = 100 000 €
+  assertion (selon volontaire_fermée.minimum_d_adjudication_appliqué sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305376, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_ans_avant.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux ans jour pour jour avant l'événement.
+  définition deux_ans_avant.appréciation_valeur_vénale_à_transmission égal à 100 000 €
+  définition deux_ans_avant.appréciation_valeur_libre égal à 120 000 €
+  définition deux_ans_avant.propriétaire_a_l_usage_à_transmission égal à faux
+  définition deux_ans_avant.événement_de_référence égal à ValeurVenaleImmeubles761Événement { -- nature: ActeDeDonation -- date_de_l_événement: |2000-03-01| }
+  définition deux_ans_avant.adjudication égal à Présent contenu ValeurVenaleImmeubles761Adjudication { -- date_d_adjudication: |1998-03-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_des_tiers: faux }
+  définition deux_ans_avant.appréciation_transformation_justifiée_modifiant_valeur égal à faux
+  assertion deux_ans_avant.valeur_immobilière_retenue_avant_déduction_des_charges = 115 000 €
+  assertion deux_ans_avant.minimum_d_adjudication_appliqué = Présent contenu 115 000 €
+  # LEGIARTI000006305376, date de début de la version : le cas s'applique dès le premier jour.
+  définition trop_ancienne.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un jour de plus avant.
+  définition trop_ancienne.appréciation_valeur_vénale_à_transmission égal à 100 000 €
+  définition trop_ancienne.appréciation_valeur_libre égal à 120 000 €
+  définition trop_ancienne.propriétaire_a_l_usage_à_transmission égal à faux
+  définition trop_ancienne.événement_de_référence égal à ValeurVenaleImmeubles761Événement { -- nature: ActeDeDonation -- date_de_l_événement: |2000-03-01| }
+  définition trop_ancienne.adjudication égal à Présent contenu ValeurVenaleImmeubles761Adjudication { -- date_d_adjudication: |1998-02-28| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_des_tiers: faux }
+  définition trop_ancienne.appréciation_transformation_justifiée_modifiant_valeur égal à faux
+  assertion trop_ancienne.valeur_immobilière_retenue_avant_déduction_des_charges = 100 000 €
+  assertion (selon trop_ancienne.minimum_d_adjudication_appliqué sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305376, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_ans_après.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux ans jour pour jour après.
+  définition deux_ans_après.appréciation_valeur_vénale_à_transmission égal à 100 000 €
+  définition deux_ans_après.appréciation_valeur_libre égal à 120 000 €
+  définition deux_ans_après.propriétaire_a_l_usage_à_transmission égal à faux
+  définition deux_ans_après.événement_de_référence égal à ValeurVenaleImmeubles761Événement { -- nature: ActeDeDonation -- date_de_l_événement: |2000-03-01| }
+  définition deux_ans_après.adjudication égal à Présent contenu ValeurVenaleImmeubles761Adjudication { -- date_d_adjudication: |2002-03-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_des_tiers: faux }
+  définition deux_ans_après.appréciation_transformation_justifiée_modifiant_valeur égal à faux
+  assertion deux_ans_après.valeur_immobilière_retenue_avant_déduction_des_charges = 115 000 €
+  assertion deux_ans_après.minimum_d_adjudication_appliqué = Présent contenu 115 000 €
+  # LEGIARTI000006305376, date de début de la version : le cas s'applique dès le premier jour.
+  définition trop_tardive.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un jour après la fenêtre.
+  définition trop_tardive.appréciation_valeur_vénale_à_transmission égal à 100 000 €
+  définition trop_tardive.appréciation_valeur_libre égal à 120 000 €
+  définition trop_tardive.propriétaire_a_l_usage_à_transmission égal à faux
+  définition trop_tardive.événement_de_référence égal à ValeurVenaleImmeubles761Événement { -- nature: ActeDeDonation -- date_de_l_événement: |2000-03-01| }
+  définition trop_tardive.adjudication égal à Présent contenu ValeurVenaleImmeubles761Adjudication { -- date_d_adjudication: |2002-03-02| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_des_tiers: faux }
+  définition trop_tardive.appréciation_transformation_justifiée_modifiant_valeur égal à faux
+  assertion trop_tardive.valeur_immobilière_retenue_avant_déduction_des_charges = 100 000 €
+  assertion (selon trop_tardive.minimum_d_adjudication_appliqué sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305376, date de début de la version : le cas s'applique dès le premier jour.
+  définition transformation.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transformation justifiée : plancher écarté.
+  définition transformation.appréciation_valeur_vénale_à_transmission égal à 100 000 €
+  définition transformation.appréciation_valeur_libre égal à 120 000 €
+  définition transformation.propriétaire_a_l_usage_à_transmission égal à faux
+  définition transformation.événement_de_référence égal à ValeurVenaleImmeubles761Événement { -- nature: ActeDeDonation -- date_de_l_événement: |2000-03-01| }
+  définition transformation.adjudication égal à Présent contenu ValeurVenaleImmeubles761Adjudication { -- date_d_adjudication: |2001-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_des_tiers: faux }
+  définition transformation.appréciation_transformation_justifiée_modifiant_valeur égal à vrai
+  assertion transformation.valeur_immobilière_retenue_avant_déduction_des_charges = 100 000 €
+  assertion (selon transformation.minimum_d_adjudication_appliqué sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305376, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; événement du 29 février 2000 : la borne de deux ans, ramenée au 28 février 1998, est incluse.
+  définition événement_du_29_février.date_d_application égal à |1999-03-31|
+  définition événement_du_29_février.appréciation_valeur_vénale_à_transmission égal à 100 000 €
+  définition événement_du_29_février.appréciation_valeur_libre égal à 120 000 €
+  définition événement_du_29_février.propriétaire_a_l_usage_à_transmission égal à faux
+  définition événement_du_29_février.événement_de_référence égal à ValeurVenaleImmeubles761Événement { -- nature: ActeDeDonation -- date_de_l_événement: |2000-02-29| }
+  définition événement_du_29_février.adjudication égal à Présent contenu ValeurVenaleImmeubles761Adjudication { -- date_d_adjudication: |1998-02-28| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_des_tiers: faux }
+  définition événement_du_29_février.appréciation_transformation_justifiée_modifiant_valeur égal à faux
+  assertion événement_du_29_février.valeur_immobilière_retenue_avant_déduction_des_charges = 115 000 €
+```
