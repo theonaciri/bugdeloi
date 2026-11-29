@@ -1,0 +1,85 @@
+#### Article 683 bis|LEGIARTI000006305241
+
+La fraction des apports d'immeubles ou de droits immobiliers réalisée à titre onéreux est assujettie à une taxe de publicité foncière ou à un droit d'enregistrement de 2,20 %.
+
+Interface `QuotePartOnéreuseApportImmobilier683Bis@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant apprécie si l’apport porte sur un immeuble ou un droit immobilier, fournit la valeur de la seule fraction réalisée à titre onéreux et indique l’imposition applicable. Les sorties donnent le montant brut au taux de l’article et la nature de l’imposition. La ventilation de l’apport, le choix de l’imposition et l’arrondi fiscal ne sont pas traduits.
+
+```catala
+déclaration énumération QuotePartOnéreuseApportImmobilier683BisNature:
+  -- TaxeDePublicitéFoncière
+  -- DroitDEnregistrement
+
+déclaration champ d'application QuotePartOnéreuseApportImmobilier683Bis:
+  entrée date_d_application contenu date
+  entrée appréciation_apport_d_immeuble_ou_droit_immobilier contenu booléen
+  entrée valeur_de_la_fraction_onéreuse contenu argent
+  entrée type_d_imposition_applicable contenu QuotePartOnéreuseApportImmobilier683BisNature
+  résultat imposition_brute_selon_683_bis contenu optionnel de argent
+  résultat nature_d_imposition contenu optionnel de QuotePartOnéreuseApportImmobilier683BisNature
+
+champ d'application QuotePartOnéreuseApportImmobilier683Bis:
+  # LEGIARTI000006305241, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+  # Cohérence des entrées, CGI, article 683 bis : une valeur n'est pas négative.
+  assertion valeur_de_la_fraction_onéreuse >= 0 €
+
+  # TODO juridique : l'article ne fixe pas d'arrondi ; Catala arrondit au centime, avant l'arrondi à l'euro
+  # prévu par d'autres dispositions.
+  # CGI, article 683 bis : fraction onéreuse des apports immobiliers imposée à 2,20 %.
+  définition imposition_brute_selon_683_bis égal à
+    si appréciation_apport_d_immeuble_ou_droit_immobilier
+    # CGI, article 683 bis : taux de 2,20 %.
+    alors Présent contenu (valeur_de_la_fraction_onéreuse * 2,20 %)
+    sinon Absent
+
+  définition nature_d_imposition égal à
+    si appréciation_apport_d_immeuble_ou_droit_immobilier
+    alors Présent contenu type_d_imposition_applicable
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestQuotePartOnéreuseApportImmobilier683Bis:
+  publicité champ d'application QuotePartOnéreuseApportImmobilier683Bis
+  droit champ d'application QuotePartOnéreuseApportImmobilier683Bis
+  fraction_nulle champ d'application QuotePartOnéreuseApportImmobilier683Bis
+  autre_apport champ d'application QuotePartOnéreuseApportImmobilier683Bis
+
+champ d'application TestQuotePartOnéreuseApportImmobilier683Bis:
+  # LEGIARTI000006305241, date de début de la version : le cas s'applique dès le premier jour.
+  définition publicité.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2,20 % de 100 000 € = 2 200 €.
+  définition publicité.appréciation_apport_d_immeuble_ou_droit_immobilier égal à vrai
+  définition publicité.valeur_de_la_fraction_onéreuse égal à 100 000 €
+  définition publicité.type_d_imposition_applicable égal à TaxeDePublicitéFoncière
+  assertion publicité.imposition_brute_selon_683_bis = Présent contenu 2 200 €
+  assertion publicité.nature_d_imposition = Présent contenu TaxeDePublicitéFoncière
+  # LEGIARTI000006305241, date de début de la version : le cas s'applique dès le premier jour.
+  définition droit.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2,20 % de 1 000,25 € = 22,0055 €, arrondi au centime à 22,01 €.
+  définition droit.appréciation_apport_d_immeuble_ou_droit_immobilier égal à vrai
+  définition droit.valeur_de_la_fraction_onéreuse égal à 1 000,25 €
+  définition droit.type_d_imposition_applicable égal à DroitDEnregistrement
+  assertion droit.imposition_brute_selon_683_bis = Présent contenu 22,01 €
+  assertion droit.nature_d_imposition = Présent contenu DroitDEnregistrement
+  # LEGIARTI000006305241, date de début de la version : le cas s'applique dès le premier jour.
+  définition fraction_nulle.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fraction onéreuse nulle.
+  définition fraction_nulle.appréciation_apport_d_immeuble_ou_droit_immobilier égal à vrai
+  définition fraction_nulle.valeur_de_la_fraction_onéreuse égal à 0 €
+  définition fraction_nulle.type_d_imposition_applicable égal à DroitDEnregistrement
+  assertion fraction_nulle.imposition_brute_selon_683_bis = Présent contenu 0 €
+  # LEGIARTI000006305241, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_apport.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apport sans immeuble ni droit immobilier.
+  définition autre_apport.appréciation_apport_d_immeuble_ou_droit_immobilier égal à faux
+  définition autre_apport.valeur_de_la_fraction_onéreuse égal à 100 000 €
+  définition autre_apport.type_d_imposition_applicable égal à TaxeDePublicitéFoncière
+  assertion (selon autre_apport.imposition_brute_selon_683_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon autre_apport.nature_d_imposition sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
