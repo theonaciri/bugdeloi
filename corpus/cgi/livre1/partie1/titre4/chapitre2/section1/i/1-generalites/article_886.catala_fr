@@ -1,0 +1,70 @@
+#### Article 886|LEGIARTI000006305592
+
+Il ne peut être perçu moins de 0,08 € dans le cas où l'application des tarifs de l'impôt du timbre ne produirait pas cette somme.
+
+Interface `MinimumPerceptionTimbre886@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant apprécie si l’imposition relève du timbre et fournit le montant résultant des tarifs. La sortie donne ce montant relevé au minimum de perception ; elle est absente hors du timbre. Le calcul tarifaire et les dispenses ne sont pas traduits.
+
+```catala
+déclaration champ d'application MinimumPerceptionTimbre886:
+  entrée date_d_application contenu date
+  entrée appréciation_imposition_relevant_du_timbre contenu booléen
+  entrée montant_résultant_des_tarifs contenu argent
+  résultat montant_avec_minimum_selon_886 contenu optionnel de argent
+
+champ d'application MinimumPerceptionTimbre886:
+  # LEGIARTI000006305592, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+  # Cohérence des entrées, CGI, article 886 : un montant n'est pas négatif.
+  assertion montant_résultant_des_tarifs >= 0 €
+
+  # CGI, article 886 : perception d'au moins 0,08 €.
+  définition montant_avec_minimum_selon_886 égal à
+    si appréciation_imposition_relevant_du_timbre
+    # CGI, article 886 : minimum de 0,08 €.
+    alors Présent contenu (Argent.max de montant_résultant_des_tarifs, 0,08 €)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestMinimumPerceptionTimbre886:
+  sous_le_minimum champ d'application MinimumPerceptionTimbre886
+  nul champ d'application MinimumPerceptionTimbre886
+  au_minimum champ d'application MinimumPerceptionTimbre886
+  au_dessus champ d'application MinimumPerceptionTimbre886
+  autre_imposition champ d'application MinimumPerceptionTimbre886
+
+champ d'application TestMinimumPerceptionTimbre886:
+  # LEGIARTI000006305592, date de début de la version : le cas s'applique dès le premier jour.
+  définition sous_le_minimum.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,05 € relevés à 0,08 €.
+  définition sous_le_minimum.appréciation_imposition_relevant_du_timbre égal à vrai
+  définition sous_le_minimum.montant_résultant_des_tarifs égal à 0,05 €
+  assertion sous_le_minimum.montant_avec_minimum_selon_886 = Présent contenu 0,08 €
+  # LEGIARTI000006305592, date de début de la version : le cas s'applique dès le premier jour.
+  définition nul.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tarif nul.
+  définition nul.appréciation_imposition_relevant_du_timbre égal à vrai
+  définition nul.montant_résultant_des_tarifs égal à 0 €
+  assertion nul.montant_avec_minimum_selon_886 = Présent contenu 0,08 €
+  # LEGIARTI000006305592, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_minimum.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,08 € exactement.
+  définition au_minimum.appréciation_imposition_relevant_du_timbre égal à vrai
+  définition au_minimum.montant_résultant_des_tarifs égal à 0,08 €
+  assertion au_minimum.montant_avec_minimum_selon_886 = Présent contenu 0,08 €
+  # LEGIARTI000006305592, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_dessus.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,09 € conservés.
+  définition au_dessus.appréciation_imposition_relevant_du_timbre égal à vrai
+  définition au_dessus.montant_résultant_des_tarifs égal à 0,09 €
+  assertion au_dessus.montant_avec_minimum_selon_886 = Présent contenu 0,09 €
+  # LEGIARTI000006305592, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_imposition.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; imposition hors timbre.
+  définition autre_imposition.appréciation_imposition_relevant_du_timbre égal à faux
+  définition autre_imposition.montant_résultant_des_tarifs égal à 0,05 €
+  assertion (selon autre_imposition.montant_avec_minimum_selon_886 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
