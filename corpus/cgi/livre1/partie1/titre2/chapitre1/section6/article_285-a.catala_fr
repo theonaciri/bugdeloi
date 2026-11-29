@@ -4,7 +4,7 @@ Pour les opérations relatives à l'exploitation des biens ou droits d'un patrim
 
 Interface `RedevableFiducieTVA@v1`. Version applicable du 2007-02-21 au 2027-01-01 exclu.
 
-L’appelant apprécie si les opérations portent sur l’exploitation des biens ou droits de patrimoines fiduciaires et fournit leurs chiffres d’affaires, par contrat et constituant (identifiés par des entiers). Les sorties listent les redevables distincts, un par contrat, et le chiffre d’affaires à retenir par constituant pour les limites des régimes d’imposition et des franchises. Ces limites ne sont pas traduites.
+L’appelant apprécie si les opérations portent sur l’exploitation des biens ou droits de patrimoines fiduciaires et fournit leurs chiffres d’affaires, par contrat et constituant (identifiés par des entiers). Chaque montant compte pour le constituant de sa ligne ; un contrat à plusieurs constituants a une ligne par constituant avec la part qui lui est attribuée, sans que l’article fixe cette attribution. Les sorties listent les redevables distincts, un par contrat, et le chiffre d’affaires à retenir par constituant pour les limites des régimes d’imposition et des franchises. Ces limites ne sont pas traduites.
 
 ```catala
 déclaration structure RedevableFiducieTVAChiffreParPatrimoine:
@@ -30,11 +30,6 @@ champ d'application RedevableFiducieTVA:
   assertion date_d_application >= |2007-02-21|
   # LEGIARTI000006304429, fin de validité de la version (ce jour est exclu).
   assertion date_d_application < |2027-01-01|
-  # Cohérence des entrées, CGI, article 285 A : un contrat de fiducie a un seul constituant.
-  assertion pour tout a parmi chiffres_d_affaires_par_patrimoine on a
-    (pour tout b parmi chiffres_d_affaires_par_patrimoine on a
-       a.contrat != b.contrat ou a.constituant = b.constituant)
-
   # CGI, article 285 A : le fiduciaire est un redevable distinct pour chaque contrat de fiducie.
   définition identifiants_de_redevable_par_contrat égal à
     si non appréciation_opérations_d_exploitation_du_patrimoine alors []
@@ -69,6 +64,7 @@ champ d'application RedevableFiducieTVA:
 
 #[test]
 déclaration champ d'application TestRedevableFiducieTVA:
+  deux_constituants champ d'application RedevableFiducieTVA
   exploitation champ d'application RedevableFiducieTVA
   autre_opération champ d'application RedevableFiducieTVA
   dernier_jour champ d'application RedevableFiducieTVA
@@ -112,5 +108,17 @@ champ d'application TestRedevableFiducieTVA:
   assertion existe t parmi dernier_jour.chiffre_d_affaires_pour_limites_et_franchises_par_constituant tel que
     t.constituant = 100 et t.montant = 51 000 €
   assertion existe t parmi dernier_jour.chiffre_d_affaires_pour_limites_et_franchises_par_constituant tel que
+    t.constituant = 200 et t.montant = 5 000 €
+  # LEGIARTI000006304429, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_constituants.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un même contrat avec deux constituants reste un seul redevable.
+  définition deux_constituants.appréciation_opérations_d_exploitation_du_patrimoine égal à vrai
+  définition deux_constituants.chiffres_d_affaires_par_patrimoine égal à [
+    RedevableFiducieTVAChiffreParPatrimoine { -- contrat: 1 -- constituant: 100 -- montant: 30 000 € };
+    RedevableFiducieTVAChiffreParPatrimoine { -- contrat: 1 -- constituant: 200 -- montant: 5 000 € }
+  ]
+  assertion nombre de deux_constituants.identifiants_de_redevable_par_contrat = 1
+  assertion nombre de deux_constituants.chiffre_d_affaires_pour_limites_et_franchises_par_constituant = 2
+  assertion existe t parmi deux_constituants.chiffre_d_affaires_pour_limites_et_franchises_par_constituant tel que
     t.constituant = 200 et t.montant = 5 000 €
 ```
