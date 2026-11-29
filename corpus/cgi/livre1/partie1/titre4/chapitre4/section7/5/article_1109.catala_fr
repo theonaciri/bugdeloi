@@ -1,0 +1,379 @@
+#### Article 1109|LEGIARTI000006305893
+
+Les frais des instances en révision des procès criminels et correctionnels, faits postérieurement à l'arrêt de recevabilité, sont avancés par le Trésor. Si l'arrêt ou le jugement définitif de révision prononce une condamnation il met à la charge du condamné le remboursement des frais envers l'Etat et envers les demandeurs en révision, s'il y a lieu. Le demandeur en révision qui succombe dans son instance est condamné à tous les frais.
+
+Interface `FraisRévisionProcès1109@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant apprécie s’il s’agit d’une instance en révision criminelle ou correctionnelle, décrit l’arrêt de recevabilité à la date d’observation, les frais (date, montant, position par rapport à l’arrêt quand les dates ne la donnent pas), l’issue et la ventilation des sommes dues à l’État (champ `dû_à_l_état`, « état » étant un mot réservé de Catala) et aux demandeurs. Les sorties donnent les frais avancés par le Trésor (montant, à qualifier ou hors champ) et la charge finale. Des dates distinctes priment sur la position fournie. Le calcul des frais n’est pas traduit.
+
+```catala
+déclaration énumération FraisRévisionProcès1109Arrêt:
+  -- AucunArrêtÀLaDate
+  -- ArrêtRendu contenu date
+  -- ArrêtRenduDateInconnue
+  -- ExistenceInconnue
+
+déclaration énumération FraisRévisionProcès1109Position:
+  -- AvantLArrêt
+  -- AuMomentDeLArrêt
+  -- PostérieurÀLArrêt
+  -- PositionInconnue
+
+déclaration structure FraisRévisionProcès1109Frais:
+  donnée identifiant contenu entier
+  donnée date_des_frais contenu optionnel de date
+  donnée montant contenu argent
+  donnée position_par_rapport_à_l_arrêt contenu FraisRévisionProcès1109Position
+
+déclaration énumération FraisRévisionProcès1109Issue:
+  -- CondamnationDéfinitive
+  -- DemandeurSuccombe
+  -- EnCours
+  -- AutreIssue1109
+
+déclaration structure FraisRévisionProcès1109Sommes:
+  donnée dû_à_l_état contenu argent
+  donnée demandeurs contenu argent
+
+déclaration énumération FraisRévisionProcès1109Avance:
+  -- HorsChampAvance
+  -- MontantAvancé contenu argent
+  -- AvanceÀQualifier
+
+déclaration énumération FraisRévisionProcès1109Charge:
+  -- HorsChampCharge
+  -- AucuneChargeFinaleDéterminée
+  -- IssueNonRégie
+  -- CondamnéAvecVentilation contenu FraisRévisionProcès1109Sommes
+  -- CondamnéVentilationIndéterminée
+  -- DemandeurSuccombantTenuDeTous
+
+déclaration champ d'application FraisRévisionProcès1109:
+  entrée date_d_application contenu date
+  entrée appréciation_instance_de_révision_criminelle_ou_correctionnelle contenu booléen
+  entrée arrêt_de_recevabilité contenu FraisRévisionProcès1109Arrêt
+  entrée frais contenu liste de FraisRévisionProcès1109Frais
+  entrée issue contenu FraisRévisionProcès1109Issue
+  entrée sommes_relevant_de_l_état_et_des_demandeurs contenu optionnel de FraisRévisionProcès1109Sommes
+  interne position_établie contenu FraisRévisionProcès1109Position
+    dépend de dépense contenu FraisRévisionProcès1109Frais
+  interne total_postérieur contenu FraisRévisionProcès1109Avance
+  résultat frais_avancés_par_trésor contenu FraisRévisionProcès1109Avance
+  résultat charge_finale_des_frais contenu FraisRévisionProcès1109Charge
+
+champ d'application FraisRévisionProcès1109:
+  # LEGIARTI000006305893, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 1109 : identifiants uniques.
+  assertion pour tout a parmi frais on a
+    (nombre de (liste de b parmi frais tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 1109 : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 1109 : un montant de frais n'est pas négatif.
+  assertion pour tout dépense parmi frais on a dépense.montant >= 0 €
+
+  # CGI, article 1109, premier alinéa : seuls les frais postérieurs à l'arrêt de recevabilité ; des dates
+  # distinctes déterminent la position, sinon l'ordre fourni.
+  définition position_établie de dépense égal à
+    selon arrêt_de_recevabilité sous forme
+    -- ArrêtRendu contenu date_de_l_arrêt :
+      (selon dépense.date_des_frais sous forme
+       -- Présent contenu date_de_la_dépense :
+         (si date_de_la_dépense > date_de_l_arrêt alors PostérieurÀLArrêt
+          sinon si date_de_la_dépense < date_de_l_arrêt alors AvantLArrêt
+          sinon dépense.position_par_rapport_à_l_arrêt)
+       -- Absent : dépense.position_par_rapport_à_l_arrêt)
+    -- ArrêtRenduDateInconnue : dépense.position_par_rapport_à_l_arrêt
+    -- AucunArrêtÀLaDate : AvantLArrêt
+    -- ExistenceInconnue : PositionInconnue
+
+  # TODO juridique : des frais faits au moment même de l'arrêt ne sont pas « postérieurs ».
+  définition total_postérieur égal à
+    si existe dépense parmi frais tel que
+        # CGI, article 1109 : frais non nuls dont la position reste inconnue.
+        dépense.montant > 0 € et ((position_établie de dépense) sous forme PositionInconnue)
+    alors AvanceÀQualifier
+    sinon MontantAvancé contenu
+      (Argent.somme de (transforme chaque retenue parmi
+        (liste de dépense parmi frais tel que (position_établie de dépense) sous forme PostérieurÀLArrêt)
+        en retenue.montant))
+
+  # CGI, article 1109, premier alinéa : frais avancés par le Trésor.
+  définition frais_avancés_par_trésor égal à
+    si appréciation_instance_de_révision_criminelle_ou_correctionnelle alors total_postérieur
+    sinon HorsChampAvance
+
+  # CGI, article 1109, second alinéa : condamné tenu de rembourser l'État et les demandeurs ; demandeur qui
+  # succombe condamné à tous les frais.
+  définition charge_finale_des_frais égal à
+    si non appréciation_instance_de_révision_criminelle_ou_correctionnelle alors HorsChampCharge
+    sinon
+      selon issue sous forme
+      -- CondamnationDéfinitive :
+        (selon sommes_relevant_de_l_état_et_des_demandeurs sous forme
+         -- Présent contenu sommes : CondamnéAvecVentilation contenu sommes
+         -- Absent : CondamnéVentilationIndéterminée)
+      -- DemandeurSuccombe : DemandeurSuccombantTenuDeTous
+      -- EnCours : AucuneChargeFinaleDéterminée
+      -- AutreIssue1109 : IssueNonRégie
+
+#[test]
+déclaration champ d'application TestFraisRévisionProcès1109:
+  condamnation champ d'application FraisRévisionProcès1109
+  avant_veille champ d'application FraisRévisionProcès1109
+  lendemain champ d'application FraisRévisionProcès1109
+  même_jour_avant champ d'application FraisRévisionProcès1109
+  même_jour_inconnu champ d'application FraisRévisionProcès1109
+  inconnu_sans_montant champ d'application FraisRévisionProcès1109
+  sans_date champ d'application FraisRévisionProcès1109
+  sans_date_inconnu champ d'application FraisRévisionProcès1109
+  arrêt_sans_date champ d'application FraisRévisionProcès1109
+  arrêt_sans_date_inconnu champ d'application FraisRévisionProcès1109
+  aucun_arrêt champ d'application FraisRévisionProcès1109
+  existence_inconnue champ d'application FraisRévisionProcès1109
+  existence_inconnue_sans_frais champ d'application FraisRévisionProcès1109
+  ventilation_absente champ d'application FraisRévisionProcès1109
+  hors_champ champ d'application FraisRévisionProcès1109
+
+champ d'application TestFraisRévisionProcès1109:
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition condamnation.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais postérieurs : 500 € et 200 € du jour de l'arrêt établis après lui.
+  définition condamnation.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition condamnation.arrêt_de_recevabilité égal à ArrêtRendu contenu |1980-02-01|
+  définition condamnation.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Présent contenu |1980-01-10| -- montant: 1 000 € -- position_par_rapport_à_l_arrêt: PositionInconnue }; FraisRévisionProcès1109Frais { -- identifiant: 2 -- date_des_frais: Présent contenu |1980-03-10| -- montant: 500 € -- position_par_rapport_à_l_arrêt: PositionInconnue }; FraisRévisionProcès1109Frais { -- identifiant: 3 -- date_des_frais: Présent contenu |1980-02-01| -- montant: 200 € -- position_par_rapport_à_l_arrêt: PostérieurÀLArrêt }; FraisRévisionProcès1109Frais { -- identifiant: 4 -- date_des_frais: Présent contenu |1980-02-01| -- montant: 100 € -- position_par_rapport_à_l_arrêt: AuMomentDeLArrêt }]
+  définition condamnation.issue égal à CondamnationDéfinitive
+  définition condamnation.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion (selon condamnation.frais_avancés_par_trésor sous forme
+    -- HorsChampAvance : faux
+    -- MontantAvancé contenu m : m = 700 €
+    -- AvanceÀQualifier : faux)
+  assertion (selon condamnation.charge_finale_des_frais sous forme
+    -- HorsChampCharge : faux
+    -- AucuneChargeFinaleDéterminée : faux
+    -- IssueNonRégie : faux
+    -- CondamnéAvecVentilation contenu s : s.dû_à_l_état = 700 € et s.demandeurs = 300 €
+    -- CondamnéVentilationIndéterminée : faux
+    -- DemandeurSuccombantTenuDeTous : faux)
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition avant_veille.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais de la veille seuls.
+  définition avant_veille.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition avant_veille.arrêt_de_recevabilité égal à ArrêtRendu contenu |1980-02-01|
+  définition avant_veille.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Présent contenu |1980-01-31| -- montant: 1 000 € -- position_par_rapport_à_l_arrêt: PositionInconnue }]
+  définition avant_veille.issue égal à CondamnationDéfinitive
+  définition avant_veille.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion (selon avant_veille.frais_avancés_par_trésor sous forme
+    -- HorsChampAvance : faux
+    -- MontantAvancé contenu m : m = 0 €
+    -- AvanceÀQualifier : faux)
+  assertion (selon avant_veille.charge_finale_des_frais sous forme
+    -- HorsChampCharge : faux
+    -- AucuneChargeFinaleDéterminée : faux
+    -- IssueNonRégie : faux
+    -- CondamnéAvecVentilation contenu s : s.dû_à_l_état = 700 € et s.demandeurs = 300 €
+    -- CondamnéVentilationIndéterminée : faux
+    -- DemandeurSuccombantTenuDeTous : faux)
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition lendemain.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais du lendemain.
+  définition lendemain.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition lendemain.arrêt_de_recevabilité égal à ArrêtRendu contenu |1980-02-01|
+  définition lendemain.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Présent contenu |1980-02-02| -- montant: 1 000 € -- position_par_rapport_à_l_arrêt: PositionInconnue }]
+  définition lendemain.issue égal à CondamnationDéfinitive
+  définition lendemain.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion (selon lendemain.frais_avancés_par_trésor sous forme
+    -- HorsChampAvance : faux
+    -- MontantAvancé contenu m : m = 1 000 €
+    -- AvanceÀQualifier : faux)
+  assertion (selon lendemain.charge_finale_des_frais sous forme
+    -- HorsChampCharge : faux
+    -- AucuneChargeFinaleDéterminée : faux
+    -- IssueNonRégie : faux
+    -- CondamnéAvecVentilation contenu s : s.dû_à_l_état = 700 € et s.demandeurs = 300 €
+    -- CondamnéVentilationIndéterminée : faux
+    -- DemandeurSuccombantTenuDeTous : faux)
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition même_jour_avant.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais du jour établis avant l'arrêt.
+  définition même_jour_avant.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition même_jour_avant.arrêt_de_recevabilité égal à ArrêtRendu contenu |1980-02-01|
+  définition même_jour_avant.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Présent contenu |1980-02-01| -- montant: 1 000 € -- position_par_rapport_à_l_arrêt: AvantLArrêt }]
+  définition même_jour_avant.issue égal à CondamnationDéfinitive
+  définition même_jour_avant.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion (selon même_jour_avant.frais_avancés_par_trésor sous forme
+    -- HorsChampAvance : faux
+    -- MontantAvancé contenu m : m = 0 €
+    -- AvanceÀQualifier : faux)
+  assertion (selon même_jour_avant.charge_finale_des_frais sous forme
+    -- HorsChampCharge : faux
+    -- AucuneChargeFinaleDéterminée : faux
+    -- IssueNonRégie : faux
+    -- CondamnéAvecVentilation contenu s : s.dû_à_l_état = 700 € et s.demandeurs = 300 €
+    -- CondamnéVentilationIndéterminée : faux
+    -- DemandeurSuccombantTenuDeTous : faux)
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition même_jour_inconnu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ordre inconnu le jour de l'arrêt.
+  définition même_jour_inconnu.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition même_jour_inconnu.arrêt_de_recevabilité égal à ArrêtRendu contenu |1980-02-01|
+  définition même_jour_inconnu.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Présent contenu |1980-02-01| -- montant: 1 000 € -- position_par_rapport_à_l_arrêt: PositionInconnue }]
+  définition même_jour_inconnu.issue égal à CondamnationDéfinitive
+  définition même_jour_inconnu.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion même_jour_inconnu.frais_avancés_par_trésor sous forme AvanceÀQualifier
+  assertion (selon même_jour_inconnu.charge_finale_des_frais sous forme
+    -- HorsChampCharge : faux
+    -- AucuneChargeFinaleDéterminée : faux
+    -- IssueNonRégie : faux
+    -- CondamnéAvecVentilation contenu s : s.dû_à_l_état = 700 € et s.demandeurs = 300 €
+    -- CondamnéVentilationIndéterminée : faux
+    -- DemandeurSuccombantTenuDeTous : faux)
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition inconnu_sans_montant.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ordre inconnu pour des frais nuls.
+  définition inconnu_sans_montant.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition inconnu_sans_montant.arrêt_de_recevabilité égal à ArrêtRendu contenu |1980-02-01|
+  définition inconnu_sans_montant.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Présent contenu |1980-02-01| -- montant: 0 € -- position_par_rapport_à_l_arrêt: PositionInconnue }]
+  définition inconnu_sans_montant.issue égal à CondamnationDéfinitive
+  définition inconnu_sans_montant.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion (selon inconnu_sans_montant.frais_avancés_par_trésor sous forme
+    -- HorsChampAvance : faux
+    -- MontantAvancé contenu m : m = 0 €
+    -- AvanceÀQualifier : faux)
+  assertion (selon inconnu_sans_montant.charge_finale_des_frais sous forme
+    -- HorsChampCharge : faux
+    -- AucuneChargeFinaleDéterminée : faux
+    -- IssueNonRégie : faux
+    -- CondamnéAvecVentilation contenu s : s.dû_à_l_état = 700 € et s.demandeurs = 300 €
+    -- CondamnéVentilationIndéterminée : faux
+    -- DemandeurSuccombantTenuDeTous : faux)
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_date.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais sans date mais postérieurs.
+  définition sans_date.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition sans_date.arrêt_de_recevabilité égal à ArrêtRendu contenu |1980-02-01|
+  définition sans_date.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Absent -- montant: 800 € -- position_par_rapport_à_l_arrêt: PostérieurÀLArrêt }]
+  définition sans_date.issue égal à CondamnationDéfinitive
+  définition sans_date.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion (selon sans_date.frais_avancés_par_trésor sous forme
+    -- HorsChampAvance : faux
+    -- MontantAvancé contenu m : m = 800 €
+    -- AvanceÀQualifier : faux)
+  assertion (selon sans_date.charge_finale_des_frais sous forme
+    -- HorsChampCharge : faux
+    -- AucuneChargeFinaleDéterminée : faux
+    -- IssueNonRégie : faux
+    -- CondamnéAvecVentilation contenu s : s.dû_à_l_état = 700 € et s.demandeurs = 300 €
+    -- CondamnéVentilationIndéterminée : faux
+    -- DemandeurSuccombantTenuDeTous : faux)
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_date_inconnu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais sans date ni position.
+  définition sans_date_inconnu.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition sans_date_inconnu.arrêt_de_recevabilité égal à ArrêtRendu contenu |1980-02-01|
+  définition sans_date_inconnu.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Absent -- montant: 800 € -- position_par_rapport_à_l_arrêt: PositionInconnue }]
+  définition sans_date_inconnu.issue égal à CondamnationDéfinitive
+  définition sans_date_inconnu.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion sans_date_inconnu.frais_avancés_par_trésor sous forme AvanceÀQualifier
+  assertion (selon sans_date_inconnu.charge_finale_des_frais sous forme
+    -- HorsChampCharge : faux
+    -- AucuneChargeFinaleDéterminée : faux
+    -- IssueNonRégie : faux
+    -- CondamnéAvecVentilation contenu s : s.dû_à_l_état = 700 € et s.demandeurs = 300 €
+    -- CondamnéVentilationIndéterminée : faux
+    -- DemandeurSuccombantTenuDeTous : faux)
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition arrêt_sans_date.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de l'arrêt inconnue, positions établies.
+  définition arrêt_sans_date.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition arrêt_sans_date.arrêt_de_recevabilité égal à ArrêtRenduDateInconnue
+  définition arrêt_sans_date.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Présent contenu |1980-03-01| -- montant: 800 € -- position_par_rapport_à_l_arrêt: PostérieurÀLArrêt }; FraisRévisionProcès1109Frais { -- identifiant: 2 -- date_des_frais: Présent contenu |1980-01-01| -- montant: 100 € -- position_par_rapport_à_l_arrêt: AvantLArrêt }]
+  définition arrêt_sans_date.issue égal à CondamnationDéfinitive
+  définition arrêt_sans_date.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion (selon arrêt_sans_date.frais_avancés_par_trésor sous forme
+    -- HorsChampAvance : faux
+    -- MontantAvancé contenu m : m = 800 €
+    -- AvanceÀQualifier : faux)
+  assertion (selon arrêt_sans_date.charge_finale_des_frais sous forme
+    -- HorsChampCharge : faux
+    -- AucuneChargeFinaleDéterminée : faux
+    -- IssueNonRégie : faux
+    -- CondamnéAvecVentilation contenu s : s.dû_à_l_état = 700 € et s.demandeurs = 300 €
+    -- CondamnéVentilationIndéterminée : faux
+    -- DemandeurSuccombantTenuDeTous : faux)
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition arrêt_sans_date_inconnu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de l'arrêt inconnue, position absente.
+  définition arrêt_sans_date_inconnu.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition arrêt_sans_date_inconnu.arrêt_de_recevabilité égal à ArrêtRenduDateInconnue
+  définition arrêt_sans_date_inconnu.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Présent contenu |1980-03-01| -- montant: 800 € -- position_par_rapport_à_l_arrêt: PositionInconnue }]
+  définition arrêt_sans_date_inconnu.issue égal à CondamnationDéfinitive
+  définition arrêt_sans_date_inconnu.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion arrêt_sans_date_inconnu.frais_avancés_par_trésor sous forme AvanceÀQualifier
+  assertion (selon arrêt_sans_date_inconnu.charge_finale_des_frais sous forme
+    -- HorsChampCharge : faux
+    -- AucuneChargeFinaleDéterminée : faux
+    -- IssueNonRégie : faux
+    -- CondamnéAvecVentilation contenu s : s.dû_à_l_état = 700 € et s.demandeurs = 300 €
+    -- CondamnéVentilationIndéterminée : faux
+    -- DemandeurSuccombantTenuDeTous : faux)
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucun_arrêt.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun arrêt à la date d'observation.
+  définition aucun_arrêt.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition aucun_arrêt.arrêt_de_recevabilité égal à AucunArrêtÀLaDate
+  définition aucun_arrêt.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Présent contenu |1980-01-10| -- montant: 1 000 € -- position_par_rapport_à_l_arrêt: PositionInconnue }; FraisRévisionProcès1109Frais { -- identifiant: 2 -- date_des_frais: Présent contenu |1980-03-10| -- montant: 500 € -- position_par_rapport_à_l_arrêt: PositionInconnue }; FraisRévisionProcès1109Frais { -- identifiant: 3 -- date_des_frais: Présent contenu |1980-02-01| -- montant: 200 € -- position_par_rapport_à_l_arrêt: PostérieurÀLArrêt }; FraisRévisionProcès1109Frais { -- identifiant: 4 -- date_des_frais: Présent contenu |1980-02-01| -- montant: 100 € -- position_par_rapport_à_l_arrêt: AuMomentDeLArrêt }]
+  définition aucun_arrêt.issue égal à EnCours
+  définition aucun_arrêt.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion (selon aucun_arrêt.frais_avancés_par_trésor sous forme
+    -- HorsChampAvance : faux
+    -- MontantAvancé contenu m : m = 0 €
+    -- AvanceÀQualifier : faux)
+  assertion aucun_arrêt.charge_finale_des_frais sous forme AucuneChargeFinaleDéterminée
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition existence_inconnue.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; existence de l'arrêt inconnue.
+  définition existence_inconnue.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition existence_inconnue.arrêt_de_recevabilité égal à ExistenceInconnue
+  définition existence_inconnue.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Présent contenu |1980-01-10| -- montant: 1 000 € -- position_par_rapport_à_l_arrêt: PositionInconnue }; FraisRévisionProcès1109Frais { -- identifiant: 2 -- date_des_frais: Présent contenu |1980-03-10| -- montant: 500 € -- position_par_rapport_à_l_arrêt: PositionInconnue }; FraisRévisionProcès1109Frais { -- identifiant: 3 -- date_des_frais: Présent contenu |1980-02-01| -- montant: 200 € -- position_par_rapport_à_l_arrêt: PostérieurÀLArrêt }; FraisRévisionProcès1109Frais { -- identifiant: 4 -- date_des_frais: Présent contenu |1980-02-01| -- montant: 100 € -- position_par_rapport_à_l_arrêt: AuMomentDeLArrêt }]
+  définition existence_inconnue.issue égal à AutreIssue1109
+  définition existence_inconnue.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion existence_inconnue.frais_avancés_par_trésor sous forme AvanceÀQualifier
+  assertion existence_inconnue.charge_finale_des_frais sous forme IssueNonRégie
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition existence_inconnue_sans_frais.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; existence inconnue sans frais.
+  définition existence_inconnue_sans_frais.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition existence_inconnue_sans_frais.arrêt_de_recevabilité égal à ExistenceInconnue
+  définition existence_inconnue_sans_frais.frais égal à []
+  définition existence_inconnue_sans_frais.issue égal à DemandeurSuccombe
+  définition existence_inconnue_sans_frais.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion (selon existence_inconnue_sans_frais.frais_avancés_par_trésor sous forme
+    -- HorsChampAvance : faux
+    -- MontantAvancé contenu m : m = 0 €
+    -- AvanceÀQualifier : faux)
+  assertion existence_inconnue_sans_frais.charge_finale_des_frais sous forme DemandeurSuccombantTenuDeTous
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition ventilation_absente.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; condamnation sans ventilation.
+  définition ventilation_absente.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à vrai
+  définition ventilation_absente.arrêt_de_recevabilité égal à ArrêtRendu contenu |1980-02-01|
+  définition ventilation_absente.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Présent contenu |1980-01-10| -- montant: 1 000 € -- position_par_rapport_à_l_arrêt: PositionInconnue }; FraisRévisionProcès1109Frais { -- identifiant: 2 -- date_des_frais: Présent contenu |1980-03-10| -- montant: 500 € -- position_par_rapport_à_l_arrêt: PositionInconnue }; FraisRévisionProcès1109Frais { -- identifiant: 3 -- date_des_frais: Présent contenu |1980-02-01| -- montant: 200 € -- position_par_rapport_à_l_arrêt: PostérieurÀLArrêt }; FraisRévisionProcès1109Frais { -- identifiant: 4 -- date_des_frais: Présent contenu |1980-02-01| -- montant: 100 € -- position_par_rapport_à_l_arrêt: AuMomentDeLArrêt }]
+  définition ventilation_absente.issue égal à CondamnationDéfinitive
+  définition ventilation_absente.sommes_relevant_de_l_état_et_des_demandeurs égal à Absent
+  assertion (selon ventilation_absente.frais_avancés_par_trésor sous forme
+    -- HorsChampAvance : faux
+    -- MontantAvancé contenu m : m = 700 €
+    -- AvanceÀQualifier : faux)
+  assertion ventilation_absente.charge_finale_des_frais sous forme CondamnéVentilationIndéterminée
+  # LEGIARTI000006305893, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_champ.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre instance.
+  définition hors_champ.appréciation_instance_de_révision_criminelle_ou_correctionnelle égal à faux
+  définition hors_champ.arrêt_de_recevabilité égal à ArrêtRendu contenu |1980-02-01|
+  définition hors_champ.frais égal à [FraisRévisionProcès1109Frais { -- identifiant: 1 -- date_des_frais: Présent contenu |1980-01-10| -- montant: 1 000 € -- position_par_rapport_à_l_arrêt: PositionInconnue }; FraisRévisionProcès1109Frais { -- identifiant: 2 -- date_des_frais: Présent contenu |1980-03-10| -- montant: 500 € -- position_par_rapport_à_l_arrêt: PositionInconnue }; FraisRévisionProcès1109Frais { -- identifiant: 3 -- date_des_frais: Présent contenu |1980-02-01| -- montant: 200 € -- position_par_rapport_à_l_arrêt: PostérieurÀLArrêt }; FraisRévisionProcès1109Frais { -- identifiant: 4 -- date_des_frais: Présent contenu |1980-02-01| -- montant: 100 € -- position_par_rapport_à_l_arrêt: AuMomentDeLArrêt }]
+  définition hors_champ.issue égal à DemandeurSuccombe
+  définition hors_champ.sommes_relevant_de_l_état_et_des_demandeurs égal à Présent contenu FraisRévisionProcès1109Sommes { -- dû_à_l_état: 700 € -- demandeurs: 300 € }
+  assertion hors_champ.frais_avancés_par_trésor sous forme HorsChampAvance
+  assertion hors_champ.charge_finale_des_frais sous forme HorsChampCharge
+```

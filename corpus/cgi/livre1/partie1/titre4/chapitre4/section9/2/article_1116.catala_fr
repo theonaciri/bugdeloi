@@ -1,0 +1,137 @@
+#### Article 1116|LEGIARTI000006305910
+
+Les actes de dépôt, au rang des minutes d'un notaire, des actes sous seings privés de vente, d'échange et de partage d'immeubles ou de droits immobiliers, lorsque les sommes et valeurs de toute nature énoncées dans les actes déposés et passibles du droit proportionnel ne dépassent pas 75 €, sont enregistrés gratis.
+
+Interface `EnregistrementGratuitDépôtMinutes1116@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant indique si les actes sont déposés au rang des minutes d’un notaire, décrit chaque acte (forme, opération, objet, sommes passibles du droit proportionnel) et apprécie le montant total pour le dépôt. La sortie dit si l’acte de dépôt est enregistré gratuitement. La qualification des montants passibles n’est pas traduite.
+
+```catala
+déclaration énumération EnregistrementGratuitDépôtMinutes1116Forme:
+  -- SousSeingPrivé
+  -- AutreForme1116
+
+déclaration énumération EnregistrementGratuitDépôtMinutes1116Opération:
+  -- Vente1116
+  -- Échange1116
+  -- Partage1116
+  -- AutreOpération1116
+
+déclaration énumération EnregistrementGratuitDépôtMinutes1116Objet:
+  -- Immobilier
+  -- AutreObjet1116
+
+déclaration structure EnregistrementGratuitDépôtMinutes1116Acte:
+  donnée identifiant contenu entier
+  donnée forme contenu EnregistrementGratuitDépôtMinutes1116Forme
+  donnée opération contenu EnregistrementGratuitDépôtMinutes1116Opération
+  donnée objet contenu EnregistrementGratuitDépôtMinutes1116Objet
+  donnée sommes_et_valeurs_énoncées_passibles_du_droit_proportionnel contenu argent
+
+déclaration champ d'application EnregistrementGratuitDépôtMinutes1116:
+  entrée date_d_application contenu date
+  entrée dépôt_au_rang_des_minutes_du_notaire contenu booléen
+  entrée actes_déposés contenu liste de EnregistrementGratuitDépôtMinutes1116Acte
+  entrée appréciation_montant_total_pour_le_dépôt contenu argent
+  résultat enregistrement_gratuit_de_l_acte_de_dépôt contenu booléen
+
+champ d'application EnregistrementGratuitDépôtMinutes1116:
+  # LEGIARTI000006305910, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+  # Cohérence des entrées, CGI, article 1116 : identifiants uniques.
+  assertion pour tout a parmi actes_déposés on a
+    (nombre de (liste de b parmi actes_déposés tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 1116 : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 1116 : montants non négatifs.
+  assertion appréciation_montant_total_pour_le_dépôt >= 0 €
+    et (pour tout acte parmi actes_déposés on a acte.sommes_et_valeurs_énoncées_passibles_du_droit_proportionnel >= 0 €)
+
+  # TODO juridique : tous les actes déposés doivent entrer dans les catégories visées ; le montant total est celui
+  # apprécié par l'appelant, qui peut différer de la somme des actes (une même valeur énoncée deux fois).
+  # CGI, article 1116 : dépôt d'actes sous seing privé de vente, d'échange ou de partage d'immeubles dont les sommes
+  # ne dépassent pas 75 €, enregistré gratis.
+  définition enregistrement_gratuit_de_l_acte_de_dépôt égal à
+    dépôt_au_rang_des_minutes_du_notaire
+    # CGI, article 1116 : au moins un acte déposé, soit un nombre supérieur à zéro.
+    et nombre de actes_déposés > 0
+    et (pour tout acte parmi actes_déposés on a
+          (acte.forme sous forme SousSeingPrivé)
+          et (selon acte.opération sous forme
+              -- Vente1116 : vrai
+              -- Échange1116 : vrai
+              -- Partage1116 : vrai
+              -- AutreOpération1116 : faux)
+          et (acte.objet sous forme Immobilier))
+    # CGI, article 1116 : « ne dépassent pas 75 € ».
+    et appréciation_montant_total_pour_le_dépôt <= 75 €
+
+#[test]
+déclaration champ d'application TestEnregistrementGratuitDépôtMinutes1116:
+  au_seuil champ d'application EnregistrementGratuitDépôtMinutes1116
+  au_dessus champ d'application EnregistrementGratuitDépôtMinutes1116
+  partage champ d'application EnregistrementGratuitDépôtMinutes1116
+  autre_forme champ d'application EnregistrementGratuitDépôtMinutes1116
+  autre_opération champ d'application EnregistrementGratuitDépôtMinutes1116
+  autre_objet champ d'application EnregistrementGratuitDépôtMinutes1116
+  aucun_acte champ d'application EnregistrementGratuitDépôtMinutes1116
+  sans_dépôt champ d'application EnregistrementGratuitDépôtMinutes1116
+
+champ d'application TestEnregistrementGratuitDépôtMinutes1116:
+  # LEGIARTI000006305910, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_seuil.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; total de 75 €.
+  définition au_seuil.dépôt_au_rang_des_minutes_du_notaire égal à vrai
+  définition au_seuil.actes_déposés égal à [EnregistrementGratuitDépôtMinutes1116Acte { -- identifiant: 1 -- forme: SousSeingPrivé -- opération: Vente1116 -- objet: Immobilier -- sommes_et_valeurs_énoncées_passibles_du_droit_proportionnel: 45 € }; EnregistrementGratuitDépôtMinutes1116Acte { -- identifiant: 2 -- forme: SousSeingPrivé -- opération: Échange1116 -- objet: Immobilier -- sommes_et_valeurs_énoncées_passibles_du_droit_proportionnel: 30 € }]
+  définition au_seuil.appréciation_montant_total_pour_le_dépôt égal à 75 €
+  assertion au_seuil.enregistrement_gratuit_de_l_acte_de_dépôt
+  # LEGIARTI000006305910, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_dessus.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; total de 75,01 €.
+  définition au_dessus.dépôt_au_rang_des_minutes_du_notaire égal à vrai
+  définition au_dessus.actes_déposés égal à [EnregistrementGratuitDépôtMinutes1116Acte { -- identifiant: 1 -- forme: SousSeingPrivé -- opération: Vente1116 -- objet: Immobilier -- sommes_et_valeurs_énoncées_passibles_du_droit_proportionnel: 45 € }; EnregistrementGratuitDépôtMinutes1116Acte { -- identifiant: 2 -- forme: SousSeingPrivé -- opération: Échange1116 -- objet: Immobilier -- sommes_et_valeurs_énoncées_passibles_du_droit_proportionnel: 30 € }]
+  définition au_dessus.appréciation_montant_total_pour_le_dépôt égal à 75,01 €
+  assertion non au_dessus.enregistrement_gratuit_de_l_acte_de_dépôt
+  # LEGIARTI000006305910, date de début de la version : le cas s'applique dès le premier jour.
+  définition partage.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; partage seul.
+  définition partage.dépôt_au_rang_des_minutes_du_notaire égal à vrai
+  définition partage.actes_déposés égal à [EnregistrementGratuitDépôtMinutes1116Acte { -- identifiant: 1 -- forme: SousSeingPrivé -- opération: Partage1116 -- objet: Immobilier -- sommes_et_valeurs_énoncées_passibles_du_droit_proportionnel: 30 € }]
+  définition partage.appréciation_montant_total_pour_le_dépôt égal à 75 €
+  assertion partage.enregistrement_gratuit_de_l_acte_de_dépôt
+  # LEGIARTI000006305910, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_forme.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un acte authentique.
+  définition autre_forme.dépôt_au_rang_des_minutes_du_notaire égal à vrai
+  définition autre_forme.actes_déposés égal à [EnregistrementGratuitDépôtMinutes1116Acte { -- identifiant: 1 -- forme: AutreForme1116 -- opération: Vente1116 -- objet: Immobilier -- sommes_et_valeurs_énoncées_passibles_du_droit_proportionnel: 30 € }]
+  définition autre_forme.appréciation_montant_total_pour_le_dépôt égal à 75 €
+  assertion non autre_forme.enregistrement_gratuit_de_l_acte_de_dépôt
+  # LEGIARTI000006305910, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération.
+  définition autre_opération.dépôt_au_rang_des_minutes_du_notaire égal à vrai
+  définition autre_opération.actes_déposés égal à [EnregistrementGratuitDépôtMinutes1116Acte { -- identifiant: 1 -- forme: SousSeingPrivé -- opération: AutreOpération1116 -- objet: Immobilier -- sommes_et_valeurs_énoncées_passibles_du_droit_proportionnel: 30 € }]
+  définition autre_opération.appréciation_montant_total_pour_le_dépôt égal à 75 €
+  assertion non autre_opération.enregistrement_gratuit_de_l_acte_de_dépôt
+  # LEGIARTI000006305910, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_objet.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; objet non immobilier.
+  définition autre_objet.dépôt_au_rang_des_minutes_du_notaire égal à vrai
+  définition autre_objet.actes_déposés égal à [EnregistrementGratuitDépôtMinutes1116Acte { -- identifiant: 1 -- forme: SousSeingPrivé -- opération: Vente1116 -- objet: Immobilier -- sommes_et_valeurs_énoncées_passibles_du_droit_proportionnel: 30 € }; EnregistrementGratuitDépôtMinutes1116Acte { -- identifiant: 2 -- forme: SousSeingPrivé -- opération: Vente1116 -- objet: AutreObjet1116 -- sommes_et_valeurs_énoncées_passibles_du_droit_proportionnel: 30 € }]
+  définition autre_objet.appréciation_montant_total_pour_le_dépôt égal à 75 €
+  assertion non autre_objet.enregistrement_gratuit_de_l_acte_de_dépôt
+  # LEGIARTI000006305910, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucun_acte.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun acte.
+  définition aucun_acte.dépôt_au_rang_des_minutes_du_notaire égal à vrai
+  définition aucun_acte.actes_déposés égal à []
+  définition aucun_acte.appréciation_montant_total_pour_le_dépôt égal à 75 €
+  assertion non aucun_acte.enregistrement_gratuit_de_l_acte_de_dépôt
+  # LEGIARTI000006305910, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_dépôt.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de dépôt chez un notaire.
+  définition sans_dépôt.dépôt_au_rang_des_minutes_du_notaire égal à faux
+  définition sans_dépôt.actes_déposés égal à [EnregistrementGratuitDépôtMinutes1116Acte { -- identifiant: 1 -- forme: SousSeingPrivé -- opération: Vente1116 -- objet: Immobilier -- sommes_et_valeurs_énoncées_passibles_du_droit_proportionnel: 45 € }; EnregistrementGratuitDépôtMinutes1116Acte { -- identifiant: 2 -- forme: SousSeingPrivé -- opération: Échange1116 -- objet: Immobilier -- sommes_et_valeurs_énoncées_passibles_du_droit_proportionnel: 30 € }]
+  définition sans_dépôt.appréciation_montant_total_pour_le_dépôt égal à 75 €
+  assertion non sans_dépôt.enregistrement_gratuit_de_l_acte_de_dépôt
+```
