@@ -1,0 +1,83 @@
+#### Article 39 quindecies A|LEGIARTI000006302378
+
+Lorsqu'un courtier d'assurances maritimes apporte, avant le 1er juillet 1980, son entreprise à une société ayant pour objet principal le courtage d'assurances, l'imposition de la plus-value réalisée par l'intéressé à l'occasion de cet apport est reportée au moment où s'opérera la transmission ou le rachat de ses droits sociaux.
+
+Interface `ReportApportCourtageMaritime@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant indique si l’opération est l’apport, par un courtier d’assurances maritimes, de son entreprise à une société ayant pour objet principal le courtage d’assurances, la date de l’apport, la plus-value réalisée à cette occasion et, s’il y en a une, la date de la transmission ou du rachat des droits sociaux. La première sortie dit si l’imposition de la plus-value est reportée. La seconde donne la date à laquelle le report prend fin ; elle est absente sans report ou tant que les droits ne sont ni transmis ni rachetés. La plus-value figure dans l’interface pour l’appelant : le texte reporte son imposition sans condition de montant, elle n’entre donc dans aucune sortie.
+
+```catala
+déclaration champ d'application ReportApportCourtageMaritime:
+  entrée date_d_application contenu date
+  entrée apport_courtier_maritime_à_société_visée contenu booléen
+  entrée date_d_apport contenu date
+  entrée plus_value_d_apport contenu argent
+  entrée transmission_ou_rachat_des_droits contenu optionnel de date
+  résultat report_applicable contenu booléen
+  résultat événement_de_fin_du_report contenu optionnel de date
+
+champ d'application ReportApportCourtageMaritime:
+  # LEGIARTI000006302378, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 39 quindecies A : les droits sociaux sont reçus en échange de
+  # l'apport ; ils ne sont pas transmis ni rachetés avant lui.
+  assertion (selon transmission_ou_rachat_des_droits sous forme
+    -- Présent contenu date_de_l_événement : date_de_l_événement >= date_d_apport
+    -- Absent : vrai)
+
+  # CGI, article 39 quindecies A : apport par un courtier d'assurances maritimes à une société de
+  # courtage d'assurances, réalisé avant le 1er juillet 1980 (ce jour est exclu).
+  définition report_applicable égal à
+    # CGI, article 39 quindecies A : « avant le 1er juillet 1980 ».
+    apport_courtier_maritime_à_société_visée et date_d_apport < |1980-07-01|
+
+  # CGI, article 39 quindecies A : l'imposition est reportée au moment de la transmission ou du rachat
+  # des droits sociaux.
+  définition événement_de_fin_du_report égal à
+    si report_applicable alors transmission_ou_rachat_des_droits sinon Absent
+
+#[test]
+déclaration champ d'application TestReportApportCourtageMaritime:
+  report_en_cours champ d'application ReportApportCourtageMaritime
+  report_terminé champ d'application ReportApportCourtageMaritime
+  apport_au_terme champ d'application ReportApportCourtageMaritime
+  apport_hors_champ champ d'application ReportApportCourtageMaritime
+
+champ d'application TestReportApportCourtageMaritime:
+  # LEGIARTI000006302378, date de début de la version : le cas s'applique dès le premier jour.
+  définition report_en_cours.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apport la veille du 1er juillet 1980, droits conservés.
+  définition report_en_cours.apport_courtier_maritime_à_société_visée égal à vrai
+  définition report_en_cours.date_d_apport égal à |1980-06-30|
+  définition report_en_cours.plus_value_d_apport égal à 25 000 €
+  définition report_en_cours.transmission_ou_rachat_des_droits égal à Absent
+  assertion report_en_cours.report_applicable
+  assertion report_en_cours.événement_de_fin_du_report = Absent
+  # LEGIARTI000006302378, date de début de la version : le cas s'applique dès le premier jour.
+  définition report_terminé.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apport en 1979, droits rachetés en 1986.
+  définition report_terminé.apport_courtier_maritime_à_société_visée égal à vrai
+  définition report_terminé.date_d_apport égal à |1979-09-15|
+  définition report_terminé.plus_value_d_apport égal à 40 000 €
+  définition report_terminé.transmission_ou_rachat_des_droits égal à Présent contenu |1986-04-02|
+  assertion report_terminé.report_applicable
+  assertion report_terminé.événement_de_fin_du_report = Présent contenu |1986-04-02|
+  # LEGIARTI000006302378, date de début de la version : le cas s'applique dès le premier jour.
+  définition apport_au_terme.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apport le 1er juillet 1980 lui-même, droits transmis ensuite.
+  définition apport_au_terme.apport_courtier_maritime_à_société_visée égal à vrai
+  définition apport_au_terme.date_d_apport égal à |1980-07-01|
+  définition apport_au_terme.plus_value_d_apport égal à 25 000 €
+  définition apport_au_terme.transmission_ou_rachat_des_droits égal à Présent contenu |1986-04-02|
+  assertion non apport_au_terme.report_applicable
+  assertion apport_au_terme.événement_de_fin_du_report = Absent
+  # LEGIARTI000006302378, date de début de la version : le cas s'applique dès le premier jour.
+  définition apport_hors_champ.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apport qui n'est pas celui que vise l'article.
+  définition apport_hors_champ.apport_courtier_maritime_à_société_visée égal à faux
+  définition apport_hors_champ.date_d_apport égal à |1979-09-15|
+  définition apport_hors_champ.plus_value_d_apport égal à 25 000 €
+  définition apport_hors_champ.transmission_ou_rachat_des_droits égal à Présent contenu |1986-04-02|
+  assertion non apport_hors_champ.report_applicable
+  assertion apport_hors_champ.événement_de_fin_du_report = Absent
+```

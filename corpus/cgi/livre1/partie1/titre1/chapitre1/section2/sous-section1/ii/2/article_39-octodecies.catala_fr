@@ -1,0 +1,127 @@
+#### Article 39 octodecies|LEGIARTI000006302380
+
+I. - Les contribuables qui exercent pour la première fois une option pour un régime réél d'imposition peuvent constater en franchise d'impôt le plus-values acquises, à la date de prise d'effet de cette option, par les éléments non amortissables de leur actif immobilisé. Cette constatation doit être faite en comptabilité au plus tard à la clôture du premier exercice pour lequel l'entreprise se trouve soumise à un régime réél d'imposition. II. - En cas de cession ou de cessation de l'exploitation moins de cinq ans après la création ou l'acquisition de l'entreprise, les plus-values imposables afférentes aux éléments visés au I sont obligatoirement calculées en tenant compte du prix de revient d'origine.
+
+Interface `PlusValuesPremiereOptionReel@v1`. Version applicable à compter du 1999-03-31, sans date de fin connue.
+
+Le texte officiel, recopié tel quel, écrit « régime réél » et « le plus-values » ; la traduction les lit « régime réel » et « les plus-values », sans effet sur la règle.
+
+L’appelant indique si le contribuable exerce pour la première fois une option pour un régime réel d’imposition et fournit les dates de prise d’effet de l’option, de clôture du premier exercice soumis à un régime réel, de constatation en comptabilité, de création ou d’acquisition de l’entreprise et de cession ou de cessation de l’exploitation. Les deux listes décrivent, dans le même ordre, les éléments non amortissables de l’actif immobilisé : plus-value acquise à la prise d’effet et prix de revient d’origine. L’évaluation des actifs reste en amont ; les deux sorties ne portent que sur la faculté de constatation et sur l’obligation de retenir le prix de revient d’origine.
+
+```catala
+déclaration champ d'application PlusValuesPremiereOptionReel:
+  entrée date_d_application contenu date
+  entrée première_option_réel contenu booléen
+  entrée date_effet contenu date
+  entrée clôture_premier_exercice contenu date
+  entrée date_constatation contenu date
+  entrée date_création_ou_acquisition contenu date
+  entrée date_cession_ou_cessation contenu date
+  entrée plus_values_à_la_prise_d_effet contenu liste de argent
+  entrée prix_de_revient_d_origine contenu liste de argent
+  résultat constatation_en_franchise_possible contenu booléen
+  résultat prix_d_origine_obligatoire contenu booléen
+
+champ d'application PlusValuesPremiereOptionReel:
+  # LEGIARTI000006302380, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+  # Cohérence des entrées, CGI, article 39 octodecies, I : une plus-value et un prix de revient d'origine
+  # par élément non amortissable.
+  assertion nombre de plus_values_à_la_prise_d_effet = nombre de prix_de_revient_d_origine
+  # Cohérence des entrées, CGI, article 39 octodecies, II : la cession ou la cessation suit la création ou
+  # l'acquisition de l'entreprise.
+  assertion date_cession_ou_cessation >= date_création_ou_acquisition
+
+  # TODO juridique : le I ne fixe que la date limite de la constatation (« au plus tard ») ; aucune date
+  # minimale n'est contrôlée. La faculté ne dépend pas du montant des plus-values.
+  # CGI, article 39 octodecies, I : première option pour un régime réel, constatation en comptabilité au
+  # plus tard à la clôture du premier exercice soumis à ce régime.
+  définition constatation_en_franchise_possible égal à
+    première_option_réel et date_constatation <= clôture_premier_exercice
+
+  # TODO juridique : le II renvoie aux « éléments visés au I » ; il est appliqué aux contribuables qui
+  # exercent cette première option, que la constatation en franchise ait été faite ou non.
+  # TODO juridique : le texte ne fixe pas le quantième quand le cinquième anniversaire n'existe pas
+  # (29 février) ; il est ramené au 28 février.
+  # CGI, article 39 octodecies, II : cession ou cessation moins de cinq ans après la création ou
+  # l'acquisition ; le jour du cinquième anniversaire, les cinq ans sont atteints.
+  définition prix_d_origine_obligatoire égal à
+    première_option_réel
+    et date_cession_ou_cessation
+      # CGI, article 39 octodecies, II : « moins de cinq ans ».
+      < (Date.ajout_arrondi_inférieur de date_création_ou_acquisition, 5 an)
+
+#[test]
+déclaration champ d'application TestPlusValuesPremiereOptionReel:
+  dernier_jour_de_constatation champ d'application PlusValuesPremiereOptionReel
+  constatation_tardive champ d'application PlusValuesPremiereOptionReel
+  option_déjà_exercée champ d'application PlusValuesPremiereOptionReel
+  anniversaire_bissextile champ d'application PlusValuesPremiereOptionReel
+  veille_bissextile champ d'application PlusValuesPremiereOptionReel
+
+champ d'application TestPlusValuesPremiereOptionReel:
+  # LEGIARTI000006302380, date de début de la version.
+  définition dernier_jour_de_constatation.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation le jour de la clôture ; cession la veille du cinquième anniversaire de la création du 10 juin 1997.
+  définition dernier_jour_de_constatation.première_option_réel égal à vrai
+  définition dernier_jour_de_constatation.date_effet égal à |2000-01-01|
+  définition dernier_jour_de_constatation.clôture_premier_exercice égal à |2000-12-31|
+  définition dernier_jour_de_constatation.date_constatation égal à |2000-12-31|
+  définition dernier_jour_de_constatation.date_création_ou_acquisition égal à |1997-06-10|
+  définition dernier_jour_de_constatation.date_cession_ou_cessation égal à |2002-06-09|
+  définition dernier_jour_de_constatation.plus_values_à_la_prise_d_effet égal à [15 000 €; 2 000 €]
+  définition dernier_jour_de_constatation.prix_de_revient_d_origine égal à [60 000 €; 8 000 €]
+  assertion dernier_jour_de_constatation.constatation_en_franchise_possible
+  assertion dernier_jour_de_constatation.prix_d_origine_obligatoire
+  # LEGIARTI000006302380, date de début de la version.
+  définition constatation_tardive.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation le lendemain de la clôture ; cession le jour du cinquième anniversaire.
+  définition constatation_tardive.première_option_réel égal à vrai
+  définition constatation_tardive.date_effet égal à |2000-01-01|
+  définition constatation_tardive.clôture_premier_exercice égal à |2000-12-31|
+  définition constatation_tardive.date_constatation égal à |2001-01-01|
+  définition constatation_tardive.date_création_ou_acquisition égal à |1997-06-10|
+  définition constatation_tardive.date_cession_ou_cessation égal à |2002-06-10|
+  définition constatation_tardive.plus_values_à_la_prise_d_effet égal à [15 000 €]
+  définition constatation_tardive.prix_de_revient_d_origine égal à [60 000 €]
+  assertion non constatation_tardive.constatation_en_franchise_possible
+  assertion non constatation_tardive.prix_d_origine_obligatoire
+  # LEGIARTI000006302380, date de début de la version.
+  définition option_déjà_exercée.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ce n'est pas la première option, malgré des dates qui rempliraient les deux autres conditions.
+  définition option_déjà_exercée.première_option_réel égal à faux
+  définition option_déjà_exercée.date_effet égal à |2000-01-01|
+  définition option_déjà_exercée.clôture_premier_exercice égal à |2000-12-31|
+  définition option_déjà_exercée.date_constatation égal à |2000-06-30|
+  définition option_déjà_exercée.date_création_ou_acquisition égal à |1999-06-10|
+  définition option_déjà_exercée.date_cession_ou_cessation égal à |2001-06-10|
+  définition option_déjà_exercée.plus_values_à_la_prise_d_effet égal à []
+  définition option_déjà_exercée.prix_de_revient_d_origine égal à []
+  assertion non option_déjà_exercée.constatation_en_franchise_possible
+  assertion non option_déjà_exercée.prix_d_origine_obligatoire
+  # LEGIARTI000006302380, date de début de la version.
+  définition anniversaire_bissextile.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; création le 29 février 2000, cession le 28 février 2005, anniversaire retenu.
+  définition anniversaire_bissextile.première_option_réel égal à vrai
+  définition anniversaire_bissextile.date_effet égal à |2001-01-01|
+  définition anniversaire_bissextile.clôture_premier_exercice égal à |2001-12-31|
+  définition anniversaire_bissextile.date_constatation égal à |2001-03-15|
+  définition anniversaire_bissextile.date_création_ou_acquisition égal à |2000-02-29|
+  définition anniversaire_bissextile.date_cession_ou_cessation égal à |2005-02-28|
+  définition anniversaire_bissextile.plus_values_à_la_prise_d_effet égal à [4 500 €]
+  définition anniversaire_bissextile.prix_de_revient_d_origine égal à [20 000 €]
+  assertion anniversaire_bissextile.constatation_en_franchise_possible
+  assertion non anniversaire_bissextile.prix_d_origine_obligatoire
+  # LEGIARTI000006302380, date de début de la version.
+  définition veille_bissextile.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même création, cession le 27 février 2005.
+  définition veille_bissextile.première_option_réel égal à vrai
+  définition veille_bissextile.date_effet égal à |2001-01-01|
+  définition veille_bissextile.clôture_premier_exercice égal à |2001-12-31|
+  définition veille_bissextile.date_constatation égal à |2001-03-15|
+  définition veille_bissextile.date_création_ou_acquisition égal à |2000-02-29|
+  définition veille_bissextile.date_cession_ou_cessation égal à |2005-02-27|
+  définition veille_bissextile.plus_values_à_la_prise_d_effet égal à [4 500 €]
+  définition veille_bissextile.prix_de_revient_d_origine égal à [20 000 €]
+  assertion veille_bissextile.prix_d_origine_obligatoire
+```
