@@ -1,0 +1,132 @@
+#### Article 235 ter XA|LEGIARTI000006303907
+
+Lorsque l'une des conditions mentionnées au quatrième alinéa du 4 de l'article 38 n'est pas respectée sur un prêt encore en cours pendant le délai de reprise mentionné à l'article L. 169 du livre des procédures fiscales et sans préjudice de l'intérêt de retard applicable, en vertu de l'article 1727, aux droits résultant des rectifications effectuées sur la période non prescrite, l'entreprise est redevable d'un prélèvement correspondant à l'avantage de trésorerie obtenu. Toutefois, l'entreprise n'est pas redevable de ce prélèvement lorsque le prêt est incorporé au capital de la société emprunteuse. Ce prélèvement est calculé sur la base de droits correspondant aux écarts de conversion non imposés pendant la durée du prêt écoulée en période prescrite, au taux de 0,75 % par mois compris entre le premier jour du mois suivant celui au cours duquel ces droits auraient dû être acquittés et le dernier jour du mois du paiement du prélèvement ou, le cas échéant, de la proposition de rectification. Pour le calcul de ce prélèvement, il est également tenu compte, le cas échéant, des droits acquittés correspondant aux écarts de conversion non déduits pendant la durée du prêt écoulée en période prescrite. Ce prélèvement est acquitté dans les quatre mois suivant la clôture de l'exercice au cours duquel l'entreprise en est devenue redevable. Il est liquidé, déclaré et recouvré comme en matière de taxe sur le chiffre d'affaires et sous les mêmes garanties et sanctions. Il n'est pas déductible du résultat imposable.
+
+Interface `PrélèvementÉcartsConversion@v1`. Version applicable à compter du 2004-06-01, sans date de fin connue.
+
+L’appelant apprécie si une condition de l’article 38 n’est pas respectée sur un prêt encore en cours pendant le délai de reprise et indique si le prêt est incorporé au capital de la société emprunteuse. Il fournit les droits correspondant aux écarts de conversion non imposés pendant la durée du prêt écoulée en période prescrite, chacun avec un jour du mois au cours duquel il aurait dû être acquitté, les droits acquittés sur les écarts non déduits, un jour du mois du paiement du prélèvement ou, le cas échéant, de la proposition de rectification, et la clôture de l’exercice au cours duquel l’entreprise est devenue redevable.
+
+Les sorties disent si le prélèvement est dû, donnent une ligne brute par droit fourni, l’échéance et la déductibilité. Les lignes sont brutes : la façon de tenir compte des droits acquittés n’est pas précisée par le texte et n’est pas calculée. L’échéance se déduit de la seule date de clôture ; elle n’a de portée que si le prélèvement est dû.
+
+```catala
+déclaration structure PrélèvementÉcartsConversionDroit:
+  donnée montant contenu argent
+  donnée mois_d_exigibilité contenu date
+
+déclaration champ d'application PrélèvementÉcartsConversion:
+  entrée date_d_application contenu date
+  entrée appréciation_condition_38_méconnue_prêt_en_cours_dans_délai contenu booléen
+  entrée prêt_incorporé_au_capital contenu booléen
+  entrée droits_sur_écarts_non_imposés contenu liste de PrélèvementÉcartsConversionDroit
+  entrée droits_acquittés_sur_écarts_non_déduits contenu liste de PrélèvementÉcartsConversionDroit
+  entrée mois_d_arrêt contenu date
+  entrée clôture_exercice_exigibilité contenu date
+  interne nombre_de_mois contenu entier
+    dépend de mois_d_exigibilité contenu date
+  résultat redevable contenu booléen
+  résultat lignes_brutes_du_prélèvement contenu liste de argent
+  résultat échéance contenu date
+  résultat déductibilité contenu booléen
+
+champ d'application PrélèvementÉcartsConversion:
+  # LEGIARTI000006303907, début de validité de la version.
+  assertion date_d_application >= |2004-06-01|
+  # Cohérence des entrées, CGI, article 235 ter XA, deuxième alinéa : les droits ne sont pas négatifs.
+  assertion pour tout droit parmi droits_sur_écarts_non_imposés on a droit.montant >= 0 €
+
+  # CGI, article 235 ter XA, premier alinéa : prélèvement dû en cas de condition non respectée, sauf
+  # incorporation du prêt au capital de la société emprunteuse.
+  définition redevable égal à
+    appréciation_condition_38_méconnue_prêt_en_cours_dans_délai et non prêt_incorporé_au_capital
+
+  # CGI, article 235 ter XA, deuxième alinéa : mois compris entre le premier jour du mois suivant celui
+  # de l'exigibilité et le dernier jour du mois du paiement ou de la proposition de rectification.
+  définition nombre_de_mois de mois_d_exigibilité égal à
+    soit écart égal à
+      # CGI, article 235 ter XA, deuxième alinéa : décompte par mois, douze par année.
+      (Date.accès_année de mois_d_arrêt - Date.accès_année de mois_d_exigibilité) * 12
+      + Date.accès_mois de mois_d_arrêt - Date.accès_mois de mois_d_exigibilité
+    dans
+    # CGI, article 235 ter XA, deuxième alinéa : aucun mois avant le mois suivant l'exigibilité.
+    si écart > 0 alors écart sinon 0
+
+  # TODO juridique : le texte ne précise pas comment « tenir compte » des droits acquittés sur les écarts
+  # non déduits ; les lignes sont calculées avant cette prise en compte.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit chaque ligne au centime, une seule
+  # fois, après multiplication du taux mensuel par le nombre de mois.
+  # CGI, article 235 ter XA, deuxième alinéa : droits des écarts non imposés, au taux de 0,75 % par mois.
+  définition lignes_brutes_du_prélèvement égal à
+    si non redevable alors []
+    sinon
+      transforme chaque droit parmi droits_sur_écarts_non_imposés en
+        droit.montant
+        # CGI, article 235 ter XA, deuxième alinéa : taux de 0,75 % par mois.
+        * (0,75% * (décimal de (nombre_de_mois de droit.mois_d_exigibilité)))
+
+  # TODO juridique : quand le quatrième mois n'a pas le quantième de la clôture, l'échéance est ramenée au
+  # dernier jour de ce mois ; le texte ne le précise pas.
+  # CGI, article 235 ter XA, troisième alinéa : acquittement dans les quatre mois suivant la clôture.
+  définition échéance égal à
+    # CGI, article 235 ter XA, troisième alinéa : délai de quatre mois.
+    Date.ajout_arrondi_inférieur de clôture_exercice_exigibilité, 4 mois
+
+  # CGI, article 235 ter XA, troisième alinéa : le prélèvement n'est pas déductible du résultat imposable.
+  définition déductibilité égal à faux
+
+#[test]
+déclaration champ d'application TestPrélèvementÉcartsConversion:
+  prélèvement_dû champ d'application PrélèvementÉcartsConversion
+  prêt_incorporé champ d'application PrélèvementÉcartsConversion
+  conditions_respectées champ d'application PrélèvementÉcartsConversion
+
+champ d'application TestPrélèvementÉcartsConversion:
+  # LEGIARTI000006303907, date de début de la version : le cas s'applique dès le premier jour.
+  définition prélèvement_dû.date_d_application égal à |2004-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêt en mars 2005. Droit de 10 000 € exigible en mars 2004 : 12 mois, 900 €. Droit de 1 234 € exigible en février 2005 : 1 mois, 9,255 € arrondi à 9,26 €. Droit de 500 € exigible en mars 2005 : aucun mois. Clôture le 31 décembre 2004, échéance le 30 avril 2005.
+  définition prélèvement_dû.appréciation_condition_38_méconnue_prêt_en_cours_dans_délai égal à vrai
+  définition prélèvement_dû.prêt_incorporé_au_capital égal à faux
+  définition prélèvement_dû.droits_sur_écarts_non_imposés égal à [
+    PrélèvementÉcartsConversionDroit { -- montant: 10 000 € -- mois_d_exigibilité: |2004-03-15| };
+    PrélèvementÉcartsConversionDroit { -- montant: 1 234 € -- mois_d_exigibilité: |2005-02-28| };
+    PrélèvementÉcartsConversionDroit { -- montant: 500 € -- mois_d_exigibilité: |2005-03-01| }
+  ]
+  définition prélèvement_dû.droits_acquittés_sur_écarts_non_déduits égal à []
+  définition prélèvement_dû.mois_d_arrêt égal à |2005-03-31|
+  définition prélèvement_dû.clôture_exercice_exigibilité égal à |2004-12-31|
+  assertion prélèvement_dû.redevable
+  assertion nombre de prélèvement_dû.lignes_brutes_du_prélèvement = 3
+  assertion existe ligne parmi prélèvement_dû.lignes_brutes_du_prélèvement tel que ligne = 900 €
+  assertion existe ligne parmi prélèvement_dû.lignes_brutes_du_prélèvement tel que ligne = 9,26 €
+  assertion existe ligne parmi prélèvement_dû.lignes_brutes_du_prélèvement tel que ligne = 0 €
+  assertion (Argent.somme de prélèvement_dû.lignes_brutes_du_prélèvement) = 909,26 €
+  assertion prélèvement_dû.échéance = |2005-04-30|
+  assertion non prélèvement_dû.déductibilité
+  # LEGIARTI000006303907, date de début de la version : le cas s'applique dès le premier jour.
+  définition prêt_incorporé.date_d_application égal à |2004-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prêt incorporé au capital, clôture le 15 juin 2004, échéance le 15 octobre 2004.
+  définition prêt_incorporé.appréciation_condition_38_méconnue_prêt_en_cours_dans_délai égal à vrai
+  définition prêt_incorporé.prêt_incorporé_au_capital égal à vrai
+  définition prêt_incorporé.droits_sur_écarts_non_imposés égal à [
+    PrélèvementÉcartsConversionDroit { -- montant: 10 000 € -- mois_d_exigibilité: |2003-03-15| }
+  ]
+  définition prêt_incorporé.droits_acquittés_sur_écarts_non_déduits égal à []
+  définition prêt_incorporé.mois_d_arrêt égal à |2004-06-30|
+  définition prêt_incorporé.clôture_exercice_exigibilité égal à |2004-06-15|
+  assertion non prêt_incorporé.redevable
+  assertion nombre de prêt_incorporé.lignes_brutes_du_prélèvement = 0
+  assertion prêt_incorporé.échéance = |2004-10-15|
+  # LEGIARTI000006303907, date de début de la version : le cas s'applique dès le premier jour.
+  définition conditions_respectées.date_d_application égal à |2004-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de l'article 38 respectées.
+  définition conditions_respectées.appréciation_condition_38_méconnue_prêt_en_cours_dans_délai
+    égal à faux
+  définition conditions_respectées.prêt_incorporé_au_capital égal à faux
+  définition conditions_respectées.droits_sur_écarts_non_imposés égal à [
+    PrélèvementÉcartsConversionDroit { -- montant: 10 000 € -- mois_d_exigibilité: |2003-03-15| }
+  ]
+  définition conditions_respectées.droits_acquittés_sur_écarts_non_déduits égal à []
+  définition conditions_respectées.mois_d_arrêt égal à |2004-06-30|
+  définition conditions_respectées.clôture_exercice_exigibilité égal à |2004-06-15|
+  assertion non conditions_respectées.redevable
+  assertion nombre de conditions_respectées.lignes_brutes_du_prélèvement = 0
+```

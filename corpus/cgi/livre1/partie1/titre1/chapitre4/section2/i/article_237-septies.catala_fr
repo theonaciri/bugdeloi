@@ -1,0 +1,238 @@
+#### Article 237 septies|LEGIARTI000006303958
+
+I. – La majoration ou la minoration du bénéfice imposable du premier exercice ouvert à compter du 1er janvier 2005 résultant de l'application aux immobilisations de la méthode par composants est répartie, par parts égales, sur cet exercice et les quatre exercices ou périodes d'imposition suivants. Toutefois, lorsque le montant de la majoration ou minoration mentionnée au premier alinéa n'excède pas 150 000 €, l'entreprise peut renoncer à l'étalement prévu à ce même alinéa. II. – Le montant des charges à répartir, à l'exception des droits de mutation, honoraires ou commissions et frais d'actes, transféré dans un compte d'immobilisation au titre des exercices ouverts à compter du 1er janvier 2004, ne peut être amorti ou déprécié. Pour l'application des dispositions de l'article 39 duodecies, les plus ou moins-values sont respectivement majorées ou minorées du montant des charges à répartir mentionnées au premier alinéa diminué des amortissements exclus des charges déductibles en application du même alinéa. III. – Un décret en Conseil d'Etat précise les conditions d'application du I.
+
+Interface `ComposantsEtChargesÀRépartir@v1`. Version applicable à compter du 2005-01-01, sans date de fin connue.
+
+L’appelant fournit la date d’ouverture de l’exercice considéré et indique s’il s’agit du premier exercice ouvert à compter du 1er janvier 2005. Il fournit la majoration (positive) ou la minoration (négative) du bénéfice due à la méthode par composants, dit si l’entreprise renonce à l’étalement, puis donne les charges à répartir transférées en compte d’immobilisation, hors droits de mutation, honoraires, commissions et frais d’actes, les amortissements exclus des charges déductibles et le résultat de la cession étudiée.
+
+La répartition donne un montant signé par rang d’exercice, le rang 0 désignant le premier exercice. La correction de cession est le montant dont la plus-value est majorée ou la moins-value minorée. Le III renvoie à un décret et n’est pas traduit.
+
+```catala
+déclaration énumération ComposantsEtChargesÀRépartirCession:
+  -- PlusValue contenu argent
+  -- MoinsValue contenu argent
+
+déclaration structure ComposantsEtChargesÀRépartirPart:
+  donnée rang contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application ComposantsEtChargesÀRépartir:
+  entrée date_d_application contenu date
+  entrée date_d_ouverture contenu date
+  entrée premier_exercice_visé contenu booléen
+  entrée variation_due_aux_composants contenu argent
+  entrée renonciation contenu booléen
+  entrée charges_transférées_hors_exceptions contenu argent
+  entrée amortissements_exclus contenu argent
+  entrée résultat_de_cession contenu ComposantsEtChargesÀRépartirCession
+  interne étalement_du_premier_exercice contenu booléen
+  interne renonciation_admise contenu booléen
+  interne cumul_étalé contenu argent
+    dépend de nombre_d_exercices contenu entier
+  interne charges_visées contenu booléen
+  interne montant_net contenu argent
+  résultat répartition contenu liste de ComposantsEtChargesÀRépartirPart
+  résultat charges_non_amortissables_ni_dépréciables contenu argent
+  résultat correction_de_cession contenu argent
+
+champ d'application ComposantsEtChargesÀRépartir:
+  # LEGIARTI000006303958, début de validité de la version.
+  assertion date_d_application >= |2005-01-01|
+  # Cohérence des entrées, CGI, article 237 septies, II : les amortissements exclus portent sur les
+  # charges et ne les dépassent pas.
+  assertion amortissements_exclus >= 0 € et amortissements_exclus <= charges_transférées_hors_exceptions
+  # Cohérence des entrées, CGI, article 237 septies, II : le montant d'une plus ou moins-value est fourni
+  # positif.
+  assertion (selon résultat_de_cession sous forme
+    -- PlusValue contenu gain : gain >= 0 €
+    # Cohérence des entrées, CGI, article 237 septies, II : perte en valeur absolue.
+    -- MoinsValue contenu perte : perte >= 0 €)
+
+  # CGI, article 237 septies, I, premier alinéa : premier exercice ouvert à compter du 1er janvier 2005.
+  définition étalement_du_premier_exercice égal à
+    # CGI, article 237 septies, I : « à compter du 1er janvier 2005 ».
+    premier_exercice_visé et date_d_ouverture >= |2005-01-01|
+
+  # TODO juridique : « n'excède pas 150 000 € » est appliqué au montant en valeur absolue, pour la
+  # majoration comme pour la minoration.
+  # CGI, article 237 septies, I, second alinéa : renonciation ouverte quand le montant n'excède pas
+  # 150 000 €.
+  définition renonciation_admise égal à
+    renonciation
+    # CGI, article 237 septies, I, second alinéa : seuil de 150 000 €, appliqué à la majoration.
+    et variation_due_aux_composants <= 150 000 €
+    # CGI, article 237 septies, I, second alinéa : même seuil de 150 000 € pour la minoration.
+    et variation_due_aux_composants >= 0 € - 150 000 €
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; chaque part est la différence entre deux cumuls
+  # arrondis au centime, pour que les cinq parts fassent exactement le montant réparti.
+  # CGI, article 237 septies, I, premier alinéa : parts égales sur cinq exercices.
+  définition cumul_étalé de nombre_d_exercices égal à
+    # CGI, article 237 septies, I : l'exercice et les quatre suivants, soit cinq parts.
+    variation_due_aux_composants * ((décimal de nombre_d_exercices) / 5,0)
+
+  # CGI, article 237 septies, I : répartition sur cet exercice et les quatre exercices ou périodes
+  # d'imposition suivants, sauf renonciation admise.
+  définition répartition égal à
+    si non étalement_du_premier_exercice alors []
+    sinon si renonciation_admise
+    # CGI, article 237 septies, I, second alinéa : sans étalement, tout sur le premier exercice (rang 0).
+    alors [ComposantsEtChargesÀRépartirPart { -- rang: 0 -- montant: variation_due_aux_composants }]
+    sinon
+      # CGI, article 237 septies, I : rangs 0 à 4.
+      transforme chaque rang parmi [0; 1; 2; 3; 4] en
+        ComposantsEtChargesÀRépartirPart {
+          -- rang: rang
+          # CGI, article 237 septies, I : part de l'exercice de ce rang.
+          -- montant: (cumul_étalé de (rang + 1)) - (cumul_étalé de rang)
+        }
+
+  # CGI, article 237 septies, II, premier alinéa : exercices ouverts à compter du 1er janvier 2004.
+  définition charges_visées égal à
+    # CGI, article 237 septies, II : « à compter du 1er janvier 2004 ».
+    date_d_ouverture >= |2004-01-01|
+
+  # CGI, article 237 septies, II, premier alinéa : les charges transférées ne peuvent être ni amorties ni
+  # dépréciées.
+  définition charges_non_amortissables_ni_dépréciables égal à
+    si charges_visées
+    alors charges_transférées_hors_exceptions
+    # CGI, article 237 septies, II : exercice antérieur à 2004.
+    sinon 0 €
+
+  # CGI, article 237 septies, II, second alinéa : charges diminuées des amortissements exclus.
+  définition montant_net égal à
+    charges_non_amortissables_ni_dépréciables
+    - (si charges_visées
+       alors amortissements_exclus
+       # CGI, article 237 septies, II : rien à diminuer hors du champ.
+       sinon 0 €)
+
+  # TODO juridique : le texte ne règle pas le cas d'une charge nette supérieure à la moins-value ; la
+  # minoration est limitée au montant de la moins-value, qui ne devient pas une plus-value.
+  # CGI, article 237 septies, II, second alinéa : plus-values majorées et moins-values minorées de ce
+  # montant, pour l'application de l'article 39 duodecies.
+  définition correction_de_cession égal à
+    selon résultat_de_cession sous forme
+    -- PlusValue contenu gain : montant_net
+    -- MoinsValue contenu perte : Argent.min de montant_net, perte
+
+#[test]
+déclaration champ d'application TestComposantsEtChargesÀRépartir:
+  étalement champ d'application ComposantsEtChargesÀRépartir
+  au_seuil_avec_renonciation champ d'application ComposantsEtChargesÀRépartir
+  au_dessus_du_seuil champ d'application ComposantsEtChargesÀRépartir
+  minoration_au_seuil champ d'application ComposantsEtChargesÀRépartir
+  minoration_au_delà champ d'application ComposantsEtChargesÀRépartir
+  autre_exercice champ d'application ComposantsEtChargesÀRépartir
+  exercice_de_2004 champ d'application ComposantsEtChargesÀRépartir
+  exercice_de_2003 champ d'application ComposantsEtChargesÀRépartir
+
+champ d'application TestComposantsEtChargesÀRépartir:
+  # LEGIARTI000006303958, date de début de la version : le cas s'applique dès le premier jour.
+  définition étalement.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; minoration de 1 000,03 € en cinq parts de −200,00 € à −200,01 € ; plus-value, charges 9 000 € moins 2 000 € d'amortissements exclus, majoration de 7 000 €.
+  définition étalement.date_d_ouverture égal à |2005-01-01|
+  définition étalement.premier_exercice_visé égal à vrai
+  définition étalement.variation_due_aux_composants égal à 0 € - 1 000,03 €
+  définition étalement.renonciation égal à faux
+  définition étalement.charges_transférées_hors_exceptions égal à 9 000 €
+  définition étalement.amortissements_exclus égal à 2 000 €
+  définition étalement.résultat_de_cession égal à PlusValue contenu 3 000 €
+  assertion nombre de étalement.répartition = 5
+  assertion (Argent.somme de (transforme chaque p parmi étalement.répartition en p.montant))
+    = 0 € - 1 000,03 €
+  assertion pour tout p parmi étalement.répartition on a
+    p.montant = 0 € - 200,00 € ou p.montant = 0 € - 200,01 €
+  assertion étalement.charges_non_amortissables_ni_dépréciables = 9 000 €
+  assertion étalement.correction_de_cession = 7 000 €
+  # LEGIARTI000006303958, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_seuil_avec_renonciation.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; majoration de 150 000 € avec renonciation : tout au rang 0 ; moins-value de 10 000 € supérieure à la charge nette de 7 000 €.
+  définition au_seuil_avec_renonciation.date_d_ouverture égal à |2005-03-01|
+  définition au_seuil_avec_renonciation.premier_exercice_visé égal à vrai
+  définition au_seuil_avec_renonciation.variation_due_aux_composants égal à 150 000 €
+  définition au_seuil_avec_renonciation.renonciation égal à vrai
+  définition au_seuil_avec_renonciation.charges_transférées_hors_exceptions égal à 9 000 €
+  définition au_seuil_avec_renonciation.amortissements_exclus égal à 2 000 €
+  définition au_seuil_avec_renonciation.résultat_de_cession égal à MoinsValue contenu 10 000 €
+  assertion nombre de au_seuil_avec_renonciation.répartition = 1
+  assertion existe p parmi au_seuil_avec_renonciation.répartition tel que
+    p.rang = 0 et p.montant = 150 000 €
+  assertion au_seuil_avec_renonciation.correction_de_cession = 7 000 €
+  # LEGIARTI000006303958, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_dessus_du_seuil.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 150 000,01 € : la renonciation est sans effet ; moins-value de 4 000 € inférieure à la charge nette, minoration limitée à 4 000 €.
+  définition au_dessus_du_seuil.date_d_ouverture égal à |2005-03-01|
+  définition au_dessus_du_seuil.premier_exercice_visé égal à vrai
+  définition au_dessus_du_seuil.variation_due_aux_composants égal à 150 000,01 €
+  définition au_dessus_du_seuil.renonciation égal à vrai
+  définition au_dessus_du_seuil.charges_transférées_hors_exceptions égal à 9 000 €
+  définition au_dessus_du_seuil.amortissements_exclus égal à 2 000 €
+  définition au_dessus_du_seuil.résultat_de_cession égal à MoinsValue contenu 4 000 €
+  assertion nombre de au_dessus_du_seuil.répartition = 5
+  assertion (Argent.somme de (transforme chaque p parmi au_dessus_du_seuil.répartition en p.montant))
+    = 150 000,01 €
+  assertion au_dessus_du_seuil.correction_de_cession = 4 000 €
+  # LEGIARTI000006303958, date de début de la version : le cas s'applique dès le premier jour.
+  définition minoration_au_seuil.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; minoration de 150 000 € avec renonciation.
+  définition minoration_au_seuil.date_d_ouverture égal à |2005-03-01|
+  définition minoration_au_seuil.premier_exercice_visé égal à vrai
+  définition minoration_au_seuil.variation_due_aux_composants égal à 0 € - 150 000 €
+  définition minoration_au_seuil.renonciation égal à vrai
+  définition minoration_au_seuil.charges_transférées_hors_exceptions égal à 0 €
+  définition minoration_au_seuil.amortissements_exclus égal à 0 €
+  définition minoration_au_seuil.résultat_de_cession égal à PlusValue contenu 0 €
+  assertion nombre de minoration_au_seuil.répartition = 1
+  assertion existe p parmi minoration_au_seuil.répartition tel que
+    p.rang = 0 et p.montant = 0 € - 150 000 €
+  # LEGIARTI000006303958, date de début de la version : le cas s'applique dès le premier jour.
+  définition minoration_au_delà.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; minoration de 150 000,01 € : étalement malgré la renonciation.
+  définition minoration_au_delà.date_d_ouverture égal à |2005-03-01|
+  définition minoration_au_delà.premier_exercice_visé égal à vrai
+  définition minoration_au_delà.variation_due_aux_composants égal à 0 € - 150 000,01 €
+  définition minoration_au_delà.renonciation égal à vrai
+  définition minoration_au_delà.charges_transférées_hors_exceptions égal à 0 €
+  définition minoration_au_delà.amortissements_exclus égal à 0 €
+  définition minoration_au_delà.résultat_de_cession égal à PlusValue contenu 0 €
+  assertion nombre de minoration_au_delà.répartition = 5
+  # LEGIARTI000006303958, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_exercice.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercice ouvert en 2006 qui n'est pas le premier visé : aucune répartition.
+  définition autre_exercice.date_d_ouverture égal à |2006-01-01|
+  définition autre_exercice.premier_exercice_visé égal à faux
+  définition autre_exercice.variation_due_aux_composants égal à 200 000 €
+  définition autre_exercice.renonciation égal à faux
+  définition autre_exercice.charges_transférées_hors_exceptions égal à 0 €
+  définition autre_exercice.amortissements_exclus égal à 0 €
+  définition autre_exercice.résultat_de_cession égal à PlusValue contenu 0 €
+  assertion nombre de autre_exercice.répartition = 0
+  # LEGIARTI000006303958, date de début de la version : le cas s'applique dès le premier jour.
+  définition exercice_de_2004.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercice ouvert le 31 décembre 2004 : hors du I, charges visées au II ouvertes à compter du 1er janvier 2004.
+  définition exercice_de_2004.date_d_ouverture égal à |2004-12-31|
+  définition exercice_de_2004.premier_exercice_visé égal à vrai
+  définition exercice_de_2004.variation_due_aux_composants égal à 200 000 €
+  définition exercice_de_2004.renonciation égal à faux
+  définition exercice_de_2004.charges_transférées_hors_exceptions égal à 5 000 €
+  définition exercice_de_2004.amortissements_exclus égal à 1 000 €
+  définition exercice_de_2004.résultat_de_cession égal à PlusValue contenu 100 €
+  assertion nombre de exercice_de_2004.répartition = 0
+  assertion exercice_de_2004.charges_non_amortissables_ni_dépréciables = 5 000 €
+  assertion exercice_de_2004.correction_de_cession = 4 000 €
+  # LEGIARTI000006303958, date de début de la version : le cas s'applique dès le premier jour.
+  définition exercice_de_2003.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercice ouvert le 31 décembre 2003 : charges hors du II.
+  définition exercice_de_2003.date_d_ouverture égal à |2003-12-31|
+  définition exercice_de_2003.premier_exercice_visé égal à faux
+  définition exercice_de_2003.variation_due_aux_composants égal à 0 €
+  définition exercice_de_2003.renonciation égal à faux
+  définition exercice_de_2003.charges_transférées_hors_exceptions égal à 5 000 €
+  définition exercice_de_2003.amortissements_exclus égal à 1 000 €
+  définition exercice_de_2003.résultat_de_cession égal à PlusValue contenu 100 €
+  assertion exercice_de_2003.charges_non_amortissables_ni_dépréciables = 0 €
+  assertion exercice_de_2003.correction_de_cession = 0 €
+```

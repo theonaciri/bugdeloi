@@ -1,0 +1,46 @@
+#### Article 237|LEGIARTI000006303953
+
+Les dépenses afférentes aux publicités prohibées par les articles L. 3323-2, L. 3323-4 et L. 3323-5 du code de la santé publique ne sont pas admises en déduction pour la détermination des bénéfices soumis à l'impôt sur le revenu ou à l'impôt sur les sociétés.
+
+Interface `NonDéductionPublicitésProhibées@v1`. Version applicable à compter du 2001-03-31, sans date de fin connue.
+
+L’appelant apprécie si la publicité est prohibée par les articles L. 3323-2, L. 3323-4 ou L. 3323-5 du code de la santé publique et fournit la dépense qui s’y rapporte. La sortie est le montant non admis en déduction pour la détermination des bénéfices soumis à l’impôt sur le revenu ou à l’impôt sur les sociétés.
+
+```catala
+déclaration champ d'application NonDéductionPublicitésProhibées:
+  entrée date_d_application contenu date
+  entrée appréciation_publicité_prohibée_selon_csp contenu booléen
+  entrée dépense_afférente contenu argent
+  résultat montant_non_déductible contenu argent
+
+champ d'application NonDéductionPublicitésProhibées:
+  # LEGIARTI000006303953, début de validité de la version.
+  assertion date_d_application >= |2001-03-31|
+  # Cohérence des entrées, CGI, article 237 : une dépense n'est pas négative.
+  assertion dépense_afférente >= 0 €
+  # CGI, article 237 : les dépenses afférentes aux publicités prohibées ne sont pas admises en déduction.
+  définition montant_non_déductible égal à
+    si appréciation_publicité_prohibée_selon_csp
+    alors dépense_afférente
+    # CGI, article 237 : aucune exclusion pour une publicité non prohibée.
+    sinon 0 €
+
+#[test]
+déclaration champ d'application TestNonDéductionPublicitésProhibées:
+  publicité_prohibée champ d'application NonDéductionPublicitésProhibées
+  autre_publicité champ d'application NonDéductionPublicitésProhibées
+
+champ d'application TestNonDéductionPublicitésProhibées:
+  # LEGIARTI000006303953, date de début de la version : le cas s'applique dès le premier jour.
+  définition publicité_prohibée.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 7 500 € de publicité prohibée.
+  définition publicité_prohibée.appréciation_publicité_prohibée_selon_csp égal à vrai
+  définition publicité_prohibée.dépense_afférente égal à 7 500 €
+  assertion publicité_prohibée.montant_non_déductible = 7 500 €
+  # LEGIARTI000006303953, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_publicité.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publicité licite.
+  définition autre_publicité.appréciation_publicité_prohibée_selon_csp égal à faux
+  définition autre_publicité.dépense_afférente égal à 7 500 €
+  assertion autre_publicité.montant_non_déductible = 0 €
+```
