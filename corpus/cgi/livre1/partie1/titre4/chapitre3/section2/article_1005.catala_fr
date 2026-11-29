@@ -1,0 +1,134 @@
+#### Article 1005|LEGIARTI000006305721
+
+Le droit d'accroissement est payé par toutes les sociétés ou associations civiles dont les statuts admettent l'adjonction de nouveaux membres et contiennent une clause de réversion au profit des membres restants, de la part de ceux qui cessent de faire partie de la société ou association. Ce droit consiste en une taxe annuelle et obligatoire sur la valeur brute des biens meubles et immeubles possédés par les sociétés et associations désignées dans le premier alinéa.
+
+Interface `ChampDroitAccroissement1005@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant qualifie l’entité, indique si ses statuts admettent l’adjonction de membres, apprécie la clause de réversion au profit des membres restants et fournit les biens possédés avec leur nature et leur valeur brute. Les sorties disent si le droit d’accroissement s’applique et totalisent les valeurs des meubles et des immeubles. La liquidation, qui relève de l’article 1006, n’est pas traduite.
+
+```catala
+déclaration énumération ChampDroitAccroissement1005Entité:
+  -- SociétéCivile
+  -- AssociationCivile
+  -- AutreEntité1005
+
+déclaration énumération ChampDroitAccroissement1005Nature:
+  -- Meuble
+  -- Immeuble
+
+déclaration structure ChampDroitAccroissement1005Bien:
+  donnée identifiant contenu entier
+  donnée nature contenu ChampDroitAccroissement1005Nature
+  donnée valeur_brute contenu argent
+
+déclaration structure ChampDroitAccroissement1005Assiettes:
+  donnée meubles contenu argent
+  donnée immeubles contenu argent
+
+déclaration champ d'application ChampDroitAccroissement1005:
+  entrée date_d_application contenu date
+  entrée entité contenu ChampDroitAccroissement1005Entité
+  entrée statuts_admettent_adjonction_membres contenu booléen
+  entrée appréciation_clause_de_réversion_aux_membres_restants contenu booléen
+  entrée biens_possédés contenu liste de ChampDroitAccroissement1005Bien
+  résultat droit_d_accroissement_applicable contenu booléen
+  résultat assiettes_brutes_par_nature contenu optionnel de ChampDroitAccroissement1005Assiettes
+
+champ d'application ChampDroitAccroissement1005:
+  # LEGIARTI000006305721, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+  # Cohérence des entrées, CGI, article 1005 : identifiants uniques.
+  assertion pour tout a parmi biens_possédés on a
+    (nombre de (liste de b parmi biens_possédés tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 1005 : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 1005 : une valeur brute n'est pas négative.
+  assertion pour tout bien parmi biens_possédés on a bien.valeur_brute >= 0 €
+
+  # CGI, article 1005, premier alinéa : sociétés ou associations civiles admettant de nouveaux membres avec
+  # clause de réversion.
+  définition droit_d_accroissement_applicable égal à
+    (selon entité sous forme
+     -- SociétéCivile : vrai
+     -- AssociationCivile : vrai
+     -- AutreEntité1005 : faux)
+    et statuts_admettent_adjonction_membres
+    et appréciation_clause_de_réversion_aux_membres_restants
+
+  # CGI, article 1005, second alinéa : taxe annuelle sur la valeur brute des meubles et immeubles possédés.
+  définition assiettes_brutes_par_nature égal à
+    si non droit_d_accroissement_applicable alors Absent
+    sinon Présent contenu ChampDroitAccroissement1005Assiettes {
+      -- meubles:
+        Argent.somme de (transforme chaque retenu parmi
+          (liste de bien parmi biens_possédés tel que bien.nature sous forme Meuble) en retenu.valeur_brute)
+      -- immeubles:
+        Argent.somme de (transforme chaque retenu parmi
+          (liste de bien parmi biens_possédés tel que bien.nature sous forme Immeuble) en retenu.valeur_brute)
+    }
+
+#[test]
+déclaration champ d'application TestChampDroitAccroissement1005:
+  société champ d'application ChampDroitAccroissement1005
+  association champ d'application ChampDroitAccroissement1005
+  autre_entité champ d'application ChampDroitAccroissement1005
+  sans_adjonction champ d'application ChampDroitAccroissement1005
+  sans_réversion champ d'application ChampDroitAccroissement1005
+
+champ d'application TestChampDroitAccroissement1005:
+  # LEGIARTI000006305721, date de début de la version : le cas s'applique dès le premier jour.
+  définition société.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société civile : meubles 15 000 €, immeubles 200 000 €.
+  définition société.entité égal à SociétéCivile
+  définition société.statuts_admettent_adjonction_membres égal à vrai
+  définition société.appréciation_clause_de_réversion_aux_membres_restants égal à vrai
+  définition société.biens_possédés égal à [ChampDroitAccroissement1005Bien { -- identifiant: 1 -- nature: Meuble -- valeur_brute: 10 000 € }; ChampDroitAccroissement1005Bien { -- identifiant: 2 -- nature: Immeuble -- valeur_brute: 200 000 € }; ChampDroitAccroissement1005Bien { -- identifiant: 3 -- nature: Meuble -- valeur_brute: 5 000 € }]
+  assertion société.droit_d_accroissement_applicable
+  assertion (selon société.assiettes_brutes_par_nature sous forme
+    -- Présent contenu a : a.meubles = 15 000 € et a.immeubles = 200 000 €
+    -- Absent : faux)
+  # LEGIARTI000006305721, date de début de la version : le cas s'applique dès le premier jour.
+  définition association.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; association civile sans bien.
+  définition association.entité égal à AssociationCivile
+  définition association.statuts_admettent_adjonction_membres égal à vrai
+  définition association.appréciation_clause_de_réversion_aux_membres_restants égal à vrai
+  définition association.biens_possédés égal à []
+  assertion association.droit_d_accroissement_applicable
+  assertion (selon association.assiettes_brutes_par_nature sous forme
+    -- Présent contenu a : a.meubles = 0 € et a.immeubles = 0 €
+    -- Absent : faux)
+  # LEGIARTI000006305721, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_entité.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre entité.
+  définition autre_entité.entité égal à AutreEntité1005
+  définition autre_entité.statuts_admettent_adjonction_membres égal à vrai
+  définition autre_entité.appréciation_clause_de_réversion_aux_membres_restants égal à vrai
+  définition autre_entité.biens_possédés égal à [ChampDroitAccroissement1005Bien { -- identifiant: 1 -- nature: Meuble -- valeur_brute: 10 000 € }; ChampDroitAccroissement1005Bien { -- identifiant: 2 -- nature: Immeuble -- valeur_brute: 200 000 € }; ChampDroitAccroissement1005Bien { -- identifiant: 3 -- nature: Meuble -- valeur_brute: 5 000 € }]
+  assertion non autre_entité.droit_d_accroissement_applicable
+  assertion (selon autre_entité.assiettes_brutes_par_nature sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305721, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_adjonction.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; statuts sans adjonction de membres.
+  définition sans_adjonction.entité égal à SociétéCivile
+  définition sans_adjonction.statuts_admettent_adjonction_membres égal à faux
+  définition sans_adjonction.appréciation_clause_de_réversion_aux_membres_restants égal à vrai
+  définition sans_adjonction.biens_possédés égal à [ChampDroitAccroissement1005Bien { -- identifiant: 1 -- nature: Meuble -- valeur_brute: 10 000 € }; ChampDroitAccroissement1005Bien { -- identifiant: 2 -- nature: Immeuble -- valeur_brute: 200 000 € }; ChampDroitAccroissement1005Bien { -- identifiant: 3 -- nature: Meuble -- valeur_brute: 5 000 € }]
+  assertion non sans_adjonction.droit_d_accroissement_applicable
+  assertion (selon sans_adjonction.assiettes_brutes_par_nature sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305721, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_réversion.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans clause de réversion.
+  définition sans_réversion.entité égal à SociétéCivile
+  définition sans_réversion.statuts_admettent_adjonction_membres égal à vrai
+  définition sans_réversion.appréciation_clause_de_réversion_aux_membres_restants égal à faux
+  définition sans_réversion.biens_possédés égal à [ChampDroitAccroissement1005Bien { -- identifiant: 1 -- nature: Meuble -- valeur_brute: 10 000 € }; ChampDroitAccroissement1005Bien { -- identifiant: 2 -- nature: Immeuble -- valeur_brute: 200 000 € }; ChampDroitAccroissement1005Bien { -- identifiant: 3 -- nature: Meuble -- valeur_brute: 5 000 € }]
+  assertion non sans_réversion.droit_d_accroissement_applicable
+  assertion (selon sans_réversion.assiettes_brutes_par_nature sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
