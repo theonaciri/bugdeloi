@@ -1,0 +1,67 @@
+#### Article 193 ter|LEGIARTI000006303120
+
+A défaut de dispositions spécifiques, les enfants ou les personnes à charge s'entendent de ceux dont le contribuable assume la charge d'entretien à titre exclusif ou principal, nonobstant le versement ou la perception d'une pension alimentaire pour l'entretien desdits enfants (1).
+
+Interface `ChargeEntretienParDéfaut@v1`. Version applicable à compter du 2003-01-01, sans date de fin connue.
+
+L’appelant indique si une disposition spécifique définit autrement les enfants ou les personnes à charge pour la règle en cause, et apprécie la charge d’entretien assumée par le contribuable. La sortie dit si l’enfant ou la personne répond à la définition par défaut de l’article 193 ter ; elle est absente quand une disposition spécifique s’applique. Le versement ou la perception d’une pension alimentaire ne change pas le critère et n’est donc pas demandé. La note (1) est une référence éditoriale, sans règle.
+
+```catala
+déclaration énumération ChargeEntretienParDéfautCharge:
+  -- ChargeExclusive
+  -- ChargePrincipale
+  -- AutreCharge
+
+déclaration champ d'application ChargeEntretienParDéfaut:
+  entrée date_d_application contenu date
+  entrée appréciation_disposition_spécifique_applicable contenu booléen
+  entrée appréciation_charge_entretien contenu ChargeEntretienParDéfautCharge
+  résultat qualifie_au_sens_de_193_ter contenu optionnel de booléen
+
+champ d'application ChargeEntretienParDéfaut:
+  # LEGIARTI000006303120, début de validité de la version.
+  assertion date_d_application >= |2003-01-01|
+  # CGI, article 193 ter : à défaut de dispositions spécifiques, sont à charge ceux dont le contribuable
+  # assume l'entretien à titre exclusif ou principal, pension alimentaire versée ou perçue ou non.
+  définition qualifie_au_sens_de_193_ter égal à
+    si appréciation_disposition_spécifique_applicable
+    alors Absent
+    sinon
+      selon appréciation_charge_entretien sous forme
+      -- ChargeExclusive : Présent contenu vrai
+      -- ChargePrincipale : Présent contenu vrai
+      -- AutreCharge : Présent contenu faux
+
+#[test]
+déclaration champ d'application TestChargeEntretienParDéfaut:
+  exclusive champ d'application ChargeEntretienParDéfaut
+  principale champ d'application ChargeEntretienParDéfaut
+  autre champ d'application ChargeEntretienParDéfaut
+  disposition_spécifique champ d'application ChargeEntretienParDéfaut
+
+champ d'application TestChargeEntretienParDéfaut:
+  # LEGIARTI000006303120, date de début de la version : le cas s'applique dès le premier jour.
+  définition exclusive.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : charge d'entretien exclusive.
+  définition exclusive.appréciation_disposition_spécifique_applicable égal à faux
+  définition exclusive.appréciation_charge_entretien égal à ChargeExclusive
+  assertion exclusive.qualifie_au_sens_de_193_ter = Présent contenu vrai
+  # LEGIARTI000006303120, date de début de la version : le cas s'applique dès le premier jour.
+  définition principale.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : charge d'entretien principale.
+  définition principale.appréciation_disposition_spécifique_applicable égal à faux
+  définition principale.appréciation_charge_entretien égal à ChargePrincipale
+  assertion principale.qualifie_au_sens_de_193_ter = Présent contenu vrai
+  # LEGIARTI000006303120, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : charge ni exclusive ni principale.
+  définition autre.appréciation_disposition_spécifique_applicable égal à faux
+  définition autre.appréciation_charge_entretien égal à AutreCharge
+  assertion autre.qualifie_au_sens_de_193_ter = Présent contenu faux
+  # LEGIARTI000006303120, date de début de la version : le cas s'applique dès le premier jour.
+  définition disposition_spécifique.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : une disposition spécifique régit la notion.
+  définition disposition_spécifique.appréciation_disposition_spécifique_applicable égal à vrai
+  définition disposition_spécifique.appréciation_charge_entretien égal à ChargeExclusive
+  assertion disposition_spécifique.qualifie_au_sens_de_193_ter = Absent
+```

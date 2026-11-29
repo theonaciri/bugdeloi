@@ -1,0 +1,162 @@
+#### Article 200 bis|LEGIARTI000006303326
+
+La réduction d'impôt prévue à l'article 238 bis est imputée sur l'impôt sur le revenu dû au titre de l'année au cours de laquelle les dépenses ont été réalisées. L'excédent éventuel est utilisé pour le paiement de l'impôt sur le revenu dû au titre des cinq années suivant celle au titre de laquelle elle est constatée. Un décret fixe les obligations déclaratives et les modalités d'imputation des dispositions du présent article.
+
+Interface `ReportRéduction238BisIR@v1`. Version applicable à compter du 2003-08-03, sans date de fin connue.
+
+L’appelant fournit une réduction d’impôt de l’article 238 bis, l’année des dépenses, l’année au titre de laquelle l’excédent est constaté et, année par année, l’impôt sur le revenu encore disponible pour l’imputation (une année au plus par ligne ; une année absente vaut zéro). La traduction traite une réduction isolée : l’ordre entre plusieurs réductions reportées n’est pas réglé ici.
+
+Les sorties donnent l’imputation sur l’impôt de l’année des dépenses, la fenêtre des cinq années de report et, pour chacune de ces années, le montant imputé. Les imputations se suivent dans l’ordre des années, jusqu’à épuisement de l’excédent. Les obligations déclaratives et les modalités fixées par décret (second alinéa) ne sont pas traduites.
+
+```catala
+déclaration structure ReportRéduction238BisIRImpôt:
+  donnée année contenu entier
+  donnée impôt_disponible contenu argent
+
+déclaration structure ReportRéduction238BisIRFenêtre:
+  donnée première_année contenu entier
+  donnée dernière_année contenu entier
+
+déclaration structure ReportRéduction238BisIRImputation:
+  donnée année contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application ReportRéduction238BisIR:
+  entrée date_d_application contenu date
+  entrée réduction_238_bis contenu argent
+  entrée année_de_dépense contenu entier
+  entrée année_de_constat_de_l_excédent contenu entier
+  entrée impôts_disponibles_par_année contenu liste de ReportRéduction238BisIRImpôt
+  interne excédent contenu argent
+  résultat imputation_initiale contenu argent
+  résultat fenêtre_de_report contenu ReportRéduction238BisIRFenêtre
+  résultat imputations_sur_impôt_dû contenu liste de ReportRéduction238BisIRImputation
+
+champ d'application ReportRéduction238BisIR:
+  # LEGIARTI000006303326, début de validité de la version.
+  assertion date_d_application >= |2003-08-03|
+  # Cohérence des entrées, CGI, article 200 bis, premier alinéa : réduction et impôts non négatifs.
+  assertion réduction_238_bis >= 0 €
+  # Cohérence des entrées, CGI, article 200 bis, premier alinéa : un impôt disponible n'est pas négatif.
+  assertion pour tout ligne parmi impôts_disponibles_par_année on a ligne.impôt_disponible >= 0 €
+  # Cohérence des entrées, CGI, article 200 bis, premier alinéa : un seul impôt dû au titre d'une année.
+  assertion pour tout ligne parmi impôts_disponibles_par_année on a
+    (nombre de (liste de autre parmi impôts_disponibles_par_année tel que autre.année = ligne.année))
+    # Cohérence des entrées, CGI, article 200 bis : une ligne par année.
+    = 1
+  # Cohérence des entrées, CGI, article 200 bis, premier alinéa : l'excédent n'est pas constaté avant
+  # l'année des dépenses.
+  assertion année_de_constat_de_l_excédent >= année_de_dépense
+
+  # CGI, article 200 bis, premier alinéa, première phrase : imputation sur l'impôt dû au titre de l'année
+  # au cours de laquelle les dépenses ont été réalisées.
+  définition imputation_initiale égal à
+    Argent.min de réduction_238_bis,
+      (Argent.somme de (transforme chaque ligne parmi
+        (liste de candidate parmi impôts_disponibles_par_année tel que candidate.année = année_de_dépense)
+        en ligne.impôt_disponible))
+
+  # CGI, article 200 bis, premier alinéa, seconde phrase : l'excédent éventuel.
+  définition excédent égal à réduction_238_bis - imputation_initiale
+
+  # CGI, article 200 bis, premier alinéa, seconde phrase : « les cinq années suivant celle au titre de
+  # laquelle elle est constatée ».
+  définition fenêtre_de_report égal à ReportRéduction238BisIRFenêtre {
+    # CGI, article 200 bis, premier alinéa : première année suivant celle du constat.
+    -- première_année: année_de_constat_de_l_excédent + 1
+    # CGI, article 200 bis, premier alinéa : cinquième année suivant celle du constat.
+    -- dernière_année: année_de_constat_de_l_excédent + 5
+  }
+
+  # TODO juridique : le texte ne fixe pas l'ordre d'imputation entre les cinq années ; l'excédent est
+  # imputé année après année, dans l'ordre chronologique.
+  # TODO juridique : quand l'excédent est constaté après l'année des dépenses, les années comprises entre
+  # les deux ne reçoivent aucune imputation, la fenêtre partant de l'année du constat.
+  # CGI, article 200 bis, premier alinéa, seconde phrase : excédent utilisé pour payer l'impôt dû au
+  # titre des cinq années, dans la limite de l'impôt de chacune.
+  définition imputations_sur_impôt_dû égal à
+    # CGI, article 200 bis, premier alinéa : les rangs des cinq années suivant le constat.
+    transforme chaque rang parmi [1; 2; 3; 4; 5] en
+      soit année_du_report égal à année_de_constat_de_l_excédent + rang dans
+      soit impôt_de_l_année égal à
+        Argent.somme de (transforme chaque ligne parmi
+          (liste de candidate parmi impôts_disponibles_par_année tel que candidate.année = année_du_report)
+          en ligne.impôt_disponible)
+      dans
+      soit impôts_des_années_antérieures égal à
+        Argent.somme de (transforme chaque ligne parmi
+          (liste de candidate parmi impôts_disponibles_par_année tel que
+            candidate.année > année_de_constat_de_l_excédent et candidate.année < année_du_report)
+          en ligne.impôt_disponible)
+      dans
+      ReportRéduction238BisIRImputation {
+        -- année: année_du_report
+        -- montant:
+          Argent.min de impôt_de_l_année,
+            # CGI, article 200 bis, premier alinéa : seul le reliquat d'excédent reste imputable.
+            (Argent.max de 0 €, (excédent - impôts_des_années_antérieures))
+      }
+
+#[test]
+déclaration champ d'application TestReportRéduction238BisIR:
+  report_sur_trois_années champ d'application ReportRéduction238BisIR
+  sans_excédent champ d'application ReportRéduction238BisIR
+  fenêtre_dépassée champ d'application ReportRéduction238BisIR
+
+champ d'application TestReportRéduction238BisIR:
+  # LEGIARTI000006303326, date de début de la version : le cas s'applique dès le premier jour.
+  définition report_sur_trois_années.date_d_application égal à |2003-08-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réduction de 10 000 €, 3 000 € imputés en 2004, excédent de 7 000 € ; 2 500 € en 2005, rien en 2006 (aucun impôt), 4 000 € en 2007, 500 € en 2008, rien en 2009.
+  définition report_sur_trois_années.réduction_238_bis égal à 10 000 €
+  définition report_sur_trois_années.année_de_dépense égal à 2004
+  définition report_sur_trois_années.année_de_constat_de_l_excédent égal à 2004
+  définition report_sur_trois_années.impôts_disponibles_par_année égal à [
+    ReportRéduction238BisIRImpôt { -- année: 2004 -- impôt_disponible: 3 000 € };
+    ReportRéduction238BisIRImpôt { -- année: 2005 -- impôt_disponible: 2 500 € };
+    ReportRéduction238BisIRImpôt { -- année: 2007 -- impôt_disponible: 4 000 € };
+    ReportRéduction238BisIRImpôt { -- année: 2008 -- impôt_disponible: 6 000 € };
+    ReportRéduction238BisIRImpôt { -- année: 2009 -- impôt_disponible: 1 000 € }
+  ]
+  assertion report_sur_trois_années.imputation_initiale = 3 000 €
+  assertion report_sur_trois_années.fenêtre_de_report = ReportRéduction238BisIRFenêtre {
+    -- première_année: 2005
+    -- dernière_année: 2009
+  }
+  assertion nombre de report_sur_trois_années.imputations_sur_impôt_dû = 5
+  assertion existe i parmi report_sur_trois_années.imputations_sur_impôt_dû tel que
+    i.année = 2005 et i.montant = 2 500 €
+  assertion existe i parmi report_sur_trois_années.imputations_sur_impôt_dû tel que
+    i.année = 2006 et i.montant = 0 €
+  assertion existe i parmi report_sur_trois_années.imputations_sur_impôt_dû tel que
+    i.année = 2007 et i.montant = 4 000 €
+  assertion existe i parmi report_sur_trois_années.imputations_sur_impôt_dû tel que
+    i.année = 2008 et i.montant = 500 €
+  assertion existe i parmi report_sur_trois_années.imputations_sur_impôt_dû tel que
+    i.année = 2009 et i.montant = 0 €
+  # LEGIARTI000006303326, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_excédent.date_d_application égal à |2003-08-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € de réduction entièrement imputés sur 3 000 € d'impôt.
+  définition sans_excédent.réduction_238_bis égal à 1 000 €
+  définition sans_excédent.année_de_dépense égal à 2004
+  définition sans_excédent.année_de_constat_de_l_excédent égal à 2004
+  définition sans_excédent.impôts_disponibles_par_année égal à [
+    ReportRéduction238BisIRImpôt { -- année: 2004 -- impôt_disponible: 3 000 € };
+    ReportRéduction238BisIRImpôt { -- année: 2005 -- impôt_disponible: 2 500 € }
+  ]
+  assertion sans_excédent.imputation_initiale = 1 000 €
+  assertion (Argent.somme de
+    (transforme chaque i parmi sans_excédent.imputations_sur_impôt_dû en i.montant)) = 0 €
+  # LEGIARTI000006303326, date de début de la version : le cas s'applique dès le premier jour.
+  définition fenêtre_dépassée.date_d_application égal à |2003-08-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun impôt en 2004, 100 € en 2009 imputés, les 5 000 € d'impôt de 2010, hors fenêtre, ne reçoivent rien.
+  définition fenêtre_dépassée.réduction_238_bis égal à 900 €
+  définition fenêtre_dépassée.année_de_dépense égal à 2004
+  définition fenêtre_dépassée.année_de_constat_de_l_excédent égal à 2004
+  définition fenêtre_dépassée.impôts_disponibles_par_année égal à [
+    ReportRéduction238BisIRImpôt { -- année: 2009 -- impôt_disponible: 100 € };
+    ReportRéduction238BisIRImpôt { -- année: 2010 -- impôt_disponible: 5 000 € }
+  ]
+  assertion fenêtre_dépassée.imputation_initiale = 0 €
+  assertion (Argent.somme de
+    (transforme chaque i parmi fenêtre_dépassée.imputations_sur_impôt_dû en i.montant)) = 100 €
+```

@@ -1,0 +1,48 @@
+#### Article 205|LEGIARTI000006303408
+
+Il est établi un impôt sur l'ensemble des bénéfices ou revenus réalisés par les sociétés et autres personnes morales désignées à l'article 206. Cet impôt est désigné sous le nom d'impôt sur les sociétés.
+
+Interface `PerimetreImpotSocietes205@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant indique si l’entité est désignée à l’article 206 et fournit la liste des bénéfices ou revenus qu’elle a réalisés. La sortie reprend l’ensemble de cette liste comme entrant dans le champ de l’impôt sur les sociétés ; elle est absente pour une entité non désignée. La détermination de l’assiette nette et le calcul de l’impôt ne sont pas traduits ici.
+
+```catala
+déclaration champ d'application PerimetreImpotSocietes205:
+  entrée date_d_application contenu date
+  entrée entité_désignée_par_206 contenu booléen
+  entrée bénéfices_ou_revenus_réalisés contenu liste de argent
+  résultat revenus_dans_le_champ_de_l_is contenu optionnel de liste de argent
+
+champ d'application PerimetreImpotSocietes205:
+  # LEGIARTI000006303408, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # CGI, article 205 : l'impôt sur les sociétés est établi sur l'ensemble des bénéfices ou revenus
+  # réalisés par les sociétés et personnes morales désignées à l'article 206.
+  définition revenus_dans_le_champ_de_l_is égal à
+    si entité_désignée_par_206
+    alors Présent contenu bénéfices_ou_revenus_réalisés
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestPerimetreImpotSocietes205:
+  entité_désignée champ d'application PerimetreImpotSocietes205
+  autre_entité champ d'application PerimetreImpotSocietes205
+
+champ d'application TestPerimetreImpotSocietes205:
+  # LEGIARTI000006303408, date de début de la version : le cas s'applique dès le premier jour.
+  définition entité_désignée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux revenus de 12 000 € et 3 000 €, tous deux dans le champ.
+  définition entité_désignée.entité_désignée_par_206 égal à vrai
+  définition entité_désignée.bénéfices_ou_revenus_réalisés égal à [12 000 €; 3 000 €]
+  assertion (selon entité_désignée.revenus_dans_le_champ_de_l_is sous forme
+    -- Présent contenu revenus : nombre de revenus = 2 et (Argent.somme de revenus) = 15 000 €
+    -- Absent : faux)
+  # LEGIARTI000006303408, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_entité.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entité non désignée à l'article 206.
+  définition autre_entité.entité_désignée_par_206 égal à faux
+  définition autre_entité.bénéfices_ou_revenus_réalisés égal à [12 000 €]
+  assertion (selon autre_entité.revenus_dans_le_champ_de_l_is sous forme
+    -- Présent contenu revenus : faux
+    -- Absent : vrai)
+```

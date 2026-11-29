@@ -1,0 +1,160 @@
+#### Article 196|LEGIARTI000006303122
+
+Sont considérés comme étant à la charge du contribuable, que celle-ci soit exclusive, principale ou réputée également partagée entre les parents, à la condition de n'avoir pas de revenus distincts de ceux qui servent de base à l'imposition de ce dernier : 1° Ses enfants âgés de moins de 18 ans ou infirmes ; 2° Sous les mêmes conditions, les enfants qu'il a recueillis à son propre foyer (1).
+
+Interface `EnfantÀCharge196@v1`. Version applicable à compter du 2003-01-01, sans date de fin connue.
+
+L’appelant apprécie la modalité de charge, indique si l’enfant a des revenus distincts de ceux qui servent de base à l’imposition du contribuable, s’il est l’enfant du contribuable ou un enfant recueilli à son foyer, son âge en années révolues et son infirmité. La sortie dit si l’enfant est considéré comme à charge au sens de l’article 196. La note (1) est une référence éditoriale, sans règle.
+
+```catala
+déclaration énumération EnfantÀCharge196Modalité:
+  -- Exclusive
+  -- Principale
+  -- RéputéeÉgalementPartagée
+  -- AutreModalité
+
+déclaration champ d'application EnfantÀCharge196:
+  entrée date_d_application contenu date
+  entrée appréciation_modalité_de_charge contenu EnfantÀCharge196Modalité
+  entrée revenus_distincts contenu booléen
+  entrée enfant_du_contribuable contenu booléen
+  entrée appréciation_enfant_recueilli_dans_le_foyer contenu booléen
+  entrée âge_révolu contenu entier
+  entrée appréciation_infirmité contenu booléen
+  interne modalité_admise contenu booléen
+  interne âge_ou_infirmité contenu booléen
+  résultat enfant_à_charge_selon_196 contenu booléen
+
+champ d'application EnfantÀCharge196:
+  # LEGIARTI000006303122, début de validité de la version.
+  assertion date_d_application >= |2003-01-01|
+  # Cohérence des entrées, CGI, article 196, 1° : un âge en années révolues n'est pas négatif.
+  assertion âge_révolu >= 0
+
+  # CGI, article 196, premier alinéa : charge exclusive, principale ou réputée également partagée entre
+  # les parents.
+  définition modalité_admise égal à
+    selon appréciation_modalité_de_charge sous forme
+    -- Exclusive : vrai
+    -- Principale : vrai
+    -- RéputéeÉgalementPartagée : vrai
+    -- AutreModalité : faux
+
+  # CGI, article 196, 1° : enfants âgés de moins de 18 ans ou infirmes.
+  définition âge_ou_infirmité égal à
+    # CGI, article 196, 1° : « moins de 18 ans ».
+    âge_révolu < 18 ou appréciation_infirmité
+
+  # CGI, article 196, premier alinéa, 1° et 2° : à condition de ne pas avoir de revenus distincts, les
+  # enfants du contribuable âgés de moins de 18 ans ou infirmes et, sous les mêmes conditions, les enfants
+  # recueillis à son foyer.
+  définition enfant_à_charge_selon_196 égal à
+    modalité_admise
+    et non revenus_distincts
+    et âge_ou_infirmité
+    et (enfant_du_contribuable ou appréciation_enfant_recueilli_dans_le_foyer)
+
+#[test]
+déclaration champ d'application TestEnfantÀCharge196:
+  enfant_de_17_ans champ d'application EnfantÀCharge196
+  enfant_de_18_ans champ d'application EnfantÀCharge196
+  enfant_infirme champ d'application EnfantÀCharge196
+  charge_principale champ d'application EnfantÀCharge196
+  recueilli champ d'application EnfantÀCharge196
+  recueilli_majeur champ d'application EnfantÀCharge196
+  autre_enfant champ d'application EnfantÀCharge196
+  revenus_propres champ d'application EnfantÀCharge196
+  autre_modalité champ d'application EnfantÀCharge196
+
+champ d'application TestEnfantÀCharge196:
+  # LEGIARTI000006303122, date de début de la version : le cas s'applique dès le premier jour.
+  définition enfant_de_17_ans.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : enfant du contribuable de 17 ans, charge exclusive.
+  définition enfant_de_17_ans.appréciation_modalité_de_charge égal à Exclusive
+  définition enfant_de_17_ans.revenus_distincts égal à faux
+  définition enfant_de_17_ans.enfant_du_contribuable égal à vrai
+  définition enfant_de_17_ans.appréciation_enfant_recueilli_dans_le_foyer égal à faux
+  définition enfant_de_17_ans.âge_révolu égal à 17
+  définition enfant_de_17_ans.appréciation_infirmité égal à faux
+  assertion enfant_de_17_ans.enfant_à_charge_selon_196
+  # LEGIARTI000006303122, date de début de la version : le cas s'applique dès le premier jour.
+  définition enfant_de_18_ans.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : même enfant à 18 ans, sans infirmité.
+  définition enfant_de_18_ans.appréciation_modalité_de_charge égal à Exclusive
+  définition enfant_de_18_ans.revenus_distincts égal à faux
+  définition enfant_de_18_ans.enfant_du_contribuable égal à vrai
+  définition enfant_de_18_ans.appréciation_enfant_recueilli_dans_le_foyer égal à faux
+  définition enfant_de_18_ans.âge_révolu égal à 18
+  définition enfant_de_18_ans.appréciation_infirmité égal à faux
+  assertion non enfant_de_18_ans.enfant_à_charge_selon_196
+  # LEGIARTI000006303122, date de début de la version : le cas s'applique dès le premier jour.
+  définition enfant_infirme.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : enfant infirme de 30 ans, charge réputée également partagée.
+  définition enfant_infirme.appréciation_modalité_de_charge égal à RéputéeÉgalementPartagée
+  définition enfant_infirme.revenus_distincts égal à faux
+  définition enfant_infirme.enfant_du_contribuable égal à vrai
+  définition enfant_infirme.appréciation_enfant_recueilli_dans_le_foyer égal à faux
+  définition enfant_infirme.âge_révolu égal à 30
+  définition enfant_infirme.appréciation_infirmité égal à vrai
+  assertion enfant_infirme.enfant_à_charge_selon_196
+  # LEGIARTI000006303122, date de début de la version : le cas s'applique dès le premier jour.
+  définition charge_principale.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : enfant de 5 ans, charge principale.
+  définition charge_principale.appréciation_modalité_de_charge égal à Principale
+  définition charge_principale.revenus_distincts égal à faux
+  définition charge_principale.enfant_du_contribuable égal à vrai
+  définition charge_principale.appréciation_enfant_recueilli_dans_le_foyer égal à faux
+  définition charge_principale.âge_révolu égal à 5
+  définition charge_principale.appréciation_infirmité égal à faux
+  assertion charge_principale.enfant_à_charge_selon_196
+  # LEGIARTI000006303122, date de début de la version : le cas s'applique dès le premier jour.
+  définition recueilli.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : enfant de 12 ans recueilli au foyer.
+  définition recueilli.appréciation_modalité_de_charge égal à Exclusive
+  définition recueilli.revenus_distincts égal à faux
+  définition recueilli.enfant_du_contribuable égal à faux
+  définition recueilli.appréciation_enfant_recueilli_dans_le_foyer égal à vrai
+  définition recueilli.âge_révolu égal à 12
+  définition recueilli.appréciation_infirmité égal à faux
+  assertion recueilli.enfant_à_charge_selon_196
+  # LEGIARTI000006303122, date de début de la version : le cas s'applique dès le premier jour.
+  définition recueilli_majeur.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : personne recueillie de 20 ans, sans infirmité.
+  définition recueilli_majeur.appréciation_modalité_de_charge égal à Exclusive
+  définition recueilli_majeur.revenus_distincts égal à faux
+  définition recueilli_majeur.enfant_du_contribuable égal à faux
+  définition recueilli_majeur.appréciation_enfant_recueilli_dans_le_foyer égal à vrai
+  définition recueilli_majeur.âge_révolu égal à 20
+  définition recueilli_majeur.appréciation_infirmité égal à faux
+  assertion non recueilli_majeur.enfant_à_charge_selon_196
+  # LEGIARTI000006303122, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_enfant.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : enfant qui n'est ni celui du contribuable ni recueilli à son foyer.
+  définition autre_enfant.appréciation_modalité_de_charge égal à Exclusive
+  définition autre_enfant.revenus_distincts égal à faux
+  définition autre_enfant.enfant_du_contribuable égal à faux
+  définition autre_enfant.appréciation_enfant_recueilli_dans_le_foyer égal à faux
+  définition autre_enfant.âge_révolu égal à 12
+  définition autre_enfant.appréciation_infirmité égal à faux
+  assertion non autre_enfant.enfant_à_charge_selon_196
+  # LEGIARTI000006303122, date de début de la version : le cas s'applique dès le premier jour.
+  définition revenus_propres.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : enfant de 10 ans qui a des revenus distincts.
+  définition revenus_propres.appréciation_modalité_de_charge égal à Exclusive
+  définition revenus_propres.revenus_distincts égal à vrai
+  définition revenus_propres.enfant_du_contribuable égal à vrai
+  définition revenus_propres.appréciation_enfant_recueilli_dans_le_foyer égal à faux
+  définition revenus_propres.âge_révolu égal à 10
+  définition revenus_propres.appréciation_infirmité égal à faux
+  assertion non revenus_propres.enfant_à_charge_selon_196
+  # LEGIARTI000006303122, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_modalité.date_d_application égal à |2003-01-01|
+  # Cas d'essai synthétique : charge qui n'est ni exclusive, ni principale, ni réputée partagée.
+  définition autre_modalité.appréciation_modalité_de_charge égal à AutreModalité
+  définition autre_modalité.revenus_distincts égal à faux
+  définition autre_modalité.enfant_du_contribuable égal à vrai
+  définition autre_modalité.appréciation_enfant_recueilli_dans_le_foyer égal à faux
+  définition autre_modalité.âge_révolu égal à 10
+  définition autre_modalité.appréciation_infirmité égal à faux
+  assertion non autre_modalité.enfant_à_charge_selon_196
+```
