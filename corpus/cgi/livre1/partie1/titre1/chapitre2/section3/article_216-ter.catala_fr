@@ -1,0 +1,159 @@
+#### Article 216 ter|LEGIARTI000006303507
+
+Les personnes morales qui souscrivent avant le 1er juillet 1964 au capital initial des sociétés immobilières conventionnées visées par l'ordonnance n° 58-876 du 24 septembre 1958 ou à leurs augmentations de capital, et qui libèrent les actions ainsi souscrites au plus tard le 31 décembre 1965, peuvent, dans les conditions et sous les réserves prévues à l'article 43 bis, faire abstraction, pour la détermination de leur bénéfice imposable, des revenus nets provenant desdites actions. Toutefois, la souscription des actions des sociétés immobilières conventionnées constituées après la promulgation de la loi n° 63-254 du 15 mars 1963 ne peut, en aucun cas, donner droit au bénéfice des dispositions du présent article.
+
+Interface `RevenusActionsImmobilièresHistoriques@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant apprécie si la société émettrice est une société immobilière conventionnée visée par l’ordonnance n° 58-876 et si les conditions et réserves de l’article 43 bis sont remplies. Il indique si le souscripteur est une personne morale, si la souscription porte sur le capital initial ou une augmentation de capital, les dates de souscription et de libération, si la société a été constituée après la promulgation de la loi n° 63-254 du 15 mars 1963, et le revenu net des actions. La sortie est le revenu net dont il peut être fait abstraction pour déterminer le bénéfice imposable ; elle est absente quand la faculté n’est pas ouverte.
+
+```catala
+déclaration champ d'application RevenusActionsImmobilièresHistoriques:
+  entrée date_d_application contenu date
+  entrée appréciation_société_conventionnée_ordonnance_58_876 contenu booléen
+  entrée appréciation_conditions_43_bis contenu booléen
+  entrée souscripteur_personne_morale contenu booléen
+  entrée souscription_au_capital_initial_ou_à_une_augmentation contenu booléen
+  entrée date_de_souscription contenu date
+  entrée date_de_libération contenu date
+  entrée appréciation_constitution_après_promulgation_loi_63_254 contenu booléen
+  entrée revenu_net_des_actions contenu argent
+  interne dates_admises contenu booléen
+  résultat revenu_net_écartable contenu optionnel de argent
+
+champ d'application RevenusActionsImmobilièresHistoriques:
+  # LEGIARTI000006303507, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+
+  # CGI, article 216 ter, premier alinéa : souscription avant le 1er juillet 1964 et libération au plus
+  # tard le 31 décembre 1965.
+  définition dates_admises égal à
+    # CGI, article 216 ter, premier alinéa : « avant le 1er juillet 1964 ».
+    date_de_souscription < |1964-07-01|
+    # CGI, article 216 ter, premier alinéa : « au plus tard le 31 décembre 1965 ».
+    et date_de_libération <= |1965-12-31|
+
+  # CGI, article 216 ter, premier et second alinéas : faculté ouverte aux personnes morales sous les
+  # conditions de l'article 43 bis ; elle est exclue pour les sociétés constituées après la promulgation
+  # de la loi n° 63-254 du 15 mars 1963.
+  définition revenu_net_écartable égal à
+    si appréciation_société_conventionnée_ordonnance_58_876
+      et appréciation_conditions_43_bis
+      et souscripteur_personne_morale
+      et souscription_au_capital_initial_ou_à_une_augmentation
+      et dates_admises
+      et non appréciation_constitution_après_promulgation_loi_63_254
+    alors Présent contenu revenu_net_des_actions
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestRevenusActionsImmobilièresHistoriques:
+  derniers_jours_admis champ d'application RevenusActionsImmobilièresHistoriques
+  souscription_tardive champ d'application RevenusActionsImmobilièresHistoriques
+  libération_tardive champ d'application RevenusActionsImmobilièresHistoriques
+  société_non_conventionnée champ d'application RevenusActionsImmobilièresHistoriques
+  conditions_43_bis_absentes champ d'application RevenusActionsImmobilièresHistoriques
+  personne_physique champ d'application RevenusActionsImmobilièresHistoriques
+  autre_souscription champ d'application RevenusActionsImmobilièresHistoriques
+  constitution_postérieure champ d'application RevenusActionsImmobilièresHistoriques
+
+champ d'application TestRevenusActionsImmobilièresHistoriques:
+  # LEGIARTI000006303507, date de début de la version : le cas s'applique dès le premier jour.
+  définition derniers_jours_admis.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; souscription le 30 juin 1964 et libération le 31 décembre 1965.
+  définition derniers_jours_admis.appréciation_société_conventionnée_ordonnance_58_876 égal à vrai
+  définition derniers_jours_admis.appréciation_conditions_43_bis égal à vrai
+  définition derniers_jours_admis.souscripteur_personne_morale égal à vrai
+  définition derniers_jours_admis.souscription_au_capital_initial_ou_à_une_augmentation égal à vrai
+  définition derniers_jours_admis.date_de_souscription égal à |1964-06-30|
+  définition derniers_jours_admis.date_de_libération égal à |1965-12-31|
+  définition derniers_jours_admis.appréciation_constitution_après_promulgation_loi_63_254 égal à faux
+  définition derniers_jours_admis.revenu_net_des_actions égal à 2 750 €
+  assertion derniers_jours_admis.revenu_net_écartable = Présent contenu 2 750 €
+  # LEGIARTI000006303507, date de début de la version : le cas s'applique dès le premier jour.
+  définition souscription_tardive.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; souscription le 1er juillet 1964.
+  définition souscription_tardive.appréciation_société_conventionnée_ordonnance_58_876 égal à vrai
+  définition souscription_tardive.appréciation_conditions_43_bis égal à vrai
+  définition souscription_tardive.souscripteur_personne_morale égal à vrai
+  définition souscription_tardive.souscription_au_capital_initial_ou_à_une_augmentation égal à vrai
+  définition souscription_tardive.date_de_souscription égal à |1964-07-01|
+  définition souscription_tardive.date_de_libération égal à |1965-06-15|
+  définition souscription_tardive.appréciation_constitution_après_promulgation_loi_63_254 égal à faux
+  définition souscription_tardive.revenu_net_des_actions égal à 2 750 €
+  assertion souscription_tardive.revenu_net_écartable = Absent
+  # LEGIARTI000006303507, date de début de la version : le cas s'applique dès le premier jour.
+  définition libération_tardive.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; libération le 1er janvier 1966.
+  définition libération_tardive.appréciation_société_conventionnée_ordonnance_58_876 égal à vrai
+  définition libération_tardive.appréciation_conditions_43_bis égal à vrai
+  définition libération_tardive.souscripteur_personne_morale égal à vrai
+  définition libération_tardive.souscription_au_capital_initial_ou_à_une_augmentation égal à vrai
+  définition libération_tardive.date_de_souscription égal à |1964-02-01|
+  définition libération_tardive.date_de_libération égal à |1966-01-01|
+  définition libération_tardive.appréciation_constitution_après_promulgation_loi_63_254 égal à faux
+  définition libération_tardive.revenu_net_des_actions égal à 2 750 €
+  assertion libération_tardive.revenu_net_écartable = Absent
+  # LEGIARTI000006303507, date de début de la version : le cas s'applique dès le premier jour.
+  définition société_non_conventionnée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société qui n'est pas conventionnée.
+  définition société_non_conventionnée.appréciation_société_conventionnée_ordonnance_58_876 égal à faux
+  définition société_non_conventionnée.appréciation_conditions_43_bis égal à vrai
+  définition société_non_conventionnée.souscripteur_personne_morale égal à vrai
+  définition société_non_conventionnée.souscription_au_capital_initial_ou_à_une_augmentation égal à vrai
+  définition société_non_conventionnée.date_de_souscription égal à |1962-05-04|
+  définition société_non_conventionnée.date_de_libération égal à |1962-05-04|
+  définition société_non_conventionnée.appréciation_constitution_après_promulgation_loi_63_254
+    égal à faux
+  définition société_non_conventionnée.revenu_net_des_actions égal à 2 750 €
+  assertion société_non_conventionnée.revenu_net_écartable = Absent
+  # LEGIARTI000006303507, date de début de la version : le cas s'applique dès le premier jour.
+  définition conditions_43_bis_absentes.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de l'article 43 bis non remplies.
+  définition conditions_43_bis_absentes.appréciation_société_conventionnée_ordonnance_58_876 égal à vrai
+  définition conditions_43_bis_absentes.appréciation_conditions_43_bis égal à faux
+  définition conditions_43_bis_absentes.souscripteur_personne_morale égal à vrai
+  définition conditions_43_bis_absentes.souscription_au_capital_initial_ou_à_une_augmentation égal à vrai
+  définition conditions_43_bis_absentes.date_de_souscription égal à |1962-05-04|
+  définition conditions_43_bis_absentes.date_de_libération égal à |1962-05-04|
+  définition conditions_43_bis_absentes.appréciation_constitution_après_promulgation_loi_63_254
+    égal à faux
+  définition conditions_43_bis_absentes.revenu_net_des_actions égal à 2 750 €
+  assertion conditions_43_bis_absentes.revenu_net_écartable = Absent
+  # LEGIARTI000006303507, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne_physique.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; souscripteur qui n'est pas une personne morale.
+  définition personne_physique.appréciation_société_conventionnée_ordonnance_58_876 égal à vrai
+  définition personne_physique.appréciation_conditions_43_bis égal à vrai
+  définition personne_physique.souscripteur_personne_morale égal à faux
+  définition personne_physique.souscription_au_capital_initial_ou_à_une_augmentation égal à vrai
+  définition personne_physique.date_de_souscription égal à |1962-05-04|
+  définition personne_physique.date_de_libération égal à |1962-05-04|
+  définition personne_physique.appréciation_constitution_après_promulgation_loi_63_254 égal à faux
+  définition personne_physique.revenu_net_des_actions égal à 2 750 €
+  assertion personne_physique.revenu_net_écartable = Absent
+  # LEGIARTI000006303507, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_souscription.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni capital initial ni augmentation de capital.
+  définition autre_souscription.appréciation_société_conventionnée_ordonnance_58_876 égal à vrai
+  définition autre_souscription.appréciation_conditions_43_bis égal à vrai
+  définition autre_souscription.souscripteur_personne_morale égal à vrai
+  définition autre_souscription.souscription_au_capital_initial_ou_à_une_augmentation égal à faux
+  définition autre_souscription.date_de_souscription égal à |1962-05-04|
+  définition autre_souscription.date_de_libération égal à |1962-05-04|
+  définition autre_souscription.appréciation_constitution_après_promulgation_loi_63_254 égal à faux
+  définition autre_souscription.revenu_net_des_actions égal à 2 750 €
+  assertion autre_souscription.revenu_net_écartable = Absent
+  # LEGIARTI000006303507, date de début de la version : le cas s'applique dès le premier jour.
+  définition constitution_postérieure.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société constituée après la promulgation de la loi de 1963.
+  définition constitution_postérieure.appréciation_société_conventionnée_ordonnance_58_876 égal à vrai
+  définition constitution_postérieure.appréciation_conditions_43_bis égal à vrai
+  définition constitution_postérieure.souscripteur_personne_morale égal à vrai
+  définition constitution_postérieure.souscription_au_capital_initial_ou_à_une_augmentation égal à vrai
+  définition constitution_postérieure.date_de_souscription égal à |1963-09-20|
+  définition constitution_postérieure.date_de_libération égal à |1964-03-11|
+  définition constitution_postérieure.appréciation_constitution_après_promulgation_loi_63_254
+    égal à vrai
+  définition constitution_postérieure.revenu_net_des_actions égal à 2 750 €
+  assertion constitution_postérieure.revenu_net_écartable = Absent
+```

@@ -1,0 +1,172 @@
+#### Article 217 decies|LEGIARTI000006303515
+
+Pour l'établissement de l'impôt sur les sociétés, les entreprises peuvent pratiquer dans la limite de 25 % du bénéfice imposable de l'exercice, dès l'année de réalisation de l'investissement, un amortissement exceptionnel égal à 50 % du montant des sommes effectivement versées pour la souscription au capital des sociétés mentionnées à l'article 238 bis HO. En cas de cession de tout ou partie des titres souscrits dans les cinq ans de leur acquisition, le montant de l'amortissement exceptionnel est réintégré au bénéfice imposable de l'exercice au cours duquel intervient la cession et majoré d'une somme égale au produit de ce montant par le taux de l'intérêt de retard prévu à l'article 1727. Un décret fixe les modalités d'application, notamment les obligations déclaratives.
+
+Interface `AmortissementExceptionnelCapital238BisHO@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant fournit le bénéfice imposable positif de l’exercice, les sommes effectivement versées pour la souscription au capital, son appréciation de la société au regard de l’article 238 bis HO et, s’il y a une cession de tout ou partie des titres souscrits, les dates d’acquisition et de cession, l’exercice de la cession, l’amortissement pratiqué et le taux de l’intérêt de retard de l’article 1727.
+
+La première sortie est le plafond de l’amortissement exceptionnel que l’entreprise peut pratiquer. La seconde donne, pour une cession dans les cinq ans, l’exercice de réintégration, le montant réintégré et sa majoration. Les modalités fixées par décret ne sont pas traduites.
+
+```catala
+déclaration structure AmortissementExceptionnelCapital238BisHOCession:
+  donnée date_d_acquisition contenu date
+  donnée date_de_cession contenu date
+  donnée exercice_de_cession contenu entier
+  donnée amortissement_pratiqué contenu argent
+  donnée taux_de_l_article_1727 contenu décimal
+
+déclaration structure AmortissementExceptionnelCapital238BisHORéintégration:
+  donnée exercice contenu entier
+  donnée montant contenu argent
+  donnée majoration contenu argent
+
+déclaration champ d'application AmortissementExceptionnelCapital238BisHO:
+  entrée date_d_application contenu date
+  entrée bénéfice_imposable_positif contenu argent
+  entrée versements_effectifs contenu argent
+  entrée appréciation_société_238_bis_ho contenu booléen
+  entrée cession_de_tout_ou_partie_des_titres_souscrits
+    contenu optionnel de AmortissementExceptionnelCapital238BisHOCession
+  résultat plafond_d_amortissement contenu argent
+  résultat réintégration contenu optionnel de AmortissementExceptionnelCapital238BisHORéintégration
+
+champ d'application AmortissementExceptionnelCapital238BisHO:
+  # LEGIARTI000006303515, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+  # Cohérence des entrées, CGI, article 217 decies, premier alinéa : bénéfice positif et versements non
+  # négatifs.
+  assertion bénéfice_imposable_positif >= 0 € et versements_effectifs >= 0 €
+  # Cohérence des entrées, CGI, article 217 decies, deuxième alinéa : la cession suit l'acquisition.
+  assertion (selon cession_de_tout_ou_partie_des_titres_souscrits sous forme
+    -- Présent contenu cession : cession.date_de_cession >= cession.date_d_acquisition
+    -- Absent : vrai)
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le quart du bénéfice et
+  # la moitié des versements.
+  # CGI, article 217 decies, premier alinéa : amortissement égal à 50 % des sommes versées, dans la limite
+  # de 25 % du bénéfice imposable de l'exercice, au capital des sociétés de l'article 238 bis HO.
+  définition plafond_d_amortissement égal à
+    si appréciation_société_238_bis_ho
+    alors
+      Argent.min de
+        # CGI, article 217 decies, premier alinéa : limite de 25 % du bénéfice imposable.
+        (bénéfice_imposable_positif * 25%),
+        # CGI, article 217 decies, premier alinéa : 50 % des sommes effectivement versées.
+        (versements_effectifs * 50%)
+    # CGI, article 217 decies, premier alinéa : pas d'amortissement pour une autre société.
+    sinon 0 €
+
+  # TODO juridique : « dans les cinq ans de leur acquisition » est lu comme incluant le cinquième
+  # anniversaire ; un anniversaire inexistant (29 février) est ramené au 28 février.
+  # TODO juridique : le montant de l'amortissement est réintégré en entier, même pour une cession
+  # partielle, le texte ne prévoyant pas de prorata.
+  # TODO juridique : le texte ne fixe pas d'arrondi pour la majoration ; Catala arrondit au centime.
+  # CGI, article 217 decies, deuxième alinéa : en cas de cession dans les cinq ans, l'amortissement est
+  # réintégré à l'exercice de la cession et majoré de son produit par le taux de l'article 1727.
+  définition réintégration égal à
+    selon cession_de_tout_ou_partie_des_titres_souscrits sous forme
+    -- Présent contenu cession :
+      si appréciation_société_238_bis_ho
+        et cession.date_de_cession
+          # CGI, article 217 decies, deuxième alinéa : délai de cinq ans.
+          <= (Date.ajout_arrondi_inférieur de cession.date_d_acquisition, 5 an)
+      alors Présent contenu AmortissementExceptionnelCapital238BisHORéintégration {
+        -- exercice: cession.exercice_de_cession
+        -- montant: cession.amortissement_pratiqué
+        -- majoration: cession.amortissement_pratiqué * cession.taux_de_l_article_1727
+      }
+      sinon Absent
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestAmortissementExceptionnelCapital238BisHO:
+  limite_du_bénéfice champ d'application AmortissementExceptionnelCapital238BisHO
+  limite_des_versements champ d'application AmortissementExceptionnelCapital238BisHO
+  cession_au_cinquième_anniversaire champ d'application AmortissementExceptionnelCapital238BisHO
+  cession_après_le_délai champ d'application AmortissementExceptionnelCapital238BisHO
+  autre_société champ d'application AmortissementExceptionnelCapital238BisHO
+
+champ d'application TestAmortissementExceptionnelCapital238BisHO:
+  # LEGIARTI000006303515, date de début de la version : le cas s'applique dès le premier jour.
+  définition limite_du_bénéfice.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 25 % de 40 000 € = 10 000 €, inférieur à 50 % de 30 000 € = 15 000 € ; aucune cession.
+  définition limite_du_bénéfice.bénéfice_imposable_positif égal à 40 000 €
+  définition limite_du_bénéfice.versements_effectifs égal à 30 000 €
+  définition limite_du_bénéfice.appréciation_société_238_bis_ho égal à vrai
+  définition limite_du_bénéfice.cession_de_tout_ou_partie_des_titres_souscrits égal à Absent
+  assertion limite_du_bénéfice.plafond_d_amortissement = 10 000 €
+  assertion limite_du_bénéfice.réintégration = Absent
+  # LEGIARTI000006303515, date de début de la version : le cas s'applique dès le premier jour.
+  définition limite_des_versements.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 50 % de 8 000,01 € = 4 000,005 €, arrondi à 4 000,01 €, inférieur à 25 % de 100 000 € ; cession en 2007, majoration 4 000 € × 0,048 = 192 €.
+  définition limite_des_versements.bénéfice_imposable_positif égal à 100 000 €
+  définition limite_des_versements.versements_effectifs égal à 8 000,01 €
+  définition limite_des_versements.appréciation_société_238_bis_ho égal à vrai
+  définition limite_des_versements.cession_de_tout_ou_partie_des_titres_souscrits égal à
+    Présent contenu AmortissementExceptionnelCapital238BisHOCession {
+      -- date_d_acquisition: |2006-03-01|
+      -- date_de_cession: |2007-06-15|
+      -- exercice_de_cession: 2007
+      -- amortissement_pratiqué: 4 000 €
+      -- taux_de_l_article_1727: 0,048
+    }
+  assertion limite_des_versements.plafond_d_amortissement = 4 000,01 €
+  assertion limite_des_versements.réintégration
+    = Présent contenu AmortissementExceptionnelCapital238BisHORéintégration {
+      -- exercice: 2007
+      -- montant: 4 000 €
+      -- majoration: 192 €
+    }
+  # LEGIARTI000006303515, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_au_cinquième_anniversaire.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquisition le 1er mars 2006, cession le 1er mars 2011 ; 10 000 € × 0,1 = 1 000 € de majoration.
+  définition cession_au_cinquième_anniversaire.bénéfice_imposable_positif égal à 40 000 €
+  définition cession_au_cinquième_anniversaire.versements_effectifs égal à 30 000 €
+  définition cession_au_cinquième_anniversaire.appréciation_société_238_bis_ho égal à vrai
+  définition cession_au_cinquième_anniversaire.cession_de_tout_ou_partie_des_titres_souscrits égal à
+    Présent contenu AmortissementExceptionnelCapital238BisHOCession {
+      -- date_d_acquisition: |2006-03-01|
+      -- date_de_cession: |2011-03-01|
+      -- exercice_de_cession: 2011
+      -- amortissement_pratiqué: 10 000 €
+      -- taux_de_l_article_1727: 0,1
+    }
+  assertion cession_au_cinquième_anniversaire.réintégration
+    = Présent contenu AmortissementExceptionnelCapital238BisHORéintégration {
+      -- exercice: 2011
+      -- montant: 10 000 €
+      -- majoration: 1 000 €
+    }
+  # LEGIARTI000006303515, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_après_le_délai.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession le lendemain du cinquième anniversaire.
+  définition cession_après_le_délai.bénéfice_imposable_positif égal à 40 000 €
+  définition cession_après_le_délai.versements_effectifs égal à 30 000 €
+  définition cession_après_le_délai.appréciation_société_238_bis_ho égal à vrai
+  définition cession_après_le_délai.cession_de_tout_ou_partie_des_titres_souscrits égal à
+    Présent contenu AmortissementExceptionnelCapital238BisHOCession {
+      -- date_d_acquisition: |2006-03-01|
+      -- date_de_cession: |2011-03-02|
+      -- exercice_de_cession: 2011
+      -- amortissement_pratiqué: 10 000 €
+      -- taux_de_l_article_1727: 0,1
+    }
+  assertion cession_après_le_délai.réintégration = Absent
+  # LEGIARTI000006303515, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_société.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société qui ne relève pas de l'article 238 bis HO.
+  définition autre_société.bénéfice_imposable_positif égal à 40 000 €
+  définition autre_société.versements_effectifs égal à 30 000 €
+  définition autre_société.appréciation_société_238_bis_ho égal à faux
+  définition autre_société.cession_de_tout_ou_partie_des_titres_souscrits égal à
+    Présent contenu AmortissementExceptionnelCapital238BisHOCession {
+      -- date_d_acquisition: |2006-03-01|
+      -- date_de_cession: |2007-06-15|
+      -- exercice_de_cession: 2007
+      -- amortissement_pratiqué: 4 000 €
+      -- taux_de_l_article_1727: 0,048
+    }
+  assertion autre_société.plafond_d_amortissement = 0 €
+  assertion autre_société.réintégration = Absent
+```

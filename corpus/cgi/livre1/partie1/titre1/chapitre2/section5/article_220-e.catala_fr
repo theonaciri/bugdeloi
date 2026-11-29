@@ -1,0 +1,163 @@
+#### Article 220 E|LEGIARTI000006303551
+
+La réduction d'impôt définie à l'article 238 bis est imputée sur l'impôt sur les sociétés dû au titre de l'exercice au cours duquel les dépenses ont été réalisées. L'excédent éventuel est utilisé pour le paiement de l'impôt sur les sociétés dû au titre des cinq exercices suivant celui au titre duquel elle est constatée. Un décret fixe les obligations déclaratives et les modalités d'imputation des dispositions du présent article.
+
+Interface `ReportRéduction238BisIS@v1`. Version applicable à compter du 2003-08-31, sans date de fin connue.
+
+L’appelant fournit une réduction d’impôt de l’article 238 bis, l’exercice des dépenses, l’exercice au titre duquel elle est constatée et, exercice par exercice, l’impôt sur les sociétés encore disponible pour l’imputation. Un exercice est identifié par un entier, deux exercices consécutifs ayant des numéros consécutifs ; il figure au plus une fois et un exercice absent vaut zéro. La traduction traite une réduction isolée.
+
+Les sorties donnent l’imputation sur l’impôt de l’exercice des dépenses, la fenêtre des cinq exercices de report et, pour chacun, le montant imputé. Les obligations déclaratives et les modalités fixées par décret (second alinéa) ne sont pas traduites.
+
+```catala
+déclaration structure ReportRéduction238BisISImpôt:
+  donnée exercice contenu entier
+  donnée is_disponible contenu argent
+
+déclaration structure ReportRéduction238BisISFenêtre:
+  donnée premier_exercice contenu entier
+  donnée dernier_exercice contenu entier
+
+déclaration structure ReportRéduction238BisISImputation:
+  donnée exercice contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application ReportRéduction238BisIS:
+  entrée date_d_application contenu date
+  entrée réduction_238_bis contenu argent
+  entrée exercice_des_dépenses contenu entier
+  entrée exercice_de_constat contenu entier
+  entrée is_disponible_par_exercice contenu liste de ReportRéduction238BisISImpôt
+  interne excédent contenu argent
+  résultat imputation_initiale contenu argent
+  résultat fenêtre_de_report contenu ReportRéduction238BisISFenêtre
+  résultat imputations_sur_is_dû contenu liste de ReportRéduction238BisISImputation
+
+champ d'application ReportRéduction238BisIS:
+  # LEGIARTI000006303551, début de validité de la version.
+  assertion date_d_application >= |2003-08-31|
+  # Cohérence des entrées, CGI, article 220 E, premier alinéa : la réduction n'est pas négative.
+  assertion réduction_238_bis >= 0 €
+  # Cohérence des entrées, CGI, article 220 E, premier alinéa : un impôt disponible n'est pas négatif.
+  assertion pour tout ligne parmi is_disponible_par_exercice on a ligne.is_disponible >= 0 €
+  # Cohérence des entrées, CGI, article 220 E, premier alinéa : un seul impôt dû au titre d'un exercice.
+  assertion pour tout ligne parmi is_disponible_par_exercice on a
+    (nombre de (liste de autre parmi is_disponible_par_exercice tel que autre.exercice = ligne.exercice))
+    # Cohérence des entrées, CGI, article 220 E : une ligne par exercice.
+    = 1
+  # Cohérence des entrées, CGI, article 220 E, premier alinéa : le constat ne précède pas l'exercice des
+  # dépenses.
+  assertion exercice_de_constat >= exercice_des_dépenses
+
+  # CGI, article 220 E, premier alinéa, première phrase : imputation sur l'impôt dû au titre de
+  # l'exercice au cours duquel les dépenses ont été réalisées.
+  définition imputation_initiale égal à
+    Argent.min de réduction_238_bis,
+      (Argent.somme de (transforme chaque ligne parmi
+        (liste de candidate parmi is_disponible_par_exercice tel que
+          candidate.exercice = exercice_des_dépenses)
+        en ligne.is_disponible))
+
+  # CGI, article 220 E, premier alinéa, seconde phrase : l'excédent éventuel.
+  définition excédent égal à réduction_238_bis - imputation_initiale
+
+  # CGI, article 220 E, premier alinéa, seconde phrase : « les cinq exercices suivant celui au titre
+  # duquel elle est constatée ».
+  définition fenêtre_de_report égal à ReportRéduction238BisISFenêtre {
+    # CGI, article 220 E, premier alinéa : premier exercice suivant celui du constat.
+    -- premier_exercice: exercice_de_constat + 1
+    # CGI, article 220 E, premier alinéa : cinquième exercice suivant celui du constat.
+    -- dernier_exercice: exercice_de_constat + 5
+  }
+
+  # TODO juridique : le texte ne fixe pas l'ordre d'imputation entre les cinq exercices ; l'excédent est
+  # imputé exercice après exercice, dans l'ordre chronologique.
+  # TODO juridique : quand le constat suit l'exercice des dépenses, les exercices compris entre les deux
+  # ne reçoivent aucune imputation, la fenêtre partant de l'exercice du constat.
+  # CGI, article 220 E, premier alinéa, seconde phrase : excédent utilisé pour payer l'impôt dû au titre
+  # des cinq exercices, dans la limite de l'impôt de chacun.
+  définition imputations_sur_is_dû égal à
+    # CGI, article 220 E, premier alinéa : les rangs des cinq exercices suivant le constat.
+    transforme chaque rang parmi [1; 2; 3; 4; 5] en
+      soit exercice_du_report égal à exercice_de_constat + rang dans
+      soit impôt_de_l_exercice égal à
+        Argent.somme de (transforme chaque ligne parmi
+          (liste de candidate parmi is_disponible_par_exercice tel que
+            candidate.exercice = exercice_du_report)
+          en ligne.is_disponible)
+      dans
+      soit impôts_des_exercices_antérieurs égal à
+        Argent.somme de (transforme chaque ligne parmi
+          (liste de candidate parmi is_disponible_par_exercice tel que
+            candidate.exercice > exercice_de_constat et candidate.exercice < exercice_du_report)
+          en ligne.is_disponible)
+      dans
+      ReportRéduction238BisISImputation {
+        -- exercice: exercice_du_report
+        -- montant:
+          Argent.min de impôt_de_l_exercice,
+            # CGI, article 220 E, premier alinéa : seul le reliquat d'excédent reste imputable.
+            (Argent.max de 0 €, (excédent - impôts_des_exercices_antérieurs))
+      }
+
+#[test]
+déclaration champ d'application TestReportRéduction238BisIS:
+  report_sur_cinq_exercices champ d'application ReportRéduction238BisIS
+  sans_excédent champ d'application ReportRéduction238BisIS
+  constat_différé champ d'application ReportRéduction238BisIS
+
+champ d'application TestReportRéduction238BisIS:
+  # LEGIARTI000006303551, date de début de la version : le cas s'applique dès le premier jour.
+  définition report_sur_cinq_exercices.date_d_application égal à |2003-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réduction de 20 000 €, 5 000 € imputés en 2004, excédent de 15 000 € ; 3 000 € en 2005, rien en 2006 (aucun impôt), 4 000 € en 2007, 2 000 € en 2008, 1 000 € en 2009 ; les 9 000 € d'impôt de 2010, hors fenêtre, ne reçoivent rien.
+  définition report_sur_cinq_exercices.réduction_238_bis égal à 20 000 €
+  définition report_sur_cinq_exercices.exercice_des_dépenses égal à 2004
+  définition report_sur_cinq_exercices.exercice_de_constat égal à 2004
+  définition report_sur_cinq_exercices.is_disponible_par_exercice égal à [
+    ReportRéduction238BisISImpôt { -- exercice: 2004 -- is_disponible: 5 000 € };
+    ReportRéduction238BisISImpôt { -- exercice: 2005 -- is_disponible: 3 000 € };
+    ReportRéduction238BisISImpôt { -- exercice: 2007 -- is_disponible: 4 000 € };
+    ReportRéduction238BisISImpôt { -- exercice: 2008 -- is_disponible: 2 000 € };
+    ReportRéduction238BisISImpôt { -- exercice: 2009 -- is_disponible: 1 000 € };
+    ReportRéduction238BisISImpôt { -- exercice: 2010 -- is_disponible: 9 000 € }
+  ]
+  assertion report_sur_cinq_exercices.imputation_initiale = 5 000 €
+  assertion report_sur_cinq_exercices.fenêtre_de_report = ReportRéduction238BisISFenêtre {
+    -- premier_exercice: 2005
+    -- dernier_exercice: 2009
+  }
+  assertion nombre de report_sur_cinq_exercices.imputations_sur_is_dû = 5
+  assertion existe i parmi report_sur_cinq_exercices.imputations_sur_is_dû tel que
+    i.exercice = 2006 et i.montant = 0 €
+  assertion existe i parmi report_sur_cinq_exercices.imputations_sur_is_dû tel que
+    i.exercice = 2009 et i.montant = 1 000 €
+  assertion (Argent.somme de
+    (transforme chaque i parmi report_sur_cinq_exercices.imputations_sur_is_dû en i.montant)) = 10 000 €
+  # LEGIARTI000006303551, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_excédent.date_d_application égal à |2003-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € de réduction entièrement imputés sur 3 000 € d'impôt.
+  définition sans_excédent.réduction_238_bis égal à 1 000 €
+  définition sans_excédent.exercice_des_dépenses égal à 2004
+  définition sans_excédent.exercice_de_constat égal à 2004
+  définition sans_excédent.is_disponible_par_exercice égal à [
+    ReportRéduction238BisISImpôt { -- exercice: 2004 -- is_disponible: 3 000 € };
+    ReportRéduction238BisISImpôt { -- exercice: 2005 -- is_disponible: 2 500 € }
+  ]
+  assertion sans_excédent.imputation_initiale = 1 000 €
+  assertion (Argent.somme de
+    (transforme chaque i parmi sans_excédent.imputations_sur_is_dû en i.montant)) = 0 €
+  # LEGIARTI000006303551, date de début de la version : le cas s'applique dès le premier jour.
+  définition constat_différé.date_d_application égal à |2003-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépenses en 2004 sans impôt, constat en 2005 : rien en 2005, 700 € imputés en 2006.
+  définition constat_différé.réduction_238_bis égal à 700 €
+  définition constat_différé.exercice_des_dépenses égal à 2004
+  définition constat_différé.exercice_de_constat égal à 2005
+  définition constat_différé.is_disponible_par_exercice égal à [
+    ReportRéduction238BisISImpôt { -- exercice: 2005 -- is_disponible: 800 € };
+    ReportRéduction238BisISImpôt { -- exercice: 2006 -- is_disponible: 900 € }
+  ]
+  assertion constat_différé.imputation_initiale = 0 €
+  assertion existe i parmi constat_différé.imputations_sur_is_dû tel que
+    i.exercice = 2006 et i.montant = 700 €
+  assertion (Argent.somme de
+    (transforme chaque i parmi constat_différé.imputations_sur_is_dû en i.montant)) = 700 €
+```
