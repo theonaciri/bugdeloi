@@ -1,0 +1,62 @@
+#### Article 116|LEGIARTI000006302661
+
+Pour chaque période d'imposition, la masse des revenus distribués déterminée conformément aux dispositions des articles 109 à 115 ter est considérée comme répartie entre les bénéficiaires, pour l'évaluation du revenu de chacun d'eux, à concurrence des chiffres indiqués dans les déclarations fournies par la personne morale dans les conditions prévues au 2° du 2 de l'article 223.
+
+Interface `VentilationDeclareeRevenusDistribues@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant fournit l’identifiant de la période d’imposition, la masse des revenus distribués déterminée selon les articles 109 à 115 ter et, pour cette période, les montants que la personne morale a déclarés pour chaque bénéficiaire dans les conditions du 2° du 2 de l’article 223. La sortie est la répartition retenue pour évaluer le revenu de chacun : les chiffres déclarés. La période et la masse bornent la demande ; la détermination de la masse et les règles de déclaration restent en amont.
+
+```catala
+déclaration structure VentilationDeclareeRevenusDistribuesMontant:
+  donnée identifiant_du_bénéficiaire contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application VentilationDeclareeRevenusDistribues:
+  entrée date_d_application contenu date
+  entrée période contenu entier
+  entrée masse_distribuée_selon_renvois contenu argent
+  entrée montants_déclarés_par_bénéficiaire contenu liste de VentilationDeclareeRevenusDistribuesMontant
+  résultat montants_répartis_par_bénéficiaire contenu liste de VentilationDeclareeRevenusDistribuesMontant
+
+champ d'application VentilationDeclareeRevenusDistribues:
+  # LEGIARTI000006302661, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # TODO juridique : le texte ne dit pas ce qu'il advient quand la somme des chiffres déclarés diffère de
+  # la masse distribuée ; aucun écart n'est réparti ni signalé ici, les chiffres déclarés sont repris.
+  # CGI, article 116 : la masse est considérée comme répartie entre les bénéficiaires, pour l'évaluation
+  # du revenu de chacun, à concurrence des chiffres indiqués dans les déclarations de la personne morale.
+  définition montants_répartis_par_bénéficiaire égal à montants_déclarés_par_bénéficiaire
+
+#[test]
+déclaration champ d'application TestVentilationDeclareeRevenusDistribues:
+  deux_bénéficiaires champ d'application VentilationDeclareeRevenusDistribues
+  écart_avec_la_masse champ d'application VentilationDeclareeRevenusDistribues
+
+champ d'application TestVentilationDeclareeRevenusDistribues:
+  # LEGIARTI000006302661, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_bénéficiaires.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 7 000 € et 3 000 € déclarés pour une masse de 10 000 €.
+  définition deux_bénéficiaires.période égal à 1980
+  définition deux_bénéficiaires.masse_distribuée_selon_renvois égal à 10 000 €
+  définition deux_bénéficiaires.montants_déclarés_par_bénéficiaire égal à [
+    VentilationDeclareeRevenusDistribuesMontant { -- identifiant_du_bénéficiaire: 1 -- montant: 7 000 € };
+    VentilationDeclareeRevenusDistribuesMontant { -- identifiant_du_bénéficiaire: 2 -- montant: 3 000 € }
+  ]
+  assertion nombre de deux_bénéficiaires.montants_répartis_par_bénéficiaire = 2
+  assertion existe ligne parmi deux_bénéficiaires.montants_répartis_par_bénéficiaire tel que
+    ligne.identifiant_du_bénéficiaire = 1 et ligne.montant = 7 000 €
+  assertion existe ligne parmi deux_bénéficiaires.montants_répartis_par_bénéficiaire tel que
+    ligne.identifiant_du_bénéficiaire = 2 et ligne.montant = 3 000 €
+  # LEGIARTI000006302661, date de début de la version : le cas s'applique dès le premier jour.
+  définition écart_avec_la_masse.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 4 000 € déclarés pour une masse de 9 000 €, le chiffre déclaré est repris.
+  définition écart_avec_la_masse.période égal à 1981
+  définition écart_avec_la_masse.masse_distribuée_selon_renvois égal à 9 000 €
+  définition écart_avec_la_masse.montants_déclarés_par_bénéficiaire égal à [
+    VentilationDeclareeRevenusDistribuesMontant { -- identifiant_du_bénéficiaire: 3 -- montant: 4 000 € }
+  ]
+  assertion nombre de écart_avec_la_masse.montants_répartis_par_bénéficiaire = 1
+  assertion (Argent.somme de
+    (transforme chaque ligne parmi écart_avec_la_masse.montants_répartis_par_bénéficiaire en ligne.montant))
+    = 4 000 €
+```

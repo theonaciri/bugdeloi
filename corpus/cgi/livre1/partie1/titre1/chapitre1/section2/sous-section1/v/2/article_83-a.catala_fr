@@ -1,0 +1,101 @@
+#### Article 83 A|LEGIARTI000006302582
+
+Un abattement de 40 % est pratiqué sur le montant brut des pensions servies par un débiteur établi ou domicilié en France métropolitaine à des personnes ayant leur domicile fiscal en Polynésie française, aux îles Wallis et Futuna, dans les Terres australes et antarctiques françaises et en Nouvelle-Calédonie.
+
+Interface `AbattementPensionsOutreMer83A@v1`. Version applicable à compter du 2004-08-31, sans date de fin connue.
+
+L’appelant indique si le débiteur de la pension est établi ou domicilié en France métropolitaine, le territoire du domicile fiscal du bénéficiaire et le montant brut de la pension. La sortie est le montant de l’abattement ; elle est absente quand l’article ne s’applique pas. La qualification des domiciles reste en amont.
+
+```catala
+déclaration énumération AbattementPensionsOutreMer83ATerritoire:
+  -- PolynésieFrançaise
+  -- ÎlesWallisEtFutuna
+  -- TerresAustralesEtAntarctiquesFrançaises
+  -- NouvelleCalédonie
+  -- AutreTerritoire
+
+déclaration champ d'application AbattementPensionsOutreMer83A:
+  entrée date_d_application contenu date
+  entrée débiteur_en_métropole contenu booléen
+  entrée territoire_du_domicile_fiscal contenu AbattementPensionsOutreMer83ATerritoire
+  entrée pension_brute contenu argent
+  interne territoire_visé contenu booléen
+  résultat abattement_selon_83_a contenu optionnel de argent
+
+champ d'application AbattementPensionsOutreMer83A:
+  # LEGIARTI000006302582, début de validité de la version.
+  assertion date_d_application >= |2004-08-31|
+
+  # CGI, article 83 A : domicile fiscal en Polynésie française, aux îles Wallis et Futuna, dans les
+  # Terres australes et antarctiques françaises ou en Nouvelle-Calédonie.
+  définition territoire_visé égal à
+    selon territoire_du_domicile_fiscal sous forme
+    -- PolynésieFrançaise : vrai
+    -- ÎlesWallisEtFutuna : vrai
+    -- TerresAustralesEtAntarctiquesFrançaises : vrai
+    -- NouvelleCalédonie : vrai
+    -- AutreTerritoire : faux
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit de la pension
+  # brute par le taux (écart inférieur à 1 €).
+  # CGI, article 83 A : abattement de 40 % sur le montant brut des pensions servies par un débiteur
+  # établi ou domicilié en France métropolitaine.
+  définition abattement_selon_83_a égal à
+    si débiteur_en_métropole et territoire_visé
+    # CGI, article 83 A : taux de l'abattement, 40 %.
+    alors Présent contenu (pension_brute * 40%)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestAbattementPensionsOutreMer83A:
+  polynésie champ d'application AbattementPensionsOutreMer83A
+  wallis_et_futuna champ d'application AbattementPensionsOutreMer83A
+  terres_australes champ d'application AbattementPensionsOutreMer83A
+  nouvelle_calédonie champ d'application AbattementPensionsOutreMer83A
+  autre_territoire champ d'application AbattementPensionsOutreMer83A
+  débiteur_hors_métropole champ d'application AbattementPensionsOutreMer83A
+
+champ d'application TestAbattementPensionsOutreMer83A:
+  # LEGIARTI000006302582, date de début de la version : le cas s'applique dès le premier jour.
+  définition polynésie.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 20 000 € × 40 % = 8 000 €.
+  définition polynésie.débiteur_en_métropole égal à vrai
+  définition polynésie.territoire_du_domicile_fiscal égal à PolynésieFrançaise
+  définition polynésie.pension_brute égal à 20 000 €
+  assertion polynésie.abattement_selon_83_a = Présent contenu 8 000 €
+  # LEGIARTI000006302582, date de début de la version : le cas s'applique dès le premier jour.
+  définition wallis_et_futuna.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 15 500 € × 40 % = 6 200 €.
+  définition wallis_et_futuna.débiteur_en_métropole égal à vrai
+  définition wallis_et_futuna.territoire_du_domicile_fiscal égal à ÎlesWallisEtFutuna
+  définition wallis_et_futuna.pension_brute égal à 15 500 €
+  assertion wallis_et_futuna.abattement_selon_83_a = Présent contenu 6 200 €
+  # LEGIARTI000006302582, date de début de la version : le cas s'applique dès le premier jour.
+  définition terres_australes.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000,01 € × 40 % = 4 000,004 €, soit 4 000,00 €.
+  définition terres_australes.débiteur_en_métropole égal à vrai
+  définition terres_australes.territoire_du_domicile_fiscal égal à TerresAustralesEtAntarctiquesFrançaises
+  définition terres_australes.pension_brute égal à 10 000,01 €
+  assertion terres_australes.abattement_selon_83_a = Présent contenu 4 000,00 €
+  # LEGIARTI000006302582, date de début de la version : le cas s'applique dès le premier jour.
+  définition nouvelle_calédonie.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 32 000 € × 40 % = 12 800 €.
+  définition nouvelle_calédonie.débiteur_en_métropole égal à vrai
+  définition nouvelle_calédonie.territoire_du_domicile_fiscal égal à NouvelleCalédonie
+  définition nouvelle_calédonie.pension_brute égal à 32 000 €
+  assertion nouvelle_calédonie.abattement_selon_83_a = Présent contenu 12 800 €
+  # LEGIARTI000006302582, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_territoire.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; domicile hors des territoires cités.
+  définition autre_territoire.débiteur_en_métropole égal à vrai
+  définition autre_territoire.territoire_du_domicile_fiscal égal à AutreTerritoire
+  définition autre_territoire.pension_brute égal à 20 000 €
+  assertion autre_territoire.abattement_selon_83_a = Absent
+  # LEGIARTI000006302582, date de début de la version : le cas s'applique dès le premier jour.
+  définition débiteur_hors_métropole.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; débiteur ni établi ni domicilié en métropole.
+  définition débiteur_hors_métropole.débiteur_en_métropole égal à faux
+  définition débiteur_hors_métropole.territoire_du_domicile_fiscal égal à PolynésieFrançaise
+  définition débiteur_hors_métropole.pension_brute égal à 20 000 €
+  assertion débiteur_hors_métropole.abattement_selon_83_a = Absent
+```
