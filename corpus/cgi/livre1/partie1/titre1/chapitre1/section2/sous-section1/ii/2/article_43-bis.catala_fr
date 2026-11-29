@@ -1,0 +1,128 @@
+#### Article 43 bis|LEGIARTI000006302395
+
+Les entreprises qui, ayant souscrit au capital initial des sociétés immobilières conventionnées visées par l'ordonnance n° 58-876 du 24 septembre 1958 ou à leurs augmentations de capital, ont renoncé, dans le délai d'un an, à pratiquer l'amortissement exceptionnel de 50 % prévu à l'article 5-2° de ladite ordonnance, peuvent faire abstraction, pour la détermination de leur bénéfice imposable, des revenus nets des actions desdites sociétés figurant à leur actif, dans la mesure où ces revenus se rapportent à des actions dont la souscription a contribué au financement des programmes définis par une des conventions prévues à l'article 2, troisième alinéa, de ladite ordonnance. Toutefois, les dispositions du présent article cesseront de trouver leur application en ce qui concerne les actions souscrites postérieurement au 30 juin 1964 ou libérées postérieurement au 31 décembre 1965. En outre, la souscription des actions des sociétés immobilières conventionnées constituées après la promulgation de la loi n° 63-254 du 15 mars 1963 ne pourra, en aucun cas, donner droit au bénéfice desdites dispositions.
+
+Interface `ExclusionRevenusActionsConventionnees@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant indique si l’entreprise a souscrit des actions visées qui ont contribué au financement d’un programme défini par une convention, si elle a renoncé dans le délai d’un an à l’amortissement exceptionnel de 50 %, si la société émettrice a été constituée après la promulgation de la loi n° 63-254 du 15 mars 1963, les dates de souscription et de libération des actions et les revenus nets de ces actions qui se rapportent à ces programmes. La sortie est le montant de revenus dont l’entreprise peut faire abstraction pour déterminer son bénéfice imposable ; elle est absente quand la faculté n’est pas ouverte.
+
+```catala
+déclaration structure ExclusionRevenusActionsConventionneesDates:
+  donnée date_de_souscription contenu date
+  donnée date_de_libération contenu date
+
+déclaration champ d'application ExclusionRevenusActionsConventionnees:
+  entrée date_d_application contenu date
+  entrée souscription_et_programme_visés contenu booléen
+  entrée renonciation_dans_le_délai contenu booléen
+  entrée société_constituée_après_promulgation_loi_1963 contenu booléen
+  entrée dates_souscription_et_libération contenu ExclusionRevenusActionsConventionneesDates
+  entrée revenus_nets_actions_éligibles contenu argent
+  interne actions_dans_les_délais contenu booléen
+  résultat montant_pouvant_être_exclu contenu optionnel de argent
+
+champ d'application ExclusionRevenusActionsConventionnees:
+  # LEGIARTI000006302395, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+
+  # CGI, article 43 bis, deuxième phrase : les actions souscrites après le 30 juin 1964 ou libérées
+  # après le 31 décembre 1965 sont écartées ; ces deux jours restent admis.
+  définition actions_dans_les_délais égal à
+    # CGI, article 43 bis, deuxième phrase : « souscrites postérieurement au 30 juin 1964 ».
+    dates_souscription_et_libération.date_de_souscription <= |1964-06-30|
+    # CGI, article 43 bis, deuxième phrase : « libérées postérieurement au 31 décembre 1965 ».
+    et dates_souscription_et_libération.date_de_libération <= |1965-12-31|
+
+  # CGI, article 43 bis : première phrase (souscription, programme et renonciation), deuxième phrase
+  # (délais) et troisième phrase (sociétés constituées après la promulgation de la loi de 1963).
+  définition montant_pouvant_être_exclu égal à
+    si souscription_et_programme_visés
+      et renonciation_dans_le_délai
+      et actions_dans_les_délais
+      et non société_constituée_après_promulgation_loi_1963
+    alors Présent contenu revenus_nets_actions_éligibles
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestExclusionRevenusActionsConventionnees:
+  derniers_jours_admis champ d'application ExclusionRevenusActionsConventionnees
+  souscription_tardive champ d'application ExclusionRevenusActionsConventionnees
+  libération_tardive champ d'application ExclusionRevenusActionsConventionnees
+  souscription_non_visée champ d'application ExclusionRevenusActionsConventionnees
+  sans_renonciation champ d'application ExclusionRevenusActionsConventionnees
+  société_postérieure champ d'application ExclusionRevenusActionsConventionnees
+
+champ d'application TestExclusionRevenusActionsConventionnees:
+  # LEGIARTI000006302395, date de début de la version : le cas s'applique dès le premier jour.
+  définition derniers_jours_admis.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; souscription et libération aux dernières dates admises.
+  définition derniers_jours_admis.souscription_et_programme_visés égal à vrai
+  définition derniers_jours_admis.renonciation_dans_le_délai égal à vrai
+  définition derniers_jours_admis.société_constituée_après_promulgation_loi_1963 égal à faux
+  définition derniers_jours_admis.dates_souscription_et_libération égal à ExclusionRevenusActionsConventionneesDates {
+    -- date_de_souscription: |1964-06-30|
+    -- date_de_libération: |1965-12-31|
+  }
+  définition derniers_jours_admis.revenus_nets_actions_éligibles égal à 3 200 €
+  assertion derniers_jours_admis.montant_pouvant_être_exclu = Présent contenu 3 200 €
+  # LEGIARTI000006302395, date de début de la version : le cas s'applique dès le premier jour.
+  définition souscription_tardive.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; souscription le lendemain du 30 juin 1964.
+  définition souscription_tardive.souscription_et_programme_visés égal à vrai
+  définition souscription_tardive.renonciation_dans_le_délai égal à vrai
+  définition souscription_tardive.société_constituée_après_promulgation_loi_1963 égal à faux
+  définition souscription_tardive.dates_souscription_et_libération égal à ExclusionRevenusActionsConventionneesDates {
+    -- date_de_souscription: |1964-07-01|
+    -- date_de_libération: |1965-06-15|
+  }
+  définition souscription_tardive.revenus_nets_actions_éligibles égal à 3 200 €
+  assertion souscription_tardive.montant_pouvant_être_exclu = Absent
+  # LEGIARTI000006302395, date de début de la version : le cas s'applique dès le premier jour.
+  définition libération_tardive.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; libération le lendemain du 31 décembre 1965.
+  définition libération_tardive.souscription_et_programme_visés égal à vrai
+  définition libération_tardive.renonciation_dans_le_délai égal à vrai
+  définition libération_tardive.société_constituée_après_promulgation_loi_1963 égal à faux
+  définition libération_tardive.dates_souscription_et_libération égal à ExclusionRevenusActionsConventionneesDates {
+    -- date_de_souscription: |1964-02-01|
+    -- date_de_libération: |1966-01-01|
+  }
+  définition libération_tardive.revenus_nets_actions_éligibles égal à 3 200 €
+  assertion libération_tardive.montant_pouvant_être_exclu = Absent
+  # LEGIARTI000006302395, date de début de la version : le cas s'applique dès le premier jour.
+  définition souscription_non_visée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; souscription ou programme hors du champ.
+  définition souscription_non_visée.souscription_et_programme_visés égal à faux
+  définition souscription_non_visée.renonciation_dans_le_délai égal à vrai
+  définition souscription_non_visée.société_constituée_après_promulgation_loi_1963 égal à faux
+  définition souscription_non_visée.dates_souscription_et_libération égal à ExclusionRevenusActionsConventionneesDates {
+    -- date_de_souscription: |1962-05-04|
+    -- date_de_libération: |1962-05-04|
+  }
+  définition souscription_non_visée.revenus_nets_actions_éligibles égal à 3 200 €
+  assertion souscription_non_visée.montant_pouvant_être_exclu = Absent
+  # LEGIARTI000006302395, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_renonciation.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de renonciation dans le délai.
+  définition sans_renonciation.souscription_et_programme_visés égal à vrai
+  définition sans_renonciation.renonciation_dans_le_délai égal à faux
+  définition sans_renonciation.société_constituée_après_promulgation_loi_1963 égal à faux
+  définition sans_renonciation.dates_souscription_et_libération égal à ExclusionRevenusActionsConventionneesDates {
+    -- date_de_souscription: |1962-05-04|
+    -- date_de_libération: |1962-05-04|
+  }
+  définition sans_renonciation.revenus_nets_actions_éligibles égal à 3 200 €
+  assertion sans_renonciation.montant_pouvant_être_exclu = Absent
+  # LEGIARTI000006302395, date de début de la version : le cas s'applique dès le premier jour.
+  définition société_postérieure.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société constituée après la promulgation de la loi de 1963.
+  définition société_postérieure.souscription_et_programme_visés égal à vrai
+  définition société_postérieure.renonciation_dans_le_délai égal à vrai
+  définition société_postérieure.société_constituée_après_promulgation_loi_1963 égal à vrai
+  définition société_postérieure.dates_souscription_et_libération égal à ExclusionRevenusActionsConventionneesDates {
+    -- date_de_souscription: |1963-09-20|
+    -- date_de_libération: |1964-03-11|
+  }
+  définition société_postérieure.revenus_nets_actions_éligibles égal à 3 200 €
+  assertion société_postérieure.montant_pouvant_être_exclu = Absent
+```

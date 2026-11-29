@@ -1,0 +1,129 @@
+#### Article 39 F|LEGIARTI000006302327
+
+Chaque membre des copropriétés de cheval de course ou d'étalon mentionnées à l'article 8 quinquies amortit le prix de revient de sa part de propriété suivant les modalités prévues à l'égard des chevaux ; pour la détermination des plus-values, les amortissements pratiqués viennent en déduction du prix de revient. Les dispositions du premier alinéa s'appliquent aux exercices ouverts à compter du 1er janvier 1992. Les amortissements fiscalement déduits par la copropriété au titre des exercices antérieurs sont répartis entre les copropriétaires en proportion de leurs droits afin de déterminer, pour chaque part de propriété, la valeur résiduelle restant à amortir.
+
+Interface `AmortissementQuotePartCheval@v1`. Version applicable à compter du 1993-08-18, sans date de fin connue.
+
+L’appelant indique si la personne est membre d’une copropriété de cheval de course ou d’étalon mentionnée à l’article 8 quinquies, la date d’ouverture de l’exercice, le prix de revient de sa part, les amortissements pratiqués, les amortissements que la copropriété a fiscalement déduits au titre des exercices antérieurs au 1er janvier 1992 et la proportion des droits de ce membre (entre 0 et 1). Les modalités d’amortissement des chevaux restent en amont. Les deux sorties sont absentes quand l’article ne s’applique pas : personne non visée ou exercice ouvert avant le 1er janvier 1992.
+
+```catala
+déclaration champ d'application AmortissementQuotePartCheval:
+  entrée date_d_application contenu date
+  entrée membre_visé contenu booléen
+  entrée ouverture_exercice contenu date
+  entrée prix_de_revient_de_la_part contenu argent
+  entrée amortissements_pratiqués contenu argent
+  entrée amortissements_antérieurs_fiscalement_déduits_par_la_copropriété contenu argent
+  entrée proportion_des_droits contenu décimal
+  interne article_applicable contenu booléen
+  interne quote_part_des_amortissements_antérieurs contenu argent
+  résultat prix_de_revient_ajusté_pour_plus_value contenu optionnel de argent
+  résultat valeur_résiduelle_à_amortir contenu optionnel de argent
+
+champ d'application AmortissementQuotePartCheval:
+  # LEGIARTI000006302327, début de validité de la version.
+  assertion date_d_application >= |1993-08-18|
+  # Cohérence des entrées, CGI, article 39 F : une proportion de droits est comprise entre 0 et 1.
+  assertion proportion_des_droits >= 0,0 et proportion_des_droits <= 1,0
+  # Cohérence des entrées, CGI, article 39 F, première phrase : les amortissements pratiqués portent sur le
+  # prix de revient de la part et ne le dépassent pas.
+  assertion amortissements_pratiqués <= prix_de_revient_de_la_part
+
+  # CGI, article 39 F, deuxième phrase : application aux exercices ouverts à compter du 1er janvier 1992.
+  définition article_applicable égal à
+    # CGI, article 39 F, deuxième phrase : le 1er janvier 1992 est inclus.
+    membre_visé et ouverture_exercice >= |1992-01-01|
+
+  # TODO juridique : le texte ne dit pas si la quote-part des amortissements antérieurs déduits par la
+  # copropriété compte parmi les « amortissements pratiqués » par le membre ; seul le montant fourni dans
+  # amortissements_pratiqués est déduit ici.
+  # CGI, article 39 F, première phrase : pour les plus-values, les amortissements pratiqués viennent en
+  # déduction du prix de revient.
+  définition prix_de_revient_ajusté_pour_plus_value égal à
+    si article_applicable
+    alors Présent contenu (prix_de_revient_de_la_part - amortissements_pratiqués)
+    sinon Absent
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit du montant des
+  # amortissements antérieurs par la proportion des droits (écart inférieur à 1 €).
+  # CGI, article 39 F, troisième phrase : répartition entre copropriétaires en proportion de leurs droits.
+  définition quote_part_des_amortissements_antérieurs égal à
+    amortissements_antérieurs_fiscalement_déduits_par_la_copropriété * proportion_des_droits
+
+  # TODO juridique : le texte ne règle pas le cas d'une quote-part supérieure au prix de revient de la part
+  # (part acquise à un prix réduit, par exemple) ; la valeur « restant à amortir » est alors nulle et non
+  # négative. Les amortissements pratiqués par le membre ne sont pas retranchés de cette valeur de départ.
+  # CGI, article 39 F, troisième phrase : valeur résiduelle restant à amortir pour chaque part.
+  définition valeur_résiduelle_à_amortir égal à
+    si non article_applicable alors Absent
+    sinon si quote_part_des_amortissements_antérieurs >= prix_de_revient_de_la_part
+    # CGI, article 39 F, troisième phrase : plus rien ne reste à amortir.
+    alors Présent contenu 0 €
+    sinon Présent contenu
+      (prix_de_revient_de_la_part - quote_part_des_amortissements_antérieurs)
+
+#[test]
+déclaration champ d'application TestAmortissementQuotePartCheval:
+  premier_exercice_visé champ d'application AmortissementQuotePartCheval
+  exercice_antérieur champ d'application AmortissementQuotePartCheval
+  personne_non_visée champ d'application AmortissementQuotePartCheval
+  quote_part_supérieure_au_prix champ d'application AmortissementQuotePartCheval
+  quote_part_arrondie champ d'application AmortissementQuotePartCheval
+
+champ d'application TestAmortissementQuotePartCheval:
+  # LEGIARTI000006302327, date de début de la version.
+  définition premier_exercice_visé.date_d_application égal à |1993-08-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercice ouvert le premier jour visé, 40 000 € − 6 000 € = 34 000 € ; quote-part 80 000 € × 0,25 = 20 000 €, reste 40 000 € − 20 000 € = 20 000 €.
+  définition premier_exercice_visé.membre_visé égal à vrai
+  définition premier_exercice_visé.ouverture_exercice égal à |1992-01-01|
+  définition premier_exercice_visé.prix_de_revient_de_la_part égal à 40 000 €
+  définition premier_exercice_visé.amortissements_pratiqués égal à 6 000 €
+  définition premier_exercice_visé.amortissements_antérieurs_fiscalement_déduits_par_la_copropriété égal à 80 000 €
+  définition premier_exercice_visé.proportion_des_droits égal à 0,25
+  assertion premier_exercice_visé.prix_de_revient_ajusté_pour_plus_value = Présent contenu 34 000 €
+  assertion premier_exercice_visé.valeur_résiduelle_à_amortir = Présent contenu 20 000 €
+  # LEGIARTI000006302327, date de début de la version.
+  définition exercice_antérieur.date_d_application égal à |1993-08-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercice ouvert la veille du 1er janvier 1992.
+  définition exercice_antérieur.membre_visé égal à vrai
+  définition exercice_antérieur.ouverture_exercice égal à |1991-12-31|
+  définition exercice_antérieur.prix_de_revient_de_la_part égal à 40 000 €
+  définition exercice_antérieur.amortissements_pratiqués égal à 6 000 €
+  définition exercice_antérieur.amortissements_antérieurs_fiscalement_déduits_par_la_copropriété égal à 80 000 €
+  définition exercice_antérieur.proportion_des_droits égal à 0,25
+  assertion exercice_antérieur.prix_de_revient_ajusté_pour_plus_value = Absent
+  assertion exercice_antérieur.valeur_résiduelle_à_amortir = Absent
+  # LEGIARTI000006302327, date de début de la version.
+  définition personne_non_visée.date_d_application égal à |1993-08-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne qui n'est pas membre d'une copropriété visée.
+  définition personne_non_visée.membre_visé égal à faux
+  définition personne_non_visée.ouverture_exercice égal à |1992-01-01|
+  définition personne_non_visée.prix_de_revient_de_la_part égal à 40 000 €
+  définition personne_non_visée.amortissements_pratiqués égal à 6 000 €
+  définition personne_non_visée.amortissements_antérieurs_fiscalement_déduits_par_la_copropriété égal à 80 000 €
+  définition personne_non_visée.proportion_des_droits égal à 0,25
+  assertion personne_non_visée.prix_de_revient_ajusté_pour_plus_value = Absent
+  assertion personne_non_visée.valeur_résiduelle_à_amortir = Absent
+  # LEGIARTI000006302327, date de début de la version.
+  définition quote_part_supérieure_au_prix.date_d_application égal à |1993-08-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quote-part 80 000 € × 0,5 = 40 000 € supérieure au prix de 30 000 € ; amortissements pratiqués égaux au prix, soit un prix ajusté nul.
+  définition quote_part_supérieure_au_prix.membre_visé égal à vrai
+  définition quote_part_supérieure_au_prix.ouverture_exercice égal à |1993-01-01|
+  définition quote_part_supérieure_au_prix.prix_de_revient_de_la_part égal à 30 000 €
+  définition quote_part_supérieure_au_prix.amortissements_pratiqués égal à 30 000 €
+  définition quote_part_supérieure_au_prix.amortissements_antérieurs_fiscalement_déduits_par_la_copropriété égal à 80 000 €
+  définition quote_part_supérieure_au_prix.proportion_des_droits égal à 0,5
+  assertion quote_part_supérieure_au_prix.prix_de_revient_ajusté_pour_plus_value = Présent contenu 0 €
+  assertion quote_part_supérieure_au_prix.valeur_résiduelle_à_amortir = Présent contenu 0 €
+  # LEGIARTI000006302327, date de début de la version.
+  définition quote_part_arrondie.date_d_application égal à |1993-08-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000,01 € × 0,125 = 1 250,00125 €, arrondi à 1 250,00 € ; reste 5 000 € − 1 250,00 € = 3 750,00 €.
+  définition quote_part_arrondie.membre_visé égal à vrai
+  définition quote_part_arrondie.ouverture_exercice égal à |1994-01-01|
+  définition quote_part_arrondie.prix_de_revient_de_la_part égal à 5 000 €
+  définition quote_part_arrondie.amortissements_pratiqués égal à 500 €
+  définition quote_part_arrondie.amortissements_antérieurs_fiscalement_déduits_par_la_copropriété égal à 10 000,01 €
+  définition quote_part_arrondie.proportion_des_droits égal à 0,125
+  assertion quote_part_arrondie.prix_de_revient_ajusté_pour_plus_value = Présent contenu 4 500 €
+  assertion quote_part_arrondie.valeur_résiduelle_à_amortir = Présent contenu 3 750,00 €
+```
