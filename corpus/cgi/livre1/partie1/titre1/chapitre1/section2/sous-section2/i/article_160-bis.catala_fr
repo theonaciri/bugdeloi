@@ -1,0 +1,71 @@
+#### Article 160 bis|LEGIARTI000006303086
+
+Les sommes attribuées aux actionnaires des sociétés d'investissement à capital variable et des sociétés de placement à prépondérance immobilière à capital variable mentionnées au 3° nonies de l'article 208 pour le rachat de leurs actions ne sont pas considérées comme des revenus distribués pour l'application de l'impôt sur le revenu.
+
+Interface `RachatTitresSociétésVariables@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L’appelant indique la catégorie de la société et si la somme est attribuée à un actionnaire pour le rachat de ses actions. Pour une société de placement à prépondérance immobilière à capital variable, il apprécie le renvoi au 3° nonies de l’article 208 dans sa version applicable à l’opération. La sortie vaut vrai quand la somme n’est pas considérée comme un revenu distribué pour l’application de l’impôt sur le revenu. Le régime d’imposition éventuellement applicable à la somme n’est pas traduit ici.
+
+```catala
+déclaration énumération RachatTitresSociétésVariablesCatégorie:
+  -- SICAV
+  -- SPPICAVRelevantDuRenvoiÀ208
+  -- AutreSociété
+
+déclaration champ d'application RachatTitresSociétésVariables:
+  entrée date_d_application contenu date
+  entrée catégorie_de_société contenu RachatTitresSociétésVariablesCatégorie
+  entrée somme_versée_à_un_actionnaire_pour_rachat_de_ses_actions contenu booléen
+  interne société_visée contenu booléen
+  résultat exclusion_des_revenus_distribués_selon_160_bis contenu booléen
+
+champ d'application RachatTitresSociétésVariables:
+  # LEGIARTI000006303086, début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+
+  # CGI, article 160 bis : sociétés d'investissement à capital variable et sociétés de placement à
+  # prépondérance immobilière à capital variable mentionnées au 3° nonies de l'article 208.
+  définition société_visée égal à
+    selon catégorie_de_société sous forme
+    -- SICAV : vrai
+    -- SPPICAVRelevantDuRenvoiÀ208 : vrai
+    -- AutreSociété : faux
+
+  # CGI, article 160 bis : les sommes attribuées aux actionnaires pour le rachat de leurs actions ne sont
+  # pas considérées comme des revenus distribués.
+  définition exclusion_des_revenus_distribués_selon_160_bis égal à
+    société_visée et somme_versée_à_un_actionnaire_pour_rachat_de_ses_actions
+
+#[test]
+déclaration champ d'application TestRachatTitresSociétésVariables:
+  sicav champ d'application RachatTitresSociétésVariables
+  sppicav champ d'application RachatTitresSociétésVariables
+  autre_société champ d'application RachatTitresSociétésVariables
+  autre_versement champ d'application RachatTitresSociétésVariables
+
+champ d'application TestRachatTitresSociétésVariables:
+  # LEGIARTI000006303086, date de début de la version : le cas s'applique dès le premier jour.
+  définition sicav.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : rachat d'actions par une société d'investissement à capital variable.
+  définition sicav.catégorie_de_société égal à SICAV
+  définition sicav.somme_versée_à_un_actionnaire_pour_rachat_de_ses_actions égal à vrai
+  assertion sicav.exclusion_des_revenus_distribués_selon_160_bis
+  # LEGIARTI000006303086, date de début de la version : le cas s'applique dès le premier jour.
+  définition sppicav.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : rachat d'actions par une société de placement à prépondérance immobilière visée.
+  définition sppicav.catégorie_de_société égal à SPPICAVRelevantDuRenvoiÀ208
+  définition sppicav.somme_versée_à_un_actionnaire_pour_rachat_de_ses_actions égal à vrai
+  assertion sppicav.exclusion_des_revenus_distribués_selon_160_bis
+  # LEGIARTI000006303086, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_société.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : rachat d'actions par une société qui n'est pas visée.
+  définition autre_société.catégorie_de_société égal à AutreSociété
+  définition autre_société.somme_versée_à_un_actionnaire_pour_rachat_de_ses_actions égal à vrai
+  assertion non autre_société.exclusion_des_revenus_distribués_selon_160_bis
+  # LEGIARTI000006303086, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_versement.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : somme versée par une SICAV pour une autre cause qu'un rachat d'actions.
+  définition autre_versement.catégorie_de_société égal à SICAV
+  définition autre_versement.somme_versée_à_un_actionnaire_pour_rachat_de_ses_actions égal à faux
+  assertion non autre_versement.exclusion_des_revenus_distribués_selon_160_bis
+```

@@ -1,0 +1,121 @@
+#### Article 163 bis F|LEGIARTI000006302994
+
+Sous réserve des dispositions de l'article 150-0 D les avantages accordés aux débitants de tabac désignés à l'article 568, résultant des rabais sur le prix de cession, de la distribution gratuite d'actions et des délais de paiement prévus par l'article 3 de la loi n° 94-1135 du 27 décembre 1994 relative aux conditions de privatisation de la Société nationale d'exploitation industrielle des tabacs et allumettes sont exonérés d'impôt sur le revenu.
+
+Interface `ExonerationAvantagesDebitantsTabac@v1`. Version applicable à compter du 2000-03-31, sans date de fin connue.
+
+L’appelant indique si le bénéficiaire est un débitant de tabac désigné à l’article 568, décrit l’avantage prévu par l’article 3 de la loi n° 94-1135 du 27 décembre 1994 (sa catégorie et son montant) et dit si la réserve de l’article 150-0 D s’oppose à l’exonération. La sortie est le montant exonéré d’impôt sur le revenu ; elle est absente quand l’article 163 bis F n’exonère pas l’avantage.
+
+```catala
+déclaration énumération ExonerationAvantagesDebitantsTabacCategorie:
+  -- RabaisSurLePrixDeCession
+  -- DistributionGratuiteDActions
+  -- DélaisDePaiement
+  -- AutreAvantage
+
+déclaration structure ExonerationAvantagesDebitantsTabacAvantage:
+  donnée catégorie contenu ExonerationAvantagesDebitantsTabacCategorie
+  donnée montant contenu argent
+
+déclaration champ d'application ExonerationAvantagesDebitantsTabac:
+  entrée date_d_application contenu date
+  entrée débitant_visé_par_568 contenu booléen
+  entrée avantage_de_privatisation_visé contenu ExonerationAvantagesDebitantsTabacAvantage
+  entrée réserve_150_0_d contenu booléen
+  interne catégorie_exonérable contenu booléen
+  résultat avantage_exonéré_selon_163_bis_f contenu optionnel de argent
+
+champ d'application ExonerationAvantagesDebitantsTabac:
+  # LEGIARTI000006302994, début de validité de la version.
+  assertion date_d_application >= |2000-03-31|
+
+  # CGI, article 163 bis F : avantages résultant des rabais sur le prix de cession, de la distribution
+  # gratuite d'actions et des délais de paiement.
+  définition catégorie_exonérable égal à
+    selon avantage_de_privatisation_visé.catégorie sous forme
+    -- RabaisSurLePrixDeCession : vrai
+    -- DistributionGratuiteDActions : vrai
+    -- DélaisDePaiement : vrai
+    -- AutreAvantage : faux
+
+  # TODO juridique : « sous réserve » de l'article 150-0 D ne dit pas comment la réserve agit (exclusion
+  # ou aménagement) ; quand l'appelant la déclare applicable, aucun montant n'est exonéré par ce seul
+  # article.
+  # CGI, article 163 bis F : sous réserve de l'article 150-0 D, ces avantages accordés aux débitants de
+  # tabac désignés à l'article 568 sont exonérés d'impôt sur le revenu.
+  définition avantage_exonéré_selon_163_bis_f égal à
+    si débitant_visé_par_568 et catégorie_exonérable et non réserve_150_0_d
+    alors Présent contenu avantage_de_privatisation_visé.montant
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestExonerationAvantagesDebitantsTabac:
+  rabais champ d'application ExonerationAvantagesDebitantsTabac
+  actions_gratuites champ d'application ExonerationAvantagesDebitantsTabac
+  délais champ d'application ExonerationAvantagesDebitantsTabac
+  autre_avantage champ d'application ExonerationAvantagesDebitantsTabac
+  bénéficiaire_non_visé champ d'application ExonerationAvantagesDebitantsTabac
+  réserve champ d'application ExonerationAvantagesDebitantsTabac
+
+champ d'application TestExonerationAvantagesDebitantsTabac:
+  # LEGIARTI000006302994, date de début de la version : le cas s'applique dès le premier jour.
+  définition rabais.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rabais de 900 € exonéré.
+  définition rabais.débitant_visé_par_568 égal à vrai
+  définition rabais.avantage_de_privatisation_visé égal à ExonerationAvantagesDebitantsTabacAvantage {
+    -- catégorie: RabaisSurLePrixDeCession
+    -- montant: 900 €
+  }
+  définition rabais.réserve_150_0_d égal à faux
+  assertion rabais.avantage_exonéré_selon_163_bis_f = Présent contenu 900 €
+  # LEGIARTI000006302994, date de début de la version : le cas s'applique dès le premier jour.
+  définition actions_gratuites.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; actions gratuites pour 1 250 €.
+  définition actions_gratuites.débitant_visé_par_568 égal à vrai
+  définition actions_gratuites.avantage_de_privatisation_visé égal à ExonerationAvantagesDebitantsTabacAvantage {
+    -- catégorie: DistributionGratuiteDActions
+    -- montant: 1 250 €
+  }
+  définition actions_gratuites.réserve_150_0_d égal à faux
+  assertion actions_gratuites.avantage_exonéré_selon_163_bis_f = Présent contenu 1 250 €
+  # LEGIARTI000006302994, date de début de la version : le cas s'applique dès le premier jour.
+  définition délais.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantage de 310 € tiré de délais de paiement.
+  définition délais.débitant_visé_par_568 égal à vrai
+  définition délais.avantage_de_privatisation_visé égal à ExonerationAvantagesDebitantsTabacAvantage {
+    -- catégorie: DélaisDePaiement
+    -- montant: 310 €
+  }
+  définition délais.réserve_150_0_d égal à faux
+  assertion délais.avantage_exonéré_selon_163_bis_f = Présent contenu 310 €
+  # LEGIARTI000006302994, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_avantage.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantage d'une autre nature.
+  définition autre_avantage.débitant_visé_par_568 égal à vrai
+  définition autre_avantage.avantage_de_privatisation_visé égal à ExonerationAvantagesDebitantsTabacAvantage {
+    -- catégorie: AutreAvantage
+    -- montant: 900 €
+  }
+  définition autre_avantage.réserve_150_0_d égal à faux
+  assertion autre_avantage.avantage_exonéré_selon_163_bis_f = Absent
+  # LEGIARTI000006302994, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire_non_visé.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bénéficiaire qui n'est pas un débitant désigné à l'article 568.
+  définition bénéficiaire_non_visé.débitant_visé_par_568 égal à faux
+  définition bénéficiaire_non_visé.avantage_de_privatisation_visé égal à ExonerationAvantagesDebitantsTabacAvantage {
+    -- catégorie: RabaisSurLePrixDeCession
+    -- montant: 900 €
+  }
+  définition bénéficiaire_non_visé.réserve_150_0_d égal à faux
+  assertion bénéficiaire_non_visé.avantage_exonéré_selon_163_bis_f = Absent
+  # LEGIARTI000006302994, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve de l'article 150-0 D applicable.
+  définition réserve.débitant_visé_par_568 égal à vrai
+  définition réserve.avantage_de_privatisation_visé égal à ExonerationAvantagesDebitantsTabacAvantage {
+    -- catégorie: DistributionGratuiteDActions
+    -- montant: 1 250 €
+  }
+  définition réserve.réserve_150_0_d égal à vrai
+  assertion réserve.avantage_exonéré_selon_163_bis_f = Absent
+```
