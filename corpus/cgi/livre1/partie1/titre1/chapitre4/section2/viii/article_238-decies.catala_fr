@@ -1,0 +1,328 @@
+#### Article 238 decies|LEGIARTI000006304098
+
+I. - 1 En cas d'apport d'un terrain non bâti ou d'un bien assimilé au sens du A de l'article 1594-0 G à une société civile de construction répondant aux conditions définies à l'article 239 ter, la plus-value dégagée est, pour l'établissement de l'impôt sur le revenu ou de l'impôt sur les sociétés, taxée au titre de l'année de la dernière cession par la société des immeubles ou fractions d'immeubles construits par elle sur un terrain faisant l'objet de l'apport. Toutefois, en cas de décès de l'apporteur, l'imposition est établie au titre de l'année du décès. En tout état de cause, l'imposition doit être établie, au plus tard, au titre de la cinquième année qui suit celle de l'achèvement des constructions. 2 En cas de cession par le redevable des droits reçus en rémunération de son apport ou des immeubles ou fractions d'immeubles reçus en représentation de ses droits, la plus-value dégagée par l'apport du terrain est, pour l'établissement de l'impôt sur le revenu ou de l'impôt sur les sociétés, imposée au titre de l'année de la dernière cession si elle n'a pas été déjà taxée en vertu du 1. 3 (Abrogé) II. - Lorsqu'un terrain non bâti ou un bien assimilé au sens ((du A de l'article 1594-0 G)) (M) est apporté à une société de copropriété définie à l'article 1655 ter, la cession est réputée porter sur la totalité du terrain ou du bien pour la détermination de la plus-value correspondante. Cette plus-value est, pour l'établissement de l'impôt sur le revenu ou de l'impôt sur les sociétés, taxée au titre de l'année de la dernière cession par le redevable des droits reçus en rémunération de son apport ou des immeubles ou fractions d'immeubles reçus en représentation de ses droits. Toutefois, en cas de décès de l'apporteur, l'imposition est établie au titre de l'année du décès. En tout état de cause, l'imposition doit être établie, au plus tard, au titre de la cinquième année qui suit celle de l'achèvement des constructions. III. - Lorsqu'elle devient imposable dans les conditions définies aux I et II, la plus-value dégagée lors de l'apport du terrain est déterminée d'après les règles applicables lors de la réalisation de l'apport.
+
+Interface `ImpositionDifféréeApportTerrain@v1`. Version applicable à compter du 1999-03-31, sans date de fin connue.
+
+L’appelant qualifie le terrain et la société bénéficiaire de l’apport (société de construction de l’article 239 ter, société de copropriété de l’article 1655 ter ou autre), fournit la date d’apport, l’année d’achèvement des constructions, les dates du décès et des dernières cessions, par la société et par le redevable, et dit si la plus-value a déjà été taxée selon le I 1. L’année d’imposition vaut une année, « à déterminer » quand le texte ne départage pas les faits ou qu’aucune donnée ne la fixe, « déjà taxée », ou « hors champ ». Les autres sorties disent si la cession est réputée porter sur tout le bien et donnent la date dont les règles de calcul s’appliquent. Le 3 du I est abrogé.
+
+```catala
+déclaration énumération ImpositionDifféréeApportTerrainSociété:
+  -- SociétéDeConstruction239Ter
+  -- SociétéDeCopropriété1655Ter
+  -- AutreSociété
+
+déclaration énumération ImpositionDifféréeApportTerrainAnnée:
+  -- Année contenu entier
+  -- ÀDéterminer
+  -- DéjàTaxée
+  -- HorsChamp
+
+déclaration champ d'application ImpositionDifféréeApportTerrain:
+  entrée date_d_application contenu date
+  entrée appréciation_terrain_visé contenu booléen
+  entrée appréciation_société_239_ter_ou_1655_ter contenu ImpositionDifféréeApportTerrainSociété
+  entrée date_d_apport contenu date
+  entrée année_d_achèvement contenu optionnel de entier
+  entrée date_de_décès contenu optionnel de date
+  entrée date_de_dernière_cession_par_la_société contenu optionnel de date
+  entrée date_de_dernière_cession_par_le_redevable contenu optionnel de date
+  entrée plus_value_déjà_taxée_selon_i_1 contenu booléen
+  interne apport_en_construction contenu booléen
+  interne apport_en_copropriété contenu booléen
+  interne années_du_fait contenu liste de entier
+    dépend de fait contenu optionnel de date
+  interne déclencheurs contenu liste de entier
+  interne années_retenues contenu liste de entier
+  résultat année_d_imposition contenu ImpositionDifféréeApportTerrainAnnée
+  résultat assiette_sur_totalité contenu booléen
+  résultat date_du_régime_de_calcul contenu date
+
+champ d'application ImpositionDifféréeApportTerrain:
+  # LEGIARTI000006304098, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+
+  # CGI, article 238 decies, I : apport à une société civile de construction de l'article 239 ter.
+  définition apport_en_construction égal à
+    appréciation_terrain_visé
+    et (appréciation_société_239_ter_ou_1655_ter sous forme SociétéDeConstruction239Ter)
+
+  # CGI, article 238 decies, II : apport à une société de copropriété de l'article 1655 ter.
+  définition apport_en_copropriété égal à
+    appréciation_terrain_visé
+    et (appréciation_société_239_ter_ou_1655_ter sous forme SociétéDeCopropriété1655Ter)
+
+  définition années_du_fait de fait égal à
+    selon fait sous forme
+    -- Présent contenu jour_du_fait : [Date.accès_année de jour_du_fait]
+    -- Absent : []
+
+  # CGI, article 238 decies, I 1 et 2 et II : dernière cession par la société (I seulement), dernière
+  # cession par le redevable et décès de l'apporteur.
+  définition déclencheurs égal à
+    (si apport_en_construction
+     alors années_du_fait de date_de_dernière_cession_par_la_société
+     sinon [])
+    ++ (années_du_fait de date_de_dernière_cession_par_le_redevable)
+    ++ (années_du_fait de date_de_décès)
+
+  # CGI, article 238 decies, I 1 et II : « au plus tard » au titre de la cinquième année qui suit celle de
+  # l'achèvement des constructions.
+  définition années_retenues égal à
+    selon année_d_achèvement sous forme
+    -- Présent contenu achèvement :
+      transforme chaque année_du_fait parmi déclencheurs en
+        # CGI, article 238 decies : borne de la cinquième année.
+        (si année_du_fait > achèvement + 5 alors achèvement + 5 sinon année_du_fait)
+    -- Absent : déclencheurs
+
+  # TODO juridique : quand le décès et une cession donnent des années différentes dans la limite de la
+  # borne, le texte permet deux lectures de « Toutefois » ; l'année reste à déterminer.
+  # CGI, article 238 decies, I et II : année unique d'imposition, ou borne seule en l'absence de fait
+  # générateur ; une plus-value déjà taxée selon le I 1 ne l'est pas de nouveau.
+  définition année_d_imposition égal à
+    si non (apport_en_construction ou apport_en_copropriété) alors HorsChamp
+    sinon si apport_en_construction et plus_value_déjà_taxée_selon_i_1 alors DéjàTaxée
+    # CGI, article 238 decies : aucun fait générateur.
+    sinon si nombre de années_retenues = 0 alors
+      (selon année_d_achèvement sous forme
+       # CGI, article 238 decies : cinquième année suivant l'achèvement.
+       -- Présent contenu achèvement : Année contenu (achèvement + 5)
+       -- Absent : ÀDéterminer)
+    sinon
+      soit plus_tardive égal à
+        combine tout candidate parmi années_retenues dans retenue
+        # CGI, article 238 decies : recherche de l'année la plus tardive.
+        initialement 0
+        avec (si candidate > retenue alors candidate sinon retenue)
+      dans
+      si pour tout candidate parmi années_retenues on a candidate = plus_tardive
+      alors Année contenu plus_tardive
+      sinon ÀDéterminer
+
+  # CGI, article 238 decies, II, premier alinéa : la cession est réputée porter sur la totalité du bien.
+  définition assiette_sur_totalité égal à apport_en_copropriété
+
+  # CGI, article 238 decies, III : plus-value déterminée selon les règles applicables lors de l'apport.
+  définition date_du_régime_de_calcul égal à date_d_apport
+
+#[test]
+déclaration champ d'application TestImpositionDifféréeApportTerrain:
+  cession_par_la_société champ d'application ImpositionDifféréeApportTerrain
+  au_delà_de_la_borne champ d'application ImpositionDifféréeApportTerrain
+  aucun_déclencheur champ d'application ImpositionDifféréeApportTerrain
+  sans_donnée champ d'application ImpositionDifféréeApportTerrain
+  décès_seul champ d'application ImpositionDifféréeApportTerrain
+  même_année champ d'application ImpositionDifféréeApportTerrain
+  concurrence champ d'application ImpositionDifféréeApportTerrain
+  concurrence_ramenée_à_la_borne champ d'application ImpositionDifféréeApportTerrain
+  cession_des_droits champ d'application ImpositionDifféréeApportTerrain
+  déjà_taxée champ d'application ImpositionDifféréeApportTerrain
+  copropriété champ d'application ImpositionDifféréeApportTerrain
+  décès_copropriété champ d'application ImpositionDifféréeApportTerrain
+  autre_société champ d'application ImpositionDifféréeApportTerrain
+  autre_terrain champ d'application ImpositionDifféréeApportTerrain
+
+champ d'application TestImpositionDifféréeApportTerrain:
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_par_la_société.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dernière cession par la société en 2005 : imposition en 2005.
+  définition cession_par_la_société.appréciation_terrain_visé égal à vrai
+  définition cession_par_la_société.appréciation_société_239_ter_ou_1655_ter égal à SociétéDeConstruction239Ter
+  définition cession_par_la_société.date_d_apport égal à |2000-05-10|
+  définition cession_par_la_société.année_d_achèvement égal à Présent contenu 2003
+  définition cession_par_la_société.date_de_décès égal à Absent
+  définition cession_par_la_société.date_de_dernière_cession_par_la_société égal à Présent contenu |2005-04-01|
+  définition cession_par_la_société.date_de_dernière_cession_par_le_redevable égal à Absent
+  définition cession_par_la_société.plus_value_déjà_taxée_selon_i_1 égal à faux
+  assertion (selon cession_par_la_société.année_d_imposition sous forme
+    -- Année contenu a : a = 2005
+    -- n'importe quel : faux)
+  assertion non cession_par_la_société.assiette_sur_totalité
+  assertion cession_par_la_société.date_du_régime_de_calcul = |2000-05-10|
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_delà_de_la_borne.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dernière cession en 2012, achèvement en 2003 : imposition au plus tard en 2008.
+  définition au_delà_de_la_borne.appréciation_terrain_visé égal à vrai
+  définition au_delà_de_la_borne.appréciation_société_239_ter_ou_1655_ter égal à SociétéDeConstruction239Ter
+  définition au_delà_de_la_borne.date_d_apport égal à |2000-05-10|
+  définition au_delà_de_la_borne.année_d_achèvement égal à Présent contenu 2003
+  définition au_delà_de_la_borne.date_de_décès égal à Absent
+  définition au_delà_de_la_borne.date_de_dernière_cession_par_la_société égal à Présent contenu |2012-04-01|
+  définition au_delà_de_la_borne.date_de_dernière_cession_par_le_redevable égal à Absent
+  définition au_delà_de_la_borne.plus_value_déjà_taxée_selon_i_1 égal à faux
+  assertion (selon au_delà_de_la_borne.année_d_imposition sous forme
+    -- Année contenu a : a = 2008
+    -- n'importe quel : faux)
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucun_déclencheur.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni cession ni décès : cinquième année après l'achèvement.
+  définition aucun_déclencheur.appréciation_terrain_visé égal à vrai
+  définition aucun_déclencheur.appréciation_société_239_ter_ou_1655_ter égal à SociétéDeConstruction239Ter
+  définition aucun_déclencheur.date_d_apport égal à |2000-05-10|
+  définition aucun_déclencheur.année_d_achèvement égal à Présent contenu 2003
+  définition aucun_déclencheur.date_de_décès égal à Absent
+  définition aucun_déclencheur.date_de_dernière_cession_par_la_société égal à Absent
+  définition aucun_déclencheur.date_de_dernière_cession_par_le_redevable égal à Absent
+  définition aucun_déclencheur.plus_value_déjà_taxée_selon_i_1 égal à faux
+  assertion (selon aucun_déclencheur.année_d_imposition sous forme
+    -- Année contenu a : a = 2008
+    -- n'importe quel : faux)
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_donnée.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni achèvement, ni cession, ni décès.
+  définition sans_donnée.appréciation_terrain_visé égal à vrai
+  définition sans_donnée.appréciation_société_239_ter_ou_1655_ter égal à SociétéDeConstruction239Ter
+  définition sans_donnée.date_d_apport égal à |2000-05-10|
+  définition sans_donnée.année_d_achèvement égal à Absent
+  définition sans_donnée.date_de_décès égal à Absent
+  définition sans_donnée.date_de_dernière_cession_par_la_société égal à Absent
+  définition sans_donnée.date_de_dernière_cession_par_le_redevable égal à Absent
+  définition sans_donnée.plus_value_déjà_taxée_selon_i_1 égal à faux
+  assertion (selon sans_donnée.année_d_imposition sous forme
+    -- ÀDéterminer : vrai
+    -- n'importe quel : faux)
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition décès_seul.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décès en 2004.
+  définition décès_seul.appréciation_terrain_visé égal à vrai
+  définition décès_seul.appréciation_société_239_ter_ou_1655_ter égal à SociétéDeConstruction239Ter
+  définition décès_seul.date_d_apport égal à |2000-05-10|
+  définition décès_seul.année_d_achèvement égal à Présent contenu 2003
+  définition décès_seul.date_de_décès égal à Présent contenu |2004-02-02|
+  définition décès_seul.date_de_dernière_cession_par_la_société égal à Absent
+  définition décès_seul.date_de_dernière_cession_par_le_redevable égal à Absent
+  définition décès_seul.plus_value_déjà_taxée_selon_i_1 égal à faux
+  assertion (selon décès_seul.année_d_imposition sous forme
+    -- Année contenu a : a = 2004
+    -- n'importe quel : faux)
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition même_année.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décès et dernière cession la même année.
+  définition même_année.appréciation_terrain_visé égal à vrai
+  définition même_année.appréciation_société_239_ter_ou_1655_ter égal à SociétéDeConstruction239Ter
+  définition même_année.date_d_apport égal à |2000-05-10|
+  définition même_année.année_d_achèvement égal à Présent contenu 2003
+  définition même_année.date_de_décès égal à Présent contenu |2005-02-02|
+  définition même_année.date_de_dernière_cession_par_la_société égal à Présent contenu |2005-09-01|
+  définition même_année.date_de_dernière_cession_par_le_redevable égal à Absent
+  définition même_année.plus_value_déjà_taxée_selon_i_1 égal à faux
+  assertion (selon même_année.année_d_imposition sous forme
+    -- Année contenu a : a = 2005
+    -- n'importe quel : faux)
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition concurrence.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décès en 2006 après une cession en 2005 : priorité non arrêtée.
+  définition concurrence.appréciation_terrain_visé égal à vrai
+  définition concurrence.appréciation_société_239_ter_ou_1655_ter égal à SociétéDeConstruction239Ter
+  définition concurrence.date_d_apport égal à |2000-05-10|
+  définition concurrence.année_d_achèvement égal à Présent contenu 2003
+  définition concurrence.date_de_décès égal à Présent contenu |2006-02-02|
+  définition concurrence.date_de_dernière_cession_par_la_société égal à Présent contenu |2005-09-01|
+  définition concurrence.date_de_dernière_cession_par_le_redevable égal à Absent
+  définition concurrence.plus_value_déjà_taxée_selon_i_1 égal à faux
+  assertion (selon concurrence.année_d_imposition sous forme
+    -- ÀDéterminer : vrai
+    -- n'importe quel : faux)
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition concurrence_ramenée_à_la_borne.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décès et cession postérieurs à la borne : les deux sont ramenés à 2008.
+  définition concurrence_ramenée_à_la_borne.appréciation_terrain_visé égal à vrai
+  définition concurrence_ramenée_à_la_borne.appréciation_société_239_ter_ou_1655_ter égal à SociétéDeConstruction239Ter
+  définition concurrence_ramenée_à_la_borne.date_d_apport égal à |2000-05-10|
+  définition concurrence_ramenée_à_la_borne.année_d_achèvement égal à Présent contenu 2003
+  définition concurrence_ramenée_à_la_borne.date_de_décès égal à Présent contenu |2010-02-02|
+  définition concurrence_ramenée_à_la_borne.date_de_dernière_cession_par_la_société égal à Présent contenu |2011-09-01|
+  définition concurrence_ramenée_à_la_borne.date_de_dernière_cession_par_le_redevable égal à Absent
+  définition concurrence_ramenée_à_la_borne.plus_value_déjà_taxée_selon_i_1 égal à faux
+  assertion (selon concurrence_ramenée_à_la_borne.année_d_imposition sous forme
+    -- Année contenu a : a = 2008
+    -- n'importe quel : faux)
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_des_droits.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession par le redevable de ses droits en 2006.
+  définition cession_des_droits.appréciation_terrain_visé égal à vrai
+  définition cession_des_droits.appréciation_société_239_ter_ou_1655_ter égal à SociétéDeConstruction239Ter
+  définition cession_des_droits.date_d_apport égal à |2000-05-10|
+  définition cession_des_droits.année_d_achèvement égal à Présent contenu 2003
+  définition cession_des_droits.date_de_décès égal à Absent
+  définition cession_des_droits.date_de_dernière_cession_par_la_société égal à Absent
+  définition cession_des_droits.date_de_dernière_cession_par_le_redevable égal à Présent contenu |2006-03-03|
+  définition cession_des_droits.plus_value_déjà_taxée_selon_i_1 égal à faux
+  assertion (selon cession_des_droits.année_d_imposition sous forme
+    -- Année contenu a : a = 2006
+    -- n'importe quel : faux)
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition déjà_taxée.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plus-value déjà taxée selon le I 1 : aucune nouvelle imposition.
+  définition déjà_taxée.appréciation_terrain_visé égal à vrai
+  définition déjà_taxée.appréciation_société_239_ter_ou_1655_ter égal à SociétéDeConstruction239Ter
+  définition déjà_taxée.date_d_apport égal à |2000-05-10|
+  définition déjà_taxée.année_d_achèvement égal à Présent contenu 2003
+  définition déjà_taxée.date_de_décès égal à Absent
+  définition déjà_taxée.date_de_dernière_cession_par_la_société égal à Absent
+  définition déjà_taxée.date_de_dernière_cession_par_le_redevable égal à Présent contenu |2006-03-03|
+  définition déjà_taxée.plus_value_déjà_taxée_selon_i_1 égal à vrai
+  assertion (selon déjà_taxée.année_d_imposition sous forme
+    -- DéjàTaxée : vrai
+    -- n'importe quel : faux)
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition copropriété.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société de copropriété : cession réputée totale, dernière cession par le redevable en 2005 ; la cession par la société est sans effet.
+  définition copropriété.appréciation_terrain_visé égal à vrai
+  définition copropriété.appréciation_société_239_ter_ou_1655_ter égal à SociétéDeCopropriété1655Ter
+  définition copropriété.date_d_apport égal à |2000-05-10|
+  définition copropriété.année_d_achèvement égal à Présent contenu 2003
+  définition copropriété.date_de_décès égal à Absent
+  définition copropriété.date_de_dernière_cession_par_la_société égal à Présent contenu |2006-03-03|
+  définition copropriété.date_de_dernière_cession_par_le_redevable égal à Présent contenu |2005-03-03|
+  définition copropriété.plus_value_déjà_taxée_selon_i_1 égal à vrai
+  assertion (selon copropriété.année_d_imposition sous forme
+    -- Année contenu a : a = 2005
+    -- n'importe quel : faux)
+  assertion copropriété.assiette_sur_totalité
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition décès_copropriété.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société de copropriété, décès en 2004.
+  définition décès_copropriété.appréciation_terrain_visé égal à vrai
+  définition décès_copropriété.appréciation_société_239_ter_ou_1655_ter égal à SociétéDeCopropriété1655Ter
+  définition décès_copropriété.date_d_apport égal à |2000-05-10|
+  définition décès_copropriété.année_d_achèvement égal à Présent contenu 2003
+  définition décès_copropriété.date_de_décès égal à Présent contenu |2004-03-03|
+  définition décès_copropriété.date_de_dernière_cession_par_la_société égal à Absent
+  définition décès_copropriété.date_de_dernière_cession_par_le_redevable égal à Absent
+  définition décès_copropriété.plus_value_déjà_taxée_selon_i_1 égal à faux
+  assertion (selon décès_copropriété.année_d_imposition sous forme
+    -- Année contenu a : a = 2004
+    -- n'importe quel : faux)
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_société.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société hors des deux catégories.
+  définition autre_société.appréciation_terrain_visé égal à vrai
+  définition autre_société.appréciation_société_239_ter_ou_1655_ter égal à AutreSociété
+  définition autre_société.date_d_apport égal à |2000-05-10|
+  définition autre_société.année_d_achèvement égal à Présent contenu 2003
+  définition autre_société.date_de_décès égal à Absent
+  définition autre_société.date_de_dernière_cession_par_la_société égal à Absent
+  définition autre_société.date_de_dernière_cession_par_le_redevable égal à Absent
+  définition autre_société.plus_value_déjà_taxée_selon_i_1 égal à faux
+  assertion (selon autre_société.année_d_imposition sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux)
+  assertion non autre_société.assiette_sur_totalité
+  # LEGIARTI000006304098, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_terrain.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain non visé.
+  définition autre_terrain.appréciation_terrain_visé égal à faux
+  définition autre_terrain.appréciation_société_239_ter_ou_1655_ter égal à SociétéDeCopropriété1655Ter
+  définition autre_terrain.date_d_apport égal à |2000-05-10|
+  définition autre_terrain.année_d_achèvement égal à Présent contenu 2003
+  définition autre_terrain.date_de_décès égal à Absent
+  définition autre_terrain.date_de_dernière_cession_par_la_société égal à Absent
+  définition autre_terrain.date_de_dernière_cession_par_le_redevable égal à Absent
+  définition autre_terrain.plus_value_déjà_taxée_selon_i_1 égal à faux
+  assertion (selon autre_terrain.année_d_imposition sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux)
+  assertion non autre_terrain.assiette_sur_totalité
+```

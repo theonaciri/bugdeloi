@@ -1,0 +1,199 @@
+#### Article 238 undecies|LEGIARTI000006304100
+
+Lorsque la cession d'un terrain non bâti ou d'un bien assimilé au sens du A de l'article 1594-0 G est rémunérée par la remise d'immeubles ou de fractions d'immeubles à édifier sur ce terrain, l'imposition de la plus-value dégagée à l'occasion de cette opération est, pour l'établissement de l'impôt sur le revenu ou de l'impôt sur les sociétés, établie au titre de la cinquième année qui suit celle de l'achèvement des constructions. Toutefois, en cas de cession des immeubles ou des fractions d'immeubles ou de décès du contribuable avant l'expiration de ce délai, l'imposition est établie au titre de l'année de la dernière cession des immeubles ou fractions d'immeubles ou du décès. Dans l'un ou l'autre cas, la plus-value résultant de la cession du terrain est déterminée d'après les règles applicables lors de la réalisation de cette cession.
+
+Interface `PlusValueTerrainContreConstruction@v1`. Version applicable à compter du 1999-03-31, sans date de fin connue.
+
+L’appelant apprécie si la cession d’un terrain non bâti ou assimilé est rémunérée par la remise d’immeubles à édifier sur ce terrain, puis fournit la date de cette cession, l’année d’achèvement des constructions, la date éventuelle du décès du contribuable et les dates de cession des immeubles ou de leurs fractions. La première sortie donne les années d’imposition candidates : une seule quand le texte la fixe, plusieurs quand il laisse deux lectures. La seconde donne la date dont les règles de calcul de la plus-value s’appliquent.
+
+```catala
+déclaration champ d'application PlusValueTerrainContreConstruction:
+  entrée date_d_application contenu date
+  entrée appréciation_terrain_et_remise_à_édifier_visés contenu booléen
+  entrée date_de_cession_du_terrain contenu date
+  entrée année_d_achèvement contenu entier
+  entrée date_de_décès contenu optionnel de date
+  entrée dates_des_cessions_des_constructions contenu liste de date
+  interne terme_du_délai contenu entier
+  interne cession_anticipée contenu booléen
+  interne années_de_cession contenu liste de entier
+  interne dernière_année_de_cession contenu entier
+  interne années_issues_des_cessions contenu liste de entier
+  interne années_issues_du_décès contenu liste de entier
+  résultat années_candidates_d_imposition contenu liste de entier
+  résultat date_du_régime_de_calcul contenu date
+
+champ d'application PlusValueTerrainContreConstruction:
+  # LEGIARTI000006304100, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+
+  # CGI, article 238 undecies, premier alinéa : cinquième année qui suit celle de l'achèvement.
+  définition terme_du_délai égal à année_d_achèvement + 5
+
+  définition années_de_cession égal à
+    transforme chaque jour_de_cession parmi dates_des_cessions_des_constructions en
+      Date.accès_année de jour_de_cession
+
+  # TODO juridique : « avant l'expiration de ce délai » est lu comme au plus tard au cours de la
+  # cinquième année.
+  # CGI, article 238 undecies, deuxième alinéa : cession avant l'expiration du délai.
+  définition cession_anticipée égal à
+    existe a parmi années_de_cession tel que a <= terme_du_délai
+
+  définition dernière_année_de_cession égal à
+    combine tout a parmi années_de_cession dans retenue
+    # CGI, article 238 undecies, deuxième alinéa : recherche de la dernière cession.
+    initialement 0
+    avec (si a > retenue alors a sinon retenue)
+
+  # TODO juridique : quand une fraction est cédée avant la borne et la dernière après, l'année de la
+  # dernière cession et le terme du délai sont deux lectures possibles ; les deux sont candidates.
+  # CGI, article 238 undecies, deuxième alinéa : année de la dernière cession.
+  définition années_issues_des_cessions égal à
+    si non cession_anticipée alors []
+    sinon si dernière_année_de_cession > terme_du_délai
+    alors [terme_du_délai; dernière_année_de_cession]
+    sinon [dernière_année_de_cession]
+
+  # CGI, article 238 undecies, deuxième alinéa : année du décès survenu avant l'expiration du délai.
+  définition années_issues_du_décès égal à
+    selon date_de_décès sous forme
+    -- Présent contenu décès :
+      si (Date.accès_année de décès) <= terme_du_délai
+      alors [Date.accès_année de décès]
+      sinon []
+    -- Absent : []
+
+  # TODO juridique : quand le décès et les cessions donnent des années différentes, le texte ne dit pas
+  # laquelle retenir ; chacune est candidate.
+  # CGI, article 238 undecies : à défaut de fait anticipé, le terme du délai ; sinon les années issues
+  # des cessions et du décès, sans doublon.
+  définition années_candidates_d_imposition égal à
+    si non appréciation_terrain_et_remise_à_édifier_visés alors []
+    # CGI, article 238 undecies, premier alinéa : aucun fait avant l'expiration du délai.
+    sinon si non cession_anticipée et nombre de années_issues_du_décès = 0 alors [terme_du_délai]
+    sinon
+      années_issues_des_cessions
+      ++ (liste de a parmi années_issues_du_décès tel que
+            non (existe b parmi années_issues_des_cessions tel que b = a))
+
+  # CGI, article 238 undecies, troisième alinéa : règles applicables lors de la cession du terrain.
+  définition date_du_régime_de_calcul égal à date_de_cession_du_terrain
+
+#[test]
+déclaration champ d'application TestPlusValueTerrainContreConstruction:
+  terme_normal champ d'application PlusValueTerrainContreConstruction
+  cession_anticipée champ d'application PlusValueTerrainContreConstruction
+  cessions_à_cheval champ d'application PlusValueTerrainContreConstruction
+  cession_tardive champ d'application PlusValueTerrainContreConstruction
+  cession_la_cinquième_année champ d'application PlusValueTerrainContreConstruction
+  décès_anticipé champ d'application PlusValueTerrainContreConstruction
+  décès_tardif champ d'application PlusValueTerrainContreConstruction
+  décès_et_cession_différents champ d'application PlusValueTerrainContreConstruction
+  décès_et_cession_la_même_année champ d'application PlusValueTerrainContreConstruction
+  opération_non_visée champ d'application PlusValueTerrainContreConstruction
+
+champ d'application TestPlusValueTerrainContreConstruction:
+  # LEGIARTI000006304100, date de début de la version : le cas s'applique dès le premier jour.
+  définition terme_normal.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun fait anticipé : cinquième année après 2003.
+  définition terme_normal.appréciation_terrain_et_remise_à_édifier_visés égal à vrai
+  définition terme_normal.date_de_cession_du_terrain égal à |2000-05-10|
+  définition terme_normal.année_d_achèvement égal à 2003
+  définition terme_normal.date_de_décès égal à Absent
+  définition terme_normal.dates_des_cessions_des_constructions égal à []
+  assertion nombre de terme_normal.années_candidates_d_imposition = 1
+  assertion existe a parmi terme_normal.années_candidates_d_imposition tel que a = 2008
+  assertion terme_normal.date_du_régime_de_calcul = |2000-05-10|
+  # LEGIARTI000006304100, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_anticipée.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cessions en 2004 et 2006 : année de la dernière.
+  définition cession_anticipée.appréciation_terrain_et_remise_à_édifier_visés égal à vrai
+  définition cession_anticipée.date_de_cession_du_terrain égal à |2000-05-10|
+  définition cession_anticipée.année_d_achèvement égal à 2003
+  définition cession_anticipée.date_de_décès égal à Absent
+  définition cession_anticipée.dates_des_cessions_des_constructions égal à [|2004-01-15|; |2006-07-01|]
+  assertion nombre de cession_anticipée.années_candidates_d_imposition = 1
+  assertion existe a parmi cession_anticipée.années_candidates_d_imposition tel que a = 2006
+  # LEGIARTI000006304100, date de début de la version : le cas s'applique dès le premier jour.
+  définition cessions_à_cheval.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession en 2005, dernière en 2010 : deux lectures, 2008 et 2010.
+  définition cessions_à_cheval.appréciation_terrain_et_remise_à_édifier_visés égal à vrai
+  définition cessions_à_cheval.date_de_cession_du_terrain égal à |2000-05-10|
+  définition cessions_à_cheval.année_d_achèvement égal à 2003
+  définition cessions_à_cheval.date_de_décès égal à Absent
+  définition cessions_à_cheval.dates_des_cessions_des_constructions égal à [|2005-01-15|; |2010-07-01|]
+  assertion nombre de cessions_à_cheval.années_candidates_d_imposition = 2
+  assertion existe a parmi cessions_à_cheval.années_candidates_d_imposition tel que a = 2008
+  assertion existe a parmi cessions_à_cheval.années_candidates_d_imposition tel que a = 2010
+  # LEGIARTI000006304100, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_tardive.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule cession en 2010, après le délai.
+  définition cession_tardive.appréciation_terrain_et_remise_à_édifier_visés égal à vrai
+  définition cession_tardive.date_de_cession_du_terrain égal à |2000-05-10|
+  définition cession_tardive.année_d_achèvement égal à 2003
+  définition cession_tardive.date_de_décès égal à Absent
+  définition cession_tardive.dates_des_cessions_des_constructions égal à [|2010-07-01|]
+  assertion nombre de cession_tardive.années_candidates_d_imposition = 1
+  assertion existe a parmi cession_tardive.années_candidates_d_imposition tel que a = 2008
+  # LEGIARTI000006304100, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_la_cinquième_année.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dernière cession le 31 décembre 2008.
+  définition cession_la_cinquième_année.appréciation_terrain_et_remise_à_édifier_visés égal à vrai
+  définition cession_la_cinquième_année.date_de_cession_du_terrain égal à |2000-05-10|
+  définition cession_la_cinquième_année.année_d_achèvement égal à 2003
+  définition cession_la_cinquième_année.date_de_décès égal à Absent
+  définition cession_la_cinquième_année.dates_des_cessions_des_constructions égal à [|2008-12-31|]
+  assertion nombre de cession_la_cinquième_année.années_candidates_d_imposition = 1
+  assertion existe a parmi cession_la_cinquième_année.années_candidates_d_imposition tel que a = 2008
+  # LEGIARTI000006304100, date de début de la version : le cas s'applique dès le premier jour.
+  définition décès_anticipé.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décès en 2005.
+  définition décès_anticipé.appréciation_terrain_et_remise_à_édifier_visés égal à vrai
+  définition décès_anticipé.date_de_cession_du_terrain égal à |2000-05-10|
+  définition décès_anticipé.année_d_achèvement égal à 2003
+  définition décès_anticipé.date_de_décès égal à Présent contenu |2005-03-03|
+  définition décès_anticipé.dates_des_cessions_des_constructions égal à []
+  assertion nombre de décès_anticipé.années_candidates_d_imposition = 1
+  assertion existe a parmi décès_anticipé.années_candidates_d_imposition tel que a = 2005
+  # LEGIARTI000006304100, date de début de la version : le cas s'applique dès le premier jour.
+  définition décès_tardif.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décès en 2009, après le délai.
+  définition décès_tardif.appréciation_terrain_et_remise_à_édifier_visés égal à vrai
+  définition décès_tardif.date_de_cession_du_terrain égal à |2000-05-10|
+  définition décès_tardif.année_d_achèvement égal à 2003
+  définition décès_tardif.date_de_décès égal à Présent contenu |2009-01-01|
+  définition décès_tardif.dates_des_cessions_des_constructions égal à []
+  assertion nombre de décès_tardif.années_candidates_d_imposition = 1
+  assertion existe a parmi décès_tardif.années_candidates_d_imposition tel que a = 2008
+  # LEGIARTI000006304100, date de début de la version : le cas s'applique dès le premier jour.
+  définition décès_et_cession_différents.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession en 2004 et décès en 2006.
+  définition décès_et_cession_différents.appréciation_terrain_et_remise_à_édifier_visés égal à vrai
+  définition décès_et_cession_différents.date_de_cession_du_terrain égal à |2000-05-10|
+  définition décès_et_cession_différents.année_d_achèvement égal à 2003
+  définition décès_et_cession_différents.date_de_décès égal à Présent contenu |2006-03-03|
+  définition décès_et_cession_différents.dates_des_cessions_des_constructions égal à [|2004-01-15|]
+  assertion nombre de décès_et_cession_différents.années_candidates_d_imposition = 2
+  assertion existe a parmi décès_et_cession_différents.années_candidates_d_imposition tel que a = 2004
+  assertion existe a parmi décès_et_cession_différents.années_candidates_d_imposition tel que a = 2006
+  # LEGIARTI000006304100, date de début de la version : le cas s'applique dès le premier jour.
+  définition décès_et_cession_la_même_année.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession et décès en 2005.
+  définition décès_et_cession_la_même_année.appréciation_terrain_et_remise_à_édifier_visés égal à vrai
+  définition décès_et_cession_la_même_année.date_de_cession_du_terrain égal à |2000-05-10|
+  définition décès_et_cession_la_même_année.année_d_achèvement égal à 2003
+  définition décès_et_cession_la_même_année.date_de_décès égal à Présent contenu |2005-03-03|
+  définition décès_et_cession_la_même_année.dates_des_cessions_des_constructions égal à [|2005-01-15|]
+  assertion nombre de décès_et_cession_la_même_année.années_candidates_d_imposition = 1
+  assertion existe a parmi décès_et_cession_la_même_année.années_candidates_d_imposition tel que a = 2005
+  # LEGIARTI000006304100, date de début de la version : le cas s'applique dès le premier jour.
+  définition opération_non_visée.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération non visée.
+  définition opération_non_visée.appréciation_terrain_et_remise_à_édifier_visés égal à faux
+  définition opération_non_visée.date_de_cession_du_terrain égal à |2000-05-10|
+  définition opération_non_visée.année_d_achèvement égal à 2003
+  définition opération_non_visée.date_de_décès égal à Absent
+  définition opération_non_visée.dates_des_cessions_des_constructions égal à []
+  assertion nombre de opération_non_visée.années_candidates_d_imposition = 0
+```

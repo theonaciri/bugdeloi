@@ -1,0 +1,227 @@
+#### Article 239 ter|LEGIARTI000006304108
+
+I. - Les dispositions du 2 de de l'article 206 ne sont pas applicables aux sociétés civiles créées après l'entrée en vigueur de la loi n° 64-1278 du 23 décembre 1964 et qui ont pour objet la construction d'immeubles en vue de la vente, à la condition que ces sociétés ne soient pas constituées sous la forme de sociétés par actions ou à responsabilité limitée et que leurs statuts prévoient la responsabilité indéfinie des associés en ce qui concerne le passif social. Les sociétés civiles visées au premier alinéa sont soumises au même régime que les sociétés en nom collectif effectuant les mêmes opérations ; leurs associés sont imposés dans les mêmes conditions que les membres de ces dernières sociétés. II. - Les dispositions du I sont également applicables : 1° Aux sociétés civiles ayant pour objet la construction d'immeubles en vue de la vente, qui ont été créées avant la date de publication de la loi n° 64-1278 du 23 décembre 1964 mais n'ont procédé, avant cette date, à aucune vente d'immeuble ou de fraction d'immeuble ; 2° Aux sociétés civiles ayant pour objet la construction d'immeubles en vue de la vente qui sont issues de la transformation de sociétés en nom collectif ayant le même objet, ou de sociétés visées à l'article 1655 ter sous réserve qu'elles soient en mesure de justifier que, jusqu'à la date de la transformation inclusivement, elles n'ont consenti aucune vente d'immeuble ou de fraction d'immeuble et qu'aucune de leurs parts ou actions n'a été cédée à titre onéreux à une personne autre qu'un associé initial. Il est sursis à l'imposition des plus-values dégagées lors de la transformation à la condition que celle-ci ne s'accompagne d'aucune modification des valeurs comptables des éléments d'actif, tant dans les écritures de la société que dans celles de ses associés.
+
+Interface `RégimeSociétésCivilesConstructionVente@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant apprécie l’objet de la société civile, sa forme et ses statuts, et l’existence d’une transformation visée au 2° du II avec les justifications utiles. Il fournit la date de création, les dates de publication et d’entrée en vigueur de la loi n° 64-1278, les faits de vente et de cession et la stabilité des écritures. Les sorties disent si le 2 de l’article 206 est écarté, si le régime des sociétés en nom collectif s’applique et, pour une société issue d’une transformation, s’il est sursis à l’imposition des plus-values ; cette dernière est absente sinon.
+
+```catala
+déclaration structure RégimeSociétésCivilesConstructionVenteDates:
+  donnée création contenu date
+  donnée publication_de_la_loi_64_1278 contenu date
+  donnée entrée_en_vigueur_de_la_loi_64_1278 contenu date
+
+déclaration structure RégimeSociétésCivilesConstructionVenteFaits:
+  donnée vente_avant_la_publication contenu booléen
+  donnée vente_jusqu_à_la_transformation contenu booléen
+  donnée cession_onéreuse_à_un_tiers_jusqu_à_la_transformation contenu booléen
+
+déclaration champ d'application RégimeSociétésCivilesConstructionVente:
+  entrée date_d_application contenu date
+  entrée appréciation_société_civile_à_objet_construction_vente contenu booléen
+  entrée appréciation_forme_et_statuts contenu booléen
+  entrée appréciation_transformation_et_justifications contenu booléen
+  entrée création_et_dates_publiques_de_référence contenu RégimeSociétésCivilesConstructionVenteDates
+  entrée ventes_et_cessions_jusqu_aux_dates_limites contenu RégimeSociétésCivilesConstructionVenteFaits
+  entrée écritures_actif_inchangées_société_et_associés contenu booléen
+  interne société_nouvelle contenu booléen
+  interne société_ancienne contenu booléen
+  interne société_transformée contenu booléen
+  résultat exclusion_206_2 contenu booléen
+  résultat renvoi_régime_snc contenu booléen
+  résultat sursis_plus_values contenu optionnel de booléen
+
+champ d'application RégimeSociétésCivilesConstructionVente:
+  # LEGIARTI000006304108, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+
+  # CGI, article 239 ter, I : sociétés civiles créées après l'entrée en vigueur de la loi, ni par actions
+  # ni à responsabilité limitée, aux statuts prévoyant la responsabilité indéfinie des associés.
+  définition société_nouvelle égal à
+    appréciation_société_civile_à_objet_construction_vente
+    et appréciation_forme_et_statuts
+    et création_et_dates_publiques_de_référence.création
+      > création_et_dates_publiques_de_référence.entrée_en_vigueur_de_la_loi_64_1278
+
+  # TODO juridique : les conditions de forme et de statuts du I visent « ces sociétés » ; elles ne sont
+  # pas exigées des deux catégories du II.
+  # CGI, article 239 ter, II, 1° : créées avant la publication de la loi et sans vente avant cette date.
+  définition société_ancienne égal à
+    appréciation_société_civile_à_objet_construction_vente
+    et création_et_dates_publiques_de_référence.création
+      < création_et_dates_publiques_de_référence.publication_de_la_loi_64_1278
+    et non ventes_et_cessions_jusqu_aux_dates_limites.vente_avant_la_publication
+
+  # TODO juridique : la réserve de justification est appliquée aux deux origines de la transformation,
+  # comme dans la fiche ; elle pourrait ne viser que les sociétés de l'article 1655 ter.
+  # CGI, article 239 ter, II, 2° : issues d'une transformation, sans vente ni cession à titre onéreux à un
+  # tiers jusqu'à la date de la transformation incluse.
+  définition société_transformée égal à
+    appréciation_société_civile_à_objet_construction_vente
+    et appréciation_transformation_et_justifications
+    et non ventes_et_cessions_jusqu_aux_dates_limites.vente_jusqu_à_la_transformation
+    et non ventes_et_cessions_jusqu_aux_dates_limites.cession_onéreuse_à_un_tiers_jusqu_à_la_transformation
+
+  # CGI, article 239 ter, I, premier alinéa, et II : le 2 de l'article 206 ne s'applique pas.
+  définition exclusion_206_2 égal à
+    société_nouvelle ou société_ancienne ou société_transformée
+
+  # CGI, article 239 ter, I, second alinéa : même régime que les sociétés en nom collectif.
+  définition renvoi_régime_snc égal à exclusion_206_2
+
+  # CGI, article 239 ter, II, dernier alinéa : sursis des plus-values de transformation si les valeurs
+  # comptables ne changent pas.
+  définition sursis_plus_values égal à
+    si société_transformée
+    alors Présent contenu écritures_actif_inchangées_société_et_associés
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestRégimeSociétésCivilesConstructionVente:
+  création_récente champ d'application RégimeSociétésCivilesConstructionVente
+  jour_d_entrée_en_vigueur champ d'application RégimeSociétésCivilesConstructionVente
+  forme_non_conforme champ d'application RégimeSociétésCivilesConstructionVente
+  ancienne_sans_vente champ d'application RégimeSociétésCivilesConstructionVente
+  ancienne_avec_vente champ d'application RégimeSociétésCivilesConstructionVente
+  jour_de_publication champ d'application RégimeSociétésCivilesConstructionVente
+  transformation champ d'application RégimeSociétésCivilesConstructionVente
+  valeurs_modifiées champ d'application RégimeSociétésCivilesConstructionVente
+  vente_avant_transformation champ d'application RégimeSociétésCivilesConstructionVente
+  cession_à_un_tiers champ d'application RégimeSociétésCivilesConstructionVente
+  autre_objet champ d'application RégimeSociétésCivilesConstructionVente
+
+champ d'application TestRégimeSociétésCivilesConstructionVente:
+  # LEGIARTI000006304108, date de début de la version : le cas s'applique dès le premier jour.
+  définition création_récente.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société créée en 1970, forme et statuts conformes.
+  définition création_récente.appréciation_société_civile_à_objet_construction_vente égal à vrai
+  définition création_récente.appréciation_forme_et_statuts égal à vrai
+  définition création_récente.appréciation_transformation_et_justifications égal à faux
+  définition création_récente.création_et_dates_publiques_de_référence égal à RégimeSociétésCivilesConstructionVenteDates { -- création: |1970-03-01| -- publication_de_la_loi_64_1278: |1964-12-24| -- entrée_en_vigueur_de_la_loi_64_1278: |1965-01-01| }
+  définition création_récente.ventes_et_cessions_jusqu_aux_dates_limites égal à RégimeSociétésCivilesConstructionVenteFaits { -- vente_avant_la_publication: faux -- vente_jusqu_à_la_transformation: faux -- cession_onéreuse_à_un_tiers_jusqu_à_la_transformation: faux }
+  définition création_récente.écritures_actif_inchangées_société_et_associés égal à vrai
+  assertion création_récente.exclusion_206_2
+  assertion création_récente.renvoi_régime_snc
+  assertion création_récente.sursis_plus_values = Absent
+  # LEGIARTI000006304108, date de début de la version : le cas s'applique dès le premier jour.
+  définition jour_d_entrée_en_vigueur.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; création le jour de l'entrée en vigueur fournie.
+  définition jour_d_entrée_en_vigueur.appréciation_société_civile_à_objet_construction_vente égal à vrai
+  définition jour_d_entrée_en_vigueur.appréciation_forme_et_statuts égal à vrai
+  définition jour_d_entrée_en_vigueur.appréciation_transformation_et_justifications égal à faux
+  définition jour_d_entrée_en_vigueur.création_et_dates_publiques_de_référence égal à RégimeSociétésCivilesConstructionVenteDates { -- création: |1965-01-01| -- publication_de_la_loi_64_1278: |1964-12-24| -- entrée_en_vigueur_de_la_loi_64_1278: |1965-01-01| }
+  définition jour_d_entrée_en_vigueur.ventes_et_cessions_jusqu_aux_dates_limites égal à RégimeSociétésCivilesConstructionVenteFaits { -- vente_avant_la_publication: faux -- vente_jusqu_à_la_transformation: faux -- cession_onéreuse_à_un_tiers_jusqu_à_la_transformation: faux }
+  définition jour_d_entrée_en_vigueur.écritures_actif_inchangées_société_et_associés égal à vrai
+  assertion non jour_d_entrée_en_vigueur.exclusion_206_2
+  assertion non jour_d_entrée_en_vigueur.renvoi_régime_snc
+  assertion jour_d_entrée_en_vigueur.sursis_plus_values = Absent
+  # LEGIARTI000006304108, date de début de la version : le cas s'applique dès le premier jour.
+  définition forme_non_conforme.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société par actions ou à responsabilité limitée, ou sans responsabilité indéfinie.
+  définition forme_non_conforme.appréciation_société_civile_à_objet_construction_vente égal à vrai
+  définition forme_non_conforme.appréciation_forme_et_statuts égal à faux
+  définition forme_non_conforme.appréciation_transformation_et_justifications égal à faux
+  définition forme_non_conforme.création_et_dates_publiques_de_référence égal à RégimeSociétésCivilesConstructionVenteDates { -- création: |1970-03-01| -- publication_de_la_loi_64_1278: |1964-12-24| -- entrée_en_vigueur_de_la_loi_64_1278: |1965-01-01| }
+  définition forme_non_conforme.ventes_et_cessions_jusqu_aux_dates_limites égal à RégimeSociétésCivilesConstructionVenteFaits { -- vente_avant_la_publication: faux -- vente_jusqu_à_la_transformation: faux -- cession_onéreuse_à_un_tiers_jusqu_à_la_transformation: faux }
+  définition forme_non_conforme.écritures_actif_inchangées_société_et_associés égal à vrai
+  assertion non forme_non_conforme.exclusion_206_2
+  assertion non forme_non_conforme.renvoi_régime_snc
+  assertion forme_non_conforme.sursis_plus_values = Absent
+  # LEGIARTI000006304108, date de début de la version : le cas s'applique dès le premier jour.
+  définition ancienne_sans_vente.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société créée en 1962, sans vente avant la publication.
+  définition ancienne_sans_vente.appréciation_société_civile_à_objet_construction_vente égal à vrai
+  définition ancienne_sans_vente.appréciation_forme_et_statuts égal à faux
+  définition ancienne_sans_vente.appréciation_transformation_et_justifications égal à faux
+  définition ancienne_sans_vente.création_et_dates_publiques_de_référence égal à RégimeSociétésCivilesConstructionVenteDates { -- création: |1962-03-01| -- publication_de_la_loi_64_1278: |1964-12-24| -- entrée_en_vigueur_de_la_loi_64_1278: |1965-01-01| }
+  définition ancienne_sans_vente.ventes_et_cessions_jusqu_aux_dates_limites égal à RégimeSociétésCivilesConstructionVenteFaits { -- vente_avant_la_publication: faux -- vente_jusqu_à_la_transformation: faux -- cession_onéreuse_à_un_tiers_jusqu_à_la_transformation: faux }
+  définition ancienne_sans_vente.écritures_actif_inchangées_société_et_associés égal à vrai
+  assertion ancienne_sans_vente.exclusion_206_2
+  assertion ancienne_sans_vente.renvoi_régime_snc
+  assertion ancienne_sans_vente.sursis_plus_values = Absent
+  # LEGIARTI000006304108, date de début de la version : le cas s'applique dès le premier jour.
+  définition ancienne_avec_vente.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société ancienne ayant vendu avant la publication.
+  définition ancienne_avec_vente.appréciation_société_civile_à_objet_construction_vente égal à vrai
+  définition ancienne_avec_vente.appréciation_forme_et_statuts égal à vrai
+  définition ancienne_avec_vente.appréciation_transformation_et_justifications égal à faux
+  définition ancienne_avec_vente.création_et_dates_publiques_de_référence égal à RégimeSociétésCivilesConstructionVenteDates { -- création: |1962-03-01| -- publication_de_la_loi_64_1278: |1964-12-24| -- entrée_en_vigueur_de_la_loi_64_1278: |1965-01-01| }
+  définition ancienne_avec_vente.ventes_et_cessions_jusqu_aux_dates_limites égal à RégimeSociétésCivilesConstructionVenteFaits { -- vente_avant_la_publication: vrai -- vente_jusqu_à_la_transformation: faux -- cession_onéreuse_à_un_tiers_jusqu_à_la_transformation: faux }
+  définition ancienne_avec_vente.écritures_actif_inchangées_société_et_associés égal à vrai
+  assertion non ancienne_avec_vente.exclusion_206_2
+  assertion non ancienne_avec_vente.renvoi_régime_snc
+  assertion ancienne_avec_vente.sursis_plus_values = Absent
+  # LEGIARTI000006304108, date de début de la version : le cas s'applique dès le premier jour.
+  définition jour_de_publication.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; création le jour de la publication, antérieure à l'entrée en vigueur : aucune des deux catégories.
+  définition jour_de_publication.appréciation_société_civile_à_objet_construction_vente égal à vrai
+  définition jour_de_publication.appréciation_forme_et_statuts égal à vrai
+  définition jour_de_publication.appréciation_transformation_et_justifications égal à faux
+  définition jour_de_publication.création_et_dates_publiques_de_référence égal à RégimeSociétésCivilesConstructionVenteDates { -- création: |1964-12-24| -- publication_de_la_loi_64_1278: |1964-12-24| -- entrée_en_vigueur_de_la_loi_64_1278: |1965-01-01| }
+  définition jour_de_publication.ventes_et_cessions_jusqu_aux_dates_limites égal à RégimeSociétésCivilesConstructionVenteFaits { -- vente_avant_la_publication: faux -- vente_jusqu_à_la_transformation: faux -- cession_onéreuse_à_un_tiers_jusqu_à_la_transformation: faux }
+  définition jour_de_publication.écritures_actif_inchangées_société_et_associés égal à vrai
+  assertion non jour_de_publication.exclusion_206_2
+  assertion non jour_de_publication.renvoi_régime_snc
+  assertion jour_de_publication.sursis_plus_values = Absent
+  # LEGIARTI000006304108, date de début de la version : le cas s'applique dès le premier jour.
+  définition transformation.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société issue d'une transformation justifiée, écritures inchangées.
+  définition transformation.appréciation_société_civile_à_objet_construction_vente égal à vrai
+  définition transformation.appréciation_forme_et_statuts égal à vrai
+  définition transformation.appréciation_transformation_et_justifications égal à vrai
+  définition transformation.création_et_dates_publiques_de_référence égal à RégimeSociétésCivilesConstructionVenteDates { -- création: |1964-12-24| -- publication_de_la_loi_64_1278: |1964-12-24| -- entrée_en_vigueur_de_la_loi_64_1278: |1965-01-01| }
+  définition transformation.ventes_et_cessions_jusqu_aux_dates_limites égal à RégimeSociétésCivilesConstructionVenteFaits { -- vente_avant_la_publication: faux -- vente_jusqu_à_la_transformation: faux -- cession_onéreuse_à_un_tiers_jusqu_à_la_transformation: faux }
+  définition transformation.écritures_actif_inchangées_société_et_associés égal à vrai
+  assertion transformation.exclusion_206_2
+  assertion transformation.renvoi_régime_snc
+  assertion transformation.sursis_plus_values = Présent contenu vrai
+  # LEGIARTI000006304108, date de début de la version : le cas s'applique dès le premier jour.
+  définition valeurs_modifiées.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même transformation avec des valeurs comptables modifiées.
+  définition valeurs_modifiées.appréciation_société_civile_à_objet_construction_vente égal à vrai
+  définition valeurs_modifiées.appréciation_forme_et_statuts égal à vrai
+  définition valeurs_modifiées.appréciation_transformation_et_justifications égal à vrai
+  définition valeurs_modifiées.création_et_dates_publiques_de_référence égal à RégimeSociétésCivilesConstructionVenteDates { -- création: |1970-03-01| -- publication_de_la_loi_64_1278: |1964-12-24| -- entrée_en_vigueur_de_la_loi_64_1278: |1965-01-01| }
+  définition valeurs_modifiées.ventes_et_cessions_jusqu_aux_dates_limites égal à RégimeSociétésCivilesConstructionVenteFaits { -- vente_avant_la_publication: faux -- vente_jusqu_à_la_transformation: faux -- cession_onéreuse_à_un_tiers_jusqu_à_la_transformation: faux }
+  définition valeurs_modifiées.écritures_actif_inchangées_société_et_associés égal à faux
+  assertion valeurs_modifiées.exclusion_206_2
+  assertion valeurs_modifiées.renvoi_régime_snc
+  assertion valeurs_modifiées.sursis_plus_values = Présent contenu faux
+  # LEGIARTI000006304108, date de début de la version : le cas s'applique dès le premier jour.
+  définition vente_avant_transformation.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vente consentie avant la transformation.
+  définition vente_avant_transformation.appréciation_société_civile_à_objet_construction_vente égal à vrai
+  définition vente_avant_transformation.appréciation_forme_et_statuts égal à vrai
+  définition vente_avant_transformation.appréciation_transformation_et_justifications égal à vrai
+  définition vente_avant_transformation.création_et_dates_publiques_de_référence égal à RégimeSociétésCivilesConstructionVenteDates { -- création: |1964-12-24| -- publication_de_la_loi_64_1278: |1964-12-24| -- entrée_en_vigueur_de_la_loi_64_1278: |1965-01-01| }
+  définition vente_avant_transformation.ventes_et_cessions_jusqu_aux_dates_limites égal à RégimeSociétésCivilesConstructionVenteFaits { -- vente_avant_la_publication: faux -- vente_jusqu_à_la_transformation: vrai -- cession_onéreuse_à_un_tiers_jusqu_à_la_transformation: faux }
+  définition vente_avant_transformation.écritures_actif_inchangées_société_et_associés égal à vrai
+  assertion non vente_avant_transformation.exclusion_206_2
+  assertion non vente_avant_transformation.renvoi_régime_snc
+  assertion vente_avant_transformation.sursis_plus_values = Absent
+  # LEGIARTI000006304108, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_à_un_tiers.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; parts cédées à titre onéreux à un tiers.
+  définition cession_à_un_tiers.appréciation_société_civile_à_objet_construction_vente égal à vrai
+  définition cession_à_un_tiers.appréciation_forme_et_statuts égal à vrai
+  définition cession_à_un_tiers.appréciation_transformation_et_justifications égal à vrai
+  définition cession_à_un_tiers.création_et_dates_publiques_de_référence égal à RégimeSociétésCivilesConstructionVenteDates { -- création: |1964-12-24| -- publication_de_la_loi_64_1278: |1964-12-24| -- entrée_en_vigueur_de_la_loi_64_1278: |1965-01-01| }
+  définition cession_à_un_tiers.ventes_et_cessions_jusqu_aux_dates_limites égal à RégimeSociétésCivilesConstructionVenteFaits { -- vente_avant_la_publication: faux -- vente_jusqu_à_la_transformation: faux -- cession_onéreuse_à_un_tiers_jusqu_à_la_transformation: vrai }
+  définition cession_à_un_tiers.écritures_actif_inchangées_société_et_associés égal à vrai
+  assertion non cession_à_un_tiers.exclusion_206_2
+  assertion non cession_à_un_tiers.renvoi_régime_snc
+  assertion cession_à_un_tiers.sursis_plus_values = Absent
+  # LEGIARTI000006304108, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_objet.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société sans cet objet.
+  définition autre_objet.appréciation_société_civile_à_objet_construction_vente égal à faux
+  définition autre_objet.appréciation_forme_et_statuts égal à vrai
+  définition autre_objet.appréciation_transformation_et_justifications égal à vrai
+  définition autre_objet.création_et_dates_publiques_de_référence égal à RégimeSociétésCivilesConstructionVenteDates { -- création: |1970-03-01| -- publication_de_la_loi_64_1278: |1964-12-24| -- entrée_en_vigueur_de_la_loi_64_1278: |1965-01-01| }
+  définition autre_objet.ventes_et_cessions_jusqu_aux_dates_limites égal à RégimeSociétésCivilesConstructionVenteFaits { -- vente_avant_la_publication: faux -- vente_jusqu_à_la_transformation: faux -- cession_onéreuse_à_un_tiers_jusqu_à_la_transformation: faux }
+  définition autre_objet.écritures_actif_inchangées_société_et_associés égal à vrai
+  assertion non autre_objet.exclusion_206_2
+  assertion non autre_objet.renvoi_régime_snc
+  assertion autre_objet.sursis_plus_values = Absent
+```

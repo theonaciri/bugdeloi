@@ -1,0 +1,323 @@
+#### Article 239 sexies|LEGIARTI000006304121
+
+I. - Lorsque le prix d'acquisition, par le locataire, de l'immeuble pris en location par un contrat de crédit-bail conclu avec une société immobilière pour le commerce et l'industrie est inférieur à la différence existant entre la valeur de l'immeuble lors de la signature du contrat et le montant total des amortissements que le locataire aurait pu pratiquer s'il avait été propriétaire du bien depuis cette date, le locataire acquéreur est tenu de réintégrer, dans les résultats de son entreprise afférents à l'exercice en cours au moment de la cession, la fraction des loyers versés pendant la période au cours de laquelle l'intéressé a été titulaire du contrat et correspondant à ladite différence diminuée du prix de cession de l'immeuble. Le montant ainsi déterminé est diminué des quotes-parts de loyers non déductibles en application des dispositions du 10 de l'article 39. Toutefois, lorsque la durée du contrat de crédit-bail est d'au moins quinze ans, cette réintégration est limitée à la différence entre le prix de revient du terrain sur lequel la construction a été édifiée et le prix de cession de l'immeuble au locataire. Cette disposition ne s'applique pas aux opérations conclues à compter du 1er janvier 1991 autres que celles mentionnées au deuxième alinéa du 3° quater de l'article 208. II. - Les sociétés immobilières pour le commerce et l'industrie sont tenues de fournir au locataire acquéreur ainsi qu'à l'administration, en fin de bail, les renseignements nécessaires pour établir les impositions prévues au I.
+
+Interface `RéintégrationCréditBailSICOMI@v1`. Version applicable à compter du 1995-10-27, sans date de fin connue.
+
+L’appelant apprécie si le contrat de crédit-bail est conclu avec une société immobilière pour le commerce et l’industrie et relève de la catégorie du deuxième alinéa du 3° quater de l’article 208. Il fournit les dates, la durée (en années ou en mois), les montants, la période pendant laquelle l’acquéreur a été titulaire du contrat, ses loyers et, si elle est connue, la fraction des loyers correspondant à l’écart pour cette seule période.
+
+Les sorties donnent la réintégration de base et sa limite, l’exercice de rattachement et les destinataires des renseignements de fin de bail. Une valeur absente peut signifier que le texte ne s’applique pas ou ne permet pas de conclure : la prose et les commentaires `# TODO juridique` précisent ces cas.
+
+```catala
+déclaration structure RéintégrationCréditBailSICOMIPériode:
+  donnée début contenu date
+  donnée fin contenu date
+
+déclaration structure RéintégrationCréditBailSICOMILoyer:
+  donnée date_de_versement contenu date
+  donnée montant contenu argent
+  donnée quote_part_non_déductible contenu argent
+
+déclaration structure RéintégrationCréditBailSICOMIMontants:
+  donnée base contenu optionnel de argent
+  donnée limite contenu optionnel de argent
+
+déclaration énumération RéintégrationCréditBailSICOMIDestinataire:
+  -- LocataireAcquéreur
+  -- Administration
+
+déclaration champ d'application RéintégrationCréditBailSICOMI:
+  entrée date_d_application contenu date
+  entrée appréciation_contrat_sicomi contenu booléen
+  entrée appréciation_exception_208 contenu booléen
+  entrée date_du_contrat contenu date
+  entrée exercice_en_cours_à_cession contenu entier
+  entrée durée_du_bail contenu durée
+  entrée valeur_initiale contenu argent
+  entrée amortissement_théorique contenu argent
+  entrée prix_d_acquisition contenu argent
+  entrée coût_du_terrain contenu argent
+  entrée période_de_titularité_de_l_acquéreur contenu RéintégrationCréditBailSICOMIPériode
+  entrée loyers_payés_par_l_acquéreur contenu liste de RéintégrationCréditBailSICOMILoyer
+  entrée fraction_des_loyers_correspondant_à_l_écart contenu optionnel de argent
+  interne portée_déterminée contenu booléen
+  interne réintégration_déclenchée contenu booléen
+  interne quotes_parts_de_la_période contenu argent
+  interne montant_de_base contenu optionnel de argent
+  résultat réintégration_de_base_et_limite contenu RéintégrationCréditBailSICOMIMontants
+  résultat exercice_de_réintégration contenu optionnel de entier
+  résultat destinataires_des_renseignements contenu liste de RéintégrationCréditBailSICOMIDestinataire
+
+champ d'application RéintégrationCréditBailSICOMI:
+  # LEGIARTI000006304121, début de validité de la version.
+  assertion date_d_application >= |1995-10-27|
+  # Cohérence des entrées, CGI, article 239 sexies, I : période de titularité bien formée.
+  assertion période_de_titularité_de_l_acquéreur.fin >= période_de_titularité_de_l_acquéreur.début
+  # Cohérence des entrées, CGI, article 239 sexies, I : une quote-part est comprise dans son loyer.
+  assertion pour tout loyer parmi loyers_payés_par_l_acquéreur on a
+    loyer.quote_part_non_déductible >= 0 € et loyer.quote_part_non_déductible <= loyer.montant
+
+  # TODO juridique : « Cette disposition » peut désigner la limite ou toute la réintégration ; pour une
+  # opération conclue à compter du 1er janvier 1991 hors de la catégorie du 208, rien n'est déterminé.
+  # CGI, article 239 sexies, I, troisième alinéa : opérations conclues à compter du 1er janvier 1991.
+  définition portée_déterminée égal à
+    # CGI, article 239 sexies, I : « à compter du 1er janvier 1991 ».
+    date_du_contrat < |1991-01-01| ou appréciation_exception_208
+
+  # CGI, article 239 sexies, I, premier alinéa : prix inférieur à la valeur à la signature diminuée des
+  # amortissements que le locataire aurait pu pratiquer.
+  définition réintégration_déclenchée égal à
+    appréciation_contrat_sicomi
+    et portée_déterminée
+    et prix_d_acquisition < valeur_initiale - amortissement_théorique
+
+  définition quotes_parts_de_la_période égal à
+    Argent.somme de (transforme chaque loyer parmi
+      (liste de candidat parmi loyers_payés_par_l_acquéreur tel que
+        candidat.date_de_versement >= période_de_titularité_de_l_acquéreur.début
+        et candidat.date_de_versement <= période_de_titularité_de_l_acquéreur.fin)
+      en loyer.quote_part_non_déductible)
+
+  # TODO juridique : le traitement d'un résultat négatif n'est pas réglé ; la base reste indéterminée.
+  # CGI, article 239 sexies, I, premier alinéa : fraction des loyers correspondant à l'écart, diminuée
+  # des quotes-parts non déductibles en application du 10 de l'article 39.
+  définition montant_de_base égal à
+    si non réintégration_déclenchée alors Absent
+    sinon
+      selon fraction_des_loyers_correspondant_à_l_écart sous forme
+      -- Présent contenu fraction :
+        si fraction >= quotes_parts_de_la_période
+        alors Présent contenu (fraction - quotes_parts_de_la_période)
+        sinon Absent
+      -- Absent : Absent
+
+  # TODO juridique : une différence négative entre le terrain et le prix est ramenée à une limite nulle.
+  # CGI, article 239 sexies, I, deuxième alinéa : bail d'au moins quinze ans, limite égale au prix de
+  # revient du terrain diminué du prix de cession.
+  définition réintégration_de_base_et_limite égal à
+    RéintégrationCréditBailSICOMIMontants {
+      -- base: montant_de_base
+      -- limite:
+        # CGI, article 239 sexies, I : « d'au moins quinze ans ».
+        si réintégration_déclenchée et durée_du_bail >= 15 an
+        alors Présent contenu
+          # CGI, article 239 sexies, I : limite non négative.
+          (Argent.max de 0 €, (coût_du_terrain - prix_d_acquisition))
+        sinon Absent
+    }
+
+  # CGI, article 239 sexies, I, premier alinéa : exercice en cours au moment de la cession.
+  définition exercice_de_réintégration égal à
+    si réintégration_déclenchée
+    alors Présent contenu exercice_en_cours_à_cession
+    sinon Absent
+
+  # CGI, article 239 sexies, II : renseignements fournis en fin de bail au locataire acquéreur et à
+  # l'administration.
+  définition destinataires_des_renseignements égal à
+    si appréciation_contrat_sicomi alors [LocataireAcquéreur; Administration] sinon []
+
+#[test]
+déclaration champ d'application TestRéintégrationCréditBailSICOMI:
+  sous_quinze_ans champ d'application RéintégrationCréditBailSICOMI
+  quinze_ans champ d'application RéintégrationCréditBailSICOMI
+  terrain_moins_cher champ d'application RéintégrationCréditBailSICOMI
+  prix_égal_à_la_différence champ d'application RéintégrationCréditBailSICOMI
+  fraction_absente champ d'application RéintégrationCréditBailSICOMI
+  résultat_négatif champ d'application RéintégrationCréditBailSICOMI
+  contrat_de_1991 champ d'application RéintégrationCréditBailSICOMI
+  veille_de_1991 champ d'application RéintégrationCréditBailSICOMI
+  catégorie_du_208 champ d'application RéintégrationCréditBailSICOMI
+  autre_bailleur champ d'application RéintégrationCréditBailSICOMI
+  interne loyers_d_essai contenu liste de RéintégrationCréditBailSICOMILoyer
+
+champ d'application TestRéintégrationCréditBailSICOMI:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un loyer avant la titularité, un au premier jour et un au dernier jour.
+  définition loyers_d_essai égal à [
+    RéintégrationCréditBailSICOMILoyer { -- date_de_versement: |1987-12-31| -- montant: 50 000 € -- quote_part_non_déductible: 5 000 € };
+    RéintégrationCréditBailSICOMILoyer { -- date_de_versement: |1988-01-01| -- montant: 60 000 € -- quote_part_non_déductible: 8 000 € };
+    RéintégrationCréditBailSICOMILoyer { -- date_de_versement: |1999-12-31| -- montant: 60 000 € -- quote_part_non_déductible: 12 000 € }
+  ]
+  # LEGIARTI000006304121, date de début de la version : le cas s'applique dès le premier jour.
+  définition sous_quinze_ans.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix de 100 000 € inférieur à 600 000 € ; 300 000 € moins les quotes-parts versées pendant la titularité (8 000 € et 12 000 €) = 280 000 € ; aucune limite.
+  définition sous_quinze_ans.appréciation_contrat_sicomi égal à vrai
+  définition sous_quinze_ans.appréciation_exception_208 égal à faux
+  définition sous_quinze_ans.date_du_contrat égal à |1987-06-01|
+  définition sous_quinze_ans.exercice_en_cours_à_cession égal à 2000
+  définition sous_quinze_ans.durée_du_bail égal à 12 an
+  définition sous_quinze_ans.valeur_initiale égal à 1 000 000 €
+  définition sous_quinze_ans.amortissement_théorique égal à 400 000 €
+  définition sous_quinze_ans.prix_d_acquisition égal à 100 000 €
+  définition sous_quinze_ans.coût_du_terrain égal à 150 000 €
+  définition sous_quinze_ans.période_de_titularité_de_l_acquéreur égal à RéintégrationCréditBailSICOMIPériode { -- début: |1988-01-01| -- fin: |1999-12-31| }
+  définition sous_quinze_ans.loyers_payés_par_l_acquéreur égal à loyers_d_essai
+  définition sous_quinze_ans.fraction_des_loyers_correspondant_à_l_écart égal à Présent contenu 300 000 €
+  assertion sous_quinze_ans.réintégration_de_base_et_limite = RéintégrationCréditBailSICOMIMontants { -- base: Présent contenu 280 000 € -- limite: Absent }
+  assertion sous_quinze_ans.exercice_de_réintégration = Présent contenu 2000
+  assertion nombre de sous_quinze_ans.destinataires_des_renseignements = 2
+  assertion existe d parmi sous_quinze_ans.destinataires_des_renseignements tel que (d sous forme LocataireAcquéreur)
+  assertion existe d parmi sous_quinze_ans.destinataires_des_renseignements tel que (d sous forme Administration)
+  # LEGIARTI000006304121, date de début de la version : le cas s'applique dès le premier jour.
+  définition quinze_ans.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bail de quinze ans : limite de 150 000 € − 100 000 € = 50 000 €.
+  définition quinze_ans.appréciation_contrat_sicomi égal à vrai
+  définition quinze_ans.appréciation_exception_208 égal à faux
+  définition quinze_ans.date_du_contrat égal à |1987-06-01|
+  définition quinze_ans.exercice_en_cours_à_cession égal à 2000
+  définition quinze_ans.durée_du_bail égal à 15 an
+  définition quinze_ans.valeur_initiale égal à 1 000 000 €
+  définition quinze_ans.amortissement_théorique égal à 400 000 €
+  définition quinze_ans.prix_d_acquisition égal à 100 000 €
+  définition quinze_ans.coût_du_terrain égal à 150 000 €
+  définition quinze_ans.période_de_titularité_de_l_acquéreur égal à RéintégrationCréditBailSICOMIPériode { -- début: |1988-01-01| -- fin: |1999-12-31| }
+  définition quinze_ans.loyers_payés_par_l_acquéreur égal à loyers_d_essai
+  définition quinze_ans.fraction_des_loyers_correspondant_à_l_écart égal à Présent contenu 300 000 €
+  assertion quinze_ans.réintégration_de_base_et_limite = RéintégrationCréditBailSICOMIMontants { -- base: Présent contenu 280 000 € -- limite: Présent contenu 50 000 € }
+  assertion quinze_ans.exercice_de_réintégration = Présent contenu 2000
+  assertion nombre de quinze_ans.destinataires_des_renseignements = 2
+  # LEGIARTI000006304121, date de début de la version : le cas s'applique dès le premier jour.
+  définition terrain_moins_cher.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain de 80 000 € inférieur au prix : limite nulle.
+  définition terrain_moins_cher.appréciation_contrat_sicomi égal à vrai
+  définition terrain_moins_cher.appréciation_exception_208 égal à faux
+  définition terrain_moins_cher.date_du_contrat égal à |1987-06-01|
+  définition terrain_moins_cher.exercice_en_cours_à_cession égal à 2000
+  définition terrain_moins_cher.durée_du_bail égal à 18 an
+  définition terrain_moins_cher.valeur_initiale égal à 1 000 000 €
+  définition terrain_moins_cher.amortissement_théorique égal à 400 000 €
+  définition terrain_moins_cher.prix_d_acquisition égal à 100 000 €
+  définition terrain_moins_cher.coût_du_terrain égal à 80 000 €
+  définition terrain_moins_cher.période_de_titularité_de_l_acquéreur égal à RéintégrationCréditBailSICOMIPériode { -- début: |1988-01-01| -- fin: |1999-12-31| }
+  définition terrain_moins_cher.loyers_payés_par_l_acquéreur égal à loyers_d_essai
+  définition terrain_moins_cher.fraction_des_loyers_correspondant_à_l_écart égal à Présent contenu 300 000 €
+  assertion terrain_moins_cher.réintégration_de_base_et_limite = RéintégrationCréditBailSICOMIMontants { -- base: Présent contenu 280 000 € -- limite: Présent contenu 0 € }
+  assertion terrain_moins_cher.exercice_de_réintégration = Présent contenu 2000
+  assertion nombre de terrain_moins_cher.destinataires_des_renseignements = 2
+  # LEGIARTI000006304121, date de début de la version : le cas s'applique dès le premier jour.
+  définition prix_égal_à_la_différence.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix égal à 600 000 € : aucune réintégration.
+  définition prix_égal_à_la_différence.appréciation_contrat_sicomi égal à vrai
+  définition prix_égal_à_la_différence.appréciation_exception_208 égal à faux
+  définition prix_égal_à_la_différence.date_du_contrat égal à |1987-06-01|
+  définition prix_égal_à_la_différence.exercice_en_cours_à_cession égal à 2000
+  définition prix_égal_à_la_différence.durée_du_bail égal à 15 an
+  définition prix_égal_à_la_différence.valeur_initiale égal à 1 000 000 €
+  définition prix_égal_à_la_différence.amortissement_théorique égal à 400 000 €
+  définition prix_égal_à_la_différence.prix_d_acquisition égal à 600 000 €
+  définition prix_égal_à_la_différence.coût_du_terrain égal à 150 000 €
+  définition prix_égal_à_la_différence.période_de_titularité_de_l_acquéreur égal à RéintégrationCréditBailSICOMIPériode { -- début: |1988-01-01| -- fin: |1999-12-31| }
+  définition prix_égal_à_la_différence.loyers_payés_par_l_acquéreur égal à loyers_d_essai
+  définition prix_égal_à_la_différence.fraction_des_loyers_correspondant_à_l_écart égal à Présent contenu 300 000 €
+  assertion prix_égal_à_la_différence.réintégration_de_base_et_limite = RéintégrationCréditBailSICOMIMontants { -- base: Absent -- limite: Absent }
+  assertion prix_égal_à_la_différence.exercice_de_réintégration = Absent
+  assertion nombre de prix_égal_à_la_différence.destinataires_des_renseignements = 2
+  # LEGIARTI000006304121, date de début de la version : le cas s'applique dès le premier jour.
+  définition fraction_absente.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fraction des loyers non fournie : base indéterminée.
+  définition fraction_absente.appréciation_contrat_sicomi égal à vrai
+  définition fraction_absente.appréciation_exception_208 égal à faux
+  définition fraction_absente.date_du_contrat égal à |1987-06-01|
+  définition fraction_absente.exercice_en_cours_à_cession égal à 2000
+  définition fraction_absente.durée_du_bail égal à 12 an
+  définition fraction_absente.valeur_initiale égal à 1 000 000 €
+  définition fraction_absente.amortissement_théorique égal à 400 000 €
+  définition fraction_absente.prix_d_acquisition égal à 100 000 €
+  définition fraction_absente.coût_du_terrain égal à 150 000 €
+  définition fraction_absente.période_de_titularité_de_l_acquéreur égal à RéintégrationCréditBailSICOMIPériode { -- début: |1988-01-01| -- fin: |1999-12-31| }
+  définition fraction_absente.loyers_payés_par_l_acquéreur égal à loyers_d_essai
+  définition fraction_absente.fraction_des_loyers_correspondant_à_l_écart égal à Absent
+  assertion fraction_absente.réintégration_de_base_et_limite = RéintégrationCréditBailSICOMIMontants { -- base: Absent -- limite: Absent }
+  assertion fraction_absente.exercice_de_réintégration = Présent contenu 2000
+  assertion nombre de fraction_absente.destinataires_des_renseignements = 2
+  # LEGIARTI000006304121, date de début de la version : le cas s'applique dès le premier jour.
+  définition résultat_négatif.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fraction de 10 000 € inférieure aux 20 000 € de quotes-parts : base laissée indéterminée.
+  définition résultat_négatif.appréciation_contrat_sicomi égal à vrai
+  définition résultat_négatif.appréciation_exception_208 égal à faux
+  définition résultat_négatif.date_du_contrat égal à |1987-06-01|
+  définition résultat_négatif.exercice_en_cours_à_cession égal à 2000
+  définition résultat_négatif.durée_du_bail égal à 12 an
+  définition résultat_négatif.valeur_initiale égal à 1 000 000 €
+  définition résultat_négatif.amortissement_théorique égal à 400 000 €
+  définition résultat_négatif.prix_d_acquisition égal à 100 000 €
+  définition résultat_négatif.coût_du_terrain égal à 150 000 €
+  définition résultat_négatif.période_de_titularité_de_l_acquéreur égal à RéintégrationCréditBailSICOMIPériode { -- début: |1988-01-01| -- fin: |1999-12-31| }
+  définition résultat_négatif.loyers_payés_par_l_acquéreur égal à loyers_d_essai
+  définition résultat_négatif.fraction_des_loyers_correspondant_à_l_écart égal à Présent contenu 10 000 €
+  assertion résultat_négatif.réintégration_de_base_et_limite = RéintégrationCréditBailSICOMIMontants { -- base: Absent -- limite: Absent }
+  assertion résultat_négatif.exercice_de_réintégration = Présent contenu 2000
+  assertion nombre de résultat_négatif.destinataires_des_renseignements = 2
+  # LEGIARTI000006304121, date de début de la version : le cas s'applique dès le premier jour.
+  définition contrat_de_1991.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat du 1er janvier 1991 hors de la catégorie du 208 : portée ouverte, rien n'est déterminé.
+  définition contrat_de_1991.appréciation_contrat_sicomi égal à vrai
+  définition contrat_de_1991.appréciation_exception_208 égal à faux
+  définition contrat_de_1991.date_du_contrat égal à |1991-01-01|
+  définition contrat_de_1991.exercice_en_cours_à_cession égal à 2000
+  définition contrat_de_1991.durée_du_bail égal à 15 an
+  définition contrat_de_1991.valeur_initiale égal à 1 000 000 €
+  définition contrat_de_1991.amortissement_théorique égal à 400 000 €
+  définition contrat_de_1991.prix_d_acquisition égal à 100 000 €
+  définition contrat_de_1991.coût_du_terrain égal à 150 000 €
+  définition contrat_de_1991.période_de_titularité_de_l_acquéreur égal à RéintégrationCréditBailSICOMIPériode { -- début: |1988-01-01| -- fin: |1999-12-31| }
+  définition contrat_de_1991.loyers_payés_par_l_acquéreur égal à loyers_d_essai
+  définition contrat_de_1991.fraction_des_loyers_correspondant_à_l_écart égal à Présent contenu 300 000 €
+  assertion contrat_de_1991.réintégration_de_base_et_limite = RéintégrationCréditBailSICOMIMontants { -- base: Absent -- limite: Absent }
+  assertion contrat_de_1991.exercice_de_réintégration = Absent
+  assertion nombre de contrat_de_1991.destinataires_des_renseignements = 2
+  # LEGIARTI000006304121, date de début de la version : le cas s'applique dès le premier jour.
+  définition veille_de_1991.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat du 31 décembre 1990.
+  définition veille_de_1991.appréciation_contrat_sicomi égal à vrai
+  définition veille_de_1991.appréciation_exception_208 égal à faux
+  définition veille_de_1991.date_du_contrat égal à |1990-12-31|
+  définition veille_de_1991.exercice_en_cours_à_cession égal à 2000
+  définition veille_de_1991.durée_du_bail égal à 15 an
+  définition veille_de_1991.valeur_initiale égal à 1 000 000 €
+  définition veille_de_1991.amortissement_théorique égal à 400 000 €
+  définition veille_de_1991.prix_d_acquisition égal à 100 000 €
+  définition veille_de_1991.coût_du_terrain égal à 150 000 €
+  définition veille_de_1991.période_de_titularité_de_l_acquéreur égal à RéintégrationCréditBailSICOMIPériode { -- début: |1988-01-01| -- fin: |1999-12-31| }
+  définition veille_de_1991.loyers_payés_par_l_acquéreur égal à loyers_d_essai
+  définition veille_de_1991.fraction_des_loyers_correspondant_à_l_écart égal à Présent contenu 300 000 €
+  assertion veille_de_1991.réintégration_de_base_et_limite = RéintégrationCréditBailSICOMIMontants { -- base: Présent contenu 280 000 € -- limite: Présent contenu 50 000 € }
+  assertion veille_de_1991.exercice_de_réintégration = Présent contenu 2000
+  assertion nombre de veille_de_1991.destinataires_des_renseignements = 2
+  # LEGIARTI000006304121, date de début de la version : le cas s'applique dès le premier jour.
+  définition catégorie_du_208.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat de 1992 de la catégorie du 208.
+  définition catégorie_du_208.appréciation_contrat_sicomi égal à vrai
+  définition catégorie_du_208.appréciation_exception_208 égal à vrai
+  définition catégorie_du_208.date_du_contrat égal à |1992-03-01|
+  définition catégorie_du_208.exercice_en_cours_à_cession égal à 2000
+  définition catégorie_du_208.durée_du_bail égal à 15 an
+  définition catégorie_du_208.valeur_initiale égal à 1 000 000 €
+  définition catégorie_du_208.amortissement_théorique égal à 400 000 €
+  définition catégorie_du_208.prix_d_acquisition égal à 100 000 €
+  définition catégorie_du_208.coût_du_terrain égal à 150 000 €
+  définition catégorie_du_208.période_de_titularité_de_l_acquéreur égal à RéintégrationCréditBailSICOMIPériode { -- début: |1988-01-01| -- fin: |1999-12-31| }
+  définition catégorie_du_208.loyers_payés_par_l_acquéreur égal à loyers_d_essai
+  définition catégorie_du_208.fraction_des_loyers_correspondant_à_l_écart égal à Présent contenu 300 000 €
+  assertion catégorie_du_208.réintégration_de_base_et_limite = RéintégrationCréditBailSICOMIMontants { -- base: Présent contenu 280 000 € -- limite: Présent contenu 50 000 € }
+  assertion catégorie_du_208.exercice_de_réintégration = Présent contenu 2000
+  assertion nombre de catégorie_du_208.destinataires_des_renseignements = 2
+  # LEGIARTI000006304121, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_bailleur.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat qui n'est pas conclu avec une société visée.
+  définition autre_bailleur.appréciation_contrat_sicomi égal à faux
+  définition autre_bailleur.appréciation_exception_208 égal à faux
+  définition autre_bailleur.date_du_contrat égal à |1987-06-01|
+  définition autre_bailleur.exercice_en_cours_à_cession égal à 2000
+  définition autre_bailleur.durée_du_bail égal à 12 an
+  définition autre_bailleur.valeur_initiale égal à 1 000 000 €
+  définition autre_bailleur.amortissement_théorique égal à 400 000 €
+  définition autre_bailleur.prix_d_acquisition égal à 100 000 €
+  définition autre_bailleur.coût_du_terrain égal à 150 000 €
+  définition autre_bailleur.période_de_titularité_de_l_acquéreur égal à RéintégrationCréditBailSICOMIPériode { -- début: |1988-01-01| -- fin: |1999-12-31| }
+  définition autre_bailleur.loyers_payés_par_l_acquéreur égal à loyers_d_essai
+  définition autre_bailleur.fraction_des_loyers_correspondant_à_l_écart égal à Présent contenu 300 000 €
+  assertion autre_bailleur.réintégration_de_base_et_limite = RéintégrationCréditBailSICOMIMontants { -- base: Absent -- limite: Absent }
+  assertion autre_bailleur.exercice_de_réintégration = Absent
+  assertion nombre de autre_bailleur.destinataires_des_renseignements = 0
+```
