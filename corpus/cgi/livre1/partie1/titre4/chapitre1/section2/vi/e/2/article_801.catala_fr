@@ -1,0 +1,147 @@
+#### Article 801|LEGIARTI000006305499
+
+La déclaration prévue à l'article 800 doit mentionner les nom, prénoms, date et lieu de naissance de chacun des héritiers, légataires ou donataires. Si la naissance est arrivée hors de France, il est, en outre, justifié de cette date avant l'enregistrement de la déclaration, à défaut de quoi il est perçu les droits les plus élevés qui pourraient être dus au Trésor sauf restitution du trop-perçu comme il est dit à l'article 1965 C.
+
+Interface `DéclarationIdentitéSuccession801@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant apprécie s’il s’agit de la déclaration de l’article 800 et fournit les bénéficiaires (qualité, nom, prénoms et lieu désignés par des entiers, date de naissance, naissance hors de France, justification avant l’enregistrement) ainsi que les droits les plus élevés qui pourraient être dus. Les sorties donnent les mentions d’identité, les bénéficiaires dont la date de naissance doit être justifiée et la perception à défaut. Le calcul de ces droits et la restitution de l’article 1965 C ne sont pas traduits.
+
+```catala
+déclaration énumération DéclarationIdentitéSuccession801Qualité:
+  -- Héritier
+  -- Légataire
+  -- Donataire
+
+déclaration structure DéclarationIdentitéSuccession801Bénéficiaire:
+  donnée identifiant contenu entier
+  donnée qualité contenu DéclarationIdentitéSuccession801Qualité
+  donnée nom contenu entier
+  donnée prénoms contenu entier
+  donnée date_de_naissance contenu date
+  donnée lieu_de_naissance contenu entier
+  donnée naissance_hors_de_france contenu booléen
+  donnée appréciation_date_justifiée_avant_enregistrement contenu booléen
+
+déclaration structure DéclarationIdentitéSuccession801Mention:
+  donnée identifiant contenu entier
+  donnée nom contenu entier
+  donnée prénoms contenu entier
+  donnée date_de_naissance contenu date
+  donnée lieu_de_naissance contenu entier
+
+déclaration champ d'application DéclarationIdentitéSuccession801:
+  entrée date_d_application contenu date
+  entrée appréciation_déclaration_800 contenu booléen
+  entrée bénéficiaires contenu liste de DéclarationIdentitéSuccession801Bénéficiaire
+  entrée droits_les_plus_élevés_possibles contenu optionnel de argent
+  résultat mentions_d_identité contenu liste de DéclarationIdentitéSuccession801Mention
+  résultat preuve_supplémentaire_requise contenu liste de entier
+  résultat perception_en_attente_de_justification contenu optionnel de argent
+
+champ d'application DéclarationIdentitéSuccession801:
+  # LEGIARTI000006305499, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 801 : identifiants uniques.
+  assertion pour tout a parmi bénéficiaires on a
+    (nombre de (liste de b parmi bénéficiaires tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 801 : sans doublon.
+    = 1
+
+  # CGI, article 801, premier alinéa : nom, prénoms, date et lieu de naissance de chaque bénéficiaire.
+  définition mentions_d_identité égal à
+    si non appréciation_déclaration_800 alors []
+    sinon
+      transforme chaque bénéficiaire parmi bénéficiaires en
+        DéclarationIdentitéSuccession801Mention {
+          -- identifiant: bénéficiaire.identifiant
+          -- nom: bénéficiaire.nom
+          -- prénoms: bénéficiaire.prénoms
+          -- date_de_naissance: bénéficiaire.date_de_naissance
+          -- lieu_de_naissance: bénéficiaire.lieu_de_naissance
+        }
+
+  # CGI, article 801, second alinéa : naissance hors de France justifiée avant l'enregistrement.
+  définition preuve_supplémentaire_requise égal à
+    si non appréciation_déclaration_800 alors []
+    sinon
+      transforme chaque retenu parmi
+        (liste de bénéficiaire parmi bénéficiaires tel que bénéficiaire.naissance_hors_de_france)
+      en retenu.identifiant
+
+  # CGI, article 801, second alinéa : à défaut, droits les plus élevés pouvant être dus.
+  définition perception_en_attente_de_justification égal à
+    si appréciation_déclaration_800
+      et (existe bénéficiaire parmi bénéficiaires tel que
+            bénéficiaire.naissance_hors_de_france
+            et non bénéficiaire.appréciation_date_justifiée_avant_enregistrement)
+    alors droits_les_plus_élevés_possibles
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestDéclarationIdentitéSuccession801:
+  en_france champ d'application DéclarationIdentitéSuccession801
+  étranger_justifié champ d'application DéclarationIdentitéSuccession801
+  étranger_non_justifié champ d'application DéclarationIdentitéSuccession801
+  droits_inconnus champ d'application DéclarationIdentitéSuccession801
+  autre_déclaration champ d'application DéclarationIdentitéSuccession801
+
+champ d'application TestDéclarationIdentitéSuccession801:
+  # LEGIARTI000006305499, date de début de la version : le cas s'applique dès le premier jour.
+  définition en_france.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux bénéficiaires nés en France.
+  définition en_france.appréciation_déclaration_800 égal à vrai
+  définition en_france.bénéficiaires égal à [DéclarationIdentitéSuccession801Bénéficiaire { -- identifiant: 1 -- qualité: Héritier -- nom: 11 -- prénoms: 12 -- date_de_naissance: |1950-05-01| -- lieu_de_naissance: 75 -- naissance_hors_de_france: faux -- appréciation_date_justifiée_avant_enregistrement: faux }; DéclarationIdentitéSuccession801Bénéficiaire { -- identifiant: 2 -- qualité: Légataire -- nom: 21 -- prénoms: 22 -- date_de_naissance: |1950-05-02| -- lieu_de_naissance: 75 -- naissance_hors_de_france: faux -- appréciation_date_justifiée_avant_enregistrement: faux }]
+  définition en_france.droits_les_plus_élevés_possibles égal à Présent contenu 9 000 €
+  assertion nombre de en_france.mentions_d_identité = 2
+  assertion nombre de en_france.preuve_supplémentaire_requise = 0
+  assertion (selon en_france.perception_en_attente_de_justification sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion existe x parmi en_france.mentions_d_identité tel que x.identifiant = 2 et x.nom = 21 et x.prénoms = 22 et x.date_de_naissance = |1950-05-02| et x.lieu_de_naissance = 75
+  # LEGIARTI000006305499, date de début de la version : le cas s'applique dès le premier jour.
+  définition étranger_justifié.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; naissance hors de France justifiée.
+  définition étranger_justifié.appréciation_déclaration_800 égal à vrai
+  définition étranger_justifié.bénéficiaires égal à [DéclarationIdentitéSuccession801Bénéficiaire { -- identifiant: 1 -- qualité: Donataire -- nom: 11 -- prénoms: 12 -- date_de_naissance: |1950-05-01| -- lieu_de_naissance: 75 -- naissance_hors_de_france: vrai -- appréciation_date_justifiée_avant_enregistrement: vrai }]
+  définition étranger_justifié.droits_les_plus_élevés_possibles égal à Présent contenu 9 000 €
+  assertion nombre de étranger_justifié.mentions_d_identité = 1
+  assertion nombre de étranger_justifié.preuve_supplémentaire_requise = 1
+  assertion existe i parmi étranger_justifié.preuve_supplémentaire_requise tel que i = 1
+  assertion (selon étranger_justifié.perception_en_attente_de_justification sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305499, date de début de la version : le cas s'applique dès le premier jour.
+  définition étranger_non_justifié.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une naissance hors de France non justifiée parmi deux.
+  définition étranger_non_justifié.appréciation_déclaration_800 égal à vrai
+  définition étranger_non_justifié.bénéficiaires égal à [DéclarationIdentitéSuccession801Bénéficiaire { -- identifiant: 1 -- qualité: Héritier -- nom: 11 -- prénoms: 12 -- date_de_naissance: |1950-05-01| -- lieu_de_naissance: 75 -- naissance_hors_de_france: vrai -- appréciation_date_justifiée_avant_enregistrement: vrai }; DéclarationIdentitéSuccession801Bénéficiaire { -- identifiant: 2 -- qualité: Héritier -- nom: 21 -- prénoms: 22 -- date_de_naissance: |1950-05-02| -- lieu_de_naissance: 75 -- naissance_hors_de_france: vrai -- appréciation_date_justifiée_avant_enregistrement: faux }]
+  définition étranger_non_justifié.droits_les_plus_élevés_possibles égal à Présent contenu 9 000 €
+  assertion nombre de étranger_non_justifié.mentions_d_identité = 2
+  assertion nombre de étranger_non_justifié.preuve_supplémentaire_requise = 2
+  assertion existe i parmi étranger_non_justifié.preuve_supplémentaire_requise tel que i = 1
+  assertion existe i parmi étranger_non_justifié.preuve_supplémentaire_requise tel que i = 2
+  assertion étranger_non_justifié.perception_en_attente_de_justification = Présent contenu 9 000 €
+  # LEGIARTI000006305499, date de début de la version : le cas s'applique dès le premier jour.
+  définition droits_inconnus.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droits les plus élevés non fournis.
+  définition droits_inconnus.appréciation_déclaration_800 égal à vrai
+  définition droits_inconnus.bénéficiaires égal à [DéclarationIdentitéSuccession801Bénéficiaire { -- identifiant: 2 -- qualité: Héritier -- nom: 21 -- prénoms: 22 -- date_de_naissance: |1950-05-02| -- lieu_de_naissance: 75 -- naissance_hors_de_france: vrai -- appréciation_date_justifiée_avant_enregistrement: faux }]
+  définition droits_inconnus.droits_les_plus_élevés_possibles égal à Absent
+  assertion nombre de droits_inconnus.mentions_d_identité = 1
+  assertion nombre de droits_inconnus.preuve_supplémentaire_requise = 1
+  assertion existe i parmi droits_inconnus.preuve_supplémentaire_requise tel que i = 2
+  assertion (selon droits_inconnus.perception_en_attente_de_justification sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305499, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_déclaration.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre déclaration.
+  définition autre_déclaration.appréciation_déclaration_800 égal à faux
+  définition autre_déclaration.bénéficiaires égal à [DéclarationIdentitéSuccession801Bénéficiaire { -- identifiant: 2 -- qualité: Héritier -- nom: 21 -- prénoms: 22 -- date_de_naissance: |1950-05-02| -- lieu_de_naissance: 75 -- naissance_hors_de_france: vrai -- appréciation_date_justifiée_avant_enregistrement: faux }]
+  définition autre_déclaration.droits_les_plus_élevés_possibles égal à Présent contenu 9 000 €
+  assertion nombre de autre_déclaration.mentions_d_identité = 0
+  assertion nombre de autre_déclaration.preuve_supplémentaire_requise = 0
+  assertion (selon autre_déclaration.perception_en_attente_de_justification sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

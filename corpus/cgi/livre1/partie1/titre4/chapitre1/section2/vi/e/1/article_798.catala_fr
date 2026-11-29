@@ -1,0 +1,143 @@
+#### Article 798|LEGIARTI000006305490
+
+Les héritiers, donataires ou légataires, dans les déclarations de mutation par décès, les parties dans les actes constatant une transmission entre vifs à titre gratuit, doivent faire connaître si les bijoux, pierreries, objets d'art ou de collection compris dans la mutation étaient l'objet d'un contrat d'assurance contre le vol ou contre l'incendie en cours au jour du décès ou de l'acte et, au cas de l'affirmative, indiquer la date du contrat, le nom ou la raison sociale et le domicile de l'assureur, ainsi que le montant des risques.
+
+Interface `DéclarationAssuranceObjetsTransmis798@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant décrit la mutation (par décès avec la date du décès, ou entre vifs à titre gratuit avec la date de l’acte), les biens et leurs contrats d’assurance, avec la couverture du vol ou de l’incendie, leur cours à cette date et les renseignements (date, assureur et domicile désignés par des entiers, montant des risques). La sortie donne, pour les bijoux, pierreries et objets d’art ou de collection, l’existence d’une assurance et les renseignements à mentionner. La qualification des biens n’est pas traduite.
+
+```catala
+déclaration énumération DéclarationAssuranceObjetsTransmis798Mutation:
+  -- MutationParDécès contenu date
+  -- MutationEntreVifsÀTitreGratuit contenu date
+  -- AutreMutation798
+
+déclaration énumération DéclarationAssuranceObjetsTransmis798Catégorie:
+  -- Bijou
+  -- Pierrerie
+  -- ObjetDArt
+  -- ObjetDeCollection
+  -- AutreBien798
+
+déclaration structure DéclarationAssuranceObjetsTransmis798Bien:
+  donnée identifiant contenu entier
+  donnée catégorie contenu DéclarationAssuranceObjetsTransmis798Catégorie
+
+déclaration structure DéclarationAssuranceObjetsTransmis798Renseignements:
+  donnée date_du_contrat contenu date
+  donnée assureur contenu entier
+  donnée domicile_de_l_assureur contenu entier
+  donnée montant_des_risques contenu argent
+
+déclaration structure DéclarationAssuranceObjetsTransmis798Contrat:
+  donnée identifiant_du_bien contenu entier
+  donnée contre_le_vol_ou_l_incendie contenu booléen
+  donnée en_cours_à_la_date_de_référence contenu booléen
+  donnée renseignements contenu DéclarationAssuranceObjetsTransmis798Renseignements
+
+déclaration structure DéclarationAssuranceObjetsTransmis798Mention:
+  donnée identifiant_du_bien contenu entier
+  donnée assuré contenu booléen
+  donnée renseignements contenu liste de DéclarationAssuranceObjetsTransmis798Renseignements
+
+déclaration champ d'application DéclarationAssuranceObjetsTransmis798:
+  entrée date_d_application contenu date
+  entrée mutation contenu DéclarationAssuranceObjetsTransmis798Mutation
+  entrée biens contenu liste de DéclarationAssuranceObjetsTransmis798Bien
+  entrée contrats contenu liste de DéclarationAssuranceObjetsTransmis798Contrat
+  interne mutation_visée contenu booléen
+  interne contrats_en_cours contenu liste de DéclarationAssuranceObjetsTransmis798Renseignements
+    dépend de bien contenu DéclarationAssuranceObjetsTransmis798Bien
+  résultat mentions_requises_par_bien contenu liste de DéclarationAssuranceObjetsTransmis798Mention
+
+champ d'application DéclarationAssuranceObjetsTransmis798:
+  # LEGIARTI000006305490, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 798 : identifiants uniques.
+  assertion pour tout a parmi biens on a
+    (nombre de (liste de b parmi biens tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 798 : sans doublon.
+    = 1
+
+  définition mutation_visée égal à
+    selon mutation sous forme
+    -- MutationParDécès contenu date_du_décès : vrai
+    -- MutationEntreVifsÀTitreGratuit contenu date_de_l_acte : vrai
+    -- AutreMutation798 : faux
+
+  définition contrats_en_cours de bien égal à
+    transforme chaque retenu parmi
+      (liste de contrat parmi contrats tel que
+        contrat.identifiant_du_bien = bien.identifiant
+        et contrat.contre_le_vol_ou_l_incendie
+        et contrat.en_cours_à_la_date_de_référence)
+    en retenu.renseignements
+
+  # CGI, article 798 : pour les bijoux, pierreries, objets d'art ou de collection transmis, existence d'un contrat
+  # contre le vol ou l'incendie en cours et, si oui, date, assureur, domicile et montant des risques.
+  définition mentions_requises_par_bien égal à
+    si non mutation_visée alors []
+    sinon
+      transforme chaque bien parmi
+        (liste de candidat parmi biens tel que
+          (selon candidat.catégorie sous forme
+           -- Bijou : vrai
+           -- Pierrerie : vrai
+           -- ObjetDArt : vrai
+           -- ObjetDeCollection : vrai
+           -- AutreBien798 : faux))
+      en
+        soit en_cours égal à contrats_en_cours de bien dans
+        DéclarationAssuranceObjetsTransmis798Mention {
+          -- identifiant_du_bien: bien.identifiant
+          # CGI, article 798 : assuré avec au moins un contrat, soit un nombre supérieur à zéro.
+          -- assuré: nombre de en_cours > 0
+          -- renseignements: en_cours
+        }
+
+#[test]
+déclaration champ d'application TestDéclarationAssuranceObjetsTransmis798:
+  décès champ d'application DéclarationAssuranceObjetsTransmis798
+  entre_vifs champ d'application DéclarationAssuranceObjetsTransmis798
+  sans_contrat champ d'application DéclarationAssuranceObjetsTransmis798
+  autre_mutation champ d'application DéclarationAssuranceObjetsTransmis798
+
+champ d'application TestDéclarationAssuranceObjetsTransmis798:
+  # LEGIARTI000006305490, date de début de la version : le cas s'applique dès le premier jour.
+  définition décès.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quatre biens visés : le bijou est assuré par deux contrats ; les autres ne le sont pas.
+  définition décès.mutation égal à MutationParDécès contenu |1980-02-01|
+  définition décès.biens égal à [DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 1 -- catégorie: Bijou }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 2 -- catégorie: Pierrerie }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 3 -- catégorie: ObjetDArt }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 4 -- catégorie: ObjetDeCollection }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 5 -- catégorie: AutreBien798 }]
+  définition décès.contrats égal à [DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 1 -- contre_le_vol_ou_l_incendie: vrai -- en_cours_à_la_date_de_référence: vrai -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 20 000 € } }; DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 1 -- contre_le_vol_ou_l_incendie: vrai -- en_cours_à_la_date_de_référence: vrai -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 5 000 € } }; DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 2 -- contre_le_vol_ou_l_incendie: faux -- en_cours_à_la_date_de_référence: vrai -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 20 000 € } }; DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 3 -- contre_le_vol_ou_l_incendie: vrai -- en_cours_à_la_date_de_référence: faux -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 20 000 € } }; DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 5 -- contre_le_vol_ou_l_incendie: vrai -- en_cours_à_la_date_de_référence: vrai -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 20 000 € } }]
+  assertion nombre de décès.mentions_requises_par_bien = 4
+  assertion existe x parmi décès.mentions_requises_par_bien tel que x.identifiant_du_bien = 1 et x.assuré et nombre de x.renseignements = 2
+  assertion existe x parmi décès.mentions_requises_par_bien tel que x.identifiant_du_bien = 2 et non x.assuré et nombre de x.renseignements = 0
+  assertion existe x parmi décès.mentions_requises_par_bien tel que x.identifiant_du_bien = 3 et non x.assuré et nombre de x.renseignements = 0
+  assertion existe x parmi décès.mentions_requises_par_bien tel que x.identifiant_du_bien = 4 et non x.assuré et nombre de x.renseignements = 0
+  # LEGIARTI000006305490, date de début de la version : le cas s'applique dès le premier jour.
+  définition entre_vifs.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission entre vifs.
+  définition entre_vifs.mutation égal à MutationEntreVifsÀTitreGratuit contenu |1980-03-01|
+  définition entre_vifs.biens égal à [DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 1 -- catégorie: Bijou }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 2 -- catégorie: Pierrerie }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 3 -- catégorie: ObjetDArt }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 4 -- catégorie: ObjetDeCollection }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 5 -- catégorie: AutreBien798 }]
+  définition entre_vifs.contrats égal à [DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 1 -- contre_le_vol_ou_l_incendie: vrai -- en_cours_à_la_date_de_référence: vrai -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 20 000 € } }; DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 1 -- contre_le_vol_ou_l_incendie: vrai -- en_cours_à_la_date_de_référence: vrai -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 5 000 € } }; DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 2 -- contre_le_vol_ou_l_incendie: faux -- en_cours_à_la_date_de_référence: vrai -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 20 000 € } }; DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 3 -- contre_le_vol_ou_l_incendie: vrai -- en_cours_à_la_date_de_référence: faux -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 20 000 € } }; DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 5 -- contre_le_vol_ou_l_incendie: vrai -- en_cours_à_la_date_de_référence: vrai -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 20 000 € } }]
+  assertion nombre de entre_vifs.mentions_requises_par_bien = 4
+  assertion existe x parmi entre_vifs.mentions_requises_par_bien tel que x.identifiant_du_bien = 1 et x.assuré et nombre de x.renseignements = 2
+  assertion existe x parmi entre_vifs.mentions_requises_par_bien tel que x.identifiant_du_bien = 2 et non x.assuré et nombre de x.renseignements = 0
+  assertion existe x parmi entre_vifs.mentions_requises_par_bien tel que x.identifiant_du_bien = 3 et non x.assuré et nombre de x.renseignements = 0
+  assertion existe x parmi entre_vifs.mentions_requises_par_bien tel que x.identifiant_du_bien = 4 et non x.assuré et nombre de x.renseignements = 0
+  # LEGIARTI000006305490, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_contrat.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun contrat.
+  définition sans_contrat.mutation égal à MutationParDécès contenu |1980-02-01|
+  définition sans_contrat.biens égal à [DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 1 -- catégorie: Bijou }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 2 -- catégorie: Pierrerie }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 3 -- catégorie: ObjetDArt }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 4 -- catégorie: ObjetDeCollection }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 5 -- catégorie: AutreBien798 }]
+  définition sans_contrat.contrats égal à []
+  assertion nombre de sans_contrat.mentions_requises_par_bien = 4
+  assertion existe x parmi sans_contrat.mentions_requises_par_bien tel que x.identifiant_du_bien = 1 et non x.assuré et nombre de x.renseignements = 0
+  # LEGIARTI000006305490, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_mutation.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre mutation.
+  définition autre_mutation.mutation égal à AutreMutation798
+  définition autre_mutation.biens égal à [DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 1 -- catégorie: Bijou }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 2 -- catégorie: Pierrerie }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 3 -- catégorie: ObjetDArt }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 4 -- catégorie: ObjetDeCollection }; DéclarationAssuranceObjetsTransmis798Bien { -- identifiant: 5 -- catégorie: AutreBien798 }]
+  définition autre_mutation.contrats égal à [DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 1 -- contre_le_vol_ou_l_incendie: vrai -- en_cours_à_la_date_de_référence: vrai -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 20 000 € } }; DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 1 -- contre_le_vol_ou_l_incendie: vrai -- en_cours_à_la_date_de_référence: vrai -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 5 000 € } }; DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 2 -- contre_le_vol_ou_l_incendie: faux -- en_cours_à_la_date_de_référence: vrai -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 20 000 € } }; DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 3 -- contre_le_vol_ou_l_incendie: vrai -- en_cours_à_la_date_de_référence: faux -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 20 000 € } }; DéclarationAssuranceObjetsTransmis798Contrat { -- identifiant_du_bien: 5 -- contre_le_vol_ou_l_incendie: vrai -- en_cours_à_la_date_de_référence: vrai -- renseignements: DéclarationAssuranceObjetsTransmis798Renseignements { -- date_du_contrat: |1978-01-15| -- assureur: 501 -- domicile_de_l_assureur: 75 -- montant_des_risques: 20 000 € } }]
+  assertion nombre de autre_mutation.mentions_requises_par_bien = 0
+```
