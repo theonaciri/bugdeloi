@@ -1,0 +1,84 @@
+#### Article 298 quindecies|LEGIARTI000006304533
+
+En ce qui concerne les tabacs importés dans les départements de France métropolitaine, la taxe sur la valeur ajoutée qui a grevé les éléments de leur prix est déductible de la taxe due au titre des autres opérations imposables effectuées en France par le fournisseur ; à défaut de pouvoir être ainsi déduite, cette taxe peut faire l'objet d'un remboursement dans les conditions prévues au IV de l'article 271.
+
+Interface `DéductionTVATabacsImportés@v1`. Version applicable du 1995-10-27 au 2027-01-01 exclu.
+
+L’appelant apprécie si les tabacs sont importés dans les départements de France métropolitaine et fournit la taxe qui a grevé les éléments de leur prix et la taxe due au titre des autres opérations imposables en France du fournisseur. Les sorties donnent la taxe déduite et le reliquat pouvant être remboursé dans les conditions du IV de l’article 271, qui ne sont pas traduites.
+
+```catala
+déclaration champ d'application DéductionTVATabacsImportés:
+  entrée date_d_application contenu date
+  entrée appréciation_tabacs_importés_en_métropole contenu booléen
+  entrée tva_grevant_les_éléments_du_prix contenu argent
+  entrée tva_disponible_sur_autres_opérations_imposables_en_france_du_fournisseur contenu argent
+  résultat tva_déductible contenu argent
+  résultat reliquat_au_renvoi_271_iv contenu argent
+
+champ d'application DéductionTVATabacsImportés:
+  # LEGIARTI000006304533, début de validité de la version.
+  assertion date_d_application >= |1995-10-27|
+  # LEGIARTI000006304533, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2027-01-01|
+  # Cohérence des entrées, CGI, article 298 quindecies : des taxes ne sont pas négatives.
+  assertion tva_grevant_les_éléments_du_prix >= 0 €
+  # Cohérence des entrées, CGI, article 298 quindecies : taxe disponible non négative.
+  assertion tva_disponible_sur_autres_opérations_imposables_en_france_du_fournisseur >= 0 €
+
+  # CGI, article 298 quindecies : taxe déductible de celle due au titre des autres opérations imposables en
+  # France du fournisseur.
+  définition tva_déductible égal à
+    si appréciation_tabacs_importés_en_métropole
+    alors Argent.min de tva_grevant_les_éléments_du_prix,
+      tva_disponible_sur_autres_opérations_imposables_en_france_du_fournisseur
+    # CGI, article 298 quindecies : rien hors des tabacs visés.
+    sinon 0 €
+
+  # CGI, article 298 quindecies : à défaut de déduction, remboursement possible selon le IV de l'article 271.
+  définition reliquat_au_renvoi_271_iv égal à
+    si appréciation_tabacs_importés_en_métropole
+    alors tva_grevant_les_éléments_du_prix - tva_déductible
+    # CGI, article 298 quindecies : rien hors des tabacs visés.
+    sinon 0 €
+
+#[test]
+déclaration champ d'application TestDéductionTVATabacsImportés:
+  imputation_totale champ d'application DéductionTVATabacsImportés
+  imputation_partielle champ d'application DéductionTVATabacsImportés
+  autres_tabacs champ d'application DéductionTVATabacsImportés
+  dernier_jour champ d'application DéductionTVATabacsImportés
+
+champ d'application TestDéductionTVATabacsImportés:
+  # LEGIARTI000006304533, date de début de la version : le cas s'applique dès le premier jour.
+  définition imputation_totale.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500 € imputés sur 800 € disponibles.
+  définition imputation_totale.appréciation_tabacs_importés_en_métropole égal à vrai
+  définition imputation_totale.tva_grevant_les_éléments_du_prix égal à 500 €
+  définition imputation_totale.tva_disponible_sur_autres_opérations_imposables_en_france_du_fournisseur égal à 800 €
+  assertion imputation_totale.tva_déductible = 500 €
+  assertion imputation_totale.reliquat_au_renvoi_271_iv = 0 €
+  # LEGIARTI000006304533, date de début de la version : le cas s'applique dès le premier jour.
+  définition imputation_partielle.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500 € de taxe pour 120 € disponibles : 380 € de reliquat.
+  définition imputation_partielle.appréciation_tabacs_importés_en_métropole égal à vrai
+  définition imputation_partielle.tva_grevant_les_éléments_du_prix égal à 500 €
+  définition imputation_partielle.tva_disponible_sur_autres_opérations_imposables_en_france_du_fournisseur égal à 120 €
+  assertion imputation_partielle.tva_déductible = 120 €
+  assertion imputation_partielle.reliquat_au_renvoi_271_iv = 380 €
+  # LEGIARTI000006304533, date de début de la version : le cas s'applique dès le premier jour.
+  définition autres_tabacs.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tabacs non visés.
+  définition autres_tabacs.appréciation_tabacs_importés_en_métropole égal à faux
+  définition autres_tabacs.tva_grevant_les_éléments_du_prix égal à 500 €
+  définition autres_tabacs.tva_disponible_sur_autres_opérations_imposables_en_france_du_fournisseur égal à 800 €
+  assertion autres_tabacs.tva_déductible = 0 €
+  assertion autres_tabacs.reliquat_au_renvoi_271_iv = 0 €
+  # LEGIARTI000006304533, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; imputation partielle le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2026-12-31|
+  définition dernier_jour.appréciation_tabacs_importés_en_métropole égal à vrai
+  définition dernier_jour.tva_grevant_les_éléments_du_prix égal à 500 €
+  définition dernier_jour.tva_disponible_sur_autres_opérations_imposables_en_france_du_fournisseur égal à 0 €
+  assertion dernier_jour.tva_déductible = 0 €
+  assertion dernier_jour.reliquat_au_renvoi_271_iv = 500 €
+```
