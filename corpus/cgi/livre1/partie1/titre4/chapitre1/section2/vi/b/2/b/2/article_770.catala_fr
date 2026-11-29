@@ -1,0 +1,183 @@
+#### Article 770|LEGIARTI000006305394
+
+Les dettes dont la déduction est demandée sont détaillées, article par article, dans un inventaire certifié par le déposant et annexé à la déclaration de la succession. A l'appui de leur demande, les héritiers ou leurs représentants doivent indiquer, soit la date de l'acte, le nom et la résidence de l'officier public qui l'a reçu, soit la date de la décision judiciaire et la juridiction dont elle émane. Ils doivent représenter les autres titres, actes ou écrits que le créancier ne peut, sous peine de dommages-intérêts, se refuser à communiquer sous récépissé.
+
+Interface `JustificatifsDettesSuccession770@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant fournit les dettes dont la déduction est demandée, avec, pour chacune, la référence publique indiquée (acte ou décision) et les autres titres ou écrits, et indique si l’inventaire détaillé article par article est certifié par le déposant et annexé à la déclaration. Les sorties donnent, dette par dette, l’état des exigences documentaires et, pièce par pièce, l’obligation du créancier de communiquer sous récépissé. La force probante et les dommages-intérêts ne sont pas traduits.
+
+```catala
+déclaration structure JustificatifsDettesSuccession770Acte:
+  donnée date_indiquée contenu booléen
+  donnée nom_de_l_officier_indiqué contenu booléen
+  donnée résidence_de_l_officier_indiquée contenu booléen
+
+déclaration structure JustificatifsDettesSuccession770Décision:
+  donnée date_indiquée contenu booléen
+  donnée juridiction_indiquée contenu booléen
+
+déclaration énumération JustificatifsDettesSuccession770Référence:
+  -- RéférenceDActe contenu JustificatifsDettesSuccession770Acte
+  -- RéférenceDeDécision contenu JustificatifsDettesSuccession770Décision
+
+déclaration structure JustificatifsDettesSuccession770Pièce:
+  donnée identifiant contenu entier
+  donnée représentée contenu booléen
+  donnée communiquée_sous_récépissé contenu booléen
+
+déclaration structure JustificatifsDettesSuccession770Dette:
+  donnée identifiant contenu entier
+  donnée référence_publique contenu optionnel de JustificatifsDettesSuccession770Référence
+  donnée autres_titres_ou_écrits contenu liste de JustificatifsDettesSuccession770Pièce
+
+déclaration énumération JustificatifsDettesSuccession770ÉtatRéférence:
+  -- RéférenceComplète
+  -- ÉlémentManquant
+  -- AucuneRéférence
+
+déclaration structure JustificatifsDettesSuccession770Exigences:
+  donnée identifiant contenu entier
+  donnée inventaire_conforme contenu booléen
+  donnée référence_à_l_appui contenu JustificatifsDettesSuccession770ÉtatRéférence
+  donnée autres_pièces_représentées contenu booléen
+
+déclaration structure JustificatifsDettesSuccession770Communication:
+  donnée identifiant_de_dette contenu entier
+  donnée identifiant_de_pièce contenu entier
+  donnée obligation contenu booléen
+
+déclaration champ d'application JustificatifsDettesSuccession770:
+  entrée date_d_application contenu date
+  entrée dettes_dont_déduction_demandée contenu liste de JustificatifsDettesSuccession770Dette
+  entrée inventaire_détaillé_par_dette_certifié_par_déposant_et_annexé contenu booléen
+  interne communications_de contenu liste de JustificatifsDettesSuccession770Communication
+    dépend de dette contenu JustificatifsDettesSuccession770Dette
+  résultat exigences_documentaires_satisfaites_connues contenu liste de JustificatifsDettesSuccession770Exigences
+  résultat obligation_de_communication_des_autres_pièces contenu liste de JustificatifsDettesSuccession770Communication
+
+champ d'application JustificatifsDettesSuccession770:
+  # LEGIARTI000006305394, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 770 : identifiants uniques.
+  assertion pour tout a parmi dettes_dont_déduction_demandée on a
+    (nombre de (liste de b parmi dettes_dont_déduction_demandée tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 770 : sans doublon.
+    = 1
+
+  # CGI, article 770, alinéas 1 à 3 : inventaire détaillé, certifié et annexé ; référence de l'acte (date, nom et
+  # résidence de l'officier) ou de la décision (date et juridiction) ; autres pièces représentées.
+  # TODO juridique : une dette sans aucune référence publique peut relever des seuls autres titres ; son état est
+  # signalé sans conclure à une irrégularité.
+  définition exigences_documentaires_satisfaites_connues égal à
+    transforme chaque dette parmi dettes_dont_déduction_demandée en
+      JustificatifsDettesSuccession770Exigences {
+        -- identifiant: dette.identifiant
+        -- inventaire_conforme: inventaire_détaillé_par_dette_certifié_par_déposant_et_annexé
+        -- référence_à_l_appui:
+          (selon dette.référence_publique sous forme
+          -- Présent contenu référence :
+            (selon référence sous forme
+             -- RéférenceDActe contenu acte :
+               (si acte.date_indiquée et acte.nom_de_l_officier_indiqué
+                  et acte.résidence_de_l_officier_indiquée
+                alors RéférenceComplète sinon ÉlémentManquant)
+             -- RéférenceDeDécision contenu décision :
+               (si décision.date_indiquée et décision.juridiction_indiquée
+                alors RéférenceComplète sinon ÉlémentManquant))
+          -- Absent : AucuneRéférence)
+        -- autres_pièces_représentées:
+          pour tout pièce parmi dette.autres_titres_ou_écrits on a pièce.représentée
+      }
+
+  définition communications_de de dette égal à
+    transforme chaque pièce parmi dette.autres_titres_ou_écrits en
+      JustificatifsDettesSuccession770Communication {
+        -- identifiant_de_dette: dette.identifiant
+        -- identifiant_de_pièce: pièce.identifiant
+        -- obligation: vrai
+      }
+
+  # CGI, article 770, troisième alinéa : le créancier ne peut refuser de communiquer ces pièces sous récépissé.
+  définition obligation_de_communication_des_autres_pièces égal à
+    combine tout dette parmi dettes_dont_déduction_demandée dans cumul initialement []
+    avec cumul ++ (communications_de de dette)
+
+#[test]
+déclaration champ d'application TestJustificatifsDettesSuccession770:
+  acte_complet champ d'application JustificatifsDettesSuccession770
+  sans_résidence champ d'application JustificatifsDettesSuccession770
+  sans_nom champ d'application JustificatifsDettesSuccession770
+  acte_sans_date champ d'application JustificatifsDettesSuccession770
+  décision_complète champ d'application JustificatifsDettesSuccession770
+  décision_sans_juridiction champ d'application JustificatifsDettesSuccession770
+  décision_sans_date champ d'application JustificatifsDettesSuccession770
+  sans_référence champ d'application JustificatifsDettesSuccession770
+  sans_inventaire champ d'application JustificatifsDettesSuccession770
+  deux_dettes champ d'application JustificatifsDettesSuccession770
+
+champ d'application TestJustificatifsDettesSuccession770:
+  # LEGIARTI000006305394, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte_complet.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; référence d'acte complète et pièce représentée.
+  définition acte_complet.dettes_dont_déduction_demandée égal à [JustificatifsDettesSuccession770Dette { -- identifiant: 1 -- référence_publique: Présent contenu (RéférenceDActe contenu JustificatifsDettesSuccession770Acte { -- date_indiquée: vrai -- nom_de_l_officier_indiqué: vrai -- résidence_de_l_officier_indiquée: vrai }) -- autres_titres_ou_écrits: [JustificatifsDettesSuccession770Pièce { -- identifiant: 7 -- représentée: vrai -- communiquée_sous_récépissé: vrai }] }]
+  définition acte_complet.inventaire_détaillé_par_dette_certifié_par_déposant_et_annexé égal à vrai
+  assertion existe x parmi acte_complet.exigences_documentaires_satisfaites_connues tel que x.identifiant = 1 et x.inventaire_conforme et (x.référence_à_l_appui sous forme RéférenceComplète) et x.autres_pièces_représentées
+  assertion existe p parmi acte_complet.obligation_de_communication_des_autres_pièces tel que p.identifiant_de_dette = 1 et p.identifiant_de_pièce = 7 et p.obligation
+  assertion nombre de acte_complet.obligation_de_communication_des_autres_pièces = 1
+  # LEGIARTI000006305394, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_résidence.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence de l'officier absente.
+  définition sans_résidence.dettes_dont_déduction_demandée égal à [JustificatifsDettesSuccession770Dette { -- identifiant: 1 -- référence_publique: Présent contenu (RéférenceDActe contenu JustificatifsDettesSuccession770Acte { -- date_indiquée: vrai -- nom_de_l_officier_indiqué: vrai -- résidence_de_l_officier_indiquée: faux }) -- autres_titres_ou_écrits: [] }]
+  définition sans_résidence.inventaire_détaillé_par_dette_certifié_par_déposant_et_annexé égal à vrai
+  assertion existe x parmi sans_résidence.exigences_documentaires_satisfaites_connues tel que x.identifiant = 1 et x.inventaire_conforme et (x.référence_à_l_appui sous forme ÉlémentManquant) et x.autres_pièces_représentées
+  # LEGIARTI000006305394, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_nom.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nom de l'officier absent.
+  définition sans_nom.dettes_dont_déduction_demandée égal à [JustificatifsDettesSuccession770Dette { -- identifiant: 1 -- référence_publique: Présent contenu (RéférenceDActe contenu JustificatifsDettesSuccession770Acte { -- date_indiquée: vrai -- nom_de_l_officier_indiqué: faux -- résidence_de_l_officier_indiquée: vrai }) -- autres_titres_ou_écrits: [] }]
+  définition sans_nom.inventaire_détaillé_par_dette_certifié_par_déposant_et_annexé égal à vrai
+  assertion existe x parmi sans_nom.exigences_documentaires_satisfaites_connues tel que x.identifiant = 1 et x.inventaire_conforme et (x.référence_à_l_appui sous forme ÉlémentManquant) et x.autres_pièces_représentées
+  # LEGIARTI000006305394, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte_sans_date.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de l'acte absente.
+  définition acte_sans_date.dettes_dont_déduction_demandée égal à [JustificatifsDettesSuccession770Dette { -- identifiant: 1 -- référence_publique: Présent contenu (RéférenceDActe contenu JustificatifsDettesSuccession770Acte { -- date_indiquée: faux -- nom_de_l_officier_indiqué: vrai -- résidence_de_l_officier_indiquée: vrai }) -- autres_titres_ou_écrits: [] }]
+  définition acte_sans_date.inventaire_détaillé_par_dette_certifié_par_déposant_et_annexé égal à vrai
+  assertion existe x parmi acte_sans_date.exigences_documentaires_satisfaites_connues tel que x.identifiant = 1 et x.inventaire_conforme et (x.référence_à_l_appui sous forme ÉlémentManquant) et x.autres_pièces_représentées
+  # LEGIARTI000006305394, date de début de la version : le cas s'applique dès le premier jour.
+  définition décision_complète.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date et juridiction de la décision.
+  définition décision_complète.dettes_dont_déduction_demandée égal à [JustificatifsDettesSuccession770Dette { -- identifiant: 1 -- référence_publique: Présent contenu (RéférenceDeDécision contenu JustificatifsDettesSuccession770Décision { -- date_indiquée: vrai -- juridiction_indiquée: vrai }) -- autres_titres_ou_écrits: [] }]
+  définition décision_complète.inventaire_détaillé_par_dette_certifié_par_déposant_et_annexé égal à vrai
+  assertion existe x parmi décision_complète.exigences_documentaires_satisfaites_connues tel que x.identifiant = 1 et x.inventaire_conforme et (x.référence_à_l_appui sous forme RéférenceComplète) et x.autres_pièces_représentées
+  # LEGIARTI000006305394, date de début de la version : le cas s'applique dès le premier jour.
+  définition décision_sans_juridiction.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; juridiction absente.
+  définition décision_sans_juridiction.dettes_dont_déduction_demandée égal à [JustificatifsDettesSuccession770Dette { -- identifiant: 1 -- référence_publique: Présent contenu (RéférenceDeDécision contenu JustificatifsDettesSuccession770Décision { -- date_indiquée: vrai -- juridiction_indiquée: faux }) -- autres_titres_ou_écrits: [] }]
+  définition décision_sans_juridiction.inventaire_détaillé_par_dette_certifié_par_déposant_et_annexé égal à vrai
+  assertion existe x parmi décision_sans_juridiction.exigences_documentaires_satisfaites_connues tel que x.identifiant = 1 et x.inventaire_conforme et (x.référence_à_l_appui sous forme ÉlémentManquant) et x.autres_pièces_représentées
+  # LEGIARTI000006305394, date de début de la version : le cas s'applique dès le premier jour.
+  définition décision_sans_date.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date absente.
+  définition décision_sans_date.dettes_dont_déduction_demandée égal à [JustificatifsDettesSuccession770Dette { -- identifiant: 1 -- référence_publique: Présent contenu (RéférenceDeDécision contenu JustificatifsDettesSuccession770Décision { -- date_indiquée: faux -- juridiction_indiquée: vrai }) -- autres_titres_ou_écrits: [] }]
+  définition décision_sans_date.inventaire_détaillé_par_dette_certifié_par_déposant_et_annexé égal à vrai
+  assertion existe x parmi décision_sans_date.exigences_documentaires_satisfaites_connues tel que x.identifiant = 1 et x.inventaire_conforme et (x.référence_à_l_appui sous forme ÉlémentManquant) et x.autres_pièces_représentées
+  # LEGIARTI000006305394, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_référence.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune référence publique, pièce non représentée.
+  définition sans_référence.dettes_dont_déduction_demandée égal à [JustificatifsDettesSuccession770Dette { -- identifiant: 1 -- référence_publique: Absent -- autres_titres_ou_écrits: [JustificatifsDettesSuccession770Pièce { -- identifiant: 7 -- représentée: faux -- communiquée_sous_récépissé: faux }] }]
+  définition sans_référence.inventaire_détaillé_par_dette_certifié_par_déposant_et_annexé égal à vrai
+  assertion existe x parmi sans_référence.exigences_documentaires_satisfaites_connues tel que x.identifiant = 1 et x.inventaire_conforme et (x.référence_à_l_appui sous forme AucuneRéférence) et non x.autres_pièces_représentées
+  assertion existe p parmi sans_référence.obligation_de_communication_des_autres_pièces tel que p.identifiant_de_pièce = 7 et p.obligation
+  # LEGIARTI000006305394, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_inventaire.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inventaire non conforme.
+  définition sans_inventaire.dettes_dont_déduction_demandée égal à [JustificatifsDettesSuccession770Dette { -- identifiant: 1 -- référence_publique: Présent contenu (RéférenceDActe contenu JustificatifsDettesSuccession770Acte { -- date_indiquée: vrai -- nom_de_l_officier_indiqué: vrai -- résidence_de_l_officier_indiquée: vrai }) -- autres_titres_ou_écrits: [] }]
+  définition sans_inventaire.inventaire_détaillé_par_dette_certifié_par_déposant_et_annexé égal à faux
+  assertion existe x parmi sans_inventaire.exigences_documentaires_satisfaites_connues tel que x.identifiant = 1 et non x.inventaire_conforme et (x.référence_à_l_appui sous forme RéférenceComplète) et x.autres_pièces_représentées
+  # LEGIARTI000006305394, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_dettes.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux dettes et trois pièces.
+  définition deux_dettes.dettes_dont_déduction_demandée égal à [JustificatifsDettesSuccession770Dette { -- identifiant: 1 -- référence_publique: Présent contenu (RéférenceDActe contenu JustificatifsDettesSuccession770Acte { -- date_indiquée: vrai -- nom_de_l_officier_indiqué: vrai -- résidence_de_l_officier_indiquée: vrai }) -- autres_titres_ou_écrits: [JustificatifsDettesSuccession770Pièce { -- identifiant: 7 -- représentée: vrai -- communiquée_sous_récépissé: vrai }; JustificatifsDettesSuccession770Pièce { -- identifiant: 8 -- représentée: vrai -- communiquée_sous_récépissé: vrai }] }; JustificatifsDettesSuccession770Dette { -- identifiant: 2 -- référence_publique: Présent contenu (RéférenceDeDécision contenu JustificatifsDettesSuccession770Décision { -- date_indiquée: vrai -- juridiction_indiquée: vrai }) -- autres_titres_ou_écrits: [JustificatifsDettesSuccession770Pièce { -- identifiant: 9 -- représentée: vrai -- communiquée_sous_récépissé: vrai }] }]
+  définition deux_dettes.inventaire_détaillé_par_dette_certifié_par_déposant_et_annexé égal à vrai
+  assertion nombre de deux_dettes.exigences_documentaires_satisfaites_connues = 2
+  assertion nombre de deux_dettes.obligation_de_communication_des_autres_pièces = 3
+```
