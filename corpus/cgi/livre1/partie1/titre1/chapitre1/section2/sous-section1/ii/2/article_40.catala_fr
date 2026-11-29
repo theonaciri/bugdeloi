@@ -1,0 +1,457 @@
+#### Article 40|LEGIARTI000006307719
+
+I. Sous réserve de ce qui est dit à l'article 238 octies, et par dérogation aux dispositions du 1 de l'article 38, les plus-values provenant de la cession en cours d'exploitation des éléments de l'actif immobilisé et réalisées avant l'entrée en vigueur, dans les conditions fixées par décret en Conseil d'Etat (1), des dispositions des articles 39 duodecies à 39 quindecies A, ne sont pas comprises dans le bénéfice imposable de l'exercice au cours duquel elles ont été réalisées, si le contribuable prend l'engagement de réinvestir en immobilisations dans son entreprise, avant l'expiration d'un délai de trois ans à partir de la clôture de cet exercice, une somme égale au montant de ces plus-values ajoutées au prix de revient des éléments cédés. Toutefois, le remploi ainsi prévu ne peut pas être effectué en l'achat de lingots de métaux précieux et de pièces d'or, en l'acquisition de biens meubles ou immeubles présentant un caractère somptuaire et dont la liste est fixée par décret (2), ni en l'achat ou la souscription d'actions de sociétés d'investissement régies par l'ordonnance n° 45-2710 du 2 novembre 1945. Cet engagement de réinvestir doit être annexé à la déclaration des résultats de l'exercice au cours duquel les plus-values ont été réalisées. Les profits réalisés par les entreprises à l'occasion de la concession exclusive de licences d'exploitation de brevets peuvent bénéficier des dispositions ci-dessus lorsque cette concession a pour objet un brevet présentant le caractère d'un élément de l'actif immobilisé au sens de ces dispositions et qu'elle est consentie jusqu'à l'expiration de la durée de validité de ce brevet. 2. et 3. (Abrogés). 4. Si le remploi est effectué dans le délai prévu au 1, les plus-values distraites du bénéfice imposable sont considérées comme affectées à l'amortissement des nouvelles immobilisations et viennent en déduction du prix de revient pour le calcul des amortissements et des plus-values réalisées ultérieurement. Dans le cas contraire, elles sont rapportées au bénéfice imposable de l'exercice au cours duquel a expiré le délai ci-dessus. 5. et 6. (Abrogés) (3).
+
+Interface `RéinvestissementPlusValues40@v1`. Version applicable à compter du 1977-12-31, sans date de fin connue.
+
+L’appelant apprécie l’opération historique sous la réserve de l’article 238 octies, la qualifie, fournit la plus-value ou le profit, le prix de revient retenu pour le seuil, la clôture, l’engagement annexé, les remplois et la date d’observation, et désigne l’exercice d’expiration. Les sorties donnent la plus-value écartée, le remploi requis et sa date limite, puis le traitement ultérieur ; il est absent sans différé. La ventilation entre plusieurs immobilisations, le décret, la liste des biens somptuaires et les notes ne sont pas traduits.
+
+```catala
+déclaration énumération RéinvestissementPlusValues40Opération:
+  -- CessionDImmobilisationEnCoursDExploitation
+  -- ConcessionExclusiveDeBrevetJusquÀExpiration
+  -- AutreOpération40
+
+déclaration structure RéinvestissementPlusValues40Engagement:
+  donnée annexé_à_la_déclaration contenu booléen
+  donnée montant_promis contenu argent
+
+déclaration structure RéinvestissementPlusValues40Remploi:
+  donnée date_du_remploi contenu date
+  donnée montant contenu argent
+  donnée prix_de_revient contenu argent
+  donnée appréciation_immobilisation_dans_entreprise_hors_exclusions contenu booléen
+
+déclaration structure RéinvestissementPlusValues40Requis:
+  donnée montant contenu argent
+  donnée date_limite contenu date
+
+déclaration structure RéinvestissementPlusValues40Réintégration:
+  donnée exercice contenu entier
+  donnée montant contenu argent
+
+déclaration énumération RéinvestissementPlusValues40Traitement:
+  -- EnCoursAvantLÉchéance
+  -- AffectéÀLAmortissement
+  -- RéintégréAuBénéfice contenu RéinvestissementPlusValues40Réintégration
+  -- TraitementÀQualifier
+
+déclaration champ d'application RéinvestissementPlusValues40:
+  entrée date_d_application contenu date
+  entrée appréciation_opération_historique_dans_périmètre_et_réserve_238_octies contenu booléen
+  entrée opération contenu RéinvestissementPlusValues40Opération
+  entrée plus_value_ou_profit_admissible contenu argent
+  entrée prix_de_revient_pour_le_seuil_de_remploi contenu optionnel de argent
+  entrée clôture_de_l_exercice contenu date
+  entrée engagement_annexé_à_la_déclaration_et_montant_promis contenu optionnel de RéinvestissementPlusValues40Engagement
+  entrée remplois contenu liste de RéinvestissementPlusValues40Remploi
+  entrée date_d_observation contenu date
+  entrée exercice_d_expiration_du_délai contenu entier
+  interne visée contenu booléen
+  interne date_limite_de_remploi contenu date
+  interne remploi_admissible contenu argent
+  résultat plus_value_écartée_du_bénéfice_initial contenu optionnel de argent
+  résultat montant_de_remploi_requis_et_date_limite contenu optionnel de RéinvestissementPlusValues40Requis
+  résultat traitement_ultérieur contenu optionnel de RéinvestissementPlusValues40Traitement
+
+champ d'application RéinvestissementPlusValues40:
+  # LEGIARTI000006307719, début de validité de la version.
+  assertion date_d_application >= |1977-12-31|
+  # Cohérence des entrées, CGI, article 40 : montants non négatifs.
+  assertion plus_value_ou_profit_admissible >= 0 €
+    et (pour tout remploi parmi remplois on a remploi.montant >= 0 € et remploi.prix_de_revient >= 0 €)
+
+  définition visée égal à
+    appréciation_opération_historique_dans_périmètre_et_réserve_238_octies
+    et (selon opération sous forme
+        -- CessionDImmobilisationEnCoursDExploitation : vrai
+        -- ConcessionExclusiveDeBrevetJusquÀExpiration : vrai
+        -- AutreOpération40 : faux)
+
+  # TODO juridique : le dernier jour du délai de trois ans est compris ; un quantième absent est ramené à la fin
+  # du mois ; les remplois antérieurs à la clôture ne sont pas écartés, la date de cession n'étant pas fournie.
+  # CGI, article 40, I : délai de trois ans à partir de la clôture.
+  définition date_limite_de_remploi égal à
+    Date.ajout_arrondi_inférieur de clôture_de_l_exercice, 3 an
+
+  # CGI, article 40, I : remplois en immobilisations dans l'entreprise, hors exclusions, dans le délai.
+  définition remploi_admissible égal à
+    Argent.somme de (transforme chaque remploi parmi
+      (liste de candidat parmi remplois tel que
+        candidat.appréciation_immobilisation_dans_entreprise_hors_exclusions
+        et candidat.date_du_remploi <= date_limite_de_remploi
+        et candidat.date_du_remploi <= date_d_observation)
+      en remploi.montant)
+
+  # CGI, article 40, I : somme égale aux plus-values ajoutées au prix de revient des éléments cédés.
+  définition montant_de_remploi_requis_et_date_limite égal à
+    si non visée alors Absent
+    sinon
+      selon prix_de_revient_pour_le_seuil_de_remploi sous forme
+      -- Présent contenu revient :
+        Présent contenu RéinvestissementPlusValues40Requis {
+          -- montant: plus_value_ou_profit_admissible + revient
+          -- date_limite: date_limite_de_remploi
+        }
+      -- Absent : Absent
+
+  # CGI, article 40, I et deuxième alinéa : plus-values écartées avec un engagement annexé de réinvestir ce
+  # montant.
+  définition plus_value_écartée_du_bénéfice_initial égal à
+    selon montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu requis :
+      Présent contenu
+        (selon engagement_annexé_à_la_déclaration_et_montant_promis sous forme
+         -- Présent contenu engagement :
+           (si engagement.annexé_à_la_déclaration et engagement.montant_promis >= requis.montant
+            alors plus_value_ou_profit_admissible
+            # CGI, article 40 : sans engagement conforme, rien n'est écarté.
+            sinon 0 €)
+         # CGI, article 40 : sans engagement, rien n'est écarté.
+         -- Absent : 0 €)
+    -- Absent : Absent
+
+  # CGI, article 40, 4 : remploi effectué dans le délai, affecté à l'amortissement ; sinon, réintégration au
+  # bénéfice de l'exercice d'expiration.
+  définition traitement_ultérieur égal à
+    si non visée alors Absent
+    sinon
+      selon montant_de_remploi_requis_et_date_limite sous forme
+      -- Présent contenu requis :
+        (si (selon engagement_annexé_à_la_déclaration_et_montant_promis sous forme
+             -- Présent contenu engagement :
+               non (engagement.annexé_à_la_déclaration et engagement.montant_promis >= requis.montant)
+             -- Absent : vrai)
+         alors Absent
+         sinon Présent contenu
+           (si remploi_admissible >= requis.montant alors AffectéÀLAmortissement
+            sinon si date_d_observation <= date_limite_de_remploi alors EnCoursAvantLÉchéance
+            sinon RéintégréAuBénéfice contenu RéinvestissementPlusValues40Réintégration {
+              -- exercice: exercice_d_expiration_du_délai
+              -- montant: plus_value_ou_profit_admissible
+            }))
+      -- Absent : Présent contenu TraitementÀQualifier
+
+#[test]
+déclaration champ d'application TestRéinvestissementPlusValues40:
+  en_cours champ d'application RéinvestissementPlusValues40
+  remploi_complet champ d'application RéinvestissementPlusValues40
+  deux_remplois champ d'application RéinvestissementPlusValues40
+  tardif champ d'application RéinvestissementPlusValues40
+  exclu champ d'application RéinvestissementPlusValues40
+  insuffisant champ d'application RéinvestissementPlusValues40
+  dernier_jour champ d'application RéinvestissementPlusValues40
+  remploi_futur champ d'application RéinvestissementPlusValues40
+  sans_engagement champ d'application RéinvestissementPlusValues40
+  non_annexé champ d'application RéinvestissementPlusValues40
+  promesse_insuffisante champ d'application RéinvestissementPlusValues40
+  seuil_inconnu champ d'application RéinvestissementPlusValues40
+  brevet champ d'application RéinvestissementPlusValues40
+  autre_opération champ d'application RéinvestissementPlusValues40
+  hors_périmètre champ d'application RéinvestissementPlusValues40
+
+champ d'application TestRéinvestissementPlusValues40:
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition en_cours.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seuil de 100 €, aucun remploi avant l'échéance.
+  définition en_cours.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition en_cours.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition en_cours.plus_value_ou_profit_admissible égal à 40 €
+  définition en_cours.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition en_cours.clôture_de_l_exercice égal à |1978-12-31|
+  définition en_cours.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition en_cours.remplois égal à []
+  définition en_cours.date_d_observation égal à |1979-01-01|
+  définition en_cours.exercice_d_expiration_du_délai égal à 1981
+  assertion en_cours.plus_value_écartée_du_bénéfice_initial = Présent contenu 40 €
+  assertion (selon en_cours.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu q : q.montant = 100 € et q.date_limite = |1981-12-31|
+    -- Absent : faux)
+  assertion (selon en_cours.traitement_ultérieur sous forme
+    -- Présent contenu t : t sous forme EnCoursAvantLÉchéance
+    -- Absent : faux)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition remploi_complet.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remploi admissible de 100 € dans le délai.
+  définition remploi_complet.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition remploi_complet.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition remploi_complet.plus_value_ou_profit_admissible égal à 40 €
+  définition remploi_complet.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition remploi_complet.clôture_de_l_exercice égal à |1978-12-31|
+  définition remploi_complet.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition remploi_complet.remplois égal à [RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1980-05-01| -- montant: 100 € -- prix_de_revient: 100 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: vrai }]
+  définition remploi_complet.date_d_observation égal à |1980-06-01|
+  définition remploi_complet.exercice_d_expiration_du_délai égal à 1981
+  assertion remploi_complet.plus_value_écartée_du_bénéfice_initial = Présent contenu 40 €
+  assertion (selon remploi_complet.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu q : q.montant = 100 € et q.date_limite = |1981-12-31|
+    -- Absent : faux)
+  assertion (selon remploi_complet.traitement_ultérieur sous forme
+    -- Présent contenu t : t sous forme AffectéÀLAmortissement
+    -- Absent : faux)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_remplois.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux remplois de 50 € dont un au dernier jour.
+  définition deux_remplois.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition deux_remplois.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition deux_remplois.plus_value_ou_profit_admissible égal à 40 €
+  définition deux_remplois.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition deux_remplois.clôture_de_l_exercice égal à |1978-12-31|
+  définition deux_remplois.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition deux_remplois.remplois égal à [RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1980-05-01| -- montant: 50 € -- prix_de_revient: 50 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: vrai }; RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1981-12-31| -- montant: 50 € -- prix_de_revient: 50 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: vrai }]
+  définition deux_remplois.date_d_observation égal à |1982-06-01|
+  définition deux_remplois.exercice_d_expiration_du_délai égal à 1981
+  assertion deux_remplois.plus_value_écartée_du_bénéfice_initial = Présent contenu 40 €
+  assertion (selon deux_remplois.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu q : q.montant = 100 € et q.date_limite = |1981-12-31|
+    -- Absent : faux)
+  assertion (selon deux_remplois.traitement_ultérieur sous forme
+    -- Présent contenu t : t sous forme AffectéÀLAmortissement
+    -- Absent : faux)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition tardif.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remploi après l'échéance : réintégration.
+  définition tardif.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition tardif.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition tardif.plus_value_ou_profit_admissible égal à 40 €
+  définition tardif.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition tardif.clôture_de_l_exercice égal à |1978-12-31|
+  définition tardif.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition tardif.remplois égal à [RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1982-01-01| -- montant: 100 € -- prix_de_revient: 100 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: vrai }]
+  définition tardif.date_d_observation égal à |1982-06-01|
+  définition tardif.exercice_d_expiration_du_délai égal à 1981
+  assertion tardif.plus_value_écartée_du_bénéfice_initial = Présent contenu 40 €
+  assertion (selon tardif.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu q : q.montant = 100 € et q.date_limite = |1981-12-31|
+    -- Absent : faux)
+  assertion (selon tardif.traitement_ultérieur sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- RéintégréAuBénéfice contenu x : x.exercice = 1981 et x.montant = 40 €
+       -- EnCoursAvantLÉchéance : faux
+       -- AffectéÀLAmortissement : faux
+       -- TraitementÀQualifier : faux)
+    -- Absent : faux)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition exclu.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; achat exclu : réintégration.
+  définition exclu.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition exclu.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition exclu.plus_value_ou_profit_admissible égal à 40 €
+  définition exclu.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition exclu.clôture_de_l_exercice égal à |1978-12-31|
+  définition exclu.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition exclu.remplois égal à [RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1980-05-01| -- montant: 100 € -- prix_de_revient: 100 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: faux }]
+  définition exclu.date_d_observation égal à |1982-06-01|
+  définition exclu.exercice_d_expiration_du_délai égal à 1981
+  assertion exclu.plus_value_écartée_du_bénéfice_initial = Présent contenu 40 €
+  assertion (selon exclu.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu q : q.montant = 100 € et q.date_limite = |1981-12-31|
+    -- Absent : faux)
+  assertion (selon exclu.traitement_ultérieur sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- RéintégréAuBénéfice contenu x : x.exercice = 1981 et x.montant = 40 €
+       -- EnCoursAvantLÉchéance : faux
+       -- AffectéÀLAmortissement : faux
+       -- TraitementÀQualifier : faux)
+    -- Absent : faux)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition insuffisant.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remploi de 99 € : réintégration.
+  définition insuffisant.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition insuffisant.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition insuffisant.plus_value_ou_profit_admissible égal à 40 €
+  définition insuffisant.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition insuffisant.clôture_de_l_exercice égal à |1978-12-31|
+  définition insuffisant.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition insuffisant.remplois égal à [RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1980-05-01| -- montant: 99 € -- prix_de_revient: 99 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: vrai }]
+  définition insuffisant.date_d_observation égal à |1982-01-01|
+  définition insuffisant.exercice_d_expiration_du_délai égal à 1981
+  assertion insuffisant.plus_value_écartée_du_bénéfice_initial = Présent contenu 40 €
+  assertion (selon insuffisant.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu q : q.montant = 100 € et q.date_limite = |1981-12-31|
+    -- Absent : faux)
+  assertion (selon insuffisant.traitement_ultérieur sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- RéintégréAuBénéfice contenu x : x.exercice = 1981 et x.montant = 40 €
+       -- EnCoursAvantLÉchéance : faux
+       -- AffectéÀLAmortissement : faux
+       -- TraitementÀQualifier : faux)
+    -- Absent : faux)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition dernier_jour.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; observation au dernier jour du délai.
+  définition dernier_jour.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition dernier_jour.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition dernier_jour.plus_value_ou_profit_admissible égal à 40 €
+  définition dernier_jour.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition dernier_jour.clôture_de_l_exercice égal à |1978-12-31|
+  définition dernier_jour.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition dernier_jour.remplois égal à []
+  définition dernier_jour.date_d_observation égal à |1981-12-31|
+  définition dernier_jour.exercice_d_expiration_du_délai égal à 1981
+  assertion dernier_jour.plus_value_écartée_du_bénéfice_initial = Présent contenu 40 €
+  assertion (selon dernier_jour.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu q : q.montant = 100 € et q.date_limite = |1981-12-31|
+    -- Absent : faux)
+  assertion (selon dernier_jour.traitement_ultérieur sous forme
+    -- Présent contenu t : t sous forme EnCoursAvantLÉchéance
+    -- Absent : faux)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition remploi_futur.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remploi postérieur à la date d'observation.
+  définition remploi_futur.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition remploi_futur.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition remploi_futur.plus_value_ou_profit_admissible égal à 40 €
+  définition remploi_futur.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition remploi_futur.clôture_de_l_exercice égal à |1978-12-31|
+  définition remploi_futur.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition remploi_futur.remplois égal à [RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1980-05-01| -- montant: 100 € -- prix_de_revient: 100 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: vrai }]
+  définition remploi_futur.date_d_observation égal à |1979-06-01|
+  définition remploi_futur.exercice_d_expiration_du_délai égal à 1981
+  assertion remploi_futur.plus_value_écartée_du_bénéfice_initial = Présent contenu 40 €
+  assertion (selon remploi_futur.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu q : q.montant = 100 € et q.date_limite = |1981-12-31|
+    -- Absent : faux)
+  assertion (selon remploi_futur.traitement_ultérieur sous forme
+    -- Présent contenu t : t sous forme EnCoursAvantLÉchéance
+    -- Absent : faux)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_engagement.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun engagement.
+  définition sans_engagement.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition sans_engagement.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition sans_engagement.plus_value_ou_profit_admissible égal à 40 €
+  définition sans_engagement.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition sans_engagement.clôture_de_l_exercice égal à |1978-12-31|
+  définition sans_engagement.engagement_annexé_à_la_déclaration_et_montant_promis égal à Absent
+  définition sans_engagement.remplois égal à []
+  définition sans_engagement.date_d_observation égal à |1979-01-01|
+  définition sans_engagement.exercice_d_expiration_du_délai égal à 1981
+  assertion sans_engagement.plus_value_écartée_du_bénéfice_initial = Présent contenu 0 €
+  assertion (selon sans_engagement.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu q : q.montant = 100 € et q.date_limite = |1981-12-31|
+    -- Absent : faux)
+  assertion (selon sans_engagement.traitement_ultérieur sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_annexé.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement non annexé.
+  définition non_annexé.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition non_annexé.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition non_annexé.plus_value_ou_profit_admissible égal à 40 €
+  définition non_annexé.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition non_annexé.clôture_de_l_exercice égal à |1978-12-31|
+  définition non_annexé.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: faux -- montant_promis: 100 € }
+  définition non_annexé.remplois égal à []
+  définition non_annexé.date_d_observation égal à |1979-01-01|
+  définition non_annexé.exercice_d_expiration_du_délai égal à 1981
+  assertion non_annexé.plus_value_écartée_du_bénéfice_initial = Présent contenu 0 €
+  assertion (selon non_annexé.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu q : q.montant = 100 € et q.date_limite = |1981-12-31|
+    -- Absent : faux)
+  assertion (selon non_annexé.traitement_ultérieur sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition promesse_insuffisante.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant promis inférieur au seuil.
+  définition promesse_insuffisante.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition promesse_insuffisante.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition promesse_insuffisante.plus_value_ou_profit_admissible égal à 40 €
+  définition promesse_insuffisante.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition promesse_insuffisante.clôture_de_l_exercice égal à |1978-12-31|
+  définition promesse_insuffisante.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 99 € }
+  définition promesse_insuffisante.remplois égal à []
+  définition promesse_insuffisante.date_d_observation égal à |1979-01-01|
+  définition promesse_insuffisante.exercice_d_expiration_du_délai égal à 1981
+  assertion promesse_insuffisante.plus_value_écartée_du_bénéfice_initial = Présent contenu 0 €
+  assertion (selon promesse_insuffisante.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu q : q.montant = 100 € et q.date_limite = |1981-12-31|
+    -- Absent : faux)
+  assertion (selon promesse_insuffisante.traitement_ultérieur sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition seuil_inconnu.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix de revient non fourni.
+  définition seuil_inconnu.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition seuil_inconnu.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition seuil_inconnu.plus_value_ou_profit_admissible égal à 40 €
+  définition seuil_inconnu.prix_de_revient_pour_le_seuil_de_remploi égal à Absent
+  définition seuil_inconnu.clôture_de_l_exercice égal à |1978-12-31|
+  définition seuil_inconnu.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition seuil_inconnu.remplois égal à []
+  définition seuil_inconnu.date_d_observation égal à |1979-01-01|
+  définition seuil_inconnu.exercice_d_expiration_du_délai égal à 1981
+  assertion (selon seuil_inconnu.plus_value_écartée_du_bénéfice_initial sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon seuil_inconnu.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon seuil_inconnu.traitement_ultérieur sous forme
+    -- Présent contenu t : t sous forme TraitementÀQualifier
+    -- Absent : faux)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition brevet.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; concession exclusive de brevet.
+  définition brevet.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition brevet.opération égal à ConcessionExclusiveDeBrevetJusquÀExpiration
+  définition brevet.plus_value_ou_profit_admissible égal à 40 €
+  définition brevet.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition brevet.clôture_de_l_exercice égal à |1978-12-31|
+  définition brevet.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition brevet.remplois égal à []
+  définition brevet.date_d_observation égal à |1979-01-01|
+  définition brevet.exercice_d_expiration_du_délai égal à 1981
+  assertion brevet.plus_value_écartée_du_bénéfice_initial = Présent contenu 40 €
+  assertion (selon brevet.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu q : q.montant = 100 € et q.date_limite = |1981-12-31|
+    -- Absent : faux)
+  assertion (selon brevet.traitement_ultérieur sous forme
+    -- Présent contenu t : t sous forme EnCoursAvantLÉchéance
+    -- Absent : faux)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération.
+  définition autre_opération.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition autre_opération.opération égal à AutreOpération40
+  définition autre_opération.plus_value_ou_profit_admissible égal à 40 €
+  définition autre_opération.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition autre_opération.clôture_de_l_exercice égal à |1978-12-31|
+  définition autre_opération.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition autre_opération.remplois égal à []
+  définition autre_opération.date_d_observation égal à |1979-01-01|
+  définition autre_opération.exercice_d_expiration_du_délai égal à 1981
+  assertion (selon autre_opération.plus_value_écartée_du_bénéfice_initial sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon autre_opération.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon autre_opération.traitement_ultérieur sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_périmètre.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération hors du périmètre historique.
+  définition hors_périmètre.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à faux
+  définition hors_périmètre.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition hors_périmètre.plus_value_ou_profit_admissible égal à 40 €
+  définition hors_périmètre.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition hors_périmètre.clôture_de_l_exercice égal à |1978-12-31|
+  définition hors_périmètre.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition hors_périmètre.remplois égal à []
+  définition hors_périmètre.date_d_observation égal à |1979-01-01|
+  définition hors_périmètre.exercice_d_expiration_du_délai égal à 1981
+  assertion (selon hors_périmètre.plus_value_écartée_du_bénéfice_initial sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon hors_périmètre.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon hors_périmètre.traitement_ultérieur sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
