@@ -53,13 +53,20 @@ champ d'application PlancherImpositionPluralité672:
           non (d.type_d_imposition sous forme ProportionnelleOuProgressive))
       en retenue.identifiant
 
-  # TODO juridique : le second alinéa vise les dispositions à imposition fixe ; les dispositions d'un autre
-  # type sans imposition proportionnelle n'entrent pas dans la perception globale. Il est appliqué à tout
-  # acte, faute de restriction aux actes civils.
+  # TODO juridique : le second alinéa vise les dispositions à imposition fixe et il est appliqué à tout acte,
+  # faute de restriction aux actes civils. Dans un acte non civil, une disposition d'un autre type n'est pas
+  # affranchie de la pluralité : l'article ne dit pas comment la réunir au total, qui reste alors absent si
+  # elle porte un montant. Dans un acte civil, elle est affranchie et n'entre pas dans le total.
   # CGI, article 672, second alinéa : rien sur les dispositions fixes, sauf l'imposition fixe la plus élevée
   # comme minimum de perception.
   définition perception_globale_cas_mixte égal à
     si nombre de proportionnelles = 0 ou nombre de fixes = 0 alors Absent
+    sinon si non acte_civil
+      et (existe d parmi dispositions_indépendantes tel que
+            (d.type_d_imposition sous forme AutreSansImpositionProportionnelle)
+            # CGI, article 672, second alinéa : montant restant dû, soit supérieur à zéro.
+            et d.montant_exigible > 0 €)
+    alors Absent
     sinon
       soit total égal à
         Argent.somme de (transforme chaque d parmi proportionnelles en d.montant_exigible)
@@ -73,6 +80,8 @@ champ d'application PlancherImpositionPluralité672:
 
 #[test]
 déclaration champ d'application TestPlancherImpositionPluralité672:
+  non_civil_autre_type_sans_montant champ d'application PlancherImpositionPluralité672
+  non_civil_sans_troisième_type champ d'application PlancherImpositionPluralité672
   civil_mixte champ d'application PlancherImpositionPluralité672
   autre_acte_mixte champ d'application PlancherImpositionPluralité672
   plancher_appliqué champ d'application PlancherImpositionPluralité672
@@ -95,11 +104,13 @@ champ d'application TestPlancherImpositionPluralité672:
   assertion civil_mixte.perception_globale_cas_mixte = Présent contenu 500 €
   # LEGIARTI000006305221, date de début de la version : le cas s'applique dès le premier jour.
   définition autre_acte_mixte.date_d_application égal à |1979-07-01|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte non civil : pas d'affranchissement, mais le cas mixte s'applique.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte non civil : pas d'affranchissement, et la disposition d'un autre type reste due : total absent.
   définition autre_acte_mixte.acte_civil égal à faux
   définition autre_acte_mixte.dispositions_indépendantes égal à [PlancherImpositionPluralité672Disposition { -- identifiant: 1 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 300 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 2 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 200 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 3 -- type_d_imposition: ImpositionFixe -- montant_exigible: 125 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 4 -- type_d_imposition: ImpositionFixe -- montant_exigible: 75 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 5 -- type_d_imposition: AutreSansImpositionProportionnelle -- montant_exigible: 900 € }]
   assertion nombre de autre_acte_mixte.dispositions_affranchies_de_pluralité = 0
-  assertion autre_acte_mixte.perception_globale_cas_mixte = Présent contenu 500 €
+  assertion (selon autre_acte_mixte.perception_globale_cas_mixte sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
   # LEGIARTI000006305221, date de début de la version : le cas s'applique dès le premier jour.
   définition plancher_appliqué.date_d_application égal à |1979-07-01|
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 € proportionnels inférieurs au droit fixe le plus élevé : 125 €.
@@ -155,4 +166,16 @@ champ d'application TestPlancherImpositionPluralité672:
   assertion (selon mixte_sans_fixe.perception_globale_cas_mixte sous forme
     -- Présent contenu v : faux
     -- Absent : vrai)
+  # LEGIARTI000006305221, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte non civil sans autre type : 500 € proportionnels.
+  définition non_civil_sans_troisième_type.date_d_application égal à |1979-07-01|
+  définition non_civil_sans_troisième_type.acte_civil égal à faux
+  définition non_civil_sans_troisième_type.dispositions_indépendantes égal à [PlancherImpositionPluralité672Disposition { -- identifiant: 1 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 500 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 3 -- type_d_imposition: ImpositionFixe -- montant_exigible: 125 € }]
+  assertion non_civil_sans_troisième_type.perception_globale_cas_mixte = Présent contenu 500 €
+  # LEGIARTI000006305221, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte non civil dont l'autre disposition ne porte aucun montant.
+  définition non_civil_autre_type_sans_montant.date_d_application égal à |1979-07-01|
+  définition non_civil_autre_type_sans_montant.acte_civil égal à faux
+  définition non_civil_autre_type_sans_montant.dispositions_indépendantes égal à [PlancherImpositionPluralité672Disposition { -- identifiant: 1 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 500 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 3 -- type_d_imposition: ImpositionFixe -- montant_exigible: 125 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 5 -- type_d_imposition: AutreSansImpositionProportionnelle -- montant_exigible: 0 € }]
+  assertion non_civil_autre_type_sans_montant.perception_globale_cas_mixte = Présent contenu 500 €
 ```
