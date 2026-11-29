@@ -1,0 +1,178 @@
+#### Article 743 bis|LEGIARTI000006305329
+
+Pour les immeubles loués pour une durée supérieure à douze ans dans les conditions prévues au 2 de l'article L. 313-7 du code monétaire et financier, l'assiette de la taxe de publicité foncière est réduite du montant de la quote-part de loyers correspondant aux frais financiers versés par le preneur. La quote-part de loyers correspondant aux frais financiers est indiquée distinctement dans le contrat de crédit-bail (1). (1) Ces dispositions s'appliquent aux contrats conclus à compter du 1er janvier 1996.
+
+Interface `AssietteCreditBail743Bis@v1`. Version applicable à compter du 2001-03-31, sans date de fin connue.
+
+L’appelant indique si le contrat relève du 2 de l’article L. 313-7 du code monétaire et financier, fournit sa date de conclusion, la durée de location (en années et mois), l’assiette avant réduction, la quote-part de loyers correspondant aux frais financiers versés par le preneur et indique si elle figure distinctement au contrat. Les sorties donnent la réduction, l’assiette réduite et disent si la mention distincte est requise et constatée. La note (1) limite la règle aux contrats conclus à compter du 1er janvier 1996 ; les conséquences d’une mention manquante, la liquidation de la taxe et la qualification du contrat ne sont pas traduites.
+
+```catala
+déclaration structure AssietteCreditBail743BisMention:
+  donnée requise contenu booléen
+  donnée constatée contenu booléen
+
+déclaration champ d'application AssietteCreditBail743Bis:
+  entrée date_d_application contenu date
+  entrée contrat_relevant_de_l313_7_2 contenu booléen
+  entrée date_de_conclusion contenu date
+  entrée durée_de_location contenu durée
+  entrée assiette_avant_réduction contenu argent
+  entrée quote_part_de_loyers_pour_frais_financiers_versés_par_le_preneur contenu argent
+  entrée indication_distincte_dans_le_contrat contenu booléen
+  interne réduction_applicable contenu booléen
+  résultat réduction_d_assiette contenu argent
+  résultat assiette_après_réduction contenu argent
+  résultat mention_distincte_requise_et_constatée contenu AssietteCreditBail743BisMention
+
+champ d'application AssietteCreditBail743Bis:
+  # LEGIARTI000006305329, début de validité de la version.
+  assertion date_d_application >= |2001-03-31|
+  # Cohérence des entrées, CGI, article 743 bis : montants non négatifs.
+  assertion assiette_avant_réduction >= 0 €
+    et quote_part_de_loyers_pour_frais_financiers_versés_par_le_preneur >= 0 €
+
+  # CGI, article 743 bis, première phrase et note (1) : location de plus de douze ans, contrat conclu à
+  # compter du 1er janvier 1996.
+  définition réduction_applicable égal à
+    contrat_relevant_de_l313_7_2
+    # CGI, article 743 bis : « supérieure à douze ans ».
+    et durée_de_location > 12 an
+    # CGI, article 743 bis, note (1) : contrats conclus à compter du 1er janvier 1996.
+    et date_de_conclusion >= |1996-01-01|
+
+  # TODO juridique : la réduction est restituée même sans mention distincte, dont l'article ne dit pas la
+  # sanction ; elle est limitée à l'assiette, qui ne peut devenir négative.
+  # CGI, article 743 bis : assiette réduite de la quote-part des frais financiers.
+  définition réduction_d_assiette égal à
+    si réduction_applicable
+    alors Argent.min de quote_part_de_loyers_pour_frais_financiers_versés_par_le_preneur,
+      assiette_avant_réduction
+    # CGI, article 743 bis : hors du champ, réduction nulle.
+    sinon 0 €
+
+  définition assiette_après_réduction égal à assiette_avant_réduction - réduction_d_assiette
+
+  # CGI, article 743 bis, seconde phrase : quote-part indiquée distinctement dans le contrat.
+  définition mention_distincte_requise_et_constatée égal à
+    AssietteCreditBail743BisMention {
+      -- requise: réduction_applicable
+      -- constatée: indication_distincte_dans_le_contrat
+    }
+
+#[test]
+déclaration champ d'application TestAssietteCreditBail743Bis:
+  réduit champ d'application AssietteCreditBail743Bis
+  douze_ans champ d'application AssietteCreditBail743Bis
+  douze_ans_et_un_mois champ d'application AssietteCreditBail743Bis
+  premier_janvier_1996 champ d'application AssietteCreditBail743Bis
+  contrat_antérieur champ d'application AssietteCreditBail743Bis
+  sans_mention champ d'application AssietteCreditBail743Bis
+  quote_part_supérieure champ d'application AssietteCreditBail743Bis
+  autre_contrat champ d'application AssietteCreditBail743Bis
+
+champ d'application TestAssietteCreditBail743Bis:
+  # LEGIARTI000006305329, date de début de la version : le cas s'applique dès le premier jour.
+  définition réduit.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quinze ans : assiette de 100 000 € réduite de 12 000 €.
+  définition réduit.contrat_relevant_de_l313_7_2 égal à vrai
+  définition réduit.date_de_conclusion égal à |2001-04-01|
+  définition réduit.durée_de_location égal à 15 an
+  définition réduit.assiette_avant_réduction égal à 100 000 €
+  définition réduit.quote_part_de_loyers_pour_frais_financiers_versés_par_le_preneur égal à 12 000 €
+  définition réduit.indication_distincte_dans_le_contrat égal à vrai
+  assertion réduit.réduction_d_assiette = 12 000 €
+  assertion réduit.assiette_après_réduction = 88 000 €
+  assertion réduit.mention_distincte_requise_et_constatée.requise
+  assertion réduit.mention_distincte_requise_et_constatée.constatée
+  # LEGIARTI000006305329, date de début de la version : le cas s'applique dès le premier jour.
+  définition douze_ans.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; douze ans exactement : pas plus de douze ans.
+  définition douze_ans.contrat_relevant_de_l313_7_2 égal à vrai
+  définition douze_ans.date_de_conclusion égal à |2001-04-01|
+  définition douze_ans.durée_de_location égal à 12 an
+  définition douze_ans.assiette_avant_réduction égal à 100 000 €
+  définition douze_ans.quote_part_de_loyers_pour_frais_financiers_versés_par_le_preneur égal à 12 000 €
+  définition douze_ans.indication_distincte_dans_le_contrat égal à vrai
+  assertion douze_ans.réduction_d_assiette = 0 €
+  assertion douze_ans.assiette_après_réduction = 100 000 €
+  assertion non douze_ans.mention_distincte_requise_et_constatée.requise
+  assertion douze_ans.mention_distincte_requise_et_constatée.constatée
+  # LEGIARTI000006305329, date de début de la version : le cas s'applique dès le premier jour.
+  définition douze_ans_et_un_mois.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; douze ans et un mois.
+  définition douze_ans_et_un_mois.contrat_relevant_de_l313_7_2 égal à vrai
+  définition douze_ans_et_un_mois.date_de_conclusion égal à |2001-04-01|
+  définition douze_ans_et_un_mois.durée_de_location égal à 12 an + 1 mois
+  définition douze_ans_et_un_mois.assiette_avant_réduction égal à 100 000 €
+  définition douze_ans_et_un_mois.quote_part_de_loyers_pour_frais_financiers_versés_par_le_preneur égal à 12 000 €
+  définition douze_ans_et_un_mois.indication_distincte_dans_le_contrat égal à vrai
+  assertion douze_ans_et_un_mois.réduction_d_assiette = 12 000 €
+  assertion douze_ans_et_un_mois.assiette_après_réduction = 88 000 €
+  assertion douze_ans_et_un_mois.mention_distincte_requise_et_constatée.requise
+  assertion douze_ans_et_un_mois.mention_distincte_requise_et_constatée.constatée
+  # LEGIARTI000006305329, date de début de la version : le cas s'applique dès le premier jour.
+  définition premier_janvier_1996.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat conclu le 1er janvier 1996.
+  définition premier_janvier_1996.contrat_relevant_de_l313_7_2 égal à vrai
+  définition premier_janvier_1996.date_de_conclusion égal à |1996-01-01|
+  définition premier_janvier_1996.durée_de_location égal à 15 an
+  définition premier_janvier_1996.assiette_avant_réduction égal à 100 000 €
+  définition premier_janvier_1996.quote_part_de_loyers_pour_frais_financiers_versés_par_le_preneur égal à 12 000 €
+  définition premier_janvier_1996.indication_distincte_dans_le_contrat égal à vrai
+  assertion premier_janvier_1996.réduction_d_assiette = 12 000 €
+  assertion premier_janvier_1996.assiette_après_réduction = 88 000 €
+  assertion premier_janvier_1996.mention_distincte_requise_et_constatée.requise
+  assertion premier_janvier_1996.mention_distincte_requise_et_constatée.constatée
+  # LEGIARTI000006305329, date de début de la version : le cas s'applique dès le premier jour.
+  définition contrat_antérieur.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat conclu le 31 décembre 1995.
+  définition contrat_antérieur.contrat_relevant_de_l313_7_2 égal à vrai
+  définition contrat_antérieur.date_de_conclusion égal à |1995-12-31|
+  définition contrat_antérieur.durée_de_location égal à 15 an
+  définition contrat_antérieur.assiette_avant_réduction égal à 100 000 €
+  définition contrat_antérieur.quote_part_de_loyers_pour_frais_financiers_versés_par_le_preneur égal à 12 000 €
+  définition contrat_antérieur.indication_distincte_dans_le_contrat égal à vrai
+  assertion contrat_antérieur.réduction_d_assiette = 0 €
+  assertion contrat_antérieur.assiette_après_réduction = 100 000 €
+  assertion non contrat_antérieur.mention_distincte_requise_et_constatée.requise
+  assertion contrat_antérieur.mention_distincte_requise_et_constatée.constatée
+  # LEGIARTI000006305329, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_mention.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quote-part non indiquée distinctement : réduction restituée, mention manquante signalée.
+  définition sans_mention.contrat_relevant_de_l313_7_2 égal à vrai
+  définition sans_mention.date_de_conclusion égal à |2001-04-01|
+  définition sans_mention.durée_de_location égal à 15 an
+  définition sans_mention.assiette_avant_réduction égal à 100 000 €
+  définition sans_mention.quote_part_de_loyers_pour_frais_financiers_versés_par_le_preneur égal à 12 000 €
+  définition sans_mention.indication_distincte_dans_le_contrat égal à faux
+  assertion sans_mention.réduction_d_assiette = 12 000 €
+  assertion sans_mention.assiette_après_réduction = 88 000 €
+  assertion sans_mention.mention_distincte_requise_et_constatée.requise
+  assertion non sans_mention.mention_distincte_requise_et_constatée.constatée
+  # LEGIARTI000006305329, date de début de la version : le cas s'applique dès le premier jour.
+  définition quote_part_supérieure.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quote-part supérieure à l'assiette : réduction limitée à l'assiette.
+  définition quote_part_supérieure.contrat_relevant_de_l313_7_2 égal à vrai
+  définition quote_part_supérieure.date_de_conclusion égal à |2001-04-01|
+  définition quote_part_supérieure.durée_de_location égal à 15 an
+  définition quote_part_supérieure.assiette_avant_réduction égal à 100 000 €
+  définition quote_part_supérieure.quote_part_de_loyers_pour_frais_financiers_versés_par_le_preneur égal à 150 000 €
+  définition quote_part_supérieure.indication_distincte_dans_le_contrat égal à vrai
+  assertion quote_part_supérieure.réduction_d_assiette = 100 000 €
+  assertion quote_part_supérieure.assiette_après_réduction = 0 €
+  assertion quote_part_supérieure.mention_distincte_requise_et_constatée.requise
+  assertion quote_part_supérieure.mention_distincte_requise_et_constatée.constatée
+  # LEGIARTI000006305329, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_contrat.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat hors du renvoi.
+  définition autre_contrat.contrat_relevant_de_l313_7_2 égal à faux
+  définition autre_contrat.date_de_conclusion égal à |2001-04-01|
+  définition autre_contrat.durée_de_location égal à 15 an
+  définition autre_contrat.assiette_avant_réduction égal à 100 000 €
+  définition autre_contrat.quote_part_de_loyers_pour_frais_financiers_versés_par_le_preneur égal à 12 000 €
+  définition autre_contrat.indication_distincte_dans_le_contrat égal à vrai
+  assertion autre_contrat.réduction_d_assiette = 0 €
+  assertion autre_contrat.assiette_après_réduction = 100 000 €
+  assertion non autre_contrat.mention_distincte_requise_et_constatée.requise
+  assertion autre_contrat.mention_distincte_requise_et_constatée.constatée
+```

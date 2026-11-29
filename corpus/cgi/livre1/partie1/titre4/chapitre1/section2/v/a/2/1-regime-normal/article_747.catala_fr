@@ -1,0 +1,185 @@
+#### Article 747|LEGIARTI000006305334
+
+Le droit d'enregistrement ou la taxe de publicité foncière prévus à l'article 746 sont liquidés sur le montant de l'actif net partagé. Lorsque le partage comporte une soulte ou une plus-value, l'impôt sur ce qui en est l'objet est perçu aux taux prévus pour les ventes, au prorata, le cas échéant, de la valeur respective des différents biens compris dans le lot grevé de la soulte ou de la plus-value.
+
+Interface `ActifNetPartage747@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant indique si le partage est visé par l’article 746, fournit l’actif net partagé et les lots grevés d’une soulte ou d’une plus-value, avec la valeur de leurs biens. Les sorties donnent l’assiette du partage et, bien par bien, la fraction soumise aux taux des ventes ; la somme des fractions d’un lot est égale à son montant grevant. Les taux, l’articulation entre les assiettes et la liquidation ne sont pas traduits.
+
+```catala
+déclaration structure ActifNetPartage747Bien:
+  donnée identifiant contenu entier
+  donnée valeur contenu argent
+
+déclaration structure ActifNetPartage747Lot:
+  donnée identifiant contenu entier
+  donnée montant_de_soulte_ou_de_plus_value contenu argent
+  donnée biens contenu liste de ActifNetPartage747Bien
+
+déclaration structure ActifNetPartage747Fraction:
+  donnée identifiant_du_lot contenu entier
+  donnée identifiant_du_bien contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application ActifNetPartage747:
+  entrée date_d_application contenu date
+  entrée partage_visé_par_746 contenu booléen
+  entrée actif_net_partagé contenu argent
+  entrée lots_grevés contenu liste de ActifNetPartage747Lot
+  interne total_des_valeurs contenu argent
+    dépend de lot contenu ActifNetPartage747Lot
+  interne part_arrondie_par_défaut contenu argent
+    dépend de lot contenu ActifNetPartage747Lot,
+    valeur contenu argent
+  interne fractions_du_lot contenu liste de ActifNetPartage747Fraction
+    dépend de lot contenu ActifNetPartage747Lot
+  résultat assiette_du_partage_selon_747 contenu optionnel de argent
+  résultat fractions_soumises_aux_taux_de_vente contenu liste de ActifNetPartage747Fraction
+
+champ d'application ActifNetPartage747:
+  # LEGIARTI000006305334, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 747 : identifiants uniques.
+  assertion pour tout a parmi lots_grevés on a
+    (nombre de (liste de b parmi lots_grevés tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 747 : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 747 : montants non négatifs, au moins un bien par lot et, entre
+  # plusieurs biens, une valeur totale non nulle pour répartir au prorata.
+  assertion actif_net_partagé >= 0 €
+  assertion pour tout lot parmi lots_grevés on a
+    # Cohérence des entrées, CGI, article 747 : montants au moins égaux à zéro.
+    lot.montant_de_soulte_ou_de_plus_value >= 0 €
+    et (pour tout bien parmi lot.biens on a bien.valeur >= 0 €)
+    # Cohérence des entrées, CGI, article 747 : au moins un bien.
+    et nombre de lot.biens > 0
+    # Cohérence des entrées, CGI, article 747 : un seul bien, ou une valeur totale supérieure à zéro.
+    et (nombre de lot.biens = 1 ou (total_des_valeurs de lot) > 0 €)
+    et (pour tout a parmi lot.biens on a
+      (nombre de (liste de b parmi lot.biens tel que b.identifiant = a.identifiant))
+      # Cohérence des entrées, CGI, article 747 : sans doublon.
+      = 1)
+
+  définition total_des_valeurs de lot égal à
+    Argent.somme de (transforme chaque bien parmi lot.biens en bien.valeur)
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; chaque part est arrondie au centime inférieur et le
+  # dernier bien de la liste reçoit le reliquat, pour que les fractions redonnent le montant grevant le lot.
+  # CGI, article 747, seconde phrase : prorata de la valeur des biens du lot.
+  définition part_arrondie_par_défaut de lot, valeur égal à
+    # CGI, article 747 : prorata calculé en centimes (facteur 100).
+    (Argent.arrondi_par_défaut de
+      ((lot.montant_de_soulte_ou_de_plus_value * 100,0) * (valeur / (total_des_valeurs de lot))))
+    # CGI, article 747 : retour en euros (facteur 0,01).
+    * 0,01
+
+  définition fractions_du_lot de lot égal à
+    # CGI, article 747 : repère du dernier bien de la liste, initialisé hors des identifiants lus.
+    soit dernier égal à combine tout bien parmi lot.biens dans précédent initialement 0 avec bien.identifiant
+    dans
+    transforme chaque bien parmi lot.biens en
+      ActifNetPartage747Fraction {
+        -- identifiant_du_lot: lot.identifiant
+        -- identifiant_du_bien: bien.identifiant
+        -- montant:
+          si bien.identifiant = dernier
+          alors lot.montant_de_soulte_ou_de_plus_value
+            - (Argent.somme de (transforme chaque autre parmi
+                (liste de candidat parmi lot.biens tel que candidat.identifiant != dernier)
+                en (part_arrondie_par_défaut de lot, autre.valeur)))
+          sinon part_arrondie_par_défaut de lot, bien.valeur
+      }
+
+  # CGI, article 747, première phrase : liquidation sur l'actif net partagé.
+  définition assiette_du_partage_selon_747 égal à
+    si partage_visé_par_746 alors Présent contenu actif_net_partagé sinon Absent
+
+  # CGI, article 747, seconde phrase : la soulte ou plus-value est taxée aux taux des ventes, répartie entre les
+  # biens du lot.
+  définition fractions_soumises_aux_taux_de_vente égal à
+    si non partage_visé_par_746 alors []
+    sinon
+      combine tout lot parmi lots_grevés dans cumul initialement []
+      avec cumul ++ (fractions_du_lot de lot)
+
+#[test]
+déclaration champ d'application TestActifNetPartage747:
+  sans_soulte champ d'application ActifNetPartage747
+  prorata champ d'application ActifNetPartage747
+  reliquat champ d'application ActifNetPartage747
+  un_seul_bien champ d'application ActifNetPartage747
+  deux_lots champ d'application ActifNetPartage747
+  soulte_nulle champ d'application ActifNetPartage747
+  autre_acte champ d'application ActifNetPartage747
+
+champ d'application TestActifNetPartage747:
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_soulte.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; partage sans soulte.
+  définition sans_soulte.partage_visé_par_746 égal à vrai
+  définition sans_soulte.actif_net_partagé égal à 300 000 €
+  définition sans_soulte.lots_grevés égal à []
+  assertion sans_soulte.assiette_du_partage_selon_747 = Présent contenu 300 000 €
+  assertion nombre de sans_soulte.fractions_soumises_aux_taux_de_vente = 0
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition prorata.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soulte de 10 000 € sur des biens de 30 000 € et 70 000 € : 3 000 € et 7 000 €.
+  définition prorata.partage_visé_par_746 égal à vrai
+  définition prorata.actif_net_partagé égal à 300 000 €
+  définition prorata.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 10 000 € -- biens: [ActifNetPartage747Bien { -- identifiant: 11 -- valeur: 30 000 € }; ActifNetPartage747Bien { -- identifiant: 12 -- valeur: 70 000 € }] }]
+  assertion prorata.assiette_du_partage_selon_747 = Présent contenu 300 000 €
+  assertion nombre de prorata.fractions_soumises_aux_taux_de_vente = 2
+  assertion existe f parmi prorata.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 11 et f.montant = 3 000 €
+  assertion existe f parmi prorata.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 12 et f.montant = 7 000 €
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition reliquat.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 € répartis sur trois biens égaux : 33,33 €, 33,33 € puis le reliquat de 33,34 €.
+  définition reliquat.partage_visé_par_746 égal à vrai
+  définition reliquat.actif_net_partagé égal à 300 000 €
+  définition reliquat.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 100 € -- biens: [ActifNetPartage747Bien { -- identifiant: 11 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 12 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 13 -- valeur: 1 € }] }]
+  assertion reliquat.assiette_du_partage_selon_747 = Présent contenu 300 000 €
+  assertion nombre de reliquat.fractions_soumises_aux_taux_de_vente = 3
+  assertion existe f parmi reliquat.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 11 et f.montant = 33,33 €
+  assertion existe f parmi reliquat.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 12 et f.montant = 33,33 €
+  assertion existe f parmi reliquat.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 13 et f.montant = 33,34 €
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition un_seul_bien.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un seul bien : toute la soulte, même de valeur nulle.
+  définition un_seul_bien.partage_visé_par_746 égal à vrai
+  définition un_seul_bien.actif_net_partagé égal à 300 000 €
+  définition un_seul_bien.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 5 000 € -- biens: [ActifNetPartage747Bien { -- identifiant: 11 -- valeur: 0 € }] }]
+  assertion un_seul_bien.assiette_du_partage_selon_747 = Présent contenu 300 000 €
+  assertion nombre de un_seul_bien.fractions_soumises_aux_taux_de_vente = 1
+  assertion existe f parmi un_seul_bien.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 11 et f.montant = 5 000 €
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_lots.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux lots grevés répartis séparément.
+  définition deux_lots.partage_visé_par_746 égal à vrai
+  définition deux_lots.actif_net_partagé égal à 300 000 €
+  définition deux_lots.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 10 000 € -- biens: [ActifNetPartage747Bien { -- identifiant: 11 -- valeur: 30 000 € }; ActifNetPartage747Bien { -- identifiant: 12 -- valeur: 70 000 € }] }; ActifNetPartage747Lot { -- identifiant: 2 -- montant_de_soulte_ou_de_plus_value: 2 000 € -- biens: [ActifNetPartage747Bien { -- identifiant: 21 -- valeur: 4 000 € }] }]
+  assertion deux_lots.assiette_du_partage_selon_747 = Présent contenu 300 000 €
+  assertion nombre de deux_lots.fractions_soumises_aux_taux_de_vente = 3
+  assertion existe f parmi deux_lots.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 11 et f.montant = 3 000 €
+  assertion existe f parmi deux_lots.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 12 et f.montant = 7 000 €
+  assertion existe f parmi deux_lots.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 2 et f.identifiant_du_bien = 21 et f.montant = 2 000 €
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition soulte_nulle.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lot sans montant grevant.
+  définition soulte_nulle.partage_visé_par_746 égal à vrai
+  définition soulte_nulle.actif_net_partagé égal à 300 000 €
+  définition soulte_nulle.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 0 € -- biens: [ActifNetPartage747Bien { -- identifiant: 11 -- valeur: 30 000 € }; ActifNetPartage747Bien { -- identifiant: 12 -- valeur: 70 000 € }] }]
+  assertion soulte_nulle.assiette_du_partage_selon_747 = Présent contenu 300 000 €
+  assertion nombre de soulte_nulle.fractions_soumises_aux_taux_de_vente = 2
+  assertion existe f parmi soulte_nulle.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 11 et f.montant = 0 €
+  assertion existe f parmi soulte_nulle.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 12 et f.montant = 0 €
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_acte.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte non visé.
+  définition autre_acte.partage_visé_par_746 égal à faux
+  définition autre_acte.actif_net_partagé égal à 300 000 €
+  définition autre_acte.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 10 000 € -- biens: [ActifNetPartage747Bien { -- identifiant: 11 -- valeur: 30 000 € }] }]
+  assertion (selon autre_acte.assiette_du_partage_selon_747 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de autre_acte.fractions_soumises_aux_taux_de_vente = 0
+```

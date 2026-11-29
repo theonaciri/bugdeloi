@@ -1,0 +1,158 @@
+#### Article 744|LEGIARTI000006305331
+
+I. - Les baux à vie ou à durée illimitée sont soumis aux mêmes impositions que les mutations de propriété des biens auxquels ils se rapportent. II. - Pour les baux dont la durée est illimitée, la valeur servant d'assiette à l'impôt est déterminée par un capital formé de vingt fois la rente ou le prix annuel, et les charges aussi annuelles, en y ajoutant également les autres charges en capital, et les deniers d'entrée, s'il en est stipulé. Pour les baux à vie, sans distinction de ceux faits sur une ou plusieurs têtes, cette valeur est déterminée par un capital formé de dix fois le prix et les charges annuels, en y ajoutant de même le montant des deniers d'entrée et des autres charges, s'il s'en trouve d'exprimés. Si le prix en est stipulé payable en nature ou sur la base du cours de certains produits, le droit est liquidé d'après la valeur des produits au jour du contrat.
+
+Interface `AssietteBauxVieOuIllimites744@v1`. Version applicable à compter du 1999-03-31, sans date de fin connue.
+
+L’appelant qualifie la durée du bail et fournit le prix ou la rente annuels, les charges annuelles, les autres charges en capital et les deniers d’entrée exprimés, indique si le prix est payable en nature ou sur la base du cours de produits et, dans ce cas, la valeur annuelle des produits au jour du contrat. Les sorties disent si les impositions des mutations de propriété s’appliquent et donnent la valeur d’assiette ; elle est absente hors du champ ou si la valeur requise manque. La liquidation des impositions n’est pas traduite.
+
+```catala
+déclaration énumération AssietteBauxVieOuIllimites744Durée:
+  -- BailÀVie
+  -- BailIllimité
+  -- AutreBail
+
+déclaration champ d'application AssietteBauxVieOuIllimites744:
+  entrée date_d_application contenu date
+  entrée durée_du_bail contenu AssietteBauxVieOuIllimites744Durée
+  entrée prix_ou_rente_annuelle contenu argent
+  entrée charges_annuelles contenu argent
+  entrée autres_charges_en_capital contenu optionnel de argent
+  entrée deniers_d_entrée_exprimés contenu optionnel de argent
+  entrée prix_indexé_ou_payé_en_produits contenu booléen
+  entrée appréciation_valeur_des_produits_au_jour_du_contrat contenu optionnel de argent
+  interne prix_retenu contenu optionnel de argent
+  interne montant_ou_zéro contenu argent
+    dépend de montant contenu optionnel de argent
+  résultat impositions_des_mutations_de_propriété_applicables contenu booléen
+  résultat valeur_d_assiette contenu optionnel de argent
+
+champ d'application AssietteBauxVieOuIllimites744:
+  # LEGIARTI000006305331, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+  # Cohérence des entrées, CGI, article 744 : prix et charges non négatifs.
+  assertion prix_ou_rente_annuelle >= 0 € et charges_annuelles >= 0 €
+
+  définition montant_ou_zéro de montant égal à
+    selon montant sous forme
+    -- Présent contenu valeur : valeur
+    # CGI, article 744, II : « s'il en est stipulé », sinon rien à ajouter.
+    -- Absent : 0 €
+
+  # TODO juridique : pour un prix en nature ou indexé, la valeur annuelle des produits au jour du contrat
+  # remplace le prix annuel stipulé.
+  # CGI, article 744, II, dernière phrase : liquidation d'après la valeur des produits au jour du contrat.
+  définition prix_retenu égal à
+    si prix_indexé_ou_payé_en_produits alors appréciation_valeur_des_produits_au_jour_du_contrat
+    sinon Présent contenu prix_ou_rente_annuelle
+
+  # CGI, article 744, I : mêmes impositions que les mutations de propriété.
+  définition impositions_des_mutations_de_propriété_applicables égal à
+    selon durée_du_bail sous forme
+    -- BailÀVie : vrai
+    -- BailIllimité : vrai
+    -- AutreBail : faux
+
+  # CGI, article 744, II : vingt fois la rente et les charges annuelles pour un bail illimité, dix fois pour un
+  # bail à vie, plus les autres charges en capital et les deniers d'entrée.
+  définition valeur_d_assiette égal à
+    selon prix_retenu sous forme
+    -- Présent contenu prix :
+      (soit capital égal à
+         (montant_ou_zéro de autres_charges_en_capital) + (montant_ou_zéro de deniers_d_entrée_exprimés)
+       dans
+       selon durée_du_bail sous forme
+       # CGI, article 744, II : vingt fois.
+       -- BailIllimité : Présent contenu ((prix + charges_annuelles) * 20,0 + capital)
+       # CGI, article 744, II : dix fois.
+       -- BailÀVie : Présent contenu ((prix + charges_annuelles) * 10,0 + capital)
+       -- AutreBail : Absent)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestAssietteBauxVieOuIllimites744:
+  illimité champ d'application AssietteBauxVieOuIllimites744
+  à_vie champ d'application AssietteBauxVieOuIllimites744
+  sans_capital champ d'application AssietteBauxVieOuIllimites744
+  en_nature champ d'application AssietteBauxVieOuIllimites744
+  en_nature_sans_valeur champ d'application AssietteBauxVieOuIllimites744
+  autre_bail champ d'application AssietteBauxVieOuIllimites744
+
+champ d'application TestAssietteBauxVieOuIllimites744:
+  # LEGIARTI000006305331, date de début de la version : le cas s'applique dès le premier jour.
+  définition illimité.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bail illimité : 20 × 1 200 € + 800 € = 24 800 €.
+  définition illimité.durée_du_bail égal à BailIllimité
+  définition illimité.prix_ou_rente_annuelle égal à 1 000 €
+  définition illimité.charges_annuelles égal à 200 €
+  définition illimité.autres_charges_en_capital égal à Présent contenu 500 €
+  définition illimité.deniers_d_entrée_exprimés égal à Présent contenu 300 €
+  définition illimité.prix_indexé_ou_payé_en_produits égal à faux
+  définition illimité.appréciation_valeur_des_produits_au_jour_du_contrat égal à Absent
+  assertion illimité.impositions_des_mutations_de_propriété_applicables
+  assertion illimité.valeur_d_assiette = Présent contenu 24 800 €
+  # LEGIARTI000006305331, date de début de la version : le cas s'applique dès le premier jour.
+  définition à_vie.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bail à vie : 10 × 1 200 € + 800 € = 12 800 €.
+  définition à_vie.durée_du_bail égal à BailÀVie
+  définition à_vie.prix_ou_rente_annuelle égal à 1 000 €
+  définition à_vie.charges_annuelles égal à 200 €
+  définition à_vie.autres_charges_en_capital égal à Présent contenu 500 €
+  définition à_vie.deniers_d_entrée_exprimés égal à Présent contenu 300 €
+  définition à_vie.prix_indexé_ou_payé_en_produits égal à faux
+  définition à_vie.appréciation_valeur_des_produits_au_jour_du_contrat égal à Absent
+  assertion à_vie.impositions_des_mutations_de_propriété_applicables
+  assertion à_vie.valeur_d_assiette = Présent contenu 12 800 €
+  # LEGIARTI000006305331, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_capital.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune charge en capital ni denier d'entrée.
+  définition sans_capital.durée_du_bail égal à BailÀVie
+  définition sans_capital.prix_ou_rente_annuelle égal à 1 000 €
+  définition sans_capital.charges_annuelles égal à 200 €
+  définition sans_capital.autres_charges_en_capital égal à Absent
+  définition sans_capital.deniers_d_entrée_exprimés égal à Absent
+  définition sans_capital.prix_indexé_ou_payé_en_produits égal à faux
+  définition sans_capital.appréciation_valeur_des_produits_au_jour_du_contrat égal à Absent
+  assertion sans_capital.impositions_des_mutations_de_propriété_applicables
+  assertion sans_capital.valeur_d_assiette = Présent contenu 12 000 €
+  # LEGIARTI000006305331, date de début de la version : le cas s'applique dès le premier jour.
+  définition en_nature.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix en produits valant 1 500 € au jour du contrat : 10 × 1 700 € + 800 €.
+  définition en_nature.durée_du_bail égal à BailÀVie
+  définition en_nature.prix_ou_rente_annuelle égal à 1 000 €
+  définition en_nature.charges_annuelles égal à 200 €
+  définition en_nature.autres_charges_en_capital égal à Présent contenu 500 €
+  définition en_nature.deniers_d_entrée_exprimés égal à Présent contenu 300 €
+  définition en_nature.prix_indexé_ou_payé_en_produits égal à vrai
+  définition en_nature.appréciation_valeur_des_produits_au_jour_du_contrat égal à Présent contenu 1 500 €
+  assertion en_nature.impositions_des_mutations_de_propriété_applicables
+  assertion en_nature.valeur_d_assiette = Présent contenu 17 800 €
+  # LEGIARTI000006305331, date de début de la version : le cas s'applique dès le premier jour.
+  définition en_nature_sans_valeur.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; valeur des produits non fournie.
+  définition en_nature_sans_valeur.durée_du_bail égal à BailIllimité
+  définition en_nature_sans_valeur.prix_ou_rente_annuelle égal à 1 000 €
+  définition en_nature_sans_valeur.charges_annuelles égal à 200 €
+  définition en_nature_sans_valeur.autres_charges_en_capital égal à Présent contenu 500 €
+  définition en_nature_sans_valeur.deniers_d_entrée_exprimés égal à Présent contenu 300 €
+  définition en_nature_sans_valeur.prix_indexé_ou_payé_en_produits égal à vrai
+  définition en_nature_sans_valeur.appréciation_valeur_des_produits_au_jour_du_contrat égal à Absent
+  assertion en_nature_sans_valeur.impositions_des_mutations_de_propriété_applicables
+  assertion (selon en_nature_sans_valeur.valeur_d_assiette sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305331, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_bail.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bail à durée déterminée.
+  définition autre_bail.durée_du_bail égal à AutreBail
+  définition autre_bail.prix_ou_rente_annuelle égal à 1 000 €
+  définition autre_bail.charges_annuelles égal à 200 €
+  définition autre_bail.autres_charges_en_capital égal à Présent contenu 500 €
+  définition autre_bail.deniers_d_entrée_exprimés égal à Présent contenu 300 €
+  définition autre_bail.prix_indexé_ou_payé_en_produits égal à faux
+  définition autre_bail.appréciation_valeur_des_produits_au_jour_du_contrat égal à Absent
+  assertion non autre_bail.impositions_des_mutations_de_propriété_applicables
+  assertion (selon autre_bail.valeur_d_assiette sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

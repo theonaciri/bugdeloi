@@ -1,0 +1,170 @@
+#### Article 754|LEGIARTI000006305357
+
+Les sommes, titres ou objets trouvés dans un coffre-fort loué conjointement à plusieurs personnes sont réputés, à défaut de preuve contraire et seulement pour la perception des droits, être la propriété conjointe de ces personnes et dépendre pour une part virile de la succession. Cette disposition est applicable aux plis cachetés et cassettes fermées, remis en dépôt aux banquiers, changeurs, escompteurs et à toute personne recevant habituellement des plis de même nature.
+
+Interface `QuotePartCoffreEtDepots754@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant qualifie le dépôt (coffre-fort loué conjointement, pli cacheté ou cassette fermée remis à un dépositaire visé, autre), désigne ses titulaires et le titulaire décédé, et fournit le contenu (entrée `contenu_du_dépôt`, le mot « contenu » de la fiche étant réservé par Catala) avec l’appréciation de la preuve contraire. La sortie donne, élément par élément, le régime de preuve et la part virile présumée, pour la seule perception des droits. L’appréciation de la preuve et les parts réelles ne sont pas traduites.
+
+```catala
+déclaration énumération QuotePartCoffreEtDepots754Dépôt:
+  -- CoffreFortLouéConjointement
+  -- PliOuCassetteChezUnDépositaireVisé
+  -- AutreDépôt754
+
+déclaration énumération QuotePartCoffreEtDepots754Preuve:
+  -- PreuveAbsente
+  -- PreuveContraireAdmise
+  -- PreuveContraireContestée
+
+déclaration énumération QuotePartCoffreEtDepots754Régime:
+  -- Présomption
+  -- PreuveAdmiseRégime
+  -- ÀÉclaircir
+  -- HorsChamp
+
+déclaration structure QuotePartCoffreEtDepots754Élément:
+  donnée identifiant contenu entier
+  donnée montant contenu argent
+  donnée appréciation_preuve_contraire contenu QuotePartCoffreEtDepots754Preuve
+
+déclaration structure QuotePartCoffreEtDepots754Résultat:
+  donnée identifiant contenu entier
+  donnée régime_de_preuve contenu QuotePartCoffreEtDepots754Régime
+  donnée part_virile_présumée contenu optionnel de argent
+
+déclaration champ d'application QuotePartCoffreEtDepots754:
+  entrée date_d_application contenu date
+  entrée dépôt contenu QuotePartCoffreEtDepots754Dépôt
+  entrée titulaires_du_dépôt contenu liste de entier
+  entrée titulaire_décédé contenu entier
+  entrée contenu_du_dépôt contenu liste de QuotePartCoffreEtDepots754Élément
+  interne dépôt_visé contenu booléen
+  résultat résultats_par_élément contenu liste de QuotePartCoffreEtDepots754Résultat
+
+champ d'application QuotePartCoffreEtDepots754:
+  # LEGIARTI000006305357, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 754 : identifiants uniques.
+  assertion pour tout a parmi contenu_du_dépôt on a
+    (nombre de (liste de b parmi contenu_du_dépôt tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 754 : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 754 : montants non négatifs, titulaires distincts et défunt parmi eux.
+  assertion pour tout e parmi contenu_du_dépôt on a e.montant >= 0 €
+  assertion pour tout a parmi titulaires_du_dépôt on a
+    (nombre de (liste de b parmi titulaires_du_dépôt tel que b = a))
+    # Cohérence des entrées, CGI, article 754 : sans doublon.
+    = 1
+  assertion existe a parmi titulaires_du_dépôt tel que a = titulaire_décédé
+
+  # CGI, article 754 : coffre-fort loué conjointement à plusieurs personnes, ou plis et cassettes déposés.
+  # TODO juridique : la condition de plusieurs titulaires est aussi exigée pour les plis et cassettes.
+  définition dépôt_visé égal à
+    # CGI, article 754 : « plusieurs personnes », soit au moins 2.
+    nombre de titulaires_du_dépôt >= 2
+    et (selon dépôt sous forme
+        -- CoffreFortLouéConjointement : vrai
+        -- PliOuCassetteChezUnDépositaireVisé : vrai
+        -- AutreDépôt754 : faux)
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit chaque part au centime.
+  # CGI, article 754 : à défaut de preuve contraire, propriété conjointe et part virile dans la succession.
+  définition résultats_par_élément égal à
+    transforme chaque élément parmi contenu_du_dépôt en
+      soit régime égal à
+        si non dépôt_visé alors HorsChamp
+        sinon
+          selon élément.appréciation_preuve_contraire sous forme
+          -- PreuveAbsente : Présomption
+          -- PreuveContraireAdmise : PreuveAdmiseRégime
+          -- PreuveContraireContestée : ÀÉclaircir
+      dans
+      QuotePartCoffreEtDepots754Résultat {
+        -- identifiant: élément.identifiant
+        -- régime_de_preuve: régime
+        -- part_virile_présumée:
+          selon régime sous forme
+          -- Présomption : Présent contenu (élément.montant / (décimal de (nombre de titulaires_du_dépôt)))
+          -- PreuveAdmiseRégime : Absent
+          -- ÀÉclaircir : Absent
+          -- HorsChamp : Absent
+      }
+
+#[test]
+déclaration champ d'application TestQuotePartCoffreEtDepots754:
+  coffre champ d'application QuotePartCoffreEtDepots754
+  pli champ d'application QuotePartCoffreEtDepots754
+  un_titulaire champ d'application QuotePartCoffreEtDepots754
+  autre_dépôt champ d'application QuotePartCoffreEtDepots754
+
+champ d'application TestQuotePartCoffreEtDepots754:
+  # LEGIARTI000006305357, date de début de la version : le cas s'applique dès le premier jour.
+  définition coffre.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; coffre loué à trois : 900 € / 3 = 300 €.
+  définition coffre.dépôt égal à CoffreFortLouéConjointement
+  définition coffre.titulaires_du_dépôt égal à [1; 2; 3]
+  définition coffre.titulaire_décédé égal à 2
+  définition coffre.contenu_du_dépôt égal à [QuotePartCoffreEtDepots754Élément { -- identifiant: 1 -- montant: 900 € -- appréciation_preuve_contraire: PreuveAbsente }; QuotePartCoffreEtDepots754Élément { -- identifiant: 2 -- montant: 600 € -- appréciation_preuve_contraire: PreuveContraireAdmise }; QuotePartCoffreEtDepots754Élément { -- identifiant: 3 -- montant: 300 € -- appréciation_preuve_contraire: PreuveContraireContestée }]
+  assertion nombre de coffre.résultats_par_élément = 3
+  assertion existe x parmi coffre.résultats_par_élément tel que x.identifiant = 1 et (x.régime_de_preuve sous forme Présomption) et (selon x.part_virile_présumée sous forme
+      -- Présent contenu part : part = 300 €
+      -- Absent : faux)
+  assertion existe x parmi coffre.résultats_par_élément tel que x.identifiant = 2 et (x.régime_de_preuve sous forme PreuveAdmiseRégime) et (selon x.part_virile_présumée sous forme
+      -- Présent contenu part : faux
+      -- Absent : vrai)
+  assertion existe x parmi coffre.résultats_par_élément tel que x.identifiant = 3 et (x.régime_de_preuve sous forme ÀÉclaircir) et (selon x.part_virile_présumée sous forme
+      -- Présent contenu part : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305357, date de début de la version : le cas s'applique dès le premier jour.
+  définition pli.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pli cacheté déposé à deux : 900 € / 2 = 450 €.
+  définition pli.dépôt égal à PliOuCassetteChezUnDépositaireVisé
+  définition pli.titulaires_du_dépôt égal à [1; 2]
+  définition pli.titulaire_décédé égal à 2
+  définition pli.contenu_du_dépôt égal à [QuotePartCoffreEtDepots754Élément { -- identifiant: 1 -- montant: 900 € -- appréciation_preuve_contraire: PreuveAbsente }; QuotePartCoffreEtDepots754Élément { -- identifiant: 2 -- montant: 600 € -- appréciation_preuve_contraire: PreuveContraireAdmise }; QuotePartCoffreEtDepots754Élément { -- identifiant: 3 -- montant: 300 € -- appréciation_preuve_contraire: PreuveContraireContestée }]
+  assertion nombre de pli.résultats_par_élément = 3
+  assertion existe x parmi pli.résultats_par_élément tel que x.identifiant = 1 et (x.régime_de_preuve sous forme Présomption) et (selon x.part_virile_présumée sous forme
+      -- Présent contenu part : part = 450 €
+      -- Absent : faux)
+  assertion existe x parmi pli.résultats_par_élément tel que x.identifiant = 2 et (x.régime_de_preuve sous forme PreuveAdmiseRégime) et (selon x.part_virile_présumée sous forme
+      -- Présent contenu part : faux
+      -- Absent : vrai)
+  assertion existe x parmi pli.résultats_par_élément tel que x.identifiant = 3 et (x.régime_de_preuve sous forme ÀÉclaircir) et (selon x.part_virile_présumée sous forme
+      -- Présent contenu part : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305357, date de début de la version : le cas s'applique dès le premier jour.
+  définition un_titulaire.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un seul titulaire : hors champ.
+  définition un_titulaire.dépôt égal à CoffreFortLouéConjointement
+  définition un_titulaire.titulaires_du_dépôt égal à [2]
+  définition un_titulaire.titulaire_décédé égal à 2
+  définition un_titulaire.contenu_du_dépôt égal à [QuotePartCoffreEtDepots754Élément { -- identifiant: 1 -- montant: 900 € -- appréciation_preuve_contraire: PreuveAbsente }; QuotePartCoffreEtDepots754Élément { -- identifiant: 2 -- montant: 600 € -- appréciation_preuve_contraire: PreuveContraireAdmise }; QuotePartCoffreEtDepots754Élément { -- identifiant: 3 -- montant: 300 € -- appréciation_preuve_contraire: PreuveContraireContestée }]
+  assertion nombre de un_titulaire.résultats_par_élément = 3
+  assertion existe x parmi un_titulaire.résultats_par_élément tel que x.identifiant = 1 et (x.régime_de_preuve sous forme HorsChamp) et (selon x.part_virile_présumée sous forme
+      -- Présent contenu part : faux
+      -- Absent : vrai)
+  assertion existe x parmi un_titulaire.résultats_par_élément tel que x.identifiant = 2 et (x.régime_de_preuve sous forme HorsChamp) et (selon x.part_virile_présumée sous forme
+      -- Présent contenu part : faux
+      -- Absent : vrai)
+  assertion existe x parmi un_titulaire.résultats_par_élément tel que x.identifiant = 3 et (x.régime_de_preuve sous forme HorsChamp) et (selon x.part_virile_présumée sous forme
+      -- Présent contenu part : faux
+      -- Absent : vrai)
+  # LEGIARTI000006305357, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_dépôt.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre dépôt.
+  définition autre_dépôt.dépôt égal à AutreDépôt754
+  définition autre_dépôt.titulaires_du_dépôt égal à [1; 2; 3]
+  définition autre_dépôt.titulaire_décédé égal à 2
+  définition autre_dépôt.contenu_du_dépôt égal à [QuotePartCoffreEtDepots754Élément { -- identifiant: 1 -- montant: 900 € -- appréciation_preuve_contraire: PreuveAbsente }; QuotePartCoffreEtDepots754Élément { -- identifiant: 2 -- montant: 600 € -- appréciation_preuve_contraire: PreuveContraireAdmise }; QuotePartCoffreEtDepots754Élément { -- identifiant: 3 -- montant: 300 € -- appréciation_preuve_contraire: PreuveContraireContestée }]
+  assertion nombre de autre_dépôt.résultats_par_élément = 3
+  assertion existe x parmi autre_dépôt.résultats_par_élément tel que x.identifiant = 1 et (x.régime_de_preuve sous forme HorsChamp) et (selon x.part_virile_présumée sous forme
+      -- Présent contenu part : faux
+      -- Absent : vrai)
+  assertion existe x parmi autre_dépôt.résultats_par_élément tel que x.identifiant = 2 et (x.régime_de_preuve sous forme HorsChamp) et (selon x.part_virile_présumée sous forme
+      -- Présent contenu part : faux
+      -- Absent : vrai)
+  assertion existe x parmi autre_dépôt.résultats_par_élément tel que x.identifiant = 3 et (x.régime_de_preuve sous forme HorsChamp) et (selon x.part_virile_présumée sous forme
+      -- Présent contenu part : faux
+      -- Absent : vrai)
+```
