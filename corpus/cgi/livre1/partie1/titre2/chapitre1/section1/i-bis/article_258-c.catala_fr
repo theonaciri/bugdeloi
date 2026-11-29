@@ -1,0 +1,177 @@
+#### Article 258 C|LEGIARTI000006304251
+
+I. - Le lieu d'une acquisition intracommunautaire de biens meubles corporels est réputé se situer en France lorsque les biens se trouvent en France au moment de l'arrivée de l'expédition ou du transport à destination de l'acquéreur. II. - Le lieu de l'acquisition est réputé se situer en France si l'acquéreur a donné au vendeur son numéro d'identification à la taxe sur la valeur ajoutée en France et s'il n'établit pas que l'acquisition a été soumise à la taxe sur la valeur ajoutée dans l'Etat membre de destination des biens. Toutefois, si l'acquisition est ultérieurement soumise à la taxe dans l'Etat membre où est arrivé le bien expédié ou transporté, la base d'imposition en France est diminuée du montant de celle qui a été retenue dans cet Etat (1). (1) Dispositions en vigueur le 1er janvier 1993, art. 121 de la loi.
+
+Interface `LieuAcquisitionIntracommunautaire@v1`. Version applicable du 1993-08-18 au 2027-01-01 exclu.
+
+L’appelant apprécie s’il s’agit d’une acquisition intracommunautaire de biens meubles corporels, qualifie le lieu d’arrivée, indique si un numéro d’identification français a été donné au vendeur et si la taxation dans l’État de destination est établie, puis fournit la base française et, le cas échéant, celle retenue ensuite dans l’État d’arrivée. Les sorties disent si le lieu de l’acquisition est réputé en France et donnent la base française, absente hors de France ou si la différence serait négative. La note (1) est historique.
+
+```catala
+déclaration énumération LieuAcquisitionIntracommunautaireTerritoire:
+  -- France
+  -- AutreÉtatMembre
+  -- AutreTerritoire
+
+déclaration champ d'application LieuAcquisitionIntracommunautaire:
+  entrée date_d_application contenu date
+  entrée appréciation_acquisition_intracommunautaire_de_biens_meubles contenu booléen
+  entrée lieu_d_arrivée contenu LieuAcquisitionIntracommunautaireTerritoire
+  entrée numéro_tva_français_communiqué contenu booléen
+  entrée appréciation_preuve_de_taxation_à_destination contenu booléen
+  entrée base_française contenu argent
+  entrée base_retenue_ultérieurement_à_destination contenu optionnel de argent
+  interne arrivée_en_france contenu booléen
+  interne rattachement_par_le_numéro contenu booléen
+  résultat lieu_réputé_en_france contenu booléen
+  résultat base_française_après_réduction contenu optionnel de argent
+
+champ d'application LieuAcquisitionIntracommunautaire:
+  # LEGIARTI000006304251, début de validité de la version.
+  assertion date_d_application >= |1993-08-18|
+  # LEGIARTI000006304251, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2027-01-01|
+  # Cohérence des entrées, CGI, article 258 C : une base d'imposition n'est pas négative.
+  assertion base_française >= 0 €
+
+  # CGI, article 258 C, I : biens se trouvant en France à l'arrivée du transport vers l'acquéreur.
+  définition arrivée_en_france égal à
+    appréciation_acquisition_intracommunautaire_de_biens_meubles
+    et (lieu_d_arrivée sous forme France)
+
+  # CGI, article 258 C, II, premier alinéa : numéro d'identification français communiqué et taxation à
+  # destination non établie.
+  définition rattachement_par_le_numéro égal à
+    appréciation_acquisition_intracommunautaire_de_biens_meubles
+    et numéro_tva_français_communiqué
+    et non appréciation_preuve_de_taxation_à_destination
+
+  # CGI, article 258 C, I et II : lieu de l'acquisition réputé en France.
+  définition lieu_réputé_en_france égal à arrivée_en_france ou rattachement_par_le_numéro
+
+  # CGI, article 258 C, II, second alinéa : base française diminuée de celle retenue lors de la taxation
+  # ultérieure dans l'État membre d'arrivée ; une différence négative reste hors périmètre.
+  définition base_française_après_réduction égal à
+    si non lieu_réputé_en_france alors Absent
+    sinon si rattachement_par_le_numéro et (lieu_d_arrivée sous forme AutreÉtatMembre)
+    alors
+      selon base_retenue_ultérieurement_à_destination sous forme
+      -- Présent contenu base_à_destination :
+        si base_à_destination <= base_française
+        alors Présent contenu (base_française - base_à_destination)
+        sinon Absent
+      -- Absent : Présent contenu base_française
+    sinon Présent contenu base_française
+
+#[test]
+déclaration champ d'application TestLieuAcquisitionIntracommunautaire:
+  arrivée_en_france champ d'application LieuAcquisitionIntracommunautaire
+  numéro_français champ d'application LieuAcquisitionIntracommunautaire
+  taxation_ultérieure champ d'application LieuAcquisitionIntracommunautaire
+  base_supérieure champ d'application LieuAcquisitionIntracommunautaire
+  taxation_établie champ d'application LieuAcquisitionIntracommunautaire
+  sans_numéro champ d'application LieuAcquisitionIntracommunautaire
+  hors_union champ d'application LieuAcquisitionIntracommunautaire
+  autre_opération champ d'application LieuAcquisitionIntracommunautaire
+  dernier_jour champ d'application LieuAcquisitionIntracommunautaire
+
+champ d'application TestLieuAcquisitionIntracommunautaire:
+  # LEGIARTI000006304251, date de début de la version : le cas s'applique dès le premier jour.
+  définition arrivée_en_france.date_d_application égal à |1993-08-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; biens arrivés en France : la base n'est pas réduite.
+  définition arrivée_en_france.appréciation_acquisition_intracommunautaire_de_biens_meubles égal à vrai
+  définition arrivée_en_france.lieu_d_arrivée égal à France
+  définition arrivée_en_france.numéro_tva_français_communiqué égal à faux
+  définition arrivée_en_france.appréciation_preuve_de_taxation_à_destination égal à faux
+  définition arrivée_en_france.base_française égal à 10 000 €
+  définition arrivée_en_france.base_retenue_ultérieurement_à_destination égal à Présent contenu 4 000 €
+  assertion arrivée_en_france.lieu_réputé_en_france
+  assertion arrivée_en_france.base_française_après_réduction = Présent contenu 10 000 €
+  # LEGIARTI000006304251, date de début de la version : le cas s'applique dès le premier jour.
+  définition numéro_français.date_d_application égal à |1993-08-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; numéro français communiqué, aucune taxation établie.
+  définition numéro_français.appréciation_acquisition_intracommunautaire_de_biens_meubles égal à vrai
+  définition numéro_français.lieu_d_arrivée égal à AutreÉtatMembre
+  définition numéro_français.numéro_tva_français_communiqué égal à vrai
+  définition numéro_français.appréciation_preuve_de_taxation_à_destination égal à faux
+  définition numéro_français.base_française égal à 10 000 €
+  définition numéro_français.base_retenue_ultérieurement_à_destination égal à Absent
+  assertion numéro_français.lieu_réputé_en_france
+  assertion numéro_français.base_française_après_réduction = Présent contenu 10 000 €
+  # LEGIARTI000006304251, date de début de la version : le cas s'applique dès le premier jour.
+  définition taxation_ultérieure.date_d_application égal à |1993-08-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taxation ultérieure à destination sur 4 000 € : base de 6 000 €.
+  définition taxation_ultérieure.appréciation_acquisition_intracommunautaire_de_biens_meubles égal à vrai
+  définition taxation_ultérieure.lieu_d_arrivée égal à AutreÉtatMembre
+  définition taxation_ultérieure.numéro_tva_français_communiqué égal à vrai
+  définition taxation_ultérieure.appréciation_preuve_de_taxation_à_destination égal à faux
+  définition taxation_ultérieure.base_française égal à 10 000 €
+  définition taxation_ultérieure.base_retenue_ultérieurement_à_destination égal à Présent contenu 4 000 €
+  assertion taxation_ultérieure.lieu_réputé_en_france
+  assertion taxation_ultérieure.base_française_après_réduction = Présent contenu 6 000 €
+  # LEGIARTI000006304251, date de début de la version : le cas s'applique dès le premier jour.
+  définition base_supérieure.date_d_application égal à |1993-08-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; base retenue à destination supérieure à la base française : traitement hors périmètre.
+  définition base_supérieure.appréciation_acquisition_intracommunautaire_de_biens_meubles égal à vrai
+  définition base_supérieure.lieu_d_arrivée égal à AutreÉtatMembre
+  définition base_supérieure.numéro_tva_français_communiqué égal à vrai
+  définition base_supérieure.appréciation_preuve_de_taxation_à_destination égal à faux
+  définition base_supérieure.base_française égal à 10 000 €
+  définition base_supérieure.base_retenue_ultérieurement_à_destination égal à Présent contenu 12 000 €
+  assertion base_supérieure.lieu_réputé_en_france
+  assertion base_supérieure.base_française_après_réduction = Absent
+  # LEGIARTI000006304251, date de début de la version : le cas s'applique dès le premier jour.
+  définition taxation_établie.date_d_application égal à |1993-08-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taxation à destination établie par l'acquéreur.
+  définition taxation_établie.appréciation_acquisition_intracommunautaire_de_biens_meubles égal à vrai
+  définition taxation_établie.lieu_d_arrivée égal à AutreÉtatMembre
+  définition taxation_établie.numéro_tva_français_communiqué égal à vrai
+  définition taxation_établie.appréciation_preuve_de_taxation_à_destination égal à vrai
+  définition taxation_établie.base_française égal à 10 000 €
+  définition taxation_établie.base_retenue_ultérieurement_à_destination égal à Absent
+  assertion non taxation_établie.lieu_réputé_en_france
+  assertion taxation_établie.base_française_après_réduction = Absent
+  # LEGIARTI000006304251, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_numéro.date_d_application égal à |1993-08-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; numéro non communiqué et biens arrivés ailleurs.
+  définition sans_numéro.appréciation_acquisition_intracommunautaire_de_biens_meubles égal à vrai
+  définition sans_numéro.lieu_d_arrivée égal à AutreÉtatMembre
+  définition sans_numéro.numéro_tva_français_communiqué égal à faux
+  définition sans_numéro.appréciation_preuve_de_taxation_à_destination égal à faux
+  définition sans_numéro.base_française égal à 10 000 €
+  définition sans_numéro.base_retenue_ultérieurement_à_destination égal à Absent
+  assertion non sans_numéro.lieu_réputé_en_france
+  assertion sans_numéro.base_française_après_réduction = Absent
+  # LEGIARTI000006304251, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_union.date_d_application égal à |1993-08-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; biens arrivés hors des États membres, numéro communiqué : pas de réduction.
+  définition hors_union.appréciation_acquisition_intracommunautaire_de_biens_meubles égal à vrai
+  définition hors_union.lieu_d_arrivée égal à AutreTerritoire
+  définition hors_union.numéro_tva_français_communiqué égal à vrai
+  définition hors_union.appréciation_preuve_de_taxation_à_destination égal à faux
+  définition hors_union.base_française égal à 10 000 €
+  définition hors_union.base_retenue_ultérieurement_à_destination égal à Présent contenu 4 000 €
+  assertion hors_union.lieu_réputé_en_france
+  assertion hors_union.base_française_après_réduction = Présent contenu 10 000 €
+  # LEGIARTI000006304251, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |1993-08-18|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération qui n'est pas une acquisition intracommunautaire.
+  définition autre_opération.appréciation_acquisition_intracommunautaire_de_biens_meubles égal à faux
+  définition autre_opération.lieu_d_arrivée égal à France
+  définition autre_opération.numéro_tva_français_communiqué égal à vrai
+  définition autre_opération.appréciation_preuve_de_taxation_à_destination égal à faux
+  définition autre_opération.base_française égal à 10 000 €
+  définition autre_opération.base_retenue_ultérieurement_à_destination égal à Absent
+  assertion non autre_opération.lieu_réputé_en_france
+  assertion autre_opération.base_française_après_réduction = Absent
+  # LEGIARTI000006304251, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même acquisition le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2026-12-31|
+  définition dernier_jour.appréciation_acquisition_intracommunautaire_de_biens_meubles égal à vrai
+  définition dernier_jour.lieu_d_arrivée égal à AutreÉtatMembre
+  définition dernier_jour.numéro_tva_français_communiqué égal à vrai
+  définition dernier_jour.appréciation_preuve_de_taxation_à_destination égal à faux
+  définition dernier_jour.base_française égal à 10 000 €
+  définition dernier_jour.base_retenue_ultérieurement_à_destination égal à Absent
+  assertion dernier_jour.lieu_réputé_en_france
+  assertion dernier_jour.base_française_après_réduction = Présent contenu 10 000 €
+```

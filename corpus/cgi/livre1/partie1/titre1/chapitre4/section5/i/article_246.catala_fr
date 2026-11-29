@@ -1,0 +1,126 @@
+#### Article 246|LEGIARTI000006304209
+
+Les bénéfices réalisés par les entreprises de navigation maritime ou aérienne établies à l'étranger et provenant de l'exploitation de navires ou d'aéronefs étrangers sont exonérés d'impôts à condition qu'une exemption réciproque et équivalente soit accordée aux entreprises françaises de même nature. Les modalités de l'exemption et les impôts compris dans l'exonération sont fixés, pour chaque pays, par un accord diplomatique et font l'objet d'un décret contresigné par le ministre de l'économie et des finances. Ce décret est soumis, dans le délai de trois mois, à la ratification législative. Les bénéfices réalisés dans les pays ayant consenti l'exonération réciproque prévue au deuxième alinéa par les entreprises de navigation maritime ou aérienne qui ont leur siège en France seront compris dans les bases de l'impôt dû en France par ces entreprises.
+
+Interface `ExonérationRéciproqueNavigation@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant apprécie si l’entreprise et les navires ou aéronefs sont étrangers et si une exemption réciproque et équivalente existe, fournit les impôts visés par l’accord (identifiés par des entiers) et le point de départ du délai de ratification, puis, pour le troisième alinéa, l’activité de l’entreprise, son siège et ses bénéfices réalisés dans les pays ayant consenti la réciprocité. L’accord et le décret ne sont pas traduits.
+
+```catala
+déclaration champ d'application ExonérationRéciproqueNavigation:
+  entrée date_d_application contenu date
+  entrée appréciation_entreprise_et_véhicule_étrangers contenu booléen
+  entrée appréciation_exemption_réciproque_équivalente contenu booléen
+  entrée siège_en_france contenu booléen
+  entrée impôts_visés_par_accord contenu liste de entier
+  entrée date_de_départ_ratification contenu date
+  entrée appréciation_entreprise_de_navigation_maritime_ou_aérienne contenu booléen
+  entrée bénéfices_dans_pays_réciproque contenu argent
+  résultat exonérations contenu liste de entier
+  résultat échéance_de_soumission_à_ratification contenu optionnel de date
+  résultat bénéfices_à_inclure_en_france contenu argent
+
+champ d'application ExonérationRéciproqueNavigation:
+  # LEGIARTI000006304209, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+
+  # CGI, article 246, premier et deuxième alinéas : exonération des entreprises étrangères sous condition
+  # de réciprocité, pour les impôts que fixe l'accord.
+  définition exonérations égal à
+    si appréciation_entreprise_et_véhicule_étrangers et appréciation_exemption_réciproque_équivalente
+    alors impôts_visés_par_accord
+    sinon []
+
+  # CGI, article 246, deuxième alinéa : le décret est soumis à la ratification dans le délai de trois mois,
+  # compté du point de départ fourni.
+  définition échéance_de_soumission_à_ratification égal à
+    si appréciation_exemption_réciproque_équivalente
+    alors Présent contenu
+      # CGI, article 246, deuxième alinéa : « dans le délai de trois mois ».
+      (Date.ajout_arrondi_inférieur de date_de_départ_ratification, 3 mois)
+    sinon Absent
+
+  # CGI, article 246, troisième alinéa : bénéfices réalisés dans les pays ayant consenti la réciprocité,
+  # compris dans les bases en France pour les entreprises de navigation ayant leur siège en France.
+  définition bénéfices_à_inclure_en_france égal à
+    si appréciation_entreprise_de_navigation_maritime_ou_aérienne et siège_en_france
+    alors bénéfices_dans_pays_réciproque
+    # CGI, article 246, troisième alinéa : rien à inclure hors de ce cas.
+    sinon 0 €
+
+#[test]
+déclaration champ d'application TestExonérationRéciproqueNavigation:
+  entreprise_étrangère champ d'application ExonérationRéciproqueNavigation
+  sans_réciprocité champ d'application ExonérationRéciproqueNavigation
+  entreprise_française champ d'application ExonérationRéciproqueNavigation
+  siège_hors_de_france champ d'application ExonérationRéciproqueNavigation
+  autre_activité champ d'application ExonérationRéciproqueNavigation
+
+champ d'application TestExonérationRéciproqueNavigation:
+  # LEGIARTI000006304209, date de début de la version : le cas s'applique dès le premier jour.
+  définition entreprise_étrangère.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux impôts exonérés ; ratification à soumettre avant le 15 avril 2003.
+  définition entreprise_étrangère.appréciation_entreprise_et_véhicule_étrangers égal à vrai
+  définition entreprise_étrangère.appréciation_exemption_réciproque_équivalente égal à vrai
+  définition entreprise_étrangère.siège_en_france égal à faux
+  définition entreprise_étrangère.impôts_visés_par_accord égal à [1; 4]
+  définition entreprise_étrangère.date_de_départ_ratification égal à |2003-01-15|
+  définition entreprise_étrangère.appréciation_entreprise_de_navigation_maritime_ou_aérienne égal à vrai
+  définition entreprise_étrangère.bénéfices_dans_pays_réciproque égal à 90 000 €
+  assertion nombre de entreprise_étrangère.exonérations = 2
+  assertion entreprise_étrangère.échéance_de_soumission_à_ratification = Présent contenu |2003-04-15|
+  assertion entreprise_étrangère.bénéfices_à_inclure_en_france = 0 €
+  assertion existe impôt parmi entreprise_étrangère.exonérations tel que impôt = 4
+  # LEGIARTI000006304209, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_réciprocité.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune exemption réciproque.
+  définition sans_réciprocité.appréciation_entreprise_et_véhicule_étrangers égal à vrai
+  définition sans_réciprocité.appréciation_exemption_réciproque_équivalente égal à faux
+  définition sans_réciprocité.siège_en_france égal à faux
+  définition sans_réciprocité.impôts_visés_par_accord égal à [1; 4]
+  définition sans_réciprocité.date_de_départ_ratification égal à |2003-01-15|
+  définition sans_réciprocité.appréciation_entreprise_de_navigation_maritime_ou_aérienne égal à vrai
+  définition sans_réciprocité.bénéfices_dans_pays_réciproque égal à 90 000 €
+  assertion nombre de sans_réciprocité.exonérations = 0
+  assertion sans_réciprocité.échéance_de_soumission_à_ratification = Absent
+  assertion sans_réciprocité.bénéfices_à_inclure_en_france = 0 €
+  # LEGIARTI000006304209, date de début de la version : le cas s'applique dès le premier jour.
+  définition entreprise_française.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entreprise ayant son siège en France : 90 000 € inclus.
+  définition entreprise_française.appréciation_entreprise_et_véhicule_étrangers égal à faux
+  définition entreprise_française.appréciation_exemption_réciproque_équivalente égal à vrai
+  définition entreprise_française.siège_en_france égal à vrai
+  définition entreprise_française.impôts_visés_par_accord égal à [1; 4]
+  définition entreprise_française.date_de_départ_ratification égal à |2003-01-15|
+  définition entreprise_française.appréciation_entreprise_de_navigation_maritime_ou_aérienne égal à vrai
+  définition entreprise_française.bénéfices_dans_pays_réciproque égal à 90 000 €
+  assertion nombre de entreprise_française.exonérations = 0
+  assertion entreprise_française.échéance_de_soumission_à_ratification = Présent contenu |2003-04-15|
+  assertion entreprise_française.bénéfices_à_inclure_en_france = 90 000 €
+  # LEGIARTI000006304209, date de début de la version : le cas s'applique dès le premier jour.
+  définition siège_hors_de_france.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; siège hors de France.
+  définition siège_hors_de_france.appréciation_entreprise_et_véhicule_étrangers égal à faux
+  définition siège_hors_de_france.appréciation_exemption_réciproque_équivalente égal à vrai
+  définition siège_hors_de_france.siège_en_france égal à faux
+  définition siège_hors_de_france.impôts_visés_par_accord égal à [1; 4]
+  définition siège_hors_de_france.date_de_départ_ratification égal à |2003-01-15|
+  définition siège_hors_de_france.appréciation_entreprise_de_navigation_maritime_ou_aérienne égal à vrai
+  définition siège_hors_de_france.bénéfices_dans_pays_réciproque égal à 90 000 €
+  assertion nombre de siège_hors_de_france.exonérations = 0
+  assertion siège_hors_de_france.échéance_de_soumission_à_ratification = Présent contenu |2003-04-15|
+  assertion siège_hors_de_france.bénéfices_à_inclure_en_france = 0 €
+  # LEGIARTI000006304209, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_activité.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entreprise d'une autre activité avec siège en France.
+  définition autre_activité.appréciation_entreprise_et_véhicule_étrangers égal à faux
+  définition autre_activité.appréciation_exemption_réciproque_équivalente égal à vrai
+  définition autre_activité.siège_en_france égal à vrai
+  définition autre_activité.impôts_visés_par_accord égal à [1; 4]
+  définition autre_activité.date_de_départ_ratification égal à |2003-01-15|
+  définition autre_activité.appréciation_entreprise_de_navigation_maritime_ou_aérienne égal à faux
+  définition autre_activité.bénéfices_dans_pays_réciproque égal à 90 000 €
+  assertion nombre de autre_activité.exonérations = 0
+  assertion autre_activité.échéance_de_soumission_à_ratification = Présent contenu |2003-04-15|
+  assertion autre_activité.bénéfices_à_inclure_en_france = 0 €
+```
