@@ -1,0 +1,83 @@
+#### Article 670|LEGIARTI000006305219
+
+Lorsqu'un acte renferme deux dispositions tarifées différemment, mais qui, à raison de leur corrélation, ne sont pas de nature à donner ouverture à la pluralité des droits ou taxe, la disposition qui sert de base à la perception est celle qui donne lieu au taux le plus élevé.
+
+Interface `TauxDispositionsCorrélées670@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant identifie l’acte, fournit ses deux dispositions avec leur taux et apprécie si leur corrélation exclut la pluralité des droits ou taxe. La sortie désigne la disposition qui sert de base à la perception, celle au taux le plus élevé ; elle est absente si les taux sont égaux ou si la pluralité n’est pas exclue. Le calcul du droit n’est pas traduit.
+
+```catala
+déclaration structure TauxDispositionsCorrélées670Disposition:
+  donnée identifiant contenu entier
+  donnée taux contenu décimal
+
+déclaration structure TauxDispositionsCorrélées670Couple:
+  donnée première contenu TauxDispositionsCorrélées670Disposition
+  donnée seconde contenu TauxDispositionsCorrélées670Disposition
+
+déclaration champ d'application TauxDispositionsCorrélées670:
+  entrée date_d_application contenu date
+  entrée acte contenu entier
+  entrée dispositions contenu TauxDispositionsCorrélées670Couple
+  entrée appréciation_corrélation_exclut_pluralité contenu booléen
+  résultat disposition_servant_de_base contenu optionnel de TauxDispositionsCorrélées670Disposition
+
+champ d'application TauxDispositionsCorrélées670:
+  # LEGIARTI000006305219, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 670 : un taux n'est pas négatif et les deux dispositions sont
+  # distinctes.
+  assertion dispositions.première.taux >= 0,0 et dispositions.seconde.taux >= 0,0
+    et dispositions.première.identifiant != dispositions.seconde.identifiant
+
+  # CGI, article 670 : de deux dispositions tarifées différemment que leur corrélation prive de la pluralité,
+  # celle au taux le plus élevé sert de base.
+  définition disposition_servant_de_base égal à
+    si non appréciation_corrélation_exclut_pluralité
+      ou dispositions.première.taux = dispositions.seconde.taux
+    alors Absent
+    sinon si dispositions.première.taux > dispositions.seconde.taux
+    alors Présent contenu dispositions.première
+    sinon Présent contenu dispositions.seconde
+
+#[test]
+déclaration champ d'application TestTauxDispositionsCorrélées670:
+  seconde_plus_élevée champ d'application TauxDispositionsCorrélées670
+  première_plus_élevée champ d'application TauxDispositionsCorrélées670
+  taux_égaux champ d'application TauxDispositionsCorrélées670
+  pluralité champ d'application TauxDispositionsCorrélées670
+
+champ d'application TestTauxDispositionsCorrélées670:
+  # LEGIARTI000006305219, date de début de la version : le cas s'applique dès le premier jour.
+  définition seconde_plus_élevée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la seconde disposition porte le taux le plus élevé.
+  définition seconde_plus_élevée.acte égal à 1
+  définition seconde_plus_élevée.dispositions égal à TauxDispositionsCorrélées670Couple { -- première: TauxDispositionsCorrélées670Disposition { -- identifiant: 1 -- taux: 1,5 % } -- seconde: TauxDispositionsCorrélées670Disposition { -- identifiant: 2 -- taux: 5 % } }
+  définition seconde_plus_élevée.appréciation_corrélation_exclut_pluralité égal à vrai
+  assertion seconde_plus_élevée.disposition_servant_de_base = Présent contenu TauxDispositionsCorrélées670Disposition { -- identifiant: 2 -- taux: 5 % }
+  # LEGIARTI000006305219, date de début de la version : le cas s'applique dès le premier jour.
+  définition première_plus_élevée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la première disposition porte le taux le plus élevé.
+  définition première_plus_élevée.acte égal à 1
+  définition première_plus_élevée.dispositions égal à TauxDispositionsCorrélées670Couple { -- première: TauxDispositionsCorrélées670Disposition { -- identifiant: 1 -- taux: 5 % } -- seconde: TauxDispositionsCorrélées670Disposition { -- identifiant: 2 -- taux: 1,5 % } }
+  définition première_plus_élevée.appréciation_corrélation_exclut_pluralité égal à vrai
+  assertion première_plus_élevée.disposition_servant_de_base = Présent contenu TauxDispositionsCorrélées670Disposition { -- identifiant: 1 -- taux: 5 % }
+  # LEGIARTI000006305219, date de début de la version : le cas s'applique dès le premier jour.
+  définition taux_égaux.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux identiques : dispositions non tarifées différemment.
+  définition taux_égaux.acte égal à 1
+  définition taux_égaux.dispositions égal à TauxDispositionsCorrélées670Couple { -- première: TauxDispositionsCorrélées670Disposition { -- identifiant: 1 -- taux: 5 % } -- seconde: TauxDispositionsCorrélées670Disposition { -- identifiant: 2 -- taux: 5 % } }
+  définition taux_égaux.appréciation_corrélation_exclut_pluralité égal à vrai
+  assertion (selon taux_égaux.disposition_servant_de_base sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305219, date de début de la version : le cas s'applique dès le premier jour.
+  définition pluralité.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; corrélation n'excluant pas la pluralité.
+  définition pluralité.acte égal à 1
+  définition pluralité.dispositions égal à TauxDispositionsCorrélées670Couple { -- première: TauxDispositionsCorrélées670Disposition { -- identifiant: 1 -- taux: 1,5 % } -- seconde: TauxDispositionsCorrélées670Disposition { -- identifiant: 2 -- taux: 5 % } }
+  définition pluralité.appréciation_corrélation_exclut_pluralité égal à faux
+  assertion (selon pluralité.disposition_servant_de_base sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
