@@ -1,0 +1,141 @@
+#### Article 792 bis|LEGIARTI000006305462
+
+Lorsqu'il est constaté une transmission dans une intention libérale de biens ou droits faisant l'objet d'un contrat de fiducie ou des fruits tirés de l'exploitation de ces biens ou droits, les droits de mutation à titre gratuit s'appliquent sur la valeur des biens, droits ou fruits ainsi transférés, appréciée à la date de ce transfert. Ils sont liquidés selon le tarif applicable entre personnes non parentes mentionné au tableau III de l'article 777. Pour l'application des dispositions mentionnées au premier alinéa, l'intention libérale est notamment caractérisée lorsque la transmission est dénuée de contrepartie réelle ou lorsqu'un avantage en nature ou résultant d'une minoration du prix de cession est accordé à un tiers par le fiduciaire dans le cadre de la gestion du patrimoine fiduciaire. Dans ce dernier cas, les droits de mutation à titre gratuit s'appliquent sur la valeur de cet avantage.
+
+Interface `LibéralitéTransfertFiducie792Bis@v1`. Version applicable à compter du 2007-02-21, sans date de fin connue.
+
+L’appelant apprécie si les biens, droits ou fruits relèvent d’une fiducie et si la transmission procède d’une intention libérale, fournit la date du transfert, l’objet, sa valeur à cette date (celle de l’avantage lorsqu’il s’agit d’un avantage à un tiers) et les circonstances. Les sorties donnent l’assiette des droits de mutation à titre gratuit et disent si le tarif entre personnes non parentes s’applique. Les circonstances et la date éclairent l’appréciation sans entrer dans le calcul ; l’évaluation et la liquidation ne sont pas traduites.
+
+```catala
+déclaration énumération LibéralitéTransfertFiducie792BisObjet:
+  -- BienTransféré
+  -- DroitTransféré
+  -- FruitsTransférés
+  -- AvantageÀUnTiers
+
+déclaration énumération LibéralitéTransfertFiducie792BisCirconstances:
+  -- AbsenceDeContrepartieRéelle
+  -- AvantageEnNature
+  -- MinorationDuPrix
+  -- AutreCirconstance
+
+déclaration champ d'application LibéralitéTransfertFiducie792Bis:
+  entrée date_d_application contenu date
+  entrée appréciation_biens_droits_ou_fruits_rattachés_à_fiducie contenu booléen
+  entrée appréciation_transmission_dans_intention_libérale contenu booléen
+  entrée date_du_transfert contenu date
+  entrée objet contenu LibéralitéTransfertFiducie792BisObjet
+  entrée valeur_à_la_date_du_transfert contenu argent
+  entrée circonstances contenu LibéralitéTransfertFiducie792BisCirconstances
+  résultat assiette_droits_de_mutation contenu optionnel de argent
+  résultat tarif_personnes_non_parentes_tableau_iii_777 contenu booléen
+
+champ d'application LibéralitéTransfertFiducie792Bis:
+  # LEGIARTI000006305462, début de validité de la version.
+  assertion date_d_application >= |2007-02-21|
+  # Cohérence des entrées, CGI, article 792 bis : une valeur n'est pas négative.
+  assertion valeur_à_la_date_du_transfert >= 0 €
+
+  # CGI, article 792 bis, premier alinéa : transmission libérale de biens, droits ou fruits d'une fiducie, au tarif
+  # entre personnes non parentes du tableau III de l'article 777.
+  définition tarif_personnes_non_parentes_tableau_iii_777 égal à
+    appréciation_biens_droits_ou_fruits_rattachés_à_fiducie
+    et appréciation_transmission_dans_intention_libérale
+
+  # CGI, article 792 bis, alinéas 1 et 2 : droits sur la valeur transférée, ou sur la valeur de l'avantage.
+  définition assiette_droits_de_mutation égal à
+    si tarif_personnes_non_parentes_tableau_iii_777 alors Présent contenu valeur_à_la_date_du_transfert sinon Absent
+
+#[test]
+déclaration champ d'application TestLibéralitéTransfertFiducie792Bis:
+  bien champ d'application LibéralitéTransfertFiducie792Bis
+  droit champ d'application LibéralitéTransfertFiducie792Bis
+  fruits champ d'application LibéralitéTransfertFiducie792Bis
+  avantage champ d'application LibéralitéTransfertFiducie792Bis
+  minoration champ d'application LibéralitéTransfertFiducie792Bis
+  sans_intention champ d'application LibéralitéTransfertFiducie792Bis
+  hors_fiducie champ d'application LibéralitéTransfertFiducie792Bis
+
+champ d'application TestLibéralitéTransfertFiducie792Bis:
+  # LEGIARTI000006305462, date de début de la version : le cas s'applique dès le premier jour.
+  définition bien.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bien transmis sans contrepartie.
+  définition bien.appréciation_biens_droits_ou_fruits_rattachés_à_fiducie égal à vrai
+  définition bien.appréciation_transmission_dans_intention_libérale égal à vrai
+  définition bien.date_du_transfert égal à |2008-04-01|
+  définition bien.objet égal à BienTransféré
+  définition bien.valeur_à_la_date_du_transfert égal à 50 000 €
+  définition bien.circonstances égal à AbsenceDeContrepartieRéelle
+  assertion bien.assiette_droits_de_mutation = Présent contenu 50 000 €
+  assertion bien.tarif_personnes_non_parentes_tableau_iii_777
+  # LEGIARTI000006305462, date de début de la version : le cas s'applique dès le premier jour.
+  définition droit.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droit transmis.
+  définition droit.appréciation_biens_droits_ou_fruits_rattachés_à_fiducie égal à vrai
+  définition droit.appréciation_transmission_dans_intention_libérale égal à vrai
+  définition droit.date_du_transfert égal à |2008-04-01|
+  définition droit.objet égal à DroitTransféré
+  définition droit.valeur_à_la_date_du_transfert égal à 50 000 €
+  définition droit.circonstances égal à AutreCirconstance
+  assertion droit.assiette_droits_de_mutation = Présent contenu 50 000 €
+  assertion droit.tarif_personnes_non_parentes_tableau_iii_777
+  # LEGIARTI000006305462, date de début de la version : le cas s'applique dès le premier jour.
+  définition fruits.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fruits transmis.
+  définition fruits.appréciation_biens_droits_ou_fruits_rattachés_à_fiducie égal à vrai
+  définition fruits.appréciation_transmission_dans_intention_libérale égal à vrai
+  définition fruits.date_du_transfert égal à |2008-04-01|
+  définition fruits.objet égal à FruitsTransférés
+  définition fruits.valeur_à_la_date_du_transfert égal à 50 000 €
+  définition fruits.circonstances égal à AbsenceDeContrepartieRéelle
+  assertion fruits.assiette_droits_de_mutation = Présent contenu 50 000 €
+  assertion fruits.tarif_personnes_non_parentes_tableau_iii_777
+  # LEGIARTI000006305462, date de début de la version : le cas s'applique dès le premier jour.
+  définition avantage.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantage en nature à un tiers : valeur de l'avantage.
+  définition avantage.appréciation_biens_droits_ou_fruits_rattachés_à_fiducie égal à vrai
+  définition avantage.appréciation_transmission_dans_intention_libérale égal à vrai
+  définition avantage.date_du_transfert égal à |2008-04-01|
+  définition avantage.objet égal à AvantageÀUnTiers
+  définition avantage.valeur_à_la_date_du_transfert égal à 50 000 €
+  définition avantage.circonstances égal à AvantageEnNature
+  assertion avantage.assiette_droits_de_mutation = Présent contenu 50 000 €
+  assertion avantage.tarif_personnes_non_parentes_tableau_iii_777
+  # LEGIARTI000006305462, date de début de la version : le cas s'applique dès le premier jour.
+  définition minoration.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; minoration du prix.
+  définition minoration.appréciation_biens_droits_ou_fruits_rattachés_à_fiducie égal à vrai
+  définition minoration.appréciation_transmission_dans_intention_libérale égal à vrai
+  définition minoration.date_du_transfert égal à |2008-04-01|
+  définition minoration.objet égal à AvantageÀUnTiers
+  définition minoration.valeur_à_la_date_du_transfert égal à 50 000 €
+  définition minoration.circonstances égal à MinorationDuPrix
+  assertion minoration.assiette_droits_de_mutation = Présent contenu 50 000 €
+  assertion minoration.tarif_personnes_non_parentes_tableau_iii_777
+  # LEGIARTI000006305462, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_intention.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; intention libérale non caractérisée.
+  définition sans_intention.appréciation_biens_droits_ou_fruits_rattachés_à_fiducie égal à vrai
+  définition sans_intention.appréciation_transmission_dans_intention_libérale égal à faux
+  définition sans_intention.date_du_transfert égal à |2008-04-01|
+  définition sans_intention.objet égal à BienTransféré
+  définition sans_intention.valeur_à_la_date_du_transfert égal à 50 000 €
+  définition sans_intention.circonstances égal à AbsenceDeContrepartieRéelle
+  assertion (selon sans_intention.assiette_droits_de_mutation sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion non sans_intention.tarif_personnes_non_parentes_tableau_iii_777
+  # LEGIARTI000006305462, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_fiducie.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors fiducie.
+  définition hors_fiducie.appréciation_biens_droits_ou_fruits_rattachés_à_fiducie égal à faux
+  définition hors_fiducie.appréciation_transmission_dans_intention_libérale égal à vrai
+  définition hors_fiducie.date_du_transfert égal à |2008-04-01|
+  définition hors_fiducie.objet égal à BienTransféré
+  définition hors_fiducie.valeur_à_la_date_du_transfert égal à 50 000 €
+  définition hors_fiducie.circonstances égal à AbsenceDeContrepartieRéelle
+  assertion (selon hors_fiducie.assiette_droits_de_mutation sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion non hors_fiducie.tarif_personnes_non_parentes_tableau_iii_777
+```
