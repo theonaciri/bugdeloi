@@ -1,0 +1,230 @@
+#### Article 638|LEGIARTI000006305168
+
+A défaut d'actes, les mutations de propriété ou d'usufruit de biens immeubles, de fonds de commerce, de clientèles ou d'offices et les cessions de droit à un bail ou du bénéfice d'une promesse de bail portant sur tout ou partie d'un immeuble font l'objet, dans le mois de l'entrée en possession, de déclarations détaillées et estimatives sur des formules spéciales délivrées par l'administration.
+
+Interface `DéclarationMutationSansActe638@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant indique si un acte existe, qualifie la mutation et le bien et fournit, si elle est connue, la date d’entrée en possession. Les sorties disent si une déclaration détaillée et estimative est requise, le point de départ et la durée du délai, et si une formule spéciale de l’administration est à employer. La date limite n’est pas calculée.
+
+```catala
+déclaration énumération DéclarationMutationSansActe638Mutation:
+  -- MutationDePropriété
+  -- MutationDUsufruit
+  -- CessionDeDroitAuBail
+  -- CessionDuBénéficeDUnePromesseDeBail
+  -- AutreMutation
+
+déclaration énumération DéclarationMutationSansActe638Bien:
+  -- ImmeubleOuPartie
+  -- FondsDeCommerce
+  -- Clientèle
+  -- Office
+  -- AutreBien638
+
+déclaration structure DéclarationMutationSansActe638Délai:
+  donnée date_de_départ contenu date
+  donnée durée_du_délai contenu durée
+
+déclaration champ d'application DéclarationMutationSansActe638:
+  entrée date_d_application contenu date
+  entrée acte_existant contenu booléen
+  entrée mutation contenu DéclarationMutationSansActe638Mutation
+  entrée bien contenu DéclarationMutationSansActe638Bien
+  entrée date_d_entrée_en_possession contenu optionnel de date
+  interne combinaison_visée contenu booléen
+  interne bien_énuméré contenu booléen
+  résultat déclaration_détaillée_estimative_requise contenu booléen
+  résultat délai_nominal contenu optionnel de DéclarationMutationSansActe638Délai
+  résultat formulaire_spécial_administration contenu booléen
+
+champ d'application DéclarationMutationSansActe638:
+  # LEGIARTI000006305168, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # CGI, article 638 : immeubles, fonds de commerce, clientèles et offices.
+  définition bien_énuméré égal à
+    selon bien sous forme
+    -- ImmeubleOuPartie : vrai
+    -- FondsDeCommerce : vrai
+    -- Clientèle : vrai
+    -- Office : vrai
+    -- AutreBien638 : faux
+
+  # CGI, article 638 : mutations de propriété ou d'usufruit de ces biens ; cessions de droit à un bail ou du
+  # bénéfice d'une promesse de bail portant sur tout ou partie d'un immeuble.
+  définition combinaison_visée égal à
+    selon mutation sous forme
+    -- MutationDePropriété : bien_énuméré
+    -- MutationDUsufruit : bien_énuméré
+    -- CessionDeDroitAuBail : bien sous forme ImmeubleOuPartie
+    -- CessionDuBénéficeDUnePromesseDeBail : bien sous forme ImmeubleOuPartie
+    -- AutreMutation : faux
+
+  # CGI, article 638 : déclaration détaillée et estimative à défaut d'acte.
+  définition déclaration_détaillée_estimative_requise égal à
+    non acte_existant et combinaison_visée
+
+  # CGI, article 638 : dans le mois de l'entrée en possession.
+  définition délai_nominal égal à
+    si non déclaration_détaillée_estimative_requise alors Absent
+    sinon
+      selon date_d_entrée_en_possession sous forme
+      -- Présent contenu entrée_en_possession :
+        Présent contenu DéclarationMutationSansActe638Délai {
+          -- date_de_départ: entrée_en_possession
+          # CGI, article 638 : délai d'un mois.
+          -- durée_du_délai: 1 mois
+        }
+      -- Absent : Absent
+
+  # CGI, article 638 : sur des formules spéciales délivrées par l'administration.
+  définition formulaire_spécial_administration égal à déclaration_détaillée_estimative_requise
+
+#[test]
+déclaration champ d'application TestDéclarationMutationSansActe638:
+  propriété_d_immeuble champ d'application DéclarationMutationSansActe638
+  usufruit_de_fonds champ d'application DéclarationMutationSansActe638
+  clientèle champ d'application DéclarationMutationSansActe638
+  office champ d'application DéclarationMutationSansActe638
+  droit_au_bail champ d'application DéclarationMutationSansActe638
+  promesse_de_bail champ d'application DéclarationMutationSansActe638
+  bail_hors_immeuble champ d'application DéclarationMutationSansActe638
+  promesse_hors_immeuble champ d'application DéclarationMutationSansActe638
+  avec_acte champ d'application DéclarationMutationSansActe638
+  autre_bien champ d'application DéclarationMutationSansActe638
+  autre_mutation champ d'application DéclarationMutationSansActe638
+  sans_date champ d'application DéclarationMutationSansActe638
+
+champ d'application TestDéclarationMutationSansActe638:
+  # LEGIARTI000006305168, date de début de la version : le cas s'applique dès le premier jour.
+  définition propriété_d_immeuble.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mutation de propriété d'un immeuble sans acte.
+  définition propriété_d_immeuble.acte_existant égal à faux
+  définition propriété_d_immeuble.mutation égal à MutationDePropriété
+  définition propriété_d_immeuble.bien égal à ImmeubleOuPartie
+  définition propriété_d_immeuble.date_d_entrée_en_possession égal à Présent contenu |1980-02-10|
+  assertion propriété_d_immeuble.déclaration_détaillée_estimative_requise
+  assertion propriété_d_immeuble.formulaire_spécial_administration
+  assertion propriété_d_immeuble.délai_nominal = Présent contenu DéclarationMutationSansActe638Délai { -- date_de_départ: |1980-02-10| -- durée_du_délai: 1 mois }
+  # LEGIARTI000006305168, date de début de la version : le cas s'applique dès le premier jour.
+  définition usufruit_de_fonds.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mutation d'usufruit d'un fonds de commerce.
+  définition usufruit_de_fonds.acte_existant égal à faux
+  définition usufruit_de_fonds.mutation égal à MutationDUsufruit
+  définition usufruit_de_fonds.bien égal à FondsDeCommerce
+  définition usufruit_de_fonds.date_d_entrée_en_possession égal à Présent contenu |1980-02-10|
+  assertion usufruit_de_fonds.déclaration_détaillée_estimative_requise
+  assertion usufruit_de_fonds.formulaire_spécial_administration
+  assertion usufruit_de_fonds.délai_nominal = Présent contenu DéclarationMutationSansActe638Délai { -- date_de_départ: |1980-02-10| -- durée_du_délai: 1 mois }
+  # LEGIARTI000006305168, date de début de la version : le cas s'applique dès le premier jour.
+  définition clientèle.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mutation d'une clientèle.
+  définition clientèle.acte_existant égal à faux
+  définition clientèle.mutation égal à MutationDePropriété
+  définition clientèle.bien égal à Clientèle
+  définition clientèle.date_d_entrée_en_possession égal à Présent contenu |1980-02-10|
+  assertion clientèle.déclaration_détaillée_estimative_requise
+  assertion clientèle.formulaire_spécial_administration
+  assertion clientèle.délai_nominal = Présent contenu DéclarationMutationSansActe638Délai { -- date_de_départ: |1980-02-10| -- durée_du_délai: 1 mois }
+  # LEGIARTI000006305168, date de début de la version : le cas s'applique dès le premier jour.
+  définition office.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mutation d'un office.
+  définition office.acte_existant égal à faux
+  définition office.mutation égal à MutationDePropriété
+  définition office.bien égal à Office
+  définition office.date_d_entrée_en_possession égal à Présent contenu |1980-02-10|
+  assertion office.déclaration_détaillée_estimative_requise
+  assertion office.formulaire_spécial_administration
+  assertion office.délai_nominal = Présent contenu DéclarationMutationSansActe638Délai { -- date_de_départ: |1980-02-10| -- durée_du_délai: 1 mois }
+  # LEGIARTI000006305168, date de début de la version : le cas s'applique dès le premier jour.
+  définition droit_au_bail.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession de droit au bail sur un immeuble.
+  définition droit_au_bail.acte_existant égal à faux
+  définition droit_au_bail.mutation égal à CessionDeDroitAuBail
+  définition droit_au_bail.bien égal à ImmeubleOuPartie
+  définition droit_au_bail.date_d_entrée_en_possession égal à Présent contenu |1980-02-10|
+  assertion droit_au_bail.déclaration_détaillée_estimative_requise
+  assertion droit_au_bail.formulaire_spécial_administration
+  assertion droit_au_bail.délai_nominal = Présent contenu DéclarationMutationSansActe638Délai { -- date_de_départ: |1980-02-10| -- durée_du_délai: 1 mois }
+  # LEGIARTI000006305168, date de début de la version : le cas s'applique dès le premier jour.
+  définition promesse_de_bail.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession du bénéfice d'une promesse de bail sur un immeuble.
+  définition promesse_de_bail.acte_existant égal à faux
+  définition promesse_de_bail.mutation égal à CessionDuBénéficeDUnePromesseDeBail
+  définition promesse_de_bail.bien égal à ImmeubleOuPartie
+  définition promesse_de_bail.date_d_entrée_en_possession égal à Présent contenu |1980-02-10|
+  assertion promesse_de_bail.déclaration_détaillée_estimative_requise
+  assertion promesse_de_bail.formulaire_spécial_administration
+  assertion promesse_de_bail.délai_nominal = Présent contenu DéclarationMutationSansActe638Délai { -- date_de_départ: |1980-02-10| -- durée_du_délai: 1 mois }
+  # LEGIARTI000006305168, date de début de la version : le cas s'applique dès le premier jour.
+  définition bail_hors_immeuble.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession de droit au bail sur un fonds.
+  définition bail_hors_immeuble.acte_existant égal à faux
+  définition bail_hors_immeuble.mutation égal à CessionDeDroitAuBail
+  définition bail_hors_immeuble.bien égal à FondsDeCommerce
+  définition bail_hors_immeuble.date_d_entrée_en_possession égal à Présent contenu |1980-02-10|
+  assertion non bail_hors_immeuble.déclaration_détaillée_estimative_requise
+  assertion non bail_hors_immeuble.formulaire_spécial_administration
+  assertion (selon bail_hors_immeuble.délai_nominal sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305168, date de début de la version : le cas s'applique dès le premier jour.
+  définition promesse_hors_immeuble.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; promesse de bail sur un office.
+  définition promesse_hors_immeuble.acte_existant égal à faux
+  définition promesse_hors_immeuble.mutation égal à CessionDuBénéficeDUnePromesseDeBail
+  définition promesse_hors_immeuble.bien égal à Office
+  définition promesse_hors_immeuble.date_d_entrée_en_possession égal à Présent contenu |1980-02-10|
+  assertion non promesse_hors_immeuble.déclaration_détaillée_estimative_requise
+  assertion non promesse_hors_immeuble.formulaire_spécial_administration
+  assertion (selon promesse_hors_immeuble.délai_nominal sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305168, date de début de la version : le cas s'applique dès le premier jour.
+  définition avec_acte.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mutation constatée par un acte.
+  définition avec_acte.acte_existant égal à vrai
+  définition avec_acte.mutation égal à MutationDePropriété
+  définition avec_acte.bien égal à ImmeubleOuPartie
+  définition avec_acte.date_d_entrée_en_possession égal à Présent contenu |1980-02-10|
+  assertion non avec_acte.déclaration_détaillée_estimative_requise
+  assertion non avec_acte.formulaire_spécial_administration
+  assertion (selon avec_acte.délai_nominal sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305168, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_bien.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre bien.
+  définition autre_bien.acte_existant égal à faux
+  définition autre_bien.mutation égal à MutationDePropriété
+  définition autre_bien.bien égal à AutreBien638
+  définition autre_bien.date_d_entrée_en_possession égal à Présent contenu |1980-02-10|
+  assertion non autre_bien.déclaration_détaillée_estimative_requise
+  assertion non autre_bien.formulaire_spécial_administration
+  assertion (selon autre_bien.délai_nominal sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305168, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_mutation.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération.
+  définition autre_mutation.acte_existant égal à faux
+  définition autre_mutation.mutation égal à AutreMutation
+  définition autre_mutation.bien égal à ImmeubleOuPartie
+  définition autre_mutation.date_d_entrée_en_possession égal à Présent contenu |1980-02-10|
+  assertion non autre_mutation.déclaration_détaillée_estimative_requise
+  assertion non autre_mutation.formulaire_spécial_administration
+  assertion (selon autre_mutation.délai_nominal sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305168, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_date.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entrée en possession non datée.
+  définition sans_date.acte_existant égal à faux
+  définition sans_date.mutation égal à MutationDePropriété
+  définition sans_date.bien égal à ImmeubleOuPartie
+  définition sans_date.date_d_entrée_en_possession égal à Absent
+  assertion sans_date.déclaration_détaillée_estimative_requise
+  assertion sans_date.formulaire_spécial_administration
+  assertion (selon sans_date.délai_nominal sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

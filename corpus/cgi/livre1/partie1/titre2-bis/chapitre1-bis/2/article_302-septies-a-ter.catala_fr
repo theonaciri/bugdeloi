@@ -1,0 +1,154 @@
+#### Article 302 septies A ter|LEGIARTI000006304653
+
+L'option pour le régime simplifié d'imposition des bénéfices industriels et commerciaux peut être exercée chaque année. Les entreprises nouvelles exercent cette option dans les délais prévus pour le dépôt de la déclaration concernant leur premier exercice ou leur première période d'activité visée à l'article 53 A ou au 1 de l'article 223 (1). Ce délai est également applicable aux entreprises nouvelles qui désirent se placer sous le régime de droit commun d'imposition du bénéfice réel.
+
+Interface `OptionSimplifiéBICEntrepriseNouvelle@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant apprécie si l’entreprise est nouvelle, indique le régime souhaité, l’échéance de dépôt de la déclaration du premier exercice ou de la première période d’activité et la date de l’option. Les sorties disent si l’option porte sur le régime simplifié, ouverte chaque année, donnent la date limite propre aux entreprises nouvelles et situent l’option par rapport à elle. Les autres conditions d’accès et la note (1) ne sont pas traduites.
+
+```catala
+déclaration énumération OptionSimplifiéBICEntrepriseNouvelleRégime:
+  -- SimplifiéBIC
+  -- RéelDeDroitCommun
+  -- AutreRégime
+
+déclaration énumération OptionSimplifiéBICEntrepriseNouvelleComparaison:
+  -- DansLeDélai
+  -- OptionTardive
+
+déclaration champ d'application OptionSimplifiéBICEntrepriseNouvelle:
+  entrée date_d_application contenu date
+  entrée appréciation_entreprise_nouvelle contenu booléen
+  entrée régime_souhaité contenu OptionSimplifiéBICEntrepriseNouvelleRégime
+  entrée échéance_première_déclaration_53_a_ou_223 contenu optionnel de date
+  entrée date_d_option contenu optionnel de date
+  résultat faculté_annuelle_simplifié_selon_article contenu booléen
+  résultat date_limite_spéciale contenu optionnel de date
+  résultat comparaison_au_délai_spécial contenu optionnel de OptionSimplifiéBICEntrepriseNouvelleComparaison
+
+champ d'application OptionSimplifiéBICEntrepriseNouvelle:
+  # LEGIARTI000006304653, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+  # CGI, article 302 septies A ter, premier alinéa : l'option pour le régime simplifié peut être exercée
+  # chaque année.
+  définition faculté_annuelle_simplifié_selon_article égal à
+    régime_souhaité sous forme SimplifiéBIC
+
+  # CGI, article 302 septies A ter, second alinéa : les entreprises nouvelles optent, pour le simplifié ou
+  # pour le réel de droit commun, dans le délai de dépôt de la première déclaration.
+  définition date_limite_spéciale égal à
+    si appréciation_entreprise_nouvelle
+      et (selon régime_souhaité sous forme
+          -- SimplifiéBIC : vrai
+          -- RéelDeDroitCommun : vrai
+          -- AutreRégime : faux)
+    alors échéance_première_déclaration_53_a_ou_223
+    sinon Absent
+
+  définition comparaison_au_délai_spécial égal à
+    selon date_limite_spéciale sous forme
+    -- Présent contenu limite :
+      (selon date_d_option sous forme
+       -- Présent contenu option_exercée :
+         si option_exercée <= limite
+         alors Présent contenu DansLeDélai
+         sinon Présent contenu OptionTardive
+       -- Absent : Absent)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestOptionSimplifiéBICEntrepriseNouvelle:
+  au_dernier_jour champ d'application OptionSimplifiéBICEntrepriseNouvelle
+  tardive champ d'application OptionSimplifiéBICEntrepriseNouvelle
+  réel_normal champ d'application OptionSimplifiéBICEntrepriseNouvelle
+  entreprise_ancienne champ d'application OptionSimplifiéBICEntrepriseNouvelle
+  autre_régime champ d'application OptionSimplifiéBICEntrepriseNouvelle
+  sans_échéance champ d'application OptionSimplifiéBICEntrepriseNouvelle
+  sans_option champ d'application OptionSimplifiéBICEntrepriseNouvelle
+
+champ d'application TestOptionSimplifiéBICEntrepriseNouvelle:
+  # LEGIARTI000006304653, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_dernier_jour.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; option simplifiée le jour de l'échéance.
+  définition au_dernier_jour.appréciation_entreprise_nouvelle égal à vrai
+  définition au_dernier_jour.régime_souhaité égal à SimplifiéBIC
+  définition au_dernier_jour.échéance_première_déclaration_53_a_ou_223 égal à Présent contenu |2003-04-30|
+  définition au_dernier_jour.date_d_option égal à Présent contenu |2003-04-30|
+  assertion au_dernier_jour.faculté_annuelle_simplifié_selon_article
+  assertion au_dernier_jour.date_limite_spéciale = Présent contenu |2003-04-30|
+  assertion (selon au_dernier_jour.comparaison_au_délai_spécial sous forme
+    -- Présent contenu c : c sous forme DansLeDélai
+    -- Absent : faux)
+  # LEGIARTI000006304653, date de début de la version : le cas s'applique dès le premier jour.
+  définition tardive.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; option le lendemain.
+  définition tardive.appréciation_entreprise_nouvelle égal à vrai
+  définition tardive.régime_souhaité égal à SimplifiéBIC
+  définition tardive.échéance_première_déclaration_53_a_ou_223 égal à Présent contenu |2003-04-30|
+  définition tardive.date_d_option égal à Présent contenu |2003-05-01|
+  assertion tardive.faculté_annuelle_simplifié_selon_article
+  assertion tardive.date_limite_spéciale = Présent contenu |2003-04-30|
+  assertion (selon tardive.comparaison_au_délai_spécial sous forme
+    -- Présent contenu c : c sous forme OptionTardive
+    -- Absent : faux)
+  # LEGIARTI000006304653, date de début de la version : le cas s'applique dès le premier jour.
+  définition réel_normal.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entreprise nouvelle choisissant le réel de droit commun.
+  définition réel_normal.appréciation_entreprise_nouvelle égal à vrai
+  définition réel_normal.régime_souhaité égal à RéelDeDroitCommun
+  définition réel_normal.échéance_première_déclaration_53_a_ou_223 égal à Présent contenu |2003-04-30|
+  définition réel_normal.date_d_option égal à Présent contenu |2003-02-01|
+  assertion non réel_normal.faculté_annuelle_simplifié_selon_article
+  assertion réel_normal.date_limite_spéciale = Présent contenu |2003-04-30|
+  assertion (selon réel_normal.comparaison_au_délai_spécial sous forme
+    -- Présent contenu c : c sous forme DansLeDélai
+    -- Absent : faux)
+  # LEGIARTI000006304653, date de début de la version : le cas s'applique dès le premier jour.
+  définition entreprise_ancienne.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entreprise qui n'est pas nouvelle.
+  définition entreprise_ancienne.appréciation_entreprise_nouvelle égal à faux
+  définition entreprise_ancienne.régime_souhaité égal à SimplifiéBIC
+  définition entreprise_ancienne.échéance_première_déclaration_53_a_ou_223 égal à Présent contenu |2003-04-30|
+  définition entreprise_ancienne.date_d_option égal à Présent contenu |2003-02-01|
+  assertion entreprise_ancienne.faculté_annuelle_simplifié_selon_article
+  assertion entreprise_ancienne.date_limite_spéciale = Absent
+  assertion (selon entreprise_ancienne.comparaison_au_délai_spécial sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006304653, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_régime.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre régime.
+  définition autre_régime.appréciation_entreprise_nouvelle égal à vrai
+  définition autre_régime.régime_souhaité égal à AutreRégime
+  définition autre_régime.échéance_première_déclaration_53_a_ou_223 égal à Présent contenu |2003-04-30|
+  définition autre_régime.date_d_option égal à Présent contenu |2003-02-01|
+  assertion non autre_régime.faculté_annuelle_simplifié_selon_article
+  assertion autre_régime.date_limite_spéciale = Absent
+  assertion (selon autre_régime.comparaison_au_délai_spécial sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006304653, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_échéance.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échéance non fournie.
+  définition sans_échéance.appréciation_entreprise_nouvelle égal à vrai
+  définition sans_échéance.régime_souhaité égal à SimplifiéBIC
+  définition sans_échéance.échéance_première_déclaration_53_a_ou_223 égal à Absent
+  définition sans_échéance.date_d_option égal à Présent contenu |2003-02-01|
+  assertion sans_échéance.faculté_annuelle_simplifié_selon_article
+  assertion sans_échéance.date_limite_spéciale = Absent
+  assertion (selon sans_échéance.comparaison_au_délai_spécial sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006304653, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_option.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'option non fournie.
+  définition sans_option.appréciation_entreprise_nouvelle égal à vrai
+  définition sans_option.régime_souhaité égal à SimplifiéBIC
+  définition sans_option.échéance_première_déclaration_53_a_ou_223 égal à Présent contenu |2003-04-30|
+  définition sans_option.date_d_option égal à Absent
+  assertion sans_option.faculté_annuelle_simplifié_selon_article
+  assertion sans_option.date_limite_spéciale = Présent contenu |2003-04-30|
+  assertion (selon sans_option.comparaison_au_délai_spécial sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

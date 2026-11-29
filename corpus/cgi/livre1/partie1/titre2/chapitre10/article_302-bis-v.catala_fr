@@ -1,0 +1,92 @@
+#### Article 302 bis V|LEGIARTI000006304607
+
+La redevance sanitaire visée à l'article 302 bis S est également perçue à l'importation des viandes, préparées ou non. Elle est due par l'importateur ou le déclarant en douane. Elle est constatée et recouvrée par le service des douanes selon les mêmes règles, sous les mêmes garanties, privilèges et sanctions qu'en matière de droits de douane.
+
+Interface `RedevanceSanitaireImportationViandes@v1`. Version applicable à compter du 1993-01-01, sans date de fin connue.
+
+L’appelant indique s’il s’agit d’une importation de viandes, préparées ou non, et identifie l’importateur et le déclarant en douane. Les sorties disent si la redevance sanitaire est perçue, désignent ceux que le texte vise et l’autorité et les règles de recouvrement. La liquidation et le détail du recouvrement ne sont pas traduits.
+
+```catala
+déclaration structure RedevanceSanitaireImportationViandesDébiteurs:
+  donnée importateur contenu entier
+  donnée déclarant contenu entier
+
+déclaration énumération RedevanceSanitaireImportationViandesAutorité:
+  -- ServiceDesDouanes
+
+déclaration énumération RedevanceSanitaireImportationViandesRègles:
+  -- DroitsDeDouane
+
+déclaration structure RedevanceSanitaireImportationViandesRecouvrement:
+  donnée autorité contenu RedevanceSanitaireImportationViandesAutorité
+  donnée régime contenu RedevanceSanitaireImportationViandesRègles
+
+déclaration champ d'application RedevanceSanitaireImportationViandes:
+  entrée date_d_application contenu date
+  entrée importation_et_nature_viande contenu booléen
+  entrée importateur contenu entier
+  entrée déclarant contenu entier
+  résultat redevance_due_à_l_importation contenu booléen
+  résultat débiteurs_désignés contenu optionnel de RedevanceSanitaireImportationViandesDébiteurs
+  résultat autorité_et_régime contenu optionnel de RedevanceSanitaireImportationViandesRecouvrement
+
+champ d'application RedevanceSanitaireImportationViandes:
+  # LEGIARTI000006304607, début de validité de la version.
+  assertion date_d_application >= |1993-01-01|
+  # CGI, article 302 bis V, premier alinéa : redevance perçue à l'importation des viandes, préparées ou non.
+  définition redevance_due_à_l_importation égal à importation_et_nature_viande
+
+  # TODO juridique : quand l'importateur et le déclarant diffèrent, le texte les désigne par « ou » sans
+  # répartir la dette ; les deux identifiants sont restitués.
+  # CGI, article 302 bis V, premier alinéa : due par l'importateur ou le déclarant en douane.
+  définition débiteurs_désignés égal à
+    si redevance_due_à_l_importation
+    alors Présent contenu RedevanceSanitaireImportationViandesDébiteurs { -- importateur: importateur -- déclarant: déclarant }
+    sinon Absent
+
+  # CGI, article 302 bis V, second alinéa : constatation et recouvrement par les douanes, selon les règles
+  # des droits de douane.
+  définition autorité_et_régime égal à
+    si redevance_due_à_l_importation
+    alors Présent contenu RedevanceSanitaireImportationViandesRecouvrement { -- autorité: ServiceDesDouanes -- régime: DroitsDeDouane }
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestRedevanceSanitaireImportationViandes:
+  importation champ d'application RedevanceSanitaireImportationViandes
+  même_personne champ d'application RedevanceSanitaireImportationViandes
+  autre_opération champ d'application RedevanceSanitaireImportationViandes
+
+champ d'application TestRedevanceSanitaireImportationViandes:
+  # LEGIARTI000006304607, date de début de la version : le cas s'applique dès le premier jour.
+  définition importation.date_d_application égal à |1993-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; importation de viandes, importateur 1 et déclarant 2.
+  définition importation.importation_et_nature_viande égal à vrai
+  définition importation.importateur égal à 1
+  définition importation.déclarant égal à 2
+  assertion importation.redevance_due_à_l_importation
+  assertion importation.débiteurs_désignés = Présent contenu RedevanceSanitaireImportationViandesDébiteurs { -- importateur: 1 -- déclarant: 2 }
+  assertion (selon importation.autorité_et_régime sous forme
+    -- Présent contenu a : (a.autorité sous forme ServiceDesDouanes) et (a.régime sous forme DroitsDeDouane)
+    -- Absent : faux)
+  # LEGIARTI000006304607, date de début de la version : le cas s'applique dès le premier jour.
+  définition même_personne.date_d_application égal à |1993-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; importateur également déclarant.
+  définition même_personne.importation_et_nature_viande égal à vrai
+  définition même_personne.importateur égal à 1
+  définition même_personne.déclarant égal à 1
+  assertion même_personne.débiteurs_désignés = Présent contenu RedevanceSanitaireImportationViandesDébiteurs { -- importateur: 1 -- déclarant: 1 }
+  # LEGIARTI000006304607, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |1993-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération qui n'est pas une importation de viandes.
+  définition autre_opération.importation_et_nature_viande égal à faux
+  définition autre_opération.importateur égal à 1
+  définition autre_opération.déclarant égal à 2
+  assertion non autre_opération.redevance_due_à_l_importation
+  assertion (selon autre_opération.débiteurs_désignés sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon autre_opération.autorité_et_régime sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
