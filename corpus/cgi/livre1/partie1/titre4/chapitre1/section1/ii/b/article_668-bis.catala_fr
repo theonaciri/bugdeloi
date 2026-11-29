@@ -1,0 +1,72 @@
+#### Article 668 bis|LEGIARTI000006305218
+
+Pour la liquidation des droits d'enregistrement et de la taxe de publicité foncière, la valeur de la créance détenue sur une fiducie est évaluée à la valeur vénale réelle nette des biens mis en fiducie ou des biens acquis en remploi, à la date du fait générateur de l'impôt.
+
+Interface `ÉvaluationCréanceFiducie668Bis@v1`. Version applicable à compter du 2007-02-21, sans date de fin connue.
+
+L’appelant apprécie si la créance est détenue sur une fiducie, fournit la date du fait générateur de l’impôt, indique les biens visés (mis en fiducie ou acquis en remploi) et leur valeur vénale réelle nette à cette date. La sortie donne la date de référence et la valeur de la créance ; elle est absente pour une autre créance. L’estimation de la valeur vénale et le calcul du net ne sont pas traduits.
+
+```catala
+déclaration énumération ÉvaluationCréanceFiducie668BisBiens:
+  -- BiensMisEnFiducie
+  -- BiensAcquisEnRemploi
+
+déclaration structure ÉvaluationCréanceFiducie668BisValeur:
+  donnée date_de_référence contenu date
+  donnée montant contenu argent
+
+déclaration champ d'application ÉvaluationCréanceFiducie668Bis:
+  entrée date_d_application contenu date
+  entrée appréciation_créance_détenue_sur_une_fiducie contenu booléen
+  entrée date_du_fait_générateur contenu date
+  entrée biens_visés contenu ÉvaluationCréanceFiducie668BisBiens
+  entrée valeur_vénale_réelle_nette_à_cette_date contenu argent
+  résultat valeur_fiscale_de_la_créance contenu optionnel de ÉvaluationCréanceFiducie668BisValeur
+
+champ d'application ÉvaluationCréanceFiducie668Bis:
+  # LEGIARTI000006305218, début de validité de la version.
+  assertion date_d_application >= |2007-02-21|
+  # CGI, article 668 bis : valeur vénale réelle nette des biens mis en fiducie ou acquis en remploi, à la
+  # date du fait générateur de l'impôt.
+  définition valeur_fiscale_de_la_créance égal à
+    si appréciation_créance_détenue_sur_une_fiducie
+    alors Présent contenu ÉvaluationCréanceFiducie668BisValeur {
+      -- date_de_référence: date_du_fait_générateur
+      -- montant: valeur_vénale_réelle_nette_à_cette_date
+    }
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestÉvaluationCréanceFiducie668Bis:
+  mis_en_fiducie champ d'application ÉvaluationCréanceFiducie668Bis
+  remploi champ d'application ÉvaluationCréanceFiducie668Bis
+  autre_créance champ d'application ÉvaluationCréanceFiducie668Bis
+
+champ d'application TestÉvaluationCréanceFiducie668Bis:
+  # LEGIARTI000006305218, date de début de la version : le cas s'applique dès le premier jour.
+  définition mis_en_fiducie.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; créance évaluée sur les biens mis en fiducie.
+  définition mis_en_fiducie.appréciation_créance_détenue_sur_une_fiducie égal à vrai
+  définition mis_en_fiducie.date_du_fait_générateur égal à |2008-05-10|
+  définition mis_en_fiducie.biens_visés égal à BiensMisEnFiducie
+  définition mis_en_fiducie.valeur_vénale_réelle_nette_à_cette_date égal à 80 000 €
+  assertion mis_en_fiducie.valeur_fiscale_de_la_créance = Présent contenu ÉvaluationCréanceFiducie668BisValeur { -- date_de_référence: |2008-05-10| -- montant: 80 000 € }
+  # LEGIARTI000006305218, date de début de la version : le cas s'applique dès le premier jour.
+  définition remploi.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; créance évaluée sur les biens acquis en remploi, à une autre date.
+  définition remploi.appréciation_créance_détenue_sur_une_fiducie égal à vrai
+  définition remploi.date_du_fait_générateur égal à |2009-01-15|
+  définition remploi.biens_visés égal à BiensAcquisEnRemploi
+  définition remploi.valeur_vénale_réelle_nette_à_cette_date égal à 95 000 €
+  assertion remploi.valeur_fiscale_de_la_créance = Présent contenu ÉvaluationCréanceFiducie668BisValeur { -- date_de_référence: |2009-01-15| -- montant: 95 000 € }
+  # LEGIARTI000006305218, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_créance.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; créance qui n'est pas détenue sur une fiducie.
+  définition autre_créance.appréciation_créance_détenue_sur_une_fiducie égal à faux
+  définition autre_créance.date_du_fait_générateur égal à |2008-05-10|
+  définition autre_créance.biens_visés égal à BiensMisEnFiducie
+  définition autre_créance.valeur_vénale_réelle_nette_à_cette_date égal à 80 000 €
+  assertion (selon autre_créance.valeur_fiscale_de_la_créance sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

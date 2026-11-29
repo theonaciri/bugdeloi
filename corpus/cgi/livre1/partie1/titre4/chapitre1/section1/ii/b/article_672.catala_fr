@@ -1,0 +1,158 @@
+#### Article 672|LEGIARTI000006305221
+
+Sont affranchies de la pluralité édictée par l'article 671, dans les actes civils, les dispositions indépendantes et non sujettes à une imposition proportionnelle ou progressive. Lorsqu'un acte contient plusieurs dispositions indépendantes donnant ouverture, les unes à une imposition proportionnelle ou progressive, les autres à une imposition fixe, il n'est rien perçu sur ces dernières dispositions, sauf application de l'imposition fixe la plus élevée comme minimum de perception, si le montant des impositions proportionnelles ou progressives exigibles est inférieur.
+
+Interface `PlancherImpositionPluralité672@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant indique si l’acte est civil et fournit ses dispositions indépendantes, chacune avec son type d’imposition (fixe, proportionnelle ou progressive, ou autre imposition ni proportionnelle ni progressive) et le montant exigible selon son tarif. Les sorties listent les dispositions affranchies de la pluralité dans un acte civil et, pour un acte réunissant des impositions proportionnelles ou progressives et des impositions fixes, la perception globale. La perception d’un acte ne comportant que des dispositions fixes n’est pas traduite.
+
+```catala
+déclaration énumération PlancherImpositionPluralité672Type:
+  -- ImpositionFixe
+  -- ProportionnelleOuProgressive
+  -- AutreSansImpositionProportionnelle
+
+déclaration structure PlancherImpositionPluralité672Disposition:
+  donnée identifiant contenu entier
+  donnée type_d_imposition contenu PlancherImpositionPluralité672Type
+  donnée montant_exigible contenu argent
+
+déclaration champ d'application PlancherImpositionPluralité672:
+  entrée date_d_application contenu date
+  entrée acte_civil contenu booléen
+  entrée dispositions_indépendantes contenu liste de PlancherImpositionPluralité672Disposition
+  interne proportionnelles contenu liste de PlancherImpositionPluralité672Disposition
+  interne fixes contenu liste de PlancherImpositionPluralité672Disposition
+  résultat dispositions_affranchies_de_pluralité contenu liste de entier
+  résultat perception_globale_cas_mixte contenu optionnel de argent
+
+champ d'application PlancherImpositionPluralité672:
+  # LEGIARTI000006305221, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 672 : un montant exigible n'est pas négatif.
+  assertion pour tout d parmi dispositions_indépendantes on a d.montant_exigible >= 0 €
+  # Cohérence des entrées, CGI, article 672 : une disposition figure une seule fois.
+  assertion pour tout a parmi dispositions_indépendantes on a
+    (nombre de (liste de b parmi dispositions_indépendantes tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 672 : sans doublon.
+    = 1
+
+  définition proportionnelles égal à
+    liste de d parmi dispositions_indépendantes tel que d.type_d_imposition sous forme ProportionnelleOuProgressive
+
+  définition fixes égal à
+    liste de d parmi dispositions_indépendantes tel que d.type_d_imposition sous forme ImpositionFixe
+
+  # CGI, article 672, premier alinéa : dans les actes civils, les dispositions non sujettes à une imposition
+  # proportionnelle ou progressive sont affranchies de la pluralité.
+  définition dispositions_affranchies_de_pluralité égal à
+    si non acte_civil alors []
+    sinon
+      transforme chaque retenue parmi
+        (liste de d parmi dispositions_indépendantes tel que
+          non (d.type_d_imposition sous forme ProportionnelleOuProgressive))
+      en retenue.identifiant
+
+  # TODO juridique : le second alinéa vise les dispositions à imposition fixe ; les dispositions d'un autre
+  # type sans imposition proportionnelle n'entrent pas dans la perception globale. Il est appliqué à tout
+  # acte, faute de restriction aux actes civils.
+  # CGI, article 672, second alinéa : rien sur les dispositions fixes, sauf l'imposition fixe la plus élevée
+  # comme minimum de perception.
+  définition perception_globale_cas_mixte égal à
+    si nombre de proportionnelles = 0 ou nombre de fixes = 0 alors Absent
+    sinon
+      soit total égal à
+        Argent.somme de (transforme chaque d parmi proportionnelles en d.montant_exigible)
+      dans
+      soit plancher égal à
+        # CGI, article 672, second alinéa : imposition fixe la plus élevée, cherchée à partir de zéro.
+        combine tout d parmi fixes dans plus_élevé initialement 0 €
+        avec (Argent.max de plus_élevé, d.montant_exigible)
+      dans
+      Présent contenu (Argent.max de total, plancher)
+
+#[test]
+déclaration champ d'application TestPlancherImpositionPluralité672:
+  civil_mixte champ d'application PlancherImpositionPluralité672
+  autre_acte_mixte champ d'application PlancherImpositionPluralité672
+  plancher_appliqué champ d'application PlancherImpositionPluralité672
+  égalité champ d'application PlancherImpositionPluralité672
+  un_centime_sous champ d'application PlancherImpositionPluralité672
+  fixes_seules champ d'application PlancherImpositionPluralité672
+  proportionnelles_seules champ d'application PlancherImpositionPluralité672
+  mixte_sans_fixe champ d'application PlancherImpositionPluralité672
+
+champ d'application TestPlancherImpositionPluralité672:
+  # LEGIARTI000006305221, date de début de la version : le cas s'applique dès le premier jour.
+  définition civil_mixte.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte civil mixte : 500 € proportionnels supérieurs au droit fixe le plus élevé de 125 €.
+  définition civil_mixte.acte_civil égal à vrai
+  définition civil_mixte.dispositions_indépendantes égal à [PlancherImpositionPluralité672Disposition { -- identifiant: 1 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 300 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 2 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 200 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 3 -- type_d_imposition: ImpositionFixe -- montant_exigible: 125 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 4 -- type_d_imposition: ImpositionFixe -- montant_exigible: 75 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 5 -- type_d_imposition: AutreSansImpositionProportionnelle -- montant_exigible: 900 € }]
+  assertion nombre de civil_mixte.dispositions_affranchies_de_pluralité = 3
+  assertion existe i parmi civil_mixte.dispositions_affranchies_de_pluralité tel que i = 3
+  assertion existe i parmi civil_mixte.dispositions_affranchies_de_pluralité tel que i = 4
+  assertion existe i parmi civil_mixte.dispositions_affranchies_de_pluralité tel que i = 5
+  assertion civil_mixte.perception_globale_cas_mixte = Présent contenu 500 €
+  # LEGIARTI000006305221, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_acte_mixte.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte non civil : pas d'affranchissement, mais le cas mixte s'applique.
+  définition autre_acte_mixte.acte_civil égal à faux
+  définition autre_acte_mixte.dispositions_indépendantes égal à [PlancherImpositionPluralité672Disposition { -- identifiant: 1 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 300 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 2 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 200 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 3 -- type_d_imposition: ImpositionFixe -- montant_exigible: 125 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 4 -- type_d_imposition: ImpositionFixe -- montant_exigible: 75 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 5 -- type_d_imposition: AutreSansImpositionProportionnelle -- montant_exigible: 900 € }]
+  assertion nombre de autre_acte_mixte.dispositions_affranchies_de_pluralité = 0
+  assertion autre_acte_mixte.perception_globale_cas_mixte = Présent contenu 500 €
+  # LEGIARTI000006305221, date de début de la version : le cas s'applique dès le premier jour.
+  définition plancher_appliqué.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 € proportionnels inférieurs au droit fixe le plus élevé : 125 €.
+  définition plancher_appliqué.acte_civil égal à vrai
+  définition plancher_appliqué.dispositions_indépendantes égal à [PlancherImpositionPluralité672Disposition { -- identifiant: 1 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 100 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 3 -- type_d_imposition: ImpositionFixe -- montant_exigible: 125 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 4 -- type_d_imposition: ImpositionFixe -- montant_exigible: 75 € }]
+  assertion nombre de plancher_appliqué.dispositions_affranchies_de_pluralité = 2
+  assertion existe i parmi plancher_appliqué.dispositions_affranchies_de_pluralité tel que i = 3
+  assertion existe i parmi plancher_appliqué.dispositions_affranchies_de_pluralité tel que i = 4
+  assertion plancher_appliqué.perception_globale_cas_mixte = Présent contenu 125 €
+  # LEGIARTI000006305221, date de début de la version : le cas s'applique dès le premier jour.
+  définition égalité.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montants égaux : aucun supplément.
+  définition égalité.acte_civil égal à vrai
+  définition égalité.dispositions_indépendantes égal à [PlancherImpositionPluralité672Disposition { -- identifiant: 1 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 125 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 3 -- type_d_imposition: ImpositionFixe -- montant_exigible: 125 € }]
+  assertion nombre de égalité.dispositions_affranchies_de_pluralité = 1
+  assertion existe i parmi égalité.dispositions_affranchies_de_pluralité tel que i = 3
+  assertion égalité.perception_globale_cas_mixte = Présent contenu 125 €
+  # LEGIARTI000006305221, date de début de la version : le cas s'applique dès le premier jour.
+  définition un_centime_sous.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime sous le droit fixe.
+  définition un_centime_sous.acte_civil égal à vrai
+  définition un_centime_sous.dispositions_indépendantes égal à [PlancherImpositionPluralité672Disposition { -- identifiant: 1 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 124,99 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 3 -- type_d_imposition: ImpositionFixe -- montant_exigible: 125 € }]
+  assertion nombre de un_centime_sous.dispositions_affranchies_de_pluralité = 1
+  assertion existe i parmi un_centime_sous.dispositions_affranchies_de_pluralité tel que i = 3
+  assertion un_centime_sous.perception_globale_cas_mixte = Présent contenu 125 €
+  # LEGIARTI000006305221, date de début de la version : le cas s'applique dès le premier jour.
+  définition fixes_seules.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seules dispositions fixes : affranchies, perception externe.
+  définition fixes_seules.acte_civil égal à vrai
+  définition fixes_seules.dispositions_indépendantes égal à [PlancherImpositionPluralité672Disposition { -- identifiant: 3 -- type_d_imposition: ImpositionFixe -- montant_exigible: 125 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 4 -- type_d_imposition: ImpositionFixe -- montant_exigible: 75 € }]
+  assertion nombre de fixes_seules.dispositions_affranchies_de_pluralité = 2
+  assertion existe i parmi fixes_seules.dispositions_affranchies_de_pluralité tel que i = 3
+  assertion existe i parmi fixes_seules.dispositions_affranchies_de_pluralité tel que i = 4
+  assertion (selon fixes_seules.perception_globale_cas_mixte sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305221, date de début de la version : le cas s'applique dès le premier jour.
+  définition proportionnelles_seules.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seules dispositions proportionnelles.
+  définition proportionnelles_seules.acte_civil égal à vrai
+  définition proportionnelles_seules.dispositions_indépendantes égal à [PlancherImpositionPluralité672Disposition { -- identifiant: 1 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 300 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 2 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 200 € }]
+  assertion nombre de proportionnelles_seules.dispositions_affranchies_de_pluralité = 0
+  assertion (selon proportionnelles_seules.perception_globale_cas_mixte sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305221, date de début de la version : le cas s'applique dès le premier jour.
+  définition mixte_sans_fixe.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; proportionnelle et autre disposition sans imposition fixe : hors du second alinéa.
+  définition mixte_sans_fixe.acte_civil égal à vrai
+  définition mixte_sans_fixe.dispositions_indépendantes égal à [PlancherImpositionPluralité672Disposition { -- identifiant: 1 -- type_d_imposition: ProportionnelleOuProgressive -- montant_exigible: 300 € }; PlancherImpositionPluralité672Disposition { -- identifiant: 5 -- type_d_imposition: AutreSansImpositionProportionnelle -- montant_exigible: 900 € }]
+  assertion nombre de mixte_sans_fixe.dispositions_affranchies_de_pluralité = 1
+  assertion existe i parmi mixte_sans_fixe.dispositions_affranchies_de_pluralité tel que i = 5
+  assertion (selon mixte_sans_fixe.perception_globale_cas_mixte sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
