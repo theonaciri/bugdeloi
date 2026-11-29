@@ -210,9 +210,13 @@ jobs:
             const isAllowedAutoMerge = (filename) =>
               (filename.startsWith('corpus/') && filename.endsWith('.catala_fr')) ||
               (filename.startsWith('corpus/analyses/') && filename.endsWith('.md'));
-            const blocked = files.filter(f => !isAllowedAutoMerge(f.filename));
+            // Un renommage porte aussi son chemin d'origine : les deux doivent être admis, sinon un
+            // fichier protégé déplacé vers un chemin admis passerait sans revue humaine.
+            const blocked = files.filter(f =>
+              !isAllowedAutoMerge(f.filename) ||
+              (f.previous_filename && !isAllowedAutoMerge(f.previous_filename)));
             if (files.length === 0 || blocked.length > 0) {
-              const msg = `**Auto-merge ignoré** : la PR touche des fichiers hors \`corpus/**/*.catala_fr\` et \`corpus/analyses/*.md\` (${blocked.map(f => `\`${f.filename}\``).join(', ')}). Revue humaine requise.`;
+              const msg = `**Auto-merge ignoré** : la PR touche des fichiers hors \`corpus/**/*.catala_fr\` et \`corpus/analyses/*.md\` (${blocked.map(f => f.previous_filename ? `\`${f.previous_filename}\` → \`${f.filename}\`` : `\`${f.filename}\``).join(', ')}). Revue humaine requise.`;
               core.notice(msg);
               await postMergeNote(msg);
               return;

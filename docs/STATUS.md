@@ -36,8 +36,9 @@
 - 2026-11-29 — **Fusion automatique des PR du corpus réparée** (demande du mainteneur). Depuis l'ajout des
   oracles N3, le contrôle répond « ACCEPTED (N2 Compilé + N3 Oracles) » alors que le job `auto-merge`
   n'acceptait que « ACCEPTED (N2 Compilé) » : il était ignoré sur toute PR du corpus. Il accepte les deux
-  verdicts de succès. La liste des fichiers admis et la protection de `main` (`verify`, `corpus-check`,
-  `CodeRabbit`, fils de relecture résolus) ne changent pas.
+  verdicts de succès. Un fichier renommé n'est admis que si son ancien et son nouveau chemin le sont. La
+  liste des chemins admis et la protection de `main` (`verify`, `corpus-check`, `CodeRabbit`, fils de
+  relecture résolus) ne changent pas.
 
 - 2026-11-27 — `tools/bdl.sh` gagne `next N`, `beat --all`, `submit-batch` et `doc` (lots de tâches sans
   manipulation manuelle). La documentation officielle de Catala 1.3.2 (aide-mémoire `syntax_fr.catala_fr`
