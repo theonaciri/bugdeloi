@@ -2,9 +2,9 @@
 
 I. - Sous réserve des dispositions de l'article 1020, l'acquéreur, le donataire, l'héritier ou le légataire d'une œuvre d'art, de livres, d'objets de collections ou de documents de haute valeur artistique ou historique, est exonéré des droits de mutation et des taxes annexes afférents à la transmission de ces biens, lorsqu'il en fait don à l'Etat dans le délai prévu pour l'enregistrement de l'acte constatant la mutation ou de la déclaration de la succession. Le donateur peut stipuler qu'il conservera, sa vie durant, la jouissance du bien donné. Il peut également stipuler que la réserve de jouissance bénéficiera après sa mort à son conjoint. Lorsqu'il s'agit d'une personne morale, la réserve de jouissance prend fin à sa dissolution ; elle ne peut, en tout état de cause, excéder vingt-cinq ans à moins que le bien donné ne soit accessible au public dans des conditions fixées par la décision d'agrément prévue au II. Lorsque la décision d'agrément prévue au II constate que les biens donnés sont attachés à un immeuble, en raison des motifs historiques ou artistiques et lorsque le donateur prend l'engagement de les conserver dans cet immeuble et d'autoriser le public à les visiter, le donateur peut stipuler que la réserve de jouissance bénéficiera successivement aux personnes auxquelles l'immeuble sera transmis tant qu'elles respecteront elles-mêmes cet engagement. II. - La donation est soumise à un agrément donné dans des conditions fixées par décret en Conseil d'Etat (1). Dans les cas prévus aux deuxième et troisième alinéas du I, la décision d'agrément arrête notamment les mesures propres à assurer la conservation et la surveillance des biens donnés à l'Etat. La donation n'est considérée comme réalisée qu'après acceptation, par le donateur, des conditions prévues par la décision d'agrément. En cas de refus d'agrément ou de non-acceptation par le donateur dans le délai imparti par la décision d'agrément, les droits et taxes prévus au I, à l'exclusion de toute pénalité de retard, deviennent exigibles dans le délai d'un mois. III. - Le donateur et ses ayants cause peuvent, à tout moment, renoncer à la réserve de jouissance et remettre les biens à l'Etat.
 
-Interface `DonBiensCulturelsEtat1131@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+Interface `DonBiensCulturelsEtat1131@v2`. Version applicable à compter du 1979-07-01, sans date de fin connue.
 
-L’appelant fournit la nature et la qualité du donateur, le bien et sa haute valeur, la destination du don et son délai, la réserve de l’article 1020, l’agrément et l’acceptation, la date d’observation, les stipulations de jouissance, les décès, la dissolution, le début de la réserve, l’accès public, l’attache à un immeuble, l’engagement, la transmission de l’immeuble, le suivi des engagements et une renonciation. Les sorties donnent le statut du don, l’exonération, l’état de la réserve de jouissance et l’exigibilité des droits après refus. Le décret, la conservation, le montant des droits, l’échéance et la note (1) ne sont pas traduits.
+L’appelant fournit la nature et la qualité du donateur, le bien et sa haute valeur, la destination du don et son délai, la réserve de l’article 1020, l’agrément et l’acceptation, la date d’observation, les stipulations de jouissance, les décès, la dissolution, le début de la réserve, l’accès public, l’attache à un immeuble, l’engagement, la transmission de l’immeuble et sa date, le suivi des engagements et une renonciation. Les sorties donnent le statut du don, l’exonération, l’état de la réserve de jouissance et l’exigibilité des droits après refus. Le décret, la conservation, le montant des droits, l’échéance et la note (1) ne sont pas traduits.
 
 ```catala
 déclaration énumération DonBiensCulturelsEtat1131Nature:
@@ -79,12 +79,14 @@ déclaration champ d'application DonBiensCulturelsEtat1131:
   entrée attache_historique_ou_artistique_constatée_par_agrément contenu booléen
   entrée engagement_de_conservation_et_visite_pris_par_le_donateur contenu booléen
   entrée état_de_transmission_de_l_immeuble_à_la_date_d_observation contenu DonBiensCulturelsEtat1131Transmission
+  entrée date_de_la_transmission_de_l_immeuble contenu optionnel de date
   entrée suivi_des_engagements contenu liste de DonBiensCulturelsEtat1131Suivi
   entrée renonciation_avec_remise_à_l_etat contenu optionnel de date
   interne don_visé contenu booléen
   interne intervenu contenu booléen
     dépend de événement contenu optionnel de date
   interne stipulation_successive_ouverte contenu booléen
+  interne fin_avant_la_transmission contenu booléen
   interne réserve_selon_le_deuxième_alinéa contenu DonBiensCulturelsEtat1131Jouissance
   interne réserve_après_transmission contenu DonBiensCulturelsEtat1131Jouissance
     dépend de bénéficiaire contenu entier
@@ -103,6 +105,19 @@ champ d'application DonBiensCulturelsEtat1131:
       tel que b.identifiant_du_bénéficiaire = a.identifiant_du_bénéficiaire))
     # Cohérence des entrées, CGI, article 1131 : sans doublon.
     = 1
+
+  # Cohérence des entrées, CGI, article 1131 : une date accompagne toute transmission, au plus tard à la date
+  # d'observation.
+  assertion selon état_de_transmission_de_l_immeuble_à_la_date_d_observation sous forme
+    -- AucuneTransmission : (selon date_de_la_transmission_de_l_immeuble sous forme
+        -- Présent contenu transmise_le : faux
+        -- Absent : vrai)
+    -- TransmisÀUnBénéficiaireIdentifié contenu bénéficiaire : (selon date_de_la_transmission_de_l_immeuble sous forme
+        -- Présent contenu transmise_le : transmise_le <= date_d_observation
+        -- Absent : faux)
+    -- TransmisÀUnBénéficiaireInconnu : (selon date_de_la_transmission_de_l_immeuble sous forme
+        -- Présent contenu transmise_le : transmise_le <= date_d_observation
+        -- Absent : faux)
 
   # CGI, article 1131, I, premier alinéa : acquéreur, donataire, héritier ou légataire donnant à l'État, dans le
   # délai, un bien de haute valeur.
@@ -199,10 +214,35 @@ champ d'application DonBiensCulturelsEtat1131:
        alors ConditionsÀÉtablir sinon EnCours)
     sinon ConditionsÀÉtablir
 
-  # TODO juridique : l'interface ne date pas la transmission de l'immeuble. Une fin selon le deuxième alinéa
-  # (décès, dissolution, vingt-cinq ans) ne peut donc pas être ordonnée avec elle : dès la transmission, le régime
-  # successif est appliqué comme dans la fiche, et un bénéficiaire inconnu laisse les conditions à établir. Seule
-  # la renonciation, indépendante de cet ordre, éteint la réserve. Dater la transmission demanderait une fiche v2.
+  # TODO juridique : une fin du deuxième alinéa survenue le jour même de la transmission ne la précède pas ; le
+  # régime successif s'applique alors, la transmission par décès ou dissolution étant le cas qu'il vise.
+  # CGI, article 1131, I, deuxième et troisième alinéas : avant la transmission, la réserve suit le deuxième
+  # alinéa ; une réserve alors terminée n'est plus transmise.
+  définition fin_avant_la_transmission égal à
+    selon date_de_la_transmission_de_l_immeuble sous forme
+    -- Absent : faux
+    -- Présent contenu transmise_le :
+      (selon nature_juridique_du_donateur sous forme
+       -- PersonnePhysique :
+         (selon date_de_décès_du_donateur sous forme
+          -- Absent : faux
+          -- Présent contenu décès :
+            décès < transmise_le
+            et (non stipulation_bénéfice_au_conjoint
+              ou (selon date_de_décès_du_conjoint sous forme
+                  -- Présent contenu décès_du_conjoint : décès_du_conjoint < transmise_le
+                  -- Absent : faux)))
+       -- PersonneMorale :
+         (selon date_de_dissolution sous forme
+          -- Présent contenu dissolution : dissolution < transmise_le
+          -- Absent : faux)
+         ou (non conditions_d_accès_public_fixées_par_agrément_et_remplies
+           et (selon date_de_début_de_réserve sous forme
+               -- Présent contenu début :
+                 # CGI, article 1131, I : vingt-cinq ans.
+                 transmise_le > (Date.ajout_arrondi_inférieur de début, 25 an)
+               -- Absent : faux)))
+
   # CGI, article 1131, I et III : réserve de jouissance d'une donation réalisée, éteinte par renonciation avec
   # remise ; après transmission de l'immeuble, régime des bénéficiaires successifs.
   définition réserve_de_jouissance égal à
@@ -212,14 +252,24 @@ champ d'application DonBiensCulturelsEtat1131:
       selon état_de_transmission_de_l_immeuble_à_la_date_d_observation sous forme
       -- AucuneTransmission : réserve_selon_le_deuxième_alinéa
       -- TransmisÀUnBénéficiaireIdentifié contenu bénéficiaire :
-        (si stipulation_successive_ouverte alors réserve_après_transmission de bénéficiaire
+        (si stipulation_successive_ouverte
+         alors (si fin_avant_la_transmission alors Échue sinon réserve_après_transmission de bénéficiaire)
          sinon réserve_selon_le_deuxième_alinéa)
       -- TransmisÀUnBénéficiaireInconnu :
-        (si stipulation_successive_ouverte alors ConditionsÀÉtablir
+        (si stipulation_successive_ouverte
+         alors (si fin_avant_la_transmission alors Échue sinon ConditionsÀÉtablir)
          sinon réserve_selon_le_deuxième_alinéa)
 
 #[test]
 déclaration champ d'application TestDonBiensCulturelsEtat1131:
+  dissolution_le_jour_de_la_transmission champ d'application DonBiensCulturelsEtat1131
+  dissolution_avant_transmission champ d'application DonBiensCulturelsEtat1131
+  conjoint_décédé_avant_transmission champ d'application DonBiensCulturelsEtat1131
+  conjoint_survivant_à_la_transmission champ d'application DonBiensCulturelsEtat1131
+  décès_avant_transmission champ d'application DonBiensCulturelsEtat1131
+  transmission_au_plafond champ d'application DonBiensCulturelsEtat1131
+  plafond_avant_transmission_inconnu champ d'application DonBiensCulturelsEtat1131
+  plafond_avant_transmission champ d'application DonBiensCulturelsEtat1131
   stipulation_successive_absente champ d'application DonBiensCulturelsEtat1131
   réalisé champ d'application DonBiensCulturelsEtat1131
   acquéreur_livre champ d'application DonBiensCulturelsEtat1131
@@ -284,6 +334,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition réalisé.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition réalisé.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition réalisé.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition réalisé.date_de_la_transmission_de_l_immeuble égal à Absent
   définition réalisé.suivi_des_engagements égal à []
   définition réalisé.renonciation_avec_remise_à_l_etat égal à Absent
   assertion réalisé.statut_du_don sous forme Réalisé
@@ -317,6 +368,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition acquéreur_livre.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition acquéreur_livre.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition acquéreur_livre.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition acquéreur_livre.date_de_la_transmission_de_l_immeuble égal à Absent
   définition acquéreur_livre.suivi_des_engagements égal à []
   définition acquéreur_livre.renonciation_avec_remise_à_l_etat égal à Absent
   assertion acquéreur_livre.statut_du_don sous forme Réalisé
@@ -350,6 +402,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition donataire_collection.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition donataire_collection.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition donataire_collection.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition donataire_collection.date_de_la_transmission_de_l_immeuble égal à Absent
   définition donataire_collection.suivi_des_engagements égal à []
   définition donataire_collection.renonciation_avec_remise_à_l_etat égal à Absent
   assertion donataire_collection.statut_du_don sous forme Réalisé
@@ -383,6 +436,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition légataire_document.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition légataire_document.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition légataire_document.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition légataire_document.date_de_la_transmission_de_l_immeuble égal à Absent
   définition légataire_document.suivi_des_engagements égal à []
   définition légataire_document.renonciation_avec_remise_à_l_etat égal à Absent
   assertion légataire_document.statut_du_don sous forme Réalisé
@@ -416,6 +470,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition réserve_1020.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition réserve_1020.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition réserve_1020.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition réserve_1020.date_de_la_transmission_de_l_immeuble égal à Absent
   définition réserve_1020.suivi_des_engagements égal à []
   définition réserve_1020.renonciation_avec_remise_à_l_etat égal à Absent
   assertion réserve_1020.statut_du_don sous forme Réalisé
@@ -449,6 +504,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition autre_qualité.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition autre_qualité.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition autre_qualité.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition autre_qualité.date_de_la_transmission_de_l_immeuble égal à Absent
   définition autre_qualité.suivi_des_engagements égal à []
   définition autre_qualité.renonciation_avec_remise_à_l_etat égal à Absent
   assertion autre_qualité.statut_du_don sous forme HorsChamp
@@ -482,6 +538,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition autre_bien.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition autre_bien.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition autre_bien.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition autre_bien.date_de_la_transmission_de_l_immeuble égal à Absent
   définition autre_bien.suivi_des_engagements égal à []
   définition autre_bien.renonciation_avec_remise_à_l_etat égal à Absent
   assertion autre_bien.statut_du_don sous forme HorsChamp
@@ -515,6 +572,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition sans_haute_valeur.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition sans_haute_valeur.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition sans_haute_valeur.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition sans_haute_valeur.date_de_la_transmission_de_l_immeuble égal à Absent
   définition sans_haute_valeur.suivi_des_engagements égal à []
   définition sans_haute_valeur.renonciation_avec_remise_à_l_etat égal à Absent
   assertion sans_haute_valeur.statut_du_don sous forme HorsChamp
@@ -548,6 +606,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition autre_bénéficiaire.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition autre_bénéficiaire.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition autre_bénéficiaire.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition autre_bénéficiaire.date_de_la_transmission_de_l_immeuble égal à Absent
   définition autre_bénéficiaire.suivi_des_engagements égal à []
   définition autre_bénéficiaire.renonciation_avec_remise_à_l_etat égal à Absent
   assertion autre_bénéficiaire.statut_du_don sous forme HorsChamp
@@ -581,6 +640,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition hors_délai.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition hors_délai.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition hors_délai.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition hors_délai.date_de_la_transmission_de_l_immeuble égal à Absent
   définition hors_délai.suivi_des_engagements égal à []
   définition hors_délai.renonciation_avec_remise_à_l_etat égal à Absent
   assertion hors_délai.statut_du_don sous forme HorsChamp
@@ -614,6 +674,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition agrément_en_attente.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition agrément_en_attente.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition agrément_en_attente.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition agrément_en_attente.date_de_la_transmission_de_l_immeuble égal à Absent
   définition agrément_en_attente.suivi_des_engagements égal à []
   définition agrément_en_attente.renonciation_avec_remise_à_l_etat égal à Absent
   assertion agrément_en_attente.statut_du_don sous forme EnAttente
@@ -647,6 +708,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition refus.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition refus.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition refus.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition refus.date_de_la_transmission_de_l_immeuble égal à Absent
   définition refus.suivi_des_engagements égal à []
   définition refus.renonciation_avec_remise_à_l_etat égal à Absent
   assertion refus.statut_du_don sous forme RefuséOuDélaiExpiré
@@ -678,6 +740,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition refus_futur.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition refus_futur.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition refus_futur.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition refus_futur.date_de_la_transmission_de_l_immeuble égal à Absent
   définition refus_futur.suivi_des_engagements égal à []
   définition refus_futur.renonciation_avec_remise_à_l_etat égal à Absent
   assertion refus_futur.statut_du_don sous forme EnAttente
@@ -711,6 +774,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition sans_acceptation.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition sans_acceptation.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition sans_acceptation.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition sans_acceptation.date_de_la_transmission_de_l_immeuble égal à Absent
   définition sans_acceptation.suivi_des_engagements égal à []
   définition sans_acceptation.renonciation_avec_remise_à_l_etat égal à Absent
   assertion sans_acceptation.statut_du_don sous forme RefuséOuDélaiExpiré
@@ -742,6 +806,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition dernier_jour_du_délai.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition dernier_jour_du_délai.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition dernier_jour_du_délai.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition dernier_jour_du_délai.date_de_la_transmission_de_l_immeuble égal à Absent
   définition dernier_jour_du_délai.suivi_des_engagements égal à []
   définition dernier_jour_du_délai.renonciation_avec_remise_à_l_etat égal à Absent
   assertion dernier_jour_du_délai.statut_du_don sous forme EnAttente
@@ -775,6 +840,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition acceptation_au_terme.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition acceptation_au_terme.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition acceptation_au_terme.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition acceptation_au_terme.date_de_la_transmission_de_l_immeuble égal à Absent
   définition acceptation_au_terme.suivi_des_engagements égal à []
   définition acceptation_au_terme.renonciation_avec_remise_à_l_etat égal à Absent
   assertion acceptation_au_terme.statut_du_don sous forme Réalisé
@@ -808,6 +874,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition acceptation_tardive.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition acceptation_tardive.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition acceptation_tardive.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition acceptation_tardive.date_de_la_transmission_de_l_immeuble égal à Absent
   définition acceptation_tardive.suivi_des_engagements égal à []
   définition acceptation_tardive.renonciation_avec_remise_à_l_etat égal à Absent
   assertion acceptation_tardive.statut_du_don sous forme RefuséOuDélaiExpiré
@@ -839,6 +906,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition acceptation_future.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition acceptation_future.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition acceptation_future.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition acceptation_future.date_de_la_transmission_de_l_immeuble égal à Absent
   définition acceptation_future.suivi_des_engagements égal à []
   définition acceptation_future.renonciation_avec_remise_à_l_etat égal à Absent
   assertion acceptation_future.statut_du_don sous forme EnAttente
@@ -872,6 +940,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition décès_sans_conjoint.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition décès_sans_conjoint.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition décès_sans_conjoint.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition décès_sans_conjoint.date_de_la_transmission_de_l_immeuble égal à Absent
   définition décès_sans_conjoint.suivi_des_engagements égal à []
   définition décès_sans_conjoint.renonciation_avec_remise_à_l_etat égal à Absent
   assertion décès_sans_conjoint.statut_du_don sous forme Réalisé
@@ -905,6 +974,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition conjoint_survivant.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition conjoint_survivant.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition conjoint_survivant.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition conjoint_survivant.date_de_la_transmission_de_l_immeuble égal à Absent
   définition conjoint_survivant.suivi_des_engagements égal à []
   définition conjoint_survivant.renonciation_avec_remise_à_l_etat égal à Absent
   assertion conjoint_survivant.statut_du_don sous forme Réalisé
@@ -938,6 +1008,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition conjoint_décédé.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition conjoint_décédé.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition conjoint_décédé.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition conjoint_décédé.date_de_la_transmission_de_l_immeuble égal à Absent
   définition conjoint_décédé.suivi_des_engagements égal à []
   définition conjoint_décédé.renonciation_avec_remise_à_l_etat égal à Absent
   assertion conjoint_décédé.statut_du_don sous forme Réalisé
@@ -971,6 +1042,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition décès_futur.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition décès_futur.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition décès_futur.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition décès_futur.date_de_la_transmission_de_l_immeuble égal à Absent
   définition décès_futur.suivi_des_engagements égal à []
   définition décès_futur.renonciation_avec_remise_à_l_etat égal à Absent
   assertion décès_futur.statut_du_don sous forme Réalisé
@@ -1004,6 +1076,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition personne_morale.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition personne_morale.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition personne_morale.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition personne_morale.date_de_la_transmission_de_l_immeuble égal à Absent
   définition personne_morale.suivi_des_engagements égal à []
   définition personne_morale.renonciation_avec_remise_à_l_etat égal à Absent
   assertion personne_morale.statut_du_don sous forme Réalisé
@@ -1037,6 +1110,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition vingt_cinq_ans.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition vingt_cinq_ans.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition vingt_cinq_ans.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition vingt_cinq_ans.date_de_la_transmission_de_l_immeuble égal à Absent
   définition vingt_cinq_ans.suivi_des_engagements égal à []
   définition vingt_cinq_ans.renonciation_avec_remise_à_l_etat égal à Absent
   assertion vingt_cinq_ans.statut_du_don sous forme Réalisé
@@ -1070,6 +1144,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition après_vingt_cinq_ans.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition après_vingt_cinq_ans.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition après_vingt_cinq_ans.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition après_vingt_cinq_ans.date_de_la_transmission_de_l_immeuble égal à Absent
   définition après_vingt_cinq_ans.suivi_des_engagements égal à []
   définition après_vingt_cinq_ans.renonciation_avec_remise_à_l_etat égal à Absent
   assertion après_vingt_cinq_ans.statut_du_don sous forme Réalisé
@@ -1103,6 +1178,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition accès_public.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition accès_public.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition accès_public.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition accès_public.date_de_la_transmission_de_l_immeuble égal à Absent
   définition accès_public.suivi_des_engagements égal à []
   définition accès_public.renonciation_avec_remise_à_l_etat égal à Absent
   assertion accès_public.statut_du_don sous forme Réalisé
@@ -1136,6 +1212,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition sans_début.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition sans_début.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition sans_début.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition sans_début.date_de_la_transmission_de_l_immeuble égal à Absent
   définition sans_début.suivi_des_engagements égal à []
   définition sans_début.renonciation_avec_remise_à_l_etat égal à Absent
   assertion sans_début.statut_du_don sous forme Réalisé
@@ -1169,6 +1246,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition dissolution.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition dissolution.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition dissolution.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition dissolution.date_de_la_transmission_de_l_immeuble égal à Absent
   définition dissolution.suivi_des_engagements égal à []
   définition dissolution.renonciation_avec_remise_à_l_etat égal à Absent
   assertion dissolution.statut_du_don sous forme Réalisé
@@ -1202,6 +1280,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition renonciation.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition renonciation.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition renonciation.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à AucuneTransmission
+  définition renonciation.date_de_la_transmission_de_l_immeuble égal à Absent
   définition renonciation.suivi_des_engagements égal à []
   définition renonciation.renonciation_avec_remise_à_l_etat égal à Présent contenu |1986-01-01|
   assertion renonciation.statut_du_don sous forme Réalisé
@@ -1235,6 +1314,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition successeur_respectueux.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
   définition successeur_respectueux.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition successeur_respectueux.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition successeur_respectueux.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
   définition successeur_respectueux.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
   définition successeur_respectueux.renonciation_avec_remise_à_l_etat égal à Absent
   assertion successeur_respectueux.statut_du_don sous forme Réalisé
@@ -1268,6 +1348,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition successeur_manquement.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
   définition successeur_manquement.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition successeur_manquement.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition successeur_manquement.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
   définition successeur_manquement.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: ManquementÉtabli }]
   définition successeur_manquement.renonciation_avec_remise_à_l_etat égal à Absent
   assertion successeur_manquement.statut_du_don sous forme Réalisé
@@ -1301,6 +1382,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition successeur_indéterminé.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
   définition successeur_indéterminé.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition successeur_indéterminé.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition successeur_indéterminé.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
   définition successeur_indéterminé.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectIndéterminé }]
   définition successeur_indéterminé.renonciation_avec_remise_à_l_etat égal à Absent
   assertion successeur_indéterminé.statut_du_don sous forme Réalisé
@@ -1334,6 +1416,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition successeur_sans_suivi.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
   définition successeur_sans_suivi.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition successeur_sans_suivi.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition successeur_sans_suivi.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
   définition successeur_sans_suivi.suivi_des_engagements égal à []
   définition successeur_sans_suivi.renonciation_avec_remise_à_l_etat égal à Absent
   assertion successeur_sans_suivi.statut_du_don sous forme Réalisé
@@ -1367,6 +1450,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition manquement_antérieur.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
   définition manquement_antérieur.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition manquement_antérieur.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition manquement_antérieur.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
   définition manquement_antérieur.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 1 -- respect_continu: ManquementÉtabli }; DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
   définition manquement_antérieur.renonciation_avec_remise_à_l_etat égal à Absent
   assertion manquement_antérieur.statut_du_don sous forme Réalisé
@@ -1400,6 +1484,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition successeur_inconnu.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
   définition successeur_inconnu.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition successeur_inconnu.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireInconnu
+  définition successeur_inconnu.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
   définition successeur_inconnu.suivi_des_engagements égal à []
   définition successeur_inconnu.renonciation_avec_remise_à_l_etat égal à Absent
   assertion successeur_inconnu.statut_du_don sous forme Réalisé
@@ -1433,6 +1518,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition stipulation_sans_attache.attache_historique_ou_artistique_constatée_par_agrément égal à faux
   définition stipulation_sans_attache.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition stipulation_sans_attache.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition stipulation_sans_attache.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
   définition stipulation_sans_attache.suivi_des_engagements égal à []
   définition stipulation_sans_attache.renonciation_avec_remise_à_l_etat égal à Absent
   assertion stipulation_sans_attache.statut_du_don sous forme Réalisé
@@ -1466,6 +1552,7 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition stipulation_sans_engagement.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
   définition stipulation_sans_engagement.engagement_de_conservation_et_visite_pris_par_le_donateur égal à faux
   définition stipulation_sans_engagement.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition stipulation_sans_engagement.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
   définition stipulation_sans_engagement.suivi_des_engagements égal à []
   définition stipulation_sans_engagement.renonciation_avec_remise_à_l_etat égal à Absent
   assertion stipulation_sans_engagement.statut_du_don sous forme Réalisé
@@ -1499,7 +1586,232 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition stipulation_successive_absente.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
   définition stipulation_successive_absente.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
   définition stipulation_successive_absente.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition stipulation_successive_absente.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
   définition stipulation_successive_absente.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
   définition stipulation_successive_absente.renonciation_avec_remise_à_l_etat égal à Absent
   assertion stipulation_successive_absente.réserve_de_jouissance sous forme Échue
+  # LEGIARTI000006305929, date de début de la version : le cas s'applique dès le premier jour.
+  définition plafond_avant_transmission.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond de vingt-cinq ans dépassé avant la transmission.
+  définition plafond_avant_transmission.nature_juridique_du_donateur égal à PersonneMorale
+  définition plafond_avant_transmission.qualité_du_donateur égal à Héritier
+  définition plafond_avant_transmission.bien égal à OeuvreDArt
+  définition plafond_avant_transmission.appréciation_haute_valeur_artistique_ou_historique égal à vrai
+  définition plafond_avant_transmission.don_destiné_à_l_etat égal à vrai
+  définition plafond_avant_transmission.don_dans_le_délai_d_enregistrement égal à vrai
+  définition plafond_avant_transmission.réserve_1020_applicable égal à faux
+  définition plafond_avant_transmission.agrément égal à AccordéAvecDélaiDAcceptation contenu |1981-06-30|
+  définition plafond_avant_transmission.acceptation_des_conditions égal à Présent contenu |1981-05-01|
+  définition plafond_avant_transmission.date_d_observation égal à |2010-01-01|
+  définition plafond_avant_transmission.réserve_de_jouissance_stipulée égal à vrai
+  définition plafond_avant_transmission.stipulation_bénéfice_au_conjoint égal à faux
+  définition plafond_avant_transmission.stipulation_transmissions_successives_immeuble égal à vrai
+  définition plafond_avant_transmission.date_de_décès_du_donateur égal à Absent
+  définition plafond_avant_transmission.date_de_décès_du_conjoint égal à Absent
+  définition plafond_avant_transmission.date_de_dissolution égal à Absent
+  définition plafond_avant_transmission.date_de_début_de_réserve égal à Présent contenu |1981-05-01|
+  définition plafond_avant_transmission.conditions_d_accès_public_fixées_par_agrément_et_remplies égal à faux
+  définition plafond_avant_transmission.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
+  définition plafond_avant_transmission.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
+  définition plafond_avant_transmission.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition plafond_avant_transmission.date_de_la_transmission_de_l_immeuble égal à Présent contenu |2007-01-01|
+  définition plafond_avant_transmission.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
+  définition plafond_avant_transmission.renonciation_avec_remise_à_l_etat égal à Absent
+  assertion plafond_avant_transmission.réserve_de_jouissance sous forme Échue
+  # LEGIARTI000006305929, date de début de la version : le cas s'applique dès le premier jour.
+  définition plafond_avant_transmission_inconnu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond dépassé avant une transmission à un inconnu.
+  définition plafond_avant_transmission_inconnu.nature_juridique_du_donateur égal à PersonneMorale
+  définition plafond_avant_transmission_inconnu.qualité_du_donateur égal à Héritier
+  définition plafond_avant_transmission_inconnu.bien égal à OeuvreDArt
+  définition plafond_avant_transmission_inconnu.appréciation_haute_valeur_artistique_ou_historique égal à vrai
+  définition plafond_avant_transmission_inconnu.don_destiné_à_l_etat égal à vrai
+  définition plafond_avant_transmission_inconnu.don_dans_le_délai_d_enregistrement égal à vrai
+  définition plafond_avant_transmission_inconnu.réserve_1020_applicable égal à faux
+  définition plafond_avant_transmission_inconnu.agrément égal à AccordéAvecDélaiDAcceptation contenu |1981-06-30|
+  définition plafond_avant_transmission_inconnu.acceptation_des_conditions égal à Présent contenu |1981-05-01|
+  définition plafond_avant_transmission_inconnu.date_d_observation égal à |2010-01-01|
+  définition plafond_avant_transmission_inconnu.réserve_de_jouissance_stipulée égal à vrai
+  définition plafond_avant_transmission_inconnu.stipulation_bénéfice_au_conjoint égal à faux
+  définition plafond_avant_transmission_inconnu.stipulation_transmissions_successives_immeuble égal à vrai
+  définition plafond_avant_transmission_inconnu.date_de_décès_du_donateur égal à Absent
+  définition plafond_avant_transmission_inconnu.date_de_décès_du_conjoint égal à Absent
+  définition plafond_avant_transmission_inconnu.date_de_dissolution égal à Absent
+  définition plafond_avant_transmission_inconnu.date_de_début_de_réserve égal à Présent contenu |1981-05-01|
+  définition plafond_avant_transmission_inconnu.conditions_d_accès_public_fixées_par_agrément_et_remplies égal à faux
+  définition plafond_avant_transmission_inconnu.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
+  définition plafond_avant_transmission_inconnu.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
+  définition plafond_avant_transmission_inconnu.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireInconnu
+  définition plafond_avant_transmission_inconnu.date_de_la_transmission_de_l_immeuble égal à Présent contenu |2007-01-01|
+  définition plafond_avant_transmission_inconnu.suivi_des_engagements égal à []
+  définition plafond_avant_transmission_inconnu.renonciation_avec_remise_à_l_etat égal à Absent
+  assertion plafond_avant_transmission_inconnu.réserve_de_jouissance sous forme Échue
+  # LEGIARTI000006305929, date de début de la version : le cas s'applique dès le premier jour.
+  définition transmission_au_plafond.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission au jour du vingt-cinquième anniversaire, avant la fin.
+  définition transmission_au_plafond.nature_juridique_du_donateur égal à PersonneMorale
+  définition transmission_au_plafond.qualité_du_donateur égal à Héritier
+  définition transmission_au_plafond.bien égal à OeuvreDArt
+  définition transmission_au_plafond.appréciation_haute_valeur_artistique_ou_historique égal à vrai
+  définition transmission_au_plafond.don_destiné_à_l_etat égal à vrai
+  définition transmission_au_plafond.don_dans_le_délai_d_enregistrement égal à vrai
+  définition transmission_au_plafond.réserve_1020_applicable égal à faux
+  définition transmission_au_plafond.agrément égal à AccordéAvecDélaiDAcceptation contenu |1981-06-30|
+  définition transmission_au_plafond.acceptation_des_conditions égal à Présent contenu |1981-05-01|
+  définition transmission_au_plafond.date_d_observation égal à |2010-01-01|
+  définition transmission_au_plafond.réserve_de_jouissance_stipulée égal à vrai
+  définition transmission_au_plafond.stipulation_bénéfice_au_conjoint égal à faux
+  définition transmission_au_plafond.stipulation_transmissions_successives_immeuble égal à vrai
+  définition transmission_au_plafond.date_de_décès_du_donateur égal à Absent
+  définition transmission_au_plafond.date_de_décès_du_conjoint égal à Absent
+  définition transmission_au_plafond.date_de_dissolution égal à Absent
+  définition transmission_au_plafond.date_de_début_de_réserve égal à Présent contenu |1981-05-01|
+  définition transmission_au_plafond.conditions_d_accès_public_fixées_par_agrément_et_remplies égal à faux
+  définition transmission_au_plafond.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
+  définition transmission_au_plafond.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
+  définition transmission_au_plafond.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition transmission_au_plafond.date_de_la_transmission_de_l_immeuble égal à Présent contenu |2006-05-01|
+  définition transmission_au_plafond.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
+  définition transmission_au_plafond.renonciation_avec_remise_à_l_etat égal à Absent
+  assertion transmission_au_plafond.réserve_de_jouissance sous forme EnCours
+  # LEGIARTI000006305929, date de début de la version : le cas s'applique dès le premier jour.
+  définition décès_avant_transmission.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; donateur décédé avant la transmission, sans conjoint stipulé.
+  définition décès_avant_transmission.nature_juridique_du_donateur égal à PersonnePhysique
+  définition décès_avant_transmission.qualité_du_donateur égal à Héritier
+  définition décès_avant_transmission.bien égal à OeuvreDArt
+  définition décès_avant_transmission.appréciation_haute_valeur_artistique_ou_historique égal à vrai
+  définition décès_avant_transmission.don_destiné_à_l_etat égal à vrai
+  définition décès_avant_transmission.don_dans_le_délai_d_enregistrement égal à vrai
+  définition décès_avant_transmission.réserve_1020_applicable égal à faux
+  définition décès_avant_transmission.agrément égal à AccordéAvecDélaiDAcceptation contenu |1981-06-30|
+  définition décès_avant_transmission.acceptation_des_conditions égal à Présent contenu |1981-05-01|
+  définition décès_avant_transmission.date_d_observation égal à |1990-01-01|
+  définition décès_avant_transmission.réserve_de_jouissance_stipulée égal à vrai
+  définition décès_avant_transmission.stipulation_bénéfice_au_conjoint égal à faux
+  définition décès_avant_transmission.stipulation_transmissions_successives_immeuble égal à vrai
+  définition décès_avant_transmission.date_de_décès_du_donateur égal à Présent contenu |1984-12-31|
+  définition décès_avant_transmission.date_de_décès_du_conjoint égal à Absent
+  définition décès_avant_transmission.date_de_dissolution égal à Absent
+  définition décès_avant_transmission.date_de_début_de_réserve égal à Présent contenu |1981-05-01|
+  définition décès_avant_transmission.conditions_d_accès_public_fixées_par_agrément_et_remplies égal à faux
+  définition décès_avant_transmission.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
+  définition décès_avant_transmission.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
+  définition décès_avant_transmission.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition décès_avant_transmission.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
+  définition décès_avant_transmission.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
+  définition décès_avant_transmission.renonciation_avec_remise_à_l_etat égal à Absent
+  assertion décès_avant_transmission.réserve_de_jouissance sous forme Échue
+  # LEGIARTI000006305929, date de début de la version : le cas s'applique dès le premier jour.
+  définition conjoint_survivant_à_la_transmission.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conjoint stipulé encore vivant lors de la transmission.
+  définition conjoint_survivant_à_la_transmission.nature_juridique_du_donateur égal à PersonnePhysique
+  définition conjoint_survivant_à_la_transmission.qualité_du_donateur égal à Héritier
+  définition conjoint_survivant_à_la_transmission.bien égal à OeuvreDArt
+  définition conjoint_survivant_à_la_transmission.appréciation_haute_valeur_artistique_ou_historique égal à vrai
+  définition conjoint_survivant_à_la_transmission.don_destiné_à_l_etat égal à vrai
+  définition conjoint_survivant_à_la_transmission.don_dans_le_délai_d_enregistrement égal à vrai
+  définition conjoint_survivant_à_la_transmission.réserve_1020_applicable égal à faux
+  définition conjoint_survivant_à_la_transmission.agrément égal à AccordéAvecDélaiDAcceptation contenu |1981-06-30|
+  définition conjoint_survivant_à_la_transmission.acceptation_des_conditions égal à Présent contenu |1981-05-01|
+  définition conjoint_survivant_à_la_transmission.date_d_observation égal à |1990-01-01|
+  définition conjoint_survivant_à_la_transmission.réserve_de_jouissance_stipulée égal à vrai
+  définition conjoint_survivant_à_la_transmission.stipulation_bénéfice_au_conjoint égal à vrai
+  définition conjoint_survivant_à_la_transmission.stipulation_transmissions_successives_immeuble égal à vrai
+  définition conjoint_survivant_à_la_transmission.date_de_décès_du_donateur égal à Présent contenu |1983-01-01|
+  définition conjoint_survivant_à_la_transmission.date_de_décès_du_conjoint égal à Absent
+  définition conjoint_survivant_à_la_transmission.date_de_dissolution égal à Absent
+  définition conjoint_survivant_à_la_transmission.date_de_début_de_réserve égal à Présent contenu |1981-05-01|
+  définition conjoint_survivant_à_la_transmission.conditions_d_accès_public_fixées_par_agrément_et_remplies égal à faux
+  définition conjoint_survivant_à_la_transmission.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
+  définition conjoint_survivant_à_la_transmission.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
+  définition conjoint_survivant_à_la_transmission.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition conjoint_survivant_à_la_transmission.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
+  définition conjoint_survivant_à_la_transmission.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
+  définition conjoint_survivant_à_la_transmission.renonciation_avec_remise_à_l_etat égal à Absent
+  assertion conjoint_survivant_à_la_transmission.réserve_de_jouissance sous forme EnCours
+  # LEGIARTI000006305929, date de début de la version : le cas s'applique dès le premier jour.
+  définition conjoint_décédé_avant_transmission.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; donateur et conjoint décédés avant la transmission.
+  définition conjoint_décédé_avant_transmission.nature_juridique_du_donateur égal à PersonnePhysique
+  définition conjoint_décédé_avant_transmission.qualité_du_donateur égal à Héritier
+  définition conjoint_décédé_avant_transmission.bien égal à OeuvreDArt
+  définition conjoint_décédé_avant_transmission.appréciation_haute_valeur_artistique_ou_historique égal à vrai
+  définition conjoint_décédé_avant_transmission.don_destiné_à_l_etat égal à vrai
+  définition conjoint_décédé_avant_transmission.don_dans_le_délai_d_enregistrement égal à vrai
+  définition conjoint_décédé_avant_transmission.réserve_1020_applicable égal à faux
+  définition conjoint_décédé_avant_transmission.agrément égal à AccordéAvecDélaiDAcceptation contenu |1981-06-30|
+  définition conjoint_décédé_avant_transmission.acceptation_des_conditions égal à Présent contenu |1981-05-01|
+  définition conjoint_décédé_avant_transmission.date_d_observation égal à |1990-01-01|
+  définition conjoint_décédé_avant_transmission.réserve_de_jouissance_stipulée égal à vrai
+  définition conjoint_décédé_avant_transmission.stipulation_bénéfice_au_conjoint égal à vrai
+  définition conjoint_décédé_avant_transmission.stipulation_transmissions_successives_immeuble égal à vrai
+  définition conjoint_décédé_avant_transmission.date_de_décès_du_donateur égal à Présent contenu |1983-01-01|
+  définition conjoint_décédé_avant_transmission.date_de_décès_du_conjoint égal à Présent contenu |1984-01-01|
+  définition conjoint_décédé_avant_transmission.date_de_dissolution égal à Absent
+  définition conjoint_décédé_avant_transmission.date_de_début_de_réserve égal à Présent contenu |1981-05-01|
+  définition conjoint_décédé_avant_transmission.conditions_d_accès_public_fixées_par_agrément_et_remplies égal à faux
+  définition conjoint_décédé_avant_transmission.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
+  définition conjoint_décédé_avant_transmission.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
+  définition conjoint_décédé_avant_transmission.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition conjoint_décédé_avant_transmission.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
+  définition conjoint_décédé_avant_transmission.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
+  définition conjoint_décédé_avant_transmission.renonciation_avec_remise_à_l_etat égal à Absent
+  assertion conjoint_décédé_avant_transmission.réserve_de_jouissance sous forme Échue
+  # LEGIARTI000006305929, date de début de la version : le cas s'applique dès le premier jour.
+  définition dissolution_avant_transmission.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dissolution antérieure à la transmission.
+  définition dissolution_avant_transmission.nature_juridique_du_donateur égal à PersonneMorale
+  définition dissolution_avant_transmission.qualité_du_donateur égal à Héritier
+  définition dissolution_avant_transmission.bien égal à OeuvreDArt
+  définition dissolution_avant_transmission.appréciation_haute_valeur_artistique_ou_historique égal à vrai
+  définition dissolution_avant_transmission.don_destiné_à_l_etat égal à vrai
+  définition dissolution_avant_transmission.don_dans_le_délai_d_enregistrement égal à vrai
+  définition dissolution_avant_transmission.réserve_1020_applicable égal à faux
+  définition dissolution_avant_transmission.agrément égal à AccordéAvecDélaiDAcceptation contenu |1981-06-30|
+  définition dissolution_avant_transmission.acceptation_des_conditions égal à Présent contenu |1981-05-01|
+  définition dissolution_avant_transmission.date_d_observation égal à |1990-01-01|
+  définition dissolution_avant_transmission.réserve_de_jouissance_stipulée égal à vrai
+  définition dissolution_avant_transmission.stipulation_bénéfice_au_conjoint égal à faux
+  définition dissolution_avant_transmission.stipulation_transmissions_successives_immeuble égal à vrai
+  définition dissolution_avant_transmission.date_de_décès_du_donateur égal à Absent
+  définition dissolution_avant_transmission.date_de_décès_du_conjoint égal à Absent
+  définition dissolution_avant_transmission.date_de_dissolution égal à Présent contenu |1984-12-31|
+  définition dissolution_avant_transmission.date_de_début_de_réserve égal à Présent contenu |1981-05-01|
+  définition dissolution_avant_transmission.conditions_d_accès_public_fixées_par_agrément_et_remplies égal à faux
+  définition dissolution_avant_transmission.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
+  définition dissolution_avant_transmission.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
+  définition dissolution_avant_transmission.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition dissolution_avant_transmission.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
+  définition dissolution_avant_transmission.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
+  définition dissolution_avant_transmission.renonciation_avec_remise_à_l_etat égal à Absent
+  assertion dissolution_avant_transmission.réserve_de_jouissance sous forme Échue
+  # LEGIARTI000006305929, date de début de la version : le cas s'applique dès le premier jour.
+  définition dissolution_le_jour_de_la_transmission.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dissolution le jour même de la transmission.
+  définition dissolution_le_jour_de_la_transmission.nature_juridique_du_donateur égal à PersonneMorale
+  définition dissolution_le_jour_de_la_transmission.qualité_du_donateur égal à Héritier
+  définition dissolution_le_jour_de_la_transmission.bien égal à OeuvreDArt
+  définition dissolution_le_jour_de_la_transmission.appréciation_haute_valeur_artistique_ou_historique égal à vrai
+  définition dissolution_le_jour_de_la_transmission.don_destiné_à_l_etat égal à vrai
+  définition dissolution_le_jour_de_la_transmission.don_dans_le_délai_d_enregistrement égal à vrai
+  définition dissolution_le_jour_de_la_transmission.réserve_1020_applicable égal à faux
+  définition dissolution_le_jour_de_la_transmission.agrément égal à AccordéAvecDélaiDAcceptation contenu |1981-06-30|
+  définition dissolution_le_jour_de_la_transmission.acceptation_des_conditions égal à Présent contenu |1981-05-01|
+  définition dissolution_le_jour_de_la_transmission.date_d_observation égal à |1990-01-01|
+  définition dissolution_le_jour_de_la_transmission.réserve_de_jouissance_stipulée égal à vrai
+  définition dissolution_le_jour_de_la_transmission.stipulation_bénéfice_au_conjoint égal à faux
+  définition dissolution_le_jour_de_la_transmission.stipulation_transmissions_successives_immeuble égal à vrai
+  définition dissolution_le_jour_de_la_transmission.date_de_décès_du_donateur égal à Absent
+  définition dissolution_le_jour_de_la_transmission.date_de_décès_du_conjoint égal à Absent
+  définition dissolution_le_jour_de_la_transmission.date_de_dissolution égal à Présent contenu |1985-01-01|
+  définition dissolution_le_jour_de_la_transmission.date_de_début_de_réserve égal à Présent contenu |1981-05-01|
+  définition dissolution_le_jour_de_la_transmission.conditions_d_accès_public_fixées_par_agrément_et_remplies égal à faux
+  définition dissolution_le_jour_de_la_transmission.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
+  définition dissolution_le_jour_de_la_transmission.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
+  définition dissolution_le_jour_de_la_transmission.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition dissolution_le_jour_de_la_transmission.date_de_la_transmission_de_l_immeuble égal à Présent contenu |1985-01-01|
+  définition dissolution_le_jour_de_la_transmission.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
+  définition dissolution_le_jour_de_la_transmission.renonciation_avec_remise_à_l_etat égal à Absent
+  assertion dissolution_le_jour_de_la_transmission.réserve_de_jouissance sous forme EnCours
 ```
