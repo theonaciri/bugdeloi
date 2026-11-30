@@ -1,0 +1,60 @@
+#### Article 238 bis M|LEGIARTI000006304059
+
+Les sociétés en participation doivent, pour l'application des articles 8 et 60, inscrire à leur actif les biens dont les associés ont convenu de mettre la propriété en commun.
+
+Interface `ActifSociétéEnParticipation@v1`. Version applicable à compter du 1979-12-22, sans date de fin connue.
+
+L’appelant apprécie si l’entité est une société en participation et fournit les biens, chacun avec l’indication que les associés ont convenu d’en mettre la propriété en commun. La sortie liste les biens que la société doit inscrire à son actif pour l’application des articles 8 et 60. Leur valorisation et les effets fiscaux de ces articles ne sont pas traduits ici.
+
+```catala
+déclaration structure ActifSociétéEnParticipationBien:
+  donnée identifiant contenu entier
+  donnée propriété_mise_en_commun contenu booléen
+
+déclaration champ d'application ActifSociétéEnParticipation:
+  entrée date_d_application contenu date
+  entrée appréciation_société_en_participation contenu booléen
+  entrée biens_dont_la_propriété_est_mise_en_commun_par_accord contenu liste de ActifSociétéEnParticipationBien
+  résultat biens_à_inscrire_à_l_actif_pour_8_et_60 contenu liste de ActifSociétéEnParticipationBien
+
+champ d'application ActifSociétéEnParticipation:
+  # LEGIARTI000006304059, début de validité de la version.
+  assertion date_d_application >= |1979-12-22|
+  # CGI, article 238 bis M : les sociétés en participation inscrivent à leur actif les biens dont les
+  # associés ont convenu de mettre la propriété en commun.
+  définition biens_à_inscrire_à_l_actif_pour_8_et_60 égal à
+    si appréciation_société_en_participation
+    alors
+      liste de bien parmi biens_dont_la_propriété_est_mise_en_commun_par_accord tel que
+        bien.propriété_mise_en_commun
+    sinon []
+
+#[test]
+déclaration champ d'application TestActifSociétéEnParticipation:
+  société_en_participation champ d'application ActifSociétéEnParticipation
+  autre_société champ d'application ActifSociétéEnParticipation
+
+champ d'application TestActifSociétéEnParticipation:
+  # LEGIARTI000006304059, date de début de la version : le cas s'applique dès le premier jour.
+  définition société_en_participation.date_d_application égal à |1979-12-22|
+  # Cas d'essai synthétique : trois biens dont deux mis en commun en propriété : les biens 1 et 3 sont inscrits.
+  définition société_en_participation.appréciation_société_en_participation égal à vrai
+  définition société_en_participation.biens_dont_la_propriété_est_mise_en_commun_par_accord égal à [
+    ActifSociétéEnParticipationBien { -- identifiant: 1 -- propriété_mise_en_commun: vrai };
+    ActifSociétéEnParticipationBien { -- identifiant: 2 -- propriété_mise_en_commun: faux };
+    ActifSociétéEnParticipationBien { -- identifiant: 3 -- propriété_mise_en_commun: vrai }
+  ]
+  assertion nombre de société_en_participation.biens_à_inscrire_à_l_actif_pour_8_et_60 = 2
+  assertion existe bien parmi société_en_participation.biens_à_inscrire_à_l_actif_pour_8_et_60 tel que bien.identifiant = 1
+  assertion existe bien parmi société_en_participation.biens_à_inscrire_à_l_actif_pour_8_et_60 tel que bien.identifiant = 3
+  # LEGIARTI000006304059, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_société.date_d_application égal à |1979-12-22|
+  # Cas d'essai synthétique : entité qui n'est pas une société en participation.
+  définition autre_société.appréciation_société_en_participation égal à faux
+  définition autre_société.biens_dont_la_propriété_est_mise_en_commun_par_accord égal à [
+    ActifSociétéEnParticipationBien { -- identifiant: 1 -- propriété_mise_en_commun: vrai };
+    ActifSociétéEnParticipationBien { -- identifiant: 2 -- propriété_mise_en_commun: faux };
+    ActifSociétéEnParticipationBien { -- identifiant: 3 -- propriété_mise_en_commun: vrai }
+  ]
+  assertion nombre de autre_société.biens_à_inscrire_à_l_actif_pour_8_et_60 = 0
+```

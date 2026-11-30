@@ -1,0 +1,571 @@
+#### Article 238 bis-0 I bis|LEGIARTI000006304039
+
+I. – Les produits provenant du placement de la fraction des sommes reçues lors de l'émission de valeurs mobilières relevant des dispositions de l'article L. 228-97 du code de commerce transférée hors de France à une personne ou une entité, directement ou indirectement, par l'entreprise émettrice ou par l'intermédiaire d'un tiers, sont compris dans le résultat imposable de cette entreprise au titre du premier exercice clos à compter du 31 décembre 2005 ou, s'il est postérieur, de l'exercice clos au cours de la quinzième année qui suit la date d'émission, sous déduction des intérêts déjà imposés sur cette même fraction postérieurement à la date du douzième anniversaire de l'émission. Pour l'application des dispositions de la phrase précédente, le montant de ces produits est réputé égal à la différence entre le montant nominal de l'émission et la fraction transférée hors de France majorée des intérêts capitalisés, jusqu'à ce douzième anniversaire, calculés au taux d'intérêt actuariel défini au deuxième alinéa du 2 du II de l'article 238 septies E à la date du transfert.
+
+Par exception aux dispositions du premier alinéa, cette imposition est différée au titre de l'exercice au cours duquel ces valeurs mobilières donnent lieu au paiement d'un montant d'intérêts effectif inférieur au produit du montant nominal de l'émission par le taux d'intérêt légal si cet exercice est postérieur à l'exercice clos au cours de la quinzième année qui suit la date d'émission.
+
+En cas de rachat des valeurs mobilières postérieurement à l'exercice d'imposition défini au premier ou deuxième alinéa, l'annulation de cette dette n'entraîne pas d'imposition supplémentaire.
+
+II. – Les dispositions du I s'appliquent aux émissions de valeurs mobilières réalisées entre le 1er janvier 1988 et le 31 décembre 1991 ainsi qu'aux émissions réalisées en 1992 sous réserve que les produits mentionnés au I n'aient pas été imposés sur le fondement de l'article 238 bis-0 I, et dont les dettes corrélatives sont inscrites au bilan d'ouverture du premier exercice clos à compter du 31 décembre 2005 de l'entreprise émettrice.
+
+Interface `ProduitsÉmissionTransféréeHorsFrance@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L’appelant apprécie si l’émission et le transfert sont visés au I. Il fournit la date d’émission, les exercices avec leur date de clôture, la date de rachat éventuelle, le nominal, la fraction transférée, les intérêts capitalisés jusqu’au douzième anniversaire au taux actuariel (calculés en amont), les intérêts déjà imposés ensuite, les intérêts payés et le taux d’intérêt légal par exercice, puis les conditions du II.
+
+La première sortie liste les exercices candidats à l’inclusion : quand plusieurs exercices ouvrent le report, le texte ne dit pas lequel retenir. La deuxième donne les produits nets. La troisième dit, pour chaque candidat, si un rachat est postérieur à sa clôture et n’entraîne donc pas d’imposition supplémentaire ; elle est absente sans rachat.
+
+```catala
+déclaration structure ProduitsÉmissionTransféréeHorsFranceClôture:
+  donnée exercice contenu entier
+  donnée date_de_clôture contenu date
+
+déclaration structure ProduitsÉmissionTransféréeHorsFranceIntérêts:
+  donnée exercice contenu entier
+  donnée intérêts_payés contenu argent
+  donnée taux_légal contenu décimal
+
+déclaration structure ProduitsÉmissionTransféréeHorsFranceAnnulation:
+  donnée exercice contenu entier
+  donnée sans_imposition_supplémentaire contenu booléen
+
+déclaration champ d'application ProduitsÉmissionTransféréeHorsFrance:
+  entrée date_d_application contenu date
+  entrée appréciation_émission_et_transfert_visés contenu booléen
+  entrée date_d_émission contenu date
+  entrée clôtures contenu liste de ProduitsÉmissionTransféréeHorsFranceClôture
+  entrée date_de_rachat contenu optionnel de date
+  entrée nominal contenu argent
+  entrée fraction_transférée contenu argent
+  entrée intérêts_capitalisés_jusqu_au_douzième_anniversaire contenu argent
+  entrée intérêts_déjà_imposés_après contenu argent
+  entrée intérêts_payés_et_taux_légal_par_exercice contenu liste de ProduitsÉmissionTransféréeHorsFranceIntérêts
+  entrée dettes_inscrites_au_bilan_requis contenu booléen
+  entrée produits_1992_déjà_imposés_238_bis_0_i contenu booléen
+  interne article_applicable contenu booléen
+  interne début_quinzième_année contenu date
+  interne fin_quinzième_année contenu date
+  interne premières_clôtures contenu liste de ProduitsÉmissionTransféréeHorsFranceClôture
+  interne clôtures_de_la_quinzième_année contenu liste de ProduitsÉmissionTransféréeHorsFranceClôture
+  interne clôtures_de_référence contenu liste de ProduitsÉmissionTransféréeHorsFranceClôture
+  interne reports contenu liste de ProduitsÉmissionTransféréeHorsFranceClôture
+  interne clôtures_candidates contenu liste de ProduitsÉmissionTransféréeHorsFranceClôture
+  résultat exercices_candidats_d_inclusion contenu liste de entier
+  résultat produits_nets contenu optionnel de argent
+  résultat annulation_sans_imposition_supplémentaire_par_exercice_candidat
+    contenu optionnel de liste de ProduitsÉmissionTransféréeHorsFranceAnnulation
+
+champ d'application ProduitsÉmissionTransféréeHorsFrance:
+  # LEGIARTI000006304039, début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+  # Cohérence des entrées, CGI, article 238 bis-0 I bis, I : un exercice et une date de clôture ne
+  # figurent qu'une fois.
+  assertion pour tout c parmi clôtures on a
+    (nombre de (liste de autre parmi clôtures tel que
+      autre.exercice = c.exercice ou autre.date_de_clôture = c.date_de_clôture))
+    # Cohérence des entrées, CGI, article 238 bis-0 I bis : sans doublon.
+    = 1
+
+  # CGI, article 238 bis-0 I bis, II : émissions du 1er janvier 1988 au 31 décembre 1991, ou de 1992 si
+  # les produits n'ont pas été imposés au titre de l'article 238 bis-0 I ; dette inscrite au bilan requis.
+  définition article_applicable égal à
+    appréciation_émission_et_transfert_visés
+    et dettes_inscrites_au_bilan_requis
+    # CGI, article 238 bis-0 I bis, II : « entre le 1er janvier 1988 ».
+    et date_d_émission >= |1988-01-01|
+    # CGI, article 238 bis-0 I bis, II : « et le 31 décembre 1991 ».
+    et (date_d_émission <= |1991-12-31|
+        # CGI, article 238 bis-0 I bis, II : émissions réalisées en 1992, jusqu'au 31 décembre.
+        ou (date_d_émission <= |1992-12-31| et non produits_1992_déjà_imposés_238_bis_0_i))
+
+  # TODO juridique : « la quinzième année qui suit la date d'émission » est lue comme la période allant du
+  # quatorzième anniversaire (exclu) au quinzième (inclus) ; un anniversaire inexistant est ramené au
+  # dernier jour de février.
+  # CGI, article 238 bis-0 I bis, I, premier alinéa : quinzième année suivant l'émission.
+  définition début_quinzième_année égal à
+    # CGI, article 238 bis-0 I bis, I : quatorze années pleines la précèdent.
+    Date.ajout_arrondi_inférieur de date_d_émission, 14 an
+  définition fin_quinzième_année égal à
+    # CGI, article 238 bis-0 I bis, I : « quinzième année ».
+    Date.ajout_arrondi_inférieur de date_d_émission, 15 an
+
+  # CGI, article 238 bis-0 I bis, I, premier alinéa : premier exercice clos à compter du 31 décembre 2005.
+  définition premières_clôtures égal à
+    liste de c parmi clôtures tel que
+      # CGI, article 238 bis-0 I bis, I : « à compter du 31 décembre 2005 ».
+      c.date_de_clôture >= |2005-12-31|
+      et (pour tout autre parmi clôtures on a
+            # CGI, article 238 bis-0 I bis, I : le premier de ces exercices.
+            autre.date_de_clôture < |2005-12-31| ou autre.date_de_clôture >= c.date_de_clôture)
+
+  # TODO juridique : le texte vise « l'exercice clos au cours de la quinzième année » sans régler le cas de
+  # deux clôtures dans cette période ; la dernière est retenue, ce qui peut reporter l'exercice d'inclusion.
+  # CGI, article 238 bis-0 I bis, I, premier alinéa : exercice clos au cours de la quinzième année.
+  définition clôtures_de_la_quinzième_année égal à
+    liste de c parmi clôtures tel que
+      c.date_de_clôture > début_quinzième_année
+      et c.date_de_clôture <= fin_quinzième_année
+      et (pour tout autre parmi clôtures on a
+            autre.date_de_clôture <= c.date_de_clôture ou autre.date_de_clôture > fin_quinzième_année)
+
+  # CGI, article 238 bis-0 I bis, I, premier alinéa : l'exercice de la quinzième année l'emporte « s'il est
+  # postérieur » au premier exercice ; sans premier exercice fourni, aucune référence.
+  définition clôtures_de_référence égal à
+    soit postérieures égal à
+      liste de c parmi clôtures_de_la_quinzième_année tel que
+        (existe premier parmi premières_clôtures tel que c.date_de_clôture > premier.date_de_clôture)
+    dans
+    # CGI, article 238 bis-0 I bis, I : à défaut d'exercice postérieur, le premier exercice.
+    si nombre de postérieures > 0 alors postérieures sinon premières_clôtures
+
+  # TODO juridique : le report « différé » est limité aux exercices clos après l'exercice de référence et
+  # après la quinzième année ; le texte ne dit pas lequel retenir quand plusieurs remplissent le test.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit du nominal par
+  # le taux légal.
+  # CGI, article 238 bis-0 I bis, I, deuxième alinéa : intérêts effectifs inférieurs au produit du nominal
+  # par le taux d'intérêt légal.
+  définition reports égal à
+    liste de c parmi clôtures tel que
+      (existe référence parmi clôtures_de_référence tel que
+        c.date_de_clôture > référence.date_de_clôture)
+      et c.date_de_clôture > fin_quinzième_année
+      et (existe i parmi intérêts_payés_et_taux_légal_par_exercice tel que
+        i.exercice = c.exercice et i.intérêts_payés < nominal * i.taux_légal)
+
+  définition clôtures_candidates égal à
+    si non article_applicable alors []
+    # CGI, article 238 bis-0 I bis, I, deuxième alinéa : le report, s'il existe, remplace la référence.
+    sinon si nombre de reports > 0 alors reports
+    sinon clôtures_de_référence
+
+  définition exercices_candidats_d_inclusion égal à
+    transforme chaque c parmi clôtures_candidates en c.exercice
+
+  # TODO juridique : un écart négatif est ramené à zéro, le texte ne visant que des produits.
+  # CGI, article 238 bis-0 I bis, I, premier alinéa : nominal diminué de la fraction transférée majorée des
+  # intérêts capitalisés, sous déduction des intérêts déjà imposés après le douzième anniversaire.
+  définition produits_nets égal à
+    si article_applicable
+    alors Présent contenu
+      (Argent.max de
+        # CGI, article 238 bis-0 I bis, I : produits non négatifs.
+        0 €,
+        (nominal - (fraction_transférée + intérêts_capitalisés_jusqu_au_douzième_anniversaire)
+         - intérêts_déjà_imposés_après))
+    sinon Absent
+
+  # CGI, article 238 bis-0 I bis, I, troisième alinéa : un rachat postérieur à l'exercice d'imposition
+  # n'entraîne pas d'imposition supplémentaire.
+  définition annulation_sans_imposition_supplémentaire_par_exercice_candidat égal à
+    si non article_applicable alors Absent
+    sinon
+      selon date_de_rachat sous forme
+      -- Présent contenu rachat :
+        Présent contenu
+          (transforme chaque c parmi clôtures_candidates en
+            ProduitsÉmissionTransféréeHorsFranceAnnulation {
+              -- exercice: c.exercice
+              -- sans_imposition_supplémentaire: rachat > c.date_de_clôture
+            })
+      -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestProduitsÉmissionTransféréeHorsFrance:
+  premier_exercice_2005 champ d'application ProduitsÉmissionTransféréeHorsFrance
+  quinzième_année champ d'application ProduitsÉmissionTransféréeHorsFrance
+  quinzième_année_postérieure champ d'application ProduitsÉmissionTransféréeHorsFrance
+  report champ d'application ProduitsÉmissionTransféréeHorsFrance
+  intérêts_faibles_antérieurs champ d'application ProduitsÉmissionTransféréeHorsFrance
+  première_date champ d'application ProduitsÉmissionTransféréeHorsFrance
+  trop_ancienne champ d'application ProduitsÉmissionTransféréeHorsFrance
+  fin_1991_déjà_imposée champ d'application ProduitsÉmissionTransféréeHorsFrance
+  émission_1992_imposée champ d'application ProduitsÉmissionTransféréeHorsFrance
+  trop_récente champ d'application ProduitsÉmissionTransféréeHorsFrance
+  dette_non_inscrite champ d'application ProduitsÉmissionTransféréeHorsFrance
+  autre_émission champ d'application ProduitsÉmissionTransféréeHorsFrance
+  intérêts_au_seuil champ d'application ProduitsÉmissionTransféréeHorsFrance
+  premier_jour_de_1992 champ d'application ProduitsÉmissionTransféréeHorsFrance
+  dernier_jour_de_1992 champ d'application ProduitsÉmissionTransféréeHorsFrance
+  écart_négatif champ d'application ProduitsÉmissionTransféréeHorsFrance
+  interne clôtures_d_essai contenu liste de ProduitsÉmissionTransféréeHorsFranceClôture
+
+champ d'application TestProduitsÉmissionTransféréeHorsFrance:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercices civils clos de 2003 à 2009.
+  définition clôtures_d_essai égal à [ ProduitsÉmissionTransféréeHorsFranceClôture { -- exercice: 2003 -- date_de_clôture: |2003-12-31| };
+    ProduitsÉmissionTransféréeHorsFranceClôture { -- exercice: 2004 -- date_de_clôture: |2004-12-31| };
+    ProduitsÉmissionTransféréeHorsFranceClôture { -- exercice: 2005 -- date_de_clôture: |2005-12-31| };
+    ProduitsÉmissionTransféréeHorsFranceClôture { -- exercice: 2006 -- date_de_clôture: |2006-12-31| };
+    ProduitsÉmissionTransféréeHorsFranceClôture { -- exercice: 2007 -- date_de_clôture: |2007-12-31| };
+    ProduitsÉmissionTransféréeHorsFranceClôture { -- exercice: 2008 -- date_de_clôture: |2008-12-31| };
+    ProduitsÉmissionTransféréeHorsFranceClôture { -- exercice: 2009 -- date_de_clôture: |2009-12-31| } ]
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition premier_exercice_2005.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : émission du 15 juin 1990 : quinzième année close en 2004, premier exercice clos à compter du 31 décembre 2005 plus tardif ; produits nets 100 000 − 40 000 − 35 000 − 5 000 = 20 000 € ; aucun rachat.
+  définition premier_exercice_2005.appréciation_émission_et_transfert_visés égal à vrai
+  définition premier_exercice_2005.date_d_émission égal à |1990-06-15|
+  définition premier_exercice_2005.clôtures égal à clôtures_d_essai
+  définition premier_exercice_2005.date_de_rachat égal à Absent
+  définition premier_exercice_2005.nominal égal à 100 000 €
+  définition premier_exercice_2005.fraction_transférée égal à 40 000 €
+  définition premier_exercice_2005.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition premier_exercice_2005.intérêts_déjà_imposés_après égal à 5 000 €
+  définition premier_exercice_2005.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition premier_exercice_2005.dettes_inscrites_au_bilan_requis égal à vrai
+  définition premier_exercice_2005.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion nombre de premier_exercice_2005.exercices_candidats_d_inclusion = 1
+  assertion existe e parmi premier_exercice_2005.exercices_candidats_d_inclusion tel que e = 2005
+  assertion premier_exercice_2005.produits_nets = Présent contenu 20 000 €
+  assertion premier_exercice_2005.annulation_sans_imposition_supplémentaire_par_exercice_candidat = Absent
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition quinzième_année.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : émission du 1er juillet 1991 : l'exercice clos au cours de la quinzième année (2005-2006) est celui de 2005.
+  définition quinzième_année.appréciation_émission_et_transfert_visés égal à vrai
+  définition quinzième_année.date_d_émission égal à |1991-07-01|
+  définition quinzième_année.clôtures égal à clôtures_d_essai
+  définition quinzième_année.date_de_rachat égal à Absent
+  définition quinzième_année.nominal égal à 100 000 €
+  définition quinzième_année.fraction_transférée égal à 40 000 €
+  définition quinzième_année.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition quinzième_année.intérêts_déjà_imposés_après égal à 5 000 €
+  définition quinzième_année.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition quinzième_année.dettes_inscrites_au_bilan_requis égal à vrai
+  définition quinzième_année.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion nombre de quinzième_année.exercices_candidats_d_inclusion = 1
+  assertion existe e parmi quinzième_année.exercices_candidats_d_inclusion tel que e = 2005
+  assertion quinzième_année.produits_nets = Présent contenu 20 000 €
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition quinzième_année_postérieure.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : émission du 1er juillet 1992 non encore imposée : quinzième année close par l'exercice 2006.
+  définition quinzième_année_postérieure.appréciation_émission_et_transfert_visés égal à vrai
+  définition quinzième_année_postérieure.date_d_émission égal à |1992-07-01|
+  définition quinzième_année_postérieure.clôtures égal à clôtures_d_essai
+  définition quinzième_année_postérieure.date_de_rachat égal à Absent
+  définition quinzième_année_postérieure.nominal égal à 100 000 €
+  définition quinzième_année_postérieure.fraction_transférée égal à 40 000 €
+  définition quinzième_année_postérieure.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition quinzième_année_postérieure.intérêts_déjà_imposés_après égal à 5 000 €
+  définition quinzième_année_postérieure.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition quinzième_année_postérieure.dettes_inscrites_au_bilan_requis égal à vrai
+  définition quinzième_année_postérieure.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion nombre de quinzième_année_postérieure.exercices_candidats_d_inclusion = 1
+  assertion existe e parmi quinzième_année_postérieure.exercices_candidats_d_inclusion tel que e = 2006
+  assertion quinzième_année_postérieure.produits_nets = Présent contenu 20 000 €
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition report.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : intérêts de 1 000 € inférieurs à 100 000 € × 2 % en 2007 et 2008 : les deux exercices sont candidats ; rachat le 30 juin 2008, postérieur à la clôture de 2007 seulement.
+  définition report.appréciation_émission_et_transfert_visés égal à vrai
+  définition report.date_d_émission égal à |1990-06-15|
+  définition report.clôtures égal à clôtures_d_essai
+  définition report.date_de_rachat égal à Présent contenu |2008-06-30|
+  définition report.nominal égal à 100 000 €
+  définition report.fraction_transférée égal à 40 000 €
+  définition report.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition report.intérêts_déjà_imposés_après égal à 5 000 €
+  définition report.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 1 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 1 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition report.dettes_inscrites_au_bilan_requis égal à vrai
+  définition report.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion nombre de report.exercices_candidats_d_inclusion = 2
+  assertion existe e parmi report.exercices_candidats_d_inclusion tel que e = 2007
+  assertion existe e parmi report.exercices_candidats_d_inclusion tel que e = 2008
+  assertion report.produits_nets = Présent contenu 20 000 €
+  assertion (selon report.annulation_sans_imposition_supplémentaire_par_exercice_candidat sous forme
+    -- Présent contenu réponses :
+      nombre de réponses = 2
+      et (existe r parmi réponses tel que r.exercice = 2007 et r.sans_imposition_supplémentaire)
+      et (existe r parmi réponses tel que r.exercice = 2008 et non r.sans_imposition_supplémentaire)
+    -- Absent : faux)
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition intérêts_faibles_antérieurs.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : intérêts faibles en 2004 et 2005 seulement : aucun report.
+  définition intérêts_faibles_antérieurs.appréciation_émission_et_transfert_visés égal à vrai
+  définition intérêts_faibles_antérieurs.date_d_émission égal à |1990-06-15|
+  définition intérêts_faibles_antérieurs.clôtures égal à clôtures_d_essai
+  définition intérêts_faibles_antérieurs.date_de_rachat égal à Absent
+  définition intérêts_faibles_antérieurs.nominal égal à 100 000 €
+  définition intérêts_faibles_antérieurs.fraction_transférée égal à 40 000 €
+  définition intérêts_faibles_antérieurs.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition intérêts_faibles_antérieurs.intérêts_déjà_imposés_après égal à 5 000 €
+  définition intérêts_faibles_antérieurs.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 1 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 1 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition intérêts_faibles_antérieurs.dettes_inscrites_au_bilan_requis égal à vrai
+  définition intérêts_faibles_antérieurs.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion nombre de intérêts_faibles_antérieurs.exercices_candidats_d_inclusion = 1
+  assertion existe e parmi intérêts_faibles_antérieurs.exercices_candidats_d_inclusion tel que e = 2005
+  assertion intérêts_faibles_antérieurs.produits_nets = Présent contenu 20 000 €
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition première_date.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : émission du 1er janvier 1988.
+  définition première_date.appréciation_émission_et_transfert_visés égal à vrai
+  définition première_date.date_d_émission égal à |1988-01-01|
+  définition première_date.clôtures égal à clôtures_d_essai
+  définition première_date.date_de_rachat égal à Absent
+  définition première_date.nominal égal à 100 000 €
+  définition première_date.fraction_transférée égal à 40 000 €
+  définition première_date.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition première_date.intérêts_déjà_imposés_après égal à 5 000 €
+  définition première_date.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition première_date.dettes_inscrites_au_bilan_requis égal à vrai
+  définition première_date.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion nombre de première_date.exercices_candidats_d_inclusion = 1
+  assertion existe e parmi première_date.exercices_candidats_d_inclusion tel que e = 2005
+  assertion première_date.produits_nets = Présent contenu 20 000 €
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition trop_ancienne.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : émission du 31 décembre 1987.
+  définition trop_ancienne.appréciation_émission_et_transfert_visés égal à vrai
+  définition trop_ancienne.date_d_émission égal à |1987-12-31|
+  définition trop_ancienne.clôtures égal à clôtures_d_essai
+  définition trop_ancienne.date_de_rachat égal à Absent
+  définition trop_ancienne.nominal égal à 100 000 €
+  définition trop_ancienne.fraction_transférée égal à 40 000 €
+  définition trop_ancienne.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition trop_ancienne.intérêts_déjà_imposés_après égal à 5 000 €
+  définition trop_ancienne.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition trop_ancienne.dettes_inscrites_au_bilan_requis égal à vrai
+  définition trop_ancienne.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion nombre de trop_ancienne.exercices_candidats_d_inclusion = 0
+  assertion trop_ancienne.produits_nets = Absent
+  assertion trop_ancienne.annulation_sans_imposition_supplémentaire_par_exercice_candidat = Absent
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition fin_1991_déjà_imposée.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : émission du 31 décembre 1991 : la réserve de non-imposition ne vise que 1992.
+  définition fin_1991_déjà_imposée.appréciation_émission_et_transfert_visés égal à vrai
+  définition fin_1991_déjà_imposée.date_d_émission égal à |1991-12-31|
+  définition fin_1991_déjà_imposée.clôtures égal à clôtures_d_essai
+  définition fin_1991_déjà_imposée.date_de_rachat égal à Absent
+  définition fin_1991_déjà_imposée.nominal égal à 100 000 €
+  définition fin_1991_déjà_imposée.fraction_transférée égal à 40 000 €
+  définition fin_1991_déjà_imposée.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition fin_1991_déjà_imposée.intérêts_déjà_imposés_après égal à 5 000 €
+  définition fin_1991_déjà_imposée.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition fin_1991_déjà_imposée.dettes_inscrites_au_bilan_requis égal à vrai
+  définition fin_1991_déjà_imposée.produits_1992_déjà_imposés_238_bis_0_i égal à vrai
+  assertion nombre de fin_1991_déjà_imposée.exercices_candidats_d_inclusion = 1
+  assertion existe e parmi fin_1991_déjà_imposée.exercices_candidats_d_inclusion tel que e = 2006
+  assertion fin_1991_déjà_imposée.produits_nets = Présent contenu 20 000 €
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition émission_1992_imposée.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : émission de 1992 déjà imposée au titre de l'article 238 bis-0 I.
+  définition émission_1992_imposée.appréciation_émission_et_transfert_visés égal à vrai
+  définition émission_1992_imposée.date_d_émission égal à |1992-07-01|
+  définition émission_1992_imposée.clôtures égal à clôtures_d_essai
+  définition émission_1992_imposée.date_de_rachat égal à Absent
+  définition émission_1992_imposée.nominal égal à 100 000 €
+  définition émission_1992_imposée.fraction_transférée égal à 40 000 €
+  définition émission_1992_imposée.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition émission_1992_imposée.intérêts_déjà_imposés_après égal à 5 000 €
+  définition émission_1992_imposée.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition émission_1992_imposée.dettes_inscrites_au_bilan_requis égal à vrai
+  définition émission_1992_imposée.produits_1992_déjà_imposés_238_bis_0_i égal à vrai
+  assertion nombre de émission_1992_imposée.exercices_candidats_d_inclusion = 0
+  assertion émission_1992_imposée.produits_nets = Absent
+  assertion émission_1992_imposée.annulation_sans_imposition_supplémentaire_par_exercice_candidat = Absent
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition trop_récente.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : émission du 1er janvier 1993.
+  définition trop_récente.appréciation_émission_et_transfert_visés égal à vrai
+  définition trop_récente.date_d_émission égal à |1993-01-01|
+  définition trop_récente.clôtures égal à clôtures_d_essai
+  définition trop_récente.date_de_rachat égal à Absent
+  définition trop_récente.nominal égal à 100 000 €
+  définition trop_récente.fraction_transférée égal à 40 000 €
+  définition trop_récente.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition trop_récente.intérêts_déjà_imposés_après égal à 5 000 €
+  définition trop_récente.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition trop_récente.dettes_inscrites_au_bilan_requis égal à vrai
+  définition trop_récente.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion nombre de trop_récente.exercices_candidats_d_inclusion = 0
+  assertion trop_récente.produits_nets = Absent
+  assertion trop_récente.annulation_sans_imposition_supplémentaire_par_exercice_candidat = Absent
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition dette_non_inscrite.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : dette non inscrite au bilan d'ouverture requis.
+  définition dette_non_inscrite.appréciation_émission_et_transfert_visés égal à vrai
+  définition dette_non_inscrite.date_d_émission égal à |1990-06-15|
+  définition dette_non_inscrite.clôtures égal à clôtures_d_essai
+  définition dette_non_inscrite.date_de_rachat égal à Absent
+  définition dette_non_inscrite.nominal égal à 100 000 €
+  définition dette_non_inscrite.fraction_transférée égal à 40 000 €
+  définition dette_non_inscrite.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition dette_non_inscrite.intérêts_déjà_imposés_après égal à 5 000 €
+  définition dette_non_inscrite.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition dette_non_inscrite.dettes_inscrites_au_bilan_requis égal à faux
+  définition dette_non_inscrite.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion nombre de dette_non_inscrite.exercices_candidats_d_inclusion = 0
+  assertion dette_non_inscrite.produits_nets = Absent
+  assertion dette_non_inscrite.annulation_sans_imposition_supplémentaire_par_exercice_candidat = Absent
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_émission.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : émission ou transfert non visés.
+  définition autre_émission.appréciation_émission_et_transfert_visés égal à faux
+  définition autre_émission.date_d_émission égal à |1990-06-15|
+  définition autre_émission.clôtures égal à clôtures_d_essai
+  définition autre_émission.date_de_rachat égal à Absent
+  définition autre_émission.nominal égal à 100 000 €
+  définition autre_émission.fraction_transférée égal à 40 000 €
+  définition autre_émission.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition autre_émission.intérêts_déjà_imposés_après égal à 5 000 €
+  définition autre_émission.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition autre_émission.dettes_inscrites_au_bilan_requis égal à vrai
+  définition autre_émission.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion nombre de autre_émission.exercices_candidats_d_inclusion = 0
+  assertion autre_émission.produits_nets = Absent
+  assertion autre_émission.annulation_sans_imposition_supplémentaire_par_exercice_candidat = Absent
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition intérêts_au_seuil.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; intérêts de 2007 égaux à 100 000 € × 2 % : aucun report.
+  définition intérêts_au_seuil.appréciation_émission_et_transfert_visés égal à vrai
+  définition intérêts_au_seuil.date_d_émission égal à |1990-06-15|
+  définition intérêts_au_seuil.clôtures égal à clôtures_d_essai
+  définition intérêts_au_seuil.date_de_rachat égal à Absent
+  définition intérêts_au_seuil.nominal égal à 100 000 €
+  définition intérêts_au_seuil.fraction_transférée égal à 40 000 €
+  définition intérêts_au_seuil.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition intérêts_au_seuil.intérêts_déjà_imposés_après égal à 5 000 €
+  définition intérêts_au_seuil.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 2 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition intérêts_au_seuil.dettes_inscrites_au_bilan_requis égal à vrai
+  définition intérêts_au_seuil.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion nombre de intérêts_au_seuil.exercices_candidats_d_inclusion = 1
+  assertion existe e parmi intérêts_au_seuil.exercices_candidats_d_inclusion tel que e = 2005
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition premier_jour_de_1992.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; émission du 1er janvier 1992 non encore imposée : quinzième année close en 2006.
+  définition premier_jour_de_1992.appréciation_émission_et_transfert_visés égal à vrai
+  définition premier_jour_de_1992.date_d_émission égal à |1992-01-01|
+  définition premier_jour_de_1992.clôtures égal à clôtures_d_essai
+  définition premier_jour_de_1992.date_de_rachat égal à Absent
+  définition premier_jour_de_1992.nominal égal à 100 000 €
+  définition premier_jour_de_1992.fraction_transférée égal à 40 000 €
+  définition premier_jour_de_1992.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition premier_jour_de_1992.intérêts_déjà_imposés_après égal à 5 000 €
+  définition premier_jour_de_1992.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition premier_jour_de_1992.dettes_inscrites_au_bilan_requis égal à vrai
+  définition premier_jour_de_1992.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion nombre de premier_jour_de_1992.exercices_candidats_d_inclusion = 1
+  assertion existe e parmi premier_jour_de_1992.exercices_candidats_d_inclusion tel que e = 2006
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition dernier_jour_de_1992.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; émission du 31 décembre 1992 non encore imposée : quinzième année close en 2007.
+  définition dernier_jour_de_1992.appréciation_émission_et_transfert_visés égal à vrai
+  définition dernier_jour_de_1992.date_d_émission égal à |1992-12-31|
+  définition dernier_jour_de_1992.clôtures égal à clôtures_d_essai
+  définition dernier_jour_de_1992.date_de_rachat égal à Absent
+  définition dernier_jour_de_1992.nominal égal à 100 000 €
+  définition dernier_jour_de_1992.fraction_transférée égal à 40 000 €
+  définition dernier_jour_de_1992.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition dernier_jour_de_1992.intérêts_déjà_imposés_après égal à 5 000 €
+  définition dernier_jour_de_1992.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition dernier_jour_de_1992.dettes_inscrites_au_bilan_requis égal à vrai
+  définition dernier_jour_de_1992.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion nombre de dernier_jour_de_1992.exercices_candidats_d_inclusion = 1
+  assertion existe e parmi dernier_jour_de_1992.exercices_candidats_d_inclusion tel que e = 2007
+  # LEGIARTI000006304039, date de début de la version : le cas s'applique dès le premier jour.
+  définition écart_négatif.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fraction de 70 000 € et intérêts de 35 000 € et 5 000 € supérieurs au nominal : produits nuls.
+  définition écart_négatif.appréciation_émission_et_transfert_visés égal à vrai
+  définition écart_négatif.date_d_émission égal à |1990-06-15|
+  définition écart_négatif.clôtures égal à clôtures_d_essai
+  définition écart_négatif.date_de_rachat égal à Absent
+  définition écart_négatif.nominal égal à 100 000 €
+  définition écart_négatif.fraction_transférée égal à 70 000 €
+  définition écart_négatif.intérêts_capitalisés_jusqu_au_douzième_anniversaire égal à 35 000 €
+  définition écart_négatif.intérêts_déjà_imposés_après égal à 5 000 €
+  définition écart_négatif.intérêts_payés_et_taux_légal_par_exercice égal à [ ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2003 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2004 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2005 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2006 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2007 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2008 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 };
+    ProduitsÉmissionTransféréeHorsFranceIntérêts { -- exercice: 2009 -- intérêts_payés: 5 000 € -- taux_légal: 0,02 } ]
+  définition écart_négatif.dettes_inscrites_au_bilan_requis égal à vrai
+  définition écart_négatif.produits_1992_déjà_imposés_238_bis_0_i égal à faux
+  assertion écart_négatif.produits_nets = Présent contenu 0 €
+```

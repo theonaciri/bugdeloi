@@ -1,0 +1,199 @@
+#### Article 238 octies B|LEGIARTI000006304093
+
+En cas de transmission ou de rachat des droits d'un associé imposable dans la catégorie des bénéfices industriels et commerciaux, des bénéfices non commerciaux ou des bénéfices agricoles, ou relevant de l'impôt sur les sociétés, dans une société qui relève des articles 8 à 8 ter et qui exerce une activité immobilière, la plus-value professionnelle provenant de la cession d'un bien mentionné aux articles 150 U, 150 UB et 150 UC intervenue entre la fin de la dernière période d'imposition et la date de cet événement est imposée au nom de cet associé.
+
+Interface `AttributionPlusValueAssociéImmobilier@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L’appelant apprécie si la société relève des articles 8 à 8 ter et exerce une activité immobilière, si l’associé relève des catégories citées ou de l’impôt sur les sociétés, et si le bien cédé est mentionné aux articles 150 U, 150 UB ou 150 UC. Il qualifie l’événement affectant les droits de l’associé, fournit les dates et le montant de la plus-value professionnelle. La sortie désigne l’associé au nom duquel cette plus-value est imposée ; elle est absente quand l’article ne s’applique pas.
+
+```catala
+déclaration énumération AttributionPlusValueAssociéImmobilierÉvénement:
+  -- Transmission
+  -- Rachat
+  -- AutreÉvénement238OctiesB
+
+déclaration structure AttributionPlusValueAssociéImmobilierPart:
+  donnée identifiant_de_l_associé contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application AttributionPlusValueAssociéImmobilier:
+  entrée date_d_application contenu date
+  entrée appréciation_société_immobilière_visée contenu booléen
+  entrée appréciation_associé_bic_bnc_ba_ou_is contenu booléen
+  entrée appréciation_bien_150_u_ub_uc contenu booléen
+  entrée événement contenu AttributionPlusValueAssociéImmobilierÉvénement
+  entrée fin_de_dernière_période contenu date
+  entrée date_de_cession_du_bien contenu date
+  entrée date_d_événement contenu date
+  entrée associé contenu entier
+  entrée plus_value_professionnelle contenu argent
+  résultat attribution_à_l_associé contenu optionnel de AttributionPlusValueAssociéImmobilierPart
+
+champ d'application AttributionPlusValueAssociéImmobilier:
+  # LEGIARTI000006304093, début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+  # TODO juridique : « intervenue entre la fin de la dernière période d'imposition et la date de cet
+  # événement » est lu bornes exclues ; une cession le jour de l'une des deux bornes n'est pas attribuée.
+  # CGI, article 238 octies B : en cas de transmission ou de rachat des droits, la plus-value de cession
+  # intervenue entre ces deux dates est imposée au nom de l'associé.
+  définition attribution_à_l_associé égal à
+    si appréciation_société_immobilière_visée
+      et appréciation_associé_bic_bnc_ba_ou_is
+      et appréciation_bien_150_u_ub_uc
+      et (selon événement sous forme
+          -- Transmission : vrai
+          -- Rachat : vrai
+          -- AutreÉvénement238OctiesB : faux)
+      et date_de_cession_du_bien > fin_de_dernière_période
+      et date_de_cession_du_bien < date_d_événement
+    alors Présent contenu AttributionPlusValueAssociéImmobilierPart {
+      -- identifiant_de_l_associé: associé
+      -- montant: plus_value_professionnelle
+    }
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestAttributionPlusValueAssociéImmobilier:
+  transmission champ d'application AttributionPlusValueAssociéImmobilier
+  rachat champ d'application AttributionPlusValueAssociéImmobilier
+  autre_événement champ d'application AttributionPlusValueAssociéImmobilier
+  cession_le_jour_de_la_clôture champ d'application AttributionPlusValueAssociéImmobilier
+  cession_le_jour_de_l_événement champ d'application AttributionPlusValueAssociéImmobilier
+  cession_postérieure champ d'application AttributionPlusValueAssociéImmobilier
+  autre_société champ d'application AttributionPlusValueAssociéImmobilier
+  autre_associé champ d'application AttributionPlusValueAssociéImmobilier
+  autre_bien champ d'application AttributionPlusValueAssociéImmobilier
+  cession_avant_la_clôture champ d'application AttributionPlusValueAssociéImmobilier
+
+champ d'application TestAttributionPlusValueAssociéImmobilier:
+  # LEGIARTI000006304093, date de début de la version : le cas s'applique dès le premier jour.
+  définition transmission.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : cession entre la fin de la période et la transmission des droits : 12 000 € imposés au nom de l'associé 7.
+  définition transmission.appréciation_société_immobilière_visée égal à vrai
+  définition transmission.appréciation_associé_bic_bnc_ba_ou_is égal à vrai
+  définition transmission.appréciation_bien_150_u_ub_uc égal à vrai
+  définition transmission.événement égal à Transmission
+  définition transmission.fin_de_dernière_période égal à |2006-12-31|
+  définition transmission.date_de_cession_du_bien égal à |2007-03-15|
+  définition transmission.date_d_événement égal à |2007-06-30|
+  définition transmission.associé égal à 7
+  définition transmission.plus_value_professionnelle égal à 12 000 €
+  assertion transmission.attribution_à_l_associé = Présent contenu AttributionPlusValueAssociéImmobilierPart { -- identifiant_de_l_associé: 7 -- montant: 12 000 € }
+  # LEGIARTI000006304093, date de début de la version : le cas s'applique dès le premier jour.
+  définition rachat.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : même situation avec un rachat des droits.
+  définition rachat.appréciation_société_immobilière_visée égal à vrai
+  définition rachat.appréciation_associé_bic_bnc_ba_ou_is égal à vrai
+  définition rachat.appréciation_bien_150_u_ub_uc égal à vrai
+  définition rachat.événement égal à Rachat
+  définition rachat.fin_de_dernière_période égal à |2006-12-31|
+  définition rachat.date_de_cession_du_bien égal à |2007-03-15|
+  définition rachat.date_d_événement égal à |2007-06-30|
+  définition rachat.associé égal à 7
+  définition rachat.plus_value_professionnelle égal à 12 000 €
+  assertion rachat.attribution_à_l_associé = Présent contenu AttributionPlusValueAssociéImmobilierPart { -- identifiant_de_l_associé: 7 -- montant: 12 000 € }
+  # LEGIARTI000006304093, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_événement.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : autre événement.
+  définition autre_événement.appréciation_société_immobilière_visée égal à vrai
+  définition autre_événement.appréciation_associé_bic_bnc_ba_ou_is égal à vrai
+  définition autre_événement.appréciation_bien_150_u_ub_uc égal à vrai
+  définition autre_événement.événement égal à AutreÉvénement238OctiesB
+  définition autre_événement.fin_de_dernière_période égal à |2006-12-31|
+  définition autre_événement.date_de_cession_du_bien égal à |2007-03-15|
+  définition autre_événement.date_d_événement égal à |2007-06-30|
+  définition autre_événement.associé égal à 7
+  définition autre_événement.plus_value_professionnelle égal à 12 000 €
+  assertion autre_événement.attribution_à_l_associé = Absent
+  # LEGIARTI000006304093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_le_jour_de_la_clôture.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : cession le dernier jour de la période.
+  définition cession_le_jour_de_la_clôture.appréciation_société_immobilière_visée égal à vrai
+  définition cession_le_jour_de_la_clôture.appréciation_associé_bic_bnc_ba_ou_is égal à vrai
+  définition cession_le_jour_de_la_clôture.appréciation_bien_150_u_ub_uc égal à vrai
+  définition cession_le_jour_de_la_clôture.événement égal à Transmission
+  définition cession_le_jour_de_la_clôture.fin_de_dernière_période égal à |2006-12-31|
+  définition cession_le_jour_de_la_clôture.date_de_cession_du_bien égal à |2006-12-31|
+  définition cession_le_jour_de_la_clôture.date_d_événement égal à |2007-06-30|
+  définition cession_le_jour_de_la_clôture.associé égal à 7
+  définition cession_le_jour_de_la_clôture.plus_value_professionnelle égal à 12 000 €
+  assertion cession_le_jour_de_la_clôture.attribution_à_l_associé = Absent
+  # LEGIARTI000006304093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_le_jour_de_l_événement.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : cession le jour de l'événement.
+  définition cession_le_jour_de_l_événement.appréciation_société_immobilière_visée égal à vrai
+  définition cession_le_jour_de_l_événement.appréciation_associé_bic_bnc_ba_ou_is égal à vrai
+  définition cession_le_jour_de_l_événement.appréciation_bien_150_u_ub_uc égal à vrai
+  définition cession_le_jour_de_l_événement.événement égal à Transmission
+  définition cession_le_jour_de_l_événement.fin_de_dernière_période égal à |2006-12-31|
+  définition cession_le_jour_de_l_événement.date_de_cession_du_bien égal à |2007-06-30|
+  définition cession_le_jour_de_l_événement.date_d_événement égal à |2007-06-30|
+  définition cession_le_jour_de_l_événement.associé égal à 7
+  définition cession_le_jour_de_l_événement.plus_value_professionnelle égal à 12 000 €
+  assertion cession_le_jour_de_l_événement.attribution_à_l_associé = Absent
+  # LEGIARTI000006304093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_postérieure.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : cession après l'événement.
+  définition cession_postérieure.appréciation_société_immobilière_visée égal à vrai
+  définition cession_postérieure.appréciation_associé_bic_bnc_ba_ou_is égal à vrai
+  définition cession_postérieure.appréciation_bien_150_u_ub_uc égal à vrai
+  définition cession_postérieure.événement égal à Transmission
+  définition cession_postérieure.fin_de_dernière_période égal à |2006-12-31|
+  définition cession_postérieure.date_de_cession_du_bien égal à |2007-07-01|
+  définition cession_postérieure.date_d_événement égal à |2007-06-30|
+  définition cession_postérieure.associé égal à 7
+  définition cession_postérieure.plus_value_professionnelle égal à 12 000 €
+  assertion cession_postérieure.attribution_à_l_associé = Absent
+  # LEGIARTI000006304093, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_société.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : société non visée.
+  définition autre_société.appréciation_société_immobilière_visée égal à faux
+  définition autre_société.appréciation_associé_bic_bnc_ba_ou_is égal à vrai
+  définition autre_société.appréciation_bien_150_u_ub_uc égal à vrai
+  définition autre_société.événement égal à Transmission
+  définition autre_société.fin_de_dernière_période égal à |2006-12-31|
+  définition autre_société.date_de_cession_du_bien égal à |2007-03-15|
+  définition autre_société.date_d_événement égal à |2007-06-30|
+  définition autre_société.associé égal à 7
+  définition autre_société.plus_value_professionnelle égal à 12 000 €
+  assertion autre_société.attribution_à_l_associé = Absent
+  # LEGIARTI000006304093, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_associé.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : associé hors des catégories citées.
+  définition autre_associé.appréciation_société_immobilière_visée égal à vrai
+  définition autre_associé.appréciation_associé_bic_bnc_ba_ou_is égal à faux
+  définition autre_associé.appréciation_bien_150_u_ub_uc égal à vrai
+  définition autre_associé.événement égal à Transmission
+  définition autre_associé.fin_de_dernière_période égal à |2006-12-31|
+  définition autre_associé.date_de_cession_du_bien égal à |2007-03-15|
+  définition autre_associé.date_d_événement égal à |2007-06-30|
+  définition autre_associé.associé égal à 7
+  définition autre_associé.plus_value_professionnelle égal à 12 000 €
+  assertion autre_associé.attribution_à_l_associé = Absent
+  # LEGIARTI000006304093, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_bien.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : bien hors des articles cités.
+  définition autre_bien.appréciation_société_immobilière_visée égal à vrai
+  définition autre_bien.appréciation_associé_bic_bnc_ba_ou_is égal à vrai
+  définition autre_bien.appréciation_bien_150_u_ub_uc égal à faux
+  définition autre_bien.événement égal à Transmission
+  définition autre_bien.fin_de_dernière_période égal à |2006-12-31|
+  définition autre_bien.date_de_cession_du_bien égal à |2007-03-15|
+  définition autre_bien.date_d_événement égal à |2007-06-30|
+  définition autre_bien.associé égal à 7
+  définition autre_bien.plus_value_professionnelle égal à 12 000 €
+  assertion autre_bien.attribution_à_l_associé = Absent
+  # LEGIARTI000006304093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_avant_la_clôture.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession la veille de la clôture de la dernière période.
+  définition cession_avant_la_clôture.appréciation_société_immobilière_visée égal à vrai
+  définition cession_avant_la_clôture.appréciation_associé_bic_bnc_ba_ou_is égal à vrai
+  définition cession_avant_la_clôture.appréciation_bien_150_u_ub_uc égal à vrai
+  définition cession_avant_la_clôture.événement égal à Transmission
+  définition cession_avant_la_clôture.fin_de_dernière_période égal à |2006-12-31|
+  définition cession_avant_la_clôture.date_de_cession_du_bien égal à |2006-12-30|
+  définition cession_avant_la_clôture.date_d_événement égal à |2007-06-30|
+  définition cession_avant_la_clôture.associé égal à 7
+  définition cession_avant_la_clôture.plus_value_professionnelle égal à 12 000 €
+  assertion cession_avant_la_clôture.attribution_à_l_associé = Absent
+```
