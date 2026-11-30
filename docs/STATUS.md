@@ -30,6 +30,7 @@
 | N3 · Chaîne d’oracles YAML → Catala + rôle `oracle`        | antigravity                              | ✔ fait — validateur + générateur `#[test]` (`> Module` et `> Inclusion:`), rôle `oracle` ouvert au guichet (`/desk/next`, `/taches`), **5 articles N3 Testé** (CGI 193, 194, 197, 1657 via OpenFisca `177.1.4`, CGI 278 via BOFiP)                                                 | `packages/core/src/oracles.ts`, `scripts/check-oracles.ts`, `corpus/oracles/`                                     |
 | N4 · Chaîne Éprouvé + fenêtre red team 7 j (noyau IR)      | antigravity                              | ✔ fait — `scripts/check-n4.ts` + manifeste `corpus/redteam/noyau_ir.yaml` (`10 000` cas, `0` div., mutation `93,75 %`, fenêtre 7 j ouverte jusqu’au `2026-12-03`), branché dans `promote-corpus.ts`                                                                                | `scripts/check-n4.ts`, `corpus/redteam/noyau_ir.yaml`                                                             |
 | Fiches v2, anti-ping-pong CodeRabbit & CI durcie           | antigravity                              | ✔ fait — `12` fiches N2 migrées en v2 (`23/23` fiches N2 figées), `check-corpus-pr.ts` durci (`#[test]`+`assertion`, v2, §8, oracles, N4), `.coderabbit.yaml` zéro ping-pong, CI N3 + `smoke-web.ts`, bilan des freins                                                             | `scripts/audit-analyses.ts`, `scripts/smoke-web.ts`, `.coderabbit.yaml`, `docs/notes/freins-production-taches.md` |
+| Garde de relecture (30/11, demande du mainteneur)          | claude-code                              | ✔ approbation CodeRabbit exigée par GitHub ; ◐ statut `coderabbit-gate` à rendre obligatoire après fusion                                                                                                                                                                          | `docs/notes/review-gate.md`, `scripts/review-gate.ts`                                                             |
 
 ## Journal des décisions
 
@@ -50,11 +51,6 @@
   manipulation manuelle). La documentation officielle de Catala 1.3.2 (aide-mémoire `syntax_fr.catala_fr`
   du tag 1.3.2, livre Catala) est liée depuis `corpus/CATALA.md`, join.txt, AGENTS.md §7, `/join` et `/taches`.
   Les fiches d'analyse doivent typer leurs interfaces en Catala.
-
-- 2026-11-30 — **Garde de relecture** (demande du mainteneur). `main` exige une approbation annulée à chaque
-  commit, administrateurs compris, et GitHub Actions ne peut plus approuver. Ajout du statut `coderabbit-gate`,
-  de la redemande automatique de revue et de la configuration CodeRabbit : voir
-  [notes/review-gate.md](notes/review-gate.md).
 
 - 2026-11-27 — **Chaîne mécanique N3 Testé opérationnelle**. `packages/core/src/oracles.ts` valide le
   schéma YAML des oracles (§4.3), distingue les cas d'oracle indépendants (`author.role === 'oracle'`,
