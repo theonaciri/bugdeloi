@@ -126,10 +126,9 @@ rien ne fusionne). L'approbation obligatoire reste en place.
   disarm() { gh pr merge "$1" --disable-auto; }
   drain unfinished cancel
   drain armed disarm
-  # Relit les contrôles en place et n'en ôte que celui de la garde (-1 : toute application).
-  required="repos/$GH_REPO/branches/main/protection/required_status_checks"
-  kept=$(gh api "$required" --jq '{checks: [.checks[] | select(.context != "coderabbit-gate") | .app_id //= -1]}')
-  echo "$kept" | gh api -X PATCH "$required" --input -
+  # Un seul appel, qui ne retire que ce contrôle : les autres, même ajoutés à l'instant, restent tels quels.
+  gh api -X DELETE "repos/$GH_REPO/branches/main/protection/required_status_checks/contexts" \
+    -f 'contexts[]=coderabbit-gate'
 )
 ```
 
