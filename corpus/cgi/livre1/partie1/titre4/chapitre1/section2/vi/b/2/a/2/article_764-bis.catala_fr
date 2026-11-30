@@ -1,0 +1,192 @@
+#### Article 764 bis|LEGIARTI000006305387
+
+Par dérogation aux dispositions du deuxième alinéa de l'article 761, il est effectué un abattement de 20 % sur la valeur vénale réelle de l'immeuble constituant au jour du décès la résidence principale du défunt lorsque, à la même date, cet immeuble est également occupé à titre de résidence principale par le conjoint survivant, par le partenaire lié au défunt par un pacte civil de solidarité ou par un ou plusieurs enfants mineurs ou majeurs protégés du défunt, de son conjoint ou de son partenaire. Ces dispositions s'appliquent dans les mêmes conditions lorsque les enfants majeurs du défunt, de son conjoint ou de son partenaire sont incapables de travailler dans des conditions normales de rentabilité, en raison d'une infirmité physique ou mentale, congénitale ou acquise au sens du II de l'article 779.
+
+Interface `AbattementResidenceDeces764Bis@v1`. Version applicable à compter du 2005-01-01, sans date de fin connue.
+
+L’appelant fournit la valeur vénale réelle de l’immeuble, apprécie s’il était la résidence principale du défunt au décès et décrit les occupants à cette date : qualité, lien familial des enfants, résidence principale, majorité, protection et incapacité de travailler au sens du II de l’article 779. Les sorties disent si l’abattement s’applique et donnent son montant. La valeur vénale et les qualifications des renvois ne sont pas traduites.
+
+```catala
+déclaration énumération AbattementResidenceDeces764BisQualité:
+  -- ConjointSurvivant
+  -- PartenaireDePacs
+  -- Enfant
+  -- AutreOccupant
+
+déclaration énumération AbattementResidenceDeces764BisLien:
+  -- EnfantDuDéfunt
+  -- EnfantDuConjoint
+  -- EnfantDuPartenaire
+  -- AutreLien
+
+déclaration structure AbattementResidenceDeces764BisOccupant:
+  donnée qualité contenu AbattementResidenceDeces764BisQualité
+  donnée lien_familial contenu AbattementResidenceDeces764BisLien
+  donnée appréciation_résidence_principale contenu booléen
+  donnée majeur contenu booléen
+  donnée protégé contenu booléen
+  donnée appréciation_incapacité_de_travailler_selon_779_ii contenu booléen
+
+déclaration champ d'application AbattementResidenceDeces764Bis:
+  entrée date_d_application contenu date
+  entrée valeur_vénale_réelle_selon_761 contenu argent
+  entrée appréciation_résidence_principale_du_défunt_au_décès contenu booléen
+  entrée occupants_au_décès contenu liste de AbattementResidenceDeces764BisOccupant
+  résultat abattement_applicable contenu booléen
+  résultat montant_d_abattement contenu argent
+
+champ d'application AbattementResidenceDeces764Bis:
+  # LEGIARTI000006305387, début de validité de la version.
+  assertion date_d_application >= |2005-01-01|
+  # Cohérence des entrées, CGI, article 764 bis : une valeur n'est pas négative.
+  assertion valeur_vénale_réelle_selon_761 >= 0 €
+
+  # CGI, article 764 bis : résidence principale du défunt également occupée par le conjoint, le partenaire, ou un
+  # enfant mineur, majeur protégé ou majeur incapable de travailler.
+  définition abattement_applicable égal à
+    appréciation_résidence_principale_du_défunt_au_décès
+    et (existe o parmi occupants_au_décès tel que
+      o.appréciation_résidence_principale
+      et (selon o.qualité sous forme
+          -- ConjointSurvivant : vrai
+          -- PartenaireDePacs : vrai
+          -- Enfant :
+            (selon o.lien_familial sous forme
+             -- EnfantDuDéfunt : vrai
+             -- EnfantDuConjoint : vrai
+             -- EnfantDuPartenaire : vrai
+             -- AutreLien : faux)
+            et (non o.majeur ou o.protégé ou o.appréciation_incapacité_de_travailler_selon_779_ii)
+          -- AutreOccupant : faux))
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime.
+  # CGI, article 764 bis : abattement de 20 % sur la valeur vénale réelle.
+  définition montant_d_abattement égal à
+    si abattement_applicable
+    # CGI, article 764 bis : 20 %.
+    alors valeur_vénale_réelle_selon_761 * 20 %
+    # CGI, article 764 bis : hors des conditions, abattement nul.
+    sinon 0 €
+
+#[test]
+déclaration champ d'application TestAbattementResidenceDeces764Bis:
+  conjoint champ d'application AbattementResidenceDeces764Bis
+  partenaire champ d'application AbattementResidenceDeces764Bis
+  mineur_du_défunt champ d'application AbattementResidenceDeces764Bis
+  protégé_du_conjoint champ d'application AbattementResidenceDeces764Bis
+  infirme_du_partenaire champ d'application AbattementResidenceDeces764Bis
+  majeur_ordinaire champ d'application AbattementResidenceDeces764Bis
+  autre_enfant champ d'application AbattementResidenceDeces764Bis
+  autre_occupant champ d'application AbattementResidenceDeces764Bis
+  conjoint_ailleurs champ d'application AbattementResidenceDeces764Bis
+  pas_résidence_du_défunt champ d'application AbattementResidenceDeces764Bis
+  sans_occupant champ d'application AbattementResidenceDeces764Bis
+  deux_occupants champ d'application AbattementResidenceDeces764Bis
+  centimes champ d'application AbattementResidenceDeces764Bis
+
+champ d'application TestAbattementResidenceDeces764Bis:
+  # LEGIARTI000006305387, date de début de la version : le cas s'applique dès le premier jour.
+  définition conjoint.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 20 % de 300 000 € = 60 000 €.
+  définition conjoint.valeur_vénale_réelle_selon_761 égal à 300 000 €
+  définition conjoint.appréciation_résidence_principale_du_défunt_au_décès égal à vrai
+  définition conjoint.occupants_au_décès égal à [AbattementResidenceDeces764BisOccupant { -- qualité: ConjointSurvivant -- lien_familial: AutreLien -- appréciation_résidence_principale: vrai -- majeur: vrai -- protégé: faux -- appréciation_incapacité_de_travailler_selon_779_ii: faux }]
+  assertion conjoint.abattement_applicable
+  assertion conjoint.montant_d_abattement = 60 000 €
+  # LEGIARTI000006305387, date de début de la version : le cas s'applique dès le premier jour.
+  définition partenaire.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; partenaire de PACS.
+  définition partenaire.valeur_vénale_réelle_selon_761 égal à 300 000 €
+  définition partenaire.appréciation_résidence_principale_du_défunt_au_décès égal à vrai
+  définition partenaire.occupants_au_décès égal à [AbattementResidenceDeces764BisOccupant { -- qualité: PartenaireDePacs -- lien_familial: AutreLien -- appréciation_résidence_principale: vrai -- majeur: vrai -- protégé: faux -- appréciation_incapacité_de_travailler_selon_779_ii: faux }]
+  assertion partenaire.abattement_applicable
+  assertion partenaire.montant_d_abattement = 60 000 €
+  # LEGIARTI000006305387, date de début de la version : le cas s'applique dès le premier jour.
+  définition mineur_du_défunt.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; enfant mineur du défunt.
+  définition mineur_du_défunt.valeur_vénale_réelle_selon_761 égal à 300 000 €
+  définition mineur_du_défunt.appréciation_résidence_principale_du_défunt_au_décès égal à vrai
+  définition mineur_du_défunt.occupants_au_décès égal à [AbattementResidenceDeces764BisOccupant { -- qualité: Enfant -- lien_familial: EnfantDuDéfunt -- appréciation_résidence_principale: vrai -- majeur: faux -- protégé: faux -- appréciation_incapacité_de_travailler_selon_779_ii: faux }]
+  assertion mineur_du_défunt.abattement_applicable
+  assertion mineur_du_défunt.montant_d_abattement = 60 000 €
+  # LEGIARTI000006305387, date de début de la version : le cas s'applique dès le premier jour.
+  définition protégé_du_conjoint.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; majeur protégé, enfant du conjoint.
+  définition protégé_du_conjoint.valeur_vénale_réelle_selon_761 égal à 300 000 €
+  définition protégé_du_conjoint.appréciation_résidence_principale_du_défunt_au_décès égal à vrai
+  définition protégé_du_conjoint.occupants_au_décès égal à [AbattementResidenceDeces764BisOccupant { -- qualité: Enfant -- lien_familial: EnfantDuConjoint -- appréciation_résidence_principale: vrai -- majeur: vrai -- protégé: vrai -- appréciation_incapacité_de_travailler_selon_779_ii: faux }]
+  assertion protégé_du_conjoint.abattement_applicable
+  assertion protégé_du_conjoint.montant_d_abattement = 60 000 €
+  # LEGIARTI000006305387, date de début de la version : le cas s'applique dès le premier jour.
+  définition infirme_du_partenaire.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; enfant majeur du partenaire incapable de travailler.
+  définition infirme_du_partenaire.valeur_vénale_réelle_selon_761 égal à 300 000 €
+  définition infirme_du_partenaire.appréciation_résidence_principale_du_défunt_au_décès égal à vrai
+  définition infirme_du_partenaire.occupants_au_décès égal à [AbattementResidenceDeces764BisOccupant { -- qualité: Enfant -- lien_familial: EnfantDuPartenaire -- appréciation_résidence_principale: vrai -- majeur: vrai -- protégé: faux -- appréciation_incapacité_de_travailler_selon_779_ii: vrai }]
+  assertion infirme_du_partenaire.abattement_applicable
+  assertion infirme_du_partenaire.montant_d_abattement = 60 000 €
+  # LEGIARTI000006305387, date de début de la version : le cas s'applique dès le premier jour.
+  définition majeur_ordinaire.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; enfant majeur ni protégé ni incapable.
+  définition majeur_ordinaire.valeur_vénale_réelle_selon_761 égal à 300 000 €
+  définition majeur_ordinaire.appréciation_résidence_principale_du_défunt_au_décès égal à vrai
+  définition majeur_ordinaire.occupants_au_décès égal à [AbattementResidenceDeces764BisOccupant { -- qualité: Enfant -- lien_familial: EnfantDuDéfunt -- appréciation_résidence_principale: vrai -- majeur: vrai -- protégé: faux -- appréciation_incapacité_de_travailler_selon_779_ii: faux }]
+  assertion non majeur_ordinaire.abattement_applicable
+  assertion majeur_ordinaire.montant_d_abattement = 0 €
+  # LEGIARTI000006305387, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_enfant.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; enfant mineur sans lien visé.
+  définition autre_enfant.valeur_vénale_réelle_selon_761 égal à 300 000 €
+  définition autre_enfant.appréciation_résidence_principale_du_défunt_au_décès égal à vrai
+  définition autre_enfant.occupants_au_décès égal à [AbattementResidenceDeces764BisOccupant { -- qualité: Enfant -- lien_familial: AutreLien -- appréciation_résidence_principale: vrai -- majeur: faux -- protégé: faux -- appréciation_incapacité_de_travailler_selon_779_ii: faux }]
+  assertion non autre_enfant.abattement_applicable
+  assertion autre_enfant.montant_d_abattement = 0 €
+  # LEGIARTI000006305387, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_occupant.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre occupant.
+  définition autre_occupant.valeur_vénale_réelle_selon_761 égal à 300 000 €
+  définition autre_occupant.appréciation_résidence_principale_du_défunt_au_décès égal à vrai
+  définition autre_occupant.occupants_au_décès égal à [AbattementResidenceDeces764BisOccupant { -- qualité: AutreOccupant -- lien_familial: EnfantDuDéfunt -- appréciation_résidence_principale: vrai -- majeur: faux -- protégé: faux -- appréciation_incapacité_de_travailler_selon_779_ii: faux }]
+  assertion non autre_occupant.abattement_applicable
+  assertion autre_occupant.montant_d_abattement = 0 €
+  # LEGIARTI000006305387, date de début de la version : le cas s'applique dès le premier jour.
+  définition conjoint_ailleurs.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conjoint dont ce n'est pas la résidence principale.
+  définition conjoint_ailleurs.valeur_vénale_réelle_selon_761 égal à 300 000 €
+  définition conjoint_ailleurs.appréciation_résidence_principale_du_défunt_au_décès égal à vrai
+  définition conjoint_ailleurs.occupants_au_décès égal à [AbattementResidenceDeces764BisOccupant { -- qualité: ConjointSurvivant -- lien_familial: AutreLien -- appréciation_résidence_principale: faux -- majeur: vrai -- protégé: faux -- appréciation_incapacité_de_travailler_selon_779_ii: faux }]
+  assertion non conjoint_ailleurs.abattement_applicable
+  assertion conjoint_ailleurs.montant_d_abattement = 0 €
+  # LEGIARTI000006305387, date de début de la version : le cas s'applique dès le premier jour.
+  définition pas_résidence_du_défunt.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; immeuble qui n'était pas la résidence principale du défunt.
+  définition pas_résidence_du_défunt.valeur_vénale_réelle_selon_761 égal à 300 000 €
+  définition pas_résidence_du_défunt.appréciation_résidence_principale_du_défunt_au_décès égal à faux
+  définition pas_résidence_du_défunt.occupants_au_décès égal à [AbattementResidenceDeces764BisOccupant { -- qualité: ConjointSurvivant -- lien_familial: AutreLien -- appréciation_résidence_principale: vrai -- majeur: vrai -- protégé: faux -- appréciation_incapacité_de_travailler_selon_779_ii: faux }]
+  assertion non pas_résidence_du_défunt.abattement_applicable
+  assertion pas_résidence_du_défunt.montant_d_abattement = 0 €
+  # LEGIARTI000006305387, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_occupant.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun occupant.
+  définition sans_occupant.valeur_vénale_réelle_selon_761 égal à 300 000 €
+  définition sans_occupant.appréciation_résidence_principale_du_défunt_au_décès égal à vrai
+  définition sans_occupant.occupants_au_décès égal à []
+  assertion non sans_occupant.abattement_applicable
+  assertion sans_occupant.montant_d_abattement = 0 €
+  # LEGIARTI000006305387, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_occupants.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plusieurs occupants : un seul abattement.
+  définition deux_occupants.valeur_vénale_réelle_selon_761 égal à 300 000 €
+  définition deux_occupants.appréciation_résidence_principale_du_défunt_au_décès égal à vrai
+  définition deux_occupants.occupants_au_décès égal à [AbattementResidenceDeces764BisOccupant { -- qualité: ConjointSurvivant -- lien_familial: AutreLien -- appréciation_résidence_principale: vrai -- majeur: vrai -- protégé: faux -- appréciation_incapacité_de_travailler_selon_779_ii: faux }; AbattementResidenceDeces764BisOccupant { -- qualité: Enfant -- lien_familial: EnfantDuDéfunt -- appréciation_résidence_principale: vrai -- majeur: faux -- protégé: faux -- appréciation_incapacité_de_travailler_selon_779_ii: faux }]
+  assertion deux_occupants.abattement_applicable
+  assertion deux_occupants.montant_d_abattement = 60 000 €
+  # LEGIARTI000006305387, date de début de la version : le cas s'applique dès le premier jour.
+  définition centimes.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 20 % de 100 000,03 € = 20 000,006 €, arrondi à 20 000,01 €.
+  définition centimes.valeur_vénale_réelle_selon_761 égal à 100 000,03 €
+  définition centimes.appréciation_résidence_principale_du_défunt_au_décès égal à vrai
+  définition centimes.occupants_au_décès égal à [AbattementResidenceDeces764BisOccupant { -- qualité: ConjointSurvivant -- lien_familial: AutreLien -- appréciation_résidence_principale: vrai -- majeur: vrai -- protégé: faux -- appréciation_incapacité_de_travailler_selon_779_ii: faux }]
+  assertion centimes.abattement_applicable
+  assertion centimes.montant_d_abattement = 20 000,01 €
+```

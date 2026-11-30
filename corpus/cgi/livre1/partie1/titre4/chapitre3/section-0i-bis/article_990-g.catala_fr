@@ -1,0 +1,75 @@
+#### Article 990 G|LEGIARTI000006305699
+
+La taxe prévue à l'article 990 D n'est pas déductible pour l'assiette de l'impôt sur le revenu ou de l'impôt sur les sociétés.
+
+Interface `NonDéductionTaxe990D990G@v1`. Version applicable à compter du 1999-03-31, sans date de fin connue.
+
+L’appelant apprécie si la taxe est celle de l’article 990 D, fournit son montant et indique l’impôt dont l’assiette est calculée. La sortie donne le montant exclu de la déduction. L’assiette de la taxe et les autres règles ne sont pas traduites.
+
+```catala
+déclaration énumération NonDéductionTaxe990D990GImpôt:
+  -- ImpôtSurLeRevenu
+  -- ImpôtSurLesSociétés
+  -- AutreImpôt990G
+
+déclaration champ d'application NonDéductionTaxe990D990G:
+  entrée date_d_application contenu date
+  entrée appréciation_taxe_prévue_au_990_d contenu booléen
+  entrée montant_de_la_taxe contenu argent
+  entrée impôt_d_assiette contenu NonDéductionTaxe990D990GImpôt
+  résultat montant_exclu_de_la_déduction_selon_990_g contenu argent
+
+champ d'application NonDéductionTaxe990D990G:
+  # LEGIARTI000006305699, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+  # Cohérence des entrées, CGI, article 990 G : un montant de taxe n'est pas négatif.
+  assertion montant_de_la_taxe >= 0 €
+
+  # CGI, article 990 G : taxe de l'article 990 D non déductible pour l'impôt sur le revenu ou sur les sociétés.
+  définition montant_exclu_de_la_déduction_selon_990_g égal à
+    si appréciation_taxe_prévue_au_990_d
+      et (selon impôt_d_assiette sous forme
+          -- ImpôtSurLeRevenu : vrai
+          -- ImpôtSurLesSociétés : vrai
+          -- AutreImpôt990G : faux)
+    alors montant_de_la_taxe
+    # CGI, article 990 G : sinon aucun montant exclu à ce titre.
+    sinon 0 €
+
+#[test]
+déclaration champ d'application TestNonDéductionTaxe990D990G:
+  revenu champ d'application NonDéductionTaxe990D990G
+  sociétés champ d'application NonDéductionTaxe990D990G
+  autre_impôt champ d'application NonDéductionTaxe990D990G
+  autre_taxe champ d'application NonDéductionTaxe990D990G
+
+champ d'application TestNonDéductionTaxe990D990G:
+  # LEGIARTI000006305699, date de début de la version : le cas s'applique dès le premier jour.
+  définition revenu.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; impôt sur le revenu.
+  définition revenu.appréciation_taxe_prévue_au_990_d égal à vrai
+  définition revenu.montant_de_la_taxe égal à 10 000 €
+  définition revenu.impôt_d_assiette égal à ImpôtSurLeRevenu
+  assertion revenu.montant_exclu_de_la_déduction_selon_990_g = 10 000 €
+  # LEGIARTI000006305699, date de début de la version : le cas s'applique dès le premier jour.
+  définition sociétés.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; impôt sur les sociétés.
+  définition sociétés.appréciation_taxe_prévue_au_990_d égal à vrai
+  définition sociétés.montant_de_la_taxe égal à 10 000 €
+  définition sociétés.impôt_d_assiette égal à ImpôtSurLesSociétés
+  assertion sociétés.montant_exclu_de_la_déduction_selon_990_g = 10 000 €
+  # LEGIARTI000006305699, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_impôt.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre impôt.
+  définition autre_impôt.appréciation_taxe_prévue_au_990_d égal à vrai
+  définition autre_impôt.montant_de_la_taxe égal à 10 000 €
+  définition autre_impôt.impôt_d_assiette égal à AutreImpôt990G
+  assertion autre_impôt.montant_exclu_de_la_déduction_selon_990_g = 0 €
+  # LEGIARTI000006305699, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_taxe.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre taxe.
+  définition autre_taxe.appréciation_taxe_prévue_au_990_d égal à faux
+  définition autre_taxe.montant_de_la_taxe égal à 10 000 €
+  définition autre_taxe.impôt_d_assiette égal à ImpôtSurLeRevenu
+  assertion autre_taxe.montant_exclu_de_la_déduction_selon_990_g = 0 €
+```

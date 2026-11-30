@@ -1,0 +1,80 @@
+#### Article 768|LEGIARTI000006305392
+
+Pour la liquidation des droits de mutation par décès, les dettes à la charge du défunt sont déduites lorsque leur existence au jour de l'ouverture de la succession est dûment justifiée par tous modes de preuve compatibles avec la procédure écrite.
+
+Interface `DéductionDettesSuccession768@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’ouverture de la succession et les dettes, chacune avec son montant, le fait qu’elle soit à la charge du défunt et l’appréciation de la justification de son existence au jour de l’ouverture. Les sorties listent les dettes déductibles et leur total. La date n’entre pas dans le calcul, la justification étant appréciée par dette ; les restrictions d’autres articles et la liquidation ne sont pas traduites.
+
+```catala
+déclaration structure DéductionDettesSuccession768Dette:
+  donnée identifiant contenu entier
+  donnée montant contenu argent
+  donnée à_la_charge_du_défunt contenu booléen
+  donnée appréciation_existence_à_l_ouverture_dûment_justifiée_par_preuve_compatible contenu booléen
+
+déclaration structure DéductionDettesSuccession768Déduction:
+  donnée identifiant contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application DéductionDettesSuccession768:
+  entrée date_d_application contenu date
+  entrée date_d_ouverture_de_la_succession contenu date
+  entrée dettes contenu liste de DéductionDettesSuccession768Dette
+  résultat dettes_déductibles_selon_768 contenu liste de DéductionDettesSuccession768Déduction
+  résultat total_selon_768 contenu argent
+
+champ d'application DéductionDettesSuccession768:
+  # LEGIARTI000006305392, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 768 : identifiants uniques.
+  assertion pour tout a parmi dettes on a
+    (nombre de (liste de b parmi dettes tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 768 : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 768 : un montant de dette n'est pas négatif.
+  assertion pour tout dette parmi dettes on a dette.montant >= 0 €
+
+  # CGI, article 768 : dettes à la charge du défunt, déduites si leur existence à l'ouverture est dûment
+  # justifiée.
+  définition dettes_déductibles_selon_768 égal à
+    transforme chaque retenue parmi
+      (liste de dette parmi dettes tel que
+        dette.à_la_charge_du_défunt
+        et dette.appréciation_existence_à_l_ouverture_dûment_justifiée_par_preuve_compatible)
+    en DéductionDettesSuccession768Déduction { -- identifiant: retenue.identifiant -- montant: retenue.montant }
+
+  définition total_selon_768 égal à
+    Argent.somme de (transforme chaque ligne parmi dettes_déductibles_selon_768 en ligne.montant)
+
+#[test]
+déclaration champ d'application TestDéductionDettesSuccession768:
+  mélange champ d'application DéductionDettesSuccession768
+  aucune_dette champ d'application DéductionDettesSuccession768
+  aucune_justifiée champ d'application DéductionDettesSuccession768
+
+champ d'application TestDéductionDettesSuccession768:
+  # LEGIARTI000006305392, date de début de la version : le cas s'applique dès le premier jour.
+  définition mélange.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux dettes justifiées retenues, deux écartées : 3 500 €.
+  définition mélange.date_d_ouverture_de_la_succession égal à |1980-02-01|
+  définition mélange.dettes égal à [DéductionDettesSuccession768Dette { -- identifiant: 1 -- montant: 3 000 € -- à_la_charge_du_défunt: vrai -- appréciation_existence_à_l_ouverture_dûment_justifiée_par_preuve_compatible: vrai }; DéductionDettesSuccession768Dette { -- identifiant: 2 -- montant: 500 € -- à_la_charge_du_défunt: vrai -- appréciation_existence_à_l_ouverture_dûment_justifiée_par_preuve_compatible: vrai }; DéductionDettesSuccession768Dette { -- identifiant: 3 -- montant: 700 € -- à_la_charge_du_défunt: faux -- appréciation_existence_à_l_ouverture_dûment_justifiée_par_preuve_compatible: vrai }; DéductionDettesSuccession768Dette { -- identifiant: 4 -- montant: 900 € -- à_la_charge_du_défunt: vrai -- appréciation_existence_à_l_ouverture_dûment_justifiée_par_preuve_compatible: faux }]
+  assertion nombre de mélange.dettes_déductibles_selon_768 = 2
+  assertion existe x parmi mélange.dettes_déductibles_selon_768 tel que x.identifiant = 1 et x.montant = 3 000 €
+  assertion existe x parmi mélange.dettes_déductibles_selon_768 tel que x.identifiant = 2 et x.montant = 500 €
+  assertion mélange.total_selon_768 = 3 500 €
+  # LEGIARTI000006305392, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucune_dette.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune dette.
+  définition aucune_dette.date_d_ouverture_de_la_succession égal à |1980-02-01|
+  définition aucune_dette.dettes égal à []
+  assertion nombre de aucune_dette.dettes_déductibles_selon_768 = 0
+  assertion aucune_dette.total_selon_768 = 0 €
+  # LEGIARTI000006305392, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucune_justifiée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune dette justifiée.
+  définition aucune_justifiée.date_d_ouverture_de_la_succession égal à |1980-02-01|
+  définition aucune_justifiée.dettes égal à [DéductionDettesSuccession768Dette { -- identifiant: 4 -- montant: 900 € -- à_la_charge_du_défunt: vrai -- appréciation_existence_à_l_ouverture_dûment_justifiée_par_preuve_compatible: faux }]
+  assertion nombre de aucune_justifiée.dettes_déductibles_selon_768 = 0
+  assertion aucune_justifiée.total_selon_768 = 0 €
+```

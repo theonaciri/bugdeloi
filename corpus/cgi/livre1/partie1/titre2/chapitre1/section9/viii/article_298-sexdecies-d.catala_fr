@@ -1,0 +1,64 @@
+#### Article 298 sexdecies D|LEGIARTI000006304541
+
+Pour les livraisons mentionnées au 1 et au 2 de l'article 298 sexdecies B, la taxe est acquittée par le destinataire. Toutefois, le vendeur est solidairement tenu au paiement de la taxe.
+
+Interface `PaiementTVALivraisonOr@v1`. Version applicable du 2000-03-31 au 2027-01-01 exclu.
+
+L’appelant apprécie si la livraison est visée au 1 ou au 2 de l’article 298 sexdecies B et identifie le destinataire et le vendeur. La sortie désigne le redevable et le vendeur solidaire ; elle est absente hors de ces livraisons. Le montant de la taxe n’est pas calculé.
+
+```catala
+déclaration structure PaiementTVALivraisonOrObligation:
+  donnée destinataire_tenu_au_paiement contenu entier
+  donnée vendeur_solidaire contenu entier
+
+déclaration champ d'application PaiementTVALivraisonOr:
+  entrée date_d_application contenu date
+  entrée appréciation_livraison_visée_298_sexdecies_b_1_ou_2 contenu booléen
+  entrée destinataire contenu entier
+  entrée vendeur contenu entier
+  résultat obligation_de_paiement contenu optionnel de PaiementTVALivraisonOrObligation
+
+champ d'application PaiementTVALivraisonOr:
+  # LEGIARTI000006304541, début de validité de la version.
+  assertion date_d_application >= |2000-03-31|
+  # LEGIARTI000006304541, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2027-01-01|
+  # CGI, article 298 sexdecies D : pour les livraisons visées au 1 et au 2 de l'article 298 sexdecies B, la
+  # taxe est acquittée par le destinataire et le vendeur est solidairement tenu.
+  définition obligation_de_paiement égal à
+    si appréciation_livraison_visée_298_sexdecies_b_1_ou_2
+    alors Présent contenu PaiementTVALivraisonOrObligation {
+      -- destinataire_tenu_au_paiement: destinataire
+      -- vendeur_solidaire: vendeur
+    }
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestPaiementTVALivraisonOr:
+  livraison_visée champ d'application PaiementTVALivraisonOr
+  autre_livraison champ d'application PaiementTVALivraisonOr
+  dernier_jour champ d'application PaiementTVALivraisonOr
+
+champ d'application TestPaiementTVALivraisonOr:
+  # LEGIARTI000006304541, date de début de la version : le cas s'applique dès le premier jour.
+  définition livraison_visée.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le destinataire 2 acquitte la taxe, le vendeur 1 est solidaire.
+  définition livraison_visée.appréciation_livraison_visée_298_sexdecies_b_1_ou_2 égal à vrai
+  définition livraison_visée.destinataire égal à 2
+  définition livraison_visée.vendeur égal à 1
+  assertion livraison_visée.obligation_de_paiement = Présent contenu PaiementTVALivraisonOrObligation { -- destinataire_tenu_au_paiement: 2 -- vendeur_solidaire: 1 }
+  # LEGIARTI000006304541, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_livraison.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; livraison non visée.
+  définition autre_livraison.appréciation_livraison_visée_298_sexdecies_b_1_ou_2 égal à faux
+  définition autre_livraison.destinataire égal à 2
+  définition autre_livraison.vendeur égal à 1
+  assertion autre_livraison.obligation_de_paiement = Absent
+  # LEGIARTI000006304541, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; livraison visée le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2026-12-31|
+  définition dernier_jour.appréciation_livraison_visée_298_sexdecies_b_1_ou_2 égal à vrai
+  définition dernier_jour.destinataire égal à 2
+  définition dernier_jour.vendeur égal à 1
+  assertion dernier_jour.obligation_de_paiement = Présent contenu PaiementTVALivraisonOrObligation { -- destinataire_tenu_au_paiement: 2 -- vendeur_solidaire: 1 }
+```

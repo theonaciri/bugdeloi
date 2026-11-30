@@ -1,0 +1,91 @@
+#### Article 748 bis|LEGIARTI000006305336
+
+Le droit d'enregistrement ou la taxe de publicité foncière prévu à l'article 746 est applicable au partage d'un groupement foncier agricole pour les biens qui se trouvaient dans l'indivision lors de leur apport et qui sont attribués à des apporteurs, à leurs conjoints survivants ou à leurs ayants droit à titre gratuit, dès lors que les apporteurs étaient parents ou alliés jusqu'au quatrième degré inclus (1).
+
+Interface `PartageGfa748Bis@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant indique s’il s’agit du partage d’un groupement foncier agricole, fournit les biens attribués (indivision lors de l’apport, qualité de l’attributaire) et indique si les apporteurs étaient parents ou alliés jusqu’au quatrième degré inclus. La sortie liste les biens relevant du régime de l’article 746. La mesure des liens, la note (1) et la liquidation ne sont pas traduites.
+
+```catala
+déclaration énumération PartageGfa748BisQualité:
+  -- Apporteur
+  -- ConjointSurvivantDUnApporteur
+  -- AyantDroitÀTitreGratuitDUnApporteur
+  -- AutreAttributaire
+
+déclaration structure PartageGfa748BisBien:
+  donnée identifiant contenu entier
+  donnée indivision_lors_de_l_apport contenu booléen
+  donnée qualité_de_l_attributaire contenu PartageGfa748BisQualité
+
+déclaration champ d'application PartageGfa748Bis:
+  entrée date_d_application contenu date
+  entrée partage_d_un_groupement_foncier_agricole contenu booléen
+  entrée biens_attribués contenu liste de PartageGfa748BisBien
+  entrée apporteurs_parents_ou_alliés_jusqu_au_quatrième_degré contenu booléen
+  résultat biens_relevant_du_régime_746_selon_748_bis contenu liste de entier
+
+champ d'application PartageGfa748Bis:
+  # LEGIARTI000006305336, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 748 bis : identifiants uniques.
+  assertion pour tout a parmi biens_attribués on a
+    (nombre de (liste de b parmi biens_attribués tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 748 bis : sans doublon.
+    = 1
+
+  # CGI, article 748 bis : biens indivis lors de l'apport attribués aux apporteurs, conjoints survivants ou
+  # ayants droit à titre gratuit, entre apporteurs parents ou alliés jusqu'au quatrième degré inclus.
+  définition biens_relevant_du_régime_746_selon_748_bis égal à
+    si non (partage_d_un_groupement_foncier_agricole et apporteurs_parents_ou_alliés_jusqu_au_quatrième_degré) alors []
+    sinon
+      transforme chaque retenu parmi
+        (liste de bien parmi biens_attribués tel que
+          bien.indivision_lors_de_l_apport
+          et (selon bien.qualité_de_l_attributaire sous forme
+              -- Apporteur : vrai
+              -- ConjointSurvivantDUnApporteur : vrai
+              -- AyantDroitÀTitreGratuitDUnApporteur : vrai
+              -- AutreAttributaire : faux))
+      en retenu.identifiant
+
+#[test]
+déclaration champ d'application TestPartageGfa748Bis:
+  retenus champ d'application PartageGfa748Bis
+  sans_parenté champ d'application PartageGfa748Bis
+  autre_opération champ d'application PartageGfa748Bis
+  aucun_bien champ d'application PartageGfa748Bis
+
+champ d'application TestPartageGfa748Bis:
+  # LEGIARTI000006305336, date de début de la version : le cas s'applique dès le premier jour.
+  définition retenus.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois qualités visées retenues ; autre attributaire et bien non indivis écartés.
+  définition retenus.partage_d_un_groupement_foncier_agricole égal à vrai
+  définition retenus.biens_attribués égal à [PartageGfa748BisBien { -- identifiant: 1 -- indivision_lors_de_l_apport: vrai -- qualité_de_l_attributaire: Apporteur }; PartageGfa748BisBien { -- identifiant: 2 -- indivision_lors_de_l_apport: vrai -- qualité_de_l_attributaire: ConjointSurvivantDUnApporteur }; PartageGfa748BisBien { -- identifiant: 3 -- indivision_lors_de_l_apport: vrai -- qualité_de_l_attributaire: AyantDroitÀTitreGratuitDUnApporteur }; PartageGfa748BisBien { -- identifiant: 4 -- indivision_lors_de_l_apport: vrai -- qualité_de_l_attributaire: AutreAttributaire }; PartageGfa748BisBien { -- identifiant: 5 -- indivision_lors_de_l_apport: faux -- qualité_de_l_attributaire: Apporteur }]
+  définition retenus.apporteurs_parents_ou_alliés_jusqu_au_quatrième_degré égal à vrai
+  assertion nombre de retenus.biens_relevant_du_régime_746_selon_748_bis = 3
+  assertion existe i parmi retenus.biens_relevant_du_régime_746_selon_748_bis tel que i = 1
+  assertion existe i parmi retenus.biens_relevant_du_régime_746_selon_748_bis tel que i = 2
+  assertion existe i parmi retenus.biens_relevant_du_régime_746_selon_748_bis tel que i = 3
+  # LEGIARTI000006305336, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_parenté.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apporteurs non parents ni alliés au degré requis.
+  définition sans_parenté.partage_d_un_groupement_foncier_agricole égal à vrai
+  définition sans_parenté.biens_attribués égal à [PartageGfa748BisBien { -- identifiant: 1 -- indivision_lors_de_l_apport: vrai -- qualité_de_l_attributaire: Apporteur }; PartageGfa748BisBien { -- identifiant: 2 -- indivision_lors_de_l_apport: vrai -- qualité_de_l_attributaire: ConjointSurvivantDUnApporteur }; PartageGfa748BisBien { -- identifiant: 3 -- indivision_lors_de_l_apport: vrai -- qualité_de_l_attributaire: AyantDroitÀTitreGratuitDUnApporteur }; PartageGfa748BisBien { -- identifiant: 4 -- indivision_lors_de_l_apport: vrai -- qualité_de_l_attributaire: AutreAttributaire }; PartageGfa748BisBien { -- identifiant: 5 -- indivision_lors_de_l_apport: faux -- qualité_de_l_attributaire: Apporteur }]
+  définition sans_parenté.apporteurs_parents_ou_alliés_jusqu_au_quatrième_degré égal à faux
+  assertion nombre de sans_parenté.biens_relevant_du_régime_746_selon_748_bis = 0
+  # LEGIARTI000006305336, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération non visée.
+  définition autre_opération.partage_d_un_groupement_foncier_agricole égal à faux
+  définition autre_opération.biens_attribués égal à [PartageGfa748BisBien { -- identifiant: 1 -- indivision_lors_de_l_apport: vrai -- qualité_de_l_attributaire: Apporteur }; PartageGfa748BisBien { -- identifiant: 2 -- indivision_lors_de_l_apport: vrai -- qualité_de_l_attributaire: ConjointSurvivantDUnApporteur }; PartageGfa748BisBien { -- identifiant: 3 -- indivision_lors_de_l_apport: vrai -- qualité_de_l_attributaire: AyantDroitÀTitreGratuitDUnApporteur }; PartageGfa748BisBien { -- identifiant: 4 -- indivision_lors_de_l_apport: vrai -- qualité_de_l_attributaire: AutreAttributaire }; PartageGfa748BisBien { -- identifiant: 5 -- indivision_lors_de_l_apport: faux -- qualité_de_l_attributaire: Apporteur }]
+  définition autre_opération.apporteurs_parents_ou_alliés_jusqu_au_quatrième_degré égal à vrai
+  assertion nombre de autre_opération.biens_relevant_du_régime_746_selon_748_bis = 0
+  # LEGIARTI000006305336, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucun_bien.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun bien attribué.
+  définition aucun_bien.partage_d_un_groupement_foncier_agricole égal à vrai
+  définition aucun_bien.biens_attribués égal à []
+  définition aucun_bien.apporteurs_parents_ou_alliés_jusqu_au_quatrième_degré égal à vrai
+  assertion nombre de aucun_bien.biens_relevant_du_régime_746_selon_748_bis = 0
+```

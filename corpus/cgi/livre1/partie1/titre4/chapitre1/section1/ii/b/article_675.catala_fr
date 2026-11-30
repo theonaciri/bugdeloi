@@ -1,0 +1,90 @@
+#### Article 675|LEGIARTI000006305226
+
+Les impositions proportionnelles ou progressives sont arrondies à l'euro le plus proche. La fraction d'euro égale à 0,50 est comptée pour 1.
+
+Interface `ArrondiEuroDroits675@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant qualifie l’imposition et fournit le montant avant arrondi. La sortie donne, pour les impositions proportionnelles ou progressives, le montant arrondi à l’euro le plus proche, la fraction de 0,50 comptée pour 1 ; elle est absente pour une autre imposition. L’étape de la liquidation à laquelle s’applique l’arrondi n’est pas traduite.
+
+```catala
+déclaration énumération ArrondiEuroDroits675Nature:
+  -- Proportionnelle
+  -- Progressive
+  -- AutreNature675
+
+déclaration champ d'application ArrondiEuroDroits675:
+  entrée date_d_application contenu date
+  entrée nature_de_l_imposition contenu ArrondiEuroDroits675Nature
+  entrée montant_non_arrondi contenu argent
+  résultat montant_arrondi contenu optionnel de argent
+
+champ d'application ArrondiEuroDroits675:
+  # LEGIARTI000006305226, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+  # Cohérence des entrées, CGI, article 675 : un montant d'imposition n'est pas négatif.
+  assertion montant_non_arrondi >= 0 €
+
+  # CGI, article 675 : arrondi à l'euro le plus proche, la fraction d'euro égale à 0,50 comptée pour 1 ;
+  # l'arrondi de Catala applique cette règle aux montants positifs.
+  définition montant_arrondi égal à
+    selon nature_de_l_imposition sous forme
+    -- Proportionnelle : Présent contenu (arrondi de montant_non_arrondi)
+    -- Progressive : Présent contenu (arrondi de montant_non_arrondi)
+    -- AutreNature675 : Absent
+
+#[test]
+déclaration champ d'application TestArrondiEuroDroits675:
+  sous_la_moitié champ d'application ArrondiEuroDroits675
+  moitié champ d'application ArrondiEuroDroits675
+  au_dessus champ d'application ArrondiEuroDroits675
+  moitié_progressive champ d'application ArrondiEuroDroits675
+  montant_entier champ d'application ArrondiEuroDroits675
+  zéro champ d'application ArrondiEuroDroits675
+  autre champ d'application ArrondiEuroDroits675
+
+champ d'application TestArrondiEuroDroits675:
+  # LEGIARTI000006305226, date de début de la version : le cas s'applique dès le premier jour.
+  définition sous_la_moitié.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 12,49 € arrondis à 12 €.
+  définition sous_la_moitié.nature_de_l_imposition égal à Proportionnelle
+  définition sous_la_moitié.montant_non_arrondi égal à 12,49 €
+  assertion sous_la_moitié.montant_arrondi = Présent contenu 12 €
+  # LEGIARTI000006305226, date de début de la version : le cas s'applique dès le premier jour.
+  définition moitié.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 12,50 € arrondis à 13 €.
+  définition moitié.nature_de_l_imposition égal à Proportionnelle
+  définition moitié.montant_non_arrondi égal à 12,50 €
+  assertion moitié.montant_arrondi = Présent contenu 13 €
+  # LEGIARTI000006305226, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_dessus.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 12,51 € arrondis à 13 €.
+  définition au_dessus.nature_de_l_imposition égal à Progressive
+  définition au_dessus.montant_non_arrondi égal à 12,51 €
+  assertion au_dessus.montant_arrondi = Présent contenu 13 €
+  # LEGIARTI000006305226, date de début de la version : le cas s'applique dès le premier jour.
+  définition moitié_progressive.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 13,50 € arrondis à 14 €.
+  définition moitié_progressive.nature_de_l_imposition égal à Progressive
+  définition moitié_progressive.montant_non_arrondi égal à 13,50 €
+  assertion moitié_progressive.montant_arrondi = Présent contenu 14 €
+  # LEGIARTI000006305226, date de début de la version : le cas s'applique dès le premier jour.
+  définition montant_entier.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant déjà montant_entier.
+  définition montant_entier.nature_de_l_imposition égal à Proportionnelle
+  définition montant_entier.montant_non_arrondi égal à 40 €
+  assertion montant_entier.montant_arrondi = Présent contenu 40 €
+  # LEGIARTI000006305226, date de début de la version : le cas s'applique dès le premier jour.
+  définition zéro.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,49 € arrondis à zéro.
+  définition zéro.nature_de_l_imposition égal à Proportionnelle
+  définition zéro.montant_non_arrondi égal à 0,49 €
+  assertion zéro.montant_arrondi = Présent contenu 0 €
+  # LEGIARTI000006305226, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre imposition : hors de l'article.
+  définition autre.nature_de_l_imposition égal à AutreNature675
+  définition autre.montant_non_arrondi égal à 12,50 €
+  assertion (selon autre.montant_arrondi sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

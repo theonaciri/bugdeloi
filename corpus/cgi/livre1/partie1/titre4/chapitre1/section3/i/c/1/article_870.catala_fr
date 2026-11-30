@@ -1,0 +1,146 @@
+#### Article 870|LEGIARTI000006305555
+
+La désignation des immeubles, d'après les données actuelles du cadastre, est obligatoire dans tous les actes authentiques et sous-seings privés, ou jugements translatifs, déclaratifs, constitutifs ou extinctifs de propriété ou droits réels immobiliers.
+
+Interface `DésignationCadastraleActes870@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant qualifie l’instrument et son effet, apprécie s’il porte sur la propriété ou un droit réel immobilier et fournit les désignations d’après les données actuelles du cadastre (immeuble et référence désignés par des entiers). Les sorties disent si la désignation cadastrale est obligatoire et reprennent les références. La recherche cadastrale et les sanctions ne sont pas traduites.
+
+```catala
+déclaration énumération DésignationCadastraleActes870Instrument:
+  -- ActeAuthentique
+  -- ActeSousSeingPrivé
+  -- Jugement
+  -- AutreInstrument870
+
+déclaration énumération DésignationCadastraleActes870Effet:
+  -- Translatif
+  -- Déclaratif
+  -- Constitutif
+  -- Extinctif
+  -- AutreEffet870
+
+déclaration structure DésignationCadastraleActes870Désignation:
+  donnée identifiant_d_immeuble contenu entier
+  donnée référence contenu entier
+
+déclaration champ d'application DésignationCadastraleActes870:
+  entrée date_d_application contenu date
+  entrée instrument contenu DésignationCadastraleActes870Instrument
+  entrée effet contenu DésignationCadastraleActes870Effet
+  entrée appréciation_propriété_ou_droit_réel_immobilier contenu booléen
+  entrée désignations_d_après_données_actuelles_du_cadastre contenu liste de DésignationCadastraleActes870Désignation
+  résultat désignation_cadastrale_obligatoire contenu booléen
+  résultat références_à_reprendre contenu optionnel de liste de DésignationCadastraleActes870Désignation
+
+champ d'application DésignationCadastraleActes870:
+  # LEGIARTI000006305555, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # CGI, article 870 : actes authentiques et sous seing privé ou jugements translatifs, déclaratifs,
+  # constitutifs ou extinctifs de propriété ou de droits réels immobiliers.
+  définition désignation_cadastrale_obligatoire égal à
+    appréciation_propriété_ou_droit_réel_immobilier
+    et (selon instrument sous forme
+        -- ActeAuthentique : vrai
+        -- ActeSousSeingPrivé : vrai
+        -- Jugement : vrai
+        -- AutreInstrument870 : faux)
+    et (selon effet sous forme
+        -- Translatif : vrai
+        -- Déclaratif : vrai
+        -- Constitutif : vrai
+        -- Extinctif : vrai
+        -- AutreEffet870 : faux)
+
+  définition références_à_reprendre égal à
+    si désignation_cadastrale_obligatoire alors Présent contenu désignations_d_après_données_actuelles_du_cadastre sinon Absent
+
+#[test]
+déclaration champ d'application TestDésignationCadastraleActes870:
+  authentique champ d'application DésignationCadastraleActes870
+  sous_seing_privé champ d'application DésignationCadastraleActes870
+  jugement champ d'application DésignationCadastraleActes870
+  extinctif champ d'application DésignationCadastraleActes870
+  autre_instrument champ d'application DésignationCadastraleActes870
+  autre_effet champ d'application DésignationCadastraleActes870
+  sans_droit_immobilier champ d'application DésignationCadastraleActes870
+
+champ d'application TestDésignationCadastraleActes870:
+  # LEGIARTI000006305555, date de début de la version : le cas s'applique dès le premier jour.
+  définition authentique.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte authentique translatif.
+  définition authentique.instrument égal à ActeAuthentique
+  définition authentique.effet égal à Translatif
+  définition authentique.appréciation_propriété_ou_droit_réel_immobilier égal à vrai
+  définition authentique.désignations_d_après_données_actuelles_du_cadastre égal à [DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 1 -- référence: 12 }; DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 2 -- référence: 13 }]
+  assertion authentique.désignation_cadastrale_obligatoire
+  assertion (selon authentique.références_à_reprendre sous forme
+    -- Présent contenu refs : nombre de refs = 2 et (existe x parmi refs tel que x.identifiant_d_immeuble = 1 et x.référence = 12)
+    -- Absent : faux)
+  # LEGIARTI000006305555, date de début de la version : le cas s'applique dès le premier jour.
+  définition sous_seing_privé.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte sous seing privé déclaratif.
+  définition sous_seing_privé.instrument égal à ActeSousSeingPrivé
+  définition sous_seing_privé.effet égal à Déclaratif
+  définition sous_seing_privé.appréciation_propriété_ou_droit_réel_immobilier égal à vrai
+  définition sous_seing_privé.désignations_d_après_données_actuelles_du_cadastre égal à [DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 1 -- référence: 12 }; DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 2 -- référence: 13 }]
+  assertion sous_seing_privé.désignation_cadastrale_obligatoire
+  assertion (selon sous_seing_privé.références_à_reprendre sous forme
+    -- Présent contenu refs : nombre de refs = 2 et (existe x parmi refs tel que x.identifiant_d_immeuble = 1 et x.référence = 12)
+    -- Absent : faux)
+  # LEGIARTI000006305555, date de début de la version : le cas s'applique dès le premier jour.
+  définition jugement.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jugement constitutif.
+  définition jugement.instrument égal à Jugement
+  définition jugement.effet égal à Constitutif
+  définition jugement.appréciation_propriété_ou_droit_réel_immobilier égal à vrai
+  définition jugement.désignations_d_après_données_actuelles_du_cadastre égal à [DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 1 -- référence: 12 }; DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 2 -- référence: 13 }]
+  assertion jugement.désignation_cadastrale_obligatoire
+  assertion (selon jugement.références_à_reprendre sous forme
+    -- Présent contenu refs : nombre de refs = 2 et (existe x parmi refs tel que x.identifiant_d_immeuble = 1 et x.référence = 12)
+    -- Absent : faux)
+  # LEGIARTI000006305555, date de début de la version : le cas s'applique dès le premier jour.
+  définition extinctif.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effet extinctif.
+  définition extinctif.instrument égal à ActeAuthentique
+  définition extinctif.effet égal à Extinctif
+  définition extinctif.appréciation_propriété_ou_droit_réel_immobilier égal à vrai
+  définition extinctif.désignations_d_après_données_actuelles_du_cadastre égal à [DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 1 -- référence: 12 }; DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 2 -- référence: 13 }]
+  assertion extinctif.désignation_cadastrale_obligatoire
+  assertion (selon extinctif.références_à_reprendre sous forme
+    -- Présent contenu refs : nombre de refs = 2 et (existe x parmi refs tel que x.identifiant_d_immeuble = 1 et x.référence = 12)
+    -- Absent : faux)
+  # LEGIARTI000006305555, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_instrument.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre instrument.
+  définition autre_instrument.instrument égal à AutreInstrument870
+  définition autre_instrument.effet égal à Translatif
+  définition autre_instrument.appréciation_propriété_ou_droit_réel_immobilier égal à vrai
+  définition autre_instrument.désignations_d_après_données_actuelles_du_cadastre égal à [DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 1 -- référence: 12 }; DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 2 -- référence: 13 }]
+  assertion non autre_instrument.désignation_cadastrale_obligatoire
+  assertion (selon autre_instrument.références_à_reprendre sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305555, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_effet.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre effet.
+  définition autre_effet.instrument égal à ActeAuthentique
+  définition autre_effet.effet égal à AutreEffet870
+  définition autre_effet.appréciation_propriété_ou_droit_réel_immobilier égal à vrai
+  définition autre_effet.désignations_d_après_données_actuelles_du_cadastre égal à [DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 1 -- référence: 12 }; DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 2 -- référence: 13 }]
+  assertion non autre_effet.désignation_cadastrale_obligatoire
+  assertion (selon autre_effet.références_à_reprendre sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305555, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_droit_immobilier.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun droit réel immobilier.
+  définition sans_droit_immobilier.instrument égal à ActeAuthentique
+  définition sans_droit_immobilier.effet égal à Translatif
+  définition sans_droit_immobilier.appréciation_propriété_ou_droit_réel_immobilier égal à faux
+  définition sans_droit_immobilier.désignations_d_après_données_actuelles_du_cadastre égal à [DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 1 -- référence: 12 }; DésignationCadastraleActes870Désignation { -- identifiant_d_immeuble: 2 -- référence: 13 }]
+  assertion non sans_droit_immobilier.désignation_cadastrale_obligatoire
+  assertion (selon sans_droit_immobilier.références_à_reprendre sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

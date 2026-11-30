@@ -1,0 +1,184 @@
+#### Article 239 sexies C|LEGIARTI000006304137
+
+DISPOSITIONS APPLICABLES AUX CONTRATS CONCLUS JUSQU'AU 31 décembre 1995. Le prix de revient du bien acquis à l'échéance d'un contrat de crédit-bail est majoré des sommes réintégrées en application des articles 239 sexies et 239 sexies B. La fraction du prix qui excède, le cas échéant, le prix d'achat du terrain, par le bailleur, regardée comme le prix de revient des constructions, est amortie dans les conditions mentionnées au 2° du 1 de l'article 39. Lorsque le locataire acquéreur a acquis les droits attachés au contrat auprès d'un précédent locataire, le prix de revient des constructions et celui du terrain tels qu'ils sont définis au premier alinéa sont respectivement majorés de la fraction du prix d'acquisition des droits qui correspond à chacun de ces éléments. Un décret fixe les modalités d'application des dispositions du présent article ainsi que les obligations déclaratives. DISPOSITIONS APPLICABLES AUX CONTRATS CONCLUS A COMPTER DU 1er JANVIER 1996. Le prix de revient du bien acquis à l'échéance d'un contrat de crédit-bail est majoré des quotes-parts de loyers non déductibles en application des dispositions du 10 de l'article 39 et des sommes réintégrées en application des articles 239 sexies et 239 sexies B. La fraction du prix qui excède, le cas échéant, le prix d'achat du terrain par le bailleur, regardée comme le prix de revient des constructions, est amortie dans les conditions mentionnées au 2° du 1 de l'article 39. Toutefois, pour les immeubles visés au deuxième alinéa du 10 de l'article 39, le prix de revient des constructions est amorti sur la durée normale d'utilisation du bien restant à courir à cette date depuis son acquisition par le bailleur. Pour ces derniers immeubles, en cas de cession ultérieure, le délai de deux ans visé au b) du 2 de l'article 39 duodecies s'apprécie à compter de la date d'inscription du bien à l'actif du bailleur. Lorsque le locataire acquéreur a acquis les droits attachés au contrat auprès d'un précédent locataire, le prix de revient des constructions et celui du terrain tels qu'ils sont définis au premier alinéa sont respectivement majorés de la fraction du prix d'acquisition des droits qui correspond à chacun de ces éléments. Un décret fixe les modalités d'application des dispositions du présent article ainsi que les obligations déclaratives.
+
+Interface `CoûtCréditBailSelonDate@v1`. Version applicable à compter du 2000-03-31, sans date de fin connue.
+
+L’appelant fournit la date de conclusion du contrat, la date d’inscription du bien à l’actif du bailleur, le prix d’acquisition à l’échéance, le prix d’achat du terrain par le bailleur, les sommes réintégrées, les quotes-parts de loyers non déductibles, les fractions du prix des droits acquis d’un précédent locataire (nulles sans une telle acquisition), apprécie si l’immeuble relève du deuxième alinéa du 10 de l’article 39 et donne sa durée normale d’utilisation restante. Les sorties donnent les prix de revient du terrain et des constructions et, le cas échéant, la durée d’amortissement spéciale et le départ du délai de deux ans. L’amortissement et les décrets ne sont pas traduits.
+
+```catala
+déclaration structure CoûtCréditBailSelonDateFractions:
+  donnée terrain contenu argent
+  donnée constructions contenu argent
+
+déclaration structure CoûtCréditBailSelonDateCoûts:
+  donnée terrain contenu argent
+  donnée constructions contenu argent
+
+déclaration structure CoûtCréditBailSelonDateSpécial:
+  donnée durée_d_amortissement contenu optionnel de durée
+  donnée départ_du_délai_de_deux_ans contenu optionnel de date
+
+déclaration champ d'application CoûtCréditBailSelonDate:
+  entrée date_d_application contenu date
+  entrée date_de_conclusion contenu date
+  entrée date_inscription_chez_bailleur contenu date
+  entrée prix_d_acquisition contenu argent
+  entrée coût_terrain_bailleur contenu argent
+  entrée réintégrations contenu argent
+  entrée loyers_non_déductibles contenu argent
+  entrée fractions_du_prix_des_droits contenu CoûtCréditBailSelonDateFractions
+  entrée appréciation_immeuble_39_10_al_2 contenu booléen
+  entrée durée_résiduelle_normale contenu durée
+  interne contrat_récent contenu booléen
+  interne prix_de_revient_du_bien contenu argent
+  résultat coûts_terrain_et_constructions contenu CoûtCréditBailSelonDateCoûts
+  résultat durée_spéciale_et_départ_délai contenu CoûtCréditBailSelonDateSpécial
+
+champ d'application CoûtCréditBailSelonDate:
+  # LEGIARTI000006304137, début de validité de la version.
+  assertion date_d_application >= |2000-03-31|
+  # Cohérence des entrées, CGI, article 239 sexies C : prix et terrain non négatifs.
+  assertion prix_d_acquisition >= 0 € et coût_terrain_bailleur >= 0 €
+  # Cohérence des entrées, CGI, article 239 sexies C : sommes ajoutées non négatives.
+  assertion réintégrations >= 0 € et loyers_non_déductibles >= 0 €
+  # Cohérence des entrées, CGI, article 239 sexies C : fractions du prix des droits non négatives.
+  assertion fractions_du_prix_des_droits.terrain >= 0 € et fractions_du_prix_des_droits.constructions >= 0 €
+
+  # CGI, article 239 sexies C : contrats conclus à compter du 1er janvier 1996 ; les autres le sont
+  # jusqu'au 31 décembre 1995.
+  définition contrat_récent égal à
+    # CGI, article 239 sexies C : « à compter du 1er janvier 1996 ».
+    date_de_conclusion >= |1996-01-01|
+
+  # CGI, article 239 sexies C, premier alinéa de chaque partie : prix majoré des sommes réintégrées et,
+  # pour les contrats récents, des quotes-parts de loyers non déductibles.
+  définition prix_de_revient_du_bien égal à
+    prix_d_acquisition + réintégrations
+    + (si contrat_récent alors loyers_non_déductibles
+       # CGI, article 239 sexies C : loyers non ajoutés dans l'ancienne partie.
+       sinon 0 €)
+
+  # CGI, article 239 sexies C, premier et deuxième alinéas : la fraction excédant le prix du terrain est le
+  # coût des constructions ; les droits acquis d'un précédent locataire majorent chaque élément.
+  définition coûts_terrain_et_constructions égal à
+    CoûtCréditBailSelonDateCoûts {
+      -- terrain:
+        (Argent.min de prix_de_revient_du_bien, coût_terrain_bailleur)
+        + fractions_du_prix_des_droits.terrain
+      -- constructions:
+        (Argent.max de
+          # CGI, article 239 sexies C : excédent « le cas échéant », jamais négatif.
+          0 €, (prix_de_revient_du_bien - coût_terrain_bailleur))
+        + fractions_du_prix_des_droits.constructions
+    }
+
+  # CGI, article 239 sexies C, contrats récents : pour les immeubles du deuxième alinéa du 10 de l'article
+  # 39, amortissement sur la durée résiduelle et délai de deux ans compté dès l'inscription chez le
+  # bailleur.
+  définition durée_spéciale_et_départ_délai égal à
+    si contrat_récent et appréciation_immeuble_39_10_al_2
+    alors CoûtCréditBailSelonDateSpécial {
+      -- durée_d_amortissement: Présent contenu durée_résiduelle_normale
+      -- départ_du_délai_de_deux_ans: Présent contenu date_inscription_chez_bailleur
+    }
+    sinon CoûtCréditBailSelonDateSpécial {
+      -- durée_d_amortissement: Absent
+      -- départ_du_délai_de_deux_ans: Absent
+    }
+
+#[test]
+déclaration champ d'application TestCoûtCréditBailSelonDate:
+  ancienne_branche champ d'application CoûtCréditBailSelonDate
+  dernier_jour_ancien champ d'application CoûtCréditBailSelonDate
+  premier_jour_nouveau champ d'application CoûtCréditBailSelonDate
+  immeuble_particulier champ d'application CoûtCréditBailSelonDate
+  prix_inférieur_au_terrain champ d'application CoûtCréditBailSelonDate
+
+champ d'application TestCoûtCréditBailSelonDate:
+  # LEGIARTI000006304137, date de début de la version : le cas s'applique dès le premier jour.
+  définition ancienne_branche.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat de 1994 : 100 000 € + 20 000 € = 120 000 €, dont 30 000 € de terrain ; les loyers non déductibles ne comptent pas.
+  définition ancienne_branche.date_de_conclusion égal à |1994-05-01|
+  définition ancienne_branche.date_inscription_chez_bailleur égal à |1994-06-01|
+  définition ancienne_branche.prix_d_acquisition égal à 100 000 €
+  définition ancienne_branche.coût_terrain_bailleur égal à 30 000 €
+  définition ancienne_branche.réintégrations égal à 20 000 €
+  définition ancienne_branche.loyers_non_déductibles égal à 10 000 €
+  définition ancienne_branche.fractions_du_prix_des_droits égal à CoûtCréditBailSelonDateFractions { -- terrain: 0 € -- constructions: 0 € }
+  définition ancienne_branche.appréciation_immeuble_39_10_al_2 égal à faux
+  définition ancienne_branche.durée_résiduelle_normale égal à 20 an
+  assertion ancienne_branche.coûts_terrain_et_constructions = CoûtCréditBailSelonDateCoûts { -- terrain: 30 000 € -- constructions: 90 000 € }
+  assertion (selon ancienne_branche.durée_spéciale_et_départ_délai.durée_d_amortissement sous forme
+    -- Présent contenu d : faux
+    -- Absent : vrai)
+  assertion ancienne_branche.durée_spéciale_et_départ_délai.départ_du_délai_de_deux_ans = Absent
+  # LEGIARTI000006304137, date de début de la version : le cas s'applique dès le premier jour.
+  définition dernier_jour_ancien.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat du 31 décembre 1995, immeuble du 39 10 : aucune règle spéciale dans l'ancienne branche.
+  définition dernier_jour_ancien.date_de_conclusion égal à |1995-12-31|
+  définition dernier_jour_ancien.date_inscription_chez_bailleur égal à |1994-06-01|
+  définition dernier_jour_ancien.prix_d_acquisition égal à 100 000 €
+  définition dernier_jour_ancien.coût_terrain_bailleur égal à 30 000 €
+  définition dernier_jour_ancien.réintégrations égal à 20 000 €
+  définition dernier_jour_ancien.loyers_non_déductibles égal à 10 000 €
+  définition dernier_jour_ancien.fractions_du_prix_des_droits égal à CoûtCréditBailSelonDateFractions { -- terrain: 0 € -- constructions: 0 € }
+  définition dernier_jour_ancien.appréciation_immeuble_39_10_al_2 égal à vrai
+  définition dernier_jour_ancien.durée_résiduelle_normale égal à 20 an
+  assertion dernier_jour_ancien.coûts_terrain_et_constructions = CoûtCréditBailSelonDateCoûts { -- terrain: 30 000 € -- constructions: 90 000 € }
+  assertion (selon dernier_jour_ancien.durée_spéciale_et_départ_délai.durée_d_amortissement sous forme
+    -- Présent contenu d : faux
+    -- Absent : vrai)
+  assertion dernier_jour_ancien.durée_spéciale_et_départ_délai.départ_du_délai_de_deux_ans = Absent
+  # LEGIARTI000006304137, date de début de la version : le cas s'applique dès le premier jour.
+  définition premier_jour_nouveau.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat du 1er janvier 1996 : 10 000 € de loyers non déductibles ajoutés.
+  définition premier_jour_nouveau.date_de_conclusion égal à |1996-01-01|
+  définition premier_jour_nouveau.date_inscription_chez_bailleur égal à |1994-06-01|
+  définition premier_jour_nouveau.prix_d_acquisition égal à 100 000 €
+  définition premier_jour_nouveau.coût_terrain_bailleur égal à 30 000 €
+  définition premier_jour_nouveau.réintégrations égal à 20 000 €
+  définition premier_jour_nouveau.loyers_non_déductibles égal à 10 000 €
+  définition premier_jour_nouveau.fractions_du_prix_des_droits égal à CoûtCréditBailSelonDateFractions { -- terrain: 0 € -- constructions: 0 € }
+  définition premier_jour_nouveau.appréciation_immeuble_39_10_al_2 égal à faux
+  définition premier_jour_nouveau.durée_résiduelle_normale égal à 20 an
+  assertion premier_jour_nouveau.coûts_terrain_et_constructions = CoûtCréditBailSelonDateCoûts { -- terrain: 30 000 € -- constructions: 100 000 € }
+  assertion (selon premier_jour_nouveau.durée_spéciale_et_départ_délai.durée_d_amortissement sous forme
+    -- Présent contenu d : faux
+    -- Absent : vrai)
+  assertion premier_jour_nouveau.durée_spéciale_et_départ_délai.départ_du_délai_de_deux_ans = Absent
+  # LEGIARTI000006304137, date de début de la version : le cas s'applique dès le premier jour.
+  définition immeuble_particulier.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; immeuble du 39 10, droits acquis d'un précédent locataire : +5 000 € au terrain et +15 000 € aux constructions ; durée résiduelle et départ à l'inscription.
+  définition immeuble_particulier.date_de_conclusion égal à |1997-02-01|
+  définition immeuble_particulier.date_inscription_chez_bailleur égal à |1997-03-15|
+  définition immeuble_particulier.prix_d_acquisition égal à 100 000 €
+  définition immeuble_particulier.coût_terrain_bailleur égal à 30 000 €
+  définition immeuble_particulier.réintégrations égal à 20 000 €
+  définition immeuble_particulier.loyers_non_déductibles égal à 10 000 €
+  définition immeuble_particulier.fractions_du_prix_des_droits égal à CoûtCréditBailSelonDateFractions { -- terrain: 5 000 € -- constructions: 15 000 € }
+  définition immeuble_particulier.appréciation_immeuble_39_10_al_2 égal à vrai
+  définition immeuble_particulier.durée_résiduelle_normale égal à 20 an
+  assertion immeuble_particulier.coûts_terrain_et_constructions = CoûtCréditBailSelonDateCoûts { -- terrain: 35 000 € -- constructions: 115 000 € }
+  assertion (selon immeuble_particulier.durée_spéciale_et_départ_délai.durée_d_amortissement sous forme
+    -- Présent contenu d : d = 20 an
+    -- Absent : faux)
+  assertion immeuble_particulier.durée_spéciale_et_départ_délai.départ_du_délai_de_deux_ans = Présent contenu |1997-03-15|
+  # LEGIARTI000006304137, date de début de la version : le cas s'applique dès le premier jour.
+  définition prix_inférieur_au_terrain.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix total de 25 000 € inférieur au prix du terrain : rien aux constructions.
+  définition prix_inférieur_au_terrain.date_de_conclusion égal à |1994-05-01|
+  définition prix_inférieur_au_terrain.date_inscription_chez_bailleur égal à |1994-06-01|
+  définition prix_inférieur_au_terrain.prix_d_acquisition égal à 20 000 €
+  définition prix_inférieur_au_terrain.coût_terrain_bailleur égal à 30 000 €
+  définition prix_inférieur_au_terrain.réintégrations égal à 5 000 €
+  définition prix_inférieur_au_terrain.loyers_non_déductibles égal à 10 000 €
+  définition prix_inférieur_au_terrain.fractions_du_prix_des_droits égal à CoûtCréditBailSelonDateFractions { -- terrain: 0 € -- constructions: 0 € }
+  définition prix_inférieur_au_terrain.appréciation_immeuble_39_10_al_2 égal à faux
+  définition prix_inférieur_au_terrain.durée_résiduelle_normale égal à 20 an
+  assertion prix_inférieur_au_terrain.coûts_terrain_et_constructions = CoûtCréditBailSelonDateCoûts { -- terrain: 25 000 € -- constructions: 0 € }
+  assertion (selon prix_inférieur_au_terrain.durée_spéciale_et_départ_délai.durée_d_amortissement sous forme
+    -- Présent contenu d : faux
+    -- Absent : vrai)
+  assertion prix_inférieur_au_terrain.durée_spéciale_et_départ_délai.départ_du_délai_de_deux_ans = Absent
+```

@@ -1,0 +1,141 @@
+#### Article 783|LEGIARTI000006305421
+
+Sous réserve de traités de réciprocité, les réductions d'impôts ou de taxes, les dégrèvements à la base, les déductions accordées par les lois en vigueur pour des raisons de charges de famille ne sont applicables qu'aux citoyens français et aux personnes originaires de Saint-Pierre-et-Miquelon, de Mayotte, de Nouvelle-Calédonie, de Polynésie française, des îles Wallis et Futuna et des Terres australes et antarctiques françaises.
+
+Interface `ChampAllègementsChargesFamille783@v1`. Version applicable à compter du 2004-08-31, sans date de fin connue.
+
+L’appelant indique si l’avantage est fondé sur les charges de famille, si la personne est citoyenne française, apprécie son origine dans un territoire cité et fournit, s’il en existe un, l’effet du traité de réciprocité. La sortie dit si l’avantage est admis ou écarté au regard de ce champ, à déterminer ou hors périmètre. Le montant et les autres conditions ne sont pas traduits.
+
+```catala
+déclaration énumération ChampAllègementsChargesFamille783Traité:
+  -- TraitéAutorise
+  -- TraitéExclut
+  -- TraitéSansEffet
+  -- TraitéIndéterminé
+
+déclaration énumération ChampAllègementsChargesFamille783Restriction:
+  -- HorsPérimètre
+  -- AdmisAuRegardDuChamp
+  -- ÉcartéAuRegardDuChamp
+  -- ÀDéterminer
+
+déclaration champ d'application ChampAllègementsChargesFamille783:
+  entrée date_d_application contenu date
+  entrée avantage_fondé_sur_charges_de_famille contenu booléen
+  entrée citoyen_français contenu booléen
+  entrée appréciation_originaire_d_un_territoire_cité contenu booléen
+  entrée appréciation_effet_du_traité_de_réciprocité contenu optionnel de ChampAllègementsChargesFamille783Traité
+  interne selon_les_catégories contenu ChampAllègementsChargesFamille783Restriction
+  résultat restriction_de_champ_selon_783 contenu ChampAllègementsChargesFamille783Restriction
+
+champ d'application ChampAllègementsChargesFamille783:
+  # LEGIARTI000006305421, début de validité de la version.
+  assertion date_d_application >= |2004-08-31|
+  # CGI, article 783 : citoyens français et originaires de Saint-Pierre-et-Miquelon, de Mayotte, de
+  # Nouvelle-Calédonie, de Polynésie française, des îles Wallis et Futuna et des Terres australes.
+  définition selon_les_catégories égal à
+    si citoyen_français ou appréciation_originaire_d_un_territoire_cité
+    alors AdmisAuRegardDuChamp
+    sinon ÉcartéAuRegardDuChamp
+
+  # TODO juridique : le résultat fourni pour le traité prime sur les catégories ; un effet indéterminé laisse le
+  # champ à déterminer, même pour un citoyen français.
+  # CGI, article 783 : « sous réserve de traités de réciprocité ».
+  définition restriction_de_champ_selon_783 égal à
+    si non avantage_fondé_sur_charges_de_famille alors HorsPérimètre
+    sinon
+      selon appréciation_effet_du_traité_de_réciprocité sous forme
+      -- Présent contenu effet :
+        (selon effet sous forme
+         -- TraitéAutorise : AdmisAuRegardDuChamp
+         -- TraitéExclut : ÉcartéAuRegardDuChamp
+         -- TraitéSansEffet : selon_les_catégories
+         -- TraitéIndéterminé : ÀDéterminer)
+      -- Absent : selon_les_catégories
+
+#[test]
+déclaration champ d'application TestChampAllègementsChargesFamille783:
+  citoyen champ d'application ChampAllègementsChargesFamille783
+  originaire champ d'application ChampAllègementsChargesFamille783
+  autre_personne champ d'application ChampAllègementsChargesFamille783
+  traité_autorise champ d'application ChampAllègementsChargesFamille783
+  traité_exclut champ d'application ChampAllègementsChargesFamille783
+  traité_sans_effet champ d'application ChampAllègementsChargesFamille783
+  sans_effet_autre champ d'application ChampAllègementsChargesFamille783
+  indéterminé champ d'application ChampAllègementsChargesFamille783
+  autre_avantage champ d'application ChampAllègementsChargesFamille783
+
+champ d'application TestChampAllègementsChargesFamille783:
+  # LEGIARTI000006305421, date de début de la version : le cas s'applique dès le premier jour.
+  définition citoyen.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; citoyen français.
+  définition citoyen.avantage_fondé_sur_charges_de_famille égal à vrai
+  définition citoyen.citoyen_français égal à vrai
+  définition citoyen.appréciation_originaire_d_un_territoire_cité égal à faux
+  définition citoyen.appréciation_effet_du_traité_de_réciprocité égal à Absent
+  assertion citoyen.restriction_de_champ_selon_783 sous forme AdmisAuRegardDuChamp
+  # LEGIARTI000006305421, date de début de la version : le cas s'applique dès le premier jour.
+  définition originaire.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; originaire d'un territoire cité.
+  définition originaire.avantage_fondé_sur_charges_de_famille égal à vrai
+  définition originaire.citoyen_français égal à faux
+  définition originaire.appréciation_originaire_d_un_territoire_cité égal à vrai
+  définition originaire.appréciation_effet_du_traité_de_réciprocité égal à Absent
+  assertion originaire.restriction_de_champ_selon_783 sous forme AdmisAuRegardDuChamp
+  # LEGIARTI000006305421, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_personne.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni citoyen ni originaire.
+  définition autre_personne.avantage_fondé_sur_charges_de_famille égal à vrai
+  définition autre_personne.citoyen_français égal à faux
+  définition autre_personne.appréciation_originaire_d_un_territoire_cité égal à faux
+  définition autre_personne.appréciation_effet_du_traité_de_réciprocité égal à Absent
+  assertion autre_personne.restriction_de_champ_selon_783 sous forme ÉcartéAuRegardDuChamp
+  # LEGIARTI000006305421, date de début de la version : le cas s'applique dès le premier jour.
+  définition traité_autorise.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; traité qui autorise.
+  définition traité_autorise.avantage_fondé_sur_charges_de_famille égal à vrai
+  définition traité_autorise.citoyen_français égal à faux
+  définition traité_autorise.appréciation_originaire_d_un_territoire_cité égal à faux
+  définition traité_autorise.appréciation_effet_du_traité_de_réciprocité égal à Présent contenu TraitéAutorise
+  assertion traité_autorise.restriction_de_champ_selon_783 sous forme AdmisAuRegardDuChamp
+  # LEGIARTI000006305421, date de début de la version : le cas s'applique dès le premier jour.
+  définition traité_exclut.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; traité qui exclut.
+  définition traité_exclut.avantage_fondé_sur_charges_de_famille égal à vrai
+  définition traité_exclut.citoyen_français égal à vrai
+  définition traité_exclut.appréciation_originaire_d_un_territoire_cité égal à faux
+  définition traité_exclut.appréciation_effet_du_traité_de_réciprocité égal à Présent contenu TraitéExclut
+  assertion traité_exclut.restriction_de_champ_selon_783 sous forme ÉcartéAuRegardDuChamp
+  # LEGIARTI000006305421, date de début de la version : le cas s'applique dès le premier jour.
+  définition traité_sans_effet.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; traité sans effet.
+  définition traité_sans_effet.avantage_fondé_sur_charges_de_famille égal à vrai
+  définition traité_sans_effet.citoyen_français égal à vrai
+  définition traité_sans_effet.appréciation_originaire_d_un_territoire_cité égal à faux
+  définition traité_sans_effet.appréciation_effet_du_traité_de_réciprocité égal à Présent contenu TraitéSansEffet
+  assertion traité_sans_effet.restriction_de_champ_selon_783 sous forme AdmisAuRegardDuChamp
+  # LEGIARTI000006305421, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_effet_autre.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; traité sans effet, autre personne.
+  définition sans_effet_autre.avantage_fondé_sur_charges_de_famille égal à vrai
+  définition sans_effet_autre.citoyen_français égal à faux
+  définition sans_effet_autre.appréciation_originaire_d_un_territoire_cité égal à faux
+  définition sans_effet_autre.appréciation_effet_du_traité_de_réciprocité égal à Présent contenu TraitéSansEffet
+  assertion sans_effet_autre.restriction_de_champ_selon_783 sous forme ÉcartéAuRegardDuChamp
+  # LEGIARTI000006305421, date de début de la version : le cas s'applique dès le premier jour.
+  définition indéterminé.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effet du traité indéterminé.
+  définition indéterminé.avantage_fondé_sur_charges_de_famille égal à vrai
+  définition indéterminé.citoyen_français égal à vrai
+  définition indéterminé.appréciation_originaire_d_un_territoire_cité égal à faux
+  définition indéterminé.appréciation_effet_du_traité_de_réciprocité égal à Présent contenu TraitéIndéterminé
+  assertion indéterminé.restriction_de_champ_selon_783 sous forme ÀDéterminer
+  # LEGIARTI000006305421, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_avantage.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantage sans lien avec les charges de famille.
+  définition autre_avantage.avantage_fondé_sur_charges_de_famille égal à faux
+  définition autre_avantage.citoyen_français égal à faux
+  définition autre_avantage.appréciation_originaire_d_un_territoire_cité égal à faux
+  définition autre_avantage.appréciation_effet_du_traité_de_réciprocité égal à Absent
+  assertion autre_avantage.restriction_de_champ_selon_783 sous forme HorsPérimètre
+```

@@ -1,0 +1,129 @@
+#### Article 238 bis HT|LEGIARTI000006304025
+
+En cas de dissolution de la société agréée ou de réduction de son capital, le ministre chargé du budget peut ordonner la réintégration des sommes déduites en application des articles 163 duovicies et 217 decies au revenu net global ou au résultat imposable de l'année ou de l'exercice au cours desquels elles ont été déduites.
+
+Interface `RéintégrationSurDécision238BisHT@v1`. Version applicable à compter du 1998-04-22, sans date de fin connue.
+
+L’appelant apprécie si la société est la société agréée et si le ministre chargé du budget ordonne la réintégration, qualifie l’événement et fournit les sommes déduites en application des articles 163 duovicies et 217 decies, ventilées entre revenu net global et résultat imposable, avec l’année ou l’exercice de déduction. La première sortie dit si le ministre a la faculté d’ordonner la réintégration ; la seconde liste les sommes réintégrées sur leur période initiale quand il l’exerce.
+
+```catala
+déclaration énumération RéintégrationSurDécision238BisHTÉvénement:
+  -- Dissolution
+  -- RéductionDuCapital
+  -- AutreÉvénementHT
+
+déclaration énumération RéintégrationSurDécision238BisHTCatégorie:
+  -- RevenuNetGlobal
+  -- RésultatImposable
+
+déclaration structure RéintégrationSurDécision238BisHTSomme:
+  donnée montant contenu argent
+  donnée catégorie_fiscale contenu RéintégrationSurDécision238BisHTCatégorie
+  donnée période_de_déduction contenu entier
+
+déclaration champ d'application RéintégrationSurDécision238BisHT:
+  entrée date_d_application contenu date
+  entrée appréciation_société_agréée contenu booléen
+  entrée appréciation_ordre_du_ministre contenu booléen
+  entrée événement contenu RéintégrationSurDécision238BisHTÉvénement
+  entrée sommes_déduites_selon_163_duovicies_ou_217_decies contenu liste de RéintégrationSurDécision238BisHTSomme
+  résultat faculté_ministérielle contenu booléen
+  résultat réintégrations_ordonnées contenu liste de RéintégrationSurDécision238BisHTSomme
+
+champ d'application RéintégrationSurDécision238BisHT:
+  # LEGIARTI000006304025, début de validité de la version.
+  assertion date_d_application >= |1998-04-22|
+  # CGI, article 238 bis HT : faculté du ministre en cas de dissolution de la société agréée ou de
+  # réduction de son capital.
+  définition faculté_ministérielle égal à
+    appréciation_société_agréée
+    et (selon événement sous forme
+        -- Dissolution : vrai
+        -- RéductionDuCapital : vrai
+        -- AutreÉvénementHT : faux)
+
+  # CGI, article 238 bis HT : le ministre « peut ordonner » la réintégration au revenu net global ou au
+  # résultat imposable de l'année ou de l'exercice de déduction.
+  définition réintégrations_ordonnées égal à
+    si faculté_ministérielle et appréciation_ordre_du_ministre
+    alors sommes_déduites_selon_163_duovicies_ou_217_decies
+    sinon []
+
+#[test]
+déclaration champ d'application TestRéintégrationSurDécision238BisHT:
+  dissolution champ d'application RéintégrationSurDécision238BisHT
+  réduction_de_capital champ d'application RéintégrationSurDécision238BisHT
+  faculté_non_exercée champ d'application RéintégrationSurDécision238BisHT
+  autre_événement champ d'application RéintégrationSurDécision238BisHT
+  société_non_agréée champ d'application RéintégrationSurDécision238BisHT
+
+champ d'application TestRéintégrationSurDécision238BisHT:
+  # LEGIARTI000006304025, date de début de la version : le cas s'applique dès le premier jour.
+  définition dissolution.date_d_application égal à |1998-04-22|
+  # Cas d'essai synthétique : dissolution de la société agréée et réintégration ordonnée de 5 000 € et 7 000 €.
+  définition dissolution.appréciation_société_agréée égal à vrai
+  définition dissolution.appréciation_ordre_du_ministre égal à vrai
+  définition dissolution.événement égal à Dissolution
+  définition dissolution.sommes_déduites_selon_163_duovicies_ou_217_decies égal à [
+    RéintégrationSurDécision238BisHTSomme { -- montant: 5 000 € -- catégorie_fiscale: RevenuNetGlobal -- période_de_déduction: 1999 };
+    RéintégrationSurDécision238BisHTSomme { -- montant: 7 000 € -- catégorie_fiscale: RésultatImposable -- période_de_déduction: 2000 }
+  ]
+  assertion dissolution.faculté_ministérielle
+  assertion nombre de dissolution.réintégrations_ordonnées = 2
+  assertion existe ligne parmi dissolution.réintégrations_ordonnées tel que
+    ligne.montant = 5 000 € et ligne.période_de_déduction = 1999 et (ligne.catégorie_fiscale sous forme RevenuNetGlobal)
+  assertion existe ligne parmi dissolution.réintégrations_ordonnées tel que
+    ligne.montant = 7 000 € et ligne.période_de_déduction = 2000 et (ligne.catégorie_fiscale sous forme RésultatImposable)
+  # LEGIARTI000006304025, date de début de la version : le cas s'applique dès le premier jour.
+  définition réduction_de_capital.date_d_application égal à |1998-04-22|
+  # Cas d'essai synthétique : réduction de capital et réintégration ordonnée.
+  définition réduction_de_capital.appréciation_société_agréée égal à vrai
+  définition réduction_de_capital.appréciation_ordre_du_ministre égal à vrai
+  définition réduction_de_capital.événement égal à RéductionDuCapital
+  définition réduction_de_capital.sommes_déduites_selon_163_duovicies_ou_217_decies égal à [
+    RéintégrationSurDécision238BisHTSomme { -- montant: 5 000 € -- catégorie_fiscale: RevenuNetGlobal -- période_de_déduction: 1999 };
+    RéintégrationSurDécision238BisHTSomme { -- montant: 7 000 € -- catégorie_fiscale: RésultatImposable -- période_de_déduction: 2000 }
+  ]
+  assertion réduction_de_capital.faculté_ministérielle
+  assertion nombre de réduction_de_capital.réintégrations_ordonnées = 2
+  assertion existe ligne parmi réduction_de_capital.réintégrations_ordonnées tel que
+    ligne.montant = 5 000 € et ligne.période_de_déduction = 1999 et (ligne.catégorie_fiscale sous forme RevenuNetGlobal)
+  assertion existe ligne parmi réduction_de_capital.réintégrations_ordonnées tel que
+    ligne.montant = 7 000 € et ligne.période_de_déduction = 2000 et (ligne.catégorie_fiscale sous forme RésultatImposable)
+  # LEGIARTI000006304025, date de début de la version : le cas s'applique dès le premier jour.
+  définition faculté_non_exercée.date_d_application égal à |1998-04-22|
+  # Cas d'essai synthétique : dissolution sans ordre du ministre.
+  définition faculté_non_exercée.appréciation_société_agréée égal à vrai
+  définition faculté_non_exercée.appréciation_ordre_du_ministre égal à faux
+  définition faculté_non_exercée.événement égal à Dissolution
+  définition faculté_non_exercée.sommes_déduites_selon_163_duovicies_ou_217_decies égal à [
+    RéintégrationSurDécision238BisHTSomme { -- montant: 5 000 € -- catégorie_fiscale: RevenuNetGlobal -- période_de_déduction: 1999 };
+    RéintégrationSurDécision238BisHTSomme { -- montant: 7 000 € -- catégorie_fiscale: RésultatImposable -- période_de_déduction: 2000 }
+  ]
+  assertion faculté_non_exercée.faculté_ministérielle
+  assertion nombre de faculté_non_exercée.réintégrations_ordonnées = 0
+  # LEGIARTI000006304025, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_événement.date_d_application égal à |1998-04-22|
+  # Cas d'essai synthétique : autre événement.
+  définition autre_événement.appréciation_société_agréée égal à vrai
+  définition autre_événement.appréciation_ordre_du_ministre égal à vrai
+  définition autre_événement.événement égal à AutreÉvénementHT
+  définition autre_événement.sommes_déduites_selon_163_duovicies_ou_217_decies égal à [
+    RéintégrationSurDécision238BisHTSomme { -- montant: 5 000 € -- catégorie_fiscale: RevenuNetGlobal -- période_de_déduction: 1999 };
+    RéintégrationSurDécision238BisHTSomme { -- montant: 7 000 € -- catégorie_fiscale: RésultatImposable -- période_de_déduction: 2000 }
+  ]
+  assertion non autre_événement.faculté_ministérielle
+  assertion nombre de autre_événement.réintégrations_ordonnées = 0
+  # LEGIARTI000006304025, date de début de la version : le cas s'applique dès le premier jour.
+  définition société_non_agréée.date_d_application égal à |1998-04-22|
+  # Cas d'essai synthétique : société qui n'est pas agréée.
+  définition société_non_agréée.appréciation_société_agréée égal à faux
+  définition société_non_agréée.appréciation_ordre_du_ministre égal à vrai
+  définition société_non_agréée.événement égal à Dissolution
+  définition société_non_agréée.sommes_déduites_selon_163_duovicies_ou_217_decies égal à [
+    RéintégrationSurDécision238BisHTSomme { -- montant: 5 000 € -- catégorie_fiscale: RevenuNetGlobal -- période_de_déduction: 1999 };
+    RéintégrationSurDécision238BisHTSomme { -- montant: 7 000 € -- catégorie_fiscale: RésultatImposable -- période_de_déduction: 2000 }
+  ]
+  assertion non société_non_agréée.faculté_ministérielle
+  assertion nombre de société_non_agréée.réintégrations_ordonnées = 0
+```

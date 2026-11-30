@@ -1,0 +1,140 @@
+#### Article 239 sexies B|LEGIARTI000006304126
+
+Les dispositions du premier alinéa du I et celles du paragraphe II de l'article 239 sexies sont applicables aux locataires qui acquièrent des immeubles qui leur sont donnés en crédit-bail par des sociétés ou organismes autres que des sociétés immobilières pour le commerce et l'industrie. Un décret fixe les modalités d'application des dispositions du présent article ainsi que les obligations déclaratives. (Cf. Instruction 1996-10-23 4H-4-96.)
+
+Interface `RéintégrationCréditBailAutresBailleurs@v1`. Version applicable à compter du 1996-05-12, sans date de fin connue.
+
+L’appelant apprécie si le locataire acquiert un immeuble donné en crédit-bail par un bailleur autre qu’une société immobilière pour le commerce et l’industrie et fournit les données de la réintégration. Les sorties disent si le premier alinéa du I et le II de l’article 239 sexies s’appliquent et, dans ce cas, le montant à réintégrer (nul si le prix n’est pas inférieur à la valeur nette, absent s’il ne peut être déterminé), l’exercice et les destinataires des renseignements. La sortie annoncée « résultat » par la fiche se nomme `résultat_du_renvoi`, « résultat » étant un mot-clé Catala. Le décret et l’instruction cités ne sont pas traduits.
+
+```catala
+déclaration structure RéintégrationCréditBailAutresBailleursDonnées:
+  donnée valeur_initiale contenu argent
+  donnée amortissement_théorique contenu argent
+  donnée prix_d_acquisition contenu argent
+  donnée fraction_des_loyers_correspondant_à_l_écart contenu optionnel de argent
+  donnée quotes_parts_non_déductibles contenu argent
+  donnée exercice_en_cours_à_cession contenu entier
+
+déclaration énumération RéintégrationCréditBailAutresBailleursDestinataire:
+  -- LocataireAcquéreurHorsSicomi
+  -- AdministrationFiscale
+
+déclaration structure RéintégrationCréditBailAutresBailleursRésultat:
+  donnée montant contenu optionnel de argent
+  donnée exercice contenu entier
+  donnée destinataires contenu liste de RéintégrationCréditBailAutresBailleursDestinataire
+
+déclaration champ d'application RéintégrationCréditBailAutresBailleurs:
+  entrée date_d_application contenu date
+  entrée appréciation_acquisition_par_locataire_hors_sicomi contenu booléen
+  entrée paramètres_du_239_sexies_i_1_et_ii contenu RéintégrationCréditBailAutresBailleursDonnées
+  interne montant_à_réintégrer contenu optionnel de argent
+  résultat renvoi_239_sexies_i_1_et_ii contenu booléen
+  résultat résultat_du_renvoi contenu optionnel de RéintégrationCréditBailAutresBailleursRésultat
+
+champ d'application RéintégrationCréditBailAutresBailleurs:
+  # LEGIARTI000006304126, début de validité de la version.
+  assertion date_d_application >= |1996-05-12|
+  # Cohérence des entrées, CGI, article 239 sexies B : des quotes-parts ne sont pas négatives.
+  assertion paramètres_du_239_sexies_i_1_et_ii.quotes_parts_non_déductibles >= 0 €
+
+  # CGI, article 239 sexies B : le premier alinéa du I et le II de l'article 239 sexies s'appliquent aux
+  # locataires acquérant auprès de bailleurs autres que ces sociétés immobilières.
+  définition renvoi_239_sexies_i_1_et_ii égal à appréciation_acquisition_par_locataire_hors_sicomi
+
+  # TODO juridique : le traitement d'un résultat négatif n'est pas réglé ; le montant reste indéterminé.
+  # CGI, article 239 sexies, I, premier alinéa, applicable par l'article 239 sexies B : si le prix est
+  # inférieur à la valeur nette des amortissements, fraction des loyers diminuée des quotes-parts.
+  définition montant_à_réintégrer égal à
+    si non (paramètres_du_239_sexies_i_1_et_ii.prix_d_acquisition
+            < paramètres_du_239_sexies_i_1_et_ii.valeur_initiale
+              - paramètres_du_239_sexies_i_1_et_ii.amortissement_théorique)
+    # CGI, article 239 sexies, I, premier alinéa : rien à réintégrer.
+    alors Présent contenu 0 €
+    sinon
+      selon paramètres_du_239_sexies_i_1_et_ii.fraction_des_loyers_correspondant_à_l_écart sous forme
+      -- Présent contenu fraction :
+        si fraction >= paramètres_du_239_sexies_i_1_et_ii.quotes_parts_non_déductibles
+        alors Présent contenu
+          (fraction - paramètres_du_239_sexies_i_1_et_ii.quotes_parts_non_déductibles)
+        sinon Absent
+      -- Absent : Absent
+
+  # CGI, article 239 sexies, II, applicable par l'article 239 sexies B : renseignements au locataire
+  # acquéreur et à l'administration.
+  définition résultat_du_renvoi égal à
+    si renvoi_239_sexies_i_1_et_ii
+    alors Présent contenu RéintégrationCréditBailAutresBailleursRésultat {
+      -- montant: montant_à_réintégrer
+      -- exercice: paramètres_du_239_sexies_i_1_et_ii.exercice_en_cours_à_cession
+      -- destinataires: [LocataireAcquéreurHorsSicomi; AdministrationFiscale]
+    }
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestRéintégrationCréditBailAutresBailleurs:
+  réintégration champ d'application RéintégrationCréditBailAutresBailleurs
+  prix_suffisant champ d'application RéintégrationCréditBailAutresBailleurs
+  fraction_absente champ d'application RéintégrationCréditBailAutresBailleurs
+  résultat_négatif champ d'application RéintégrationCréditBailAutresBailleurs
+  hors_renvoi champ d'application RéintégrationCréditBailAutresBailleurs
+
+champ d'application TestRéintégrationCréditBailAutresBailleurs:
+  # LEGIARTI000006304126, date de début de la version : le cas s'applique dès le premier jour.
+  définition réintégration.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 300 000 € − 20 000 € = 280 000 €.
+  définition réintégration.appréciation_acquisition_par_locataire_hors_sicomi égal à vrai
+  définition réintégration.paramètres_du_239_sexies_i_1_et_ii égal à RéintégrationCréditBailAutresBailleursDonnées { -- valeur_initiale: 1 000 000 € -- amortissement_théorique: 400 000 € -- prix_d_acquisition: 100 000 € -- fraction_des_loyers_correspondant_à_l_écart: Présent contenu 300 000 € -- quotes_parts_non_déductibles: 20 000 € -- exercice_en_cours_à_cession: 2000 }
+  assertion réintégration.renvoi_239_sexies_i_1_et_ii
+  assertion (selon réintégration.résultat_du_renvoi sous forme
+    -- Présent contenu r :
+      r.montant = Présent contenu 280 000 € et r.exercice = 2000 et nombre de r.destinataires = 2
+      et (existe d parmi r.destinataires tel que (d sous forme LocataireAcquéreurHorsSicomi))
+      et (existe d parmi r.destinataires tel que (d sous forme AdministrationFiscale))
+    -- Absent : faux)
+  # LEGIARTI000006304126, date de début de la version : le cas s'applique dès le premier jour.
+  définition prix_suffisant.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix de 600 000 € égal à la différence : rien à réintégrer.
+  définition prix_suffisant.appréciation_acquisition_par_locataire_hors_sicomi égal à vrai
+  définition prix_suffisant.paramètres_du_239_sexies_i_1_et_ii égal à RéintégrationCréditBailAutresBailleursDonnées { -- valeur_initiale: 1 000 000 € -- amortissement_théorique: 400 000 € -- prix_d_acquisition: 600 000 € -- fraction_des_loyers_correspondant_à_l_écart: Présent contenu 300 000 € -- quotes_parts_non_déductibles: 20 000 € -- exercice_en_cours_à_cession: 2000 }
+  assertion prix_suffisant.renvoi_239_sexies_i_1_et_ii
+  assertion (selon prix_suffisant.résultat_du_renvoi sous forme
+    -- Présent contenu r :
+      r.montant = Présent contenu 0 € et r.exercice = 2000 et nombre de r.destinataires = 2
+      et (existe d parmi r.destinataires tel que (d sous forme LocataireAcquéreurHorsSicomi))
+      et (existe d parmi r.destinataires tel que (d sous forme AdministrationFiscale))
+    -- Absent : faux)
+  # LEGIARTI000006304126, date de début de la version : le cas s'applique dès le premier jour.
+  définition fraction_absente.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fraction non fournie.
+  définition fraction_absente.appréciation_acquisition_par_locataire_hors_sicomi égal à vrai
+  définition fraction_absente.paramètres_du_239_sexies_i_1_et_ii égal à RéintégrationCréditBailAutresBailleursDonnées { -- valeur_initiale: 1 000 000 € -- amortissement_théorique: 400 000 € -- prix_d_acquisition: 100 000 € -- fraction_des_loyers_correspondant_à_l_écart: Absent -- quotes_parts_non_déductibles: 20 000 € -- exercice_en_cours_à_cession: 2000 }
+  assertion fraction_absente.renvoi_239_sexies_i_1_et_ii
+  assertion (selon fraction_absente.résultat_du_renvoi sous forme
+    -- Présent contenu r :
+      r.montant = Absent et r.exercice = 2000 et nombre de r.destinataires = 2
+      et (existe d parmi r.destinataires tel que (d sous forme LocataireAcquéreurHorsSicomi))
+      et (existe d parmi r.destinataires tel que (d sous forme AdministrationFiscale))
+    -- Absent : faux)
+  # LEGIARTI000006304126, date de début de la version : le cas s'applique dès le premier jour.
+  définition résultat_négatif.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quotes-parts de 400 000 € supérieures à la fraction.
+  définition résultat_négatif.appréciation_acquisition_par_locataire_hors_sicomi égal à vrai
+  définition résultat_négatif.paramètres_du_239_sexies_i_1_et_ii égal à RéintégrationCréditBailAutresBailleursDonnées { -- valeur_initiale: 1 000 000 € -- amortissement_théorique: 400 000 € -- prix_d_acquisition: 100 000 € -- fraction_des_loyers_correspondant_à_l_écart: Présent contenu 300 000 € -- quotes_parts_non_déductibles: 400 000 € -- exercice_en_cours_à_cession: 2000 }
+  assertion résultat_négatif.renvoi_239_sexies_i_1_et_ii
+  assertion (selon résultat_négatif.résultat_du_renvoi sous forme
+    -- Présent contenu r :
+      r.montant = Absent et r.exercice = 2000 et nombre de r.destinataires = 2
+      et (existe d parmi r.destinataires tel que (d sous forme LocataireAcquéreurHorsSicomi))
+      et (existe d parmi r.destinataires tel que (d sous forme AdministrationFiscale))
+    -- Absent : faux)
+  # LEGIARTI000006304126, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_renvoi.date_d_application égal à |1996-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquisition hors du renvoi.
+  définition hors_renvoi.appréciation_acquisition_par_locataire_hors_sicomi égal à faux
+  définition hors_renvoi.paramètres_du_239_sexies_i_1_et_ii égal à RéintégrationCréditBailAutresBailleursDonnées { -- valeur_initiale: 1 000 000 € -- amortissement_théorique: 400 000 € -- prix_d_acquisition: 100 000 € -- fraction_des_loyers_correspondant_à_l_écart: Présent contenu 300 000 € -- quotes_parts_non_déductibles: 20 000 € -- exercice_en_cours_à_cession: 2000 }
+  assertion non hors_renvoi.renvoi_239_sexies_i_1_et_ii
+  assertion (selon hors_renvoi.résultat_du_renvoi sous forme
+    -- Présent contenu r : faux
+    -- Absent : vrai)
+```

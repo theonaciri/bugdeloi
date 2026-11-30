@@ -1,0 +1,282 @@
+#### Article 1071|LEGIARTI000006305851
+
+Jusqu'à une date qui sera fixée ultérieurement par décret, les dons et legs de toute nature consentis au bénéfice de l'association " La Croix-Rouge française ", reconnue d'utilité publique par la loi du 7 août 1940, sont exonérés de tous droits d'enregistrement, sous réserve de leur acceptation régulière par le comité de direction. Jusqu'à la même date l'acquisition et la location par la Croix-Rouge française des immeubles nécessaires à son fonctionnement sont également exonérées, sous réserve des dispositions de l'article 1020, de tous droits d'enregistrement.
+
+Interface `ExonérationOpérationsCroixRouge1071@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant qualifie l’opération et le rôle de la Croix-Rouge française, indique, s’il est connu, si elle intervient avant la date que doit fixer un décret, apprécie l’acceptation régulière par le comité de direction, la nécessité de l’immeuble et l’effet de la réserve de l’article 1020. La sortie dit si les droits d’enregistrement sont exonérés ; elle reste absente tant qu’un élément déterminant manque. La date et l’acceptation ne sont pas traduites.
+
+```catala
+déclaration énumération ExonérationOpérationsCroixRouge1071Opération:
+  -- Don1071
+  -- Legs1071
+  -- AcquisitionImmobilière
+  -- LocationImmobilière
+  -- AutreOpération1071
+
+déclaration énumération ExonérationOpérationsCroixRouge1071Rôle:
+  -- BénéficiaireDuDonOuLegs
+  -- Acquéreur1071
+  -- Locataire1071
+  -- AutrePartie1071
+  -- Absente1071
+
+déclaration champ d'application ExonérationOpérationsCroixRouge1071:
+  entrée date_d_application contenu date
+  entrée opération contenu ExonérationOpérationsCroixRouge1071Opération
+  entrée rôle_de_la_croix_rouge_française contenu ExonérationOpérationsCroixRouge1071Rôle
+  entrée dans_la_période_avant_date_fixée_par_décret contenu optionnel de booléen
+  entrée appréciation_acceptation_régulière_par_comité contenu booléen
+  entrée appréciation_immeuble_nécessaire_au_fonctionnement contenu booléen
+  entrée appréciation_réserve_1020_écarte_avantage contenu optionnel de booléen
+  interne don_ou_legs_visé contenu booléen
+  interne immeuble_visé contenu booléen
+  interne hors_période contenu booléen
+  résultat exonération_droits_d_enregistrement_selon_1071 contenu optionnel de booléen
+
+champ d'application ExonérationOpérationsCroixRouge1071:
+  # LEGIARTI000006305851, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+  # CGI, article 1071, premier alinéa : dons et legs à la Croix-Rouge française, acceptés par le comité.
+  définition don_ou_legs_visé égal à
+    (selon opération sous forme
+     -- Don1071 : vrai
+     -- Legs1071 : vrai
+     -- AcquisitionImmobilière : faux
+     -- LocationImmobilière : faux
+     -- AutreOpération1071 : faux)
+    et (rôle_de_la_croix_rouge_française sous forme BénéficiaireDuDonOuLegs)
+    et appréciation_acceptation_régulière_par_comité
+
+  # CGI, article 1071, second alinéa : acquisition et location par l'organisation d'immeubles nécessaires.
+  définition immeuble_visé égal à
+    (selon opération sous forme
+     -- Don1071 : faux
+     -- Legs1071 : faux
+     -- AcquisitionImmobilière : rôle_de_la_croix_rouge_française sous forme Acquéreur1071
+     -- LocationImmobilière : rôle_de_la_croix_rouge_française sous forme Locataire1071
+     -- AutreOpération1071 : faux)
+    et appréciation_immeuble_nécessaire_au_fonctionnement
+
+  # CGI, article 1071 : jusqu'à la date fixée par décret.
+  définition hors_période égal à
+    selon dans_la_période_avant_date_fixée_par_décret sous forme
+    -- Présent contenu dedans : non dedans
+    -- Absent : faux
+
+  # CGI, article 1071 : la réserve de l'article 1020 ne porte que sur le second alinéa.
+  définition exonération_droits_d_enregistrement_selon_1071 égal à
+    si hors_période ou non (don_ou_legs_visé ou immeuble_visé)
+      ou (immeuble_visé
+          et (selon appréciation_réserve_1020_écarte_avantage sous forme
+              -- Présent contenu écarte : écarte
+              -- Absent : faux))
+    alors Présent contenu faux
+    sinon si (selon dans_la_période_avant_date_fixée_par_décret sous forme
+        -- Présent contenu dedans : faux
+        -- Absent : vrai)
+      ou (immeuble_visé
+          et (selon appréciation_réserve_1020_écarte_avantage sous forme
+              -- Présent contenu écarte : faux
+              -- Absent : vrai))
+    alors Absent
+    sinon Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestExonérationOpérationsCroixRouge1071:
+  don champ d'application ExonérationOpérationsCroixRouge1071
+  legs champ d'application ExonérationOpérationsCroixRouge1071
+  non_accepté champ d'application ExonérationOpérationsCroixRouge1071
+  autre_bénéficiaire champ d'application ExonérationOpérationsCroixRouge1071
+  absente champ d'application ExonérationOpérationsCroixRouge1071
+  période_close champ d'application ExonérationOpérationsCroixRouge1071
+  période_inconnue champ d'application ExonérationOpérationsCroixRouge1071
+  acquisition champ d'application ExonérationOpérationsCroixRouge1071
+  location champ d'application ExonérationOpérationsCroixRouge1071
+  non_nécessaire champ d'application ExonérationOpérationsCroixRouge1071
+  vente champ d'application ExonérationOpérationsCroixRouge1071
+  mise_en_location champ d'application ExonérationOpérationsCroixRouge1071
+  réserve champ d'application ExonérationOpérationsCroixRouge1071
+  réserve_inconnue champ d'application ExonérationOpérationsCroixRouge1071
+  acquisition_période_inconnue champ d'application ExonérationOpérationsCroixRouge1071
+  acquisition_période_inconnue_réserve champ d'application ExonérationOpérationsCroixRouge1071
+  autre_opération champ d'application ExonérationOpérationsCroixRouge1071
+
+champ d'application TestExonérationOpérationsCroixRouge1071:
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition don.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; don accepté.
+  définition don.opération égal à Don1071
+  définition don.rôle_de_la_croix_rouge_française égal à BénéficiaireDuDonOuLegs
+  définition don.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu vrai
+  définition don.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition don.appréciation_immeuble_nécessaire_au_fonctionnement égal à faux
+  définition don.appréciation_réserve_1020_écarte_avantage égal à Absent
+  assertion don.exonération_droits_d_enregistrement_selon_1071 = Présent contenu vrai
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition legs.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; legs accepté.
+  définition legs.opération égal à Legs1071
+  définition legs.rôle_de_la_croix_rouge_française égal à BénéficiaireDuDonOuLegs
+  définition legs.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu vrai
+  définition legs.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition legs.appréciation_immeuble_nécessaire_au_fonctionnement égal à faux
+  définition legs.appréciation_réserve_1020_écarte_avantage égal à Absent
+  assertion legs.exonération_droits_d_enregistrement_selon_1071 = Présent contenu vrai
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_accepté.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acceptation irrégulière.
+  définition non_accepté.opération égal à Don1071
+  définition non_accepté.rôle_de_la_croix_rouge_française égal à BénéficiaireDuDonOuLegs
+  définition non_accepté.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu vrai
+  définition non_accepté.appréciation_acceptation_régulière_par_comité égal à faux
+  définition non_accepté.appréciation_immeuble_nécessaire_au_fonctionnement égal à faux
+  définition non_accepté.appréciation_réserve_1020_écarte_avantage égal à Absent
+  assertion non_accepté.exonération_droits_d_enregistrement_selon_1071 = Présent contenu faux
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_bénéficiaire.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; don à un autre bénéficiaire.
+  définition autre_bénéficiaire.opération égal à Don1071
+  définition autre_bénéficiaire.rôle_de_la_croix_rouge_française égal à AutrePartie1071
+  définition autre_bénéficiaire.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu vrai
+  définition autre_bénéficiaire.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition autre_bénéficiaire.appréciation_immeuble_nécessaire_au_fonctionnement égal à faux
+  définition autre_bénéficiaire.appréciation_réserve_1020_écarte_avantage égal à Absent
+  assertion autre_bénéficiaire.exonération_droits_d_enregistrement_selon_1071 = Présent contenu faux
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition absente.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; organisation absente.
+  définition absente.opération égal à Don1071
+  définition absente.rôle_de_la_croix_rouge_française égal à Absente1071
+  définition absente.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu vrai
+  définition absente.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition absente.appréciation_immeuble_nécessaire_au_fonctionnement égal à faux
+  définition absente.appréciation_réserve_1020_écarte_avantage égal à Absent
+  assertion absente.exonération_droits_d_enregistrement_selon_1071 = Présent contenu faux
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition période_close.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; après la date fixée.
+  définition période_close.opération égal à Don1071
+  définition période_close.rôle_de_la_croix_rouge_française égal à BénéficiaireDuDonOuLegs
+  définition période_close.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu faux
+  définition période_close.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition période_close.appréciation_immeuble_nécessaire_au_fonctionnement égal à faux
+  définition période_close.appréciation_réserve_1020_écarte_avantage égal à Absent
+  assertion période_close.exonération_droits_d_enregistrement_selon_1071 = Présent contenu faux
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition période_inconnue.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; période inconnue.
+  définition période_inconnue.opération égal à Don1071
+  définition période_inconnue.rôle_de_la_croix_rouge_française égal à BénéficiaireDuDonOuLegs
+  définition période_inconnue.dans_la_période_avant_date_fixée_par_décret égal à Absent
+  définition période_inconnue.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition période_inconnue.appréciation_immeuble_nécessaire_au_fonctionnement égal à faux
+  définition période_inconnue.appréciation_réserve_1020_écarte_avantage égal à Absent
+  assertion (selon période_inconnue.exonération_droits_d_enregistrement_selon_1071 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition acquisition.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquisition d'un immeuble nécessaire.
+  définition acquisition.opération égal à AcquisitionImmobilière
+  définition acquisition.rôle_de_la_croix_rouge_française égal à Acquéreur1071
+  définition acquisition.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu vrai
+  définition acquisition.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition acquisition.appréciation_immeuble_nécessaire_au_fonctionnement égal à vrai
+  définition acquisition.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion acquisition.exonération_droits_d_enregistrement_selon_1071 = Présent contenu vrai
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition location.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; location prise par l'organisation.
+  définition location.opération égal à LocationImmobilière
+  définition location.rôle_de_la_croix_rouge_française égal à Locataire1071
+  définition location.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu vrai
+  définition location.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition location.appréciation_immeuble_nécessaire_au_fonctionnement égal à vrai
+  définition location.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion location.exonération_droits_d_enregistrement_selon_1071 = Présent contenu vrai
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_nécessaire.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; immeuble non nécessaire.
+  définition non_nécessaire.opération égal à AcquisitionImmobilière
+  définition non_nécessaire.rôle_de_la_croix_rouge_française égal à Acquéreur1071
+  définition non_nécessaire.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu vrai
+  définition non_nécessaire.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition non_nécessaire.appréciation_immeuble_nécessaire_au_fonctionnement égal à faux
+  définition non_nécessaire.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion non_nécessaire.exonération_droits_d_enregistrement_selon_1071 = Présent contenu faux
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition vente.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; organisation autre partie à l'acquisition.
+  définition vente.opération égal à AcquisitionImmobilière
+  définition vente.rôle_de_la_croix_rouge_française égal à AutrePartie1071
+  définition vente.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu vrai
+  définition vente.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition vente.appréciation_immeuble_nécessaire_au_fonctionnement égal à vrai
+  définition vente.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion vente.exonération_droits_d_enregistrement_selon_1071 = Présent contenu faux
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition mise_en_location.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; location sans la qualité de locataire.
+  définition mise_en_location.opération égal à LocationImmobilière
+  définition mise_en_location.rôle_de_la_croix_rouge_française égal à AutrePartie1071
+  définition mise_en_location.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu vrai
+  définition mise_en_location.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition mise_en_location.appréciation_immeuble_nécessaire_au_fonctionnement égal à vrai
+  définition mise_en_location.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion mise_en_location.exonération_droits_d_enregistrement_selon_1071 = Présent contenu faux
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve opposée.
+  définition réserve.opération égal à AcquisitionImmobilière
+  définition réserve.rôle_de_la_croix_rouge_française égal à Acquéreur1071
+  définition réserve.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu vrai
+  définition réserve.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition réserve.appréciation_immeuble_nécessaire_au_fonctionnement égal à vrai
+  définition réserve.appréciation_réserve_1020_écarte_avantage égal à Présent contenu vrai
+  assertion réserve.exonération_droits_d_enregistrement_selon_1071 = Présent contenu faux
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve_inconnue.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve inconnue.
+  définition réserve_inconnue.opération égal à AcquisitionImmobilière
+  définition réserve_inconnue.rôle_de_la_croix_rouge_française égal à Acquéreur1071
+  définition réserve_inconnue.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu vrai
+  définition réserve_inconnue.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition réserve_inconnue.appréciation_immeuble_nécessaire_au_fonctionnement égal à vrai
+  définition réserve_inconnue.appréciation_réserve_1020_écarte_avantage égal à Absent
+  assertion (selon réserve_inconnue.exonération_droits_d_enregistrement_selon_1071 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition acquisition_période_inconnue.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; période inconnue pour une acquisition.
+  définition acquisition_période_inconnue.opération égal à AcquisitionImmobilière
+  définition acquisition_période_inconnue.rôle_de_la_croix_rouge_française égal à Acquéreur1071
+  définition acquisition_période_inconnue.dans_la_période_avant_date_fixée_par_décret égal à Absent
+  définition acquisition_période_inconnue.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition acquisition_période_inconnue.appréciation_immeuble_nécessaire_au_fonctionnement égal à vrai
+  définition acquisition_période_inconnue.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion (selon acquisition_période_inconnue.exonération_droits_d_enregistrement_selon_1071 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition acquisition_période_inconnue_réserve.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve opposée malgré une période inconnue.
+  définition acquisition_période_inconnue_réserve.opération égal à AcquisitionImmobilière
+  définition acquisition_période_inconnue_réserve.rôle_de_la_croix_rouge_française égal à Acquéreur1071
+  définition acquisition_période_inconnue_réserve.dans_la_période_avant_date_fixée_par_décret égal à Absent
+  définition acquisition_période_inconnue_réserve.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition acquisition_période_inconnue_réserve.appréciation_immeuble_nécessaire_au_fonctionnement égal à vrai
+  définition acquisition_période_inconnue_réserve.appréciation_réserve_1020_écarte_avantage égal à Présent contenu vrai
+  assertion acquisition_période_inconnue_réserve.exonération_droits_d_enregistrement_selon_1071 = Présent contenu faux
+  # LEGIARTI000006305851, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération.
+  définition autre_opération.opération égal à AutreOpération1071
+  définition autre_opération.rôle_de_la_croix_rouge_française égal à BénéficiaireDuDonOuLegs
+  définition autre_opération.dans_la_période_avant_date_fixée_par_décret égal à Présent contenu vrai
+  définition autre_opération.appréciation_acceptation_régulière_par_comité égal à vrai
+  définition autre_opération.appréciation_immeuble_nécessaire_au_fonctionnement égal à faux
+  définition autre_opération.appréciation_réserve_1020_écarte_avantage égal à Absent
+  assertion autre_opération.exonération_droits_d_enregistrement_selon_1071 = Présent contenu faux
+```

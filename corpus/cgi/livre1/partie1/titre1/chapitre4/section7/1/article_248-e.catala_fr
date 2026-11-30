@@ -1,0 +1,133 @@
+#### Article 248 E|LEGIARTI000006304215
+
+Lorsque des titres, mentionnés aux articles 5 et 6 de la loi n° 86-912 du 6 août 1986 ou des titres participatifs mentionnés à l'article 1er modifié de la même loi, figurent au bilan d'une entreprise et sont échangés dans le cadre des opérations mentionnées au 1° de l'article 5 de la loi n° 86-793 du 2 juillet 1986 ou au titre IV de la loi n° 86-1067 du 30 septembre 1986 modifiée, la plus-value ou la moins-value résultant de l'échange n'est pas prise en compte pour la détermination du résultat imposable de l'exercice en cours ; les actions reçues en échange sont inscrites au bilan pour la même valeur comptable que celle des titres échangés. Lors de la cession par l'entreprise des actions ainsi reçues, la date à laquelle les titres remis à l'échange ont été acquis sert de référence pour le calcul de la plus-value. Le calcul s'effectue à partir de la valeur fiscale inscrite dans les écritures de la société. Pour les titres remis en application de la loi de nationalisation n° 82-155 du 11 février 1982 ou dans le cadre des opérations mentionnées à l'article 19 de la loi de finances rectificative pour 1981, n° 81-1179 du 31 décembre 1981, et à l'article 14 de la loi de finances rectificative pour 1982, n° 82-1152 du 30 décembre 1982, cette valeur est celle définie à l'article 248 A.
+
+Interface `ÉchangesTitresPrivatisation248E@v1`. Version applicable à compter du 1995-10-27, sans date de fin connue.
+
+L’appelant apprécie si les titres et l’échange sont visés et si les titres remis ont l’une des origines pour lesquelles la valeur de l’article 248 A s’applique. Il indique leur inscription au bilan, leurs valeurs, leur date d’acquisition et la cession des actions reçues. Les sorties donnent la neutralisation de l’échange, la valeur d’inscription des actions reçues, absente hors du champ, et, à la cession, les références de calcul de la plus-value.
+
+```catala
+déclaration structure ÉchangesTitresPrivatisation248ERéférences:
+  donnée date_de_référence contenu date
+  donnée valeur_de_calcul contenu argent
+
+déclaration champ d'application ÉchangesTitresPrivatisation248E:
+  entrée date_d_application contenu date
+  entrée appréciation_titres_et_échange_visés contenu booléen
+  entrée inscrits_au_bilan contenu booléen
+  entrée appréciation_origine_avec_valeur_248_a contenu booléen
+  entrée valeur_comptable_des_titres_remis contenu argent
+  entrée valeur_fiscale_écrite contenu argent
+  entrée valeur_selon_248_a contenu argent
+  entrée date_d_acquisition_des_titres_remis contenu date
+  entrée cession_des_actions_reçues_effectuée contenu booléen
+  interne échange_visé contenu booléen
+  résultat neutralisation_de_l_échange contenu booléen
+  résultat inscription_bilan contenu optionnel de argent
+  résultat références_de_cession contenu optionnel de ÉchangesTitresPrivatisation248ERéférences
+
+champ d'application ÉchangesTitresPrivatisation248E:
+  # LEGIARTI000006304215, début de validité de la version.
+  assertion date_d_application >= |1995-10-27|
+
+  # CGI, article 248 E, premier alinéa : titres visés figurant au bilan et échangés dans les opérations
+  # citées.
+  définition échange_visé égal à appréciation_titres_et_échange_visés et inscrits_au_bilan
+
+  # CGI, article 248 E, premier alinéa : la plus ou moins-value d'échange n'entre pas dans le résultat de
+  # l'exercice en cours.
+  définition neutralisation_de_l_échange égal à échange_visé
+
+  # CGI, article 248 E, premier alinéa : actions reçues inscrites pour la valeur comptable des titres
+  # échangés.
+  définition inscription_bilan égal à
+    si échange_visé alors Présent contenu valeur_comptable_des_titres_remis sinon Absent
+
+  # CGI, article 248 E, second alinéa : à la cession, date d'acquisition des titres remis et valeur fiscale
+  # des écritures, remplacée pour les origines citées par celle de l'article 248 A.
+  définition références_de_cession égal à
+    si échange_visé et cession_des_actions_reçues_effectuée
+    alors Présent contenu ÉchangesTitresPrivatisation248ERéférences {
+      -- date_de_référence: date_d_acquisition_des_titres_remis
+      -- valeur_de_calcul:
+        si appréciation_origine_avec_valeur_248_a alors valeur_selon_248_a sinon valeur_fiscale_écrite
+    }
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestÉchangesTitresPrivatisation248E:
+  cession champ d'application ÉchangesTitresPrivatisation248E
+  origine_248_a champ d'application ÉchangesTitresPrivatisation248E
+  sans_cession champ d'application ÉchangesTitresPrivatisation248E
+  autre_échange champ d'application ÉchangesTitresPrivatisation248E
+  hors_bilan champ d'application ÉchangesTitresPrivatisation248E
+
+champ d'application TestÉchangesTitresPrivatisation248E:
+  # LEGIARTI000006304215, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession des actions reçues : date de 1983 et valeur fiscale écrite de 35 000 €.
+  définition cession.appréciation_titres_et_échange_visés égal à vrai
+  définition cession.inscrits_au_bilan égal à vrai
+  définition cession.appréciation_origine_avec_valeur_248_a égal à faux
+  définition cession.valeur_comptable_des_titres_remis égal à 40 000 €
+  définition cession.valeur_fiscale_écrite égal à 35 000 €
+  définition cession.valeur_selon_248_a égal à 28 000 €
+  définition cession.date_d_acquisition_des_titres_remis égal à |1983-02-01|
+  définition cession.cession_des_actions_reçues_effectuée égal à vrai
+  assertion cession.neutralisation_de_l_échange
+  assertion cession.inscription_bilan = Présent contenu 40 000 €
+  assertion cession.références_de_cession = Présent contenu ÉchangesTitresPrivatisation248ERéférences { -- date_de_référence: |1983-02-01| -- valeur_de_calcul: 35 000 € }
+  # LEGIARTI000006304215, date de début de la version : le cas s'applique dès le premier jour.
+  définition origine_248_a.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titres issus de la nationalisation : valeur de 28 000 € définie par le 248 A.
+  définition origine_248_a.appréciation_titres_et_échange_visés égal à vrai
+  définition origine_248_a.inscrits_au_bilan égal à vrai
+  définition origine_248_a.appréciation_origine_avec_valeur_248_a égal à vrai
+  définition origine_248_a.valeur_comptable_des_titres_remis égal à 40 000 €
+  définition origine_248_a.valeur_fiscale_écrite égal à 35 000 €
+  définition origine_248_a.valeur_selon_248_a égal à 28 000 €
+  définition origine_248_a.date_d_acquisition_des_titres_remis égal à |1983-02-01|
+  définition origine_248_a.cession_des_actions_reçues_effectuée égal à vrai
+  assertion origine_248_a.références_de_cession = Présent contenu ÉchangesTitresPrivatisation248ERéférences { -- date_de_référence: |1983-02-01| -- valeur_de_calcul: 28 000 € }
+  # LEGIARTI000006304215, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_cession.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; actions reçues conservées.
+  définition sans_cession.appréciation_titres_et_échange_visés égal à vrai
+  définition sans_cession.inscrits_au_bilan égal à vrai
+  définition sans_cession.appréciation_origine_avec_valeur_248_a égal à faux
+  définition sans_cession.valeur_comptable_des_titres_remis égal à 40 000 €
+  définition sans_cession.valeur_fiscale_écrite égal à 35 000 €
+  définition sans_cession.valeur_selon_248_a égal à 28 000 €
+  définition sans_cession.date_d_acquisition_des_titres_remis égal à |1983-02-01|
+  définition sans_cession.cession_des_actions_reçues_effectuée égal à faux
+  assertion sans_cession.inscription_bilan = Présent contenu 40 000 €
+  assertion sans_cession.références_de_cession = Absent
+  # LEGIARTI000006304215, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_échange.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange non visé.
+  définition autre_échange.appréciation_titres_et_échange_visés égal à faux
+  définition autre_échange.inscrits_au_bilan égal à vrai
+  définition autre_échange.appréciation_origine_avec_valeur_248_a égal à faux
+  définition autre_échange.valeur_comptable_des_titres_remis égal à 40 000 €
+  définition autre_échange.valeur_fiscale_écrite égal à 35 000 €
+  définition autre_échange.valeur_selon_248_a égal à 28 000 €
+  définition autre_échange.date_d_acquisition_des_titres_remis égal à |1983-02-01|
+  définition autre_échange.cession_des_actions_reçues_effectuée égal à vrai
+  assertion non autre_échange.neutralisation_de_l_échange
+  assertion autre_échange.inscription_bilan = Absent
+  assertion autre_échange.références_de_cession = Absent
+  # LEGIARTI000006304215, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_bilan.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titres non inscrits au bilan.
+  définition hors_bilan.appréciation_titres_et_échange_visés égal à vrai
+  définition hors_bilan.inscrits_au_bilan égal à faux
+  définition hors_bilan.appréciation_origine_avec_valeur_248_a égal à faux
+  définition hors_bilan.valeur_comptable_des_titres_remis égal à 40 000 €
+  définition hors_bilan.valeur_fiscale_écrite égal à 35 000 €
+  définition hors_bilan.valeur_selon_248_a égal à 28 000 €
+  définition hors_bilan.date_d_acquisition_des_titres_remis égal à |1983-02-01|
+  définition hors_bilan.cession_des_actions_reçues_effectuée égal à vrai
+  assertion non hors_bilan.neutralisation_de_l_échange
+  assertion hors_bilan.inscription_bilan = Absent
+  assertion hors_bilan.références_de_cession = Absent
+```

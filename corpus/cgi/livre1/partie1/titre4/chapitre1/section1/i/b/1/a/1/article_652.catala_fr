@@ -1,0 +1,173 @@
+#### Article 652|LEGIARTI000006305190
+
+L'enregistrement des actes sous seings privés, qui doivent être présentés à cette formalité dans un délai fixé par la loi, a lieu, pour ceux d'entre eux portant transmission de propriété, d'usufruit ou de jouissance de biens immeubles, de fonds de commerce ou de clientèle, ou cession d'un droit à un bail ou du bénéfice d'une promesse de bail concernant tout ou partie d'un immeuble, au service des impôts de la situation des biens, et, pour tous les autres, à celui du domicile de l'une des parties contractantes.
+
+Interface `ServiceActesSousSeingPrivé652@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L’appelant indique si l’acte est sous seing privé et soumis à un délai légal de présentation, qualifie son objet et le bien, et fournit les services de la situation des biens et ceux du domicile des parties. La sortie liste les services compétents ; elle est absente hors de ces actes. La coordination d’un acte portant sur plusieurs ressorts n’est pas réglée.
+
+```catala
+déclaration énumération ServiceActesSousSeingPrivé652Objet:
+  -- TransmissionDePropriétéUsufruitOuJouissance
+  -- CessionDeBailOuDePromesse
+  -- AutreObjet652
+
+déclaration énumération ServiceActesSousSeingPrivé652Bien:
+  -- ImmeubleOuPartie652
+  -- FondsDeCommerce652
+  -- Clientèle652
+  -- AutreBien652
+
+déclaration structure ServiceActesSousSeingPrivé652Services:
+  donnée de_situation_des_biens contenu liste de entier
+  donnée du_domicile_des_parties contenu liste de entier
+
+déclaration champ d'application ServiceActesSousSeingPrivé652:
+  entrée date_d_application contenu date
+  entrée acte_sous_seing_privé contenu booléen
+  entrée appréciation_présentation_dans_un_délai_légal_requise contenu booléen
+  entrée objet contenu ServiceActesSousSeingPrivé652Objet
+  entrée bien contenu ServiceActesSousSeingPrivé652Bien
+  entrée services_de_situation_et_de_domicile_des_parties contenu ServiceActesSousSeingPrivé652Services
+  interne rattaché_à_la_situation contenu booléen
+  résultat services_d_enregistrement_selon_652 contenu optionnel de liste de entier
+
+champ d'application ServiceActesSousSeingPrivé652:
+  # LEGIARTI000006305190, début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+  # CGI, article 652 : transmissions de propriété, d'usufruit ou de jouissance d'immeubles, de fonds ou de
+  # clientèle, et cessions de bail ou de promesse concernant un immeuble.
+  définition rattaché_à_la_situation égal à
+    selon objet sous forme
+    -- TransmissionDePropriétéUsufruitOuJouissance :
+      (selon bien sous forme
+       -- ImmeubleOuPartie652 : vrai
+       -- FondsDeCommerce652 : vrai
+       -- Clientèle652 : vrai
+       -- AutreBien652 : faux)
+    -- CessionDeBailOuDePromesse : bien sous forme ImmeubleOuPartie652
+    -- AutreObjet652 : faux
+
+  # TODO juridique : l'article ne règle pas le cas d'un acte portant sur des biens de plusieurs ressorts ; les
+  # services fournis sont restitués sans choix.
+  # CGI, article 652 : service de la situation des biens pour ces actes, du domicile de l'une des parties
+  # pour les autres actes sous seing privé à délai.
+  définition services_d_enregistrement_selon_652 égal à
+    si non (acte_sous_seing_privé et appréciation_présentation_dans_un_délai_légal_requise) alors Absent
+    sinon si rattaché_à_la_situation
+    alors Présent contenu services_de_situation_et_de_domicile_des_parties.de_situation_des_biens
+    sinon Présent contenu services_de_situation_et_de_domicile_des_parties.du_domicile_des_parties
+
+#[test]
+déclaration champ d'application TestServiceActesSousSeingPrivé652:
+  immeuble champ d'application ServiceActesSousSeingPrivé652
+  fonds champ d'application ServiceActesSousSeingPrivé652
+  clientèle champ d'application ServiceActesSousSeingPrivé652
+  bail_immeuble champ d'application ServiceActesSousSeingPrivé652
+  bail_fonds champ d'application ServiceActesSousSeingPrivé652
+  autre_bien champ d'application ServiceActesSousSeingPrivé652
+  autre_objet champ d'application ServiceActesSousSeingPrivé652
+  acte_authentique champ d'application ServiceActesSousSeingPrivé652
+  sans_délai champ d'application ServiceActesSousSeingPrivé652
+
+champ d'application TestServiceActesSousSeingPrivé652:
+  # LEGIARTI000006305190, date de début de la version : le cas s'applique dès le premier jour.
+  définition immeuble.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission d'un immeuble.
+  définition immeuble.acte_sous_seing_privé égal à vrai
+  définition immeuble.appréciation_présentation_dans_un_délai_légal_requise égal à vrai
+  définition immeuble.objet égal à TransmissionDePropriétéUsufruitOuJouissance
+  définition immeuble.bien égal à ImmeubleOuPartie652
+  définition immeuble.services_de_situation_et_de_domicile_des_parties égal à ServiceActesSousSeingPrivé652Services { -- de_situation_des_biens: [10] -- du_domicile_des_parties: [20; 21] }
+  assertion (selon immeuble.services_d_enregistrement_selon_652 sous forme
+    -- Présent contenu services : nombre de services = 1 et (existe s parmi services tel que s = 10)
+    -- Absent : faux)
+  # LEGIARTI000006305190, date de début de la version : le cas s'applique dès le premier jour.
+  définition fonds.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission d'un fonds de commerce.
+  définition fonds.acte_sous_seing_privé égal à vrai
+  définition fonds.appréciation_présentation_dans_un_délai_légal_requise égal à vrai
+  définition fonds.objet égal à TransmissionDePropriétéUsufruitOuJouissance
+  définition fonds.bien égal à FondsDeCommerce652
+  définition fonds.services_de_situation_et_de_domicile_des_parties égal à ServiceActesSousSeingPrivé652Services { -- de_situation_des_biens: [10] -- du_domicile_des_parties: [20; 21] }
+  assertion (selon fonds.services_d_enregistrement_selon_652 sous forme
+    -- Présent contenu services : nombre de services = 1 et (existe s parmi services tel que s = 10)
+    -- Absent : faux)
+  # LEGIARTI000006305190, date de début de la version : le cas s'applique dès le premier jour.
+  définition clientèle.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission d'une clientèle.
+  définition clientèle.acte_sous_seing_privé égal à vrai
+  définition clientèle.appréciation_présentation_dans_un_délai_légal_requise égal à vrai
+  définition clientèle.objet égal à TransmissionDePropriétéUsufruitOuJouissance
+  définition clientèle.bien égal à Clientèle652
+  définition clientèle.services_de_situation_et_de_domicile_des_parties égal à ServiceActesSousSeingPrivé652Services { -- de_situation_des_biens: [10] -- du_domicile_des_parties: [20; 21] }
+  assertion (selon clientèle.services_d_enregistrement_selon_652 sous forme
+    -- Présent contenu services : nombre de services = 1 et (existe s parmi services tel que s = 10)
+    -- Absent : faux)
+  # LEGIARTI000006305190, date de début de la version : le cas s'applique dès le premier jour.
+  définition bail_immeuble.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession de droit au bail sur un immeuble.
+  définition bail_immeuble.acte_sous_seing_privé égal à vrai
+  définition bail_immeuble.appréciation_présentation_dans_un_délai_légal_requise égal à vrai
+  définition bail_immeuble.objet égal à CessionDeBailOuDePromesse
+  définition bail_immeuble.bien égal à ImmeubleOuPartie652
+  définition bail_immeuble.services_de_situation_et_de_domicile_des_parties égal à ServiceActesSousSeingPrivé652Services { -- de_situation_des_biens: [10] -- du_domicile_des_parties: [20; 21] }
+  assertion (selon bail_immeuble.services_d_enregistrement_selon_652 sous forme
+    -- Présent contenu services : nombre de services = 1 et (existe s parmi services tel que s = 10)
+    -- Absent : faux)
+  # LEGIARTI000006305190, date de début de la version : le cas s'applique dès le premier jour.
+  définition bail_fonds.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession de bail concernant un autre bien.
+  définition bail_fonds.acte_sous_seing_privé égal à vrai
+  définition bail_fonds.appréciation_présentation_dans_un_délai_légal_requise égal à vrai
+  définition bail_fonds.objet égal à CessionDeBailOuDePromesse
+  définition bail_fonds.bien égal à FondsDeCommerce652
+  définition bail_fonds.services_de_situation_et_de_domicile_des_parties égal à ServiceActesSousSeingPrivé652Services { -- de_situation_des_biens: [10] -- du_domicile_des_parties: [20; 21] }
+  assertion (selon bail_fonds.services_d_enregistrement_selon_652 sous forme
+    -- Présent contenu services : nombre de services = 2 et (existe s parmi services tel que s = 20) et (existe s parmi services tel que s = 21)
+    -- Absent : faux)
+  # LEGIARTI000006305190, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_bien.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission d'un autre bien.
+  définition autre_bien.acte_sous_seing_privé égal à vrai
+  définition autre_bien.appréciation_présentation_dans_un_délai_légal_requise égal à vrai
+  définition autre_bien.objet égal à TransmissionDePropriétéUsufruitOuJouissance
+  définition autre_bien.bien égal à AutreBien652
+  définition autre_bien.services_de_situation_et_de_domicile_des_parties égal à ServiceActesSousSeingPrivé652Services { -- de_situation_des_biens: [10] -- du_domicile_des_parties: [20; 21] }
+  assertion (selon autre_bien.services_d_enregistrement_selon_652 sous forme
+    -- Présent contenu services : nombre de services = 2 et (existe s parmi services tel que s = 20) et (existe s parmi services tel que s = 21)
+    -- Absent : faux)
+  # LEGIARTI000006305190, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_objet.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre acte.
+  définition autre_objet.acte_sous_seing_privé égal à vrai
+  définition autre_objet.appréciation_présentation_dans_un_délai_légal_requise égal à vrai
+  définition autre_objet.objet égal à AutreObjet652
+  définition autre_objet.bien égal à ImmeubleOuPartie652
+  définition autre_objet.services_de_situation_et_de_domicile_des_parties égal à ServiceActesSousSeingPrivé652Services { -- de_situation_des_biens: [10] -- du_domicile_des_parties: [20; 21] }
+  assertion (selon autre_objet.services_d_enregistrement_selon_652 sous forme
+    -- Présent contenu services : nombre de services = 2 et (existe s parmi services tel que s = 20) et (existe s parmi services tel que s = 21)
+    -- Absent : faux)
+  # LEGIARTI000006305190, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte_authentique.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte qui n'est pas sous seing privé.
+  définition acte_authentique.acte_sous_seing_privé égal à faux
+  définition acte_authentique.appréciation_présentation_dans_un_délai_légal_requise égal à vrai
+  définition acte_authentique.objet égal à AutreObjet652
+  définition acte_authentique.bien égal à AutreBien652
+  définition acte_authentique.services_de_situation_et_de_domicile_des_parties égal à ServiceActesSousSeingPrivé652Services { -- de_situation_des_biens: [10] -- du_domicile_des_parties: [20; 21] }
+  assertion (selon acte_authentique.services_d_enregistrement_selon_652 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305190, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_délai.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte non soumis à un délai légal.
+  définition sans_délai.acte_sous_seing_privé égal à vrai
+  définition sans_délai.appréciation_présentation_dans_un_délai_légal_requise égal à faux
+  définition sans_délai.objet égal à AutreObjet652
+  définition sans_délai.bien égal à AutreBien652
+  définition sans_délai.services_de_situation_et_de_domicile_des_parties égal à ServiceActesSousSeingPrivé652Services { -- de_situation_des_biens: [10] -- du_domicile_des_parties: [20; 21] }
+  assertion (selon sans_délai.services_d_enregistrement_selon_652 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

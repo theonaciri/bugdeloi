@@ -1,0 +1,609 @@
+#### Article 684|LEGIARTI000006305245
+
+Les échanges de biens immeubles sont assujettis à une taxe de publicité foncière ou à un droit d'enregistrement de 5 %. La taxe ou le droit sont perçus sur la valeur d'une des parts lorsqu'il n'y a aucun retour. S'il y a retour, la taxe, ou le droit, est payée à raison de 5 % sur la moindre portion, et comme pour vente sur le retour ou la plus-value. Les retours sont assujettis à l'imposition prévue à l'article 683. Les immeubles, quelle que soit leur nature, sont estimés d'après leur valeur vénale réelle à la date de la transmission, d'après la déclaration estimative des parties. Néanmoins, si, dans les deux années qui ont précédé ou suivi l'acte d'échange, les immeubles transmis ont fait l'objet d'une adjudication, soit par autorité de justice, soit volontaire, avec admission des étrangers, les impositions exigibles ne peuvent être calculées sur une somme inférieure au prix de l'adjudication, en y ajoutant toutes les charges en capital, à moins qu'il ne soit justifié que la consistance des immeubles a subi, dans l'intervalle, des transformations susceptibles d'en modifier la valeur.
+
+Interface `DroitsÉchangeImmobilier684@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant apprécie s’il s’agit d’un échange d’immeubles, fournit les dates de l’acte et de la transmission, la valeur vénale réelle déclarée de chaque part à la date de transmission, le retour ou la plus-value évalués, l’imposition de ce retour selon l’article 683 et les adjudications des biens transmis avec les transformations justifiées. Les sorties donnent l’assiette ordinaire, l’assiette au taux de l’article (montant ou à qualifier), l’imposition brute à ce taux, l’imposition du retour et les planchers d’adjudication signalés. La date de transmission n’entre pas dans le calcul, les valeurs étant déjà fournies à cette date. L’estimation, l’articulation d’un plancher avec les parts et le retour, le concours de plusieurs adjudications et l’arrondi fiscal ne sont pas traduits.
+
+```catala
+déclaration énumération DroitsÉchangeImmobilier684Type:
+  -- Judiciaire
+  -- Volontaire
+
+déclaration structure DroitsÉchangeImmobilier684Parts:
+  donnée première contenu argent
+  donnée seconde contenu argent
+
+déclaration structure DroitsÉchangeImmobilier684Transformation:
+  donnée date_de_transformation contenu date
+  donnée bien_transformé contenu entier
+  donnée susceptible_de_modifier_la_valeur contenu booléen
+
+déclaration structure DroitsÉchangeImmobilier684Adjudication:
+  donnée bien_concerné contenu entier
+  donnée date_d_adjudication contenu date
+  donnée prix contenu argent
+  donnée charges_en_capital contenu argent
+  donnée type_d_adjudication contenu DroitsÉchangeImmobilier684Type
+  donnée admission_de_tiers contenu booléen
+  donnée transformations_justifiées contenu liste de DroitsÉchangeImmobilier684Transformation
+
+déclaration énumération DroitsÉchangeImmobilier684Assiette:
+  -- MontantFinal contenu argent
+  -- AssietteÀQualifier
+
+déclaration structure DroitsÉchangeImmobilier684Plancher:
+  donnée bien_concerné contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application DroitsÉchangeImmobilier684:
+  entrée date_d_application contenu date
+  entrée appréciation_échange_de_biens_immeubles contenu booléen
+  entrée date_d_acte contenu date
+  entrée date_de_transmission contenu date
+  entrée valeur_à_date_de_transmission_par_part contenu DroitsÉchangeImmobilier684Parts
+  entrée retour_ou_plus_value_évaluée contenu optionnel de argent
+  entrée imposition_du_retour_selon_683 contenu optionnel de argent
+  entrée adjudications contenu liste de DroitsÉchangeImmobilier684Adjudication
+  interne avec_retour contenu booléen
+  résultat assiette_ordinaire_avant_plancher contenu optionnel de argent
+  résultat assiette_au_taux_de_l_article contenu optionnel de DroitsÉchangeImmobilier684Assiette
+  résultat imposition_brute_au_taux_de_l_article contenu optionnel de argent
+  résultat imposition_du_retour contenu optionnel de argent
+  résultat planchers_d_adjudication_signalés contenu liste de DroitsÉchangeImmobilier684Plancher
+
+champ d'application DroitsÉchangeImmobilier684:
+  # LEGIARTI000006305245, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+  # Cohérence des entrées, CGI, article 684 : valeurs, prix, charges et impositions ne sont pas négatifs.
+  assertion valeur_à_date_de_transmission_par_part.première >= 0 €
+    et valeur_à_date_de_transmission_par_part.seconde >= 0 €
+    et (pour tout a parmi adjudications on a a.prix >= 0 € et a.charges_en_capital >= 0 €)
+  assertion (selon retour_ou_plus_value_évaluée sous forme
+    # Cohérence des entrées, CGI, article 684 : montant au moins égal à zéro.
+    -- Présent contenu retour : retour >= 0 €
+    -- Absent : vrai)
+  assertion (selon imposition_du_retour_selon_683 sous forme
+    # Cohérence des entrées, CGI, article 684 : montant au moins égal à zéro.
+    -- Présent contenu imposition : imposition >= 0 €
+    -- Absent : vrai)
+
+  # CGI, article 684, deuxième alinéa : un retour est un montant supérieur à zéro.
+  définition avec_retour égal à
+    selon retour_ou_plus_value_évaluée sous forme
+    -- Présent contenu retour : retour > 0 €
+    -- Absent : faux
+
+  # CGI, article 684, deuxième alinéa : sans retour, valeur d'une des parts ; avec retour, moindre portion.
+  # TODO juridique : sans retour et avec des valeurs différentes, le texte ne dit pas quelle part retenir ;
+  # l'assiette reste à qualifier.
+  définition assiette_ordinaire_avant_plancher égal à
+    si non appréciation_échange_de_biens_immeubles alors Absent
+    sinon si avec_retour
+    alors Présent contenu (Argent.min de valeur_à_date_de_transmission_par_part.première,
+      valeur_à_date_de_transmission_par_part.seconde)
+    sinon si valeur_à_date_de_transmission_par_part.première
+      = valeur_à_date_de_transmission_par_part.seconde
+    alors Présent contenu valeur_à_date_de_transmission_par_part.première
+    sinon Absent
+
+  # TODO juridique : « avec admission des étrangers » est lu comme une condition des seules adjudications
+  # volontaires ; les bornes de la fenêtre de deux années et de l'intervalle des transformations sont
+  # incluses, et une date absente du mois d'arrivée est ramenée à sa fin.
+  # CGI, article 684, dernier alinéa : plancher du prix augmenté des charges en capital, pour une adjudication
+  # dans les deux années précédant ou suivant l'acte, sauf transformation justifiée dans l'intervalle.
+  définition planchers_d_adjudication_signalés égal à
+    si non appréciation_échange_de_biens_immeubles alors []
+    sinon
+      transforme chaque retenue parmi
+        (liste de a parmi adjudications tel que
+          (selon a.type_d_adjudication sous forme
+           -- Judiciaire : vrai
+           -- Volontaire : a.admission_de_tiers)
+          # CGI, article 684 : « dans les deux années qui ont précédé ou suivi l'acte d'échange ».
+          et a.date_d_adjudication >= (Date.soustraction_arrondi_inférieur de date_d_acte, 2 an)
+          # CGI, article 684 : « dans les deux années qui ont précédé ou suivi l'acte d'échange ».
+          et a.date_d_adjudication <= (Date.ajout_arrondi_inférieur de date_d_acte, 2 an)
+          et non (existe t parmi a.transformations_justifiées tel que
+            t.bien_transformé = a.bien_concerné
+            et t.susceptible_de_modifier_la_valeur
+            et ((t.date_de_transformation >= date_d_acte
+                 et t.date_de_transformation <= a.date_d_adjudication)
+                ou (t.date_de_transformation >= a.date_d_adjudication
+                    et t.date_de_transformation <= date_d_acte))))
+      en DroitsÉchangeImmobilier684Plancher {
+        -- bien_concerné: retenue.bien_concerné
+        -- montant: retenue.prix + retenue.charges_en_capital
+      }
+
+  # CGI, article 684, dernier alinéa : avec un plancher applicable, l'assiette finale reste à qualifier.
+  définition assiette_au_taux_de_l_article égal à
+    si non appréciation_échange_de_biens_immeubles alors Absent
+    # CGI, article 684, dernier alinéa : au moins un plancher, soit un nombre supérieur à zéro.
+    sinon si nombre de planchers_d_adjudication_signalés > 0 alors Présent contenu AssietteÀQualifier
+    sinon
+      selon assiette_ordinaire_avant_plancher sous forme
+      -- Présent contenu assiette : Présent contenu (MontantFinal contenu assiette)
+      -- Absent : Présent contenu AssietteÀQualifier
+
+  # TODO juridique : l'article ne fixe pas d'arrondi ; Catala arrondit au centime.
+  # CGI, article 684, premier et deuxième alinéas : taux de 5 %.
+  définition imposition_brute_au_taux_de_l_article égal à
+    selon assiette_au_taux_de_l_article sous forme
+    -- Présent contenu assiette :
+      (selon assiette sous forme
+       # CGI, article 684 : taux de 5 %.
+       -- MontantFinal contenu montant : Présent contenu (montant * 5 %)
+       -- AssietteÀQualifier : Absent)
+    -- Absent : Absent
+
+  # CGI, article 684, deuxième alinéa : les retours suivent l'imposition de l'article 683.
+  définition imposition_du_retour égal à
+    si appréciation_échange_de_biens_immeubles et avec_retour
+    alors imposition_du_retour_selon_683
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestDroitsÉchangeImmobilier684:
+  acte_du_29_février champ d'application DroitsÉchangeImmobilier684
+  sans_retour champ d'application DroitsÉchangeImmobilier684
+  parts_différentes champ d'application DroitsÉchangeImmobilier684
+  avec_retour champ d'application DroitsÉchangeImmobilier684
+  première_plus_forte champ d'application DroitsÉchangeImmobilier684
+  retour_nul champ d'application DroitsÉchangeImmobilier684
+  adjudication champ d'application DroitsÉchangeImmobilier684
+  volontaire_ouverte champ d'application DroitsÉchangeImmobilier684
+  volontaire_fermée champ d'application DroitsÉchangeImmobilier684
+  deux_ans_avant champ d'application DroitsÉchangeImmobilier684
+  trop_ancienne champ d'application DroitsÉchangeImmobilier684
+  deux_ans_après champ d'application DroitsÉchangeImmobilier684
+  trop_tardive champ d'application DroitsÉchangeImmobilier684
+  transformation champ d'application DroitsÉchangeImmobilier684
+  transformation_avant_les_deux champ d'application DroitsÉchangeImmobilier684
+  transformation_après_les_deux champ d'application DroitsÉchangeImmobilier684
+  transformation_avant_acte champ d'application DroitsÉchangeImmobilier684
+  autre_bien_transformé champ d'application DroitsÉchangeImmobilier684
+  transformation_sans_effet champ d'application DroitsÉchangeImmobilier684
+  pas_un_échange champ d'application DroitsÉchangeImmobilier684
+
+champ d'application TestDroitsÉchangeImmobilier684:
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_retour.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; parts de 100 000 € sans retour : 5 % de 100 000 € = 5 000 €.
+  définition sans_retour.appréciation_échange_de_biens_immeubles égal à vrai
+  définition sans_retour.date_d_acte égal à |2008-03-01|
+  définition sans_retour.date_de_transmission égal à |2008-03-01|
+  définition sans_retour.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition sans_retour.retour_ou_plus_value_évaluée égal à Absent
+  définition sans_retour.imposition_du_retour_selon_683 égal à Absent
+  définition sans_retour.adjudications égal à []
+  assertion sans_retour.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon sans_retour.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : m = 100 000 €
+       -- AssietteÀQualifier : faux)
+    -- Absent : faux)
+  assertion sans_retour.imposition_brute_au_taux_de_l_article = Présent contenu 5 000 €
+  assertion (selon sans_retour.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de sans_retour.planchers_d_adjudication_signalés = 0
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition parts_différentes.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; parts de 100 000 € et 120 000 € sans retour : choix de la part à qualifier.
+  définition parts_différentes.appréciation_échange_de_biens_immeubles égal à vrai
+  définition parts_différentes.date_d_acte égal à |2008-03-01|
+  définition parts_différentes.date_de_transmission égal à |2008-03-01|
+  définition parts_différentes.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 120 000 € }
+  définition parts_différentes.retour_ou_plus_value_évaluée égal à Absent
+  définition parts_différentes.imposition_du_retour_selon_683 égal à Absent
+  définition parts_différentes.adjudications égal à []
+  assertion (selon parts_différentes.assiette_ordinaire_avant_plancher sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon parts_différentes.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : faux
+       -- AssietteÀQualifier : vrai)
+    -- Absent : faux)
+  assertion (selon parts_différentes.imposition_brute_au_taux_de_l_article sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon parts_différentes.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de parts_différentes.planchers_d_adjudication_signalés = 0
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition avec_retour.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retour de 20 000 € : 5 % sur la moindre portion, retour imposé à part.
+  définition avec_retour.appréciation_échange_de_biens_immeubles égal à vrai
+  définition avec_retour.date_d_acte égal à |2008-03-01|
+  définition avec_retour.date_de_transmission égal à |2008-03-01|
+  définition avec_retour.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 120 000 € }
+  définition avec_retour.retour_ou_plus_value_évaluée égal à Présent contenu 20 000 €
+  définition avec_retour.imposition_du_retour_selon_683 égal à Présent contenu 1 000 €
+  définition avec_retour.adjudications égal à []
+  assertion avec_retour.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon avec_retour.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : m = 100 000 €
+       -- AssietteÀQualifier : faux)
+    -- Absent : faux)
+  assertion avec_retour.imposition_brute_au_taux_de_l_article = Présent contenu 5 000 €
+  assertion avec_retour.imposition_du_retour = Présent contenu 1 000 €
+  assertion nombre de avec_retour.planchers_d_adjudication_signalés = 0
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition première_plus_forte.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la moindre portion est la seconde.
+  définition première_plus_forte.appréciation_échange_de_biens_immeubles égal à vrai
+  définition première_plus_forte.date_d_acte égal à |2008-03-01|
+  définition première_plus_forte.date_de_transmission égal à |2008-03-01|
+  définition première_plus_forte.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 130 000 € -- seconde: 90 000 € }
+  définition première_plus_forte.retour_ou_plus_value_évaluée égal à Présent contenu 40 000 €
+  définition première_plus_forte.imposition_du_retour_selon_683 égal à Absent
+  définition première_plus_forte.adjudications égal à []
+  assertion première_plus_forte.assiette_ordinaire_avant_plancher = Présent contenu 90 000 €
+  assertion (selon première_plus_forte.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : m = 90 000 €
+       -- AssietteÀQualifier : faux)
+    -- Absent : faux)
+  assertion première_plus_forte.imposition_brute_au_taux_de_l_article = Présent contenu 4 500 €
+  assertion (selon première_plus_forte.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de première_plus_forte.planchers_d_adjudication_signalés = 0
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition retour_nul.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retour évalué à zéro : traité comme sans retour.
+  définition retour_nul.appréciation_échange_de_biens_immeubles égal à vrai
+  définition retour_nul.date_d_acte égal à |2008-03-01|
+  définition retour_nul.date_de_transmission égal à |2008-03-01|
+  définition retour_nul.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition retour_nul.retour_ou_plus_value_évaluée égal à Présent contenu 0 €
+  définition retour_nul.imposition_du_retour_selon_683 égal à Présent contenu 1 000 €
+  définition retour_nul.adjudications égal à []
+  assertion retour_nul.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon retour_nul.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : m = 100 000 €
+       -- AssietteÀQualifier : faux)
+    -- Absent : faux)
+  assertion retour_nul.imposition_brute_au_taux_de_l_article = Présent contenu 5 000 €
+  assertion (selon retour_nul.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de retour_nul.planchers_d_adjudication_signalés = 0
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition adjudication.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adjudication judiciaire à 110 000 € plus 5 000 € de charges : assiette à qualifier.
+  définition adjudication.appréciation_échange_de_biens_immeubles égal à vrai
+  définition adjudication.date_d_acte égal à |2008-03-01|
+  définition adjudication.date_de_transmission égal à |2008-03-01|
+  définition adjudication.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition adjudication.retour_ou_plus_value_évaluée égal à Absent
+  définition adjudication.imposition_du_retour_selon_683 égal à Absent
+  définition adjudication.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2009-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_de_tiers: faux -- transformations_justifiées: [] }]
+  assertion adjudication.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon adjudication.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : faux
+       -- AssietteÀQualifier : vrai)
+    -- Absent : faux)
+  assertion (selon adjudication.imposition_brute_au_taux_de_l_article sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon adjudication.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de adjudication.planchers_d_adjudication_signalés = 1
+  assertion existe p parmi adjudication.planchers_d_adjudication_signalés tel que p.bien_concerné = 1 et p.montant = 115 000 €
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition volontaire_ouverte.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adjudication volontaire avec admission de tiers.
+  définition volontaire_ouverte.appréciation_échange_de_biens_immeubles égal à vrai
+  définition volontaire_ouverte.date_d_acte égal à |2008-03-01|
+  définition volontaire_ouverte.date_de_transmission égal à |2008-03-01|
+  définition volontaire_ouverte.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition volontaire_ouverte.retour_ou_plus_value_évaluée égal à Absent
+  définition volontaire_ouverte.imposition_du_retour_selon_683 égal à Absent
+  définition volontaire_ouverte.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2007-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Volontaire -- admission_de_tiers: vrai -- transformations_justifiées: [] }]
+  assertion volontaire_ouverte.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon volontaire_ouverte.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : faux
+       -- AssietteÀQualifier : vrai)
+    -- Absent : faux)
+  assertion (selon volontaire_ouverte.imposition_brute_au_taux_de_l_article sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon volontaire_ouverte.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de volontaire_ouverte.planchers_d_adjudication_signalés = 1
+  assertion existe p parmi volontaire_ouverte.planchers_d_adjudication_signalés tel que p.bien_concerné = 1 et p.montant = 115 000 €
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition volontaire_fermée.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adjudication volontaire sans admission de tiers : ignorée.
+  définition volontaire_fermée.appréciation_échange_de_biens_immeubles égal à vrai
+  définition volontaire_fermée.date_d_acte égal à |2008-03-01|
+  définition volontaire_fermée.date_de_transmission égal à |2008-03-01|
+  définition volontaire_fermée.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition volontaire_fermée.retour_ou_plus_value_évaluée égal à Absent
+  définition volontaire_fermée.imposition_du_retour_selon_683 égal à Absent
+  définition volontaire_fermée.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2009-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Volontaire -- admission_de_tiers: faux -- transformations_justifiées: [] }]
+  assertion volontaire_fermée.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon volontaire_fermée.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : m = 100 000 €
+       -- AssietteÀQualifier : faux)
+    -- Absent : faux)
+  assertion volontaire_fermée.imposition_brute_au_taux_de_l_article = Présent contenu 5 000 €
+  assertion (selon volontaire_fermée.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de volontaire_fermée.planchers_d_adjudication_signalés = 0
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_ans_avant.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adjudication deux ans jour pour jour avant l'acte.
+  définition deux_ans_avant.appréciation_échange_de_biens_immeubles égal à vrai
+  définition deux_ans_avant.date_d_acte égal à |2008-03-01|
+  définition deux_ans_avant.date_de_transmission égal à |2008-03-01|
+  définition deux_ans_avant.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition deux_ans_avant.retour_ou_plus_value_évaluée égal à Absent
+  définition deux_ans_avant.imposition_du_retour_selon_683 égal à Absent
+  définition deux_ans_avant.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2006-03-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_de_tiers: faux -- transformations_justifiées: [] }]
+  assertion deux_ans_avant.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon deux_ans_avant.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : faux
+       -- AssietteÀQualifier : vrai)
+    -- Absent : faux)
+  assertion (selon deux_ans_avant.imposition_brute_au_taux_de_l_article sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon deux_ans_avant.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de deux_ans_avant.planchers_d_adjudication_signalés = 1
+  assertion existe p parmi deux_ans_avant.planchers_d_adjudication_signalés tel que p.bien_concerné = 1 et p.montant = 115 000 €
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition trop_ancienne.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un jour de plus : hors fenêtre.
+  définition trop_ancienne.appréciation_échange_de_biens_immeubles égal à vrai
+  définition trop_ancienne.date_d_acte égal à |2008-03-01|
+  définition trop_ancienne.date_de_transmission égal à |2008-03-01|
+  définition trop_ancienne.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition trop_ancienne.retour_ou_plus_value_évaluée égal à Absent
+  définition trop_ancienne.imposition_du_retour_selon_683 égal à Absent
+  définition trop_ancienne.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2006-02-28| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_de_tiers: faux -- transformations_justifiées: [] }]
+  assertion trop_ancienne.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon trop_ancienne.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : m = 100 000 €
+       -- AssietteÀQualifier : faux)
+    -- Absent : faux)
+  assertion trop_ancienne.imposition_brute_au_taux_de_l_article = Présent contenu 5 000 €
+  assertion (selon trop_ancienne.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de trop_ancienne.planchers_d_adjudication_signalés = 0
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_ans_après.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adjudication deux ans jour pour jour après l'acte.
+  définition deux_ans_après.appréciation_échange_de_biens_immeubles égal à vrai
+  définition deux_ans_après.date_d_acte égal à |2008-03-01|
+  définition deux_ans_après.date_de_transmission égal à |2008-03-01|
+  définition deux_ans_après.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition deux_ans_après.retour_ou_plus_value_évaluée égal à Absent
+  définition deux_ans_après.imposition_du_retour_selon_683 égal à Absent
+  définition deux_ans_après.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2010-03-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_de_tiers: faux -- transformations_justifiées: [] }]
+  assertion deux_ans_après.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon deux_ans_après.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : faux
+       -- AssietteÀQualifier : vrai)
+    -- Absent : faux)
+  assertion (selon deux_ans_après.imposition_brute_au_taux_de_l_article sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon deux_ans_après.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de deux_ans_après.planchers_d_adjudication_signalés = 1
+  assertion existe p parmi deux_ans_après.planchers_d_adjudication_signalés tel que p.bien_concerné = 1 et p.montant = 115 000 €
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition trop_tardive.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un jour après la fenêtre.
+  définition trop_tardive.appréciation_échange_de_biens_immeubles égal à vrai
+  définition trop_tardive.date_d_acte égal à |2008-03-01|
+  définition trop_tardive.date_de_transmission égal à |2008-03-01|
+  définition trop_tardive.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition trop_tardive.retour_ou_plus_value_évaluée égal à Absent
+  définition trop_tardive.imposition_du_retour_selon_683 égal à Absent
+  définition trop_tardive.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2010-03-02| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_de_tiers: faux -- transformations_justifiées: [] }]
+  assertion trop_tardive.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon trop_tardive.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : m = 100 000 €
+       -- AssietteÀQualifier : faux)
+    -- Absent : faux)
+  assertion trop_tardive.imposition_brute_au_taux_de_l_article = Présent contenu 5 000 €
+  assertion (selon trop_tardive.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de trop_tardive.planchers_d_adjudication_signalés = 0
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition transformation.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transformation du même bien entre l'acte et l'adjudication : plancher écarté.
+  définition transformation.appréciation_échange_de_biens_immeubles égal à vrai
+  définition transformation.date_d_acte égal à |2008-03-01|
+  définition transformation.date_de_transmission égal à |2008-03-01|
+  définition transformation.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition transformation.retour_ou_plus_value_évaluée égal à Absent
+  définition transformation.imposition_du_retour_selon_683 égal à Absent
+  définition transformation.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2009-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_de_tiers: faux -- transformations_justifiées: [DroitsÉchangeImmobilier684Transformation { -- date_de_transformation: |2008-06-01| -- bien_transformé: 1 -- susceptible_de_modifier_la_valeur: vrai }] }]
+  assertion transformation.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon transformation.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : m = 100 000 €
+       -- AssietteÀQualifier : faux)
+    -- Absent : faux)
+  assertion transformation.imposition_brute_au_taux_de_l_article = Présent contenu 5 000 €
+  assertion (selon transformation.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de transformation.planchers_d_adjudication_signalés = 0
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition transformation_avant_les_deux.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transformation antérieure à l'acte et à l'adjudication : plancher maintenu.
+  définition transformation_avant_les_deux.appréciation_échange_de_biens_immeubles égal à vrai
+  définition transformation_avant_les_deux.date_d_acte égal à |2008-03-01|
+  définition transformation_avant_les_deux.date_de_transmission égal à |2008-03-01|
+  définition transformation_avant_les_deux.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition transformation_avant_les_deux.retour_ou_plus_value_évaluée égal à Absent
+  définition transformation_avant_les_deux.imposition_du_retour_selon_683 égal à Absent
+  définition transformation_avant_les_deux.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2009-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_de_tiers: faux -- transformations_justifiées: [DroitsÉchangeImmobilier684Transformation { -- date_de_transformation: |2008-02-28| -- bien_transformé: 1 -- susceptible_de_modifier_la_valeur: vrai }] }]
+  assertion transformation_avant_les_deux.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon transformation_avant_les_deux.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : faux
+       -- AssietteÀQualifier : vrai)
+    -- Absent : faux)
+  assertion (selon transformation_avant_les_deux.imposition_brute_au_taux_de_l_article sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon transformation_avant_les_deux.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de transformation_avant_les_deux.planchers_d_adjudication_signalés = 1
+  assertion existe p parmi transformation_avant_les_deux.planchers_d_adjudication_signalés tel que p.bien_concerné = 1 et p.montant = 115 000 €
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition transformation_après_les_deux.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transformation postérieure aux deux : plancher maintenu.
+  définition transformation_après_les_deux.appréciation_échange_de_biens_immeubles égal à vrai
+  définition transformation_après_les_deux.date_d_acte égal à |2008-03-01|
+  définition transformation_après_les_deux.date_de_transmission égal à |2008-03-01|
+  définition transformation_après_les_deux.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition transformation_après_les_deux.retour_ou_plus_value_évaluée égal à Absent
+  définition transformation_après_les_deux.imposition_du_retour_selon_683 égal à Absent
+  définition transformation_après_les_deux.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2009-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_de_tiers: faux -- transformations_justifiées: [DroitsÉchangeImmobilier684Transformation { -- date_de_transformation: |2009-01-02| -- bien_transformé: 1 -- susceptible_de_modifier_la_valeur: vrai }] }]
+  assertion transformation_après_les_deux.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon transformation_après_les_deux.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : faux
+       -- AssietteÀQualifier : vrai)
+    -- Absent : faux)
+  assertion (selon transformation_après_les_deux.imposition_brute_au_taux_de_l_article sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon transformation_après_les_deux.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de transformation_après_les_deux.planchers_d_adjudication_signalés = 1
+  assertion existe p parmi transformation_après_les_deux.planchers_d_adjudication_signalés tel que p.bien_concerné = 1 et p.montant = 115 000 €
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition transformation_avant_acte.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; adjudication antérieure et transformation entre elle et l'acte : plancher écarté.
+  définition transformation_avant_acte.appréciation_échange_de_biens_immeubles égal à vrai
+  définition transformation_avant_acte.date_d_acte égal à |2008-03-01|
+  définition transformation_avant_acte.date_de_transmission égal à |2008-03-01|
+  définition transformation_avant_acte.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition transformation_avant_acte.retour_ou_plus_value_évaluée égal à Absent
+  définition transformation_avant_acte.imposition_du_retour_selon_683 égal à Absent
+  définition transformation_avant_acte.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2007-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_de_tiers: faux -- transformations_justifiées: [DroitsÉchangeImmobilier684Transformation { -- date_de_transformation: |2007-06-01| -- bien_transformé: 1 -- susceptible_de_modifier_la_valeur: vrai }] }]
+  assertion transformation_avant_acte.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon transformation_avant_acte.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : m = 100 000 €
+       -- AssietteÀQualifier : faux)
+    -- Absent : faux)
+  assertion transformation_avant_acte.imposition_brute_au_taux_de_l_article = Présent contenu 5 000 €
+  assertion (selon transformation_avant_acte.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de transformation_avant_acte.planchers_d_adjudication_signalés = 0
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_bien_transformé.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transformation d'un autre bien : plancher maintenu.
+  définition autre_bien_transformé.appréciation_échange_de_biens_immeubles égal à vrai
+  définition autre_bien_transformé.date_d_acte égal à |2008-03-01|
+  définition autre_bien_transformé.date_de_transmission égal à |2008-03-01|
+  définition autre_bien_transformé.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition autre_bien_transformé.retour_ou_plus_value_évaluée égal à Absent
+  définition autre_bien_transformé.imposition_du_retour_selon_683 égal à Absent
+  définition autre_bien_transformé.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2009-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_de_tiers: faux -- transformations_justifiées: [DroitsÉchangeImmobilier684Transformation { -- date_de_transformation: |2008-06-01| -- bien_transformé: 2 -- susceptible_de_modifier_la_valeur: vrai }] }]
+  assertion autre_bien_transformé.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon autre_bien_transformé.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : faux
+       -- AssietteÀQualifier : vrai)
+    -- Absent : faux)
+  assertion (selon autre_bien_transformé.imposition_brute_au_taux_de_l_article sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon autre_bien_transformé.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de autre_bien_transformé.planchers_d_adjudication_signalés = 1
+  assertion existe p parmi autre_bien_transformé.planchers_d_adjudication_signalés tel que p.bien_concerné = 1 et p.montant = 115 000 €
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition transformation_sans_effet.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transformation non susceptible de modifier la valeur.
+  définition transformation_sans_effet.appréciation_échange_de_biens_immeubles égal à vrai
+  définition transformation_sans_effet.date_d_acte égal à |2008-03-01|
+  définition transformation_sans_effet.date_de_transmission égal à |2008-03-01|
+  définition transformation_sans_effet.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition transformation_sans_effet.retour_ou_plus_value_évaluée égal à Absent
+  définition transformation_sans_effet.imposition_du_retour_selon_683 égal à Absent
+  définition transformation_sans_effet.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2009-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_de_tiers: faux -- transformations_justifiées: [DroitsÉchangeImmobilier684Transformation { -- date_de_transformation: |2008-06-01| -- bien_transformé: 1 -- susceptible_de_modifier_la_valeur: faux }] }]
+  assertion transformation_sans_effet.assiette_ordinaire_avant_plancher = Présent contenu 100 000 €
+  assertion (selon transformation_sans_effet.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu a : (selon a sous forme
+       -- MontantFinal contenu m : faux
+       -- AssietteÀQualifier : vrai)
+    -- Absent : faux)
+  assertion (selon transformation_sans_effet.imposition_brute_au_taux_de_l_article sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon transformation_sans_effet.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de transformation_sans_effet.planchers_d_adjudication_signalés = 1
+  assertion existe p parmi transformation_sans_effet.planchers_d_adjudication_signalés tel que p.bien_concerné = 1 et p.montant = 115 000 €
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  définition pas_un_échange.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération qui n'est pas un échange d'immeubles.
+  définition pas_un_échange.appréciation_échange_de_biens_immeubles égal à faux
+  définition pas_un_échange.date_d_acte égal à |2008-03-01|
+  définition pas_un_échange.date_de_transmission égal à |2008-03-01|
+  définition pas_un_échange.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition pas_un_échange.retour_ou_plus_value_évaluée égal à Présent contenu 20 000 €
+  définition pas_un_échange.imposition_du_retour_selon_683 égal à Présent contenu 1 000 €
+  définition pas_un_échange.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2009-01-01| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_de_tiers: faux -- transformations_justifiées: [] }]
+  assertion (selon pas_un_échange.assiette_ordinaire_avant_plancher sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon pas_un_échange.assiette_au_taux_de_l_article sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon pas_un_échange.imposition_brute_au_taux_de_l_article sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon pas_un_échange.imposition_du_retour sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de pas_un_échange.planchers_d_adjudication_signalés = 0
+  # LEGIARTI000006305245, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte du 29 février 2008 : la borne de deux ans, ramenée au 28 février 2006, est incluse.
+  définition acte_du_29_février.date_d_application égal à |2006-01-01|
+  définition acte_du_29_février.appréciation_échange_de_biens_immeubles égal à vrai
+  définition acte_du_29_février.date_d_acte égal à |2008-02-29|
+  définition acte_du_29_février.date_de_transmission égal à |2008-02-29|
+  définition acte_du_29_février.valeur_à_date_de_transmission_par_part égal à DroitsÉchangeImmobilier684Parts { -- première: 100 000 € -- seconde: 100 000 € }
+  définition acte_du_29_février.retour_ou_plus_value_évaluée égal à Absent
+  définition acte_du_29_février.imposition_du_retour_selon_683 égal à Absent
+  définition acte_du_29_février.adjudications égal à [DroitsÉchangeImmobilier684Adjudication { -- bien_concerné: 1 -- date_d_adjudication: |2006-02-28| -- prix: 110 000 € -- charges_en_capital: 5 000 € -- type_d_adjudication: Judiciaire -- admission_de_tiers: faux -- transformations_justifiées: [] }]
+  assertion nombre de acte_du_29_février.planchers_d_adjudication_signalés = 1
+```

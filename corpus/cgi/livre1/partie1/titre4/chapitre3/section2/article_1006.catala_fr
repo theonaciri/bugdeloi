@@ -1,0 +1,133 @@
+#### Article 1006|LEGIARTI000006305723
+
+La taxe est fixée à 0,40 % pour les meubles et à 0,70 % pour les immeubles, de la valeur spécifiée à l'article 1005. Le paiement en est effectué, pour l'année écoulée, dans les trois premiers mois de l'année suivante, au service des impôts du siège social sur la remise d'une déclaration détaillée faisant connaître la consistance et la valeur des biens.
+
+Interface `LiquidationDroitAccroissement1006@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L’appelant apprécie si la taxe est celle de l’article 1005, fournit les valeurs brutes mobilières et immobilières, l’année taxée, le service des impôts du siège (un entier) et les mentions décrivant la consistance (un entier) et la valeur des biens. Les sorties donnent la taxe, la période de paiement (les trois premiers mois de l’année suivante) avec le service, et la déclaration détaillée. L’arrondi fiscal et le calendrier complémentaire ne sont pas traduits.
+
+```catala
+déclaration structure LiquidationDroitAccroissement1006Valeurs:
+  donnée mobilières contenu argent
+  donnée immobilières contenu argent
+
+déclaration structure LiquidationDroitAccroissement1006Mention:
+  donnée identifiant contenu entier
+  donnée consistance contenu entier
+  donnée valeur contenu argent
+
+déclaration structure LiquidationDroitAccroissement1006Fenêtre:
+  donnée début contenu date
+  donnée fin contenu date
+  donnée service contenu entier
+
+déclaration champ d'application LiquidationDroitAccroissement1006:
+  entrée date_d_application contenu date
+  entrée appréciation_taxe_selon_1005 contenu booléen
+  entrée valeurs_brutes_mobilières_et_immobilières_selon_1005 contenu LiquidationDroitAccroissement1006Valeurs
+  entrée année_taxée contenu entier
+  entrée service_des_impôts_du_siège contenu entier
+  entrée consistance_et_valeur_des_biens contenu liste de LiquidationDroitAccroissement1006Mention
+  résultat taxe_brute contenu optionnel de argent
+  résultat fenêtre_de_paiement contenu optionnel de LiquidationDroitAccroissement1006Fenêtre
+  résultat déclaration_détaillée contenu liste de LiquidationDroitAccroissement1006Mention
+
+champ d'application LiquidationDroitAccroissement1006:
+  # LEGIARTI000006305723, début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+  # Cohérence des entrées, CGI, article 1006 : valeurs non négatives.
+  assertion valeurs_brutes_mobilières_et_immobilières_selon_1005.mobilières >= 0 €
+    et valeurs_brutes_mobilières_et_immobilières_selon_1005.immobilières >= 0 €
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; chaque produit est arrondi au centime par Catala.
+  # CGI, article 1006 : 0,40 % pour les meubles et 0,70 % pour les immeubles.
+  définition taxe_brute égal à
+    si appréciation_taxe_selon_1005
+    alors Présent contenu
+      # CGI, article 1006 : 0,40 % pour les meubles.
+      (valeurs_brutes_mobilières_et_immobilières_selon_1005.mobilières * 0,40 %
+        # CGI, article 1006 : 0,70 % pour les immeubles.
+        + valeurs_brutes_mobilières_et_immobilières_selon_1005.immobilières * 0,70 %)
+    sinon Absent
+
+  # CGI, article 1006 : paiement pour l'année écoulée dans les trois premiers mois de l'année suivante.
+  définition fenêtre_de_paiement égal à
+    si appréciation_taxe_selon_1005
+    alors Présent contenu LiquidationDroitAccroissement1006Fenêtre {
+      # CGI, article 1006 : année suivante, à partir du 1er janvier.
+      -- début: (Date.depuis_année_mois_jour de (année_taxée + 1), 1, 1)
+      # CGI, article 1006 : fin du troisième mois, le 31 mars.
+      -- fin: (Date.depuis_année_mois_jour de (année_taxée + 1), 3, 31)
+      -- service: service_des_impôts_du_siège
+    }
+    sinon Absent
+
+  définition déclaration_détaillée égal à
+    si appréciation_taxe_selon_1005 alors consistance_et_valeur_des_biens sinon []
+
+#[test]
+déclaration champ d'application TestLiquidationDroitAccroissement1006:
+  taxe champ d'application LiquidationDroitAccroissement1006
+  centimes champ d'application LiquidationDroitAccroissement1006
+  sans_biens champ d'application LiquidationDroitAccroissement1006
+  autre_taxe champ d'application LiquidationDroitAccroissement1006
+
+champ d'application TestLiquidationDroitAccroissement1006:
+  # LEGIARTI000006305723, date de début de la version : le cas s'applique dès le premier jour.
+  définition taxe.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,40 % de 15 000 € + 0,70 % de 200 000 € = 60 € + 1 400 € = 1 460 €.
+  définition taxe.appréciation_taxe_selon_1005 égal à vrai
+  définition taxe.valeurs_brutes_mobilières_et_immobilières_selon_1005 égal à LiquidationDroitAccroissement1006Valeurs { -- mobilières: 15 000 € -- immobilières: 200 000 € }
+  définition taxe.année_taxée égal à 2006
+  définition taxe.service_des_impôts_du_siège égal à 7
+  définition taxe.consistance_et_valeur_des_biens égal à [LiquidationDroitAccroissement1006Mention { -- identifiant: 1 -- consistance: 11 -- valeur: 15 000 € }; LiquidationDroitAccroissement1006Mention { -- identifiant: 2 -- consistance: 22 -- valeur: 200 000 € }]
+  assertion taxe.taxe_brute = Présent contenu 1 460 €
+  assertion (selon taxe.fenêtre_de_paiement sous forme
+    -- Présent contenu f : f.début = |2007-01-01| et f.fin = |2007-03-31| et f.service = 7
+    -- Absent : faux)
+  assertion nombre de taxe.déclaration_détaillée = 2
+  assertion existe x parmi taxe.déclaration_détaillée tel que x.identifiant = 2 et x.consistance = 22 et x.valeur = 200 000 €
+  # LEGIARTI000006305723, date de début de la version : le cas s'applique dès le premier jour.
+  définition centimes.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,40 % de 1 001 € = 4,004 € (4 €) et 0,70 % de 1 001 € = 7,007 € (7,01 €).
+  définition centimes.appréciation_taxe_selon_1005 égal à vrai
+  définition centimes.valeurs_brutes_mobilières_et_immobilières_selon_1005 égal à LiquidationDroitAccroissement1006Valeurs { -- mobilières: 1 001 € -- immobilières: 1 001 € }
+  définition centimes.année_taxée égal à 2006
+  définition centimes.service_des_impôts_du_siège égal à 7
+  définition centimes.consistance_et_valeur_des_biens égal à [LiquidationDroitAccroissement1006Mention { -- identifiant: 1 -- consistance: 11 -- valeur: 15 000 € }; LiquidationDroitAccroissement1006Mention { -- identifiant: 2 -- consistance: 22 -- valeur: 200 000 € }]
+  assertion centimes.taxe_brute = Présent contenu 11,01 €
+  assertion (selon centimes.fenêtre_de_paiement sous forme
+    -- Présent contenu f : f.début = |2007-01-01| et f.fin = |2007-03-31| et f.service = 7
+    -- Absent : faux)
+  assertion nombre de centimes.déclaration_détaillée = 2
+  assertion existe x parmi centimes.déclaration_détaillée tel que x.identifiant = 2 et x.consistance = 22 et x.valeur = 200 000 €
+  # LEGIARTI000006305723, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_biens.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; valeurs nulles.
+  définition sans_biens.appréciation_taxe_selon_1005 égal à vrai
+  définition sans_biens.valeurs_brutes_mobilières_et_immobilières_selon_1005 égal à LiquidationDroitAccroissement1006Valeurs { -- mobilières: 0 € -- immobilières: 0 € }
+  définition sans_biens.année_taxée égal à 2006
+  définition sans_biens.service_des_impôts_du_siège égal à 7
+  définition sans_biens.consistance_et_valeur_des_biens égal à [LiquidationDroitAccroissement1006Mention { -- identifiant: 1 -- consistance: 11 -- valeur: 15 000 € }; LiquidationDroitAccroissement1006Mention { -- identifiant: 2 -- consistance: 22 -- valeur: 200 000 € }]
+  assertion sans_biens.taxe_brute = Présent contenu 0 €
+  assertion (selon sans_biens.fenêtre_de_paiement sous forme
+    -- Présent contenu f : f.début = |2007-01-01| et f.fin = |2007-03-31| et f.service = 7
+    -- Absent : faux)
+  assertion nombre de sans_biens.déclaration_détaillée = 2
+  assertion existe x parmi sans_biens.déclaration_détaillée tel que x.identifiant = 2 et x.consistance = 22 et x.valeur = 200 000 €
+  # LEGIARTI000006305723, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_taxe.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taxe hors de l'article 1005.
+  définition autre_taxe.appréciation_taxe_selon_1005 égal à faux
+  définition autre_taxe.valeurs_brutes_mobilières_et_immobilières_selon_1005 égal à LiquidationDroitAccroissement1006Valeurs { -- mobilières: 15 000 € -- immobilières: 200 000 € }
+  définition autre_taxe.année_taxée égal à 2006
+  définition autre_taxe.service_des_impôts_du_siège égal à 7
+  définition autre_taxe.consistance_et_valeur_des_biens égal à [LiquidationDroitAccroissement1006Mention { -- identifiant: 1 -- consistance: 11 -- valeur: 15 000 € }; LiquidationDroitAccroissement1006Mention { -- identifiant: 2 -- consistance: 22 -- valeur: 200 000 € }]
+  assertion (selon autre_taxe.taxe_brute sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon autre_taxe.fenêtre_de_paiement sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de autre_taxe.déclaration_détaillée = 0
+```

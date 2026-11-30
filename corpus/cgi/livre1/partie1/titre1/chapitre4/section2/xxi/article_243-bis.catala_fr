@@ -1,0 +1,144 @@
+#### Article 243 bis|LEGIARTI000006304154
+
+Les rapports présentés et les propositions de résolution soumises aux assemblées générales d'associés ou d'actionnaires en vue de l'affectation des résultats de chaque exercice, doivent mentionner le montant des dividendes qui ont été mis en distribution au titre des trois exercices précédents, le montant des revenus distribués au titre de ces mêmes exercices éligibles à l'abattement de 40 % mentionné au 2° du 3 de l'article 158 ainsi que celui des revenus distribués non éligibles à cet abattement, ventilés par catégorie d'actions ou de parts. Pour les revenus distribués qui ne résultent pas de décisions des assemblées mentionnées à l'alinéa précédent, la société distributrice communique à l'établissement payeur lors de la mise en paiement de la distribution la fraction correspondante éligible à l'abattement de 40 % mentionné au 2° du 3 de l'article 158 ainsi que celle non éligible à cet abattement, ventilées par catégorie d'actions ou de parts. Cette information est tenue à la disposition des actionnaires ou associés.
+
+Interface `VentilationDistributionsAssemblées@v1`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+L’appelant fournit les lignes de distribution (identifiant, exercice d’affectation, catégorie, dividendes, revenus éligibles et non éligibles à l’abattement de 40 % de l’article 158), les exercices dans l’ordre chronologique, le dernier étant celui dont les résultats sont affectés, et, le cas échéant, la mise en paiement d’une distribution. Les sorties donnent les lignes à mentionner dans les rapports et résolutions, la communication à l’établissement payeur pour une distribution hors décision d’assemblée et l’obligation de tenir cette information à disposition. L’éligibilité à l’abattement est appréciée en amont.
+
+```catala
+déclaration structure VentilationDistributionsAssembléesLigne:
+  donnée identifiant_de_distribution contenu entier
+  donnée exercice_d_affectation contenu entier
+  donnée catégorie contenu entier
+  donnée dividendes contenu argent
+  donnée revenus_éligibles contenu argent
+  donnée revenus_non_éligibles contenu argent
+
+déclaration structure VentilationDistributionsAssembléesPaiement:
+  donnée identifiant_de_distribution contenu entier
+  donnée date_de_mise_en_paiement contenu date
+  donnée hors_décision_d_assemblée contenu booléen
+
+déclaration structure VentilationDistributionsAssembléesCommunication:
+  donnée date_de_communication contenu date
+  donnée lignes contenu liste de VentilationDistributionsAssembléesLigne
+
+déclaration champ d'application VentilationDistributionsAssemblées:
+  entrée date_d_application contenu date
+  entrée distributions contenu liste de VentilationDistributionsAssembléesLigne
+  entrée ordre_des_exercices contenu liste de entier
+  entrée mise_en_paiement contenu optionnel de VentilationDistributionsAssembléesPaiement
+  interne exercices_antérieurs contenu liste de entier
+  résultat mentions_de_l_assemblée contenu liste de VentilationDistributionsAssembléesLigne
+  résultat communication_au_payeur contenu optionnel de VentilationDistributionsAssembléesCommunication
+  résultat information_à_tenir_disponible contenu booléen
+
+champ d'application VentilationDistributionsAssemblées:
+  # LEGIARTI000006304154, début de validité de la version.
+  assertion date_d_application >= |2007-01-01|
+  # Cohérence des entrées, CGI, article 243 bis : un exercice figure une seule fois dans l'ordre.
+  assertion pour tout a parmi ordre_des_exercices on a
+    (nombre de (liste de b parmi ordre_des_exercices tel que b = a))
+    # Cohérence des entrées, CGI, article 243 bis : sans doublon.
+    = 1
+
+  # Source de l'ordre : entrée de l'interface. CGI, article 243 bis, premier alinéa : exercices précédant
+  # celui dont les résultats sont affectés, du plus récent au plus ancien.
+  définition exercices_antérieurs égal à
+    Liste.inverse de (Liste.retire_dernier_élément de ordre_des_exercices)
+
+  # CGI, article 243 bis, premier alinéa : dividendes et revenus éligibles ou non à l'abattement au titre
+  # des trois exercices précédents, par catégorie d'actions ou de parts.
+  définition mentions_de_l_assemblée égal à
+    liste de ligne parmi distributions tel que
+      # CGI, article 243 bis : les « trois exercices précédents ».
+      existe rang parmi [1; 2; 3] tel que
+        (selon (Liste.nième_élément de exercices_antérieurs, rang) sous forme
+         -- Présent contenu exercice_précédent : exercice_précédent = ligne.exercice_d_affectation
+         -- Absent : faux)
+
+  # CGI, article 243 bis, second alinéa : pour une distribution hors décision d'assemblée, ventilation
+  # communiquée à l'établissement payeur lors de la mise en paiement.
+  définition communication_au_payeur égal à
+    selon mise_en_paiement sous forme
+    -- Présent contenu paiement :
+      si paiement.hors_décision_d_assemblée
+      alors Présent contenu VentilationDistributionsAssembléesCommunication {
+        -- date_de_communication: paiement.date_de_mise_en_paiement
+        -- lignes:
+          liste de ligne parmi distributions tel que
+            ligne.identifiant_de_distribution = paiement.identifiant_de_distribution
+      }
+      sinon Absent
+    -- Absent : Absent
+
+  # CGI, article 243 bis, second alinéa : information tenue à la disposition des actionnaires ou associés.
+  définition information_à_tenir_disponible égal à
+    selon communication_au_payeur sous forme
+    -- Présent contenu communication : vrai
+    -- Absent : faux
+
+#[test]
+déclaration champ d'application TestVentilationDistributionsAssemblées:
+  trois_exercices_précédents champ d'application VentilationDistributionsAssemblées
+  historique_court champ d'application VentilationDistributionsAssemblées
+  hors_assemblée champ d'application VentilationDistributionsAssemblées
+  décidée_en_assemblée champ d'application VentilationDistributionsAssemblées
+  interne lignes_d_essai contenu liste de VentilationDistributionsAssembléesLigne
+
+champ d'application TestVentilationDistributionsAssemblées:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une distribution par exercice de 2003 à 2007.
+  définition lignes_d_essai égal à [
+    VentilationDistributionsAssembléesLigne { -- identifiant_de_distribution: 1 -- exercice_d_affectation: 2003 -- catégorie: 1 -- dividendes: 100 € -- revenus_éligibles: 60 € -- revenus_non_éligibles: 40 € };
+    VentilationDistributionsAssembléesLigne { -- identifiant_de_distribution: 2 -- exercice_d_affectation: 2004 -- catégorie: 1 -- dividendes: 200 € -- revenus_éligibles: 150 € -- revenus_non_éligibles: 50 € };
+    VentilationDistributionsAssembléesLigne { -- identifiant_de_distribution: 3 -- exercice_d_affectation: 2005 -- catégorie: 1 -- dividendes: 300 € -- revenus_éligibles: 300 € -- revenus_non_éligibles: 0 € };
+    VentilationDistributionsAssembléesLigne { -- identifiant_de_distribution: 4 -- exercice_d_affectation: 2006 -- catégorie: 2 -- dividendes: 400 € -- revenus_éligibles: 100 € -- revenus_non_éligibles: 300 € };
+    VentilationDistributionsAssembléesLigne { -- identifiant_de_distribution: 5 -- exercice_d_affectation: 2007 -- catégorie: 1 -- dividendes: 500 € -- revenus_éligibles: 200 € -- revenus_non_éligibles: 300 € }
+  ]
+  # LEGIARTI000006304154, date de début de la version : le cas s'applique dès le premier jour.
+  définition trois_exercices_précédents.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; affectation de 2007 : lignes de 2004 à 2006, sans 2003 ni 2007.
+  définition trois_exercices_précédents.distributions égal à lignes_d_essai
+  définition trois_exercices_précédents.ordre_des_exercices égal à [2003; 2004; 2005; 2006; 2007]
+  définition trois_exercices_précédents.mise_en_paiement égal à Absent
+  assertion nombre de trois_exercices_précédents.mentions_de_l_assemblée = 3
+  assertion existe l parmi trois_exercices_précédents.mentions_de_l_assemblée tel que l.identifiant_de_distribution = 2
+  assertion existe l parmi trois_exercices_précédents.mentions_de_l_assemblée tel que l.identifiant_de_distribution = 3
+  assertion existe l parmi trois_exercices_précédents.mentions_de_l_assemblée tel que l.identifiant_de_distribution = 4
+  assertion (selon trois_exercices_précédents.communication_au_payeur sous forme
+    -- Présent contenu c : faux
+    -- Absent : vrai)
+  assertion non trois_exercices_précédents.information_à_tenir_disponible
+  # LEGIARTI000006304154, date de début de la version : le cas s'applique dès le premier jour.
+  définition historique_court.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un seul exercice précédent connu.
+  définition historique_court.distributions égal à lignes_d_essai
+  définition historique_court.ordre_des_exercices égal à [2006; 2007]
+  définition historique_court.mise_en_paiement égal à Absent
+  assertion nombre de historique_court.mentions_de_l_assemblée = 1
+  assertion existe l parmi historique_court.mentions_de_l_assemblée tel que l.identifiant_de_distribution = 4
+  # LEGIARTI000006304154, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_assemblée.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; distribution 5 hors décision d'assemblée : seule sa ventilation est communiquée.
+  définition hors_assemblée.distributions égal à lignes_d_essai
+  définition hors_assemblée.ordre_des_exercices égal à [2004; 2005; 2006; 2007]
+  définition hors_assemblée.mise_en_paiement égal à Présent contenu VentilationDistributionsAssembléesPaiement { -- identifiant_de_distribution: 5 -- date_de_mise_en_paiement: |2007-07-01| -- hors_décision_d_assemblée: vrai }
+  assertion (selon hors_assemblée.communication_au_payeur sous forme
+    -- Présent contenu c :
+      c.date_de_communication = |2007-07-01| et nombre de c.lignes = 1
+      et (existe l parmi c.lignes tel que
+            l.identifiant_de_distribution = 5 et l.revenus_éligibles = 200 € et l.revenus_non_éligibles = 300 €)
+    -- Absent : faux)
+  assertion hors_assemblée.information_à_tenir_disponible
+  # LEGIARTI000006304154, date de début de la version : le cas s'applique dès le premier jour.
+  définition décidée_en_assemblée.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; distribution décidée par l'assemblée : pas de communication séparée.
+  définition décidée_en_assemblée.distributions égal à lignes_d_essai
+  définition décidée_en_assemblée.ordre_des_exercices égal à [2004; 2005; 2006; 2007]
+  définition décidée_en_assemblée.mise_en_paiement égal à Présent contenu VentilationDistributionsAssembléesPaiement { -- identifiant_de_distribution: 5 -- date_de_mise_en_paiement: |2007-07-01| -- hors_décision_d_assemblée: faux }
+  assertion (selon décidée_en_assemblée.communication_au_payeur sous forme
+    -- Présent contenu c : faux
+    -- Absent : vrai)
+  assertion non décidée_en_assemblée.information_à_tenir_disponible
+```

@@ -1,0 +1,209 @@
+#### Article 853|LEGIARTI000006305538
+
+Les notaires, huissiers, greffiers et autorités administratives sont tenus, chaque fois qu'ils présentent des actes, jugements ou arrêts à la formalité de l'enregistrement, de déposer au service des impôts un bordereau récapitulatif de ces actes, jugements ou arrêts établi par eux, en double exemplaire, sur des formules imprimées qui leur sont fournies gratuitement par l'administration. A défaut, la formalité de l'enregistrement est refusée.
+
+Interface `BordereauRécapitulatifEnregistrement853@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L’appelant qualifie le présentateur et le document, indique si la présentation porte sur la formalité de l’enregistrement et décrit le bordereau déposé. Les sorties disent si le bordereau récapitulatif est requis et si la formalité est refusée faute d’un bordereau conforme. Les autres formalités ne sont pas traitées.
+
+```catala
+déclaration énumération BordereauRécapitulatifEnregistrement853Présentateur:
+  -- Notaire853
+  -- Huissier853
+  -- Greffier853
+  -- AutoritéAdministrative853
+  -- AutrePrésentateur853
+
+déclaration énumération BordereauRécapitulatifEnregistrement853Nature:
+  -- Acte853
+  -- Jugement853
+  -- Arrêt853
+  -- AutreDocument853
+
+déclaration structure BordereauRécapitulatifEnregistrement853Bordereau:
+  donnée établi_par_présentateur contenu booléen
+  donnée liste_récapitulative contenu booléen
+  donnée nombre_exemplaires contenu entier
+  donnée formulaire_administration contenu booléen
+  donnée dépôt_au_service contenu booléen
+
+déclaration champ d'application BordereauRécapitulatifEnregistrement853:
+  entrée date_d_application contenu date
+  entrée présentateur contenu BordereauRécapitulatifEnregistrement853Présentateur
+  entrée nature_présentation contenu BordereauRécapitulatifEnregistrement853Nature
+  entrée enregistrement_requis contenu booléen
+  entrée bordereau contenu optionnel de BordereauRécapitulatifEnregistrement853Bordereau
+  interne bordereau_conforme contenu booléen
+  résultat bordereau_requis contenu booléen
+  résultat refus_prévu_selon_853 contenu booléen
+
+champ d'application BordereauRécapitulatifEnregistrement853:
+  # LEGIARTI000006305538, début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+  # CGI, article 853, premier alinéa : notaires, huissiers, greffiers et autorités administratives présentant des
+  # actes, jugements ou arrêts à l'enregistrement.
+  définition bordereau_requis égal à
+    enregistrement_requis
+    et (selon présentateur sous forme
+        -- Notaire853 : vrai
+        -- Huissier853 : vrai
+        -- Greffier853 : vrai
+        -- AutoritéAdministrative853 : vrai
+        -- AutrePrésentateur853 : faux)
+    et (selon nature_présentation sous forme
+        -- Acte853 : vrai
+        -- Jugement853 : vrai
+        -- Arrêt853 : vrai
+        -- AutreDocument853 : faux)
+
+  # TODO juridique : plus de deux exemplaires satisfont « en double exemplaire ».
+  # CGI, article 853 : bordereau établi par le présentateur, en double exemplaire, sur les formules fournies.
+  définition bordereau_conforme égal à
+    selon bordereau sous forme
+    -- Présent contenu pièce :
+      pièce.établi_par_présentateur
+      et pièce.liste_récapitulative
+      # CGI, article 853 : double exemplaire.
+      et pièce.nombre_exemplaires >= 2
+      et pièce.formulaire_administration
+      et pièce.dépôt_au_service
+    -- Absent : faux
+
+  # CGI, article 853, second alinéa : à défaut, l'enregistrement est refusé.
+  définition refus_prévu_selon_853 égal à bordereau_requis et non bordereau_conforme
+
+#[test]
+déclaration champ d'application TestBordereauRécapitulatifEnregistrement853:
+  conforme champ d'application BordereauRécapitulatifEnregistrement853
+  huissier champ d'application BordereauRécapitulatifEnregistrement853
+  greffier champ d'application BordereauRécapitulatifEnregistrement853
+  autorité champ d'application BordereauRécapitulatifEnregistrement853
+  trois_exemplaires champ d'application BordereauRécapitulatifEnregistrement853
+  un_exemplaire champ d'application BordereauRécapitulatifEnregistrement853
+  non_établi champ d'application BordereauRécapitulatifEnregistrement853
+  sans_liste champ d'application BordereauRécapitulatifEnregistrement853
+  autre_formulaire champ d'application BordereauRécapitulatifEnregistrement853
+  non_déposé champ d'application BordereauRécapitulatifEnregistrement853
+  autre_présentateur champ d'application BordereauRécapitulatifEnregistrement853
+  autre_document champ d'application BordereauRécapitulatifEnregistrement853
+  sans_enregistrement champ d'application BordereauRécapitulatifEnregistrement853
+
+champ d'application TestBordereauRécapitulatifEnregistrement853:
+  # LEGIARTI000006305538, date de début de la version : le cas s'applique dès le premier jour.
+  définition conforme.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bordereau conforme d'un notaire.
+  définition conforme.présentateur égal à Notaire853
+  définition conforme.nature_présentation égal à Acte853
+  définition conforme.enregistrement_requis égal à vrai
+  définition conforme.bordereau égal à Présent contenu BordereauRécapitulatifEnregistrement853Bordereau { -- établi_par_présentateur: vrai -- liste_récapitulative: vrai -- nombre_exemplaires: 2 -- formulaire_administration: vrai -- dépôt_au_service: vrai }
+  assertion conforme.bordereau_requis
+  assertion non conforme.refus_prévu_selon_853
+  # LEGIARTI000006305538, date de début de la version : le cas s'applique dès le premier jour.
+  définition huissier.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; huissier présentant un jugement.
+  définition huissier.présentateur égal à Huissier853
+  définition huissier.nature_présentation égal à Jugement853
+  définition huissier.enregistrement_requis égal à vrai
+  définition huissier.bordereau égal à Présent contenu BordereauRécapitulatifEnregistrement853Bordereau { -- établi_par_présentateur: vrai -- liste_récapitulative: vrai -- nombre_exemplaires: 2 -- formulaire_administration: vrai -- dépôt_au_service: vrai }
+  assertion huissier.bordereau_requis
+  assertion non huissier.refus_prévu_selon_853
+  # LEGIARTI000006305538, date de début de la version : le cas s'applique dès le premier jour.
+  définition greffier.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; greffier présentant un arrêt sans bordereau.
+  définition greffier.présentateur égal à Greffier853
+  définition greffier.nature_présentation égal à Arrêt853
+  définition greffier.enregistrement_requis égal à vrai
+  définition greffier.bordereau égal à Absent
+  assertion greffier.bordereau_requis
+  assertion greffier.refus_prévu_selon_853
+  # LEGIARTI000006305538, date de début de la version : le cas s'applique dès le premier jour.
+  définition autorité.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autorité administrative sans bordereau.
+  définition autorité.présentateur égal à AutoritéAdministrative853
+  définition autorité.nature_présentation égal à Acte853
+  définition autorité.enregistrement_requis égal à vrai
+  définition autorité.bordereau égal à Absent
+  assertion autorité.bordereau_requis
+  assertion autorité.refus_prévu_selon_853
+  # LEGIARTI000006305538, date de début de la version : le cas s'applique dès le premier jour.
+  définition trois_exemplaires.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois exemplaires.
+  définition trois_exemplaires.présentateur égal à Notaire853
+  définition trois_exemplaires.nature_présentation égal à Acte853
+  définition trois_exemplaires.enregistrement_requis égal à vrai
+  définition trois_exemplaires.bordereau égal à Présent contenu BordereauRécapitulatifEnregistrement853Bordereau { -- établi_par_présentateur: vrai -- liste_récapitulative: vrai -- nombre_exemplaires: 3 -- formulaire_administration: vrai -- dépôt_au_service: vrai }
+  assertion trois_exemplaires.bordereau_requis
+  assertion non trois_exemplaires.refus_prévu_selon_853
+  # LEGIARTI000006305538, date de début de la version : le cas s'applique dès le premier jour.
+  définition un_exemplaire.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un seul exemplaire.
+  définition un_exemplaire.présentateur égal à Notaire853
+  définition un_exemplaire.nature_présentation égal à Acte853
+  définition un_exemplaire.enregistrement_requis égal à vrai
+  définition un_exemplaire.bordereau égal à Présent contenu BordereauRécapitulatifEnregistrement853Bordereau { -- établi_par_présentateur: vrai -- liste_récapitulative: vrai -- nombre_exemplaires: 1 -- formulaire_administration: vrai -- dépôt_au_service: vrai }
+  assertion un_exemplaire.bordereau_requis
+  assertion un_exemplaire.refus_prévu_selon_853
+  # LEGIARTI000006305538, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_établi.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bordereau non établi par le présentateur.
+  définition non_établi.présentateur égal à Notaire853
+  définition non_établi.nature_présentation égal à Acte853
+  définition non_établi.enregistrement_requis égal à vrai
+  définition non_établi.bordereau égal à Présent contenu BordereauRécapitulatifEnregistrement853Bordereau { -- établi_par_présentateur: faux -- liste_récapitulative: vrai -- nombre_exemplaires: 2 -- formulaire_administration: vrai -- dépôt_au_service: vrai }
+  assertion non_établi.bordereau_requis
+  assertion non_établi.refus_prévu_selon_853
+  # LEGIARTI000006305538, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_liste.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans liste récapitulative.
+  définition sans_liste.présentateur égal à Notaire853
+  définition sans_liste.nature_présentation égal à Acte853
+  définition sans_liste.enregistrement_requis égal à vrai
+  définition sans_liste.bordereau égal à Présent contenu BordereauRécapitulatifEnregistrement853Bordereau { -- établi_par_présentateur: vrai -- liste_récapitulative: faux -- nombre_exemplaires: 2 -- formulaire_administration: vrai -- dépôt_au_service: vrai }
+  assertion sans_liste.bordereau_requis
+  assertion sans_liste.refus_prévu_selon_853
+  # LEGIARTI000006305538, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_formulaire.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formulaire non fourni par l'administration.
+  définition autre_formulaire.présentateur égal à Notaire853
+  définition autre_formulaire.nature_présentation égal à Acte853
+  définition autre_formulaire.enregistrement_requis égal à vrai
+  définition autre_formulaire.bordereau égal à Présent contenu BordereauRécapitulatifEnregistrement853Bordereau { -- établi_par_présentateur: vrai -- liste_récapitulative: vrai -- nombre_exemplaires: 2 -- formulaire_administration: faux -- dépôt_au_service: vrai }
+  assertion autre_formulaire.bordereau_requis
+  assertion autre_formulaire.refus_prévu_selon_853
+  # LEGIARTI000006305538, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_déposé.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non déposé au service.
+  définition non_déposé.présentateur égal à Notaire853
+  définition non_déposé.nature_présentation égal à Acte853
+  définition non_déposé.enregistrement_requis égal à vrai
+  définition non_déposé.bordereau égal à Présent contenu BordereauRécapitulatifEnregistrement853Bordereau { -- établi_par_présentateur: vrai -- liste_récapitulative: vrai -- nombre_exemplaires: 2 -- formulaire_administration: vrai -- dépôt_au_service: faux }
+  assertion non_déposé.bordereau_requis
+  assertion non_déposé.refus_prévu_selon_853
+  # LEGIARTI000006305538, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_présentateur.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre présentateur.
+  définition autre_présentateur.présentateur égal à AutrePrésentateur853
+  définition autre_présentateur.nature_présentation égal à Acte853
+  définition autre_présentateur.enregistrement_requis égal à vrai
+  définition autre_présentateur.bordereau égal à Absent
+  assertion non autre_présentateur.bordereau_requis
+  assertion non autre_présentateur.refus_prévu_selon_853
+  # LEGIARTI000006305538, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_document.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre document.
+  définition autre_document.présentateur égal à Notaire853
+  définition autre_document.nature_présentation égal à AutreDocument853
+  définition autre_document.enregistrement_requis égal à vrai
+  définition autre_document.bordereau égal à Absent
+  assertion non autre_document.bordereau_requis
+  assertion non autre_document.refus_prévu_selon_853
+  # LEGIARTI000006305538, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_enregistrement.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de présentation à l'enregistrement.
+  définition sans_enregistrement.présentateur égal à Notaire853
+  définition sans_enregistrement.nature_présentation égal à Acte853
+  définition sans_enregistrement.enregistrement_requis égal à faux
+  définition sans_enregistrement.bordereau égal à Absent
+  assertion non sans_enregistrement.bordereau_requis
+  assertion non sans_enregistrement.refus_prévu_selon_853
+```

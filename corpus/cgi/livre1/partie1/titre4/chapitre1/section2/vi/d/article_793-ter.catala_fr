@@ -1,0 +1,144 @@
+#### Article 793 ter|LEGIARTI000006305472
+
+L'exonération prévue aux 4°, 5° et 6° du 2 de l'article 793 est plafonnée à 46 000 € par part reçue par chacun des donataires, héritiers ou légataires. Pour l'appréciation de cette limite de 46 000 €, il est tenu compte de l'ensemble des transmissions à titre gratuit consenties par la même personne.
+
+Interface `PlafondExonérationTransmissions793Ter@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant fournit, sans omission, les transmissions consenties, avec le disposant, le bénéficiaire, leur caractère gratuit, la valeur comprise dans le périmètre et l’appréciation de l’exonération des 4°, 5° et 6° du 2 de l’article 793. Les sorties donnent le plafond par part, l’excédent additionné de tous les couples disposant et bénéficiaire, et les transmissions des couples qui le dépassent. La répartition du plafond entre transmissions et les conditions de l’article 793 ne sont pas traduites.
+
+```catala
+déclaration structure PlafondExonérationTransmissions793TerTransmission:
+  donnée identifiant contenu entier
+  donnée disposant contenu entier
+  donnée bénéficiaire contenu entier
+  donnée à_titre_gratuit contenu booléen
+  donnée valeur_dans_le_périmètre contenu argent
+  donnée appréciation_exonération_selon_793_2_4_5_ou_6 contenu booléen
+
+déclaration champ d'application PlafondExonérationTransmissions793Ter:
+  entrée date_d_application contenu date
+  entrée transmissions contenu liste de PlafondExonérationTransmissions793TerTransmission
+  interne retenues contenu liste de PlafondExonérationTransmissions793TerTransmission
+  interne total_du_groupe contenu argent
+    dépend de transmission contenu PlafondExonérationTransmissions793TerTransmission
+  résultat plafond_par_groupe_disposant_bénéficiaire contenu argent
+  résultat excédent_agrégé_au_delà_du_plafond contenu argent
+  résultat parts_en_cause contenu liste de entier
+
+champ d'application PlafondExonérationTransmissions793Ter:
+  # LEGIARTI000006305472, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+  # Cohérence des entrées, CGI, article 793 ter : identifiants uniques.
+  assertion pour tout a parmi transmissions on a
+    (nombre de (liste de b parmi transmissions tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 793 ter : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 793 ter : une valeur n'est pas négative.
+  assertion pour tout t parmi transmissions on a t.valeur_dans_le_périmètre >= 0 €
+
+  définition retenues égal à
+    liste de t parmi transmissions tel que
+      t.à_titre_gratuit et t.appréciation_exonération_selon_793_2_4_5_ou_6
+
+  # CGI, article 793 ter : ensemble des transmissions gratuites de la même personne au même bénéficiaire.
+  définition total_du_groupe de transmission égal à
+    Argent.somme de (transforme chaque autre parmi
+      (liste de candidate parmi retenues tel que
+        candidate.disposant = transmission.disposant et candidate.bénéficiaire = transmission.bénéficiaire)
+      en autre.valeur_dans_le_périmètre)
+
+  # CGI, article 793 ter : plafond de 46 000 € par part.
+  définition plafond_par_groupe_disposant_bénéficiaire égal à 46 000 €
+
+  # CGI, article 793 ter : excédent au-delà du plafond, compté une fois par disposant et bénéficiaire.
+  définition excédent_agrégé_au_delà_du_plafond égal à
+    soit représentants égal à
+      combine tout t parmi retenues dans cumul initialement []
+      avec
+        (si existe autre parmi cumul tel que
+              autre.disposant = t.disposant et autre.bénéficiaire = t.bénéficiaire
+         alors cumul sinon cumul ++ [t])
+    dans
+    Argent.somme de
+      (transforme chaque représentant parmi représentants en
+        Argent.positif de ((total_du_groupe de représentant) - plafond_par_groupe_disposant_bénéficiaire))
+
+  définition parts_en_cause égal à
+    transforme chaque retenue parmi
+      (liste de t parmi retenues tel que (total_du_groupe de t) > plafond_par_groupe_disposant_bénéficiaire)
+    en retenue.identifiant
+
+#[test]
+déclaration champ d'application TestPlafondExonérationTransmissions793Ter:
+  au_plafond champ d'application PlafondExonérationTransmissions793Ter
+  un_centime champ d'application PlafondExonérationTransmissions793Ter
+  cumul champ d'application PlafondExonérationTransmissions793Ter
+  deux_bénéficiaires champ d'application PlafondExonérationTransmissions793Ter
+  deux_disposants champ d'application PlafondExonérationTransmissions793Ter
+  deux_groupes champ d'application PlafondExonérationTransmissions793Ter
+  hors_périmètre champ d'application PlafondExonérationTransmissions793Ter
+  aucune champ d'application PlafondExonérationTransmissions793Ter
+
+champ d'application TestPlafondExonérationTransmissions793Ter:
+  # LEGIARTI000006305472, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_plafond.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 46 000 € : aucun excédent.
+  définition au_plafond.transmissions égal à [PlafondExonérationTransmissions793TerTransmission { -- identifiant: 1 -- disposant: 1 -- bénéficiaire: 10 -- à_titre_gratuit: vrai -- valeur_dans_le_périmètre: 46 000 € -- appréciation_exonération_selon_793_2_4_5_ou_6: vrai }]
+  assertion au_plafond.plafond_par_groupe_disposant_bénéficiaire = 46 000 €
+  assertion au_plafond.excédent_agrégé_au_delà_du_plafond = 0 €
+  assertion nombre de au_plafond.parts_en_cause = 0
+  # LEGIARTI000006305472, date de début de la version : le cas s'applique dès le premier jour.
+  définition un_centime.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime au-delà.
+  définition un_centime.transmissions égal à [PlafondExonérationTransmissions793TerTransmission { -- identifiant: 1 -- disposant: 1 -- bénéficiaire: 10 -- à_titre_gratuit: vrai -- valeur_dans_le_périmètre: 46 000,01 € -- appréciation_exonération_selon_793_2_4_5_ou_6: vrai }]
+  assertion un_centime.plafond_par_groupe_disposant_bénéficiaire = 46 000 €
+  assertion un_centime.excédent_agrégé_au_delà_du_plafond = 0,01 €
+  assertion nombre de un_centime.parts_en_cause = 1
+  assertion existe i parmi un_centime.parts_en_cause tel que i = 1
+  # LEGIARTI000006305472, date de début de la version : le cas s'applique dès le premier jour.
+  définition cumul.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux transmissions de la même personne au même bénéficiaire : 60 000 €, excédent de 14 000 €.
+  définition cumul.transmissions égal à [PlafondExonérationTransmissions793TerTransmission { -- identifiant: 1 -- disposant: 1 -- bénéficiaire: 10 -- à_titre_gratuit: vrai -- valeur_dans_le_périmètre: 30 000 € -- appréciation_exonération_selon_793_2_4_5_ou_6: vrai }; PlafondExonérationTransmissions793TerTransmission { -- identifiant: 2 -- disposant: 1 -- bénéficiaire: 10 -- à_titre_gratuit: vrai -- valeur_dans_le_périmètre: 30 000 € -- appréciation_exonération_selon_793_2_4_5_ou_6: vrai }]
+  assertion cumul.plafond_par_groupe_disposant_bénéficiaire = 46 000 €
+  assertion cumul.excédent_agrégé_au_delà_du_plafond = 14 000 €
+  assertion nombre de cumul.parts_en_cause = 2
+  assertion existe i parmi cumul.parts_en_cause tel que i = 1
+  assertion existe i parmi cumul.parts_en_cause tel que i = 2
+  # LEGIARTI000006305472, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_bénéficiaires.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un plafond par bénéficiaire.
+  définition deux_bénéficiaires.transmissions égal à [PlafondExonérationTransmissions793TerTransmission { -- identifiant: 1 -- disposant: 1 -- bénéficiaire: 10 -- à_titre_gratuit: vrai -- valeur_dans_le_périmètre: 30 000 € -- appréciation_exonération_selon_793_2_4_5_ou_6: vrai }; PlafondExonérationTransmissions793TerTransmission { -- identifiant: 2 -- disposant: 1 -- bénéficiaire: 11 -- à_titre_gratuit: vrai -- valeur_dans_le_périmètre: 30 000 € -- appréciation_exonération_selon_793_2_4_5_ou_6: vrai }]
+  assertion deux_bénéficiaires.plafond_par_groupe_disposant_bénéficiaire = 46 000 €
+  assertion deux_bénéficiaires.excédent_agrégé_au_delà_du_plafond = 0 €
+  assertion nombre de deux_bénéficiaires.parts_en_cause = 0
+  # LEGIARTI000006305472, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_disposants.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un plafond par disposant.
+  définition deux_disposants.transmissions égal à [PlafondExonérationTransmissions793TerTransmission { -- identifiant: 1 -- disposant: 1 -- bénéficiaire: 10 -- à_titre_gratuit: vrai -- valeur_dans_le_périmètre: 30 000 € -- appréciation_exonération_selon_793_2_4_5_ou_6: vrai }; PlafondExonérationTransmissions793TerTransmission { -- identifiant: 2 -- disposant: 2 -- bénéficiaire: 10 -- à_titre_gratuit: vrai -- valeur_dans_le_périmètre: 30 000 € -- appréciation_exonération_selon_793_2_4_5_ou_6: vrai }]
+  assertion deux_disposants.plafond_par_groupe_disposant_bénéficiaire = 46 000 €
+  assertion deux_disposants.excédent_agrégé_au_delà_du_plafond = 0 €
+  assertion nombre de deux_disposants.parts_en_cause = 0
+  # LEGIARTI000006305472, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_groupes.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; excédents de deux groupes additionnés : 4 000 € + 1 000 €.
+  définition deux_groupes.transmissions égal à [PlafondExonérationTransmissions793TerTransmission { -- identifiant: 1 -- disposant: 1 -- bénéficiaire: 10 -- à_titre_gratuit: vrai -- valeur_dans_le_périmètre: 50 000 € -- appréciation_exonération_selon_793_2_4_5_ou_6: vrai }; PlafondExonérationTransmissions793TerTransmission { -- identifiant: 2 -- disposant: 1 -- bénéficiaire: 11 -- à_titre_gratuit: vrai -- valeur_dans_le_périmètre: 47 000 € -- appréciation_exonération_selon_793_2_4_5_ou_6: vrai }]
+  assertion deux_groupes.plafond_par_groupe_disposant_bénéficiaire = 46 000 €
+  assertion deux_groupes.excédent_agrégé_au_delà_du_plafond = 5 000 €
+  assertion nombre de deux_groupes.parts_en_cause = 2
+  assertion existe i parmi deux_groupes.parts_en_cause tel que i = 1
+  assertion existe i parmi deux_groupes.parts_en_cause tel que i = 2
+  # LEGIARTI000006305472, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_périmètre.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission onéreuse ou non exonérée : ignorées.
+  définition hors_périmètre.transmissions égal à [PlafondExonérationTransmissions793TerTransmission { -- identifiant: 1 -- disposant: 1 -- bénéficiaire: 10 -- à_titre_gratuit: vrai -- valeur_dans_le_périmètre: 40 000 € -- appréciation_exonération_selon_793_2_4_5_ou_6: vrai }; PlafondExonérationTransmissions793TerTransmission { -- identifiant: 2 -- disposant: 1 -- bénéficiaire: 10 -- à_titre_gratuit: faux -- valeur_dans_le_périmètre: 30 000 € -- appréciation_exonération_selon_793_2_4_5_ou_6: vrai }; PlafondExonérationTransmissions793TerTransmission { -- identifiant: 3 -- disposant: 1 -- bénéficiaire: 10 -- à_titre_gratuit: vrai -- valeur_dans_le_périmètre: 30 000 € -- appréciation_exonération_selon_793_2_4_5_ou_6: faux }]
+  assertion hors_périmètre.plafond_par_groupe_disposant_bénéficiaire = 46 000 €
+  assertion hors_périmètre.excédent_agrégé_au_delà_du_plafond = 0 €
+  assertion nombre de hors_périmètre.parts_en_cause = 0
+  # LEGIARTI000006305472, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucune.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune transmission.
+  définition aucune.transmissions égal à []
+  assertion aucune.plafond_par_groupe_disposant_bénéficiaire = 46 000 €
+  assertion aucune.excédent_agrégé_au_delà_du_plafond = 0 €
+  assertion nombre de aucune.parts_en_cause = 0
+```

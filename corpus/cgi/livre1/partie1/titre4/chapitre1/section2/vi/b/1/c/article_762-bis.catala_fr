@@ -1,0 +1,88 @@
+#### Article 762 bis|LEGIARTI000006305379
+
+Pour la liquidation des droits de mutation à titre gratuit, la valeur des droits d'habitation et d'usage est de 60 % de la valeur de l'usufruit déterminée conformément au I de l'article 669.
+
+Interface `ValeurUsageHabitation762Bis@v1`. Version applicable à compter du 2003-12-31, sans date de fin connue.
+
+L’appelant indique s’il s’agit d’une liquidation de droits de mutation à titre gratuit, qualifie le droit évalué et fournit la valeur de l’usufruit déterminée selon le I de l’article 669. La sortie donne la valeur du droit d’habitation ou d’usage ; elle est absente hors du champ. Le calcul de l’usufruit et la liquidation ne sont pas traduits.
+
+```catala
+déclaration énumération ValeurUsageHabitation762BisDroit:
+  -- DroitDHabitation
+  -- DroitDUsage
+  -- AutreDroit762Bis
+
+déclaration champ d'application ValeurUsageHabitation762Bis:
+  entrée date_d_application contenu date
+  entrée liquidation_de_droits_de_mutation_à_titre_gratuit contenu booléen
+  entrée droit_évalué contenu ValeurUsageHabitation762BisDroit
+  entrée valeur_de_l_usufruit_selon_669_i contenu argent
+  résultat valeur_retenue_selon_762_bis contenu optionnel de argent
+
+champ d'application ValeurUsageHabitation762Bis:
+  # LEGIARTI000006305379, début de validité de la version.
+  assertion date_d_application >= |2003-12-31|
+  # Cohérence des entrées, CGI, article 762 bis : une valeur n'est pas négative.
+  assertion valeur_de_l_usufruit_selon_669_i >= 0 €
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime.
+  # CGI, article 762 bis : droits d'habitation et d'usage évalués à 60 % de la valeur de l'usufruit.
+  définition valeur_retenue_selon_762_bis égal à
+    si liquidation_de_droits_de_mutation_à_titre_gratuit
+      et (selon droit_évalué sous forme
+          -- DroitDHabitation : vrai
+          -- DroitDUsage : vrai
+          -- AutreDroit762Bis : faux)
+    # CGI, article 762 bis : 60 %.
+    alors Présent contenu (valeur_de_l_usufruit_selon_669_i * 60 %)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestValeurUsageHabitation762Bis:
+  habitation champ d'application ValeurUsageHabitation762Bis
+  usage champ d'application ValeurUsageHabitation762Bis
+  centimes champ d'application ValeurUsageHabitation762Bis
+  autre_droit champ d'application ValeurUsageHabitation762Bis
+  autre_liquidation champ d'application ValeurUsageHabitation762Bis
+
+champ d'application TestValeurUsageHabitation762Bis:
+  # LEGIARTI000006305379, date de début de la version : le cas s'applique dès le premier jour.
+  définition habitation.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 60 % de 100 000 € = 60 000 €.
+  définition habitation.liquidation_de_droits_de_mutation_à_titre_gratuit égal à vrai
+  définition habitation.droit_évalué égal à DroitDHabitation
+  définition habitation.valeur_de_l_usufruit_selon_669_i égal à 100 000 €
+  assertion habitation.valeur_retenue_selon_762_bis = Présent contenu 60 000 €
+  # LEGIARTI000006305379, date de début de la version : le cas s'applique dès le premier jour.
+  définition usage.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droit d'usage.
+  définition usage.liquidation_de_droits_de_mutation_à_titre_gratuit égal à vrai
+  définition usage.droit_évalué égal à DroitDUsage
+  définition usage.valeur_de_l_usufruit_selon_669_i égal à 50 000 €
+  assertion usage.valeur_retenue_selon_762_bis = Présent contenu 30 000 €
+  # LEGIARTI000006305379, date de début de la version : le cas s'applique dès le premier jour.
+  définition centimes.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 60 % de 1 000,01 € = 600,006 €, arrondi à 600,01 €.
+  définition centimes.liquidation_de_droits_de_mutation_à_titre_gratuit égal à vrai
+  définition centimes.droit_évalué égal à DroitDUsage
+  définition centimes.valeur_de_l_usufruit_selon_669_i égal à 1 000,01 €
+  assertion centimes.valeur_retenue_selon_762_bis = Présent contenu 600,01 €
+  # LEGIARTI000006305379, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_droit.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre droit.
+  définition autre_droit.liquidation_de_droits_de_mutation_à_titre_gratuit égal à vrai
+  définition autre_droit.droit_évalué égal à AutreDroit762Bis
+  définition autre_droit.valeur_de_l_usufruit_selon_669_i égal à 100 000 €
+  assertion (selon autre_droit.valeur_retenue_selon_762_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305379, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_liquidation.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre liquidation.
+  définition autre_liquidation.liquidation_de_droits_de_mutation_à_titre_gratuit égal à faux
+  définition autre_liquidation.droit_évalué égal à DroitDHabitation
+  définition autre_liquidation.valeur_de_l_usufruit_selon_669_i égal à 100 000 €
+  assertion (selon autre_liquidation.valeur_retenue_selon_762_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

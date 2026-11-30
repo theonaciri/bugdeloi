@@ -1,0 +1,99 @@
+#### Article 243 ter|LEGIARTI000006304156
+
+Les personnes soumises aux obligations prévues à l'article 242 ter, qui paient des revenus de capitaux mobiliers mentionnés au 3 de l'article 158 à des personnes soumises aux mêmes obligations ainsi qu'à des organismes ou sociétés mentionnés au 4° du 3 de ce même article, identifient lors de leur paiement la part de ces revenus éligibles à l'abattement de 40 % mentionné au 2° du 3 de l'article 158 précité. Les justificatifs de cette identification sont tenus à la disposition de l'administration fiscale.
+
+Interface `VentilationPaiementsCapitauxMobiliers@v1`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+L’appelant apprécie si le payeur est soumis aux obligations de l’article 242 ter, si le destinataire est visé et si le revenu est un revenu de capitaux mobiliers du 3 de l’article 158, puis fournit la part éligible à l’abattement et la date du paiement. Les sorties donnent l’identification à faire et l’obligation de tenir les justificatifs à la disposition de l’administration. L’entrée `part_éligible_selon_158_3_2` correspond au « 2° » du texte, le signe « ° » n’étant pas admis dans un identifiant Catala.
+
+```catala
+déclaration structure VentilationPaiementsCapitauxMobiliersIdentification:
+  donnée date_de_l_identification contenu date
+  donnée montant contenu argent
+
+déclaration champ d'application VentilationPaiementsCapitauxMobiliers:
+  entrée date_d_application contenu date
+  entrée appréciation_payeur_242_ter contenu booléen
+  entrée appréciation_destinataire_visé contenu booléen
+  entrée appréciation_revenu_158_3 contenu booléen
+  entrée part_éligible_selon_158_3_2 contenu argent
+  entrée date_de_paiement contenu date
+  résultat identification_requise contenu optionnel de VentilationPaiementsCapitauxMobiliersIdentification
+  résultat justificatifs_à_tenir_disponibles contenu booléen
+
+champ d'application VentilationPaiementsCapitauxMobiliers:
+  # LEGIARTI000006304156, début de validité de la version.
+  assertion date_d_application >= |2007-01-01|
+  # Cohérence des entrées, CGI, article 243 ter : une part éligible n'est pas négative.
+  assertion part_éligible_selon_158_3_2 >= 0 €
+  # CGI, article 243 ter, première phrase : ces payeurs identifient lors du paiement la part des revenus
+  # éligible à l'abattement.
+  définition identification_requise égal à
+    si appréciation_payeur_242_ter et appréciation_destinataire_visé et appréciation_revenu_158_3
+    alors Présent contenu VentilationPaiementsCapitauxMobiliersIdentification {
+      -- date_de_l_identification: date_de_paiement
+      -- montant: part_éligible_selon_158_3_2
+    }
+    sinon Absent
+
+  # CGI, article 243 ter, seconde phrase : les justificatifs de l'identification sont tenus à disposition.
+  définition justificatifs_à_tenir_disponibles égal à
+    selon identification_requise sous forme
+    -- Présent contenu identification : vrai
+    -- Absent : faux
+
+#[test]
+déclaration champ d'application TestVentilationPaiementsCapitauxMobiliers:
+  paiement_visé champ d'application VentilationPaiementsCapitauxMobiliers
+  autre_payeur champ d'application VentilationPaiementsCapitauxMobiliers
+  autre_destinataire champ d'application VentilationPaiementsCapitauxMobiliers
+  autre_revenu champ d'application VentilationPaiementsCapitauxMobiliers
+
+champ d'application TestVentilationPaiementsCapitauxMobiliers:
+  # LEGIARTI000006304156, date de début de la version : le cas s'applique dès le premier jour.
+  définition paiement_visé.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 200 € éligibles identifiés lors du paiement du 15 mai 2007.
+  définition paiement_visé.appréciation_payeur_242_ter égal à vrai
+  définition paiement_visé.appréciation_destinataire_visé égal à vrai
+  définition paiement_visé.appréciation_revenu_158_3 égal à vrai
+  définition paiement_visé.part_éligible_selon_158_3_2 égal à 1 200 €
+  définition paiement_visé.date_de_paiement égal à |2007-05-15|
+  assertion paiement_visé.identification_requise = Présent contenu VentilationPaiementsCapitauxMobiliersIdentification { -- date_de_l_identification: |2007-05-15| -- montant: 1 200 € }
+  assertion paiement_visé.justificatifs_à_tenir_disponibles
+  # LEGIARTI000006304156, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_payeur.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; payeur hors de l'article 242 ter.
+  définition autre_payeur.appréciation_payeur_242_ter égal à faux
+  définition autre_payeur.appréciation_destinataire_visé égal à vrai
+  définition autre_payeur.appréciation_revenu_158_3 égal à vrai
+  définition autre_payeur.part_éligible_selon_158_3_2 égal à 1 200 €
+  définition autre_payeur.date_de_paiement égal à |2007-05-15|
+  assertion (selon autre_payeur.identification_requise sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion non autre_payeur.justificatifs_à_tenir_disponibles
+  # LEGIARTI000006304156, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_destinataire.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; destinataire non visé.
+  définition autre_destinataire.appréciation_payeur_242_ter égal à vrai
+  définition autre_destinataire.appréciation_destinataire_visé égal à faux
+  définition autre_destinataire.appréciation_revenu_158_3 égal à vrai
+  définition autre_destinataire.part_éligible_selon_158_3_2 égal à 1 200 €
+  définition autre_destinataire.date_de_paiement égal à |2007-05-15|
+  assertion (selon autre_destinataire.identification_requise sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion non autre_destinataire.justificatifs_à_tenir_disponibles
+  # LEGIARTI000006304156, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_revenu.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu hors du 3 de l'article 158.
+  définition autre_revenu.appréciation_payeur_242_ter égal à vrai
+  définition autre_revenu.appréciation_destinataire_visé égal à vrai
+  définition autre_revenu.appréciation_revenu_158_3 égal à faux
+  définition autre_revenu.part_éligible_selon_158_3_2 égal à 1 200 €
+  définition autre_revenu.date_de_paiement égal à |2007-05-15|
+  assertion (selon autre_revenu.identification_requise sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion non autre_revenu.justificatifs_à_tenir_disponibles
+```

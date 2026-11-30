@@ -1,0 +1,181 @@
+#### Article 784 C|LEGIARTI000006305431
+
+Dans le cas de libéralités graduelles ou résiduelles telles que visées aux articles 1048 à 1061 du code civil, lors de la transmission, le légataire ou le donataire institué en premier est redevable des droits de mutation à titre gratuit sur l'actif transmis dans les conditions de droit commun. Le légataire ou donataire institué en second n'est redevable d'aucun droit. Au décès du premier légataire ou donataire, l'actif transmis est taxé d'après le degré de parenté existant entre le testateur ou le donateur et le second légataire ou donataire. Le régime fiscal applicable et la valeur imposable des biens transmis au second légataire ou donataire sont déterminés en se plaçant à la date du décès du premier gratifié. Les droits acquittés par le premier légataire ou donataire sont imputés sur les droits dus sur les mêmes biens par le second légataire ou donataire.
+
+Interface `LibéralitésGraduellesRésiduelles784C@v1`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+L’appelant apprécie s’il s’agit d’une libéralité graduelle ou résiduelle, indique la phase, désigne les deux gratifiés, fournit la date du décès du premier, la catégorie de parenté entre le disposant et le second (un entier) et, bien par bien, les droits acquittés par le premier et dus par le second (absents si le bien ne lui est pas transmis). Les sorties donnent le redevable et la parenté de taxation, la date de référence des valeurs et du régime, et les droits à imputer, dans la limite des droits dus sur le même bien. Le chiffrage des droits, la ventilation et un surplus ne sont pas traduits.
+
+```catala
+déclaration énumération LibéralitésGraduellesRésiduelles784CPhase:
+  -- TransmissionAuPremier
+  -- DécèsDuPremier
+
+déclaration structure LibéralitésGraduellesRésiduelles784CLigne:
+  donnée identifiant_du_bien contenu entier
+  donnée droits_acquittés_par_le_premier contenu argent
+  donnée droits_dus_par_le_second contenu optionnel de argent
+
+déclaration structure LibéralitésGraduellesRésiduelles784CRégime:
+  donnée redevable contenu entier
+  donnée second_sans_droit_à_ce_stade contenu booléen
+  donnée parenté_de_taxation contenu optionnel de entier
+
+déclaration structure LibéralitésGraduellesRésiduelles784CImputation:
+  donnée identifiant_du_bien contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application LibéralitésGraduellesRésiduelles784C:
+  entrée date_d_application contenu date
+  entrée appréciation_libéralité_graduelle_ou_résiduelle contenu booléen
+  entrée phase contenu LibéralitésGraduellesRésiduelles784CPhase
+  entrée premier_gratifié contenu entier
+  entrée second_gratifié contenu entier
+  entrée date_du_décès_du_premier contenu optionnel de date
+  entrée lien_de_parenté_disposant_second contenu entier
+  entrée droits_par_bien contenu liste de LibéralitésGraduellesRésiduelles784CLigne
+  interne imputation_de contenu liste de LibéralitésGraduellesRésiduelles784CImputation
+    dépend de ligne contenu LibéralitésGraduellesRésiduelles784CLigne
+  résultat redevable_et_régime contenu optionnel de LibéralitésGraduellesRésiduelles784CRégime
+  résultat date_de_référence_de_valeur_et_régime contenu optionnel de date
+  résultat droits_acquittés_à_imputer_sur_mêmes_biens contenu liste de LibéralitésGraduellesRésiduelles784CImputation
+
+champ d'application LibéralitésGraduellesRésiduelles784C:
+  # LEGIARTI000006305431, début de validité de la version.
+  assertion date_d_application >= |2007-01-01|
+  # Cohérence des entrées, CGI, article 784 C : identifiants uniques.
+  assertion pour tout a parmi droits_par_bien on a
+    (nombre de (liste de b parmi droits_par_bien tel que b.identifiant_du_bien = a.identifiant_du_bien))
+    # Cohérence des entrées, CGI, article 784 C : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 784 C : deux gratifiés distincts et droits non négatifs.
+  assertion premier_gratifié != second_gratifié
+  assertion pour tout ligne parmi droits_par_bien on a
+    # Cohérence des entrées, CGI, article 784 C : montants au moins égaux à zéro.
+    ligne.droits_acquittés_par_le_premier >= 0 €
+    et (selon ligne.droits_dus_par_le_second sous forme
+        -- Présent contenu dû : dû >= 0 €
+        -- Absent : vrai)
+
+  # CGI, article 784 C, alinéas 1 et 2 : le premier doit les droits de droit commun et le second rien ; au décès
+  # du premier, taxation d'après la parenté entre le disposant et le second.
+  définition redevable_et_régime égal à
+    si non appréciation_libéralité_graduelle_ou_résiduelle alors Absent
+    sinon Présent contenu
+      (selon phase sous forme
+       -- TransmissionAuPremier :
+         LibéralitésGraduellesRésiduelles784CRégime {
+           -- redevable: premier_gratifié
+           -- second_sans_droit_à_ce_stade: vrai
+           -- parenté_de_taxation: Absent
+         }
+       -- DécèsDuPremier :
+         LibéralitésGraduellesRésiduelles784CRégime {
+           -- redevable: second_gratifié
+           -- second_sans_droit_à_ce_stade: faux
+           -- parenté_de_taxation: Présent contenu lien_de_parenté_disposant_second
+         })
+
+  # CGI, article 784 C, deuxième alinéa : régime et valeurs à la date du décès du premier gratifié.
+  définition date_de_référence_de_valeur_et_régime égal à
+    si appréciation_libéralité_graduelle_ou_résiduelle et (phase sous forme DécèsDuPremier)
+    alors date_du_décès_du_premier
+    sinon Absent
+
+  définition imputation_de de ligne égal à
+    selon ligne.droits_dus_par_le_second sous forme
+    -- Présent contenu dû :
+      [LibéralitésGraduellesRésiduelles784CImputation {
+         -- identifiant_du_bien: ligne.identifiant_du_bien
+         -- montant: Argent.min de ligne.droits_acquittés_par_le_premier, dû
+       }]
+    -- Absent : []
+
+  # TODO juridique : l'imputation est limitée aux droits dus sur le même bien ; le sort d'un surplus n'est pas
+  # réglé.
+  # CGI, article 784 C, troisième alinéa : droits du premier imputés sur ceux dus par le second sur les mêmes
+  # biens.
+  définition droits_acquittés_à_imputer_sur_mêmes_biens égal à
+    si non (appréciation_libéralité_graduelle_ou_résiduelle et (phase sous forme DécèsDuPremier)) alors []
+    sinon
+      combine tout ligne parmi droits_par_bien dans cumul initialement []
+      avec cumul ++ (imputation_de de ligne)
+
+#[test]
+déclaration champ d'application TestLibéralitésGraduellesRésiduelles784C:
+  au_premier champ d'application LibéralitésGraduellesRésiduelles784C
+  au_décès champ d'application LibéralitésGraduellesRésiduelles784C
+  décès_sans_date champ d'application LibéralitésGraduellesRésiduelles784C
+  autre_libéralité champ d'application LibéralitésGraduellesRésiduelles784C
+
+champ d'application TestLibéralitésGraduellesRésiduelles784C:
+  # LEGIARTI000006305431, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_premier.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission initiale : le premier est redevable, le second ne doit rien.
+  définition au_premier.appréciation_libéralité_graduelle_ou_résiduelle égal à vrai
+  définition au_premier.phase égal à TransmissionAuPremier
+  définition au_premier.premier_gratifié égal à 1
+  définition au_premier.second_gratifié égal à 2
+  définition au_premier.date_du_décès_du_premier égal à Absent
+  définition au_premier.lien_de_parenté_disposant_second égal à 7
+  définition au_premier.droits_par_bien égal à [LibéralitésGraduellesRésiduelles784CLigne { -- identifiant_du_bien: 1 -- droits_acquittés_par_le_premier: 3 000 € -- droits_dus_par_le_second: Présent contenu 5 000 € }; LibéralitésGraduellesRésiduelles784CLigne { -- identifiant_du_bien: 2 -- droits_acquittés_par_le_premier: 4 000 € -- droits_dus_par_le_second: Présent contenu 1 000 € }; LibéralitésGraduellesRésiduelles784CLigne { -- identifiant_du_bien: 3 -- droits_acquittés_par_le_premier: 900 € -- droits_dus_par_le_second: Absent }]
+  assertion (selon au_premier.redevable_et_régime sous forme
+    -- Présent contenu x : x.redevable = 1 et x.second_sans_droit_à_ce_stade et (selon x.parenté_de_taxation sous forme
+      -- Présent contenu p : faux
+      -- Absent : vrai)
+    -- Absent : faux)
+  assertion (selon au_premier.date_de_référence_de_valeur_et_régime sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de au_premier.droits_acquittés_à_imputer_sur_mêmes_biens = 0
+  # LEGIARTI000006305431, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_décès.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décès du premier le 1er mars 2008 : droits imputés sur les mêmes biens, dans la limite des droits dus.
+  définition au_décès.appréciation_libéralité_graduelle_ou_résiduelle égal à vrai
+  définition au_décès.phase égal à DécèsDuPremier
+  définition au_décès.premier_gratifié égal à 1
+  définition au_décès.second_gratifié égal à 2
+  définition au_décès.date_du_décès_du_premier égal à Présent contenu |2008-03-01|
+  définition au_décès.lien_de_parenté_disposant_second égal à 7
+  définition au_décès.droits_par_bien égal à [LibéralitésGraduellesRésiduelles784CLigne { -- identifiant_du_bien: 1 -- droits_acquittés_par_le_premier: 3 000 € -- droits_dus_par_le_second: Présent contenu 5 000 € }; LibéralitésGraduellesRésiduelles784CLigne { -- identifiant_du_bien: 2 -- droits_acquittés_par_le_premier: 4 000 € -- droits_dus_par_le_second: Présent contenu 1 000 € }; LibéralitésGraduellesRésiduelles784CLigne { -- identifiant_du_bien: 3 -- droits_acquittés_par_le_premier: 900 € -- droits_dus_par_le_second: Absent }]
+  assertion (selon au_décès.redevable_et_régime sous forme
+    -- Présent contenu x : x.redevable = 2 et non x.second_sans_droit_à_ce_stade et (selon x.parenté_de_taxation sous forme
+      -- Présent contenu p : p = 7
+      -- Absent : faux)
+    -- Absent : faux)
+  assertion au_décès.date_de_référence_de_valeur_et_régime = Présent contenu |2008-03-01|
+  assertion nombre de au_décès.droits_acquittés_à_imputer_sur_mêmes_biens = 2
+  assertion existe x parmi au_décès.droits_acquittés_à_imputer_sur_mêmes_biens tel que x.identifiant_du_bien = 1 et x.montant = 3 000 €
+  assertion existe x parmi au_décès.droits_acquittés_à_imputer_sur_mêmes_biens tel que x.identifiant_du_bien = 2 et x.montant = 1 000 €
+  # LEGIARTI000006305431, date de début de la version : le cas s'applique dès le premier jour.
+  définition décès_sans_date.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date du décès non fournie.
+  définition décès_sans_date.appréciation_libéralité_graduelle_ou_résiduelle égal à vrai
+  définition décès_sans_date.phase égal à DécèsDuPremier
+  définition décès_sans_date.premier_gratifié égal à 1
+  définition décès_sans_date.second_gratifié égal à 2
+  définition décès_sans_date.date_du_décès_du_premier égal à Absent
+  définition décès_sans_date.lien_de_parenté_disposant_second égal à 7
+  définition décès_sans_date.droits_par_bien égal à [LibéralitésGraduellesRésiduelles784CLigne { -- identifiant_du_bien: 1 -- droits_acquittés_par_le_premier: 3 000 € -- droits_dus_par_le_second: Présent contenu 5 000 € }; LibéralitésGraduellesRésiduelles784CLigne { -- identifiant_du_bien: 2 -- droits_acquittés_par_le_premier: 4 000 € -- droits_dus_par_le_second: Présent contenu 1 000 € }; LibéralitésGraduellesRésiduelles784CLigne { -- identifiant_du_bien: 3 -- droits_acquittés_par_le_premier: 900 € -- droits_dus_par_le_second: Absent }]
+  assertion (selon décès_sans_date.date_de_référence_de_valeur_et_régime sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de décès_sans_date.droits_acquittés_à_imputer_sur_mêmes_biens = 2
+  # LEGIARTI000006305431, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_libéralité.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; libéralité hors de l'article.
+  définition autre_libéralité.appréciation_libéralité_graduelle_ou_résiduelle égal à faux
+  définition autre_libéralité.phase égal à DécèsDuPremier
+  définition autre_libéralité.premier_gratifié égal à 1
+  définition autre_libéralité.second_gratifié égal à 2
+  définition autre_libéralité.date_du_décès_du_premier égal à Présent contenu |2008-03-01|
+  définition autre_libéralité.lien_de_parenté_disposant_second égal à 7
+  définition autre_libéralité.droits_par_bien égal à [LibéralitésGraduellesRésiduelles784CLigne { -- identifiant_du_bien: 1 -- droits_acquittés_par_le_premier: 3 000 € -- droits_dus_par_le_second: Présent contenu 5 000 € }; LibéralitésGraduellesRésiduelles784CLigne { -- identifiant_du_bien: 2 -- droits_acquittés_par_le_premier: 4 000 € -- droits_dus_par_le_second: Présent contenu 1 000 € }; LibéralitésGraduellesRésiduelles784CLigne { -- identifiant_du_bien: 3 -- droits_acquittés_par_le_premier: 900 € -- droits_dus_par_le_second: Absent }]
+  assertion (selon autre_libéralité.redevable_et_régime sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon autre_libéralité.date_de_référence_de_valeur_et_régime sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de autre_libéralité.droits_acquittés_à_imputer_sur_mêmes_biens = 0
+```

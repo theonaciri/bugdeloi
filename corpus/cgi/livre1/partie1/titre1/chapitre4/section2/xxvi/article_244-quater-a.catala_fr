@@ -1,0 +1,140 @@
+#### Article 244 quater A|LEGIARTI000006304167
+
+I. - Le prélèvement prévu à l'article 244 bis est opéré lors de la présentation à la formalité de l'enregistrement si la cession dont résulte la plus-value fait l'objet d'un acte ou d'une déclaration soumis à cette formalité. Sous réserve des dispositions des I et II de l'article 238 decies et de l'article 238 undecies, lorsque la plus-value résulte d'opérations constatées par des actes soumis à la formalité fusionnée prévue à l'article 647, le prélèvement est acquitté dans le délai de deux mois prévu pour l'accomplissement de cette formalité, au vu d'une déclaration déposée dans le même délai au service des impôts. II. - Lorsque le prélèvement visé au I est exigible sur des plus-values résultant de décisions juridictionnelles dispensées de la formalité de l'enregistrement en application du 1° du 2 de l'article 635, la déclaration est souscrite et les droits sont acquittés au service des impôts dans le mois de la signification du jugement. III. - (Périmé).
+
+Interface `ÉchéancePrélèvement244Bis@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L’appelant qualifie le cas où le prélèvement de l’article 244 bis est exigible, dit si la réserve des articles 238 decies ou 238 undecies s’applique et fournit la date de présentation à l’enregistrement, le point de départ du délai de la formalité fusionnée et la date de signification du jugement. Les sorties donnent le moment du prélèvement et la date limite de la déclaration, absente quand le texte n’en fixe pas. Le III est périmé.
+
+```catala
+déclaration énumération ÉchéancePrélèvement244BisCas:
+  -- Enregistrement
+  -- FormalitéFusionnée
+  -- JugementDispensé
+  -- AutreCas
+
+déclaration structure ÉchéancePrélèvement244BisDates:
+  donnée présentation contenu date
+  donnée départ_de_formalité contenu date
+  donnée signification contenu date
+
+déclaration énumération ÉchéancePrélèvement244BisMoment:
+  -- ÀLaPrésentation contenu date
+  -- AuPlusTardLe contenu date
+  -- RégimeRéservé
+  -- NonDéterminé
+
+déclaration champ d'application ÉchéancePrélèvement244Bis:
+  entrée date_d_application contenu date
+  entrée appréciation_cas_exigible_et_formalité contenu ÉchéancePrélèvement244BisCas
+  entrée appréciation_réserve_238_decies_ou_undecies contenu booléen
+  entrée dates_de_présentation_de_départ_de_formalité_et_de_signification contenu ÉchéancePrélèvement244BisDates
+  résultat moment_du_prélèvement contenu ÉchéancePrélèvement244BisMoment
+  résultat date_limite_déclaration contenu optionnel de date
+
+champ d'application ÉchéancePrélèvement244Bis:
+  # LEGIARTI000006304167, début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+
+  # TODO juridique : quand le mois d'arrivée n'a pas le quantième de départ, l'échéance est ramenée à son
+  # dernier jour.
+  # CGI, article 244 quater A, I : à la présentation à l'enregistrement, ou dans les deux mois de la
+  # formalité fusionnée sous réserve des articles 238 decies et 238 undecies ; II : dans le mois de la
+  # signification du jugement dispensé.
+  définition moment_du_prélèvement égal à
+    selon appréciation_cas_exigible_et_formalité sous forme
+    -- Enregistrement :
+      ÀLaPrésentation contenu
+        dates_de_présentation_de_départ_de_formalité_et_de_signification.présentation
+    -- FormalitéFusionnée :
+      si appréciation_réserve_238_decies_ou_undecies
+      alors RégimeRéservé
+      sinon AuPlusTardLe contenu
+        (Date.ajout_arrondi_inférieur de
+           dates_de_présentation_de_départ_de_formalité_et_de_signification.départ_de_formalité,
+           # CGI, article 244 quater A, I, second alinéa : délai de deux mois.
+           2 mois)
+    -- JugementDispensé :
+      AuPlusTardLe contenu
+        (Date.ajout_arrondi_inférieur de
+           dates_de_présentation_de_départ_de_formalité_et_de_signification.signification,
+           # CGI, article 244 quater A, II : « dans le mois de la signification ».
+           1 mois)
+    -- AutreCas : NonDéterminé
+
+  # CGI, article 244 quater A, I, second alinéa, et II : déclaration déposée dans le même délai.
+  définition date_limite_déclaration égal à
+    selon moment_du_prélèvement sous forme
+    -- AuPlusTardLe contenu échéance : Présent contenu échéance
+    -- n'importe quel : Absent
+
+#[test]
+déclaration champ d'application TestÉchéancePrélèvement244Bis:
+  enregistrement champ d'application ÉchéancePrélèvement244Bis
+  formalité_fusionnée champ d'application ÉchéancePrélèvement244Bis
+  fin_de_mois champ d'application ÉchéancePrélèvement244Bis
+  sous_réserve champ d'application ÉchéancePrélèvement244Bis
+  jugement champ d'application ÉchéancePrélèvement244Bis
+  autre_cas champ d'application ÉchéancePrélèvement244Bis
+
+champ d'application TestÉchéancePrélèvement244Bis:
+  # LEGIARTI000006304167, date de début de la version : le cas s'applique dès le premier jour.
+  définition enregistrement.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte soumis à l'enregistrement.
+  définition enregistrement.appréciation_cas_exigible_et_formalité égal à Enregistrement
+  définition enregistrement.appréciation_réserve_238_decies_ou_undecies égal à faux
+  définition enregistrement.dates_de_présentation_de_départ_de_formalité_et_de_signification égal à ÉchéancePrélèvement244BisDates { -- présentation: |2006-02-01| -- départ_de_formalité: |2006-03-10| -- signification: |2006-04-15| }
+  assertion (selon enregistrement.moment_du_prélèvement sous forme
+    -- ÀLaPrésentation contenu j : j = |2006-02-01|
+    -- n'importe quel : faux)
+  assertion enregistrement.date_limite_déclaration = Absent
+  # LEGIARTI000006304167, date de début de la version : le cas s'applique dès le premier jour.
+  définition formalité_fusionnée.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux mois à compter du 10 mars 2006.
+  définition formalité_fusionnée.appréciation_cas_exigible_et_formalité égal à FormalitéFusionnée
+  définition formalité_fusionnée.appréciation_réserve_238_decies_ou_undecies égal à faux
+  définition formalité_fusionnée.dates_de_présentation_de_départ_de_formalité_et_de_signification égal à ÉchéancePrélèvement244BisDates { -- présentation: |2006-02-01| -- départ_de_formalité: |2006-03-10| -- signification: |2006-04-15| }
+  assertion (selon formalité_fusionnée.moment_du_prélèvement sous forme
+    -- AuPlusTardLe contenu j : j = |2006-05-10|
+    -- n'importe quel : faux)
+  assertion formalité_fusionnée.date_limite_déclaration = Présent contenu |2006-05-10|
+  # LEGIARTI000006304167, date de début de la version : le cas s'applique dès le premier jour.
+  définition fin_de_mois.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; départ le 31 décembre : deux mois mènent au 28 février.
+  définition fin_de_mois.appréciation_cas_exigible_et_formalité égal à FormalitéFusionnée
+  définition fin_de_mois.appréciation_réserve_238_decies_ou_undecies égal à faux
+  définition fin_de_mois.dates_de_présentation_de_départ_de_formalité_et_de_signification égal à ÉchéancePrélèvement244BisDates { -- présentation: |2006-02-01| -- départ_de_formalité: |2006-12-31| -- signification: |2006-04-15| }
+  assertion (selon fin_de_mois.moment_du_prélèvement sous forme
+    -- AuPlusTardLe contenu j : j = |2007-02-28|
+    -- n'importe quel : faux)
+  # LEGIARTI000006304167, date de début de la version : le cas s'applique dès le premier jour.
+  définition sous_réserve.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve des articles 238 decies ou undecies.
+  définition sous_réserve.appréciation_cas_exigible_et_formalité égal à FormalitéFusionnée
+  définition sous_réserve.appréciation_réserve_238_decies_ou_undecies égal à vrai
+  définition sous_réserve.dates_de_présentation_de_départ_de_formalité_et_de_signification égal à ÉchéancePrélèvement244BisDates { -- présentation: |2006-02-01| -- départ_de_formalité: |2006-03-10| -- signification: |2006-04-15| }
+  assertion (selon sous_réserve.moment_du_prélèvement sous forme
+    -- RégimeRéservé : vrai
+    -- n'importe quel : faux)
+  assertion sous_réserve.date_limite_déclaration = Absent
+  # LEGIARTI000006304167, date de début de la version : le cas s'applique dès le premier jour.
+  définition jugement.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un mois après la signification du 15 avril 2006 ; la réserve ne vise pas ce cas.
+  définition jugement.appréciation_cas_exigible_et_formalité égal à JugementDispensé
+  définition jugement.appréciation_réserve_238_decies_ou_undecies égal à vrai
+  définition jugement.dates_de_présentation_de_départ_de_formalité_et_de_signification égal à ÉchéancePrélèvement244BisDates { -- présentation: |2006-02-01| -- départ_de_formalité: |2006-03-10| -- signification: |2006-04-15| }
+  assertion (selon jugement.moment_du_prélèvement sous forme
+    -- AuPlusTardLe contenu j : j = |2006-05-15|
+    -- n'importe quel : faux)
+  assertion jugement.date_limite_déclaration = Présent contenu |2006-05-15|
+  # LEGIARTI000006304167, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_cas.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas non visé.
+  définition autre_cas.appréciation_cas_exigible_et_formalité égal à AutreCas
+  définition autre_cas.appréciation_réserve_238_decies_ou_undecies égal à faux
+  définition autre_cas.dates_de_présentation_de_départ_de_formalité_et_de_signification égal à ÉchéancePrélèvement244BisDates { -- présentation: |2006-02-01| -- départ_de_formalité: |2006-03-10| -- signification: |2006-04-15| }
+  assertion (selon autre_cas.moment_du_prélèvement sous forme
+    -- NonDéterminé : vrai
+    -- n'importe quel : faux)
+  assertion autre_cas.date_limite_déclaration = Absent
+```

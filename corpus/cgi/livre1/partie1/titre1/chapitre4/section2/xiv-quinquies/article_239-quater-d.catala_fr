@@ -1,0 +1,91 @@
+#### Article 239 quater D|LEGIARTI000006304117
+
+Les groupements de coopération sanitaire mentionnés aux articles L. 6133-1 et L. 6133-4 du code de la santé publique et les groupements de coopération sociale et médico-sociale mentionnés à l'article L. 312-7 du code de l'action sociale et des familles n'entrent pas dans le champ d'application du 1 de l'article 206, mais chacun de leurs membres est personnellement passible, pour la part des excédents correspondant à ses droits dans le groupement soit de l'impôt sur le revenu, soit de l'impôt sur les sociétés s'il s'agit d'une personne morale relevant de cet impôt.
+
+Interface `FiscalitéMembresCoopérationSanitaireSociale@v1`. Version applicable à compter du 2006-12-31, sans date de fin connue.
+
+L’appelant apprécie si le groupement est un groupement de coopération sanitaire ou sociale et médico-sociale visé, fournit l’excédent du groupement et les droits du membre, exprimés en proportion, et apprécie si ce membre est une personne morale relevant de l’impôt sur les sociétés. Les sorties disent si le groupement est hors du 1 de l’article 206, donnent la part de l’excédent au nom du membre et son impôt. La liquidation de cet impôt n’est pas traduite.
+
+```catala
+déclaration énumération FiscalitéMembresCoopérationSanitaireSocialeImpôt:
+  -- ImpôtSurLeRevenu
+  -- ImpôtSurLesSociétés
+
+déclaration champ d'application FiscalitéMembresCoopérationSanitaireSociale:
+  entrée date_d_application contenu date
+  entrée appréciation_groupement_csp_ou_casf_visé contenu booléen
+  entrée excédent contenu argent
+  entrée droits_du_membre contenu décimal
+  entrée appréciation_membre_personne_morale_relevant_de_l_is contenu booléen
+  résultat exclusion_206_1 contenu booléen
+  résultat base_du_membre contenu optionnel de argent
+  résultat impôt_du_membre contenu optionnel de FiscalitéMembresCoopérationSanitaireSocialeImpôt
+
+champ d'application FiscalitéMembresCoopérationSanitaireSociale:
+  # LEGIARTI000006304117, début de validité de la version.
+  assertion date_d_application >= |2006-12-31|
+  # Cohérence des entrées, CGI, article 239 quater D : des droits sont compris entre 0 et 1.
+  assertion droits_du_membre >= 0,0 et droits_du_membre <= 1,0
+  # Cohérence des entrées, CGI, article 239 quater D : un excédent n'est pas négatif.
+  assertion excédent >= 0 €
+  # CGI, article 239 quater D : ces groupements de coopération n'entrent pas dans le champ du 1 de l'article 206.
+  définition exclusion_206_1 égal à appréciation_groupement_csp_ou_casf_visé
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime la part du membre.
+  # CGI, article 239 quater D : chaque membre est personnellement passible de l'impôt pour la part
+  # correspondant à ses droits dans le groupement.
+  définition base_du_membre égal à
+    si appréciation_groupement_csp_ou_casf_visé
+    alors Présent contenu (excédent * droits_du_membre)
+    sinon Absent
+
+  # CGI, article 239 quater D : impôt sur les sociétés pour une personne morale qui en relève, impôt sur le
+  # revenu sinon.
+  définition impôt_du_membre égal à
+    si non appréciation_groupement_csp_ou_casf_visé alors Absent
+    sinon si appréciation_membre_personne_morale_relevant_de_l_is
+    alors Présent contenu ImpôtSurLesSociétés
+    sinon Présent contenu ImpôtSurLeRevenu
+
+#[test]
+déclaration champ d'application TestFiscalitéMembresCoopérationSanitaireSociale:
+  personne_morale_à_l_is champ d'application FiscalitéMembresCoopérationSanitaireSociale
+  autre_membre champ d'application FiscalitéMembresCoopérationSanitaireSociale
+  autre_groupement champ d'application FiscalitéMembresCoopérationSanitaireSociale
+
+champ d'application TestFiscalitéMembresCoopérationSanitaireSociale:
+  # LEGIARTI000006304117, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne_morale_à_l_is.date_d_application égal à |2006-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 % de 100 000,05 € = 30 000,015 €, arrondi à 30 000,02 €, à l'impôt sur les sociétés.
+  définition personne_morale_à_l_is.appréciation_groupement_csp_ou_casf_visé égal à vrai
+  définition personne_morale_à_l_is.excédent égal à 100 000,05 €
+  définition personne_morale_à_l_is.droits_du_membre égal à 0,3
+  définition personne_morale_à_l_is.appréciation_membre_personne_morale_relevant_de_l_is égal à vrai
+  assertion personne_morale_à_l_is.exclusion_206_1
+  assertion personne_morale_à_l_is.base_du_membre = Présent contenu 30 000,02 €
+  assertion (selon personne_morale_à_l_is.impôt_du_membre sous forme
+    -- Présent contenu impôt : impôt sous forme ImpôtSurLesSociétés
+    -- Absent : faux)
+  # LEGIARTI000006304117, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_membre.date_d_application égal à |2006-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un quart de 40 000 € à l'impôt sur le revenu.
+  définition autre_membre.appréciation_groupement_csp_ou_casf_visé égal à vrai
+  définition autre_membre.excédent égal à 40 000 €
+  définition autre_membre.droits_du_membre égal à 0,25
+  définition autre_membre.appréciation_membre_personne_morale_relevant_de_l_is égal à faux
+  assertion autre_membre.exclusion_206_1
+  assertion autre_membre.base_du_membre = Présent contenu 10 000 €
+  assertion (selon autre_membre.impôt_du_membre sous forme
+    -- Présent contenu impôt : impôt sous forme ImpôtSurLeRevenu
+    -- Absent : faux)
+  # LEGIARTI000006304117, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_groupement.date_d_application égal à |2006-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; groupement non visé.
+  définition autre_groupement.appréciation_groupement_csp_ou_casf_visé égal à faux
+  définition autre_groupement.excédent égal à 40 000 €
+  définition autre_groupement.droits_du_membre égal à 0,25
+  définition autre_groupement.appréciation_membre_personne_morale_relevant_de_l_is égal à vrai
+  assertion non autre_groupement.exclusion_206_1
+  assertion autre_groupement.base_du_membre = Absent
+  assertion autre_groupement.impôt_du_membre = Absent
+```

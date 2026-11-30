@@ -1,0 +1,492 @@
+#### Article 808 A|LEGIARTI000006305505
+
+I. - Les opérations soumises au droit d'apport ou à la taxe de publicité foncière et concernant les sociétés de capitaux sont taxables en France lorsque s'y trouve le siège de direction effective ou le siège statutaire, à condition que, dans ce dernier cas, le siège de direction effective soit situé en dehors des Etats de la Communauté européenne. II. - Sont soumis au droit d'apport ou à la taxe de publicité foncière sur la valeur de l'actif net social le transfert en France : 1° Depuis un Etat n'appartenant pas à la Communauté européenne, du siège de direction effective d'une société de capitaux ou de son siège statutaire, à condition que, dans le premier cas, son siège statutaire ou, dans le second cas, son siège de direction effective ne se trouve pas dans un Etat membre de la Communauté ; 2° Depuis un autre Etat de la Communauté européenne, soit du siège de direction effective d'une société, soit de son siège statutaire dans la mesure où elle n'était pas considérée comme une société de capitaux dans cet autre Etat et à condition que, dans le second cas, son siège de direction effective ne se trouve pas dans un Etat de cette Communauté.
+
+Interface `TerritorialitéDroitApport808A@v1`. Version applicable à compter du 1995-10-27, sans date de fin connue.
+
+L’appelant qualifie l’opération (entrée `operation`) et la société, fournit la date, les territoires des sièges et d’origine (un code entier et l’indication qu’il s’agit de la France), le sens du transfert, la qualification dans l’État membre d’origine, l’appartenance de chaque territoire à la Communauté à la date pertinente et l’actif net social. Les sorties disent si l’opération est taxable en France et donnent la base d’un transfert taxable. Un territoire absent de la table ne permet pas de remplir une condition ; la date n’entre pas dans le calcul, l’appartenance étant fournie à cette date.
+
+```catala
+déclaration énumération TerritorialitéDroitApport808AOpération:
+  -- OpérationDeSociétéDeCapitaux
+  -- TransfertDuSiègeDeDirectionEffective
+  -- TransfertDuSiègeStatutaire
+  -- AutreOpération808A
+
+déclaration structure TerritorialitéDroitApport808ATerritoire:
+  donnée code contenu entier
+  donnée est_la_france contenu booléen
+
+déclaration structure TerritorialitéDroitApport808AAppartenance:
+  donnée code contenu entier
+  donnée membre contenu booléen
+
+déclaration champ d'application TerritorialitéDroitApport808A:
+  entrée date_d_application contenu date
+  entrée operation contenu TerritorialitéDroitApport808AOpération
+  entrée date_d_opération contenu date
+  entrée pays_direction_effective contenu optionnel de TerritorialitéDroitApport808ATerritoire
+  entrée pays_siège_statutaire contenu optionnel de TerritorialitéDroitApport808ATerritoire
+  entrée pays_d_origine_du_transfert contenu optionnel de TerritorialitéDroitApport808ATerritoire
+  entrée transfert_vers_france contenu booléen
+  entrée appréciation_société_de_capitaux contenu booléen
+  entrée appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine contenu optionnel de booléen
+  entrée appartenance_communauté_à_la_date_pertinente contenu liste de TerritorialitéDroitApport808AAppartenance
+  entrée actif_net_social contenu optionnel de argent
+  interne en_france contenu booléen
+    dépend de siège contenu optionnel de TerritorialitéDroitApport808ATerritoire
+  interne hors_communauté contenu booléen
+    dépend de siège contenu optionnel de TerritorialitéDroitApport808ATerritoire
+  interne dans_la_communauté contenu booléen
+    dépend de siège contenu optionnel de TerritorialitéDroitApport808ATerritoire
+  interne non_capitaux_à_l_origine contenu booléen
+  interne taxable_au_titre_du_i contenu booléen
+  interne taxable_au_titre_du_ii contenu booléen
+  résultat taxable_en_france_selon_808_a contenu booléen
+  résultat base_du_transfert contenu optionnel de argent
+
+champ d'application TerritorialitéDroitApport808A:
+  # LEGIARTI000006305505, début de validité de la version.
+  assertion date_d_application >= |1995-10-27|
+  # Cohérence des entrées, CGI, article 808 A : identifiants uniques.
+  assertion pour tout a parmi appartenance_communauté_à_la_date_pertinente on a
+    (nombre de (liste de b parmi appartenance_communauté_à_la_date_pertinente tel que b.code = a.code))
+    # Cohérence des entrées, CGI, article 808 A : sans doublon.
+    = 1
+
+  définition en_france de siège égal à
+    selon siège sous forme
+    -- Présent contenu territoire : territoire.est_la_france
+    -- Absent : faux
+
+  # CGI, article 808 A : siège hors des États de la Communauté européenne, d'après l'appartenance fournie.
+  définition hors_communauté de siège égal à
+    selon siège sous forme
+    -- Présent contenu territoire :
+      (existe a parmi appartenance_communauté_à_la_date_pertinente tel que
+        a.code = territoire.code et non a.membre)
+    -- Absent : faux
+
+  définition dans_la_communauté de siège égal à
+    selon siège sous forme
+    -- Présent contenu territoire :
+      (existe a parmi appartenance_communauté_à_la_date_pertinente tel que
+        a.code = territoire.code et a.membre)
+    -- Absent : faux
+
+  définition non_capitaux_à_l_origine égal à
+    selon appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine sous forme
+    -- Présent contenu de_capitaux : non de_capitaux
+    -- Absent : faux
+
+  # CGI, article 808 A, I : direction effective en France, ou siège statutaire en France avec une direction
+  # effective hors de la Communauté.
+  définition taxable_au_titre_du_i égal à
+    (operation sous forme OpérationDeSociétéDeCapitaux)
+    et appréciation_société_de_capitaux
+    et ((en_france de pays_direction_effective)
+        ou ((en_france de pays_siège_statutaire) et (hors_communauté de pays_direction_effective)))
+
+  # TODO juridique : la condition tenant à l'État d'origine est appliquée aux deux transferts du 2°, qui vise
+  # « une société » sans exiger la qualification française de société de capitaux.
+  # CGI, article 808 A, II, 1° et 2° : transfert en France depuis un État tiers, ou depuis un autre État membre.
+  définition taxable_au_titre_du_ii égal à
+    transfert_vers_france
+    et non (en_france de pays_d_origine_du_transfert)
+    et (selon operation sous forme
+        -- OpérationDeSociétéDeCapitaux : faux
+        -- TransfertDuSiègeDeDirectionEffective :
+          (((hors_communauté de pays_d_origine_du_transfert)
+              et appréciation_société_de_capitaux
+              et (hors_communauté de pays_siège_statutaire))
+           ou ((dans_la_communauté de pays_d_origine_du_transfert) et non_capitaux_à_l_origine))
+        -- TransfertDuSiègeStatutaire :
+          (((hors_communauté de pays_d_origine_du_transfert)
+              et appréciation_société_de_capitaux
+              et (hors_communauté de pays_direction_effective))
+           ou ((dans_la_communauté de pays_d_origine_du_transfert)
+              et non_capitaux_à_l_origine
+              et (hors_communauté de pays_direction_effective)))
+        -- AutreOpération808A : faux)
+
+  définition taxable_en_france_selon_808_a égal à taxable_au_titre_du_i ou taxable_au_titre_du_ii
+
+  # CGI, article 808 A, II : droit sur la valeur de l'actif net social.
+  définition base_du_transfert égal à
+    si taxable_au_titre_du_ii alors actif_net_social sinon Absent
+
+#[test]
+déclaration champ d'application TestTerritorialitéDroitApport808A:
+  origine_française champ d'application TerritorialitéDroitApport808A
+  statutaire_hors_de_france champ d'application TerritorialitéDroitApport808A
+  direction_en_france champ d'application TerritorialitéDroitApport808A
+  statutaire_direction_tiers champ d'application TerritorialitéDroitApport808A
+  statutaire_direction_membre champ d'application TerritorialitéDroitApport808A
+  statutaire_direction_inconnue champ d'application TerritorialitéDroitApport808A
+  non_capitaux champ d'application TerritorialitéDroitApport808A
+  tiers_direction champ d'application TerritorialitéDroitApport808A
+  tiers_direction_statut_membre champ d'application TerritorialitéDroitApport808A
+  tiers_statutaire champ d'application TerritorialitéDroitApport808A
+  tiers_statutaire_direction_membre champ d'application TerritorialitéDroitApport808A
+  tiers_non_capitaux champ d'application TerritorialitéDroitApport808A
+  membre_direction champ d'application TerritorialitéDroitApport808A
+  membre_direction_capitaux champ d'application TerritorialitéDroitApport808A
+  membre_direction_inconnue champ d'application TerritorialitéDroitApport808A
+  membre_statutaire champ d'application TerritorialitéDroitApport808A
+  membre_statutaire_direction_membre champ d'application TerritorialitéDroitApport808A
+  pas_vers_france champ d'application TerritorialitéDroitApport808A
+  origine_inconnue champ d'application TerritorialitéDroitApport808A
+  actif_inconnu champ d'application TerritorialitéDroitApport808A
+  autre_opération champ d'application TerritorialitéDroitApport808A
+
+champ d'application TestTerritorialitéDroitApport808A:
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition direction_en_france.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; I : direction effective en France.
+  définition direction_en_france.operation égal à OpérationDeSociétéDeCapitaux
+  définition direction_en_france.date_d_opération égal à |1996-01-10|
+  définition direction_en_france.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition direction_en_france.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition direction_en_france.pays_d_origine_du_transfert égal à Absent
+  définition direction_en_france.transfert_vers_france égal à faux
+  définition direction_en_france.appréciation_société_de_capitaux égal à vrai
+  définition direction_en_france.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition direction_en_france.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition direction_en_france.actif_net_social égal à Présent contenu 100 000 €
+  assertion direction_en_france.taxable_en_france_selon_808_a
+  assertion (selon direction_en_france.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition statutaire_direction_tiers.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; I : siège statutaire en France, direction hors Communauté.
+  définition statutaire_direction_tiers.operation égal à OpérationDeSociétéDeCapitaux
+  définition statutaire_direction_tiers.date_d_opération égal à |1996-01-10|
+  définition statutaire_direction_tiers.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition statutaire_direction_tiers.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition statutaire_direction_tiers.pays_d_origine_du_transfert égal à Absent
+  définition statutaire_direction_tiers.transfert_vers_france égal à faux
+  définition statutaire_direction_tiers.appréciation_société_de_capitaux égal à vrai
+  définition statutaire_direction_tiers.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition statutaire_direction_tiers.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition statutaire_direction_tiers.actif_net_social égal à Présent contenu 100 000 €
+  assertion statutaire_direction_tiers.taxable_en_france_selon_808_a
+  assertion (selon statutaire_direction_tiers.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition statutaire_direction_membre.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; I : direction dans un autre État membre.
+  définition statutaire_direction_membre.operation égal à OpérationDeSociétéDeCapitaux
+  définition statutaire_direction_membre.date_d_opération égal à |1996-01-10|
+  définition statutaire_direction_membre.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition statutaire_direction_membre.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition statutaire_direction_membre.pays_d_origine_du_transfert égal à Absent
+  définition statutaire_direction_membre.transfert_vers_france égal à faux
+  définition statutaire_direction_membre.appréciation_société_de_capitaux égal à vrai
+  définition statutaire_direction_membre.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition statutaire_direction_membre.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition statutaire_direction_membre.actif_net_social égal à Présent contenu 100 000 €
+  assertion non statutaire_direction_membre.taxable_en_france_selon_808_a
+  assertion (selon statutaire_direction_membre.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition statutaire_direction_inconnue.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; I : direction effective inconnue.
+  définition statutaire_direction_inconnue.operation égal à OpérationDeSociétéDeCapitaux
+  définition statutaire_direction_inconnue.date_d_opération égal à |1996-01-10|
+  définition statutaire_direction_inconnue.pays_direction_effective égal à Absent
+  définition statutaire_direction_inconnue.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition statutaire_direction_inconnue.pays_d_origine_du_transfert égal à Absent
+  définition statutaire_direction_inconnue.transfert_vers_france égal à faux
+  définition statutaire_direction_inconnue.appréciation_société_de_capitaux égal à vrai
+  définition statutaire_direction_inconnue.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition statutaire_direction_inconnue.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition statutaire_direction_inconnue.actif_net_social égal à Présent contenu 100 000 €
+  assertion non statutaire_direction_inconnue.taxable_en_france_selon_808_a
+  assertion (selon statutaire_direction_inconnue.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_capitaux.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; I : société non qualifiée de capitaux.
+  définition non_capitaux.operation égal à OpérationDeSociétéDeCapitaux
+  définition non_capitaux.date_d_opération égal à |1996-01-10|
+  définition non_capitaux.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition non_capitaux.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition non_capitaux.pays_d_origine_du_transfert égal à Absent
+  définition non_capitaux.transfert_vers_france égal à faux
+  définition non_capitaux.appréciation_société_de_capitaux égal à faux
+  définition non_capitaux.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition non_capitaux.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition non_capitaux.actif_net_social égal à Présent contenu 100 000 €
+  assertion non non_capitaux.taxable_en_france_selon_808_a
+  assertion (selon non_capitaux.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition tiers_direction.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; II 1° : direction transférée d'un État tiers, siège statutaire hors Communauté.
+  définition tiers_direction.operation égal à TransfertDuSiègeDeDirectionEffective
+  définition tiers_direction.date_d_opération égal à |1996-01-10|
+  définition tiers_direction.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition tiers_direction.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition tiers_direction.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition tiers_direction.transfert_vers_france égal à vrai
+  définition tiers_direction.appréciation_société_de_capitaux égal à vrai
+  définition tiers_direction.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition tiers_direction.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition tiers_direction.actif_net_social égal à Présent contenu 100 000 €
+  assertion tiers_direction.taxable_en_france_selon_808_a
+  assertion tiers_direction.base_du_transfert = Présent contenu 100 000 €
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition tiers_direction_statut_membre.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; II 1° : siège statutaire dans un État membre.
+  définition tiers_direction_statut_membre.operation égal à TransfertDuSiègeDeDirectionEffective
+  définition tiers_direction_statut_membre.date_d_opération égal à |1996-01-10|
+  définition tiers_direction_statut_membre.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition tiers_direction_statut_membre.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition tiers_direction_statut_membre.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition tiers_direction_statut_membre.transfert_vers_france égal à vrai
+  définition tiers_direction_statut_membre.appréciation_société_de_capitaux égal à vrai
+  définition tiers_direction_statut_membre.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition tiers_direction_statut_membre.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition tiers_direction_statut_membre.actif_net_social égal à Présent contenu 100 000 €
+  assertion non tiers_direction_statut_membre.taxable_en_france_selon_808_a
+  assertion (selon tiers_direction_statut_membre.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition tiers_statutaire.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; II 1° : siège statutaire transféré, direction hors Communauté.
+  définition tiers_statutaire.operation égal à TransfertDuSiègeStatutaire
+  définition tiers_statutaire.date_d_opération égal à |1996-01-10|
+  définition tiers_statutaire.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition tiers_statutaire.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition tiers_statutaire.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition tiers_statutaire.transfert_vers_france égal à vrai
+  définition tiers_statutaire.appréciation_société_de_capitaux égal à vrai
+  définition tiers_statutaire.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition tiers_statutaire.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition tiers_statutaire.actif_net_social égal à Présent contenu 100 000 €
+  assertion tiers_statutaire.taxable_en_france_selon_808_a
+  assertion tiers_statutaire.base_du_transfert = Présent contenu 100 000 €
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition tiers_statutaire_direction_membre.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; II 1° : direction dans un État membre.
+  définition tiers_statutaire_direction_membre.operation égal à TransfertDuSiègeStatutaire
+  définition tiers_statutaire_direction_membre.date_d_opération égal à |1996-01-10|
+  définition tiers_statutaire_direction_membre.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition tiers_statutaire_direction_membre.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition tiers_statutaire_direction_membre.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition tiers_statutaire_direction_membre.transfert_vers_france égal à vrai
+  définition tiers_statutaire_direction_membre.appréciation_société_de_capitaux égal à vrai
+  définition tiers_statutaire_direction_membre.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition tiers_statutaire_direction_membre.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition tiers_statutaire_direction_membre.actif_net_social égal à Présent contenu 100 000 €
+  assertion non tiers_statutaire_direction_membre.taxable_en_france_selon_808_a
+  assertion (selon tiers_statutaire_direction_membre.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition tiers_non_capitaux.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; II 1° : société non de capitaux.
+  définition tiers_non_capitaux.operation égal à TransfertDuSiègeDeDirectionEffective
+  définition tiers_non_capitaux.date_d_opération égal à |1996-01-10|
+  définition tiers_non_capitaux.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition tiers_non_capitaux.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition tiers_non_capitaux.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition tiers_non_capitaux.transfert_vers_france égal à vrai
+  définition tiers_non_capitaux.appréciation_société_de_capitaux égal à faux
+  définition tiers_non_capitaux.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition tiers_non_capitaux.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition tiers_non_capitaux.actif_net_social égal à Présent contenu 100 000 €
+  assertion non tiers_non_capitaux.taxable_en_france_selon_808_a
+  assertion (selon tiers_non_capitaux.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition membre_direction.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; II 2° : direction transférée d'un État membre où la société n'était pas de capitaux.
+  définition membre_direction.operation égal à TransfertDuSiègeDeDirectionEffective
+  définition membre_direction.date_d_opération égal à |1996-01-10|
+  définition membre_direction.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition membre_direction.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition membre_direction.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition membre_direction.transfert_vers_france égal à vrai
+  définition membre_direction.appréciation_société_de_capitaux égal à vrai
+  définition membre_direction.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Présent contenu faux
+  définition membre_direction.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition membre_direction.actif_net_social égal à Présent contenu 100 000 €
+  assertion membre_direction.taxable_en_france_selon_808_a
+  assertion membre_direction.base_du_transfert = Présent contenu 100 000 €
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition membre_direction_capitaux.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; II 2° : société de capitaux dans l'État d'origine.
+  définition membre_direction_capitaux.operation égal à TransfertDuSiègeDeDirectionEffective
+  définition membre_direction_capitaux.date_d_opération égal à |1996-01-10|
+  définition membre_direction_capitaux.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition membre_direction_capitaux.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition membre_direction_capitaux.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition membre_direction_capitaux.transfert_vers_france égal à vrai
+  définition membre_direction_capitaux.appréciation_société_de_capitaux égal à vrai
+  définition membre_direction_capitaux.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Présent contenu vrai
+  définition membre_direction_capitaux.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition membre_direction_capitaux.actif_net_social égal à Présent contenu 100 000 €
+  assertion non membre_direction_capitaux.taxable_en_france_selon_808_a
+  assertion (selon membre_direction_capitaux.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition membre_direction_inconnue.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; II 2° : qualification dans l'État d'origine inconnue.
+  définition membre_direction_inconnue.operation égal à TransfertDuSiègeDeDirectionEffective
+  définition membre_direction_inconnue.date_d_opération égal à |1996-01-10|
+  définition membre_direction_inconnue.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition membre_direction_inconnue.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition membre_direction_inconnue.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition membre_direction_inconnue.transfert_vers_france égal à vrai
+  définition membre_direction_inconnue.appréciation_société_de_capitaux égal à vrai
+  définition membre_direction_inconnue.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition membre_direction_inconnue.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition membre_direction_inconnue.actif_net_social égal à Présent contenu 100 000 €
+  assertion non membre_direction_inconnue.taxable_en_france_selon_808_a
+  assertion (selon membre_direction_inconnue.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition membre_statutaire.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; II 2° : siège statutaire transféré, direction hors Communauté.
+  définition membre_statutaire.operation égal à TransfertDuSiègeStatutaire
+  définition membre_statutaire.date_d_opération égal à |1996-01-10|
+  définition membre_statutaire.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition membre_statutaire.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition membre_statutaire.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition membre_statutaire.transfert_vers_france égal à vrai
+  définition membre_statutaire.appréciation_société_de_capitaux égal à vrai
+  définition membre_statutaire.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Présent contenu faux
+  définition membre_statutaire.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition membre_statutaire.actif_net_social égal à Présent contenu 100 000 €
+  assertion membre_statutaire.taxable_en_france_selon_808_a
+  assertion membre_statutaire.base_du_transfert = Présent contenu 100 000 €
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition membre_statutaire_direction_membre.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; II 2° : direction restée dans la Communauté.
+  définition membre_statutaire_direction_membre.operation égal à TransfertDuSiègeStatutaire
+  définition membre_statutaire_direction_membre.date_d_opération égal à |1996-01-10|
+  définition membre_statutaire_direction_membre.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition membre_statutaire_direction_membre.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition membre_statutaire_direction_membre.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition membre_statutaire_direction_membre.transfert_vers_france égal à vrai
+  définition membre_statutaire_direction_membre.appréciation_société_de_capitaux égal à vrai
+  définition membre_statutaire_direction_membre.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Présent contenu faux
+  définition membre_statutaire_direction_membre.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition membre_statutaire_direction_membre.actif_net_social égal à Présent contenu 100 000 €
+  assertion non membre_statutaire_direction_membre.taxable_en_france_selon_808_a
+  assertion (selon membre_statutaire_direction_membre.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition pas_vers_france.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transfert hors de France.
+  définition pas_vers_france.operation égal à TransfertDuSiègeDeDirectionEffective
+  définition pas_vers_france.date_d_opération égal à |1996-01-10|
+  définition pas_vers_france.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition pas_vers_france.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition pas_vers_france.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition pas_vers_france.transfert_vers_france égal à faux
+  définition pas_vers_france.appréciation_société_de_capitaux égal à vrai
+  définition pas_vers_france.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition pas_vers_france.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition pas_vers_france.actif_net_social égal à Présent contenu 100 000 €
+  assertion non pas_vers_france.taxable_en_france_selon_808_a
+  assertion (selon pas_vers_france.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition origine_inconnue.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; origine du transfert inconnue.
+  définition origine_inconnue.operation égal à TransfertDuSiègeDeDirectionEffective
+  définition origine_inconnue.date_d_opération égal à |1996-01-10|
+  définition origine_inconnue.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition origine_inconnue.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition origine_inconnue.pays_d_origine_du_transfert égal à Absent
+  définition origine_inconnue.transfert_vers_france égal à vrai
+  définition origine_inconnue.appréciation_société_de_capitaux égal à vrai
+  définition origine_inconnue.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition origine_inconnue.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition origine_inconnue.actif_net_social égal à Présent contenu 100 000 €
+  assertion non origine_inconnue.taxable_en_france_selon_808_a
+  assertion (selon origine_inconnue.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition actif_inconnu.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; actif net social non fourni.
+  définition actif_inconnu.operation égal à TransfertDuSiègeDeDirectionEffective
+  définition actif_inconnu.date_d_opération égal à |1996-01-10|
+  définition actif_inconnu.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition actif_inconnu.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition actif_inconnu.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition actif_inconnu.transfert_vers_france égal à vrai
+  définition actif_inconnu.appréciation_société_de_capitaux égal à vrai
+  définition actif_inconnu.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition actif_inconnu.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition actif_inconnu.actif_net_social égal à Absent
+  assertion actif_inconnu.taxable_en_france_selon_808_a
+  assertion (selon actif_inconnu.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération.
+  définition autre_opération.operation égal à AutreOpération808A
+  définition autre_opération.date_d_opération égal à |1996-01-10|
+  définition autre_opération.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition autre_opération.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition autre_opération.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition autre_opération.transfert_vers_france égal à vrai
+  définition autre_opération.appréciation_société_de_capitaux égal à vrai
+  définition autre_opération.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition autre_opération.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition autre_opération.actif_net_social égal à Présent contenu 100 000 €
+  assertion non autre_opération.taxable_en_france_selon_808_a
+  assertion (selon autre_opération.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; I : siège statutaire hors de France, direction hors Communauté.
+  définition statutaire_hors_de_france.date_d_application égal à |1995-10-27|
+  définition statutaire_hors_de_france.operation égal à OpérationDeSociétéDeCapitaux
+  définition statutaire_hors_de_france.date_d_opération égal à |1996-01-10|
+  définition statutaire_hors_de_france.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition statutaire_hors_de_france.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 3 -- est_la_france: faux }
+  définition statutaire_hors_de_france.pays_d_origine_du_transfert égal à Absent
+  définition statutaire_hors_de_france.transfert_vers_france égal à faux
+  définition statutaire_hors_de_france.appréciation_société_de_capitaux égal à vrai
+  définition statutaire_hors_de_france.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Absent
+  définition statutaire_hors_de_france.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition statutaire_hors_de_france.actif_net_social égal à Présent contenu 100 000 €
+  assertion non statutaire_hors_de_france.taxable_en_france_selon_808_a
+  assertion (selon statutaire_hors_de_france.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305505, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; II 2° : origine en France, seule condition modifiée.
+  définition origine_française.date_d_application égal à |1995-10-27|
+  définition origine_française.operation égal à TransfertDuSiègeDeDirectionEffective
+  définition origine_française.date_d_opération égal à |1996-01-10|
+  définition origine_française.pays_direction_effective égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition origine_française.pays_siège_statutaire égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 2 -- est_la_france: faux }
+  définition origine_française.pays_d_origine_du_transfert égal à Présent contenu TerritorialitéDroitApport808ATerritoire { -- code: 1 -- est_la_france: vrai }
+  définition origine_française.transfert_vers_france égal à vrai
+  définition origine_française.appréciation_société_de_capitaux égal à vrai
+  définition origine_française.appréciation_société_considerée_de_capitaux_dans_l_état_membre_d_origine égal à Présent contenu faux
+  définition origine_française.appartenance_communauté_à_la_date_pertinente égal à [TerritorialitéDroitApport808AAppartenance { -- code: 1 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 2 -- membre: vrai }; TerritorialitéDroitApport808AAppartenance { -- code: 3 -- membre: faux }]
+  définition origine_française.actif_net_social égal à Présent contenu 100 000 €
+  assertion non origine_française.taxable_en_france_selon_808_a
+  assertion (selon origine_française.base_du_transfert sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

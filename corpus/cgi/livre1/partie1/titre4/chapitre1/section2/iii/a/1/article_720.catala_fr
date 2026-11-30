@@ -1,0 +1,96 @@
+#### Article 720|LEGIARTI000006305281
+
+Les dispositions du présent code applicables aux mutations de propriété à titre onéreux de fonds de commerce ou de clientèles sont étendues à toute convention à titre onéreux, ayant pour effet de permettre à une personne d'exercer une profession, une fonction ou un emploi occupé par un précédent titulaire, même lorsque ladite convention conclue avec ce titulaire ou ses ayants cause ne s'accompagne pas d'une cession de clientèle. Les droits sont exigibles sur toutes les sommes dont le paiement est imposé, du chef de la convention, sous quelque dénomination que ce soit, au successeur, ainsi que sur toutes les charges lui incombant au même titre.
+
+Interface `DroitsConventionSuccesseur720@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant apprécie si la convention est à titre onéreux avec le précédent titulaire ou ses ayants cause et si elle permet d’exercer la profession, la fonction ou l’emploi de ce titulaire, et fournit les sommes et charges qu’elle impose au successeur, chacune une fois. Les sorties disent si le régime des fonds de commerce et clientèles s’applique et donnent l’assiette. La valeur des charges et le tarif ne sont pas traduits.
+
+```catala
+déclaration énumération DroitsConventionSuccesseur720Catégorie:
+  -- SommeÀPayer
+  -- Charge
+
+déclaration structure DroitsConventionSuccesseur720Obligation:
+  donnée identifiant contenu entier
+  donnée montant contenu argent
+  donnée catégorie contenu DroitsConventionSuccesseur720Catégorie
+
+déclaration champ d'application DroitsConventionSuccesseur720:
+  entrée date_d_application contenu date
+  entrée appréciation_convention_onéreuse_avec_titulaire_ou_ayants_cause contenu booléen
+  entrée appréciation_convention_permet_exercice_après_précédent_titulaire contenu booléen
+  entrée obligations_du_successeur_du_chef_de_la_convention contenu liste de DroitsConventionSuccesseur720Obligation
+  résultat renvoi_au_régime_fonds_ou_clientèles contenu booléen
+  résultat assiette_des_sommes_et_charges contenu optionnel de argent
+
+champ d'application DroitsConventionSuccesseur720:
+  # LEGIARTI000006305281, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 720 : un montant n'est pas négatif.
+  assertion pour tout o parmi obligations_du_successeur_du_chef_de_la_convention on a o.montant >= 0 €
+  # Cohérence des entrées, CGI, article 720 : une obligation figure une seule fois.
+  assertion pour tout a parmi obligations_du_successeur_du_chef_de_la_convention on a
+    (nombre de (liste de b parmi obligations_du_successeur_du_chef_de_la_convention
+      tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 720 : sans doublon.
+    = 1
+
+  # CGI, article 720, premier alinéa : régime des fonds et clientèles étendu à ces conventions, même sans
+  # cession de clientèle.
+  définition renvoi_au_régime_fonds_ou_clientèles égal à
+    appréciation_convention_onéreuse_avec_titulaire_ou_ayants_cause
+    et appréciation_convention_permet_exercice_après_précédent_titulaire
+
+  # CGI, article 720, second alinéa : droits sur toutes les sommes imposées au successeur et toutes les charges.
+  définition assiette_des_sommes_et_charges égal à
+    si renvoi_au_régime_fonds_ou_clientèles
+    alors Présent contenu (Argent.somme de
+      (transforme chaque o parmi obligations_du_successeur_du_chef_de_la_convention en o.montant))
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestDroitsConventionSuccesseur720:
+  reprise champ d'application DroitsConventionSuccesseur720
+  sans_obligation champ d'application DroitsConventionSuccesseur720
+  non_onéreuse champ d'application DroitsConventionSuccesseur720
+  sans_exercice champ d'application DroitsConventionSuccesseur720
+
+champ d'application TestDroitsConventionSuccesseur720:
+  # LEGIARTI000006305281, date de début de la version : le cas s'applique dès le premier jour.
+  définition reprise.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; somme de 50 000 € et charge de 8 000 € : assiette de 58 000 €.
+  définition reprise.appréciation_convention_onéreuse_avec_titulaire_ou_ayants_cause égal à vrai
+  définition reprise.appréciation_convention_permet_exercice_après_précédent_titulaire égal à vrai
+  définition reprise.obligations_du_successeur_du_chef_de_la_convention égal à [DroitsConventionSuccesseur720Obligation { -- identifiant: 1 -- montant: 50 000 € -- catégorie: SommeÀPayer }; DroitsConventionSuccesseur720Obligation { -- identifiant: 2 -- montant: 8 000 € -- catégorie: Charge }]
+  assertion reprise.renvoi_au_régime_fonds_ou_clientèles
+  assertion reprise.assiette_des_sommes_et_charges = Présent contenu 58 000 €
+  # LEGIARTI000006305281, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_obligation.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune obligation : assiette nulle.
+  définition sans_obligation.appréciation_convention_onéreuse_avec_titulaire_ou_ayants_cause égal à vrai
+  définition sans_obligation.appréciation_convention_permet_exercice_après_précédent_titulaire égal à vrai
+  définition sans_obligation.obligations_du_successeur_du_chef_de_la_convention égal à []
+  assertion sans_obligation.renvoi_au_régime_fonds_ou_clientèles
+  assertion sans_obligation.assiette_des_sommes_et_charges = Présent contenu 0 €
+  # LEGIARTI000006305281, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_onéreuse.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention non qualifiée d'onéreuse avec le titulaire.
+  définition non_onéreuse.appréciation_convention_onéreuse_avec_titulaire_ou_ayants_cause égal à faux
+  définition non_onéreuse.appréciation_convention_permet_exercice_après_précédent_titulaire égal à vrai
+  définition non_onéreuse.obligations_du_successeur_du_chef_de_la_convention égal à [DroitsConventionSuccesseur720Obligation { -- identifiant: 1 -- montant: 50 000 € -- catégorie: SommeÀPayer }; DroitsConventionSuccesseur720Obligation { -- identifiant: 2 -- montant: 8 000 € -- catégorie: Charge }]
+  assertion non non_onéreuse.renvoi_au_régime_fonds_ou_clientèles
+  assertion (selon non_onéreuse.assiette_des_sommes_et_charges sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305281, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_exercice.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention ne permettant pas l'exercice après un précédent titulaire.
+  définition sans_exercice.appréciation_convention_onéreuse_avec_titulaire_ou_ayants_cause égal à vrai
+  définition sans_exercice.appréciation_convention_permet_exercice_après_précédent_titulaire égal à faux
+  définition sans_exercice.obligations_du_successeur_du_chef_de_la_convention égal à [DroitsConventionSuccesseur720Obligation { -- identifiant: 1 -- montant: 50 000 € -- catégorie: SommeÀPayer }; DroitsConventionSuccesseur720Obligation { -- identifiant: 2 -- montant: 8 000 € -- catégorie: Charge }]
+  assertion non sans_exercice.renvoi_au_régime_fonds_ou_clientèles
+  assertion (selon sans_exercice.assiette_des_sommes_et_charges sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

@@ -1,0 +1,202 @@
+#### Article 796-0 ter|LEGIARTI000006305481
+
+Est exonérée de droits de mutation par décès la part de chaque frère ou soeur, célibataire, veuf, divorcé ou séparé de corps, à la double condition : 1° Qu'il soit, au moment de l'ouverture de la succession, âgé de plus de cinquante ans ou atteint d'une infirmité le mettant dans l'impossibilité de subvenir par son travail aux nécessités de l'existence ; 2° Qu'il ait été constamment domicilié avec le défunt pendant les cinq années ayant précédé le décès.
+
+Interface `ExonérationFratrie796ZéroTer@v1`. Version applicable à compter du 2007-08-22, sans date de fin connue.
+
+L’appelant apprécie le lien de frère ou sœur, indique l’état civil et l’âge comparé à cinquante ans à l’ouverture de la succession, apprécie l’infirmité et le domicile constant avec le défunt pendant les cinq années précédant le décès, et fournit la part reçue. Les sorties disent si la part est exonérée et donnent sa valeur. L’appréciation de ces situations n’est pas traduite.
+
+```catala
+déclaration énumération ExonérationFratrie796ZéroTerÉtatCivil:
+  -- Célibataire
+  -- Veuf
+  -- Divorcé
+  -- SéparéDeCorps
+  -- AutreÉtatCivil
+
+déclaration énumération ExonérationFratrie796ZéroTerÂge:
+  -- Inférieur
+  -- Égal
+  -- Supérieur
+
+déclaration champ d'application ExonérationFratrie796ZéroTer:
+  entrée date_d_application contenu date
+  entrée appréciation_frère_ou_sœur_du_défunt contenu booléen
+  entrée état_civil_à_l_ouverture contenu ExonérationFratrie796ZéroTerÉtatCivil
+  entrée âge_comparé_à_cinquante_ans_à_l_ouverture contenu ExonérationFratrie796ZéroTerÂge
+  entrée appréciation_infirmité_empêchant_de_subvenir_par_son_travail contenu booléen
+  entrée appréciation_domicile_commun_continu_sur_les_cinq_années_avant_décès contenu booléen
+  entrée part_reçue contenu argent
+  résultat exonération_de_la_part contenu booléen
+  résultat valeur_de_la_part_exonérée contenu optionnel de argent
+
+champ d'application ExonérationFratrie796ZéroTer:
+  # LEGIARTI000006305481, début de validité de la version.
+  assertion date_d_application >= |2007-08-22|
+  # Cohérence des entrées, CGI, article 796-0 ter : une part n'est pas négative.
+  assertion part_reçue >= 0 €
+
+  # CGI, article 796-0 ter, 1° et 2° : frère ou sœur célibataire, veuf, divorcé ou séparé de corps, de plus de
+  # cinquante ans ou infirme, et domicilié avec le défunt pendant les cinq années précédant le décès.
+  définition exonération_de_la_part égal à
+    appréciation_frère_ou_sœur_du_défunt
+    et (selon état_civil_à_l_ouverture sous forme
+        -- Célibataire : vrai
+        -- Veuf : vrai
+        -- Divorcé : vrai
+        -- SéparéDeCorps : vrai
+        -- AutreÉtatCivil : faux)
+    et ((âge_comparé_à_cinquante_ans_à_l_ouverture sous forme Supérieur)
+        ou appréciation_infirmité_empêchant_de_subvenir_par_son_travail)
+    et appréciation_domicile_commun_continu_sur_les_cinq_années_avant_décès
+
+  définition valeur_de_la_part_exonérée égal à
+    si exonération_de_la_part alors Présent contenu part_reçue sinon Absent
+
+#[test]
+déclaration champ d'application TestExonérationFratrie796ZéroTer:
+  célibataire champ d'application ExonérationFratrie796ZéroTer
+  veuf champ d'application ExonérationFratrie796ZéroTer
+  divorcé champ d'application ExonérationFratrie796ZéroTer
+  séparé champ d'application ExonérationFratrie796ZéroTer
+  autre_état champ d'application ExonérationFratrie796ZéroTer
+  cinquante_ans champ d'application ExonérationFratrie796ZéroTer
+  plus_jeune champ d'application ExonérationFratrie796ZéroTer
+  infirme_jeune champ d'application ExonérationFratrie796ZéroTer
+  infirme_cinquante champ d'application ExonérationFratrie796ZéroTer
+  sans_domicile champ d'application ExonérationFratrie796ZéroTer
+  autre_lien champ d'application ExonérationFratrie796ZéroTer
+
+champ d'application TestExonérationFratrie796ZéroTer:
+  # LEGIARTI000006305481, date de début de la version : le cas s'applique dès le premier jour.
+  définition célibataire.date_d_application égal à |2007-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; célibataire de plus de cinquante ans.
+  définition célibataire.appréciation_frère_ou_sœur_du_défunt égal à vrai
+  définition célibataire.état_civil_à_l_ouverture égal à Célibataire
+  définition célibataire.âge_comparé_à_cinquante_ans_à_l_ouverture égal à Supérieur
+  définition célibataire.appréciation_infirmité_empêchant_de_subvenir_par_son_travail égal à faux
+  définition célibataire.appréciation_domicile_commun_continu_sur_les_cinq_années_avant_décès égal à vrai
+  définition célibataire.part_reçue égal à 50 000 €
+  assertion célibataire.exonération_de_la_part
+  assertion célibataire.valeur_de_la_part_exonérée = Présent contenu 50 000 €
+  # LEGIARTI000006305481, date de début de la version : le cas s'applique dès le premier jour.
+  définition veuf.date_d_application égal à |2007-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veuf.
+  définition veuf.appréciation_frère_ou_sœur_du_défunt égal à vrai
+  définition veuf.état_civil_à_l_ouverture égal à Veuf
+  définition veuf.âge_comparé_à_cinquante_ans_à_l_ouverture égal à Supérieur
+  définition veuf.appréciation_infirmité_empêchant_de_subvenir_par_son_travail égal à faux
+  définition veuf.appréciation_domicile_commun_continu_sur_les_cinq_années_avant_décès égal à vrai
+  définition veuf.part_reçue égal à 50 000 €
+  assertion veuf.exonération_de_la_part
+  assertion veuf.valeur_de_la_part_exonérée = Présent contenu 50 000 €
+  # LEGIARTI000006305481, date de début de la version : le cas s'applique dès le premier jour.
+  définition divorcé.date_d_application égal à |2007-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; divorcé.
+  définition divorcé.appréciation_frère_ou_sœur_du_défunt égal à vrai
+  définition divorcé.état_civil_à_l_ouverture égal à Divorcé
+  définition divorcé.âge_comparé_à_cinquante_ans_à_l_ouverture égal à Supérieur
+  définition divorcé.appréciation_infirmité_empêchant_de_subvenir_par_son_travail égal à faux
+  définition divorcé.appréciation_domicile_commun_continu_sur_les_cinq_années_avant_décès égal à vrai
+  définition divorcé.part_reçue égal à 50 000 €
+  assertion divorcé.exonération_de_la_part
+  assertion divorcé.valeur_de_la_part_exonérée = Présent contenu 50 000 €
+  # LEGIARTI000006305481, date de début de la version : le cas s'applique dès le premier jour.
+  définition séparé.date_d_application égal à |2007-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; séparé de corps.
+  définition séparé.appréciation_frère_ou_sœur_du_défunt égal à vrai
+  définition séparé.état_civil_à_l_ouverture égal à SéparéDeCorps
+  définition séparé.âge_comparé_à_cinquante_ans_à_l_ouverture égal à Supérieur
+  définition séparé.appréciation_infirmité_empêchant_de_subvenir_par_son_travail égal à faux
+  définition séparé.appréciation_domicile_commun_continu_sur_les_cinq_années_avant_décès égal à vrai
+  définition séparé.part_reçue égal à 50 000 €
+  assertion séparé.exonération_de_la_part
+  assertion séparé.valeur_de_la_part_exonérée = Présent contenu 50 000 €
+  # LEGIARTI000006305481, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_état.date_d_application égal à |2007-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre état civil.
+  définition autre_état.appréciation_frère_ou_sœur_du_défunt égal à vrai
+  définition autre_état.état_civil_à_l_ouverture égal à AutreÉtatCivil
+  définition autre_état.âge_comparé_à_cinquante_ans_à_l_ouverture égal à Supérieur
+  définition autre_état.appréciation_infirmité_empêchant_de_subvenir_par_son_travail égal à faux
+  définition autre_état.appréciation_domicile_commun_continu_sur_les_cinq_années_avant_décès égal à vrai
+  définition autre_état.part_reçue égal à 50 000 €
+  assertion non autre_état.exonération_de_la_part
+  assertion (selon autre_état.valeur_de_la_part_exonérée sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305481, date de début de la version : le cas s'applique dès le premier jour.
+  définition cinquante_ans.date_d_application égal à |2007-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinquante ans exactement sans infirmité.
+  définition cinquante_ans.appréciation_frère_ou_sœur_du_défunt égal à vrai
+  définition cinquante_ans.état_civil_à_l_ouverture égal à Célibataire
+  définition cinquante_ans.âge_comparé_à_cinquante_ans_à_l_ouverture égal à Égal
+  définition cinquante_ans.appréciation_infirmité_empêchant_de_subvenir_par_son_travail égal à faux
+  définition cinquante_ans.appréciation_domicile_commun_continu_sur_les_cinq_années_avant_décès égal à vrai
+  définition cinquante_ans.part_reçue égal à 50 000 €
+  assertion non cinquante_ans.exonération_de_la_part
+  assertion (selon cinquante_ans.valeur_de_la_part_exonérée sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305481, date de début de la version : le cas s'applique dès le premier jour.
+  définition plus_jeune.date_d_application égal à |2007-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moins de cinquante ans sans infirmité.
+  définition plus_jeune.appréciation_frère_ou_sœur_du_défunt égal à vrai
+  définition plus_jeune.état_civil_à_l_ouverture égal à Célibataire
+  définition plus_jeune.âge_comparé_à_cinquante_ans_à_l_ouverture égal à Inférieur
+  définition plus_jeune.appréciation_infirmité_empêchant_de_subvenir_par_son_travail égal à faux
+  définition plus_jeune.appréciation_domicile_commun_continu_sur_les_cinq_années_avant_décès égal à vrai
+  définition plus_jeune.part_reçue égal à 50 000 €
+  assertion non plus_jeune.exonération_de_la_part
+  assertion (selon plus_jeune.valeur_de_la_part_exonérée sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305481, date de début de la version : le cas s'applique dès le premier jour.
+  définition infirme_jeune.date_d_application égal à |2007-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moins de cinquante ans avec infirmité.
+  définition infirme_jeune.appréciation_frère_ou_sœur_du_défunt égal à vrai
+  définition infirme_jeune.état_civil_à_l_ouverture égal à Célibataire
+  définition infirme_jeune.âge_comparé_à_cinquante_ans_à_l_ouverture égal à Inférieur
+  définition infirme_jeune.appréciation_infirmité_empêchant_de_subvenir_par_son_travail égal à vrai
+  définition infirme_jeune.appréciation_domicile_commun_continu_sur_les_cinq_années_avant_décès égal à vrai
+  définition infirme_jeune.part_reçue égal à 50 000 €
+  assertion infirme_jeune.exonération_de_la_part
+  assertion infirme_jeune.valeur_de_la_part_exonérée = Présent contenu 50 000 €
+  # LEGIARTI000006305481, date de début de la version : le cas s'applique dès le premier jour.
+  définition infirme_cinquante.date_d_application égal à |2007-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinquante ans avec infirmité.
+  définition infirme_cinquante.appréciation_frère_ou_sœur_du_défunt égal à vrai
+  définition infirme_cinquante.état_civil_à_l_ouverture égal à Célibataire
+  définition infirme_cinquante.âge_comparé_à_cinquante_ans_à_l_ouverture égal à Égal
+  définition infirme_cinquante.appréciation_infirmité_empêchant_de_subvenir_par_son_travail égal à vrai
+  définition infirme_cinquante.appréciation_domicile_commun_continu_sur_les_cinq_années_avant_décès égal à vrai
+  définition infirme_cinquante.part_reçue égal à 50 000 €
+  assertion infirme_cinquante.exonération_de_la_part
+  assertion infirme_cinquante.valeur_de_la_part_exonérée = Présent contenu 50 000 €
+  # LEGIARTI000006305481, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_domicile.date_d_application égal à |2007-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; domicile commun non continu.
+  définition sans_domicile.appréciation_frère_ou_sœur_du_défunt égal à vrai
+  définition sans_domicile.état_civil_à_l_ouverture égal à Célibataire
+  définition sans_domicile.âge_comparé_à_cinquante_ans_à_l_ouverture égal à Supérieur
+  définition sans_domicile.appréciation_infirmité_empêchant_de_subvenir_par_son_travail égal à faux
+  définition sans_domicile.appréciation_domicile_commun_continu_sur_les_cinq_années_avant_décès égal à faux
+  définition sans_domicile.part_reçue égal à 50 000 €
+  assertion non sans_domicile.exonération_de_la_part
+  assertion (selon sans_domicile.valeur_de_la_part_exonérée sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305481, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_lien.date_d_application égal à |2007-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni frère ni sœur.
+  définition autre_lien.appréciation_frère_ou_sœur_du_défunt égal à faux
+  définition autre_lien.état_civil_à_l_ouverture égal à Célibataire
+  définition autre_lien.âge_comparé_à_cinquante_ans_à_l_ouverture égal à Supérieur
+  définition autre_lien.appréciation_infirmité_empêchant_de_subvenir_par_son_travail égal à faux
+  définition autre_lien.appréciation_domicile_commun_continu_sur_les_cinq_années_avant_décès égal à vrai
+  définition autre_lien.part_reçue égal à 50 000 €
+  assertion non autre_lien.exonération_de_la_part
+  assertion (selon autre_lien.valeur_de_la_part_exonérée sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
