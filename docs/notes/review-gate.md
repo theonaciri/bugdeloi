@@ -76,8 +76,8 @@ retirée si la PR sort de ce cas.
   commandes d'auteur (`allow_author_approval: false`) et exigeant une revue terminée (`max_merge_risk:
   critical`). Une PR ne peut pas les poser : CodeRabbit retient alors son approbation (constaté le 30/11 sur
   #67). La garde refuse de toute façon ces commandes.
-- L'ancien job `auto-merge` de `corpus-check.yml` arme encore des fusions, avec une liste de fichiers plus
-  large : à retirer une fois #63 fusionnée. La protection de branche s'applique à ses fusions.
+- Seule la garde arme des fusions : l'ancien job `auto-merge` de `corpus-check.yml`, qui admettait aussi des
+  modifications, est retiré avec elle.
 
 ## Retour arrière
 
