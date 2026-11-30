@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { autoMergeable, evaluate, GUARD_LABEL, needsReview, type PullState } from './review-gate.ts'
+import { autoMergeable, evaluate, needsReview, type PullState, pages, strictest } from './review-gate.ts'
 
 const head = 'a'.repeat(40)
 const approved = {
@@ -15,15 +15,14 @@ const pull = (over: Partial<PullState> = {}): PullState => ({
   isDraft: false,
   head,
   headDate: '2026-11-30T09:00:00Z',
-  autoMerge: false,
-  labels: [],
-  files: [{ path: 'corpus/cgi/article_1.catala_fr', changeType: 'ADDED' }],
+  autoMergeBy: null,
+  files: [{ path: 'corpus/cgi/article_1.catala_fr', status: 'added' }],
   changedFiles: 1,
   reviews: [approved],
   threads: [],
   comments: [],
   deletedComments: [],
-  guardLabelBy: null,
+  guardApprovals: [],
   check: { status: 'completed', title: 'Finished' },
   truncated: false,
   ...over,
@@ -83,20 +82,30 @@ describe('statut exigé pour fusionner', () => {
     expect(evaluate(state).state).toBe('success')
   })
 
-  test('exige la validation d’un administrateur quand les règles de relecture changent', () => {
+  const validation = { admin: true, commit: head, edited: false }
+
+  test('exige la validation d’un administrateur sur ce commit quand les règles de relecture changent', () => {
     for (const path of ['.coderabbit.yaml', '.github/workflows/x.yml', 'scripts/review-gate.ts']) {
-      const files = [{ path, changeType: 'MODIFIED' }]
+      const files = [{ path, status: 'modified' }]
       expect(evaluate(pull({ files })).state).toBe('pending')
-      const labelled = { files, labels: [GUARD_LABEL] }
-      expect(evaluate(pull({ ...labelled, guardLabelBy: { login: 'x', admin: false } })).state).toBe(
-        'pending',
-      )
-      expect(evaluate(pull({ ...labelled, guardLabelBy: { login: 'x', admin: true } })).state).toBe('success')
-      // Le libellé ne remplace jamais l'approbation.
-      expect(
-        evaluate(pull({ ...labelled, guardLabelBy: { login: 'x', admin: true }, reviews: [] })).state,
-      ).toBe('pending')
+      for (const refused of [
+        { ...validation, admin: false },
+        { ...validation, commit: 'b'.repeat(40) },
+        { ...validation, edited: true },
+      ])
+        expect(evaluate(pull({ files, guardApprovals: [refused] })).state).toBe('pending')
+      expect(evaluate(pull({ files, guardApprovals: [validation] })).state).toBe('success')
+      // La validation ne remplace jamais l'approbation.
+      expect(evaluate(pull({ files, guardApprovals: [validation], reviews: [] })).state).toBe('pending')
     }
+  })
+
+  test('protège un garde-fou renommé, quel que soit le sens', () => {
+    for (const file of [
+      { path: 'disabled/verify.yml', previousPath: '.github/workflows/verify.yml', status: 'renamed' },
+      { path: '.github/workflows/new.yml', previousPath: 'docs/new.yml', status: 'renamed' },
+    ])
+      expect(evaluate(pull({ files: [file] })).state).toBe('pending')
   })
 })
 
@@ -136,10 +145,29 @@ describe('revue à redemander', () => {
 test('ne fusionne sans humain que des fichiers nouveaux du corpus', () => {
   expect(autoMergeable(pull())).toBe(true)
   for (const file of [
-    { path: 'corpus/cgi/article_1.catala_fr', changeType: 'MODIFIED' },
-    { path: 'scripts/x.ts', changeType: 'ADDED' },
-    { path: 'corpus/oracles/x.yaml', changeType: 'ADDED' },
+    { path: 'corpus/cgi/article_1.catala_fr', status: 'modified' },
+    { path: 'scripts/x.ts', status: 'added' },
+    { path: 'corpus/oracles/x.yaml', status: 'added' },
   ])
     expect(autoMergeable(pull({ files: [file] }))).toBe(false)
   expect(autoMergeable(pull({ files: [], changedFiles: 0 }))).toBe(false)
+})
+
+test('retient le verdict le plus sévère quand des PR partagent un commit', () => {
+  const ok = { state: 'success' as const, reason: 'a' }
+  const waiting = { state: 'pending' as const, reason: 'b' }
+  const refused = { state: 'failure' as const, reason: 'c' }
+  expect(strictest([ok, waiting])).toEqual(waiting)
+  expect(strictest([refused, ok])).toEqual(refused)
+  expect(strictest([ok])).toEqual(ok)
+})
+
+test('lit toutes les pages d’une liste', async () => {
+  const asked: string[] = []
+  const read = async (url: string) => {
+    asked.push(url)
+    return Array.from({ length: asked.length === 1 ? 100 : 1 }, (_, i) => i)
+  }
+  expect((await pages('/pulls?state=open', read)).nodes).toHaveLength(101)
+  expect(asked).toEqual(['/pulls?state=open&per_page=100&page=1', '/pulls?state=open&per_page=100&page=2'])
 })

@@ -19,9 +19,11 @@ réussit seulement si la dernière décision de CodeRabbit est une approbation *
 - un commentaire a été supprimé ;
 - une remarque de CodeRabbit a été close par un autre que lui.
 
-Une PR qui modifie les garde-fous (`.coderabbit.yaml`, `.github/**`, `scripts/review-gate*`) attend en plus le
-libellé `garde-fous-approuvés`, posé par un administrateur ; il tombe à chaque nouveau commit. CodeRabbit lit en
-effet la configuration de la branche relue quand son auteur a un droit d'écriture.
+Une PR qui modifie les garde-fous (`.coderabbit.yaml`, `.github/**`, `scripts/review-gate*`, renommages
+compris) attend en plus la validation d'un administrateur : dans « Files changed », « Review changes », type
+« Comment », avec la ligne `garde-fous approuvés`. GitHub lie cette revue au commit vu ; un nouveau commit en
+demande une autre, et une revue modifiée ne compte pas. L'auteur d'une PR peut la poser s'il est administrateur.
+CodeRabbit lit en effet la configuration de la branche relue quand son auteur a un droit d'écriture.
 
 ## Pourquoi le contrôle « CodeRabbit » ne suffit pas
 
@@ -38,10 +40,14 @@ désactivée. GitHub peut retarder les minuteurs, et les suspend dans un dépôt
 ## Fusion automatique
 
 Une PR admise qui n'ajoute que des fichiers `corpus/**/*.catala_fr` ou `corpus/analyses/*.md` fusionne sans
-humain, y compris depuis un fork. Les autres PR attendent un humain.
+humain, y compris depuis un fork. Les autres PR attendent un humain, et une fusion armée par le robot est
+retirée si la PR sort de ce cas.
 
 ## Limites
 
+- Le statut est recalculé à chaque événement lu sur `main` et toutes les dix minutes : entre deux passages, il
+  peut décrire l'état précédent. L'approbation et les conversations résolues, exigées par GitHub, sont
+  immédiates.
 - Un compte administrateur peut changer ces réglages. Un agent qui agit avec le compte du propriétaire n'est donc
   pas contenu : donner aux contributeurs un fork, jamais un droit d'écriture.
 - Un workflow ajouté sur une branche du dépôt (droit d'écriture requis) pourrait publier lui-même un statut
@@ -52,7 +58,12 @@ humain, y compris depuis un fork. Les autres PR attendent un humain.
 
 ## Retour arrière
 
+D'abord retirer le statut `coderabbit-gate` des contrôles obligatoires, sinon plus rien ne fusionne quand son
+workflow est arrêté ; puis, si voulu, les deux autres règles.
+
 ```bash
+echo '{"checks":[{"context":"verify","app_id":15368},{"context":"corpus-check","app_id":15368},{"context":"CodeRabbit","app_id":347564}]}' |
+  gh api -X PATCH repos/theonaciri/bugdeloi/branches/main/protection/required_status_checks --input -
 gh api -X DELETE repos/theonaciri/bugdeloi/branches/main/protection/enforce_admins
 gh api -X DELETE repos/theonaciri/bugdeloi/branches/main/protection/required_pull_request_reviews
 ```

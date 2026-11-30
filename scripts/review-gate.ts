@@ -15,7 +15,8 @@
  */
 
 export const GATE_CONTEXT = 'coderabbit-gate'
-export const GUARD_LABEL = 'garde-fous-approuvés'
+/** Ligne d'une revue (« Comment ») par laquelle un administrateur valide les garde-fous du commit relu. */
+export const GUARD_PHRASE = 'garde-fous approuvés'
 const REVIEWER = 'coderabbitai'
 const REVIEWER_APP_ID = 347564
 const REQUEST = '@coderabbitai review'
@@ -29,17 +30,18 @@ export interface PullState {
   isDraft: boolean
   head: string
   headDate: string
-  autoMerge: boolean
-  labels: string[]
-  files: { path: string; changeType: string }[]
+  /** Qui a armé la fusion automatique, s'il y en a une. */
+  autoMergeBy: string | null
+  /** Fichiers de la PR ; « previousPath » est l'ancien chemin d'un fichier renommé. */
+  files: { path: string; previousPath?: string; status: string }[]
   changedFiles: number
   reviews: { author: string; bot: boolean; state: string; commit: string | null; submittedAt: string }[]
   threads: { openedBy: string; resolved: boolean; resolvedBy: string | null }[]
   /** Commentaires et corps de revue, avec leurs versions antérieures. */
   comments: { author: string; bodies: string[]; createdAt: string }[]
   deletedComments: { author: string }[]
-  /** Dernière pose du libellé de validation des garde-fous. */
-  guardLabelBy: { login: string; admin: boolean } | null
+  /** Revues portant la ligne de validation des garde-fous ; GitHub les lie à un commit. */
+  guardApprovals: { admin: boolean; commit: string | null; edited: boolean }[]
   /** Contrôle « CodeRabbit » du commit courant. */
   check: { status: string; title: string } | null
   /** Une liste n'a pas pu être lue en entier. */
@@ -77,10 +79,11 @@ export function evaluate(pull: PullState): Verdict {
     return fail('Un commentaire a été supprimé : son contenu ne peut plus être contrôlé.')
   if (pull.threads.some((t) => isReviewer(t.openedBy) && t.resolved && !isReviewer(t.resolvedBy)))
     return fail('Une remarque de CodeRabbit a été close par un autre : la rouvrir.')
-  if (pull.files.some((f) => isGuardFile(f.path))) {
-    if (!pull.labels.includes(GUARD_LABEL) || !pull.guardLabelBy?.admin)
-      return wait(`Garde-fous modifiés : libellé « ${GUARD_LABEL} » d'un administrateur requis.`)
-  }
+  const guarded = pull.files.some(
+    (f) => isGuardFile(f.path) || (f.previousPath !== undefined && isGuardFile(f.previousPath)),
+  )
+  if (guarded && !pull.guardApprovals.some((a) => a.admin && a.commit === pull.head && !a.edited))
+    return wait(`Garde-fous modifiés : revue « ${GUARD_PHRASE} » d'un administrateur sur ce commit.`)
   if (pull.isDraft) return wait('PR en brouillon.')
   const decision = pull.reviews
     .filter((r) => r.bot && isReviewer(r.author))
@@ -120,7 +123,7 @@ export function autoMergeable(pull: PullState): boolean {
     pull.files.length === pull.changedFiles &&
     pull.files.every(
       (f) =>
-        f.changeType === 'ADDED' &&
+        f.status === 'added' &&
         ((f.path.startsWith('corpus/') && f.path.endsWith('.catala_fr')) ||
           /^corpus\/analyses\/[^/]+\.md$/.test(f.path)),
     )
@@ -160,6 +163,17 @@ interface Page<T> {
   nodes: T[]
 }
 
+/** Toutes les pages d'une liste de l'API REST (30 pages au plus). */
+export async function pages<T>(path: string, read: (url: string) => Promise<T[]> = (url) => api<T[]>(url)) {
+  const nodes: T[] = []
+  for (let page = 1; page <= 30; page++) {
+    const batch = await read(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`)
+    nodes.push(...batch)
+    if (batch.length < 100) return { nodes, truncated: false }
+  }
+  return { nodes, truncated: true }
+}
+
 /** Toutes les entrées d'une liste d'une PR, page par page (20 pages au plus). */
 async function all<T>(number: number, list: string, fields: string) {
   const nodes: T[] = []
@@ -196,19 +210,21 @@ async function readPull(number: number): Promise<PullState> {
         isDraft: boolean
         headRefOid: string
         changedFiles: number
-        autoMergeRequest: unknown
-        labels: { nodes: { name: string }[] }
+        autoMergeRequest: { enabledBy: { login: string } | null } | null
         commits: { nodes: { commit: { committedDate: string } }[] }
       }
     }
   }>(
     `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
-      id isDraft headRefOid changedFiles autoMergeRequest{enabledAt} labels(first:100){nodes{name}}
+      id isDraft headRefOid changedFiles autoMergeRequest{enabledBy{login}}
       commits(last:1){nodes{commit{committedDate}}}}}}`,
     { owner, name, number },
   )
   const pr = data.repository.pullRequest
-  const files = await all<{ path: string; changeType: string }>(number, 'files()', 'path changeType')
+  // L'API REST donne l'ancien chemin d'un renommage, que GraphQL ne donne pas.
+  const files = await pages<{ filename: string; previous_filename?: string; status: string }>(
+    `/repos/${repository}/pulls/${number}/files`,
+  )
   const reviews = await all<Written & { state: string; submittedAt: string; commit: { oid: string } | null }>(
     number,
     'reviews()',
@@ -225,28 +241,28 @@ async function readPull(number: number): Promise<PullState> {
     'reviewThreads()',
     `id isResolved resolvedBy{login} comments(first:50){pageInfo{hasNextPage} nodes{${written}}}`,
   )
-  const events = await all<{
-    __typename: string
-    deletedCommentAuthor?: Actor
-    actor?: Actor
-    label?: { name: string }
-  }>(
+  const events = await all<{ deletedCommentAuthor: Actor }>(
     number,
-    'timelineItems(itemTypes:[COMMENT_DELETED_EVENT,LABELED_EVENT])',
-    '__typename ... on CommentDeletedEvent{deletedCommentAuthor{login}} ... on LabeledEvent{actor{login} label{name}}',
+    'timelineItems(itemTypes:[COMMENT_DELETED_EVENT])',
+    '... on CommentDeletedEvent{deletedCommentAuthor{login}}',
   )
   const texts: Written[] = [
     ...comments.nodes,
     ...reviews.nodes,
     ...threads.nodes.flatMap((t) => t.comments.nodes),
   ]
-  const labeler = events.nodes.filter((e) => e.label?.name === GUARD_LABEL).at(-1)?.actor?.login
-  let guardLabelBy: PullState['guardLabelBy'] = null
-  if (labeler) {
+  const guardLine = new RegExp(`^\\s*${GUARD_PHRASE}\\s*$`, 'im')
+  const guardApprovals: PullState['guardApprovals'] = []
+  for (const review of reviews.nodes) {
+    if (review.author?.__typename !== 'User' || !guardLine.test(review.body)) continue
     const access = await api<{ permission: string }>(
-      `/repos/${repository}/collaborators/${encodeURIComponent(labeler)}/permission`,
+      `/repos/${repository}/collaborators/${encodeURIComponent(review.author.login)}/permission`,
     ).catch(() => ({ permission: 'none' }))
-    guardLabelBy = { login: labeler, admin: access.permission === 'admin' }
+    guardApprovals.push({
+      admin: access.permission === 'admin',
+      commit: review.commit?.oid ?? null,
+      edited: review.userContentEdits.nodes.length > 0,
+    })
   }
   const runs = await api<{
     check_runs: {
@@ -266,9 +282,12 @@ async function readPull(number: number): Promise<PullState> {
     isDraft: pr.isDraft,
     head: pr.headRefOid,
     headDate: pr.commits.nodes[0]?.commit.committedDate ?? new Date().toISOString(),
-    autoMerge: pr.autoMergeRequest !== null,
-    labels: pr.labels.nodes.map((l) => l.name),
-    files: files.nodes,
+    autoMergeBy: pr.autoMergeRequest ? (pr.autoMergeRequest.enabledBy?.login ?? '') : null,
+    files: files.nodes.map((f) => ({
+      path: f.filename,
+      previousPath: f.previous_filename,
+      status: f.status,
+    })),
     changedFiles: pr.changedFiles,
     reviews: reviews.nodes.map((r) => ({
       author: r.author?.login ?? '',
@@ -287,10 +306,8 @@ async function readPull(number: number): Promise<PullState> {
       bodies: [c.body, ...c.userContentEdits.nodes.map((e) => e.diff ?? '')],
       createdAt: c.createdAt,
     })),
-    deletedComments: events.nodes
-      .filter((e) => e.__typename === 'CommentDeletedEvent')
-      .map((e) => ({ author: e.deletedCommentAuthor?.login ?? '' })),
-    guardLabelBy,
+    deletedComments: events.nodes.map((e) => ({ author: e.deletedCommentAuthor?.login ?? '' })),
+    guardApprovals,
     check: run ? { status: run.status, title: run.output.title ?? '' } : null,
     truncated:
       files.truncated ||
@@ -303,18 +320,33 @@ async function readPull(number: number): Promise<PullState> {
   }
 }
 
+/**
+ * Un statut porte sur un commit, que plusieurs PR peuvent partager : le verdict le plus sévère l'emporte.
+ */
+export function strictest(verdicts: Verdict[]): Verdict {
+  const rank = { failure: 0, pending: 1, success: 2 }
+  return verdicts.reduce((worst, v) => (rank[v.state] < rank[worst.state] ? v : worst))
+}
+
 /** Publie le statut seulement quand il change (GitHub en limite le nombre par commit). */
-async function publish(pull: PullState, verdict: Verdict) {
+async function publish(head: string, verdict: Verdict) {
   const description = verdict.reason.slice(0, 140)
   const statuses = await api<{ context: string; state: string; description: string }[]>(
-    `/repos/${repository}/commits/${pull.head}/statuses?per_page=100`,
+    `/repos/${repository}/commits/${head}/statuses?per_page=100`,
   )
   const current = statuses.find((s) => s.context === GATE_CONTEXT)
   if (current?.state === verdict.state && current.description === description) return
-  await api(`/repos/${repository}/statuses/${pull.head}`, {
+  await api(`/repos/${repository}/statuses/${head}`, {
     method: 'POST',
     body: JSON.stringify({ context: GATE_CONTEXT, state: verdict.state, description }),
   })
+}
+
+async function disarmAutoMerge(pull: PullState) {
+  await graphql(
+    `mutation($id:ID!){disablePullRequestAutoMerge(input:{pullRequestId:$id}){clientMutationId}}`,
+    { id: pull.id },
+  )
 }
 
 async function armAutoMerge(pull: PullState) {
@@ -336,26 +368,53 @@ async function armAutoMerge(pull: PullState) {
 
 if (import.meta.main) {
   const dryRun = process.env.DRY_RUN === 'true'
-  const open = await api<{ number: number }[]>(`/repos/${repository}/pulls?state=open&per_page=100`)
-  const waiting: PullState[] = []
-  let failed = false
-  for (const { number } of open) {
+  const open = await pages<{ number: number; head: { sha: string } }>(`/repos/${repository}/pulls?state=open`)
+  const judged: { pull: PullState | null; head: string; verdict: Verdict }[] = []
+  let failed = open.truncated
+  const report = (error: unknown) => {
+    failed = true
+    console.error(error instanceof Error ? error.message : String(error))
+  }
+  for (const { number, head } of open.nodes) {
     try {
       const pull = await readPull(number)
       const verdict = evaluate(pull)
+      judged.push({ pull, head: pull.head, verdict })
       console.log(`#${number} ${pull.head.slice(0, 7)} ${verdict.state} : ${verdict.reason}`)
-      if (dryRun) {
+    } catch (error) {
+      // Une PR illisible ne garde pas un ancien « réussi ».
+      judged.push({
+        pull: null,
+        head: head.sha,
+        verdict: {
+          state: 'failure',
+          reason: 'La PR n’a pas pu être contrôlée ; nouvel essai au prochain passage.',
+        },
+      })
+      report(error)
+    }
+  }
+  const waiting: PullState[] = []
+  for (const { pull, head } of judged) {
+    const verdict = strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
+    if (dryRun) {
+      if (pull)
         console.log(
-          `  revue à redemander : ${needsReview(pull, Date.now())} ; fusion automatique : ${autoMergeable(pull)}`,
+          `  #${pull.number} statut ${verdict.state} ; revue à redemander : ${needsReview(pull, Date.now())} ; fusion automatique : ${autoMergeable(pull)}`,
         )
-        continue
-      }
-      await publish(pull, verdict)
-      if (verdict.state === 'success' && !pull.autoMerge && autoMergeable(pull)) await armAutoMerge(pull)
+      continue
+    }
+    try {
+      await publish(head, verdict)
+      if (!pull) continue
+      const ours = pull.autoMergeBy?.replace(/\[bot\]$/, '') === 'github-actions'
+      // Un commit ajouté peut sortir la PR de la fusion sans humain : la demande du robot est retirée.
+      if (ours && !autoMergeable(pull)) await disarmAutoMerge(pull)
+      if (verdict.state === 'success' && pull.autoMergeBy === null && autoMergeable(pull))
+        await armAutoMerge(pull)
       if (needsReview(pull, Date.now())) waiting.push(pull)
     } catch (error) {
-      failed = true
-      console.error(`#${number} : ${error instanceof Error ? error.message : String(error)}`)
+      report(error)
     }
   }
   // La plus ancienne d'abord, une par passage.
