@@ -1,0 +1,78 @@
+#### Article 267 bis|LEGIARTI000006304291
+
+En ce qui concerne les ventes à des agriculteurs, pour les besoins de leur consommation familiale, de produits fabriqués par des entreprises de transformation à partir de produits agricoles fournis par ces agriculteurs, la taxe sur la valeur ajoutée n'est due que sur la différence entre la valeur des produits fabriqués et celle des produits correspondants fournis par les agriculteurs auxquels la vente est consentie. Pour la détermination de cette différence, les valeurs s'entendent tous frais et taxes compris à l'exclusion de la taxe sur la valeur ajoutée et des prélèvements de toute nature assis en addition à cette taxe et suivant les mêmes règles que celle-ci. En outre, des modalités forfaitaires de calcul pourront être fixées par décret en Conseil d'Etat.
+
+Interface `AssietteTVATransformationAgricole@v1`. Version applicable du 1979-07-01 au 2027-01-01 exclu.
+
+L’appelant apprécie si la vente porte sur des produits transformés à partir des apports de l’agriculteur acheteur, pour sa consommation familiale, et fournit la valeur des produits fabriqués et celle des produits correspondants apportés, tous frais et taxes compris, hors taxe sur la valeur ajoutée et prélèvements assis en addition à elle. La sortie est l’assiette différentielle ; elle est absente hors de ce cas ou si la différence serait négative. Le forfait que peut fixer un décret n’est pas traduit.
+
+```catala
+déclaration champ d'application AssietteTVATransformationAgricole:
+  entrée date_d_application contenu date
+  entrée appréciation_vente_de_produits_transformés_issus_des_apports_du_même_agriculteur_pour_consommation_familiale contenu booléen
+  entrée valeur_fabriquée contenu argent
+  entrée valeur_apportée contenu argent
+  résultat assiette_différentielle contenu optionnel de argent
+
+champ d'application AssietteTVATransformationAgricole:
+  # LEGIARTI000006304291, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # LEGIARTI000006304291, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2027-01-01|
+  # Cohérence des entrées, CGI, article 267 bis : des valeurs ne sont pas négatives.
+  assertion valeur_fabriquée >= 0 € et valeur_apportée >= 0 €
+  # TODO juridique : le texte ne règle pas le cas d'une valeur des apports supérieure à celle des produits
+  # fabriqués ; l'assiette reste alors indéterminée.
+  # CGI, article 267 bis, premier alinéa : la taxe n'est due que sur la différence entre la valeur des
+  # produits fabriqués et celle des produits correspondants fournis par l'agriculteur acheteur.
+  définition assiette_différentielle égal à
+    si appréciation_vente_de_produits_transformés_issus_des_apports_du_même_agriculteur_pour_consommation_familiale
+      et valeur_fabriquée >= valeur_apportée
+    alors Présent contenu (valeur_fabriquée - valeur_apportée)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestAssietteTVATransformationAgricole:
+  vente_visée champ d'application AssietteTVATransformationAgricole
+  valeurs_égales champ d'application AssietteTVATransformationAgricole
+  écart_négatif champ d'application AssietteTVATransformationAgricole
+  autre_vente champ d'application AssietteTVATransformationAgricole
+  dernier_jour champ d'application AssietteTVATransformationAgricole
+
+champ d'application TestAssietteTVATransformationAgricole:
+  # LEGIARTI000006304291, date de début de la version : le cas s'applique dès le premier jour.
+  définition vente_visée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 500 € − 900 € = 600 €.
+  définition vente_visée.appréciation_vente_de_produits_transformés_issus_des_apports_du_même_agriculteur_pour_consommation_familiale égal à vrai
+  définition vente_visée.valeur_fabriquée égal à 1 500 €
+  définition vente_visée.valeur_apportée égal à 900 €
+  assertion vente_visée.assiette_différentielle = Présent contenu 600 €
+  # LEGIARTI000006304291, date de début de la version : le cas s'applique dès le premier jour.
+  définition valeurs_égales.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; valeurs égales : assiette nulle.
+  définition valeurs_égales.appréciation_vente_de_produits_transformés_issus_des_apports_du_même_agriculteur_pour_consommation_familiale égal à vrai
+  définition valeurs_égales.valeur_fabriquée égal à 1 500 €
+  définition valeurs_égales.valeur_apportée égal à 1 500 €
+  assertion valeurs_égales.assiette_différentielle = Présent contenu 0 €
+  # LEGIARTI000006304291, date de début de la version : le cas s'applique dès le premier jour.
+  définition écart_négatif.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apports de 1 600 € supérieurs : traitement hors périmètre.
+  définition écart_négatif.appréciation_vente_de_produits_transformés_issus_des_apports_du_même_agriculteur_pour_consommation_familiale égal à vrai
+  définition écart_négatif.valeur_fabriquée égal à 1 500 €
+  définition écart_négatif.valeur_apportée égal à 1 600 €
+  assertion écart_négatif.assiette_différentielle = Absent
+  # LEGIARTI000006304291, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_vente.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vente non qualifiée.
+  définition autre_vente.appréciation_vente_de_produits_transformés_issus_des_apports_du_même_agriculteur_pour_consommation_familiale égal à faux
+  définition autre_vente.valeur_fabriquée égal à 1 500 €
+  définition autre_vente.valeur_apportée égal à 900 €
+  assertion autre_vente.assiette_différentielle = Absent
+  # LEGIARTI000006304291, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vente visée le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2026-12-31|
+  définition dernier_jour.appréciation_vente_de_produits_transformés_issus_des_apports_du_même_agriculteur_pour_consommation_familiale égal à vrai
+  définition dernier_jour.valeur_fabriquée égal à 1 500 €
+  définition dernier_jour.valeur_apportée égal à 900 €
+  assertion dernier_jour.assiette_différentielle = Présent contenu 600 €
+```
