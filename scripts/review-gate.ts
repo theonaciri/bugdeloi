@@ -216,6 +216,7 @@ async function readPull(number: number): Promise<PullState> {
         id: string
         isDraft: boolean
         headRefOid: string
+        baseRefOid: string
         changedFiles: number
         autoMergeRequest: { enabledBy: { login: string } | null } | null
         commits: { nodes: { commit: { committedDate: string } }[] }
@@ -223,14 +224,16 @@ async function readPull(number: number): Promise<PullState> {
     }
   }>(
     `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
-      id isDraft headRefOid changedFiles autoMergeRequest{enabledBy{login}}
+      id isDraft headRefOid baseRefOid changedFiles autoMergeRequest{enabledBy{login}}
       commits(last:1){nodes{commit{committedDate}}}}}}`,
     { owner, name, number },
   )
   const pr = data.repository.pullRequest
-  // L'API REST donne l'ancien chemin d'un renommage, que GraphQL ne donne pas.
-  const files = await pages<{ filename: string; previous_filename?: string; status: string }>(
-    `/repos/${repository}/pulls/${number}/files`,
+  // Les fichiers du commit jugé lui-même, par comparaison entre SHA : lus par numéro de PR, ils pourraient être
+  // ceux d'un commit poussé entre-temps. L'API REST donne aussi l'ancien chemin d'un renommage. Elle s'arrête
+  // à 300 fichiers : au-delà, le nombre ne concorde plus et la PR est refusée.
+  const compared = await api<{ files?: { filename: string; previous_filename?: string; status: string }[] }>(
+    `/repos/${repository}/compare/${pr.baseRefOid}...${pr.headRefOid}`,
   )
   const reviews = await all<Written & { state: string; submittedAt: string; commit: { oid: string } | null }>(
     number,
@@ -290,7 +293,7 @@ async function readPull(number: number): Promise<PullState> {
     head: pr.headRefOid,
     headDate: pr.commits.nodes[0]?.commit.committedDate ?? new Date().toISOString(),
     autoMergeBy: pr.autoMergeRequest ? (pr.autoMergeRequest.enabledBy?.login ?? '') : null,
-    files: files.nodes.map((f) => ({
+    files: (compared.files ?? []).map((f) => ({
       path: f.filename,
       previousPath: f.previous_filename,
       status: f.status,
@@ -317,7 +320,6 @@ async function readPull(number: number): Promise<PullState> {
     guardApprovals,
     check: run ? { status: run.status, title: run.output.title ?? '' } : null,
     truncated:
-      files.truncated ||
       reviews.truncated ||
       comments.truncated ||
       threads.truncated ||
@@ -417,11 +419,12 @@ if (import.meta.main) {
       continue
     }
     try {
+      // Un commit ajouté peut sortir la PR de la fusion sans humain : la demande du robot est retirée, avant
+      // toute publication pour qu'un échec d'écriture du statut ne la laisse pas en place.
+      const ours = pull?.autoMergeBy?.replace(/\[bot\]$/, '') === 'github-actions'
+      if (pull && ours && !autoMergeable(pull)) await disarmAutoMerge(pull)
       await publish(head, verdict)
       if (!pull) continue
-      const ours = pull.autoMergeBy?.replace(/\[bot\]$/, '') === 'github-actions'
-      // Un commit ajouté peut sortir la PR de la fusion sans humain : la demande du robot est retirée.
-      if (ours && !autoMergeable(pull)) await disarmAutoMerge(pull)
       if (verdict.state === 'success' && pull.autoMergeBy === null && autoMergeable(pull))
         await armAutoMerge(pull)
     } catch (error) {
