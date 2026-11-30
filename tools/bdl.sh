@@ -420,23 +420,25 @@ from_base() {
 # « propriétaire/dépôt » d’un dépôt distant GitHub.
 github_slug() {
   local url
-  # L’URL configurée, avant toute réécriture « insteadOf ».
+  # L’URL configurée, avant toute réécriture « insteadOf ». Pour origin, celle où la branche est poussée ;
+  # upstream n’est jamais poussé.
   url=$(git config --get "remote.$1.url") || return 1
+  [[ $1 != origin ]] || url=$(git config --get remote.origin.pushurl || printf '%s' "$url")
   [[ $url =~ github\.com[:/]([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+)/?$ ]] || return 1
   printf '%s/%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]%.git}"
 }
 
-# gh pr create <base> <branche> <titre> <corps>. Depuis un fork, la PR vise le dépôt d’origine et nomme la
-# branche « propriétaire:branche ».
+# open_pr <base> <branche> <titre> <corps>. Depuis un fork, la PR vise le dépôt d’origine et nomme la branche
+# « propriétaire:branche » par l’API REST : « gh pr create --head » n’accepte pas un fork d’organisation.
 open_pr() {
   local base=$1 branch=$2 title=$3 body=$4 target fork
-  local -a repo=()
-  if [[ $base == upstream/* ]]; then
-    target=$(github_slug upstream) && fork=$(github_slug origin) || return 1
-    repo=(--repo "$target")
-    branch=${fork%%/*}:$branch
+  if [[ $base != upstream/* ]]; then
+    gh pr create --base "${base#*/}" --head "$branch" --title "$title" --body "$body"
+    return
   fi
-  gh pr create "${repo[@]}" --base "${base#*/}" --head "$branch" --title "$title" --body "$body"
+  target=$(github_slug upstream) && fork=$(github_slug origin) || return 1
+  gh api "repos/$target/pulls" --method POST \
+    -f "head=${fork%%/*}:$branch" -f "base=${base#upstream/}" -f "title=$title" -f "body=$body" --jq .html_url
 }
 
 pr_notes_section() {

@@ -381,6 +381,9 @@ describe('tools/bdl.sh', () => {
         git('remote', 'add', name, url)
         git('push', '--quiet', name, 'main')
       }
+      // L'URL de lecture d'origin diffère de celle où l'on pousse : le fork est celui de la poussée.
+      git('config', 'remote.origin.pushurl', 'https://github.com/fork-user/bugdeloi.git')
+      git('config', 'remote.origin.url', 'https://github.com/miroir/bugdeloi.git')
       // Le dépôt d'origine avance pendant le travail : la soumission reste possible depuis l'ancien commit.
       git('switch', '--quiet', '-c', 'ailleurs')
       await writeFile(join(repo, 'AUTRE'), 'autre contribution\n')
@@ -427,7 +430,7 @@ describe('tools/bdl.sh', () => {
       expect(result.code).toBe(0)
       expect(result.stdout).toContain(`Tâche déposée : ${ids[1]}`)
       expect(await requests()).toContain(
-        `gh pr create --repo theonaciri/bugdeloi --base main --head fork-user:corpus/lot-${ids[0]} --title`,
+        `gh api repos/theonaciri/bugdeloi/pulls --method POST -f head=fork-user:corpus/lot-${ids[0]} -f base=main -f title=`,
       )
       expect(await readdir(leases)).toEqual([])
     } finally {
