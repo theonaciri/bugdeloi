@@ -63,14 +63,18 @@ jobs:
           IMAGE="ghcr.io/${REPOSITORY_OWNER,,}/bugdeloi-catala@sha256:5f3f6572d073596f3f2b4b3b3ac6205f3743a7bf9cf81720c4d46744f7e48328"
           docker pull "$IMAGE" > "$log" 2>&1 || finish FAULT 'Catala 1.3.2 · docker pull' "$?"
 
-          mapfile -d '' -t FILES < <(cd corpus && find . -name '*.catala_fr' -print0 | sort -z)
+          # Copie sans tirets dans les noms de dossiers : voir tools/stage-corpus.sh (défaut de clerk 1.3.2).
+          STAGE=$(mktemp -d)
+          trap 'rm -rf "$log" "$STAGE"' EXIT
+          tools/stage-corpus.sh corpus "$STAGE" > "$log" 2>&1 || finish REJECTED 'N2 · copie du corpus' "$?"
+          mapfile -d '' -t FILES < <(cd "$STAGE" && find . -name '*.catala_fr' -print0 | sort -z)
           status=0
           docker run --rm --pull=never --network=none --read-only \
             --cpus=2 --memory=1g --memory-swap=1g --pids-limit=128 \
             --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
             --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
             -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
-            -v "$PWD/corpus:/work:ro" \
+            -v "$STAGE:/work:ro" \
             -w /work \
             "$IMAGE" \
             clerk test --color=never "${FILES[@]}" > "$log" 2>&1 || status=$?
@@ -82,17 +86,25 @@ jobs:
           esac
 
           ORACLE_DIR=$(mktemp -d)
-          trap 'rm -rf "$log" "$ORACLE_DIR"' EXIT
+          trap 'rm -rf "$log" "$STAGE" "$ORACLE_DIR"' EXIT
           chmod 755 "$ORACLE_DIR"
           mapfile -t ORACLE_FILES < <(bun scripts/check-oracles.ts --emit-dir "$ORACLE_DIR" 2> "$log") || finish REJECTED 'N3 · génération oracles' "$?"
           if (( ${#ORACLE_FILES[@]} )); then
+            # Même défaut de clerk pour les oracles : copie renommée, inclusions et chemins ajustés.
+            ORACLE_STAGE=$(mktemp -d)
+            trap 'rm -rf "$log" "$STAGE" "$ORACLE_DIR" "$ORACLE_STAGE"' EXIT
+            tools/stage-corpus.sh "$ORACLE_DIR" "$ORACLE_STAGE" > "$log" 2>&1 || finish REJECTED 'N3 · copie des oracles' "$?"
+            for i in "${!ORACLE_FILES[@]}"; do
+              file=${ORACLE_FILES[$i]}
+              if [[ $file == */* ]]; then dir=${file%/*}; ORACLE_FILES[$i]=${dir//-/_}/${file##*/}; fi
+            done
             status=0
             docker run --rm --pull=never --network=none --read-only \
               --cpus=2 --memory=1536m --memory-swap=1536m --pids-limit=128 \
               --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
               --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
               -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
-              -v "$ORACLE_DIR:/work:ro" \
+              -v "$ORACLE_STAGE:/work:ro" \
               -w /work \
               "$IMAGE" \
               clerk test -I . --color=never "${ORACLE_FILES[@]}" > "$log" 2>&1 || status=$?

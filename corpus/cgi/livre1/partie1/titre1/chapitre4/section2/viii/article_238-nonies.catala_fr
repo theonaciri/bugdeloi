@@ -1,0 +1,82 @@
+#### Article 238 nonies|LEGIARTI000006304095
+
+Lorsque l'acquéreur est une collectivité publique, la plus-value réalisée à l'occasion de l'aliénation d'un terrain non bâti ou d'un bien assimilé au sens du A de l'article 1594-0 G peut, pour l'établissement de l'impôt sur le revenu ou de l'impôt sur les sociétés, être rapportée, sur demande du redevable, au revenu de l'année au cours de laquelle l'indemnité a été effectivement perçue.
+
+Interface `ReportPlusValueCollectivité@v1`. Version applicable à compter du 1999-03-31, sans date de fin connue.
+
+L’appelant apprécie si l’acquéreur est une collectivité publique et si le bien aliéné est un terrain non bâti ou un bien assimilé au sens du A de l’article 1594-0 G, indique si le redevable demande le rattachement, puis fournit l’année de perception effective de l’indemnité et la plus-value. La sortie donne l’année à laquelle la plus-value est rapportée ; elle est absente quand la faculté n’est pas ouverte ou pas demandée.
+
+```catala
+déclaration structure ReportPlusValueCollectivitéRattachement:
+  donnée année contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application ReportPlusValueCollectivité:
+  entrée date_d_application contenu date
+  entrée appréciation_acquéreur_collectivité_publique contenu booléen
+  entrée appréciation_terrain_non_bâti_ou_assimilé contenu booléen
+  entrée demande_du_redevable contenu booléen
+  entrée année_de_perception_effective contenu entier
+  entrée plus_value contenu argent
+  résultat rattachement_optionnel contenu optionnel de ReportPlusValueCollectivitéRattachement
+
+champ d'application ReportPlusValueCollectivité:
+  # LEGIARTI000006304095, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+  # CGI, article 238 nonies : sur demande, la plus-value d'aliénation à une collectivité publique peut
+  # être rapportée au revenu de l'année de perception effective de l'indemnité.
+  définition rattachement_optionnel égal à
+    si appréciation_acquéreur_collectivité_publique
+      et appréciation_terrain_non_bâti_ou_assimilé
+      et demande_du_redevable
+    alors Présent contenu ReportPlusValueCollectivitéRattachement {
+      -- année: année_de_perception_effective
+      -- montant: plus_value
+    }
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestReportPlusValueCollectivité:
+  demande_admise champ d'application ReportPlusValueCollectivité
+  acquéreur_privé champ d'application ReportPlusValueCollectivité
+  autre_bien champ d'application ReportPlusValueCollectivité
+  sans_demande champ d'application ReportPlusValueCollectivité
+
+champ d'application TestReportPlusValueCollectivité:
+  # LEGIARTI000006304095, date de début de la version : le cas s'applique dès le premier jour.
+  définition demande_admise.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : 30 000 € rattachés à 2001.
+  définition demande_admise.appréciation_acquéreur_collectivité_publique égal à vrai
+  définition demande_admise.appréciation_terrain_non_bâti_ou_assimilé égal à vrai
+  définition demande_admise.demande_du_redevable égal à vrai
+  définition demande_admise.année_de_perception_effective égal à 2001
+  définition demande_admise.plus_value égal à 30 000 €
+  assertion demande_admise.rattachement_optionnel = Présent contenu ReportPlusValueCollectivitéRattachement { -- année: 2001 -- montant: 30 000 € }
+  # LEGIARTI000006304095, date de début de la version : le cas s'applique dès le premier jour.
+  définition acquéreur_privé.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : acquéreur qui n'est pas une collectivité publique.
+  définition acquéreur_privé.appréciation_acquéreur_collectivité_publique égal à faux
+  définition acquéreur_privé.appréciation_terrain_non_bâti_ou_assimilé égal à vrai
+  définition acquéreur_privé.demande_du_redevable égal à vrai
+  définition acquéreur_privé.année_de_perception_effective égal à 2001
+  définition acquéreur_privé.plus_value égal à 30 000 €
+  assertion acquéreur_privé.rattachement_optionnel = Absent
+  # LEGIARTI000006304095, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_bien.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : bien qui n'est ni un terrain non bâti ni un bien assimilé.
+  définition autre_bien.appréciation_acquéreur_collectivité_publique égal à vrai
+  définition autre_bien.appréciation_terrain_non_bâti_ou_assimilé égal à faux
+  définition autre_bien.demande_du_redevable égal à vrai
+  définition autre_bien.année_de_perception_effective égal à 2001
+  définition autre_bien.plus_value égal à 30 000 €
+  assertion autre_bien.rattachement_optionnel = Absent
+  # LEGIARTI000006304095, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_demande.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : aucune demande du redevable.
+  définition sans_demande.appréciation_acquéreur_collectivité_publique égal à vrai
+  définition sans_demande.appréciation_terrain_non_bâti_ou_assimilé égal à vrai
+  définition sans_demande.demande_du_redevable égal à faux
+  définition sans_demande.année_de_perception_effective égal à 2001
+  définition sans_demande.plus_value égal à 30 000 €
+  assertion sans_demande.rattachement_optionnel = Absent
+```
