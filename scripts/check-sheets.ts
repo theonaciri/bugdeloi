@@ -141,8 +141,8 @@ if (import.meta.main) {
   const errors: string[] = []
   for (const { status, path } of changes) {
     // Un lien symbolique ferait contrôler un autre fichier que celui que la PR ajoute.
-    if (!lstatSync(path).isFile()) {
-      errors.push(`${path} : une fiche est un fichier ordinaire.`)
+    if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) {
+      errors.push(`${path} : fiche absente, ou pas un fichier ordinaire.`)
       continue
     }
     const sheet = readFileSync(path, 'utf8')
