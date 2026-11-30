@@ -9,9 +9,12 @@
  * Exécuté par `.github/workflows/review-gate.yml` depuis la branche principale : le code d'une PR n'est
  * jamais exécuté. Pour chaque PR ouverte, le script
  * 1. publie le statut `coderabbit-gate` (exigé par la protection de branche) ;
- * 2. arme la fusion automatique d'une PR admise qui n'ajoute que des fichiers du corpus ;
- * 3. redemande une revue (« @coderabbitai review ») quand le commit n'a pas été relu : limite horaire
- *    atteinte, pause ou panne. Une seule demande par passage, pour rester sous la limite.
+ * 2. arme la fusion automatique d'une PR admise qui n'ajoute que des fichiers du corpus.
+ *
+ * « --request-reviews » fait seulement une autre tâche : redemander la revue (« @coderabbitai review ») d'un
+ * commit non relu (limite horaire, pause ou panne), une PR par passage. CodeRabbit ignore les demandes des
+ * robots : ce mode tourne sous le compte du mainteneur, par une minuterie locale
+ * (`infra/systemd/bugdeloi-review-requests.*`).
  */
 
 export const GATE_CONTEXT = 'coderabbit-gate'
@@ -111,8 +114,12 @@ export function needsReview(pull: PullState, now: number): boolean {
   if (pull.check?.title === 'Review completed' || pull.check?.title === 'Finished') {
     if (pull.threads.some((t) => isReviewer(t.openedBy) && !t.resolved)) return false
   }
+  // La demande d'un robot reste sans effet : elle ne retarde pas celle d'un compte.
   return !pull.comments.some(
-    (c) => c.bodies[0]?.trim() === REQUEST && now - Date.parse(c.createdAt) < RETRY_MS,
+    (c) =>
+      c.author !== 'github-actions' &&
+      c.bodies[0]?.trim() === REQUEST &&
+      now - Date.parse(c.createdAt) < RETRY_MS,
   )
 }
 
@@ -368,6 +375,7 @@ async function armAutoMerge(pull: PullState) {
 
 if (import.meta.main) {
   const dryRun = process.env.DRY_RUN === 'true'
+  const requestsOnly = process.argv.includes('--request-reviews')
   const open = await pages<{ number: number; head: { sha: string } }>(`/repos/${repository}/pulls?state=open`)
   const judged: { pull: PullState | null; head: string; verdict: Verdict }[] = []
   let failed = open.truncated
@@ -404,6 +412,10 @@ if (import.meta.main) {
         )
       continue
     }
+    if (requestsOnly) {
+      if (pull && needsReview(pull, Date.now())) waiting.push(pull)
+      continue
+    }
     try {
       await publish(head, verdict)
       if (!pull) continue
@@ -412,14 +424,13 @@ if (import.meta.main) {
       if (ours && !autoMergeable(pull)) await disarmAutoMerge(pull)
       if (verdict.state === 'success' && pull.autoMergeBy === null && autoMergeable(pull))
         await armAutoMerge(pull)
-      if (needsReview(pull, Date.now())) waiting.push(pull)
     } catch (error) {
       report(error)
     }
   }
   // La plus ancienne d'abord, une par passage.
   const next = waiting.sort((a, b) => a.headDate.localeCompare(b.headDate))[0]
-  if (next && process.env.REQUEST_REVIEWS === 'true') {
+  if (next) {
     await api(`/repos/${repository}/issues/${next.number}/comments`, {
       method: 'POST',
       body: JSON.stringify({ body: REQUEST }),

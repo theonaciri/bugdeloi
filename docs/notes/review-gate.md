@@ -33,9 +33,27 @@ conclu.
 
 ## Revue automatique après la limite
 
-Toutes les dix minutes, le workflow redemande la revue d'**une** PR dont le commit n'a pas été relu (la plus
-ancienne), au plus une fois toutes les vingt minutes par PR. La pause automatique après cinq commits est
-désactivée. GitHub peut retarder les minuteurs, et les suspend dans un dépôt inactif depuis soixante jours.
+CodeRabbit ignore les demandes postées par un robot (essai du 30/11, PR #68 : aucun accusé de réception à
+`github-actions[bot]`). La redemande tourne donc sur la machine du mainteneur, sous son compte `gh`. Toutes les
+dix minutes, elle redemande la revue d'**une** PR dont le commit n'a pas été relu (la plus ancienne), au plus
+une fois toutes les vingt minutes par PR. La pause automatique après cinq commits est désactivée.
+
+La minuterie exécute une **copie** du script, installée à la main depuis `main` : un nouveau code ne reçoit le
+jeton que si on l'a choisi. Installation et mise à jour :
+
+```bash
+git fetch origin
+mkdir -p ~/.local/share/bugdeloi/review-requests ~/.config/systemd/user
+git show origin/main:scripts/review-gate.ts > ~/.local/share/bugdeloi/review-requests/review-gate.ts
+for unit in service timer; do
+  git show "origin/main:infra/systemd/bugdeloi-review-requests.$unit" > ~/.config/systemd/user/bugdeloi-review-requests.$unit
+done
+systemctl --user daemon-reload
+systemctl --user enable --now bugdeloi-review-requests.timer
+journalctl --user -u bugdeloi-review-requests -n 20   # derniers passages
+```
+
+Pour l'arrêter : `systemctl --user stop bugdeloi-review-requests.timer`, puis `disable`.
 
 ## Fusion automatique
 

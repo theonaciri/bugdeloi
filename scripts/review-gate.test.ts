@@ -133,12 +133,15 @@ describe('revue à redemander', () => {
     expect(needsReview(pull({ reviews: [], threads: open }), now)).toBe(false)
     expect(needsReview(pull({ reviews: [] }), now)).toBe(true)
     const asked = (createdAt: string) => ({
-      author: 'github-actions',
+      author: 'mainteneur',
       bodies: ['@coderabbitai review'],
       createdAt,
     })
     expect(needsReview(pull({ ...unreviewed, comments: [asked('2026-11-30T11:50:00Z')] }), now)).toBe(false)
     expect(needsReview(pull({ ...unreviewed, comments: [asked('2026-11-30T11:30:00Z')] }), now)).toBe(true)
+    // Un robot n'est pas entendu : sa demande ne retarde rien.
+    const byBot = { ...asked('2026-11-30T11:50:00Z'), author: 'github-actions' }
+    expect(needsReview(pull({ ...unreviewed, comments: [byBot] }), now)).toBe(true)
   })
 })
 
