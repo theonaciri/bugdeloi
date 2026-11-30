@@ -43,6 +43,7 @@ déclaration champ d'application MoyenneBénéfices100Bis:
   interne moyenne contenu optionnel de argent
   interne option_de_trois_ans_révoquée contenu booléen
   interne années_couvertes_de_la_fenêtre contenu liste de entier
+  interne années_à_qualifier_de_la_fenêtre contenu liste de entier
   interne montants_des_années_couvertes contenu liste de MoyenneBénéfices100BisMontants
   résultat bénéfice_moyenné_selon_100_bis contenu optionnel de argent
   résultat contribution_résiduelle_années_couvertes_après_révocation contenu optionnel de argent
@@ -110,6 +111,22 @@ champ d'application MoyenneBénéfices100Bis:
            (si (e.événement sous forme RévocationExpresse) et e.année <= exercice et e.année > dernière
             alors e.année sinon dernière))
 
+  # TODO juridique : quand la dernière option et la dernière révocation connues à une année portent le même
+  # millésime, leur ordre n'est pas fourni : la couverture de cette année et des suivantes reste à qualifier
+  # jusqu'à un nouvel acte.
+  # CGI, article 100 bis, I : année d'imposition et deux précédentes.
+  définition années_à_qualifier_de_la_fenêtre égal à
+    liste de exercice parmi
+      # CGI, article 100 bis, I : année d'imposition et deux précédentes.
+      [année_d_imposition - 2; année_d_imposition - 1; année_d_imposition]
+    tel que
+      (existe o parmi option_et_révocation tel que
+        (o.événement sous forme OptionTroisAns) et o.année <= exercice
+        et (existe r parmi option_et_révocation tel que
+              (r.événement sous forme RévocationExpresse) et r.année = o.année)
+        et non (existe plus_récent parmi option_et_révocation tel que
+              plus_récent.année > o.année et plus_récent.année <= exercice))
+
   définition montants_des_années_couvertes égal à
     liste de a parmi recettes_et_dépenses tel que
       existe exercice parmi années_couvertes_de_la_fenêtre tel que exercice = a.année
@@ -124,17 +141,12 @@ champ d'application MoyenneBénéfices100Bis:
     sinon si cinq_ans_choisis alors OptionDeCinqAns
     # CGI, article 100 bis : repère zéro, aucune option antérieure.
     sinon si dernière_option_de_trois_ans = 0 alors AucuneOption
-    # TODO juridique : une année de la période portant à la fois une option et une révocation laisse la
-    # contribution résiduelle à qualifier, l'ordre des deux actes n'étant pas fourni.
+    # TODO juridique : une année de la période dont la couverture dépend d'un ordre inconnu laisse la
+    # contribution résiduelle à qualifier ; l'obligation n'est alors vraie que si une autre année est
+    # certainement couverte (faux signifie « non établie »).
     sinon si option_de_trois_ans_révoquée
-      et (existe exercice parmi
-            # CGI, article 100 bis, I : année d'imposition et deux précédentes.
-            [année_d_imposition - 2; année_d_imposition - 1; année_d_imposition]
-          tel que
-            (existe o parmi option_et_révocation tel que
-              (o.événement sous forme OptionTroisAns) et o.année = exercice)
-            et (existe r parmi option_et_révocation tel que
-              (r.événement sous forme RévocationExpresse) et r.année = exercice))
+      # CGI, article 100 bis, I : repère zéro, aucune année à qualifier.
+      et nombre de années_à_qualifier_de_la_fenêtre > 0
     alors OptionÀQualifier
     sinon si option_de_trois_ans_révoquée
     alors
@@ -203,6 +215,8 @@ champ d'application MoyenneBénéfices100Bis:
 
 #[test]
 déclaration champ d'application TestMoyenneBénéfices100Bis:
+  option_avant_la_période champ d'application MoyenneBénéfices100Bis
+  même_année_avant_la_période champ d'application MoyenneBénéfices100Bis
   même_année_dans_la_période champ d'application MoyenneBénéfices100Bis
   année_couverte_sans_montant champ d'application MoyenneBénéfices100Bis
   effets_épuisés champ d'application MoyenneBénéfices100Bis
@@ -460,4 +474,27 @@ champ d'application TestMoyenneBénéfices100Bis:
     -- Absent : vrai)
   assertion même_année_dans_la_période.option_applicable sous forme OptionÀQualifier
   assertion même_année_dans_la_période.déclaration_contrôlée_requise_pour_activité
+  # LEGIARTI000006307222, date de début de la version : le cas s'applique dès le premier jour.
+  définition même_année_avant_la_période.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; option et révocation en 1992, révocation en 1994 : couverture de 1993 inconnue.
+  définition même_année_avant_la_période.année_d_imposition égal à 1995
+  définition même_année_avant_la_période.appréciation_activité_littéraire_scientifique_artistique_ou_sportive égal à vrai
+  définition même_année_avant_la_période.déclaration_contrôlée_à_la_demande égal à vrai
+  définition même_année_avant_la_période.option_et_révocation égal à [MoyenneBénéfices100BisÉvénement { -- année: 1992 -- événement: OptionTroisAns }; MoyenneBénéfices100BisÉvénement { -- année: 1992 -- événement: RévocationExpresse }; MoyenneBénéfices100BisÉvénement { -- année: 1994 -- événement: RévocationExpresse }]
+  définition même_année_avant_la_période.recettes_et_dépenses égal à [MoyenneBénéfices100BisMontants { -- année: 1991 -- recettes: 100 € -- dépenses: 0 € }; MoyenneBénéfices100BisMontants { -- année: 1992 -- recettes: 50 € -- dépenses: 10 € }; MoyenneBénéfices100BisMontants { -- année: 1993 -- recettes: 30 € -- dépenses: 0 € }; MoyenneBénéfices100BisMontants { -- année: 1994 -- recettes: 20 € -- dépenses: 0 € }; MoyenneBénéfices100BisMontants { -- année: 1995 -- recettes: 80 € -- dépenses: 0 € }]
+  assertion (selon même_année_avant_la_période.contribution_résiduelle_années_couvertes_après_révocation sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion même_année_avant_la_période.option_applicable sous forme OptionÀQualifier
+  assertion non même_année_avant_la_période.déclaration_contrôlée_requise_pour_activité
+  # LEGIARTI000006307222, date de début de la version : le cas s'applique dès le premier jour.
+  définition option_avant_la_période.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; option en 1992 sans révocation cette année, révocation en 1994 : 30 € / 3 = 10 €.
+  définition option_avant_la_période.année_d_imposition égal à 1995
+  définition option_avant_la_période.appréciation_activité_littéraire_scientifique_artistique_ou_sportive égal à vrai
+  définition option_avant_la_période.déclaration_contrôlée_à_la_demande égal à vrai
+  définition option_avant_la_période.option_et_révocation égal à [MoyenneBénéfices100BisÉvénement { -- année: 1992 -- événement: OptionTroisAns }; MoyenneBénéfices100BisÉvénement { -- année: 1994 -- événement: RévocationExpresse }]
+  définition option_avant_la_période.recettes_et_dépenses égal à [MoyenneBénéfices100BisMontants { -- année: 1991 -- recettes: 100 € -- dépenses: 0 € }; MoyenneBénéfices100BisMontants { -- année: 1992 -- recettes: 50 € -- dépenses: 10 € }; MoyenneBénéfices100BisMontants { -- année: 1993 -- recettes: 30 € -- dépenses: 0 € }; MoyenneBénéfices100BisMontants { -- année: 1994 -- recettes: 20 € -- dépenses: 0 € }; MoyenneBénéfices100BisMontants { -- année: 1995 -- recettes: 80 € -- dépenses: 0 € }]
+  assertion option_avant_la_période.contribution_résiduelle_années_couvertes_après_révocation = Présent contenu 10 €
+  assertion option_avant_la_période.option_applicable sous forme EffetsRésiduelsAprèsRévocation
 ```
