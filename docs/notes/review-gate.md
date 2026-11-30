@@ -96,9 +96,14 @@ rien ne fusionne). L'approbation obligatoire reste en place.
   gh workflow disable review-gate.yml || true
   state=$(gh api "repos/$GH_REPO/actions/workflows/review-gate.yml" --jq .state)
   [[ $state == disabled_* ]] || exit 1
+  # Une requête paginée par état non terminé, dans l'ordre du cycle de vie : une exécution qui avance entre deux
+  # requêtes reste vue. « || return 1 » : dans $( ), bash n'applique pas « set -e » au corps d'une fonction.
   unfinished() {
-    gh run list --workflow review-gate.yml --all --limit 1000 --json databaseId,status \
-      --jq '.[] | select(.status != "completed") | .databaseId'
+    local status
+    for status in requested waiting pending queued in_progress; do
+      gh api --paginate "repos/$GH_REPO/actions/workflows/review-gate.yml/runs?status=$status&per_page=100" \
+        --jq '.workflow_runs[].id' || return 1
+    done
   }
   while true; do
     runs=$(unfinished)
@@ -106,8 +111,7 @@ rien ne fusionne). L'approbation obligatoire reste en place.
     for run in $runs; do gh run cancel "$run" || true; done # une exécution peut finir entre-temps
     sleep 10
   done
-  armed=$(gh pr list --state open --limit 1000 --json number,autoMergeRequest \
-    --jq '.[] | select(.autoMergeRequest) | .number')
+  armed=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[] | select(.auto_merge) | .number')
   for n in $armed; do gh pr merge "$n" --disable-auto; done
   echo '{"checks":[{"context":"verify","app_id":15368},{"context":"corpus-check","app_id":15368},{"context":"CodeRabbit","app_id":347564}]}' |
     gh api -X PATCH repos/theonaciri/bugdeloi/branches/main/protection/required_status_checks --input -
