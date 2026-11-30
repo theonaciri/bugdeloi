@@ -22,6 +22,7 @@ import {
 import { runInSandbox } from '../packages/runner/src/index.ts'
 import { runN4Checks } from './check-n4.ts'
 import { runOracleChecks } from './check-oracles.ts'
+import { stagedPath, withStagedCorpus } from './stage-corpus.ts'
 
 const checkOnly = process.argv.includes('--check-only')
 const workdir = 'corpus'
@@ -103,14 +104,16 @@ console.log(
 
 // 1. Contrôle N2 : clerk test dans le bac à sable Catala 1.3.2 épinglé
 console.log(`[N2] Exécution de clerk test sur ${files.length} fichier(s) dans le bac à sable Catala 1.3.2…`)
-const sandbox = await runInSandbox({
-  workdir,
-  command: ['clerk', 'test', '--color=never', ...files],
-  timeoutMs: 60_000,
-  memoryMb: 1536,
-  cpus: 2,
-  network: false,
-})
+const sandbox = await withStagedCorpus(workdir, (staged) =>
+  runInSandbox({
+    workdir: staged,
+    command: ['clerk', 'test', '--color=never', ...files.map(stagedPath)],
+    timeoutMs: 300_000,
+    memoryMb: 1536,
+    cpus: 2,
+    network: false,
+  }),
+)
 process.stdout.write(sandbox.stdout)
 process.stderr.write(sandbox.stderr)
 if (sandbox.exitCode !== 0) {

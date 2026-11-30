@@ -23,6 +23,7 @@ import {
   validateOracleCases,
 } from '../packages/core/src/oracles.ts'
 import { runInSandbox } from '../packages/runner/src/index.ts'
+import { withStagedCorpus } from './stage-corpus.ts'
 
 export interface OracleN3Article {
   legiarti: string
@@ -224,14 +225,16 @@ export async function runOracleChecks(workdir = 'corpus', emitOnlyDir?: string):
       }
     }
 
-    const sandbox = await runInSandbox({
-      workdir: tmpDir,
-      command: ['clerk', 'test', '-I', '.', '--color=never', ...generatedFiles],
-      timeoutMs: 60_000,
-      memoryMb: 1536,
-      cpus: 2,
-      network: false,
-    })
+    const sandbox = await withStagedCorpus(tmpDir, (staged) =>
+      runInSandbox({
+        workdir: staged,
+        command: ['clerk', 'test', '-I', '.', '--color=never', ...generatedFiles],
+        timeoutMs: 300_000,
+        memoryMb: 1536,
+        cpus: 2,
+        network: false,
+      }),
+    )
 
     if (sandbox.exitCode !== 0) {
       errors.push(

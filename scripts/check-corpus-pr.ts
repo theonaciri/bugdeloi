@@ -8,16 +8,17 @@
  * - Présence d'au moins un bloc ```catala avec une déclaration/définition/règle
  * - Unicité de chaque `LEGIARTI` dans tout `corpus/`
  * - Unicité de chaque déclaration Catala (structure, énumération, champ d'application hors Test*)
- * - Pour une traduction dont la fiche d'analyse existe (`corpus/analyses/<LEGIARTI>.md`) :
- *   le texte cité dans la fiche (dont l'empreinte égale celle de LEGI) figure à l'identique dans le
- *   fichier, et le champ d'application de l'interface figée est déclaré. Sans base LEGI : la fiche
- *   fusionnée fait foi, `promote-corpus` recontrôle contre LEGI après fusion.
+ * - Toute traduction a une fiche d'analyse (`corpus/analyses/<LEGIARTI>.md`) dont la citation en `>`
+ *   a l'empreinte annoncée : sinon le contrôle échoue (il ne saute jamais une vérification en silence).
+ *   Le texte cité figure à l'identique dans le fichier, le champ d'application de l'interface figée est
+ *   déclaré, et la borne de `date_d_application` est la date de version de la fiche. Sans base LEGI :
+ *   `check-sheets.ts` compare les fiches nouvelles à LEGI en CI, `promote-corpus` recontrôle après fusion.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
 import { validateOracleCases } from '../packages/core/src/oracles.ts'
 import { runN4Checks } from './check-n4.ts'
+import { citedText, RESERVED, sheetVersion } from './corpus-sheet.ts'
 
 /** Même normalisation que `promote-corpus` : espaces et apostrophes unifiés. */
 function normalize(text: string): string {
@@ -73,36 +74,46 @@ function declarations(code: string): Map<string, string> {
   return found
 }
 
-/** Texte officiel et interface figée d'une fiche d'analyse, si sa citation a l'empreinte LEGI. */
-function frozenAnalysis(legiarti: string): {
+/** Texte officiel et interface figée d'une fiche d'analyse, si sa citation a l'empreinte annoncée. */
+function frozenAnalysis(path: string): {
   text: string
+  date: string | null
   scope: string | null
   version: string | null
   file: string
   declared: Map<string, string> | null
 } | null {
-  const path = latestAnalysisPath(legiarti)
-  if (!path) return null
   const fiche = readFileSync(path, 'utf8')
-  const hash = /SHA-256\s*`([0-9a-f]{64})`/.exec(fiche)?.[1]
-  const quote = fiche
-    .split('\n')
-    .filter((l) => l.startsWith('>'))
-    .map((l) => l.replace(/^>\s?/, ''))
-    .join('\n')
-  if (!hash || !quote || sha256Hex(normalizeLegalText(quote)) !== hash) return null
+  const text = citedText(fiche)
+  if (text === null) return null
   const section = fiche.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
   const block = /```catala\n([\s\S]*?)```/.exec(section)?.[1]
   const prose = section.replace(/```catala\n[\s\S]*?```/g, ' ')
   const named = /`(\p{Lu}[\p{L}\p{N}_]*)@(v\d+)`/u.exec(prose)
   return {
-    text: quote,
+    text,
+    date: sheetVersion(fiche),
     scope: named?.[1] ?? null,
     version: named ? `${named[1]}@${named[2]}` : null,
     file: path,
     declared: block ? declarations(block) : null,
   }
 }
+
+// Traductions antérieures aux fiches d'analyse. Liste fermée : une nouvelle traduction exige une fiche.
+const WITHOUT_SHEET = new Set([
+  'cgi/livre1/partie1/titre1/chapitre1/section5/noyau_ir.catala_fr',
+  'cgi/livre1/partie1/titre2/chapitre1/section5/i/a/article_278.catala_fr',
+  'cgi/livre1/partie1/titre2/chapitre1/section5/i/article_278-0.catala_fr',
+  'cgi/livre1/partie1/titre4/chapitre1/section2/vi/a/6/article_757-c.catala_fr',
+  'cgi/livre1/partie1/titre4/chapitre1/section2/vi/b/2/b/3/article_775.catala_fr',
+  'css/decrets-en-conseil-detat/livre1/titre6/chapitre-preliminaire/section3/sous-section1/article_r160-19.catala_fr',
+  'css/decrets-en-conseil-detat/livre1/titre6/chapitre-preliminaire/section3/sous-section1/article_r160-20.catala_fr',
+  'css/decrets-en-conseil-detat/livre1/titre6/chapitre1/section1/sous-section3/article_r161-9.catala_fr',
+  'css/decrets-simples/livre8/titre4/chapitre6/article_d846-1.catala_fr',
+  'css/decrets-simples/livre8/titre4/chapitre6/article_d846-2.catala_fr',
+  'css/decrets-simples/livre8/titre4/chapitre6/article_d846-3.catala_fr',
+])
 
 const workdir = 'corpus'
 const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: workdir })).sort()
@@ -115,38 +126,6 @@ if (files.length === 0) {
 const seenLegiarti = new Map<string, string>()
 const seenSymbols = new Map<string, string>()
 const declRe = /^\s*déclaration\s+(structure|énumération|champ d'application)\s+([^\s:]+)\s*:/gm
-// Mots-clés d'un seul mot du lexer français de Catala 1.3.2 (compiler/surface/lexer_fr.cppo.ml) qu'un
-// agent est tenté d'employer comme nom : le compilateur n'en donne qu'une erreur de syntaxe obscure.
-const RESERVED = new Set([
-  'résultat',
-  'entrée',
-  'interne',
-  'contexte',
-  'donnée',
-  'condition',
-  'conséquence',
-  'état',
-  'étiquette',
-  'exception',
-  'type',
-  'règle',
-  'structure',
-  'somme',
-  'contenu',
-  'date',
-  'durée',
-  'argent',
-  'entier',
-  'décimal',
-  'booléen',
-  'an',
-  'mois',
-  'jour',
-  'minimum',
-  'maximum',
-  'définition',
-  'assertion',
-])
 // Champ de structure, entrée, sortie ou variable interne : `donnée <nom> contenu`, `entrée <nom> contenu`…
 const fieldRe =
   /^\s*(donnée|entrée|résultat|interne|contexte)\s+(?:(?:entrée|résultat)\s+)?([^\s]+)\s+contenu\b/gm
@@ -257,7 +236,31 @@ for (const file of files) {
     ),
   )
   for (const legiarti of headings) {
-    const frozen = legiarti && !isInterface ? frozenAnalysis(legiarti) : null
+    const sheet = legiarti && !isInterface ? latestAnalysisPath(legiarti) : null
+    if (legiarti && !isInterface && !sheet && !WITHOUT_SHEET.has(file)) {
+      console.error(
+        `[N2 ECHEC] ${file} : aucune fiche d'analyse corpus/analyses/${legiarti}.md. Une traduction suit une fiche fusionnée.`,
+      )
+      process.exit(1)
+    }
+    const frozen = sheet ? frozenAnalysis(sheet) : null
+    if (sheet && !frozen) {
+      console.error(
+        `[N2 ECHEC] ${file} : ${sheet} n'a pas de citation en \`>\` dont l'empreinte égale son SHA-256 (sans bloc de code autour du texte). Le texte et l'interface ne peuvent pas être contrôlés.`,
+      )
+      process.exit(1)
+    }
+    if (frozen?.date) {
+      const joined = codeBlocks.join('\n')
+      const bounded = /^\s*entrée\s+date_d_application\s/m.test(joined)
+      const bounds = [...joined.matchAll(/date_d_application\s*>=\s*\|(\d{4}-\d{2}-\d{2})\|/g)]
+      if (bounded && !bounds.some((m) => m[1] === frozen.date)) {
+        console.error(
+          `[N2 ECHEC] ${file} : « assertion date_d_application >= |${frozen.date}| » attendue, date de version de ${frozen.file}.`,
+        )
+        process.exit(1)
+      }
+    }
     if (frozen && !prose.includes(normalize(frozen.text))) {
       console.error(
         `[N2 ECHEC] ${file} : le texte de ${legiarti} diffère de celui de corpus/analyses/${legiarti}.md (texte LEGI). Recopie-le à l'identique.`,
@@ -315,13 +318,7 @@ if (forbiddenScripts.length > 0) {
 const v2Analyses = Array.from(new Bun.Glob('analyses/LEGIARTI*.v*.md').scanSync({ cwd: workdir })).sort()
 for (const file of v2Analyses) {
   const fiche = readFileSync(join(workdir, file), 'utf8')
-  const hash = /SHA-256\s*`([0-9a-f]{64})`/.exec(fiche)?.[1]
-  const quote = fiche
-    .split('\n')
-    .filter((l) => l.startsWith('>'))
-    .map((l) => l.replace(/^>\s?/, ''))
-    .join('\n')
-  if (!hash || !quote || sha256Hex(normalizeLegalText(quote)) !== hash) {
+  if (citedText(fiche) === null) {
     console.error(
       `[N1 ECHEC] ${file} : empreinte SHA-256 absente ou incohérente avec le texte cité en \`>\`.`,
     )
