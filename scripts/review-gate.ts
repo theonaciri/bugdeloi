@@ -22,6 +22,9 @@ export const GATE_CONTEXT = 'coderabbit-gate'
 export const GUARD_PHRASE = 'garde-fous approuvés'
 const REVIEWER = 'coderabbitai'
 const REVIEWER_APP_ID = 347564
+const ACTIONS_APP_ID = 15368
+/** Seule branche protégée : les fusions sans humain n'ont lieu que vers elle. */
+const PROTECTED_BRANCH = 'main'
 const REQUEST = '@coderabbitai review'
 /** Délai laissé à la revue automatique d'un commit, puis entre deux demandes pour une même PR. */
 const GRACE_MS = 10 * 60_000
@@ -33,6 +36,10 @@ export interface PullState {
   isDraft: boolean
   head: string
   headDate: string
+  /** Branche visée. */
+  base: string
+  /** Le contrôle « corpus-check » a réussi sur ce commit. */
+  corpusPassed: boolean
   /** Qui a armé la fusion automatique, s'il y en a une. */
   autoMergeBy: string | null
   /** Fichiers de la PR ; « previousPath » est l'ancien chemin d'un fichier renommé. */
@@ -137,6 +144,34 @@ export function autoMergeable(pull: PullState): boolean {
   )
 }
 
+/**
+ * Fusion sans humain : armée pour une PR admise qui n'ajoute que du corpus, vise la branche protégée et a
+ * réussi le contrôle du corpus ; retirée, si le robot l'a armée, dès qu'une condition manque.
+ */
+export function mergeAction(pull: PullState, verdict: Verdict): 'arm' | 'disarm' | 'none' {
+  const allowed =
+    verdict.state === 'success' && pull.base === PROTECTED_BRANCH && pull.corpusPassed && autoMergeable(pull)
+  const ours = pull.autoMergeBy?.replace(/\[bot\]$/, '') === 'github-actions'
+  if (ours && !allowed) return 'disarm'
+  return allowed && pull.autoMergeBy === null ? 'arm' : 'none'
+}
+
+/** Revue de validation des garde-fous : un « Comment » d'une personne, ni retiré ni autre, portant la ligne. */
+export function isGuardReview(review: { author: Actor; state: string; body: string }): boolean {
+  return (
+    review.author?.__typename === 'User' &&
+    review.state === 'COMMENTED' &&
+    new RegExp(`^\\s*${GUARD_PHRASE}\\s*$`, 'im').test(review.body)
+  )
+}
+
+/** Vrai si des versions d'un texte échappent au contrôle (trop nombreuses, effacées ou expurgées). */
+export function hidesHistory(text: Pick<Written, 'author' | 'userContentEdits'>): boolean {
+  if (isReviewer(text.author?.login ?? null)) return false
+  const { pageInfo, nodes } = text.userContentEdits
+  return pageInfo.hasNextPage || nodes.some((edit) => edit.diff === null || edit.deletedAt !== null)
+}
+
 // ── Accès à GitHub ──────────────────────────────────────────────────────────────────────────────
 
 const repository = process.env.GITHUB_REPOSITORY ?? 'theonaciri/bugdeloi'
@@ -205,9 +240,13 @@ interface Written {
   author: Actor
   body: string
   createdAt: string
-  userContentEdits: { pageInfo: { hasNextPage: boolean }; nodes: { diff: string | null }[] }
+  userContentEdits: {
+    pageInfo: { hasNextPage: boolean }
+    nodes: { diff: string | null; deletedAt: string | null }[]
+  }
 }
-const written = 'author{login} body createdAt userContentEdits(first:20){pageInfo{hasNextPage} nodes{diff}}'
+const written =
+  'author{login} body createdAt userContentEdits(first:20){pageInfo{hasNextPage} nodes{diff deletedAt}}'
 
 async function readPull(number: number): Promise<PullState> {
   const data = await graphql<{
@@ -217,6 +256,7 @@ async function readPull(number: number): Promise<PullState> {
         isDraft: boolean
         headRefOid: string
         baseRefOid: string
+        baseRefName: string
         changedFiles: number
         autoMergeRequest: { enabledBy: { login: string } | null } | null
         commits: { nodes: { commit: { committedDate: string } }[] }
@@ -224,7 +264,7 @@ async function readPull(number: number): Promise<PullState> {
     }
   }>(
     `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
-      id isDraft headRefOid baseRefOid changedFiles autoMergeRequest{enabledBy{login}}
+      id isDraft headRefOid baseRefOid baseRefName changedFiles autoMergeRequest{enabledBy{login}}
       commits(last:1){nodes{commit{committedDate}}}}}}`,
     { owner, name, number },
   )
@@ -261,10 +301,9 @@ async function readPull(number: number): Promise<PullState> {
     ...reviews.nodes,
     ...threads.nodes.flatMap((t) => t.comments.nodes),
   ]
-  const guardLine = new RegExp(`^\\s*${GUARD_PHRASE}\\s*$`, 'im')
   const guardApprovals: PullState['guardApprovals'] = []
   for (const review of reviews.nodes) {
-    if (review.author?.__typename !== 'User' || !guardLine.test(review.body)) continue
+    if (!isGuardReview(review) || !review.author) continue
     const access = await api<{ permission: string }>(
       `/repos/${repository}/collaborators/${encodeURIComponent(review.author.login)}/permission`,
     ).catch(() => ({ permission: 'none' }))
@@ -274,23 +313,30 @@ async function readPull(number: number): Promise<PullState> {
       edited: review.userContentEdits.nodes.length > 0,
     })
   }
-  const runs = await api<{
-    check_runs: {
-      app: { id: number }
-      status: string
-      started_at: string
-      output: { title: string | null }
-    }[]
-  }>(`/repos/${repository}/commits/${pr.headRefOid}/check-runs?check_name=CodeRabbit&per_page=100`)
-  const run = runs.check_runs
-    .filter((r) => r.app.id === REVIEWER_APP_ID)
-    .sort((a, b) => a.started_at.localeCompare(b.started_at))
-    .at(-1)
+  const latestRun = async (check: string, app: number) => {
+    const { check_runs } = await api<{
+      check_runs: {
+        app: { id: number }
+        status: string
+        conclusion: string | null
+        started_at: string
+        output: { title: string | null }
+      }[]
+    }>(`/repos/${repository}/commits/${pr.headRefOid}/check-runs?check_name=${check}&per_page=100`)
+    return check_runs
+      .filter((r) => r.app.id === app)
+      .sort((a, b) => a.started_at.localeCompare(b.started_at))
+      .at(-1)
+  }
+  const run = await latestRun('CodeRabbit', REVIEWER_APP_ID)
+  const corpus = await latestRun('corpus-check', ACTIONS_APP_ID)
   return {
     id: pr.id,
     number,
     isDraft: pr.isDraft,
     head: pr.headRefOid,
+    base: pr.baseRefName,
+    corpusPassed: corpus?.conclusion === 'success',
     headDate: pr.commits.nodes[0]?.commit.committedDate ?? new Date().toISOString(),
     autoMergeBy: pr.autoMergeRequest ? (pr.autoMergeRequest.enabledBy?.login ?? '') : null,
     files: (compared.files ?? []).map((f) => ({
@@ -325,7 +371,7 @@ async function readPull(number: number): Promise<PullState> {
       threads.truncated ||
       events.truncated ||
       threads.nodes.some((t) => t.comments.pageInfo.hasNextPage) ||
-      texts.some((c) => !isReviewer(c.author?.login ?? null) && c.userContentEdits.pageInfo.hasNextPage),
+      texts.some(hidesHistory),
   }
 }
 
@@ -418,15 +464,13 @@ if (import.meta.main) {
       if (pull && needsReview(pull, Date.now())) waiting.push(pull)
       continue
     }
+    // Le retrait d'une fusion et la publication du statut échouent chacun pour soi ; rien n'est armé sans
+    // statut publié.
+    const action = pull ? mergeAction(pull, verdict) : 'none'
+    if (pull && action === 'disarm') await disarmAutoMerge(pull).catch(report)
     try {
-      // Un commit ajouté peut sortir la PR de la fusion sans humain : la demande du robot est retirée, avant
-      // toute publication pour qu'un échec d'écriture du statut ne la laisse pas en place.
-      const ours = pull?.autoMergeBy?.replace(/\[bot\]$/, '') === 'github-actions'
-      if (pull && ours && !autoMergeable(pull)) await disarmAutoMerge(pull)
       await publish(head, verdict)
-      if (!pull) continue
-      if (verdict.state === 'success' && pull.autoMergeBy === null && autoMergeable(pull))
-        await armAutoMerge(pull)
+      if (pull && action === 'arm') await armAutoMerge(pull)
     } catch (error) {
       report(error)
     }

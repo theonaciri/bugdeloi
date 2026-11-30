@@ -16,7 +16,7 @@ Statut `coderabbit-gate` (`scripts/review-gate.ts`, à rendre obligatoire après
 réussit seulement si la dernière décision de CodeRabbit est une approbation **du commit courant**, et échoue si :
 
 - quelqu'un a adressé « approve » ou « resolve » à CodeRabbit (y compris dans un commentaire modifié) ;
-- un commentaire a été supprimé ;
+- un commentaire a été supprimé, ou une ancienne version d'un texte a été effacée ;
 - une remarque de CodeRabbit a été close par un autre que lui.
 
 Une PR qui modifie les garde-fous (`.coderabbit.yaml`, `.github/**`, `scripts/review-gate*`, renommages
@@ -57,9 +57,9 @@ Pour l'arrêter : `systemctl --user stop bugdeloi-review-requests.timer`, puis `
 
 ## Fusion automatique
 
-Une PR admise qui n'ajoute que des fichiers `corpus/**/*.catala_fr` ou `corpus/analyses/*.md` fusionne sans
-humain, y compris depuis un fork. Les autres PR attendent un humain, et une fusion armée par le robot est
-retirée si la PR sort de ce cas.
+Une PR admise qui vise `main`, réussit `corpus-check` et n'ajoute que des fichiers `corpus/**/*.catala_fr` ou
+`corpus/analyses/*.md` fusionne sans humain, y compris depuis un fork. Les autres PR attendent un humain. Une
+fusion armée par le robot est retirée dès qu'une de ces conditions manque, verdict compris.
 
 ## Limites
 
@@ -76,15 +76,21 @@ retirée si la PR sort de ce cas.
   commandes d'auteur (`allow_author_approval: false`) et exigeant une revue terminée (`max_merge_risk:
   critical`). Une PR ne peut pas les poser : CodeRabbit retient alors son approbation (constaté le 30/11 sur
   #67). La garde refuse de toute façon ces commandes.
+- Un tiers peut bloquer une PR en y postant puis en supprimant un commentaire. La garde ne peut pas savoir ce
+  qu'il contenait : la même branche se rouvre dans une nouvelle PR.
 - Seule la garde arme des fusions : l'ancien job `auto-merge` de `corpus-check.yml`, qui admettait aussi des
   modifications, est retiré avec elle.
 
 ## Retour arrière
 
-D'abord retirer le statut `coderabbit-gate` des contrôles obligatoires, sinon plus rien ne fusionne quand son
-workflow est arrêté ; puis, si voulu, les deux autres règles.
+Dans l'ordre : arrêter le workflow ; désarmer les fusions en attente ; retirer le statut `coderabbit-gate` des
+contrôles obligatoires (sinon plus rien ne fusionne) ; puis, si voulu, les deux autres règles.
 
 ```bash
+gh workflow disable review-gate.yml
+for n in $(gh pr list --state open --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest) | .number'); do
+  gh pr merge "$n" --disable-auto
+done
 echo '{"checks":[{"context":"verify","app_id":15368},{"context":"corpus-check","app_id":15368},{"context":"CodeRabbit","app_id":347564}]}' |
   gh api -X PATCH repos/theonaciri/bugdeloi/branches/main/protection/required_status_checks --input -
 gh api -X DELETE repos/theonaciri/bugdeloi/branches/main/protection/enforce_admins

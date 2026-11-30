@@ -1,5 +1,14 @@
-import { describe, expect, test } from 'bun:test'
-import { autoMergeable, evaluate, needsReview, type PullState, pages, strictest } from './review-gate.ts'
+import {
+  autoMergeable,
+  evaluate,
+  hidesHistory,
+  isGuardReview,
+  mergeAction,
+  needsReview,
+  type PullState,
+  pages,
+  strictest,
+} from './review-gate.ts'
 
 const head = 'a'.repeat(40)
 const approved = {
@@ -15,6 +24,8 @@ const pull = (over: Partial<PullState> = {}): PullState => ({
   isDraft: false,
   head,
   headDate: '2026-11-30T09:00:00Z',
+  base: 'main',
+  corpusPassed: true,
   autoMergeBy: null,
   files: [{ path: 'corpus/cgi/article_1.catala_fr', status: 'added' }],
   changedFiles: 1,
@@ -173,4 +184,52 @@ test('lit toutes les pages d’une liste', async () => {
   }
   expect((await pages('/pulls?state=open', read)).nodes).toHaveLength(101)
   expect(asked).toEqual(['/pulls?state=open&per_page=100&page=1', '/pulls?state=open&per_page=100&page=2'])
+})
+
+describe('fusion sans humain', () => {
+  const ok = { state: 'success' as const, reason: '' }
+  const waiting = { state: 'pending' as const, reason: '' }
+
+  test('n’est armée que pour la branche protégée, avec le corpus contrôlé et un verdict réussi', () => {
+    expect(mergeAction(pull(), ok)).toBe('arm')
+    expect(mergeAction(pull({ base: 'autre' }), ok)).toBe('none')
+    expect(mergeAction(pull({ corpusPassed: false }), ok)).toBe('none')
+    expect(mergeAction(pull(), waiting)).toBe('none')
+  })
+
+  test('est retirée quand le robot l’a armée et qu’une condition manque', () => {
+    const armed = pull({ autoMergeBy: 'github-actions' })
+    expect(mergeAction(armed, ok)).toBe('none')
+    expect(mergeAction(armed, waiting)).toBe('disarm')
+    expect(mergeAction({ ...armed, base: 'autre' }, ok)).toBe('disarm')
+    expect(mergeAction({ ...armed, corpusPassed: false }, ok)).toBe('disarm')
+    // Une fusion armée par une personne lui appartient.
+    expect(mergeAction(pull({ autoMergeBy: 'mainteneur' }), waiting)).toBe('none')
+  })
+})
+
+test('ne retient comme validation des garde-fous qu’un « Comment » en cours d’une personne', () => {
+  const review = {
+    author: { login: 'a', __typename: 'User' },
+    state: 'COMMENTED',
+    body: 'garde-fous approuvés',
+  }
+  expect(isGuardReview(review)).toBe(true)
+  expect(isGuardReview({ ...review, state: 'DISMISSED' })).toBe(false)
+  expect(isGuardReview({ ...review, author: { login: 'a', __typename: 'Bot' } })).toBe(false)
+  expect(isGuardReview({ ...review, body: 'les garde-fous approuvés ?' })).toBe(false)
+})
+
+test('tient pour illisible un texte dont une version est effacée, expurgée ou non lue', () => {
+  const text = (nodes: { diff: string | null; deletedAt: string | null }[], hasNextPage = false) => ({
+    author: { login: 'auteur' },
+    userContentEdits: { pageInfo: { hasNextPage }, nodes },
+  })
+  expect(hidesHistory(text([{ diff: 'a', deletedAt: null }]))).toBe(false)
+  expect(hidesHistory(text([{ diff: null, deletedAt: null }]))).toBe(true)
+  expect(hidesHistory(text([{ diff: 'a', deletedAt: '2026-11-30T10:00:00Z' }]))).toBe(true)
+  expect(hidesHistory(text([], true))).toBe(true)
+  expect(
+    hidesHistory({ ...text([{ diff: null, deletedAt: null }]), author: { login: 'coderabbitai' } }),
+  ).toBe(false)
 })
