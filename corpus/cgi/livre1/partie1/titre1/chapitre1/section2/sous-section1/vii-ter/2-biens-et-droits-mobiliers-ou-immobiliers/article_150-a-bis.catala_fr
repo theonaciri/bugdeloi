@@ -100,9 +100,10 @@ champ d'application RégimeGainsTitresImmobiliers150ABis:
 
   # CGI, article 150 A bis, troisième et quatrième alinéas : soulte n'excédant pas 10 % de la valeur nominale.
   définition soulte_dans_la_limite égal à
-    soulte_et_nominal_des_titres_reçus.soulte
-      # CGI, article 150 A bis : 10 %.
-      <= soulte_et_nominal_des_titres_reçus.nominal_des_titres_reçus * 10 %
+    # CGI, article 150 A bis : 10 %, soit dix fois la soulte au plus égale à la valeur nominale, sans arrondir
+    # le seuil au centime.
+    soulte_et_nominal_des_titres_reçus.soulte * 10,0
+      <= soulte_et_nominal_des_titres_reçus.nominal_des_titres_reçus
 
   # TODO juridique : la condition de société soumise à l'impôt sur les sociétés est appliquée au seul apport.
   # CGI, article 150 A bis, quatrième alinéa : à compter du 1er janvier 2000, fusion, scission ou apport, soulte
@@ -130,7 +131,11 @@ champ d'application RégimeGainsTitresImmobiliers150ABis:
   # CGI, article 150 A bis, troisième et quatrième alinéas : report des échanges antérieurs à 2000 ; ensuite,
   # premier alinéa inapplicable pour l'année de l'échange.
   définition traitement_du_gain_d_échange égal à
-    si non (échange et appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse)
+    # CGI, article 150 A bis : les titres des sociétés immobilières pour le commerce et l'industrie non cotées
+    # sortent du régime du premier alinéa, que visent les alinéas sur l'échange.
+    si non (échange
+      et appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse
+      et non appréciation_société_immobilière_commerce_industrie_non_cotée)
     alors Absent
     # CGI, article 150 A bis : « antérieurement au 1er janvier 2000 ».
     sinon si opération.date_de_l_opération < |2000-01-01| alors
@@ -157,7 +162,8 @@ champ d'application RégimeGainsTitresImmobiliers150ABis:
     selon plus_value_antérieure_reportée_au_titre_de_l_alinéa_3 sous forme
     -- Absent : Absent
     -- Présent contenu montant :
-      (si non échange
+      # CGI, article 150 A bis, dernier alinéa : nouvel échange, y compris par une autre opération du 150-0 B.
+      (si (opération.catégorie sous forme Cession150)
          # CGI, article 150 A bis : à compter du 1er janvier 2000.
          ou opération.date_de_l_opération < |2000-01-01|
        alors Absent
@@ -178,6 +184,14 @@ champ d'application RégimeGainsTitresImmobiliers150ABis:
 
 #[test]
 déclaration champ d'application TestRégimeGainsTitresImmobiliers150ABis:
+  soulte_au_dessus_du_seuil_exact champ d'application RégimeGainsTitresImmobiliers150ABis
+  cession_avec_renvoi champ d'application RégimeGainsTitresImmobiliers150ABis
+  offre_publique_150_0_b champ d'application RégimeGainsTitresImmobiliers150ABis
+  échange_sicomi champ d'application RégimeGainsTitresImmobiliers150ABis
+  échange_hors_premier_alinéa champ d'application RégimeGainsTitresImmobiliers150ABis
+  fin_par_annulation champ d'application RégimeGainsTitresImmobiliers150ABis
+  fin_par_remboursement champ d'application RégimeGainsTitresImmobiliers150ABis
+  fin_par_rachat champ d'application RégimeGainsTitresImmobiliers150ABis
   cession champ d'application RégimeGainsTitresImmobiliers150ABis
   sicomi champ d'application RégimeGainsTitresImmobiliers150ABis
   autres_titres champ d'application RégimeGainsTitresImmobiliers150ABis
@@ -650,4 +664,133 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
   assertion (selon autre_opération.plus_value_antérieure_reportée_et_événement_de_fin sous forme
     -- Présent contenu v : faux
     -- Absent : vrai)
+  # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+  définition fin_par_rachat.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rachat des nouveaux titres.
+  définition fin_par_rachat.appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse égal à vrai
+  définition fin_par_rachat.appréciation_société_immobilière_commerce_industrie_non_cotée égal à faux
+  définition fin_par_rachat.opération égal à RégimeGainsTitresImmobiliers150ABisOpération { -- catégorie: ÉchangeParFusion -- date_de_l_opération: |2005-03-01| -- société_bénéficiaire_à_l_is: vrai }
+  définition fin_par_rachat.appréciation_échange_par_groupement_membres_imposés_personnellement_à_l_ir égal à faux
+  définition fin_par_rachat.soulte_et_nominal_des_titres_reçus égal à RégimeGainsTitresImmobiliers150ABisSoulte { -- soulte: 0 € -- nominal_des_titres_reçus: 100 € }
+  définition fin_par_rachat.plus_value_rattachée_à_la_soulte égal à Absent
+  définition fin_par_rachat.plus_value_antérieure_reportée_au_titre_de_l_alinéa_3 égal à Présent contenu 500 €
+  définition fin_par_rachat.appréciation_conditions_des_renvois_160_i_ter_et_150_0_b égal à RégimeGainsTitresImmobiliers150ABisRenvois { -- conditions_160_i_ter: Remplies -- conditions_150_0_b: NonRemplies }
+  définition fin_par_rachat.événement_sur_nouveaux_titres égal à Présent contenu RégimeGainsTitresImmobiliers150ABisÉvénement { -- nature: RachatDesNouveauxTitres -- date_de_l_événement: |2006-01-15| }
+  assertion (selon fin_par_rachat.plus_value_antérieure_reportée_et_événement_de_fin sous forme
+    -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportTerminé)
+    -- Absent : faux)
+  # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+  définition fin_par_remboursement.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remboursement des nouveaux titres.
+  définition fin_par_remboursement.appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse égal à vrai
+  définition fin_par_remboursement.appréciation_société_immobilière_commerce_industrie_non_cotée égal à faux
+  définition fin_par_remboursement.opération égal à RégimeGainsTitresImmobiliers150ABisOpération { -- catégorie: ÉchangeParFusion -- date_de_l_opération: |2005-03-01| -- société_bénéficiaire_à_l_is: vrai }
+  définition fin_par_remboursement.appréciation_échange_par_groupement_membres_imposés_personnellement_à_l_ir égal à faux
+  définition fin_par_remboursement.soulte_et_nominal_des_titres_reçus égal à RégimeGainsTitresImmobiliers150ABisSoulte { -- soulte: 0 € -- nominal_des_titres_reçus: 100 € }
+  définition fin_par_remboursement.plus_value_rattachée_à_la_soulte égal à Absent
+  définition fin_par_remboursement.plus_value_antérieure_reportée_au_titre_de_l_alinéa_3 égal à Présent contenu 500 €
+  définition fin_par_remboursement.appréciation_conditions_des_renvois_160_i_ter_et_150_0_b égal à RégimeGainsTitresImmobiliers150ABisRenvois { -- conditions_160_i_ter: Remplies -- conditions_150_0_b: NonRemplies }
+  définition fin_par_remboursement.événement_sur_nouveaux_titres égal à Présent contenu RégimeGainsTitresImmobiliers150ABisÉvénement { -- nature: RemboursementDesNouveauxTitres -- date_de_l_événement: |2006-01-15| }
+  assertion (selon fin_par_remboursement.plus_value_antérieure_reportée_et_événement_de_fin sous forme
+    -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportTerminé)
+    -- Absent : faux)
+  # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+  définition fin_par_annulation.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; annulation des nouveaux titres.
+  définition fin_par_annulation.appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse égal à vrai
+  définition fin_par_annulation.appréciation_société_immobilière_commerce_industrie_non_cotée égal à faux
+  définition fin_par_annulation.opération égal à RégimeGainsTitresImmobiliers150ABisOpération { -- catégorie: ÉchangeParFusion -- date_de_l_opération: |2005-03-01| -- société_bénéficiaire_à_l_is: vrai }
+  définition fin_par_annulation.appréciation_échange_par_groupement_membres_imposés_personnellement_à_l_ir égal à faux
+  définition fin_par_annulation.soulte_et_nominal_des_titres_reçus égal à RégimeGainsTitresImmobiliers150ABisSoulte { -- soulte: 0 € -- nominal_des_titres_reçus: 100 € }
+  définition fin_par_annulation.plus_value_rattachée_à_la_soulte égal à Absent
+  définition fin_par_annulation.plus_value_antérieure_reportée_au_titre_de_l_alinéa_3 égal à Présent contenu 500 €
+  définition fin_par_annulation.appréciation_conditions_des_renvois_160_i_ter_et_150_0_b égal à RégimeGainsTitresImmobiliers150ABisRenvois { -- conditions_160_i_ter: Remplies -- conditions_150_0_b: NonRemplies }
+  définition fin_par_annulation.événement_sur_nouveaux_titres égal à Présent contenu RégimeGainsTitresImmobiliers150ABisÉvénement { -- nature: AnnulationDesNouveauxTitres -- date_de_l_événement: |2006-01-15| }
+  assertion (selon fin_par_annulation.plus_value_antérieure_reportée_et_événement_de_fin sous forme
+    -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportTerminé)
+    -- Absent : faux)
+  # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+  définition échange_hors_premier_alinéa.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange de titres hors du premier alinéa.
+  définition échange_hors_premier_alinéa.appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse égal à faux
+  définition échange_hors_premier_alinéa.appréciation_société_immobilière_commerce_industrie_non_cotée égal à faux
+  définition échange_hors_premier_alinéa.opération égal à RégimeGainsTitresImmobiliers150ABisOpération { -- catégorie: ÉchangeParFusion -- date_de_l_opération: |1998-03-01| -- société_bénéficiaire_à_l_is: vrai }
+  définition échange_hors_premier_alinéa.appréciation_échange_par_groupement_membres_imposés_personnellement_à_l_ir égal à faux
+  définition échange_hors_premier_alinéa.soulte_et_nominal_des_titres_reçus égal à RégimeGainsTitresImmobiliers150ABisSoulte { -- soulte: 0 € -- nominal_des_titres_reçus: 100 € }
+  définition échange_hors_premier_alinéa.plus_value_rattachée_à_la_soulte égal à Absent
+  définition échange_hors_premier_alinéa.plus_value_antérieure_reportée_au_titre_de_l_alinéa_3 égal à Absent
+  définition échange_hors_premier_alinéa.appréciation_conditions_des_renvois_160_i_ter_et_150_0_b égal à RégimeGainsTitresImmobiliers150ABisRenvois { -- conditions_160_i_ter: Remplies -- conditions_150_0_b: NonRemplies }
+  définition échange_hors_premier_alinéa.événement_sur_nouveaux_titres égal à Absent
+  assertion (selon échange_hors_premier_alinéa.régime_du_gain_selon_150_a_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon échange_hors_premier_alinéa.traitement_du_gain_d_échange sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+  définition échange_sicomi.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange de titres d’une société immobilière pour le commerce et l’industrie.
+  définition échange_sicomi.appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse égal à vrai
+  définition échange_sicomi.appréciation_société_immobilière_commerce_industrie_non_cotée égal à vrai
+  définition échange_sicomi.opération égal à RégimeGainsTitresImmobiliers150ABisOpération { -- catégorie: ÉchangeParFusion -- date_de_l_opération: |1998-03-01| -- société_bénéficiaire_à_l_is: vrai }
+  définition échange_sicomi.appréciation_échange_par_groupement_membres_imposés_personnellement_à_l_ir égal à faux
+  définition échange_sicomi.soulte_et_nominal_des_titres_reçus égal à RégimeGainsTitresImmobiliers150ABisSoulte { -- soulte: 0 € -- nominal_des_titres_reçus: 100 € }
+  définition échange_sicomi.plus_value_rattachée_à_la_soulte égal à Absent
+  définition échange_sicomi.plus_value_antérieure_reportée_au_titre_de_l_alinéa_3 égal à Absent
+  définition échange_sicomi.appréciation_conditions_des_renvois_160_i_ter_et_150_0_b égal à RégimeGainsTitresImmobiliers150ABisRenvois { -- conditions_160_i_ter: Remplies -- conditions_150_0_b: NonRemplies }
+  définition échange_sicomi.événement_sur_nouveaux_titres égal à Absent
+  assertion (selon échange_sicomi.régime_du_gain_selon_150_a_bis sous forme
+    -- Présent contenu x : x sous forme AssimiléÀDesTitresCotés
+    -- Absent : faux)
+  assertion (selon échange_sicomi.traitement_du_gain_d_échange sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+  définition offre_publique_150_0_b.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération remplissant les conditions du 150-0 B : report maintenu.
+  définition offre_publique_150_0_b.appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse égal à vrai
+  définition offre_publique_150_0_b.appréciation_société_immobilière_commerce_industrie_non_cotée égal à faux
+  définition offre_publique_150_0_b.opération égal à RégimeGainsTitresImmobiliers150ABisOpération { -- catégorie: AutreOpération150 -- date_de_l_opération: |2005-03-01| -- société_bénéficiaire_à_l_is: vrai }
+  définition offre_publique_150_0_b.appréciation_échange_par_groupement_membres_imposés_personnellement_à_l_ir égal à faux
+  définition offre_publique_150_0_b.soulte_et_nominal_des_titres_reçus égal à RégimeGainsTitresImmobiliers150ABisSoulte { -- soulte: 0 € -- nominal_des_titres_reçus: 100 € }
+  définition offre_publique_150_0_b.plus_value_rattachée_à_la_soulte égal à Absent
+  définition offre_publique_150_0_b.plus_value_antérieure_reportée_au_titre_de_l_alinéa_3 égal à Présent contenu 500 €
+  définition offre_publique_150_0_b.appréciation_conditions_des_renvois_160_i_ter_et_150_0_b égal à RégimeGainsTitresImmobiliers150ABisRenvois { -- conditions_160_i_ter: Remplies -- conditions_150_0_b: Remplies }
+  définition offre_publique_150_0_b.événement_sur_nouveaux_titres égal à Absent
+  assertion (selon offre_publique_150_0_b.traitement_du_gain_d_échange sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon offre_publique_150_0_b.plus_value_antérieure_reportée_et_événement_de_fin sous forme
+    -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportMaintenu)
+    -- Absent : faux)
+  # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession_avec_renvoi.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession : aucun nouvel échange, malgré un renvoi déclaré rempli.
+  définition cession_avec_renvoi.appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse égal à vrai
+  définition cession_avec_renvoi.appréciation_société_immobilière_commerce_industrie_non_cotée égal à faux
+  définition cession_avec_renvoi.opération égal à RégimeGainsTitresImmobiliers150ABisOpération { -- catégorie: Cession150 -- date_de_l_opération: |2005-03-01| -- société_bénéficiaire_à_l_is: vrai }
+  définition cession_avec_renvoi.appréciation_échange_par_groupement_membres_imposés_personnellement_à_l_ir égal à faux
+  définition cession_avec_renvoi.soulte_et_nominal_des_titres_reçus égal à RégimeGainsTitresImmobiliers150ABisSoulte { -- soulte: 0 € -- nominal_des_titres_reçus: 100 € }
+  définition cession_avec_renvoi.plus_value_rattachée_à_la_soulte égal à Absent
+  définition cession_avec_renvoi.plus_value_antérieure_reportée_au_titre_de_l_alinéa_3 égal à Présent contenu 500 €
+  définition cession_avec_renvoi.appréciation_conditions_des_renvois_160_i_ter_et_150_0_b égal à RégimeGainsTitresImmobiliers150ABisRenvois { -- conditions_160_i_ter: Remplies -- conditions_150_0_b: Remplies }
+  définition cession_avec_renvoi.événement_sur_nouveaux_titres égal à Absent
+  assertion (selon cession_avec_renvoi.plus_value_antérieure_reportée_et_événement_de_fin sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+  définition soulte_au_dessus_du_seuil_exact.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nominal de 100,09 € et soulte de 10,01 €, au-delà de 10 %.
+  définition soulte_au_dessus_du_seuil_exact.appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse égal à vrai
+  définition soulte_au_dessus_du_seuil_exact.appréciation_société_immobilière_commerce_industrie_non_cotée égal à faux
+  définition soulte_au_dessus_du_seuil_exact.opération égal à RégimeGainsTitresImmobiliers150ABisOpération { -- catégorie: ÉchangeParFusion -- date_de_l_opération: |1998-03-01| -- société_bénéficiaire_à_l_is: vrai }
+  définition soulte_au_dessus_du_seuil_exact.appréciation_échange_par_groupement_membres_imposés_personnellement_à_l_ir égal à faux
+  définition soulte_au_dessus_du_seuil_exact.soulte_et_nominal_des_titres_reçus égal à RégimeGainsTitresImmobiliers150ABisSoulte { -- soulte: 10,01 € -- nominal_des_titres_reçus: 100,09 € }
+  définition soulte_au_dessus_du_seuil_exact.plus_value_rattachée_à_la_soulte égal à Absent
+  définition soulte_au_dessus_du_seuil_exact.plus_value_antérieure_reportée_au_titre_de_l_alinéa_3 égal à Absent
+  définition soulte_au_dessus_du_seuil_exact.appréciation_conditions_des_renvois_160_i_ter_et_150_0_b égal à RégimeGainsTitresImmobiliers150ABisRenvois { -- conditions_160_i_ter: Remplies -- conditions_150_0_b: NonRemplies }
+  définition soulte_au_dessus_du_seuil_exact.événement_sur_nouveaux_titres égal à Absent
+  assertion (selon soulte_au_dessus_du_seuil_exact.traitement_du_gain_d_échange sous forme
+    -- Présent contenu t : t sous forme ReportÉcartéParLaSoulte
+    -- Absent : faux)
 ```

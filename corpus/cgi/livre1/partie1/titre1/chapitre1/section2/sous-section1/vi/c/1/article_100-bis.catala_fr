@@ -41,6 +41,9 @@ déclaration champ d'application MoyenneBénéfices100Bis:
   interne nombre_d_années contenu entier
   interne années_de_la_période contenu liste de MoyenneBénéfices100BisMontants
   interne moyenne contenu optionnel de argent
+  interne option_de_trois_ans_révoquée contenu booléen
+  interne années_couvertes_de_la_fenêtre contenu liste de entier
+  interne montants_des_années_couvertes contenu liste de MoyenneBénéfices100BisMontants
   résultat bénéfice_moyenné_selon_100_bis contenu optionnel de argent
   résultat contribution_résiduelle_années_couvertes_après_révocation contenu optionnel de argent
   résultat déclaration_contrôlée_requise_pour_activité contenu booléen
@@ -81,6 +84,36 @@ champ d'application MoyenneBénéfices100Bis:
       (si (e.événement sous forme RévocationExpresse) et e.année <= année_d_imposition et e.année > dernière
        alors e.année sinon dernière)
 
+  # CGI, article 100 bis, I, second alinéa : révocation postérieure à la dernière option de trois ans.
+  définition option_de_trois_ans_révoquée égal à
+    non cinq_ans_choisis
+    # CGI, article 100 bis : repère zéro, aucune option antérieure.
+    et dernière_option_de_trois_ans > 0
+    et dernière_révocation > dernière_option_de_trois_ans
+
+  # TODO juridique : une année « couverte par l'option » est lue comme une année où l'option était en vigueur
+  # (de l'option à l'année qui précède la révocation) ; les années antérieures à l'option, reprises dans sa
+  # première moyenne, ne sont pas comptées comme couvertes.
+  # CGI, article 100 bis, I : année d'imposition et deux précédentes.
+  définition années_couvertes_de_la_fenêtre égal à
+    liste de exercice parmi
+      # CGI, article 100 bis, I : année d'imposition et deux précédentes.
+      [année_d_imposition - 2; année_d_imposition - 1; année_d_imposition]
+    tel que
+      (combine tout e parmi option_et_révocation dans dernière initialement 0
+       avec
+         (si (e.événement sous forme OptionTroisAns) et e.année <= exercice et e.année > dernière
+          alors e.année sinon dernière))
+      # CGI, article 100 bis, I : la dernière option précède la dernière révocation (repère zéro, aucune).
+      > (combine tout e parmi option_et_révocation dans dernière initialement 0
+         avec
+           (si (e.événement sous forme RévocationExpresse) et e.année <= exercice et e.année > dernière
+            alors e.année sinon dernière))
+
+  définition montants_des_années_couvertes égal à
+    liste de a parmi recettes_et_dépenses tel que
+      existe exercice parmi années_couvertes_de_la_fenêtre tel que exercice = a.année
+
   # TODO juridique : une option et une révocation la même année laissent l'année à qualifier.
   # CGI, article 100 bis, I, second alinéa : option valable jusqu'à révocation expresse, effets maintenus pour les
   # années couvertes.
@@ -90,8 +123,11 @@ champ d'application MoyenneBénéfices100Bis:
     alors AucuneOption
     sinon si cinq_ans_choisis alors OptionDeCinqAns
     # CGI, article 100 bis : repère zéro, aucune option antérieure.
-    sinon si dernière_option_de_trois_ans = 0 ou dernière_révocation > dernière_option_de_trois_ans
-    alors AucuneOption
+    sinon si dernière_option_de_trois_ans = 0 alors AucuneOption
+    sinon si option_de_trois_ans_révoquée
+    alors
+      # CGI, article 100 bis, I : effets maintenus tant qu'une année couverte reste dans la période.
+      (si nombre de années_couvertes_de_la_fenêtre > 0 alors EffetsRésiduelsAprèsRévocation sinon AucuneOption)
     sinon si dernière_révocation = dernière_option_de_trois_ans alors OptionÀQualifier
     sinon si existe e parmi option_et_révocation tel que
       (e.événement sous forme RévocationExpresse) et e.année > année_d_imposition
@@ -99,7 +135,9 @@ champ d'application MoyenneBénéfices100Bis:
     sinon OptionDeTroisAns
 
   définition nombre_d_années égal à
-    selon option_applicable sous forme
+    # CGI, article 100 bis : option révoquée, plus de moyenne pour les bénéfices de l'année d'imposition.
+    si option_de_trois_ans_révoquée alors 0
+    sinon selon option_applicable sous forme
     # CGI, article 100 bis, II : année d'imposition et quatre précédentes.
     -- OptionDeCinqAns : 5
     # CGI, article 100 bis, I : année d'imposition et deux précédentes.
@@ -128,8 +166,17 @@ champ d'application MoyenneBénéfices100Bis:
 
   définition bénéfice_moyenné_selon_100_bis égal à moyenne
 
+  # CGI, article 100 bis, I, second alinéa : effets maintenus pour les bénéfices des années couvertes. Après la
+  # révocation, chaque année couverte garde son tiers dans la période ; avant, la moyenne est inchangée.
   définition contribution_résiduelle_années_couvertes_après_révocation égal à
-    si option_applicable sous forme EffetsRésiduelsAprèsRévocation alors moyenne sinon Absent
+    si non (option_applicable sous forme EffetsRésiduelsAprèsRévocation) alors Absent
+    sinon si non option_de_trois_ans_révoquée alors moyenne
+    sinon si nombre de montants_des_années_couvertes != nombre de années_couvertes_de_la_fenêtre alors Absent
+    sinon Présent contenu
+      (((Argent.somme de (transforme chaque a parmi montants_des_années_couvertes en a.recettes))
+        - (Argent.somme de (transforme chaque a parmi montants_des_années_couvertes en a.dépenses)))
+       # CGI, article 100 bis, I : moyenne sur trois ans.
+       / 3,0)
 
   # CGI, article 100 bis, I, second alinéa : déclaration contrôlée obligatoire avec ce mode d'évaluation.
   définition déclaration_contrôlée_requise_pour_activité égal à
@@ -142,6 +189,8 @@ champ d'application MoyenneBénéfices100Bis:
 
 #[test]
 déclaration champ d'application TestMoyenneBénéfices100Bis:
+  année_couverte_sans_montant champ d'application MoyenneBénéfices100Bis
+  effets_épuisés champ d'application MoyenneBénéfices100Bis
   trois_ans champ d'application MoyenneBénéfices100Bis
   révocation_ultérieure champ d'application MoyenneBénéfices100Bis
   révoquée_avant champ d'application MoyenneBénéfices100Bis
@@ -185,7 +234,7 @@ champ d'application TestMoyenneBénéfices100Bis:
   assertion révocation_ultérieure.option_applicable sous forme EffetsRésiduelsAprèsRévocation
   # LEGIARTI000006307222, date de début de la version : le cas s'applique dès le premier jour.
   définition révoquée_avant.date_d_application égal à |1995-10-27|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; révocation en 1994.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; révocation en 1994 : seule 1993 reste couverte, 20 € / 3 = 6,67 €.
   définition révoquée_avant.année_d_imposition égal à 1995
   définition révoquée_avant.appréciation_activité_littéraire_scientifique_artistique_ou_sportive égal à vrai
   définition révoquée_avant.déclaration_contrôlée_à_la_demande égal à vrai
@@ -194,11 +243,9 @@ champ d'application TestMoyenneBénéfices100Bis:
   assertion (selon révoquée_avant.bénéfice_moyenné_selon_100_bis sous forme
     -- Présent contenu v : faux
     -- Absent : vrai)
-  assertion (selon révoquée_avant.contribution_résiduelle_années_couvertes_après_révocation sous forme
-    -- Présent contenu v : faux
-    -- Absent : vrai)
-  assertion non révoquée_avant.déclaration_contrôlée_requise_pour_activité
-  assertion révoquée_avant.option_applicable sous forme AucuneOption
+  assertion révoquée_avant.contribution_résiduelle_années_couvertes_après_révocation = Présent contenu 6,67 €
+  assertion révoquée_avant.déclaration_contrôlée_requise_pour_activité
+  assertion révoquée_avant.option_applicable sous forme EffetsRésiduelsAprèsRévocation
   # LEGIARTI000006307222, date de début de la version : le cas s'applique dès le premier jour.
   définition révocation_même_année.date_d_application égal à |1995-10-27|
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; option et révocation la même année.
@@ -217,7 +264,7 @@ champ d'application TestMoyenneBénéfices100Bis:
   assertion révocation_même_année.option_applicable sous forme OptionÀQualifier
   # LEGIARTI000006307222, date de début de la version : le cas s'applique dès le premier jour.
   définition révocation_année_imposée.date_d_application égal à |1995-10-27|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; révocation l'année de l'imposition.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; révocation l'année de l'imposition : 1993 et 1994 couvertes, 40 € / 3 = 13,33 €.
   définition révocation_année_imposée.année_d_imposition égal à 1995
   définition révocation_année_imposée.appréciation_activité_littéraire_scientifique_artistique_ou_sportive égal à vrai
   définition révocation_année_imposée.déclaration_contrôlée_à_la_demande égal à vrai
@@ -226,11 +273,9 @@ champ d'application TestMoyenneBénéfices100Bis:
   assertion (selon révocation_année_imposée.bénéfice_moyenné_selon_100_bis sous forme
     -- Présent contenu v : faux
     -- Absent : vrai)
-  assertion (selon révocation_année_imposée.contribution_résiduelle_années_couvertes_après_révocation sous forme
-    -- Présent contenu v : faux
-    -- Absent : vrai)
-  assertion non révocation_année_imposée.déclaration_contrôlée_requise_pour_activité
-  assertion révocation_année_imposée.option_applicable sous forme AucuneOption
+  assertion révocation_année_imposée.contribution_résiduelle_années_couvertes_après_révocation = Présent contenu 13,33 €
+  assertion révocation_année_imposée.déclaration_contrôlée_requise_pour_activité
+  assertion révocation_année_imposée.option_applicable sous forme EffetsRésiduelsAprèsRévocation
   # LEGIARTI000006307222, date de début de la version : le cas s'applique dès le premier jour.
   définition nouvelle_option.date_d_application égal à |1995-10-27|
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; option reprise après une révocation.
@@ -353,4 +398,35 @@ champ d'application TestMoyenneBénéfices100Bis:
     -- Absent : vrai)
   assertion non hors_déclaration.déclaration_contrôlée_requise_pour_activité
   assertion hors_déclaration.option_applicable sous forme AucuneOption
+  # LEGIARTI000006307222, date de début de la version : le cas s'applique dès le premier jour.
+  définition effets_épuisés.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; option de 1991 révoquée en 1992 : plus aucune année couverte dans la période.
+  définition effets_épuisés.année_d_imposition égal à 1995
+  définition effets_épuisés.appréciation_activité_littéraire_scientifique_artistique_ou_sportive égal à vrai
+  définition effets_épuisés.déclaration_contrôlée_à_la_demande égal à vrai
+  définition effets_épuisés.option_et_révocation égal à [MoyenneBénéfices100BisÉvénement { -- année: 1991 -- événement: OptionTroisAns }; MoyenneBénéfices100BisÉvénement { -- année: 1992 -- événement: RévocationExpresse }]
+  définition effets_épuisés.recettes_et_dépenses égal à [MoyenneBénéfices100BisMontants { -- année: 1991 -- recettes: 100 € -- dépenses: 0 € }; MoyenneBénéfices100BisMontants { -- année: 1992 -- recettes: 50 € -- dépenses: 10 € }; MoyenneBénéfices100BisMontants { -- année: 1993 -- recettes: 20 € -- dépenses: 0 € }; MoyenneBénéfices100BisMontants { -- année: 1994 -- recettes: 20 € -- dépenses: 0 € }; MoyenneBénéfices100BisMontants { -- année: 1995 -- recettes: 80 € -- dépenses: 0 € }]
+  assertion (selon effets_épuisés.bénéfice_moyenné_selon_100_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon effets_épuisés.contribution_résiduelle_années_couvertes_après_révocation sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion non effets_épuisés.déclaration_contrôlée_requise_pour_activité
+  assertion effets_épuisés.option_applicable sous forme AucuneOption
+  # LEGIARTI000006307222, date de début de la version : le cas s'applique dès le premier jour.
+  définition année_couverte_sans_montant.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; année couverte sans recettes ni dépenses fournies.
+  définition année_couverte_sans_montant.année_d_imposition égal à 1995
+  définition année_couverte_sans_montant.appréciation_activité_littéraire_scientifique_artistique_ou_sportive égal à vrai
+  définition année_couverte_sans_montant.déclaration_contrôlée_à_la_demande égal à vrai
+  définition année_couverte_sans_montant.option_et_révocation égal à [MoyenneBénéfices100BisÉvénement { -- année: 1993 -- événement: OptionTroisAns }; MoyenneBénéfices100BisÉvénement { -- année: 1994 -- événement: RévocationExpresse }]
+  définition année_couverte_sans_montant.recettes_et_dépenses égal à [MoyenneBénéfices100BisMontants { -- année: 1995 -- recettes: 80 € -- dépenses: 0 € }]
+  assertion (selon année_couverte_sans_montant.bénéfice_moyenné_selon_100_bis sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon année_couverte_sans_montant.contribution_résiduelle_années_couvertes_après_révocation sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion année_couverte_sans_montant.option_applicable sous forme EffetsRésiduelsAprèsRévocation
 ```

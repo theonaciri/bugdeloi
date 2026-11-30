@@ -2,9 +2,9 @@
 
 I. Sous réserve de ce qui est dit à l'article 238 octies, et par dérogation aux dispositions du 1 de l'article 38, les plus-values provenant de la cession en cours d'exploitation des éléments de l'actif immobilisé et réalisées avant l'entrée en vigueur, dans les conditions fixées par décret en Conseil d'Etat (1), des dispositions des articles 39 duodecies à 39 quindecies A, ne sont pas comprises dans le bénéfice imposable de l'exercice au cours duquel elles ont été réalisées, si le contribuable prend l'engagement de réinvestir en immobilisations dans son entreprise, avant l'expiration d'un délai de trois ans à partir de la clôture de cet exercice, une somme égale au montant de ces plus-values ajoutées au prix de revient des éléments cédés. Toutefois, le remploi ainsi prévu ne peut pas être effectué en l'achat de lingots de métaux précieux et de pièces d'or, en l'acquisition de biens meubles ou immeubles présentant un caractère somptuaire et dont la liste est fixée par décret (2), ni en l'achat ou la souscription d'actions de sociétés d'investissement régies par l'ordonnance n° 45-2710 du 2 novembre 1945. Cet engagement de réinvestir doit être annexé à la déclaration des résultats de l'exercice au cours duquel les plus-values ont été réalisées. Les profits réalisés par les entreprises à l'occasion de la concession exclusive de licences d'exploitation de brevets peuvent bénéficier des dispositions ci-dessus lorsque cette concession a pour objet un brevet présentant le caractère d'un élément de l'actif immobilisé au sens de ces dispositions et qu'elle est consentie jusqu'à l'expiration de la durée de validité de ce brevet. 2. et 3. (Abrogés). 4. Si le remploi est effectué dans le délai prévu au 1, les plus-values distraites du bénéfice imposable sont considérées comme affectées à l'amortissement des nouvelles immobilisations et viennent en déduction du prix de revient pour le calcul des amortissements et des plus-values réalisées ultérieurement. Dans le cas contraire, elles sont rapportées au bénéfice imposable de l'exercice au cours duquel a expiré le délai ci-dessus. 5. et 6. (Abrogés) (3).
 
-Interface `RéinvestissementPlusValues40@v1`. Version applicable à compter du 1977-12-31, sans date de fin connue.
+Interface `RéinvestissementPlusValues40@v2`. Version applicable à compter du 1977-12-31, sans date de fin connue.
 
-L’appelant apprécie l’opération historique sous la réserve de l’article 238 octies, la qualifie, fournit la plus-value ou le profit, le prix de revient retenu pour le seuil, la clôture, l’engagement annexé, les remplois et la date d’observation, et désigne l’exercice d’expiration. Les sorties donnent la plus-value écartée, le remploi requis et sa date limite, puis le traitement ultérieur ; il est absent sans différé. La ventilation entre plusieurs immobilisations, le décret, la liste des biens somptuaires et les notes ne sont pas traduits.
+L’appelant apprécie l’opération historique sous la réserve de l’article 238 octies, la qualifie, fournit la plus-value ou le profit, le prix de revient retenu pour le seuil, la clôture, l’engagement annexé, les remplois et la date d’observation, et désigne l’exercice d’expiration. Les sorties donnent la plus-value écartée, le remploi requis et sa date limite, le traitement ultérieur (absent sans différé) et, pour un remploi unique affecté à l’amortissement, son prix de revient diminué de la plus-value écartée. La ventilation entre plusieurs immobilisations, le décret, la liste des biens somptuaires et les notes ne sont pas traduits.
 
 ```catala
 déclaration énumération RéinvestissementPlusValues40Opération:
@@ -50,9 +50,12 @@ déclaration champ d'application RéinvestissementPlusValues40:
   interne visée contenu booléen
   interne date_limite_de_remploi contenu date
   interne remploi_admissible contenu argent
+  interne remplois_admissibles contenu liste de RéinvestissementPlusValues40Remploi
+  interne engagement_annexé contenu booléen
   résultat plus_value_écartée_du_bénéfice_initial contenu optionnel de argent
   résultat montant_de_remploi_requis_et_date_limite contenu optionnel de RéinvestissementPlusValues40Requis
   résultat traitement_ultérieur contenu optionnel de RéinvestissementPlusValues40Traitement
+  résultat prix_de_revient_corrigé_pour_les_amortissements contenu optionnel de argent
 
 champ d'application RéinvestissementPlusValues40:
   # LEGIARTI000006307719, début de validité de la version.
@@ -75,13 +78,20 @@ champ d'application RéinvestissementPlusValues40:
     Date.ajout_arrondi_inférieur de clôture_de_l_exercice, 3 an
 
   # CGI, article 40, I : remplois en immobilisations dans l'entreprise, hors exclusions, dans le délai.
+  définition remplois_admissibles égal à
+    liste de candidat parmi remplois tel que
+      candidat.appréciation_immobilisation_dans_entreprise_hors_exclusions
+      et candidat.date_du_remploi <= date_limite_de_remploi
+      et candidat.date_du_remploi <= date_d_observation
+
   définition remploi_admissible égal à
-    Argent.somme de (transforme chaque remploi parmi
-      (liste de candidat parmi remplois tel que
-        candidat.appréciation_immobilisation_dans_entreprise_hors_exclusions
-        et candidat.date_du_remploi <= date_limite_de_remploi
-        et candidat.date_du_remploi <= date_d_observation)
-      en remploi.montant)
+    Argent.somme de (transforme chaque remploi parmi remplois_admissibles en remploi.montant)
+
+  # CGI, article 40, I, troisième phrase : l'engagement doit être annexé à la déclaration des résultats.
+  définition engagement_annexé égal à
+    selon engagement_annexé_à_la_déclaration_et_montant_promis sous forme
+    -- Présent contenu engagement : engagement.annexé_à_la_déclaration
+    -- Absent : faux
 
   # CGI, article 40, I : somme égale aux plus-values ajoutées au prix de revient des éléments cédés.
   définition montant_de_remploi_requis_et_date_limite égal à
@@ -95,32 +105,35 @@ champ d'application RéinvestissementPlusValues40:
         }
       -- Absent : Absent
 
-  # CGI, article 40, I et deuxième alinéa : plus-values écartées avec un engagement annexé de réinvestir ce
-  # montant.
+  # CGI, article 40, I : plus-values écartées avec un engagement annexé de réinvestir ce montant ; sans
+  # engagement annexé, rien n'est écarté, que le seuil soit connu ou non.
   définition plus_value_écartée_du_bénéfice_initial égal à
-    selon montant_de_remploi_requis_et_date_limite sous forme
-    -- Présent contenu requis :
-      Présent contenu
-        (selon engagement_annexé_à_la_déclaration_et_montant_promis sous forme
-         -- Présent contenu engagement :
-           (si engagement.annexé_à_la_déclaration et engagement.montant_promis >= requis.montant
-            alors plus_value_ou_profit_admissible
-            # CGI, article 40 : sans engagement conforme, rien n'est écarté.
-            sinon 0 €)
-         # CGI, article 40 : sans engagement, rien n'est écarté.
-         -- Absent : 0 €)
-    -- Absent : Absent
+    si non visée alors Absent
+    # CGI, article 40, I : sans engagement annexé, rien n'est écarté.
+    sinon si non engagement_annexé alors Présent contenu 0 €
+    sinon
+      selon montant_de_remploi_requis_et_date_limite sous forme
+      -- Présent contenu requis :
+        Présent contenu
+          (selon engagement_annexé_à_la_déclaration_et_montant_promis sous forme
+           -- Présent contenu engagement :
+             (si engagement.montant_promis >= requis.montant
+              alors plus_value_ou_profit_admissible
+              # CGI, article 40, I : montant promis insuffisant, rien n'est écarté.
+              sinon 0 €)
+           # CGI, article 40, I : sans engagement, rien n'est écarté.
+           -- Absent : 0 €)
+      -- Absent : Absent
 
   # CGI, article 40, 4 : remploi effectué dans le délai, affecté à l'amortissement ; sinon, réintégration au
-  # bénéfice de l'exercice d'expiration.
+  # bénéfice de l'exercice d'expiration. Sans différé, aucun traitement ultérieur.
   définition traitement_ultérieur égal à
-    si non visée alors Absent
+    si non (visée et engagement_annexé) alors Absent
     sinon
       selon montant_de_remploi_requis_et_date_limite sous forme
       -- Présent contenu requis :
         (si (selon engagement_annexé_à_la_déclaration_et_montant_promis sous forme
-             -- Présent contenu engagement :
-               non (engagement.annexé_à_la_déclaration et engagement.montant_promis >= requis.montant)
+             -- Présent contenu engagement : engagement.montant_promis < requis.montant
              -- Absent : vrai)
          alors Absent
          sinon Présent contenu
@@ -132,8 +145,32 @@ champ d'application RéinvestissementPlusValues40:
             }))
       -- Absent : Présent contenu TraitementÀQualifier
 
+  # TODO juridique : la ventilation entre plusieurs immobilisations n'est pas fixée par l'article ; le prix de
+  # revient corrigé n'est calculé que pour un remploi unique dont le prix de revient couvre la plus-value.
+  # CGI, article 40, 4 : les plus-values distraites viennent en déduction du prix de revient pour le calcul des
+  # amortissements et des plus-values ultérieures.
+  définition prix_de_revient_corrigé_pour_les_amortissements égal à
+    selon traitement_ultérieur sous forme
+    -- Présent contenu traitement :
+      (si (traitement sous forme AffectéÀLAmortissement)
+          # CGI, article 40, 4 : une seule nouvelle immobilisation, sans ventilation.
+          et nombre de remplois_admissibles = 1
+          et (Argent.somme de (transforme chaque r parmi remplois_admissibles en r.prix_de_revient))
+             >= plus_value_ou_profit_admissible
+       alors Présent contenu
+         ((Argent.somme de (transforme chaque r parmi remplois_admissibles en r.prix_de_revient))
+          - plus_value_ou_profit_admissible)
+       sinon Absent)
+    -- Absent : Absent
+
 #[test]
 déclaration champ d'application TestRéinvestissementPlusValues40:
+  non_annexé_sans_seuil champ d'application RéinvestissementPlusValues40
+  sans_engagement_sans_seuil champ d'application RéinvestissementPlusValues40
+  base_sans_affectation champ d'application RéinvestissementPlusValues40
+  prix_inférieur champ d'application RéinvestissementPlusValues40
+  ventilation champ d'application RéinvestissementPlusValues40
+  prix_corrigé champ d'application RéinvestissementPlusValues40
   en_cours champ d'application RéinvestissementPlusValues40
   remploi_complet champ d'application RéinvestissementPlusValues40
   deux_remplois champ d'application RéinvestissementPlusValues40
@@ -452,6 +489,108 @@ champ d'application TestRéinvestissementPlusValues40:
     -- Présent contenu v : faux
     -- Absent : vrai)
   assertion (selon hors_périmètre.traitement_ultérieur sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition prix_corrigé.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remploi unique de prix de revient 100 € et plus-value de 40 € : base de 60 €.
+  définition prix_corrigé.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition prix_corrigé.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition prix_corrigé.plus_value_ou_profit_admissible égal à 40 €
+  définition prix_corrigé.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition prix_corrigé.clôture_de_l_exercice égal à |1978-12-31|
+  définition prix_corrigé.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition prix_corrigé.remplois égal à [RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1980-05-01| -- montant: 100 € -- prix_de_revient: 100 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: vrai }]
+  définition prix_corrigé.date_d_observation égal à |1980-06-01|
+  définition prix_corrigé.exercice_d_expiration_du_délai égal à 1981
+  assertion prix_corrigé.prix_de_revient_corrigé_pour_les_amortissements = Présent contenu 60 €
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition ventilation.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux remplois : ventilation laissée à qualifier.
+  définition ventilation.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition ventilation.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition ventilation.plus_value_ou_profit_admissible égal à 40 €
+  définition ventilation.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition ventilation.clôture_de_l_exercice égal à |1978-12-31|
+  définition ventilation.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition ventilation.remplois égal à [RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1980-05-01| -- montant: 50 € -- prix_de_revient: 50 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: vrai }; RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1981-12-31| -- montant: 50 € -- prix_de_revient: 50 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: vrai }]
+  définition ventilation.date_d_observation égal à |1982-06-01|
+  définition ventilation.exercice_d_expiration_du_délai égal à 1981
+  assertion (selon ventilation.prix_de_revient_corrigé_pour_les_amortissements sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition prix_inférieur.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix de revient du remploi inférieur à la plus-value : base non calculée.
+  définition prix_inférieur.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition prix_inférieur.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition prix_inférieur.plus_value_ou_profit_admissible égal à 40 €
+  définition prix_inférieur.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition prix_inférieur.clôture_de_l_exercice égal à |1978-12-31|
+  définition prix_inférieur.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition prix_inférieur.remplois égal à [RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1980-05-01| -- montant: 100 € -- prix_de_revient: 30 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: vrai }]
+  définition prix_inférieur.date_d_observation égal à |1980-06-01|
+  définition prix_inférieur.exercice_d_expiration_du_délai égal à 1981
+  assertion (selon prix_inférieur.prix_de_revient_corrigé_pour_les_amortissements sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition base_sans_affectation.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réintégration : aucune base corrigée.
+  définition base_sans_affectation.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition base_sans_affectation.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition base_sans_affectation.plus_value_ou_profit_admissible égal à 40 €
+  définition base_sans_affectation.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition base_sans_affectation.clôture_de_l_exercice égal à |1978-12-31|
+  définition base_sans_affectation.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition base_sans_affectation.remplois égal à [RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1982-01-01| -- montant: 100 € -- prix_de_revient: 100 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: vrai }]
+  définition base_sans_affectation.date_d_observation égal à |1982-06-01|
+  définition base_sans_affectation.exercice_d_expiration_du_délai égal à 1981
+  assertion (selon base_sans_affectation.prix_de_revient_corrigé_pour_les_amortissements sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_engagement_sans_seuil.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni engagement ni prix de revient.
+  définition sans_engagement_sans_seuil.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition sans_engagement_sans_seuil.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition sans_engagement_sans_seuil.plus_value_ou_profit_admissible égal à 40 €
+  définition sans_engagement_sans_seuil.prix_de_revient_pour_le_seuil_de_remploi égal à Absent
+  définition sans_engagement_sans_seuil.clôture_de_l_exercice égal à |1978-12-31|
+  définition sans_engagement_sans_seuil.engagement_annexé_à_la_déclaration_et_montant_promis égal à Absent
+  définition sans_engagement_sans_seuil.remplois égal à []
+  définition sans_engagement_sans_seuil.date_d_observation égal à |1979-01-01|
+  définition sans_engagement_sans_seuil.exercice_d_expiration_du_délai égal à 1981
+  assertion sans_engagement_sans_seuil.plus_value_écartée_du_bénéfice_initial = Présent contenu 0 €
+  assertion (selon sans_engagement_sans_seuil.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon sans_engagement_sans_seuil.traitement_ultérieur sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon sans_engagement_sans_seuil.prix_de_revient_corrigé_pour_les_amortissements sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_annexé_sans_seuil.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement non annexé et prix de revient inconnu.
+  définition non_annexé_sans_seuil.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition non_annexé_sans_seuil.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition non_annexé_sans_seuil.plus_value_ou_profit_admissible égal à 40 €
+  définition non_annexé_sans_seuil.prix_de_revient_pour_le_seuil_de_remploi égal à Absent
+  définition non_annexé_sans_seuil.clôture_de_l_exercice égal à |1978-12-31|
+  définition non_annexé_sans_seuil.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: faux -- montant_promis: 100 € }
+  définition non_annexé_sans_seuil.remplois égal à []
+  définition non_annexé_sans_seuil.date_d_observation égal à |1979-01-01|
+  définition non_annexé_sans_seuil.exercice_d_expiration_du_délai égal à 1981
+  assertion non_annexé_sans_seuil.plus_value_écartée_du_bénéfice_initial = Présent contenu 0 €
+  assertion (selon non_annexé_sans_seuil.montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon non_annexé_sans_seuil.traitement_ultérieur sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon non_annexé_sans_seuil.prix_de_revient_corrigé_pour_les_amortissements sous forme
     -- Présent contenu v : faux
     -- Absent : vrai)
 ```
