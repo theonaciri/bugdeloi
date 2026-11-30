@@ -96,8 +96,19 @@ rien ne fusionne). L'approbation obligatoire reste en place.
   gh workflow disable review-gate.yml || true
   state=$(gh api "repos/$GH_REPO/actions/workflows/review-gate.yml" --jq .state)
   [[ $state == disabled_* ]] || exit 1
-  # Une requête paginée par état non terminé, dans l'ordre du cycle de vie : une exécution qui avance entre deux
-  # requêtes reste vue. « || return 1 » : dans $( ), bash n'applique pas « set -e » au corps d'une fonction.
+  # Agit sur ce que « $1 » liste jusqu'à deux lectures vides de suite : un élément qui change d'état ou de page
+  # pendant une lecture est repris à la suivante. Une lecture ou un désarmement en échec arrête le bloc.
+  drain() {
+    local empty=0 items item
+    while ((empty < 2)); do
+      items=$("$1")
+      if [ -z "$items" ]; then empty=$((empty + 1)); else empty=0; fi
+      for item in $items; do "$2" "$item"; done
+      sleep 10
+    done
+  }
+  # Une requête paginée par état non terminé. « || return 1 » : dans $( ), bash n'applique pas « set -e » au
+  # corps d'une fonction.
   unfinished() {
     local status
     for status in requested waiting pending queued in_progress; do
@@ -105,14 +116,13 @@ rien ne fusionne). L'approbation obligatoire reste en place.
         --jq '.workflow_runs[].id' || return 1
     done
   }
-  while true; do
-    runs=$(unfinished)
-    [ -z "$runs" ] && break
-    for run in $runs; do gh run cancel "$run" || true; done # une exécution peut finir entre-temps
-    sleep 10
-  done
-  armed=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[] | select(.auto_merge) | .number')
-  for n in $armed; do gh pr merge "$n" --disable-auto; done
+  cancel() { gh run cancel "$1" || true; } # une exécution peut finir entre-temps
+  armed() {
+    gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[] | select(.auto_merge) | .number'
+  }
+  disarm() { gh pr merge "$1" --disable-auto; }
+  drain unfinished cancel
+  drain armed disarm
   echo '{"checks":[{"context":"verify","app_id":15368},{"context":"corpus-check","app_id":15368},{"context":"CodeRabbit","app_id":347564}]}' |
     gh api -X PATCH repos/theonaciri/bugdeloi/branches/main/protection/required_status_checks --input -
 )
