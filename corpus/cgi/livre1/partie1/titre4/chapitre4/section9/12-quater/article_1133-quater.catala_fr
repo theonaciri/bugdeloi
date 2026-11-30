@@ -1,0 +1,121 @@
+#### Article 1133 quater|LEGIARTI000006305938
+
+Sous réserve des dispositions de l'article 1020, les actes constatant la formation, la modification ou l'extinction d'un contrat de fiducie ou constatant le transfert de biens ou droits supplémentaires au fiduciaire sont soumis à un droit fixe de 125 €. Toutefois, l'article 1020 ne s'applique pas aux actes constatant le retour de tout ou partie du patrimoine fiduciaire au constituant.
+
+Interface `EnregistrementActesFiducie1133Quater@v1`. Version applicable à compter du 2007-02-21, sans date de fin connue.
+
+L’appelant fournit les événements que constate l’acte et indique si la réserve de l’article 1020 s’applique. Les sorties donnent le droit fixe prévu et disent si l’article 1020 est écarté en raison d’un retour au constituant. La qualification de l’acte et les effets du renvoi ne sont pas traduits.
+
+```catala
+déclaration énumération EnregistrementActesFiducie1133QuaterÉvénement:
+  -- Formation
+  -- Modification
+  -- Extinction
+  -- TransfertSupplémentaireAuFiduciaire
+  -- RetourAuConstituant
+
+déclaration champ d'application EnregistrementActesFiducie1133Quater:
+  entrée date_d_application contenu date
+  entrée événements_constatés_par_l_acte contenu liste de EnregistrementActesFiducie1133QuaterÉvénement
+  entrée réserve_1020_applicable contenu booléen
+  résultat droit_fixe_prévu_selon_1133_quater contenu optionnel de argent
+  résultat application_de_1020_écartée_pour_le_retour contenu booléen
+
+champ d'application EnregistrementActesFiducie1133Quater:
+  # LEGIARTI000006305938, début de validité de la version.
+  assertion date_d_application >= |2007-02-21|
+  # CGI, article 1133 quater, seconde phrase : 1020 écarté pour l'acte constatant un retour au constituant.
+  définition application_de_1020_écartée_pour_le_retour égal à
+    existe événement parmi événements_constatés_par_l_acte tel que événement sous forme RetourAuConstituant
+
+  # TODO juridique : un acte constatant à la fois un retour et l'un des quatre événements échappe à la réserve de
+  # l'article 1020 ; la réserve applicable laisse le droit fixe non établi dans les autres cas.
+  # CGI, article 1133 quater, première phrase : droit fixe de 125 € sous réserve de l'article 1020.
+  définition droit_fixe_prévu_selon_1133_quater égal à
+    si (existe événement parmi événements_constatés_par_l_acte tel que
+          (selon événement sous forme
+           -- Formation : vrai
+           -- Modification : vrai
+           -- Extinction : vrai
+           -- TransfertSupplémentaireAuFiduciaire : vrai
+           -- RetourAuConstituant : faux))
+      et (non réserve_1020_applicable ou application_de_1020_écartée_pour_le_retour)
+    # CGI, article 1133 quater : 125 €.
+    alors Présent contenu 125 €
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestEnregistrementActesFiducie1133Quater:
+  formation champ d'application EnregistrementActesFiducie1133Quater
+  modification champ d'application EnregistrementActesFiducie1133Quater
+  extinction champ d'application EnregistrementActesFiducie1133Quater
+  transfert champ d'application EnregistrementActesFiducie1133Quater
+  réserve champ d'application EnregistrementActesFiducie1133Quater
+  retour_seul champ d'application EnregistrementActesFiducie1133Quater
+  extinction_avec_retour champ d'application EnregistrementActesFiducie1133Quater
+  aucun champ d'application EnregistrementActesFiducie1133Quater
+
+champ d'application TestEnregistrementActesFiducie1133Quater:
+  # LEGIARTI000006305938, date de début de la version : le cas s'applique dès le premier jour.
+  définition formation.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formation.
+  définition formation.événements_constatés_par_l_acte égal à [Formation]
+  définition formation.réserve_1020_applicable égal à faux
+  assertion formation.droit_fixe_prévu_selon_1133_quater = Présent contenu 125 €
+  assertion non formation.application_de_1020_écartée_pour_le_retour
+  # LEGIARTI000006305938, date de début de la version : le cas s'applique dès le premier jour.
+  définition modification.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; modification.
+  définition modification.événements_constatés_par_l_acte égal à [Modification]
+  définition modification.réserve_1020_applicable égal à faux
+  assertion modification.droit_fixe_prévu_selon_1133_quater = Présent contenu 125 €
+  assertion non modification.application_de_1020_écartée_pour_le_retour
+  # LEGIARTI000006305938, date de début de la version : le cas s'applique dès le premier jour.
+  définition extinction.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; extinction.
+  définition extinction.événements_constatés_par_l_acte égal à [Extinction]
+  définition extinction.réserve_1020_applicable égal à faux
+  assertion extinction.droit_fixe_prévu_selon_1133_quater = Présent contenu 125 €
+  assertion non extinction.application_de_1020_écartée_pour_le_retour
+  # LEGIARTI000006305938, date de début de la version : le cas s'applique dès le premier jour.
+  définition transfert.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transfert supplémentaire.
+  définition transfert.événements_constatés_par_l_acte égal à [TransfertSupplémentaireAuFiduciaire]
+  définition transfert.réserve_1020_applicable égal à faux
+  assertion transfert.droit_fixe_prévu_selon_1133_quater = Présent contenu 125 €
+  assertion non transfert.application_de_1020_écartée_pour_le_retour
+  # LEGIARTI000006305938, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve de l'article 1020 applicable.
+  définition réserve.événements_constatés_par_l_acte égal à [Formation]
+  définition réserve.réserve_1020_applicable égal à vrai
+  assertion (selon réserve.droit_fixe_prévu_selon_1133_quater sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion non réserve.application_de_1020_écartée_pour_le_retour
+  # LEGIARTI000006305938, date de début de la version : le cas s'applique dès le premier jour.
+  définition retour_seul.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retour au constituant seul.
+  définition retour_seul.événements_constatés_par_l_acte égal à [RetourAuConstituant]
+  définition retour_seul.réserve_1020_applicable égal à vrai
+  assertion (selon retour_seul.droit_fixe_prévu_selon_1133_quater sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion retour_seul.application_de_1020_écartée_pour_le_retour
+  # LEGIARTI000006305938, date de début de la version : le cas s'applique dès le premier jour.
+  définition extinction_avec_retour.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; extinction avec retour : 1020 écarté.
+  définition extinction_avec_retour.événements_constatés_par_l_acte égal à [Extinction; RetourAuConstituant]
+  définition extinction_avec_retour.réserve_1020_applicable égal à vrai
+  assertion extinction_avec_retour.droit_fixe_prévu_selon_1133_quater = Présent contenu 125 €
+  assertion extinction_avec_retour.application_de_1020_écartée_pour_le_retour
+  # LEGIARTI000006305938, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucun.date_d_application égal à |2007-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun événement.
+  définition aucun.événements_constatés_par_l_acte égal à []
+  définition aucun.réserve_1020_applicable égal à faux
+  assertion (selon aucun.droit_fixe_prévu_selon_1133_quater sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion non aucun.application_de_1020_écartée_pour_le_retour
+```
