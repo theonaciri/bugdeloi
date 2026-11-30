@@ -353,4 +353,78 @@ describe('tools/bdl.sh', () => {
       await rm(remote, { recursive: true, force: true })
     }
   })
+
+  test('opens a fork’s pull request against the upstream repository', async () => {
+    const remote = await mkdtemp(join(tmpdir(), 'bdl-remote-'))
+    const git = (...args: string[]) => {
+      const r = Bun.spawnSync(['git', ...args], { cwd: repo })
+      if (r.exitCode !== 0) throw new Error(r.stderr.toString())
+      return r.stdout.toString()
+    }
+    try {
+      Bun.spawnSync(['git', 'init', '--quiet', '--bare', remote])
+      git('config', 'user.email', 'test@example.invalid')
+      git('config', 'user.name', 'Test')
+      await writeFile(join(repo, 'README'), 'base\n')
+      git('add', 'README')
+      git('commit', '--quiet', '-m', 'base')
+      git('branch', '-M', 'main')
+      // origin est le fork, upstream le dépôt d’origine ; « insteadOf » les redirige vers des dépôts locaux.
+      for (const [name, owner] of [
+        ['origin', 'fork-user'],
+        ['upstream', 'theonaciri'],
+      ] as const) {
+        const bare = join(remote, `${name}.git`)
+        Bun.spawnSync(['git', 'init', '--quiet', '--bare', bare])
+        const url = `https://github.com/${owner}/bugdeloi.git`
+        git('config', `url.${bare}.insteadOf`, url)
+        git('remote', 'add', name, url)
+        git('push', '--quiet', name, 'main')
+      }
+      await writeFile(
+        join(repo, 'bin', 'gh'),
+        '#!/bin/sh\nprintf "gh %s\\n" "$*" >> "$BDL_TEST_REQUESTS"\n',
+        { mode: 0o755 },
+      )
+      for (const name of ['bun', 'podman']) {
+        await writeFile(join(repo, 'bin', name), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+      }
+      const leases = join(repo, '.bdl', 'leases')
+      await mkdir(leases, { recursive: true })
+      const ids = ['translate-LEGIARTI000000000001', 'translate-LEGIARTI000000000002']
+      for (const [i, id] of ids.entries()) {
+        const path = `cgi/article_${i + 1}.catala_fr`
+        await mkdir(join(repo, 'corpus', 'cgi'), { recursive: true })
+        await writeFile(
+          join(repo, 'corpus', path),
+          `#### Article ${i + 1}|LEGIARTI00000000000${i + 1}\n\n\`\`\`catala\n${
+            i === 0
+              ? '  # TODO juridique : lecture choisie,\n  # suite de la note.\n  # CGI, article 1 : citation.\n'
+              : ''
+          }\`\`\`\n`,
+        )
+        await writeFile(
+          join(leases, `${id}.json`),
+          JSON.stringify({
+            ...claim,
+            lease: `00000000-0000-4000-8000-00000000000${i + 1}`,
+            task: { ...claim.task, id, allowed_paths: [path] },
+            origin,
+            family: 'anthropic',
+            model: 'test-model',
+          }),
+        )
+      }
+      const result = run(['submit-batch', ...ids])
+      expect(result.stderr).not.toContain('invalide')
+      expect(result.code).toBe(0)
+      expect(result.stdout).toContain(`Tâche déposée : ${ids[1]}`)
+      expect(await requests()).toContain(
+        `gh pr create --repo theonaciri/bugdeloi --base main --head fork-user:corpus/lot-${ids[0]} --title`,
+      )
+      expect(await readdir(leases)).toEqual([])
+    } finally {
+      await rm(remote, { recursive: true, force: true })
+    }
+  })
 })

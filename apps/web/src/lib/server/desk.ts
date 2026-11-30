@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
 import { type Db, deskTask, event, legalArticle, legalText } from '@bugdeloi/db'
-import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import { currentDeskTask, newDeskTask, newDeskTaskFilter, taskArticle, taskLabel } from './desk-catalog.ts'
 import { catalaPath, frozenInterfaces, sectionTitles } from './interfaces.ts'
 
@@ -69,6 +69,9 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
         currentDeskTask,
         isNull(deskTask.completedAt),
         or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
+        // Une tâche rendue avec un motif revient en tête pour les autres, pas pour la personne qui vient de
+        // la rendre : sans cela elle la reprend sans fin. Un bail expiré (sans motif) reste repris.
+        or(isNull(deskTask.releaseReason), ne(deskTask.leaseHandle, handle.toLowerCase())),
       ),
     )
     .orderBy(deskTask.id)

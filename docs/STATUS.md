@@ -38,6 +38,10 @@
   project scope »). La CI et `tools/bdl.sh check` contrôlent désormais une copie du corpus dont les noms de
   dossiers n'ont pas de tiret (`tools/stage-corpus.sh`) ; les chemins du dépôt ne changent pas.
 
+- 2026-11-30 — **Contribuer depuis un fork, tâches rendues.** `bdl submit` visait la branche du fork :
+  quand un dépôt `upstream` existe, la PR part de `upstream/main` et vise le dépôt d'origine. Le guichet ne
+  redonne plus une tâche rendue avec un motif à la personne qui vient de la rendre.
+
 - 2026-11-29 — **Fusion automatique des PR du corpus réparée** (demande du mainteneur). Depuis l'ajout des
   oracles N3, le contrôle répond « ACCEPTED (N2 Compilé + N3 Oracles) » alors que le job `auto-merge`
   n'acceptait que « ACCEPTED (N2 Compilé) » : il était ignoré sur toute PR du corpus. Il accepte les deux

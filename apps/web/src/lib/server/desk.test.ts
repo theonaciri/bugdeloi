@@ -166,7 +166,9 @@ test.skipIf(!reachable)(
       expect(await updateLease(database, claim.lease)).toBeNull()
 
       expect(await updateLease(database, retry.lease, 'other')).toEqual({ expires_at: null })
-      const final = await claimTask(database, assignment)
+      // La personne qui vient de rendre la tâche ne la reçoit pas à nouveau ; une autre, oui.
+      expect(await claimTask(database, assignment)).toBeNull()
+      const final = await claimTask(database, { ...assignment, handle: 'Bob' })
       if (!final) throw new Error('Tâche libérée indisponible')
       expect(await updateLease(database, final.lease, 'submitted')).toEqual({ expires_at: null })
       expect(await updateLease(database, final.lease)).toBeNull()

@@ -396,6 +396,41 @@ todo_notes() {
   done
 }
 
+# Dépôt qui reçoit les PR : « upstream » quand origin est un fork (gh repo fork --clone), sinon « origin ».
+base_branch() {
+  local base
+  if git remote get-url upstream >/dev/null 2>&1; then
+    git fetch --quiet upstream main || die "Impossible de récupérer upstream/main."
+    printf 'upstream/main\n'
+  else
+    base=$(git symbolic-ref --short refs/remotes/origin/HEAD) ||
+      die "Branche par défaut d’origin inconnue. Lancez git remote set-head origin -a."
+    printf '%s\n' "$base"
+  fi
+}
+
+# « propriétaire/dépôt » d’un dépôt distant GitHub.
+github_slug() {
+  local url
+  # L’URL configurée, avant toute réécriture « insteadOf ».
+  url=$(git config --get "remote.$1.url") || return 1
+  [[ $url =~ github\.com[:/]([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+)/?$ ]] || return 1
+  printf '%s/%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]%.git}"
+}
+
+# gh pr create <base> <branche> <titre> <corps>. Depuis un fork, la PR vise le dépôt d’origine et nomme la
+# branche « propriétaire:branche ».
+open_pr() {
+  local base=$1 branch=$2 title=$3 body=$4 target fork
+  local -a repo=()
+  if [[ $base == upstream/* ]]; then
+    target=$(github_slug upstream) && fork=$(github_slug origin) || return 1
+    repo=(--repo "$target")
+    branch=${fork%%/*}:$branch
+  fi
+  gh pr create "${repo[@]}" --base "${base#*/}" --head "$branch" --title "$title" --body "$body"
+}
+
 pr_notes_section() {
   local notes
   notes=$(todo_notes "$@")
@@ -409,8 +444,7 @@ submit() {
   if ! git diff --cached --quiet; then
     die "L’index Git contient déjà des modifications. Utilisez un index vide pour soumettre la tâche."
   fi
-  base=$(git symbolic-ref --short refs/remotes/origin/HEAD) ||
-    die "Branche par défaut d’origin inconnue. Lancez git remote set-head origin -a."
+  base=$(base_branch)
   [[ $(git rev-parse HEAD) == "$(git rev-parse "$base")" ]] ||
     die "Partez de $base pour soumettre un seul commit."
   role=$(jq -er '.task.role | strings' "$lease_file") && valid_role "$role" || die "Rôle du bail invalide."
@@ -427,8 +461,7 @@ submit() {
   git --literal-pathspecs add -- "${allowed_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${allowed_paths[@]}"
   git push --set-upstream origin "$branch"
-  gh pr create --base "${base#origin/}" --head "$branch" --title "$title" \
-    --body "$message$(pr_notes_section "${allowed_paths[@]}")" ||
+  open_pr "$base" "$branch" "$title" "$message$(pr_notes_section "${allowed_paths[@]}")" ||
     die "Création de la PR échouée. La branche $branch est sur origin et le bail est conservé."
   release submitted
 }
@@ -442,8 +475,7 @@ submit_batch() {
   if ! git diff --cached --quiet; then
     die "L’index Git contient déjà des modifications. Utilisez un index vide pour soumettre le lot."
   fi
-  base=$(git symbolic-ref --short refs/remotes/origin/HEAD) ||
-    die "Branche par défaut d’origin inconnue. Lancez git remote set-head origin -a."
+  base=$(base_branch)
   [[ $(git rev-parse HEAD) == "$(git rev-parse "$base")" ]] || die "Partez de $base pour soumettre un seul commit."
   for id in "${ids[@]}"; do
     valid_task_id "$id" || die "Identifiant de tâche invalide : $id."
@@ -474,8 +506,8 @@ submit_batch() {
   git --literal-pathspecs add -- "${batch_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${batch_paths[@]}"
   git push --set-upstream origin "$branch"
-  gh pr create --base "${base#origin/}" --head "$branch" --title "$title" \
-    --body "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
+  open_pr "$base" "$branch" "$title" \
+    "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
       "${#ids[@]}" "$batch_role" "$body" "$family_seen" "$model_seen")$(pr_notes_section "${batch_paths[@]}")" ||
     die "Création de la PR échouée. La branche $branch est sur origin et les baux sont conservés."
   for id in "${ids[@]}"; do
