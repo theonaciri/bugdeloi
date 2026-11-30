@@ -44,6 +44,7 @@ function declarations(code: string): Map<string, string> {
   const found = new Map<string, string>()
   let head: string | null = null
   let body: string[] = []
+  let internal = false
   const flush = () => {
     if (head) found.set(head, body.join('\n'))
     head = null
@@ -56,7 +57,9 @@ function declarations(code: string): Map<string, string> {
       head = line.trim()
     } else if (head && /^\s+\S/.test(line)) {
       const content = line.trim()
-      if (!/^interne\s/.test(content)) body.push(content.replace(/\s+/g, ' '))
+      // Une variable interne peut se poursuivre sur la ligne suivante (« dépend de … ») : elle en fait partie.
+      internal = /^interne\s/.test(content) || (internal && /^dépend de\s/.test(content))
+      if (!internal) body.push(content.replace(/\s+/g, ' '))
     } else if (head && line.trim() !== '') {
       flush()
     }
