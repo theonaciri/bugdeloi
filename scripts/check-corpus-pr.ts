@@ -16,19 +16,10 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { normalizeLegalText } from '../packages/core/src/legi.ts'
 import { validateOracleCases } from '../packages/core/src/oracles.ts'
 import { runN4Checks } from './check-n4.ts'
 import { citedText, RESERVED, sheetVersion } from './corpus-sheet.ts'
-
-/** Même normalisation que `promote-corpus` : espaces et apostrophes unifiés. */
-function normalize(text: string): string {
-  return text
-    .replace(/\r\n/g, '\n')
-    .replace(/[\u00a0\u202f]/g, ' ')
-    .replace(/[’']/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim()
-}
 
 /** Fiche la plus récente d'un article : `<LEGIARTI>.vN.md` remplace `<LEGIARTI>.md` (v1). */
 function latestAnalysisPath(legiarti: string): string | null {
@@ -229,7 +220,7 @@ for (const file of files) {
     }
   }
 
-  const prose = normalize(raw.replace(/```catala[\s\S]*?```/g, ' '))
+  const prose = normalizeLegalText(raw.replace(/```catala[\s\S]*?```/g, ' '))
   const declaredScopes = new Set(
     codeBlocks.flatMap((b) =>
       [...b.matchAll(/^\s*déclaration\s+champ d'application\s+([^\s:]+)\s*:/gm)].map((m) => m[1]),
@@ -261,7 +252,7 @@ for (const file of files) {
         process.exit(1)
       }
     }
-    if (frozen && !prose.includes(normalize(frozen.text))) {
+    if (frozen && !prose.includes(normalizeLegalText(frozen.text))) {
       console.error(
         `[N2 ECHEC] ${file} : le texte de ${legiarti} diffère de celui de corpus/analyses/${legiarti}.md (texte LEGI). Recopie-le à l'identique.`,
       )

@@ -33,6 +33,15 @@
 
 ## Journal des décisions
 
+- 2026-11-30 — **Contrôles du corpus : échouer au lieu de sauter.** Un audit a trouvé quatre vérifications
+  absentes ou muettes : une fiche à citation illisible désactivait le contrôle du texte (article 40) ;
+  l'empreinte d'une fiche n'était comparée qu'à son propre texte (article 729 différent de LEGI) ;
+  `promote-corpus` échouait sur tout le corpus (dossiers à tiret, et tirets « – » acceptés par la CI mais
+  refusés à la promotion) ; la fusion automatique acceptait la modification d'artefacts existants. Corrigé :
+  `check-corpus-pr` exige fiche, citation et date de version ; `check-sheets` compare en CI les fiches
+  nouvelles à LEGI et vérifie leurs types ; une seule normalisation (`normalizeLegalText`) ; la fusion
+  automatique ne prend que des fichiers nouveaux. La promotion en production reste manuelle.
+
 - 2026-11-29 — **Dossiers à tiret et clerk 1.3.2.** Quand le corpus contient un dossier et un voisin du même
   nom suivi d'un tiret (« i » et « i-quinquies »), `clerk test` écarte leurs fichiers (« excluded from the
   project scope »). La CI et `tools/bdl.sh check` contrôlent désormais une copie du corpus dont les noms de

@@ -10,6 +10,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { normalizeLegalText } from '../packages/core/src/legi.ts'
 import { and, eq, inArray } from '../packages/db/node_modules/drizzle-orm'
 import {
   articleInForce,
@@ -31,15 +32,6 @@ const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: workdir 
 if (files.length === 0) {
   console.error('Aucun fichier .catala_fr trouvé dans corpus/.')
   process.exit(1)
-}
-
-function normalize(text: string): string {
-  return text
-    .replace(/\r\n/g, '\n')
-    .replace(/[\u00a0\u202f]/g, ' ')
-    .replace(/[’']/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim()
 }
 
 interface ParsedFile {
@@ -145,8 +137,8 @@ try {
       console.error(`[N1 ECHEC] ${item.legiarti} (${item.file}) introuvable ou non en vigueur en base LEGI.`)
       process.exit(1)
     }
-    const normDb = normalize(dbRow.contentText)
-    const normFile = normalize(item.prose)
+    const normDb = normalizeLegalText(dbRow.contentText)
+    const normFile = normalizeLegalText(item.prose)
     if (!normFile.includes(normDb)) {
       console.error(
         `[N1 ECHEC] Le texte verbatim de ${item.legiarti} (${item.file}) ne correspond pas à LEGI.`,
