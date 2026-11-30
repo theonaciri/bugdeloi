@@ -71,8 +71,13 @@ retirée si la PR sort de ce cas.
 - Un workflow ajouté sur une branche du dépôt (droit d'écriture requis) pourrait publier lui-même un statut
   `coderabbit-gate`. L'approbation de CodeRabbit, exigée par GitHub, ne se contrefait pas. Pour fermer ce reste, la
   garde peut publier son statut par une application GitHub dédiée.
-- Réglage à vérifier dans l'interface de CodeRabbit, s'il est proposé à ce compte : « Configuration source :
-  Default branch » et refus des changements de configuration depuis une PR.
+- Réglages à faire dans l'interface de CodeRabbit, s'ils sont proposés à ce compte : « Configuration source :
+  Default branch » avec refus des changements de configuration depuis une PR ; approbation automatique sans
+  commandes d'auteur (`allow_author_approval: false`) et exigeant une revue terminée (`max_merge_risk:
+  critical`). Une PR ne peut pas les poser : CodeRabbit retient alors son approbation (constaté le 30/11 sur
+  #67). La garde refuse de toute façon ces commandes.
+- L'ancien job `auto-merge` de `corpus-check.yml` arme encore des fusions, avec une liste de fichiers plus
+  large : à retirer une fois #63 fusionnée. La protection de branche s'applique à ses fusions.
 
 ## Retour arrière
 
