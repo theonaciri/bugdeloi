@@ -10,7 +10,7 @@
  * ces blocs pour que la CI les passe au vérificateur de types de Catala.
  * Codes de sortie : 0 conforme, 1 refusé, 2 texte LEGI injoignable (panne, à relancer).
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { citedText, interfaceBlock, RESERVED, sheetHash, sheetVersion } from './corpus-sheet.ts'
 
@@ -48,6 +48,17 @@ export function sheetErrors(
   return errors
 }
 
+/** Sortie de « git diff --name-status -z » : état et chemin de chaque fiche `.md` touchée. */
+export function changedSheets(output: string): { status: string; path: string }[] {
+  const fields = output.split('\0')
+  const changes: { status: string; path: string }[] = []
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const [status = '', path = ''] = fields.slice(i, i + 2)
+    if (path.endsWith('.md')) changes.push({ status, path })
+  }
+  return changes
+}
+
 class Unreachable extends Error {}
 
 /** Enregistrement LEGI publié par le site, en respectant sa limite de débit. */
@@ -78,11 +89,10 @@ export async function fetchRecord(
         }
         const text = body.result?.content?.[0]?.text
         if (text === undefined) throw new Error('réponse sans contenu')
-        if (body.result?.isError) {
-          if (/introuvable|inconnu|not found/i.test(text)) return null
-          throw new Error(text.slice(0, 200))
-        }
-        const record = JSON.parse(text) as Partial<LegiRecord>
+        if (body.result?.isError) throw new Error(text.slice(0, 200))
+        const record = JSON.parse(text) as Partial<LegiRecord> & { article?: null }
+        // Le site répond « { article: null } » pour un article qu'il ne connaît pas : un refus, pas une panne.
+        if (record.article === null) return null
         if (typeof record.textSha256 !== 'string' || typeof record.dateDebut !== 'string')
           throw new Error('enregistrement incomplet')
         return { textSha256: record.textSha256, dateDebut: record.dateDebut }
@@ -113,12 +123,11 @@ if (import.meta.main) {
   const origin = (process.env.BDL_ORIGIN ?? 'https://bugdeloi.theonaciri.fr').replace(/\/$/, '')
   const diff = Bun.spawnSync([
     'git',
-    '-c',
-    'core.quotePath=false',
     'diff',
     '--name-status',
+    '-z',
     '--no-renames',
-    '--diff-filter=AM',
+    '--diff-filter=AMT',
     base,
     'HEAD',
     '--',
@@ -128,14 +137,14 @@ if (import.meta.main) {
     console.error(diff.stderr.toString())
     process.exit(2)
   }
-  const changes = diff.stdout
-    .toString()
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => line.split('\t') as [string, string])
-    .filter(([, path]) => path.endsWith('.md'))
+  const changes = changedSheets(diff.stdout.toString())
   const errors: string[] = []
-  for (const [status, path] of changes) {
+  for (const { status, path } of changes) {
+    // Un lien symbolique ferait contrôler un autre fichier que celui que la PR ajoute.
+    if (!lstatSync(path).isFile()) {
+      errors.push(`${path} : une fiche est un fichier ordinaire.`)
+      continue
+    }
     const sheet = readFileSync(path, 'utf8')
     const legiarti = sheetName.exec(basename(path))?.[1]
     let record: LegiRecord | null = null

@@ -61,6 +61,17 @@ export function sheetVersion(sheet: string): string | null {
   )
 }
 
+/**
+ * Vrai si le code porte, hors commentaires, « assertion date_d_application >= |date| ». Les assertions
+ * des tests (« cas.date_d_application ») ne comptent pas.
+ */
+export function boundsVersion(code: string, date: string): boolean {
+  const bounds = code
+    .replace(/#.*/g, '')
+    .matchAll(/^\s*assertion\s+\(?\s*date_d_application\s*>=\s*\|(\d{4}-\d{2}-\d{2})\|/gm)
+  return [...bounds].some((match) => match[1] === date)
+}
+
 /** Bloc ```catala de la section « Interface proposée ». */
 export function interfaceBlock(sheet: string): string | null {
   const section = sheet.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''

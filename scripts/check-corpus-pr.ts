@@ -19,7 +19,7 @@ import { join } from 'node:path'
 import { normalizeLegalText } from '../packages/core/src/legi.ts'
 import { validateOracleCases } from '../packages/core/src/oracles.ts'
 import { runN4Checks } from './check-n4.ts'
-import { citedText, RESERVED, sheetVersion } from './corpus-sheet.ts'
+import { boundsVersion, citedText, RESERVED, sheetVersion } from './corpus-sheet.ts'
 
 /** Fiche la plus récente d'un article : `<LEGIARTI>.vN.md` remplace `<LEGIARTI>.md` (v1). */
 function latestAnalysisPath(legiarti: string): string | null {
@@ -244,11 +244,15 @@ for (const file of files) {
       )
       process.exit(1)
     }
-    if (frozen?.date) {
-      const joined = codeBlocks.join('\n')
-      const bounded = /^\s*entrée\s+date_d_application\s/m.test(joined)
-      const bounds = [...joined.matchAll(/date_d_application\s*>=\s*\|(\d{4}-\d{2}-\d{2})\|/g)]
-      if (bounded && !bounds.some((m) => m[1] === frozen.date)) {
+    const joined = codeBlocks.join('\n')
+    if (frozen && /^\s*entrée\s+date_d_application\s/m.test(joined)) {
+      if (!frozen.date) {
+        console.error(
+          `[N2 ECHEC] ${file} : l'en-tête de ${frozen.file} ne dit pas « version du AAAA-MM-JJ », la borne de date ne peut pas être contrôlée.`,
+        )
+        process.exit(1)
+      }
+      if (!boundsVersion(joined, frozen.date)) {
         console.error(
           `[N2 ECHEC] ${file} : « assertion date_d_application >= |${frozen.date}| » attendue, date de version de ${frozen.file}.`,
         )

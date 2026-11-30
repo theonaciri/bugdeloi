@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
-import { fetchRecord, sheetErrors } from './check-sheets.ts'
+import { changedSheets, fetchRecord, sheetErrors } from './check-sheets.ts'
+import { boundsVersion } from './corpus-sheet.ts'
 
 const text = 'Texte fictif du test : 12, 13.'
 const hash = sha256Hex(normalizeLegalText(text))
@@ -53,10 +54,36 @@ describe('lecture de LEGI sur le site', () => {
     expect(await fetchRecord('https://site.example', 'LEGIARTI000000000001', request, noWait)).toEqual(record)
   })
 
+  test('refuse un article inconnu sans le traiter comme une panne', async () => {
+    const request = (async () => answer({ article: null })) as unknown as typeof fetch
+    expect(await fetchRecord('https://site.example', 'LEGIARTI000000000001', request, noWait)).toBeNull()
+  })
+
   test('signale une panne au lieu d’accepter', async () => {
     const request = (async () => new Response('', { status: 503 })) as unknown as typeof fetch
     await expect(
       fetchRecord('https://site.example', 'LEGIARTI000000000001', request, noWait),
     ).rejects.toThrow('HTTP 503')
+  })
+})
+
+describe('borne de version et fiches touchées', () => {
+  const bound = 'assertion date_d_application >= |2020-01-01|'
+
+  test('exige une assertion exécutable sur l’entrée', () => {
+    expect(boundsVersion(`  ${bound}`, '2020-01-01')).toBe(true)
+    expect(boundsVersion('  assertion\n    date_d_application >= |2020-01-01|', '2020-01-01')).toBe(true)
+    expect(boundsVersion(`  # ${bound}`, '2020-01-01')).toBe(false)
+    expect(boundsVersion('  assertion cas.date_d_application >= |2020-01-01|', '2020-01-01')).toBe(false)
+    expect(boundsVersion('  si date_d_application >= |2020-01-01| alors 1 sinon 0', '2020-01-01')).toBe(false)
+    expect(boundsVersion(`  ${bound}`, '2021-01-01')).toBe(false)
+  })
+
+  test('lit les chemins de git sans les échapper, changements de type compris', () => {
+    const output = 'A\0corpus/analyses/a b.md\0T\0corpus/analyses/c.md\0M\0corpus/analyses/notes.txt\0'
+    expect(changedSheets(output)).toEqual([
+      { status: 'A', path: 'corpus/analyses/a b.md' },
+      { status: 'T', path: 'corpus/analyses/c.md' },
+    ])
   })
 })
