@@ -86,6 +86,7 @@ déclaration champ d'application DonBiensCulturelsEtat1131:
   interne intervenu contenu booléen dépend de événement contenu optionnel de date
   interne stipulation_successive_ouverte contenu booléen
   interne fin_avant_la_transmission contenu booléen
+  interne fin_avant_la_transmission_invérifiable contenu booléen
   interne réserve_selon_le_deuxième_alinéa contenu DonBiensCulturelsEtat1131Jouissance
   interne réserve_après_transmission contenu DonBiensCulturelsEtat1131Jouissance dépend de bénéficiaire contenu entier
   résultat statut_du_don contenu DonBiensCulturelsEtat1131Statut
@@ -215,6 +216,9 @@ champ d'application DonBiensCulturelsEtat1131:
   # TODO juridique : « date_de_la_transmission_de_l_immeuble » est lue comme la date de la première transmission, celle qui fait passer au
   # troisième alinéa ; le texte ne règle pas une fin survenue entre deux transmissions, que l'interface ne
   # représente pas.
+  # TODO juridique : « conditions_d_accès_public_fixées_par_agrément_et_remplies » est lu à la date de la
+  # transmission quand l'immeuble a été transmis, à la date d'observation sinon. Fournir l'état observé après
+  # une cessation postérieure à la transmission ferait à tort terminer la réserve au plafond.
   # TODO juridique : une fin du deuxième alinéa survenue le jour même de la transmission ne la précède pas ; le
   # régime successif s'applique alors, la transmission par décès ou dissolution étant le cas qu'il vise.
   # CGI, article 1131, I, deuxième et troisième alinéas : avant la transmission, la réserve suit le deuxième
@@ -244,6 +248,18 @@ champ d'application DonBiensCulturelsEtat1131:
                  transmise_le > (Date.ajout_arrondi_inférieur de début, 25 an)
                -- Absent : faux)))
 
+  # CGI, article 1131, I, deuxième alinéa : sans date de début, le plafond d'une personne morale sans accès public
+  # ne peut pas être situé par rapport à la transmission.
+  définition fin_avant_la_transmission_invérifiable égal à
+    (selon date_de_la_transmission_de_l_immeuble sous forme
+     -- Absent : faux
+     -- Présent contenu transmise_le : vrai)
+    et (nature_juridique_du_donateur sous forme PersonneMorale)
+    et non conditions_d_accès_public_fixées_par_agrément_et_remplies
+    et (selon date_de_début_de_réserve sous forme
+        -- Absent : vrai
+        -- Présent contenu début : faux)
+
   # CGI, article 1131, I et III : réserve de jouissance d'une donation réalisée, éteinte par renonciation avec
   # remise ; après transmission de l'immeuble, régime des bénéficiaires successifs.
   définition réserve_de_jouissance égal à
@@ -254,7 +270,12 @@ champ d'application DonBiensCulturelsEtat1131:
       -- AucuneTransmission : réserve_selon_le_deuxième_alinéa
       -- TransmisÀUnBénéficiaireIdentifié contenu bénéficiaire :
         (si stipulation_successive_ouverte
-         alors (si fin_avant_la_transmission alors Échue sinon réserve_après_transmission de bénéficiaire)
+         alors
+           (si fin_avant_la_transmission alors Échue
+            sinon si fin_avant_la_transmission_invérifiable
+              et ((réserve_après_transmission de bénéficiaire) sous forme EnCours)
+            alors ConditionsÀÉtablir
+            sinon réserve_après_transmission de bénéficiaire)
          sinon réserve_selon_le_deuxième_alinéa)
       -- TransmisÀUnBénéficiaireInconnu :
         (si stipulation_successive_ouverte
@@ -263,6 +284,10 @@ champ d'application DonBiensCulturelsEtat1131:
 
 #[test]
 déclaration champ d'application TestDonBiensCulturelsEtat1131:
+  début_inconnu_manquement champ d'application DonBiensCulturelsEtat1131
+  début_inconnu_dissolution_antérieure champ d'application DonBiensCulturelsEtat1131
+  début_inconnu_transmis champ d'application DonBiensCulturelsEtat1131
+  accès_public_après_plafond champ d'application DonBiensCulturelsEtat1131
   dissolution_après_transmission champ d'application DonBiensCulturelsEtat1131
   décès_du_conjoint_après_transmission champ d'application DonBiensCulturelsEtat1131
   décès_après_transmission champ d'application DonBiensCulturelsEtat1131
@@ -1931,4 +1956,116 @@ champ d'application TestDonBiensCulturelsEtat1131:
   définition dissolution_après_transmission.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
   définition dissolution_après_transmission.renonciation_avec_remise_à_l_etat égal à Absent
   assertion dissolution_après_transmission.réserve_de_jouissance sous forme EnCours
+  # LEGIARTI000006305929, date de début de la version : le cas s'applique dès le premier jour.
+  définition accès_public_après_plafond.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accès public maintenu : aucun plafond avant la transmission.
+  définition accès_public_après_plafond.nature_juridique_du_donateur égal à PersonneMorale
+  définition accès_public_après_plafond.qualité_du_donateur égal à Héritier
+  définition accès_public_après_plafond.bien égal à OeuvreDArt
+  définition accès_public_après_plafond.appréciation_haute_valeur_artistique_ou_historique égal à vrai
+  définition accès_public_après_plafond.don_destiné_à_l_etat égal à vrai
+  définition accès_public_après_plafond.don_dans_le_délai_d_enregistrement égal à vrai
+  définition accès_public_après_plafond.réserve_1020_applicable égal à faux
+  définition accès_public_après_plafond.agrément égal à AccordéAvecDélaiDAcceptation contenu |1981-06-30|
+  définition accès_public_après_plafond.acceptation_des_conditions égal à Présent contenu |1981-05-01|
+  définition accès_public_après_plafond.date_d_observation égal à |2010-01-01|
+  définition accès_public_après_plafond.réserve_de_jouissance_stipulée égal à vrai
+  définition accès_public_après_plafond.stipulation_bénéfice_au_conjoint égal à faux
+  définition accès_public_après_plafond.stipulation_transmissions_successives_immeuble égal à vrai
+  définition accès_public_après_plafond.date_de_décès_du_donateur égal à Absent
+  définition accès_public_après_plafond.date_de_décès_du_conjoint égal à Absent
+  définition accès_public_après_plafond.date_de_dissolution égal à Absent
+  définition accès_public_après_plafond.date_de_début_de_réserve égal à Présent contenu |1981-05-01|
+  définition accès_public_après_plafond.conditions_d_accès_public_fixées_par_agrément_et_remplies égal à vrai
+  définition accès_public_après_plafond.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
+  définition accès_public_après_plafond.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
+  définition accès_public_après_plafond.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition accès_public_après_plafond.date_de_la_transmission_de_l_immeuble égal à Présent contenu |2007-01-01|
+  définition accès_public_après_plafond.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
+  définition accès_public_après_plafond.renonciation_avec_remise_à_l_etat égal à Absent
+  assertion accès_public_après_plafond.réserve_de_jouissance sous forme EnCours
+  # LEGIARTI000006305929, date de début de la version : le cas s'applique dès le premier jour.
+  définition début_inconnu_transmis.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de début manquante : fin antérieure invérifiable.
+  définition début_inconnu_transmis.nature_juridique_du_donateur égal à PersonneMorale
+  définition début_inconnu_transmis.qualité_du_donateur égal à Héritier
+  définition début_inconnu_transmis.bien égal à OeuvreDArt
+  définition début_inconnu_transmis.appréciation_haute_valeur_artistique_ou_historique égal à vrai
+  définition début_inconnu_transmis.don_destiné_à_l_etat égal à vrai
+  définition début_inconnu_transmis.don_dans_le_délai_d_enregistrement égal à vrai
+  définition début_inconnu_transmis.réserve_1020_applicable égal à faux
+  définition début_inconnu_transmis.agrément égal à AccordéAvecDélaiDAcceptation contenu |1981-06-30|
+  définition début_inconnu_transmis.acceptation_des_conditions égal à Présent contenu |1981-05-01|
+  définition début_inconnu_transmis.date_d_observation égal à |2010-01-01|
+  définition début_inconnu_transmis.réserve_de_jouissance_stipulée égal à vrai
+  définition début_inconnu_transmis.stipulation_bénéfice_au_conjoint égal à faux
+  définition début_inconnu_transmis.stipulation_transmissions_successives_immeuble égal à vrai
+  définition début_inconnu_transmis.date_de_décès_du_donateur égal à Absent
+  définition début_inconnu_transmis.date_de_décès_du_conjoint égal à Absent
+  définition début_inconnu_transmis.date_de_dissolution égal à Absent
+  définition début_inconnu_transmis.date_de_début_de_réserve égal à Absent
+  définition début_inconnu_transmis.conditions_d_accès_public_fixées_par_agrément_et_remplies égal à faux
+  définition début_inconnu_transmis.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
+  définition début_inconnu_transmis.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
+  définition début_inconnu_transmis.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition début_inconnu_transmis.date_de_la_transmission_de_l_immeuble égal à Présent contenu |2007-01-01|
+  définition début_inconnu_transmis.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
+  définition début_inconnu_transmis.renonciation_avec_remise_à_l_etat égal à Absent
+  assertion début_inconnu_transmis.réserve_de_jouissance sous forme ConditionsÀÉtablir
+  # LEGIARTI000006305929, date de début de la version : le cas s'applique dès le premier jour.
+  définition début_inconnu_dissolution_antérieure.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de début manquante mais dissolution antérieure à la transmission.
+  définition début_inconnu_dissolution_antérieure.nature_juridique_du_donateur égal à PersonneMorale
+  définition début_inconnu_dissolution_antérieure.qualité_du_donateur égal à Héritier
+  définition début_inconnu_dissolution_antérieure.bien égal à OeuvreDArt
+  définition début_inconnu_dissolution_antérieure.appréciation_haute_valeur_artistique_ou_historique égal à vrai
+  définition début_inconnu_dissolution_antérieure.don_destiné_à_l_etat égal à vrai
+  définition début_inconnu_dissolution_antérieure.don_dans_le_délai_d_enregistrement égal à vrai
+  définition début_inconnu_dissolution_antérieure.réserve_1020_applicable égal à faux
+  définition début_inconnu_dissolution_antérieure.agrément égal à AccordéAvecDélaiDAcceptation contenu |1981-06-30|
+  définition début_inconnu_dissolution_antérieure.acceptation_des_conditions égal à Présent contenu |1981-05-01|
+  définition début_inconnu_dissolution_antérieure.date_d_observation égal à |2010-01-01|
+  définition début_inconnu_dissolution_antérieure.réserve_de_jouissance_stipulée égal à vrai
+  définition début_inconnu_dissolution_antérieure.stipulation_bénéfice_au_conjoint égal à faux
+  définition début_inconnu_dissolution_antérieure.stipulation_transmissions_successives_immeuble égal à vrai
+  définition début_inconnu_dissolution_antérieure.date_de_décès_du_donateur égal à Absent
+  définition début_inconnu_dissolution_antérieure.date_de_décès_du_conjoint égal à Absent
+  définition début_inconnu_dissolution_antérieure.date_de_dissolution égal à Présent contenu |2006-01-01|
+  définition début_inconnu_dissolution_antérieure.date_de_début_de_réserve égal à Absent
+  définition début_inconnu_dissolution_antérieure.conditions_d_accès_public_fixées_par_agrément_et_remplies égal à faux
+  définition début_inconnu_dissolution_antérieure.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
+  définition début_inconnu_dissolution_antérieure.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
+  définition début_inconnu_dissolution_antérieure.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition début_inconnu_dissolution_antérieure.date_de_la_transmission_de_l_immeuble égal à Présent contenu |2007-01-01|
+  définition début_inconnu_dissolution_antérieure.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: RespectÉtabli }]
+  définition début_inconnu_dissolution_antérieure.renonciation_avec_remise_à_l_etat égal à Absent
+  assertion début_inconnu_dissolution_antérieure.réserve_de_jouissance sous forme Échue
+  # LEGIARTI000006305929, date de début de la version : le cas s'applique dès le premier jour.
+  définition début_inconnu_manquement.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de début manquante et manquement du bénéficiaire.
+  définition début_inconnu_manquement.nature_juridique_du_donateur égal à PersonneMorale
+  définition début_inconnu_manquement.qualité_du_donateur égal à Héritier
+  définition début_inconnu_manquement.bien égal à OeuvreDArt
+  définition début_inconnu_manquement.appréciation_haute_valeur_artistique_ou_historique égal à vrai
+  définition début_inconnu_manquement.don_destiné_à_l_etat égal à vrai
+  définition début_inconnu_manquement.don_dans_le_délai_d_enregistrement égal à vrai
+  définition début_inconnu_manquement.réserve_1020_applicable égal à faux
+  définition début_inconnu_manquement.agrément égal à AccordéAvecDélaiDAcceptation contenu |1981-06-30|
+  définition début_inconnu_manquement.acceptation_des_conditions égal à Présent contenu |1981-05-01|
+  définition début_inconnu_manquement.date_d_observation égal à |2010-01-01|
+  définition début_inconnu_manquement.réserve_de_jouissance_stipulée égal à vrai
+  définition début_inconnu_manquement.stipulation_bénéfice_au_conjoint égal à faux
+  définition début_inconnu_manquement.stipulation_transmissions_successives_immeuble égal à vrai
+  définition début_inconnu_manquement.date_de_décès_du_donateur égal à Absent
+  définition début_inconnu_manquement.date_de_décès_du_conjoint égal à Absent
+  définition début_inconnu_manquement.date_de_dissolution égal à Absent
+  définition début_inconnu_manquement.date_de_début_de_réserve égal à Absent
+  définition début_inconnu_manquement.conditions_d_accès_public_fixées_par_agrément_et_remplies égal à faux
+  définition début_inconnu_manquement.attache_historique_ou_artistique_constatée_par_agrément égal à vrai
+  définition début_inconnu_manquement.engagement_de_conservation_et_visite_pris_par_le_donateur égal à vrai
+  définition début_inconnu_manquement.état_de_transmission_de_l_immeuble_à_la_date_d_observation égal à TransmisÀUnBénéficiaireIdentifié contenu 2
+  définition début_inconnu_manquement.date_de_la_transmission_de_l_immeuble égal à Présent contenu |2007-01-01|
+  définition début_inconnu_manquement.suivi_des_engagements égal à [DonBiensCulturelsEtat1131Suivi { -- identifiant_du_bénéficiaire: 2 -- respect_continu: ManquementÉtabli }]
+  définition début_inconnu_manquement.renonciation_avec_remise_à_l_etat égal à Absent
+  assertion début_inconnu_manquement.réserve_de_jouissance sous forme Échue
 ```
