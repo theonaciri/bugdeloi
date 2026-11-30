@@ -141,11 +141,14 @@ if (import.meta.main) {
   const errors: string[] = []
   for (const { status, path } of changes) {
     // Un lien symbolique ferait contrôler un autre fichier que celui que la PR ajoute.
-    if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) {
-      errors.push(`${path} : fiche absente, ou pas un fichier ordinaire.`)
+    let sheet: string
+    try {
+      if (!lstatSync(path).isFile()) throw new Error('pas un fichier ordinaire')
+      sheet = readFileSync(path, 'utf8')
+    } catch (error) {
+      errors.push(`${path} : fiche illisible (${error instanceof Error ? error.message : String(error)}).`)
       continue
     }
-    const sheet = readFileSync(path, 'utf8')
     const legiarti = sheetName.exec(basename(path))?.[1]
     let record: LegiRecord | null = null
     try {
