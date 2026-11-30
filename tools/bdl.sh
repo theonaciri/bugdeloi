@@ -353,9 +353,22 @@ check_task() {
   bun scripts/check-corpus-pr.ts
   if (( ${#catala_paths[@]} )); then
     engine=$(container_engine)
+    local corpus_dir=$PWD/corpus
+    if [[ -n $(find corpus -mindepth 1 -type d -name '*-*' -print -quit) ]]; then
+      # clerk 1.3.2 écarte certains dossiers à tiret : contrôler une copie renommée (tools/stage-corpus.sh).
+      stage_dir=$(mktemp -d)
+      trap 'rm -rf -- "${stage_dir:?}"' EXIT
+      tools/stage-corpus.sh corpus "$stage_dir"
+      corpus_dir=$stage_dir
+      local i dir
+      for i in "${!catala_paths[@]}"; do
+        dir=${catala_paths[i]%/*}
+        [[ $dir == "${catala_paths[i]}" ]] || catala_paths[i]=${dir//-/_}/${catala_paths[i]##*/}
+      done
+    fi
     "$engine" run --rm --pull=never --network=none --read-only \
       --security-opt=no-new-privileges --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
-      -v "$PWD/corpus:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
+      -v "$corpus_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
       --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
       -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
       -w /work "$image" clerk test --color=never "${catala_paths[@]}"
