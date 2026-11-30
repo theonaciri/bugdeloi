@@ -1,0 +1,71 @@
+#### Article 260 D|LEGIARTI000006304265
+
+Pour l'application de la taxe sur la valeur ajoutée la location d'un local meublé ou nu dont la destination finale est le logement meublé est toujours considérée comme une opération de fourniture de logement meublé quelles que soient l'activité du preneur et l'affectation qu'il donne à ce local.
+
+Interface `QualificationLocationMeubléeTVA@v1`. Version applicable du 1990-12-30 au 2027-01-01 exclu.
+
+L’appelant apprécie si la destination finale du local est le logement meublé et indique s’il s’agit de la location d’un local meublé ou nu. La sortie donne la qualification de fourniture de logement meublé pour la taxe sur la valeur ajoutée ; elle est absente hors du champ de l’article, sans préjuger d’une qualification tirée d’un autre texte. L’activité du preneur et l’affectation qu’il donne au local sont sans effet.
+
+```catala
+déclaration énumération QualificationLocationMeubléeTVAQualification:
+  -- FournitureDeLogementMeublé
+
+déclaration champ d'application QualificationLocationMeubléeTVA:
+  entrée date_d_application contenu date
+  entrée appréciation_destination_finale_logement_meublé contenu booléen
+  entrée location_de_local_meublé_ou_nu contenu booléen
+  résultat fourniture_de_logement_meublé_selon_260_d contenu optionnel de QualificationLocationMeubléeTVAQualification
+
+champ d'application QualificationLocationMeubléeTVA:
+  # LEGIARTI000006304265, début de validité de la version.
+  assertion date_d_application >= |1990-12-30|
+  # LEGIARTI000006304265, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2027-01-01|
+  # CGI, article 260 D : la location d'un local meublé ou nu destiné au logement meublé est toujours une
+  # fourniture de logement meublé, quelles que soient l'activité du preneur et l'affectation donnée.
+  définition fourniture_de_logement_meublé_selon_260_d égal à
+    si appréciation_destination_finale_logement_meublé et location_de_local_meublé_ou_nu
+    alors Présent contenu FournitureDeLogementMeublé
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestQualificationLocationMeubléeTVA:
+  location_visée champ d'application QualificationLocationMeubléeTVA
+  autre_destination champ d'application QualificationLocationMeubléeTVA
+  autre_opération champ d'application QualificationLocationMeubléeTVA
+  dernier_jour champ d'application QualificationLocationMeubléeTVA
+
+champ d'application TestQualificationLocationMeubléeTVA:
+  # LEGIARTI000006304265, date de début de la version : le cas s'applique dès le premier jour.
+  définition location_visée.date_d_application égal à |1990-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local loué dont la destination finale est le logement meublé.
+  définition location_visée.appréciation_destination_finale_logement_meublé égal à vrai
+  définition location_visée.location_de_local_meublé_ou_nu égal à vrai
+  assertion (selon location_visée.fourniture_de_logement_meublé_selon_260_d sous forme
+    -- Présent contenu qualification : qualification sous forme FournitureDeLogementMeublé
+    -- Absent : faux)
+  # LEGIARTI000006304265, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_destination.date_d_application égal à |1990-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; destination finale différente.
+  définition autre_destination.appréciation_destination_finale_logement_meublé égal à faux
+  définition autre_destination.location_de_local_meublé_ou_nu égal à vrai
+  assertion (selon autre_destination.fourniture_de_logement_meublé_selon_260_d sous forme
+    -- Présent contenu qualification : faux
+    -- Absent : vrai)
+  # LEGIARTI000006304265, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |1990-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération qui n'est pas une location de local.
+  définition autre_opération.appréciation_destination_finale_logement_meublé égal à vrai
+  définition autre_opération.location_de_local_meublé_ou_nu égal à faux
+  assertion (selon autre_opération.fourniture_de_logement_meublé_selon_260_d sous forme
+    -- Présent contenu qualification : faux
+    -- Absent : vrai)
+  # LEGIARTI000006304265, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; location visée le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2026-12-31|
+  définition dernier_jour.appréciation_destination_finale_logement_meublé égal à vrai
+  définition dernier_jour.location_de_local_meublé_ou_nu égal à vrai
+  assertion (selon dernier_jour.fourniture_de_logement_meublé_selon_260_d sous forme
+    -- Présent contenu qualification : qualification sous forme FournitureDeLogementMeublé
+    -- Absent : faux)
+```

@@ -1,0 +1,137 @@
+#### Article 273 septies B|LEGIARTI000006304317
+
+Les assujettis peuvent déduire la taxe sur la valeur ajoutée afférente à l'électricité consommée par les véhicules terrestres exclus du droit à déduction, lorsque ces véhicules sont utilisés pour les besoins d'opérations ouvrant droit à déduction et qu'ils fonctionnent exclusivement au moyen de l'énergie électrique. Il en va de même lorsque les véhicules de cette nature sont pris en location et que la taxe relative à cette location n'est pas déductible.
+
+Interface `TVAÉlectricitéVéhiculeExclu@v1`. Version applicable du 1998-04-22 au 2027-01-01 exclu.
+
+L’appelant indique les qualités de la personne et du véhicule, apprécie son usage pour des opérations ouvrant droit à déduction, qualifie sa situation et fournit la taxe sur l’électricité qu’il consomme. La sortie est la taxe déductible en vertu de l’article 273 septies B ; elle est absente quand cet article ne l’ouvre pas.
+
+```catala
+déclaration énumération TVAÉlectricitéVéhiculeExcluSituation:
+  -- VéhiculeExclu
+  -- LocationAvecTVANonDéductible
+  -- AutreSituation
+
+déclaration champ d'application TVAÉlectricitéVéhiculeExclu:
+  entrée date_d_application contenu date
+  entrée assujetti contenu booléen
+  entrée véhicule_terrestre contenu booléen
+  entrée exclusivement_électrique contenu booléen
+  entrée appréciation_usage_pour_opérations_ouvrant_droit contenu booléen
+  entrée situation contenu TVAÉlectricitéVéhiculeExcluSituation
+  entrée tva_électricité_du_véhicule contenu argent
+  résultat tva_électricité_déductible_selon_273_septies_b contenu optionnel de argent
+
+champ d'application TVAÉlectricitéVéhiculeExclu:
+  # LEGIARTI000006304317, début de validité de la version.
+  assertion date_d_application >= |1998-04-22|
+  # LEGIARTI000006304317, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2027-01-01|
+  # Cohérence des entrées, CGI, article 273 septies B : une taxe n'est pas négative.
+  assertion tva_électricité_du_véhicule >= 0 €
+  # CGI, article 273 septies B : taxe sur l'électricité consommée par les véhicules terrestres exclus,
+  # utilisés pour des opérations ouvrant droit à déduction et exclusivement électriques ; de même en
+  # location quand la taxe sur la location n'est pas déductible.
+  définition tva_électricité_déductible_selon_273_septies_b égal à
+    si assujetti et véhicule_terrestre et exclusivement_électrique
+      et appréciation_usage_pour_opérations_ouvrant_droit
+      et (selon situation sous forme
+          -- VéhiculeExclu : vrai
+          -- LocationAvecTVANonDéductible : vrai
+          -- AutreSituation : faux)
+    alors Présent contenu tva_électricité_du_véhicule
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestTVAÉlectricitéVéhiculeExclu:
+  véhicule_exclu champ d'application TVAÉlectricitéVéhiculeExclu
+  location champ d'application TVAÉlectricitéVéhiculeExclu
+  autre_situation champ d'application TVAÉlectricitéVéhiculeExclu
+  non_assujetti champ d'application TVAÉlectricitéVéhiculeExclu
+  non_terrestre champ d'application TVAÉlectricitéVéhiculeExclu
+  hybride champ d'application TVAÉlectricitéVéhiculeExclu
+  autre_usage champ d'application TVAÉlectricitéVéhiculeExclu
+  dernier_jour champ d'application TVAÉlectricitéVéhiculeExclu
+
+champ d'application TestTVAÉlectricitéVéhiculeExclu:
+  # LEGIARTI000006304317, date de début de la version : le cas s'applique dès le premier jour.
+  définition véhicule_exclu.date_d_application égal à |1998-04-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; véhicule électrique exclu du droit à déduction.
+  définition véhicule_exclu.assujetti égal à vrai
+  définition véhicule_exclu.véhicule_terrestre égal à vrai
+  définition véhicule_exclu.exclusivement_électrique égal à vrai
+  définition véhicule_exclu.appréciation_usage_pour_opérations_ouvrant_droit égal à vrai
+  définition véhicule_exclu.situation égal à VéhiculeExclu
+  définition véhicule_exclu.tva_électricité_du_véhicule égal à 240 €
+  assertion véhicule_exclu.tva_électricité_déductible_selon_273_septies_b = Présent contenu 240 €
+  # LEGIARTI000006304317, date de début de la version : le cas s'applique dès le premier jour.
+  définition location.date_d_application égal à |1998-04-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; véhicule loué dont la taxe de location n'est pas déductible.
+  définition location.assujetti égal à vrai
+  définition location.véhicule_terrestre égal à vrai
+  définition location.exclusivement_électrique égal à vrai
+  définition location.appréciation_usage_pour_opérations_ouvrant_droit égal à vrai
+  définition location.situation égal à LocationAvecTVANonDéductible
+  définition location.tva_électricité_du_véhicule égal à 240 €
+  assertion location.tva_électricité_déductible_selon_273_septies_b = Présent contenu 240 €
+  # LEGIARTI000006304317, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_situation.date_d_application égal à |1998-04-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre situation.
+  définition autre_situation.assujetti égal à vrai
+  définition autre_situation.véhicule_terrestre égal à vrai
+  définition autre_situation.exclusivement_électrique égal à vrai
+  définition autre_situation.appréciation_usage_pour_opérations_ouvrant_droit égal à vrai
+  définition autre_situation.situation égal à AutreSituation
+  définition autre_situation.tva_électricité_du_véhicule égal à 240 €
+  assertion autre_situation.tva_électricité_déductible_selon_273_septies_b = Absent
+  # LEGIARTI000006304317, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_assujetti.date_d_application égal à |1998-04-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne non assujettie.
+  définition non_assujetti.assujetti égal à faux
+  définition non_assujetti.véhicule_terrestre égal à vrai
+  définition non_assujetti.exclusivement_électrique égal à vrai
+  définition non_assujetti.appréciation_usage_pour_opérations_ouvrant_droit égal à vrai
+  définition non_assujetti.situation égal à VéhiculeExclu
+  définition non_assujetti.tva_électricité_du_véhicule égal à 240 €
+  assertion non_assujetti.tva_électricité_déductible_selon_273_septies_b = Absent
+  # LEGIARTI000006304317, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_terrestre.date_d_application égal à |1998-04-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; véhicule non terrestre.
+  définition non_terrestre.assujetti égal à vrai
+  définition non_terrestre.véhicule_terrestre égal à faux
+  définition non_terrestre.exclusivement_électrique égal à vrai
+  définition non_terrestre.appréciation_usage_pour_opérations_ouvrant_droit égal à vrai
+  définition non_terrestre.situation égal à VéhiculeExclu
+  définition non_terrestre.tva_électricité_du_véhicule égal à 240 €
+  assertion non_terrestre.tva_électricité_déductible_selon_273_septies_b = Absent
+  # LEGIARTI000006304317, date de début de la version : le cas s'applique dès le premier jour.
+  définition hybride.date_d_application égal à |1998-04-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; véhicule ne fonctionnant pas exclusivement à l'électricité.
+  définition hybride.assujetti égal à vrai
+  définition hybride.véhicule_terrestre égal à vrai
+  définition hybride.exclusivement_électrique égal à faux
+  définition hybride.appréciation_usage_pour_opérations_ouvrant_droit égal à vrai
+  définition hybride.situation égal à VéhiculeExclu
+  définition hybride.tva_électricité_du_véhicule égal à 240 €
+  assertion hybride.tva_électricité_déductible_selon_273_septies_b = Absent
+  # LEGIARTI000006304317, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_usage.date_d_application égal à |1998-04-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; usage pour des opérations n'ouvrant pas droit à déduction.
+  définition autre_usage.assujetti égal à vrai
+  définition autre_usage.véhicule_terrestre égal à vrai
+  définition autre_usage.exclusivement_électrique égal à vrai
+  définition autre_usage.appréciation_usage_pour_opérations_ouvrant_droit égal à faux
+  définition autre_usage.situation égal à VéhiculeExclu
+  définition autre_usage.tva_électricité_du_véhicule égal à 240 €
+  assertion autre_usage.tva_électricité_déductible_selon_273_septies_b = Absent
+  # LEGIARTI000006304317, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas visé, dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2026-12-31|
+  définition dernier_jour.assujetti égal à vrai
+  définition dernier_jour.véhicule_terrestre égal à vrai
+  définition dernier_jour.exclusivement_électrique égal à vrai
+  définition dernier_jour.appréciation_usage_pour_opérations_ouvrant_droit égal à vrai
+  définition dernier_jour.situation égal à VéhiculeExclu
+  définition dernier_jour.tva_électricité_du_véhicule égal à 240 €
+  assertion dernier_jour.tva_électricité_déductible_selon_273_septies_b = Présent contenu 240 €
+```
