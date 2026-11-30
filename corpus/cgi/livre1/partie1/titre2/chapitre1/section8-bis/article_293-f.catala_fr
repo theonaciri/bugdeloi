@@ -1,0 +1,167 @@
+#### Article 293 F|LEGIARTI000006304492
+
+I. - Les assujettis susceptibles de bénéficier de la franchise (1) mentionnée à l'article 293 B peuvent opter pour le paiement de la taxe sur la valeur ajoutée. II. - Cette option prend effet le premier jour du mois au cours duquel elle est déclarée. Elle couvre obligatoirement une période de deux années, y compris celle au cours de laquelle elle est déclarée. Elle est renouvelable par tacite reconduction, sauf dénonciation à l'expiration de chaque période. Toutefois, elle est reconduite de plein droit pour la période de deux ans suivant celle au cours ou à l'issue de laquelle les assujettis ayant exercé cette option ont bénéficié d'un remboursement de taxe sur la valeur ajoutée prévu à l'article 271. III. - L'option et sa dénonciation sont déclarées au service des impôts dans les conditions et selon les mêmes modalités que celles prévues au 1° du I de l'article 286.
+
+Interface `OptionPaiementTVAFranchise@v1`. Version applicable du 1999-03-31 au 2222-02-22 exclu.
+
+L’appelant apprécie si l’assujetti est susceptible de bénéficier de la franchise de l’article 293 B, fournit la date de déclaration de l’option et, pour la période examinée, la dénonciation à son expiration et l’obtention d’un remboursement de taxe. Les sorties donnent la faculté d’opter, le début et la fin de la période, son renouvellement et le service destinataire des déclarations. Les modalités de déclaration et la note (1) ne sont pas traduites.
+
+```catala
+déclaration structure OptionPaiementTVAFranchisePériode:
+  donnée début contenu optionnel de date
+  donnée fin contenu optionnel de date
+
+déclaration énumération OptionPaiementTVAFranchiseRenouvellement:
+  -- ReconductionDePleinDroit
+  -- ReconductionTacite
+  -- Dénonciation
+  -- SansObjet
+
+déclaration énumération OptionPaiementTVAFranchiseService:
+  -- ServiceDesImpôts
+
+déclaration champ d'application OptionPaiementTVAFranchise:
+  entrée date_d_application contenu date
+  entrée appréciation_assujetti_éligible_293_b contenu booléen
+  entrée date_de_déclaration contenu optionnel de date
+  entrée dénonciation_à_l_expiration contenu booléen
+  entrée remboursement_271_pendant_ou_à_l_issue contenu booléen
+  résultat faculté contenu booléen
+  résultat début_et_fin_de_période contenu OptionPaiementTVAFranchisePériode
+  résultat renouvellement contenu OptionPaiementTVAFranchiseRenouvellement
+  résultat service_destinataire contenu OptionPaiementTVAFranchiseService
+
+champ d'application OptionPaiementTVAFranchise:
+  # LEGIARTI000006304492, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+  # LEGIARTI000006304492, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2222-02-22|
+  # CGI, article 293 F, I : les assujettis susceptibles de bénéficier de la franchise peuvent opter.
+  définition faculté égal à appréciation_assujetti_éligible_293_b
+
+  # TODO juridique : « une période de deux années, y compris celle au cours de laquelle elle est
+  # déclarée » est lue en années civiles, avec un terme au 31 décembre de l'année suivante.
+  # CGI, article 293 F, II, premier et deuxième alinéas : effet le premier jour du mois de déclaration,
+  # pour l'année de déclaration et la suivante.
+  définition début_et_fin_de_période égal à
+    selon date_de_déclaration sous forme
+    -- Présent contenu déclarée_le :
+      si faculté
+      alors OptionPaiementTVAFranchisePériode {
+        -- début: Présent contenu (Date.premier_jour_du_mois de déclarée_le)
+        -- fin: Présent contenu
+          (Date.depuis_année_mois_jour de
+             # CGI, article 293 F, II : deux années comprenant celle de la déclaration, jusqu'au 31/12.
+             ((Date.accès_année de déclarée_le) + 1), 12, 31)
+      }
+      sinon OptionPaiementTVAFranchisePériode { -- début: Absent -- fin: Absent }
+    -- Absent : OptionPaiementTVAFranchisePériode { -- début: Absent -- fin: Absent }
+
+  # CGI, article 293 F, II, troisième alinéa : reconduction de plein droit après un remboursement ; sinon
+  # reconduction tacite, sauf dénonciation à l'expiration de la période.
+  définition renouvellement égal à
+    selon début_et_fin_de_période.début sous forme
+    -- Absent : SansObjet
+    -- Présent contenu début_de_période :
+      si remboursement_271_pendant_ou_à_l_issue alors ReconductionDePleinDroit
+      sinon si dénonciation_à_l_expiration alors Dénonciation
+      sinon ReconductionTacite
+
+  # CGI, article 293 F, III : option et dénonciation déclarées au service des impôts.
+  définition service_destinataire égal à ServiceDesImpôts
+
+#[test]
+déclaration champ d'application TestOptionPaiementTVAFranchise:
+  option_en_décembre champ d'application OptionPaiementTVAFranchise
+  dénoncée champ d'application OptionPaiementTVAFranchise
+  remboursement champ d'application OptionPaiementTVAFranchise
+  sans_déclaration champ d'application OptionPaiementTVAFranchise
+  non_éligible champ d'application OptionPaiementTVAFranchise
+  dernier_jour champ d'application OptionPaiementTVAFranchise
+
+champ d'application TestOptionPaiementTVAFranchise:
+  # LEGIARTI000006304492, date de début de la version : le cas s'applique dès le premier jour.
+  définition option_en_décembre.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; option déclarée le 15 décembre 2000 : effet au 1er décembre 2000, fin au 31 décembre 2001.
+  définition option_en_décembre.appréciation_assujetti_éligible_293_b égal à vrai
+  définition option_en_décembre.date_de_déclaration égal à Présent contenu |2000-12-15|
+  définition option_en_décembre.dénonciation_à_l_expiration égal à faux
+  définition option_en_décembre.remboursement_271_pendant_ou_à_l_issue égal à faux
+  assertion option_en_décembre.faculté
+  assertion option_en_décembre.début_et_fin_de_période.début = Présent contenu |2000-12-01|
+  assertion option_en_décembre.début_et_fin_de_période.fin = Présent contenu |2001-12-31|
+  assertion (selon option_en_décembre.renouvellement sous forme
+    -- ReconductionTacite : vrai
+    -- n'importe quel : faux)
+  assertion (selon option_en_décembre.service_destinataire sous forme -- ServiceDesImpôts : vrai)
+  # LEGIARTI000006304492, date de début de la version : le cas s'applique dès le premier jour.
+  définition dénoncée.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; option dénoncée à son expiration.
+  définition dénoncée.appréciation_assujetti_éligible_293_b égal à vrai
+  définition dénoncée.date_de_déclaration égal à Présent contenu |2000-12-15|
+  définition dénoncée.dénonciation_à_l_expiration égal à vrai
+  définition dénoncée.remboursement_271_pendant_ou_à_l_issue égal à faux
+  assertion dénoncée.faculté
+  assertion dénoncée.début_et_fin_de_période.début = Présent contenu |2000-12-01|
+  assertion dénoncée.début_et_fin_de_période.fin = Présent contenu |2001-12-31|
+  assertion (selon dénoncée.renouvellement sous forme
+    -- Dénonciation : vrai
+    -- n'importe quel : faux)
+  assertion (selon dénoncée.service_destinataire sous forme -- ServiceDesImpôts : vrai)
+  # LEGIARTI000006304492, date de début de la version : le cas s'applique dès le premier jour.
+  définition remboursement.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remboursement obtenu : reconduction de plein droit malgré la dénonciation.
+  définition remboursement.appréciation_assujetti_éligible_293_b égal à vrai
+  définition remboursement.date_de_déclaration égal à Présent contenu |2000-12-15|
+  définition remboursement.dénonciation_à_l_expiration égal à vrai
+  définition remboursement.remboursement_271_pendant_ou_à_l_issue égal à vrai
+  assertion remboursement.faculté
+  assertion remboursement.début_et_fin_de_période.début = Présent contenu |2000-12-01|
+  assertion remboursement.début_et_fin_de_période.fin = Présent contenu |2001-12-31|
+  assertion (selon remboursement.renouvellement sous forme
+    -- ReconductionDePleinDroit : vrai
+    -- n'importe quel : faux)
+  assertion (selon remboursement.service_destinataire sous forme -- ServiceDesImpôts : vrai)
+  # LEGIARTI000006304492, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_déclaration.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faculté non exercée.
+  définition sans_déclaration.appréciation_assujetti_éligible_293_b égal à vrai
+  définition sans_déclaration.date_de_déclaration égal à Absent
+  définition sans_déclaration.dénonciation_à_l_expiration égal à faux
+  définition sans_déclaration.remboursement_271_pendant_ou_à_l_issue égal à faux
+  assertion sans_déclaration.faculté
+  assertion sans_déclaration.début_et_fin_de_période.début = Absent
+  assertion sans_déclaration.début_et_fin_de_période.fin = Absent
+  assertion (selon sans_déclaration.renouvellement sous forme
+    -- SansObjet : vrai
+    -- n'importe quel : faux)
+  assertion (selon sans_déclaration.service_destinataire sous forme -- ServiceDesImpôts : vrai)
+  # LEGIARTI000006304492, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_éligible.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assujetti non éligible à la franchise.
+  définition non_éligible.appréciation_assujetti_éligible_293_b égal à faux
+  définition non_éligible.date_de_déclaration égal à Présent contenu |2000-12-15|
+  définition non_éligible.dénonciation_à_l_expiration égal à faux
+  définition non_éligible.remboursement_271_pendant_ou_à_l_issue égal à faux
+  assertion non non_éligible.faculté
+  assertion non_éligible.début_et_fin_de_période.début = Absent
+  assertion non_éligible.début_et_fin_de_période.fin = Absent
+  assertion (selon non_éligible.renouvellement sous forme
+    -- SansObjet : vrai
+    -- n'importe quel : faux)
+  assertion (selon non_éligible.service_destinataire sous forme -- ServiceDesImpôts : vrai)
+  # LEGIARTI000006304492, veille de la fin de la version.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; option déclarée en janvier 2001, observée le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2222-02-21|
+  définition dernier_jour.appréciation_assujetti_éligible_293_b égal à vrai
+  définition dernier_jour.date_de_déclaration égal à Présent contenu |2001-01-01|
+  définition dernier_jour.dénonciation_à_l_expiration égal à faux
+  définition dernier_jour.remboursement_271_pendant_ou_à_l_issue égal à faux
+  assertion dernier_jour.faculté
+  assertion dernier_jour.début_et_fin_de_période.début = Présent contenu |2001-01-01|
+  assertion dernier_jour.début_et_fin_de_période.fin = Présent contenu |2002-12-31|
+  assertion (selon dernier_jour.renouvellement sous forme
+    -- ReconductionTacite : vrai
+    -- n'importe quel : faux)
+  assertion (selon dernier_jour.service_destinataire sous forme -- ServiceDesImpôts : vrai)
+```
