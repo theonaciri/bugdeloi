@@ -1,0 +1,58 @@
+# Garde de relecture : aucune fusion sans l'approbation de CodeRabbit
+
+Décision du 30/11/2026. La relecture est faite par un agent indépendant ; ni l'auteur d'une PR, ni la CI, ni un
+statut « réussi » ne la remplacent.
+
+## Ce qui est exigé
+
+Réglages GitHub (protection de `main`, appliqués le 30/11) :
+
+- une approbation, annulée à chaque nouveau commit, donnée par un autre que l'auteur du dernier envoi ;
+- règles appliquées aussi aux administrateurs ; toute modification passe par une PR ;
+- toutes les conversations résolues ; contrôles `verify`, `corpus-check` et `CodeRabbit` ;
+- GitHub Actions ne peut plus approuver de PR.
+
+Statut `coderabbit-gate` (`scripts/review-gate.ts`, à rendre obligatoire après la fusion de ce fichier). Il
+réussit seulement si la dernière décision de CodeRabbit est une approbation **du commit courant**, et échoue si :
+
+- quelqu'un a adressé « approve » ou « resolve » à CodeRabbit (y compris dans un commentaire modifié) ;
+- un commentaire a été supprimé ;
+- une remarque de CodeRabbit a été close par un autre que lui.
+
+Une PR qui modifie les garde-fous (`.coderabbit.yaml`, `.github/**`, `scripts/review-gate*`) attend en plus le
+libellé `garde-fous-approuvés`, posé par un administrateur ; il tombe à chaque nouveau commit. CodeRabbit lit en
+effet la configuration de la branche relue quand son auteur a un droit d'écriture.
+
+## Pourquoi le contrôle « CodeRabbit » ne suffit pas
+
+Il est réussi aussi quand la revue est sautée, mise en pause ou refusée par la limite horaire
+([documentation](https://docs.coderabbit.ai/pr-reviews/status-check)). Seule l'approbation dit qu'une revue a
+conclu.
+
+## Revue automatique après la limite
+
+Toutes les dix minutes, le workflow redemande la revue d'**une** PR dont le commit n'a pas été relu (la plus
+ancienne), au plus une fois toutes les vingt minutes par PR. La pause automatique après cinq commits est
+désactivée. GitHub peut retarder les minuteurs, et les suspend dans un dépôt inactif depuis soixante jours.
+
+## Fusion automatique
+
+Une PR admise qui n'ajoute que des fichiers `corpus/**/*.catala_fr` ou `corpus/analyses/*.md` fusionne sans
+humain, y compris depuis un fork. Les autres PR attendent un humain.
+
+## Limites
+
+- Un compte administrateur peut changer ces réglages. Un agent qui agit avec le compte du propriétaire n'est donc
+  pas contenu : donner aux contributeurs un fork, jamais un droit d'écriture.
+- Un workflow ajouté sur une branche du dépôt (droit d'écriture requis) pourrait publier lui-même un statut
+  `coderabbit-gate`. L'approbation de CodeRabbit, exigée par GitHub, ne se contrefait pas. Pour fermer ce reste, la
+  garde peut publier son statut par une application GitHub dédiée.
+- Réglage à vérifier dans l'interface de CodeRabbit, s'il est proposé à ce compte : « Configuration source :
+  Default branch » et refus des changements de configuration depuis une PR.
+
+## Retour arrière
+
+```bash
+gh api -X DELETE repos/theonaciri/bugdeloi/branches/main/protection/enforce_admins
+gh api -X DELETE repos/theonaciri/bugdeloi/branches/main/protection/required_pull_request_reviews
+```

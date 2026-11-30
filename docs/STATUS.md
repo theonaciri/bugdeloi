@@ -51,6 +51,11 @@
   du tag 1.3.2, livre Catala) est liée depuis `corpus/CATALA.md`, join.txt, AGENTS.md §7, `/join` et `/taches`.
   Les fiches d'analyse doivent typer leurs interfaces en Catala.
 
+- 2026-11-30 — **Garde de relecture** (demande du mainteneur). `main` exige une approbation annulée à chaque
+  commit, administrateurs compris, et GitHub Actions ne peut plus approuver. Ajout du statut `coderabbit-gate`,
+  de la redemande automatique de revue et de la configuration CodeRabbit : voir
+  [notes/review-gate.md](notes/review-gate.md).
+
 - 2026-11-27 — **Chaîne mécanique N3 Testé opérationnelle**. `packages/core/src/oracles.ts` valide le
   schéma YAML des oracles (§4.3), distingue les cas d'oracle indépendants (`author.role === 'oracle'`,
   au moins une source non-LLM ou dérivation manuelle humaine) des jeux de régression du traducteur, et
