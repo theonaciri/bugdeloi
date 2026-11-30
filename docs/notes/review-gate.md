@@ -117,14 +117,19 @@ rien ne fusionne). L'approbation obligatoire reste en place.
     done
   }
   cancel() { gh run cancel "$1" || true; } # une exécution peut finir entre-temps
+  # Toutes les PR, fermées comprises, dans l'ordre de création : aucune ne quitte la liste ni n'y change de rang
+  # pendant la lecture, les nouvelles s'ajoutent à la fin.
   armed() {
-    gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[] | select(.auto_merge) | .number'
+    gh api --paginate "repos/$GH_REPO/pulls?state=all&sort=created&direction=asc&per_page=100" \
+      --jq '.[] | select(.state == "open" and .auto_merge) | .number'
   }
   disarm() { gh pr merge "$1" --disable-auto; }
   drain unfinished cancel
   drain armed disarm
-  echo '{"checks":[{"context":"verify","app_id":15368},{"context":"corpus-check","app_id":15368},{"context":"CodeRabbit","app_id":347564}]}' |
-    gh api -X PATCH repos/theonaciri/bugdeloi/branches/main/protection/required_status_checks --input -
+  # Relit les contrôles en place et n'en ôte que celui de la garde (-1 : toute application).
+  required="repos/$GH_REPO/branches/main/protection/required_status_checks"
+  kept=$(gh api "$required" --jq '{checks: [.checks[] | select(.context != "coderabbit-gate") | .app_id //= -1]}')
+  echo "$kept" | gh api -X PATCH "$required" --input -
 )
 ```
 
