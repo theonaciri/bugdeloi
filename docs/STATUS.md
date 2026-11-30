@@ -33,6 +33,11 @@
 
 ## Journal des décisions
 
+- 2026-11-29 — **Dossiers à tiret et clerk 1.3.2.** Quand le corpus contient un dossier et un voisin du même
+  nom suivi d'un tiret (« i » et « i-quinquies »), `clerk test` écarte leurs fichiers (« excluded from the
+  project scope »). La CI et `tools/bdl.sh check` contrôlent désormais une copie du corpus dont les noms de
+  dossiers n'ont pas de tiret (`tools/stage-corpus.sh`) ; les chemins du dépôt ne changent pas.
+
 - 2026-11-29 — **Fusion automatique des PR du corpus réparée** (demande du mainteneur). Depuis l'ajout des
   oracles N3, le contrôle répond « ACCEPTED (N2 Compilé + N3 Oracles) » alors que le job `auto-merge`
   n'acceptait que « ACCEPTED (N2 Compilé) » : il était ignoré sur toute PR du corpus. Il accepte les deux

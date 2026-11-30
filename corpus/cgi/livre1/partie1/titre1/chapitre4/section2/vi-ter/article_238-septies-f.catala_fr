@@ -1,0 +1,168 @@
+#### Article 238 septies F|LEGIARTI000006304085
+
+En cas de cession de titres mentionnés à l'article 118, aux 6° et 7° de l'article 120 et à l'article 1678 bis ainsi que de bons du Trésor sur formules et inscrits au bilan d'une entreprise à la clôture du premier exercice ouvert à compter du 1er janvier 1993, le résultat de la cession est sur le plan fiscal calculé par rapport à leur coût d'acquisition, y compris le montant des revenus acquis à la date d'achat des titres et non encore déduits du résultat imposable diminué d'une somme égale au montant des revenus de ces titres, acquis et non imposés à l'ouverture de cet exercice. Lorsque ces titres sont apportés dans le cadre d'une fusion o u d'une opération assimilée placée sous le régime défini à l'article 210 A, puis font l'objet d'une cession ultérieure, le résultat de la cession des titres par la société absorbante ou par la société bénéficiaire des apports est déterminé selon les modalités prévues au premier alinéa. Pour chaque exercice, la différence entre le montant des revenus acquis à la date d'acquisition des titres concernés et non encore déduits du résultat imposable et celui des revenus de ces titres, acquis et non imposés à l'ouverture de cet exercice, est indiquée en annexe à la déclaration prévue à l'article 53 A et est déterminée à partir d'un état qui fait apparaître pour chaque catégorie de titres de même nature les deux termes de cette différence tels qu'ils sont définis ci-dessus. Ces dispositions s'appliquent à la société absorbante ou bénéficiaire d'un apport pour les titres détenus à la suite d'une fusion ou d'une opération assimilée réalisée dans les conditions prévues au deuxième alinéa. Cet état doit être représenté à toute réquisition de l'administration.
+
+Interface `CessionTitresStock1993@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+Un appel porte sur un titre cédé. L’appelant apprécie s’il s’agit d’un titre ou d’un bon visé, indique s’il était inscrit au bilan du cédant à la clôture de l’exercice de référence, ou s’il a été reçu, d’une entreprise qui remplissait cette condition, par un apport placé sous le régime de l’article 210 A. Il fournit la date d’ouverture de l’exercice de référence (le premier ouvert à compter du 1er janvier 1993), le prix de cession, le coût d’acquisition hors revenus acquis, et la catégorie du titre avec les deux montants de revenus. La sortie donne le résultat de la cession et la ligne de l’état annexé ; elle est vide quand l’article ne s’applique pas.
+
+```catala
+déclaration structure CessionTitresStock1993Revenus:
+  donnée catégorie contenu entier
+  donnée revenus_acquis_à_l_achat_non_déduits contenu argent
+  donnée revenus_non_imposés_à_l_ouverture contenu argent
+
+déclaration structure CessionTitresStock1993Ligne:
+  donnée catégorie contenu entier
+  donnée revenus_acquis_à_l_achat_non_déduits contenu argent
+  donnée revenus_non_imposés_à_l_ouverture contenu argent
+  donnée différence contenu argent
+
+déclaration champ d'application CessionTitresStock1993:
+  entrée date_d_application contenu date
+  entrée appréciation_titre_visé contenu booléen
+  entrée inscrit_à_la_clôture_de_l_exercice_de_référence contenu booléen
+  entrée appréciation_apport_210_a contenu booléen
+  entrée date_d_ouverture contenu date
+  entrée prix_de_cession contenu argent
+  entrée coût_d_acquisition contenu argent
+  entrée revenus_acquis_non_déduits_et_non_imposés contenu CessionTitresStock1993Revenus
+  interne article_applicable contenu booléen
+  résultat résultat_de_cession contenu optionnel de argent
+  résultat état_annexé contenu liste de CessionTitresStock1993Ligne
+
+champ d'application CessionTitresStock1993:
+  # LEGIARTI000006304085, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+
+  # CGI, article 238 septies F, premier et deuxième alinéas : titres visés inscrits au bilan à la clôture
+  # du premier exercice ouvert à compter du 1er janvier 1993, y compris après un apport sous le 210 A.
+  définition article_applicable égal à
+    appréciation_titre_visé
+    et (inscrit_à_la_clôture_de_l_exercice_de_référence ou appréciation_apport_210_a)
+    # CGI, article 238 septies F : « à compter du 1er janvier 1993 ».
+    et date_d_ouverture >= |1993-01-01|
+
+  # TODO juridique : le coût d'acquisition fourni exclut les revenus acquis à la date d'achat ; ils lui
+  # sont ajoutés ici (« y compris »).
+  # CGI, article 238 septies F, premier alinéa : résultat calculé par rapport au coût d'acquisition, y
+  # compris les revenus acquis à l'achat non déduits, diminué des revenus non imposés à l'ouverture.
+  définition résultat_de_cession égal à
+    si article_applicable
+    alors Présent contenu
+      (prix_de_cession
+       - (coût_d_acquisition
+          + revenus_acquis_non_déduits_et_non_imposés.revenus_acquis_à_l_achat_non_déduits
+          - revenus_acquis_non_déduits_et_non_imposés.revenus_non_imposés_à_l_ouverture))
+    sinon Absent
+
+  # CGI, article 238 septies F, troisième alinéa : l'état fait apparaître, par catégorie, les deux termes
+  # de la différence indiquée en annexe à la déclaration.
+  définition état_annexé égal à
+    si article_applicable
+    alors [
+      CessionTitresStock1993Ligne {
+        -- catégorie: revenus_acquis_non_déduits_et_non_imposés.catégorie
+        -- revenus_acquis_à_l_achat_non_déduits:
+          revenus_acquis_non_déduits_et_non_imposés.revenus_acquis_à_l_achat_non_déduits
+        -- revenus_non_imposés_à_l_ouverture:
+          revenus_acquis_non_déduits_et_non_imposés.revenus_non_imposés_à_l_ouverture
+        -- différence:
+          revenus_acquis_non_déduits_et_non_imposés.revenus_acquis_à_l_achat_non_déduits
+          - revenus_acquis_non_déduits_et_non_imposés.revenus_non_imposés_à_l_ouverture
+      }
+    ]
+    sinon []
+
+#[test]
+déclaration champ d'application TestCessionTitresStock1993:
+  titre_inscrit champ d'application CessionTitresStock1993
+  moins_value champ d'application CessionTitresStock1993
+  titre_apporté champ d'application CessionTitresStock1993
+  hors_bilan_de_référence champ d'application CessionTitresStock1993
+  autre_titre champ d'application CessionTitresStock1993
+  exercice_antérieur champ d'application CessionTitresStock1993
+
+champ d'application TestCessionTitresStock1993:
+  # LEGIARTI000006304085, date de début de la version : le cas s'applique dès le premier jour.
+  définition titre_inscrit.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : 11 000 € − (10 000 € + 600 € − 250 €) = 650 €.
+  définition titre_inscrit.appréciation_titre_visé égal à vrai
+  définition titre_inscrit.inscrit_à_la_clôture_de_l_exercice_de_référence égal à vrai
+  définition titre_inscrit.appréciation_apport_210_a égal à faux
+  définition titre_inscrit.date_d_ouverture égal à |1993-01-01|
+  définition titre_inscrit.prix_de_cession égal à 11 000 €
+  définition titre_inscrit.coût_d_acquisition égal à 10 000 €
+  définition titre_inscrit.revenus_acquis_non_déduits_et_non_imposés égal à CessionTitresStock1993Revenus { -- catégorie: 4 -- revenus_acquis_à_l_achat_non_déduits: 600 € -- revenus_non_imposés_à_l_ouverture: 250 € }
+  assertion titre_inscrit.résultat_de_cession = Présent contenu 650 €
+  assertion nombre de titre_inscrit.état_annexé = 1
+  assertion existe ligne parmi titre_inscrit.état_annexé tel que
+    ligne.catégorie = 4 et ligne.revenus_acquis_à_l_achat_non_déduits = 600 €
+    et ligne.revenus_non_imposés_à_l_ouverture = 250 € et ligne.différence = 350 €
+  # LEGIARTI000006304085, date de début de la version : le cas s'applique dès le premier jour.
+  définition moins_value.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : prix de 10 000 € : 10 000 € − 10 350 € = −350 €.
+  définition moins_value.appréciation_titre_visé égal à vrai
+  définition moins_value.inscrit_à_la_clôture_de_l_exercice_de_référence égal à vrai
+  définition moins_value.appréciation_apport_210_a égal à faux
+  définition moins_value.date_d_ouverture égal à |1993-01-01|
+  définition moins_value.prix_de_cession égal à 10 000 €
+  définition moins_value.coût_d_acquisition égal à 10 000 €
+  définition moins_value.revenus_acquis_non_déduits_et_non_imposés égal à CessionTitresStock1993Revenus { -- catégorie: 4 -- revenus_acquis_à_l_achat_non_déduits: 600 € -- revenus_non_imposés_à_l_ouverture: 250 € }
+  assertion moins_value.résultat_de_cession = Présent contenu (0 € - 350 €)
+  assertion nombre de moins_value.état_annexé = 1
+  assertion existe ligne parmi moins_value.état_annexé tel que
+    ligne.catégorie = 4 et ligne.revenus_acquis_à_l_achat_non_déduits = 600 €
+    et ligne.revenus_non_imposés_à_l_ouverture = 250 € et ligne.différence = 350 €
+  # LEGIARTI000006304085, date de début de la version : le cas s'applique dès le premier jour.
+  définition titre_apporté.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : titre reçu par apport sous le régime de l'article 210 A, non inscrit chez le cédant à la clôture de référence.
+  définition titre_apporté.appréciation_titre_visé égal à vrai
+  définition titre_apporté.inscrit_à_la_clôture_de_l_exercice_de_référence égal à faux
+  définition titre_apporté.appréciation_apport_210_a égal à vrai
+  définition titre_apporté.date_d_ouverture égal à |1993-01-01|
+  définition titre_apporté.prix_de_cession égal à 11 000 €
+  définition titre_apporté.coût_d_acquisition égal à 10 000 €
+  définition titre_apporté.revenus_acquis_non_déduits_et_non_imposés égal à CessionTitresStock1993Revenus { -- catégorie: 4 -- revenus_acquis_à_l_achat_non_déduits: 600 € -- revenus_non_imposés_à_l_ouverture: 250 € }
+  assertion titre_apporté.résultat_de_cession = Présent contenu 650 €
+  assertion nombre de titre_apporté.état_annexé = 1
+  assertion existe ligne parmi titre_apporté.état_annexé tel que
+    ligne.catégorie = 4 et ligne.revenus_acquis_à_l_achat_non_déduits = 600 €
+    et ligne.revenus_non_imposés_à_l_ouverture = 250 € et ligne.différence = 350 €
+  # LEGIARTI000006304085, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_bilan_de_référence.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : titre ni inscrit à la clôture de référence ni reçu par un apport visé.
+  définition hors_bilan_de_référence.appréciation_titre_visé égal à vrai
+  définition hors_bilan_de_référence.inscrit_à_la_clôture_de_l_exercice_de_référence égal à faux
+  définition hors_bilan_de_référence.appréciation_apport_210_a égal à faux
+  définition hors_bilan_de_référence.date_d_ouverture égal à |1993-01-01|
+  définition hors_bilan_de_référence.prix_de_cession égal à 11 000 €
+  définition hors_bilan_de_référence.coût_d_acquisition égal à 10 000 €
+  définition hors_bilan_de_référence.revenus_acquis_non_déduits_et_non_imposés égal à CessionTitresStock1993Revenus { -- catégorie: 4 -- revenus_acquis_à_l_achat_non_déduits: 600 € -- revenus_non_imposés_à_l_ouverture: 250 € }
+  assertion hors_bilan_de_référence.résultat_de_cession = Absent
+  assertion nombre de hors_bilan_de_référence.état_annexé = 0
+  # LEGIARTI000006304085, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_titre.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : titre non visé.
+  définition autre_titre.appréciation_titre_visé égal à faux
+  définition autre_titre.inscrit_à_la_clôture_de_l_exercice_de_référence égal à vrai
+  définition autre_titre.appréciation_apport_210_a égal à vrai
+  définition autre_titre.date_d_ouverture égal à |1993-01-01|
+  définition autre_titre.prix_de_cession égal à 11 000 €
+  définition autre_titre.coût_d_acquisition égal à 10 000 €
+  définition autre_titre.revenus_acquis_non_déduits_et_non_imposés égal à CessionTitresStock1993Revenus { -- catégorie: 4 -- revenus_acquis_à_l_achat_non_déduits: 600 € -- revenus_non_imposés_à_l_ouverture: 250 € }
+  assertion autre_titre.résultat_de_cession = Absent
+  assertion nombre de autre_titre.état_annexé = 0
+  # LEGIARTI000006304085, date de début de la version : le cas s'applique dès le premier jour.
+  définition exercice_antérieur.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : exercice de référence ouvert le 31 décembre 1992.
+  définition exercice_antérieur.appréciation_titre_visé égal à vrai
+  définition exercice_antérieur.inscrit_à_la_clôture_de_l_exercice_de_référence égal à vrai
+  définition exercice_antérieur.appréciation_apport_210_a égal à faux
+  définition exercice_antérieur.date_d_ouverture égal à |1992-12-31|
+  définition exercice_antérieur.prix_de_cession égal à 11 000 €
+  définition exercice_antérieur.coût_d_acquisition égal à 10 000 €
+  définition exercice_antérieur.revenus_acquis_non_déduits_et_non_imposés égal à CessionTitresStock1993Revenus { -- catégorie: 4 -- revenus_acquis_à_l_achat_non_déduits: 600 € -- revenus_non_imposés_à_l_ouverture: 250 € }
+  assertion exercice_antérieur.résultat_de_cession = Absent
+  assertion nombre de exercice_antérieur.état_annexé = 0
+```

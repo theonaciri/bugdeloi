@@ -1,0 +1,226 @@
+#### Article 1649 B|LEGIARTI000006306942
+
+Les personnes effectuant des versements de toute nature au titre des contrats visés à l'article L. 581-25 du code de l'environnement, sont tenues de déclarer les noms et adresses des bénéficiaires ainsi que le montant des sommes versées lorsque celles-ci dépassent 76 € par an pour un même bénéficiaire. La même obligation s'impose au syndic de copropriété en cas de mise à la disposition des copropriétaires de leur quote-part des sommes perçues par le syndicat au titre de ces mêmes contrats. Cette déclaration est faite dans les conditions et délais fixés par décret (1).
+
+Interface `DéclarationVersementsPublicité1649B@v1`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+L’appelant fournit l’année civile à retenir selon la période réglementaire, qualifie l’auteur unique de l’appel, fournit ses seules lignes (année, bénéficiaire, montant, qualification, nature) et les coordonnées à déclarer (nom et adresse désignés par des entiers). La sortie donne, pour chaque bénéficiaire dont le total dépasse le seuil, nom, adresse et total. Les conditions et délais du décret et la note (1) ne sont pas traduits.
+
+```catala
+déclaration énumération DéclarationVersementsPublicité1649BAuteur:
+  -- Payeur
+  -- Syndic
+  -- AutreAuteur
+
+déclaration énumération DéclarationVersementsPublicité1649BNature:
+  -- Versement
+  -- QuotePartDuSyndicMiseÀDisposition
+  -- AutreNature1649B
+
+déclaration structure DéclarationVersementsPublicité1649BLigne:
+  donnée identifiant contenu entier
+  donnée année contenu entier
+  donnée bénéficiaire contenu entier
+  donnée montant contenu argent
+  donnée appréciation_versement_au_titre_contrat_l581_25 contenu booléen
+  donnée nature contenu DéclarationVersementsPublicité1649BNature
+
+déclaration structure DéclarationVersementsPublicité1649BCoordonnées:
+  donnée bénéficiaire contenu entier
+  donnée nom contenu entier
+  donnée adresse contenu entier
+
+déclaration structure DéclarationVersementsPublicité1649BMention:
+  donnée bénéficiaire contenu entier
+  donnée nom contenu entier
+  donnée adresse contenu entier
+  donnée total contenu argent
+
+déclaration champ d'application DéclarationVersementsPublicité1649B:
+  entrée date_d_application contenu date
+  entrée année_civile_des_versements_à_retenir contenu entier
+  entrée auteur contenu DéclarationVersementsPublicité1649BAuteur
+  entrée lignes contenu liste de DéclarationVersementsPublicité1649BLigne
+  entrée coordonnées_à_déclarer contenu liste de DéclarationVersementsPublicité1649BCoordonnées
+  interne lignes_retenues contenu liste de DéclarationVersementsPublicité1649BLigne
+  interne total_du_bénéficiaire contenu argent
+    dépend de identifiant contenu entier
+  interne bénéficiaires_au_delà_du_seuil contenu liste de entier
+  résultat mentions_à_déclarer_par_bénéficiaire contenu liste de DéclarationVersementsPublicité1649BMention
+
+champ d'application DéclarationVersementsPublicité1649B:
+  # LEGIARTI000006306942, début de validité de la version.
+  assertion date_d_application >= |2007-01-01|
+  # Cohérence des entrées, CGI, article 1649 B : identifiants uniques.
+  assertion pour tout a parmi lignes on a
+    (nombre de (liste de b parmi lignes tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 1649 B : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 1649 B : identifiants uniques.
+  assertion pour tout a parmi coordonnées_à_déclarer on a
+    (nombre de (liste de b parmi coordonnées_à_déclarer tel que b.bénéficiaire = a.bénéficiaire))
+    # Cohérence des entrées, CGI, article 1649 B : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 1649 B : un montant versé n'est pas négatif.
+  assertion pour tout ligne parmi lignes on a ligne.montant >= 0 €
+
+  # CGI, article 1649 B, premier alinéa : versements du payeur, ou quotes-parts mises à disposition par le syndic,
+  # au titre des contrats visés, pour l'année retenue.
+  définition lignes_retenues égal à
+    liste de ligne parmi lignes tel que
+      ligne.année = année_civile_des_versements_à_retenir
+      et ligne.appréciation_versement_au_titre_contrat_l581_25
+      et (selon auteur sous forme
+          -- Payeur : ligne.nature sous forme Versement
+          -- Syndic : ligne.nature sous forme QuotePartDuSyndicMiseÀDisposition
+          -- AutreAuteur : faux)
+
+  définition total_du_bénéficiaire de identifiant égal à
+    Argent.somme de (transforme chaque ligne parmi
+      (liste de candidate parmi lignes_retenues tel que candidate.bénéficiaire = identifiant)
+      en ligne.montant)
+
+  # CGI, article 1649 B : sommes dépassant 76 € par an pour un même bénéficiaire.
+  définition bénéficiaires_au_delà_du_seuil égal à
+    combine tout ligne parmi lignes_retenues dans retenus initialement []
+    avec
+      (si (existe r parmi retenus tel que r = ligne.bénéficiaire)
+          # CGI, article 1649 B : « dépassent 76 € ».
+          ou (total_du_bénéficiaire de ligne.bénéficiaire) <= 76 €
+       alors retenus sinon retenus ++ [ligne.bénéficiaire])
+
+  # Cohérence des entrées, CGI, article 1649 B : les coordonnées de chaque bénéficiaire à déclarer sont fournies.
+  assertion pour tout identifiant parmi bénéficiaires_au_delà_du_seuil on a
+    existe c parmi coordonnées_à_déclarer tel que c.bénéficiaire = identifiant
+
+  # CGI, article 1649 B : nom, adresse et montant déclarés.
+  définition mentions_à_déclarer_par_bénéficiaire égal à
+    combine tout identifiant parmi bénéficiaires_au_delà_du_seuil dans mentions initialement []
+    avec mentions ++
+      (transforme chaque coordonnée parmi
+        (liste de c parmi coordonnées_à_déclarer tel que c.bénéficiaire = identifiant)
+        en DéclarationVersementsPublicité1649BMention {
+          -- bénéficiaire: identifiant
+          -- nom: coordonnée.nom
+          -- adresse: coordonnée.adresse
+          -- total: total_du_bénéficiaire de identifiant
+        })
+
+#[test]
+déclaration champ d'application TestDéclarationVersementsPublicité1649B:
+  cumul champ d'application DéclarationVersementsPublicité1649B
+  au_seuil champ d'application DéclarationVersementsPublicité1649B
+  un_centime champ d'application DéclarationVersementsPublicité1649B
+  deux_bénéficiaires champ d'application DéclarationVersementsPublicité1649B
+  deux_déclarés champ d'application DéclarationVersementsPublicité1649B
+  deux_années champ d'application DéclarationVersementsPublicité1649B
+  non_qualifié champ d'application DéclarationVersementsPublicité1649B
+  quote_part_par_payeur champ d'application DéclarationVersementsPublicité1649B
+  syndic champ d'application DéclarationVersementsPublicité1649B
+  versement_du_syndic champ d'application DéclarationVersementsPublicité1649B
+  autre_nature champ d'application DéclarationVersementsPublicité1649B
+  autre_auteur champ d'application DéclarationVersementsPublicité1649B
+
+champ d'application TestDéclarationVersementsPublicité1649B:
+  # LEGIARTI000006306942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cumul.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux versements de 40 € au même bénéficiaire.
+  définition cumul.année_civile_des_versements_à_retenir égal à 2006
+  définition cumul.auteur égal à Payeur
+  définition cumul.lignes égal à [DéclarationVersementsPublicité1649BLigne { -- identifiant: 1 -- année: 2006 -- bénéficiaire: 1 -- montant: 40 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: Versement }; DéclarationVersementsPublicité1649BLigne { -- identifiant: 2 -- année: 2006 -- bénéficiaire: 1 -- montant: 40 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: Versement }]
+  définition cumul.coordonnées_à_déclarer égal à [DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 1 -- nom: 101 -- adresse: 201 }; DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 2 -- nom: 102 -- adresse: 202 }]
+  assertion nombre de cumul.mentions_à_déclarer_par_bénéficiaire = 1
+  assertion existe x parmi cumul.mentions_à_déclarer_par_bénéficiaire tel que x.bénéficiaire = 1 et x.nom = 101 et x.adresse = 201 et x.total = 80 €
+  # LEGIARTI000006306942, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_seuil.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 76 € exactement.
+  définition au_seuil.année_civile_des_versements_à_retenir égal à 2006
+  définition au_seuil.auteur égal à Payeur
+  définition au_seuil.lignes égal à [DéclarationVersementsPublicité1649BLigne { -- identifiant: 1 -- année: 2006 -- bénéficiaire: 1 -- montant: 76 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: Versement }]
+  définition au_seuil.coordonnées_à_déclarer égal à [DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 1 -- nom: 101 -- adresse: 201 }; DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 2 -- nom: 102 -- adresse: 202 }]
+  assertion nombre de au_seuil.mentions_à_déclarer_par_bénéficiaire = 0
+  # LEGIARTI000006306942, date de début de la version : le cas s'applique dès le premier jour.
+  définition un_centime.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 76,01 €.
+  définition un_centime.année_civile_des_versements_à_retenir égal à 2006
+  définition un_centime.auteur égal à Payeur
+  définition un_centime.lignes égal à [DéclarationVersementsPublicité1649BLigne { -- identifiant: 1 -- année: 2006 -- bénéficiaire: 1 -- montant: 76,01 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: Versement }]
+  définition un_centime.coordonnées_à_déclarer égal à [DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 1 -- nom: 101 -- adresse: 201 }; DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 2 -- nom: 102 -- adresse: 202 }]
+  assertion nombre de un_centime.mentions_à_déclarer_par_bénéficiaire = 1
+  assertion existe x parmi un_centime.mentions_à_déclarer_par_bénéficiaire tel que x.bénéficiaire = 1 et x.nom = 101 et x.adresse = 201 et x.total = 76,01 €
+  # LEGIARTI000006306942, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_bénéficiaires.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 40 € à deux bénéficiaires.
+  définition deux_bénéficiaires.année_civile_des_versements_à_retenir égal à 2006
+  définition deux_bénéficiaires.auteur égal à Payeur
+  définition deux_bénéficiaires.lignes égal à [DéclarationVersementsPublicité1649BLigne { -- identifiant: 1 -- année: 2006 -- bénéficiaire: 1 -- montant: 40 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: Versement }; DéclarationVersementsPublicité1649BLigne { -- identifiant: 2 -- année: 2006 -- bénéficiaire: 2 -- montant: 40 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: Versement }]
+  définition deux_bénéficiaires.coordonnées_à_déclarer égal à [DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 1 -- nom: 101 -- adresse: 201 }; DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 2 -- nom: 102 -- adresse: 202 }]
+  assertion nombre de deux_bénéficiaires.mentions_à_déclarer_par_bénéficiaire = 0
+  # LEGIARTI000006306942, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_déclarés.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux bénéficiaires au-delà du seuil.
+  définition deux_déclarés.année_civile_des_versements_à_retenir égal à 2006
+  définition deux_déclarés.auteur égal à Payeur
+  définition deux_déclarés.lignes égal à [DéclarationVersementsPublicité1649BLigne { -- identifiant: 1 -- année: 2006 -- bénéficiaire: 1 -- montant: 80 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: Versement }; DéclarationVersementsPublicité1649BLigne { -- identifiant: 2 -- année: 2006 -- bénéficiaire: 2 -- montant: 90 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: Versement }]
+  définition deux_déclarés.coordonnées_à_déclarer égal à [DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 1 -- nom: 101 -- adresse: 201 }; DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 2 -- nom: 102 -- adresse: 202 }]
+  assertion nombre de deux_déclarés.mentions_à_déclarer_par_bénéficiaire = 2
+  assertion existe x parmi deux_déclarés.mentions_à_déclarer_par_bénéficiaire tel que x.bénéficiaire = 1 et x.nom = 101 et x.adresse = 201 et x.total = 80 €
+  assertion existe x parmi deux_déclarés.mentions_à_déclarer_par_bénéficiaire tel que x.bénéficiaire = 2 et x.nom = 102 et x.adresse = 202 et x.total = 90 €
+  # LEGIARTI000006306942, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_années.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; versements de deux années.
+  définition deux_années.année_civile_des_versements_à_retenir égal à 2006
+  définition deux_années.auteur égal à Payeur
+  définition deux_années.lignes égal à [DéclarationVersementsPublicité1649BLigne { -- identifiant: 1 -- année: 2006 -- bénéficiaire: 1 -- montant: 40 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: Versement }; DéclarationVersementsPublicité1649BLigne { -- identifiant: 2 -- année: 2005 -- bénéficiaire: 1 -- montant: 40 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: Versement }]
+  définition deux_années.coordonnées_à_déclarer égal à [DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 1 -- nom: 101 -- adresse: 201 }; DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 2 -- nom: 102 -- adresse: 202 }]
+  assertion nombre de deux_années.mentions_à_déclarer_par_bénéficiaire = 0
+  # LEGIARTI000006306942, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_qualifié.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; versement hors contrat visé.
+  définition non_qualifié.année_civile_des_versements_à_retenir égal à 2006
+  définition non_qualifié.auteur égal à Payeur
+  définition non_qualifié.lignes égal à [DéclarationVersementsPublicité1649BLigne { -- identifiant: 1 -- année: 2006 -- bénéficiaire: 1 -- montant: 80 € -- appréciation_versement_au_titre_contrat_l581_25: faux -- nature: Versement }]
+  définition non_qualifié.coordonnées_à_déclarer égal à [DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 1 -- nom: 101 -- adresse: 201 }; DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 2 -- nom: 102 -- adresse: 202 }]
+  assertion nombre de non_qualifié.mentions_à_déclarer_par_bénéficiaire = 0
+  # LEGIARTI000006306942, date de début de la version : le cas s'applique dès le premier jour.
+  définition quote_part_par_payeur.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quote-part écartée pour un payeur.
+  définition quote_part_par_payeur.année_civile_des_versements_à_retenir égal à 2006
+  définition quote_part_par_payeur.auteur égal à Payeur
+  définition quote_part_par_payeur.lignes égal à [DéclarationVersementsPublicité1649BLigne { -- identifiant: 1 -- année: 2006 -- bénéficiaire: 1 -- montant: 80 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: QuotePartDuSyndicMiseÀDisposition }]
+  définition quote_part_par_payeur.coordonnées_à_déclarer égal à [DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 1 -- nom: 101 -- adresse: 201 }; DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 2 -- nom: 102 -- adresse: 202 }]
+  assertion nombre de quote_part_par_payeur.mentions_à_déclarer_par_bénéficiaire = 0
+  # LEGIARTI000006306942, date de début de la version : le cas s'applique dès le premier jour.
+  définition syndic.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quotes-parts mises à disposition par le syndic.
+  définition syndic.année_civile_des_versements_à_retenir égal à 2006
+  définition syndic.auteur égal à Syndic
+  définition syndic.lignes égal à [DéclarationVersementsPublicité1649BLigne { -- identifiant: 1 -- année: 2006 -- bénéficiaire: 1 -- montant: 80 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: QuotePartDuSyndicMiseÀDisposition }]
+  définition syndic.coordonnées_à_déclarer égal à [DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 1 -- nom: 101 -- adresse: 201 }; DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 2 -- nom: 102 -- adresse: 202 }]
+  assertion nombre de syndic.mentions_à_déclarer_par_bénéficiaire = 1
+  assertion existe x parmi syndic.mentions_à_déclarer_par_bénéficiaire tel que x.bénéficiaire = 1 et x.nom = 101 et x.adresse = 201 et x.total = 80 €
+  # LEGIARTI000006306942, date de début de la version : le cas s'applique dès le premier jour.
+  définition versement_du_syndic.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; versement ordinaire écarté pour le syndic.
+  définition versement_du_syndic.année_civile_des_versements_à_retenir égal à 2006
+  définition versement_du_syndic.auteur égal à Syndic
+  définition versement_du_syndic.lignes égal à [DéclarationVersementsPublicité1649BLigne { -- identifiant: 1 -- année: 2006 -- bénéficiaire: 1 -- montant: 80 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: Versement }]
+  définition versement_du_syndic.coordonnées_à_déclarer égal à [DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 1 -- nom: 101 -- adresse: 201 }; DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 2 -- nom: 102 -- adresse: 202 }]
+  assertion nombre de versement_du_syndic.mentions_à_déclarer_par_bénéficiaire = 0
+  # LEGIARTI000006306942, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_nature.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre nature.
+  définition autre_nature.année_civile_des_versements_à_retenir égal à 2006
+  définition autre_nature.auteur égal à Payeur
+  définition autre_nature.lignes égal à [DéclarationVersementsPublicité1649BLigne { -- identifiant: 1 -- année: 2006 -- bénéficiaire: 1 -- montant: 80 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: AutreNature1649B }]
+  définition autre_nature.coordonnées_à_déclarer égal à [DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 1 -- nom: 101 -- adresse: 201 }; DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 2 -- nom: 102 -- adresse: 202 }]
+  assertion nombre de autre_nature.mentions_à_déclarer_par_bénéficiaire = 0
+  # LEGIARTI000006306942, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_auteur.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre auteur.
+  définition autre_auteur.année_civile_des_versements_à_retenir égal à 2006
+  définition autre_auteur.auteur égal à AutreAuteur
+  définition autre_auteur.lignes égal à [DéclarationVersementsPublicité1649BLigne { -- identifiant: 1 -- année: 2006 -- bénéficiaire: 1 -- montant: 80 € -- appréciation_versement_au_titre_contrat_l581_25: vrai -- nature: Versement }]
+  définition autre_auteur.coordonnées_à_déclarer égal à [DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 1 -- nom: 101 -- adresse: 201 }; DéclarationVersementsPublicité1649BCoordonnées { -- bénéficiaire: 2 -- nom: 102 -- adresse: 202 }]
+  assertion nombre de autre_auteur.mentions_à_déclarer_par_bénéficiaire = 0
+```

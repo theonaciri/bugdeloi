@@ -1,0 +1,282 @@
+#### Article 1655 ter|LEGIARTI000006307007
+
+Sous réserve des dispositions de l'article 60, du 2° du I de l'article 827 et du 2° du I de l'article 828, les sociétés qui ont, en fait, pour unique objet soit la construction ou l'acquisition d'immeubles ou de groupes d'immeubles en vue de leur division par fractions destinées à être attribuées aux associés en propriété ou en jouissance, soit la gestion de ces immeubles ou groupes d'immeubles ainsi divisés, soit la location pour le compte d'un ou plusieurs des membres de la société de tout ou partie des immeubles ou fractions d'immeubles appartenant à chacun de ces membres, sont réputées, quelle que soit leur forme juridique, ne pas avoir de personnalité distincte de celle de leurs membres pour l'application des impôts directs, des droits d'enregistrement, de la taxe de publicité foncière exigible sur les actes qui donnent lieu à la formalité fusionnée en application de l'article 647, ainsi que des taxes assimilées (1). Notamment, les associés ou actionnaires sont personnellement soumis à l'impôt sur le revenu ou à l'impôt sur les sociétés, suivant le cas, pour la part des revenus sociaux correspondant à leurs droits dans la société.
+
+Interface `TransparenceSociétésImmobilières1655Ter@v1`. Version applicable à compter du 1992-07-04, sans date de fin connue.
+
+L’appelant fournit les objets effectifs de la société, apprécie l’absence d’activité étrangère à ces objets, qualifie le prélèvement et l’effet des réserves des articles 60, 827 et 828, et fournit les revenus sociaux et les membres avec leurs droits et leur impôt. Les sorties disent si la société est réputée sans personnalité distincte et, pour l’impôt direct, donnent la part de revenus de chaque membre. La liquidation et la note (1) ne sont pas traduites.
+
+```catala
+déclaration énumération TransparenceSociétésImmobilières1655TerObjet:
+  -- ConstructionOuAcquisitionPourAttributionEnFractions
+  -- GestionDImmeublesAinsiDivisés
+  -- LocationPourLeCompteDesMembres
+  -- AutreObjet1655Ter
+
+déclaration énumération TransparenceSociétésImmobilières1655TerPrélèvement:
+  -- ImpôtDirect
+  -- DroitsDEnregistrement
+  -- TaxeDePublicitéFoncièreSurActeFusionné
+  -- TaxeAssimilée
+  -- AutrePrélèvement1655Ter
+
+déclaration énumération TransparenceSociétésImmobilières1655TerImpôt:
+  -- ImpôtSurLeRevenu
+  -- ImpôtSurLesSociétés
+
+déclaration structure TransparenceSociétésImmobilières1655TerMembre:
+  donnée identifiant contenu entier
+  donnée quotité_de_droits contenu décimal
+  donnée impôt contenu TransparenceSociétésImmobilières1655TerImpôt
+
+déclaration structure TransparenceSociétésImmobilières1655TerQuotePart:
+  donnée identifiant contenu entier
+  donnée montant contenu argent
+  donnée impôt contenu TransparenceSociétésImmobilières1655TerImpôt
+
+déclaration champ d'application TransparenceSociétésImmobilières1655Ter:
+  entrée date_d_application contenu date
+  entrée objets_effectifs contenu liste de TransparenceSociétésImmobilières1655TerObjet
+  entrée appréciation_absence_d_activité_étrangère contenu booléen
+  entrée prélèvement contenu TransparenceSociétésImmobilières1655TerPrélèvement
+  entrée appréciation_réserve_60_827_ou_828_écarte_règle contenu optionnel de booléen
+  entrée revenus_sociaux contenu argent
+  entrée membres contenu liste de TransparenceSociétésImmobilières1655TerMembre
+  interne dans_le_champ contenu booléen
+  résultat absence_de_personnalité_distincte_pour_prélèvement contenu optionnel de booléen
+  résultat quotes_parts_de_revenus_et_impôts contenu optionnel de liste de TransparenceSociétésImmobilières1655TerQuotePart
+
+champ d'application TransparenceSociétésImmobilières1655Ter:
+  # LEGIARTI000006307007, début de validité de la version.
+  assertion date_d_application >= |1992-07-04|
+  # Cohérence des entrées, CGI, article 1655 ter : identifiants uniques.
+  assertion pour tout a parmi membres on a
+    (nombre de (liste de b parmi membres tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 1655 ter : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 1655 ter : quotités de zéro à 100 % au total.
+  assertion (pour tout membre parmi membres on a membre.quotité_de_droits >= 0 %)
+    # Cohérence des entrées, CGI, article 1655 ter : total d'au plus 100 %.
+    et (Décimal.somme de (transforme chaque membre parmi membres en membre.quotité_de_droits)) <= 100 %
+
+  # TODO juridique : le texte dit « pour unique objet » ; la fiche retient, d'après la jurisprudence du Conseil
+  # d'État qu'elle cite, que le cumul des objets admissibles sans activité étrangère reste dans le champ.
+  # CGI, article 1655 ter, premier alinéa : sociétés dont l'objet réel est l'un de ceux énumérés, pour les impôts
+  # directs, l'enregistrement, la publicité foncière sur actes fusionnés et les taxes assimilées.
+  définition dans_le_champ égal à
+    # CGI, article 1655 ter : au moins un objet, soit un nombre supérieur à zéro.
+    nombre de objets_effectifs > 0
+    et (pour tout objet parmi objets_effectifs on a
+          (selon objet sous forme
+           -- ConstructionOuAcquisitionPourAttributionEnFractions : vrai
+           -- GestionDImmeublesAinsiDivisés : vrai
+           -- LocationPourLeCompteDesMembres : vrai
+           -- AutreObjet1655Ter : faux))
+    et appréciation_absence_d_activité_étrangère
+    et (selon prélèvement sous forme
+        -- ImpôtDirect : vrai
+        -- DroitsDEnregistrement : vrai
+        -- TaxeDePublicitéFoncièreSurActeFusionné : vrai
+        -- TaxeAssimilée : vrai
+        -- AutrePrélèvement1655Ter : faux)
+
+  # CGI, article 1655 ter : réputées sans personnalité distincte, sous réserve des articles 60, 827 et 828.
+  définition absence_de_personnalité_distincte_pour_prélèvement égal à
+    si non dans_le_champ alors Présent contenu faux
+    sinon
+      selon appréciation_réserve_60_827_ou_828_écarte_règle sous forme
+      -- Présent contenu écarte : Présent contenu (non écarte)
+      -- Absent : Absent
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; chaque quote-part est arrondie au centime par Catala.
+  # CGI, article 1655 ter, second alinéa : chaque associé imposé pour la part des revenus correspondant à ses
+  # droits.
+  définition quotes_parts_de_revenus_et_impôts égal à
+    si (selon absence_de_personnalité_distincte_pour_prélèvement sous forme
+        -- Présent contenu transparente : transparente
+        -- Absent : faux)
+      et (prélèvement sous forme ImpôtDirect)
+    alors Présent contenu
+      (transforme chaque membre parmi membres en
+        TransparenceSociétésImmobilières1655TerQuotePart {
+          -- identifiant: membre.identifiant
+          -- montant: revenus_sociaux * membre.quotité_de_droits
+          -- impôt: membre.impôt
+        })
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestTransparenceSociétésImmobilières1655Ter:
+  construction champ d'application TransparenceSociétésImmobilières1655Ter
+  déficit champ d'application TransparenceSociétésImmobilières1655Ter
+  cumul champ d'application TransparenceSociétésImmobilières1655Ter
+  enregistrement champ d'application TransparenceSociétésImmobilières1655Ter
+  publicité champ d'application TransparenceSociétésImmobilières1655Ter
+  assimilée champ d'application TransparenceSociétésImmobilières1655Ter
+  autre_prélèvement champ d'application TransparenceSociétésImmobilières1655Ter
+  autre_objet champ d'application TransparenceSociétésImmobilières1655Ter
+  activité_étrangère champ d'application TransparenceSociétésImmobilières1655Ter
+  aucun_objet champ d'application TransparenceSociétésImmobilières1655Ter
+  réserve champ d'application TransparenceSociétésImmobilières1655Ter
+  réserve_inconnue champ d'application TransparenceSociétésImmobilières1655Ter
+
+champ d'application TestTransparenceSociétésImmobilières1655Ter:
+  # LEGIARTI000006307007, date de début de la version : le cas s'applique dès le premier jour.
+  définition construction.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un objet admissible, impôt direct.
+  définition construction.objets_effectifs égal à [ConstructionOuAcquisitionPourAttributionEnFractions]
+  définition construction.appréciation_absence_d_activité_étrangère égal à vrai
+  définition construction.prélèvement égal à ImpôtDirect
+  définition construction.appréciation_réserve_60_827_ou_828_écarte_règle égal à Présent contenu faux
+  définition construction.revenus_sociaux égal à 10 000 €
+  définition construction.membres égal à [TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 1 -- quotité_de_droits: 60 % -- impôt: ImpôtSurLeRevenu }; TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 2 -- quotité_de_droits: 40 % -- impôt: ImpôtSurLesSociétés }]
+  assertion construction.absence_de_personnalité_distincte_pour_prélèvement = Présent contenu vrai
+  assertion (selon construction.quotes_parts_de_revenus_et_impôts sous forme
+    -- Présent contenu l : nombre de l = 2 et (existe m parmi l tel que m.identifiant = 1 et m.montant = 6 000 € et (m.impôt sous forme ImpôtSurLeRevenu)) et (existe m parmi l tel que m.identifiant = 2 et m.montant = 4 000 € et (m.impôt sous forme ImpôtSurLesSociétés))
+    -- Absent : faux)
+  # LEGIARTI000006307007, date de début de la version : le cas s'applique dès le premier jour.
+  définition déficit.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; déficit social réparti.
+  définition déficit.objets_effectifs égal à [ConstructionOuAcquisitionPourAttributionEnFractions]
+  définition déficit.appréciation_absence_d_activité_étrangère égal à vrai
+  définition déficit.prélèvement égal à ImpôtDirect
+  définition déficit.appréciation_réserve_60_827_ou_828_écarte_règle égal à Présent contenu faux
+  définition déficit.revenus_sociaux égal à - 1 000 €
+  définition déficit.membres égal à [TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 1 -- quotité_de_droits: 60 % -- impôt: ImpôtSurLeRevenu }; TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 2 -- quotité_de_droits: 40 % -- impôt: ImpôtSurLesSociétés }]
+  assertion déficit.absence_de_personnalité_distincte_pour_prélèvement = Présent contenu vrai
+  assertion (selon déficit.quotes_parts_de_revenus_et_impôts sous forme
+    -- Présent contenu l : nombre de l = 2 et (existe m parmi l tel que m.identifiant = 1 et m.montant = - 600 € et (m.impôt sous forme ImpôtSurLeRevenu)) et (existe m parmi l tel que m.identifiant = 2 et m.montant = - 400 € et (m.impôt sous forme ImpôtSurLesSociétés))
+    -- Absent : faux)
+  # LEGIARTI000006307007, date de début de la version : le cas s'applique dès le premier jour.
+  définition cumul.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois objets admissibles.
+  définition cumul.objets_effectifs égal à [ConstructionOuAcquisitionPourAttributionEnFractions; GestionDImmeublesAinsiDivisés; LocationPourLeCompteDesMembres]
+  définition cumul.appréciation_absence_d_activité_étrangère égal à vrai
+  définition cumul.prélèvement égal à ImpôtDirect
+  définition cumul.appréciation_réserve_60_827_ou_828_écarte_règle égal à Présent contenu faux
+  définition cumul.revenus_sociaux égal à 10 000 €
+  définition cumul.membres égal à [TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 1 -- quotité_de_droits: 60 % -- impôt: ImpôtSurLeRevenu }; TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 2 -- quotité_de_droits: 40 % -- impôt: ImpôtSurLesSociétés }]
+  assertion cumul.absence_de_personnalité_distincte_pour_prélèvement = Présent contenu vrai
+  assertion (selon cumul.quotes_parts_de_revenus_et_impôts sous forme
+    -- Présent contenu l : nombre de l = 2 et (existe m parmi l tel que m.identifiant = 1 et m.montant = 6 000 € et (m.impôt sous forme ImpôtSurLeRevenu)) et (existe m parmi l tel que m.identifiant = 2 et m.montant = 4 000 € et (m.impôt sous forme ImpôtSurLesSociétés))
+    -- Absent : faux)
+  # LEGIARTI000006307007, date de début de la version : le cas s'applique dès le premier jour.
+  définition enregistrement.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droits d'enregistrement : pas de quotes-parts.
+  définition enregistrement.objets_effectifs égal à [ConstructionOuAcquisitionPourAttributionEnFractions]
+  définition enregistrement.appréciation_absence_d_activité_étrangère égal à vrai
+  définition enregistrement.prélèvement égal à DroitsDEnregistrement
+  définition enregistrement.appréciation_réserve_60_827_ou_828_écarte_règle égal à Présent contenu faux
+  définition enregistrement.revenus_sociaux égal à 10 000 €
+  définition enregistrement.membres égal à [TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 1 -- quotité_de_droits: 60 % -- impôt: ImpôtSurLeRevenu }; TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 2 -- quotité_de_droits: 40 % -- impôt: ImpôtSurLesSociétés }]
+  assertion enregistrement.absence_de_personnalité_distincte_pour_prélèvement = Présent contenu vrai
+  assertion (selon enregistrement.quotes_parts_de_revenus_et_impôts sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307007, date de début de la version : le cas s'applique dès le premier jour.
+  définition publicité.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taxe de publicité foncière.
+  définition publicité.objets_effectifs égal à [GestionDImmeublesAinsiDivisés]
+  définition publicité.appréciation_absence_d_activité_étrangère égal à vrai
+  définition publicité.prélèvement égal à TaxeDePublicitéFoncièreSurActeFusionné
+  définition publicité.appréciation_réserve_60_827_ou_828_écarte_règle égal à Présent contenu faux
+  définition publicité.revenus_sociaux égal à 10 000 €
+  définition publicité.membres égal à [TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 1 -- quotité_de_droits: 60 % -- impôt: ImpôtSurLeRevenu }; TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 2 -- quotité_de_droits: 40 % -- impôt: ImpôtSurLesSociétés }]
+  assertion publicité.absence_de_personnalité_distincte_pour_prélèvement = Présent contenu vrai
+  assertion (selon publicité.quotes_parts_de_revenus_et_impôts sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307007, date de début de la version : le cas s'applique dès le premier jour.
+  définition assimilée.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taxe assimilée.
+  définition assimilée.objets_effectifs égal à [LocationPourLeCompteDesMembres]
+  définition assimilée.appréciation_absence_d_activité_étrangère égal à vrai
+  définition assimilée.prélèvement égal à TaxeAssimilée
+  définition assimilée.appréciation_réserve_60_827_ou_828_écarte_règle égal à Présent contenu faux
+  définition assimilée.revenus_sociaux égal à 10 000 €
+  définition assimilée.membres égal à [TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 1 -- quotité_de_droits: 60 % -- impôt: ImpôtSurLeRevenu }; TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 2 -- quotité_de_droits: 40 % -- impôt: ImpôtSurLesSociétés }]
+  assertion assimilée.absence_de_personnalité_distincte_pour_prélèvement = Présent contenu vrai
+  assertion (selon assimilée.quotes_parts_de_revenus_et_impôts sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307007, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_prélèvement.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre prélèvement.
+  définition autre_prélèvement.objets_effectifs égal à [ConstructionOuAcquisitionPourAttributionEnFractions]
+  définition autre_prélèvement.appréciation_absence_d_activité_étrangère égal à vrai
+  définition autre_prélèvement.prélèvement égal à AutrePrélèvement1655Ter
+  définition autre_prélèvement.appréciation_réserve_60_827_ou_828_écarte_règle égal à Présent contenu faux
+  définition autre_prélèvement.revenus_sociaux égal à 10 000 €
+  définition autre_prélèvement.membres égal à [TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 1 -- quotité_de_droits: 60 % -- impôt: ImpôtSurLeRevenu }; TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 2 -- quotité_de_droits: 40 % -- impôt: ImpôtSurLesSociétés }]
+  assertion autre_prélèvement.absence_de_personnalité_distincte_pour_prélèvement = Présent contenu faux
+  assertion (selon autre_prélèvement.quotes_parts_de_revenus_et_impôts sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307007, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_objet.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité étrangère aux objets.
+  définition autre_objet.objets_effectifs égal à [ConstructionOuAcquisitionPourAttributionEnFractions; AutreObjet1655Ter]
+  définition autre_objet.appréciation_absence_d_activité_étrangère égal à vrai
+  définition autre_objet.prélèvement égal à ImpôtDirect
+  définition autre_objet.appréciation_réserve_60_827_ou_828_écarte_règle égal à Présent contenu faux
+  définition autre_objet.revenus_sociaux égal à 10 000 €
+  définition autre_objet.membres égal à [TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 1 -- quotité_de_droits: 60 % -- impôt: ImpôtSurLeRevenu }; TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 2 -- quotité_de_droits: 40 % -- impôt: ImpôtSurLesSociétés }]
+  assertion autre_objet.absence_de_personnalité_distincte_pour_prélèvement = Présent contenu faux
+  assertion (selon autre_objet.quotes_parts_de_revenus_et_impôts sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307007, date de début de la version : le cas s'applique dès le premier jour.
+  définition activité_étrangère.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité hors des objets listés.
+  définition activité_étrangère.objets_effectifs égal à [ConstructionOuAcquisitionPourAttributionEnFractions]
+  définition activité_étrangère.appréciation_absence_d_activité_étrangère égal à faux
+  définition activité_étrangère.prélèvement égal à ImpôtDirect
+  définition activité_étrangère.appréciation_réserve_60_827_ou_828_écarte_règle égal à Présent contenu faux
+  définition activité_étrangère.revenus_sociaux égal à 10 000 €
+  définition activité_étrangère.membres égal à [TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 1 -- quotité_de_droits: 60 % -- impôt: ImpôtSurLeRevenu }; TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 2 -- quotité_de_droits: 40 % -- impôt: ImpôtSurLesSociétés }]
+  assertion activité_étrangère.absence_de_personnalité_distincte_pour_prélèvement = Présent contenu faux
+  assertion (selon activité_étrangère.quotes_parts_de_revenus_et_impôts sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307007, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucun_objet.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun objet.
+  définition aucun_objet.objets_effectifs égal à []
+  définition aucun_objet.appréciation_absence_d_activité_étrangère égal à vrai
+  définition aucun_objet.prélèvement égal à ImpôtDirect
+  définition aucun_objet.appréciation_réserve_60_827_ou_828_écarte_règle égal à Présent contenu faux
+  définition aucun_objet.revenus_sociaux égal à 10 000 €
+  définition aucun_objet.membres égal à [TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 1 -- quotité_de_droits: 60 % -- impôt: ImpôtSurLeRevenu }; TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 2 -- quotité_de_droits: 40 % -- impôt: ImpôtSurLesSociétés }]
+  assertion aucun_objet.absence_de_personnalité_distincte_pour_prélèvement = Présent contenu faux
+  assertion (selon aucun_objet.quotes_parts_de_revenus_et_impôts sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307007, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve qui écarte la règle.
+  définition réserve.objets_effectifs égal à [ConstructionOuAcquisitionPourAttributionEnFractions]
+  définition réserve.appréciation_absence_d_activité_étrangère égal à vrai
+  définition réserve.prélèvement égal à ImpôtDirect
+  définition réserve.appréciation_réserve_60_827_ou_828_écarte_règle égal à Présent contenu vrai
+  définition réserve.revenus_sociaux égal à 10 000 €
+  définition réserve.membres égal à [TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 1 -- quotité_de_droits: 60 % -- impôt: ImpôtSurLeRevenu }; TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 2 -- quotité_de_droits: 40 % -- impôt: ImpôtSurLesSociétés }]
+  assertion réserve.absence_de_personnalité_distincte_pour_prélèvement = Présent contenu faux
+  assertion (selon réserve.quotes_parts_de_revenus_et_impôts sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307007, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve_inconnue.date_d_application égal à |1992-07-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve inconnue.
+  définition réserve_inconnue.objets_effectifs égal à [ConstructionOuAcquisitionPourAttributionEnFractions]
+  définition réserve_inconnue.appréciation_absence_d_activité_étrangère égal à vrai
+  définition réserve_inconnue.prélèvement égal à ImpôtDirect
+  définition réserve_inconnue.appréciation_réserve_60_827_ou_828_écarte_règle égal à Absent
+  définition réserve_inconnue.revenus_sociaux égal à 10 000 €
+  définition réserve_inconnue.membres égal à [TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 1 -- quotité_de_droits: 60 % -- impôt: ImpôtSurLeRevenu }; TransparenceSociétésImmobilières1655TerMembre { -- identifiant: 2 -- quotité_de_droits: 40 % -- impôt: ImpôtSurLesSociétés }]
+  assertion (selon réserve_inconnue.absence_de_personnalité_distincte_pour_prélèvement sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon réserve_inconnue.quotes_parts_de_revenus_et_impôts sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```
