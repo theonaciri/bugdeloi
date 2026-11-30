@@ -1,0 +1,141 @@
+#### Article 655|LEGIARTI000006305199
+
+Les testaments faits en pays étrangers ne peuvent être exécutés sur les biens situés en France, qu'après avoir été enregistrés au service des impôts du domicile du testateur, s'il en a conservé un, sinon à celui de son dernier domicile connu en France ; et dans le cas où le testament contient des dispositions d'immeubles qui y sont situés, il doit être, en outre, enregistré au service des impôts de la situation de ces immeubles, sans que les pénalités prévues aux articles 1727 et suivants soient applicables.
+
+Interface `EnregistrementTestamentÉtranger655@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L’appelant indique si le testament a été fait à l’étranger et s’il doit être exécuté sur des biens situés en France. Il fournit les lieux de domicile connus, le service du domicile ou du dernier domicile français et les services de situation des seuls immeubles situés en France dont le testament dispose. Les sorties disent si un enregistrement préalable est requis, listent les services requis connus et indiquent si les pénalités citées sont écartées pour l’enregistrement au service de situation. Le cas sans domicile français connu reste hors périmètre ; les lieux fournis n’entrent pas dans le calcul, le service étant déjà désigné.
+
+```catala
+déclaration champ d'application EnregistrementTestamentÉtranger655:
+  entrée date_d_application contenu date
+  entrée testament_fait_à_l_étranger contenu booléen
+  entrée biens_en_france contenu booléen
+  entrée lieu_du_domicile_testateur contenu optionnel de entier
+  entrée dernier_domicile_connu_en_france contenu optionnel de entier
+  entrée services_de_situation_des_immeubles_en_france_visés_par_une_disposition_du_testament contenu liste de entier
+  entrée service_du_domicile_ou_dernier_domicile_france contenu optionnel de entier
+  interne service_du_domicile contenu liste de entier
+  résultat enregistrements_préalables_requis contenu booléen
+  résultat services_requis_connus contenu liste de entier
+  résultat absence_de_pénalités_visées_pour_enregistrement_immobilier contenu booléen
+
+champ d'application EnregistrementTestamentÉtranger655:
+  # LEGIARTI000006305199, début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+  # CGI, article 655 : testaments faits à l'étranger, exécutés sur des biens en France.
+  définition enregistrements_préalables_requis égal à
+    testament_fait_à_l_étranger et biens_en_france
+
+  définition service_du_domicile égal à
+    selon service_du_domicile_ou_dernier_domicile_france sous forme
+    -- Présent contenu service : [service]
+    -- Absent : []
+
+  # CGI, article 655 : service du domicile ou du dernier domicile connu en France et, en outre, service de
+  # la situation des immeubles dont le testament dispose.
+  définition services_requis_connus égal à
+    si non enregistrements_préalables_requis alors []
+    sinon
+      service_du_domicile
+      ++ (liste de s parmi
+            services_de_situation_des_immeubles_en_france_visés_par_une_disposition_du_testament
+          tel que non (existe d parmi service_du_domicile tel que d = s))
+
+  # CGI, article 655 : l'enregistrement supplémentaire se fait sans les pénalités des articles 1727 et
+  # suivants.
+  définition absence_de_pénalités_visées_pour_enregistrement_immobilier égal à
+    enregistrements_préalables_requis
+    # CGI, article 655 : seulement si le testament dispose d'immeubles situés en France.
+    et nombre de services_de_situation_des_immeubles_en_france_visés_par_une_disposition_du_testament > 0
+
+#[test]
+déclaration champ d'application TestEnregistrementTestamentÉtranger655:
+  avec_immeubles champ d'application EnregistrementTestamentÉtranger655
+  meubles_seuls champ d'application EnregistrementTestamentÉtranger655
+  même_service champ d'application EnregistrementTestamentÉtranger655
+  service_inconnu champ d'application EnregistrementTestamentÉtranger655
+  testament_français champ d'application EnregistrementTestamentÉtranger655
+  sans_biens_en_france champ d'application EnregistrementTestamentÉtranger655
+
+champ d'application TestEnregistrementTestamentÉtranger655:
+  # LEGIARTI000006305199, date de début de la version : le cas s'applique dès le premier jour.
+  définition avec_immeubles.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; testament disposant de deux immeubles en France.
+  définition avec_immeubles.testament_fait_à_l_étranger égal à vrai
+  définition avec_immeubles.biens_en_france égal à vrai
+  définition avec_immeubles.lieu_du_domicile_testateur égal à Présent contenu 1
+  définition avec_immeubles.dernier_domicile_connu_en_france égal à Absent
+  définition avec_immeubles.services_de_situation_des_immeubles_en_france_visés_par_une_disposition_du_testament égal à [30; 31]
+  définition avec_immeubles.service_du_domicile_ou_dernier_domicile_france égal à Présent contenu 10
+  assertion avec_immeubles.enregistrements_préalables_requis
+  assertion nombre de avec_immeubles.services_requis_connus = 3
+  assertion existe s parmi avec_immeubles.services_requis_connus tel que s = 10
+  assertion existe s parmi avec_immeubles.services_requis_connus tel que s = 30
+  assertion existe s parmi avec_immeubles.services_requis_connus tel que s = 31
+  assertion avec_immeubles.absence_de_pénalités_visées_pour_enregistrement_immobilier
+  # LEGIARTI000006305199, date de début de la version : le cas s'applique dès le premier jour.
+  définition meubles_seuls.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; testament disposant seulement de meubles.
+  définition meubles_seuls.testament_fait_à_l_étranger égal à vrai
+  définition meubles_seuls.biens_en_france égal à vrai
+  définition meubles_seuls.lieu_du_domicile_testateur égal à Présent contenu 1
+  définition meubles_seuls.dernier_domicile_connu_en_france égal à Absent
+  définition meubles_seuls.services_de_situation_des_immeubles_en_france_visés_par_une_disposition_du_testament égal à []
+  définition meubles_seuls.service_du_domicile_ou_dernier_domicile_france égal à Présent contenu 10
+  assertion meubles_seuls.enregistrements_préalables_requis
+  assertion nombre de meubles_seuls.services_requis_connus = 1
+  assertion existe s parmi meubles_seuls.services_requis_connus tel que s = 10
+  assertion non meubles_seuls.absence_de_pénalités_visées_pour_enregistrement_immobilier
+  # LEGIARTI000006305199, date de début de la version : le cas s'applique dès le premier jour.
+  définition même_service.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; immeuble relevant du service du domicile.
+  définition même_service.testament_fait_à_l_étranger égal à vrai
+  définition même_service.biens_en_france égal à vrai
+  définition même_service.lieu_du_domicile_testateur égal à Présent contenu 1
+  définition même_service.dernier_domicile_connu_en_france égal à Absent
+  définition même_service.services_de_situation_des_immeubles_en_france_visés_par_une_disposition_du_testament égal à [10]
+  définition même_service.service_du_domicile_ou_dernier_domicile_france égal à Présent contenu 10
+  assertion même_service.enregistrements_préalables_requis
+  assertion nombre de même_service.services_requis_connus = 1
+  assertion existe s parmi même_service.services_requis_connus tel que s = 10
+  assertion même_service.absence_de_pénalités_visées_pour_enregistrement_immobilier
+  # LEGIARTI000006305199, date de début de la version : le cas s'applique dès le premier jour.
+  définition service_inconnu.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun service de domicile fourni.
+  définition service_inconnu.testament_fait_à_l_étranger égal à vrai
+  définition service_inconnu.biens_en_france égal à vrai
+  définition service_inconnu.lieu_du_domicile_testateur égal à Présent contenu 1
+  définition service_inconnu.dernier_domicile_connu_en_france égal à Absent
+  définition service_inconnu.services_de_situation_des_immeubles_en_france_visés_par_une_disposition_du_testament égal à [30; 31]
+  définition service_inconnu.service_du_domicile_ou_dernier_domicile_france égal à Absent
+  assertion service_inconnu.enregistrements_préalables_requis
+  assertion nombre de service_inconnu.services_requis_connus = 2
+  assertion existe s parmi service_inconnu.services_requis_connus tel que s = 30
+  assertion existe s parmi service_inconnu.services_requis_connus tel que s = 31
+  assertion service_inconnu.absence_de_pénalités_visées_pour_enregistrement_immobilier
+  # LEGIARTI000006305199, date de début de la version : le cas s'applique dès le premier jour.
+  définition testament_français.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; testament fait en France.
+  définition testament_français.testament_fait_à_l_étranger égal à faux
+  définition testament_français.biens_en_france égal à vrai
+  définition testament_français.lieu_du_domicile_testateur égal à Présent contenu 1
+  définition testament_français.dernier_domicile_connu_en_france égal à Absent
+  définition testament_français.services_de_situation_des_immeubles_en_france_visés_par_une_disposition_du_testament égal à [30; 31]
+  définition testament_français.service_du_domicile_ou_dernier_domicile_france égal à Présent contenu 10
+  assertion non testament_français.enregistrements_préalables_requis
+  assertion nombre de testament_français.services_requis_connus = 0
+  assertion non testament_français.absence_de_pénalités_visées_pour_enregistrement_immobilier
+  # LEGIARTI000006305199, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_biens_en_france.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun bien en France.
+  définition sans_biens_en_france.testament_fait_à_l_étranger égal à vrai
+  définition sans_biens_en_france.biens_en_france égal à faux
+  définition sans_biens_en_france.lieu_du_domicile_testateur égal à Présent contenu 1
+  définition sans_biens_en_france.dernier_domicile_connu_en_france égal à Absent
+  définition sans_biens_en_france.services_de_situation_des_immeubles_en_france_visés_par_une_disposition_du_testament égal à [30; 31]
+  définition sans_biens_en_france.service_du_domicile_ou_dernier_domicile_france égal à Présent contenu 10
+  assertion non sans_biens_en_france.enregistrements_préalables_requis
+  assertion nombre de sans_biens_en_france.services_requis_connus = 0
+  assertion non sans_biens_en_france.absence_de_pénalités_visées_pour_enregistrement_immobilier
+```

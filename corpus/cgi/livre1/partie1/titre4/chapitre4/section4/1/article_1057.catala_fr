@@ -1,0 +1,149 @@
+#### Article 1057|LEGIARTI000006305828
+
+Le I de l'article 1056 peut être invoqué à l'occasion des mutations de propriété prévues par l'ordonnance du 8 septembre 1945, autorisant la construction directe par l'Etat ou par des associations syndicales de reconstruction d'immeubles d'habitation de caractère définitif, ainsi que des apports de propriétaires sinistrés aux sociétés immobilières visées à l'article 9 de ladite ordonnance. Toutefois, en ce qui concerne la revente des terrains et immeubles bâtis, ainsi que l'attribution des terrains et immeubles bâtis appartenant aux sociétés immobilières, le bénéfice des dispositions desdits articles ne peut être invoqué qu'à concurrence d'un prix ou d'un apport au plus égal au montant de la dépense de réparation ou de reconstruction ayant servi de base à la fixation de la participation financière de l'Etat.
+
+Interface `PérimètreExonérationReconstruction1057@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant apprécie si la mutation ou l’apport relève de l’ordonnance du 8 septembre 1945, qualifie l’opération et fournit le prix ou l’apport et la dépense ayant servi de base à la participation de l’État. Les sorties disent si le I de l’article 1056 peut être invoqué et, pour une revente ou une attribution de biens de la société immobilière, le prix ou l’apport à concurrence duquel il peut l’être. Les conditions de l’article 1056 et la liquidation au-delà ne sont pas traduites.
+
+```catala
+déclaration énumération PérimètreExonérationReconstruction1057Opération:
+  -- Revente
+  -- AttributionDUnBienDeLaSociétéImmobilière
+  -- AutreMutationOuApportVisé
+  -- AutreOpération1057
+
+déclaration champ d'application PérimètreExonérationReconstruction1057:
+  entrée date_d_application contenu date
+  entrée appréciation_mutation_ou_apport_au_sens_ordonnance_1945 contenu booléen
+  entrée opération contenu PérimètreExonérationReconstruction1057Opération
+  entrée prix_ou_apport contenu optionnel de argent
+  entrée dépense_base_participation_état contenu optionnel de argent
+  interne opération_plafonnée contenu booléen
+  résultat faculté_d_invoquer_i_du_1056 contenu booléen
+  résultat plafond_prix_ou_apport_concerné contenu optionnel de argent
+
+champ d'application PérimètreExonérationReconstruction1057:
+  # LEGIARTI000006305828, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 1057 : montants non négatifs.
+  assertion (selon prix_ou_apport sous forme
+    -- Présent contenu prix : prix >= 0 €
+    -- Absent : vrai)
+  assertion (selon dépense_base_participation_état sous forme
+    # Cohérence des entrées, CGI, article 1057 : dépense au moins égale à zéro.
+    -- Présent contenu dépense : dépense >= 0 €
+    -- Absent : vrai)
+
+  # CGI, article 1057, première phrase : mutations et apports de l'ordonnance de 1945.
+  définition faculté_d_invoquer_i_du_1056 égal à
+    appréciation_mutation_ou_apport_au_sens_ordonnance_1945
+    et (selon opération sous forme
+        -- Revente : vrai
+        -- AttributionDUnBienDeLaSociétéImmobilière : vrai
+        -- AutreMutationOuApportVisé : vrai
+        -- AutreOpération1057 : faux)
+
+  définition opération_plafonnée égal à
+    selon opération sous forme
+    -- Revente : vrai
+    -- AttributionDUnBienDeLaSociétéImmobilière : vrai
+    -- AutreMutationOuApportVisé : faux
+    -- AutreOpération1057 : faux
+
+  # CGI, article 1057, seconde phrase : en revente ou attribution, bénéfice limité à la dépense de réparation ou
+  # de reconstruction.
+  définition plafond_prix_ou_apport_concerné égal à
+    si non (faculté_d_invoquer_i_du_1056 et opération_plafonnée) alors Absent
+    sinon
+      selon dépense_base_participation_état sous forme
+      -- Présent contenu dépense :
+        Présent contenu
+          (selon prix_ou_apport sous forme
+           -- Présent contenu prix : Argent.min de prix, dépense
+           -- Absent : dépense)
+      -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestPérimètreExonérationReconstruction1057:
+  revente champ d'application PérimètreExonérationReconstruction1057
+  attribution champ d'application PérimètreExonérationReconstruction1057
+  prix_inconnu champ d'application PérimètreExonérationReconstruction1057
+  dépense_inconnue champ d'application PérimètreExonérationReconstruction1057
+  autre_apport champ d'application PérimètreExonérationReconstruction1057
+  autre_opération champ d'application PérimètreExonérationReconstruction1057
+  hors_ordonnance champ d'application PérimètreExonérationReconstruction1057
+
+champ d'application TestPérimètreExonérationReconstruction1057:
+  # LEGIARTI000006305828, date de début de la version : le cas s'applique dès le premier jour.
+  définition revente.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revente de 100 000 € limitée à la dépense de 80 000 €.
+  définition revente.appréciation_mutation_ou_apport_au_sens_ordonnance_1945 égal à vrai
+  définition revente.opération égal à Revente
+  définition revente.prix_ou_apport égal à Présent contenu 100 000 €
+  définition revente.dépense_base_participation_état égal à Présent contenu 80 000 €
+  assertion revente.faculté_d_invoquer_i_du_1056
+  assertion revente.plafond_prix_ou_apport_concerné = Présent contenu 80 000 €
+  # LEGIARTI000006305828, date de début de la version : le cas s'applique dès le premier jour.
+  définition attribution.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attribution de 60 000 €, sous la dépense.
+  définition attribution.appréciation_mutation_ou_apport_au_sens_ordonnance_1945 égal à vrai
+  définition attribution.opération égal à AttributionDUnBienDeLaSociétéImmobilière
+  définition attribution.prix_ou_apport égal à Présent contenu 60 000 €
+  définition attribution.dépense_base_participation_état égal à Présent contenu 80 000 €
+  assertion attribution.faculté_d_invoquer_i_du_1056
+  assertion attribution.plafond_prix_ou_apport_concerné = Présent contenu 60 000 €
+  # LEGIARTI000006305828, date de début de la version : le cas s'applique dès le premier jour.
+  définition prix_inconnu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix non fourni : plafond égal à la dépense.
+  définition prix_inconnu.appréciation_mutation_ou_apport_au_sens_ordonnance_1945 égal à vrai
+  définition prix_inconnu.opération égal à Revente
+  définition prix_inconnu.prix_ou_apport égal à Absent
+  définition prix_inconnu.dépense_base_participation_état égal à Présent contenu 80 000 €
+  assertion prix_inconnu.faculté_d_invoquer_i_du_1056
+  assertion prix_inconnu.plafond_prix_ou_apport_concerné = Présent contenu 80 000 €
+  # LEGIARTI000006305828, date de début de la version : le cas s'applique dès le premier jour.
+  définition dépense_inconnue.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépense non fournie.
+  définition dépense_inconnue.appréciation_mutation_ou_apport_au_sens_ordonnance_1945 égal à vrai
+  définition dépense_inconnue.opération égal à Revente
+  définition dépense_inconnue.prix_ou_apport égal à Présent contenu 100 000 €
+  définition dépense_inconnue.dépense_base_participation_état égal à Absent
+  assertion dépense_inconnue.faculté_d_invoquer_i_du_1056
+  assertion (selon dépense_inconnue.plafond_prix_ou_apport_concerné sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305828, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_apport.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apport de sinistré : sans plafond.
+  définition autre_apport.appréciation_mutation_ou_apport_au_sens_ordonnance_1945 égal à vrai
+  définition autre_apport.opération égal à AutreMutationOuApportVisé
+  définition autre_apport.prix_ou_apport égal à Présent contenu 100 000 €
+  définition autre_apport.dépense_base_participation_état égal à Présent contenu 80 000 €
+  assertion autre_apport.faculté_d_invoquer_i_du_1056
+  assertion (selon autre_apport.plafond_prix_ou_apport_concerné sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305828, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération.
+  définition autre_opération.appréciation_mutation_ou_apport_au_sens_ordonnance_1945 égal à vrai
+  définition autre_opération.opération égal à AutreOpération1057
+  définition autre_opération.prix_ou_apport égal à Présent contenu 100 000 €
+  définition autre_opération.dépense_base_participation_état égal à Présent contenu 80 000 €
+  assertion non autre_opération.faculté_d_invoquer_i_du_1056
+  assertion (selon autre_opération.plafond_prix_ou_apport_concerné sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305828, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_ordonnance.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération hors de l'ordonnance.
+  définition hors_ordonnance.appréciation_mutation_ou_apport_au_sens_ordonnance_1945 égal à faux
+  définition hors_ordonnance.opération égal à Revente
+  définition hors_ordonnance.prix_ou_apport égal à Présent contenu 100 000 €
+  définition hors_ordonnance.dépense_base_participation_état égal à Présent contenu 80 000 €
+  assertion non hors_ordonnance.faculté_d_invoquer_i_du_1056
+  assertion (selon hors_ordonnance.plafond_prix_ou_apport_concerné sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

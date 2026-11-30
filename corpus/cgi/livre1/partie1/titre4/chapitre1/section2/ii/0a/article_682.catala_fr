@@ -1,0 +1,74 @@
+#### Article 682|LEGIARTI000006305238
+
+A défaut d'acte, les mutations à titre onéreux d'immeubles ou de droits immobiliers sont soumises aux droits d'enregistrement selon le taux prévu pour les opérations de même nature donnant lieu au paiement de la taxe de publicité foncière.
+
+Interface `TauxDroitsMutationSansActe682@v1`. Version applicable à compter du 1994-09-02, sans date de fin connue.
+
+L’appelant indique si un acte existe, apprécie si la mutation porte à titre onéreux sur un immeuble ou un droit immobilier et fournit, s’il est connu, le taux de taxe de publicité foncière des opérations de même nature. La sortie donne le taux des droits d’enregistrement applicable à défaut d’acte. Le choix de l’opération comparable et la liquidation ne sont pas traduits.
+
+```catala
+déclaration champ d'application TauxDroitsMutationSansActe682:
+  entrée date_d_application contenu date
+  entrée acte_existant contenu booléen
+  entrée appréciation_mutation_immobilière_à_titre_onéreux contenu booléen
+  entrée taux_tpf_de_l_opération_de_même_nature contenu optionnel de décimal
+  résultat taux_des_droits_d_enregistrement contenu optionnel de décimal
+
+champ d'application TauxDroitsMutationSansActe682:
+  # LEGIARTI000006305238, début de validité de la version.
+  assertion date_d_application >= |1994-09-02|
+  # Cohérence des entrées, CGI, article 682 : un taux n'est pas négatif.
+  assertion (selon taux_tpf_de_l_opération_de_même_nature sous forme
+    -- Présent contenu taux : taux >= 0,0
+    -- Absent : vrai)
+
+  # CGI, article 682 : à défaut d'acte, taux des opérations de même nature soumises à la taxe de publicité
+  # foncière.
+  définition taux_des_droits_d_enregistrement égal à
+    si non acte_existant et appréciation_mutation_immobilière_à_titre_onéreux
+    alors taux_tpf_de_l_opération_de_même_nature
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestTauxDroitsMutationSansActe682:
+  sans_acte champ d'application TauxDroitsMutationSansActe682
+  taux_inconnu champ d'application TauxDroitsMutationSansActe682
+  avec_acte champ d'application TauxDroitsMutationSansActe682
+  autre_mutation champ d'application TauxDroitsMutationSansActe682
+
+champ d'application TestTauxDroitsMutationSansActe682:
+  # LEGIARTI000006305238, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_acte.date_d_application égal à |1994-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mutation sans acte : taux comparable de 4,8 % retenu.
+  définition sans_acte.acte_existant égal à faux
+  définition sans_acte.appréciation_mutation_immobilière_à_titre_onéreux égal à vrai
+  définition sans_acte.taux_tpf_de_l_opération_de_même_nature égal à Présent contenu 4,8 %
+  assertion sans_acte.taux_des_droits_d_enregistrement = Présent contenu 4,8 %
+  # LEGIARTI000006305238, date de début de la version : le cas s'applique dès le premier jour.
+  définition taux_inconnu.date_d_application égal à |1994-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux comparable non fourni.
+  définition taux_inconnu.acte_existant égal à faux
+  définition taux_inconnu.appréciation_mutation_immobilière_à_titre_onéreux égal à vrai
+  définition taux_inconnu.taux_tpf_de_l_opération_de_même_nature égal à Absent
+  assertion (selon taux_inconnu.taux_des_droits_d_enregistrement sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305238, date de début de la version : le cas s'applique dès le premier jour.
+  définition avec_acte.date_d_application égal à |1994-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mutation constatée par acte.
+  définition avec_acte.acte_existant égal à vrai
+  définition avec_acte.appréciation_mutation_immobilière_à_titre_onéreux égal à vrai
+  définition avec_acte.taux_tpf_de_l_opération_de_même_nature égal à Présent contenu 4,8 %
+  assertion (selon avec_acte.taux_des_droits_d_enregistrement sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305238, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_mutation.date_d_application égal à |1994-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mutation non immobilière ou à titre gratuit.
+  définition autre_mutation.acte_existant égal à faux
+  définition autre_mutation.appréciation_mutation_immobilière_à_titre_onéreux égal à faux
+  définition autre_mutation.taux_tpf_de_l_opération_de_même_nature égal à Présent contenu 4,8 %
+  assertion (selon autre_mutation.taux_des_droits_d_enregistrement sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

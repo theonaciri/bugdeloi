@@ -1,0 +1,130 @@
+#### Article 640 A|LEGIARTI000006305175
+
+A défaut d'actes, les cessions et les rachats taxables de parts de fonds de placement immobilier doivent être déclarés dans le mois de leur date.
+
+Interface `DéclarationPartsFPISansActe@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L’appelant indique si un acte existe, apprécie la nature de la part et le caractère taxable de l’opération, la qualifie et fournit sa date. Les sorties disent si la déclaration est requise et donnent le point de départ et la durée du délai ; la date limite n’est pas calculée.
+
+```catala
+déclaration énumération DéclarationPartsFPISansActeOpération:
+  -- CessionDeParts
+  -- RachatDeParts
+  -- AutreOpérationSurParts
+
+déclaration structure DéclarationPartsFPISansActeDélai:
+  donnée date_de_départ contenu date
+  donnée durée_du_délai contenu durée
+
+déclaration champ d'application DéclarationPartsFPISansActe:
+  entrée date_d_application contenu date
+  entrée acte_existant contenu booléen
+  entrée appréciation_part_de_fonds_de_placement_immobilier contenu booléen
+  entrée opération contenu DéclarationPartsFPISansActeOpération
+  entrée appréciation_opération_taxable contenu booléen
+  entrée date_d_opération contenu date
+  résultat déclaration_requise_selon_640_a contenu booléen
+  résultat délai_nominal contenu optionnel de DéclarationPartsFPISansActeDélai
+
+champ d'application DéclarationPartsFPISansActe:
+  # LEGIARTI000006305175, début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+  # CGI, article 640 A : à défaut d'actes, déclaration des cessions et rachats taxables de parts.
+  définition déclaration_requise_selon_640_a égal à
+    non acte_existant
+    et appréciation_part_de_fonds_de_placement_immobilier
+    et appréciation_opération_taxable
+    et (selon opération sous forme
+        -- CessionDeParts : vrai
+        -- RachatDeParts : vrai
+        -- AutreOpérationSurParts : faux)
+
+  # CGI, article 640 A : dans le mois de leur date.
+  définition délai_nominal égal à
+    si déclaration_requise_selon_640_a
+    alors Présent contenu DéclarationPartsFPISansActeDélai {
+      -- date_de_départ: date_d_opération
+      # CGI, article 640 A : délai d'un mois.
+      -- durée_du_délai: 1 mois
+    }
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestDéclarationPartsFPISansActe:
+  cession champ d'application DéclarationPartsFPISansActe
+  rachat champ d'application DéclarationPartsFPISansActe
+  autre_opération champ d'application DéclarationPartsFPISansActe
+  avec_acte champ d'application DéclarationPartsFPISansActe
+  autre_titre champ d'application DéclarationPartsFPISansActe
+  non_taxable champ d'application DéclarationPartsFPISansActe
+
+champ d'application TestDéclarationPartsFPISansActe:
+  # LEGIARTI000006305175, date de début de la version : le cas s'applique dès le premier jour.
+  définition cession.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession taxable sans acte.
+  définition cession.acte_existant égal à faux
+  définition cession.appréciation_part_de_fonds_de_placement_immobilier égal à vrai
+  définition cession.opération égal à CessionDeParts
+  définition cession.appréciation_opération_taxable égal à vrai
+  définition cession.date_d_opération égal à |2006-03-15|
+  assertion cession.déclaration_requise_selon_640_a
+  assertion cession.délai_nominal = Présent contenu DéclarationPartsFPISansActeDélai { -- date_de_départ: |2006-03-15| -- durée_du_délai: 1 mois }
+  # LEGIARTI000006305175, date de début de la version : le cas s'applique dès le premier jour.
+  définition rachat.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rachat taxable.
+  définition rachat.acte_existant égal à faux
+  définition rachat.appréciation_part_de_fonds_de_placement_immobilier égal à vrai
+  définition rachat.opération égal à RachatDeParts
+  définition rachat.appréciation_opération_taxable égal à vrai
+  définition rachat.date_d_opération égal à |2006-03-15|
+  assertion rachat.déclaration_requise_selon_640_a
+  assertion rachat.délai_nominal = Présent contenu DéclarationPartsFPISansActeDélai { -- date_de_départ: |2006-03-15| -- durée_du_délai: 1 mois }
+  # LEGIARTI000006305175, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération.
+  définition autre_opération.acte_existant égal à faux
+  définition autre_opération.appréciation_part_de_fonds_de_placement_immobilier égal à vrai
+  définition autre_opération.opération égal à AutreOpérationSurParts
+  définition autre_opération.appréciation_opération_taxable égal à vrai
+  définition autre_opération.date_d_opération égal à |2006-03-15|
+  assertion non autre_opération.déclaration_requise_selon_640_a
+  assertion (selon autre_opération.délai_nominal sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305175, date de début de la version : le cas s'applique dès le premier jour.
+  définition avec_acte.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération constatée par acte.
+  définition avec_acte.acte_existant égal à vrai
+  définition avec_acte.appréciation_part_de_fonds_de_placement_immobilier égal à vrai
+  définition avec_acte.opération égal à CessionDeParts
+  définition avec_acte.appréciation_opération_taxable égal à vrai
+  définition avec_acte.date_d_opération égal à |2006-03-15|
+  assertion non avec_acte.déclaration_requise_selon_640_a
+  assertion (selon avec_acte.délai_nominal sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305175, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_titre.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titre qui n'est pas une part de fonds de placement immobilier.
+  définition autre_titre.acte_existant égal à faux
+  définition autre_titre.appréciation_part_de_fonds_de_placement_immobilier égal à faux
+  définition autre_titre.opération égal à CessionDeParts
+  définition autre_titre.appréciation_opération_taxable égal à vrai
+  définition autre_titre.date_d_opération égal à |2006-03-15|
+  assertion non autre_titre.déclaration_requise_selon_640_a
+  assertion (selon autre_titre.délai_nominal sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305175, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_taxable.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération non taxable.
+  définition non_taxable.acte_existant égal à faux
+  définition non_taxable.appréciation_part_de_fonds_de_placement_immobilier égal à vrai
+  définition non_taxable.opération égal à CessionDeParts
+  définition non_taxable.appréciation_opération_taxable égal à faux
+  définition non_taxable.date_d_opération égal à |2006-03-15|
+  assertion non non_taxable.déclaration_requise_selon_640_a
+  assertion (selon non_taxable.délai_nominal sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

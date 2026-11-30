@@ -1,0 +1,143 @@
+#### Article 648|LEGIARTI000006305185
+
+Le jour de la date de l'acte ou celui de l'ouverture de la succession n'est pas compté dans les délais impartis pour l'exécution de la formalité de l'enregistrement ou de la formalité fusionnée. Lorsque l'expiration du délai prévu pour ces formalités ou pour le paiement de l'impôt coincide avec un jour de fermeture du bureau, ce délai est prorogé jusqu'au premier jour ouvrable qui suit.
+
+Interface `ComputationDélaisEnregistrement648@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant qualifie la formalité et le délai, fournit la date de l’acte ou de l’ouverture de la succession, l’expiration nominale, l’état d’ouverture du bureau à cette date et, s’il est connu, le premier jour ouvrable suivant. Les sorties disent si le jour initial est exclu du décompte et donnent l’échéance après un éventuel report ; elle est absente hors du champ ou si le jour de report manque. La durée du délai n’est pas calculée.
+
+```catala
+déclaration énumération ComputationDélaisEnregistrement648Formalité:
+  -- Enregistrement648
+  -- FormalitéFusionnée648
+  -- AutreFormalité648
+
+déclaration énumération ComputationDélaisEnregistrement648Nature:
+  -- DélaiDeFormalité
+  -- PaiementRattaché
+  -- AutreDélai
+
+déclaration champ d'application ComputationDélaisEnregistrement648:
+  entrée date_d_application contenu date
+  entrée formalité contenu ComputationDélaisEnregistrement648Formalité
+  entrée nature_du_délai contenu ComputationDélaisEnregistrement648Nature
+  entrée date_d_acte_ou_d_ouverture_de_succession contenu date
+  entrée expiration_nominale contenu date
+  entrée bureau_fermé_à_l_expiration contenu booléen
+  entrée premier_jour_ouvrable_suivant contenu optionnel de date
+  interne formalité_visée contenu booléen
+  résultat exclusion_du_jour_initial contenu booléen
+  résultat échéance_après_report contenu optionnel de date
+
+champ d'application ComputationDélaisEnregistrement648:
+  # LEGIARTI000006305185, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 648 : le premier jour ouvrable suivant est postérieur à
+  # l'expiration.
+  assertion (selon premier_jour_ouvrable_suivant sous forme
+    -- Présent contenu jour_ouvrable : jour_ouvrable > expiration_nominale
+    -- Absent : vrai)
+
+  # CGI, article 648, premier alinéa : enregistrement et formalité fusionnée.
+  définition formalité_visée égal à
+    selon formalité sous forme
+    -- Enregistrement648 : vrai
+    -- FormalitéFusionnée648 : vrai
+    -- AutreFormalité648 : faux
+
+  # CGI, article 648, premier alinéa : le jour de l'acte ou de l'ouverture de la succession n'est pas compté
+  # dans les délais d'exécution de la formalité.
+  définition exclusion_du_jour_initial égal à
+    formalité_visée et (nature_du_délai sous forme DélaiDeFormalité)
+
+  # CGI, article 648, second alinéa : expiration un jour de fermeture prorogée au premier jour ouvrable
+  # suivant, pour la formalité comme pour le paiement.
+  définition échéance_après_report égal à
+    si formalité_visée
+      et (selon nature_du_délai sous forme
+          -- DélaiDeFormalité : vrai
+          -- PaiementRattaché : vrai
+          -- AutreDélai : faux)
+    alors
+      (si bureau_fermé_à_l_expiration
+       alors premier_jour_ouvrable_suivant
+       sinon Présent contenu expiration_nominale)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestComputationDélaisEnregistrement648:
+  bureau_ouvert champ d'application ComputationDélaisEnregistrement648
+  bureau_fermé champ d'application ComputationDélaisEnregistrement648
+  jour_inconnu champ d'application ComputationDélaisEnregistrement648
+  paiement champ d'application ComputationDélaisEnregistrement648
+  autre_délai champ d'application ComputationDélaisEnregistrement648
+  autre_formalité champ d'application ComputationDélaisEnregistrement648
+
+champ d'application TestComputationDélaisEnregistrement648:
+  # LEGIARTI000006305185, date de début de la version : le cas s'applique dès le premier jour.
+  définition bureau_ouvert.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; enregistrement, bureau ouvert : expiration conservée.
+  définition bureau_ouvert.formalité égal à Enregistrement648
+  définition bureau_ouvert.nature_du_délai égal à DélaiDeFormalité
+  définition bureau_ouvert.date_d_acte_ou_d_ouverture_de_succession égal à |1980-02-01|
+  définition bureau_ouvert.expiration_nominale égal à |1980-03-01|
+  définition bureau_ouvert.bureau_fermé_à_l_expiration égal à faux
+  définition bureau_ouvert.premier_jour_ouvrable_suivant égal à Absent
+  assertion bureau_ouvert.exclusion_du_jour_initial
+  assertion bureau_ouvert.échéance_après_report = Présent contenu |1980-03-01|
+  # LEGIARTI000006305185, date de début de la version : le cas s'applique dès le premier jour.
+  définition bureau_fermé.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formalité fusionnée expirant un jour de fermeture : report au 3 mars.
+  définition bureau_fermé.formalité égal à FormalitéFusionnée648
+  définition bureau_fermé.nature_du_délai égal à DélaiDeFormalité
+  définition bureau_fermé.date_d_acte_ou_d_ouverture_de_succession égal à |1980-02-01|
+  définition bureau_fermé.expiration_nominale égal à |1980-03-01|
+  définition bureau_fermé.bureau_fermé_à_l_expiration égal à vrai
+  définition bureau_fermé.premier_jour_ouvrable_suivant égal à Présent contenu |1980-03-03|
+  assertion bureau_fermé.exclusion_du_jour_initial
+  assertion bureau_fermé.échéance_après_report = Présent contenu |1980-03-03|
+  # LEGIARTI000006305185, date de début de la version : le cas s'applique dès le premier jour.
+  définition jour_inconnu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour ouvrable suivant non fourni.
+  définition jour_inconnu.formalité égal à Enregistrement648
+  définition jour_inconnu.nature_du_délai égal à DélaiDeFormalité
+  définition jour_inconnu.date_d_acte_ou_d_ouverture_de_succession égal à |1980-02-01|
+  définition jour_inconnu.expiration_nominale égal à |1980-03-01|
+  définition jour_inconnu.bureau_fermé_à_l_expiration égal à vrai
+  définition jour_inconnu.premier_jour_ouvrable_suivant égal à Absent
+  assertion jour_inconnu.exclusion_du_jour_initial
+  assertion jour_inconnu.échéance_après_report = Absent
+  # LEGIARTI000006305185, date de début de la version : le cas s'applique dès le premier jour.
+  définition paiement.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délai de paiement rattaché à la formalité : report sans exclusion du jour initial.
+  définition paiement.formalité égal à Enregistrement648
+  définition paiement.nature_du_délai égal à PaiementRattaché
+  définition paiement.date_d_acte_ou_d_ouverture_de_succession égal à |1980-02-01|
+  définition paiement.expiration_nominale égal à |1980-03-01|
+  définition paiement.bureau_fermé_à_l_expiration égal à vrai
+  définition paiement.premier_jour_ouvrable_suivant égal à Présent contenu |1980-03-03|
+  assertion non paiement.exclusion_du_jour_initial
+  assertion paiement.échéance_après_report = Présent contenu |1980-03-03|
+  # LEGIARTI000006305185, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_délai.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre délai.
+  définition autre_délai.formalité égal à Enregistrement648
+  définition autre_délai.nature_du_délai égal à AutreDélai
+  définition autre_délai.date_d_acte_ou_d_ouverture_de_succession égal à |1980-02-01|
+  définition autre_délai.expiration_nominale égal à |1980-03-01|
+  définition autre_délai.bureau_fermé_à_l_expiration égal à vrai
+  définition autre_délai.premier_jour_ouvrable_suivant égal à Présent contenu |1980-03-03|
+  assertion non autre_délai.exclusion_du_jour_initial
+  assertion autre_délai.échéance_après_report = Absent
+  # LEGIARTI000006305185, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_formalité.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre formalité.
+  définition autre_formalité.formalité égal à AutreFormalité648
+  définition autre_formalité.nature_du_délai égal à DélaiDeFormalité
+  définition autre_formalité.date_d_acte_ou_d_ouverture_de_succession égal à |1980-02-01|
+  définition autre_formalité.expiration_nominale égal à |1980-03-01|
+  définition autre_formalité.bureau_fermé_à_l_expiration égal à faux
+  définition autre_formalité.premier_jour_ouvrable_suivant égal à Absent
+  assertion non autre_formalité.exclusion_du_jour_initial
+  assertion autre_formalité.échéance_après_report = Absent
+```

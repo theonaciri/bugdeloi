@@ -1,0 +1,362 @@
+#### Article 298 sexdecies A|LEGIARTI000006304536
+
+1. Sont exonérées de la taxe sur la valeur ajoutée : a. Les livraisons, les acquisitions intracommunautaires et les importations d'or d'investissement, y compris lorsque l'or d'investissement est négocié sur des comptes or ou sous la forme de certificats ou de contrats qui confèrent à l'acquéreur un droit de propriété ou de créance sur cet or ; b. Les prestations de services rendues par les assujettis qui interviennent au nom et pour le compte d'autrui dans les opérations visées au a. 2. Est considéré comme or d'investissement : a. L'or sous la forme d'une barre, d'un lingot ou d'une plaquette d'un poids supérieur à un gramme et dont la pureté est égale ou supérieure à 995 millièmes, représenté ou non par des titres ; b. Les pièces d'une pureté égale ou supérieure à 900 millièmes qui ont été frappées après 1800, ont ou ont eu cours légal dans leur pays d'origine et dont le prix de vente n'excède pas de plus de 80 % la valeur de l'or qu'elles contiennent.
+
+Interface `OrInvestissementExonérationTVA@v1`. Version applicable du 2000-03-31 au 2027-01-01 exclu.
+
+L’appelant décrit le support de l’or (barre, lingot ou plaquette ; pièce ; autre), qualifie l’opération, la forme de négociation et le droit de propriété ou de créance conféré, indique si un assujetti intervient au nom et pour le compte d’autrui et, pour une telle prestation, l’opération sous-jacente. Les sorties disent si l’or est de l’or d’investissement au sens du 2 et si l’opération est exonérée au titre du 1.
+
+```catala
+déclaration structure OrInvestissementExonérationTVABarre:
+  donnée poids_en_grammes contenu décimal
+  donnée pureté_en_millièmes contenu décimal
+
+déclaration structure OrInvestissementExonérationTVAPièce:
+  donnée pureté_en_millièmes contenu décimal
+  donnée année_de_frappe contenu entier
+  donnée cours_légal_présent_ou_passé contenu booléen
+  donnée prix_de_vente contenu argent
+  donnée valeur_de_l_or_contenu contenu argent
+
+déclaration énumération OrInvestissementExonérationTVASupport:
+  -- BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre
+  -- Pièce contenu OrInvestissementExonérationTVAPièce
+  -- AutreSupport
+
+déclaration énumération OrInvestissementExonérationTVAOpération:
+  -- Livraison
+  -- AcquisitionIntracommunautaire
+  -- Importation
+  -- PrestationDIntermédiation
+  -- AutreOpérationOr
+
+déclaration énumération OrInvestissementExonérationTVANégociation:
+  -- Direct
+  -- CompteOr
+  -- Certificat
+  -- Contrat
+
+déclaration champ d'application OrInvestissementExonérationTVA:
+  entrée date_d_application contenu date
+  entrée support contenu OrInvestissementExonérationTVASupport
+  entrée opération contenu OrInvestissementExonérationTVAOpération
+  entrée appréciation_droit_de_propriété_ou_créance_sur_l_or contenu booléen
+  entrée support_de_négociation contenu OrInvestissementExonérationTVANégociation
+  entrée assujetti_intervient_au_nom_et_pour_le_compte_d_autrui contenu booléen
+  entrée opération_sous_jacente contenu optionnel de OrInvestissementExonérationTVAOpération
+  interne opération_du_a contenu booléen
+    dépend de opération_examinée contenu OrInvestissementExonérationTVAOpération
+  interne droit_sur_l_or_établi contenu booléen
+  résultat or_d_investissement contenu booléen
+  résultat exonération_selon_298_sexdecies_a contenu booléen
+
+champ d'application OrInvestissementExonérationTVA:
+  # LEGIARTI000006304536, début de validité de la version.
+  assertion date_d_application >= |2000-03-31|
+  # LEGIARTI000006304536, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2027-01-01|
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime la valeur de l'or majorée.
+  # CGI, article 298 sexdecies A, 2, a et b : barres, lingots et plaquettes de plus d'un gramme à 995
+  # millièmes au moins ; pièces à 900 millièmes au moins frappées après 1800, ayant ou ayant eu cours légal,
+  # vendues sans excéder de plus de 80 % la valeur de l'or contenu.
+  définition or_d_investissement égal à
+    selon support sous forme
+    -- BarreLingotOuPlaquette contenu barre :
+      # CGI, article 298 sexdecies A, 2, a : « supérieur à un gramme ».
+      barre.poids_en_grammes > 1,0
+      # CGI, article 298 sexdecies A, 2, a : « égale ou supérieure à 995 millièmes ».
+      et barre.pureté_en_millièmes >= 995,0
+    -- Pièce contenu pièce :
+      # CGI, article 298 sexdecies A, 2, b : « égale ou supérieure à 900 millièmes ».
+      pièce.pureté_en_millièmes >= 900,0
+      # CGI, article 298 sexdecies A, 2, b : « frappées après 1800 ».
+      et pièce.année_de_frappe > 1800
+      et pièce.cours_légal_présent_ou_passé
+      # CGI, article 298 sexdecies A, 2, b : pas plus de 80 % au-dessus de la valeur de l'or.
+      et pièce.prix_de_vente <= pièce.valeur_de_l_or_contenu * 180%
+    -- AutreSupport : faux
+
+  définition opération_du_a de opération_examinée égal à
+    selon opération_examinée sous forme
+    -- Livraison : vrai
+    -- AcquisitionIntracommunautaire : vrai
+    -- Importation : vrai
+    -- PrestationDIntermédiation : faux
+    -- AutreOpérationOr : faux
+
+  # CGI, article 298 sexdecies A, 1, a : l'or négocié sur compte, par certificat ou contrat l'est avec un
+  # droit de propriété ou de créance sur l'or.
+  définition droit_sur_l_or_établi égal à
+    (support_de_négociation sous forme Direct)
+    ou appréciation_droit_de_propriété_ou_créance_sur_l_or
+
+  # CGI, article 298 sexdecies A, 1, a et b : exonération des livraisons, acquisitions et importations d'or
+  # d'investissement, et des prestations des assujettis intervenant au nom et pour le compte d'autrui dans
+  # ces opérations.
+  définition exonération_selon_298_sexdecies_a égal à
+    or_d_investissement
+    et droit_sur_l_or_établi
+    et ((opération_du_a de opération)
+        ou ((opération sous forme PrestationDIntermédiation)
+            et assujetti_intervient_au_nom_et_pour_le_compte_d_autrui
+            et (selon opération_sous_jacente sous forme
+                -- Présent contenu sous_jacente : opération_du_a de sous_jacente
+                -- Absent : faux)))
+
+#[test]
+déclaration champ d'application TestOrInvestissementExonérationTVA:
+  lingot_de_deux_grammes champ d'application OrInvestissementExonérationTVA
+  un_gramme champ d'application OrInvestissementExonérationTVA
+  pureté_insuffisante champ d'application OrInvestissementExonérationTVA
+  pièce_admise champ d'application OrInvestissementExonérationTVA
+  pièce_trop_chère champ d'application OrInvestissementExonérationTVA
+  pièce_de_1800 champ d'application OrInvestissementExonérationTVA
+  pièce_sans_cours champ d'application OrInvestissementExonérationTVA
+  pièce_impure champ d'application OrInvestissementExonérationTVA
+  autre_forme champ d'application OrInvestissementExonérationTVA
+  acquisition champ d'application OrInvestissementExonérationTVA
+  importation champ d'application OrInvestissementExonérationTVA
+  autre_opération champ d'application OrInvestissementExonérationTVA
+  certificat_avec_droit champ d'application OrInvestissementExonérationTVA
+  certificat_sans_droit champ d'application OrInvestissementExonérationTVA
+  compte_sans_droit champ d'application OrInvestissementExonérationTVA
+  contrat_avec_droit champ d'application OrInvestissementExonérationTVA
+  intermédiation champ d'application OrInvestissementExonérationTVA
+  intermédiation_en_nom_propre champ d'application OrInvestissementExonérationTVA
+  intermédiation_sans_sous_jacent champ d'application OrInvestissementExonérationTVA
+  intermédiation_autre_sous_jacent champ d'application OrInvestissementExonérationTVA
+  dernier_jour champ d'application OrInvestissementExonérationTVA
+
+champ d'application TestOrInvestissementExonérationTVA:
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition lingot_de_deux_grammes.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lingot de 2 g à 995 millièmes livré.
+  définition lingot_de_deux_grammes.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 995,0 }
+  définition lingot_de_deux_grammes.opération égal à Livraison
+  définition lingot_de_deux_grammes.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition lingot_de_deux_grammes.support_de_négociation égal à Direct
+  définition lingot_de_deux_grammes.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition lingot_de_deux_grammes.opération_sous_jacente égal à Absent
+  assertion lingot_de_deux_grammes.or_d_investissement
+  assertion lingot_de_deux_grammes.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition un_gramme.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lingot de 1 g.
+  définition un_gramme.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 1,0 -- pureté_en_millièmes: 995,0 }
+  définition un_gramme.opération égal à Livraison
+  définition un_gramme.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition un_gramme.support_de_négociation égal à Direct
+  définition un_gramme.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition un_gramme.opération_sous_jacente égal à Absent
+  assertion non un_gramme.or_d_investissement
+  assertion non un_gramme.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition pureté_insuffisante.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lingot de 2 g à 994,9 millièmes.
+  définition pureté_insuffisante.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 994,9 }
+  définition pureté_insuffisante.opération égal à Livraison
+  définition pureté_insuffisante.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition pureté_insuffisante.support_de_négociation égal à Direct
+  définition pureté_insuffisante.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition pureté_insuffisante.opération_sous_jacente égal à Absent
+  assertion non pureté_insuffisante.or_d_investissement
+  assertion non pureté_insuffisante.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition pièce_admise.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pièce de 900 millièmes frappée en 1801, à 180 € pour 100 € d'or.
+  définition pièce_admise.support égal à Pièce contenu OrInvestissementExonérationTVAPièce { -- pureté_en_millièmes: 900,0 -- année_de_frappe: 1801 -- cours_légal_présent_ou_passé: vrai -- prix_de_vente: 180 € -- valeur_de_l_or_contenu: 100 € }
+  définition pièce_admise.opération égal à Livraison
+  définition pièce_admise.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition pièce_admise.support_de_négociation égal à Direct
+  définition pièce_admise.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition pièce_admise.opération_sous_jacente égal à Absent
+  assertion pièce_admise.or_d_investissement
+  assertion pièce_admise.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition pièce_trop_chère.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix de 181 €.
+  définition pièce_trop_chère.support égal à Pièce contenu OrInvestissementExonérationTVAPièce { -- pureté_en_millièmes: 900,0 -- année_de_frappe: 1801 -- cours_légal_présent_ou_passé: vrai -- prix_de_vente: 181 € -- valeur_de_l_or_contenu: 100 € }
+  définition pièce_trop_chère.opération égal à Livraison
+  définition pièce_trop_chère.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition pièce_trop_chère.support_de_négociation égal à Direct
+  définition pièce_trop_chère.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition pièce_trop_chère.opération_sous_jacente égal à Absent
+  assertion non pièce_trop_chère.or_d_investissement
+  assertion non pièce_trop_chère.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition pièce_de_1800.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pièce frappée en 1800.
+  définition pièce_de_1800.support égal à Pièce contenu OrInvestissementExonérationTVAPièce { -- pureté_en_millièmes: 900,0 -- année_de_frappe: 1800 -- cours_légal_présent_ou_passé: vrai -- prix_de_vente: 180 € -- valeur_de_l_or_contenu: 100 € }
+  définition pièce_de_1800.opération égal à Livraison
+  définition pièce_de_1800.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition pièce_de_1800.support_de_négociation égal à Direct
+  définition pièce_de_1800.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition pièce_de_1800.opération_sous_jacente égal à Absent
+  assertion non pièce_de_1800.or_d_investissement
+  assertion non pièce_de_1800.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition pièce_sans_cours.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pièce sans cours légal.
+  définition pièce_sans_cours.support égal à Pièce contenu OrInvestissementExonérationTVAPièce { -- pureté_en_millièmes: 900,0 -- année_de_frappe: 1801 -- cours_légal_présent_ou_passé: faux -- prix_de_vente: 180 € -- valeur_de_l_or_contenu: 100 € }
+  définition pièce_sans_cours.opération égal à Livraison
+  définition pièce_sans_cours.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition pièce_sans_cours.support_de_négociation égal à Direct
+  définition pièce_sans_cours.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition pièce_sans_cours.opération_sous_jacente égal à Absent
+  assertion non pièce_sans_cours.or_d_investissement
+  assertion non pièce_sans_cours.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition pièce_impure.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pièce de 899,9 millièmes.
+  définition pièce_impure.support égal à Pièce contenu OrInvestissementExonérationTVAPièce { -- pureté_en_millièmes: 899,9 -- année_de_frappe: 1801 -- cours_légal_présent_ou_passé: vrai -- prix_de_vente: 180 € -- valeur_de_l_or_contenu: 100 € }
+  définition pièce_impure.opération égal à Livraison
+  définition pièce_impure.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition pièce_impure.support_de_négociation égal à Direct
+  définition pièce_impure.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition pièce_impure.opération_sous_jacente égal à Absent
+  assertion non pièce_impure.or_d_investissement
+  assertion non pièce_impure.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_forme.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; or sous une autre forme.
+  définition autre_forme.support égal à AutreSupport
+  définition autre_forme.opération égal à Livraison
+  définition autre_forme.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition autre_forme.support_de_négociation égal à Direct
+  définition autre_forme.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition autre_forme.opération_sous_jacente égal à Absent
+  assertion non autre_forme.or_d_investissement
+  assertion non autre_forme.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition acquisition.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquisition intracommunautaire.
+  définition acquisition.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 995,0 }
+  définition acquisition.opération égal à AcquisitionIntracommunautaire
+  définition acquisition.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition acquisition.support_de_négociation égal à Direct
+  définition acquisition.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition acquisition.opération_sous_jacente égal à Absent
+  assertion acquisition.or_d_investissement
+  assertion acquisition.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition importation.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; importation.
+  définition importation.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 995,0 }
+  définition importation.opération égal à Importation
+  définition importation.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition importation.support_de_négociation égal à Direct
+  définition importation.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition importation.opération_sous_jacente égal à Absent
+  assertion importation.or_d_investissement
+  assertion importation.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération.
+  définition autre_opération.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 995,0 }
+  définition autre_opération.opération égal à AutreOpérationOr
+  définition autre_opération.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition autre_opération.support_de_négociation égal à Direct
+  définition autre_opération.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition autre_opération.opération_sous_jacente égal à Absent
+  assertion autre_opération.or_d_investissement
+  assertion non autre_opération.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition certificat_avec_droit.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; livraison par certificat conférant un droit sur l'or.
+  définition certificat_avec_droit.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 995,0 }
+  définition certificat_avec_droit.opération égal à Livraison
+  définition certificat_avec_droit.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à vrai
+  définition certificat_avec_droit.support_de_négociation égal à Certificat
+  définition certificat_avec_droit.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition certificat_avec_droit.opération_sous_jacente égal à Absent
+  assertion certificat_avec_droit.or_d_investissement
+  assertion certificat_avec_droit.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition certificat_sans_droit.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; certificat sans ce droit.
+  définition certificat_sans_droit.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 995,0 }
+  définition certificat_sans_droit.opération égal à Livraison
+  définition certificat_sans_droit.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition certificat_sans_droit.support_de_négociation égal à Certificat
+  définition certificat_sans_droit.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition certificat_sans_droit.opération_sous_jacente égal à Absent
+  assertion certificat_sans_droit.or_d_investissement
+  assertion non certificat_sans_droit.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition compte_sans_droit.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; compte or sans droit.
+  définition compte_sans_droit.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 995,0 }
+  définition compte_sans_droit.opération égal à Livraison
+  définition compte_sans_droit.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition compte_sans_droit.support_de_négociation égal à CompteOr
+  définition compte_sans_droit.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition compte_sans_droit.opération_sous_jacente égal à Absent
+  assertion compte_sans_droit.or_d_investissement
+  assertion non compte_sans_droit.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition contrat_avec_droit.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat conférant un droit.
+  définition contrat_avec_droit.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 995,0 }
+  définition contrat_avec_droit.opération égal à Livraison
+  définition contrat_avec_droit.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à vrai
+  définition contrat_avec_droit.support_de_négociation égal à Contrat
+  définition contrat_avec_droit.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition contrat_avec_droit.opération_sous_jacente égal à Absent
+  assertion contrat_avec_droit.or_d_investissement
+  assertion contrat_avec_droit.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition intermédiation.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; intermédiaire agissant pour autrui dans une livraison exonérée.
+  définition intermédiation.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 995,0 }
+  définition intermédiation.opération égal à PrestationDIntermédiation
+  définition intermédiation.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition intermédiation.support_de_négociation égal à Direct
+  définition intermédiation.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à vrai
+  définition intermédiation.opération_sous_jacente égal à Présent contenu Livraison
+  assertion intermédiation.or_d_investissement
+  assertion intermédiation.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition intermédiation_en_nom_propre.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; intermédiaire n'agissant pas au nom et pour le compte d'autrui.
+  définition intermédiation_en_nom_propre.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 995,0 }
+  définition intermédiation_en_nom_propre.opération égal à PrestationDIntermédiation
+  définition intermédiation_en_nom_propre.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition intermédiation_en_nom_propre.support_de_négociation égal à Direct
+  définition intermédiation_en_nom_propre.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition intermédiation_en_nom_propre.opération_sous_jacente égal à Présent contenu Livraison
+  assertion intermédiation_en_nom_propre.or_d_investissement
+  assertion non intermédiation_en_nom_propre.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition intermédiation_sans_sous_jacent.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation sans opération sous-jacente.
+  définition intermédiation_sans_sous_jacent.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 995,0 }
+  définition intermédiation_sans_sous_jacent.opération égal à PrestationDIntermédiation
+  définition intermédiation_sans_sous_jacent.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition intermédiation_sans_sous_jacent.support_de_négociation égal à Direct
+  définition intermédiation_sans_sous_jacent.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à vrai
+  définition intermédiation_sans_sous_jacent.opération_sous_jacente égal à Absent
+  assertion intermédiation_sans_sous_jacent.or_d_investissement
+  assertion non intermédiation_sans_sous_jacent.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  définition intermédiation_autre_sous_jacent.date_d_application égal à |2000-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération sous-jacente non visée au a.
+  définition intermédiation_autre_sous_jacent.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 995,0 }
+  définition intermédiation_autre_sous_jacent.opération égal à PrestationDIntermédiation
+  définition intermédiation_autre_sous_jacent.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition intermédiation_autre_sous_jacent.support_de_négociation égal à Direct
+  définition intermédiation_autre_sous_jacent.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à vrai
+  définition intermédiation_autre_sous_jacent.opération_sous_jacente égal à Présent contenu AutreOpérationOr
+  assertion intermédiation_autre_sous_jacent.or_d_investissement
+  assertion non intermédiation_autre_sous_jacent.exonération_selon_298_sexdecies_a
+  # LEGIARTI000006304536, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lingot livré le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2026-12-31|
+  définition dernier_jour.support égal à BarreLingotOuPlaquette contenu OrInvestissementExonérationTVABarre { -- poids_en_grammes: 2,0 -- pureté_en_millièmes: 995,0 }
+  définition dernier_jour.opération égal à Livraison
+  définition dernier_jour.appréciation_droit_de_propriété_ou_créance_sur_l_or égal à faux
+  définition dernier_jour.support_de_négociation égal à Direct
+  définition dernier_jour.assujetti_intervient_au_nom_et_pour_le_compte_d_autrui égal à faux
+  définition dernier_jour.opération_sous_jacente égal à Absent
+  assertion dernier_jour.or_d_investissement
+  assertion dernier_jour.exonération_selon_298_sexdecies_a
+```

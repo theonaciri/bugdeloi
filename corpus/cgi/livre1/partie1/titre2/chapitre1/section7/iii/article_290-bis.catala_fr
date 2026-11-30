@@ -1,0 +1,126 @@
+#### Article 290 bis|LEGIARTI000006304458
+
+Les personnes redevables de la taxe sur la valeur ajoutée qui effectuent des achats auprès d'exploitants agricoles bénéficiaires du remboursement forfaitaire (1) délivrent chaque année à ceux-ci des attestations indiquant le montant de leurs achats payés l'année précédente. En outre, ces acheteurs délivrent aux mêmes exploitants un bulletin d'achat ou un bon de livraison pour tout paiement correspondant à des achats. (Abrogé). (1) Voir art. 298 quater et 298 quinquies.
+
+Interface `AttestationsAchatsAgricoles@v1`. Version applicable du 1993-01-01 au 2222-02-22 exclu.
+
+L’appelant indique si l’acheteur est redevable de la taxe, apprécie pour chaque vendeur s’il bénéficie du remboursement forfaitaire, fournit les achats avec leur date de paiement et l’année de délivrance des attestations. Les sorties donnent, par vendeur bénéficiaire, le total des achats payés l’année précédente à attester, et la liste des paiements à ces vendeurs appelant un bulletin d’achat ou un bon de livraison. Le passage abrogé et la note de renvoi ne sont pas traduits.
+
+```catala
+déclaration structure AttestationsAchatsAgricolesStatut:
+  donnée vendeur contenu entier
+  donnée bénéficiaire_du_forfait contenu booléen
+
+déclaration structure AttestationsAchatsAgricolesAchat:
+  donnée vendeur contenu entier
+  donnée date_de_paiement contenu date
+  donnée montant contenu argent
+
+déclaration structure AttestationsAchatsAgricolesTotal:
+  donnée vendeur contenu entier
+  donnée montant contenu argent
+
+déclaration champ d'application AttestationsAchatsAgricoles:
+  entrée date_d_application contenu date
+  entrée redevable_tva contenu booléen
+  entrée appréciation_exploitant_bénéficiaire_du_forfait contenu liste de AttestationsAchatsAgricolesStatut
+  entrée achats_payés contenu liste de AttestationsAchatsAgricolesAchat
+  entrée année_d_attestation contenu entier
+  interne achats_aux_bénéficiaires contenu liste de AttestationsAchatsAgricolesAchat
+  interne achats_de_l_année_précédente contenu liste de AttestationsAchatsAgricolesAchat
+  résultat totaux_attestés_par_vendeur contenu liste de AttestationsAchatsAgricolesTotal
+  résultat justificatifs_par_paiement contenu liste de AttestationsAchatsAgricolesAchat
+
+champ d'application AttestationsAchatsAgricoles:
+  # LEGIARTI000006304458, début de validité de la version.
+  assertion date_d_application >= |1993-01-01|
+  # LEGIARTI000006304458, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2222-02-22|
+  # Cohérence des entrées, CGI, article 290 bis : un statut par vendeur.
+  assertion pour tout a parmi appréciation_exploitant_bénéficiaire_du_forfait on a
+    (nombre de (liste de b parmi appréciation_exploitant_bénéficiaire_du_forfait tel que
+      b.vendeur = a.vendeur))
+    # Cohérence des entrées, CGI, article 290 bis : sans doublon.
+    = 1
+
+  # CGI, article 290 bis, premier et deuxième alinéas : achats d'un redevable auprès d'exploitants
+  # bénéficiaires du remboursement forfaitaire.
+  définition achats_aux_bénéficiaires égal à
+    si non redevable_tva alors []
+    sinon
+      liste de achat parmi achats_payés tel que
+        existe statut parmi appréciation_exploitant_bénéficiaire_du_forfait tel que
+          statut.vendeur = achat.vendeur et statut.bénéficiaire_du_forfait
+
+  # CGI, article 290 bis, premier alinéa : achats payés l'année précédente.
+  définition achats_de_l_année_précédente égal à
+    liste de achat parmi achats_aux_bénéficiaires tel que
+      # CGI, article 290 bis, premier alinéa : « l'année précédente ».
+      (Date.accès_année de achat.date_de_paiement) = année_d_attestation - 1
+
+  définition totaux_attestés_par_vendeur égal à
+    soit vendeurs égal à
+      combine tout achat parmi achats_de_l_année_précédente dans retenus initialement []
+      avec
+        (si existe v parmi retenus tel que v = achat.vendeur
+         alors retenus sinon retenus ++ [achat.vendeur])
+    dans
+    transforme chaque identifiant parmi vendeurs en
+      AttestationsAchatsAgricolesTotal {
+        -- vendeur: identifiant
+        -- montant:
+          Argent.somme de (transforme chaque achat parmi
+            (liste de candidat parmi achats_de_l_année_précédente tel que candidat.vendeur = identifiant)
+            en achat.montant)
+      }
+
+  # CGI, article 290 bis, deuxième alinéa : bulletin d'achat ou bon de livraison pour tout paiement.
+  définition justificatifs_par_paiement égal à achats_aux_bénéficiaires
+
+#[test]
+déclaration champ d'application TestAttestationsAchatsAgricoles:
+  attestations_de_1995 champ d'application AttestationsAchatsAgricoles
+  non_redevable champ d'application AttestationsAchatsAgricoles
+  dernier_jour champ d'application AttestationsAchatsAgricoles
+  interne achats_d_essai contenu liste de AttestationsAchatsAgricolesAchat
+
+champ d'application TestAttestationsAchatsAgricoles:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; paiements aux vendeurs 1 et 2, bénéficiaires, et 3, non bénéficiaire, de 1993 à 1995.
+  définition achats_d_essai égal à [
+    AttestationsAchatsAgricolesAchat { -- vendeur: 1 -- date_de_paiement: |1993-12-31| -- montant: 100 € };
+    AttestationsAchatsAgricolesAchat { -- vendeur: 1 -- date_de_paiement: |1994-01-01| -- montant: 200 € };
+    AttestationsAchatsAgricolesAchat { -- vendeur: 1 -- date_de_paiement: |1994-12-31| -- montant: 300 € };
+    AttestationsAchatsAgricolesAchat { -- vendeur: 2 -- date_de_paiement: |1994-06-01| -- montant: 400 € };
+    AttestationsAchatsAgricolesAchat { -- vendeur: 1 -- date_de_paiement: |1995-01-01| -- montant: 800 € };
+    AttestationsAchatsAgricolesAchat { -- vendeur: 3 -- date_de_paiement: |1994-06-01| -- montant: 1 600 € }
+  ]
+  # LEGIARTI000006304458, date de début de la version : le cas s'applique dès le premier jour.
+  définition attestations_de_1995.date_d_application égal à |1993-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; achats payés en 1994 : 500 € pour le vendeur 1 et 400 € pour le vendeur 2 ; un bulletin pour chacun des cinq paiements aux bénéficiaires.
+  définition attestations_de_1995.redevable_tva égal à vrai
+  définition attestations_de_1995.appréciation_exploitant_bénéficiaire_du_forfait égal à [ AttestationsAchatsAgricolesStatut { -- vendeur: 1 -- bénéficiaire_du_forfait: vrai }; AttestationsAchatsAgricolesStatut { -- vendeur: 2 -- bénéficiaire_du_forfait: vrai }; AttestationsAchatsAgricolesStatut { -- vendeur: 3 -- bénéficiaire_du_forfait: faux } ]
+  définition attestations_de_1995.achats_payés égal à achats_d_essai
+  définition attestations_de_1995.année_d_attestation égal à 1995
+  assertion nombre de attestations_de_1995.totaux_attestés_par_vendeur = 2
+  assertion existe t parmi attestations_de_1995.totaux_attestés_par_vendeur tel que t.vendeur = 1 et t.montant = 500 €
+  assertion existe t parmi attestations_de_1995.totaux_attestés_par_vendeur tel que t.vendeur = 2 et t.montant = 400 €
+  assertion nombre de attestations_de_1995.justificatifs_par_paiement = 5
+  assertion (Argent.somme de (transforme chaque p parmi attestations_de_1995.justificatifs_par_paiement en p.montant)) = 1 800 €
+  # LEGIARTI000006304458, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_redevable.date_d_application égal à |1993-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acheteur non redevable.
+  définition non_redevable.redevable_tva égal à faux
+  définition non_redevable.appréciation_exploitant_bénéficiaire_du_forfait égal à [ AttestationsAchatsAgricolesStatut { -- vendeur: 1 -- bénéficiaire_du_forfait: vrai }; AttestationsAchatsAgricolesStatut { -- vendeur: 2 -- bénéficiaire_du_forfait: vrai }; AttestationsAchatsAgricolesStatut { -- vendeur: 3 -- bénéficiaire_du_forfait: faux } ]
+  définition non_redevable.achats_payés égal à achats_d_essai
+  définition non_redevable.année_d_attestation égal à 1995
+  assertion nombre de non_redevable.totaux_attestés_par_vendeur = 0
+  assertion nombre de non_redevable.justificatifs_par_paiement = 0
+  # LEGIARTI000006304458, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mêmes achats le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2222-02-21|
+  définition dernier_jour.redevable_tva égal à vrai
+  définition dernier_jour.appréciation_exploitant_bénéficiaire_du_forfait égal à [ AttestationsAchatsAgricolesStatut { -- vendeur: 1 -- bénéficiaire_du_forfait: vrai }; AttestationsAchatsAgricolesStatut { -- vendeur: 2 -- bénéficiaire_du_forfait: vrai }; AttestationsAchatsAgricolesStatut { -- vendeur: 3 -- bénéficiaire_du_forfait: faux } ]
+  définition dernier_jour.achats_payés égal à achats_d_essai
+  définition dernier_jour.année_d_attestation égal à 1995
+  assertion nombre de dernier_jour.totaux_attestés_par_vendeur = 2
+```

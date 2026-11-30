@@ -1,0 +1,83 @@
+#### Article 784 A|LEGIARTI000006305429
+
+Dans les cas définis aux 1° et 3° de l'article 750 ter, le montant des droits de mutation à titre gratuit acquitté, le cas échéant, hors de France est imputable sur l'impôt exigible en France. Cette imputation est limitée à l'impôt acquitté sur les biens meubles et immeubles situés hors de France.
+
+Interface `ImputationDroitsÉtrangers784A@v1`. Version applicable à compter du 1999-03-31, sans date de fin connue.
+
+L’appelant apprécie si le cas relève du 1° ou du 3° de l’article 750 ter, fournit l’impôt exigible en France et les droits de mutation à titre gratuit acquittés hors de France, convertis, en indiquant ceux qui portent sur des biens situés hors de France. La sortie donne le montant imputable, dans la limite de l’impôt français ; elle est absente hors de ces cas. La ventilation, la conversion et un excédent ne sont pas traduits.
+
+```catala
+déclaration structure ImputationDroitsÉtrangers784AImposition:
+  donnée identifiant contenu entier
+  donnée montant_acquitté contenu argent
+  donnée appréciation_imputable_aux_biens_situés_hors_de_france contenu booléen
+
+déclaration champ d'application ImputationDroitsÉtrangers784A:
+  entrée date_d_application contenu date
+  entrée appréciation_cas_750_ter_1_ou_3 contenu booléen
+  entrée impôt_exigible_en_france contenu argent
+  entrée impositions_étrangères_acquittées contenu liste de ImputationDroitsÉtrangers784AImposition
+  résultat crédit_étranger_imputable_sur_impôt_exigible contenu optionnel de argent
+
+champ d'application ImputationDroitsÉtrangers784A:
+  # LEGIARTI000006305429, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+  # Cohérence des entrées, CGI, article 784 A : identifiants uniques.
+  assertion pour tout a parmi impositions_étrangères_acquittées on a
+    (nombre de (liste de b parmi impositions_étrangères_acquittées tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 784 A : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 784 A : montants non négatifs.
+  assertion impôt_exigible_en_france >= 0 €
+    et (pour tout i parmi impositions_étrangères_acquittées on a i.montant_acquitté >= 0 €)
+
+  # CGI, article 784 A : droits acquittés hors de France sur les biens situés hors de France, imputables sur
+  # l'impôt exigible en France.
+  définition crédit_étranger_imputable_sur_impôt_exigible égal à
+    si non appréciation_cas_750_ter_1_ou_3 alors Absent
+    sinon Présent contenu
+      (Argent.min de impôt_exigible_en_france,
+        Argent.somme de (transforme chaque retenue parmi
+          (liste de i parmi impositions_étrangères_acquittées tel que
+            i.appréciation_imputable_aux_biens_situés_hors_de_france)
+          en retenue.montant_acquitté))
+
+#[test]
+déclaration champ d'application TestImputationDroitsÉtrangers784A:
+  imputation champ d'application ImputationDroitsÉtrangers784A
+  plafond champ d'application ImputationDroitsÉtrangers784A
+  rien_acquitté champ d'application ImputationDroitsÉtrangers784A
+  autre_cas champ d'application ImputationDroitsÉtrangers784A
+
+champ d'application TestImputationDroitsÉtrangers784A:
+  # LEGIARTI000006305429, date de début de la version : le cas s'applique dès le premier jour.
+  définition imputation.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3 000 € + 1 000 € sur biens hors de France.
+  définition imputation.appréciation_cas_750_ter_1_ou_3 égal à vrai
+  définition imputation.impôt_exigible_en_france égal à 10 000 €
+  définition imputation.impositions_étrangères_acquittées égal à [ImputationDroitsÉtrangers784AImposition { -- identifiant: 1 -- montant_acquitté: 3 000 € -- appréciation_imputable_aux_biens_situés_hors_de_france: vrai }; ImputationDroitsÉtrangers784AImposition { -- identifiant: 2 -- montant_acquitté: 1 000 € -- appréciation_imputable_aux_biens_situés_hors_de_france: vrai }; ImputationDroitsÉtrangers784AImposition { -- identifiant: 3 -- montant_acquitté: 5 000 € -- appréciation_imputable_aux_biens_situés_hors_de_france: faux }]
+  assertion imputation.crédit_étranger_imputable_sur_impôt_exigible = Présent contenu 4 000 €
+  # LEGIARTI000006305429, date de début de la version : le cas s'applique dès le premier jour.
+  définition plafond.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droits étrangers supérieurs à l'impôt français.
+  définition plafond.appréciation_cas_750_ter_1_ou_3 égal à vrai
+  définition plafond.impôt_exigible_en_france égal à 2 500 €
+  définition plafond.impositions_étrangères_acquittées égal à [ImputationDroitsÉtrangers784AImposition { -- identifiant: 1 -- montant_acquitté: 3 000 € -- appréciation_imputable_aux_biens_situés_hors_de_france: vrai }; ImputationDroitsÉtrangers784AImposition { -- identifiant: 2 -- montant_acquitté: 1 000 € -- appréciation_imputable_aux_biens_situés_hors_de_france: vrai }; ImputationDroitsÉtrangers784AImposition { -- identifiant: 3 -- montant_acquitté: 5 000 € -- appréciation_imputable_aux_biens_situés_hors_de_france: faux }]
+  assertion plafond.crédit_étranger_imputable_sur_impôt_exigible = Présent contenu 2 500 €
+  # LEGIARTI000006305429, date de début de la version : le cas s'applique dès le premier jour.
+  définition rien_acquitté.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune imposition étrangère.
+  définition rien_acquitté.appréciation_cas_750_ter_1_ou_3 égal à vrai
+  définition rien_acquitté.impôt_exigible_en_france égal à 10 000 €
+  définition rien_acquitté.impositions_étrangères_acquittées égal à []
+  assertion rien_acquitté.crédit_étranger_imputable_sur_impôt_exigible = Présent contenu 0 €
+  # LEGIARTI000006305429, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_cas.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas hors des 1° et 3°.
+  définition autre_cas.appréciation_cas_750_ter_1_ou_3 égal à faux
+  définition autre_cas.impôt_exigible_en_france égal à 10 000 €
+  définition autre_cas.impositions_étrangères_acquittées égal à [ImputationDroitsÉtrangers784AImposition { -- identifiant: 1 -- montant_acquitté: 3 000 € -- appréciation_imputable_aux_biens_situés_hors_de_france: vrai }; ImputationDroitsÉtrangers784AImposition { -- identifiant: 2 -- montant_acquitté: 1 000 € -- appréciation_imputable_aux_biens_situés_hors_de_france: vrai }; ImputationDroitsÉtrangers784AImposition { -- identifiant: 3 -- montant_acquitté: 5 000 € -- appréciation_imputable_aux_biens_situés_hors_de_france: faux }]
+  assertion (selon autre_cas.crédit_étranger_imputable_sur_impôt_exigible sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

@@ -1,0 +1,64 @@
+#### Article 891|LEGIARTI000006305596
+
+Le ministre de l'économie et des finances est autorisé à consentir aux contribuables une remise de 0,50 % sur le montant des droits perçus par l'apposition d'empreintes au moyen de machines (1).
+
+Interface `RemiseFacultativeTimbreMachine891@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant fournit le montant des droits perçus par empreintes de machines et indique si le ministre consent la remise. La sortie donne son montant ; elle est absente sinon. La décision et l’arrondi fiscal ne sont pas traduits, non plus que la note (1).
+
+```catala
+déclaration champ d'application RemiseFacultativeTimbreMachine891:
+  entrée date_d_application contenu date
+  entrée montant_des_droits_perçus_par_empreinte_machine contenu argent
+  entrée appréciation_remise_consentie_par_ministre contenu booléen
+  résultat montant_de_la_remise_selon_891 contenu optionnel de argent
+
+champ d'application RemiseFacultativeTimbreMachine891:
+  # LEGIARTI000006305596, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 891 : un montant de droits n'est pas négatif.
+  assertion montant_des_droits_perçus_par_empreinte_machine >= 0 €
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime.
+  # CGI, article 891 : remise de 0,50 % lorsqu'elle est consentie.
+  définition montant_de_la_remise_selon_891 égal à
+    si appréciation_remise_consentie_par_ministre
+    # CGI, article 891 : taux de 0,50 %.
+    alors Présent contenu (montant_des_droits_perçus_par_empreinte_machine * 0,50 %)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestRemiseFacultativeTimbreMachine891:
+  consentie champ d'application RemiseFacultativeTimbreMachine891
+  centimes champ d'application RemiseFacultativeTimbreMachine891
+  aucun_droit champ d'application RemiseFacultativeTimbreMachine891
+  non_consentie champ d'application RemiseFacultativeTimbreMachine891
+
+champ d'application TestRemiseFacultativeTimbreMachine891:
+  # LEGIARTI000006305596, date de début de la version : le cas s'applique dès le premier jour.
+  définition consentie.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,50 % de 10 000 € = 50 €.
+  définition consentie.montant_des_droits_perçus_par_empreinte_machine égal à 10 000 €
+  définition consentie.appréciation_remise_consentie_par_ministre égal à vrai
+  assertion consentie.montant_de_la_remise_selon_891 = Présent contenu 50 €
+  # LEGIARTI000006305596, date de début de la version : le cas s'applique dès le premier jour.
+  définition centimes.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,50 % de 101 € = 0,505 €, arrondi à 0,51 €.
+  définition centimes.montant_des_droits_perçus_par_empreinte_machine égal à 101 €
+  définition centimes.appréciation_remise_consentie_par_ministre égal à vrai
+  assertion centimes.montant_de_la_remise_selon_891 = Présent contenu 0,51 €
+  # LEGIARTI000006305596, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucun_droit.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun droit perçu.
+  définition aucun_droit.montant_des_droits_perçus_par_empreinte_machine égal à 0 €
+  définition aucun_droit.appréciation_remise_consentie_par_ministre égal à vrai
+  assertion aucun_droit.montant_de_la_remise_selon_891 = Présent contenu 0 €
+  # LEGIARTI000006305596, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_consentie.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise non consentie.
+  définition non_consentie.montant_des_droits_perçus_par_empreinte_machine égal à 10 000 €
+  définition non_consentie.appréciation_remise_consentie_par_ministre égal à faux
+  assertion (selon non_consentie.montant_de_la_remise_selon_891 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

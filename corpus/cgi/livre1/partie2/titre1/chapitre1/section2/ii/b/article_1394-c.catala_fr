@@ -1,0 +1,258 @@
+#### Article 1394 C|LEGIARTI000006306046
+
+Les conseils municipaux et les organes délibérants des établissements publics de coopération intercommunale à fiscalité propre peuvent, par une délibération prise dans les conditions prévues au I de l'article 1639 A bis, exonérer de taxe foncière sur les propriétés non bâties les terrains, agricoles ou non, plantés en oliviers (1). Pour bénéficier de cette exonération, le propriétaire doit faire, avant le 1er janvier de la première année au titre de laquelle l'exonération est applicable, une déclaration au service des impôts assortie des justifications nécessaires en indiquant notamment la liste des parcelles concernées.
+
+Interface `ExonérationLocaleOliviers1394C@v1`. Version applicable à compter du 2005-01-01, sans date de fin connue.
+
+L’appelant fournit les parcelles avec leur qualification et les identifiants de leur commune et de leur établissement à fiscalité propre, les collectivités avec la conformité de leur délibération, la première année d’application par couple parcelle et collectivité, et la déclaration du propriétaire. Les sorties donnent les parts exonérées et la date avant laquelle la déclaration devait être faite pour chaque couple. La qualification du terrain, la note (1) et le classement cadastral ne sont pas traduits.
+
+```catala
+déclaration énumération ExonérationLocaleOliviers1394CNature:
+  -- Commune
+  -- ÉtablissementÀFiscalitéPropre
+
+déclaration structure ExonérationLocaleOliviers1394CParcelle:
+  donnée identifiant contenu entier
+  donnée appréciation_terrain_planté_en_oliviers contenu booléen
+  donnée propriété_non_bâtie contenu booléen
+  donnée commune contenu entier
+  donnée epci_à_fiscalité_propre contenu optionnel de entier
+
+déclaration structure ExonérationLocaleOliviers1394CCollectivité:
+  donnée identifiant contenu entier
+  donnée nature contenu ExonérationLocaleOliviers1394CNature
+  donnée appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i contenu booléen
+
+déclaration structure ExonérationLocaleOliviers1394CPremièreAnnée:
+  donnée parcelle contenu entier
+  donnée collectivité contenu entier
+  donnée année contenu entier
+
+déclaration structure ExonérationLocaleOliviers1394CDéclaration:
+  donnée date_de_déclaration contenu date
+  donnée parcelles_listées contenu liste de entier
+  donnée appréciation_justifications_nécessaires_données contenu booléen
+
+déclaration structure ExonérationLocaleOliviers1394CPart:
+  donnée parcelle contenu entier
+  donnée collectivité contenu entier
+
+déclaration structure ExonérationLocaleOliviers1394CLimite:
+  donnée parcelle contenu entier
+  donnée collectivité contenu entier
+  donnée date_limite contenu date
+
+déclaration champ d'application ExonérationLocaleOliviers1394C:
+  entrée date_d_application contenu date
+  entrée parcelles contenu liste de ExonérationLocaleOliviers1394CParcelle
+  entrée collectivités contenu liste de ExonérationLocaleOliviers1394CCollectivité
+  entrée première_année_d_application contenu liste de ExonérationLocaleOliviers1394CPremièreAnnée
+  entrée déclaration_du_propriétaire_au_service contenu optionnel de ExonérationLocaleOliviers1394CDéclaration
+  interne rattachement contenu booléen
+    dépend de couple contenu ExonérationLocaleOliviers1394CPremièreAnnée
+  interne délibération_conforme contenu booléen
+    dépend de couple contenu ExonérationLocaleOliviers1394CPremièreAnnée
+  interne couples_applicables contenu liste de ExonérationLocaleOliviers1394CPremièreAnnée
+  résultat parts_exonérées_selon_1394_c contenu liste de ExonérationLocaleOliviers1394CPart
+  résultat date_limite_exclusive_de_déclaration contenu liste de ExonérationLocaleOliviers1394CLimite
+
+champ d'application ExonérationLocaleOliviers1394C:
+  # LEGIARTI000006306046, début de validité de la version.
+  assertion date_d_application >= |2005-01-01|
+  # Cohérence des entrées, CGI, article 1394 C : identifiants uniques.
+  assertion pour tout a parmi parcelles on a
+    (nombre de (liste de b parmi parcelles tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 1394 C : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 1394 C : identifiants uniques.
+  assertion pour tout a parmi collectivités on a
+    (nombre de (liste de b parmi collectivités tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 1394 C : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 1394 C : chaque couple, donné une fois, désigne une parcelle et la commune
+  # ou l'établissement dont elle dépend.
+  assertion pour tout a parmi première_année_d_application on a
+    (rattachement de a)
+    et (nombre de (liste de b parmi première_année_d_application
+          tel que b.parcelle = a.parcelle et b.collectivité = a.collectivité))
+      # Cohérence des entrées, CGI, article 1394 C : sans doublon.
+      = 1
+
+  définition rattachement de couple égal à
+    existe parcelle parmi parcelles tel que
+      parcelle.identifiant = couple.parcelle
+      et (existe collectivité parmi collectivités tel que
+        collectivité.identifiant = couple.collectivité
+        et (selon collectivité.nature sous forme
+            -- Commune : parcelle.commune = couple.collectivité
+            -- ÉtablissementÀFiscalitéPropre :
+              (selon parcelle.epci_à_fiscalité_propre sous forme
+               -- Présent contenu établissement : établissement = couple.collectivité
+               -- Absent : faux)))
+
+  # CGI, article 1394 C, premier alinéa : délibération d'exonération prise dans les conditions du I de l'article
+  # 1639 A bis.
+  définition délibération_conforme de couple égal à
+    existe collectivité parmi collectivités tel que
+      collectivité.identifiant = couple.collectivité
+      et collectivité.appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i
+
+  définition couples_applicables égal à
+    liste de couple parmi première_année_d_application tel que délibération_conforme de couple
+
+  # CGI, article 1394 C, second alinéa : déclaration avant le 1er janvier de la première année d'application.
+  définition date_limite_exclusive_de_déclaration égal à
+    transforme chaque couple parmi couples_applicables en
+      ExonérationLocaleOliviers1394CLimite {
+        -- parcelle: couple.parcelle
+        -- collectivité: couple.collectivité
+        # CGI, article 1394 C : 1er janvier de la première année.
+        -- date_limite: (Date.depuis_année_mois_jour de couple.année, 1, 1)
+      }
+
+  # CGI, article 1394 C : terrains non bâtis plantés en oliviers, exonérés pour la part de chaque collectivité qui a
+  # délibéré, sur déclaration préalable.
+  définition parts_exonérées_selon_1394_c égal à
+    selon déclaration_du_propriétaire_au_service sous forme
+    -- Absent : []
+    -- Présent contenu pièce_déclarée :
+      transforme chaque retenu parmi
+        (liste de couple parmi couples_applicables tel que
+          pièce_déclarée.appréciation_justifications_nécessaires_données
+          # CGI, article 1394 C : avant le 1er janvier.
+          et pièce_déclarée.date_de_déclaration < (Date.depuis_année_mois_jour de couple.année, 1, 1)
+          et (existe numéro parmi pièce_déclarée.parcelles_listées tel que numéro = couple.parcelle)
+          et (existe parcelle parmi parcelles tel que
+                parcelle.identifiant = couple.parcelle
+                et parcelle.appréciation_terrain_planté_en_oliviers
+                et parcelle.propriété_non_bâtie))
+      en ExonérationLocaleOliviers1394CPart { -- parcelle: retenu.parcelle -- collectivité: retenu.collectivité }
+
+#[test]
+déclaration champ d'application TestExonérationLocaleOliviers1394C:
+  deux_parts champ d'application ExonérationLocaleOliviers1394C
+  commune_seule champ d'application ExonérationLocaleOliviers1394C
+  délibération_non_conforme champ d'application ExonérationLocaleOliviers1394C
+  premier_janvier champ d'application ExonérationLocaleOliviers1394C
+  années_différentes champ d'application ExonérationLocaleOliviers1394C
+  non_listée champ d'application ExonérationLocaleOliviers1394C
+  sans_justifications champ d'application ExonérationLocaleOliviers1394C
+  sans_déclaration champ d'application ExonérationLocaleOliviers1394C
+  sans_oliviers champ d'application ExonérationLocaleOliviers1394C
+  bâtie champ d'application ExonérationLocaleOliviers1394C
+
+champ d'application TestExonérationLocaleOliviers1394C:
+  # LEGIARTI000006306046, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_parts.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; commune et établissement ont délibéré, déclaration la veille.
+  définition deux_parts.parcelles égal à [ExonérationLocaleOliviers1394CParcelle { -- identifiant: 1 -- appréciation_terrain_planté_en_oliviers: vrai -- propriété_non_bâtie: vrai -- commune: 10 -- epci_à_fiscalité_propre: Présent contenu 20 }]
+  définition deux_parts.collectivités égal à [ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 10 -- nature: Commune -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }; ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 20 -- nature: ÉtablissementÀFiscalitéPropre -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }]
+  définition deux_parts.première_année_d_application égal à [ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 10 -- année: 2006 }; ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 20 -- année: 2006 }]
+  définition deux_parts.déclaration_du_propriétaire_au_service égal à Présent contenu ExonérationLocaleOliviers1394CDéclaration { -- date_de_déclaration: |2005-12-31| -- parcelles_listées: [1] -- appréciation_justifications_nécessaires_données: vrai }
+  assertion nombre de deux_parts.parts_exonérées_selon_1394_c = 2
+  assertion existe x parmi deux_parts.parts_exonérées_selon_1394_c tel que x.parcelle = 1 et x.collectivité = 10
+  assertion existe x parmi deux_parts.parts_exonérées_selon_1394_c tel que x.parcelle = 1 et x.collectivité = 20
+  assertion nombre de deux_parts.date_limite_exclusive_de_déclaration = 2
+  assertion existe x parmi deux_parts.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 10 et x.date_limite = |2006-01-01|
+  assertion existe x parmi deux_parts.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 20 et x.date_limite = |2006-01-01|
+  # LEGIARTI000006306046, date de début de la version : le cas s'applique dès le premier jour.
+  définition commune_seule.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la commune a délibéré.
+  définition commune_seule.parcelles égal à [ExonérationLocaleOliviers1394CParcelle { -- identifiant: 1 -- appréciation_terrain_planté_en_oliviers: vrai -- propriété_non_bâtie: vrai -- commune: 10 -- epci_à_fiscalité_propre: Absent }]
+  définition commune_seule.collectivités égal à [ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 10 -- nature: Commune -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }; ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 20 -- nature: ÉtablissementÀFiscalitéPropre -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }]
+  définition commune_seule.première_année_d_application égal à [ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 10 -- année: 2006 }]
+  définition commune_seule.déclaration_du_propriétaire_au_service égal à Présent contenu ExonérationLocaleOliviers1394CDéclaration { -- date_de_déclaration: |2005-12-31| -- parcelles_listées: [1] -- appréciation_justifications_nécessaires_données: vrai }
+  assertion nombre de commune_seule.parts_exonérées_selon_1394_c = 1
+  assertion existe x parmi commune_seule.parts_exonérées_selon_1394_c tel que x.parcelle = 1 et x.collectivité = 10
+  assertion nombre de commune_seule.date_limite_exclusive_de_déclaration = 1
+  assertion existe x parmi commune_seule.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 10 et x.date_limite = |2006-01-01|
+  # LEGIARTI000006306046, date de début de la version : le cas s'applique dès le premier jour.
+  définition délibération_non_conforme.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délibération de l'établissement non conforme.
+  définition délibération_non_conforme.parcelles égal à [ExonérationLocaleOliviers1394CParcelle { -- identifiant: 1 -- appréciation_terrain_planté_en_oliviers: vrai -- propriété_non_bâtie: vrai -- commune: 10 -- epci_à_fiscalité_propre: Présent contenu 20 }]
+  définition délibération_non_conforme.collectivités égal à [ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 10 -- nature: Commune -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }; ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 20 -- nature: ÉtablissementÀFiscalitéPropre -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: faux }]
+  définition délibération_non_conforme.première_année_d_application égal à [ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 10 -- année: 2006 }; ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 20 -- année: 2006 }]
+  définition délibération_non_conforme.déclaration_du_propriétaire_au_service égal à Présent contenu ExonérationLocaleOliviers1394CDéclaration { -- date_de_déclaration: |2005-12-31| -- parcelles_listées: [1] -- appréciation_justifications_nécessaires_données: vrai }
+  assertion nombre de délibération_non_conforme.parts_exonérées_selon_1394_c = 1
+  assertion existe x parmi délibération_non_conforme.parts_exonérées_selon_1394_c tel que x.parcelle = 1 et x.collectivité = 10
+  assertion nombre de délibération_non_conforme.date_limite_exclusive_de_déclaration = 1
+  assertion existe x parmi délibération_non_conforme.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 10 et x.date_limite = |2006-01-01|
+  # LEGIARTI000006306046, date de début de la version : le cas s'applique dès le premier jour.
+  définition premier_janvier.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; déclaration le 1er janvier de la première année.
+  définition premier_janvier.parcelles égal à [ExonérationLocaleOliviers1394CParcelle { -- identifiant: 1 -- appréciation_terrain_planté_en_oliviers: vrai -- propriété_non_bâtie: vrai -- commune: 10 -- epci_à_fiscalité_propre: Présent contenu 20 }]
+  définition premier_janvier.collectivités égal à [ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 10 -- nature: Commune -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }; ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 20 -- nature: ÉtablissementÀFiscalitéPropre -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }]
+  définition premier_janvier.première_année_d_application égal à [ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 10 -- année: 2006 }; ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 20 -- année: 2006 }]
+  définition premier_janvier.déclaration_du_propriétaire_au_service égal à Présent contenu ExonérationLocaleOliviers1394CDéclaration { -- date_de_déclaration: |2006-01-01| -- parcelles_listées: [1] -- appréciation_justifications_nécessaires_données: vrai }
+  assertion nombre de premier_janvier.parts_exonérées_selon_1394_c = 0
+  assertion nombre de premier_janvier.date_limite_exclusive_de_déclaration = 2
+  assertion existe x parmi premier_janvier.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 10 et x.date_limite = |2006-01-01|
+  assertion existe x parmi premier_janvier.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 20 et x.date_limite = |2006-01-01|
+  # LEGIARTI000006306046, date de début de la version : le cas s'applique dès le premier jour.
+  définition années_différentes.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; déclaration recevable pour la seule part dont la première année est 2007.
+  définition années_différentes.parcelles égal à [ExonérationLocaleOliviers1394CParcelle { -- identifiant: 1 -- appréciation_terrain_planté_en_oliviers: vrai -- propriété_non_bâtie: vrai -- commune: 10 -- epci_à_fiscalité_propre: Présent contenu 20 }]
+  définition années_différentes.collectivités égal à [ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 10 -- nature: Commune -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }; ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 20 -- nature: ÉtablissementÀFiscalitéPropre -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }]
+  définition années_différentes.première_année_d_application égal à [ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 10 -- année: 2006 }; ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 20 -- année: 2007 }]
+  définition années_différentes.déclaration_du_propriétaire_au_service égal à Présent contenu ExonérationLocaleOliviers1394CDéclaration { -- date_de_déclaration: |2006-06-01| -- parcelles_listées: [1] -- appréciation_justifications_nécessaires_données: vrai }
+  assertion nombre de années_différentes.parts_exonérées_selon_1394_c = 1
+  assertion existe x parmi années_différentes.parts_exonérées_selon_1394_c tel que x.parcelle = 1 et x.collectivité = 20
+  assertion nombre de années_différentes.date_limite_exclusive_de_déclaration = 2
+  assertion existe x parmi années_différentes.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 10 et x.date_limite = |2006-01-01|
+  assertion existe x parmi années_différentes.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 20 et x.date_limite = |2007-01-01|
+  # LEGIARTI000006306046, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_listée.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; parcelle absente de la déclaration.
+  définition non_listée.parcelles égal à [ExonérationLocaleOliviers1394CParcelle { -- identifiant: 1 -- appréciation_terrain_planté_en_oliviers: vrai -- propriété_non_bâtie: vrai -- commune: 10 -- epci_à_fiscalité_propre: Présent contenu 20 }]
+  définition non_listée.collectivités égal à [ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 10 -- nature: Commune -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }; ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 20 -- nature: ÉtablissementÀFiscalitéPropre -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }]
+  définition non_listée.première_année_d_application égal à [ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 10 -- année: 2006 }; ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 20 -- année: 2006 }]
+  définition non_listée.déclaration_du_propriétaire_au_service égal à Présent contenu ExonérationLocaleOliviers1394CDéclaration { -- date_de_déclaration: |2005-12-31| -- parcelles_listées: [2] -- appréciation_justifications_nécessaires_données: vrai }
+  assertion nombre de non_listée.parts_exonérées_selon_1394_c = 0
+  assertion nombre de non_listée.date_limite_exclusive_de_déclaration = 2
+  assertion existe x parmi non_listée.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 10 et x.date_limite = |2006-01-01|
+  assertion existe x parmi non_listée.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 20 et x.date_limite = |2006-01-01|
+  # LEGIARTI000006306046, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_justifications.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; justifications manquantes.
+  définition sans_justifications.parcelles égal à [ExonérationLocaleOliviers1394CParcelle { -- identifiant: 1 -- appréciation_terrain_planté_en_oliviers: vrai -- propriété_non_bâtie: vrai -- commune: 10 -- epci_à_fiscalité_propre: Présent contenu 20 }]
+  définition sans_justifications.collectivités égal à [ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 10 -- nature: Commune -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }; ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 20 -- nature: ÉtablissementÀFiscalitéPropre -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }]
+  définition sans_justifications.première_année_d_application égal à [ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 10 -- année: 2006 }; ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 20 -- année: 2006 }]
+  définition sans_justifications.déclaration_du_propriétaire_au_service égal à Présent contenu ExonérationLocaleOliviers1394CDéclaration { -- date_de_déclaration: |2005-12-31| -- parcelles_listées: [1] -- appréciation_justifications_nécessaires_données: faux }
+  assertion nombre de sans_justifications.parts_exonérées_selon_1394_c = 0
+  assertion nombre de sans_justifications.date_limite_exclusive_de_déclaration = 2
+  assertion existe x parmi sans_justifications.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 10 et x.date_limite = |2006-01-01|
+  assertion existe x parmi sans_justifications.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 20 et x.date_limite = |2006-01-01|
+  # LEGIARTI000006306046, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_déclaration.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune déclaration.
+  définition sans_déclaration.parcelles égal à [ExonérationLocaleOliviers1394CParcelle { -- identifiant: 1 -- appréciation_terrain_planté_en_oliviers: vrai -- propriété_non_bâtie: vrai -- commune: 10 -- epci_à_fiscalité_propre: Présent contenu 20 }]
+  définition sans_déclaration.collectivités égal à [ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 10 -- nature: Commune -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }; ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 20 -- nature: ÉtablissementÀFiscalitéPropre -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }]
+  définition sans_déclaration.première_année_d_application égal à [ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 10 -- année: 2006 }; ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 20 -- année: 2006 }]
+  définition sans_déclaration.déclaration_du_propriétaire_au_service égal à Absent
+  assertion nombre de sans_déclaration.parts_exonérées_selon_1394_c = 0
+  assertion nombre de sans_déclaration.date_limite_exclusive_de_déclaration = 2
+  assertion existe x parmi sans_déclaration.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 10 et x.date_limite = |2006-01-01|
+  assertion existe x parmi sans_déclaration.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 20 et x.date_limite = |2006-01-01|
+  # LEGIARTI000006306046, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_oliviers.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain non planté en oliviers.
+  définition sans_oliviers.parcelles égal à [ExonérationLocaleOliviers1394CParcelle { -- identifiant: 1 -- appréciation_terrain_planté_en_oliviers: faux -- propriété_non_bâtie: vrai -- commune: 10 -- epci_à_fiscalité_propre: Présent contenu 20 }]
+  définition sans_oliviers.collectivités égal à [ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 10 -- nature: Commune -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }; ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 20 -- nature: ÉtablissementÀFiscalitéPropre -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }]
+  définition sans_oliviers.première_année_d_application égal à [ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 10 -- année: 2006 }; ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 20 -- année: 2006 }]
+  définition sans_oliviers.déclaration_du_propriétaire_au_service égal à Présent contenu ExonérationLocaleOliviers1394CDéclaration { -- date_de_déclaration: |2005-12-31| -- parcelles_listées: [1] -- appréciation_justifications_nécessaires_données: vrai }
+  assertion nombre de sans_oliviers.parts_exonérées_selon_1394_c = 0
+  assertion nombre de sans_oliviers.date_limite_exclusive_de_déclaration = 2
+  assertion existe x parmi sans_oliviers.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 10 et x.date_limite = |2006-01-01|
+  assertion existe x parmi sans_oliviers.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 20 et x.date_limite = |2006-01-01|
+  # LEGIARTI000006306046, date de début de la version : le cas s'applique dès le premier jour.
+  définition bâtie.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; propriété bâtie.
+  définition bâtie.parcelles égal à [ExonérationLocaleOliviers1394CParcelle { -- identifiant: 1 -- appréciation_terrain_planté_en_oliviers: vrai -- propriété_non_bâtie: faux -- commune: 10 -- epci_à_fiscalité_propre: Présent contenu 20 }]
+  définition bâtie.collectivités égal à [ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 10 -- nature: Commune -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }; ExonérationLocaleOliviers1394CCollectivité { -- identifiant: 20 -- nature: ÉtablissementÀFiscalitéPropre -- appréciation_délibération_d_exonération_conforme_au_1639_a_bis_i: vrai }]
+  définition bâtie.première_année_d_application égal à [ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 10 -- année: 2006 }; ExonérationLocaleOliviers1394CPremièreAnnée { -- parcelle: 1 -- collectivité: 20 -- année: 2006 }]
+  définition bâtie.déclaration_du_propriétaire_au_service égal à Présent contenu ExonérationLocaleOliviers1394CDéclaration { -- date_de_déclaration: |2005-12-31| -- parcelles_listées: [1] -- appréciation_justifications_nécessaires_données: vrai }
+  assertion nombre de bâtie.parts_exonérées_selon_1394_c = 0
+  assertion nombre de bâtie.date_limite_exclusive_de_déclaration = 2
+  assertion existe x parmi bâtie.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 10 et x.date_limite = |2006-01-01|
+  assertion existe x parmi bâtie.date_limite_exclusive_de_déclaration tel que x.parcelle = 1 et x.collectivité = 20 et x.date_limite = |2006-01-01|
+```

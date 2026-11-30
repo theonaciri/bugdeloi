@@ -1,0 +1,107 @@
+#### Article 297 F|LEGIARTI000006304520
+
+Les assujettis qui effectuent des opérations portant sur des biens d'occasion, des oeuvres d'art, des objets de collection ou d'antiquité doivent comptabiliser distinctement par mode d'imposition leurs opérations portant sur ces biens.
+
+Interface `ComptabilitéParRégimeBiensRevendus@v1`. Version applicable du 1995-10-27 au 2222-02-22 exclu.
+
+L’appelant indique si la personne est assujettie et fournit ses opérations, avec la catégorie du bien, le mode d’imposition (un entier choisi par l’appelant) et un identifiant. La sortie regroupe par mode d’imposition les opérations sur les biens cités, à comptabiliser distinctement. Le choix du mode et les écritures ne sont pas traduits.
+
+```catala
+déclaration énumération ComptabilitéParRégimeBiensRevendusCatégorie:
+  -- BienDOccasionRevendu
+  -- ŒuvreDArtRevendue
+  -- ObjetDeCollectionRevendu
+  -- AntiquitéRevendue
+  -- AutreBienRevendu
+
+déclaration structure ComptabilitéParRégimeBiensRevendusOpération:
+  donnée catégorie_du_bien contenu ComptabilitéParRégimeBiensRevendusCatégorie
+  donnée mode_d_imposition contenu entier
+  donnée identifiant contenu entier
+
+déclaration structure ComptabilitéParRégimeBiensRevendusGroupe:
+  donnée mode_d_imposition contenu entier
+  donnée lignes contenu liste de ComptabilitéParRégimeBiensRevendusOpération
+
+déclaration champ d'application ComptabilitéParRégimeBiensRevendus:
+  entrée date_d_application contenu date
+  entrée assujetti contenu booléen
+  entrée opérations contenu liste de ComptabilitéParRégimeBiensRevendusOpération
+  interne opérations_visées contenu liste de ComptabilitéParRégimeBiensRevendusOpération
+  résultat opérations_à_comptabiliser_distinctement_par_mode contenu liste de ComptabilitéParRégimeBiensRevendusGroupe
+
+champ d'application ComptabilitéParRégimeBiensRevendus:
+  # LEGIARTI000006304520, début de validité de la version.
+  assertion date_d_application >= |1995-10-27|
+  # LEGIARTI000006304520, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2222-02-22|
+  # CGI, article 297 F : opérations des assujettis sur les biens d'occasion, œuvres d'art, objets de
+  # collection ou d'antiquité.
+  définition opérations_visées égal à
+    si non assujetti alors []
+    sinon
+      liste de opération parmi opérations tel que
+        (selon opération.catégorie_du_bien sous forme
+         -- BienDOccasionRevendu : vrai
+         -- ŒuvreDArtRevendue : vrai
+         -- ObjetDeCollectionRevendu : vrai
+         -- AntiquitéRevendue : vrai
+         -- AutreBienRevendu : faux)
+
+  # CGI, article 297 F : comptabilisation distincte par mode d'imposition.
+  définition opérations_à_comptabiliser_distinctement_par_mode égal à
+    soit modes égal à
+      combine tout opération parmi opérations_visées dans retenus initialement []
+      avec
+        (si existe m parmi retenus tel que m = opération.mode_d_imposition
+         alors retenus sinon retenus ++ [opération.mode_d_imposition])
+    dans
+    transforme chaque mode parmi modes en
+      ComptabilitéParRégimeBiensRevendusGroupe {
+        -- mode_d_imposition: mode
+        -- lignes: liste de opération parmi opérations_visées tel que opération.mode_d_imposition = mode
+      }
+
+#[test]
+déclaration champ d'application TestComptabilitéParRégimeBiensRevendus:
+  revendeur champ d'application ComptabilitéParRégimeBiensRevendus
+  non_assujetti champ d'application ComptabilitéParRégimeBiensRevendus
+  dernier_jour champ d'application ComptabilitéParRégimeBiensRevendus
+  interne opérations_d_essai contenu liste de ComptabilitéParRégimeBiensRevendusOpération
+
+champ d'application TestComptabilitéParRégimeBiensRevendus:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une opération par catégorie, en deux modes d'imposition pour les biens cités.
+  définition opérations_d_essai égal à [
+    ComptabilitéParRégimeBiensRevendusOpération { -- catégorie_du_bien: BienDOccasionRevendu -- mode_d_imposition: 1 -- identifiant: 10 };
+    ComptabilitéParRégimeBiensRevendusOpération { -- catégorie_du_bien: ŒuvreDArtRevendue -- mode_d_imposition: 2 -- identifiant: 11 };
+    ComptabilitéParRégimeBiensRevendusOpération { -- catégorie_du_bien: ObjetDeCollectionRevendu -- mode_d_imposition: 1 -- identifiant: 12 };
+    ComptabilitéParRégimeBiensRevendusOpération { -- catégorie_du_bien: AntiquitéRevendue -- mode_d_imposition: 2 -- identifiant: 13 };
+    ComptabilitéParRégimeBiensRevendusOpération { -- catégorie_du_bien: AutreBienRevendu -- mode_d_imposition: 3 -- identifiant: 14 }
+  ]
+  # LEGIARTI000006304520, date de début de la version : le cas s'applique dès le premier jour.
+  définition revendeur.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux modes pour les quatre catégories ; l'opération sur un autre bien, au mode 3, n'est pas groupée.
+  définition revendeur.assujetti égal à vrai
+  définition revendeur.opérations égal à opérations_d_essai
+  assertion nombre de revendeur.opérations_à_comptabiliser_distinctement_par_mode = 2
+  assertion existe g parmi revendeur.opérations_à_comptabiliser_distinctement_par_mode tel que
+    g.mode_d_imposition = 1 et nombre de g.lignes = 2 et (existe l parmi g.lignes tel que l.identifiant = 12)
+  assertion existe g parmi revendeur.opérations_à_comptabiliser_distinctement_par_mode tel que
+    g.mode_d_imposition = 2 et nombre de g.lignes = 2 et (existe l parmi g.lignes tel que l.identifiant = 11)
+  # LEGIARTI000006304520, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_assujetti.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne non assujettie.
+  définition non_assujetti.assujetti égal à faux
+  définition non_assujetti.opérations égal à opérations_d_essai
+  assertion nombre de non_assujetti.opérations_à_comptabiliser_distinctement_par_mode = 0
+  # LEGIARTI000006304520, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mêmes opérations le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2222-02-21|
+  définition dernier_jour.assujetti égal à vrai
+  définition dernier_jour.opérations égal à opérations_d_essai
+  assertion nombre de dernier_jour.opérations_à_comptabiliser_distinctement_par_mode = 2
+  assertion existe g parmi dernier_jour.opérations_à_comptabiliser_distinctement_par_mode tel que
+    g.mode_d_imposition = 1 et nombre de g.lignes = 2 et (existe l parmi g.lignes tel que l.identifiant = 12)
+  assertion existe g parmi dernier_jour.opérations_à_comptabiliser_distinctement_par_mode tel que
+    g.mode_d_imposition = 2 et nombre de g.lignes = 2 et (existe l parmi g.lignes tel que l.identifiant = 11)
+```

@@ -1,0 +1,170 @@
+#### Article 1037|LEGIARTI000006305763
+
+Sous réserve des dispositions de l'article 1020, le paiement du salaire différé ou l'attribution faite au créancier pour le remplir de ses droits de créance ne donne lieu à la perception d'aucun droit d'enregistrement. Ces dispositions seront étendues par décret aux départements d'outre-mer.
+
+Interface `DispenseEnregistrementSalaireDifféré1037@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant qualifie l’opération et son rattachement au salaire différé, indique si elle relève d’un département d’outre-mer, l’applicabilité de l’extension par décret et l’effet de la réserve de l’article 1020 (vrai si elle écarte la dispense). La sortie dit si aucun droit d’enregistrement n’est perçu ; elle reste absente tant qu’un élément déterminant manque. Le contenu du décret n’est pas traduit.
+
+```catala
+déclaration énumération DispenseEnregistrementSalaireDifféré1037Opération:
+  -- PaiementDeSalaireDifféré
+  -- AttributionAuCréancierEnRèglement
+  -- AutreOpération1037
+
+déclaration champ d'application DispenseEnregistrementSalaireDifféré1037:
+  entrée date_d_application contenu date
+  entrée opération contenu DispenseEnregistrementSalaireDifféré1037Opération
+  entrée appréciation_opération_relève_du_salaire_différé contenu booléen
+  entrée département_outre_mer contenu booléen
+  entrée appréciation_extension_par_décret_applicable contenu optionnel de booléen
+  entrée appréciation_réserve_1020_écarte_dispense contenu optionnel de booléen
+  interne opération_visée contenu booléen
+  interne extension_écartée contenu booléen
+  interne réserve_opposée contenu booléen
+  résultat absence_droit_d_enregistrement_selon_1037 contenu optionnel de booléen
+
+champ d'application DispenseEnregistrementSalaireDifféré1037:
+  # LEGIARTI000006305763, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  définition opération_visée égal à
+    appréciation_opération_relève_du_salaire_différé
+    et (selon opération sous forme
+        -- PaiementDeSalaireDifféré : vrai
+        -- AttributionAuCréancierEnRèglement : vrai
+        -- AutreOpération1037 : faux)
+
+  # CGI, article 1037, second alinéa : extension aux départements d'outre-mer par décret.
+  définition extension_écartée égal à
+    département_outre_mer
+    et (selon appréciation_extension_par_décret_applicable sous forme
+        -- Présent contenu applicable : non applicable
+        -- Absent : faux)
+
+  définition réserve_opposée égal à
+    selon appréciation_réserve_1020_écarte_dispense sous forme
+    -- Présent contenu écarte : écarte
+    -- Absent : faux
+
+  # CGI, article 1037, premier alinéa : aucun droit d'enregistrement, sous réserve de l'article 1020.
+  définition absence_droit_d_enregistrement_selon_1037 égal à
+    si non opération_visée ou extension_écartée ou réserve_opposée alors Présent contenu faux
+    sinon si département_outre_mer
+      et (selon appréciation_extension_par_décret_applicable sous forme
+          -- Présent contenu applicable : faux
+          -- Absent : vrai)
+    alors Absent
+    sinon
+      selon appréciation_réserve_1020_écarte_dispense sous forme
+      -- Présent contenu écarte : Présent contenu vrai
+      -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestDispenseEnregistrementSalaireDifféré1037:
+  paiement champ d'application DispenseEnregistrementSalaireDifféré1037
+  attribution champ d'application DispenseEnregistrementSalaireDifféré1037
+  réserve champ d'application DispenseEnregistrementSalaireDifféré1037
+  réserve_inconnue champ d'application DispenseEnregistrementSalaireDifféré1037
+  outre_mer_étendu champ d'application DispenseEnregistrementSalaireDifféré1037
+  outre_mer_non_étendu champ d'application DispenseEnregistrementSalaireDifféré1037
+  outre_mer_inconnu champ d'application DispenseEnregistrementSalaireDifféré1037
+  outre_mer_inconnu_réserve champ d'application DispenseEnregistrementSalaireDifféré1037
+  autre_opération champ d'application DispenseEnregistrementSalaireDifféré1037
+  non_qualifiée champ d'application DispenseEnregistrementSalaireDifféré1037
+
+champ d'application TestDispenseEnregistrementSalaireDifféré1037:
+  # LEGIARTI000006305763, date de début de la version : le cas s'applique dès le premier jour.
+  définition paiement.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; paiement en métropole.
+  définition paiement.opération égal à PaiementDeSalaireDifféré
+  définition paiement.appréciation_opération_relève_du_salaire_différé égal à vrai
+  définition paiement.département_outre_mer égal à faux
+  définition paiement.appréciation_extension_par_décret_applicable égal à Absent
+  définition paiement.appréciation_réserve_1020_écarte_dispense égal à Présent contenu faux
+  assertion paiement.absence_droit_d_enregistrement_selon_1037 = Présent contenu vrai
+  # LEGIARTI000006305763, date de début de la version : le cas s'applique dès le premier jour.
+  définition attribution.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attribution au créancier.
+  définition attribution.opération égal à AttributionAuCréancierEnRèglement
+  définition attribution.appréciation_opération_relève_du_salaire_différé égal à vrai
+  définition attribution.département_outre_mer égal à faux
+  définition attribution.appréciation_extension_par_décret_applicable égal à Absent
+  définition attribution.appréciation_réserve_1020_écarte_dispense égal à Présent contenu faux
+  assertion attribution.absence_droit_d_enregistrement_selon_1037 = Présent contenu vrai
+  # LEGIARTI000006305763, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve du 1020 opposée.
+  définition réserve.opération égal à PaiementDeSalaireDifféré
+  définition réserve.appréciation_opération_relève_du_salaire_différé égal à vrai
+  définition réserve.département_outre_mer égal à faux
+  définition réserve.appréciation_extension_par_décret_applicable égal à Absent
+  définition réserve.appréciation_réserve_1020_écarte_dispense égal à Présent contenu vrai
+  assertion réserve.absence_droit_d_enregistrement_selon_1037 = Présent contenu faux
+  # LEGIARTI000006305763, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve_inconnue.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve inconnue.
+  définition réserve_inconnue.opération égal à PaiementDeSalaireDifféré
+  définition réserve_inconnue.appréciation_opération_relève_du_salaire_différé égal à vrai
+  définition réserve_inconnue.département_outre_mer égal à faux
+  définition réserve_inconnue.appréciation_extension_par_décret_applicable égal à Absent
+  définition réserve_inconnue.appréciation_réserve_1020_écarte_dispense égal à Absent
+  assertion (selon réserve_inconnue.absence_droit_d_enregistrement_selon_1037 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305763, date de début de la version : le cas s'applique dès le premier jour.
+  définition outre_mer_étendu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; département d'outre-mer, extension applicable.
+  définition outre_mer_étendu.opération égal à PaiementDeSalaireDifféré
+  définition outre_mer_étendu.appréciation_opération_relève_du_salaire_différé égal à vrai
+  définition outre_mer_étendu.département_outre_mer égal à vrai
+  définition outre_mer_étendu.appréciation_extension_par_décret_applicable égal à Présent contenu vrai
+  définition outre_mer_étendu.appréciation_réserve_1020_écarte_dispense égal à Présent contenu faux
+  assertion outre_mer_étendu.absence_droit_d_enregistrement_selon_1037 = Présent contenu vrai
+  # LEGIARTI000006305763, date de début de la version : le cas s'applique dès le premier jour.
+  définition outre_mer_non_étendu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; extension non applicable.
+  définition outre_mer_non_étendu.opération égal à PaiementDeSalaireDifféré
+  définition outre_mer_non_étendu.appréciation_opération_relève_du_salaire_différé égal à vrai
+  définition outre_mer_non_étendu.département_outre_mer égal à vrai
+  définition outre_mer_non_étendu.appréciation_extension_par_décret_applicable égal à Présent contenu faux
+  définition outre_mer_non_étendu.appréciation_réserve_1020_écarte_dispense égal à Absent
+  assertion outre_mer_non_étendu.absence_droit_d_enregistrement_selon_1037 = Présent contenu faux
+  # LEGIARTI000006305763, date de début de la version : le cas s'applique dès le premier jour.
+  définition outre_mer_inconnu.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; applicabilité de l'extension inconnue.
+  définition outre_mer_inconnu.opération égal à PaiementDeSalaireDifféré
+  définition outre_mer_inconnu.appréciation_opération_relève_du_salaire_différé égal à vrai
+  définition outre_mer_inconnu.département_outre_mer égal à vrai
+  définition outre_mer_inconnu.appréciation_extension_par_décret_applicable égal à Absent
+  définition outre_mer_inconnu.appréciation_réserve_1020_écarte_dispense égal à Présent contenu faux
+  assertion (selon outre_mer_inconnu.absence_droit_d_enregistrement_selon_1037 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305763, date de début de la version : le cas s'applique dès le premier jour.
+  définition outre_mer_inconnu_réserve.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; extension inconnue mais réserve opposée.
+  définition outre_mer_inconnu_réserve.opération égal à PaiementDeSalaireDifféré
+  définition outre_mer_inconnu_réserve.appréciation_opération_relève_du_salaire_différé égal à vrai
+  définition outre_mer_inconnu_réserve.département_outre_mer égal à vrai
+  définition outre_mer_inconnu_réserve.appréciation_extension_par_décret_applicable égal à Absent
+  définition outre_mer_inconnu_réserve.appréciation_réserve_1020_écarte_dispense égal à Présent contenu vrai
+  assertion outre_mer_inconnu_réserve.absence_droit_d_enregistrement_selon_1037 = Présent contenu faux
+  # LEGIARTI000006305763, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération.
+  définition autre_opération.opération égal à AutreOpération1037
+  définition autre_opération.appréciation_opération_relève_du_salaire_différé égal à vrai
+  définition autre_opération.département_outre_mer égal à faux
+  définition autre_opération.appréciation_extension_par_décret_applicable égal à Absent
+  définition autre_opération.appréciation_réserve_1020_écarte_dispense égal à Présent contenu faux
+  assertion autre_opération.absence_droit_d_enregistrement_selon_1037 = Présent contenu faux
+  # LEGIARTI000006305763, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_qualifiée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération hors du salaire différé.
+  définition non_qualifiée.opération égal à PaiementDeSalaireDifféré
+  définition non_qualifiée.appréciation_opération_relève_du_salaire_différé égal à faux
+  définition non_qualifiée.département_outre_mer égal à faux
+  définition non_qualifiée.appréciation_extension_par_décret_applicable égal à Absent
+  définition non_qualifiée.appréciation_réserve_1020_écarte_dispense égal à Présent contenu faux
+  assertion non_qualifiée.absence_droit_d_enregistrement_selon_1037 = Présent contenu faux
+```

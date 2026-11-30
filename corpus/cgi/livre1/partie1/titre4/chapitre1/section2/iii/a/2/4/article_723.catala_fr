@@ -1,0 +1,198 @@
+#### Article 723|LEGIARTI000006305303
+
+Les ventes de marchandises neuves corrélatives à la cession ou à l'apport en société d'un fonds de commerce sont exonérées de tout droit proportionnel d'enregistrement lorsqu'elles donnent lieu à la perception de la taxe sur la valeur ajoutée ou en sont dispensées en application de l'article 257 bis. Dans le cas contraire, les marchandises neuves garnissant le fonds ne sont assujetties qu'à un droit de 1,50 % à condition qu'il soit stipulé, en ce qui les concerne, un prix particulier, et qu'elles soient désignées et estimées article par article dans un état distinct, dont quatre exemplaires, rédigés sur des formules spéciales fournies par l'administration, doivent rester déposés au service des impôts auprès duquel la formalité est requise.
+
+Interface `DroitsMarchandisesNeuvesFonds723@v1`. Version applicable du 2005-12-31 au 2027-01-01 exclu.
+
+L’appelant apprécie si la vente de marchandises neuves est corrélative à la cession ou à l’apport d’un fonds, indique le traitement de la TVA, le prix particulier stipulé, l’existence de l’état distinct détaillé et le nombre d’exemplaires sur formules spéciales déposés au service requis. La sortie dit si la vente est exonérée de droit proportionnel, donne le droit au taux réduit ou signale que ses conditions ne sont pas remplies. Le régime applicable à défaut et l’arrondi fiscal ne sont pas traduits.
+
+```catala
+déclaration énumération DroitsMarchandisesNeuvesFonds723TVA:
+  -- TVAPerçue
+  -- DispenseSelon257Bis
+  -- AutreTraitement
+
+déclaration énumération DroitsMarchandisesNeuvesFonds723Traitement:
+  -- ExonérationDuDroitProportionnel
+  -- DroitSurPrixParticulier contenu argent
+  -- ConditionDuDroitSpécialNonRemplie
+
+déclaration champ d'application DroitsMarchandisesNeuvesFonds723:
+  entrée date_d_application contenu date
+  entrée appréciation_vente_marchandises_neuves_corrélative_cession_ou_apport_fonds contenu booléen
+  entrée traitement_tva contenu DroitsMarchandisesNeuvesFonds723TVA
+  entrée prix_particulier_stipulé contenu optionnel de argent
+  entrée état_distinct_désigne_et_estime_article_par_article contenu booléen
+  entrée exemplaires_formulaire_spécial_déposés_au_service_requis contenu entier
+  résultat traitement_selon_723 contenu optionnel de DroitsMarchandisesNeuvesFonds723Traitement
+
+champ d'application DroitsMarchandisesNeuvesFonds723:
+  # LEGIARTI000006305303, début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+  # LEGIARTI000006305303, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2027-01-01|
+  # Cohérence des entrées, CGI, article 723 : prix et nombre d'exemplaires non négatifs.
+  assertion exemplaires_formulaire_spécial_déposés_au_service_requis >= 0
+  assertion (selon prix_particulier_stipulé sous forme
+    -- Présent contenu prix : prix >= 0 €
+    -- Absent : vrai)
+
+  # CGI, article 723, premier alinéa : exonération si la TVA est perçue ou la vente dispensée (257 bis).
+  # Second alinéa : à défaut, droit de 1,50 % sur le prix particulier, avec état distinct en quatre
+  # exemplaires déposés.
+  # TODO juridique : un nombre d'exemplaires supérieur à quatre est admis ; l'article ne fixe pas d'arrondi,
+  # Catala arrondit au centime.
+  définition traitement_selon_723 égal à
+    si non appréciation_vente_marchandises_neuves_corrélative_cession_ou_apport_fonds alors Absent
+    sinon Présent contenu
+      (selon traitement_tva sous forme
+       -- TVAPerçue : ExonérationDuDroitProportionnel
+       -- DispenseSelon257Bis : ExonérationDuDroitProportionnel
+       -- AutreTraitement :
+         (selon prix_particulier_stipulé sous forme
+          -- Présent contenu prix :
+            (si état_distinct_désigne_et_estime_article_par_article
+              # CGI, article 723, second alinéa : quatre exemplaires.
+              et exemplaires_formulaire_spécial_déposés_au_service_requis >= 4
+             # CGI, article 723, second alinéa : droit de 1,50 %.
+             alors DroitSurPrixParticulier contenu (prix * 1,50 %)
+             sinon ConditionDuDroitSpécialNonRemplie)
+          -- Absent : ConditionDuDroitSpécialNonRemplie))
+
+#[test]
+déclaration champ d'application TestDroitsMarchandisesNeuvesFonds723:
+  tva_perçue champ d'application DroitsMarchandisesNeuvesFonds723
+  dispense champ d'application DroitsMarchandisesNeuvesFonds723
+  droit_spécial champ d'application DroitsMarchandisesNeuvesFonds723
+  cinq_exemplaires champ d'application DroitsMarchandisesNeuvesFonds723
+  trois_exemplaires champ d'application DroitsMarchandisesNeuvesFonds723
+  sans_prix champ d'application DroitsMarchandisesNeuvesFonds723
+  sans_état champ d'application DroitsMarchandisesNeuvesFonds723
+  autre_vente champ d'application DroitsMarchandisesNeuvesFonds723
+  dernier_jour champ d'application DroitsMarchandisesNeuvesFonds723
+
+champ d'application TestDroitsMarchandisesNeuvesFonds723:
+  # LEGIARTI000006305303, date de début de la version : le cas s'applique dès le premier jour.
+  définition tva_perçue.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; TVA perçue : exonération.
+  définition tva_perçue.appréciation_vente_marchandises_neuves_corrélative_cession_ou_apport_fonds égal à vrai
+  définition tva_perçue.traitement_tva égal à TVAPerçue
+  définition tva_perçue.prix_particulier_stipulé égal à Présent contenu 20 000 €
+  définition tva_perçue.état_distinct_désigne_et_estime_article_par_article égal à vrai
+  définition tva_perçue.exemplaires_formulaire_spécial_déposés_au_service_requis égal à 4
+  assertion (selon tva_perçue.traitement_selon_723 sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- ExonérationDuDroitProportionnel : vrai
+       -- DroitSurPrixParticulier contenu m : faux
+       -- ConditionDuDroitSpécialNonRemplie : faux)
+    -- Absent : faux)
+  # LEGIARTI000006305303, date de début de la version : le cas s'applique dès le premier jour.
+  définition dispense.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dispense de l'article 257 bis : exonération.
+  définition dispense.appréciation_vente_marchandises_neuves_corrélative_cession_ou_apport_fonds égal à vrai
+  définition dispense.traitement_tva égal à DispenseSelon257Bis
+  définition dispense.prix_particulier_stipulé égal à Absent
+  définition dispense.état_distinct_désigne_et_estime_article_par_article égal à faux
+  définition dispense.exemplaires_formulaire_spécial_déposés_au_service_requis égal à 0
+  assertion (selon dispense.traitement_selon_723 sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- ExonérationDuDroitProportionnel : vrai
+       -- DroitSurPrixParticulier contenu m : faux
+       -- ConditionDuDroitSpécialNonRemplie : faux)
+    -- Absent : faux)
+  # LEGIARTI000006305303, date de début de la version : le cas s'applique dès le premier jour.
+  définition droit_spécial.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1,50 % de 20 000 € = 300 €.
+  définition droit_spécial.appréciation_vente_marchandises_neuves_corrélative_cession_ou_apport_fonds égal à vrai
+  définition droit_spécial.traitement_tva égal à AutreTraitement
+  définition droit_spécial.prix_particulier_stipulé égal à Présent contenu 20 000 €
+  définition droit_spécial.état_distinct_désigne_et_estime_article_par_article égal à vrai
+  définition droit_spécial.exemplaires_formulaire_spécial_déposés_au_service_requis égal à 4
+  assertion (selon droit_spécial.traitement_selon_723 sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- ExonérationDuDroitProportionnel : faux
+       -- DroitSurPrixParticulier contenu m : m = 300 €
+       -- ConditionDuDroitSpécialNonRemplie : faux)
+    -- Absent : faux)
+  # LEGIARTI000006305303, date de début de la version : le cas s'applique dès le premier jour.
+  définition cinq_exemplaires.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq exemplaires déposés.
+  définition cinq_exemplaires.appréciation_vente_marchandises_neuves_corrélative_cession_ou_apport_fonds égal à vrai
+  définition cinq_exemplaires.traitement_tva égal à AutreTraitement
+  définition cinq_exemplaires.prix_particulier_stipulé égal à Présent contenu 1 000,33 €
+  définition cinq_exemplaires.état_distinct_désigne_et_estime_article_par_article égal à vrai
+  définition cinq_exemplaires.exemplaires_formulaire_spécial_déposés_au_service_requis égal à 5
+  assertion (selon cinq_exemplaires.traitement_selon_723 sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- ExonérationDuDroitProportionnel : faux
+       -- DroitSurPrixParticulier contenu m : m = 15 €
+       -- ConditionDuDroitSpécialNonRemplie : faux)
+    -- Absent : faux)
+  # LEGIARTI000006305303, date de début de la version : le cas s'applique dès le premier jour.
+  définition trois_exemplaires.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois exemplaires seulement.
+  définition trois_exemplaires.appréciation_vente_marchandises_neuves_corrélative_cession_ou_apport_fonds égal à vrai
+  définition trois_exemplaires.traitement_tva égal à AutreTraitement
+  définition trois_exemplaires.prix_particulier_stipulé égal à Présent contenu 20 000 €
+  définition trois_exemplaires.état_distinct_désigne_et_estime_article_par_article égal à vrai
+  définition trois_exemplaires.exemplaires_formulaire_spécial_déposés_au_service_requis égal à 3
+  assertion (selon trois_exemplaires.traitement_selon_723 sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- ExonérationDuDroitProportionnel : faux
+       -- DroitSurPrixParticulier contenu m : faux
+       -- ConditionDuDroitSpécialNonRemplie : vrai)
+    -- Absent : faux)
+  # LEGIARTI000006305303, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_prix.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun prix particulier.
+  définition sans_prix.appréciation_vente_marchandises_neuves_corrélative_cession_ou_apport_fonds égal à vrai
+  définition sans_prix.traitement_tva égal à AutreTraitement
+  définition sans_prix.prix_particulier_stipulé égal à Absent
+  définition sans_prix.état_distinct_désigne_et_estime_article_par_article égal à vrai
+  définition sans_prix.exemplaires_formulaire_spécial_déposés_au_service_requis égal à 4
+  assertion (selon sans_prix.traitement_selon_723 sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- ExonérationDuDroitProportionnel : faux
+       -- DroitSurPrixParticulier contenu m : faux
+       -- ConditionDuDroitSpécialNonRemplie : vrai)
+    -- Absent : faux)
+  # LEGIARTI000006305303, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_état.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas d'état détaillé.
+  définition sans_état.appréciation_vente_marchandises_neuves_corrélative_cession_ou_apport_fonds égal à vrai
+  définition sans_état.traitement_tva égal à AutreTraitement
+  définition sans_état.prix_particulier_stipulé égal à Présent contenu 20 000 €
+  définition sans_état.état_distinct_désigne_et_estime_article_par_article égal à faux
+  définition sans_état.exemplaires_formulaire_spécial_déposés_au_service_requis égal à 4
+  assertion (selon sans_état.traitement_selon_723 sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- ExonérationDuDroitProportionnel : faux
+       -- DroitSurPrixParticulier contenu m : faux
+       -- ConditionDuDroitSpécialNonRemplie : vrai)
+    -- Absent : faux)
+  # LEGIARTI000006305303, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_vente.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vente non corrélative à un fonds.
+  définition autre_vente.appréciation_vente_marchandises_neuves_corrélative_cession_ou_apport_fonds égal à faux
+  définition autre_vente.traitement_tva égal à AutreTraitement
+  définition autre_vente.prix_particulier_stipulé égal à Présent contenu 20 000 €
+  définition autre_vente.état_distinct_désigne_et_estime_article_par_article égal à vrai
+  définition autre_vente.exemplaires_formulaire_spécial_déposés_au_service_requis égal à 4
+  assertion (selon autre_vente.traitement_selon_723 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305303, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droit spécial observé le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2026-12-31|
+  définition dernier_jour.appréciation_vente_marchandises_neuves_corrélative_cession_ou_apport_fonds égal à vrai
+  définition dernier_jour.traitement_tva égal à AutreTraitement
+  définition dernier_jour.prix_particulier_stipulé égal à Présent contenu 20 000 €
+  définition dernier_jour.état_distinct_désigne_et_estime_article_par_article égal à vrai
+  définition dernier_jour.exemplaires_formulaire_spécial_déposés_au_service_requis égal à 4
+  assertion (selon dernier_jour.traitement_selon_723 sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- ExonérationDuDroitProportionnel : faux
+       -- DroitSurPrixParticulier contenu m : m = 300 €
+       -- ConditionDuDroitSpécialNonRemplie : faux)
+    -- Absent : faux)
+```

@@ -1,0 +1,197 @@
+#### Article 1063|LEGIARTI000006305838
+
+Sous réserve des dispositions du 3° de l'article 679, les certificats de propriété et actes de notoriété exigés par les caisses d'épargne et par la caisse nationale d'épargne pour effectuer le remboursement, le transfert ou le renouvellement des livrets appartenant aux titulaires décédés ou déclarés absents sont exonérés des droits d'enregistrement et, le cas échéant, dispensés de la formalité.
+
+Interface `ExonérationJustificatifsLivrets1063@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant qualifie le document, l’établissement qui l’exige, l’opération sur le livret et la situation du titulaire, indique l’effet de la réserve du 3° de l’article 679 et si une formalité serait requise. Les sorties disent si le document est exonéré et dispensé de la formalité ; elles restent absentes tant que la réserve manque.
+
+```catala
+déclaration énumération ExonérationJustificatifsLivrets1063Document:
+  -- CertificatDePropriété
+  -- ActeDeNotoriété
+  -- AutreDocument1063
+
+déclaration énumération ExonérationJustificatifsLivrets1063Émetteur:
+  -- CaisseDÉpargne
+  -- CaisseNationaleDÉpargne
+  -- AutreÉmetteur1063
+
+déclaration énumération ExonérationJustificatifsLivrets1063Opération:
+  -- Remboursement1063
+  -- Transfert1063
+  -- Renouvellement1063
+  -- AutreOpération1063
+
+déclaration énumération ExonérationJustificatifsLivrets1063Titulaire:
+  -- TitulaireDécédé
+  -- TitulaireDéclaréAbsent
+  -- AutreTitulaire1063
+
+déclaration champ d'application ExonérationJustificatifsLivrets1063:
+  entrée date_d_application contenu date
+  entrée document contenu ExonérationJustificatifsLivrets1063Document
+  entrée émetteur_de_l_exigence contenu ExonérationJustificatifsLivrets1063Émetteur
+  entrée opération contenu ExonérationJustificatifsLivrets1063Opération
+  entrée titulaire contenu ExonérationJustificatifsLivrets1063Titulaire
+  entrée appréciation_réserve_679_3_écarte_avantage contenu optionnel de booléen
+  entrée formalité_autrement_requise contenu booléen
+  interne justificatif_visé contenu booléen
+  résultat exonération_enregistrement_selon_1063 contenu optionnel de booléen
+  résultat dispense_de_formalité_selon_1063 contenu optionnel de booléen
+
+champ d'application ExonérationJustificatifsLivrets1063:
+  # LEGIARTI000006305838, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+  # CGI, article 1063 : certificats de propriété et actes de notoriété exigés par les caisses pour rembourser,
+  # transférer ou renouveler les livrets de titulaires décédés ou déclarés absents.
+  définition justificatif_visé égal à
+    (selon document sous forme
+     -- CertificatDePropriété : vrai
+     -- ActeDeNotoriété : vrai
+     -- AutreDocument1063 : faux)
+    et (selon émetteur_de_l_exigence sous forme
+        -- CaisseDÉpargne : vrai
+        -- CaisseNationaleDÉpargne : vrai
+        -- AutreÉmetteur1063 : faux)
+    et (selon opération sous forme
+        -- Remboursement1063 : vrai
+        -- Transfert1063 : vrai
+        -- Renouvellement1063 : vrai
+        -- AutreOpération1063 : faux)
+    et (selon titulaire sous forme
+        -- TitulaireDécédé : vrai
+        -- TitulaireDéclaréAbsent : vrai
+        -- AutreTitulaire1063 : faux)
+
+  # CGI, article 1063 : exonération sous réserve du 3° de l'article 679.
+  définition exonération_enregistrement_selon_1063 égal à
+    si non (justificatif_visé) alors Présent contenu faux
+    sinon
+      selon appréciation_réserve_679_3_écarte_avantage sous forme
+      -- Présent contenu écarte : Présent contenu (non écarte)
+      -- Absent : Absent
+
+  # CGI, article 1063 : « le cas échéant, dispensés de la formalité ».
+  définition dispense_de_formalité_selon_1063 égal à
+    selon exonération_enregistrement_selon_1063 sous forme
+    -- Présent contenu exonéré : Présent contenu (exonéré et formalité_autrement_requise)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestExonérationJustificatifsLivrets1063:
+  certificat champ d'application ExonérationJustificatifsLivrets1063
+  notoriété champ d'application ExonérationJustificatifsLivrets1063
+  renouvellement champ d'application ExonérationJustificatifsLivrets1063
+  autre_document champ d'application ExonérationJustificatifsLivrets1063
+  autre_émetteur champ d'application ExonérationJustificatifsLivrets1063
+  autre_opération champ d'application ExonérationJustificatifsLivrets1063
+  titulaire_vivant champ d'application ExonérationJustificatifsLivrets1063
+  réserve champ d'application ExonérationJustificatifsLivrets1063
+  réserve_inconnue champ d'application ExonérationJustificatifsLivrets1063
+
+champ d'application TestExonérationJustificatifsLivrets1063:
+  # LEGIARTI000006305838, date de début de la version : le cas s'applique dès le premier jour.
+  définition certificat.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; certificat de propriété pour un remboursement.
+  définition certificat.document égal à CertificatDePropriété
+  définition certificat.émetteur_de_l_exigence égal à CaisseDÉpargne
+  définition certificat.opération égal à Remboursement1063
+  définition certificat.titulaire égal à TitulaireDécédé
+  définition certificat.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition certificat.formalité_autrement_requise égal à vrai
+  assertion certificat.exonération_enregistrement_selon_1063 = Présent contenu vrai
+  assertion certificat.dispense_de_formalité_selon_1063 = Présent contenu vrai
+  # LEGIARTI000006305838, date de début de la version : le cas s'applique dès le premier jour.
+  définition notoriété.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte de notoriété, caisse nationale, transfert pour un absent.
+  définition notoriété.document égal à ActeDeNotoriété
+  définition notoriété.émetteur_de_l_exigence égal à CaisseNationaleDÉpargne
+  définition notoriété.opération égal à Transfert1063
+  définition notoriété.titulaire égal à TitulaireDéclaréAbsent
+  définition notoriété.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition notoriété.formalité_autrement_requise égal à vrai
+  assertion notoriété.exonération_enregistrement_selon_1063 = Présent contenu vrai
+  assertion notoriété.dispense_de_formalité_selon_1063 = Présent contenu vrai
+  # LEGIARTI000006305838, date de début de la version : le cas s'applique dès le premier jour.
+  définition renouvellement.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement.
+  définition renouvellement.document égal à CertificatDePropriété
+  définition renouvellement.émetteur_de_l_exigence égal à CaisseDÉpargne
+  définition renouvellement.opération égal à Renouvellement1063
+  définition renouvellement.titulaire égal à TitulaireDécédé
+  définition renouvellement.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition renouvellement.formalité_autrement_requise égal à faux
+  assertion renouvellement.exonération_enregistrement_selon_1063 = Présent contenu vrai
+  assertion renouvellement.dispense_de_formalité_selon_1063 = Présent contenu faux
+  # LEGIARTI000006305838, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_document.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre document.
+  définition autre_document.document égal à AutreDocument1063
+  définition autre_document.émetteur_de_l_exigence égal à CaisseDÉpargne
+  définition autre_document.opération égal à Remboursement1063
+  définition autre_document.titulaire égal à TitulaireDécédé
+  définition autre_document.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition autre_document.formalité_autrement_requise égal à vrai
+  assertion autre_document.exonération_enregistrement_selon_1063 = Présent contenu faux
+  assertion autre_document.dispense_de_formalité_selon_1063 = Présent contenu faux
+  # LEGIARTI000006305838, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_émetteur.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre établissement.
+  définition autre_émetteur.document égal à CertificatDePropriété
+  définition autre_émetteur.émetteur_de_l_exigence égal à AutreÉmetteur1063
+  définition autre_émetteur.opération égal à Remboursement1063
+  définition autre_émetteur.titulaire égal à TitulaireDécédé
+  définition autre_émetteur.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition autre_émetteur.formalité_autrement_requise égal à vrai
+  assertion autre_émetteur.exonération_enregistrement_selon_1063 = Présent contenu faux
+  assertion autre_émetteur.dispense_de_formalité_selon_1063 = Présent contenu faux
+  # LEGIARTI000006305838, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération.
+  définition autre_opération.document égal à CertificatDePropriété
+  définition autre_opération.émetteur_de_l_exigence égal à CaisseDÉpargne
+  définition autre_opération.opération égal à AutreOpération1063
+  définition autre_opération.titulaire égal à TitulaireDécédé
+  définition autre_opération.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition autre_opération.formalité_autrement_requise égal à vrai
+  assertion autre_opération.exonération_enregistrement_selon_1063 = Présent contenu faux
+  assertion autre_opération.dispense_de_formalité_selon_1063 = Présent contenu faux
+  # LEGIARTI000006305838, date de début de la version : le cas s'applique dès le premier jour.
+  définition titulaire_vivant.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titulaire ni décédé ni absent.
+  définition titulaire_vivant.document égal à CertificatDePropriété
+  définition titulaire_vivant.émetteur_de_l_exigence égal à CaisseDÉpargne
+  définition titulaire_vivant.opération égal à Remboursement1063
+  définition titulaire_vivant.titulaire égal à AutreTitulaire1063
+  définition titulaire_vivant.appréciation_réserve_679_3_écarte_avantage égal à Absent
+  définition titulaire_vivant.formalité_autrement_requise égal à vrai
+  assertion titulaire_vivant.exonération_enregistrement_selon_1063 = Présent contenu faux
+  assertion titulaire_vivant.dispense_de_formalité_selon_1063 = Présent contenu faux
+  # LEGIARTI000006305838, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve opposée.
+  définition réserve.document égal à CertificatDePropriété
+  définition réserve.émetteur_de_l_exigence égal à CaisseDÉpargne
+  définition réserve.opération égal à Remboursement1063
+  définition réserve.titulaire égal à TitulaireDécédé
+  définition réserve.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu vrai
+  définition réserve.formalité_autrement_requise égal à vrai
+  assertion réserve.exonération_enregistrement_selon_1063 = Présent contenu faux
+  assertion réserve.dispense_de_formalité_selon_1063 = Présent contenu faux
+  # LEGIARTI000006305838, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve_inconnue.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve inconnue.
+  définition réserve_inconnue.document égal à CertificatDePropriété
+  définition réserve_inconnue.émetteur_de_l_exigence égal à CaisseDÉpargne
+  définition réserve_inconnue.opération égal à Remboursement1063
+  définition réserve_inconnue.titulaire égal à TitulaireDécédé
+  définition réserve_inconnue.appréciation_réserve_679_3_écarte_avantage égal à Absent
+  définition réserve_inconnue.formalité_autrement_requise égal à vrai
+  assertion (selon réserve_inconnue.exonération_enregistrement_selon_1063 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon réserve_inconnue.dispense_de_formalité_selon_1063 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

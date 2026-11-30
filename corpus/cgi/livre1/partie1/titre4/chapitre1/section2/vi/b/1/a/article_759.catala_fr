@@ -1,0 +1,195 @@
+#### Article 759|LEGIARTI000006305374
+
+Pour les valeurs mobilières françaises et étrangères de toute nature admises aux négociations sur un marché réglementé le capital servant de base à la liquidation et au paiement des droits de mutation à titre gratuit est déterminé par le cours moyen au jour de la transmission ou, pour les successions, par la moyenne des trente derniers cours qui précèdent la transmission.
+
+Interface `ValeurTitresCotes759@v1`. Version applicable à compter du 2003-12-31, sans date de fin connue.
+
+L’appelant indique si la valeur mobilière est admise sur un marché réglementé, qualifie la transmission, fournit le cours moyen au jour de la transmission et les trente derniers cours qui la précèdent, et désigne la base retenue. Les sorties donnent la valeur unitaire (l’entrée `état` de la fiche, mot réservé, devient `état_du_calcul`) : calculée, données manquantes ou hors champ. Le relevé des cours, les séances manquantes et le choix de la base ne sont pas traduits.
+
+```catala
+déclaration énumération ValeurTitresCotes759Transmission:
+  -- Succession759
+  -- AutreTransmissionÀTitreGratuit
+
+déclaration énumération ValeurTitresCotes759Base:
+  -- CoursMoyenDuJour
+  -- TrenteDerniersCours
+
+déclaration énumération ValeurTitresCotes759État:
+  -- Calculé
+  -- DonnéesManquantes
+  -- HorsChamp
+
+déclaration champ d'application ValeurTitresCotes759:
+  entrée date_d_application contenu date
+  entrée valeur_mobilière_admise_sur_marché_réglementé contenu booléen
+  entrée type_de_transmission contenu ValeurTitresCotes759Transmission
+  entrée cours_moyen_du_jour_de_transmission contenu optionnel de argent
+  entrée trente_derniers_cours_avant_transmission contenu optionnel de liste de argent
+  entrée base_des_cours_retenue contenu ValeurTitresCotes759Base
+  interne base_ouverte contenu booléen
+  résultat valeur_unitaire_retenue contenu optionnel de argent
+  résultat état_du_calcul contenu ValeurTitresCotes759État
+
+champ d'application ValeurTitresCotes759:
+  # LEGIARTI000006305374, début de validité de la version.
+  assertion date_d_application >= |2003-12-31|
+  # CGI, article 759 : cours moyen au jour de la transmission ou, pour les successions seules, moyenne des
+  # trente derniers cours antérieurs.
+  définition base_ouverte égal à
+    valeur_mobilière_admise_sur_marché_réglementé
+    et (selon base_des_cours_retenue sous forme
+        -- CoursMoyenDuJour : vrai
+        -- TrenteDerniersCours : type_de_transmission sous forme Succession759)
+
+  # TODO juridique : le texte ne fixe pas d'arrondi de la moyenne ; Catala arrondit au centime.
+  # CGI, article 759 : capital déterminé par le cours moyen ou la moyenne des trente derniers cours.
+  définition valeur_unitaire_retenue égal à
+    si non base_ouverte alors Absent
+    sinon
+      selon base_des_cours_retenue sous forme
+      -- CoursMoyenDuJour : cours_moyen_du_jour_de_transmission
+      -- TrenteDerniersCours :
+        (selon trente_derniers_cours_avant_transmission sous forme
+         -- Présent contenu cours :
+           # CGI, article 759 : « trente derniers cours ».
+           (si nombre de cours = 30
+            # CGI, article 759 : moyenne sur trente.
+            alors Présent contenu ((Argent.somme de cours) / 30,0)
+            sinon Absent)
+         -- Absent : Absent)
+
+  définition état_du_calcul égal à
+    si non base_ouverte alors HorsChamp
+    sinon
+      selon valeur_unitaire_retenue sous forme
+      -- Présent contenu valeur : Calculé
+      -- Absent : DonnéesManquantes
+
+#[test]
+déclaration champ d'application TestValeurTitresCotes759:
+  au_jour champ d'application ValeurTitresCotes759
+  trente champ d'application ValeurTitresCotes759
+  centimes champ d'application ValeurTitresCotes759
+  donation champ d'application ValeurTitresCotes759
+  donation_sur_trente champ d'application ValeurTitresCotes759
+  sans_cours_du_jour champ d'application ValeurTitresCotes759
+  sans_liste champ d'application ValeurTitresCotes759
+  vingt_neuf champ d'application ValeurTitresCotes759
+  trente_et_un champ d'application ValeurTitresCotes759
+  non_cotée champ d'application ValeurTitresCotes759
+
+champ d'application TestValeurTitresCotes759:
+  # LEGIARTI000006305374, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_jour.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; succession au cours du jour.
+  définition au_jour.valeur_mobilière_admise_sur_marché_réglementé égal à vrai
+  définition au_jour.type_de_transmission égal à Succession759
+  définition au_jour.cours_moyen_du_jour_de_transmission égal à Présent contenu 150 €
+  définition au_jour.trente_derniers_cours_avant_transmission égal à Présent contenu [100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 130 €]
+  définition au_jour.base_des_cours_retenue égal à CoursMoyenDuJour
+  assertion au_jour.valeur_unitaire_retenue = Présent contenu 150 €
+  assertion au_jour.état_du_calcul sous forme Calculé
+  # LEGIARTI000006305374, date de début de la version : le cas s'applique dès le premier jour.
+  définition trente.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; succession sur trente cours : (29 × 100 € + 130 €) / 30 = 101 €.
+  définition trente.valeur_mobilière_admise_sur_marché_réglementé égal à vrai
+  définition trente.type_de_transmission égal à Succession759
+  définition trente.cours_moyen_du_jour_de_transmission égal à Présent contenu 150 €
+  définition trente.trente_derniers_cours_avant_transmission égal à Présent contenu [100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 130 €]
+  définition trente.base_des_cours_retenue égal à TrenteDerniersCours
+  assertion trente.valeur_unitaire_retenue = Présent contenu 101 €
+  assertion trente.état_du_calcul sous forme Calculé
+  # LEGIARTI000006305374, date de début de la version : le cas s'applique dès le premier jour.
+  définition centimes.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyenne de 100 € (29 fois) et 100,50 € = 100,0167 €, arrondie à 100,02 €.
+  définition centimes.valeur_mobilière_admise_sur_marché_réglementé égal à vrai
+  définition centimes.type_de_transmission égal à Succession759
+  définition centimes.cours_moyen_du_jour_de_transmission égal à Présent contenu 150 €
+  définition centimes.trente_derniers_cours_avant_transmission égal à Présent contenu [100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100,50 €]
+  définition centimes.base_des_cours_retenue égal à TrenteDerniersCours
+  assertion centimes.valeur_unitaire_retenue = Présent contenu 100,02 €
+  assertion centimes.état_du_calcul sous forme Calculé
+  # LEGIARTI000006305374, date de début de la version : le cas s'applique dès le premier jour.
+  définition donation.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre transmission gratuite au cours du jour.
+  définition donation.valeur_mobilière_admise_sur_marché_réglementé égal à vrai
+  définition donation.type_de_transmission égal à AutreTransmissionÀTitreGratuit
+  définition donation.cours_moyen_du_jour_de_transmission égal à Présent contenu 150 €
+  définition donation.trente_derniers_cours_avant_transmission égal à Présent contenu [100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 130 €]
+  définition donation.base_des_cours_retenue égal à CoursMoyenDuJour
+  assertion donation.valeur_unitaire_retenue = Présent contenu 150 €
+  assertion donation.état_du_calcul sous forme Calculé
+  # LEGIARTI000006305374, date de début de la version : le cas s'applique dès le premier jour.
+  définition donation_sur_trente.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la moyenne des trente cours est réservée aux successions.
+  définition donation_sur_trente.valeur_mobilière_admise_sur_marché_réglementé égal à vrai
+  définition donation_sur_trente.type_de_transmission égal à AutreTransmissionÀTitreGratuit
+  définition donation_sur_trente.cours_moyen_du_jour_de_transmission égal à Présent contenu 150 €
+  définition donation_sur_trente.trente_derniers_cours_avant_transmission égal à Présent contenu [100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 130 €]
+  définition donation_sur_trente.base_des_cours_retenue égal à TrenteDerniersCours
+  assertion (selon donation_sur_trente.valeur_unitaire_retenue sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion donation_sur_trente.état_du_calcul sous forme HorsChamp
+  # LEGIARTI000006305374, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_cours_du_jour.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cours du jour non fourni.
+  définition sans_cours_du_jour.valeur_mobilière_admise_sur_marché_réglementé égal à vrai
+  définition sans_cours_du_jour.type_de_transmission égal à Succession759
+  définition sans_cours_du_jour.cours_moyen_du_jour_de_transmission égal à Absent
+  définition sans_cours_du_jour.trente_derniers_cours_avant_transmission égal à Présent contenu [100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 130 €]
+  définition sans_cours_du_jour.base_des_cours_retenue égal à CoursMoyenDuJour
+  assertion (selon sans_cours_du_jour.valeur_unitaire_retenue sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion sans_cours_du_jour.état_du_calcul sous forme DonnéesManquantes
+  # LEGIARTI000006305374, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_liste.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; liste des cours non fournie.
+  définition sans_liste.valeur_mobilière_admise_sur_marché_réglementé égal à vrai
+  définition sans_liste.type_de_transmission égal à Succession759
+  définition sans_liste.cours_moyen_du_jour_de_transmission égal à Présent contenu 150 €
+  définition sans_liste.trente_derniers_cours_avant_transmission égal à Absent
+  définition sans_liste.base_des_cours_retenue égal à TrenteDerniersCours
+  assertion (selon sans_liste.valeur_unitaire_retenue sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion sans_liste.état_du_calcul sous forme DonnéesManquantes
+  # LEGIARTI000006305374, date de début de la version : le cas s'applique dès le premier jour.
+  définition vingt_neuf.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vingt-neuf cours seulement.
+  définition vingt_neuf.valeur_mobilière_admise_sur_marché_réglementé égal à vrai
+  définition vingt_neuf.type_de_transmission égal à Succession759
+  définition vingt_neuf.cours_moyen_du_jour_de_transmission égal à Présent contenu 150 €
+  définition vingt_neuf.trente_derniers_cours_avant_transmission égal à Présent contenu [100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €]
+  définition vingt_neuf.base_des_cours_retenue égal à TrenteDerniersCours
+  assertion (selon vingt_neuf.valeur_unitaire_retenue sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion vingt_neuf.état_du_calcul sous forme DonnéesManquantes
+  # LEGIARTI000006305374, date de début de la version : le cas s'applique dès le premier jour.
+  définition trente_et_un.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trente et un cours.
+  définition trente_et_un.valeur_mobilière_admise_sur_marché_réglementé égal à vrai
+  définition trente_et_un.type_de_transmission égal à Succession759
+  définition trente_et_un.cours_moyen_du_jour_de_transmission égal à Présent contenu 150 €
+  définition trente_et_un.trente_derniers_cours_avant_transmission égal à Présent contenu [100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €]
+  définition trente_et_un.base_des_cours_retenue égal à TrenteDerniersCours
+  assertion (selon trente_et_un.valeur_unitaire_retenue sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion trente_et_un.état_du_calcul sous forme DonnéesManquantes
+  # LEGIARTI000006305374, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_cotée.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; valeur non admise sur un marché réglementé.
+  définition non_cotée.valeur_mobilière_admise_sur_marché_réglementé égal à faux
+  définition non_cotée.type_de_transmission égal à Succession759
+  définition non_cotée.cours_moyen_du_jour_de_transmission égal à Présent contenu 150 €
+  définition non_cotée.trente_derniers_cours_avant_transmission égal à Présent contenu [100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 100 €; 130 €]
+  définition non_cotée.base_des_cours_retenue égal à CoursMoyenDuJour
+  assertion (selon non_cotée.valeur_unitaire_retenue sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion non_cotée.état_du_calcul sous forme HorsChamp
+```

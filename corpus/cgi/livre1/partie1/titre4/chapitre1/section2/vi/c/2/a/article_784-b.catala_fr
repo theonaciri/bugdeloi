@@ -1,0 +1,74 @@
+#### Article 784 B|LEGIARTI000006305430
+
+En cas de donation-partage faite à des descendants de degrés différents, les droits sont liquidés en fonction du lien de parenté entre l'ascendant donateur et les descendants allotis.
+
+Interface `LienParentéDonationPartageDegrés784B@v1`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+L’appelant apprécie s’il s’agit d’une donation-partage faite à des descendants de degrés différents, désigne l’ascendant donateur et fournit les descendants allotis avec leur lien de parenté avec lui. La sortie donne, pour chacun, le lien à retenir pour la liquidation. L’identifiant du donateur n’entre pas dans le calcul, les liens étant déjà exprimés par rapport à lui ; la liquidation et les abattements ne sont pas traduits.
+
+```catala
+déclaration énumération LienParentéDonationPartageDegrés784BLien:
+  -- Enfant
+  -- PetitEnfant
+  -- ArrièrePetitEnfant
+  -- AutreDescendant
+
+déclaration structure LienParentéDonationPartageDegrés784BDescendant:
+  donnée identifiant contenu entier
+  donnée lien_avec_le_donateur contenu LienParentéDonationPartageDegrés784BLien
+
+déclaration champ d'application LienParentéDonationPartageDegrés784B:
+  entrée date_d_application contenu date
+  entrée appréciation_donation_partage_à_descendants_de_degrés_différents contenu booléen
+  entrée donateur_ascendant contenu entier
+  entrée descendants_allotis contenu liste de LienParentéDonationPartageDegrés784BDescendant
+  résultat lien_de_parenté_de_liquidation contenu liste de LienParentéDonationPartageDegrés784BDescendant
+
+champ d'application LienParentéDonationPartageDegrés784B:
+  # LEGIARTI000006305430, début de validité de la version.
+  assertion date_d_application >= |2007-01-01|
+  # Cohérence des entrées, CGI, article 784 B : identifiants uniques.
+  assertion pour tout a parmi descendants_allotis on a
+    (nombre de (liste de b parmi descendants_allotis tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 784 B : sans doublon.
+    = 1
+
+  # CGI, article 784 B : droits liquidés selon le lien entre l'ascendant donateur et chaque descendant alloti.
+  définition lien_de_parenté_de_liquidation égal à
+    si appréciation_donation_partage_à_descendants_de_degrés_différents alors descendants_allotis
+    sinon []
+
+#[test]
+déclaration champ d'application TestLienParentéDonationPartageDegrés784B:
+  autre_descendant champ d'application LienParentéDonationPartageDegrés784B
+  degrés_différents champ d'application LienParentéDonationPartageDegrés784B
+  autre_donation champ d'application LienParentéDonationPartageDegrés784B
+
+champ d'application TestLienParentéDonationPartageDegrés784B:
+  # LEGIARTI000006305430, date de début de la version : le cas s'applique dès le premier jour.
+  définition degrés_différents.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois descendants de degrés différents.
+  définition degrés_différents.appréciation_donation_partage_à_descendants_de_degrés_différents égal à vrai
+  définition degrés_différents.donateur_ascendant égal à 100
+  définition degrés_différents.descendants_allotis égal à [LienParentéDonationPartageDegrés784BDescendant { -- identifiant: 1 -- lien_avec_le_donateur: Enfant }; LienParentéDonationPartageDegrés784BDescendant { -- identifiant: 2 -- lien_avec_le_donateur: PetitEnfant }; LienParentéDonationPartageDegrés784BDescendant { -- identifiant: 3 -- lien_avec_le_donateur: ArrièrePetitEnfant }]
+  assertion nombre de degrés_différents.lien_de_parenté_de_liquidation = 3
+  assertion existe x parmi degrés_différents.lien_de_parenté_de_liquidation tel que x.identifiant = 1 et (x.lien_avec_le_donateur sous forme Enfant)
+  assertion existe x parmi degrés_différents.lien_de_parenté_de_liquidation tel que x.identifiant = 2 et (x.lien_avec_le_donateur sous forme PetitEnfant)
+  assertion existe x parmi degrés_différents.lien_de_parenté_de_liquidation tel que x.identifiant = 3 et (x.lien_avec_le_donateur sous forme ArrièrePetitEnfant)
+  # LEGIARTI000006305430, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_donation.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; donation hors de l'article.
+  définition autre_donation.appréciation_donation_partage_à_descendants_de_degrés_différents égal à faux
+  définition autre_donation.donateur_ascendant égal à 100
+  définition autre_donation.descendants_allotis égal à [LienParentéDonationPartageDegrés784BDescendant { -- identifiant: 1 -- lien_avec_le_donateur: Enfant }; LienParentéDonationPartageDegrés784BDescendant { -- identifiant: 2 -- lien_avec_le_donateur: PetitEnfant }; LienParentéDonationPartageDegrés784BDescendant { -- identifiant: 3 -- lien_avec_le_donateur: ArrièrePetitEnfant }]
+  assertion nombre de autre_donation.lien_de_parenté_de_liquidation = 0
+  # LEGIARTI000006305430, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; descendant d'un autre degré : identifiant et lien conservés.
+  définition autre_descendant.date_d_application égal à |2007-01-01|
+  définition autre_descendant.appréciation_donation_partage_à_descendants_de_degrés_différents égal à vrai
+  définition autre_descendant.donateur_ascendant égal à 100
+  définition autre_descendant.descendants_allotis égal à [LienParentéDonationPartageDegrés784BDescendant { -- identifiant: 4 -- lien_avec_le_donateur: AutreDescendant }]
+  assertion nombre de autre_descendant.lien_de_parenté_de_liquidation = 1
+  assertion existe x parmi autre_descendant.lien_de_parenté_de_liquidation tel que
+    x.identifiant = 4 et (x.lien_avec_le_donateur sous forme AutreDescendant)
+```

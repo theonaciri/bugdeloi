@@ -1,0 +1,199 @@
+#### Article 763|LEGIARTI000006305381
+
+Lorsque la mutation porte seulement sur une nue-propriété ou un usufruit, les actes et déclarations relatifs à des transmissions à titre gratuit doivent faire connaître la date et le lieu de la naissance de l'usufruitier ; et, si la naissance est arrivée hors de France, il est, en outre, justifié de cette date avant l'enregistrement. A défaut de quoi, il est perçu les droits les plus élevés qui pourraient être dus au Trésor, sauf, comme il est dit à l'article 1965 C, restitution du trop-perçu sur la représentation de l'acte de naissance, dans le cas où la naissance aurait eu lieu hors de France.
+
+Interface `JustificationNaissanceUsufruitier763@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant qualifie la mutation à titre gratuit, indique si la date et le lieu de naissance de l’usufruitier sont mentionnés, si la naissance a eu lieu hors de France, si la date y est justifiée avant l’enregistrement, fournit les droits les plus élevés qui pourraient être dus et indique si l’acte de naissance est produit ensuite. Les sorties disent si les mentions sont requises et complètes, si une justification préalable est requise, les droits perçus à défaut et si une restitution est à examiner selon l’article 1965 C. Le calcul des droits et de la restitution n’est pas traduit.
+
+```catala
+déclaration énumération JustificationNaissanceUsufruitier763Mutation:
+  -- NuePropriétéSeule
+  -- UsufruitSeul
+  -- AutreMutation763
+
+déclaration structure JustificationNaissanceUsufruitier763Mentions:
+  donnée requises contenu booléen
+  donnée complètes contenu booléen
+
+déclaration champ d'application JustificationNaissanceUsufruitier763:
+  entrée date_d_application contenu date
+  entrée mutation_à_titre_gratuit contenu JustificationNaissanceUsufruitier763Mutation
+  entrée date_et_lieu_de_naissance_mentionnés contenu booléen
+  entrée naissance_hors_de_france contenu booléen
+  entrée date_justifiée_avant_enregistrement contenu booléen
+  entrée droits_maximaux_pouvant_être_dus contenu argent
+  entrée acte_de_naissance_produit_après contenu booléen
+  interne visée contenu booléen
+  interne à_défaut contenu booléen
+  résultat mentions_requises_et_complètes contenu JustificationNaissanceUsufruitier763Mentions
+  résultat justification_préalable_requise contenu booléen
+  résultat droits_à_percevoir_par_défaut contenu optionnel de argent
+  résultat restitution_à_examiner_selon_1965_c contenu booléen
+
+champ d'application JustificationNaissanceUsufruitier763:
+  # LEGIARTI000006305381, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 763 : des droits ne sont pas négatifs.
+  assertion droits_maximaux_pouvant_être_dus >= 0 €
+
+  définition visée égal à
+    selon mutation_à_titre_gratuit sous forme
+    -- NuePropriétéSeule : vrai
+    -- UsufruitSeul : vrai
+    -- AutreMutation763 : faux
+
+  # CGI, article 763, première phrase : date et lieu de naissance de l'usufruitier ; naissance hors de France
+  # justifiée avant l'enregistrement.
+  définition mentions_requises_et_complètes égal à
+    JustificationNaissanceUsufruitier763Mentions {
+      -- requises: visée
+      -- complètes: visée et date_et_lieu_de_naissance_mentionnés
+    }
+
+  définition justification_préalable_requise égal à visée et naissance_hors_de_france
+
+  définition à_défaut égal à
+    visée
+    et (non date_et_lieu_de_naissance_mentionnés
+        ou (justification_préalable_requise et non date_justifiée_avant_enregistrement))
+
+  # CGI, article 763, seconde phrase : à défaut, droits les plus élevés ; restitution selon l'article 1965 C si
+  # l'acte est représenté pour une naissance hors de France.
+  définition droits_à_percevoir_par_défaut égal à
+    si à_défaut alors Présent contenu droits_maximaux_pouvant_être_dus sinon Absent
+
+  définition restitution_à_examiner_selon_1965_c égal à
+    à_défaut et naissance_hors_de_france et acte_de_naissance_produit_après
+
+#[test]
+déclaration champ d'application TestJustificationNaissanceUsufruitier763:
+  complet champ d'application JustificationNaissanceUsufruitier763
+  mentions_absentes champ d'application JustificationNaissanceUsufruitier763
+  étranger_justifié champ d'application JustificationNaissanceUsufruitier763
+  étranger_non_justifié champ d'application JustificationNaissanceUsufruitier763
+  acte_produit champ d'application JustificationNaissanceUsufruitier763
+  étranger_sans_mention champ d'application JustificationNaissanceUsufruitier763
+  france_acte_produit champ d'application JustificationNaissanceUsufruitier763
+  autre_mutation champ d'application JustificationNaissanceUsufruitier763
+
+champ d'application TestJustificationNaissanceUsufruitier763:
+  # LEGIARTI000006305381, date de début de la version : le cas s'applique dès le premier jour.
+  définition complet.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; naissance en France mentionnée.
+  définition complet.mutation_à_titre_gratuit égal à NuePropriétéSeule
+  définition complet.date_et_lieu_de_naissance_mentionnés égal à vrai
+  définition complet.naissance_hors_de_france égal à faux
+  définition complet.date_justifiée_avant_enregistrement égal à faux
+  définition complet.droits_maximaux_pouvant_être_dus égal à 10 000 €
+  définition complet.acte_de_naissance_produit_après égal à faux
+  assertion complet.mentions_requises_et_complètes.requises
+  assertion complet.mentions_requises_et_complètes.complètes
+  assertion non complet.justification_préalable_requise
+  assertion (selon complet.droits_à_percevoir_par_défaut sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion non complet.restitution_à_examiner_selon_1965_c
+  # LEGIARTI000006305381, date de début de la version : le cas s'applique dès le premier jour.
+  définition mentions_absentes.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mentions absentes : droits les plus élevés.
+  définition mentions_absentes.mutation_à_titre_gratuit égal à UsufruitSeul
+  définition mentions_absentes.date_et_lieu_de_naissance_mentionnés égal à faux
+  définition mentions_absentes.naissance_hors_de_france égal à faux
+  définition mentions_absentes.date_justifiée_avant_enregistrement égal à faux
+  définition mentions_absentes.droits_maximaux_pouvant_être_dus égal à 10 000 €
+  définition mentions_absentes.acte_de_naissance_produit_après égal à faux
+  assertion mentions_absentes.mentions_requises_et_complètes.requises
+  assertion non mentions_absentes.mentions_requises_et_complètes.complètes
+  assertion non mentions_absentes.justification_préalable_requise
+  assertion mentions_absentes.droits_à_percevoir_par_défaut = Présent contenu 10 000 €
+  assertion non mentions_absentes.restitution_à_examiner_selon_1965_c
+  # LEGIARTI000006305381, date de début de la version : le cas s'applique dès le premier jour.
+  définition étranger_justifié.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; naissance hors de France justifiée.
+  définition étranger_justifié.mutation_à_titre_gratuit égal à NuePropriétéSeule
+  définition étranger_justifié.date_et_lieu_de_naissance_mentionnés égal à vrai
+  définition étranger_justifié.naissance_hors_de_france égal à vrai
+  définition étranger_justifié.date_justifiée_avant_enregistrement égal à vrai
+  définition étranger_justifié.droits_maximaux_pouvant_être_dus égal à 10 000 €
+  définition étranger_justifié.acte_de_naissance_produit_après égal à faux
+  assertion étranger_justifié.mentions_requises_et_complètes.requises
+  assertion étranger_justifié.mentions_requises_et_complètes.complètes
+  assertion étranger_justifié.justification_préalable_requise
+  assertion (selon étranger_justifié.droits_à_percevoir_par_défaut sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion non étranger_justifié.restitution_à_examiner_selon_1965_c
+  # LEGIARTI000006305381, date de début de la version : le cas s'applique dès le premier jour.
+  définition étranger_non_justifié.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; naissance hors de France non justifiée.
+  définition étranger_non_justifié.mutation_à_titre_gratuit égal à NuePropriétéSeule
+  définition étranger_non_justifié.date_et_lieu_de_naissance_mentionnés égal à vrai
+  définition étranger_non_justifié.naissance_hors_de_france égal à vrai
+  définition étranger_non_justifié.date_justifiée_avant_enregistrement égal à faux
+  définition étranger_non_justifié.droits_maximaux_pouvant_être_dus égal à 10 000 €
+  définition étranger_non_justifié.acte_de_naissance_produit_après égal à faux
+  assertion étranger_non_justifié.mentions_requises_et_complètes.requises
+  assertion étranger_non_justifié.mentions_requises_et_complètes.complètes
+  assertion étranger_non_justifié.justification_préalable_requise
+  assertion étranger_non_justifié.droits_à_percevoir_par_défaut = Présent contenu 10 000 €
+  assertion non étranger_non_justifié.restitution_à_examiner_selon_1965_c
+  # LEGIARTI000006305381, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte_produit.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte produit ensuite : restitution à examiner.
+  définition acte_produit.mutation_à_titre_gratuit égal à NuePropriétéSeule
+  définition acte_produit.date_et_lieu_de_naissance_mentionnés égal à vrai
+  définition acte_produit.naissance_hors_de_france égal à vrai
+  définition acte_produit.date_justifiée_avant_enregistrement égal à faux
+  définition acte_produit.droits_maximaux_pouvant_être_dus égal à 10 000 €
+  définition acte_produit.acte_de_naissance_produit_après égal à vrai
+  assertion acte_produit.mentions_requises_et_complètes.requises
+  assertion acte_produit.mentions_requises_et_complètes.complètes
+  assertion acte_produit.justification_préalable_requise
+  assertion acte_produit.droits_à_percevoir_par_défaut = Présent contenu 10 000 €
+  assertion acte_produit.restitution_à_examiner_selon_1965_c
+  # LEGIARTI000006305381, date de début de la version : le cas s'applique dès le premier jour.
+  définition étranger_sans_mention.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; naissance hors de France, mentions absentes mais date justifiée, acte produit ensuite.
+  définition étranger_sans_mention.mutation_à_titre_gratuit égal à NuePropriétéSeule
+  définition étranger_sans_mention.date_et_lieu_de_naissance_mentionnés égal à faux
+  définition étranger_sans_mention.naissance_hors_de_france égal à vrai
+  définition étranger_sans_mention.date_justifiée_avant_enregistrement égal à vrai
+  définition étranger_sans_mention.droits_maximaux_pouvant_être_dus égal à 10 000 €
+  définition étranger_sans_mention.acte_de_naissance_produit_après égal à vrai
+  assertion étranger_sans_mention.mentions_requises_et_complètes.requises
+  assertion non étranger_sans_mention.mentions_requises_et_complètes.complètes
+  assertion étranger_sans_mention.justification_préalable_requise
+  assertion étranger_sans_mention.droits_à_percevoir_par_défaut = Présent contenu 10 000 €
+  assertion étranger_sans_mention.restitution_à_examiner_selon_1965_c
+  # LEGIARTI000006305381, date de début de la version : le cas s'applique dès le premier jour.
+  définition france_acte_produit.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; naissance en France sans mention : aucune restitution au titre de ce texte.
+  définition france_acte_produit.mutation_à_titre_gratuit égal à NuePropriétéSeule
+  définition france_acte_produit.date_et_lieu_de_naissance_mentionnés égal à faux
+  définition france_acte_produit.naissance_hors_de_france égal à faux
+  définition france_acte_produit.date_justifiée_avant_enregistrement égal à faux
+  définition france_acte_produit.droits_maximaux_pouvant_être_dus égal à 10 000 €
+  définition france_acte_produit.acte_de_naissance_produit_après égal à vrai
+  assertion france_acte_produit.mentions_requises_et_complètes.requises
+  assertion non france_acte_produit.mentions_requises_et_complètes.complètes
+  assertion non france_acte_produit.justification_préalable_requise
+  assertion france_acte_produit.droits_à_percevoir_par_défaut = Présent contenu 10 000 €
+  assertion non france_acte_produit.restitution_à_examiner_selon_1965_c
+  # LEGIARTI000006305381, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_mutation.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mutation en pleine propriété.
+  définition autre_mutation.mutation_à_titre_gratuit égal à AutreMutation763
+  définition autre_mutation.date_et_lieu_de_naissance_mentionnés égal à faux
+  définition autre_mutation.naissance_hors_de_france égal à vrai
+  définition autre_mutation.date_justifiée_avant_enregistrement égal à faux
+  définition autre_mutation.droits_maximaux_pouvant_être_dus égal à 10 000 €
+  définition autre_mutation.acte_de_naissance_produit_après égal à vrai
+  assertion non autre_mutation.mentions_requises_et_complètes.requises
+  assertion non autre_mutation.mentions_requises_et_complètes.complètes
+  assertion non autre_mutation.justification_préalable_requise
+  assertion (selon autre_mutation.droits_à_percevoir_par_défaut sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion non autre_mutation.restitution_à_examiner_selon_1965_c
+```

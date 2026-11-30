@@ -1,0 +1,112 @@
+#### Article 1403|LEGIARTI000006306077
+
+Tant que la mutation cadastrale n'a pas été faite, l'ancien propriétaire continue à être imposé au rôle, et lui ou ses héritiers naturels peuvent être contraints au paiement de la taxe foncière, sauf leur recours contre le nouveau propriétaire.
+
+Interface `AncienProprietaireRole1403@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant indique si une mutation de propriété est intervenue, si la mutation cadastrale est faite au moment examiné, désigne l’ancien et le nouveau propriétaire et les héritiers naturels qualifiés. Les sorties désignent le propriétaire maintenu au rôle, les personnes pouvant être contraintes au paiement et le recours réservé contre le nouveau propriétaire. La contrainte, la succession et le recours ne sont pas traduits.
+
+```catala
+déclaration structure AncienProprietaireRole1403Propriétaires:
+  donnée ancien contenu entier
+  donnée nouveau contenu entier
+
+déclaration champ d'application AncienProprietaireRole1403:
+  entrée date_d_application contenu date
+  entrée mutation_de_propriété_intervenue contenu booléen
+  entrée mutation_cadastrale_faite_au_moment_examiné contenu booléen
+  entrée ancien_et_nouveau_propriétaire contenu AncienProprietaireRole1403Propriétaires
+  entrée héritiers_naturels_qualifiés contenu liste de entier
+  interne en_attente contenu booléen
+  résultat ancien_propriétaire_maintenu_au_rôle contenu optionnel de entier
+  résultat personnes_pouvant_être_contraintes_au_paiement contenu liste de entier
+  résultat recours_contre_nouveau_propriétaire_réservé contenu optionnel de entier
+
+champ d'application AncienProprietaireRole1403:
+  # LEGIARTI000006306077, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 1403 : deux propriétaires distincts, héritiers distincts de l'ancien.
+  assertion ancien_et_nouveau_propriétaire.ancien != ancien_et_nouveau_propriétaire.nouveau
+    et (pour tout a parmi héritiers_naturels_qualifiés on a
+          a != ancien_et_nouveau_propriétaire.ancien
+          et (nombre de (liste de b parmi héritiers_naturels_qualifiés tel que b = a))
+            # Cohérence des entrées, CGI, article 1403 : sans doublon.
+            = 1)
+
+  définition en_attente égal à
+    mutation_de_propriété_intervenue et non mutation_cadastrale_faite_au_moment_examiné
+
+  # TODO juridique : « lui ou ses héritiers naturels » est restitué par la liste de l'ancien propriétaire et de ses
+  # héritiers, sans ordre de préférence.
+  # CGI, article 1403 : ancien propriétaire maintenu au rôle tant que la mutation cadastrale n'est pas faite.
+  définition ancien_propriétaire_maintenu_au_rôle égal à
+    si en_attente alors Présent contenu ancien_et_nouveau_propriétaire.ancien sinon Absent
+
+  définition personnes_pouvant_être_contraintes_au_paiement égal à
+    si en_attente alors [ancien_et_nouveau_propriétaire.ancien] ++ héritiers_naturels_qualifiés sinon []
+
+  # CGI, article 1403 : « sauf leur recours contre le nouveau propriétaire ».
+  définition recours_contre_nouveau_propriétaire_réservé égal à
+    si en_attente alors Présent contenu ancien_et_nouveau_propriétaire.nouveau sinon Absent
+
+#[test]
+déclaration champ d'application TestAncienProprietaireRole1403:
+  en_attente champ d'application AncienProprietaireRole1403
+  sans_héritier champ d'application AncienProprietaireRole1403
+  faite champ d'application AncienProprietaireRole1403
+  sans_mutation champ d'application AncienProprietaireRole1403
+
+champ d'application TestAncienProprietaireRole1403:
+  # LEGIARTI000006306077, date de début de la version : le cas s'applique dès le premier jour.
+  définition en_attente.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mutation cadastrale non faite, deux héritiers.
+  définition en_attente.mutation_de_propriété_intervenue égal à vrai
+  définition en_attente.mutation_cadastrale_faite_au_moment_examiné égal à faux
+  définition en_attente.ancien_et_nouveau_propriétaire égal à AncienProprietaireRole1403Propriétaires { -- ancien: 1 -- nouveau: 9 }
+  définition en_attente.héritiers_naturels_qualifiés égal à [2; 3]
+  assertion en_attente.ancien_propriétaire_maintenu_au_rôle = Présent contenu 1
+  assertion nombre de en_attente.personnes_pouvant_être_contraintes_au_paiement = 3
+  assertion existe x parmi en_attente.personnes_pouvant_être_contraintes_au_paiement tel que x = 1
+  assertion existe x parmi en_attente.personnes_pouvant_être_contraintes_au_paiement tel que x = 2
+  assertion existe x parmi en_attente.personnes_pouvant_être_contraintes_au_paiement tel que x = 3
+  assertion en_attente.recours_contre_nouveau_propriétaire_réservé = Présent contenu 9
+  # LEGIARTI000006306077, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_héritier.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun héritier qualifié.
+  définition sans_héritier.mutation_de_propriété_intervenue égal à vrai
+  définition sans_héritier.mutation_cadastrale_faite_au_moment_examiné égal à faux
+  définition sans_héritier.ancien_et_nouveau_propriétaire égal à AncienProprietaireRole1403Propriétaires { -- ancien: 1 -- nouveau: 9 }
+  définition sans_héritier.héritiers_naturels_qualifiés égal à []
+  assertion sans_héritier.ancien_propriétaire_maintenu_au_rôle = Présent contenu 1
+  assertion nombre de sans_héritier.personnes_pouvant_être_contraintes_au_paiement = 1
+  assertion existe x parmi sans_héritier.personnes_pouvant_être_contraintes_au_paiement tel que x = 1
+  assertion sans_héritier.recours_contre_nouveau_propriétaire_réservé = Présent contenu 9
+  # LEGIARTI000006306077, date de début de la version : le cas s'applique dès le premier jour.
+  définition faite.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mutation cadastrale faite.
+  définition faite.mutation_de_propriété_intervenue égal à vrai
+  définition faite.mutation_cadastrale_faite_au_moment_examiné égal à vrai
+  définition faite.ancien_et_nouveau_propriétaire égal à AncienProprietaireRole1403Propriétaires { -- ancien: 1 -- nouveau: 9 }
+  définition faite.héritiers_naturels_qualifiés égal à [2; 3]
+  assertion (selon faite.ancien_propriétaire_maintenu_au_rôle sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de faite.personnes_pouvant_être_contraintes_au_paiement = 0
+  assertion (selon faite.recours_contre_nouveau_propriétaire_réservé sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006306077, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_mutation.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mutation de propriété.
+  définition sans_mutation.mutation_de_propriété_intervenue égal à faux
+  définition sans_mutation.mutation_cadastrale_faite_au_moment_examiné égal à faux
+  définition sans_mutation.ancien_et_nouveau_propriétaire égal à AncienProprietaireRole1403Propriétaires { -- ancien: 1 -- nouveau: 9 }
+  définition sans_mutation.héritiers_naturels_qualifiés égal à [2; 3]
+  assertion (selon sans_mutation.ancien_propriétaire_maintenu_au_rôle sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de sans_mutation.personnes_pouvant_être_contraintes_au_paiement = 0
+  assertion (selon sans_mutation.recours_contre_nouveau_propriétaire_réservé sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

@@ -1,0 +1,517 @@
+#### Article 298 quinquies|LEGIARTI000006304523
+
+I. - Le remboursement forfaitaire institué par l'article 298 quater bénéficie : a) Aux exploitants agricoles qui vendent des animaux de boucherie et de charcuterie définis par décret (1), soit à une personne redevable de la taxe sur la valeur ajoutée au titre de ces mêmes animaux, soit, en vue de l'abattage, à une personne redevable de la taxe sur la valeur ajoutée au titre de la vente des viandes provenant des animaux susvisés, soit à des personnes morales non assujetties qui réalisent des acquisitions intracommunautaires imposables dans l'Etat membre de la Communauté européenne où arrive le bien expédié ou transporté, soit à l'exportation ; b) Aux exploitants agricoles qui vendent les mêmes animaux à des exploitants agricoles bénéficiaires du remboursement forfaitaire en vertu des dispositions du a. II. - Le remboursement forfaitaire alloué au revendeur est liquidé sur la différence entre le prix de vente et le prix d'achat de l'animal vivant. L'application de ces dispositions est subordonnée à la publication d'un décret en conseil d'Etat pris après avis des organisations professionnelles intéressées (2). Ce décret fixe notamment les modalités de contrôle et d'identification des animaux vivants et les formalités administratives auxquelles ce remboursement est soumis, ainsi que les modalités de décompte de l'assiette du remboursement. Le même texte peut fixer la base sur laquelle est décompté le remboursement forfaitaire dans le cas où le prix de cession des animaux excède leur valeur normale en poids de viande (3). Dans le cas visé au I-b le remboursement forfaitaire est liquidé dans les conditions suivantes : Le montant global du remboursement forfaitaire alloué au vendeur et au revendeur est décompté à partir des ventes d'animaux vivants réalisées par le revendeur ; Dans la limite de ces ventes, celui-ci délivre à ses fournisseurs des attestations concernant les achats d'animaux effectués au cours de la même année ou au cours de l'année précédente ; Le remboursement forfaitaire est versé aux fournisseurs sur la base des attestations qu'ils ont reçues ; il est versé au revendeur sur la différence entre le montant de ses ventes et celui des attestations qu'il a délivrées. (1) Annexe III, art. 65 A. (2) Annexe II, art. 267 ter. (3) Annexe II, art. 267 bis-7.
+
+Interface `RemboursementForfaitaireAnimaux@v1`. Version applicable du 1995-10-27 au 2222-02-22 exclu.
+
+L’appelant apprécie si l’exploitant et les animaux sont visés, qualifie le débouché de la vente et l’applicabilité du décret, puis fournit les achats et les ventes d’animaux avec leur référence (`ventes` doit contenir toutes les ventes du revendeur pouvant correspondre à un achat fourni, quelle que soit leur année, faute de quoi un achat déjà imputé à une vente antérieure serait déduit de nouveau ; le programme ne peut pas détecter une vente omise), l’année au titre de laquelle le remboursement est demandé et les attestations délivrées aux fournisseurs. La première sortie dit si la vente ouvre le remboursement par la voie du a ou du b. La seconde donne les assiettes brutes par bénéficiaire ; le taux, les contrôles et les formalités réglementaires ne sont pas traduits, non plus que les notes de renvoi aux annexes.
+
+```catala
+déclaration énumération RemboursementForfaitaireAnimauxDébouché:
+  -- VenteÀUnRedevableSurLesAnimaux
+  -- VentePourAbattageÀUnRedevableSurLesViandes
+  -- VenteÀUnePersonneMoraleAcquisitionTaxée
+  -- VenteÀLExportation
+  -- VenteÀUnExploitantBénéficiaireDuA
+  -- AutreVente
+
+déclaration énumération RemboursementForfaitaireAnimauxVoie:
+  -- VoieA
+  -- VoieB
+
+déclaration structure RemboursementForfaitaireAnimauxAchat:
+  donnée identifiant contenu entier
+  donnée fournisseur contenu entier
+  donnée date_d_achat contenu date
+  donnée prix contenu argent
+  donnée référence contenu entier
+
+déclaration structure RemboursementForfaitaireAnimauxVente:
+  donnée date_de_vente contenu date
+  donnée prix contenu argent
+  donnée référence contenu entier
+
+déclaration structure RemboursementForfaitaireAnimauxAttestation:
+  donnée fournisseur contenu entier
+  donnée date_de_délivrance contenu date
+  donnée identifiants_des_achats contenu liste de entier
+  donnée montant contenu argent
+
+déclaration énumération RemboursementForfaitaireAnimauxBénéficiaire:
+  -- Fournisseur contenu entier
+  -- Revendeur
+
+déclaration structure RemboursementForfaitaireAnimauxAssiette:
+  donnée bénéficiaire contenu RemboursementForfaitaireAnimauxBénéficiaire
+  donnée montant contenu argent
+
+déclaration champ d'application RemboursementForfaitaireAnimaux:
+  entrée date_d_application contenu date
+  entrée appréciation_exploitant_et_animal_visés contenu booléen
+  entrée appréciation_catégorie_d_acheteur_et_vente contenu RemboursementForfaitaireAnimauxDébouché
+  entrée appréciation_décret_applicable contenu booléen
+  entrée achats contenu liste de RemboursementForfaitaireAnimauxAchat
+  entrée ventes contenu liste de RemboursementForfaitaireAnimauxVente
+  entrée année_de_référence_du_remboursement contenu entier
+  entrée attestations contenu liste de RemboursementForfaitaireAnimauxAttestation
+  interne ventes_de_l_année contenu liste de RemboursementForfaitaireAnimauxVente
+  interne attestations_retenues contenu liste de RemboursementForfaitaireAnimauxAttestation
+  interne total_attesté contenu argent
+  interne assiettes_de_la_voie_a contenu liste de RemboursementForfaitaireAnimauxAssiette
+  interne assiettes_de_la_voie_b contenu liste de RemboursementForfaitaireAnimauxAssiette
+  résultat éligibilité_voie_a_ou_b contenu optionnel de RemboursementForfaitaireAnimauxVoie
+  résultat assiettes_brutes contenu liste de RemboursementForfaitaireAnimauxAssiette
+
+champ d'application RemboursementForfaitaireAnimaux:
+  # LEGIARTI000006304523, début de validité de la version.
+  assertion date_d_application >= |1995-10-27|
+  # LEGIARTI000006304523, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2222-02-22|
+  # Cohérence des entrées : identifiants d'achat uniques, pour relier chaque attestation à son achat. La
+  # référence de l'animal ou du lot peut revenir sur plusieurs achats.
+  assertion pour tout a parmi achats on a
+    (nombre de (liste de b parmi achats tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 298 quinquies : sans doublon.
+    = 1
+
+  # CGI, article 298 quinquies, I, a et b : vente d'animaux visés à l'un des débouchés du a, ou à un
+  # exploitant bénéficiaire du remboursement au titre du a.
+  définition éligibilité_voie_a_ou_b égal à
+    si non appréciation_exploitant_et_animal_visés alors Absent
+    sinon
+      selon appréciation_catégorie_d_acheteur_et_vente sous forme
+      -- VenteÀUnRedevableSurLesAnimaux : Présent contenu VoieA
+      -- VentePourAbattageÀUnRedevableSurLesViandes : Présent contenu VoieA
+      -- VenteÀUnePersonneMoraleAcquisitionTaxée : Présent contenu VoieA
+      -- VenteÀLExportation : Présent contenu VoieA
+      -- VenteÀUnExploitantBénéficiaireDuA : Présent contenu VoieB
+      -- AutreVente : Absent
+
+  définition ventes_de_l_année égal à
+    liste de vente parmi ventes tel que
+      (Date.accès_année de vente.date_de_vente) = année_de_référence_du_remboursement
+
+  # TODO juridique : sont retenues les attestations délivrées au cours de l'année de référence dont tous les
+  # achats sont ceux du fournisseur, de cette année ou de la précédente ; l'année de référence est fournie.
+  # CGI, article 298 quinquies, II, cas du I-b, deuxième tiret : attestations sur les achats de la même
+  # année ou de l'année précédente.
+  définition attestations_retenues égal à
+    liste de attestation parmi attestations tel que
+      (Date.accès_année de attestation.date_de_délivrance) = année_de_référence_du_remboursement
+      et (pour tout identifiant_couvert parmi attestation.identifiants_des_achats on a
+        (existe achat parmi achats tel que
+          achat.identifiant = identifiant_couvert
+          et achat.fournisseur = attestation.fournisseur
+          et (Date.accès_année de achat.date_d_achat) <= année_de_référence_du_remboursement
+          # CGI, article 298 quinquies, II : la même année ou l'année précédente.
+          et (Date.accès_année de achat.date_d_achat) >= année_de_référence_du_remboursement - 1))
+
+  définition total_attesté égal à
+    Argent.somme de (transforme chaque attestation parmi attestations_retenues en attestation.montant)
+
+  # TODO juridique : hors du cas du I-b, la différence de prix porte sur les ventes de l'année précédées d'un
+  # achat de même référence (le jour même compris). Chaque achat est imputé une seule fois, sur la première
+  # vente de même référence à sa date ou après ; un lot acheté puis vendu sur deux années est ainsi imputé en
+  # entier la première année. Le texte ne règle pas ce rapprochement. Contrat d'appel : « ventes » contient
+  # toutes les ventes pouvant correspondre à un achat fourni, y compris celles des années antérieures.
+  # CGI, article 298 quinquies, II, premier alinéa : remboursement du revendeur sur la différence entre le
+  # prix de vente et le prix d'achat de l'animal vivant.
+  définition assiettes_de_la_voie_a égal à
+    soit reventes égal à
+      liste de vente parmi ventes_de_l_année tel que
+        existe achat parmi achats tel que
+          achat.référence = vente.référence et achat.date_d_achat <= vente.date_de_vente
+    dans
+    soit achats_imputés égal à
+      liste de achat parmi achats tel que
+        existe vente parmi ventes_de_l_année tel que
+          vente.référence = achat.référence
+          et vente.date_de_vente >= achat.date_d_achat
+          et (pour tout autre parmi ventes on a
+            non (autre.référence = achat.référence
+              et autre.date_de_vente >= achat.date_d_achat
+              et autre.date_de_vente < vente.date_de_vente))
+    dans
+    # CGI, article 298 quinquies, II, premier alinéa : aucune revente, aucune assiette.
+    si nombre de reventes = 0 alors []
+    sinon [
+      RemboursementForfaitaireAnimauxAssiette {
+        -- bénéficiaire: Revendeur
+        -- montant:
+          (Argent.somme de (transforme chaque vente parmi reventes en vente.prix))
+          - (Argent.somme de (transforme chaque achat parmi achats_imputés en achat.prix))
+      }
+    ]
+
+  # CGI, article 298 quinquies, II, cas du I-b : assiette des fournisseurs sur leurs attestations et solde du
+  # revendeur sur ses ventes diminuées des attestations qu'il a délivrées.
+  définition assiettes_de_la_voie_b égal à
+    soit fournisseurs égal à
+      combine tout attestation parmi attestations_retenues dans retenus initialement []
+      avec
+        (si existe f parmi retenus tel que f = attestation.fournisseur
+         alors retenus sinon retenus ++ [attestation.fournisseur])
+    dans
+    (transforme chaque identifiant parmi fournisseurs en
+      RemboursementForfaitaireAnimauxAssiette {
+        -- bénéficiaire: Fournisseur contenu identifiant
+        -- montant:
+          Argent.somme de (transforme chaque attestation parmi
+            (liste de candidate parmi attestations_retenues tel que candidate.fournisseur = identifiant)
+            en attestation.montant)
+      })
+    ++ [
+      RemboursementForfaitaireAnimauxAssiette {
+        -- bénéficiaire: Revendeur
+        -- montant:
+          (Argent.somme de (transforme chaque vente parmi ventes_de_l_année en vente.prix)) - total_attesté
+      }
+    ]
+
+  # CGI, article 298 quinquies, II, deuxième alinéa : application subordonnée au décret.
+  définition assiettes_brutes égal à
+    si non appréciation_décret_applicable alors []
+    sinon
+      selon éligibilité_voie_a_ou_b sous forme
+      -- Présent contenu voie :
+        (selon voie sous forme
+         -- VoieA : assiettes_de_la_voie_a
+         -- VoieB : assiettes_de_la_voie_b)
+      -- Absent : []
+  # CGI, article 298 quinquies, II, cas du I-b : les attestations restent « dans la limite de ces ventes ».
+  assertion (selon éligibilité_voie_a_ou_b sous forme
+    -- Présent contenu voie :
+      (selon voie sous forme
+       -- VoieA : vrai
+       -- VoieB : total_attesté <= (Argent.somme de
+           (transforme chaque vente parmi ventes_de_l_année en vente.prix)))
+    -- Absent : vrai)
+
+#[test]
+déclaration champ d'application TestRemboursementForfaitaireAnimaux:
+  achat_imputé_l_année_précédente champ d'application RemboursementForfaitaireAnimaux
+  attestation_d_un_autre_fournisseur champ d'application RemboursementForfaitaireAnimaux
+  attestation_sur_achat_inconnu champ d'application RemboursementForfaitaireAnimaux
+  attestation_sur_achat_postérieur champ d'application RemboursementForfaitaireAnimaux
+  lot_acheté_en_deux_fois champ d'application RemboursementForfaitaireAnimaux
+  référence_rachetée champ d'application RemboursementForfaitaireAnimaux
+  achat_le_jour_de_la_vente champ d'application RemboursementForfaitaireAnimaux
+  achat_postérieur_à_la_vente champ d'application RemboursementForfaitaireAnimaux
+  vente_à_un_redevable champ d'application RemboursementForfaitaireAnimaux
+  abattage champ d'application RemboursementForfaitaireAnimaux
+  personne_morale champ d'application RemboursementForfaitaireAnimaux
+  exportation champ d'application RemboursementForfaitaireAnimaux
+  voie_b champ d'application RemboursementForfaitaireAnimaux
+  sans_décret champ d'application RemboursementForfaitaireAnimaux
+  autre_vente champ d'application RemboursementForfaitaireAnimaux
+  autre_exploitant champ d'application RemboursementForfaitaireAnimaux
+  année_sans_revente champ d'application RemboursementForfaitaireAnimaux
+  dernier_jour champ d'application RemboursementForfaitaireAnimaux
+  interne achats_d_essai contenu liste de RemboursementForfaitaireAnimauxAchat
+  interne ventes_d_essai contenu liste de RemboursementForfaitaireAnimauxVente
+  interne attestations_d_essai contenu liste de RemboursementForfaitaireAnimauxAttestation
+
+champ d'application TestRemboursementForfaitaireAnimaux:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quatre achats à deux fournisseurs, de 1994 à 1996.
+  définition achats_d_essai égal à [
+    RemboursementForfaitaireAnimauxAchat { -- identifiant: 1 -- fournisseur: 10 -- date_d_achat: |1996-03-01| -- prix: 1 000 € -- référence: 101 };
+    RemboursementForfaitaireAnimauxAchat { -- identifiant: 2 -- fournisseur: 10 -- date_d_achat: |1995-12-15| -- prix: 2 000 € -- référence: 102 };
+    RemboursementForfaitaireAnimauxAchat { -- identifiant: 3 -- fournisseur: 20 -- date_d_achat: |1996-05-01| -- prix: 1 500 € -- référence: 103 };
+    RemboursementForfaitaireAnimauxAchat { -- identifiant: 4 -- fournisseur: 20 -- date_d_achat: |1994-12-31| -- prix: 900 € -- référence: 104 }
+  ]
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quatre ventes, dont une en 1995 et une d'un animal non acheté.
+  définition ventes_d_essai égal à [
+    RemboursementForfaitaireAnimauxVente { -- date_de_vente: |1996-06-01| -- prix: 1 400 € -- référence: 101 };
+    RemboursementForfaitaireAnimauxVente { -- date_de_vente: |1996-07-01| -- prix: 2 500 € -- référence: 102 };
+    RemboursementForfaitaireAnimauxVente { -- date_de_vente: |1996-08-01| -- prix: 3 000 € -- référence: 999 };
+    RemboursementForfaitaireAnimauxVente { -- date_de_vente: |1995-12-31| -- prix: 5 000 € -- référence: 103 }
+  ]
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq attestations, dont une sur un achat trop ancien et une délivrée en 1995.
+  définition attestations_d_essai égal à [
+    RemboursementForfaitaireAnimauxAttestation { -- fournisseur: 10 -- date_de_délivrance: |1996-09-01| -- identifiants_des_achats: [1] -- montant: 1 000 € };
+    RemboursementForfaitaireAnimauxAttestation { -- fournisseur: 10 -- date_de_délivrance: |1996-09-02| -- identifiants_des_achats: [2] -- montant: 2 000 € };
+    RemboursementForfaitaireAnimauxAttestation { -- fournisseur: 20 -- date_de_délivrance: |1996-09-03| -- identifiants_des_achats: [3] -- montant: 1 500 € };
+    RemboursementForfaitaireAnimauxAttestation { -- fournisseur: 20 -- date_de_délivrance: |1996-09-04| -- identifiants_des_achats: [4] -- montant: 900 € };
+    RemboursementForfaitaireAnimauxAttestation { -- fournisseur: 20 -- date_de_délivrance: |1995-11-01| -- identifiants_des_achats: [3] -- montant: 700 € }
+  ]
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  définition vente_à_un_redevable.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; voie a : animaux 101 et 102 revendus en 1996, marge de 400 € + 500 € = 900 €.
+  définition vente_à_un_redevable.appréciation_exploitant_et_animal_visés égal à vrai
+  définition vente_à_un_redevable.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀUnRedevableSurLesAnimaux
+  définition vente_à_un_redevable.appréciation_décret_applicable égal à vrai
+  définition vente_à_un_redevable.achats égal à achats_d_essai
+  définition vente_à_un_redevable.ventes égal à ventes_d_essai
+  définition vente_à_un_redevable.année_de_référence_du_remboursement égal à 1996
+  définition vente_à_un_redevable.attestations égal à attestations_d_essai
+  assertion (selon vente_à_un_redevable.éligibilité_voie_a_ou_b sous forme
+    -- Présent contenu voie : voie sous forme VoieA
+    -- Absent : faux)
+  assertion nombre de vente_à_un_redevable.assiettes_brutes = 1
+  assertion existe a parmi vente_à_un_redevable.assiettes_brutes tel que
+    a.montant = 900 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  définition abattage.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; voie a : animaux 101 et 102 revendus en 1996, marge de 400 € + 500 € = 900 €.
+  définition abattage.appréciation_exploitant_et_animal_visés égal à vrai
+  définition abattage.appréciation_catégorie_d_acheteur_et_vente égal à VentePourAbattageÀUnRedevableSurLesViandes
+  définition abattage.appréciation_décret_applicable égal à vrai
+  définition abattage.achats égal à achats_d_essai
+  définition abattage.ventes égal à ventes_d_essai
+  définition abattage.année_de_référence_du_remboursement égal à 1996
+  définition abattage.attestations égal à attestations_d_essai
+  assertion (selon abattage.éligibilité_voie_a_ou_b sous forme
+    -- Présent contenu voie : voie sous forme VoieA
+    -- Absent : faux)
+  assertion nombre de abattage.assiettes_brutes = 1
+  assertion existe a parmi abattage.assiettes_brutes tel que
+    a.montant = 900 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne_morale.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; voie a : animaux 101 et 102 revendus en 1996, marge de 400 € + 500 € = 900 €.
+  définition personne_morale.appréciation_exploitant_et_animal_visés égal à vrai
+  définition personne_morale.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀUnePersonneMoraleAcquisitionTaxée
+  définition personne_morale.appréciation_décret_applicable égal à vrai
+  définition personne_morale.achats égal à achats_d_essai
+  définition personne_morale.ventes égal à ventes_d_essai
+  définition personne_morale.année_de_référence_du_remboursement égal à 1996
+  définition personne_morale.attestations égal à attestations_d_essai
+  assertion (selon personne_morale.éligibilité_voie_a_ou_b sous forme
+    -- Présent contenu voie : voie sous forme VoieA
+    -- Absent : faux)
+  assertion nombre de personne_morale.assiettes_brutes = 1
+  assertion existe a parmi personne_morale.assiettes_brutes tel que
+    a.montant = 900 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  définition exportation.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; voie a : animaux 101 et 102 revendus en 1996, marge de 400 € + 500 € = 900 €.
+  définition exportation.appréciation_exploitant_et_animal_visés égal à vrai
+  définition exportation.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀLExportation
+  définition exportation.appréciation_décret_applicable égal à vrai
+  définition exportation.achats égal à achats_d_essai
+  définition exportation.ventes égal à ventes_d_essai
+  définition exportation.année_de_référence_du_remboursement égal à 1996
+  définition exportation.attestations égal à attestations_d_essai
+  assertion (selon exportation.éligibilité_voie_a_ou_b sous forme
+    -- Présent contenu voie : voie sous forme VoieA
+    -- Absent : faux)
+  assertion nombre de exportation.assiettes_brutes = 1
+  assertion existe a parmi exportation.assiettes_brutes tel que
+    a.montant = 900 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  définition voie_b.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ventes de 1996 : 6 900 € ; attestations de 1996 : 3 000 € au fournisseur 10 et 1 500 € au fournisseur 20 (celle de 900 € porte sur un achat de 1994) ; solde du revendeur 2 400 €.
+  définition voie_b.appréciation_exploitant_et_animal_visés égal à vrai
+  définition voie_b.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀUnExploitantBénéficiaireDuA
+  définition voie_b.appréciation_décret_applicable égal à vrai
+  définition voie_b.achats égal à achats_d_essai
+  définition voie_b.ventes égal à ventes_d_essai
+  définition voie_b.année_de_référence_du_remboursement égal à 1996
+  définition voie_b.attestations égal à attestations_d_essai
+  assertion (selon voie_b.éligibilité_voie_a_ou_b sous forme
+    -- Présent contenu voie : voie sous forme VoieB
+    -- Absent : faux)
+  assertion nombre de voie_b.assiettes_brutes = 3
+  assertion existe a parmi voie_b.assiettes_brutes tel que
+    a.montant = 3 000 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : f = 10
+      -- Revendeur : faux)
+  assertion existe a parmi voie_b.assiettes_brutes tel que
+    a.montant = 1 500 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : f = 20
+      -- Revendeur : faux)
+  assertion existe a parmi voie_b.assiettes_brutes tel que
+    a.montant = 2 400 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_décret.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décret non applicable : éligibilité sans assiette.
+  définition sans_décret.appréciation_exploitant_et_animal_visés égal à vrai
+  définition sans_décret.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀUnExploitantBénéficiaireDuA
+  définition sans_décret.appréciation_décret_applicable égal à faux
+  définition sans_décret.achats égal à achats_d_essai
+  définition sans_décret.ventes égal à ventes_d_essai
+  définition sans_décret.année_de_référence_du_remboursement égal à 1996
+  définition sans_décret.attestations égal à attestations_d_essai
+  assertion (selon sans_décret.éligibilité_voie_a_ou_b sous forme
+    -- Présent contenu voie : voie sous forme VoieB
+    -- Absent : faux)
+  assertion nombre de sans_décret.assiettes_brutes = 0
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_vente.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vente hors des débouchés cités.
+  définition autre_vente.appréciation_exploitant_et_animal_visés égal à vrai
+  définition autre_vente.appréciation_catégorie_d_acheteur_et_vente égal à AutreVente
+  définition autre_vente.appréciation_décret_applicable égal à vrai
+  définition autre_vente.achats égal à achats_d_essai
+  définition autre_vente.ventes égal à ventes_d_essai
+  définition autre_vente.année_de_référence_du_remboursement égal à 1996
+  définition autre_vente.attestations égal à attestations_d_essai
+  assertion (selon autre_vente.éligibilité_voie_a_ou_b sous forme
+    -- Présent contenu voie : faux
+    -- Absent : vrai)
+  assertion nombre de autre_vente.assiettes_brutes = 0
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_exploitant.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exploitant ou animal non visé.
+  définition autre_exploitant.appréciation_exploitant_et_animal_visés égal à faux
+  définition autre_exploitant.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀLExportation
+  définition autre_exploitant.appréciation_décret_applicable égal à vrai
+  définition autre_exploitant.achats égal à achats_d_essai
+  définition autre_exploitant.ventes égal à ventes_d_essai
+  définition autre_exploitant.année_de_référence_du_remboursement égal à 1996
+  définition autre_exploitant.attestations égal à attestations_d_essai
+  assertion (selon autre_exploitant.éligibilité_voie_a_ou_b sous forme
+    -- Présent contenu voie : faux
+    -- Absent : vrai)
+  assertion nombre de autre_exploitant.assiettes_brutes = 0
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  définition année_sans_revente.date_d_application égal à |1995-10-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; voie a en 1997 : aucune vente, aucune assiette.
+  définition année_sans_revente.appréciation_exploitant_et_animal_visés égal à vrai
+  définition année_sans_revente.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀLExportation
+  définition année_sans_revente.appréciation_décret_applicable égal à vrai
+  définition année_sans_revente.achats égal à achats_d_essai
+  définition année_sans_revente.ventes égal à ventes_d_essai
+  définition année_sans_revente.année_de_référence_du_remboursement égal à 1997
+  définition année_sans_revente.attestations égal à attestations_d_essai
+  assertion nombre de année_sans_revente.assiettes_brutes = 0
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; voie a observée le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2222-02-21|
+  définition dernier_jour.appréciation_exploitant_et_animal_visés égal à vrai
+  définition dernier_jour.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀLExportation
+  définition dernier_jour.appréciation_décret_applicable égal à vrai
+  définition dernier_jour.achats égal à achats_d_essai
+  définition dernier_jour.ventes égal à ventes_d_essai
+  définition dernier_jour.année_de_référence_du_remboursement égal à 1996
+  définition dernier_jour.attestations égal à attestations_d_essai
+  assertion existe a parmi dernier_jour.assiettes_brutes tel que
+    a.montant = 900 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; animal 301 vendu en 1996 puis acheté en 1997 : aucune revente.
+  définition achat_postérieur_à_la_vente.date_d_application égal à |1995-10-27|
+  définition achat_postérieur_à_la_vente.appréciation_exploitant_et_animal_visés égal à vrai
+  définition achat_postérieur_à_la_vente.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀLExportation
+  définition achat_postérieur_à_la_vente.appréciation_décret_applicable égal à vrai
+  définition achat_postérieur_à_la_vente.achats égal à [RemboursementForfaitaireAnimauxAchat { -- identifiant: 7 -- fournisseur: 10 -- date_d_achat: |1997-01-01| -- prix: 1 000 € -- référence: 301 }]
+  définition achat_postérieur_à_la_vente.ventes égal à [RemboursementForfaitaireAnimauxVente { -- date_de_vente: |1996-06-01| -- prix: 1 400 € -- référence: 301 }]
+  définition achat_postérieur_à_la_vente.année_de_référence_du_remboursement égal à 1996
+  définition achat_postérieur_à_la_vente.attestations égal à []
+  assertion nombre de achat_postérieur_à_la_vente.assiettes_brutes = 0
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; achat et vente le même jour : 1 400 € − 1 000 € = 400 €.
+  définition achat_le_jour_de_la_vente.date_d_application égal à |1995-10-27|
+  définition achat_le_jour_de_la_vente.appréciation_exploitant_et_animal_visés égal à vrai
+  définition achat_le_jour_de_la_vente.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀLExportation
+  définition achat_le_jour_de_la_vente.appréciation_décret_applicable égal à vrai
+  définition achat_le_jour_de_la_vente.achats égal à [RemboursementForfaitaireAnimauxAchat { -- identifiant: 7 -- fournisseur: 10 -- date_d_achat: |1996-06-01| -- prix: 1 000 € -- référence: 301 }]
+  définition achat_le_jour_de_la_vente.ventes égal à [RemboursementForfaitaireAnimauxVente { -- date_de_vente: |1996-06-01| -- prix: 1 400 € -- référence: 301 }]
+  définition achat_le_jour_de_la_vente.année_de_référence_du_remboursement égal à 1996
+  définition achat_le_jour_de_la_vente.attestations égal à []
+  assertion nombre de achat_le_jour_de_la_vente.assiettes_brutes = 1
+  assertion existe a parmi achat_le_jour_de_la_vente.assiettes_brutes tel que
+    a.montant = 400 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; animal 201 acheté et vendu en 1995 puis racheté et revendu en 1996 : seul le second achat est imputé, 1 000 € − 800 € = 200 €.
+  définition référence_rachetée.date_d_application égal à |1995-10-27|
+  définition référence_rachetée.appréciation_exploitant_et_animal_visés égal à vrai
+  définition référence_rachetée.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀLExportation
+  définition référence_rachetée.appréciation_décret_applicable égal à vrai
+  définition référence_rachetée.achats égal à [RemboursementForfaitaireAnimauxAchat { -- identifiant: 5 -- fournisseur: 10 -- date_d_achat: |1995-01-10| -- prix: 500 € -- référence: 201 }; RemboursementForfaitaireAnimauxAchat { -- identifiant: 6 -- fournisseur: 10 -- date_d_achat: |1996-02-10| -- prix: 800 € -- référence: 201 }]
+  définition référence_rachetée.ventes égal à [RemboursementForfaitaireAnimauxVente { -- date_de_vente: |1995-03-01| -- prix: 700 € -- référence: 201 }; RemboursementForfaitaireAnimauxVente { -- date_de_vente: |1996-04-01| -- prix: 1 000 € -- référence: 201 }]
+  définition référence_rachetée.année_de_référence_du_remboursement égal à 1996
+  définition référence_rachetée.attestations égal à []
+  assertion nombre de référence_rachetée.assiettes_brutes = 1
+  assertion existe a parmi référence_rachetée.assiettes_brutes tel que
+    a.montant = 200 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lot 202 acheté en deux fois puis vendu en une fois : 1 500 € − (500 € + 800 €) = 200 €.
+  définition lot_acheté_en_deux_fois.date_d_application égal à |1995-10-27|
+  définition lot_acheté_en_deux_fois.appréciation_exploitant_et_animal_visés égal à vrai
+  définition lot_acheté_en_deux_fois.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀLExportation
+  définition lot_acheté_en_deux_fois.appréciation_décret_applicable égal à vrai
+  définition lot_acheté_en_deux_fois.achats égal à [RemboursementForfaitaireAnimauxAchat { -- identifiant: 5 -- fournisseur: 10 -- date_d_achat: |1996-01-10| -- prix: 500 € -- référence: 202 }; RemboursementForfaitaireAnimauxAchat { -- identifiant: 6 -- fournisseur: 10 -- date_d_achat: |1996-02-10| -- prix: 800 € -- référence: 202 }]
+  définition lot_acheté_en_deux_fois.ventes égal à [RemboursementForfaitaireAnimauxVente { -- date_de_vente: |1996-04-01| -- prix: 1 500 € -- référence: 202 }]
+  définition lot_acheté_en_deux_fois.année_de_référence_du_remboursement égal à 1996
+  définition lot_acheté_en_deux_fois.attestations égal à []
+  assertion nombre de lot_acheté_en_deux_fois.assiettes_brutes = 1
+  assertion existe a parmi lot_acheté_en_deux_fois.assiettes_brutes tel que
+    a.montant = 200 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attestation de 1996 visant un achat de 1997 : écartée, le revendeur garde 6 900 €.
+  définition attestation_sur_achat_postérieur.date_d_application égal à |1995-10-27|
+  définition attestation_sur_achat_postérieur.appréciation_exploitant_et_animal_visés égal à vrai
+  définition attestation_sur_achat_postérieur.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀUnExploitantBénéficiaireDuA
+  définition attestation_sur_achat_postérieur.appréciation_décret_applicable égal à vrai
+  définition attestation_sur_achat_postérieur.achats égal à [RemboursementForfaitaireAnimauxAchat { -- identifiant: 7 -- fournisseur: 10 -- date_d_achat: |1997-01-01| -- prix: 1 000 € -- référence: 301 }]
+  définition attestation_sur_achat_postérieur.ventes égal à ventes_d_essai
+  définition attestation_sur_achat_postérieur.année_de_référence_du_remboursement égal à 1996
+  définition attestation_sur_achat_postérieur.attestations égal à [RemboursementForfaitaireAnimauxAttestation { -- fournisseur: 10 -- date_de_délivrance: |1996-09-01| -- identifiants_des_achats: [7] -- montant: 600 € }]
+  assertion nombre de attestation_sur_achat_postérieur.assiettes_brutes = 1
+  assertion existe a parmi attestation_sur_achat_postérieur.assiettes_brutes tel que
+    a.montant = 6 900 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attestation visant l'identifiant 99, absent des achats : écartée.
+  définition attestation_sur_achat_inconnu.date_d_application égal à |1995-10-27|
+  définition attestation_sur_achat_inconnu.appréciation_exploitant_et_animal_visés égal à vrai
+  définition attestation_sur_achat_inconnu.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀUnExploitantBénéficiaireDuA
+  définition attestation_sur_achat_inconnu.appréciation_décret_applicable égal à vrai
+  définition attestation_sur_achat_inconnu.achats égal à achats_d_essai
+  définition attestation_sur_achat_inconnu.ventes égal à ventes_d_essai
+  définition attestation_sur_achat_inconnu.année_de_référence_du_remboursement égal à 1996
+  définition attestation_sur_achat_inconnu.attestations égal à [RemboursementForfaitaireAnimauxAttestation { -- fournisseur: 10 -- date_de_délivrance: |1996-09-01| -- identifiants_des_achats: [99] -- montant: 600 € }]
+  assertion nombre de attestation_sur_achat_inconnu.assiettes_brutes = 1
+  assertion existe a parmi attestation_sur_achat_inconnu.assiettes_brutes tel que
+    a.montant = 6 900 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attestation au fournisseur 20 visant l'achat 1 du fournisseur 10 : écartée.
+  définition attestation_d_un_autre_fournisseur.date_d_application égal à |1995-10-27|
+  définition attestation_d_un_autre_fournisseur.appréciation_exploitant_et_animal_visés égal à vrai
+  définition attestation_d_un_autre_fournisseur.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀUnExploitantBénéficiaireDuA
+  définition attestation_d_un_autre_fournisseur.appréciation_décret_applicable égal à vrai
+  définition attestation_d_un_autre_fournisseur.achats égal à achats_d_essai
+  définition attestation_d_un_autre_fournisseur.ventes égal à ventes_d_essai
+  définition attestation_d_un_autre_fournisseur.année_de_référence_du_remboursement égal à 1996
+  définition attestation_d_un_autre_fournisseur.attestations égal à [RemboursementForfaitaireAnimauxAttestation { -- fournisseur: 20 -- date_de_délivrance: |1996-09-01| -- identifiants_des_achats: [1] -- montant: 600 € }]
+  assertion nombre de attestation_d_un_autre_fournisseur.assiettes_brutes = 1
+  assertion existe a parmi attestation_d_un_autre_fournisseur.assiettes_brutes tel que
+    a.montant = 6 900 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+  # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lot 202 acheté 500 € en 1995, vendu 700 € en 1995 puis 1 000 € en 1996 : l'historique complet évite une seconde déduction.
+  définition achat_imputé_l_année_précédente.date_d_application égal à |1995-10-27|
+  définition achat_imputé_l_année_précédente.appréciation_exploitant_et_animal_visés égal à vrai
+  définition achat_imputé_l_année_précédente.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀLExportation
+  définition achat_imputé_l_année_précédente.appréciation_décret_applicable égal à vrai
+  définition achat_imputé_l_année_précédente.achats égal à [RemboursementForfaitaireAnimauxAchat { -- identifiant: 5 -- fournisseur: 10 -- date_d_achat: |1995-01-10| -- prix: 500 € -- référence: 202 }]
+  définition achat_imputé_l_année_précédente.ventes égal à [RemboursementForfaitaireAnimauxVente { -- date_de_vente: |1995-03-01| -- prix: 700 € -- référence: 202 }; RemboursementForfaitaireAnimauxVente { -- date_de_vente: |1996-04-01| -- prix: 1 000 € -- référence: 202 }]
+  définition achat_imputé_l_année_précédente.année_de_référence_du_remboursement égal à 1996
+  définition achat_imputé_l_année_précédente.attestations égal à []
+  assertion existe a parmi achat_imputé_l_année_précédente.assiettes_brutes tel que
+    a.montant = 1 000 € et (selon a.bénéficiaire sous forme
+      -- Fournisseur contenu f : faux
+      -- Revendeur : vrai)
+```

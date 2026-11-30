@@ -1,0 +1,112 @@
+#### Article 791|LEGIARTI000006305459
+
+Le taux de la taxe de publicité foncière est réduit à 0,60 % pour les mutations entre vifs à titre gratuit. La valeur à retenir pour l'assiette de la taxe ne peut être inférieure, le cas échéant, à celle qui sert de base à la liquidation des droits d'enregistrement suivant les dispositions du présent code.
+
+Interface `TaxePublicitéMutationGratuite791@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant apprécie s’il s’agit d’une mutation entre vifs à titre gratuit et fournit la valeur retenue pour la taxe de publicité foncière et, le cas échéant, l’assiette de liquidation des droits d’enregistrement. Les sorties donnent le taux, l’assiette au moins égale à celle des droits d’enregistrement et la taxe brute. L’évaluation et l’arrondi fiscal ne sont pas traduits.
+
+```catala
+déclaration champ d'application TaxePublicitéMutationGratuite791:
+  entrée date_d_application contenu date
+  entrée appréciation_mutation_entre_vifs_à_titre_gratuit contenu booléen
+  entrée valeur_de_base_tpf contenu argent
+  entrée assiette_liquidation_enregistrement contenu optionnel de argent
+  résultat taux_selon_791 contenu optionnel de décimal
+  résultat assiette_après_plancher contenu optionnel de argent
+  résultat taxe_brute contenu optionnel de argent
+
+champ d'application TaxePublicitéMutationGratuite791:
+  # LEGIARTI000006305459, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 791 : valeurs non négatives.
+  assertion valeur_de_base_tpf >= 0 €
+  assertion (selon assiette_liquidation_enregistrement sous forme
+    -- Présent contenu assiette : assiette >= 0 €
+    -- Absent : vrai)
+
+  # CGI, article 791, premier alinéa : taux réduit à 0,60 %.
+  définition taux_selon_791 égal à
+    si appréciation_mutation_entre_vifs_à_titre_gratuit
+    # CGI, article 791 : 0,60 %.
+    alors Présent contenu 0,60 %
+    sinon Absent
+
+  # CGI, article 791, second alinéa : assiette au moins égale à celle des droits d'enregistrement.
+  définition assiette_après_plancher égal à
+    si non appréciation_mutation_entre_vifs_à_titre_gratuit alors Absent
+    sinon Présent contenu
+      (selon assiette_liquidation_enregistrement sous forme
+       -- Présent contenu assiette : Argent.max de valeur_de_base_tpf, assiette
+       -- Absent : valeur_de_base_tpf)
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime.
+  définition taxe_brute égal à
+    selon assiette_après_plancher sous forme
+    -- Présent contenu assiette :
+      (selon taux_selon_791 sous forme
+       -- Présent contenu taux : Présent contenu (assiette * taux)
+       -- Absent : Absent)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestTaxePublicitéMutationGratuite791:
+  sans_plancher champ d'application TaxePublicitéMutationGratuite791
+  plancher_supérieur champ d'application TaxePublicitéMutationGratuite791
+  plancher_inférieur champ d'application TaxePublicitéMutationGratuite791
+  centimes champ d'application TaxePublicitéMutationGratuite791
+  autre_mutation champ d'application TaxePublicitéMutationGratuite791
+
+champ d'application TestTaxePublicitéMutationGratuite791:
+  # LEGIARTI000006305459, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_plancher.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,60 % de 100 000 € = 600 €.
+  définition sans_plancher.appréciation_mutation_entre_vifs_à_titre_gratuit égal à vrai
+  définition sans_plancher.valeur_de_base_tpf égal à 100 000 €
+  définition sans_plancher.assiette_liquidation_enregistrement égal à Absent
+  assertion sans_plancher.taux_selon_791 = Présent contenu 0,60 %
+  assertion sans_plancher.assiette_après_plancher = Présent contenu 100 000 €
+  assertion sans_plancher.taxe_brute = Présent contenu 600 €
+  # LEGIARTI000006305459, date de début de la version : le cas s'applique dès le premier jour.
+  définition plancher_supérieur.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assiette d'enregistrement de 120 000 € retenue.
+  définition plancher_supérieur.appréciation_mutation_entre_vifs_à_titre_gratuit égal à vrai
+  définition plancher_supérieur.valeur_de_base_tpf égal à 100 000 €
+  définition plancher_supérieur.assiette_liquidation_enregistrement égal à Présent contenu 120 000 €
+  assertion plancher_supérieur.taux_selon_791 = Présent contenu 0,60 %
+  assertion plancher_supérieur.assiette_après_plancher = Présent contenu 120 000 €
+  assertion plancher_supérieur.taxe_brute = Présent contenu 720 €
+  # LEGIARTI000006305459, date de début de la version : le cas s'applique dès le premier jour.
+  définition plancher_inférieur.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assiette d'enregistrement inférieure.
+  définition plancher_inférieur.appréciation_mutation_entre_vifs_à_titre_gratuit égal à vrai
+  définition plancher_inférieur.valeur_de_base_tpf égal à 100 000 €
+  définition plancher_inférieur.assiette_liquidation_enregistrement égal à Présent contenu 80 000 €
+  assertion plancher_inférieur.taux_selon_791 = Présent contenu 0,60 %
+  assertion plancher_inférieur.assiette_après_plancher = Présent contenu 100 000 €
+  assertion plancher_inférieur.taxe_brute = Présent contenu 600 €
+  # LEGIARTI000006305459, date de début de la version : le cas s'applique dès le premier jour.
+  définition centimes.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,60 % de 1 000,75 € = 6,0045 €, arrondi à 6 €.
+  définition centimes.appréciation_mutation_entre_vifs_à_titre_gratuit égal à vrai
+  définition centimes.valeur_de_base_tpf égal à 1 000,75 €
+  définition centimes.assiette_liquidation_enregistrement égal à Absent
+  assertion centimes.taux_selon_791 = Présent contenu 0,60 %
+  assertion centimes.assiette_après_plancher = Présent contenu 1 000,75 €
+  assertion centimes.taxe_brute = Présent contenu 6 €
+  # LEGIARTI000006305459, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_mutation.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mutation non visée.
+  définition autre_mutation.appréciation_mutation_entre_vifs_à_titre_gratuit égal à faux
+  définition autre_mutation.valeur_de_base_tpf égal à 100 000 €
+  définition autre_mutation.assiette_liquidation_enregistrement égal à Absent
+  assertion (selon autre_mutation.taux_selon_791 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon autre_mutation.assiette_après_plancher sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon autre_mutation.taxe_brute sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

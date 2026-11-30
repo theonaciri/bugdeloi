@@ -1,0 +1,213 @@
+#### Article 1039|LEGIARTI000006305765
+
+Sous réserve des dispositions de l'article 1020, la transmission effectuée, sous quelque forme que ce soit et dans un intérêt général ou de bonne administration, au profit d'un établissement reconnu d'utilité publique, de tout ou partie des biens appartenant à un organisme poursuivant une oeuvre d'intérêt public ne donne lieu à aucune perception au profit du Trésor. Le bénéfice de cette disposition est subordonné à la double condition que les biens dont il s'agit restent affectés au même objet et que leur transmission intervienne dans un intérêt général ou de bonne administration. La réalisation de cette condition est constatée par le décret en conseil d'Etat ou l'arrêté préfectoral qui autorise le transfert des biens.
+
+Interface `NonPerceptionTransfertUtilitéPublique1039@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant apprécie l’organisme cédant, le bénéficiaire reconnu d’utilité publique et l’intérêt général ou la bonne administration du transfert, décrit les biens (appartenance, transmission effective, maintien du même objet), indique l’autorisation constatant les conditions et l’effet de la réserve de l’article 1020. La sortie dit si aucune perception n’est due pour la transmission de l’ensemble des biens fournis ; elle reste absente tant que la réserve manque. Le statut des organismes et le contenu de l’autorisation ne sont pas traduits.
+
+```catala
+déclaration structure NonPerceptionTransfertUtilitéPublique1039Bien:
+  donnée identifiant contenu entier
+  donnée appartient_au_cédant contenu booléen
+  donnée transféré_au_bénéficiaire contenu booléen
+  donnée appréciation_maintien_même_objet contenu booléen
+
+déclaration énumération NonPerceptionTransfertUtilitéPublique1039Autorisation:
+  -- DécretEnConseilDÉtat
+  -- ArrêtéPréfectoral
+
+déclaration champ d'application NonPerceptionTransfertUtilitéPublique1039:
+  entrée date_d_application contenu date
+  entrée appréciation_organisme_cédant_poursuit_œuvre_intérêt_public contenu booléen
+  entrée appréciation_bénéficiaire_reconnu_utilité_publique contenu booléen
+  entrée appréciation_transfert_intérêt_général_ou_bonne_administration contenu booléen
+  entrée biens contenu liste de NonPerceptionTransfertUtilitéPublique1039Bien
+  entrée autorisation contenu optionnel de NonPerceptionTransfertUtilitéPublique1039Autorisation
+  entrée appréciation_réserve_1020_écarte_avantage contenu optionnel de booléen
+  interne conditions_réunies contenu booléen
+  résultat absence_de_perception_selon_1039 contenu optionnel de booléen
+
+champ d'application NonPerceptionTransfertUtilitéPublique1039:
+  # LEGIARTI000006305765, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 1039 : identifiants uniques.
+  assertion pour tout a parmi biens on a
+    (nombre de (liste de b parmi biens tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 1039 : sans doublon.
+    = 1
+
+  # TODO juridique : le résultat porte sur l'ensemble des biens fournis ; un seul bien ne remplissant pas les
+  # conditions conduit à répondre non pour la transmission décrite.
+  # CGI, article 1039 : transmission à un établissement d'utilité publique de biens d'un organisme d'intérêt
+  # public, même affectation et intérêt général, constatés par l'autorisation.
+  définition conditions_réunies égal à
+    appréciation_organisme_cédant_poursuit_œuvre_intérêt_public
+    et appréciation_bénéficiaire_reconnu_utilité_publique
+    et appréciation_transfert_intérêt_général_ou_bonne_administration
+    # CGI, article 1039 : au moins un bien transmis, soit un nombre supérieur à zéro.
+    et nombre de biens > 0
+    et (pour tout bien parmi biens on a
+          bien.appartient_au_cédant et bien.transféré_au_bénéficiaire et bien.appréciation_maintien_même_objet)
+    et (selon autorisation sous forme
+        -- Présent contenu acte : vrai
+        -- Absent : faux)
+
+  # CGI, article 1039 : aucune perception, sous réserve de l'article 1020.
+  définition absence_de_perception_selon_1039 égal à
+    si non conditions_réunies alors Présent contenu faux
+    sinon
+      selon appréciation_réserve_1020_écarte_avantage sous forme
+      -- Présent contenu écarte : Présent contenu (non écarte)
+      -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestNonPerceptionTransfertUtilitéPublique1039:
+  décret champ d'application NonPerceptionTransfertUtilitéPublique1039
+  arrêté champ d'application NonPerceptionTransfertUtilitéPublique1039
+  sans_autorisation champ d'application NonPerceptionTransfertUtilitéPublique1039
+  autre_cédant champ d'application NonPerceptionTransfertUtilitéPublique1039
+  autre_bénéficiaire champ d'application NonPerceptionTransfertUtilitéPublique1039
+  sans_intérêt champ d'application NonPerceptionTransfertUtilitéPublique1039
+  bien_d_autrui champ d'application NonPerceptionTransfertUtilitéPublique1039
+  non_transféré champ d'application NonPerceptionTransfertUtilitéPublique1039
+  autre_objet champ d'application NonPerceptionTransfertUtilitéPublique1039
+  aucun_bien champ d'application NonPerceptionTransfertUtilitéPublique1039
+  réserve champ d'application NonPerceptionTransfertUtilitéPublique1039
+  réserve_inconnue champ d'application NonPerceptionTransfertUtilitéPublique1039
+  réserve_inconnue_sans_autorisation champ d'application NonPerceptionTransfertUtilitéPublique1039
+
+champ d'application TestNonPerceptionTransfertUtilitéPublique1039:
+  # LEGIARTI000006305765, date de début de la version : le cas s'applique dès le premier jour.
+  définition décret.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transfert autorisé par décret.
+  définition décret.appréciation_organisme_cédant_poursuit_œuvre_intérêt_public égal à vrai
+  définition décret.appréciation_bénéficiaire_reconnu_utilité_publique égal à vrai
+  définition décret.appréciation_transfert_intérêt_général_ou_bonne_administration égal à vrai
+  définition décret.biens égal à [NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 1 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }; NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 2 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }]
+  définition décret.autorisation égal à Présent contenu DécretEnConseilDÉtat
+  définition décret.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion décret.absence_de_perception_selon_1039 = Présent contenu vrai
+  # LEGIARTI000006305765, date de début de la version : le cas s'applique dès le premier jour.
+  définition arrêté.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêté préfectoral.
+  définition arrêté.appréciation_organisme_cédant_poursuit_œuvre_intérêt_public égal à vrai
+  définition arrêté.appréciation_bénéficiaire_reconnu_utilité_publique égal à vrai
+  définition arrêté.appréciation_transfert_intérêt_général_ou_bonne_administration égal à vrai
+  définition arrêté.biens égal à [NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 1 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }; NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 2 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }]
+  définition arrêté.autorisation égal à Présent contenu ArrêtéPréfectoral
+  définition arrêté.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion arrêté.absence_de_perception_selon_1039 = Présent contenu vrai
+  # LEGIARTI000006305765, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_autorisation.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune autorisation.
+  définition sans_autorisation.appréciation_organisme_cédant_poursuit_œuvre_intérêt_public égal à vrai
+  définition sans_autorisation.appréciation_bénéficiaire_reconnu_utilité_publique égal à vrai
+  définition sans_autorisation.appréciation_transfert_intérêt_général_ou_bonne_administration égal à vrai
+  définition sans_autorisation.biens égal à [NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 1 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }; NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 2 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }]
+  définition sans_autorisation.autorisation égal à Absent
+  définition sans_autorisation.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion sans_autorisation.absence_de_perception_selon_1039 = Présent contenu faux
+  # LEGIARTI000006305765, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_cédant.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cédant non qualifié.
+  définition autre_cédant.appréciation_organisme_cédant_poursuit_œuvre_intérêt_public égal à faux
+  définition autre_cédant.appréciation_bénéficiaire_reconnu_utilité_publique égal à vrai
+  définition autre_cédant.appréciation_transfert_intérêt_général_ou_bonne_administration égal à vrai
+  définition autre_cédant.biens égal à [NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 1 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }; NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 2 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }]
+  définition autre_cédant.autorisation égal à Présent contenu DécretEnConseilDÉtat
+  définition autre_cédant.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion autre_cédant.absence_de_perception_selon_1039 = Présent contenu faux
+  # LEGIARTI000006305765, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_bénéficiaire.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bénéficiaire non reconnu.
+  définition autre_bénéficiaire.appréciation_organisme_cédant_poursuit_œuvre_intérêt_public égal à vrai
+  définition autre_bénéficiaire.appréciation_bénéficiaire_reconnu_utilité_publique égal à faux
+  définition autre_bénéficiaire.appréciation_transfert_intérêt_général_ou_bonne_administration égal à vrai
+  définition autre_bénéficiaire.biens égal à [NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 1 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }; NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 2 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }]
+  définition autre_bénéficiaire.autorisation égal à Présent contenu DécretEnConseilDÉtat
+  définition autre_bénéficiaire.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion autre_bénéficiaire.absence_de_perception_selon_1039 = Présent contenu faux
+  # LEGIARTI000006305765, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_intérêt.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transfert sans intérêt général.
+  définition sans_intérêt.appréciation_organisme_cédant_poursuit_œuvre_intérêt_public égal à vrai
+  définition sans_intérêt.appréciation_bénéficiaire_reconnu_utilité_publique égal à vrai
+  définition sans_intérêt.appréciation_transfert_intérêt_général_ou_bonne_administration égal à faux
+  définition sans_intérêt.biens égal à [NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 1 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }; NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 2 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }]
+  définition sans_intérêt.autorisation égal à Présent contenu DécretEnConseilDÉtat
+  définition sans_intérêt.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion sans_intérêt.absence_de_perception_selon_1039 = Présent contenu faux
+  # LEGIARTI000006305765, date de début de la version : le cas s'applique dès le premier jour.
+  définition bien_d_autrui.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un bien n'appartient pas au cédant.
+  définition bien_d_autrui.appréciation_organisme_cédant_poursuit_œuvre_intérêt_public égal à vrai
+  définition bien_d_autrui.appréciation_bénéficiaire_reconnu_utilité_publique égal à vrai
+  définition bien_d_autrui.appréciation_transfert_intérêt_général_ou_bonne_administration égal à vrai
+  définition bien_d_autrui.biens égal à [NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 1 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }; NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 2 -- appartient_au_cédant: faux -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }]
+  définition bien_d_autrui.autorisation égal à Présent contenu DécretEnConseilDÉtat
+  définition bien_d_autrui.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion bien_d_autrui.absence_de_perception_selon_1039 = Présent contenu faux
+  # LEGIARTI000006305765, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_transféré.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un bien non transmis.
+  définition non_transféré.appréciation_organisme_cédant_poursuit_œuvre_intérêt_public égal à vrai
+  définition non_transféré.appréciation_bénéficiaire_reconnu_utilité_publique égal à vrai
+  définition non_transféré.appréciation_transfert_intérêt_général_ou_bonne_administration égal à vrai
+  définition non_transféré.biens égal à [NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 1 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: faux -- appréciation_maintien_même_objet: vrai }]
+  définition non_transféré.autorisation égal à Présent contenu DécretEnConseilDÉtat
+  définition non_transféré.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion non_transféré.absence_de_perception_selon_1039 = Présent contenu faux
+  # LEGIARTI000006305765, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_objet.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; affectation non maintenue.
+  définition autre_objet.appréciation_organisme_cédant_poursuit_œuvre_intérêt_public égal à vrai
+  définition autre_objet.appréciation_bénéficiaire_reconnu_utilité_publique égal à vrai
+  définition autre_objet.appréciation_transfert_intérêt_général_ou_bonne_administration égal à vrai
+  définition autre_objet.biens égal à [NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 1 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: faux }]
+  définition autre_objet.autorisation égal à Présent contenu DécretEnConseilDÉtat
+  définition autre_objet.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion autre_objet.absence_de_perception_selon_1039 = Présent contenu faux
+  # LEGIARTI000006305765, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucun_bien.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun bien.
+  définition aucun_bien.appréciation_organisme_cédant_poursuit_œuvre_intérêt_public égal à vrai
+  définition aucun_bien.appréciation_bénéficiaire_reconnu_utilité_publique égal à vrai
+  définition aucun_bien.appréciation_transfert_intérêt_général_ou_bonne_administration égal à vrai
+  définition aucun_bien.biens égal à []
+  définition aucun_bien.autorisation égal à Présent contenu DécretEnConseilDÉtat
+  définition aucun_bien.appréciation_réserve_1020_écarte_avantage égal à Présent contenu faux
+  assertion aucun_bien.absence_de_perception_selon_1039 = Présent contenu faux
+  # LEGIARTI000006305765, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve opposée.
+  définition réserve.appréciation_organisme_cédant_poursuit_œuvre_intérêt_public égal à vrai
+  définition réserve.appréciation_bénéficiaire_reconnu_utilité_publique égal à vrai
+  définition réserve.appréciation_transfert_intérêt_général_ou_bonne_administration égal à vrai
+  définition réserve.biens égal à [NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 1 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }; NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 2 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }]
+  définition réserve.autorisation égal à Présent contenu DécretEnConseilDÉtat
+  définition réserve.appréciation_réserve_1020_écarte_avantage égal à Présent contenu vrai
+  assertion réserve.absence_de_perception_selon_1039 = Présent contenu faux
+  # LEGIARTI000006305765, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve_inconnue.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve inconnue.
+  définition réserve_inconnue.appréciation_organisme_cédant_poursuit_œuvre_intérêt_public égal à vrai
+  définition réserve_inconnue.appréciation_bénéficiaire_reconnu_utilité_publique égal à vrai
+  définition réserve_inconnue.appréciation_transfert_intérêt_général_ou_bonne_administration égal à vrai
+  définition réserve_inconnue.biens égal à [NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 1 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }; NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 2 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }]
+  définition réserve_inconnue.autorisation égal à Présent contenu DécretEnConseilDÉtat
+  définition réserve_inconnue.appréciation_réserve_1020_écarte_avantage égal à Absent
+  assertion (selon réserve_inconnue.absence_de_perception_selon_1039 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305765, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve_inconnue_sans_autorisation.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve inconnue mais conditions non réunies.
+  définition réserve_inconnue_sans_autorisation.appréciation_organisme_cédant_poursuit_œuvre_intérêt_public égal à vrai
+  définition réserve_inconnue_sans_autorisation.appréciation_bénéficiaire_reconnu_utilité_publique égal à vrai
+  définition réserve_inconnue_sans_autorisation.appréciation_transfert_intérêt_général_ou_bonne_administration égal à vrai
+  définition réserve_inconnue_sans_autorisation.biens égal à [NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 1 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }; NonPerceptionTransfertUtilitéPublique1039Bien { -- identifiant: 2 -- appartient_au_cédant: vrai -- transféré_au_bénéficiaire: vrai -- appréciation_maintien_même_objet: vrai }]
+  définition réserve_inconnue_sans_autorisation.autorisation égal à Absent
+  définition réserve_inconnue_sans_autorisation.appréciation_réserve_1020_écarte_avantage égal à Absent
+  assertion réserve_inconnue_sans_autorisation.absence_de_perception_selon_1039 = Présent contenu faux
+```

@@ -1,0 +1,91 @@
+#### Article 671|LEGIARTI000006305220
+
+Lorsque, dans un acte quelconque, soit civil, soit judiciaire ou extrajudiciaire, il y a plusieurs dispositions indépendantes ou ne dérivant pas nécessairement les unes des autres, il est dû pour chacune d'elles, et selon son espèce, une taxe ou un droit particulier. La quotité en est déterminée par l'article du présent code dans lequel la disposition se trouve classée, ou auquel elle se rapporte.
+
+Interface `PluralitéDispositionsIndépendantes671@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant identifie l’acte et fournit les seules dispositions qu’il qualifie d’indépendantes ou ne dérivant pas nécessairement les unes des autres, chacune avec son espèce, la nature de l’imposition (droit ou taxe) et le numéro de l’article tarifaire qui s’y applique. Lorsqu’il y en a plusieurs, la sortie donne une perception distincte par disposition. L’espèce n’entre pas dans le calcul, l’article tarifaire étant déjà désigné ; la quotité et les exceptions à la pluralité ne sont pas traduites.
+
+```catala
+déclaration énumération PluralitéDispositionsIndépendantes671Imposition:
+  -- Droit
+  -- Taxe
+
+déclaration structure PluralitéDispositionsIndépendantes671Disposition:
+  donnée identifiant contenu entier
+  donnée espèce contenu entier
+  donnée imposition contenu PluralitéDispositionsIndépendantes671Imposition
+  donnée article_tarifaire contenu entier
+
+déclaration structure PluralitéDispositionsIndépendantes671Perception:
+  donnée identifiant contenu entier
+  donnée imposition contenu PluralitéDispositionsIndépendantes671Imposition
+  donnée article_tarifaire contenu entier
+
+déclaration champ d'application PluralitéDispositionsIndépendantes671:
+  entrée date_d_application contenu date
+  entrée acte contenu entier
+  entrée dispositions_indépendantes_ou_ne_dérivant_pas_nécessairement contenu liste de PluralitéDispositionsIndépendantes671Disposition
+  résultat droits_ou_taxes_par_disposition contenu liste de PluralitéDispositionsIndépendantes671Perception
+
+champ d'application PluralitéDispositionsIndépendantes671:
+  # LEGIARTI000006305220, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 671 : une disposition figure une seule fois.
+  assertion pour tout a parmi dispositions_indépendantes_ou_ne_dérivant_pas_nécessairement on a
+    (nombre de (liste de b parmi dispositions_indépendantes_ou_ne_dérivant_pas_nécessairement
+      tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 671 : sans doublon.
+    = 1
+
+  # CGI, article 671 : s'il y a plusieurs dispositions indépendantes, un droit ou une taxe est dû pour
+  # chacune, selon l'article où elle est classée ou auquel elle se rapporte.
+  définition droits_ou_taxes_par_disposition égal à
+    # CGI, article 671 : « plusieurs dispositions », soit au moins 2.
+    si nombre de dispositions_indépendantes_ou_ne_dérivant_pas_nécessairement < 2 alors []
+    sinon
+      transforme chaque disposition parmi dispositions_indépendantes_ou_ne_dérivant_pas_nécessairement
+      en PluralitéDispositionsIndépendantes671Perception {
+        -- identifiant: disposition.identifiant
+        -- imposition: disposition.imposition
+        -- article_tarifaire: disposition.article_tarifaire
+      }
+
+#[test]
+déclaration champ d'application TestPluralitéDispositionsIndépendantes671:
+  deux champ d'application PluralitéDispositionsIndépendantes671
+  trois_dont_deux_semblables champ d'application PluralitéDispositionsIndépendantes671
+  une_seule champ d'application PluralitéDispositionsIndépendantes671
+  aucune champ d'application PluralitéDispositionsIndépendantes671
+
+champ d'application TestPluralitéDispositionsIndépendantes671:
+  # LEGIARTI000006305220, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux dispositions : un droit et une taxe, chacun selon son article.
+  définition deux.acte égal à 1
+  définition deux.dispositions_indépendantes_ou_ne_dérivant_pas_nécessairement égal à [PluralitéDispositionsIndépendantes671Disposition { -- identifiant: 1 -- espèce: 10 -- imposition: Droit -- article_tarifaire: 683 }; PluralitéDispositionsIndépendantes671Disposition { -- identifiant: 2 -- espèce: 20 -- imposition: Taxe -- article_tarifaire: 678 }]
+  assertion nombre de deux.droits_ou_taxes_par_disposition = 2
+  assertion (existe p parmi deux.droits_ou_taxes_par_disposition tel que p.identifiant = 1 et p.article_tarifaire = 683 et (p.imposition sous forme Droit))
+  assertion (existe p parmi deux.droits_ou_taxes_par_disposition tel que p.identifiant = 2 et p.article_tarifaire = 678 et (p.imposition sous forme Taxe))
+  # LEGIARTI000006305220, date de début de la version : le cas s'applique dès le premier jour.
+  définition trois_dont_deux_semblables.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux dispositions de même espèce et même article restent distinctes.
+  définition trois_dont_deux_semblables.acte égal à 1
+  définition trois_dont_deux_semblables.dispositions_indépendantes_ou_ne_dérivant_pas_nécessairement égal à [PluralitéDispositionsIndépendantes671Disposition { -- identifiant: 1 -- espèce: 10 -- imposition: Droit -- article_tarifaire: 683 }; PluralitéDispositionsIndépendantes671Disposition { -- identifiant: 2 -- espèce: 10 -- imposition: Droit -- article_tarifaire: 683 }; PluralitéDispositionsIndépendantes671Disposition { -- identifiant: 3 -- espèce: 30 -- imposition: Droit -- article_tarifaire: 719 }]
+  assertion nombre de trois_dont_deux_semblables.droits_ou_taxes_par_disposition = 3
+  assertion (existe p parmi trois_dont_deux_semblables.droits_ou_taxes_par_disposition tel que p.identifiant = 1 et p.article_tarifaire = 683 et (p.imposition sous forme Droit))
+  assertion (existe p parmi trois_dont_deux_semblables.droits_ou_taxes_par_disposition tel que p.identifiant = 2 et p.article_tarifaire = 683 et (p.imposition sous forme Droit))
+  assertion (existe p parmi trois_dont_deux_semblables.droits_ou_taxes_par_disposition tel que p.identifiant = 3 et p.article_tarifaire = 719 et (p.imposition sous forme Droit))
+  # LEGIARTI000006305220, date de début de la version : le cas s'applique dès le premier jour.
+  définition une_seule.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule disposition : l'article n'a pas d'objet.
+  définition une_seule.acte égal à 1
+  définition une_seule.dispositions_indépendantes_ou_ne_dérivant_pas_nécessairement égal à [PluralitéDispositionsIndépendantes671Disposition { -- identifiant: 1 -- espèce: 10 -- imposition: Droit -- article_tarifaire: 683 }]
+  assertion nombre de une_seule.droits_ou_taxes_par_disposition = 0
+  # LEGIARTI000006305220, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucune.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune disposition.
+  définition aucune.acte égal à 1
+  définition aucune.dispositions_indépendantes_ou_ne_dérivant_pas_nécessairement égal à []
+  assertion nombre de aucune.droits_ou_taxes_par_disposition = 0
+```

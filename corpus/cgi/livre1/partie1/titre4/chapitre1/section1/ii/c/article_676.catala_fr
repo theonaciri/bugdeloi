@@ -1,0 +1,116 @@
+#### Article 676|LEGIARTI000006305227
+
+En ce qui concerne les mutations et conventions affectées d'une condition suspensive, le régime fiscal applicable et les valeurs imposables sont déterminés en se plaçant à la date de la réalisation de la condition. Toutefois, lorsqu'elle ne tient pas lieu des droits d'enregistrement, la taxe de publicité foncière est perçue sur l'acte conditionnel d'après le régime applicable à la date à laquelle la formalité de publicité foncière est requise. Les valeurs imposables sont déterminées en se plaçant à la date de l'acte.
+
+Interface `FaitGénérateurSousCondition676@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant apprécie si la mutation ou la convention est affectée d’une condition suspensive, indique si l’imposition considérée est la taxe de publicité foncière ne tenant pas lieu des droits d’enregistrement et fournit la date de l’acte et, quand elles sont connues, les dates de réalisation de la condition et de demande de la publicité. Les sorties donnent les dates auxquelles apprécier le régime fiscal et les valeurs imposables ; une date inconnue reste absente. La liquidation n’est pas traduite.
+
+```catala
+déclaration champ d'application FaitGénérateurSousCondition676:
+  entrée date_d_application contenu date
+  entrée appréciation_mutation_ou_convention_sous_condition_suspensive contenu booléen
+  entrée taxe_de_publicité_foncière_ne_tenant_pas_lieu_des_droits contenu booléen
+  entrée date_de_réalisation_de_la_condition contenu optionnel de date
+  entrée date_de_l_acte contenu date
+  entrée date_de_demande_de_publicité contenu optionnel de date
+  résultat date_du_régime_fiscal contenu optionnel de date
+  résultat date_de_la_valeur_imposable contenu optionnel de date
+
+champ d'application FaitGénérateurSousCondition676:
+  # LEGIARTI000006305227, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 676 : la condition ne se réalise pas avant l'acte.
+  assertion (selon date_de_réalisation_de_la_condition sous forme
+    -- Présent contenu réalisation : réalisation >= date_de_l_acte
+    -- Absent : vrai)
+  # Cohérence des entrées, CGI, article 676 : la publicité n'est pas requise avant l'acte.
+  assertion (selon date_de_demande_de_publicité sous forme
+    -- Présent contenu demande : demande >= date_de_l_acte
+    -- Absent : vrai)
+
+  # CGI, article 676, premier alinéa : régime à la date de réalisation de la condition. Second alinéa : pour la
+  # taxe de publicité foncière ne tenant pas lieu des droits, régime à la date où la formalité est requise.
+  définition date_du_régime_fiscal égal à
+    si non appréciation_mutation_ou_convention_sous_condition_suspensive alors Absent
+    sinon si taxe_de_publicité_foncière_ne_tenant_pas_lieu_des_droits
+    alors date_de_demande_de_publicité
+    sinon date_de_réalisation_de_la_condition
+
+  # CGI, article 676 : valeurs à la date de réalisation, ou à la date de l'acte pour cette taxe.
+  définition date_de_la_valeur_imposable égal à
+    si non appréciation_mutation_ou_convention_sous_condition_suspensive alors Absent
+    sinon si taxe_de_publicité_foncière_ne_tenant_pas_lieu_des_droits
+    alors Présent contenu date_de_l_acte
+    sinon date_de_réalisation_de_la_condition
+
+#[test]
+déclaration champ d'application TestFaitGénérateurSousCondition676:
+  droits champ d'application FaitGénérateurSousCondition676
+  non_réalisée champ d'application FaitGénérateurSousCondition676
+  publicité champ d'application FaitGénérateurSousCondition676
+  publicité_non_demandée champ d'application FaitGénérateurSousCondition676
+  sans_condition champ d'application FaitGénérateurSousCondition676
+
+champ d'application TestFaitGénérateurSousCondition676:
+  # LEGIARTI000006305227, date de début de la version : le cas s'applique dès le premier jour.
+  définition droits.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; condition réalisée le 1er juin 1981 : régime et valeurs à cette date.
+  définition droits.appréciation_mutation_ou_convention_sous_condition_suspensive égal à vrai
+  définition droits.taxe_de_publicité_foncière_ne_tenant_pas_lieu_des_droits égal à faux
+  définition droits.date_de_réalisation_de_la_condition égal à Présent contenu |1981-06-01|
+  définition droits.date_de_l_acte égal à |1980-03-01|
+  définition droits.date_de_demande_de_publicité égal à Présent contenu |1980-04-01|
+  assertion droits.date_du_régime_fiscal = Présent contenu |1981-06-01|
+  assertion droits.date_de_la_valeur_imposable = Présent contenu |1981-06-01|
+  # LEGIARTI000006305227, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_réalisée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de réalisation inconnue.
+  définition non_réalisée.appréciation_mutation_ou_convention_sous_condition_suspensive égal à vrai
+  définition non_réalisée.taxe_de_publicité_foncière_ne_tenant_pas_lieu_des_droits égal à faux
+  définition non_réalisée.date_de_réalisation_de_la_condition égal à Absent
+  définition non_réalisée.date_de_l_acte égal à |1980-03-01|
+  définition non_réalisée.date_de_demande_de_publicité égal à Absent
+  assertion (selon non_réalisée.date_du_régime_fiscal sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon non_réalisée.date_de_la_valeur_imposable sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006305227, date de début de la version : le cas s'applique dès le premier jour.
+  définition publicité.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taxe de publicité foncière : régime à la demande, valeurs à l'acte.
+  définition publicité.appréciation_mutation_ou_convention_sous_condition_suspensive égal à vrai
+  définition publicité.taxe_de_publicité_foncière_ne_tenant_pas_lieu_des_droits égal à vrai
+  définition publicité.date_de_réalisation_de_la_condition égal à Absent
+  définition publicité.date_de_l_acte égal à |1980-03-01|
+  définition publicité.date_de_demande_de_publicité égal à Présent contenu |1980-04-01|
+  assertion publicité.date_du_régime_fiscal = Présent contenu |1980-04-01|
+  assertion publicité.date_de_la_valeur_imposable = Présent contenu |1980-03-01|
+  # LEGIARTI000006305227, date de début de la version : le cas s'applique dès le premier jour.
+  définition publicité_non_demandée.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formalité non encore requise : régime inconnu, valeurs à l'acte.
+  définition publicité_non_demandée.appréciation_mutation_ou_convention_sous_condition_suspensive égal à vrai
+  définition publicité_non_demandée.taxe_de_publicité_foncière_ne_tenant_pas_lieu_des_droits égal à vrai
+  définition publicité_non_demandée.date_de_réalisation_de_la_condition égal à Présent contenu |1981-06-01|
+  définition publicité_non_demandée.date_de_l_acte égal à |1980-03-01|
+  définition publicité_non_demandée.date_de_demande_de_publicité égal à Absent
+  assertion (selon publicité_non_demandée.date_du_régime_fiscal sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion publicité_non_demandée.date_de_la_valeur_imposable = Présent contenu |1980-03-01|
+  # LEGIARTI000006305227, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_condition.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention sans condition suspensive.
+  définition sans_condition.appréciation_mutation_ou_convention_sous_condition_suspensive égal à faux
+  définition sans_condition.taxe_de_publicité_foncière_ne_tenant_pas_lieu_des_droits égal à vrai
+  définition sans_condition.date_de_réalisation_de_la_condition égal à Présent contenu |1981-06-01|
+  définition sans_condition.date_de_l_acte égal à |1980-03-01|
+  définition sans_condition.date_de_demande_de_publicité égal à Présent contenu |1980-04-01|
+  assertion (selon sans_condition.date_du_régime_fiscal sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon sans_condition.date_de_la_valeur_imposable sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

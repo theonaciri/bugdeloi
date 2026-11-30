@@ -1,0 +1,86 @@
+#### Article 782|LEGIARTI000006305419
+
+Les droits de mutation à titre gratuit dus par les mutilés de guerre frappés d'une invalidité de 50 % au minimum sont réduits de moitié sans que la réduction puisse excéder 305 €.
+
+Interface `RéductionDroitsMutilésGuerre782@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant apprécie si le redevable est mutilé de guerre et fournit son taux d’invalidité et les droits de mutation à titre gratuit dus. La sortie donne la réduction : la moitié des droits, plafonnée, à partir du taux requis, et zéro sinon. L’ordre des réductions et l’arrondi fiscal ne sont pas traduits.
+
+```catala
+déclaration champ d'application RéductionDroitsMutilésGuerre782:
+  entrée date_d_application contenu date
+  entrée appréciation_redevable_mutilé_de_guerre contenu booléen
+  entrée taux_d_invalidité contenu décimal
+  entrée droits_de_mutation_gratuite_dus contenu argent
+  résultat réduction_selon_782 contenu argent
+
+champ d'application RéductionDroitsMutilésGuerre782:
+  # LEGIARTI000006305419, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+  # Cohérence des entrées, CGI, article 782 : taux d'invalidité de zéro à 100 % et droits non négatifs.
+  assertion taux_d_invalidité >= 0 % et taux_d_invalidité <= 100 % et droits_de_mutation_gratuite_dus >= 0 €
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit la moitié au centime.
+  # CGI, article 782 : droits réduits de moitié, sans excéder 305 €, à partir de 50 % d'invalidité.
+  définition réduction_selon_782 égal à
+    si appréciation_redevable_mutilé_de_guerre
+      # CGI, article 782 : « 50 % au minimum ».
+      et taux_d_invalidité >= 50 %
+    # CGI, article 782 : moitié des droits, plafond de 305 €.
+    alors Argent.min de (droits_de_mutation_gratuite_dus * 50 %), 305 €
+    # CGI, article 782 : hors des conditions, aucune réduction.
+    sinon 0 €
+
+#[test]
+déclaration champ d'application TestRéductionDroitsMutilésGuerre782:
+  plafond champ d'application RéductionDroitsMutilésGuerre782
+  moitié champ d'application RéductionDroitsMutilésGuerre782
+  égalité champ d'application RéductionDroitsMutilésGuerre782
+  sous_le_seuil champ d'application RéductionDroitsMutilésGuerre782
+  centimes champ d'application RéductionDroitsMutilésGuerre782
+  autre_redevable champ d'application RéductionDroitsMutilésGuerre782
+
+champ d'application TestRéductionDroitsMutilésGuerre782:
+  # LEGIARTI000006305419, date de début de la version : le cas s'applique dès le premier jour.
+  définition plafond.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800 € de droits : réduction plafonnée à 305 €.
+  définition plafond.appréciation_redevable_mutilé_de_guerre égal à vrai
+  définition plafond.taux_d_invalidité égal à 50 %
+  définition plafond.droits_de_mutation_gratuite_dus égal à 800 €
+  assertion plafond.réduction_selon_782 = 305 €
+  # LEGIARTI000006305419, date de début de la version : le cas s'applique dès le premier jour.
+  définition moitié.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 400 € de droits : moitié, 200 €.
+  définition moitié.appréciation_redevable_mutilé_de_guerre égal à vrai
+  définition moitié.taux_d_invalidité égal à 80 %
+  définition moitié.droits_de_mutation_gratuite_dus égal à 400 €
+  assertion moitié.réduction_selon_782 = 200 €
+  # LEGIARTI000006305419, date de début de la version : le cas s'applique dès le premier jour.
+  définition égalité.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 610 € de droits : moitié égale au plafond.
+  définition égalité.appréciation_redevable_mutilé_de_guerre égal à vrai
+  définition égalité.taux_d_invalidité égal à 50 %
+  définition égalité.droits_de_mutation_gratuite_dus égal à 610 €
+  assertion égalité.réduction_selon_782 = 305 €
+  # LEGIARTI000006305419, date de début de la version : le cas s'applique dès le premier jour.
+  définition sous_le_seuil.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; invalidité de 49 %.
+  définition sous_le_seuil.appréciation_redevable_mutilé_de_guerre égal à vrai
+  définition sous_le_seuil.taux_d_invalidité égal à 49 %
+  définition sous_le_seuil.droits_de_mutation_gratuite_dus égal à 800 €
+  assertion sous_le_seuil.réduction_selon_782 = 0 €
+  # LEGIARTI000006305419, date de début de la version : le cas s'applique dès le premier jour.
+  définition centimes.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moitié de 100,01 € = 50,005 €, arrondie à 50,01 €.
+  définition centimes.appréciation_redevable_mutilé_de_guerre égal à vrai
+  définition centimes.taux_d_invalidité égal à 60 %
+  définition centimes.droits_de_mutation_gratuite_dus égal à 100,01 €
+  assertion centimes.réduction_selon_782 = 50,01 €
+  # LEGIARTI000006305419, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_redevable.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; redevable non mutilé de guerre.
+  définition autre_redevable.appréciation_redevable_mutilé_de_guerre égal à faux
+  définition autre_redevable.taux_d_invalidité égal à 90 %
+  définition autre_redevable.droits_de_mutation_gratuite_dus égal à 800 €
+  assertion autre_redevable.réduction_selon_782 = 0 €
+```

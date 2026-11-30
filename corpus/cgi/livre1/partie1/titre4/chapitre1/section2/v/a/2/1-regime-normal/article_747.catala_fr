@@ -1,0 +1,231 @@
+#### Article 747|LEGIARTI000006305334
+
+Le droit d'enregistrement ou la taxe de publicité foncière prévus à l'article 746 sont liquidés sur le montant de l'actif net partagé. Lorsque le partage comporte une soulte ou une plus-value, l'impôt sur ce qui en est l'objet est perçu aux taux prévus pour les ventes, au prorata, le cas échéant, de la valeur respective des différents biens compris dans le lot grevé de la soulte ou de la plus-value.
+
+Interface `ActifNetPartage747@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant indique si le partage est visé par l’article 746, fournit l’actif net partagé et les lots grevés d’une soulte ou d’une plus-value, avec la valeur de leurs biens. Les sorties donnent l’assiette du partage et, bien par bien, la fraction soumise aux taux des ventes ; la somme des fractions d’un lot est égale à son montant grevant, et chaque fraction reste à moins d’un centime de sa part exacte. Les taux, l’articulation entre les assiettes et la liquidation ne sont pas traduits.
+
+```catala
+déclaration structure ActifNetPartage747Bien:
+  donnée identifiant contenu entier
+  donnée valeur contenu argent
+
+déclaration structure ActifNetPartage747Lot:
+  donnée identifiant contenu entier
+  donnée montant_de_soulte_ou_de_plus_value contenu argent
+  donnée biens contenu liste de ActifNetPartage747Bien
+
+déclaration structure ActifNetPartage747Fraction:
+  donnée identifiant_du_lot contenu entier
+  donnée identifiant_du_bien contenu entier
+  donnée montant contenu argent
+
+déclaration structure ActifNetPartage747Répartition:
+  donnée reste contenu décimal
+  donnée lignes contenu liste de ActifNetPartage747Fraction
+
+déclaration champ d'application ActifNetPartage747:
+  entrée date_d_application contenu date
+  entrée partage_visé_par_746 contenu booléen
+  entrée actif_net_partagé contenu argent
+  entrée lots_grevés contenu liste de ActifNetPartage747Lot
+  interne total_des_valeurs contenu argent
+    dépend de lot contenu ActifNetPartage747Lot
+  interne centimes_exacts contenu décimal
+    dépend de lot contenu ActifNetPartage747Lot,
+    valeur contenu argent
+  interne fractions_du_lot contenu liste de ActifNetPartage747Fraction
+    dépend de lot contenu ActifNetPartage747Lot
+  résultat assiette_du_partage_selon_747 contenu optionnel de argent
+  résultat fractions_soumises_aux_taux_de_vente contenu liste de ActifNetPartage747Fraction
+
+champ d'application ActifNetPartage747:
+  # LEGIARTI000006305334, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+  # Cohérence des entrées, CGI, article 747 : identifiants uniques.
+  assertion pour tout a parmi lots_grevés on a
+    (nombre de (liste de b parmi lots_grevés tel que b.identifiant = a.identifiant))
+    # Cohérence des entrées, CGI, article 747 : sans doublon.
+    = 1
+  # Cohérence des entrées, CGI, article 747 : montants non négatifs, au moins un bien par lot et, entre
+  # plusieurs biens, une valeur totale non nulle pour répartir au prorata.
+  assertion actif_net_partagé >= 0 €
+  assertion pour tout lot parmi lots_grevés on a
+    # Cohérence des entrées, CGI, article 747 : montants au moins égaux à zéro.
+    lot.montant_de_soulte_ou_de_plus_value >= 0 €
+    et (pour tout bien parmi lot.biens on a bien.valeur >= 0 €)
+    # Cohérence des entrées, CGI, article 747 : au moins un bien.
+    et nombre de lot.biens > 0
+    # Cohérence des entrées, CGI, article 747 : un seul bien, ou une valeur totale supérieure à zéro.
+    et (nombre de lot.biens = 1 ou (total_des_valeurs de lot) > 0 €)
+    et (pour tout a parmi lot.biens on a
+      (nombre de (liste de b parmi lot.biens tel que b.identifiant = a.identifiant))
+      # Cohérence des entrées, CGI, article 747 : sans doublon.
+      = 1)
+
+  définition total_des_valeurs de lot égal à
+    Argent.somme de (transforme chaque bien parmi lot.biens en bien.valeur)
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; chaque part est arrondie au centime inférieur, puis les
+  # centimes restants sont attribués un par un, dans l'ordre de la liste, aux biens dont la part exacte n'est
+  # pas entière. Chaque fraction reste ainsi à moins d'un centime de sa part exacte et un bien sans valeur ne
+  # reçoit rien parmi plusieurs biens.
+  # CGI, article 747, seconde phrase : prorata de la valeur des biens du lot.
+  définition centimes_exacts de lot, valeur égal à
+    # CGI, article 747 : prorata exprimé en centimes (facteur 100).
+    (décimal de lot.montant_de_soulte_ou_de_plus_value) * 100,0
+      * (décimal de valeur) / (décimal de (total_des_valeurs de lot))
+
+  définition fractions_du_lot de lot égal à
+    # CGI, article 747 : un seul bien reçoit tout le montant grevant le lot.
+    si nombre de lot.biens = 1 alors
+      transforme chaque bien parmi lot.biens en
+        ActifNetPartage747Fraction {
+          -- identifiant_du_lot: lot.identifiant
+          -- identifiant_du_bien: bien.identifiant
+          -- montant: lot.montant_de_soulte_ou_de_plus_value
+        }
+    sinon
+      soit à_répartir égal à
+        # CGI, article 747 : centimes non attribués par les arrondis inférieurs (facteur 100).
+        (décimal de lot.montant_de_soulte_ou_de_plus_value) * 100,0
+          - (Décimal.somme de (transforme chaque bien parmi lot.biens en
+               Décimal.arrondi_par_défaut de (centimes_exacts de lot, bien.valeur)))
+      dans
+      soit répartition égal à
+        combine tout bien parmi lot.biens dans cumul initialement
+          ActifNetPartage747Répartition { -- reste: à_répartir -- lignes: [] }
+        avec
+          soit exact égal à centimes_exacts de lot, bien.valeur dans
+          soit entier_inférieur égal à Décimal.arrondi_par_défaut de exact dans
+          soit supplément égal à
+            # CGI, article 747 : un centime de plus tant qu'il en reste, pour une part exacte non entière.
+            si cumul.reste > 0,0 et exact > entier_inférieur alors 1,0 sinon 0,0
+          dans
+          ActifNetPartage747Répartition {
+            -- reste: cumul.reste - supplément
+            -- lignes: cumul.lignes ++ [
+              ActifNetPartage747Fraction {
+                -- identifiant_du_lot: lot.identifiant
+                -- identifiant_du_bien: bien.identifiant
+                # CGI, article 747 : retour en euros (0,01 € par centime).
+                -- montant: 0,01 € * (entier_inférieur + supplément)
+              } ]
+          }
+      dans
+      répartition.lignes
+
+  # CGI, article 747, première phrase : liquidation sur l'actif net partagé.
+  définition assiette_du_partage_selon_747 égal à
+    si partage_visé_par_746 alors Présent contenu actif_net_partagé sinon Absent
+
+  # CGI, article 747, seconde phrase : la soulte ou plus-value est taxée aux taux des ventes, répartie entre les
+  # biens du lot.
+  définition fractions_soumises_aux_taux_de_vente égal à
+    si non partage_visé_par_746 alors []
+    sinon
+      combine tout lot parmi lots_grevés dans cumul initialement []
+      avec cumul ++ (fractions_du_lot de lot)
+
+#[test]
+déclaration champ d'application TestActifNetPartage747:
+  sans_valeur_en_tête champ d'application ActifNetPartage747
+  parts_inférieures_au_centime champ d'application ActifNetPartage747
+  sans_soulte champ d'application ActifNetPartage747
+  prorata champ d'application ActifNetPartage747
+  reliquat champ d'application ActifNetPartage747
+  un_seul_bien champ d'application ActifNetPartage747
+  deux_lots champ d'application ActifNetPartage747
+  soulte_nulle champ d'application ActifNetPartage747
+  autre_acte champ d'application ActifNetPartage747
+
+champ d'application TestActifNetPartage747:
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_soulte.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; partage sans soulte.
+  définition sans_soulte.partage_visé_par_746 égal à vrai
+  définition sans_soulte.actif_net_partagé égal à 300 000 €
+  définition sans_soulte.lots_grevés égal à []
+  assertion sans_soulte.assiette_du_partage_selon_747 = Présent contenu 300 000 €
+  assertion nombre de sans_soulte.fractions_soumises_aux_taux_de_vente = 0
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition prorata.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soulte de 10 000 € sur des biens de 30 000 € et 70 000 € : 3 000 € et 7 000 €.
+  définition prorata.partage_visé_par_746 égal à vrai
+  définition prorata.actif_net_partagé égal à 300 000 €
+  définition prorata.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 10 000 € -- biens: [ActifNetPartage747Bien { -- identifiant: 11 -- valeur: 30 000 € }; ActifNetPartage747Bien { -- identifiant: 12 -- valeur: 70 000 € }] }]
+  assertion prorata.assiette_du_partage_selon_747 = Présent contenu 300 000 €
+  assertion nombre de prorata.fractions_soumises_aux_taux_de_vente = 2
+  assertion existe f parmi prorata.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 11 et f.montant = 3 000 €
+  assertion existe f parmi prorata.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 12 et f.montant = 7 000 €
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition reliquat.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 100 € répartis sur trois biens égaux : le centime restant va au premier, soit 33,34 €, puis 33,33 € deux fois.
+  définition reliquat.partage_visé_par_746 égal à vrai
+  définition reliquat.actif_net_partagé égal à 300 000 €
+  définition reliquat.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 100 € -- biens: [ActifNetPartage747Bien { -- identifiant: 11 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 12 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 13 -- valeur: 1 € }] }]
+  assertion reliquat.assiette_du_partage_selon_747 = Présent contenu 300 000 €
+  assertion nombre de reliquat.fractions_soumises_aux_taux_de_vente = 3
+  assertion existe f parmi reliquat.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 11 et f.montant = 33,34 €
+  assertion existe f parmi reliquat.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 12 et f.montant = 33,33 €
+  assertion existe f parmi reliquat.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 13 et f.montant = 33,33 €
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition un_seul_bien.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un seul bien : toute la soulte, même de valeur nulle.
+  définition un_seul_bien.partage_visé_par_746 égal à vrai
+  définition un_seul_bien.actif_net_partagé égal à 300 000 €
+  définition un_seul_bien.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 5 000 € -- biens: [ActifNetPartage747Bien { -- identifiant: 11 -- valeur: 0 € }] }]
+  assertion un_seul_bien.assiette_du_partage_selon_747 = Présent contenu 300 000 €
+  assertion nombre de un_seul_bien.fractions_soumises_aux_taux_de_vente = 1
+  assertion existe f parmi un_seul_bien.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 11 et f.montant = 5 000 €
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition deux_lots.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux lots grevés répartis séparément.
+  définition deux_lots.partage_visé_par_746 égal à vrai
+  définition deux_lots.actif_net_partagé égal à 300 000 €
+  définition deux_lots.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 10 000 € -- biens: [ActifNetPartage747Bien { -- identifiant: 11 -- valeur: 30 000 € }; ActifNetPartage747Bien { -- identifiant: 12 -- valeur: 70 000 € }] }; ActifNetPartage747Lot { -- identifiant: 2 -- montant_de_soulte_ou_de_plus_value: 2 000 € -- biens: [ActifNetPartage747Bien { -- identifiant: 21 -- valeur: 4 000 € }] }]
+  assertion deux_lots.assiette_du_partage_selon_747 = Présent contenu 300 000 €
+  assertion nombre de deux_lots.fractions_soumises_aux_taux_de_vente = 3
+  assertion existe f parmi deux_lots.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 11 et f.montant = 3 000 €
+  assertion existe f parmi deux_lots.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 12 et f.montant = 7 000 €
+  assertion existe f parmi deux_lots.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 2 et f.identifiant_du_bien = 21 et f.montant = 2 000 €
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition soulte_nulle.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lot sans montant grevant.
+  définition soulte_nulle.partage_visé_par_746 égal à vrai
+  définition soulte_nulle.actif_net_partagé égal à 300 000 €
+  définition soulte_nulle.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 0 € -- biens: [ActifNetPartage747Bien { -- identifiant: 11 -- valeur: 30 000 € }; ActifNetPartage747Bien { -- identifiant: 12 -- valeur: 70 000 € }] }]
+  assertion soulte_nulle.assiette_du_partage_selon_747 = Présent contenu 300 000 €
+  assertion nombre de soulte_nulle.fractions_soumises_aux_taux_de_vente = 2
+  assertion existe f parmi soulte_nulle.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 11 et f.montant = 0 €
+  assertion existe f parmi soulte_nulle.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_lot = 1 et f.identifiant_du_bien = 12 et f.montant = 0 €
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_acte.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte non visé.
+  définition autre_acte.partage_visé_par_746 égal à faux
+  définition autre_acte.actif_net_partagé égal à 300 000 €
+  définition autre_acte.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 10 000 € -- biens: [ActifNetPartage747Bien { -- identifiant: 11 -- valeur: 30 000 € }] }]
+  assertion (selon autre_acte.assiette_du_partage_selon_747 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion nombre de autre_acte.fractions_soumises_aux_taux_de_vente = 0
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 € sur 201 biens de 1 € et un bien sans valeur : chaque part exacte vaut 200/201 de centime ; les 200 centimes vont aux 200 premiers biens, rien au 201e ni au bien sans valeur.
+  définition parts_inférieures_au_centime.date_d_application égal à |1979-07-01|
+  définition parts_inférieures_au_centime.partage_visé_par_746 égal à vrai
+  définition parts_inférieures_au_centime.actif_net_partagé égal à 300 000 €
+  définition parts_inférieures_au_centime.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 2 € -- biens: [ActifNetPartage747Bien { -- identifiant: 1 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 2 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 3 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 4 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 5 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 6 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 7 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 8 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 9 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 10 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 11 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 12 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 13 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 14 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 15 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 16 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 17 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 18 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 19 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 20 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 21 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 22 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 23 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 24 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 25 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 26 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 27 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 28 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 29 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 30 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 31 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 32 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 33 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 34 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 35 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 36 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 37 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 38 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 39 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 40 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 41 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 42 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 43 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 44 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 45 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 46 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 47 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 48 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 49 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 50 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 51 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 52 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 53 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 54 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 55 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 56 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 57 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 58 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 59 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 60 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 61 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 62 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 63 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 64 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 65 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 66 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 67 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 68 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 69 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 70 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 71 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 72 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 73 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 74 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 75 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 76 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 77 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 78 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 79 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 80 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 81 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 82 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 83 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 84 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 85 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 86 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 87 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 88 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 89 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 90 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 91 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 92 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 93 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 94 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 95 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 96 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 97 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 98 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 99 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 100 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 101 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 102 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 103 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 104 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 105 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 106 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 107 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 108 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 109 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 110 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 111 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 112 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 113 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 114 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 115 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 116 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 117 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 118 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 119 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 120 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 121 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 122 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 123 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 124 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 125 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 126 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 127 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 128 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 129 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 130 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 131 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 132 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 133 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 134 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 135 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 136 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 137 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 138 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 139 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 140 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 141 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 142 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 143 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 144 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 145 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 146 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 147 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 148 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 149 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 150 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 151 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 152 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 153 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 154 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 155 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 156 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 157 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 158 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 159 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 160 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 161 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 162 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 163 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 164 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 165 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 166 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 167 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 168 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 169 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 170 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 171 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 172 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 173 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 174 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 175 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 176 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 177 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 178 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 179 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 180 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 181 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 182 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 183 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 184 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 185 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 186 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 187 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 188 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 189 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 190 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 191 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 192 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 193 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 194 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 195 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 196 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 197 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 198 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 199 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 200 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 201 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 202 -- valeur: 0 € }] }]
+  assertion nombre de parts_inférieures_au_centime.fractions_soumises_aux_taux_de_vente = 202
+  assertion pour tout f parmi parts_inférieures_au_centime.fractions_soumises_aux_taux_de_vente on a
+    (si f.identifiant_du_bien <= 200 alors f.montant = 0,01 € sinon f.montant = 0 €)
+  # LEGIARTI000006305334, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime sur un bien sans valeur placé en tête et deux biens de 1 € : il va au premier bien dont la part exacte n'est pas entière.
+  définition sans_valeur_en_tête.date_d_application égal à |1979-07-01|
+  définition sans_valeur_en_tête.partage_visé_par_746 égal à vrai
+  définition sans_valeur_en_tête.actif_net_partagé égal à 300 000 €
+  définition sans_valeur_en_tête.lots_grevés égal à [ActifNetPartage747Lot { -- identifiant: 1 -- montant_de_soulte_ou_de_plus_value: 0,01 € -- biens: [ActifNetPartage747Bien { -- identifiant: 31 -- valeur: 0 € }; ActifNetPartage747Bien { -- identifiant: 32 -- valeur: 1 € }; ActifNetPartage747Bien { -- identifiant: 33 -- valeur: 1 € }] }]
+  assertion existe f parmi sans_valeur_en_tête.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_bien = 31 et f.montant = 0 €
+  assertion existe f parmi sans_valeur_en_tête.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_bien = 32 et f.montant = 0,01 €
+  assertion existe f parmi sans_valeur_en_tête.fractions_soumises_aux_taux_de_vente tel que f.identifiant_du_bien = 33 et f.montant = 0 €
+```

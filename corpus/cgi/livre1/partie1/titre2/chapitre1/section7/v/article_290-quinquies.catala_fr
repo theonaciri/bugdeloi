@@ -1,0 +1,162 @@
+#### Article 290 quinquies|LEGIARTI000006304459
+
+Toute prestation de services comprenant l'exécution de travaux immobiliers, assortie ou non de vente, fournie à des particuliers par un redevable de la taxe sur la valeur ajoutée, doit faire l'objet d'une note mentionnant le nom et l'adresse des parties, la nature et la date de l'opération effectuée, le montant de son prix et le montant de la taxe sur la valeur ajoutée. L'original de la note est remis au client au plus tard lors du paiement du solde du prix ; le double est conservé par le prestataire dans la limite du droit de reprise de l'administration.
+
+Interface `NoteTravauxImmobiliers@v1`. Version applicable du 1982-09-01 au 2222-02-22 exclu.
+
+L’appelant indique les qualités du prestataire et du client et apprécie si la prestation comprend des travaux immobiliers. Les noms, adresses et la nature de l’opération sont des références entières choisies par l’appelant ; il fournit aussi les dates, dont la fin du droit de reprise, le prix et la taxe. Les sorties disent si la note est requise, ses mentions et les dates de remise et de conservation ; mentions et dates sont absentes sinon.
+
+```catala
+déclaration structure NoteTravauxImmobiliersIdentités:
+  donnée nom_du_prestataire contenu entier
+  donnée adresse_du_prestataire contenu entier
+  donnée nom_du_client contenu entier
+  donnée adresse_du_client contenu entier
+  donnée nature_de_l_opération contenu entier
+
+déclaration structure NoteTravauxImmobiliersDates:
+  donnée opération contenu date
+  donnée paiement_du_solde contenu date
+  donnée fin_du_droit_de_reprise contenu date
+
+déclaration structure NoteTravauxImmobiliersMontants:
+  donnée prix contenu argent
+  donnée taxe contenu argent
+
+déclaration structure NoteTravauxImmobiliersMentions:
+  donnée identités contenu NoteTravauxImmobiliersIdentités
+  donnée date_de_l_opération contenu date
+  donnée montants contenu NoteTravauxImmobiliersMontants
+
+déclaration structure NoteTravauxImmobiliersÉchéances:
+  donnée remise_au_plus_tard contenu optionnel de date
+  donnée conservation_jusqu_au contenu optionnel de date
+
+déclaration champ d'application NoteTravauxImmobiliers:
+  entrée date_d_application contenu date
+  entrée prestataire_redevable_tva contenu booléen
+  entrée client_particulier contenu booléen
+  entrée appréciation_prestation_comprenant_travaux_immobiliers contenu booléen
+  entrée identités_adresses_et_nature contenu NoteTravauxImmobiliersIdentités
+  entrée dates_d_opération_de_solde_et_de_fin_du_droit_de_reprise contenu NoteTravauxImmobiliersDates
+  entrée prix_et_tva contenu NoteTravauxImmobiliersMontants
+  résultat note_requise contenu booléen
+  résultat mentions contenu optionnel de NoteTravauxImmobiliersMentions
+  résultat remise_au_plus_tard_et_conservation contenu NoteTravauxImmobiliersÉchéances
+
+champ d'application NoteTravauxImmobiliers:
+  # LEGIARTI000006304459, début de validité de la version.
+  assertion date_d_application >= |1982-09-01|
+  # LEGIARTI000006304459, fin de validité de la version (ce jour est exclu).
+  assertion date_d_application < |2222-02-22|
+  # CGI, article 290 quinquies, première phrase : note pour toute prestation comprenant des travaux
+  # immobiliers, avec ou sans vente, fournie à des particuliers par un redevable.
+  définition note_requise égal à
+    prestataire_redevable_tva et client_particulier et appréciation_prestation_comprenant_travaux_immobiliers
+
+  # CGI, article 290 quinquies, première phrase : noms et adresses, nature, date, prix et taxe.
+  définition mentions égal à
+    si note_requise
+    alors Présent contenu NoteTravauxImmobiliersMentions {
+      -- identités: identités_adresses_et_nature
+      -- date_de_l_opération: dates_d_opération_de_solde_et_de_fin_du_droit_de_reprise.opération
+      -- montants: prix_et_tva
+    }
+    sinon Absent
+
+  # CGI, article 290 quinquies, seconde phrase : original remis au plus tard au paiement du solde, double
+  # conservé dans la limite du droit de reprise.
+  définition remise_au_plus_tard_et_conservation égal à
+    NoteTravauxImmobiliersÉchéances {
+      -- remise_au_plus_tard:
+        si note_requise
+        alors Présent contenu dates_d_opération_de_solde_et_de_fin_du_droit_de_reprise.paiement_du_solde
+        sinon Absent
+      -- conservation_jusqu_au:
+        si note_requise
+        alors Présent contenu
+          dates_d_opération_de_solde_et_de_fin_du_droit_de_reprise.fin_du_droit_de_reprise
+        sinon Absent
+    }
+
+#[test]
+déclaration champ d'application TestNoteTravauxImmobiliers:
+  travaux_chez_un_particulier champ d'application NoteTravauxImmobiliers
+  non_redevable champ d'application NoteTravauxImmobiliers
+  client_professionnel champ d'application NoteTravauxImmobiliers
+  sans_travaux champ d'application NoteTravauxImmobiliers
+  dernier_jour champ d'application NoteTravauxImmobiliers
+
+champ d'application TestNoteTravauxImmobiliers:
+  # LEGIARTI000006304459, date de début de la version : le cas s'applique dès le premier jour.
+  définition travaux_chez_un_particulier.date_d_application égal à |1982-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travaux immobiliers facturés à un particulier.
+  définition travaux_chez_un_particulier.prestataire_redevable_tva égal à vrai
+  définition travaux_chez_un_particulier.client_particulier égal à vrai
+  définition travaux_chez_un_particulier.appréciation_prestation_comprenant_travaux_immobiliers égal à vrai
+  définition travaux_chez_un_particulier.identités_adresses_et_nature égal à NoteTravauxImmobiliersIdentités { -- nom_du_prestataire: 1 -- adresse_du_prestataire: 2 -- nom_du_client: 3 -- adresse_du_client: 4 -- nature_de_l_opération: 5 }
+  définition travaux_chez_un_particulier.dates_d_opération_de_solde_et_de_fin_du_droit_de_reprise égal à NoteTravauxImmobiliersDates { -- opération: |1995-03-01| -- paiement_du_solde: |1995-04-01| -- fin_du_droit_de_reprise: |1998-12-31| }
+  définition travaux_chez_un_particulier.prix_et_tva égal à NoteTravauxImmobiliersMontants { -- prix: 10 000 € -- taxe: 1 860 € }
+  assertion travaux_chez_un_particulier.note_requise
+  assertion (selon travaux_chez_un_particulier.mentions sous forme
+    -- Présent contenu m :
+      m.identités.nom_du_client = 3 et m.date_de_l_opération = |1995-03-01| et m.montants.taxe = 1 860 €
+    -- Absent : faux)
+  assertion travaux_chez_un_particulier.remise_au_plus_tard_et_conservation.remise_au_plus_tard = Présent contenu |1995-04-01|
+  assertion travaux_chez_un_particulier.remise_au_plus_tard_et_conservation.conservation_jusqu_au = Présent contenu |1998-12-31|
+  # LEGIARTI000006304459, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_redevable.date_d_application égal à |1982-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prestataire non redevable.
+  définition non_redevable.prestataire_redevable_tva égal à faux
+  définition non_redevable.client_particulier égal à vrai
+  définition non_redevable.appréciation_prestation_comprenant_travaux_immobiliers égal à vrai
+  définition non_redevable.identités_adresses_et_nature égal à NoteTravauxImmobiliersIdentités { -- nom_du_prestataire: 1 -- adresse_du_prestataire: 2 -- nom_du_client: 3 -- adresse_du_client: 4 -- nature_de_l_opération: 5 }
+  définition non_redevable.dates_d_opération_de_solde_et_de_fin_du_droit_de_reprise égal à NoteTravauxImmobiliersDates { -- opération: |1995-03-01| -- paiement_du_solde: |1995-04-01| -- fin_du_droit_de_reprise: |1998-12-31| }
+  définition non_redevable.prix_et_tva égal à NoteTravauxImmobiliersMontants { -- prix: 10 000 € -- taxe: 1 860 € }
+  assertion non non_redevable.note_requise
+  assertion (selon non_redevable.mentions sous forme
+    -- Présent contenu m : faux
+    -- Absent : vrai)
+  assertion non_redevable.remise_au_plus_tard_et_conservation.remise_au_plus_tard = Absent
+  assertion non_redevable.remise_au_plus_tard_et_conservation.conservation_jusqu_au = Absent
+  # LEGIARTI000006304459, date de début de la version : le cas s'applique dès le premier jour.
+  définition client_professionnel.date_d_application égal à |1982-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; client qui n'est pas un particulier.
+  définition client_professionnel.prestataire_redevable_tva égal à vrai
+  définition client_professionnel.client_particulier égal à faux
+  définition client_professionnel.appréciation_prestation_comprenant_travaux_immobiliers égal à vrai
+  définition client_professionnel.identités_adresses_et_nature égal à NoteTravauxImmobiliersIdentités { -- nom_du_prestataire: 1 -- adresse_du_prestataire: 2 -- nom_du_client: 3 -- adresse_du_client: 4 -- nature_de_l_opération: 5 }
+  définition client_professionnel.dates_d_opération_de_solde_et_de_fin_du_droit_de_reprise égal à NoteTravauxImmobiliersDates { -- opération: |1995-03-01| -- paiement_du_solde: |1995-04-01| -- fin_du_droit_de_reprise: |1998-12-31| }
+  définition client_professionnel.prix_et_tva égal à NoteTravauxImmobiliersMontants { -- prix: 10 000 € -- taxe: 1 860 € }
+  assertion non client_professionnel.note_requise
+  assertion (selon client_professionnel.mentions sous forme
+    -- Présent contenu m : faux
+    -- Absent : vrai)
+  assertion client_professionnel.remise_au_plus_tard_et_conservation.remise_au_plus_tard = Absent
+  assertion client_professionnel.remise_au_plus_tard_et_conservation.conservation_jusqu_au = Absent
+  # LEGIARTI000006304459, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_travaux.date_d_application égal à |1982-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation sans travaux immobiliers.
+  définition sans_travaux.prestataire_redevable_tva égal à vrai
+  définition sans_travaux.client_particulier égal à vrai
+  définition sans_travaux.appréciation_prestation_comprenant_travaux_immobiliers égal à faux
+  définition sans_travaux.identités_adresses_et_nature égal à NoteTravauxImmobiliersIdentités { -- nom_du_prestataire: 1 -- adresse_du_prestataire: 2 -- nom_du_client: 3 -- adresse_du_client: 4 -- nature_de_l_opération: 5 }
+  définition sans_travaux.dates_d_opération_de_solde_et_de_fin_du_droit_de_reprise égal à NoteTravauxImmobiliersDates { -- opération: |1995-03-01| -- paiement_du_solde: |1995-04-01| -- fin_du_droit_de_reprise: |1998-12-31| }
+  définition sans_travaux.prix_et_tva égal à NoteTravauxImmobiliersMontants { -- prix: 10 000 € -- taxe: 1 860 € }
+  assertion non sans_travaux.note_requise
+  assertion (selon sans_travaux.mentions sous forme
+    -- Présent contenu m : faux
+    -- Absent : vrai)
+  assertion sans_travaux.remise_au_plus_tard_et_conservation.remise_au_plus_tard = Absent
+  assertion sans_travaux.remise_au_plus_tard_et_conservation.conservation_jusqu_au = Absent
+  # LEGIARTI000006304459, date de début de la version : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même prestation le dernier jour de la version.
+  définition dernier_jour.date_d_application égal à |2222-02-21|
+  définition dernier_jour.prestataire_redevable_tva égal à vrai
+  définition dernier_jour.client_particulier égal à vrai
+  définition dernier_jour.appréciation_prestation_comprenant_travaux_immobiliers égal à vrai
+  définition dernier_jour.identités_adresses_et_nature égal à NoteTravauxImmobiliersIdentités { -- nom_du_prestataire: 1 -- adresse_du_prestataire: 2 -- nom_du_client: 3 -- adresse_du_client: 4 -- nature_de_l_opération: 5 }
+  définition dernier_jour.dates_d_opération_de_solde_et_de_fin_du_droit_de_reprise égal à NoteTravauxImmobiliersDates { -- opération: |1995-03-01| -- paiement_du_solde: |1995-04-01| -- fin_du_droit_de_reprise: |1998-12-31| }
+  définition dernier_jour.prix_et_tva égal à NoteTravauxImmobiliersMontants { -- prix: 10 000 € -- taxe: 1 860 € }
+  assertion dernier_jour.note_requise
+```
