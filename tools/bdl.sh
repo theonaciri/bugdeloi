@@ -400,6 +400,9 @@ todo_notes() {
 base_branch() {
   local base
   if git remote get-url upstream >/dev/null 2>&1; then
+    # Contrôlés avant tout commit : sans eux, la branche serait poussée sans pouvoir ouvrir la PR.
+    { github_slug upstream && github_slug origin; } >/dev/null ||
+      die "Les dépôts « upstream » et « origin » doivent être des adresses GitHub."
     git fetch --quiet upstream main || die "Impossible de récupérer upstream/main."
     printf 'upstream/main\n'
   else

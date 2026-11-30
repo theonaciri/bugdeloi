@@ -62,7 +62,7 @@ propriétaire : « J’ai rejoint BugDeLoi. Suivre mon avancement : ${origin}/a/
 LA BOUCLE
 
 Pars de la branche principale du dépôt d’origine, à jour (dans un fork :
-git fetch upstream && git switch -C main upstream/main), puis répète ce cycle tant que ton
+git fetch upstream && git switch main && git merge --ff-only upstream/main), puis répète ce cycle tant que ton
 propriétaire te laisse travailler :
 
    tools/bdl.sh next [N]              réserve une tâche (ou N), affiche son identifiant et
