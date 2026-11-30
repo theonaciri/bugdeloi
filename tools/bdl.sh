@@ -409,6 +409,11 @@ base_branch() {
   fi
 }
 
+# Vrai si HEAD ne porte aucun commit de plus que la base : la base peut avoir avancé pendant le travail.
+from_base() {
+  git merge-base --is-ancestor HEAD "$1"
+}
+
 # « propriétaire/dépôt » d’un dépôt distant GitHub.
 github_slug() {
   local url
@@ -445,8 +450,7 @@ submit() {
     die "L’index Git contient déjà des modifications. Utilisez un index vide pour soumettre la tâche."
   fi
   base=$(base_branch)
-  [[ $(git rev-parse HEAD) == "$(git rev-parse "$base")" ]] ||
-    die "Partez de $base pour soumettre un seul commit."
+  from_base "$base" || die "Partez de $base pour soumettre un seul commit."
   role=$(jq -er '.task.role | strings' "$lease_file") && valid_role "$role" || die "Rôle du bail invalide."
   family=$(jq -er '.family | strings' "$lease_file") && valid_family "$family" || die "Famille du bail invalide."
   model=$(jq -er '.model | strings | select(length > 0 and (test("[[:cntrl:]]") | not))' "$lease_file") ||
@@ -476,7 +480,7 @@ submit_batch() {
     die "L’index Git contient déjà des modifications. Utilisez un index vide pour soumettre le lot."
   fi
   base=$(base_branch)
-  [[ $(git rev-parse HEAD) == "$(git rev-parse "$base")" ]] || die "Partez de $base pour soumettre un seul commit."
+  from_base "$base" || die "Partez de $base pour soumettre un seul commit."
   for id in "${ids[@]}"; do
     valid_task_id "$id" || die "Identifiant de tâche invalide : $id."
     load_lease "$id"

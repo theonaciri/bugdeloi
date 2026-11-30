@@ -381,6 +381,13 @@ describe('tools/bdl.sh', () => {
         git('remote', 'add', name, url)
         git('push', '--quiet', name, 'main')
       }
+      // Le dépôt d'origine avance pendant le travail : la soumission reste possible depuis l'ancien commit.
+      git('switch', '--quiet', '-c', 'ailleurs')
+      await writeFile(join(repo, 'AUTRE'), 'autre contribution\n')
+      git('add', 'AUTRE')
+      git('commit', '--quiet', '-m', 'autre')
+      git('push', '--quiet', 'upstream', 'ailleurs:main')
+      git('switch', '--quiet', 'main')
       await writeFile(
         join(repo, 'bin', 'gh'),
         '#!/bin/sh\nprintf "gh %s\\n" "$*" >> "$BDL_TEST_REQUESTS"\n',
