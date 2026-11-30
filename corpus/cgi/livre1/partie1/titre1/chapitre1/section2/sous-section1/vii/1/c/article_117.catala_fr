@@ -1,0 +1,187 @@
+#### Article 117|LEGIARTI000006307263
+
+Au cas où la masse des revenus distribués excède le montant total des distributions tel qu'il résulte des déclarations de la personne morale visées à l'article 116, celle-ci est invitée à fournir à l'administration, dans un délai de trente jours, toutes indications complémentaires sur les bénéficiaires de l'excédent de distribution. En cas de refus ou à défaut de réponse dans ce délai, les sommes correspondantes donnent lieu à l'application de la pénalité prévue à l'article 1759.
+
+Interface `ExcédentDistributions117@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant fournit la masse des revenus distribués, le total déclaré selon l’article 116, l’état de la réponse à l’invitation (champ `état_de_la_réponse`, « état » étant réservé) avec le montant désigné dans le délai, et le point de départ du délai. Les sorties disent si l’invitation est requise, donnent le délai et les sommes relevant de la pénalité de l’article 1759. Le point de départ n’entre pas dans le calcul ; la computation et la pénalité ne sont pas traduites.
+
+```catala
+déclaration énumération ExcédentDistributions117ÉtatRéponse:
+  -- DésignationComplèteDansLeDélai
+  -- DésignationPartielleAvecRefusOuDéfautSurLeSolde
+  -- RefusTotal
+  -- AucuneRéponseÀLExpiration
+  -- DélaiEnCours
+  -- RéponseÀQualifier
+
+déclaration structure ExcédentDistributions117Réponse:
+  donnée état_de_la_réponse contenu ExcédentDistributions117ÉtatRéponse
+  donnée montant_excédent_désigné_dans_le_délai contenu optionnel de argent
+
+déclaration champ d'application ExcédentDistributions117:
+  entrée date_d_application contenu date
+  entrée masse_des_revenus_distribués contenu argent
+  entrée total_déclaré_selon_116 contenu argent
+  entrée réponse_à_l_invitation contenu ExcédentDistributions117Réponse
+  entrée point_de_départ_du_délai contenu optionnel de date
+  interne excédent contenu argent
+  résultat invitation_requise contenu booléen
+  résultat délai_de_réponse_en_jours contenu optionnel de entier
+  résultat sommes_relevant_de_la_pénalité_1759 contenu optionnel de argent
+
+champ d'application ExcédentDistributions117:
+  # LEGIARTI000006307263, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+  # Cohérence des entrées, CGI, article 117 : montants non négatifs et désignation dans la limite de l'excédent.
+  assertion masse_des_revenus_distribués >= 0 € et total_déclaré_selon_116 >= 0 €
+  assertion (selon réponse_à_l_invitation.montant_excédent_désigné_dans_le_délai sous forme
+    # Cohérence des entrées, CGI, article 117 : montant entre zéro et l'excédent.
+    -- Présent contenu désigné : désigné >= 0 € et désigné <= Argent.positif de excédent
+    -- Absent : vrai)
+
+  définition excédent égal à masse_des_revenus_distribués - total_déclaré_selon_116
+
+  # CGI, article 117, premier alinéa : masse excédant le total déclaré, invitation à désigner les bénéficiaires.
+  définition invitation_requise égal à masse_des_revenus_distribués > total_déclaré_selon_116
+
+  définition délai_de_réponse_en_jours égal à
+    si invitation_requise
+    # CGI, article 117 : trente jours.
+    alors Présent contenu 30
+    sinon Absent
+
+  # CGI, article 117, second alinéa : refus ou défaut de réponse dans le délai, pénalité sur les sommes.
+  définition sommes_relevant_de_la_pénalité_1759 égal à
+    si non invitation_requise alors Absent
+    sinon
+      selon réponse_à_l_invitation.état_de_la_réponse sous forme
+      # CGI, article 117 : désignation complète, aucune somme.
+      -- DésignationComplèteDansLeDélai : Présent contenu 0 €
+      -- DésignationPartielleAvecRefusOuDéfautSurLeSolde :
+        (selon réponse_à_l_invitation.montant_excédent_désigné_dans_le_délai sous forme
+         -- Présent contenu désigné : Présent contenu (excédent - désigné)
+         -- Absent : Absent)
+      -- RefusTotal : Présent contenu excédent
+      -- AucuneRéponseÀLExpiration : Présent contenu excédent
+      -- DélaiEnCours : Absent
+      -- RéponseÀQualifier : Absent
+
+#[test]
+déclaration champ d'application TestExcédentDistributions117:
+  refus champ d'application ExcédentDistributions117
+  aucune_réponse champ d'application ExcédentDistributions117
+  complète champ d'application ExcédentDistributions117
+  partielle champ d'application ExcédentDistributions117
+  partielle_sans_montant champ d'application ExcédentDistributions117
+  en_cours champ d'application ExcédentDistributions117
+  à_qualifier champ d'application ExcédentDistributions117
+  sans_excédent champ d'application ExcédentDistributions117
+  inférieure champ d'application ExcédentDistributions117
+
+champ d'application TestExcédentDistributions117:
+  # LEGIARTI000006307263, date de début de la version : le cas s'applique dès le premier jour.
+  définition refus.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; excédent de 20 000 € et refus.
+  définition refus.masse_des_revenus_distribués égal à 100 000 €
+  définition refus.total_déclaré_selon_116 égal à 80 000 €
+  définition refus.réponse_à_l_invitation égal à ExcédentDistributions117Réponse { -- état_de_la_réponse: RefusTotal -- montant_excédent_désigné_dans_le_délai: Absent }
+  définition refus.point_de_départ_du_délai égal à Présent contenu |2006-03-01|
+  assertion refus.invitation_requise
+  assertion refus.délai_de_réponse_en_jours = Présent contenu 30
+  assertion refus.sommes_relevant_de_la_pénalité_1759 = Présent contenu 20 000 €
+  # LEGIARTI000006307263, date de début de la version : le cas s'applique dès le premier jour.
+  définition aucune_réponse.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune réponse à l'expiration.
+  définition aucune_réponse.masse_des_revenus_distribués égal à 100 000 €
+  définition aucune_réponse.total_déclaré_selon_116 égal à 80 000 €
+  définition aucune_réponse.réponse_à_l_invitation égal à ExcédentDistributions117Réponse { -- état_de_la_réponse: AucuneRéponseÀLExpiration -- montant_excédent_désigné_dans_le_délai: Absent }
+  définition aucune_réponse.point_de_départ_du_délai égal à Présent contenu |2006-03-01|
+  assertion aucune_réponse.invitation_requise
+  assertion aucune_réponse.délai_de_réponse_en_jours = Présent contenu 30
+  assertion aucune_réponse.sommes_relevant_de_la_pénalité_1759 = Présent contenu 20 000 €
+  # LEGIARTI000006307263, date de début de la version : le cas s'applique dès le premier jour.
+  définition complète.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation complète.
+  définition complète.masse_des_revenus_distribués égal à 100 000 €
+  définition complète.total_déclaré_selon_116 égal à 80 000 €
+  définition complète.réponse_à_l_invitation égal à ExcédentDistributions117Réponse { -- état_de_la_réponse: DésignationComplèteDansLeDélai -- montant_excédent_désigné_dans_le_délai: Présent contenu 20 000 € }
+  définition complète.point_de_départ_du_délai égal à Présent contenu |2006-03-01|
+  assertion complète.invitation_requise
+  assertion complète.délai_de_réponse_en_jours = Présent contenu 30
+  assertion complète.sommes_relevant_de_la_pénalité_1759 = Présent contenu 0 €
+  # LEGIARTI000006307263, date de début de la version : le cas s'applique dès le premier jour.
+  définition partielle.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation partielle de 12 000 €.
+  définition partielle.masse_des_revenus_distribués égal à 100 000 €
+  définition partielle.total_déclaré_selon_116 égal à 80 000 €
+  définition partielle.réponse_à_l_invitation égal à ExcédentDistributions117Réponse { -- état_de_la_réponse: DésignationPartielleAvecRefusOuDéfautSurLeSolde -- montant_excédent_désigné_dans_le_délai: Présent contenu 12 000 € }
+  définition partielle.point_de_départ_du_délai égal à Présent contenu |2006-03-01|
+  assertion partielle.invitation_requise
+  assertion partielle.délai_de_réponse_en_jours = Présent contenu 30
+  assertion partielle.sommes_relevant_de_la_pénalité_1759 = Présent contenu 8 000 €
+  # LEGIARTI000006307263, date de début de la version : le cas s'applique dès le premier jour.
+  définition partielle_sans_montant.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant désigné inconnu.
+  définition partielle_sans_montant.masse_des_revenus_distribués égal à 100 000 €
+  définition partielle_sans_montant.total_déclaré_selon_116 égal à 80 000 €
+  définition partielle_sans_montant.réponse_à_l_invitation égal à ExcédentDistributions117Réponse { -- état_de_la_réponse: DésignationPartielleAvecRefusOuDéfautSurLeSolde -- montant_excédent_désigné_dans_le_délai: Absent }
+  définition partielle_sans_montant.point_de_départ_du_délai égal à Présent contenu |2006-03-01|
+  assertion partielle_sans_montant.invitation_requise
+  assertion partielle_sans_montant.délai_de_réponse_en_jours = Présent contenu 30
+  assertion (selon partielle_sans_montant.sommes_relevant_de_la_pénalité_1759 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307263, date de début de la version : le cas s'applique dès le premier jour.
+  définition en_cours.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délai en cours.
+  définition en_cours.masse_des_revenus_distribués égal à 100 000 €
+  définition en_cours.total_déclaré_selon_116 égal à 80 000 €
+  définition en_cours.réponse_à_l_invitation égal à ExcédentDistributions117Réponse { -- état_de_la_réponse: DélaiEnCours -- montant_excédent_désigné_dans_le_délai: Absent }
+  définition en_cours.point_de_départ_du_délai égal à Présent contenu |2006-03-01|
+  assertion en_cours.invitation_requise
+  assertion en_cours.délai_de_réponse_en_jours = Présent contenu 30
+  assertion (selon en_cours.sommes_relevant_de_la_pénalité_1759 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307263, date de début de la version : le cas s'applique dès le premier jour.
+  définition à_qualifier.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse à qualifier.
+  définition à_qualifier.masse_des_revenus_distribués égal à 100 000 €
+  définition à_qualifier.total_déclaré_selon_116 égal à 80 000 €
+  définition à_qualifier.réponse_à_l_invitation égal à ExcédentDistributions117Réponse { -- état_de_la_réponse: RéponseÀQualifier -- montant_excédent_désigné_dans_le_délai: Absent }
+  définition à_qualifier.point_de_départ_du_délai égal à Présent contenu |2006-03-01|
+  assertion à_qualifier.invitation_requise
+  assertion à_qualifier.délai_de_réponse_en_jours = Présent contenu 30
+  assertion (selon à_qualifier.sommes_relevant_de_la_pénalité_1759 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307263, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_excédent.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; masse égale au total déclaré.
+  définition sans_excédent.masse_des_revenus_distribués égal à 80 000 €
+  définition sans_excédent.total_déclaré_selon_116 égal à 80 000 €
+  définition sans_excédent.réponse_à_l_invitation égal à ExcédentDistributions117Réponse { -- état_de_la_réponse: RefusTotal -- montant_excédent_désigné_dans_le_délai: Absent }
+  définition sans_excédent.point_de_départ_du_délai égal à Présent contenu |2006-03-01|
+  assertion non sans_excédent.invitation_requise
+  assertion (selon sans_excédent.délai_de_réponse_en_jours sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon sans_excédent.sommes_relevant_de_la_pénalité_1759 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307263, date de début de la version : le cas s'applique dès le premier jour.
+  définition inférieure.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; masse inférieure.
+  définition inférieure.masse_des_revenus_distribués égal à 70 000 €
+  définition inférieure.total_déclaré_selon_116 égal à 80 000 €
+  définition inférieure.réponse_à_l_invitation égal à ExcédentDistributions117Réponse { -- état_de_la_réponse: RefusTotal -- montant_excédent_désigné_dans_le_délai: Absent }
+  définition inférieure.point_de_départ_du_délai égal à Présent contenu |2006-03-01|
+  assertion non inférieure.invitation_requise
+  assertion (selon inférieure.délai_de_réponse_en_jours sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon inférieure.sommes_relevant_de_la_pénalité_1759 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

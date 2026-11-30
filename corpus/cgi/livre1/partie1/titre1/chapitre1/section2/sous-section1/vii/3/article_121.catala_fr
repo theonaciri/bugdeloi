@@ -1,0 +1,278 @@
+#### Article 121|LEGIARTI000006307291
+
+1. Pour l'application de l'article 120, l'incorporation de réserves par une société étrangère à son capital social ne constitue pas un fait générateur de l'impôt sur le revenu. Les dispositions prévues au 1 de l'article 115 sont applicables en cas de fusion ou de scission intéressant des sociétés dont l'une au moins est étrangère. Les dispositions prévues au 2 de l'article 115 sont applicables en cas d'apport partiel d'actif par une société étrangère et placé sous un régime fiscal comparable au régime de l'article 210 A. 2. Ne sont pas considérés comme revenus au sens de l'article 120 : 1° Les amortissements de tout ou partie du capital social, des parts d'intérêts ou commandites effectués par les sociétés concessionnaires de l'Etat, des départements, communes et autres collectivités publiques, ainsi que par les sociétés concessionnaires de Saint-Pierre-et-Miquelon, de Mayotte, de Nouvelle-Calédonie, de Polynésie française, des îles Wallis et Futuna et des Terres australes et antarctiques françaises, communes et autres collectivités publiques de ces collectivités, dès lors que ces amortissements sont justifiés par la caducité de tout ou partie de l'actif social, notamment par dépérissement progressif ou par obligation de remise en fin de concession à l'autorité concédante ; 2° Les remboursements sur les réserves incorporées au capital avant le 1er janvier 1949 ainsi que les sommes incorporées avant cette date au capital ou aux réserves à l'occasion d'une fusion.
+
+Interface `QualificationRevenusSociétésÉtrangères121@v1`. Version applicable à compter du 2004-08-31, sans date de fin connue.
+
+L’appelant qualifie l’opération et la présence de sociétés étrangères, apprécie le régime comparable à l’article 210 A, la concession avec caducité de l’actif et l’amortissement du capital, des parts ou commandites, et fournit la date d’incorporation des sommes. La sortie donne le traitement prévu par l’article ou signale un cas à qualifier. Les articles renvoyés ne sont pas traduits.
+
+```catala
+déclaration énumération QualificationRevenusSociétésÉtrangères121Opération:
+  -- IncorporationDeRéserves
+  -- Fusion
+  -- Scission
+  -- ApportPartielDActif
+  -- Amortissement
+  -- RemboursementSurRéserves
+  -- IncorporationLorsDeFusion
+  -- AutreOpération121
+
+déclaration structure QualificationRevenusSociétésÉtrangères121Configuration:
+  donnée société_qui_opère_étrangère contenu booléen
+  donnée au_moins_une_société_étrangère contenu booléen
+
+déclaration énumération QualificationRevenusSociétésÉtrangères121Traitement:
+  -- SansFaitGénérateur
+  -- RenvoiÀLArticle115_1
+  -- RenvoiÀLArticle115_2
+  -- ExcluDesRevenusDeLArticle120
+  -- AutreOuÀQualifier
+
+déclaration champ d'application QualificationRevenusSociétésÉtrangères121:
+  entrée date_d_application contenu date
+  entrée opération contenu QualificationRevenusSociétésÉtrangères121Opération
+  entrée configuration_des_sociétés contenu QualificationRevenusSociétésÉtrangères121Configuration
+  entrée appréciation_régime_apport_comparable_210_a contenu booléen
+  entrée appréciation_concessionnaire_et_caducité_de_l_actif contenu booléen
+  entrée appréciation_amortissement_de_capital_parts_ou_commandites contenu booléen
+  entrée date_d_incorporation_des_sommes contenu optionnel de date
+  interne incorporées_avant_1949 contenu booléen
+  résultat traitement_selon_121 contenu QualificationRevenusSociétésÉtrangères121Traitement
+
+champ d'application QualificationRevenusSociétésÉtrangères121:
+  # LEGIARTI000006307291, début de validité de la version.
+  assertion date_d_application >= |2004-08-31|
+  # Cohérence des entrées, CGI, article 121 : si la société qui opère est étrangère, au moins une société l'est.
+  assertion non configuration_des_sociétés.société_qui_opère_étrangère
+    ou configuration_des_sociétés.au_moins_une_société_étrangère
+  # CGI, article 121, 2, 2° : incorporation avant le 1er janvier 1949.
+  définition incorporées_avant_1949 égal à
+    selon date_d_incorporation_des_sommes sous forme
+    # CGI, article 121, 2, 2° : « avant le 1er janvier 1949 ».
+    -- Présent contenu incorporation : incorporation < |1949-01-01|
+    -- Absent : faux
+
+  # CGI, article 121, 1 et 2 : incorporation de réserves étrangère ; fusions, scissions et apports partiels
+  # renvoyés à l'article 115 ; amortissements des concessionnaires et remboursements anciens exclus.
+  définition traitement_selon_121 égal à
+    selon opération sous forme
+    -- IncorporationDeRéserves :
+      (si configuration_des_sociétés.société_qui_opère_étrangère alors SansFaitGénérateur sinon AutreOuÀQualifier)
+    -- Fusion :
+      (si configuration_des_sociétés.au_moins_une_société_étrangère alors RenvoiÀLArticle115_1 sinon AutreOuÀQualifier)
+    -- Scission :
+      (si configuration_des_sociétés.au_moins_une_société_étrangère alors RenvoiÀLArticle115_1 sinon AutreOuÀQualifier)
+    -- ApportPartielDActif :
+      (si configuration_des_sociétés.société_qui_opère_étrangère et appréciation_régime_apport_comparable_210_a
+       alors RenvoiÀLArticle115_2 sinon AutreOuÀQualifier)
+    -- Amortissement :
+      (si appréciation_concessionnaire_et_caducité_de_l_actif
+          et appréciation_amortissement_de_capital_parts_ou_commandites
+       alors ExcluDesRevenusDeLArticle120 sinon AutreOuÀQualifier)
+    -- RemboursementSurRéserves : (si incorporées_avant_1949 alors ExcluDesRevenusDeLArticle120 sinon AutreOuÀQualifier)
+    -- IncorporationLorsDeFusion : (si incorporées_avant_1949 alors ExcluDesRevenusDeLArticle120 sinon AutreOuÀQualifier)
+    -- AutreOpération121 : AutreOuÀQualifier
+
+#[test]
+déclaration champ d'application TestQualificationRevenusSociétésÉtrangères121:
+  incorporation_fusion_au_seuil champ d'application QualificationRevenusSociétésÉtrangères121
+  scission_nationale champ d'application QualificationRevenusSociétésÉtrangères121
+  incorporation champ d'application QualificationRevenusSociétésÉtrangères121
+  incorporation_française champ d'application QualificationRevenusSociétésÉtrangères121
+  fusion champ d'application QualificationRevenusSociétésÉtrangères121
+  scission champ d'application QualificationRevenusSociétésÉtrangères121
+  fusion_nationale champ d'application QualificationRevenusSociétésÉtrangères121
+  apport champ d'application QualificationRevenusSociétésÉtrangères121
+  apport_non_comparable champ d'application QualificationRevenusSociétésÉtrangères121
+  apport_français champ d'application QualificationRevenusSociétésÉtrangères121
+  amortissement champ d'application QualificationRevenusSociétésÉtrangères121
+  amortissement_non_caduc champ d'application QualificationRevenusSociétésÉtrangères121
+  autre_amortissement champ d'application QualificationRevenusSociétésÉtrangères121
+  remboursement_1948 champ d'application QualificationRevenusSociétésÉtrangères121
+  remboursement_1949 champ d'application QualificationRevenusSociétésÉtrangères121
+  fusion_ancienne champ d'application QualificationRevenusSociétésÉtrangères121
+  sans_date champ d'application QualificationRevenusSociétésÉtrangères121
+  autre_opération champ d'application QualificationRevenusSociétésÉtrangères121
+
+champ d'application TestQualificationRevenusSociétésÉtrangères121:
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition incorporation.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; incorporation de réserves par une société étrangère.
+  définition incorporation.opération égal à IncorporationDeRéserves
+  définition incorporation.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: vrai -- au_moins_une_société_étrangère: vrai }
+  définition incorporation.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition incorporation.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition incorporation.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition incorporation.date_d_incorporation_des_sommes égal à Absent
+  assertion incorporation.traitement_selon_121 sous forme SansFaitGénérateur
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition incorporation_française.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; incorporation par une société non étrangère.
+  définition incorporation_française.opération égal à IncorporationDeRéserves
+  définition incorporation_française.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: faux -- au_moins_une_société_étrangère: vrai }
+  définition incorporation_française.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition incorporation_française.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition incorporation_française.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition incorporation_française.date_d_incorporation_des_sommes égal à Absent
+  assertion incorporation_française.traitement_selon_121 sous forme AutreOuÀQualifier
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition fusion.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fusion avec une société étrangère.
+  définition fusion.opération égal à Fusion
+  définition fusion.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: faux -- au_moins_une_société_étrangère: vrai }
+  définition fusion.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition fusion.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition fusion.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition fusion.date_d_incorporation_des_sommes égal à Absent
+  assertion fusion.traitement_selon_121 sous forme RenvoiÀLArticle115_1
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition scission.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; scission.
+  définition scission.opération égal à Scission
+  définition scission.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: vrai -- au_moins_une_société_étrangère: vrai }
+  définition scission.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition scission.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition scission.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition scission.date_d_incorporation_des_sommes égal à Absent
+  assertion scission.traitement_selon_121 sous forme RenvoiÀLArticle115_1
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition fusion_nationale.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fusion sans société étrangère.
+  définition fusion_nationale.opération égal à Fusion
+  définition fusion_nationale.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: faux -- au_moins_une_société_étrangère: faux }
+  définition fusion_nationale.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition fusion_nationale.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition fusion_nationale.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition fusion_nationale.date_d_incorporation_des_sommes égal à Absent
+  assertion fusion_nationale.traitement_selon_121 sous forme AutreOuÀQualifier
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition apport.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apport partiel d'une société étrangère sous régime comparable.
+  définition apport.opération égal à ApportPartielDActif
+  définition apport.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: vrai -- au_moins_une_société_étrangère: vrai }
+  définition apport.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition apport.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition apport.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition apport.date_d_incorporation_des_sommes égal à Absent
+  assertion apport.traitement_selon_121 sous forme RenvoiÀLArticle115_2
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition apport_non_comparable.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; régime non comparable.
+  définition apport_non_comparable.opération égal à ApportPartielDActif
+  définition apport_non_comparable.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: vrai -- au_moins_une_société_étrangère: vrai }
+  définition apport_non_comparable.appréciation_régime_apport_comparable_210_a égal à faux
+  définition apport_non_comparable.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition apport_non_comparable.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition apport_non_comparable.date_d_incorporation_des_sommes égal à Absent
+  assertion apport_non_comparable.traitement_selon_121 sous forme AutreOuÀQualifier
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition apport_français.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apport d'une société non étrangère.
+  définition apport_français.opération égal à ApportPartielDActif
+  définition apport_français.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: faux -- au_moins_une_société_étrangère: vrai }
+  définition apport_français.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition apport_français.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition apport_français.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition apport_français.date_d_incorporation_des_sommes égal à Absent
+  assertion apport_français.traitement_selon_121 sous forme AutreOuÀQualifier
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition amortissement.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; amortissement justifié par la caducité.
+  définition amortissement.opération égal à Amortissement
+  définition amortissement.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: vrai -- au_moins_une_société_étrangère: vrai }
+  définition amortissement.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition amortissement.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition amortissement.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition amortissement.date_d_incorporation_des_sommes égal à Absent
+  assertion amortissement.traitement_selon_121 sous forme ExcluDesRevenusDeLArticle120
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition amortissement_non_caduc.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; concession ou caducité non établie.
+  définition amortissement_non_caduc.opération égal à Amortissement
+  définition amortissement_non_caduc.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: vrai -- au_moins_une_société_étrangère: vrai }
+  définition amortissement_non_caduc.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition amortissement_non_caduc.appréciation_concessionnaire_et_caducité_de_l_actif égal à faux
+  définition amortissement_non_caduc.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition amortissement_non_caduc.date_d_incorporation_des_sommes égal à Absent
+  assertion amortissement_non_caduc.traitement_selon_121 sous forme AutreOuÀQualifier
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_amortissement.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; amortissement hors capital, parts et commandites.
+  définition autre_amortissement.opération égal à Amortissement
+  définition autre_amortissement.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: vrai -- au_moins_une_société_étrangère: vrai }
+  définition autre_amortissement.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition autre_amortissement.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition autre_amortissement.appréciation_amortissement_de_capital_parts_ou_commandites égal à faux
+  définition autre_amortissement.date_d_incorporation_des_sommes égal à Absent
+  assertion autre_amortissement.traitement_selon_121 sous forme AutreOuÀQualifier
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition remboursement_1948.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserves incorporées le 31 décembre 1948.
+  définition remboursement_1948.opération égal à RemboursementSurRéserves
+  définition remboursement_1948.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: vrai -- au_moins_une_société_étrangère: vrai }
+  définition remboursement_1948.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition remboursement_1948.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition remboursement_1948.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition remboursement_1948.date_d_incorporation_des_sommes égal à Présent contenu |1948-12-31|
+  assertion remboursement_1948.traitement_selon_121 sous forme ExcluDesRevenusDeLArticle120
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition remboursement_1949.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; incorporation le 1er janvier 1949.
+  définition remboursement_1949.opération égal à RemboursementSurRéserves
+  définition remboursement_1949.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: vrai -- au_moins_une_société_étrangère: vrai }
+  définition remboursement_1949.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition remboursement_1949.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition remboursement_1949.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition remboursement_1949.date_d_incorporation_des_sommes égal à Présent contenu |1949-01-01|
+  assertion remboursement_1949.traitement_selon_121 sous forme AutreOuÀQualifier
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition fusion_ancienne.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sommes incorporées lors d'une fusion avant 1949.
+  définition fusion_ancienne.opération égal à IncorporationLorsDeFusion
+  définition fusion_ancienne.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: vrai -- au_moins_une_société_étrangère: vrai }
+  définition fusion_ancienne.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition fusion_ancienne.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition fusion_ancienne.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition fusion_ancienne.date_d_incorporation_des_sommes égal à Présent contenu |1938-05-01|
+  assertion fusion_ancienne.traitement_selon_121 sous forme ExcluDesRevenusDeLArticle120
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_date.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'incorporation inconnue.
+  définition sans_date.opération égal à RemboursementSurRéserves
+  définition sans_date.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: vrai -- au_moins_une_société_étrangère: vrai }
+  définition sans_date.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition sans_date.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition sans_date.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition sans_date.date_d_incorporation_des_sommes égal à Absent
+  assertion sans_date.traitement_selon_121 sous forme AutreOuÀQualifier
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_opération.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération.
+  définition autre_opération.opération égal à AutreOpération121
+  définition autre_opération.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: vrai -- au_moins_une_société_étrangère: vrai }
+  définition autre_opération.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition autre_opération.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition autre_opération.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition autre_opération.date_d_incorporation_des_sommes égal à Absent
+  assertion autre_opération.traitement_selon_121 sous forme AutreOuÀQualifier
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition scission_nationale.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; scission sans société étrangère.
+  définition scission_nationale.opération égal à Scission
+  définition scission_nationale.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: faux -- au_moins_une_société_étrangère: faux }
+  définition scission_nationale.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition scission_nationale.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition scission_nationale.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition scission_nationale.date_d_incorporation_des_sommes égal à Absent
+  assertion scission_nationale.traitement_selon_121 sous forme AutreOuÀQualifier
+  # LEGIARTI000006307291, date de début de la version : le cas s'applique dès le premier jour.
+  définition incorporation_fusion_au_seuil.date_d_application égal à |2004-08-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; incorporation lors d’une fusion datée du 1er janvier 1949.
+  définition incorporation_fusion_au_seuil.opération égal à IncorporationLorsDeFusion
+  définition incorporation_fusion_au_seuil.configuration_des_sociétés égal à QualificationRevenusSociétésÉtrangères121Configuration { -- société_qui_opère_étrangère: vrai -- au_moins_une_société_étrangère: vrai }
+  définition incorporation_fusion_au_seuil.appréciation_régime_apport_comparable_210_a égal à vrai
+  définition incorporation_fusion_au_seuil.appréciation_concessionnaire_et_caducité_de_l_actif égal à vrai
+  définition incorporation_fusion_au_seuil.appréciation_amortissement_de_capital_parts_ou_commandites égal à vrai
+  définition incorporation_fusion_au_seuil.date_d_incorporation_des_sommes égal à Présent contenu |1949-01-01|
+  assertion incorporation_fusion_au_seuil.traitement_selon_121 sous forme AutreOuÀQualifier
+```
