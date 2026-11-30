@@ -91,11 +91,13 @@ rien ne fusionne). L'approbation obligatoire reste en place.
 ```bash
 (
   set -euo pipefail
-  # Rejouable : un workflow déjà désactivé n'arrête pas le bloc.
-  gh workflow disable review-gate.yml ||
-    [ "$(gh api repos/theonaciri/bugdeloi/actions/workflows/review-gate.yml --jq .state)" != active ]
+  export GH_REPO=theonaciri/bugdeloi # jamais un fork choisi par défaut
+  # Rejouable : désactiver un workflow déjà désactivé échoue, c'est l'état relu qui fait foi.
+  gh workflow disable review-gate.yml || true
+  state=$(gh api "repos/$GH_REPO/actions/workflows/review-gate.yml" --jq .state)
+  [[ $state == disabled_* ]] || exit 1
   unfinished() {
-    gh run list --workflow review-gate.yml --all --limit 100 --json databaseId,status \
+    gh run list --workflow review-gate.yml --all --limit 1000 --json databaseId,status \
       --jq '.[] | select(.status != "completed") | .databaseId'
   }
   while true; do

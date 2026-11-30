@@ -222,11 +222,13 @@ describe('fusion sans humain', () => {
     verdict: ok,
     ...over,
   })
-  const run = async (entries: Judged[], failing: ('disarm' | 'publish')[] = []) => {
+  /** « failing » : débuts des effets qui échouent, par exemple « publish » ou « disarm PR_2 ». */
+  const run = async (entries: Judged[], failing: string[] = []) => {
     const done: string[] = []
     const effect = async (name: 'disarm' | 'publish' | 'arm', detail: string) => {
-      if (failing.some((f) => f === name)) throw new Error(name)
-      done.push(`${name} ${detail}`)
+      const line = `${name} ${detail}`
+      if (failing.some((f) => line.startsWith(f))) throw new Error(line)
+      done.push(line)
     }
     await apply(entries, {
       disarm: (id) => effect('disarm', id),
@@ -257,6 +259,20 @@ describe('fusion sans humain', () => {
     const elsewhere = pull({ id: 'PR_2', base: 'autre', autoMergeBy: 'github-actions' })
     const stuck = judged({ id: 'PR_2', autoMergeBy: 'github-actions', pull: elsewhere })
     expect(await run([judged(), stuck], ['disarm'])).toEqual(['erreur', 'publish failure', 'publish failure'])
+  })
+
+  test('retire aussi les autres fusions du robot quand leur commit passe en échec', async () => {
+    const kept = judged({ autoMergeBy: 'github-actions', pull: pull({ autoMergeBy: 'github-actions' }) })
+    const elsewhere = pull({ id: 'PR_2', base: 'autre', autoMergeBy: 'github-actions' })
+    const stuck = judged({ id: 'PR_2', autoMergeBy: 'github-actions', pull: elsewhere })
+    // Si le retrait réussit, la première PR, admise, garde sa fusion.
+    expect(await run([kept, stuck])).toEqual(['disarm PR_2', 'publish success', 'publish success'])
+    expect(await run([kept, stuck], ['disarm PR_2'])).toEqual([
+      'erreur',
+      'disarm PR_1',
+      'publish failure',
+      'publish failure',
+    ])
   })
 
   test('n’arme rien sans statut publié', async () => {

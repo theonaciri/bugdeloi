@@ -184,22 +184,31 @@ export interface Effects {
 
 /**
  * Applique un passage : retire d'abord les fusions que le robot ne doit plus porter, puis publie les statuts et
- * arme. Un retrait qui échoue met le commit en échec ; rien n'est armé sans statut publié.
+ * arme. Un retrait qui échoue met le commit en échec et fait retirer les autres fusions du robot sur ce commit,
+ * avant toute publication ; rien n'est armé sans statut publié.
  */
 export async function apply(judged: Judged[], effects: Effects) {
-  const verdictOf = (head: string) => strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
   const stuck = new Set<string>()
-  for (const entry of judged) {
-    if (mergeAction(entry, verdictOf(entry.head)) !== 'disarm') continue
-    await effects.disarm(entry.id).catch((error) => {
-      stuck.add(entry.head)
-      effects.report(error)
-    })
-  }
-  for (const entry of judged) {
-    const verdict: Verdict = stuck.has(entry.head)
+  const verdictOf = (head: string): Verdict =>
+    stuck.has(head)
       ? { state: 'failure', reason: 'La fusion armée par le robot n’a pas pu être retirée.' }
-      : verdictOf(entry.head)
+      : strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
+  const tried = new Set<Judged>()
+  const withdraw = async () => {
+    for (const entry of judged) {
+      if (tried.has(entry) || mergeAction(entry, verdictOf(entry.head)) !== 'disarm') continue
+      tried.add(entry)
+      await effects.disarm(entry.id).catch((error) => {
+        stuck.add(entry.head)
+        effects.report(error)
+      })
+    }
+  }
+  await withdraw()
+  // Second tour : les PR vues avant l'échec, sur un commit désormais en échec.
+  await withdraw()
+  for (const entry of judged) {
+    const verdict = verdictOf(entry.head)
     try {
       await effects.publish(entry.head, verdict)
       if (entry.pull && mergeAction(entry, verdict) === 'arm') await effects.arm(entry.pull)
@@ -301,7 +310,10 @@ interface Written {
 const written =
   'author{login} body createdAt userContentEdits(first:20){pageInfo{hasNextPage} nodes{diff deletedAt}}'
 
-async function readPull(number: number): Promise<PullState> {
+/** Ce que l'on sait d'une PR avant d'en avoir tout lu. */
+type Glimpse = Pick<Judged, 'id' | 'head' | 'autoMergeBy'>
+
+async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promise<PullState> {
   const data = await graphql<{
     repository: {
       pullRequest: {
@@ -322,6 +334,8 @@ async function readPull(number: number): Promise<PullState> {
     { owner, name, number },
   )
   const pr = data.repository.pullRequest
+  const autoMergeBy = pr.autoMergeRequest ? (pr.autoMergeRequest.enabledBy?.login ?? '') : null
+  seen({ id: pr.id, head: pr.headRefOid, autoMergeBy })
   // Les fichiers du commit jugé lui-même, par comparaison entre SHA : lus par numéro de PR, ils pourraient être
   // ceux d'un commit poussé entre-temps. L'API REST donne aussi l'ancien chemin d'un renommage. Elle s'arrête
   // à 300 fichiers : au-delà, le nombre ne concorde plus et la PR est refusée.
@@ -391,7 +405,7 @@ async function readPull(number: number): Promise<PullState> {
     base: pr.baseRefName,
     corpusPassed: corpus?.conclusion === 'success',
     headDate: pr.commits.nodes[0]?.commit.committedDate ?? new Date().toISOString(),
-    autoMergeBy: pr.autoMergeRequest ? (pr.autoMergeRequest.enabledBy?.login ?? '') : null,
+    autoMergeBy,
     files: (compared.files ?? []).map((f) => ({
       path: f.filename,
       previousPath: f.previous_filename,
@@ -490,17 +504,23 @@ if (import.meta.main) {
     console.error(error instanceof Error ? error.message : String(error))
   }
   for (const listed of open.nodes) {
+    // Remplacé par la lecture de la PR dès sa première réponse : un commit a pu être poussé entre-temps.
+    let known: Glimpse = {
+      id: listed.node_id,
+      head: listed.head.sha,
+      autoMergeBy: listed.auto_merge ? (listed.auto_merge.enabled_by?.login ?? '') : null,
+    }
     try {
-      const pull = await readPull(listed.number)
+      const pull = await readPull(listed.number, (glimpse) => {
+        known = glimpse
+      })
       const verdict = evaluate(pull)
-      judged.push({ id: pull.id, head: pull.head, autoMergeBy: pull.autoMergeBy, pull, verdict })
+      judged.push({ ...known, pull, verdict })
       console.log(`#${listed.number} ${pull.head.slice(0, 7)} ${verdict.state} : ${verdict.reason}`)
     } catch (error) {
       // Une PR illisible ne garde ni un ancien « réussi » ni une fusion armée par le robot.
       judged.push({
-        id: listed.node_id,
-        head: listed.head.sha,
-        autoMergeBy: listed.auto_merge ? (listed.auto_merge.enabled_by?.login ?? '') : null,
+        ...known,
         pull: null,
         verdict: {
           state: 'failure',
