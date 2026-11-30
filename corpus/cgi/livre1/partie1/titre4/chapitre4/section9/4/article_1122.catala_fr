@@ -1,0 +1,258 @@
+#### Article 1122|LEGIARTI000006305914
+
+Tous les actes qu'il y a lieu de reconstituer par suite de sinistre ou de faits de guerre, ainsi que toutes les formalités de procédure ayant cette reconstitution pour objet, sont, sous réserve des dispositions du 3° de l'article 679, exonérés des droits d'enregistrement et, dispensés, le cas échéant, de la formalité à moins, en ce qui concerne les actes reconstitués, que les droits applicables à l'acte original n'aient pas été acquittés. Aucune pénalité d'enregistrement ne peut être réclamée sur les pièces produites à l'occasion de l'application de la loi précitée du 15 décembre 1923, modifiée par la loi du 6 février 1941. Les dispositions qui précèdent ne s'appliquent pas aux actes détruits par suite d'un sinistre chez un officier public ou ministériel.
+
+Interface `ExonérationReconstitutionActes1122@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant qualifie le dossier, apprécie la cause de la reconstitution, indique, s’il le sait, si les droits de l’acte original ont été acquittés, l’effet de la réserve du 3° de l’article 679, la destruction chez un officier public ou ministériel et la formalité autrement requise. Les sorties donnent l’exonération des droits, la dispense de formalité et l’interdiction de pénalité pour les pièces produites. Les lois citées et la force des pièces ne sont pas traduites.
+
+```catala
+déclaration énumération ExonérationReconstitutionActes1122Dossier:
+  -- ActeÀReconstituer
+  -- FormalitéDeProcédureDeReconstitution
+  -- PièceProduitePourLaLoiCitée
+  -- AutreDossier1122
+
+déclaration énumération ExonérationReconstitutionActes1122Droits:
+  -- Accordée
+  -- NonAccordéeSelonCetArticle
+  -- ÀQualifier
+
+déclaration énumération ExonérationReconstitutionActes1122Dispense:
+  -- DispenseAccordée
+  -- DispenseNonAccordée
+  -- SansObjet
+  -- DispenseÀQualifier
+
+déclaration champ d'application ExonérationReconstitutionActes1122:
+  entrée date_d_application contenu date
+  entrée dossier contenu ExonérationReconstitutionActes1122Dossier
+  entrée appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre contenu booléen
+  entrée droits_de_l_acte_original_acquittés contenu optionnel de booléen
+  entrée appréciation_réserve_679_3_écarte_avantage contenu optionnel de booléen
+  entrée acte_détruit_par_sinistre_chez_officier_public_ou_ministériel contenu booléen
+  entrée enregistrement_autrement_requis contenu booléen
+  résultat exonération_des_droits_selon_1122 contenu ExonérationReconstitutionActes1122Droits
+  résultat dispense_de_formalité_selon_1122 contenu ExonérationReconstitutionActes1122Dispense
+  résultat pénalité_d_enregistrement_interdite_selon_1122 contenu booléen
+
+champ d'application ExonérationReconstitutionActes1122:
+  # LEGIARTI000006305914, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+  # CGI, article 1122, alinéas 1 et 3 : actes à reconstituer et formalités, sauf droits originaux impayés, sous
+  # réserve du 3° de l'article 679 ; exclusion des actes détruits chez un officier public ou ministériel.
+  définition exonération_des_droits_selon_1122 égal à
+    si acte_détruit_par_sinistre_chez_officier_public_ou_ministériel
+      ou non appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre
+      ou (selon dossier sous forme
+          -- ActeÀReconstituer :
+            (selon droits_de_l_acte_original_acquittés sous forme
+             -- Présent contenu acquittés : non acquittés
+             -- Absent : faux)
+          -- FormalitéDeProcédureDeReconstitution : faux
+          -- PièceProduitePourLaLoiCitée : vrai
+          -- AutreDossier1122 : vrai)
+      ou (selon appréciation_réserve_679_3_écarte_avantage sous forme
+          -- Présent contenu écarte : écarte
+          -- Absent : faux)
+    alors NonAccordéeSelonCetArticle
+    sinon si (selon appréciation_réserve_679_3_écarte_avantage sous forme
+          -- Présent contenu écarte : faux
+          -- Absent : vrai)
+      ou ((dossier sous forme ActeÀReconstituer)
+          et (selon droits_de_l_acte_original_acquittés sous forme
+              -- Présent contenu acquittés : faux
+              -- Absent : vrai))
+    alors ÀQualifier
+    sinon Accordée
+
+  # TODO juridique : sans formalité autrement requise, la dispense est dite sans objet quel que soit le sort des
+  # droits.
+  # CGI, article 1122, premier alinéa : « dispensés, le cas échéant, de la formalité ».
+  définition dispense_de_formalité_selon_1122 égal à
+    si non enregistrement_autrement_requis alors SansObjet
+    sinon
+      selon exonération_des_droits_selon_1122 sous forme
+      -- Accordée : DispenseAccordée
+      -- NonAccordéeSelonCetArticle : DispenseNonAccordée
+      -- ÀQualifier : DispenseÀQualifier
+
+  # CGI, article 1122, deuxième et troisième alinéas : aucune pénalité sur les pièces produites pour la loi citée.
+  définition pénalité_d_enregistrement_interdite_selon_1122 égal à
+    (dossier sous forme PièceProduitePourLaLoiCitée)
+    et non acte_détruit_par_sinistre_chez_officier_public_ou_ministériel
+
+#[test]
+déclaration champ d'application TestExonérationReconstitutionActes1122:
+  acte champ d'application ExonérationReconstitutionActes1122
+  formalité champ d'application ExonérationReconstitutionActes1122
+  sans_formalité champ d'application ExonérationReconstitutionActes1122
+  impayés champ d'application ExonérationReconstitutionActes1122
+  paiement_inconnu champ d'application ExonérationReconstitutionActes1122
+  réserve champ d'application ExonérationReconstitutionActes1122
+  réserve_inconnue champ d'application ExonérationReconstitutionActes1122
+  réserve_inconnue_impayés champ d'application ExonérationReconstitutionActes1122
+  autre_cause champ d'application ExonérationReconstitutionActes1122
+  autre_dossier champ d'application ExonérationReconstitutionActes1122
+  pièce champ d'application ExonérationReconstitutionActes1122
+  détruit_chez_officier champ d'application ExonérationReconstitutionActes1122
+  pièce_détruite champ d'application ExonérationReconstitutionActes1122
+
+champ d'application TestExonérationReconstitutionActes1122:
+  # LEGIARTI000006305914, date de début de la version : le cas s'applique dès le premier jour.
+  définition acte.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte reconstitué, droits acquittés.
+  définition acte.dossier égal à ActeÀReconstituer
+  définition acte.appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre égal à vrai
+  définition acte.droits_de_l_acte_original_acquittés égal à Présent contenu vrai
+  définition acte.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition acte.acte_détruit_par_sinistre_chez_officier_public_ou_ministériel égal à faux
+  définition acte.enregistrement_autrement_requis égal à vrai
+  assertion acte.exonération_des_droits_selon_1122 sous forme Accordée
+  assertion acte.dispense_de_formalité_selon_1122 sous forme DispenseAccordée
+  assertion non acte.pénalité_d_enregistrement_interdite_selon_1122
+  # LEGIARTI000006305914, date de début de la version : le cas s'applique dès le premier jour.
+  définition formalité.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formalité de reconstitution, droits originaux non pertinents.
+  définition formalité.dossier égal à FormalitéDeProcédureDeReconstitution
+  définition formalité.appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre égal à vrai
+  définition formalité.droits_de_l_acte_original_acquittés égal à Absent
+  définition formalité.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition formalité.acte_détruit_par_sinistre_chez_officier_public_ou_ministériel égal à faux
+  définition formalité.enregistrement_autrement_requis égal à vrai
+  assertion formalité.exonération_des_droits_selon_1122 sous forme Accordée
+  assertion formalité.dispense_de_formalité_selon_1122 sous forme DispenseAccordée
+  assertion non formalité.pénalité_d_enregistrement_interdite_selon_1122
+  # LEGIARTI000006305914, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_formalité.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune formalité requise.
+  définition sans_formalité.dossier égal à ActeÀReconstituer
+  définition sans_formalité.appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre égal à vrai
+  définition sans_formalité.droits_de_l_acte_original_acquittés égal à Présent contenu vrai
+  définition sans_formalité.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition sans_formalité.acte_détruit_par_sinistre_chez_officier_public_ou_ministériel égal à faux
+  définition sans_formalité.enregistrement_autrement_requis égal à faux
+  assertion sans_formalité.exonération_des_droits_selon_1122 sous forme Accordée
+  assertion sans_formalité.dispense_de_formalité_selon_1122 sous forme SansObjet
+  assertion non sans_formalité.pénalité_d_enregistrement_interdite_selon_1122
+  # LEGIARTI000006305914, date de début de la version : le cas s'applique dès le premier jour.
+  définition impayés.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droits originaux non acquittés.
+  définition impayés.dossier égal à ActeÀReconstituer
+  définition impayés.appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre égal à vrai
+  définition impayés.droits_de_l_acte_original_acquittés égal à Présent contenu faux
+  définition impayés.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition impayés.acte_détruit_par_sinistre_chez_officier_public_ou_ministériel égal à faux
+  définition impayés.enregistrement_autrement_requis égal à vrai
+  assertion impayés.exonération_des_droits_selon_1122 sous forme NonAccordéeSelonCetArticle
+  assertion impayés.dispense_de_formalité_selon_1122 sous forme DispenseNonAccordée
+  assertion non impayés.pénalité_d_enregistrement_interdite_selon_1122
+  # LEGIARTI000006305914, date de début de la version : le cas s'applique dès le premier jour.
+  définition paiement_inconnu.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; paiement des droits originaux inconnu.
+  définition paiement_inconnu.dossier égal à ActeÀReconstituer
+  définition paiement_inconnu.appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre égal à vrai
+  définition paiement_inconnu.droits_de_l_acte_original_acquittés égal à Absent
+  définition paiement_inconnu.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition paiement_inconnu.acte_détruit_par_sinistre_chez_officier_public_ou_ministériel égal à faux
+  définition paiement_inconnu.enregistrement_autrement_requis égal à vrai
+  assertion paiement_inconnu.exonération_des_droits_selon_1122 sous forme ÀQualifier
+  assertion paiement_inconnu.dispense_de_formalité_selon_1122 sous forme DispenseÀQualifier
+  assertion non paiement_inconnu.pénalité_d_enregistrement_interdite_selon_1122
+  # LEGIARTI000006305914, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve opposée.
+  définition réserve.dossier égal à ActeÀReconstituer
+  définition réserve.appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre égal à vrai
+  définition réserve.droits_de_l_acte_original_acquittés égal à Présent contenu vrai
+  définition réserve.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu vrai
+  définition réserve.acte_détruit_par_sinistre_chez_officier_public_ou_ministériel égal à faux
+  définition réserve.enregistrement_autrement_requis égal à vrai
+  assertion réserve.exonération_des_droits_selon_1122 sous forme NonAccordéeSelonCetArticle
+  assertion réserve.dispense_de_formalité_selon_1122 sous forme DispenseNonAccordée
+  assertion non réserve.pénalité_d_enregistrement_interdite_selon_1122
+  # LEGIARTI000006305914, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve_inconnue.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve inconnue.
+  définition réserve_inconnue.dossier égal à ActeÀReconstituer
+  définition réserve_inconnue.appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre égal à vrai
+  définition réserve_inconnue.droits_de_l_acte_original_acquittés égal à Présent contenu vrai
+  définition réserve_inconnue.appréciation_réserve_679_3_écarte_avantage égal à Absent
+  définition réserve_inconnue.acte_détruit_par_sinistre_chez_officier_public_ou_ministériel égal à faux
+  définition réserve_inconnue.enregistrement_autrement_requis égal à faux
+  assertion réserve_inconnue.exonération_des_droits_selon_1122 sous forme ÀQualifier
+  assertion réserve_inconnue.dispense_de_formalité_selon_1122 sous forme SansObjet
+  assertion non réserve_inconnue.pénalité_d_enregistrement_interdite_selon_1122
+  # LEGIARTI000006305914, date de début de la version : le cas s'applique dès le premier jour.
+  définition réserve_inconnue_impayés.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réserve inconnue mais droits impayés.
+  définition réserve_inconnue_impayés.dossier égal à ActeÀReconstituer
+  définition réserve_inconnue_impayés.appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre égal à vrai
+  définition réserve_inconnue_impayés.droits_de_l_acte_original_acquittés égal à Présent contenu faux
+  définition réserve_inconnue_impayés.appréciation_réserve_679_3_écarte_avantage égal à Absent
+  définition réserve_inconnue_impayés.acte_détruit_par_sinistre_chez_officier_public_ou_ministériel égal à faux
+  définition réserve_inconnue_impayés.enregistrement_autrement_requis égal à vrai
+  assertion réserve_inconnue_impayés.exonération_des_droits_selon_1122 sous forme NonAccordéeSelonCetArticle
+  assertion réserve_inconnue_impayés.dispense_de_formalité_selon_1122 sous forme DispenseNonAccordée
+  assertion non réserve_inconnue_impayés.pénalité_d_enregistrement_interdite_selon_1122
+  # LEGIARTI000006305914, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_cause.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; reconstitution sans sinistre ni faits de guerre.
+  définition autre_cause.dossier égal à ActeÀReconstituer
+  définition autre_cause.appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre égal à faux
+  définition autre_cause.droits_de_l_acte_original_acquittés égal à Présent contenu vrai
+  définition autre_cause.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition autre_cause.acte_détruit_par_sinistre_chez_officier_public_ou_ministériel égal à faux
+  définition autre_cause.enregistrement_autrement_requis égal à vrai
+  assertion autre_cause.exonération_des_droits_selon_1122 sous forme NonAccordéeSelonCetArticle
+  assertion autre_cause.dispense_de_formalité_selon_1122 sous forme DispenseNonAccordée
+  assertion non autre_cause.pénalité_d_enregistrement_interdite_selon_1122
+  # LEGIARTI000006305914, date de début de la version : le cas s'applique dès le premier jour.
+  définition autre_dossier.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre dossier.
+  définition autre_dossier.dossier égal à AutreDossier1122
+  définition autre_dossier.appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre égal à vrai
+  définition autre_dossier.droits_de_l_acte_original_acquittés égal à Présent contenu vrai
+  définition autre_dossier.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition autre_dossier.acte_détruit_par_sinistre_chez_officier_public_ou_ministériel égal à faux
+  définition autre_dossier.enregistrement_autrement_requis égal à vrai
+  assertion autre_dossier.exonération_des_droits_selon_1122 sous forme NonAccordéeSelonCetArticle
+  assertion autre_dossier.dispense_de_formalité_selon_1122 sous forme DispenseNonAccordée
+  assertion non autre_dossier.pénalité_d_enregistrement_interdite_selon_1122
+  # LEGIARTI000006305914, date de début de la version : le cas s'applique dès le premier jour.
+  définition pièce.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pièce produite pour la loi citée.
+  définition pièce.dossier égal à PièceProduitePourLaLoiCitée
+  définition pièce.appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre égal à vrai
+  définition pièce.droits_de_l_acte_original_acquittés égal à Présent contenu vrai
+  définition pièce.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition pièce.acte_détruit_par_sinistre_chez_officier_public_ou_ministériel égal à faux
+  définition pièce.enregistrement_autrement_requis égal à vrai
+  assertion pièce.exonération_des_droits_selon_1122 sous forme NonAccordéeSelonCetArticle
+  assertion pièce.dispense_de_formalité_selon_1122 sous forme DispenseNonAccordée
+  assertion pièce.pénalité_d_enregistrement_interdite_selon_1122
+  # LEGIARTI000006305914, date de début de la version : le cas s'applique dès le premier jour.
+  définition détruit_chez_officier.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte détruit chez un officier public.
+  définition détruit_chez_officier.dossier égal à ActeÀReconstituer
+  définition détruit_chez_officier.appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre égal à vrai
+  définition détruit_chez_officier.droits_de_l_acte_original_acquittés égal à Présent contenu vrai
+  définition détruit_chez_officier.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition détruit_chez_officier.acte_détruit_par_sinistre_chez_officier_public_ou_ministériel égal à vrai
+  définition détruit_chez_officier.enregistrement_autrement_requis égal à vrai
+  assertion détruit_chez_officier.exonération_des_droits_selon_1122 sous forme NonAccordéeSelonCetArticle
+  assertion détruit_chez_officier.dispense_de_formalité_selon_1122 sous forme DispenseNonAccordée
+  assertion non détruit_chez_officier.pénalité_d_enregistrement_interdite_selon_1122
+  # LEGIARTI000006305914, date de début de la version : le cas s'applique dès le premier jour.
+  définition pièce_détruite.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pièce dans le cas du troisième alinéa.
+  définition pièce_détruite.dossier égal à PièceProduitePourLaLoiCitée
+  définition pièce_détruite.appréciation_reconstitution_due_à_sinistre_ou_faits_de_guerre égal à vrai
+  définition pièce_détruite.droits_de_l_acte_original_acquittés égal à Présent contenu vrai
+  définition pièce_détruite.appréciation_réserve_679_3_écarte_avantage égal à Présent contenu faux
+  définition pièce_détruite.acte_détruit_par_sinistre_chez_officier_public_ou_ministériel égal à vrai
+  définition pièce_détruite.enregistrement_autrement_requis égal à faux
+  assertion pièce_détruite.exonération_des_droits_selon_1122 sous forme NonAccordéeSelonCetArticle
+  assertion pièce_détruite.dispense_de_formalité_selon_1122 sous forme SansObjet
+  assertion non pièce_détruite.pénalité_d_enregistrement_interdite_selon_1122
+```

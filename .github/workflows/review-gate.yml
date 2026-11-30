@@ -1,0 +1,47 @@
+name: Garde de relecture
+
+# Déclencheurs dont GitHub lit le workflow sur la branche principale : une PR ne peut pas modifier la garde
+# qui la juge. Le code de la PR n'est jamais extrait ni exécuté. « pull_request_review » en est exclu : il
+# lirait la version de la PR.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
+  issue_comment:
+    types: [created, edited, deleted]
+  check_run:
+    types: [completed]
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: review-gate
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # fusion automatique des seuls fichiers nouveaux du corpus
+      pull-requests: write
+      statuses: write
+      checks: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      # Épinglé au commit : cette étape tourne avec un jeton en écriture.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.4"
+
+      # Les demandes de revue ne partent pas d'ici : CodeRabbit ignore celles des robots.
+      - name: Juger les PR ouvertes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun scripts/review-gate.ts
