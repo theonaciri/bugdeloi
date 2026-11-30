@@ -1,8 +1,10 @@
 import {
+  apply,
   autoMergeable,
   evaluate,
   hidesHistory,
   isGuardReview,
+  type Judged,
   mergeAction,
   needsReview,
   type PullState,
@@ -189,22 +191,76 @@ test('lit toutes les pages d’une liste', async () => {
 describe('fusion sans humain', () => {
   const ok = { state: 'success' as const, reason: '' }
   const waiting = { state: 'pending' as const, reason: '' }
+  const action = (over: Partial<PullState> = {}, verdict: typeof ok | typeof waiting = ok) => {
+    const state = pull(over)
+    return mergeAction({ autoMergeBy: state.autoMergeBy, pull: state }, verdict)
+  }
 
   test('n’est armée que pour la branche protégée, avec le corpus contrôlé et un verdict réussi', () => {
-    expect(mergeAction(pull(), ok)).toBe('arm')
-    expect(mergeAction(pull({ base: 'autre' }), ok)).toBe('none')
-    expect(mergeAction(pull({ corpusPassed: false }), ok)).toBe('none')
-    expect(mergeAction(pull(), waiting)).toBe('none')
+    expect(action()).toBe('arm')
+    expect(action({ base: 'autre' })).toBe('none')
+    expect(action({ corpusPassed: false })).toBe('none')
+    expect(action({}, waiting)).toBe('none')
   })
 
   test('est retirée quand le robot l’a armée et qu’une condition manque', () => {
-    const armed = pull({ autoMergeBy: 'github-actions' })
-    expect(mergeAction(armed, ok)).toBe('none')
-    expect(mergeAction(armed, waiting)).toBe('disarm')
-    expect(mergeAction({ ...armed, base: 'autre' }, ok)).toBe('disarm')
-    expect(mergeAction({ ...armed, corpusPassed: false }, ok)).toBe('disarm')
+    const armed = { autoMergeBy: 'github-actions' }
+    expect(action(armed)).toBe('none')
+    expect(action(armed, waiting)).toBe('disarm')
+    expect(action({ ...armed, base: 'autre' })).toBe('disarm')
+    expect(action({ ...armed, corpusPassed: false })).toBe('disarm')
+    expect(mergeAction({ autoMergeBy: 'github-actions[bot]', pull: null }, ok)).toBe('disarm')
     // Une fusion armée par une personne lui appartient.
-    expect(mergeAction(pull({ autoMergeBy: 'mainteneur' }), waiting)).toBe('none')
+    expect(action({ autoMergeBy: 'mainteneur' }, waiting)).toBe('none')
+  })
+
+  const judged = (over: Partial<Judged> = {}): Judged => ({
+    id: 'PR_1',
+    head,
+    autoMergeBy: null,
+    pull: pull(),
+    verdict: ok,
+    ...over,
+  })
+  const run = async (entries: Judged[], failing: ('disarm' | 'publish')[] = []) => {
+    const done: string[] = []
+    const effect = async (name: 'disarm' | 'publish' | 'arm', detail: string) => {
+      if (failing.some((f) => f === name)) throw new Error(name)
+      done.push(`${name} ${detail}`)
+    }
+    await apply(entries, {
+      disarm: (id) => effect('disarm', id),
+      publish: (_, verdict) => effect('publish', verdict.state),
+      arm: (state) => effect('arm', state.id),
+      report: () => done.push('erreur'),
+    })
+    return done
+  }
+  const unreadable = judged({
+    id: 'PR_2',
+    autoMergeBy: 'github-actions',
+    pull: null,
+    verdict: { state: 'failure', reason: '' },
+  })
+
+  test('publie puis arme une PR admise', async () => {
+    expect(await run([judged()])).toEqual(['publish success', 'arm PR_1'])
+  })
+
+  test('retire la fusion d’une PR illisible, même si la publication échoue', async () => {
+    expect(await run([unreadable])).toEqual(['disarm PR_2', 'publish failure'])
+    expect(await run([unreadable], ['publish'])).toEqual(['disarm PR_2', 'erreur'])
+  })
+
+  test('met le commit en échec quand un retrait échoue, y compris pour une autre PR du même commit', async () => {
+    // Verdict réussi, mais le robot a armé vers une autre branche : seul l'échec du retrait change le statut.
+    const elsewhere = pull({ id: 'PR_2', base: 'autre', autoMergeBy: 'github-actions' })
+    const stuck = judged({ id: 'PR_2', autoMergeBy: 'github-actions', pull: elsewhere })
+    expect(await run([judged(), stuck], ['disarm'])).toEqual(['erreur', 'publish failure', 'publish failure'])
+  })
+
+  test('n’arme rien sans statut publié', async () => {
+    expect(await run([judged()], ['publish'])).toEqual(['erreur'])
   })
 })
 

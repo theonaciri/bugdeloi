@@ -59,7 +59,8 @@ Pour l'arrêter : `systemctl --user stop bugdeloi-review-requests.timer`, puis `
 
 Une PR admise qui vise `main`, réussit `corpus-check` et n'ajoute que des fichiers `corpus/**/*.catala_fr` ou
 `corpus/analyses/*.md` fusionne sans humain, y compris depuis un fork. Les autres PR attendent un humain. Une
-fusion armée par le robot est retirée dès qu'une de ces conditions manque, verdict compris.
+fusion armée par le robot est retirée dès qu'une de ces conditions manque, verdict compris, ou que la PR ne
+peut pas être lue. Si le retrait échoue, le statut passe en échec.
 
 ## Limites
 
@@ -83,16 +84,38 @@ fusion armée par le robot est retirée dès qu'une de ces conditions manque, ve
 
 ## Retour arrière
 
-Dans l'ordre : arrêter le workflow ; désarmer les fusions en attente ; retirer le statut `coderabbit-gate` des
-contrôles obligatoires (sinon plus rien ne fusionne) ; puis, si voulu, les deux autres règles.
+Le bloc suit l'ordre sûr et s'arrête à la première erreur : arrêter le workflow et ses exécutions en cours,
+désarmer les fusions en attente, puis retirer le statut `coderabbit-gate` des contrôles obligatoires (sinon plus
+rien ne fusionne). L'approbation obligatoire reste en place.
 
 ```bash
-gh workflow disable review-gate.yml
-for n in $(gh pr list --state open --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest) | .number'); do
-  gh pr merge "$n" --disable-auto
-done
-echo '{"checks":[{"context":"verify","app_id":15368},{"context":"corpus-check","app_id":15368},{"context":"CodeRabbit","app_id":347564}]}' |
-  gh api -X PATCH repos/theonaciri/bugdeloi/branches/main/protection/required_status_checks --input -
+(
+  set -euo pipefail
+  # Rejouable : un workflow déjà désactivé n'arrête pas le bloc.
+  gh workflow disable review-gate.yml ||
+    [ "$(gh api repos/theonaciri/bugdeloi/actions/workflows/review-gate.yml --jq .state)" != active ]
+  unfinished() {
+    gh run list --workflow review-gate.yml --all --limit 100 --json databaseId,status \
+      --jq '.[] | select(.status != "completed") | .databaseId'
+  }
+  while true; do
+    runs=$(unfinished)
+    [ -z "$runs" ] && break
+    for run in $runs; do gh run cancel "$run" || true; done # une exécution peut finir entre-temps
+    sleep 10
+  done
+  armed=$(gh pr list --state open --limit 1000 --json number,autoMergeRequest \
+    --jq '.[] | select(.autoMergeRequest) | .number')
+  for n in $armed; do gh pr merge "$n" --disable-auto; done
+  echo '{"checks":[{"context":"verify","app_id":15368},{"context":"corpus-check","app_id":15368},{"context":"CodeRabbit","app_id":347564}]}' |
+    gh api -X PATCH repos/theonaciri/bugdeloi/branches/main/protection/required_status_checks --input -
+)
+```
+
+Revenir aussi sur les règles posées le 30/11 **affaiblit la protection** : plus d'approbation obligatoire, et les
+administrateurs peuvent passer outre. Seulement sur décision explicite :
+
+```bash
 gh api -X DELETE repos/theonaciri/bugdeloi/branches/main/protection/enforce_admins
 gh api -X DELETE repos/theonaciri/bugdeloi/branches/main/protection/required_pull_request_reviews
 ```

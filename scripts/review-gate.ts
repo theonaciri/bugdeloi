@@ -144,16 +144,69 @@ export function autoMergeable(pull: PullState): boolean {
   )
 }
 
+/** Une PR telle que la juge un passage. */
+export interface Judged {
+  id: string
+  head: string
+  /** Qui a armé la fusion automatique : lu avec la PR, sinon dans la liste des PR ouvertes. */
+  autoMergeBy: string | null
+  /** Absent si la PR n'a pas pu être lue. */
+  pull: PullState | null
+  verdict: Verdict
+}
+
 /**
  * Fusion sans humain : armée pour une PR admise qui n'ajoute que du corpus, vise la branche protégée et a
- * réussi le contrôle du corpus ; retirée, si le robot l'a armée, dès qu'une condition manque.
+ * réussi le contrôle du corpus ; retirée, si le robot l'a armée, dès qu'une condition manque ou que la PR est
+ * illisible.
  */
-export function mergeAction(pull: PullState, verdict: Verdict): 'arm' | 'disarm' | 'none' {
+export function mergeAction(
+  { autoMergeBy, pull }: Pick<Judged, 'autoMergeBy' | 'pull'>,
+  verdict: Verdict,
+): 'arm' | 'disarm' | 'none' {
   const allowed =
-    verdict.state === 'success' && pull.base === PROTECTED_BRANCH && pull.corpusPassed && autoMergeable(pull)
-  const ours = pull.autoMergeBy?.replace(/\[bot\]$/, '') === 'github-actions'
+    pull !== null &&
+    verdict.state === 'success' &&
+    pull.base === PROTECTED_BRANCH &&
+    pull.corpusPassed &&
+    autoMergeable(pull)
+  const ours = autoMergeBy?.replace(/\[bot\]$/, '') === 'github-actions'
   if (ours && !allowed) return 'disarm'
-  return allowed && pull.autoMergeBy === null ? 'arm' : 'none'
+  return allowed && autoMergeBy === null ? 'arm' : 'none'
+}
+
+export interface Effects {
+  disarm(id: string): Promise<void>
+  publish(head: string, verdict: Verdict): Promise<void>
+  arm(pull: PullState): Promise<void>
+  report(error: unknown): void
+}
+
+/**
+ * Applique un passage : retire d'abord les fusions que le robot ne doit plus porter, puis publie les statuts et
+ * arme. Un retrait qui échoue met le commit en échec ; rien n'est armé sans statut publié.
+ */
+export async function apply(judged: Judged[], effects: Effects) {
+  const verdictOf = (head: string) => strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
+  const stuck = new Set<string>()
+  for (const entry of judged) {
+    if (mergeAction(entry, verdictOf(entry.head)) !== 'disarm') continue
+    await effects.disarm(entry.id).catch((error) => {
+      stuck.add(entry.head)
+      effects.report(error)
+    })
+  }
+  for (const entry of judged) {
+    const verdict: Verdict = stuck.has(entry.head)
+      ? { state: 'failure', reason: 'La fusion armée par le robot n’a pas pu être retirée.' }
+      : verdictOf(entry.head)
+    try {
+      await effects.publish(entry.head, verdict)
+      if (entry.pull && mergeAction(entry, verdict) === 'arm') await effects.arm(entry.pull)
+    } catch (error) {
+      effects.report(error)
+    }
+  }
 }
 
 /** Revue de validation des garde-fous : un « Comment » d'une personne, ni retiré ni autre, portant la ligne. */
@@ -397,10 +450,10 @@ async function publish(head: string, verdict: Verdict) {
   })
 }
 
-async function disarmAutoMerge(pull: PullState) {
+async function disarmAutoMerge(id: string) {
   await graphql(
     `mutation($id:ID!){disablePullRequestAutoMerge(input:{pullRequestId:$id}){clientMutationId}}`,
-    { id: pull.id },
+    { id },
   )
 }
 
@@ -424,24 +477,31 @@ async function armAutoMerge(pull: PullState) {
 if (import.meta.main) {
   const dryRun = process.env.DRY_RUN === 'true'
   const requestsOnly = process.argv.includes('--request-reviews')
-  const open = await pages<{ number: number; head: { sha: string } }>(`/repos/${repository}/pulls?state=open`)
-  const judged: { pull: PullState | null; head: string; verdict: Verdict }[] = []
+  const open = await pages<{
+    number: number
+    node_id: string
+    head: { sha: string }
+    auto_merge: { enabled_by: { login: string } | null } | null
+  }>(`/repos/${repository}/pulls?state=open`)
+  const judged: Judged[] = []
   let failed = open.truncated
   const report = (error: unknown) => {
     failed = true
     console.error(error instanceof Error ? error.message : String(error))
   }
-  for (const { number, head } of open.nodes) {
+  for (const listed of open.nodes) {
     try {
-      const pull = await readPull(number)
+      const pull = await readPull(listed.number)
       const verdict = evaluate(pull)
-      judged.push({ pull, head: pull.head, verdict })
-      console.log(`#${number} ${pull.head.slice(0, 7)} ${verdict.state} : ${verdict.reason}`)
+      judged.push({ id: pull.id, head: pull.head, autoMergeBy: pull.autoMergeBy, pull, verdict })
+      console.log(`#${listed.number} ${pull.head.slice(0, 7)} ${verdict.state} : ${verdict.reason}`)
     } catch (error) {
-      // Une PR illisible ne garde pas un ancien « réussi ».
+      // Une PR illisible ne garde ni un ancien « réussi » ni une fusion armée par le robot.
       judged.push({
+        id: listed.node_id,
+        head: listed.head.sha,
+        autoMergeBy: listed.auto_merge ? (listed.auto_merge.enabled_by?.login ?? '') : null,
         pull: null,
-        head: head.sha,
         verdict: {
           state: 'failure',
           reason: 'La PR n’a pas pu être contrôlée ; nouvel essai au prochain passage.',
@@ -451,29 +511,18 @@ if (import.meta.main) {
     }
   }
   const waiting: PullState[] = []
-  for (const { pull, head } of judged) {
-    const verdict = strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
-    if (dryRun) {
-      if (pull)
-        console.log(
-          `  #${pull.number} statut ${verdict.state} ; revue à redemander : ${needsReview(pull, Date.now())} ; fusion automatique : ${autoMergeable(pull)}`,
-        )
-      continue
+  if (dryRun) {
+    for (const { pull, head } of judged) {
+      if (!pull) continue
+      const verdict = strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
+      console.log(
+        `  #${pull.number} statut ${verdict.state} ; revue à redemander : ${needsReview(pull, Date.now())} ; fusion automatique : ${autoMergeable(pull)}`,
+      )
     }
-    if (requestsOnly) {
-      if (pull && needsReview(pull, Date.now())) waiting.push(pull)
-      continue
-    }
-    // Le retrait d'une fusion et la publication du statut échouent chacun pour soi ; rien n'est armé sans
-    // statut publié.
-    const action = pull ? mergeAction(pull, verdict) : 'none'
-    if (pull && action === 'disarm') await disarmAutoMerge(pull).catch(report)
-    try {
-      await publish(head, verdict)
-      if (pull && action === 'arm') await armAutoMerge(pull)
-    } catch (error) {
-      report(error)
-    }
+  } else if (requestsOnly) {
+    for (const { pull } of judged) if (pull && needsReview(pull, Date.now())) waiting.push(pull)
+  } else {
+    await apply(judged, { disarm: disarmAutoMerge, publish, arm: armAutoMerge, report })
   }
   // La plus ancienne d'abord, une par passage.
   const next = waiting.sort((a, b) => a.headDate.localeCompare(b.headDate))[0]
