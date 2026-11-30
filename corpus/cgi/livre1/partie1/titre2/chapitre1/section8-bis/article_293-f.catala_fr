@@ -4,7 +4,7 @@ I. - Les assujettis susceptibles de bénéficier de la franchise (1) mentionnée
 
 Interface `OptionPaiementTVAFranchise@v1`. Version applicable du 1999-03-31 au 2222-02-22 exclu.
 
-L’appelant apprécie si l’assujetti est susceptible de bénéficier de la franchise de l’article 293 B, fournit la date de déclaration de l’option et, pour la période examinée, la dénonciation à son expiration et l’obtention d’un remboursement de taxe. Les sorties donnent la faculté d’opter, le début et la fin de la période, son renouvellement et le service destinataire des déclarations. Les modalités de déclaration et la note (1) ne sont pas traduites.
+L’appelant apprécie si l’assujetti est susceptible de bénéficier de la franchise de l’article 293 B, fournit la date de déclaration de l’option et, pour la période examinée, la dénonciation à son expiration et l’obtention d’un remboursement de taxe. Les sorties donnent la faculté d’opter, le début et la fin de la période, son renouvellement et le service destinataire des déclarations. La note officielle LEGI, qui abroge le I à compter du 1er janvier 2027, borne la faculté. Les modalités de déclaration et la note (1) ne sont pas traduites.
 
 ```catala
 déclaration structure OptionPaiementTVAFranchisePériode:
@@ -36,8 +36,10 @@ champ d'application OptionPaiementTVAFranchise:
   assertion date_d_application >= |1999-03-31|
   # LEGIARTI000006304492, fin de validité de la version (ce jour est exclu).
   assertion date_d_application < |2222-02-22|
-  # CGI, article 293 F, I : les assujettis susceptibles de bénéficier de la franchise peuvent opter.
-  définition faculté égal à appréciation_assujetti_éligible_293_b
+  # TODO juridique : la note officielle LEGI abroge le I à compter du 1er janvier 2027 et maintient les II et III.
+  # La faculté n'est plus ouverte par cet article à partir de cette date ; la période d'une option reste calculée.
+  # CGI, article 293 F, I, et note LEGIARTI000006304492 : faculté ouverte avant le 1er janvier 2027.
+  définition faculté égal à appréciation_assujetti_éligible_293_b et date_d_application < |2027-01-01|
 
   # TODO juridique : « une période de deux années, y compris celle au cours de laquelle elle est
   # déclarée » est lue en années civiles, avec un terme au 31 décembre de l'année suivante.
@@ -46,7 +48,7 @@ champ d'application OptionPaiementTVAFranchise:
   définition début_et_fin_de_période égal à
     selon date_de_déclaration sous forme
     -- Présent contenu déclarée_le :
-      si faculté
+      si appréciation_assujetti_éligible_293_b
       alors OptionPaiementTVAFranchisePériode {
         -- début: Présent contenu (Date.premier_jour_du_mois de déclarée_le)
         -- fin: Présent contenu
@@ -72,6 +74,8 @@ champ d'application OptionPaiementTVAFranchise:
 
 #[test]
 déclaration champ d'application TestOptionPaiementTVAFranchise:
+  abrogation_du_i champ d'application OptionPaiementTVAFranchise
+  veille_abrogation_du_i champ d'application OptionPaiementTVAFranchise
   option_en_décembre champ d'application OptionPaiementTVAFranchise
   dénoncée champ d'application OptionPaiementTVAFranchise
   remboursement champ d'application OptionPaiementTVAFranchise
@@ -157,11 +161,29 @@ champ d'application TestOptionPaiementTVAFranchise:
   définition dernier_jour.date_de_déclaration égal à Présent contenu |2001-01-01|
   définition dernier_jour.dénonciation_à_l_expiration égal à faux
   définition dernier_jour.remboursement_271_pendant_ou_à_l_issue égal à faux
-  assertion dernier_jour.faculté
+  assertion non dernier_jour.faculté
   assertion dernier_jour.début_et_fin_de_période.début = Présent contenu |2001-01-01|
   assertion dernier_jour.début_et_fin_de_période.fin = Présent contenu |2002-12-31|
   assertion (selon dernier_jour.renouvellement sous forme
     -- ReconductionTacite : vrai
     -- n'importe quel : faux)
   assertion (selon dernier_jour.service_destinataire sous forme -- ServiceDesImpôts : vrai)
+  # LEGIARTI000006304492, cas daté du 2026-12-31.
+  définition veille_abrogation_du_i.date_d_application égal à |2026-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dernier jour de la faculté du I.
+  définition veille_abrogation_du_i.appréciation_assujetti_éligible_293_b égal à vrai
+  définition veille_abrogation_du_i.date_de_déclaration égal à Présent contenu |2000-12-15|
+  définition veille_abrogation_du_i.dénonciation_à_l_expiration égal à faux
+  définition veille_abrogation_du_i.remboursement_271_pendant_ou_à_l_issue égal à faux
+  assertion veille_abrogation_du_i.faculté
+  assertion veille_abrogation_du_i.début_et_fin_de_période.fin = Présent contenu |2001-12-31|
+  # LEGIARTI000006304492, cas daté du 2027-01-01.
+  définition abrogation_du_i.date_d_application égal à |2027-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour sans faculté ouverte par le I.
+  définition abrogation_du_i.appréciation_assujetti_éligible_293_b égal à vrai
+  définition abrogation_du_i.date_de_déclaration égal à Présent contenu |2000-12-15|
+  définition abrogation_du_i.dénonciation_à_l_expiration égal à faux
+  définition abrogation_du_i.remboursement_271_pendant_ou_à_l_issue égal à faux
+  assertion non abrogation_du_i.faculté
+  assertion abrogation_du_i.début_et_fin_de_période.fin = Présent contenu |2001-12-31|
 ```
