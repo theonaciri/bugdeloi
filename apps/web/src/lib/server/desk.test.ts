@@ -234,6 +234,7 @@ test.skipIf(!reachable)(
               textSha256: sha256Hex(contentText),
               // Le premier article a une autre version : la tâche doit la lister.
               versionIds: index === 0 ? [id, ids[1] as string] : [],
+              notaHtml: index === 0 ? '<p>Note fictive : abrogée à une date.</p>' : null,
             })),
           )
         },
@@ -252,6 +253,10 @@ test.skipIf(!reachable)(
       ])
       expect(claims.find((claim) => claim?.task.node === ids[2])?.task.context_pack.other_versions).toEqual(
         [],
+      )
+      expect(withVersion?.task.context_pack.nota).toBe('Note fictive : abrogée à une date.')
+      expect(claims.find((claim) => claim?.task.node === ids[2])?.task.context_pack).not.toHaveProperty(
+        'nota',
       )
 
       const first = claims[0]

@@ -366,6 +366,8 @@ export type DeskTaskPayload = {
     objective: string
     code_title: string
     article_number: string | null
+    /** Note officielle LEGI de la version (absente quand l'article n'en a pas). */
+    nota?: string
     /** Autres versions LEGI du même article, par date de début (absent des tâches créées avant le 27/11/2026). */
     other_versions?: {
       legiarti: string

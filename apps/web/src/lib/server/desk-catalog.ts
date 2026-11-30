@@ -1,4 +1,4 @@
-import { CODES, legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
+import { CODES, legifranceArticleUrl, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
 import { articleInForce, articleStatus, deskTask, legalArticle, legalText } from '@bugdeloi/db'
 import { and, eq, inArray, isNotNull, ne, notInArray, sql } from 'drizzle-orm'
 import { translations } from './desk-translations.ts'
@@ -80,6 +80,7 @@ export const taskArticle = {
   articleNumber: legalArticle.num,
   codeTitle: legalText.title,
   versionIds: legalArticle.versionIds,
+  notaHtml: legalArticle.notaHtml,
 }
 
 /** Autre version LEGI du même article : la comparer lève souvent un doute de ponctuation ou de mise en forme. */
@@ -95,6 +96,13 @@ type TaskArticle = Pick<typeof legalArticle.$inferSelect, 'id' | 'dateDebut' | '
   hash: string
   articleNumber: string | null
   codeTitle: string
+  notaHtml?: string | null
+}
+
+/** Note officielle LEGI en texte simple : entrée en vigueur, abrogation différée, champ d'application. */
+function notaText(html: string | null | undefined): { nota?: string } {
+  const nota = html ? normalizeLegalText(html) : ''
+  return nota ? { nota } : {}
 }
 
 /** `path` : chemin Catala calculé depuis l'arbre Légifrance quand l'interface n'en impose pas. */
@@ -134,6 +142,7 @@ export function newDeskTask(
           code_title: row.codeTitle,
           article_number: row.articleNumber,
           other_versions: otherVersions,
+          ...notaText(row.notaHtml),
         },
         blind_to: [compiled.file],
         allowed_paths: [`oracles/${code}/${row.id.toLowerCase()}.yaml`],
@@ -165,6 +174,7 @@ export function newDeskTask(
         code_title: row.codeTitle,
         article_number: row.articleNumber,
         other_versions: otherVersions,
+        ...notaText(row.notaHtml),
       },
       blind_to: [],
       allowed_paths: [spec ? (spec.path ?? path ?? `${row.id}.catala_fr`) : `analyses/${row.id}.md`],

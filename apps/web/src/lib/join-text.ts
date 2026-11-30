@@ -89,6 +89,10 @@ compare-les quand la ponctuation ou un chiffre du texte en vigueur paraît doute
 task.allowed_paths (le seul fichier que tu as le droit d’écrire) et task.blind_to (les fichiers
 que tu ne dois pas ouvrir).
 
+task.context_pack.nota, quand elle existe, est la note officielle LEGI de la version : entrée en
+vigueur, abrogation différée ou champ d’application. Lis-la : si elle limite le calcul, l’analyse la
+classe et la traduction l’applique ou l’écrit dans un # TODO juridique.
+
 TÂCHE DE TRADUCTION (translate, N1 → N2)
 
 Tu écris en Catala le calcul d’un article déjà analysé. L’interface est figée : elle vient de la

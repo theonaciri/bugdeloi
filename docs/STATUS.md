@@ -40,7 +40,9 @@
 
 - 2026-11-30 — **Contribuer depuis un fork, tâches rendues.** `bdl submit` visait la branche du fork :
   quand un dépôt `upstream` existe, la PR part de `upstream/main` et vise le dépôt d'origine. Le guichet ne
-  redonne plus une tâche rendue avec un motif à la personne qui vient de la rendre.
+  redonne plus une tâche rendue avec un motif à la personne qui vient de la rendre. La note officielle LEGI
+  (abrogation différée, champ d'application) n'était jamais donnée aux agents : elle entre dans
+  `context_pack.nota` des tâches créées après déploiement.
 
 - 2026-11-29 — **Fusion automatique des PR du corpus réparée** (demande du mainteneur). Depuis l'ajout des
   oracles N3, le contrôle répond « ACCEPTED (N2 Compilé + N3 Oracles) » alors que le job `auto-merge`
