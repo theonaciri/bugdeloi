@@ -149,6 +149,8 @@ jobs:
           fi
           finish 'ACCEPTED (N2 Compilé)' 'N2 · clerk test' 0
 
+  # Un commentaire, jamais une revue : le contrôle obligatoire « corpus-check » porte le verdict, et GitHub Actions
+  # ne peut plus approuver, donc ne pourrait pas lever un « changements demandés » qu'il aurait posé.
   comment-verdict:
     needs: corpus-check
     if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.number && needs.corpus-check.outputs.verdict != '' }}
@@ -188,21 +190,7 @@ jobs:
               } else {
                 await github.rest.issues.createComment({ ...issue, body });
               }
-
-              const reviewEvent =
-                EXIT_STATUS === '0'
-                  ? 'APPROVE'
-                  : VERDICT === 'REJECTED'
-                    ? 'REQUEST_CHANGES'
-                    : 'COMMENT';
-              await github.rest.pulls.createReview({
-                ...context.repo,
-                pull_number: pr.number,
-                commit_id: pr.head.sha,
-                event: reviewEvent,
-                body,
-              });
             } catch (error) {
               if (error.status !== 403 && error.status !== 422) throw error;
-              core.notice(`Commentaire/approbation ignoré (${error.status}) : ${error.message}`);
+              core.notice(`Commentaire ignoré (${error.status}) : ${error.message}`);
             }
