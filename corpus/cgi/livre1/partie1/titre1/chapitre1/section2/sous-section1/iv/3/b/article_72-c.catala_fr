@@ -1,0 +1,360 @@
+#### Article 72 C|LEGIARTI000006307796
+
+Les exploitants agricoles ne peuvent pratiquer la provision pour hausse des prix prévue au 5° du 1 de l'article 39 (1). Le montant global des provisions pour hausse de prix constituées avant le 1er janvier 1984 peut, à compter du premier exercice ouvert après cette date, être réintégré par fractions égales sur un nombre d'exercices égal au double de ceux au titre desquels elles ont été constituées. (1) Disposition applicable à compter de l'imposition des revenus de l'année 1984.
+
+Interface `ProvisionHaussePrixAgricole72C@v1`. Version applicable à compter du 1985-01-01.
+
+La liste des provisions contient le stock antérieur à la borne de l’article, avec
+un montant agrégé par exercice de constitution. Pour l’option d’étalement, le
+calendrier fournit les exercices successifs avec des identifiants et des dates
+d’ouverture uniques. Il contient au moins les exercices nécessaires à l’étalement.
+Les fractions exactes sont exprimées en euros décimaux.
+
+Le résultat décrit sous le nom `provision_du_39_1_5°_interdite` dans la fiche v1
+est déclaré `provision_du_39_1_5_interdite` en Catala. Le caractère « ° »
+de la référence à l’alinéa est omis dans l’identifiant Catala.
+
+```catala
+déclaration structure ProvisionHaussePrixAgricole72CStock:
+  donnée identifiant_exercice_de_constitution contenu entier
+  donnée montant_du_stock contenu argent
+
+déclaration structure ProvisionHaussePrixAgricole72CExercice:
+  donnée identifiant_d_exercice contenu entier
+  donnée date_d_ouverture contenu date
+
+déclaration structure ProvisionHaussePrixAgricole72CFraction:
+  donnée identifiant_de_l_exercice contenu entier
+  donnée fraction_exacte_en_euros contenu décimal
+
+déclaration champ d'application ProvisionHaussePrixAgricole72C:
+  entrée date_d_application contenu date
+  entrée exploitant_agricole contenu booléen
+  entrée année_d_imposition_des_revenus contenu entier
+  entrée provisions_constituées_avant_1984 contenu liste de ProvisionHaussePrixAgricole72CStock
+  entrée calendrier_des_exercices contenu liste de ProvisionHaussePrixAgricole72CExercice
+  entrée choix_d_étalement_du_stock contenu booléen
+  interne étalement_applicable contenu booléen
+  interne nombre_d_exercices_d_étalement contenu entier
+  interne exercices_ouverts_après_la_borne contenu liste de ProvisionHaussePrixAgricole72CExercice
+  interne exercices_de_réintégration contenu liste de ProvisionHaussePrixAgricole72CExercice
+  résultat provision_du_39_1_5_interdite contenu booléen
+  résultat calendrier_de_réintégration_optionnelle contenu optionnel de liste de ProvisionHaussePrixAgricole72CFraction
+
+champ d'application ProvisionHaussePrixAgricole72C:
+  # LEGIARTI000006307796, début de validité de la version.
+  assertion date_d_application >= |1985-01-01|
+
+  # CGI, article 72 C, premier alinéa et note (1).
+  définition provision_du_39_1_5_interdite égal à
+    exploitant_agricole et année_d_imposition_des_revenus >= 1984
+
+  # CGI, article 72 C, deuxième alinéa.
+  définition étalement_applicable égal à
+    exploitant_agricole et choix_d_étalement_du_stock
+    et provisions_constituées_avant_1984 != []
+
+  # CGI, article 72 C, deuxième alinéa : double du nombre d’exercices de constitution.
+  définition nombre_d_exercices_d_étalement égal à
+    (nombre de provisions_constituées_avant_1984) * 2
+
+  # CGI, article 72 C, deuxième alinéa : premier exercice ouvert après le 1er janvier 1984.
+  définition exercices_ouverts_après_la_borne égal à
+    liste de période_fiscale parmi calendrier_des_exercices tel que
+      période_fiscale.date_d_ouverture > |1984-01-01|
+
+  # Cohérence des entrées, CGI, article 72 C, deuxième alinéa :
+  # un élément de stock par exercice et un calendrier sans doublons.
+  assertion non étalement_applicable ou
+    ((pour tout p parmi provisions_constituées_avant_1984 on a
+      (nombre de (liste de q parmi provisions_constituées_avant_1984 tel que
+        q.identifiant_exercice_de_constitution = p.identifiant_exercice_de_constitution))
+      # Cohérence des entrées, CGI, article 72 C : un seul montant par exercice.
+      = 1)
+      et (pour tout e parmi exercices_ouverts_après_la_borne on a
+        (nombre de (liste de f parmi exercices_ouverts_après_la_borne tel que
+          f.identifiant_d_exercice = e.identifiant_d_exercice ou f.date_d_ouverture = e.date_d_ouverture))
+        # Cohérence des entrées, CGI, article 72 C : une seule ligne par exercice.
+        = 1)
+      et nombre de exercices_ouverts_après_la_borne >= nombre_d_exercices_d_étalement)
+
+  # CGI, article 72 C, deuxième alinéa : retenir les premiers exercices dans le calendrier.
+  définition exercices_de_réintégration égal à
+    liste de e parmi exercices_ouverts_après_la_borne tel que
+      (nombre de (liste de f parmi exercices_ouverts_après_la_borne tel que
+        f.date_d_ouverture < e.date_d_ouverture)) < nombre_d_exercices_d_étalement
+
+  # CGI, article 72 C, deuxième alinéa : fraction égale du montant global, conservée exactement.
+  définition calendrier_de_réintégration_optionnelle égal à
+    si étalement_applicable alors
+      Présent contenu (transforme chaque e parmi exercices_de_réintégration en
+        ProvisionHaussePrixAgricole72CFraction {
+          -- identifiant_de_l_exercice: e.identifiant_d_exercice
+          -- fraction_exacte_en_euros:
+            (décimal de (Argent.somme de (transforme chaque p parmi provisions_constituées_avant_1984 en p.montant_du_stock)))
+            / (décimal de nombre_d_exercices_d_étalement)
+        })
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestProvisionHaussePrixAgricole72CDeuxExercices:
+  dossier champ d'application ProvisionHaussePrixAgricole72C
+
+champ d'application TestProvisionHaussePrixAgricole72CDeuxExercices:
+  # Cas d’essai synthétique : un stock de 45 € + 75 € donne quatre parts de 30 €.
+  # Les exercices ouverts la veille de la borne et à la borne sont exclus.
+  définition dossier.date_d_application égal à |1985-01-01|
+  définition dossier.exploitant_agricole égal à vrai
+  définition dossier.année_d_imposition_des_revenus égal à 1984
+  définition dossier.provisions_constituées_avant_1984 égal à
+    [
+      ProvisionHaussePrixAgricole72CStock {
+        -- identifiant_exercice_de_constitution: 1
+        -- montant_du_stock: 45 €
+      };
+      ProvisionHaussePrixAgricole72CStock {
+        -- identifiant_exercice_de_constitution: 2
+        -- montant_du_stock: 75 €
+      }
+    ]
+  définition dossier.calendrier_des_exercices égal à
+    [
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 15
+        -- date_d_ouverture: |1983-12-31|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 17
+        -- date_d_ouverture: |1984-01-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 23
+        -- date_d_ouverture: |1984-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 29
+        -- date_d_ouverture: |1985-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 32
+        -- date_d_ouverture: |1986-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 38
+        -- date_d_ouverture: |1987-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 41
+        -- date_d_ouverture: |1988-02-01|
+      }
+    ]
+  définition dossier.choix_d_étalement_du_stock égal à vrai
+  assertion dossier.provision_du_39_1_5_interdite
+  assertion dossier.calendrier_de_réintégration_optionnelle = (Présent contenu
+    [
+      ProvisionHaussePrixAgricole72CFraction {
+        -- identifiant_de_l_exercice: 23
+        -- fraction_exacte_en_euros: 30,0
+      };
+      ProvisionHaussePrixAgricole72CFraction {
+        -- identifiant_de_l_exercice: 29
+        -- fraction_exacte_en_euros: 30,0
+      };
+      ProvisionHaussePrixAgricole72CFraction {
+        -- identifiant_de_l_exercice: 32
+        -- fraction_exacte_en_euros: 30,0
+      };
+      ProvisionHaussePrixAgricole72CFraction {
+        -- identifiant_de_l_exercice: 38
+        -- fraction_exacte_en_euros: 30,0
+      }
+    ])
+
+#[test]
+déclaration champ d'application TestProvisionHaussePrixAgricole72CCentime:
+  dossier champ d'application ProvisionHaussePrixAgricole72C
+
+champ d'application TestProvisionHaussePrixAgricole72CCentime:
+  # Cas d’essai synthétique : un centime sur deux exercices donne exactement 0,005 € par exercice.
+  définition dossier.date_d_application égal à |1985-01-01|
+  définition dossier.exploitant_agricole égal à vrai
+  définition dossier.année_d_imposition_des_revenus égal à 1984
+  définition dossier.provisions_constituées_avant_1984 égal à
+    [
+      ProvisionHaussePrixAgricole72CStock {
+        -- identifiant_exercice_de_constitution: 2
+        -- montant_du_stock: 0,01 €
+      }
+    ]
+  définition dossier.calendrier_des_exercices égal à
+    [
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 17
+        -- date_d_ouverture: |1984-01-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 23
+        -- date_d_ouverture: |1984-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 29
+        -- date_d_ouverture: |1985-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 32
+        -- date_d_ouverture: |1986-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 38
+        -- date_d_ouverture: |1987-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 41
+        -- date_d_ouverture: |1988-02-01|
+      }
+    ]
+  définition dossier.choix_d_étalement_du_stock égal à vrai
+  assertion dossier.calendrier_de_réintégration_optionnelle = (Présent contenu
+    [
+      ProvisionHaussePrixAgricole72CFraction {
+        -- identifiant_de_l_exercice: 23
+        -- fraction_exacte_en_euros: 0,005
+      };
+      ProvisionHaussePrixAgricole72CFraction {
+        -- identifiant_de_l_exercice: 29
+        -- fraction_exacte_en_euros: 0,005
+      }
+    ])
+
+#[test]
+déclaration champ d'application TestProvisionHaussePrixAgricole72CSansOption:
+  dossier champ d'application ProvisionHaussePrixAgricole72C
+
+champ d'application TestProvisionHaussePrixAgricole72CSansOption:
+  # Cas d’essai synthétique : le choix d’étalement n’est pas exercé malgré un stock éligible.
+  définition dossier.date_d_application égal à |1985-01-01|
+  définition dossier.exploitant_agricole égal à vrai
+  définition dossier.année_d_imposition_des_revenus égal à 1984
+  définition dossier.provisions_constituées_avant_1984 égal à
+    [
+      ProvisionHaussePrixAgricole72CStock {
+        -- identifiant_exercice_de_constitution: 1
+        -- montant_du_stock: 45 €
+      };
+      ProvisionHaussePrixAgricole72CStock {
+        -- identifiant_exercice_de_constitution: 2
+        -- montant_du_stock: 75 €
+      }
+    ]
+  définition dossier.calendrier_des_exercices égal à
+    [
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 17
+        -- date_d_ouverture: |1984-01-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 23
+        -- date_d_ouverture: |1984-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 29
+        -- date_d_ouverture: |1985-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 32
+        -- date_d_ouverture: |1986-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 38
+        -- date_d_ouverture: |1987-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 41
+        -- date_d_ouverture: |1988-02-01|
+      }
+    ]
+  définition dossier.choix_d_étalement_du_stock égal à faux
+  assertion dossier.provision_du_39_1_5_interdite
+  assertion dossier.calendrier_de_réintégration_optionnelle = Absent
+
+#[test]
+déclaration champ d'application TestProvisionHaussePrixAgricole72CHorsChamp:
+  dossier champ d'application ProvisionHaussePrixAgricole72C
+
+champ d'application TestProvisionHaussePrixAgricole72CHorsChamp:
+  # Cas d’essai synthétique : l’activité n’est pas agricole malgré les autres entrées favorables.
+  définition dossier.date_d_application égal à |1985-01-01|
+  définition dossier.exploitant_agricole égal à faux
+  définition dossier.année_d_imposition_des_revenus égal à 1984
+  définition dossier.provisions_constituées_avant_1984 égal à
+    [
+      ProvisionHaussePrixAgricole72CStock {
+        -- identifiant_exercice_de_constitution: 1
+        -- montant_du_stock: 45 €
+      };
+      ProvisionHaussePrixAgricole72CStock {
+        -- identifiant_exercice_de_constitution: 2
+        -- montant_du_stock: 75 €
+      }
+    ]
+  définition dossier.calendrier_des_exercices égal à
+    [
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 17
+        -- date_d_ouverture: |1984-01-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 23
+        -- date_d_ouverture: |1984-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 29
+        -- date_d_ouverture: |1985-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 32
+        -- date_d_ouverture: |1986-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 38
+        -- date_d_ouverture: |1987-02-01|
+      };
+      ProvisionHaussePrixAgricole72CExercice {
+        -- identifiant_d_exercice: 41
+        -- date_d_ouverture: |1988-02-01|
+      }
+    ]
+  définition dossier.choix_d_étalement_du_stock égal à vrai
+  assertion non dossier.provision_du_39_1_5_interdite
+  assertion dossier.calendrier_de_réintégration_optionnelle = Absent
+
+#[test]
+déclaration champ d'application TestProvisionHaussePrixAgricole72CSansStock:
+  dossier champ d'application ProvisionHaussePrixAgricole72C
+
+champ d'application TestProvisionHaussePrixAgricole72CSansStock:
+  # Cas d’essai synthétique : l’option ne produit aucun calendrier en l’absence de stock.
+  définition dossier.date_d_application égal à |1985-01-01|
+  définition dossier.exploitant_agricole égal à vrai
+  définition dossier.année_d_imposition_des_revenus égal à 1984
+  définition dossier.provisions_constituées_avant_1984 égal à []
+  définition dossier.calendrier_des_exercices égal à []
+  définition dossier.choix_d_étalement_du_stock égal à vrai
+  assertion dossier.provision_du_39_1_5_interdite
+  assertion dossier.calendrier_de_réintégration_optionnelle = Absent
+
+#[test]
+déclaration champ d'application TestProvisionHaussePrixAgricole72CRevenusAntérieurs:
+  dossier champ d'application ProvisionHaussePrixAgricole72C
+
+champ d'application TestProvisionHaussePrixAgricole72CRevenusAntérieurs:
+  # Cas d’essai synthétique : 1983 précède la première année d’imposition visée par la note.
+  définition dossier.date_d_application égal à |1985-01-01|
+  définition dossier.exploitant_agricole égal à vrai
+  définition dossier.année_d_imposition_des_revenus égal à 1983
+  définition dossier.provisions_constituées_avant_1984 égal à []
+  définition dossier.calendrier_des_exercices égal à []
+  définition dossier.choix_d_étalement_du_stock égal à faux
+  assertion non dossier.provision_du_39_1_5_interdite
+  assertion dossier.calendrier_de_réintégration_optionnelle = Absent
+```

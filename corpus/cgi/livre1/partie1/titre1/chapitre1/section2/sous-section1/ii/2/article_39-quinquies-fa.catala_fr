@@ -1,0 +1,181 @@
+#### Article 39 quinquies FA|LEGIARTI000006307771
+
+La base de calcul de l'amortissement des immobilisations acquises ou créées au moyen de primes de développement régional ou d'aménagement du territoire, d'orientation pour les entreprises de produits agricoles et alimentaires, d'installation et de développement artisanal, d'équipement dans les départements d'outre-mer, accordées au cours des années antérieures à 2006 est majorée, pour la détermination du bénéfice imposable, de la moitié du montant de la prime. Un décret en Conseil d'Etat fixe les modalités d'application du présent article.
+
+Interface `BaseAmortissementPrimes39QuinquiesFA@v1`. Version applicable à compter du 2003-01-01.
+
+Chaque ligne désigne une prime ou sa part déjà affectée à l’immobilisation. Les identifiants
+sont uniques dans le dossier. Une sortie présente indique une majoration applicable
+au titre de cet article.
+
+```catala
+déclaration énumération BaseAmortissementPrimes39QuinquiesFACatégorie:
+  -- DéveloppementRégionalOuAménagementDuTerritoire
+  -- OrientationProduitsAgricolesEtAlimentaires
+  -- InstallationEtDéveloppementArtisanal
+  -- ÉquipementDansLesDépartementsDOutreMer
+  -- AutrePrime
+
+déclaration structure BaseAmortissementPrimes39QuinquiesFALigne:
+  donnée identifiant_de_prime contenu entier
+  donnée date_d_octroi contenu date
+  donnée montant_de_prime contenu argent
+  donnée catégorie_de_prime contenu BaseAmortissementPrimes39QuinquiesFACatégorie
+  donnée appréciation_financement_acquisition_ou_création_de_l_immobilisation contenu booléen
+
+déclaration champ d'application BaseAmortissementPrimes39QuinquiesFA:
+  entrée date_d_application contenu date
+  entrée base_d_amortissement_avant_article contenu argent
+  entrée primes contenu liste de BaseAmortissementPrimes39QuinquiesFALigne
+  interne primes_retenues contenu liste de BaseAmortissementPrimes39QuinquiesFALigne
+  résultat base_d_amortissement_majorée_selon_article contenu optionnel de argent
+
+champ d'application BaseAmortissementPrimes39QuinquiesFA:
+  # LEGIARTI000006307771, début de validité de la version.
+  assertion date_d_application >= |2003-01-01|
+
+  # CGI, article 39 quinquies FA, premier alinéa.
+  définition primes_retenues égal à
+    liste de p parmi primes tel que
+      p.catégorie_de_prime != AutrePrime
+      et p.appréciation_financement_acquisition_ou_création_de_l_immobilisation
+      # CGI, article 39 quinquies FA, premier alinéa : primes accordées avant 2006.
+      et p.date_d_octroi < |2006-01-01|
+
+  # TODO juridique : le texte ne fixe pas d’arrondi. Le produit par la moitié
+  # est arrondi au centime par Catala une fois, sur le total des primes retenues.
+  définition base_d_amortissement_majorée_selon_article égal à
+    si primes_retenues = [] alors Absent
+    sinon Présent contenu
+      # CGI, article 39 quinquies FA, premier alinéa : moitié du montant.
+      (base_d_amortissement_avant_article
+        + (Argent.somme de (transforme chaque p parmi primes_retenues en p.montant_de_prime)) * 50%)
+
+#[test]
+déclaration champ d'application TestBaseAmortissementPrimes39QuinquiesFACatégories:
+  dossier champ d'application BaseAmortissementPrimes39QuinquiesFA
+
+champ d'application TestBaseAmortissementPrimes39QuinquiesFACatégories:
+  # Cas d’essai synthétique : quatre primes admissibles totalisent 200 €, soit une majoration de 100 €.
+  définition dossier.date_d_application égal à |2003-01-01|
+  définition dossier.base_d_amortissement_avant_article égal à 1 000 €
+  définition dossier.primes égal à
+    [
+      BaseAmortissementPrimes39QuinquiesFALigne {
+        -- identifiant_de_prime: 1
+        -- date_d_octroi: |2005-12-31|
+        -- montant_de_prime: 120 €
+        -- catégorie_de_prime: DéveloppementRégionalOuAménagementDuTerritoire
+        -- appréciation_financement_acquisition_ou_création_de_l_immobilisation: vrai
+      };
+      BaseAmortissementPrimes39QuinquiesFALigne {
+        -- identifiant_de_prime: 2
+        -- date_d_octroi: |2004-01-01|
+        -- montant_de_prime: 30 €
+        -- catégorie_de_prime: OrientationProduitsAgricolesEtAlimentaires
+        -- appréciation_financement_acquisition_ou_création_de_l_immobilisation: vrai
+      };
+      BaseAmortissementPrimes39QuinquiesFALigne {
+        -- identifiant_de_prime: 3
+        -- date_d_octroi: |2004-01-01|
+        -- montant_de_prime: 2 €
+        -- catégorie_de_prime: InstallationEtDéveloppementArtisanal
+        -- appréciation_financement_acquisition_ou_création_de_l_immobilisation: vrai
+      };
+      BaseAmortissementPrimes39QuinquiesFALigne {
+        -- identifiant_de_prime: 4
+        -- date_d_octroi: |2004-01-01|
+        -- montant_de_prime: 48 €
+        -- catégorie_de_prime: ÉquipementDansLesDépartementsDOutreMer
+        -- appréciation_financement_acquisition_ou_création_de_l_immobilisation: vrai
+      }
+    ]
+  assertion dossier.base_d_amortissement_majorée_selon_article = (Présent contenu 1 100 €)
+
+#[test]
+déclaration champ d'application TestBaseAmortissementPrimes39QuinquiesFABorne:
+  dossier champ d'application BaseAmortissementPrimes39QuinquiesFA
+
+champ d'application TestBaseAmortissementPrimes39QuinquiesFABorne:
+  # Cas d’essai synthétique : le premier jour de 2006 écarte la prime, même dans une catégorie visée.
+  définition dossier.date_d_application égal à |2003-01-01|
+  définition dossier.base_d_amortissement_avant_article égal à 1 000 €
+  définition dossier.primes égal à
+    [
+      BaseAmortissementPrimes39QuinquiesFALigne {
+        -- identifiant_de_prime: 1
+        -- date_d_octroi: |2006-01-01|
+        -- montant_de_prime: 120 €
+        -- catégorie_de_prime: DéveloppementRégionalOuAménagementDuTerritoire
+        -- appréciation_financement_acquisition_ou_création_de_l_immobilisation: vrai
+      }
+    ]
+  assertion dossier.base_d_amortissement_majorée_selon_article = Absent
+
+#[test]
+déclaration champ d'application TestBaseAmortissementPrimes39QuinquiesFAAutreCatégorie:
+  dossier champ d'application BaseAmortissementPrimes39QuinquiesFA
+
+champ d'application TestBaseAmortissementPrimes39QuinquiesFAAutreCatégorie:
+  # Cas d’essai synthétique : la prime finance l’immobilisation et relève d’une catégorie différente.
+  définition dossier.date_d_application égal à |2003-01-01|
+  définition dossier.base_d_amortissement_avant_article égal à 1 000 €
+  définition dossier.primes égal à
+    [
+      BaseAmortissementPrimes39QuinquiesFALigne {
+        -- identifiant_de_prime: 1
+        -- date_d_octroi: |2005-12-31|
+        -- montant_de_prime: 120 €
+        -- catégorie_de_prime: AutrePrime
+        -- appréciation_financement_acquisition_ou_création_de_l_immobilisation: vrai
+      }
+    ]
+  assertion dossier.base_d_amortissement_majorée_selon_article = Absent
+
+#[test]
+déclaration champ d'application TestBaseAmortissementPrimes39QuinquiesFAAutreObjet:
+  dossier champ d'application BaseAmortissementPrimes39QuinquiesFA
+
+champ d'application TestBaseAmortissementPrimes39QuinquiesFAAutreObjet:
+  # Cas d’essai synthétique : la prime éligible par catégorie ne finance pas cette immobilisation.
+  définition dossier.date_d_application égal à |2003-01-01|
+  définition dossier.base_d_amortissement_avant_article égal à 1 000 €
+  définition dossier.primes égal à
+    [
+      BaseAmortissementPrimes39QuinquiesFALigne {
+        -- identifiant_de_prime: 1
+        -- date_d_octroi: |2005-12-31|
+        -- montant_de_prime: 120 €
+        -- catégorie_de_prime: DéveloppementRégionalOuAménagementDuTerritoire
+        -- appréciation_financement_acquisition_ou_création_de_l_immobilisation: faux
+      }
+    ]
+  assertion dossier.base_d_amortissement_majorée_selon_article = Absent
+
+#[test]
+déclaration champ d'application TestBaseAmortissementPrimes39QuinquiesFAArrondiGlobal:
+  dossier champ d'application BaseAmortissementPrimes39QuinquiesFA
+
+champ d'application TestBaseAmortissementPrimes39QuinquiesFAArrondiGlobal:
+  # Cas d’essai synthétique : deux primes d’un centime totalisent deux centimes dont la moitié vaut un centime.
+  définition dossier.date_d_application égal à |2003-01-01|
+  définition dossier.base_d_amortissement_avant_article égal à 1 000 €
+  définition dossier.primes égal à
+    [
+      BaseAmortissementPrimes39QuinquiesFALigne {
+        -- identifiant_de_prime: 1
+        -- date_d_octroi: |2005-12-31|
+        -- montant_de_prime: 0,01 €
+        -- catégorie_de_prime: DéveloppementRégionalOuAménagementDuTerritoire
+        -- appréciation_financement_acquisition_ou_création_de_l_immobilisation: vrai
+      };
+      BaseAmortissementPrimes39QuinquiesFALigne {
+        -- identifiant_de_prime: 2
+        -- date_d_octroi: |2005-12-31|
+        -- montant_de_prime: 0,01 €
+        -- catégorie_de_prime: DéveloppementRégionalOuAménagementDuTerritoire
+        -- appréciation_financement_acquisition_ou_création_de_l_immobilisation: vrai
+      }
+    ]
+  assertion dossier.base_d_amortissement_majorée_selon_article = (Présent contenu 1 000,01 €)
+```
