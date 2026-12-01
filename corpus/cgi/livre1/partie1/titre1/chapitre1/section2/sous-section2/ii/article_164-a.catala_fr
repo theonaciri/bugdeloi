@@ -1,0 +1,108 @@
+#### Article 164 A|LEGIARTI000006308201
+
+Les revenus de source française des personnes qui n'ont pas leur domicile fiscal en France sont déterminés selon les règles applicables aux revenus de même nature perçus par les personnes qui ont leur domicile fiscal en France. Toutefois, aucune des charges déductibles du revenu global en application des dispositions du présent code ne peut être déduite.
+
+Interface `RevenusFranceNonRésident164A@v1`. Version applicable à compter du 1983-12-30.
+
+L’appelant fournit le montant catégoriel selon les règles des résidents, avant
+déduction des charges du revenu global. Dans le champ de l’article, l’interdiction
+de déduction reste applicable si ce montant n’est pas encore disponible.
+
+```catala
+déclaration champ d'application RevenusFranceNonRésident164A:
+  entrée date_d_application contenu date
+  entrée appréciation_absence_de_domicile_fiscal_en_france contenu booléen
+  entrée appréciation_revenu_de_source_française contenu booléen
+  entrée revenu_de_même_nature_déterminé_selon_règles_des_résidents contenu optionnel de argent
+  entrée charges_déductibles_du_revenu_global_selon_cgi contenu liste de argent
+  interne revenu_dans_le_champ contenu booléen
+  résultat revenu_déterminé_selon_164_a contenu optionnel de argent
+  résultat déduction_des_charges_globales_admise contenu optionnel de booléen
+
+champ d'application RevenusFranceNonRésident164A:
+  # LEGIARTI000006308201, début de validité de la version.
+  assertion date_d_application >= |1983-12-30|
+
+  # CGI, article 164 A, première phrase.
+  définition revenu_dans_le_champ égal à
+    appréciation_absence_de_domicile_fiscal_en_france et appréciation_revenu_de_source_française
+
+  définition revenu_déterminé_selon_164_a égal à
+    si revenu_dans_le_champ
+    alors revenu_de_même_nature_déterminé_selon_règles_des_résidents
+    sinon Absent
+
+  # CGI, article 164 A, deuxième phrase : les charges du revenu global sont exclues.
+  définition déduction_des_charges_globales_admise égal à
+    si revenu_dans_le_champ alors Présent contenu faux sinon Absent
+
+#[test]
+déclaration champ d'application TestRevenusFranceNonRésident164AChargesExclues:
+  dossier champ d'application RevenusFranceNonRésident164A
+
+champ d'application TestRevenusFranceNonRésident164AChargesExclues:
+  # Cas d’essai synthétique : revenu français de 5 400 € et charges globales de 230 € et 600 €.
+  définition dossier.date_d_application égal à |1983-12-30|
+  définition dossier.appréciation_absence_de_domicile_fiscal_en_france égal à vrai
+  définition dossier.appréciation_revenu_de_source_française égal à vrai
+  définition dossier.revenu_de_même_nature_déterminé_selon_règles_des_résidents égal à Présent contenu 5 400 €
+  définition dossier.charges_déductibles_du_revenu_global_selon_cgi égal à [230 €; 600 €]
+  assertion dossier.revenu_déterminé_selon_164_a = (Présent contenu 5 400 €)
+  assertion dossier.déduction_des_charges_globales_admise = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestRevenusFranceNonRésident164ARésident:
+  dossier champ d'application RevenusFranceNonRésident164A
+
+champ d'application TestRevenusFranceNonRésident164ARésident:
+  # Cas d’essai synthétique : un résident reçoit le même revenu français.
+  définition dossier.date_d_application égal à |1983-12-30|
+  définition dossier.appréciation_absence_de_domicile_fiscal_en_france égal à faux
+  définition dossier.appréciation_revenu_de_source_française égal à vrai
+  définition dossier.revenu_de_même_nature_déterminé_selon_règles_des_résidents égal à Présent contenu 5 400 €
+  définition dossier.charges_déductibles_du_revenu_global_selon_cgi égal à [230 €; 600 €]
+  assertion dossier.revenu_déterminé_selon_164_a = Absent
+  assertion dossier.déduction_des_charges_globales_admise = Absent
+
+#[test]
+déclaration champ d'application TestRevenusFranceNonRésident164ARevenuÉtranger:
+  dossier champ d'application RevenusFranceNonRésident164A
+
+champ d'application TestRevenusFranceNonRésident164ARevenuÉtranger:
+  # Cas d’essai synthétique : un non-résident reçoit un revenu de source étrangère.
+  définition dossier.date_d_application égal à |1983-12-30|
+  définition dossier.appréciation_absence_de_domicile_fiscal_en_france égal à vrai
+  définition dossier.appréciation_revenu_de_source_française égal à faux
+  définition dossier.revenu_de_même_nature_déterminé_selon_règles_des_résidents égal à Présent contenu 5 400 €
+  définition dossier.charges_déductibles_du_revenu_global_selon_cgi égal à [230 €; 600 €]
+  assertion dossier.revenu_déterminé_selon_164_a = Absent
+  assertion dossier.déduction_des_charges_globales_admise = Absent
+
+#[test]
+déclaration champ d'application TestRevenusFranceNonRésident164AMontantInconnu:
+  dossier champ d'application RevenusFranceNonRésident164A
+
+champ d'application TestRevenusFranceNonRésident164AMontantInconnu:
+  # Cas d’essai synthétique : la source et le domicile sont qualifiés, le montant reste à déterminer.
+  définition dossier.date_d_application égal à |1983-12-30|
+  définition dossier.appréciation_absence_de_domicile_fiscal_en_france égal à vrai
+  définition dossier.appréciation_revenu_de_source_française égal à vrai
+  définition dossier.revenu_de_même_nature_déterminé_selon_règles_des_résidents égal à Absent
+  définition dossier.charges_déductibles_du_revenu_global_selon_cgi égal à [230 €; 600 €]
+  assertion dossier.revenu_déterminé_selon_164_a = Absent
+  assertion dossier.déduction_des_charges_globales_admise = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestRevenusFranceNonRésident164AMontantNul:
+  dossier champ d'application RevenusFranceNonRésident164A
+
+champ d'application TestRevenusFranceNonRésident164AMontantNul:
+  # Cas d’essai synthétique : le montant catégoriel est connu et nul.
+  définition dossier.date_d_application égal à |1983-12-30|
+  définition dossier.appréciation_absence_de_domicile_fiscal_en_france égal à vrai
+  définition dossier.appréciation_revenu_de_source_française égal à vrai
+  définition dossier.revenu_de_même_nature_déterminé_selon_règles_des_résidents égal à Présent contenu 0 €
+  définition dossier.charges_déductibles_du_revenu_global_selon_cgi égal à []
+  assertion dossier.revenu_déterminé_selon_164_a = (Présent contenu 0 €)
+  assertion dossier.déduction_des_charges_globales_admise = (Présent contenu faux)
+```

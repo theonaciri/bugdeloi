@@ -1,0 +1,447 @@
+#### Article 162|LEGIARTI000006308033
+
+Les associés gérants des sociétés en commandite par actions sont réputés ne disposer de la quote-part leur revenant dans les bénéfices sociaux affectés à la constitution de réserves qu'au moment de la mise en distribution desdites réserves. Les dispositions du premier alinéa sont applicables dans les mêmes conditions à l'associé unique de sociétés à responsabilité limitée, aux associés d'exploitations agricoles à responsabilité limitée mentionnées au 5° de l'article 8, aux associés des sociétés en nom collectif, aux commandités des sociétés en commandite simple, aux membres des sociétés en participation et aux membres des sociétés civiles mentionnées au 1° de l'article 8 et à l'article 8 ter (1) dont les noms et adresses ont été indiqués à l'administration, lorsque ces sociétés ont opté pour le régime fiscal des sociétés de capitaux. (1) Ces dispositions sont applicables aux associés des sociétés civiles professionnelles visés à l'article 8 ter, pour l'imposition des résultats des exercices ouverts à compter du 1er janvier 1996.
+
+Interface `DisponibilitéRéserves162@v1`. Version applicable à compter du 1996-05-12.
+
+Les montants et les dates concernent la même quote-part d’un associé ou membre.
+La date d’application sélectionne la version. Les dates de mise en distribution
+indiquent à quel moment chaque fraction devient disponible, et le solde porte
+sur la part sans mise en distribution dans la liste fournie.
+
+Pour une EARL ou une société civile au deuxième alinéa, une qualification
+du renvoi absente appelle un examen complémentaire. Les autres catégories
+se déterminent par la qualité fournie.
+
+```catala
+déclaration énumération DisponibilitéRéserves162Qualité:
+  -- AssociéGérantDeCommanditeParActions
+  -- AssociéUniqueDeSarl
+  -- AssociéDEarl
+  -- AssociéDeSociétéEnNomCollectif
+  -- CommanditéDeCommanditeSimple
+  -- MembreDeSociétéEnParticipation
+  -- MembreDeSociétéCivile
+  -- AutreQualité
+
+déclaration énumération DisponibilitéRéserves162Renvoi:
+  -- EarlDu5DeLArticle8
+  -- SociétéCivileDu1DeLArticle8
+  -- SociétéCivileProfessionnelleDeLArticle8Ter
+  -- HorsRenvois
+
+déclaration structure DisponibilitéRéserves162Distribution:
+  donnée date_de_mise_en_distribution contenu date
+  donnée montant_de_la_fraction contenu argent
+
+déclaration structure DisponibilitéRéserves162Échéancier:
+  donnée fractions_distribuées contenu liste de DisponibilitéRéserves162Distribution
+  donnée solde_différé contenu argent
+
+déclaration énumération DisponibilitéRéserves162État:
+  -- HorsChamp
+  -- ÀQualifier
+  -- Différée contenu argent
+  -- DisponibleParFraction contenu DisponibilitéRéserves162Échéancier
+
+déclaration énumération DisponibilitéRéserves162Champ:
+  -- ArticleApplicable
+  -- ArticleInapplicable
+  -- RenvoiÀQualifier
+
+déclaration champ d'application DisponibilitéRéserves162:
+  entrée date_d_application contenu date
+  entrée qualité_de_l_associé_ou_membre contenu DisponibilitéRéserves162Qualité
+  entrée quote_part_affectée_en_réserve contenu argent
+  entrée distributions_de_réserves contenu liste de DisponibilitéRéserves162Distribution
+  entrée lieu_dans_le_champ_des_renvois_8_et_8_ter contenu optionnel de DisponibilitéRéserves162Renvoi
+  entrée société_a_opté_pour_régime_des_sociétés_de_capitaux contenu booléen
+  entrée nom_et_adresse_indiqués_à_l_administration contenu booléen
+  entrée ouverture_de_l_exercice contenu date
+  interne champ_selon_162 contenu DisponibilitéRéserves162Champ
+  interne total_distribué contenu argent
+  résultat disponibilité_selon_162 contenu DisponibilitéRéserves162État
+
+champ d'application DisponibilitéRéserves162:
+  # LEGIARTI000006308033, début de validité de la version.
+  assertion date_d_application >= |1996-05-12|
+
+  définition champ_selon_162 égal à
+    # CGI, article 162, premier alinéa.
+    si qualité_de_l_associé_ou_membre = AssociéGérantDeCommanditeParActions alors ArticleApplicable
+    # CGI, article 162, deuxième alinéa.
+    # TODO juridique : les conditions relatives à l’option ainsi qu’au nom et à
+    # l’adresse sont lues comme portant sur l’ensemble de la liste de cet alinéa.
+    sinon si non (société_a_opté_pour_régime_des_sociétés_de_capitaux
+      et nom_et_adresse_indiqués_à_l_administration) alors ArticleInapplicable
+    sinon
+      selon qualité_de_l_associé_ou_membre sous forme
+      -- AssociéUniqueDeSarl : ArticleApplicable
+      -- AssociéDeSociétéEnNomCollectif : ArticleApplicable
+      -- CommanditéDeCommanditeSimple : ArticleApplicable
+      -- MembreDeSociétéEnParticipation : ArticleApplicable
+      -- AssociéDEarl :
+        si lieu_dans_le_champ_des_renvois_8_et_8_ter = Absent alors RenvoiÀQualifier
+        sinon si lieu_dans_le_champ_des_renvois_8_et_8_ter = (Présent contenu EarlDu5DeLArticle8)
+        alors ArticleApplicable
+        sinon ArticleInapplicable
+      -- MembreDeSociétéCivile :
+        si lieu_dans_le_champ_des_renvois_8_et_8_ter = Absent alors RenvoiÀQualifier
+        sinon si lieu_dans_le_champ_des_renvois_8_et_8_ter = (Présent contenu SociétéCivileDu1DeLArticle8)
+        alors ArticleApplicable
+        # CGI, article 162, note (1) : ouverture de l’exercice à partir du 1er janvier 1996.
+        sinon si lieu_dans_le_champ_des_renvois_8_et_8_ter = (Présent contenu SociétéCivileProfessionnelleDeLArticle8Ter)
+          et ouverture_de_l_exercice >= |1996-01-01|
+        alors ArticleApplicable
+        sinon ArticleInapplicable
+      -- n'importe quel : ArticleInapplicable
+
+  # CGI, article 162, premier alinéa : mise en distribution de la quote-part.
+  définition total_distribué égal à
+    Argent.somme de (transforme chaque ligne parmi distributions_de_réserves en ligne.montant_de_la_fraction)
+
+  # Cohérence du stock et des fractions, CGI, article 162, premier alinéa.
+  assertion champ_selon_162 != ArticleApplicable
+    ou (total_distribué <= quote_part_affectée_en_réserve
+      # CGI, article 162, premier alinéa : un montant de réserve affectée est non négatif.
+      et quote_part_affectée_en_réserve >= 0 €
+      et (pour tout ligne parmi distributions_de_réserves on a
+        # CGI, article 162, premier alinéa : une fraction mise en distribution est positive.
+        ligne.montant_de_la_fraction > 0 €))
+
+  # CGI, article 162, premier et deuxième alinéas.
+  définition disponibilité_selon_162 égal à
+    selon champ_selon_162 sous forme
+    -- ArticleInapplicable : HorsChamp
+    -- RenvoiÀQualifier : ÀQualifier
+    -- ArticleApplicable :
+      si distributions_de_réserves = [] alors Différée contenu quote_part_affectée_en_réserve
+      sinon DisponibleParFraction contenu DisponibilitéRéserves162Échéancier {
+        -- fractions_distribuées: distributions_de_réserves
+        -- solde_différé: quote_part_affectée_en_réserve - total_distribué
+      }
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162Attente:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162Attente:
+  # Cas d’essai synthétique : 500 € en réserve sans mise en distribution.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à AssociéGérantDeCommanditeParActions
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Absent
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à faux
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à faux
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = (Différée contenu 500 €)
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162DistributionPartielle:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162DistributionPartielle:
+  # Cas d’essai synthétique : 180 € mis en distribution, laissant 320 € en réserve.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à AssociéGérantDeCommanditeParActions
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à
+    [
+      DisponibilitéRéserves162Distribution { -- date_de_mise_en_distribution: |1997-08-21| -- montant_de_la_fraction: 180 € }
+    ]
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Absent
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à faux
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à faux
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = (DisponibleParFraction contenu DisponibilitéRéserves162Échéancier {
+    -- fractions_distribuées:
+      [
+        DisponibilitéRéserves162Distribution { -- date_de_mise_en_distribution: |1997-08-21| -- montant_de_la_fraction: 180 € }
+      ]
+    -- solde_différé: 320 €
+  })
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162DistributionSuccessive:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162DistributionSuccessive:
+  # Cas d’essai synthétique : 180 € puis 320 € mis en distribution à deux dates, solde nul.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à AssociéGérantDeCommanditeParActions
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à
+    [
+      DisponibilitéRéserves162Distribution { -- date_de_mise_en_distribution: |1997-08-21| -- montant_de_la_fraction: 180 € };
+      DisponibilitéRéserves162Distribution { -- date_de_mise_en_distribution: |1999-02-25| -- montant_de_la_fraction: 320 € }
+    ]
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Absent
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à faux
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à faux
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = (DisponibleParFraction contenu DisponibilitéRéserves162Échéancier {
+    -- fractions_distribuées:
+      [
+        DisponibilitéRéserves162Distribution { -- date_de_mise_en_distribution: |1997-08-21| -- montant_de_la_fraction: 180 € };
+        DisponibilitéRéserves162Distribution { -- date_de_mise_en_distribution: |1999-02-25| -- montant_de_la_fraction: 320 € }
+      ]
+    -- solde_différé: 0 €
+  })
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162SarlSansOption:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162SarlSansOption:
+  # Cas d’essai synthétique : société et associé déclarés, sans option fiscale.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à AssociéUniqueDeSarl
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Absent
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à faux
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = HorsChamp
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162SarlNonDéclaré:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162SarlNonDéclaré:
+  # Cas d’essai synthétique : option exercée, nom et adresse non fournis.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à AssociéUniqueDeSarl
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Absent
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à faux
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = HorsChamp
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162SarlDéclaré:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162SarlDéclaré:
+  # Cas d’essai synthétique : associé unique déclaré et option exercée.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à AssociéUniqueDeSarl
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Absent
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = (Différée contenu 500 €)
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162EarlArticle8:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162EarlArticle8:
+  # Cas d’essai synthétique : renvoi au 5° de l’article 8 qualifié, option et déclaration réunies.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à AssociéDEarl
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Présent contenu EarlDu5DeLArticle8
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = (Différée contenu 500 €)
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162EarlHorsRenvoi:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162EarlHorsRenvoi:
+  # Cas d’essai synthétique : EARL hors du renvoi fourni malgré option et déclaration.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à AssociéDEarl
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Présent contenu HorsRenvois
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = HorsChamp
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162RenvoiInconnu:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162RenvoiInconnu:
+  # Cas d’essai synthétique : société civile déclarée et option exercée, renvoi non qualifié.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à MembreDeSociétéCivile
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Absent
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = ÀQualifier
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162EarlRenvoiInconnu:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162EarlRenvoiInconnu:
+  # Cas d’essai synthétique : EARL déclarée et option exercée, qualification du renvoi inconnue.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à AssociéDEarl
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Absent
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = ÀQualifier
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162SociétéCivileHorsRenvoi:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162SociétéCivileHorsRenvoi:
+  # Cas d’essai synthétique : société civile déclarée et option exercée, qualification excluant les renvois.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à MembreDeSociétéCivile
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Présent contenu HorsRenvois
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = HorsChamp
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162SociétéCivileArticle8:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162SociétéCivileArticle8:
+  # Cas d’essai synthétique : société civile du 1° de l’article 8 dont l’exercice ouvre avant la date réservée au 8 ter.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à MembreDeSociétéCivile
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Présent contenu SociétéCivileDu1DeLArticle8
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1995-12-31|
+  assertion dossier.disponibilité_selon_162 = (Différée contenu 500 €)
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162Article8TerBorne:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162Article8TerBorne:
+  # Cas d’essai synthétique : exercice d’une société civile professionnelle ouvert à la borne.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à MembreDeSociétéCivile
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Présent contenu SociétéCivileProfessionnelleDeLArticle8Ter
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = (Différée contenu 500 €)
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162Article8TerAvant:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162Article8TerAvant:
+  # Cas d’essai synthétique : exercice d’une société civile professionnelle ouvert la veille de la borne.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à MembreDeSociétéCivile
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Présent contenu SociétéCivileProfessionnelleDeLArticle8Ter
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1995-12-31|
+  assertion dossier.disponibilité_selon_162 = HorsChamp
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162Article8TerAprès:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162Article8TerAprès:
+  # Cas d’essai synthétique : exercice d’une société civile professionnelle ouvert le lendemain de la borne.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à MembreDeSociétéCivile
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Présent contenu SociétéCivileProfessionnelleDeLArticle8Ter
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-02|
+  assertion dossier.disponibilité_selon_162 = (Différée contenu 500 €)
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162NomCollectif:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162NomCollectif:
+  # Cas d’essai synthétique : qualité explicitement nommée au deuxième alinéa, option et déclaration réunies.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à AssociéDeSociétéEnNomCollectif
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Absent
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = (Différée contenu 500 €)
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162CommanditeSimple:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162CommanditeSimple:
+  # Cas d’essai synthétique : qualité explicitement nommée au deuxième alinéa, option et déclaration réunies.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à CommanditéDeCommanditeSimple
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Absent
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = (Différée contenu 500 €)
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162Participation:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162Participation:
+  # Cas d’essai synthétique : qualité explicitement nommée au deuxième alinéa, option et déclaration réunies.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à MembreDeSociétéEnParticipation
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Absent
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = (Différée contenu 500 €)
+
+#[test]
+déclaration champ d'application TestDisponibilitéRéserves162AutreQualité:
+  dossier champ d'application DisponibilitéRéserves162
+
+champ d'application TestDisponibilitéRéserves162AutreQualité:
+  # Cas d’essai synthétique : qualité hors de la liste malgré option et déclaration.
+  définition dossier.date_d_application égal à |1996-05-12|
+  définition dossier.qualité_de_l_associé_ou_membre égal à AutreQualité
+  définition dossier.quote_part_affectée_en_réserve égal à 500 €
+  définition dossier.distributions_de_réserves égal à []
+  définition dossier.lieu_dans_le_champ_des_renvois_8_et_8_ter égal à Absent
+  définition dossier.société_a_opté_pour_régime_des_sociétés_de_capitaux égal à vrai
+  définition dossier.nom_et_adresse_indiqués_à_l_administration égal à vrai
+  définition dossier.ouverture_de_l_exercice égal à |1996-01-01|
+  assertion dossier.disponibilité_selon_162 = HorsChamp
+```
