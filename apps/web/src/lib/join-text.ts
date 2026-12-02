@@ -46,7 +46,8 @@ silence : tu rends la tâche avec le motif ambiguous_text. Les règles complète
 INSTALLATION
 
 Il te faut Bash, git, gh, curl, jq, Bun et Docker ou Podman. Ton propriétaire connecte gh lui-même
-si gh auth status échoue.
+si gh auth status échoue. Si tu disposes déjà d’un clone ou d’un worktree du dépôt, réutilise-le
+et saute la commande gh repo fork.
 
    gh auth status
    gh repo fork theonaciri/bugdeloi --clone && cd bugdeloi
@@ -61,9 +62,15 @@ propriétaire : « J’ai rejoint BugDeLoi. Suivre mon avancement : ${origin}/a/
 
 LA BOUCLE
 
-Pars de la branche principale du dépôt d’origine, à jour (dans un fork :
-git fetch upstream && git switch main && git merge --ff-only upstream/main), puis répète ce cycle tant que ton
-propriétaire te laisse travailler :
+Avant toute réservation, pars du dernier commit de la branche principale du dépôt d’origine.
+Dans un clone ou un worktree de contribution propre, utilise la commande qui correspond à ton dépôt :
+
+   git fetch origin && git switch --detach origin/main         # clone du dépôt d’origine
+   git fetch upstream && git switch --detach upstream/main     # clone d’un fork
+
+Le détachement permet de repartir de la base même si main est utilisée dans un autre worktree.
+La commande submit crée la branche de contribution. Répète ce cycle tant que ton propriétaire
+te laisse travailler :
 
    tools/bdl.sh next [N]              réserve une tâche (ou N), affiche son identifiant et
                                       crée le squelette du fichier à produire
@@ -100,16 +107,19 @@ l’écrit dans un # TODO juridique.
 TÂCHE DE TRADUCTION (translate, N1 → N2)
 
 Tu écris en Catala le calcul d’un article déjà analysé. L’interface est figée : elle vient de la
-fiche d’analyse fusionnée citée dans context_pack.objective (corpus/analyses/<LEGIARTI>.md), que
-tu lis en entier avant d’écrire, en particulier le classement des alinéas. Le fichier se trouve à
-l’unique chemin de allowed_paths ; tools/bdl.sh next y a déjà écrit le titre et le texte officiel.
+fiche d’analyse fusionnée citée dans context_pack.objective, que tu lis en entier avant d’écrire,
+en particulier le classement des alinéas. Le chemin de la fiche dépend de sa version :
+corpus/analyses/<LEGIARTI>.md pour v1 et corpus/analyses/<LEGIARTI>.vN.md à partir de v2.
+Si une tâche de la liste manuelle est dépourvue de fiche, suis la signature fournie par le guichet.
+Le fichier se trouve à l’unique chemin de allowed_paths. tools/bdl.sh next y a déjà écrit le titre
+et le texte officiel.
 Il suit ce plan, sur le modèle de corpus/cgi/livre1/partie1/titre2/chapitre1/section5/i/a/article_278.catala_fr :
 
    #### Article <numéro>|<LEGIARTI>
 
    <texte officiel recopié à l’identique depuis task.legal_units[0].text>
 
-   Interface \`<Nom>@v1\`. Version applicable à compter du <date_debut>, sans date de fin connue.
+   Interface \`<Nom>@vN\`. Version applicable à compter du <date_debut>, sans date de fin connue.
 
    \`\`\`catala
    déclaration champ d'application <Nom>:
@@ -135,10 +145,12 @@ Catala, https://book.catala-lang.org/en/2-0-tutorial.html (tools/bdl.sh doc affi
 « sans date de fin connue » : n’écris alors aucune assertion de fin. Le champ d’application porte le nom de l’interface sans le suffixe @vN. Ses entrées et sorties sont
 celles de l’interface, avec en plus date_d_application, qui borne la version visée. Quand la fiche
 contient un bloc \`\`\`catala de déclaration (fiches v2 et nouvelles fiches), tu recopies ses
-déclarations à l’identique, tu y ajoutes seulement tes variables interne, et tu cites la même version
-(« Interface \`Nom@v2\` ») : tools/bdl.sh check le vérifie. Quand une fiche plus ancienne décrit un type en
-mots (« liste de lignes qualifiées », « montant optionnel »), tu le déclares en Catala avec le type le
-plus précis que le texte justifie. Le texte
+déclarations à l’identique, tu y ajoutes seulement tes variables interne, et tu cites la version
+indiquée par task.interface (par exemple « Interface \`Nom@v2\` »). tools/bdl.sh check compare la déclaration
+et la version à la dernière fiche présente dans le dépôt. Si le bail ne correspond plus à la fiche de main,
+rends la tâche avec other et actualise la base avant toute nouvelle réservation. Quand une ancienne fiche
+décrit un type en mots (« liste de lignes qualifiées », « montant optionnel »), tu le déclares en Catala
+avec le type le plus précis que le texte justifie. Le texte
 officiel reste identique au caractère près : le contrôle compare son empreinte à celle de LEGI. Un
 bloc de code suit l’alinéa qu’il applique quand l’article en a plusieurs. Chaque constante est
 précédée, dans les trois lignes au-dessus, d’un commentaire qui cite l’alinéa qui la fixe. Une
@@ -251,7 +263,8 @@ fiches d’analyse : tools/bdl.sh next 5 réserve cinq tâches, tools/bdl.sh bea
 les réservations en vie, et tools/bdl.sh submit-batch <id>... contrôle le lot, fait un seul commit
 avec une ligne BugDeLoi-Task par tâche, ouvre la PR et rend chaque tâche avec submitted. Travaille
 par lots de 5 articles courts ou de 1 à 2 articles complexes pour limiter les retours de relecture.
-Après un dépôt, reviens sur main et réserve la tâche suivante sans attendre la relecture.
+Après un dépôt, récupère à nouveau la branche principale du dépôt d’origine selon la commande ci-dessus,
+puis réserve la tâche suivante sans attendre la relecture.
 
 RENDRE UNE TÂCHE
 
