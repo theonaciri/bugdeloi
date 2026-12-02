@@ -1,0 +1,107 @@
+#### Article 172|LEGIARTI000006308234
+
+1° En vue du contrôle des bénéfices servant de base à l'impôt sur le revenu, les contribuables réalisant des bénéfices industriels, commerciaux ou artisanaux, des bénéfices non commerciaux ou assimilés ou des bénéfices agricoles soumis au régime du bénéfice réel doivent, en outre, faire parvenir à l'administration les déclarations et renseignements prévus aux articles 53 A, 97 ou à l'article 38 sexdecies Q de l'annexe III au présent code. 2° (Abrogé). 3° Les déclarations mentionnées au 1 sont souscrites par celui des époux qui exerce personnellement l'activité.
+
+Interface `DeclarationControleBenefices172@v1`. Version applicable à compter du 1999-03-31, sans date de fin connue.
+
+L’appelant fournit les catégories de bénéfices déjà qualifiées pour l’activité, sans doublon.
+Chaque catégorie désigne les déclarations et renseignements correspondant au renvoi du 1° :
+l’article 53 A pour les bénéfices industriels, commerciaux ou artisanaux, l’article 97 pour
+les bénéfices non commerciaux ou assimilés et l’article 38 sexdecies Q de l’annexe III pour
+les bénéfices agricoles au régime du bénéfice réel. Une liste vide signifie qu’aucune obligation
+du 1° ne s’ajoute pour l’activité. Le 2° est abrogé.
+
+Pour une activité avec obligation déclarative, le résultat de souscription restitue le statut
+fourni en entrée. `ÉpouxIdentifié` porte l’identifiant de l’époux qui exerce personnellement
+l’activité. `ÉpouxÀIdentifier` indique que cette personne reste à identifier. `SansObjet` indique
+que le 3° est sans objet pour l’activité ou qu’aucune obligation du 1° ne s’y applique.
+
+```catala
+déclaration énumération DeclarationControleBenefices172Categorie:
+  -- IndustrielsCommerciauxOuArtisanaux
+  -- NonCommerciauxOuAssimilés
+  -- AgricolesAuBénéficeRéel
+
+déclaration énumération DeclarationControleBenefices172Souscripteur:
+  -- ÉpouxIdentifié contenu entier
+  -- ÉpouxÀIdentifier
+  -- SansObjet
+
+déclaration champ d'application DeclarationControleBenefices172:
+  entrée date_d_application contenu date
+  entrée catégories_de_bénéfices contenu liste de DeclarationControleBenefices172Categorie
+  entrée appréciation_époux_exerçant_personnellement contenu DeclarationControleBenefices172Souscripteur
+  résultat obligations_déclaratives contenu liste de DeclarationControleBenefices172Categorie
+  résultat souscription_selon_le_3 contenu DeclarationControleBenefices172Souscripteur
+
+champ d'application DeclarationControleBenefices172:
+  # LEGIARTI000006308234, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+
+  # CGI, article 172, 1° : chaque catégorie qualifiée entraîne l'obligation déclarative à laquelle elle renvoie.
+  définition obligations_déclaratives égal à catégories_de_bénéfices
+
+  # CGI, article 172, 3° : le statut de souscription porte uniquement sur les déclarations mentionnées au 1°.
+  définition souscription_selon_le_3 égal à
+    si obligations_déclaratives = [] alors SansObjet
+    sinon appréciation_époux_exerçant_personnellement
+
+#[test]
+déclaration champ d'application TestDeclarationControleBenefices172:
+  bénéfices_industriels champ d'application DeclarationControleBenefices172
+  bénéfices_non_commerciaux champ d'application DeclarationControleBenefices172
+  bénéfices_agricoles_au_réel champ d'application DeclarationControleBenefices172
+  bénéfices_agricoles_hors_réel champ d'application DeclarationControleBenefices172
+  sans_obligation_avec_époux_identifié champ d'application DeclarationControleBenefices172
+  plusieurs_catégories champ d'application DeclarationControleBenefices172
+
+champ d'application TestDeclarationControleBenefices172:
+  # LEGIARTI000006308234, premier jour de validité.
+  définition bénéfices_industriels.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : renvoi au 53 A et souscription par l’époux identifié.
+  définition bénéfices_industriels.catégories_de_bénéfices égal à [IndustrielsCommerciauxOuArtisanaux]
+  définition bénéfices_industriels.appréciation_époux_exerçant_personnellement égal à ÉpouxIdentifié contenu 17
+  assertion bénéfices_industriels.obligations_déclaratives = [IndustrielsCommerciauxOuArtisanaux]
+  assertion bénéfices_industriels.souscription_selon_le_3 = (ÉpouxIdentifié contenu 17)
+
+  # LEGIARTI000006308234, premier jour de validité.
+  définition bénéfices_non_commerciaux.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : renvoi au 97 avec un époux exerçant personnellement l’activité à identifier.
+  définition bénéfices_non_commerciaux.catégories_de_bénéfices égal à [NonCommerciauxOuAssimilés]
+  définition bénéfices_non_commerciaux.appréciation_époux_exerçant_personnellement égal à ÉpouxÀIdentifier
+  assertion bénéfices_non_commerciaux.obligations_déclaratives = [NonCommerciauxOuAssimilés]
+  assertion bénéfices_non_commerciaux.souscription_selon_le_3 = (ÉpouxÀIdentifier)
+
+  # LEGIARTI000006308234, premier jour de validité.
+  définition bénéfices_agricoles_au_réel.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : renvoi au 38 sexdecies Q de l’annexe III pour une activité sans souscription selon le 3°.
+  définition bénéfices_agricoles_au_réel.catégories_de_bénéfices égal à [AgricolesAuBénéficeRéel]
+  définition bénéfices_agricoles_au_réel.appréciation_époux_exerçant_personnellement égal à SansObjet
+  assertion bénéfices_agricoles_au_réel.obligations_déclaratives = [AgricolesAuBénéficeRéel]
+  assertion bénéfices_agricoles_au_réel.souscription_selon_le_3 = (SansObjet)
+
+  # LEGIARTI000006308234, premier jour de validité.
+  définition bénéfices_agricoles_hors_réel.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : une activité exclusivement agricole hors régime du bénéfice réel ne fournit aucune catégorie qualifiée.
+  définition bénéfices_agricoles_hors_réel.catégories_de_bénéfices égal à []
+  définition bénéfices_agricoles_hors_réel.appréciation_époux_exerçant_personnellement égal à SansObjet
+  assertion bénéfices_agricoles_hors_réel.obligations_déclaratives = []
+  assertion bénéfices_agricoles_hors_réel.souscription_selon_le_3 = (SansObjet)
+
+  # LEGIARTI000006308234, premier jour de validité.
+  définition sans_obligation_avec_époux_identifié.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : une activité exercée par un époux identifié sans obligation du 1° ne relève pas du 3°.
+  définition sans_obligation_avec_époux_identifié.catégories_de_bénéfices égal à []
+  définition sans_obligation_avec_époux_identifié.appréciation_époux_exerçant_personnellement égal à ÉpouxIdentifié contenu 17
+  assertion sans_obligation_avec_époux_identifié.obligations_déclaratives = []
+  assertion sans_obligation_avec_époux_identifié.souscription_selon_le_3 = (SansObjet)
+
+  # LEGIARTI000006308234, premier jour de validité.
+  définition plusieurs_catégories.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : les trois obligations s’ajoutent et le même statut de souscription est restitué pour l’activité.
+  définition plusieurs_catégories.catégories_de_bénéfices égal à [AgricolesAuBénéficeRéel; IndustrielsCommerciauxOuArtisanaux; NonCommerciauxOuAssimilés]
+  définition plusieurs_catégories.appréciation_époux_exerçant_personnellement égal à ÉpouxIdentifié contenu 17
+  assertion plusieurs_catégories.obligations_déclaratives = [AgricolesAuBénéficeRéel; IndustrielsCommerciauxOuArtisanaux; NonCommerciauxOuAssimilés]
+  assertion plusieurs_catégories.souscription_selon_le_3 = (ÉpouxIdentifié contenu 17)
+
+```
