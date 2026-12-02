@@ -507,4 +507,91 @@ exec "${realGit}" "$@"
       await rm(remote, { recursive: true, force: true })
     }
   })
+
+  test('writes a canonical analyst skeleton with section_path, date_fin, multi-paragraph quote and nota', async () => {
+    const analystTask = 'analyst-LEGIARTI000000000042'
+    const analystPath = 'analyses/LEGIARTI000000000042.md'
+    const analystClaim = {
+      lease,
+      expires_at: '2026-11-26T12:00:00.000Z',
+      task: {
+        id: analystTask,
+        role: 'analyst',
+        allowed_paths: [analystPath],
+        blind_to: [],
+        context_pack: {
+          code_title: 'Code général des impôts',
+          article_number: '197 bis',
+          section_path: ['Livre I : Assiette', 'Section 2 : Barème'],
+          nota: 'Abrogé au 2027-01-01.',
+        },
+        legal_units: [
+          {
+            legiarti: 'LEGIARTI000000000042',
+            date_debut: '2024-01-01',
+            date_fin: '2027-01-01',
+            text: 'Premier alinéa.\n\nSecond alinéa.\n',
+            text_sha256: 'a'.repeat(64),
+            source_url: 'https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000000000042',
+          },
+        ],
+      },
+    }
+    const result = run(['next'], { BDL_ROLE: 'analyst', BDL_TEST_CLAIM: JSON.stringify(analystClaim) })
+    expect(result.code).toBe(0)
+    const sheetFile = join(repo, 'corpus', analystPath)
+    const content = await readFile(sheetFile, 'utf8')
+    expect(content).toContain('# Article 197 bis (Code général des impôts)')
+    expect(content).toContain(
+      'Source [LEGI LEGIARTI000000000042](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000000000042), version applicable du 2024-01-01 (fin le 2027-01-01 exclu).',
+    )
+    expect(content).toContain('Hiérarchie LEGI : Livre I : Assiette > Section 2 : Barème.')
+    expect(content).toContain(`Empreinte normalisée SHA-256 \`${'a'.repeat(64)}\`.`)
+    expect(content).toContain('> Premier alinéa.\n>\n> Second alinéa.')
+    expect(content).toContain('### Note LEGI (hors empreinte)\n\nAbrogé au 2027-01-01.')
+    expect(content).toContain('## Interface proposée')
+    expect(content).toContain('## Classement des alinéas')
+
+    await writeFile(sheetFile, 'Analyse en cours\n')
+    expect(run(['next'], { BDL_ROLE: 'analyst', BDL_TEST_CLAIM: JSON.stringify(analystClaim) }).code).toBe(0)
+    expect(await readFile(sheetFile, 'utf8')).toBe('Analyse en cours\n')
+  })
+
+  test('checks analyst sheets via check-sheets.ts and typechecks emitted Catala blocks in the container', async () => {
+    await writeFile(
+      join(repo, 'bin', 'bun'),
+      `#!/bin/bash
+printf "%s\\n" "bun" "$@" >> "$BDL_TEST_REQUESTS"
+emit_dir=
+while (( $# )); do
+  if [[ $1 == --emit-dir ]]; then emit_dir=$2; shift; fi
+  shift
+done
+if [[ -n $emit_dir ]]; then
+  printf '## Interface\\n' > "$emit_dir/LEGIARTI000000000042.catala_fr"
+fi
+`,
+      { mode: 0o755 },
+    )
+    await writeFile(
+      join(repo, 'bin', 'podman'),
+      '#!/bin/bash\nprintf "%s\\n" "podman" "$@" >> "$BDL_TEST_REQUESTS"\n',
+      { mode: 0o755 },
+    )
+    await mkdir(join(repo, 'corpus', 'analyses'), { recursive: true })
+    await writeFile(
+      join(repo, 'corpus', 'analyses', 'LEGIARTI000000000042.md'),
+      '# Article 42\n\nSource, version du 2024-01-01.\n',
+    )
+    const result = run(['check', 'corpus/analyses/LEGIARTI000000000042.md'], { BDL_OFFLINE: '1' })
+    expect(result.code).toBe(0)
+    const commands = await requests()
+    expect(commands).toContain('bun\nscripts/check-corpus-pr.ts\n')
+    expect(commands).toContain(
+      'bun\nscripts/check-sheets.ts\n--files\ncorpus/analyses/LEGIARTI000000000042.md\n--emit-dir\n',
+    )
+    expect(commands).toContain('--offline\n')
+    expect(commands).toContain('clerk typecheck --color=never "$f"')
+    expect(commands).toContain('./LEGIARTI000000000042.catala_fr\n')
+  })
 })

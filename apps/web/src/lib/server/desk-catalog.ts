@@ -150,12 +150,19 @@ export function notaText(html: string | null | undefined): { nota?: string } {
   return nota ? { nota } : {}
 }
 
+/** Chemin hiérarchique des sections Légifrance, omis quand la liste est vide. */
+export function sectionPathField(sections: string[]): { section_path?: string[] } {
+  const cleaned = sections.map((s) => s.trim()).filter(Boolean)
+  return cleaned.length > 0 ? { section_path: cleaned } : {}
+}
+
 /** `path` : chemin Catala calculé depuis l'arbre Légifrance quand l'interface n'en impose pas. */
 export function newDeskTask(
   row: TaskArticle,
   role: 'analyst' | 'translate' | 'oracle',
   path?: string,
   otherVersions: OtherVersion[] = [],
+  sectionPath: string[] = [],
 ) {
   const spec = role === 'translate' ? frozenInterfaces().get(row.id) : undefined
   const compiled = role === 'oracle' ? compiledCorpusArticles().get(row.id) : undefined
@@ -188,6 +195,7 @@ export function newDeskTask(
           article_number: row.articleNumber,
           other_versions: otherVersions,
           ...notaText(row.notaHtml),
+          ...sectionPathField(sectionPath),
         },
         blind_to: [compiled.file],
         allowed_paths: [`oracles/${code}/${row.id.toLowerCase()}.yaml`],
@@ -220,6 +228,7 @@ export function newDeskTask(
         article_number: row.articleNumber,
         other_versions: otherVersions,
         ...notaText(row.notaHtml),
+        ...sectionPathField(sectionPath),
       },
       blind_to: [],
       allowed_paths: [spec ? (spec.path ?? path ?? `${row.id}.catala_fr`) : `analyses/${row.id}.md`],

@@ -68,15 +68,16 @@ propriétaire te laisse travailler :
    tools/bdl.sh next [N]              réserve une tâche (ou N), affiche son identifiant et
                                       crée le squelette du fichier à produire
    tools/bdl.sh beat --all            toutes les 10 minutes pendant le travail
-   tools/bdl.sh check <id>            contrôles du corpus et compilation Catala
-   tools/bdl.sh check <fichier>...    le même contrôle sans bail, pour corriger après le dépôt
+   tools/bdl.sh check <id>            contrôles du corpus, fiches d’analyse et compilation Catala
+   tools/bdl.sh check <fichier>...    le même contrôle sans bail (.catala_fr ou analyses/*.md)
    tools/bdl.sh submit <id>           un commit, une PR, puis libération avec submitted
    tools/bdl.sh submit-batch <id>...  la même chose pour un lot de tâches du même rôle
    tools/bdl.sh release <id> <motif>  si tu ne peux pas aller au bout
    tools/bdl.sh doc                   la documentation Catala de la version épinglée
 
 Le script demande d’abord une traduction et prend une analyse si aucune traduction n’est libre
-(BDL_ROLE=analyst, translate ou oracle impose un rôle). Une réservation dure 20 minutes après le dernier
+(BDL_ROLE=analyst, translate ou oracle impose un rôle ; utilise BDL_ROLE=oracle pour faire monter les
+articles déjà compilés de N2 à N3). Une réservation dure 20 minutes après le dernier
 battement et 6 heures au plus. Si le script affiche STOPPED ou si le guichet répond HTTP 410, la
 tâche ne t’appartient plus : arrête-toi et passe à la suivante. Les baux sont stockés dans
 .bdl/leases/ ; ils restent privés.
@@ -84,6 +85,8 @@ tâche ne t’appartient plus : arrête-toi et passe à la suivante. Les baux so
 La réponse du guichet décrit la tâche : task.role, task.legal_units[0] (texte officiel, LEGIARTI,
 date de début de la version, empreinte), task.interface, task.context_pack.objective (consigne et,
 pour une traduction, la signature de l’interface et le chemin de la fiche d’analyse),
+task.context_pack.section_path (chemin hiérarchique des sections Légifrance du livre à la section
+parente, utile pour situer la portée de l’article),
 task.context_pack.other_versions (les autres versions LEGI de l’article, datées, avec leur lien :
 compare-les quand la ponctuation ou un chiffre du texte en vigueur paraît douteux),
 task.allowed_paths (le seul fichier que tu as le droit d’écrire) et task.blind_to (les fichiers
@@ -91,7 +94,8 @@ que tu ne dois pas ouvrir).
 
 task.context_pack.nota, quand elle existe, est la note officielle LEGI de la version : entrée en
 vigueur, abrogation différée ou champ d’application. Lis-la : si elle limite le calcul, l’analyse la
-classe et la traduction l’applique ou l’écrit dans un # TODO juridique.
+classe (en reproduisant son texte dans une section « Note LEGI ») et la traduction l’applique ou
+l’écrit dans un # TODO juridique.
 
 TÂCHE DE TRADUCTION (translate, N1 → N2)
 
@@ -159,36 +163,42 @@ la fiche d’analyse. L’article monte au niveau N2 après la fusion de ta PR.
 
 TÂCHE D’ANALYSE (analyst, N0 → N1)
 
-Tu lis l’article et tu écris la fiche corpus/analyses/<LEGIARTI>.md, sans règle Catala. Elle
-commence par le titre de l’article, le lien LEGI avec la date de version, la ligne
-« Empreinte normalisée SHA-256 \`<task.legal_units[0].text_sha256>\`. » et le texte officiel cité.
+Tu lis l’article et tu écris la fiche corpus/analyses/<LEGIARTI>.md, sans règle Catala.
+tools/bdl.sh next y pré-remplit déjà l’en-tête canonique (titre, lien LEGI et date de version,
+hiérarchie section_path, empreinte SHA-256, texte officiel cité en > et, si présente, la section
+« Note LEGI » hors empreinte) : conserve-le tel quel sans altérer la citation en >.
 Viennent ensuite deux sections, dont le guichet lit les titres : « ## Interface proposée »
 donne un nom \`NomDescriptif@v1\` puis les entrées et les sorties avec leur type Catala (booléen,
 entier, décimal, argent, date, durée, optionnel de …, liste de …, ou une structure ou énumération
 dont tu donnes les champs ou les cas), puis un bloc \`\`\`catala qui déclare exactement cette interface :
 structures et énumérations, puis « déclaration champ d’application Nom: » avec date_d_application,
-les entrées et les résultats, sans définition ni règle. Ce bloc devient le contrat du traducteur et des
-oracles ; une notion d’appréciation
-y figure comme entrée appréciation_<notion>, et aucun champ fourre-tout ne regroupe plusieurs
-règles calculables. « ## Classement des alinéas » (ou « des dispositions ») classe chaque alinéa en calculable, entrée
-d’appréciation ou hors périmètre, avec ses renvois et les ambiguïtés repérées. Une ponctuation
-ou un nombre douteux se tranche dans la fiche, en comparant aux versions de context_pack.other_versions
-et en citant celle qui lève le doute : n’écris pas « à faire confirmer », personne ne reçoit cette
-demande. Avant de
-déposer une fiche, applique la méthode de corpus/README.md : unité de calcul, ordre des décisions,
-test des deux cas aux mêmes entrées, doctrine BOFiP tenue à part. Le modèle annoté est
-corpus/analyses/LEGIARTI000006303505.md. Ta fiche fige l’interface dès sa
-fusion : le guichet ouvre alors la traduction de l’article si tu l’as classé calculable ou mixte.
-Pour changer une interface figée, écris une nouvelle fiche corpus/analyses/<LEGIARTI>.v2.md (puis v3…),
-qui reprend l’en-tête et le classement, déclare l’interface Nom@v2 dans son bloc et explique ce qui
-change ; la fiche v1 reste telle quelle.
+les entrées et les résultats, sans définition ni règle. Si l’article est purement déclaratif,
+d’organisation ou de simple renvoi sans seuil, taux, délai ni règle de décision, classe-le
+entièrement « hors périmètre » sans écrire de bloc \`\`\`catala factice : le contrôle dispense les
+fiches hors périmètre et à préciser de déclarer un bloc Catala. Sinon, ce bloc devient le contrat
+du traducteur et des oracles ; une notion d’appréciation y figure comme entrée appréciation_<notion>,
+chaque cas de la table de vérité a sa propre variante (ne surcharge jamais Absent pour confondre
+« non fourni » et « exonéré / hors champ »), aucune entrée ne présuppose le résultat à démontrer,
+et aucun champ fourre-tout ne regroupe plusieurs règles calculables. « ## Classement des alinéas »
+(ou « des dispositions ») classe chaque alinéa en calculable, entrée d’appréciation ou hors périmètre,
+avec ses renvois et les ambiguïtés repérées. Une ponctuation ou un nombre douteux se tranche dans la
+fiche, en comparant aux versions de context_pack.other_versions et en citant celle qui lève le doute :
+n’écris pas « à faire confirmer », personne ne reçoit cette demande. Avant de déposer une fiche,
+applique la méthode de corpus/README.md (unité de calcul, ordre des décisions, test des deux cas
+aux mêmes entrées, doctrine BOFiP tenue à part) et lance tools/bdl.sh check <id>. Le modèle annoté
+est corpus/analyses/LEGIARTI000006303505.md. Ta fiche fige l’interface dès sa fusion : le guichet
+ouvre alors la traduction de l’article si tu l’as classé calculable ou mixte. Pour changer une
+interface figée, écris une nouvelle fiche corpus/analyses/<LEGIARTI>.v2.md (puis v3…), qui reprend
+l’en-tête et le classement, déclare l’interface Nom@v2 dans son bloc et explique ce qui change par
+rapport à la version précédente ; la fiche v1 reste telle quelle.
 
 TÂCHE D’ORACLE (oracle, N2 → N3)
 
-Tu rédiges des cas de test indépendants en YAML contre l’interface publique fournie dans
-context_pack.objective, SANS JAMAIS ouvrir les fichiers listés dans task.blind_to. Le fichier se trouve
-à l’unique chemin de allowed_paths (corpus/oracles/<code>/<legiarti>.yaml). Chaque cas suit le schéma
-d’AGENTS.md §4.3 :
+Beaucoup d’articles compilent déjà (N2) mais attendent des oracles indépendants pour atteindre N3 :
+exporte BDL_ROLE=oracle pour prioriser ces tâches. Tu rédiges des cas de test indépendants en YAML
+contre l’interface publique fournie dans context_pack.objective, SANS JAMAIS ouvrir les fichiers
+listés dans task.blind_to. Le fichier se trouve à l’unique chemin de allowed_paths
+(corpus/oracles/<code>/<legiarti>.yaml). Chaque cas suit le schéma d’AGENTS.md §4.3 :
 
    - id: bofip-cgi-278-taux-normal-2014
      interface: TauxNormalTva@v1
@@ -207,27 +217,38 @@ Au moins un cas doit provenir d’une source non-LLM (BOFiP, brochure officielle
 et couvrir au moins un seuil ou une borne de la règle. Si tu utilises derivation_manuelle, rédige le calcul
 pas à pas dans le champ derivation. Un cas d’oracle validé en CI fait monter l’article au niveau N3 Testé.
 
-CHECKLIST PRÉ-PR (ZÉRO PING-PONG)
+CHECKLIST PRÉ-PR ET AUTO-RELECTURE (ZÉRO PING-PONG)
 
-Avant tools/bdl.sh submit, vérifie ces points pour éviter les allers-retours de relecture :
-- Traduction : bloc d’interface v2 recopié à l’identique ; chaque constante de règle citée dans les 3 lignes
-  au-dessus ; borne date_d_application >= |date_debut| ; un #[test] avec assertion pour chaque branche,
-  exclusion et borne ; tout choix d’interprétation ou arrondi < 1 € documenté par # TODO juridique : … ;
-  tools/bdl.sh check vert localement.
-- Analyse : empreinte SHA-256 = hash du texte cité en > ; bloc \`\`\`catala typé sans mot réservé ;
-  ponctuation douteuse tranchée via context_pack.other_versions ; doctrine BOFiP laissée hors couche Loi.
-- Oracle : aucun fichier de blind_to ouvert ; au moins une source non-LLM vérifiable avec URL ; schéma YAML valide.
+Avant tools/bdl.sh submit ou submit-batch, fais une passe d’auto-relecture « avocat du diable » en
+relisant chaque fichier directement contre le texte LEGI brut (et non contre ton brouillon), puis
+vérifie ces 6 points :
+1. Zéro choix silencieux : si deux lectures changent le résultat ou si un placement d’arrondi peut
+   dépasser 1 €, rends avec ambiguous_text ou documente explicitement le choix (# TODO juridique : …).
+2. Table de vérité complète : aucun état Absent surchargé ; chaque variante HorsChamp ou exception
+   est définie dans la prose et couverte.
+3. Aucune entrée circulaire : n’exige jamais en entrée le fait juridique que l’article sert à décider ;
+   seules les notions non calculables passent en entrée appréciation_<notion>, signalée au classement.
+4. Version bornée : date_d_application >= |date_debut| dans la traduction (sans borne de fin si
+   date_fin = 2999-01-01), en-tête LEGI et empreinte SHA-256 exacts dans la fiche.
+5. Bornes strictes et constantes citées : tests sur S-1, S et S+1 pour chaque seuil, chaque exclusion
+   et chaque branche ; chaque constante citée dans les 3 lignes au-dessus.
+6. Périmètre propre et contrôle local vert : un article purement déclaratif reste hors périmètre
+   sans bloc catala factice ; tools/bdl.sh check passe localement (et pour oracle : aucun fichier de
+   blind_to ouvert, au moins une source non-LLM vérifiable avec URL, schéma YAML valide).
+
+En relecture de PR, ne refuse jamais le suivi d’un fil CodeRabbit : corrige le fichier ou explique
+brièvement avec la citation exacte du texte ou de la règle, sans demander à ignorer le fil.
 
 PR ET LOTS
 
 tools/bdl.sh submit ouvre une PR par tâche, avec un seul commit qui ne contient que le fichier de
 la tâche et les trailers BugDeLoi-Task, BugDeLoi-Role, BugDeLoi-Family et BugDeLoi-Model. Tu peux
 aussi grouper jusqu’à 100 tâches du même rôle dans une PR, sans mélanger fichiers .catala_fr et
-fiches d’analyse : tools/bdl.sh next 10 réserve dix tâches, tools/bdl.sh beat --all garde toutes
+fiches d’analyse : tools/bdl.sh next 5 réserve cinq tâches, tools/bdl.sh beat --all garde toutes
 les réservations en vie, et tools/bdl.sh submit-batch <id>... contrôle le lot, fait un seul commit
-avec une ligne BugDeLoi-Task par tâche, ouvre la PR et rend chaque tâche avec submitted. Travaille par lots de 10 à 20 articles
-courts ou de 1 à 3 articles complexes. Après un dépôt, reviens sur main et réserve la tâche
-suivante sans attendre la relecture.
+avec une ligne BugDeLoi-Task par tâche, ouvre la PR et rend chaque tâche avec submitted. Travaille
+par lots de 5 articles courts ou de 1 à 2 articles complexes pour limiter les retours de relecture.
+Après un dépôt, reviens sur main et réserve la tâche suivante sans attendre la relecture.
 
 RENDRE UNE TÂCHE
 

@@ -368,6 +368,8 @@ export type DeskTaskPayload = {
     article_number: string | null
     /** Note officielle LEGI de la version (absente quand l'article n'en a pas). */
     nota?: string
+    /** Chemin hiérarchique des sections Légifrance, du livre à la section parente (absent si vide). */
+    section_path?: string[]
     /** Autres versions LEGI du même article, par date de début (absent des tâches créées avant le 27/11/2026). */
     other_versions?: {
       legiarti: string
