@@ -12,6 +12,7 @@ import {
 import { eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { claimTask, updateLease } from './desk.ts'
+import { notaText } from './desk-catalog.ts'
 import { createDeskRateLimiter } from './desk-http.ts'
 import { deskInput, parseDeskInput, parseDeskNextInput } from './desk-input.ts'
 
@@ -73,6 +74,16 @@ describe('schémas du desk', () => {
     for (const invalid of ['limit=0', 'limit=101', 'limit=abc', 'role=unknown', 'extra=1']) {
       expect(parseDeskNextInput(new URLSearchParams(invalid))).toBeNull()
     }
+  })
+
+  test('décode les entités HTML numériques et nommées de la note LEGI sans double décodage', () => {
+    expect(notaText('<p>Seuil &#8804; 100&nbsp;&euro; (n&deg; 1, &#x2265; 0).</p>')).toEqual({
+      nota: 'Seuil ≤ 100 € (n° 1, ≥ 0).',
+    })
+    expect(notaText('<p>Littéral &amp;#8804; et &lt;b&gt;.</p>')).toEqual({
+      nota: 'Littéral &#8804; et <b>.',
+    })
+    expect(notaText('   <p></p> ')).toEqual({})
   })
 })
 
@@ -166,7 +177,9 @@ test.skipIf(!reachable)(
       expect(await updateLease(database, claim.lease)).toBeNull()
 
       expect(await updateLease(database, retry.lease, 'other')).toEqual({ expires_at: null })
-      const final = await claimTask(database, assignment)
+      // La personne qui vient de rendre la tâche ne la reçoit pas à nouveau ; une autre, oui.
+      expect(await claimTask(database, assignment)).toBeNull()
+      const final = await claimTask(database, { ...assignment, handle: 'Bob' })
       if (!final) throw new Error('Tâche libérée indisponible')
       expect(await updateLease(database, final.lease, 'submitted')).toEqual({ expires_at: null })
       expect(await updateLease(database, final.lease)).toBeNull()
@@ -232,6 +245,7 @@ test.skipIf(!reachable)(
               textSha256: sha256Hex(contentText),
               // Le premier article a une autre version : la tâche doit la lister.
               versionIds: index === 0 ? [id, ids[1] as string] : [],
+              notaHtml: index === 0 ? '<p>Note fictive : abrogée à une date.</p>' : null,
             })),
           )
         },
@@ -251,6 +265,39 @@ test.skipIf(!reachable)(
       expect(claims.find((claim) => claim?.task.node === ids[2])?.task.context_pack.other_versions).toEqual(
         [],
       )
+      expect(withVersion?.task.context_pack.nota).toBe('Note fictive : abrogée à une date.')
+      const withoutNota = claims.find((claim) => claim?.task.node === ids[2])
+      expect(withoutNota?.task.context_pack).not.toHaveProperty('nota')
+      if (!withoutNota) throw new Error('Bail sans note absent')
+
+      // Une tâche déjà créée sans note (ex. avant déploiement) reçoit la note LEGI courante à la reprise,
+      // et la perd si la note est ensuite retirée de l'article.
+      await database.transaction(
+        (tx) =>
+          tx
+            .update(legalArticle)
+            .set({ notaHtml: '<p>Note ajoutée &#8804; 2027.</p>' })
+            .where(eq(legalArticle.id, ids[2] as string)),
+        { accessMode: 'read write' },
+      )
+      expect(await updateLease(database, withoutNota.lease, 'other')).toEqual({ expires_at: null })
+      const reclaimedWithNota = await claimTask(database, { ...assignment, handle: 'extra' })
+      expect(reclaimedWithNota?.task.node).toBe(ids[2])
+      expect(reclaimedWithNota?.task.context_pack.nota).toBe('Note ajoutée ≤ 2027.')
+      if (!reclaimedWithNota) throw new Error('Tâche reprise avec note absente')
+
+      await database.transaction(
+        (tx) =>
+          tx
+            .update(legalArticle)
+            .set({ notaHtml: null })
+            .where(eq(legalArticle.id, ids[2] as string)),
+        { accessMode: 'read write' },
+      )
+      expect(await updateLease(database, reclaimedWithNota.lease, 'other')).toEqual({ expires_at: null })
+      const reclaimedCleared = await claimTask(database, { ...assignment, handle: 'extra-2' })
+      expect(reclaimedCleared?.task.node).toBe(ids[2])
+      expect(reclaimedCleared?.task.context_pack).not.toHaveProperty('nota')
 
       const first = claims[0]
       if (!first) throw new Error('Bail de test absent')

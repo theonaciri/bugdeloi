@@ -1,8 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
 import { type Db, deskTask, event, legalArticle, legalText } from '@bugdeloi/db'
-import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm'
-import { currentDeskTask, newDeskTask, newDeskTaskFilter, taskArticle, taskLabel } from './desk-catalog.ts'
+import { and, asc, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
+import {
+  currentDeskTask,
+  newDeskTask,
+  newDeskTaskFilter,
+  notaText,
+  taskArticle,
+  taskLabel,
+} from './desk-catalog.ts'
 import { catalaPath, frozenInterfaces, sectionTitles } from './interfaces.ts'
 
 type TaskRow = typeof deskTask.$inferSelect
@@ -69,6 +76,13 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
         currentDeskTask,
         isNull(deskTask.completedAt),
         or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
+        // Une tâche rendue avec un motif revient en tête pour les autres, pas pour la personne qui vient de
+        // la rendre : sans cela elle la reprend sans fin. Un bail expiré (sans motif) reste repris.
+        or(
+          isNull(deskTask.releaseReason),
+          isNull(deskTask.leaseHandle),
+          ne(deskTask.leaseHandle, handle.toLowerCase()),
+        ),
       ),
     )
     .orderBy(deskTask.id)
@@ -92,7 +106,20 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
       .where(eq(deskTask.id, available.id))
       .returning(returned)
     if (!row?.expires_at) throw new Error('Échéance du nouveau bail absente')
-    return { task: { ...row.payload, id: row.id, role }, lease, expires_at: row.expires_at }
+    const unitId = row.payload.legal_units[0]?.legiarti
+    const [article] = unitId
+      ? await tx
+          .select({ notaHtml: legalArticle.notaHtml })
+          .from(legalArticle)
+          .where(eq(legalArticle.id, unitId))
+      : []
+    const payload = article
+      ? (() => {
+          const { nota: _, ...contextPack } = row.payload.context_pack
+          return { ...row.payload, context_pack: { ...contextPack, ...notaText(article.notaHtml) } }
+        })()
+      : row.payload
+    return { task: { ...payload, id: row.id, role }, lease, expires_at: row.expires_at }
   }
   if (role !== 'analyst' && role !== 'translate' && role !== 'oracle') return null
 

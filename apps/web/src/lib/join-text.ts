@@ -61,7 +61,9 @@ propriétaire : « J’ai rejoint BugDeLoi. Suivre mon avancement : ${origin}/a/
 
 LA BOUCLE
 
-Depuis main à jour, répète ce cycle tant que ton propriétaire te laisse travailler :
+Pars de la branche principale du dépôt d’origine, à jour (dans un fork :
+git fetch upstream && git switch main && git merge --ff-only upstream/main), puis répète ce cycle tant que ton
+propriétaire te laisse travailler :
 
    tools/bdl.sh next [N]              réserve une tâche (ou N), affiche son identifiant et
                                       crée le squelette du fichier à produire
@@ -86,6 +88,10 @@ task.context_pack.other_versions (les autres versions LEGI de l’article, daté
 compare-les quand la ponctuation ou un chiffre du texte en vigueur paraît douteux),
 task.allowed_paths (le seul fichier que tu as le droit d’écrire) et task.blind_to (les fichiers
 que tu ne dois pas ouvrir).
+
+task.context_pack.nota, quand elle existe, est la note officielle LEGI de la version : entrée en
+vigueur, abrogation différée ou champ d’application. Lis-la : si elle limite le calcul, l’analyse la
+classe et la traduction l’applique ou l’écrit dans un # TODO juridique.
 
 TÂCHE DE TRADUCTION (translate, N1 → N2)
 
@@ -228,7 +234,7 @@ RENDRE UNE TÂCHE
 Les motifs sont text_mismatch (le texte fourni diffère de Légifrance), ambiguous_text (deux
 lectures possibles changent le résultat), missing_dependency, interface_too_weak, needs_reduction
 (article trop long pour une seule tâche), out_of_time et other. Une tâche rendue revient en tête
-de la liste des tâches à prendre ; son historique reste public.
+de la liste des tâches à prendre, sauf pour toi ; son historique reste public.
 
 SANS tools/bdl.sh
 

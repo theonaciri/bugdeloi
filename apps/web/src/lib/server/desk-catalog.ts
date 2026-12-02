@@ -80,6 +80,7 @@ export const taskArticle = {
   articleNumber: legalArticle.num,
   codeTitle: legalText.title,
   versionIds: legalArticle.versionIds,
+  notaHtml: legalArticle.notaHtml,
 }
 
 /** Autre version LEGI du même article : la comparer lève souvent un doute de ponctuation ou de mise en forme. */
@@ -95,6 +96,58 @@ type TaskArticle = Pick<typeof legalArticle.$inferSelect, 'id' | 'dateDebut' | '
   hash: string
   articleNumber: string | null
   codeTitle: string
+  notaHtml?: string | null
+}
+
+const NOTA_ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  euro: '€',
+  deg: '°',
+  sect: '§',
+  laquo: '«',
+  raquo: '»',
+  lsquo: '‘',
+  rsquo: '’',
+  ldquo: '“',
+  rdquo: '”',
+  ndash: '–',
+  mdash: '\u2014',
+  hellip: '…',
+  oelig: 'œ',
+  OElig: 'Œ',
+  le: '≤',
+  ge: '≥',
+}
+
+/** Note officielle LEGI en texte simple : entrée en vigueur, abrogation différée, champ d'application. */
+export function notaText(html: string | null | undefined): { nota?: string } {
+  if (!html) return {}
+  const decoded = html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-zA-Z]+));/gi, (raw, dec, hex, name) => {
+      if (dec !== undefined || hex !== undefined) {
+        const cp = Number.parseInt(dec ?? hex, dec !== undefined ? 10 : 16)
+        if (cp >= 0 && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff)) return String.fromCodePoint(cp)
+        return raw
+      }
+      return NOTA_ENTITIES[name] ?? raw
+    })
+  const nota = decoded
+    .replace(/[‘’ʼ]/g, "'")
+    .replace(/[“”«»]/g, '"')
+    .replace(/[‐-―−]/g, '-')
+    .replace(/[\u00a0\u202f\u2007\u2009]/g, ' ')
+    .normalize('NFC')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return nota ? { nota } : {}
 }
 
 /** `path` : chemin Catala calculé depuis l'arbre Légifrance quand l'interface n'en impose pas. */
@@ -134,6 +187,7 @@ export function newDeskTask(
           code_title: row.codeTitle,
           article_number: row.articleNumber,
           other_versions: otherVersions,
+          ...notaText(row.notaHtml),
         },
         blind_to: [compiled.file],
         allowed_paths: [`oracles/${code}/${row.id.toLowerCase()}.yaml`],
@@ -165,6 +219,7 @@ export function newDeskTask(
         code_title: row.codeTitle,
         article_number: row.articleNumber,
         other_versions: otherVersions,
+        ...notaText(row.notaHtml),
       },
       blind_to: [],
       allowed_paths: [spec ? (spec.path ?? path ?? `${row.id}.catala_fr`) : `analyses/${row.id}.md`],
