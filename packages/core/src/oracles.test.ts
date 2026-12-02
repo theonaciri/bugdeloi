@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  extractDeclaredInterfaceId,
   extractModuleTypes,
   extractScopeSchema,
   formatCatalaLiteral,
@@ -753,6 +754,10 @@ déclaration champ d'application EvalEtats:
     expect(statesSchema).not.toBeNull()
     if (!statesSchema) return
     expect(statesSchema.interfaceId).toBe('EvalEtats@v1')
+    expect(extractDeclaredInterfaceId('```text\nInterface `EvalEtats@v2`\n```\n', 'EvalEtats')).toBe(
+      'EvalEtats@v1',
+    )
+    expect(extractDeclaredInterfaceId('Interface `EvalEtats@v2`.\n', 'EvalEtats')).toBe('EvalEtats@v2')
     expect(statesSchema.usedModules).toEqual([])
     expect(statesSchema.conditionInputs?.has('actif')).toBe(true)
     expect(statesSchema.inputs.get('mois')).toBe('Date_fr.Mois')

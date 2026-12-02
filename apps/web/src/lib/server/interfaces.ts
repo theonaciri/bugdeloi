@@ -11,7 +11,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { CODES } from '@bugdeloi/core/legi'
-import { parseModuleUses } from '@bugdeloi/core/oracles'
+import { extractDeclaredInterfaceId, extractModuleTypes, parseModuleUses } from '@bugdeloi/core/oracles'
 import { type Db, legalSection } from '@bugdeloi/db'
 import { asc, sql } from 'drizzle-orm'
 import { type AnalysisCategory, classifyAnalysis, readAnalysisFiles } from './analyses.ts'
@@ -329,8 +329,8 @@ export function compiledCorpusArticles(): Map<string, CompiledCorpusArticle> {
     const raw = readFileSync(join(root, rel), 'utf8')
     const pub = extractPublicSignature(raw)
     if (!pub) continue
-    const moduleName = /^>\s*Module\s+(\p{Lu}[\p{L}\p{N}_]*)\s*$/mu.exec(raw)?.[1] ?? null
-    const ifaceCited = /Interface\s+`(\p{Lu}[\p{L}\p{N}_]*@v\d+)`/u.exec(raw)?.[1] ?? `${pub.scopeName}@v1`
+    const moduleName = extractModuleTypes(raw).moduleName
+    const ifaceCited = extractDeclaredInterfaceId(raw, pub.scopeName)
     for (const m of raw.matchAll(/^#{1,6}\s+.*\|(LEGIARTI\d{12})\s*$/gm)) {
       const id = m[1]
       if (!id) continue

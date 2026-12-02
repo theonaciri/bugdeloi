@@ -176,9 +176,10 @@ export async function runOracleChecks(workdir = 'corpus', emitOnlyDir?: string):
       )
       continue
     }
+    const ifaceKey = schema.interfaceId ?? `${schema.scopeName}@v1`
     const key = schema.moduleName
-      ? `${schema.moduleName}.${schema.scopeName}`
-      : `${schema.sourcePath ?? 'corpus'}:${schema.scopeName}`
+      ? `${schema.moduleName}.${ifaceKey}`
+      : `${schema.sourcePath ?? 'corpus'}:${ifaceKey}`
     const bucket = grouped.get(key) ?? { schema, items: [] }
     bucket.items.push(item)
     grouped.set(key, bucket)

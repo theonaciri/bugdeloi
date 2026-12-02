@@ -386,6 +386,19 @@ function stripFencedBlocks(source: string): string {
   return source.replace(/^```[^\n]*\n[\s\S]*?^```[ \t]*$/gm, '')
 }
 
+/**
+ * Extrait l'identifiant d'interface versionné (`Nom@vN`) explicitement cité hors blocs clôturés
+ * par `Interface \`Nom@vN\`` pour la portée demandée, ou `Nom@v1` par défaut.
+ */
+export function extractDeclaredInterfaceId(catalaSource: string, scopeName: string): string {
+  const proseOnly = stripFencedBlocks(catalaSource)
+  for (const m of proseOnly.matchAll(/Interface\s+`(\p{Lu}[\p{L}\p{N}_]*@v\d+)`/gu)) {
+    const candidate = m[1]
+    if (candidate && interfaceScopeName(candidate) === scopeName) return candidate
+  }
+  return `${scopeName}@v1`
+}
+
 /** Extrait les directives `> Usage de <Module> [en tant que <Alias>]` hors blocs clôturés (identifiants Unicode Catala 1.3.2). */
 export function parseModuleUses(catalaSource: string): ModuleUse[] {
   const prose = stripFencedBlocks(catalaSource)
@@ -967,15 +980,7 @@ export function extractScopeSchema(
   }
 
   if (!foundScope) return null
-  const proseOnly = stripFencedBlocks(catalaSource)
-  let interfaceId = `${scopeName}@v1`
-  for (const m of proseOnly.matchAll(/Interface\s+`(\p{Lu}[\p{L}\p{N}_]*@v\d+)`/gu)) {
-    const candidate = m[1]
-    if (candidate && interfaceScopeName(candidate) === scopeName) {
-      interfaceId = candidate
-      break
-    }
-  }
+  const interfaceId = extractDeclaredInterfaceId(catalaSource, scopeName)
 
   const localNames = new Set([...structs.keys(), ...enums.keys()])
   const emptyModules = new Map<string, ModuleTypes>()
