@@ -379,4 +379,96 @@ déclaration champ d'application EvalAliasShort:
     )
     expect(badRetrieved.errors).toHaveLength(1)
   })
+
+  test('résout les types composites implicites de la bibliothèque standard Catala sans directive Usage de', () => {
+    const src = `> Module ExerciceCgi36
+
+\`\`\`catala-metadata
+déclaration champ d'application EvalExercice:
+  entrée exercice contenu Période.Période
+  entrée fenetre contenu Période
+  entrée mois_debut contenu MoisAnnée.MoisAnnée
+  entrée jour_cloture contenu Date.Jour_de_la_semaine
+  résultat periode_retenue contenu Période.Période
+\`\`\`
+`
+    const extracted = extractScopeSchema(src, 'EvalExercice', 'cgi/article_36.catala_fr')
+    expect(extracted).not.toBeNull()
+    if (!extracted) return
+    const schema = mergeImportedTypes(extracted, new Map())
+
+    const { cases, errors } = validateOracleCases(
+      [
+        {
+          id: 'stdlib-periode-001',
+          interface: 'EvalExercice@v1',
+          module: 'ExerciceCgi36',
+          source: {
+            kind: 'bofip_example',
+            ref: 'BOI-BIC-DECLA § 10',
+            retrieved: '2026-12-02',
+            legal_units: ['LEGIARTI000006302400@2025-01-01'],
+          },
+          author: { handle: 'tester', role: 'oracle', family: 'openai' },
+          blind_to: [],
+          inputs: {
+            exercice: { début: '2025-01-01', fin: '2025-12-31' },
+            fenetre: { début: '2025-06-01', fin: '2025-06-30' },
+            mois_debut: { nom_mois: 'Janvier', année: 2025 },
+            jour_cloture: 'Mercredi',
+          },
+          expected: {
+            periode_retenue: { début: '2025-01-01', fin: '2025-12-31' },
+          },
+        },
+      ],
+      'stdlib.yaml',
+    )
+    expect(errors).toEqual([])
+    const catala = generateOracleCatalaFile(schema, cases)
+    expect(catala).not.toContain('> Usage de Période')
+    expect(catala).not.toContain('> Usage de MoisAnnée')
+    expect(catala).not.toContain('> Usage de Date')
+    expect(catala).toContain(
+      'définition c.exercice égal à Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| }',
+    )
+    expect(catala).toContain(
+      'définition c.fenetre égal à Période.Période { -- début: |2025-06-01| -- fin: |2025-06-30| }',
+    )
+    expect(catala).toContain(
+      'définition c.mois_debut égal à MoisAnnée.MoisAnnée { -- nom_mois: Date.Mois.Janvier -- année: 2025 }',
+    )
+    expect(catala).toContain('définition c.jour_cloture égal à Date.Jour_de_la_semaine.Mercredi')
+    expect(catala).toContain(
+      'assertion c.periode_retenue = Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| }',
+    )
+
+    // Une déclaration locale nommée `Période` garde la priorité sur le nom court de la bibliothèque standard.
+    const localShadowSrc = `> Module LocalPeriode
+
+\`\`\`catala-metadata
+déclaration structure Période:
+  donnée libelle contenu entier
+
+déclaration champ d'application EvalLocal:
+  entrée loc contenu Période
+  entrée std contenu Période.Période
+  résultat ok contenu booléen
+\`\`\`
+`
+    const localShadowRaw = extractScopeSchema(localShadowSrc, 'EvalLocal', 'local.catala_fr')
+    expect(localShadowRaw).not.toBeNull()
+    if (!localShadowRaw) return
+    const localShadow = mergeImportedTypes(localShadowRaw, new Map())
+    expect(formatCatalaLiteral({ libelle: 1 }, localShadow.inputs.get('loc') ?? '', localShadow)).toBe(
+      'LocalPeriode.Période { -- libelle: 1 }',
+    )
+    expect(
+      formatCatalaLiteral(
+        { début: '2025-01-01', fin: '2025-12-31' },
+        localShadow.inputs.get('std') ?? '',
+        localShadow,
+      ),
+    ).toBe('Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| }')
+  })
 })

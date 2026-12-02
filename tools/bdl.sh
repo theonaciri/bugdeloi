@@ -450,7 +450,9 @@ check_task() {
               console.error(`[N3 ORACLE INTERFACE] Champ d'\''application ${scopeName} introuvable dans la signature du bail.`);
               process.exit(1);
             }
-            const referenced = [...objective.matchAll(/\b([A-Z][A-Za-z0-9_]*)\.[A-Z]/g)].map((m) => m[1]);
+            const referenced = [...objective.matchAll(/\b([A-Z][A-Za-z0-9_]*)\.[A-Z]/g)]
+              .map((m) => m[1])
+              .filter((m) => publicModules.has(m));
             const schema = mergeImportedTypes(
               { ...extracted, usedModules: [...new Set([...(extracted.usedModules ?? []), ...referenced])] },
               publicModules,

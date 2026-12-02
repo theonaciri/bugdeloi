@@ -502,56 +502,190 @@ export function extractModuleTypes(catalaSource: string): ModuleTypes {
   return { moduleName, structs, enums, usedModules, moduleUses }
 }
 
+/**
+ * Types composites de la bibliothèque standard française de Catala 1.3.2 (`Stdlib_fr`),
+ * disponibles implicitement dans tout fichier Catala sans directive `> Usage de ...`.
+ */
+const STDLIB_FR_STRUCTS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, string]>]> = [
+  [
+    'Période.Période',
+    [
+      ['début', 'date'],
+      ['fin', 'date'],
+    ],
+  ],
+  [
+    'Period_fr.Période',
+    [
+      ['début', 'date'],
+      ['fin', 'date'],
+    ],
+  ],
+  [
+    'MoisAnnée.MoisAnnée',
+    [
+      ['nom_mois', 'Date.Mois'],
+      ['année', 'entier'],
+    ],
+  ],
+  [
+    'MonthYear_fr.MoisAnnée',
+    [
+      ['nom_mois', 'Date.Mois'],
+      ['année', 'entier'],
+    ],
+  ],
+]
+
+const STDLIB_FR_ENUMS: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
+  [
+    'Date.Mois',
+    [
+      'Janvier',
+      'Février',
+      'Mars',
+      'Avril',
+      'Mai',
+      'Juin',
+      'Juillet',
+      'Août',
+      'Septembre',
+      'Octobre',
+      'Novembre',
+      'Décembre',
+    ],
+  ],
+  [
+    'Date_fr.Mois',
+    [
+      'Janvier',
+      'Février',
+      'Mars',
+      'Avril',
+      'Mai',
+      'Juin',
+      'Juillet',
+      'Août',
+      'Septembre',
+      'Octobre',
+      'Novembre',
+      'Décembre',
+    ],
+  ],
+  ['Date.Jour_de_la_semaine', ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']],
+  ['Date_fr.Jour_de_la_semaine', ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']],
+]
+
+const STDLIB_FR_SHORT_TYPES: ReadonlyMap<string, string> = new Map([
+  ['Période', 'Période.Période'],
+  ['MoisAnnée', 'MoisAnnée.MoisAnnée'],
+])
+
+const STDLIB_FR_IMPLICIT_ALIASES = new Set([
+  'Date',
+  'Durée',
+  'MoisAnnée',
+  'Période',
+  'Argent',
+  'Entier',
+  'Décimal',
+  'Liste',
+])
+
+function seedStdlibTypes(
+  structs: Map<string, Map<string, string>>,
+  enums: Map<string, Map<string, string | null>>,
+): void {
+  for (const [name, fields] of STDLIB_FR_STRUCTS) {
+    if (!structs.has(name)) structs.set(name, new Map(fields))
+  }
+  for (const [name, variants] of STDLIB_FR_ENUMS) {
+    if (!enums.has(name)) enums.set(name, new Map(variants.map((v) => [v, null])))
+  }
+}
+
+function explicitModuleNames(
+  moduleUses: ModuleUse[] | undefined,
+  usedModules: string[] | undefined,
+): Set<string> {
+  const names = new Set<string>()
+  for (const use of moduleUses ?? []) {
+    names.add(use.module)
+    if (use.alias) names.add(use.alias)
+  }
+  for (const mod of usedModules ?? []) names.add(mod)
+  return names
+}
+
 function qualifyTypeExpr(
   typeExpr: string,
   ownModule: string | null,
   localNames: Set<string>,
   unaliasedUses: Set<string>,
+  explicitBindings: Set<string>,
   modules: Map<string, ModuleTypes>,
 ): string {
   const t = unwrapType(typeExpr)
   const opt = /^optionnel\s+de\s+(.+)$/.exec(t)
-  if (opt?.[1])
-    return `optionnel de ${qualifyTypeExpr(opt[1], ownModule, localNames, unaliasedUses, modules)}`
+  if (opt?.[1]) {
+    return `optionnel de ${qualifyTypeExpr(opt[1], ownModule, localNames, unaliasedUses, explicitBindings, modules)}`
+  }
   const list = /^liste\s+de\s+(.+)$/.exec(t)
-  if (list?.[1]) return `liste de ${qualifyTypeExpr(list[1], ownModule, localNames, unaliasedUses, modules)}`
+  if (list?.[1]) {
+    return `liste de ${qualifyTypeExpr(list[1], ownModule, localNames, unaliasedUses, explicitBindings, modules)}`
+  }
   if (!t.includes('.')) {
     if (localNames.has(t)) return ownModule ? `${ownModule}.${t}` : t
     if (unaliasedUses.has(t)) {
       const target = modules.get(t)
       if (target && (target.structs.has(t) || target.enums.has(t))) return `${t}.${t}`
     }
+    if (!explicitBindings.has(t)) {
+      const stdlibShort = STDLIB_FR_SHORT_TYPES.get(t)
+      if (stdlibShort) return stdlibShort
+    }
   }
   return t
 }
 
 /**
- * Complète un `ScopeSchema` avec les structures et énumérations qualifiées (`Module.Type`)
- * déclarées dans les modules importés (`> Usage de ...`), en conservant leur identité par module
- * et en résolvant les formes courtes des modules sans alias (visibilité Catala 1.3.2).
+ * Complète un `ScopeSchema` avec les types composites implicites de la bibliothèque standard
+ * Catala (`Période.Période`, `MoisAnnée.MoisAnnée`, `Date.Mois`, `Date.Jour_de_la_semaine`)
+ * ainsi que les structures et énumérations qualifiées (`Module.Type`) déclarées dans les modules
+ * importés (`> Usage de ...`), en conservant leur identité par module et la visibilité Catala 1.3.2.
  */
 export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, ModuleTypes>): ScopeSchema {
   const initialModules = [
     ...new Set([...(schema.usedModules ?? []), ...(schema.moduleUses ?? []).map((u) => u.module)]),
   ]
-  if (initialModules.length === 0) return schema
-
-  const schemaLocalNames = new Set([...(schema.structs?.keys() ?? []), ...(schema.enums?.keys() ?? [])])
+  const schemaLocalNames = new Set(
+    [...(schema.structs?.keys() ?? []), ...(schema.enums?.keys() ?? [])].filter((k) => !k.includes('.')),
+  )
   const schemaUnaliased = unaliasedModuleSet(schema.moduleUses, schema.usedModules)
+  const schemaExplicitBindings = explicitModuleNames(schema.moduleUses, schema.usedModules)
 
   const inputs = new Map<string, string>()
   for (const [k, ftype] of schema.inputs) {
-    inputs.set(k, qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, modules))
+    inputs.set(
+      k,
+      qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, schemaExplicitBindings, modules),
+    )
   }
   const outputs = new Map<string, string>()
   for (const [k, ftype] of schema.outputs) {
-    outputs.set(k, qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, modules))
+    outputs.set(
+      k,
+      qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, schemaExplicitBindings, modules),
+    )
   }
   const structs = new Map<string, Map<string, string>>()
   for (const [structName, fields] of schema.structs ?? []) {
     const nextFields = new Map<string, string>()
     for (const [f, ftype] of fields) {
-      nextFields.set(f, qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, modules))
+      nextFields.set(
+        f,
+        qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, schemaExplicitBindings, modules),
+      )
     }
     structs.set(structName, nextFields)
   }
@@ -561,10 +695,18 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
     for (const [ctor, ptype] of variants) {
       nextVariants.set(
         ctor,
-        ptype === null ? null : qualifyTypeExpr(ptype, null, schemaLocalNames, schemaUnaliased, modules),
+        ptype === null
+          ? null
+          : qualifyTypeExpr(ptype, null, schemaLocalNames, schemaUnaliased, schemaExplicitBindings, modules),
       )
     }
     enums.set(enumName, nextVariants)
+  }
+
+  seedStdlibTypes(structs, enums)
+
+  if (initialModules.length === 0) {
+    return { ...schema, inputs, outputs, structs, enums }
   }
 
   const visited = new Set<string>()
@@ -577,12 +719,16 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
     if (!mod) continue
     const localNames = new Set([...mod.structs.keys(), ...mod.enums.keys()])
     const modUnaliased = unaliasedModuleSet(mod.moduleUses, mod.usedModules)
+    const modExplicitBindings = explicitModuleNames(mod.moduleUses, mod.usedModules)
     for (const [structName, fields] of mod.structs) {
       const qualName = `${modName}.${structName}`
       if (!structs.has(qualName)) {
         const qualFields = new Map<string, string>()
         for (const [f, ftype] of fields) {
-          qualFields.set(f, qualifyTypeExpr(ftype, modName, localNames, modUnaliased, modules))
+          qualFields.set(
+            f,
+            qualifyTypeExpr(ftype, modName, localNames, modUnaliased, modExplicitBindings, modules),
+          )
         }
         structs.set(qualName, qualFields)
       }
@@ -594,7 +740,9 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
         for (const [ctor, ptype] of variants) {
           qualVariants.set(
             ctor,
-            ptype === null ? null : qualifyTypeExpr(ptype, modName, localNames, modUnaliased, modules),
+            ptype === null
+              ? null
+              : qualifyTypeExpr(ptype, modName, localNames, modUnaliased, modExplicitBindings, modules),
           )
         }
         enums.set(qualName, qualVariants)
@@ -670,6 +818,33 @@ export function extractScopeSchema(
   }
 
   if (!foundScope) return null
+  const localNames = new Set([...structs.keys(), ...enums.keys()])
+  const explicitBindings = explicitModuleNames(moduleUses, usedModules)
+  const emptyModules = new Map<string, ModuleTypes>()
+  const emptyUnaliased = new Set<string>()
+  for (const [k, ftype] of inputs) {
+    inputs.set(k, qualifyTypeExpr(ftype, null, localNames, emptyUnaliased, explicitBindings, emptyModules))
+  }
+  for (const [k, ftype] of outputs) {
+    outputs.set(k, qualifyTypeExpr(ftype, null, localNames, emptyUnaliased, explicitBindings, emptyModules))
+  }
+  for (const [, fields] of structs) {
+    for (const [f, ftype] of fields) {
+      fields.set(f, qualifyTypeExpr(ftype, null, localNames, emptyUnaliased, explicitBindings, emptyModules))
+    }
+  }
+  for (const [, variants] of enums) {
+    for (const [ctor, ptype] of variants) {
+      if (ptype !== null) {
+        variants.set(
+          ctor,
+          qualifyTypeExpr(ptype, null, localNames, emptyUnaliased, explicitBindings, emptyModules),
+        )
+      }
+    }
+  }
+  seedStdlibTypes(structs, enums)
+
   return {
     moduleName,
     sourcePath,
@@ -953,8 +1128,14 @@ export function generateOracleCatalaFile(schema: ScopeSchema, cases: OracleCase[
   }
 
   const bodyText = bodyLines.join('\n')
+  const explicitMods = new Set((schema.moduleUses ?? []).map((u) => u.module))
   const extraUses = (schema.usedModules ?? [])
-    .filter((mod) => mod !== schema.moduleName && bodyText.includes(`${mod}.`))
+    .filter(
+      (mod) =>
+        mod !== schema.moduleName &&
+        (!STDLIB_FR_IMPLICIT_ALIASES.has(mod) || explicitMods.has(mod)) &&
+        bodyText.includes(`${mod}.`),
+    )
     .map((mod) => `> Usage de ${mod}`)
 
   const lines: string[] = [
