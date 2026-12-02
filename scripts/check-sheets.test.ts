@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
-import { changedSheets, fetchRecord, sheetErrors } from './check-sheets.ts'
+import { changedSheets, explicitSheetStatus, fetchRecord, sheetErrors } from './check-sheets.ts'
 import { boundsVersion } from './corpus-sheet.ts'
 
 const text = 'Texte fictif du test : 12, 13.'
@@ -40,6 +40,113 @@ describe('contrôle des fiches', () => {
   test('refuse un mot réservé dans l’interface', () => {
     const block = '```catala\n  entrée jour contenu date\n```'
     expect(sheetErrors(path, sheet(undefined, block), record, true)[0]).toContain('réservé')
+  })
+
+  test('accepte « version applicable du » dans l’en-tête', () => {
+    const applicable = sheet().replace(
+      'version du 2020-01-01.',
+      'version applicable du 2020-01-01 inclus au 2027-01-01 exclu.',
+    )
+    expect(sheetErrors(path, applicable, record, true)).toEqual([])
+  })
+
+  test('n’exige pas de bloc catala pour une fiche hors périmètre ou à préciser', () => {
+    const horsPerimetre = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\n- Alinéa unique, hors périmètre : renvoi à un arrêté.\n`
+    expect(sheetErrors(path, horsPerimetre, record, true)).toEqual([])
+    const aPreciser = `${sheet(undefined, 'Découpage à préciser.')}\n## Classement des alinéas\n\n- Alinéa unique, à préciser.\n`
+    expect(sheetErrors(path, aPreciser, record, true)).toEqual([])
+  })
+
+  test('signale une variante HorsChamp non décrite, une appréciation omise, une note LEGI non reproduite ou une v2 sans diff', () => {
+    const enumBlock = [
+      '```catala',
+      'déclaration énumération TestÉtat:',
+      '  -- Applicable',
+      '  -- HorsChamp',
+      "déclaration champ d'application Test:",
+      '  entrée date_d_application contenu date',
+      '  entrée appréciation_condition contenu booléen',
+      '  résultat état_calculé contenu TestÉtat',
+      '```',
+    ].join('\n')
+    const incomplete = `${sheet(undefined, enumBlock)}\n## Classement des dispositions\n\n- Alinéa unique, calculable selon la note LEGI.\n`
+    const errs = sheetErrors('corpus/analyses/LEGIARTI000000000001.v2.md', incomplete, record, true)
+    expect(errs.some((e) => e.includes('HorsChamp'))).toBe(true)
+    expect(errs.some((e) => e.includes('appréciation_condition'))).toBe(true)
+    expect(errs.some((e) => e.includes('Note LEGI'))).toBe(true)
+    expect(errs.some((e) => e.includes('version précédente'))).toBe(true)
+
+    const complete = `${sheet(undefined, enumBlock).replace('## Interface', '### Note LEGI\n\nTexte de la note.\n\n## Interface')}\n## Classement des dispositions\n\n- Alinéa unique, calculable avec qualification reçue en entrée ; hors champ sinon. Remplace la v1.\n`
+    expect(sheetErrors('corpus/analyses/LEGIARTI000000000001.v2.md', complete, record, true)).toEqual([])
+  })
+
+  test('valide hors ligne sans appel réseau', () => {
+    expect(sheetErrors(path, sheet(), undefined, true)).toEqual([])
+    const badDate = sheet().replace('version du 2020-01-01.', 'sans date.')
+    expect(sheetErrors(path, badDate, undefined, true)[0]).toContain('version du AAAA-MM-JJ')
+  })
+
+  test('arrête la lecture de « Classement » au prochain titre de niveau 2', () => {
+    const horsThenNotes = [
+      '# Article',
+      '',
+      'Source, version du 2020-01-01.',
+      '',
+      `Empreinte normalisée SHA-256 \`${hash}\`.`,
+      '',
+      `> ${text}`,
+      '',
+      '## Classement des alinéas',
+      '',
+      '- Alinéa unique, hors périmètre : disposition purement déclarative.',
+      '',
+      '## Remarques',
+      '',
+      'Non calculable en pratique.',
+    ].join('\n')
+    expect(sheetErrors(path, horsThenNotes, record, true)).toEqual([])
+
+    const classementBeforeInterface = [
+      '# Article',
+      '',
+      'Source, version du 2020-01-01.',
+      '',
+      `Empreinte normalisée SHA-256 \`${hash}\`.`,
+      '',
+      `> ${text}`,
+      '',
+      '## Classement des alinéas',
+      '',
+      '- Alinéa unique, calculable.',
+      '',
+      '## Interface proposée',
+      '',
+      '```catala',
+      "déclaration champ d'application Test:",
+      '  entrée date_d_application contenu date',
+      '  entrée appréciation_condition contenu booléen',
+      '  résultat ok contenu booléen',
+      '```',
+    ].join('\n')
+    const errs = sheetErrors(path, classementBeforeInterface, record, true)
+    expect(errs.some((e) => e.includes('appréciation_condition'))).toBe(true)
+  })
+
+  test('refuse une fiche v2 qui mentionne seulement v2 sans expliquer le changement, mais accepte @v1', () => {
+    const v2WithoutDiff = `${sheet(undefined, '`Test@v2`\n\n```catala\n  entrée montant contenu argent\n```')}\n## Classement des alinéas\n\n- Alinéa unique, calculable.\n`
+    const errs = sheetErrors('corpus/analyses/LEGIARTI000000000001.v2.md', v2WithoutDiff, record, true)
+    expect(errs.some((e) => e.includes('version précédente'))).toBe(true)
+
+    const v2WithAtV1 = `${sheet(undefined, '`Test@v2` (suite de `Test@v1` : seuil ajusté).\n\n```catala\n  entrée montant contenu argent\n```')}\n## Classement des alinéas\n\n- Alinéa unique, calculable.\n`
+    expect(sheetErrors('corpus/analyses/LEGIARTI000000000001.v2.md', v2WithAtV1, record, true)).toEqual([])
+  })
+
+  test('distingue fiche existante et fiche nouvelle pour --files et refuse une --base introuvable', () => {
+    expect(explicitSheetStatus('corpus/analyses/LEGIARTI000006303505.md')).toBe('M')
+    expect(explicitSheetStatus('corpus/analyses/LEGIARTI999999999999.md')).toBe('A')
+    expect(() =>
+      explicitSheetStatus('corpus/analyses/LEGIARTI000006303505.md', 'branche-inexistante'),
+    ).toThrow('introuvable')
   })
 })
 

@@ -3,48 +3,64 @@
  * Contrôle des fiches d'analyse ajoutées ou modifiées par une PR, avant fusion.
  *
  *   bun scripts/check-sheets.ts --base <commit> [--emit-dir <dossier>]
+ *   bun scripts/check-sheets.ts --files <fiche.md>... [--emit-dir <dossier>] [--offline]
  *
  * L'empreinte écrite dans une fiche ne prouve rien seule : elle est calculée sur le texte que la fiche
  * cite. Chaque fiche touchée est donc comparée à l'enregistrement LEGI publié par le site (empreinte et
- * date de version). Une fiche nouvelle déclare son interface dans un bloc ```catala ; `--emit-dir` écrit
- * ces blocs pour que la CI les passe au vérificateur de types de Catala.
+ * date de version), sauf avec `--offline` (contrôle local sans accès réseau). Une fiche nouvelle calculable
+ * ou mixte déclare son interface dans un bloc ```catala ; `--emit-dir` écrit ces blocs pour que la CI ou
+ * `tools/bdl.sh check` les passe au vérificateur de types de Catala.
  * Codes de sortie : 0 conforme, 1 refusé, 2 texte LEGI injoignable (panne, à relancer).
  */
 import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
-import { citedText, interfaceBlock, RESERVED, sheetHash, sheetVersion } from './corpus-sheet.ts'
+import { basename, join, relative, resolve } from 'node:path'
+import {
+  citedText,
+  interfaceBlock,
+  RESERVED,
+  sheetConsistencyErrors,
+  sheetHash,
+  sheetNeedsInterface,
+  sheetVersion,
+} from './corpus-sheet.ts'
 
 export interface LegiRecord {
   textSha256: string
   dateDebut: string
 }
 
-const sheetName = /^(LEGIARTI\d{12})(?:\.v\d+)?\.md$/
+const sheetName = /^(LEGIARTI\d{12})(?:\.v(\d+))?\.md$/
 
-/** Motifs de refus d'une fiche face à l'enregistrement LEGI (`null` : article inconnu du site). */
+/** Motifs de refus d'une fiche face à l'enregistrement LEGI (`null` : inconnu ; `undefined` : hors ligne). */
 export function sheetErrors(
   path: string,
   sheet: string,
-  record: LegiRecord | null,
+  record: LegiRecord | null | undefined,
   isNew: boolean,
 ): string[] {
   const errors: string[] = []
   const fail = (message: string) => errors.push(`${path} : ${message}`)
-  if (!sheetName.test(basename(path))) return [`${path} : nom attendu LEGIARTI…​.md ou LEGIARTI….vN.md.`]
+  const matched = sheetName.exec(basename(path))
+  if (!matched) return [`${path} : nom attendu LEGIARTI…​.md ou LEGIARTI….vN.md.`]
+  const versionNum = matched[2] ? Number(matched[2]) : 1
   if (citedText(sheet) === null)
     fail('empreinte SHA-256 absente ou différente de celle du texte cité en `>`.')
   if (record === null) fail('article inconnu de la base LEGI du site.')
-  else {
+  else if (record !== undefined) {
     if (sheetHash(sheet) !== record.textSha256)
       fail(`le texte cité diffère de LEGI (empreinte attendue ${record.textSha256}).`)
     if (sheetVersion(sheet) !== record.dateDebut)
       fail(`l'en-tête doit dire « version du ${record.dateDebut} » (date de début LEGI).`)
+  } else if (sheetVersion(sheet) === null) {
+    fail("l'en-tête doit indiquer « version du AAAA-MM-JJ ».")
   }
   const block = interfaceBlock(sheet)
-  if (isNew && block === null) fail('une fiche nouvelle déclare son interface dans un bloc ```catala.')
+  if (isNew && block === null && sheetNeedsInterface(sheet))
+    fail('une fiche nouvelle calculable ou mixte déclare son interface dans un bloc ```catala.')
   for (const match of (block ?? '').matchAll(/^\s*(?:donnée|entrée|résultat)\s+(\S+)\s+contenu\b/gm)) {
     if (match[1] && RESERVED.has(match[1])) fail(`« ${match[1]} » est un mot réservé de Catala.`)
   }
+  for (const message of sheetConsistencyErrors(sheet, versionNum)) fail(message)
   return errors
 }
 
@@ -113,31 +129,87 @@ function argument(name: string): string | undefined {
   return index >= 0 ? process.argv[index + 1] : undefined
 }
 
+function listArguments(name: string): string[] {
+  const index = process.argv.indexOf(name)
+  if (index < 0) return []
+  const values: string[] = []
+  for (let i = index + 1; i < process.argv.length; i++) {
+    const arg = process.argv[i]
+    if (!arg || arg.startsWith('--')) break
+    values.push(arg)
+  }
+  return values
+}
+
+/** Résout une référence Git explicite (erreur si introuvable) ou la première référence de repli existante. */
+export function resolveBaseRef(base?: string, cwd: string = process.cwd()): string | null {
+  if (base) {
+    const verify = Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', `${base}^{commit}`], { cwd })
+    if (verify.exitCode !== 0) throw new Error(`Référence --base introuvable dans Git : ${base}.`)
+    return base
+  }
+  for (const ref of ['upstream/main', 'origin/main', 'HEAD']) {
+    const verify = Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd })
+    if (verify.exitCode === 0) return ref
+  }
+  return null
+}
+
+/** Détermine si une fiche sélectionnée par `--files` est nouvelle (`A`) ou déjà présente (`M`) dans Git. */
+export function explicitSheetStatus(filePath: string, base?: string, cwd: string = process.cwd()): 'A' | 'M' {
+  const ref = resolveBaseRef(base, cwd)
+  const rel = relative(cwd, resolve(cwd, filePath)).replaceAll('\\', '/')
+  if (!ref || rel.startsWith('..') || rel.startsWith('/')) return 'A'
+  const exists = Bun.spawnSync(['git', 'cat-file', '-e', `${ref}:${rel}`], { cwd })
+  return exists.exitCode === 0 ? 'M' : 'A'
+}
+
 if (import.meta.main) {
   const base = argument('--base')
-  if (!base || !/^[0-9a-f]{7,40}$|^[\w./-]+$/.test(base) || base.startsWith('-')) {
-    console.error('Usage : bun scripts/check-sheets.ts --base <commit> [--emit-dir <dossier>]')
+  const explicitFiles = listArguments('--files')
+  const offline = process.argv.includes('--offline')
+  const validBase = Boolean(base && /^[0-9a-f]{7,40}$|^[\w./-]+$/.test(base) && !base.startsWith('-'))
+  if (explicitFiles.length === 0 && !validBase) {
+    console.error(
+      'Usage : bun scripts/check-sheets.ts --base <commit> | --files <fiche.md>... [--emit-dir <dossier>] [--offline]',
+    )
+    process.exit(1)
+  }
+  if (base && !validBase) {
+    console.error('Référence --base invalide.')
+    process.exit(1)
+  }
+  let baseRef: string | null = null
+  try {
+    baseRef = resolveBaseRef(base)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
     process.exit(1)
   }
   const emitDir = argument('--emit-dir')
   const origin = (process.env.BDL_ORIGIN ?? 'https://bugdeloi.theonaciri.fr').replace(/\/$/, '')
-  const diff = Bun.spawnSync([
-    'git',
-    'diff',
-    '--name-status',
-    '-z',
-    '--no-renames',
-    '--diff-filter=AMT',
-    base,
-    'HEAD',
-    '--',
-    'corpus/analyses',
-  ])
-  if (diff.exitCode !== 0) {
-    console.error(diff.stderr.toString())
-    process.exit(2)
+  let changes: { status: string; path: string }[]
+  if (explicitFiles.length > 0) {
+    changes = explicitFiles.map((path) => ({ status: explicitSheetStatus(path, base), path }))
+  } else {
+    const diff = Bun.spawnSync([
+      'git',
+      'diff',
+      '--name-status',
+      '-z',
+      '--no-renames',
+      '--diff-filter=AMT',
+      base as string,
+      'HEAD',
+      '--',
+      'corpus/analyses',
+    ])
+    if (diff.exitCode !== 0) {
+      console.error(diff.stderr.toString())
+      process.exit(2)
+    }
+    changes = changedSheets(diff.stdout.toString())
   }
-  const changes = changedSheets(diff.stdout.toString())
   const errors: string[] = []
   for (const { status, path } of changes) {
     // Un lien symbolique ferait contrôler un autre fichier que celui que la PR ajoute.
@@ -150,24 +222,39 @@ if (import.meta.main) {
       continue
     }
     const legiarti = sheetName.exec(basename(path))?.[1]
-    let record: LegiRecord | null = null
-    try {
-      if (legiarti) record = await fetchRecord(origin, legiarti)
-    } catch (error) {
-      if (!(error instanceof Unreachable)) throw error
-      console.error(`[N1 PANNE] Texte LEGI injoignable : ${error.message}`)
-      process.exit(2)
+    let record: LegiRecord | null | undefined = offline ? undefined : null
+    if (!offline) {
+      try {
+        if (legiarti) record = await fetchRecord(origin, legiarti)
+      } catch (error) {
+        if (!(error instanceof Unreachable)) throw error
+        console.error(`[N1 PANNE] Texte LEGI injoignable : ${error.message}`)
+        process.exit(2)
+      }
     }
-    errors.push(...sheetErrors(path, sheet, record, status === 'A'))
+    // Une fiche reclassée sur place de « hors périmètre » vers calculable/mixte doit aussi déclarer son bloc Catala.
+    let requiresBlock = status === 'A'
+    if (!requiresBlock && baseRef) {
+      const rel = relative(process.cwd(), resolve(path)).replaceAll('\\', '/')
+      if (!rel.startsWith('..') && !rel.startsWith('/')) {
+        const prev = Bun.spawnSync(['git', 'show', `${baseRef}:${rel}`])
+        if (prev.exitCode === 0 && !sheetNeedsInterface(prev.stdout.toString())) {
+          requiresBlock = true
+        }
+      }
+    }
+    errors.push(...sheetErrors(path, sheet, record, requiresBlock))
     const block = interfaceBlock(sheet)
     if (emitDir && block) {
       const name = `${basename(path, '.md').replace('.', '_')}.catala_fr`
-      writeFileSync(join(emitDir, name), `## Interface\n\n\`\`\`catala\n${block}\`\`\`\n`)
+      writeFileSync(join(emitDir, name), `## Interface\n\n\`\`\`catala\n${block.trimEnd()}\n\`\`\`\n`)
     }
   }
   if (errors.length) {
     for (const error of errors) console.error(`[N1 ECHEC] ${error}`)
     process.exit(1)
   }
-  console.error(`[OK] ${changes.length} fiche(s) ajoutée(s) ou modifiée(s), conformes à LEGI.`)
+  console.error(
+    `[OK] ${changes.length} fiche(s) vérifiée(s)${offline ? ' (hors ligne)' : ', conformes à LEGI'}.`,
+  )
 }
