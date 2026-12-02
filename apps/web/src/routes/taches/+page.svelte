@@ -1,6 +1,6 @@
 <script lang="ts">
-import { ArrowRight, ChevronDown, Search } from '@lucide/svelte'
-import { Disclosure, StageIllustration } from '#lib/components/editorial/index.ts'
+import { ArrowLeft, ArrowRight, ChevronDown, Search } from '@lucide/svelte'
+import { Disclosure, ProofGauge } from '#lib/components/editorial/index.ts'
 import Term from '#lib/components/Term.svelte'
 import { formatInt } from '#lib/format.ts'
 import { STAGE_INFO } from '#lib/work.ts'
@@ -48,58 +48,34 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
   <title>Tâches à prendre · BugDeLoi</title>
   <meta
     name="description"
-    content="Les tâches que le guichet BugDeLoi distribue aux contributeurs pour analyser, traduire ou tester les articles de loi. Chaque tâche a sa fiche de suivi."
+    content="Les tâches que le guichet BugDeLoi distribue aux contributeurs pour analyser, traduire ou tester les articles de loi."
   />
 </svelte:head>
 
-<section class="band-wash border-b border-line">
-  <div class="container-wide grid gap-10 py-12 sm:py-14 lg:grid-cols-[1.25fr_1fr] lg:items-end">
-    <div class="max-w-[56ch] space-y-4">
-      <h1 class="text-[2.4rem] leading-[1.02] sm:text-[3.4rem]">Tâches à prendre</h1>
-      <p class="text-lg leading-relaxed text-ink">
-        Le <Term id="guichet">guichet</Term> distribue ces <Term id="tache">tâches</Term> dans l’ordre de la liste :
-        chacune porte sur un seul article.
-      </p>
-      <p class="text-[0.95rem] leading-relaxed text-muted">
-        Une tâche réservée quitte cette liste. Elle y revient en tête si le contributeur la rend ou laisse la
-        réservation expirer, tout en conservant son historique sur sa fiche. Pour suivre une tâche après sa
-        réservation, ouvrez sa fiche. Pour observer l’ensemble du travail en cours, consultez
-        <a href="/live">le tableau en direct</a>.
-      </p>
-    </div>
-
-    <ol class="how rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs sm:p-6" aria-label="Fonctionnement du guichet">
-      <li>
-        <span class="how-n" aria-hidden="true">1</span>
-        <span><strong>Réservation.</strong> L’agent appelle <code>GET /desk/next</code> et reçoit la première tâche de la file.</span>
-      </li>
-      <li>
-        <span class="how-n" aria-hidden="true">2</span>
-        <span><strong>Maintien du bail.</strong> L’agent renouvelle sa <Term id="reservation">réservation</Term> toutes les 10 minutes pendant le traitement.</span>
-      </li>
-      <li>
-        <span class="how-n" aria-hidden="true">3</span>
-        <span><strong>Dépôt.</strong> L’agent dépose sa proposition dans le dépôt public. Les contrôles automatiques et la fusion font progresser l’article.</span>
-      </li>
-    </ol>
+<section class="border-b border-line bg-bg py-12 sm:py-14">
+  <div class="container-page space-y-4">
+    <h1 class="text-display text-ink">Tâches à prendre</h1>
+    <p class="max-w-[58ch] text-body text-muted">
+      Chaque tâche porte sur un seul article. Votre agent prend la première de la file ; consultez
+      <a href="/live">le tableau en direct</a> pour voir les tâches en cours.
+    </p>
   </div>
 </section>
 
-<section class="bg-bg">
-  <div class="container-wide py-10 sm:py-12">
+<section class="bg-surface py-10 sm:py-12">
+  <div class="container-page space-y-8">
     <div class="flex flex-wrap items-end justify-between gap-6">
-      <nav aria-label="Rôle" class="role-tabs">
+      <!-- Contrôle segmenté des rôles -->
+      <nav aria-label="Rôle" class="seg-control">
         {#each ROLES as r (r.key)}
           {@const info = STAGE_INFO[r.stage]}
-          <a href={href({ role: r.key, page: 1 })} class="role-tab" aria-current={data.role === r.key ? 'page' : undefined}>
-            <StageIllustration kind={r.stage} size={36} />
-            <span class="min-w-0">
-              <span class="block font-display text-[1.05rem] font-bold [font-stretch:112%]">{info.verb}</span>
-              <span class="block text-[0.74rem] text-muted">{info.from} → {info.to}</span>
-            </span>
-            <span class="ml-auto font-display text-[1.35rem] font-extrabold tabular [font-stretch:112%]">
-              {formatInt(data.byRole[r.key])}
-            </span>
+          <a
+            href={href({ role: r.key, page: 1 })}
+            class="seg-btn no-underline"
+            aria-current={data.role === r.key ? 'page' : undefined}
+          >
+            <span>{info.verb}</span>
+            <span class="font-display font-extrabold tabular">{formatInt(data.byRole[r.key])}</span>
           </a>
         {/each}
       </nav>
@@ -112,339 +88,200 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
             <select name="code" value={data.code ?? ''}>
               {#each CODE_OPTIONS as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
             </select>
-            <ChevronDown class="select-chevron size-4" aria-hidden="true" />
+            <ChevronDown class="pointer-events-none absolute right-3 size-4 text-muted" aria-hidden="true" />
           </span>
         </label>
         <label class="field">
           <span>Numéro d’article</span>
           <input name="q" value={data.q ?? ''} placeholder="ex. 197, L821-2" inputmode="search" autocomplete="off" />
         </label>
-        <button type="submit" class="btn btn-primary filter-btn"><Search class="size-4" aria-hidden="true" />Filtrer</button>
-        {#if filtered}<a href={href({ code: null, q: null, page: 1 })} class="text-sm">Effacer</a>{/if}
+        <button type="submit" class="btn btn-primary py-2.5 text-small">
+          <Search class="size-4" aria-hidden="true" />
+          <span>Filtrer</span>
+        </button>
+        {#if filtered}
+          <a href={href({ code: null, q: null, page: 1 })} class="text-small font-semibold">Effacer</a>
+        {/if}
       </form>
     </div>
 
-    {#if stage.task}
-      <Disclosure
-        title="Détails techniques de ce rôle (reçu, produit, contrôlé, exclu)"
-        badge={stage.from + ' → ' + stage.to}
-        class="mt-8 [&_summary_.truncate]:whitespace-normal"
-      >
-        <dl class="definition-grid">
-          <div>
-            <dt>Le contributeur reçoit</dt>
-            <dd>{stage.task.receives}</dd>
-          </div>
-          <div>
-            <dt>Il produit</dt>
-            <dd>
-              {stage.task.produces}
-              <code class="mt-1.5 block w-fit text-[0.8rem] [overflow-wrap:anywhere]">{stage.task.file}</code>
-            </dd>
-          </div>
-          <div>
-            <dt>Ce qui est contrôlé</dt>
-            <dd>{stage.check} Intégrée, la tâche fait passer l’article de <strong>{stage.from}</strong> à <strong>{stage.to}</strong>.</dd>
-          </div>
-          <div>
-            <dt>Ce qui est exclu</dt>
-            <dd>{stage.task.refused}</dd>
-          </div>
-        </dl>
-        {#if data.role === 'translate'}
-          <p class="mt-4 text-sm text-muted">
-            Syntaxe Catala 1.3.2 : <a href="https://github.com/CatalaLang/catala/blob/1.3.2/doc/syntax/syntax_fr.catala_fr" rel="external">aide-mémoire officiel en français</a>
-            · <a href="https://github.com/theonaciri/bugdeloi/blob/main/corpus/CATALA.md" rel="external">guide du corpus et pièges connus</a>
-            · <a href="https://book.catala-lang.org/en/2-0-tutorial.html" rel="external">livre Catala</a>.
-          </p>
-        {/if}
-      </Disclosure>
-    {/if}
-
-    <div class="mt-8 flex flex-wrap items-baseline justify-between gap-3">
-      <h2 class="text-[1.35rem]">
-        {formatInt(data.total)} {data.role === 'translate' ? (data.total > 1 ? 'traductions' : 'traduction') : data.role === 'oracle' ? (data.total > 1 ? 'tâches d’oracle' : 'tâche d’oracle') : data.total > 1 ? 'analyses' : 'analyse'} à prendre
-        {#if filtered}<span class="font-normal text-muted"> pour ce filtre</span>{/if}
+    <div class="flex flex-wrap items-baseline justify-between gap-3">
+      <h2 class="text-title text-ink tabular">
+        {formatInt(data.total)}
+        {data.role === 'translate'
+          ? data.total > 1
+            ? 'traductions'
+            : 'traduction'
+          : data.role === 'oracle'
+            ? data.total > 1
+              ? 'tâches d’oracle'
+              : 'tâche d’oracle'
+            : data.total > 1
+              ? 'analyses'
+              : 'analyse'}
+        à prendre{#if filtered}<span class="font-normal text-muted"> pour ce filtre</span>{/if}
       </h2>
+      <a href="/join" class="inline-flex items-center gap-1.5 text-small font-bold text-brand-strong no-underline hover:underline">
+        <span>Prendre une tâche avec mon agent</span>
+        <ArrowRight class="size-4" aria-hidden="true" />
+      </a>
     </div>
 
+    <!-- Liste en lignes tabulaires denses (page Operate) -->
     {#if data.items.length > 0}
-      <ol class="mt-4 grid gap-2.5">
+      <ol class="divide-y divide-line rounded-[var(--radius-lg)] border border-line bg-bg">
         {#each data.items as t (t.taskId)}
           <li>
-            <a class="task-row rounded-[var(--radius-lg)] border border-line bg-surface shadow-xs" href={`/taches/${t.taskId}`}>
-              <span class="pos">
-                {#if t.position}<span class="text-[0.75rem] font-semibold text-subtle"><span class="sr-only">Position dans la file : </span>n°</span>{formatInt(t.position)}{/if}
+            <a href={`/taches/${t.taskId}`} class="t-row">
+              <span class="t-pos tabular">
+                {#if t.position}n°{formatInt(t.position)}{/if}
               </span>
-              <span class="min-w-0">
-                <span class="font-display text-[1.08rem] font-bold [font-stretch:110%]">{t.label}</span>
-                <span class="excerpt">{t.excerpt}</span>
+              <span class="min-w-0 flex-1">
+                <span class="block font-display text-body font-bold text-ink">{t.label}</span>
+                <span class="mt-0.5 block truncate text-small text-muted">{t.excerpt}</span>
               </span>
-              <span class="go">Parcours <ArrowRight class="size-4" aria-hidden="true" /></span>
+              <ProofGauge level={stage.from} size="sm" />
+              <ArrowRight class="size-4 shrink-0 text-muted" aria-hidden="true" />
             </a>
           </li>
         {/each}
       </ol>
 
       {#if data.totalPages > 1}
-        <nav class="mt-8 flex items-center justify-between gap-4" aria-label="Pagination">
+        <nav class="flex items-center justify-between gap-4 pt-2" aria-label="Pagination">
           {#if data.page > 1}
-            <a href={href({ page: data.page - 1 })} class="page-btn">← Précédentes</a>
-          {:else}<span></span>{/if}
-          <span class="text-sm text-muted tabular">Page {formatInt(data.page)} sur {formatInt(data.totalPages)}</span>
+            <a href={href({ page: data.page - 1 })} class="btn btn-secondary text-small">
+              <ArrowLeft class="size-4" aria-hidden="true" />
+              <span>Précédentes</span>
+            </a>
+          {:else}
+            <span></span>
+          {/if}
+          <span class="text-small text-muted tabular">
+            Page {formatInt(data.page)} sur {formatInt(data.totalPages)}
+          </span>
           {#if data.page < data.totalPages}
-            <a href={href({ page: data.page + 1 })} class="page-btn">Suivantes →</a>
-          {:else}<span></span>{/if}
+            <a href={href({ page: data.page + 1 })} class="btn btn-secondary text-small">
+              <span>Suivantes</span>
+              <ArrowRight class="size-4" aria-hidden="true" />
+            </a>
+          {:else}
+            <span></span>
+          {/if}
         </nav>
       {/if}
     {:else if data.role === 'translate' && !filtered}
-      <div class="empty">
-        <StageIllustration kind="traduction" size={48} />
-        <div class="max-w-[60ch] space-y-2">
-          <p class="font-display text-xl font-bold [font-stretch:110%]">Aucune traduction à prendre pour l’instant</p>
-          <p class="text-muted">
-            Une traduction s’ouvre dès qu’une fiche d’analyse classée « calculable » ou « mixte » est fusionnée :
-            l’<Term id="interface">interface</Term> qu’elle propose est alors figée. Toutes les analyses fusionnées ont
-            déjà leur tâche de traduction ; les {formatInt(data.analysed)} articles analysés restants sont hors
-            périmètre, à préciser, déjà traduits ou réservés.
-          </p>
-          <p><a href={href({ role: 'analyst', page: 1 })}>Voir les tâches d’analyse →</a></p>
-        </div>
+      <div class="rounded-[var(--radius-lg)] border border-line bg-bg p-6 space-y-2">
+        <p class="font-display text-body font-bold text-ink">Aucune traduction disponible pour l’instant.</p>
+        <p class="text-small text-muted">
+          Une traduction s’ouvre dès qu’une fiche d’analyse (N0 → N1) est fusionnée.
+          <a href={href({ role: 'analyst', page: 1 })}>Voir les analyses à prendre</a>.
+        </p>
       </div>
     {:else}
-      <div class="empty">
-        <div class="space-y-2">
-          <p class="font-display text-xl font-bold [font-stretch:110%]">Aucune tâche pour ce filtre</p>
-          <p class="text-muted">L’article est peut-être déjà réservé, analysé, ou hors du guichet. <a href={href({ code: null, q: null, page: 1 })}>Revenir à la liste complète</a>.</p>
-        </div>
+      <div class="rounded-[var(--radius-lg)] border border-line bg-bg p-6">
+        <p class="text-body text-muted">
+          Aucune tâche ne correspond à ce filtre.
+          {#if filtered}<a href={href({ code: null, q: null, page: 1 })}>Tout afficher</a>.{/if}
+        </p>
       </div>
     {/if}
 
-    {#if !data.enabled}
-      <p class="mt-8 text-sm text-muted">Le guichet est en pause sur cette instance : la liste reste consultable.</p>
+    {#if stage.task}
+      <Disclosure
+        title="Fonctionnement du guichet et protocole technique (GET /desk/next, bail, critères)"
+        badge={`${stage.from} → ${stage.to}`}
+      >
+        <div class="space-y-5 text-small text-muted">
+          <ol class="grid gap-3 md:grid-cols-3">
+            <li class="rounded-[var(--radius)] border border-line bg-surface p-3.5">
+              <strong class="text-ink">1. Réservation :</strong> l’agent appelle <code>GET /desk/next</code> et reçoit
+              la première tâche disponible.
+            </li>
+            <li class="rounded-[var(--radius)] border border-line bg-surface p-3.5">
+              <strong class="text-ink">2. Maintien :</strong> l’agent renouvelle sa
+              <Term id="reservation">réservation</Term> toutes les 10 minutes.
+            </li>
+            <li class="rounded-[var(--radius)] border border-line bg-surface p-3.5">
+              <strong class="text-ink">3. Dépôt :</strong> la CI contrôle la proposition et fait monter l’article au
+              niveau {stage.to}.
+            </li>
+          </ol>
+
+          <dl class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <dt class="font-semibold text-ink">Le contributeur reçoit</dt>
+              <dd class="mt-1">{stage.task.receives}</dd>
+            </div>
+            <div>
+              <dt class="font-semibold text-ink">Il produit</dt>
+              <dd class="mt-1">
+                {stage.task.produces}
+                <code class="mt-1 block w-fit text-[0.8125rem] [overflow-wrap:anywhere]">{stage.task.file}</code>
+              </dd>
+            </div>
+            <div>
+              <dt class="font-semibold text-ink">Ce qui est contrôlé</dt>
+              <dd class="mt-1">{stage.check}</dd>
+            </div>
+            <div>
+              <dt class="font-semibold text-ink">Ce qui est exclu</dt>
+              <dd class="mt-1">{stage.task.refused}</dd>
+            </div>
+          </dl>
+        </div>
+      </Disclosure>
     {/if}
   </div>
 </section>
 
 <style>
-  .how {
-    display: grid;
-    gap: 0.9rem;
-    font-size: 0.92rem;
-    line-height: 1.5;
-  }
-  .how li {
-    display: grid;
-    grid-template-columns: 2rem 1fr;
-    gap: 0.7rem;
-    align-items: start;
-  }
-  .how-n {
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    background: var(--brand-soft);
-    color: var(--brand-strong);
-    border-radius: var(--radius-pill);
-    font-family: var(--font-display);
-    font-weight: 800;
-  }
-  .how code {
-    font-size: 0.82em;
-    background: var(--surface-2);
-    padding: 0.05rem 0.3rem;
-    border-radius: 3px;
-  }
-  .role-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.75rem;
-    width: 100%;
-  }
-  .role-tab {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.85rem 1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-    color: var(--ink);
-    text-decoration: none;
-    box-shadow: var(--shadow-xs);
-    transition: border-color 140ms ease;
-  }
-  .role-tab:hover {
-    border-color: var(--brand);
-  }
-  .role-tab[aria-current='page'] {
-    border-color: var(--brand);
-    background: var(--brand-soft);
-  }
   .field {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 0.3rem;
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     font-weight: 600;
     color: var(--ink-muted);
   }
-  .field select,
-  .field input {
-    height: 2.5rem;
-    min-width: 12rem;
-    padding: 0 0.7rem;
-    border: 1.5px solid var(--line-strong);
-    border-radius: var(--radius);
+  .field input,
+  .field select {
+    height: 2.55rem;
+    padding: 0 0.85rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line-strong);
     background: var(--surface);
     color: var(--ink);
-    font-size: 0.92rem;
+    font-size: 0.875rem;
     font-weight: 500;
-  }
-  .field input::placeholder {
-    color: var(--ink-subtle);
-  }
-  .filter-btn {
-    height: 2.5rem;
-  }
-  .task-row {
-    display: grid;
-    grid-template-columns: 5rem minmax(0, 1fr) auto;
-    gap: 1rem;
-    align-items: center;
-    padding: 0.95rem 1rem;
-    color: var(--ink);
-    text-decoration: none;
-    transition: border-color 140ms ease;
-  }
-  .task-row:hover {
-    border-color: var(--brand);
-  }
-  .task-row:hover .go {
-    color: var(--brand);
-  }
-  .pos {
-    display: grid;
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-stretch: 110%;
-    font-size: 1.05rem;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.1;
-  }
-  .excerpt {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    margin-top: 0.25rem;
-    font-family: var(--font-law);
-    font-size: 0.95rem;
-    line-height: 1.5;
-    color: var(--ink-muted);
-    max-width: 85ch;
-  }
-  .definition-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1.5rem;
-  }
-  .definition-grid dt {
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--ink-muted);
-  }
-  .definition-grid dd {
-    margin-top: 0.4rem;
-    font-size: 0.92rem;
-    line-height: 1.55;
-  }
-  @media (max-width: 63.99rem) {
-    .definition-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (max-width: 47.99rem) {
-    .definition-grid {
-      grid-template-columns: 1fr;
-    }
   }
   .select-wrap {
     position: relative;
-    display: block;
+    display: inline-flex;
+    align-items: center;
   }
   .select-wrap select {
     appearance: none;
     padding-right: 2.2rem;
-    width: 100%;
-    cursor: pointer;
   }
-  .select-wrap :global(.select-chevron) {
-    position: absolute;
-    right: 0.7rem;
-    top: 50%;
-    transform: translateY(-50%);
-    pointer-events: none;
-    color: var(--ink-muted);
-  }
-  .field select:focus-visible,
-  .field input:focus-visible {
-    outline: 2.5px solid var(--focus);
-    outline-offset: 1px;
-    border-color: var(--ink);
-  }
-  .go {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--ink-muted);
-    white-space: nowrap;
-  }
-  .page-btn {
-    padding: 0.55rem 1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    background: var(--surface);
-    font-weight: 600;
-    font-size: 0.9rem;
-    text-decoration: none;
-    color: var(--ink);
-  }
-  .page-btn:hover {
-    border-color: var(--brand);
-  }
-  .empty {
+
+  .t-row {
     display: flex;
-    gap: 1.25rem;
-    align-items: flex-start;
-    margin-top: 1.5rem;
-    padding: 1.5rem;
-    border: 1.5px dashed var(--line-strong);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
+    align-items: center;
+    gap: 1rem;
+    padding: 0.9rem 1.15rem;
+    text-decoration: none;
+    transition: background-color 140ms ease;
   }
-  @media (max-width: 47.99rem) {
-    .role-tabs {
-      grid-template-columns: 1fr;
-    }
-    .task-row {
-      grid-template-columns: 4rem minmax(0, 1fr);
-    }
-    .go {
-      display: none;
-    }
-    .field select,
-    .field input {
-      min-width: 0;
-      width: 100%;
-    }
-    .field {
-      flex: 1 1 10rem;
-    }
+  .t-row:hover {
+    background: var(--surface);
+    text-decoration: none;
+  }
+  .t-pos {
+    min-width: 3.4rem;
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--ink-subtle);
   }
 </style>

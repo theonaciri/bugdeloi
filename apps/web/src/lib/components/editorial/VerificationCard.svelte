@@ -252,9 +252,10 @@ const IconComponent = $derived(
     color: var(--ink);
   }
   .v-quote {
-    margin-top: 0.65rem;
-    padding-left: 0.9rem;
-    border-left: 2.5px solid var(--line-strong);
+    margin-top: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius);
+    background: var(--surface-2);
     font-family: var(--font-law);
     font-size: 1.02rem;
     line-height: 1.62;

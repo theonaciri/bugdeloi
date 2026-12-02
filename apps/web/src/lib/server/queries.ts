@@ -1558,6 +1558,7 @@ export interface ContributorSummary {
   submitted: number
   active: number
   total: number
+  latestFamily: string | null
   families: string[]
   roles: string[]
   lastAt: string | null
@@ -1577,9 +1578,9 @@ export async function contributorsSummary(limit = 40): Promise<ContributorSummar
           Number,
         ),
       total: count(),
-      families: sql<
+      orderedFamilies: sql<
         string[]
-      >`coalesce(array_agg(distinct ${deskTask.leaseFamily}) filter (where ${deskTask.leaseFamily} is not null), '{}')`,
+      >`coalesce(array_agg(${deskTask.leaseFamily} order by coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}) desc nulls last) filter (where ${deskTask.leaseFamily} is not null), '{}')`,
       roles: sql<string[]>`coalesce(array_agg(distinct ${deskTask.role}), '{}')`,
       lastAt: sql<Date | string | null>`max(coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}))`,
     })
@@ -1595,15 +1596,26 @@ export async function contributorsSummary(limit = 40): Promise<ContributorSummar
 
   return rows
     .filter((r): r is typeof r & { handle: string } => typeof r.handle === 'string' && r.handle.length > 0)
-    .map((r) => ({
-      handle: r.handle,
-      submitted: Number(r.submitted ?? 0),
-      active: Number(r.active ?? 0),
-      total: Number(r.total ?? 0),
-      families: Array.isArray(r.families) ? r.families : [],
-      roles: Array.isArray(r.roles) ? r.roles : [],
-      lastAt: ISO(r.lastAt),
-    }))
+    .map((r) => {
+      const seen = new Set<string>()
+      const families: string[] = []
+      for (const fam of Array.isArray(r.orderedFamilies) ? r.orderedFamilies : []) {
+        if (fam && !seen.has(fam)) {
+          seen.add(fam)
+          families.push(fam)
+        }
+      }
+      return {
+        handle: r.handle,
+        submitted: Number(r.submitted ?? 0),
+        active: Number(r.active ?? 0),
+        total: Number(r.total ?? 0),
+        latestFamily: families[0] ?? null,
+        families,
+        roles: Array.isArray(r.roles) ? r.roles : [],
+        lastAt: ISO(r.lastAt),
+      }
+    })
 }
 
 export interface ArticleContributor {

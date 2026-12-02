@@ -1,168 +1,46 @@
----
-name: BugDeLoi
-description: Observatoire citoyen de formalisation du droit calculable français — « Place Publique ».
-colors:
-  paper: "#fbf9f5"
-  surface: "#ffffff"
-  surface-2: "#f3f0ea"
-  surface-3: "#e8e3d9"
-  ink: "#14151c"
-  ink-muted: "#4b4e60"
-  ink-subtle: "#666a7d"
-  line: "#e6e1d7"
-  line-strong: "#cac2b4"
-  brand-emerald: "#0d7a56"
-  brand-emerald-strong: "#085c40"
-  brand-emerald-vivid: "#1dc489"
-  brand-emerald-soft: "#dcf6ea"
-  sky: "#0369a1"
-  sky-vivid: "#38bdf8"
-  sky-soft: "#e0f3fe"
-  amber: "#9a5504"
-  amber-vivid: "#f59e0b"
-  amber-soft: "#fef1cf"
-  coral: "#be123c"
-  coral-vivid: "#fb5371"
-  coral-soft: "#ffe3e9"
-  indigo: "#3730a3"
-  indigo-vivid: "#6366f1"
-  indigo-soft: "#e8e9ff"
-  gold: "#8a5a08"
-  gold-vivid: "#eab308"
-  gold-soft: "#fef6d4"
-  highlighter: "#fff08a"
-  code-bg: "#161823"
-  code-surface: "#1f2232"
-  code-ink: "#f3f5fb"
-  code-muted: "#b6bccf"
-  ok: "#0d7a56"
-  ko: "#be123c"
-  notice: "#fef1cf"
-  level-n0: "#dadde4"
-  level-n1: "#7da7e6"
-  level-n2: "#f4be37"
-  level-n3: "#2cb1d9"
-  level-n4: "#4f5bd5"
-  level-n5: "#0d7a56"
-  level-ref: "#d99b18"
-typography:
-  display:
-    fontFamily: "Bricolage Grotesque, Figtree, system-ui, sans-serif"
-    fontSize: "clamp(2rem, 3.4vw, 3.35rem)"
-    fontWeight: 800
-    lineHeight: 1.03
-    letterSpacing: "-0.03em"
-  headline:
-    fontFamily: "Bricolage Grotesque, Figtree, system-ui, sans-serif"
-    fontSize: "clamp(1.6rem, 2.6vw, 2.6rem)"
-    fontWeight: 700
-    lineHeight: 1.08
-    letterSpacing: "-0.025em"
-  title:
-    fontFamily: "Bricolage Grotesque, Figtree, system-ui, sans-serif"
-    fontSize: "1.2rem"
-    fontWeight: 700
-    lineHeight: 1.25
-  body:
-    fontFamily: "Figtree, system-ui, sans-serif"
-    fontSize: "1rem"
-    fontWeight: 400
-    lineHeight: 1.6
-  law:
-    fontFamily: "Source Serif 4 Variable, Source Serif 4, Georgia, serif"
-    fontSize: "1.08rem"
-    fontWeight: 400
-    lineHeight: 1.75
-  mono:
-    fontFamily: "JetBrains Mono Variable, JetBrains Mono, ui-monospace, monospace"
-    fontSize: "0.84rem"
-    lineHeight: 1.6
-  label:
-    fontFamily: "Figtree, system-ui, sans-serif"
-    fontSize: "0.78rem"
-    fontWeight: 700
-    letterSpacing: "0.05em"
-rounded:
-  sm: "0.5rem"
-  md: "0.75rem"
-  lg: "1rem"
-  xl: "1.35rem"
-  pill: "999px"
-spacing:
-  gutter-mobile: "1.25rem"
-  gutter: "2rem"
-  section: "4.5rem"
-components:
-  button-primary:
-    backgroundColor: "{colors.brand-emerald}"
-    textColor: "{colors.surface}"
-    rounded: "{rounded.pill}"
-    height: "2.65rem"
-    padding: "0 1.35rem"
-  button-primary-hover:
-    backgroundColor: "{colors.brand-emerald-strong}"
-  button-secondary:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.pill}"
-    height: "2.65rem"
-  verification-card:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
-    padding: "1.2rem 1.35rem"
-  task-card:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "0.7rem 0.8rem"
----
+# Système de design BugDeLoi — « Le Fil de la loi »
 
-# Design System: BugDeLoi (« Place Publique »)
+## Direction artistique
 
-Source de vérité des tokens : `apps/web/src/tokens.css` (thème clair unique, lumineux et coloré),
-exposé à Tailwind v4 dans `apps/web/src/app.css`. Catalogue vivant : `/design-system`.
+BugDeLoi est un **fil public** où chaque article du droit français est ouvert, traduit en code Catala et mis à l’épreuve, avec les citoyennes et citoyens qui y contribuent identifiés à visage découvert.
 
-## Direction artistique : « Place Publique »
+Trois objets signature portent toute l’interface :
 
-Inspiré par la lisibilité et l'énergie éditoriale de la vérification citoyenne moderne (`faqt.fr`),
-BugDeLoi rend la formalisation du droit calculable immédiatement compréhensible pour le grand public
-tout en gardant la profondeur technique (Catala, empreintes SHA-256, certificats, MCP) accessible
-en un clic dans des tiroirs dépliables.
+1. **La jauge à 5 crans (`ProofGauge`)** : N0 à N5 en rampe émeraude unique (la forme porte le niveau avant la couleur, accessible nativement au daltonisme), entourée d’un anneau or pour le marqueur externe ★ Référence.
+2. **Le Fil (`.band-ink`)** : le seul passage sombre du site (`#111218`), en colonne unique de `46rem`, rail vertical horodaté, cartes blanches épurées (`FactCard`) à énoncé en Figtree 500, portrait perché avec pointe de bulle, un seul tag de code et bande de verdict rentrée de 12 px.
+3. **Le mur des cases** : chaque article en vigueur est une case. Les cases neutres attendent un contributeur ; les cases émeraude sont engagées.
 
-Principes clés :
+## Couleurs (chaque couleur a un seul rôle)
 
-- **Clair, lumineux et coloré** : papier chaud plein jour (`#fbf9f5`), cartes blanches nettes (`#ffffff`),
-  halos pastel atmosphériques (`--decor-hero`, `--decor-community`) et tiroirs de statut vivement colorés.
-- **Cartes de vérification empilées (`VerificationCard`)** : feuille blanche arrondie avec l'énoncé en
-  français courant, nichée au-dessus d'un tiroir coloré (émeraude, ciel, ambre, corail, indigo, or) qui se
-  déplie au clic avec onglets (`En clair` / `Code & Preuves` / `Parcours`) et actions de partage.
-- **Photos publiques créditées (`PhotoFrame`)** : photographies Wikimedia Commons (Palais Bourbon, Bercy,
-  Palais-Royal, immeubles parisiens, bibliothèque de l'Assemblée nationale, hémicycle) hébergées localement
-  sous `apps/web/static/images/photos/` pour respecter la CSP stricte (`img-src 'self' data:`) avec crédit
-  auteur + licence affiché sur chaque image.
-- **Auteurs identifiés (`AuthorChip`)** : chaque contribution citoyenne affiche le pseudo GitHub cliquable
-  vers `/a/<handle>`, son avatar coloré déterministe et la famille de modèle IA déclarée (Anthropic, OpenAI,
-  Google, Mistral, DeepSeek…), ou la source institutionnelle (LEGI, Inria, OpenFisca, DGFiP, Catala 1.3.2).
-- **Illustrations éditoriales (`StageIllustration`)** : pictogrammes SVG colorés sur mesure pour les 6
-  étapes de preuve et le parcours citoyen de don de tokens restants.
-- **Détails avancés à la demande (`Disclosure`)** : les commandes `curl`, empreintes SHA-256, certificats
-  JSON et blocs Catala restent disponibles en un clic sans surcharger la lecture grand public.
-- **Zéro imitation de l'État** : aucun DSFR, aucune Marianne, aucun bleu-blanc-rouge ; bandeau citoyen
-  permanent et respect strict du vocabulaire contraint (`AGENTS.md` §1.11, §4, §6).
+- **Papier** `#f7f4ee` (`--bg`), **surfaces secondaires** `#ede8df` (`--surface-2`), **encre** `#111218` (`--ink`). Le blanc `#ffffff` est réservé aux cartes du Fil et aux surfaces principales.
+- **Marque citoyenne** : émeraude `#0d7a56` (`--brand`), réservé au CTA « Participer » et aux liens.
+- **Rampe de preuve unique** : N0 `#e4e0d8`, N1 `#c3e3d2`, N2 `#86c9a8`, N3 `#3d9e76`, N4 `#17744f`, N5 `#0b3f2c`, anneau ★ Référence `#d99b18`.
+- **Verdicts du Fil** : conforme/reproduit `#16a06f → #0b6b49` (texte blanc), candidat à qualifier `#f4b23a → #e08f12` (texte encre `#111218` pour contraste ≥ 4,5:1), écart qualifié `#d63a5e → #b3123f` (texte blanc), en cours `#0284c7 → #0369a1` (texte blanc).
+- **Identité par code** (duotone photo + tag unique) : CGI or `#e0a21a`, CSS ciel `#2b8fd6`, CCH corail `#e2566f`.
+- **Sélection & surligneur** : ambre clair `#ffe7a8`.
 
-## Typographie
+## Typographie (rampe stricte de 6 tailles, plancher 0,8125rem)
 
-Quatre voix auto-hébergées (`font-src 'self'`, `apps/web/static/fonts/`) :
+| Rôle | Police | Taille | Graisse / interligne |
+|---|---|---|---|
+| `display-xl` | Bricolage Grotesque | `clamp(2.5rem, 5.6vw, 4.75rem)` | 800 / 0,98 |
+| `display` | Bricolage Grotesque | `clamp(1.85rem, 3.4vw, 2.85rem)` | 750 / 1,04 |
+| `title` | Bricolage Grotesque | `1.375rem` | 700 / 1,15 |
+| `claim` | Figtree | `clamp(1.125rem, 1.8vw, 1.25rem)` | 500 / 1,42 |
+| `body` | Figtree | `1.0625rem` | 400 / 1,6 |
+| `small` | Figtree | `0.875rem` | 500 / 1,4 |
 
-- **Bricolage Grotesque** (variable 500–800) : titres et voix éditoriale.
-- **Figtree** (variable 400–700) : corps de texte, cartes et contrôles d'interface.
-- **Source Serif 4** : uniquement le texte officiel de la loi cité (`.legal-text` / `font-law`).
-- **JetBrains Mono** : uniquement le code Catala, les identifiants `LEGIARTI`, empreintes et commandes.
+- **Source Serif 4** : uniquement le texte officiel de la loi cité.
+- **JetBrains Mono** : uniquement le code Catala, les identifiants LEGIARTI et les commandes.
 
-## Accessibilité et sécurité
+## Photographie et visages
 
-- RGAA / WCAG 2.2 AA : contrastes vérifiés, navigation clavier, couleurs de niveau toujours doublées d'un
-  code texte (`N0`..`N5`, `★`) ou d'un motif.
-- CSP stricte par empreintes (`vite.config.ts`) : **aucun attribut HTML `style=`** dans les templates.
-- Zéro traceur tiers, zéro cookie, zéro clé API stockée.
+- Les photographies publiques Wikimedia Commons (auto-hébergées dans `apps/web/static/images/photos/`) sont traitées en duotone dans la couleur du code (`DuotonePhoto`), avec crédit en `figcaption` sous l’image.
+- Les visages des contributeurs sont servis depuis `'self'` via `/a/[handle]/avatar` (cache serveur GitHub + repli monogramme SVG déterministe).
+
+## Règles strictes (Craft Floor & CSP)
+
+- Zéro attribut `style="..."` inline (CSP stricte `apps/web/vite.config.ts`).
+- Zéro surtitre en pilule ou en capitales (`.kicker` supprimé).
+- Zéro halo pastel décoratif, zéro barre latérale colorée sur les citations, zéro grille répétitive de cartes identiques.
+- Un seul moment d’animation écrite (`HeroTriptych` : balayage surligneur sur la constante légale), respect strict de `prefers-reduced-motion`.

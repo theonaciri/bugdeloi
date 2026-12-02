@@ -83,10 +83,18 @@ function moreHref(lane: BoardLane, column: Column): string | null {
                 {/each}
               </div>
             {:else if n === 0 && maxCards > 0}
-              <p class="ghost">{col === 'doing' ? 'Personne pour l’instant' : col === 'review' ? 'Rien en attente' : 'Aucune pour l’instant'}</p>
+              <p class="ghost">
+                {#if col === 'doing'}
+                  Personne pour l’instant · <a href="/join" class="font-semibold text-brand-strong">Prendre une tâche</a>
+                {:else if col === 'review'}
+                  Rien en attente
+                {:else}
+                  Aucune pour l’instant
+                {/if}
+              </p>
             {/if}
             {#if more && n > cards.length && maxCards > 0}
-              <a class="more" href={more}>{col === 'todo' ? `Voir les ${formatInt(n)} tâches` : 'Voir les articles'} →</a>
+              <a class="more" href={more}>{col === 'todo' ? `Voir les ${formatInt(n)} tâches` : 'Voir les articles'}</a>
             {/if}
             {#if col === 'todo' && lane.waiting > 0 && lane.stage !== 'analyse'}
               <p class="waiting">+ {formatInt(lane.waiting)} articles analysés hors périmètre ou à préciser</p>

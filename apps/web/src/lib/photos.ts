@@ -4,6 +4,8 @@
  * et garantir zéro traceur tiers. Chaque photo conserve son crédit, son auteur et sa licence.
  */
 
+export type CodeTone = 'CGI' | 'CSS' | 'CCH' | 'INK'
+
 export interface PublicPhoto {
   id: string
   src: string
@@ -13,6 +15,7 @@ export interface PublicPhoto {
   credit: string
   license: string
   sourceUrl: string
+  code: CodeTone
 }
 
 export const PUBLIC_PHOTOS = {
@@ -26,6 +29,7 @@ export const PUBLIC_PHOTOS = {
     license: 'CC BY-SA 4.0',
     sourceUrl:
       'https://commons.wikimedia.org/wiki/File:Palacio_Borb%C3%B3n,_Par%C3%ADs,_Francia,_2026-04-04,_DD_82-84_HDR.jpg',
+    code: 'INK',
   },
   hemicycle: {
     id: 'hemicycle',
@@ -36,6 +40,7 @@ export const PUBLIC_PHOTOS = {
     credit: 'Sunala',
     license: 'CC BY-SA 3.0',
     sourceUrl: 'https://commons.wikimedia.org/wiki/File:Assembl%C3%A9e_Nationale_-_H%C3%A9micycle.JPG',
+    code: 'INK',
   },
   bercyFinances: {
     id: 'bercyFinances',
@@ -47,6 +52,7 @@ export const PUBLIC_PHOTOS = {
     license: 'CC0 · Domaine public',
     sourceUrl:
       'https://commons.wikimedia.org/wiki/File:Bercy_-_Minist%C3%A8re_de_l%27Economie_et_des_Finances_4.JPG',
+    code: 'CGI',
   },
   palaisRoyal: {
     id: 'palaisRoyal',
@@ -58,6 +64,7 @@ export const PUBLIC_PHOTOS = {
     license: 'CC BY 2.0',
     sourceUrl:
       'https://commons.wikimedia.org/wiki/File:Colonnes_de_Buren_@_Palais_Royal_@_Paris_(26499809322).jpg',
+    code: 'CSS',
   },
   parisLogements: {
     id: 'parisLogements',
@@ -68,6 +75,7 @@ export const PUBLIC_PHOTOS = {
     credit: 'Beyond My Ken',
     license: 'CC BY-SA 4.0',
     sourceUrl: 'https://commons.wikimedia.org/wiki/File:2018_5-7_Place_Saint-Michel.jpg',
+    code: 'CCH',
   },
   bibliothequeLois: {
     id: 'bibliothequeLois',
@@ -79,6 +87,7 @@ export const PUBLIC_PHOTOS = {
     license: 'CC BY-SA 2.0',
     sourceUrl:
       'https://commons.wikimedia.org/wiki/File:La_biblioth%C3%A8que_de_Assembl%C3%A9e_nationale_002.jpg',
+    code: 'INK',
   },
 } as const satisfies Record<string, PublicPhoto>
 

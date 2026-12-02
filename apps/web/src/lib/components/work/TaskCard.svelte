@@ -1,63 +1,74 @@
 <script lang="ts">
-import { AuthorChip } from '#lib/components/editorial/index.ts'
 import { relativeTime } from '#lib/format.ts'
 import type { BoardCard, Column } from '#lib/work.ts'
 
-/** Une tâche sur le tableau : l'article, l'auteur (avatar + famille IA) et depuis quand. */
+/** Carte condensée en une ligne pour le tableau /live : avatar 20 px, article, horodatage relatif. */
 let { card, column, tone = 'paper' }: { card: BoardCard; column: Column; tone?: 'paper' | 'night' } = $props()
 
-const verb: Record<Column, string> = {
-  todo: '',
-  doing: 'réservée',
-  review: 'déposée',
-  done: 'intégrée',
-}
+const cleanHandle = $derived(card.handle ? card.handle.replace(/^@/, '').trim() : null)
 </script>
 
 <a href={`/taches/${card.taskId}`} class="task-card" class:task-card-night={tone === 'night'}>
-  <span class="block font-display text-[0.94rem] font-bold leading-snug [overflow-wrap:anywhere]">
-    {card.label}
-  </span>
-
-  {#if card.handle}
-    <span class="mt-2 block">
-      <AuthorChip handle={card.handle} family={card.family} size="sm" linked={false} />
-    </span>
+  {#if cleanHandle}
+    <img
+      src={`/a/${encodeURIComponent(cleanHandle)}/avatar`}
+      alt={`@${cleanHandle}`}
+      title={`@${cleanHandle}${card.family ? ` · ${card.family}` : ''}`}
+      width="20"
+      height="20"
+      class="tc-avatar"
+      loading="eager"
+      decoding="sync"
+    />
   {/if}
-
+  <span class="tc-label">{card.label}</span>
   {#if card.since && column !== 'todo'}
-    <span class="meta mt-1.5 block text-[0.73rem] leading-snug">
-      {verb[column]} {relativeTime(card.since)}
-    </span>
+    <span class="tc-time tabular">{relativeTime(card.since)}</span>
   {/if}
 </a>
 
 <style>
   .task-card {
-    display: block;
-    padding: 0.7rem 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.7rem;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border-radius: var(--radius-sm);
     color: var(--ink);
     text-decoration: none;
-    box-shadow: var(--shadow-xs);
     transition:
-      border-color 150ms ease,
-      transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
-      box-shadow 160ms ease;
+      border-color 140ms ease,
+      background-color 140ms ease;
     min-width: 0;
-  }
-  .meta {
-    color: var(--ink-muted);
-  }
-  .task-card-night .meta {
-    color: var(--obs-muted);
   }
   .task-card:hover {
     border-color: var(--brand);
-    transform: translateY(-1px);
-    box-shadow: var(--shadow);
+    background: var(--bg);
+    text-decoration: none;
+  }
+  .tc-avatar {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: var(--radius-pill);
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+  .tc-label {
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    font-weight: 700;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tc-time {
+    font-size: 0.8125rem;
+    color: var(--ink-subtle);
+    flex-shrink: 0;
   }
   .task-card-night {
     background: var(--obs-surface);
@@ -66,5 +77,8 @@ const verb: Record<Column, string> = {
   }
   .task-card-night:hover {
     border-color: var(--obs-emerald);
+  }
+  .task-card-night .tc-time {
+    color: var(--obs-muted);
   }
 </style>

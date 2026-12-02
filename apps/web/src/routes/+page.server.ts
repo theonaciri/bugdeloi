@@ -7,7 +7,7 @@ import { asLevel } from '#lib/levels.ts'
 import { readVerifications } from '#lib/server/c03-verifications.ts'
 import { db } from '#lib/server/db.ts'
 import { CACHE } from '#lib/server/http.ts'
-import { contributorsSummary, snapshot } from '#lib/server/queries.ts'
+import { articleContributors, contributorsSummary, snapshot } from '#lib/server/queries.ts'
 import summary from '../../../../replications/c0.3/summary.json'
 import c06Summary from '../../../../replications/c0.6/summary.json'
 import type { PageServerLoad } from './$types'
@@ -68,7 +68,13 @@ const c03Spotlights = [
 
 const c06Highlight = {
   millesime: c06Summary.millesime,
+  sweepRangeEuros: c06Summary.sweepRangeEuros,
+  stepEuros: c06Summary.stepEuros,
+  householdCount: c06Summary.households.length,
+  totalCliffs: c06Summary.totalCliffs,
   totalCliffs1657: c06Summary.totalCliffs1657,
+  totalKinks: c06Summary.totalKinks,
+  note: c06Summary.note,
   sampleHousehold: c06Summary.households[0]?.label ?? 'Célibataire sans enfant (1 part)',
   cliff: c06Summary.households[0]?.cliff1657 ?? {
     revenuAvantEuros: 17592,
@@ -104,14 +110,34 @@ function parseSpecimen(raw: string | undefined) {
     type: m[3] ?? '',
   }))
   const scope = main.slice(main.indexOf("champ d'application", main.indexOf('\n\n'))).trim()
+  const testCode = `#[test]${test}`.trim()
+  const constantLine =
+    scope
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => /20\s*%/.test(l)) ??
+    scope
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => /égal à/.test(l)) ??
+    ''
+  const testAssertion =
+    testCode
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => /^assertion\s/.test(l)) ?? ''
+  const highlightToken = /(\d+\s*%)/.exec(lawText)?.[1] ?? null
   return {
     num: head[1]?.trim() ?? '',
     legiarti: head[2] ?? '',
     lawText,
+    highlightToken,
     interfaceName: /Interface `([^`]+)`/.exec(raw)?.[1] ?? null,
     fields,
     scope,
-    test: `#[test]${test}`.trim(),
+    constantLine,
+    test: testCode,
+    testAssertion,
     path: SPECIMEN_PATH,
     legifranceUrl: legifranceArticleUrl(head[2] ?? ''),
   }
@@ -131,18 +157,27 @@ async function specimenLevel(legiarti: string) {
 export const load: PageServerLoad = async ({ setHeaders, url }) => {
   const c03 = { scores: summary.scores, cases: c03EuroCases, spotlights: c03Spotlights }
   try {
-    const [snap, level, contributors] = await Promise.all([
+    const [snap, level, contributors, specimenAuthors] = await Promise.all([
       snapshot(),
       specimen ? specimenLevel(specimen.legiarti) : Promise.resolve(null),
-      contributorsSummary(8),
+      contributorsSummary(12),
+      specimen ? articleContributors(specimen.legiarti) : Promise.resolve([]),
     ])
+    const primaryAuthor = specimenAuthors[0] ?? null
     setHeaders({ 'cache-control': CACHE.live })
     return {
       snapshot: snap,
       c03,
       c06: c06Highlight,
       contributors,
-      specimen: specimen ? { ...specimen, level } : null,
+      specimen: specimen
+        ? {
+            ...specimen,
+            level,
+            authorHandle: primaryAuthor?.handle ?? null,
+            authorFamily: primaryAuthor?.family ?? null,
+          }
+        : null,
       origin: url.origin,
       dbError: false,
     }
@@ -154,7 +189,7 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
       c03,
       c06: c06Highlight,
       contributors: [],
-      specimen: specimen ? { ...specimen, level: null } : null,
+      specimen: specimen ? { ...specimen, level: null, authorHandle: null, authorFamily: null } : null,
       origin: url.origin,
       dbError: true,
     }

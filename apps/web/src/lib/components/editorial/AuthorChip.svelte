@@ -9,9 +9,9 @@ import {
 } from '#lib/authors.ts'
 
 /**
- * Identifie clairement l'auteur d'une contribution : citoyen (@pseudo GitHub cliquable vers /a/<pseudo>),
- * famille de modèle IA utilisée (Anthropic, OpenAI, Google, Mistral…), ou source institutionnelle
- * (LEGI, Inria, OpenFisca, DGFiP, Catala).
+ * Identifie clairement l'auteur d'une contribution : vrai visage GitHub servi depuis 'self'
+ * (/a/<handle>/avatar avec repli monogramme SVG) ou monogramme institutionnel (LEGI, Inria,
+ * OpenFisca, DGFiP, Catala). La famille de modèle est un libellé texte neutre, sans pilule.
  */
 let {
   handle = null,
@@ -20,6 +20,7 @@ let {
   roleLabel = null,
   size = 'md',
   linked = true,
+  inverted = false,
 }: {
   handle?: string | null
   family?: string | null
@@ -27,6 +28,7 @@ let {
   roleLabel?: string | null
   size?: 'sm' | 'md' | 'lg'
   linked?: boolean
+  inverted?: boolean
 } = $props()
 
 const actor: InstitutionalActor | null = $derived(
@@ -34,6 +36,7 @@ const actor: InstitutionalActor | null = $derived(
 )
 const fam = $derived(familyMeta(family))
 const cleanHandle = $derived(handle ? handle.replace(/^@/, '').trim() : null)
+const avatarUrl = $derived(cleanHandle && !actor ? `/a/${encodeURIComponent(cleanHandle)}/avatar` : null)
 const tone: AvatarTone | 'neutral' = $derived(
   actor ? actor.tone : cleanHandle ? handleTone(cleanHandle) : fam ? fam.tone : 'neutral',
 )
@@ -42,78 +45,79 @@ const displayName = $derived(actor ? actor.name : cleanHandle ? `@${cleanHandle}
 const subtitle = $derived(roleLabel ?? actor?.role ?? null)
 </script>
 
-<span class="author-chip" data-size={size}>
-  <span class="avatar" data-tone={tone} aria-hidden="true">
-    {initials}
-  </span>
+<span class="author-chip" data-size={size} data-inverted={inverted ? 'true' : undefined}>
+  {#if avatarUrl}
+    <img
+      src={avatarUrl}
+      alt=""
+      width="44"
+      height="44"
+      class="avatar-img"
+      loading="eager"
+      decoding="sync"
+    />
+  {:else}
+    <span class="avatar" data-tone={tone} aria-hidden="true">
+      {initials}
+    </span>
+  {/if}
 
   <span class="author-info">
-    {#if cleanHandle && linked && !actor}
-      <a href={`/a/${encodeURIComponent(cleanHandle)}`} class="author-name author-link">{displayName}</a>
-    {:else}
-      <span class="author-name">{displayName}</span>
-    {/if}
+    <span class="author-top">
+      {#if cleanHandle && linked && !actor}
+        <a href={`/a/${encodeURIComponent(cleanHandle)}`} class="author-name author-link">{displayName}</a>
+      {:else}
+        <span class="author-name">{displayName}</span>
+      {/if}
+      {#if fam}
+        <span class="author-sep" aria-hidden="true">·</span>
+        <span class="author-fam" title={`Famille de modèle déclarée : ${fam.label}`}>{fam.short}</span>
+      {/if}
+    </span>
 
     {#if subtitle}
       <span class="author-role">{subtitle}</span>
     {/if}
   </span>
-
-  {#if fam}
-    <span class="fam-pill" data-tone={fam.tone} title={`Famille de modèle déclarée : ${fam.label}`}>
-      <svg class="fam-glyph" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-        {#if fam.glyph === 'spark'}
-          <path d="M8 1.5L9.8 6.2L14.5 8L9.8 9.8L8 14.5L6.2 9.8L1.5 8L6.2 6.2Z" fill="currentColor" />
-        {:else if fam.glyph === 'orbit'}
-          <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8" />
-          <circle cx="8" cy="8" r="2.1" fill="currentColor" />
-        {:else if fam.glyph === 'prism'}
-          <path d="M8 1.8L14 13H2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-        {:else if fam.glyph === 'wind'}
-          <path d="M2 5.5h8.5M2 8.5h12M4.5 11.5h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-        {:else if fam.glyph === 'human'}
-          <circle cx="8" cy="5.2" r="2.7" fill="currentColor" />
-          <path d="M3 13.5c.8-2.6 2.7-4 5-4s4.2 1.4 5 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-        {:else}
-          <rect x="3" y="3" width="10" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8" />
-        {/if}
-      </svg>
-      <span>{fam.short}</span>
-    </span>
-  {/if}
 </span>
 
 <style>
   .author-chip {
     display: inline-flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.55rem;
     min-width: 0;
   }
-  .avatar {
+  .avatar,
+  .avatar-img {
     display: inline-grid;
     place-items: center;
-    width: 1.9rem;
-    height: 1.9rem;
+    width: 2rem;
+    height: 2rem;
     border-radius: var(--radius-pill);
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 0.72rem;
-    letter-spacing: -0.02em;
     flex: none;
     border: 2px solid var(--surface);
-    box-shadow: 0 2px 6px -2px rgb(20 21 28 / 0.22);
+    box-shadow: var(--shadow-xs);
+    object-fit: cover;
+    background: var(--surface-2);
   }
-  .author-chip[data-size='sm'] .avatar {
-    width: 1.55rem;
-    height: 1.55rem;
-    font-size: 0.65rem;
+  .avatar {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 0.8125rem;
+    letter-spacing: -0.02em;
   }
-  .author-chip[data-size='lg'] .avatar {
-    width: 2.6rem;
-    height: 2.6rem;
-    font-size: 0.92rem;
+  .author-chip[data-size='sm'] .avatar,
+  .author-chip[data-size='sm'] .avatar-img {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.72rem;
+  }
+  .author-chip[data-size='lg'] .avatar,
+  .author-chip[data-size='lg'] .avatar-img {
+    width: 2.75rem;
+    height: 2.75rem;
+    font-size: 0.95rem;
   }
   .avatar[data-tone='emerald'] {
     background: var(--brand);
@@ -132,87 +136,66 @@ const subtitle = $derived(roleLabel ?? actor?.role ?? null)
     color: #ffffff;
   }
   .avatar[data-tone='indigo'] {
-    background: var(--indigo);
+    background: var(--ink);
     color: #ffffff;
   }
   .avatar[data-tone='gold'] {
-    background: var(--gold);
-    color: #ffffff;
+    background: var(--level-ref);
+    color: var(--ink);
   }
   .avatar[data-tone='neutral'] {
     background: var(--ink);
     color: var(--surface);
   }
+
   .author-info {
     display: inline-flex;
     flex-direction: column;
     min-width: 0;
-    line-height: 1.15;
+    line-height: 1.2;
+  }
+  .author-top {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem;
   }
   .author-name {
     font-weight: 700;
-    font-size: 0.88rem;
-    color: var(--ink);
-    overflow-wrap: anywhere;
-  }
-  .author-chip[data-size='sm'] .author-name {
-    font-size: 0.82rem;
-  }
-  .author-chip[data-size='lg'] .author-name {
-    font-size: 1.02rem;
-  }
-  .author-link {
+    font-size: 0.875rem;
     color: var(--ink);
     text-decoration: none;
   }
   .author-link:hover {
-    color: var(--brand);
+    color: var(--brand-strong);
     text-decoration: underline;
   }
-  .author-role {
-    font-size: 0.74rem;
-    color: var(--ink-muted);
-    margin-top: 0.1rem;
+  .author-sep {
+    color: var(--line-strong);
+    font-size: 0.8125rem;
   }
-  .fam-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.28rem;
-    padding: 0.18rem 0.55rem;
-    border-radius: var(--radius-pill);
-    font-size: 0.72rem;
+  .author-fam {
+    font-size: 0.8125rem;
     font-weight: 600;
-    line-height: 1.2;
-  }
-  .fam-pill[data-tone='emerald'] {
-    background: var(--brand-soft);
-    color: var(--brand-strong);
-  }
-  .fam-pill[data-tone='sky'] {
-    background: var(--sky-soft);
-    color: var(--sky);
-  }
-  .fam-pill[data-tone='amber'] {
-    background: var(--amber-soft);
-    color: var(--amber);
-  }
-  .fam-pill[data-tone='coral'] {
-    background: var(--coral-soft);
-    color: var(--coral);
-  }
-  .fam-pill[data-tone='indigo'] {
-    background: var(--indigo-soft);
-    color: var(--indigo);
-  }
-  .fam-pill[data-tone='gold'] {
-    background: var(--gold-soft);
-    color: var(--gold);
-  }
-  .fam-pill[data-tone='neutral'] {
-    background: var(--surface-2);
     color: var(--ink-muted);
   }
-  .fam-glyph {
-    flex: none;
+  .author-role {
+    font-size: 0.8125rem;
+    color: var(--ink-subtle);
+  }
+
+  .author-chip[data-inverted='true'] .author-name {
+    color: var(--band-ink-fg);
+  }
+  .author-chip[data-inverted='true'] .author-link:hover {
+    color: var(--obs-emerald);
+  }
+  .author-chip[data-inverted='true'] .author-fam,
+  .author-chip[data-inverted='true'] .author-role {
+    color: var(--band-ink-muted);
+  }
+  .author-chip[data-inverted='true'] .avatar,
+  .author-chip[data-inverted='true'] .avatar-img {
+    border-color: var(--band-ink-bg);
   }
 </style>
