@@ -113,8 +113,23 @@ function normalizeOracleValue(
   return { ok: false, reason: 'type YAML non pris en charge' }
 }
 
+function isValidIsoCalendarDate(s: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s)
+  if (!m?.[1] || !m[2] || !m[3]) return false
+  const year = Number(m[1])
+  const month = Number(m[2])
+  const day = Number(m[3])
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false
+  const dt = new Date(Date.UTC(year, month - 1, day))
+  dt.setUTCFullYear(year)
+  return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day
+}
+
 function asDateString(v: unknown): string | null {
-  if (typeof v === 'string' && ISO_DATE_RE.test(v.trim())) return v.trim()
+  if (typeof v === 'string') {
+    const trimmed = v.trim()
+    if (ISO_DATE_RE.test(trimmed) && isValidIsoCalendarDate(trimmed)) return trimmed
+  }
   if (v instanceof Date && !Number.isNaN(v.getTime())) return v.toISOString().slice(0, 10)
   return null
 }
@@ -331,11 +346,17 @@ export interface FormatContext {
   enums?: Map<string, Map<string, string | null>>
 }
 
+export interface ModuleUse {
+  module: string
+  alias: string | null
+}
+
 export interface ModuleTypes {
   moduleName: string | null
   structs: Map<string, Map<string, string>>
   enums: Map<string, Map<string, string | null>>
   usedModules: string[]
+  moduleUses: ModuleUse[]
 }
 
 export interface ScopeSchema extends FormatContext {
@@ -347,6 +368,8 @@ export interface ScopeSchema extends FormatContext {
   conditionInputs?: Set<string>
   /** Modules importés par le fichier source (`> Usage de ...`). */
   usedModules?: string[]
+  /** Directives `> Usage de <Module> [en tant que <Alias>]` du fichier source. */
+  moduleUses?: ModuleUse[]
 }
 
 /** Retire les parenthèses englobantes équilibrées autour d'un type Catala (`(Revenu)` -> `Revenu`). */
@@ -369,13 +392,65 @@ function unwrapType(typeName: string): string {
   return t
 }
 
+/** Remplace une seule fois les alias de module qualifiés (`Alias.Type` -> `Module.Type`) dans une expression de type. */
+function rewriteModuleAliases(typeExpr: string, aliasMap: Map<string, string>): string {
+  const t = unwrapType(typeExpr)
+  const opt = /^optionnel\s+de\s+(.+)$/.exec(t)
+  if (opt?.[1]) return `optionnel de ${rewriteModuleAliases(opt[1], aliasMap)}`
+  const list = /^liste\s+de\s+(.+)$/.exec(t)
+  if (list?.[1]) return `liste de ${rewriteModuleAliases(list[1], aliasMap)}`
+  const dot = t.indexOf('.')
+  if (dot > 0) {
+    const prefix = t.slice(0, dot)
+    const realMod = aliasMap.get(prefix)
+    if (realMod) return `${realMod}${t.slice(dot)}`
+  }
+  return t
+}
+
+function buildAliasMap(moduleUses: ModuleUse[]): Map<string, string> {
+  const map = new Map<string, string>()
+  for (const use of moduleUses) {
+    if (use.alias) map.set(use.alias, use.module)
+  }
+  return map
+}
+
+function unaliasedModuleSet(
+  moduleUses: ModuleUse[] | undefined,
+  usedModules: string[] | undefined,
+): Set<string> {
+  const set = new Set<string>()
+  const declared = new Set<string>()
+  for (const use of moduleUses ?? []) {
+    declared.add(use.module)
+    if (use.alias === null) set.add(use.module)
+  }
+  for (const mod of usedModules ?? []) {
+    if (!declared.has(mod)) set.add(mod)
+  }
+  return set
+}
+
 /** Extrait les déclarations de structures et d'énumérations d'un module Catala. */
 export function extractModuleTypes(catalaSource: string): ModuleTypes {
   const modMatch = /^>\s*Module\s+([A-Za-z0-9_]+)\s*$/m.exec(catalaSource)
   const moduleName = modMatch?.[1] ?? null
-  const usedModules = [
-    ...new Set([...catalaSource.matchAll(/^>\s*Usage\s+de\s+([A-Za-z0-9_]+)\s*$/gm)].map((m) => m[1] ?? '')),
-  ].filter(Boolean)
+  const seenUses = new Set<string>()
+  const moduleUses: ModuleUse[] = []
+  for (const m of catalaSource.matchAll(
+    /^>\s*Usage\s+de\s+([A-Za-z0-9_]+)(?:\s+en\s+tant\s+que\s+([A-Za-z0-9_]+))?\s*$/gm,
+  )) {
+    const mod = m[1]
+    if (!mod) continue
+    const alias = m[2] ?? null
+    const key = `${mod}:${alias ?? ''}`
+    if (seenUses.has(key)) continue
+    seenUses.add(key)
+    moduleUses.push({ module: mod, alias })
+  }
+  const usedModules = [...new Set(moduleUses.map((u) => u.module))]
+  const aliasMap = buildAliasMap(moduleUses)
 
   const fenced = [...catalaSource.matchAll(/```(?:catala-metadata|catala)\n([\s\S]*?)```/g)].map(
     (m) => m[1] ?? '',
@@ -409,42 +484,91 @@ export function extractModuleTypes(catalaSource: string): ModuleTypes {
         continue
       }
       if (mode === 'struct' && currentType) {
-        const dataMatch = /^\s+donnée\s+([^\s]+)\s+contenu\s+(.+?)\s*$/.exec(line)
+        const dataMatch = /^donnée\s+([^\s]+)\s+contenu\s+(.+?)\s*$/.exec(trimmed)
         if (dataMatch?.[1] && dataMatch[2]) {
-          structs.get(currentType)?.set(dataMatch[1], dataMatch[2].trim())
+          structs.get(currentType)?.set(dataMatch[1], rewriteModuleAliases(dataMatch[2], aliasMap))
           continue
         }
-        const condMatch = /^\s+condition\s+([^\s]+)\s*$/.exec(line)
+        const condMatch = /^condition\s+([^\s]+)\s*$/.exec(trimmed)
         if (condMatch?.[1]) structs.get(currentType)?.set(condMatch[1], 'booléen')
       } else if (mode === 'enum' && currentType) {
-        const m = /^\s+--\s+([^\s:]+)(?:\s+contenu\s+(.+?))?\s*$/.exec(line)
-        if (m?.[1]) enums.get(currentType)?.set(m[1], m[2]?.trim() ?? null)
+        const m = /^--\s+([^\s:]+)(?:\s+contenu\s+(.+?))?\s*$/.exec(trimmed)
+        if (m?.[1]) {
+          enums.get(currentType)?.set(m[1], m[2] ? rewriteModuleAliases(m[2], aliasMap) : null)
+        }
       }
     }
   }
-  return { moduleName, structs, enums, usedModules }
+  return { moduleName, structs, enums, usedModules, moduleUses }
 }
 
-function qualifyTypeExpr(typeExpr: string, mod: string, localNames: Set<string>): string {
+function qualifyTypeExpr(
+  typeExpr: string,
+  ownModule: string | null,
+  localNames: Set<string>,
+  unaliasedUses: Set<string>,
+  modules: Map<string, ModuleTypes>,
+): string {
   const t = unwrapType(typeExpr)
   const opt = /^optionnel\s+de\s+(.+)$/.exec(t)
-  if (opt?.[1]) return `optionnel de ${qualifyTypeExpr(opt[1], mod, localNames)}`
+  if (opt?.[1])
+    return `optionnel de ${qualifyTypeExpr(opt[1], ownModule, localNames, unaliasedUses, modules)}`
   const list = /^liste\s+de\s+(.+)$/.exec(t)
-  if (list?.[1]) return `liste de ${qualifyTypeExpr(list[1], mod, localNames)}`
-  if (!t.includes('.') && localNames.has(t)) return `${mod}.${t}`
+  if (list?.[1]) return `liste de ${qualifyTypeExpr(list[1], ownModule, localNames, unaliasedUses, modules)}`
+  if (!t.includes('.')) {
+    if (localNames.has(t)) return ownModule ? `${ownModule}.${t}` : t
+    if (unaliasedUses.has(t)) {
+      const target = modules.get(t)
+      if (target && (target.structs.has(t) || target.enums.has(t))) return `${t}.${t}`
+    }
+  }
   return t
 }
 
 /**
  * Complète un `ScopeSchema` avec les structures et énumérations qualifiées (`Module.Type`)
- * déclarées dans les modules importés (`> Usage de ...`), en conservant leur identité par module.
+ * déclarées dans les modules importés (`> Usage de ...`), en conservant leur identité par module
+ * et en résolvant les formes courtes des modules sans alias (visibilité Catala 1.3.2).
  */
 export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, ModuleTypes>): ScopeSchema {
-  if (!schema.usedModules?.length) return schema
-  const structs = new Map(schema.structs ?? [])
-  const enums = new Map(schema.enums ?? [])
+  const initialModules = [
+    ...new Set([...(schema.usedModules ?? []), ...(schema.moduleUses ?? []).map((u) => u.module)]),
+  ]
+  if (initialModules.length === 0) return schema
+
+  const schemaLocalNames = new Set([...(schema.structs?.keys() ?? []), ...(schema.enums?.keys() ?? [])])
+  const schemaUnaliased = unaliasedModuleSet(schema.moduleUses, schema.usedModules)
+
+  const inputs = new Map<string, string>()
+  for (const [k, ftype] of schema.inputs) {
+    inputs.set(k, qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, modules))
+  }
+  const outputs = new Map<string, string>()
+  for (const [k, ftype] of schema.outputs) {
+    outputs.set(k, qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, modules))
+  }
+  const structs = new Map<string, Map<string, string>>()
+  for (const [structName, fields] of schema.structs ?? []) {
+    const nextFields = new Map<string, string>()
+    for (const [f, ftype] of fields) {
+      nextFields.set(f, qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, modules))
+    }
+    structs.set(structName, nextFields)
+  }
+  const enums = new Map<string, Map<string, string | null>>()
+  for (const [enumName, variants] of schema.enums ?? []) {
+    const nextVariants = new Map<string, string | null>()
+    for (const [ctor, ptype] of variants) {
+      nextVariants.set(
+        ctor,
+        ptype === null ? null : qualifyTypeExpr(ptype, null, schemaLocalNames, schemaUnaliased, modules),
+      )
+    }
+    enums.set(enumName, nextVariants)
+  }
+
   const visited = new Set<string>()
-  const queue = [...schema.usedModules]
+  const queue = [...initialModules]
   while (queue.length > 0) {
     const modName = queue.shift()
     if (!modName || visited.has(modName)) continue
@@ -452,11 +576,14 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
     const mod = modules.get(modName)
     if (!mod) continue
     const localNames = new Set([...mod.structs.keys(), ...mod.enums.keys()])
+    const modUnaliased = unaliasedModuleSet(mod.moduleUses, mod.usedModules)
     for (const [structName, fields] of mod.structs) {
       const qualName = `${modName}.${structName}`
       if (!structs.has(qualName)) {
         const qualFields = new Map<string, string>()
-        for (const [f, ftype] of fields) qualFields.set(f, qualifyTypeExpr(ftype, modName, localNames))
+        for (const [f, ftype] of fields) {
+          qualFields.set(f, qualifyTypeExpr(ftype, modName, localNames, modUnaliased, modules))
+        }
         structs.set(qualName, qualFields)
       }
     }
@@ -465,7 +592,10 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
       if (!enums.has(qualName)) {
         const qualVariants = new Map<string, string | null>()
         for (const [ctor, ptype] of variants) {
-          qualVariants.set(ctor, ptype === null ? null : qualifyTypeExpr(ptype, modName, localNames))
+          qualVariants.set(
+            ctor,
+            ptype === null ? null : qualifyTypeExpr(ptype, modName, localNames, modUnaliased, modules),
+          )
         }
         enums.set(qualName, qualVariants)
       }
@@ -474,8 +604,8 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
       if (!visited.has(dep)) queue.push(dep)
     }
   }
-  const allUsedModules = [...new Set([...(schema.usedModules ?? []), ...visited])]
-  return { ...schema, structs, enums, usedModules: allUsedModules }
+  const allUsedModules = [...new Set([...initialModules, ...visited])]
+  return { ...schema, inputs, outputs, structs, enums, usedModules: allUsedModules }
 }
 
 /**
@@ -487,7 +617,8 @@ export function extractScopeSchema(
   scopeName: string,
   sourcePath: string | null = null,
 ): ScopeSchema | null {
-  const { moduleName, structs, enums, usedModules } = extractModuleTypes(catalaSource)
+  const { moduleName, structs, enums, usedModules, moduleUses } = extractModuleTypes(catalaSource)
+  const aliasMap = buildAliasMap(moduleUses)
   const fenced = [...catalaSource.matchAll(/```(?:catala-metadata|catala)\n([\s\S]*?)```/g)].map(
     (m) => m[1] ?? '',
   )
@@ -519,13 +650,13 @@ export function extractScopeSchema(
       }
       if (mode === 'scope') {
         const fieldMatch =
-          /^\s+((?:(?:entrée|résultat|contexte)\s+)+)([^\s]+)\s+(?:contenu\s+(.+?)|condition)\s*$/.exec(line)
+          /^((?:(?:entrée|résultat|contexte)\s+)+)([^\s]+)\s+(?:contenu\s+(.+?)|condition)\s*$/.exec(trimmed)
         if (fieldMatch?.[1] && fieldMatch[2]) {
           const quals = new Set(fieldMatch[1].trim().split(/\s+/))
           const fieldName = fieldMatch[2]
           const rawType = fieldMatch[3]
           const isCondition = rawType === undefined
-          const fieldType = isCondition ? 'booléen' : rawType.trim()
+          const fieldType = isCondition ? 'booléen' : rewriteModuleAliases(rawType, aliasMap)
           if (quals.has('entrée') || quals.has('contexte')) {
             inputs.set(fieldName, fieldType)
             if (isCondition) conditionInputs.add(fieldName)
@@ -550,6 +681,7 @@ export function extractScopeSchema(
     structs,
     enums,
     usedModules,
+    moduleUses,
   }
 }
 
@@ -698,9 +830,22 @@ export function formatCatalaLiteral(
     return formatCatalaMoney(value)
   }
   if (t === 'entier') {
-    const n = typeof value === 'number' ? value : Number(String(value).replace(/[\s\u00a0\u202f]/g, ''))
-    if (!Number.isInteger(n)) throw new Error(`Entier Catala invalide : "${String(value)}"`)
-    return String(n)
+    if (typeof value === 'number') {
+      if (!Number.isInteger(value)) throw new Error(`Entier Catala invalide : "${String(value)}"`)
+      if (!Number.isSafeInteger(value)) {
+        throw new Error(
+          `Entier Catala hors plage sûre IEEE-754 : "${String(value)}" (entourez la valeur de guillemets dans le YAML)`,
+        )
+      }
+      return String(value)
+    }
+    if (typeof value === 'string') {
+      const cleaned = value.replace(/[\s\u00a0\u202f]/g, '')
+      if (!/^-?\d+$/.test(cleaned)) throw new Error(`Entier Catala invalide : "${value}"`)
+      if (/^-?0+$/.test(cleaned)) return '0'
+      return cleaned.startsWith('-') ? `-${cleaned.slice(1).replace(/^0+/, '')}` : cleaned.replace(/^0+/, '')
+    }
+    throw new Error(`Entier Catala invalide : "${String(value)}"`)
   }
   if (t === 'décimal') {
     if (typeof value === 'number') {
@@ -721,7 +866,9 @@ export function formatCatalaLiteral(
   }
   if (t === 'date') {
     const s = String(value).trim()
-    if (!ISO_DATE_RE.test(s)) throw new Error(`Date Catala invalide : "${s}"`)
+    if (!ISO_DATE_RE.test(s) || !isValidIsoCalendarDate(s)) {
+      throw new Error(`Date Catala invalide : "${s}"`)
+    }
     return `|${s}|`
   }
   if (t === 'durée') {

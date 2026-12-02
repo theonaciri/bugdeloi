@@ -204,44 +204,60 @@ déclaration champ d'application AssietteComposite:
     expect(bare?.structs?.get('RevenuTest')?.get('montant')).toBe('argent')
   })
 
-  test('gère les conditions (structure et portée), les types parenthésés, les qualificateurs combinés et les composites importés transitifs', () => {
+  test('gère les conditions (structure et portée), les types parenthésés, les qualificateurs combinés, les alias, le nom court et les composites importés transitifs', () => {
     const typesModB = `> Module TypesB
 
-\`\`\`catala
+\`\`\`catala-metadata
 déclaration structure Revenu:
-  donnée brut contenu entier
+donnée brut contenu entier
 \`\`\`
 `
     const typesModA = `> Module TypesA
-> Usage de TypesB
+> Usage de TypesB en tant que T
 
-\`\`\`catala
+\`\`\`catala-metadata
 déclaration structure Revenu:
-  donnée montant contenu argent
-  condition source_française
-  donnée détail contenu optionnel de (TypesB.Revenu)
+donnée montant contenu argent
+condition source_française
+donnée détail contenu optionnel de (T.Revenu)
 
 déclaration énumération Statut:
-  -- Exonéré
-  -- Plafonné contenu argent
+-- Exonéré
+-- Plafonné contenu argent
+\`\`\`
+`
+    const typesShort = `> Module TypesShort
+
+\`\`\`catala-metadata
+déclaration structure TypesShort:
+donnée valeur contenu entier
 \`\`\`
 `
     const mainSrc = `> Module CalculImport
-> Usage de TypesA
+> Usage de TypesA en tant que T
+> Usage de TypesShort
+
+\`\`\`catala-metadata
+déclaration champ d'application EvalImport:
+entrée résident condition
+entrée résultat ajusté contenu argent
+entrée résultat confirmé condition
+entrée revenus_a contenu liste de (T.Revenu)
+entrée court contenu TypesShort
+résultat éligible condition
+résultat statut contenu (T.Statut)
+\`\`\`
 
 \`\`\`catala
-déclaration champ d'application EvalImport:
-  entrée résident condition
-  entrée résultat ajusté contenu argent
-  entrée résultat confirmé condition
-  entrée revenus_a contenu liste de (TypesA.Revenu)
-  résultat éligible condition
-  résultat statut contenu (TypesA.Statut)
+champ d'application EvalImport:
+  règle éligible sous condition résident et court.valeur >= 0 conséquence rempli
+  définition statut égal à T.Statut.Plafonné contenu 100€
 \`\`\`
 `
     const modules = new Map([
       ['TypesA', extractModuleTypes(typesModA)],
       ['TypesB', extractModuleTypes(typesModB)],
+      ['TypesShort', extractModuleTypes(typesShort)],
     ])
     const extracted = extractScopeSchema(mainSrc, 'EvalImport', 'cgi/eval.catala_fr')
     expect(extracted).not.toBeNull()
@@ -266,7 +282,8 @@ déclaration champ d'application EvalImport:
             résident: true,
             ajusté: '250 €',
             confirmé: false,
-            revenus_a: [{ montant: '500 €', source_française: false, détail: { brut: 12 } }],
+            revenus_a: [{ montant: '500 €', source_française: false, détail: { brut: '9007199254740993' } }],
+            court: { valeur: 7 },
           },
           expected: {
             ajusté: '250 €',
@@ -282,15 +299,84 @@ déclaration champ d'application EvalImport:
     const catala = generateOracleCatalaFile(schema, cases)
     expect(catala).toContain('> Usage de TypesA')
     expect(catala).toContain('> Usage de TypesB')
+    expect(catala).toContain('> Usage de TypesShort')
     expect(catala).toContain('  règle c.résident rempli')
     expect(catala).toContain('  définition c.ajusté égal à 250€')
     expect(catala).toContain('  règle c.confirmé non rempli')
     expect(catala).toContain(
-      '  définition c.revenus_a égal à [TypesA.Revenu { -- montant: 500€ -- source_française: faux -- détail: (Présent contenu (TypesB.Revenu { -- brut: 12 })) }]',
+      '  définition c.revenus_a égal à [TypesA.Revenu { -- montant: 500€ -- source_française: faux -- détail: (Présent contenu (TypesB.Revenu { -- brut: 9007199254740993 })) }]',
     )
+    expect(catala).toContain('  définition c.court égal à TypesShort.TypesShort { -- valeur: 7 }')
     expect(catala).toContain('  assertion c.ajusté = 250€')
     expect(catala).toContain('  assertion c.confirmé = faux')
     expect(catala).toContain('  assertion c.éligible = vrai')
     expect(catala).toContain('  assertion c.statut = (TypesA.Statut.Plafonné contenu (100€))')
+
+    // Une déclaration locale garde la priorité sur le nom court du module importé.
+    const shadowedSrc = `> Module CalculShadow
+> Usage de TypesShort
+
+\`\`\`catala-metadata
+déclaration structure TypesShort:
+  donnée local_val contenu argent
+
+déclaration champ d'application EvalShadow:
+  entrée loc contenu TypesShort
+  entrée ext contenu TypesShort.TypesShort
+  résultat ok contenu booléen
+\`\`\`
+`
+    const shadowedRaw = extractScopeSchema(shadowedSrc, 'EvalShadow', 'shadow.catala_fr')
+    expect(shadowedRaw).not.toBeNull()
+    if (!shadowedRaw) return
+    const shadowed = mergeImportedTypes(shadowedRaw, modules)
+    expect(formatCatalaLiteral({ local_val: '10 €' }, shadowed.inputs.get('loc') ?? '', shadowed)).toBe(
+      'CalculShadow.TypesShort { -- local_val: 10€ }',
+    )
+    expect(formatCatalaLiteral({ valeur: 3 }, shadowed.inputs.get('ext') ?? '', shadowed)).toBe(
+      'TypesShort.TypesShort { -- valeur: 3 }',
+    )
+
+    // Avec alias (`en tant que S`), le nom court sans préfixe n'est pas exposé.
+    const aliasedShortSrc = `> Module CalculAliasShort
+> Usage de TypesShort en tant que S
+
+\`\`\`catala-metadata
+déclaration champ d'application EvalAliasShort:
+  entrée qual contenu S.TypesShort
+  entrée nu contenu TypesShort
+  résultat ok contenu booléen
+\`\`\`
+`
+    const aliasedShortRaw = extractScopeSchema(aliasedShortSrc, 'EvalAliasShort', 'alias.catala_fr')
+    expect(aliasedShortRaw).not.toBeNull()
+    if (!aliasedShortRaw) return
+    const aliasedShort = mergeImportedTypes(aliasedShortRaw, modules)
+    expect(formatCatalaLiteral({ valeur: 4 }, aliasedShort.inputs.get('qual') ?? '', aliasedShort)).toBe(
+      'TypesShort.TypesShort { -- valeur: 4 }',
+    )
+    expect(() =>
+      formatCatalaLiteral({ valeur: 4 }, aliasedShort.inputs.get('nu') ?? '', aliasedShort),
+    ).toThrow()
+  })
+
+  test('préserve les grands entiers fournis en chaîne, refuse les nombres non sûrs et rejette les dates impossibles', () => {
+    const empty = new Map<string, string>()
+    expect(formatCatalaLiteral('9007199254740993', 'entier', empty)).toBe('9007199254740993')
+    expect(formatCatalaLiteral('-9 007 199 254 740 993', 'entier', empty)).toBe('-9007199254740993')
+    expect(formatCatalaLiteral('-000', 'entier', empty)).toBe('0')
+    expect(formatCatalaLiteral(['9007199254740993'], 'liste de entier', empty)).toBe('[9007199254740993]')
+    expect(() => formatCatalaLiteral(9007199254740992, 'entier', empty)).toThrow('guillemets')
+
+    expect(formatCatalaLiteral('2024-02-29', 'date', empty)).toBe('|2024-02-29|')
+    expect(() => formatCatalaLiteral('2024-13-01', 'date', empty)).toThrow('Date Catala invalide')
+    expect(() => formatCatalaLiteral('2023-02-29', 'date', empty)).toThrow('Date Catala invalide')
+    expect(() => formatCatalaLiteral('2024-04-31', 'date', empty)).toThrow('Date Catala invalide')
+
+    const badRetrieved = validateOracleCases(
+      [{ ...VALID_CASE, source: { ...VALID_CASE.source, retrieved: '2024-02-30' } }],
+      'bad-date.yaml',
+    )
+    expect(badRetrieved.errors).toHaveLength(1)
   })
 })

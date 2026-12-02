@@ -138,6 +138,25 @@ describe('classement des fiches d’analyse', () => {
     ].join('\n')
     expect(classifyAnalysis(mixteAcrossPara)).toBe('mixte')
 
+    const mixteAcrossList = [
+      '# Article test liste',
+      '',
+      '## Classement des alinéas',
+      '',
+      '- Hors périmètre : réponse oui/non',
+      '- Calculable : montant déterminé.',
+    ].join('\n')
+    expect(classifyAnalysis(mixteAcrossList)).toBe('mixte')
+
+    const horsNonCalculableTirete = [
+      '# Article test non-calculable',
+      '',
+      '## Classement des alinéas',
+      '',
+      '- Hors périmètre : disposition non-calculable.',
+    ].join('\n')
+    expect(classifyAnalysis(horsNonCalculableTirete)).toBe('hors_perimetre')
+
     const avecEntree = [
       '# Article test',
       '',

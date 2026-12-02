@@ -68,10 +68,11 @@ function classificationSection(sheet: string): string | null {
   return after.split(/^##\s+/m)[0] ?? ''
 }
 
-/** Vrai si la section comporte le marqueur « calculable » hors négation « non calculable » du même paragraphe. */
+/** Vrai si la section comporte le marqueur « calculable » hors négation « non calculable » du même élément. */
 function hasCalculableClassification(section: string): boolean {
-  const plain = section.replace(/[*`]+/g, '')
-  return plain.split(/\r?\n\s*\r?\n/).some((paragraph) => /(?<!\bnon[\s-]+)\bcalculable\b/.test(paragraph))
+  return section
+    .split(/\r?\n\s*\r?\n|\r?\n(?=\s*(?:[-*+]|\d+[.)])\s+)/)
+    .some((segment) => /(?<!\bnon[\s-]+)\bcalculable\b/.test(segment.replace(/[*`]+/g, '')))
 }
 
 /** Vrai si la fiche classe au moins une disposition calculable ou d'appréciation (ouvre une traduction). */
