@@ -1,0 +1,122 @@
+#### Article 119|LEGIARTI000006307270
+
+Le revenu est déterminé : 1° Pour les obligations, titres participatifs, effets publics et emprunts, par l'intérêt ou le revenu distribué dans l'année ; 2° Pour les lots, par le montant même du lot ; 3° Pour les primes de remboursement, par la différence entre la somme remboursée et le taux d'émission des emprunts. Un décret (1) détermine le taux d'émission à retenir pour la liquidation de l'impôt sur ces primes. (1) Annexe III, art. 41 octies à 41 duodecies.
+
+Interface `MontantRevenusTitres119@v1`. Version applicable à compter du 1983-01-04, sans date de fin connue.
+
+L’appelant qualifie le revenu et fournit l’intérêt ou le revenu de l’année, le montant du lot, la somme remboursée et la valeur monétaire correspondant au taux d’émission fixé par décret. La sortie donne le montant du revenu ; elle est absente si une donnée requise manque. Le chapeau, le décret et la note (1) ne sont pas traduits.
+
+```catala
+déclaration énumération MontantRevenusTitres119Nature:
+  -- IntérêtOuRevenuDeTitre
+  -- Lot
+  -- PrimeDeRemboursement
+
+déclaration champ d'application MontantRevenusTitres119:
+  entrée date_d_application contenu date
+  entrée nature_du_revenu contenu MontantRevenusTitres119Nature
+  entrée intérêt_ou_revenu_distribué_dans_l_année contenu optionnel de argent
+  entrée montant_du_lot contenu optionnel de argent
+  entrée somme_remboursée contenu optionnel de argent
+  entrée valeur_monétaire_correspondant_au_taux_d_émission_selon_décret contenu optionnel de argent
+  résultat montant_du_revenu_selon_119 contenu optionnel de argent
+
+champ d'application MontantRevenusTitres119:
+  # LEGIARTI000006307270, début de validité de la version.
+  assertion date_d_application >= |1983-01-04|
+  # CGI, article 119, 1° à 3° : intérêt ou revenu de l'année ; montant du lot ; différence entre la somme
+  # remboursée et le taux d'émission.
+  # TODO juridique : une somme remboursée inférieure à la valeur d'émission ne donne aucune prime.
+  définition montant_du_revenu_selon_119 égal à
+    selon nature_du_revenu sous forme
+    -- IntérêtOuRevenuDeTitre : intérêt_ou_revenu_distribué_dans_l_année
+    -- Lot : montant_du_lot
+    -- PrimeDeRemboursement :
+      (selon somme_remboursée sous forme
+       -- Présent contenu remboursement :
+         (selon valeur_monétaire_correspondant_au_taux_d_émission_selon_décret sous forme
+          -- Présent contenu valeur : Présent contenu (Argent.positif de (remboursement - valeur))
+          -- Absent : Absent)
+       -- Absent : Absent)
+
+#[test]
+déclaration champ d'application TestMontantRevenusTitres119:
+  intérêt champ d'application MontantRevenusTitres119
+  lot champ d'application MontantRevenusTitres119
+  prime champ d'application MontantRevenusTitres119
+  sans_prime champ d'application MontantRevenusTitres119
+  sans_valeur champ d'application MontantRevenusTitres119
+  sans_somme champ d'application MontantRevenusTitres119
+  intérêt_absent champ d'application MontantRevenusTitres119
+
+champ d'application TestMontantRevenusTitres119:
+  # LEGIARTI000006307270, date de début de la version : le cas s'applique dès le premier jour.
+  définition intérêt.date_d_application égal à |1983-01-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; intérêt de l'année.
+  définition intérêt.nature_du_revenu égal à IntérêtOuRevenuDeTitre
+  définition intérêt.intérêt_ou_revenu_distribué_dans_l_année égal à Présent contenu 60 €
+  définition intérêt.montant_du_lot égal à Absent
+  définition intérêt.somme_remboursée égal à Absent
+  définition intérêt.valeur_monétaire_correspondant_au_taux_d_émission_selon_décret égal à Absent
+  assertion intérêt.montant_du_revenu_selon_119 = Présent contenu 60 €
+  # LEGIARTI000006307270, date de début de la version : le cas s'applique dès le premier jour.
+  définition lot.date_d_application égal à |1983-01-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lot de 50 € malgré un intérêt distinct.
+  définition lot.nature_du_revenu égal à Lot
+  définition lot.intérêt_ou_revenu_distribué_dans_l_année égal à Présent contenu 60 €
+  définition lot.montant_du_lot égal à Présent contenu 50 €
+  définition lot.somme_remboursée égal à Absent
+  définition lot.valeur_monétaire_correspondant_au_taux_d_émission_selon_décret égal à Absent
+  assertion lot.montant_du_revenu_selon_119 = Présent contenu 50 €
+  # LEGIARTI000006307270, date de début de la version : le cas s'applique dès le premier jour.
+  définition prime.date_d_application égal à |1983-01-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remboursement de 1 050 € pour une valeur d'émission de 980 €.
+  définition prime.nature_du_revenu égal à PrimeDeRemboursement
+  définition prime.intérêt_ou_revenu_distribué_dans_l_année égal à Absent
+  définition prime.montant_du_lot égal à Absent
+  définition prime.somme_remboursée égal à Présent contenu 1 050 €
+  définition prime.valeur_monétaire_correspondant_au_taux_d_émission_selon_décret égal à Présent contenu 980 €
+  assertion prime.montant_du_revenu_selon_119 = Présent contenu 70 €
+  # LEGIARTI000006307270, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_prime.date_d_application égal à |1983-01-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remboursement inférieur à la valeur d'émission : aucune prime.
+  définition sans_prime.nature_du_revenu égal à PrimeDeRemboursement
+  définition sans_prime.intérêt_ou_revenu_distribué_dans_l_année égal à Absent
+  définition sans_prime.montant_du_lot égal à Absent
+  définition sans_prime.somme_remboursée égal à Présent contenu 950 €
+  définition sans_prime.valeur_monétaire_correspondant_au_taux_d_émission_selon_décret égal à Présent contenu 980 €
+  assertion sans_prime.montant_du_revenu_selon_119 = Présent contenu 0 €
+  # LEGIARTI000006307270, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_valeur.date_d_application égal à |1983-01-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; valeur d'émission non disponible.
+  définition sans_valeur.nature_du_revenu égal à PrimeDeRemboursement
+  définition sans_valeur.intérêt_ou_revenu_distribué_dans_l_année égal à Absent
+  définition sans_valeur.montant_du_lot égal à Absent
+  définition sans_valeur.somme_remboursée égal à Présent contenu 1 050 €
+  définition sans_valeur.valeur_monétaire_correspondant_au_taux_d_émission_selon_décret égal à Absent
+  assertion (selon sans_valeur.montant_du_revenu_selon_119 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307270, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_somme.date_d_application égal à |1983-01-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; somme remboursée absente.
+  définition sans_somme.nature_du_revenu égal à PrimeDeRemboursement
+  définition sans_somme.intérêt_ou_revenu_distribué_dans_l_année égal à Absent
+  définition sans_somme.montant_du_lot égal à Absent
+  définition sans_somme.somme_remboursée égal à Absent
+  définition sans_somme.valeur_monétaire_correspondant_au_taux_d_émission_selon_décret égal à Présent contenu 980 €
+  assertion (selon sans_somme.montant_du_revenu_selon_119 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307270, date de début de la version : le cas s'applique dès le premier jour.
+  définition intérêt_absent.date_d_application égal à |1983-01-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; intérêt non fourni.
+  définition intérêt_absent.nature_du_revenu égal à IntérêtOuRevenuDeTitre
+  définition intérêt_absent.intérêt_ou_revenu_distribué_dans_l_année égal à Absent
+  définition intérêt_absent.montant_du_lot égal à Absent
+  définition intérêt_absent.somme_remboursée égal à Absent
+  définition intérêt_absent.valeur_monétaire_correspondant_au_taux_d_émission_selon_décret égal à Absent
+  assertion (selon intérêt_absent.montant_du_revenu_selon_119 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+```

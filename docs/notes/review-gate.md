@@ -1,0 +1,141 @@
+# Garde de relecture : aucune fusion sans l'approbation de CodeRabbit
+
+Décision du 30/11/2026. La relecture est faite par un agent indépendant ; ni l'auteur d'une PR, ni la CI, ni un
+statut « réussi » ne la remplacent.
+
+## Ce qui est exigé
+
+Réglages GitHub (protection de `main`, appliqués le 30/11) :
+
+- une approbation, annulée à chaque nouveau commit, donnée par un autre que l'auteur du dernier envoi ;
+- règles appliquées aussi aux administrateurs ; toute modification passe par une PR ;
+- toutes les conversations résolues ; contrôles `verify`, `corpus-check` et `CodeRabbit` ;
+- GitHub Actions ne peut plus approuver de PR.
+
+Statut `coderabbit-gate` (`scripts/review-gate.ts`, à rendre obligatoire après la fusion de ce fichier). Il
+réussit seulement si la dernière décision de CodeRabbit est une approbation **du commit courant**, et échoue si :
+
+- quelqu'un a adressé « approve » ou « resolve » à CodeRabbit (y compris dans un commentaire modifié) ;
+- un commentaire a été supprimé, ou une ancienne version d'un texte a été effacée ;
+- une remarque de CodeRabbit a été close par un autre que lui.
+
+Une PR qui modifie les garde-fous (`.coderabbit.yaml`, `.github/**`, `scripts/review-gate*`, renommages
+compris) attend en plus la validation d'un administrateur : dans « Files changed », « Review changes », type
+« Comment », avec la ligne `garde-fous approuvés`. GitHub lie cette revue au commit vu ; un nouveau commit en
+demande une autre, et une revue modifiée ne compte pas. L'auteur d'une PR peut la poser s'il est administrateur.
+CodeRabbit lit en effet la configuration de la branche relue quand son auteur a un droit d'écriture.
+
+## Pourquoi le contrôle « CodeRabbit » ne suffit pas
+
+Il est réussi aussi quand la revue est sautée, mise en pause ou refusée par la limite horaire
+([documentation](https://docs.coderabbit.ai/pr-reviews/status-check)). Seule l'approbation dit qu'une revue a
+conclu.
+
+## Revue automatique après la limite
+
+CodeRabbit ignore les demandes postées par un robot (essai du 30/11, PR #68 : aucun accusé de réception à
+`github-actions[bot]`). La redemande tourne donc sur la machine du mainteneur, sous son compte `gh`. Toutes les
+dix minutes, elle redemande la revue d'**une** PR dont le commit n'a pas été relu (la plus ancienne), au plus
+une fois toutes les vingt minutes par PR. La pause automatique après cinq commits est désactivée.
+
+La minuterie exécute une **copie** du script, installée à la main depuis `main` : un nouveau code ne reçoit le
+jeton que si on l'a choisi. Installation et mise à jour :
+
+```bash
+git fetch origin
+mkdir -p ~/.local/share/bugdeloi/review-requests ~/.config/systemd/user
+git show origin/main:scripts/review-gate.ts > ~/.local/share/bugdeloi/review-requests/review-gate.ts
+for unit in service timer; do
+  git show "origin/main:infra/systemd/bugdeloi-review-requests.$unit" > ~/.config/systemd/user/bugdeloi-review-requests.$unit
+done
+systemctl --user daemon-reload
+systemctl --user enable --now bugdeloi-review-requests.timer
+journalctl --user -u bugdeloi-review-requests -n 20   # derniers passages
+```
+
+Pour l'arrêter : `systemctl --user stop bugdeloi-review-requests.timer`, puis `disable`.
+
+## Fusion automatique
+
+Une PR admise qui vise `main`, réussit `corpus-check` et n'ajoute que des fichiers `corpus/**/*.catala_fr` ou
+`corpus/analyses/*.md` fusionne sans humain, y compris depuis un fork. Les autres PR attendent un humain. Une
+fusion armée par le robot est retirée dès qu'une de ces conditions manque, verdict compris, ou que la PR ne
+peut pas être lue. Si le retrait échoue, le statut passe en échec.
+
+## Limites
+
+- Le statut est recalculé à chaque événement lu sur `main` et toutes les dix minutes : entre deux passages, il
+  peut décrire l'état précédent. L'approbation et les conversations résolues, exigées par GitHub, sont
+  immédiates.
+- Un compte administrateur peut changer ces réglages. Un agent qui agit avec le compte du propriétaire n'est donc
+  pas contenu : donner aux contributeurs un fork, jamais un droit d'écriture.
+- Un workflow ajouté sur une branche du dépôt (droit d'écriture requis) pourrait publier lui-même un statut
+  `coderabbit-gate`. L'approbation de CodeRabbit, exigée par GitHub, ne se contrefait pas. Pour fermer ce reste, la
+  garde peut publier son statut par une application GitHub dédiée.
+- Réglages à faire dans l'interface de CodeRabbit, s'ils sont proposés à ce compte : « Configuration source :
+  Default branch » avec refus des changements de configuration depuis une PR ; approbation automatique sans
+  commandes d'auteur (`allow_author_approval: false`) et exigeant une revue terminée (`max_merge_risk:
+  critical`). Une PR ne peut pas les poser : CodeRabbit retient alors son approbation (constaté le 30/11 sur
+  #67). La garde refuse de toute façon ces commandes.
+- Un tiers peut bloquer une PR en y postant puis en supprimant un commentaire. La garde ne peut pas savoir ce
+  qu'il contenait : la même branche se rouvre dans une nouvelle PR.
+- Seule la garde arme des fusions : l'ancien job `auto-merge` de `corpus-check.yml`, qui admettait aussi des
+  modifications, est retiré avec elle.
+
+## Retour arrière
+
+Le bloc suit l'ordre sûr et s'arrête à la première erreur : arrêter le workflow et ses exécutions en cours,
+désarmer les fusions en attente, puis retirer le statut `coderabbit-gate` des contrôles obligatoires (sinon plus
+rien ne fusionne). L'approbation obligatoire reste en place.
+
+```bash
+(
+  set -euo pipefail
+  export GH_REPO=theonaciri/bugdeloi # jamais un fork choisi par défaut
+  # Rejouable : désactiver un workflow déjà désactivé échoue, c'est l'état relu qui fait foi.
+  gh workflow disable review-gate.yml || true
+  state=$(gh api "repos/$GH_REPO/actions/workflows/review-gate.yml" --jq .state)
+  [[ $state == disabled_* ]] || exit 1
+  # Agit sur ce que « $1 » liste jusqu'à deux lectures vides de suite : un élément qui change d'état ou de page
+  # pendant une lecture est repris à la suivante. Une lecture ou un désarmement en échec arrête le bloc.
+  drain() {
+    local empty=0 items item
+    while ((empty < 2)); do
+      items=$("$1")
+      if [ -z "$items" ]; then empty=$((empty + 1)); else empty=0; fi
+      for item in $items; do "$2" "$item"; done
+      sleep 10
+    done
+  }
+  # Une requête paginée par état non terminé. « || return 1 » : dans $( ), bash n'applique pas « set -e » au
+  # corps d'une fonction.
+  unfinished() {
+    local status
+    for status in requested waiting pending queued in_progress; do
+      gh api --paginate "repos/$GH_REPO/actions/workflows/review-gate.yml/runs?status=$status&per_page=100" \
+        --jq '.workflow_runs[].id' || return 1
+    done
+  }
+  cancel() { gh run cancel "$1" || true; } # une exécution peut finir entre-temps
+  # Toutes les PR, fermées comprises, dans l'ordre de création : aucune ne quitte la liste ni n'y change de rang
+  # pendant la lecture, les nouvelles s'ajoutent à la fin.
+  armed() {
+    gh api --paginate "repos/$GH_REPO/pulls?state=all&sort=created&direction=asc&per_page=100" \
+      --jq '.[] | select(.state == "open" and .auto_merge) | .number'
+  }
+  disarm() { gh pr merge "$1" --disable-auto; }
+  drain unfinished cancel
+  drain armed disarm
+  # Un seul appel, qui ne retire que ce contrôle : les autres, même ajoutés à l'instant, restent tels quels.
+  gh api -X DELETE "repos/$GH_REPO/branches/main/protection/required_status_checks/contexts" \
+    -f 'contexts[]=coderabbit-gate'
+)
+```
+
+Revenir aussi sur les règles posées le 30/11 **affaiblit la protection** : plus d'approbation obligatoire, et les
+administrateurs peuvent passer outre. Seulement sur décision explicite :
+
+```bash
+gh api -X DELETE repos/theonaciri/bugdeloi/branches/main/protection/enforce_admins
+gh api -X DELETE repos/theonaciri/bugdeloi/branches/main/protection/required_pull_request_reviews
+```
