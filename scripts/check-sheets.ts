@@ -13,7 +13,7 @@
  * Codes de sortie : 0 conforme, 1 refusé, 2 texte LEGI injoignable (panne, à relancer).
  */
 import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, join, relative, resolve } from 'node:path'
 import {
   citedText,
   interfaceBlock,
@@ -60,7 +60,7 @@ export function sheetErrors(
   for (const match of (block ?? '').matchAll(/^\s*(?:donnée|entrée|résultat)\s+(\S+)\s+contenu\b/gm)) {
     if (match[1] && RESERVED.has(match[1])) fail(`« ${match[1]} » est un mot réservé de Catala.`)
   }
-  for (const message of sheetConsistencyErrors(sheet, versionNum >= 2)) fail(message)
+  for (const message of sheetConsistencyErrors(sheet, versionNum)) fail(message)
   return errors
 }
 
@@ -141,24 +141,42 @@ function listArguments(name: string): string[] {
   return values
 }
 
+/** Détermine si une fiche sélectionnée par `--files` est nouvelle (`A`) ou déjà présente (`M`) dans Git. */
+export function explicitSheetStatus(filePath: string, base?: string, cwd: string = process.cwd()): 'A' | 'M' {
+  const rel = relative(cwd, resolve(cwd, filePath)).replaceAll('\\', '/')
+  if (rel.startsWith('..') || rel.startsWith('/')) return 'A'
+  const candidates = [base, 'upstream/main', 'origin/main', 'HEAD'].filter((ref): ref is string =>
+    Boolean(ref),
+  )
+  for (const ref of candidates) {
+    const verify = Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd })
+    if (verify.exitCode !== 0) continue
+    const exists = Bun.spawnSync(['git', 'cat-file', '-e', `${ref}:${rel}`], { cwd })
+    return exists.exitCode === 0 ? 'M' : 'A'
+  }
+  return 'A'
+}
+
 if (import.meta.main) {
   const base = argument('--base')
   const explicitFiles = listArguments('--files')
   const offline = process.argv.includes('--offline')
-  if (
-    explicitFiles.length === 0 &&
-    (!base || !/^[0-9a-f]{7,40}$|^[\w./-]+$/.test(base) || base.startsWith('-'))
-  ) {
+  const validBase = Boolean(base && /^[0-9a-f]{7,40}$|^[\w./-]+$/.test(base) && !base.startsWith('-'))
+  if (explicitFiles.length === 0 && !validBase) {
     console.error(
       'Usage : bun scripts/check-sheets.ts --base <commit> | --files <fiche.md>... [--emit-dir <dossier>] [--offline]',
     )
+    process.exit(1)
+  }
+  if (base && !validBase) {
+    console.error('Référence --base invalide.')
     process.exit(1)
   }
   const emitDir = argument('--emit-dir')
   const origin = (process.env.BDL_ORIGIN ?? 'https://bugdeloi.theonaciri.fr').replace(/\/$/, '')
   let changes: { status: string; path: string }[]
   if (explicitFiles.length > 0) {
-    changes = explicitFiles.map((path) => ({ status: 'A', path }))
+    changes = explicitFiles.map((path) => ({ status: explicitSheetStatus(path, base), path }))
   } else {
     const diff = Bun.spawnSync([
       'git',

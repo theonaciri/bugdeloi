@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
-import { changedSheets, fetchRecord, sheetErrors } from './check-sheets.ts'
+import { changedSheets, explicitSheetStatus, fetchRecord, sheetErrors } from './check-sheets.ts'
 import { boundsVersion } from './corpus-sheet.ts'
 
 const text = 'Texte fictif du test : 12, 13.'
@@ -84,6 +84,63 @@ describe('contrôle des fiches', () => {
     expect(sheetErrors(path, sheet(), undefined, true)).toEqual([])
     const badDate = sheet().replace('version du 2020-01-01.', 'sans date.')
     expect(sheetErrors(path, badDate, undefined, true)[0]).toContain('version du AAAA-MM-JJ')
+  })
+
+  test('arrête la lecture de « Classement » au prochain titre de niveau 2', () => {
+    const horsThenNotes = [
+      '# Article',
+      '',
+      'Source, version du 2020-01-01.',
+      '',
+      `Empreinte normalisée SHA-256 \`${hash}\`.`,
+      '',
+      `> ${text}`,
+      '',
+      '## Classement des alinéas',
+      '',
+      '- Alinéa unique, hors périmètre : disposition purement déclarative.',
+      '',
+      '## Remarques',
+      '',
+      'Non calculable en pratique.',
+    ].join('\n')
+    expect(sheetErrors(path, horsThenNotes, record, true)).toEqual([])
+
+    const classementBeforeInterface = [
+      '# Article',
+      '',
+      'Source, version du 2020-01-01.',
+      '',
+      `Empreinte normalisée SHA-256 \`${hash}\`.`,
+      '',
+      `> ${text}`,
+      '',
+      '## Classement des alinéas',
+      '',
+      '- Alinéa unique, calculable.',
+      '',
+      '## Interface proposée',
+      '',
+      '```catala',
+      "déclaration champ d'application Test:",
+      '  entrée date_d_application contenu date',
+      '  entrée appréciation_condition contenu booléen',
+      '  résultat ok contenu booléen',
+      '```',
+    ].join('\n')
+    const errs = sheetErrors(path, classementBeforeInterface, record, true)
+    expect(errs.some((e) => e.includes('appréciation_condition'))).toBe(true)
+  })
+
+  test('refuse une fiche v2 qui mentionne seulement v2 sans expliquer le changement', () => {
+    const v2WithoutDiff = `${sheet(undefined, '`Test@v2`\n\n```catala\n  entrée montant contenu argent\n```')}\n## Classement des alinéas\n\n- Alinéa unique, calculable.\n`
+    const errs = sheetErrors('corpus/analyses/LEGIARTI000000000001.v2.md', v2WithoutDiff, record, true)
+    expect(errs.some((e) => e.includes('version précédente'))).toBe(true)
+  })
+
+  test('distingue fiche existante et fiche nouvelle pour --files', () => {
+    expect(explicitSheetStatus('corpus/analyses/LEGIARTI000006303505.md')).toBe('M')
+    expect(explicitSheetStatus('corpus/analyses/LEGIARTI999999999999.md')).toBe('A')
   })
 })
 

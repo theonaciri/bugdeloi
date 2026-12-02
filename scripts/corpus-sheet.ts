@@ -61,9 +61,16 @@ export function sheetVersion(sheet: string): string | null {
   )
 }
 
+/** Contenu de la section « ## Classement… », arrêté au prochain titre de niveau 2. */
+function classificationSection(sheet: string): string | null {
+  const after = sheet.split(/^##\s+Classement[^\n]*\n/im)[1]
+  if (after === undefined) return null
+  return after.split(/^##\s+/m)[0] ?? ''
+}
+
 /** Vrai si la fiche classe au moins une disposition calculable ou d'appréciation (ouvre une traduction). */
 export function sheetNeedsInterface(sheet: string): boolean {
-  const section = (sheet.split(/^##\s+Classement/im)[1] ?? sheet).toLowerCase()
+  const section = (classificationSection(sheet) ?? sheet).toLowerCase()
   if (/\bcalculable\b/.test(section) || /appr[ée]ciation/.test(section)) return true
   if (/hors[_\s-]p[ée]rim[èe]tre/.test(section) || /[àa]\s+pr[ée]ciser/.test(section)) return false
   return true
@@ -76,10 +83,10 @@ export function sheetNeedsInterface(sheet: string): boolean {
  * - si le classement renvoie à « note LEGI », la fiche comporte une section/ligne « Note LEGI » ;
  * - une fiche vN (N >= 2) indique ce qui change par rapport à la version précédente.
  */
-export function sheetConsistencyErrors(sheet: string, isVersioned: boolean): string[] {
+export function sheetConsistencyErrors(sheet: string, versionNum: number): string[] {
   const errors: string[] = []
   const block = interfaceBlock(sheet)
-  const classification = sheet.split(/^##\s+Classement[^\n]*\n/im)[1] ?? ''
+  const classification = classificationSection(sheet) ?? ''
   const prose = sheet.replace(/```catala[\s\S]*?```/g, ' ')
 
   if (block && classification) {
@@ -129,14 +136,16 @@ export function sheetConsistencyErrors(sheet: string, isVersioned: boolean): str
     )
   }
 
-  // 4. Fiche vN (N >= 2) : explication du changement par rapport à la version précédente.
-  if (
-    isVersioned &&
-    !/(?:\bv\d+\b|version\s+pr[ée]c[ée]dente|par\s+rapport\s+[àa]|remplace|changement|[ée]volution)/i.test(
-      prose,
+  // 4. Fiche vN (N >= 2) : explication du changement par rapport à une version antérieure (pas la seule mention de vN).
+  if (versionNum >= 2) {
+    const citesEarlier = [...prose.matchAll(/(?<![@\p{L}\p{N}_])v(\d+)\b/giu)].some(
+      (m) => Number(m[1]) >= 1 && Number(m[1]) < versionNum,
     )
-  ) {
-    errors.push('une fiche vN (N >= 2) doit préciser ce qui change par rapport à la version précédente.')
+    const explainsChange =
+      /(?:version\s+pr[ée]c[ée]dente|par\s+rapport\s+[àa]|remplace|changement|[ée]volution)/i.test(prose)
+    if (!citesEarlier && !explainsChange) {
+      errors.push('une fiche vN (N >= 2) doit préciser ce qui change par rapport à la version précédente.')
+    }
   }
 
   return errors
