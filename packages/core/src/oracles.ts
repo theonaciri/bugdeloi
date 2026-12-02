@@ -66,6 +66,7 @@ const INTERFACE_RE = /^(\p{Lu}[\p{L}\p{N}_]*)@(v\d+)$/u
 const LEGAL_UNIT_RE = /^(LEGIARTI\d{12})@(\d{4}-\d{2}-\d{2})$/
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const MAX_VALUE_DEPTH = 8
+const MAX_VALUE_NODES = 10_000
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -79,8 +80,11 @@ function isScalar(v: unknown): v is OracleScalar {
 function normalizeOracleValue(
   v: unknown,
   depth = 0,
+  budget = { remaining: MAX_VALUE_NODES },
 ): { ok: true; value: OracleValue } | { ok: false; reason: string } {
   if (depth > MAX_VALUE_DEPTH) return { ok: false, reason: 'imbrication trop profonde' }
+  if (budget.remaining <= 0) return { ok: false, reason: 'structure trop volumineuse' }
+  budget.remaining -= 1
   if (v === null) return { ok: true, value: null }
   if (isScalar(v)) return { ok: true, value: v }
   if (v instanceof Date) {
@@ -90,7 +94,7 @@ function normalizeOracleValue(
   if (Array.isArray(v)) {
     const items: OracleValue[] = []
     for (const item of v) {
-      const normalized = normalizeOracleValue(item, depth + 1)
+      const normalized = normalizeOracleValue(item, depth + 1, budget)
       if (!normalized.ok) return normalized
       items.push(normalized.value)
     }
@@ -100,7 +104,7 @@ function normalizeOracleValue(
     const out: Record<string, OracleValue> = Object.create(null)
     for (const [k, val] of Object.entries(v)) {
       if (FORBIDDEN_KEYS.has(k)) return { ok: false, reason: `clé réservée \`${k}\` interdite` }
-      const normalized = normalizeOracleValue(val, depth + 1)
+      const normalized = normalizeOracleValue(val, depth + 1, budget)
       if (!normalized.ok) return { ok: false, reason: `champ \`${k}\` (${normalized.reason})` }
       out[k] = normalized.value
     }
