@@ -27,6 +27,7 @@ export const NON_LLM_ORACLE_KINDS: readonly OracleSourceKind[] = [
 ]
 
 export type OracleScalar = string | number | boolean
+export type OracleValue = OracleScalar | null | OracleValue[] | { [key: string]: OracleValue }
 
 export interface OracleSource {
   kind: OracleSourceKind
@@ -50,8 +51,8 @@ export interface OracleCase {
   source: OracleSource
   author: OracleAuthor
   blind_to: string[]
-  inputs: Record<string, OracleScalar>
-  expected: Record<string, OracleScalar>
+  inputs: Record<string, OracleValue>
+  expected: Record<string, OracleValue>
   derivation?: string
 }
 
@@ -64,13 +65,46 @@ const ID_RE = /^[a-z0-9][a-z0-9._-]*$/i
 const INTERFACE_RE = /^(\p{Lu}[\p{L}\p{N}_]*)@(v\d+)$/u
 const LEGAL_UNIT_RE = /^(LEGIARTI\d{12})@(\d{4}-\d{2}-\d{2})$/
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const MAX_VALUE_DEPTH = 8
 
 function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v)
+  return typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Date)
 }
 
 function isScalar(v: unknown): v is OracleScalar {
-  return typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
+  return typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v)) || typeof v === 'boolean'
+}
+
+function normalizeOracleValue(
+  v: unknown,
+  depth = 0,
+): { ok: true; value: OracleValue } | { ok: false; reason: string } {
+  if (depth > MAX_VALUE_DEPTH) return { ok: false, reason: 'imbrication trop profonde' }
+  if (v === null) return { ok: true, value: null }
+  if (isScalar(v)) return { ok: true, value: v }
+  if (v instanceof Date) {
+    if (Number.isNaN(v.getTime())) return { ok: false, reason: 'date invalide' }
+    return { ok: true, value: v.toISOString().slice(0, 10) }
+  }
+  if (Array.isArray(v)) {
+    const items: OracleValue[] = []
+    for (const item of v) {
+      const normalized = normalizeOracleValue(item, depth + 1)
+      if (!normalized.ok) return normalized
+      items.push(normalized.value)
+    }
+    return { ok: true, value: items }
+  }
+  if (isRecord(v)) {
+    const out: Record<string, OracleValue> = {}
+    for (const [k, val] of Object.entries(v)) {
+      const normalized = normalizeOracleValue(val, depth + 1)
+      if (!normalized.ok) return { ok: false, reason: `champ \`${k}\` (${normalized.reason})` }
+      out[k] = normalized.value
+    }
+    return { ok: true, value: out }
+  }
+  return { ok: false, reason: 'type YAML non pris en charge' }
 }
 
 function asDateString(v: unknown): string | null {
@@ -183,14 +217,15 @@ export function validateOracleCases(raw: unknown, fileLabel: string): OracleVali
       errors.push(`${prefix} (${id}) : \`inputs\` doit contenir au moins une entrée.`)
       continue
     }
-    const inputs: Record<string, OracleScalar> = {}
+    const inputs: Record<string, OracleValue> = {}
     let badField = false
     for (const [k, v] of Object.entries(entry.inputs)) {
-      if (!isScalar(v)) {
-        errors.push(`${prefix} (${id}) : entrée \`${k}\` non scalaire (non prise en charge).`)
+      const normalized = normalizeOracleValue(v)
+      if (!normalized.ok) {
+        errors.push(`${prefix} (${id}) : entrée \`${k}\` invalide (${normalized.reason}).`)
         badField = true
       } else {
-        inputs[k] = v
+        inputs[k] = normalized.value
       }
     }
     if (badField) continue
@@ -199,13 +234,14 @@ export function validateOracleCases(raw: unknown, fileLabel: string): OracleVali
       errors.push(`${prefix} (${id}) : \`expected\` doit contenir au moins une sortie attendue.`)
       continue
     }
-    const expected: Record<string, OracleScalar> = {}
+    const expected: Record<string, OracleValue> = {}
     for (const [k, v] of Object.entries(entry.expected)) {
-      if (!isScalar(v)) {
-        errors.push(`${prefix} (${id}) : sortie attendue \`${k}\` non scalaire.`)
+      const normalized = normalizeOracleValue(v)
+      if (!normalized.ok) {
+        errors.push(`${prefix} (${id}) : sortie attendue \`${k}\` invalide (${normalized.reason}).`)
         badField = true
       } else {
-        expected[k] = v
+        expected[k] = normalized.value
       }
     }
     if (badField) continue
@@ -272,19 +308,25 @@ export function isIndependentOracle(c: OracleCase): boolean {
   return c.author.role === 'oracle'
 }
 
-export interface ScopeSchema {
+export interface FormatContext {
   moduleName: string | null
+  enumConstructors: Map<string, string>
+  structs?: Map<string, Map<string, string>>
+  enums?: Map<string, Map<string, string | null>>
+}
+
+export interface ScopeSchema extends FormatContext {
   sourcePath: string | null
   scopeName: string
   inputs: Map<string, string>
   outputs: Map<string, string>
-  /** Constructeur d'énumération -> nom de l'énumération (pour qualifier `Module.Enum.Constructeur` ou `Enum.Constructeur`). */
-  enumConstructors: Map<string, string>
+  /** Modules importés par le fichier source (`> Usage de ...`). */
+  usedModules?: string[]
 }
 
 /**
- * Lit les déclarations d'un fichier `.catala_fr` (nom de module éventuel, types des entrées/sorties
- * d'un champ d'application, constructeurs d'énumération).
+ * Lit les déclarations d'un fichier `.catala_fr` (nom de module éventuel, structures, énumérations,
+ * types des entrées/sorties d'un champ d'application).
  */
 export function extractScopeSchema(
   catalaSource: string,
@@ -293,33 +335,49 @@ export function extractScopeSchema(
 ): ScopeSchema | null {
   const modMatch = /^>\s*Module\s+([A-Za-z0-9_]+)\s*$/m.exec(catalaSource)
   const moduleName = modMatch?.[1] ?? null
+  const usedModules = [
+    ...new Set([...catalaSource.matchAll(/^>\s*Usage\s+de\s+([A-Za-z0-9_]+)\s*$/gm)].map((m) => m[1] ?? '')),
+  ].filter(Boolean)
 
-  const blocks = [...catalaSource.matchAll(/```(?:catala-metadata|catala)\n([\s\S]*?)```/g)].map(
+  const fenced = [...catalaSource.matchAll(/```(?:catala-metadata|catala)\n([\s\S]*?)```/g)].map(
     (m) => m[1] ?? '',
   )
+  // Accepte aussi une signature publique nue (ex. `context_pack.objective` d'une tâche oracle).
+  const blocks = fenced.length > 0 ? fenced : [catalaSource]
   const inputs = new Map<string, string>()
   const outputs = new Map<string, string>()
   const enumConstructors = new Map<string, string>()
+  const structs = new Map<string, Map<string, string>>()
+  const enums = new Map<string, Map<string, string | null>>()
   let foundScope = false
 
   for (const block of blocks) {
-    let mode: 'none' | 'scope' | 'enum' = 'none'
-    let currentEnum = ''
+    let mode: 'none' | 'scope' | 'enum' | 'struct' = 'none'
+    let currentType = ''
     for (const rawLine of block.split('\n')) {
       const line = rawLine.replace(/#.*/, '').trimEnd()
-      const scopeHead = /^déclaration\s+champ d'application\s+([^\s:]+)\s*:/.exec(line.trim())
+      const trimmed = line.trim()
+      const scopeHead = /^déclaration\s+champ d'application\s+([^\s:]+)\s*:/.exec(trimmed)
       if (scopeHead) {
         mode = scopeHead[1] === scopeName ? 'scope' : 'none'
         if (mode === 'scope') foundScope = true
         continue
       }
-      const enumHead = /^déclaration\s+énumération\s+([^\s:]+)\s*:/.exec(line.trim())
-      if (enumHead?.[1]) {
-        mode = 'enum'
-        currentEnum = enumHead[1]
+      const structHead = /^déclaration\s+structure\s+([^\s:]+)\s*:/.exec(trimmed)
+      if (structHead?.[1]) {
+        mode = 'struct'
+        currentType = structHead[1]
+        if (!structs.has(currentType)) structs.set(currentType, new Map())
         continue
       }
-      if (/^déclaration\s+/.test(line.trim()) || /^champ d'application\s+/.test(line.trim())) {
+      const enumHead = /^déclaration\s+énumération\s+([^\s:]+)\s*:/.exec(trimmed)
+      if (enumHead?.[1]) {
+        mode = 'enum'
+        currentType = enumHead[1]
+        if (!enums.has(currentType)) enums.set(currentType, new Map())
+        continue
+      }
+      if (/^déclaration\s+/.test(trimmed) || /^champ d'application\s+/.test(trimmed)) {
         mode = 'none'
         continue
       }
@@ -329,15 +387,31 @@ export function extractScopeSchema(
           if (m[1] === 'entrée') inputs.set(m[2], m[3])
           else outputs.set(m[2], m[3])
         }
-      } else if (mode === 'enum' && currentEnum) {
-        const m = /^\s+--\s+([^\s:]+)(?:\s+contenu\s+.*)?$/.exec(line)
-        if (m?.[1]) enumConstructors.set(m[1], currentEnum)
+      } else if (mode === 'struct' && currentType) {
+        const m = /^\s+donnée\s+([^\s]+)\s+contenu\s+(.+?)\s*$/.exec(line)
+        if (m?.[1] && m[2]) structs.get(currentType)?.set(m[1], m[2])
+      } else if (mode === 'enum' && currentType) {
+        const m = /^\s+--\s+([^\s:]+)(?:\s+contenu\s+(.+?))?\s*$/.exec(line)
+        if (m?.[1]) {
+          enumConstructors.set(m[1], currentType)
+          enums.get(currentType)?.set(m[1], m[2]?.trim() ?? null)
+        }
       }
     }
   }
 
   if (!foundScope) return null
-  return { moduleName, sourcePath, scopeName, inputs, outputs, enumConstructors }
+  return {
+    moduleName,
+    sourcePath,
+    scopeName,
+    inputs,
+    outputs,
+    enumConstructors,
+    structs,
+    enums,
+    usedModules,
+  }
 }
 
 /** Formate un montant YAML (`"1200 €"`, `"1 200,50 €"`, `1200`) en littéral Catala `argent`. */
@@ -357,28 +431,139 @@ function formatCatalaMoney(value: OracleScalar): string {
   return `${cleaned}€`
 }
 
-/** Formate un scalaire YAML en littéral Catala français selon le type déclaré du champ. */
+/** Formate une durée YAML (`"1 an"`, `"3 mois"`, `"15 jours"`, `"1 an + 2 mois"`) en littéral Catala `durée`. */
+function formatCatalaDuration(value: OracleScalar): string {
+  const s = String(value).trim()
+  const first = /^(-?\d+)\s+(ans?|mois|jours?)(.*)$/i.exec(s)
+  if (!first?.[1] || !first[2]) throw new Error(`Durée Catala invalide : "${s}"`)
+  const normUnit = (unit: string) => {
+    const low = unit.toLowerCase()
+    if (low === 'an' || low === 'ans') return 'an'
+    if (low === 'jour' || low === 'jours') return 'jour'
+    return 'mois'
+  }
+  const parts = [`${first[1]} ${normUnit(first[2])}`]
+  let rest = (first[3] ?? '').trim()
+  while (rest.length > 0) {
+    const next = /^([+-])\s*(\d+)\s+(ans?|mois|jours?)(.*)$/i.exec(rest)
+    if (!next?.[1] || !next[2] || !next[3]) throw new Error(`Durée Catala invalide : "${s}"`)
+    parts.push(`${next[1]} ${next[2]} ${normUnit(next[3])}`)
+    rest = (next[4] ?? '').trim()
+  }
+  return parts.length > 1 ? `(${parts.join(' ')})` : (parts[0] as string)
+}
+
+/** Formate une valeur YAML (scalaire ou composite) en littéral Catala français selon le type déclaré. */
 export function formatCatalaLiteral(
-  value: OracleScalar,
+  value: OracleValue,
   typeName: string,
-  enumConstructors: Map<string, string>,
-  moduleName: string | null,
+  enumConstructorsOrCtx: Map<string, string> | FormatContext,
+  moduleName: string | null = null,
 ): string {
-  if (typeName === 'booléen') {
+  const ctx: FormatContext =
+    enumConstructorsOrCtx instanceof Map
+      ? { moduleName, enumConstructors: enumConstructorsOrCtx }
+      : enumConstructorsOrCtx
+  const t = typeName.trim()
+
+  const optMatch = /^optionnel\s+de\s+(.+)$/.exec(t)
+  if (optMatch?.[1]) {
+    const inner = optMatch[1].trim()
+    if (value === null || value === 'Absent') return 'Absent'
+    if (isRecord(value)) {
+      const keys = Object.keys(value)
+      if (keys.length === 1 && keys[0] === 'Absent' && value.Absent === null) return 'Absent'
+      if (keys.length === 1 && keys[0] === 'Présent') {
+        return `(Présent contenu (${formatCatalaLiteral(value.Présent as OracleValue, inner, ctx)}))`
+      }
+    }
+    return `(Présent contenu (${formatCatalaLiteral(value, inner, ctx)}))`
+  }
+
+  const listMatch = /^liste\s+de\s+(.+)$/.exec(t)
+  if (listMatch?.[1]) {
+    if (!Array.isArray(value)) {
+      throw new Error(`Liste attendue pour le type Catala "${t}"`)
+    }
+    const inner = listMatch[1].trim()
+    if (value.length === 0) return '[]'
+    return `[${value.map((item) => formatCatalaLiteral(item, inner, ctx)).join('; ')}]`
+  }
+
+  const structFields = ctx.structs?.get(t)
+  if (structFields) {
+    if (!isRecord(value)) {
+      throw new Error(`Objet YAML attendu pour la structure Catala "${t}"`)
+    }
+    for (const key of Object.keys(value)) {
+      if (!structFields.has(key)) {
+        throw new Error(`Champ inconnu "${key}" pour la structure Catala "${t}"`)
+      }
+    }
+    const parts: string[] = []
+    for (const [fieldName, fieldType] of structFields) {
+      if (!(fieldName in value)) {
+        throw new Error(`Champ obligatoire "${fieldName}" absent pour la structure Catala "${t}"`)
+      }
+      parts.push(`-- ${fieldName}: ${formatCatalaLiteral(value[fieldName] as OracleValue, fieldType, ctx)}`)
+    }
+    const qual = ctx.moduleName ? `${ctx.moduleName}.${t}` : t
+    return `${qual} { ${parts.join(' ')} }`
+  }
+
+  const enumVariants = ctx.enums?.get(t)
+  if (enumVariants) {
+    const qual = ctx.moduleName ? `${ctx.moduleName}.${t}` : t
+    if (typeof value === 'string') {
+      const ctor = value.trim()
+      if (!enumVariants.has(ctor)) {
+        throw new Error(`Variante inconnue "${ctor}" pour l'énumération Catala "${t}"`)
+      }
+      const payloadType = enumVariants.get(ctor)
+      if (payloadType !== null && payloadType !== undefined) {
+        throw new Error(`La variante "${ctor}" de "${t}" attend un contenu de type "${payloadType}"`)
+      }
+      return `${qual}.${ctor}`
+    }
+    if (isRecord(value)) {
+      const keys = Object.keys(value)
+      if (keys.length !== 1 || !keys[0]) {
+        throw new Error(`Objet à une seule clé (nom de variante) attendu pour l'énumération Catala "${t}"`)
+      }
+      const ctor = keys[0]
+      if (!enumVariants.has(ctor)) {
+        throw new Error(`Variante inconnue "${ctor}" pour l'énumération Catala "${t}"`)
+      }
+      const payloadType = enumVariants.get(ctor)
+      const payload = value[ctor] as OracleValue
+      if (payloadType === null || payloadType === undefined) {
+        if (payload === null) return `${qual}.${ctor}`
+        throw new Error(`La variante "${ctor}" de "${t}" n'accepte pas de contenu`)
+      }
+      return `(${qual}.${ctor} contenu (${formatCatalaLiteral(payload, payloadType, ctx)}))`
+    }
+    throw new Error(`Valeur incompatible avec l'énumération Catala "${t}"`)
+  }
+
+  if (!isScalar(value)) {
+    throw new Error(`Valeur non scalaire incompatible avec le type Catala "${t}"`)
+  }
+
+  if (t === 'booléen') {
     if (typeof value === 'boolean') return value ? 'vrai' : 'faux'
     if (value === 'vrai' || value === 'true') return 'vrai'
     if (value === 'faux' || value === 'false') return 'faux'
     throw new Error(`Booléen Catala invalide : "${String(value)}"`)
   }
-  if (typeName === 'argent') {
+  if (t === 'argent') {
     return formatCatalaMoney(value)
   }
-  if (typeName === 'entier') {
+  if (t === 'entier') {
     const n = typeof value === 'number' ? value : Number(String(value).replace(/[\s\u00a0\u202f]/g, ''))
     if (!Number.isInteger(n)) throw new Error(`Entier Catala invalide : "${String(value)}"`)
     return String(n)
   }
-  if (typeName === 'décimal') {
+  if (t === 'décimal') {
     if (typeof value === 'number') {
       return Number.isInteger(value) ? `${value},0` : String(value).replace('.', ',')
     }
@@ -395,18 +580,24 @@ export function formatCatalaLiteral(
     if (!/^-?\d+(?:,\d+)?$/.test(dec)) throw new Error(`Décimal Catala invalide : "${s}"`)
     return dec.includes(',') ? dec : `${dec},0`
   }
-  if (typeName === 'date') {
+  if (t === 'date') {
     const s = String(value).trim()
     if (!ISO_DATE_RE.test(s)) throw new Error(`Date Catala invalide : "${s}"`)
     return `|${s}|`
   }
-  // Constructeur d'énumération
-  const ctor = String(value).trim()
-  const enumName = enumConstructors.get(ctor)
-  if (enumName) {
-    return moduleName ? `${moduleName}.${enumName}.${ctor}` : `${enumName}.${ctor}`
+  if (t === 'durée') {
+    return formatCatalaDuration(value)
   }
-  throw new Error(`Valeur "${ctor}" incompatible avec le type Catala "${typeName}"`)
+  // Constructeur d'énumération (module externe qualifié ou table de compatibilité)
+  const ctor = String(value).trim()
+  if (t.includes('.') && /^\p{Lu}[\p{L}\p{N}_]*$/u.test(ctor)) {
+    return `${t}.${ctor}`
+  }
+  const enumName = ctx.enumConstructors.get(ctor)
+  if (enumName) {
+    return ctx.moduleName ? `${ctx.moduleName}.${enumName}.${ctor}` : `${enumName}.${ctor}`
+  }
+  throw new Error(`Valeur "${ctor}" incompatible avec le type Catala "${t}"`)
 }
 
 function sanitizeScopeId(id: string): string {
@@ -432,14 +623,7 @@ export function generateOracleCatalaFile(schema: ScopeSchema, cases: OracleCase[
     throw new Error(`Le schéma ${schema.scopeName} doit fournir moduleName ou sourcePath`)
   }
   const scopeRef = schema.moduleName ? `${schema.moduleName}.${schema.scopeName}` : schema.scopeName
-  const lines: string[] = [
-    headerDirective,
-    '',
-    `# Tests d'oracle générés automatiquement pour ${scopeRef}`,
-    '',
-    '```catala',
-  ]
-
+  const bodyLines: string[] = []
   const usedNames = new Set<string>()
 
   for (const c of cases) {
@@ -450,20 +634,20 @@ export function generateOracleCatalaFile(schema: ScopeSchema, cases: OracleCase[
     }
     usedNames.add(testScope)
 
-    lines.push(`# Oracle ${c.id} · source : ${c.source.kind} (${c.source.ref})`)
-    lines.push('#[test]')
-    lines.push(`déclaration champ d'application ${testScope}:`)
-    lines.push(`  c champ d'application ${scopeRef}`)
-    lines.push('')
-    lines.push(`champ d'application ${testScope}:`)
+    bodyLines.push(`# Oracle ${c.id} · source : ${c.source.kind} (${c.source.ref})`)
+    bodyLines.push('#[test]')
+    bodyLines.push(`déclaration champ d'application ${testScope}:`)
+    bodyLines.push(`  c champ d'application ${scopeRef}`)
+    bodyLines.push('')
+    bodyLines.push(`champ d'application ${testScope}:`)
 
     for (const [field, val] of Object.entries(c.inputs)) {
       const typeName = schema.inputs.get(field)
       if (!typeName) {
         throw new Error(`Oracle ${c.id} : entrée "${field}" absente de ${scopeRef}`)
       }
-      const lit = formatCatalaLiteral(val, typeName, schema.enumConstructors, schema.moduleName)
-      lines.push(`  définition c.${field} égal à ${lit}`)
+      const lit = formatCatalaLiteral(val, typeName, schema)
+      bodyLines.push(`  définition c.${field} égal à ${lit}`)
     }
 
     for (const [field, val] of Object.entries(c.expected)) {
@@ -471,14 +655,28 @@ export function generateOracleCatalaFile(schema: ScopeSchema, cases: OracleCase[
       if (!typeName) {
         throw new Error(`Oracle ${c.id} : sortie "${field}" absente de ${scopeRef}`)
       }
-      const lit = formatCatalaLiteral(val, typeName, schema.enumConstructors, schema.moduleName)
-      lines.push(`  assertion c.${field} = ${lit}`)
+      const lit = formatCatalaLiteral(val, typeName, schema)
+      bodyLines.push(`  assertion c.${field} = ${lit}`)
     }
 
-    lines.push('')
+    bodyLines.push('')
   }
 
-  lines.push('```')
-  lines.push('')
+  const bodyText = bodyLines.join('\n')
+  const extraUses = (schema.usedModules ?? [])
+    .filter((mod) => mod !== schema.moduleName && bodyText.includes(`${mod}.`))
+    .map((mod) => `> Usage de ${mod}`)
+
+  const lines: string[] = [
+    headerDirective,
+    ...extraUses,
+    '',
+    `# Tests d'oracle générés automatiquement pour ${scopeRef}`,
+    '',
+    '```catala',
+    ...bodyLines,
+    '```',
+    '',
+  ]
   return lines.join('\n')
 }

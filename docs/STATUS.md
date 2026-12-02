@@ -35,6 +35,16 @@
 
 ## Journal des décisions
 
+- 2026-12-02 — **Banc d’essai `gpt-6.2-sol` (`medium`) et support composite des oracles.** Trois sous-agents
+  `gpt-6.2-sol` (`medium`) ont testé en conditions réelles les rôles `analyst` (PR #98, 3 fiches, fusionnée
+  au 1er passage avec 0 remarque CodeRabbit), `translate` (PR #97, 2 traductions, fusionnée au 1er passage
+  avec 0 remarque CodeRabbit) et `oracle` (CGI art. 4 A, bloqué par le rejet des listes de structures).
+  Correctifs appliqués : support récursif complet des types Catala composites (`liste de …`, `structure`,
+  `optionnel de …`, `énumération` à contenu, `durée`, modules qualifiés) dans `packages/core/src/oracles.ts`,
+  contrôle aveugle des types d’oracles dans `tools/bdl.sh check` contre la signature publique du bail,
+  correction du faux positif « appréciation » / « non calculable » dans `sheetNeedsInterface()` et
+  `classifyAnalysis()`, titres de PR explicites par numéro d’article dans `bdl.sh`, et précisions `join.txt`.
+
 - 2026-12-02 — **Promotion corpus en production et durcissement du flux contributeur.** Après fusion de
   #63 et #93 (flux fork `pushInsteadOf`, garde `leaseHandle` nul, note LEGI décodée et rafraîchie à la
   reprise), `promote-corpus.ts` a promu le corpus en base (**383 N2**, **5 N3**, **+159 N1**). Suite à

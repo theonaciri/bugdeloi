@@ -79,9 +79,10 @@ function detectCodeKey(title: string): CodeKey | null {
 }
 
 export function classifyAnalysis(content: string): AnalysisCategory {
-  const section = (content.split(/##\s+Classement/i)[1] ?? content).toLowerCase()
-  const hasCalc = /\bcalculable\b/.test(section)
-  const hasApp = /appr[ée]ciation/.test(section)
+  const after = content.split(/^##\s+Classement[^\n]*\n/im)[1]
+  const section = (after !== undefined ? (after.split(/^##\s+/m)[0] ?? '') : content).toLowerCase()
+  const hasCalc = /(?<!\bnon[\s-])\bcalculable\b/.test(section)
+  const hasApp = /\bentr[ée]es?\s+d['’]appr[ée]ciation\b|\bappr[ée]ciation_[\p{L}\p{N}_]+/u.test(section)
   const hasHors = /hors[_\s-]p[ée]rim[èe]tre/.test(section)
   const matches = [hasCalc, hasApp, hasHors].filter(Boolean).length
   if (matches > 1) return 'mixte'

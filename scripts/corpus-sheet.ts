@@ -71,7 +71,12 @@ function classificationSection(sheet: string): string | null {
 /** Vrai si la fiche classe au moins une disposition calculable ou d'appréciation (ouvre une traduction). */
 export function sheetNeedsInterface(sheet: string): boolean {
   const section = (classificationSection(sheet) ?? sheet).toLowerCase()
-  if (/\bcalculable\b/.test(section) || /appr[ée]ciation/.test(section)) return true
+  if (
+    /(?<!\bnon[\s-])\bcalculable\b/.test(section) ||
+    /\bentr[ée]es?\s+d['’]appr[ée]ciation\b|\bappr[ée]ciation_[\p{L}\p{N}_]+/u.test(section)
+  ) {
+    return true
+  }
   if (/hors[_\s-]p[ée]rim[èe]tre/.test(section) || /[àa]\s+pr[ée]ciser/.test(section)) return false
   return true
 }

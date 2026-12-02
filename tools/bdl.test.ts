@@ -594,4 +594,75 @@ fi
     expect(commands).toContain('clerk typecheck --color=never "$f"')
     expect(commands).toContain('./LEGIARTI000000000042.catala_fr\n')
   })
+
+  test('checks oracle YAML against the lease public signature without reading blind_to', async () => {
+    const oracleTask = 'oracle-LEGIARTI000006302200'
+    const oraclePath = 'oracles/cgi/legiarti000006302200.yaml'
+    const leases = join(repo, '.bdl', 'leases')
+    await mkdir(leases, { recursive: true })
+    await mkdir(join(repo, 'corpus', 'oracles', 'cgi'), { recursive: true })
+    await mkdir(join(repo, 'packages', 'core', 'src'), { recursive: true })
+    // Copie le module réel packages/core/src/oracles.ts dans le dépôt temporaire pour tester la vraie validation.
+    await writeFile(
+      join(repo, 'packages', 'core', 'src', 'oracles.ts'),
+      await readFile(join(import.meta.dir, '..', 'packages', 'core', 'src', 'oracles.ts'), 'utf8'),
+    )
+    const objective = [
+      'Rédiger des cas d’oracle YAML. Interface publique :',
+      'déclaration structure RevenuItem:',
+      '  donnée montant contenu argent',
+      '  donnée source_française contenu booléen',
+      "déclaration champ d'application AssietteTest:",
+      '  entrée date_d_application contenu date',
+      '  entrée revenus contenu liste de RevenuItem',
+      '  résultat revenus_retenus contenu liste de RevenuItem',
+    ].join('\n')
+    await writeFile(
+      join(leases, `${oracleTask}.json`),
+      JSON.stringify({
+        lease,
+        origin,
+        family: 'openai',
+        model: 'gpt-6.2-sol',
+        task: {
+          id: oracleTask,
+          role: 'oracle',
+          allowed_paths: [oraclePath],
+          blind_to: ['cgi/inexistant.catala_fr'],
+          context_pack: { objective },
+          legal_units: [{ legiarti: 'LEGIARTI000006302200', text: legalText }],
+        },
+      }),
+    )
+    const validYaml = `- id: cgi-4a-test-001
+  interface: AssietteTest@v1
+  source:
+    kind: bofip_example
+    ref: "BOI-IR-DOMIC § 390"
+    retrieved: "2026-12-02"
+    legal_units: [LEGIARTI000006302200@1979-07-01]
+  author: { handle: tester, role: oracle, family: openai }
+  blind_to: ["cgi/inexistant.catala_fr"]
+  inputs:
+    date_d_application: "2024-12-31"
+    revenus:
+      - { montant: "7 500 €", source_française: true }
+  expected:
+    revenus_retenus:
+      - { montant: "7 500 €", source_française: true }
+`
+    await writeFile(join(repo, 'corpus', oraclePath), validYaml)
+    const ok = run(['check', oracleTask])
+    expect(ok.code).toBe(0)
+    expect(ok.stdout).toContain('Schéma d’oracles valide')
+
+    // Un champ erroné est détecté localement contre la signature publique du bail, sans jamais ouvrir blind_to.
+    await writeFile(
+      join(repo, 'corpus', oraclePath),
+      validYaml.replace('source_française: true', 'source_fr: true'),
+    )
+    const bad = run(['check', oracleTask])
+    expect(bad.code).toBe(1)
+    expect(bad.stderr).toContain('[N3 ORACLE TYPE]')
+  })
 })

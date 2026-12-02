@@ -116,4 +116,89 @@ describe('oracles YAML (AGENTS.md §4.3)', () => {
     expect(catala).toContain('assertion c.nombre_de_parts = 1,0')
     expect(catala).toContain('assertion c.impôt_mis_en_recouvrement = 1281€')
   })
+
+  test('valide et génère les types composites Catala (listes, structures, optionnels, énumérations à contenu, durées)', () => {
+    const compositeCatala = `> Usage de Prologue_france
+
+\`\`\`catala
+déclaration structure RevenuTest:
+  donnée montant contenu argent
+  donnée source_française contenu booléen
+
+déclaration énumération DécisionTest:
+  -- HorsChamp
+  -- DélaiRequis contenu durée
+
+déclaration champ d'application AssietteComposite:
+  entrée date_d_application contenu date
+  entrée collectivité contenu Prologue_france.CollectivitéTerritoriale
+  entrée revenus contenu liste de RevenuTest
+  entrée seuil_optionnel contenu optionnel de argent
+  résultat revenus_retenus contenu liste de RevenuTest
+  résultat décision contenu DécisionTest
+  résultat retenu_optionnel contenu optionnel de entier
+\`\`\`
+`
+    const schema = extractScopeSchema(compositeCatala, 'AssietteComposite', 'cgi/composite.catala_fr')
+    expect(schema).not.toBeNull()
+    if (!schema) return
+
+    const compositeCase = {
+      id: 'bofip-composite-001',
+      interface: 'AssietteComposite@v1',
+      source: {
+        kind: 'bofip_example',
+        ref: 'BOI-TEST § 1',
+        retrieved: '2026-12-02',
+        legal_units: ['LEGIARTI000006302200@1979-07-01'],
+      },
+      author: { handle: 'tester', role: 'oracle', family: 'openai' },
+      blind_to: ['cgi/composite.catala_fr'],
+      inputs: {
+        date_d_application: new Date('2024-12-31T00:00:00Z'),
+        collectivité: 'Mayotte',
+        revenus: [
+          { montant: '7 500 €', source_française: true },
+          { montant: '1 500 €', source_française: false },
+        ],
+        seuil_optionnel: null,
+      },
+      expected: {
+        revenus_retenus: [{ montant: '7 500 €', source_française: true }],
+        décision: { DélaiRequis: '1 an + 3 mois' },
+        retenu_optionnel: { Présent: 42 },
+      },
+    }
+    const res = validateOracleCases([compositeCase], 'composite.yaml')
+    expect(res.errors).toEqual([])
+    expect(res.cases).toHaveLength(1)
+
+    const catala = generateOracleCatalaFile(schema, res.cases)
+    expect(catala).toContain('> Inclusion: cgi/composite.catala_fr')
+    expect(catala).toContain('> Usage de Prologue_france')
+    expect(catala).toContain('définition c.date_d_application égal à |2024-12-31|')
+    expect(catala).toContain(
+      'définition c.collectivité égal à Prologue_france.CollectivitéTerritoriale.Mayotte',
+    )
+    expect(catala).toContain(
+      'définition c.revenus égal à [RevenuTest { -- montant: 7500€ -- source_française: vrai }; RevenuTest { -- montant: 1500€ -- source_française: faux }]',
+    )
+    expect(catala).toContain('définition c.seuil_optionnel égal à Absent')
+    expect(catala).toContain(
+      'assertion c.revenus_retenus = [RevenuTest { -- montant: 7500€ -- source_française: vrai }]',
+    )
+    expect(catala).toContain('assertion c.décision = (DécisionTest.DélaiRequis contenu ((1 an + 3 mois)))')
+    expect(catala).toContain('assertion c.retenu_optionnel = (Présent contenu (42))')
+
+    // Rejette un champ manquant dans une structure et un champ inconnu.
+    expect(() => formatCatalaLiteral({ montant: '10 €' }, 'RevenuTest', schema)).toThrow('Champ obligatoire')
+    expect(() =>
+      formatCatalaLiteral({ montant: '10 €', source_française: true, inconnu: 1 }, 'RevenuTest', schema),
+    ).toThrow('Champ inconnu')
+
+    // Accepte une signature publique brute (sans bloc markdown) telle que `context_pack.objective`.
+    const rawSig = `Interface publique :\ndéclaration structure RevenuTest:\n  donnée montant contenu argent\ndéclaration champ d'application BareScope:\n  entrée revenus contenu liste de RevenuTest\n  résultat total contenu argent`
+    const bare = extractScopeSchema(rawSig, 'BareScope', 'blind-interface')
+    expect(bare?.structs?.get('RevenuTest')?.get('montant')).toBe('argent')
+  })
 })

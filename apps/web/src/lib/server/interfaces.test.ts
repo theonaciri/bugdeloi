@@ -110,3 +110,30 @@ describe('chemin du fichier Catala (hiérarchie Légifrance)', () => {
     )
   })
 })
+
+describe('classement des fiches d’analyse', () => {
+  test('ne reclasse pas une fiche hors périmètre sur les mots « appréciation » ou « non calculable »', async () => {
+    const { classifyAnalysis } = await import('./analyses.ts')
+    const hors = [
+      '# Article A931-3-9',
+      '',
+      '## Classement des alinéas',
+      '',
+      '1. Hors périmètre : disposition non calculable qui éclaire l’appréciation de l’organe.',
+      '',
+      '## Remarques',
+      '',
+      'Calculable ailleurs.',
+    ].join('\n')
+    expect(classifyAnalysis(hors)).toBe('hors_perimetre')
+
+    const avecEntree = [
+      '# Article test',
+      '',
+      '## Classement des alinéas',
+      '',
+      '1. Entrée d’appréciation pour la notion de résidence principale.',
+    ].join('\n')
+    expect(classifyAnalysis(avecEntree)).toBe('mixte')
+  })
+})
