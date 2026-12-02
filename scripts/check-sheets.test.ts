@@ -58,6 +58,9 @@ describe('contrôle des fiches', () => {
     // Une négation dans un paragraphe ne masque pas « Calculable » dans le paragraphe suivant.
     const mixteAcrossPara = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\nHors périmètre : réponse non\n\nCalculable : montant déterminé.\n`
     expect(sheetErrors(path, mixteAcrossPara, record, true)).toHaveLength(1)
+    // Une entrée d'appréciation avec mise en forme Markdown exige aussi un bloc Catala.
+    const boldAppreciation = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\n- Hors périmètre : renvoi.\n- **Entrée** d’appréciation : résidence principale.\n`
+    expect(sheetErrors(path, boldAppreciation, record, true)).toHaveLength(1)
   })
 
   test('signale une variante HorsChamp non décrite, une appréciation omise, une note LEGI non reproduite ou une v2 sans diff', () => {

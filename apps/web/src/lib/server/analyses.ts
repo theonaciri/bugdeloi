@@ -85,7 +85,7 @@ export function classifyAnalysis(content: string): AnalysisCategory {
   const hasCalc = plain
     .split(/\r?\n\s*\r?\n/)
     .some((paragraph) => /(?<!\bnon[\s-]+)\bcalculable\b/.test(paragraph))
-  const hasApp = /\bentr[ée]es?\s+d['’]appr[ée]ciation\b|\bappr[ée]ciation_[\p{L}\p{N}_]+/u.test(section)
+  const hasApp = /\bentr[ée]es?\s+d['’]appr[ée]ciation\b|\bappr[ée]ciation_[\p{L}\p{N}_]+/u.test(plain)
   const hasHors = /hors[_\s-]p[ée]rim[èe]tre/.test(section)
   const matches = [hasCalc, hasApp, hasHors].filter(Boolean).length
   if (matches > 1) return 'mixte'

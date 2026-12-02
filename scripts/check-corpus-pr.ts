@@ -18,10 +18,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { normalizeLegalText } from '../packages/core/src/legi.ts'
 import {
+  extractModuleTypes,
   extractScopeSchema,
   generateOracleCatalaFile,
   interfaceScopeName,
   isIndependentOracle,
+  type ModuleTypes,
+  mergeImportedTypes,
   type ScopeSchema,
   validateOracleCases,
 } from '../packages/core/src/oracles.ts'
@@ -351,13 +354,21 @@ let oracleCasesCount = 0
 const byModuleScope = new Map<string, ScopeSchema>()
 const byScope = new Map<string, ScopeSchema[]>()
 if (oracleFiles.length > 0) {
+  const rawByFile = new Map<string, string>()
+  const moduleTypes = new Map<string, ModuleTypes>()
   for (const file of files) {
     const raw = readFileSync(join(workdir, file), 'utf8')
+    rawByFile.set(file, raw)
+    const types = extractModuleTypes(raw)
+    if (types.moduleName) moduleTypes.set(types.moduleName, types)
+  }
+  for (const [file, raw] of rawByFile) {
     for (const m of raw.matchAll(/déclaration\s+champ d'application\s+([^\s:]+)\s*:/g)) {
       const scopeName = m[1]
       if (!scopeName || scopeName.startsWith('Test')) continue
-      const schema = extractScopeSchema(raw, scopeName, file)
-      if (!schema) continue
+      const extracted = extractScopeSchema(raw, scopeName, file)
+      if (!extracted) continue
+      const schema = mergeImportedTypes(extracted, moduleTypes)
       if (schema.moduleName) byModuleScope.set(`${schema.moduleName}.${schema.scopeName}`, schema)
       const list = byScope.get(schema.scopeName) ?? []
       if (!list.some((s) => s.moduleName === schema.moduleName && s.sourcePath === schema.sourcePath)) {

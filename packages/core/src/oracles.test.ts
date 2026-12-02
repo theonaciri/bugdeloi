@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  extractModuleTypes,
   extractScopeSchema,
   formatCatalaLiteral,
   generateOracleCatalaFile,
   interfaceScopeName,
   isQualifyingNonLlmOracle,
+  mergeImportedTypes,
   oracleLegiartis,
   validateOracleCases,
 } from './oracles.ts'
@@ -200,5 +202,89 @@ déclaration champ d'application AssietteComposite:
     const rawSig = `Interface publique :\ndéclaration structure RevenuTest:\n  donnée montant contenu argent\ndéclaration champ d'application BareScope:\n  entrée revenus contenu liste de RevenuTest\n  résultat total contenu argent`
     const bare = extractScopeSchema(rawSig, 'BareScope', 'blind-interface')
     expect(bare?.structs?.get('RevenuTest')?.get('montant')).toBe('argent')
+  })
+
+  test('gère les conditions (structure et portée), les types parenthésés et les composites importés', () => {
+    const typesModA = `> Module TypesA
+
+\`\`\`catala
+déclaration structure Revenu:
+  donnée montant contenu argent
+  condition source_française
+
+déclaration énumération Statut:
+  -- Exonéré
+  -- Plafonné contenu argent
+\`\`\`
+`
+    const typesModB = `> Module TypesB
+
+\`\`\`catala
+déclaration structure Revenu:
+  donnée brut contenu entier
+\`\`\`
+`
+    const mainSrc = `> Module CalculImport
+> Usage de TypesA
+> Usage de TypesB
+
+\`\`\`catala
+déclaration champ d'application EvalImport:
+  entrée résident condition
+  entrée revenus_a contenu liste de (TypesA.Revenu)
+  entrée revenu_b contenu (optionnel de (TypesB.Revenu))
+  résultat éligible condition
+  résultat statut contenu (TypesA.Statut)
+\`\`\`
+`
+    const modules = new Map([
+      ['TypesA', extractModuleTypes(typesModA)],
+      ['TypesB', extractModuleTypes(typesModB)],
+    ])
+    const extracted = extractScopeSchema(mainSrc, 'EvalImport', 'cgi/eval.catala_fr')
+    expect(extracted).not.toBeNull()
+    if (!extracted) return
+    const schema = mergeImportedTypes(extracted, modules)
+
+    const { cases, errors } = validateOracleCases(
+      [
+        {
+          id: 'import-cond-001',
+          interface: 'EvalImport@v1',
+          module: 'CalculImport',
+          source: {
+            kind: 'bofip_example',
+            ref: 'BOI-IMPORT § 1',
+            retrieved: '2026-12-02',
+            legal_units: ['LEGIARTI000006302200@1979-07-01'],
+          },
+          author: { handle: 'tester', role: 'oracle', family: 'openai' },
+          blind_to: [],
+          inputs: {
+            résident: true,
+            revenus_a: [{ montant: '500 €', source_française: false }],
+            revenu_b: { brut: 12 },
+          },
+          expected: {
+            éligible: true,
+            statut: { Plafonné: '100 €' },
+          },
+        },
+      ],
+      'import.yaml',
+    )
+    expect(errors).toEqual([])
+    const catala = generateOracleCatalaFile(schema, cases)
+    expect(catala).toContain('> Usage de TypesA')
+    expect(catala).toContain('> Usage de TypesB')
+    expect(catala).toContain('  règle c.résident rempli')
+    expect(catala).toContain(
+      '  définition c.revenus_a égal à [TypesA.Revenu { -- montant: 500€ -- source_française: faux }]',
+    )
+    expect(catala).toContain(
+      '  définition c.revenu_b égal à (Présent contenu (TypesB.Revenu { -- brut: 12 }))',
+    )
+    expect(catala).toContain('  assertion c.éligible = vrai')
+    expect(catala).toContain('  assertion c.statut = (TypesA.Statut.Plafonné contenu (100€))')
   })
 })

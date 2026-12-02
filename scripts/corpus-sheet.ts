@@ -77,9 +77,10 @@ function hasCalculableClassification(section: string): boolean {
 /** Vrai si la fiche classe au moins une disposition calculable ou d'appréciation (ouvre une traduction). */
 export function sheetNeedsInterface(sheet: string): boolean {
   const section = (classificationSection(sheet) ?? sheet).toLowerCase()
+  const plain = section.replace(/[*`]+/g, '')
   if (
     hasCalculableClassification(section) ||
-    /\bentr[ée]es?\s+d['’]appr[ée]ciation\b|\bappr[ée]ciation_[\p{L}\p{N}_]+/u.test(section)
+    /\bentr[ée]es?\s+d['’]appr[ée]ciation\b|\bappr[ée]ciation_[\p{L}\p{N}_]+/u.test(plain)
   ) {
     return true
   }

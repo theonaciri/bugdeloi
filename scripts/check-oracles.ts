@@ -12,11 +12,14 @@ import { chmodSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  extractModuleTypes,
   extractScopeSchema,
   generateOracleCatalaFile,
   interfaceScopeName,
   isIndependentOracle,
   isQualifyingNonLlmOracle,
+  type ModuleTypes,
+  mergeImportedTypes,
   type OracleCase,
   oracleLegiartis,
   type ScopeSchema,
@@ -52,14 +55,23 @@ function indexCorpusSchemas(workdir: string): {
   const byScope = new Map<string, ScopeSchema[]>()
   const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: workdir })).sort()
 
+  const rawByFile = new Map<string, string>()
+  const moduleTypes = new Map<string, ModuleTypes>()
   for (const file of files) {
     const raw = readFileSync(join(workdir, file), 'utf8')
+    rawByFile.set(file, raw)
+    const types = extractModuleTypes(raw)
+    if (types.moduleName) moduleTypes.set(types.moduleName, types)
+  }
+
+  for (const [file, raw] of rawByFile) {
     const scopeMatches = [...raw.matchAll(/déclaration\s+champ d'application\s+([^\s:]+)\s*:/g)]
     for (const m of scopeMatches) {
       const scopeName = m[1]
       if (!scopeName || scopeName.startsWith('Test')) continue
-      const schema = extractScopeSchema(raw, scopeName, file)
-      if (!schema) continue
+      const extracted = extractScopeSchema(raw, scopeName, file)
+      if (!extracted) continue
+      const schema = mergeImportedTypes(extracted, moduleTypes)
       if (schema.moduleName) {
         byModuleScope.set(`${schema.moduleName}.${schema.scopeName}`, schema)
       }

@@ -331,24 +331,46 @@ export interface FormatContext {
   enums?: Map<string, Map<string, string | null>>
 }
 
+export interface ModuleTypes {
+  moduleName: string | null
+  structs: Map<string, Map<string, string>>
+  enums: Map<string, Map<string, string | null>>
+  usedModules: string[]
+}
+
 export interface ScopeSchema extends FormatContext {
   sourcePath: string | null
   scopeName: string
   inputs: Map<string, string>
   outputs: Map<string, string>
+  /** Entrées de portée déclarées avec `condition` (définies via `règle c.<champ> rempli / non rempli`). */
+  conditionInputs?: Set<string>
   /** Modules importés par le fichier source (`> Usage de ...`). */
   usedModules?: string[]
 }
 
-/**
- * Lit les déclarations d'un fichier `.catala_fr` (nom de module éventuel, structures, énumérations,
- * types des entrées/sorties d'un champ d'application).
- */
-export function extractScopeSchema(
-  catalaSource: string,
-  scopeName: string,
-  sourcePath: string | null = null,
-): ScopeSchema | null {
+/** Retire les parenthèses englobantes équilibrées autour d'un type Catala (`(Revenu)` -> `Revenu`). */
+function unwrapType(typeName: string): string {
+  let t = typeName.trim()
+  while (t.startsWith('(') && t.endsWith(')')) {
+    let depth = 0
+    let wrapsWhole = true
+    for (let i = 0; i < t.length - 1; i++) {
+      if (t[i] === '(') depth++
+      else if (t[i] === ')') depth--
+      if (depth === 0) {
+        wrapsWhole = false
+        break
+      }
+    }
+    if (!wrapsWhole) break
+    t = t.slice(1, -1).trim()
+  }
+  return t
+}
+
+/** Extrait les déclarations de structures et d'énumérations d'un module Catala. */
+export function extractModuleTypes(catalaSource: string): ModuleTypes {
   const modMatch = /^>\s*Module\s+([A-Za-z0-9_]+)\s*$/m.exec(catalaSource)
   const moduleName = modMatch?.[1] ?? null
   const usedModules = [
@@ -358,27 +380,16 @@ export function extractScopeSchema(
   const fenced = [...catalaSource.matchAll(/```(?:catala-metadata|catala)\n([\s\S]*?)```/g)].map(
     (m) => m[1] ?? '',
   )
-  // Accepte aussi une signature publique nue (ex. `context_pack.objective` d'une tâche oracle).
   const blocks = fenced.length > 0 ? fenced : [catalaSource]
-  const inputs = new Map<string, string>()
-  const outputs = new Map<string, string>()
-  const enumConstructors = new Map<string, string>()
   const structs = new Map<string, Map<string, string>>()
   const enums = new Map<string, Map<string, string | null>>()
-  let foundScope = false
 
   for (const block of blocks) {
-    let mode: 'none' | 'scope' | 'enum' | 'struct' = 'none'
+    let mode: 'none' | 'enum' | 'struct' = 'none'
     let currentType = ''
     for (const rawLine of block.split('\n')) {
       const line = rawLine.replace(/#.*/, '').trimEnd()
       const trimmed = line.trim()
-      const scopeHead = /^déclaration\s+champ d'application\s+([^\s:]+)\s*:/.exec(trimmed)
-      if (scopeHead) {
-        mode = scopeHead[1] === scopeName ? 'scope' : 'none'
-        if (mode === 'scope') foundScope = true
-        continue
-      }
       const structHead = /^déclaration\s+structure\s+([^\s:]+)\s*:/.exec(trimmed)
       if (structHead?.[1]) {
         mode = 'struct'
@@ -397,20 +408,129 @@ export function extractScopeSchema(
         mode = 'none'
         continue
       }
-      if (mode === 'scope') {
-        const m = /^\s+(entrée|résultat)\s+([^\s]+)\s+contenu\s+(.+?)\s*$/.exec(line)
-        if (m?.[1] && m[2] && m[3]) {
-          if (m[1] === 'entrée') inputs.set(m[2], m[3])
-          else outputs.set(m[2], m[3])
+      if (mode === 'struct' && currentType) {
+        const dataMatch = /^\s+donnée\s+([^\s]+)\s+contenu\s+(.+?)\s*$/.exec(line)
+        if (dataMatch?.[1] && dataMatch[2]) {
+          structs.get(currentType)?.set(dataMatch[1], dataMatch[2].trim())
+          continue
         }
-      } else if (mode === 'struct' && currentType) {
-        const m = /^\s+donnée\s+([^\s]+)\s+contenu\s+(.+?)\s*$/.exec(line)
-        if (m?.[1] && m[2]) structs.get(currentType)?.set(m[1], m[2])
+        const condMatch = /^\s+condition\s+([^\s]+)\s*$/.exec(line)
+        if (condMatch?.[1]) structs.get(currentType)?.set(condMatch[1], 'booléen')
       } else if (mode === 'enum' && currentType) {
         const m = /^\s+--\s+([^\s:]+)(?:\s+contenu\s+(.+?))?\s*$/.exec(line)
-        if (m?.[1]) {
-          enumConstructors.set(m[1], currentType)
-          enums.get(currentType)?.set(m[1], m[2]?.trim() ?? null)
+        if (m?.[1]) enums.get(currentType)?.set(m[1], m[2]?.trim() ?? null)
+      }
+    }
+  }
+  return { moduleName, structs, enums, usedModules }
+}
+
+function qualifyTypeExpr(typeExpr: string, mod: string, localNames: Set<string>): string {
+  const t = unwrapType(typeExpr)
+  const opt = /^optionnel\s+de\s+(.+)$/.exec(t)
+  if (opt?.[1]) return `optionnel de ${qualifyTypeExpr(opt[1], mod, localNames)}`
+  const list = /^liste\s+de\s+(.+)$/.exec(t)
+  if (list?.[1]) return `liste de ${qualifyTypeExpr(list[1], mod, localNames)}`
+  if (!t.includes('.') && localNames.has(t)) return `${mod}.${t}`
+  return t
+}
+
+/**
+ * Complète un `ScopeSchema` avec les structures et énumérations qualifiées (`Module.Type`)
+ * déclarées dans les modules importés (`> Usage de ...`), en conservant leur identité par module.
+ */
+export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, ModuleTypes>): ScopeSchema {
+  if (!schema.usedModules?.length) return schema
+  const structs = new Map(schema.structs ?? [])
+  const enums = new Map(schema.enums ?? [])
+  const visited = new Set<string>()
+  const queue = [...schema.usedModules]
+  while (queue.length > 0) {
+    const modName = queue.shift()
+    if (!modName || visited.has(modName)) continue
+    visited.add(modName)
+    const mod = modules.get(modName)
+    if (!mod) continue
+    const localNames = new Set([...mod.structs.keys(), ...mod.enums.keys()])
+    for (const [structName, fields] of mod.structs) {
+      const qualName = `${modName}.${structName}`
+      if (!structs.has(qualName)) {
+        const qualFields = new Map<string, string>()
+        for (const [f, ftype] of fields) qualFields.set(f, qualifyTypeExpr(ftype, modName, localNames))
+        structs.set(qualName, qualFields)
+      }
+    }
+    for (const [enumName, variants] of mod.enums) {
+      const qualName = `${modName}.${enumName}`
+      if (!enums.has(qualName)) {
+        const qualVariants = new Map<string, string | null>()
+        for (const [ctor, ptype] of variants) {
+          qualVariants.set(ctor, ptype === null ? null : qualifyTypeExpr(ptype, modName, localNames))
+        }
+        enums.set(qualName, qualVariants)
+      }
+    }
+    for (const dep of mod.usedModules) {
+      if (!visited.has(dep)) queue.push(dep)
+    }
+  }
+  return { ...schema, structs, enums }
+}
+
+/**
+ * Lit les déclarations d'un fichier `.catala_fr` (nom de module éventuel, structures, énumérations,
+ * types des entrées/sorties d'un champ d'application).
+ */
+export function extractScopeSchema(
+  catalaSource: string,
+  scopeName: string,
+  sourcePath: string | null = null,
+): ScopeSchema | null {
+  const { moduleName, structs, enums, usedModules } = extractModuleTypes(catalaSource)
+  const fenced = [...catalaSource.matchAll(/```(?:catala-metadata|catala)\n([\s\S]*?)```/g)].map(
+    (m) => m[1] ?? '',
+  )
+  // Accepte aussi une signature publique nue (ex. `context_pack.objective` d'une tâche oracle).
+  const blocks = fenced.length > 0 ? fenced : [catalaSource]
+  const inputs = new Map<string, string>()
+  const outputs = new Map<string, string>()
+  const conditionInputs = new Set<string>()
+  const enumConstructors = new Map<string, string>()
+  for (const [enumName, variants] of enums) {
+    for (const ctor of variants.keys()) enumConstructors.set(ctor, enumName)
+  }
+  let foundScope = false
+
+  for (const block of blocks) {
+    let mode: 'none' | 'scope' = 'none'
+    for (const rawLine of block.split('\n')) {
+      const line = rawLine.replace(/#.*/, '').trimEnd()
+      const trimmed = line.trim()
+      const scopeHead = /^déclaration\s+champ d'application\s+([^\s:]+)\s*:/.exec(trimmed)
+      if (scopeHead) {
+        mode = scopeHead[1] === scopeName ? 'scope' : 'none'
+        if (mode === 'scope') foundScope = true
+        continue
+      }
+      if (/^déclaration\s+/.test(trimmed) || /^champ d'application\s+/.test(trimmed)) {
+        mode = 'none'
+        continue
+      }
+      if (mode === 'scope') {
+        const dataMatch = /^\s+(entrée|résultat)\s+([^\s]+)\s+contenu\s+(.+?)\s*$/.exec(line)
+        if (dataMatch?.[1] && dataMatch[2] && dataMatch[3]) {
+          if (dataMatch[1] === 'entrée') inputs.set(dataMatch[2], dataMatch[3].trim())
+          else outputs.set(dataMatch[2], dataMatch[3].trim())
+          continue
+        }
+        const condMatch = /^\s+(entrée|résultat)\s+([^\s]+)\s+condition\s*$/.exec(line)
+        if (condMatch?.[1] && condMatch[2]) {
+          if (condMatch[1] === 'entrée') {
+            inputs.set(condMatch[2], 'booléen')
+            conditionInputs.add(condMatch[2])
+          } else {
+            outputs.set(condMatch[2], 'booléen')
+          }
         }
       }
     }
@@ -423,6 +543,7 @@ export function extractScopeSchema(
     scopeName,
     inputs,
     outputs,
+    conditionInputs,
     enumConstructors,
     structs,
     enums,
@@ -480,11 +601,11 @@ export function formatCatalaLiteral(
     enumConstructorsOrCtx instanceof Map
       ? { moduleName, enumConstructors: enumConstructorsOrCtx }
       : enumConstructorsOrCtx
-  const t = typeName.trim()
+  const t = unwrapType(typeName)
 
   const optMatch = /^optionnel\s+de\s+(.+)$/.exec(t)
   if (optMatch?.[1]) {
-    const inner = optMatch[1].trim()
+    const inner = unwrapType(optMatch[1])
     if (value === null || value === 'Absent') return 'Absent'
     if (isRecord(value)) {
       const keys = Object.keys(value)
@@ -501,7 +622,7 @@ export function formatCatalaLiteral(
     if (!Array.isArray(value)) {
       throw new Error(`Liste attendue pour le type Catala "${t}"`)
     }
-    const inner = listMatch[1].trim()
+    const inner = unwrapType(listMatch[1])
     if (value.length === 0) return '[]'
     return `[${value.map((item) => formatCatalaLiteral(item, inner, ctx)).join('; ')}]`
   }
@@ -523,13 +644,13 @@ export function formatCatalaLiteral(
       }
       parts.push(`-- ${fieldName}: ${formatCatalaLiteral(value[fieldName] as OracleValue, fieldType, ctx)}`)
     }
-    const qual = ctx.moduleName ? `${ctx.moduleName}.${t}` : t
+    const qual = t.includes('.') ? t : ctx.moduleName ? `${ctx.moduleName}.${t}` : t
     return `${qual} { ${parts.join(' ')} }`
   }
 
   const enumVariants = ctx.enums?.get(t)
   if (enumVariants) {
-    const qual = ctx.moduleName ? `${ctx.moduleName}.${t}` : t
+    const qual = t.includes('.') ? t : ctx.moduleName ? `${ctx.moduleName}.${t}` : t
     if (typeof value === 'string') {
       const ctor = value.trim()
       if (!enumVariants.has(ctor)) {
@@ -663,7 +784,11 @@ export function generateOracleCatalaFile(schema: ScopeSchema, cases: OracleCase[
         throw new Error(`Oracle ${c.id} : entrée "${field}" absente de ${scopeRef}`)
       }
       const lit = formatCatalaLiteral(val, typeName, schema)
-      bodyLines.push(`  définition c.${field} égal à ${lit}`)
+      if (schema.conditionInputs?.has(field)) {
+        bodyLines.push(`  règle c.${field} ${lit === 'vrai' ? 'rempli' : 'non rempli'}`)
+      } else {
+        bodyLines.push(`  définition c.${field} égal à ${lit}`)
+      }
     }
 
     for (const [field, val] of Object.entries(c.expected)) {

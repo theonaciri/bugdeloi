@@ -143,7 +143,8 @@ describe('classement des fiches d’analyse', () => {
       '',
       '## Classement des alinéas',
       '',
-      '1. Entrée d’appréciation pour la notion de résidence principale.',
+      '- Hors périmètre : renvoi.',
+      '- **Entrée** d’appréciation : résidence principale.',
     ].join('\n')
     expect(classifyAnalysis(avecEntree)).toBe('mixte')
   })
