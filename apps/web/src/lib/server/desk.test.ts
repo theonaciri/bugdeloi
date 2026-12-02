@@ -6,13 +6,14 @@ import {
   deskTask,
   event,
   legalArticle,
+  legalSection,
   legalText,
   schema,
 } from '@bugdeloi/db'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { claimTask, updateLease } from './desk.ts'
-import { notaText } from './desk-catalog.ts'
+import { notaText, sectionPathField } from './desk-catalog.ts'
 import { createDeskRateLimiter } from './desk-http.ts'
 import { deskInput, parseDeskInput, parseDeskNextInput } from './desk-input.ts'
 
@@ -84,6 +85,13 @@ describe('schémas du desk', () => {
       nota: 'Littéral &#8804; et <b>.',
     })
     expect(notaText('   <p></p> ')).toEqual({})
+  })
+
+  test('normalise section_path et omet le champ quand la liste est vide', () => {
+    expect(sectionPathField(['  Livre I  ', '', 'Section 2'])).toEqual({
+      section_path: ['Livre I', 'Section 2'],
+    })
+    expect(sectionPathField(['   ', ''])).toEqual({})
   })
 })
 
@@ -232,6 +240,26 @@ test.skipIf(!reachable)(
       await database.transaction(
         async (tx) => {
           await tx.insert(legalText).values({ id: textId, title: 'Code fictif' })
+          await tx.insert(legalSection).values([
+            {
+              id: 'LEGISCTA999000000000',
+              textId,
+              parentId: null,
+              path: `${textId}.LEGISCTA999000000000`,
+              depth: 1,
+              position: 0,
+              title: 'Livre I : Impôts fictifs',
+            },
+            {
+              id: 'LEGISCTA999000000001',
+              textId,
+              parentId: 'LEGISCTA999000000000',
+              path: `${textId}.LEGISCTA999000000000.LEGISCTA999000000001`,
+              depth: 2,
+              position: 0,
+              title: 'Section 1 : Taux fictif',
+            },
+          ])
           await tx.insert(legalArticle).values(
             ids.map((id, index) => ({
               id,
@@ -266,6 +294,10 @@ test.skipIf(!reachable)(
         [],
       )
       expect(withVersion?.task.context_pack.nota).toBe('Note fictive : abrogée à une date.')
+      expect(withVersion?.task.context_pack.section_path).toEqual([
+        'Livre I : Impôts fictifs',
+        'Section 1 : Taux fictif',
+      ])
       const withoutNota = claims.find((claim) => claim?.task.node === ids[2])
       expect(withoutNota?.task.context_pack).not.toHaveProperty('nota')
       if (!withoutNota) throw new Error('Bail sans note absent')
@@ -284,13 +316,17 @@ test.skipIf(!reachable)(
       const reclaimedWithNota = await claimTask(database, { ...assignment, handle: 'extra' })
       expect(reclaimedWithNota?.task.node).toBe(ids[2])
       expect(reclaimedWithNota?.task.context_pack.nota).toBe('Note ajoutée ≤ 2027.')
+      expect(reclaimedWithNota?.task.context_pack.section_path).toEqual([
+        'Livre I : Impôts fictifs',
+        'Section 1 : Taux fictif',
+      ])
       if (!reclaimedWithNota) throw new Error('Tâche reprise avec note absente')
 
       await database.transaction(
         (tx) =>
           tx
             .update(legalArticle)
-            .set({ notaHtml: null })
+            .set({ notaHtml: null, sectionId: null })
             .where(eq(legalArticle.id, ids[2] as string)),
         { accessMode: 'read write' },
       )
@@ -298,6 +334,7 @@ test.skipIf(!reachable)(
       const reclaimedCleared = await claimTask(database, { ...assignment, handle: 'extra-2' })
       expect(reclaimedCleared?.task.node).toBe(ids[2])
       expect(reclaimedCleared?.task.context_pack).not.toHaveProperty('nota')
+      expect(reclaimedCleared?.task.context_pack).not.toHaveProperty('section_path')
 
       const first = claims[0]
       if (!first) throw new Error('Bail de test absent')
@@ -316,6 +353,7 @@ test.skipIf(!reachable)(
             await tx.delete(event).where(inArray(event.subject, taskIds))
             await tx.delete(deskTask).where(inArray(deskTask.id, taskIds))
             await tx.delete(legalArticle).where(eq(legalArticle.textId, textId))
+            await tx.delete(legalSection).where(eq(legalSection.textId, textId))
             await tx.delete(legalText).where(eq(legalText.id, textId))
           },
           { accessMode: 'read write' },

@@ -7,6 +7,7 @@ import {
   newDeskTask,
   newDeskTaskFilter,
   notaText,
+  sectionPathField,
   taskArticle,
   taskLabel,
 } from './desk-catalog.ts'
@@ -109,14 +110,22 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
     const unitId = row.payload.legal_units[0]?.legiarti
     const [article] = unitId
       ? await tx
-          .select({ notaHtml: legalArticle.notaHtml })
+          .select({ notaHtml: legalArticle.notaHtml, sectionId: legalArticle.sectionId })
           .from(legalArticle)
           .where(eq(legalArticle.id, unitId))
       : []
     const payload = article
-      ? (() => {
-          const { nota: _, ...contextPack } = row.payload.context_pack
-          return { ...row.payload, context_pack: { ...contextPack, ...notaText(article.notaHtml) } }
+      ? await (async () => {
+          const sections = await sectionTitles(tx, article.sectionId)
+          const { nota: _nota, section_path: _sectionPath, ...contextPack } = row.payload.context_pack
+          return {
+            ...row.payload,
+            context_pack: {
+              ...contextPack,
+              ...notaText(article.notaHtml),
+              ...sectionPathField(sections),
+            },
+          }
         })()
       : row.payload
     return { task: { ...payload, id: row.id, role }, lease, expires_at: row.expires_at }
@@ -135,15 +144,9 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
     if (!article) return null
 
     const spec = role === 'translate' ? frozenInterfaces().get(article.id) : undefined
+    const sections = await sectionTitles(tx, article.sectionId)
     const path =
-      spec && !spec.path
-        ? catalaPath(
-            article.textId,
-            await sectionTitles(tx, article.sectionId),
-            article.articleNumber,
-            article.id,
-          )
-        : undefined
+      spec && !spec.path ? catalaPath(article.textId, sections, article.articleNumber, article.id) : undefined
     const others = article.versionIds.filter((v) => v !== article.id)
     const otherVersions = others.length
       ? (
@@ -159,7 +162,7 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
           source_url: legifranceArticleUrl(v.id),
         }))
       : []
-    const task = newDeskTask(article, role, path, otherVersions)
+    const task = newDeskTask(article, role, path, otherVersions, sections)
     const [row] = await tx
       .insert(deskTask)
       .values({ ...task, ...reservation })

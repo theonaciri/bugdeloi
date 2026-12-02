@@ -20,13 +20,13 @@ Usage : tools/bdl.sh <commande>
   next [N]                    Réserver N tâches (1 par défaut) et préparer leurs fichiers.
   beat <task_id> | --all      Renouveler un bail, ou tous les baux locaux.
   check <task_id>             Contrôler la contribution et lancer les tests Catala.
-  check <fichier.catala_fr>…  Même contrôle sans bail (après le dépôt, pour corriger une relecture).
+  check <fichier>…            Même contrôle sans bail (.catala_fr ou analyses/*.md).
   submit <task_id>            Un commit et une pull request pour une tâche.
   submit-batch <task_id>...   Un commit et une pull request pour un lot de tâches du même rôle.
   release <task_id> <motif>   Libérer le bail.
   doc                         Afficher la documentation Catala utile (version 1.3.2).
 
-Configuration : BDL_ORIGIN, BDL_HANDLE, BDL_FAMILY, BDL_MODEL, BDL_ROLE, BDL_IMAGE.
+Configuration : BDL_ORIGIN, BDL_HANDLE, BDL_FAMILY, BDL_MODEL, BDL_ROLE, BDL_IMAGE, BDL_OFFLINE.
 HELP
 }
 
@@ -163,6 +163,52 @@ save_skeleton() {
   )
 }
 
+save_analysis_skeleton() {
+  local file=$1
+  safe_path "$file" || die "Chemin de fiche d’analyse non autorisé."
+  [[ ! -e $file ]] || return 0
+
+  jq -e '
+    .task.legal_units[0] as $unit
+    | ($unit.legiarti | type == "string" and test("^LEGIARTI[0-9]{12}$"))
+      and ($unit.text | type == "string" and length > 0)
+  ' "$lease_file" >/dev/null || die "Identifiant ou texte LEGI manquant ou invalide. Bail conservé."
+  mkdir -p -- "${file%/*}"
+  (
+    set -o noclobber
+    jq -jr '
+      .task.context_pack as $ctx
+      | .task.legal_units[0] as $u
+      | ($ctx.article_number | if type == "string" and length > 0 then gsub("[[:cntrl:]]"; " ") else "" end) as $num
+      | ($ctx.code_title | if type == "string" and length > 0 then gsub("[[:cntrl:]]"; " ") else "" end) as $code
+      | ($u.source_url | if type == "string" and length > 0 then . else "https://www.legifrance.gouv.fr/codes/article_lc/\($u.legiarti)" end) as $url
+      | (if $num != "" and $code != "" then "# Article \($num) (\($code))"
+         elif $num != "" then "# Article \($num)"
+         else "# \($u.legiarti)" end) as $title
+      | (if ($u.date_debut | type == "string" and length > 0) then
+           if ($u.date_fin | type == "string" and length > 0 and . != "2999-01-01") then
+             "Source [LEGI \($u.legiarti)](\($url)), version applicable du \($u.date_debut) (fin le \($u.date_fin) exclu)."
+           else
+             "Source [LEGI \($u.legiarti)](\($url)), version applicable du \($u.date_debut) (sans date de fin connue)."
+           end
+         else
+           "Source [LEGI \($u.legiarti)](\($url))."
+         end) as $source
+      | (if ($ctx.section_path | type == "array" and length > 0) then
+           "\n\nHiérarchie LEGI : \($ctx.section_path | map(tostring) | join(" > "))."
+         else "" end) as $hierarchy
+      | (if ($u.text_sha256 | type == "string" and length > 0) then
+           "\n\nEmpreinte normalisée SHA-256 `\($u.text_sha256)`."
+         else "" end) as $hash
+      | ($u.text | sub("\n+$"; "") | split("\n") | map(if length == 0 then ">" else "> " + . end) | join("\n")) as $quote
+      | (if ($ctx.nota | type == "string" and length > 0) then
+           "\n\n### Note LEGI (hors empreinte)\n\n\($ctx.nota)"
+         else "" end) as $nota
+      | "\($title)\n\n\($source)\($hierarchy)\($hash)\n\n\($quote)\($nota)\n\n## Interface proposée\n\n<!-- À compléter : nom `NomDescriptif@v1`, entrées/sorties typées et bloc catala de déclaration (sauf si l’article est entièrement hors périmètre ou à préciser). -->\n\n## Classement des alinéas\n\n<!-- À compléter : classer chaque alinéa (calculable, entrée d’appréciation ou hors périmètre), lister les renvois et trancher les ambiguïtés éventuelles. -->\n"
+    ' "$lease_file" > "$file"
+  )
+}
+
 desk_next() {
   curl --disable --silent --max-time 15 --globoff --get \
     --data-urlencode "handle=$handle" --data-urlencode "role=$role" --data-urlencode "family=$family" \
@@ -222,6 +268,9 @@ next_task() {
   if [[ $first_path == *.catala_fr ]]; then
     [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
     save_skeleton "$first_path"
+  elif [[ $first_path == analyses/*.md || $first_path == corpus/analyses/*.md ]]; then
+    [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
+    save_analysis_skeleton "$first_path"
   fi
   rm -f -- "$response"
   trap - EXIT
@@ -317,18 +366,30 @@ load_paths() {
   done <<< "$paths"
 }
 
+check_cleanup() {
+  [[ -z ${stage_dir:-} ]] || rm -rf -- "$stage_dir"
+  [[ -z ${sheet_dir:-} ]] || rm -rf -- "$sheet_dir"
+  stage_dir=
+  sheet_dir=
+}
+
 check_task() {
-  local engine path
-  local -a catala_paths=() yaml_paths=()
+  local engine path emitted
+  local -a catala_paths=() yaml_paths=() sheet_paths=() emitted_sheets=() sheet_cmd=()
   need bun
+  stage_dir=
+  sheet_dir=
+  trap check_cleanup EXIT
   for path in "${allowed_paths[@]}"; do
     if [[ $path == *.catala_fr ]]; then
       catala_paths+=("${path#corpus/}")
     elif [[ $path == corpus/oracles/*.yaml || $path == corpus/oracles/*/*.yaml ]]; then
       yaml_paths+=("$path")
+    elif [[ $path == corpus/analyses/*.md ]]; then
+      sheet_paths+=("$path")
     fi
   done
-  if (( ${#yaml_paths[@]} > 0 && ${#catala_paths[@]} == 0 )); then
+  if (( ${#yaml_paths[@]} > 0 && ${#catala_paths[@]} == 0 && ${#sheet_paths[@]} == 0 )); then
     # Contrôle aveugle pour les tâches oracle : valide le schéma YAML sans jamais lire blind_to.
     bun -e '
       import { readFileSync } from "node:fs";
@@ -344,6 +405,8 @@ check_task() {
       }
       console.log(`[OK] Schéma d’oracles valide (${process.argv.length - 1} fichier(s), ${total} cas).`);
     ' "${yaml_paths[@]}"
+    check_cleanup
+    trap - EXIT
     return 0
   fi
   if [[ -n ${lease_file:-} ]]; then
@@ -351,13 +414,32 @@ check_task() {
       die "Le contrôle parcourt le corpus et cette tâche déclare des fichiers à garder aveugles."
   fi
   bun scripts/check-corpus-pr.ts
+  if (( ${#sheet_paths[@]} )); then
+    sheet_dir=$(mktemp -d)
+    sheet_cmd=(scripts/check-sheets.ts --files "${sheet_paths[@]}" --emit-dir "$sheet_dir")
+    [[ ${BDL_OFFLINE:-0} != 1 ]] || sheet_cmd+=(--offline)
+    BDL_ORIGIN="$origin" bun "${sheet_cmd[@]}"
+    while IFS= read -r -d '' emitted; do
+      emitted_sheets+=("$emitted")
+    done < <(cd "$sheet_dir" && find . -name '*.catala_fr' -print0 | sort -z)
+    if (( ${#emitted_sheets[@]} )); then
+      engine=$(container_engine)
+      chmod -R a+rX "$sheet_dir"
+      "$engine" run --rm --pull=never --network=none --read-only \
+        --security-opt=no-new-privileges --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
+        -v "$sheet_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
+        --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
+        -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
+        -w /work "$image" \
+        sh -c 'for f; do clerk typecheck --color=never "$f" || exit 1; done' sh "${emitted_sheets[@]}"
+    fi
+  fi
   if (( ${#catala_paths[@]} )); then
     engine=$(container_engine)
     local corpus_dir=$PWD/corpus
     if [[ -n $(find corpus -mindepth 1 -type d -name '*-*' -print -quit) ]]; then
       # clerk 1.3.2 écarte certains dossiers à tiret : contrôler une copie renommée (tools/stage-corpus.sh).
       stage_dir=$(mktemp -d)
-      trap 'rm -rf -- "${stage_dir:?}"' EXIT
       tools/stage-corpus.sh corpus "$stage_dir"
       corpus_dir=$stage_dir
       local i dir
@@ -373,6 +455,8 @@ check_task() {
       -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
       -w /work "$image" clerk test --color=never "${catala_paths[@]}"
   fi
+  check_cleanup
+  trap - EXIT
 }
 
 # Liste Markdown des commentaires « # TODO juridique » des fichiers donnés, suites de ligne comprises :
@@ -559,18 +643,19 @@ main() {
       fi ;;
     check)
       at_repo_root
-      if [[ $# -ge 1 && $1 == *.catala_fr ]]; then
+      if [[ $# -ge 1 && ( $1 == *.catala_fr || $1 == *.md ) ]]; then
         local file
         allowed_paths=()
         for file in "$@"; do
-          [[ $file == *.catala_fr ]] || die "Usage : check <task_id> | check <fichier.catala_fr>..."
+          [[ $file == *.catala_fr || $file == analyses/*.md || $file == corpus/analyses/*.md ]] ||
+            die "Usage : check <task_id> | check <fichier.catala_fr|analyses/LEGIARTI….md>..."
           [[ $file == corpus/* ]] || file=corpus/$file
           safe_path "$file" && [[ -f $file ]] || die "Fichier du corpus introuvable : $file."
           allowed_paths+=("$file")
         done
         check_task
       else
-        [[ $# == 1 ]] || die "Usage : check <task_id> | check <fichier.catala_fr>..."
+        [[ $# == 1 ]] || die "Usage : check <task_id> | check <fichier.catala_fr|analyses/LEGIARTI….md>..."
         valid_task_id "$1" || die "Identifiant de tâche invalide."
         load_lease "$1"
         load_paths
