@@ -51,10 +51,13 @@ describe('contrôle des fiches', () => {
   })
 
   test('n’exige pas de bloc catala pour une fiche hors périmètre ou à préciser', () => {
-    const horsPerimetre = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\n- Alinéa unique, hors périmètre : renvoi à un arrêté, non  calculable et laissé à l’appréciation de l’organe.\n`
+    const horsPerimetre = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\n- Alinéa unique, hors périmètre : renvoi à un arrêté, non  **calculable** et laissé à l’appréciation de l’organe.\n`
     expect(sheetErrors(path, horsPerimetre, record, true)).toEqual([])
     const aPreciser = `${sheet(undefined, 'Découpage à préciser.')}\n## Classement des alinéas\n\n- Alinéa unique, à préciser.\n`
     expect(sheetErrors(path, aPreciser, record, true)).toEqual([])
+    // Une négation dans un paragraphe ne masque pas « Calculable » dans le paragraphe suivant.
+    const mixteAcrossPara = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\nHors périmètre : réponse non\n\nCalculable : montant déterminé.\n`
+    expect(sheetErrors(path, mixteAcrossPara, record, true)).toHaveLength(1)
   })
 
   test('signale une variante HorsChamp non décrite, une appréciation omise, une note LEGI non reproduite ou une v2 sans diff', () => {

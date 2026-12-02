@@ -119,13 +119,24 @@ describe('classement des fiches d’analyse', () => {
       '',
       '## Classement des alinéas',
       '',
-      '1. Hors périmètre : disposition non  calculable qui éclaire l’appréciation de l’organe.',
+      '1. Hors périmètre : disposition non  **calculable** qui éclaire l’appréciation de l’organe.',
       '',
       '## Remarques',
       '',
       'Calculable ailleurs.',
     ].join('\n')
     expect(classifyAnalysis(hors)).toBe('hors_perimetre')
+
+    const mixteAcrossPara = [
+      '# Article test paragraphe',
+      '',
+      '## Classement des alinéas',
+      '',
+      'Hors périmètre : réponse non',
+      '',
+      'Calculable : montant déterminé.',
+    ].join('\n')
+    expect(classifyAnalysis(mixteAcrossPara)).toBe('mixte')
 
     const avecEntree = [
       '# Article test',

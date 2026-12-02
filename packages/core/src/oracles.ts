@@ -66,6 +66,7 @@ const INTERFACE_RE = /^(\p{Lu}[\p{L}\p{N}_]*)@(v\d+)$/u
 const LEGAL_UNIT_RE = /^(LEGIARTI\d{12})@(\d{4}-\d{2}-\d{2})$/
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const MAX_VALUE_DEPTH = 8
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Date)
@@ -96,8 +97,9 @@ function normalizeOracleValue(
     return { ok: true, value: items }
   }
   if (isRecord(v)) {
-    const out: Record<string, OracleValue> = {}
+    const out: Record<string, OracleValue> = Object.create(null)
     for (const [k, val] of Object.entries(v)) {
+      if (FORBIDDEN_KEYS.has(k)) return { ok: false, reason: `clé réservée \`${k}\` interdite` }
       const normalized = normalizeOracleValue(val, depth + 1)
       if (!normalized.ok) return { ok: false, reason: `champ \`${k}\` (${normalized.reason})` }
       out[k] = normalized.value
@@ -217,9 +219,14 @@ export function validateOracleCases(raw: unknown, fileLabel: string): OracleVali
       errors.push(`${prefix} (${id}) : \`inputs\` doit contenir au moins une entrée.`)
       continue
     }
-    const inputs: Record<string, OracleValue> = {}
+    const inputs: Record<string, OracleValue> = Object.create(null)
     let badField = false
     for (const [k, v] of Object.entries(entry.inputs)) {
+      if (FORBIDDEN_KEYS.has(k)) {
+        errors.push(`${prefix} (${id}) : entrée \`${k}\` interdite.`)
+        badField = true
+        continue
+      }
       const normalized = normalizeOracleValue(v)
       if (!normalized.ok) {
         errors.push(`${prefix} (${id}) : entrée \`${k}\` invalide (${normalized.reason}).`)
@@ -234,8 +241,13 @@ export function validateOracleCases(raw: unknown, fileLabel: string): OracleVali
       errors.push(`${prefix} (${id}) : \`expected\` doit contenir au moins une sortie attendue.`)
       continue
     }
-    const expected: Record<string, OracleValue> = {}
+    const expected: Record<string, OracleValue> = Object.create(null)
     for (const [k, v] of Object.entries(entry.expected)) {
+      if (FORBIDDEN_KEYS.has(k)) {
+        errors.push(`${prefix} (${id}) : sortie attendue \`${k}\` interdite.`)
+        badField = true
+        continue
+      }
       const normalized = normalizeOracleValue(v)
       if (!normalized.ok) {
         errors.push(`${prefix} (${id}) : sortie attendue \`${k}\` invalide (${normalized.reason}).`)
@@ -502,7 +514,7 @@ export function formatCatalaLiteral(
     }
     const parts: string[] = []
     for (const [fieldName, fieldType] of structFields) {
-      if (!(fieldName in value)) {
+      if (!Object.hasOwn(value, fieldName)) {
         throw new Error(`Champ obligatoire "${fieldName}" absent pour la structure Catala "${t}"`)
       }
       parts.push(`-- ${fieldName}: ${formatCatalaLiteral(value[fieldName] as OracleValue, fieldType, ctx)}`)
