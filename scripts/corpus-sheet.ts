@@ -55,10 +55,91 @@ export function citedText(sheet: string): string | null {
 export function sheetVersion(sheet: string): string | null {
   const header = sheet.split(/^##\s/m)[0] ?? ''
   return (
-    /version(?:\s+en\s+vigueur)?\s+(?:du|depuis\s+le|à\s+compter\s+du)\s+(\d{4}-\d{2}-\d{2})/i.exec(
+    /version(?:\s+(?:en\s+vigueur|applicable))?\s+(?:du|depuis\s+le|à\s+compter\s+du)\s+(\d{4}-\d{2}-\d{2})/i.exec(
       header,
     )?.[1] ?? null
   )
+}
+
+/** Vrai si la fiche classe au moins une disposition calculable ou d'appréciation (ouvre une traduction). */
+export function sheetNeedsInterface(sheet: string): boolean {
+  const section = (sheet.split(/^##\s+Classement/im)[1] ?? sheet).toLowerCase()
+  if (/\bcalculable\b/.test(section) || /appr[ée]ciation/.test(section)) return true
+  if (/hors[_\s-]p[ée]rim[èe]tre/.test(section) || /[àa]\s+pr[ée]ciser/.test(section)) return false
+  return true
+}
+
+/**
+ * Contrôles mécaniques de cohérence interne d'une fiche d'analyse :
+ * - si une énumération de résultat déclare `HorsChamp`, la prose de la fiche précise quand ce cas est produit ;
+ * - si l'interface déclare une entrée `appréciation_…`, le classement signale qu'une qualification est reçue ;
+ * - si le classement renvoie à « note LEGI », la fiche comporte une section/ligne « Note LEGI » ;
+ * - une fiche vN (N >= 2) indique ce qui change par rapport à la version précédente.
+ */
+export function sheetConsistencyErrors(sheet: string, isVersioned: boolean): string[] {
+  const errors: string[] = []
+  const block = interfaceBlock(sheet)
+  const classification = sheet.split(/^##\s+Classement[^\n]*\n/im)[1] ?? ''
+  const prose = sheet.replace(/```catala[\s\S]*?```/g, ' ')
+
+  if (block && classification) {
+    // 1. Variante HorsChamp dans une énumération de résultat non décrite dans la fiche.
+    const enumsWithHorsChamp = new Set<string>()
+    let currentEnum: string | null = null
+    for (const line of block.split('\n')) {
+      const enumHead = /^\s*déclaration\s+énumération\s+([^\s:]+)\s*:/.exec(line)
+      if (enumHead?.[1]) {
+        currentEnum = enumHead[1]
+      } else if (currentEnum && /^\s*--\s+HorsChamp\b/.test(line)) {
+        enumsWithHorsChamp.add(currentEnum)
+      } else if (currentEnum && /^\s*\S/.test(line) && !/^\s*(?:--|#|donnée\s)/.test(line)) {
+        currentEnum = null
+      }
+    }
+    for (const m of block.matchAll(
+      /^\s*résultat\s+\S+\s+contenu\s+(?:(?:optionnel|liste)\s+de\s+)*([^\s:]+)/gm,
+    )) {
+      if (m[1] && enumsWithHorsChamp.has(m[1]) && !/(?:HorsChamp|hors[\s-]champ)/i.test(prose)) {
+        errors.push(`la variante de résultat « HorsChamp » (${m[1]}) doit être définie dans la fiche.`)
+      }
+    }
+
+    // 2. Entrées appréciation_… mentionnées dans le classement.
+    const appreciations = [...block.matchAll(/^\s*entrée\s+(appréciation_[^\s]+)\s+contenu\b/gm)]
+      .map((m) => m[1])
+      .filter((v): v is string => Boolean(v))
+    if (
+      appreciations.length > 0 &&
+      !/(?:appr[ée]ciation|qualif|re[çc]ue|fournie|en\s+entr[ée]e)/i.test(classification)
+    ) {
+      errors.push(
+        `le classement doit indiquer que les entrées d'appréciation sont reçues (${appreciations.join(', ')}).`,
+      )
+    }
+  }
+
+  // 3. Renvoi à « note LEGI » dans le classement sans texte reproduit dans la fiche.
+  if (
+    classification &&
+    /\bnote\s+legi\b/i.test(classification) &&
+    !/^(?:#{2,3}\s+)?note\s+legi\b/im.test(sheet)
+  ) {
+    errors.push(
+      'le classement renvoie à la note LEGI sans en reproduire le texte dans une section « Note LEGI ».',
+    )
+  }
+
+  // 4. Fiche vN (N >= 2) : explication du changement par rapport à la version précédente.
+  if (
+    isVersioned &&
+    !/(?:\bv\d+\b|version\s+pr[ée]c[ée]dente|par\s+rapport\s+[àa]|remplace|changement|[ée]volution)/i.test(
+      prose,
+    )
+  ) {
+    errors.push('une fiche vN (N >= 2) doit préciser ce qui change par rapport à la version précédente.')
+  }
+
+  return errors
 }
 
 /**
