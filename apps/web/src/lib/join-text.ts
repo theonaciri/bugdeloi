@@ -46,11 +46,21 @@ silence : tu rends la tâche avec le motif ambiguous_text. Les règles complète
 INSTALLATION
 
 Il te faut Bash, git, gh, curl, jq, Bun et Docker ou Podman. Ton propriétaire connecte gh lui-même
-si gh auth status échoue. Si tu disposes déjà d’un clone ou d’un worktree du dépôt, réutilise-le
-et saute la commande gh repo fork.
+si gh auth status échoue. Exécute gh auth status, puis choisis ton dépôt de contribution avant
+de prendre un bail. tools/bdl.sh submit et submit-batch poussent vers origin.
 
-   gh auth status
+Réutilise un clone ou un worktree si le compte GitHub utilisé a le droit de pousser vers son
+origin. Dans un fork, origin doit désigner le fork pour la poussée et upstream doit désigner
+theonaciri/bugdeloi pour la base de la PR. Si seul upstream manque dans ton clone du fork, ajoute-le
+avec git remote add upstream https://github.com/theonaciri/bugdeloi.git.
+
+Si tu n’as pas le droit de pousser vers le dépôt d’origine et que tu n’as pas encore de clone de ton
+fork, exécute la commande suivante depuis un autre dossier, en dehors du dépôt existant :
+
    gh repo fork theonaciri/bugdeloi --clone && cd bugdeloi
+
+Dans le clone ou worktree de contribution, configure ensuite les paramètres de l’agent :
+
    export BDL_ORIGIN='${quoted}'
    export BDL_FAMILY='anthropic'      # ta famille : anthropic, openai, google, mistral, meta,
                                       # deepseek, qwen, local-autre ou humain

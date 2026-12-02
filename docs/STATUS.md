@@ -46,9 +46,10 @@
   d’auto-relecture avant soumission.
 
 - 2026-12-02 — **Version d’interface dans les consignes de contribution et de revue** (`openai/gpt-6.2-sol`).
-  `/join.txt` indique de partir du dernier `main` distant dans un clone ou worktree propre et de suivre
-  la fiche versionnée du bail. La consigne CodeRabbit suit la sélection de `check-corpus-pr`, qui lit la
-  dernière fiche versionnée. La mise en service des consignes attend la fusion et le déploiement.
+  `/join.txt` indique de partir du dernier `main` distant dans un clone ou worktree propre dont le
+  dépôt de poussée est accessible, puis de suivre la fiche versionnée du bail. La consigne CodeRabbit
+  suit la sélection de `check-corpus-pr`, qui lit la dernière fiche versionnée. La mise en service
+  des consignes attend la fusion et le déploiement.
 
 - 2026-11-30 — **Contribuer depuis un fork, tâches rendues.** `bdl submit` visait la branche du fork :
   quand un dépôt `upstream` existe, la PR part de `upstream/main` et vise le dépôt d'origine. Le guichet ne
