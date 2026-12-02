@@ -67,6 +67,10 @@ reviews:
         ni sur une question d'interprétation défendable par le texte (demande plutôt un `# TODO juridique : …`). Réserve
         le blocage aux erreurs factuelles par rapport au texte LEGI, à un alinéa calculable omis, ou à un test qui ne
         couvre pas une branche/borne critique.
+        Périmètre de la tâche `translate` : une PR de traduction ne peut modifier que le fichier `.catala_fr` autorisé,
+        jamais la fiche d'analyse fusionnée. Si une ancienne fiche v1 nomme un champ avec un caractère interdit par Catala
+        1.3.2 (ex. « ° » ou mot réservé), documenter explicitement la correspondance dans la prose du `.catala_fr` suffit
+        pour la traduction v1 sans exiger de fiche v2 dans cette PR.
     - path: "corpus/oracles/**/*.yaml"
       instructions: |
         Suite de cas d'oracle (tâche `oracle`, niveau N3). Applique AGENTS.md §4.1 et §4.3.
@@ -81,21 +85,25 @@ reviews:
         non-LLM exact et qu'aucune valeur attendue n'est fausse.
     - path: "corpus/analyses/*.md"
       instructions: |
-        Une fiche d'analyse fusionnée fige l'interface que traduira l'agent suivant. Vérifie que « ## Interface
-        proposée » donne pour chaque entrée et sortie un type Catala (`booléen`, `entier`, `décimal`, `argent`, `date`,
-        `durée`, `optionnel de …`, `liste de …`, ou une structure ou énumération dont les champs ou les cas sont listés).
-        Un type décrit seulement en mots (« liste datée de montants », « identifiant ») oblige le traducteur à deviner :
-        demande de le préciser. Catala n'a pas de type texte. Une nouvelle fiche, et toute fiche
-        `<LEGIARTI>.vN.md`, contient en plus un bloc ```catala qui déclare exactement l'interface (structures,
-        énumérations, champ d'application avec `date_d_application`, entrées et résultats, sans règle) : vérifie
-        qu'il concorde avec les types annoncés et le classement. Une fiche vN ne change ni le texte cité ni
-        l'empreinte de la v1 ; elle dit ce qui change par rapport à la version précédente.
+        Une fiche d'analyse fusionnée fige l'interface que traduira l'agent suivant. Une fiche classée entièrement
+        « hors périmètre » ou « à préciser » n'ouvre aucune traduction et n'a pas besoin de bloc ```catala factice.
+        Pour toute fiche « calculable » ou « mixte », vérifie que « ## Interface proposée » donne pour chaque entrée et
+        sortie un type Catala (`booléen`, `entier`, `décimal`, `argent`, `date`, `durée`, `optionnel de …`, `liste de …`,
+        ou une structure ou énumération dont les champs ou les cas sont listés). Un type décrit seulement en mots
+        (« liste datée de montants », « identifiant ») oblige le traducteur à deviner : demande de le préciser. Catala
+        n'a pas de type texte. Une nouvelle fiche calculable ou mixte, et toute fiche `<LEGIARTI>.vN.md`, contient en
+        plus un bloc ```catala qui déclare exactement l'interface (structures, énumérations, champ d'application avec
+        `date_d_application`, entrées et résultats, sans règle) : vérifie qu'il concorde avec les types annoncés et le
+        classement. Une fiche `@v1` introduite dans la PR en cours (absente de `main`) peut être corrigée directement
+        dans cette PR sans créer de `@v2`. Une fiche vN (N >= 2) ne change ni le texte cité ni l'empreinte de la v1 ;
+        elle dit explicitement ce qui change par rapport à la version précédente.
         Applique ensuite la méthode d'analyse de `corpus/README.md` :
-        1. Fais le **test des deux cas aux mêmes entrées** : signale si deux situations juridiquement différentes donnent les mêmes entrées (ex. établissement principal vs secondaire, double consommation d'un même montant, identifiant de regroupement manquant).
+        1. Fais le **test des deux cas aux mêmes entrées** : signale si deux situations juridiquement différentes donnent les mêmes entrées (ex. établissement principal vs secondaire, double consommation d'un même montant, identifiant de regroupement manquant). Ne demande pas toutefois de rendre optionnel chaque sous-champ d'une structure d'historique pour des relevés partiels quand la fiche documente explicitement que son contrat attend des relevés complets.
         2. Vérifie l'unité de calcul (par engagement, par opération, par exercice), l'ordre des décisions (admission, exécution, manquement) et l'état antérieur nécessaire pour les règles étalées dans le temps (ex. tranches déjà imposées).
         3. **Distinction stricte Loi vs Doctrine (BOFiP) et Jurisprudence (AGENTS.md §3.3)** : ne demande JAMAIS d'intégrer une règle issue du BOFiP ou de la jurisprudence (Conseil d'État, Cour de cassation) dans la couche Loi ; recommande au plus une mention dans « Limite de la fiche ».
-        4. **Ne bloque pas (`REQUEST_CHANGES`) sur des cas spéculatifs ou jurisprudentiels** : réserve les commentaires bloquants aux erreurs factuelles ou omissions manifestes du texte LEGI littéral.
-        5. **Objectif zéro ping-pong** : regroupe toutes tes remarques en un seul tour ; ne répète pas les contrôles déjà garantis par `corpus-check` (empreinte SHA-256, présence du bloc `catala` en v2+, absence de mots réservés).
+        4. **Dates LEGI** : ne conteste pas une date de début ou de fin issue de la base LEGI locale sur la seule foi d'une page web en cache sans vérifier le texte consolidé (ordonnance ou loi modificative au Journal officiel).
+        5. **Ne bloque pas (`REQUEST_CHANGES`) sur des cas spéculatifs ou jurisprudentiels** : réserve les commentaires bloquants aux erreurs factuelles ou omissions manifestes du texte LEGI littéral.
+        6. **Objectif zéro ping-pong** : regroupe toutes tes remarques en un seul tour ; ne répète pas les contrôles déjà garantis par `corpus-check` et `check-sheets` (empreinte SHA-256, présence du bloc `catala`, absence de mots réservés, variantes d'énumération ou entrées `appréciation_…` citées dans le classement).
     - path: "{.coderabbit.yaml,.github/**,scripts/review-gate*}"
       instructions: |
         Garde-fous de la relecture. Demande des changements pour tout ce qui l'affaiblit : approbation plus facile,

@@ -79,6 +79,11 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
   #67). La garde refuse de toute façon ces commandes.
 - Un tiers peut bloquer une PR en y postant puis en supprimant un commentaire. La garde ne peut pas savoir ce
   qu'il contenait : la même branche se rouvre dans une nouvelle PR.
+- Un fil CodeRabbit où l'auteur répond qu'il ne corrige pas reçoit le marqueur
+  `coderabbit-skip-review-comment-follow-up` et n'est plus suivi par CodeRabbit, même après un correctif ultérieur
+  (constaté sur #64). Comme la garde interdit à un autre que CodeRabbit de résoudre le fil ou de poster
+  `@coderabbitai approve`, la voie propre après correction consiste à fermer la PR et à rouvrir la même branche
+  dans une nouvelle PR pour une revue complète.
 - Seule la garde arme des fusions : l'ancien job `auto-merge` de `corpus-check.yml`, qui admettait aussi des
   modifications, est retiré avec elle.
 
