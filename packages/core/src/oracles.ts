@@ -474,7 +474,8 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
       if (!visited.has(dep)) queue.push(dep)
     }
   }
-  return { ...schema, structs, enums }
+  const allUsedModules = [...new Set([...(schema.usedModules ?? []), ...visited])]
+  return { ...schema, structs, enums, usedModules: allUsedModules }
 }
 
 /**
@@ -517,19 +518,20 @@ export function extractScopeSchema(
         continue
       }
       if (mode === 'scope') {
-        const dataMatch = /^\s+(entrée|résultat)\s+([^\s]+)\s+contenu\s+(.+?)\s*$/.exec(line)
-        if (dataMatch?.[1] && dataMatch[2] && dataMatch[3]) {
-          if (dataMatch[1] === 'entrée') inputs.set(dataMatch[2], dataMatch[3].trim())
-          else outputs.set(dataMatch[2], dataMatch[3].trim())
-          continue
-        }
-        const condMatch = /^\s+(entrée|résultat)\s+([^\s]+)\s+condition\s*$/.exec(line)
-        if (condMatch?.[1] && condMatch[2]) {
-          if (condMatch[1] === 'entrée') {
-            inputs.set(condMatch[2], 'booléen')
-            conditionInputs.add(condMatch[2])
-          } else {
-            outputs.set(condMatch[2], 'booléen')
+        const fieldMatch =
+          /^\s+((?:(?:entrée|résultat|contexte)\s+)+)([^\s]+)\s+(?:contenu\s+(.+?)|condition)\s*$/.exec(line)
+        if (fieldMatch?.[1] && fieldMatch[2]) {
+          const quals = new Set(fieldMatch[1].trim().split(/\s+/))
+          const fieldName = fieldMatch[2]
+          const rawType = fieldMatch[3]
+          const isCondition = rawType === undefined
+          const fieldType = isCondition ? 'booléen' : rawType.trim()
+          if (quals.has('entrée') || quals.has('contexte')) {
+            inputs.set(fieldName, fieldType)
+            if (isCondition) conditionInputs.add(fieldName)
+          }
+          if (quals.has('résultat')) {
+            outputs.set(fieldName, fieldType)
           }
         }
       }

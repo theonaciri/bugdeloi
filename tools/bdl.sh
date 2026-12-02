@@ -400,11 +400,14 @@ check_task() {
       yaml_pairs+=("$path" "${path_leases[$path]:-${lease_file:-}}")
     done
     bun -e '
-      import { readFileSync } from "node:fs";
+      import { existsSync, readdirSync, readFileSync } from "node:fs";
+      import { join } from "node:path";
       import {
+        extractModuleTypes,
         extractScopeSchema,
         generateOracleCatalaFile,
         interfaceScopeName,
+        mergeImportedTypes,
         validateOracleCases,
       } from "./packages/core/src/oracles.ts";
       let total = 0;
@@ -412,9 +415,21 @@ check_task() {
       for (let i = 1; i + 1 < process.argv.length; i += 2) {
         const p = process.argv[i];
         const leasePath = process.argv[i + 1];
-        const objective = leasePath
-          ? (JSON.parse(readFileSync(leasePath, "utf8"))?.task?.context_pack?.objective ?? "")
-          : "";
+        const leaseData = leasePath ? JSON.parse(readFileSync(leasePath, "utf8")) : null;
+        const objective = leaseData?.task?.context_pack?.objective ?? "";
+        const blindSet = new Set(
+          (leaseData?.task?.blind_to ?? []).map((b) => String(b).replace(/^corpus\//, "")),
+        );
+        const publicModules = new Map();
+        if (existsSync("corpus/interfaces")) {
+          for (const name of readdirSync("corpus/interfaces")) {
+            if (!name.endsWith(".catala_fr")) continue;
+            const rel = `interfaces/${name}`;
+            if (blindSet.has(rel)) continue;
+            const types = extractModuleTypes(readFileSync(join("corpus", rel), "utf8"));
+            if (types.moduleName) publicModules.set(types.moduleName, types);
+          }
+        }
         const res = validateOracleCases(Bun.YAML.parse(readFileSync(p, "utf8")), p);
         if (res.errors.length) {
           for (const e of res.errors) console.error("[N3 ORACLE SCHEMA]", e);
@@ -430,11 +445,16 @@ check_task() {
             byScope.set(scopeName, list);
           }
           for (const [scopeName, cases] of byScope) {
-            const schema = extractScopeSchema(objective, scopeName, "blind-interface");
-            if (!schema) {
+            const extracted = extractScopeSchema(objective, scopeName, "blind-interface");
+            if (!extracted) {
               console.error(`[N3 ORACLE INTERFACE] Champ d'\''application ${scopeName} introuvable dans la signature du bail.`);
               process.exit(1);
             }
+            const referenced = [...objective.matchAll(/\b([A-Z][A-Za-z0-9_]*)\.[A-Z]/g)].map((m) => m[1]);
+            const schema = mergeImportedTypes(
+              { ...extracted, usedModules: [...new Set([...(extracted.usedModules ?? []), ...referenced])] },
+              publicModules,
+            );
             try {
               generateOracleCatalaFile(schema, cases);
             } catch (err) {

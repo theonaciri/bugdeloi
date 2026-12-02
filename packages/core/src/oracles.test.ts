@@ -204,19 +204,7 @@ déclaration champ d'application AssietteComposite:
     expect(bare?.structs?.get('RevenuTest')?.get('montant')).toBe('argent')
   })
 
-  test('gère les conditions (structure et portée), les types parenthésés et les composites importés', () => {
-    const typesModA = `> Module TypesA
-
-\`\`\`catala
-déclaration structure Revenu:
-  donnée montant contenu argent
-  condition source_française
-
-déclaration énumération Statut:
-  -- Exonéré
-  -- Plafonné contenu argent
-\`\`\`
-`
+  test('gère les conditions (structure et portée), les types parenthésés, les qualificateurs combinés et les composites importés transitifs', () => {
     const typesModB = `> Module TypesB
 
 \`\`\`catala
@@ -224,15 +212,29 @@ déclaration structure Revenu:
   donnée brut contenu entier
 \`\`\`
 `
+    const typesModA = `> Module TypesA
+> Usage de TypesB
+
+\`\`\`catala
+déclaration structure Revenu:
+  donnée montant contenu argent
+  condition source_française
+  donnée détail contenu optionnel de (TypesB.Revenu)
+
+déclaration énumération Statut:
+  -- Exonéré
+  -- Plafonné contenu argent
+\`\`\`
+`
     const mainSrc = `> Module CalculImport
 > Usage de TypesA
-> Usage de TypesB
 
 \`\`\`catala
 déclaration champ d'application EvalImport:
   entrée résident condition
+  entrée résultat ajusté contenu argent
+  entrée résultat confirmé condition
   entrée revenus_a contenu liste de (TypesA.Revenu)
-  entrée revenu_b contenu (optionnel de (TypesB.Revenu))
   résultat éligible condition
   résultat statut contenu (TypesA.Statut)
 \`\`\`
@@ -262,10 +264,13 @@ déclaration champ d'application EvalImport:
           blind_to: [],
           inputs: {
             résident: true,
-            revenus_a: [{ montant: '500 €', source_française: false }],
-            revenu_b: { brut: 12 },
+            ajusté: '250 €',
+            confirmé: false,
+            revenus_a: [{ montant: '500 €', source_française: false, détail: { brut: 12 } }],
           },
           expected: {
+            ajusté: '250 €',
+            confirmé: false,
             éligible: true,
             statut: { Plafonné: '100 €' },
           },
@@ -278,12 +283,13 @@ déclaration champ d'application EvalImport:
     expect(catala).toContain('> Usage de TypesA')
     expect(catala).toContain('> Usage de TypesB')
     expect(catala).toContain('  règle c.résident rempli')
+    expect(catala).toContain('  définition c.ajusté égal à 250€')
+    expect(catala).toContain('  règle c.confirmé non rempli')
     expect(catala).toContain(
-      '  définition c.revenus_a égal à [TypesA.Revenu { -- montant: 500€ -- source_française: faux }]',
+      '  définition c.revenus_a égal à [TypesA.Revenu { -- montant: 500€ -- source_française: faux -- détail: (Présent contenu (TypesB.Revenu { -- brut: 12 })) }]',
     )
-    expect(catala).toContain(
-      '  définition c.revenu_b égal à (Présent contenu (TypesB.Revenu { -- brut: 12 }))',
-    )
+    expect(catala).toContain('  assertion c.ajusté = 250€')
+    expect(catala).toContain('  assertion c.confirmé = faux')
     expect(catala).toContain('  assertion c.éligible = vrai')
     expect(catala).toContain('  assertion c.statut = (TypesA.Statut.Plafonné contenu (100€))')
   })
