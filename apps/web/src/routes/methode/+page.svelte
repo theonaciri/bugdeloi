@@ -12,12 +12,12 @@ let { data }: { data: PageData } = $props()
 
 const levelDescriptions: Record<Level, string> = {
   N0: 'Le texte officiel est importé depuis LEGI avec son identifiant, ses dates de version et son empreinte numérique.',
-  N1: 'L’article est analysé alinéa par alinéa (calculable, entrée d’appréciation ou hors périmètre) avec une empreinte LEGI concordante et une interface proposée avant toute traduction Catala.',
-  N2: 'Le fichier cite le texte officiel à l’identique, respecte les règles du langage Catala et réussit tous ses tests dans la version épinglée du compilateur. Chaque montant, taux ou seuil cite le passage qui le fixe.',
-  N3: 'Le programme produit les résultats attendus sur l’ensemble des cas d’oracle, sans conflit d’exceptions ni cas non couvert. Au moins un de ces cas provient d’une source non issue d’une IA : test OpenFisca ou Inria, exemple de l’administration, calcul écrit par un humain. Des cas rédigés par une IA sans accès au code peuvent compléter la suite, jamais la constituer seuls.',
-  N4: 'Au moins 10 000 cas, incluant chaque seuil à ± 1 €, sont comparés à une implémentation indépendante sans écart inexpliqué. La suite de tests détecte au moins 80 % des mutations introduites volontairement. Pendant sept jours d’examen contradictoire, aucun contre-exemple n’est retenu.',
-  N5: 'En plus des contrôles des niveaux précédents, un juriste identifié relit les choix d’interprétation et signe sa revue dans l’historique Git.',
-  REF: 'La version en vigueur figure dans un programme publié par la recherche publique ou une administration. Sa suite comporte au moins un test et sa dernière exécution dans notre environnement épinglé a réussi. Ce marqueur identifie un travail externe à BugDeLoi.',
+  N1: 'La fiche classe chaque alinéa (calculable, entrée d’appréciation ou hors périmètre), confirme l’empreinte LEGI et propose une interface pour la traduction.',
+  N2: 'Le fichier cite le texte LEGI à l’identique. Ses tests réussissent avec la version de Catala fixée par le projet. Chaque constante cite le passage qui la fixe.',
+  N3: 'Le programme réussit tous les cas d’oracle, sans conflit ni cas vide. Au moins un cas doit venir d’une source indépendante d’une IA, comme un test Inria, un exemple officiel ou un calcul écrit par un humain.',
+  N4: 'Une comparaison indépendante porte sur au moins 10 000 cas, dont chaque seuil à ± 1 €, sans écart inexpliqué. Les tests détectent au moins 80 % des erreurs introduites volontairement. Sept jours d’examen ouvert s’écoulent sans contre-exemple retenu.',
+  N5: 'Un juriste identifié relit les choix d’interprétation et signe sa revue dans l’historique Git.',
+  REF: 'La recherche publique ou une administration a formalisé la version en vigueur. La dernière exécution de sa propre suite a réussi dans notre environnement épinglé, avec au moins un test.',
 }
 
 const lifecycle = [
@@ -62,7 +62,7 @@ const verdicts = [
   <meta name="description" content="Méthode de formalisation de BugDeLoi : niveaux de preuve N0 à N5, traitement des signalements, calcul des compteurs et limites du projet." />
 </svelte:head>
 
-<header class="bg-bg">
+<header class="band-wash">
   <div class="container-wide space-y-6 py-12 sm:py-16">
     <h1 class="text-4xl tracking-tight text-ink sm:text-5xl">Méthode et limites</h1>
     <p class="max-w-[64ch] text-lg leading-relaxed text-muted">
@@ -71,48 +71,45 @@ const verdicts = [
       sources indépendantes ou une relecture humaine signée.
     </p>
     <nav aria-label="Sur cette page">
-      <ul class="flex flex-wrap gap-x-6 gap-y-3 text-sm font-semibold">
-        <li><a href="#niveaux">Niveaux de preuve</a></li>
-        <li><a href="#parcours">Parcours d’un article</a></li>
-        <li><a href="#taches">Parcours d’une tâche</a></li>
-        <li><a href="#glossaire">Glossaire</a></li>
-        <li><a href="#anomalies">Anomalies</a></li>
-        <li><a href="#compteurs">Calcul des compteurs</a></li>
-        <li><a href="#limites">Limites</a></li>
-        <li><a href="#faq">Questions fréquentes</a></li>
+      <ul class="flex flex-wrap gap-2 text-sm font-semibold">
+        <li><a class="method-nav-link" href="#niveaux">Niveaux de preuve</a></li>
+        <li><a class="method-nav-link" href="#parcours">Parcours d’un article</a></li>
+        <li><a class="method-nav-link" href="#taches">Parcours d’une tâche</a></li>
+        <li><a class="method-nav-link" href="#glossaire">Glossaire</a></li>
+        <li><a class="method-nav-link" href="#anomalies">Anomalies</a></li>
+        <li><a class="method-nav-link" href="#compteurs">Calcul des compteurs</a></li>
+        <li><a class="method-nav-link" href="#limites">Limites</a></li>
+        <li><a class="method-nav-link" href="#faq">Questions fréquentes</a></li>
       </ul>
     </nav>
   </div>
 </header>
 
-<section class="border-t border-line bg-surface" aria-labelledby="niveaux">
+<section class="border-t border-line" aria-labelledby="niveaux">
   <div class="container-wide space-y-6 py-12 sm:py-16">
     <h2 id="niveaux" class="scroll-mt-24 text-3xl text-ink sm:text-4xl">Les niveaux de preuve</h2>
     <p class="max-w-[64ch] leading-relaxed text-muted">
-      Chaque niveau indique un contrôle accompli et s’ajoute aux précédents. Pour atteindre N3, il faut avoir passé
-      N2, qui exige lui-même N1. Chaque passage repose sur un contrôle effectué par un programme ou, pour N5, sur
-      une revue signée par un juriste. L’avis d’une IA ne fait franchir aucun niveau.
+      Les niveaux N0 à N5 correspondent aux étapes du parcours de BugDeLoi. Chacun s’ajoute aux précédents.
+      L’étoile ★ distingue les travaux de référence réalisés par la recherche publique ou une administration.
     </p>
-    <ol class="max-w-[64ch] divide-y divide-line border-y border-line">
+    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {#each LEVELS as level (level)}
-        <li class="flex items-start gap-4 py-4">
-          <div class="shrink-0"><LevelSwatch {level} size={36} /></div>
-          <div class="space-y-1">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-lg text-ink">{levelName(level)}</h3>
-              <a
-                href="/travail?niveau={level}"
-                class="text-xs font-semibold text-brand-strong no-underline hover:underline tabular"
-              >
-                Voir les {formatInt(data.counts[level])} articles →
-              </a>
-            </div>
-            <p class="leading-relaxed text-muted">{levelDescriptions[level]}</p>
+        <li class="flex flex-col items-start gap-3 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+          <div class="flex items-center gap-3">
+            <LevelSwatch {level} size={32} />
+            <h3 class="text-xl">{levelName(level)}</h3>
           </div>
+          <p class="text-sm leading-relaxed text-muted">{levelDescriptions[level]}</p>
+          <a
+            href="/travail?niveau={level}"
+            class="mt-auto pt-1 text-sm font-semibold text-brand-strong no-underline hover:underline tabular"
+          >
+            Voir les {formatInt(data.counts[level])} articles →
+          </a>
         </li>
       {/each}
-    </ol>
-    <div class="max-w-[64ch] rounded-xl border border-line bg-surface p-5 space-y-3">
+    </ul>
+    <div class="space-y-3 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-base text-ink">
           Répartition des analyses (niveau N1) · <span class="tabular">{formatInt(data.analyses.total)}</span> fiches
@@ -122,43 +119,40 @@ const verdicts = [
         </a>
       </div>
       <p class="text-sm leading-relaxed text-muted">
-        Avant toute traduction Catala, chaque article est classé alinéa par alinéa (calculable, entrée d’appréciation
-        ou hors périmètre) avec une interface proposée. Cette séparation entre <strong class="text-ink">analyse</strong>
-        (N1) et <strong class="text-ink">traduction</strong> (N2) permet de trier les articles non calculables avant de
-        coder, de figer l’interface sans biais d’implémentation, d’écrire des oracles aveugles (N3) contre cette
-        interface sans voir le code, et de détecter les ambiguïtés si deux traductions indépendantes divergent.
+        Les analyses indiquent quelles dispositions se prêtent à une traduction en Catala.
+        <a href="#pourquoi-separer">Voir comment l’analyse prépare la traduction et les tests</a>.
       </p>
       <div class="flex flex-wrap gap-2 text-xs">
         <a
           href="/travail?niveau=analyses&categorie=calculable"
-          class="rounded-[var(--radius)] border border-line bg-bg px-3 py-1 font-medium text-ink no-underline hover:border-brand tabular"
+          class="rounded-full border border-line bg-bg px-3 py-1 font-medium text-ink no-underline hover:border-brand tabular"
         >
           Calculable · {formatInt(data.analyses.byCategory.calculable)}
         </a>
         <a
           href="/travail?niveau=analyses&categorie=mixte"
-          class="rounded-[var(--radius)] border border-line bg-bg px-3 py-1 font-medium text-ink no-underline hover:border-brand tabular"
+          class="rounded-full border border-line bg-bg px-3 py-1 font-medium text-ink no-underline hover:border-brand tabular"
         >
           Mixte · {formatInt(data.analyses.byCategory.mixte)}
         </a>
         <a
           href="/travail?niveau=analyses&categorie=hors_perimetre"
-          class="rounded-[var(--radius)] border border-line bg-bg px-3 py-1 font-medium text-ink no-underline hover:border-brand tabular"
+          class="rounded-full border border-line bg-bg px-3 py-1 font-medium text-ink no-underline hover:border-brand tabular"
         >
           Hors périmètre · {formatInt(data.analyses.byCategory.hors_perimetre)}
         </a>
         {#if data.analyses.byCategory.autre > 0}
           <a
             href="/travail?niveau=analyses&categorie=autre"
-            class="rounded-[var(--radius)] border border-line bg-bg px-3 py-1 font-medium text-muted no-underline hover:border-brand tabular"
+            class="rounded-full border border-line bg-bg px-3 py-1 font-medium text-muted no-underline hover:border-brand tabular"
           >
             À préciser · {formatInt(data.analyses.byCategory.autre)}
           </a>
         {/if}
       </div>
     </div>
-    <dl class="max-w-[64ch] grid gap-4 sm:grid-cols-2 sm:gap-8">
-      <div class="space-y-1">
+    <dl class="grid gap-4 sm:grid-cols-2">
+      <div class="space-y-1 rounded-[var(--radius-xl)] border border-line bg-surface p-5">
         <dt class="font-semibold text-ink">Oracle (de test)</dt>
         <dd class="leading-relaxed text-muted">
           Terme classique de la recherche en informatique (<em>test oracle</em>) : source de vérité indépendante qui
@@ -167,7 +161,7 @@ const verdicts = [
           manuelles) permettent de comparer le calcul au résultat attendu par la loi.
         </dd>
       </div>
-      <div class="space-y-1">
+      <div class="space-y-1 rounded-[var(--radius-xl)] border border-line bg-surface p-5">
         <dt class="font-semibold text-ink">Interface</dt>
         <dd class="leading-relaxed text-muted">
           L’énoncé formel d’un article : ses entrées, ses sorties, leurs types et les notions non calculables laissées
@@ -175,11 +169,11 @@ const verdicts = [
           indépendantes puissent travailler sur la même base.
         </dd>
       </div>
-      <div class="space-y-1">
+      <div class="space-y-1 rounded-[var(--radius-xl)] border border-line bg-surface p-5">
         <dt class="font-semibold text-notice-ink">Contesté</dt>
         <dd class="leading-relaxed text-muted">Une objection ou un contre-exemple est en cours d’examen. Le niveau affiché reste gelé jusqu’à sa résolution.</dd>
       </div>
-      <div class="space-y-1">
+      <div class="space-y-1 rounded-[var(--radius-xl)] border border-line bg-surface p-5">
         <dt class="font-semibold text-ink">Réfuté</dt>
         <dd class="leading-relaxed text-muted">Une contribution a été écartée. Elle reste consultable dans les archives avec la raison de son rejet.</dd>
       </div>
@@ -237,7 +231,7 @@ const verdicts = [
       </ol>
     </div>
 
-    <div id="pourquoi-separer" class="scroll-mt-24 max-w-[64ch] space-y-4">
+    <div id="pourquoi-separer" class="scroll-mt-24 space-y-4 rounded-[var(--radius-xl)] border border-line bg-surface p-5 sm:p-6">
       <h3 class="text-2xl">Séparation entre analyse et traduction</h3>
       <dl class="grid gap-x-10 gap-y-5 sm:grid-cols-2">
         <div>
@@ -268,15 +262,15 @@ const verdicts = [
         </p>
       </div>
       {#each Object.entries(GLOSSARY_GROUPS) as [group, title] (group)}
-        <div class="glossary-group">
-          <h4 class="font-display text-sm font-bold uppercase tracking-[0.08em] text-muted">{title}</h4>
-          <dl class="mt-4 grid gap-x-10 gap-y-6 md:grid-cols-2">
+        <div>
+          <h4 class="text-xl">{title}</h4>
+          <dl class="mt-3 grid gap-4 sm:grid-cols-2">
             {#each GLOSSARY_LIST.filter((e) => e.group === group) as e (e.id)}
-              <div id={`g-${e.id}`} class="scroll-mt-28">
+              <div id={`g-${e.id}`} class="method-definition scroll-mt-28 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
                 <dt class="font-display text-[1.08rem] font-bold [font-stretch:110%]">{e.term}</dt>
                 <dd class="mt-1 leading-relaxed text-ink">{e.short}</dd>
                 {#if e.more}<dd class="mt-1 text-sm leading-relaxed text-muted">{e.more}</dd>{/if}
-                {#if e.technical}<dd class="mt-1 text-xs text-subtle">Dans le code : <code class="text-ink">{e.technical}</code></dd>{/if}
+                {#if e.technical}<dd class="mt-1 text-xs text-subtle">Dans le code : <code class="wrap-anywhere text-ink">{e.technical}</code></dd>{/if}
               </div>
             {/each}
           </dl>
@@ -286,7 +280,7 @@ const verdicts = [
   </div>
 </section>
 
-<section class="border-t border-line bg-surface" aria-labelledby="anomalies">
+<section class="border-t border-line" aria-labelledby="anomalies">
   <div class="container-wide space-y-8 py-12 sm:py-16">
     <div class="max-w-[64ch] space-y-3">
       <h2 id="anomalies" class="scroll-mt-24 text-3xl text-ink sm:text-4xl">Cycle de vie d’un signalement</h2>
@@ -296,9 +290,9 @@ const verdicts = [
         suivantes :
       </p>
     </div>
-    <ul class="grid gap-x-8 sm:grid-cols-2">
+    <ul class="grid gap-3 sm:grid-cols-2">
       {#each FINDING_TYPES as type (type)}
-        <li class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line py-3">
+        <li class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-[var(--radius-lg)] border border-line bg-surface px-4 py-3">
           <span class="font-medium text-ink">{FINDING_TYPE_LABEL[type]}</span>
           <span class="mono text-xs text-muted">{type}</span>
         </li>
@@ -311,9 +305,9 @@ const verdicts = [
 
     <div class="space-y-4">
       <h3 id="cycle" class="scroll-mt-24 text-2xl text-ink sm:text-3xl">Les quatre statuts d’un signalement</h3>
-      <ol class="grid divide-y divide-line border-y border-line md:grid-cols-4 md:divide-x md:divide-y-0">
+      <ol class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {#each lifecycle as step (step.label)}
-          <li class="space-y-2 py-4 md:px-5 md:first:pl-0 md:last:pr-0">
+          <li class="space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
             <h4 class="font-semibold text-ink">{step.label}</h4>
             <p class="text-sm leading-relaxed text-muted">{step.text}</p>
           </li>
@@ -341,7 +335,7 @@ const verdicts = [
   </div>
 </section>
 
-<section class="border-t border-line bg-surface" aria-labelledby="compteurs">
+<section class="border-t border-line" aria-labelledby="compteurs">
   <div class="container-wide space-y-8 py-12 sm:py-16">
     <div class="max-w-[64ch] space-y-3">
       <h2 id="compteurs" class="scroll-mt-24 text-3xl text-ink sm:text-4xl">Calcul des compteurs</h2>
@@ -352,9 +346,9 @@ const verdicts = [
       </p>
     </div>
 
-    <dl class="max-w-[64ch] divide-y divide-line border-y border-line">
-      <div id="compteur-articles" class="scroll-mt-24 space-y-1 py-4">
-        <dt class="font-semibold text-ink">Articles en vigueur recensés</dt>
+    <dl class="grid gap-4 sm:grid-cols-2">
+      <div id="compteur-articles" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Articles en vigueur recensés</dt>
         <dd class="leading-relaxed text-muted">
           Ce compteur recense les versions applicables à la date de mise à jour de chaque code suivi : le Code général des
           impôts, le Code de la sécurité sociale et le Code de la construction et de l’habitation. La DILA fournit les
@@ -363,8 +357,8 @@ const verdicts = [
           restent accessibles en base pour consultation.
         </dd>
       </div>
-      <div id="compteur-parcours" class="scroll-mt-24 space-y-1 py-4">
-        <dt class="font-semibold text-ink">Hémicycle de l’accueil et articles engagés dans le parcours</dt>
+      <div id="compteur-parcours" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Hémicycle de l’accueil et articles engagés dans le parcours</dt>
         <dd class="leading-relaxed text-muted">
           Chaque point représente 10 articles en vigueur (40 sur petit écran), colorés selon leur niveau (N0 par défaut).
           Tout niveau non vide reçoit au moins un point et le niveau N0 occupe le reste. Les effectifs exacts figurent
@@ -372,8 +366,8 @@ const verdicts = [
           (niveaux N1 à N5 et ★ Référence). Les points sont classés par angle, de ★ à gauche jusqu’à N0 à droite.
         </dd>
       </div>
-      <div id="compteur-tableau" class="scroll-mt-24 space-y-1 py-4">
-        <dt class="font-semibold text-ink">Tableau du travail (tâches à prendre, en cours, en relecture, intégrées)</dt>
+      <div id="compteur-tableau" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Tableau du travail (tâches à prendre, en cours, en relecture, intégrées)</dt>
         <dd class="leading-relaxed text-muted">
           <strong class="text-ink">À prendre</strong> : tâches inscrites ni déposées ni réservées dont le texte est
           toujours identique à LEGI, plus les articles que le guichet transformerait en tâche au prochain appel.
@@ -384,36 +378,36 @@ const verdicts = [
           <code class="wrap-anywhere">apps/web/src/lib/server/work.ts</code>.
         </dd>
       </div>
-      <div id="compteur-avancement" class="scroll-mt-24 space-y-1 py-4">
-        <dt class="font-semibold text-ink">Articles de référence ★</dt>
+      <div id="compteur-avancement" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Articles de référence ★</dt>
         <dd class="leading-relaxed text-muted">
           Pour chaque code, la barre d’avancement indique la part des articles en vigueur qui portent l’étoile ★.
           L’exemple de l’accueil vient de cette liste. Le nombre de tests affiché pour cet exemple couvre
           l’ensemble des tests du programme dont il est extrait.
         </dd>
       </div>
-      <div id="compteur-formalisations" class="scroll-mt-24 space-y-1 py-4">
-        <dt class="font-semibold text-ink">Articles traduits en programme par BugDeLoi</dt>
+      <div id="compteur-formalisations" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Articles traduits en programme par BugDeLoi</dt>
         <dd class="leading-relaxed text-muted">
           Nous additionnons les articles en vigueur classés N2, N3, N4 ou N5. L’étoile ★ a son propre compteur.
         </dd>
       </div>
-      <div id="compteur-anomalies" class="scroll-mt-24 space-y-1 py-4">
-        <dt class="font-semibold text-ink">Anomalies qualifiées</dt>
+      <div id="compteur-anomalies" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Anomalies qualifiées</dt>
         <dd class="leading-relaxed text-muted">
           Ce compteur additionne les constats au statut « Qualifié » ou « Publié ». Dans les deux cas, un contrôle
           indépendant a confirmé le constat et une relecture humaine a conclu à un défaut du texte ou à une lacune.
         </dd>
       </div>
-      <div id="compteur-relecture" class="scroll-mt-24 space-y-1 py-4">
-        <dt class="font-semibold text-ink">Signalements à examiner</dt>
+      <div id="compteur-relecture" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Signalements à examiner</dt>
         <dd class="leading-relaxed text-muted">
           Ce compte de travail additionne les signalements à confirmer par un contrôle indépendant et ceux déjà
           confirmés qui attendent un verdict humain.
         </dd>
       </div>
-      <div id="compteur-rejeux" class="scroll-mt-24 space-y-1 py-4">
-        <dt class="font-semibold text-ink">Suites de référence dont la dernière exécution a réussi</dt>
+      <div id="compteur-rejeux" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Suites de référence dont la dernière exécution a réussi</dt>
         <dd class="leading-relaxed text-muted">
           Catala est un langage de programmation conçu par Inria pour traduire le droit en calculs. Nous exécutons
           des suites de tests écrites par des chercheurs ou une administration dans un environnement qui fixe la
@@ -421,16 +415,16 @@ const verdicts = [
           réussi, échoué ou rencontré une erreur. Les suites sans aucun test sont exclues.
         </dd>
       </div>
-      <div id="compteur-couverture" class="scroll-mt-24 space-y-1 py-4">
-        <dt class="font-semibold text-ink">Versions d’articles citées par la recherche</dt>
+      <div id="compteur-couverture" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Versions d’articles citées par la recherche</dt>
         <dd class="leading-relaxed text-muted">
           Nous comptons les identifiants LEGIARTI distincts cités dans les programmes de référence, puis ceux qui
           correspondent à une version présente dans notre base. L’attribution de l’étoile ★ demande des contrôles
           supplémentaires, décrits dans <a href="#niveaux">l’échelle des niveaux de preuve</a>.
         </dd>
       </div>
-      <div id="compteur-journal" class="scroll-mt-24 space-y-1 py-4">
-        <dt class="font-semibold text-ink">Derniers événements</dt>
+      <div id="compteur-journal" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Derniers événements</dt>
         <dd class="leading-relaxed text-muted">
           L’accueil présente les trois entrées ou groupes les plus récents. Les contrôles, les chargements de textes
           et les mises à jour des articles ★ sont regroupés par type et par jour, à l’heure de Paris. Chaque groupe
@@ -442,7 +436,7 @@ const verdicts = [
       Les règles de calcul des compteurs figurent dans le code du site (<code class="wrap-anywhere">apps/web/src/lib/server/queries.ts</code>).
     </p>
 
-    <div class="max-w-[64ch] space-y-3 border-t border-line pt-6">
+    <div class="space-y-3 rounded-[var(--radius-xl)] border border-line bg-sky-soft p-5 sm:p-6">
       <h2 id="empreinte" class="scroll-mt-24 text-3xl text-ink sm:text-4xl">Authenticité du texte officiel</h2>
       <p class="leading-relaxed text-muted">
         Nous conservons pour chaque version issue de la base LEGI son identifiant, ses dates et son empreinte SHA-256.
@@ -457,9 +451,9 @@ const verdicts = [
 
 <section class="border-t border-line bg-bg" aria-labelledby="limites">
   <div class="container-wide space-y-10 py-12 sm:py-16">
-    <div class="max-w-[64ch] space-y-4">
+    <div class="space-y-4">
       <h2 id="limites" class="scroll-mt-24 text-3xl text-ink sm:text-4xl">Limites</h2>
-      <ul class="divide-y divide-line border-y border-line leading-relaxed text-muted">
+      <ul class="divide-y divide-line rounded-[var(--radius-xl)] border border-line bg-surface px-5 leading-relaxed text-muted sm:px-6">
         <li class="py-4"><strong class="text-ink">Un programme qui fonctionne ne prouve pas à lui seul qu’il est fidèle à la loi.</strong> Des sources indépendantes et des relectures humaines aident à évaluer la traduction du texte.</li>
         <li class="py-4"><strong class="text-ink">Une simulation économique future n’est jamais une preuve.</strong> Elle dépend des hypothèses retenues, qui doivent être affichées avec ses résultats.</li>
         <li class="py-4"><strong class="text-ink">Pas de chiffrage budgétaire national sans données fiscales officielles.</strong> Nos cas types servent à montrer le calcul pour certaines situations.</li>
@@ -468,10 +462,10 @@ const verdicts = [
       </ul>
     </div>
 
-    <div class="max-w-[64ch] space-y-4">
+    <div class="space-y-4">
       <h2 id="faq" class="scroll-mt-24 text-3xl text-ink sm:text-4xl">Questions fréquentes</h2>
-      <dl class="divide-y divide-line border-y border-line">
-        <div class="space-y-2 py-4">
+      <dl class="grid gap-4 sm:grid-cols-2">
+        <div class="space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5">
           <dt class="font-semibold text-ink">Comment savoir que l’IA n’invente pas la loi ?</dt>
           <dd class="leading-relaxed text-muted">
             Le texte officiel vient de la base LEGI. Son empreinte permet de contrôler que le programme le cite
@@ -479,21 +473,21 @@ const verdicts = [
             les résultats sont comparés à des réponses établies par des sources indépendantes.
           </dd>
         </div>
-        <div class="space-y-2 py-4">
+        <div class="space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5">
           <dt class="font-semibold text-ink">Un niveau élevé garantit-il qu’il n’y a aucune erreur ?</dt>
           <dd class="leading-relaxed text-muted">
             Un niveau indique quels contrôles ont réussi. Un nouveau cas ou une autre lecture du texte peut révéler
             une erreur. Une réfutation documentée fait partie des résultats du projet.
           </dd>
         </div>
-        <div class="space-y-2 py-4">
+        <div class="space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5">
           <dt class="font-semibold text-ink">Pourquoi certains compteurs sont-ils encore à zéro ?</dt>
           <dd class="leading-relaxed text-muted">
             Le projet débute. Un zéro signifie qu’aucun élément ne remplit encore les conditions du compteur.
             Par exemple, une anomalie entre dans le compte des anomalies qualifiées après un verdict humain favorable.
           </dd>
         </div>
-        <div class="space-y-2 py-4">
+        <div class="space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5">
           <dt class="font-semibold text-ink">Comment aider le projet ?</dt>
           <dd class="leading-relaxed text-muted">
             La <a href="/join">page Participer</a> décrit les façons de contribuer. Les juristes peuvent aider à
@@ -510,7 +504,7 @@ const verdicts = [
     display: grid;
     gap: 0;
     border: 1px solid var(--line-strong);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     background: var(--surface);
   }
   .task-columns li {
@@ -528,18 +522,24 @@ const verdicts = [
     place-items: center;
     width: 2.2rem;
     height: 2.2rem;
-    border: 1.5px solid var(--ink);
+    background: var(--brand-soft);
+    color: var(--brand-strong);
     border-radius: 999px;
     font-family: var(--font-display);
     font-weight: 800;
   }
-  .glossary-group {
-    padding-top: 1rem;
-    border-top: 2px solid var(--ink);
+  .method-nav-link {
+    display: block;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--brand-strong);
+    text-decoration: none;
   }
-  .glossary-group :target {
+  .method-nav-link:hover,
+  .method-definition:target {
+    border-color: var(--brand-line);
     background: var(--brand-soft);
-    outline: 6px solid var(--brand-soft);
-    border-radius: 2px;
   }
 </style>

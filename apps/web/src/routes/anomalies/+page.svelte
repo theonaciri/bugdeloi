@@ -1,5 +1,6 @@
 <script lang="ts">
 import { VERDICT_LABEL } from '@bugdeloi/core/findings'
+import { AuthorChip } from '#lib/components/editorial/index.ts'
 import { etatLabel, formatDateTime, formatInt, formatLegiDate, plural } from '#lib/format.ts'
 import type { PageProps } from './$types'
 
@@ -39,7 +40,7 @@ function readableClaim(claim: string) {
   <meta name="description" content="Consultez les anomalies qualifiées par un juriste et les signalements en attente de relecture humaine." />
 </svelte:head>
 
-<header class="bg-bg">
+<header class="band-wash">
   <div class="container-wide space-y-5 py-12 sm:py-16">
     <h1 class="text-4xl tracking-tight sm:text-5xl">Anomalies et signalements</h1>
     <p class="max-w-3xl font-display text-xl leading-relaxed text-ink/90">
@@ -58,18 +59,28 @@ function readableClaim(claim: string) {
   </div>
 </header>
 
-<section class="border-t border-line bg-surface" aria-labelledby="anomalies-validees">
+<section class="border-t border-line bg-bg" aria-labelledby="anomalies-validees">
   <div class="container-wide space-y-5 py-12 sm:py-16">
     <h2 id="anomalies-validees" class="text-2xl sm:text-3xl">
       Anomalies qualifiées par un juriste ({formatInt(data.findings.length)})
     </h2>
     {#if data.findings.length > 0}
-      <ul class="divide-y divide-line border-y border-line">
+      <ul class="grid max-w-4xl gap-7">
         {#each data.findings as item (item.id)}
-          <li class="grid gap-4 py-5 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <div class="space-y-2">
-              <h3 class="text-xl"><a href="/anomalies/{item.id}">{item.typeLabel}</a></h3>
-              <p class="max-w-[70ch]">{item.claim}</p>
+          <li class="min-w-0">
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
+              {#if item.qualification}
+                <AuthorChip handle={item.qualification.reviewer} roleLabel="Relecture humaine" size="sm" />
+                <time class="text-sm text-muted" datetime={item.qualification.qualified_at}>
+                  {formatDateTime(item.qualification.qualified_at)}
+                </time>
+              {:else}
+                <AuthorChip institution="sweep" size="sm" />
+              {/if}
+            </div>
+            <div class="relative space-y-3 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-(--shadow) sm:p-6">
+              <h3 class="text-xl">{item.typeLabel}</h3>
+              <p class="max-w-[70ch] leading-relaxed">{item.claim}</p>
               {#if item.articles.length}
                 <ul aria-label="Versions d’articles" class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                   {#each item.articles as article (article.id)}
@@ -79,22 +90,18 @@ function readableClaim(claim: string) {
               {/if}
               {#if item.qualification}
                 <p class="text-sm text-muted">
-                  {VERDICT_LABEL[item.qualification.verdict]} · @{item.qualification.reviewer} ·
-                  <time datetime={item.qualification.qualified_at}>{formatDateTime(item.qualification.qualified_at)}</time>
+                  {VERDICT_LABEL[item.qualification.verdict]}
                 </p>
               {:else}
                 <p class="text-sm text-muted">Le détail du verdict est indisponible.</p>
               {/if}
             </div>
-            <p class="text-sm text-muted sm:text-right">
-              <span class="block">{item.status === 'published' ? 'Publié' : 'Qualifié par un humain'}</span>
-              <span class="mono text-xs">{item.id}</span>
-            </p>
+            {@render findingLink(item.id, item.status === 'published' ? 'Publié' : 'Qualifié par un juriste', 'emerald')}
           </li>
         {/each}
       </ul>
     {:else}
-      <div class="max-w-3xl space-y-2 border-y border-line py-5">
+      <div class="max-w-3xl space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 sm:p-6">
         <p class="font-semibold">0 anomalie qualifiée par un juriste à ce jour.</p>
         <p class="leading-relaxed text-muted">
           {#if totalAll > 0}
@@ -124,7 +131,7 @@ function readableClaim(claim: string) {
       </p>
     </div>
     {#if totalAll > 0}
-      <p class="max-w-3xl rounded-xl bg-notice/70 p-5 text-sm leading-relaxed text-notice-ink">
+      <p class="max-w-3xl rounded-[var(--radius-lg)] border border-amber-line bg-notice p-5 text-sm leading-relaxed text-notice-ink">
         <strong>Travaux en cours.</strong> Deux programmes indépendants ont retrouvé ces signalements.
         Chaque dossier attend encore un verdict humain avant de pouvoir être compté comme anomalie qualifiée.
       </p>
@@ -137,7 +144,7 @@ function readableClaim(claim: string) {
             <a
               href={listHref(filter.type)}
               aria-current={pending.activeType === filter.type ? 'true' : undefined}
-              class="block rounded-[var(--radius)] border border-line px-4 py-2 text-sm font-semibold text-ink no-underline hover:bg-surface-2 aria-[current=true]:border-brand aria-[current=true]:bg-brand-soft aria-[current=true]:text-brand-strong"
+              class="block rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink no-underline hover:bg-surface-2 aria-[current=true]:border-amber-line aria-[current=true]:bg-amber-soft aria-[current=true]:text-amber"
             >
               {filter.label} ({formatInt(filter.count)})
             </a>
@@ -147,28 +154,26 @@ function readableClaim(claim: string) {
     </nav>
 
     {#if pending.items.length > 0}
-      <ul class="divide-y divide-line border-y border-line">
+      <ul class="grid max-w-4xl gap-7">
         {#each pending.items as item (item.id)}
-          <li class="grid gap-3 py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-            <div class="min-w-0 space-y-1.5">
+          <li class="min-w-0">
+            <div class="mb-2 px-1">
+              <AuthorChip institution="sweep" size="sm" />
+            </div>
+            <div class="relative space-y-3 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-(--shadow) sm:p-6">
               <h3 class="text-xl">
                 {item.type === 'SYNTAXE' ? 'Défaut typographique' : item.typeLabel}
               </h3>
               <p class="max-w-[70ch] leading-relaxed">{readableClaim(item.claim)}</p>
-              <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted">
-                {#if item.articleCode || item.articleNum}
+              {#if item.articleCode || item.articleNum}
+                <p class="pill pill-neutral">
                   <span>{item.articleCode}{item.articleCode && item.articleNum ? ' · ' : ''}{item.articleNum ? `Article ${item.articleNum}` : ''}</span>
-                {:else if item.articleId}
-                  <span>{item.articleId}</span>
-                {/if}
-                <span class="mono text-xs">{item.id}</span>
-              </p>
+                </p>
+              {:else if item.articleId}
+                <p class="pill pill-neutral">{item.articleId}</p>
+              {/if}
             </div>
-            <a
-              href="/anomalies/{item.id}"
-              aria-label="Consulter le dossier {item.id}"
-              class="justify-self-start text-sm font-semibold sm:justify-self-end"
-            >Consulter le dossier <span aria-hidden="true">→</span></a>
+            {@render findingLink(item.id, 'Reproduit · En attente de relecture', 'amber')}
           </li>
         {/each}
       </ul>
@@ -191,3 +196,14 @@ function readableClaim(claim: string) {
     {/if}
   </div>
 </section>
+
+{#snippet findingLink(id: string, label: string, tone: 'emerald' | 'amber')}
+  <a
+    href="/anomalies/{id}"
+    class="mx-2 -mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-b-[var(--radius-lg)] px-4 pt-4 pb-2.5 text-sm font-semibold text-white no-underline hover:text-white hover:underline
+      {tone === 'emerald' ? 'bg-brand hover:bg-brand-strong' : 'bg-amber hover:bg-notice-ink'}"
+  >
+    <span>{label}</span>
+    <span>Consulter le dossier <span class="mono text-xs">{id}</span> <span aria-hidden="true">→</span></span>
+  </a>
+{/snippet}

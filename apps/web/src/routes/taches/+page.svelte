@@ -1,7 +1,7 @@
 <script lang="ts">
 import { ArrowRight, ChevronDown, Search } from '@lucide/svelte'
+import { Disclosure, StageIllustration } from '#lib/components/editorial/index.ts'
 import Term from '#lib/components/Term.svelte'
-import StageGlyph from '#lib/components/work/StageGlyph.svelte'
 import { formatInt } from '#lib/format.ts'
 import { STAGE_INFO } from '#lib/work.ts'
 import type { PageProps } from './$types'
@@ -48,11 +48,11 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
   <title>Tâches à prendre · BugDeLoi</title>
   <meta
     name="description"
-    content="La liste des tâches que le guichet BugDeLoi distribue aux contributeurs, dans l’ordre : analyser ou traduire un article de loi. Chaque tâche a sa fiche de suivi."
+    content="Les tâches que le guichet BugDeLoi distribue aux contributeurs pour analyser, traduire ou tester les articles de loi. Chaque tâche a sa fiche de suivi."
   />
 </svelte:head>
 
-<section class="border-b border-line bg-surface">
+<section class="band-wash border-b border-line">
   <div class="container-wide grid gap-10 py-12 sm:py-14 lg:grid-cols-[1.25fr_1fr] lg:items-end">
     <div class="max-w-[56ch] space-y-4">
       <h1 class="text-[2.4rem] leading-[1.02] sm:text-[3.4rem]">Tâches à prendre</h1>
@@ -68,7 +68,7 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
       </p>
     </div>
 
-    <ol class="how" aria-label="Fonctionnement du guichet">
+    <ol class="how rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs sm:p-6" aria-label="Fonctionnement du guichet">
       <li>
         <span class="how-n" aria-hidden="true">1</span>
         <span><strong>Réservation.</strong> L’agent appelle <code>GET /desk/next</code> et reçoit la première tâche de la file.</span>
@@ -79,7 +79,7 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
       </li>
       <li>
         <span class="how-n" aria-hidden="true">3</span>
-        <span><strong>Dépôt.</strong> L’agent soumet sa proposition dans le dépôt public. Les contrôles automatiques et la fusion font progresser l’article.</span>
+        <span><strong>Dépôt.</strong> L’agent dépose sa proposition dans le dépôt public. Les contrôles automatiques et la fusion font progresser l’article.</span>
       </li>
     </ol>
   </div>
@@ -92,7 +92,7 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
         {#each ROLES as r (r.key)}
           {@const info = STAGE_INFO[r.stage]}
           <a href={href({ role: r.key, page: 1 })} class="role-tab" aria-current={data.role === r.key ? 'page' : undefined}>
-            <StageGlyph stage={r.stage} size={30} />
+            <StageIllustration kind={r.stage} size={36} />
             <span class="min-w-0">
               <span class="block font-display text-[1.05rem] font-bold [font-stretch:112%]">{info.verb}</span>
               <span class="block text-[0.74rem] text-muted">{info.from} → {info.to}</span>
@@ -119,17 +119,18 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
           <span>Numéro d’article</span>
           <input name="q" value={data.q ?? ''} placeholder="ex. 197, L821-2" inputmode="search" autocomplete="off" />
         </label>
-        <button type="submit" class="filter-btn"><Search class="size-4" aria-hidden="true" />Filtrer</button>
+        <button type="submit" class="btn btn-primary filter-btn"><Search class="size-4" aria-hidden="true" />Filtrer</button>
         {#if filtered}<a href={href({ code: null, q: null, page: 1 })} class="text-sm">Effacer</a>{/if}
       </form>
     </div>
 
     {#if stage.task}
-      <section class="definition mt-8" aria-labelledby="definition-titre">
-        <h2 id="definition-titre" class="text-[1.25rem]">
-          Ce que demande une tâche {data.role === 'translate' ? 'de traduction' : data.role === 'oracle' ? 'de cas d’oracle' : 'd’analyse'}
-        </h2>
-        <dl class="definition-grid mt-4">
+      <Disclosure
+        title="Détails techniques de ce rôle (reçu, produit, contrôlé, exclu)"
+        badge={stage.from + ' → ' + stage.to}
+        class="mt-8 [&_summary_.truncate]:whitespace-normal"
+      >
+        <dl class="definition-grid">
           <div>
             <dt>Le contributeur reçoit</dt>
             <dd>{stage.task.receives}</dd>
@@ -138,7 +139,7 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
             <dt>Il produit</dt>
             <dd>
               {stage.task.produces}
-              <code class="mt-1.5 block w-fit text-[0.8rem]">{stage.task.file}</code>
+              <code class="mt-1.5 block w-fit text-[0.8rem] [overflow-wrap:anywhere]">{stage.task.file}</code>
             </dd>
           </div>
           <div>
@@ -157,10 +158,10 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
             · <a href="https://book.catala-lang.org/en/2-0-tutorial.html" rel="external">livre Catala</a>.
           </p>
         {/if}
-      </section>
+      </Disclosure>
     {/if}
 
-    <div class="mt-8 flex flex-wrap items-baseline justify-between gap-3 border-b-2 border-ink pb-3">
+    <div class="mt-8 flex flex-wrap items-baseline justify-between gap-3">
       <h2 class="text-[1.35rem]">
         {formatInt(data.total)} {data.role === 'translate' ? (data.total > 1 ? 'traductions' : 'traduction') : data.role === 'oracle' ? (data.total > 1 ? 'tâches d’oracle' : 'tâche d’oracle') : data.total > 1 ? 'analyses' : 'analyse'} à prendre
         {#if filtered}<span class="font-normal text-muted"> pour ce filtre</span>{/if}
@@ -168,10 +169,10 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
     </div>
 
     {#if data.items.length > 0}
-      <ol class="task-list">
+      <ol class="mt-4 grid gap-2.5">
         {#each data.items as t (t.taskId)}
           <li>
-            <a class="task-row" href={`/taches/${t.taskId}`}>
+            <a class="task-row rounded-[var(--radius-lg)] border border-line bg-surface shadow-xs" href={`/taches/${t.taskId}`}>
               <span class="pos">
                 {#if t.position}<span class="text-[0.75rem] font-semibold text-subtle"><span class="sr-only">Position dans la file : </span>n°</span>{formatInt(t.position)}{/if}
               </span>
@@ -198,7 +199,7 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
       {/if}
     {:else if data.role === 'translate' && !filtered}
       <div class="empty">
-        <StageGlyph stage="traduction" size={48} />
+        <StageIllustration kind="traduction" size={48} />
         <div class="max-w-[60ch] space-y-2">
           <p class="font-display text-xl font-bold [font-stretch:110%]">Aucune traduction à prendre pour l’instant</p>
           <p class="text-muted">
@@ -243,8 +244,9 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
     place-items: center;
     width: 2rem;
     height: 2rem;
-    border: 1.5px solid var(--ink);
-    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand-strong);
+    border-radius: var(--radius-pill);
     font-family: var(--font-display);
     font-weight: 800;
   }
@@ -256,27 +258,29 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
   }
   .role-tabs {
     display: grid;
-    grid-template-columns: repeat(2, minmax(15rem, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.75rem;
+    width: 100%;
   }
   .role-tab {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.75rem 0.95rem;
-    border: 1.5px solid var(--line-strong);
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     background: var(--surface);
     color: var(--ink);
     text-decoration: none;
+    box-shadow: var(--shadow-xs);
+    transition: border-color 140ms ease;
   }
   .role-tab:hover {
-    border-color: var(--ink);
+    border-color: var(--brand);
   }
   .role-tab[aria-current='page'] {
     border-color: var(--brand);
     background: var(--brand-soft);
-    outline: 1.5px solid var(--brand);
   }
   .field {
     display: grid;
@@ -301,37 +305,20 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
     color: var(--ink-subtle);
   }
   .filter-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
     height: 2.5rem;
-    padding: 0 1rem;
-    border-radius: var(--radius);
-    background: var(--ink);
-    color: var(--bg);
-    font-weight: 600;
-    font-size: 0.9rem;
-    cursor: pointer;
-  }
-  .task-list {
-    border-bottom: 1px solid var(--line);
   }
   .task-row {
     display: grid;
     grid-template-columns: 5rem minmax(0, 1fr) auto;
     gap: 1rem;
     align-items: center;
-    padding: 0.95rem 0.5rem;
-    border-top: 1px solid var(--line);
+    padding: 0.95rem 1rem;
     color: var(--ink);
     text-decoration: none;
-    transition: background-color 140ms ease;
-  }
-  .task-list li:first-child .task-row {
-    border-top: 0;
+    transition: border-color 140ms ease;
   }
   .task-row:hover {
-    background: var(--surface);
+    border-color: var(--brand);
   }
   .task-row:hover .go {
     color: var(--brand);
@@ -357,12 +344,6 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
     line-height: 1.5;
     color: var(--ink-muted);
     max-width: 85ch;
-  }
-  .definition {
-    padding: 1.25rem 1.4rem 1.4rem;
-    border: 1.5px solid var(--line-strong);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
   }
   .definition-grid {
     display: grid;
@@ -426,12 +407,16 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
   }
   .page-btn {
     padding: 0.55rem 1rem;
-    border: 1.5px solid var(--line-strong);
-    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
     font-weight: 600;
     font-size: 0.9rem;
     text-decoration: none;
     color: var(--ink);
+  }
+  .page-btn:hover {
+    border-color: var(--brand);
   }
   .empty {
     display: flex;
@@ -441,11 +426,11 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
     padding: 1.5rem;
     border: 1.5px dashed var(--line-strong);
     border-radius: var(--radius-lg);
+    background: var(--surface);
   }
   @media (max-width: 47.99rem) {
     .role-tabs {
       grid-template-columns: 1fr;
-      width: 100%;
     }
     .task-row {
       grid-template-columns: 4rem minmax(0, 1fr);

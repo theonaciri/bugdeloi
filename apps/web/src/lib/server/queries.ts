@@ -32,6 +32,7 @@ import { CODES, LEGIARTI_RE, LEGISCTA_RE, legifranceArticleUrl } from '@bugdeloi
 import { articleInForce } from '@bugdeloi/db/predicates'
 import {
   articleStatus,
+  deskTask,
   event,
   finding,
   ingestRun,
@@ -43,7 +44,7 @@ import {
   replicationRun,
   sweepRun,
 } from '@bugdeloi/db/schema'
-import { and, asc, count, desc, eq, ilike, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { journalGroupLabels } from '../events.ts'
 import { asLevel, countAtLeast, emptyLevelCounts, type Level } from '../levels.ts'
 import { MAP_WINDOW, type MapArticleRow, type MapCountRow, type MapSectionRow } from '../map-tree.ts'
@@ -1546,6 +1547,103 @@ export async function findingDetail(id: string, database = db()) {
     certificate: JSON.stringify(row.certificate, null, 2),
     replay: typeof row.certificate.replay === 'string' ? row.certificate.replay : null,
   }
+}
+
+// ---------------------------------------------------------------------------
+// Contributeurs citoyens (guichet public)
+// ---------------------------------------------------------------------------
+
+export interface ContributorSummary {
+  handle: string
+  submitted: number
+  active: number
+  total: number
+  families: string[]
+  roles: string[]
+  lastAt: string | null
+}
+
+/**
+ * Liste des contributeurs identifiés au guichet (`desk_task.lease_handle`), classés par nombre
+ * de tâches déposées puis réservées. Chaque chiffre est un dénombrement exact en base.
+ */
+export async function contributorsSummary(limit = 40): Promise<ContributorSummary[]> {
+  const rows = await db()
+    .select({
+      handle: deskTask.leaseHandle,
+      submitted: sql<number>`count(*) filter (where ${deskTask.completedAt} is not null)`.mapWith(Number),
+      active:
+        sql<number>`count(*) filter (where ${deskTask.completedAt} is null and ${deskTask.leaseExpiresAt} > statement_timestamp())`.mapWith(
+          Number,
+        ),
+      total: count(),
+      families: sql<
+        string[]
+      >`coalesce(array_agg(distinct ${deskTask.leaseFamily}) filter (where ${deskTask.leaseFamily} is not null), '{}')`,
+      roles: sql<string[]>`coalesce(array_agg(distinct ${deskTask.role}), '{}')`,
+      lastAt: sql<Date | string | null>`max(coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}))`,
+    })
+    .from(deskTask)
+    .where(isNotNull(deskTask.leaseHandle))
+    .groupBy(deskTask.leaseHandle)
+    .orderBy(
+      desc(sql`count(*) filter (where ${deskTask.completedAt} is not null)`),
+      desc(count()),
+      asc(deskTask.leaseHandle),
+    )
+    .limit(limit)
+
+  return rows
+    .filter((r): r is typeof r & { handle: string } => typeof r.handle === 'string' && r.handle.length > 0)
+    .map((r) => ({
+      handle: r.handle,
+      submitted: Number(r.submitted ?? 0),
+      active: Number(r.active ?? 0),
+      total: Number(r.total ?? 0),
+      families: Array.isArray(r.families) ? r.families : [],
+      roles: Array.isArray(r.roles) ? r.roles : [],
+      lastAt: ISO(r.lastAt),
+    }))
+}
+
+export interface ArticleContributor {
+  taskId: string
+  role: string
+  handle: string
+  family: string | null
+  submittedAt: string | null
+  startedAt: string | null
+  completed: boolean
+}
+
+/** Contributeurs ayant réservé ou déposé une tâche sur un article précis (`LEGIARTI`). */
+export async function articleContributors(articleId: string): Promise<ArticleContributor[]> {
+  if (!LEGIARTI_RE.test(articleId)) return []
+  const rows = await db()
+    .select({
+      taskId: deskTask.id,
+      role: deskTask.role,
+      handle: deskTask.leaseHandle,
+      family: deskTask.leaseFamily,
+      completedAt: deskTask.completedAt,
+      startedAt: deskTask.leaseStartedAt,
+    })
+    .from(deskTask)
+    .where(and(sql`${deskTask.payload}->>'node' = ${articleId}`, isNotNull(deskTask.leaseHandle)))
+    .orderBy(desc(sql`coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt})`))
+    .limit(12)
+
+  return rows
+    .filter((r): r is typeof r & { handle: string } => typeof r.handle === 'string' && r.handle.length > 0)
+    .map((r) => ({
+      taskId: r.taskId,
+      role: r.role,
+      handle: r.handle,
+      family: r.family,
+      submittedAt: ISO(r.completedAt),
+      startedAt: ISO(r.startedAt),
+      completed: r.completedAt !== null,
+    }))
 }
 
 // ---------------------------------------------------------------------------

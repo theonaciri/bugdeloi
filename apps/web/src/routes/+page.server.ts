@@ -7,8 +7,9 @@ import { asLevel } from '#lib/levels.ts'
 import { readVerifications } from '#lib/server/c03-verifications.ts'
 import { db } from '#lib/server/db.ts'
 import { CACHE } from '#lib/server/http.ts'
-import { snapshot } from '#lib/server/queries.ts'
+import { contributorsSummary, snapshot } from '#lib/server/queries.ts'
 import summary from '../../../../replications/c0.3/summary.json'
+import c06Summary from '../../../../replications/c0.6/summary.json'
 import type { PageServerLoad } from './$types'
 
 const reports = import.meta.glob<string>('../../../../docs/audits/verifications/2026-11-25-c0.3-*.md', {
@@ -65,6 +66,20 @@ const c03Spotlights = [
   },
 ]
 
+const c06Highlight = {
+  millesime: c06Summary.millesime,
+  totalCliffs1657: c06Summary.totalCliffs1657,
+  sampleHousehold: c06Summary.households[0]?.label ?? 'Célibataire sans enfant (1 part)',
+  cliff: c06Summary.households[0]?.cliff1657 ?? {
+    revenuAvantEuros: 17592,
+    revenuApresEuros: 17593,
+    impotAvantEuros: 0,
+    impotApresEuros: 61,
+    perteRevenuDisponibleEuros: 60,
+    tmePct: 6100,
+  },
+}
+
 /**
  * Exemple réel pour l'accueil : un article traduit du corpus, lu tel quel dans son fichier.
  * Rien n'est recopié à la main : texte, interface, code et test viennent du fichier versionné.
@@ -98,6 +113,7 @@ function parseSpecimen(raw: string | undefined) {
     scope,
     test: `#[test]${test}`.trim(),
     path: SPECIMEN_PATH,
+    legifranceUrl: legifranceArticleUrl(head[2] ?? ''),
   }
 }
 
@@ -115,14 +131,17 @@ async function specimenLevel(legiarti: string) {
 export const load: PageServerLoad = async ({ setHeaders, url }) => {
   const c03 = { scores: summary.scores, cases: c03EuroCases, spotlights: c03Spotlights }
   try {
-    const [snap, level] = await Promise.all([
+    const [snap, level, contributors] = await Promise.all([
       snapshot(),
       specimen ? specimenLevel(specimen.legiarti) : Promise.resolve(null),
+      contributorsSummary(8),
     ])
     setHeaders({ 'cache-control': CACHE.live })
     return {
       snapshot: snap,
       c03,
+      c06: c06Highlight,
+      contributors,
       specimen: specimen ? { ...specimen, level } : null,
       origin: url.origin,
       dbError: false,
@@ -133,6 +152,8 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
     return {
       snapshot: null,
       c03,
+      c06: c06Highlight,
+      contributors: [],
       specimen: specimen ? { ...specimen, level: null } : null,
       origin: url.origin,
       dbError: true,

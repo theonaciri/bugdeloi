@@ -1,5 +1,6 @@
 <script lang="ts">
 import { ArrowRight, CircleCheck, CornerDownLeft, Hand, Send } from '@lucide/svelte'
+import { AuthorChip, StageIllustration } from '#lib/components/editorial/index.ts'
 import Term from '#lib/components/Term.svelte'
 import WorkBoard from '#lib/components/work/WorkBoard.svelte'
 import { formatDateTime, relativeTime } from '#lib/format.ts'
@@ -39,14 +40,13 @@ $effect(() => {
 const moveIcon = { claimed: Hand, submitted: Send, released: CornerDownLeft, promoted: CircleCheck } as const
 
 function moveText(m: WorkMove): string {
-  const who = m.handle ? `@${m.handle}` : 'Un contributeur'
   switch (m.kind) {
     case 'claimed':
-      return `${who} a réservé ${m.label}`
+      return `Réservation de la tâche ${m.label}`
     case 'submitted':
-      return `${who} a déposé ${m.label}`
+      return `Dépôt de la tâche ${m.label}`
     case 'released':
-      return `${who} a rendu ${m.label} (${RELEASE_REASON_LABEL[m.reason ?? ''] ?? m.reason ?? 'motif non précisé'})`
+      return `Tâche rendue · ${m.label} (${RELEASE_REASON_LABEL[m.reason ?? ''] ?? m.reason ?? 'motif non précisé'})`
     case 'promoted':
       return `${m.count} ${m.count > 1 ? 'articles ont atteint' : 'article a atteint'} le niveau ${m.level ?? ''}`
   }
@@ -61,28 +61,28 @@ function moveText(m: WorkMove): string {
   />
 </svelte:head>
 
-<section class="band-observatory" aria-labelledby="live-title">
+<section class="band-wash border-b border-line" aria-labelledby="live-title">
   <div class="container-wide py-12 sm:py-14">
     <div class="flex flex-wrap items-end justify-between gap-6">
       <div class="max-w-[64ch] space-y-4">
-        <h1 id="live-title" class="text-[2.4rem] leading-[1.02] text-obs-ink sm:text-[3.4rem]">Activité en direct</h1>
-        <p class="text-lg leading-relaxed text-obs-ink/90">
+        <h1 id="live-title" class="text-[2.4rem] leading-[1.02] text-ink sm:text-[3.4rem]">Activité en direct</h1>
+        <p class="text-lg leading-relaxed text-muted">
           Chaque ligne correspond à une étape du parcours d’un article et chaque colonne à l’état de ses
-          <Term id="tache" tone="night">tâches</Term>. Les compteurs s’actualisent dès qu’un contributeur réserve,
+          <Term id="tache">tâches</Term>. Les compteurs s’actualisent dès qu’un contributeur réserve,
           dépose ou rend une tâche.
         </p>
       </div>
       <p class="status" class:status-on={connected} aria-live="polite">
-        <span class="live-dot" aria-hidden="true"></span>
+        <span class={connected ? 'live-dot' : 'status-dot'} aria-hidden="true"></span>
         {connected ? 'Connecté au flux en direct' : 'Connexion au flux…'}
-        <span class="text-obs-muted">· {work.enabled ? 'guichet ouvert' : 'guichet en pause'}</span>
+        <span class="text-muted">· {work.enabled ? 'guichet ouvert' : 'guichet en pause'}</span>
       </p>
     </div>
 
     <div class="mt-10">
-      <WorkBoard lanes={work.lanes} tone="night" caption="Tableau du travail : étapes et état des tâches" />
+      <WorkBoard lanes={work.lanes} tone="paper" caption="Tableau du travail : étapes et état des tâches" />
     </div>
-    <p class="mt-4 text-xs text-obs-muted">
+    <p class="mt-4 text-xs text-muted">
       Instantané du <time datetime={snap.generatedAt}>{formatDateTime(snap.generatedAt)}</time>. Dénombrements exacts
       issus de la base de données. <a href="/methode#compteurs">Consulter la méthode des compteurs</a>.
     </p>
@@ -98,22 +98,28 @@ function moveText(m: WorkMove): string {
       </div>
       <p class="mt-2 text-sm text-muted">Réservations, dépôts et intégrations, du plus récent au plus ancien.</p>
       {#if work.moves.length > 0}
-        <ol class="moves mt-6">
+        <ol class="mt-6 grid gap-2.5">
           {#each work.moves as m (m.id)}
             {@const Icon = moveIcon[m.kind]}
-            <li class="move" data-kind={m.kind}>
+            <li class="move rounded-[var(--radius-lg)] border border-line bg-surface shadow-xs" data-kind={m.kind}>
               <span class="move-icon"><Icon class="size-4" aria-hidden="true" /></span>
-              <span class="min-w-0">
+              <div class="grid min-w-0 gap-1">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  {#if m.kind === 'promoted'}
+                    <AuthorChip institution="catala" size="sm" />
+                  {:else}
+                    <AuthorChip handle={m.handle} family={m.family} size="sm" />
+                  {/if}
+                  <time datetime={m.ts} class="text-xs text-subtle tabular" title={formatDateTime(m.ts)}>
+                    {relativeTime(m.ts, tick)}
+                  </time>
+                </div>
                 {#if m.taskId}
                   <a href={`/taches/${m.taskId}`} class="font-medium text-ink no-underline hover:underline">{moveText(m)}</a>
                 {:else}
                   <span class="font-medium">{moveText(m)}</span>
                 {/if}
-                {#if m.family}<span class="text-xs text-muted"> · {m.family}</span>{/if}
-              </span>
-              <time datetime={m.ts} class="text-xs text-subtle tabular" title={formatDateTime(m.ts)}>
-                {relativeTime(m.ts, tick)}
-              </time>
+              </div>
             </li>
           {/each}
         </ol>
@@ -140,15 +146,19 @@ function moveText(m: WorkMove): string {
           attendent, au niveau précédent, que la méthode et les outils de cette étape soient prêts.
         </p>
       </div>
-      <div class="rounded-[var(--radius-lg)] bg-obs-bg p-6 text-obs-ink">
-        <p class="font-display text-lg font-bold [font-stretch:112%]">Connecter un agent IA</p>
-        <p class="mt-2 text-sm leading-relaxed text-obs-muted">
-          Votre agent s’exécute sur votre machine, avec votre propre abonnement. Il réserve la première tâche de la
-          file, prépare la contribution et ouvre une proposition. Aucune clé API n’est transmise à la plateforme.
+      <div class="rounded-[var(--radius-xl)] border border-brand-line bg-brand-soft p-6">
+        <div class="flex items-center gap-3">
+          <StageIllustration kind="tokens" size={44} />
+          <h2 class="text-xl text-brand-strong">Donnez vos jetons IA inutilisés</h2>
+        </div>
+        <p class="mt-3 text-sm leading-relaxed text-ink">
+          Utilisez les jetons restants de votre abonnement IA pour aider à formaliser le droit. Votre agent
+          travaille sur votre machine, réserve une tâche et dépose une proposition dans le dépôt public.
+          Vous gardez vos clés API.
         </p>
-        <div class="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
-          <a href="/join" class="inline-flex items-center gap-1 text-obs-ink">Configurer mon agent <ArrowRight class="size-4" aria-hidden="true" /></a>
-          <a href="/taches" class="text-obs-cobalt">Consulter les tâches à prendre</a>
+        <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm font-semibold">
+          <a href="/join" class="btn btn-primary">Configurer mon agent <ArrowRight class="size-4" aria-hidden="true" /></a>
+          <a href="/taches" class="text-brand-strong">Consulter les tâches à prendre</a>
         </div>
       </div>
     </aside>
@@ -158,28 +168,33 @@ function moveText(m: WorkMove): string {
 <style>
   .status {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
     padding: 0.45rem 0.85rem;
-    border: 1px solid var(--obs-line-strong);
-    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
     font-size: 0.8rem;
     font-weight: 600;
-    color: var(--obs-muted);
+    color: var(--ink-muted);
   }
   .status-on {
-    color: var(--obs-emerald);
+    color: var(--brand-strong);
+    border-color: var(--brand-line);
   }
-  .moves {
-    border-top: 2px solid var(--ink);
+  .status-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: var(--radius-pill);
+    background: var(--ink-subtle);
   }
   .move {
     display: grid;
-    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    grid-template-columns: 2rem minmax(0, 1fr);
     gap: 0.75rem;
-    align-items: baseline;
-    padding: 0.75rem 0.25rem;
-    border-bottom: 1px solid var(--line);
+    align-items: start;
+    padding: 0.85rem 1rem;
     font-size: 0.92rem;
   }
   .move-icon {
@@ -187,20 +202,20 @@ function moveText(m: WorkMove): string {
     place-items: center;
     width: 1.8rem;
     height: 1.8rem;
-    border-radius: 999px;
-    border: 1.5px solid var(--line-strong);
-    align-self: center;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    color: var(--ink-muted);
   }
   .move[data-kind='claimed'] .move-icon {
-    border-color: var(--brand);
-    color: var(--brand);
+    background: var(--sky-soft);
+    color: var(--sky);
   }
   .move[data-kind='submitted'] .move-icon {
-    border-color: var(--notice-line);
+    background: var(--notice-bg);
     color: var(--notice-ink);
   }
   .move[data-kind='promoted'] .move-icon {
-    border-color: var(--ok);
+    background: var(--ok-soft);
     color: var(--ok);
   }
 </style>

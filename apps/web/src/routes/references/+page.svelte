@@ -16,25 +16,27 @@ function codeLabel(code: string): string {
 
 <svelte:head><title>Articles de référence ★ · BugDeLoi</title></svelte:head>
 
-<section class="bg-bg">
+<header class="band-wash">
   <div class="container-wide py-12 sm:py-16">
     <h1 class="text-4xl tracking-tight sm:text-5xl">Articles formalisés par la recherche publique (★)</h1>
     <p class="mt-4 max-w-[68ch] text-lg leading-relaxed text-muted">Des équipes de recherche publique (notamment l’Inria) et des administrations ont formalisé des articles de loi en Catala. Le marqueur ★ identifie les articles en vigueur dont la suite de tests officielle réussit dans notre environnement épinglé. Ces travaux externes servent de référence et de point de comparaison.</p>
     <p class="mt-5"><a href="/methode#compteur-avancement">Comment l’étoile ★ est attribuée</a></p>
     <p class="mt-3"><strong>{plural(data.articles.length, 'article')} ★ dans cette liste</strong>{#if data.exclude} · <a href="/references">Inclure l’exemple de l’accueil</a>{/if}</p>
   </div>
-</section>
+</header>
 
-<section class="bg-surface border-t border-line">
+<section class="border-t border-line">
   <div class="container-wide py-12 sm:py-16">
     {#if groups.length === 0}
-      <p class="text-muted">Aucun article à afficher.</p>
+      <p class="rounded-[var(--radius-xl)] border border-line bg-surface p-6 text-muted">Aucun article à afficher.</p>
     {/if}
-    <div class="divide-y divide-line">
+    <div class="grid gap-5">
       {#each groups as [code, articles] (code)}
-        <section class="py-7 first:pt-0 last:pb-0">
+        <section class="rounded-[var(--radius-xl)] border border-line bg-surface p-6 shadow-xs">
           <h2 class="text-2xl sm:text-3xl">{code}</h2>
-          <p class="mt-2 text-sm text-muted">{plural(articles?.length ?? 0, 'article')} ★</p>
+          <p class="mt-2 inline-flex rounded-full bg-gold-soft px-3 py-1 text-sm font-semibold text-gold">
+            ★ {plural(articles?.length ?? 0, 'article')}
+          </p>
           <ul class="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
             {#each articles ?? [] as article (article.id)}
               <li><a href={`/article/${article.id}`}>Article {article.num ?? 'sans numéro'}</a></li>

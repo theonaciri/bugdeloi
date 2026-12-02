@@ -1,16 +1,15 @@
 <script lang="ts">
-import { Bot, Cpu, UserRound } from '@lucide/svelte'
+import { Bot, Check, Cpu, UserRound } from '@lucide/svelte'
+import { Disclosure, StageIllustration } from '#lib/components/editorial/index.ts'
 import Term from '#lib/components/Term.svelte'
 import { formatInt } from '#lib/format.ts'
 import { LEVEL_INFO, LEVEL_RANK, type Level, type LevelCounts, levelSlug } from '#lib/levels.ts'
 import { type Actor, type BoardLane, STAGE_INFO, STAGES, type Stage } from '#lib/work.ts'
-import StageGlyph from './StageGlyph.svelte'
 
 /**
- * Le parcours d'un article, de son texte officiel à la relecture signée : six stations,
- * chacune avec qui agit, ce qu'on fait, le contrôle qui fait monter le niveau et, en direct,
- * combien d'articles s'y trouvent. Avec `articleLevel`, la station atteinte par un article
- * précis est mise en évidence (fiche d'une tâche).
+ * Le parcours d'un article, de son texte officiel à la relecture signée : six étapes illustrées,
+ * claires et interactives. En mode complet, chaque étape résume l'essentiel en une phrase ;
+ * cliquer sur une étape ouvre le détail (qui agit, contrôle mécanique, tâches disponibles).
  */
 let {
   levels,
@@ -25,20 +24,20 @@ let {
   articleLevel?: Level | null
   activeStage?: Stage | null
   showCounts?: boolean
-  /** Rail court (fiche d'une tâche) : verbe, niveau et position seulement. */
   compact?: boolean
 } = $props()
 
 const STATE_LABEL = {
-  passed: 'franchie',
-  current: 'cette tâche',
-  next: 'ensuite',
-  future: 'à venir',
+  passed: 'Franchie',
+  current: 'Étape en cours',
+  next: 'Suivante',
+  future: 'À venir',
 } as const
 
 type Station = {
   key: Stage | 'texte'
   verb: string
+  plainSummary: string
   level: Level
   actor: Actor
   who: string
@@ -47,10 +46,20 @@ type Station = {
   termId: string | null
 }
 
+const PLAIN_SUMMARY: Record<Stage | 'texte', string> = {
+  texte: 'Texte officiel importé chaque nuit depuis Légifrance.',
+  analyse: 'On trie ce qui est calculable et on fixe les entrées.',
+  traduction: 'La règle devient un programme Catala exécutable.',
+  oracles: 'Testé à l’aveugle contre des sources officielles.',
+  epreuve: '10 000 foyers simulés et chasse aux contre-exemples.',
+  relecture: 'Un juriste identifié relit et signe l’interprétation.',
+}
+
 const stations: Station[] = [
   {
     key: 'texte',
     verb: 'Importer',
+    plainSummary: PLAIN_SUMMARY.texte,
     level: 'N0',
     actor: 'machine',
     who: 'Un programme automatique, chaque nuit',
@@ -64,6 +73,7 @@ const stations: Station[] = [
     return {
       key: s,
       verb: i.verb,
+      plainSummary: PLAIN_SUMMARY[s],
       level: i.to,
       actor: i.actor,
       who: i.who,
@@ -76,6 +86,15 @@ const stations: Station[] = [
 ]
 
 const actorIcon = { machine: Cpu, agent: Bot, humain: UserRound } as const
+
+let selectedKey = $state<Station['key']>('traduction')
+
+const selectedStation = $derived(stations.find((s) => s.key === selectedKey) ?? stations[0])
+const selectedLane = $derived(
+  selectedStation && selectedStation.key !== 'texte'
+    ? lanes.find((l) => l.stage === selectedStation.key)
+    : undefined,
+)
 
 function lane(stage: Station['key']): BoardLane | undefined {
   return lanes.find((l) => l.stage === stage)
@@ -91,181 +110,270 @@ function stateOf(st: Station): 'passed' | 'current' | 'next' | 'future' | null {
 }
 </script>
 
-<ol class="journey" class:compact aria-label="Les six étapes de formalisation d’un article">
-  {#each stations as st, i (st.key)}
-    {@const Icon = actorIcon[st.actor]}
-    {@const l = st.key === 'texte' ? undefined : lane(st.key)}
-    {@const state = stateOf(st)}
-    {@const open = st.key === 'texte' || STAGE_INFO[st.key].open}
-    <li class="station" data-state={state ?? undefined} aria-current={state === 'current' ? 'step' : undefined}>
-      <div class="station-head">
-        <span class="glyph-disc">
-          <StageGlyph stage={st.key} size={40} />
-        </span>
-        <span class="step-index" aria-hidden="true">{i + 1}</span>
-      </div>
-      <div class="station-body">
-        <h3 class="text-[1.2rem] font-bold leading-tight [font-stretch:115%]">
-          {#if st.termId}<Term id={st.termId}>{st.verb}</Term>{:else}{st.verb}{/if}
-        </h3>
-        <p class="lvl-chip mt-1.5 inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[0.75rem] font-bold lvl-bg-{levelSlug(st.level)}">
-          {st.level} · {LEVEL_INFO[st.level].label}
-        </p>
+<div class="space-y-6">
+  <ol class="journey" class:compact aria-label="Les six étapes de formalisation d’un article">
+    {#each stations as st, i (st.key)}
+      {@const l = st.key === 'texte' ? undefined : lane(st.key)}
+      {@const state = stateOf(st)}
+      {@const open = st.key === 'texte' || STAGE_INFO[st.key].open}
+      {@const isSelected = !compact && selectedKey === st.key}
+      <li
+        class="station"
+        data-state={state ?? undefined}
+        data-selected={isSelected ? 'true' : undefined}
+        aria-current={state === 'current' ? 'step' : undefined}
+      >
         {#if !compact}
-          <p class="mt-3 flex items-start gap-1.5 text-[0.8rem] font-semibold text-ink">
-            <Icon class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            <span>{st.who}</span>
-          </p>
-          <p class="mt-1.5 text-[0.88rem] leading-relaxed text-muted">{st.what}</p>
-          <p class="mt-2 text-[0.8rem] leading-relaxed text-ink"><strong class="font-semibold">Contrôle :</strong> {st.check}</p>
+          <button
+            type="button"
+            class="station-card"
+            aria-pressed={isSelected}
+            onclick={() => (selectedKey = st.key)}
+          >
+            <div class="station-top">
+              <StageIllustration kind={st.key} size={46} />
+              <span class="step-badge lvl-bg-{levelSlug(st.level)}">{st.level}</span>
+            </div>
+            <h3 class="mt-3 font-display text-[1.08rem] font-bold leading-tight text-ink">
+              {i + 1}. {st.verb}
+            </h3>
+            <p class="mt-1.5 text-[0.82rem] leading-snug text-muted">{st.plainSummary}</p>
+            {#if showCounts}
+              <p class="station-foot tabular">
+                {#if st.key === 'texte'}
+                  <strong>{formatInt(levels.N0)}</strong> à ce stade
+                {:else if l && open}
+                  <strong>{formatInt(l.counts.done)}</strong> franchis
+                  {#if l.counts.todo > 0}
+                    · <span class="text-brand-strong">{formatInt(l.counts.todo)} à prendre</span>
+                  {/if}
+                {:else if l}
+                  <span class="text-subtle">Bientôt ouverte</span>
+                {/if}
+              </p>
+            {/if}
+          </button>
+        {:else}
+          <div class="compact-card">
+            <div class="flex items-center justify-between gap-2">
+              <StageIllustration kind={st.key} size={36} />
+              <span class="step-badge lvl-bg-{levelSlug(st.level)}">{st.level}</span>
+            </div>
+            <p class="mt-2 font-display text-sm font-bold text-ink">{st.verb}</p>
+            {#if state}
+              <p class="state-chip" data-state={state}>
+                {#if state === 'passed'}<Check class="size-3" aria-hidden="true" />{/if}
+                <span>{STATE_LABEL[state]}</span>
+              </p>
+            {/if}
+          </div>
         {/if}
-        {#if showCounts}<p class="station-count">
-          {#if st.key === 'texte'}
-            <strong>{formatInt(levels.N0)}</strong> articles à ce stade
-          {:else if l && open}
-            <strong>{formatInt(l.counts.done)}</strong> articles ont franchi cette étape
-            {#if l.counts.todo > 0}<br /><strong>{formatInt(l.counts.todo)}</strong> tâches à prendre{/if}
-            {#if l.counts.todo === 0 && l.waiting > 0}<br /><strong>{formatInt(l.waiting)}</strong> articles analysés hors périmètre ou à préciser{/if}
-          {:else if l}
-            <span class="text-subtle">Non encore ouverte au guichet</span>
-            {#if l.waiting > 0}<br /><strong>{formatInt(l.waiting)}</strong> articles en attente{/if}
-          {/if}
-        </p>{/if}
-        {#if state}<p class="state-label" data-state={state}>{STATE_LABEL[state]}</p>{/if}
+      </li>
+    {/each}
+  </ol>
+
+  {#if !compact && selectedStation}
+    {@const SelectedIcon = actorIcon[selectedStation.actor]}
+    {@const isOpen = selectedStation.key === 'texte' || STAGE_INFO[selectedStation.key].open}
+    <div class="detail-panel" aria-live="polite">
+      <div class="flex flex-wrap items-start gap-4 sm:gap-5">
+        <StageIllustration kind={selectedStation.key} size={60} />
+        <div class="min-w-0 flex-1 space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="step-badge lvl-bg-{levelSlug(selectedStation.level)}">
+              {selectedStation.level} · {LEVEL_INFO[selectedStation.level].label}
+            </span>
+            <span class="pill pill-neutral">
+              <SelectedIcon class="size-3.5" aria-hidden="true" />
+              <span>{selectedStation.who}</span>
+            </span>
+          </div>
+          <h3 class="font-display text-xl font-bold text-ink sm:text-2xl">
+            {#if selectedStation.termId}
+              <Term id={selectedStation.termId}>{selectedStation.verb}</Term>
+            {:else}
+              {selectedStation.verb}
+            {/if}
+          </h3>
+          <p class="max-w-[66ch] text-[0.96rem] leading-relaxed text-ink">{selectedStation.what}</p>
+        </div>
+
+        {#if showCounts}
+          <div class="detail-kpi">
+            {#if selectedStation.key === 'texte'}
+              <span class="detail-num tabular">{formatInt(levels.N0)}</span>
+              <span class="text-xs text-muted">articles au stade N0</span>
+            {:else if selectedLane && isOpen}
+              <span class="detail-num tabular">{formatInt(selectedLane.counts.done)}</span>
+              <span class="text-xs text-muted">articles ont franchi cette étape</span>
+              {#if selectedLane.counts.todo > 0}
+                <a
+                  href={`/taches?role=${STAGE_INFO[selectedStation.key].roles[0] ?? 'analyst'}`}
+                  class="mt-2 inline-flex text-xs font-bold text-brand-strong"
+                >
+                  Voir les {formatInt(selectedLane.counts.todo)} tâches à prendre →
+                </a>
+              {/if}
+            {:else if selectedLane}
+              <span class="detail-num tabular">{formatInt(selectedLane.waiting)}</span>
+              <span class="text-xs text-muted">articles en attente de cette étape</span>
+            {/if}
+          </div>
+        {/if}
       </div>
-    </li>
-  {/each}
-</ol>
+
+      <Disclosure title="Comment le contrôle garantit ce niveau (détail technique)" badge={selectedStation.level} class="mt-4">
+        <p class="text-sm leading-relaxed text-muted">
+          <strong class="text-ink">Contrôle mécanique ou humain :</strong> {selectedStation.check}
+        </p>
+        {#if selectedStation.key !== 'texte' && STAGE_INFO[selectedStation.key].task}
+          {@const task = STAGE_INFO[selectedStation.key].task}
+          <dl class="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+            <div>
+              <dt class="font-bold uppercase tracking-wide text-subtle">Fichier produit</dt>
+              <dd class="mt-1"><code class="rounded bg-surface-2 px-1.5 py-0.5 text-ink">{task?.file}</code></dd>
+            </div>
+            <div>
+              <dt class="font-bold uppercase tracking-wide text-subtle">Refusé automatiquement</dt>
+              <dd class="mt-1 text-muted">{task?.refused}</dd>
+            </div>
+          </dl>
+        {/if}
+      </Disclosure>
+    </div>
+  {/if}
+</div>
 
 <style>
   .journey {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 0;
-    counter-reset: none;
-    position: relative;
+    gap: 0.75rem;
   }
   .station {
-    position: relative;
-    padding-right: 1.1rem;
     min-width: 0;
   }
-  .station-head {
-    position: relative;
+  .station-card {
+    width: 100%;
+    height: 100%;
     display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin-bottom: 0.9rem;
-  }
-  /* Le rail qui relie les stations */
-  .station-head::after {
-    content: '';
-    position: absolute;
-    left: 3.6rem;
-    right: -0.4rem;
-    top: 50%;
-    border-top: 1.5px dashed var(--line-strong);
-  }
-  .station:last-child .station-head::after {
-    display: none;
-  }
-  .glyph-disc {
-    display: grid;
-    place-items: center;
-    width: 3.2rem;
-    height: 3.2rem;
-    border-radius: 999px;
+    flex-direction: column;
+    text-align: left;
+    padding: 1rem;
+    border-radius: var(--radius-lg);
+    border: 1.5px solid var(--line);
     background: var(--surface);
-    border: 1.5px solid var(--ink);
-    position: relative;
-    z-index: 1;
+    box-shadow: var(--shadow-xs);
+    cursor: pointer;
+    transition:
+      border-color 150ms ease,
+      transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 160ms ease;
   }
-  .step-index {
-    font-family: var(--font-mono);
+  .station-card:hover {
+    border-color: var(--brand-line);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+  }
+  .station[data-selected='true'] .station-card {
+    border-color: var(--brand);
+    background: color-mix(in oklab, var(--brand-soft) 32%, var(--surface));
+    box-shadow: 0 10px 24px -14px rgb(13 122 86 / 0.4);
+  }
+  .station-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .step-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .station-foot {
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--line);
     font-size: 0.75rem;
-    color: var(--ink-subtle);
-    background: var(--bg);
-    padding-inline: 0.3rem;
-    position: relative;
-    z-index: 1;
-  }
-  .station-count {
-    margin-top: 0.9rem;
-    padding-top: 0.6rem;
-    border-top: 1px solid var(--line);
-    font-size: 0.8rem;
-    line-height: 1.5;
     color: var(--ink-muted);
   }
-  .station-count strong {
-    font-family: var(--font-display);
-    font-weight: 700;
+  .station-foot strong {
     color: var(--ink);
-    font-variant-numeric: tabular-nums;
   }
-  .station[data-state='passed'] .glyph-disc {
+  .compact-card {
+    height: 100%;
+    padding: 0.85rem;
+    border-radius: var(--radius-lg);
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+  }
+  .station[data-state='passed'] .compact-card {
+    border-color: var(--brand-line);
+    background: color-mix(in oklab, var(--brand-soft) 40%, var(--surface));
+  }
+  .station[data-state='current'] .compact-card {
+    border-color: var(--brand);
+    border-width: 2px;
     background: var(--brand-soft);
-    border-color: var(--brand);
+    box-shadow: var(--shadow);
   }
-  .station[data-state='future'] .glyph-disc {
+  .station[data-state='future'] .compact-card {
     border-style: dashed;
-    border-color: var(--line-strong);
+    background: var(--bg);
   }
-  .station[data-state='future'] h3,
-  .station[data-state='future'] p:not(.lvl-chip) {
-    color: var(--ink-muted);
-  }
-  .station[data-state='current'] .glyph-disc {
-    border-width: 3px;
-    border-color: var(--brand);
-    box-shadow: 0 0 0 5px var(--brand-soft);
-  }
-  .state-label {
-    margin-top: 0.6rem;
-    font-size: 0.78rem;
+  .state-chip {
+    margin-top: 0.45rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.72rem;
     font-weight: 700;
     color: var(--ink-muted);
   }
-  .state-label[data-state='passed'] {
-    color: var(--ok);
+  .state-chip[data-state='passed'] {
+    color: var(--brand-strong);
   }
-  .state-label[data-state='current'] {
-    color: var(--brand);
+  .state-chip[data-state='current'] {
+    color: var(--brand-strong);
   }
-  .state-label[data-state='current']::before {
-    content: '● ';
+  .detail-panel {
+    padding: 1.35rem 1.5rem;
+    border-radius: var(--radius-xl);
+    border: 1.5px solid var(--brand-line);
+    background: var(--surface);
+    box-shadow: var(--shadow);
   }
-  .compact .station-head {
-    margin-bottom: 0.6rem;
+  .detail-kpi {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0.9rem 1.1rem;
+    border-radius: var(--radius-lg);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    min-width: 11.5rem;
   }
-  @media (max-width: 63.99rem) {
+  .detail-num {
+    font-family: var(--font-display);
+    font-size: 1.85rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  @media (max-width: 68rem) {
     .journey {
-      grid-template-columns: 1fr;
-      gap: 0;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .station {
-      display: grid;
-      grid-template-columns: 3.2rem 1fr;
-      gap: 1rem;
-      padding: 0 0 1.6rem;
-    }
-    .station-head {
-      flex-direction: column;
-      margin: 0;
-    }
-    .station-head::after {
-      display: none;
-    }
-    .station:not(:last-child)::before {
-      content: '';
-      position: absolute;
-      left: 1.6rem;
-      top: 3.4rem;
-      bottom: 0.2rem;
-      border-left: 1.5px dashed var(--line-strong);
-    }
-    .step-index {
-      display: none;
+  }
+  @media (max-width: 40rem) {
+    .journey {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 </style>

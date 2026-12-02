@@ -7,15 +7,15 @@ import { cn } from '#lib/utils/cn.ts'
 export const buttonVariants = tv({
   base: [
     'inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold',
-    'rounded-[var(--radius)] border transition-colors duration-150 cursor-pointer no-underline select-none',
-    'disabled:pointer-events-none disabled:opacity-50',
+    'rounded-[var(--radius-pill)] border transition-all duration-150 cursor-pointer no-underline select-none',
+    'disabled:pointer-events-none disabled:opacity-50 active:translate-y-[1px]',
     '[&_svg]:size-4 [&_svg]:shrink-0',
   ],
   variants: {
     variant: {
       primary: 'border-transparent bg-brand text-brand-ink hover:bg-brand-strong shadow-xs',
-      ink: 'border-transparent bg-ink text-bg hover:opacity-90 shadow-xs',
-      secondary: 'border-line bg-surface text-ink hover:bg-surface-2 hover:border-line-strong shadow-xs',
+      ink: 'border-transparent bg-ink text-surface hover:opacity-90 shadow-xs',
+      secondary: 'border-line-strong bg-surface text-ink hover:bg-surface-2 hover:border-ink shadow-xs',
       outline: 'border-line-strong bg-transparent text-ink hover:bg-surface-2',
       ghost: 'border-transparent bg-transparent text-ink hover:bg-surface-2',
       soft: 'border-brand-line bg-brand-soft text-brand-strong hover:brightness-95',
@@ -26,10 +26,10 @@ export const buttonVariants = tv({
       destructive: 'border-transparent bg-ko text-white hover:opacity-90',
     },
     size: {
-      xs: 'h-7 px-2.5 text-xs',
-      sm: 'h-8.5 px-3.5 text-xs',
-      md: 'h-10 px-4.5 text-sm',
-      lg: 'h-11 px-6 text-sm',
+      xs: 'h-7.5 px-3 text-xs',
+      sm: 'h-9 px-4 text-xs',
+      md: 'h-10.5 px-5 text-sm',
+      lg: 'h-12 px-6 text-sm',
       icon: 'size-9 p-0',
       iconSm: 'size-8 p-0',
     },

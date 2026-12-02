@@ -3,7 +3,7 @@ import { error } from '@sveltejs/kit'
 import { isLegiarti } from '#lib/ids.ts'
 import { sanitizeLegalHtml } from '#lib/sanitize.ts'
 import { CACHE } from '#lib/server/http.ts'
-import { article } from '#lib/server/queries.ts'
+import { article, articleContributors } from '#lib/server/queries.ts'
 import bofipIndex from '../../../../../../corpus/doctrine/bofip-index.json'
 import type { PageServerLoad } from './$types'
 
@@ -20,10 +20,12 @@ const bofipByArticle = bofipIndex.articles as Record<string, BofipEntry[]>
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
   const a = await article(params.legiarti)
   if (!a) error(404, 'Article introuvable dans notre base')
+  const contributors = await articleContributors(a.id)
   setHeaders({ 'cache-control': CACHE.data })
   const { contentHtml, notaHtml, ...rest } = a
   return {
     article: rest,
+    contributors,
     doctrine: bofipByArticle[a.id] ?? [],
     // Le HTML DILA est assaini côté serveur, une seule fois, par liste blanche.
     contentSafe: sanitizeLegalHtml(contentHtml),
