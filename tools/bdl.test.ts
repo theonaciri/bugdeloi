@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -593,5 +593,179 @@ fi
     expect(commands).toContain('--offline\n')
     expect(commands).toContain('clerk typecheck --color=never "$f"')
     expect(commands).toContain('./LEGIARTI000000000042.catala_fr\n')
+  })
+
+  test('checks oracle YAML against the lease public signature without reading blind_to', async () => {
+    const oracleTask = 'oracle-LEGIARTI000006302200'
+    const oraclePath = 'oracles/cgi/legiarti000006302200.yaml'
+    const leases = join(repo, '.bdl', 'leases')
+    await mkdir(leases, { recursive: true })
+    await mkdir(join(repo, 'corpus', 'oracles', 'cgi'), { recursive: true })
+    await mkdir(join(repo, 'packages', 'core', 'src'), { recursive: true })
+    // Copie le module réel packages/core/src/oracles.ts dans le dépôt temporaire pour tester la vraie validation.
+    await writeFile(
+      join(repo, 'packages', 'core', 'src', 'oracles.ts'),
+      await readFile(join(import.meta.dir, '..', 'packages', 'core', 'src', 'oracles.ts'), 'utf8'),
+    )
+    await mkdir(join(repo, 'corpus', 'interfaces'), { recursive: true })
+    await writeFile(
+      join(repo, 'corpus', 'interfaces', 'TypesAccent.catala_fr'),
+      [
+        '> Module TypesAccent',
+        '',
+        '```catala-metadata',
+        'déclaration énumération État:',
+        '  -- Actif',
+        '  -- Clos',
+        '```',
+      ].join('\n'),
+    )
+    const objective = [
+      'Rédiger des cas d’oracle YAML. Interface publique :',
+      '> Usage de TypesAccent en tant que TA',
+      '',
+      'déclaration structure RevenuItem:',
+      '  donnée montant contenu argent',
+      '  donnée source_française contenu booléen',
+      "déclaration champ d'application AssietteTest:",
+      '  entrée date_d_application contenu date',
+      '  entrée etat_alias contenu TA.État',
+      '  entrée etat_direct contenu TypesAccent.État',
+      '  entrée revenus contenu liste de RevenuItem',
+      '  résultat revenus_retenus contenu liste de RevenuItem',
+    ].join('\n')
+    await writeFile(
+      join(leases, `${oracleTask}.json`),
+      JSON.stringify({
+        lease,
+        origin,
+        family: 'openai',
+        model: 'gpt-6.2-sol',
+        task: {
+          id: oracleTask,
+          role: 'oracle',
+          interface: 'AssietteTest@v2',
+          module: null,
+          allowed_paths: [oraclePath],
+          blind_to: ['cgi/inexistant.catala_fr'],
+          context_pack: { objective },
+          legal_units: [{ legiarti: 'LEGIARTI000006302200', text: legalText }],
+        },
+      }),
+    )
+    const validYaml = `- id: cgi-4a-test-001
+  interface: AssietteTest@v2
+  source:
+    kind: bofip_example
+    ref: "BOI-IR-DOMIC § 390"
+    retrieved: "2026-12-02"
+    legal_units: [LEGIARTI000006302200@1979-07-01]
+  author: { handle: tester, role: oracle, family: openai }
+  blind_to: ["cgi/inexistant.catala_fr"]
+  inputs:
+    date_d_application: "2024-12-31"
+    etat_alias: Actif
+    etat_direct: Clos
+    revenus:
+      - { montant: "7 500 €", source_française: true }
+  expected:
+    revenus_retenus:
+      - { montant: "7 500 €", source_française: true }
+`
+    await writeFile(join(repo, 'corpus', oraclePath), validYaml)
+    const ok = run(['check', oracleTask])
+    expect(ok.code).toBe(0)
+    expect(ok.stdout).toContain('Schéma d’oracles valide')
+
+    // Une mauvaise version d'interface (v1 au lieu de v2) est refusée contre le bail.
+    await writeFile(join(repo, 'corpus', oraclePath), validYaml.replace('AssietteTest@v2', 'AssietteTest@v1'))
+    const badVersion = run(['check', oracleTask])
+    expect(badVersion.code).toBe(1)
+    expect(badVersion.stderr).toContain('[N3 ORACLE INTERFACE]')
+
+    // Un module déclaré incompatible avec le bail (ici `module: null`) est refusé localement.
+    await writeFile(
+      join(repo, 'corpus', oraclePath),
+      validYaml.replace('interface: AssietteTest@v2', 'interface: AssietteTest@v2\n  module: AutreModule'),
+    )
+    const badModule = run(['check', oracleTask])
+    expect(badModule.code).toBe(1)
+    expect(badModule.stderr).toContain('[N3 ORACLE MODULE]')
+
+    // Un lien symbolique dans `corpus/interfaces/` vers un fichier `blind_to` est ignoré.
+    await mkdir(join(repo, 'corpus', 'cgi'), { recursive: true })
+    await writeFile(
+      join(repo, 'corpus', 'cgi', 'inexistant.catala_fr'),
+      [
+        '> Module SecretBlind',
+        '',
+        '```catala-metadata',
+        'déclaration structure SecretItem:',
+        '  donnée x contenu entier',
+        '```',
+      ].join('\n'),
+    )
+    await symlink(
+      join(repo, 'corpus', 'cgi', 'inexistant.catala_fr'),
+      join(repo, 'corpus', 'interfaces', 'SecretBlind.catala_fr'),
+    )
+    const objectiveWithSecret = objective.replace(
+      'entrée etat_direct contenu TypesAccent.État',
+      'entrée etat_direct contenu TypesAccent.État\n  entrée secret contenu SecretBlind.SecretItem',
+    )
+    await writeFile(
+      join(leases, `${oracleTask}.json`),
+      JSON.stringify({
+        lease,
+        origin,
+        family: 'openai',
+        model: 'gpt-6.2-sol',
+        task: {
+          id: oracleTask,
+          role: 'oracle',
+          interface: 'AssietteTest@v2',
+          module: null,
+          allowed_paths: [oraclePath],
+          blind_to: ['cgi/inexistant.catala_fr'],
+          context_pack: { objective: objectiveWithSecret },
+          legal_units: [{ legiarti: 'LEGIARTI000006302200', text: legalText }],
+        },
+      }),
+    )
+    await writeFile(
+      join(repo, 'corpus', oraclePath),
+      validYaml.replace('etat_direct: Clos', 'etat_direct: Clos\n    secret: { x: 1 }'),
+    )
+    const symlinkBlocked = run(['check', oracleTask])
+    expect(symlinkBlocked.code).toBe(1)
+    expect(symlinkBlocked.stderr).toContain('[N3 ORACLE TYPE]')
+
+    // Restaure le bail nominal et vérifie qu'un champ erroné est détecté sans ouvrir blind_to.
+    await writeFile(
+      join(leases, `${oracleTask}.json`),
+      JSON.stringify({
+        lease,
+        origin,
+        family: 'openai',
+        model: 'gpt-6.2-sol',
+        task: {
+          id: oracleTask,
+          role: 'oracle',
+          interface: 'AssietteTest@v2',
+          module: null,
+          allowed_paths: [oraclePath],
+          blind_to: ['cgi/inexistant.catala_fr'],
+          context_pack: { objective },
+          legal_units: [{ legiarti: 'LEGIARTI000006302200', text: legalText }],
+        },
+      }),
+    )
+    await writeFile(
+      join(repo, 'corpus', oraclePath),
+      validYaml.replace('source_française: true', 'source_fr: true'),
+    )
+    const bad = run(['check', oracleTask])
+    expect(bad.code).toBe(1)
+    expect(bad.stderr).toContain('[N3 ORACLE TYPE]')
   })
 })

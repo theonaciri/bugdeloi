@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { latestAnalysisFilenames } from './analyses.ts'
-import { catalaPath, frozenInterfaces, parseAnalysis, sectionSlug } from './interfaces.ts'
+import {
+  catalaPath,
+  extractPublicSignature,
+  frozenInterfaces,
+  parseAnalysis,
+  sectionSlug,
+} from './interfaces.ts'
 
 const fiche = `# Article 167 du code général des impôts
 
@@ -108,5 +114,115 @@ describe('chemin du fichier Catala (hiérarchie Légifrance)', () => {
     expect(catalaPath('LEGITEXT000006069577', [], '4 A', 'LEGIARTI000006302200')).toBe(
       'cgi/article_4-a.catala_fr',
     )
+  })
+})
+
+describe('classement des fiches d’analyse', () => {
+  test('ne reclasse pas une fiche hors périmètre sur les mots « appréciation » ou « non calculable »', async () => {
+    const { classifyAnalysis } = await import('./analyses.ts')
+    const hors = [
+      '# Article A931-3-9',
+      '',
+      '## Classement des alinéas',
+      '',
+      '1. Hors périmètre : disposition non  **calculable** qui éclaire l’appréciation de l’organe.',
+      '',
+      '## Remarques',
+      '',
+      'Calculable ailleurs.',
+    ].join('\n')
+    expect(classifyAnalysis(hors)).toBe('hors_perimetre')
+
+    const mixteAcrossPara = [
+      '# Article test paragraphe',
+      '',
+      '## Classement des alinéas',
+      '',
+      'Hors périmètre : réponse non',
+      '',
+      'Calculable : montant déterminé.',
+    ].join('\n')
+    expect(classifyAnalysis(mixteAcrossPara)).toBe('mixte')
+
+    const mixteAcrossList = [
+      '# Article test liste',
+      '',
+      '## Classement des alinéas',
+      '',
+      '- Hors périmètre : réponse oui/non',
+      '- Calculable : montant déterminé.',
+    ].join('\n')
+    expect(classifyAnalysis(mixteAcrossList)).toBe('mixte')
+
+    const horsNonCalculableTirete = [
+      '# Article test non-calculable',
+      '',
+      '## Classement des alinéas',
+      '',
+      '- Hors périmètre : disposition non-calculable.',
+    ].join('\n')
+    expect(classifyAnalysis(horsNonCalculableTirete)).toBe('hors_perimetre')
+
+    const avecEntree = [
+      '# Article test',
+      '',
+      '## Classement des alinéas',
+      '',
+      '- Hors périmètre : renvoi.',
+      '- **Entrée** d’appréciation : résidence principale.',
+    ].join('\n')
+    expect(classifyAnalysis(avecEntree)).toBe('mixte')
+  })
+
+  test('extractPublicSignature conserve les directives d’import utilisées (y compris les alias ASCII et accentués) sans les règles', () => {
+    const src = [
+      '> Module Calcul',
+      '> Usage de Types en tant que T',
+      '> Usage de TypesAccent en tant que Réf',
+      '> Usage de InterneInutilise',
+      '',
+      '```catala-metadata',
+      "déclaration champ d'application Eval:",
+      '  entrée rev contenu T.Revenu',
+      '  entrée etat contenu Réf.État',
+      '  interne secret contenu argent',
+      '  résultat ok contenu booléen',
+      '```',
+      '',
+      '```catala',
+      "champ d'application Eval:",
+      '  définition ok égal à vrai',
+      '```',
+    ].join('\n')
+    const pub = extractPublicSignature(src)
+    expect(pub?.scopeName).toBe('Eval')
+    expect(pub?.signature).toContain('> Usage de Types en tant que T')
+    expect(pub?.signature).toContain('> Usage de TypesAccent en tant que Réf')
+    expect(pub?.signature).not.toContain('InterneInutilise')
+    expect(pub?.signature).not.toContain('secret')
+    expect(pub?.signature).not.toContain('définition ok')
+  })
+
+  test('extractPublicSignature retire aussi les lignes de continuation des déclarations interne', async () => {
+    const { extractScopeSchema } = await import('@bugdeloi/core/oracles')
+    const src = [
+      '> Module CalculInterne',
+      '',
+      '```catala-metadata',
+      "déclaration champ d'application EvalInterne:",
+      '  entrée actif contenu booléen',
+      '  interne brouillon contenu',
+      'argent',
+      '  résultat ok contenu booléen',
+      '```',
+    ].join('\n')
+    const pub = extractPublicSignature(src)
+    expect(pub).not.toBeNull()
+    if (!pub) return
+    expect(pub.signature).not.toContain('brouillon')
+    expect(pub.signature).not.toContain('argent')
+    const schema = extractScopeSchema(pub.signature, 'EvalInterne', 'blind-interface')
+    expect(schema?.inputs.get('actif')).toBe('booléen')
+    expect(schema?.outputs.get('ok')).toBe('booléen')
   })
 })

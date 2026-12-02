@@ -12,11 +12,14 @@ import { chmodSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  extractModuleTypes,
   extractScopeSchema,
   generateOracleCatalaFile,
   interfaceScopeName,
   isIndependentOracle,
   isQualifyingNonLlmOracle,
+  type ModuleTypes,
+  mergeImportedTypes,
   type OracleCase,
   oracleLegiartis,
   type ScopeSchema,
@@ -52,14 +55,23 @@ function indexCorpusSchemas(workdir: string): {
   const byScope = new Map<string, ScopeSchema[]>()
   const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: workdir })).sort()
 
+  const rawByFile = new Map<string, string>()
+  const moduleTypes = new Map<string, ModuleTypes>()
   for (const file of files) {
     const raw = readFileSync(join(workdir, file), 'utf8')
+    rawByFile.set(file, raw)
+    const types = extractModuleTypes(raw)
+    if (types.moduleName) moduleTypes.set(types.moduleName, types)
+  }
+
+  for (const [file, raw] of rawByFile) {
     const scopeMatches = [...raw.matchAll(/déclaration\s+champ d'application\s+([^\s:]+)\s*:/g)]
     for (const m of scopeMatches) {
       const scopeName = m[1]
       if (!scopeName || scopeName.startsWith('Test')) continue
-      const schema = extractScopeSchema(raw, scopeName, file)
-      if (!schema) continue
+      const extracted = extractScopeSchema(raw, scopeName, file)
+      if (!extracted) continue
+      const schema = mergeImportedTypes(extracted, moduleTypes)
       if (schema.moduleName) {
         byModuleScope.set(`${schema.moduleName}.${schema.scopeName}`, schema)
       }
@@ -158,9 +170,16 @@ export async function runOracleChecks(workdir = 'corpus', emitOnlyDir?: string):
       )
       continue
     }
+    if (schema.interfaceId && schema.interfaceId !== item.entry.interface) {
+      errors.push(
+        `${item.file} (${item.entry.id}) : interface "${item.entry.interface}" incompatible avec la version déclarée dans corpus/ ("${schema.interfaceId}").`,
+      )
+      continue
+    }
+    const ifaceKey = schema.interfaceId ?? `${schema.scopeName}@v1`
     const key = schema.moduleName
-      ? `${schema.moduleName}.${schema.scopeName}`
-      : `${schema.sourcePath ?? 'corpus'}:${schema.scopeName}`
+      ? `${schema.moduleName}.${ifaceKey}`
+      : `${schema.sourcePath ?? 'corpus'}:${ifaceKey}`
     const bucket = grouped.get(key) ?? { schema, items: [] }
     bucket.items.push(item)
     grouped.set(key, bucket)

@@ -17,7 +17,17 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { normalizeLegalText } from '../packages/core/src/legi.ts'
-import { validateOracleCases } from '../packages/core/src/oracles.ts'
+import {
+  extractModuleTypes,
+  extractScopeSchema,
+  generateOracleCatalaFile,
+  interfaceScopeName,
+  isIndependentOracle,
+  type ModuleTypes,
+  mergeImportedTypes,
+  type ScopeSchema,
+  validateOracleCases,
+} from '../packages/core/src/oracles.ts'
 import { runN4Checks } from './check-n4.ts'
 import { boundsVersion, citedText, RESERVED, sheetVersion } from './corpus-sheet.ts'
 
@@ -341,6 +351,33 @@ for (const file of v2Analyses) {
 
 const oracleFiles = Array.from(new Bun.Glob('oracles/**/*.yaml').scanSync({ cwd: workdir })).sort()
 let oracleCasesCount = 0
+const byModuleScope = new Map<string, ScopeSchema>()
+const byScope = new Map<string, ScopeSchema[]>()
+if (oracleFiles.length > 0) {
+  const rawByFile = new Map<string, string>()
+  const moduleTypes = new Map<string, ModuleTypes>()
+  for (const file of files) {
+    const raw = readFileSync(join(workdir, file), 'utf8')
+    rawByFile.set(file, raw)
+    const types = extractModuleTypes(raw)
+    if (types.moduleName) moduleTypes.set(types.moduleName, types)
+  }
+  for (const [file, raw] of rawByFile) {
+    for (const m of raw.matchAll(/déclaration\s+champ d'application\s+([^\s:]+)\s*:/g)) {
+      const scopeName = m[1]
+      if (!scopeName || scopeName.startsWith('Test')) continue
+      const extracted = extractScopeSchema(raw, scopeName, file)
+      if (!extracted) continue
+      const schema = mergeImportedTypes(extracted, moduleTypes)
+      if (schema.moduleName) byModuleScope.set(`${schema.moduleName}.${schema.scopeName}`, schema)
+      const list = byScope.get(schema.scopeName) ?? []
+      if (!list.some((s) => s.moduleName === schema.moduleName && s.sourcePath === schema.sourcePath)) {
+        list.push(schema)
+      }
+      byScope.set(schema.scopeName, list)
+    }
+  }
+}
 for (const file of oracleFiles) {
   let parsed: unknown
   try {
@@ -353,6 +390,40 @@ for (const file of oracleFiles) {
   if (res.errors.length > 0) {
     for (const err of res.errors) console.error(`[N3 ORACLE SCHEMA] ${err}`)
     process.exit(1)
+  }
+  for (const entry of res.cases) {
+    if (!isIndependentOracle(entry)) continue
+    const scopeName = interfaceScopeName(entry.interface)
+    if (!scopeName) {
+      console.error(`[N3 ORACLE TYPE] ${file} (${entry.id}) : interface invalide (${entry.interface}).`)
+      process.exit(1)
+    }
+    const candidates = byScope.get(scopeName) ?? []
+    const schema = entry.module
+      ? byModuleScope.get(`${entry.module}.${scopeName}`)
+      : candidates.length === 1
+        ? candidates[0]
+        : undefined
+    if (!schema) {
+      console.error(
+        `[N3 ORACLE TYPE] ${file} (${entry.id}) : champ d'application ${entry.module ? `${entry.module}.` : ''}${scopeName} introuvable ou ambigu dans corpus/.`,
+      )
+      process.exit(1)
+    }
+    if (schema.interfaceId && schema.interfaceId !== entry.interface) {
+      console.error(
+        `[N3 ORACLE INTERFACE] ${file} (${entry.id}) : interface "${entry.interface}" incompatible avec la version déclarée dans corpus/ ("${schema.interfaceId}").`,
+      )
+      process.exit(1)
+    }
+    try {
+      generateOracleCatalaFile(schema, [entry])
+    } catch (err) {
+      console.error(
+        `[N3 ORACLE TYPE] ${file} (${entry.id}) : ${err instanceof Error ? err.message : String(err)}`,
+      )
+      process.exit(1)
+    }
   }
   oracleCasesCount += res.cases.length
 }

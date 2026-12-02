@@ -95,7 +95,9 @@ que tu ne dois pas ouvrir).
 task.context_pack.nota, quand elle existe, est la note officielle LEGI de la version : entrée en
 vigueur, abrogation différée ou champ d’application. Lis-la : si elle limite le calcul, l’analyse la
 classe (en reproduisant son texte dans une section « Note LEGI ») et la traduction l’applique ou
-l’écrit dans un # TODO juridique.
+l’écrit dans un # TODO juridique. Ne télécharge pas legifrance.gouv.fr directement (les requêtes
+automatisées reçoivent HTTP 403) : le texte officiel, l’empreinte, la note, la hiérarchie et les
+autres versions sont déjà fournis par le guichet (et via ${origin}/api/mcp).
 
 TÂCHE DE TRADUCTION (translate, N1 → N2)
 
@@ -145,7 +147,8 @@ précédée, dans les trois lignes au-dessus, d’un commentaire qui cite l’al
 notion d’appréciation (« charge effective », « délai raisonnable ») reste une entrée nommée
 appréciation_<notion>, jamais une formule. Les noms de structures et d’énumérations sont uniques
 dans tout le corpus : préfixe-les par le nom de l’interface, ou importe les types communs avec
-> Usage de Prologue_france (corpus/interfaces/prologue_france.catala_fr). Tes tests couvrent chaque
+> Usage de Prologue_france (corpus/interfaces/prologue_france.catala_fr) uniquement si tu utilises
+effectivement l’un de ses types. Tes tests couvrent chaque
 règle et chaque condition qui écarte l’article, avec date_d_application égale au début de la version.
 Quand le texte ne donne pas d’exemple chiffré, leurs entrées sont synthétiques : annonce-les par
 # Cas d’essai synthétique : … et calcule le résultat attendu à la main ; un test sans assertion est
@@ -215,7 +218,14 @@ listés dans task.blind_to. Le fichier se trouve à l’unique chemin de allowed
 
 Au moins un cas doit provenir d’une source non-LLM (BOFiP, brochure officielle, OpenFisca, Inria, code M)
 et couvrir au moins un seuil ou une borne de la règle. Si tu utilises derivation_manuelle, rédige le calcul
-pas à pas dans le champ derivation. Un cas d’oracle validé en CI fait monter l’article au niveau N3 Testé.
+pas à pas dans le champ derivation. Les entrées et sorties acceptent les scalaires (booléen, entier,
+décimal, montant "1 200 €", date "AAAA-MM-JJ", durée "3 mois" / "1 an") et les types composites Catala :
+liste de … en tableau YAML ([…]), structure en objet ({ champ: valeur }), optionnel de … en null ou
+"Absent" (ou la valeur directe / { Présent: valeur }), énumération en chaîne ("Variante") ou objet à
+une clé ({ Variante: valeur }) quand la variante porte un contenu. Comme une tâche oracle déclare
+blind_to, soumets-la toujours seule avec tools/bdl.sh submit <id> (jamais submit-batch). Un article
+passe au niveau N3 Testé lorsque tous ses cas d’oracle réussissent en CI sans erreur de conflit ni de
+cas vide, avec au moins un cas issu d’une source non-LLM (AGENTS.md §4.1).
 
 CHECKLIST PRÉ-PR ET AUTO-RELECTURE (ZÉRO PING-PONG)
 

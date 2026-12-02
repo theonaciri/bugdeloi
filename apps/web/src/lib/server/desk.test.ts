@@ -336,7 +336,7 @@ test.skipIf(!reachable)(
       expect(reclaimedCleared?.task.context_pack).not.toHaveProperty('nota')
       expect(reclaimedCleared?.task.context_pack).not.toHaveProperty('section_path')
 
-      const first = claims[0]
+      const first = withVersion
       if (!first) throw new Error('Bail de test absent')
       const articleId = first.task.node
       await database.transaction(

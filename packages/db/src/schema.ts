@@ -362,6 +362,8 @@ export type DeskTaskPayload = {
     source_url: string
   }[]
   interface: string | null
+  /** Nom du module Catala cible (`> Module ...`) pour les tâches `oracle`, ou `null` si inclusion sans module. */
+  module?: string | null
   context_pack: {
     objective: string
     code_title: string
