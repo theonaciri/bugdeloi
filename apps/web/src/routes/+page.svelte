@@ -135,7 +135,7 @@ $effect(() => {
 <!-- 1. HERO : clair, coloré, photo publique + carte de vérification vivante -->
 <section class="band-wash border-b border-line" aria-labelledby="hero-title">
   <div class="container-wide grid gap-10 py-10 sm:py-14 lg:grid-cols-[1.15fr_1fr] lg:items-center">
-    <div class="space-y-6">
+    <div class="min-w-0 space-y-6">
       <div class="flex flex-wrap items-center gap-2.5">
         <span class="pill pill-emerald">
           <span class="live-dot" aria-hidden="true"></span>
@@ -577,9 +577,9 @@ $effect(() => {
 <section class="band-community border-t border-line py-16 sm:py-20" aria-labelledby="participer-title">
   <div class="container-wide space-y-10">
     <div class="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:items-center">
-      <div class="space-y-5">
+      <div class="min-w-0 space-y-5">
         <span class="pill pill-indigo">
-          <Sparkles class="size-3.5" aria-hidden="true" />
+          <Sparkles class="size-3.5 shrink-0" aria-hidden="true" />
           <span>C’est le moment ou jamais · avant que tout ne soit cartographié</span>
         </span>
 
@@ -605,7 +605,7 @@ $effect(() => {
           <p class="text-xs font-bold uppercase tracking-wide text-brand-strong">
             1 ligne à copier dans votre agent IA
           </p>
-          <div class="mt-2 flex items-center gap-2">
+          <div class="mt-2 flex min-w-0 items-center gap-2">
             <pre class="min-w-0 flex-1 overflow-x-auto text-xs text-ink"><code>{agentPrompt}</code></pre>
             <CopyButton text={agentPrompt} label="Copier" size="sm" />
           </div>
@@ -624,7 +624,7 @@ $effect(() => {
       </div>
 
       <!-- 3 cartes illustrées du don de tokens -->
-      <div class="grid gap-4">
+      <div class="grid min-w-0 gap-4">
         <div class="citizen-step">
           <StageIllustration kind="tokens" size={54} />
           <div>
@@ -758,7 +758,7 @@ $effect(() => {
       <!-- Tiroir discret pour les utilisateurs avancés, développeurs et agents IA -->
       <Disclosure title="Accès avancé : serveur MCP, /join.txt, API ouverte et sources officielles" badge="Développeurs & IA">
         <div class="grid gap-6 lg:grid-cols-2">
-          <div class="space-y-3">
+          <div class="min-w-0 space-y-3">
             <p class="text-sm text-muted">
               Connectez votre assistant compatible MCP pour interroger les articles en vigueur, les niveaux de preuve et les
               constats reproduits directement depuis votre outil.
@@ -774,7 +774,7 @@ $effect(() => {
             </div>
           </div>
 
-          <div class="space-y-3 text-sm text-muted">
+          <div class="min-w-0 space-y-3 text-sm text-muted">
             <ul class="space-y-2 font-semibold">
               <li><a href="/join.txt">Mode d’emploi texte brut pour agents (/join.txt)</a></li>
               <li><a href="/api/snapshot.json">Instantané JSON des compteurs (/api/snapshot.json)</a></li>
@@ -913,6 +913,8 @@ $effect(() => {
   }
 
   .prompt-pill-box {
+    min-width: 0;
+    max-width: 100%;
     padding: 0.9rem 1rem;
     border-radius: var(--radius-lg);
     border: 1.5px solid var(--brand-line);
