@@ -10,6 +10,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { normalizeLegalText } from '../packages/core/src/legi.ts'
 import { and, eq, inArray } from '../packages/db/node_modules/drizzle-orm'
 import {
   articleInForce,
@@ -22,6 +23,7 @@ import {
 import { runInSandbox } from '../packages/runner/src/index.ts'
 import { runN4Checks } from './check-n4.ts'
 import { runOracleChecks } from './check-oracles.ts'
+import { stagedPath, withStagedCorpus } from './stage-corpus.ts'
 
 const checkOnly = process.argv.includes('--check-only')
 const workdir = 'corpus'
@@ -30,15 +32,6 @@ const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: workdir 
 if (files.length === 0) {
   console.error('Aucun fichier .catala_fr trouvé dans corpus/.')
   process.exit(1)
-}
-
-function normalize(text: string): string {
-  return text
-    .replace(/\r\n/g, '\n')
-    .replace(/[\u00a0\u202f]/g, ' ')
-    .replace(/[’']/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim()
 }
 
 interface ParsedFile {
@@ -103,14 +96,16 @@ console.log(
 
 // 1. Contrôle N2 : clerk test dans le bac à sable Catala 1.3.2 épinglé
 console.log(`[N2] Exécution de clerk test sur ${files.length} fichier(s) dans le bac à sable Catala 1.3.2…`)
-const sandbox = await runInSandbox({
-  workdir,
-  command: ['clerk', 'test', '--color=never', ...files],
-  timeoutMs: 60_000,
-  memoryMb: 1536,
-  cpus: 2,
-  network: false,
-})
+const sandbox = await withStagedCorpus(workdir, (staged) =>
+  runInSandbox({
+    workdir: staged,
+    command: ['clerk', 'test', '--color=never', ...files.map(stagedPath)],
+    timeoutMs: 300_000,
+    memoryMb: 1536,
+    cpus: 2,
+    network: false,
+  }),
+)
 process.stdout.write(sandbox.stdout)
 process.stderr.write(sandbox.stderr)
 if (sandbox.exitCode !== 0) {
@@ -142,8 +137,8 @@ try {
       console.error(`[N1 ECHEC] ${item.legiarti} (${item.file}) introuvable ou non en vigueur en base LEGI.`)
       process.exit(1)
     }
-    const normDb = normalize(dbRow.contentText)
-    const normFile = normalize(item.prose)
+    const normDb = normalizeLegalText(dbRow.contentText)
+    const normFile = normalizeLegalText(item.prose)
     if (!normFile.includes(normDb)) {
       console.error(
         `[N1 ECHEC] Le texte verbatim de ${item.legiarti} (${item.file}) ne correspond pas à LEGI.`,

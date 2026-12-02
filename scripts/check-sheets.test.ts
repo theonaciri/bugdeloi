@@ -1,0 +1,89 @@
+import { describe, expect, test } from 'bun:test'
+import { normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
+import { changedSheets, fetchRecord, sheetErrors } from './check-sheets.ts'
+import { boundsVersion } from './corpus-sheet.ts'
+
+const text = 'Texte fictif du test : 12, 13.'
+const hash = sha256Hex(normalizeLegalText(text))
+const record = { textSha256: hash, dateDebut: '2020-01-01' }
+const path = 'corpus/analyses/LEGIARTI000000000001.md'
+const sheet = (quote = `> ${text}`, block = '```catala\n  entrée montant contenu argent\n```') =>
+  `# Article\n\nSource, version du 2020-01-01.\n\nEmpreinte normalisée SHA-256 \`${hash}\`.\n\n${quote}\n\n## Interface proposée\n\n${block}\n`
+
+describe('contrôle des fiches', () => {
+  test('accepte une fiche fidèle à LEGI', () => {
+    expect(sheetErrors(path, sheet(), record, true)).toEqual([])
+  })
+
+  test('refuse un texte que son empreinte ne couvre pas, ou entouré d’un bloc de code', () => {
+    expect(sheetErrors(path, sheet('> Autre texte.'), record, false)).toHaveLength(1)
+    expect(sheetErrors(path, sheet(`> \`\`\`text\n> ${text}\n> \`\`\``), record, false)).toHaveLength(1)
+  })
+
+  test('refuse un texte cohérent avec lui-même mais différent de LEGI', () => {
+    const other = { ...record, textSha256: '0'.repeat(64) }
+    expect(sheetErrors(path, sheet(), other, false)[0]).toContain('diffère de LEGI')
+    expect(sheetErrors(path, sheet(), null, false)[0]).toContain('inconnu')
+  })
+
+  test('refuse une autre date de version', () => {
+    const later = { ...record, dateDebut: '2021-01-01' }
+    expect(sheetErrors(path, sheet(), later, false)[0]).toContain('2021-01-01')
+  })
+
+  test('exige le bloc d’interface d’une fiche nouvelle, pas d’une ancienne', () => {
+    const prose = sheet(undefined, '- montant')
+    expect(sheetErrors(path, prose, record, true)).toHaveLength(1)
+    expect(sheetErrors(path, prose, record, false)).toEqual([])
+  })
+
+  test('refuse un mot réservé dans l’interface', () => {
+    const block = '```catala\n  entrée jour contenu date\n```'
+    expect(sheetErrors(path, sheet(undefined, block), record, true)[0]).toContain('réservé')
+  })
+})
+
+describe('lecture de LEGI sur le site', () => {
+  const answer = (value: unknown) =>
+    Response.json({ result: { content: [{ type: 'text', text: JSON.stringify(value) }] } })
+  const noWait = async () => {}
+
+  test('attend après une limite de débit', async () => {
+    const replies = [new Response('', { status: 429, headers: { 'retry-after': '1' } }), answer(record)]
+    const request = (async () => replies.shift() as Response) as unknown as typeof fetch
+    expect(await fetchRecord('https://site.example', 'LEGIARTI000000000001', request, noWait)).toEqual(record)
+  })
+
+  test('refuse un article inconnu sans le traiter comme une panne', async () => {
+    const request = (async () => answer({ article: null })) as unknown as typeof fetch
+    expect(await fetchRecord('https://site.example', 'LEGIARTI000000000001', request, noWait)).toBeNull()
+  })
+
+  test('signale une panne au lieu d’accepter', async () => {
+    const request = (async () => new Response('', { status: 503 })) as unknown as typeof fetch
+    await expect(
+      fetchRecord('https://site.example', 'LEGIARTI000000000001', request, noWait),
+    ).rejects.toThrow('HTTP 503')
+  })
+})
+
+describe('borne de version et fiches touchées', () => {
+  const bound = 'assertion date_d_application >= |2020-01-01|'
+
+  test('exige une assertion exécutable sur l’entrée', () => {
+    expect(boundsVersion(`  ${bound}`, '2020-01-01')).toBe(true)
+    expect(boundsVersion('  assertion\n    date_d_application >= |2020-01-01|', '2020-01-01')).toBe(true)
+    expect(boundsVersion(`  # ${bound}`, '2020-01-01')).toBe(false)
+    expect(boundsVersion('  assertion cas.date_d_application >= |2020-01-01|', '2020-01-01')).toBe(false)
+    expect(boundsVersion('  si date_d_application >= |2020-01-01| alors 1 sinon 0', '2020-01-01')).toBe(false)
+    expect(boundsVersion(`  ${bound}`, '2021-01-01')).toBe(false)
+  })
+
+  test('lit les chemins de git sans les échapper, changements de type compris', () => {
+    const output = 'A\0corpus/analyses/a b.md\0T\0corpus/analyses/c.md\0M\0corpus/analyses/notes.txt\0'
+    expect(changedSheets(output)).toEqual([
+      { status: 'A', path: 'corpus/analyses/a b.md' },
+      { status: 'T', path: 'corpus/analyses/c.md' },
+    ])
+  })
+})

@@ -135,6 +135,19 @@ expected the name of this struct data. Those are valid at this point: "somme" »
 avant la compilation, avec un message clair. Liste complète : les `MS_` du
 [lexer français 1.3.2](https://github.com/CatalaLang/catala/blob/1.3.2/compiler/surface/lexer_fr.cppo.ml).
 
+Les mêmes mots sont interdits aux variables (`-- Présent contenu jour :`, `pour tout somme parmi l`) :
+le contrôle ne les repère pas là, seul le compilateur échoue. Le signe « ° » n'est admis dans aucun
+identifiant (`taux_39_1_3` et non `taux_39_1_3°`).
+
+**Parenthèses** : entoure de parenthèses un `selon` placé comme valeur d'un champ de structure, et un
+premier argument calculé : `Date.depuis_année_mois_jour de ((Date.accès_année de d) + 1), 12, 31` ;
+`Argent.min de (montant * taux), plafond`.
+
+**Durées** : Catala 1.3.2 ne compare pas des jours à des mois ou des années ; `d >= 3 an` échoue à
+l'exécution si `d` est exprimée en jours. Quand deux dates sont connues, compare les dates
+(`fin >= Date.ajout_arrondi_inférieur de début, 3 an`). Quand l'interface ne donne qu'une durée, écris dans
+la prose du fichier qu'elle se fournit en mois ou en années.
+
 **Arrondi** : le produit d’un `argent` par un `décimal` est arrondi au centime par Catala. Si le texte ne
 fixe pas d’arrondi, écris au-dessus de la définition
 `# TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit au centime…`, pour qu’un relecteur
