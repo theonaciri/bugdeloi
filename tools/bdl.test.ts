@@ -437,4 +437,74 @@ describe('tools/bdl.sh', () => {
       await rm(remote, { recursive: true, force: true })
     }
   })
+
+  test('resolves pushInsteadOf when opening a fork’s pull request', async () => {
+    const remote = await mkdtemp(join(tmpdir(), 'bdl-remote-'))
+    const realGit = Bun.which('git')
+    if (!realGit) throw new Error('git introuvable')
+    const git = (...args: string[]) => {
+      const r = Bun.spawnSync([realGit, ...args], { cwd: repo })
+      if (r.exitCode !== 0) throw new Error(r.stderr.toString())
+      return r.stdout.toString()
+    }
+    try {
+      git('config', 'user.email', 'test@example.invalid')
+      git('config', 'user.name', 'Test')
+      await writeFile(join(repo, 'README'), 'base\n')
+      git('add', 'README')
+      git('commit', '--quiet', '-m', 'base')
+      git('branch', '-M', 'main')
+      const upstreamBare = join(remote, 'upstream.git')
+      Bun.spawnSync([realGit, 'init', '--quiet', '--bare', upstreamBare])
+      const upstreamUrl = 'https://github.com/theonaciri/bugdeloi.git'
+      git('remote', 'add', 'origin', upstreamUrl)
+      git('remote', 'add', 'upstream', upstreamUrl)
+      git('push', '--quiet', upstreamBare, 'main')
+      git('config', 'url.https://github.com/fork-user/.pushInsteadOf', 'https://github.com/theonaciri/')
+      await writeFile(
+        join(repo, 'bin', 'git'),
+        `#!/bin/sh
+if [ "$1" = "fetch" ]; then exec "${realGit}" fetch --quiet "${upstreamBare}" main:refs/remotes/upstream/main; fi
+if [ "$1" = "push" ]; then exit 0; fi
+exec "${realGit}" "$@"
+`,
+        { mode: 0o755 },
+      )
+      await writeFile(
+        join(repo, 'bin', 'gh'),
+        '#!/bin/sh\nprintf "gh %s\\n" "$*" >> "$BDL_TEST_REQUESTS"\n',
+        { mode: 0o755 },
+      )
+      for (const name of ['bun', 'podman']) {
+        await writeFile(join(repo, 'bin', name), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+      }
+      const leases = join(repo, '.bdl', 'leases')
+      await mkdir(leases, { recursive: true })
+      await mkdir(join(repo, 'corpus', 'cgi'), { recursive: true })
+      await writeFile(join(repo, 'corpus', allowedPath), '#### Article 42|LEGIARTI000000000001\n')
+      await writeFile(
+        join(leases, `${task}.json`),
+        JSON.stringify({ ...claim, origin, family: 'anthropic', model: 'test-model' }),
+      )
+      const result = run(['submit', task])
+      expect(result.code).toBe(0)
+      expect(await requests()).toContain(
+        `gh api repos/theonaciri/bugdeloi/pulls --method POST -f head=fork-user:corpus/${task} -f base=main -f title=`,
+      )
+
+      // Une réécriture pushInsteadOf vers un autre hébergeur est refusée au lieu de retomber sur origin.url.
+      git('switch', '--quiet', 'main')
+      git('config', '--unset', 'url.https://github.com/fork-user/.pushInsteadOf')
+      git('config', 'url.https://gitlab.example/fork-user/.pushInsteadOf', 'https://github.com/theonaciri/')
+      await writeFile(
+        join(leases, `${task}.json`),
+        JSON.stringify({ ...claim, origin, family: 'anthropic', model: 'test-model' }),
+      )
+      const rejected = run(['submit', task])
+      expect(rejected.code).toBe(1)
+      expect(rejected.stderr).toContain('adresses GitHub')
+    } finally {
+      await rm(remote, { recursive: true, force: true })
+    }
+  })
 })

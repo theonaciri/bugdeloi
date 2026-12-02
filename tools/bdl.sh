@@ -419,13 +419,21 @@ from_base() {
 
 # « propriétaire/dépôt » d’un dépôt distant GitHub.
 github_slug() {
-  local url
-  # L’URL configurée, avant toute réécriture « insteadOf ». Pour origin, celle où la branche est poussée ;
-  # upstream n’est jamais poussé.
-  url=$(git config --get "remote.$1.url") || return 1
-  [[ $1 != origin ]] || url=$(git config --get remote.origin.pushurl || printf '%s' "$url")
-  [[ $url =~ github\.com[:/]([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+)/?$ ]] || return 1
-  printf '%s/%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]%.git}"
+  local url re='^(https?://([^/@]+@)?|ssh://([^/@]+@)?|git://|[^/@]+@)github\.com[:/]([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+)/?$'
+  # Pour origin, l’URL de poussée effective (pushurl et pushInsteadOf) ; upstream n’est jamais poussé.
+  if [[ $1 == origin ]]; then
+    url=$(git remote get-url --push origin 2>/dev/null) || return 1
+    if [[ ! $url =~ $re && ($url == /* || $url == file://*) ]]; then
+      url=$(git config --get remote.origin.pushurl || git config --get remote.origin.url) || return 1
+    fi
+  else
+    url=$(git remote get-url "$1" 2>/dev/null) || return 1
+    if [[ ! $url =~ $re && ($url == /* || $url == file://*) ]]; then
+      url=$(git config --get "remote.$1.url") || return 1
+    fi
+  fi
+  [[ $url =~ $re ]] || return 1
+  printf '%s/%s\n' "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]%.git}"
 }
 
 # open_pr <base> <branche> <titre> <corps>. Depuis un fork, la PR vise le dépôt d’origine et nomme la branche

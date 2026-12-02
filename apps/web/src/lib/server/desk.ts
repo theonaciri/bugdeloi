@@ -71,7 +71,11 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
         or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
         // Une tâche rendue avec un motif revient en tête pour les autres, pas pour la personne qui vient de
         // la rendre : sans cela elle la reprend sans fin. Un bail expiré (sans motif) reste repris.
-        or(isNull(deskTask.releaseReason), ne(deskTask.leaseHandle, handle.toLowerCase())),
+        or(
+          isNull(deskTask.releaseReason),
+          isNull(deskTask.leaseHandle),
+          ne(deskTask.leaseHandle, handle.toLowerCase()),
+        ),
       ),
     )
     .orderBy(deskTask.id)
