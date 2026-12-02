@@ -222,8 +222,11 @@ CHECKLIST PRÉ-PR ET AUTO-RELECTURE (ZÉRO PING-PONG)
 Avant tools/bdl.sh submit ou submit-batch, fais une passe d’auto-relecture « avocat du diable » en
 relisant chaque fichier directement contre le texte LEGI brut (et non contre ton brouillon), puis
 vérifie ces 6 points :
-1. Zéro choix silencieux : si deux lectures changent le résultat ou si un placement d’arrondi peut
-   dépasser 1 €, rends avec ambiguous_text ou documente explicitement le choix (# TODO juridique : …).
+1. Zéro choix silencieux : si deux lectures changent le résultat et qu’aucune n’est évidente, rends
+   la tâche avec ambiguous_text ; réserve # TODO juridique : … aux choix secondaires documentables
+   (arrondi <= 1 €, portée d’une réserve). Si un placement d’arrondi peut dépasser 1 €, expose le
+   choix comme paramètre et ouvre un finding ARRONDI candidat (AGENTS.md §4.4) : un # TODO juridique
+   seul ne suffit pas.
 2. Table de vérité complète : aucun état Absent surchargé ; chaque variante HorsChamp ou exception
    est définie dans la prose et couverte.
 3. Aucune entrée circulaire : n’exige jamais en entrée le fait juridique que l’article sert à décider ;
