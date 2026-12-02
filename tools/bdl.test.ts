@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -645,6 +645,7 @@ fi
           id: oracleTask,
           role: 'oracle',
           interface: 'AssietteTest@v2',
+          module: null,
           allowed_paths: [oraclePath],
           blind_to: ['cgi/inexistant.catala_fr'],
           context_pack: { objective },
@@ -682,7 +683,83 @@ fi
     expect(badVersion.code).toBe(1)
     expect(badVersion.stderr).toContain('[N3 ORACLE INTERFACE]')
 
-    // Un champ erroné est détecté localement contre la signature publique du bail, sans jamais ouvrir blind_to.
+    // Un module déclaré incompatible avec le bail (ici `module: null`) est refusé localement.
+    await writeFile(
+      join(repo, 'corpus', oraclePath),
+      validYaml.replace('interface: AssietteTest@v2', 'interface: AssietteTest@v2\n  module: AutreModule'),
+    )
+    const badModule = run(['check', oracleTask])
+    expect(badModule.code).toBe(1)
+    expect(badModule.stderr).toContain('[N3 ORACLE MODULE]')
+
+    // Un lien symbolique dans `corpus/interfaces/` vers un fichier `blind_to` est ignoré.
+    await mkdir(join(repo, 'corpus', 'cgi'), { recursive: true })
+    await writeFile(
+      join(repo, 'corpus', 'cgi', 'inexistant.catala_fr'),
+      [
+        '> Module SecretBlind',
+        '',
+        '```catala-metadata',
+        'déclaration structure SecretItem:',
+        '  donnée x contenu entier',
+        '```',
+      ].join('\n'),
+    )
+    await symlink(
+      join(repo, 'corpus', 'cgi', 'inexistant.catala_fr'),
+      join(repo, 'corpus', 'interfaces', 'SecretBlind.catala_fr'),
+    )
+    const objectiveWithSecret = objective.replace(
+      'entrée etat_direct contenu TypesAccent.État',
+      'entrée etat_direct contenu TypesAccent.État\n  entrée secret contenu SecretBlind.SecretItem',
+    )
+    await writeFile(
+      join(leases, `${oracleTask}.json`),
+      JSON.stringify({
+        lease,
+        origin,
+        family: 'openai',
+        model: 'gpt-6.2-sol',
+        task: {
+          id: oracleTask,
+          role: 'oracle',
+          interface: 'AssietteTest@v2',
+          module: null,
+          allowed_paths: [oraclePath],
+          blind_to: ['cgi/inexistant.catala_fr'],
+          context_pack: { objective: objectiveWithSecret },
+          legal_units: [{ legiarti: 'LEGIARTI000006302200', text: legalText }],
+        },
+      }),
+    )
+    await writeFile(
+      join(repo, 'corpus', oraclePath),
+      validYaml.replace('etat_direct: Clos', 'etat_direct: Clos\n    secret: { x: 1 }'),
+    )
+    const symlinkBlocked = run(['check', oracleTask])
+    expect(symlinkBlocked.code).toBe(1)
+    expect(symlinkBlocked.stderr).toContain('[N3 ORACLE TYPE]')
+
+    // Restaure le bail nominal et vérifie qu'un champ erroné est détecté sans ouvrir blind_to.
+    await writeFile(
+      join(leases, `${oracleTask}.json`),
+      JSON.stringify({
+        lease,
+        origin,
+        family: 'openai',
+        model: 'gpt-6.2-sol',
+        task: {
+          id: oracleTask,
+          role: 'oracle',
+          interface: 'AssietteTest@v2',
+          module: null,
+          allowed_paths: [oraclePath],
+          blind_to: ['cgi/inexistant.catala_fr'],
+          context_pack: { objective },
+          legal_units: [{ legiarti: 'LEGIARTI000006302200', text: legalText }],
+        },
+      }),
+    )
     await writeFile(
       join(repo, 'corpus', oraclePath),
       validYaml.replace('source_française: true', 'source_fr: true'),

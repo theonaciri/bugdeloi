@@ -189,6 +189,7 @@ export function newDeskTask(
           },
         ],
         interface: compiled.interface,
+        module: compiled.moduleName,
         context_pack: {
           objective: `Rédiger des cas d’oracle YAML pour ${compiled.interface} sans lire le code du nœud (AGENTS.md §4.3). Au moins un cas doit provenir d’une source non-LLM (BOFiP, brochure officielle, OpenFisca, Inria, code M DGFiP). Interface publique :\n${compiled.signature}`,
           code_title: row.codeTitle,

@@ -615,5 +615,121 @@ déclaration champ d'application EvalLocal:
         localShadow,
       ),
     ).toBe('Period_fr.Période { -- début: |2025-01-01| -- fin: |2025-12-31| }')
+
+    // Avec `> Usage de Date en tant que D`, `Date.Mois` reste le type standard (`Date_fr.Mois`)
+    // tandis que `D.Mois` résout vers le module corpus `Date`.
+    const aliasedCorpusDateSrc = `> Module CalculAliasDate
+> Usage de Date en tant que D
+
+\`\`\`catala-metadata
+déclaration champ d'application EvalAliasDate:
+  entrée corpus_m contenu D.Mois
+  entrée std_m contenu Date.Mois
+  résultat ok contenu booléen
+\`\`\`
+`
+    const aliasedDateRaw = extractScopeSchema(aliasedCorpusDateSrc, 'EvalAliasDate', 'alias-date.catala_fr')
+    expect(aliasedDateRaw).not.toBeNull()
+    if (!aliasedDateRaw) return
+    const aliasedDateSchema = mergeImportedTypes(
+      aliasedDateRaw,
+      new Map([['Date', extractModuleTypes(corpusDateMod)]]),
+    )
+    expect(
+      formatCatalaLiteral('Premier', aliasedDateSchema.inputs.get('corpus_m') ?? '', aliasedDateSchema),
+    ).toBe('Date.Mois.Premier')
+    expect(
+      formatCatalaLiteral('Janvier', aliasedDateSchema.inputs.get('std_m') ?? '', aliasedDateSchema),
+    ).toBe('Date_fr.Mois.Janvier')
+
+    // Un alias nommé `Period_fr` n'empêche pas le formatage de `Période.Période` (`Period_fr.Période`).
+    const autresMod = `> Module AutresTypes
+
+\`\`\`catala-metadata
+déclaration structure Autre:
+  donnée x contenu entier
+\`\`\`
+`
+    const aliasRuntimeSrc = `> Module CalculAliasRuntime
+> Usage de AutresTypes en tant que Period_fr
+
+\`\`\`catala-metadata
+déclaration champ d'application EvalAliasRuntime:
+  entrée p contenu Période.Période
+  entrée a contenu Period_fr.Autre
+  résultat ok contenu booléen
+\`\`\`
+`
+    const aliasRuntimeRaw = extractScopeSchema(aliasRuntimeSrc, 'EvalAliasRuntime', 'alias-rt.catala_fr')
+    expect(aliasRuntimeRaw).not.toBeNull()
+    if (!aliasRuntimeRaw) return
+    const aliasRuntimeSchema = mergeImportedTypes(
+      aliasRuntimeRaw,
+      new Map([['AutresTypes', extractModuleTypes(autresMod)]]),
+    )
+    expect(
+      formatCatalaLiteral(
+        { début: '2025-01-01', fin: '2025-12-31' },
+        aliasRuntimeSchema.inputs.get('p') ?? '',
+        aliasRuntimeSchema,
+      ),
+    ).toBe('Period_fr.Période { -- début: |2025-01-01| -- fin: |2025-12-31| }')
+    expect(formatCatalaLiteral({ x: 9 }, aliasRuntimeSchema.inputs.get('a') ?? '', aliasRuntimeSchema)).toBe(
+      'AutresTypes.Autre { -- x: 9 }',
+    )
+  })
+
+  test('reconnaît les déclarations multi-lignes, les alias accentués et la version d’interface déclarée', () => {
+    const typesMod = `> Module Types
+
+\`\`\`catala-metadata
+déclaration structure Revenu:
+  donnée montant contenu
+    argent
+  condition
+    source_française
+\`\`\`
+`
+    const multiSrc = `> Module CalculMulti
+> Usage de Types en tant que Réf
+
+Interface \`EvalMulti@v2\`.
+
+\`\`\`catala-metadata
+déclaration énumération ChoixMulti:
+  -- Vide
+  -- Montant contenu
+    argent
+
+déclaration champ d'application EvalMulti:
+  entrée revenus contenu
+    liste de Réf.Revenu
+  entrée actif
+    condition
+  interne brouillon contenu
+    argent
+  résultat choix contenu
+    ChoixMulti
+\`\`\`
+`
+    const extracted = extractScopeSchema(multiSrc, 'EvalMulti', 'multi.catala_fr')
+    expect(extracted).not.toBeNull()
+    if (!extracted) return
+    expect(extracted.interfaceId).toBe('EvalMulti@v2')
+    expect(extracted.inputs.get('revenus')).toBe('liste de Types.Revenu')
+    expect(extracted.conditionInputs?.has('actif')).toBe(true)
+    expect(extracted.inputs.has('brouillon')).toBe(false)
+    expect(extracted.outputs.get('choix')).toBe('ChoixMulti')
+    const schema = mergeImportedTypes(extracted, new Map([['Types', extractModuleTypes(typesMod)]]))
+    expect(
+      formatCatalaLiteral(
+        [{ montant: '100 €', source_française: true }],
+        schema.inputs.get('revenus') ?? '',
+        schema,
+      ),
+    ).toBe('[Types.Revenu { -- montant: 100€ -- source_française: vrai }]')
+    expect(formatCatalaLiteral({ Montant: '50 €' }, schema.outputs.get('choix') ?? '', schema)).toBe(
+      '(CalculMulti.ChoixMulti.Montant contenu (50€))',
+    )
   })
 })

@@ -364,6 +364,8 @@ export interface ModuleTypes {
 export interface ScopeSchema extends FormatContext {
   sourcePath: string | null
   scopeName: string
+  /** Identifiant versionné déclaré pour la portée (`Nom@vN`, par défaut `Nom@v1`). */
+  interfaceId?: string
   inputs: Map<string, string>
   outputs: Map<string, string>
   /** Entrées de portée déclarées avec `condition` (définies via `règle c.<champ> rempli / non rempli`). */
@@ -374,6 +376,29 @@ export interface ScopeSchema extends FormatContext {
   moduleUses?: ModuleUse[]
   /** Modules explicitement importés (directement ou transitivement via `> Usage de ...`). */
   explicitModules?: Set<string>
+}
+
+const USE_DIRECTIVE_RE =
+  /^>\s*Usage\s+de\s+(\p{Lu}[\p{L}\p{N}_]*)(?:\s+en\s+tant\s+que\s+(\p{Lu}[\p{L}\p{N}_]*))?\s*$/gmu
+
+/** Extrait les directives `> Usage de <Module> [en tant que <Alias>]` (identifiants Unicode Catala 1.3.2). */
+export function parseModuleUses(catalaSource: string): ModuleUse[] {
+  const seenUses = new Set<string>()
+  const moduleUses: ModuleUse[] = []
+  for (const m of catalaSource.matchAll(USE_DIRECTIVE_RE)) {
+    const mod = m[1]
+    if (!mod) continue
+    const alias = m[2] ?? null
+    const key = `${mod}:${alias ?? ''}`
+    if (seenUses.has(key)) continue
+    seenUses.add(key)
+    moduleUses.push({ module: mod, alias })
+  }
+  return moduleUses
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 /** Retire les parenthèses englobantes équilibrées autour d'un type Catala (`(Revenu)` -> `Revenu`). */
@@ -396,18 +421,31 @@ function unwrapType(typeName: string): string {
   return t
 }
 
-/** Remplace une seule fois les alias de module qualifiés (`Alias.Type` -> `Module.Type`) dans une expression de type. */
-function rewriteModuleAliases(typeExpr: string, aliasMap: Map<string, string>): string {
+/**
+ * Résout une seule fois, dans le contexte du module déclarant :
+ * 1. les alias explicites (`Alias.Type` -> `Module.Type`) ;
+ * 2. les références qualifiées à `Stdlib_fr` (`Date.Mois` -> `Date_fr.Mois`, etc.)
+ *    uniquement lorsque le préfixe n'est pas visiblement lié dans ce module.
+ */
+function resolveSourceTypeExpr(
+  typeExpr: string,
+  aliasMap: Map<string, string>,
+  visibleBindings: Set<string>,
+): string {
   const t = unwrapType(typeExpr)
   const opt = /^optionnel\s+de\s+(.+)$/.exec(t)
-  if (opt?.[1]) return `optionnel de ${rewriteModuleAliases(opt[1], aliasMap)}`
+  if (opt?.[1]) return `optionnel de ${resolveSourceTypeExpr(opt[1], aliasMap, visibleBindings)}`
   const list = /^liste\s+de\s+(.+)$/.exec(t)
-  if (list?.[1]) return `liste de ${rewriteModuleAliases(list[1], aliasMap)}`
+  if (list?.[1]) return `liste de ${resolveSourceTypeExpr(list[1], aliasMap, visibleBindings)}`
   const dot = t.indexOf('.')
   if (dot > 0) {
     const prefix = t.slice(0, dot)
     const realMod = aliasMap.get(prefix)
     if (realMod) return `${realMod}${t.slice(dot)}`
+    if (!visibleBindings.has(prefix)) {
+      const stdlibCanon = STDLIB_FR_CANONICAL_TYPES.get(t)
+      if (stdlibCanon) return stdlibCanon
+    }
   }
   return t
 }
@@ -436,25 +474,34 @@ function unaliasedModuleSet(
   return set
 }
 
-/** Extrait les déclarations de structures et d'énumérations d'un module Catala. */
-export function extractModuleTypes(catalaSource: string): ModuleTypes {
-  const modMatch = /^>\s*Module\s+([A-Za-z0-9_]+)\s*$/m.exec(catalaSource)
-  const moduleName = modMatch?.[1] ?? null
-  const seenUses = new Set<string>()
-  const moduleUses: ModuleUse[] = []
-  for (const m of catalaSource.matchAll(
-    /^>\s*Usage\s+de\s+([A-Za-z0-9_]+)(?:\s+en\s+tant\s+que\s+([A-Za-z0-9_]+))?\s*$/gm,
-  )) {
-    const mod = m[1]
-    if (!mod) continue
-    const alias = m[2] ?? null
-    const key = `${mod}:${alias ?? ''}`
-    if (seenUses.has(key)) continue
-    seenUses.add(key)
-    moduleUses.push({ module: mod, alias })
+/**
+ * Noms de modules effectivement liés dans l'espace de noms source d'un fichier Catala.
+ * Avec `> Usage de Date en tant que D`, seul `D` est lié (et non `Date`, qui reste `Stdlib_fr`).
+ */
+function visibleModuleBindings(
+  moduleUses: ModuleUse[] | undefined,
+  usedModules: string[] | undefined,
+): Set<string> {
+  const bindings = new Set<string>()
+  const declaredModules = new Set<string>()
+  for (const use of moduleUses ?? []) {
+    declaredModules.add(use.module)
+    bindings.add(use.alias ?? use.module)
   }
+  for (const mod of usedModules ?? []) {
+    if (!declaredModules.has(mod)) bindings.add(mod)
+  }
+  return bindings
+}
+
+/** Extrait les déclarations de structures et d'énumérations d'un module Catala (y compris multi-lignes). */
+export function extractModuleTypes(catalaSource: string): ModuleTypes {
+  const modMatch = /^>\s*Module\s+(\p{Lu}[\p{L}\p{N}_]*)\s*$/mu.exec(catalaSource)
+  const moduleName = modMatch?.[1] ?? null
+  const moduleUses = parseModuleUses(catalaSource)
   const usedModules = [...new Set(moduleUses.map((u) => u.module))]
   const aliasMap = buildAliasMap(moduleUses)
+  const visibleBindings = visibleModuleBindings(moduleUses, usedModules)
 
   const fenced = [...catalaSource.matchAll(/```(?:catala-metadata|catala)\n([\s\S]*?)```/g)].map(
     (m) => m[1] ?? '',
@@ -466,11 +513,40 @@ export function extractModuleTypes(catalaSource: string): ModuleTypes {
   for (const block of blocks) {
     let mode: 'none' | 'enum' | 'struct' = 'none'
     let currentType = ''
+    let pending = ''
+    const flushMember = () => {
+      if (!pending || !currentType) {
+        pending = ''
+        return
+      }
+      if (mode === 'struct') {
+        const dataMatch = /^donnée\s+([^\s]+)\s+contenu\s+(.+?)\s*$/.exec(pending)
+        if (dataMatch?.[1] && dataMatch[2]) {
+          structs
+            .get(currentType)
+            ?.set(dataMatch[1], resolveSourceTypeExpr(dataMatch[2], aliasMap, visibleBindings))
+        } else {
+          const condMatch = /^condition\s+([^\s]+)\s*$/.exec(pending)
+          if (condMatch?.[1]) structs.get(currentType)?.set(condMatch[1], 'booléen')
+        }
+      } else if (mode === 'enum') {
+        const m = /^--\s+([^\s:]+)(?:\s+contenu\s+(.+?))?\s*$/.exec(pending)
+        if (m?.[1]) {
+          enums
+            .get(currentType)
+            ?.set(m[1], m[2] ? resolveSourceTypeExpr(m[2], aliasMap, visibleBindings) : null)
+        }
+      }
+      pending = ''
+    }
+
     for (const rawLine of block.split('\n')) {
       const line = rawLine.replace(/#.*/, '').trimEnd()
       const trimmed = line.trim()
+      if (!trimmed) continue
       const structHead = /^déclaration\s+structure\s+([^\s:]+)\s*:/.exec(trimmed)
       if (structHead?.[1]) {
+        flushMember()
         mode = 'struct'
         currentType = structHead[1]
         if (!structs.has(currentType)) structs.set(currentType, new Map())
@@ -478,30 +554,38 @@ export function extractModuleTypes(catalaSource: string): ModuleTypes {
       }
       const enumHead = /^déclaration\s+énumération\s+([^\s:]+)\s*:/.exec(trimmed)
       if (enumHead?.[1]) {
+        flushMember()
         mode = 'enum'
         currentType = enumHead[1]
         if (!enums.has(currentType)) enums.set(currentType, new Map())
         continue
       }
-      if (/^déclaration\s+/.test(trimmed) || /^champ d'application\s+/.test(trimmed)) {
+      if (
+        /^déclaration\s+/.test(trimmed) ||
+        /^champ d'application\s+/.test(trimmed) ||
+        /^#\[/.test(trimmed)
+      ) {
+        flushMember()
         mode = 'none'
         continue
       }
       if (mode === 'struct' && currentType) {
-        const dataMatch = /^donnée\s+([^\s]+)\s+contenu\s+(.+?)\s*$/.exec(trimmed)
-        if (dataMatch?.[1] && dataMatch[2]) {
-          structs.get(currentType)?.set(dataMatch[1], rewriteModuleAliases(dataMatch[2], aliasMap))
-          continue
+        if (/^(?:donnée|condition)(?:\s+|$)/.test(trimmed)) {
+          flushMember()
+          pending = trimmed
+        } else if (pending) {
+          pending = `${pending} ${trimmed}`
         }
-        const condMatch = /^condition\s+([^\s]+)\s*$/.exec(trimmed)
-        if (condMatch?.[1]) structs.get(currentType)?.set(condMatch[1], 'booléen')
       } else if (mode === 'enum' && currentType) {
-        const m = /^--\s+([^\s:]+)(?:\s+contenu\s+(.+?))?\s*$/.exec(trimmed)
-        if (m?.[1]) {
-          enums.get(currentType)?.set(m[1], m[2] ? rewriteModuleAliases(m[2], aliasMap) : null)
+        if (/^--(?:\s+|$)/.test(trimmed)) {
+          flushMember()
+          pending = trimmed
+        } else if (pending) {
+          pending = `${pending} ${trimmed}`
         }
       }
     }
+    flushMember()
   }
   return { moduleName, structs, enums, usedModules, moduleUses }
 }
@@ -607,6 +691,7 @@ const STDLIB_FR_IMPLICIT_ALIASES = new Set([
 ])
 
 const STDLIB_FR_RUNTIME_MODULES = ['Date_fr', 'Period_fr', 'MonthYear_fr'] as const
+const STDLIB_FR_RUNTIME_MODULE_SET = new Set<string>(STDLIB_FR_RUNTIME_MODULES)
 
 const STDLIB_FR_STRUCT_MAP: ReadonlyMap<string, Map<string, string>> = new Map(
   STDLIB_FR_STRUCTS.map(([name, fields]) => [name, new Map(fields)]),
@@ -619,31 +704,18 @@ const STDLIB_FR_ENUM_MAP: ReadonlyMap<string, Map<string, string | null>> = new 
 function seedStdlibTypes(
   structs: Map<string, Map<string, string>>,
   enums: Map<string, Map<string, string | null>>,
-  shadowedPrefixes: Set<string>,
+  shadowedAliases: Set<string>,
 ): void {
   for (const [name, fields] of STDLIB_FR_STRUCTS) {
     const prefix = name.slice(0, name.indexOf('.'))
-    if (shadowedPrefixes.has(prefix)) continue
+    if (!STDLIB_FR_RUNTIME_MODULE_SET.has(prefix) && shadowedAliases.has(prefix)) continue
     if (!structs.has(name)) structs.set(name, new Map(fields))
   }
   for (const [name, variants] of STDLIB_FR_ENUMS) {
     const prefix = name.slice(0, name.indexOf('.'))
-    if (shadowedPrefixes.has(prefix)) continue
+    if (!STDLIB_FR_RUNTIME_MODULE_SET.has(prefix) && shadowedAliases.has(prefix)) continue
     if (!enums.has(name)) enums.set(name, new Map(variants.map((v) => [v, null])))
   }
-}
-
-function explicitModuleNames(
-  moduleUses: ModuleUse[] | undefined,
-  usedModules: string[] | undefined,
-): Set<string> {
-  const names = new Set<string>()
-  for (const use of moduleUses ?? []) {
-    names.add(use.module)
-    if (use.alias) names.add(use.alias)
-  }
-  for (const mod of usedModules ?? []) names.add(mod)
-  return names
 }
 
 function qualifyTypeExpr(
@@ -651,17 +723,17 @@ function qualifyTypeExpr(
   ownModule: string | null,
   localNames: Set<string>,
   unaliasedUses: Set<string>,
-  explicitBindings: Set<string>,
+  visibleBindings: Set<string>,
   modules: Map<string, ModuleTypes>,
 ): string {
   const t = unwrapType(typeExpr)
   const opt = /^optionnel\s+de\s+(.+)$/.exec(t)
   if (opt?.[1]) {
-    return `optionnel de ${qualifyTypeExpr(opt[1], ownModule, localNames, unaliasedUses, explicitBindings, modules)}`
+    return `optionnel de ${qualifyTypeExpr(opt[1], ownModule, localNames, unaliasedUses, visibleBindings, modules)}`
   }
   const list = /^liste\s+de\s+(.+)$/.exec(t)
   if (list?.[1]) {
-    return `liste de ${qualifyTypeExpr(list[1], ownModule, localNames, unaliasedUses, explicitBindings, modules)}`
+    return `liste de ${qualifyTypeExpr(list[1], ownModule, localNames, unaliasedUses, visibleBindings, modules)}`
   }
   if (!t.includes('.')) {
     if (localNames.has(t)) return ownModule ? `${ownModule}.${t}` : t
@@ -669,13 +741,7 @@ function qualifyTypeExpr(
       const target = modules.get(t)
       if (target && (target.structs.has(t) || target.enums.has(t))) return `${t}.${t}`
     }
-    if (!explicitBindings.has(t)) {
-      const stdlibCanon = STDLIB_FR_CANONICAL_TYPES.get(t)
-      if (stdlibCanon) return stdlibCanon
-    }
-  } else {
-    const prefix = t.slice(0, t.indexOf('.'))
-    if (!explicitBindings.has(prefix)) {
+    if (!visibleBindings.has(t)) {
       const stdlibCanon = STDLIB_FR_CANONICAL_TYPES.get(t)
       if (stdlibCanon) return stdlibCanon
     }
@@ -697,20 +763,20 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
     [...(schema.structs?.keys() ?? []), ...(schema.enums?.keys() ?? [])].filter((k) => !k.includes('.')),
   )
   const schemaUnaliased = unaliasedModuleSet(schema.moduleUses, schema.usedModules)
-  const schemaExplicitBindings = explicitModuleNames(schema.moduleUses, schema.usedModules)
+  const schemaVisibleBindings = visibleModuleBindings(schema.moduleUses, schema.usedModules)
 
   const inputs = new Map<string, string>()
   for (const [k, ftype] of schema.inputs) {
     inputs.set(
       k,
-      qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, schemaExplicitBindings, modules),
+      qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, schemaVisibleBindings, modules),
     )
   }
   const outputs = new Map<string, string>()
   for (const [k, ftype] of schema.outputs) {
     outputs.set(
       k,
-      qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, schemaExplicitBindings, modules),
+      qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, schemaVisibleBindings, modules),
     )
   }
   const structs = new Map<string, Map<string, string>>()
@@ -719,7 +785,7 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
     for (const [f, ftype] of fields) {
       nextFields.set(
         f,
-        qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, schemaExplicitBindings, modules),
+        qualifyTypeExpr(ftype, null, schemaLocalNames, schemaUnaliased, schemaVisibleBindings, modules),
       )
     }
     structs.set(structName, nextFields)
@@ -732,7 +798,7 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
         ctor,
         ptype === null
           ? null
-          : qualifyTypeExpr(ptype, null, schemaLocalNames, schemaUnaliased, schemaExplicitBindings, modules),
+          : qualifyTypeExpr(ptype, null, schemaLocalNames, schemaUnaliased, schemaVisibleBindings, modules),
       )
     }
     enums.set(enumName, nextVariants)
@@ -753,7 +819,7 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
     for (const use of mod.moduleUses) allExplicitModules.add(use.module)
     const localNames = new Set([...mod.structs.keys(), ...mod.enums.keys()])
     const modUnaliased = unaliasedModuleSet(mod.moduleUses, mod.usedModules)
-    const modExplicitBindings = explicitModuleNames(mod.moduleUses, mod.usedModules)
+    const modVisibleBindings = visibleModuleBindings(mod.moduleUses, mod.usedModules)
     for (const [structName, fields] of mod.structs) {
       const qualName = `${modName}.${structName}`
       if (!structs.has(qualName)) {
@@ -761,7 +827,7 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
         for (const [f, ftype] of fields) {
           qualFields.set(
             f,
-            qualifyTypeExpr(ftype, modName, localNames, modUnaliased, modExplicitBindings, modules),
+            qualifyTypeExpr(ftype, modName, localNames, modUnaliased, modVisibleBindings, modules),
           )
         }
         structs.set(qualName, qualFields)
@@ -776,7 +842,7 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
             ctor,
             ptype === null
               ? null
-              : qualifyTypeExpr(ptype, modName, localNames, modUnaliased, modExplicitBindings, modules),
+              : qualifyTypeExpr(ptype, modName, localNames, modUnaliased, modVisibleBindings, modules),
           )
         }
         enums.set(qualName, qualVariants)
@@ -788,8 +854,10 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
   }
 
   // Les imports explicites ont priorité : on n'amorce `Stdlib_fr` qu'en repli après leur résolution.
-  const allShadowedPrefixes = new Set([...schemaExplicitBindings, ...allExplicitModules])
-  seedStdlibTypes(structs, enums, allShadowedPrefixes)
+  // Les modules runtime canoniques (`Date_fr`, `Period_fr`, `MonthYear_fr`) restent disponibles même
+  // si un alias local porte leur nom (seul un vrai module corpus homonyme déjà résolu ci-dessus prime).
+  const shadowedAliases = new Set([...schemaVisibleBindings, ...allExplicitModules])
+  seedStdlibTypes(structs, enums, shadowedAliases)
 
   const allUsedModules = [...new Set([...initialModules, ...visited])]
   return {
@@ -800,13 +868,13 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
     enums,
     usedModules: allUsedModules,
     explicitModules: allExplicitModules,
-    shadowedStdlibPrefixes: allShadowedPrefixes,
+    shadowedStdlibPrefixes: shadowedAliases,
   }
 }
 
 /**
  * Lit les déclarations d'un fichier `.catala_fr` (nom de module éventuel, structures, énumérations,
- * types des entrées/sorties d'un champ d'application).
+ * types des entrées/sorties d'un champ d'application, y compris multi-lignes).
  */
 export function extractScopeSchema(
   catalaSource: string,
@@ -815,6 +883,7 @@ export function extractScopeSchema(
 ): ScopeSchema | null {
   const { moduleName, structs, enums, usedModules, moduleUses } = extractModuleTypes(catalaSource)
   const aliasMap = buildAliasMap(moduleUses)
+  const visibleBindings = visibleModuleBindings(moduleUses, usedModules)
   const fenced = [...catalaSource.matchAll(/```(?:catala-metadata|catala)\n([\s\S]*?)```/g)].map(
     (m) => m[1] ?? '',
   )
@@ -831,54 +900,87 @@ export function extractScopeSchema(
 
   for (const block of blocks) {
     let mode: 'none' | 'scope' = 'none'
+    let pending = ''
+    const flushField = () => {
+      if (!pending || mode !== 'scope') {
+        pending = ''
+        return
+      }
+      const fieldMatch =
+        /^((?:(?:entrée|résultat|contexte)\s+)+)([^\s]+)\s+(?:contenu\s+(.+?)|condition)\s*$/.exec(pending)
+      if (fieldMatch?.[1] && fieldMatch[2]) {
+        const quals = new Set(fieldMatch[1].trim().split(/\s+/))
+        const fieldName = fieldMatch[2]
+        const rawType = fieldMatch[3]
+        const isCondition = rawType === undefined
+        const fieldType = isCondition ? 'booléen' : resolveSourceTypeExpr(rawType, aliasMap, visibleBindings)
+        if (quals.has('entrée') || quals.has('contexte')) {
+          inputs.set(fieldName, fieldType)
+          if (isCondition) conditionInputs.add(fieldName)
+        }
+        if (quals.has('résultat')) {
+          outputs.set(fieldName, fieldType)
+        }
+      }
+      pending = ''
+    }
+
     for (const rawLine of block.split('\n')) {
       const line = rawLine.replace(/#.*/, '').trimEnd()
       const trimmed = line.trim()
+      if (!trimmed) continue
       const scopeHead = /^déclaration\s+champ d'application\s+([^\s:]+)\s*:/.exec(trimmed)
       if (scopeHead) {
+        flushField()
         mode = scopeHead[1] === scopeName ? 'scope' : 'none'
         if (mode === 'scope') foundScope = true
         continue
       }
-      if (/^déclaration\s+/.test(trimmed) || /^champ d'application\s+/.test(trimmed)) {
+      if (
+        /^déclaration\s+/.test(trimmed) ||
+        /^champ d'application\s+/.test(trimmed) ||
+        /^#\[/.test(trimmed)
+      ) {
+        flushField()
         mode = 'none'
         continue
       }
       if (mode === 'scope') {
-        const fieldMatch =
-          /^((?:(?:entrée|résultat|contexte)\s+)+)([^\s]+)\s+(?:contenu\s+(.+?)|condition)\s*$/.exec(trimmed)
-        if (fieldMatch?.[1] && fieldMatch[2]) {
-          const quals = new Set(fieldMatch[1].trim().split(/\s+/))
-          const fieldName = fieldMatch[2]
-          const rawType = fieldMatch[3]
-          const isCondition = rawType === undefined
-          const fieldType = isCondition ? 'booléen' : rewriteModuleAliases(rawType, aliasMap)
-          if (quals.has('entrée') || quals.has('contexte')) {
-            inputs.set(fieldName, fieldType)
-            if (isCondition) conditionInputs.add(fieldName)
-          }
-          if (quals.has('résultat')) {
-            outputs.set(fieldName, fieldType)
-          }
+        const isQualifierOnly = /^(?:(?:entrée|résultat|contexte)\s*)+$/.test(pending)
+        if (
+          /^(?:(?:entrée|résultat|contexte|interne)(?:\s+|$)|[^\s]+\s+champ d'application\b)/.test(trimmed) &&
+          !(isQualifierOnly && /^(?:entrée|résultat|contexte)(?:\s+|$)/.test(trimmed))
+        ) {
+          flushField()
+          pending = trimmed
+        } else if (pending) {
+          pending = `${pending} ${trimmed}`
         }
       }
     }
+    flushField()
   }
 
   if (!foundScope) return null
+  const proseOnly = catalaSource.replace(/```(?:catala-metadata|catala)\n[\s\S]*?```/g, '')
+  const escScope = escapeRegExp(scopeName)
+  const interfaceId =
+    new RegExp(`Interface\\s+\`(${escScope}@v\\d+)\``, 'u').exec(proseOnly)?.[1] ??
+    new RegExp(`(?<![\\p{L}\\p{N}_])(${escScope}@v\\d+)(?![\\p{L}\\p{N}_])`, 'u').exec(proseOnly)?.[1] ??
+    `${scopeName}@v1`
+
   const localNames = new Set([...structs.keys(), ...enums.keys()])
-  const explicitBindings = explicitModuleNames(moduleUses, usedModules)
   const emptyModules = new Map<string, ModuleTypes>()
   const emptyUnaliased = new Set<string>()
   for (const [k, ftype] of inputs) {
-    inputs.set(k, qualifyTypeExpr(ftype, null, localNames, emptyUnaliased, explicitBindings, emptyModules))
+    inputs.set(k, qualifyTypeExpr(ftype, null, localNames, emptyUnaliased, visibleBindings, emptyModules))
   }
   for (const [k, ftype] of outputs) {
-    outputs.set(k, qualifyTypeExpr(ftype, null, localNames, emptyUnaliased, explicitBindings, emptyModules))
+    outputs.set(k, qualifyTypeExpr(ftype, null, localNames, emptyUnaliased, visibleBindings, emptyModules))
   }
   for (const [, fields] of structs) {
     for (const [f, ftype] of fields) {
-      fields.set(f, qualifyTypeExpr(ftype, null, localNames, emptyUnaliased, explicitBindings, emptyModules))
+      fields.set(f, qualifyTypeExpr(ftype, null, localNames, emptyUnaliased, visibleBindings, emptyModules))
     }
   }
   for (const [, variants] of enums) {
@@ -886,7 +988,7 @@ export function extractScopeSchema(
       if (ptype !== null) {
         variants.set(
           ctor,
-          qualifyTypeExpr(ptype, null, localNames, emptyUnaliased, explicitBindings, emptyModules),
+          qualifyTypeExpr(ptype, null, localNames, emptyUnaliased, visibleBindings, emptyModules),
         )
       }
     }
@@ -895,6 +997,7 @@ export function extractScopeSchema(
     moduleName,
     sourcePath,
     scopeName,
+    interfaceId,
     inputs,
     outputs,
     conditionInputs,
@@ -903,7 +1006,7 @@ export function extractScopeSchema(
     enums,
     usedModules,
     moduleUses,
-    shadowedStdlibPrefixes: explicitBindings,
+    shadowedStdlibPrefixes: visibleBindings,
   }
 }
 
@@ -985,7 +1088,10 @@ export function formatCatalaLiteral(
 
   const dotIdx = t.indexOf('.')
   const typePrefix = dotIdx > 0 ? t.slice(0, dotIdx) : ''
-  const allowStdlibFallback = !typePrefix || !ctx.shadowedStdlibPrefixes?.has(typePrefix)
+  const allowStdlibFallback =
+    !typePrefix ||
+    STDLIB_FR_RUNTIME_MODULE_SET.has(typePrefix) ||
+    !ctx.shadowedStdlibPrefixes?.has(typePrefix)
 
   const structFields = ctx.structs?.get(t) ?? (allowStdlibFallback ? STDLIB_FR_STRUCT_MAP.get(t) : undefined)
   if (structFields) {

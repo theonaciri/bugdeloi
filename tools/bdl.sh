@@ -400,8 +400,8 @@ check_task() {
       yaml_pairs+=("$path" "${path_leases[$path]:-${lease_file:-}}")
     done
     bun -e '
-      import { existsSync, readdirSync, readFileSync } from "node:fs";
-      import { join } from "node:path";
+      import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+      import { join, relative } from "node:path";
       import {
         extractModuleTypes,
         extractScopeSchema,
@@ -422,12 +422,23 @@ check_task() {
         );
         const publicModules = new Map();
         if (existsSync("corpus/interfaces")) {
-          for (const name of readdirSync("corpus/interfaces")) {
-            if (!name.endsWith(".catala_fr")) continue;
-            const rel = `interfaces/${name}`;
-            if (blindSet.has(rel)) continue;
-            const types = extractModuleTypes(readFileSync(join("corpus", rel), "utf8"));
-            if (types.moduleName) publicModules.set(types.moduleName, types);
+          const ifaceDirStat = lstatSync("corpus/interfaces");
+          if (ifaceDirStat.isDirectory() && !ifaceDirStat.isSymbolicLink()) {
+            const ifaceDirReal = realpathSync("corpus/interfaces");
+            for (const entry of readdirSync("corpus/interfaces", { withFileTypes: true })) {
+              if (!entry.name.endsWith(".catala_fr")) continue;
+              if (entry.isSymbolicLink() || !entry.isFile()) continue;
+              const rel = `interfaces/${entry.name}`;
+              if (blindSet.has(rel)) continue;
+              const fullPath = join("corpus", rel);
+              const st = lstatSync(fullPath);
+              if (st.isSymbolicLink() || !st.isFile()) continue;
+              const real = realpathSync(fullPath);
+              const inside = relative(ifaceDirReal, real);
+              if (!inside || inside.startsWith("..") || inside.includes("/")) continue;
+              const types = extractModuleTypes(readFileSync(real, "utf8"));
+              if (types.moduleName) publicModules.set(types.moduleName, types);
+            }
           }
         }
         const res = validateOracleCases(Bun.YAML.parse(readFileSync(p, "utf8")), p);
@@ -447,6 +458,18 @@ check_task() {
               }
             }
           }
+          const hasExpectedModule = Boolean(leaseData?.task && Object.hasOwn(leaseData.task, "module"));
+          const expectedModule = hasExpectedModule ? (leaseData.task.module ?? null) : undefined;
+          if (hasExpectedModule) {
+            for (const c of res.cases) {
+              if (c.module && c.module !== expectedModule) {
+                console.error(
+                  `[N3 ORACLE MODULE] Cas ${c.id} : module "${c.module}" incompatible avec celui du bail (${expectedModule ?? "aucun"}).`,
+                );
+                process.exit(1);
+              }
+            }
+          }
           const byScope = new Map();
           for (const c of res.cases) {
             const scopeName = interfaceScopeName(c.interface);
@@ -461,7 +484,7 @@ check_task() {
               console.error(`[N3 ORACLE INTERFACE] Champ d'\''application ${scopeName} introuvable dans la signature du bail.`);
               process.exit(1);
             }
-            const referenced = [...objective.matchAll(/\b([A-Z][A-Za-z0-9_]*)\.\p{Lu}/gu)]
+            const referenced = [...objective.matchAll(/(?<![\p{L}\p{N}_])(\p{Lu}[\p{L}\p{N}_]*)\.\p{Lu}/gu)]
               .map((m) => m[1])
               .filter((m) => publicModules.has(m));
             const schema = mergeImportedTypes(

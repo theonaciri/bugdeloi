@@ -11,7 +11,7 @@ import {
   taskArticle,
   taskLabel,
 } from './desk-catalog.ts'
-import { catalaPath, frozenInterfaces, sectionTitles } from './interfaces.ts'
+import { catalaPath, compiledCorpusArticles, frozenInterfaces, sectionTitles } from './interfaces.ts'
 
 type TaskRow = typeof deskTask.$inferSelect
 type Assignment = {
@@ -114,12 +114,14 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
           .from(legalArticle)
           .where(eq(legalArticle.id, unitId))
       : []
+    const compiledOracle = role === 'oracle' && unitId ? compiledCorpusArticles().get(unitId) : undefined
     const payload = article
       ? await (async () => {
           const sections = await sectionTitles(tx, article.sectionId)
           const { nota: _nota, section_path: _sectionPath, ...contextPack } = row.payload.context_pack
           return {
             ...row.payload,
+            ...(compiledOracle ? { module: compiledOracle.moduleName } : {}),
             context_pack: {
               ...contextPack,
               ...notaText(article.notaHtml),

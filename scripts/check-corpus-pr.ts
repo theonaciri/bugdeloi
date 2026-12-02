@@ -410,6 +410,12 @@ for (const file of oracleFiles) {
       )
       process.exit(1)
     }
+    if (schema.interfaceId && schema.interfaceId !== entry.interface) {
+      console.error(
+        `[N3 ORACLE INTERFACE] ${file} (${entry.id}) : interface "${entry.interface}" incompatible avec la version déclarée dans corpus/ ("${schema.interfaceId}").`,
+      )
+      process.exit(1)
+    }
     try {
       generateOracleCatalaFile(schema, [entry])
     } catch (err) {

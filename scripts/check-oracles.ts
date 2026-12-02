@@ -170,6 +170,12 @@ export async function runOracleChecks(workdir = 'corpus', emitOnlyDir?: string):
       )
       continue
     }
+    if (schema.interfaceId && schema.interfaceId !== item.entry.interface) {
+      errors.push(
+        `${item.file} (${item.entry.id}) : interface "${item.entry.interface}" incompatible avec la version déclarée dans corpus/ ("${schema.interfaceId}").`,
+      )
+      continue
+    }
     const key = schema.moduleName
       ? `${schema.moduleName}.${schema.scopeName}`
       : `${schema.sourcePath ?? 'corpus'}:${schema.scopeName}`

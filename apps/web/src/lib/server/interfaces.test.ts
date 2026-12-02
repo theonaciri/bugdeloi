@@ -174,15 +174,17 @@ describe('classement des fiches d’analyse', () => {
     expect(classifyAnalysis(avecEntree)).toBe('mixte')
   })
 
-  test('extractPublicSignature conserve les directives d’import utilisées (y compris les alias) sans les règles', () => {
+  test('extractPublicSignature conserve les directives d’import utilisées (y compris les alias ASCII et accentués) sans les règles', () => {
     const src = [
       '> Module Calcul',
       '> Usage de Types en tant que T',
+      '> Usage de TypesAccent en tant que Réf',
       '> Usage de InterneInutilise',
       '',
       '```catala-metadata',
       "déclaration champ d'application Eval:",
       '  entrée rev contenu T.Revenu',
+      '  entrée etat contenu Réf.État',
       '  interne secret contenu argent',
       '  résultat ok contenu booléen',
       '```',
@@ -195,6 +197,7 @@ describe('classement des fiches d’analyse', () => {
     const pub = extractPublicSignature(src)
     expect(pub?.scopeName).toBe('Eval')
     expect(pub?.signature).toContain('> Usage de Types en tant que T')
+    expect(pub?.signature).toContain('> Usage de TypesAccent en tant que Réf')
     expect(pub?.signature).not.toContain('InterneInutilise')
     expect(pub?.signature).not.toContain('secret')
     expect(pub?.signature).not.toContain('définition ok')
