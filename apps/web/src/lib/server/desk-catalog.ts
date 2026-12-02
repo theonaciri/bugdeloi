@@ -116,7 +116,7 @@ const NOTA_ENTITIES: Record<string, string> = {
   ldquo: '“',
   rdquo: '”',
   ndash: '–',
-  mdash: '—',
+  mdash: '\u2014',
   hellip: '…',
   oelig: 'œ',
   OElig: 'Œ',
