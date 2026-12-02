@@ -381,11 +381,17 @@ export interface ScopeSchema extends FormatContext {
 const USE_DIRECTIVE_RE =
   /^>\s*Usage\s+de\s+(\p{Lu}[\p{L}\p{N}_]*)(?:\s+en\s+tant\s+que\s+(\p{Lu}[\p{L}\p{N}_]*))?\s*$/gmu
 
-/** Extrait les directives `> Usage de <Module> [en tant que <Alias>]` (identifiants Unicode Catala 1.3.2). */
+/** Retire tous les blocs Markdown clôturés (```...```) afin de ne pas lire de directives d'exemple. */
+function stripFencedBlocks(source: string): string {
+  return source.replace(/^```[^\n]*\n[\s\S]*?^```[ \t]*$/gm, '')
+}
+
+/** Extrait les directives `> Usage de <Module> [en tant que <Alias>]` hors blocs clôturés (identifiants Unicode Catala 1.3.2). */
 export function parseModuleUses(catalaSource: string): ModuleUse[] {
+  const prose = stripFencedBlocks(catalaSource)
   const seenUses = new Set<string>()
   const moduleUses: ModuleUse[] = []
-  for (const m of catalaSource.matchAll(USE_DIRECTIVE_RE)) {
+  for (const m of prose.matchAll(USE_DIRECTIVE_RE)) {
     const mod = m[1]
     if (!mod) continue
     const alias = m[2] ?? null
@@ -395,10 +401,6 @@ export function parseModuleUses(catalaSource: string): ModuleUse[] {
     moduleUses.push({ module: mod, alias })
   }
   return moduleUses
-}
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 /** Retire les parenthèses englobantes équilibrées autour d'un type Catala (`(Revenu)` -> `Revenu`). */
@@ -496,7 +498,7 @@ function visibleModuleBindings(
 
 /** Extrait les déclarations de structures et d'énumérations d'un module Catala (y compris multi-lignes). */
 export function extractModuleTypes(catalaSource: string): ModuleTypes {
-  const modMatch = /^>\s*Module\s+(\p{Lu}[\p{L}\p{N}_]*)\s*$/mu.exec(catalaSource)
+  const modMatch = /^>\s*Module\s+(\p{Lu}[\p{L}\p{N}_]*)\s*$/mu.exec(stripFencedBlocks(catalaSource))
   const moduleName = modMatch?.[1] ?? null
   const moduleUses = parseModuleUses(catalaSource)
   const usedModules = [...new Set(moduleUses.map((u) => u.module))]
@@ -906,8 +908,11 @@ export function extractScopeSchema(
         pending = ''
         return
       }
+      const withoutStates = pending.replace(/(?:\s+état\s+[^\s]+)+\s*$/, '')
       const fieldMatch =
-        /^((?:(?:entrée|résultat|contexte)\s+)+)([^\s]+)\s+(?:contenu\s+(.+?)|condition)\s*$/.exec(pending)
+        /^((?:(?:entrée|résultat|contexte)\s+)+)([^\s]+)\s+(?:contenu\s+(.+?)|condition)\s*$/.exec(
+          withoutStates,
+        )
       if (fieldMatch?.[1] && fieldMatch[2]) {
         const quals = new Set(fieldMatch[1].trim().split(/\s+/))
         const fieldName = fieldMatch[2]
@@ -962,12 +967,15 @@ export function extractScopeSchema(
   }
 
   if (!foundScope) return null
-  const proseOnly = catalaSource.replace(/```(?:catala-metadata|catala)\n[\s\S]*?```/g, '')
-  const escScope = escapeRegExp(scopeName)
-  const interfaceId =
-    new RegExp(`Interface\\s+\`(${escScope}@v\\d+)\``, 'u').exec(proseOnly)?.[1] ??
-    new RegExp(`(?<![\\p{L}\\p{N}_])(${escScope}@v\\d+)(?![\\p{L}\\p{N}_])`, 'u').exec(proseOnly)?.[1] ??
-    `${scopeName}@v1`
+  const proseOnly = stripFencedBlocks(catalaSource)
+  let interfaceId = `${scopeName}@v1`
+  for (const m of proseOnly.matchAll(/Interface\s+`(\p{Lu}[\p{L}\p{N}_]*@v\d+)`/gu)) {
+    const candidate = m[1]
+    if (candidate && interfaceScopeName(candidate) === scopeName) {
+      interfaceId = candidate
+      break
+    }
+  }
 
   const localNames = new Set([...structs.keys(), ...enums.keys()])
   const emptyModules = new Map<string, ModuleTypes>()

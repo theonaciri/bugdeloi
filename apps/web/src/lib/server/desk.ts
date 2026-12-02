@@ -7,6 +7,7 @@ import {
   newDeskTask,
   newDeskTaskFilter,
   notaText,
+  oracleObjective,
   sectionPathField,
   taskArticle,
   taskLabel,
@@ -121,9 +122,16 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
           const { nota: _nota, section_path: _sectionPath, ...contextPack } = row.payload.context_pack
           return {
             ...row.payload,
-            ...(compiledOracle ? { module: compiledOracle.moduleName } : {}),
+            ...(compiledOracle
+              ? {
+                  interface: compiledOracle.interface,
+                  module: compiledOracle.moduleName,
+                  blind_to: [compiledOracle.file],
+                }
+              : {}),
             context_pack: {
               ...contextPack,
+              ...(compiledOracle ? { objective: oracleObjective(compiledOracle) } : {}),
               ...notaText(article.notaHtml),
               ...sectionPathField(sections),
             },

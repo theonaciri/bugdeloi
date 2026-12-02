@@ -253,6 +253,7 @@ export function extractPublicSignature(raw: string): { scopeName: string; signat
   for (const block of blocks) {
     let keep = false
     let isScope = false
+    let skipInterne = false
     for (const rawLine of block.split('\n')) {
       const line = rawLine.replace(/#.*/, '').trimEnd()
       const trimmed = line.trim()
@@ -260,6 +261,7 @@ export function extractPublicSignature(raw: string): { scopeName: string; signat
         trimmed,
       )
       if (declMatch) {
+        skipInterne = false
         const kind = declMatch[1]
         const name = declMatch[2] ?? ''
         if (kind === "champ d'application" && name.startsWith('Test')) {
@@ -278,10 +280,21 @@ export function extractPublicSignature(raw: string): { scopeName: string; signat
         /^#\[test\]/.test(trimmed)
       ) {
         keep = false
+        skipInterne = false
         continue
       }
       if (keep && trimmed !== '') {
-        if (isScope && /^interne\s+/.test(trimmed)) continue
+        if (isScope && /^interne(?:\s+|$)/.test(trimmed)) {
+          skipInterne = true
+          continue
+        }
+        if (
+          isScope &&
+          /^(?:(?:entrée|résultat|contexte)(?:\s+|$)|[^\s]+\s+champ d'application\b)/.test(trimmed)
+        ) {
+          skipInterne = false
+        }
+        if (isScope && skipInterne) continue
         decls.push(`  ${trimmed}`)
       } else if (keep && trimmed === '') {
         decls.push('')

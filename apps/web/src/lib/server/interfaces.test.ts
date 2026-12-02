@@ -202,4 +202,27 @@ describe('classement des fiches d’analyse', () => {
     expect(pub?.signature).not.toContain('secret')
     expect(pub?.signature).not.toContain('définition ok')
   })
+
+  test('extractPublicSignature retire aussi les lignes de continuation des déclarations interne', async () => {
+    const { extractScopeSchema } = await import('@bugdeloi/core/oracles')
+    const src = [
+      '> Module CalculInterne',
+      '',
+      '```catala-metadata',
+      "déclaration champ d'application EvalInterne:",
+      '  entrée actif contenu booléen',
+      '  interne brouillon contenu',
+      'argent',
+      '  résultat ok contenu booléen',
+      '```',
+    ].join('\n')
+    const pub = extractPublicSignature(src)
+    expect(pub).not.toBeNull()
+    if (!pub) return
+    expect(pub.signature).not.toContain('brouillon')
+    expect(pub.signature).not.toContain('argent')
+    const schema = extractScopeSchema(pub.signature, 'EvalInterne', 'blind-interface')
+    expect(schema?.inputs.get('actif')).toBe('booléen')
+    expect(schema?.outputs.get('ok')).toBe('booléen')
+  })
 })

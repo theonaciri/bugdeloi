@@ -731,5 +731,43 @@ déclaration champ d'application EvalMulti:
     expect(formatCatalaLiteral({ Montant: '50 €' }, schema.outputs.get('choix') ?? '', schema)).toBe(
       '(CalculMulti.ChoixMulti.Montant contenu (50€))',
     )
+
+    // Ignore les directives d'exemple dans les blocs ```text, conserve les états de condition,
+    // et ignore une mention libre de version dans la prose hors citation `Interface \`Nom@vN\``.
+    const fencedAndStatesSrc = `> Module CalculEtats
+
+Note historique : ancien prototype EvalEtats@v2 abandonné.
+
+\`\`\`text
+> Usage de Types en tant que Date
+\`\`\`
+
+\`\`\`catala-metadata
+déclaration champ d'application EvalEtats:
+  entrée actif condition état initial état final
+  entrée mois contenu Date.Mois
+  résultat ok condition
+\`\`\`
+`
+    const statesSchema = extractScopeSchema(fencedAndStatesSrc, 'EvalEtats', 'etats.catala_fr')
+    expect(statesSchema).not.toBeNull()
+    if (!statesSchema) return
+    expect(statesSchema.interfaceId).toBe('EvalEtats@v1')
+    expect(statesSchema.usedModules).toEqual([])
+    expect(statesSchema.conditionInputs?.has('actif')).toBe(true)
+    expect(statesSchema.inputs.get('mois')).toBe('Date_fr.Mois')
+    const statesCatala = generateOracleCatalaFile(statesSchema, [
+      {
+        ...VALID_CASE,
+        source: { ...VALID_CASE.source, kind: 'openfisca_test' },
+        id: 'etats-001',
+        interface: 'EvalEtats@v1',
+        module: 'CalculEtats',
+        inputs: { actif: true, mois: 'Janvier' },
+        expected: { ok: true },
+      },
+    ])
+    expect(statesCatala).toContain('  règle c.actif rempli')
+    expect(statesCatala).toContain('  définition c.mois égal à Date_fr.Mois.Janvier')
   })
 })
