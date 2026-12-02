@@ -141,20 +141,27 @@ function listArguments(name: string): string[] {
   return values
 }
 
+/** Résout une référence Git explicite (erreur si introuvable) ou la première référence de repli existante. */
+export function resolveBaseRef(base?: string, cwd: string = process.cwd()): string | null {
+  if (base) {
+    const verify = Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', `${base}^{commit}`], { cwd })
+    if (verify.exitCode !== 0) throw new Error(`Référence --base introuvable dans Git : ${base}.`)
+    return base
+  }
+  for (const ref of ['upstream/main', 'origin/main', 'HEAD']) {
+    const verify = Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd })
+    if (verify.exitCode === 0) return ref
+  }
+  return null
+}
+
 /** Détermine si une fiche sélectionnée par `--files` est nouvelle (`A`) ou déjà présente (`M`) dans Git. */
 export function explicitSheetStatus(filePath: string, base?: string, cwd: string = process.cwd()): 'A' | 'M' {
+  const ref = resolveBaseRef(base, cwd)
   const rel = relative(cwd, resolve(cwd, filePath)).replaceAll('\\', '/')
-  if (rel.startsWith('..') || rel.startsWith('/')) return 'A'
-  const candidates = [base, 'upstream/main', 'origin/main', 'HEAD'].filter((ref): ref is string =>
-    Boolean(ref),
-  )
-  for (const ref of candidates) {
-    const verify = Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd })
-    if (verify.exitCode !== 0) continue
-    const exists = Bun.spawnSync(['git', 'cat-file', '-e', `${ref}:${rel}`], { cwd })
-    return exists.exitCode === 0 ? 'M' : 'A'
-  }
-  return 'A'
+  if (!ref || rel.startsWith('..') || rel.startsWith('/')) return 'A'
+  const exists = Bun.spawnSync(['git', 'cat-file', '-e', `${ref}:${rel}`], { cwd })
+  return exists.exitCode === 0 ? 'M' : 'A'
 }
 
 if (import.meta.main) {
@@ -170,6 +177,13 @@ if (import.meta.main) {
   }
   if (base && !validBase) {
     console.error('Référence --base invalide.')
+    process.exit(1)
+  }
+  let baseRef: string | null = null
+  try {
+    baseRef = resolveBaseRef(base)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
     process.exit(1)
   }
   const emitDir = argument('--emit-dir')
@@ -218,7 +232,18 @@ if (import.meta.main) {
         process.exit(2)
       }
     }
-    errors.push(...sheetErrors(path, sheet, record, status === 'A'))
+    // Une fiche reclassée sur place de « hors périmètre » vers calculable/mixte doit aussi déclarer son bloc Catala.
+    let requiresBlock = status === 'A'
+    if (!requiresBlock && baseRef) {
+      const rel = relative(process.cwd(), resolve(path)).replaceAll('\\', '/')
+      if (!rel.startsWith('..') && !rel.startsWith('/')) {
+        const prev = Bun.spawnSync(['git', 'show', `${baseRef}:${rel}`])
+        if (prev.exitCode === 0 && !sheetNeedsInterface(prev.stdout.toString())) {
+          requiresBlock = true
+        }
+      }
+    }
+    errors.push(...sheetErrors(path, sheet, record, requiresBlock))
     const block = interfaceBlock(sheet)
     if (emitDir && block) {
       const name = `${basename(path, '.md').replace('.', '_')}.catala_fr`

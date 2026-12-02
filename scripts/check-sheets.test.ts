@@ -132,15 +132,21 @@ describe('contrôle des fiches', () => {
     expect(errs.some((e) => e.includes('appréciation_condition'))).toBe(true)
   })
 
-  test('refuse une fiche v2 qui mentionne seulement v2 sans expliquer le changement', () => {
+  test('refuse une fiche v2 qui mentionne seulement v2 sans expliquer le changement, mais accepte @v1', () => {
     const v2WithoutDiff = `${sheet(undefined, '`Test@v2`\n\n```catala\n  entrée montant contenu argent\n```')}\n## Classement des alinéas\n\n- Alinéa unique, calculable.\n`
     const errs = sheetErrors('corpus/analyses/LEGIARTI000000000001.v2.md', v2WithoutDiff, record, true)
     expect(errs.some((e) => e.includes('version précédente'))).toBe(true)
+
+    const v2WithAtV1 = `${sheet(undefined, '`Test@v2` (suite de `Test@v1` : seuil ajusté).\n\n```catala\n  entrée montant contenu argent\n```')}\n## Classement des alinéas\n\n- Alinéa unique, calculable.\n`
+    expect(sheetErrors('corpus/analyses/LEGIARTI000000000001.v2.md', v2WithAtV1, record, true)).toEqual([])
   })
 
-  test('distingue fiche existante et fiche nouvelle pour --files', () => {
+  test('distingue fiche existante et fiche nouvelle pour --files et refuse une --base introuvable', () => {
     expect(explicitSheetStatus('corpus/analyses/LEGIARTI000006303505.md')).toBe('M')
     expect(explicitSheetStatus('corpus/analyses/LEGIARTI999999999999.md')).toBe('A')
+    expect(() =>
+      explicitSheetStatus('corpus/analyses/LEGIARTI000006303505.md', 'branche-inexistante'),
+    ).toThrow('introuvable')
   })
 })
 

@@ -138,7 +138,7 @@ export function sheetConsistencyErrors(sheet: string, versionNum: number): strin
 
   // 4. Fiche vN (N >= 2) : explication du changement par rapport à une version antérieure (pas la seule mention de vN).
   if (versionNum >= 2) {
-    const citesEarlier = [...prose.matchAll(/(?<![@\p{L}\p{N}_])v(\d+)\b/giu)].some(
+    const citesEarlier = [...prose.matchAll(/(?<![\p{L}\p{N}_])v(\d+)\b/giu)].some(
       (m) => Number(m[1]) >= 1 && Number(m[1]) < versionNum,
     )
     const explainsChange =
