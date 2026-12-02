@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { latestAnalysisFilenames } from './analyses.ts'
-import { catalaPath, frozenInterfaces, parseAnalysis, sectionSlug } from './interfaces.ts'
+import {
+  catalaPath,
+  extractPublicSignature,
+  frozenInterfaces,
+  parseAnalysis,
+  sectionSlug,
+} from './interfaces.ts'
 
 const fiche = `# Article 167 du code général des impôts
 
@@ -166,5 +172,31 @@ describe('classement des fiches d’analyse', () => {
       '- **Entrée** d’appréciation : résidence principale.',
     ].join('\n')
     expect(classifyAnalysis(avecEntree)).toBe('mixte')
+  })
+
+  test('extractPublicSignature conserve les directives d’import utilisées (y compris les alias) sans les règles', () => {
+    const src = [
+      '> Module Calcul',
+      '> Usage de Types en tant que T',
+      '> Usage de InterneInutilise',
+      '',
+      '```catala-metadata',
+      "déclaration champ d'application Eval:",
+      '  entrée rev contenu T.Revenu',
+      '  interne secret contenu argent',
+      '  résultat ok contenu booléen',
+      '```',
+      '',
+      '```catala',
+      "champ d'application Eval:",
+      '  définition ok égal à vrai',
+      '```',
+    ].join('\n')
+    const pub = extractPublicSignature(src)
+    expect(pub?.scopeName).toBe('Eval')
+    expect(pub?.signature).toContain('> Usage de Types en tant que T')
+    expect(pub?.signature).not.toContain('InterneInutilise')
+    expect(pub?.signature).not.toContain('secret')
+    expect(pub?.signature).not.toContain('définition ok')
   })
 })

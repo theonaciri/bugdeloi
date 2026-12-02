@@ -436,6 +436,17 @@ check_task() {
           process.exit(1);
         }
         if (objective) {
+          const expectedInterface = leaseData?.task?.interface ?? "";
+          if (expectedInterface) {
+            for (const c of res.cases) {
+              if (c.interface !== expectedInterface) {
+                console.error(
+                  `[N3 ORACLE INTERFACE] Cas ${c.id} : interface "${c.interface}" différente de celle du bail ("${expectedInterface}").`,
+                );
+                process.exit(1);
+              }
+            }
+          }
           const byScope = new Map();
           for (const c of res.cases) {
             const scopeName = interfaceScopeName(c.interface);
@@ -450,7 +461,7 @@ check_task() {
               console.error(`[N3 ORACLE INTERFACE] Champ d'\''application ${scopeName} introuvable dans la signature du bail.`);
               process.exit(1);
             }
-            const referenced = [...objective.matchAll(/\b([A-Z][A-Za-z0-9_]*)\.[A-Z]/g)]
+            const referenced = [...objective.matchAll(/\b([A-Z][A-Za-z0-9_]*)\.\p{Lu}/gu)]
               .map((m) => m[1])
               .filter((m) => publicModules.has(m));
             const schema = mergeImportedTypes(

@@ -607,13 +607,30 @@ fi
       join(repo, 'packages', 'core', 'src', 'oracles.ts'),
       await readFile(join(import.meta.dir, '..', 'packages', 'core', 'src', 'oracles.ts'), 'utf8'),
     )
+    await mkdir(join(repo, 'corpus', 'interfaces'), { recursive: true })
+    await writeFile(
+      join(repo, 'corpus', 'interfaces', 'TypesAccent.catala_fr'),
+      [
+        '> Module TypesAccent',
+        '',
+        '```catala-metadata',
+        'déclaration énumération État:',
+        '  -- Actif',
+        '  -- Clos',
+        '```',
+      ].join('\n'),
+    )
     const objective = [
       'Rédiger des cas d’oracle YAML. Interface publique :',
+      '> Usage de TypesAccent en tant que TA',
+      '',
       'déclaration structure RevenuItem:',
       '  donnée montant contenu argent',
       '  donnée source_française contenu booléen',
       "déclaration champ d'application AssietteTest:",
       '  entrée date_d_application contenu date',
+      '  entrée etat_alias contenu TA.État',
+      '  entrée etat_direct contenu TypesAccent.État',
       '  entrée revenus contenu liste de RevenuItem',
       '  résultat revenus_retenus contenu liste de RevenuItem',
     ].join('\n')
@@ -627,6 +644,7 @@ fi
         task: {
           id: oracleTask,
           role: 'oracle',
+          interface: 'AssietteTest@v2',
           allowed_paths: [oraclePath],
           blind_to: ['cgi/inexistant.catala_fr'],
           context_pack: { objective },
@@ -635,7 +653,7 @@ fi
       }),
     )
     const validYaml = `- id: cgi-4a-test-001
-  interface: AssietteTest@v1
+  interface: AssietteTest@v2
   source:
     kind: bofip_example
     ref: "BOI-IR-DOMIC § 390"
@@ -645,6 +663,8 @@ fi
   blind_to: ["cgi/inexistant.catala_fr"]
   inputs:
     date_d_application: "2024-12-31"
+    etat_alias: Actif
+    etat_direct: Clos
     revenus:
       - { montant: "7 500 €", source_française: true }
   expected:
@@ -655,6 +675,12 @@ fi
     const ok = run(['check', oracleTask])
     expect(ok.code).toBe(0)
     expect(ok.stdout).toContain('Schéma d’oracles valide')
+
+    // Une mauvaise version d'interface (v1 au lieu de v2) est refusée contre le bail.
+    await writeFile(join(repo, 'corpus', oraclePath), validYaml.replace('AssietteTest@v2', 'AssietteTest@v1'))
+    const badVersion = run(['check', oracleTask])
+    expect(badVersion.code).toBe(1)
+    expect(badVersion.stderr).toContain('[N3 ORACLE INTERFACE]')
 
     // Un champ erroné est détecté localement contre la signature publique du bail, sans jamais ouvrir blind_to.
     await writeFile(

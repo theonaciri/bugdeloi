@@ -344,6 +344,8 @@ export interface FormatContext {
   enumConstructors: Map<string, string>
   structs?: Map<string, Map<string, string>>
   enums?: Map<string, Map<string, string | null>>
+  /** Préfixes de modules explicitement liés (empêchent le repli sur un alias homonyme de `Stdlib_fr`). */
+  shadowedStdlibPrefixes?: Set<string>
 }
 
 export interface ModuleUse {
@@ -524,14 +526,14 @@ const STDLIB_FR_STRUCTS: ReadonlyArray<readonly [string, ReadonlyArray<readonly 
   [
     'MoisAnnée.MoisAnnée',
     [
-      ['nom_mois', 'Date.Mois'],
+      ['nom_mois', 'Date_fr.Mois'],
       ['année', 'entier'],
     ],
   ],
   [
     'MonthYear_fr.MoisAnnée',
     [
-      ['nom_mois', 'Date.Mois'],
+      ['nom_mois', 'Date_fr.Mois'],
       ['année', 'entier'],
     ],
   ],
@@ -592,14 +594,29 @@ const STDLIB_FR_IMPLICIT_ALIASES = new Set([
   'Liste',
 ])
 
+const STDLIB_FR_RUNTIME_MODULES = ['Date_fr', 'Period_fr', 'MonthYear_fr'] as const
+
+const STDLIB_FR_STRUCT_MAP: ReadonlyMap<string, Map<string, string>> = new Map(
+  STDLIB_FR_STRUCTS.map(([name, fields]) => [name, new Map(fields)]),
+)
+
+const STDLIB_FR_ENUM_MAP: ReadonlyMap<string, Map<string, string | null>> = new Map(
+  STDLIB_FR_ENUMS.map(([name, variants]) => [name, new Map(variants.map((v) => [v, null]))]),
+)
+
 function seedStdlibTypes(
   structs: Map<string, Map<string, string>>,
   enums: Map<string, Map<string, string | null>>,
+  shadowedPrefixes: Set<string>,
 ): void {
   for (const [name, fields] of STDLIB_FR_STRUCTS) {
+    const prefix = name.slice(0, name.indexOf('.'))
+    if (shadowedPrefixes.has(prefix)) continue
     if (!structs.has(name)) structs.set(name, new Map(fields))
   }
   for (const [name, variants] of STDLIB_FR_ENUMS) {
+    const prefix = name.slice(0, name.indexOf('.'))
+    if (shadowedPrefixes.has(prefix)) continue
     if (!enums.has(name)) enums.set(name, new Map(variants.map((v) => [v, null])))
   }
 }
@@ -703,12 +720,6 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
     enums.set(enumName, nextVariants)
   }
 
-  seedStdlibTypes(structs, enums)
-
-  if (initialModules.length === 0) {
-    return { ...schema, inputs, outputs, structs, enums }
-  }
-
   const visited = new Set<string>()
   const queue = [...initialModules]
   while (queue.length > 0) {
@@ -752,8 +763,20 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
       if (!visited.has(dep)) queue.push(dep)
     }
   }
+
+  // Les imports explicites ont priorité : on n'amorce `Stdlib_fr` qu'en repli après leur résolution.
+  seedStdlibTypes(structs, enums, schemaExplicitBindings)
+
   const allUsedModules = [...new Set([...initialModules, ...visited])]
-  return { ...schema, inputs, outputs, structs, enums, usedModules: allUsedModules }
+  return {
+    ...schema,
+    inputs,
+    outputs,
+    structs,
+    enums,
+    usedModules: allUsedModules,
+    shadowedStdlibPrefixes: schemaExplicitBindings,
+  }
 }
 
 /**
@@ -843,8 +866,6 @@ export function extractScopeSchema(
       }
     }
   }
-  seedStdlibTypes(structs, enums)
-
   return {
     moduleName,
     sourcePath,
@@ -857,6 +878,7 @@ export function extractScopeSchema(
     enums,
     usedModules,
     moduleUses,
+    shadowedStdlibPrefixes: explicitBindings,
   }
 }
 
@@ -936,7 +958,11 @@ export function formatCatalaLiteral(
     return `[${value.map((item) => formatCatalaLiteral(item, inner, ctx)).join('; ')}]`
   }
 
-  const structFields = ctx.structs?.get(t)
+  const dotIdx = t.indexOf('.')
+  const typePrefix = dotIdx > 0 ? t.slice(0, dotIdx) : ''
+  const allowStdlibFallback = !typePrefix || !ctx.shadowedStdlibPrefixes?.has(typePrefix)
+
+  const structFields = ctx.structs?.get(t) ?? (allowStdlibFallback ? STDLIB_FR_STRUCT_MAP.get(t) : undefined)
   if (structFields) {
     if (!isRecord(value)) {
       throw new Error(`Objet YAML attendu pour la structure Catala "${t}"`)
@@ -957,7 +983,7 @@ export function formatCatalaLiteral(
     return `${qual} { ${parts.join(' ')} }`
   }
 
-  const enumVariants = ctx.enums?.get(t)
+  const enumVariants = ctx.enums?.get(t) ?? (allowStdlibFallback ? STDLIB_FR_ENUM_MAP.get(t) : undefined)
   if (enumVariants) {
     const qual = t.includes('.') ? t : ctx.moduleName ? `${ctx.moduleName}.${t}` : t
     if (typeof value === 'string') {
@@ -1129,7 +1155,8 @@ export function generateOracleCatalaFile(schema: ScopeSchema, cases: OracleCase[
 
   const bodyText = bodyLines.join('\n')
   const explicitMods = new Set((schema.moduleUses ?? []).map((u) => u.module))
-  const extraUses = (schema.usedModules ?? [])
+  const candidateUses = [...new Set([...(schema.usedModules ?? []), ...STDLIB_FR_RUNTIME_MODULES])]
+  const extraUses = candidateUses
     .filter(
       (mod) =>
         mod !== schema.moduleName &&

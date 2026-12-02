@@ -244,8 +244,8 @@ export function walkCatalaFiles(root: string, dir = root, out: string[] = []): s
   return out
 }
 
-/** Extrait uniquement les déclarations d'interface (structures, énumérations, entrées/sorties du scope) sans les règles. */
-function extractPublicSignature(raw: string): { scopeName: string; signature: string } | null {
+/** Extrait uniquement les déclarations d'interface (imports utilisés, structures, énumérations, entrées/sorties du scope) sans les règles. */
+export function extractPublicSignature(raw: string): { scopeName: string; signature: string } | null {
   const blocks = [...raw.matchAll(/```(?:catala-metadata|catala)\n([\s\S]*?)```/g)].map((m) => m[1] ?? '')
   const decls: string[] = []
   let primaryScope: string | null = null
@@ -271,12 +271,16 @@ function extractPublicSignature(raw: string): { scopeName: string; signature: st
         decls.push(trimmed)
         continue
       }
-      if (/^champ d'application\s+/.test(trimmed) || /^#\[test\]/.test(trimmed)) {
+      if (
+        /^déclaration\s+/.test(trimmed) ||
+        /^champ d'application\s+/.test(trimmed) ||
+        /^#\[test\]/.test(trimmed)
+      ) {
         keep = false
         continue
       }
-      if (keep && /^\s+\S/.test(line)) {
-        if (isScope && /^\s+interne\s+/.test(line)) continue
+      if (keep && trimmed !== '') {
+        if (isScope && /^interne\s+/.test(trimmed)) continue
         decls.push(`  ${trimmed}`)
       } else if (keep && trimmed === '') {
         decls.push('')
@@ -284,7 +288,24 @@ function extractPublicSignature(raw: string): { scopeName: string; signature: st
     }
   }
   if (!primaryScope) return null
-  return { scopeName: primaryScope, signature: decls.join('\n').trim() }
+  const declsText = decls.join('\n').trim()
+  const seenUses = new Set<string>()
+  const usedDirectives: string[] = []
+  for (const m of raw.matchAll(
+    /^>\s*Usage\s+de\s+([A-Za-z0-9_]+)(?:\s+en\s+tant\s+que\s+([A-Za-z0-9_]+))?\s*$/gm,
+  )) {
+    const mod = m[1]
+    if (!mod) continue
+    const alias = m[2] ?? null
+    const qualifier = alias ?? mod
+    if (!new RegExp(`(?<![\\p{L}\\p{N}_])${qualifier}(?![\\p{L}\\p{N}_])`, 'u').test(declsText)) continue
+    const directive = alias ? `> Usage de ${mod} en tant que ${alias}` : `> Usage de ${mod}`
+    if (seenUses.has(directive)) continue
+    seenUses.add(directive)
+    usedDirectives.push(directive)
+  }
+  const signature = usedDirectives.length > 0 ? `${usedDirectives.join('\n')}\n\n${declsText}` : declsText
+  return { scopeName: primaryScope, signature }
 }
 
 let cachedCompiled: Map<string, CompiledCorpusArticle> | null = null

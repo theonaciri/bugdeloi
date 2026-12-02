@@ -428,7 +428,8 @@ déclaration champ d'application EvalExercice:
     const catala = generateOracleCatalaFile(schema, cases)
     expect(catala).not.toContain('> Usage de Période')
     expect(catala).not.toContain('> Usage de MoisAnnée')
-    expect(catala).not.toContain('> Usage de Date')
+    expect(catala).not.toContain('> Usage de Date\n')
+    expect(catala).toContain('> Usage de Date_fr')
     expect(catala).toContain(
       'définition c.exercice égal à Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| }',
     )
@@ -436,11 +437,91 @@ déclaration champ d'application EvalExercice:
       'définition c.fenetre égal à Période.Période { -- début: |2025-06-01| -- fin: |2025-06-30| }',
     )
     expect(catala).toContain(
-      'définition c.mois_debut égal à MoisAnnée.MoisAnnée { -- nom_mois: Date.Mois.Janvier -- année: 2025 }',
+      'définition c.mois_debut égal à MoisAnnée.MoisAnnée { -- nom_mois: Date_fr.Mois.Janvier -- année: 2025 }',
     )
     expect(catala).toContain('définition c.jour_cloture égal à Date.Jour_de_la_semaine.Mercredi')
     expect(catala).toContain(
       'assertion c.periode_retenue = Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| }',
+    )
+
+    // Un module testé nommé `Date` ne masque pas `MoisAnnée.nom_mois` grâce à `Date_fr.Mois`.
+    const modNamedDate = `> Module Date
+
+\`\`\`catala-metadata
+déclaration champ d'application EvalDate:
+  entrée ma contenu MoisAnnée.MoisAnnée
+  résultat annee contenu entier
+\`\`\`
+`
+    const dateSchemaRaw = extractScopeSchema(modNamedDate, 'EvalDate', 'Date.catala_fr')
+    expect(dateSchemaRaw).not.toBeNull()
+    if (!dateSchemaRaw) return
+    const dateSchema = mergeImportedTypes(dateSchemaRaw, new Map())
+    const baseCase = cases[0]
+    expect(baseCase).toBeDefined()
+    if (!baseCase) return
+    const dateTest = generateOracleCatalaFile(dateSchema, [
+      {
+        ...baseCase,
+        id: 'date-mod-001',
+        interface: 'EvalDate@v1',
+        module: 'Date',
+        inputs: { ma: { nom_mois: 'Janvier', année: 2025 } },
+        expected: { annee: 2025 },
+      },
+    ])
+    expect(dateTest).toContain('> Usage de Date\n> Usage de Date_fr')
+    expect(dateTest).toContain(
+      'définition c.ma égal à MoisAnnée.MoisAnnée { -- nom_mois: Date_fr.Mois.Janvier -- année: 2025 }',
+    )
+
+    // Un module `Date` explicitement importé du corpus a priorité sur l'alias standard `Date`.
+    const corpusDateMod = `> Module Date
+
+\`\`\`catala-metadata
+déclaration énumération Mois:
+  -- Premier
+  -- Second
+\`\`\`
+`
+    const usingCorpusDate = `> Module CalculDateCorpus
+> Usage de Date
+
+\`\`\`catala-metadata
+déclaration champ d'application EvalCorpusDate:
+  entrée m contenu Date.Mois
+  résultat ok contenu booléen
+\`\`\`
+`
+    const corpusDateRaw = extractScopeSchema(usingCorpusDate, 'EvalCorpusDate', 'calc.catala_fr')
+    expect(corpusDateRaw).not.toBeNull()
+    if (!corpusDateRaw) return
+    const corpusDateSchema = mergeImportedTypes(
+      corpusDateRaw,
+      new Map([['Date', extractModuleTypes(corpusDateMod)]]),
+    )
+    expect(formatCatalaLiteral('Premier', corpusDateSchema.inputs.get('m') ?? '', corpusDateSchema)).toBe(
+      'Date.Mois.Premier',
+    )
+    expect(() =>
+      formatCatalaLiteral('Janvier', corpusDateSchema.inputs.get('m') ?? '', corpusDateSchema),
+    ).toThrow('Variante inconnue')
+
+    // Sans import explicite de `Date`, `Date.Mois.Janvier` reste disponible.
+    const stdDateSrc = `> Module CalculDateStd
+
+\`\`\`catala-metadata
+déclaration champ d'application EvalStdDate:
+  entrée m contenu Date.Mois
+  résultat ok contenu booléen
+\`\`\`
+`
+    const stdDateRaw = extractScopeSchema(stdDateSrc, 'EvalStdDate', 'std.catala_fr')
+    expect(stdDateRaw).not.toBeNull()
+    if (!stdDateRaw) return
+    const stdDateSchema = mergeImportedTypes(stdDateRaw, new Map())
+    expect(formatCatalaLiteral('Janvier', stdDateSchema.inputs.get('m') ?? '', stdDateSchema)).toBe(
+      'Date.Mois.Janvier',
     )
 
     // Une déclaration locale nommée `Période` garde la priorité sur le nom court de la bibliothèque standard.
