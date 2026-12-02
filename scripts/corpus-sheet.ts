@@ -72,7 +72,7 @@ function classificationSection(sheet: string): string | null {
 export function sheetNeedsInterface(sheet: string): boolean {
   const section = (classificationSection(sheet) ?? sheet).toLowerCase()
   if (
-    /(?<!\bnon[\s-])\bcalculable\b/.test(section) ||
+    /(?<!\bnon[\s-]+)\bcalculable\b/.test(section) ||
     /\bentr[ée]es?\s+d['’]appr[ée]ciation\b|\bappr[ée]ciation_[\p{L}\p{N}_]+/u.test(section)
   ) {
     return true

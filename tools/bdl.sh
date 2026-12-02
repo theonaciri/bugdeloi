@@ -350,6 +350,8 @@ release() {
   esac
 }
 
+declare -A path_leases=()
+
 load_paths() {
   local paths path
   paths=$(jq -er --arg pattern "$path_pattern" '
@@ -363,6 +365,7 @@ load_paths() {
     [[ $path == corpus/* ]] || path=corpus/$path
     safe_path "$path" || die "Chemin du corpus non autorisé."
     allowed_paths+=("$path")
+    path_leases["$path"]=$lease_file
   done <<< "$paths"
 }
 
@@ -390,9 +393,13 @@ check_task() {
     fi
   done
   if (( ${#yaml_paths[@]} > 0 && ${#catala_paths[@]} == 0 && ${#sheet_paths[@]} == 0 )); then
-    # Contrôle aveugle pour les tâches oracle : valide le schéma YAML et les types contre la signature publique
-    # du bail (`context_pack.objective`), sans jamais lire aucun fichier de `blind_to`.
-    BDL_LEASE_FILE="${lease_file:-}" bun -e '
+    # Contrôle aveugle pour les tâches oracle : valide chaque fichier YAML contre la signature publique
+    # de son propre bail (`context_pack.objective`), sans jamais lire aucun fichier de `blind_to`.
+    local -a yaml_pairs=()
+    for path in "${yaml_paths[@]}"; do
+      yaml_pairs+=("$path" "${path_leases[$path]:-${lease_file:-}}")
+    done
+    bun -e '
       import { readFileSync } from "node:fs";
       import {
         extractScopeSchema,
@@ -400,12 +407,14 @@ check_task() {
         interfaceScopeName,
         validateOracleCases,
       } from "./packages/core/src/oracles.ts";
-      const leasePath = process.env.BDL_LEASE_FILE;
-      const objective = leasePath
-        ? (JSON.parse(readFileSync(leasePath, "utf8"))?.task?.context_pack?.objective ?? "")
-        : "";
       let total = 0;
-      for (const p of process.argv.slice(1)) {
+      let files = 0;
+      for (let i = 1; i + 1 < process.argv.length; i += 2) {
+        const p = process.argv[i];
+        const leasePath = process.argv[i + 1];
+        const objective = leasePath
+          ? (JSON.parse(readFileSync(leasePath, "utf8"))?.task?.context_pack?.objective ?? "")
+          : "";
         const res = validateOracleCases(Bun.YAML.parse(readFileSync(p, "utf8")), p);
         if (res.errors.length) {
           for (const e of res.errors) console.error("[N3 ORACLE SCHEMA]", e);
@@ -434,10 +443,11 @@ check_task() {
             }
           }
         }
+        files += 1;
         total += res.cases.length;
       }
-      console.log(`[OK] Schéma d’oracles valide (${process.argv.length - 1} fichier(s), ${total} cas).`);
-    ' "${yaml_paths[@]}"
+      console.log(`[OK] Schéma d’oracles valide (${files} fichier(s), ${total} cas).`);
+    ' "${yaml_pairs[@]}"
     check_cleanup
     trap - EXIT
     return 0

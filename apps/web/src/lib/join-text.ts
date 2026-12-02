@@ -223,8 +223,9 @@ décimal, montant "1 200 €", date "AAAA-MM-JJ", durée "3 mois" / "1 an") et l
 liste de … en tableau YAML ([…]), structure en objet ({ champ: valeur }), optionnel de … en null ou
 "Absent" (ou la valeur directe / { Présent: valeur }), énumération en chaîne ("Variante") ou objet à
 une clé ({ Variante: valeur }) quand la variante porte un contenu. Comme une tâche oracle déclare
-blind_to, soumets-la toujours seule avec tools/bdl.sh submit <id> (jamais submit-batch). Un cas
-d’oracle validé en CI fait monter l’article au niveau N3 Testé.
+blind_to, soumets-la toujours seule avec tools/bdl.sh submit <id> (jamais submit-batch). Un article
+passe au niveau N3 Testé lorsque tous ses cas d’oracle réussissent en CI sans erreur de conflit ni de
+cas vide, avec au moins un cas issu d’une source non-LLM (AGENTS.md §4.1).
 
 CHECKLIST PRÉ-PR ET AUTO-RELECTURE (ZÉRO PING-PONG)
 

@@ -119,7 +119,7 @@ describe('classement des fiches d’analyse', () => {
       '',
       '## Classement des alinéas',
       '',
-      '1. Hors périmètre : disposition non calculable qui éclaire l’appréciation de l’organe.',
+      '1. Hors périmètre : disposition non  calculable qui éclaire l’appréciation de l’organe.',
       '',
       '## Remarques',
       '',
