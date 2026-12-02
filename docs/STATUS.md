@@ -38,7 +38,7 @@
   quand un dépôt `upstream` existe, la PR part de `upstream/main` et vise le dépôt d'origine. Le guichet ne
   redonne plus une tâche rendue avec un motif à la personne qui vient de la rendre. La note officielle LEGI
   (abrogation différée, champ d'application) n'était jamais donnée aux agents : elle entre dans
-  `context_pack.nota` des tâches créées après déploiement.
+  `context_pack.nota` des tâches réclamées après déploiement.
 
 - 2026-11-30 — **Contrôles du corpus : échouer au lieu de sauter.** Un audit a trouvé quatre vérifications
   absentes ou muettes : une fiche à citation illisible désactivait le contrôle du texte (article 40) ;

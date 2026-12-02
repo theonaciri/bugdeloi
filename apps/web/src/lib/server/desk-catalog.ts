@@ -1,4 +1,4 @@
-import { CODES, legifranceArticleUrl, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
+import { CODES, legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
 import { articleInForce, articleStatus, deskTask, legalArticle, legalText } from '@bugdeloi/db'
 import { and, eq, inArray, isNotNull, ne, notInArray, sql } from 'drizzle-orm'
 import { translations } from './desk-translations.ts'
@@ -99,9 +99,54 @@ type TaskArticle = Pick<typeof legalArticle.$inferSelect, 'id' | 'dateDebut' | '
   notaHtml?: string | null
 }
 
+const NOTA_ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  euro: '€',
+  deg: '°',
+  sect: '§',
+  laquo: '«',
+  raquo: '»',
+  lsquo: '‘',
+  rsquo: '’',
+  ldquo: '“',
+  rdquo: '”',
+  ndash: '–',
+  mdash: '—',
+  hellip: '…',
+  oelig: 'œ',
+  OElig: 'Œ',
+  le: '≤',
+  ge: '≥',
+}
+
 /** Note officielle LEGI en texte simple : entrée en vigueur, abrogation différée, champ d'application. */
-function notaText(html: string | null | undefined): { nota?: string } {
-  const nota = html ? normalizeLegalText(html) : ''
+export function notaText(html: string | null | undefined): { nota?: string } {
+  if (!html) return {}
+  const decoded = html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-zA-Z]+));/gi, (raw, dec, hex, name) => {
+      if (dec !== undefined || hex !== undefined) {
+        const cp = Number.parseInt(dec ?? hex, dec !== undefined ? 10 : 16)
+        if (cp >= 0 && cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff)) return String.fromCodePoint(cp)
+        return raw
+      }
+      return NOTA_ENTITIES[name] ?? raw
+    })
+  const nota = decoded
+    .replace(/[‘’ʼ]/g, "'")
+    .replace(/[“”«»]/g, '"')
+    .replace(/[‐-―−]/g, '-')
+    .replace(/[\u00a0\u202f\u2007\u2009]/g, ' ')
+    .normalize('NFC')
+    .replace(/\s+/g, ' ')
+    .trim()
   return nota ? { nota } : {}
 }
 
