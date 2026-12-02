@@ -1,0 +1,173 @@
+#!/usr/bin/env bun
+/**
+ * Contrôle des fiches d'analyse ajoutées ou modifiées par une PR, avant fusion.
+ *
+ *   bun scripts/check-sheets.ts --base <commit> [--emit-dir <dossier>]
+ *
+ * L'empreinte écrite dans une fiche ne prouve rien seule : elle est calculée sur le texte que la fiche
+ * cite. Chaque fiche touchée est donc comparée à l'enregistrement LEGI publié par le site (empreinte et
+ * date de version). Une fiche nouvelle déclare son interface dans un bloc ```catala ; `--emit-dir` écrit
+ * ces blocs pour que la CI les passe au vérificateur de types de Catala.
+ * Codes de sortie : 0 conforme, 1 refusé, 2 texte LEGI injoignable (panne, à relancer).
+ */
+import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { citedText, interfaceBlock, RESERVED, sheetHash, sheetVersion } from './corpus-sheet.ts'
+
+export interface LegiRecord {
+  textSha256: string
+  dateDebut: string
+}
+
+const sheetName = /^(LEGIARTI\d{12})(?:\.v\d+)?\.md$/
+
+/** Motifs de refus d'une fiche face à l'enregistrement LEGI (`null` : article inconnu du site). */
+export function sheetErrors(
+  path: string,
+  sheet: string,
+  record: LegiRecord | null,
+  isNew: boolean,
+): string[] {
+  const errors: string[] = []
+  const fail = (message: string) => errors.push(`${path} : ${message}`)
+  if (!sheetName.test(basename(path))) return [`${path} : nom attendu LEGIARTI…​.md ou LEGIARTI….vN.md.`]
+  if (citedText(sheet) === null)
+    fail('empreinte SHA-256 absente ou différente de celle du texte cité en `>`.')
+  if (record === null) fail('article inconnu de la base LEGI du site.')
+  else {
+    if (sheetHash(sheet) !== record.textSha256)
+      fail(`le texte cité diffère de LEGI (empreinte attendue ${record.textSha256}).`)
+    if (sheetVersion(sheet) !== record.dateDebut)
+      fail(`l'en-tête doit dire « version du ${record.dateDebut} » (date de début LEGI).`)
+  }
+  const block = interfaceBlock(sheet)
+  if (isNew && block === null) fail('une fiche nouvelle déclare son interface dans un bloc ```catala.')
+  for (const match of (block ?? '').matchAll(/^\s*(?:donnée|entrée|résultat)\s+(\S+)\s+contenu\b/gm)) {
+    if (match[1] && RESERVED.has(match[1])) fail(`« ${match[1]} » est un mot réservé de Catala.`)
+  }
+  return errors
+}
+
+/** Sortie de « git diff --name-status -z » : état et chemin de chaque fiche `.md` touchée. */
+export function changedSheets(output: string): { status: string; path: string }[] {
+  const fields = output.split('\0')
+  const changes: { status: string; path: string }[] = []
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const [status = '', path = ''] = fields.slice(i, i + 2)
+    if (path.endsWith('.md')) changes.push({ status, path })
+  }
+  return changes
+}
+
+class Unreachable extends Error {}
+
+/** Enregistrement LEGI publié par le site, en respectant sa limite de débit. */
+export async function fetchRecord(
+  origin: string,
+  legiarti: string,
+  request: typeof fetch = fetch,
+  wait: (ms: number) => Promise<unknown> = Bun.sleep,
+): Promise<LegiRecord | null> {
+  let failure = ''
+  for (let attempt = 0; attempt < 8; attempt++) {
+    let pause = 2000 * (attempt + 1)
+    try {
+      const response = await request(`${origin}/api/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'get_article', arguments: { legiarti } },
+        }),
+        signal: AbortSignal.timeout(20_000),
+      })
+      if (response.ok) {
+        const body = (await response.json()) as {
+          result?: { isError?: boolean; content?: { text?: string }[] }
+        }
+        const text = body.result?.content?.[0]?.text
+        if (text === undefined) throw new Error('réponse sans contenu')
+        if (body.result?.isError) throw new Error(text.slice(0, 200))
+        const record = JSON.parse(text) as Partial<LegiRecord> & { article?: null }
+        // Le site répond « { article: null } » pour un article qu'il ne connaît pas : un refus, pas une panne.
+        if (record.article === null) return null
+        if (typeof record.textSha256 !== 'string' || typeof record.dateDebut !== 'string')
+          throw new Error('enregistrement incomplet')
+        return { textSha256: record.textSha256, dateDebut: record.dateDebut }
+      }
+      failure = `HTTP ${response.status}`
+      const retryAfter = Number(response.headers.get('retry-after'))
+      if (retryAfter > 0) pause = Math.min(retryAfter, 60) * 1000
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error)
+    }
+    await wait(pause)
+  }
+  throw new Unreachable(`${legiarti} : ${failure}`)
+}
+
+function argument(name: string): string | undefined {
+  const index = process.argv.indexOf(name)
+  return index >= 0 ? process.argv[index + 1] : undefined
+}
+
+if (import.meta.main) {
+  const base = argument('--base')
+  if (!base || !/^[0-9a-f]{7,40}$|^[\w./-]+$/.test(base) || base.startsWith('-')) {
+    console.error('Usage : bun scripts/check-sheets.ts --base <commit> [--emit-dir <dossier>]')
+    process.exit(1)
+  }
+  const emitDir = argument('--emit-dir')
+  const origin = (process.env.BDL_ORIGIN ?? 'https://bugdeloi.theonaciri.fr').replace(/\/$/, '')
+  const diff = Bun.spawnSync([
+    'git',
+    'diff',
+    '--name-status',
+    '-z',
+    '--no-renames',
+    '--diff-filter=AMT',
+    base,
+    'HEAD',
+    '--',
+    'corpus/analyses',
+  ])
+  if (diff.exitCode !== 0) {
+    console.error(diff.stderr.toString())
+    process.exit(2)
+  }
+  const changes = changedSheets(diff.stdout.toString())
+  const errors: string[] = []
+  for (const { status, path } of changes) {
+    // Un lien symbolique ferait contrôler un autre fichier que celui que la PR ajoute.
+    let sheet: string
+    try {
+      if (!lstatSync(path).isFile()) throw new Error('pas un fichier ordinaire')
+      sheet = readFileSync(path, 'utf8')
+    } catch (error) {
+      errors.push(`${path} : fiche illisible (${error instanceof Error ? error.message : String(error)}).`)
+      continue
+    }
+    const legiarti = sheetName.exec(basename(path))?.[1]
+    let record: LegiRecord | null = null
+    try {
+      if (legiarti) record = await fetchRecord(origin, legiarti)
+    } catch (error) {
+      if (!(error instanceof Unreachable)) throw error
+      console.error(`[N1 PANNE] Texte LEGI injoignable : ${error.message}`)
+      process.exit(2)
+    }
+    errors.push(...sheetErrors(path, sheet, record, status === 'A'))
+    const block = interfaceBlock(sheet)
+    if (emitDir && block) {
+      const name = `${basename(path, '.md').replace('.', '_')}.catala_fr`
+      writeFileSync(join(emitDir, name), `## Interface\n\n\`\`\`catala\n${block}\`\`\`\n`)
+    }
+  }
+  if (errors.length) {
+    for (const error of errors) console.error(`[N1 ECHEC] ${error}`)
+    process.exit(1)
+  }
+  console.error(`[OK] ${changes.length} fiche(s) ajoutée(s) ou modifiée(s), conformes à LEGI.`)
+}
