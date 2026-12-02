@@ -372,6 +372,8 @@ export interface ScopeSchema extends FormatContext {
   usedModules?: string[]
   /** Directives `> Usage de <Module> [en tant que <Alias>]` du fichier source. */
   moduleUses?: ModuleUse[]
+  /** Modules explicitement importés (directement ou transitivement via `> Usage de ...`). */
+  explicitModules?: Set<string>
 }
 
 /** Retire les parenthèses englobantes équilibrées autour d'un type Catala (`(Revenu)` -> `Revenu`). */
@@ -578,9 +580,19 @@ const STDLIB_FR_ENUMS: ReadonlyArray<readonly [string, ReadonlyArray<string>]> =
   ['Date_fr.Jour_de_la_semaine', ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']],
 ]
 
-const STDLIB_FR_SHORT_TYPES: ReadonlyMap<string, string> = new Map([
-  ['Période', 'Période.Période'],
-  ['MoisAnnée', 'MoisAnnée.MoisAnnée'],
+/**
+ * Canonicalise chaque référence implicite `Stdlib_fr` (`Période`, `Période.Période`,
+ * `MoisAnnée`, `MoisAnnée.MoisAnnée`, `Date.Mois`, `Date.Jour_de_la_semaine`) vers son
+ * module runtime réel (`Period_fr`, `MonthYear_fr`, `Date_fr`) dans le contexte du module
+ * déclarant, afin d'éviter toute collision avec un module corpus homonyme (`Date`, etc.).
+ */
+const STDLIB_FR_CANONICAL_TYPES: ReadonlyMap<string, string> = new Map([
+  ['Période', 'Period_fr.Période'],
+  ['Période.Période', 'Period_fr.Période'],
+  ['MoisAnnée', 'MonthYear_fr.MoisAnnée'],
+  ['MoisAnnée.MoisAnnée', 'MonthYear_fr.MoisAnnée'],
+  ['Date.Mois', 'Date_fr.Mois'],
+  ['Date.Jour_de_la_semaine', 'Date_fr.Jour_de_la_semaine'],
 ])
 
 const STDLIB_FR_IMPLICIT_ALIASES = new Set([
@@ -658,8 +670,14 @@ function qualifyTypeExpr(
       if (target && (target.structs.has(t) || target.enums.has(t))) return `${t}.${t}`
     }
     if (!explicitBindings.has(t)) {
-      const stdlibShort = STDLIB_FR_SHORT_TYPES.get(t)
-      if (stdlibShort) return stdlibShort
+      const stdlibCanon = STDLIB_FR_CANONICAL_TYPES.get(t)
+      if (stdlibCanon) return stdlibCanon
+    }
+  } else {
+    const prefix = t.slice(0, t.indexOf('.'))
+    if (!explicitBindings.has(prefix)) {
+      const stdlibCanon = STDLIB_FR_CANONICAL_TYPES.get(t)
+      if (stdlibCanon) return stdlibCanon
     }
   }
   return t
@@ -721,6 +739,10 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
   }
 
   const visited = new Set<string>()
+  const allExplicitModules = new Set<string>([
+    ...(schema.moduleUses ?? []).map((u) => u.module),
+    ...(schema.explicitModules ?? []),
+  ])
   const queue = [...initialModules]
   while (queue.length > 0) {
     const modName = queue.shift()
@@ -728,6 +750,7 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
     visited.add(modName)
     const mod = modules.get(modName)
     if (!mod) continue
+    for (const use of mod.moduleUses) allExplicitModules.add(use.module)
     const localNames = new Set([...mod.structs.keys(), ...mod.enums.keys()])
     const modUnaliased = unaliasedModuleSet(mod.moduleUses, mod.usedModules)
     const modExplicitBindings = explicitModuleNames(mod.moduleUses, mod.usedModules)
@@ -765,7 +788,8 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
   }
 
   // Les imports explicites ont priorité : on n'amorce `Stdlib_fr` qu'en repli après leur résolution.
-  seedStdlibTypes(structs, enums, schemaExplicitBindings)
+  const allShadowedPrefixes = new Set([...schemaExplicitBindings, ...allExplicitModules])
+  seedStdlibTypes(structs, enums, allShadowedPrefixes)
 
   const allUsedModules = [...new Set([...initialModules, ...visited])]
   return {
@@ -775,7 +799,8 @@ export function mergeImportedTypes(schema: ScopeSchema, modules: Map<string, Mod
     structs,
     enums,
     usedModules: allUsedModules,
-    shadowedStdlibPrefixes: schemaExplicitBindings,
+    explicitModules: allExplicitModules,
+    shadowedStdlibPrefixes: allShadowedPrefixes,
   }
 }
 
@@ -1154,7 +1179,10 @@ export function generateOracleCatalaFile(schema: ScopeSchema, cases: OracleCase[
   }
 
   const bodyText = bodyLines.join('\n')
-  const explicitMods = new Set((schema.moduleUses ?? []).map((u) => u.module))
+  const explicitMods = new Set([
+    ...(schema.moduleUses ?? []).map((u) => u.module),
+    ...(schema.explicitModules ?? []),
+  ])
   const candidateUses = [...new Set([...(schema.usedModules ?? []), ...STDLIB_FR_RUNTIME_MODULES])]
   const extraUses = candidateUses
     .filter(

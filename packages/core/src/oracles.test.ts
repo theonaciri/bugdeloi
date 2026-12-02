@@ -430,18 +430,20 @@ déclaration champ d'application EvalExercice:
     expect(catala).not.toContain('> Usage de MoisAnnée')
     expect(catala).not.toContain('> Usage de Date\n')
     expect(catala).toContain('> Usage de Date_fr')
+    expect(catala).toContain('> Usage de Period_fr')
+    expect(catala).toContain('> Usage de MonthYear_fr')
     expect(catala).toContain(
-      'définition c.exercice égal à Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| }',
+      'définition c.exercice égal à Period_fr.Période { -- début: |2025-01-01| -- fin: |2025-12-31| }',
     )
     expect(catala).toContain(
-      'définition c.fenetre égal à Période.Période { -- début: |2025-06-01| -- fin: |2025-06-30| }',
+      'définition c.fenetre égal à Period_fr.Période { -- début: |2025-06-01| -- fin: |2025-06-30| }',
     )
     expect(catala).toContain(
-      'définition c.mois_debut égal à MoisAnnée.MoisAnnée { -- nom_mois: Date_fr.Mois.Janvier -- année: 2025 }',
+      'définition c.mois_debut égal à MonthYear_fr.MoisAnnée { -- nom_mois: Date_fr.Mois.Janvier -- année: 2025 }',
     )
-    expect(catala).toContain('définition c.jour_cloture égal à Date.Jour_de_la_semaine.Mercredi')
+    expect(catala).toContain('définition c.jour_cloture égal à Date_fr.Jour_de_la_semaine.Mercredi')
     expect(catala).toContain(
-      'assertion c.periode_retenue = Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| }',
+      'assertion c.periode_retenue = Period_fr.Période { -- début: |2025-01-01| -- fin: |2025-12-31| }',
     )
 
     // Un module testé nommé `Date` ne masque pas `MoisAnnée.nom_mois` grâce à `Date_fr.Mois`.
@@ -470,12 +472,13 @@ déclaration champ d'application EvalDate:
         expected: { annee: 2025 },
       },
     ])
-    expect(dateTest).toContain('> Usage de Date\n> Usage de Date_fr')
+    expect(dateTest).toContain('> Usage de Date\n> Usage de Date_fr\n> Usage de MonthYear_fr')
     expect(dateTest).toContain(
-      'définition c.ma égal à MoisAnnée.MoisAnnée { -- nom_mois: Date_fr.Mois.Janvier -- année: 2025 }',
+      'définition c.ma égal à MonthYear_fr.MoisAnnée { -- nom_mois: Date_fr.Mois.Janvier -- année: 2025 }',
     )
 
-    // Un module `Date` explicitement importé du corpus a priorité sur l'alias standard `Date`.
+    // Un module `Date` explicitement importé du corpus a priorité dans le module qui l'importe,
+    // tandis qu'un module voisin sans import `Date` continue à résoudre `Date.Mois` vers `Date_fr.Mois`.
     const corpusDateMod = `> Module Date
 
 \`\`\`catala-metadata
@@ -484,12 +487,21 @@ déclaration énumération Mois:
   -- Second
 \`\`\`
 `
+    const typesUsingStdDate = `> Module TypesStdDate
+
+\`\`\`catala-metadata
+déclaration structure InfoStd:
+  donnée mois_std contenu Date.Mois
+\`\`\`
+`
     const usingCorpusDate = `> Module CalculDateCorpus
+> Usage de TypesStdDate
 > Usage de Date
 
 \`\`\`catala-metadata
 déclaration champ d'application EvalCorpusDate:
   entrée m contenu Date.Mois
+  entrée info contenu TypesStdDate.InfoStd
   résultat ok contenu booléen
 \`\`\`
 `
@@ -498,7 +510,10 @@ déclaration champ d'application EvalCorpusDate:
     if (!corpusDateRaw) return
     const corpusDateSchema = mergeImportedTypes(
       corpusDateRaw,
-      new Map([['Date', extractModuleTypes(corpusDateMod)]]),
+      new Map([
+        ['Date', extractModuleTypes(corpusDateMod)],
+        ['TypesStdDate', extractModuleTypes(typesUsingStdDate)],
+      ]),
     )
     expect(formatCatalaLiteral('Premier', corpusDateSchema.inputs.get('m') ?? '', corpusDateSchema)).toBe(
       'Date.Mois.Premier',
@@ -506,8 +521,57 @@ déclaration champ d'application EvalCorpusDate:
     expect(() =>
       formatCatalaLiteral('Janvier', corpusDateSchema.inputs.get('m') ?? '', corpusDateSchema),
     ).toThrow('Variante inconnue')
+    expect(
+      formatCatalaLiteral(
+        { mois_std: 'Janvier' },
+        corpusDateSchema.inputs.get('info') ?? '',
+        corpusDateSchema,
+      ),
+    ).toBe('TypesStdDate.InfoStd { -- mois_std: Date_fr.Mois.Janvier }')
 
-    // Sans import explicite de `Date`, `Date.Mois.Janvier` reste disponible.
+    // Un import transitif explicite du module corpus `Date` (via `TypesCorpusDate`) est conservé en en-tête généré.
+    const typesUsingCorpusDate = `> Module TypesCorpusDate
+> Usage de Date
+
+\`\`\`catala-metadata
+déclaration structure InfoCorpus:
+  donnée mois_corpus contenu Date.Mois
+\`\`\`
+`
+    const transitiveCorpusDateSrc = `> Module CalculTransDate
+> Usage de TypesCorpusDate
+
+\`\`\`catala-metadata
+déclaration champ d'application EvalTransDate:
+  entrée info contenu TypesCorpusDate.InfoCorpus
+  résultat ok contenu booléen
+\`\`\`
+`
+    const transRaw = extractScopeSchema(transitiveCorpusDateSrc, 'EvalTransDate', 'trans.catala_fr')
+    expect(transRaw).not.toBeNull()
+    if (!transRaw) return
+    const transSchema = mergeImportedTypes(
+      transRaw,
+      new Map([
+        ['Date', extractModuleTypes(corpusDateMod)],
+        ['TypesCorpusDate', extractModuleTypes(typesUsingCorpusDate)],
+      ]),
+    )
+    const transTest = generateOracleCatalaFile(transSchema, [
+      {
+        ...baseCase,
+        id: 'trans-date-001',
+        interface: 'EvalTransDate@v1',
+        module: 'CalculTransDate',
+        inputs: { info: { mois_corpus: 'Premier' } },
+        expected: { ok: true },
+      },
+    ])
+    expect(transTest).toContain('> Usage de TypesCorpusDate')
+    expect(transTest).toContain('> Usage de Date')
+    expect(transTest).toContain('TypesCorpusDate.InfoCorpus { -- mois_corpus: Date.Mois.Premier }')
+
+    // Sans import explicite de `Date`, `Date.Mois` se résout vers `Date_fr.Mois`.
     const stdDateSrc = `> Module CalculDateStd
 
 \`\`\`catala-metadata
@@ -521,7 +585,7 @@ déclaration champ d'application EvalStdDate:
     if (!stdDateRaw) return
     const stdDateSchema = mergeImportedTypes(stdDateRaw, new Map())
     expect(formatCatalaLiteral('Janvier', stdDateSchema.inputs.get('m') ?? '', stdDateSchema)).toBe(
-      'Date.Mois.Janvier',
+      'Date_fr.Mois.Janvier',
     )
 
     // Une déclaration locale nommée `Période` garde la priorité sur le nom court de la bibliothèque standard.
@@ -550,6 +614,6 @@ déclaration champ d'application EvalLocal:
         localShadow.inputs.get('std') ?? '',
         localShadow,
       ),
-    ).toBe('Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| }')
+    ).toBe('Period_fr.Période { -- début: |2025-01-01| -- fin: |2025-12-31| }')
   })
 })
