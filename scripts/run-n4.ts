@@ -20,7 +20,7 @@
  *       - `corpus/redteam/<legiarti>.yaml`
  *     Puis contrôle le dossier avec `runN4Checks('corpus')`.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { runN4Checks } from './check-n4.ts'
 
@@ -315,7 +315,10 @@ print(json.dumps({"diff": diff_report, "mut": mut_report}, indent=2, ensure_asci
   }
   const euroThresholds = extractEuroThresholds(article.source)
   if (euroThresholds.length > 0) {
-    const joined = parsed.diff.thresholdsTested.join(' | ').replace(/\s+/g, ' ')
+    const joined = parsed.diff.thresholdsTested
+      .join(' | ')
+      .replace(/(?<=\d)[\s\u00A0\u202F]+(?=\d)/g, '')
+      .replace(/\s+/g, ' ')
     for (const threshold of euroThresholds) {
       const hasMinus1 =
         joined.includes(String(threshold - 1)) ||
@@ -378,6 +381,9 @@ accepted_counterexamples: []
 
   const check = runN4Checks('corpus')
   if (!check.ok) {
+    for (const p of [manifestPath, diffPath, mutPath]) {
+      rmSync(p, { force: true })
+    }
     for (const err of check.errors) console.error(`[N4 ECHEC] ${err}`)
     process.exit(1)
   }
