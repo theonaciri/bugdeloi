@@ -11,7 +11,23 @@ function connect() {
     max: 8,
     idle_timeout: 30,
     connect_timeout: 5,
-    connection: { application_name: 'bugdeloi-web', default_transaction_read_only: true },
+    // Bornes côté client, en secondes. max_pipeline 1 : une requête n'attend jamais derrière une autre
+    // sur la même connexion (meilleure latence moyenne mesurée sous rafale). Pas de queue_timeout : une
+    // rafale ne doit jamais faire échouer une requête indispensable (instantané, article), elle attend.
+    // query_timeout 60 (attente + exécution) libère une connexion devenue muette (annulée, puis fermée
+    // après cancel_timeout). Il ne peut couper une requête valide qu'après 50 s d'attente d'une
+    // connexion, quand la page a de toute façon déjà échoué pour le visiteur. Le statement_timeout
+    // serveur de 10 s borne, lui, les requêtes abandonnées par optional().
+    max_pipeline: 1,
+    query_timeout: 60,
+    cancel_timeout: 2,
+    connection: {
+      application_name: 'bugdeloi-web',
+      default_transaction_read_only: true,
+      // Borne côté serveur : une requête abandonnée par `optional()` (repli après 1,5 s) libère sa
+      // connexion au plus tard après 10 s, au lieu d'occuper le pool indéfiniment.
+      statement_timeout: 10_000,
+    },
   })
   return { sql, db: drizzle(sql, { schema }) }
 }
@@ -26,6 +42,38 @@ export function conn(): Conn {
 
 export const db = () => conn().db
 
+/**
+ * Pool du guichet (/desk/*) : réservations, battements et libérations. Séparé du pool des pages
+ * publiques pour que leurs délais courts (statement_timeout 10 s, query_timeout 16 s) ne fassent
+ * jamais échouer une libération qui attend un verrou de ligne. Seule l'attente d'une connexion libre
+ * est bornée, sous le délai du client.
+ */
+function connectDesk() {
+  const sql = createSql(databaseUrl(), {
+    max: 6,
+    idle_timeout: 30,
+    connect_timeout: 5,
+    // Le client (tools/bdl.sh) abandonne un appel au guichet après 15 s : le serveur renonce avant lui,
+    // pour ne jamais valider une réservation que l'agent n'a pas reçue. Attente d'une connexion ≤ 8 s,
+    // puis transaction entière ≤ 6 s (transaction_timeout, PostgreSQL 17+ : annulée côté serveur, donc
+    // jamais validée). 8 + 6 < 15. Une libération ainsi refusée est signalée et réessayable.
+    queue_timeout: 8,
+    connection: {
+      application_name: 'bugdeloi-desk',
+      default_transaction_read_only: true,
+      transaction_timeout: 6_000,
+    },
+  })
+  return { sql, db: drizzle(sql, { schema }) }
+}
+
+const gd = globalThis as typeof globalThis & { __bugdeloiDeskDb?: Conn }
+
+export const deskDb = () => {
+  gd.__bugdeloiDeskDb ??= connectDesk()
+  return gd.__bugdeloiDeskDb.db
+}
+
 /** Nom de la base (sans identifiants) pour la page d'état. */
 export function databaseName(): string {
   try {
@@ -38,6 +86,8 @@ export function databaseName(): string {
 /** Ferme le pool et la connexion LISTEN : sans cela, la boucle d'événements ne se vide jamais. */
 export async function closeDb(): Promise<void> {
   const c = g.__bugdeloiWebDb
+  const d = gd.__bugdeloiDeskDb
   g.__bugdeloiWebDb = undefined
-  await c?.sql.end({ timeout: 5 })
+  gd.__bugdeloiDeskDb = undefined
+  await Promise.all([c?.sql.end({ timeout: 5 }), d?.sql.end({ timeout: 5 })])
 }

@@ -8,6 +8,7 @@ import {
   article,
   CODE_KEYS,
   type CodeKey,
+  cachedSnapshot,
   FINDINGS_LIMIT_MAX,
   FINDINGS_NOTE,
   FINDINGS_OFFSET_MAX,
@@ -19,7 +20,6 @@ import {
   SEARCH_LIMIT_MAX,
   SEARCH_QUERY_MAX,
   searchCatalog,
-  snapshot,
   type WorkingFindingsOptions,
   workingFindings,
 } from './queries.ts'
@@ -146,7 +146,7 @@ type McpSources = {
 
 function dataSources(origin: string, reports: Record<string, string>): McpSources {
   return {
-    snapshot,
+    snapshot: () => cachedSnapshot(),
     search: searchCatalog,
     async article(id) {
       const result = await article(id)

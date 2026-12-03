@@ -340,9 +340,153 @@ beat() {
   esac
 }
 
+# Pendant une commande longue (contrôle Catala, dépôt via gh), les baux de CETTE commande sont
+# renouvelés en arrière-plan toutes les BDL_KEEPALIVE_SECONDS (300 par défaut) : un agent occupé ne
+# perd plus sa tâche faute de battement. Le renouvellement ne supprime jamais un bail local : sur HTTP
+# 410 il pose un marqueur <id>.stopped (le jeton refusé), lu avant tout envoi Git (abort_if_revoked) et
+# en fin de commande (stop_keepalive), qui signalent STOPPED. Le fichier du bail refusé est retiré plus
+# tard par beat ou release, qui reçoivent eux aussi 410 : aucune suppression concurrente, donc aucun
+# verrou. Seul un 410 arrête ; panne réseau, 429 ou autre réponse : on continue.
+# Les battements d'un lot sont espacés de BDL_BEAT_SPACING secondes (2,1 par défaut) pour rester sous
+# le quota du guichet (30 requêtes par minute et par IP).
+# BDL_KEEPALIVE=0 désactive ce renouvellement (tests, ou agent qui bat lui-même).
+keepalive_pid=
+keepalive_ids=()
+keepalive_enabled() { [[ ${BDL_KEEPALIVE:-1} != 0 ]]; }
+beat_spacing() { local s=${BDL_BEAT_SPACING:-2.1}; [[ $s =~ ^[0-9]+([.][0-9]+)?$ ]] && printf '%s' "$s" || printf 2.1; }
+
+# Jeton du bail local actuel d'une tâche (vide si absent ou illisible). Le marqueur de révocation
+# garde le jeton refusé lui-même (dossier privé .bdl/leases) : aucun outil de hachage n'est requis.
+current_lease_token() { jq -er '.lease | strings' "$lease_dir/$1.json" 2>/dev/null || true; }
+
+# Lance un battement par tâche, espacés de beat_spacing, sans attendre les réponses. Chaque statut
+# (ou 000 sans réponse) est écrit dans <dossier>/<id>, avec le jeton utilisé dans <dossier>/<id>.lease.
+# Avec mark_revoked=1 (renouvellement d'arrière-plan), un 410 pose aussitôt le marqueur <id>.stopped :
+# il est donc écrit même si l'arrêt survient pendant que la réponse est attendue.
+mark_revoked=0
+launch_beats() {
+  local out=$1 id first=1 spacing
+  shift
+  spacing=$(beat_spacing)
+  for id in "$@"; do
+    [[ -f $lease_dir/$id.json ]] || continue
+    (( first )) || sleep "$spacing"
+    first=0
+    # Quota dépassé (HTTP 429, AGENTS.md §6) : on attend la fin de la fenêtre d'une minute avant de
+    # relancer. Les tâches non renouvelées le seront au passage suivant, bien avant les 1 200 s.
+    if [[ -f $out/.throttled ]]; then
+      sleep "${BDL_THROTTLE_SECONDS:-60}"
+      rm -f -- "$out/.throttled"
+    fi
+    (
+      load_lease "$id" 2>/dev/null || exit 0
+      printf '%s' "$lease" > "$out/$id.lease"
+      status=$(desk_post beat 2>/dev/null) || status=000
+      printf '%s' "${status:-000}" > "$out/$id"
+      if [[ $status == 429 ]]; then : > "$out/.throttled"; fi
+      # Le marqueur n'est posé que si le bail local porte encore le jeton refusé (pas de réservation
+      # publiée entre-temps), puis publié par renommage atomique.
+      if [[ $mark_revoked == 1 && $status == 410 && $(current_lease_token "$id") == "$lease" ]]; then
+        printf '%s' "$lease" > "$lease_dir/$id.stopped.$BASHPID" && mv -f -- "$lease_dir/$id.stopped.$BASHPID" "$lease_dir/$id.stopped"
+      fi
+    ) &
+  done
+}
+
+# Battement préalable des tâches visées, espacé ; seul un 410 arrête la commande.
+beat_or_stop() {
+  keepalive_enabled || return 0
+  local out id revoked=()
+  out=$(mktemp -d "$lease_dir/.beats.XXXXXXXX")
+  launch_beats "$out" "$@"
+  wait || true
+  for id in "$@"; do
+    # Révoqué seulement si le bail local porte encore le jeton refusé ; rien n'est supprimé ici.
+    if [[ -f $out/$id && $(<"$out/$id") == 410 && $(current_lease_token "$id") == "$(<"$out/$id.lease")" ]]; then
+      revoked+=("$id")
+    fi
+  done
+  rm -rf -- "$out"
+  (( ${#revoked[@]} == 0 )) || die "STOPPED : le guichet a repris ${revoked[*]} (bail expiré). Arrêtez-vous."
+}
+
+start_keepalive() {
+  keepalive_enabled || return 0
+  keepalive_ids=("$@")
+  local parent=$$ period=${BDL_KEEPALIVE_SECONDS:-300} id
+  # Un marqueur resté d'une exécution interrompue ne doit pas révoquer un nouveau bail.
+  for id in "${keepalive_ids[@]}"; do rm -f -- "$lease_dir/$id.stopped"; done
+  # Au plus 600 s de pause, puis un passage espacé (100 baux ≈ 210 s, réponses bornées à 15 s) :
+  # chaque bail est renouvelé bien avant les 1 200 s du guichet.
+  [[ $period =~ ^[0-9]+$ ]] && (( period >= 1 )) || period=300
+  (( period <= 600 )) || period=600
+  (
+    # À l'arrêt, on attend les battements déjà partis : un 410 en vol pose encore son marqueur.
+    # Avec set -e, un wait interrompu par le signal quitterait avant le piège : d'où les || true.
+    trap 'kill "${nap:-}" 2>/dev/null || true; wait || true; exit 0' TERM
+    out=$(mktemp -d "$lease_dir/.keepalive.XXXXXXXX")
+    trap 'rm -rf -- "$out"' EXIT
+    mark_revoked=1
+    while true; do
+      sleep "$period" &
+      nap=$!
+      wait "$nap" || true
+      kill -0 "$parent" 2>/dev/null || exit 0
+      rm -f -- "$out"/*
+      launch_beats "$out" "${keepalive_ids[@]}"
+      wait || true
+    done
+  ) </dev/null >/dev/null 2>&1 &
+  keepalive_pid=$!
+}
+
+# Consomme les marqueurs : un marqueur ne compte que s'il désigne le bail local actuel (après une
+# libération réussie le fichier a disparu ; après une nouvelle réservation le jeton diffère).
+consume_revocations() {
+  local id stopped taken
+  revoked=()
+  for id in "${keepalive_ids[@]}"; do
+    # Prise atomique du marqueur : un marqueur publié pendant la lecture n'est pas effacé avec lui.
+    taken=$lease_dir/$id.stopped.taken.$$
+    mv -- "$lease_dir/$id.stopped" "$taken" 2>/dev/null || continue
+    stopped=$(<"$taken")
+    rm -f -- "$taken"
+    if [[ -n $stopped && $(current_lease_token "$id") == "$stopped" ]]; then revoked+=("$id"); fi
+  done
+}
+
+# Avant tout envoi Git : si le guichet a déjà repris une tâche, on n'ouvre pas de PR pour elle.
+abort_if_revoked() {
+  keepalive_enabled || return 0
+  local revoked=()
+  consume_revocations
+  (( ${#revoked[@]} == 0 )) || die "STOPPED : le guichet a repris ${revoked[*]} ; aucune PR n'est ouverte. Arrêtez-vous."
+}
+
+# Arrête l'arrière-plan ; si le guichet a repris une des tâches pendant la commande, le signale.
+stop_keepalive() {
+  local revoked=()
+  if [[ -n $keepalive_pid ]]; then
+    kill "$keepalive_pid" 2>/dev/null || true
+    wait "$keepalive_pid" 2>/dev/null || true
+    keepalive_pid=
+  fi
+  consume_revocations
+  keepalive_ids=()
+  (( ${#revoked[@]} == 0 )) || die "STOPPED : le guichet a repris ${revoked[*]} pendant la commande. Arrêtez-vous."
+}
+
 release() {
-  local status
+  local status attempt=0
   status=$(desk_post release "&reason=$1")
+  # Quota du guichet (HTTP 429, AGENTS.md §6) : une libération n'est jamais perdue pour autant. On
+  # attend la fin de la fenêtre d'une minute (BDL_THROTTLE_SECONDS) puis on réessaie, trois fois au plus.
+  # Utile surtout pour submit-batch, qui enchaîne jusqu'à 100 libérations après l'ouverture de la PR.
+  while [[ $status == 429 ]] && (( ++attempt <= 3 )); do
+    printf 'Quota du guichet atteint : nouvel essai dans %s s.\n' "${BDL_THROTTLE_SECONDS:-60}" >&2
+    sleep "${BDL_THROTTLE_SECONDS:-60}"
+    status=$(desk_post release "&reason=$1")
+  done
   case $status in
     204) rm -f -- "$lease_file" ;;
     410) rm -f -- "$lease_file"; die STOPPED ;;
@@ -671,6 +815,7 @@ submit() {
   git switch -c "$branch"
   git --literal-pathspecs add -- "${allowed_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${allowed_paths[@]}"
+  abort_if_revoked
   git push --set-upstream origin "$branch"
   open_pr "$base" "$branch" "$title" "$message$(pr_notes_section "${allowed_paths[@]}")" ||
     die "Création de la PR échouée. La branche $branch est sur origin et le bail est conservé."
@@ -730,6 +875,7 @@ submit_batch() {
   git switch -c "$branch"
   git --literal-pathspecs add -- "${batch_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${batch_paths[@]}"
+  abort_if_revoked
   git push --set-upstream origin "$branch"
   open_pr "$base" "$branch" "$title" \
     "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
@@ -755,7 +901,13 @@ main() {
       next_tasks "${1:-1}" ;;
     submit-batch)
       at_repo_root
-      submit_batch "$@" ;;
+      local id
+      (( $# >= 2 && $# <= 100 )) || die "Usage : submit-batch <task_id> <task_id>... (2 à 100 tâches)."
+      for id in "$@"; do valid_task_id "$id" || die "Identifiant de tâche invalide : $id."; done
+      beat_or_stop "$@"
+      start_keepalive "$@"
+      submit_batch "$@"
+      stop_keepalive ;;
     beat)
       [[ $# == 1 ]] || die "Usage : beat <task_id> | --all."
       if [[ $1 == --all ]]; then
@@ -783,7 +935,10 @@ main() {
         valid_task_id "$1" || die "Identifiant de tâche invalide."
         load_lease "$1"
         load_paths
+        beat_or_stop "$1"
+        start_keepalive "$1"
         check_task
+        stop_keepalive
       fi ;;
     submit|release)
       if [[ $command == release ]]; then
@@ -796,7 +951,12 @@ main() {
       load_lease "$1"
       case $command in
         release) release "$2" ;;
-        submit) load_paths; submit "$1" ;;
+        submit)
+          load_paths
+          beat_or_stop "$1"
+          start_keepalive "$1"
+          submit "$1"
+          stop_keepalive ;;
       esac ;;
     *) die "Commande inconnue. Voir --help." ;;
   esac

@@ -744,8 +744,38 @@ async function publicActivity(): Promise<Snapshot['activitySeries']> {
   })
 }
 
-/** Instantané complet de l'accueil (servi aussi par /api/snapshot.json et /api/stream). */
+/**
+ * Instantané mis en commun pour les pages et l'API : au plus un calcul toutes les SNAPSHOT_TTL_MS, et
+ * un seul calcul partagé par les requêtes simultanées. Aligné sur `s-maxage=5` des pages publiques :
+ * une rafale de visites ne relance plus ~0,8 s de requêtes par visite. Le flux en direct (SSE) et les
+ * tests appellent `snapshot()`, toujours frais ; chaque calcul frais rafraîchit aussi ce cache.
+ */
+const SNAPSHOT_TTL_MS = 5_000
+let snapshotCache: { at: number; seq: number; value: Snapshot } | null = null
+let snapshotSeq = 0
+let snapshotInFlight: Promise<Snapshot> | null = null
+
+export function cachedSnapshot(now = Date.now()): Promise<Snapshot> {
+  if (snapshotCache && now - snapshotCache.at < SNAPSHOT_TTL_MS) return Promise.resolve(snapshotCache.value)
+  snapshotInFlight ??= snapshot().finally(() => {
+    snapshotInFlight = null
+  })
+  return snapshotInFlight
+}
+
+/** Instantané complet de l'accueil, toujours recalculé (flux en direct, tests). */
 export async function snapshot(): Promise<Snapshot> {
+  // Numéro d'ordre strict (pas l'heure, qui peut être égale) : un calcul démarré plus tôt mais fini
+  // plus tard ne remplace jamais une observation plus récente.
+  const seq = ++snapshotSeq
+  const value = await computeSnapshot()
+  if (!snapshotCache || seq > snapshotCache.seq) {
+    snapshotCache = { at: Date.now(), seq, value }
+  }
+  return value
+}
+
+async function computeSnapshot(): Promise<Snapshot> {
   const [
     codes,
     replications,

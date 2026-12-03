@@ -51,11 +51,13 @@ export default defineConfig({
         mode: 'hash',
         directives: {
           'default-src': ['none'],
-          'script-src': ['self'],
+          // Cloudflare Web Analytics, seul script tiers autorisé (AGENTS.md §9.4) : la balise est
+          // injectée par Cloudflare à l'edge et envoie ses mesures à cloudflareinsights.com.
+          'script-src': ['self', 'https://static.cloudflareinsights.com'],
           'style-src': ['self', 'unsafe-hashes', announcerStyleHash(), uiSdkHiddenInputStyleHash()],
           'img-src': ['self', 'data:'],
           'font-src': ['self'],
-          'connect-src': ['self'],
+          'connect-src': ['self', 'https://cloudflareinsights.com'],
           'manifest-src': ['self'],
           'base-uri': ['none'],
           'form-action': ['self'],

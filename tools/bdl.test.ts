@@ -39,7 +39,14 @@ while (( $# )); do
 done
 if [[ $method == POST ]]; then
   printf '%s\\n' "$origin" "$url" >> "$BDL_TEST_REQUESTS"
-  printf '%s' "$BDL_TEST_POST_STATUS"
+  # Délai de réponse facultatif (battement encore en vol quand la commande se termine).
+  [[ -z \${BDL_TEST_POST_DELAY:-} ]] || sleep "$BDL_TEST_POST_DELAY"
+  # Un fichier de statut, s'il existe, remplace la valeur fixe (réponse qui change en cours de commande).
+  status=$BDL_TEST_POST_STATUS
+  if [[ -n \${BDL_TEST_STATUS_FILE:-} && -f $BDL_TEST_STATUS_FILE ]]; then status=$(<"$BDL_TEST_STATUS_FILE"); fi
+  # Journal facultatif des statuts réellement renvoyés, avec le jeton du bail visé.
+  [[ -z \${BDL_TEST_STATUS_LOG:-} ]] || printf '%s %s\\n' "$status" "\${url##*lease=}" >> "$BDL_TEST_STATUS_LOG"
+  printf '%s' "$status"
 else
   printf '%s\\n' "$role" >> "$BDL_TEST_REQUESTS"
   if [[ $role == translate && $BDL_TEST_FALLBACK == yes ]]; then
@@ -81,6 +88,8 @@ function run(args: string[], overrides: Record<string, string | undefined> = {})
       BDL_TEST_REQUESTS: join(repo, 'requests'),
       BDL_TEST_FALLBACK: 'no',
       BDL_TEST_POST_STATUS: '204',
+      // Renouvellement automatique coupé par défaut : les tests vérifient la liste exacte des requêtes.
+      BDL_KEEPALIVE: '0',
       ...overrides,
     },
   })
@@ -213,6 +222,108 @@ describe('tools/bdl.sh', () => {
     )
   })
 
+  test('renews the lease before a long check and stops when the desk took the task back', async () => {
+    for (const name of ['bun', 'podman']) {
+      await writeFile(
+        join(repo, 'bin', name),
+        `#!/bin/bash\nprintf "%s\\n" "${name}" "$@" >> "$BDL_TEST_REQUESTS"\n`,
+        { mode: 0o755 },
+      )
+    }
+    expect(run(['next']).code).toBe(0)
+    const renewed = run(['check', task], { BDL_KEEPALIVE: '1', BDL_TEST_POST_STATUS: '200' })
+    expect(renewed.code).toBe(0)
+    expect(await requests()).toContain(`url = "${origin}/desk/beat?lease=${lease}"\nbun\n`)
+
+    // Guichet momentanément indisponible : le contrôle continue, le bail reste en place.
+    expect(run(['check', task], { BDL_KEEPALIVE: '1', BDL_TEST_POST_STATUS: '503' }).code).toBe(0)
+
+    const stopped = run(['check', task], { BDL_KEEPALIVE: '1', BDL_TEST_POST_STATUS: '410' })
+    expect(stopped.code).toBe(1)
+    expect(stopped.stderr).toContain('STOPPED')
+    // Le bail refusé reste en place jusqu'au prochain beat, qui reçoit 410 et le retire.
+    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(true)
+    expect(run(['beat', task], { BDL_TEST_POST_STATUS: '410' }).code).toBe(1)
+    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(false)
+  })
+
+  test('reports a lease revoked by the desk while a long check runs', async () => {
+    const statusFile = join(repo, 'post-status')
+    await writeFile(join(repo, 'bin', 'bun'), '#!/bin/bash\nexit 0\n', { mode: 0o755 })
+    // Pendant le contrôle, le guichet se met à répondre 410 ; le renouvellement (1 s) le voit.
+    await writeFile(join(repo, 'bin', 'podman'), `#!/bin/bash\nprintf 410 > "${statusFile}"\nsleep 3\n`, {
+      mode: 0o755,
+    })
+    expect(run(['next']).code).toBe(0)
+    const result = run(['check', task], {
+      BDL_KEEPALIVE: '1',
+      BDL_KEEPALIVE_SECONDS: '1',
+      BDL_TEST_POST_STATUS: '200',
+      BDL_TEST_STATUS_FILE: statusFile,
+    })
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain('pendant la commande')
+    // Le bail refusé reste en place jusqu'au prochain beat, qui reçoit 410 et le retire.
+    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(true)
+    expect(run(['beat', task], { BDL_TEST_POST_STATUS: '410' }).code).toBe(1)
+    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(false)
+  })
+
+  test('waits for a heartbeat still in flight before deciding the command succeeded', async () => {
+    const statusFile = join(repo, 'post-status')
+    await writeFile(join(repo, 'bin', 'bun'), '#!/bin/bash\nexit 0\n', { mode: 0o755 })
+    expect(run(['next']).code).toBe(0)
+    // Battement parti vers 1 s, réponse 410 seulement 1,5 s plus tard : le contrôle (1,3 s) est fini.
+    await writeFile(join(repo, 'bin', 'podman'), `#!/bin/bash\nprintf 410 > "${statusFile}"\nsleep 1.3\n`, {
+      mode: 0o755,
+    })
+    const result = run(['check', task], {
+      BDL_KEEPALIVE: '1',
+      BDL_KEEPALIVE_SECONDS: '1',
+      BDL_TEST_POST_STATUS: '200',
+      BDL_TEST_POST_DELAY: '1.5',
+      BDL_TEST_STATUS_FILE: statusFile,
+    })
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain('pendant la commande')
+  })
+
+  test('does not revoke a lease reserved again while the old one was refused', async () => {
+    const statusFile = join(repo, 'post-status')
+    const statusLog = join(repo, 'status-log')
+    const leaseFile = join(repo, '.bdl', 'leases', `${task}.json`)
+    const newLease = '11111111-2222-4333-8444-555555555555'
+    await writeFile(join(repo, 'bin', 'bun'), '#!/bin/bash\nexit 0\n', { mode: 0o755 })
+    expect(run(['next']).code).toBe(0)
+    // Le guichet refuse l'ancien bail ; dès que ce 410 est réellement renvoyé (journal), une nouvelle
+    // réservation remplace le bail et le guichet redevient disponible. Aucune attente à l'aveugle.
+    await writeFile(
+      join(repo, 'bin', 'podman'),
+      [
+        '#!/bin/bash',
+        `printf 410 > "${statusFile}"`,
+        `for _ in $(seq 100); do grep -q '^410 ${lease}' "${statusLog}" 2>/dev/null && break; sleep 0.05; done`,
+        `rm -f "${statusFile}"`,
+        `jq '.lease = "${newLease}"' "${leaseFile}" > "${leaseFile}.new" && mv "${leaseFile}.new" "${leaseFile}"`,
+        'sleep 1.5',
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    )
+    const result = run(['check', task], {
+      BDL_KEEPALIVE: '1',
+      BDL_KEEPALIVE_SECONDS: '1',
+      BDL_TEST_POST_STATUS: '200',
+      BDL_TEST_STATUS_FILE: statusFile,
+      BDL_TEST_STATUS_LOG: statusLog,
+    })
+    // L'ancien bail a bien reçu un 410 pendant la commande : c'est la course visée.
+    expect(await Bun.file(statusLog).text()).toContain(`410 ${lease}`)
+    expect(result.code).toBe(0)
+    expect(result.stderr).not.toContain('pendant la commande')
+    expect(await Bun.file(leaseFile).text()).toContain(newLease)
+  })
+
   test('checks corpus files without a lease, for fixes after submission', async () => {
     for (const name of ['bun', 'podman']) {
       await writeFile(
@@ -257,6 +368,31 @@ describe('tools/bdl.sh', () => {
     const result = run(['next', '3'], { BDL_ROLE: 'translate', BDL_TEST_FALLBACK: 'yes' })
     expect(result).toEqual({ code: 0, stderr: '', stdout: 'Aucune tâche disponible.\n' })
     expect(await requests()).toBe('translate\n')
+  })
+
+  test('retries a release refused by the desk quota (HTTP 429)', async () => {
+    const statusFile = join(repo, 'post-status')
+    const statusLog = join(repo, 'status-log')
+    expect(run(['next']).code).toBe(0)
+    await writeFile(statusFile, '429')
+    // Le quota se lève seulement après la première réponse 429 réellement renvoyée (journal).
+    // Sans 429 observé dans le délai, l'auxiliaire échoue sans lever le quota (le test échoue alors).
+    const helper = Bun.spawn([
+      'bash',
+      '-c',
+      `for _ in $(seq 200); do if grep -q '^429 ' "${statusLog}" 2>/dev/null; then rm -f "${statusFile}"; exit 0; fi; sleep 0.05; done; exit 1`,
+    ])
+    const result = run(['release', task, 'submitted'], {
+      BDL_TEST_POST_STATUS: '204',
+      BDL_TEST_STATUS_FILE: statusFile,
+      BDL_TEST_STATUS_LOG: statusLog,
+      BDL_THROTTLE_SECONDS: '1',
+    })
+    expect(await helper.exited).toBe(0)
+    expect(result.code).toBe(0)
+    expect(result.stderr).toContain('Quota du guichet')
+    expect(await Bun.file(statusLog).text()).toMatch(/^429 [\s\S]*\n204 /)
+    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(false)
   })
 
   test('renews every local lease with beat --all', async () => {

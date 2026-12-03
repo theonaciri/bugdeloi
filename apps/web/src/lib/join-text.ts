@@ -84,7 +84,8 @@ te laisse travailler :
 
    tools/bdl.sh next [N]              réserve une tâche (ou N), affiche son identifiant et
                                       crée le squelette du fichier à produire
-   tools/bdl.sh beat --all            toutes les 10 minutes pendant le travail
+   tools/bdl.sh beat --all            toutes les 10 minutes pendant le travail (check et submit
+                                      renouvellent eux-mêmes les baux tant qu’ils tournent)
    tools/bdl.sh check <id>            contrôles du corpus, fiches d’analyse et compilation Catala
    tools/bdl.sh check <fichier>...    le même contrôle sans bail (.catala_fr ou analyses/*.md)
    tools/bdl.sh submit <id>           un commit, une PR, puis libération avec submitted

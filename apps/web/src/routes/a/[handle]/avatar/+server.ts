@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { handleInitials, handleTone } from '#lib/authors.ts'
+import { purgeAvatarCache } from '#lib/server/avatar-cache.ts'
 import { isKnownContributor } from '#lib/server/queries.ts'
 import type { RequestHandler } from './$types'
 
@@ -22,6 +23,9 @@ const FETCH_TIMEOUT_MS = 2200
 const MAX_BYTES = 256_000
 const MAX_INFLIGHT = 4
 const RASTER = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
+/** Purge du cache disque (issue #112) au plus une fois par heure et par processus. */
+const PURGE_EVERY_MS = 60 * 60 * 1000
+let lastPurge = 0
 
 const TONE_HEX: Record<string, string> = {
   emerald: '#0d7a56',
@@ -62,6 +66,13 @@ function imageResponse(body: Uint8Array<ArrayBuffer>, type: string) {
       'x-content-type-options': 'nosniff',
     },
   })
+}
+
+function maybePurge() {
+  const now = Date.now()
+  if (now - lastPurge < PURGE_EVERY_MS) return
+  lastPurge = now
+  void purgeAvatarCache(CACHE_DIR, now, TTL_MS)
 }
 
 /** Lit le corps en flux : abandon dès que la taille ou le délai sont dépassés. */
@@ -121,6 +132,7 @@ async function download(handle: string, cachePath: string) {
         await mkdir(CACHE_DIR, { recursive: true })
         await writeFile(tmp, body)
         await rename(tmp, cachePath)
+        maybePurge()
       } catch {
         // Cache facultatif : en cas d'échec, on retire le fichier temporaire et on sert quand même l'image.
         await unlink(tmp).catch(() => {})
