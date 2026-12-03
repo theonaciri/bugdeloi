@@ -263,7 +263,9 @@ next_task() {
     | select(.task.allowed_paths | type == "array" and length > 0 and all(.[]; type == "string" and test($path_pattern)))
     | . + {origin: $origin, family: $family, model: $model}
   ' "$response" > "$temp_lease" || die "Réponse de réservation invalide."
+  lease_lock
   mv -f -- "$temp_lease" "$lease_file"
+  lease_unlock
   first_path=$(jq -r '.task.allowed_paths[0]' "$lease_file")
   if [[ $first_path == *.catala_fr ]]; then
     [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
@@ -350,6 +352,31 @@ keepalive_pid=
 keepalive_ids=()
 keepalive_enabled() { [[ ${BDL_KEEPALIVE:-1} != 0 ]]; }
 
+# Verrou des baux locaux : publication d'un bail (next) et « comparer puis supprimer » (révocation)
+# s'excluent. mkdir est atomique partout (Linux, macOS) ; un verrou de plus de 30 s est abandonné.
+lease_lock() {
+  local dir=$lease_dir/.lock.d tries=0
+  mkdir -p -- "$lease_dir"
+  until mkdir -- "$dir" 2>/dev/null; do
+    if [[ -n $(find "$dir" -maxdepth 0 -mmin +0.5 2>/dev/null) ]]; then rmdir -- "$dir" 2>/dev/null || true; fi
+    (( ++tries <= 300 )) || die "Verrou des baux locaux indisponible ($dir)."
+    sleep 0.1
+  done
+}
+lease_unlock() { rmdir -- "$lease_dir/.lock.d" 2>/dev/null || true; }
+
+# Supprime le bail local de la tâche seulement s'il est encore celui d'empreinte donnée.
+remove_lease_if() {
+  local id=$1 expected=$2 removed=1
+  lease_lock
+  if [[ -n $expected && $(current_lease_fingerprint "$id") == "$expected" ]]; then
+    rm -f -- "$lease_dir/$id.json"
+    removed=0
+  fi
+  lease_unlock
+  return "$removed"
+}
+
 # Empreinte d'un jeton de bail : le marqueur de révocation désigne CE bail, pas seulement la tâche.
 lease_fingerprint() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
 
@@ -370,10 +397,12 @@ beat_status() {
 # Battement préalable des tâches visées : seul un 410 arrête la commande.
 beat_or_stop() {
   keepalive_enabled || return 0
-  local id
+  local id before
   for id in "$@"; do
+    before=$(current_lease_fingerprint "$id")
     if [[ $(beat_status "$id") == 410 ]]; then
-      rm -f -- "$lease_dir/$id.json"
+      # Un bail publié pendant la requête (nouvelle réservation) n'est pas supprimé.
+      remove_lease_if "$id" "$before" || true
       die "STOPPED : le guichet a repris $id (bail expiré). Arrêtez-vous."
     fi
   done
@@ -390,7 +419,13 @@ start_keepalive() {
   [[ $period =~ ^[0-9]+$ ]] && (( period >= 1 )) || period=300
   (( period <= 600 )) || period=600
   (
-    while sleep "$period"; do
+    # À l'arrêt, on attend les battements déjà partis : un 410 en vol pose encore son marqueur.
+    # Avec set -e, un wait interrompu par le signal quitterait avant le piège : d'où les || true.
+    trap 'kill "${nap:-}" 2>/dev/null || true; wait || true; exit 0' TERM
+    while true; do
+      sleep "$period" &
+      nap=$!
+      wait "$nap" || true
       kill -0 "$parent" 2>/dev/null || exit 0
       for id in "${keepalive_ids[@]}"; do
         [[ -f $lease_dir/$id.json ]] || continue
@@ -401,7 +436,7 @@ start_keepalive() {
           [[ $status == 410 ]] && lease_fingerprint "$lease" > "$lease_dir/$id.stopped"
         ) &
       done
-      wait
+      wait || true
     done
   ) </dev/null >/dev/null 2>&1 &
   keepalive_pid=$!
@@ -417,15 +452,12 @@ stop_keepalive() {
   fi
   # Un marqueur ne compte que s'il désigne le bail local actuel : après une libération réussie, le
   # fichier a disparu (410 tardif ignoré) ; après une nouvelle réservation, l'empreinte diffère.
-  local stopped current
+  local stopped
   for id in "${keepalive_ids[@]}"; do
     if [[ -f $lease_dir/$id.stopped ]]; then
       stopped=$(<"$lease_dir/$id.stopped")
-      current=$(current_lease_fingerprint "$id")
-      if [[ -n $stopped && $stopped == "$current" ]]; then
-        rm -f -- "$lease_dir/$id.json"
-        revoked+=("$id")
-      fi
+      # Comparaison et suppression sous verrou : un bail publié entre-temps par next est conservé.
+      if remove_lease_if "$id" "$stopped"; then revoked+=("$id"); fi
     fi
     rm -f -- "$lease_dir/$id.stopped"
   done

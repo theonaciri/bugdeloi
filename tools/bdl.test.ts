@@ -39,6 +39,8 @@ while (( $# )); do
 done
 if [[ $method == POST ]]; then
   printf '%s\\n' "$origin" "$url" >> "$BDL_TEST_REQUESTS"
+  # Délai de réponse facultatif (battement encore en vol quand la commande se termine).
+  [[ -z \${BDL_TEST_POST_DELAY:-} ]] || sleep "$BDL_TEST_POST_DELAY"
   # Un fichier de statut, s'il existe, remplace la valeur fixe (réponse qui change en cours de commande).
   if [[ -n \${BDL_TEST_STATUS_FILE:-} && -f $BDL_TEST_STATUS_FILE ]]; then cat "$BDL_TEST_STATUS_FILE"; exit 0; fi
   printf '%s' "$BDL_TEST_POST_STATUS"
@@ -256,6 +258,25 @@ describe('tools/bdl.sh', () => {
     expect(result.code).toBe(1)
     expect(result.stderr).toContain('pendant la commande')
     expect(run(['check', task]).stderr).toContain('Aucun bail local')
+  })
+
+  test('waits for a heartbeat still in flight before deciding the command succeeded', async () => {
+    const statusFile = join(repo, 'post-status')
+    await writeFile(join(repo, 'bin', 'bun'), '#!/bin/bash\nexit 0\n', { mode: 0o755 })
+    expect(run(['next']).code).toBe(0)
+    // Battement parti vers 1 s, réponse 410 seulement 1,5 s plus tard : le contrôle (1,3 s) est fini.
+    await writeFile(join(repo, 'bin', 'podman'), `#!/bin/bash\nprintf 410 > "${statusFile}"\nsleep 1.3\n`, {
+      mode: 0o755,
+    })
+    const result = run(['check', task], {
+      BDL_KEEPALIVE: '1',
+      BDL_KEEPALIVE_SECONDS: '1',
+      BDL_TEST_POST_STATUS: '200',
+      BDL_TEST_POST_DELAY: '1.5',
+      BDL_TEST_STATUS_FILE: statusFile,
+    })
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain('pendant la commande')
   })
 
   test('does not revoke a lease reserved again while the old one was refused', async () => {
