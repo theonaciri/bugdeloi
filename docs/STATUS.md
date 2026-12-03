@@ -36,6 +36,15 @@
 
 ## Journal des décisions
 
+- 2026-12-03 — **Accueil animé et interactif (branche `feat/redesign-grand-public`).** Quatre moments,
+  tous pilotés par des données réelles ou annoncés comme illustration : en-tête « le fil de la loi »
+  (lecture automatique Texte → Code → Test avec pause, arrêt hors écran), mur de 13 946 cases en
+  canvas (une case = un article, couleur = niveau, légende filtrante), récit au défilement
+  `ArticleVoyage` (une fiche qui gagne un calque par niveau, étapes non atteintes en pointillé, légende
+  qui dit où en est vraiment l'article), terminal `AgentReplay` (« exemple de déroulé, accéléré ») jusqu'au
+  remerciement. Les niveaux de preuve codés en dur sur les cartes du Fil (N4, Réf., N2) sont retirés :
+  seule une jauge lue en base s'affiche. `prefers-reduced-motion` respecté partout ; aucun attribut
+  `style` dans le HTML (variables CSS posées par le CSSOM, compatible CSP).
 - 2026-12-02 — **Refonte grand public « Place Publique » (branche `feat/redesign-grand-public`).**
   Nouvelle identité lumineuse, colorée et accessible inspirée de `faqt.fr`, sans toucher au guichet
   `/desk/*`, à `/join.txt`, au serveur MCP ni aux moteurs de vérification : polices auto-hébergées

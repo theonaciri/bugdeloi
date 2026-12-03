@@ -1,20 +1,32 @@
 <script lang="ts">
-import { ArrowDown, ArrowRight, ExternalLink, Plus, Terminal } from '@lucide/svelte'
+import {
+  ArrowDown,
+  ArrowRight,
+  BadgeCheck,
+  ExternalLink,
+  Laptop,
+  Plus,
+  Terminal,
+  Wallet,
+} from '@lucide/svelte'
 import { C03_BREAKDOWNS } from '#lib/c03-breakdowns.ts'
 import {
+  AgentReplay,
+  ArticleVoyage,
   CommandBlock,
   Disclosure,
   DuotonePhoto,
   FactCard,
   HeroTriptych,
-  JourneyLine,
+  LawMosaic,
   LevelProgressBar,
   ShareButton,
 } from '#lib/components/editorial/index.ts'
 import { CopyButton } from '#lib/components/ui/index.ts'
 import AllowanceGap from '#lib/components/viz/AllowanceGap.svelte'
 import { formatInt } from '#lib/format.ts'
-import { addCounts, emptyLevelCounts, LEVEL_INFO, type Level, levelName } from '#lib/levels.ts'
+import { addCounts, emptyLevelCounts } from '#lib/levels.ts'
+import { countUp } from '#lib/motion.ts'
 import { codePhoto } from '#lib/photos.ts'
 import type { PageProps } from './$types'
 
@@ -30,9 +42,6 @@ const levels = $derived.by(() => {
   return counts
 })
 const totalArticles = $derived((snap?.codes ?? []).reduce((sum, c) => sum + c.inForce, 0))
-const n0Count = $derived(levels.N0)
-const advancedCount = $derived(Math.max(0, totalArticles - n0Count))
-const advancedPct = $derived(totalArticles > 0 ? Math.max(2, (advancedCount / totalArticles) * 100) : 0)
 
 const reproducedCount = $derived(snap?.pipeline.reproducedCount ?? 0)
 const qualifiedCount = $derived((snap?.pipeline.qualifiedCount ?? 0) + (snap?.pipeline.publishedCount ?? 0))
@@ -41,7 +50,6 @@ const joinUrl = $derived(`${data.origin}/join.txt`)
 const mcpCommand = $derived(`claude mcp add --transport http bugdeloi ${data.origin}/api/mcp`)
 
 let feedFilter = $state<'all' | 'impots' | 'social'>('all')
-let selectedStage = $state<Level | null>(null)
 
 const CODE_TAGLINES: Record<string, string> = {
   CGI: 'Impôt sur le revenu, TVA, décote et crédits d’impôt.',
@@ -67,11 +75,6 @@ const c03Deltas = $derived(
     }
   }),
 )
-
-const totalWallCells = 120
-const filledWallCells = $derived(
-  totalArticles > 0 ? Math.max(1, Math.round((advancedCount / totalArticles) * totalWallCells)) : 1,
-)
 </script>
 
 <svelte:head>
@@ -90,7 +93,7 @@ const filledWallCells = $derived(
 <!-- 1. EN-TÊTE : démonstration vivante Texte → Code → Test, zéro brochure -->
 <section class="band-wash py-12 sm:py-16 lg:py-20" aria-labelledby="hero-title">
   <div class="container-wide grid gap-10 lg:grid-cols-[5fr_7fr] lg:items-center">
-    <div class="min-w-0 space-y-6 order-2 lg:order-1">
+    <div class="min-w-0 space-y-6">
       <h1 id="hero-title" class="text-display-xl text-ink">
         La loi, traduite en code que chacun peut rejouer.
       </h1>
@@ -113,9 +116,15 @@ const filledWallCells = $derived(
           <ArrowDown class="size-4" aria-hidden="true" />
         </a>
       </div>
+
+      <ul class="hero-promises" aria-label="Ce que coûte une contribution">
+        <li><Wallet class="size-4" aria-hidden="true" /> Gratuit, avec l’abonnement IA que vous avez déjà</li>
+        <li><Laptop class="size-4" aria-hidden="true" /> Tout tourne sur votre machine, aucune clé partagée</li>
+        <li><BadgeCheck class="size-4" aria-hidden="true" /> Votre pseudo cité sur chaque article clarifié</li>
+      </ul>
     </div>
 
-    <div class="min-w-0 order-1 lg:order-2">
+    <div class="min-w-0">
       {#if sp}
         <HeroTriptych
           articleNum={sp.num}
@@ -124,7 +133,7 @@ const filledWallCells = $derived(
           highlightToken={sp.highlightToken}
           constantLine={sp.constantLine}
           testAssertion={sp.testAssertion}
-          level={sp.level ?? 'N2'}
+          level={sp.level}
           authorHandle={sp.authorHandle}
           authorFamily={sp.authorFamily}
         />
@@ -133,33 +142,14 @@ const filledWallCells = $derived(
   </div>
 </section>
 
-<!-- 2. BANDE MUR DES CASES : un seul chiffre cohérent (N0 Brut), moteur de l'urgence positive -->
-{#if snap}
-  <section class="border-y border-line bg-surface py-6" aria-label="Avancement des 13 946 articles">
-    <div class="container-wide space-y-3">
-      <div class="flex flex-wrap items-baseline justify-between gap-4">
-        <p class="text-body text-ink">
-          <strong class="font-display text-title font-extrabold tabular">{formatInt(n0Count)} articles</strong>
-          sont encore au niveau N0 Brut sur {formatInt(totalArticles)} en vigueur.
-        </p>
-        <a
-          href="/join"
-          class="inline-flex items-center gap-1.5 text-small font-bold text-brand-strong no-underline hover:underline"
-        >
-          <span>Prenez le vôtre</span>
-          <ArrowRight class="size-4" aria-hidden="true" />
-        </a>
-      </div>
-
-      <div
-        class="wall-strip"
-        role="img"
-        aria-label={`${formatInt(advancedCount)} articles engagés (${advancedPct.toFixed(1)} %) et ${formatInt(n0Count)} encore au niveau N0 Brut`}
-      >
-        {#each Array(totalWallCells) as _, i (i)}
-          <span class="wall-cell" data-taken={i < filledWallCells ? 'true' : undefined}></span>
-        {/each}
-      </div>
+<!-- 2. LE MUR DES CASES : un article = une case, colorée par niveau (comptes réels) -->
+{#if snap && totalArticles > 0}
+  <section class="border-y border-line bg-surface py-12 sm:py-16" aria-labelledby="mur-title">
+    <div class="container-wide space-y-6">
+      <h2 id="mur-title" class="text-display text-ink max-w-[24ch]">
+        Le droit fiscal et social, case par case.
+      </h2>
+      <LawMosaic codes={snap.codes} />
     </div>
   </section>
 {/if}
@@ -259,9 +249,8 @@ const filledWallCells = $derived(
           codeLabel="Impôt sur le revenu · CGI"
           verdict="Effet de seuil · candidat"
           verdictTone="watch"
-          level="N4"
           authorInstitution="openfisca"
-          shareTitle="BugDeLoi · +1 € de revenu, +61 € d’impôt (candidat C0.6)"
+          shareTitle={`BugDeLoi · +${c06.stepEuros} € de revenu, +${formatInt(c06.cliff.impotApresEuros)} € d’impôt (candidat C0.6)`}
           shareText={`Sur le barème ${c06.millesime} (CGI art. 1657 1 bis), +1 € de revenu imposable déclenche +${c06.cliff.impotApresEuros} € d’impôt d’un coup — effet de seuil candidat reproduit sur BugDeLoi.`}
           sharePath="/experiences/ir"
           contextLinks={[
@@ -328,10 +317,8 @@ const filledWallCells = $derived(
           codeLabel="Allocations familiales · CSS"
           verdict={`${c03Deltas.length} écarts · à qualifier`}
           verdictTone="watch"
-          level="REF"
-          isRef={true}
           authorInstitution="inria"
-          shareTitle="BugDeLoi · 2 écarts à qualifier sur les allocations familiales outre-mer"
+          shareTitle={`BugDeLoi · ${c03Deltas.length} écarts à qualifier sur les allocations familiales outre-mer`}
           shareText={`Réplication aveugle C0.3 : ${c03.scores.completed.passed}/${c03.scores.completed.total} cas Inria alignés et ${c03Deltas.length} lectures opposées en Guyane et à Mayotte, en attente de juriste.`}
           sharePath="/experiences/allocations"
           contextLinks={[
@@ -380,9 +367,9 @@ const filledWallCells = $derived(
           claim={`Article ${sp.num} du CGI (« ${sp.lawText} ») : empreinte identique à LEGI, compilé en Catala et accompagné de son test rejouable.`}
           code="CGI"
           codeLabel="TVA · CGI"
-          verdict={sp.level ? `Niveau ${sp.level}` : 'Compilé · N2'}
+          verdict={sp.level ? `Niveau ${sp.level}` : 'Niveau non enregistré'}
           verdictTone="ok"
-          level={sp.level ?? 'N2'}
+          level={sp.level}
           authorHandle={sp.authorHandle}
           authorFamily={sp.authorFamily}
           authorInstitution={sp.authorHandle ? null : 'catala'}
@@ -429,7 +416,6 @@ const filledWallCells = $derived(
           codeLabel="Trois grands codes"
           verdict={`${formatInt(reproducedCount)} reproduits · ${formatInt(qualifiedCount)} qualifié`}
           verdictTone="live"
-          level="N2"
           authorInstitution="sweep"
           shareTitle="BugDeLoi · Balayage des renvois entre articles de loi"
           shareText={`${formatInt(reproducedCount)} renvois reproduits par deux chaînes indépendantes sur BugDeLoi, en attente de qualification humaine.`}
@@ -446,30 +432,19 @@ const filledWallCells = $derived(
   </div>
 </section>
 
-<!-- 4. LE PARCOURS D'UNE VÉRIFICATION : une seule ligne de métro unifiée -->
-<section class="border-b border-line bg-bg py-16 sm:py-20" aria-labelledby="parcours-title">
-  <div class="container-wide space-y-8">
-    <div class="max-w-[54ch] space-y-2">
-      <h2 id="parcours-title" class="text-display text-ink">
-        Comment un article monte en preuve
-      </h2>
+<!-- 4. LE PARCOURS D'UNE VÉRIFICATION : récit au défilement, une fiche qui gagne un calque par niveau -->
+<section id="parcours" class="border-b border-line bg-bg py-16 sm:py-24" aria-labelledby="parcours-title">
+  <div class="container-wide space-y-10">
+    <div class="max-w-[50ch] space-y-3">
+      <h2 id="parcours-title" class="text-display text-ink">Suivez un article, du texte officiel à la signature.</h2>
       <p class="text-body text-muted">
-        Six stations cumulatives, contrôlées par des programmes puis relues par un juriste. Cliquez sur une station
-        pour lire sa condition.
+        Six étapes, toujours dans le même ordre. Chacune est contrôlée par un programme ou par un humain, jamais par
+        l’IA qui a fait le travail.
       </p>
     </div>
 
-    <JourneyLine
-      counts={levels}
-      interactive={true}
-      bind:selected={selectedStage}
-      showIllustrations={true}
-    />
-
-    {#if selectedStage}
-      <p class="rounded-[var(--radius)] border border-line bg-surface px-5 py-4 text-body text-ink" aria-live="polite">
-        <strong class="font-display">{levelName(selectedStage)}</strong> : {LEVEL_INFO[selectedStage].meaning}
-      </p>
+    {#if sp}
+      <ArticleVoyage counts={levels} specimen={sp} />
     {/if}
 
     <Disclosure title="Comment chaque étape est contrôlée mécaniquement" badge="Méthode">
@@ -542,18 +517,18 @@ const filledWallCells = $derived(
   </section>
 {/if}
 
-<!-- 6. APPEL CITOYEN : don de tokens en 30 secondes + visages des contributeurs -->
-<section class="band-community py-16 sm:py-20" aria-labelledby="participer-title">
+<!-- 6. APPEL CITOYEN : don de tokens en 30 secondes, déroulé rejoué, visages des contributeurs -->
+<section class="band-community py-16 sm:py-24" aria-labelledby="participer-title">
   <div class="container-wide space-y-12">
-    <div class="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
-      <div class="min-w-0 space-y-5">
+    <div class="grid gap-10 lg:grid-cols-[1fr_1fr] lg:items-start">
+      <div class="min-w-0 space-y-6">
         <h2 id="participer-title" class="text-display text-ink">
           C’est le moment, avant que tout ne soit cartographié.
         </h2>
 
-        <p class="max-w-[54ch] text-body text-muted">
-          Utilisez les tokens inutilisés de votre abonnement IA sur votre propre machine — sans jamais partager de clé
-          API. Votre pseudo GitHub apparaît sur chaque article que vous aidez à clarifier et sur le mur public.
+        <p class="max-w-[50ch] text-body text-muted">
+          Il vous reste des tokens dans votre abonnement IA ? Prêtez-les à la loi. Votre agent travaille sur votre
+          machine, une autre personne relit, et votre pseudo reste sur l’article.
         </p>
 
         <CommandBlock {joinUrl} showAgents={true} />
@@ -571,50 +546,50 @@ const filledWallCells = $derived(
         </div>
       </div>
 
-      <!-- Mosaïque compacte de visages citoyens -->
-      <div class="min-w-0 space-y-5">
-        <div class="flex items-baseline justify-between gap-3">
-          <h3 class="text-title text-ink">Les citoyennes et citoyens déjà présents</h3>
-          <a href="/contributeurs" class="text-small font-bold text-brand-strong no-underline hover:underline">
-            Tous les mercis
-          </a>
-        </div>
+      <AgentReplay {joinUrl} />
+    </div>
 
-        <div class="flex flex-wrap items-center gap-4">
-          {#each data.contributors as c (c.handle)}
-            <a
-              href={`/a/${encodeURIComponent(c.handle)}`}
-              class="group flex flex-col items-center gap-1.5 text-center no-underline"
-              title={`@${c.handle} · ${formatInt(c.submitted)} tâches déposées`}
-            >
-              <img
-                src={`/a/${encodeURIComponent(c.handle)}/avatar`}
-                alt={`Avatar de @${c.handle}`}
-                width="64"
-                height="64"
-                class="size-16 rounded-full border-2 border-surface object-cover shadow-xs transition-transform group-hover:-translate-y-0.5"
-                loading="eager"
-                decoding="sync"
-              />
-              <span class="text-[0.8125rem] font-bold text-ink group-hover:text-brand-strong">@{c.handle}</span>
-              <span class="text-[0.8125rem] text-muted tabular">{formatInt(c.submitted)} déposées</span>
-            </a>
-          {/each}
+    <!-- Mosaïque de visages citoyens -->
+    <div class="space-y-5">
+      <div class="flex flex-wrap items-baseline justify-between gap-3">
+        <h3 class="text-title text-ink">
+          Merci à
+          <span class="tabular" use:countUp={data.contributors.length}>{formatInt(data.contributors.length)}</span>
+          {data.contributors.length > 1 ? 'contributeurs déjà cités' : 'contributeur déjà cité'}
+        </h3>
+        <a href="/contributeurs" class="text-small font-bold text-brand-strong no-underline hover:underline">
+          Tous les mercis
+        </a>
+      </div>
 
+      <div class="faces">
+        {#each data.contributors as c (c.handle)}
           <a
-            href="/join"
-            class="group flex flex-col items-center gap-1.5 text-center no-underline"
-            title="Ajouter votre pseudo"
+            href={`/a/${encodeURIComponent(c.handle)}`}
+            class="face group"
+            title={`@${c.handle} · ${formatInt(c.submitted)} tâches déposées`}
           >
-            <span
-              class="grid size-16 place-items-center rounded-full border-2 border-dashed border-brand-line bg-brand-soft/50 text-brand-strong transition-colors group-hover:bg-brand-soft"
-            >
-              <Plus class="size-6" aria-hidden="true" />
-            </span>
-            <span class="text-[0.8125rem] font-bold text-brand-strong">Votre pseudo</span>
-            <span class="text-[0.8125rem] text-muted">Prendre une case</span>
+            <img
+              src={`/a/${encodeURIComponent(c.handle)}/avatar`}
+              alt=""
+              width="64"
+              height="64"
+              class="face-img"
+              loading="lazy"
+              decoding="async"
+            />
+            <span class="text-[0.8125rem] font-bold text-ink group-hover:text-brand-strong">@{c.handle}</span>
+            <span class="text-[0.8125rem] text-muted tabular">{formatInt(c.submitted)} déposées</span>
           </a>
-        </div>
+        {/each}
+
+        <a href="/join" class="face face-you group" title="Ajouter votre pseudo">
+          <span class="face-slot">
+            <Plus class="size-6" aria-hidden="true" />
+          </span>
+          <span class="text-[0.8125rem] font-bold text-brand-strong">Votre pseudo</span>
+          <span class="text-[0.8125rem] text-muted">ici, bientôt</span>
+        </a>
       </div>
     </div>
 
@@ -656,18 +631,80 @@ const filledWallCells = $derived(
 </section>
 
 <style>
-  .wall-strip {
+  .hero-promises {
     display: grid;
-    grid-template-columns: repeat(60, minmax(0, 1fr));
-    gap: 3px;
-    height: 2.4rem;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0.25rem 0 0;
+    list-style: none;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--ink-muted);
   }
-  .wall-cell {
-    border-radius: 3px;
-    background: var(--level-n0);
+  .hero-promises li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
-  .wall-cell[data-taken='true'] {
-    background: var(--brand);
+  .hero-promises :global(svg) {
+    color: var(--brand);
+    flex-shrink: 0;
+  }
+
+  .faces {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1.25rem;
+  }
+  .face {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 5.5rem;
+    text-align: center;
+    text-decoration: none;
+  }
+  .face-img,
+  .face-slot {
+    width: 4rem;
+    height: 4rem;
+    border-radius: 999px;
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .face-img {
+    object-fit: cover;
+    border: 3px solid var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .face-slot {
+    display: grid;
+    place-items: center;
+    border: 2px dashed var(--brand-line);
+    background: var(--brand-soft);
+    color: var(--brand-strong);
+  }
+  .face:hover .face-img,
+  .face:hover .face-slot {
+    transform: translateY(-3px);
+  }
+  .face-you .face-slot {
+    animation: slot-breathe 2.8s ease-in-out 3;
+  }
+  @keyframes slot-breathe {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.06);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .face-you .face-slot {
+      animation: none;
+    }
   }
 
   .code-box {
@@ -683,10 +720,4 @@ const filledWallCells = $derived(
     overflow-wrap: anywhere;
   }
 
-  @media (max-width: 40rem) {
-    .wall-strip {
-      grid-template-columns: repeat(30, minmax(0, 1fr));
-      height: 3.2rem;
-    }
-  }
 </style>

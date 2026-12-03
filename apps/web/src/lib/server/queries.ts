@@ -1562,6 +1562,9 @@ export interface ContributorSummary {
   families: string[]
   roles: string[]
   lastAt: string | null
+  latestTaskId: string | null
+  latestNode: string | null
+  latestRole: string | null
 }
 
 /**
@@ -1581,6 +1584,15 @@ export async function contributorsSummary(limit = 40): Promise<ContributorSummar
       orderedFamilies: sql<
         string[]
       >`coalesce(array_agg(${deskTask.leaseFamily} order by coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}) desc nulls last) filter (where ${deskTask.leaseFamily} is not null), '{}')`,
+      orderedTaskIds: sql<
+        string[]
+      >`coalesce(array_agg(${deskTask.id} order by coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}) desc nulls last), '{}')`,
+      orderedNodes: sql<
+        string[]
+      >`coalesce(array_agg(${deskTask.payload}->>'node' order by coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}) desc nulls last), '{}')`,
+      orderedRoles: sql<
+        string[]
+      >`coalesce(array_agg(${deskTask.role} order by coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}) desc nulls last), '{}')`,
       roles: sql<string[]>`coalesce(array_agg(distinct ${deskTask.role}), '{}')`,
       lastAt: sql<Date | string | null>`max(coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}))`,
     })
@@ -1614,6 +1626,9 @@ export async function contributorsSummary(limit = 40): Promise<ContributorSummar
         families,
         roles: Array.isArray(r.roles) ? r.roles : [],
         lastAt: ISO(r.lastAt),
+        latestTaskId: Array.isArray(r.orderedTaskIds) ? (r.orderedTaskIds[0] ?? null) : null,
+        latestNode: Array.isArray(r.orderedNodes) ? (r.orderedNodes[0] ?? null) : null,
+        latestRole: Array.isArray(r.orderedRoles) ? (r.orderedRoles[0] ?? null) : null,
       }
     })
 }

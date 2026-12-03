@@ -1,7 +1,7 @@
 <script lang="ts">
 import { AlertTriangle, Check, ChevronDown, FileText, Radio, ShieldAlert } from '@lucide/svelte'
 import type { Snippet } from 'svelte'
-import { familyMeta, handleInitials, handleTone, INSTITUTIONAL_ACTORS } from '#lib/authors.ts'
+import { familyMeta, INSTITUTIONAL_ACTORS } from '#lib/authors.ts'
 import type { Level } from '#lib/levels.ts'
 import ProofGauge from './ProofGauge.svelte'
 import ShareButton from './ShareButton.svelte'
@@ -22,9 +22,10 @@ export interface FactContextLink {
 }
 
 /**
- * Carte du Fil des vérifications (transposition directe de la clarté de faqt.fr sur bande encre).
- * Un visage perché sur le bord supérieur droit avec pointe de bulle, un énoncé en Figtree 500,
- * un seul tag de code, une bande de verdict rentrée de 12 px et un tiroir progressif.
+ * Carte du Fil des vérifications sur bande encre.
+ * Distingue strictement la personne contributrice (portrait perché + lien profil) des sources
+ * de comparaison (OpenFisca, Inria) et des outils de rejeu (Catala, détecteurs). La jauge de
+ * preuve n'est affichée que pour un article doté d'un niveau enregistré en base.
  */
 let {
   id = undefined,
@@ -34,11 +35,12 @@ let {
   codeLabel,
   verdict,
   verdictTone = 'ok',
-  level = 'N3',
+  level = null,
   isRef = false,
   authorHandle = null,
   authorFamily = null,
   authorInstitution = null,
+  provenanceLabel = null,
   defaultOpen = false,
   shareTitle = null,
   shareText = null,
@@ -54,11 +56,12 @@ let {
   codeLabel: string
   verdict: string
   verdictTone?: FactVerdictTone
-  level?: Level
+  level?: Level | null
   isRef?: boolean
   authorHandle?: string | null
   authorFamily?: string | null
   authorInstitution?: keyof typeof INSTITUTIONAL_ACTORS | null
+  provenanceLabel?: string | null
   defaultOpen?: boolean
   shareTitle?: string | null
   shareText?: string | null
@@ -84,11 +87,22 @@ $effect(() => {
 const actor = $derived(authorInstitution ? (INSTITUTIONAL_ACTORS[authorInstitution] ?? null) : null)
 const cleanHandle = $derived(authorHandle ? authorHandle.replace(/^@/, '').trim() : null)
 const fam = $derived(familyMeta(authorFamily))
-const displayAuthor = $derived(actor ? actor.name : cleanHandle ? `@${cleanHandle}` : 'BugDeLoi')
-const authorHref = $derived(!actor && cleanHandle ? `/a/${encodeURIComponent(cleanHandle)}` : null)
-const avatarSrc = $derived(!actor && cleanHandle ? `/a/${encodeURIComponent(cleanHandle)}/avatar` : null)
-const initials = $derived(actor ? actor.initials : cleanHandle ? handleInitials(cleanHandle) : 'BL')
-const avatarTone = $derived(actor ? actor.tone : cleanHandle ? handleTone(cleanHandle) : 'emerald')
+const isHuman = $derived(Boolean(cleanHandle && !actor))
+const displayAuthor = $derived(isHuman ? `@${cleanHandle}` : (actor?.name ?? 'BugDeLoi'))
+const authorHref = $derived(isHuman && cleanHandle ? `/a/${encodeURIComponent(cleanHandle)}` : null)
+const avatarSrc = $derived(isHuman && cleanHandle ? `/a/${encodeURIComponent(cleanHandle)}/avatar` : null)
+const provenanceKind = $derived(
+  provenanceLabel ??
+    (isHuman
+      ? fam
+        ? `Contribution · ${fam.short}`
+        : 'Contribution citoyenne'
+      : actor?.id === 'catala' || actor?.id === 'sweep'
+        ? `Outil de rejeu · ${actor.role}`
+        : actor
+          ? `Source de comparaison · ${actor.role}`
+          : null),
+)
 
 const codeTagClass = $derived(
   code === 'CGI'
@@ -108,7 +122,7 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
   {/if}
 
   <div class="fact-col">
-    <!-- En-tête auteur + portrait perché sur le bord droit de la carte -->
+    <!-- En-tête : portrait perché uniquement pour une vraie personne contributrice -->
     <div class="fact-header">
       <div class="fact-author-line">
         {#if authorHref}
@@ -116,31 +130,27 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
         {:else}
           <span class="fact-author-name">{displayAuthor}</span>
         {/if}
-        {#if fam}
-          <span class="fact-author-meta">· {fam.short}</span>
-        {:else if actor}
-          <span class="fact-author-meta">· {actor.role}</span>
+        {#if provenanceKind}
+          <span class="fact-author-meta">· {provenanceKind}</span>
         {/if}
       </div>
 
-      <div class="fact-perch" aria-hidden="true">
-        {#if avatarSrc}
+      {#if avatarSrc}
+        <div class="fact-perch" aria-hidden="true">
           <img src={avatarSrc} alt="" width="56" height="56" class="perch-img" loading="eager" decoding="sync" />
-        {:else}
-          <span class="perch-mono" data-tone={avatarTone}>{initials}</span>
-        {/if}
-      </div>
+        </div>
+      {/if}
     </div>
 
     <!-- Carte blanche énoncé + 1 tag unique -->
     <div class="fact-card">
-      <p class="fact-claim">{claim}</p>
+      <p class="fact-claim" class:has-perch={Boolean(avatarSrc)}>{claim}</p>
       <div class="fact-tag-row">
         <span class={`code-tag ${codeTagClass}`}>{codeLabel}</span>
       </div>
     </div>
 
-    <!-- Bande de verdict rentrée de 12 px, façon faqt.fr -->
+    <!-- Bande de verdict rentrée de 12 px -->
     <div class="fact-verdict-wrap">
       <button
         type="button"
@@ -165,7 +175,11 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
         </span>
 
         <span class="verdict-right">
-          <ProofGauge {level} {isRef} size="sm" inverted={verdictTone !== 'watch'} />
+          {#if level}
+            <ProofGauge {level} {isRef} size="sm" inverted={verdictTone !== 'watch'} />
+          {:else}
+            <span class="verdict-action">{open ? 'Masquer' : 'Voir comment'}</span>
+          {/if}
           <span class="verdict-chevron" data-open={open ? 'true' : undefined} aria-hidden="true">
             <ChevronDown class="size-4" />
           </span>
@@ -213,7 +227,6 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
       {/if}
     </div>
 
-    <!-- Contexte discret entre deux cartes sur le rail (façon faqt.fr) -->
     {#if contextLinks.length > 0}
       <ul class="fact-context" aria-label="Sources et méthode liées">
         {#each contextLinks as ctx (ctx.href + ctx.label)}
@@ -234,13 +247,13 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
   .fact-item {
     position: relative;
     display: grid;
-    grid-template-columns: 4.25rem minmax(0, 1fr);
+    grid-template-columns: 4.5rem minmax(0, 1fr);
     gap: 1.25rem;
     align-items: start;
   }
 
   .fact-rail-label {
-    padding-top: 1.15rem;
+    padding-top: 0.75rem;
     font-size: 0.8125rem;
     font-weight: 600;
     color: var(--band-ink-muted);
@@ -269,7 +282,7 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
     justify-content: space-between;
     gap: 1rem;
     padding-inline: 0.25rem 0.9rem;
-    min-height: 2.75rem;
+    min-height: 2.25rem;
   }
 
   .fact-author-line {
@@ -296,7 +309,6 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
     color: var(--band-ink-muted);
   }
 
-  /* Portrait perché sur le bord supérieur droit de la carte blanche + pointe de bulle */
   .fact-perch {
     position: relative;
     z-index: 3;
@@ -316,10 +328,8 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
     border-bottom: 10px solid var(--surface);
   }
 
-  .perch-img,
-  .perch-mono {
-    display: grid;
-    place-items: center;
+  .perch-img {
+    display: block;
     width: 3.5rem;
     height: 3.5rem;
     border-radius: var(--radius-pill);
@@ -328,39 +338,6 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
     box-shadow: var(--shadow);
   }
 
-  .perch-mono {
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 1.05rem;
-    letter-spacing: -0.02em;
-  }
-  .perch-mono[data-tone='emerald'] {
-    background: var(--brand);
-    color: #ffffff;
-  }
-  .perch-mono[data-tone='sky'] {
-    background: var(--sky);
-    color: #ffffff;
-  }
-  .perch-mono[data-tone='amber'] {
-    background: var(--code-cgi);
-    color: var(--ink);
-  }
-  .perch-mono[data-tone='coral'] {
-    background: var(--coral);
-    color: #ffffff;
-  }
-  .perch-mono[data-tone='gold'] {
-    background: var(--level-ref);
-    color: var(--ink);
-  }
-  .perch-mono[data-tone='indigo'],
-  .perch-mono[data-tone='neutral'] {
-    background: var(--surface-2);
-    color: var(--ink);
-  }
-
-  /* Carte blanche épurée (façon faqt.fr) */
   .fact-card {
     position: relative;
     z-index: 2;
@@ -378,6 +355,8 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
     font-weight: 500;
     line-height: 1.42;
     color: var(--ink);
+  }
+  .fact-claim.has-perch {
     padding-right: 2.5rem;
   }
 
@@ -385,7 +364,6 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
     margin-top: 0.95rem;
   }
 
-  /* Bande de verdict rentrée de 12 px */
   .fact-verdict-wrap {
     margin-inline: 0.75rem;
     position: relative;
@@ -464,14 +442,19 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
     gap: 0.55rem;
     margin-left: auto;
   }
+  .verdict-action {
+    font-size: 0.875rem;
+    font-weight: 600;
+    opacity: 0.92;
+  }
   .verdict-chevron {
+    display: inline-flex;
     transition: transform 180ms ease;
   }
   .verdict-chevron[data-open='true'] {
     transform: rotate(180deg);
   }
 
-  /* Tiroir de preuves dépliable */
   .fact-drawer {
     margin-top: -0.5rem;
     padding: 1.5rem 1.25rem 1.25rem;
@@ -507,7 +490,6 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
     border-top: 1px solid var(--line);
   }
 
-  /* Liens de contexte discrets sur le rail */
   .fact-context {
     margin: 1rem 0 0;
     padding: 0;
@@ -548,7 +530,7 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
     .fact-col {
       padding-left: 1.05rem;
     }
-    .fact-claim {
+    .fact-claim.has-perch {
       padding-right: 0;
     }
     .fact-verdict-wrap {

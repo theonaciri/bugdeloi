@@ -7,6 +7,7 @@ export interface JourneyStationMeta {
   handle?: string | null
   dateLabel?: string | null
   stateLabel?: string | null
+  pending?: boolean
 }
 
 /**

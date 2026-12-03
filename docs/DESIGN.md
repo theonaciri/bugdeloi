@@ -43,4 +43,21 @@ Trois objets signature portent toute l’interface :
 - Zéro attribut `style="..."` inline (CSP stricte `apps/web/vite.config.ts`).
 - Zéro surtitre en pilule ou en capitales (`.kicker` supprimé).
 - Zéro halo pastel décoratif, zéro barre latérale colorée sur les citations, zéro grille répétitive de cartes identiques.
-- Un seul moment d’animation écrite (`HeroTriptych` : balayage surligneur sur la constante légale), respect strict de `prefers-reduced-motion`.
+- Mouvement : seulement quand il explique un état ou un lien (voir ci-dessous), toujours avec une variante `prefers-reduced-motion`.
+
+## Mouvement
+
+Chaque animation explique quelque chose ; le contenu est visible par défaut (rendu serveur = état final).
+Courbe d’arrivée `cubic-bezier(0.16, 1, 0.3, 1)`, retours d’action 150–300 ms, moments écrits 500–900 ms.
+
+| Moment | Composant | Ce qu’il montre |
+|---|---|---|
+| Le fil de la loi | `HeroTriptych` | Un fil émeraude et une perle relient texte → code → test ; jauges façon « stories », pause au survol, au focus, hors écran et par bouton. |
+| Le mur des cases | `LawMosaic` | Une case par article en vigueur, colorée par niveau ; vague d’allumage à l’entrée, légende qui isole un niveau. |
+| Le parcours | `ArticleVoyage` | Récit au défilement (carrousel sur mobile) : une fiche gagne un calque par niveau, les calques manquants restent en pointillé. |
+| Le déroulé | `AgentReplay` | Terminal rejoué une fois à l’entrée (illustration annoncée), puis bouton « Rejouer » ; la carte de remerciement s’allume à la fin. |
+| Les compteurs | `countUp` (`#lib/motion.ts`) | Les nombres comptent jusqu’à leur valeur une seule fois à l’entrée dans l’écran. |
+
+- Aucune boucle infinie hors lecture explicite ; toute lecture automatique s’arrête hors écran.
+- Jamais d’attribut `style` dans le HTML (CSP) : les variables CSS passent par `element.style.setProperty`.
+- `prefers-reduced-motion` : aucun déplacement ni lecture automatique ; les changements d’état (couleur, calques) restent.

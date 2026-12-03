@@ -1,6 +1,6 @@
 <script lang="ts">
 import '../app.css'
-import { ArrowRight, Bot, Check, Copy, HeartHandshake, Menu, Search, X } from '@lucide/svelte'
+import { ArrowRight, Bot, HeartHandshake, Menu, Search, X } from '@lucide/svelte'
 import { type BugDeLoiWebMcpState, initBugDeLoiWebMcp } from '#lib/agent/webmcp.ts'
 import FictionalNotice from '#lib/components/FictionalNotice.svelte'
 import PatternDefs from '#lib/components/PatternDefs.svelte'
@@ -17,7 +17,6 @@ let { children, data }: LayoutProps = $props()
 let searchOpen = $state(false)
 let agentOpen = $state(false)
 let mobileNavOpen = $state(false)
-let mobileCopied = $state(false)
 let webMcpState = $state<BugDeLoiWebMcpState>({
   ready: false,
   webMcpDetected: false,
@@ -60,21 +59,13 @@ const current = (item: { href: string; alsoMatch?: string[] }) => {
   return prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
 }
 
-const isJoinPage = $derived(page.url.pathname === '/join' || page.url.pathname.startsWith('/join/'))
+const hideMobileBar = $derived(
+  page.url.pathname === '/join' ||
+    page.url.pathname.startsWith('/join/') ||
+    page.url.pathname === '/taches' ||
+    page.url.pathname.startsWith('/taches/'),
+)
 const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
-
-async function copyQuickCommand() {
-  const cmd = `Lis ${page.url.origin}/join.txt et prends une tâche BugDeLoi.`
-  try {
-    await navigator.clipboard.writeText(cmd)
-    mobileCopied = true
-    setTimeout(() => {
-      mobileCopied = false
-    }, 2200)
-  } catch {
-    // Rien si le presse-papiers est refusé.
-  }
-}
 </script>
 
 <svelte:head>
@@ -219,33 +210,18 @@ async function copyQuickCommand() {
 <CommandSearch bind:open={searchOpen} />
 <AgentDrawer bind:open={agentOpen} {webMcpState} />
 
-<main id="contenu" tabindex="-1" class={cn('outline-none', !isJoinPage && 'pb-20 sm:pb-0')}>
+<main id="contenu" tabindex="-1" class={cn('outline-none', !hideMobileBar && 'pb-20 sm:pb-0')}>
   {@render children()}
 </main>
 
-<!-- Barre d'action mobile dans la zone du pouce (masquée sur /join) -->
-{#if !isJoinPage}
+<!-- Barre mobile unique dans la zone du pouce (masquée sur /join et /taches) -->
+{#if !hideMobileBar}
   <div class="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-4 py-2.5 backdrop-blur-sm sm:hidden">
-    <div class="flex items-center gap-2">
-      <a href="/join" class="btn btn-primary flex-1 py-2.5 text-small">
-        <span>Participer</span>
-        <ArrowRight class="size-4" aria-hidden="true" />
-      </a>
-      <button
-        type="button"
-        onclick={copyQuickCommand}
-        class="btn btn-secondary py-2.5 text-small"
-        aria-live="polite"
-      >
-        {#if mobileCopied}
-          <Check class="size-4 text-brand" aria-hidden="true" />
-          <span>Copié</span>
-        {:else}
-          <Copy class="size-4" aria-hidden="true" />
-          <span>Commande</span>
-        {/if}
-      </button>
-    </div>
+    <a href="/join" class="btn btn-primary w-full py-2.5 text-small">
+      <HeartHandshake class="size-4" aria-hidden="true" />
+      <span>Participer avec mes tokens</span>
+      <ArrowRight class="size-4" aria-hidden="true" />
+    </a>
   </div>
 {/if}
 

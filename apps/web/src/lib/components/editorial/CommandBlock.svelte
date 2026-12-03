@@ -2,32 +2,26 @@
 import { Check, Copy, Terminal } from '@lucide/svelte'
 
 /**
- * Bloc de commande copiable unique (accueil et /join), avec sélecteur segmenté d'agent
- * optionnel et annonce aria-live. Aucun surtitre en capitales.
+ * Bloc de commande copiable unique (accueil et /join) :
+ * - Ne force jamais une famille de modèle erronée (Cursor peut utiliser plusieurs fournisseurs) ;
+ * - En cas de refus du presse-papiers, sélectionne automatiquement le texte et l'annonce en aria-live.
  */
 interface AgentChoice {
   id: string
   label: string
-  family: string
   hint: string
 }
 
 const AGENTS: AgentChoice[] = [
+  { id: 'claude', label: 'Claude Code', hint: 'Collez dans Claude Code ou Claude Desktop.' },
+  { id: 'codex', label: 'Codex', hint: 'Collez dans Codex CLI ou ChatGPT.' },
+  { id: 'gemini', label: 'Gemini CLI', hint: 'Collez dans Gemini CLI ou Antigravity.' },
   {
-    id: 'claude',
-    label: 'Claude Code',
-    family: 'anthropic',
-    hint: 'Collez dans Claude Code ou Claude Desktop.',
+    id: 'cursor',
+    label: 'Cursor',
+    hint: 'Collez dans le chat Agent de Cursor (votre agent déclarera sa vraie famille).',
   },
-  { id: 'codex', label: 'Codex', family: 'openai', hint: 'Collez dans Codex CLI ou ChatGPT.' },
-  { id: 'gemini', label: 'Gemini CLI', family: 'google', hint: 'Collez dans Gemini CLI ou Antigravity.' },
-  { id: 'cursor', label: 'Cursor', family: 'anthropic', hint: 'Collez dans le chat Agent de Cursor.' },
-  {
-    id: 'ollama',
-    label: 'Ollama',
-    family: 'local-autre',
-    hint: 'Fonctionne en local, sans envoyer vos données.',
-  },
+  { id: 'ollama', label: 'Ollama', hint: 'Fonctionne en local, sans envoyer vos données.' },
 ]
 
 let {
@@ -41,64 +35,82 @@ let {
 } = $props()
 
 let selectedAgent = $state('claude')
-let copied = $state(false)
+let copyStatus = $state<'idle' | 'copied' | 'fallback'>('idle')
+let preEl = $state<HTMLPreElement>()
 
 const agent = $derived(AGENTS.find((a) => a.id === selectedAgent) ?? AGENTS[0])
 const command = $derived(
-  taskId
-    ? `Lis ${joinUrl} et prends la tâche ${taskId} avec ma famille ${agent?.family ?? 'anthropic'}.`
-    : `Lis ${joinUrl} et prends une tâche BugDeLoi.`,
+  taskId ? `Lis ${joinUrl} et prends la tâche ${taskId}.` : `Lis ${joinUrl} et prends une tâche BugDeLoi.`,
 )
+
+function selectCommandText() {
+  if (!preEl || typeof window === 'undefined') return
+  const selection = window.getSelection()
+  if (!selection) return
+  const range = document.createRange()
+  range.selectNodeContents(preEl)
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
 
 async function copy() {
   try {
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+      throw new Error('clipboard unavailable')
+    }
     await navigator.clipboard.writeText(command)
-    copied = true
+    copyStatus = 'copied'
     setTimeout(() => {
-      copied = false
-    }, 2400)
+      if (copyStatus === 'copied') copyStatus = 'idle'
+    }, 2600)
   } catch {
-    // Fallback silencieux si le presse-papiers est refusé.
+    selectCommandText()
+    copyStatus = 'fallback'
   }
 }
 </script>
 
 <div class="cmd-wrap">
-  {#if showAgents}
-    <div class="seg-control" role="tablist" aria-label="Choisir votre outil IA">
-      {#each AGENTS as item (item.id)}
-        <button
-          type="button"
-          role="tab"
-          class="seg-btn"
-          aria-selected={selectedAgent === item.id}
-          onclick={() => (selectedAgent = item.id)}
-        >
-          {item.label}
-        </button>
-      {/each}
-    </div>
-  {/if}
-
   <div class="cmd-box">
     <div class="cmd-main">
       <Terminal class="size-4 shrink-0 text-obs-emerald" aria-hidden="true" />
-      <pre class="cmd-pre"><code>{command}</code></pre>
+      <pre bind:this={preEl} class="cmd-pre"><code>{command}</code></pre>
     </div>
     <button type="button" class="cmd-copy" onclick={copy}>
-      {#if copied}
+      {#if copyStatus === 'copied'}
         <Check class="size-4" aria-hidden="true" />
-        <span>Copié</span>
+        <span>Consigne copiée</span>
       {:else}
         <Copy class="size-4" aria-hidden="true" />
-        <span>Copier</span>
+        <span>Copier la consigne</span>
       {/if}
     </button>
   </div>
 
+  {#if showAgents}
+    <div class="space-y-2">
+      <p class="text-small font-semibold text-muted">Où coller cette consigne ?</p>
+      <div class="seg-control" role="tablist" aria-label="Choisir votre outil IA">
+        {#each AGENTS as item (item.id)}
+          <button
+            type="button"
+            role="tab"
+            class="seg-btn"
+            aria-selected={selectedAgent === item.id}
+            onclick={() => (selectedAgent = item.id)}
+          >
+            {item.label}
+          </button>
+        {/each}
+      </div>
+    </div>
+  {/if}
+
   <p class="cmd-hint" aria-live="polite">
-    {#if copied}
-      Commande copiée dans le presse-papiers. {agent?.hint}
+    {#if copyStatus === 'copied'}
+      Consigne copiée dans le presse-papiers. {agent?.hint}
+    {:else if copyStatus === 'fallback'}
+      Accès au presse-papiers refusé : la consigne est sélectionnée ci-dessus, copiez-la avec Ctrl+C ou Cmd+C.
     {:else if showAgents}
       {agent?.hint} Aucune clé API ne quitte votre machine.
     {:else}
@@ -111,7 +123,7 @@ async function copy() {
   .cmd-wrap {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.85rem;
     min-width: 0;
     max-width: 100%;
   }
@@ -121,7 +133,7 @@ async function copy() {
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding: 0.9rem 1rem;
+    padding: 0.95rem 1.05rem;
     border-radius: var(--radius-lg);
     background: var(--obs-bg);
     color: var(--obs-ink);
@@ -131,7 +143,7 @@ async function copy() {
   }
   .cmd-main {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.65rem;
     min-width: 0;
     flex: 1 1 16rem;
@@ -140,16 +152,18 @@ async function copy() {
     margin: 0;
     min-width: 0;
     flex: 1;
-    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font-size: 0.9375rem;
     line-height: 1.45;
     color: var(--obs-ink);
+    user-select: all;
   }
   .cmd-copy {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    padding: 0.6rem 1.15rem;
+    padding: 0.62rem 1.2rem;
     border-radius: var(--radius-pill);
     background: var(--brand);
     color: var(--brand-ink);
