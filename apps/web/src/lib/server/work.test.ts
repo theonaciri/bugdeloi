@@ -28,7 +28,7 @@ describe('parcours des tâches', () => {
   })
 
   test('chaque étape vise le niveau suivant et chaque rôle ouvert a son étape', () => {
-    const order = ['N0', 'N1', 'N2', 'N3', 'N4', 'N5']
+    const order = ['N0', 'N1', 'N2', 'N3', 'N4']
     for (const s of STAGES) {
       const info = STAGE_INFO[s]
       expect(order.indexOf(info.to)).toBe(order.indexOf(info.from) + 1)

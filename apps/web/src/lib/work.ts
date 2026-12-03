@@ -11,7 +11,7 @@
  */
 import type { Level } from './levels.ts'
 
-export const STAGES = ['analyse', 'traduction', 'oracles', 'epreuve', 'relecture'] as const
+export const STAGES = ['analyse', 'traduction', 'oracles', 'epreuve'] as const
 export type Stage = (typeof STAGES)[number]
 
 export const COLUMNS = ['todo', 'doing', 'review', 'done'] as const
@@ -122,18 +122,6 @@ export const STAGE_INFO: Record<Stage, StageInfo> = {
     what: 'Comparent 10 000 cas générés à une implémentation indépendante, mesurent les mutations détectées et recherchent des contre-exemples.',
     check:
       'Aucun écart inexpliqué, au moins 80 % des mutations détectées et 7 jours d’examen ouvert sans contre-exemple retenu.',
-    open: false,
-  },
-  relecture: {
-    stage: 'relecture',
-    verb: 'Relire',
-    roles: [],
-    from: 'N4',
-    to: 'N5',
-    actor: 'humain',
-    who: 'Un juriste identifié',
-    what: 'Relit les choix d’interprétation et signe la revue.',
-    check: 'Une revue signée et enregistrée dans l’historique Git du dépôt.',
     open: false,
   },
 }

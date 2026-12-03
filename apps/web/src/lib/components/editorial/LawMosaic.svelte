@@ -23,21 +23,20 @@ export interface MosaicCode {
 let { codes, joinHref = '/join' }: { codes: MosaicCode[]; joinHref?: string } = $props()
 
 /** Ordre d'affichage dans un bloc : le plus avancé en haut à gauche, puis les cases en attente. */
-const ORDER: Level[] = ['REF', 'N5', 'N4', 'N3', 'N2', 'N1', 'N0']
-const LEGEND: Level[] = ['N1', 'N2', 'N3', 'N4', 'N5', 'REF', 'N0']
+const ORDER: Level[] = ['REF', 'N4', 'N3', 'N2', 'N1', 'N0']
+const LEGEND: Level[] = ['N1', 'N2', 'N3', 'N4', 'REF', 'N0']
 const TOKEN: Record<Level, string> = {
   N0: '--level-n0',
   N1: '--level-n1',
   N2: '--level-n2',
   N3: '--level-n3',
   N4: '--level-n4',
-  N5: '--level-n5',
   REF: '--level-ref',
 }
 
 const total = $derived(codes.reduce((s, c) => s + c.inForce, 0))
 const totals = $derived.by(() => {
-  const t: Record<Level, number> = { N0: 0, N1: 0, N2: 0, N3: 0, N4: 0, N5: 0, REF: 0 }
+  const t: Record<Level, number> = { N0: 0, N1: 0, N2: 0, N3: 0, N4: 0, REF: 0 }
   for (const c of codes) for (const l of ORDER) t[l] += c.byLevel[l] ?? 0
   return t
 })
@@ -401,9 +400,6 @@ const levelWord = (l: Level) => (l === 'N0' ? 'en attente' : LEVEL_INFO[l].label
   }
   .legend-chip[data-level='N4'] .legend-dot {
     background: var(--level-n4);
-  }
-  .legend-chip[data-level='N5'] .legend-dot {
-    background: var(--level-n5);
   }
   .legend-chip[data-level='REF'] .legend-dot {
     background: var(--level-ref);

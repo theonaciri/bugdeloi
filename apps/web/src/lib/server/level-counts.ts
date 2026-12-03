@@ -12,7 +12,7 @@ const LEVEL_COUNTS_TTL_MS = 60_000
 const levelCountsCache = new Map<string, { expiresAt: number; counts: LevelCounts }>()
 
 /**
- * Compteurs d'articles en vigueur par niveau de preuve (`N0`–`N5`, `REF`),
+ * Compteurs d'articles en vigueur par niveau de preuve (`N0`–`N4`, `REF`),
  * optionnellement filtrés sur un `textId` (`LEGITEXT…`).
  * Mis en cache 60 s en mémoire pour éviter de rescanner ~72k versions à chaque requête.
  */

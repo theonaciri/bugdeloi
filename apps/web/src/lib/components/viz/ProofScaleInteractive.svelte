@@ -23,7 +23,6 @@ const checkerByLevel: Record<Level, string> = {
   N2: 'Texte officiel cité à l’identique, compilation et tests réussis dans l’environnement épinglé. Chaque constante cite sa source.',
   N3: 'Contrôle sur des cas d’oracle, dont au moins un issu d’une source non issue d’une IA.',
   N4: '10 000 cas comparés à une implémentation tierce, score de mutation d’au moins 80 % et 7 jours d’examen contradictoire.',
-  N5: 'Relecture juridique complète et signée par un juriste identifié.',
   REF: 'Formalisation réalisée par la recherche publique ou une administration (Inria, DGFiP, CNAF), dont la suite de tests réussit dans l’environnement épinglé.',
 }
 
@@ -41,7 +40,7 @@ const neverProof = [
   <div
     class="flex flex-wrap items-center gap-2 border-b border-line pb-5"
     role="tablist"
-    aria-label="Niveaux de preuve N0 à N5 et Référence"
+    aria-label="Niveaux de preuve N0 à N4 et Référence"
   >
     {#each LEVELS as lvl (lvl)}
       {@const isSelected = currentLevel === lvl}

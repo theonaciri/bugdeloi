@@ -9,7 +9,6 @@ export type IllustrationKind =
   | 'traduction'
   | 'oracles'
   | 'epreuve'
-  | 'relecture'
   | 'tokens'
   | 'agent'
   | 'credit'
@@ -76,15 +75,6 @@ let { kind, size = 56 }: { kind: IllustrationKind; size?: number } = $props()
     <circle cx="38" cy="22" r="5" fill="#fb5371" stroke="#ffffff" stroke-width="2" />
     <circle cx="24" cy="34" r="3" fill="#6366f1" />
     <circle cx="48" cy="26" r="3" fill="#6366f1" />
-
-  {:else if kind === 'relecture'}
-    <!-- N5 : Revue juriste signée -->
-    <rect x="6" y="6" width="52" height="52" rx="16" fill="#dcf6ea" />
-    <rect x="15" y="14" width="28" height="36" rx="6" fill="#ffffff" stroke="#0d7a56" stroke-width="2" />
-    <path d="M21 23h16M21 29h12" stroke="#4b4e60" stroke-width="2" stroke-linecap="round" />
-    <path d="M21 39c3-4 6 3 9-2 2-3 4 1 6 1" stroke="#0d7a56" stroke-width="2.2" stroke-linecap="round" />
-    <circle cx="45" cy="43" r="9.5" fill="#f59e0b" stroke="#ffffff" stroke-width="2.5" />
-    <path d="M45 38l1.4 3 3.2.4-2.3 2.2.6 3.2L45 45.2l-2.9 1.6.6-3.2-2.3-2.2 3.2-.4Z" fill="#ffffff" />
 
   {:else if kind === 'tokens'}
     <!-- Citoyen : vos tokens LLM inutilisés transformés en bien commun -->

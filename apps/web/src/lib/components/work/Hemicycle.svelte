@@ -27,7 +27,7 @@ let {
   perSeat?: number
 } = $props()
 
-const ORDER: Level[] = ['REF', 'N5', 'N4', 'N3', 'N2', 'N1', 'N0']
+const ORDER: Level[] = ['REF', 'N4', 'N3', 'N2', 'N1', 'N0']
 const INNER = 0.54
 const PAD = 6
 

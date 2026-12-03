@@ -17,7 +17,6 @@ const levelDescriptions: Record<Level, string> = {
   N2: 'Le fichier cite le texte LEGI à l’identique. Ses tests réussissent avec la version du compilateur fixée par le projet. Chaque constante cite le passage qui la fixe.',
   N3: 'Le programme réussit tous les cas d’oracle, sans conflit ni cas vide. Au moins un cas doit venir d’une source indépendante d’une IA, comme un test Inria, un exemple officiel ou un calcul écrit par un humain.',
   N4: 'Une comparaison indépendante porte sur au moins 10 000 cas, dont chaque seuil à ± 1 €, sans écart inexpliqué. Les tests détectent au moins 80 % des erreurs introduites volontairement. Sept jours d’examen ouvert s’écoulent sans contre-exemple retenu.',
-  N5: 'Un juriste identifié relit les choix d’interprétation et signe sa revue dans l’historique Git.',
   REF: 'La recherche publique ou une administration a formalisé la version en vigueur. La dernière exécution de sa propre suite a réussi dans notre environnement épinglé, avec au moins un test.',
 }
 
@@ -60,7 +59,7 @@ const verdicts = [
 
 <svelte:head>
   <title>Méthode et limites · BugDeLoi</title>
-  <meta name="description" content="Méthode de formalisation de BugDeLoi : niveaux de preuve N0 à N5, traitement des signalements, calcul des compteurs et limites du projet." />
+  <meta name="description" content="Méthode de formalisation de BugDeLoi : niveaux de preuve N0 à N4, traitement des signalements, calcul des compteurs et limites du projet." />
 </svelte:head>
 
 <header class="band-wash">
@@ -68,8 +67,8 @@ const verdicts = [
     <h1 class="text-4xl tracking-tight text-ink sm:text-5xl">Méthode et limites</h1>
     <p class="max-w-[54ch] text-lg leading-relaxed text-muted">
       Aucune évaluation produite par une intelligence artificielle ne vaut preuve. Les modèles aident à lire les
-      articles de loi et à les formaliser en <Term id="catala">Catala</Term>, mais chaque niveau repose sur des contrôles automatiques, des
-      sources indépendantes ou une relecture humaine signée.
+      articles de loi et à les formaliser en <Term id="catala">Catala</Term>, mais chaque niveau repose sur des contrôles automatiques et
+      des sources indépendantes.
     </p>
     <nav aria-label="Sur cette page">
       <ul class="flex flex-wrap gap-2 text-sm font-semibold">
@@ -90,7 +89,7 @@ const verdicts = [
   <div class="container-wide space-y-6 py-12 sm:py-16">
     <h2 id="niveaux" class="scroll-mt-24 text-3xl text-ink sm:text-4xl">Les niveaux de preuve</h2>
     <p class="max-w-[54ch] leading-relaxed text-muted">
-      Les niveaux N0 à N5 correspondent aux étapes du parcours de BugDeLoi. Chacun s’ajoute aux précédents.
+      Les niveaux N0 à N4 correspondent aux étapes du parcours de BugDeLoi. Chacun s’ajoute aux précédents.
       L’étoile ★ distingue les travaux de référence réalisés par la recherche publique ou une administration.
     </p>
     <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -371,7 +370,7 @@ const verdicts = [
           Chaque point représente 10 articles en vigueur (40 sur petit écran), colorés selon leur niveau (N0 par défaut).
           Tout niveau non vide reçoit au moins un point et le niveau N0 occupe le reste. Les effectifs exacts figurent
           dans le décompte associé. Les articles engagés dans le parcours correspondent aux articles en vigueur hors N0
-          (niveaux N1 à N5 et ★ Référence). Les points sont classés par angle, de ★ à gauche jusqu’à N0 à droite.
+          (niveaux N1 à N4 et ★ Référence). Les points sont classés par angle, de ★ à gauche jusqu’à N0 à droite.
         </dd>
       </div>
       <div id="compteur-tableau" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
@@ -397,7 +396,7 @@ const verdicts = [
       <div id="compteur-formalisations" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
         <dt class="font-display text-lg font-bold text-ink">Articles traduits en programme par BugDeLoi</dt>
         <dd class="leading-relaxed text-muted">
-          Nous additionnons les articles en vigueur classés N2, N3, N4 ou N5. L’étoile ★ a son propre compteur.
+          Nous additionnons les articles en vigueur classés N2, N3 ou N4. L’étoile ★ a son propre compteur.
         </dd>
       </div>
       <div id="compteur-anomalies" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">

@@ -6,7 +6,7 @@ BugDeLoi est un **fil public** dont l’objectif est d’ouvrir chaque article d
 
 Trois objets signature portent toute l’interface :
 
-1. **La jauge à 5 crans (`ProofGauge`)** : N0 à N5 en rampe émeraude unique (la forme porte le niveau avant la couleur, accessible nativement au daltonisme), entourée d’un anneau or pour le marqueur externe ★ Référence.
+1. **La jauge à 4 crans (`ProofGauge`)** : N0 à N4 en rampe émeraude unique (la forme porte le niveau avant la couleur, accessible nativement au daltonisme), entourée d’un anneau or pour le marqueur externe ★ Référence.
 2. **Le Fil (`.band-ink`)** : le seul passage sombre du site (`#111218`), en colonne unique de `46rem`, rail vertical horodaté, cartes blanches épurées (`FactCard`) à énoncé en Figtree 500, portrait perché avec pointe de bulle, un seul tag de code et bande de verdict rentrée de 12 px.
 3. **Le mur des cases** : chaque article en vigueur est une case. Les cases neutres attendent un contributeur ; les cases émeraude sont engagées.
 
@@ -14,7 +14,7 @@ Trois objets signature portent toute l’interface :
 
 - **Papier** `#f2f5f3` (`--bg`, neutre teinté d’émeraude ; le crème chaud est écarté, signature d’interface générée), **surfaces secondaires** `#e5ebe7` (`--surface-2`), **encre** `#111218` (`--ink`). Le blanc `#ffffff` est réservé aux cartes du Fil et aux surfaces principales.
 - **Marque citoyenne** : émeraude `#0d7a56` (`--brand`), réservé au CTA « Participer » et aux liens.
-- **Rampe de preuve unique** : N0 `#dde4df`, N1 `#c3e3d2`, N2 `#86c9a8`, N3 `#3d9e76` (texte encre `#111218`), N4 `#17744f`, N5 `#0b3f2c`, anneau ★ Référence `#d99b18`.
+- **Rampe de preuve unique** : N0 `#dde4df`, N1 `#c3e3d2`, N2 `#86c9a8`, N3 `#3d9e76` (texte encre `#111218`), N4 `#17744f`, anneau ★ Référence `#d99b18`.
 - **Verdicts du Fil** : conforme/reproduit `#0e7f57 → #0b6b49` (texte blanc, ≥ 5:1 sur toute la largeur), candidat à qualifier `#f4b23a → #e08f12` (texte encre `#111218` pour contraste ≥ 4,5:1), écart qualifié `#d63a5e → #b3123f` (texte blanc), en cours `#0275b3 → #0369a1` (texte blanc, ≥ 5:1).
 - **Identité par code** (duotone photo + tag unique) : CGI or `#e0a21a`, CSS ciel `#2b8fd6`, CCH corail `#e2566f`.
 - **Sélection & surligneur** : ambre clair `#ffe7a8`.

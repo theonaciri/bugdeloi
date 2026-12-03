@@ -7,7 +7,7 @@ import { LEVEL_INFO, LEVEL_RANK, type Level, type LevelCounts, levelSlug } from 
 import { type Actor, type BoardLane, STAGE_INFO, STAGES, type Stage } from '#lib/work.ts'
 
 /**
- * Le parcours d'un article, de son texte officiel à la relecture signée : six étapes illustrées,
+ * Le parcours d'un article, de son texte officiel à l'épreuve : cinq étapes illustrées,
  * claires et interactives. En mode complet, chaque étape résume l'essentiel en une phrase ;
  * cliquer sur une étape ouvre le détail (qui agit, contrôle mécanique, tâches disponibles).
  */
@@ -52,7 +52,6 @@ const PLAIN_SUMMARY: Record<Stage | 'texte', string> = {
   traduction: 'La règle devient un programme exécutable.',
   oracles: 'Testé à l’aveugle contre des sources officielles.',
   epreuve: 'Comparaison massive à un autre calculateur et chasse aux contre-exemples.',
-  relecture: 'Un juriste identifié relit et signe l’interprétation.',
 }
 
 const stations: Station[] = [
@@ -111,7 +110,7 @@ function stateOf(st: Station): 'passed' | 'current' | 'next' | 'future' | null {
 </script>
 
 <div class="space-y-6">
-  <ol class="journey" class:compact aria-label="Les six étapes de formalisation d’un article">
+  <ol class="journey" class:compact aria-label="Les cinq étapes de formalisation d’un article">
     {#each stations as st, i (st.key)}
       {@const l = st.key === 'texte' ? undefined : lane(st.key)}
       {@const state = stateOf(st)}

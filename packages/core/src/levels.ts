@@ -3,7 +3,7 @@
  * Définitions normatives : AGENTS.md §4.1. Toute modification ici doit être reflétée là-bas.
  */
 
-export const LEVELS = ['N0', 'N1', 'N2', 'N3', 'N4', 'N5', 'REF'] as const
+export const LEVELS = ['N0', 'N1', 'N2', 'N3', 'N4', 'REF'] as const
 export type Level = (typeof LEVELS)[number]
 
 export const FLAGS = ['contested', 'refuted'] as const
@@ -61,14 +61,6 @@ export const LEVEL_INFO: Record<Level, LevelInfo> = {
     colorToken: '--level-n4',
     pattern: 'solid',
   },
-  N5: {
-    level: 'N5',
-    label: 'Certifié',
-    meaning:
-      'Tous les contrôles des niveaux précédents sont validés, et un juriste identifié a signé une relecture des choix d’interprétation.',
-    colorToken: '--level-n5',
-    pattern: 'cross',
-  },
   REF: {
     level: 'REF',
     label: 'Référence',
@@ -80,7 +72,7 @@ export const LEVEL_INFO: Record<Level, LevelInfo> = {
 }
 
 /** Rang pour comparer les niveaux (REF est hors échelle cumulative mais affiché au-dessus). */
-export const LEVEL_RANK: Record<Level, number> = { N0: 0, N1: 1, N2: 2, N3: 3, N4: 4, N5: 5, REF: 6 }
+export const LEVEL_RANK: Record<Level, number> = { N0: 0, N1: 1, N2: 2, N3: 3, N4: 4, REF: 5 }
 
 export function isLevel(value: unknown): value is Level {
   return typeof value === 'string' && (LEVELS as readonly string[]).includes(value)

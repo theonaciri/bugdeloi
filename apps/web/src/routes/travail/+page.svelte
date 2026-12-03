@@ -42,7 +42,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
   <title>Parcourir le travail par niveau de preuve · BugDeLoi</title>
   <meta
     name="description"
-    content="Explorez tous les articles de loi en vigueur filtrés par niveau de preuve (N0 à N5 et ★ Référence) et par code."
+    content="Explorez tous les articles de loi en vigueur filtrés par niveau de preuve (N0 à N4 et ★ Référence) et par code."
   />
 </svelte:head>
 
@@ -52,7 +52,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
       Parcourir le travail par niveau de preuve
     </h1>
     <p class="mt-4 max-w-[54ch] text-lg leading-relaxed text-muted">
-      Filtrez les articles en vigueur par niveau de preuve (de N0 Brut à N5 Certifié, ainsi que le marqueur ★
+      Filtrez les articles en vigueur par niveau de preuve (de N0 Brut à N4 Éprouvé, ainsi que le marqueur ★
       Référence) et par code afin de consulter chaque fiche et son programme <Term id="catala">Catala</Term>.
     </p>
 
@@ -64,7 +64,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
           aria-current={data.niveau === 'formalises' ? 'page' : undefined}
           class="filter-pill gap-2 px-4 py-2 text-sm"
         >
-          <span>Formalisés (N1 à N5 et ★)</span>
+          <span>Formalisés (N1 à N4 et ★)</span>
           <span class="text-xs tabular text-muted">{formatInt(data.formalisesTotal)}</span>
         </a>
         <a
@@ -153,7 +153,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
         {/if}
       </p>
       <a href="/methode" class="text-sm font-semibold text-brand-strong no-underline hover:underline">
-        Comprendre les niveaux N0 à N5 →
+        Comprendre les niveaux N0 à N4 →
       </a>
     </div>
 
@@ -275,7 +275,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
       <div class="mt-6 rounded-[var(--radius-xl)] border border-line bg-surface shadow-xs p-8 text-center">
         <p class="font-display text-lg font-semibold text-ink">Aucun article à ce niveau pour l’instant.</p>
         <p class="mt-2 text-sm text-muted">
-          Chaque contribution communautaire fait progresser les articles de N0 vers N5.
+          Chaque contribution communautaire fait progresser les articles de N0 vers N4.
         </p>
         <a
           href="/join"

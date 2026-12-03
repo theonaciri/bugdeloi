@@ -3,8 +3,8 @@ import { LEVEL_INFO, type Level, type LevelCounts, levelSlug } from '#lib/levels
 import LiveNumber from './LiveNumber.svelte'
 
 /**
- * Décompte façon résultat de scrutin : une colonne par niveau, du texte brut (N0) à la relecture
- * signée (N5), puis ★. Chaque colonne est un bouton qui met en avant ses sièges dans l'hémicycle.
+ * Décompte façon résultat de scrutin : une colonne par niveau, du texte brut (N0) au niveau Éprouvé (N4),
+ * puis ★. Chaque colonne est un bouton qui met en avant ses sièges dans l'hémicycle.
  * Un niveau vide reste affiché, en creux : l'absence dit ce qui reste à faire.
  */
 let {
@@ -13,7 +13,7 @@ let {
   tone = 'paper',
 }: { counts: LevelCounts; selected?: Level | null; tone?: 'paper' | 'night' } = $props()
 
-const ORDER: Level[] = ['N0', 'N1', 'N2', 'N3', 'N4', 'N5', 'REF']
+const ORDER: Level[] = ['N0', 'N1', 'N2', 'N3', 'N4', 'REF']
 const total = $derived(ORDER.reduce((n, l) => n + counts[l], 0))
 const pct = (n: number) =>
   total > 0

@@ -107,21 +107,21 @@ describe('layoutTreemap', () => {
 
 describe('levelBands', () => {
   test('couvre exactement la tuile, dans l’ordre de l’échelle', () => {
-    const bands = levelBands(10, 20, 100, 40, { N0: 1, N1: 0, N2: 1, N3: 0, N4: 0, N5: 0, REF: 2 })
+    const bands = levelBands(10, 20, 100, 40, { N0: 1, N1: 0, N2: 1, N3: 0, N4: 0, REF: 2 })
     expect(bands.map((b) => b.level)).toEqual(['N0', 'N2', 'REF'])
     expect(bands.reduce((s, b) => s + b.width, 0)).toBe(100)
     expect(bands[0]).toEqual({ level: 'N0', x: 10, y: 20, width: 25, height: 40 })
     expect(bands[2]?.x).toBe(60)
   })
   test('découpe verticale si la tuile est haute', () => {
-    const bands = levelBands(0, 0, 10, 100, { N0: 1, N1: 1, N2: 0, N3: 0, N4: 0, N5: 0, REF: 0 })
+    const bands = levelBands(0, 0, 10, 100, { N0: 1, N1: 1, N2: 0, N3: 0, N4: 0, REF: 0 })
     expect(bands.map((b) => [b.y, b.height])).toEqual([
       [0, 50],
       [50, 50],
     ])
   })
   test('rien à découper', () => {
-    expect(levelBands(0, 0, 10, 10, { N0: 0, N1: 0, N2: 0, N3: 0, N4: 0, N5: 0, REF: 0 })).toEqual([])
+    expect(levelBands(0, 0, 10, 10, { N0: 0, N1: 0, N2: 0, N3: 0, N4: 0, REF: 0 })).toEqual([])
   })
 })
 

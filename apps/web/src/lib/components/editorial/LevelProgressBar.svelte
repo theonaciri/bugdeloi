@@ -3,7 +3,7 @@ import { formatInt } from '#lib/format.ts'
 import { type Level, type LevelCounts, levelName, levelSlug } from '#lib/levels.ts'
 
 /**
- * Barre multicolore de la répartition des niveaux (★, N5, N4, N3, N2, N1, N0) en SVG pur
+ * Barre multicolore de la répartition des niveaux (★, N4, N4, N3, N2, N1, N0) en SVG pur
  * (aucun attribut `style=`, compatible avec la CSP stricte par empreintes).
  * Les largeurs sont ajustées : une largeur minimale de 14 unités sur 1 000 est appliquée avant
  * normalisation, pour qu'un niveau non nul reste visible ; la largeur finale peut donc être un peu
@@ -22,7 +22,7 @@ let {
   label?: string
 } = $props()
 
-const ORDER: Level[] = ['REF', 'N5', 'N4', 'N3', 'N2', 'N1', 'N0']
+const ORDER: Level[] = ['REF', 'N4', 'N3', 'N2', 'N1', 'N0']
 const total = $derived(ORDER.reduce((sum, l) => sum + counts[l], 0))
 
 /** Alternative textuelle complète : la couleur ne porte jamais seule la répartition. */

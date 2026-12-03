@@ -9,7 +9,7 @@ export { LEVEL_INFO, LEVEL_RANK, LEVELS, type Level }
 export type LevelCounts = Record<Level, number>
 
 export function emptyLevelCounts(): LevelCounts {
-  return { N0: 0, N1: 0, N2: 0, N3: 0, N4: 0, N5: 0, REF: 0 }
+  return { N0: 0, N1: 0, N2: 0, N3: 0, N4: 0, REF: 0 }
 }
 
 /** Niveau inconnu en base (valeur hors échelle) : traité comme N0, le plus prudent. */
@@ -28,7 +28,7 @@ export function totalOf(counts: LevelCounts): number {
   return n
 }
 
-/** Nombre d'articles au niveau `min` ou au-dessus (★ Référence compte au-dessus de N5). */
+/** Nombre d'articles au niveau `min` ou au-dessus (★ Référence compte au-dessus de N4). */
 export function countAtLeast(counts: LevelCounts, min: Level): number {
   let n = 0
   for (const l of LEVELS) if (LEVEL_RANK[l] >= LEVEL_RANK[min]) n += counts[l]
