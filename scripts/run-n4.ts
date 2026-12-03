@@ -195,6 +195,9 @@ print(json.dumps(info, indent=2, ensure_ascii=False))
   console.log(`Scope   : ${article.scopeName}`)
   console.log('\n--- Interface Python générée par Catala 1.3.2 ---')
   console.log(proc.stdout.toString().trim())
+  console.log(
+    '\nRappel runtime Python : constructeurs CatalaStruct en arguments nommés ; rt.Date((aaaa, mm, jj)), rt.Bool(b), rt.Money(centimes), rt.AssertionFailed.',
+  )
   const testIdx = article.source.indexOf('#[test]')
   const rulePart = testIdx >= 0 ? article.source.slice(0, testIdx) : article.source
   console.log('\n--- Bloc de règles Catala (hors #[test]) ---')
@@ -216,29 +219,48 @@ function runN4(article: ArticleMatch, specPath: string, customSlug?: string) {
   const { engine, image } = detectEngineAndImage()
   const modName = article.declaredModule ?? `N4_${article.legiarti}`
   const diffScript = `${buildPythonHarness(article.relPath, modName, article.declaredModule !== null)}
-import importlib.util
+import contextlib, importlib.util
 spec_loader = importlib.util.spec_from_file_location('n4_spec', '/spec.py')
 n4_spec = importlib.util.module_from_spec(spec_loader)
-spec_loader.loader.exec_module(n4_spec)
 
 def _req_int(name, val):
     if isinstance(val, bool) or not isinstance(val, int):
         raise TypeError(f"{name} doit être un entier strict (reçu {val!r}).")
     return val
 
-diff_raw = n4_spec.run_differential(mod, rt)
+# Catala imprime les valeurs d'une assertion échouée sur stdout avant de lever rt.AssertionFailed.
+# Redirige stdout vers stderr pendant le chargement et l'exécution de spec.py afin de réserver stdout au JSON.
+with contextlib.redirect_stdout(sys.stderr):
+    spec_loader.loader.exec_module(n4_spec)
+    diff_raw = n4_spec.run_differential(mod, rt)
+
 thresholds_tested = [str(x).strip() for x in diff_raw.get("thresholdsTested", []) if str(x).strip()]
+if "divergences" in diff_raw:
+    divergences = _req_int("divergences", diff_raw["divergences"])
+    unexplained = _req_int("unexplainedDivergences", diff_raw.get("unexplainedDivergences", divergences))
+elif "unexplainedDivergences" in diff_raw:
+    unexplained = _req_int("unexplainedDivergences", diff_raw["unexplainedDivergences"])
+    divergences = unexplained
+else:
+    raise KeyError("divergences ou unexplainedDivergences requis dans le retour de run_differential.")
+
 diff_report = {
     "totalCases": _req_int("totalCases", diff_raw["totalCases"]),
     "thresholdCasesIncluded": _req_int("thresholdCasesIncluded", diff_raw.get("thresholdCasesIncluded", 0)),
     "thresholdsTested": thresholds_tested,
-    "divergences": _req_int("divergences", diff_raw["divergences"]),
-    "unexplainedDivergences": _req_int("unexplainedDivergences", diff_raw.get("unexplainedDivergences", diff_raw["divergences"])),
+    "divergences": divergences,
+    "unexplainedDivergences": unexplained,
     "samples": list(diff_raw.get("samples", [])),
     "seed": _req_int("seed", diff_raw.get("seed", getattr(n4_spec, "SEED", 20261203))),
     "note": diff_raw.get("note", "Un compte, pas une probabilité. Différentiel Catala 1.3.2 (cible Python) contre implémentation indépendante de l'article ${article.articleNumber} (${article.legiarti})."),
 }
-mutants = [[str(a), str(b), str(c), str(d)] for (a, b, c, d) in list(getattr(n4_spec, "MUTANTS", []))]
+mutants = []
+for m in list(getattr(n4_spec, "MUTANTS", [])):
+    if isinstance(m, dict):
+        mutants.append([str(m["id"]), str(m["description"]), str(m["old"]), str(m["new"])])
+    else:
+        a, b, c, d = m
+        mutants.append([str(a), str(b), str(c), str(d)])
 print(json.dumps({"diff": diff_report, "mutants": mutants}, indent=2, ensure_ascii=False))
 `
 
