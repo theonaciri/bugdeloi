@@ -243,11 +243,9 @@ describe('tools/bdl.sh', () => {
     const statusFile = join(repo, 'post-status')
     await writeFile(join(repo, 'bin', 'bun'), '#!/bin/bash\nexit 0\n', { mode: 0o755 })
     // Pendant le contrôle, le guichet se met à répondre 410 ; le renouvellement (1 s) le voit.
-    await writeFile(
-      join(repo, 'bin', 'podman'),
-      `#!/bin/bash\nprintf 410 > "${statusFile}"\nsleep 3\n`,
-      { mode: 0o755 },
-    )
+    await writeFile(join(repo, 'bin', 'podman'), `#!/bin/bash\nprintf 410 > "${statusFile}"\nsleep 3\n`, {
+      mode: 0o755,
+    })
     expect(run(['next']).code).toBe(0)
     const result = run(['check', task], {
       BDL_KEEPALIVE: '1',
