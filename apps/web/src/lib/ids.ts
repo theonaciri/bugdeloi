@@ -8,3 +8,14 @@ export const LEGIARTI_PATTERN = /^LEGIARTI\d{12}$/
 export function isLegiarti(value: string | null | undefined): value is string {
   return !!value && LEGIARTI_PATTERN.test(value)
 }
+
+/**
+ * Identifiant de tâche du guichet (`analyst-…`, `translate-…[-vN]`, `oracle-…`). Seule forme acceptée
+ * pour un paramètre d'URL recopié dans une consigne d'agent : tout autre texte serait une injection.
+ */
+export const TASK_ID_PATTERN =
+  /^(analyst)-(LEGIARTI\d{12})$|^(translate)-(LEGIARTI\d{12})(?:-(v\d+))?$|^(oracle)-(LEGIARTI\d{12})$/
+
+export function isTaskId(value: string | null | undefined): value is string {
+  return !!value && TASK_ID_PATTERN.test(value)
+}

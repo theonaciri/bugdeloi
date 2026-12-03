@@ -1,9 +1,18 @@
 <script lang="ts">
 import { VERDICT_LABEL } from '@bugdeloi/core/findings'
+import { AuthorChip, Disclosure, ShareBar } from '#lib/components/editorial/index.ts'
 import FlowDiagram from '#lib/components/FlowDiagram.svelte'
 import { findingSteps } from '#lib/finding-guide.ts'
 import { etatLabel, formatDateTime, formatLegiDate } from '#lib/format.ts'
 import type { PageProps } from './$types'
+
+const STATUS: Record<string, { label: string; pill: string }> = {
+  candidate: { label: 'Candidat', pill: 'pill-sky' },
+  reproduced: { label: 'Reproduit', pill: 'pill-amber' },
+  qualified: { label: 'Qualifié par un juriste', pill: 'pill-emerald' },
+  published: { label: 'Publié après verdict humain', pill: 'pill-emerald' },
+  rejected: { label: 'Écarté par un juriste', pill: 'pill-coral' },
+}
 
 let { data }: PageProps = $props()
 const item = $derived(data.finding)
@@ -11,6 +20,7 @@ const rejected = $derived(item.status === 'rejected')
 const pending = $derived(item.status === 'candidate' || item.status === 'reproduced')
 const title = $derived(item.type === 'SYNTAXE' ? 'Défaut typographique' : item.typeLabel)
 const currentStep = $derived(findingSteps.findIndex((step) => step.status === item.status))
+const status = $derived(STATUS[item.status] ?? { label: 'Statut indisponible', pill: 'pill-neutral' })
 const otherArticles = $derived(
   item.articles.filter((article) => article.id !== item.source?.id && article.id !== item.target?.id),
 )
@@ -32,7 +42,7 @@ function articleLabel(ref: typeof item.source, fallback: string) {
 </svelte:head>
 
 <article>
-  <header class="bg-bg">
+  <header class="band-wash">
     <div class="container-wide space-y-5 py-12 sm:py-16">
       <p class="text-sm">
         <a href={rejected ? '/anomalies/cimetiere' : '/anomalies'}>
@@ -40,19 +50,13 @@ function articleLabel(ref: typeof item.source, fallback: string) {
         </a>
       </p>
       <h1 class="text-4xl tracking-tight sm:text-5xl">{title}</h1>
-      <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-muted">
-        <code class="text-sm">{item.id}</code>
-        {#if rejected}
-          <strong class="text-ink">Écarté par un juriste</strong>
-        {:else if item.status === 'published'}
-          <strong class="text-ink">Publié après verdict humain</strong>
-        {:else if item.status === 'qualified'}
-          <strong class="text-ink">Qualifié par un juriste</strong>
-        {/if}
-      </p>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <code class="text-sm text-muted">{item.id}</code>
+        <span class="pill {status.pill}">{status.label}</span>
+      </div>
 
       {#if pending}
-        <div class="max-w-3xl space-y-1 rounded-xl bg-notice/70 p-5 text-notice-ink">
+        <div class="max-w-3xl space-y-1 rounded-[var(--radius-lg)] border border-amber-line bg-notice p-5 text-notice-ink">
           <p class="font-semibold">En attente de qualification</p>
           <p class="text-sm leading-relaxed">
             {#if item.status === 'reproduced'}
@@ -66,13 +70,15 @@ function articleLabel(ref: typeof item.source, fallback: string) {
           </p>
         </div>
       {/if}
+      <ShareBar title={title} text={`${title} · ${item.id} (${status.label}) · BugDeLoi`} />
     </div>
   </header>
 
-  <div class="border-t border-line bg-surface">
+  <div class="border-t border-line bg-bg">
     <div class="container-wide space-y-12 py-12 sm:py-16">
       <section class="max-w-3xl space-y-4" aria-labelledby="constat">
         <h2 id="constat" class="text-2xl sm:text-3xl">Ce que le programme a repéré</h2>
+        <AuthorChip institution="sweep" size="sm" />
         {#if item.type === 'REF_MORTE'}
           <p class="leading-relaxed">Un article en vigueur renvoie à un article que le programme a identifié comme abrogé à la date du contrôle.</p>
           <FlowDiagram
@@ -87,10 +93,9 @@ function articleLabel(ref: typeof item.source, fallback: string) {
             Un renvoi à un ancien texte peut être volontaire. Une règle de transition peut, par exemple, maintenir
             les anciennes règles pour certaines situations. Un juriste examine le contexte du renvoi pour trancher.
           </p>
-          <details class="text-sm">
-            <summary class="cursor-pointer font-semibold">Afficher le signalement enregistré par le programme</summary>
-            <p class="mt-2 leading-relaxed">{item.claim}</p>
-          </details>
+          <Disclosure title="Afficher le signalement enregistré par le programme">
+            <p class="text-sm leading-relaxed">{item.claim}</p>
+          </Disclosure>
         {:else}
           <p class="leading-relaxed">{item.claim}</p>
         {/if}
@@ -98,19 +103,20 @@ function articleLabel(ref: typeof item.source, fallback: string) {
 
       <section class="space-y-4 border-t border-line pt-8" aria-labelledby="verification">
         <h2 id="verification" class="text-2xl sm:text-3xl">Avancement des contrôles</h2>
-        <ol class="grid border-y border-line sm:grid-cols-2 lg:grid-cols-4" aria-label="Étapes de traitement du signalement">
+        <ol class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Étapes de traitement du signalement">
           {#each findingSteps as step, index (step.status)}
             {@const reached = rejected ? index < 2 : index < currentStep}
             {@const active = item.status === step.status}
             <li
-              class="border-line px-4 py-4 max-sm:border-b max-sm:last:border-b-0 sm:border-l sm:nth-[odd]:border-l-0 lg:nth-[odd]:border-l lg:first:border-l-0 {active ? 'bg-brand-soft' : ''}"
+              class="space-y-2 rounded-[var(--radius-xl)] border bg-surface p-4
+                {active ? 'border-line-strong ring-1 ring-line-strong' : 'border-line'}"
               aria-current={active ? 'step' : undefined}
             >
-              <p class="font-semibold">{step.term}</p>
-              <p class="mt-1 text-xs {active ? 'font-semibold text-brand-strong' : 'text-muted'}">
+              <p class="font-display text-lg font-bold">{step.term}</p>
+              <p class="pill {(active || reached ? STATUS[step.status]?.pill : null) ?? 'pill-neutral'}">
                 {active ? 'Étape actuelle' : reached ? 'Étape terminée' : rejected ? 'Étape non atteinte' : 'Étape à venir'}
               </p>
-              <p class="mt-2 text-sm leading-relaxed">{step.definition}</p>
+              <p class="text-sm leading-relaxed text-muted">{step.definition}</p>
             </li>
           {/each}
         </ol>
@@ -126,7 +132,7 @@ function articleLabel(ref: typeof item.source, fallback: string) {
         {#if item.excerpts.length > 0}
           <p class="text-sm leading-relaxed text-muted">Le surlignage montre le passage relevé par le programme dans les extraits du certificat.</p>
           {#each item.excerpts as excerpt}
-            <blockquote class="wrap-anywhere whitespace-pre-wrap rounded-xl bg-bg p-5 font-law text-lg leading-relaxed">{excerpt.before}<mark class="rounded bg-notice text-notice-ink">{excerpt.marked}</mark>{excerpt.after}</blockquote>
+            <blockquote class="wrap-anywhere whitespace-pre-wrap rounded-[var(--radius-xl)] border border-line bg-surface p-5 font-law text-lg leading-relaxed">{excerpt.before}<mark>{excerpt.marked}</mark>{excerpt.after}</blockquote>
           {/each}
         {:else}
           <p class="text-muted">Le dossier ne contient pas d’extrait. Les liens vers Légifrance ci-dessous donnent accès aux textes concernés.</p>
@@ -164,8 +170,8 @@ function articleLabel(ref: typeof item.source, fallback: string) {
         {/if}
       </section>
 
-      <div class="grid gap-8 border-t border-line pt-8 lg:grid-cols-2">
-        <section class="min-w-0 space-y-3" aria-labelledby="controle-independant">
+      <div class="grid gap-4 border-t border-line pt-8 lg:grid-cols-2">
+        <section class="min-w-0 space-y-3 rounded-[var(--radius-xl)] border border-line bg-surface p-5 sm:p-6" aria-labelledby="controle-independant">
           <h2 id="controle-independant" class="text-2xl sm:text-3xl">Contrôle indépendant</h2>
           <p class="leading-relaxed text-muted">
             Un second programme examine les archives séparément pour voir s’il retrouve le même signalement.
@@ -189,13 +195,16 @@ function articleLabel(ref: typeof item.source, fallback: string) {
           {/if}
         </section>
 
-        <section class="min-w-0 space-y-3 border-t border-line pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0" aria-labelledby="verdict">
+        <section class="min-w-0 space-y-3 rounded-[var(--radius-xl)] border border-line bg-surface p-5 sm:p-6" aria-labelledby="verdict">
           <h2 id="verdict" class="text-2xl sm:text-3xl">Verdict humain</h2>
           {#if item.qualification}
-            <p class="text-sm">
-              <strong>{VERDICT_LABEL[item.qualification.verdict]}</strong> · @{item.qualification.reviewer} ·
-              <time datetime={item.qualification.qualified_at}>{formatDateTime(item.qualification.qualified_at)}</time>
-            </p>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <AuthorChip handle={item.qualification.reviewer} roleLabel="Relecture humaine" size="sm" />
+              <time class="text-sm text-muted" datetime={item.qualification.qualified_at}>
+                {formatDateTime(item.qualification.qualified_at)}
+              </time>
+            </div>
+            <p class="pill {status.pill}">{VERDICT_LABEL[item.qualification.verdict]}</p>
             <p class="whitespace-pre-wrap leading-relaxed">{item.qualification.note}</p>
             <p class="text-sm"><a href="https://github.com/theonaciri/bugdeloi/commit/{item.qualification.commit}" rel="external">Consulter le verdict signé sur GitHub</a></p>
           {:else if pending}
@@ -214,19 +223,17 @@ function articleLabel(ref: typeof item.source, fallback: string) {
       <p class="max-w-3xl leading-relaxed text-muted">
         Le certificat regroupe les données et les versions utilisées pour le contrôle. La commande permet de relancer ce contrôle.
       </p>
-      <div class="divide-y divide-line border-y border-line">
-        <details class="py-4">
-          <summary class="cursor-pointer font-semibold">Afficher la commande pour relancer le contrôle</summary>
+      <div class="grid max-w-4xl gap-3">
+        <Disclosure title="Commande de rejeu">
           {#if item.replay}
-            <pre class="mt-3 wrap-anywhere whitespace-pre-wrap rounded-xl bg-surface p-4 text-sm"><code>{item.replay}</code></pre>
+            <pre class="wrap-anywhere whitespace-pre-wrap rounded-[var(--radius)] bg-obs-bg p-4 text-sm text-obs-ink"><code>{item.replay}</code></pre>
           {:else}
-            <p class="mt-3 text-sm text-muted">Le certificat ne contient aucune commande.</p>
+            <p class="text-sm text-muted">Le certificat ne contient aucune commande.</p>
           {/if}
-        </details>
-        <details class="py-4">
-          <summary class="cursor-pointer font-semibold">Afficher le certificat complet (JSON)</summary>
-          <pre class="mt-3 wrap-anywhere whitespace-pre-wrap rounded-xl bg-surface p-4 text-sm"><code>{item.certificate}</code></pre>
-        </details>
+        </Disclosure>
+        <Disclosure title="Certificat complet (JSON)">
+          <pre class="wrap-anywhere whitespace-pre-wrap rounded-[var(--radius)] bg-obs-bg p-4 text-sm text-obs-ink"><code>{item.certificate}</code></pre>
+        </Disclosure>
       </div>
     </div>
   </section>

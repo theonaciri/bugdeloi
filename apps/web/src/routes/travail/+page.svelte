@@ -45,9 +45,9 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
   />
 </svelte:head>
 
-<section class="bg-bg">
+<section class="band-wash border-b border-line">
   <div class="container-wide py-12 sm:py-16">
-    <h1 class="max-w-4xl text-4xl tracking-tight text-ink sm:text-5xl">
+    <h1 class="max-w-4xl text-[2.4rem] leading-[1.02] text-ink sm:text-[3.4rem]">
       Parcourir le travail par niveau de preuve
     </h1>
     <p class="mt-4 max-w-[60ch] text-lg leading-relaxed text-muted">
@@ -61,7 +61,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
         <a
           href={hrefFor({ niveau: 'formalises', page: 1 })}
           aria-current={data.niveau === 'formalises' ? 'page' : undefined}
-          class="inline-flex items-center gap-2 rounded-[var(--radius)] border border-line px-4 py-2 text-sm font-medium no-underline transition hover:border-brand aria-[current=page]:border-brand aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-brand-strong"
+          class="filter-pill gap-2 px-4 py-2 text-sm"
         >
           <span>Formalisés (N1 à N5 et ★)</span>
           <span class="text-xs tabular text-muted">{formatInt(data.formalisesTotal)}</span>
@@ -69,7 +69,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
         <a
           href={hrefFor({ niveau: 'analyses', categorie: 'all', page: 1 })}
           aria-current={data.niveau === 'analyses' ? 'page' : undefined}
-          class="inline-flex items-center gap-2 rounded-[var(--radius)] border border-line px-4 py-2 text-sm font-medium no-underline transition hover:border-brand aria-[current=page]:border-brand aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-brand-strong"
+          class="filter-pill gap-2 px-4 py-2 text-sm"
         >
           <span>Analyses (détail N1)</span>
           <span class="text-xs tabular text-muted">{formatInt(data.analysesTotal)}</span>
@@ -78,7 +78,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
           <a
             href={hrefFor({ niveau: lvl, page: 1 })}
             aria-current={data.niveau === lvl ? 'page' : undefined}
-            class="inline-flex items-center gap-2 rounded-[var(--radius)] border border-line px-4 py-2 text-sm font-medium no-underline transition hover:border-brand aria-[current=page]:border-brand aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-brand-strong"
+            class="filter-pill gap-2 px-4 py-2 text-sm"
           >
             <span>{levelName(lvl)}</span>
             <span class="text-xs tabular text-muted">{formatInt(data.counts[lvl])}</span>
@@ -87,7 +87,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
         <a
           href={hrefFor({ niveau: 'all', page: 1 })}
           aria-current={data.niveau === 'all' ? 'page' : undefined}
-          class="inline-flex items-center gap-2 rounded-[var(--radius)] border border-line px-4 py-2 text-sm font-medium no-underline transition hover:border-brand aria-[current=page]:border-brand aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-brand-strong"
+          class="filter-pill gap-2 px-4 py-2 text-sm"
         >
           <span>Tous</span>
           <span class="text-xs tabular text-muted">{formatInt(data.allTotal)}</span>
@@ -100,7 +100,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
           <a
             href={hrefFor({ niveau: 'analyses', categorie: 'all', page: 1 })}
             aria-current={data.categorie === 'all' ? 'page' : undefined}
-            class="inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-line px-3.5 py-1.5 text-xs font-medium no-underline hover:border-brand aria-[current=page]:border-brand aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-brand-strong"
+            class="filter-pill gap-1.5 px-3.5 py-1.5 text-xs"
           >
             <span>Toutes les analyses</span>
             <span class="tabular text-muted">{formatInt(data.analysesTotal)}</span>
@@ -109,7 +109,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
             <a
               href={hrefFor({ niveau: 'analyses', categorie: cat.key, page: 1 })}
               aria-current={data.categorie === cat.key ? 'page' : undefined}
-              class="inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-line px-3.5 py-1.5 text-xs font-medium no-underline hover:border-brand aria-[current=page]:border-brand aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-brand-strong"
+              class="filter-pill gap-1.5 px-3.5 py-1.5 text-xs"
             >
               <span>{cat.label}</span>
               <span class="tabular text-muted">{formatInt(data.analysesByCategory[cat.key])}</span>
@@ -123,7 +123,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
         <a
           href={hrefFor({ code: 'all', page: 1 })}
           aria-current={data.code === 'all' ? 'page' : undefined}
-          class="rounded-[var(--radius)] border border-line px-3.5 py-1.5 text-xs font-medium no-underline hover:border-brand aria-[current=page]:border-brand aria-[current=page]:bg-surface aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+          class="filter-pill px-3.5 py-1.5 text-xs"
         >
           Tous les codes
         </a>
@@ -131,7 +131,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
           <a
             href={hrefFor({ code: key, page: 1 })}
             aria-current={data.code === key ? 'page' : undefined}
-            class="rounded-[var(--radius)] border border-line px-3.5 py-1.5 text-xs font-medium no-underline hover:border-brand aria-[current=page]:border-brand aria-[current=page]:bg-surface aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+            class="filter-pill px-3.5 py-1.5 text-xs"
           >
             {CODES[key].title}
           </a>
@@ -141,7 +141,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
   </div>
 </section>
 
-<section class="border-t border-line bg-surface">
+<section class="bg-bg">
   <div class="container-wide py-12 sm:py-16">
     <div class="flex flex-wrap items-baseline justify-between gap-4">
       <p class="text-sm text-muted">
@@ -157,10 +157,10 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
     </div>
 
     {#if data.niveau === 'analyses' && data.analysesItems.length > 0}
-      <div class="mt-6 overflow-x-auto rounded-xl border border-line bg-bg">
+      <div class="mt-6 overflow-x-auto rounded-[var(--radius-xl)] border border-line bg-surface shadow-xs">
         <table class="w-full min-w-[44rem] border-collapse text-left text-sm">
           <thead>
-            <tr class="border-b border-line bg-surface text-xs uppercase tracking-wide text-muted">
+            <tr class="border-b border-line bg-surface-2 text-xs uppercase tracking-wide text-muted">
               <th scope="col" class="px-4 py-3 font-semibold">Catégorie</th>
               <th scope="col" class="px-4 py-3 font-semibold">Article</th>
               <th scope="col" class="px-4 py-3 font-semibold">Interface proposée</th>
@@ -170,9 +170,9 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
           </thead>
           <tbody class="divide-y divide-line">
             {#each data.analysesItems as entry (entry.id)}
-              <tr>
+              <tr class="transition-colors hover:bg-bg">
                 <td class="px-4 py-3">
-                  <span class="inline-block rounded-[var(--radius)] bg-surface-2 px-2.5 py-0.5 text-xs font-semibold text-ink">
+                  <span class="inline-block rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-semibold text-ink">
                     {CATEGORY_LABEL[entry.category] ?? entry.category}
                   </span>
                 </td>
@@ -200,10 +200,10 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
         </table>
       </div>
     {:else if data.items.length > 0}
-      <div class="mt-6 overflow-x-auto rounded-xl border border-line bg-bg">
+      <div class="mt-6 overflow-x-auto rounded-[var(--radius-xl)] border border-line bg-surface shadow-xs">
         <table class="w-full min-w-[40rem] border-collapse text-left text-sm">
           <thead>
-            <tr class="border-b border-line bg-surface text-xs uppercase tracking-wide text-muted">
+            <tr class="border-b border-line bg-surface-2 text-xs uppercase tracking-wide text-muted">
               <th scope="col" class="px-4 py-3 font-semibold">Niveau</th>
               <th scope="col" class="px-4 py-3 font-semibold">Article</th>
               <th scope="col" class="px-4 py-3 font-semibold">Code</th>
@@ -213,7 +213,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
           </thead>
           <tbody class="divide-y divide-line">
             {#each data.items as item (item.id)}
-              <tr>
+              <tr class="transition-colors hover:bg-bg">
                 <td class="px-4 py-3">
                   <LevelBadge level={item.level} />
                 </td>
@@ -251,7 +251,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
             {#if data.page > 1}
               <a
                 href={hrefFor({ page: data.page - 1 })}
-                class="rounded-[var(--radius)] border border-line bg-bg px-4 py-2 font-semibold no-underline hover:border-brand"
+                class="filter-pill px-4 py-2 font-semibold"
               >
                 ← Page précédente
               </a>
@@ -262,7 +262,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
             {#if data.page < data.totalPages}
               <a
                 href={hrefFor({ page: data.page + 1 })}
-                class="rounded-[var(--radius)] border border-line bg-bg px-4 py-2 font-semibold no-underline hover:border-brand"
+                class="filter-pill px-4 py-2 font-semibold"
               >
                 Page suivante →
               </a>
@@ -271,14 +271,14 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
         </nav>
       {/if}
     {:else}
-      <div class="mt-6 rounded-xl border border-line bg-bg p-8 text-center">
+      <div class="mt-6 rounded-[var(--radius-xl)] border border-line bg-surface shadow-xs p-8 text-center">
         <p class="font-display text-lg font-semibold text-ink">Aucun article à ce niveau pour l’instant.</p>
         <p class="mt-2 text-sm text-muted">
           Chaque contribution communautaire fait progresser les articles de N0 vers N5.
         </p>
         <a
           href="/join"
-          class="mt-4 inline-flex items-center rounded-[var(--radius)] bg-brand px-5 py-2.5 text-sm font-semibold text-white no-underline hover:bg-brand-strong"
+          class="btn btn-primary mt-4"
         >
           Contribuer en Catala →
         </a>
@@ -286,3 +286,25 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
     {/if}
   </div>
 </section>
+
+<style>
+  .filter-pill {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+  .filter-pill:hover {
+    border-color: var(--brand);
+  }
+  .filter-pill[aria-current='page'] {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    color: var(--brand-strong);
+  }
+</style>

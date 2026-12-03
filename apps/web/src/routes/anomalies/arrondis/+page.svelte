@@ -1,4 +1,6 @@
 <script lang="ts">
+import { Disclosure } from '#lib/components/editorial/index.ts'
+import { plural } from '#lib/format.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
@@ -18,6 +20,7 @@ const KIND_HELP = {
 } as const
 
 const KIND_MARK = { prescrit: '=', choisi: '?', implicite: '~' } as const
+const KIND_PILL = { prescrit: 'pill-emerald', choisi: 'pill-amber', implicite: 'pill-sky' } as const
 
 const total = $derived(data.byKind.prescrit + data.byKind.choisi + data.byKind.implicite)
 
@@ -35,7 +38,7 @@ const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
   />
 </svelte:head>
 
-<header class="bg-bg">
+<header class="band-wash">
   <div class="container-wide space-y-5 py-12 sm:py-16">
     <p class="text-sm"><a href="/anomalies">← Retour aux anomalies</a></p>
     <h1 class="text-4xl tracking-tight sm:text-5xl">Points d’arrondi du corpus</h1>
@@ -53,18 +56,18 @@ const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
   </div>
 </header>
 
-<section class="border-t border-line bg-surface" aria-labelledby="categories">
+<section class="border-t border-line bg-bg" aria-labelledby="categories">
   <div class="container-wide space-y-6 py-12 sm:py-16">
     <h2 id="categories" class="text-2xl sm:text-3xl">
       {total} points d’arrondi dans {data.files.length} fichiers
     </h2>
     <dl class="grid max-w-5xl gap-4 sm:grid-cols-3">
       {#each ['prescrit', 'choisi', 'implicite'] as const as kind (kind)}
-        <div class="space-y-2 border-t border-line pt-4">
-          <dt class="font-semibold">
-            <span aria-hidden="true" class="mono mr-1 text-muted">{KIND_MARK[kind]}</span>{KIND_LABEL[kind]}
+        <div class="space-y-3 rounded-[var(--radius-xl)] border border-line bg-surface p-5">
+          <dt class="pill {KIND_PILL[kind]}">
+            <span aria-hidden="true" class="mono">{KIND_MARK[kind]}</span>{KIND_LABEL[kind]}
           </dt>
-          <dd class="text-3xl">{data.byKind[kind]}</dd>
+          <dd class="font-display text-3xl font-bold tabular-nums">{data.byKind[kind]}</dd>
           <dd class="text-sm leading-relaxed text-muted">{KIND_HELP[kind]}</dd>
         </div>
       {/each}
@@ -76,48 +79,50 @@ const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
   <div class="container-wide space-y-8 py-12 sm:py-16">
     <h2 id="fichiers" class="text-2xl sm:text-3xl">Par fichier</h2>
     {#each data.files as entry (entry.file)}
-      <article class="max-w-5xl space-y-3">
+      <article class="max-w-5xl space-y-3 rounded-[var(--radius-xl)] border border-line bg-surface p-5 sm:p-6">
         <h3 class="mono text-sm [overflow-wrap:anywhere]">
           <a href="{repo}/corpus/{entry.file}" rel="external">{entry.file}</a>
         </h3>
-        <ul class="divide-y divide-line border-y border-line">
-          {#each entry.points as point (point.lines[0])}
-            <li class="grid gap-2 py-4 sm:grid-cols-12">
-              <div class="sm:col-span-4">
-                <p class="text-sm font-semibold">
-                  <span aria-hidden="true" class="mono mr-1 text-muted">{KIND_MARK[point.kind]}</span>{KIND_LABEL[
-                    point.kind
-                  ]}
-                </p>
-                {#if point.article}
-                  <p class="text-sm">
-                    <a href="/article/{point.article.legiarti}">Article {point.article.num}</a>
+        <Disclosure title={plural(entry.points.length, 'point d’arrondi', 'points d’arrondi')}>
+          <ul class="divide-y divide-line">
+            {#each entry.points as point (point.lines[0])}
+              <li class="grid gap-3 py-4 first:pt-0 last:pb-0 sm:grid-cols-12">
+                <div class="sm:col-span-4">
+                  <p class="pill {KIND_PILL[point.kind]}">
+                    <span aria-hidden="true" class="mono">{KIND_MARK[point.kind]}</span>{KIND_LABEL[
+                      point.kind
+                    ]}
                   </p>
-                {/if}
-              </div>
-              <div class="min-w-0 space-y-1 sm:col-span-8">
-                <p class="text-sm">
-                  {#if point.definition}<code>{point.definition}</code> ·{/if}
-                  {point.lines.length > 1 ? 'lignes' : 'ligne'}
-                  {#each point.lines as line, i (line)}{i > 0 ? ', ' : ''}<a
-                      href="{repo}/corpus/{entry.file}#L{line}"
-                      rel="external">{line}</a
-                    >{/each}
-                </p>
-                <pre class="mono overflow-x-auto text-xs text-muted"><code>{point.code}</code></pre>
-                {#if point.note}
-                  <p class="text-sm leading-relaxed">{point.note}</p>
-                {/if}
-              </div>
-            </li>
-          {/each}
-        </ul>
+                  {#if point.article}
+                    <p class="mt-1 text-sm">
+                      <a href="/article/{point.article.legiarti}">Article {point.article.num}</a>
+                    </p>
+                  {/if}
+                </div>
+                <div class="min-w-0 space-y-1 sm:col-span-8">
+                  <p class="text-sm">
+                    {#if point.definition}<code>{point.definition}</code> ·{/if}
+                    {point.lines.length > 1 ? 'lignes' : 'ligne'}
+                    {#each point.lines as line, i (line)}{i > 0 ? ', ' : ''}<a
+                        href="{repo}/corpus/{entry.file}#L{line}"
+                        rel="external">{line}</a
+                      >{/each}
+                  </p>
+                  <pre class="mono overflow-x-auto rounded-[var(--radius)] bg-obs-bg p-3 text-xs text-obs-ink"><code>{point.code}</code></pre>
+                  {#if point.note}
+                    <p class="text-sm leading-relaxed">{point.note}</p>
+                  {/if}
+                </div>
+              </li>
+            {/each}
+          </ul>
+        </Disclosure>
       </article>
     {/each}
   </div>
 </section>
 
-<section class="border-t border-line bg-surface" aria-labelledby="candidats">
+<section class="border-t border-line bg-bg" aria-labelledby="candidats">
   <div class="container-wide max-w-5xl space-y-5 py-12 sm:py-16">
     <h2 id="candidats" class="text-2xl sm:text-3xl">Ordre des arrondis comparé à OpenFisca</h2>
     <p class="max-w-3xl leading-relaxed text-muted">
@@ -128,7 +133,7 @@ const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
     </p>
     {#if data.candidates.length > 0}
       {#each data.candidates as candidate (candidate.motif)}
-        <div class="space-y-3">
+        <div class="space-y-3 rounded-[var(--radius-xl)] border border-line bg-surface p-5 sm:p-6">
           <p>
             Impôt sur le revenu : {candidate.nombre} foyers concernés, tous près du seuil de
             61 €. <a href="/experiences/openfisca">Voir la comparaison</a> ou

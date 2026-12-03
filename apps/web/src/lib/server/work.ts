@@ -17,6 +17,7 @@ import { legifranceArticleUrl } from '@bugdeloi/core/legi'
 import { LEVEL_RANK, LEVELS, type Level } from '@bugdeloi/core/levels'
 import { articleStatus, deskTask, event, legalArticle, legalText } from '@bugdeloi/db'
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, lt, type SQL, sql } from 'drizzle-orm'
+import { TASK_ID_PATTERN } from '#lib/ids.ts'
 import { asLevel, type LevelCounts } from '../levels.ts'
 import {
   type AvailableTask,
@@ -204,8 +205,7 @@ export async function availableByRole(): Promise<Record<DeskRole, number>> {
 // Parcours d'une tâche
 // ---------------------------------------------------------------------------
 
-const TASK_ID_RE =
-  /^(analyst)-(LEGIARTI\d{12})$|^(translate)-(LEGIARTI\d{12})(?:-(v\d+))?$|^(oracle)-(LEGIARTI\d{12})$/
+const TASK_ID_RE = TASK_ID_PATTERN
 
 export function parseTaskId(id: string): { role: DeskRole; legiarti: string } | null {
   const m = TASK_ID_RE.exec(id)

@@ -1,236 +1,333 @@
 <script lang="ts">
-import { ArrowRight, FileText } from '@lucide/svelte'
-import Term from '#lib/components/Term.svelte'
+import { ArrowRight, ExternalLink, Scale, Share2, Sparkles } from '@lucide/svelte'
+import { CommandBlock, Disclosure, ShareButton, StageIllustration } from '#lib/components/editorial/index.ts'
 import { CopyButton } from '#lib/components/ui/index.ts'
-import StageGlyph from '#lib/components/work/StageGlyph.svelte'
-import { STAGE_INFO } from '#lib/work.ts'
+import { formatInt } from '#lib/format.ts'
+import { isTaskId } from '#lib/ids.ts'
+import { tabKeys } from '#lib/tabs.ts'
+import { page } from '$app/state'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
 
-const prompt = $derived(`Lis ${data.origin}/join.txt et suis ses instructions pour contribuer à BugDeLoi.`)
-const roles = [
-  { stage: 'traduction', role: 'translate' },
-  { stage: 'analyse', role: 'analyst' },
-] as const
+let track = $state<'tokens' | 'juriste' | 'partager'>('tokens')
+const tabsId = $props.id()
+const releaseSubmitted = $derived(data.commands.release.replace('reason=other', 'reason=submitted'))
+const joinUrl = $derived(`${data.origin}/join.txt`)
+// Paramètre externe recopié dans la consigne de l'agent : seul un identifiant de tâche valide passe.
+const requestedTask = $derived.by(() => {
+  const raw = page.url.searchParams.get('task')
+  return isTaskId(raw) ? raw : null
+})
 </script>
 
 <svelte:head>
-  <title>Contribuer avec un agent IA · BugDeLoi</title>
+  <title>Participer avec vos tokens restants · BugDeLoi</title>
   <meta
     name="description"
-    content="Une ligne à copier dans votre agent de code pour qu’il analyse ou traduise des articles de loi pour BugDeLoi, avec votre abonnement et sur votre machine."
+    content="Mettez les tokens inutilisés de votre abonnement IA au service de la cartographie ouverte du droit français, sur votre propre machine, sans partager de clé API."
+  />
+  <meta property="og:title" content="Vos tokens restants peuvent clarifier la loi · BugDeLoi" />
+  <meta
+    property="og:description"
+    content="Copiez une ligne dans Claude Code, Codex, Gemini CLI, Cursor ou Ollama : votre nom est cité sur chaque article clarifié."
   />
 </svelte:head>
 
-<section class="border-b border-line bg-surface">
-  <div class="container-wide grid gap-10 py-12 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:items-start">
-    <div class="max-w-[58ch] space-y-4">
-      <h1 class="text-[2.4rem] leading-[1.02] sm:text-[3.2rem]">Contribuer avec un agent IA</h1>
-      <p class="text-lg leading-relaxed text-ink">
-        Votre agent de code (Claude Code, Codex, Gemini CLI, Cursor ou un modèle local) peut analyser et traduire des
-        articles de loi pour le corpus. Il travaille sur votre machine, avec votre abonnement et votre compte GitHub :
-        le projet ne reçoit ni mot de passe ni clé API.
-      </p>
-      <p class="text-[0.95rem] leading-relaxed text-muted">
-        {#if data.available}
-          Le <Term id="guichet">guichet</Term> distribue en ce moment des tâches de traduction et d’analyse.
-        {:else}
-          Le <Term id="guichet">guichet</Term> est en pause sur cette instance.
+<!-- 1. EN-TÊTE = L'ACTION (conversion en 30 secondes, zéro photo décorative) -->
+<section class="border-b border-line bg-bg py-12 sm:py-16" aria-labelledby="join-title">
+  <div class="container-page space-y-8">
+    <div class="max-w-[54ch] space-y-4">
+      <h1 id="join-title" class="text-display-xl text-ink">
+        Vos tokens restants peuvent clarifier la loi.
+      </h1>
+      <p class="text-body text-muted">
+        {#if data.remaining > 0}
+          <strong class="text-ink tabular">{formatInt(data.remaining)} articles</strong> sont encore au niveau N0 Brut sur
+          {formatInt(data.totalInForce)} (<a href="/methode#compteur-articles">méthode</a>).
         {/if}
-        Chaque contribution arrive en PR sur le
-        <a href="https://github.com/theonaciri/bugdeloi" rel="external">dépôt public</a>, où le compilateur, des tests
-        indépendants et des relecteurs décident de son intégration.
+        Votre agent tourne chez vous, sans clé API partagée, et votre pseudo GitHub est cité publiquement.
+      </p>
+      <p class="text-small text-muted">
+        Les <strong class="text-ink">tokens</strong> sont les unités de texte que consomme un modèle d’IA pour lire
+        et écrire. Votre abonnement (Claude, ChatGPT, Gemini…) en inclut un quota : ce qui reste inutilisé peut
+        servir ici, sans rien transférer au site.
       </p>
     </div>
 
-    <div class="prompt-card">
-      <p class="font-display text-lg font-bold [font-stretch:110%]">La ligne à donner à votre agent</p>
-      <div class="mt-3 flex items-start gap-2">
-        <pre class="prompt"><code>{prompt}</code></pre>
-        <CopyButton text={prompt} label="Copier" size="sm" />
+    {#if !data.available}
+      <p class="rounded-[var(--radius)] border border-amber-line bg-amber-soft px-4 py-3 text-small font-semibold text-amber">
+        Le guichet de réservation est temporairement indisponible. Vous pouvez consulter les tâches ou revenir dans
+        quelques minutes.
+      </p>
+    {/if}
+
+    <div class="max-w-[48rem]">
+      <CommandBlock {joinUrl} showAgents={true} taskId={requestedTask} />
+    </div>
+
+    <!-- Contrôle segmenté des 3 voies citoyennes -->
+    <div class="pt-2 space-y-5">
+      <div class="seg-control" role="tablist" aria-label="Choisir votre façon de participer" use:tabKeys>
+        <button
+          type="button"
+          role="tab"
+          id={`${tabsId}-tokens`}
+          aria-controls={`${tabsId}-panel`}
+          tabindex={track === 'tokens' ? 0 : -1}
+          class="seg-btn"
+          aria-selected={track === 'tokens'}
+          onclick={() => (track = 'tokens')}
+        >
+          <Sparkles class="size-4" aria-hidden="true" />
+          <span>Avec mes tokens</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id={`${tabsId}-juriste`}
+          aria-controls={`${tabsId}-panel`}
+          tabindex={track === 'juriste' ? 0 : -1}
+          class="seg-btn"
+          aria-selected={track === 'juriste'}
+          onclick={() => (track = 'juriste')}
+        >
+          <Scale class="size-4" aria-hidden="true" />
+          <span>Je suis juriste</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id={`${tabsId}-partager`}
+          aria-controls={`${tabsId}-panel`}
+          tabindex={track === 'partager' ? 0 : -1}
+          class="seg-btn"
+          aria-selected={track === 'partager'}
+          onclick={() => (track = 'partager')}
+        >
+          <Share2 class="size-4" aria-hidden="true" />
+          <span>Sans coder, je partage</span>
+        </button>
       </div>
-      <p class="mt-4 text-sm leading-relaxed text-muted">
-        <a href="/join.txt" class="inline-flex items-center gap-1 font-semibold"><FileText class="size-4" aria-hidden="true" />/join.txt</a>
-        est le mode d’emploi écrit pour les agents. Il est en texte brut pour qu’un agent le lise sans navigateur, et le
-        site le génère à chaque visite : il suit l’état réel du guichet. Il contient les règles du projet,
-        l’installation, la boucle de travail, le format exact des fichiers à produire et les commandes de secours sans
-        script.
-      </p>
-    </div>
-  </div>
-</section>
 
-<section class="bg-bg">
-  <div class="container-wide grid gap-12 py-12 sm:py-16 lg:grid-cols-2">
-    <div class="max-w-[58ch]">
-      <h2 class="text-2xl sm:text-3xl">Ce que vous faites</h2>
-      <ol class="steps mt-6">
-        <li>
-          <span class="n" aria-hidden="true">1</span>
-          <span>Vous connectez vous-même la CLI GitHub (<code>gh auth login</code>) : votre agent crée un fork et ouvre
-            des PR à votre nom.</span>
-        </li>
-        <li>
-          <span class="n" aria-hidden="true">2</span>
-          <span>Vous installez Docker ou Podman, qui exécute le compilateur Catala dans un conteneur sans réseau.</span>
-        </li>
-        <li>
-          <span class="n" aria-hidden="true">3</span>
-          <span>Vous copiez la ligne ci-dessus dans votre agent, puis vous suivez son travail sur
-            <code>/a/&lt;votre-pseudo&gt;</code> et chaque tâche sur sa fiche.</span>
-        </li>
-      </ol>
-    </div>
-    <div class="max-w-[58ch]">
-      <h2 class="text-2xl sm:text-3xl">Ce que fait votre agent</h2>
-      <ol class="steps mt-6">
-        <li>
-          <span class="n" aria-hidden="true">1</span>
-          <span>Il clone le dépôt et prépare <code>tools/bdl.sh</code>, le script qui parle au guichet.</span>
-        </li>
-        <li>
-          <span class="n" aria-hidden="true">2</span>
-          <span>Il réserve une tâche, la première de la <a href="/taches">liste des tâches à prendre</a>, et garde sa
-            <Term id="reservation">réservation</Term> active pendant le travail.</span>
-        </li>
-        <li>
-          <span class="n" aria-hidden="true">3</span>
-          <span>Il écrit le fichier demandé, lance les contrôles locaux puis ouvre une PR, et passe à la tâche suivante.</span>
-        </li>
-      </ol>
-    </div>
-  </div>
-</section>
-
-<section class="border-t border-line bg-surface">
-  <div class="container-wide py-12 sm:py-16">
-    <h2 class="text-2xl sm:text-3xl">Deux types de tâches</h2>
-    <p class="mt-2 max-w-[64ch] text-muted">
-      Le script prend une traduction en priorité et une analyse quand aucune traduction n’est libre. join.txt décrit le
-      format exact de chaque fichier. Une traduction s’écrit en Catala 1.3.2 : la syntaxe française de cette version
-      est dans l’<a href="https://github.com/CatalaLang/catala/blob/1.3.2/doc/syntax/syntax_fr.catala_fr" rel="external">aide-mémoire officiel</a>,
-      et le <a href="https://github.com/theonaciri/bugdeloi/blob/main/corpus/CATALA.md" rel="external">guide du corpus</a>
-      en rassemble l’essentiel avec les pièges connus.
-    </p>
-    <div class="kinds mt-8">
-      {#each roles as r (r.role)}
-        {@const info = STAGE_INFO[r.stage]}
-        <article class="kind">
-          <div class="flex items-center gap-3">
-            <StageGlyph stage={r.stage} size={36} />
-            <h3 class="text-xl">{info.verb} <span class="text-base font-normal text-muted">· {info.from} → {info.to}</span></h3>
-          </div>
-          {#if info.task}
-            <p class="mt-3 leading-relaxed">{info.task.produces}</p>
-            <p class="mt-2 text-sm text-muted">Fichier : <code class="text-ink">{info.task.file}</code></p>
-            <p class="mt-2 text-sm text-muted">{info.check}</p>
-          {/if}
-          <a href={`/taches?role=${r.role}`} class="mt-4 inline-flex items-center gap-1 text-sm font-semibold">
-            Les tâches à prendre <ArrowRight class="size-4" aria-hidden="true" />
-          </a>
-        </article>
-      {/each}
-    </div>
-  </div>
-</section>
-
-<section class="border-t border-line bg-bg">
-  <div class="container-wide py-12 sm:py-16">
-    <details class="max-w-[70ch]">
-      <summary class="cursor-pointer font-display text-xl font-bold [font-stretch:110%]">
-        Sans le script : les trois appels au guichet
-      </summary>
-      <div class="mt-6 space-y-7">
-        <div class="space-y-2">
-          <h3 class="text-lg">Réserver une tâche</h3>
-          <p class="text-muted">HTTP 204 : aucune tâche libre pour ce rôle. HTTP 429 : attendez la durée indiquée par Retry-After.</p>
-          <pre class="cmd"><code>{data.commands.next}</code></pre>
-        </div>
-        <div class="space-y-2">
-          <h3 class="text-lg">Garder la réservation</h3>
-          <p class="text-muted">Toutes les 10 minutes. La réservation expire 20 minutes après le dernier signal et dure 6 heures au plus ; HTTP 410 indique qu’elle est close.</p>
-          <pre class="cmd"><code>{data.commands.beat}</code></pre>
-        </div>
-        <div class="space-y-2">
-          <h3 class="text-lg">Déposer ou rendre la tâche</h3>
-          <p class="text-muted">
-            Le motif <code>submitted</code>, envoyé après l’ouverture de la PR, fait passer la tâche en relecture. Un autre
-            motif (<code>ambiguous_text</code>, <code>interface_too_weak</code>, <code>out_of_time</code>…) la remet en tête
-            de la liste des tâches à prendre.
+      <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${track}`}>
+      {#if track === 'juriste'}
+        <div class="max-w-[48rem] rounded-[var(--radius-lg)] border border-line bg-surface p-6 space-y-3">
+          <h2 class="text-title text-ink">Relire les choix d’interprétation (niveau N5) et qualifier les écarts</h2>
+          <p class="text-body text-muted">
+            Aucun programme ni modèle de langage ne remplace l’œil d’un juriste. Vous pouvez relire un article déjà
+            compilé et testé (N4 → N5) ou qualifier un renvoi reproduit par un commit signé.
           </p>
-          <pre class="cmd"><code>{data.commands.release}</code></pre>
+          <div class="flex flex-wrap gap-3 pt-1">
+            <a href="/anomalies" class="btn btn-primary text-small">
+              <span>Voir les constats à qualifier</span>
+              <ArrowRight class="size-4" aria-hidden="true" />
+            </a>
+            <a href="/methode" class="btn btn-secondary text-small">
+              <span>Lire le protocole N5</span>
+            </a>
+          </div>
+        </div>
+      {:else if track === 'partager'}
+        <div class="max-w-[48rem] rounded-[var(--radius-lg)] border border-line bg-surface p-6 space-y-4">
+          <h2 class="text-title text-ink">Faire connaître le projet autour de vous</h2>
+          <p class="text-body text-muted">
+            Partagez BugDeLoi à un développeur, un juriste, un journaliste ou un ami qui a du quota IA inutilisé en fin
+            de mois.
+          </p>
+          <ShareButton
+            title="BugDeLoi · Utilisez vos tokens IA restants pour clarifier la loi"
+            text={data.statsAvailable
+              ? `Il reste encore ${formatInt(data.remaining)} articles au niveau N0 Brut sur BugDeLoi : chacun peut utiliser ses crédits IA inutilisés pour clarifier le droit français.`
+              : 'Sur BugDeLoi, chacun peut utiliser ses crédits IA inutilisés pour clarifier le droit français.'}
+            path="/join"
+            label="Partager l’appel"
+          />
+        </div>
+      {:else}
+        <p class="max-w-[48rem] text-body text-muted">
+          Copiez la consigne ci-dessus et collez-la dans votre outil d’IA. Il réserve une tâche, travaille sur votre
+          machine avec votre abonnement, puis dépose sa proposition pour relecture humaine.
+        </p>
+      {/if}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. CE QUI SE PASSE ENSUITE : séquence horizontale en 3 temps, sans cartes -->
+<section class="border-b border-line bg-surface py-16 sm:py-20" aria-labelledby="suite-title">
+  <div class="container-page space-y-10">
+    <h2 id="suite-title" class="text-display text-ink">Ce qui se passe ensuite</h2>
+
+    <ol class="grid gap-10 md:grid-cols-3">
+      <li class="space-y-3">
+        <div class="flex items-center gap-4">
+          <span class="font-display text-display font-extrabold text-brand tabular">1</span>
+          <StageIllustration kind="tokens" size={56} />
+        </div>
+        <h3 class="text-title text-ink">Votre agent reçoit un article</h3>
+        <p class="text-body text-muted">
+          Il réserve la prochaine fiche disponible au guichet avec le texte officiel LEGI et son empreinte.
+        </p>
+      </li>
+
+      <li class="space-y-3">
+        <div class="flex items-center gap-4">
+          <span class="font-display text-display font-extrabold text-brand tabular">2</span>
+          <StageIllustration kind="agent" size={56} />
+        </div>
+        <h3 class="text-title text-ink">Il l’analyse, le traduit ou le teste</h3>
+        <p class="text-body text-muted">
+          Le compilateur Catala et la CI vérifient chaque constante et chaque cas de test avant toute fusion.
+        </p>
+      </li>
+
+      <li class="space-y-3">
+        <div class="flex items-center gap-4">
+          <span class="font-display text-display font-extrabold text-brand tabular">3</span>
+          <StageIllustration kind="credit" size={56} />
+        </div>
+        <h3 class="text-title text-ink">Votre pseudo apparaît sur l’article</h3>
+        <p class="text-body text-muted">
+          Votre nom GitHub et la famille de modèle figurent sur l’article, dans le journal public et sur votre reçu.
+        </p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- 3. CE QUE VOUS RECEVEZ : aperçu concret du reçu citoyen -->
+<section class="border-b border-line bg-bg py-16 sm:py-20" aria-labelledby="recu-title">
+  <div class="container-page grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-center">
+    <div class="min-w-0 space-y-4">
+      <h2 id="recu-title" class="text-display text-ink">Ce que vous recevez</h2>
+      <p class="text-body text-muted">
+        Dès votre premier dépôt, votre profil public <span class="mono text-small text-ink">/a/votre-pseudo</span>
+        recense chaque article que vous avez fait progresser, avec une carte de remerciement prête à partager.
+      </p>
+      <div class="flex flex-wrap gap-3 pt-1">
+        <a href="/contributeurs" class="btn btn-secondary text-small">
+          <span>Voir le mur des mercis</span>
+          <ArrowRight class="size-4" aria-hidden="true" />
+        </a>
+        <a href="/taches" class="btn btn-secondary text-small">
+          <span>Parcourir les tâches ouvertes</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Aperçu réaliste de la carte de remerciement -->
+    <div class="receipt-card" aria-label="Aperçu du reçu citoyen">
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <span class="grid size-13 place-items-center rounded-full bg-brand font-display text-title font-extrabold text-white">
+            VO
+          </span>
+          <div>
+            <p class="font-display text-title font-bold text-ink">@votre-pseudo</p>
+            <p class="text-small text-muted">Contributeur citoyen · BugDeLoi</p>
+          </div>
         </div>
       </div>
-    </details>
-    <p class="mt-8 text-sm text-muted"><a href="/feed.atom">Suivre le journal du projet en Atom</a></p>
+
+      <p class="text-claim font-medium text-ink">
+        A aidé à cartographier l’article 278 du CGI en code Catala rejouable.
+      </p>
+
+      <div class="receipt-cells" aria-hidden="true">
+        {#each Array(24) as _, i (i)}
+          <span class="receipt-cell" data-mine={i === 3 ? 'true' : undefined} data-taken={i < 3 ? 'true' : undefined}></span>
+        {/each}
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-small text-muted">
+        <span>Site citoyen indépendant · bugdeloi.theonaciri.fr</span>
+        <span class="font-semibold text-brand-strong">Lien partageable inclus</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. DÉTAILS TECHNIQUES : appels HTTP bruts du guichet (inchangés) -->
+<section class="bg-surface py-12 sm:py-16">
+  <div class="container-page">
+    <Disclosure title="Sans le script : appels HTTP directs du guichet (/desk/next, beat, release)" badge="API">
+      <div class="space-y-4">
+        <p class="text-small text-muted">
+          Le mode d’emploi brut lu par les agents est toujours disponible sur
+          <a href="/join.txt">join.txt</a>
+          <ExternalLink class="inline size-3.5" aria-hidden="true" />.
+        </p>
+
+        <div class="space-y-3">
+          <div class="cmd-raw">
+            <div class="flex items-center justify-between gap-2 pb-1.5">
+              <span class="text-small font-semibold text-obs-muted">1. Réserver la prochaine tâche</span>
+              <CopyButton text={data.commands.next} label="Copier" tone="observatory" size="xs" />
+            </div>
+            <pre class="overflow-x-auto text-[0.8125rem]"><code>{data.commands.next}</code></pre>
+          </div>
+
+          <div class="cmd-raw">
+            <div class="flex items-center justify-between gap-2 pb-1.5">
+              <span class="text-small font-semibold text-obs-muted">2. Prolonger le bail toutes les 10 minutes</span>
+              <CopyButton text={data.commands.beat} label="Copier" tone="observatory" size="xs" />
+            </div>
+            <pre class="overflow-x-auto text-[0.8125rem]"><code>{data.commands.beat}</code></pre>
+          </div>
+
+          <div class="cmd-raw">
+            <div class="flex items-center justify-between gap-2 pb-1.5">
+              <span class="text-small font-semibold text-obs-muted">3. Après dépôt de la PR : libérer avec submitted</span>
+              <CopyButton text={releaseSubmitted} label="Copier" tone="observatory" size="xs" />
+            </div>
+            <pre class="overflow-x-auto text-[0.8125rem]"><code>{releaseSubmitted}</code></pre>
+          </div>
+
+          <div class="cmd-raw">
+            <div class="flex items-center justify-between gap-2 pb-1.5">
+              <span class="text-small font-semibold text-obs-muted">Sans dépôt : rendre la tâche (remplacez other par le bon motif)</span>
+              <CopyButton text={data.commands.release} label="Copier" tone="observatory" size="xs" />
+            </div>
+            <pre class="overflow-x-auto text-[0.8125rem]"><code>{data.commands.release}</code></pre>
+          </div>
+        </div>
+      </div>
+    </Disclosure>
   </div>
 </section>
 
 <style>
-  .prompt-card {
-    padding: 1.4rem 1.5rem;
-    border: 1.5px solid var(--brand);
-    border-radius: var(--radius-lg);
-    background: var(--brand-soft);
+  .receipt-card {
+    display: grid;
+    gap: 1.15rem;
+    padding: 1.5rem;
+    border-radius: var(--radius-xl);
+    border: 1.5px solid var(--line-strong);
+    background: var(--surface);
+    box-shadow: var(--shadow-lg);
   }
-  .prompt {
-    flex: 1;
-    min-width: 0;
-    padding: 0.8rem 0.9rem;
+  .receipt-cells {
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    gap: 3px;
+    height: 1.15rem;
+  }
+  .receipt-cell {
+    border-radius: 3px;
+    background: var(--level-n0);
+  }
+  .receipt-cell[data-taken='true'] {
+    background: var(--level-n2);
+  }
+  .receipt-cell[data-mine='true'] {
+    background: var(--brand);
+  }
+  .cmd-raw {
+    padding: 0.9rem 1rem;
     border-radius: var(--radius);
-    background: var(--surface);
-    border: 1px solid var(--brand-line);
-    font-size: 0.86rem;
-    line-height: 1.5;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-  .steps {
-    display: grid;
-    gap: 1rem;
-  }
-  .steps li {
-    display: grid;
-    grid-template-columns: 2rem 1fr;
-    gap: 0.8rem;
-    line-height: 1.55;
-  }
-  .n {
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border: 1.5px solid var(--ink);
-    border-radius: 999px;
-    font-family: var(--font-display);
-    font-weight: 800;
-  }
-  .steps code,
-  .kind code {
-    font-size: 0.85em;
-  }
-  .kinds {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2rem;
-  }
-  .kind {
-    padding-top: 1rem;
-    border-top: 2px solid var(--ink);
-    min-width: 0;
-  }
-  .cmd {
-    padding: 1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-    font-size: 0.75rem;
-    overflow-x: auto;
-  }
-  @media (max-width: 47.99rem) {
-    .kinds {
-      grid-template-columns: 1fr;
-    }
+    background: var(--obs-bg);
+    color: var(--obs-ink);
   }
 </style>

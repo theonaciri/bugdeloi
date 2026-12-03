@@ -1,11 +1,13 @@
 <script lang="ts">
 import EmptyState from '#lib/components/EmptyState.svelte'
+import { LevelProgressBar, PhotoFrame } from '#lib/components/editorial/index.ts'
 import LevelLegend from '#lib/components/LevelLegend.svelte'
 import MapTreeList from '#lib/components/MapTreeList.svelte'
 import Treemap from '#lib/components/Treemap.svelte'
 import { formatInt, plural } from '#lib/format.ts'
 import { LEVELS, levelName, totalOf } from '#lib/levels.ts'
 import { buildMapTree } from '#lib/map-tree.ts'
+import { codePhoto } from '#lib/photos.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
@@ -24,32 +26,37 @@ const breakdown = $derived(
   <meta name="description" content="Explorez les articles en vigueur par chapitre et consultez leur niveau de preuve dans le Code général des impôts, le Code de la sécurité sociale et le Code de la construction et de l’habitation." />
 </svelte:head>
 
-<header class="bg-bg">
+<header class="band-wash">
   <div class="container-wide space-y-6 py-12 sm:py-16">
-    <h1 class="text-4xl tracking-tight sm:text-5xl">Carte des codes</h1>
-    <p class="max-w-3xl font-display text-xl leading-relaxed text-ink/90">
-      Chaque rectangle représente un chapitre, une section ou un article, avec une surface proportionnelle au nombre
-      d’articles en vigueur. Les couleurs et les motifs indiquent le niveau de preuve atteint. Le marqueur ★ signale un
-      article formalisé par la recherche publique ou une administration dont la suite de tests réussit dans notre
-      environnement épinglé. Sélectionnez un chapitre pour zoomer ou un article pour ouvrir sa fiche.
-    </p>
+    <div class="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10">
+      <div class="min-w-0 space-y-5">
+        <h1 class="text-4xl tracking-tight sm:text-5xl">Carte des codes</h1>
+        <p class="max-w-3xl font-display text-xl leading-relaxed text-ink/90">
+          Chaque rectangle représente un chapitre, une section ou un article, avec une surface proportionnelle au nombre
+          d’articles en vigueur. Les couleurs et les motifs indiquent le niveau de preuve atteint. Le marqueur ★ signale un
+          article formalisé par la recherche publique ou une administration dont la suite de tests réussit dans notre
+          environnement épinglé. Sélectionnez un chapitre pour zoomer ou un article pour ouvrir sa fiche.
+        </p>
 
-    <nav aria-label="Choix du code">
-      <ul class="flex flex-wrap gap-2">
-        {#each data.codes as c (c.key)}
-          <li>
-            <a
-              href="/carte?code={c.key}"
-              aria-current={map.code === c.key ? 'page' : undefined}
-              title={c.title}
-              class="block rounded-[var(--radius)] border border-line px-4 py-2 text-sm font-semibold text-ink no-underline hover:bg-surface-2 aria-[current=page]:border-brand aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand-strong"
-            >
-              {c.title}
-            </a>
-          </li>
-        {/each}
-      </ul>
-    </nav>
+        <nav aria-label="Choix du code">
+          <ul class="flex flex-wrap gap-2">
+            {#each data.codes as c (c.key)}
+              <li>
+                <a
+                  href="/carte?code={c.key}"
+                  aria-current={map.code === c.key ? 'page' : undefined}
+                  title={c.title}
+                  class="block rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink no-underline hover:bg-surface-2 aria-[current=page]:border-brand aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand-strong"
+                >
+                  {c.title}
+                </a>
+              </li>
+            {/each}
+          </ul>
+        </nav>
+      </div>
+      <PhotoFrame photo={codePhoto(map.code)} aspect="card" class="w-full max-w-72 border border-line shadow-xs" />
+    </div>
 
     <nav aria-label="Fil d’Ariane" class="border-t border-line pt-4 text-sm">
       <ol class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -67,7 +74,7 @@ const breakdown = $derived(
   </div>
 </header>
 
-<section class="border-t border-line bg-surface" aria-labelledby="carte-titre">
+<section class="border-t border-line" aria-labelledby="carte-titre">
   <div class="container-wide space-y-6 py-10 sm:py-14">
     <div class="max-w-3xl space-y-2">
       <h2 id="carte-titre" class="text-2xl sm:text-3xl">{map.focus.title}</h2>
@@ -102,8 +109,11 @@ const breakdown = $derived(
     {:else if total === 0}
       <EmptyState title="Aucun article en vigueur à afficher ici." />
     {:else}
-      <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div class="grid gap-6 rounded-[var(--radius-xl)] border border-line bg-surface p-6 shadow-xs lg:grid-cols-[minmax(0,1fr)_17rem]">
         <figure class="min-w-0">
+          <div class="mb-4">
+            <LevelProgressBar counts={tree.counts} height={10} />
+          </div>
           <Treemap root={tree} code={map.code} />
           <figcaption class="mt-3 text-sm text-muted">
             Vous pouvez aussi <a href="#liste">parcourir la carte sous forme de liste accessible au clavier</a>.
@@ -124,14 +134,16 @@ const breakdown = $derived(
 </section>
 
 {#if map.ingested}
-  <section id="liste" class="border-t border-line bg-bg" aria-labelledby="liste-titre">
+  <section id="liste" class="scroll-mt-24 border-t border-line bg-bg" aria-labelledby="liste-titre">
     <div class="container-wide space-y-4 py-12 sm:py-16">
       <h2 id="liste-titre" class="text-2xl sm:text-3xl">Parcourir par chapitre et par article</h2>
       <p class="max-w-3xl leading-relaxed text-muted">
         Utilisez les flèches haut et bas pour parcourir la liste. La flèche droite déplie une section, la flèche
         gauche la replie. Appuyez sur Entrée pour ouvrir la section ou lire l’article sélectionné.
       </p>
-      <MapTreeList root={tree} code={map.code} label="Sections et articles de {map.focus.title}" />
+      <div class="rounded-[var(--radius-xl)] border border-line bg-surface p-4 shadow-xs sm:p-6">
+        <MapTreeList root={tree} code={map.code} label="Sections et articles de {map.focus.title}" />
+      </div>
     </div>
   </section>
 {/if}

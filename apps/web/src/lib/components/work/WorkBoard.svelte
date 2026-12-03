@@ -1,29 +1,34 @@
 <script lang="ts">
+import { StageIllustration } from '#lib/components/editorial/index.ts'
 import { formatInt } from '#lib/format.ts'
 import { LEVEL_INFO } from '#lib/levels.ts'
 import { type BoardLane, COLUMN_INFO, COLUMNS, type Column, STAGE_INFO } from '#lib/work.ts'
 import LiveNumber from './LiveNumber.svelte'
-import StageGlyph from './StageGlyph.svelte'
 import TaskCard from './TaskCard.svelte'
 
 /**
- * Le tableau du travail (Kanban) : une ligne par étape du parcours, quatre colonnes
- * (à prendre → en cours → en relecture → intégrées). Chaque case donne son compte exact ;
- * les cartes mènent à la fiche de chaque tâche. Une étape que le guichet ne distribue pas
- * encore l'affiche en creux, avec le nombre d'articles qui l'attendent.
+ * Tableau du travail (Kanban) lumineux et coloré : une ligne par étape du parcours,
+ * quatre colonnes (À prendre → En cours → En relecture → Intégrées).
  */
 let {
   lanes,
   maxCards = 3,
-  tone = 'night',
+  tone = 'paper',
   caption,
 }: { lanes: BoardLane[]; maxCards?: number; tone?: 'paper' | 'night'; caption: string } = $props()
 
 const HINT: Record<Column, string> = {
-  todo: 'attribuées dans l’ordre de la file',
-  doing: 'réservées par un contributeur',
-  review: 'déposées, en attente de fusion',
-  done: 'article promu au niveau visé',
+  todo: 'file du guichet',
+  doing: 'réservées maintenant',
+  review: 'en attente de fusion',
+  done: 'niveau atteint',
+}
+
+const COL_TONE: Record<Column, string> = {
+  todo: 'neutral',
+  doing: 'sky',
+  review: 'amber',
+  done: 'emerald',
 }
 
 function moreHref(lane: BoardLane, column: Column): string | null {
@@ -39,8 +44,8 @@ function moreHref(lane: BoardLane, column: Column): string | null {
     <div class="cell head-cell" role="columnheader">Étape</div>
     {#each COLUMNS as col (col)}
       <div class="cell head-cell" role="columnheader">
-        <span class="block">{COLUMN_INFO[col].label}</span>
-        <span class="hint block text-[0.75rem] font-normal normal-case tracking-normal">{HINT[col]}</span>
+        <span class="col-pill pill-{COL_TONE[col]}">{COLUMN_INFO[col].label}</span>
+        <span class="hint mt-1 block text-[0.74rem] font-normal">{HINT[col]}</span>
       </div>
     {/each}
   </div>
@@ -49,12 +54,13 @@ function moreHref(lane: BoardLane, column: Column): string | null {
     {@const info = STAGE_INFO[lane.stage]}
     <div class="board-row" role="row" class:lane-closed={!info.open}>
       <div class="cell lane-head" role="rowheader">
-        <StageGlyph stage={lane.stage} size={34} {tone} />
+        <StageIllustration kind={lane.stage} size={40} />
         <span class="min-w-0">
-          <span class="block font-display text-[1.05rem] font-bold leading-tight [font-stretch:112%]">{info.verb}</span>
-          <span class="block text-[0.75rem] text-[var(--b-muted)]">{info.from} → {info.to} {LEVEL_INFO[info.to].label}</span>
-          <span class="mt-0.5 block text-[0.72rem] font-semibold" class:text-open={info.open}>
-            {info.open ? 'Ouverte au guichet' : 'Pas encore ouverte'}
+          <span class="block font-display text-[1.05rem] font-bold leading-tight">{info.verb}</span>
+          <span class="block text-[0.76rem] text-[var(--b-muted)]">{info.from} → {info.to} {LEVEL_INFO[info.to].label}</span>
+          <span class="mt-1 inline-flex items-center gap-1.5 text-[0.72rem] font-semibold" class:text-open={info.open}>
+            {#if info.open}<span class="open-dot" aria-hidden="true"></span>{/if}
+            {info.open ? 'Ouverte au guichet' : 'Bientôt ouverte'}
           </span>
         </span>
       </div>
@@ -71,19 +77,33 @@ function moreHref(lane: BoardLane, column: Column): string | null {
             </span>
             <span class="unit">{col === 'done' ? (n > 1 ? 'articles' : 'article') : n > 1 ? 'tâches' : 'tâche'}</span>
             {#if cards.length > 0}
-              <div class="mt-2.5 grid gap-1.5">
+              <div class="mt-3 grid gap-2">
                 {#each cards as card (card.taskId)}
                   <TaskCard {card} column={col} {tone} />
                 {/each}
               </div>
             {:else if n === 0 && maxCards > 0}
-              <p class="ghost">{col === 'doing' ? 'Personne pour l’instant' : col === 'review' ? 'Rien en attente' : 'Aucune pour l’instant'}</p>
+              <p class="ghost">
+                {#if col === 'doing'}
+                  Personne pour l’instant · <a href="/join" class="font-semibold text-brand-strong">Prendre une tâche</a>
+                {:else if col === 'review'}
+                  Rien en attente
+                {:else}
+                  Aucune pour l’instant
+                {/if}
+              </p>
             {/if}
             {#if more && n > cards.length && maxCards > 0}
-              <a class="more" href={more}>{col === 'todo' ? `Voir les ${formatInt(n)} tâches` : 'Voir les articles'} →</a>
+              <a class="more" href={more}>{col === 'todo' ? `Voir les ${formatInt(n)} tâches` : 'Voir les articles'}</a>
             {/if}
             {#if col === 'todo' && lane.waiting > 0 && lane.stage !== 'analyse'}
-              <p class="waiting">+ {formatInt(lane.waiting)} articles analysés non traduisibles (hors périmètre, à préciser ou texte modifié)</p>
+              <p class="waiting">
+                {#if lane.stage === 'traduction'}
+                  + {formatInt(lane.waiting)} articles analysés non traduisibles (hors périmètre, à préciser ou texte modifié)
+                {:else}
+                  + {formatInt(lane.waiting)} articles au niveau {info.from} sans tâche ouverte
+                {/if}
+              </p>
             {/if}
           </div>
         {/each}
@@ -91,7 +111,7 @@ function moreHref(lane: BoardLane, column: Column): string | null {
         <div class="cell closed-cell" role="cell">
           <span class="col-label" aria-hidden="true">À prendre · En cours · En relecture</span>
           <p class="ghost-strong">
-            Le guichet ne distribue pas encore cette étape.
+            Étape pas encore ouverte au guichet.
             {#if lane.waiting > 0}
               <strong>{formatInt(lane.waiting)}</strong> {lane.waiting > 1 ? 'articles l’attendent' : 'article l’attend'} au niveau {info.from}.
             {:else}
@@ -115,12 +135,13 @@ function moreHref(lane: BoardLane, column: Column): string | null {
     --b-ink: var(--ink);
     --b-muted: var(--ink-muted);
     --b-cell: var(--surface);
-    --b-head: var(--surface-2);
-    --b-open: var(--ok);
+    --b-head: var(--bg);
+    --b-open: var(--brand-strong);
     color: var(--b-ink);
     border: 1px solid var(--b-line);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     overflow: hidden;
+    box-shadow: var(--shadow);
   }
   .board-night {
     --b-line: var(--obs-line-strong);
@@ -132,14 +153,14 @@ function moreHref(lane: BoardLane, column: Column): string | null {
   }
   .board-row {
     display: grid;
-    grid-template-columns: minmax(12.5rem, 1.15fr) repeat(4, minmax(0, 1fr));
+    grid-template-columns: minmax(13rem, 1.18fr) repeat(4, minmax(0, 1fr));
     border-top: 1px solid var(--b-line);
   }
   .board-row:first-child {
     border-top: 0;
   }
   .cell {
-    padding: 0.9rem 0.85rem 1rem;
+    padding: 1rem 0.95rem 1.1rem;
     border-left: 1px solid var(--b-line);
     background: var(--b-cell);
     min-width: 0;
@@ -151,18 +172,30 @@ function moreHref(lane: BoardLane, column: Column): string | null {
     background: var(--b-head);
     font-size: 0.78rem;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    padding-block: 0.7rem;
+    padding-block: 0.85rem;
+  }
+  .col-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.6rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.74rem;
+    font-weight: 700;
   }
   .lane-head {
     display: flex;
-    gap: 0.7rem;
+    gap: 0.75rem;
     align-items: flex-start;
     background: var(--b-head);
   }
   .text-open {
     color: var(--b-open);
+  }
+  .open-dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: var(--radius-pill);
+    background: var(--brand-vivid);
   }
   .hint {
     color: var(--b-muted);
@@ -173,16 +206,15 @@ function moreHref(lane: BoardLane, column: Column): string | null {
     align-items: center;
     background: repeating-linear-gradient(
       -45deg,
-      transparent 0 9px,
-      color-mix(in oklab, var(--b-line) 55%, transparent) 9px 10px
+      transparent 0 10px,
+      color-mix(in oklab, var(--b-line) 45%, transparent) 10px 11px
     );
   }
   .count {
     display: block;
     font-family: var(--font-display);
     font-weight: 800;
-    font-stretch: 112%;
-    font-size: 1.9rem;
+    font-size: 1.95rem;
     line-height: 1;
     font-variant-numeric: tabular-nums;
   }
@@ -191,23 +223,23 @@ function moreHref(lane: BoardLane, column: Column): string | null {
   }
   .unit {
     display: block;
-    margin-top: 0.2rem;
-    font-size: 0.72rem;
+    margin-top: 0.22rem;
+    font-size: 0.74rem;
     color: var(--b-muted);
   }
   .col-label {
     display: none;
   }
   .ghost {
-    margin-top: 0.6rem;
-    padding: 0.5rem 0.6rem;
+    margin-top: 0.65rem;
+    padding: 0.55rem 0.65rem;
     border: 1px dashed var(--b-line);
     border-radius: var(--radius);
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     color: var(--b-muted);
   }
   .ghost-strong {
-    font-size: 0.84rem;
+    font-size: 0.86rem;
     line-height: 1.5;
     color: var(--b-muted);
     max-width: 52ch;
@@ -217,19 +249,16 @@ function moreHref(lane: BoardLane, column: Column): string | null {
     font-family: var(--font-display);
   }
   .waiting {
-    margin-top: 0.6rem;
+    margin-top: 0.65rem;
     font-size: 0.74rem;
     line-height: 1.45;
     color: var(--b-muted);
   }
   .more {
     display: inline-block;
-    margin-top: 0.6rem;
-    font-size: 0.76rem;
+    margin-top: 0.65rem;
+    font-size: 0.78rem;
     font-weight: 600;
-  }
-  .board-night .more {
-    color: var(--obs-cobalt);
   }
   @media (max-width: 63.99rem) {
     .board-header {

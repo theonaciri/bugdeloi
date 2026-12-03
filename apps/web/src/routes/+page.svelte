@@ -1,609 +1,738 @@
 <script lang="ts">
-import { ArrowRight, ExternalLink, Terminal } from '@lucide/svelte'
+import {
+  ArrowDown,
+  ArrowRight,
+  BadgeCheck,
+  ExternalLink,
+  Laptop,
+  Plus,
+  Terminal,
+  Wallet,
+} from '@lucide/svelte'
 import { C03_BREAKDOWNS } from '#lib/c03-breakdowns.ts'
-import EmptyState from '#lib/components/EmptyState.svelte'
-import Term from '#lib/components/Term.svelte'
+import {
+  AgentReplay,
+  ArticleVoyage,
+  CommandBlock,
+  Disclosure,
+  DuotonePhoto,
+  FactCard,
+  HeroTriptych,
+  LawMosaic,
+  LevelProgressBar,
+  ShareButton,
+} from '#lib/components/editorial/index.ts'
 import { CopyButton } from '#lib/components/ui/index.ts'
 import AllowanceGap from '#lib/components/viz/AllowanceGap.svelte'
-import ArticleJourney from '#lib/components/work/ArticleJourney.svelte'
-import Hemicycle from '#lib/components/work/Hemicycle.svelte'
-import LevelTally from '#lib/components/work/LevelTally.svelte'
-import LiveNumber from '#lib/components/work/LiveNumber.svelte'
-import WorkBoard from '#lib/components/work/WorkBoard.svelte'
 import { formatInt } from '#lib/format.ts'
-import { addCounts, emptyLevelCounts, LEVEL_INFO, type Level, levelSlug } from '#lib/levels.ts'
-import type { Snapshot } from '#lib/snapshot.ts'
+import { addCounts, emptyLevelCounts } from '#lib/levels.ts'
+import { countUp } from '#lib/motion.ts'
+import { codePhoto } from '#lib/photos.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
 
-let live = $state<Snapshot | null>(null)
-let selected = $state<Level | null>(null)
-let perSeat = $state(10)
-
-const snap = $derived(live ?? data.snapshot)
-
+const snap = $derived(data.snapshot)
+const sp = $derived(data.specimen)
+const c06 = $derived(data.c06)
+const c03 = $derived(data.c03)
 const levels = $derived.by(() => {
   const counts = emptyLevelCounts()
   for (const code of snap?.codes ?? []) addCounts(counts, code.byLevel)
   return counts
 })
-const inForce = $derived((snap?.codes ?? []).reduce((sum, c) => sum + c.inForce, 0))
-const started = $derived(inForce - levels.N0)
-const startedPct = $derived(
-  inForce > 0 ? ((started / inForce) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '0',
-)
-const inriaTests = $derived((snap?.suites ?? []).reduce((n, s) => n + s.passed, 0))
-const inriaTotal = $derived((snap?.suites ?? []).reduce((n, s) => n + s.tests, 0))
-const lanes = $derived(snap?.work.lanes ?? [])
+const totalArticles = $derived((snap?.codes ?? []).reduce((sum, c) => sum + c.inForce, 0))
 
+const reproducedCount = $derived(snap?.pipeline.reproducedCount ?? 0)
+const qualifiedCount = $derived((snap?.pipeline.qualifiedCount ?? 0) + (snap?.pipeline.publishedCount ?? 0))
+
+const joinUrl = $derived(`${data.origin}/join.txt`)
 const mcpCommand = $derived(`claude mcp add --transport http bugdeloi ${data.origin}/api/mcp`)
 
-$effect(() => {
-  let es: EventSource | null = null
-  let poll: ReturnType<typeof setInterval> | null = null
-  const refresh = async () => {
-    try {
-      const r = await fetch('/api/snapshot.json', { headers: { accept: 'application/json' } })
-      if (r.ok) live = (await r.json()) as Snapshot
-    } catch {
-      // réseau indisponible : on garde le dernier instantané
+let feedFilter = $state<'all' | 'impots' | 'social'>('all')
+
+const CODE_TAGLINES: Record<string, string> = {
+  CGI: 'Impôt sur le revenu, TVA, décote et crédits d’impôt.',
+  CSS: 'Allocations familiales, assurance maladie, cotisations et retraite.',
+  CCH: 'Aides au logement (APL), bail et plafonds de ressources.',
+}
+
+const CODE_TONE = (short: string): 'CGI' | 'CSS' | 'CCH' | 'INK' => {
+  const up = short.toUpperCase()
+  if (up === 'CGI' || up === 'CSS' || up === 'CCH') return up
+  return 'INK'
+}
+
+const c03Deltas = $derived(
+  c03.spotlights.map((s) => {
+    const diff = (s.actualCents - s.expectedCents) / 100
+    const sign = diff >= 0 ? '+' : '−'
+    return {
+      ...s,
+      expectedEur: (s.expectedCents / 100).toFixed(2).replace('.', ','),
+      actualEur: (s.actualCents / 100).toFixed(2).replace('.', ','),
+      deltaLabel: `${sign}${Math.abs(diff).toFixed(2).replace('.', ',')} €`,
     }
-  }
-  const startPolling = () => {
-    poll ??= setInterval(refresh, 30_000)
-  }
-  if (typeof EventSource === 'undefined') {
-    startPolling()
-  } else {
-    es = new EventSource('/api/stream')
-    es.addEventListener('snapshot', (e) => {
-      try {
-        live = JSON.parse((e as MessageEvent<string>).data) as Snapshot
-        if (poll) clearInterval(poll)
-        poll = null
-      } catch {
-        // trame illisible
-      }
-    })
-    es.onerror = () => startPolling()
-  }
-  return () => {
-    es?.close()
-    if (poll) clearInterval(poll)
-  }
-})
+  }),
+)
 </script>
 
 <svelte:head>
-  <title>BugDeLoi · Formalisation du droit calculable</title>
+  <title>BugDeLoi · La loi française traduite en code rejouable</title>
   <meta
     name="description"
-    content="BugDeLoi formalise en code exécutable les articles calculables du Code général des impôts, du Code de la sécurité sociale et du Code de la construction et de l’habitation, avec des certificats reproductibles."
+    content="Projet citoyen ouvert : transformer les articles du droit fiscal et social en code Catala rejouable, testé à l’euro près, avec les contributeurs identifiés."
+  />
+  <meta property="og:title" content="BugDeLoi · La loi, traduite en code que chacun peut rejouer" />
+  <meta
+    property="og:description"
+    content="Des citoyens et leurs agents IA traduisent la loi française en code ouvert et testent chaque calcul à l’euro près."
   />
 </svelte:head>
 
-<!-- 1. L'assemblée des articles : où en est le corpus, en un regard -->
-<section class="hero" aria-labelledby="hero-title">
-  <div class="container-wide pt-8 pb-10 sm:pt-10">
-    {#if snap}
-      <Hemicycle
-        counts={levels}
-        bind:selected
-        bind:perSeat
-        label={`Hémicycle des ${formatInt(inForce)} articles en vigueur, un point pour ${perSeat} articles, coloré par niveau de preuve.`}
-      >
-        {#snippet footNote()}
-          <p class="text-[0.82rem] leading-snug text-muted">
-            <strong class="font-display text-[0.95rem] text-ink [font-stretch:110%]">En couleur, à gauche :</strong>
-            les {formatInt(started)} articles analysés, traduits ou formalisés par la recherche publique.
-          </p>
-        {/snippet}
-        {#snippet center()}
-          <h1 id="hero-title" class="hero-title">Formalisation du droit calculable</h1>
-          <p class="mt-4 text-[1.02rem] leading-snug text-ink sm:text-[1.1rem]">
-            <strong class="font-display text-[1.6rem] font-extrabold [font-stretch:115%] text-brand"><LiveNumber value={started} /></strong>
-            articles en vigueur sur <strong>{formatInt(inForce)}</strong> sont engagés dans le parcours
-            <span class="whitespace-nowrap">({startedPct} %)</span>.
-          </p>
-          <div class="mt-5 flex flex-wrap justify-center gap-3">
-            <a href="#parcours" class="cta cta-primary">Suivre le parcours d’un article <ArrowRight class="size-4" aria-hidden="true" /></a>
-            <a href="/live" class="cta cta-secondary">Voir l’activité en direct</a>
-          </div>
-        {/snippet}
-      </Hemicycle>
-      <div class="mt-8">
-        <LevelTally counts={levels} bind:selected />
-      </div>
-      <p class="mt-4 max-w-[90ch] text-[0.84rem] leading-relaxed text-muted">
-        Chaque point représente {perSeat} <Term id="article">articles</Term> <Term id="en-vigueur">en vigueur</Term>
-        du Code général des impôts, du Code de la sécurité sociale ou du Code de la construction et de l’habitation
-        (tout niveau non vide comporte au moins un point). Sa couleur indique le dernier contrôle validé, appelé
-        <Term id="niveau">niveau de preuve</Term>. Sélectionnez un niveau pour isoler ses points. Les effectifs exacts
-        figurent dans le décompte ci-dessus. <strong class="text-ink">Chaque chiffre est un dénombrement observé, et non une probabilité.</strong>
-        <a href="/methode#compteurs">Consulter la méthode de calcul</a>.
+<!-- 1. EN-TÊTE : démonstration vivante Texte → Code → Test, zéro brochure -->
+<section class="band-wash py-12 sm:py-16 lg:py-20" aria-labelledby="hero-title">
+  <div class="container-wide grid gap-10 lg:grid-cols-[5fr_7fr] lg:items-center">
+    <div class="min-w-0 space-y-6">
+      <h1 id="hero-title" class="text-display-xl text-ink">
+        La loi, traduite en code que chacun peut rejouer.
+      </h1>
+
+      <p class="max-w-[44ch] text-body text-muted">
+        Des citoyens et leurs agents IA transforment les articles du droit fiscal et social en programmes ouverts,
+        testés à l’euro près.
       </p>
-      {#if selected}
-        <p class="selected-note" aria-live="polite">
-          <span class="dot lvl-bg-{levelSlug(selected)}" aria-hidden="true"></span>
-          <span><strong>{selected === 'REF' ? '★' : selected} {LEVEL_INFO[selected].label}</strong> : {LEVEL_INFO[selected].meaning}</span>
-        </p>
+
+      <div class="flex flex-wrap items-center gap-5 pt-1">
+        <a href="/join" class="btn btn-primary">
+          <span>Contribuer avec mes crédits IA</span>
+          <ArrowRight class="size-4" aria-hidden="true" />
+        </a>
+        <a
+          href="#fil"
+          class="inline-flex items-center gap-1.5 text-small font-bold text-ink no-underline hover:text-brand-strong hover:underline"
+        >
+          <span>Voir le fil des tests</span>
+          <ArrowDown class="size-4" aria-hidden="true" />
+        </a>
+      </div>
+
+      <ul class="hero-promises" aria-label="Ce que coûte une contribution">
+        <li><Wallet class="size-4" aria-hidden="true" /> Gratuit, avec l’abonnement IA que vous avez déjà</li>
+        <li><Laptop class="size-4" aria-hidden="true" /> Tout tourne sur votre machine, aucune clé partagée</li>
+        <li><BadgeCheck class="size-4" aria-hidden="true" /> Votre pseudo cité sur chaque article clarifié</li>
+      </ul>
+    </div>
+
+    <div class="min-w-0">
+      {#if sp}
+        <HeroTriptych
+          articleNum={sp.num}
+          legiarti={sp.legiarti}
+          lawText={sp.lawText}
+          highlightToken={sp.highlightToken}
+          constantLine={sp.constantLine}
+          testAssertion={sp.testAssertion}
+          level={sp.level}
+          authorHandle={sp.authorHandle}
+          authorFamily={sp.authorFamily}
+        />
       {/if}
-    {:else}
-      <h1 id="hero-title" class="hero-title text-left">Formalisation du droit calculable</h1>
-      <div class="mt-6">
-        <EmptyState title="Les compteurs en direct sont temporairement indisponibles.">
-          Consultez <a href="/status">l’état du service</a>.
-        </EmptyState>
-      </div>
-    {/if}
-  </div>
-</section>
-
-<!-- 2. Le parcours d'un article -->
-<section id="parcours" class="border-t border-line bg-surface" aria-labelledby="parcours-title">
-  <div class="container-wide py-16 sm:py-20">
-    <div class="grid gap-6 lg:grid-cols-[1fr_1fr] lg:items-end">
-      <h2 id="parcours-title" class="section-title">Le parcours d’un article</h2>
-      <p class="max-w-[60ch] text-[1.02rem] leading-relaxed text-muted">
-        Chaque article franchit six étapes successives. Des agents IA préparent les analyses et les traductions, mais la
-        montée de niveau dépend toujours d’un <Term id="compilateur">compilateur</Term>, d’un
-        <Term id="oracle">oracle</Term> indépendant ou d’un juriste.
-      </p>
-    </div>
-    <div class="mt-12">
-      <ArticleJourney {levels} {lanes} />
     </div>
   </div>
 </section>
 
-<!-- 3. Un exemple réel, de bout en bout -->
-{#if data.specimen}
-  {@const sp = data.specimen}
-  <section class="border-t border-line bg-bg" aria-labelledby="exemple-title">
-    <div class="container-wide py-16 sm:py-20">
-      <div class="grid gap-6 lg:grid-cols-[1fr_1fr] lg:items-end">
-        <h2 id="exemple-title" class="section-title">Exemple de formalisation : article {sp.num} du CGI</h2>
-        <p class="max-w-[60ch] text-[1.02rem] leading-relaxed text-muted">
-          Ces quatre extraits proviennent directement du fichier versionné dans le corpus. L’article atteint le niveau
-          {#if sp.level}<strong class="text-ink">{sp.level} {LEVEL_INFO[sp.level].label}</strong>{:else}inconnu{/if}.
-          Il attend désormais des cas d’oracle rédigés sans accès au code.
-        </p>
-      </div>
-
-      <ol class="specimen mt-12">
-        <li class="plate">
-          <p class="plate-label"><span class="plate-n">1</span> Texte officiel</p>
-          <blockquote class="font-law text-[1.35rem] leading-snug text-ink">« {sp.lawText} »</blockquote>
-          <p class="plate-foot">
-            <a href={`/article/${sp.legiarti}`}>{sp.legiarti}</a> · source LEGI
-          </p>
-        </li>
-        <li class="plate">
-          <p class="plate-label"><span class="plate-n">2</span> <span><Term id="interface">Interface</Term> figée</span></p>
-          <ul class="space-y-2">
-            {#each sp.fields as f (f.name)}
-              <li class="field-row">
-                <span class="field-kind" data-kind={f.kind}>{f.kind}</span>
-                <code class="min-w-0 text-[0.8rem] [overflow-wrap:anywhere]">{f.name}</code>
-                <span class="text-[0.72rem] text-subtle">{f.type}</span>
-              </li>
-            {/each}
-          </ul>
-          <p class="plate-foot">{sp.interfaceName ?? 'Interface'} · définie avant la traduction</p>
-        </li>
-        <li class="plate plate-code">
-          <p class="plate-label"><span class="plate-n">3</span> Traduction en Catala</p>
-          <pre class="code"><code>{#each sp.scope.split('\n') as line, i (i)}<span class:comment={line.trim().startsWith('#')}>{line}</span>
-{/each}</code></pre>
-          <p class="plate-foot">Chaque règle cite l’alinéa qui la fixe</p>
-        </li>
-        <li class="plate plate-code">
-          <p class="plate-label"><span class="plate-n">4</span> Test exécuté par le compilateur</p>
-          <pre class="code"><code>{#each sp.test.split('\n') as line, i (i)}<span class:comment={line.trim().startsWith('#')} class:assert={line.trim().startsWith('assertion')}>{line}</span>
-{/each}</code></pre>
-          <p class="plate-foot plate-ok">Compilé et testé avec Catala 1.3.2 épinglé · niveau N2</p>
-        </li>
-      </ol>
-      <p class="mt-6 text-sm text-muted">
-        Fichier : <a href={`https://github.com/theonaciri/bugdeloi/blob/main/${sp.path}`} rel="external" class="[overflow-wrap:anywhere]">{sp.path}</a>
-      </p>
+<!-- 2. LE MUR DES CASES : un article = une case, colorée par niveau (comptes réels) -->
+{#if snap && totalArticles > 0}
+  <section class="border-y border-line bg-surface py-12 sm:py-16" aria-labelledby="mur-title">
+    <div class="container-wide space-y-6">
+      <h2 id="mur-title" class="text-display text-ink max-w-[24ch]">
+        Le droit fiscal et social, case par case.
+      </h2>
+      <LawMosaic codes={snap.codes} />
     </div>
   </section>
 {/if}
 
-<!-- 4. Le travail en direct -->
-{#if snap}
-  <section class="band-observatory" aria-labelledby="direct-title">
-    <div class="container-wide py-16 sm:py-20">
-      <div class="flex flex-wrap items-end justify-between gap-6">
-        <div class="max-w-[62ch] space-y-3">
-          <h2 id="direct-title" class="section-title text-obs-ink">Activité en cours</h2>
-          <p class="text-[1.02rem] leading-relaxed text-obs-muted">
-            Le <Term id="guichet" tone="night">guichet</Term> attribue les tâches une par une. Chaque ligne correspond à
-            une étape du parcours et chaque colonne indique l’état des tâches : à prendre, en cours, en relecture ou
-            intégrées.
-          </p>
-        </div>
-        <div class="flex flex-wrap gap-5 text-sm font-semibold">
-          <a href="/live" class="inline-flex items-center gap-1 text-obs-ink">Ouvrir le tableau complet <ArrowRight class="size-4" aria-hidden="true" /></a>
-          <a href="/taches" class="text-obs-cobalt">Consulter les tâches à prendre</a>
-        </div>
-      </div>
-      <div class="mt-10">
-        <WorkBoard lanes={snap.work.lanes} maxCards={0} tone="night" caption="Tableau du travail : étapes et état des tâches" />
+<!-- 3. LE FIL DES VÉRIFICATIONS : seul passage sombre (.band-ink), colonne unique 46rem façon faqt.fr -->
+<section id="fil" class="band-ink py-16 sm:py-24" aria-labelledby="fil-title">
+  <div class="mx-auto w-full max-w-[52rem] px-5 sm:px-8 space-y-10">
+    <div class="flex flex-col items-center gap-6 text-center">
+      <h2 id="fil-title" class="text-display text-[var(--band-ink-fg)]">
+        Ce que le code montre déjà
+      </h2>
+
+      <div class="seg-control" role="group" aria-label="Filtrer le fil par domaine">
+        <button type="button" class="seg-btn" aria-pressed={feedFilter === 'all'} onclick={() => (feedFilter = 'all')}>
+          Tout
+        </button>
+        <button
+          type="button"
+          class="seg-btn"
+          aria-pressed={feedFilter === 'impots'}
+          onclick={() => (feedFilter = 'impots')}
+        >
+          Impôts
+        </button>
+        <button
+          type="button"
+          class="seg-btn"
+          aria-pressed={feedFilter === 'social'}
+          onclick={() => (feedFilter = 'social')}
+        >
+          Social
+        </button>
       </div>
     </div>
-  </section>
-{/if}
 
-<!-- 5. Ce qui a déjà été établi -->
-<section class="bg-surface" aria-labelledby="resultats-title">
-  <div class="container-wide py-16 sm:py-20">
-    <h2 id="resultats-title" class="section-title max-w-[22ch]">Premiers résultats</h2>
+    <div class="space-y-10">
+      {#if c06.cliff && (feedFilter === 'all' || feedFilter === 'impots')}
+        {@const cliff = c06.cliff}
+        {#snippet cliffSummary()}
+          <p>
+            Le barème d’impôt sur le revenu est continu, mais l’article 1657 1 bis du CGI prévoit un seuil de mise en
+            recouvrement : en dessous, l’impôt n’est pas recouvré ; au-delà, il est dû en totalité. Pour ce foyer, le
+            balayage mesure {formatInt(cliff.impotAvantEuros)} € d’impôt à {formatInt(cliff.revenuAvantEuros)} €
+            de revenu, puis {formatInt(cliff.impotApresEuros)} € à {formatInt(cliff.revenuApresEuros)} €.
+          </p>
+        {/snippet}
 
-    <div class="lead-result mt-12">
-      <div class="max-w-[68ch] space-y-4">
-        <h3 class="text-[1.5rem] leading-tight sm:text-[1.9rem]">
-          Allocations familiales : {data.c03.scores.completed.passed} cas sur {data.c03.scores.completed.total} reproduits
-          sans accès au code de l’Inria
-        </h3>
-        <p class="leading-relaxed text-muted">
-          Un agent IA a traduit la loi en vigueur sans consulter le programme de l’Inria, puis chaque montant mensuel a
-          été comparé. Pour deux familles, les montants diffèrent. <strong class="text-ink">Ce ne sont pas des
-          arrondis</strong> : les deux programmes n’appliquent pas les mêmes règles, et l’écart vaut chaque mois pour
-          toutes les familles dans la même situation, quel que soit leur revenu.
-        </p>
-        <p class="leading-relaxed text-muted">
-          Deux relectures indépendantes, par des modèles d’autres familles, retiennent la lecture de la loi en vigueur.
-          Un juriste doit encore trancher.
-          <a href="/experiences/allocations-familiales" class="inline-flex items-center gap-1 font-semibold">
-            Consulter l’étude complète <ArrowRight class="size-4" aria-hidden="true" />
-          </a>
-        </p>
-      </div>
-      <div class="gap-cases">
-        {#each C03_BREAKDOWNS as item (item.name)}
-          {@const spot = data.c03.spotlights.find((s) => s.name === item.name)}
-          <div class="min-w-0 space-y-3">
-            <AllowanceGap {item} compact />
-            {#if spot}
-              <p class="text-xs text-muted">
-                Article en cause : <a href={spot.articleUrl} rel="external">{spot.articleLabel}</a>
-              </p>
-            {/if}
+        {#snippet cliffEvidence()}
+          <div class="space-y-4">
+            <svg viewBox="0 0 560 140" class="w-full rounded-[var(--radius)] border border-line bg-surface p-2" role="img" aria-label={`Courbe de l’impôt : 0 € à ${formatInt(cliff.revenuAvantEuros)} €, puis saut brutal à ${formatInt(cliff.impotApresEuros)} € dès ${formatInt(cliff.revenuApresEuros)} €`}>
+              <line x1="48" y1="112" x2="520" y2="112" stroke="var(--line-strong)" stroke-width="1.5" />
+              <line x1="48" y1="22" x2="48" y2="112" stroke="var(--line-strong)" stroke-width="1.5" />
+              <path d="M56 108 H274 V42 L512 24" fill="none" stroke="var(--amber-vivid)" stroke-width="3.5" stroke-linejoin="round" />
+              <circle cx="274" cy="108" r="5" fill="var(--brand)" />
+              <circle cx="274" cy="42" r="5.5" fill="var(--coral)" />
+              <text x="150" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="var(--brand-strong)">{formatInt(cliff.revenuAvantEuros)} € → {formatInt(cliff.impotAvantEuros)} €</text>
+              <text x="392" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="var(--coral)">{formatInt(cliff.revenuApresEuros)} € → +{formatInt(cliff.impotApresEuros)} € d’impôt</text>
+            </svg>
+            <dl class="grid gap-3 rounded-[var(--radius)] bg-surface p-4 text-small sm:grid-cols-3 border border-line">
+              <div>
+                <dt class="text-subtle">Avant (+0 €)</dt>
+                <dd class="mt-1 font-display text-title font-extrabold text-ink tabular">
+                  {formatInt(cliff.revenuAvantEuros)} € → {formatInt(cliff.impotAvantEuros)} €
+                </dd>
+              </div>
+              <div>
+                <dt class="text-subtle">Après (+1 €)</dt>
+                <dd class="mt-1 font-display text-title font-extrabold text-amber tabular">
+                  {formatInt(cliff.revenuApresEuros)} € → {formatInt(cliff.impotApresEuros)} €
+                </dd>
+              </div>
+              <div>
+                <dt class="text-subtle">Balayage C0.6</dt>
+                <dd class="mt-1 font-semibold text-ink tabular">
+                  {c06.householdCount} foyers · pas de {c06.stepEuros} € jusqu’à {formatInt(c06.sweepRangeEuros[1] ?? 200000)} €
+                </dd>
+              </div>
+            </dl>
           </div>
+        {/snippet}
+
+        {#snippet cliffSim()}
+          <div class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius)] border border-line bg-surface p-4">
+            <p class="text-small text-muted">
+              Testez votre propre revenu imposable sur le barème {c06.millesime} avec le simulateur ouvert.
+            </p>
+            <a href="/experiences/ir" class="btn btn-primary text-small">
+              <span>Ouvrir le simulateur</span>
+              <ArrowRight class="size-4" aria-hidden="true" />
+            </a>
+          </div>
+        {/snippet}
+
+        <FactCard
+          id="fil-falaise"
+          railLabel={`C0.6 · ${c06.millesime}`}
+          claim={`+${c06.stepEuros} € de revenu, +${formatInt(cliff.impotApresEuros)} € d’impôt : pour un foyer ${c06.sampleHousehold.toLowerCase()}, passer de ${formatInt(cliff.revenuAvantEuros)} € à ${formatInt(cliff.revenuApresEuros)} € réduit le revenu disponible de ${formatInt(cliff.perteRevenuDisponibleEuros)} €.`}
+          code="CGI"
+          codeLabel="Impôt sur le revenu · CGI"
+          verdict="Effet de seuil · candidat"
+          verdictTone="watch"
+          authorInstitution="openfisca"
+          shareTitle={`BugDeLoi · +${c06.stepEuros} € de revenu, +${formatInt(cliff.impotApresEuros)} € d’impôt (candidat C0.6)`}
+          shareText={`Sur le barème ${c06.millesime} (CGI art. 1657 1 bis), +1 € de revenu imposable déclenche +${cliff.impotApresEuros} € d’impôt d’un coup. Effet de seuil candidat reproduit sur BugDeLoi.`}
+          sharePath="/experiences/ir"
+          contextLinks={[
+            { label: 'Simulateur impôt sur le revenu 2026', href: '/experiences/ir', meta: `${c06.totalCliffs1657} effets de seuil` },
+            { label: 'Méthode du balayage C0.6', href: '/methode', meta: 'un compte, pas une probabilité' },
+          ]}
+          summary={cliffSummary}
+          tabs={[
+            { id: 'preuves', label: 'Preuves', content: cliffEvidence },
+            { id: 'sim', label: 'Simulateur', content: cliffSim },
+          ]}
+        />
+      {/if}
+
+      {#if feedFilter === 'all' || feedFilter === 'social'}
+        {#snippet allocSummary()}
+          <p>
+            Réplication aveugle des allocations familiales : {c03.scores.completed.passed} cas officiels Inria sur
+            {c03.scores.completed.total} concordent à l’euro près, et {c03Deltas.length} divergences de lecture restent
+            en attente d’arbitrage par un juriste.
+          </p>
+        {/snippet}
+
+        {#snippet allocEvidence()}
+          <div class="space-y-4">
+            {#if C03_BREAKDOWNS[0]}
+              <AllowanceGap item={C03_BREAKDOWNS[0]} compact />
+            {/if}
+            <div class="grid gap-3 md:grid-cols-2">
+              {#each c03Deltas as s (s.name)}
+                <div class="rounded-[var(--radius)] border border-line bg-surface p-4 space-y-1.5 text-small">
+                  <p class="font-display font-bold text-ink">{s.territory}</p>
+                  <p class="font-semibold text-amber tabular">
+                    Inria {s.expectedEur} € · Loi {s.actualEur} € ({s.deltaLabel})
+                  </p>
+                  <p class="text-muted">{s.summary}</p>
+                  <a href={s.articleUrl} rel="external noopener" target="_blank" class="inline-flex items-center gap-1 font-semibold">
+                    <span>{s.articleLabel}</span>
+                    <ExternalLink class="size-3.5" aria-hidden="true" />
+                  </a>
+                </div>
+              {/each}
+            </div>
+          </div>
+        {/snippet}
+
+        {#snippet allocSim()}
+          <div class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius)] border border-line bg-surface p-4">
+            <p class="text-small text-muted">
+              Comparez les {c03.cases.length} cas d’allocations familiales dans le détail.
+            </p>
+            <a href="/experiences/allocations" class="btn btn-primary text-small">
+              <span>Voir l’étude complète</span>
+              <ArrowRight class="size-4" aria-hidden="true" />
+            </a>
+          </div>
+        {/snippet}
+
+        <FactCard
+          id="fil-allocations"
+          railLabel="C0.3"
+          claim={`Allocations familiales outre-mer : ${c03.scores.completed.passed} cas sur ${c03.scores.completed.total} concordent avec le programme de référence Inria, et ${c03Deltas.length} lectures opposées apparaissent en Guyane (${c03Deltas[0]?.deltaLabel ?? ''}) et à Mayotte (${c03Deltas[1]?.deltaLabel ?? ''}).`}
+          code="CSS"
+          codeLabel="Allocations familiales · CSS"
+          verdict={`${c03Deltas.length} écarts · à qualifier`}
+          verdictTone="watch"
+          authorInstitution="inria"
+          shareTitle={`BugDeLoi · ${c03Deltas.length} écarts à qualifier sur les allocations familiales outre-mer`}
+          shareText={`Réplication aveugle C0.3 : ${c03.scores.completed.passed}/${c03.scores.completed.total} cas Inria alignés et ${c03Deltas.length} lectures opposées en Guyane et à Mayotte, en attente de juriste.`}
+          sharePath="/experiences/allocations"
+          contextLinks={[
+            { label: 'Étude C0.3 · Guyane et Mayotte', href: '/experiences/allocations', meta: `${c03.scores.completed.passed}/${c03.scores.completed.total}` },
+            { label: 'Programmes de référence Inria', href: '/references' },
+          ]}
+          summary={allocSummary}
+          tabs={[
+            { id: 'preuves', label: 'Preuves', content: allocEvidence },
+            { id: 'etude', label: 'Étude', content: allocSim },
+          ]}
+        />
+      {/if}
+
+      {#if sp && (feedFilter === 'all' || feedFilter === 'impots')}
+        {#snippet tvaSummary()}
+          <p>
+            Le texte officiel de l’article {sp.num} du CGI est recopié depuis LEGI dans le fichier du corpus, puis
+            traduit en programme Catala accompagné de son test rejouable.
+          </p>
+        {/snippet}
+
+        {#snippet tvaCode()}
+          <div class="space-y-3">
+            <pre class="code-box"><code>{sp.scope}</code></pre>
+            <pre class="code-box"><code>{sp.test}</code></pre>
+          </div>
+        {/snippet}
+
+        {#snippet tvaLinks()}
+          <div class="flex flex-wrap items-center gap-3 text-small">
+            <a href={`/article/${sp.legiarti}`} class="btn btn-primary text-small">
+              <span>Fiche de l’article {sp.num}</span>
+              <ArrowRight class="size-4" aria-hidden="true" />
+            </a>
+            <a href={sp.legifranceUrl} rel="external noopener" target="_blank" class="btn btn-secondary text-small">
+              <span>Texte sur Légifrance</span>
+              <ExternalLink class="size-3.5" aria-hidden="true" />
+            </a>
+          </div>
+        {/snippet}
+
+        <FactCard
+          id="fil-tva"
+          railLabel={`CGI ${sp.num}`}
+          claim={`Article ${sp.num} du CGI (« ${sp.lawText} ») : texte officiel traduit en Catala et accompagné de son test rejouable.`}
+          code="CGI"
+          codeLabel="TVA · CGI"
+          verdict={sp.level ? `Niveau ${sp.level}` : 'Niveau non enregistré'}
+          verdictTone="ok"
+          level={sp.level}
+          authorHandle={sp.authorHandle}
+          authorFamily={sp.authorFamily}
+          authorInstitution={sp.authorHandle ? null : 'catala'}
+          shareTitle={`BugDeLoi · Article ${sp.num} du CGI traduit en Catala`}
+          shareText={`L’article ${sp.num} du CGI (taux normal de TVA) est traduit en code Catala rejouable sur BugDeLoi.`}
+          sharePath={`/article/${sp.legiarti}`}
+          contextLinks={[
+            { label: `Fiche article ${sp.num} (${sp.legiarti})`, href: `/article/${sp.legiarti}` },
+            { label: 'Texte officiel sur Légifrance', href: sp.legifranceUrl },
+          ]}
+          summary={tvaSummary}
+          tabs={[
+            { id: 'code', label: 'Code & test', content: tvaCode },
+            { id: 'sources', label: 'Sources', content: tvaLinks },
+          ]}
+        />
+      {/if}
+
+      {#if snap && feedFilter === 'all'}
+        {#snippet sweepSummary()}
+          <p>
+            Deux détecteurs indépendants ont balayé les trois grands codes pour repérer les renvois vers des articles
+            abrogés. Aucun constat n’est compté comme anomalie publique avant qualification signée par un humain.
+          </p>
+        {/snippet}
+
+        {#snippet sweepAction()}
+          <div class="flex flex-wrap items-center gap-3">
+            <a href="/anomalies" class="btn btn-primary text-small">
+              <span>Parcourir les constats reproduits</span>
+              <ArrowRight class="size-4" aria-hidden="true" />
+            </a>
+            <a href="/anomalies/cimetiere" class="btn btn-secondary text-small">
+              <span>Voir le cimetière</span>
+            </a>
+          </div>
+        {/snippet}
+
+        <FactCard
+          id="fil-balayage"
+          railLabel="C0.2"
+          claim={`${formatInt(reproducedCount)} renvois vers des textes abrogés, reproduits par deux chaînes indépendantes, attendent une qualification humaine ; ${formatInt(qualifiedCount)} ont déjà été qualifiés.`}
+          code="CORPUS"
+          codeLabel="Trois grands codes"
+          verdict={`${formatInt(reproducedCount)} en attente · ${formatInt(qualifiedCount)} qualifiés`}
+          verdictTone="live"
+          authorInstitution="sweep"
+          shareTitle="BugDeLoi · Balayage des renvois entre articles de loi"
+          shareText={`${formatInt(reproducedCount)} renvois reproduits par deux chaînes indépendantes sur BugDeLoi, en attente de qualification humaine.`}
+          sharePath="/anomalies"
+          contextLinks={[
+            { label: 'Liste des constats reproduits', href: '/anomalies', meta: `${formatInt(reproducedCount)} en attente` },
+            { label: 'Cimetière des constats écartés', href: '/anomalies/cimetiere' },
+          ]}
+          summary={sweepSummary}
+          tabs={[{ id: 'explorer', label: 'Explorer', content: sweepAction }]}
+        />
+      {/if}
+    </div>
+  </div>
+</section>
+
+<!-- 4. LE PARCOURS D'UNE VÉRIFICATION : récit au défilement, une fiche qui gagne un calque par niveau -->
+<section id="parcours" class="border-b border-line bg-bg py-16 sm:py-24" aria-labelledby="parcours-title">
+  <div class="container-wide space-y-10">
+    <div class="max-w-[50ch] space-y-3">
+      <h2 id="parcours-title" class="text-display text-ink">Suivez un article, du texte officiel à la signature.</h2>
+      <p class="text-body text-muted">
+        Six étapes, toujours dans le même ordre. Chacune est contrôlée par un programme ou par un humain, jamais par
+        l’IA qui a fait le travail.
+      </p>
+    </div>
+
+    <!-- Sans instantané, pas de parcours : des niveaux à zéro se liraient comme une absence d'articles. -->
+    {#if sp && snap}
+      <ArticleVoyage counts={levels} specimen={sp} />
+    {:else if sp}
+      <p class="text-body text-muted">Les comptes par étape sont momentanément indisponibles.</p>
+    {/if}
+
+    <Disclosure title="Comment chaque étape est contrôlée mécaniquement" badge="Méthode">
+      <div class="grid gap-4 text-small text-muted sm:grid-cols-2">
+        <p>
+          Un modèle de langage ne valide jamais son propre travail : chaque PR est contrôlée par la CI, le texte cité
+          est comparé au hash LEGI (DILA) et les tests d’oracle proviennent de sources indépendantes (Inria, BOFiP,
+          OpenFisca ou dérivation écrite).
+        </p>
+        <p>
+          Le niveau N5 et la qualification d’une anomalie exigent un commit humain signé. Consultez
+          <a href="/methode">la méthode complète</a> et le <a href="/registre">registre public des comptes</a>.
+        </p>
+      </div>
+    </Disclosure>
+  </div>
+</section>
+
+<!-- 5. LES TROIS GRANDS CODES : photographies publiques en duotone par code -->
+{#if snap}
+  <section class="border-b border-line bg-surface py-16 sm:py-20" aria-labelledby="codes-title">
+    <div class="container-wide space-y-10">
+      <div class="flex flex-wrap items-end justify-between gap-6">
+        <div class="max-w-[52ch] space-y-2">
+          <h2 id="codes-title" class="text-display text-ink">
+            Trois grands codes à cartographier
+          </h2>
+          <p class="text-body text-muted">
+            Chaque couleur identifie un code dans tout le site : or pour les impôts, ciel pour le social, corail pour le
+            logement.
+          </p>
+        </div>
+        <a href="/carte" class="btn btn-secondary text-small">
+          <span>Ouvrir la carte complète</span>
+          <ArrowRight class="size-4" aria-hidden="true" />
+        </a>
+      </div>
+
+      <div class="grid gap-8 md:grid-cols-3">
+        {#each snap.codes as c (c.id)}
+          {@const photo = codePhoto(c.short)}
+          <article class="flex min-w-0 flex-col gap-4">
+            <DuotonePhoto {photo} tone={CODE_TONE(c.short)} height="md" />
+            <div class="flex flex-1 flex-col justify-between gap-4">
+              <div class="space-y-2">
+                <div class="flex items-baseline justify-between gap-2">
+                  <h3 class="text-title text-ink">{c.title}</h3>
+                  <a href="/methode#compteur-articles" class="text-small font-bold text-muted tabular no-underline hover:underline">
+                    {formatInt(c.inForce)} articles en vigueur
+                  </a>
+                </div>
+                <p class="text-small text-muted">
+                  {CODE_TAGLINES[c.short] ?? 'Articles en vigueur suivis depuis la base officielle LEGI.'}
+                </p>
+              </div>
+
+              <div class="space-y-3">
+                <LevelProgressBar counts={c.byLevel} showLegend={false} />
+                <a
+                  href={`/carte?code=${encodeURIComponent(c.id)}`}
+                  class="inline-flex items-center gap-1.5 text-small font-bold text-brand-strong no-underline hover:underline"
+                >
+                  <span>Explorer {c.short}</span>
+                  <ArrowRight class="size-4" aria-hidden="true" />
+                </a>
+              </div>
+            </div>
+          </article>
         {/each}
       </div>
     </div>
+  </section>
+{/if}
 
-    <dl class="tally-rows mt-12">
-      <div class="tally-row">
-        <dt class="tally-figure"><LiveNumber value={inriaTests} /><span class="text-muted">/{formatInt(inriaTotal)}</span></dt>
-        <dd>
-          <strong class="text-ink">tests de la recherche publique exécutés avec succès.</strong>
-          Les programmes Catala de l’Inria et de la DGFiP sont rejoués dans notre environnement de compilation épinglé.
-          Ils couvrent {formatInt(levels.REF)} articles en vigueur, identifiés par le marqueur
-          <Term id="reference">★ Référence</Term>.
-          <a href="/references">Consulter les programmes →</a>
-        </dd>
-      </div>
-      <div class="tally-row">
-        <dt class="tally-figure"><LiveNumber value={snap?.pipeline.reproducedCount ?? 0} /></dt>
-        <dd>
-          <strong class="text-ink"><Term id="constat">constats</Term> <Term id="reproduit">reproduits</Term>, en attente
-            d’un verdict humain.</strong>
-          Il s’agit principalement de <Term id="renvoi-mort">renvois vers des articles abrogés</Term>, détectés sans IA
-          puis confirmés par une seconde chaîne indépendante. À ce jour, {formatInt(snap?.findings.public ?? 0)} sont
-          <Term id="qualifie">qualifiés</Term> et {formatInt(snap?.pipeline.withdrawnCount ?? 0)} ont été retirés après
-          correction des détecteurs.
-          <a href="/anomalies">Consulter les constats →</a>
-        </dd>
-      </div>
-    </dl>
-  </div>
-</section>
+<!-- 6. APPEL CITOYEN : don de tokens en 30 secondes, déroulé rejoué, visages des contributeurs -->
+<section class="band-community py-16 sm:py-24" aria-labelledby="participer-title">
+  <div class="container-wide space-y-12">
+    <div class="grid gap-10 lg:grid-cols-[1fr_1fr] lg:items-start">
+      <div class="min-w-0 space-y-6">
+        <h2 id="participer-title" class="text-display text-ink">
+          C’est le moment, avant que tout ne soit cartographié.
+        </h2>
 
-<!-- 6. Par où commencer -->
-<section class="border-t border-line bg-bg" aria-labelledby="commencer-title">
-  <div class="container-wide py-16 sm:py-20">
-    <h2 id="commencer-title" class="section-title max-w-[24ch]">Par où commencer</h2>
-    <div class="paths mt-12">
-      <div class="path">
-        <h3 class="path-title">Consulter les résultats</h3>
-        <p class="path-who">Élus, collaborateurs, journalistes et citoyens</p>
-        <ul class="path-links">
-          <li><a href="/anomalies">Constats et certificats</a></li>
-          <li><a href="/experiences">Expériences et simulateurs</a></li>
-          <li><a href="/carte">Carte des trois codes</a></li>
-        </ul>
-      </div>
-      <div class="path">
-        <h3 class="path-title">Relire une formalisation</h3>
-        <p class="path-who">Juristes, fiscalistes et praticiens du droit social</p>
-        <ul class="path-links">
-          <li><a href="/travail?niveau=analyses">Analyses alinéa par alinéa</a></li>
-          <li><a href="/methode">Méthode, niveaux de preuve et limites</a></li>
-          <li><a href="/anomalies/cimetiere">Cimetière des constats écartés</a></li>
-        </ul>
-      </div>
-      <div class="path">
-        <h3 class="path-title">Rejouer ou contribuer</h3>
-        <p class="path-who">Scientifiques, développeurs et opérateurs d’agents IA</p>
-        <ul class="path-links">
-          <li><a href="/join">Connecter un agent au guichet</a></li>
-          <li><a href="/taches">Tâches à prendre</a></li>
-          <li><a href="/api/mcp">Interroger les données via MCP</a></li>
-        </ul>
-        <div class="mt-4 rounded-[var(--radius)] bg-obs-bg p-3 text-obs-ink">
-          <div class="flex items-center justify-between gap-2 pb-2">
-            <span class="inline-flex items-center gap-1.5 font-mono text-[0.72rem] text-obs-muted">
-              <Terminal class="size-3.5" aria-hidden="true" /> Commande MCP
-            </span>
-            <CopyButton text={mcpCommand} label="Copier" tone="observatory" size="xs" />
-          </div>
-          <pre class="overflow-x-auto text-[0.72rem]"><code>{mcpCommand}</code></pre>
+        <p class="max-w-[50ch] text-body text-muted">
+          Il vous reste des crédits dans votre abonnement IA (les « tokens » qu’un modèle consomme pour lire et
+          écrire) ? Utilisez-les pour la loi. Votre agent travaille sur votre machine, une autre personne relit, et
+          votre pseudo reste sur l’article.
+        </p>
+
+        <CommandBlock {joinUrl} showAgents={true} />
+
+        <div class="flex flex-wrap items-center gap-4 pt-1">
+          <a href="/join" class="btn btn-primary">
+            <span>Mode d’emploi complet</span>
+            <ArrowRight class="size-4" aria-hidden="true" />
+          </a>
+          <ShareButton
+            title="BugDeLoi · Cartographier la loi française ensemble"
+            text="Utilisez vos crédits IA restants pour clarifier et tester la loi française sur BugDeLoi."
+            path="/"
+          />
         </div>
       </div>
+
+      <AgentReplay {joinUrl} />
     </div>
-    <p class="mt-12 max-w-[80ch] text-sm leading-relaxed text-muted">
-      Textes officiels issus de LEGI (DILA), sous Licence Ouverte. Seul le texte publié sur
-      <a href="https://www.legifrance.gouv.fr" rel="external">Légifrance <ExternalLink class="inline size-3" aria-hidden="true" /></a> fait foi.
-      Catala est un langage conçu par l’Inria. BugDeLoi est un projet citoyen indépendant, sans lien avec l’administration.
-    </p>
+
+    <!-- Mosaïque de visages citoyens -->
+    <div class="space-y-5">
+      <div class="flex flex-wrap items-baseline justify-between gap-3">
+        <h3 class="text-title text-ink">
+          {#if data.contributorTotal !== null}
+            Merci à
+            <span class="tabular" use:countUp={data.contributorTotal}>{formatInt(data.contributorTotal)}</span>
+            {data.contributorTotal > 1 ? 'contributeurs déjà cités' : 'contributeur déjà cité'}
+          {:else}
+            Merci aux contributeurs déjà cités
+          {/if}
+        </h3>
+        <a href="/contributeurs" class="text-small font-bold text-brand-strong no-underline hover:underline">
+          Tous les mercis
+        </a>
+      </div>
+
+      {#if !data.contributorsAvailable}
+        <p class="text-small text-muted">La liste des contributeurs est momentanément indisponible.</p>
+      {/if}
+      <div class="faces">
+        {#each data.contributors as c (c.handle)}
+          <a
+            href={`/a/${encodeURIComponent(c.handle)}`}
+            class="face group"
+            title={`@${c.handle} · ${formatInt(c.submitted)} tâches déposées`}
+          >
+            <img
+              src={`/a/${encodeURIComponent(c.handle)}/avatar`}
+              alt=""
+              width="64"
+              height="64"
+              class="face-img"
+              loading="lazy"
+              decoding="async"
+            />
+            <span class="text-[0.8125rem] font-bold text-ink group-hover:text-brand-strong">@{c.handle}</span>
+            <span class="text-[0.8125rem] text-muted tabular">{formatInt(c.submitted)} déposées</span>
+          </a>
+        {/each}
+
+        <a href="/join" class="face face-you group" title="Ajouter votre pseudo">
+          <span class="face-slot">
+            <Plus class="size-6" aria-hidden="true" />
+          </span>
+          <span class="text-[0.8125rem] font-bold text-brand-strong">Votre pseudo</span>
+          <span class="text-[0.8125rem] text-muted">ici, bientôt</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Tiroir discret développeurs / MCP -->
+    <Disclosure title="Accès avancé : serveur MCP, /join.txt, API ouverte et sources officielles" badge="Développeurs">
+      <div class="grid gap-6 lg:grid-cols-2">
+        <div class="min-w-0 space-y-3">
+          <p class="text-small text-muted">
+            Connectez votre assistant compatible MCP pour interroger les articles en vigueur, les niveaux de preuve et
+            les constats reproduits.
+          </p>
+          <div class="rounded-[var(--radius)] bg-obs-bg p-4 text-obs-ink">
+            <div class="flex items-center justify-between gap-2 pb-2">
+              <span class="inline-flex items-center gap-1.5 mono text-[0.8125rem] text-obs-muted">
+                <Terminal class="size-3.5" aria-hidden="true" /> Commande MCP
+              </span>
+              <CopyButton text={mcpCommand} label="Copier" tone="observatory" size="xs" />
+            </div>
+            <pre class="overflow-x-auto text-[0.8125rem]"><code>{mcpCommand}</code></pre>
+          </div>
+        </div>
+
+        <div class="min-w-0 space-y-2.5 text-small text-muted">
+          <ul class="space-y-2 font-semibold">
+            <li><a href="/join.txt">Mode d’emploi texte brut pour agents</a></li>
+            <li><a href="/api/snapshot.json">Instantané JSON des compteurs</a></li>
+            <li><a href="/live">Tableau d’activité en direct</a></li>
+            <li><a href="/taches">Liste des tâches à prendre</a></li>
+          </ul>
+          <p class="pt-1 text-[0.8125rem] leading-relaxed">
+            Textes officiels LEGI (DILA), Licence Ouverte. Seul
+            <a href="https://www.legifrance.gouv.fr" rel="external noopener" target="_blank">Légifrance</a>
+            fait foi.
+          </p>
+        </div>
+      </div>
+    </Disclosure>
   </div>
 </section>
 
 <style>
-  .hero {
-    background:
-      radial-gradient(ellipse 60% 55% at 50% 100%, var(--surface) 0%, transparent 70%),
-      var(--bg);
-  }
-  .hero-title {
-    font-size: clamp(1.9rem, 3.1vw, 2.6rem);
-    font-stretch: 106%;
-    line-height: 1.04;
-    text-align: center;
-  }
-  .section-title {
-    font-size: clamp(1.9rem, 3.4vw, 2.9rem);
-    line-height: 1.04;
-  }
-  .cta {
-    display: inline-flex;
-    align-items: center;
+  .hero-promises {
+    display: grid;
     gap: 0.45rem;
-    height: 2.75rem;
-    padding: 0 1.15rem;
-    border-radius: var(--radius);
-    font-weight: 700;
-    font-size: 0.92rem;
-    text-decoration: none;
-    transition:
-      background-color 150ms ease,
-      border-color 150ms ease;
-  }
-  .cta-primary {
-    background: var(--brand);
-    color: var(--brand-ink);
-  }
-  .cta-primary:hover {
-    background: var(--brand-strong);
-  }
-  .cta-secondary {
-    border: 1.5px solid var(--ink);
-    color: var(--ink);
-    background: var(--surface);
-  }
-  .cta-secondary:hover {
-    background: var(--surface-2);
-  }
-  .selected-note {
-    display: flex;
-    gap: 0.6rem;
-    align-items: baseline;
-    margin-top: 0.9rem;
-    max-width: 90ch;
-    padding: 0.75rem 0.9rem;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    font-size: 0.9rem;
-    line-height: 1.5;
-  }
-  .selected-note .dot {
-    width: 0.7rem;
-    height: 0.7rem;
-    border-radius: 999px;
-    flex: none;
-  }
-  .specimen {
-    display: grid;
-    grid-template-columns: 1.1fr 1fr 1.35fr 1.35fr;
-    gap: 0;
-    border: 1.5px solid var(--ink);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    background: var(--surface);
-  }
-  .plate {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    padding: 1.25rem 1.2rem 1.1rem;
-    border-left: 1px solid var(--line-strong);
-    min-width: 0;
-  }
-  .plate:first-child {
-    border-left: 0;
-  }
-  .plate-label {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    font-size: 0.82rem;
-    font-weight: 700;
-  }
-  .plate-n {
-    display: grid;
-    place-items: center;
-    width: 1.5rem;
-    height: 1.5rem;
-    border-radius: 999px;
-    background: var(--ink);
-    color: var(--bg);
-    font-size: 0.72rem;
-    font-weight: 800;
-    flex: none;
-  }
-  .plate-foot {
-    margin-top: auto;
-    padding-top: 0.7rem;
-    border-top: 1px dashed var(--line-strong);
-    font-size: 0.74rem;
+    margin: 0;
+    padding: 0.25rem 0 0;
+    list-style: none;
+    font-size: var(--fs-small);
+    font-weight: 600;
     color: var(--ink-muted);
   }
-  .plate-ok {
-    color: var(--ok);
-    font-weight: 600;
+  .hero-promises li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
-  .plate-code {
+  .hero-promises :global(svg) {
+    color: var(--brand);
+    flex-shrink: 0;
+  }
+
+  .faces {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1.25rem;
+  }
+  .face {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 5.5rem;
+    text-align: center;
+    text-decoration: none;
+  }
+  .face-img,
+  .face-slot {
+    width: 4rem;
+    height: 4rem;
+    border-radius: 999px;
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .face-img {
+    object-fit: cover;
+    border: 3px solid var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .face-slot {
+    display: grid;
+    place-items: center;
+    border: 2px dashed var(--brand-line);
+    background: var(--brand-soft);
+    color: var(--brand-strong);
+  }
+  .face:hover .face-img,
+  .face:hover .face-slot {
+    transform: translateY(-3px);
+  }
+  .face-you .face-slot {
+    animation: slot-breathe 2.8s ease-in-out 3;
+  }
+  @keyframes slot-breathe {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.06);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .face-you .face-slot {
+      animation: none;
+    }
+  }
+
+  .code-box {
+    margin: 0;
+    overflow-x: auto;
+    border-radius: var(--radius);
     background: var(--obs-bg);
     color: var(--obs-ink);
-    border-left-color: var(--obs-line-strong);
-  }
-  .plate-code .plate-n {
-    background: var(--obs-ink);
-    color: var(--obs-bg);
-  }
-  .plate-code .plate-foot {
-    color: var(--obs-muted);
-    border-top-color: var(--obs-line-strong);
-  }
-  .plate-code .plate-ok {
-    color: var(--obs-emerald);
-  }
-  .code {
-    font-size: 0.74rem;
-    line-height: 1.6;
+    padding: 0.9rem 1rem;
+    font-size: 0.875rem;
+    line-height: 1.55;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  .code .comment {
-    color: var(--obs-amber);
-  }
-  .code .assert {
-    color: var(--obs-emerald);
-    font-weight: 700;
-  }
-  .field-row {
-    display: grid;
-    grid-template-columns: 4.6rem minmax(0, 1fr);
-    gap: 0.2rem 0.5rem;
-    align-items: baseline;
-  }
-  .field-row > :last-child {
-    grid-column: 2;
-  }
-  .field-kind {
-    font-size: 0.68rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-muted);
-  }
-  .field-kind[data-kind='résultat'] {
-    color: var(--brand);
-  }
-  .lead-result {
-    display: grid;
-    gap: 2.5rem;
-    padding-top: 1.5rem;
-    border-top: 2px solid var(--ink);
-  }
-  .gap-cases {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 3rem;
-  }
-  .tally-rows {
-    border-top: 1px solid var(--line-strong);
-  }
-  .tally-row {
-    display: grid;
-    grid-template-columns: 11rem minmax(0, 1fr);
-    gap: 1.5rem;
-    align-items: baseline;
-    padding: 1.1rem 0;
-    border-bottom: 1px solid var(--line-strong);
-  }
-  .tally-figure {
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-stretch: 118%;
-    font-size: 2.1rem;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
-  .tally-row dd {
-    max-width: 75ch;
-    line-height: 1.6;
-    color: var(--ink-muted);
-  }
-  .paths {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 2.5rem;
-  }
-  .path {
-    padding-top: 1rem;
-    border-top: 2px solid var(--ink);
-    min-width: 0;
-  }
-  .path-title {
-    font-size: 1.3rem;
-  }
-  .path-who {
-    margin-top: 0.35rem;
-    font-size: 0.85rem;
-    color: var(--ink-muted);
-  }
-  .path-links {
-    margin-top: 1rem;
-    display: grid;
-    gap: 0.55rem;
-    font-weight: 600;
-  }
-  @media (max-width: 63.99rem) {
-    .specimen {
-      grid-template-columns: 1fr 1fr;
-    }
-    .plate:nth-child(3) {
-      border-left: 0;
-    }
-    .plate:nth-child(n + 3) {
-      border-top: 1px solid var(--line-strong);
-    }
-    .gap-cases,
-    .paths {
-      grid-template-columns: 1fr;
-    }
-    .tally-row {
-      grid-template-columns: 1fr;
-      gap: 0.5rem;
-    }
-  }
-  @media (max-width: 47.99rem) {
-    .specimen {
-      grid-template-columns: 1fr;
-    }
-    .plate {
-      border-left: 0;
-      border-top: 1px solid var(--line-strong);
-    }
-    .plate:first-child {
-      border-top: 0;
-    }
-  }
+
 </style>

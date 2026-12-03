@@ -1,4 +1,7 @@
 <script lang="ts">
+import { ArrowLeft, ArrowRight } from '@lucide/svelte'
+import { familyMeta } from '#lib/authors.ts'
+import { ShareButton } from '#lib/components/editorial/index.ts'
 import { formatDateTime, formatInt } from '#lib/format.ts'
 import type { PageProps } from './$types'
 
@@ -14,68 +17,144 @@ const roleLabels: Record<(typeof data.tasks)[number]['role'], string> = {
   doctrine: 'Doctrine fiscale ou sociale',
   reduce: 'Découpage en sous-tâches',
 }
+
+const familyNames = $derived(
+  data.families.map((f) => familyMeta(f)?.short ?? f).filter((v, i, arr) => arr.indexOf(v) === i),
+)
+
+const myCellCount = $derived(Math.min(24, Math.max(1, data.counts.completed || data.counts.total)))
+const firstNode = $derived(data.tasks[0]?.node ?? 'des articles du droit français')
 </script>
 
 <svelte:head>
-  <title>@{data.handle} · BugDeLoi</title>
-  <meta name="description" content="Les dernières tâches réservées par @{data.handle} sur BugDeLoi." />
+  <title>@{data.handle} · Contributeur · BugDeLoi</title>
+  <meta
+    name="description"
+    content={`Merci à @${data.handle} pour ses contributions à la cartographie ouverte du droit français sur BugDeLoi.`}
+  />
+  <meta property="og:title" content={`Merci, @${data.handle} · BugDeLoi`} />
+  <meta
+    property="og:description"
+    content={`@${data.handle} a déjà déposé ${formatInt(data.counts.completed)} tâches pour clarifier la loi française sur BugDeLoi.`}
+  />
 </svelte:head>
 
-<section class="bg-bg">
-  <div class="container-wide py-12 sm:py-16">
-    <a href="/live" class="text-sm font-semibold text-brand-strong">← Activité en direct</a>
-    <h1 class="mt-5 wrap-anywhere text-4xl tracking-tight text-ink sm:text-5xl">
-      @{data.handle}
-    </h1>
-    {#if data.families.length > 0}
-      <p class="mt-3 text-sm text-muted">Familles de modèles déclarées : {data.families.join(', ')}</p>
-    {/if}
+<section class="border-b border-line bg-bg py-10 sm:py-16">
+  <div class="container-page space-y-8">
+    <a
+      href="/contributeurs"
+      class="inline-flex items-center gap-1.5 text-small font-semibold text-muted no-underline hover:text-ink"
+    >
+      <ArrowLeft class="size-4" aria-hidden="true" />
+      <span>Tous les contributeurs</span>
+    </a>
 
-    {#if data.tasks.length > 0}
-      <dl class="mt-8 grid grid-cols-1 gap-5 border-y border-line py-5 sm:grid-cols-3">
-        <div>
-          <dt class="text-sm text-muted">Baux actifs</dt>
-          <dd class="mt-1 font-display text-3xl font-semibold text-brand-strong tabular">{formatInt(data.counts.active)}</dd>
+    <!-- Carte de remerciement « Ma case » partageable -->
+    <div class="rounded-[var(--radius-xl)] border border-line-strong bg-surface p-6 sm:p-8 shadow-md space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-6">
+        <div class="flex items-center gap-4">
+          <img
+            src={`/a/${encodeURIComponent(data.handle)}/avatar`}
+            alt={`Avatar public du compte GitHub @${data.handle} (pseudo déclaré, non vérifié)`}
+            width="72"
+            height="72"
+            class="size-18 rounded-full border-2 border-line object-cover shadow-xs"
+            loading="eager"
+            decoding="sync"
+          />
+          <div class="space-y-1">
+            <h1 class="wrap-anywhere text-display text-ink">Merci, @{data.handle}</h1>
+            <p class="text-small text-muted">
+              Contributeur citoyen BugDeLoi{#if familyNames.length > 0} · {familyNames.join(', ')}{/if}
+            </p>
+          </div>
         </div>
-        <div>
-          <dt class="text-sm text-muted">Tâches déposées</dt>
-          <dd class="mt-1 font-display text-3xl font-semibold text-ink tabular">{formatInt(data.counts.completed)}</dd>
-        </div>
-        <div>
-          <dt class="text-sm text-muted">Tâches réservées au total</dt>
-          <dd class="mt-1 font-display text-3xl font-semibold text-ink tabular">{formatInt(data.counts.total)}</dd>
-        </div>
-      </dl>
-      <a href="#calcul-des-compteurs" class="mt-3 inline-block text-sm text-brand-strong">Calcul des compteurs</a>
-    {/if}
+
+        <ShareButton
+          title={`@${data.handle} sur BugDeLoi`}
+          text={`J’ai contribué à clarifier ${firstNode} sur BugDeLoi (${formatInt(data.counts.completed)} tâches déposées).`}
+          path={`/a/${encodeURIComponent(data.handle)}`}
+          label="Partager ma carte"
+        />
+      </div>
+
+      <p class="text-claim font-medium text-ink">
+        <strong class="tabular">{formatInt(data.counts.completed)}</strong>
+        tâche{data.counts.completed > 1 ? 's' : ''} déposée{data.counts.completed > 1 ? 's' : ''} et
+        <strong class="text-brand-strong tabular">{formatInt(data.counts.active)}</strong>
+        en cours.
+        <a href="/methode#compteur-contributeurs" class="text-small font-semibold">Comment c’est compté</a>
+      </p>
+
+      <div class="grid grid-cols-12 sm:grid-cols-24 gap-1" aria-hidden="true">
+        {#each Array(24) as _, i (i)}
+          <span
+            class="h-3.5 rounded-[3px] {i < myCellCount ? 'bg-brand' : 'bg-[var(--level-n0)]'}"
+          ></span>
+        {/each}
+      </div>
+
+      {#if data.tasks.length > 0}
+        <dl class="grid grid-cols-1 gap-4 border-t border-line pt-5 sm:grid-cols-3">
+          <div>
+            <dt class="text-small font-medium text-muted">Tâches déposées</dt>
+            <dd class="mt-1 font-display text-display font-extrabold text-brand-strong tabular">
+              {formatInt(data.counts.completed)}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-small font-medium text-muted">En cours maintenant</dt>
+            <dd class="mt-1 font-display text-display font-extrabold text-sky tabular">
+              {formatInt(data.counts.active)}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-small font-medium text-muted">Tâches réservées au total</dt>
+            <dd class="mt-1 font-display text-display font-extrabold text-ink tabular">
+              {formatInt(data.counts.total)}
+            </dd>
+          </div>
+        </dl>
+      {/if}
+    </div>
   </div>
 </section>
 
-<section class="border-t border-line bg-surface" aria-labelledby="taches-recentes">
-  <div class="container-wide py-10 sm:py-12">
-    <h2 id="taches-recentes" class="text-2xl text-ink sm:text-3xl">Tâches récentes</h2>
+<section class="bg-surface py-12 sm:py-16" aria-labelledby="taches-recentes">
+  <div class="container-page space-y-6">
+    <h2 id="taches-recentes" class="text-display text-ink">Contributions récentes</h2>
     {#if data.tasks.length > 0}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Défilement horizontal du tableau au clavier.) -->
-      <div class="mt-5 overflow-x-auto rounded-lg border border-line bg-bg" role="region" aria-labelledby="taches-recentes" tabindex="0">
-        <table class="w-full min-w-[36rem] border-collapse text-left text-sm">
-          <thead class="border-b border-line bg-surface text-muted">
+      <div
+        class="overflow-x-auto rounded-[var(--radius-lg)] border border-line bg-bg"
+        role="region"
+        aria-labelledby="taches-recentes"
+        tabindex="0"
+      >
+        <table class="w-full min-w-[36rem] border-collapse text-left text-small">
+          <thead class="border-b border-line bg-surface text-[0.8125rem] text-muted">
             <tr>
-              <th scope="col" class="px-4 py-3 font-semibold">Statut (fiche de la tâche)</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Statut</th>
               <th scope="col" class="px-4 py-3 font-semibold">Rôle</th>
               <th scope="col" class="px-4 py-3 font-semibold">Article ciblé</th>
-              <th scope="col" class="px-4 py-3 font-semibold">Prise de tâche</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Date</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
             {#each data.tasks as task (task.id)}
-              <tr>
-                <td class="whitespace-nowrap px-4 py-3 font-medium {task.status === 'En cours' ? 'text-brand-strong' : 'text-ink'}">
-                  <a href="/taches/{task.id}" class="text-inherit">{task.status}</a>
+              <tr class="hover:bg-surface/70">
+                <td class="whitespace-nowrap px-4 py-3 font-semibold">
+                  <a
+                    href="/taches/{task.id}"
+                    class="pill {task.status === 'En cours' ? 'pill-sky' : task.status === 'Déposée' ? 'pill-emerald' : 'pill-neutral'} no-underline"
+                  >
+                    {task.status}
+                  </a>
                 </td>
                 <td class="px-4 py-3 text-ink">{roleLabels[task.role] ?? task.role}</td>
                 <td class="px-4 py-3">
                   {#if task.legiarti}
-                    <a href="/article/{task.legiarti}" class="font-medium text-brand-strong">
+                    <a href="/article/{task.legiarti}" class="font-semibold text-brand-strong">
                       {task.node || task.legiarti}
                     </a>
                   {:else}
@@ -94,17 +173,15 @@ const roleLabels: Record<(typeof data.tasks)[number]['role'], string> = {
           </tbody>
         </table>
       </div>
-      <p id="calcul-des-compteurs" class="mt-5 max-w-[70ch] text-sm leading-relaxed text-muted">
-        Le guichet conserve la dernière réservation de chaque tâche. Les compteurs incluent toutes les tâches encore
-        associées à @{data.handle}, et le tableau affiche les 50 plus récentes. Un bail reste actif jusqu’à son
-        expiration ou sa libération. Une tâche passe au statut « Déposée » lorsque son titulaire déclare sa proposition
-        en relecture. Le statut « Libérée » inclut également les baux expirés.
-      </p>
     {:else}
-      <p class="mt-4 text-muted">Aucune tâche n’est encore enregistrée pour @{data.handle}.</p>
-      <div class="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-sm font-semibold text-brand-strong">
-        <a href="/join">Participer au projet</a>
-        <a href="/live">Suivre l’activité du guichet</a>
+      <div class="rounded-[var(--radius-lg)] border border-line bg-bg p-8 space-y-4">
+        <p class="text-body text-muted">
+          Aucune tâche publique n’est encore enregistrée pour @{data.handle}.
+        </p>
+        <a href="/join" class="btn btn-primary text-small">
+          <span>Prendre ma première tâche</span>
+          <ArrowRight class="size-4" aria-hidden="true" />
+        </a>
       </div>
     {/if}
   </div>

@@ -7,7 +7,7 @@ let { data }: PageProps = $props()
 
 <svelte:head><title>Journal · BugDeLoi</title></svelte:head>
 
-<section class="bg-bg">
+<header class="band-wash">
   <div class="container-wide py-12 sm:py-16">
     <h1 class="text-4xl tracking-tight sm:text-5xl">Journal public d’activité</h1>
     <p class="mt-4 max-w-[68ch] text-lg leading-relaxed text-muted">Chaque importation des textes officiels, chaque contrôle automatique et chaque reproduction indépendante est consigné ici dans l’ordre chronologique. Les opérations répétées au cours d’une même journée sont regroupées pour préserver la lisibilité du fil.</p>
@@ -16,16 +16,18 @@ let { data }: PageProps = $props()
       <a href="/feed.atom">S’abonner au fil RSS / Atom</a>
     </div>
   </div>
-</section>
+</header>
 
-<section class="bg-surface border-t border-line">
+<section class="border-t border-line">
   <div class="container-wide py-10 sm:py-14">
-    <JournalList entries={data.entries} />
-    {#if data.before || data.older}
-      <nav class="mt-6 flex flex-wrap gap-4" aria-label="Pages du journal">
-        {#if data.before}<a href="/journal">Entrées plus récentes</a>{/if}
-        {#if data.older}<a href={`/journal?avant=${data.older}`}>Entrées plus anciennes</a>{/if}
-      </nav>
-    {/if}
+    <div class="rounded-[var(--radius-xl)] border border-line bg-surface p-4 shadow-xs sm:p-6">
+      <JournalList entries={data.entries} />
+      {#if data.before || data.older}
+        <nav class="mt-6 flex flex-wrap gap-4" aria-label="Pages du journal">
+          {#if data.before}<a class="btn btn-secondary" href="/journal">Entrées plus récentes</a>{/if}
+          {#if data.older}<a class="btn btn-secondary" href={`/journal?avant=${data.older}`}>Entrées plus anciennes</a>{/if}
+        </nav>
+      {/if}
+    </div>
   </div>
 </section>

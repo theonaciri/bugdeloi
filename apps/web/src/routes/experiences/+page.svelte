@@ -12,7 +12,7 @@ let { data }: PageProps = $props()
   />
 </svelte:head>
 
-<section class="bg-bg">
+<header class="band-wash">
   <div class="container-wide py-12 sm:py-16">
     <h1 class="max-w-4xl text-4xl tracking-tight text-ink sm:text-5xl">
       Expériences
@@ -23,19 +23,18 @@ let { data }: PageProps = $props()
       pas encore été qualifiés par un juriste.
     </p>
   </div>
-</section>
+</header>
 
-<section class="border-t border-line bg-surface">
+<section class="border-t border-line">
   <div class="container-wide py-12 sm:py-16">
-    <ul class="divide-y divide-line border-y border-line">
-      <li class="grid gap-4 py-8 lg:grid-cols-12 lg:items-baseline">
-        <div class="lg:col-span-8">
-          <h2 class="text-2xl text-ink sm:text-3xl">
-            <a href="/experiences/revenu-disponible" class="no-underline hover:underline">
-              Revenu disponible : impôt, allocations, APL, RSA et prime d’activité
-            </a>
+    <ul class="grid gap-5 md:grid-cols-2">
+      <li class="flex flex-col items-start gap-5 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs sm:p-6">
+        <div>
+          <h2 class="text-2xl text-ink">
+            Revenu disponible : impôt, allocations, APL, RSA et prime d’activité
           </h2>
-          <p class="mt-2.5 max-w-[62ch] text-base leading-relaxed text-muted">
+          <span class="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold bg-brand-soft text-brand-strong">Simulateur interactif</span>
+          <p class="mt-4 text-base leading-relaxed text-muted">
             Ce simulateur combine l’impôt sur le revenu 2026 (avec garde alternée et demi-parts de l’article 195), les
             allocations familiales, l’APL, le RSA et la prime d’activité. Le balayage euro par euro de 0 € à 100 000 €
             relève <strong>{data.c07.effetsDeSeuilEnBaisse} effets de seuil en baisse</strong> candidats, dont une chute
@@ -52,24 +51,18 @@ let { data }: PageProps = $props()
             </a>
           </p>
         </div>
-        <div class="lg:col-span-4 lg:text-right">
-          <a
-            href="/experiences/revenu-disponible"
-            class="inline-flex items-center rounded-[var(--radius)] bg-brand px-5 py-2.5 text-sm font-semibold text-white no-underline hover:bg-brand-strong"
-          >
-            Ouvrir le simulateur →
-          </a>
-        </div>
+        <a href="/experiences/revenu-disponible" class="btn btn-primary mt-auto">
+          Ouvrir le simulateur →
+        </a>
       </li>
 
-      <li class="grid gap-4 py-8 lg:grid-cols-12 lg:items-baseline">
-        <div class="lg:col-span-8">
-          <h2 class="text-2xl text-ink sm:text-3xl">
-            <a href="/experiences/openfisca" class="no-underline hover:underline">
-              Comparaison avec OpenFisca-France
-            </a>
+      <li class="flex flex-col items-start gap-5 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs sm:p-6">
+        <div>
+          <h2 class="text-2xl text-ink">
+            Comparaison avec OpenFisca-France
           </h2>
-          <p class="mt-2.5 max-w-[62ch] text-base leading-relaxed text-muted">
+          <span class="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold bg-sky-soft text-sky">Oracle indépendant</span>
+          <p class="mt-4 text-base leading-relaxed text-muted">
             Comparaison automatique de nos moteurs sur <strong>{data.c08.foyersCompares} foyers</strong> face à
             OpenFisca-France {data.c08.openfiscaVersion} : 100 % d’accord exact sur les allocations familiales dans le
             périmètre, {data.c08.differencesPerimetre} différences de périmètre documentées et
@@ -77,7 +70,7 @@ let { data }: PageProps = $props()
             près du seuil de recouvrement de 61 €.
           </p>
           <p class="mt-3 text-sm font-medium text-brand-strong">
-            Oracle indépendant · 23 tests ·
+            23 tests ·
             <a
               href="https://github.com/theonaciri/bugdeloi/blob/main/replications/c0.8-openfisca/REPORT.md"
               rel="external"
@@ -87,24 +80,18 @@ let { data }: PageProps = $props()
             </a>
           </p>
         </div>
-        <div class="lg:col-span-4 lg:text-right">
-          <a
-            href="/experiences/openfisca"
-            class="inline-flex items-center rounded-[var(--radius)] bg-brand px-5 py-2.5 text-sm font-semibold text-white no-underline hover:bg-brand-strong"
-          >
-            Consulter la comparaison →
-          </a>
-        </div>
+        <a href="/experiences/openfisca" class="btn btn-primary mt-auto">
+          Consulter la comparaison →
+        </a>
       </li>
 
-      <li class="grid gap-4 py-8 lg:grid-cols-12 lg:items-baseline">
-        <div class="lg:col-span-8">
-          <h2 class="text-2xl text-ink sm:text-3xl">
-            <a href="/experiences/parlement" class="no-underline hover:underline">
-              Effet d’un amendement en euros
-            </a>
+      <li class="flex flex-col items-start gap-5 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs sm:p-6">
+        <div>
+          <h2 class="text-2xl text-ink">
+            Effet d’un amendement en euros
           </h2>
-          <p class="mt-2.5 max-w-[62ch] text-base leading-relaxed text-muted">
+          <span class="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold bg-indigo-soft text-indigo">Parlement</span>
+          <p class="mt-4 text-base leading-relaxed text-muted">
             Analyse automatique d’amendements au format ouvert Tricoteuses ciblant nos 7 articles formalisés (CGI et
             CSS). Toute clause non reconnue ou contradictoire bascule en <code>non_calculable</code>. Pour les autres,
             l’écart en euros est calculé sur quatre foyers types.
@@ -120,24 +107,18 @@ let { data }: PageProps = $props()
             </a>
           </p>
         </div>
-        <div class="lg:col-span-4 lg:text-right">
-          <a
-            href="/experiences/parlement"
-            class="inline-flex items-center rounded-[var(--radius)] bg-brand px-5 py-2.5 text-sm font-semibold text-white no-underline hover:bg-brand-strong"
-          >
-            Consulter les exemples →
-          </a>
-        </div>
+        <a href="/experiences/parlement" class="btn btn-primary mt-auto">
+          Consulter les exemples →
+        </a>
       </li>
 
-      <li class="grid gap-4 py-8 lg:grid-cols-12 lg:items-baseline">
-        <div class="lg:col-span-8">
-          <h2 class="text-2xl text-ink sm:text-3xl">
-            <a href="/experiences/impot-revenu" class="no-underline hover:underline">
-              Impôt sur le revenu 2026 : simulateur et effets de seuil
-            </a>
+      <li class="flex flex-col items-start gap-5 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs sm:p-6">
+        <div>
+          <h2 class="text-2xl text-ink">
+            Impôt sur le revenu 2026 : simulateur et effets de seuil
           </h2>
-          <p class="mt-2.5 max-w-[62ch] text-base leading-relaxed text-muted">
+          <span class="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold bg-brand-soft text-brand-strong">Simulateur interactif</span>
+          <p class="mt-4 text-base leading-relaxed text-muted">
             Formalisation en Catala des articles 193, 194, 197 et 1657 en vigueur en 2026, accompagnée d’un simulateur
             dans le navigateur et d’un balayage au pas de 1 € sur quatre foyers types. Le détecteur retrouve le taux
             marginal de {data.c06.decoteTme.toFixed(2).replace('.', ',')} % dans la décote, un pic à 43,58 % entre
@@ -147,24 +128,18 @@ let { data }: PageProps = $props()
             14/14 tests Catala · 10 000 foyers en différentiel (0 divergence) · 93,75 % mutation · {data.c06.totalCliffs1657} falaises 61 €
           </p>
         </div>
-        <div class="lg:col-span-4 lg:text-right">
-          <a
-            href="/experiences/impot-revenu"
-            class="inline-flex items-center rounded-[var(--radius)] bg-brand px-5 py-2.5 text-sm font-semibold text-white no-underline hover:bg-brand-strong"
-          >
-            Ouvrir le simulateur →
-          </a>
-        </div>
+        <a href="/experiences/impot-revenu" class="btn btn-primary mt-auto">
+          Ouvrir le simulateur →
+        </a>
       </li>
 
-      <li class="grid gap-4 py-8 lg:grid-cols-12 lg:items-baseline">
-        <div class="lg:col-span-8">
-          <h2 class="text-2xl text-ink sm:text-3xl">
-            <a href="/experiences/allocations-familiales" class="no-underline hover:underline">
-              Allocations familiales : traduction à l’aveugle
-            </a>
+      <li class="flex flex-col items-start gap-5 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs sm:p-6">
+        <div>
+          <h2 class="text-2xl text-ink">
+            Allocations familiales : traduction à l’aveugle
           </h2>
-          <p class="mt-2.5 max-w-[62ch] text-base leading-relaxed text-muted">
+          <span class="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold bg-amber-soft text-amber">Étude à l’aveugle</span>
+          <p class="mt-4 text-base leading-relaxed text-muted">
             Un modèle d’IA a reçu uniquement le texte officiel du Code de la sécurité sociale, sans accès au programme
             ni aux tests de l’Inria. Sur 17 cas officiels, 12 réussissent (dont 9 montants identiques au centime), 3
             diffèrent de 0,01 € par placement d’arrondi, et 2 écarts de fond (Guyane et Mayotte) attendent une relecture
@@ -174,19 +149,18 @@ let { data }: PageProps = $props()
             Résultat provisoire · en attente de relecture humaine
           </p>
         </div>
-        <div class="lg:col-span-4 lg:text-right">
-          <a href="/experiences/allocations-familiales" class="text-sm font-semibold">
-            Consulter les 17 cas en euros →
-          </a>
-        </div>
+        <a href="/experiences/allocations-familiales" class="btn btn-primary mt-auto">
+          Consulter les 17 cas en euros →
+        </a>
       </li>
 
-      <li class="grid gap-4 py-8 lg:grid-cols-12 lg:items-baseline">
-        <div class="lg:col-span-8">
-          <h2 class="text-2xl text-ink sm:text-3xl">
+      <li class="flex flex-col items-start gap-5 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs sm:p-6">
+        <div>
+          <h2 class="text-2xl text-ink">
             Détection d’ambiguïtés connues (Inria et DGFiP)
           </h2>
-          <p class="mt-2.5 max-w-[62ch] text-base leading-relaxed text-muted">
+          <span class="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold bg-amber-soft text-amber">Étude à l’aveugle</span>
+          <p class="mt-4 text-base leading-relaxed text-muted">
             Les équipes de l’Inria et de la DGFiP ont annoté {data.c04.totalGroundTruth} questions d’interprétation et
             dépendances à la doctrine fiscale dans leurs programmes publics, dont {data.c04.inPacket} portent sur des
             versions d’articles présentes en base. Sans accès aux travaux de l’Inria, un analyste IA aveugle
@@ -198,15 +172,13 @@ let { data }: PageProps = $props()
             Dénombrement observé (non une probabilité) · {data.c04.blindObservations} observations aveugles contrôlées sans fuite.
           </p>
         </div>
-        <div class="lg:col-span-4 lg:text-right">
-          <a
-            href="https://github.com/theonaciri/bugdeloi/blob/main/replications/c0.4/REPORT.md"
-            rel="external"
-            class="text-sm font-semibold"
-          >
-            Lire le rapport C0.4 →
-          </a>
-        </div>
+        <a
+          href="https://github.com/theonaciri/bugdeloi/blob/main/replications/c0.4/REPORT.md"
+          rel="external"
+          class="btn btn-primary mt-auto"
+        >
+          Lire le rapport C0.4 →
+        </a>
       </li>
     </ul>
   </div>

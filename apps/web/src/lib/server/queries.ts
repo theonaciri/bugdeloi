@@ -5,7 +5,7 @@
  *
  * Conventions :
  * - « en vigueur » = `articleInForce()` (@bugdeloi/db/predicates) : intervalle de dates DILA qui contient
- *   la date de projection du code et état non exclu — même règle que l'arbre de la carte (ingestion) ;
+ *   la date de projection du code et état non exclu, même règle que l'arbre de la carte (ingestion) ;
  *   inclut `ABROGE_DIFF` (abrogation programmée, pas encore effective) ;
  * - un article sans ligne dans `article_status` est au niveau N0 (ingéré = N0 par définition) ;
  * - les anomalies ne sont comptées qu'aux statuts publics (`qualified`, `published`), jamais
@@ -32,6 +32,7 @@ import { CODES, LEGIARTI_RE, LEGISCTA_RE, legifranceArticleUrl } from '@bugdeloi
 import { articleInForce } from '@bugdeloi/db/predicates'
 import {
   articleStatus,
+  deskTask,
   event,
   finding,
   ingestRun,
@@ -43,7 +44,7 @@ import {
   replicationRun,
   sweepRun,
 } from '@bugdeloi/db/schema'
-import { and, asc, count, desc, eq, ilike, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { journalGroupLabels } from '../events.ts'
 import { asLevel, countAtLeast, emptyLevelCounts, type Level } from '../levels.ts'
 import { MAP_WINDOW, type MapArticleRow, type MapCountRow, type MapSectionRow } from '../map-tree.ts'
@@ -1546,6 +1547,178 @@ export async function findingDetail(id: string, database = db()) {
     certificate: JSON.stringify(row.certificate, null, 2),
     replay: typeof row.certificate.replay === 'string' ? row.certificate.replay : null,
   }
+}
+
+// ---------------------------------------------------------------------------
+// Contributeurs citoyens (guichet public)
+// ---------------------------------------------------------------------------
+
+export interface ContributorSummary {
+  handle: string
+  submitted: number
+  active: number
+  total: number
+  latestFamily: string | null
+  families: string[]
+  roles: string[]
+  lastAt: string | null
+  latestTaskId: string | null
+  latestNode: string | null
+  latestRole: string | null
+}
+
+/**
+ * Liste des contributeurs identifiés au guichet (`desk_task.lease_handle`), classés par nombre
+ * de tâches déposées puis réservées. Chaque chiffre est un dénombrement exact en base.
+ */
+export async function contributorsSummary(limit = 40): Promise<ContributorSummary[]> {
+  const rows = await db()
+    .select({
+      handle: deskTask.leaseHandle,
+      submitted: sql<number>`count(*) filter (where ${deskTask.completedAt} is not null)`.mapWith(Number),
+      active:
+        sql<number>`count(*) filter (where ${deskTask.completedAt} is null and ${deskTask.leaseExpiresAt} > statement_timestamp())`.mapWith(
+          Number,
+        ),
+      total: count(),
+      orderedFamilies: sql<
+        string[]
+      >`coalesce(array_agg(${deskTask.leaseFamily} order by coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}) desc nulls last) filter (where ${deskTask.leaseFamily} is not null), '{}')`,
+      orderedTaskIds: sql<
+        string[]
+      >`coalesce(array_agg(${deskTask.id} order by coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}) desc nulls last), '{}')`,
+      orderedNodes: sql<
+        string[]
+      >`coalesce(array_agg(${deskTask.payload}->>'node' order by coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}) desc nulls last), '{}')`,
+      orderedRoles: sql<
+        string[]
+      >`coalesce(array_agg(${deskTask.role} order by coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}) desc nulls last), '{}')`,
+      roles: sql<string[]>`coalesce(array_agg(distinct ${deskTask.role}), '{}')`,
+      lastAt: sql<Date | string | null>`max(coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}))`,
+    })
+    .from(deskTask)
+    // Un pseudo n'apparaît que pour une tâche déposée ou un bail encore actif (jamais un bail rendu ou expiré).
+    .where(
+      and(
+        isNotNull(deskTask.leaseHandle),
+        sql`(${deskTask.completedAt} is not null or ${deskTask.leaseExpiresAt} > statement_timestamp())`,
+      ),
+    )
+    .groupBy(deskTask.leaseHandle)
+    .orderBy(
+      desc(sql`count(*) filter (where ${deskTask.completedAt} is not null)`),
+      desc(count()),
+      asc(deskTask.leaseHandle),
+    )
+    .limit(limit)
+
+  return rows
+    .filter((r): r is typeof r & { handle: string } => typeof r.handle === 'string' && r.handle.length > 0)
+    .map((r) => {
+      const seen = new Set<string>()
+      const families: string[] = []
+      for (const fam of Array.isArray(r.orderedFamilies) ? r.orderedFamilies : []) {
+        if (fam && !seen.has(fam)) {
+          seen.add(fam)
+          families.push(fam)
+        }
+      }
+      return {
+        handle: r.handle,
+        submitted: Number(r.submitted ?? 0),
+        active: Number(r.active ?? 0),
+        total: Number(r.total ?? 0),
+        latestFamily: families[0] ?? null,
+        families,
+        roles: Array.isArray(r.roles) ? r.roles : [],
+        lastAt: ISO(r.lastAt),
+        latestTaskId: Array.isArray(r.orderedTaskIds) ? (r.orderedTaskIds[0] ?? null) : null,
+        latestNode: Array.isArray(r.orderedNodes) ? (r.orderedNodes[0] ?? null) : null,
+        latestRole: Array.isArray(r.orderedRoles) ? (r.orderedRoles[0] ?? null) : null,
+      }
+    })
+}
+
+export interface ArticleContributor {
+  taskId: string
+  role: string
+  handle: string
+  family: string | null
+  submittedAt: string | null
+  startedAt: string | null
+  completed: boolean
+}
+
+/**
+ * Contributeurs d'un article précis (`LEGIARTI`) : seulement les tâches déposées. Un bail (actif, rendu
+ * ou expiré) n'est jamais publié sur la fiche : le pseudo n'y a encore rien produit.
+ */
+export async function articleContributors(articleId: string): Promise<ArticleContributor[]> {
+  if (!LEGIARTI_RE.test(articleId)) return []
+  const rows = await db()
+    .select({
+      taskId: deskTask.id,
+      role: deskTask.role,
+      handle: deskTask.leaseHandle,
+      family: deskTask.leaseFamily,
+      completedAt: deskTask.completedAt,
+      startedAt: deskTask.leaseStartedAt,
+    })
+    .from(deskTask)
+    .where(
+      and(
+        sql`${deskTask.payload}->>'node' = ${articleId}`,
+        isNotNull(deskTask.leaseHandle),
+        isNotNull(deskTask.completedAt),
+      ),
+    )
+    .orderBy(desc(deskTask.completedAt))
+    .limit(12)
+
+  return rows
+    .filter((r): r is typeof r & { handle: string } => typeof r.handle === 'string' && r.handle.length > 0)
+    .map((r) => ({
+      taskId: r.taskId,
+      role: r.role,
+      handle: r.handle,
+      family: r.family,
+      submittedAt: ISO(r.completedAt),
+      startedAt: ISO(r.startedAt),
+      completed: r.completedAt !== null,
+    }))
+}
+
+/** Auteur principal d'une traduction : premier contributeur qui a déposé une tâche `translate`. */
+export function primaryTranslator(contributors: ArticleContributor[]): ArticleContributor | null {
+  return contributors.find((c) => c.completed && c.role === 'translate') ?? null
+}
+
+export interface ContributorTotals {
+  /** Pseudos distincts ayant au moins une tâche déposée. */
+  contributors: number
+  /** Tâches déposées (tous pseudos, sans limite d'affichage). */
+  submitted: number
+}
+
+/** Totaux globaux du mur des contributeurs, calculés sans la limite d'affichage des cartes. */
+export async function contributorTotals(): Promise<ContributorTotals> {
+  const [row] = await db()
+    .select({
+      contributors: sql<number>`count(distinct ${deskTask.leaseHandle})`.mapWith(Number),
+      submitted: count(),
+    })
+    .from(deskTask)
+    .where(and(isNotNull(deskTask.leaseHandle), isNotNull(deskTask.completedAt)))
+  return { contributors: row?.contributors ?? 0, submitted: row?.submitted ?? 0 }
+}
+
+/** Vrai si le pseudo a au moins une tâche au guichet (seuls ces pseudos ont un avatar distant). */
+export async function isKnownContributor(handle: string): Promise<boolean> {
+  const [row] = await db()
+    .select({ n: count() })
+    .from(deskTask)
+    .where(sql`lower(${deskTask.leaseHandle}) = lower(${handle})`)
+  return (row?.n ?? 0) > 0
 }
 
 // ---------------------------------------------------------------------------
