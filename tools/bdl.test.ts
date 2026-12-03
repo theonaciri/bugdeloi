@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -241,7 +241,10 @@ describe('tools/bdl.sh', () => {
     const stopped = run(['check', task], { BDL_KEEPALIVE: '1', BDL_TEST_POST_STATUS: '410' })
     expect(stopped.code).toBe(1)
     expect(stopped.stderr).toContain('STOPPED')
-    expect(run(['check', task]).stderr).toContain('Aucun bail local')
+    // Le bail refusé reste en place jusqu'au prochain beat, qui reçoit 410 et le retire.
+    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(true)
+    expect(run(['beat', task], { BDL_TEST_POST_STATUS: '410' }).code).toBe(1)
+    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(false)
   })
 
   test('reports a lease revoked by the desk while a long check runs', async () => {
@@ -260,7 +263,10 @@ describe('tools/bdl.sh', () => {
     })
     expect(result.code).toBe(1)
     expect(result.stderr).toContain('pendant la commande')
-    expect(run(['check', task]).stderr).toContain('Aucun bail local')
+    // Le bail refusé reste en place jusqu'au prochain beat, qui reçoit 410 et le retire.
+    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(true)
+    expect(run(['beat', task], { BDL_TEST_POST_STATUS: '410' }).code).toBe(1)
+    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(false)
   })
 
   test('waits for a heartbeat still in flight before deciding the command succeeded', async () => {
@@ -364,40 +370,26 @@ describe('tools/bdl.sh', () => {
     expect(await requests()).toBe('translate\n')
   })
 
-  test('recovers the lease lock of a dead process, without its age mattering', async () => {
-    const lockDir = join(repo, '.bdl', 'leases', '.lock.d')
-    await mkdir(lockDir, { recursive: true })
-    // PID qui n'existe pas : verrou laissé par un arrêt brutal.
-    await writeFile(join(lockDir, 'pid'), '999999')
-    expect(run(['next']).code).toBe(0)
-    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(true)
-    expect(await Bun.file(join(lockDir, 'pid')).exists()).toBe(false)
-  })
-
-  test('recovers a lease lock left without a PID, once it is old enough', async () => {
-    const lockDir = join(repo, '.bdl', 'leases', '.lock.d')
-    await mkdir(lockDir, { recursive: true })
-    // Arrêt brutal entre mkdir et l'écriture du PID, il y a deux minutes.
-    const old = new Date(Date.now() - 2 * 60 * 1000)
-    await utimes(lockDir, old, old)
-    expect(run(['next']).code).toBe(0)
-    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(true)
-  })
-
   test('retries a release refused by the desk quota (HTTP 429)', async () => {
     const statusFile = join(repo, 'post-status')
+    const statusLog = join(repo, 'status-log')
     expect(run(['next']).code).toBe(0)
     await writeFile(statusFile, '429')
-    // Le quota se libère au bout d'une seconde ; la libération réessaie après BDL_THROTTLE_SECONDS.
-    Bun.spawn(['bash', '-c', `sleep 1; rm -f "${statusFile}"`])
+    // Le quota se lève seulement après la première réponse 429 réellement renvoyée (journal).
+    Bun.spawn([
+      'bash',
+      '-c',
+      `for _ in $(seq 100); do grep -q '^429 ' "${statusLog}" 2>/dev/null && break; sleep 0.05; done; rm -f "${statusFile}"`,
+    ])
     const result = run(['release', task, 'submitted'], {
       BDL_TEST_POST_STATUS: '204',
       BDL_TEST_STATUS_FILE: statusFile,
-      BDL_THROTTLE_SECONDS: '2',
+      BDL_TEST_STATUS_LOG: statusLog,
+      BDL_THROTTLE_SECONDS: '1',
     })
     expect(result.code).toBe(0)
     expect(result.stderr).toContain('Quota du guichet')
-    expect((await requests()).match(/desk\/release/g)?.length).toBe(2)
+    expect(await Bun.file(statusLog).text()).toMatch(/^429 [\s\S]*\n204 /)
     expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(false)
   })
 

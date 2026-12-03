@@ -45,16 +45,18 @@ export const db = () => conn().db
 /**
  * Pool du guichet (/desk/*) : réservations, battements et libérations. Séparé du pool des pages
  * publiques pour que leurs délais courts (statement_timeout 10 s, query_timeout 16 s) ne fassent
- * jamais échouer une libération qui attend un verrou de ligne. Bornes larges, contre une connexion
- * muette seulement.
+ * jamais échouer une libération qui attend un verrou de ligne. Seule l'attente d'une connexion libre
+ * est bornée, sous le délai du client.
  */
 function connectDesk() {
   const sql = createSql(databaseUrl(), {
-    max: 3,
+    max: 6,
     idle_timeout: 30,
     connect_timeout: 5,
-    queue_timeout: 30,
-    query_timeout: 120,
+    // Le client (tools/bdl.sh) abandonne un appel au guichet après 15 s : le serveur renonce avant lui,
+    // pour ne jamais valider une réservation que l'agent n'a pas reçue. Pas de query_timeout : une
+    // transaction commencée n'est jamais annulée en cours de route (réservations en SKIP LOCKED, courtes).
+    queue_timeout: 8,
     connection: { application_name: 'bugdeloi-desk', default_transaction_read_only: true },
   })
   return { sql, db: drizzle(sql, { schema }) }

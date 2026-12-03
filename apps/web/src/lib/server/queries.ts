@@ -751,7 +751,7 @@ async function publicActivity(): Promise<Snapshot['activitySeries']> {
  * tests appellent `snapshot()`, toujours frais ; chaque calcul frais rafraîchit aussi ce cache.
  */
 const SNAPSHOT_TTL_MS = 5_000
-let snapshotCache: { at: number; value: Snapshot } | null = null
+let snapshotCache: { at: number; startedAt: number; value: Snapshot } | null = null
 let snapshotInFlight: Promise<Snapshot> | null = null
 
 export function cachedSnapshot(now = Date.now()): Promise<Snapshot> {
@@ -764,8 +764,12 @@ export function cachedSnapshot(now = Date.now()): Promise<Snapshot> {
 
 /** Instantané complet de l'accueil, toujours recalculé (flux en direct, tests). */
 export async function snapshot(): Promise<Snapshot> {
+  const startedAt = Date.now()
   const value = await computeSnapshot()
-  snapshotCache = { at: Date.now(), value }
+  // Un calcul démarré plus tôt mais fini plus tard ne remplace pas une observation plus récente.
+  if (!snapshotCache || startedAt >= snapshotCache.startedAt) {
+    snapshotCache = { at: Date.now(), startedAt, value }
+  }
   return value
 }
 

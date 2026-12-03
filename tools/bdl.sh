@@ -263,9 +263,7 @@ next_task() {
     | select(.task.allowed_paths | type == "array" and length > 0 and all(.[]; type == "string" and test($path_pattern)))
     | . + {origin: $origin, family: $family, model: $model}
   ' "$response" > "$temp_lease" || die "Réponse de réservation invalide."
-  lease_lock
   mv -f -- "$temp_lease" "$lease_file"
-  lease_unlock
   first_path=$(jq -r '.task.allowed_paths[0]' "$lease_file")
   if [[ $first_path == *.catala_fr ]]; then
     [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
@@ -344,9 +342,11 @@ beat() {
 
 # Pendant une commande longue (contrôle Catala, dépôt via gh), les baux de CETTE commande sont
 # renouvelés en arrière-plan toutes les BDL_KEEPALIVE_SECONDS (300 par défaut) : un agent occupé ne
-# perd plus sa tâche faute de battement. L'arrière-plan ne supprime jamais un bail : sur HTTP 410, il
-# pose un marqueur <id>.stopped (le jeton refusé), lu avant tout envoi Git (abort_if_revoked) et en fin
-# de commande (stop_keepalive). Seul un 410 arrête ; panne réseau, 429 ou autre réponse : on continue.
+# perd plus sa tâche faute de battement. Le renouvellement ne supprime jamais un bail local : sur HTTP
+# 410 il pose un marqueur <id>.stopped (le jeton refusé), lu avant tout envoi Git (abort_if_revoked) et
+# en fin de commande (stop_keepalive), qui signalent STOPPED. Le fichier du bail refusé est retiré plus
+# tard par beat ou release, qui reçoivent eux aussi 410 : aucune suppression concurrente, donc aucun
+# verrou. Seul un 410 arrête ; panne réseau, 429 ou autre réponse : on continue.
 # Les battements d'un lot sont espacés de BDL_BEAT_SPACING secondes (2,1 par défaut) pour rester sous
 # le quota du guichet (30 requêtes par minute et par IP).
 # BDL_KEEPALIVE=0 désactive ce renouvellement (tests, ou agent qui bat lui-même).
@@ -355,48 +355,9 @@ keepalive_ids=()
 keepalive_enabled() { [[ ${BDL_KEEPALIVE:-1} != 0 ]]; }
 beat_spacing() { local s=${BDL_BEAT_SPACING:-2.1}; [[ $s =~ ^[0-9]+([.][0-9]+)?$ ]] && printf '%s' "$s" || printf 2.1; }
 
-# Verrou des baux locaux : publication d'un bail (next) et « comparer puis supprimer » (révocation)
-# s'excluent. mkdir est atomique partout (Linux, macOS). Le verrou porte le PID de son détenteur : il
-# n'est récupéré que si ce processus n'existe plus (arrêt brutal), jamais à cause de son âge. La
-# récupération renomme d'abord le verrou mort (mv atomique) : un verrou neuf créé entre-temps par un
-# autre processus n'est donc pas supprimé à sa place.
-lease_lock() {
-  local dir=$lease_dir/.lock.d tries=0 holder
-  mkdir -p -- "$lease_dir"
-  until mkdir -- "$dir" 2>/dev/null; do
-    holder=$(cat -- "$dir/pid" 2>/dev/null || true)
-    if [[ $holder =~ ^[0-9]+$ ]]; then
-      # Détenteur connu : on ne récupère que si le processus n'existe plus.
-      if ! kill -0 "$holder" 2>/dev/null && [[ $(cat -- "$dir/pid" 2>/dev/null || true) == "$holder" ]]; then
-        mv -- "$dir" "$dir.dead.$$.$RANDOM" 2>/dev/null && rm -rf -- "$dir".dead.* 2>/dev/null || true
-      fi
-    elif [[ -z $holder && -n $(find "$dir" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
-      # Verrou sans PID depuis plus d'une minute : son créateur s'est arrêté entre mkdir et l'écriture
-      # du PID (quelques microsecondes). Un créateur vivant a forcément écrit son PID depuis.
-      mv -- "$dir" "$dir.dead.$$.$RANDOM" 2>/dev/null && rm -rf -- "$dir".dead.* 2>/dev/null || true
-    fi
-    (( ++tries <= 300 )) || die "Verrou des baux locaux indisponible ($dir)."
-    sleep 0.1
-  done
-  printf '%s' "$$" > "$dir/pid"
-}
-lease_unlock() { rm -rf -- "$lease_dir/.lock.d"; }
-
 # Jeton du bail local actuel d'une tâche (vide si absent ou illisible). Le marqueur de révocation
 # garde le jeton refusé lui-même (dossier privé .bdl/leases) : aucun outil de hachage n'est requis.
 current_lease_token() { jq -er '.lease | strings' "$lease_dir/$1.json" 2>/dev/null || true; }
-
-# Supprime le bail local de la tâche seulement s'il porte encore le jeton donné (sous verrou).
-remove_lease_if() {
-  local id=$1 expected=$2 removed=1
-  lease_lock
-  if [[ -n $expected && $(current_lease_token "$id") == "$expected" ]]; then
-    rm -f -- "$lease_dir/$id.json"
-    removed=0
-  fi
-  lease_unlock
-  return "$removed"
-}
 
 # Lance un battement par tâche, espacés de beat_spacing, sans attendre les réponses. Chaque statut
 # (ou 000 sans réponse) est écrit dans <dossier>/<id>, avec le jeton utilisé dans <dossier>/<id>.lease.
@@ -423,7 +384,11 @@ launch_beats() {
       status=$(desk_post beat 2>/dev/null) || status=000
       printf '%s' "${status:-000}" > "$out/$id"
       if [[ $status == 429 ]]; then : > "$out/.throttled"; fi
-      if [[ $mark_revoked == 1 && $status == 410 ]]; then printf '%s' "$lease" > "$lease_dir/$id.stopped"; fi
+      # Le marqueur n'est posé que si le bail local porte encore le jeton refusé (pas de réservation
+      # publiée entre-temps), puis publié par renommage atomique.
+      if [[ $mark_revoked == 1 && $status == 410 && $(current_lease_token "$id") == "$lease" ]]; then
+        printf '%s' "$lease" > "$lease_dir/$id.stopped.$BASHPID" && mv -f -- "$lease_dir/$id.stopped.$BASHPID" "$lease_dir/$id.stopped"
+      fi
     ) &
   done
 }
@@ -436,9 +401,8 @@ beat_or_stop() {
   launch_beats "$out" "$@"
   wait || true
   for id in "$@"; do
-    if [[ -f $out/$id && $(<"$out/$id") == 410 ]]; then
-      # Seul le bail refusé est supprimé : une réservation publiée pendant la requête est conservée.
-      remove_lease_if "$id" "$(<"$out/$id.lease")" || true
+    # Révoqué seulement si le bail local porte encore le jeton refusé ; rien n'est supprimé ici.
+    if [[ -f $out/$id && $(<"$out/$id") == 410 && $(current_lease_token "$id") == "$(<"$out/$id.lease")" ]]; then
       revoked+=("$id")
     fi
   done
@@ -479,14 +443,15 @@ start_keepalive() {
 # Consomme les marqueurs : un marqueur ne compte que s'il désigne le bail local actuel (après une
 # libération réussie le fichier a disparu ; après une nouvelle réservation le jeton diffère).
 consume_revocations() {
-  local id stopped
+  local id stopped taken
   revoked=()
   for id in "${keepalive_ids[@]}"; do
-    if [[ -f $lease_dir/$id.stopped ]]; then
-      stopped=$(<"$lease_dir/$id.stopped")
-      if remove_lease_if "$id" "$stopped"; then revoked+=("$id"); fi
-    fi
-    rm -f -- "$lease_dir/$id.stopped"
+    # Prise atomique du marqueur : un marqueur publié pendant la lecture n'est pas effacé avec lui.
+    taken=$lease_dir/$id.stopped.taken.$$
+    mv -- "$lease_dir/$id.stopped" "$taken" 2>/dev/null || continue
+    stopped=$(<"$taken")
+    rm -f -- "$taken"
+    if [[ -n $stopped && $(current_lease_token "$id") == "$stopped" ]]; then revoked+=("$id"); fi
   done
 }
 
