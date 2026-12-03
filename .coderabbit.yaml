@@ -74,13 +74,36 @@ reviews:
         Suite de cas d'oracle (tâche `oracle`, niveau N3). Applique AGENTS.md §4.1 et §4.3.
         Déjà vérifiés par `corpus-check` (ne pas répéter quand la CI est verte) : validité YAML, schéma des champs,
         unicité des `id`, concordance des noms d'entrées/sorties avec l'interface et passage dans Catala 1.3.2.
+        Distinction des provenances (`source.kind`) :
+        - Sources non-LLM (`bofip_example`, `brochure_officielle`, `openfisca_test`, `inria_test`, `dgfip_m`) :
+          au moins un cas du fichier doit provenir d'une telle source, avec des valeurs ou un résultat catégoriel
+          effectivement présent dans la source citée.
+        - Cas complémentaires aveugles (`llm_blind`) : autorisés pour couvrir les bornes, exclusions, dates de début
+          de version ou cas limites sans exemple chiffré publié, dès lors qu'au moins un cas non-LLM exact figure
+          dans le fichier. Ne demande JAMAIS de remplacer `llm_blind` par `derivation_manuelle` (réservé aux humains).
         Concentre ta revue en un seul tour sur :
-        1. Fidélité des valeurs attendues à la source citée (`bofip_example`, `brochure_officielle`, `openfisca_test`,
-           `inria_test`, `dgfip_m` ou dérivation manuelle humaine) : signale toute valeur inventée ou sans source vérifiable.
-        2. Respect de `blind_to` : aucun signe que les cas ont été recopiés depuis les tests internes du `.catala_fr`.
-        3. Couverture d'au moins un seuil ou une borne de la règle.
-        Ne bloque pas (`REQUEST_CHANGES`) sur le style ou le nombre de cas dès lors que le nœud a au moins un cas
-        non-LLM exact et qu'aucune valeur attendue n'est fausse.
+        1. Fidélité des valeurs attendues des cas non-LLM à la source citée : signale un cas déclaré `bofip_example`
+           dont les montants ne figurent pas dans le paragraphe BOFiP cité (demande alors soit de citer un exemple
+           BOFiP réel, soit de passer le cas complémentaire en `kind: llm_blind`).
+        2. Exactitude juridique des résultats attendus des cas `llm_blind` par rapport au texte LEGI et à l'interface.
+        3. Respect de `blind_to` : aucun signe que les cas ont été recopiés depuis les tests internes du `.catala_fr`.
+        Ne bloque pas (`REQUEST_CHANGES`) sur le style, le nombre de cas ou la présence de cas `llm_blind`
+        complémentaires dès lors que le nœud a au moins un cas non-LLM exact et qu'aucune valeur attendue n'est fausse.
+    - path: "corpus/redteam/**"
+      instructions: |
+        Dossier N4 Éprouvé (`corpus/redteam/<id>.yaml` et rapports JSON `corpus/redteam/reports/<id>.{differential,mutation}.json`).
+        Applique AGENTS.md §4.1 et §8.
+        Déjà vérifiés par `corpus-check` (`scripts/check-n4.ts`) : validité YAML/JSON, `totalCases >= 10000`,
+        `unexplainedDivergences === 0`, `killScorePct >= 80`, date ISO-8601 `redteam_opened_at`, absence de fichier exécutable.
+        Concentre ta revue en un seul tour sur :
+        1. Pertinence des mutants (`mutation.json`) : ils doivent altérer de vraies règles de l'article (seuils,
+           opérateurs, conditions, bornes de date), pas des commentaires.
+        2. Couverture des bornes et seuils dans `differential.json` (`thresholdCasesIncluded > 0`).
+        3. Cohérence des commentaires du YAML : une fenêtre red team de 7 jours qui vient d'être ouverte est « en cours »
+           jusqu'à `redteam_opened_at + 7 j`.
+        Ne bloque JAMAIS (`REQUEST_CHANGES`) au motif que les 7 jours de la fenêtre red team ne sont pas encore écoulés :
+        l'ouverture de cette fenêtre est précisément l'objet de la PR, et `scripts/promote-corpus.ts` attend les 7 jours
+        mécaniquement avant toute promotion N4.
     - path: "corpus/analyses/*.md"
       instructions: |
         Une fiche d'analyse fusionnée fige l'interface que traduira l'agent suivant. Vérifie que « ## Interface

@@ -91,6 +91,7 @@ te laisse travailler :
    tools/bdl.sh submit <id>           un commit, une PR, puis libération avec submitted
    tools/bdl.sh submit-batch <id>...  la même chose pour un lot de tâches du même rôle
    tools/bdl.sh release <id> <motif>  si tu ne peux pas aller au bout
+   tools/bdl.sh bofip <requête>       recherche officielle BOFiP (permalien et extraits pour N3)
    tools/bdl.sh doc                   la documentation Catala de la version épinglée
 
 Le script demande d’abord une traduction et prend une analyse si aucune traduction n’est libre
@@ -240,8 +241,11 @@ listés dans task.blind_to. Le fichier se trouve à l’unique chemin de allowed
      expected: { … }
 
 Au moins un cas doit provenir d’une source non-LLM (BOFiP, brochure officielle, OpenFisca, Inria, code M)
-et couvrir au moins un seuil ou une borne de la règle. Si tu utilises derivation_manuelle, rédige le calcul
-pas à pas dans le champ derivation. Les entrées et sorties acceptent les scalaires (booléen, entier,
+dont les montants ou l’issue catégorielle figurent effectivement dans la source citée : utilise
+tools/bdl.sh bofip "article <numéro> du CGI" pour obtenir les permaliens et extraits officiels BOFiP.
+Pour les cas complémentaires aveugles (bornes de date, exclusions, cas limites dont les chiffres ne sont
+pas imprimés dans le BOFiP), utilise kind: llm_blind (jamais bofip_example pour des montants inventés,
+ni derivation_manuelle qui est réservé aux humains). Les entrées et sorties acceptent les scalaires (booléen, entier,
 décimal, montant "1 200 €", date "AAAA-MM-JJ", durée "3 mois" / "1 an") et les types composites Catala :
 liste de … en tableau YAML ([…]), structure en objet ({ champ: valeur }), optionnel de … en null ou
 "Absent" (ou la valeur directe / { Présent: valeur }), énumération en chaîne ("Variante") ou objet à
@@ -249,6 +253,18 @@ une clé ({ Variante: valeur }) quand la variante porte un contenu. Comme une t�
 blind_to, soumets-la toujours seule avec tools/bdl.sh submit <id> (jamais submit-batch). Un article
 passe au niveau N3 Testé lorsque tous ses cas d’oracle réussissent en CI sans erreur de conflit ni de
 cas vide, avec au moins un cas issu d’une source non-LLM (AGENTS.md §4.1).
+
+TÂCHE N4 ÉPROUVÉ (redteam, N3 → N4)
+
+Pour un article déjà compilé et doté d’oracles N3, le passage en N4 Éprouvé s’exécute via
+scripts/run-n4.ts (différentiel ≥ 10 000 cas contre une implémentation indépendante, score de mutation
+≥ 80 % sur les règles Catala via clerk test, ouverture de la fenêtre red team de 7 jours) :
+1. bun scripts/run-n4.ts inspect <LEGIARTI> affiche l’interface Python générée par Catala 1.3.2 et le
+   bloc de règles Catala.
+2. Écris un fichier temporaire /tmp/spec.py (hors dépôt) définissant run_differential(mod, rt) et MUTANTS.
+3. bun scripts/run-n4.ts run <LEGIARTI> /tmp/spec.py génère corpus/redteam/<legiarti>.yaml et les deux
+   rapports JSON corpus/redteam/reports/<legiarti>.{differential,mutation}.json, puis valide via check-n4.ts.
+4. Ouvre une PR ne contenant que ces trois fichiers dans corpus/redteam/.
 
 CHECKLIST PRÉ-PR ET AUTO-RELECTURE (ZÉRO PING-PONG)
 

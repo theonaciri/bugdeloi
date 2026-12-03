@@ -1,0 +1,343 @@
+#!/usr/bin/env bun
+/**
+ * Exécuteur générique N4 Éprouvé pour tout article `.catala_fr` du corpus.
+ *
+ * Usage :
+ *   bun scripts/run-n4.ts inspect <LEGIARTI>
+ *     Compile l'article en Python via `clerk build` dans le conteneur Catala 1.3.2 épinglé
+ *     et affiche la signature Python générée (fonction, classes, champs, énumérations) ainsi
+ *     que le bloc de règles Catala (pour préparer les mutations).
+ *
+ *   bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <slug>]
+ *     Exécute dans le conteneur Catala 1.3.2 sans réseau :
+ *     1. `spec.run_differential(mod, rt)` (>= 10 000 cas, 0 divergence non expliquée) ;
+ *     2. `clerk test` sur chaque mutant de `spec.MUTANTS` (score >= 80 %).
+ *     Écrit :
+ *       - `corpus/redteam/reports/<legiarti>.differential.json`
+ *       - `corpus/redteam/reports/<legiarti>.mutation.json`
+ *       - `corpus/redteam/<legiarti>.yaml`
+ *     Puis contrôle le dossier avec `runN4Checks('corpus')`.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { runN4Checks } from './check-n4.ts'
+
+const LEGIARTI_RE = /^LEGIARTI\d{12}$/
+const IMAGES = ['localhost/bugdeloi-catala:1.3.2', 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2']
+
+interface ArticleMatch {
+  relPath: string
+  articleNumber: string
+  legiarti: string
+  scopeName: string
+  source: string
+}
+
+function detectEngineAndImage(): { engine: string; image: string } {
+  const engines = process.env.BDL_CONTAINER_ENGINE ? [process.env.BDL_CONTAINER_ENGINE] : ['podman', 'docker']
+  for (const engine of engines) {
+    const check = Bun.spawnSync([engine, 'version'], { stdout: 'ignore', stderr: 'ignore' })
+    if (check.exitCode !== 0) continue
+    const preferred = process.env.BDL_CATALA_IMAGE
+    const candidates = preferred ? [preferred, ...IMAGES] : IMAGES
+    for (const image of candidates) {
+      const has = Bun.spawnSync([engine, 'image', 'exists', image], { stdout: 'ignore', stderr: 'ignore' })
+      if (has.exitCode === 0) return { engine, image }
+      const inspect = Bun.spawnSync([engine, 'image', 'inspect', image], {
+        stdout: 'ignore',
+        stderr: 'ignore',
+      })
+      if (inspect.exitCode === 0) return { engine, image }
+    }
+    return { engine, image: candidates[0] ?? IMAGES[1] ?? 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2' }
+  }
+  throw new Error('Aucun moteur de conteneur (podman ou docker) disponible.')
+}
+
+function findArticle(legiarti: string, corpusDir = 'corpus'): ArticleMatch {
+  const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: corpusDir })).sort()
+  for (const rel of files) {
+    const raw = readFileSync(join(corpusDir, rel), 'utf8')
+    const header = new RegExp(`^####\\s+Article\\s+([^|\\n]+)\\|${legiarti}\\b`, 'm').exec(raw)
+    if (!header?.[1]) continue
+    const scopeMatch = /déclaration\s+champ d'application\s+([^\s:]+)\s*:/m.exec(raw)
+    if (!scopeMatch?.[1]) {
+      throw new Error(`Aucun champ d'application trouvé dans corpus/${rel}.`)
+    }
+    return {
+      relPath: rel,
+      articleNumber: header[1].trim(),
+      legiarti,
+      scopeName: scopeMatch[1].trim(),
+      source: raw,
+    }
+  }
+  throw new Error(`Article ${legiarti} introuvable dans ${corpusDir}/**/*.catala_fr.`)
+}
+
+function buildPythonHarness(relPath: string, modName: string): string {
+  return `
+import glob, inspect, json, os, shutil, subprocess, sys
+
+os.makedirs('/tmp/work', exist_ok=True)
+src = '/corpus/${relPath}'
+raw = open(src, encoding='utf-8').read()
+has_module = any(line.strip().startswith('> Module ') for line in raw.splitlines()[:5])
+content = raw if has_module else '> Module ${modName}\\n\\n' + raw
+open('/tmp/work/${modName}.catala_fr', 'w', encoding='utf-8').write(content)
+
+# Copie Prologue_france si utilisé par l'article
+if 'Prologue_france' in raw:
+    p_src = '/corpus/interfaces/prologue_france.catala_fr'
+    if os.path.exists(p_src):
+        shutil.copy(p_src, '/tmp/work/prologue_france.catala_fr')
+
+modules = ['${modName}']
+if 'Prologue_france' in raw and os.path.exists('/tmp/work/prologue_france.catala_fr'):
+    modules.insert(0, 'Prologue_france')
+
+toml = '[project]\\ninclude_dirs = ["."]\\n\\n[[target]]\\nname = "n4target"\\nmodules = ' + json.dumps(modules) + '\\nbackends = ["python"]\\n'
+open('/tmp/work/clerk.toml', 'w', encoding='utf-8').write(toml)
+
+r = subprocess.run(['clerk', 'build', 'n4target'], cwd='/tmp/work', capture_output=True, text=True)
+if r.returncode != 0:
+    sys.stderr.write(r.stdout + '\\n' + r.stderr + '\\n')
+    sys.exit(r.returncode)
+
+for p in glob.glob('/tmp/work/_build/libcatala/python/*.py'):
+    shutil.copy(p, '/tmp/work/_build/python/')
+open('/tmp/work/_build/python/__init__.py', 'w').close()
+sys.path.insert(0, '/opt/opam/4.14.2/lib/catala/runtime/python/src/catala')
+sys.path.insert(0, '/tmp/work/_build')
+
+import catala_runtime as rt
+mod = __import__('python.${modName}', fromlist=['*'])
+`
+}
+
+function runInspect(article: ArticleMatch) {
+  const { engine, image } = detectEngineAndImage()
+  const modName = `N4_${article.legiarti}`
+  const script = `${buildPythonHarness(article.relPath, modName)}
+info = {"module": "${modName}", "functions": [], "structs": {}, "enums": {}}
+for name, obj in inspect.getmembers(mod):
+    if name.startswith('_'):
+        continue
+    if inspect.isfunction(obj) and obj.__module__ == mod.__name__:
+        sig = str(inspect.signature(obj))
+        info["functions"].append({"name": name, "signature": sig})
+    elif inspect.isclass(obj) and obj.__module__ == mod.__name__:
+        if hasattr(obj, 'Code'):
+            info["enums"][name] = [c.name for c in obj.Code]
+        elif hasattr(obj, 'fields'):
+            info["structs"][name] = dict(obj.fields)
+print(json.dumps(info, indent=2, ensure_ascii=False))
+`
+  const proc = Bun.spawnSync(
+    [
+      engine,
+      'run',
+      '-i',
+      '--rm',
+      '--network=none',
+      '-v',
+      `${resolve('corpus')}:/corpus:ro`,
+      '-w',
+      '/tmp',
+      image,
+      'python3',
+      '-',
+    ],
+    { stdin: Buffer.from(script), stdout: 'pipe', stderr: 'pipe' },
+  )
+  if (proc.exitCode !== 0) {
+    console.error(proc.stderr.toString())
+    process.exit(proc.exitCode ?? 1)
+  }
+  console.log(`Article ${article.articleNumber} (${article.legiarti})`)
+  console.log(`Fichier : corpus/${article.relPath}`)
+  console.log(`Scope   : ${article.scopeName}`)
+  console.log('\n--- Interface Python générée par Catala 1.3.2 ---')
+  console.log(proc.stdout.toString().trim())
+  const testIdx = article.source.indexOf('#[test]')
+  const rulePart = testIdx >= 0 ? article.source.slice(0, testIdx) : article.source
+  console.log('\n--- Bloc de règles Catala (hors #[test]) ---')
+  console.log(rulePart.trim())
+}
+
+function runN4(article: ArticleMatch, specPath: string, customSlug?: string) {
+  if (!existsSync(specPath)) {
+    throw new Error(`Fichier spec introuvable : ${specPath}`)
+  }
+  const { engine, image } = detectEngineAndImage()
+  const modName = `N4_${article.legiarti}`
+  const script = `${buildPythonHarness(article.relPath, modName)}
+import importlib.util
+spec_loader = importlib.util.spec_from_file_location('n4_spec', '/spec.py')
+n4_spec = importlib.util.module_from_spec(spec_loader)
+spec_loader.loader.exec_module(n4_spec)
+
+diff_raw = n4_spec.run_differential(mod, rt)
+diff_report = {
+    "totalCases": int(diff_raw["totalCases"]),
+    "thresholdCasesIncluded": int(diff_raw.get("thresholdCasesIncluded", 0)),
+    "divergences": int(diff_raw["divergences"]),
+    "unexplainedDivergences": int(diff_raw.get("unexplainedDivergences", diff_raw["divergences"])),
+    "samples": list(diff_raw.get("samples", [])),
+    "seed": int(diff_raw.get("seed", getattr(n4_spec, "SEED", 20261203))),
+    "note": diff_raw.get("note", "Un compte, pas une probabilité. Différentiel Catala 1.3.2 (cible Python) contre implémentation indépendante de l'article ${article.articleNumber} (${article.legiarti})."),
+}
+
+mutants = list(getattr(n4_spec, "MUTANTS", []))
+if not mutants:
+    raise RuntimeError("MUTANTS doit contenir au moins un mutant de règle Catala.")
+
+details = []
+killed = 0
+for item in mutants:
+    mid, desc, old, new = item
+    if old not in raw:
+        raise RuntimeError(f"Cible introuvable dans le source Catala pour le mutant {mid}: {old!r}")
+    mut_file = f'mut_{mid}.catala_fr'
+    open(f'/tmp/work/{mut_file}', 'w', encoding='utf-8').write(raw.replace(old, new, 1))
+    mr = subprocess.run(['clerk', 'test', '--color=never', mut_file], cwd='/tmp/work', capture_output=True, text=True)
+    is_killed = mr.returncode != 0
+    if is_killed:
+        killed += 1
+    details.append({
+        "id": mid,
+        "description": desc,
+        "killed": is_killed,
+        "killedBy": "clerk test" if is_killed else None,
+    })
+
+pct = round(100.0 * killed / len(mutants), 2)
+mut_report = {
+    "totalMutants": len(mutants),
+    "killedMutants": killed,
+    "survivedMutants": len(mutants) - killed,
+    "killScorePct": pct,
+    "thresholdN4Pct": 80,
+    "meetsN4Threshold": pct >= 80,
+    "note": "Un compte, pas une probabilité. Score de mutation sur les règles Catala de l'article ${article.articleNumber} (${article.legiarti}).",
+    "details": details,
+}
+
+print(json.dumps({"diff": diff_report, "mut": mut_report}, indent=2, ensure_ascii=False))
+`
+
+  const proc = Bun.spawnSync(
+    [
+      engine,
+      'run',
+      '-i',
+      '--rm',
+      '--network=none',
+      '-v',
+      `${resolve('corpus')}:/corpus:ro`,
+      '-v',
+      `${resolve(specPath)}:/spec.py:ro`,
+      '-w',
+      '/tmp',
+      image,
+      'python3',
+      '-',
+    ],
+    { stdin: Buffer.from(script), stdout: 'pipe', stderr: 'pipe' },
+  )
+  if (proc.exitCode !== 0) {
+    console.error(proc.stderr.toString())
+    process.exit(proc.exitCode ?? 1)
+  }
+
+  const parsed = JSON.parse(proc.stdout.toString()) as {
+    diff: { totalCases: number; unexplainedDivergences: number }
+    mut: { totalMutants: number; killedMutants: number; killScorePct: number }
+  }
+
+  if (parsed.diff.totalCases < 10_000 || parsed.diff.unexplainedDivergences !== 0) {
+    console.error(
+      `[N4 ECHEC] Différentiel insuffisant : ${parsed.diff.totalCases} cas, ${parsed.diff.unexplainedDivergences} divergence(s) non expliquée(s).`,
+    )
+    process.exit(1)
+  }
+  if (parsed.mut.killScorePct < 80) {
+    console.error(
+      `[N4 ECHEC] Score de mutation insuffisant : ${parsed.mut.killedMutants}/${parsed.mut.totalMutants} (${parsed.mut.killScorePct} % < 80 %).`,
+    )
+    process.exit(1)
+  }
+
+  const lowerId = article.legiarti.toLowerCase()
+  const reportsDir = join('corpus', 'redteam', 'reports')
+  mkdirSync(reportsDir, { recursive: true })
+
+  const diffPath = `corpus/redteam/reports/${lowerId}.differential.json`
+  const mutPath = `corpus/redteam/reports/${lowerId}.mutation.json`
+  const manifestPath = `corpus/redteam/${lowerId}.yaml`
+
+  writeFileSync(diffPath, `${JSON.stringify(parsed.diff, null, 2)}\n`, 'utf8')
+  writeFileSync(mutPath, `${JSON.stringify(parsed.mut, null, 2)}\n`, 'utf8')
+
+  const now = new Date()
+  const openedIso = `${now.toISOString().slice(0, 19)}Z`
+  const eligibleIso = `${new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 19)}Z`
+  const codeSlug = article.relPath.split('/')[0] ?? 'cgi'
+  const artSlug = article.articleNumber
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+  const manifestId = customSlug ?? `n4-${codeSlug}-${artSlug || lowerId}`
+
+  const yaml = `# Dossier N4 Éprouvé — Article ${article.articleNumber} (${article.legiarti}, ${article.scopeName}).
+# Critères mécaniques satisfaits (différentiel >= 10 000 cas, mutation >= 80 %).
+# Fenêtre red team de 7 jours ouverte le ${openedIso} (en cours jusqu'au ${eligibleIso}).
+id: ${manifestId}
+module: ${article.scopeName}
+legal_units:
+  - ${article.legiarti}
+differential_report: ${diffPath}
+mutation_report: ${mutPath}
+redteam_opened_at: "${openedIso}"
+accepted_counterexamples: []
+`
+  writeFileSync(manifestPath, yaml, 'utf8')
+
+  const check = runN4Checks('corpus')
+  if (!check.ok) {
+    for (const err of check.errors) console.error(`[N4 ECHEC] ${err}`)
+    process.exit(1)
+  }
+
+  console.log(
+    `[N4 RUN OK] ${article.legiarti} (art. ${article.articleNumber}) : ${parsed.diff.totalCases} cas (0 div.), mutation ${parsed.mut.killedMutants}/${parsed.mut.totalMutants} (${parsed.mut.killScorePct} %).`,
+  )
+  console.log(`  - ${manifestPath}`)
+  console.log(`  - ${diffPath}`)
+  console.log(`  - ${mutPath}`)
+}
+
+if (import.meta.main) {
+  const [cmd, legiarti, specPath, ...rest] = process.argv.slice(2)
+  if (!cmd || !legiarti || !LEGIARTI_RE.test(legiarti)) {
+    console.error(
+      'Usage:\n  bun scripts/run-n4.ts inspect <LEGIARTI>\n  bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <id>]',
+    )
+    process.exit(2)
+  }
+  const article = findArticle(legiarti)
+  if (cmd === 'inspect') {
+    runInspect(article)
+  } else if (cmd === 'run') {
+    if (!specPath) {
+      console.error('Usage : bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <id>]')
+      process.exit(2)
+    }
+    const slugIdx = rest.indexOf('--slug')
+    const customSlug = slugIdx >= 0 ? rest[slugIdx + 1] : undefined
+    runN4(article, specPath, customSlug)
+  } else {
+    console.error(`Commande inconnue : ${cmd} (attendu : inspect | run)`)
+    process.exit(2)
+  }
+}
