@@ -1,0 +1,74 @@
+#### Article 203|LEGIARTI000006308450
+
+Les impositions établies en cas de cession, de cessation ou de de décès, par application des articles 201 et 202, viennent, le cas échéant, en déduction du montant de l'impôt sur le revenu ultérieurement calculé conformément aux dispositions des articles 156 à 168, en raison de l'ensemble des bénéfices et revenus réalisés ou perçus par les membres du foyer fiscal désignés aux 1 et 3 de l'article 6 au cours de l'année de la cession, de la cessation ou du décès.
+
+Interface `ImputationImpositionsAnticipees203@v1`. Version applicable à compter du 1983-10-09,
+sans date de fin connue.
+
+L’appelant fournit l’impôt ultérieur du foyer sur les revenus et bénéfices de l’année de
+l’événement, ainsi que les impositions de la même année à déduire en application de l’article 203.
+Chaque imposition admissible est fournie une seule fois, pour son montant non négatif. Une liste
+vide indique qu’aucune imposition n’est à déduire. Une différence négative exprime le montant de
+l’écart arithmétique. Le traitement comptable de cet écart et un éventuel remboursement sont
+hors du périmètre de la traduction.
+
+```catala
+déclaration champ d'application ImputationImpositionsAnticipees203:
+  entrée date_d_application contenu date
+  entrée impôt_ultérieur_du_foyer contenu argent
+  entrée impositions_à_déduire_selon_203 contenu liste de argent
+  résultat total_à_déduire contenu argent
+  résultat différence_après_déduction contenu argent
+
+champ d'application ImputationImpositionsAnticipees203:
+  # LEGIARTI000006308450, début de validité de la version.
+  assertion date_d_application >= |1983-10-09|
+
+  # TODO juridique : lire « de de décès » comme « de décès », conformément à la fin
+  # de l’alinéa unique de cette version.
+  # CGI, article 203, alinéa unique : déduire les impositions admissibles.
+  définition total_à_déduire égal à Argent.somme de impositions_à_déduire_selon_203
+  définition différence_après_déduction égal à impôt_ultérieur_du_foyer - total_à_déduire
+```
+
+```catala
+#[test]
+déclaration champ d'application TestImputationImpositionsAnticipees203:
+  sans_imposition champ d'application ImputationImpositionsAnticipees203
+  imputation_partielle champ d'application ImputationImpositionsAnticipees203
+  imputation_égale champ d'application ImputationImpositionsAnticipees203
+  imputation_supérieure champ d'application ImputationImpositionsAnticipees203
+
+champ d'application TestImputationImpositionsAnticipees203:
+  # LEGIARTI000006308450, date de début de la version.
+  définition sans_imposition.date_d_application égal à |1983-10-09|
+  # Cas d’essai synthétique : en l’absence d’imposition à déduire, 100 € restent 100 €.
+  définition sans_imposition.impôt_ultérieur_du_foyer égal à 100 €
+  définition sans_imposition.impositions_à_déduire_selon_203 égal à []
+  assertion sans_imposition.total_à_déduire = 0 €
+  assertion sans_imposition.différence_après_déduction = 100 €
+
+  # LEGIARTI000006308450, date de début de la version.
+  définition imputation_partielle.date_d_application égal à |1983-10-09|
+  # Cas d’essai synthétique : 30,12 € + 20,34 € = 50,46 €, puis 100 € − 50,46 € = 49,54 €.
+  définition imputation_partielle.impôt_ultérieur_du_foyer égal à 100 €
+  définition imputation_partielle.impositions_à_déduire_selon_203 égal à [30,12 €; 20,34 €]
+  assertion imputation_partielle.total_à_déduire = 50,46 €
+  assertion imputation_partielle.différence_après_déduction = 49,54 €
+
+  # LEGIARTI000006308450, date de début de la version.
+  définition imputation_égale.date_d_application égal à |1983-10-09|
+  # Cas d’essai synthétique : 100 € − 100 € = 0 €.
+  définition imputation_égale.impôt_ultérieur_du_foyer égal à 100 €
+  définition imputation_égale.impositions_à_déduire_selon_203 égal à [100 €]
+  assertion imputation_égale.total_à_déduire = 100 €
+  assertion imputation_égale.différence_après_déduction = 0 €
+
+  # LEGIARTI000006308450, date de début de la version.
+  définition imputation_supérieure.date_d_application égal à |1983-10-09|
+  # Cas d’essai synthétique : 100 € − 120 € = −20 €.
+  définition imputation_supérieure.impôt_ultérieur_du_foyer égal à 100 €
+  définition imputation_supérieure.impositions_à_déduire_selon_203 égal à [120 €]
+  assertion imputation_supérieure.total_à_déduire = 120 €
+  assertion imputation_supérieure.différence_après_déduction = -20 €
+```
