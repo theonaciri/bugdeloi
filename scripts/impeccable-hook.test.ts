@@ -55,6 +55,11 @@ test('Stop exige le contrôle des sources courantes après un commit et lors de 
 
     writeFileSync(doctrineIndex, '{"articles":{"exemple":[]}}\n')
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: true })).toBe(2)
+    writeFileSync(doctrineIndex, '{"articles":{}}\n')
+    expect(hook({ hook_event_name: 'Stop', stop_hook_active: true })).toBe(0)
+
+    writeFileSync(join(root, 'scripts', 'smoke-web.ts'), '// Contrôle modifié\n')
+    expect(hook({ hook_event_name: 'Stop', stop_hook_active: true })).toBe(2)
   } finally {
     rmSync(root, { recursive: true })
   }

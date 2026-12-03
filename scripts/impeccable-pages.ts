@@ -30,6 +30,8 @@ interface Finding {
 }
 
 const root = join(import.meta.dir, '..')
+const stampDir = join(root, 'apps', 'web', '.impeccable')
+const stampFile = join(stampDir, 'pages.stamp')
 
 function pageRoutes(workspace: string, examples: Map<string, string>): string[] {
   const routesDir = join(workspace, 'apps', 'web', 'src', 'routes')
@@ -145,9 +147,8 @@ async function scanBuild(useFixtures: boolean): Promise<number> {
   if (fingerprint !== (await frontendFingerprint(root))) {
     throw new Error('Les sources ne correspondent plus à la copie analysée. Relancez le contrôle Impeccable.')
   }
-  const stampDir = join(root, 'apps', 'web', '.impeccable')
   mkdirSync(stampDir, { recursive: true })
-  writeFileSync(join(stampDir, 'pages.stamp'), fingerprint)
+  writeFileSync(stampFile, fingerprint)
   return 0
 }
 
@@ -164,6 +165,7 @@ async function stopServer(server?: ReturnType<typeof Bun.spawn>): Promise<void> 
 
 try {
   if (process.argv.includes('--build')) {
+    rmSync(stampFile, { force: true })
     process.exitCode = await scanBuild(process.argv.includes('--fixtures'))
   } else {
     if (process.argv.includes('--fixtures')) throw new Error('Utilisez --build avec --fixtures.')

@@ -1,5 +1,6 @@
-import { createHash } from 'node:crypto'
-import { eq, sql } from '../packages/db/node_modules/drizzle-orm'
+import { createHash, randomUUID } from 'node:crypto'
+import { getTableName, is, sql } from '../packages/db/node_modules/drizzle-orm'
+import { PgTable } from '../packages/db/node_modules/drizzle-orm/pg-core'
 import {
   createDb,
   type Db,
@@ -8,6 +9,7 @@ import {
   finding,
   legalArticle,
   legalText,
+  schema,
 } from '../packages/db/src/index.ts'
 
 const articleId = 'LEGIARTI999999999991'
@@ -38,12 +40,23 @@ export async function seedImpeccableFixtures(testUrl: string | undefined) {
     throw new Error('Les exemples Impeccable exigent TEST_DATABASE_URL vers une base de test dédiée.')
   }
   const { db, sql: client } = createDb(testUrl)
+  const fixtureSchema = `impeccable_${randomUUID().replaceAll('-', '')}`
+  const namespace = sql.identifier(fixtureSchema)
+  const searchPath = `${fixtureSchema},public`
+  const renderUrl = new URL(testUrl)
+  renderUrl.searchParams.set('search_path', searchPath)
   const contentText = 'Texte fictif utilisé pour contrôler le rendu de la fiche.'
   const textSha256 = createHash('sha256').update(contentText).digest('hex')
   try {
     await db.transaction(async (tx) => {
       await assertDatabase(tx, expectedDatabase)
-      // Une collision annule le lot. La suppression finale ne concerne que les IDs insérés ici.
+      await tx.execute(sql`CREATE SCHEMA ${namespace}`)
+      for (const table of Object.values(schema)) {
+        if (!is(table, PgTable)) continue
+        const name = sql.identifier(getTableName(table))
+        await tx.execute(sql`CREATE TABLE ${namespace}.${name} (LIKE public.${name} INCLUDING ALL)`)
+      }
+      await tx.execute(sql`SELECT set_config('search_path', ${searchPath}, true)`)
       await tx.insert(legalText).values({ id: textId, title: 'Texte synthétique Impeccable' })
       await tx.insert(legalArticle).values({
         id: articleId,
@@ -101,16 +114,12 @@ export async function seedImpeccableFixtures(testUrl: string | undefined) {
     throw error
   }
   return {
-    databaseUrl: testUrl,
+    databaseUrl: renderUrl.toString(),
     async cleanup() {
       try {
         await db.transaction(async (tx) => {
           await assertDatabase(tx, expectedDatabase)
-          await tx.delete(event).where(eq(event.id, eventId))
-          await tx.delete(finding).where(eq(finding.id, findingId))
-          await tx.delete(deskTask).where(eq(deskTask.id, taskId))
-          await tx.delete(legalArticle).where(eq(legalArticle.id, articleId))
-          await tx.delete(legalText).where(eq(legalText.id, textId))
+          await tx.execute(sql`DROP SCHEMA ${namespace} CASCADE`)
         })
       } finally {
         await client.end()

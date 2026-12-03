@@ -45,11 +45,11 @@
   rendues, aussi en CI sur le site construit) et, pour Claude Code, `.claude/settings.json`, qui analyse
   les sources éditées et redemande le contrôle des pages à la fin de la session. Le script découvre
   les 28 routes de pages et exige une réponse HTTP 200 pour chacune, avec des exemples synthétiques
-  dédiés en CI, dont un profil avec une contribution. La transaction contrôle le nom de la base réelle
-  avant d'insérer les exemples. Ceux-ci sont retirés à la fin du contrôle. Le hook conserve
+  dédiés en CI, dont un profil avec une contribution. Après contrôle du nom de la base réelle, les
+  exemples sont isolés dans un schéma propre à l'exécution, retiré à la fin du contrôle. Le hook conserve
   l'empreinte du début de session après un commit et lors d'une reprise. L'empreinte inclut les
-  ressources statiques, les données du corpus et des
-  expériences lues par les pages, et la configuration front-end. `--build` construit une
+  ressources statiques, les données du corpus et des expériences, la configuration front-end et les
+  scripts de contrôle. `--build` retire l'ancien résultat puis construit une
   copie isolée des fichiers, contrôle le rendu puis arrête son serveur temporaire. Un échec du
   navigateur invalide le contrôle. Fond neutre teinté d'émeraude
   (`#f2f5f3`), mesure de lecture de 54ch, cartes imbriquées aplaties (`Disclosure flat`), contraste

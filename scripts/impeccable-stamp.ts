@@ -29,6 +29,11 @@ export const frontendInputs = [
   'replications/c0.6',
   'replications/c0.7',
   'replications/c0.8-openfisca',
+  'scripts/impeccable-fixtures.ts',
+  'scripts/impeccable-hook.ts',
+  'scripts/impeccable-pages.ts',
+  'scripts/impeccable-stamp.ts',
+  'scripts/smoke-web.ts',
   'tsconfig.base.json',
 ]
 

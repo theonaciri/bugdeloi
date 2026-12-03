@@ -470,7 +470,7 @@ change, et pour toute page qui affiche des niveaux de preuve : relecture contre 
    pas de surtitre, titres qui disent ce que contient la section, verbes d'action sur les boutons.
 
 Pour un contrôle local avec des données synthétiques, créez une base avec les extensions du §9.2 bis
-et migrez-la avant de lancer les exemples :
+et migrez-la avec un rôle autorisé à y créer des schémas :
 
 ```bash
 export TEST_DATABASE_URL='postgres://ubuntu@localhost:5432/bugdeloi_impeccable_local?host=/var/run/postgresql'
