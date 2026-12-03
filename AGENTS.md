@@ -132,7 +132,7 @@ derivation: | # OBLIGATOIRE si kind = derivation_manuelle (humain uniquement) : 
 
 Règle de provenance des oracles :
 
-- Au moins un cas du fichier doit provenir d'une source **non-LLM** (`bofip_example`, `brochure_officielle`, `openfisca_test`, `inria_test`, `dgfip_m`) dont les valeurs ou le résultat catégoriel figurent effectivement dans la source citée (`tools/bdl.sh bofip "<requête>"` interroge l'API ouverte officielle du BOFiP).
+- Au moins un cas du fichier doit provenir d'une source **non-LLM** (`bofip_example`, `brochure_officielle`, `openfisca_test`, `inria_test`, `dgfip_m`, ou `derivation_manuelle` écrite par un humain) dont les valeurs ou le résultat catégoriel figurent effectivement dans la source citée (`tools/bdl.sh bofip "<requête>"` interroge l'API ouverte officielle du BOFiP).
 - Les cas complémentaires rédigés à l'aveugle par un LLM pour couvrir les bornes, dates de début de version, exclusions ou cas limites sans exemple chiffré publié utilisent **`kind: llm_blind`** (jamais `bofip_example` pour des montants absents du BOFiP, ni `derivation_manuelle` réservé aux humains).
 
 ### 4.3 bis Dossiers N4 Éprouvé (`corpus/redteam/`)
@@ -140,8 +140,8 @@ Règle de provenance des oracles :
 Pour faire monter un nœud vers **N4 Éprouvé**, utilise `bun scripts/run-n4.ts` :
 
 1. `bun scripts/run-n4.ts inspect <LEGIARTI>` compile l'article en Python via `clerk build` dans le conteneur Catala 1.3.2 épinglé et affiche la signature Python générée ainsi que les règles Catala.
-2. Écris un script `/tmp/spec.py` (hors dépôt) contenant `run_differential(mod, rt)` (≥ 10 000 entrées dont les seuils ± 1 € contre une implémentation indépendante de la loi, 0 divergence) et `MUTANTS` (mutations ciblées des règles Catala exécutées par `clerk test`, score ≥ 80 %).
-3. `bun scripts/run-n4.ts run <LEGIARTI> /tmp/spec.py` génère `corpus/redteam/<legiarti>.yaml` (fenêtre red team de 7 jours ouverte, **en cours**) et les deux rapports JSON `corpus/redteam/reports/<legiarti>.{differential,mutation}.json`, puis exécute `bun scripts/check-n4.ts`. Ne commite jamais `/tmp/spec.py` dans `corpus/` (§8).
+2. Écris un script rejouable `replications/n4/<legiarti>.py` (hors `corpus/` pour respecter §8, conservé dans le dépôt pour le rejeu public) contenant `run_differential(mod, rt)` (≥ 10 000 entrées dont chaque seuil du texte ± 1 € contre une implémentation indépendante de la loi, `thresholdsTested` renseigné, 0 divergence) et `MUTANTS` (mutations ciblées des règles Catala exécutées par `clerk test`, score ≥ 80 %).
+3. `bun scripts/run-n4.ts run <LEGIARTI> replications/n4/<legiarti>.py` génère `corpus/redteam/<legiarti>.yaml` (fenêtre red team de 7 jours ouverte, **en cours**) et les deux rapports JSON `corpus/redteam/reports/<legiarti>.{differential,mutation}.json`, puis contrôle le dossier. Ne place jamais de script `.py` dans `corpus/` (§8).
 
 ### 4.4 Certificat d'anomalie (finding)
 

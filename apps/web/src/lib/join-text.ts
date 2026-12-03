@@ -261,10 +261,11 @@ scripts/run-n4.ts (différentiel ≥ 10 000 cas contre une implémentation indé
 ≥ 80 % sur les règles Catala via clerk test, ouverture de la fenêtre red team de 7 jours) :
 1. bun scripts/run-n4.ts inspect <LEGIARTI> affiche l’interface Python générée par Catala 1.3.2 et le
    bloc de règles Catala.
-2. Écris un fichier temporaire /tmp/spec.py (hors dépôt) définissant run_differential(mod, rt) et MUTANTS.
-3. bun scripts/run-n4.ts run <LEGIARTI> /tmp/spec.py génère corpus/redteam/<legiarti>.yaml et les deux
-   rapports JSON corpus/redteam/reports/<legiarti>.{differential,mutation}.json, puis valide via check-n4.ts.
-4. Ouvre une PR ne contenant que ces trois fichiers dans corpus/redteam/.
+2. Écris un script rejouable replications/n4/<legiarti>.py (hors corpus/ pour respecter §8, conservé dans
+   le dépôt pour le rejeu) définissant run_differential(mod, rt) (avec thresholdsTested) et MUTANTS.
+3. bun scripts/run-n4.ts run <LEGIARTI> replications/n4/<legiarti>.py génère corpus/redteam/<legiarti>.yaml
+   et les deux rapports JSON corpus/redteam/reports/<legiarti>.{differential,mutation}.json, puis valide le dossier.
+4. Ouvre une PR contenant replications/n4/<legiarti>.py et les trois fichiers dans corpus/redteam/.
 
 CHECKLIST PRÉ-PR ET AUTO-RELECTURE (ZÉRO PING-PONG)
 

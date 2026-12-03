@@ -64,8 +64,8 @@ function extractEuroThresholds(source: string): number[] {
   const rulePart = testIdx >= 0 ? source.slice(0, testIdx) : source
   const codeBlocks = [...rulePart.matchAll(/```catala\n([\s\S]*?)```/g)].map((m) => m[1] ?? '').join('\n')
   const seen = new Set<number>()
-  for (const m of codeBlocks.matchAll(/(?<![\d-])(\d[\d\s]*)\s*€/g)) {
-    const val = Number((m[1] ?? '').replace(/\s+/g, ''))
+  for (const m of codeBlocks.matchAll(/(?<![\d,.-])(\d(?:[ \u00A0\u202F]?\d)*)(?![,\d])[ \u00A0\u202F]*€/g)) {
+    const val = Number((m[1] ?? '').replace(/[ \u00A0\u202F]+/g, ''))
     if (Number.isInteger(val) && val > 0) seen.add(val)
   }
   return [...seen].sort((a, b) => a - b)
@@ -319,18 +319,12 @@ print(json.dumps({"diff": diff_report, "mut": mut_report}, indent=2, ensure_asci
       .join(' | ')
       .replace(/(?<=\d)[\s\u00A0\u202F]+(?=\d)/g, '')
       .replace(/\s+/g, ' ')
+    const hasToken = (n: number) => new RegExp(`(?<!\\d)${n}(?!\\d)`).test(joined)
     for (const threshold of euroThresholds) {
-      const hasMinus1 =
-        joined.includes(String(threshold - 1)) ||
-        joined.includes(`${threshold}-1`) ||
-        joined.includes('± 1') ||
-        joined.includes('+/- 1')
-      const hasExact = joined.includes(String(threshold))
-      const hasPlus1 =
-        joined.includes(String(threshold + 1)) ||
-        joined.includes(`${threshold}+1`) ||
-        joined.includes('± 1') ||
-        joined.includes('+/- 1')
+      const hasExact = hasToken(threshold)
+      const hasPm = new RegExp(`(?<!\\d)${threshold}(?!\\d)[^|]{0,20}(?:±|\\+/-)\\s*1\\b`).test(joined)
+      const hasMinus1 = hasToken(threshold - 1) || hasPm
+      const hasPlus1 = hasToken(threshold + 1) || hasPm
       if (!hasExact || !hasMinus1 || !hasPlus1) {
         console.error(
           `[N4 ECHEC] Seuil monétaire ${threshold} € de l'article non couvert à −1 €, exact et +1 € dans thresholdsTested.`,
@@ -379,12 +373,14 @@ accepted_counterexamples: []
 `
   writeFileSync(manifestPath, yaml, 'utf8')
 
+  const manifestRel = `redteam/${lowerId}.yaml`
   const check = runN4Checks('corpus')
-  if (!check.ok) {
+  const ownErrors = check.errors.filter((err) => err.startsWith(`${manifestRel} :`))
+  if (ownErrors.length > 0) {
     for (const p of [manifestPath, diffPath, mutPath]) {
       rmSync(p, { force: true })
     }
-    for (const err of check.errors) console.error(`[N4 ECHEC] ${err}`)
+    for (const err of ownErrors) console.error(`[N4 ECHEC] ${err}`)
     process.exit(1)
   }
 
