@@ -67,7 +67,7 @@ const verdicts = [
     <h1 class="text-4xl tracking-tight text-ink sm:text-5xl">Méthode et limites</h1>
     <p class="max-w-[54ch] text-lg leading-relaxed text-muted">
       Aucune évaluation produite par une intelligence artificielle ne vaut preuve. Les modèles aident à lire les
-      articles de loi et à les formaliser en <Term id="catala">Catala</Term>, mais chaque niveau repose sur des contrôles automatiques, des
+      articles de loi et à les formaliser en <Term id="catala">Catala</Term>, mais chaque niveau repose sur des contrôles automatiques et
       des sources indépendantes.
     </p>
     <nav aria-label="Sur cette page">
