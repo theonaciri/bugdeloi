@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -372,6 +372,16 @@ describe('tools/bdl.sh', () => {
     expect(run(['next']).code).toBe(0)
     expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(true)
     expect(await Bun.file(join(lockDir, 'pid')).exists()).toBe(false)
+  })
+
+  test('recovers a lease lock left without a PID, once it is old enough', async () => {
+    const lockDir = join(repo, '.bdl', 'leases', '.lock.d')
+    await mkdir(lockDir, { recursive: true })
+    // Arrêt brutal entre mkdir et l'écriture du PID, il y a deux minutes.
+    const old = new Date(Date.now() - 2 * 60 * 1000)
+    await utimes(lockDir, old, old)
+    expect(run(['next']).code).toBe(0)
+    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(true)
   })
 
   test('renews every local lease with beat --all', async () => {

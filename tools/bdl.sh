@@ -365,8 +365,14 @@ lease_lock() {
   mkdir -p -- "$lease_dir"
   until mkdir -- "$dir" 2>/dev/null; do
     holder=$(cat -- "$dir/pid" 2>/dev/null || true)
-    if [[ $holder =~ ^[0-9]+$ ]] && ! kill -0 "$holder" 2>/dev/null &&
-      [[ $(cat -- "$dir/pid" 2>/dev/null || true) == "$holder" ]]; then
+    if [[ $holder =~ ^[0-9]+$ ]]; then
+      # Détenteur connu : on ne récupère que si le processus n'existe plus.
+      if ! kill -0 "$holder" 2>/dev/null && [[ $(cat -- "$dir/pid" 2>/dev/null || true) == "$holder" ]]; then
+        mv -- "$dir" "$dir.dead.$$.$RANDOM" 2>/dev/null && rm -rf -- "$dir".dead.* 2>/dev/null || true
+      fi
+    elif [[ -z $holder && -n $(find "$dir" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
+      # Verrou sans PID depuis plus d'une minute : son créateur s'est arrêté entre mkdir et l'écriture
+      # du PID (quelques microsecondes). Un créateur vivant a forcément écrit son PID depuis.
       mv -- "$dir" "$dir.dead.$$.$RANDOM" 2>/dev/null && rm -rf -- "$dir".dead.* 2>/dev/null || true
     fi
     (( ++tries <= 300 )) || die "Verrou des baux locaux indisponible ($dir)."

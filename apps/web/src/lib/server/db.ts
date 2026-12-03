@@ -14,11 +14,12 @@ function connect() {
     // Bornes côté client, en secondes. max_pipeline 1 : une requête n'attend jamais derrière une autre
     // sur la même connexion (meilleure latence moyenne mesurée sous rafale). Pas de queue_timeout : une
     // rafale ne doit jamais faire échouer une requête indispensable (instantané, article), elle attend.
-    // query_timeout 30 (attente + exécution) borne seulement le pire cas : une connexion devenue muette
-    // est annulée, puis fermée après cancel_timeout. Il reste au-dessus du statement_timeout serveur
-    // de 10 s, qui borne déjà les requêtes abandonnées par optional().
+    // query_timeout 60 (attente + exécution) libère une connexion devenue muette (annulée, puis fermée
+    // après cancel_timeout). Il ne peut couper une requête valide qu'après 50 s d'attente d'une
+    // connexion, quand la page a de toute façon déjà échoué pour le visiteur. Le statement_timeout
+    // serveur de 10 s borne, lui, les requêtes abandonnées par optional().
     max_pipeline: 1,
-    query_timeout: 30,
+    query_timeout: 60,
     cancel_timeout: 2,
     connection: {
       application_name: 'bugdeloi-web',
