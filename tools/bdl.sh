@@ -340,6 +340,47 @@ beat() {
   esac
 }
 
+# Pendant une commande longue (contrôle Catala, dépôt via gh), les baux locaux sont renouvelés en
+# arrière-plan toutes les BDL_KEEPALIVE_SECONDS (300 par défaut) : un agent occupé ne perd plus sa
+# tâche faute de battement. La boucle s'arrête avec le script, ou dès qu'aucun bail local ne reste.
+# BDL_KEEPALIVE=0 désactive ce renouvellement (tests, ou agent qui bat lui-même).
+keepalive_pid=
+keepalive_enabled() { [[ ${BDL_KEEPALIVE:-1} != 0 ]]; }
+
+start_keepalive() {
+  keepalive_enabled || return 0
+  local parent=$$ period=${BDL_KEEPALIVE_SECONDS:-300}
+  [[ $period =~ ^[0-9]+$ ]] && (( period >= 30 )) || period=300
+  (
+    while sleep "$period"; do
+      kill -0 "$parent" 2>/dev/null || exit 0
+      compgen -G "$lease_dir/*.json" >/dev/null || exit 0
+      beat_all || true
+    done
+  ) </dev/null >/dev/null 2>&1 &
+  keepalive_pid=$!
+}
+
+stop_keepalive() {
+  if [[ -n $keepalive_pid ]]; then
+    kill "$keepalive_pid" 2>/dev/null || true
+    wait "$keepalive_pid" 2>/dev/null || true
+    keepalive_pid=
+  fi
+}
+
+# Renouvelle le bail chargé avant une commande longue. Seul un 410 arrête : le guichet a repris la
+# tâche. Une autre réponse (guichet momentanément indisponible) n'empêche pas de continuer.
+beat_or_stop() {
+  keepalive_enabled || return 0
+  local status
+  status=$(desk_post beat)
+  if [[ $status == 410 ]]; then
+    rm -f -- "$lease_file"
+    die "STOPPED : le guichet a repris cette tâche (bail expiré). Arrêtez-vous."
+  fi
+}
+
 release() {
   local status
   status=$(desk_post release "&reason=$1")
@@ -755,7 +796,12 @@ main() {
       next_tasks "${1:-1}" ;;
     submit-batch)
       at_repo_root
-      submit_batch "$@" ;;
+      if keepalive_enabled; then
+        beat_all >/dev/null || die "STOPPED : au moins un bail du lot a été repris par le guichet."
+      fi
+      start_keepalive
+      submit_batch "$@"
+      stop_keepalive ;;
     beat)
       [[ $# == 1 ]] || die "Usage : beat <task_id> | --all."
       if [[ $1 == --all ]]; then
@@ -783,7 +829,10 @@ main() {
         valid_task_id "$1" || die "Identifiant de tâche invalide."
         load_lease "$1"
         load_paths
+        beat_or_stop
+        start_keepalive
         check_task
+        stop_keepalive
       fi ;;
     submit|release)
       if [[ $command == release ]]; then
@@ -796,7 +845,12 @@ main() {
       load_lease "$1"
       case $command in
         release) release "$2" ;;
-        submit) load_paths; submit "$1" ;;
+        submit)
+          load_paths
+          beat_or_stop
+          start_keepalive
+          submit "$1"
+          stop_keepalive ;;
       esac ;;
     *) die "Commande inconnue. Voir --help." ;;
   esac

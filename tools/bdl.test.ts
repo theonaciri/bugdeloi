@@ -81,6 +81,8 @@ function run(args: string[], overrides: Record<string, string | undefined> = {})
       BDL_TEST_REQUESTS: join(repo, 'requests'),
       BDL_TEST_FALLBACK: 'no',
       BDL_TEST_POST_STATUS: '204',
+      // Renouvellement automatique coupé par défaut : les tests vérifient la liste exacte des requêtes.
+      BDL_KEEPALIVE: '0',
       ...overrides,
     },
   })
@@ -211,6 +213,25 @@ describe('tools/bdl.sh', () => {
     expect(commands).toEndWith(
       `/work\nghcr.io/theonaciri/bugdeloi-catala:1.3.2\nclerk\ntest\n--color=never\n${allowedPath}\n`,
     )
+  })
+
+  test('renews the lease before a long check and stops when the desk took the task back', async () => {
+    for (const name of ['bun', 'podman']) {
+      await writeFile(
+        join(repo, 'bin', name),
+        `#!/bin/bash\nprintf "%s\\n" "${name}" "$@" >> "$BDL_TEST_REQUESTS"\n`,
+        { mode: 0o755 },
+      )
+    }
+    expect(run(['next']).code).toBe(0)
+    const renewed = run(['check', task], { BDL_KEEPALIVE: '1', BDL_TEST_POST_STATUS: '200' })
+    expect(renewed.code).toBe(0)
+    expect(await requests()).toContain(`url = "${origin}/desk/beat?lease=${lease}"\nbun\n`)
+
+    const stopped = run(['check', task], { BDL_KEEPALIVE: '1', BDL_TEST_POST_STATUS: '410' })
+    expect(stopped.code).toBe(1)
+    expect(stopped.stderr).toContain('STOPPED')
+    expect(run(['check', task]).stderr).toContain('Aucun bail local')
   })
 
   test('checks corpus files without a lease, for fixes after submission', async () => {

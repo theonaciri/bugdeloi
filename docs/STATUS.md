@@ -36,6 +36,13 @@
 
 ## Journal des décisions
 
+- 2026-12-03 — **Suites de la refonte (#101) et du banc de 5 traductions.** `tools/bdl.sh` renouvelle
+  les baux en arrière-plan pendant `check` et `submit` (`BDL_KEEPALIVE_SECONDS`, 300 s ; `BDL_KEEPALIVE=0`
+  pour couper) et s'arrête net sur un 410 : deux baux sur cinq avaient expiré pendant un contrôle long.
+  Cache des avatars purgé (expirés, `*.tmp` orphelins, budget de 2 000 fichiers, issue #112). CSP :
+  Cloudflare Web Analytics autorisé (§9.4) et `@ui-sdk` passé aux feuilles construites via
+  `<meta property="csp-nonce">` (les `<style>` en ligne étaient bloqués en production). Requêtes
+  facultatives de l'accueil et des fiches bornées à 1,5 s (`optional()`).
 - 2026-12-03 — **Accueil animé et interactif (branche `feat/redesign-grand-public`).** Quatre moments,
   tous pilotés par des données réelles ou annoncés comme illustration : en-tête « le fil de la loi »
   (lecture automatique Texte → Code → Test avec pause, arrêt hors écran), mur de 13 946 cases en

@@ -7,8 +7,12 @@ import { asLevel } from '#lib/levels.ts'
 import { readVerifications } from '#lib/server/c03-verifications.ts'
 import { db } from '#lib/server/db.ts'
 import { CACHE } from '#lib/server/http.ts'
+import { optional } from '#lib/server/optional.ts'
 import {
+  type ArticleContributor,
   articleContributors,
+  type ContributorSummary,
+  type ContributorTotals,
   contributorsSummary,
   contributorTotals,
   primaryTranslator,
@@ -157,21 +161,21 @@ async function specimenLevel(legiarti: string) {
 export const load: PageServerLoad = async ({ setHeaders, url }) => {
   const c03 = { scores: summary.scores, cases: c03EuroCases, spotlights: c03Spotlights }
   try {
-    // L'instantané est indispensable ; l'attribution ne l'est pas : son échec vide seulement sa partie.
+    // L'instantané est indispensable ; l'attribution ne l'est pas : son échec ou sa lenteur vide
+    // seulement sa partie (null = indisponible, distinct d'une liste vide mesurée).
     const [snap, level, contributors, totals, specimenAuthors] = await Promise.all([
       snapshot(),
-      specimen ? specimenLevel(specimen.legiarti).catch(() => null) : Promise.resolve(null),
-      // null = indisponible (distinct d'une liste vide mesurée).
-      contributorsSummary(12).catch((e) => {
-        console.error('[accueil] contributeurs indisponibles', e)
-        return null
-      }),
-      contributorTotals().catch(() => null),
       specimen
-        ? articleContributors(specimen.legiarti).catch((e) => {
-            console.error('[accueil] attribution du spécimen indisponible', e)
-            return []
-          })
+        ? optional(specimenLevel(specimen.legiarti), null, 'niveau du spécimen')
+        : Promise.resolve(null),
+      optional<ContributorSummary[] | null>(contributorsSummary(12), null, 'contributeurs'),
+      optional<ContributorTotals | null>(contributorTotals(), null, 'totaux contributeurs'),
+      specimen
+        ? optional<ArticleContributor[]>(
+            articleContributors(specimen.legiarti),
+            [],
+            'attribution du spécimen',
+          )
         : Promise.resolve([]),
     ])
     const primaryAuthor = primaryTranslator(specimenAuthors)

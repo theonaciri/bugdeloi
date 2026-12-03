@@ -3,6 +3,7 @@ import { error } from '@sveltejs/kit'
 import { isLegiarti } from '#lib/ids.ts'
 import { sanitizeLegalHtml } from '#lib/sanitize.ts'
 import { CACHE } from '#lib/server/http.ts'
+import { optional } from '#lib/server/optional.ts'
 import { article, articleContributors } from '#lib/server/queries.ts'
 import bofipIndex from '../../../../../../corpus/doctrine/bofip-index.json'
 import type { PageServerLoad } from './$types'
@@ -21,10 +22,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
   const a = await article(params.legiarti)
   if (!a) error(404, 'Article introuvable dans notre base')
   // L'attribution est secondaire : si sa requête échoue, la fiche s'affiche sans elle.
-  const contributors = await articleContributors(a.id).catch((e) => {
-    console.error('[article] attribution indisponible', e)
-    return []
-  })
+  const contributors = await optional(articleContributors(a.id), [], 'attribution de la fiche article')
   setHeaders({ 'cache-control': CACHE.data })
   const { contentHtml, notaHtml, ...rest } = a
   return {
