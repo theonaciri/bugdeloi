@@ -1,5 +1,4 @@
 <script lang="ts">
-import { ExternalLink } from '@lucide/svelte'
 import { HoverCardContent, HoverCardTrigger, HoverCard as UiHoverCard } from '@ui-sdk/svelte/hover-card'
 import type { Snippet } from 'svelte'
 import { glossary } from '#lib/glossary.ts'
@@ -28,11 +27,11 @@ const entry = $derived(glossary(id))
     <p class="mt-1.5 leading-relaxed text-ink">{entry.short}</p>
     {#if entry.more}<p class="mt-2 text-xs leading-relaxed text-muted">{entry.more}</p>{/if}
     {#if entry.link}
-      <a href={entry.link.href} rel="external noopener" target="_blank" class="term-link"
-        >{entry.link.label} <ExternalLink class="inline size-3" aria-hidden="true" /><span class="sr-only">
-          (nouvel onglet)</span
-        ></a
-      >
+      <!-- La bulle n'apparaît qu'au survol : elle reste sans élément interactif (WCAG 1.4.13, 2.1.1). Le lien
+           vers la source est sur /methode#g-<id>, où mène le terme lui-même. -->
+      <p class="mt-2 text-xs text-subtle">
+        Source : {entry.link.label} ({new URL(entry.link.href).hostname}), lien dans le glossaire.
+      </p>
     {/if}
     {#if entry.technical}
       <p class="mt-2 text-xs text-subtle">Dans le code : <code class="text-ink">{entry.technical}</code></p>
@@ -51,13 +50,6 @@ const entry = $derived(glossary(id))
   :global(.term:hover) {
     text-decoration-style: solid;
     text-decoration-color: var(--brand);
-  }
-  :global(.term-link) {
-    display: inline-block;
-    margin-top: 0.5rem;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    color: var(--brand-strong);
   }
   :global(.term-night) {
     text-decoration-color: color-mix(in oklab, var(--obs-cobalt) 80%, transparent);
