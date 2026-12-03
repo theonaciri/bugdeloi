@@ -393,7 +393,7 @@ function field(record: unknown, key: string): unknown {
  * - `versions` : nombre de lignes `legal_article` du code (chaque LEGIARTI est une version datée) ;
  * - `inForce` : versions en vigueur à la date de projection (`articleInForce()`) ;
  * - `byLevel` : articles en vigueur groupés par `article_status.level` (absent = N0) ;
- * - `atLeastN2` : articles en vigueur au niveau N2, N3, N4, N5 ou ★.
+ * - `atLeastN2` : articles en vigueur au niveau N2, N3, N4 ou ★.
  */
 export async function codeProgress(): Promise<CodeProgress[]> {
   const ids = CODE_KEYS.map((k) => CODES[k].id)

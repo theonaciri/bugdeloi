@@ -41,7 +41,7 @@ const importWhy =
 const replayWhy =
   'Des équipes de recherche publique (Inria) et des administrations ont formalisé certains articles en programmes exécutables. BugDeLoi exécute leurs suites de tests officielles dans un environnement épinglé afin de contrôler la reproductibilité des résultats.'
 const referenceMeaning =
-  'Ce résultat concerne des programmes développés par des chercheurs ou des administrations. Les niveaux N0 à N5 mesurent séparément les contrôles réalisés par BugDeLoi.'
+  'Ce résultat concerne des programmes développés par des chercheurs ou des administrations. Les niveaux N0 à N4 mesurent séparément les contrôles réalisés par BugDeLoi.'
 
 const deskWhy =
   'Le guichet distribue le travail sur le corpus, une tâche à la fois (un rôle pour un article). Chaque réservation et chaque libération est consignée au journal afin de retracer le parcours complet de chaque tâche.'
@@ -68,7 +68,7 @@ const events: Record<string, Explanation> = {
     why: 'Un article traduit en Catala progresse de niveau après contrôle automatique : le texte cité doit correspondre à l’identique à LEGI, et le code doit compiler et réussir ses tests dans la version épinglée de Catala (1.3.2), sans accès réseau.',
     meaning:
       'Ces articles ont franchi l’ensemble de ces contrôles sans erreur de compilation, sans conflit d’exceptions et sans cas non couvert. Ils sont désormais classés au niveau N2.',
-    next: 'Les étapes suivantes consistent à rédiger des cas d’oracle sans accès au code (N3), à mener un test différentiel sur 10 000 cas (N4), puis à obtenir la revue signée d’un juriste (N5).',
+    next: 'Les étapes suivantes consistent à rédiger des cas d’oracle sans accès au code (N3), à mener un test différentiel sur 10 000 cas (N4).',
     diagram: diagrams.level,
   },
   'oracle.promoted': {
@@ -82,9 +82,8 @@ const events: Record<string, Explanation> = {
   'n4.promoted': {
     title: 'Promotion d’articles au niveau N4 Éprouvé',
     why: 'Le nœud a satisfait les trois critères mécaniques N4 : différentiel sur 10 000 entrées sans divergence inexpliquée, score de mutation d’au moins 80 % et 7 jours de recherche ouverte de contre-exemples sans réfutation.',
-    meaning:
-      'Ces articles sont désormais classés au niveau N4 Éprouvé. Il ne reste plus que la revue humaine signée par un juriste pour atteindre le niveau N5 Certifié.',
-    next: 'Un juriste identifié peut relire les choix d’interprétation et déposer une revue signée Git.',
+    meaning: 'Ces articles sont désormais classés au niveau N4 Éprouvé.',
+    next: 'Le journal publie les résultats des contrôles et les contributions au corpus.',
     diagram: diagrams.level,
   },
   'ingest.started': {

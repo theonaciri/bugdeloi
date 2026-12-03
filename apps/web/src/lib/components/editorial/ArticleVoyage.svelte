@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ArrowRight, Bot, Check, FileCheck2, Fingerprint, Scale, UserRoundPen, Users } from '@lucide/svelte'
+import { ArrowRight, Bot, Check, FileCheck2, Fingerprint, Scale, Users } from '@lucide/svelte'
 import { formatInt } from '#lib/format.ts'
 import { LEVEL_RANK, type Level, type LevelCounts } from '#lib/levels.ts'
 import { countUp, prefersReducedMotion } from '#lib/motion.ts'
@@ -7,7 +7,7 @@ import { countUp, prefersReducedMotion } from '#lib/motion.ts'
 /**
  * Le parcours d'une vérification, raconté au défilement.
  * À gauche (collant), une seule fiche d'article qui s'enrichit d'un calque par niveau : empreinte LEGI,
- * découpage, code, tests, épreuve, signature. Les calques pas encore atteints restent en « fantôme »
+ * découpage, code, tests, épreuve. Les calques pas encore atteints restent en « fantôme »
  * pointillé pour montrer ce qui manque. À droite, une étape par niveau, en une phrase, avec qui la fait
  * et combien d'articles y sont aujourd'hui (comptes réels).
  * La fiche est un exemple réel (article du corpus) ; la légende dit honnêtement où il en est vraiment.
@@ -24,7 +24,7 @@ export interface VoyageSpecimen {
 
 let { counts, specimen }: { counts: LevelCounts; specimen: VoyageSpecimen } = $props()
 
-type Who = 'machine' | 'vous' | 'tous' | 'juriste'
+type Who = 'machine' | 'vous' | 'tous'
 const STEPS: { level: Level; verb: string; line: string; who: Who[] }[] = [
   {
     level: 'N0',
@@ -56,19 +56,12 @@ const STEPS: { level: Level; verb: string; line: string; who: Who[] }[] = [
     line: '10 000 foyers fictifs comparés à un autre calculateur, puis 7 jours ouverts à qui veut trouver une faille.',
     who: ['machine', 'tous'],
   },
-  {
-    level: 'N5',
-    verb: 'Relire',
-    line: 'Un juriste identifié relit les choix d’interprétation et signe. Aucune IA ne valide son propre travail.',
-    who: ['juriste'],
-  },
 ]
 
 const WHO_LABEL: Record<Who, string> = {
   machine: 'Un programme',
   vous: 'Vous + votre IA',
   tous: 'Tout le monde',
-  juriste: 'Un juriste',
 }
 
 let active = $state(0)
@@ -217,19 +210,6 @@ function jump(i: number) {
           </div>
         </div>
 
-        <div class="layer layer-sign" data-on={active >= 5 ? 'true' : undefined}>
-          <span class="layer-ghost">Signature d’un juriste · étape N5</span>
-          <div class="layer-body sign-row">
-            <svg viewBox="0 0 180 40" class="sign-svg" aria-hidden="true">
-              <path
-                class="sign-path"
-                pathLength="1"
-                d="M6 28 C 18 6, 30 6, 30 22 S 44 36, 52 18 S 66 4, 72 24 S 88 34, 96 16 C 104 2, 112 30, 122 22 S 146 10, 172 18"
-              />
-            </svg>
-            <span class="sign-label"><UserRoundPen class="size-4" aria-hidden="true" /> Relu et signé</span>
-          </div>
-        </div>
       </div>
 
       <p class="voy-caption" aria-live="polite">
@@ -248,7 +228,7 @@ function jump(i: number) {
   </div>
 
   <!-- Étapes : une phrase, qui le fait, combien d'articles y sont -->
-  <ol class="voy-steps" bind:this={list} aria-label="Les six étapes d’un article">
+  <ol class="voy-steps" bind:this={list} aria-label="Les cinq étapes d’un article">
     {#each STEPS as s, i (s.level)}
       <li class="voy-step" bind:this={items[i]} data-active={i === active ? 'true' : undefined}>
         <p class="step-level">
@@ -264,10 +244,8 @@ function jump(i: number) {
                   <FileCheck2 class="size-3.5" aria-hidden="true" />
                 {:else if w === 'vous'}
                   <Bot class="size-3.5" aria-hidden="true" />
-                {:else if w === 'tous'}
-                  <Users class="size-3.5" aria-hidden="true" />
                 {:else}
-                  <UserRoundPen class="size-3.5" aria-hidden="true" />
+                  <Users class="size-3.5" aria-hidden="true" />
                 {/if}
                 {WHO_LABEL[w]}
               </span>
@@ -319,7 +297,7 @@ function jump(i: number) {
   .voy-ladder {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0.35rem;
   }
   .ladder-step {
@@ -354,9 +332,6 @@ function jump(i: number) {
   }
   .ladder-step:nth-child(5)[data-on='true'] .ladder-notch {
     background: var(--level-n4);
-  }
-  .ladder-step:nth-child(6)[data-on='true'] .ladder-notch {
-    background: var(--level-n5);
   }
   .ladder-step[aria-current='step'] {
     color: var(--ink);
@@ -549,8 +524,7 @@ function jump(i: number) {
   .layer-field[data-on='true'] {
     background: var(--surface);
   }
-  .field-row,
-  .sign-row {
+  .field-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -569,38 +543,11 @@ function jump(i: number) {
   .layer-field[data-on='true'] .field-dot {
     fill: var(--level-n3);
   }
-  .field-label,
-  .sign-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
+  .field-label {
     font-size: 0.875rem;
     font-weight: 700;
     color: var(--ink);
   }
-
-  .layer-sign[data-on='true'] {
-    background: var(--surface);
-  }
-  .sign-svg {
-    width: 10rem;
-    height: auto;
-    flex-shrink: 0;
-  }
-  .sign-path {
-    fill: none;
-    stroke: var(--level-n5);
-    stroke-width: 2.4;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-    transition: stroke-dashoffset 1100ms var(--ease-out) 200ms;
-  }
-  .layer-sign[data-on='true'] .sign-path {
-    stroke-dashoffset: 0;
-  }
-
   .voy-caption {
     display: flex;
     flex-wrap: wrap;
@@ -711,10 +658,6 @@ function jump(i: number) {
     background: var(--level-n4);
     color: var(--level-n4-ink);
   }
-  .step-badge[data-level='N5'] {
-    background: var(--level-n5);
-    color: var(--level-n5-ink);
-  }
   .step-verb {
     font-family: var(--font-display);
     font-size: var(--fs-display);
@@ -757,11 +700,6 @@ function jump(i: number) {
     background: var(--brand-soft);
     border-color: var(--brand-line);
     color: var(--brand-strong);
-  }
-  .who[data-who='juriste'] {
-    background: var(--gold-soft);
-    border-color: var(--gold-line);
-    color: var(--gold);
   }
   .who[data-who='tous'] {
     background: var(--sky-soft);
@@ -865,7 +803,6 @@ function jump(i: number) {
     .paper-mark,
     .paper-tags,
     .field-dot,
-    .sign-path,
     .voy-steps::after,
     .voy-step,
     .ladder-notch {

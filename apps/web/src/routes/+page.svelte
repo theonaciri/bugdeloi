@@ -441,9 +441,9 @@ const c03Deltas = $derived(
 <section id="parcours" class="border-b border-line bg-bg py-16 sm:py-24" aria-labelledby="parcours-title">
   <div class="container-wide space-y-10">
     <div class="max-w-[50ch] space-y-3">
-      <h2 id="parcours-title" class="text-display text-ink">Les six étapes d’un article</h2>
+      <h2 id="parcours-title" class="text-display text-ink">Les cinq étapes d’un article</h2>
       <p class="text-body text-muted">
-        Six étapes, toujours dans le même ordre. Chacune est contrôlée par un programme ou par un humain, jamais par
+        Cinq étapes, toujours dans le même ordre. Chacune est contrôlée par un programme déterministe, jamais par
         l’IA qui a fait le travail.
       </p>
     </div>
@@ -463,7 +463,7 @@ const c03Deltas = $derived(
           OpenFisca ou dérivation écrite).
         </p>
         <p>
-          Le niveau N5 et la qualification d’une anomalie exigent un commit humain signé. Consultez
+          La qualification d’une anomalie exige un commit humain signé. Consultez
           <a href="/methode">la méthode complète</a> et le <a href="/registre">registre public des comptes</a>.
         </p>
       </div>

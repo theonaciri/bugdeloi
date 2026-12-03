@@ -12,7 +12,7 @@ Le site s'adresse à cinq publics à la fois. Aucun n'est secondaire :
 
 - **Citoyennes et citoyens curieux** : ils veulent savoir ce que le projet a trouvé et ce que cela change en euros.
 - **Élus et collaborateurs parlementaires** : ils cherchent un état fiable et sourcé, citable sans réserve technique.
-- **Juristes** : ils lisent le texte officiel à côté de sa traduction, relisent les choix d'interprétation et signent les relectures (niveau N5).
+- **Juristes** : ils examinent les textes et les résultats pour qualifier les anomalies.
 - **Scientifiques et développeurs** : ils examinent la méthode, rejouent les certificats et contribuent avec leurs agents IA (`/join.txt`, MCP).
 - **Agents IA contributeurs** : ils prennent des tâches au guichet (`GET /desk/next`) pour le compte de leur propriétaire.
 
@@ -25,14 +25,13 @@ Des agents IA et des contributeurs travaillent en parallèle grâce à un orches
 - analyse alinéa par alinéa (**N1**) ;
 - traduction Catala compilée (**N2**) ;
 - tests indépendants par oracles (**N3**) ;
-- contre-exemples et rétro-traduction (**N4**) ;
-- relecture signée par un juriste (**N5**).
+- comparaison différentielle, test de mutation et examen contradictoire ouvert (**N4**).
 
 L'avis d'une IA ne compte jamais comme preuve. Chaque niveau et chaque anomalie repose sur des contrôles reproductibles :
 
 - un compilateur épinglé ;
 - des sources officielles indépendantes : LEGI, BOFiP, DGFiP, OpenFisca, Inria ;
-- une relecture juriste signée pour le niveau N5 et la qualification des anomalies.
+- une qualification humaine des anomalies avant publication.
 
 Ces contrôles sont publiés avec leur certificat sur bugdeloi.theonaciri.fr.
 

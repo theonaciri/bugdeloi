@@ -2,7 +2,7 @@
 import { LEVEL_INFO, type Level, levelName } from '#lib/levels.ts'
 
 /**
- * Glyphe signature BugDeLoi : jauge à 5 crans (N0 → N5) dans une rampe émeraude unique
+ * Glyphe signature BugDeLoi : jauge à 4 crans (N0 → N4) dans une rampe émeraude unique
  * (la forme seule porte le niveau, accessible nativement au daltonisme), entourée d'un anneau
  * or pour le marqueur externe ★ Référence (Inria / administration).
  */
@@ -26,8 +26,7 @@ const STEP_INDEX: Record<Level, number> = {
   N2: 2,
   N3: 3,
   N4: 4,
-  N5: 5,
-  REF: 5,
+  REF: 0,
 }
 
 const filled = $derived(STEP_INDEX[level] ?? 0)
@@ -41,17 +40,13 @@ const fillClass = $derived(
         ? 'gauge-n3'
         : level === 'N4'
           ? 'gauge-n4'
-          : level === 'N5'
-            ? 'gauge-n5'
-            : level === 'REF'
-              ? 'gauge-ref'
-              : 'gauge-n0',
+          : 'gauge-n0',
 )
 const shortText = $derived(level === 'REF' ? 'Réf.' : level)
 const ariaLabel = $derived(
   level === 'REF'
     ? 'Programme de référence (Inria ou administration), tests réussis'
-    : `${levelName(level)}, ${filled} étape${filled > 1 ? 's' : ''} sur 5`,
+    : `${levelName(level)}, ${filled} étape${filled > 1 ? 's' : ''} sur 4`,
 )
 </script>
 
@@ -64,8 +59,8 @@ const ariaLabel = $derived(
   aria-label={ariaLabel}
   title={`${levelName(level)} : ${LEVEL_INFO[level].meaning}`}
 >
-  <svg viewBox="0 0 68 20" class="gauge-svg" aria-hidden="true">
-    {#each [0, 1, 2, 3, 4] as idx (idx)}
+  <svg viewBox="0 0 54 20" class="gauge-svg" aria-hidden="true">
+    {#each [0, 1, 2, 3] as idx (idx)}
       <rect
         x={idx * 14 + 1}
         y="2"
@@ -150,17 +145,10 @@ const ariaLabel = $derived(
   .gauge-n4 {
     fill: var(--level-n4);
   }
-  .gauge-n5 {
-    fill: var(--level-n5);
-  }
-  .gauge-ref {
-    fill: var(--level-ref);
-  }
   .proof-gauge[data-inverted='true'] .gauge-n1,
   .proof-gauge[data-inverted='true'] .gauge-n2,
   .proof-gauge[data-inverted='true'] .gauge-n3,
-  .proof-gauge[data-inverted='true'] .gauge-n4,
-  .proof-gauge[data-inverted='true'] .gauge-n5 {
+  .proof-gauge[data-inverted='true'] .gauge-n4 {
     fill: #ffffff;
   }
 

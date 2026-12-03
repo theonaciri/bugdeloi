@@ -46,7 +46,7 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
 
   // Compteurs par niveau de preuve pour le code sélectionné (cache mémoire 60 s)
   const counts = await getLevelCounts(code !== 'all' ? CODES[code].id : undefined)
-  const formalisesTotal = counts.N5 + counts.N4 + counts.N3 + counts.N2 + counts.N1 + counts.REF
+  const formalisesTotal = counts.N4 + counts.N3 + counts.N2 + counts.N1 + counts.REF
   const allTotal = formalisesTotal + counts.N0
 
   // Analyses préparatoires (corpus/analyses/*.md) filtrées par code si sélectionné
@@ -90,7 +90,7 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
 
   const filterConditions = [...baseConditions]
   if (niveau === 'formalises') {
-    filterConditions.push(inArray(articleStatus.level, ['N5', 'N4', 'N3', 'N2', 'N1', 'REF']))
+    filterConditions.push(inArray(articleStatus.level, ['N4', 'N3', 'N2', 'N1', 'REF']))
   } else if (niveau === 'N0') {
     const n0Cond = or(isNull(articleStatus.level), eq(articleStatus.level, 'N0'))
     if (n0Cond) filterConditions.push(n0Cond)

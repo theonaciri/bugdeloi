@@ -71,13 +71,6 @@ export const INSTITUTIONAL_ACTORS = {
     tone: 'amber',
     initials: 'BM',
   },
-  juriste: {
-    id: 'juriste',
-    name: 'Juriste relecteur',
-    role: 'Revue signée N5',
-    tone: 'emerald',
-    initials: 'JR',
-  },
 } satisfies Record<string, InstitutionalActor>
 
 const AVATAR_TONES = ['emerald', 'sky', 'indigo', 'amber', 'coral', 'gold'] as const

@@ -113,10 +113,9 @@ const requestedTask = $derived.by(() => {
       <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${track}`}>
       {#if track === 'juriste'}
         <div class="max-w-[48rem] rounded-[var(--radius-lg)] border border-line bg-surface p-6 space-y-3">
-          <h2 class="text-title text-ink">Relire les choix d’interprétation (niveau N5) et qualifier les écarts</h2>
+          <h2 class="text-title text-ink">Qualifier les écarts reproduits</h2>
           <p class="text-body text-muted">
-            Aucun programme ni modèle de langage ne remplace l’œil d’un juriste. Vous pouvez relire un article déjà
-            compilé et testé (N4 → N5) ou qualifier un renvoi reproduit par un commit signé.
+            Aucun programme ni modèle de langage ne remplace l’œil d’un juriste. Vous pouvez qualifier un renvoi reproduit par un commit signé.
           </p>
           <div class="flex flex-wrap gap-3 pt-1">
             <a href="/anomalies" class="btn btn-primary text-small">
@@ -124,7 +123,7 @@ const requestedTask = $derived.by(() => {
               <ArrowRight class="size-4" aria-hidden="true" />
             </a>
             <a href="/methode" class="btn btn-secondary text-small">
-              <span>Lire le protocole N5</span>
+              <span>Lire le protocole de qualification</span>
             </a>
           </div>
         </div>
@@ -147,7 +146,7 @@ const requestedTask = $derived.by(() => {
       {:else}
         <p class="max-w-[54ch] text-body text-muted">
           Copiez la consigne ci-dessus et collez-la dans votre outil d’IA. Il réserve une tâche, travaille sur votre
-          machine avec votre abonnement, puis dépose sa proposition pour relecture humaine.
+          machine avec votre abonnement, puis dépose sa proposition pour revue et contrôles automatiques.
         </p>
       {/if}
       </div>

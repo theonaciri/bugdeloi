@@ -36,7 +36,7 @@ export function newDeskTaskFilter(role: 'analyst' | 'translate' | 'oracle') {
       sql`not exists (select 1 from ${deskTask}
         where ${deskTask.role} = 'translate' and ${deskTask.payload}->>'node' = ${legalArticle.id})`,
       sql`not exists (select 1 from ${articleStatus} where ${articleStatus.articleId} = ${legalArticle.id}
-        and ${articleStatus.level} in ('N2', 'N3', 'N4', 'N5'))`,
+        and ${articleStatus.level} in ('N2', 'N3', 'N4'))`,
     )
   }
   return and(

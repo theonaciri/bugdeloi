@@ -297,7 +297,7 @@ $effect(() => {
     </div>
 
     <div class="space-y-4 border-t border-line pt-6">
-      <p class="text-sm font-semibold text-ink">Niveaux de preuve N0–N5 et ★ (chaque couleur est doublée d’un motif SVG)</p>
+      <p class="text-sm font-semibold text-ink">Niveaux de preuve N0–N4 et ★ (chaque couleur est doublée d’un motif SVG)</p>
       <div class="flex flex-wrap items-center gap-2.5">
         {#each LEVELS as lvl (lvl)}
           <div class="inline-flex items-center gap-2 rounded-[var(--radius)] bg-surface-2 px-3 py-1.5">
@@ -311,7 +311,6 @@ $effect(() => {
         <LevelBadge level="N0" />
         <LevelBadge level="N2" />
         <LevelBadge level="N4" />
-        <LevelBadge level="N5" />
         <LevelBadge level="REF" />
         <LevelBadge level="N3" flags={['contested']} />
       </div>
@@ -492,7 +491,7 @@ $effect(() => {
     <div class="border-t border-line pt-10 space-y-4">
       <h3 class="text-xl">Échelle de preuve interactive</h3>
       <ProofScaleInteractive
-        counts={{ N0: 13840, N1: 0, N2: 0, N3: 0, N4: 0, N5: 0, REF: 110 }}
+        counts={{ N0: 13840, N1: 0, N2: 0, N3: 0, N4: 0, REF: 110 }}
       />
     </div>
   </section>

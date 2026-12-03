@@ -30,7 +30,7 @@ const endpoint = '/api/mcp'
 
 const instructions =
   'BugDeLoi documente la formalisation du droit français. N0 brut, N1 ancré, N2 compilé, N3 testé, ' +
-  'N4 éprouvé, N5 revue humaine signée. ★ indique une formalisation de référence externe de la version en vigueur ' +
+  'N4 éprouvé. ★ indique une formalisation de référence externe de la version en vigueur ' +
   'dont la suite de tests a réussi dans notre environnement. ' +
   FINDINGS_NOTE
 

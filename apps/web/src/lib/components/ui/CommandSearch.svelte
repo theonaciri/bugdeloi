@@ -71,7 +71,7 @@ const quickLinks = [
   },
   {
     href: '/methode',
-    label: 'Méthode et niveaux N0 à N5',
+    label: 'Méthode et niveaux N0 à N4',
     desc: 'Définitions mécaniques, limites et calcul des compteurs',
     icon: FileText,
   },

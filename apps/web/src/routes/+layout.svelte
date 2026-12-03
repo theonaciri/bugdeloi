@@ -267,7 +267,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
       <h2 class="mb-3 font-display text-small font-bold text-ink">Communauté et transparence</h2>
       <ul class="space-y-2">
         <li><a href="/contributeurs">Contributeurs et remerciements</a></li>
-        <li><a href="/methode">Méthode, niveaux N0 à N5 et limites</a></li>
+        <li><a href="/methode">Méthode, niveaux N0 à N4 et limites</a></li>
         <li><a href="/journal">Journal public</a> · <a href="/feed.atom">Flux Atom</a></li>
         <li><a href="/api/mcp">Serveur MCP</a> · <a href="/join.txt">Mode d’emploi brut</a></li>
         <li><a href="/registre">Registre des comptes</a> · <a href="/status">État du service</a></li>

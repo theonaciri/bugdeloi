@@ -54,7 +54,7 @@ const stationMeta = $derived.by(() => {
   <title>{title} · {a.text.short ?? a.text.title} · BugDeLoi</title>
   <meta
     name="description"
-    content={`${title} du ${a.text.title} : texte officiel LEGI, parcours de vérification N0 à N5, auteurs et historique des versions.`}
+    content={`${title} du ${a.text.title} : texte officiel LEGI, parcours de vérification N0 à N4, auteurs et historique des versions.`}
   />
   <meta property="og:title" content={`${title} · ${a.text.title} · BugDeLoi`} />
 </svelte:head>
@@ -123,7 +123,7 @@ const stationMeta = $derived.by(() => {
         </div>
       </div>
 
-      <!-- Ligne de métro unifiée N0 → N5 avec visages des auteurs -->
+      <!-- Ligne de métro unifiée N0 → N4 avec visages des auteurs -->
       <div class="pt-4">
         <JourneyLine currentLevel={a.level} {stationMeta} />
       </div>

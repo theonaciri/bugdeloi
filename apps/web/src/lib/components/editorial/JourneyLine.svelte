@@ -11,7 +11,7 @@ export interface JourneyStationMeta {
 }
 
 /**
- * Ligne de métro unifiée du parcours d'un article de loi (N0 → N5).
+ * Ligne de métro unifiée du parcours d'un article de loi (N0 → N4).
  * Horizontale sur desktop, rail vertical sur mobile. Les segments franchis sont pleins dans la
  * rampe émeraude ; la station courante porte l'anneau pulsé (seule boucle animée) et son état.
  */
@@ -46,13 +46,12 @@ const STATIONS: StationDef[] = [
   { level: 'N2', verb: 'Traduire', tagline: 'Programme qui compile', illustration: 'traduction' },
   { level: 'N3', verb: 'Tester', tagline: 'Exemples officiels verts', illustration: 'oracles' },
   { level: 'N4', verb: 'Éprouver', tagline: '10 000 foyers et red team', illustration: 'epreuve' },
-  { level: 'N5', verb: 'Relire', tagline: 'Revue signée par un juriste', illustration: 'relecture' },
 ]
 
-const ORDER: Level[] = ['N0', 'N1', 'N2', 'N3', 'N4', 'N5']
+const ORDER: Level[] = ['N0', 'N1', 'N2', 'N3', 'N4']
 /**
- * ★ Référence est un marqueur externe, hors de l'échelle cumulative : il n'établit ni N1-N4 ni la
- * relecture signée N5. On n'affiche donc que N0 (texte ingéré) comme acquis, avec une mention dédiée.
+ * ★ Référence est un marqueur externe. On affiche uniquement N0 (texte ingéré) comme acquis
+ * dans le parcours BugDeLoi, avec une mention dédiée pour le rejeu de référence.
  */
 const isRef = $derived(currentLevel === 'REF')
 const currentIdx = $derived(isRef ? 0 : Math.max(0, ORDER.indexOf(currentLevel)))
@@ -68,11 +67,11 @@ function stepStatus(idx: number): string {
 {#if journeyMode && isRef}
   <p class="j-ref-note">
     ★ Référence : cet article est formalisé hors de BugDeLoi (Inria, DGFiP ou CNAF). Ce marqueur externe ne
-    vaut pas les étapes N1 à N5 du parcours ci-dessous.
+    vaut pas les étapes N1 à N4 du parcours ci-dessous.
   </p>
 {/if}
 
-<ol class="journey-line" aria-label="Parcours de vérification en 6 étapes">
+<ol class="journey-line" aria-label="Parcours de vérification en 5 étapes">
   {#each STATIONS as st, idx (st.level)}
     {@const done = counts ? false : idx < currentIdx}
     {@const active = counts ? selected === st.level : idx === currentIdx}
@@ -161,7 +160,7 @@ function stepStatus(idx: number): string {
   }
   .journey-line {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
     list-style: none;
     margin: 0;
@@ -235,11 +234,6 @@ function stepStatus(idx: number): string {
   .j-station[data-level='n4'] .j-node[data-done='true'] {
     background: var(--level-n4);
     border-color: var(--level-n4);
-    color: #ffffff;
-  }
-  .j-station[data-level='n5'] .j-node[data-done='true'] {
-    background: var(--level-n5);
-    border-color: var(--level-n5);
     color: #ffffff;
   }
 

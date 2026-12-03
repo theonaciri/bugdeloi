@@ -171,9 +171,8 @@ try {
     process.exit(0)
   }
 
-  const HIGHER_THAN_N2 = new Set(['N3', 'N4', 'N5', 'REF'])
-  const HIGHER_THAN_N3 = new Set(['N4', 'N5', 'REF'])
-  const HIGHER_THAN_N4 = new Set(['N5', 'REF'])
+  const HIGHER_THAN_N2 = new Set(['N3', 'N4', 'REF'])
+  const HIGHER_THAN_N3 = new Set(['N4', 'REF'])
   const existingN2Rows = await db
     .select({
       articleId: articleStatus.articleId,
@@ -205,7 +204,7 @@ try {
       const n4Info = n4ById.get(art.id)
       const nextLevel =
         n3Info && n4Info?.eligible
-          ? current && HIGHER_THAN_N4.has(current.level)
+          ? current && current.level === 'REF'
             ? current.level
             : 'N4'
           : n3Info
@@ -324,7 +323,7 @@ try {
     }
   })
 
-  // Promotion N1 Analysé depuis corpus/analyses/LEGIARTI*.md (sans jamais rétrograder N2..N5 / REF)
+  // Promotion N1 Analysé depuis corpus/analyses/LEGIARTI*.md (sans jamais rétrograder N2..N4 / REF)
   const analysisFiles = Array.from(new Bun.Glob('analyses/LEGIARTI*.md').scanSync({ cwd: workdir })).sort()
   const analysisIds = analysisFiles
     .map((f) => /^analyses\/(LEGIARTI\d{12})\.md$/.exec(f)?.[1])

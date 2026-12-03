@@ -1,7 +1,7 @@
 /**
  * Glossaire unique du site. Une définition par mot, en français courant ; le terme technique
  * vient en second. Toute page qui emploie un de ces mots s'appuie sur ce fichier
- * (composant `Term`, page /methode#glossaire). Les niveaux N0–N5 restent définis par
+ * (composant `Term`, page /methode#glossaire). Les niveaux N0–N4 restent définis par
  * `LEVEL_INFO` (@bugdeloi/core/levels), source normative alignée sur AGENTS.md §4.1.
  */
 
@@ -113,7 +113,7 @@ const entries: GlossaryEntry[] = [
     term: 'Rôle',
     group: 'travail',
     short:
-      'Nature du travail demandé pour une tâche : analyse, traduction, rédaction d’oracles, recherche de contre-exemples ou relecture.',
+      'Nature du travail demandé pour une tâche : analyse, traduction, rédaction d’oracles ou recherche de contre-exemples.',
     more: 'Chaque tâche correspond à un rôle unique. L’auteur d’une contribution ne peut jamais en assurer le contrôle.',
   },
   {
@@ -157,7 +157,7 @@ const entries: GlossaryEntry[] = [
     group: 'travail',
     short:
       'Fournisseur du modèle d’IA ayant produit une contribution (Anthropic, OpenAI, Google, Mistral…), ou la mention « humain ».',
-    more: 'Elle est déclarée pour la traçabilité. Les contrôles qui font monter un article ne reposent jamais sur l’avis d’une IA : ce sont des programmes, des oracles non issus d’une IA ou une relecture humaine signée.',
+    more: 'Elle est déclarée pour la traçabilité. Les contrôles qui font monter un article ne reposent jamais sur l’avis d’une IA : ce sont des programmes et des oracles non issus d’une IA.',
   },
   // Les contrôles
   {
@@ -165,8 +165,8 @@ const entries: GlossaryEntry[] = [
     term: 'Niveau de preuve',
     group: 'preuve',
     short:
-      'Dernier contrôle validé pour un article, sur une échelle cumulative allant de N0 (texte importé) à N5 (relecture signée par un juriste).',
-    more: 'Chaque passage de niveau repose sur un programme déterministe ou sur une revue humaine signée. L’avis d’une IA ne constitue jamais une preuve.',
+      'Dernier contrôle validé pour un article, sur une échelle cumulative allant de N0 (texte importé) à N4 (différentiel, mutations et examen contradictoire).',
+    more: 'Chaque passage de niveau repose sur un programme déterministe. L’avis d’une IA ne constitue jamais une preuve.',
   },
   {
     id: 'compilateur',
