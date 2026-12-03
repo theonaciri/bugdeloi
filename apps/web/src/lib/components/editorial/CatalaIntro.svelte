@@ -3,14 +3,16 @@ import { Braces, ExternalLink } from '@lucide/svelte'
 
 /**
  * Présentation de Catala, placée sur l'accueil juste avant sa première mention (le fil de la loi).
- * Faits tirés du dépôt officiel CatalaLang/catala (publiccode.yml : développé à Inria, utilisé par la
- * DGFiP et la CNAF ; README : conçu avec des professionnels du droit). Aucun logo d'administration :
- * le site ne doit rien imiter d'un site de l'État (AGENTS.md §9.5).
+ * Faits tirés du site officiel catala-lang.org (2026) : conçu par des chercheuses et chercheurs en
+ * informatique et en droit autour d'Inria ; choisi en 2026 par la CNAF pour toutes les prestations
+ * sociales ; démonstrateurs pour la DGFiP (impôt sur le revenu) et l'ASP (subventions de la PAC).
+ * Aucun logo d'administration : le site ne doit rien imiter d'un site de l'État (AGENTS.md §9.5).
  */
 const PARTNERS = [
   { name: 'Inria', role: 'invente le langage' },
-  { name: 'DGFiP', role: 'impôts' },
-  { name: 'CNAF', role: 'allocations familiales' },
+  { name: 'CNAF', role: 'l’a choisi pour toutes les prestations sociales (2026)' },
+  { name: 'DGFiP', role: 'l’a expérimenté pour l’impôt sur le revenu' },
+  { name: 'ASP', role: 'l’a expérimenté pour les aides de la PAC' },
 ] as const
 </script>
 
@@ -19,11 +21,11 @@ const PARTNERS = [
   <div class="catala-body">
     <p id="catala-title" class="catala-title">Catala, la loi écrite en code</p>
     <p class="catala-text">
-      Un langage de programmation inventé par des chercheurs d’<strong>Inria</strong> et utilisé par la
-      <strong>DGFiP</strong> et la <strong>CNAF</strong>. Il est spécialement conçu pour traduire fidèlement les
-      textes de loi : chaque règle s’écrit sous l’alinéa qui la fixe.
+      Un langage de programmation inventé par des chercheuses et chercheurs d’<strong>Inria</strong>, avec des
+      juristes, spécialement conçu pour traduire fidèlement les textes de loi : chaque règle s’écrit sous
+      l’alinéa qui la fixe.
     </p>
-    <ul class="catala-partners" aria-label="Qui fait Catala">
+    <ul class="catala-partners" aria-label="Qui conçoit et utilise Catala">
       {#each PARTNERS as p (p.name)}
         <li><strong>{p.name}</strong> · {p.role}</li>
       {/each}
