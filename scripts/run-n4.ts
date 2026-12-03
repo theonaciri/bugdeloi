@@ -319,10 +319,12 @@ print(json.dumps({"diff": diff_report, "mut": mut_report}, indent=2, ensure_asci
       .join(' | ')
       .replace(/(?<=\d)[ \u00A0\u202F]+(?=\d)/g, '')
       .replace(/\s+/g, ' ')
-    const hasToken = (n: number) => new RegExp(`(?<![\\d\\-−])${n}(?!\\d)`).test(joined)
+    const hasToken = (n: number) => new RegExp(`(?<![\\d,.\\-−])${n}(?![\\d,.])`).test(joined)
     for (const threshold of euroThresholds) {
       const hasExact = hasToken(threshold)
-      const hasPm = new RegExp(`(?<!\\d)${threshold}(?!\\d)[^|]{0,20}(?:±|\\+/-)\\s*1\\b`).test(joined)
+      const hasPm = new RegExp(
+        `(?<![\\d,.\\-−])${threshold}(?![\\d,.])[^|]{0,20}(?:±|\\+/-)\\s*1(?![\\d,.])`,
+      ).test(joined)
       const hasMinus1 = hasToken(threshold - 1) || hasPm
       const hasPlus1 = hasToken(threshold + 1) || hasPm
       if (!hasExact || !hasMinus1 || !hasPlus1) {
