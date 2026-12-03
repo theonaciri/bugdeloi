@@ -43,6 +43,9 @@
   Cloudflare Web Analytics autorisé (§9.4) et `@ui-sdk` passé aux feuilles construites via
   `<meta property="csp-nonce">` (les `<style>` en ligne étaient bloqués en production). Requêtes
   facultatives de l'accueil et des fiches bornées à 1,5 s (`optional()`).
+  Instantané de l'accueil mis en commun (`cachedSnapshot()`, 5 s, calcul partagé) : sous 24 visites
+  simultanées, l'origine répondait en 16,8 s en moyenne, et en 0,25 s désormais. Pool web sans
+  pipelining, `statement_timeout` 10 s, `query_timeout` 30 s ; pool du guichet séparé (`deskDb`).
 - 2026-12-03 — **Accueil animé et interactif (branche `feat/redesign-grand-public`).** Quatre moments,
   tous pilotés par des données réelles ou annoncés comme illustration : en-tête « le fil de la loi »
   (lecture automatique Texte → Code → Test avec pause, arrêt hors écran), mur de 13 946 cases en

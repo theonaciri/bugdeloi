@@ -11,12 +11,15 @@ function connect() {
     max: 8,
     idle_timeout: 30,
     connect_timeout: 5,
-    // Bornes côté client, en secondes. queue_timeout : attente d'une connexion libre. query_timeout :
-    // attente + exécution ; une requête sans réponse (connexion devenue muette) est annulée puis sa
-    // connexion fermée. 16 = 5 s d'attente + 10 s de statement_timeout serveur + 1 s de marge : une
-    // requête que Postgres peut encore terminer n'est jamais coupée par le client.
-    queue_timeout: 5,
-    query_timeout: 16,
+    // Bornes côté client, en secondes. max_pipeline 1 : une requête n'attend jamais derrière une autre
+    // sur la même connexion (meilleure latence moyenne mesurée sous rafale). Pas de queue_timeout : une
+    // rafale ne doit jamais faire échouer une requête indispensable (instantané, article), elle attend.
+    // query_timeout 30 (attente + exécution) borne seulement le pire cas : une connexion devenue muette
+    // est annulée, puis fermée après cancel_timeout. Il reste au-dessus du statement_timeout serveur
+    // de 10 s, qui borne déjà les requêtes abandonnées par optional().
+    max_pipeline: 1,
+    query_timeout: 30,
+    cancel_timeout: 2,
     connection: {
       application_name: 'bugdeloi-web',
       default_transaction_read_only: true,

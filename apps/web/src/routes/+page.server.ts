@@ -13,10 +13,10 @@ import {
   articleContributors,
   type ContributorSummary,
   type ContributorTotals,
+  cachedSnapshot,
   contributorsSummary,
   contributorTotals,
   primaryTranslator,
-  snapshot,
 } from '#lib/server/queries.ts'
 import summary from '../../../../replications/c0.3/summary.json'
 import c06Summary from '../../../../replications/c0.6/summary.json'
@@ -164,7 +164,7 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
     // L'instantané est indispensable ; l'attribution ne l'est pas : son échec ou sa lenteur vide
     // seulement sa partie (null = indisponible, distinct d'une liste vide mesurée).
     const [snap, level, contributors, totals, specimenAuthors] = await Promise.all([
-      snapshot(),
+      cachedSnapshot(),
       specimen
         ? optional(specimenLevel(specimen.legiarti), null, 'niveau du spécimen')
         : Promise.resolve(null),
