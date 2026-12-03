@@ -2,7 +2,7 @@
 import { ArrowRight, Bot, Check, FileCheck2, Fingerprint, Scale, UserRoundPen, Users } from '@lucide/svelte'
 import { formatInt } from '#lib/format.ts'
 import { LEVEL_RANK, type Level, type LevelCounts } from '#lib/levels.ts'
-import { countUp } from '#lib/motion.ts'
+import { countUp, prefersReducedMotion } from '#lib/motion.ts'
 
 /**
  * Le parcours d'une vérification, raconté au défilement.
@@ -139,7 +139,11 @@ function jump(i: number) {
   const el = items[i]
   if (!el) return
   active = i
-  el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' })
+  el.scrollIntoView({
+    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    block: 'center',
+    inline: 'center',
+  })
 }
 </script>
 
@@ -647,8 +651,6 @@ function jump(i: number) {
     gap: 0.75rem;
     min-height: 58vh;
     padding-block: 2rem;
-    opacity: 0.42;
-    transition: opacity 320ms ease;
   }
   .voy-step::before {
     content: '';
@@ -665,9 +667,6 @@ function jump(i: number) {
     transition:
       border-color 300ms ease,
       background-color 300ms ease;
-  }
-  .voy-step[data-active='true'] {
-    opacity: 1;
   }
   .voy-step[data-active='true']::before {
     border-color: var(--brand-vivid);
@@ -843,7 +842,6 @@ function jump(i: number) {
       background: var(--surface);
       border: 1px solid var(--line);
       scroll-snap-align: center;
-      opacity: 0.6;
     }
     .voy-step[data-active='true'] {
       border-color: var(--brand);

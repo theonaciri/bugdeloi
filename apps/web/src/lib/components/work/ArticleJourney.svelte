@@ -51,7 +51,7 @@ const PLAIN_SUMMARY: Record<Stage | 'texte', string> = {
   analyse: 'On trie ce qui est calculable et on fixe les entrées.',
   traduction: 'La règle devient un programme Catala exécutable.',
   oracles: 'Testé à l’aveugle contre des sources officielles.',
-  epreuve: '10 000 foyers simulés et chasse aux contre-exemples.',
+  epreuve: 'Comparaison massive à un autre calculateur et chasse aux contre-exemples.',
   relecture: 'Un juriste identifié relit et signe l’interprétation.',
 }
 

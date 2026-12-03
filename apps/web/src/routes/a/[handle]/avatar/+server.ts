@@ -40,12 +40,12 @@ function fallbackSvg(handle: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="${initials}"><rect width="96" height="96" rx="48" fill="${bg}"/><text x="48" y="56" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,sans-serif" font-size="34" font-weight="800">${initials}</text></svg>`
 }
 
-function svgResponse(handle: string) {
+function svgResponse(handle: string, cache = 'public, max-age=86400') {
   return new Response(fallbackSvg(handle), {
     status: 200,
     headers: {
       'content-type': 'image/svg+xml; charset=utf-8',
-      'cache-control': 'public, max-age=86400',
+      'cache-control': cache,
       'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
       'x-content-type-options': 'nosniff',
     },
@@ -118,6 +118,8 @@ async function download(handle: string, cachePath: string) {
   } catch {
     return null
   } finally {
+    // Ferme le transfert distant s'il est encore ouvert (rejet avant lecture du corps), puis le délai.
+    controller.abort()
     clearTimeout(timer)
   }
 }
@@ -140,7 +142,8 @@ export const GET: RequestHandler = async ({ params }) => {
 
   let pending = inflight.get(key)
   if (!pending) {
-    if (inflight.size >= MAX_INFLIGHT) return svgResponse(handle)
+    // Saturation passagère : monogramme non mis en cache, l'avatar réel sera servi à la prochaine visite.
+    if (inflight.size >= MAX_INFLIGHT) return svgResponse(handle, 'no-store')
     pending = (async () => {
       const known = await isKnownContributor(handle).catch(() => false)
       return known ? download(handle, cachePath) : null

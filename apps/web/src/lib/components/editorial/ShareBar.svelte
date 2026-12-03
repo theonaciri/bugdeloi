@@ -20,6 +20,7 @@ let {
 
 let copied = $state(false)
 let copyFailed = $state(false)
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
 const shareUrl = $derived(path ? `${page.url.origin}${path}` : page.url.href)
 const blueskyHref = $derived(
@@ -29,13 +30,19 @@ const linkedinHref = $derived(
   `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`,
 )
 
+/** Vrai si l'utilisateur a lui-même fermé la feuille de partage native. */
+function isAbort(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'AbortError'
+}
+
 async function shareOrCopy() {
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
       await navigator.share({ title, text, url: shareUrl })
       return
-    } catch {
-      // L'utilisateur a annulé ou le navigateur bloque : on copie le lien.
+    } catch (err) {
+      // Annulation volontaire : on ne copie rien. Autre échec du partage natif : on copie le lien.
+      if (isAbort(err)) return
     }
   }
   await copyLink()
@@ -46,7 +53,8 @@ async function copyLink() {
     await navigator.clipboard.writeText(`${text}\n${shareUrl}`)
     copied = true
     copyFailed = false
-    setTimeout(() => {
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => {
       copied = false
     }, 2200)
   } catch {

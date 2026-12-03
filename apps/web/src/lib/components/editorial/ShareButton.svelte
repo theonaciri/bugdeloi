@@ -23,6 +23,8 @@ let {
 let open = $state(false)
 let copied = $state(false)
 let copyFailed = $state(false)
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
+let wrapEl = $state<HTMLDivElement>()
 
 const url = $derived(path ? `${page.url.origin}${path}` : page.url.href)
 const blueskyHref = $derived(`https://bsky.app/intent/compose?text=${encodeURIComponent(`${text}\n${url}`)}`)
@@ -33,24 +35,50 @@ const mastodonHref = $derived(
   `https://mastodonshare.com/?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
 )
 
+/** Vrai si l'utilisateur a lui-même fermé la feuille de partage native. */
+function isAbort(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'AbortError'
+}
+
 async function triggerShare() {
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
       await navigator.share({ title, text, url })
       return
-    } catch {
-      // L'utilisateur a annulé ou le partage natif n'a pas abouti : ouvrir le menu.
+    } catch (err) {
+      // Annulation volontaire : on ne fait rien. Autre échec : on ouvre le menu de secours.
+      if (isAbort(err)) return
     }
   }
   open = !open
 }
+
+/** Fermeture du menu : Échap (focus rendu au bouton) ou clic en dehors. */
+$effect(() => {
+  if (!open) return
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return
+    open = false
+    wrapEl?.querySelector<HTMLButtonElement>('.share-trigger')?.focus()
+  }
+  const onPointer = (e: PointerEvent) => {
+    if (wrapEl && !wrapEl.contains(e.target as Node)) open = false
+  }
+  document.addEventListener('keydown', onKey)
+  document.addEventListener('pointerdown', onPointer)
+  return () => {
+    document.removeEventListener('keydown', onKey)
+    document.removeEventListener('pointerdown', onPointer)
+  }
+})
 
 async function copyLink() {
   try {
     await navigator.clipboard.writeText(url)
     copied = true
     copyFailed = false
-    setTimeout(() => {
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => {
       copied = false
     }, 2200)
   } catch {
@@ -61,7 +89,7 @@ async function copyLink() {
 }
 </script>
 
-<div class="share-wrap" data-inverted={inverted ? 'true' : undefined}>
+<div class="share-wrap" bind:this={wrapEl} data-inverted={inverted ? 'true' : undefined}>
   <button
     type="button"
     class="share-trigger"

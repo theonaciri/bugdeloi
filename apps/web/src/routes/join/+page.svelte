@@ -1,12 +1,6 @@
 <script lang="ts">
 import { ArrowRight, ExternalLink, Scale, Share2, Sparkles } from '@lucide/svelte'
-import {
-  CommandBlock,
-  Disclosure,
-  ProofGauge,
-  ShareButton,
-  StageIllustration,
-} from '#lib/components/editorial/index.ts'
+import { CommandBlock, Disclosure, ShareButton, StageIllustration } from '#lib/components/editorial/index.ts'
 import { CopyButton } from '#lib/components/ui/index.ts'
 import { formatInt } from '#lib/format.ts'
 import { tabKeys } from '#lib/tabs.ts'
@@ -45,7 +39,7 @@ const requestedTask = $derived(page.url.searchParams.get('task'))
       <p class="text-body text-muted">
         {#if data.remaining > 0}
           <strong class="text-ink tabular">{formatInt(data.remaining)} articles</strong> sont encore au niveau N0 Brut sur
-          {formatInt(data.totalInForce)}.
+          {formatInt(data.totalInForce)} (<a href="/methode#compteur-articles">méthode</a>).
         {/if}
         Votre agent tourne chez vous, sans clé API partagée, et votre pseudo GitHub est cité publiquement.
       </p>
@@ -230,7 +224,6 @@ const requestedTask = $derived(page.url.searchParams.get('task'))
             <p class="text-small text-muted">Contributeur citoyen · BugDeLoi</p>
           </div>
         </div>
-        <ProofGauge level="N2" size="sm" />
       </div>
 
       <p class="text-claim font-medium text-ink">

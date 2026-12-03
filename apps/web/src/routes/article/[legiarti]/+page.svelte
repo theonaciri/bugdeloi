@@ -35,7 +35,9 @@ const ROLE_TO_LEVEL: Record<string, Level> = {
 
 const stationMeta = $derived.by(() => {
   const out: Partial<Record<Level, JourneyStationMeta>> = {}
+  // Un niveau n'est attribué qu'à une tâche déposée : un bail en cours ne prend jamais sa place.
   for (const c of data.contributors) {
+    if (!c.completed) continue
     const lvl = ROLE_TO_LEVEL[c.role]
     if (lvl && !out[lvl]) {
       out[lvl] = {
@@ -336,6 +338,9 @@ const stationMeta = $derived.by(() => {
                 <span class="font-bold text-ink">{c.source}</span>
                 <span class="mono block wrap-anywhere text-muted">{c.file}{c.line ? `:${c.line}` : ''}</span>
                 {#if c.heading}<span class="mt-0.5 block text-muted">{c.heading}</span>{/if}
+                {#if c.legiarti !== a.id}
+                  <span class="mt-0.5 block font-semibold text-amber">Cite la version {c.legiarti}</span>
+                {/if}
               </li>
             {/each}
           </ul>

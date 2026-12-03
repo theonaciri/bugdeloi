@@ -17,7 +17,9 @@ let { data }: PageProps = $props()
   <meta property="og:title" content="Merci aux contributeurs de BugDeLoi" />
   <meta
     property="og:description"
-    content={`${formatInt(data.totalContributors)} contributeurs ont déjà déposé ${formatInt(data.totalSubmitted)} tâches pour clarifier la loi française.`}
+    content={data.available
+      ? `${formatInt(data.totalContributors)} contributeurs ont déjà déposé ${formatInt(data.totalSubmitted)} tâches pour clarifier la loi française.`
+      : 'Les citoyennes et citoyens qui clarifient la loi française sur BugDeLoi.'}
   />
 </svelte:head>
 

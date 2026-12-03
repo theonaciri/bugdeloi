@@ -37,7 +37,7 @@ let {
 let selectedAgent = $state('claude')
 const uid = $props.id()
 const radioName = `agent-${uid}`
-let copyStatus = $state<'idle' | 'copied' | 'fallback'>('idle')
+let copyStatus = $state<'idle' | 'copied' | 'fallback' | 'manual'>('idle')
 let preEl = $state<HTMLPreElement>()
 
 const agent = $derived(AGENTS.find((a) => a.id === selectedAgent) ?? AGENTS[0])
@@ -55,19 +55,32 @@ function selectCommandText() {
   selection.addRange(range)
 }
 
+let statusTimer: ReturnType<typeof setTimeout> | undefined
+
 async function copy() {
+  clearTimeout(statusTimer)
+  let clipboardOk = false
   try {
-    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
-      throw new Error('clipboard unavailable')
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(command)
+      clipboardOk = true
     }
-    await navigator.clipboard.writeText(command)
-    copyStatus = 'copied'
-    setTimeout(() => {
-      if (copyStatus === 'copied') copyStatus = 'idle'
-    }, 2600)
   } catch {
+    // Accès au presse-papiers refusé : repli ci-dessous.
+  }
+  if (clipboardOk) {
+    copyStatus = 'copied'
+    statusTimer = setTimeout(() => {
+      copyStatus = 'idle'
+    }, 2600)
+    return
+  }
+  // Repli : sélection du texte pour une copie manuelle. Une erreur ici n'est pas un refus du presse-papiers.
+  try {
     selectCommandText()
     copyStatus = 'fallback'
+  } catch {
+    copyStatus = 'manual'
   }
 }
 </script>
@@ -108,6 +121,8 @@ async function copy() {
       Consigne copiée dans le presse-papiers. {agent?.hint}
     {:else if copyStatus === 'fallback'}
       Accès au presse-papiers refusé : la consigne est sélectionnée ci-dessus, copiez-la avec Ctrl+C ou Cmd+C.
+    {:else if copyStatus === 'manual'}
+      Copie automatique impossible : sélectionnez la consigne ci-dessus, puis copiez-la avec Ctrl+C ou Cmd+C.
     {:else if showAgents}
       {agent?.hint} Aucune clé API ne quitte votre machine.
     {:else}

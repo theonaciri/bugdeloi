@@ -74,6 +74,8 @@ const codeParts = $derived.by(() => {
 })
 
 const playing = $derived(auto && !userPaused && visible)
+/** « réussi » seulement si un niveau lu en base établit des tests verts (N2 ou au-delà, hors ★). */
+const testPassed = $derived(level !== null && level !== 'REF' && level !== 'N0' && level !== 'N1')
 
 $effect(() => {
   reduced = prefersReducedMotion()
@@ -175,7 +177,8 @@ function togglePlay() {
     {/if}
   </div>
 
-  <p class="tri-hint" aria-live="polite">
+  <!-- Annonce seulement quand le visiteur change d'étape lui-même, jamais pendant la lecture automatique. -->
+  <p class="tri-hint" aria-live={playing ? 'off' : 'polite'}>
     <strong>{STEPS[step]?.hint}</strong>
     {#if step === 0}
       · l’article {articleNum} du CGI, cité mot pour mot.
@@ -244,10 +247,12 @@ function togglePlay() {
       {#if testAssertion}
         <div class="tri-test-line">
           <pre><code>{testAssertion}</code></pre>
+          {#if testPassed}
           <span class="tri-stamp">
             <CheckCircle2 class="size-4" aria-hidden="true" />
             <span>réussi</span>
           </span>
+          {/if}
         </div>
       {:else}
         <p class="text-small text-muted">Compilation et suite d’oracles exécutées dans la chaîne épinglée.</p>

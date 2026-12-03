@@ -186,38 +186,39 @@ const c03Deltas = $derived(
     </div>
 
     <div class="space-y-10">
-      {#if feedFilter === 'all' || feedFilter === 'impots'}
+      {#if c06.cliff && (feedFilter === 'all' || feedFilter === 'impots')}
+        {@const cliff = c06.cliff}
         {#snippet cliffSummary()}
           <p>
             Le barème d’impôt sur le revenu est continu, mais l’article 1657 1 bis du CGI prévoit un seuil de mise en
             recouvrement : en dessous, l’impôt n’est pas recouvré ; au-delà, il est dû en totalité. Pour ce foyer, le
-            balayage mesure {formatInt(c06.cliff.impotAvantEuros)} € d’impôt à {formatInt(c06.cliff.revenuAvantEuros)} €
-            de revenu, puis {formatInt(c06.cliff.impotApresEuros)} € à {formatInt(c06.cliff.revenuApresEuros)} €.
+            balayage mesure {formatInt(cliff.impotAvantEuros)} € d’impôt à {formatInt(cliff.revenuAvantEuros)} €
+            de revenu, puis {formatInt(cliff.impotApresEuros)} € à {formatInt(cliff.revenuApresEuros)} €.
           </p>
         {/snippet}
 
         {#snippet cliffEvidence()}
           <div class="space-y-4">
-            <svg viewBox="0 0 560 140" class="w-full rounded-[var(--radius)] border border-line bg-surface p-2" role="img" aria-label={`Courbe de l’impôt : 0 € à ${formatInt(c06.cliff.revenuAvantEuros)} €, puis saut brutal à ${formatInt(c06.cliff.impotApresEuros)} € dès ${formatInt(c06.cliff.revenuApresEuros)} €`}>
+            <svg viewBox="0 0 560 140" class="w-full rounded-[var(--radius)] border border-line bg-surface p-2" role="img" aria-label={`Courbe de l’impôt : 0 € à ${formatInt(cliff.revenuAvantEuros)} €, puis saut brutal à ${formatInt(cliff.impotApresEuros)} € dès ${formatInt(cliff.revenuApresEuros)} €`}>
               <line x1="48" y1="112" x2="520" y2="112" stroke="var(--line-strong)" stroke-width="1.5" />
               <line x1="48" y1="22" x2="48" y2="112" stroke="var(--line-strong)" stroke-width="1.5" />
               <path d="M56 108 H274 V42 L512 24" fill="none" stroke="var(--amber-vivid)" stroke-width="3.5" stroke-linejoin="round" />
               <circle cx="274" cy="108" r="5" fill="var(--brand)" />
               <circle cx="274" cy="42" r="5.5" fill="var(--coral)" />
-              <text x="150" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="var(--brand-strong)">{formatInt(c06.cliff.revenuAvantEuros)} € → {formatInt(c06.cliff.impotAvantEuros)} €</text>
-              <text x="392" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="var(--coral)">{formatInt(c06.cliff.revenuApresEuros)} € → +{formatInt(c06.cliff.impotApresEuros)} € d’impôt</text>
+              <text x="150" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="var(--brand-strong)">{formatInt(cliff.revenuAvantEuros)} € → {formatInt(cliff.impotAvantEuros)} €</text>
+              <text x="392" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="var(--coral)">{formatInt(cliff.revenuApresEuros)} € → +{formatInt(cliff.impotApresEuros)} € d’impôt</text>
             </svg>
             <dl class="grid gap-3 rounded-[var(--radius)] bg-surface p-4 text-small sm:grid-cols-3 border border-line">
               <div>
                 <dt class="text-subtle">Avant (+0 €)</dt>
                 <dd class="mt-1 font-display text-title font-extrabold text-ink tabular">
-                  {formatInt(c06.cliff.revenuAvantEuros)} € → {formatInt(c06.cliff.impotAvantEuros)} €
+                  {formatInt(cliff.revenuAvantEuros)} € → {formatInt(cliff.impotAvantEuros)} €
                 </dd>
               </div>
               <div>
                 <dt class="text-subtle">Après (+1 €)</dt>
                 <dd class="mt-1 font-display text-title font-extrabold text-amber tabular">
-                  {formatInt(c06.cliff.revenuApresEuros)} € → {formatInt(c06.cliff.impotApresEuros)} €
+                  {formatInt(cliff.revenuApresEuros)} € → {formatInt(cliff.impotApresEuros)} €
                 </dd>
               </div>
               <div>
@@ -245,14 +246,14 @@ const c03Deltas = $derived(
         <FactCard
           id="fil-falaise"
           railLabel={`C0.6 · ${c06.millesime}`}
-          claim={`+${c06.stepEuros} € de revenu, +${formatInt(c06.cliff.impotApresEuros)} € d’impôt : pour un foyer ${c06.sampleHousehold.toLowerCase()}, passer de ${formatInt(c06.cliff.revenuAvantEuros)} € à ${formatInt(c06.cliff.revenuApresEuros)} € réduit le revenu disponible de ${formatInt(c06.cliff.perteRevenuDisponibleEuros)} €.`}
+          claim={`+${c06.stepEuros} € de revenu, +${formatInt(cliff.impotApresEuros)} € d’impôt : pour un foyer ${c06.sampleHousehold.toLowerCase()}, passer de ${formatInt(cliff.revenuAvantEuros)} € à ${formatInt(cliff.revenuApresEuros)} € réduit le revenu disponible de ${formatInt(cliff.perteRevenuDisponibleEuros)} €.`}
           code="CGI"
           codeLabel="Impôt sur le revenu · CGI"
           verdict="Effet de seuil · candidat"
           verdictTone="watch"
           authorInstitution="openfisca"
-          shareTitle={`BugDeLoi · +${c06.stepEuros} € de revenu, +${formatInt(c06.cliff.impotApresEuros)} € d’impôt (candidat C0.6)`}
-          shareText={`Sur le barème ${c06.millesime} (CGI art. 1657 1 bis), +1 € de revenu imposable déclenche +${c06.cliff.impotApresEuros} € d’impôt d’un coup. Effet de seuil candidat reproduit sur BugDeLoi.`}
+          shareTitle={`BugDeLoi · +${c06.stepEuros} € de revenu, +${formatInt(cliff.impotApresEuros)} € d’impôt (candidat C0.6)`}
+          shareText={`Sur le barème ${c06.millesime} (CGI art. 1657 1 bis), +1 € de revenu imposable déclenche +${cliff.impotApresEuros} € d’impôt d’un coup. Effet de seuil candidat reproduit sur BugDeLoi.`}
           sharePath="/experiences/ir"
           contextLinks={[
             { label: 'Simulateur impôt sur le revenu 2026', href: '/experiences/ir', meta: `${c06.totalCliffs1657} effets de seuil` },
@@ -337,8 +338,8 @@ const c03Deltas = $derived(
       {#if sp && (feedFilter === 'all' || feedFilter === 'impots')}
         {#snippet tvaSummary()}
           <p>
-            Le texte officiel de l’article {sp.num} du CGI est cité à l’identique de LEGI (empreinte contrôlée
-            mécaniquement) puis traduit en programme Catala rejouable.
+            Le texte officiel de l’article {sp.num} du CGI est recopié depuis LEGI dans le fichier du corpus, puis
+            traduit en programme Catala accompagné de son test rejouable.
           </p>
         {/snippet}
 
@@ -365,7 +366,7 @@ const c03Deltas = $derived(
         <FactCard
           id="fil-tva"
           railLabel={`CGI ${sp.num}`}
-          claim={`Article ${sp.num} du CGI (« ${sp.lawText} ») : empreinte identique à LEGI, compilé en Catala et accompagné de son test rejouable.`}
+          claim={`Article ${sp.num} du CGI (« ${sp.lawText} ») : texte officiel traduit en Catala et accompagné de son test rejouable.`}
           code="CGI"
           codeLabel="TVA · CGI"
           verdict={sp.level ? `Niveau ${sp.level}` : 'Niveau non enregistré'}
@@ -493,7 +494,9 @@ const c03Deltas = $derived(
               <div class="space-y-2">
                 <div class="flex items-baseline justify-between gap-2">
                   <h3 class="text-title text-ink">{c.title}</h3>
-                  <span class="text-small font-bold text-muted tabular">{formatInt(c.inForce)}</span>
+                  <a href="/methode#compteur-articles" class="text-small font-bold text-muted tabular no-underline hover:underline">
+                    {formatInt(c.inForce)} articles en vigueur
+                  </a>
                 </div>
                 <p class="text-small text-muted">
                   {CODE_TAGLINES[c.short] ?? 'Articles en vigueur suivis depuis la base officielle LEGI.'}
@@ -555,15 +558,22 @@ const c03Deltas = $derived(
     <div class="space-y-5">
       <div class="flex flex-wrap items-baseline justify-between gap-3">
         <h3 class="text-title text-ink">
-          Merci à
-          <span class="tabular" use:countUp={data.contributors.length}>{formatInt(data.contributors.length)}</span>
-          {data.contributors.length > 1 ? 'contributeurs déjà cités' : 'contributeur déjà cité'}
+          {#if data.contributorTotal !== null}
+            Merci à
+            <span class="tabular" use:countUp={data.contributorTotal}>{formatInt(data.contributorTotal)}</span>
+            {data.contributorTotal > 1 ? 'contributeurs déjà cités' : 'contributeur déjà cité'}
+          {:else}
+            Merci aux contributeurs déjà cités
+          {/if}
         </h3>
         <a href="/contributeurs" class="text-small font-bold text-brand-strong no-underline hover:underline">
           Tous les mercis
         </a>
       </div>
 
+      {#if !data.contributorsAvailable}
+        <p class="text-small text-muted">La liste des contributeurs est momentanément indisponible.</p>
+      {/if}
       <div class="faces">
         {#each data.contributors as c (c.handle)}
           <a

@@ -2,7 +2,7 @@
 
 ## Direction artistique
 
-BugDeLoi est un **fil public** où chaque article du droit français est ouvert, traduit en code Catala et mis à l’épreuve, avec les citoyennes et citoyens qui y contribuent identifiés à visage découvert.
+BugDeLoi est un **fil public** dont l’objectif est d’ouvrir chaque article du droit français, de le traduire en code Catala et de le mettre à l’épreuve, avec les citoyennes et citoyens qui y contribuent identifiés à visage découvert.
 
 Trois objets signature portent toute l’interface :
 

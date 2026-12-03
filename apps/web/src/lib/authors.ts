@@ -46,7 +46,7 @@ export interface InstitutionalActor {
   initials: string
 }
 
-export const INSTITUTIONAL_ACTORS: Record<string, InstitutionalActor> = {
+export const INSTITUTIONAL_ACTORS = {
   legi: { id: 'legi', name: 'LEGI · DILA', role: 'Texte officiel', tone: 'neutral', initials: 'LG' },
   inria: { id: 'inria', name: 'Inria · Catala', role: 'Recherche publique ★', tone: 'gold', initials: 'IN' },
   dgfip: { id: 'dgfip', name: 'DGFiP · BOFiP', role: 'Doctrine fiscale', tone: 'sky', initials: 'DG' },
@@ -78,7 +78,7 @@ export const INSTITUTIONAL_ACTORS: Record<string, InstitutionalActor> = {
     tone: 'emerald',
     initials: 'JR',
   },
-}
+} satisfies Record<string, InstitutionalActor>
 
 const AVATAR_TONES = ['emerald', 'sky', 'indigo', 'amber', 'coral', 'gold'] as const
 export type AvatarTone = (typeof AVATAR_TONES)[number]

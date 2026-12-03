@@ -1,5 +1,6 @@
 <script lang="ts">
 import { ArrowRight } from '@lucide/svelte'
+import { untrack } from 'svelte'
 import { formatInt } from '#lib/format.ts'
 import { LEVEL_INFO, type Level, type LevelCounts } from '#lib/levels.ts'
 import { countUp, observeVisibility, prefersReducedMotion } from '#lib/motion.ts'
@@ -169,21 +170,28 @@ function play() {
   raf = requestAnimationFrame(tick)
 }
 
+// Dépendances voulues : le conteneur et les comptes. Le dessin (qui lit `canvas` et `focus`) est
+// isolé par `untrack`, sinon un survol de légende relancerait l'effet et figerait le mur en gris.
 $effect(() => {
-  if (!wrap) return
+  const el = wrap
+  if (!el) return
   void codes
-  relayout()
+  untrack(() => {
+    started = false
+    relayout()
+    if (!prefersReducedMotion()) {
+      progress = 0
+      draw()
+    }
+  })
   const ro = new ResizeObserver(() => relayout())
-  ro.observe(wrap)
-  if (!prefersReducedMotion()) {
-    progress = 0
-    draw()
-  }
-  const stop = observeVisibility(wrap, (v) => v && play(), { threshold: 0.3 })
+  ro.observe(el)
+  const stop = observeVisibility(el, (v) => v && play(), { threshold: 0.3 })
   return () => {
     ro.disconnect()
     stop()
     cancelAnimationFrame(raf)
+    started = false
   }
 })
 

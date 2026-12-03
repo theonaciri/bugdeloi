@@ -107,7 +107,7 @@ function stepStatus(idx: number): string {
           <span class="j-verb">{st.verb}</span>
           <span class="j-tagline">{st.tagline}</span>
           {#if count !== null}
-            <span class="j-count tabular">{formatInt(count)}</span>
+            <span class="j-count tabular">{formatInt(count)}<span class="sr-only"> {count > 1 ? 'articles' : 'article'} à ce niveau</span></span>
           {/if}
         </button>
       {:else}
@@ -140,7 +140,7 @@ function stepStatus(idx: number): string {
             <span class="j-date tabular">{meta.dateLabel}</span>
           {/if}
           {#if count !== null}
-            <span class="j-count tabular">{formatInt(count)}</span>
+            <span class="j-count tabular">{formatInt(count)}<span class="sr-only"> {count > 1 ? 'articles' : 'article'} à ce niveau</span></span>
           {/if}
         </div>
       {/if}

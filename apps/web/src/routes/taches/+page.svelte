@@ -121,6 +121,7 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
               : 'analyse'}
         à prendre{#if filtered}<span class="font-normal text-muted"> pour ce filtre</span>{/if}
       </h2>
+      <a href="/methode#compteur-tableau" class="text-small font-semibold">Comment c’est compté</a>
       <a href="/join" class="inline-flex items-center gap-1.5 text-small font-bold text-brand-strong no-underline hover:underline">
         <span>Prendre une tâche avec mon agent</span>
         <ArrowRight class="size-4" aria-hidden="true" />

@@ -12,6 +12,8 @@ export function tabKeys(node: HTMLElement) {
     const tabs = Array.from(node.querySelectorAll<HTMLElement>('[role="tab"]:not([disabled])'))
     const current = tabs.indexOf(document.activeElement as HTMLElement)
     if (current === -1) return
+    // Les raccourcis du navigateur et des aides techniques (Alt, Ctrl, Méta, Maj) restent intacts.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     let next = current
     switch (event.key) {
       case 'ArrowRight':

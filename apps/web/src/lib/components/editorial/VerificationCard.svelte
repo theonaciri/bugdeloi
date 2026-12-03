@@ -82,6 +82,8 @@ let {
 // État initial lu une fois (rendu serveur compris) : `defaultOpen` atteint le HTML servi.
 let open = $state(untrack(() => defaultOpen))
 const uid = $props.id()
+// Onglet affiché, calculé aussi côté serveur (l'$effect de synchronisation ne s'exécute qu'au client).
+const shownTab = $derived(activeTab || (tabs[0]?.id ?? ''))
 
 $effect(() => {
   if (tabs.length > 0 && !activeTab) {
@@ -190,8 +192,8 @@ const IconComponent = $derived(
                   role="tab"
                   id={`${uid}-tab-${tab.id}`}
                   aria-controls={`${uid}-panel`}
-                  tabindex={activeTab === tab.id ? 0 : -1}
-                  aria-selected={activeTab === tab.id}
+                  tabindex={shownTab === tab.id ? 0 : -1}
+                  aria-selected={shownTab === tab.id}
                   class="v-tab"
                   onclick={() => (activeTab = tab.id)}
                 >
@@ -206,9 +208,9 @@ const IconComponent = $derived(
               class="v-body"
               id={`${uid}-panel`}
               role={tabs.length > 0 ? 'tabpanel' : undefined}
-              aria-labelledby={tabs.length > 0 ? `${uid}-tab-${activeTab}` : undefined}
+              aria-labelledby={tabs.length > 0 ? `${uid}-tab-${shownTab}` : undefined}
             >
-              {@render children(activeTab)}
+              {@render children(shownTab)}
             </div>
           {/if}
         </div>

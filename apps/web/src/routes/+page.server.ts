@@ -7,7 +7,13 @@ import { asLevel } from '#lib/levels.ts'
 import { readVerifications } from '#lib/server/c03-verifications.ts'
 import { db } from '#lib/server/db.ts'
 import { CACHE } from '#lib/server/http.ts'
-import { articleContributors, contributorsSummary, primaryTranslator, snapshot } from '#lib/server/queries.ts'
+import {
+  articleContributors,
+  contributorsSummary,
+  contributorTotals,
+  primaryTranslator,
+  snapshot,
+} from '#lib/server/queries.ts'
 import summary from '../../../../replications/c0.3/summary.json'
 import c06Summary from '../../../../replications/c0.6/summary.json'
 import type { PageServerLoad } from './$types'
@@ -76,14 +82,8 @@ const c06Highlight = {
   totalKinks: c06Summary.totalKinks,
   note: c06Summary.note,
   sampleHousehold: c06Summary.households[0]?.label ?? 'Célibataire sans enfant (1 part)',
-  cliff: c06Summary.households[0]?.cliff1657 ?? {
-    revenuAvantEuros: 17592,
-    revenuApresEuros: 17593,
-    impotAvantEuros: 0,
-    impotApresEuros: 61,
-    perteRevenuDisponibleEuros: 60,
-    tmePct: 6100,
-  },
+  // Mesure du balayage C0.6 ou rien : aucune valeur de secours n'est publiée comme mesure.
+  cliff: c06Summary.households[0]?.cliff1657 ?? null,
 }
 
 /**
@@ -158,13 +158,15 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
   const c03 = { scores: summary.scores, cases: c03EuroCases, spotlights: c03Spotlights }
   try {
     // L'instantané est indispensable ; l'attribution ne l'est pas : son échec vide seulement sa partie.
-    const [snap, level, contributors, specimenAuthors] = await Promise.all([
+    const [snap, level, contributors, totals, specimenAuthors] = await Promise.all([
       snapshot(),
       specimen ? specimenLevel(specimen.legiarti).catch(() => null) : Promise.resolve(null),
+      // null = indisponible (distinct d'une liste vide mesurée).
       contributorsSummary(12).catch((e) => {
         console.error('[accueil] contributeurs indisponibles', e)
-        return []
+        return null
       }),
+      contributorTotals().catch(() => null),
       specimen
         ? articleContributors(specimen.legiarti).catch((e) => {
             console.error('[accueil] attribution du spécimen indisponible', e)
@@ -178,7 +180,9 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
       snapshot: snap,
       c03,
       c06: c06Highlight,
-      contributors,
+      contributors: contributors ?? [],
+      contributorsAvailable: contributors !== null,
+      contributorTotal: totals?.contributors ?? null,
       specimen: specimen
         ? {
             ...specimen,
@@ -198,6 +202,8 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
       c03,
       c06: c06Highlight,
       contributors: [],
+      contributorsAvailable: false,
+      contributorTotal: null,
       specimen: specimen ? { ...specimen, level: null, authorHandle: null, authorFamily: null } : null,
       origin: url.origin,
       dbError: true,
