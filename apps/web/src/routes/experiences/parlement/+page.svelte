@@ -95,7 +95,7 @@ const GITHUB_BASE = 'https://github.com/theonaciri/bugdeloi/tree/main/packages/p
           </p>
 
           {#if item.impact.statut === 'calcule'}
-            <div class="mt-5 overflow-x-auto rounded-xl border border-line bg-bg">
+            <div class="mt-5 overflow-x-auto border-y border-line">
               <table class="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr class="border-b border-line bg-surface text-xs uppercase tracking-wide text-muted">

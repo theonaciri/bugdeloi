@@ -192,28 +192,25 @@ const sampleRace: RaceTrack[] = [
 ]
 
 const paletteTokens = [
-  { name: 'Papier neutre teinté', token: '--bg', cls: 'bg-bg border-line text-ink', hex: '#F2F5F3' },
-  { name: 'Surface', token: '--surface', cls: 'bg-surface border-line text-ink', hex: '#FDFDF8' },
-  { name: 'Papier appuyé', token: '--surface-2', cls: 'bg-surface-2 border-line text-ink', hex: '#EBEEDB' },
-  { name: 'Encre', token: '--ink', cls: 'bg-ink border-ink text-bg', hex: '#16180F' },
+  { name: 'Fond de page', token: '--bg', cls: 'bg-bg border-line text-ink' },
+  { name: 'Surface', token: '--surface', cls: 'bg-surface border-line text-ink' },
+  { name: 'Surface secondaire', token: '--surface-2', cls: 'bg-surface-2 border-line text-ink' },
+  { name: 'Encre', token: '--ink', cls: 'bg-ink border-ink text-bg' },
   {
-    name: 'Encre de tampon violette',
+    name: 'Liens et actions',
     token: '--brand',
     cls: 'bg-brand border-brand text-brand-ink',
-    hex: '#4B2FB5',
   },
-  { name: 'Surligneur', token: '--mark', cls: 'bg-mark border-line text-mark-ink', hex: '#FFF07A' },
+  { name: 'Surligneur', token: '--mark', cls: 'bg-mark border-line text-mark-ink' },
   {
-    name: 'Ambre vigilance',
+    name: 'Avertissement',
     token: '--notice-bg',
     cls: 'bg-notice border-notice-line text-notice-ink',
-    hex: '#FDF3D6',
   },
   {
-    name: 'Séance de nuit',
+    name: 'Fond du journal en direct',
     token: '--obs-bg',
     cls: 'bg-obs-bg border-obs-line-strong text-obs-ink',
-    hex: '#17132B',
   },
 ]
 
@@ -294,10 +291,7 @@ $effect(() => {
       {#each paletteTokens as t (t.token)}
         <div class="flex min-h-24 flex-col justify-between rounded-[var(--radius)] border p-4 {t.cls}">
           <span class="font-semibold text-sm">{t.name}</span>
-          <div class="flex items-baseline justify-between gap-2 pt-4">
-            <span class="mono text-xs opacity-80">{t.token}</span>
-            <span class="mono text-[0.7rem] opacity-70">{t.hex}</span>
-          </div>
+          <span class="mono pt-4 text-sm">{t.token}</span>
         </div>
       {/each}
     </div>
@@ -309,7 +303,7 @@ $effect(() => {
           <div class="inline-flex items-center gap-2 rounded-[var(--radius)] bg-surface-2 px-3 py-1.5">
             <LevelSwatch level={lvl} size={18} />
             <span class="text-xs font-semibold text-ink">{levelName(lvl)}</span>
-            <span class="mono text-[0.68rem] text-muted">{LEVEL_INFO[lvl].colorToken}</span>
+            <span class="mono text-xs text-muted">{LEVEL_INFO[lvl].colorToken}</span>
           </div>
         {/each}
       </div>
@@ -326,7 +320,7 @@ $effect(() => {
 
   <section aria-labelledby="ds-typo" class="space-y-6 border-t border-line pt-14">
     <h2 id="ds-typo" class="text-3xl">Typographies</h2>
-    <div class="grid gap-8 lg:grid-cols-3">
+    <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
       <div class="space-y-2">
         <p class="font-law text-3xl font-semibold tracking-tight">Source Serif 4</p>
         <p class="text-xs text-muted">Réservée aux citations de textes officiels</p>
@@ -335,11 +329,12 @@ $effect(() => {
         </p>
       </div>
       <div class="space-y-2">
-        <p class="font-display text-2xl font-extrabold tracking-tight [font-stretch:118%]">Archivo</p>
-        <p class="text-xs text-muted">Titres élargis, interface et tableaux numériques</p>
-        <p class="pt-2 text-sm leading-relaxed text-ink tabular">
-          13 950 articles · 285,24 € · 171/171 tests
-        </p>
+        <p class="font-display text-2xl font-extrabold tracking-tight">Bricolage Grotesque</p>
+        <p class="text-sm text-muted">Titres et chiffres tabulaires</p>
+      </div>
+      <div class="space-y-2">
+        <p class="font-sans text-2xl font-semibold">Figtree</p>
+        <p class="text-sm text-muted">Texte courant et libellés de l’interface</p>
       </div>
       <div class="space-y-2">
         <p class="font-mono text-xl font-semibold">JetBrains Mono</p>

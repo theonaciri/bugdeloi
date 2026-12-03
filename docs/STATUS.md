@@ -36,13 +36,19 @@
 
 ## Journal des décisions
 
+- 2026-12-03 — **Promotion du corpus après la correction LEGI du CGI 248 A (#116).** Depuis `main`
+  (`2af193a`), `promote-corpus.ts` a rejoué 473 tests Catala et contrôlé 392 articles traduits.
+  Après promotion : 387 N2, 1 N3 et 4 N4 (noyau IR) pour ces traductions, 5 analyses nouvellement
+  promues N1. Les événements de promotion sont présents en base de production.
 - 2026-12-03 — **Conformité Impeccable du site public.** Toute modification du front-end passe par
   Impeccable (AGENTS.md §9.6) : `bun run impeccable` (sources), `bun run impeccable:pages` (pages
   rendues, aussi en CI sur le site construit) et, pour Claude Code, `.claude/settings.json`, qui analyse
-  chaque fichier modifié et bloque la fin de session tant que les pages ne sont pas vérifiées. Les 21
-  pages publiques passent de 88 constats à 0 : papier crème remplacé par un neutre teinté d'émeraude
-  (`#f2f5f3`), mesure de lecture de 54ch, cartes imbriquées aplaties (`Disclosure flat`), rayures
-  décoratives, contrastes, texte trop petit et fausse frappe animée retirés. Les titres-slogans
+  chaque fichier modifié et redemande le contrôle des pages à la fin de la session. Le script découvre
+  les 28 routes de pages et exige un exemple par route dynamique. Aucun constat sur le site construit
+  avec les données de production (28 pages) ni sur la base de test vide (24 pages, quatre exemples
+  absents). Un échec du navigateur invalide le contrôle. Fond neutre teinté d'émeraude
+  (`#f2f5f3`), mesure de lecture de 54ch, cartes imbriquées aplaties (`Disclosure flat`), contraste
+  des nuanciers et lisibilité des tableaux parlementaires corrigés. Les titres-slogans
   (« Catala, la loi écrite en code », « case par case »…) deviennent des titres qui disent ce que
   contient la section.
 - 2026-12-03 — **Suites de la refonte (#101) et du banc de 5 traductions.** `tools/bdl.sh` renouvelle

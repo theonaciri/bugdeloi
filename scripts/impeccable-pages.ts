@@ -19,29 +19,13 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { frontendFingerprint } from './impeccable-stamp.ts'
 
-const ROUTES = [
-  '/',
-  '/carte',
-  '/taches',
-  '/live',
-  '/methode',
-  '/anomalies',
-  '/anomalies/arrondis',
-  '/anomalies/cimetiere',
-  '/journal',
-  '/references',
-  '/status',
-  '/experiences',
-  '/experiences/impot-revenu',
-  '/experiences/allocations-familiales',
-  '/contributeurs',
-  '/join',
-  '/travail',
-  '/sponsors',
-  '/registre',
-  '/article/LEGIARTI000026950057',
-  '/a/theonaciri',
-]
+const DATA_EXAMPLES = new Map([
+  ['/a/[handle]', '/a/theonaciri'],
+  ['/anomalies/[id]', '/anomalies/F-2026-0001'],
+  ['/article/[legiarti]', '/article/LEGIARTI000026950057'],
+  ['/evenement/[id]', '/evenement/1355'],
+  ['/taches/[id]', '/taches/analyst-LEGIARTI000026950057'],
+])
 
 interface Finding {
   antipattern: string
@@ -54,6 +38,17 @@ interface Finding {
 
 const root = join(import.meta.dir, '..')
 const bin = join(root, 'node_modules', '.bin', 'impeccable')
+const routesDir = join(root, 'apps', 'web', 'src', 'routes')
+const patterns = [...new Bun.Glob('**/+page.svelte').scanSync(routesDir)]
+  .sort()
+  .map((file) => `/${file}`.replace(/\/\+page\.svelte$/, '').replace(/\/\([^/]+\)/g, '') || '/')
+for (const pattern of patterns) {
+  if (pattern.includes('[') && !DATA_EXAMPLES.has(pattern)) {
+    console.error(`Ajoutez un exemple Impeccable pour la route ${pattern} dans ${import.meta.file}.`)
+    process.exit(2)
+  }
+}
+const fingerprint = await frontendFingerprint(root)
 
 // En CI (`--build`) : on sert le site construit (`apps/web/build`) sur un port libre, comme smoke-web.
 let server: ReturnType<typeof Bun.spawn> | null = null
@@ -89,11 +84,13 @@ function finish(code: number): never {
 }
 
 // Préchauffage (le serveur de développement compile chaque route à la première visite). Une page
-// dynamique absente de la base (fiche d'article, profil sur une base de test vide) est ignorée.
+// dynamique absente d'une base de test vide est ignorée.
 const routes: string[] = []
-for (const route of ROUTES) {
+for (const pattern of patterns) {
+  const example = DATA_EXAMPLES.get(pattern)
+  const route = example ?? pattern
   const res = await fetch(base + route).catch(() => null)
-  if (res?.status === 404 && (route.startsWith('/article/') || route.startsWith('/a/'))) {
+  if (res?.status === 404 && example) {
     console.log(`· ${route}  ignorée : absente de cette base`)
     continue
   }
@@ -117,6 +114,12 @@ const [out, err, code] = await Promise.all([
   proc.exited,
 ])
 
+// Impeccable utilise 2 pour les constats et 1 pour un échec même partiel de l'analyse.
+if (code !== 0 && code !== 2) {
+  console.error(`Échec du détecteur (code ${code}).\n${err.slice(0, 2000)}`)
+  finish(2)
+}
+
 let findings: Finding[]
 try {
   findings = JSON.parse(out) as Finding[]
@@ -135,9 +138,13 @@ console.log(
   `\n${routes.length} pages analysées : ${blocking.length} constat(s) à corriger, ${findings.length - blocking.length} consultatif(s).`,
 )
 if (blocking.length === 0) {
+  if (code !== 0 || fingerprint !== (await frontendFingerprint(root))) {
+    console.error('Le résultat ne permet pas de confirmer la vérification du front-end courant.')
+    finish(2)
+  }
   // Empreinte de l'état vérifié : le hook Stop sait ainsi que la vérification porte sur l'état actuel.
   const stampDir = join(root, 'apps', 'web', '.impeccable')
   mkdirSync(stampDir, { recursive: true })
-  writeFileSync(join(stampDir, 'pages.stamp'), await frontendFingerprint(root))
+  writeFileSync(join(stampDir, 'pages.stamp'), fingerprint)
 }
 finish(blocking.length > 0 ? 1 : 0)
