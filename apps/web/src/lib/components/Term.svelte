@@ -29,7 +29,9 @@ const entry = $derived(glossary(id))
     {#if entry.more}<p class="mt-2 text-xs leading-relaxed text-muted">{entry.more}</p>{/if}
     {#if entry.link}
       <a href={entry.link.href} rel="external noopener" target="_blank" class="term-link"
-        >{entry.link.label} <ExternalLink class="inline size-3" aria-hidden="true" /></a
+        >{entry.link.label} <ExternalLink class="inline size-3" aria-hidden="true" /><span class="sr-only">
+          (nouvel onglet)</span
+        ></a
       >
     {/if}
     {#if entry.technical}

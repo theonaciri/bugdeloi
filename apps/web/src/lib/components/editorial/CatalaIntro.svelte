@@ -33,6 +33,7 @@ const PARTNERS = [
     <a class="catala-link" href="https://catala-lang.org/" rel="external noopener" target="_blank">
       <span>Découvrir le projet Catala</span>
       <ExternalLink class="size-3.5" aria-hidden="true" />
+      <span class="sr-only">(nouvel onglet)</span>
     </a>
   </div>
 </aside>

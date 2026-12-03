@@ -273,7 +273,9 @@ const verdicts = [
                 {#if e.more}<dd class="mt-1 text-sm leading-relaxed text-muted">{e.more}</dd>{/if}
                 {#if e.link}
                   <dd class="mt-1 text-sm">
-                    <a href={e.link.href} rel="external noopener" target="_blank">{e.link.label}</a>
+                    <a href={e.link.href} rel="external noopener" target="_blank"
+                      >{e.link.label}<span class="sr-only"> (nouvel onglet)</span></a
+                    >
                   </dd>
                 {/if}
                 {#if e.technical}<dd class="mt-1 text-xs text-subtle">Dans le code : <code class="wrap-anywhere text-ink">{e.technical}</code></dd>{/if}
