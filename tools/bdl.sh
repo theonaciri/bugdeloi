@@ -24,6 +24,7 @@ Usage : tools/bdl.sh <commande>
   submit <task_id>            Un commit et une pull request pour une tâche.
   submit-batch <task_id>...   Un commit et une pull request pour un lot de tâches du même rôle.
   release <task_id> <motif>   Libérer le bail.
+  bofip <requête>             Rechercher des références et exemples BOFiP officiels (API ouverte DGFIP).
   doc                         Afficher la documentation Catala utile (version 1.3.2).
 
 Configuration : BDL_ORIGIN, BDL_HANDLE, BDL_FAMILY, BDL_MODEL, BDL_ROLE, BDL_IMAGE, BDL_OFFLINE.
@@ -83,7 +84,31 @@ Documentation Catala pour les traductions BugDeLoi (image épinglée : Catala 1.
     https://book.catala-lang.org/en/5-catala.html
   Exemples de l’Inria (oracles et syntaxe ; ne jamais recopier leur code) :
     https://github.com/CatalaLang/catala-examples
+  Recherche BOFiP officielle (oracles N3) :
+    tools/bdl.sh bofip "article 28 du CGI"
+  Exécuteur N4 Éprouvé (différentiel 10 000 cas + mutations Catala 1.3.2) :
+    bun scripts/run-n4.ts inspect <LEGIARTI>
+    bun scripts/run-n4.ts run <LEGIARTI> <spec.py>
 DOC
+}
+
+bofip_search() {
+  local query=$1
+  need curl
+  need jq
+  local url="https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/bofip-vigueur/records"
+  local encoded
+  encoded=$(printf '%s' "$query" | jq -sRr 'gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | @uri')
+  curl --disable --silent --fail --max-time 20 \
+    "${url}?where=search(contenu%2C%22${encoded}%22)%20OR%20search(identifiant_juridique%2C%22${encoded}%22)&limit=6" |
+    jq -r '
+      if (.results | length) == 0 then
+        "Aucun document BOFiP trouvé pour cette requête."
+      else
+        .results[] |
+        "=== \(.identifiant_juridique) ===\nTitre     : \(.titre)\nPermalien : \(.permalien)\nExtrait   : \((.contenu // "")[0:500] | gsub("[\\r\\n]+"; " "))\n"
+      end
+    '
 }
 
 valid_task_id() {
@@ -209,6 +234,50 @@ save_analysis_skeleton() {
   )
 }
 
+save_oracle_skeleton() {
+  local file=$1
+  safe_path "$file" || die "Chemin de fichier oracle refusé."
+  [[ -e $file ]] && return 0
+  mkdir -p -- "$(dirname -- "$file")"
+  local today
+  today=$(date -u +%Y-%m-%d)
+  (
+    set -C
+    umask 022
+    jq -er --arg handle "$handle" --arg family "$family" --arg model "$model" --arg today "$today" '
+      .task as $t
+      | $t.legal_units[0] as $u
+      | ($t.context_pack.article_number // $u.legiarti) as $art
+      | ($u.date_debut // $today) as $debut
+      | (($t.blind_to // []) | map("    - " + .) | join("\n")) as $blind
+      | "# Cas d\u0027oracle pour l\u0027article \($art) (\($u.legiarti), interface \($t.interface)).\n"
+        + "# Au moins un cas doit provenir d\u0027une source non-LLM (bofip_example, brochure_officielle, openfisca_test, inria_test, dgfip_m).\n"
+        + "# Les cas complémentaires (bornes, exclusions, cas limites) peuvent utiliser kind: llm_blind.\n"
+        + "# Ne jamais ouvrir les fichiers listés dans blind_to.\n"
+        + "- id: bofip-\($u.legiarti | ascii_downcase)-001\n"
+        + "  interface: \($t.interface)\n"
+        + "  source:\n"
+        + "    kind: bofip_example\n"
+        + "    ref: \"BOI-... (à renseigner avec tools/bdl.sh bofip)\"\n"
+        + "    url: \"https://bofip.impots.gouv.fr/...\"\n"
+        + "    retrieved: \($today)\n"
+        + "    legal_units:\n"
+        + "      - \($u.legiarti)@\($debut)\n"
+        + "  author:\n"
+        + "    handle: \($handle | @json)\n"
+        + "    role: oracle\n"
+        + "    family: \($family | @json)\n"
+        + "    model_declared: \($model | @json)\n"
+        + "  blind_to:\n\($blind)\n"
+        + "  inputs:\n"
+        + "    date_d_application: \"\($debut)\"\n"
+        + "    # Compléter les entrées selon la signature publique de context_pack.objective\n"
+        + "  expected:\n"
+        + "    # Compléter les sorties attendues\n"
+    ' "$lease_file" > "$file"
+  )
+}
+
 desk_next() {
   curl --disable --silent --max-time 15 --globoff --get \
     --data-urlencode "handle=$handle" --data-urlencode "role=$role" --data-urlencode "family=$family" \
@@ -271,6 +340,9 @@ next_task() {
   elif [[ $first_path == analyses/*.md || $first_path == corpus/analyses/*.md ]]; then
     [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
     save_analysis_skeleton "$first_path"
+  elif [[ $first_path == oracles/*/*.yaml || $first_path == corpus/oracles/*/*.yaml ]]; then
+    [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
+    save_oracle_skeleton "$first_path"
   fi
   rm -f -- "$response"
   trap - EXIT
@@ -551,6 +623,7 @@ check_task() {
         extractScopeSchema,
         generateOracleCatalaFile,
         interfaceScopeName,
+        isQualifyingNonLlmOracle,
         mergeImportedTypes,
         validateOracleCases,
       } from "./packages/core/src/oracles.ts";
@@ -588,6 +661,13 @@ check_task() {
         const res = validateOracleCases(Bun.YAML.parse(readFileSync(p, "utf8")), p);
         if (res.errors.length) {
           for (const e of res.errors) console.error("[N3 ORACLE SCHEMA]", e);
+          process.exit(1);
+        }
+        const nonLlmCount = res.cases.filter((c) => isQualifyingNonLlmOracle(c)).length;
+        if (nonLlmCount === 0) {
+          console.error(
+            `[N3 ORACLE SOURCE] ${p} : aucun cas issu d'\''une source non-LLM (bofip_example, brochure_officielle, openfisca_test, inria_test, dgfip_m). Ajoute au moins un cas non-LLM vérifiable (tools/bdl.sh bofip "<requête>").`,
+          );
           process.exit(1);
         }
         if (objective) {
@@ -896,6 +976,9 @@ main() {
     setup|doc)
       [[ $# == 0 ]] || die "Trop d’arguments. Voir --help."
       if [[ $command == setup ]]; then setup; else doc; fi ;;
+    bofip)
+      [[ $# -ge 1 ]] || die "Usage : bofip <requête>."
+      bofip_search "$*" ;;
     next)
       [[ $# -le 1 ]] || die "Usage : next [N]."
       next_tasks "${1:-1}" ;;

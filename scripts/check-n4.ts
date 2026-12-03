@@ -46,12 +46,14 @@ const MIN_DIFFERENTIAL_CASES = 10_000
 const MIN_MUTATION_PCT = 80
 const MIN_REDTEAM_DAYS = 7
 
-export function runN4Checks(workdir = 'corpus', now = new Date()): N4CheckResult {
+export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: string): N4CheckResult {
   const errors: string[] = []
   const eligibleN4: N4ArticleStatus[] = []
   const pendingN4: N4ArticleStatus[] = []
 
-  const manifests = Array.from(new Bun.Glob('redteam/*.yaml').scanSync({ cwd: workdir })).sort()
+  const manifests = onlyRel
+    ? [onlyRel]
+    : Array.from(new Bun.Glob('redteam/*.yaml').scanSync({ cwd: workdir })).sort()
   for (const rel of manifests) {
     const full = join(workdir, rel)
     let raw: unknown
@@ -85,16 +87,70 @@ export function runN4Checks(workdir = 'corpus', now = new Date()): N4CheckResult
     }
 
     const diff = JSON.parse(readFileSync(m.differential_report, 'utf8')) as {
-      totalCases?: number
-      unexplainedDivergences?: number
+      totalCases?: unknown
+      thresholdCasesIncluded?: unknown
+      thresholdsTested?: unknown
+      unexplainedDivergences?: unknown
     }
     const mut = JSON.parse(readFileSync(m.mutation_report, 'utf8')) as {
-      killScorePct?: number
+      killScorePct?: unknown
     }
 
-    const differentialCases = Number(diff.totalCases ?? 0)
-    const unexplainedDivergences = Number(diff.unexplainedDivergences ?? -1)
-    const mutationScorePct = Number(mut.killScorePct ?? 0)
+    if (
+      typeof diff.totalCases !== 'number' ||
+      !Number.isInteger(diff.totalCases) ||
+      diff.totalCases < MIN_DIFFERENTIAL_CASES
+    ) {
+      errors.push(
+        `${rel} : differential_report doit couvrir >= ${MIN_DIFFERENTIAL_CASES} cas (${String(diff.totalCases ?? 'absent')} trouvé).`,
+      )
+      continue
+    }
+    if (
+      typeof diff.thresholdCasesIncluded !== 'number' ||
+      !Number.isInteger(diff.thresholdCasesIncluded) ||
+      diff.thresholdCasesIncluded <= 0
+    ) {
+      errors.push(
+        `${rel} : differential_report doit inclure des cas aux seuils/bornes (entier thresholdCasesIncluded > 0).`,
+      )
+      continue
+    }
+    if (
+      diff.thresholdsTested !== undefined &&
+      (!Array.isArray(diff.thresholdsTested) ||
+        diff.thresholdsTested.length === 0 ||
+        !diff.thresholdsTested.every((t) => typeof t === 'string' && t.trim().length > 0))
+    ) {
+      errors.push(
+        `${rel} : differential_report.thresholdsTested doit être une liste non vide de descriptions de seuils/bornes.`,
+      )
+      continue
+    }
+    if (
+      typeof diff.unexplainedDivergences !== 'number' ||
+      !Number.isInteger(diff.unexplainedDivergences) ||
+      diff.unexplainedDivergences !== 0
+    ) {
+      errors.push(
+        `${rel} : differential_report présente ${String(diff.unexplainedDivergences ?? 'absent')} divergence(s) non expliquée(s).`,
+      )
+      continue
+    }
+    if (
+      typeof mut.killScorePct !== 'number' ||
+      !Number.isFinite(mut.killScorePct) ||
+      mut.killScorePct < MIN_MUTATION_PCT
+    ) {
+      errors.push(
+        `${rel} : mutation_report sous le seuil N4 (${String(mut.killScorePct ?? 'absent')} % < ${MIN_MUTATION_PCT} %).`,
+      )
+      continue
+    }
+
+    const differentialCases = diff.totalCases
+    const unexplainedDivergences = diff.unexplainedDivergences
+    const mutationScorePct = mut.killScorePct
     const acceptedCounterexamples = Array.isArray(m.accepted_counterexamples)
       ? m.accepted_counterexamples.length
       : 0
