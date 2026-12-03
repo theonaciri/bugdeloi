@@ -9,6 +9,7 @@ import {
   needsReview,
   type PullState,
   pages,
+  selectTargets,
   strictest,
 } from './review-gate.ts'
 
@@ -304,4 +305,27 @@ test('tient pour illisible un texte dont une version est effacée, expurgée ou 
   expect(
     hidesHistory({ ...text([{ diff: null, deletedAt: null }]), author: { login: 'coderabbitai' } }),
   ).toBe(false)
+})
+
+describe('selectTargets', () => {
+  const open = [
+    { number: 10, head: { sha: 'a'.repeat(40) } },
+    { number: 11, head: { sha: 'b'.repeat(40) } },
+    { number: 12, head: { sha: 'A'.repeat(40) } },
+  ]
+
+  test('retient la PR ciblée et toute PR ouverte partageant le même commit head', () => {
+    expect(selectTargets(open, { prNumber: 10 }).map((p) => p.number)).toEqual([10, 12])
+    expect(selectTargets(open, { prNumber: 11 }).map((p) => p.number)).toEqual([11])
+    expect(selectTargets(open, { prNumber: 99 })).toEqual([])
+  })
+
+  test('filtre par commit head sans sensibilité à la casse', () => {
+    expect(selectTargets(open, { headSha: 'a'.repeat(40) }).map((p) => p.number)).toEqual([10, 12])
+    expect(selectTargets(open, { headSha: 'c'.repeat(40) })).toEqual([])
+  })
+
+  test('renvoie toutes les PR ouvertes en absence de cible', () => {
+    expect(selectTargets(open, {}).map((p) => p.number)).toEqual([10, 11, 12])
+  })
 })

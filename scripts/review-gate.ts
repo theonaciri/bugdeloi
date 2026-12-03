@@ -234,6 +234,32 @@ export function hidesHistory(text: Pick<Written, 'author' | 'userContentEdits'>)
   return pageInfo.hasNextPage || nodes.some((edit) => edit.diff === null || edit.deletedAt !== null)
 }
 
+export interface TargetFilter {
+  prNumber?: number | null
+  headSha?: string | null
+}
+
+/**
+ * Restreint le passage à la PR ou au commit déclencheur, tout en gardant toutes les PR ouvertes
+ * pointant sur le même commit `head` afin de préserver la règle `strictest`.
+ */
+export function selectTargets<T extends { number: number; head: { sha: string } }>(
+  open: T[],
+  filter: TargetFilter,
+): T[] {
+  if (filter.prNumber != null) {
+    const match = open.find((p) => p.number === filter.prNumber)
+    if (!match) return []
+    const sha = match.head.sha.toLowerCase()
+    return open.filter((p) => p.head.sha.toLowerCase() === sha)
+  }
+  if (filter.headSha) {
+    const sha = filter.headSha.toLowerCase()
+    return open.filter((p) => p.head.sha.toLowerCase() === sha)
+  }
+  return open
+}
+
 // ── Accès à GitHub ──────────────────────────────────────────────────────────────────────────────
 
 const repository = process.env.GITHUB_REPOSITORY ?? 'theonaciri/bugdeloi'
@@ -497,13 +523,19 @@ if (import.meta.main) {
     head: { sha: string }
     auto_merge: { enabled_by: { login: string } | null } | null
   }>(`/repos/${repository}/pulls?state=open`)
+  const rawPr = process.env.TARGET_PR_NUMBER?.trim() ?? ''
+  const rawSha = process.env.TARGET_HEAD_SHA?.trim() ?? ''
+  const prNumber = /^\d+$/.test(rawPr) ? Number(rawPr) : null
+  const headSha = /^[0-9a-f]{40}$/i.test(rawSha) ? rawSha.toLowerCase() : null
+  const targets =
+    requestsOnly || open.truncated ? open.nodes : selectTargets(open.nodes, { prNumber, headSha })
   const judged: Judged[] = []
   let failed = open.truncated
   const report = (error: unknown) => {
     failed = true
     console.error(error instanceof Error ? error.message : String(error))
   }
-  for (const listed of open.nodes) {
+  for (const listed of targets) {
     // Remplacé par la lecture de la PR dès sa première réponse : un commit a pu être poussé entre-temps.
     let known: Glimpse = {
       id: listed.node_id,

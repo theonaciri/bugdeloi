@@ -138,7 +138,7 @@ Règle de provenance des oracles :
 
 Pour faire monter un nœud vers **N4 Éprouvé**, utilise `bun scripts/run-n4.ts` :
 
-1. `bun scripts/run-n4.ts inspect <LEGIARTI>` compile l'article en Python via `clerk build` dans le conteneur Catala 1.3.2 épinglé et affiche la signature Python générée ainsi que les règles Catala.
+1. `bun scripts/run-n4.ts inspect <LEGIARTI>` compile l'article en Python via `clerk build` dans le conteneur Catala 1.3.2 épinglé et affiche la signature Python générée ainsi que les règles Catala. Pour consulter le texte LEGI, ses dates et son empreinte sans être bloqué par l'anti-bot de `legifrance.gouv.fr`, utilise la projection LEGI locale (en-tête et texte déjà vérifiés dans `corpus/` ou la base locale en lecture seule).
 2. Écris un script rejouable `replications/n4/<legiarti>.py` (hors `corpus/` pour respecter §8, conservé dans le dépôt pour le rejeu public) contenant `run_differential(mod, rt)` (≥ 10 000 entrées dont chaque seuil du texte ± 1 € contre une implémentation indépendante de la loi, `thresholdsTested` renseigné, 0 divergence) et `MUTANTS` (mutations ciblées des règles Catala exécutées par `clerk test`, score ≥ 80 %).
 3. `bun scripts/run-n4.ts run <LEGIARTI> replications/n4/<legiarti>.py` génère `corpus/redteam/<legiarti>.yaml` (fenêtre red team de 7 jours ouverte, **en cours**) et les deux rapports JSON `corpus/redteam/reports/<legiarti>.{differential,mutation}.json`, puis contrôle le dossier. Ne place jamais de script `.py` dans `corpus/` (§8).
 
