@@ -186,7 +186,8 @@ $effect(() => {
   })
   const ro = new ResizeObserver(() => relayout())
   ro.observe(el)
-  const stop = observeVisibility(el, (v) => v && play(), { threshold: 0.3 })
+  // Sans IntersectionObserver, le rappel est synchrone : on l'isole aussi pour ne suivre que `wrap` et `codes`.
+  const stop = untrack(() => observeVisibility(el, (v) => v && play(), { threshold: 0.3 }))
   return () => {
     ro.disconnect()
     stop()

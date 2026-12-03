@@ -5,8 +5,9 @@ import { type Level, type LevelCounts, levelName, levelSlug } from '#lib/levels.
 /**
  * Barre multicolore de la répartition des niveaux (★, N5, N4, N3, N2, N1, N0) en SVG pur
  * (aucun attribut `style=`, compatible avec la CSP stricte par empreintes).
- * Les largeurs sont ajustées : un niveau non nul garde au moins 14 unités sur 1 000 pour rester
- * visible, ce qui grossit les très petits niveaux. Les comptes exacts sont dans `aria-label`,
+ * Les largeurs sont ajustées : une largeur minimale de 14 unités sur 1 000 est appliquée avant
+ * normalisation, pour qu'un niveau non nul reste visible ; la largeur finale peut donc être un peu
+ * inférieure à 14 unités, et les très petits niveaux paraissent plus larges que leur part réelle. Les comptes exacts sont dans `aria-label`,
  * dans le `<title>` de chaque segment et dans la légende.
  */
 let {
