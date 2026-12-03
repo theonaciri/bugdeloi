@@ -39,6 +39,8 @@ while (( $# )); do
 done
 if [[ $method == POST ]]; then
   printf '%s\\n' "$origin" "$url" >> "$BDL_TEST_REQUESTS"
+  # Un fichier de statut, s'il existe, remplace la valeur fixe (réponse qui change en cours de commande).
+  if [[ -n \${BDL_TEST_STATUS_FILE:-} && -f $BDL_TEST_STATUS_FILE ]]; then cat "$BDL_TEST_STATUS_FILE"; exit 0; fi
   printf '%s' "$BDL_TEST_POST_STATUS"
 else
   printf '%s\\n' "$role" >> "$BDL_TEST_REQUESTS"
@@ -235,6 +237,52 @@ describe('tools/bdl.sh', () => {
     expect(stopped.code).toBe(1)
     expect(stopped.stderr).toContain('STOPPED')
     expect(run(['check', task]).stderr).toContain('Aucun bail local')
+  })
+
+  test('reports a lease revoked by the desk while a long check runs', async () => {
+    const statusFile = join(repo, 'post-status')
+    await writeFile(join(repo, 'bin', 'bun'), '#!/bin/bash\nexit 0\n', { mode: 0o755 })
+    // Pendant le contrôle, le guichet se met à répondre 410 ; le renouvellement (1 s) le voit.
+    await writeFile(
+      join(repo, 'bin', 'podman'),
+      `#!/bin/bash\nprintf 410 > "${statusFile}"\nsleep 3\n`,
+      { mode: 0o755 },
+    )
+    expect(run(['next']).code).toBe(0)
+    const result = run(['check', task], {
+      BDL_KEEPALIVE: '1',
+      BDL_KEEPALIVE_SECONDS: '1',
+      BDL_TEST_POST_STATUS: '200',
+      BDL_TEST_STATUS_FILE: statusFile,
+    })
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain('pendant la commande')
+    expect(run(['check', task]).stderr).toContain('Aucun bail local')
+  })
+
+  test('does not revoke a lease reserved again while the old one was refused', async () => {
+    const statusFile = join(repo, 'post-status')
+    const leaseFile = join(repo, '.bdl', 'leases', `${task}.json`)
+    await writeFile(join(repo, 'bin', 'bun'), '#!/bin/bash\nexit 0\n', { mode: 0o755 })
+    expect(run(['next']).code).toBe(0)
+    // Le bail est remplacé (nouvelle réservation) pendant que l'ancien reçoit 410.
+    await writeFile(
+      join(repo, 'bin', 'podman'),
+      // 410 pour l'ancien bail (battement vers 1 s), puis nouvelle réservation et guichet de nouveau à 200.
+      `#!/bin/bash\nprintf 410 > "${statusFile}"\nsleep 1.6\nrm -f "${statusFile}"\njq '.lease = "11111111-2222-4333-8444-555555555555"' "${leaseFile}" > "${leaseFile}.new" && mv "${leaseFile}.new" "${leaseFile}"\nsleep 2.2\n`,
+      { mode: 0o755 },
+    )
+    const result = run(['check', task], {
+      BDL_KEEPALIVE: '1',
+      BDL_KEEPALIVE_SECONDS: '1',
+      BDL_TEST_POST_STATUS: '200',
+      BDL_TEST_STATUS_FILE: statusFile,
+    })
+    expect(result.code).toBe(0)
+    expect(result.stderr).not.toContain('pendant la commande')
+    expect(await Bun.file(leaseFile).exists()).toBe(true)
+    // L'ancien bail a bien reçu un 410 pendant la commande : c'est la course visée.
+    expect((await requests()).match(/desk\/beat/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
   })
 
   test('checks corpus files without a lease, for fixes after submission', async () => {

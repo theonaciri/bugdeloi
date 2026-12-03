@@ -350,6 +350,16 @@ keepalive_pid=
 keepalive_ids=()
 keepalive_enabled() { [[ ${BDL_KEEPALIVE:-1} != 0 ]]; }
 
+# Empreinte d'un jeton de bail : le marqueur de révocation désigne CE bail, pas seulement la tâche.
+lease_fingerprint() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
+
+# Empreinte du bail local actuel d'une tâche (vide si absent ou illisible).
+current_lease_fingerprint() {
+  local token
+  token=$(jq -er '.lease | strings' "$lease_dir/$1.json" 2>/dev/null) || return 0
+  lease_fingerprint "$token"
+}
+
 # Un battement pour une tâche, sans effet de bord : affiche le statut HTTP, ou 000 sans réponse.
 beat_status() {
   local status
@@ -377,14 +387,19 @@ start_keepalive() {
   for id in "${keepalive_ids[@]}"; do rm -f -- "$lease_dir/$id.stopped"; done
   # Au plus 600 s entre deux passages : avec des battements lancés en parallèle (curl borné à 15 s),
   # aucun bail ne reste plus de 615 s sans battement, loin des 1 200 s du guichet, quel que soit le lot.
-  [[ $period =~ ^[0-9]+$ ]] && (( period >= 30 )) || period=300
+  [[ $period =~ ^[0-9]+$ ]] && (( period >= 1 )) || period=300
   (( period <= 600 )) || period=600
   (
     while sleep "$period"; do
       kill -0 "$parent" 2>/dev/null || exit 0
       for id in "${keepalive_ids[@]}"; do
         [[ -f $lease_dir/$id.json ]] || continue
-        ( [[ $(beat_status "$id") == 410 ]] && : > "$lease_dir/$id.stopped" ) &
+        (
+          load_lease "$id" 2>/dev/null || exit 0
+          status=$(desk_post beat 2>/dev/null) || status=000
+          # Le marqueur porte l'empreinte du bail refusé : un bail réservé entre-temps n'est pas visé.
+          [[ $status == 410 ]] && lease_fingerprint "$lease" > "$lease_dir/$id.stopped"
+        ) &
       done
       wait
     done
@@ -400,12 +415,17 @@ stop_keepalive() {
     wait "$keepalive_pid" 2>/dev/null || true
     keepalive_pid=
   fi
-  # Un marqueur ne compte que si le bail local existe encore : après une libération réussie, le
-  # fichier a disparu et un 410 tardif (battement traité après la libération) n'est pas une révocation.
+  # Un marqueur ne compte que s'il désigne le bail local actuel : après une libération réussie, le
+  # fichier a disparu (410 tardif ignoré) ; après une nouvelle réservation, l'empreinte diffère.
+  local stopped current
   for id in "${keepalive_ids[@]}"; do
-    if [[ -f $lease_dir/$id.stopped && -f $lease_dir/$id.json ]]; then
-      rm -f -- "$lease_dir/$id.json"
-      revoked+=("$id")
+    if [[ -f $lease_dir/$id.stopped ]]; then
+      stopped=$(<"$lease_dir/$id.stopped")
+      current=$(current_lease_fingerprint "$id")
+      if [[ -n $stopped && $stopped == "$current" ]]; then
+        rm -f -- "$lease_dir/$id.json"
+        revoked+=("$id")
+      fi
     fi
     rm -f -- "$lease_dir/$id.stopped"
   done
