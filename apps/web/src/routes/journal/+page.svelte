@@ -20,14 +20,19 @@ let { data }: PageProps = $props()
 
 <section class="border-t border-line">
   <div class="container-wide py-10 sm:py-14">
-    <div class="rounded-[var(--radius-xl)] border border-line bg-surface p-4 shadow-xs sm:p-6">
+    {#if data.entries.length === 0}
+      <!-- État vide : son propre encadré suffit (pas de carte dans la carte). -->
       <JournalList entries={data.entries} />
-      {#if data.before || data.older}
-        <nav class="mt-6 flex flex-wrap gap-4" aria-label="Pages du journal">
-          {#if data.before}<a class="btn btn-secondary" href="/journal">Entrées plus récentes</a>{/if}
-          {#if data.older}<a class="btn btn-secondary" href={`/journal?avant=${data.older}`}>Entrées plus anciennes</a>{/if}
-        </nav>
-      {/if}
-    </div>
+    {:else}
+      <div class="rounded-[var(--radius-xl)] border border-line bg-surface p-4 shadow-xs sm:p-6">
+        <JournalList entries={data.entries} />
+        {#if data.before || data.older}
+          <nav class="mt-6 flex flex-wrap gap-4" aria-label="Pages du journal">
+            {#if data.before}<a class="btn btn-secondary" href="/journal">Entrées plus récentes</a>{/if}
+            {#if data.older}<a class="btn btn-secondary" href={`/journal?avant=${data.older}`}>Entrées plus anciennes</a>{/if}
+          </nav>
+        {/if}
+      </div>
+    {/if}
   </div>
 </section>
