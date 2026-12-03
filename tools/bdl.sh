@@ -405,11 +405,18 @@ launch_beats() {
     [[ -f $lease_dir/$id.json ]] || continue
     (( first )) || sleep "$spacing"
     first=0
+    # Quota dépassé (HTTP 429, AGENTS.md §6) : on attend la fin de la fenêtre d'une minute avant de
+    # relancer. Les tâches non renouvelées le seront au passage suivant, bien avant les 1 200 s.
+    if [[ -f $out/.throttled ]]; then
+      sleep "${BDL_THROTTLE_SECONDS:-60}"
+      rm -f -- "$out/.throttled"
+    fi
     (
       load_lease "$id" 2>/dev/null || exit 0
       printf '%s' "$lease" > "$out/$id.lease"
       status=$(desk_post beat 2>/dev/null) || status=000
       printf '%s' "${status:-000}" > "$out/$id"
+      if [[ $status == 429 ]]; then : > "$out/.throttled"; fi
       if [[ $mark_revoked == 1 && $status == 410 ]]; then printf '%s' "$lease" > "$lease_dir/$id.stopped"; fi
     ) &
   done
