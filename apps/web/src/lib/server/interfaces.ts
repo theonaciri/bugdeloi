@@ -11,6 +11,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { CODES } from '@bugdeloi/core/legi'
+import { extractDeclaredInterfaceId, extractModuleTypes, parseModuleUses } from '@bugdeloi/core/oracles'
 import { type Db, legalSection } from '@bugdeloi/db'
 import { asc, sql } from 'drizzle-orm'
 import { type AnalysisCategory, classifyAnalysis, readAnalysisFiles } from './analyses.ts'
@@ -244,14 +245,15 @@ export function walkCatalaFiles(root: string, dir = root, out: string[] = []): s
   return out
 }
 
-/** Extrait uniquement les déclarations d'interface (structures, énumérations, entrées/sorties du scope) sans les règles. */
-function extractPublicSignature(raw: string): { scopeName: string; signature: string } | null {
+/** Extrait uniquement les déclarations d'interface (imports utilisés, structures, énumérations, entrées/sorties du scope) sans les règles. */
+export function extractPublicSignature(raw: string): { scopeName: string; signature: string } | null {
   const blocks = [...raw.matchAll(/```(?:catala-metadata|catala)\n([\s\S]*?)```/g)].map((m) => m[1] ?? '')
   const decls: string[] = []
   let primaryScope: string | null = null
   for (const block of blocks) {
     let keep = false
     let isScope = false
+    let skipInterne = false
     for (const rawLine of block.split('\n')) {
       const line = rawLine.replace(/#.*/, '').trimEnd()
       const trimmed = line.trim()
@@ -259,6 +261,7 @@ function extractPublicSignature(raw: string): { scopeName: string; signature: st
         trimmed,
       )
       if (declMatch) {
+        skipInterne = false
         const kind = declMatch[1]
         const name = declMatch[2] ?? ''
         if (kind === "champ d'application" && name.startsWith('Test')) {
@@ -271,12 +274,27 @@ function extractPublicSignature(raw: string): { scopeName: string; signature: st
         decls.push(trimmed)
         continue
       }
-      if (/^champ d'application\s+/.test(trimmed) || /^#\[test\]/.test(trimmed)) {
+      if (
+        /^déclaration\s+/.test(trimmed) ||
+        /^champ d'application\s+/.test(trimmed) ||
+        /^#\[test\]/.test(trimmed)
+      ) {
         keep = false
+        skipInterne = false
         continue
       }
-      if (keep && /^\s+\S/.test(line)) {
-        if (isScope && /^\s+interne\s+/.test(line)) continue
+      if (keep && trimmed !== '') {
+        if (isScope && /^interne(?:\s+|$)/.test(trimmed)) {
+          skipInterne = true
+          continue
+        }
+        if (
+          isScope &&
+          /^(?:(?:entrée|résultat|contexte)(?:\s+|$)|[^\s]+\s+champ d'application\b)/.test(trimmed)
+        ) {
+          skipInterne = false
+        }
+        if (isScope && skipInterne) continue
         decls.push(`  ${trimmed}`)
       } else if (keep && trimmed === '') {
         decls.push('')
@@ -284,7 +302,19 @@ function extractPublicSignature(raw: string): { scopeName: string; signature: st
     }
   }
   if (!primaryScope) return null
-  return { scopeName: primaryScope, signature: decls.join('\n').trim() }
+  const declsText = decls.join('\n').trim()
+  const seenUses = new Set<string>()
+  const usedDirectives: string[] = []
+  for (const { module: mod, alias } of parseModuleUses(raw)) {
+    const qualifier = alias ?? mod
+    if (!new RegExp(`(?<![\\p{L}\\p{N}_])${qualifier}(?![\\p{L}\\p{N}_])`, 'u').test(declsText)) continue
+    const directive = alias ? `> Usage de ${mod} en tant que ${alias}` : `> Usage de ${mod}`
+    if (seenUses.has(directive)) continue
+    seenUses.add(directive)
+    usedDirectives.push(directive)
+  }
+  const signature = usedDirectives.length > 0 ? `${usedDirectives.join('\n')}\n\n${declsText}` : declsText
+  return { scopeName: primaryScope, signature }
 }
 
 let cachedCompiled: Map<string, CompiledCorpusArticle> | null = null
@@ -299,8 +329,8 @@ export function compiledCorpusArticles(): Map<string, CompiledCorpusArticle> {
     const raw = readFileSync(join(root, rel), 'utf8')
     const pub = extractPublicSignature(raw)
     if (!pub) continue
-    const moduleName = /^>\s*Module\s+([A-Za-z0-9_]+)\s*$/m.exec(raw)?.[1] ?? null
-    const ifaceCited = /Interface\s+`(\p{Lu}[\p{L}\p{N}_]*@v\d+)`/u.exec(raw)?.[1] ?? `${pub.scopeName}@v1`
+    const moduleName = extractModuleTypes(raw).moduleName
+    const ifaceCited = extractDeclaredInterfaceId(raw, pub.scopeName)
     for (const m of raw.matchAll(/^#{1,6}\s+.*\|(LEGIARTI\d{12})\s*$/gm)) {
       const id = m[1]
       if (!id) continue

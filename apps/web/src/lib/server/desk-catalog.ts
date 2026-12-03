@@ -157,6 +157,11 @@ export function sectionPathField(sections: string[]): { section_path?: string[] 
 }
 
 /** `path` : chemin Catala calculé depuis l'arbre Légifrance quand l'interface n'en impose pas. */
+/** Consigne et signature publique d'une tâche oracle, dérivées d'un même instantané compilé. */
+export function oracleObjective(compiled: { interface: string; signature: string }): string {
+  return `Rédiger des cas d’oracle YAML pour ${compiled.interface} sans lire le code du nœud (AGENTS.md §4.3). Au moins un cas doit provenir d’une source non-LLM (BOFiP, brochure officielle, OpenFisca, Inria, code M DGFiP). Interface publique :\n${compiled.signature}`
+}
+
 export function newDeskTask(
   row: TaskArticle,
   role: 'analyst' | 'translate' | 'oracle',
@@ -189,8 +194,9 @@ export function newDeskTask(
           },
         ],
         interface: compiled.interface,
+        module: compiled.moduleName,
         context_pack: {
-          objective: `Rédiger des cas d’oracle YAML pour ${compiled.interface} sans lire le code du nœud (AGENTS.md §4.3). Au moins un cas doit provenir d’une source non-LLM (BOFiP, brochure officielle, OpenFisca, Inria, code M DGFiP). Interface publique :\n${compiled.signature}`,
+          objective: oracleObjective(compiled),
           code_title: row.codeTitle,
           article_number: row.articleNumber,
           other_versions: otherVersions,

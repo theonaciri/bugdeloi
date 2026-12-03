@@ -20,7 +20,7 @@ Usage : tools/bdl.sh <commande>
   next [N]                    Réserver N tâches (1 par défaut) et préparer leurs fichiers.
   beat <task_id> | --all      Renouveler un bail, ou tous les baux locaux.
   check <task_id>             Contrôler la contribution et lancer les tests Catala.
-  check <fichier>…            Même contrôle sans bail (.catala_fr ou analyses/*.md).
+  check <fichier>…            Même contrôle sans bail (.catala_fr, analyses/*.md ou oracles/**/*.yaml).
   submit <task_id>            Un commit et une pull request pour une tâche.
   submit-batch <task_id>...   Un commit et une pull request pour un lot de tâches du même rôle.
   release <task_id> <motif>   Libérer le bail.
@@ -350,6 +350,8 @@ release() {
   esac
 }
 
+declare -A path_leases=()
+
 load_paths() {
   local paths path
   paths=$(jq -er --arg pattern "$path_pattern" '
@@ -363,6 +365,7 @@ load_paths() {
     [[ $path == corpus/* ]] || path=corpus/$path
     safe_path "$path" || die "Chemin du corpus non autorisé."
     allowed_paths+=("$path")
+    path_leases["$path"]=$lease_file
   done <<< "$paths"
 }
 
@@ -390,21 +393,117 @@ check_task() {
     fi
   done
   if (( ${#yaml_paths[@]} > 0 && ${#catala_paths[@]} == 0 && ${#sheet_paths[@]} == 0 )); then
-    # Contrôle aveugle pour les tâches oracle : valide le schéma YAML sans jamais lire blind_to.
+    # Contrôle aveugle pour les tâches oracle : valide chaque fichier YAML contre la signature publique
+    # de son propre bail (`context_pack.objective`), sans jamais lire aucun fichier de `blind_to`.
+    local -a yaml_pairs=()
+    for path in "${yaml_paths[@]}"; do
+      yaml_pairs+=("$path" "${path_leases[$path]:-${lease_file:-}}")
+    done
     bun -e '
-      import { readFileSync } from "node:fs";
-      import { validateOracleCases } from "./packages/core/src/oracles.ts";
+      import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+      import { join, relative } from "node:path";
+      import {
+        extractModuleTypes,
+        extractScopeSchema,
+        generateOracleCatalaFile,
+        interfaceScopeName,
+        mergeImportedTypes,
+        validateOracleCases,
+      } from "./packages/core/src/oracles.ts";
       let total = 0;
-      for (const p of process.argv.slice(1)) {
+      let files = 0;
+      for (let i = 1; i + 1 < process.argv.length; i += 2) {
+        const p = process.argv[i];
+        const leasePath = process.argv[i + 1];
+        const leaseData = leasePath ? JSON.parse(readFileSync(leasePath, "utf8")) : null;
+        const objective = leaseData?.task?.context_pack?.objective ?? "";
+        const blindSet = new Set(
+          (leaseData?.task?.blind_to ?? []).map((b) => String(b).replace(/^corpus\//, "")),
+        );
+        const publicModules = new Map();
+        if (existsSync("corpus/interfaces")) {
+          const ifaceDirStat = lstatSync("corpus/interfaces");
+          if (ifaceDirStat.isDirectory() && !ifaceDirStat.isSymbolicLink()) {
+            const ifaceDirReal = realpathSync("corpus/interfaces");
+            for (const entry of readdirSync("corpus/interfaces", { withFileTypes: true })) {
+              if (!entry.name.endsWith(".catala_fr")) continue;
+              if (entry.isSymbolicLink() || !entry.isFile()) continue;
+              const rel = `interfaces/${entry.name}`;
+              if (blindSet.has(rel)) continue;
+              const fullPath = join("corpus", rel);
+              const st = lstatSync(fullPath);
+              if (st.isSymbolicLink() || !st.isFile()) continue;
+              const real = realpathSync(fullPath);
+              const inside = relative(ifaceDirReal, real);
+              if (!inside || inside.startsWith("..") || inside.includes("/")) continue;
+              const types = extractModuleTypes(readFileSync(real, "utf8"));
+              if (types.moduleName) publicModules.set(types.moduleName, types);
+            }
+          }
+        }
         const res = validateOracleCases(Bun.YAML.parse(readFileSync(p, "utf8")), p);
         if (res.errors.length) {
           for (const e of res.errors) console.error("[N3 ORACLE SCHEMA]", e);
           process.exit(1);
         }
+        if (objective) {
+          const expectedInterface = leaseData?.task?.interface ?? "";
+          if (expectedInterface) {
+            for (const c of res.cases) {
+              if (c.interface !== expectedInterface) {
+                console.error(
+                  `[N3 ORACLE INTERFACE] Cas ${c.id} : interface "${c.interface}" différente de celle du bail ("${expectedInterface}").`,
+                );
+                process.exit(1);
+              }
+            }
+          }
+          const hasExpectedModule = Boolean(leaseData?.task && Object.hasOwn(leaseData.task, "module"));
+          const expectedModule = hasExpectedModule ? (leaseData.task.module ?? null) : undefined;
+          if (hasExpectedModule) {
+            for (const c of res.cases) {
+              if (c.module && c.module !== expectedModule) {
+                console.error(
+                  `[N3 ORACLE MODULE] Cas ${c.id} : module "${c.module}" incompatible avec celui du bail (${expectedModule ?? "aucun"}).`,
+                );
+                process.exit(1);
+              }
+            }
+          }
+          const byScope = new Map();
+          for (const c of res.cases) {
+            const scopeName = interfaceScopeName(c.interface);
+            if (!scopeName) continue;
+            const list = byScope.get(scopeName) ?? [];
+            list.push(c);
+            byScope.set(scopeName, list);
+          }
+          for (const [scopeName, cases] of byScope) {
+            const extracted = extractScopeSchema(objective, scopeName, "blind-interface");
+            if (!extracted) {
+              console.error(`[N3 ORACLE INTERFACE] Champ d'\''application ${scopeName} introuvable dans la signature du bail.`);
+              process.exit(1);
+            }
+            const referenced = [...objective.matchAll(/(?<![\p{L}\p{N}_])(\p{Lu}[\p{L}\p{N}_]*)\.\p{Lu}/gu)]
+              .map((m) => m[1])
+              .filter((m) => publicModules.has(m));
+            const schema = mergeImportedTypes(
+              { ...extracted, usedModules: [...new Set([...(extracted.usedModules ?? []), ...referenced])] },
+              publicModules,
+            );
+            try {
+              generateOracleCatalaFile(schema, cases);
+            } catch (err) {
+              console.error("[N3 ORACLE TYPE]", err instanceof Error ? err.message : String(err));
+              process.exit(1);
+            }
+          }
+        }
+        files += 1;
         total += res.cases.length;
       }
-      console.log(`[OK] Schéma d’oracles valide (${process.argv.length - 1} fichier(s), ${total} cas).`);
-    ' "${yaml_paths[@]}"
+      console.log(`[OK] Schéma d’oracles valide (${files} fichier(s), ${total} cas).`);
+    ' "${yaml_pairs[@]}"
     check_cleanup
     trap - EXIT
     return 0
@@ -555,7 +654,18 @@ submit() {
 
   check_task
   branch=corpus/$task_id
-  title="Contribuer à la tâche $task_id"
+  local art_num
+  art_num=$(jq -r '.task.context_pack.article_number | if type == "string" and length > 0 then gsub("[[:cntrl:]]"; " ") else "" end' "$lease_file")
+  if [[ -n $art_num ]]; then
+    case $role in
+      analyst) title="Analyser l’article $art_num ($task_id)" ;;
+      translate) title="Traduire l’article $art_num en Catala ($task_id)" ;;
+      oracle) title="Ajouter les oracles de l’article $art_num ($task_id)" ;;
+      *) title="Contribuer à l’article $art_num ($role, $task_id)" ;;
+    esac
+  else
+    title="Contribuer à la tâche $task_id"
+  fi
   printf -v message '%s\n\nBugDeLoi-Task: %s\nBugDeLoi-Role: %s\nBugDeLoi-Family: %s\nBugDeLoi-Model: %s' \
     "$title" "$task_id" "$role" "$family" "$model"
   git switch -c "$branch"
@@ -568,8 +678,8 @@ submit() {
 }
 
 submit_batch() {
-  local id first title message branch base batch_role= item_role trailers= body= family_seen= model_seen=
-  local -a batch_paths=() ids=("$@")
+  local id first title message branch base batch_role= item_role trailers= body= family_seen= model_seen= art_num art_list=
+  local -a batch_paths=() art_nums=() ids=("$@")
   need gh
   (( ${#ids[@]} >= 2 )) || die "Usage : submit-batch <task_id> <task_id>... (au moins deux tâches)."
   (( ${#ids[@]} <= 100 )) || die "Un lot compte au plus 100 tâches."
@@ -593,13 +703,27 @@ submit_batch() {
       die "La tâche $id déclare des fichiers à garder aveugles : soumettez-la seule."
     load_paths
     batch_paths+=("${allowed_paths[@]}")
+    art_num=$(jq -r '.task.context_pack.article_number | if type == "string" and length > 0 then gsub("[[:cntrl:]]"; " ") else "" end' "$lease_file")
+    [[ -z $art_num ]] || art_nums+=("$art_num")
     trailers+="BugDeLoi-Task: $id"$'\n'
     body+="- \`$id\` : \`${allowed_paths[0]}\`"$'\n'
   done
   allowed_paths=("${batch_paths[@]}")
   check_task
   first=${ids[0]}
-  title="Contribuer à ${#ids[@]} tâches $batch_role (lot $first)"
+  if (( ${#art_nums[@]} > 0 )); then
+    local shown=("${art_nums[@]:0:5}")
+    printf -v art_list '%s, ' "${shown[@]}"
+    art_list=${art_list%, }
+    (( ${#art_nums[@]} <= 5 )) || art_list+=", …"
+    case $batch_role in
+      analyst) title="Analyser ${#ids[@]} articles ($art_list)" ;;
+      translate) title="Traduire ${#ids[@]} articles en Catala ($art_list)" ;;
+      *) title="Contribuer à ${#ids[@]} tâches $batch_role ($art_list)" ;;
+    esac
+  else
+    title="Contribuer à ${#ids[@]} tâches $batch_role (lot $first)"
+  fi
   printf -v message '%s\n\n%sBugDeLoi-Role: %s\nBugDeLoi-Family: %s\nBugDeLoi-Model: %s' \
     "$title" "$trailers" "$batch_role" "$family_seen" "$model_seen"
   branch=corpus/lot-$first
@@ -643,19 +767,19 @@ main() {
       fi ;;
     check)
       at_repo_root
-      if [[ $# -ge 1 && ( $1 == *.catala_fr || $1 == *.md ) ]]; then
+      if [[ $# -ge 1 && ( $1 == *.catala_fr || $1 == *.md || $1 == *.yaml ) ]]; then
         local file
         allowed_paths=()
         for file in "$@"; do
-          [[ $file == *.catala_fr || $file == analyses/*.md || $file == corpus/analyses/*.md ]] ||
-            die "Usage : check <task_id> | check <fichier.catala_fr|analyses/LEGIARTI….md>..."
+          [[ $file == *.catala_fr || $file == analyses/*.md || $file == corpus/analyses/*.md || $file == oracles/*.yaml || $file == oracles/*/*.yaml || $file == corpus/oracles/*.yaml || $file == corpus/oracles/*/*.yaml ]] ||
+            die "Usage : check <task_id> | check <fichier.catala_fr|analyses/LEGIARTI….md|oracles/…/….yaml>..."
           [[ $file == corpus/* ]] || file=corpus/$file
           safe_path "$file" && [[ -f $file ]] || die "Fichier du corpus introuvable : $file."
           allowed_paths+=("$file")
         done
         check_task
       else
-        [[ $# == 1 ]] || die "Usage : check <task_id> | check <fichier.catala_fr|analyses/LEGIARTI….md>..."
+        [[ $# == 1 ]] || die "Usage : check <task_id> | check <fichier.catala_fr|analyses/LEGIARTI….md|oracles/…/….yaml>..."
         valid_task_id "$1" || die "Identifiant de tâche invalide."
         load_lease "$1"
         load_paths

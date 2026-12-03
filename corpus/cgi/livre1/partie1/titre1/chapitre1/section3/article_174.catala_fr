@@ -1,0 +1,110 @@
+#### Article 174|LEGIARTI000006308242
+
+Pour qu'il puisse être tenu compte de leurs charges de famille, les contribuables doivent faire parvenir à l'administration une déclaration indiquant les nom, prénoms, date et lieu de naissance de chacun des enfants et des personnes à leur charge. Les déclarations sont valables tant que leurs indications n'ont pas cessé d'être exactes ; dans le cas contraire, elles doivent être renouvelées.
+
+Interface `DeclarationChargesFamille174@v1`. Version applicable à compter du 1981-12-31, sans date de fin connue.
+
+L’appelant fournit l’état de la déclaration transmise à l’administration. La complétude porte sur les nom, prénoms, date et lieu de naissance de chaque enfant et de chaque autre personne à charge. L’exactitude doit s’être maintenue sans interruption depuis le dépôt. La détermination des personnes à charge se fait en amont.
+
+```catala
+déclaration structure DeclarationChargesFamille174Etat:
+  donnée appréciation_toutes_les_mentions_fournies contenu booléen
+  donnée appréciation_indications_restées_exactes contenu booléen
+
+déclaration champ d'application DeclarationChargesFamille174:
+  entrée date_d_application contenu date
+  entrée déclaration_envoyée contenu optionnel de DeclarationChargesFamille174Etat
+  résultat déclaration_utilisable_pour_les_charges contenu booléen
+  résultat renouvellement_requis contenu booléen
+
+champ d'application DeclarationChargesFamille174:
+  # LEGIARTI000006308242, début de validité de la version.
+  assertion date_d_application >= |1981-12-31|
+
+  # CGI, article 174, alinéas 1 et 2 : déclaration transmise, complète et toujours exacte.
+  définition déclaration_utilisable_pour_les_charges égal à
+    selon déclaration_envoyée sous forme
+    -- Absent : faux
+    -- Présent contenu état_déclaratif :
+      état_déclaratif.appréciation_toutes_les_mentions_fournies
+      et état_déclaratif.appréciation_indications_restées_exactes
+
+  # CGI, article 174, alinéa 2 : renouveler si les indications ont cessé d'être exactes.
+  définition renouvellement_requis égal à
+    selon déclaration_envoyée sous forme
+    -- Absent : faux
+    -- Présent contenu état_déclaratif :
+      non état_déclaratif.appréciation_indications_restées_exactes
+
+#[test]
+déclaration champ d'application TestDeclarationChargesFamille174SansDépôt:
+  dossier champ d'application DeclarationChargesFamille174
+
+champ d'application TestDeclarationChargesFamille174SansDépôt:
+  # LEGIARTI000006308242, début de validité de la version.
+  définition dossier.date_d_application égal à |1981-12-31|
+  # Cas d'essai synthétique : aucune déclaration transmise, condition initiale à remplir.
+  définition dossier.déclaration_envoyée égal à Absent
+  assertion dossier.déclaration_utilisable_pour_les_charges = faux
+  assertion dossier.renouvellement_requis = faux
+
+#[test]
+déclaration champ d'application TestDeclarationChargesFamille174CompletExact:
+  dossier champ d'application DeclarationChargesFamille174
+
+champ d'application TestDeclarationChargesFamille174CompletExact:
+  # LEGIARTI000006308242, début de validité de la version.
+  définition dossier.date_d_application égal à |1981-12-31|
+  # Cas d'essai synthétique : toutes les mentions sont fournies et sont restées exactes.
+  définition dossier.déclaration_envoyée égal à Présent contenu DeclarationChargesFamille174Etat {
+    -- appréciation_toutes_les_mentions_fournies: vrai
+    -- appréciation_indications_restées_exactes: vrai
+  }
+  assertion dossier.déclaration_utilisable_pour_les_charges = vrai
+  assertion dossier.renouvellement_requis = faux
+
+#[test]
+déclaration champ d'application TestDeclarationChargesFamille174IncompletExact:
+  dossier champ d'application DeclarationChargesFamille174
+
+champ d'application TestDeclarationChargesFamille174IncompletExact:
+  # LEGIARTI000006308242, début de validité de la version.
+  définition dossier.date_d_application égal à |1981-12-31|
+  # Cas d'essai synthétique : des mentions manquent, les indications fournies sont restées exactes.
+  définition dossier.déclaration_envoyée égal à Présent contenu DeclarationChargesFamille174Etat {
+    -- appréciation_toutes_les_mentions_fournies: faux
+    -- appréciation_indications_restées_exactes: vrai
+  }
+  assertion dossier.déclaration_utilisable_pour_les_charges = faux
+  assertion dossier.renouvellement_requis = faux
+
+#[test]
+déclaration champ d'application TestDeclarationChargesFamille174CompletDevenuInexact:
+  dossier champ d'application DeclarationChargesFamille174
+
+champ d'application TestDeclarationChargesFamille174CompletDevenuInexact:
+  # LEGIARTI000006308242, début de validité de la version.
+  définition dossier.date_d_application égal à |1981-12-31|
+  # Cas d'essai synthétique : toutes les mentions sont fournies, mais une indication a cessé d’être exacte.
+  définition dossier.déclaration_envoyée égal à Présent contenu DeclarationChargesFamille174Etat {
+    -- appréciation_toutes_les_mentions_fournies: vrai
+    -- appréciation_indications_restées_exactes: faux
+  }
+  assertion dossier.déclaration_utilisable_pour_les_charges = faux
+  assertion dossier.renouvellement_requis = vrai
+
+#[test]
+déclaration champ d'application TestDeclarationChargesFamille174IncompletDevenuInexact:
+  dossier champ d'application DeclarationChargesFamille174
+
+champ d'application TestDeclarationChargesFamille174IncompletDevenuInexact:
+  # LEGIARTI000006308242, début de validité de la version.
+  définition dossier.date_d_application égal à |1981-12-31|
+  # Cas d'essai synthétique : des mentions manquent et une indication a cessé d’être exacte.
+  définition dossier.déclaration_envoyée égal à Présent contenu DeclarationChargesFamille174Etat {
+    -- appréciation_toutes_les_mentions_fournies: faux
+    -- appréciation_indications_restées_exactes: faux
+  }
+  assertion dossier.déclaration_utilisable_pour_les_charges = faux
+  assertion dossier.renouvellement_requis = vrai
+```

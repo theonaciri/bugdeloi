@@ -55,6 +55,15 @@
   alimentée par `contributorsSummary()` et `articleContributors()` sur Postgres, et harmonisation
   de toutes les pages publiques (`/`, `/join`, `/taches`, `/taches/[id]`, `/live`, `/article/[legiarti]`,
   `/anomalies/*`, `/carte`, `/experiences`, `/methode`, `/references`, `/journal`, `/travail`, `/a/[handle]`).
+- 2026-12-02 — **Banc d’essai `gpt-6.2-sol` (`medium`) et support composite des oracles.** Trois sous-agents
+  `gpt-6.2-sol` (`medium`) ont testé en conditions réelles les rôles `analyst` (PR #98, 3 fiches, fusionnée
+  au 1er passage avec 0 remarque CodeRabbit), `translate` (PR #97, 2 traductions, fusionnée au 1er passage
+  avec 0 remarque CodeRabbit) et `oracle` (CGI art. 4 A, bloqué par le rejet des listes de structures).
+  Correctifs appliqués : support récursif complet des types Catala composites (`liste de …`, `structure`,
+  `optionnel de …`, `énumération` à contenu, `durée`, modules qualifiés) dans `packages/core/src/oracles.ts`,
+  contrôle aveugle des types d’oracles dans `tools/bdl.sh check` contre la signature publique du bail,
+  correction du faux positif « appréciation » / « non calculable » dans `sheetNeedsInterface()` et
+  `classifyAnalysis()`, titres de PR explicites par numéro d’article dans `bdl.sh`, et précisions `join.txt`.
 
 - 2026-12-02 — **Promotion corpus en production et durcissement du flux contributeur.** Après fusion de
   #63 et #93 (flux fork `pushInsteadOf`, garde `leaseHandle` nul, note LEGI décodée et rafraîchie à la
@@ -65,6 +74,12 @@
   `corpus/README.md` alignent la cadence des lots (5 courts / 1–2 complexes), l’exemption des articles
   purement déclaratifs (`hors périmètre` sans bloc `catala` factice), la checklist 6 points et la passe
   d’auto-relecture avant soumission.
+
+- 2026-12-02 — **Version d’interface dans les consignes de contribution et de revue** (`openai/gpt-6.2-sol`).
+  `/join.txt` indique de partir du dernier `main` distant dans un clone ou worktree propre dont le
+  dépôt de poussée est accessible, puis de suivre la fiche versionnée du bail. La consigne CodeRabbit
+  suit la sélection de `check-corpus-pr`, qui lit la dernière fiche versionnée. La mise en service
+  des consignes attend la fusion et le déploiement.
 
 - 2026-11-30 — **Contribuer depuis un fork, tâches rendues.** `bdl submit` visait la branche du fork :
   quand un dépôt `upstream` existe, la PR part de `upstream/main` et vise le dépôt d'origine. Le guichet ne

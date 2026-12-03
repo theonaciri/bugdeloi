@@ -51,10 +51,22 @@ describe('contrôle des fiches', () => {
   })
 
   test('n’exige pas de bloc catala pour une fiche hors périmètre ou à préciser', () => {
-    const horsPerimetre = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\n- Alinéa unique, hors périmètre : renvoi à un arrêté.\n`
+    const horsPerimetre = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\n- Alinéa unique, hors périmètre : renvoi à un arrêté, non  **calculable** et laissé à l’appréciation de l’organe.\n`
     expect(sheetErrors(path, horsPerimetre, record, true)).toEqual([])
     const aPreciser = `${sheet(undefined, 'Découpage à préciser.')}\n## Classement des alinéas\n\n- Alinéa unique, à préciser.\n`
     expect(sheetErrors(path, aPreciser, record, true)).toEqual([])
+    // Une négation dans un paragraphe ne masque pas « Calculable » dans le paragraphe suivant.
+    const mixteAcrossPara = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\nHors périmètre : réponse non\n\nCalculable : montant déterminé.\n`
+    expect(sheetErrors(path, mixteAcrossPara, record, true)).toHaveLength(1)
+    // Une négation en fin d'élément de liste ne masque pas « Calculable » sur l'élément suivant.
+    const mixteAcrossList = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\n- Hors périmètre : réponse oui/non\n- Calculable : montant déterminé.\n`
+    expect(sheetErrors(path, mixteAcrossList, record, true)).toHaveLength(1)
+    // `non-calculable` dans un même élément reste reconnu comme négation.
+    const horsTirete = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\n- Hors périmètre : disposition non-calculable.\n`
+    expect(sheetErrors(path, horsTirete, record, true)).toEqual([])
+    // Une entrée d'appréciation avec mise en forme Markdown exige aussi un bloc Catala.
+    const boldAppreciation = `${sheet(undefined, 'Aucune interface.')}\n## Classement des alinéas\n\n- Hors périmètre : renvoi.\n- **Entrée** d’appréciation : résidence principale.\n`
+    expect(sheetErrors(path, boldAppreciation, record, true)).toHaveLength(1)
   })
 
   test('signale une variante HorsChamp non décrite, une appréciation omise, une note LEGI non reproduite ou une v2 sans diff', () => {
