@@ -1,4 +1,5 @@
 <script lang="ts">
+import Term from '#lib/components/Term.svelte'
 import { plural } from '#lib/format.ts'
 import type { PageProps } from './$types'
 
@@ -19,7 +20,7 @@ function codeLabel(code: string): string {
 <header class="band-wash">
   <div class="container-wide py-12 sm:py-16">
     <h1 class="text-4xl tracking-tight sm:text-5xl">Articles formalisés par la recherche publique (★)</h1>
-    <p class="mt-4 max-w-[68ch] text-lg leading-relaxed text-muted">Des équipes de recherche publique (notamment l’Inria) et des administrations ont formalisé des articles de loi en Catala. Le marqueur ★ identifie les articles en vigueur dont la suite de tests officielle réussit dans notre environnement épinglé. Ces travaux externes servent de référence et de point de comparaison.</p>
+    <p class="mt-4 max-w-[68ch] text-lg leading-relaxed text-muted">Des équipes de recherche publique (notamment l’Inria) et des administrations ont formalisé des articles de loi en <Term id="catala">Catala</Term>. Le marqueur ★ identifie les articles en vigueur dont la suite de tests officielle réussit dans notre environnement épinglé. Ces travaux externes servent de référence et de point de comparaison.</p>
     <p class="mt-5"><a href="/methode#compteur-avancement">Comment l’étoile ★ est attribuée</a></p>
     <p class="mt-3"><strong>{plural(data.articles.length, 'article')} ★ dans cette liste</strong>{#if data.exclude} · <a href="/references">Inclure l’exemple de l’accueil</a>{/if}</p>
   </div>

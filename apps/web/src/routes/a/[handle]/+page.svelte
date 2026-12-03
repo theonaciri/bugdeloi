@@ -9,7 +9,7 @@ let { data }: PageProps = $props()
 
 const roleLabels: Record<(typeof data.tasks)[number]['role'], string> = {
   analyst: 'Analyse et découpage',
-  translate: 'Traduction en Catala',
+  translate: 'Traduction en code',
   oracle: 'Cas de test (oracles)',
   redteam: 'Recherche de contre-exemples',
   backtranslate: 'Rétro-traduction',

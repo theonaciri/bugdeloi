@@ -1,6 +1,7 @@
 <script lang="ts">
 import { scaleLinear } from 'd3-scale'
 import { line } from 'd3-shape'
+import Term from '#lib/components/Term.svelte'
 import { calculExact, calculIR2026, type Foyer } from '../../../../../../replications/c0.6/ir2026.ts'
 import type { PageProps } from './$types'
 
@@ -155,7 +156,7 @@ function applyPreset(p: (typeof presets)[number]) {
     <p class="mt-5 max-w-[68ch] text-lg leading-relaxed text-muted">
       Ce calculateur s’exécute localement dans votre navigateur à partir du texte en vigueur des articles 193, 194, 197
       et 1657 du Code général des impôts (barème 2026). Il produit les mêmes montants, au centime près, que le programme
-      Catala exécuté en environnement isolé (14 tests réussis et 30 cas d’oracle concordants).
+      <Term id="catala">Catala</Term> exécuté en environnement isolé (14 tests réussis et 30 cas d’oracle concordants).
     </p>
     <div class="mt-6 max-w-[68ch] rounded-xl border border-notice-line/50 bg-notice/60 px-5 py-3.5 text-sm text-notice-ink">
       <strong>Périmètre :</strong> ce noyau calcule le barème progressif, le quotient familial, son plafonnement,
@@ -512,7 +513,7 @@ function applyPreset(p: (typeof presets)[number]) {
         </p>
       </div>
       <div>
-        <p class="text-xs font-medium text-muted">Programme Catala 1.3.2</p>
+        <p class="text-xs font-medium text-muted">Programme de référence</p>
         <p class="mt-1 font-display text-2xl font-semibold text-brand-strong tabular">14/14 tests réussis</p>
         <p class="mt-1 text-xs text-muted">4 empreintes LEGI concordantes et rétro-traduction publiée.</p>
       </div>
@@ -540,7 +541,7 @@ function applyPreset(p: (typeof presets)[number]) {
       {/each}
     </ul>
     <div class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-      <a href={data.links.catala} rel="external">Programme Catala 1.3.2 (noyau_ir.catala_fr)</a>
+      <a href={data.links.catala} rel="external">Programme source (noyau_ir.catala_fr)</a>
       <a href={data.links.oracles} rel="external">30 cas d’oracle YAML</a>
       <a href={data.links.backtranslation} rel="external">Rétro-traduction française du programme</a>
       <a href={data.links.report} rel="external">Rapport complet du détecteur C0.6</a>

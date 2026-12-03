@@ -1,5 +1,6 @@
 <script lang="ts">
 import { C03_BREAKDOWNS } from '#lib/c03-breakdowns.ts'
+import Term from '#lib/components/Term.svelte'
 import AllowanceGap from '#lib/components/viz/AllowanceGap.svelte'
 import C03EuroBars from '#lib/components/viz/C03EuroBars.svelte'
 import { formatLegiDate } from '#lib/format.ts'
@@ -251,7 +252,7 @@ function classify(test: (typeof data.cases)[number]) {
     <div class="space-y-4">
       <h2 id="sources" class="text-3xl text-ink sm:text-4xl">Sources</h2>
       <ul class="max-w-3xl divide-y divide-line border-y border-line text-sm">
-        <li class="py-3"><a href={data.source}>Programme remis en Catala</a></li>
+        <li class="py-3"><a href={data.source}>Programme remis</a>, écrit en <Term id="catala">Catala</Term></li>
         <li class="py-3"><a href={data.declaration}>Déclaration de transparence de l’agent</a></li>
         <li class="py-3"><a href={data.audit}>Rapport d’audit complet</a></li>
         <li class="py-3"><a href={data.inria}>Version exacte des tests Inria</a></li>

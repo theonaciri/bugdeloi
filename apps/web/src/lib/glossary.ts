@@ -17,6 +17,8 @@ export interface GlossaryEntry {
   more?: string
   /** Nom technique ou identifiant employé dans le code et l'API. */
   technical?: string
+  /** Lien vers la source externe du terme (site du projet, texte officiel). */
+  link?: { href: string; label: string }
 }
 
 export const GLOSSARY_GROUPS: Record<GlossaryGroup, string> = {
@@ -63,9 +65,12 @@ const entries: GlossaryEntry[] = [
     id: 'catala',
     term: 'Catala',
     group: 'loi',
+    // Source : publiccode.yml du dépôt CatalaLang/catala (développé à Inria, utilisé par la DGFiP et la
+    // CNAF, financé par Inria et la CNAF) et son README (conçu avec des professionnels du droit).
     short:
-      'Langage de programmation conçu par des chercheurs de l’Inria pour formaliser des textes juridiques sous forme de calculs exécutables.',
-    more: 'Le code s’écrit directement sous chaque alinéa, modélise les principes et leurs exceptions, et signale à l’exécution les conflits d’exceptions ou les cas non couverts.',
+      'Langage de programmation inventé par des chercheurs d’Inria, l’institut public de recherche en informatique, et utilisé par la Direction générale des finances publiques (DGFiP) et la Caisse nationale des allocations familiales (CNAF). Il est spécialement conçu pour traduire fidèlement les textes de loi en programmes.',
+    more: 'Le code s’écrit sous chaque alinéa du texte officiel, si bien qu’un juriste peut relire la règle et sa traduction côte à côte. Il reproduit les principes et leurs exceptions, et signale à l’exécution les exceptions contradictoires ou les cas non prévus.',
+    link: { href: 'https://catala-lang.org/', label: 'Le projet Catala' },
   },
   {
     id: 'appreciation',

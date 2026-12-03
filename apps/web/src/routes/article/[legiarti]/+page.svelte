@@ -108,7 +108,7 @@ const stationMeta = $derived.by(() => {
               class="btn btn-primary text-small"
             >
               <Code2 class="size-4" aria-hidden="true" />
-              <span>Code Catala</span>
+              <span>Voir le programme</span>
             </a>
           {:else if a.level === 'N0' || a.level === 'N1' || a.level === 'N2'}
             <a href="/join" class="btn btn-primary text-small">
@@ -351,7 +351,7 @@ const stationMeta = $derived.by(() => {
         <Disclosure title="Empreinte cryptographique & détails LEGI" badge="SHA-256">
           <p class="text-small text-muted">
             Empreinte du texte de cette version, tel qu’ingéré depuis LEGI : si une virgule change, l’empreinte change
-            aussi. Elle ne dit rien d’un code Catala ; le contrôle de citation à l’identique n’intervient qu’au niveau N2.
+            aussi. Elle ne dit rien d’un programme ; le contrôle de citation à l’identique n’intervient qu’au niveau N2.
           </p>
           <dl class="mt-4 space-y-2.5 text-small">
             <div><dt class="font-semibold text-muted">LEGIARTI</dt><dd class="mono text-ink">{a.id}</dd></div>

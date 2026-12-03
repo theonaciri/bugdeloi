@@ -179,7 +179,7 @@ const requestedTask = $derived.by(() => {
         </div>
         <h3 class="text-title text-ink">Il l’analyse, le traduit ou le teste</h3>
         <p class="text-body text-muted">
-          Le compilateur Catala et la CI vérifient chaque constante et chaque cas de test avant toute fusion.
+          Des contrôles automatiques examinent chaque constante et chaque cas de test avant toute fusion.
         </p>
       </li>
 
@@ -232,7 +232,7 @@ const requestedTask = $derived.by(() => {
       </div>
 
       <p class="text-claim font-medium text-ink">
-        A aidé à cartographier l’article 278 du CGI en code Catala rejouable.
+        A aidé à cartographier l’article 278 du CGI en code rejouable.
       </p>
 
       <div class="receipt-cells" aria-hidden="true">

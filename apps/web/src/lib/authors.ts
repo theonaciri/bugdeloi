@@ -48,7 +48,7 @@ export interface InstitutionalActor {
 
 export const INSTITUTIONAL_ACTORS = {
   legi: { id: 'legi', name: 'LEGI · DILA', role: 'Texte officiel', tone: 'neutral', initials: 'LG' },
-  inria: { id: 'inria', name: 'Inria · Catala', role: 'Recherche publique ★', tone: 'gold', initials: 'IN' },
+  inria: { id: 'inria', name: 'Inria', role: 'Recherche publique ★', tone: 'gold', initials: 'IN' },
   dgfip: { id: 'dgfip', name: 'DGFiP · BOFiP', role: 'Doctrine fiscale', tone: 'sky', initials: 'DG' },
   openfisca: {
     id: 'openfisca',
@@ -59,8 +59,8 @@ export const INSTITUTIONAL_ACTORS = {
   },
   catala: {
     id: 'catala',
-    name: 'Compilateur Catala 1.3.2',
-    role: 'Contrôle mécanique',
+    name: 'Contrôle automatique',
+    role: 'Compilation et tests',
     tone: 'emerald',
     initials: 'C1',
   },

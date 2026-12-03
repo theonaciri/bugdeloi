@@ -1,4 +1,5 @@
 <script lang="ts">
+import { ExternalLink } from '@lucide/svelte'
 import { HoverCardContent, HoverCardTrigger, HoverCard as UiHoverCard } from '@ui-sdk/svelte/hover-card'
 import type { Snippet } from 'svelte'
 import { glossary } from '#lib/glossary.ts'
@@ -26,6 +27,11 @@ const entry = $derived(glossary(id))
     <p class="font-display text-[0.95rem] font-bold [font-stretch:110%]">{entry.term}</p>
     <p class="mt-1.5 leading-relaxed text-ink">{entry.short}</p>
     {#if entry.more}<p class="mt-2 text-xs leading-relaxed text-muted">{entry.more}</p>{/if}
+    {#if entry.link}
+      <a href={entry.link.href} rel="external noopener" target="_blank" class="term-link"
+        >{entry.link.label} <ExternalLink class="inline size-3" aria-hidden="true" /></a
+      >
+    {/if}
     {#if entry.technical}
       <p class="mt-2 text-xs text-subtle">Dans le code : <code class="text-ink">{entry.technical}</code></p>
     {/if}
@@ -43,6 +49,13 @@ const entry = $derived(glossary(id))
   :global(.term:hover) {
     text-decoration-style: solid;
     text-decoration-color: var(--brand);
+  }
+  :global(.term-link) {
+    display: inline-block;
+    margin-top: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--brand-strong);
   }
   :global(.term-night) {
     text-decoration-color: color-mix(in oklab, var(--obs-cobalt) 80%, transparent);

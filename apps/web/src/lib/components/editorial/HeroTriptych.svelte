@@ -1,5 +1,6 @@
 <script lang="ts">
 import { ArrowRight, CheckCircle2, Code2, Pause, Play, Scale } from '@lucide/svelte'
+import Term from '#lib/components/Term.svelte'
 import type { Level } from '#lib/levels.ts'
 import { observeVisibility, prefersReducedMotion } from '#lib/motion.ts'
 import AuthorChip from './AuthorChip.svelte'
@@ -221,9 +222,8 @@ function togglePlay() {
       <div class="tri-head tri-head-dark">
         <span class="tri-role">
           <Code2 class="size-4 text-obs-amber" aria-hidden="true" />
-          <span>Traduction en Catala</span>
+          <span>Traduction en <Term id="catala" tone="night">Catala</Term></span>
         </span>
-        <span class="text-[0.8125rem] text-obs-muted">Langage conçu par Inria pour la loi</span>
       </div>
       <pre class="tri-pre"><code class="tri-type">{codeParts.before}{#if codeParts.token}<span class="tri-const">{codeParts.token}</span>{/if}{codeParts.after}</code></pre>
     </div>
