@@ -1,0 +1,171 @@
+#### Article 223 quater|LEGIARTI000006308744
+
+Les sociétés et personnes morales passibles de l'impôt sur les sociétés, en vertu de l'article 206, à l'exception de celles désignées au 5 de l'article précité, qui, directement ou indirectement, notamment par filiales, possèdent des biens ou droits générateurs des dépenses et charges visées au 4 de l'article 39, doivent faire apparaître distinctement dans leur comptabilité lesdites dépenses et charges, quelle que soit la forme sous laquelle elles les supportent. Ces entreprises doivent soumettre chaque année à l'approbation de l'assemblée générale ordinaire de leurs actionnaires ou associés le montant global des dépenses et charges dont il s'agit, ainsi que de l'impôt supporté en raison de ces dépenses et charges. Les dispositions ci-dessus sont applicables aux entreprises nationales.
+Interface `DepensesSousApprobation223Quater@v1`. Version applicable à compter du 1980-01-19,
+sans date de fin connue.
+
+Le champ d’application porte sur une entreprise et une année. L’appelant fournit la
+qualification au regard de l’article 206, la possession des biens ou droits concernés,
+la liste exhaustive des charges relevant du 4 de l’article 39 et l’impôt associé à cette
+même liste. L’entreprise nationale relève de l’extension prévue par la dernière phrase
+dès lors qu’elle remplit la condition de possession. Lorsque le régime s’applique et que
+la liste est vide, le total des dépenses est nul et la sortie annuelle reste présente.
+
+```catala
+déclaration structure DepensesSousApprobation223QuaterMontants:
+  donnée total_dépenses_et_charges contenu argent
+  donnée impôt_supporté contenu argent
+
+déclaration champ d'application DepensesSousApprobation223Quater:
+  entrée date_d_application contenu date
+  entrée appréciation_passible_is_hors_206_5 contenu booléen
+  entrée appréciation_entreprise_nationale contenu booléen
+  entrée appréciation_possession_directe_ou_indirecte contenu booléen
+  entrée dépenses_et_charges_qualifiées_39_4 contenu liste de argent
+  entrée impôt_supporté_à_raison_de_ces_charges contenu argent
+  résultat comptabilisation_distincte_requise contenu booléen
+  résultat montants_à_soumettre contenu optionnel de DepensesSousApprobation223QuaterMontants
+
+champ d'application DepensesSousApprobation223Quater:
+  # LEGIARTI000006308744, début de validité de la version.
+  assertion date_d_application >= |1980-01-19|
+
+  # CGI, article 223 quater, première et dernière phrases : champ de l'obligation comptable.
+  # TODO juridique : l'extension aux entreprises nationales dispense du critère d'assujettissement
+  # à l'IS de la première phrase, en conservant la condition de possession.
+  définition comptabilisation_distincte_requise égal à
+    appréciation_possession_directe_ou_indirecte
+    et (appréciation_passible_is_hors_206_5 ou appréciation_entreprise_nationale)
+
+  # CGI, article 223 quater, deuxième phrase : total annuel des charges et impôt associé.
+  définition montants_à_soumettre égal à
+    si comptabilisation_distincte_requise alors
+      Présent contenu DepensesSousApprobation223QuaterMontants {
+        -- total_dépenses_et_charges: Argent.somme de dépenses_et_charges_qualifiées_39_4
+        -- impôt_supporté: impôt_supporté_à_raison_de_ces_charges
+      }
+    sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDepensesSousApprobation223QuaterSociété:
+  entreprise champ d'application DepensesSousApprobation223Quater
+
+champ d'application TestDepensesSousApprobation223QuaterSociété:
+  # LEGIARTI000006308744, début de validité de la version.
+  définition entreprise.date_d_application égal à |1980-01-19|
+  # Cas d'essai synthétique : Société passible de l’IS avec possession : 120 € + 30 € = 150 €, impôt associé de 40 €.
+  définition entreprise.appréciation_passible_is_hors_206_5 égal à vrai
+  définition entreprise.appréciation_entreprise_nationale égal à faux
+  définition entreprise.appréciation_possession_directe_ou_indirecte égal à vrai
+  définition entreprise.dépenses_et_charges_qualifiées_39_4 égal à [120 €; 30 €]
+  définition entreprise.impôt_supporté_à_raison_de_ces_charges égal à 40 €
+  assertion entreprise.comptabilisation_distincte_requise = vrai
+  assertion entreprise.montants_à_soumettre =
+    Présent contenu DepensesSousApprobation223QuaterMontants {
+      -- total_dépenses_et_charges: 150 €
+      -- impôt_supporté: 40 €
+    }
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDepensesSousApprobation223QuaterNationale:
+  entreprise champ d'application DepensesSousApprobation223Quater
+
+champ d'application TestDepensesSousApprobation223QuaterNationale:
+  # LEGIARTI000006308744, début de validité de la version.
+  définition entreprise.date_d_application égal à |1980-01-19|
+  # Cas d'essai synthétique : Entreprise nationale avec possession, hors du critère d’IS : même total de 150 € et impôt de 40 €.
+  définition entreprise.appréciation_passible_is_hors_206_5 égal à faux
+  définition entreprise.appréciation_entreprise_nationale égal à vrai
+  définition entreprise.appréciation_possession_directe_ou_indirecte égal à vrai
+  définition entreprise.dépenses_et_charges_qualifiées_39_4 égal à [120 €; 30 €]
+  définition entreprise.impôt_supporté_à_raison_de_ces_charges égal à 40 €
+  assertion entreprise.comptabilisation_distincte_requise = vrai
+  assertion entreprise.montants_à_soumettre =
+    Présent contenu DepensesSousApprobation223QuaterMontants {
+      -- total_dépenses_et_charges: 150 €
+      -- impôt_supporté: 40 €
+    }
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDepensesSousApprobation223QuaterSansPossessionSociété:
+  entreprise champ d'application DepensesSousApprobation223Quater
+
+champ d'application TestDepensesSousApprobation223QuaterSansPossessionSociété:
+  # LEGIARTI000006308744, début de validité de la version.
+  définition entreprise.date_d_application égal à |1980-01-19|
+  # Cas d'essai synthétique : Société passible de l’IS sans possession des biens ou droits concernés : régime inapplicable.
+  définition entreprise.appréciation_passible_is_hors_206_5 égal à vrai
+  définition entreprise.appréciation_entreprise_nationale égal à faux
+  définition entreprise.appréciation_possession_directe_ou_indirecte égal à faux
+  définition entreprise.dépenses_et_charges_qualifiées_39_4 égal à []
+  définition entreprise.impôt_supporté_à_raison_de_ces_charges égal à 0 €
+  assertion entreprise.comptabilisation_distincte_requise = faux
+  assertion entreprise.montants_à_soumettre =
+    Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDepensesSousApprobation223QuaterSansPossessionNationale:
+  entreprise champ d'application DepensesSousApprobation223Quater
+
+champ d'application TestDepensesSousApprobation223QuaterSansPossessionNationale:
+  # LEGIARTI000006308744, début de validité de la version.
+  définition entreprise.date_d_application égal à |1980-01-19|
+  # Cas d'essai synthétique : Entreprise nationale sans possession des biens ou droits concernés : régime inapplicable.
+  définition entreprise.appréciation_passible_is_hors_206_5 égal à faux
+  définition entreprise.appréciation_entreprise_nationale égal à vrai
+  définition entreprise.appréciation_possession_directe_ou_indirecte égal à faux
+  définition entreprise.dépenses_et_charges_qualifiées_39_4 égal à []
+  définition entreprise.impôt_supporté_à_raison_de_ces_charges égal à 0 €
+  assertion entreprise.comptabilisation_distincte_requise = faux
+  assertion entreprise.montants_à_soumettre =
+    Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDepensesSousApprobation223QuaterHorsCatégories:
+  entreprise champ d'application DepensesSousApprobation223Quater
+
+champ d'application TestDepensesSousApprobation223QuaterHorsCatégories:
+  # LEGIARTI000006308744, début de validité de la version.
+  définition entreprise.date_d_application égal à |1980-01-19|
+  # Cas d'essai synthétique : Possession des biens ou droits concernés, mais entreprise hors des deux catégories : régime inapplicable.
+  définition entreprise.appréciation_passible_is_hors_206_5 égal à faux
+  définition entreprise.appréciation_entreprise_nationale égal à faux
+  définition entreprise.appréciation_possession_directe_ou_indirecte égal à vrai
+  définition entreprise.dépenses_et_charges_qualifiées_39_4 égal à [120 €; 30 €]
+  définition entreprise.impôt_supporté_à_raison_de_ces_charges égal à 40 €
+  assertion entreprise.comptabilisation_distincte_requise = faux
+  assertion entreprise.montants_à_soumettre =
+    Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDepensesSousApprobation223QuaterSansCharges:
+  entreprise champ d'application DepensesSousApprobation223Quater
+
+champ d'application TestDepensesSousApprobation223QuaterSansCharges:
+  # LEGIARTI000006308744, début de validité de la version.
+  définition entreprise.date_d_application égal à |1980-01-19|
+  # Cas d'essai synthétique : Société passible de l’IS avec possession, sans charges annuelles ni impôt associé : les deux montants sont nuls.
+  définition entreprise.appréciation_passible_is_hors_206_5 égal à vrai
+  définition entreprise.appréciation_entreprise_nationale égal à faux
+  définition entreprise.appréciation_possession_directe_ou_indirecte égal à vrai
+  définition entreprise.dépenses_et_charges_qualifiées_39_4 égal à []
+  définition entreprise.impôt_supporté_à_raison_de_ces_charges égal à 0 €
+  assertion entreprise.comptabilisation_distincte_requise = vrai
+  assertion entreprise.montants_à_soumettre =
+    Présent contenu DepensesSousApprobation223QuaterMontants {
+      -- total_dépenses_et_charges: 0 €
+      -- impôt_supporté: 0 €
+    }
+```
