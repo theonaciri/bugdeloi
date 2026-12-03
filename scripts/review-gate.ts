@@ -527,40 +527,58 @@ if (import.meta.main) {
   const rawSha = process.env.TARGET_HEAD_SHA?.trim() ?? ''
   const prNumber = /^\d+$/.test(rawPr) ? Number(rawPr) : null
   const headSha = /^[0-9a-f]{40}$/i.test(rawSha) ? rawSha.toLowerCase() : null
-  const targets =
+  const initialTargets =
     requestsOnly || open.truncated ? open.nodes : selectTargets(open.nodes, { prNumber, headSha })
-  const judged: Judged[] = []
+  const scoped = initialTargets.length < open.nodes.length
+  let judged: Judged[] = []
   let failed = open.truncated
   const report = (error: unknown) => {
     failed = true
     console.error(error instanceof Error ? error.message : String(error))
   }
-  for (const listed of targets) {
-    // Remplacé par la lecture de la PR dès sa première réponse : un commit a pu être poussé entre-temps.
-    let known: Glimpse = {
-      id: listed.node_id,
-      head: listed.head.sha,
-      autoMergeBy: listed.auto_merge ? (listed.auto_merge.enabled_by?.login ?? '') : null,
+  const judgeAll = async (list: typeof open.nodes, checkHeadDrift: boolean): Promise<boolean> => {
+    const out: Judged[] = []
+    for (const listed of list) {
+      // Remplacé par la lecture de la PR dès sa première réponse : un commit a pu être poussé entre-temps.
+      let known: Glimpse = {
+        id: listed.node_id,
+        head: listed.head.sha,
+        autoMergeBy: listed.auto_merge ? (listed.auto_merge.enabled_by?.login ?? '') : null,
+      }
+      try {
+        const pull = await readPull(listed.number, (glimpse) => {
+          known = glimpse
+        })
+        if (checkHeadDrift && known.head.toLowerCase() !== listed.head.sha.toLowerCase()) {
+          return false
+        }
+        const verdict = evaluate(pull)
+        out.push({ ...known, pull, verdict })
+        console.log(`#${listed.number} ${pull.head.slice(0, 7)} ${verdict.state} : ${verdict.reason}`)
+      } catch (error) {
+        if (checkHeadDrift && known.head.toLowerCase() !== listed.head.sha.toLowerCase()) {
+          return false
+        }
+        // Une PR illisible ne garde ni un ancien « réussi » ni une fusion armée par le robot.
+        out.push({
+          ...known,
+          pull: null,
+          verdict: {
+            state: 'failure',
+            reason: 'La PR n’a pas pu être contrôlée ; nouvel essai au prochain passage.',
+          },
+        })
+        report(error)
+      }
     }
-    try {
-      const pull = await readPull(listed.number, (glimpse) => {
-        known = glimpse
-      })
-      const verdict = evaluate(pull)
-      judged.push({ ...known, pull, verdict })
-      console.log(`#${listed.number} ${pull.head.slice(0, 7)} ${verdict.state} : ${verdict.reason}`)
-    } catch (error) {
-      // Une PR illisible ne garde ni un ancien « réussi » ni une fusion armée par le robot.
-      judged.push({
-        ...known,
-        pull: null,
-        verdict: {
-          state: 'failure',
-          reason: 'La PR n’a pas pu être contrôlée ; nouvel essai au prochain passage.',
-        },
-      })
-      report(error)
-    }
+    judged = out
+    return true
+  }
+  if (!(await judgeAll(initialTargets, scoped))) {
+    // Un commit a été poussé pendant la sélection ciblée : balayage complet avant toute publication.
+    console.log('Commit head modifié en cours de lecture : bascule sur le balayage complet.')
+    failed = open.truncated
+    await judgeAll(open.nodes, false)
   }
   const waiting: PullState[] = []
   if (dryRun) {
