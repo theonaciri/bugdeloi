@@ -161,17 +161,9 @@ describe('revue à redemander', () => {
 test('ne fusionne sans humain que des fichiers nouveaux du corpus', () => {
   expect(autoMergeable(pull())).toBe(true)
   for (const file of [
-    { path: 'corpus/oracles/cgi/legiarti000006302217.yaml', status: 'added' },
-    { path: 'corpus/redteam/legiarti000006302217.yaml', status: 'added' },
-    { path: 'corpus/redteam/reports/legiarti000006302217.differential.json', status: 'added' },
-    { path: 'corpus/redteam/reports/legiarti000006302217.mutation.json', status: 'added' },
-  ])
-    expect(autoMergeable(pull({ files: [file] }))).toBe(true)
-  for (const file of [
     { path: 'corpus/cgi/article_1.catala_fr', status: 'modified' },
     { path: 'scripts/x.ts', status: 'added' },
     { path: 'corpus/oracles/x.yaml', status: 'added' },
-    { path: 'corpus/redteam/x.ts', status: 'added' },
   ])
     expect(autoMergeable(pull({ files: [file] }))).toBe(false)
   expect(autoMergeable(pull({ files: [], changedFiles: 0 }))).toBe(false)

@@ -98,7 +98,7 @@ bofip_search() {
   need jq
   local url="https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/bofip-vigueur/records"
   local encoded
-  encoded=$(printf '%s' "$query" | jq -sRr @uri)
+  encoded=$(printf '%s' "$query" | jq -sRr 'gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | @uri')
   curl --disable --silent --fail --max-time 20 \
     "${url}?where=search(contenu%2C%22${encoded}%22)%20OR%20search(identifiant_juridique%2C%22${encoded}%22)&limit=6" |
     jq -r '
@@ -263,10 +263,10 @@ save_oracle_skeleton() {
         + "    legal_units:\n"
         + "      - \($u.legiarti)@\($debut)\n"
         + "  author:\n"
-        + "    handle: \($handle)\n"
+        + "    handle: \($handle | @json)\n"
         + "    role: oracle\n"
-        + "    family: \($family)\n"
-        + "    model_declared: \($model)\n"
+        + "    family: \($family | @json)\n"
+        + "    model_declared: \($model | @json)\n"
         + "  blind_to:\n\($blind)\n"
         + "  inputs:\n"
         + "    date_d_application: \"\($debut)\"\n"

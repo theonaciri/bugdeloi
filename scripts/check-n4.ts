@@ -86,6 +86,7 @@ export function runN4Checks(workdir = 'corpus', now = new Date()): N4CheckResult
 
     const diff = JSON.parse(readFileSync(m.differential_report, 'utf8')) as {
       totalCases?: number
+      thresholdCasesIncluded?: number
       unexplainedDivergences?: number
     }
     const mut = JSON.parse(readFileSync(m.mutation_report, 'utf8')) as {
@@ -93,11 +94,37 @@ export function runN4Checks(workdir = 'corpus', now = new Date()): N4CheckResult
     }
 
     const differentialCases = Number(diff.totalCases ?? 0)
+    const thresholdCasesIncluded = Number(diff.thresholdCasesIncluded ?? 0)
     const unexplainedDivergences = Number(diff.unexplainedDivergences ?? -1)
     const mutationScorePct = Number(mut.killScorePct ?? 0)
     const acceptedCounterexamples = Array.isArray(m.accepted_counterexamples)
       ? m.accepted_counterexamples.length
       : 0
+
+    if (differentialCases < MIN_DIFFERENTIAL_CASES) {
+      errors.push(
+        `${rel} : differential_report doit couvrir >= ${MIN_DIFFERENTIAL_CASES} cas (${differentialCases} trouvés).`,
+      )
+      continue
+    }
+    if (thresholdCasesIncluded <= 0) {
+      errors.push(
+        `${rel} : differential_report doit inclure des cas aux seuils/bornes (thresholdCasesIncluded > 0).`,
+      )
+      continue
+    }
+    if (unexplainedDivergences !== 0) {
+      errors.push(
+        `${rel} : differential_report présente ${unexplainedDivergences} divergence(s) non expliquée(s).`,
+      )
+      continue
+    }
+    if (mutationScorePct < MIN_MUTATION_PCT) {
+      errors.push(
+        `${rel} : mutation_report sous le seuil N4 (${mutationScorePct} % < ${MIN_MUTATION_PCT} %).`,
+      )
+      continue
+    }
 
     const elapsedDays = Math.max(0, (now.getTime() - openedMs) / (1000 * 60 * 60 * 24))
     const eligibleAt = new Date(openedMs + MIN_REDTEAM_DAYS * 24 * 60 * 60 * 1000).toISOString()

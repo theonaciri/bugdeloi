@@ -130,7 +130,7 @@ export function needsReview(pull: PullState, now: number): boolean {
   )
 }
 
-/** La fusion sans humain ne prend que des fichiers nouveaux du corpus (N1, N2, N3, N4). */
+/** La fusion sans humain ne prend que des fichiers nouveaux du corpus. */
 export function autoMergeable(pull: PullState): boolean {
   return (
     pull.files.length > 0 &&
@@ -139,10 +139,7 @@ export function autoMergeable(pull: PullState): boolean {
       (f) =>
         f.status === 'added' &&
         ((f.path.startsWith('corpus/') && f.path.endsWith('.catala_fr')) ||
-          /^corpus\/analyses\/[^/]+\.md$/.test(f.path) ||
-          /^corpus\/oracles\/[^/]+\/[^/]+\.yaml$/.test(f.path) ||
-          /^corpus\/redteam\/[^/]+\.yaml$/.test(f.path) ||
-          /^corpus\/redteam\/reports\/[^/]+\.(differential|mutation)\.json$/.test(f.path)),
+          /^corpus\/analyses\/[^/]+\.md$/.test(f.path)),
     )
   )
 }
