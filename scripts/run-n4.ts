@@ -29,80 +29,76 @@ import {
   readFileSync,
   rmSync,
   writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { runN4Checks } from "./check-n4.ts";
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { runN4Checks } from './check-n4.ts'
 
-const LEGIARTI_RE = /^LEGIARTI\d{12}$/;
-const IMAGES = ["localhost/bugdeloi-catala:1.3.2", "ghcr.io/theonaciri/bugdeloi-catala:1.3.2"];
+const LEGIARTI_RE = /^LEGIARTI\d{12}$/
+const IMAGES = ['localhost/bugdeloi-catala:1.3.2', 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2']
 
 interface ArticleMatch {
-  relPath: string;
-  articleNumber: string;
-  legiarti: string;
-  scopeName: string;
-  declaredModule: string | null;
-  source: string;
+  relPath: string
+  articleNumber: string
+  legiarti: string
+  scopeName: string
+  declaredModule: string | null
+  source: string
 }
 
 function safeSpawn(cmd: string[]): number {
   try {
-    return Bun.spawnSync(cmd, { stdout: "ignore", stderr: "ignore" }).exitCode ?? 1;
+    return Bun.spawnSync(cmd, { stdout: 'ignore', stderr: 'ignore' }).exitCode ?? 1
   } catch {
-    return 1;
+    return 1
   }
 }
 
 function detectEngineAndImage(): { engine: string; image: string } {
-  const engines = process.env.BDL_CONTAINER_ENGINE
-    ? [process.env.BDL_CONTAINER_ENGINE]
-    : ["podman", "docker"];
+  const engines = process.env.BDL_CONTAINER_ENGINE ? [process.env.BDL_CONTAINER_ENGINE] : ['podman', 'docker']
   for (const engine of engines) {
-    if (safeSpawn([engine, "version"]) !== 0) continue;
-    const preferred = process.env.BDL_CATALA_IMAGE;
-    const candidates = preferred ? [preferred, ...IMAGES] : IMAGES;
+    if (safeSpawn([engine, 'version']) !== 0) continue
+    const preferred = process.env.BDL_CATALA_IMAGE
+    const candidates = preferred ? [preferred, ...IMAGES] : IMAGES
     for (const image of candidates) {
-      if (safeSpawn([engine, "image", "exists", image]) === 0) return { engine, image };
-      if (safeSpawn([engine, "image", "inspect", image]) === 0) return { engine, image };
+      if (safeSpawn([engine, 'image', 'exists', image]) === 0) return { engine, image }
+      if (safeSpawn([engine, 'image', 'inspect', image]) === 0) return { engine, image }
     }
     return {
       engine,
-      image: candidates[0] ?? IMAGES[1] ?? "ghcr.io/theonaciri/bugdeloi-catala:1.3.2",
-    };
+      image: candidates[0] ?? IMAGES[1] ?? 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2',
+    }
   }
-  throw new Error("Aucun moteur de conteneur (podman ou docker) disponible.");
+  throw new Error('Aucun moteur de conteneur (podman ou docker) disponible.')
 }
 
 function extractEuroThresholds(source: string): number[] {
-  const testIdx = source.indexOf("#[test]");
-  const rulePart = testIdx >= 0 ? source.slice(0, testIdx) : source;
-  const codeBlocks = [...rulePart.matchAll(/```catala\n([\s\S]*?)```/g)]
-    .map((m) => m[1] ?? "")
-    .join("\n");
-  const seen = new Set<number>();
+  const testIdx = source.indexOf('#[test]')
+  const rulePart = testIdx >= 0 ? source.slice(0, testIdx) : source
+  const codeBlocks = [...rulePart.matchAll(/```catala\n([\s\S]*?)```/g)].map((m) => m[1] ?? '').join('\n')
+  const seen = new Set<number>()
   for (const m of codeBlocks.matchAll(
     /(?<![\d,.])([-−])?(\d(?:[ \u00A0\u202F]?\d)*)(?![,\d])[ \u00A0\u202F]*€/g,
   )) {
-    if (m[1]) continue;
-    const val = Number((m[2] ?? "").replace(/[ \u00A0\u202F]+/g, ""));
-    if (Number.isInteger(val) && val > 0) seen.add(val);
+    if (m[1]) continue
+    const val = Number((m[2] ?? '').replace(/[ \u00A0\u202F]+/g, ''))
+    if (Number.isInteger(val) && val > 0) seen.add(val)
   }
-  return [...seen].sort((a, b) => a - b);
+  return [...seen].sort((a, b) => a - b)
 }
 
-function findArticle(legiarti: string, corpusDir = "corpus"): ArticleMatch {
-  const files = Array.from(new Bun.Glob("**/*.catala_fr").scanSync({ cwd: corpusDir })).sort();
+function findArticle(legiarti: string, corpusDir = 'corpus'): ArticleMatch {
+  const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: corpusDir })).sort()
   for (const rel of files) {
-    const raw = readFileSync(join(corpusDir, rel), "utf8");
-    const header = new RegExp(`^####\\s+Article\\s+([^|\\n]+)\\|${legiarti}\\b`, "m").exec(raw);
-    if (!header?.[1]) continue;
-    const scopeMatch = /déclaration\s+champ d'application\s+([^\s:]+)\s*:/m.exec(raw);
+    const raw = readFileSync(join(corpusDir, rel), 'utf8')
+    const header = new RegExp(`^####\\s+Article\\s+([^|\\n]+)\\|${legiarti}\\b`, 'm').exec(raw)
+    if (!header?.[1]) continue
+    const scopeMatch = /déclaration\s+champ d'application\s+([^\s:]+)\s*:/m.exec(raw)
     if (!scopeMatch?.[1]) {
-      throw new Error(`Aucun champ d'application trouvé dans corpus/${rel}.`);
+      throw new Error(`Aucun champ d'application trouvé dans corpus/${rel}.`)
     }
-    const firstLines = raw.split("\n").slice(0, 8).join("\n");
-    const modMatch = /^>\s*Module\s+([A-Za-z0-9_]+)/m.exec(firstLines);
+    const firstLines = raw.split('\n').slice(0, 8).join('\n')
+    const modMatch = /^>\s*Module\s+([A-Za-z0-9_]+)/m.exec(firstLines)
     return {
       relPath: rel,
       articleNumber: header[1].trim(),
@@ -110,20 +106,20 @@ function findArticle(legiarti: string, corpusDir = "corpus"): ArticleMatch {
       scopeName: scopeMatch[1].trim(),
       declaredModule: modMatch?.[1] ?? null,
       source: raw,
-    };
+    }
   }
-  throw new Error(`Article ${legiarti} introuvable dans ${corpusDir}/**/*.catala_fr.`);
+  throw new Error(`Article ${legiarti} introuvable dans ${corpusDir}/**/*.catala_fr.`)
 }
 
 function buildPythonHarness(relPath: string, modName: string, hasDeclaredModule: boolean): string {
-  const fileName = `${modName}.catala_fr`;
+  const fileName = `${modName}.catala_fr`
   return `
 import glob, inspect, json, os, shutil, subprocess, sys
 
 os.makedirs('/tmp/work', exist_ok=True)
 src = '/corpus/${relPath}'
 raw = open(src, encoding='utf-8').read()
-content = raw if ${hasDeclaredModule ? "True" : "False"} else '> Module ${modName}\\n\\n' + raw
+content = raw if ${hasDeclaredModule ? 'True' : 'False'} else '> Module ${modName}\\n\\n' + raw
 open('/tmp/work/${fileName}', 'w', encoding='utf-8').write(content)
 
 # Copie Prologue_france si utilisé par l'article
@@ -152,12 +148,12 @@ sys.path.insert(0, '/tmp/work/_build')
 
 import catala_runtime as rt
 mod = __import__('python.${modName}', fromlist=['*'])
-`;
+`
 }
 
 function runInspect(article: ArticleMatch) {
-  const { engine, image } = detectEngineAndImage();
-  const modName = article.declaredModule ?? `N4_${article.legiarti}`;
+  const { engine, image } = detectEngineAndImage()
+  const modName = article.declaredModule ?? `N4_${article.legiarti}`
   const script = `${buildPythonHarness(article.relPath, modName, article.declaredModule !== null)}
 info = {"module": "${modName}", "functions": [], "structs": {}, "enums": {}}
 for name, obj in inspect.getmembers(mod):
@@ -172,53 +168,53 @@ for name, obj in inspect.getmembers(mod):
         elif hasattr(obj, 'fields'):
             info["structs"][name] = dict(obj.fields)
 print(json.dumps(info, indent=2, ensure_ascii=False))
-`;
+`
   const proc = Bun.spawnSync(
     [
       engine,
-      "run",
-      "-i",
-      "--rm",
-      "--network=none",
-      "-v",
-      `${resolve("corpus")}:/corpus:ro`,
-      "-w",
-      "/tmp",
+      'run',
+      '-i',
+      '--rm',
+      '--network=none',
+      '-v',
+      `${resolve('corpus')}:/corpus:ro`,
+      '-w',
+      '/tmp',
       image,
-      "python3",
-      "-",
+      'python3',
+      '-',
     ],
-    { stdin: Buffer.from(script), stdout: "pipe", stderr: "pipe" },
-  );
+    { stdin: Buffer.from(script), stdout: 'pipe', stderr: 'pipe' },
+  )
   if (proc.exitCode !== 0) {
-    console.error(proc.stderr.toString());
-    process.exit(proc.exitCode ?? 1);
+    console.error(proc.stderr.toString())
+    process.exit(proc.exitCode ?? 1)
   }
-  console.log(`Article ${article.articleNumber} (${article.legiarti})`);
-  console.log(`Fichier : corpus/${article.relPath}`);
-  console.log(`Scope   : ${article.scopeName}`);
-  console.log("\n--- Interface Python générée par Catala 1.3.2 ---");
-  console.log(proc.stdout.toString().trim());
-  const testIdx = article.source.indexOf("#[test]");
-  const rulePart = testIdx >= 0 ? article.source.slice(0, testIdx) : article.source;
-  console.log("\n--- Bloc de règles Catala (hors #[test]) ---");
-  console.log(rulePart.trim());
+  console.log(`Article ${article.articleNumber} (${article.legiarti})`)
+  console.log(`Fichier : corpus/${article.relPath}`)
+  console.log(`Scope   : ${article.scopeName}`)
+  console.log('\n--- Interface Python générée par Catala 1.3.2 ---')
+  console.log(proc.stdout.toString().trim())
+  const testIdx = article.source.indexOf('#[test]')
+  const rulePart = testIdx >= 0 ? article.source.slice(0, testIdx) : article.source
+  console.log('\n--- Bloc de règles Catala (hors #[test]) ---')
+  console.log(rulePart.trim())
 }
 
 function runN4(article: ArticleMatch, specPath: string, customSlug?: string) {
   if (!existsSync(specPath)) {
-    throw new Error(`Fichier spec introuvable : ${specPath}`);
+    throw new Error(`Fichier spec introuvable : ${specPath}`)
   }
-  const lowerId = article.legiarti.toLowerCase();
-  const manifestPath = `corpus/redteam/${lowerId}.yaml`;
+  const lowerId = article.legiarti.toLowerCase()
+  const manifestPath = `corpus/redteam/${lowerId}.yaml`
   if (existsSync(manifestPath)) {
     throw new Error(
       `Le dossier ${manifestPath} existe déjà. Ne l'écrase pas afin de préserver les contre-exemples acceptés et la date d'ouverture red team.`,
-    );
+    )
   }
 
-  const { engine, image } = detectEngineAndImage();
-  const modName = article.declaredModule ?? `N4_${article.legiarti}`;
+  const { engine, image } = detectEngineAndImage()
+  const modName = article.declaredModule ?? `N4_${article.legiarti}`
   const diffScript = `${buildPythonHarness(article.relPath, modName, article.declaredModule !== null)}
 import importlib.util
 spec_loader = importlib.util.spec_from_file_location('n4_spec', '/spec.py')
@@ -244,41 +240,41 @@ diff_report = {
 }
 mutants = [[str(a), str(b), str(c), str(d)] for (a, b, c, d) in list(getattr(n4_spec, "MUTANTS", []))]
 print(json.dumps({"diff": diff_report, "mutants": mutants}, indent=2, ensure_ascii=False))
-`;
+`
 
   const diffProc = Bun.spawnSync(
     [
       engine,
-      "run",
-      "-i",
-      "--rm",
-      "--network=none",
-      "-v",
-      `${resolve("corpus")}:/corpus:ro`,
-      "-v",
+      'run',
+      '-i',
+      '--rm',
+      '--network=none',
+      '-v',
+      `${resolve('corpus')}:/corpus:ro`,
+      '-v',
       `${resolve(specPath)}:/spec.py:ro`,
-      "-w",
-      "/tmp",
+      '-w',
+      '/tmp',
       image,
-      "python3",
-      "-",
+      'python3',
+      '-',
     ],
-    { stdin: Buffer.from(diffScript), stdout: "pipe", stderr: "pipe" },
-  );
+    { stdin: Buffer.from(diffScript), stdout: 'pipe', stderr: 'pipe' },
+  )
   if (diffProc.exitCode !== 0) {
-    console.error(diffProc.stderr.toString());
-    process.exit(diffProc.exitCode ?? 1);
+    console.error(diffProc.stderr.toString())
+    process.exit(diffProc.exitCode ?? 1)
   }
 
   const diffOut = JSON.parse(diffProc.stdout.toString()) as {
     diff: {
-      totalCases: number;
-      thresholdCasesIncluded: number;
-      thresholdsTested: string[];
-      unexplainedDivergences: number;
-    };
-    mutants: [string, string, string, string][];
-  };
+      totalCases: number
+      thresholdCasesIncluded: number
+      thresholdsTested: string[]
+      unexplainedDivergences: number
+    }
+    mutants: [string, string, string, string][]
+  }
 
   // Exécution isolée des tests témoins et des mutations (sans importer spec.py dans ce processus)
   const mutScript = `${buildPythonHarness(article.relPath, modName, article.declaredModule !== null)}
@@ -319,99 +315,99 @@ mut_report = {
     "details": details,
 }
 print(json.dumps(mut_report, indent=2, ensure_ascii=False))
-`;
+`
 
   const mutProc = Bun.spawnSync(
     [
       engine,
-      "run",
-      "-i",
-      "--rm",
-      "--network=none",
-      "-v",
-      `${resolve("corpus")}:/corpus:ro`,
-      "-w",
-      "/tmp",
+      'run',
+      '-i',
+      '--rm',
+      '--network=none',
+      '-v',
+      `${resolve('corpus')}:/corpus:ro`,
+      '-w',
+      '/tmp',
       image,
-      "python3",
-      "-",
+      'python3',
+      '-',
     ],
-    { stdin: Buffer.from(mutScript), stdout: "pipe", stderr: "pipe" },
-  );
+    { stdin: Buffer.from(mutScript), stdout: 'pipe', stderr: 'pipe' },
+  )
   if (mutProc.exitCode !== 0) {
-    console.error(mutProc.stderr.toString());
-    process.exit(mutProc.exitCode ?? 1);
+    console.error(mutProc.stderr.toString())
+    process.exit(mutProc.exitCode ?? 1)
   }
 
   const parsed = {
     diff: diffOut.diff,
     mut: JSON.parse(mutProc.stdout.toString()) as {
-      totalMutants: number;
-      killedMutants: number;
-      killScorePct: number;
+      totalMutants: number
+      killedMutants: number
+      killScorePct: number
     },
-  };
+  }
 
   if (parsed.diff.totalCases < 10_000 || parsed.diff.unexplainedDivergences !== 0) {
     console.error(
       `[N4 ECHEC] Différentiel insuffisant : ${parsed.diff.totalCases} cas, ${parsed.diff.unexplainedDivergences} divergence(s) non expliquée(s).`,
-    );
-    process.exit(1);
+    )
+    process.exit(1)
   }
   if (parsed.diff.thresholdCasesIncluded <= 0 || parsed.diff.thresholdsTested.length === 0) {
     console.error(
-      "[N4 ECHEC] Le rapport différentiel doit inclure des cas aux seuils/bornes (thresholdCasesIncluded > 0 et thresholdsTested non vide).",
-    );
-    process.exit(1);
+      '[N4 ECHEC] Le rapport différentiel doit inclure des cas aux seuils/bornes (thresholdCasesIncluded > 0 et thresholdsTested non vide).',
+    )
+    process.exit(1)
   }
-  const euroThresholds = extractEuroThresholds(article.source);
+  const euroThresholds = extractEuroThresholds(article.source)
   if (euroThresholds.length > 0) {
     const joined = parsed.diff.thresholdsTested
-      .join(" | ")
-      .replace(/(?<=\d)[ \u00A0\u202F]+(?=\d)/g, "")
-      .replace(/\s+/g, " ");
-    const hasToken = (n: number) => new RegExp(`(?<![\\d,.\\-−])${n}(?![\\d,.])`).test(joined);
+      .join(' | ')
+      .replace(/(?<=\d)[ \u00A0\u202F]+(?=\d)/g, '')
+      .replace(/\s+/g, ' ')
+    const hasToken = (n: number) => new RegExp(`(?<![\\d,.\\-−])${n}(?![\\d,.])`).test(joined)
     for (const threshold of euroThresholds) {
-      const hasExact = hasToken(threshold);
+      const hasExact = hasToken(threshold)
       const hasPm = new RegExp(
         `(?<![\\d,.\\-−])${threshold}(?![\\d,.])[\\s€]*(?:±|\\+/-)\\s*1(?![\\d,.])`,
-      ).test(joined);
-      const hasMinus1 = hasToken(threshold - 1) || hasPm;
-      const hasPlus1 = hasToken(threshold + 1) || hasPm;
+      ).test(joined)
+      const hasMinus1 = hasToken(threshold - 1) || hasPm
+      const hasPlus1 = hasToken(threshold + 1) || hasPm
       if (!hasExact || !hasMinus1 || !hasPlus1) {
         console.error(
           `[N4 ECHEC] Seuil monétaire ${threshold} € de l'article non couvert à −1 €, exact et +1 € dans thresholdsTested.`,
-        );
-        process.exit(1);
+        )
+        process.exit(1)
       }
     }
   }
   if (parsed.mut.killScorePct < 80) {
     console.error(
       `[N4 ECHEC] Score de mutation insuffisant : ${parsed.mut.killedMutants}/${parsed.mut.totalMutants} (${parsed.mut.killScorePct} % < 80 %).`,
-    );
-    process.exit(1);
+    )
+    process.exit(1)
   }
 
-  const reportsDir = join("corpus", "redteam", "reports");
-  mkdirSync(reportsDir, { recursive: true });
+  const reportsDir = join('corpus', 'redteam', 'reports')
+  mkdirSync(reportsDir, { recursive: true })
 
-  const diffPath = `corpus/redteam/reports/${lowerId}.differential.json`;
-  const mutPath = `corpus/redteam/reports/${lowerId}.mutation.json`;
-  const diffContent = `${JSON.stringify(parsed.diff, null, 2)}\n`;
-  const mutContent = `${JSON.stringify(parsed.mut, null, 2)}\n`;
+  const diffPath = `corpus/redteam/reports/${lowerId}.differential.json`
+  const mutPath = `corpus/redteam/reports/${lowerId}.mutation.json`
+  const diffContent = `${JSON.stringify(parsed.diff, null, 2)}\n`
+  const mutContent = `${JSON.stringify(parsed.mut, null, 2)}\n`
 
-  const now = new Date();
-  const openedIso = `${now.toISOString().slice(0, 19)}Z`;
-  const eligibleIso = `${new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 19)}Z`;
-  const codeSlug = article.relPath.split("/")[0] ?? "cgi";
+  const now = new Date()
+  const openedIso = `${now.toISOString().slice(0, 19)}Z`
+  const eligibleIso = `${new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 19)}Z`
+  const codeSlug = article.relPath.split('/')[0] ?? 'cgi'
   const artSlug = article.articleNumber
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-  const manifestId = customSlug ?? `n4-${codeSlug}-${artSlug || lowerId}`;
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+  const manifestId = customSlug ?? `n4-${codeSlug}-${artSlug || lowerId}`
 
-  const manifestRel = `redteam/${lowerId}.yaml`;
+  const manifestRel = `redteam/${lowerId}.yaml`
   const buildYaml = (
     dPath: string,
     mPath: string,
@@ -426,74 +422,74 @@ differential_report: ${dPath}
 mutation_report: ${mPath}
 redteam_opened_at: "${openedIso}"
 accepted_counterexamples: []
-`;
+`
 
   // Validation dans un répertoire temporaire avant toute écriture dans corpus/redteam/
-  const stageDir = mkdtempSync(join(tmpdir(), "bugdeloi-n4-stage-"));
+  const stageDir = mkdtempSync(join(tmpdir(), 'bugdeloi-n4-stage-'))
   try {
-    mkdirSync(join(stageDir, "redteam", "reports"), { recursive: true });
-    const sDiff = join(stageDir, "redteam", "reports", `${lowerId}.differential.json`);
-    const sMut = join(stageDir, "redteam", "reports", `${lowerId}.mutation.json`);
-    writeFileSync(sDiff, diffContent, "utf8");
-    writeFileSync(sMut, mutContent, "utf8");
-    writeFileSync(join(stageDir, manifestRel), buildYaml(sDiff, sMut), "utf8");
-    const check = runN4Checks(stageDir, now, manifestRel);
+    mkdirSync(join(stageDir, 'redteam', 'reports'), { recursive: true })
+    const sDiff = join(stageDir, 'redteam', 'reports', `${lowerId}.differential.json`)
+    const sMut = join(stageDir, 'redteam', 'reports', `${lowerId}.mutation.json`)
+    writeFileSync(sDiff, diffContent, 'utf8')
+    writeFileSync(sMut, mutContent, 'utf8')
+    writeFileSync(join(stageDir, manifestRel), buildYaml(sDiff, sMut), 'utf8')
+    const check = runN4Checks(stageDir, now, manifestRel)
     if (!check.ok) {
-      for (const err of check.errors) console.error(`[N4 ECHEC] ${err}`);
-      process.exit(1);
+      for (const err of check.errors) console.error(`[N4 ECHEC] ${err}`)
+      process.exit(1)
     }
   } finally {
-    rmSync(stageDir, { recursive: true, force: true });
+    rmSync(stageDir, { recursive: true, force: true })
   }
 
-  const written: string[] = [];
+  const written: string[] = []
   const writeExclusive = (filePath: string, content: string) => {
-    const fd = openSync(filePath, "wx");
-    written.push(filePath);
+    const fd = openSync(filePath, 'wx')
+    written.push(filePath)
     try {
-      writeFileSync(fd, content, "utf8");
+      writeFileSync(fd, content, 'utf8')
     } finally {
-      closeSync(fd);
+      closeSync(fd)
     }
-  };
+  }
   try {
-    writeExclusive(diffPath, diffContent);
-    writeExclusive(mutPath, mutContent);
-    writeExclusive(manifestPath, buildYaml(diffPath, mutPath));
+    writeExclusive(diffPath, diffContent)
+    writeExclusive(mutPath, mutContent)
+    writeExclusive(manifestPath, buildYaml(diffPath, mutPath))
   } catch (e) {
-    for (const p of written) rmSync(p, { force: true });
-    throw e;
+    for (const p of written) rmSync(p, { force: true })
+    throw e
   }
 
   console.log(
     `[N4 RUN OK] ${article.legiarti} (art. ${article.articleNumber}) : ${parsed.diff.totalCases} cas (${parsed.diff.thresholdCasesIncluded} aux seuils, 0 div.), mutation ${parsed.mut.killedMutants}/${parsed.mut.totalMutants} (${parsed.mut.killScorePct} %).`,
-  );
-  console.log(`  - ${manifestPath}`);
-  console.log(`  - ${diffPath}`);
-  console.log(`  - ${mutPath}`);
+  )
+  console.log(`  - ${manifestPath}`)
+  console.log(`  - ${diffPath}`)
+  console.log(`  - ${mutPath}`)
 }
 
 if (import.meta.main) {
-  const [cmd, legiarti, specPath, ...rest] = process.argv.slice(2);
+  const [cmd, legiarti, specPath, ...rest] = process.argv.slice(2)
   if (!cmd || !legiarti || !LEGIARTI_RE.test(legiarti)) {
     console.error(
-      "Usage:\n  bun scripts/run-n4.ts inspect <LEGIARTI>\n  bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <id>]",
-    );
-    process.exit(2);
+      'Usage:\n  bun scripts/run-n4.ts inspect <LEGIARTI>\n  bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <id>]',
+    )
+    process.exit(2)
   }
-  const article = findArticle(legiarti);
-  if (cmd === "inspect") {
-    runInspect(article);
-  } else if (cmd === "run") {
+  const article = findArticle(legiarti)
+  if (cmd === 'inspect') {
+    runInspect(article)
+  } else if (cmd === 'run') {
     if (!specPath) {
-      console.error("Usage : bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <id>]");
-      process.exit(2);
+      console.error('Usage : bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <id>]')
+      process.exit(2)
     }
-    const slugIdx = rest.indexOf("--slug");
-    const customSlug = slugIdx >= 0 ? rest[slugIdx + 1] : undefined;
-    runN4(article, specPath, customSlug);
+    const slugIdx = rest.indexOf('--slug')
+    const customSlug = slugIdx >= 0 ? rest[slugIdx + 1] : undefined
+    runN4(article, specPath, customSlug)
   } else {
-    console.error(`Commande inconnue : ${cmd} (attendu : inspect | run)`);
-    process.exit(2);
+    console.error(`Commande inconnue : ${cmd} (attendu : inspect | run)`)
+    process.exit(2)
   }
 }
