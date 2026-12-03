@@ -1,0 +1,171 @@
+#### Article 218|LEGIARTI000006308665
+
+Sous réserve des dispositions des a à f du I de l'article 219, l'impôt sur les sociétés est établi sous une cote unique au nom de la personne morale ou association pour l'ensemble de ses activités imposables en France.
+
+```catala
+déclaration énumération EtablissementIS218Titulaire:
+  -- PersonneMoraleOuAssociation
+  -- SociétéOuGérantConnuDesTiers
+  -- SociétéOuGérantÀQualifier
+  -- Société
+  -- RégimeRéservéPar219
+
+déclaration champ d'application EtablissementIS218:
+  entrée date_d_application contenu date
+  entrée appréciation_dispositions_219_applicables contenu booléen
+  entrée appréciation_cas_du_206_4 contenu booléen
+  entrée appréciation_gérant_connu_des_tiers contenu optionnel de booléen
+  résultat cote_unique_selon_premier_alinéa contenu optionnel de booléen
+  résultat titulaire_selon_218 contenu EtablissementIS218Titulaire
+  interne titulaire_selon_premier_alinéa contenu EtablissementIS218Titulaire
+
+champ d'application EtablissementIS218:
+  # LEGIARTI000006308665, début de validité de la version.
+  assertion date_d_application >= |2003-12-31|
+
+  # CGI, article 218, alinéa 1 : cote unique sous réserve des dispositions visées de l'article 219.
+  définition cote_unique_selon_premier_alinéa égal à
+    si appréciation_dispositions_219_applicables alors Absent
+    sinon Présent contenu vrai
+
+  # CGI, article 218, alinéa 1 : titulaire selon la règle de principe ou régime réservé.
+  définition titulaire_selon_premier_alinéa égal à
+    si appréciation_dispositions_219_applicables alors RégimeRéservéPar219
+    sinon PersonneMoraleOuAssociation
+```
+
+Dans les cas visés au 4 de l'article 206, l'impôt est établi au nom de la société ou du gérant connu des tiers.
+
+```catala
+champ d'application EtablissementIS218:
+  # CGI, article 218, alinéa 2 : titulaires possibles dans les cas visés au 4 de l'article 206.
+  définition titulaire_selon_218 égal à
+    si appréciation_cas_du_206_4 alors
+      (selon appréciation_gérant_connu_des_tiers sous forme
+      -- Présent contenu connu :
+        si connu alors SociétéOuGérantConnuDesTiers sinon Société
+      -- Absent : SociétéOuGérantÀQualifier)
+    sinon titulaire_selon_premier_alinéa
+```
+
+Interface `EtablissementIS218@v1`. Version applicable à compter du 2003-12-31, sans date de fin connue.
+
+La sortie sur la cote unique décrit la règle du premier alinéa pour les activités imposables en
+France. Elle vaut `Absent` quand la réserve de l'article 219 s'applique. Le second alinéa fixe les
+titulaires possibles dans le cas du 4 de l'article 206, y compris si la sortie sur la cote est absente.
+Lorsque le gérant est connu des tiers, la sortie conserve l'alternative avec la société. Si son statut
+reste à établir, la sortie conserve la société et signale que le gérant reste à qualifier.
+
+```catala
+#[test]
+déclaration champ d'application TestEtablissementIS218Principe:
+  dossier champ d'application EtablissementIS218
+
+champ d'application TestEtablissementIS218Principe:
+  # LEGIARTI000006308665, début de validité de la version.
+  définition dossier.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : la cote est unique au nom de la personne morale ou association.
+  définition dossier.appréciation_dispositions_219_applicables égal à faux
+  définition dossier.appréciation_cas_du_206_4 égal à faux
+  définition dossier.appréciation_gérant_connu_des_tiers égal à Présent contenu vrai
+  assertion dossier.cote_unique_selon_premier_alinéa = (Présent contenu vrai)
+  assertion dossier.titulaire_selon_218 = PersonneMoraleOuAssociation
+
+#[test]
+déclaration champ d'application TestEtablissementIS218Reserve:
+  dossier champ d'application EtablissementIS218
+
+champ d'application TestEtablissementIS218Reserve:
+  # LEGIARTI000006308665, début de validité de la version.
+  définition dossier.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : la réserve écarte la règle générale de cote et de titulaire.
+  définition dossier.appréciation_dispositions_219_applicables égal à vrai
+  définition dossier.appréciation_cas_du_206_4 égal à faux
+  définition dossier.appréciation_gérant_connu_des_tiers égal à Présent contenu vrai
+  assertion dossier.cote_unique_selon_premier_alinéa = Absent
+  assertion dossier.titulaire_selon_218 = RégimeRéservéPar219
+
+#[test]
+déclaration champ d'application TestEtablissementIS218GerantConnu:
+  dossier champ d'application EtablissementIS218
+
+champ d'application TestEtablissementIS218GerantConnu:
+  # LEGIARTI000006308665, début de validité de la version.
+  définition dossier.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : la société et le gérant connu des tiers sont les titulaires possibles.
+  définition dossier.appréciation_dispositions_219_applicables égal à faux
+  définition dossier.appréciation_cas_du_206_4 égal à vrai
+  définition dossier.appréciation_gérant_connu_des_tiers égal à Présent contenu vrai
+  assertion dossier.cote_unique_selon_premier_alinéa = (Présent contenu vrai)
+  assertion dossier.titulaire_selon_218 = SociétéOuGérantConnuDesTiers
+
+#[test]
+déclaration champ d'application TestEtablissementIS218GerantInconnu:
+  dossier champ d'application EtablissementIS218
+
+champ d'application TestEtablissementIS218GerantInconnu:
+  # LEGIARTI000006308665, début de validité de la version.
+  définition dossier.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : la société est le seul titulaire possible.
+  définition dossier.appréciation_dispositions_219_applicables égal à faux
+  définition dossier.appréciation_cas_du_206_4 égal à vrai
+  définition dossier.appréciation_gérant_connu_des_tiers égal à Présent contenu faux
+  assertion dossier.cote_unique_selon_premier_alinéa = (Présent contenu vrai)
+  assertion dossier.titulaire_selon_218 = Société
+
+#[test]
+déclaration champ d'application TestEtablissementIS218GerantAQualifier:
+  dossier champ d'application EtablissementIS218
+
+champ d'application TestEtablissementIS218GerantAQualifier:
+  # LEGIARTI000006308665, début de validité de la version.
+  définition dossier.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : la société demeure possible et le statut du gérant reste à établir.
+  définition dossier.appréciation_dispositions_219_applicables égal à faux
+  définition dossier.appréciation_cas_du_206_4 égal à vrai
+  définition dossier.appréciation_gérant_connu_des_tiers égal à Absent
+  assertion dossier.cote_unique_selon_premier_alinéa = (Présent contenu vrai)
+  assertion dossier.titulaire_selon_218 = SociétéOuGérantÀQualifier
+
+#[test]
+déclaration champ d'application TestEtablissementIS218ReserveEtGerantConnu:
+  dossier champ d'application EtablissementIS218
+
+champ d'application TestEtablissementIS218ReserveEtGerantConnu:
+  # LEGIARTI000006308665, début de validité de la version.
+  définition dossier.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : la cote relève de la réserve et le second alinéa conserve les deux titulaires possibles.
+  définition dossier.appréciation_dispositions_219_applicables égal à vrai
+  définition dossier.appréciation_cas_du_206_4 égal à vrai
+  définition dossier.appréciation_gérant_connu_des_tiers égal à Présent contenu vrai
+  assertion dossier.cote_unique_selon_premier_alinéa = Absent
+  assertion dossier.titulaire_selon_218 = SociétéOuGérantConnuDesTiers
+
+#[test]
+déclaration champ d'application TestEtablissementIS218ReserveEtGerantInconnu:
+  dossier champ d'application EtablissementIS218
+
+champ d'application TestEtablissementIS218ReserveEtGerantInconnu:
+  # LEGIARTI000006308665, début de validité de la version.
+  définition dossier.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : la cote relève de la réserve et le second alinéa conserve la société seule.
+  définition dossier.appréciation_dispositions_219_applicables égal à vrai
+  définition dossier.appréciation_cas_du_206_4 égal à vrai
+  définition dossier.appréciation_gérant_connu_des_tiers égal à Présent contenu faux
+  assertion dossier.cote_unique_selon_premier_alinéa = Absent
+  assertion dossier.titulaire_selon_218 = Société
+
+#[test]
+déclaration champ d'application TestEtablissementIS218ReserveEtGerantAQualifier:
+  dossier champ d'application EtablissementIS218
+
+champ d'application TestEtablissementIS218ReserveEtGerantAQualifier:
+  # LEGIARTI000006308665, début de validité de la version.
+  définition dossier.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : la cote relève de la réserve et le second alinéa conserve la société et le gérant à qualifier.
+  définition dossier.appréciation_dispositions_219_applicables égal à vrai
+  définition dossier.appréciation_cas_du_206_4 égal à vrai
+  définition dossier.appréciation_gérant_connu_des_tiers égal à Absent
+  assertion dossier.cote_unique_selon_premier_alinéa = Absent
+  assertion dossier.titulaire_selon_218 = SociétéOuGérantÀQualifier
+```
