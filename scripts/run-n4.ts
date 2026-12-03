@@ -317,7 +317,7 @@ print(json.dumps({"diff": diff_report, "mut": mut_report}, indent=2, ensure_asci
   if (euroThresholds.length > 0) {
     const joined = parsed.diff.thresholdsTested
       .join(' | ')
-      .replace(/(?<=\d)[\s\u00A0\u202F]+(?=\d)/g, '')
+      .replace(/(?<=\d)[ \u00A0\u202F]+(?=\d)/g, '')
       .replace(/\s+/g, ' ')
     const hasToken = (n: number) => new RegExp(`(?<!\\d)${n}(?!\\d)`).test(joined)
     for (const threshold of euroThresholds) {
