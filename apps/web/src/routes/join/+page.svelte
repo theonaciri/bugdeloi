@@ -9,12 +9,15 @@ import {
 } from '#lib/components/editorial/index.ts'
 import { CopyButton } from '#lib/components/ui/index.ts'
 import { formatInt } from '#lib/format.ts'
+import { tabKeys } from '#lib/tabs.ts'
 import { page } from '$app/state'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
 
 let track = $state<'tokens' | 'juriste' | 'partager'>('tokens')
+const tabsId = $props.id()
+const releaseSubmitted = $derived(data.commands.release.replace('reason=other', 'reason=submitted'))
 const joinUrl = $derived(`${data.origin}/join.txt`)
 const requestedTask = $derived(page.url.searchParams.get('task'))
 </script>
@@ -46,6 +49,11 @@ const requestedTask = $derived(page.url.searchParams.get('task'))
         {/if}
         Votre agent tourne chez vous, sans clé API partagée, et votre pseudo GitHub est cité publiquement.
       </p>
+      <p class="text-small text-muted">
+        Les <strong class="text-ink">tokens</strong> sont les unités de texte que consomme un modèle d’IA pour lire
+        et écrire. Votre abonnement (Claude, ChatGPT, Gemini…) en inclut un quota : ce qui reste inutilisé peut
+        servir ici, sans rien transférer au site.
+      </p>
     </div>
 
     {#if !data.available}
@@ -61,10 +69,13 @@ const requestedTask = $derived(page.url.searchParams.get('task'))
 
     <!-- Contrôle segmenté des 3 voies citoyennes -->
     <div class="pt-2 space-y-5">
-      <div class="seg-control" role="tablist" aria-label="Choisir votre façon de participer">
+      <div class="seg-control" role="tablist" aria-label="Choisir votre façon de participer" use:tabKeys>
         <button
           type="button"
           role="tab"
+          id={`${tabsId}-tokens`}
+          aria-controls={`${tabsId}-panel`}
+          tabindex={track === 'tokens' ? 0 : -1}
           class="seg-btn"
           aria-selected={track === 'tokens'}
           onclick={() => (track = 'tokens')}
@@ -75,6 +86,9 @@ const requestedTask = $derived(page.url.searchParams.get('task'))
         <button
           type="button"
           role="tab"
+          id={`${tabsId}-juriste`}
+          aria-controls={`${tabsId}-panel`}
+          tabindex={track === 'juriste' ? 0 : -1}
           class="seg-btn"
           aria-selected={track === 'juriste'}
           onclick={() => (track = 'juriste')}
@@ -85,6 +99,9 @@ const requestedTask = $derived(page.url.searchParams.get('task'))
         <button
           type="button"
           role="tab"
+          id={`${tabsId}-partager`}
+          aria-controls={`${tabsId}-panel`}
+          tabindex={track === 'partager' ? 0 : -1}
           class="seg-btn"
           aria-selected={track === 'partager'}
           onclick={() => (track = 'partager')}
@@ -94,6 +111,7 @@ const requestedTask = $derived(page.url.searchParams.get('task'))
         </button>
       </div>
 
+      <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${track}`}>
       {#if track === 'juriste'}
         <div class="max-w-[48rem] rounded-[var(--radius-lg)] border border-line bg-surface p-6 space-y-3">
           <h2 class="text-title text-ink">Relire les choix d’interprétation (niveau N5) et qualifier les écarts</h2>
@@ -120,12 +138,20 @@ const requestedTask = $derived(page.url.searchParams.get('task'))
           </p>
           <ShareButton
             title="BugDeLoi · Utilisez vos tokens IA restants pour clarifier la loi"
-            text={`Il reste encore ${formatInt(data.remaining)} articles au niveau N0 Brut sur BugDeLoi : chacun peut donner ses tokens IA inutilisés pour clarifier le droit français.`}
+            text={data.statsAvailable
+              ? `Il reste encore ${formatInt(data.remaining)} articles au niveau N0 Brut sur BugDeLoi : chacun peut utiliser ses crédits IA inutilisés pour clarifier le droit français.`
+              : 'Sur BugDeLoi, chacun peut utiliser ses crédits IA inutilisés pour clarifier le droit français.'}
             path="/join"
             label="Partager l’appel"
           />
         </div>
+      {:else}
+        <p class="max-w-[48rem] text-body text-muted">
+          Copiez la consigne ci-dessus et collez-la dans votre outil d’IA. Il réserve une tâche, travaille sur votre
+          machine avec votre abonnement, puis dépose sa proposition pour relecture humaine.
+        </p>
       {/if}
+      </div>
     </div>
   </div>
 </section>
@@ -255,7 +281,15 @@ const requestedTask = $derived(page.url.searchParams.get('task'))
 
           <div class="cmd-raw">
             <div class="flex items-center justify-between gap-2 pb-1.5">
-              <span class="text-small font-semibold text-obs-muted">3. Libérer le bail (submitted ou autre motif)</span>
+              <span class="text-small font-semibold text-obs-muted">3. Après dépôt de la PR : libérer avec submitted</span>
+              <CopyButton text={releaseSubmitted} label="Copier" tone="observatory" size="xs" />
+            </div>
+            <pre class="overflow-x-auto text-[0.8125rem]"><code>{releaseSubmitted}</code></pre>
+          </div>
+
+          <div class="cmd-raw">
+            <div class="flex items-center justify-between gap-2 pb-1.5">
+              <span class="text-small font-semibold text-obs-muted">Sans dépôt : rendre la tâche (remplacez other par le bon motif)</span>
               <CopyButton text={data.commands.release} label="Copier" tone="observatory" size="xs" />
             </div>
             <pre class="overflow-x-auto text-[0.8125rem]"><code>{data.commands.release}</code></pre>

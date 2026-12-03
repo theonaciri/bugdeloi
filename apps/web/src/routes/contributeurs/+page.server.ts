@@ -1,23 +1,31 @@
 import { CACHE } from '#lib/server/http.ts'
-import { contributorsSummary, getLevelCounts } from '#lib/server/queries.ts'
+import { contributorsSummary, contributorTotals, getLevelCounts } from '#lib/server/queries.ts'
 import type { PageServerLoad } from './$types'
 
 export const load: PageServerLoad = async ({ setHeaders }) => {
   setHeaders({ 'cache-control': CACHE.live })
   try {
-    const [contributors, levels] = await Promise.all([contributorsSummary(100), getLevelCounts()])
+    // Les totaux sont comptés sans limite ; seules les cartes sont limitées à 100.
+    const [contributors, totals, levels] = await Promise.all([
+      contributorsSummary(100),
+      contributorTotals(),
+      getLevelCounts(),
+    ])
     const totalInForce = Object.values(levels).reduce((sum, n) => sum + n, 0)
-    const totalSubmitted = contributors.reduce((sum, c) => sum + c.submitted, 0)
     return {
+      available: true,
       contributors,
-      totalSubmitted,
+      totalContributors: totals.contributors,
+      totalSubmitted: totals.submitted,
       remaining: levels.N0,
       totalInForce,
       engaged: totalInForce - levels.N0,
     }
   } catch {
     return {
+      available: false,
       contributors: [],
+      totalContributors: 0,
       totalSubmitted: 0,
       remaining: 0,
       totalInForce: 0,

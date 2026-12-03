@@ -62,7 +62,7 @@ const ariaLabel = $derived(
   data-ref={refRing ? 'true' : undefined}
   role="img"
   aria-label={ariaLabel}
-  title={`${levelName(level)} — ${LEVEL_INFO[level].meaning}`}
+  title={`${levelName(level)} : ${LEVEL_INFO[level].meaning}`}
 >
   <svg viewBox="0 0 68 20" class="gauge-svg" aria-hidden="true">
     {#each [0, 1, 2, 3, 4] as idx (idx)}

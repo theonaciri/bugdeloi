@@ -174,7 +174,7 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
       <div class="rounded-[var(--radius-lg)] border border-line bg-bg p-6 space-y-2">
         <p class="font-display text-body font-bold text-ink">Aucune traduction disponible pour l’instant.</p>
         <p class="text-small text-muted">
-          Une traduction s’ouvre dès qu’une fiche d’analyse (N0 → N1) est fusionnée.
+          Une traduction s’ouvre dès qu’une fiche d’analyse classée « calculable » ou « mixte » est fusionnée.
           <a href={href({ role: 'analyst', page: 1 })}>Voir les analyses à prendre</a>.
         </p>
       </div>

@@ -22,6 +22,7 @@ let {
 
 let open = $state(false)
 let copied = $state(false)
+let copyFailed = $state(false)
 
 const url = $derived(path ? `${page.url.origin}${path}` : page.url.href)
 const blueskyHref = $derived(`https://bsky.app/intent/compose?text=${encodeURIComponent(`${text}\n${url}`)}`)
@@ -48,11 +49,14 @@ async function copyLink() {
   try {
     await navigator.clipboard.writeText(url)
     copied = true
+    copyFailed = false
     setTimeout(() => {
       copied = false
     }, 2200)
   } catch {
-    // Rien si le presse-papiers est refusé.
+    // Presse-papiers refusé : on affiche le lien à copier à la main.
+    copied = false
+    copyFailed = true
   }
 }
 </script>
@@ -79,6 +83,13 @@ async function copyLink() {
           <span>Copier le lien</span>
         {/if}
       </button>
+      {#if copyFailed}
+        <label class="copy-fallback">
+          <span>Copie impossible : sélectionnez le lien</span>
+          <input type="text" readonly value={url} onfocus={(e) => e.currentTarget.select()} />
+        </label>
+      {/if}
+      <span class="sr-only" aria-live="polite">{copied ? 'Lien copié.' : copyFailed ? 'Copie impossible, lien affiché.' : ''}</span>
       <a href={blueskyHref} target="_blank" rel="external noopener" class="share-item" onclick={() => (open = false)}>
         <ExternalLink class="size-3.5" aria-hidden="true" />
         <span>Bluesky</span>
@@ -96,6 +107,23 @@ async function copyLink() {
 </div>
 
 <style>
+  .copy-fallback {
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .copy-fallback input {
+    width: 100%;
+    min-width: 12rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+  }
   .share-wrap {
     position: relative;
     display: inline-flex;

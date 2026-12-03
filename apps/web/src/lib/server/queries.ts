@@ -5,7 +5,7 @@
  *
  * Conventions :
  * - « en vigueur » = `articleInForce()` (@bugdeloi/db/predicates) : intervalle de dates DILA qui contient
- *   la date de projection du code et état non exclu — même règle que l'arbre de la carte (ingestion) ;
+ *   la date de projection du code et état non exclu, même règle que l'arbre de la carte (ingestion) ;
  *   inclut `ABROGE_DIFF` (abrogation programmée, pas encore effective) ;
  * - un article sans ligne dans `article_status` est au niveau N0 (ingéré = N0 par définition) ;
  * - les anomalies ne sont comptées qu'aux statuts publics (`qualified`, `published`), jamais
@@ -1643,7 +1643,10 @@ export interface ArticleContributor {
   completed: boolean
 }
 
-/** Contributeurs ayant réservé ou déposé une tâche sur un article précis (`LEGIARTI`). */
+/**
+ * Contributeurs d'un article précis (`LEGIARTI`) : tâches déposées, ou bail encore actif.
+ * Un bail expiré ou rendu sans dépôt n'est pas publié (le pseudo n'a rien produit sur l'article).
+ */
 export async function articleContributors(articleId: string): Promise<ArticleContributor[]> {
   if (!LEGIARTI_RE.test(articleId)) return []
   const rows = await db()
@@ -1656,7 +1659,13 @@ export async function articleContributors(articleId: string): Promise<ArticleCon
       startedAt: deskTask.leaseStartedAt,
     })
     .from(deskTask)
-    .where(and(sql`${deskTask.payload}->>'node' = ${articleId}`, isNotNull(deskTask.leaseHandle)))
+    .where(
+      and(
+        sql`${deskTask.payload}->>'node' = ${articleId}`,
+        isNotNull(deskTask.leaseHandle),
+        sql`(${deskTask.completedAt} is not null or ${deskTask.leaseExpiresAt} > statement_timestamp())`,
+      ),
+    )
     .orderBy(desc(sql`coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt})`))
     .limit(12)
 
@@ -1671,6 +1680,39 @@ export async function articleContributors(articleId: string): Promise<ArticleCon
       startedAt: ISO(r.startedAt),
       completed: r.completedAt !== null,
     }))
+}
+
+/** Auteur principal d'une traduction : premier contributeur qui a déposé une tâche `translate`. */
+export function primaryTranslator(contributors: ArticleContributor[]): ArticleContributor | null {
+  return contributors.find((c) => c.completed && c.role === 'translate') ?? null
+}
+
+export interface ContributorTotals {
+  /** Pseudos distincts ayant au moins une tâche déposée. */
+  contributors: number
+  /** Tâches déposées (tous pseudos, sans limite d'affichage). */
+  submitted: number
+}
+
+/** Totaux globaux du mur des contributeurs, calculés sans la limite d'affichage des cartes. */
+export async function contributorTotals(): Promise<ContributorTotals> {
+  const [row] = await db()
+    .select({
+      contributors: sql<number>`count(distinct ${deskTask.leaseHandle})`.mapWith(Number),
+      submitted: count(),
+    })
+    .from(deskTask)
+    .where(and(isNotNull(deskTask.leaseHandle), isNotNull(deskTask.completedAt)))
+  return { contributors: row?.contributors ?? 0, submitted: row?.submitted ?? 0 }
+}
+
+/** Vrai si le pseudo a au moins une tâche au guichet (seuls ces pseudos ont un avatar distant). */
+export async function isKnownContributor(handle: string): Promise<boolean> {
+  const [row] = await db()
+    .select({ n: count() })
+    .from(deskTask)
+    .where(sql`lower(${deskTask.leaseHandle}) = lower(${handle})`)
+  return (row?.n ?? 0) > 0
 }
 
 // ---------------------------------------------------------------------------

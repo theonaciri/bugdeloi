@@ -1,8 +1,9 @@
 <script lang="ts">
 import { AlertTriangle, Check, ChevronDown, FileText, Radio, ShieldAlert } from '@lucide/svelte'
-import type { Snippet } from 'svelte'
+import { type Snippet, untrack } from 'svelte'
 import { familyMeta, INSTITUTIONAL_ACTORS } from '#lib/authors.ts'
 import type { Level } from '#lib/levels.ts'
+import { tabKeys } from '#lib/tabs.ts'
 import ProofGauge from './ProofGauge.svelte'
 import ShareButton from './ShareButton.svelte'
 
@@ -71,12 +72,9 @@ let {
   tabs?: FactTab[]
 } = $props()
 
-let open = $state(false)
-let activeTab = $state('')
-
-$effect(() => {
-  if (defaultOpen) open = true
-})
+let open = $state(untrack(() => defaultOpen))
+let activeTab = $state(untrack(() => tabs[0]?.id ?? ''))
+const uid = $props.id()
 
 $effect(() => {
   if (tabs.length > 0 && !tabs.some((t) => t.id === activeTab)) {
@@ -196,11 +194,14 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
 
           {#if tabs.length > 0}
             <div class="fact-tabs-wrap">
-              <div class="seg-control" role="tablist" aria-label="Détails de la vérification">
+              <div class="seg-control" role="tablist" aria-label="Détails de la vérification" use:tabKeys>
                 {#each tabs as t (t.id)}
                   <button
                     type="button"
                     role="tab"
+                    id={`${uid}-tab-${t.id}`}
+                    aria-controls={`${uid}-panel`}
+                    tabindex={activeTab === t.id ? 0 : -1}
                     class="seg-btn"
                     aria-selected={activeTab === t.id}
                     onclick={() => (activeTab = t.id)}
@@ -211,7 +212,12 @@ const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ??
               </div>
 
               {#if activeTabObj}
-                <div role="tabpanel" class="fact-tabpanel">
+                <div
+                  role="tabpanel"
+                  id={`${uid}-panel`}
+                  aria-labelledby={`${uid}-tab-${activeTabObj.id}`}
+                  class="fact-tabpanel"
+                >
                   {@render activeTabObj.content()}
                 </div>
               {/if}

@@ -9,8 +9,9 @@ import {
   Sparkles,
   Zap,
 } from '@lucide/svelte'
-import type { Snippet } from 'svelte'
+import { type Snippet, untrack } from 'svelte'
 import type { INSTITUTIONAL_ACTORS } from '#lib/authors.ts'
+import { tabKeys } from '#lib/tabs.ts'
 import AuthorChip from './AuthorChip.svelte'
 import ShareBar from './ShareBar.svelte'
 
@@ -78,14 +79,9 @@ let {
   children?: Snippet<[string]>
 } = $props()
 
-let open = $state(false)
-let initializedOpen = false
-$effect(() => {
-  if (!initializedOpen) {
-    open = defaultOpen
-    initializedOpen = true
-  }
-})
+// État initial lu une fois (rendu serveur compris) : `defaultOpen` atteint le HTML servi.
+let open = $state(untrack(() => defaultOpen))
+const uid = $props.id()
 
 $effect(() => {
   if (tabs.length > 0 && !activeTab) {
@@ -187,11 +183,14 @@ const IconComponent = $derived(
           </div>
 
           {#if tabs.length > 0}
-            <div class="v-tablist" role="tablist" aria-label="Détails de la vérification">
+            <div class="v-tablist" role="tablist" aria-label="Détails de la vérification" use:tabKeys>
               {#each tabs as tab (tab.id)}
                 <button
                   type="button"
                   role="tab"
+                  id={`${uid}-tab-${tab.id}`}
+                  aria-controls={`${uid}-panel`}
+                  tabindex={activeTab === tab.id ? 0 : -1}
                   aria-selected={activeTab === tab.id}
                   class="v-tab"
                   onclick={() => (activeTab = tab.id)}
@@ -203,7 +202,12 @@ const IconComponent = $derived(
           {/if}
 
           {#if children}
-            <div class="v-body">
+            <div
+              class="v-body"
+              id={`${uid}-panel`}
+              role={tabs.length > 0 ? 'tabpanel' : undefined}
+              aria-labelledby={tabs.length > 0 ? `${uid}-tab-${activeTab}` : undefined}
+            >
               {@render children(activeTab)}
             </div>
           {/if}

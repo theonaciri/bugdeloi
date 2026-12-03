@@ -17,19 +17,23 @@ let { data }: PageProps = $props()
   <meta property="og:title" content="Merci aux contributeurs de BugDeLoi" />
   <meta
     property="og:description"
-    content={`${formatInt(data.contributors.length)} contributeurs ont déjà déposé ${formatInt(data.totalSubmitted)} tâches pour clarifier la loi française.`}
+    content={`${formatInt(data.totalContributors)} contributeurs ont déjà déposé ${formatInt(data.totalSubmitted)} tâches pour clarifier la loi française.`}
   />
 </svelte:head>
 
 <section class="border-b border-line bg-bg py-14 sm:py-20" aria-labelledby="merci-title">
   <div class="container-page space-y-6">
     <h1 id="merci-title" class="text-display-xl text-ink">Merci.</h1>
+    {#if data.available}
     <p class="max-w-[54ch] text-claim font-medium text-muted">
-      <strong class="text-ink tabular">{formatInt(data.contributors.length)} contributeurs</strong> ont déjà déposé
-      <strong class="text-ink tabular">{formatInt(data.totalSubmitted)} tâches</strong>. Il reste encore
-      <strong class="text-brand-strong tabular">{formatInt(data.remaining)} articles au niveau N0 Brut</strong> sur
-      {formatInt(data.totalInForce)} en vigueur.
-    </p>
+        <strong class="text-ink tabular">{formatInt(data.totalContributors)} contributeurs</strong> ont déjà déposé
+        <strong class="text-ink tabular">{formatInt(data.totalSubmitted)} tâches</strong>. Il reste encore
+        <strong class="text-brand-strong tabular">{formatInt(data.remaining)} articles au niveau N0 Brut</strong> sur
+        {formatInt(data.totalInForce)} en vigueur.
+      </p>
+    {:else}
+      <p class="max-w-[54ch] text-claim font-medium text-muted">Les compteurs sont momentanément indisponibles.</p>
+    {/if}
     <div class="flex flex-wrap items-center gap-4 pt-1">
       <a href="/join" class="btn btn-primary">
         <span>Ajouter mon pseudo</span>
@@ -37,7 +41,9 @@ let { data }: PageProps = $props()
       </a>
       <ShareButton
         title="Merci aux contributeurs de BugDeLoi"
-        text={`Déjà ${formatInt(data.totalSubmitted)} tâches déposées sur BugDeLoi. Il reste ${formatInt(data.remaining)} articles au niveau N0 Brut à cartographier.`}
+        text={data.available
+          ? `Déjà ${formatInt(data.totalSubmitted)} tâches déposées sur BugDeLoi. Il reste ${formatInt(data.remaining)} articles au niveau N0 Brut à cartographier.`
+          : 'Aidez à cartographier la loi française sur BugDeLoi.'}
         path="/contributeurs"
       />
     </div>

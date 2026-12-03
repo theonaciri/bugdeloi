@@ -76,7 +76,8 @@ let list = $state<HTMLOListElement>()
 let stage = $state<HTMLDivElement>()
 const items: HTMLLIElement[] = []
 
-const reachedByArticle = $derived(specimen.level ? LEVEL_RANK[specimen.level] : 0)
+// ★ Référence est hors échelle : il n'établit aucune étape BugDeLoi au-delà de N0.
+const reachedByArticle = $derived(specimen.level && specimen.level !== 'REF' ? LEVEL_RANK[specimen.level] : 0)
 const stepRank = $derived(LEVEL_RANK[STEPS[active]?.level ?? 'N0'])
 
 const lawParts = $derived.by(() => {

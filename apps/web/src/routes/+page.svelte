@@ -105,7 +105,7 @@ const c03Deltas = $derived(
 
       <div class="flex flex-wrap items-center gap-5 pt-1">
         <a href="/join" class="btn btn-primary">
-          <span>Donner mes tokens restants</span>
+          <span>Contribuer avec mes crédits IA</span>
           <ArrowRight class="size-4" aria-hidden="true" />
         </a>
         <a
@@ -189,9 +189,10 @@ const c03Deltas = $derived(
       {#if feedFilter === 'all' || feedFilter === 'impots'}
         {#snippet cliffSummary()}
           <p>
-            Le barème d’impôt sur le revenu est continu, mais l’article 1657 1 bis du CGI fixe un seuil de recouvrement
-            à {formatInt(c06.cliff.impotApresEuros)} € : en dessous, l’impôt n’est pas mis en recouvrement ; au-delà, il
-            est dû en totalité.
+            Le barème d’impôt sur le revenu est continu, mais l’article 1657 1 bis du CGI prévoit un seuil de mise en
+            recouvrement : en dessous, l’impôt n’est pas recouvré ; au-delà, il est dû en totalité. Pour ce foyer, le
+            balayage mesure {formatInt(c06.cliff.impotAvantEuros)} € d’impôt à {formatInt(c06.cliff.revenuAvantEuros)} €
+            de revenu, puis {formatInt(c06.cliff.impotApresEuros)} € à {formatInt(c06.cliff.revenuApresEuros)} €.
           </p>
         {/snippet}
 
@@ -251,7 +252,7 @@ const c03Deltas = $derived(
           verdictTone="watch"
           authorInstitution="openfisca"
           shareTitle={`BugDeLoi · +${c06.stepEuros} € de revenu, +${formatInt(c06.cliff.impotApresEuros)} € d’impôt (candidat C0.6)`}
-          shareText={`Sur le barème ${c06.millesime} (CGI art. 1657 1 bis), +1 € de revenu imposable déclenche +${c06.cliff.impotApresEuros} € d’impôt d’un coup — effet de seuil candidat reproduit sur BugDeLoi.`}
+          shareText={`Sur le barème ${c06.millesime} (CGI art. 1657 1 bis), +1 € de revenu imposable déclenche +${c06.cliff.impotApresEuros} € d’impôt d’un coup. Effet de seuil candidat reproduit sur BugDeLoi.`}
           sharePath="/experiences/ir"
           contextLinks={[
             { label: 'Simulateur impôt sur le revenu 2026', href: '/experiences/ir', meta: `${c06.totalCliffs1657} effets de seuil` },
@@ -527,8 +528,9 @@ const c03Deltas = $derived(
         </h2>
 
         <p class="max-w-[50ch] text-body text-muted">
-          Il vous reste des tokens dans votre abonnement IA ? Prêtez-les à la loi. Votre agent travaille sur votre
-          machine, une autre personne relit, et votre pseudo reste sur l’article.
+          Il vous reste des crédits dans votre abonnement IA (les « tokens » qu’un modèle consomme pour lire et
+          écrire) ? Utilisez-les pour la loi. Votre agent travaille sur votre machine, une autre personne relit, et
+          votre pseudo reste sur l’article.
         </p>
 
         <CommandBlock {joinUrl} showAgents={true} />
@@ -540,7 +542,7 @@ const c03Deltas = $derived(
           </a>
           <ShareButton
             title="BugDeLoi · Cartographier la loi française ensemble"
-            text="Utilisez vos tokens IA restants pour clarifier et tester la loi française sur BugDeLoi."
+            text="Utilisez vos crédits IA restants pour clarifier et tester la loi française sur BugDeLoi."
             path="/"
           />
         </div>

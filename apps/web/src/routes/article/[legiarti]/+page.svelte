@@ -10,6 +10,7 @@ import {
 } from '#lib/components/editorial/index.ts'
 import { etatLabel, formatDateTime, formatLegiDate, formatPeriod, linkTypeLabel } from '#lib/format.ts'
 import { LEVEL_INFO, type Level } from '#lib/levels.ts'
+import { tabKeys } from '#lib/tabs.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
@@ -17,6 +18,13 @@ const a = $derived(data.article)
 const title = $derived(a.num ? `Article ${a.num}` : a.id)
 
 let activeTab = $state<'texte' | 'doctrine' | 'liens'>('texte')
+const tabsId = $props.id()
+// Navigation entre articles ou versions : on revient au texte, et jamais sur un onglet Doctrine vide.
+$effect.pre(() => {
+  void a.id
+  activeTab = 'texte'
+})
+const shownTab = $derived(activeTab === 'doctrine' && data.doctrine.length === 0 ? 'texte' : activeTab)
 
 const ROLE_TO_LEVEL: Record<string, Level> = {
   analyst: 'N1',
@@ -123,11 +131,14 @@ const stationMeta = $derived.by(() => {
   <div class="bg-surface py-12 sm:py-16">
     <div class="container-page space-y-10">
       <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="seg-control" role="tablist" aria-label="Sections de l’article">
+        <div class="seg-control" role="tablist" aria-label="Sections de l’article" use:tabKeys>
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'texte'}
+            id={`${tabsId}-texte`}
+            aria-controls={`${tabsId}-panel`}
+            tabindex={shownTab === 'texte' ? 0 : -1}
+            aria-selected={shownTab === 'texte'}
             class="seg-btn"
             onclick={() => (activeTab = 'texte')}
           >
@@ -137,7 +148,10 @@ const stationMeta = $derived.by(() => {
             <button
               type="button"
               role="tab"
-              aria-selected={activeTab === 'doctrine'}
+              id={`${tabsId}-doctrine`}
+              aria-controls={`${tabsId}-panel`}
+              tabindex={shownTab === 'doctrine' ? 0 : -1}
+              aria-selected={shownTab === 'doctrine'}
               class="seg-btn"
               onclick={() => (activeTab = 'doctrine')}
             >
@@ -147,7 +161,10 @@ const stationMeta = $derived.by(() => {
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'liens'}
+            id={`${tabsId}-liens`}
+            aria-controls={`${tabsId}-panel`}
+            tabindex={shownTab === 'liens' ? 0 : -1}
+            aria-selected={shownTab === 'liens'}
             class="seg-btn"
             onclick={() => (activeTab = 'liens')}
           >
@@ -162,7 +179,8 @@ const stationMeta = $derived.by(() => {
         />
       </div>
 
-      {#if activeTab === 'texte'}
+      <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${shownTab}`}>
+      {#if shownTab === 'texte'}
         <section aria-labelledby="texte" class="max-w-[68ch] space-y-6">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="texte" class="text-title text-ink">Texte officiel</h2>
@@ -183,7 +201,7 @@ const stationMeta = $derived.by(() => {
             </div>
           {/if}
         </section>
-      {:else if activeTab === 'doctrine'}
+      {:else if shownTab === 'doctrine'}
         <section aria-labelledby="doctrine-tab" class="max-w-[68ch] space-y-5">
           <h2 id="doctrine-tab" class="text-title text-ink">Doctrine fiscale (BOFiP)</h2>
           <p class="text-body text-muted">
@@ -307,6 +325,7 @@ const stationMeta = $derived.by(() => {
           </div>
         </section>
       {/if}
+      </div>
 
       {#if a.coverage.length > 0}
         <section class="max-w-[68ch] rounded-[var(--radius-lg)] border border-gold-line bg-gold-soft/45 p-5 space-y-3" aria-labelledby="couverture">
@@ -326,8 +345,8 @@ const stationMeta = $derived.by(() => {
       <div class="max-w-[68ch]">
         <Disclosure title="Empreinte cryptographique & détails LEGI" badge="SHA-256">
           <p class="text-small text-muted">
-            Si une virgule du texte change, cette empreinte change aussi. Elle garantit que le code Catala cite la
-            version officielle à l’identique.
+            Empreinte du texte de cette version, tel qu’ingéré depuis LEGI : si une virgule change, l’empreinte change
+            aussi. Elle ne dit rien d’un code Catala ; le contrôle de citation à l’identique n’intervient qu’au niveau N2.
           </p>
           <dl class="mt-4 space-y-2.5 text-small">
             <div><dt class="font-semibold text-muted">LEGIARTI</dt><dd class="mono text-ink">{a.id}</dd></div>

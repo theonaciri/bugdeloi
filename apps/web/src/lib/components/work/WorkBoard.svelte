@@ -97,7 +97,13 @@ function moreHref(lane: BoardLane, column: Column): string | null {
               <a class="more" href={more}>{col === 'todo' ? `Voir les ${formatInt(n)} tâches` : 'Voir les articles'}</a>
             {/if}
             {#if col === 'todo' && lane.waiting > 0 && lane.stage !== 'analyse'}
-              <p class="waiting">+ {formatInt(lane.waiting)} articles analysés hors périmètre ou à préciser</p>
+              <p class="waiting">
+                {#if lane.stage === 'traduction'}
+                  + {formatInt(lane.waiting)} articles analysés non traduisibles (hors périmètre, à préciser ou texte modifié)
+                {:else}
+                  + {formatInt(lane.waiting)} articles au niveau {info.from} sans tâche ouverte
+                {/if}
+              </p>
             {/if}
           </div>
         {/each}

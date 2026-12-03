@@ -14,8 +14,8 @@ Trois objets signature portent toute l’interface :
 
 - **Papier** `#f7f4ee` (`--bg`), **surfaces secondaires** `#ede8df` (`--surface-2`), **encre** `#111218` (`--ink`). Le blanc `#ffffff` est réservé aux cartes du Fil et aux surfaces principales.
 - **Marque citoyenne** : émeraude `#0d7a56` (`--brand`), réservé au CTA « Participer » et aux liens.
-- **Rampe de preuve unique** : N0 `#e4e0d8`, N1 `#c3e3d2`, N2 `#86c9a8`, N3 `#3d9e76`, N4 `#17744f`, N5 `#0b3f2c`, anneau ★ Référence `#d99b18`.
-- **Verdicts du Fil** : conforme/reproduit `#16a06f → #0b6b49` (texte blanc), candidat à qualifier `#f4b23a → #e08f12` (texte encre `#111218` pour contraste ≥ 4,5:1), écart qualifié `#d63a5e → #b3123f` (texte blanc), en cours `#0284c7 → #0369a1` (texte blanc).
+- **Rampe de preuve unique** : N0 `#e4e0d8`, N1 `#c3e3d2`, N2 `#86c9a8`, N3 `#3d9e76` (texte encre `#111218`), N4 `#17744f`, N5 `#0b3f2c`, anneau ★ Référence `#d99b18`.
+- **Verdicts du Fil** : conforme/reproduit `#0e7f57 → #0b6b49` (texte blanc, ≥ 5:1 sur toute la largeur), candidat à qualifier `#f4b23a → #e08f12` (texte encre `#111218` pour contraste ≥ 4,5:1), écart qualifié `#d63a5e → #b3123f` (texte blanc), en cours `#0275b3 → #0369a1` (texte blanc, ≥ 5:1).
 - **Identité par code** (duotone photo + tag unique) : CGI or `#e0a21a`, CSS ciel `#2b8fd6`, CCH corail `#e2566f`.
 - **Sélection & surligneur** : ambre clair `#ffe7a8`.
 

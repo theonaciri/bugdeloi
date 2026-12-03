@@ -7,7 +7,7 @@ import { asLevel } from '#lib/levels.ts'
 import { readVerifications } from '#lib/server/c03-verifications.ts'
 import { db } from '#lib/server/db.ts'
 import { CACHE } from '#lib/server/http.ts'
-import { articleContributors, contributorsSummary, snapshot } from '#lib/server/queries.ts'
+import { articleContributors, contributorsSummary, primaryTranslator, snapshot } from '#lib/server/queries.ts'
 import summary from '../../../../replications/c0.3/summary.json'
 import c06Summary from '../../../../replications/c0.6/summary.json'
 import type { PageServerLoad } from './$types'
@@ -157,13 +157,22 @@ async function specimenLevel(legiarti: string) {
 export const load: PageServerLoad = async ({ setHeaders, url }) => {
   const c03 = { scores: summary.scores, cases: c03EuroCases, spotlights: c03Spotlights }
   try {
+    // L'instantané est indispensable ; l'attribution ne l'est pas : son échec vide seulement sa partie.
     const [snap, level, contributors, specimenAuthors] = await Promise.all([
       snapshot(),
-      specimen ? specimenLevel(specimen.legiarti) : Promise.resolve(null),
-      contributorsSummary(12),
-      specimen ? articleContributors(specimen.legiarti) : Promise.resolve([]),
+      specimen ? specimenLevel(specimen.legiarti).catch(() => null) : Promise.resolve(null),
+      contributorsSummary(12).catch((e) => {
+        console.error('[accueil] contributeurs indisponibles', e)
+        return []
+      }),
+      specimen
+        ? articleContributors(specimen.legiarti).catch((e) => {
+            console.error('[accueil] attribution du spécimen indisponible', e)
+            return []
+          })
+        : Promise.resolve([]),
     ])
-    const primaryAuthor = specimenAuthors[0] ?? null
+    const primaryAuthor = primaryTranslator(specimenAuthors)
     setHeaders({ 'cache-control': CACHE.live })
     return {
       snapshot: snap,

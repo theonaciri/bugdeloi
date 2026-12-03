@@ -20,7 +20,11 @@ const bofipByArticle = bofipIndex.articles as Record<string, BofipEntry[]>
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
   const a = await article(params.legiarti)
   if (!a) error(404, 'Article introuvable dans notre base')
-  const contributors = await articleContributors(a.id)
+  // L'attribution est secondaire : si sa requête échoue, la fiche s'affiche sans elle.
+  const contributors = await articleContributors(a.id).catch((e) => {
+    console.error('[article] attribution indisponible', e)
+    return []
+  })
   setHeaders({ 'cache-control': CACHE.data })
   const { contentHtml, notaHtml, ...rest } = a
   return {

@@ -29,7 +29,7 @@ let {
 
 const STATE_LABEL = {
   passed: 'Franchie',
-  current: 'Étape en cours',
+  current: 'Étape de cette tâche',
   next: 'Suivante',
   future: 'À venir',
 } as const

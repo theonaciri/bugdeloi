@@ -79,9 +79,11 @@ const firstNode = $derived(data.tasks[0]?.node ?? 'des articles du droit frança
       </div>
 
       <p class="text-claim font-medium text-ink">
-        A aidé à cartographier <strong class="tabular">{formatInt(data.counts.completed)}</strong>
-        tâche{data.counts.completed > 1 ? 's' : ''} du droit français{#if data.counts.active > 0}, dont
-          <strong class="text-brand-strong tabular">{formatInt(data.counts.active)} en cours</strong>{/if}.
+        <strong class="tabular">{formatInt(data.counts.completed)}</strong>
+        tâche{data.counts.completed > 1 ? 's' : ''} déposée{data.counts.completed > 1 ? 's' : ''} et
+        <strong class="text-brand-strong tabular">{formatInt(data.counts.active)}</strong>
+        en cours.
+        <a href="/methode#compteur-contributeurs" class="text-small font-semibold">Comment c’est compté</a>
       </p>
 
       <div class="grid grid-cols-12 sm:grid-cols-24 gap-1" aria-hidden="true">

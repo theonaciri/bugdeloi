@@ -35,6 +35,8 @@ let {
 } = $props()
 
 let selectedAgent = $state('claude')
+const uid = $props.id()
+const radioName = `agent-${uid}`
 let copyStatus = $state<'idle' | 'copied' | 'fallback'>('idle')
 let preEl = $state<HTMLPreElement>()
 
@@ -88,22 +90,17 @@ async function copy() {
   </div>
 
   {#if showAgents}
-    <div class="space-y-2">
-      <p class="text-small font-semibold text-muted">Où coller cette consigne ?</p>
-      <div class="seg-control" role="tablist" aria-label="Choisir votre outil IA">
+    <fieldset class="space-y-2">
+      <legend class="text-small font-semibold text-muted">Où coller cette consigne ?</legend>
+      <div class="seg-control agent-radios">
         {#each AGENTS as item (item.id)}
-          <button
-            type="button"
-            role="tab"
-            class="seg-btn"
-            aria-selected={selectedAgent === item.id}
-            onclick={() => (selectedAgent = item.id)}
-          >
+          <label class="seg-btn" data-checked={selectedAgent === item.id ? 'true' : undefined}>
+            <input type="radio" class="sr-only" name={radioName} value={item.id} bind:group={selectedAgent} />
             {item.label}
-          </button>
+          </label>
         {/each}
       </div>
-    </div>
+    </fieldset>
   {/if}
 
   <p class="cmd-hint" aria-live="polite">
@@ -120,6 +117,18 @@ async function copy() {
 </div>
 
 <style>
+  .agent-radios .seg-btn {
+    cursor: pointer;
+  }
+  .agent-radios .seg-btn[data-checked='true'] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-xs);
+  }
+  .agent-radios .seg-btn:has(input:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
   .cmd-wrap {
     display: flex;
     flex-direction: column;

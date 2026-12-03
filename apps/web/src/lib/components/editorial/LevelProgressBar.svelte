@@ -22,6 +22,16 @@ let {
 const ORDER: Level[] = ['REF', 'N5', 'N4', 'N3', 'N2', 'N1', 'N0']
 const total = $derived(ORDER.reduce((sum, l) => sum + counts[l], 0))
 
+/** Alternative textuelle complète : la couleur ne porte jamais seule la répartition. */
+const description = $derived(
+  total <= 0
+    ? `${label} : aucun article`
+    : `${label} : ${ORDER.filter((l) => counts[l] > 0)
+        .map((l) => `${levelName(l)} ${formatInt(counts[l])}`)
+        .join(', ')}`,
+)
+const engaged = $derived(total - counts.N0)
+
 const segments = $derived.by(() => {
   if (total <= 0) return []
   const present = ORDER.filter((l) => counts[l] > 0)
@@ -52,7 +62,7 @@ const segments = $derived.by(() => {
     viewBox="0 0 1000 {height}"
     preserveAspectRatio="none"
     role="img"
-    aria-label={label}
+    aria-label={description}
   >
     {#if segments.length === 0}
       <rect x="0" y="0" width="1000" {height} rx={height / 2} class="lvl-fill-n0" />
@@ -71,6 +81,13 @@ const segments = $derived.by(() => {
       {/each}
     {/if}
   </svg>
+
+  {#if !showLegend && total > 0}
+    <p class="text-xs text-muted">
+      <span class="font-semibold text-ink tabular">{formatInt(engaged)}</span> sur
+      <span class="tabular">{formatInt(total)}</span> au-delà de N0 Brut
+    </p>
+  {/if}
 
   {#if showLegend && segments.length > 0}
     <ul class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">

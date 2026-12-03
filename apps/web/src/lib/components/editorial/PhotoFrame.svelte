@@ -58,7 +58,7 @@ const aspectClass = $derived(
 
   {#if showCaption}
     <figcaption class="flex items-baseline justify-between gap-3 border-t border-line bg-surface px-4 py-2.5 text-xs text-muted">
-      <span><strong class="font-semibold text-ink">{photo.title}</strong> — {photo.caption}</span>
+      <span><strong class="font-semibold text-ink">{photo.title}</strong> : {photo.caption}</span>
     </figcaption>
   {/if}
 </figure>

@@ -423,6 +423,17 @@ const verdicts = [
           supplémentaires, décrits dans <a href="#niveaux">l’échelle des niveaux de preuve</a>.
         </dd>
       </div>
+      <div id="compteur-contributeurs" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Contributeurs et tâches d’un pseudo</dt>
+        <dd class="leading-relaxed text-muted">
+          Un pseudo GitHub est compté quand il a réservé au moins une tâche au guichet. Ses <strong class="text-ink">tâches
+          déposées</strong> sont celles libérées avec le motif <code>submitted</code> ; ses <strong class="text-ink">tâches
+          en cours</strong> sont les réservations actives, non déposées, dont le bail n’a pas expiré. Les deux
+          ensembles sont disjoints. Les totaux de la page des contributeurs portent sur tous les pseudos ; seules les
+          cartes affichées sont limitées. Le pseudo et la famille de modèle sont déclaratifs. Une fiche d’article ne
+          cite que les tâches déposées et les réservations encore actives.
+        </dd>
+      </div>
       <div id="compteur-journal" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
         <dt class="font-display text-lg font-bold text-ink">Derniers événements</dt>
         <dd class="leading-relaxed text-muted">

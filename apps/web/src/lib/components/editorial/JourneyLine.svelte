@@ -50,8 +50,27 @@ const STATIONS: StationDef[] = [
 ]
 
 const ORDER: Level[] = ['N0', 'N1', 'N2', 'N3', 'N4', 'N5']
-const currentIdx = $derived(currentLevel === 'REF' ? 5 : Math.max(0, ORDER.indexOf(currentLevel)))
+/**
+ * ★ Référence est un marqueur externe, hors de l'échelle cumulative : il n'établit ni N1-N4 ni la
+ * relecture signée N5. On n'affiche donc que N0 (texte ingéré) comme acquis, avec une mention dédiée.
+ */
+const isRef = $derived(currentLevel === 'REF')
+const currentIdx = $derived(isRef ? 0 : Math.max(0, ORDER.indexOf(currentLevel)))
+const journeyMode = $derived(!counts)
+
+function stepStatus(idx: number): string {
+  if (idx < currentIdx) return 'étape franchie'
+  if (idx === currentIdx) return 'étape actuelle'
+  return 'étape à venir'
+}
 </script>
+
+{#if journeyMode && isRef}
+  <p class="j-ref-note">
+    ★ Référence : cet article est formalisé hors de BugDeLoi (Inria, DGFiP ou CNAF). Ce marqueur externe ne
+    vaut pas les étapes N1 à N5 du parcours ci-dessous.
+  </p>
+{/if}
 
 <ol class="journey-line" aria-label="Parcours de vérification en 6 étapes">
   {#each STATIONS as st, idx (st.level)}
@@ -61,6 +80,7 @@ const currentIdx = $derived(currentLevel === 'REF' ? 5 : Math.max(0, ORDER.index
     {@const count = counts ? counts[st.level] : null}
     <li
       class="j-station"
+      aria-current={journeyMode && idx === currentIdx ? 'step' : undefined}
       data-done={done ? 'true' : undefined}
       data-active={active ? 'true' : undefined}
       data-level={st.level.toLowerCase()}
@@ -72,6 +92,7 @@ const currentIdx = $derived(currentLevel === 'REF' ? 5 : Math.max(0, ORDER.index
         </span>
         <span class="j-seg j-seg-after" data-filled={idx === STATIONS.length - 1 ? 'none' : !counts && idx < currentIdx ? 'true' : 'false'}></span>
       </div>
+      <span class="sr-only">{st.level}{journeyMode ? ` : ${stepStatus(idx)}` : ''}.</span>
 
       {#if interactive}
         <button
@@ -128,6 +149,16 @@ const currentIdx = $derived(currentLevel === 'REF' ? 5 : Math.max(0, ORDER.index
 </ol>
 
 <style>
+  .j-ref-note {
+    margin: 0 0 0.75rem;
+    padding: 0.6rem 0.9rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--gold-line);
+    background: var(--gold-soft);
+    color: var(--gold);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
   .journey-line {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -199,7 +230,7 @@ const currentIdx = $derived(currentLevel === 'REF' ? 5 : Math.max(0, ORDER.index
   .j-station[data-level='n3'] .j-node[data-done='true'] {
     background: var(--level-n3);
     border-color: var(--level-n3);
-    color: #ffffff;
+    color: var(--level-n3-ink);
   }
   .j-station[data-level='n4'] .j-node[data-done='true'] {
     background: var(--level-n4);

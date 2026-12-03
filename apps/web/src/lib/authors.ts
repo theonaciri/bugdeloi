@@ -26,8 +26,9 @@ export const FAMILY_META: Record<string, FamilyMeta> = {
 export function familyMeta(family: string | null | undefined): FamilyMeta | null {
   if (!family) return null
   const key = family.toLowerCase().trim()
+  // Object.hasOwn : une clé comme « constructor » ne doit pas renvoyer une propriété héritée.
   return (
-    FAMILY_META[key] ?? {
+    (Object.hasOwn(FAMILY_META, key) ? FAMILY_META[key] : undefined) ?? {
       id: key,
       label: family,
       short: family,

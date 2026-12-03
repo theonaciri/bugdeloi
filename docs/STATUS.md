@@ -45,6 +45,10 @@
   remerciement. Les niveaux de preuve codés en dur sur les cartes du Fil (N4, Réf., N2) sont retirés :
   seule une jauge lue en base s'affiche. `prefers-reduced-motion` respecté partout ; aucun attribut
   `style` dans le HTML (variables CSS posées par le CSSOM, compatible CSP).
+  Revue CodeRabbit (PR #101) traitée : ★ Référence n'est plus montrée comme N0→N5 franchis, accueil et
+  fiche article résistent à l'échec de l'attribution, auteur du spécimen = traduction déposée, totaux
+  contributeurs sans limite, avatars bornés (contributeurs connus, raster, flux plafonné, écriture
+  atomique), onglets au clavier (APG), contrastes ≥ 4,5:1, « crédits IA » au lieu de « tokens » non défini.
 - 2026-12-02 — **Refonte grand public « Place Publique » (branche `feat/redesign-grand-public`).**
   Nouvelle identité lumineuse, colorée et accessible inspirée de `faqt.fr`, sans toucher au guichet
   `/desk/*`, à `/join.txt`, au serveur MCP ni aux moteurs de vérification : polices auto-hébergées

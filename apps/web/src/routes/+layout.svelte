@@ -53,11 +53,15 @@ const nav = [
   { href: '/contributeurs', label: 'Contributeurs', alsoMatch: ['/a'] },
 ]
 
+/** Rubrique active (style) : la page courante ou une page rattachée. */
 const current = (item: { href: string; alsoMatch?: string[] }) => {
   const path = page.url.pathname
   const prefixes = [item.href, ...(item.alsoMatch ?? [])]
   return prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
 }
+
+/** Page courante au sens strict (aria-current) : seulement la destination exacte du lien. */
+const isPage = (item: { href: string }) => page.url.pathname === item.href
 
 const hideMobileBar = $derived(
   page.url.pathname === '/join' ||
@@ -123,10 +127,11 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
           <li>
             <a
               href={item.href}
-              aria-current={current(item) ? 'page' : undefined}
+              aria-current={isPage(item) ? 'page' : undefined}
+              data-active={current(item) ? 'true' : undefined}
               class={cn(
                 'block whitespace-nowrap rounded-[var(--radius-pill)] px-3.5 py-1.5 text-small font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-ink hover:no-underline',
-                'aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:shadow-xs',
+                'data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-xs',
               )}
             >
               {item.label}
@@ -179,8 +184,9 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
             <a
               href={item.href}
               onclick={() => (mobileNavOpen = false)}
-              aria-current={current(item) ? 'page' : undefined}
-              class="block rounded-[var(--radius)] px-3.5 py-2.5 text-body font-semibold text-ink hover:bg-surface-2 aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand-strong"
+              aria-current={isPage(item) ? 'page' : undefined}
+              data-active={current(item) ? 'true' : undefined}
+              class="block rounded-[var(--radius)] px-3.5 py-2.5 text-body font-semibold text-ink hover:bg-surface-2 data-[active=true]:bg-brand-soft data-[active=true]:text-brand-strong"
             >
               {item.label}
             </a>
@@ -210,7 +216,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
 <CommandSearch bind:open={searchOpen} />
 <AgentDrawer bind:open={agentOpen} {webMcpState} />
 
-<main id="contenu" tabindex="-1" class={cn('outline-none', !hideMobileBar && 'pb-20 sm:pb-0')}>
+<main id="contenu" tabindex="-1" class="outline-none">
   {@render children()}
 </main>
 
@@ -219,13 +225,14 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
   <div class="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-4 py-2.5 backdrop-blur-sm sm:hidden">
     <a href="/join" class="btn btn-primary w-full py-2.5 text-small">
       <HeartHandshake class="size-4" aria-hidden="true" />
-      <span>Participer avec mes tokens</span>
+      <span>Contribuer avec mes crédits IA</span>
       <ArrowRight class="size-4" aria-hidden="true" />
     </a>
   </div>
 {/if}
 
-<footer class="border-t border-line bg-surface">
+<!-- La barre mobile fixe ne doit jamais recouvrir le pied de page : l'espace est réservé après lui. -->
+<footer class={cn('border-t border-line bg-surface', !hideMobileBar && 'pb-20 sm:pb-0')}>
   <div class="container-wide grid gap-10 py-14 text-small text-muted md:grid-cols-3">
     <div class="space-y-3">
       <a href="/" class="flex items-center gap-2 text-ink">
@@ -238,7 +245,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
       </p>
       <p class="pt-1">
         <a href="/join" class="inline-flex items-center gap-1.5 font-semibold text-brand-strong">
-          <span>Donner mes tokens restants</span>
+          <span>Contribuer avec mes crédits IA</span>
           <ArrowRight class="size-4" aria-hidden="true" />
         </a>
       </p>
@@ -271,7 +278,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
   <div class="border-t border-line bg-bg/80">
     <div class="container-wide flex flex-wrap items-center justify-between gap-4 py-4 text-[0.8125rem] text-subtle">
       <p>
-        Textes officiels LEGI (DILA), Licence Ouverte 2.0 — seul Légifrance fait foi. Code GNU AGPL-3.0-or-later, zéro cookie.
+        Textes officiels LEGI (DILA), Licence Ouverte 2.0. Seul Légifrance fait foi. Code GNU AGPL-3.0-or-later, zéro cookie.
       </p>
       <details class="relative">
         <summary class="cursor-pointer font-semibold text-muted hover:text-ink">Crédits photo (Wikimedia Commons)</summary>
@@ -279,7 +286,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
           {#each PHOTO_LIST as photo (photo.id)}
             <li>
               <a href={photo.sourceUrl} rel="external noopener" target="_blank">
-                {photo.title} — {photo.credit} ({photo.license})
+                {photo.title} : {photo.credit} ({photo.license})
               </a>
             </li>
           {/each}
