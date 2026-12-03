@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Disclosure } from '#lib/components/editorial/index.ts'
+import Term from '#lib/components/Term.svelte'
 import { plural } from '#lib/format.ts'
 import type { PageProps } from './$types'
 
@@ -48,7 +49,7 @@ const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
     </p>
     <p class="max-w-3xl leading-relaxed text-muted">
       La liste est calculée à chaque déploiement par une
-      <a href={scanner} rel="external">lecture mécanique des fichiers Catala</a>. Les cas de test sont ignorés. Pour
+      <a href={scanner} rel="external">lecture mécanique des programmes</a> <Term id="catala">Catala</Term>. Les cas de test sont ignorés. Pour
       chaque opération, l’écart dû à un arrondi au centime reste inférieur à 1 €. Un signalement
       <code>ARRONDI</code> suppose deux façons d’arrondir permises par le texte et un écart de plus de 1 € entre leurs
       résultats (<a href="/methode">méthode</a>).

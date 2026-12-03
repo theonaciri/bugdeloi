@@ -1,6 +1,7 @@
 export { default as AgentReplay } from './AgentReplay.svelte'
 export { default as ArticleVoyage, type VoyageSpecimen } from './ArticleVoyage.svelte'
 export { default as AuthorChip } from './AuthorChip.svelte'
+export { default as CatalaIntro } from './CatalaIntro.svelte'
 export { default as CommandBlock } from './CommandBlock.svelte'
 export { default as Disclosure } from './Disclosure.svelte'
 export { default as DuotonePhoto } from './DuotonePhoto.svelte'

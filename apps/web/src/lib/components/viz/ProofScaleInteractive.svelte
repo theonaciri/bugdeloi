@@ -20,7 +20,7 @@ const info = $derived(LEVEL_INFO[currentLevel])
 const checkerByLevel: Record<Level, string> = {
   N0: 'Texte officiel importé depuis la DILA avec son empreinte cryptographique.',
   N1: 'Fiche d’analyse validée : empreinte LEGI concordante, interface proposée et classement alinéa par alinéa.',
-  N2: 'Texte officiel cité à l’identique, compilation Catala et tests réussis dans l’environnement épinglé. Chaque constante cite sa source.',
+  N2: 'Texte officiel cité à l’identique, compilation et tests réussis dans l’environnement épinglé. Chaque constante cite sa source.',
   N3: 'Contrôle sur des cas d’oracle, dont au moins un issu d’une source non issue d’une IA.',
   N4: '10 000 cas comparés à une implémentation tierce, score de mutation d’au moins 80 % et 7 jours d’examen contradictoire.',
   N5: 'Relecture juridique complète et signée par un juriste identifié.',

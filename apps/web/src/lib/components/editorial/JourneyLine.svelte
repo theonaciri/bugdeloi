@@ -43,7 +43,7 @@ interface StationDef {
 const STATIONS: StationDef[] = [
   { level: 'N0', verb: 'Importer', tagline: 'Texte officiel LEGI horodaté', illustration: 'texte' },
   { level: 'N1', verb: 'Analyser', tagline: 'Règle découpée et typée', illustration: 'analyse' },
-  { level: 'N2', verb: 'Traduire', tagline: 'Code Catala qui compile', illustration: 'traduction' },
+  { level: 'N2', verb: 'Traduire', tagline: 'Programme qui compile', illustration: 'traduction' },
   { level: 'N3', verb: 'Tester', tagline: 'Exemples officiels verts', illustration: 'oracles' },
   { level: 'N4', verb: 'Éprouver', tagline: '10 000 foyers et red team', illustration: 'epreuve' },
   { level: 'N5', verb: 'Relire', tagline: 'Revue signée par un juriste', illustration: 'relecture' },

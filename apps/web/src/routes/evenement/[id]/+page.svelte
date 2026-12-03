@@ -91,7 +91,7 @@ const replayCounts = $derived(Object.entries(Object.groupBy(entry.replayStatuses
                     <th scope="col" class="px-4 py-3 font-semibold">Article</th>
                     <th scope="col" class="px-4 py-3 font-semibold">Identifiant LEGIARTI</th>
                     <th scope="col" class="px-4 py-3 font-semibold">Niveau</th>
-                    <th scope="col" class="px-4 py-3 font-semibold">Source Catala</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Programme source</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-line">

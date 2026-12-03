@@ -41,7 +41,7 @@ const STEPS: { level: Level; verb: string; line: string; who: Who[] }[] = [
   {
     level: 'N2',
     verb: 'Traduire',
-    line: 'La règle est réécrite en Catala, un langage fait pour la loi. Chaque chiffre pointe vers sa phrase.',
+    line: 'La règle est réécrite en programme, dans un langage fait pour la loi. Chaque chiffre pointe vers sa phrase.',
     who: ['vous', 'machine'],
   },
   {
@@ -191,7 +191,7 @@ function jump(i: number) {
         </div>
 
         <div class="layer layer-code" data-on={active >= 2 ? 'true' : undefined}>
-          <span class="layer-ghost">Code Catala · étape N2</span>
+          <span class="layer-ghost">Programme · étape N2</span>
           <pre class="layer-body"><code>{specimen.constantLine || 'taux_normal égal à 20 %'}</code></pre>
         </div>
 

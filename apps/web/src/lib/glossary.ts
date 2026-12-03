@@ -17,6 +17,8 @@ export interface GlossaryEntry {
   more?: string
   /** Nom technique ou identifiant employé dans le code et l'API. */
   technical?: string
+  /** Lien vers la source externe du terme (site du projet, texte officiel). */
+  link?: { href: string; label: string }
 }
 
 export const GLOSSARY_GROUPS: Record<GlossaryGroup, string> = {
@@ -63,9 +65,14 @@ const entries: GlossaryEntry[] = [
     id: 'catala',
     term: 'Catala',
     group: 'loi',
+    // Source : site officiel catala-lang.org (2026) : langage conçu par des chercheuses et chercheurs en
+    // informatique et en droit autour d'Inria (programme Apollo) ; choisi en 2026 par la CNAF pour toutes
+    // les prestations sociales ; démonstrateurs pour la DGFiP (impôt sur le revenu, choix en attente) et
+    // l'ASP (subventions de la PAC, choix en cours).
     short:
-      'Langage de programmation conçu par des chercheurs de l’Inria pour formaliser des textes juridiques sous forme de calculs exécutables.',
-    more: 'Le code s’écrit directement sous chaque alinéa, modélise les principes et leurs exceptions, et signale à l’exécution les conflits d’exceptions ou les cas non couverts.',
+      'Langage de programmation inventé par des chercheuses et chercheurs d’Inria, l’institut public de recherche en informatique, avec des juristes. Il est spécialement conçu pour traduire fidèlement les textes de loi en programmes. La Caisse nationale des allocations familiales (CNAF) l’a choisi en 2026 pour calculer toutes les prestations sociales ; la Direction générale des finances publiques (DGFiP) et l’Agence de services et de paiement (ASP) l’ont expérimenté pour l’impôt sur le revenu et les aides de la PAC.',
+    more: 'Le code s’écrit sous chaque alinéa du texte officiel, si bien qu’un juriste peut relire la règle et sa traduction côte à côte. Il reproduit les principes et leurs exceptions, et signale à l’exécution les exceptions contradictoires ou les cas non prévus.',
+    link: { href: 'https://catala-lang.org/', label: 'Le projet Catala' },
   },
   {
     id: 'appreciation',

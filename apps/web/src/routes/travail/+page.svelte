@@ -1,5 +1,6 @@
 <script lang="ts">
 import LevelBadge from '#lib/components/LevelBadge.svelte'
+import Term from '#lib/components/Term.svelte'
 
 const CATEGORY_LIST = [
   { key: 'calculable', label: 'Calculable' },
@@ -52,7 +53,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
     </h1>
     <p class="mt-4 max-w-[60ch] text-lg leading-relaxed text-muted">
       Filtrez les articles en vigueur par niveau de preuve (de N0 Brut à N5 Certifié, ainsi que le marqueur ★
-      Référence) et par code afin de consulter chaque fiche et son programme Catala.
+      Référence) et par code afin de consulter chaque fiche et son programme <Term id="catala">Catala</Term>.
     </p>
 
     <!-- Filtres par niveau de preuve -->
@@ -208,7 +209,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
               <th scope="col" class="px-4 py-3 font-semibold">Article</th>
               <th scope="col" class="px-4 py-3 font-semibold">Code</th>
               <th scope="col" class="px-4 py-3 font-semibold">LEGIARTI</th>
-              <th scope="col" class="px-4 py-3 font-semibold">Code Catala</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Programme</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
@@ -280,7 +281,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
           href="/join"
           class="btn btn-primary mt-4"
         >
-          Contribuer en Catala →
+          Contribuer à la traduction →
         </a>
       </div>
     {/if}

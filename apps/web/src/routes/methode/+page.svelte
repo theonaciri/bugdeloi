@@ -1,6 +1,7 @@
 <script lang="ts">
 import { FINDING_TYPE_LABEL, FINDING_TYPES } from '@bugdeloi/core/findings'
 import LevelSwatch from '#lib/components/LevelSwatch.svelte'
+import Term from '#lib/components/Term.svelte'
 import ArticleJourney from '#lib/components/work/ArticleJourney.svelte'
 import { formatInt } from '#lib/format.ts'
 import { GLOSSARY_GROUPS, GLOSSARY_LIST } from '#lib/glossary.ts'
@@ -13,7 +14,7 @@ let { data }: { data: PageData } = $props()
 const levelDescriptions: Record<Level, string> = {
   N0: 'Le texte officiel est importé depuis LEGI avec son identifiant, ses dates de version et son empreinte numérique.',
   N1: 'La fiche classe chaque alinéa (calculable, entrée d’appréciation ou hors périmètre), confirme l’empreinte LEGI et propose une interface pour la traduction.',
-  N2: 'Le fichier cite le texte LEGI à l’identique. Ses tests réussissent avec la version de Catala fixée par le projet. Chaque constante cite le passage qui la fixe.',
+  N2: 'Le fichier cite le texte LEGI à l’identique. Ses tests réussissent avec la version du compilateur fixée par le projet. Chaque constante cite le passage qui la fixe.',
   N3: 'Le programme réussit tous les cas d’oracle, sans conflit ni cas vide. Au moins un cas doit venir d’une source indépendante d’une IA, comme un test Inria, un exemple officiel ou un calcul écrit par un humain.',
   N4: 'Une comparaison indépendante porte sur au moins 10 000 cas, dont chaque seuil à ± 1 €, sans écart inexpliqué. Les tests détectent au moins 80 % des erreurs introduites volontairement. Sept jours d’examen ouvert s’écoulent sans contre-exemple retenu.',
   N5: 'Un juriste identifié relit les choix d’interprétation et signe sa revue dans l’historique Git.',
@@ -67,7 +68,7 @@ const verdicts = [
     <h1 class="text-4xl tracking-tight text-ink sm:text-5xl">Méthode et limites</h1>
     <p class="max-w-[64ch] text-lg leading-relaxed text-muted">
       Aucune évaluation produite par une intelligence artificielle ne vaut preuve. Les modèles aident à lire les
-      articles de loi et à les formaliser en Catala, mais chaque niveau repose sur des contrôles automatiques, des
+      articles de loi et à les formaliser en <Term id="catala">Catala</Term>, mais chaque niveau repose sur des contrôles automatiques, des
       sources indépendantes ou une relecture humaine signée.
     </p>
     <nav aria-label="Sur cette page">
@@ -119,7 +120,7 @@ const verdicts = [
         </a>
       </div>
       <p class="text-sm leading-relaxed text-muted">
-        Les analyses indiquent quelles dispositions se prêtent à une traduction en Catala.
+        Les analyses indiquent quelles dispositions se prêtent à une traduction en programme.
         <a href="#pourquoi-separer">Voir comment l’analyse prépare la traduction et les tests</a>.
       </p>
       <div class="flex flex-wrap gap-2 text-xs">
@@ -156,7 +157,7 @@ const verdicts = [
         <dt class="font-semibold text-ink">Oracle (de test)</dt>
         <dd class="leading-relaxed text-muted">
           Terme classique de la recherche en informatique (<em>test oracle</em>) : source de vérité indépendante qui
-          indique, pour une entrée donnée, le résultat attendu. Le compilateur Catala contrôle la cohérence interne du
+          indique, pour une entrée donnée, le résultat attendu. Le compilateur contrôle la cohérence interne du
           code, mais seuls les oracles (exemples du BOFiP, brochures DGFiP, OpenFisca, tests Inria, dérivations
           manuelles) permettent de comparer le calcul au résultat attendu par la loi.
         </dd>
@@ -270,6 +271,13 @@ const verdicts = [
                 <dt class="font-display text-[1.08rem] font-bold [font-stretch:110%]">{e.term}</dt>
                 <dd class="mt-1 leading-relaxed text-ink">{e.short}</dd>
                 {#if e.more}<dd class="mt-1 text-sm leading-relaxed text-muted">{e.more}</dd>{/if}
+                {#if e.link}
+                  <dd class="mt-1 text-sm">
+                    <a href={e.link.href} rel="external noopener" target="_blank"
+                      >{e.link.label}<span class="sr-only"> (nouvel onglet)</span></a
+                    >
+                  </dd>
+                {/if}
                 {#if e.technical}<dd class="mt-1 text-xs text-subtle">Dans le code : <code class="wrap-anywhere text-ink">{e.technical}</code></dd>{/if}
               </div>
             {/each}
@@ -409,9 +417,8 @@ const verdicts = [
       <div id="compteur-rejeux" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
         <dt class="font-display text-lg font-bold text-ink">Suites de référence dont la dernière exécution a réussi</dt>
         <dd class="leading-relaxed text-muted">
-          Catala est un langage de programmation conçu par Inria pour traduire le droit en calculs. Nous exécutons
-          des suites de tests écrites par des chercheurs ou une administration dans un environnement qui fixe la
-          version de Catala. Nous retenons uniquement la dernière exécution terminée de chaque suite, qu’elle ait
+          Nous exécutons les suites de tests <Term id="catala">Catala</Term> écrites par des chercheurs ou une
+          administration dans un environnement qui fixe la version du compilateur. Nous retenons uniquement la dernière exécution terminée de chaque suite, qu’elle ait
           réussi, échoué ou rencontré une erreur. Les suites sans aucun test sont exclues.
         </dd>
       </div>

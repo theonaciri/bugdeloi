@@ -13,6 +13,7 @@ import { C03_BREAKDOWNS } from '#lib/c03-breakdowns.ts'
 import {
   AgentReplay,
   ArticleVoyage,
+  CatalaIntro,
   CommandBlock,
   Disclosure,
   DuotonePhoto,
@@ -81,7 +82,7 @@ const c03Deltas = $derived(
   <title>BugDeLoi · La loi française traduite en code rejouable</title>
   <meta
     name="description"
-    content="Projet citoyen ouvert : transformer les articles du droit fiscal et social en code Catala rejouable, testé à l’euro près, avec les contributeurs identifiés."
+    content="Projet citoyen ouvert : transformer les articles du droit fiscal et social en code rejouable, testé à l’euro près, avec les contributeurs identifiés."
   />
   <meta property="og:title" content="BugDeLoi · La loi, traduite en code que chacun peut rejouer" />
   <meta
@@ -124,7 +125,9 @@ const c03Deltas = $derived(
       </ul>
     </div>
 
-    <div class="min-w-0">
+    <div class="min-w-0 space-y-5">
+      <!-- Catala est présenté avant sa première mention (le fil Texte → Code → Test, juste en dessous). -->
+      <CatalaIntro />
       {#if sp}
         <HeroTriptych
           articleNum={sp.num}
@@ -339,7 +342,7 @@ const c03Deltas = $derived(
         {#snippet tvaSummary()}
           <p>
             Le texte officiel de l’article {sp.num} du CGI est recopié depuis LEGI dans le fichier du corpus, puis
-            traduit en programme Catala accompagné de son test rejouable.
+            traduit en programme accompagné de son test rejouable.
           </p>
         {/snippet}
 
@@ -366,7 +369,7 @@ const c03Deltas = $derived(
         <FactCard
           id="fil-tva"
           railLabel={`CGI ${sp.num}`}
-          claim={`Article ${sp.num} du CGI (« ${sp.lawText} ») : texte officiel traduit en Catala et accompagné de son test rejouable.`}
+          claim={`Article ${sp.num} du CGI (« ${sp.lawText} ») : texte officiel traduit en code et accompagné de son test rejouable.`}
           code="CGI"
           codeLabel="TVA · CGI"
           verdict={sp.level ? `Niveau ${sp.level}` : 'Niveau non enregistré'}
@@ -375,8 +378,8 @@ const c03Deltas = $derived(
           authorHandle={sp.authorHandle}
           authorFamily={sp.authorFamily}
           authorInstitution={sp.authorHandle ? null : 'catala'}
-          shareTitle={`BugDeLoi · Article ${sp.num} du CGI traduit en Catala`}
-          shareText={`L’article ${sp.num} du CGI (taux normal de TVA) est traduit en code Catala rejouable sur BugDeLoi.`}
+          shareTitle={`BugDeLoi · Article ${sp.num} du CGI traduit en code`}
+          shareText={`L’article ${sp.num} du CGI (taux normal de TVA) est traduit en code rejouable sur BugDeLoi.`}
           sharePath={`/article/${sp.legiarti}`}
           contextLinks={[
             { label: `Fiche article ${sp.num} (${sp.legiarti})`, href: `/article/${sp.legiarti}` },
