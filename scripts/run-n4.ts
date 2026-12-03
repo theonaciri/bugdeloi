@@ -20,7 +20,8 @@
  *       - `corpus/redteam/<legiarti>.yaml`
  *     Puis contrôle le dossier avec `runN4Checks('corpus')`.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { runN4Checks } from './check-n4.ts'
 
@@ -202,7 +203,7 @@ function runN4(article: ArticleMatch, specPath: string, customSlug?: string) {
 
   const { engine, image } = detectEngineAndImage()
   const modName = article.declaredModule ?? `N4_${article.legiarti}`
-  const script = `${buildPythonHarness(article.relPath, modName, article.declaredModule !== null)}
+  const diffScript = `${buildPythonHarness(article.relPath, modName, article.declaredModule !== null)}
 import importlib.util
 spec_loader = importlib.util.spec_from_file_location('n4_spec', '/spec.py')
 n4_spec = importlib.util.module_from_spec(spec_loader)
@@ -213,7 +214,6 @@ def _req_int(name, val):
         raise TypeError(f"{name} doit être un entier strict (reçu {val!r}).")
     return val
 
-# 1. Différentiel >= 10 000 cas avec seuils explicites
 diff_raw = n4_spec.run_differential(mod, rt)
 thresholds_tested = [str(x).strip() for x in diff_raw.get("thresholdsTested", []) if str(x).strip()]
 diff_report = {
@@ -226,56 +226,11 @@ diff_report = {
     "seed": _req_int("seed", diff_raw.get("seed", getattr(n4_spec, "SEED", 20261203))),
     "note": diff_raw.get("note", "Un compte, pas une probabilité. Différentiel Catala 1.3.2 (cible Python) contre implémentation indépendante de l'article ${article.articleNumber} (${article.legiarti})."),
 }
-
-# 2. Exécution témoin sur l'article non modifié avant toute mutation (même fichier cible pour éviter tout conflit > Module)
-target_file = '${modName}.catala_fr'
-base_run = subprocess.run(['clerk', 'test', '--color=never', target_file], cwd='/tmp/work', capture_output=True, text=True)
-if base_run.returncode != 0:
-    raise RuntimeError("Les tests témoins de l'article original échouent avant mutation :\\n" + base_run.stdout + base_run.stderr)
-
-# 3. Mutations ciblées (vérification de typage/compilation avant exécution des tests, en remplaçant le fichier cible)
-mutants = list(getattr(n4_spec, "MUTANTS", []))
-if not mutants:
-    raise RuntimeError("MUTANTS doit contenir au moins un mutant de règle Catala.")
-
-details = []
-killed = 0
-for item in mutants:
-    mid, desc, old, new = item
-    if old not in content:
-        raise RuntimeError(f"Cible introuvable dans le source Catala pour le mutant {mid}: {old!r}")
-    open(f'/tmp/work/{target_file}', 'w', encoding='utf-8').write(content.replace(old, new, 1))
-    tc = subprocess.run(['clerk', 'typecheck', '--color=never', target_file], cwd='/tmp/work', capture_output=True, text=True)
-    if tc.returncode != 0:
-        raise RuntimeError(f"Le mutant {mid} ne compile/typecheck pas (ne peut pas compter comme tué) :\\n{tc.stdout}{tc.stderr}")
-    mr = subprocess.run(['clerk', 'test', '--color=never', target_file], cwd='/tmp/work', capture_output=True, text=True)
-    is_killed = mr.returncode != 0
-    if is_killed:
-        killed += 1
-    details.append({
-        "id": mid,
-        "description": desc,
-        "killed": is_killed,
-        "killedBy": "clerk test" if is_killed else None,
-    })
-open(f'/tmp/work/{target_file}', 'w', encoding='utf-8').write(content)
-
-pct = round(100.0 * killed / len(mutants), 2)
-mut_report = {
-    "totalMutants": len(mutants),
-    "killedMutants": killed,
-    "survivedMutants": len(mutants) - killed,
-    "killScorePct": pct,
-    "thresholdN4Pct": 80,
-    "meetsN4Threshold": pct >= 80,
-    "note": "Un compte, pas une probabilité. Score de mutation sur les règles Catala de l'article ${article.articleNumber} (${article.legiarti}).",
-    "details": details,
-}
-
-print(json.dumps({"diff": diff_report, "mut": mut_report}, indent=2, ensure_ascii=False))
+mutants = [[str(a), str(b), str(c), str(d)] for (a, b, c, d) in list(getattr(n4_spec, "MUTANTS", []))]
+print(json.dumps({"diff": diff_report, "mutants": mutants}, indent=2, ensure_ascii=False))
 `
 
-  const proc = Bun.spawnSync(
+  const diffProc = Bun.spawnSync(
     [
       engine,
       'run',
@@ -292,21 +247,93 @@ print(json.dumps({"diff": diff_report, "mut": mut_report}, indent=2, ensure_asci
       'python3',
       '-',
     ],
-    { stdin: Buffer.from(script), stdout: 'pipe', stderr: 'pipe' },
+    { stdin: Buffer.from(diffScript), stdout: 'pipe', stderr: 'pipe' },
   )
-  if (proc.exitCode !== 0) {
-    console.error(proc.stderr.toString())
-    process.exit(proc.exitCode ?? 1)
+  if (diffProc.exitCode !== 0) {
+    console.error(diffProc.stderr.toString())
+    process.exit(diffProc.exitCode ?? 1)
   }
 
-  const parsed = JSON.parse(proc.stdout.toString()) as {
+  const diffOut = JSON.parse(diffProc.stdout.toString()) as {
     diff: {
       totalCases: number
       thresholdCasesIncluded: number
       thresholdsTested: string[]
       unexplainedDivergences: number
     }
-    mut: { totalMutants: number; killedMutants: number; killScorePct: number }
+    mutants: [string, string, string, string][]
+  }
+
+  // Exécution isolée des tests témoins et des mutations (sans importer spec.py dans ce processus)
+  const mutScript = `${buildPythonHarness(article.relPath, modName, article.declaredModule !== null)}
+target_file = '${modName}.catala_fr'
+base_run = subprocess.run(['clerk', 'test', '--color=never', target_file], cwd='/tmp/work', capture_output=True, text=True)
+if base_run.returncode != 0:
+    raise RuntimeError("Les tests témoins de l'article original échouent avant mutation :\\n" + base_run.stdout + base_run.stderr)
+
+mutants = json.loads(${JSON.stringify(JSON.stringify(diffOut.mutants))})
+if not mutants:
+    raise RuntimeError("MUTANTS doit contenir au moins un mutant de règle Catala.")
+
+details = []
+killed = 0
+for mid, desc, old, new in mutants:
+    if old not in content:
+        raise RuntimeError(f"Cible introuvable dans le source Catala pour le mutant {mid}: {old!r}")
+    open(f'/tmp/work/{target_file}', 'w', encoding='utf-8').write(content.replace(old, new, 1))
+    tc = subprocess.run(['clerk', 'typecheck', '--color=never', target_file], cwd='/tmp/work', capture_output=True, text=True)
+    if tc.returncode != 0:
+        raise RuntimeError(f"Le mutant {mid} ne compile/typecheck pas (ne peut pas compter comme tué) :\\n{tc.stdout}{tc.stderr}")
+    mr = subprocess.run(['clerk', 'test', '--color=never', target_file], cwd='/tmp/work', capture_output=True, text=True)
+    is_killed = mr.returncode != 0
+    if is_killed:
+        killed += 1
+    details.append({"id": mid, "description": desc, "killed": is_killed, "killedBy": "clerk test" if is_killed else None})
+open(f'/tmp/work/{target_file}', 'w', encoding='utf-8').write(content)
+
+pct = round(100.0 * killed / len(mutants), 2)
+mut_report = {
+    "totalMutants": len(mutants),
+    "killedMutants": killed,
+    "survivedMutants": len(mutants) - killed,
+    "killScorePct": pct,
+    "thresholdN4Pct": 80,
+    "meetsN4Threshold": pct >= 80,
+    "note": "Un compte, pas une probabilité. Score de mutation sur les règles Catala de l'article ${article.articleNumber} (${article.legiarti}).",
+    "details": details,
+}
+print(json.dumps(mut_report, indent=2, ensure_ascii=False))
+`
+
+  const mutProc = Bun.spawnSync(
+    [
+      engine,
+      'run',
+      '-i',
+      '--rm',
+      '--network=none',
+      '-v',
+      `${resolve('corpus')}:/corpus:ro`,
+      '-w',
+      '/tmp',
+      image,
+      'python3',
+      '-',
+    ],
+    { stdin: Buffer.from(mutScript), stdout: 'pipe', stderr: 'pipe' },
+  )
+  if (mutProc.exitCode !== 0) {
+    console.error(mutProc.stderr.toString())
+    process.exit(mutProc.exitCode ?? 1)
+  }
+
+  const parsed = {
+    diff: diffOut.diff,
+    mut: JSON.parse(mutProc.stdout.toString()) as {
+      totalMutants: number
+      killedMutants: number
+      killScorePct: number
+    },
   }
 
   if (parsed.diff.totalCases < 10_000 || parsed.diff.unexplainedDivergences !== 0) {
@@ -355,51 +382,64 @@ print(json.dumps({"diff": diff_report, "mut": mut_report}, indent=2, ensure_asci
 
   const diffPath = `corpus/redteam/reports/${lowerId}.differential.json`
   const mutPath = `corpus/redteam/reports/${lowerId}.mutation.json`
+  const diffContent = `${JSON.stringify(parsed.diff, null, 2)}\n`
+  const mutContent = `${JSON.stringify(parsed.mut, null, 2)}\n`
 
-  const written: string[] = []
-  const cleanup = () => {
-    for (const p of written) rmSync(p, { force: true })
-  }
-  try {
-    writeFileSync(diffPath, `${JSON.stringify(parsed.diff, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' })
-    written.push(diffPath)
-    writeFileSync(mutPath, `${JSON.stringify(parsed.mut, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' })
-    written.push(mutPath)
+  const now = new Date()
+  const openedIso = `${now.toISOString().slice(0, 19)}Z`
+  const eligibleIso = `${new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 19)}Z`
+  const codeSlug = article.relPath.split('/')[0] ?? 'cgi'
+  const artSlug = article.articleNumber
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+  const manifestId = customSlug ?? `n4-${codeSlug}-${artSlug || lowerId}`
 
-    const now = new Date()
-    const openedIso = `${now.toISOString().slice(0, 19)}Z`
-    const eligibleIso = `${new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 19)}Z`
-    const codeSlug = article.relPath.split('/')[0] ?? 'cgi'
-    const artSlug = article.articleNumber
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')
-    const manifestId = customSlug ?? `n4-${codeSlug}-${artSlug || lowerId}`
-
-    const yaml = `# Dossier N4 Éprouvé — Article ${article.articleNumber} (${article.legiarti}, ${article.scopeName}).
+  const manifestRel = `redteam/${lowerId}.yaml`
+  const buildYaml = (
+    dPath: string,
+    mPath: string,
+  ) => `# Dossier N4 Éprouvé — Article ${article.articleNumber} (${article.legiarti}, ${article.scopeName}).
 # Critères mécaniques satisfaits (différentiel >= 10 000 cas, mutation >= 80 %).
 # Fenêtre red team de 7 jours ouverte le ${openedIso} (en cours jusqu'au ${eligibleIso}).
 id: ${manifestId}
 module: ${article.scopeName}
 legal_units:
   - ${article.legiarti}
-differential_report: ${diffPath}
-mutation_report: ${mutPath}
+differential_report: ${dPath}
+mutation_report: ${mPath}
 redteam_opened_at: "${openedIso}"
 accepted_counterexamples: []
 `
-    writeFileSync(manifestPath, yaml, { encoding: 'utf8', flag: 'wx' })
-    written.push(manifestPath)
 
-    const manifestRel = `redteam/${lowerId}.yaml`
-    const check = runN4Checks('corpus', new Date(), manifestRel)
+  // Validation dans un répertoire temporaire avant toute écriture dans corpus/redteam/
+  const stageDir = mkdtempSync(join(tmpdir(), 'bugdeloi-n4-stage-'))
+  try {
+    mkdirSync(join(stageDir, 'redteam', 'reports'), { recursive: true })
+    const sDiff = join(stageDir, 'redteam', 'reports', `${lowerId}.differential.json`)
+    const sMut = join(stageDir, 'redteam', 'reports', `${lowerId}.mutation.json`)
+    writeFileSync(sDiff, diffContent, 'utf8')
+    writeFileSync(sMut, mutContent, 'utf8')
+    writeFileSync(join(stageDir, manifestRel), buildYaml(sDiff, sMut), 'utf8')
+    const check = runN4Checks(stageDir, now, manifestRel)
     if (!check.ok) {
-      cleanup()
       for (const err of check.errors) console.error(`[N4 ECHEC] ${err}`)
       process.exit(1)
     }
+  } finally {
+    rmSync(stageDir, { recursive: true, force: true })
+  }
+
+  const written: string[] = []
+  try {
+    writeFileSync(diffPath, diffContent, { encoding: 'utf8', flag: 'wx' })
+    written.push(diffPath)
+    writeFileSync(mutPath, mutContent, { encoding: 'utf8', flag: 'wx' })
+    written.push(mutPath)
+    writeFileSync(manifestPath, buildYaml(diffPath, mutPath), { encoding: 'utf8', flag: 'wx' })
+    written.push(manifestPath)
   } catch (e) {
-    cleanup()
+    for (const p of written) rmSync(p, { force: true })
     throw e
   }
 
