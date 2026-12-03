@@ -1,25 +1,18 @@
 #!/usr/bin/env bun
 /**
- * Vérification Impeccable des pages rendues du site public (obligatoire pour toute modification du
- * front-end, AGENTS.md §9.6). Complète `bun run impeccable`, qui n'analyse que les sources : ici le
- * détecteur charge chaque page dans un navigateur et mesure ce que voit le visiteur (longueur des
- * lignes, contrastes, cartes imbriquées, palette, débordements…).
- *
- * Usage, avec le serveur de développement lancé (`bun run --filter @bugdeloi/web dev`) :
- *   bun run impeccable:pages
- *   IMPECCABLE_BASE_URL=http://127.0.0.1:19069 bun run impeccable:pages   # autre instance
- *   bun run impeccable:pages --build                                       # reconstruit puis contrôle le site
- *
- * Après un succès avec `--build`, l'empreinte est écrite dans `apps/web/.impeccable/pages.stamp`
- * (non versionnée) : le hook Stop de Claude Code s'en sert pour exiger cette vérification.
- *
- * Code de sortie 1 si une page présente un constat non consultatif.
+ * Contrôle Impeccable des pages rendues.
+ * `bun run impeccable:pages --build` construit une copie des sources, contrôle le rendu et
+ * enregistre dans `apps/web/.impeccable/pages.stamp` l'empreinte du front-end de cette copie.
+ * `--fixtures` utilise les exemples synthétiques dans la base dédiée `TEST_DATABASE_URL`.
+ * Sans `--build`, contrôle informatif de `IMPECCABLE_BASE_URL` (par défaut le serveur de dev).
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { frontendFingerprint } from './impeccable-stamp.ts'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fixtureRoutes, seedImpeccableFixtures } from './impeccable-fixtures.ts'
+import { frontendFingerprint, frontendInputs, repositoryFiles } from './impeccable-stamp.ts'
 
-const DATA_EXAMPLES = new Map([
+const dataRoutes = new Map([
   ['/a/[handle]', '/a/theonaciri'],
   ['/anomalies/[id]', '/anomalies/F-2026-0001'],
   ['/article/[legiarti]', '/article/LEGIARTI000026950057'],
@@ -37,121 +30,139 @@ interface Finding {
 }
 
 const root = join(import.meta.dir, '..')
-const bin = join(root, 'node_modules', '.bin', 'impeccable')
-const routesDir = join(root, 'apps', 'web', 'src', 'routes')
-const patterns = [...new Bun.Glob('**/+page.svelte').scanSync(routesDir)]
-  .sort()
-  .map((file) => `/${file}`.replace(/\/\+page\.svelte$/, '').replace(/\/\([^/]+\)/g, '') || '/')
-for (const pattern of patterns) {
-  if (pattern.includes('[') && !DATA_EXAMPLES.has(pattern)) {
-    console.error(`Ajoutez un exemple Impeccable pour la route ${pattern} dans ${import.meta.file}.`)
-    process.exit(2)
-  }
-}
-const fingerprint = await frontendFingerprint(root)
-const buildRequested = process.argv.includes('--build')
 
-// Le build analysé est produit dans cette invocation à partir des sources qui seront attestées.
-let server: ReturnType<typeof Bun.spawn> | null = null
-let base = (process.env.IMPECCABLE_BASE_URL ?? 'http://127.0.0.1:19070').replace(/\/$/, '')
-if (buildRequested) {
-  const build = Bun.spawn(['bun', 'run', '--filter', '@bugdeloi/web', 'build'], {
-    cwd: root,
-    stdout: 'inherit',
-    stderr: 'inherit',
+function pageRoutes(workspace: string, examples: Map<string, string>): string[] {
+  const routesDir = join(workspace, 'apps', 'web', 'src', 'routes')
+  return [...new Bun.Glob('**/+page.svelte').scanSync(routesDir)].sort().map((file) => {
+    const pattern = `/${file}`.replace(/\/\+page\.svelte$/, '').replace(/\/\([^/]+\)/g, '') || '/'
+    const example = examples.get(pattern)
+    if (pattern.includes('[') && !example) throw new Error(`Ajoutez un exemple Impeccable pour ${pattern}.`)
+    return example ?? pattern
   })
-  const entry = join(root, 'apps', 'web', 'build', 'index.js')
-  if ((await build.exited) !== 0 || !existsSync(entry)) {
-    console.error('Impossible de construire le site pour Impeccable.')
-    process.exit(2)
+}
+
+async function run(command: string[], cwd: string, env = process.env): Promise<void> {
+  const proc = Bun.spawn(command, { cwd, env, stdout: 'inherit', stderr: 'inherit' })
+  if ((await proc.exited) !== 0) throw new Error(`Échec de ${command.join(' ')}.`)
+}
+
+async function scanPages(workspace: string, base: string, routes: string[]): Promise<number> {
+  // Préchauffe notamment les routes compilées à la demande par le serveur de développement.
+  for (const route of routes) {
+    const res = await fetch(base + route, { redirect: 'manual', signal: AbortSignal.timeout(15_000) })
+    await res.body?.cancel()
+    if (res.status !== 200) throw new Error(`Page ${route} : HTTP ${res.status}.`)
   }
-  const port = String(20000 + Math.floor(Math.random() * 20000))
-  base = `http://127.0.0.1:${port}`
-  server = Bun.spawn(['bun', entry], {
-    cwd: join(root, 'apps', 'web'),
-    env: { ...process.env, HOST: '127.0.0.1', PORT: port, ORIGIN: base },
-    stdout: 'ignore',
-    stderr: 'ignore',
+  const bin = join(workspace, 'node_modules', '.bin', 'impeccable')
+  const proc = Bun.spawn([bin, 'detect', '--json', ...routes.map((route) => base + route)], {
+    cwd: join(workspace, 'apps', 'web'),
+    stdout: 'pipe',
+    stderr: 'pipe',
   })
-  const deadline = Date.now() + 20_000
-  while (!(await fetch(`${base}/api/status.json`).catch(() => null))?.ok) {
-    if (Date.now() > deadline) {
-      server.kill()
-      console.error(`Le site construit ne répond pas sur ${base}.`)
-      process.exit(2)
-    }
-    await Bun.sleep(200)
-  }
-}
-
-function finish(code: number): never {
-  server?.kill()
-  process.exit(code)
-}
-
-// Préchauffage (le serveur de développement compile chaque route à la première visite). Une page
-// dynamique absente d'une base de test vide est ignorée.
-const routes: string[] = []
-for (const pattern of patterns) {
-  const example = DATA_EXAMPLES.get(pattern)
-  const route = example ?? pattern
-  const res = await fetch(base + route).catch(() => null)
-  if (res?.status === 404 && example) {
-    console.log(`· ${route}  ignorée : absente de cette base`)
-    continue
-  }
-  if (!res?.ok) {
-    console.error(
-      `Page injoignable : ${base}${route} (HTTP ${res?.status ?? 'aucune réponse'}). Le serveur est-il lancé ?`,
+  const [out, err, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+  // Le détecteur renvoie 2 pour les constats et 1 pour un échec même partiel de l'analyse.
+  if (code !== 0 && code !== 2) throw new Error(`Échec du détecteur (code ${code}).\n${err.slice(0, 2000)}`)
+  const findings = JSON.parse(out) as Finding[]
+  let blocking = 0
+  for (const f of findings) {
+    const advisory = f.advisory || f.severity === 'advisory'
+    if (!advisory) blocking += 1
+    const route = f.file.replace(base, '') || '/'
+    console.log(
+      `${advisory ? '·' : '✗'} ${route}  ${f.antipattern}  ${f.selector ?? ''}  ${f.snippet ?? ''}`.trimEnd(),
     )
-    finish(2)
   }
-  routes.push(route)
+  console.log(
+    `\n${routes.length} pages analysées : ${blocking} constat(s) à corriger, ${findings.length - blocking} consultatif(s).`,
+  )
+  if (code === 2 && blocking === 0) throw new Error('Résultat incohérent du détecteur.')
+  return blocking > 0 ? 1 : 0
 }
 
-const proc = Bun.spawn([bin, 'detect', '--json', ...routes.map((r) => base + r)], {
-  cwd: join(root, 'apps', 'web'),
-  stdout: 'pipe',
-  stderr: 'pipe',
-})
-const [out, err, code] = await Promise.all([
-  new Response(proc.stdout).text(),
-  new Response(proc.stderr).text(),
-  proc.exited,
-])
-
-// Impeccable utilise 2 pour les constats et 1 pour un échec même partiel de l'analyse.
-if (code !== 0 && code !== 2) {
-  console.error(`Échec du détecteur (code ${code}).\n${err.slice(0, 2000)}`)
-  finish(2)
-}
-
-let findings: Finding[]
-try {
-  findings = JSON.parse(out) as Finding[]
-} catch {
-  console.error(`Sortie du détecteur illisible (code ${code}).\n${err.slice(0, 2000)}`)
-  finish(2)
-}
-
-const blocking = findings.filter((f) => !f.advisory && f.severity !== 'advisory')
-for (const f of findings) {
-  const route = f.file.replace(base, '') || '/'
-  const tag = blocking.includes(f) ? '✗' : '·'
-  console.log(`${tag} ${route}  ${f.antipattern}  ${f.selector ?? ''}  ${f.snippet ?? ''}`.trimEnd())
-}
-console.log(
-  `\n${routes.length} pages analysées : ${blocking.length} constat(s) à corriger, ${findings.length - blocking.length} consultatif(s).`,
-)
-if (blocking.length === 0) {
-  if (code !== 0 || fingerprint !== (await frontendFingerprint(root))) {
-    console.error('Le résultat ne permet pas de confirmer la vérification du front-end courant.')
-    finish(2)
-  }
-  if (buildRequested) {
+async function scanBuild(useFixtures: boolean): Promise<number> {
+  const workspace = mkdtempSync(join(tmpdir(), 'bugdeloi-impeccable-web-'))
+  let server: ReturnType<typeof Bun.spawn> | undefined
+  try {
+    const files = await repositoryFiles(root, ['.'])
+    const frontendFiles = await repositoryFiles(root, frontendInputs)
+    for (const file of files) {
+      const target = join(workspace, file)
+      mkdirSync(dirname(target), { recursive: true })
+      try {
+        copyFileSync(join(root, file), target)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      }
+    }
+    const fingerprint = await frontendFingerprint(workspace, frontendFiles)
+    if (fingerprint !== (await frontendFingerprint(root))) {
+      throw new Error('Les sources ont changé pendant leur copie. Relancez le contrôle Impeccable.')
+    }
+    await run(['bun', 'install', '--frozen-lockfile'], workspace)
+    const databaseUrl = useFixtures
+      ? await seedImpeccableFixtures(process.env.TEST_DATABASE_URL)
+      : process.env.DATABASE_URL
+    const env = databaseUrl ? { ...process.env, DATABASE_URL: databaseUrl } : process.env
+    await run(['bun', 'run', '--filter', '@bugdeloi/web', 'build'], workspace, env)
+    const routes = pageRoutes(workspace, useFixtures ? fixtureRoutes : dataRoutes)
+    const port = String(20000 + Math.floor(Math.random() * 20000))
+    const base = `http://127.0.0.1:${port}`
+    server = Bun.spawn([process.execPath, 'build/index.js'], {
+      cwd: join(workspace, 'apps', 'web'),
+      env: {
+        ...(databaseUrl ? { DATABASE_URL: databaseUrl } : {}),
+        HOST: '127.0.0.1',
+        PORT: port,
+        ORIGIN: base,
+      },
+      stdout: 'ignore',
+      stderr: 'inherit',
+    })
+    await run(['bun', 'scripts/smoke-web.ts'], workspace, { ...env, SMOKE_BASE_URL: base })
+    if (server.exitCode !== null) throw new Error('Le serveur du build a quitté avant l’analyse.')
+    const code = await scanPages(workspace, base, routes)
+    if (code !== 0) return code
+    if (server.exitCode !== null) throw new Error('Le serveur du build a quitté pendant l’analyse.')
+    if (
+      fingerprint !== (await frontendFingerprint(workspace, frontendFiles)) ||
+      fingerprint !== (await frontendFingerprint(root))
+    ) {
+      throw new Error(
+        'Les sources ne correspondent plus à la copie analysée. Relancez le contrôle Impeccable.',
+      )
+    }
     const stampDir = join(root, 'apps', 'web', '.impeccable')
     mkdirSync(stampDir, { recursive: true })
     writeFileSync(join(stampDir, 'pages.stamp'), fingerprint)
+    return 0
+  } finally {
+    if (server) {
+      const child = server
+      child.kill()
+      const deadline = setTimeout(() => child.kill('SIGKILL'), 5000)
+      try {
+        await child.exited
+      } finally {
+        clearTimeout(deadline)
+      }
+    }
+    rmSync(workspace, { recursive: true, force: true })
   }
 }
-finish(blocking.length > 0 ? 1 : 0)
+
+try {
+  if (process.argv.includes('--build')) {
+    process.exitCode = await scanBuild(process.argv.includes('--fixtures'))
+  } else {
+    if (process.argv.includes('--fixtures')) throw new Error('Utilisez --build avec --fixtures.')
+    const base = (process.env.IMPECCABLE_BASE_URL ?? 'http://127.0.0.1:19070').replace(/\/$/, '')
+    process.exitCode = await scanPages(root, base, pageRoutes(root, dataRoutes))
+  }
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error)
+  process.exitCode = 2
+}

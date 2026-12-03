@@ -41,6 +41,11 @@ test('Stop exige le contrôle des sources courantes après un commit et lors de 
 
     writeFileSync(join(stampDir, 'pages.stamp'), fingerprint)
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: true })).toBe(0)
+
+    const assets = join(root, 'apps', 'web', 'static')
+    mkdirSync(assets)
+    writeFileSync(join(assets, 'police.woff2'), 'Exemple synthétique')
+    expect(hook({ hook_event_name: 'Stop', stop_hook_active: true })).toBe(2)
   } finally {
     rmSync(root, { recursive: true })
   }

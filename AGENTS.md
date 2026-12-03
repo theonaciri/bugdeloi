@@ -460,12 +460,12 @@ Tests verts (`bun test`), typecheck vert, lint vert, migration testée sur une b
 régression de performance sur les pages publiques, documentation mise à jour si le comportement visible
 change, et pour toute page qui affiche des niveaux de preuve : relecture contre le §4 de ce fichier.
 
-**Toute modification du front-end (`apps/web/src`) passe par Impeccable**, sans exception :
+**Toute modification du front-end passe par Impeccable**, y compris les ressources statiques :
 
 1. `bun run impeccable` (analyse des sources, incluse dans `bun run verify`) ;
-2. `bun run impeccable:pages --build` reconstruit le site puis contrôle les pages publiques dans un
+2. `bun run impeccable:pages --build` construit une copie du site puis contrôle les pages publiques dans un
    navigateur (longueur des lignes, contrastes, cartes imbriquées, palette…). Zéro constat bloquant
-   exigé. La CI lance la même commande ;
+   exigé. La CI lance la même commande avec `--fixtures` dans sa base de test ;
 3. relecture de la rédaction contre le _craft floor_ d'Impeccable : pas de slogan (« X, la Y en Z »),
    pas de surtitre, titres qui disent ce que contient la section, verbes d'action sur les boutons.
 

@@ -41,6 +41,7 @@ if (input.hook_event_name === 'SessionStart') {
 }
 
 if (input.hook_event_name === 'Stop') {
+  // Claude Code borne les reprises consécutives. Chaque appel applique le même contrôle d'empreinte.
   const current = await frontendFingerprint(root).catch((error: unknown) => {
     console.error(`Impossible de contrôler l’empreinte Impeccable. ${error}`)
     process.exit(2)
@@ -50,7 +51,7 @@ if (input.hook_event_name === 'Stop') {
   const stamp = existsSync(stampFile) ? readFileSync(stampFile, 'utf8').trim() : ''
   if (stamp === current) process.exit(0)
   console.error(
-    'Le front-end (apps/web/src) a changé depuis la dernière vérification Impeccable des pages rendues. ' +
+    'L’empreinte du front-end ne correspond pas à un contrôle Impeccable réussi des pages rendues. ' +
       'Lancez `bun run impeccable:pages --build` et corrigez les constats avant de conclure (AGENTS.md §9.6).',
   )
   process.exit(2)
