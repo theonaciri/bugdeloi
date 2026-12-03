@@ -376,10 +376,11 @@ describe('tools/bdl.sh', () => {
     expect(run(['next']).code).toBe(0)
     await writeFile(statusFile, '429')
     // Le quota se lève seulement après la première réponse 429 réellement renvoyée (journal).
-    Bun.spawn([
+    // Sans 429 observé dans le délai, l'auxiliaire échoue sans lever le quota (le test échoue alors).
+    const helper = Bun.spawn([
       'bash',
       '-c',
-      `for _ in $(seq 100); do grep -q '^429 ' "${statusLog}" 2>/dev/null && break; sleep 0.05; done; rm -f "${statusFile}"`,
+      `for _ in $(seq 200); do if grep -q '^429 ' "${statusLog}" 2>/dev/null; then rm -f "${statusFile}"; exit 0; fi; sleep 0.05; done; exit 1`,
     ])
     const result = run(['release', task, 'submitted'], {
       BDL_TEST_POST_STATUS: '204',
@@ -387,6 +388,7 @@ describe('tools/bdl.sh', () => {
       BDL_TEST_STATUS_LOG: statusLog,
       BDL_THROTTLE_SECONDS: '1',
     })
+    expect(await helper.exited).toBe(0)
     expect(result.code).toBe(0)
     expect(result.stderr).toContain('Quota du guichet')
     expect(await Bun.file(statusLog).text()).toMatch(/^429 [\s\S]*\n204 /)

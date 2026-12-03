@@ -54,10 +54,15 @@ function connectDesk() {
     idle_timeout: 30,
     connect_timeout: 5,
     // Le client (tools/bdl.sh) abandonne un appel au guichet après 15 s : le serveur renonce avant lui,
-    // pour ne jamais valider une réservation que l'agent n'a pas reçue. Pas de query_timeout : une
-    // transaction commencée n'est jamais annulée en cours de route (réservations en SKIP LOCKED, courtes).
+    // pour ne jamais valider une réservation que l'agent n'a pas reçue. Attente d'une connexion ≤ 8 s,
+    // puis transaction entière ≤ 6 s (transaction_timeout, PostgreSQL 17+ : annulée côté serveur, donc
+    // jamais validée). 8 + 6 < 15. Une libération ainsi refusée est signalée et réessayable.
     queue_timeout: 8,
-    connection: { application_name: 'bugdeloi-desk', default_transaction_read_only: true },
+    connection: {
+      application_name: 'bugdeloi-desk',
+      default_transaction_read_only: true,
+      transaction_timeout: 6_000,
+    },
   })
   return { sql, db: drizzle(sql, { schema }) }
 }
