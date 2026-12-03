@@ -11,7 +11,13 @@ function connect() {
     max: 8,
     idle_timeout: 30,
     connect_timeout: 5,
-    connection: { application_name: 'bugdeloi-web', default_transaction_read_only: true },
+    connection: {
+      application_name: 'bugdeloi-web',
+      default_transaction_read_only: true,
+      // Borne côté serveur : une requête abandonnée par `optional()` (repli après 1,5 s) libère sa
+      // connexion au plus tard après 10 s, au lieu d'occuper le pool indéfiniment.
+      statement_timeout: 10_000,
+    },
   })
   return { sql, db: drizzle(sql, { schema }) }
 }

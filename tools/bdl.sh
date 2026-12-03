@@ -340,45 +340,70 @@ beat() {
   esac
 }
 
-# Pendant une commande longue (contrôle Catala, dépôt via gh), les baux locaux sont renouvelés en
-# arrière-plan toutes les BDL_KEEPALIVE_SECONDS (300 par défaut) : un agent occupé ne perd plus sa
-# tâche faute de battement. La boucle s'arrête avec le script, ou dès qu'aucun bail local ne reste.
+# Pendant une commande longue (contrôle Catala, dépôt via gh), les baux de CETTE commande sont
+# renouvelés en arrière-plan toutes les BDL_KEEPALIVE_SECONDS (300 par défaut) : un agent occupé ne
+# perd plus sa tâche faute de battement. L'arrière-plan ne supprime jamais un bail : sur HTTP 410, il
+# pose un marqueur <id>.stopped que la commande lit à la fin (stop_keepalive) pour signaler STOPPED.
+# Seul un 410 arrête ; une panne réseau ou une autre réponse n'interrompt rien.
 # BDL_KEEPALIVE=0 désactive ce renouvellement (tests, ou agent qui bat lui-même).
 keepalive_pid=
+keepalive_ids=()
 keepalive_enabled() { [[ ${BDL_KEEPALIVE:-1} != 0 ]]; }
+
+# Un battement pour une tâche, sans effet de bord : affiche le statut HTTP, ou 000 sans réponse.
+beat_status() {
+  local status
+  status=$( (load_lease "$1" && desk_post beat) 2>/dev/null ) || status=000
+  printf '%s' "${status:-000}"
+}
+
+# Battement préalable des tâches visées : seul un 410 arrête la commande.
+beat_or_stop() {
+  keepalive_enabled || return 0
+  local id
+  for id in "$@"; do
+    if [[ $(beat_status "$id") == 410 ]]; then
+      rm -f -- "$lease_dir/$id.json"
+      die "STOPPED : le guichet a repris $id (bail expiré). Arrêtez-vous."
+    fi
+  done
+}
 
 start_keepalive() {
   keepalive_enabled || return 0
-  local parent=$$ period=${BDL_KEEPALIVE_SECONDS:-300}
+  keepalive_ids=("$@")
+  local parent=$$ period=${BDL_KEEPALIVE_SECONDS:-300} id
+  # Un marqueur resté d'une exécution interrompue ne doit pas révoquer un nouveau bail.
+  for id in "${keepalive_ids[@]}"; do rm -f -- "$lease_dir/$id.stopped"; done
   [[ $period =~ ^[0-9]+$ ]] && (( period >= 30 )) || period=300
   (
     while sleep "$period"; do
       kill -0 "$parent" 2>/dev/null || exit 0
-      compgen -G "$lease_dir/*.json" >/dev/null || exit 0
-      beat_all || true
+      for id in "${keepalive_ids[@]}"; do
+        [[ -f $lease_dir/$id.json ]] || continue
+        [[ $(beat_status "$id") == 410 ]] && : > "$lease_dir/$id.stopped"
+      done
     done
   ) </dev/null >/dev/null 2>&1 &
   keepalive_pid=$!
 }
 
+# Arrête l'arrière-plan ; si le guichet a repris une des tâches pendant la commande, le signale.
 stop_keepalive() {
+  local id revoked=()
   if [[ -n $keepalive_pid ]]; then
     kill "$keepalive_pid" 2>/dev/null || true
     wait "$keepalive_pid" 2>/dev/null || true
     keepalive_pid=
   fi
-}
-
-# Renouvelle le bail chargé avant une commande longue. Seul un 410 arrête : le guichet a repris la
-# tâche. Une autre réponse (guichet momentanément indisponible) n'empêche pas de continuer.
-beat_or_stop() {
-  keepalive_enabled || return 0
-  local status
-  status=$(desk_post beat)
-  if [[ $status == 410 ]]; then
-    rm -f -- "$lease_file"
-    die "STOPPED : le guichet a repris cette tâche (bail expiré). Arrêtez-vous."
-  fi
+  for id in "${keepalive_ids[@]}"; do
+    if [[ -f $lease_dir/$id.stopped ]]; then
+      rm -f -- "$lease_dir/$id.stopped" "$lease_dir/$id.json"
+      revoked+=("$id")
+    fi
+  done
+  keepalive_ids=()
+  (( ${#revoked[@]} == 0 )) || die "STOPPED : le guichet a repris ${revoked[*]} pendant la commande. Arrêtez-vous."
 }
 
 release() {
@@ -796,10 +821,10 @@ main() {
       next_tasks "${1:-1}" ;;
     submit-batch)
       at_repo_root
-      if keepalive_enabled; then
-        beat_all >/dev/null || die "STOPPED : au moins un bail du lot a été repris par le guichet."
-      fi
-      start_keepalive
+      local id
+      for id in "$@"; do valid_task_id "$id" || die "Identifiant de tâche invalide : $id."; done
+      beat_or_stop "$@"
+      start_keepalive "$@"
       submit_batch "$@"
       stop_keepalive ;;
     beat)
@@ -829,8 +854,8 @@ main() {
         valid_task_id "$1" || die "Identifiant de tâche invalide."
         load_lease "$1"
         load_paths
-        beat_or_stop
-        start_keepalive
+        beat_or_stop "$1"
+        start_keepalive "$1"
         check_task
         stop_keepalive
       fi ;;
@@ -847,8 +872,8 @@ main() {
         release) release "$2" ;;
         submit)
           load_paths
-          beat_or_stop
-          start_keepalive
+          beat_or_stop "$1"
+          start_keepalive "$1"
           submit "$1"
           stop_keepalive ;;
       esac ;;

@@ -228,6 +228,9 @@ describe('tools/bdl.sh', () => {
     expect(renewed.code).toBe(0)
     expect(await requests()).toContain(`url = "${origin}/desk/beat?lease=${lease}"\nbun\n`)
 
+    // Guichet momentanément indisponible : le contrôle continue, le bail reste en place.
+    expect(run(['check', task], { BDL_KEEPALIVE: '1', BDL_TEST_POST_STATUS: '503' }).code).toBe(0)
+
     const stopped = run(['check', task], { BDL_KEEPALIVE: '1', BDL_TEST_POST_STATUS: '410' })
     expect(stopped.code).toBe(1)
     expect(stopped.stderr).toContain('STOPPED')
