@@ -469,11 +469,20 @@ change, et pour toute page qui affiche des niveaux de preuve : relecture contre 
 3. relecture de la rédaction contre le _craft floor_ d'Impeccable : pas de slogan (« X, la Y en Z »),
    pas de surtitre, titres qui disent ce que contient la section, verbes d'action sur les boutons.
 
-Pour Claude Code, `.claude/settings.json` l'impose : chaque fichier front-end modifié est analysé
-aussitôt. Le hook compare les sources à leur état au début de la session, y compris après un commit,
-et demande un `impeccable:pages --build` réussi pour l'état courant si elles ont changé. Un constat
-ne s'ignore que par `impeccable hooks ignore-value`,
-avec la raison, jamais en silence.
+Pour un contrôle local avec des données synthétiques, créez une base avec les extensions du §9.2 bis
+et migrez-la avant de lancer les exemples :
+
+```bash
+export TEST_DATABASE_URL='postgres://ubuntu@localhost:5432/bugdeloi_impeccable_local?host=/var/run/postgresql'
+DATABASE_URL="$TEST_DATABASE_URL" bun run db:migrate
+bun run impeccable:pages --build --fixtures
+```
+
+Claude Code analyse les fichiers `.svelte`, `.css`, `.ts` et `.html` sous `apps/web/src` après une
+édition ou une écriture directe. À l'arrêt, le hook compare l'empreinte des sources, ressources
+statiques, données utilisées par les pages et fichiers de configuration à celle du début de session,
+y compris après un commit. En cas de changement, il demande un contrôle des pages rendues réussi
+pour l'état courant. Un constat ne s'ignore que par `impeccable hooks ignore-value`, avec sa raison.
 
 ### 9.7 Git
 

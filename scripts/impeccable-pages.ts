@@ -86,6 +86,8 @@ async function scanPages(workspace: string, base: string, routes: string[]): Pro
 async function scanBuild(useFixtures: boolean): Promise<number> {
   const workspace = mkdtempSync(join(tmpdir(), 'bugdeloi-impeccable-web-'))
   let server: ReturnType<typeof Bun.spawn> | undefined
+  let fixtures: Awaited<ReturnType<typeof seedImpeccableFixtures>> | undefined
+  let fingerprint: string
   try {
     const files = await repositoryFiles(root, ['.'])
     const frontendFiles = await repositoryFiles(root, frontendInputs)
@@ -98,14 +100,13 @@ async function scanBuild(useFixtures: boolean): Promise<number> {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       }
     }
-    const fingerprint = await frontendFingerprint(workspace, frontendFiles)
+    fingerprint = await frontendFingerprint(workspace, frontendFiles)
     if (fingerprint !== (await frontendFingerprint(root))) {
       throw new Error('Les sources ont changé pendant leur copie. Relancez le contrôle Impeccable.')
     }
     await run(['bun', 'install', '--frozen-lockfile'], workspace)
-    const databaseUrl = useFixtures
-      ? await seedImpeccableFixtures(process.env.TEST_DATABASE_URL)
-      : process.env.DATABASE_URL
+    if (useFixtures) fixtures = await seedImpeccableFixtures(process.env.TEST_DATABASE_URL)
+    const databaseUrl = fixtures?.databaseUrl ?? process.env.DATABASE_URL
     const env = databaseUrl ? { ...process.env, DATABASE_URL: databaseUrl } : process.env
     await run(['bun', 'run', '--filter', '@bugdeloi/web', 'build'], workspace, env)
     const routes = pageRoutes(workspace, useFixtures ? fixtureRoutes : dataRoutes)
@@ -127,30 +128,37 @@ async function scanBuild(useFixtures: boolean): Promise<number> {
     const code = await scanPages(workspace, base, routes)
     if (code !== 0) return code
     if (server.exitCode !== null) throw new Error('Le serveur du build a quitté pendant l’analyse.')
-    if (
-      fingerprint !== (await frontendFingerprint(workspace, frontendFiles)) ||
-      fingerprint !== (await frontendFingerprint(root))
-    ) {
-      throw new Error(
-        'Les sources ne correspondent plus à la copie analysée. Relancez le contrôle Impeccable.',
-      )
+    if (fingerprint !== (await frontendFingerprint(workspace, frontendFiles))) {
+      throw new Error('La copie analysée a changé. Relancez le contrôle Impeccable.')
     }
-    const stampDir = join(root, 'apps', 'web', '.impeccable')
-    mkdirSync(stampDir, { recursive: true })
-    writeFileSync(join(stampDir, 'pages.stamp'), fingerprint)
-    return 0
   } finally {
-    if (server) {
-      const child = server
-      child.kill()
-      const deadline = setTimeout(() => child.kill('SIGKILL'), 5000)
+    try {
+      await stopServer(server)
+    } finally {
       try {
-        await child.exited
+        await fixtures?.cleanup()
       } finally {
-        clearTimeout(deadline)
+        rmSync(workspace, { recursive: true, force: true })
       }
     }
-    rmSync(workspace, { recursive: true, force: true })
+  }
+  if (fingerprint !== (await frontendFingerprint(root))) {
+    throw new Error('Les sources ne correspondent plus à la copie analysée. Relancez le contrôle Impeccable.')
+  }
+  const stampDir = join(root, 'apps', 'web', '.impeccable')
+  mkdirSync(stampDir, { recursive: true })
+  writeFileSync(join(stampDir, 'pages.stamp'), fingerprint)
+  return 0
+}
+
+async function stopServer(server?: ReturnType<typeof Bun.spawn>): Promise<void> {
+  if (!server) return
+  server.kill()
+  const deadline = setTimeout(() => server.kill('SIGKILL'), 5000)
+  try {
+    await server.exited
+  } finally {
+    clearTimeout(deadline)
   }
 }
 

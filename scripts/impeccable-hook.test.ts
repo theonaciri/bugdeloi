@@ -9,6 +9,8 @@ test('Stop exige le contrôle des sources courantes après un commit et lors de 
   const src = join(root, 'apps', 'web', 'src')
   const stampDir = join(root, 'apps', 'web', '.impeccable')
   const style = join(src, 'app.css')
+  const doctrine = join(root, 'corpus', 'doctrine')
+  const doctrineIndex = join(doctrine, 'bofip-index.json')
   const git = (...args: string[]) => {
     const proc = Bun.spawnSync(['git', ...args], { cwd: root })
     if (proc.exitCode !== 0) throw new Error(proc.stderr.toString())
@@ -27,7 +29,9 @@ test('Stop exige le contrôle des sources courantes après un commit et lors de 
     }
     git('init', '--quiet')
     writeFileSync(style, 'body { color: black; }\n')
-    git('add', 'apps/web/src')
+    mkdirSync(doctrine, { recursive: true })
+    writeFileSync(doctrineIndex, '{"articles":{}}\n')
+    git('add', 'apps/web/src', 'corpus/doctrine')
     expect(hook({ hook_event_name: 'SessionStart', source: 'startup' })).toBe(0)
     expect(hook({ hook_event_name: 'Stop' })).toBe(0)
 
@@ -45,6 +49,11 @@ test('Stop exige le contrôle des sources courantes après un commit et lors de 
     const assets = join(root, 'apps', 'web', 'static')
     mkdirSync(assets)
     writeFileSync(join(assets, 'police.woff2'), 'Exemple synthétique')
+    expect(hook({ hook_event_name: 'Stop', stop_hook_active: true })).toBe(2)
+    rmSync(join(assets, 'police.woff2'))
+    expect(hook({ hook_event_name: 'Stop', stop_hook_active: true })).toBe(0)
+
+    writeFileSync(doctrineIndex, '{"articles":{"exemple":[]}}\n')
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: true })).toBe(2)
   } finally {
     rmSync(root, { recursive: true })
