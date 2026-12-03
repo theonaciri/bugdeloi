@@ -93,14 +93,27 @@ DOC
 }
 
 bofip_search() {
-  local query=$1
+  local serie=
+  if [[ ${1:-} == --serie ]]; then
+    shift
+    [[ $# -ge 2 ]] || die "Usage : bofip [--serie BOI-…] <requête>."
+    serie=$1
+    shift
+    [[ $serie =~ ^[A-Za-z0-9-]+$ ]] || die "Préfixe de série BOFiP invalide : $serie (ex. BOI-RFPI)."
+  fi
+  local query=$*
+  [[ -n $query ]] || die "Usage : bofip [--serie BOI-…] <requête>."
   need curl
   need jq
   local url="https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/bofip-vigueur/records"
-  local encoded
+  local encoded where
   encoded=$(printf '%s' "$query" | jq -sRr 'gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | @uri')
+  where="(search(contenu%2C%22${encoded}%22)%20OR%20search(identifiant_juridique%2C%22${encoded}%22))"
+  if [[ -n $serie ]]; then
+    where="startswith(identifiant_juridique%2C%22${serie}%22)%20AND%20${where}"
+  fi
   curl --disable --silent --fail --max-time 20 \
-    "${url}?where=search(contenu%2C%22${encoded}%22)%20OR%20search(identifiant_juridique%2C%22${encoded}%22)&limit=6" |
+    "${url}?where=${where}&limit=6" |
     jq -r '
       if (.results | length) == 0 then
         "Aucun document BOFiP trouvé pour cette requête."
@@ -977,8 +990,8 @@ main() {
       [[ $# == 0 ]] || die "Trop d’arguments. Voir --help."
       if [[ $command == setup ]]; then setup; else doc; fi ;;
     bofip)
-      [[ $# -ge 1 ]] || die "Usage : bofip <requête>."
-      bofip_search "$*" ;;
+      [[ $# -ge 1 ]] || die "Usage : bofip [--serie BOI-…] <requête>."
+      bofip_search "$@" ;;
     next)
       [[ $# -le 1 ]] || die "Usage : next [N]."
       next_tasks "${1:-1}" ;;
