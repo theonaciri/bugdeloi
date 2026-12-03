@@ -55,7 +55,7 @@ const firstNode = $derived(data.tasks[0]?.node ?? 'des articles du droit frança
         <div class="flex items-center gap-4">
           <img
             src={`/a/${encodeURIComponent(data.handle)}/avatar`}
-            alt={`Avatar de @${data.handle}`}
+            alt={`Avatar public du compte GitHub @${data.handle} (pseudo déclaré, non vérifié)`}
             width="72"
             height="72"
             class="size-18 rounded-full border-2 border-line object-cover shadow-xs"

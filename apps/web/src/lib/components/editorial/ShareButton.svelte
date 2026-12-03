@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Check, Copy, ExternalLink, Share2 } from '@lucide/svelte'
+import { tick } from 'svelte'
 import { page } from '$app/state'
 
 /**
@@ -58,6 +59,13 @@ async function triggerShare() {
   open = !open
 }
 
+/** Ouverture explicite après AbortError : le bouton disparaît, le focus va sur la première option. */
+async function openOptions() {
+  open = true
+  await tick()
+  wrapEl?.querySelector<HTMLElement>('.share-popover .share-item')?.focus()
+}
+
 /** Fermeture du menu : Échap (focus rendu au bouton) ou clic en dehors. */
 $effect(() => {
   if (!open) return
@@ -105,7 +113,7 @@ async function copyLink() {
     <span>{label}</span>
   </button>
   {#if offerOptions && !open}
-    <button type="button" class="share-more" onclick={() => (open = true)}>Autres options de partage</button>
+    <button type="button" class="share-more" onclick={openOptions}>Autres options de partage</button>
   {/if}
 
   {#if open}
