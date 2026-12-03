@@ -21,6 +21,7 @@ let {
 let copied = $state(false)
 let copyFailed = $state(false)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
+let offerCopy = $state(false)
 
 const shareUrl = $derived(path ? `${page.url.origin}${path}` : page.url.href)
 const blueskyHref = $derived(
@@ -41,8 +42,12 @@ async function shareOrCopy() {
       await navigator.share({ title, text, url: shareUrl })
       return
     } catch (err) {
-      // Annulation volontaire : on ne copie rien. Autre échec du partage natif : on copie le lien.
-      if (isAbort(err)) return
+      // AbortError couvre l'annulation comme l'absence de cible : pas de copie automatique, mais un
+      // bouton explicite « Copier le lien » apparaît (même en mode compact). Autre échec : copie.
+      if (isAbort(err)) {
+        offerCopy = true
+        return
+      }
     }
   }
   await copyLink()
@@ -75,6 +80,13 @@ async function copyLink() {
       <span>Partager</span>
     {/if}
   </button>
+
+  {#if compact && offerCopy}
+    <button type="button" onclick={copyLink} class="share-btn">
+      <Link2 class="size-3.5" aria-hidden="true" />
+      <span>{copied ? 'Copié' : 'Copier le lien'}</span>
+    </button>
+  {/if}
 
   {#if !compact}
     <button type="button" onclick={copyLink} class="share-btn">

@@ -413,10 +413,10 @@ const c03Deltas = $derived(
         <FactCard
           id="fil-balayage"
           railLabel="C0.2"
-          claim={`${formatInt(reproducedCount)} renvois vers des textes abrogés ont été reproduits par deux chaînes indépendantes ; ${formatInt(qualifiedCount)} ont reçu une qualification humaine à ce jour.`}
+          claim={`${formatInt(reproducedCount)} renvois vers des textes abrogés, reproduits par deux chaînes indépendantes, attendent une qualification humaine ; ${formatInt(qualifiedCount)} ont déjà été qualifiés.`}
           code="CORPUS"
           codeLabel="Trois grands codes"
-          verdict={`${formatInt(reproducedCount)} reproduits · ${formatInt(qualifiedCount)} qualifié`}
+          verdict={`${formatInt(reproducedCount)} en attente · ${formatInt(qualifiedCount)} qualifiés`}
           verdictTone="live"
           authorInstitution="sweep"
           shareTitle="BugDeLoi · Balayage des renvois entre articles de loi"
@@ -445,8 +445,11 @@ const c03Deltas = $derived(
       </p>
     </div>
 
-    {#if sp}
+    <!-- Sans instantané, pas de parcours : des niveaux à zéro se liraient comme une absence d'articles. -->
+    {#if sp && snap}
       <ArticleVoyage counts={levels} specimen={sp} />
+    {:else if sp}
+      <p class="text-body text-muted">Les comptes par étape sont momentanément indisponibles.</p>
     {/if}
 
     <Disclosure title="Comment chaque étape est contrôlée mécaniquement" badge="Méthode">

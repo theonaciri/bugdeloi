@@ -96,23 +96,35 @@ async function download(handle: string, cachePath: string) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
   try {
-    const res = await fetch(`https://github.com/${encodeURIComponent(handle)}.png?size=96`, {
+    // Redirection suivie à la main : la destination est vérifiée AVANT d'être contactée.
+    const init = {
       signal: controller.signal,
-      redirect: 'follow',
+      redirect: 'manual' as const,
       headers: { accept: 'image/png,image/jpeg,image/webp,image/gif' },
-    })
-    // Redirections : seulement vers les domaines d'avatars de GitHub.
-    const host = new URL(res.url).hostname
-    if (host !== 'github.com' && !host.endsWith('.githubusercontent.com')) return null
+    }
+    let res = await fetch(`https://github.com/${encodeURIComponent(handle)}.png?size=96`, init)
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location')
+      if (!location) return null
+      const next = new URL(location, 'https://github.com/')
+      if (next.protocol !== 'https:' || !next.hostname.endsWith('.githubusercontent.com')) return null
+      await res.body?.cancel()
+      res = await fetch(next, init)
+    }
     const type = (res.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
     if (!res.ok || !RASTER.has(type)) return null
     const body = await readCapped(res, controller.signal)
     if (!body) return null
     if (type === 'image/png') {
       const tmp = `${cachePath}.${randomUUID()}.tmp`
-      await mkdir(CACHE_DIR, { recursive: true })
-      await writeFile(tmp, body)
-      await rename(tmp, cachePath).catch(() => unlink(tmp).catch(() => {}))
+      try {
+        await mkdir(CACHE_DIR, { recursive: true })
+        await writeFile(tmp, body)
+        await rename(tmp, cachePath)
+      } catch {
+        // Cache facultatif : en cas d'échec, on retire le fichier temporaire et on sert quand même l'image.
+        await unlink(tmp).catch(() => {})
+      }
     }
     return { body, type }
   } catch {
@@ -151,5 +163,6 @@ export const GET: RequestHandler = async ({ params }) => {
     inflight.set(key, pending)
   }
   const got = await pending
-  return got ? imageResponse(got.body, got.type) : svgResponse(handle)
+  // Échec réseau ou pas d'avatar : repli en cache court, pour que l'avatar réel revienne vite.
+  return got ? imageResponse(got.body, got.type) : svgResponse(handle, 'public, max-age=300')
 }

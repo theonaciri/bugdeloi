@@ -24,6 +24,7 @@ let open = $state(false)
 let copied = $state(false)
 let copyFailed = $state(false)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
+let offerOptions = $state(false)
 let wrapEl = $state<HTMLDivElement>()
 
 const url = $derived(path ? `${page.url.origin}${path}` : page.url.href)
@@ -46,8 +47,12 @@ async function triggerShare() {
       await navigator.share({ title, text, url })
       return
     } catch (err) {
-      // Annulation volontaire : on ne fait rien. Autre échec : on ouvre le menu de secours.
-      if (isAbort(err)) return
+      // AbortError couvre l'annulation comme l'absence de cible de partage : on ne déclenche rien,
+      // mais un bouton « Autres options » reste proposé. Autre échec : menu de secours.
+      if (isAbort(err)) {
+        offerOptions = true
+        return
+      }
     }
   }
   open = !open
@@ -99,6 +104,9 @@ async function copyLink() {
     <Share2 class="size-4" aria-hidden="true" />
     <span>{label}</span>
   </button>
+  {#if offerOptions && !open}
+    <button type="button" class="share-more" onclick={() => (open = true)}>Autres options de partage</button>
+  {/if}
 
   {#if open}
     <div class="share-popover" role="region" aria-label="Options de partage">
@@ -135,6 +143,15 @@ async function copyLink() {
 </div>
 
 <style>
+  .share-more {
+    margin-left: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--brand-strong);
+    text-decoration: underline;
+    background: none;
+    cursor: pointer;
+  }
   .copy-fallback {
     display: grid;
     gap: 0.3rem;

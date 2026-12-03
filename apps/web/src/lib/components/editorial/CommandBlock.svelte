@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Check, Copy, Terminal } from '@lucide/svelte'
+import { isTaskId } from '#lib/ids.ts'
 
 /**
  * Bloc de commande copiable unique (accueil et /join) :
@@ -42,7 +43,9 @@ let preEl = $state<HTMLPreElement>()
 
 const agent = $derived(AGENTS.find((a) => a.id === selectedAgent) ?? AGENTS[0])
 const command = $derived(
-  taskId ? `Lis ${joinUrl} et prends la tâche ${taskId}.` : `Lis ${joinUrl} et prends une tâche BugDeLoi.`,
+  isTaskId(taskId)
+    ? `Lis ${joinUrl} et prends la tâche ${taskId}.`
+    : `Lis ${joinUrl} et prends une tâche BugDeLoi.`,
 )
 
 function selectCommandText() {

@@ -1597,7 +1597,13 @@ export async function contributorsSummary(limit = 40): Promise<ContributorSummar
       lastAt: sql<Date | string | null>`max(coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt}))`,
     })
     .from(deskTask)
-    .where(isNotNull(deskTask.leaseHandle))
+    // Un pseudo n'apparaît que pour une tâche déposée ou un bail encore actif (jamais un bail rendu ou expiré).
+    .where(
+      and(
+        isNotNull(deskTask.leaseHandle),
+        sql`(${deskTask.completedAt} is not null or ${deskTask.leaseExpiresAt} > statement_timestamp())`,
+      ),
+    )
     .groupBy(deskTask.leaseHandle)
     .orderBy(
       desc(sql`count(*) filter (where ${deskTask.completedAt} is not null)`),
@@ -1644,8 +1650,8 @@ export interface ArticleContributor {
 }
 
 /**
- * Contributeurs d'un article précis (`LEGIARTI`) : tâches déposées, ou bail encore actif.
- * Un bail expiré ou rendu sans dépôt n'est pas publié (le pseudo n'a rien produit sur l'article).
+ * Contributeurs d'un article précis (`LEGIARTI`) : seulement les tâches déposées. Un bail (actif, rendu
+ * ou expiré) n'est jamais publié sur la fiche : le pseudo n'y a encore rien produit.
  */
 export async function articleContributors(articleId: string): Promise<ArticleContributor[]> {
   if (!LEGIARTI_RE.test(articleId)) return []
@@ -1663,10 +1669,10 @@ export async function articleContributors(articleId: string): Promise<ArticleCon
       and(
         sql`${deskTask.payload}->>'node' = ${articleId}`,
         isNotNull(deskTask.leaseHandle),
-        sql`(${deskTask.completedAt} is not null or ${deskTask.leaseExpiresAt} > statement_timestamp())`,
+        isNotNull(deskTask.completedAt),
       ),
     )
-    .orderBy(desc(sql`coalesce(${deskTask.completedAt}, ${deskTask.leaseStartedAt})`))
+    .orderBy(desc(deskTask.completedAt))
     .limit(12)
 
   return rows

@@ -3,6 +3,7 @@ import { ArrowRight, ExternalLink, Scale, Share2, Sparkles } from '@lucide/svelt
 import { CommandBlock, Disclosure, ShareButton, StageIllustration } from '#lib/components/editorial/index.ts'
 import { CopyButton } from '#lib/components/ui/index.ts'
 import { formatInt } from '#lib/format.ts'
+import { isTaskId } from '#lib/ids.ts'
 import { tabKeys } from '#lib/tabs.ts'
 import { page } from '$app/state'
 import type { PageProps } from './$types'
@@ -13,7 +14,11 @@ let track = $state<'tokens' | 'juriste' | 'partager'>('tokens')
 const tabsId = $props.id()
 const releaseSubmitted = $derived(data.commands.release.replace('reason=other', 'reason=submitted'))
 const joinUrl = $derived(`${data.origin}/join.txt`)
-const requestedTask = $derived(page.url.searchParams.get('task'))
+// Paramètre externe recopié dans la consigne de l'agent : seul un identifiant de tâche valide passe.
+const requestedTask = $derived.by(() => {
+  const raw = page.url.searchParams.get('task')
+  return isTaskId(raw) ? raw : null
+})
 </script>
 
 <svelte:head>
