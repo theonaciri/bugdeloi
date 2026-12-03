@@ -101,25 +101,25 @@ export function runN4Checks(workdir = 'corpus', now = new Date()): N4CheckResult
       ? m.accepted_counterexamples.length
       : 0
 
-    if (differentialCases < MIN_DIFFERENTIAL_CASES) {
+    if (!Number.isInteger(differentialCases) || differentialCases < MIN_DIFFERENTIAL_CASES) {
       errors.push(
         `${rel} : differential_report doit couvrir >= ${MIN_DIFFERENTIAL_CASES} cas (${differentialCases} trouvés).`,
       )
       continue
     }
-    if (thresholdCasesIncluded <= 0) {
+    if (!Number.isInteger(thresholdCasesIncluded) || thresholdCasesIncluded <= 0) {
       errors.push(
-        `${rel} : differential_report doit inclure des cas aux seuils/bornes (thresholdCasesIncluded > 0).`,
+        `${rel} : differential_report doit inclure des cas aux seuils/bornes (entier thresholdCasesIncluded > 0).`,
       )
       continue
     }
-    if (unexplainedDivergences !== 0) {
+    if (!Number.isInteger(unexplainedDivergences) || unexplainedDivergences !== 0) {
       errors.push(
         `${rel} : differential_report présente ${unexplainedDivergences} divergence(s) non expliquée(s).`,
       )
       continue
     }
-    if (mutationScorePct < MIN_MUTATION_PCT) {
+    if (!Number.isFinite(mutationScorePct) || mutationScorePct < MIN_MUTATION_PCT) {
       errors.push(
         `${rel} : mutation_report sous le seuil N4 (${mutationScorePct} % < ${MIN_MUTATION_PCT} %).`,
       )

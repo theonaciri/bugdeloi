@@ -207,14 +207,13 @@ diff_report = {
     "note": diff_raw.get("note", "Un compte, pas une probabilité. Différentiel Catala 1.3.2 (cible Python) contre implémentation indépendante de l'article ${article.articleNumber} (${article.legiarti})."),
 }
 
-# 2. Exécution témoin sur l'article non modifié avant toute mutation
-base_file = 'baseline_${modName}.catala_fr'
-open(f'/tmp/work/{base_file}', 'w', encoding='utf-8').write(raw)
-base_run = subprocess.run(['clerk', 'test', '--color=never', base_file], cwd='/tmp/work', capture_output=True, text=True)
+# 2. Exécution témoin sur l'article non modifié avant toute mutation (même fichier cible pour éviter tout conflit > Module)
+target_file = '${modName}.catala_fr'
+base_run = subprocess.run(['clerk', 'test', '--color=never', target_file], cwd='/tmp/work', capture_output=True, text=True)
 if base_run.returncode != 0:
     raise RuntimeError("Les tests témoins de l'article original échouent avant mutation :\\n" + base_run.stdout + base_run.stderr)
 
-# 3. Mutations ciblées (vérification de typage/compilation avant exécution des tests)
+# 3. Mutations ciblées (vérification de typage/compilation avant exécution des tests, en remplaçant le fichier cible)
 mutants = list(getattr(n4_spec, "MUTANTS", []))
 if not mutants:
     raise RuntimeError("MUTANTS doit contenir au moins un mutant de règle Catala.")
@@ -223,14 +222,13 @@ details = []
 killed = 0
 for item in mutants:
     mid, desc, old, new = item
-    if old not in raw:
+    if old not in content:
         raise RuntimeError(f"Cible introuvable dans le source Catala pour le mutant {mid}: {old!r}")
-    mut_file = f'mut_{mid}.catala_fr'
-    open(f'/tmp/work/{mut_file}', 'w', encoding='utf-8').write(raw.replace(old, new, 1))
-    tc = subprocess.run(['clerk', 'typecheck', '--color=never', mut_file], cwd='/tmp/work', capture_output=True, text=True)
+    open(f'/tmp/work/{target_file}', 'w', encoding='utf-8').write(content.replace(old, new, 1))
+    tc = subprocess.run(['clerk', 'typecheck', '--color=never', target_file], cwd='/tmp/work', capture_output=True, text=True)
     if tc.returncode != 0:
         raise RuntimeError(f"Le mutant {mid} ne compile/typecheck pas (ne peut pas compter comme tué) :\\n{tc.stdout}{tc.stderr}")
-    mr = subprocess.run(['clerk', 'test', '--color=never', mut_file], cwd='/tmp/work', capture_output=True, text=True)
+    mr = subprocess.run(['clerk', 'test', '--color=never', target_file], cwd='/tmp/work', capture_output=True, text=True)
     is_killed = mr.returncode != 0
     if is_killed:
         killed += 1
@@ -240,6 +238,7 @@ for item in mutants:
         "killed": is_killed,
         "killedBy": "clerk test" if is_killed else None,
     })
+open(f'/tmp/work/{target_file}', 'w', encoding='utf-8').write(content)
 
 pct = round(100.0 * killed / len(mutants), 2)
 mut_report = {
