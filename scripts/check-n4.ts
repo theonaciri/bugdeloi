@@ -87,6 +87,7 @@ export function runN4Checks(workdir = 'corpus', now = new Date()): N4CheckResult
     const diff = JSON.parse(readFileSync(m.differential_report, 'utf8')) as {
       totalCases?: number
       thresholdCasesIncluded?: number
+      thresholdsTested?: unknown
       unexplainedDivergences?: number
     }
     const mut = JSON.parse(readFileSync(m.mutation_report, 'utf8')) as {
@@ -110,6 +111,17 @@ export function runN4Checks(workdir = 'corpus', now = new Date()): N4CheckResult
     if (!Number.isInteger(thresholdCasesIncluded) || thresholdCasesIncluded <= 0) {
       errors.push(
         `${rel} : differential_report doit inclure des cas aux seuils/bornes (entier thresholdCasesIncluded > 0).`,
+      )
+      continue
+    }
+    if (
+      diff.thresholdsTested !== undefined &&
+      (!Array.isArray(diff.thresholdsTested) ||
+        diff.thresholdsTested.length === 0 ||
+        !diff.thresholdsTested.every((t) => typeof t === 'string' && t.trim().length > 0))
+    ) {
+      errors.push(
+        `${rel} : differential_report.thresholdsTested doit être une liste non vide de descriptions de seuils/bornes.`,
       )
       continue
     }

@@ -59,6 +59,18 @@ function detectEngineAndImage(): { engine: string; image: string } {
   throw new Error('Aucun moteur de conteneur (podman ou docker) disponible.')
 }
 
+function extractEuroThresholds(source: string): number[] {
+  const testIdx = source.indexOf('#[test]')
+  const rulePart = testIdx >= 0 ? source.slice(0, testIdx) : source
+  const codeBlocks = [...rulePart.matchAll(/```catala\n([\s\S]*?)```/g)].map((m) => m[1] ?? '').join('\n')
+  const seen = new Set<number>()
+  for (const m of codeBlocks.matchAll(/(?<![\d-])(\d[\d\s]*)\s*€/g)) {
+    const val = Number((m[1] ?? '').replace(/\s+/g, ''))
+    if (Number.isInteger(val) && val > 0) seen.add(val)
+  }
+  return [...seen].sort((a, b) => a - b)
+}
+
 function findArticle(legiarti: string, corpusDir = 'corpus'): ArticleMatch {
   const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: corpusDir })).sort()
   for (const rel of files) {
@@ -300,6 +312,29 @@ print(json.dumps({"diff": diff_report, "mut": mut_report}, indent=2, ensure_asci
       '[N4 ECHEC] Le rapport différentiel doit inclure des cas aux seuils/bornes (thresholdCasesIncluded > 0 et thresholdsTested non vide).',
     )
     process.exit(1)
+  }
+  const euroThresholds = extractEuroThresholds(article.source)
+  if (euroThresholds.length > 0) {
+    const joined = parsed.diff.thresholdsTested.join(' | ').replace(/\s+/g, ' ')
+    for (const threshold of euroThresholds) {
+      const hasMinus1 =
+        joined.includes(String(threshold - 1)) ||
+        joined.includes(`${threshold}-1`) ||
+        joined.includes('± 1') ||
+        joined.includes('+/- 1')
+      const hasExact = joined.includes(String(threshold))
+      const hasPlus1 =
+        joined.includes(String(threshold + 1)) ||
+        joined.includes(`${threshold}+1`) ||
+        joined.includes('± 1') ||
+        joined.includes('+/- 1')
+      if (!hasExact || !hasMinus1 || !hasPlus1) {
+        console.error(
+          `[N4 ECHEC] Seuil monétaire ${threshold} € de l'article non couvert à −1 €, exact et +1 € dans thresholdsTested.`,
+        )
+        process.exit(1)
+      }
+    }
   }
   if (parsed.mut.killScorePct < 80) {
     console.error(
