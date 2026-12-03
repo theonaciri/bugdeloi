@@ -345,12 +345,15 @@ beat() {
 # Pendant une commande longue (contrôle Catala, dépôt via gh), les baux de CETTE commande sont
 # renouvelés en arrière-plan toutes les BDL_KEEPALIVE_SECONDS (300 par défaut) : un agent occupé ne
 # perd plus sa tâche faute de battement. L'arrière-plan ne supprime jamais un bail : sur HTTP 410, il
-# pose un marqueur <id>.stopped que la commande lit à la fin (stop_keepalive) pour signaler STOPPED.
-# Seul un 410 arrête ; une panne réseau ou une autre réponse n'interrompt rien.
+# pose un marqueur <id>.stopped (le jeton refusé), lu avant tout envoi Git (abort_if_revoked) et en fin
+# de commande (stop_keepalive). Seul un 410 arrête ; panne réseau, 429 ou autre réponse : on continue.
+# Les battements d'un lot sont espacés de BDL_BEAT_SPACING secondes (2,1 par défaut) pour rester sous
+# le quota du guichet (30 requêtes par minute et par IP).
 # BDL_KEEPALIVE=0 désactive ce renouvellement (tests, ou agent qui bat lui-même).
 keepalive_pid=
 keepalive_ids=()
 keepalive_enabled() { [[ ${BDL_KEEPALIVE:-1} != 0 ]]; }
+beat_spacing() { local s=${BDL_BEAT_SPACING:-2.1}; [[ $s =~ ^[0-9]+([.][0-9]+)?$ ]] && printf '%s' "$s" || printf 2.1; }
 
 # Verrou des baux locaux : publication d'un bail (next) et « comparer puis supprimer » (révocation)
 # s'excluent. mkdir est atomique partout (Linux, macOS) ; un verrou de plus de 30 s est abandonné.
@@ -365,11 +368,15 @@ lease_lock() {
 }
 lease_unlock() { rmdir -- "$lease_dir/.lock.d" 2>/dev/null || true; }
 
-# Supprime le bail local de la tâche seulement s'il est encore celui d'empreinte donnée.
+# Jeton du bail local actuel d'une tâche (vide si absent ou illisible). Le marqueur de révocation
+# garde le jeton refusé lui-même (dossier privé .bdl/leases) : aucun outil de hachage n'est requis.
+current_lease_token() { jq -er '.lease | strings' "$lease_dir/$1.json" 2>/dev/null || true; }
+
+# Supprime le bail local de la tâche seulement s'il porte encore le jeton donné (sous verrou).
 remove_lease_if() {
   local id=$1 expected=$2 removed=1
   lease_lock
-  if [[ -n $expected && $(current_lease_fingerprint "$id") == "$expected" ]]; then
+  if [[ -n $expected && $(current_lease_token "$id") == "$expected" ]]; then
     rm -f -- "$lease_dir/$id.json"
     removed=0
   fi
@@ -377,35 +384,45 @@ remove_lease_if() {
   return "$removed"
 }
 
-# Empreinte d'un jeton de bail : le marqueur de révocation désigne CE bail, pas seulement la tâche.
-lease_fingerprint() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
-
-# Empreinte du bail local actuel d'une tâche (vide si absent ou illisible).
-current_lease_fingerprint() {
-  local token
-  token=$(jq -er '.lease | strings' "$lease_dir/$1.json" 2>/dev/null) || return 0
-  lease_fingerprint "$token"
+# Lance un battement par tâche, espacés de beat_spacing, sans attendre les réponses. Chaque statut
+# (ou 000 sans réponse) est écrit dans <dossier>/<id>, avec le jeton utilisé dans <dossier>/<id>.lease.
+# Avec mark_revoked=1 (renouvellement d'arrière-plan), un 410 pose aussitôt le marqueur <id>.stopped :
+# il est donc écrit même si l'arrêt survient pendant que la réponse est attendue.
+mark_revoked=0
+launch_beats() {
+  local out=$1 id first=1 spacing
+  shift
+  spacing=$(beat_spacing)
+  for id in "$@"; do
+    [[ -f $lease_dir/$id.json ]] || continue
+    (( first )) || sleep "$spacing"
+    first=0
+    (
+      load_lease "$id" 2>/dev/null || exit 0
+      printf '%s' "$lease" > "$out/$id.lease"
+      status=$(desk_post beat 2>/dev/null) || status=000
+      printf '%s' "${status:-000}" > "$out/$id"
+      if [[ $mark_revoked == 1 && $status == 410 ]]; then printf '%s' "$lease" > "$lease_dir/$id.stopped"; fi
+    ) &
+  done
 }
 
-# Un battement pour une tâche, sans effet de bord : affiche le statut HTTP, ou 000 sans réponse.
-beat_status() {
-  local status
-  status=$( (load_lease "$1" && desk_post beat) 2>/dev/null ) || status=000
-  printf '%s' "${status:-000}"
-}
-
-# Battement préalable des tâches visées : seul un 410 arrête la commande.
+# Battement préalable des tâches visées, espacé ; seul un 410 arrête la commande.
 beat_or_stop() {
   keepalive_enabled || return 0
-  local id before
+  local out id revoked=()
+  out=$(mktemp -d "$lease_dir/.beats.XXXXXXXX")
+  launch_beats "$out" "$@"
+  wait || true
   for id in "$@"; do
-    before=$(current_lease_fingerprint "$id")
-    if [[ $(beat_status "$id") == 410 ]]; then
-      # Un bail publié pendant la requête (nouvelle réservation) n'est pas supprimé.
-      remove_lease_if "$id" "$before" || true
-      die "STOPPED : le guichet a repris $id (bail expiré). Arrêtez-vous."
+    if [[ -f $out/$id && $(<"$out/$id") == 410 ]]; then
+      # Seul le bail refusé est supprimé : une réservation publiée pendant la requête est conservée.
+      remove_lease_if "$id" "$(<"$out/$id.lease")" || true
+      revoked+=("$id")
     fi
   done
+  rm -rf -- "$out"
+  (( ${#revoked[@]} == 0 )) || die "STOPPED : le guichet a repris ${revoked[*]} (bail expiré). Arrêtez-vous."
 }
 
 start_keepalive() {
@@ -414,53 +431,61 @@ start_keepalive() {
   local parent=$$ period=${BDL_KEEPALIVE_SECONDS:-300} id
   # Un marqueur resté d'une exécution interrompue ne doit pas révoquer un nouveau bail.
   for id in "${keepalive_ids[@]}"; do rm -f -- "$lease_dir/$id.stopped"; done
-  # Au plus 600 s entre deux passages : avec des battements lancés en parallèle (curl borné à 15 s),
-  # aucun bail ne reste plus de 615 s sans battement, loin des 1 200 s du guichet, quel que soit le lot.
+  # Au plus 600 s de pause, puis un passage espacé (100 baux ≈ 210 s, réponses bornées à 15 s) :
+  # chaque bail est renouvelé bien avant les 1 200 s du guichet.
   [[ $period =~ ^[0-9]+$ ]] && (( period >= 1 )) || period=300
   (( period <= 600 )) || period=600
   (
     # À l'arrêt, on attend les battements déjà partis : un 410 en vol pose encore son marqueur.
     # Avec set -e, un wait interrompu par le signal quitterait avant le piège : d'où les || true.
     trap 'kill "${nap:-}" 2>/dev/null || true; wait || true; exit 0' TERM
+    out=$(mktemp -d "$lease_dir/.keepalive.XXXXXXXX")
+    trap 'rm -rf -- "$out"' EXIT
+    mark_revoked=1
     while true; do
       sleep "$period" &
       nap=$!
       wait "$nap" || true
       kill -0 "$parent" 2>/dev/null || exit 0
-      for id in "${keepalive_ids[@]}"; do
-        [[ -f $lease_dir/$id.json ]] || continue
-        (
-          load_lease "$id" 2>/dev/null || exit 0
-          status=$(desk_post beat 2>/dev/null) || status=000
-          # Le marqueur porte l'empreinte du bail refusé : un bail réservé entre-temps n'est pas visé.
-          [[ $status == 410 ]] && lease_fingerprint "$lease" > "$lease_dir/$id.stopped"
-        ) &
-      done
+      rm -f -- "$out"/*
+      launch_beats "$out" "${keepalive_ids[@]}"
       wait || true
     done
   ) </dev/null >/dev/null 2>&1 &
   keepalive_pid=$!
 }
 
+# Consomme les marqueurs : un marqueur ne compte que s'il désigne le bail local actuel (après une
+# libération réussie le fichier a disparu ; après une nouvelle réservation le jeton diffère).
+consume_revocations() {
+  local id stopped
+  revoked=()
+  for id in "${keepalive_ids[@]}"; do
+    if [[ -f $lease_dir/$id.stopped ]]; then
+      stopped=$(<"$lease_dir/$id.stopped")
+      if remove_lease_if "$id" "$stopped"; then revoked+=("$id"); fi
+    fi
+    rm -f -- "$lease_dir/$id.stopped"
+  done
+}
+
+# Avant tout envoi Git : si le guichet a déjà repris une tâche, on n'ouvre pas de PR pour elle.
+abort_if_revoked() {
+  keepalive_enabled || return 0
+  local revoked=()
+  consume_revocations
+  (( ${#revoked[@]} == 0 )) || die "STOPPED : le guichet a repris ${revoked[*]} ; aucune PR n'est ouverte. Arrêtez-vous."
+}
+
 # Arrête l'arrière-plan ; si le guichet a repris une des tâches pendant la commande, le signale.
 stop_keepalive() {
-  local id revoked=()
+  local revoked=()
   if [[ -n $keepalive_pid ]]; then
     kill "$keepalive_pid" 2>/dev/null || true
     wait "$keepalive_pid" 2>/dev/null || true
     keepalive_pid=
   fi
-  # Un marqueur ne compte que s'il désigne le bail local actuel : après une libération réussie, le
-  # fichier a disparu (410 tardif ignoré) ; après une nouvelle réservation, l'empreinte diffère.
-  local stopped
-  for id in "${keepalive_ids[@]}"; do
-    if [[ -f $lease_dir/$id.stopped ]]; then
-      stopped=$(<"$lease_dir/$id.stopped")
-      # Comparaison et suppression sous verrou : un bail publié entre-temps par next est conservé.
-      if remove_lease_if "$id" "$stopped"; then revoked+=("$id"); fi
-    fi
-    rm -f -- "$lease_dir/$id.stopped"
-  done
+  consume_revocations
   keepalive_ids=()
   (( ${#revoked[@]} == 0 )) || die "STOPPED : le guichet a repris ${revoked[*]} pendant la commande. Arrêtez-vous."
 }
@@ -796,6 +821,7 @@ submit() {
   git switch -c "$branch"
   git --literal-pathspecs add -- "${allowed_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${allowed_paths[@]}"
+  abort_if_revoked
   git push --set-upstream origin "$branch"
   open_pr "$base" "$branch" "$title" "$message$(pr_notes_section "${allowed_paths[@]}")" ||
     die "Création de la PR échouée. La branche $branch est sur origin et le bail est conservé."
@@ -855,6 +881,7 @@ submit_batch() {
   git switch -c "$branch"
   git --literal-pathspecs add -- "${batch_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${batch_paths[@]}"
+  abort_if_revoked
   git push --set-upstream origin "$branch"
   open_pr "$base" "$branch" "$title" \
     "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
@@ -881,6 +908,7 @@ main() {
     submit-batch)
       at_repo_root
       local id
+      (( $# >= 2 && $# <= 100 )) || die "Usage : submit-batch <task_id> <task_id>... (2 à 100 tâches)."
       for id in "$@"; do valid_task_id "$id" || die "Identifiant de tâche invalide : $id."; done
       beat_or_stop "$@"
       start_keepalive "$@"

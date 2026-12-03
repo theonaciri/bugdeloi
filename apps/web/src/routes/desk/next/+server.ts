@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit'
-import { db } from '#lib/server/db.ts'
+import { deskDb } from '#lib/server/db.ts'
 import { claimTasks } from '#lib/server/desk.ts'
 import { deskError } from '#lib/server/desk-http.ts'
 import { parseDeskNextInput } from '#lib/server/desk-input.ts'
@@ -12,7 +12,7 @@ export const GET: RequestHandler = async ({ url }) => {
   const input = parseDeskNextInput(url.searchParams)
   if (!input) return deskError(400, 'invalid_parameters')
 
-  const claims = await claimTasks(db(), input)
+  const claims = await claimTasks(deskDb(), input)
   if (claims.length === 0) return new Response(null, { status: 204 })
 
   notifyDeskUpdate()

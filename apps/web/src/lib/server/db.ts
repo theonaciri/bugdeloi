@@ -38,6 +38,31 @@ export function conn(): Conn {
 
 export const db = () => conn().db
 
+/**
+ * Pool du guichet (/desk/*) : réservations, battements et libérations. Séparé du pool des pages
+ * publiques pour que leurs délais courts (statement_timeout 10 s, query_timeout 16 s) ne fassent
+ * jamais échouer une libération qui attend un verrou de ligne. Bornes larges, contre une connexion
+ * muette seulement.
+ */
+function connectDesk() {
+  const sql = createSql(databaseUrl(), {
+    max: 3,
+    idle_timeout: 30,
+    connect_timeout: 5,
+    queue_timeout: 30,
+    query_timeout: 120,
+    connection: { application_name: 'bugdeloi-desk', default_transaction_read_only: true },
+  })
+  return { sql, db: drizzle(sql, { schema }) }
+}
+
+const gd = globalThis as typeof globalThis & { __bugdeloiDeskDb?: Conn }
+
+export const deskDb = () => {
+  gd.__bugdeloiDeskDb ??= connectDesk()
+  return gd.__bugdeloiDeskDb.db
+}
+
 /** Nom de la base (sans identifiants) pour la page d'état. */
 export function databaseName(): string {
   try {
@@ -50,6 +75,8 @@ export function databaseName(): string {
 /** Ferme le pool et la connexion LISTEN : sans cela, la boucle d'événements ne se vide jamais. */
 export async function closeDb(): Promise<void> {
   const c = g.__bugdeloiWebDb
+  const d = gd.__bugdeloiDeskDb
   g.__bugdeloiWebDb = undefined
-  await c?.sql.end({ timeout: 5 })
+  gd.__bugdeloiDeskDb = undefined
+  await Promise.all([c?.sql.end({ timeout: 5 }), d?.sql.end({ timeout: 5 })])
 }
