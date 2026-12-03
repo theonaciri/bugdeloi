@@ -512,8 +512,16 @@ stop_keepalive() {
 }
 
 release() {
-  local status
+  local status attempt=0
   status=$(desk_post release "&reason=$1")
+  # Quota du guichet (HTTP 429, AGENTS.md §6) : une libération n'est jamais perdue pour autant. On
+  # attend la fin de la fenêtre d'une minute (BDL_THROTTLE_SECONDS) puis on réessaie, trois fois au plus.
+  # Utile surtout pour submit-batch, qui enchaîne jusqu'à 100 libérations après l'ouverture de la PR.
+  while [[ $status == 429 ]] && (( ++attempt <= 3 )); do
+    printf 'Quota du guichet atteint : nouvel essai dans %s s.\n' "${BDL_THROTTLE_SECONDS:-60}" >&2
+    sleep "${BDL_THROTTLE_SECONDS:-60}"
+    status=$(desk_post release "&reason=$1")
+  done
   case $status in
     204) rm -f -- "$lease_file" ;;
     410) rm -f -- "$lease_file"; die STOPPED ;;

@@ -384,6 +384,23 @@ describe('tools/bdl.sh', () => {
     expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(true)
   })
 
+  test('retries a release refused by the desk quota (HTTP 429)', async () => {
+    const statusFile = join(repo, 'post-status')
+    expect(run(['next']).code).toBe(0)
+    await writeFile(statusFile, '429')
+    // Le quota se libère au bout d'une seconde ; la libération réessaie après BDL_THROTTLE_SECONDS.
+    Bun.spawn(['bash', '-c', `sleep 1; rm -f "${statusFile}"`])
+    const result = run(['release', task, 'submitted'], {
+      BDL_TEST_POST_STATUS: '204',
+      BDL_TEST_STATUS_FILE: statusFile,
+      BDL_THROTTLE_SECONDS: '2',
+    })
+    expect(result.code).toBe(0)
+    expect(result.stderr).toContain('Quota du guichet')
+    expect((await requests()).match(/desk\/release/g)?.length).toBe(2)
+    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(false)
+  })
+
   test('renews every local lease with beat --all', async () => {
     const leases = join(repo, '.bdl', 'leases')
     await mkdir(leases, { recursive: true })
