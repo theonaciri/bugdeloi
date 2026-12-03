@@ -260,6 +260,28 @@ export function selectTargets<T extends { number: number; head: { sha: string } 
   return open
 }
 
+/**
+ * Vrai si, après un passage ciblé, une PR non jugée porte désormais un commit `head` présent dans `judged`
+ * ou si une PR jugée a changé de commit `head` entre-temps.
+ */
+export function needsFullSweepAfterScoped(
+  judged: Pick<Judged, 'id' | 'head'>[],
+  openAfter: { node_id: string; head: { sha: string } }[],
+): boolean {
+  const judgedById = new Map(judged.map((j) => [j.id, j.head.toLowerCase()]))
+  const judgedHeads = new Set(judgedById.values())
+  for (const listed of openAfter) {
+    const sha = listed.head.sha.toLowerCase()
+    const knownHead = judgedById.get(listed.node_id)
+    if (knownHead !== undefined) {
+      if (knownHead !== sha) return true
+    } else if (judgedHeads.has(sha)) {
+      return true
+    }
+  }
+  return false
+}
+
 // ── Accès à GitHub ──────────────────────────────────────────────────────────────────────────────
 
 const repository = process.env.GITHUB_REPOSITORY ?? 'theonaciri/bugdeloi'
@@ -574,11 +596,27 @@ if (import.meta.main) {
     judged = out
     return true
   }
-  if (!(await judgeAll(initialTargets, scoped))) {
-    // Un commit a été poussé pendant la sélection ciblée : balayage complet avant toute publication.
-    console.log('Commit head modifié en cours de lecture : bascule sur le balayage complet.')
-    failed = open.truncated
-    await judgeAll(open.nodes, false)
+  const okScoped = await judgeAll(initialTargets, scoped)
+  let fallbackNodes: typeof open.nodes | null = null
+  if (!okScoped) {
+    fallbackNodes = open.nodes
+  } else if (scoped && judged.length > 0) {
+    const after = await pages<{
+      number: number
+      node_id: string
+      head: { sha: string }
+      auto_merge: { enabled_by: { login: string } | null } | null
+    }>(`/repos/${repository}/pulls?state=open`)
+    if (after.truncated || needsFullSweepAfterScoped(judged, after.nodes)) {
+      failed = after.truncated
+      fallbackNodes = after.nodes
+    }
+  }
+  if (fallbackNodes) {
+    // Un commit a été poussé ou une autre PR a rejoint ce commit pendant la sélection ciblée : balayage complet.
+    console.log('Mouvement de commit détecté pendant le passage ciblé : bascule sur le balayage complet.')
+    if (!okScoped) failed = open.truncated
+    await judgeAll(fallbackNodes, false)
   }
   const waiting: PullState[] = []
   if (dryRun) {

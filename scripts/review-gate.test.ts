@@ -6,6 +6,7 @@ import {
   isGuardReview,
   type Judged,
   mergeAction,
+  needsFullSweepAfterScoped,
   needsReview,
   type PullState,
   pages,
@@ -327,5 +328,27 @@ describe('selectTargets', () => {
 
   test('renvoie toutes les PR ouvertes en absence de cible', () => {
     expect(selectTargets(open, {}).map((p) => p.number)).toEqual([10, 11, 12])
+  })
+})
+
+describe('needsFullSweepAfterScoped', () => {
+  const shaX = 'a'.repeat(40)
+  const shaY = 'b'.repeat(40)
+
+  test('détecte une autre PR déplacée sur le commit jugé ou un head modifié', () => {
+    const judged = [{ id: 'PR_A', head: shaX }]
+    expect(
+      needsFullSweepAfterScoped(judged, [
+        { node_id: 'PR_A', head: { sha: shaX } },
+        { node_id: 'PR_B', head: { sha: shaY } },
+      ]),
+    ).toBe(false)
+    expect(
+      needsFullSweepAfterScoped(judged, [
+        { node_id: 'PR_A', head: { sha: shaX } },
+        { node_id: 'PR_B', head: { sha: shaX.toUpperCase() } },
+      ]),
+    ).toBe(true)
+    expect(needsFullSweepAfterScoped(judged, [{ node_id: 'PR_A', head: { sha: shaY } }])).toBe(true)
   })
 })
