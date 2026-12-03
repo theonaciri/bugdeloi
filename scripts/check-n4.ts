@@ -46,12 +46,14 @@ const MIN_DIFFERENTIAL_CASES = 10_000
 const MIN_MUTATION_PCT = 80
 const MIN_REDTEAM_DAYS = 7
 
-export function runN4Checks(workdir = 'corpus', now = new Date()): N4CheckResult {
+export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: string): N4CheckResult {
   const errors: string[] = []
   const eligibleN4: N4ArticleStatus[] = []
   const pendingN4: N4ArticleStatus[] = []
 
-  const manifests = Array.from(new Bun.Glob('redteam/*.yaml').scanSync({ cwd: workdir })).sort()
+  const manifests = onlyRel
+    ? [onlyRel]
+    : Array.from(new Bun.Glob('redteam/*.yaml').scanSync({ cwd: workdir })).sort()
   for (const rel of manifests) {
     const full = join(workdir, rel)
     let raw: unknown

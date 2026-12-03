@@ -64,8 +64,11 @@ function extractEuroThresholds(source: string): number[] {
   const rulePart = testIdx >= 0 ? source.slice(0, testIdx) : source
   const codeBlocks = [...rulePart.matchAll(/```catala\n([\s\S]*?)```/g)].map((m) => m[1] ?? '').join('\n')
   const seen = new Set<number>()
-  for (const m of codeBlocks.matchAll(/(?<![\d,.-])(\d(?:[ \u00A0\u202F]?\d)*)(?![,\d])[ \u00A0\u202F]*€/g)) {
-    const val = Number((m[1] ?? '').replace(/[ \u00A0\u202F]+/g, ''))
+  for (const m of codeBlocks.matchAll(
+    /(?<![\d,.])([-−])?(\d(?:[ \u00A0\u202F]?\d)*)(?![,\d])[ \u00A0\u202F]*€/g,
+  )) {
+    if (m[1]) continue
+    const val = Number((m[2] ?? '').replace(/[ \u00A0\u202F]+/g, ''))
     if (Number.isInteger(val) && val > 0) seen.add(val)
   }
   return [...seen].sort((a, b) => a - b)
@@ -205,17 +208,22 @@ spec_loader = importlib.util.spec_from_file_location('n4_spec', '/spec.py')
 n4_spec = importlib.util.module_from_spec(spec_loader)
 spec_loader.loader.exec_module(n4_spec)
 
+def _req_int(name, val):
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise TypeError(f"{name} doit être un entier strict (reçu {val!r}).")
+    return val
+
 # 1. Différentiel >= 10 000 cas avec seuils explicites
 diff_raw = n4_spec.run_differential(mod, rt)
 thresholds_tested = [str(x).strip() for x in diff_raw.get("thresholdsTested", []) if str(x).strip()]
 diff_report = {
-    "totalCases": int(diff_raw["totalCases"]),
-    "thresholdCasesIncluded": int(diff_raw.get("thresholdCasesIncluded", 0)),
+    "totalCases": _req_int("totalCases", diff_raw["totalCases"]),
+    "thresholdCasesIncluded": _req_int("thresholdCasesIncluded", diff_raw.get("thresholdCasesIncluded", 0)),
     "thresholdsTested": thresholds_tested,
-    "divergences": int(diff_raw["divergences"]),
-    "unexplainedDivergences": int(diff_raw.get("unexplainedDivergences", diff_raw["divergences"])),
+    "divergences": _req_int("divergences", diff_raw["divergences"]),
+    "unexplainedDivergences": _req_int("unexplainedDivergences", diff_raw.get("unexplainedDivergences", diff_raw["divergences"])),
     "samples": list(diff_raw.get("samples", [])),
-    "seed": int(diff_raw.get("seed", getattr(n4_spec, "SEED", 20261203))),
+    "seed": _req_int("seed", diff_raw.get("seed", getattr(n4_spec, "SEED", 20261203))),
     "note": diff_raw.get("note", "Un compte, pas une probabilité. Différentiel Catala 1.3.2 (cible Python) contre implémentation indépendante de l'article ${article.articleNumber} (${article.legiarti})."),
 }
 
@@ -323,7 +331,7 @@ print(json.dumps({"diff": diff_report, "mut": mut_report}, indent=2, ensure_asci
     for (const threshold of euroThresholds) {
       const hasExact = hasToken(threshold)
       const hasPm = new RegExp(
-        `(?<![\\d,.\\-−])${threshold}(?![\\d,.])[^|]{0,20}(?:±|\\+/-)\\s*1(?![\\d,.])`,
+        `(?<![\\d,.\\-−])${threshold}(?![\\d,.])[\\s€]*(?:±|\\+/-)\\s*1(?![\\d,.])`,
       ).test(joined)
       const hasMinus1 = hasToken(threshold - 1) || hasPm
       const hasPlus1 = hasToken(threshold + 1) || hasPm
@@ -348,20 +356,27 @@ print(json.dumps({"diff": diff_report, "mut": mut_report}, indent=2, ensure_asci
   const diffPath = `corpus/redteam/reports/${lowerId}.differential.json`
   const mutPath = `corpus/redteam/reports/${lowerId}.mutation.json`
 
-  writeFileSync(diffPath, `${JSON.stringify(parsed.diff, null, 2)}\n`, 'utf8')
-  writeFileSync(mutPath, `${JSON.stringify(parsed.mut, null, 2)}\n`, 'utf8')
+  const written: string[] = []
+  const cleanup = () => {
+    for (const p of written) rmSync(p, { force: true })
+  }
+  try {
+    writeFileSync(diffPath, `${JSON.stringify(parsed.diff, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' })
+    written.push(diffPath)
+    writeFileSync(mutPath, `${JSON.stringify(parsed.mut, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' })
+    written.push(mutPath)
 
-  const now = new Date()
-  const openedIso = `${now.toISOString().slice(0, 19)}Z`
-  const eligibleIso = `${new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 19)}Z`
-  const codeSlug = article.relPath.split('/')[0] ?? 'cgi'
-  const artSlug = article.articleNumber
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-  const manifestId = customSlug ?? `n4-${codeSlug}-${artSlug || lowerId}`
+    const now = new Date()
+    const openedIso = `${now.toISOString().slice(0, 19)}Z`
+    const eligibleIso = `${new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 19)}Z`
+    const codeSlug = article.relPath.split('/')[0] ?? 'cgi'
+    const artSlug = article.articleNumber
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+    const manifestId = customSlug ?? `n4-${codeSlug}-${artSlug || lowerId}`
 
-  const yaml = `# Dossier N4 Éprouvé — Article ${article.articleNumber} (${article.legiarti}, ${article.scopeName}).
+    const yaml = `# Dossier N4 Éprouvé — Article ${article.articleNumber} (${article.legiarti}, ${article.scopeName}).
 # Critères mécaniques satisfaits (différentiel >= 10 000 cas, mutation >= 80 %).
 # Fenêtre red team de 7 jours ouverte le ${openedIso} (en cours jusqu'au ${eligibleIso}).
 id: ${manifestId}
@@ -373,17 +388,19 @@ mutation_report: ${mutPath}
 redteam_opened_at: "${openedIso}"
 accepted_counterexamples: []
 `
-  writeFileSync(manifestPath, yaml, 'utf8')
+    writeFileSync(manifestPath, yaml, { encoding: 'utf8', flag: 'wx' })
+    written.push(manifestPath)
 
-  const manifestRel = `redteam/${lowerId}.yaml`
-  const check = runN4Checks('corpus')
-  const ownErrors = check.errors.filter((err) => err.startsWith(`${manifestRel} :`))
-  if (ownErrors.length > 0) {
-    for (const p of [manifestPath, diffPath, mutPath]) {
-      rmSync(p, { force: true })
+    const manifestRel = `redteam/${lowerId}.yaml`
+    const check = runN4Checks('corpus', new Date(), manifestRel)
+    if (!check.ok) {
+      cleanup()
+      for (const err of check.errors) console.error(`[N4 ECHEC] ${err}`)
+      process.exit(1)
     }
-    for (const err of ownErrors) console.error(`[N4 ECHEC] ${err}`)
-    process.exit(1)
+  } catch (e) {
+    cleanup()
+    throw e
   }
 
   console.log(

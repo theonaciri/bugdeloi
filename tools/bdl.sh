@@ -242,6 +242,7 @@ save_oracle_skeleton() {
   local today
   today=$(date -u +%Y-%m-%d)
   (
+    set -C
     umask 022
     jq -er --arg handle "$handle" --arg family "$family" --arg model "$model" --arg today "$today" '
       .task as $t
