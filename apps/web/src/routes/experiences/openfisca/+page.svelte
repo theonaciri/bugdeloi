@@ -32,7 +32,7 @@ const GITHUB_BASE = 'https://github.com/theonaciri/bugdeloi/blob/main/replicatio
     <h1 class="mt-4 max-w-4xl text-4xl tracking-tight text-ink sm:text-5xl">
       Comparaison avec OpenFisca-France
     </h1>
-    <p class="mt-5 max-w-[68ch] text-lg leading-relaxed text-muted">
+    <p class="mt-5 max-w-[54ch] text-lg leading-relaxed text-muted">
       Un programme ne peut jamais se valider lui-même. Pour contrôler nos formalisations de l’impôt sur le revenu
       (2026) et des allocations familiales, nous les comparons automatiquement à
       <strong>OpenFisca-France {c08.versions.openfisca_france}</strong>, un moteur socio-fiscal libre indépendant
@@ -75,12 +75,12 @@ const GITHUB_BASE = 'https://github.com/theonaciri/bugdeloi/blob/main/replicatio
     <h2 class="text-2xl text-ink sm:text-3xl">
       Une différence d’ordre d’arrondi, autour de 17 593 €
     </h2>
-    <p class="mt-4 max-w-[68ch] text-base leading-relaxed text-muted">
+    <p class="mt-4 max-w-[54ch] text-base leading-relaxed text-muted">
       Sur les {fmtInt(c08.foyersGeneres.ir)} foyers testés pour l’impôt sur le revenu, {fmtInt(c08.ecartsParCategorie.divergence_simulateur)}
       présentent un écart avec OpenFisca-France. Tous disparaissent si l’on arrondit l’impôt brut à l’euro avant
       d’appliquer la décote, puis que l’on arrondit la décote elle-même.
     </p>
-    <p class="mt-3 max-w-[68ch] text-base leading-relaxed text-muted">
+    <p class="mt-3 max-w-[54ch] text-base leading-relaxed text-muted">
       En temps normal, cet ordre d’arrondi change l’impôt d’au plus 1 €. Mais juste à côté du seuil de recouvrement
       de 61 € (article 1657 1 bis du CGI), ce même euro place l’impôt juste au-dessus ou juste au-dessous du seuil, d’où 0 € d’un côté et 61 € de l’autre :
     </p>
@@ -116,7 +116,7 @@ const GITHUB_BASE = 'https://github.com/theonaciri/bugdeloi/blob/main/replicatio
       </div>
     {/if}
 
-    <p class="mt-4 max-w-[68ch] text-sm leading-relaxed text-muted">
+    <p class="mt-4 max-w-[54ch] text-sm leading-relaxed text-muted">
       <strong>Point de méthode :</strong> l’écart de fond est de 1 €, sous le seuil d’un signalement
       <code>ARRONDI</code> (plus de 1 € entre deux arrondis permis par le texte). Il est listé parmi les
       <a href="/anomalies/arrondis">points d’arrondi du corpus</a>, comme une observation mineure.
@@ -129,7 +129,7 @@ const GITHUB_BASE = 'https://github.com/theonaciri/bugdeloi/blob/main/replicatio
     <h2 class="text-2xl text-ink sm:text-3xl">
       Les {fmtInt(c08.ecartsParCategorie.difference_de_perimetre)} différences de périmètre expliquées
     </h2>
-    <p class="mt-3 max-w-[68ch] text-base leading-relaxed text-muted">
+    <p class="mt-3 max-w-[54ch] text-base leading-relaxed text-muted">
       Chaque autre écart est classé explicitement : il correspond à une règle fiscale présente dans OpenFisca-France
       mais volontairement hors périmètre de notre noyau C0.6 actuel.
     </p>
@@ -153,7 +153,7 @@ const GITHUB_BASE = 'https://github.com/theonaciri/bugdeloi/blob/main/replicatio
     <h2 class="text-2xl text-ink sm:text-3xl">
       Données brutes et rejeu
     </h2>
-    <p class="mt-3 max-w-[68ch] text-base leading-relaxed text-muted">
+    <p class="mt-3 max-w-[54ch] text-base leading-relaxed text-muted">
       Tous les scénarios, le pont Python vers OpenFisca-France {c08.versions.openfisca_france}, le rapport complet et
       les résultats JSON sont publics. Vous pouvez relancer la comparaison sur votre machine avec
       <code>bun replications/c0.8-openfisca/run.ts</code>.

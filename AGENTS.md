@@ -460,6 +460,30 @@ Tests verts (`bun test`), typecheck vert, lint vert, migration testée sur une b
 régression de performance sur les pages publiques, documentation mise à jour si le comportement visible
 change, et pour toute page qui affiche des niveaux de preuve : relecture contre le §4 de ce fichier.
 
+**Toute modification du front-end passe par Impeccable**, y compris les ressources statiques :
+
+1. `bun run impeccable` (analyse des sources, incluse dans `bun run verify`) ;
+2. `bun run impeccable:pages --build` construit une copie du site puis contrôle les pages publiques dans un
+   navigateur (longueur des lignes, contrastes, cartes imbriquées, palette…). Zéro constat bloquant
+   exigé. La CI lance la même commande avec `--fixtures` dans sa base de test ;
+3. relecture de la rédaction contre le _craft floor_ d'Impeccable : pas de slogan (« X, la Y en Z »),
+   pas de surtitre, titres qui disent ce que contient la section, verbes d'action sur les boutons.
+
+Pour un contrôle local avec des données synthétiques, créez une base avec les extensions du §9.2 bis
+et migrez-la avec un rôle autorisé à y créer des schémas :
+
+```bash
+export TEST_DATABASE_URL='postgres://ubuntu@localhost:5432/bugdeloi_impeccable_local?host=/var/run/postgresql'
+DATABASE_URL="$TEST_DATABASE_URL" bun run db:migrate
+bun run impeccable:pages --build --fixtures
+```
+
+Claude Code analyse les fichiers `.svelte`, `.css`, `.ts` et `.html` sous `apps/web/src` après une
+édition ou une écriture directe. À l'arrêt, le hook compare l'empreinte des sources, ressources
+statiques, données utilisées par les pages et fichiers de configuration à celle du début de session,
+y compris après un commit. En cas de changement, il demande un contrôle des pages rendues réussi
+pour l'état courant. Un constat ne s'ignore que par `impeccable hooks ignore-value`, avec sa raison.
+
 ### 9.7 Git
 
 Une PR = un sujet. Messages de commit à l'impératif, en anglais ou en français, avec le pourquoi. Pas

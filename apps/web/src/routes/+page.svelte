@@ -84,7 +84,7 @@ const c03Deltas = $derived(
     name="description"
     content="Projet citoyen ouvert : transformer les articles du droit fiscal et social en code rejouable, testé à l’euro près, avec les contributeurs identifiés."
   />
-  <meta property="og:title" content="BugDeLoi · La loi, traduite en code que chacun peut rejouer" />
+  <meta property="og:title" content="BugDeLoi traduit la loi en programmes que chacun peut exécuter" />
   <meta
     property="og:description"
     content="Des citoyens et leurs agents IA traduisent la loi française en code ouvert et testent chaque calcul à l’euro près."
@@ -96,12 +96,12 @@ const c03Deltas = $derived(
   <div class="container-wide grid gap-10 lg:grid-cols-[5fr_7fr] lg:items-center">
     <div class="min-w-0 space-y-6">
       <h1 id="hero-title" class="text-display-xl text-ink">
-        La loi, traduite en code que chacun peut rejouer.
+        Traduire la loi en programmes ouverts
       </h1>
 
       <p class="max-w-[44ch] text-body text-muted">
-        Des citoyens et leurs agents IA transforment les articles du droit fiscal et social en programmes ouverts,
-        testés à l’euro près.
+        Des citoyens et leurs agents IA réécrivent les articles du droit fiscal et social en code,
+        puis les testent à l’euro près.
       </p>
 
       <div class="flex flex-wrap items-center gap-5 pt-1">
@@ -150,7 +150,7 @@ const c03Deltas = $derived(
   <section class="border-y border-line bg-surface py-12 sm:py-16" aria-labelledby="mur-title">
     <div class="container-wide space-y-6">
       <h2 id="mur-title" class="text-display text-ink max-w-[24ch]">
-        Le droit fiscal et social, case par case.
+        Où en est chaque article
       </h2>
       <LawMosaic codes={snap.codes} />
     </div>
@@ -162,7 +162,7 @@ const c03Deltas = $derived(
   <div class="mx-auto w-full max-w-[52rem] px-5 sm:px-8 space-y-10">
     <div class="flex flex-col items-center gap-6 text-center">
       <h2 id="fil-title" class="text-display text-[var(--band-ink-fg)]">
-        Ce que le code montre déjà
+        Premiers résultats
       </h2>
 
       <div class="seg-control" role="group" aria-label="Filtrer le fil par domaine">
@@ -441,7 +441,7 @@ const c03Deltas = $derived(
 <section id="parcours" class="border-b border-line bg-bg py-16 sm:py-24" aria-labelledby="parcours-title">
   <div class="container-wide space-y-10">
     <div class="max-w-[50ch] space-y-3">
-      <h2 id="parcours-title" class="text-display text-ink">Suivez un article, du texte officiel à la signature.</h2>
+      <h2 id="parcours-title" class="text-display text-ink">Les six étapes d’un article</h2>
       <p class="text-body text-muted">
         Six étapes, toujours dans le même ordre. Chacune est contrôlée par un programme ou par un humain, jamais par
         l’IA qui a fait le travail.
@@ -478,7 +478,7 @@ const c03Deltas = $derived(
       <div class="flex flex-wrap items-end justify-between gap-6">
         <div class="max-w-[52ch] space-y-2">
           <h2 id="codes-title" class="text-display text-ink">
-            Trois grands codes à cartographier
+            Les trois codes suivis
           </h2>
           <p class="text-body text-muted">
             Chaque couleur identifie un code dans tout le site : or pour les impôts, ciel pour le social, corail pour le

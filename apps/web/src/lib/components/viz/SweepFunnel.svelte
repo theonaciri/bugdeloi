@@ -42,7 +42,7 @@ function barPx(count: number): number {
     )}
     aria-label="Entonnoir du contrôle mécanique C0.2"
   >
-    {#each stages as stage, index (stage.id)}
+    {#each stages as stage (stage.id)}
       {@const w = barPx(stage.count)}
       {@const isSelected = active?.id === stage.id}
       <li>
@@ -62,10 +62,7 @@ function barPx(count: number): number {
           )}
         >
           <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <div class="flex items-baseline gap-2.5">
-              <span class="text-xs font-bold opacity-50 tabular">0{index + 1}</span>
-              <span class="font-semibold text-sm">{stage.label}</span>
-            </div>
+            <span class="font-semibold text-sm">{stage.label}</span>
             <span class="font-display text-2xl font-semibold tabular">{formatInt(stage.count)}</span>
           </div>
           <p class={cn('mt-1 text-xs', tone === 'observatory' ? 'text-obs-muted' : 'text-muted')}>

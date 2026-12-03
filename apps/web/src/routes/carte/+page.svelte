@@ -31,7 +31,7 @@ const breakdown = $derived(
     <div class="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10">
       <div class="min-w-0 space-y-5">
         <h1 class="text-4xl tracking-tight sm:text-5xl">Carte des codes</h1>
-        <p class="max-w-3xl font-display text-xl leading-relaxed text-ink/90">
+        <p class="max-w-[54ch] font-display text-xl leading-relaxed text-ink/90">
           Chaque rectangle représente un chapitre, une section ou un article, avec une surface proportionnelle au nombre
           d’articles en vigueur. Les couleurs et les motifs indiquent le niveau de preuve atteint. Le marqueur ★ signale un
           article formalisé par la recherche publique ou une administration dont la suite de tests réussit dans notre
@@ -137,7 +137,7 @@ const breakdown = $derived(
   <section id="liste" class="scroll-mt-24 border-t border-line bg-bg" aria-labelledby="liste-titre">
     <div class="container-wide space-y-4 py-12 sm:py-16">
       <h2 id="liste-titre" class="text-2xl sm:text-3xl">Parcourir par chapitre et par article</h2>
-      <p class="max-w-3xl leading-relaxed text-muted">
+      <p class="max-w-[54ch] leading-relaxed text-muted">
         Utilisez les flèches haut et bas pour parcourir la liste. La flèche droite déplie une section, la flèche
         gauche la replie. Appuyez sur Entrée pour ouvrir la section ou lire l’article sélectionné.
       </p>

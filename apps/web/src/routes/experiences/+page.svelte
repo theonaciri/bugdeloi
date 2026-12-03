@@ -18,7 +18,7 @@ let { data }: PageProps = $props()
     <h1 class="max-w-4xl text-4xl tracking-tight text-ink sm:text-5xl">
       Expériences
     </h1>
-    <p class="mt-5 max-w-[68ch] text-lg leading-relaxed text-muted">
+    <p class="mt-5 max-w-[54ch] text-lg leading-relaxed text-muted">
       Ces simulateurs et études comparatives servent à étalonner la méthode : détection d’effets de seuil, comparaison
       avec OpenFisca-France et mesure de l’effet d’un amendement en euros. Il s’agit de résultats de travail qui n’ont
       pas encore été qualifiés par un juriste.

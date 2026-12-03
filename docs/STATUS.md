@@ -36,6 +36,26 @@
 
 ## Journal des décisions
 
+- 2026-12-03 — **Promotion du corpus après la correction LEGI du CGI 248 A (#116).** Depuis `main`
+  (`2af193a`), `promote-corpus.ts` a rejoué 473 tests Catala et contrôlé 392 articles traduits.
+  Après promotion : 387 N2, 1 N3 et 4 N4 (noyau IR) pour ces traductions, 5 analyses nouvellement
+  promues N1. Les événements de promotion sont présents en base de production.
+- 2026-12-03 — **Conformité Impeccable du site public.** Toute modification du front-end passe par
+  Impeccable (AGENTS.md §9.6) : `bun run impeccable` (sources), `bun run impeccable:pages` (pages
+  rendues, aussi en CI sur le site construit) et, pour Claude Code, `.claude/settings.json`, qui analyse
+  les sources éditées et redemande le contrôle des pages à la fin de la session. Le script découvre
+  les 28 routes de pages et exige une réponse HTTP 200 pour chacune, avec des exemples synthétiques
+  dédiés en CI, dont un profil avec une contribution. Après contrôle du nom de la base réelle, les
+  exemples sont isolés dans un schéma propre à l'exécution, retiré à la fin du contrôle. Le hook conserve
+  l'empreinte du début de session après un commit et lors d'une reprise. L'empreinte inclut les
+  ressources statiques, les données du corpus et des expériences, la configuration front-end et les
+  scripts de contrôle. `--build` retire l'ancien résultat puis construit une
+  copie isolée des fichiers, contrôle le rendu puis arrête son serveur temporaire. Un échec du
+  navigateur invalide le contrôle. Fond neutre teinté d'émeraude
+  (`#f2f5f3`), mesure de lecture de 54ch, cartes imbriquées aplaties (`Disclosure flat`), contraste
+  des nuanciers et lisibilité des tableaux parlementaires corrigés. Les titres-slogans
+  (« Catala, la loi écrite en code », « case par case »…) deviennent des titres qui disent ce que
+  contient la section.
 - 2026-12-03 — **Suites de la refonte (#101) et du banc de 5 traductions.** `tools/bdl.sh` renouvelle
   les baux en arrière-plan pendant `check` et `submit` (`BDL_KEEPALIVE_SECONDS`, 300 s ; `BDL_KEEPALIVE=0`
   pour couper) et s'arrête net sur un 410 : deux baux sur cinq avaient expiré pendant un contrôle long.

@@ -33,7 +33,7 @@ const replayCounts = $derived(Object.entries(Object.groupBy(entry.replayStatuses
       <p class="text-sm"><a href="/journal">← Retour au journal</a></p>
       <h1 class="text-3xl tracking-tight sm:text-5xl">{entry.headline}</h1>
       <p class="text-sm text-muted"><time datetime={entry.ts}>{formatDateTime(entry.ts)}</time></p>
-      {#if entry.detail}<p class="max-w-[68ch] text-lg leading-relaxed text-muted">{entry.detail}</p>{/if}
+      {#if entry.detail}<p class="max-w-[54ch] text-lg leading-relaxed text-muted">{entry.detail}</p>{/if}
     </div>
   </header>
 

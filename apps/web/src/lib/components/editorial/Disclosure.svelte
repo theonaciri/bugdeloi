@@ -11,19 +11,30 @@ let {
   title,
   badge = null,
   open = $bindable(false),
+  flat = false,
   class: className = '',
   children,
 }: {
   title: string
   badge?: string | null
   open?: boolean
+  /** Sans cadre, pour un tiroir posé dans une carte (évite la carte dans la carte). */
+  flat?: boolean
   class?: string
   children: Snippet
 } = $props()
 </script>
 
-<details bind:open class={cn('disclosure rounded-[var(--radius-lg)] border border-line bg-surface', className)}>
-  <summary class="disclosure-summary flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-sm font-semibold text-ink select-none">
+<details
+  bind:open
+  class={cn(flat ? 'disclosure border-t border-line' : 'disclosure rounded-[var(--radius-lg)] border border-line bg-surface', className)}
+>
+  <summary
+    class={cn(
+      'disclosure-summary flex cursor-pointer items-center justify-between gap-3 py-3.5 text-sm font-semibold text-ink select-none',
+      flat ? 'px-0' : 'px-4',
+    )}
+  >
     <span class="flex min-w-0 items-center gap-2.5">
       <span class="truncate">{title}</span>
       {#if badge}
@@ -32,7 +43,7 @@ let {
     </span>
     <ChevronDown class="disclosure-chevron size-4 shrink-0 text-muted transition-transform duration-200" aria-hidden="true" />
   </summary>
-  <div class="border-t border-line px-4 py-4">
+  <div class={cn('border-t border-line py-4', flat ? 'px-0' : 'px-4')}>
     {@render children()}
   </div>
 </details>

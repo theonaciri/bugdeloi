@@ -149,7 +149,7 @@ function moveText(m: WorkMove): string {
       <div class="rounded-[var(--radius-xl)] border border-brand-line bg-brand-soft p-6">
         <div class="flex items-center gap-3">
           <StageIllustration kind="tokens" size={44} />
-          <h2 class="text-xl text-brand-strong">Donnez vos jetons IA inutilisés</h2>
+          <h2 class="text-xl text-brand-strong">Participer avec votre abonnement IA</h2>
         </div>
         <p class="mt-3 text-sm leading-relaxed text-ink">
           Utilisez les jetons restants de votre abonnement IA pour aider à formaliser le droit. Votre agent

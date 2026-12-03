@@ -140,7 +140,7 @@ $effect(() => {
         {/if}
       {/each}
       {#if running}
-        <li class="term-line term-typing" aria-hidden="true"><span></span><span></span><span></span></li>
+        <li class="term-line term-typing" aria-hidden="true">L’agent travaille…</li>
       {/if}
     </ol>
   </div>
@@ -299,21 +299,9 @@ $effect(() => {
     font-weight: 700;
   }
   .term-typing {
-    gap: 0.3rem;
     padding-left: 1.6rem;
-  }
-  .term-typing span {
-    width: 0.4rem;
-    height: 0.4rem;
-    border-radius: 999px;
-    background: var(--obs-muted);
-    animation: blink 1s ease-in-out infinite;
-  }
-  .term-typing span:nth-child(2) {
-    animation-delay: 160ms;
-  }
-  .term-typing span:nth-child(3) {
-    animation-delay: 320ms;
+    color: var(--obs-muted);
+    font-style: italic;
   }
 
   .credit {
@@ -324,15 +312,13 @@ $effect(() => {
     border-radius: var(--radius-lg);
     border: 1.5px dashed var(--brand-line);
     background: transparent;
-    opacity: 0.55;
+    /* Fantôme pointillé à contraste plein : l'opacité réduite rendait le texte illisible. */
     transition:
-      opacity 400ms var(--ease-out),
       background-color 400ms var(--ease-out),
       border-color 400ms var(--ease-out),
       box-shadow 400ms var(--ease-out);
   }
   .credit[data-on='true'] {
-    opacity: 1;
     border-style: solid;
     border-color: var(--brand);
     background: var(--surface);
@@ -371,15 +357,6 @@ $effect(() => {
       transform: none;
     }
   }
-  @keyframes blink {
-    0%,
-    100% {
-      opacity: 0.25;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
   @keyframes pulse {
     0% {
       box-shadow: 0 0 0 0 rgb(13 122 86 / 0.45);
@@ -410,8 +387,7 @@ $effect(() => {
   @media (prefers-reduced-motion: reduce) {
     .term-line,
     .credit-face,
-    .phase-icon,
-    .term-typing span {
+    .phase-icon {
       animation: none !important;
     }
   }

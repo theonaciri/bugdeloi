@@ -66,7 +66,7 @@ const verdicts = [
 <header class="band-wash">
   <div class="container-wide space-y-6 py-12 sm:py-16">
     <h1 class="text-4xl tracking-tight text-ink sm:text-5xl">Méthode et limites</h1>
-    <p class="max-w-[64ch] text-lg leading-relaxed text-muted">
+    <p class="max-w-[54ch] text-lg leading-relaxed text-muted">
       Aucune évaluation produite par une intelligence artificielle ne vaut preuve. Les modèles aident à lire les
       articles de loi et à les formaliser en <Term id="catala">Catala</Term>, mais chaque niveau repose sur des contrôles automatiques, des
       sources indépendantes ou une relecture humaine signée.
@@ -89,7 +89,7 @@ const verdicts = [
 <section class="border-t border-line" aria-labelledby="niveaux">
   <div class="container-wide space-y-6 py-12 sm:py-16">
     <h2 id="niveaux" class="scroll-mt-24 text-3xl text-ink sm:text-4xl">Les niveaux de preuve</h2>
-    <p class="max-w-[64ch] leading-relaxed text-muted">
+    <p class="max-w-[54ch] leading-relaxed text-muted">
       Les niveaux N0 à N5 correspondent aux étapes du parcours de BugDeLoi. Chacun s’ajoute aux précédents.
       L’étoile ★ distingue les travaux de référence réalisés par la recherche publique ou une administration.
     </p>
@@ -306,7 +306,7 @@ const verdicts = [
         </li>
       {/each}
     </ul>
-    <p class="max-w-[64ch] text-sm leading-relaxed text-muted">
+    <p class="max-w-[54ch] text-sm leading-relaxed text-muted">
       Un effet de falaise survient par exemple quand une petite hausse de revenu fait perdre davantage en prestations.
       La doctrine administrative désigne les instructions par lesquelles une administration explique comment elle applique le texte.
     </p>

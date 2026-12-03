@@ -198,7 +198,7 @@ const kinds = $derived([...new Set(item.lines.map(kindOf))])
     --fill: var(--seg-shared);
   }
   .inria {
-    --fill: repeating-linear-gradient(135deg, var(--seg-inria) 0 5px, #f8a57a 5px 8px);
+    --fill: var(--seg-inria);
   }
   .law {
     --fill: var(--seg-law);

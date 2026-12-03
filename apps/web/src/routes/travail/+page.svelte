@@ -51,7 +51,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
     <h1 class="max-w-4xl text-[2.4rem] leading-[1.02] text-ink sm:text-[3.4rem]">
       Parcourir le travail par niveau de preuve
     </h1>
-    <p class="mt-4 max-w-[60ch] text-lg leading-relaxed text-muted">
+    <p class="mt-4 max-w-[54ch] text-lg leading-relaxed text-muted">
       Filtrez les articles en vigueur par niveau de preuve (de N0 Brut à N5 Certifié, ainsi que le marqueur ★
       Référence) et par code afin de consulter chaque fiche et son programme <Term id="catala">Catala</Term>.
     </p>

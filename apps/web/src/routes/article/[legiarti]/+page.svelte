@@ -90,7 +90,7 @@ const stationMeta = $derived.by(() => {
               {etatLabel(a.etat)} · {formatPeriod(a.dateDebut, a.dateFin)}
             </span>
           </div>
-          <p class="max-w-[60ch] text-body text-muted">
+          <p class="max-w-[54ch] text-body text-muted">
             {#if a.level === 'N0'}
               Seul le texte officiel est importé. Aucune analyse ni traduction n’est encore intégrée.
             {:else}

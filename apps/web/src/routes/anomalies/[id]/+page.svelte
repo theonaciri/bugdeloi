@@ -220,7 +220,7 @@ function articleLabel(ref: typeof item.source, fallback: string) {
   <section class="border-t border-line bg-bg" aria-labelledby="donnees-techniques">
     <div class="container-wide space-y-4 py-12 sm:py-16">
       <h2 id="donnees-techniques" class="text-2xl sm:text-3xl">Données techniques et reproductibilité</h2>
-      <p class="max-w-3xl leading-relaxed text-muted">
+      <p class="max-w-[54ch] leading-relaxed text-muted">
         Le certificat regroupe les données et les versions utilisées pour le contrôle. La commande permet de relancer ce contrôle.
       </p>
       <div class="grid max-w-4xl gap-3">

@@ -71,14 +71,14 @@ function classify(test: (typeof data.cases)[number]) {
     <h1 class="text-4xl tracking-tight text-ink sm:text-5xl">
       Allocations familiales : le test à l’aveugle
     </h1>
-    <p class="max-w-3xl text-lg leading-relaxed text-muted">
+    <p class="max-w-[54ch] text-lg leading-relaxed text-muted">
       Inria, l’institut public français de recherche en informatique, a écrit un programme et des tests sur les
       allocations familiales. Nous demandons à une intelligence artificielle (IA) d’écrire son propre programme à
       partir des textes officiels du Code de la sécurité sociale et des textes propres à Mayotte, sans accès au code
       ni aux tests d’Inria. Nous soumettons ensuite les deux programmes à la même série de
       {data.scores.completed.total} contrôles et comparons les montants mensuels obtenus.
     </p>
-    <p class="max-w-3xl rounded-xl border border-notice-line/50 bg-notice/60 px-5 py-3.5 text-sm font-medium text-notice-ink">
+    <p class="max-w-[54ch] rounded-xl border border-notice-line/50 bg-notice/60 px-5 py-3.5 text-sm font-medium text-notice-ink">
       Résultat provisoire : non relu par un juriste et non publié comme constat définitif.
     </p>
   </div>
@@ -145,7 +145,7 @@ function classify(test: (typeof data.cases)[number]) {
         </li>
       {/each}
     </ol>
-    <p class="max-w-3xl text-sm leading-relaxed text-muted">
+    <p class="max-w-[54ch] text-sm leading-relaxed text-muted">
       <strong class="text-ink">Ce chiffre est un dénombrement observé, et non une probabilité.</strong> Il compte les
       tests réussis dans cette expérience, incluant les comparaisons en euros, un test sur l’ouverture du droit aux
       allocations et deux contrôles de structure du programme. <a href={data.method}>Consulter la méthode de comptage</a>.
@@ -214,7 +214,7 @@ function classify(test: (typeof data.cases)[number]) {
   <div class="container-wide space-y-10 py-12 sm:space-y-12 sm:py-16">
     <div class="space-y-4">
       <h2 id="cas" class="text-3xl text-ink sm:text-4xl">Tableau complet des {data.scores.completed.total} cas</h2>
-      <p class="max-w-3xl leading-relaxed text-muted">
+      <p class="max-w-[54ch] leading-relaxed text-muted">
         La colonne « Ce que donne la loi » présente le résultat de notre programme. Les lignes sans montant
         portent sur le droit aux allocations ou sur la structure du programme.
       </p>

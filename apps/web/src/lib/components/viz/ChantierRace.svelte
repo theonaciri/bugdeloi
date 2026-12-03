@@ -136,7 +136,7 @@ const badgeTone: Record<RaceTrack['statusTone'], string> = {
           </a>
         {/if}
       </div>
-      <p class="mt-2.5 max-w-3xl text-sm leading-relaxed text-obs-muted">{selected.rung.detail}</p>
+      <p class="mt-2.5 max-w-[54ch] text-sm leading-relaxed text-obs-muted">{selected.rung.detail}</p>
     </div>
   {/if}
 </div>

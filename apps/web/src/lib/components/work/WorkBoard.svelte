@@ -204,11 +204,7 @@ function moreHref(lane: BoardLane, column: Column): string | null {
     grid-column: span 3;
     display: flex;
     align-items: center;
-    background: repeating-linear-gradient(
-      -45deg,
-      transparent 0 10px,
-      color-mix(in oklab, var(--b-line) 45%, transparent) 10px 11px
-    );
+    background: color-mix(in oklab, var(--b-line) 22%, transparent);
   }
   .count {
     display: block;
@@ -232,10 +228,7 @@ function moreHref(lane: BoardLane, column: Column): string | null {
   }
   .ghost {
     margin-top: 0.65rem;
-    padding: 0.55rem 0.65rem;
-    border: 1px dashed var(--b-line);
-    border-radius: var(--radius);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     color: var(--b-muted);
   }
   .ghost-strong {
@@ -250,7 +243,7 @@ function moreHref(lane: BoardLane, column: Column): string | null {
   }
   .waiting {
     margin-top: 0.65rem;
-    font-size: 0.74rem;
+    font-size: 0.8125rem;
     line-height: 1.45;
     color: var(--b-muted);
   }

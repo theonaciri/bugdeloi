@@ -64,7 +64,7 @@ const h = (r: TreemapRect) => r.y1 - r.y0
     {/each}
   </svg>
 
-  <div class="mt-2 min-h-[3.5rem] rounded-md border border-line bg-surface px-3 py-2 text-sm" aria-hidden="true">
+  <div class="mt-2 min-h-[3.5rem] px-1 py-2 text-sm" aria-hidden="true">
     {#if active}
       <p class="font-semibold">{active.node.label}</p>
       <p class="text-muted">

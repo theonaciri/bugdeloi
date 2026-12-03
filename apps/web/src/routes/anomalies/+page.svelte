@@ -138,7 +138,7 @@ const funnelSteps = $derived([
             </div>
             <div class="rounded-[var(--radius-lg)] border border-line bg-bg p-5 space-y-2.5">
               <h3 class="text-title text-ink">{item.typeLabel}</h3>
-              <p class="max-w-[68ch] text-body text-ink">{item.claim}</p>
+              <p class="max-w-[54ch] text-body text-ink">{item.claim}</p>
               {#if item.qualification}
                 <p class="text-small font-semibold text-brand-strong">{VERDICT_LABEL[item.qualification.verdict]}</p>
               {/if}

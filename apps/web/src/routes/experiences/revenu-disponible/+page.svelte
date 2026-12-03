@@ -205,13 +205,13 @@ const coche = 'flex items-start gap-2.5 text-sm text-ink'
     <h1 class="mt-4 max-w-4xl text-4xl tracking-tight text-ink sm:text-5xl">
       Revenu disponible et effet d’un amendement
     </h1>
-    <p class="mt-5 max-w-[68ch] text-lg leading-relaxed text-muted">
+    <p class="mt-5 max-w-[54ch] text-lg leading-relaxed text-muted">
       La situation financière d’un foyer dépend simultanément de plusieurs dispositifs fiscaux et sociaux. Ce simulateur
       combine cinq règles en vigueur : l’impôt sur le revenu, les allocations familiales, l’aide personnalisée au
       logement (APL), la prime d’activité et le revenu de solidarité active (RSA). Tous les calculs s’exécutent
       localement dans votre navigateur.
     </p>
-    <p class="mt-3 max-w-[68ch] text-sm leading-relaxed text-muted">
+    <p class="mt-3 max-w-[54ch] text-sm leading-relaxed text-muted">
       Ce modèle simplifié n’a pas fait l’objet d’une relecture juridique. Il illustre l’interaction entre plusieurs
       dispositifs et ne se substitue pas aux simulateurs officiels.
     </p>
@@ -444,7 +444,7 @@ const coche = 'flex items-start gap-2.5 text-sm text-ink'
 
     <div class="mt-12 border-t border-line pt-8">
       <h3 class="text-xl text-ink">Effets de seuil à essayer</h3>
-      <p class="mt-2 max-w-[72ch] text-sm leading-relaxed text-muted">
+      <p class="mt-2 max-w-[54ch] text-sm leading-relaxed text-muted">
         Pour un couple avec deux enfants, un seul revenu et un loyer de {euros.format(balayage.foyer.loyerMensuelEuros)}
         par mois en zone 2, un programme a testé chaque euro de {euros.format(balayage.balayage.deEuros)} à
         {euros.format(balayage.balayage.aEuros)}. Un effet de seuil est un saut du revenu disponible pour un euro de plus.
@@ -480,7 +480,7 @@ const coche = 'flex items-start gap-2.5 text-sm text-ink'
           </li>
         {/each}
       </ul>
-      <p class="mt-4 max-w-[72ch] text-xs leading-relaxed text-muted">
+      <p class="mt-4 max-w-[54ch] text-xs leading-relaxed text-muted">
         S’y ajoutent {balayage.marchesArrondiAideLogement.nombre} petites marches, de
         {euros.format(balayage.marchesArrondiAideLogement.perteMaximaleEuros)} par an au plus : l’aide au logement arrondit
         les ressources à la centaine d’euros supérieure.
@@ -517,7 +517,7 @@ const coche = 'flex items-start gap-2.5 text-sm text-ink'
     <h2 id="amendement-titre" class="text-2xl text-ink sm:text-3xl">
       L’effet d’un amendement en euros
     </h2>
-    <p class="mt-3 max-w-[68ch] text-base leading-relaxed text-muted">
+    <p class="mt-3 max-w-[54ch] text-base leading-relaxed text-muted">
       Choisissez une hypothèse de modification de la loi (type projet de loi de finances) pour comparer instantanément
       l’impôt en vigueur en 2026 et l’impôt après amendement sur quatre foyers types.
     </p>
@@ -572,7 +572,7 @@ const coche = 'flex items-start gap-2.5 text-sm text-ink'
 <section class="border-t border-line bg-surface">
   <div class="container-wide py-12">
     <h2 class="text-2xl text-ink">Données et contrôles</h2>
-    <p class="mt-3 max-w-[68ch] text-sm leading-relaxed text-muted">
+    <p class="mt-3 max-w-[54ch] text-sm leading-relaxed text-muted">
       Ce simulateur croise plusieurs textes de loi en vigueur en 2026. Les comparaisons croisées et les données
       brutes sont publiques :
     </p>
