@@ -364,6 +364,16 @@ describe('tools/bdl.sh', () => {
     expect(await requests()).toBe('translate\n')
   })
 
+  test('recovers the lease lock of a dead process, without its age mattering', async () => {
+    const lockDir = join(repo, '.bdl', 'leases', '.lock.d')
+    await mkdir(lockDir, { recursive: true })
+    // PID qui n'existe pas : verrou laissé par un arrêt brutal.
+    await writeFile(join(lockDir, 'pid'), '999999')
+    expect(run(['next']).code).toBe(0)
+    expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(true)
+    expect(await Bun.file(join(lockDir, 'pid')).exists()).toBe(false)
+  })
+
   test('renews every local lease with beat --all', async () => {
     const leases = join(repo, '.bdl', 'leases')
     await mkdir(leases, { recursive: true })

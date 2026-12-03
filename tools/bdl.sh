@@ -356,17 +356,25 @@ keepalive_enabled() { [[ ${BDL_KEEPALIVE:-1} != 0 ]]; }
 beat_spacing() { local s=${BDL_BEAT_SPACING:-2.1}; [[ $s =~ ^[0-9]+([.][0-9]+)?$ ]] && printf '%s' "$s" || printf 2.1; }
 
 # Verrou des baux locaux : publication d'un bail (next) et « comparer puis supprimer » (révocation)
-# s'excluent. mkdir est atomique partout (Linux, macOS) ; un verrou de plus de 30 s est abandonné.
+# s'excluent. mkdir est atomique partout (Linux, macOS). Le verrou porte le PID de son détenteur : il
+# n'est récupéré que si ce processus n'existe plus (arrêt brutal), jamais à cause de son âge. La
+# récupération renomme d'abord le verrou mort (mv atomique) : un verrou neuf créé entre-temps par un
+# autre processus n'est donc pas supprimé à sa place.
 lease_lock() {
-  local dir=$lease_dir/.lock.d tries=0
+  local dir=$lease_dir/.lock.d tries=0 holder
   mkdir -p -- "$lease_dir"
   until mkdir -- "$dir" 2>/dev/null; do
-    if [[ -n $(find "$dir" -maxdepth 0 -mmin +0.5 2>/dev/null) ]]; then rmdir -- "$dir" 2>/dev/null || true; fi
+    holder=$(cat -- "$dir/pid" 2>/dev/null || true)
+    if [[ $holder =~ ^[0-9]+$ ]] && ! kill -0 "$holder" 2>/dev/null &&
+      [[ $(cat -- "$dir/pid" 2>/dev/null || true) == "$holder" ]]; then
+      mv -- "$dir" "$dir.dead.$$.$RANDOM" 2>/dev/null && rm -rf -- "$dir".dead.* 2>/dev/null || true
+    fi
     (( ++tries <= 300 )) || die "Verrou des baux locaux indisponible ($dir)."
     sleep 0.1
   done
+  printf '%s' "$$" > "$dir/pid"
 }
-lease_unlock() { rmdir -- "$lease_dir/.lock.d" 2>/dev/null || true; }
+lease_unlock() { rm -rf -- "$lease_dir/.lock.d"; }
 
 # Jeton du bail local actuel d'une tâche (vide si absent ou illisible). Le marqueur de révocation
 # garde le jeton refusé lui-même (dossier privé .bdl/leases) : aucun outil de hachage n'est requis.
