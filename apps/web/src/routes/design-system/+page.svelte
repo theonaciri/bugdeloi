@@ -192,7 +192,7 @@ const sampleRace: RaceTrack[] = [
 ]
 
 const paletteTokens = [
-  { name: 'Papier jaune-vert pâle', token: '--bg', cls: 'bg-bg border-line text-ink', hex: '#F5F6E9' },
+  { name: 'Papier neutre teinté', token: '--bg', cls: 'bg-bg border-line text-ink', hex: '#F2F5F3' },
   { name: 'Surface', token: '--surface', cls: 'bg-surface border-line text-ink', hex: '#FDFDF8' },
   { name: 'Papier appuyé', token: '--surface-2', cls: 'bg-surface-2 border-line text-ink', hex: '#EBEEDB' },
   { name: 'Encre', token: '--ink', cls: 'bg-ink border-ink text-bg', hex: '#16180F' },

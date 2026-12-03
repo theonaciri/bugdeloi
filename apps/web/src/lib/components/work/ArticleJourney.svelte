@@ -195,7 +195,7 @@ function stateOf(st: Station): 'passed' | 'current' | 'next' | 'future' | null {
               {selectedStation.verb}
             {/if}
           </h3>
-          <p class="max-w-[66ch] text-[0.96rem] leading-relaxed text-ink">{selectedStation.what}</p>
+          <p class="max-w-[54ch] text-[0.96rem] leading-relaxed text-ink">{selectedStation.what}</p>
         </div>
 
         {#if showCounts}
@@ -222,7 +222,7 @@ function stateOf(st: Station): 'passed' | 'current' | 'next' | 'future' | null {
         {/if}
       </div>
 
-      <Disclosure title="Comment le contrôle garantit ce niveau (détail technique)" badge={selectedStation.level} class="mt-4">
+      <Disclosure flat title="Comment le contrôle garantit ce niveau (détail technique)" badge={selectedStation.level} class="mt-4">
         <p class="text-sm leading-relaxed text-muted">
           <strong class="text-ink">Contrôle mécanique ou humain :</strong> {selectedStation.check}
         </p>

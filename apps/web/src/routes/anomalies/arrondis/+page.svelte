@@ -43,11 +43,11 @@ const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
   <div class="container-wide space-y-5 py-12 sm:py-16">
     <p class="text-sm"><a href="/anomalies">← Retour aux anomalies</a></p>
     <h1 class="text-4xl tracking-tight sm:text-5xl">Points d’arrondi du corpus</h1>
-    <p class="max-w-3xl font-display text-xl leading-relaxed text-ink/90">
+    <p class="max-w-[54ch] font-display text-xl leading-relaxed text-ink/90">
       Cette page liste les endroits où nos traductions arrondissent un montant. Il ne s’agit pas d’anomalies. Elle
       montre où le résultat dépend d’un arrondi et si le texte de loi fixe cet arrondi.
     </p>
-    <p class="max-w-3xl leading-relaxed text-muted">
+    <p class="max-w-[54ch] leading-relaxed text-muted">
       La liste est calculée à chaque déploiement par une
       <a href={scanner} rel="external">lecture mécanique des programmes</a> <Term id="catala">Catala</Term>. Les cas de test sont ignorés. Pour
       chaque opération, l’écart dû à un arrondi au centime reste inférieur à 1 €. Un signalement
@@ -84,7 +84,7 @@ const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
         <h3 class="mono text-sm [overflow-wrap:anywhere]">
           <a href="{repo}/corpus/{entry.file}" rel="external">{entry.file}</a>
         </h3>
-        <Disclosure title={plural(entry.points.length, 'point d’arrondi', 'points d’arrondi')}>
+        <Disclosure flat title={plural(entry.points.length, 'point d’arrondi', 'points d’arrondi')}>
           <ul class="divide-y divide-line">
             {#each entry.points as point (point.lines[0])}
               <li class="grid gap-3 py-4 first:pt-0 last:pb-0 sm:grid-cols-12">
@@ -126,7 +126,7 @@ const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
 <section class="border-t border-line bg-bg" aria-labelledby="candidats">
   <div class="container-wide max-w-5xl space-y-5 py-12 sm:py-16">
     <h2 id="candidats" class="text-2xl sm:text-3xl">Ordre des arrondis comparé à OpenFisca</h2>
-    <p class="max-w-3xl leading-relaxed text-muted">
+    <p class="max-w-[54ch] leading-relaxed text-muted">
       OpenFisca-France {data.openfiscaVersion} arrondit à l’euro avant la décote et sur la décote ; notre noyau
       arrondit en fin de calcul. L’impôt calculé diffère alors de 1 €, ce qui reste sous le seuil d’un signalement
       <code>ARRONDI</code>. Près du seuil de recouvrement de 61 € (CGI, art. 1657, 1 bis), ce même euro place l’impôt

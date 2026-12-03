@@ -10,7 +10,7 @@ import DraftNotice from '#lib/components/DraftNotice.svelte'
 <section class="bg-bg">
   <div class="container-wide py-12 sm:py-16">
     <h1 class="text-4xl tracking-tight sm:text-5xl">Soutenir le projet</h1>
-    <p class="mt-4 max-w-[68ch] text-lg leading-relaxed text-muted">Les coûts de fonctionnement du projet restent réduits. L’essentiel des calculs s’exécute sur les machines des contributeurs ou via les services d’intégration continue gratuits dédiés aux projets libres.</p>
+    <p class="mt-4 max-w-[54ch] text-lg leading-relaxed text-muted">Les coûts de fonctionnement du projet restent réduits. L’essentiel des calculs s’exécute sur les machines des contributeurs ou via les services d’intégration continue gratuits dédiés aux projets libres.</p>
     <div class="mt-6 max-w-[68ch]">
       <DraftNotice milestone="J6">
         Aucun moyen de paiement n’est ouvert. Ne versez rien à quiconque se réclamerait de BugDeLoi.

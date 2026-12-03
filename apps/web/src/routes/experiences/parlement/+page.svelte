@@ -30,13 +30,13 @@ const GITHUB_BASE = 'https://github.com/theonaciri/bugdeloi/tree/main/packages/p
     <h1 class="mt-4 max-w-4xl text-4xl tracking-tight text-ink sm:text-5xl">
       Mesurer l’effet d’un amendement en euros avant le vote
     </h1>
-    <p class="mt-5 max-w-[68ch] text-lg leading-relaxed text-muted">
+    <p class="mt-5 max-w-[54ch] text-lg leading-relaxed text-muted">
       Lorsqu’un amendement budgétaire modifie un article de loi déjà formalisé, le module
       <code>packages/parlement</code> analyse son dispositif au format ouvert <strong>Tricoteuses</strong> (données de
       l’Assemblée nationale), identifie les articles concernés et calcule l’écart d’impôt en euros sur quatre foyers
       types.
     </p>
-    <p class="mt-3 max-w-[68ch] text-base leading-relaxed text-muted">
+    <p class="mt-3 max-w-[54ch] text-base leading-relaxed text-muted">
       <strong>Principe de prudence :</strong> seul le dispositif juridique fixe des paramètres. Dès qu’une phrase
       n’est pas entièrement reconnue ou contient une contradiction, l’amendement passe en
       <code>non_calculable</code> : aucun chiffre partiel n’est publié.
@@ -49,7 +49,7 @@ const GITHUB_BASE = 'https://github.com/theonaciri/bugdeloi/tree/main/packages/p
     <h2 class="text-2xl text-ink sm:text-3xl">
       Les {data.articlesSuivis.length} articles actuellement suivis
     </h2>
-    <p class="mt-3 max-w-[68ch] text-base leading-relaxed text-muted">
+    <p class="mt-3 max-w-[54ch] text-base leading-relaxed text-muted">
       Chaque article est rattaché à son identifiant officiel <code>LEGIARTI</code> et à sa date de version en base.
     </p>
     <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -72,7 +72,7 @@ const GITHUB_BASE = 'https://github.com/theonaciri/bugdeloi/tree/main/packages/p
     <h2 class="text-2xl text-ink sm:text-3xl">
       Exemples de démonstration (amendements fictifs PLF 2026)
     </h2>
-    <p class="mt-3 max-w-[68ch] text-base leading-relaxed text-muted">
+    <p class="mt-3 max-w-[54ch] text-base leading-relaxed text-muted">
       Les trois amendements ci-dessous proviennent du jeu de test
       <code>packages/parlement/src/fixtures/plf2026-sample.json</code>. Ils sont marqués comme fictifs et servent à
       tester la chaîne de lecture et de calcul (42 tests unitaires réussis).
@@ -139,7 +139,7 @@ const GITHUB_BASE = 'https://github.com/theonaciri/bugdeloi/tree/main/packages/p
     <h2 class="text-2xl text-ink sm:text-3xl">
       Code source et expériences liées
     </h2>
-    <p class="mt-3 max-w-[68ch] text-base leading-relaxed text-muted">
+    <p class="mt-3 max-w-[54ch] text-base leading-relaxed text-muted">
       Le parseur Tricoteuses, les règles d’extraction stricte et le moteur d’impact sont ouverts et testables en
       ligne de commande avec <code>bun test packages/parlement/src/</code>.
     </p>

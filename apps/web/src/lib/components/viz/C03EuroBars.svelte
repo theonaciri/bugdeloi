@@ -165,7 +165,7 @@ const counts = $derived({
       {@const delta = active.actual - active.expected}
       <aside class="rounded-[var(--radius-xl)] bg-surface-2/75 p-6 sm:p-7 space-y-5 lg:sticky lg:top-24">
         <div class="flex items-baseline justify-between gap-2">
-          <h4 class="font-display text-xl font-semibold text-ink">{active.name}</h4>
+          <h3 class="font-display text-xl font-semibold text-ink">{active.name}</h3>
           <span
             class={cn(
               'text-xs font-semibold',

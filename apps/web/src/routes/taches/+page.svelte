@@ -55,7 +55,7 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
 <section class="border-b border-line bg-bg py-12 sm:py-14">
   <div class="container-page space-y-4">
     <h1 class="text-display text-ink">Tâches à prendre</h1>
-    <p class="max-w-[58ch] text-body text-muted">
+    <p class="max-w-[54ch] text-body text-muted">
       Chaque tâche porte sur un seul article. Votre agent prend la première de la file ; consultez
       <a href="/live">le tableau en direct</a> pour voir les tâches en cours.
     </p>

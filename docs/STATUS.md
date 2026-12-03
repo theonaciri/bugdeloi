@@ -36,6 +36,15 @@
 
 ## Journal des décisions
 
+- 2026-12-03 — **Conformité Impeccable du site public.** Toute modification du front-end passe par
+  Impeccable (AGENTS.md §9.6) : `bun run impeccable` (sources), `bun run impeccable:pages` (pages
+  rendues, aussi en CI sur le site construit) et, pour Claude Code, `.claude/settings.json`, qui analyse
+  chaque fichier modifié et bloque la fin de session tant que les pages ne sont pas vérifiées. Les 21
+  pages publiques passent de 88 constats à 0 : papier crème remplacé par un neutre teinté d'émeraude
+  (`#f2f5f3`), mesure de lecture de 54ch, cartes imbriquées aplaties (`Disclosure flat`), rayures
+  décoratives, contrastes, texte trop petit et fausse frappe animée retirés. Les titres-slogans
+  (« Catala, la loi écrite en code », « case par case »…) deviennent des titres qui disent ce que
+  contient la section.
 - 2026-12-03 — **Suites de la refonte (#101) et du banc de 5 traductions.** `tools/bdl.sh` renouvelle
   les baux en arrière-plan pendant `check` et `submit` (`BDL_KEEPALIVE_SECONDS`, 300 s ; `BDL_KEEPALIVE=0`
   pour couper) et s'arrête net sur un 410 : deux baux sur cinq avaient expiré pendant un contrôle long.

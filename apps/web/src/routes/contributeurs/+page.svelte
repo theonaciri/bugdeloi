@@ -25,7 +25,7 @@ let { data }: PageProps = $props()
 
 <section class="border-b border-line bg-bg py-14 sm:py-20" aria-labelledby="merci-title">
   <div class="container-page space-y-6">
-    <h1 id="merci-title" class="text-display-xl text-ink">Merci.</h1>
+    <h1 id="merci-title" class="text-display-xl text-ink">Contributeurs</h1>
     {#if data.available}
     <p class="max-w-[54ch] text-claim font-medium text-muted">
         <strong class="text-ink tabular">{formatInt(data.totalContributors)} contributeurs</strong> ont déjà déposé
@@ -56,7 +56,7 @@ let { data }: PageProps = $props()
   <div class="container-page space-y-10">
     <div class="flex flex-wrap items-baseline justify-between gap-4">
       <h2 id="mosaique-title" class="text-display text-ink">
-        Les visages du corpus
+        Tous les contributeurs
       </h2>
       <p class="text-small text-muted">
         Dénombrement exact issu de la base (<a href="/methode#compteur-contributeurs">méthode des compteurs</a>).

@@ -153,12 +153,12 @@ function applyPreset(p: (typeof presets)[number]) {
     <h1 class="mt-4 max-w-4xl text-4xl tracking-tight text-ink sm:text-5xl">
       Impôt sur le revenu 2026 : simulateur et effets de seuil
     </h1>
-    <p class="mt-5 max-w-[68ch] text-lg leading-relaxed text-muted">
+    <p class="mt-5 max-w-[54ch] text-lg leading-relaxed text-muted">
       Ce calculateur s’exécute localement dans votre navigateur à partir du texte en vigueur des articles 193, 194, 197
       et 1657 du Code général des impôts (barème 2026). Il produit les mêmes montants, au centime près, que le programme
       <Term id="catala">Catala</Term> exécuté en environnement isolé (14 tests réussis et 30 cas d’oracle concordants).
     </p>
-    <div class="mt-6 max-w-[68ch] rounded-xl border border-notice-line/50 bg-notice/60 px-5 py-3.5 text-sm text-notice-ink">
+    <div class="mt-6 max-w-[54ch] rounded-xl border border-notice-line/50 bg-notice/60 px-5 py-3.5 text-sm text-notice-ink">
       <strong>Périmètre :</strong> ce noyau calcule le barème progressif, le quotient familial, son plafonnement,
       la réfaction outre-mer et la décote. Il n’inclut pas les réductions ni les crédits d’impôt (dons, emploi à domicile)
       ni le seuil de mise en recouvrement de 61 €. Ce n’est pas un simulateur officiel des impôts.
@@ -421,7 +421,7 @@ function applyPreset(p: (typeof presets)[number]) {
     <h2 id="coudes-titre" class="text-2xl text-ink sm:text-3xl">
       Coudes et falaises repérés euro par euro
     </h2>
-    <p class="mt-3 max-w-[68ch] text-base leading-relaxed text-muted">
+    <p class="mt-3 max-w-[54ch] text-base leading-relaxed text-muted">
       En testant automatiquement chaque euro de revenu entre 0 € et 200 000 € sur quatre foyers types, le détecteur
       relève <strong>{data.c06.totalKinks} changements brusques de taux marginal</strong> (des coudes),
       <strong>{data.c06.totalCliffs} falaise</strong> sur le barème progressif seul, et

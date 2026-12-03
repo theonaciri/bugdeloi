@@ -106,7 +106,7 @@ const curl = $derived(
         <p class="text-body text-muted">
           {j.codeTitle}{#if j.dateDebut} · en vigueur depuis le {formatLegiDate(j.dateDebut)}{/if}
         </p>
-        <p class="max-w-[64ch] text-body text-ink">{nowLine}</p>
+        <p class="max-w-[54ch] text-body text-ink">{nowLine}</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">

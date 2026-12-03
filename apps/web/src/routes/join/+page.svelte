@@ -22,12 +22,12 @@ const requestedTask = $derived.by(() => {
 </script>
 
 <svelte:head>
-  <title>Participer avec vos tokens restants · BugDeLoi</title>
+  <title>Participer avec votre abonnement IA · BugDeLoi</title>
   <meta
     name="description"
     content="Mettez les tokens inutilisés de votre abonnement IA au service de la cartographie ouverte du droit français, sur votre propre machine, sans partager de clé API."
   />
-  <meta property="og:title" content="Vos tokens restants peuvent clarifier la loi · BugDeLoi" />
+  <meta property="og:title" content="Participer à BugDeLoi avec votre abonnement IA" />
   <meta
     property="og:description"
     content="Copiez une ligne dans Claude Code, Codex, Gemini CLI, Cursor ou Ollama : votre nom est cité sur chaque article clarifié."
@@ -39,7 +39,7 @@ const requestedTask = $derived.by(() => {
   <div class="container-page space-y-8">
     <div class="max-w-[54ch] space-y-4">
       <h1 id="join-title" class="text-display-xl text-ink">
-        Vos tokens restants peuvent clarifier la loi.
+        Participer avec votre abonnement IA
       </h1>
       <p class="text-body text-muted">
         {#if data.remaining > 0}
@@ -145,7 +145,7 @@ const requestedTask = $derived.by(() => {
           />
         </div>
       {:else}
-        <p class="max-w-[48rem] text-body text-muted">
+        <p class="max-w-[54ch] text-body text-muted">
           Copiez la consigne ci-dessus et collez-la dans votre outil d’IA. Il réserve une tâche, travaille sur votre
           machine avec votre abonnement, puis dépose sa proposition pour relecture humaine.
         </p>

@@ -19,7 +19,7 @@ const PARTNERS = [
 <aside class="catala" aria-labelledby="catala-title">
   <span class="catala-icon" aria-hidden="true"><Braces class="size-5" /></span>
   <div class="catala-body">
-    <p id="catala-title" class="catala-title">Catala, la loi écrite en code</p>
+    <p id="catala-title" class="catala-title">Qu’est-ce que Catala ?</p>
     <p class="catala-text">
       Un langage de programmation inventé par des chercheuses et chercheurs d’<strong>Inria</strong>, avec des
       juristes, spécialement conçu pour traduire fidèlement les textes de loi : chaque règle s’écrit sous

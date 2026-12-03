@@ -460,6 +460,20 @@ Tests verts (`bun test`), typecheck vert, lint vert, migration testée sur une b
 régression de performance sur les pages publiques, documentation mise à jour si le comportement visible
 change, et pour toute page qui affiche des niveaux de preuve : relecture contre le §4 de ce fichier.
 
+**Toute modification du front-end (`apps/web/src`) passe par Impeccable**, sans exception :
+
+1. `bun run impeccable` (analyse des sources, incluse dans `bun run verify`) ;
+2. serveur de développement lancé, puis `bun run impeccable:pages` : le détecteur charge chaque page
+   publique dans un navigateur (longueur des lignes, contrastes, cartes imbriquées, palette…). Zéro
+   constat exigé ; la CI rejoue cette étape sur le site construit ;
+3. relecture de la rédaction contre le _craft floor_ d'Impeccable : pas de slogan (« X, la Y en Z »),
+   pas de surtitre, titres qui disent ce que contient la section, verbes d'action sur les boutons.
+
+Pour Claude Code, `.claude/settings.json` l'impose : chaque fichier front-end modifié est analysé
+aussitôt, et une session ne peut pas se conclure tant que `impeccable:pages` n'a pas réussi sur l'état
+courant (`scripts/impeccable-hook.ts`). Un constat ne s'ignore que par `impeccable hooks ignore-value`,
+avec la raison, jamais en silence.
+
 ### 9.7 Git
 
 Une PR = un sujet. Messages de commit à l'impératif, en anglais ou en français, avec le pourquoi. Pas

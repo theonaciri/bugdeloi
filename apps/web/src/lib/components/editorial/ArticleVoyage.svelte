@@ -366,13 +366,10 @@ function jump(i: number) {
     outline-offset: 2px;
   }
 
+  /* Simple pile de calques (chacun est sa propre carte) : pas de carte englobante. */
   .voy-card {
     display: grid;
     gap: 0.6rem;
-    padding: 1rem;
-    border-radius: var(--radius-xl);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
   }
 
   .layer {
@@ -482,11 +479,6 @@ function jump(i: number) {
     flex-wrap: wrap;
     gap: 0.35rem;
     margin-top: 0.7rem;
-    opacity: 0.35;
-    transition: opacity 400ms var(--ease-out);
-  }
-  .paper-tags[data-on='true'] {
-    opacity: 1;
   }
   .tag {
     padding: 0.12rem 0.55rem;
@@ -494,7 +486,18 @@ function jump(i: number) {
     font-size: 0.8125rem;
     font-weight: 700;
   }
+  /* Avant l'étape N1, l'étiquette « Calculable » est un fantôme pointillé (contraste plein) ; elle se
+     remplit quand l'article est analysé. */
   .tag-calc {
+    border: 1px dashed var(--line-strong);
+    color: var(--ink-subtle);
+    transition:
+      background-color 400ms var(--ease-out),
+      color 400ms var(--ease-out),
+      border-color 400ms var(--ease-out);
+  }
+  .paper-tags[data-on='true'] .tag-calc {
+    border: 1px solid var(--brand);
     background: var(--brand);
     color: var(--brand-ink);
   }
