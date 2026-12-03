@@ -8,9 +8,9 @@
  * Usage, avec le serveur de développement lancé (`bun run --filter @bugdeloi/web dev`) :
  *   bun run impeccable:pages
  *   IMPECCABLE_BASE_URL=http://127.0.0.1:19069 bun run impeccable:pages   # autre instance
- *   bun run impeccable:pages --build                                       # site construit (CI)
+ *   bun run impeccable:pages --build                                       # reconstruit puis contrôle le site
  *
- * Après un succès, l'empreinte du front-end est écrite dans `apps/web/.impeccable/pages.stamp`
+ * Après un succès avec `--build`, l'empreinte est écrite dans `apps/web/.impeccable/pages.stamp`
  * (non versionnée) : le hook Stop de Claude Code s'en sert pour exiger cette vérification.
  *
  * Code de sortie 1 si une page présente un constat non consultatif.
@@ -49,14 +49,20 @@ for (const pattern of patterns) {
   }
 }
 const fingerprint = await frontendFingerprint(root)
+const buildRequested = process.argv.includes('--build')
 
-// En CI (`--build`) : on sert le site construit (`apps/web/build`) sur un port libre, comme smoke-web.
+// Le build analysé est produit dans cette invocation à partir des sources qui seront attestées.
 let server: ReturnType<typeof Bun.spawn> | null = null
 let base = (process.env.IMPECCABLE_BASE_URL ?? 'http://127.0.0.1:19070').replace(/\/$/, '')
-if (process.argv.includes('--build')) {
+if (buildRequested) {
+  const build = Bun.spawn(['bun', 'run', '--filter', '@bugdeloi/web', 'build'], {
+    cwd: root,
+    stdout: 'inherit',
+    stderr: 'inherit',
+  })
   const entry = join(root, 'apps', 'web', 'build', 'index.js')
-  if (!existsSync(entry)) {
-    console.error('Site non construit : lancez `bun run --filter @bugdeloi/web build` avant `--build`.')
+  if ((await build.exited) !== 0 || !existsSync(entry)) {
+    console.error('Impossible de construire le site pour Impeccable.')
     process.exit(2)
   }
   const port = String(20000 + Math.floor(Math.random() * 20000))
@@ -142,9 +148,10 @@ if (blocking.length === 0) {
     console.error('Le résultat ne permet pas de confirmer la vérification du front-end courant.')
     finish(2)
   }
-  // Empreinte de l'état vérifié : le hook Stop sait ainsi que la vérification porte sur l'état actuel.
-  const stampDir = join(root, 'apps', 'web', '.impeccable')
-  mkdirSync(stampDir, { recursive: true })
-  writeFileSync(join(stampDir, 'pages.stamp'), fingerprint)
+  if (buildRequested) {
+    const stampDir = join(root, 'apps', 'web', '.impeccable')
+    mkdirSync(stampDir, { recursive: true })
+    writeFileSync(join(stampDir, 'pages.stamp'), fingerprint)
+  }
 }
 finish(blocking.length > 0 ? 1 : 0)

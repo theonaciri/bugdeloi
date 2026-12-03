@@ -303,7 +303,7 @@ $effect(() => {
           <div class="inline-flex items-center gap-2 rounded-[var(--radius)] bg-surface-2 px-3 py-1.5">
             <LevelSwatch level={lvl} size={18} />
             <span class="text-xs font-semibold text-ink">{levelName(lvl)}</span>
-            <span class="mono text-xs text-muted">{LEVEL_INFO[lvl].colorToken}</span>
+            <span class="mono text-[0.8125rem] text-muted">{LEVEL_INFO[lvl].colorToken}</span>
           </div>
         {/each}
       </div>

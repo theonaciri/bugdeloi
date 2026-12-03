@@ -10,7 +10,8 @@
  *   (`bun run impeccable:pages`, qui écrit l'empreinte `apps/web/.impeccable/pages.stamp`), l'agent
  *   ne peut pas conclure : il doit lancer cette vérification.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { frontendFingerprint } from './impeccable-stamp.ts'
 
@@ -20,22 +21,37 @@ const UI_FILE = /^apps\/web\/src\/.+\.(svelte|css|ts|html)$/
 interface HookInput {
   hook_event_name?: string
   tool_input?: { file_path?: string }
-  stop_hook_active?: boolean
+  session_id?: string
+  source?: string
 }
 
 const input = JSON.parse((await new Response(Bun.stdin.stream()).text()) || '{}') as HookInput
+const stampDir = join(root, 'apps', 'web', '.impeccable')
+const sessionsDir = join(stampDir, 'sessions')
+const sessionFile = input.session_id
+  ? join(sessionsDir, createHash('sha256').update(input.session_id).digest('hex'))
+  : null
+
+if (input.hook_event_name === 'SessionStart') {
+  if (sessionFile && (input.source === 'startup' || input.source === 'clear') && !existsSync(sessionFile)) {
+    mkdirSync(sessionsDir, { recursive: true })
+    writeFileSync(sessionFile, await frontendFingerprint(root))
+  }
+  process.exit(0)
+}
 
 if (input.hook_event_name === 'Stop') {
-  // Pas de boucle : si l'agent est déjà relancé par ce hook, on le laisse conclure.
-  if (input.stop_hook_active) process.exit(0)
-  const current = await frontendFingerprint(root)
-  if (!current) process.exit(0) // aucun changement front-end dans la copie de travail
-  const stampFile = join(root, 'apps', 'web', '.impeccable', 'pages.stamp')
+  const current = await frontendFingerprint(root).catch((error: unknown) => {
+    console.error(`Impossible de contrôler l’empreinte Impeccable. ${error}`)
+    process.exit(2)
+  })
+  if (sessionFile && existsSync(sessionFile) && readFileSync(sessionFile, 'utf8') === current) process.exit(0)
+  const stampFile = join(stampDir, 'pages.stamp')
   const stamp = existsSync(stampFile) ? readFileSync(stampFile, 'utf8').trim() : ''
   if (stamp === current) process.exit(0)
   console.error(
     'Le front-end (apps/web/src) a changé depuis la dernière vérification Impeccable des pages rendues. ' +
-      'Lancez le serveur de développement puis `bun run impeccable:pages`, corrigez les constats, et seulement ensuite concluez (AGENTS.md §9.6).',
+      'Lancez `bun run impeccable:pages --build` et corrigez les constats avant de conclure (AGENTS.md §9.6).',
   )
   process.exit(2)
 }

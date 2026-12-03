@@ -46,7 +46,9 @@
   chaque fichier modifié et redemande le contrôle des pages à la fin de la session. Le script découvre
   les 28 routes de pages et exige un exemple par route dynamique. Aucun constat sur le site construit
   avec les données de production (28 pages) ni sur la base de test vide (24 pages, quatre exemples
-  absents). Un échec du navigateur invalide le contrôle. Fond neutre teinté d'émeraude
+  absents). Le hook conserve l'empreinte de début de session après un commit et lors d'une reprise.
+  Seul le contrôle avec `--build`, qui reconstruit le site, enregistre une empreinte de réussite.
+  Un échec du navigateur invalide le contrôle. Fond neutre teinté d'émeraude
   (`#f2f5f3`), mesure de lecture de 54ch, cartes imbriquées aplaties (`Disclosure flat`), contraste
   des nuanciers et lisibilité des tableaux parlementaires corrigés. Les titres-slogans
   (« Catala, la loi écrite en code », « case par case »…) deviennent des titres qui disent ce que

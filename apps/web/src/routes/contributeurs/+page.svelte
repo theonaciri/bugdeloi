@@ -56,9 +56,12 @@ let { data }: PageProps = $props()
   <div class="container-page space-y-10">
     <div class="flex flex-wrap items-baseline justify-between gap-4">
       <h2 id="mosaique-title" class="text-display text-ink">
-        Tous les contributeurs
+        Profils des contributeurs
       </h2>
       <p class="text-small text-muted">
+        {#if data.hasMoreContributors}
+          Affichage limité à {formatInt(data.contributors.length)} profils.
+        {/if}
         Dénombrement exact issu de la base (<a href="/methode#compteur-contributeurs">méthode des compteurs</a>).
         Pseudos déclarés par les contributeurs ; l’avatar est celui du compte GitHub de ce nom, non vérifié.
       </p>

@@ -26,13 +26,13 @@ let { data }: PageProps = $props()
     {:else}
       <div class="rounded-[var(--radius-xl)] border border-line bg-surface p-4 shadow-xs sm:p-6">
         <JournalList entries={data.entries} />
-        {#if data.before || data.older}
-          <nav class="mt-6 flex flex-wrap gap-4" aria-label="Pages du journal">
-            {#if data.before}<a class="btn btn-secondary" href="/journal">Entrées plus récentes</a>{/if}
-            {#if data.older}<a class="btn btn-secondary" href={`/journal?avant=${data.older}`}>Entrées plus anciennes</a>{/if}
-          </nav>
-        {/if}
       </div>
+    {/if}
+    {#if data.before || data.older}
+      <nav class="mt-6 flex flex-wrap gap-4" aria-label="Pages du journal">
+        {#if data.before}<a class="btn btn-secondary" href="/journal">Entrées plus récentes</a>{/if}
+        {#if data.older}<a class="btn btn-secondary" href={`/journal?avant=${data.older}`}>Entrées plus anciennes</a>{/if}
+      </nav>
     {/if}
   </div>
 </section>
