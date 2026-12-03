@@ -11,6 +11,10 @@ function connect() {
     max: 8,
     idle_timeout: 30,
     connect_timeout: 5,
+    // Borne côté client (attente d'une connexion + exécution, en secondes) : une requête sans réponse
+    // (connexion devenue muette) est annulée puis sa connexion fermée. Au-delà du statement_timeout
+    // serveur de 10 s, pour ne pas couper une requête que Postgres peut encore terminer.
+    query_timeout: 15,
     connection: {
       application_name: 'bugdeloi-web',
       default_transaction_read_only: true,

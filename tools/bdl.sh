@@ -375,14 +375,18 @@ start_keepalive() {
   local parent=$$ period=${BDL_KEEPALIVE_SECONDS:-300} id
   # Un marqueur resté d'une exécution interrompue ne doit pas révoquer un nouveau bail.
   for id in "${keepalive_ids[@]}"; do rm -f -- "$lease_dir/$id.stopped"; done
+  # Au plus 600 s entre deux passages : avec des battements lancés en parallèle (curl borné à 15 s),
+  # aucun bail ne reste plus de 615 s sans battement, loin des 1 200 s du guichet, quel que soit le lot.
   [[ $period =~ ^[0-9]+$ ]] && (( period >= 30 )) || period=300
+  (( period <= 600 )) || period=600
   (
     while sleep "$period"; do
       kill -0 "$parent" 2>/dev/null || exit 0
       for id in "${keepalive_ids[@]}"; do
         [[ -f $lease_dir/$id.json ]] || continue
-        [[ $(beat_status "$id") == 410 ]] && : > "$lease_dir/$id.stopped"
+        ( [[ $(beat_status "$id") == 410 ]] && : > "$lease_dir/$id.stopped" ) &
       done
+      wait
     done
   ) </dev/null >/dev/null 2>&1 &
   keepalive_pid=$!
@@ -396,11 +400,14 @@ stop_keepalive() {
     wait "$keepalive_pid" 2>/dev/null || true
     keepalive_pid=
   fi
+  # Un marqueur ne compte que si le bail local existe encore : après une libération réussie, le
+  # fichier a disparu et un 410 tardif (battement traité après la libération) n'est pas une révocation.
   for id in "${keepalive_ids[@]}"; do
-    if [[ -f $lease_dir/$id.stopped ]]; then
-      rm -f -- "$lease_dir/$id.stopped" "$lease_dir/$id.json"
+    if [[ -f $lease_dir/$id.stopped && -f $lease_dir/$id.json ]]; then
+      rm -f -- "$lease_dir/$id.json"
       revoked+=("$id")
     fi
+    rm -f -- "$lease_dir/$id.stopped"
   done
   keepalive_ids=()
   (( ${#revoked[@]} == 0 )) || die "STOPPED : le guichet a repris ${revoked[*]} pendant la commande. Arrêtez-vous."
