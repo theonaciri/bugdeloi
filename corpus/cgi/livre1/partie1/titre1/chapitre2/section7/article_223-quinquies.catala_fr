@@ -1,0 +1,108 @@
+#### Article 223 quinquies|LEGIARTI000006308747
+
+Lorsqu'il y a lieu à application des dispositions du dixième alinéa du 5 de l'article 39, les chiffres globaux, correspondant à chacune des catégories de dépenses visées audit article et qui doivent faire l'objet du relevé prévu à l'article 54 quater, qui est afférent à l'exercice en cause, sont communiqués à la plus proche assemblée générale des actionnaires sous la responsabilité des commissaires aux comptes.
+
+Interface `CommunicationDepenses223Quinquies@v1`. Version applicable à compter du 31 mars 2002, sans date de fin connue.
+
+L’appelant qualifie l’applicabilité du renvoi au 5 de l’article 39 et fournit, pour un seul exercice,
+les catégories concernées du relevé prévu à l’article 54 quater. Chaque identifiant apparaît une fois,
+avec les seuls montants de sa catégorie. La sortie indique l’obligation de communiquer et les totaux
+par catégorie. Le calendrier de la plus proche assemblée générale des actionnaires et l’accomplissement
+de la communication sous la responsabilité des commissaires aux comptes sont hors du périmètre du calcul.
+
+```catala
+déclaration structure CommunicationDepenses223QuinquiesCategorie:
+  donnée identifiant_de_catégorie contenu entier
+  donnée montants_du_relevé contenu liste de argent
+
+déclaration structure CommunicationDepenses223QuinquiesTotal:
+  donnée identifiant_de_catégorie contenu entier
+  donnée montant_global contenu argent
+
+déclaration champ d'application CommunicationDepenses223Quinquies:
+  entrée date_d_application contenu date
+  entrée appréciation_dixième_alinéa_du_39_5_applicable contenu booléen
+  entrée catégories_de_dépenses_du_relevé contenu liste de CommunicationDepenses223QuinquiesCategorie
+  résultat communication_requise contenu booléen
+  résultat totaux_à_communiquer contenu liste de CommunicationDepenses223QuinquiesTotal
+
+champ d'application CommunicationDepenses223Quinquies:
+  # LEGIARTI000006308747, date de début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+
+  # CGI, article 223 quinquies, alinéa unique : obligation conditionnée par le renvoi.
+  définition communication_requise égal à appréciation_dixième_alinéa_du_39_5_applicable
+
+  # CGI, article 223 quinquies, alinéa unique : chiffres globaux par catégorie du relevé.
+  définition totaux_à_communiquer égal à
+    si communication_requise alors
+      transforme chaque catégorie parmi catégories_de_dépenses_du_relevé en
+        CommunicationDepenses223QuinquiesTotal {
+          -- identifiant_de_catégorie : catégorie.identifiant_de_catégorie
+          -- montant_global : Argent.somme de catégorie.montants_du_relevé
+        }
+    sinon []
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCommunicationDepenses223QuinquiesRequise:
+  société champ d'application CommunicationDepenses223Quinquies
+
+champ d'application TestCommunicationDepenses223QuinquiesRequise:
+  # LEGIARTI000006308747, date de début de validité de la version.
+  définition société.date_d_application égal à |2002-03-31|
+  définition société.appréciation_dixième_alinéa_du_39_5_applicable égal à vrai
+  # Cas d’essai synthétique : 125,25 € + 74,75 € = 200 € pour la catégorie 7, et 90 € pour la catégorie 3.
+  définition société.catégories_de_dépenses_du_relevé égal à [
+    CommunicationDepenses223QuinquiesCategorie {
+      -- identifiant_de_catégorie : 7
+      -- montants_du_relevé : [125,25 €; 74,75 €]
+    };
+    CommunicationDepenses223QuinquiesCategorie {
+      -- identifiant_de_catégorie : 3
+      -- montants_du_relevé : [90 €]
+    }
+  ]
+  assertion société.communication_requise
+  assertion (nombre de société.totaux_à_communiquer) = 2
+  assertion existe total parmi société.totaux_à_communiquer tel que
+    total.identifiant_de_catégorie = 7 et total.montant_global = 200 €
+  assertion existe total parmi société.totaux_à_communiquer tel que
+    total.identifiant_de_catégorie = 3 et total.montant_global = 90 €
+
+#[test]
+déclaration champ d'application TestCommunicationDepenses223QuinquiesNonRequise:
+  société champ d'application CommunicationDepenses223Quinquies
+
+champ d'application TestCommunicationDepenses223QuinquiesNonRequise:
+  # LEGIARTI000006308747, date de début de validité de la version.
+  définition société.date_d_application égal à |2002-03-31|
+  définition société.appréciation_dixième_alinéa_du_39_5_applicable égal à faux
+  # Cas d’essai synthétique : le relevé est renseigné, mais le renvoi ne déclenche aucune communication.
+  définition société.catégories_de_dépenses_du_relevé égal à [
+    CommunicationDepenses223QuinquiesCategorie {
+      -- identifiant_de_catégorie : 7
+      -- montants_du_relevé : [125,25 €; 74,75 €]
+    };
+    CommunicationDepenses223QuinquiesCategorie {
+      -- identifiant_de_catégorie : 3
+      -- montants_du_relevé : [90 €]
+    }
+  ]
+  assertion non société.communication_requise
+  assertion (nombre de société.totaux_à_communiquer) = 0
+
+#[test]
+déclaration champ d'application TestCommunicationDepenses223QuinquiesReleveVide:
+  société champ d'application CommunicationDepenses223Quinquies
+
+champ d'application TestCommunicationDepenses223QuinquiesReleveVide:
+  # LEGIARTI000006308747, date de début de validité de la version.
+  définition société.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : avec une liste vide, la décision dépend toujours de l’entrée d’appréciation.
+  définition société.appréciation_dixième_alinéa_du_39_5_applicable égal à vrai
+  définition société.catégories_de_dépenses_du_relevé égal à []
+  assertion société.communication_requise
+  assertion (nombre de société.totaux_à_communiquer) = 0
+```
