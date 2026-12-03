@@ -3,9 +3,11 @@ import { formatInt } from '#lib/format.ts'
 import { type Level, type LevelCounts, levelName, levelSlug } from '#lib/levels.ts'
 
 /**
- * Barre proportionnelle multicolore inspirée des barres de verdict de faqt.fr :
- * montre la répartition exacte des niveaux (★, N5, N4, N3, N2, N1, N0) en SVG pur
- * (aucun attribut `style=` → 100 % compatible avec la CSP stricte par empreintes).
+ * Barre multicolore de la répartition des niveaux (★, N5, N4, N3, N2, N1, N0) en SVG pur
+ * (aucun attribut `style=`, compatible avec la CSP stricte par empreintes).
+ * Les largeurs sont ajustées : un niveau non nul garde au moins 14 unités sur 1 000 pour rester
+ * visible, ce qui grossit les très petits niveaux. Les comptes exacts sont dans `aria-label`,
+ * dans le `<title>` de chaque segment et dans la légende.
  */
 let {
   counts,
