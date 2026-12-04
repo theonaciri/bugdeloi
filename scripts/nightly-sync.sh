@@ -58,7 +58,11 @@ if [[ -e "$DEPLOY_LOCK" ]]; then
   fi
   # Un déploiement interrompu entre la bascule et le contrôle de santé laisse `current` sur une
   # révision non validée, sans marqueur : n'ingérer qu'avec la révision enregistrée comme saine.
-  if [[ -f "$STATE/healthy-release" && "$(basename "$(readlink -f "$ROOT")")" != "$(<"$STATE/healthy-release")" ]]; then
+  if [[ ! -f "$STATE/healthy-release" ]]; then
+    log "aucune révision enregistrée comme saine, synchronisation reportée"
+    exit 0
+  fi
+  if [[ "$(basename "$(readlink -f "$ROOT")")" != "$(<"$STATE/healthy-release")" ]]; then
     log "current ne désigne pas la révision saine ($(<"$STATE/healthy-release")), synchronisation reportée"
     exit 0
   fi
@@ -69,6 +73,9 @@ log "début (révision $(cat REVISION 2>/dev/null || echo inconnue), base $(safe
 
 log "étape 1/2 : ingestion LEGI incrémentale + reprojection"
 "${INGEST[@]}"
+# Seule l'ingestion doit exclure une promotion du corpus : libérer le verrou de déploiement
+# avant le balayage pour qu'une reprise manuelle n'attende pas sa fin.
+exec 8<&-
 
 log "étape 2/2 : balayage C0.2"
 "${SWEEP[@]}"
