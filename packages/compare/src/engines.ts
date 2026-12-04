@@ -6,6 +6,7 @@ import { hashOf } from '@bugdeloi/sweep'
 import { appelerPont } from '../../../replications/c0.8-openfisca/run.ts'
 import { foyerIR, PROFILS_IR, type Scenario } from '../../../replications/c0.8-openfisca/scenarios.ts'
 import { buildPythonHarness } from '../../../scripts/lib/catala-python.ts'
+import type { DgfipEngine } from './dgfip.ts'
 import { array, type Mapping, number, record } from './mapping.ts'
 
 const root = resolve(import.meta.dir, '../../..')
@@ -25,6 +26,7 @@ export interface SimulatorResult {
 
 export interface Engines {
   catala: (mapping: Mapping, corpusCommit: string, scenarios?: Scenario[]) => Promise<CatalaResult[]>
+  dgfip_m?: DgfipEngine
   openfisca: (mapping: Mapping, scenarios: Scenario[], period: number) => Promise<SimulatorResult>
 }
 
@@ -175,20 +177,23 @@ async function catala(mapping: Mapping, commit: string, scenarios?: Scenario[]):
 }
 
 export async function assertPythonLock() {
-  const check = Bun.spawnSync([
-    python,
-    '-I',
-    '-B',
-    '-c',
+  const check = Bun.spawnSync(
     [
-      'from importlib.metadata import version',
-      'import sys',
-      'for line in open(sys.argv[1]):',
-      '    name, expected = line.strip().split("==")',
-      '    if version(name) != expected: raise ValueError(f"{name}: {expected} requis")',
-    ].join('\n'),
-    requirements,
-  ])
+      python,
+      '-I',
+      '-B',
+      '-c',
+      [
+        'from importlib.metadata import version',
+        'import sys',
+        'for line in open(sys.argv[1]):',
+        '    name, expected = line.strip().split("==")',
+        '    if version(name) != expected: raise ValueError(f"{name}: {expected} requis")',
+      ].join('\n'),
+      requirements,
+    ],
+    { env: { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } },
+  )
   if (check.exitCode !== 0) throw new Error(`Installer le verrou Python C0.9. ${check.stderr.toString()}`)
 }
 

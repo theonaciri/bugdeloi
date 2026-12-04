@@ -34,8 +34,18 @@
 | Audit PR #63–#92, promotion prod & durcissement contributeur | antigravity                              | ✔ fait — PR #63 et #93 fusionnées, promotion prod exécutée (**383 N2 Compilé**, 436/436 tests Catala, **5 N3 Testé**, **+159 N1 Analysé**) ; `section_path` au guichet, squelette + `check` local des fiches dans `bdl.sh`, `join.txt` et contrôles N1 durcis                                                         | `apps/web/src/lib/join-text.ts`, `apps/web/src/lib/server/desk.ts`, `tools/bdl.sh`, `scripts/check-sheets.ts`     |
 | Refonte grand public « Place Publique » (façon faqt.fr)      | gemini-4-neon + gpt-6.2-sol              | ✔ fait (branche `feat/redesign-grand-public`) — identité claire et colorée (`Bricolage Grotesque` + `Figtree`), 6 photos publiques Wikimedia Commons locales créditées, `VerificationCard`, `AuthorChip`, `StageIllustration`, `/contributeurs`, parcours citoyens & tokens restants, tiroirs techniques `Disclosure` | `apps/web`, `docs/DESIGN.md`, `apps/web/.impeccable/design.json`                                                  |
 | C0.9 · Corpus IR et OpenFisca                                | codex/gpt-6.2-sol (medium)               | 1 794 foyers, 641 écarts par sortie, 2 candidats locaux                                                                                                                                                                                                                                                               | `packages/compare`, `replications/c0.9-compare/REPORT.md`                                                         |
+| C0.10 · Corpus IR et code M de la DGFiP                      | codex/gpt-6.2-sol + claude-opus-5-5      | Revenus 2025, 1 794 foyers, 508 écarts Catala–M, 170 écarts bruts OpenFisca–M, 3 candidats locaux (arrondis, jusqu’à 61 €)                                                                                                                                                                                            | `infra/mlang`, `packages/compare`, `replications/c0.10-dgfip/REPORT.md`                                           |
 
 ## Journal des décisions
+
+- 2026-12-04 — **C0.10 compile le code M public des revenus 2025 avec Mlang sur ARM64**.
+  Sur les paires C0.9, le code M donne 16 671 € pour la cotisation à 84 578 € de revenu,
+  puis 0 € de décote à 17 401 €. Rejeu IRJ amont 2023 et deux exemples DINR 2025.
+  Trois certificats candidats locaux. Aucune écriture en base pour le passage.
+  Tolérance de 0,50 € sur le barème et le plafonnement face au code M, qui arrondit ces étapes
+  à l’euro. Un candidat exige désormais un écart sur une sortie finale. Les trois candidats portent
+  sur le placement des arrondis. Le plus grand : 61 € dus selon Catala, 0 € selon OpenFisca et le
+  code M, pour un célibataire avec un enfant à 23 393 € (décote 598,69 € contre 599 €).
 
 - 2026-12-04 — **C0.9 compare le noyau IR compilé à OpenFisca 177.1.4**. CGI 193, 194, 197 et
   1657 au niveau N4, revenus 2025, six sorties sur 1 794 foyers. 133 écarts de périmètre,

@@ -1,6 +1,6 @@
 import { articleStatus, type Db, event, finding, findingFingerprint, legalArticle } from '@bugdeloi/db'
 import { eq, inArray, sql } from 'drizzle-orm'
-import { type Certificate, detector, findingType } from './compare.ts'
+import { type Certificate, detector, dgfipDetector, findingType } from './compare.ts'
 import type { Mapping } from './mapping.ts'
 
 export async function proofLevels(db: Db, mapping: Mapping) {
@@ -39,7 +39,7 @@ export function candidateRow(id: string, certificate: Certificate): typeof findi
   if (
     certificate.status !== 'candidate' ||
     certificate.type !== findingType ||
-    certificate.detector !== detector
+    certificate.detector !== (certificate.engine === 'dgfip_m' ? dgfipDetector : detector)
   ) {
     throw new Error('Seuls les certificats candidats du comparateur peuvent être déposés.')
   }
@@ -47,7 +47,7 @@ export function candidateRow(id: string, certificate: Certificate): typeof findi
     id,
     status: 'candidate',
     type: findingType,
-    detector,
+    detector: certificate.detector,
     claim: certificate.claim,
     legalUnits: certificate.legal_units,
     certificate: { ...certificate, id, replay: `bun packages/compare/src/cli.ts replay ${id}` },
@@ -81,7 +81,7 @@ export async function persistCandidates(db: Db, certificates: Certificate[]) {
       await tx.insert(findingFingerprint).values({ fingerprint: certificate.fingerprint, findingId: id })
       await tx.insert(event).values({
         type: 'finding.candidate',
-        actor: `system:${detector}`,
+        actor: `system:${certificate.detector}`,
         subject: id,
         payload: { type: findingType },
       })
