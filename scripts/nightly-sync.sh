@@ -51,8 +51,15 @@ if [[ -e "$DEPLOY_LOCK" ]]; then
   flock 8
   # Un retour arrière automatique inachevé est prioritaire : ne pas ingérer sur une révision
   # rejetée. Le prochain passage du déploiement le termine ; la synchronisation reprend la nuit suivante.
-  if [[ -e "$(dirname "$DEPLOY_LOCK")/rollback-pending" ]]; then
+  STATE="$(dirname "$DEPLOY_LOCK")"
+  if [[ -e "$STATE/rollback-pending" ]]; then
     log "retour arrière en attente, synchronisation reportée"
+    exit 0
+  fi
+  # Un déploiement interrompu entre la bascule et le contrôle de santé laisse `current` sur une
+  # révision non validée, sans marqueur : n'ingérer qu'avec la révision enregistrée comme saine.
+  if [[ -f "$STATE/healthy-release" && "$(basename "$(readlink -f "$ROOT")")" != "$(<"$STATE/healthy-release")" ]]; then
+    log "current ne désigne pas la révision saine ($(<"$STATE/healthy-release")), synchronisation reportée"
     exit 0
   fi
 fi
