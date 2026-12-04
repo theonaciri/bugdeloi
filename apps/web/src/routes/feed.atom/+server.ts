@@ -1,7 +1,7 @@
 import { isFindingCategory } from '@bugdeloi/core/findings'
 import { eventHref, explainEvent } from '#lib/events.ts'
 import { CACHE } from '#lib/server/http.ts'
-import { feedEvents } from '#lib/server/queries.ts'
+import { feedEvents, historicalFindingFeedEntries } from '#lib/server/queries.ts'
 import type { RequestHandler } from './$types'
 
 const esc = (s: string) =>
@@ -18,19 +18,33 @@ export const GET: RequestHandler = async ({ url }) => {
   if (category !== undefined && !isFindingCategory(category)) {
     return new Response('Catégorie inconnue', { status: 400, headers: { 'cache-control': CACHE.none } })
   }
-  const events = await feedEvents(50, undefined, category)
+  const limit = 50
+  const [events, historicalFindings] = await Promise.all([
+    feedEvents(limit, undefined, category),
+    historicalFindingFeedEntries(limit, category),
+  ])
+  const recent = [
+    ...events.map((event) => ({
+      ...event,
+      id: `tag:bugdeloi,2026:event/${event.id}`,
+      title: event.headline,
+      path: eventHref(event.id),
+    })),
+    ...historicalFindings,
+  ]
+    .sort((a, b) => b.ts.localeCompare(a.ts))
+    .slice(0, limit)
   const origin = url.origin
-  const updated = events[0]?.ts ?? new Date(0).toISOString()
-  const entries = events
+  const updated = recent[0]?.ts ?? new Date(0).toISOString()
+  const entries = recent
     .map((e) => {
-      const title = e.headline
       const summary = [e.detail || explainEvent(e.type).why, `Type : ${e.type}`, `Acteur : ${e.actor}`]
         .filter(Boolean)
         .join(' · ')
-      const link = `${origin}${eventHref(e.id)}`
+      const link = `${origin}${e.path}`
       return `  <entry>
-    <id>tag:bugdeloi,2026:event/${e.id}</id>
-    <title>${esc(title)}</title>
+    <id>${esc(e.id)}</id>
+    <title>${esc(e.title)}</title>
     <updated>${esc(e.ts)}</updated>
     <link href="${esc(link)}"/>
     <author><name>${esc(e.actor)}</name></author>

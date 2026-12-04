@@ -89,7 +89,7 @@ const sampleFunnel: FunnelStage[] = [
     label: 'Anomalies',
     count: 9,
     sublabel: 'Défauts typographiques du balayage C0.2',
-    detail: 'Les anomalies rejoignent le registre après reproduction indépendante.',
+    detail: 'Les anomalies rejoignent le registre dès leur détection.',
     tone: 'emerald',
   },
 ]
@@ -408,7 +408,7 @@ $effect(() => {
               {#snippet content()}
                 <p class="font-semibold text-ink">Constat reproduit</p>
                 <p class="mt-1 text-xs leading-relaxed text-muted">
-                  Une chaîne indépendante a retrouvé ce résultat. La fiche est publique.
+                  Un second programme a retrouvé ce résultat.
                 </p>
               {/snippet}
             </HoverCard>

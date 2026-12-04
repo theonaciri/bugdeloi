@@ -123,9 +123,23 @@ export async function seedImpeccableFixtures(testUrl: string | undefined) {
           id: 'F-2099-9998',
           type: 'REF_MORTE',
           status: 'candidate',
-          claim: 'Signalement fictif hors compteurs publics.',
+          claim: 'Renvoi fictif détecté par un premier programme.',
           legalUnits: [articleId],
           certificate: {},
+          detector: 'impeccable-fixture',
+        },
+        {
+          id: 'F-2099-9996',
+          type: 'REF_MORTE',
+          status: 'withdrawn',
+          claim: 'Renvoi fictif utilisé pour contrôler le rendu du cimetière.',
+          legalUnits: [articleId],
+          certificate: {
+            withdrawal: {
+              reason: 'detector_fix',
+              note: 'Le programme avait associé deux versions différentes.',
+            },
+          },
           detector: 'impeccable-fixture',
         },
       ])

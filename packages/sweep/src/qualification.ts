@@ -121,7 +121,8 @@ export async function qualifyFindings(db: Db, batch: VerdictBatch, dryRun = fals
         results.push({ id, status: row.status, changed: false })
         continue
       }
-      if (row.status === 'candidate') throw new Error(`${id} : reproduire d'abord (statut candidate).`)
+      if (row.status === 'candidate' && decision === 'qualified')
+        throw new Error(`${id} : reproduire d'abord (statut candidate).`)
       // Un retrait motivé s’applique à tout constat public, même déjà mis en avant.
       const canAddVerdict = row.status === 'published' && !existing
       const canReject =
@@ -180,8 +181,8 @@ export async function publishFindings(db: Db, ids: string[]) {
         results.push({ id, status: 'published', changed: false })
         continue
       }
-      if (row.status !== 'reproduced' && row.status !== 'qualified') {
-        throw new Error(`${id} : statut ${row.status}, reproduced ou qualified attendu.`)
+      if (!PUBLIC_FINDING_STATUSES.some((value) => value === row.status)) {
+        throw new Error(`${id} : statut ${row.status}, un constat actif est attendu.`)
       }
       const qualification = findingQualification(row.certificate)
       await tx.update(finding).set({ status: 'published', updatedAt: now }).where(eq(finding.id, id))

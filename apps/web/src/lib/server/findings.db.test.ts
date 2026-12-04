@@ -5,8 +5,8 @@ import {
   eventDetail,
   feedEvents,
   findingDetail,
+  historicalFindingFeedEntries,
   publicFindingCounts,
-  rejectedFindings,
   workingFindings,
 } from './queries.ts'
 
@@ -57,6 +57,9 @@ test.skipIf(!reachable)('requêtes publiques et cimetière sur bugdeloi_test', a
             legalUnits: ['LEGIARTI999999999801@2020-01-01'],
             certificate: {
               qualification,
+              ...(status === 'withdrawn'
+                ? { withdrawal: { reason: 'detector_fix', note: 'Retrait fictif' } }
+                : {}),
               ...(status === 'reproduced'
                 ? {
                     independent_reproduction: { source: 'première source fictive', verdict: 'indéterminé' },
@@ -78,7 +81,12 @@ test.skipIf(!reachable)('requêtes publiques et cimetière sur bugdeloi_test', a
         const ids = new Set(fixtures.map(({ id }) => id))
         const after = await publicFindingCounts(db)
         expect(after.anomalies - before.anomalies).toBe(3)
-        expect(after.renvois - before.renvois).toBe(1)
+        expect(after.renvois - before.renvois).toBe(2)
+        expect(after.byStage.renvois.candidate - before.byStage.renvois.candidate).toBe(1)
+        expect(after.removed.anomalies - before.removed.anomalies).toBe(5)
+        expect(after.removed.renvois - before.removed.renvois).toBe(0)
+        expect(after.byStage.anomalies.withdrawn - before.byStage.anomalies.withdrawn).toBe(1)
+        expect(after.byStage.anomalies.rejected - before.byStage.anomalies.rejected).toBe(4)
         const categoryItems = async (category: 'anomalies' | 'renvois') =>
           (await workingFindings({ category, limit: 100 }, db)).items.filter(({ id }) => ids.has(id))
         expect((await categoryItems('anomalies')).map(({ id }) => id)).toEqual([
@@ -86,20 +94,44 @@ test.skipIf(!reachable)('requêtes publiques et cimetière sur bugdeloi_test', a
           'F-2099-7026',
           'F-2099-7027',
         ])
-        expect(await categoryItems('renvois')).toMatchObject([{ id: 'F-2099-7029', category: 'renvois' }])
-        expect(
-          (await rejectedFindings(db))
-            .filter(({ id }) => ids.has(id))
-            .map(({ id, qualification }) => [id, qualification.note]),
-        ).toEqual([['F-2099-7028', 'Motif fictif']])
+        expect(await categoryItems('renvois')).toMatchObject([
+          { id: 'F-2099-7020', category: 'renvois', statusLabel: 'Détectée' },
+          { id: 'F-2099-7029', category: 'renvois' },
+        ])
+        const candidates = await workingFindings({ category: 'renvois', stage: 'candidate', limit: 100 }, db)
+        expect(candidates.total).toBe(after.byStage.renvois.candidate)
+        expect(candidates.items.filter(({ id }) => ids.has(id)).map(({ id }) => id)).toEqual(['F-2099-7020'])
+        const removed = await workingFindings({ category: 'anomalies', stage: 'removed', limit: 100 }, db)
+        expect(removed.total).toBe(after.removed.anomalies)
+        expect(removed.items.filter(({ id }) => ids.has(id))).toMatchObject([
+          { id: 'F-2099-7022', removalReason: 'Retrait fictif' },
+          { id: 'F-2099-7023', removalReason: null },
+          { id: 'F-2099-7024', removalReason: null },
+          { id: 'F-2099-7025', statusLabel: 'Écartée' },
+          { id: 'F-2099-7028', removalReason: 'Motif fictif' },
+        ])
+        const withdrawn = await workingFindings({ category: 'anomalies', stage: 'withdrawn', limit: 100 }, db)
+        expect(withdrawn.total).toBe(after.byStage.anomalies.withdrawn)
+        const renvois = await workingFindings({ category: 'renvois', limit: 1 }, db)
+        const next = await workingFindings({ category: 'renvois', limit: 1, offset: 1 }, db)
+        expect(next.total).toBe(renvois.total)
+        expect(next.items).toHaveLength(1)
+        expect(next.items[0]?.id).not.toBe(renvois.items[0]?.id)
         for (const { id, status } of fixtures.slice(0, 2)) {
           expect(await findingDetail(id, db)).toMatchObject({ id, status, qualification: null })
         }
-        for (const { id } of fixtures.slice(2, 6)) expect(await findingDetail(id, db)).toBeNull()
+        expect(await findingDetail('F-2099-7022', db)).toMatchObject({
+          statusLabel: 'Retirée',
+          removalReason: 'Retrait fictif',
+        })
+        expect(await findingDetail('F-2099-7028', db)).toMatchObject({
+          statusLabel: 'Écartée',
+          removalReason: 'Motif fictif',
+        })
         for (const { id } of fixtures.slice(6)) expect((await findingDetail(id, db))?.id).toBe(id)
         const reproducedDetail = await findingDetail('F-2099-7021', db)
         expect(reproducedDetail).toMatchObject({
-          statusLabel: 'Reproduit',
+          statusLabel: 'Reproduite par un second programme',
         })
         expect(reproducedDetail?.reproduction).toEqual({
           source: 'seconde source fictive',
@@ -109,7 +141,7 @@ test.skipIf(!reachable)('requêtes publiques et cimetière sur bugdeloi_test', a
         expect(reproduced.items.filter(({ id }) => ids.has(id))).toEqual([
           expect.objectContaining({
             id: 'F-2099-7021',
-            statusLabel: 'Reproduit',
+            statusLabel: 'Reproduite par un second programme',
             reproductionSource: 'seconde source fictive',
             reproductionVerdict: 'confirmé',
           }),
@@ -128,85 +160,108 @@ test.skipIf(!reachable)('requêtes publiques et cimetière sur bugdeloi_test', a
   }
 })
 
-test.skipIf(!reachable)('le journal masque les candidats et le flux distingue les catégories', async () => {
-  const client = createSql(url, { max: 1 })
-  const database = drizzle(client, { schema })
-  const rollback = new Error('annulation des données fictives')
-  try {
-    await expect(
-      database.transaction(async (tx) => {
-        const db = tx as unknown as Db
-        await tx.insert(finding).values([
-          {
-            id: 'F-2099-7021',
-            type: 'AMBIGUITE',
-            status: 'reproduced',
-            claim: 'Fictif',
-            detector: 'test',
-            certificate: {},
-          },
-          {
-            id: 'F-2099-7029',
-            type: 'REF_MORTE',
-            status: 'reproduced',
-            claim: 'Fictif',
-            detector: 'test',
-            certificate: {},
-          },
-        ])
-        const rows = await tx
-          .insert(event)
-          .values([
-            { type: 'finding.candidate', actor: 'test', subject: 'F-2099-7020' },
-            { type: 'finding.rejected', actor: 'test', subject: 'F-2099-7028' },
-            { type: 'finding.qualified', actor: 'test', subject: 'F-2099-7026' },
-            { type: 'finding.reproduced', actor: 'test', subject: 'F-2099-7021' },
-            { type: 'finding.reproduced', actor: 'test', subject: 'F-2099-7029' },
+test.skipIf(!reachable)(
+  'le journal et le flux publient les détections et le flux distingue les catégories',
+  async () => {
+    const client = createSql(url, { max: 1 })
+    const database = drizzle(client, { schema })
+    const rollback = new Error('annulation des données fictives')
+    try {
+      await expect(
+        database.transaction(async (tx) => {
+          const db = tx as unknown as Db
+          await tx.insert(finding).values([
             {
-              type: 'reproduction.finished',
-              actor: 'test',
-              payload: { confirmed: 42, summary: 'Décompte interne' },
+              id: 'F-2099-7020',
+              type: 'REF_MORTE',
+              status: 'candidate',
+              claim: 'Fictif',
+              detector: 'test',
+              certificate: {},
             },
             {
-              type: 'sweep.finished',
-              actor: 'test',
-              payload: { articlesChecked: { CGI: 60 }, asOf: { CGI: '2099-01-01' } },
+              id: 'F-2099-7030',
+              type: 'REF_MORTE',
+              status: 'candidate',
+              claim: 'Fictif ancien',
+              detector: 'test',
+              certificate: {},
+            },
+            {
+              id: 'F-2099-7021',
+              type: 'AMBIGUITE',
+              status: 'reproduced',
+              claim: 'Fictif',
+              detector: 'test',
+              certificate: {},
+            },
+            {
+              id: 'F-2099-7029',
+              type: 'REF_MORTE',
+              status: 'reproduced',
+              claim: 'Fictif',
+              detector: 'test',
+              certificate: {},
             },
           ])
-          .returning({ id: event.id })
-        const [candidate, rejected, qualified, reproduced, reference, reproduction, sweep] = rows.map(
-          ({ id }) => id,
-        )
-        if (!candidate || !rejected || !qualified || !reproduced || !reference || !reproduction || !sweep)
-          throw new Error('Événements fictifs absents')
-        expect(await eventDetail(candidate, db)).toBeNull()
-        expect(await eventDetail(rejected, db)).toMatchObject({ headline: 'Constat F-2099-7028 écarté' })
-        expect(await eventDetail(qualified, db)).toMatchObject({ findingHref: '/anomalies/F-2099-7026' })
-        expect(await eventDetail(reproduced, db)).toMatchObject({
-          headline: 'Constat F-2099-7021 · reproduit',
-          findingHref: '/anomalies/F-2099-7021',
-        })
-        const feed = await feedEvents(50, db)
-        expect(feed.find(({ id }) => id === reproduced)?.headline).toContain('reproduit')
-        expect(feed.some(({ id }) => id === candidate)).toBe(false)
-        expect(feed.some(({ id }) => id === rejected)).toBe(true)
-        const ids = new Set([reproduced, reference])
-        expect(
-          (await feedEvents(50, db, 'anomalies')).filter(({ id }) => ids.has(id)).map(({ id }) => id),
-        ).toEqual([reproduced])
-        expect(
-          (await feedEvents(50, db, 'renvois')).filter(({ id }) => ids.has(id)).map(({ id }) => id),
-        ).toEqual([reference])
-        const reproductionDetail = await eventDetail(reproduction, db)
-        expect(reproductionDetail).toMatchObject({ summary: null })
-        expect(reproductionDetail).not.toHaveProperty('payload')
-        expect(await eventDetail(sweep, db)).toMatchObject({
-          scopes: [{ code: 'CGI', total: 60, date: '2099-01-01' }],
-        })
-        throw rollback
-      }),
-    ).rejects.toBe(rollback)
-  } finally {
-    await client.end()
-  }
-})
+          const rows = await tx
+            .insert(event)
+            .values([
+              { type: 'finding.candidate', actor: 'test', subject: 'F-2099-7020' },
+              { type: 'finding.rejected', actor: 'test', subject: 'F-2099-7028' },
+              { type: 'finding.qualified', actor: 'test', subject: 'F-2099-7026' },
+              { type: 'finding.reproduced', actor: 'test', subject: 'F-2099-7021' },
+              { type: 'finding.reproduced', actor: 'test', subject: 'F-2099-7029' },
+              {
+                type: 'reproduction.finished',
+                actor: 'test',
+                payload: { confirmed: 42, summary: 'Décompte interne' },
+              },
+              {
+                type: 'sweep.finished',
+                actor: 'test',
+                payload: { articlesChecked: { CGI: 60 }, asOf: { CGI: '2099-01-01' } },
+              },
+            ])
+            .returning({ id: event.id })
+          const [candidate, rejected, qualified, reproduced, reference, reproduction, sweep] = rows.map(
+            ({ id }) => id,
+          )
+          if (!candidate || !rejected || !qualified || !reproduced || !reference || !reproduction || !sweep)
+            throw new Error('Événements fictifs absents')
+          expect(await eventDetail(candidate, db)).toMatchObject({ findingHref: '/anomalies/F-2099-7020' })
+          expect(await eventDetail(rejected, db)).toMatchObject({ headline: 'Constat F-2099-7028 écarté' })
+          expect(await eventDetail(qualified, db)).toMatchObject({ findingHref: '/anomalies/F-2099-7026' })
+          expect(await eventDetail(reproduced, db)).toMatchObject({
+            headline: 'Constat F-2099-7021 · reproduit',
+            findingHref: '/anomalies/F-2099-7021',
+          })
+          const feed = await feedEvents(50, db)
+          expect(feed.find(({ id }) => id === reproduced)?.headline).toContain('reproduit')
+          expect(feed.some(({ id }) => id === candidate)).toBe(true)
+          expect(feed.some(({ id }) => id === rejected)).toBe(true)
+          const ids = new Set([reproduced, reference, candidate])
+          expect(
+            (await feedEvents(50, db, 'anomalies')).filter(({ id }) => ids.has(id)).map(({ id }) => id),
+          ).toEqual([reproduced])
+          expect(
+            (await feedEvents(50, db, 'renvois')).filter(({ id }) => ids.has(id)).map(({ id }) => id),
+          ).toEqual([reference, candidate])
+          const historical = await historicalFindingFeedEntries(50, 'renvois', db)
+          expect(historical.filter(({ actor }) => actor === 'test')).toMatchObject([
+            { path: '/anomalies/F-2099-7030', type: 'finding.candidate' },
+          ])
+          const reproductionDetail = await eventDetail(reproduction, db)
+          expect(reproductionDetail).toMatchObject({ summary: null })
+          expect(reproductionDetail).not.toHaveProperty('payload')
+          expect(await eventDetail(sweep, db)).toMatchObject({
+            scopes: [{ code: 'CGI', total: 60, date: '2099-01-01' }],
+          })
+          throw rollback
+        }),
+      ).rejects.toBe(rollback)
+    } finally {
+      await client.end()
+    }
+  },
+)

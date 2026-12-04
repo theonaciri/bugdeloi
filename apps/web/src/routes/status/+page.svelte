@@ -106,7 +106,7 @@ const runLabel: Record<string, string> = {
               {#each Object.entries(h.lastSweep.detectors) as [name, version] (name)}<li class="font-mono">{name}@{version}</li>{/each}
             </ul>
             <p class="mt-1 text-xs text-muted">
-              Un signalement rejoint le registre public dès sa reproduction indépendante. Le motif d’un retrait est consultable dans le cimetière.
+              Les constats sont comptés <a href="/anomalies">dès leur détection</a>. Les motifs de retrait figurent au <a href="/anomalies/cimetiere">cimetière</a>.
             </p>
           {:else if h.database.ok}
             <EmptyState title="Aucun contrôle automatique enregistré." />

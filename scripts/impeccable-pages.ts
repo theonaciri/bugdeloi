@@ -33,7 +33,7 @@ const root = join(import.meta.dir, '..')
 const stampDir = join(root, 'apps', 'web', '.impeccable')
 const stampFile = join(stampDir, 'pages.stamp')
 
-function pageRoutes(workspace: string, examples: Map<string, string>): string[] {
+function pageRoutes(workspace: string, examples: Map<string, string>, useFixtures: boolean): string[] {
   const routesDir = join(workspace, 'apps', 'web', 'src', 'routes')
   const routes = [...new Bun.Glob('**/+page.svelte').scanSync(routesDir)].sort().map((file) => {
     const pattern = `/${file}`.replace(/\/\+page\.svelte$/, '').replace(/\/\([^/]+\)/g, '') || '/'
@@ -41,7 +41,13 @@ function pageRoutes(workspace: string, examples: Map<string, string>): string[] 
     if (pattern.includes('[') && !example) throw new Error(`Ajoutez un exemple Impeccable pour ${pattern}.`)
     return example ?? pattern
   })
-  return [...routes, '/anomalies?category=renvois']
+  return [
+    ...routes,
+    '/anomalies?category=renvois',
+    '/anomalies?category=renvois&stage=candidate',
+    '/anomalies/cimetiere?category=renvois&stage=withdrawn',
+    ...(useFixtures ? ['/anomalies/F-2099-9998', '/anomalies/F-2099-9996'] : []),
+  ]
 }
 
 async function run(command: string[], cwd: string, env = process.env): Promise<void> {
@@ -112,7 +118,7 @@ async function scanBuild(useFixtures: boolean): Promise<number> {
     const databaseUrl = fixtures?.databaseUrl ?? process.env.DATABASE_URL
     const env = databaseUrl ? { ...process.env, DATABASE_URL: databaseUrl } : process.env
     await run(['bun', 'run', '--filter', '@bugdeloi/web', 'build'], workspace, env)
-    const routes = pageRoutes(workspace, useFixtures ? fixtureRoutes : dataRoutes)
+    const routes = pageRoutes(workspace, useFixtures ? fixtureRoutes : dataRoutes, useFixtures)
     const port = String(20000 + Math.floor(Math.random() * 20000))
     const base = `http://127.0.0.1:${port}`
     server = Bun.spawn([process.execPath, 'build/index.js'], {

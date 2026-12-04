@@ -258,7 +258,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
         <li><a href="/experiences">Simulateurs (impôt, allocations, RSA)</a></li>
         <li><a href="/taches">Tâches à prendre</a> · <a href="/live">Activité en direct</a></li>
         <li><a href="/anomalies">Constats et certificats</a></li>
-        <li><a href="/anomalies/cimetiere">Cimetière des constats écartés</a></li>
+        <li><a href="/anomalies/cimetiere">Cimetière des constats</a></li>
         <li><a href="/references">Programmes de référence (Inria)</a></li>
       </ul>
     </nav>

@@ -8,9 +8,9 @@
  *   la date de projection du code et état non exclu, même règle que l'arbre de la carte (ingestion) ;
  *   inclut `ABROGE_DIFF` (abrogation programmée, pas encore effective) ;
  * - un article sans ligne dans `article_status` est au niveau N0 (ingéré = N0 par définition) ;
- * - les compteurs lisent les trois statuts publics et regroupent les constats par catégorie :
+ * - les compteurs lisent les quatre statuts actifs et regroupent les constats par catégorie :
  *   renvois vers des textes abrogés ou anomalies (AGENTS.md §4.4) ;
- * - le journal et le flux Atom affichent les reproductions, qualifications, mises en avant et retraits.
+ * - le journal et le flux Atom affichent les événements publics des constats dès la détection.
  *
  * SQL via Drizzle uniquement (paramètres liés, jamais de concaténation). La connexion est en
  * lecture seule (voir `db.ts`).
@@ -25,13 +25,15 @@ import {
   FINDING_TYPE_LABEL,
   FINDING_TYPES,
   type FindingCategory,
-  type FindingStatus,
+  type FindingStage,
   findingCategory,
   findingQualification,
   isFindingCategory,
+  isFindingStage,
+  isFindingStatus,
   PUBLIC_FINDING_STATUSES,
   qualifiedStatus,
-  REJECTED_VERDICTS,
+  REMOVED_FINDING_STATUSES,
 } from '@bugdeloi/core/findings'
 import { CODES, LEGIARTI_RE, LEGISCTA_RE, legifranceArticleUrl } from '@bugdeloi/core/legi'
 import { articleInForce } from '@bugdeloi/db/predicates'
@@ -60,6 +62,7 @@ import {
   isNotNull,
   isNull,
   ne,
+  notExists,
   or,
   type SQL,
   sql,
@@ -70,6 +73,7 @@ import { MAP_WINDOW, type MapArticleRow, type MapCountRow, type MapSectionRow } 
 import { sanitizeLegalHtml } from '../sanitize.ts'
 import type {
   CodeProgress,
+  FindingCounts,
   FindingPreview,
   JournalEntry,
   PipelineStats,
@@ -83,10 +87,7 @@ import { db } from './db.ts'
 import { workBoard } from './work.ts'
 
 const publicFindingFilter = inArray(finding.status, PUBLIC_FINDING_STATUSES)
-const rejectedFindingFilter = and(
-  eq(finding.status, 'rejected'),
-  inArray(sql<string>`${finding.certificate}->'qualification'->>'verdict'`, REJECTED_VERDICTS),
-)
+const removedFindingFilter = inArray(finding.status, REMOVED_FINDING_STATUSES)
 
 /** Valeur de `ingest_run.source` écrite par `scripts/seed-dev.ts` : signale des données fictives. */
 export const FICTIONAL_SOURCE = 'FICTIF-DEV'
@@ -106,6 +107,8 @@ const ISO = (d: Date | string | null | undefined): string | null =>
 // ---------------------------------------------------------------------------
 
 const publicFindingEvents = [
+  'finding.candidate',
+  'finding.withdrawn',
   'finding.reproduced',
   'finding.qualified',
   'finding.published',
@@ -235,6 +238,20 @@ function formatEventCopy(r: typeof event.$inferSelect): { headline: string; deta
     }
   }
 
+  if (r.type === 'finding.candidate' && r.subject) {
+    return {
+      headline: `Constat ${r.subject} · détection`,
+      detail: 'Un programme a détecté le constat. La fiche et le certificat sont au registre.',
+    }
+  }
+
+  if (r.type === 'finding.withdrawn' && r.subject) {
+    return {
+      headline: `Constat ${r.subject} retiré`,
+      detail: 'Le programme a retiré le constat. Le motif figure au cimetière.',
+    }
+  }
+
   if (r.type === 'finding.reproduced' && r.subject) {
     return {
       headline: `Constat ${r.subject} · reproduit`,
@@ -277,7 +294,7 @@ function formatEventCopy(r: typeof event.$inferSelect): { headline: string; deta
   if (r.type === 'finding.published' && r.subject) {
     return {
       headline: `Constat ${r.subject} mis en avant`,
-      detail: 'Le certificat de reproduction est consultable dans le registre.',
+      detail: 'La fiche et le certificat sont consultables dans le registre.',
     }
   }
 
@@ -481,13 +498,30 @@ export async function codeProgress(): Promise<CodeProgress[]> {
 
 export async function publicFindingCounts(database = db()) {
   const rows = await database
-    .select({ type: finding.type, total: count() })
+    .select({ type: finding.type, status: finding.status, total: count() })
     .from(finding)
-    .where(publicFindingFilter)
-    .groupBy(finding.type)
-  const totals: Snapshot['findings'] = { anomalies: 0, renvois: 0 }
-  for (const { type, total } of rows) totals[findingCategory(type)] += total
-  return { ...totals, byType: Object.fromEntries(rows.map(({ type, total }) => [type, total])) }
+    .where(inArray(finding.status, FINDING_STATUSES))
+    .groupBy(finding.type, finding.status)
+  const emptyStages = { candidate: 0, reproduced: 0, qualified: 0, published: 0, withdrawn: 0, rejected: 0 }
+  const totals: FindingCounts = {
+    anomalies: 0,
+    renvois: 0,
+    byStage: { anomalies: { ...emptyStages }, renvois: { ...emptyStages } },
+    removed: { anomalies: 0, renvois: 0 },
+  }
+  const byType: Record<string, number> = {}
+  for (const { type, status, total } of rows) {
+    if (!isFindingStatus(status)) continue
+    const category = findingCategory(type)
+    totals.byStage[category][status] += total
+    if (status === 'withdrawn' || status === 'rejected') {
+      totals.removed[category] += total
+    } else {
+      totals[category] += total
+      byType[type] = (byType[type] ?? 0) + total
+    }
+  }
+  return { ...totals, byType }
 }
 
 const referenceCommit = '9e251b932288cf5f4a74af072d203144a057494b'
@@ -841,7 +875,12 @@ async function computeSnapshot(): Promise<Snapshot> {
     generatedAt: new Date().toISOString(),
     fictional,
     codes,
-    findings: { anomalies: counts.anomalies, renvois: counts.renvois },
+    findings: {
+      anomalies: counts.anomalies,
+      renvois: counts.renvois,
+      byStage: counts.byStage,
+      removed: counts.removed,
+    },
     replications,
     coverage,
     events,
@@ -1300,15 +1339,6 @@ export async function article(legiarti: string): Promise<ArticleData | null> {
 // Anomalies
 // ---------------------------------------------------------------------------
 
-const findingSummaryFields = {
-  id: finding.id,
-  type: finding.type,
-  status: finding.status,
-  claim: finding.claim,
-  legalUnits: finding.legalUnits,
-  qualification: sql<unknown>`${finding.certificate}->'qualification'`,
-}
-
 function findingSummary(
   row: Pick<typeof finding.$inferSelect, 'id' | 'type' | 'status' | 'claim' | 'legalUnits'>,
   stamp: unknown,
@@ -1328,21 +1358,26 @@ function findingSummary(
   }
 }
 
-/** Cimetière : requête limitée aux rejets, puis contrôle du verdict et de sa provenance Git. */
-export async function rejectedFindings(database = db()) {
-  const rows = await database
-    .select(findingSummaryFields)
-    .from(finding)
-    .where(rejectedFindingFilter)
-    .orderBy(desc(sql<string>`${finding.certificate}->'qualification'->>'qualified_at'`), asc(finding.id))
-  return rows.flatMap((row) => {
-    const summary = findingSummary(row, row.qualification)
-    return summary.qualification ? [{ ...summary, qualification: summary.qualification }] : []
-  })
+function removalReason(status: string, certificate: Record<string, unknown>): string | null {
+  if (status === 'rejected') {
+    const qualification = findingQualification(certificate)
+    return qualification && qualifiedStatus(qualification.verdict) === 'rejected' ? qualification.note : null
+  }
+  if (status !== 'withdrawn') return null
+  const withdrawal = certificate.withdrawal
+  if (!withdrawal || typeof withdrawal !== 'object') return null
+  if ('note' in withdrawal && typeof withdrawal.note === 'string' && withdrawal.note.trim()) {
+    return withdrawal.note
+  }
+  if ('reason' in withdrawal && withdrawal.reason === 'detector_fix') return 'Correction du détecteur.'
+  if ('reason' in withdrawal && withdrawal.reason === 'independent_reproduction') {
+    return 'Résultat infirmé par le contrôle indépendant.'
+  }
+  return null
 }
 
 export const FINDINGS_NOTE =
-  'Les constats sont publics dès leur reproduction indépendante. Les renvois vers des textes abrogés ont leur propre catégorie. Les candidats restent hors des compteurs publics.'
+  'Les constats sont publics dès leur détection. Les renvois vers des textes abrogés ont leur propre catégorie. Les constats retirés ou écartés sont comptés au cimetière.'
 export const SEARCH_QUERY_MAX = 200
 export const SEARCH_LIMIT_MAX = 25
 export const FINDINGS_LIMIT_MAX = 100
@@ -1357,10 +1392,6 @@ export function isSearchQuery(query: unknown): query is string {
   )
 }
 
-export function isFindingStatus(status: unknown): status is FindingStatus {
-  return FINDING_STATUSES.some((value) => value === status)
-}
-
 export function isFindingType(type: unknown) {
   return FINDING_TYPES.some((value) => value === type)
 }
@@ -1372,6 +1403,8 @@ const previewFields = {
   claim: finding.claim,
   detector: finding.detector,
   legalUnits: finding.legalUnits,
+  qualification: sql<unknown>`${finding.certificate}->'qualification'`,
+  withdrawal: sql<unknown>`${finding.certificate}->'withdrawal'`,
   proof: sql<unknown>`${finding.certificate}->'proof'`,
   reproduction: sql<unknown>`${finding.certificate}->'independent_reproduction'`,
   reproductionDila: sql<unknown>`${finding.certificate}->'independent_reproduction_dila_xml'`,
@@ -1428,6 +1461,7 @@ function findingPreview(row: FindingPreviewRow): FindingPreview {
     reproductionSource: typeof reproduction.source === 'string' ? reproduction.source : null,
     reproductionVerdict: typeof reproduction.verdict === 'string' ? reproduction.verdict : null,
     statusLabel: isFindingStatus(row.status) ? FINDING_STATUS_LABEL[row.status] : row.status,
+    removalReason: removalReason(row.status, row),
   }
 }
 
@@ -1459,20 +1493,20 @@ async function reproducedPreviews(): Promise<FindingPreview[]> {
 
 export interface WorkingFindingsOptions {
   category?: FindingCategory
-  status?: string
+  stage?: FindingStage
   type?: string
   code?: string
   limit?: number
   offset?: number
 }
 
-/** Liste par statut. Le filtre candidat donne accès aux signalements hors compteurs publics. */
+/** Liste paginée. Sans filtre d’étape, elle reprend le périmètre des compteurs actifs. */
 export async function workingFindings(
-  { category, status, type, code, limit = 20, offset = 0 }: WorkingFindingsOptions = {},
+  { category, stage, type, code, limit = 20, offset = 0 }: WorkingFindingsOptions = {},
   database = db(),
 ): Promise<{ total: number; items: FindingPreview[] }> {
   if (
-    (status !== undefined && !isFindingStatus(status)) ||
+    (stage !== undefined && !isFindingStage(stage)) ||
     (category !== undefined && !isFindingCategory(category)) ||
     (type !== undefined && !isFindingType(type)) ||
     (code !== undefined && !isCodeKey(code)) ||
@@ -1486,7 +1520,11 @@ export async function workingFindings(
     throw new RangeError('Filtres de constats invalides')
 
   const filter = and(
-    status === undefined ? publicFindingFilter : eq(finding.status, status),
+    stage === undefined
+      ? publicFindingFilter
+      : stage === 'removed'
+        ? removedFindingFilter
+        : eq(finding.status, stage),
     findingCategoryFilter(category),
     type === undefined ? undefined : eq(finding.type, type),
     findingCodeFilter(code && isCodeKey(code) ? code : undefined),
@@ -1502,7 +1540,7 @@ export async function workingFindings(
   return { total: totals[0]?.total ?? 0, items: rows.map(findingPreview) }
 }
 
-/** Recherche de versions en vigueur et de constats reproduits ou qualifiés. Les extraits sont en texte brut. */
+/** Recherche de versions en vigueur et de constats actifs. Les extraits sont en texte brut. */
 export async function searchCatalog(
   query: string,
   { code, limit = 10 }: { code?: CodeKey; limit?: number } = {},
@@ -1581,25 +1619,20 @@ export async function findingDetail(id: string, database = db()) {
   const [row] = await database
     .select()
     .from(finding)
-    .where(
-      and(
-        eq(finding.id, id),
-        or(eq(finding.status, 'candidate'), publicFindingFilter, rejectedFindingFilter),
-      ),
-    )
+    .where(and(eq(finding.id, id), inArray(finding.status, FINDING_STATUSES)))
     .limit(1)
   if (!row) return null
 
-  const hasVerdict = row.status !== 'candidate' && row.status !== 'reproduced'
+  const hasVerdict = ['qualified', 'published', 'rejected'].includes(row.status)
   const summary = findingSummary(row, hasVerdict ? row.certificate.qualification : null)
-  const q = summary.qualification
-  if (row.status === 'rejected' && (!q || qualifiedStatus(q.verdict) !== 'rejected')) return null
+  if (row.status === 'rejected' && !removalReason(row.status, row.certificate)) summary.qualification = null
 
   return {
     ...summary,
     type: row.type,
     category: findingCategory(row.type),
     statusLabel: isFindingStatus(row.status) ? FINDING_STATUS_LABEL[row.status] : row.status,
+    removalReason: removalReason(row.status, row.certificate),
     ...workingEvidence(row.certificate),
     certificate: JSON.stringify(row.certificate, null, 2),
     replay: typeof row.certificate.replay === 'string' ? row.certificate.replay : null,
@@ -1809,6 +1842,48 @@ export async function feedEvents(
     .orderBy(desc(event.id))
     .limit(limit)
   return rows.map(publicEvent)
+}
+
+/** Détections et retraits antérieurs à l’enregistrement d’un événement individuel. */
+export async function historicalFindingFeedEntries(
+  limit: number,
+  category?: FindingCategory,
+  database = db(),
+) {
+  const eventType = sql<string>`case when ${finding.status} = 'candidate' then 'finding.candidate' else 'finding.withdrawn' end`
+  const date =
+    sql<Date>`case when ${finding.status} = 'candidate' then ${finding.createdAt} else ${finding.updatedAt} end`.mapWith(
+      finding.createdAt,
+    )
+  const rows = await database
+    .select({ id: finding.id, status: finding.status, actor: finding.detector, type: eventType, date })
+    .from(finding)
+    .where(
+      and(
+        inArray(finding.status, ['candidate', 'withdrawn']),
+        findingCategoryFilter(category),
+        notExists(
+          database
+            .select({ id: event.id })
+            .from(event)
+            .where(and(eq(event.subject, finding.id), eq(event.type, eventType))),
+        ),
+      ),
+    )
+    .orderBy(desc(date), asc(finding.id))
+    .limit(limit)
+  return rows.map(({ id, type, status, actor, date }) => ({
+    id: `tag:bugdeloi,2026:finding/${id}/${status}`,
+    title: `Constat ${id} · ${status === 'candidate' ? 'détection' : 'retrait'}`,
+    ts: date.toISOString(),
+    path: `/anomalies/${id}`,
+    type,
+    actor,
+    detail:
+      status === 'candidate'
+        ? 'La fiche et le certificat sont au registre.'
+        : 'Le motif du retrait figure au cimetière.',
+  }))
 }
 
 export { getLevelCounts } from './level-counts.ts'

@@ -42,12 +42,14 @@ export const DATA_TOOLS = [
   },
   {
     name: 'bugdeloi_list_findings',
-    description: 'Lister les constats publics et les filtrer par catégorie, statut ou type.',
+    description: 'Lister les constats publics et les filtrer par catégorie, étape ou type.',
     inputSchema: {
       type: 'object',
       properties: {
         category: { type: 'string', enum: ['anomalies', 'renvois'] },
+        stage: { type: 'string' },
         status: { type: 'string' },
+        offset: { type: 'integer', minimum: 0 },
         type: { type: 'string' },
         limit,
       },
@@ -77,9 +79,12 @@ function queryUrl(path: string, args: Record<string, unknown>, keys: string[]): 
   for (const key of keys) {
     const value = args[key]
     if (value === undefined) continue
-    if (key === 'limit' ? !Number.isInteger(value) || Number(value) < 1 : typeof value !== 'string') {
-      throw new Error(`Paramètre invalide : ${key}`)
-    }
+    const minimum = key === 'offset' ? 0 : key === 'limit' ? 1 : null
+    const valid =
+      minimum === null
+        ? typeof value === 'string'
+        : typeof value === 'number' && Number.isInteger(value) && value >= minimum
+    if (!valid) throw new Error(`Paramètre invalide : ${key}`)
     params.set(key, String(value))
   }
   return params.size ? `${path}?${params}` : path
@@ -100,7 +105,9 @@ export async function executeDataTool(
       response = await fetcher(queryUrl('/api/search', args, ['q', 'code', 'limit']))
       break
     case 'bugdeloi_list_findings':
-      response = await fetcher(queryUrl('/api/findings', args, ['category', 'status', 'type', 'limit']))
+      response = await fetcher(
+        queryUrl('/api/findings', args, ['category', 'stage', 'status', 'type', 'limit', 'offset']),
+      )
       break
     case 'bugdeloi_mcp_call':
       if (typeof args.name !== 'string' || !args.name.trim()) throw new Error('Paramètre requis : name')

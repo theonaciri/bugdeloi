@@ -19,7 +19,7 @@ test('data tool descriptors describe read-only object inputs', () => {
     expect(tool.inputSchema.additionalProperties).toBe(false)
   }
   expect(DATA_TOOLS[1].inputSchema.required).toEqual(['q'])
-  expect(DATA_TOOLS[2].inputSchema.properties).toHaveProperty('status')
+  expect(DATA_TOOLS[2].inputSchema.properties).toHaveProperty('stage')
   expect(DATA_TOOLS[3].inputSchema.required).toEqual(['name'])
 })
 
@@ -35,13 +35,17 @@ test('data tools send their corresponding HTTP requests', async () => {
 
   expect(await executeDataTool(DATA_TOOLS[0].name, undefined, fetcher)).toEqual({ example: true })
   await executeDataTool(DATA_TOOLS[1].name, { q: 'a & b', code: 'CGI', limit: 5 }, fetcher)
-  await executeDataTool(DATA_TOOLS[2].name, { status: 'published', type: 'SYNTAXE', limit: 2 }, fetcher)
+  await executeDataTool(
+    DATA_TOOLS[2].name,
+    { stage: 'published', type: 'SYNTAXE', limit: 2, offset: 1 },
+    fetcher,
+  )
   await executeDataTool(DATA_TOOLS[3].name, { name: 'get_finding', arguments: { id: 'test' } }, fetcher)
 
   expect(calls.map(({ url }) => url)).toEqual([
     '/api/snapshot.json',
     '/api/search?q=a+%26+b&code=CGI&limit=5',
-    '/api/findings?status=published&type=SYNTAXE&limit=2',
+    '/api/findings?stage=published&type=SYNTAXE&limit=2&offset=1',
     '/api/mcp',
   ])
   expect(calls[3]?.init).toMatchObject({

@@ -179,29 +179,28 @@ Définitions précises :
 - `AMBIGUITE` : deux traductions indépendantes, chacune défendable par une lecture citée du texte,
   divergent sur une entrée donnée.
 
-**Décision du 04/12/2026.** Dès `reproduced`, le constat est public, compté et peut être mis en avant
-sur l’accueil, dans un communiqué, sur les réseaux sociaux ou dans la presse. La reproduction indépendante
-suffit. Les statuts facultatifs `qualified` et `published` restent publics. Les candidats sont consultables
-avec un bandeau et restent hors des compteurs.
+**Décision du 04/12/2026.** Un constat est compté, listé et peut être mis en avant dès sa détection
+par un programme. Les statuts actifs sont `candidate`, `reproduced`, `qualified` et `published`.
+La reproduction indépendante et le verdict du mainteneur sont des étapes facultatives. La liste et
+chaque fiche affichent l’étape en texte. Chaque total et chaque nombre par étape mène à sa liste paginée.
 Les renvois vers des articles abrogés (`REF_MORTE`) forment une catégorie distincte dans le registre,
-les compteurs, le flux Atom et les API. Leur nombre renseigne sur la rédaction des codes. Le compteur
-des anomalies regroupe tous les autres types publics.
-Le mainteneur corrige les erreurs après publication. Il peut écarter un constat avec un motif public
-au cimetière. Une correction qui change le constat donne lieu à un nouveau certificat reproduit.
+les compteurs, le flux Atom et les API. Le compteur des anomalies regroupe les autres types.
+Les statuts `withdrawn` et `rejected` sont comptés à part dans chaque catégorie et le cimetière
+les liste avec leurs motifs. Une correction qui change le constat donne lieu à un nouveau certificat.
 
 - `reproduced` exige une confirmation par une **chaîne indépendante** (autre code, autre famille de modèles,
   données traitées séparément) consignée dans `certificate.independent_reproduction`, en attendant le rejeu
   CI public.
 - `withdrawn` : candidat retiré par une machine (détecteur corrigé, reproduction indépendante qui l'infirme),
-  avec `certificate.withdrawal = { reason, by, at }`. Il n'est jamais supprimé ni montré au cimetière.
+  avec `certificate.withdrawal = { reason, by, at }`. Il est conservé et présenté au cimetière.
 - `rejected` : verdict **humain** (`non_pertinent`, `erreur_nôtre`, `choix_assumé`), montré au cimetière
   public avec son motif.
-- **Verdict facultatif.** À partir de `reproduced`, le mainteneur peut consigner un verdict favorable ou
-  un motif de retrait. Il écrit le verdict dans
+- **Verdict facultatif.** Le mainteneur peut écarter un constat actif. Il peut consigner un verdict favorable à
+  partir de `reproduced` ou après mise en avant. Il écrit le verdict dans
   `qualifications/verdicts/AAAA-MM-JJ-<handle>.yaml` (modèle : `EXEMPLE.yaml.sample`), **commite**, puis lance
   `qualify`. Le SHA du dernier commit du fichier est consigné dans `certificate.qualification`.
   Un agent LLM n'écrit jamais de fichier de verdicts.
-- **Mise en avant.** La commande facultative `publish` consigne une mise en avant dès `reproduced`.
+- **Mise en avant.** La commande facultative `publish` consigne une mise en avant dès `candidate`.
 
 ### 4.5 Marqueurs d'étalonnage du système
 
