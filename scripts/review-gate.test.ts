@@ -303,6 +303,34 @@ describe('fusion sans humain', () => {
     expect(done.find((effect) => effect.startsWith('publish'))).toBe('publish failure another')
   })
 
+  test('retente un statut en échec sur un commit partagé après la publication des autres statuts', async () => {
+    const attempts: [string, string][] = []
+    const errors: unknown[] = []
+    const transient = new Error('publication indisponible')
+    await apply(
+      [judged({ verdict: unreadable.verdict }), judged({ id: 'PR_2' }), judged({ head: 'another' })],
+      {
+        publish: async (sha, verdict) => {
+          attempts.push([sha, verdict.state])
+          if (attempts.length === 1) throw transient
+        },
+        disarm: async () => {},
+        disarmIfStillRobotOwned: async () => {},
+        arm: async () => {
+          throw new Error('fusion armée malgré une liste tronquée')
+        },
+        report: (error) => errors.push(error),
+      },
+      true,
+    )
+    expect(attempts).toEqual([
+      [head, 'failure'],
+      ['another', 'failure'],
+      [head, 'failure'],
+    ])
+    expect(errors).toEqual([transient])
+  })
+
   test('poursuit les retraits pendant la publication du premier statut bloquant', async () => {
     const first = { ...unreadable, id: 'PR_3', head: 'another' }
     const unblock = Promise.withResolvers<void>()

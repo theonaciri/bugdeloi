@@ -332,6 +332,8 @@
   dans l’ordre de lecture. Pour les retraits dus uniquement à la troncature, la garde relit
   l’auteur de la demande juste avant le retrait. GitHub applique le retrait à la PR, avec deux
   appels distincts pour la lecture et le retrait.
+  Si la publication échoue pour un commit partagé par plusieurs PR examinées, la garde la
+  retente une fois après la première tentative de publication sur les autres commits.
   Le motif `submitted` clôt la tâche sur déclaration du détenteur du bail.
   Derrière le tunnel, `ADDRESS_HEADER=cf-connecting-ip` suppose une origine accessible seulement via
   un proxy de confiance. La base conserve l'empreinte du bail. Éviter de journaliser les URL du desk,

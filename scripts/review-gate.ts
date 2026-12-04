@@ -232,8 +232,18 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
       entries: judged.filter((entry) => entry.head === head),
     }))
     const publishFailures = async () => {
+      const retries: { head: string; verdict: Verdict }[] = []
       for (const { head, entries } of groups) {
-        await effects.publish(head, gateVerdict(entries, head, true)).catch(effects.report)
+        const verdict = gateVerdict(entries, head, true)
+        try {
+          await effects.publish(head, verdict)
+        } catch (error) {
+          effects.report(error)
+          if (entries.length > 1) retries.push({ head, verdict })
+        }
+      }
+      for (const { head, verdict } of retries) {
+        await effects.publish(head, verdict).catch(effects.report)
       }
     }
     const withdrawIncomplete = async () => {
