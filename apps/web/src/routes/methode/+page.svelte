@@ -3,6 +3,7 @@ import { FINDING_TYPE_LABEL, FINDING_TYPES } from '@bugdeloi/core/findings'
 import LevelSwatch from '#lib/components/LevelSwatch.svelte'
 import Term from '#lib/components/Term.svelte'
 import ArticleJourney from '#lib/components/work/ArticleJourney.svelte'
+import { findingSteps } from '#lib/finding-guide.ts'
 import { formatInt } from '#lib/format.ts'
 import { GLOSSARY_GROUPS, GLOSSARY_LIST } from '#lib/glossary.ts'
 import { LEVELS, type Level, levelName } from '#lib/levels.ts'
@@ -20,25 +21,6 @@ const levelDescriptions: Record<Level, string> = {
   REF: 'La recherche publique ou une administration a formalisé la version en vigueur. La dernière exécution de sa propre suite a réussi dans notre environnement épinglé, avec au moins un test.',
 }
 
-const lifecycle = [
-  {
-    label: 'Candidat',
-    text: 'Un programme de détection ou une personne signale un problème possible. Le constat doit encore être confirmé.',
-  },
-  {
-    label: 'Reproduit',
-    text: 'Un second programme indépendant confirme le constat à partir d’archives traitées séparément. La fiche conserve les sources, leurs versions et le résultat du contrôle. L’exécution automatique et publique du contrôle reste à mettre en place.',
-  },
-  {
-    label: 'Qualifié',
-    text: 'Une personne relit le dossier et conclut à un défaut du texte ou à une lacune. Son verdict motivé est enregistré publiquement et horodaté dans l’historique du projet. La fiche renvoie à cet enregistrement.',
-  },
-  {
-    label: 'Publié',
-    text: 'La fiche est consultable dans le registre dès la qualification. La publication inscrit ensuite le constat au journal public.',
-  },
-]
-
 const verdicts = [
   { label: 'Défaut du texte', text: 'La relecture relève un défaut dans le texte officiel.' },
   { label: 'Lacune', text: 'La relecture relève une situation que le texte laisse sans réponse.' },
@@ -52,7 +34,7 @@ const verdicts = [
   },
   {
     label: 'Non pertinent',
-    text: 'La personne qui relit explique pourquoi le signalement ne relève pas d’une anomalie à retenir.',
+    text: 'Le mainteneur explique pourquoi le signalement ne relève pas d’une anomalie à retenir.',
   },
 ]
 </script>
@@ -311,19 +293,19 @@ const verdicts = [
     </p>
 
     <div class="space-y-4">
-      <h3 id="cycle" class="scroll-mt-24 text-2xl text-ink sm:text-3xl">Les quatre statuts d’un signalement</h3>
-      <ol class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {#each lifecycle as step (step.label)}
+      <h3 id="cycle" class="scroll-mt-24 text-2xl text-ink sm:text-3xl">Le parcours d’un signalement</h3>
+      <ol class="grid gap-4 sm:grid-cols-3">
+        {#each findingSteps as step (step.status)}
           <li class="space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
-            <h4 class="font-semibold text-ink">{step.label}</h4>
-            <p class="text-sm leading-relaxed text-muted">{step.text}</p>
+            <h4 class="font-semibold text-ink">{step.term}</h4>
+            <p class="text-sm leading-relaxed text-muted">{step.definition}</p>
           </li>
         {/each}
       </ol>
     </div>
 
     <div class="max-w-[64ch] space-y-4">
-      <h3 class="text-2xl text-ink sm:text-3xl">Les verdicts de la relecture humaine</h3>
+      <h3 class="text-2xl text-ink sm:text-3xl">Les verdicts du mainteneur</h3>
       <dl class="divide-y divide-line border-y border-line">
         {#each verdicts as verdict (verdict.label)}
           <div class="grid gap-1 py-3 sm:grid-cols-[12rem_1fr] sm:gap-5">
@@ -333,10 +315,7 @@ const verdicts = [
         {/each}
       </dl>
       <p class="leading-relaxed text-muted">
-        Les défauts du texte et les lacunes rejoignent le <a href="/anomalies">registre des anomalies qualifiées</a>.
-        Les trois autres verdicts sont conservés dans le <a href="/anomalies/cimetiere">cimetière public</a> pour que
-        chacun puisse comprendre pourquoi le signalement a été écarté. Les signalements retirés automatiquement,
-        par exemple après correction d’un outil de détection, restent dans l’historique interne.
+        La reproduction indépendante et le verdict du mainteneur sont des étapes facultatives. Les retraits par un programme et les constats écartés par le mainteneur figurent avec leurs motifs dans le <a href="/anomalies/cimetiere">cimetière public</a>.
       </p>
     </div>
   </div>
@@ -400,17 +379,16 @@ const verdicts = [
         </dd>
       </div>
       <div id="compteur-anomalies" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
-        <dt class="font-display text-lg font-bold text-ink">Anomalies qualifiées</dt>
+        <dt class="font-display text-lg font-bold text-ink">Anomalies</dt>
         <dd class="leading-relaxed text-muted">
-          Ce compteur additionne les constats au statut « Qualifié » ou « Publié ». Dans les deux cas, un contrôle
-          indépendant a confirmé le constat et une relecture humaine a conclu à un défaut du texte ou à une lacune.
+          Le compteur inclut les anomalies détectées, reproduites, assorties d’un verdict favorable ou mises en avant. Les retraits automatiques et les constats écartés sont comptés au cimetière.
         </dd>
       </div>
-      <div id="compteur-relecture" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
-        <dt class="font-display text-lg font-bold text-ink">Signalements à examiner</dt>
+      <div id="compteur-renvois" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Renvois vers des textes abrogés</dt>
         <dd class="leading-relaxed text-muted">
-          Ce compte de travail additionne les signalements à confirmer par un contrôle indépendant et ceux déjà
-          confirmés qui attendent un verdict humain.
+          Le même calcul s’applique aux renvois vers des textes abrogés. Ce décompte renseigne sur la rédaction des codes.
+          Il figure dans la <a href="/anomalies?category=renvois">rubrique des renvois</a>.
         </dd>
       </div>
       <div id="compteur-rejeux" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
@@ -446,7 +424,7 @@ const verdicts = [
         <dd class="leading-relaxed text-muted">
           L’accueil présente les trois entrées ou groupes les plus récents. Les contrôles, les chargements de textes
           et les mises à jour des articles ★ sont regroupés par type et par jour, à l’heure de Paris. Chaque groupe
-          donne accès à ses fiches. Pour les anomalies, le journal affiche la qualification favorable et la publication.
+          donne accès à ses fiches. Pour les constats, le journal consigne les événements de la détection au retrait éventuel.
         </dd>
       </div>
     </dl>
@@ -502,14 +480,13 @@ const verdicts = [
           <dt class="font-semibold text-ink">Pourquoi certains compteurs sont-ils encore à zéro ?</dt>
           <dd class="leading-relaxed text-muted">
             Le projet débute. Un zéro signifie qu’aucun élément ne remplit encore les conditions du compteur.
-            Par exemple, une anomalie entre dans le compte des anomalies qualifiées après un verdict humain favorable.
+            Par exemple, une anomalie rejoint le compteur après sa reproduction indépendante.
           </dd>
         </div>
         <div class="space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5">
           <dt class="font-semibold text-ink">Comment aider le projet ?</dt>
           <dd class="leading-relaxed text-muted">
-            La <a href="/join">page Participer</a> décrit les façons de contribuer. Les juristes peuvent aider à
-            relire les interprétations et à examiner les signalements.
+            La <a href="/join">page Participer</a> décrit les façons de contribuer. Vous pouvez y trouver le format pour déposer une objection ou un contre-exemple.
           </dd>
         </div>
       </dl>

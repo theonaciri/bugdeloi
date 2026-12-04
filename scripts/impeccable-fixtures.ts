@@ -96,15 +96,53 @@ export async function seedImpeccableFixtures(testUrl: string | undefined) {
           allowed_paths: [],
         },
       })
-      await tx.insert(finding).values({
-        id: findingId,
-        type: 'SYNTAXE',
-        status: 'candidate',
-        claim: 'Constat fictif utilisé pour contrôler le rendu de la fiche.',
-        legalUnits: [articleId],
-        certificate: {},
-        detector: 'impeccable-fixture',
-      })
+      await tx.insert(finding).values([
+        {
+          id: findingId,
+          type: 'SYNTAXE',
+          status: 'reproduced',
+          claim: 'Constat fictif utilisé pour contrôler le rendu de la fiche.',
+          legalUnits: [articleId],
+          certificate: {
+            independent_reproduction: { source: 'source synthétique', verdict: 'confirmé' },
+          },
+          detector: 'impeccable-fixture',
+        },
+        {
+          id: 'F-2099-9997',
+          type: 'REF_MORTE',
+          status: 'reproduced',
+          claim: 'Renvoi fictif utilisé pour contrôler le rendu du registre.',
+          legalUnits: [articleId],
+          certificate: {
+            independent_reproduction: { source: 'source synthétique', verdict: 'confirmé' },
+          },
+          detector: 'impeccable-fixture',
+        },
+        {
+          id: 'F-2099-9998',
+          type: 'REF_MORTE',
+          status: 'candidate',
+          claim: 'Renvoi fictif détecté par un premier programme.',
+          legalUnits: [articleId],
+          certificate: {},
+          detector: 'impeccable-fixture',
+        },
+        {
+          id: 'F-2099-9996',
+          type: 'REF_MORTE',
+          status: 'withdrawn',
+          claim: 'Renvoi fictif utilisé pour contrôler le rendu du cimetière.',
+          legalUnits: [articleId],
+          certificate: {
+            withdrawal: {
+              reason: 'detector_fix',
+              note: 'Le programme avait associé deux versions différentes.',
+            },
+          },
+          detector: 'impeccable-fixture',
+        },
+      ])
       await tx
         .insert(event)
         .values({ id: eventId, type: 'ingest.finished', actor: 'system:impeccable-fixture' })

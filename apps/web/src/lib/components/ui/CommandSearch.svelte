@@ -7,6 +7,7 @@ import {
   DialogTitle,
   Dialog as UiDialog,
 } from '@ui-sdk/svelte/dialog'
+import type { FindingPreview } from '#lib/snapshot.ts'
 import { cn } from '#lib/utils/cn.ts'
 
 interface SearchArticle {
@@ -18,18 +19,10 @@ interface SearchArticle {
   snippet?: string | null
 }
 
-interface SearchFinding {
-  id: string
-  type: string
-  typeLabel?: string
-  status: string
-  claim: string
-}
-
 interface SearchResponse {
   query: string
   articles: SearchArticle[]
-  findings: SearchFinding[]
+  findings: FindingPreview[]
 }
 
 let {
@@ -60,7 +53,7 @@ const quickLinks = [
   {
     href: '/anomalies',
     label: 'Anomalies et cimetière',
-    desc: 'Registre qualifié et constats reproduits',
+    desc: 'Registre des constats et motifs de retrait',
     icon: ShieldAlert,
   },
   {
@@ -234,7 +227,7 @@ function close() {
         {/if}
 
         {#if results.findings.length > 0}
-          <p class="kicker mt-3 px-2.5 py-1.5">Constats & anomalies ({results.findings.length})</p>
+          <p class="kicker mt-3 px-2.5 py-1.5">Constats</p>
           <ul class="space-y-1">
             {#each results.findings as f (f.id)}
               <li>
@@ -246,9 +239,9 @@ function close() {
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="mono text-xs font-semibold text-brand-strong">{f.id}</span>
                     <span class="mono rounded bg-notice px-1.5 py-0.5 text-[0.68rem] text-notice-ink">
-                      {f.status === 'reproduced' ? 'Reproduit · non qualifié' : f.status === 'candidate' ? 'Candidat' : f.status}
+                      {f.statusLabel}
                     </span>
-                    <span class="text-xs text-muted">{f.typeLabel ?? f.type}</span>
+                    <span class="text-xs text-muted">{f.typeLabel}</span>
                   </div>
                   <p class="mt-0.5 line-clamp-2 text-xs text-muted">{f.claim}</p>
                 </a>

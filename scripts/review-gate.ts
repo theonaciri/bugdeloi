@@ -199,17 +199,6 @@ function gateVerdict(judged: Judged[], head: string, listTruncated: boolean): Ve
  * avant toute publication ; rien n'est armé sans statut publié.
  */
 export async function apply(judged: Judged[], effects: Effects, listTruncated = false) {
-  if (listTruncated) {
-    // Publier les refus connus en premier, une fois par commit, avant toute tentative de retrait.
-    const heads = new Set([
-      ...judged.filter((entry) => entry.verdict.state === 'failure').map((entry) => entry.head),
-      ...judged.map((entry) => entry.head),
-    ])
-    for (const head of heads) {
-      await effects.publish(head, gateVerdict(judged, head, true)).catch(effects.report)
-    }
-  }
-
   const stuck = new Set<string>()
   const verdictOf = (head: string): Verdict => {
     if (stuck.has(head))
@@ -219,8 +208,8 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
     return gateVerdict(judged, head, false)
   }
   const tried = new Set<Judged>()
-  const withdraw = async () => {
-    for (const entry of judged) {
+  const withdraw = async (entries: Judged[]) => {
+    for (const entry of entries) {
       if (tried.has(entry) || mergeAction(entry, verdictOf(entry.head)) !== 'disarm') continue
       tried.add(entry)
       await effects.disarm(entry.id).catch((error) => {
@@ -229,10 +218,25 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
       })
     }
   }
-  await withdraw()
+  if (listTruncated) {
+    // Pour chaque commit, lancer les deux protections sans faire dépendre l’une du succès de l’autre.
+    const heads = new Set([
+      ...judged.filter((entry) => entry.verdict.state === 'failure').map((entry) => entry.head),
+      ...judged.map((entry) => entry.head),
+    ])
+    for (const head of heads) {
+      const entries = judged.filter((entry) => entry.head === head)
+      await Promise.all([
+        effects.publish(head, gateVerdict(entries, head, true)).catch(effects.report),
+        withdraw(entries),
+      ])
+      await withdraw(entries)
+    }
+    return
+  }
+  await withdraw(judged)
   // Second tour : les PR vues avant l'échec, sur un commit désormais en échec.
-  await withdraw()
-  if (listTruncated) return
+  await withdraw(judged)
   for (const entry of judged) {
     const verdict = verdictOf(entry.head)
     try {

@@ -2,6 +2,7 @@
 # Déploie une révision Git de BugDeLoi en production locale (127.0.0.1:19069).
 #
 #   scripts/deploy.sh [ref]        # ref par défaut : HEAD
+#   scripts/deploy.sh --follow-main # récupère main sur GitHub et actualise la production
 #
 # Chaque révision est construite dans son propre dossier (releases/<sha>) à partir de `git archive`,
 # indépendamment de la copie de travail. Le lien `current` bascule seulement si la construction
@@ -10,29 +11,153 @@
 set -euo pipefail
 
 REF="${1:-HEAD}"
-REPO="$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)"
-ROOT="${BUGDELOI_HOME:-$HOME/.local/share/bugdeloi}"
+ROOT="$(realpath -m -- "${BUGDELOI_HOME:-$HOME/.local/share/bugdeloi}")"
 RELEASES="$ROOT/releases"
 CURRENT="$ROOT/current"
+HEALTHY="$ROOT/healthy-release"
+PROMOTED="$ROOT/promoted-revision"
+FAILED="$ROOT/failed-revision"
+ROLLBACK="$ROOT/rollback-pending"
 SERVICE="bugdeloi-web"
 HEALTH_URL="http://127.0.0.1:19069/api/status.json"
 BUN="${BUN:-$HOME/.bun/bin/bun}"
 
+log() { printf '\033[1m[deploy]\033[0m %s\n' "$*"; }
+
+mkdir -p "$RELEASES"
+# Verrou partagé avec scripts/nightly-sync.sh : aucune ingestion pendant une bascule ou une
+# promotion du corpus. Le suivi automatique de main n'attend pas : il réessaie à la minute suivante.
+exec 9>"$ROOT/deploy.lock"
+if [[ "$REF" == "--follow-main" ]]; then
+  flock -n 9 || exit 0
+else
+  flock 9
+fi
+
+running_web_dir() {
+  local pid
+  pid="$(systemctl show "$SERVICE" --property=MainPID --value)" || return 1
+  [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
+  readlink -e "/proc/$pid/cwd"
+}
+
+healthy_release() {
+  [[ "$(running_web_dir 2>/dev/null)" == "$1/apps/web" ]] &&
+    curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1
+}
+
+remember_healthy_release() {
+  local release="${1##*/}"
+  if [[ -f "$HEALTHY" && "$(<"$HEALTHY")" == "$release" ]]; then return; fi
+  printf '%s\n' "$release" > "$HEALTHY.tmp" && mv -f "$HEALTHY.tmp" "$HEALTHY"
+}
+
+install_units() {
+  local release="$1" unit
+  log "installation des unités systemd de $(basename "$release")"
+  for unit in "$SERVICE.service" bugdeloi-nightly.service bugdeloi-nightly.timer; do
+    sudo install -m 0644 "$release/infra/systemd/$unit" "/etc/systemd/system/$unit" || return 1
+  done
+  sudo systemctl daemon-reload
+}
+
+select_release() {
+  ln -sfn "$1" "$CURRENT.next" || return 1
+  mv -Tf "$CURRENT.next" "$CURRENT"
+}
+
+restart_healthy_release() {
+  local release="$1" attempt
+  sudo systemctl restart "$SERVICE" || return 1
+  for ((attempt = 0; attempt < 20; attempt++)); do
+    if healthy_release "$release"; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+recover_automatic_rollback() {
+  [[ -f "$ROLLBACK" ]] || return 0
+  local failed_sha release previous
+  read -r failed_sha release < "$ROLLBACK"
+  if [[ ! "$failed_sha" =~ ^[0-9a-f]{40}$ || ! "$release" =~ ^[0-9a-f]{12}$ || ! -d "$RELEASES/$release" ]]; then
+    log "Retour arrière en attente illisible : $ROLLBACK"
+    return 1
+  fi
+  previous="$RELEASES/$release"
+  if [[ "$(readlink -f "$CURRENT")" != "$previous" ]] || ! healthy_release "$previous"; then
+    log "retour à $release"
+    select_release "$previous" && restart_healthy_release "$previous" || return 1
+  fi
+  remember_healthy_release "$previous"
+  printf '%s\n' "$failed_sha" > "$FAILED.tmp"
+  mv -f "$FAILED.tmp" "$FAILED"
+  rm -f -- "$ROLLBACK"
+}
+
+if [[ "$REF" == --follow-main ]]; then
+  FOLLOW_MAIN=1
+  REPO="$ROOT/upstream.git"
+  if [[ ! -f "$REPO/HEAD" ]]; then
+    git init --bare --quiet "$REPO"
+  fi
+  REF=refs/heads/main
+  recover_automatic_rollback
+  git -C "$REPO" fetch --quiet --no-tags https://github.com/theonaciri/bugdeloi.git "refs/heads/main:$REF"
+else
+  FOLLOW_MAIN=0
+  REPO="$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)"
+fi
+
 SHA="$(git -C "$REPO" rev-parse --verify "$REF^{commit}")"
 SHORT="${SHA:0:12}"
 DEST="$RELEASES/$SHORT"
-PREVIOUS="$(readlink -f "$CURRENT" 2>/dev/null || true)"
+CURRENT_TARGET="$(readlink -f "$CURRENT" 2>/dev/null || true)"
 
-log() { printf '\033[1m[deploy]\033[0m %s\n' "$*"; }
+# Le lien et le PID peuvent déjà désigner un démarrage interrompu avant le contrôle de santé.
+PREVIOUS=
+if [[ -f "$HEALTHY" ]]; then
+  known_release="$(<"$HEALTHY")"
+  if [[ "$known_release" =~ ^[0-9a-f]{12}$ && -d "$RELEASES/$known_release" ]]; then
+    PREVIOUS="$RELEASES/$known_release"
+  fi
+else
+  running_web="$(running_web_dir 2>/dev/null || true)"
+  if [[ "$running_web" == "$RELEASES/"*/apps/web ]] && healthy_release "${running_web%/apps/web}"; then
+    PREVIOUS="${running_web%/apps/web}"
+    remember_healthy_release "$PREVIOUS"
+  fi
+fi
 
-if [[ -n "$(git -C "$REPO" status --porcelain)" && "$REF" == "HEAD" ]]; then
+publish_corpus() {
+  log "rejeu et promotion du corpus de $SHORT"
+  (cd "$DEST" && nice -n 10 "$BUN" scripts/promote-corpus.ts)
+  printf '%s\n' "$SHA" > "$PROMOTED.tmp"
+  mv -f "$PROMOTED.tmp" "$PROMOTED"
+}
+
+if [[ "$FOLLOW_MAIN" == 1 && "$CURRENT_TARGET" == "$DEST" ]] && healthy_release "$DEST"; then
+  remember_healthy_release "$DEST"
+  rm -f -- "$FAILED"
+  if [[ ! -f "$PROMOTED" || "$(<"$PROMOTED")" != "$SHA" ]]; then
+    publish_corpus
+  fi
+  exit 0
+fi
+
+if [[ "$FOLLOW_MAIN" == 1 && -f "$FAILED" && "$(<"$FAILED")" == "$SHA" ]]; then
+  log "$SHORT a échoué à l’activation. Le prochain changement de main ou un déploiement manuel permettra un nouvel essai."
+  exit 0
+fi
+
+if [[ "$REF" == "HEAD" && -n "$(git -C "$REPO" status --porcelain)" ]]; then
   log "attention : la copie de travail a des modifications non commitées ; elles ne seront PAS déployées."
 fi
 
-mkdir -p "$RELEASES"
 if [[ ! -d "$DEST" ]]; then
   log "extraction de $SHORT dans $DEST"
   TMP="$(mktemp -d "$RELEASES/.tmp-$SHORT-XXXX")"
+  trap 'rm -rf -- "$TMP"' EXIT
   git -C "$REPO" archive "$SHA" | tar -x -C "$TMP"
   printf '%s\n' "$SHA" > "$TMP/REVISION"
   (
@@ -45,50 +170,68 @@ if [[ ! -d "$DEST" ]]; then
     nice -n 10 "$BUN" run --filter @bugdeloi/web build
   )
   mv "$TMP" "$DEST"
+  trap - EXIT
 else
   log "révision $SHORT déjà construite"
 fi
 
-log "installation de l'unité systemd"
-sudo install -m 0644 "$DEST/infra/systemd/$SERVICE.service" "/etc/systemd/system/$SERVICE.service"
-for unit in bugdeloi-nightly.service bugdeloi-nightly.timer; do
-  sudo install -m 0644 "$DEST/infra/systemd/$unit" "/etc/systemd/system/$unit"
-done
 mkdir -p "$HOME/.cache/bugdeloi"
-sudo systemctl daemon-reload
-sudo systemctl enable "$SERVICE" >/dev/null 2>&1 || true
-# Le timer est activé sans lancer la synchronisation (--no-block ne s'applique qu'au timer).
-sudo systemctl enable --now --no-block bugdeloi-nightly.timer >/dev/null 2>&1 || log "avertissement : activation du timer nocturne impossible"
-
-ln -sfn "$DEST" "$CURRENT"
-log "redémarrage de $SERVICE sur $SHORT"
-sudo systemctl restart "$SERVICE"
-
-ok=0
-for _ in $(seq 1 20); do
-  if curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1; then ok=1; break; fi
-  sleep 1
-done
-
-if [[ "$ok" != 1 ]]; then
-  log "ÉCHEC du contrôle de santé ($HEALTH_URL)"
-  sudo journalctl -u "$SERVICE" -n 30 --no-pager || true
-  if [[ -n "$PREVIOUS" && -d "$PREVIOUS" && "$PREVIOUS" != "$DEST" ]]; then
-    log "retour à $(basename "$PREVIOUS")"
-    ln -sfn "$PREVIOUS" "$CURRENT"
-    sudo systemctl restart "$SERVICE"
+log "activation de $SHORT"
+if ! { if [[ "$FOLLOW_MAIN" == 0 ]]; then install_units "$DEST"; fi; } ||
+  ! select_release "$DEST" || ! restart_healthy_release "$DEST"; then
+  log "ÉCHEC de l’activation de $SHORT ($HEALTH_URL)"
+  journalctl -u "$SERVICE" -n 30 --no-pager || true
+  if [[ -n "$PREVIOUS" && "$PREVIOUS" != "$DEST" ]]; then
+    if [[ "$FOLLOW_MAIN" == 1 ]]; then
+      printf '%s %s\n' "$SHA" "${PREVIOUS##*/}" > "$ROLLBACK.tmp"
+      mv -f "$ROLLBACK.tmp" "$ROLLBACK"
+      recover_automatic_rollback
+    else
+      log "retour à $(basename "$PREVIOUS")"
+      install_units "$PREVIOUS"
+      select_release "$PREVIOUS"
+      restart_healthy_release "$PREVIOUS"
+      # L'opérateur a rétabli une révision saine : une instruction automatique plus ancienne
+      # ne doit plus s'appliquer à la reprise de la minuterie. La révision de main qu'elle
+      # désignait reste marquée en échec pour ne pas être réactivée telle quelle.
+      if [[ -f "$ROLLBACK" ]]; then
+        read -r stale_sha _ < "$ROLLBACK" || true
+        if [[ "$stale_sha" =~ ^[0-9a-f]{40}$ ]]; then printf '%s\n' "$stale_sha" > "$FAILED"; fi
+        rm -f -- "$ROLLBACK"
+      fi
+    fi
   fi
   exit 1
 fi
 
-if systemctl is-enabled --quiet bugdeloi-desk.timer; then
-  sudo systemctl disable --now bugdeloi-desk.timer >/dev/null
+remember_healthy_release "$DEST"
+rm -f -- "$FAILED"
+# Un succès, même manuel, annule tout retour arrière en attente.
+rm -f -- "$ROLLBACK"
+if [[ "$FOLLOW_MAIN" == 0 ]]; then
+  sudo systemctl enable "$SERVICE" >/dev/null 2>&1 || true
+  sudo systemctl enable --now --no-block bugdeloi-nightly.timer >/dev/null 2>&1 || log "avertissement : activation du timer nocturne impossible"
+  if systemctl is-enabled --quiet bugdeloi-desk.timer; then
+    sudo systemctl disable --now bugdeloi-desk.timer >/dev/null
+  fi
 fi
 
 log "en ligne : $SHORT ($HEALTH_URL)"
 
-# Ménage : garder les 5 révisions les plus récentes (jamais celle en service).
+if [[ "$FOLLOW_MAIN" == 1 && (! -f "$PROMOTED" || "$(<"$PROMOTED")" != "$SHA") ]]; then
+  publish_corpus
+fi
+
+# La synchronisation peut encore utiliser le code de la version qui était courante au démarrage.
+# Une invocation qui démarre après ce contrôle utilisera la nouvelle cible de current.
+case "$(systemctl show bugdeloi-nightly.service --property=ActiveState --value)" in
+  inactive|failed) ;;
+  *) exit 0 ;;
+esac
+
+# Garder les cinq révisions les plus récentes, ainsi que les versions en service et de retour.
 ls -1dt "$RELEASES"/*/ 2>/dev/null | tail -n +6 | while read -r old; do
-  [[ "$(readlink -f "$old")" == "$(readlink -f "$CURRENT")" ]] && continue
+  old_release="$(readlink -f "$old")"
+  [[ "$old_release" == "$DEST" || "$old_release" == "$PREVIOUS" ]] && continue
   rm -rf "$old"
 done

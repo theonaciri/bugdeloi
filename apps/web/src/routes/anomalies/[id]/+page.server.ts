@@ -6,7 +6,6 @@ import type { PageServerLoad } from './$types'
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
   const finding = await findingDetail(params.id)
   if (!finding) error(404, 'Anomalie introuvable')
-  const pending = finding.status === 'candidate' || finding.status === 'reproduced'
-  setHeaders({ 'cache-control': pending ? CACHE.live : CACHE.data })
+  setHeaders({ 'cache-control': CACHE.live })
   return { finding }
 }

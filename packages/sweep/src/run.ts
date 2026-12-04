@@ -1,7 +1,7 @@
 /**
  * Lancement d'un balayage : charge le contexte, exécute les détecteurs, insère les candidats
  * (dédoublonnés par empreinte), consigne `sweep_run` et l'événement public `sweep.finished`.
- * L'événement ne porte **aucun** nombre de candidats (rien de non qualifié dans un compteur public).
+ * Chaque nouvelle détection a aussi son événement. Les compteurs lisent les statuts dans `finding`.
  */
 import { type Db, event, finding, findingFingerprint, sweepRun } from '@bugdeloi/db'
 import { and, eq, inArray, like, ne, sql } from 'drizzle-orm'
@@ -243,6 +243,7 @@ async function reconcileVersion(
         },
       })
       .where(eq(finding.id, row.id))
+    await tx.insert(event).values({ type: 'finding.withdrawn', actor: 'system:sweep', subject: row.id })
   }
   if (protectedMissing.length > 0) {
     throw new Error(
@@ -329,6 +330,9 @@ async function insertCandidates(
       })),
     )
     await tx.insert(findingFingerprint).values(rows.map((r) => ({ fingerprint: r.fp, findingId: r.id })))
+    await tx
+      .insert(event)
+      .values(rows.map(({ id }) => ({ type: 'finding.candidate', actor: 'system:sweep', subject: id })))
   }
   return { added: fresh.length, known: known.size }
 }

@@ -147,7 +147,7 @@ Pour faire monter un nœud vers **N4 Éprouvé**, utilise `bun scripts/run-n4.ts
 ```yaml
 id: F-2026-0001
 type: FALAISE # REF_MORTE | NUMEROTATION | SYNTAXE | CONFLIT | VIDE | FALAISE | ARRONDI | DIVERGENCE_DOCTRINE | DIVERGENCE_SIMULATEUR | AMBIGUITE
-status: candidate # candidate → reproduced → qualified → published | rejected (humain) | withdrawn (machine)
+status: candidate # candidate → reproduced → qualified (facultatif) ou published (mise en avant consignée) | rejected (mainteneur) | withdrawn (machine)
 claim: "Une phrase factuelle, sans adjectif."
 legal_units: [LEGIARTI…@<version>]
 pinned:
@@ -161,7 +161,7 @@ evidence:
   outputs_b: { … }
 replay: "bdl replay F-2026-0001" # (prévu) doit reproduire outputs_* à l'identique
 credits: [{ handle: …, role: analyst }, { handle: …, role: redteam }]
-qualification: # rempli par un humain
+qualification: # rempli par le mainteneur
   verdict: null # bug_texte | lacune | choix_assumé | erreur_nôtre | non_pertinent
   reviewer: null
   note: null
@@ -179,20 +179,28 @@ Définitions précises :
 - `AMBIGUITE` : deux traductions indépendantes, chacune défendable par une lecture citée du texte,
   divergent sur une entrée donnée.
 
-**Rien n'entre dans un compteur public ni dans un texte publié avant `reproduced` (rejoué par la CI)
-et `qualified` (verdict humain).**
+**Décision du 04/12/2026.** Un constat est compté, listé et peut être mis en avant dès sa détection
+par un programme. Les statuts actifs sont `candidate`, `reproduced`, `qualified` et `published`.
+La reproduction indépendante et le verdict du mainteneur sont des étapes facultatives. La liste et
+chaque fiche affichent l’étape en texte. Chaque total et chaque nombre par étape mène à sa liste paginée.
+Les renvois vers des articles abrogés (`REF_MORTE`) forment une catégorie distincte dans le registre,
+les compteurs, le flux Atom et les API. Le compteur des anomalies regroupe les autres types.
+Les statuts `withdrawn` et `rejected` sont comptés à part dans chaque catégorie et le cimetière
+les liste avec leurs motifs. Une correction qui change le constat donne lieu à un nouveau certificat.
 
 - `reproduced` exige une confirmation par une **chaîne indépendante** (autre code, autre famille de modèles,
   données traitées séparément) consignée dans `certificate.independent_reproduction`, en attendant le rejeu
   CI public.
 - `withdrawn` : candidat retiré par une machine (détecteur corrigé, reproduction indépendante qui l'infirme),
-  avec `certificate.withdrawal = { reason, by, at }`. Il n'est jamais supprimé ni montré au cimetière.
+  avec `certificate.withdrawal = { reason, by, at }`. Il est conservé et présenté au cimetière.
 - `rejected` : verdict **humain** (`non_pertinent`, `erreur_nôtre`, `choix_assumé`), montré au cimetière
   public avec son motif.
-- **Qualification = un commit humain.** Depuis `reproduced`, le relecteur écrit ses verdicts motivés dans
+- **Verdict facultatif.** Le mainteneur peut écarter un constat actif. Il peut consigner un verdict favorable à
+  partir de `reproduced` ou après mise en avant. Il écrit le verdict dans
   `qualifications/verdicts/AAAA-MM-JJ-<handle>.yaml` (modèle : `EXEMPLE.yaml.sample`), **commite**, puis lance
-  `qualify` : le SHA du dernier commit du fichier est consigné dans `certificate.qualification`. Un agent
-  LLM n'écrit **jamais** de fichier de verdicts.
+  `qualify`. Le SHA du dernier commit du fichier est consigné dans `certificate.qualification`.
+  Un agent LLM n'écrit jamais de fichier de verdicts.
+- **Mise en avant.** La commande facultative `publish` consigne une mise en avant dès `candidate`.
 
 ### 4.5 Marqueurs d'étalonnage du système
 
@@ -416,7 +424,7 @@ bun packages/ingest/src/cli.ts legi --incremental   # applique les nouveaux lots
 bun packages/sweep/src/cli.ts run          # balayage mécanique C0.2 (candidats non qualifiés)
 bun packages/sweep/src/cli.ts dossier --status reproduced [--type …]   # dossier pour un humain (non versionné)
 bun packages/sweep/src/cli.ts qualify qualifications/verdicts/<date>-<handle>.yaml [--dry-run]
-bun packages/sweep/src/cli.ts publish <id…>   # qualified → published
+bun packages/sweep/src/cli.ts publish <id…>   # consigne une mise en avant dès reproduced
 scripts/deploy.sh [ref]     # mise en production (127.0.0.1:19069), retour arrière automatique
 ```
 

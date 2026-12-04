@@ -33,9 +33,41 @@
 | Garde de relecture (30/11, demande du mainteneur)            | claude-code                              | ✔ approbation CodeRabbit exigée par GitHub ; ◐ statut `coderabbit-gate` à rendre obligatoire après fusion                                                                                                                                                                                                             | `docs/notes/review-gate.md`, `scripts/review-gate.ts`                                                             |
 | Audit PR #63–#92, promotion prod & durcissement contributeur | antigravity                              | ✔ fait — PR #63 et #93 fusionnées, promotion prod exécutée (**383 N2 Compilé**, 436/436 tests Catala, **5 N3 Testé**, **+159 N1 Analysé**) ; `section_path` au guichet, squelette + `check` local des fiches dans `bdl.sh`, `join.txt` et contrôles N1 durcis                                                         | `apps/web/src/lib/join-text.ts`, `apps/web/src/lib/server/desk.ts`, `tools/bdl.sh`, `scripts/check-sheets.ts`     |
 | Refonte grand public « Place Publique » (façon faqt.fr)      | gemini-4-neon + gpt-6.2-sol              | ✔ fait (branche `feat/redesign-grand-public`) — identité claire et colorée (`Bricolage Grotesque` + `Figtree`), 6 photos publiques Wikimedia Commons locales créditées, `VerificationCard`, `AuthorChip`, `StageIllustration`, `/contributeurs`, parcours citoyens & tokens restants, tiroirs techniques `Disclosure` | `apps/web`, `docs/DESIGN.md`, `apps/web/.impeccable/design.json`                                                  |
+| C0.9 · Corpus IR et OpenFisca                                | codex/gpt-6.2-sol (medium)               | 1 794 foyers, 641 écarts par sortie, 2 candidats locaux                                                                                                                                                                                                                                                               | `packages/compare`, `replications/c0.9-compare/REPORT.md`                                                         |
+| C0.10 · Corpus IR et code M de la DGFiP                      | codex/gpt-6.2-sol + claude-opus-5-5      | Revenus 2025, 1 794 foyers, 508 écarts Catala–M, 170 écarts bruts OpenFisca–M, 3 candidats locaux (arrondis, jusqu’à 61 €)                                                                                                                                                                                            | `infra/mlang`, `packages/compare`, `replications/c0.10-dgfip/REPORT.md`                                           |
 
 ## Journal des décisions
 
+- 2026-12-04 — **C0.10 compile le code M public des revenus 2025 avec Mlang sur ARM64**.
+  Sur les paires C0.9, le code M donne 16 671 € pour la cotisation à 84 578 € de revenu,
+  puis 0 € de décote à 17 401 €. Rejeu IRJ amont 2023 et deux exemples DINR 2025.
+  Trois certificats candidats locaux. Aucune écriture en base pour le passage.
+  Tolérance de 0,50 € sur le barème et le plafonnement face au code M, qui arrondit ces étapes
+  à l’euro. Un candidat exige désormais un écart sur une sortie finale. Les trois candidats portent
+  sur le placement des arrondis. Le plus grand : 61 € dus selon Catala, 0 € selon OpenFisca et le
+  code M, pour un célibataire avec un enfant à 23 393 € (décote 598,69 € contre 599 €).
+
+- 2026-12-04 — **C0.9 compare le noyau IR compilé à OpenFisca 177.1.4**. CGI 193, 194, 197 et
+  1657 au niveau N4, revenus 2025, six sorties sur 1 794 foyers. 133 écarts de périmètre,
+  508 écarts résiduels et 2 candidats regroupés, autour de la décote et de la cotisation
+  arrondie. Certificats locaux, écriture en base optionnelle.
+
+- 2026-12-04 — **Compteurs publics dès la détection.** Cette décision remplace le seuil de
+  publication fixé par la PR #142. Les deux catégories gardent chacune un total actif et un total
+  de retraits. Totaux et étapes ouvrent des listes paginées. Le cimetière affiche les motifs des
+  retraits automatiques et des constats écartés. Implémentation openai, gpt-6.2-sol.
+- 2026-12-04 — **Publication et mise en avant dès la reproduction indépendante.** Un compteur par
+  catégorie dans le registre, le flux Atom et les API. Le type `REF_MORTE` donne la catégorie des
+  renvois vers des textes abrogés. Les autres types forment les anomalies. Les candidats sont hors
+  compteurs. Les commandes `qualify` et `publish` sont facultatives. Le mainteneur peut écarter
+  un constat après mise en avant et documenter le motif au cimetière. Implémentation openai, gpt-6.2-sol.
+
+- 2026-12-03 — **Accueil.** Retrait de la carte sur le seuil de recouvrement de l’impôt sur le revenu
+  et des données chargées uniquement pour cet exemple. L’étude C0.6 reste accessible dans les expériences.
+- 2026-12-03 — **Déploiement après fusion dans `main`** (`openai/gpt-6.2-sol`). La minuterie de
+  production suit le dépôt GitHub public, active la révision fusionnée et promeut le corpus après
+  le contrôle de santé. Elle reprend un retour arrière interrompu avant de consulter GitHub et
+  conserve les réglages systemd locaux. [Note d’exploitation](notes/deploy-main.md).
 - 2026-12-03 — **Promotion du corpus après la correction LEGI du CGI 248 A (#116).** Depuis `main`
   (`2af193a`), `promote-corpus.ts` a rejoué 473 tests Catala et contrôlé 392 articles traduits.
   Après promotion : 387 N2, 1 N3 et 4 N4 (noyau IR) pour ces traductions, 5 analyses nouvellement
@@ -283,17 +315,19 @@
 
 ## Pièges connus
 
-- **Garde des PR** : un passage en attente peut être remplacé par GitHub. La garde examine donc
-  toutes les PR ouvertes à chaque passage. Si une page suivante reste à lire, elle publie les
-  statuts bloquants en commençant par les refus connus, puis retire les fusions du robot lorsque
-  les verdicts déjà lus l’exigent.
-
+- Constats : une détection ancienne peut exister dans `finding` sans événement individuel. Le flux
+  Atom utilise alors la date de la fiche pour la détection ou le retrait, tandis que le journal
+  conserve ses événements enregistrés.
 - Desk : les tâches antérieures au 27/11/2026 n'ont pas d'événements `desk.*` ; leur fiche reconstitue
   seulement le dernier bail conservé dans `desk_task`.
 - Desk : activer avec `DESK_ENABLED=1` après migration et ingestion LEGI. Les baux existants
   conservent leur historique. Une nouvelle réservation requiert des versions et empreintes courantes.
 - Desk : pseudo GitHub et famille déclaratifs. La limite de 30 requêtes par minute et par IP est
   locale au processus, avec une fenêtre fixe de 60 secondes et une remise à zéro au redémarrage.
+- **Garde des PR** : un passage en attente peut être remplacé par GitHub. Chaque passage parcourt
+  les PR ouvertes dans la limite de 30 pages. S’il reste une page à lire, la garde bloque les
+  commits examinés et traite en priorité ceux dont elle connaît déjà le refus. Pour chaque commit,
+  elle publie le statut bloquant et tente les retraits que les verdicts lus imposent.
   Le motif `submitted` clôt la tâche sur déclaration du détenteur du bail.
   Derrière le tunnel, `ADDRESS_HEADER=cf-connecting-ip` suppose une origine accessible seulement via
   un proxy de confiance. La base conserve l'empreinte du bail. Éviter de journaliser les URL du desk,
@@ -365,6 +399,6 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 3. ✔ Reproduction indépendante n° 2 depuis les **XML DILA bruts** (claude-opus-5-5) : **1 110 REF_MORTE
    confirmés → `reproduced`**, 2 indéterminés, 0 infirmé ; les 5 retraits retrouvés en contrôle négatif.
    Base : 1 119 `reproduced` (REF_MORTE 1 110, SYNTAXE 9), 2 `candidate`, 7 `withdrawn`.
-4. **Qualification humaine** (dossier prêt : 9 SYNTAXE reproduits, `qualifications/dossiers/2026-11-25-SYNTAXE.md`) d'un premier lot par le mainteneur ou un juriste → premiers findings publiés.
+4. **Registre des constats détectés.** Les dossiers C0.2 sont comptés et peuvent être mis en avant dès leur détection.
 5. J3 : desk, `/join.txt` et CI plateforme en branche. Restent la CLI `bdl`, le dépôt du corpus, le
    contrôle des contributions et l'ouverture à un premier agent externe.

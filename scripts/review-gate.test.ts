@@ -267,13 +267,22 @@ describe('fusion sans humain', () => {
     expect(await run([judged()])).toEqual(['publish success', 'arm PR_1'])
   })
 
-  test('publie les blocages avant les retraits justifiés et conserve les autres demandes', async () => {
+  test('traite les refus connus en premier et conserve les demandes par ailleurs admissibles', async () => {
     const armed = judged({ id: 'PR_2', autoMergeBy: 'github-actions' })
     const denied = { ...unreadable, id: 'PR_3', head: 'another' }
     expect(await run([judged(), armed, denied], [], true)).toEqual([
       'publish failure another',
-      'publish failure',
       'disarm PR_3',
+      'publish failure',
+    ])
+  })
+
+  test('tente le retrait d’un refus connu même si la publication du statut échoue', async () => {
+    const denied = { ...unreadable, id: 'PR_3', head: 'another' }
+    expect(await run([judged(), denied], ['publish failure another'], true)).toEqual([
+      'disarm PR_3',
+      'erreur',
+      'publish failure',
     ])
   })
 

@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { normalizeLegalText } from '../packages/core/src/legi.ts'
-import { and, eq, inArray } from '../packages/db/node_modules/drizzle-orm'
+import { and, eq, inArray, sql } from '../packages/db/node_modules/drizzle-orm'
 import {
   articleInForce,
   articleStatus,
@@ -173,29 +173,32 @@ try {
 
   const HIGHER_THAN_N2 = new Set(['N3', 'N4', 'REF'])
   const HIGHER_THAN_N3 = new Set(['N4', 'REF'])
-  const existingN2Rows = await db
-    .select({
-      articleId: articleStatus.articleId,
-      level: articleStatus.level,
-      evidence: articleStatus.evidence,
-    })
-    .from(articleStatus)
-    .where(
-      inArray(
-        articleStatus.articleId,
-        promoted.map((p) => p.id),
-      ),
-    )
-  const existingN2ById = new Map(existingN2Rows.map((r) => [r.articleId, r]))
   const eligibleN3ById = new Map(oracleRes.eligibleN3.map((e) => [e.legiarti, e]))
   const n4ById = new Map([...n4Res.eligibleN4, ...n4Res.pendingN4].map((e) => [e.legiarti, e]))
+  const promotedN2: typeof promoted = []
   const promotedN3: { id: string; code: string; num: string; cases: number; sources: string[] }[] = []
   const promotedN4: { id: string; code: string; num: string; mutationPct: number; diffCases: number }[] = []
 
   const now = new Date()
   await db.transaction(async (tx) => {
+    // Relire les niveaux après le verrou afin qu'un rejeu concurrent n'annonce pas les mêmes promotions.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('bugdeloi:promote-corpus'))`)
+    const existing = await tx
+      .select({
+        articleId: articleStatus.articleId,
+        level: articleStatus.level,
+        evidence: articleStatus.evidence,
+      })
+      .from(articleStatus)
+      .where(
+        inArray(
+          articleStatus.articleId,
+          promoted.map((art) => art.id),
+        ),
+      )
+    const existingById = new Map(existing.map((row) => [row.articleId, row]))
     for (const art of promoted) {
-      const current = existingN2ById.get(art.id)
+      const current = existingById.get(art.id)
       const prevEvidence =
         current?.evidence && typeof current.evidence === 'object'
           ? (current.evidence as Record<string, unknown>)
@@ -214,6 +217,7 @@ try {
             : current && HIGHER_THAN_N2.has(current.level)
               ? current.level
               : 'N2'
+      if (!current || current.level === 'N0' || current.level === 'N1') promotedN2.push(art)
 
       const evidence: Record<string, unknown> = {
         ...prevEvidence,
@@ -233,7 +237,7 @@ try {
           sources: n3Info.sources,
           verified_at: now.toISOString(),
         }
-        if (nextLevel === 'N3') {
+        if (nextLevel === 'N3' && current?.level !== nextLevel) {
           promotedN3.push({
             id: art.id,
             code: art.code,
@@ -254,7 +258,7 @@ try {
           eligible: n4Info.eligible,
           verified_at: now.toISOString(),
         }
-        if (nextLevel === 'N4') {
+        if (nextLevel === 'N4' && current?.level !== nextLevel) {
           promotedN4.push({
             id: art.id,
             code: art.code,
@@ -284,16 +288,18 @@ try {
         })
     }
 
-    await tx.insert(event).values({
-      type: 'article_promoted',
-      actor: 'system:corpus',
-      summary: `${promoted.length} articles promus au niveau N2 Compilé (${promoted.map((p) => `${p.code} ${p.num}`).join(', ')})`,
-      payload: {
-        level: 'N2',
-        count: promoted.length,
-        articles: promoted,
-      },
-    })
+    if (promotedN2.length > 0) {
+      await tx.insert(event).values({
+        type: 'article_promoted',
+        actor: 'system:corpus',
+        summary: `${promotedN2.length} articles promus au niveau N2 Compilé (${promotedN2.map((p) => `${p.code} ${p.num}`).join(', ')})`,
+        payload: {
+          level: 'N2',
+          count: promotedN2.length,
+          articles: promotedN2,
+        },
+      })
+    }
 
     if (promotedN3.length > 0) {
       await tx.insert(event).values({
@@ -335,23 +341,24 @@ try {
       .select({ id: legalArticle.id })
       .from(legalArticle)
       .where(and(inArray(legalArticle.id, analysisIds), articleInForce()))
-    const existingStatuses = await db
-      .select({
-        articleId: articleStatus.articleId,
-        level: articleStatus.level,
-        evidence: articleStatus.evidence,
-      })
-      .from(articleStatus)
-      .where(
-        inArray(
-          articleStatus.articleId,
-          inForceAnalyses.map((r) => r.id),
-        ),
-      )
-    const statusById = new Map(existingStatuses.map((s) => [s.articleId, s]))
-
     const nowN1 = new Date()
     await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('bugdeloi:promote-corpus'))`)
+      const existingStatuses = await tx
+        .select({
+          articleId: articleStatus.articleId,
+          level: articleStatus.level,
+          evidence: articleStatus.evidence,
+        })
+        .from(articleStatus)
+        .where(
+          inArray(
+            articleStatus.articleId,
+            inForceAnalyses.map((r) => r.id),
+          ),
+        )
+      const statusById = new Map(existingStatuses.map((s) => [s.articleId, s]))
+
       for (const row of inForceAnalyses) {
         const current = statusById.get(row.id)
         if (current && current.level !== 'N0') continue
@@ -366,7 +373,7 @@ try {
             verified_at: nowN1.toISOString(),
           },
         }
-        await tx
+        const updated = await tx
           .insert(articleStatus)
           .values({
             articleId: row.id,
@@ -376,19 +383,21 @@ try {
           })
           .onConflictDoUpdate({
             target: articleStatus.articleId,
+            setWhere: eq(articleStatus.level, 'N0'),
             set: {
               level: 'N1',
               evidence,
               updatedAt: nowN1,
             },
           })
-        promotedN1 += 1
+          .returning({ id: articleStatus.articleId })
+        promotedN1 += updated.length
       }
     })
   }
 
   console.log(
-    `\n[OK] ${promoted.length} articles vérifiés N2 Compilé, ${promotedN3.length} au niveau N3 Testé, ${promotedN1} promus au niveau N1 Analysé.`,
+    `\n[OK] ${promoted.length} articles contrôlés, ${promotedN2.length} passages au niveau N2 Compilé, ${promotedN3.length} au niveau N3 Testé, ${promotedN4.length} au niveau N4 Éprouvé et ${promotedN1} au niveau N1 Analysé.`,
   )
   for (const art of promoted) {
     const isN3 = eligibleN3ById.has(art.id)

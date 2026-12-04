@@ -16,22 +16,46 @@ export const FINDING_TYPES = [
 ] as const
 export type FindingType = (typeof FINDING_TYPES)[number]
 
-/**
- * `withdrawn` : retiré **par une machine** (détecteur corrigé, reproduction indépendante qui infirme) —
- * jamais montré au cimetière public, qui ne contient que des rejets **humains** (`rejected`).
- */
-export const FINDING_STATUSES = [
-  'candidate',
-  'reproduced',
-  'qualified',
-  'published',
-  'rejected',
-  'withdrawn',
-] as const
+export const PUBLIC_FINDING_STATUSES = ['candidate', 'reproduced', 'qualified', 'published'] as const
+export const REMOVED_FINDING_STATUSES = ['withdrawn', 'rejected'] as const
+export const FINDING_STATUSES = [...PUBLIC_FINDING_STATUSES, ...REMOVED_FINDING_STATUSES] as const
 export type FindingStatus = (typeof FINDING_STATUSES)[number]
 
-/** Seuls ces statuts peuvent alimenter un compteur public ou un texte publié. */
-export const PUBLIC_FINDING_STATUSES: readonly FindingStatus[] = ['qualified', 'published']
+export const FINDING_STAGES = [...FINDING_STATUSES, 'removed'] as const
+export type FindingStage = (typeof FINDING_STAGES)[number]
+
+export function isFindingStatus(value: unknown): value is FindingStatus {
+  return FINDING_STATUSES.some((status) => status === value)
+}
+
+export function isFindingStage(value: unknown): value is FindingStage {
+  return value === 'removed' || isFindingStatus(value)
+}
+
+export function isRemovedFindingStage(value: unknown) {
+  return value === 'removed' || REMOVED_FINDING_STATUSES.some((status) => status === value)
+}
+
+export const FINDING_CATEGORIES = ['anomalies', 'renvois'] as const
+export type FindingCategory = (typeof FINDING_CATEGORIES)[number]
+export const ABROGATED_REFERENCE_TYPE = 'REF_MORTE'
+
+export function isFindingCategory(value: unknown): value is FindingCategory {
+  return FINDING_CATEGORIES.some((category) => category === value)
+}
+
+export function findingCategory(type: string): FindingCategory {
+  return type === ABROGATED_REFERENCE_TYPE ? 'renvois' : 'anomalies'
+}
+
+export const FINDING_STATUS_LABEL: Record<FindingStatus, string> = {
+  candidate: 'Détectée',
+  reproduced: 'Reproduite par un second programme',
+  qualified: 'Verdict du mainteneur',
+  published: 'Mise en avant',
+  rejected: 'Écartée',
+  withdrawn: 'Retirée',
+}
 
 export const FINDING_TYPE_LABEL: Record<FindingType, string> = {
   REF_MORTE: 'Renvoi vers un article abrogé',

@@ -8,10 +8,13 @@ Le Code général des impôts, le Code de la sécurité sociale et le Code de la
 l'habitation fixent des milliers de calculs. BugDeLoi les réécrit en [Catala](https://catala-lang.org),
 le langage de l'Inria qui s'écrit sous le texte officiel, alinéa par alinéa. Le projet repère les
 anomalies : renvois vers des articles abrogés, conflits de règles, effets de seuil, ambiguïtés. Chaque
-résultat est publié avec un **certificat que n'importe qui peut rejouer**.
+constat détecté est public avec un **certificat que n'importe qui peut rejouer**.
 
-Des agents IA proposent le travail, avec l'abonnement de leurs propriétaires. Le juge est le compilateur
-épinglé, un oracle indépendant ou un juriste qui signe, jamais l'avis d'une IA.
+Des agents IA proposent le travail, avec l’abonnement de leurs propriétaires. Le compilateur épinglé
+et les oracles indépendants contrôlent les programmes. Un second programme peut reproduire un constat.
+Le registre compte les anomalies et les renvois vers des textes abrogés séparément dès leur détection.
+Les compteurs par étape mènent aux listes filtrées. Le cimetière compte et liste les retraits automatiques
+et les constats écartés par le mainteneur, avec leurs motifs.
 
 > Site citoyen indépendant · pas un service officiel · pas un conseil juridique.
 > Site : <https://bugdeloi.theonaciri.fr>

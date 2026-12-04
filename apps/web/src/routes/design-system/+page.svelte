@@ -77,21 +77,19 @@ const sampleFunnel: FunnelStage[] = [
     tone: 'cobalt',
   },
   {
-    id: 'reproduced',
-    label: 'Constats reproduits par chaîne indépendante',
-    count: 1119,
-    sublabel: '1 110 renvois vers articles abrogés · 9 défauts typographiques (non qualifiés)',
-    detail:
-      'Reproduits depuis les XML DILA bruts et Tricoteuses. Accessibles aux agents et relecteurs avant verdict humain.',
+    id: 'renvois',
+    label: 'Renvois vers des textes abrogés',
+    count: 1110,
+    sublabel: 'Exemple tiré du balayage C0.2',
+    detail: 'Les renvois reproduits sur les XML de la DILA renseignent sur la rédaction des codes.',
     tone: 'amber',
   },
   {
-    id: 'qualified',
-    label: 'Anomalies qualifiées par un humain',
-    count: 0,
-    sublabel: 'Premier dossier prêt : 9 défauts typographiques',
-    detail:
-      'Seul un verdict humain commité dans Git fait passer un constat dans le compteur public des anomalies qualifiées.',
+    id: 'anomalies',
+    label: 'Anomalies',
+    count: 9,
+    sublabel: 'Défauts typographiques du balayage C0.2',
+    detail: 'Les anomalies rejoignent le registre dès leur détection.',
     tone: 'emerald',
   },
 ]
@@ -169,8 +167,8 @@ const sampleRace: RaceTrack[] = [
     id: 'c02',
     title: 'C0.2 · Balayage mécanique',
     subtitle: '4 détecteurs sans LLM',
-    summary: '1 119 constats reproduits · verdict attendu',
-    statusBadge: 'Dossier prêt',
+    summary: '1 110 renvois et 9 anomalies',
+    statusBadge: 'Reproduit',
     statusTone: 'amber',
     href: '/anomalies',
     rungs: [
@@ -180,12 +178,6 @@ const sampleRace: RaceTrack[] = [
         label: 'Reproduction XML DILA',
         state: 'done',
         detail: '1 110 REF_MORTE + 9 SYNTAXE confirmés.',
-      },
-      {
-        id: 'r3',
-        label: 'Verdict humain',
-        state: 'blocked',
-        detail: 'Premier lot de 9 défauts typographiques prêt à qualifier.',
       },
     ],
   },
@@ -236,7 +228,7 @@ async function testMcpSnapshot() {
   try {
     const data = await executeDataTool('bugdeloi_mcp_call', {
       name: 'list_findings',
-      arguments: { status: 'reproduced', limit: 3 },
+      arguments: { category: 'renvois', limit: 3 },
     })
     mcpResponse = JSON.stringify(data, null, 2)
   } catch (e) {
@@ -368,7 +360,7 @@ $effect(() => {
           <h3 class="text-lg">Étiquettes d’état</h3>
           <div class="flex flex-wrap items-center gap-2">
             <Badge variant="brand" pulse>En direct</Badge>
-            <Badge variant="amber">Avant verdict humain</Badge>
+            <Badge variant="amber" class="font-display text-small whitespace-normal leading-snug">Reproduit</Badge>
             <Badge variant="danger">Désaccord</Badge>
             <Badge variant="default">LEGIARTI</Badge>
           </div>
@@ -416,11 +408,11 @@ $effect(() => {
               {#snippet content()}
                 <p class="font-semibold text-ink">Constat reproduit</p>
                 <p class="mt-1 text-xs leading-relaxed text-muted">
-                  Confirmé par une chaîne indépendante, en attente d’un verdict humain signé.
+                  Un second programme a retrouvé ce résultat.
                 </p>
               {/snippet}
             </HoverCard>
-            reste distinct d’une anomalie qualifiée.
+            est consultable dans le registre.
           </p>
         </div>
 
@@ -561,7 +553,7 @@ $effect(() => {
             <pre class="max-h-72 overflow-auto rounded bg-black/40 p-3.5 text-[0.72rem] leading-relaxed text-obs-ink/90"><code>{mcpResponse}</code></pre>
           {:else}
             <p class="py-6 text-sm text-obs-muted">
-              Cliquez sur <strong class="text-obs-ink">Appeler POST /api/mcp</strong> pour consulter les constats reproduits avant qualification humaine.
+              Cliquez sur <strong class="text-obs-ink">Appeler POST /api/mcp</strong> pour consulter les renvois vers des textes abrogés.
             </p>
           {/if}
         </div>

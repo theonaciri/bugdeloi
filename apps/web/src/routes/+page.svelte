@@ -23,6 +23,7 @@ import {
   LevelProgressBar,
   ShareButton,
 } from '#lib/components/editorial/index.ts'
+import FindingCounts from '#lib/components/FindingCounts.svelte'
 import { CopyButton } from '#lib/components/ui/index.ts'
 import AllowanceGap from '#lib/components/viz/AllowanceGap.svelte'
 import { formatInt } from '#lib/format.ts'
@@ -35,7 +36,6 @@ let { data }: PageProps = $props()
 
 const snap = $derived(data.snapshot)
 const sp = $derived(data.specimen)
-const c06 = $derived(data.c06)
 const c03 = $derived(data.c03)
 const levels = $derived.by(() => {
   const counts = emptyLevelCounts()
@@ -43,9 +43,6 @@ const levels = $derived.by(() => {
   return counts
 })
 const totalArticles = $derived((snap?.codes ?? []).reduce((sum, c) => sum + c.inForce, 0))
-
-const reproducedCount = $derived(snap?.pipeline.reproducedCount ?? 0)
-const qualifiedCount = $derived((snap?.pipeline.qualifiedCount ?? 0) + (snap?.pipeline.publishedCount ?? 0))
 
 const joinUrl = $derived(`${data.origin}/join.txt`)
 const mcpCommand = $derived(`claude mcp add --transport http bugdeloi ${data.origin}/api/mcp`)
@@ -189,93 +186,12 @@ const c03Deltas = $derived(
     </div>
 
     <div class="space-y-10">
-      {#if c06.cliff && (feedFilter === 'all' || feedFilter === 'impots')}
-        {@const cliff = c06.cliff}
-        {#snippet cliffSummary()}
-          <p>
-            Le barème d’impôt sur le revenu est continu, mais l’article 1657 1 bis du CGI prévoit un seuil de mise en
-            recouvrement : en dessous, l’impôt n’est pas recouvré ; au-delà, il est dû en totalité. Pour ce foyer, le
-            balayage mesure {formatInt(cliff.impotAvantEuros)} € d’impôt à {formatInt(cliff.revenuAvantEuros)} €
-            de revenu, puis {formatInt(cliff.impotApresEuros)} € à {formatInt(cliff.revenuApresEuros)} €.
-          </p>
-        {/snippet}
-
-        {#snippet cliffEvidence()}
-          <div class="space-y-4">
-            <svg viewBox="0 0 560 140" class="w-full rounded-[var(--radius)] border border-line bg-surface p-2" role="img" aria-label={`Courbe de l’impôt : 0 € à ${formatInt(cliff.revenuAvantEuros)} €, puis saut brutal à ${formatInt(cliff.impotApresEuros)} € dès ${formatInt(cliff.revenuApresEuros)} €`}>
-              <line x1="48" y1="112" x2="520" y2="112" stroke="var(--line-strong)" stroke-width="1.5" />
-              <line x1="48" y1="22" x2="48" y2="112" stroke="var(--line-strong)" stroke-width="1.5" />
-              <path d="M56 108 H274 V42 L512 24" fill="none" stroke="var(--amber-vivid)" stroke-width="3.5" stroke-linejoin="round" />
-              <circle cx="274" cy="108" r="5" fill="var(--brand)" />
-              <circle cx="274" cy="42" r="5.5" fill="var(--coral)" />
-              <text x="150" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="var(--brand-strong)">{formatInt(cliff.revenuAvantEuros)} € → {formatInt(cliff.impotAvantEuros)} €</text>
-              <text x="392" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="var(--coral)">{formatInt(cliff.revenuApresEuros)} € → +{formatInt(cliff.impotApresEuros)} € d’impôt</text>
-            </svg>
-            <dl class="grid gap-3 rounded-[var(--radius)] bg-surface p-4 text-small sm:grid-cols-3 border border-line">
-              <div>
-                <dt class="text-subtle">Avant (+0 €)</dt>
-                <dd class="mt-1 font-display text-title font-extrabold text-ink tabular">
-                  {formatInt(cliff.revenuAvantEuros)} € → {formatInt(cliff.impotAvantEuros)} €
-                </dd>
-              </div>
-              <div>
-                <dt class="text-subtle">Après (+1 €)</dt>
-                <dd class="mt-1 font-display text-title font-extrabold text-amber tabular">
-                  {formatInt(cliff.revenuApresEuros)} € → {formatInt(cliff.impotApresEuros)} €
-                </dd>
-              </div>
-              <div>
-                <dt class="text-subtle">Balayage C0.6</dt>
-                <dd class="mt-1 font-semibold text-ink tabular">
-                  {c06.householdCount} foyers · pas de {c06.stepEuros} € jusqu’à {formatInt(c06.sweepRangeEuros[1] ?? 200000)} €
-                </dd>
-              </div>
-            </dl>
-          </div>
-        {/snippet}
-
-        {#snippet cliffSim()}
-          <div class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius)] border border-line bg-surface p-4">
-            <p class="text-small text-muted">
-              Testez votre propre revenu imposable sur le barème {c06.millesime} avec le simulateur ouvert.
-            </p>
-            <a href="/experiences/ir" class="btn btn-primary text-small">
-              <span>Ouvrir le simulateur</span>
-              <ArrowRight class="size-4" aria-hidden="true" />
-            </a>
-          </div>
-        {/snippet}
-
-        <FactCard
-          id="fil-falaise"
-          railLabel={`C0.6 · ${c06.millesime}`}
-          claim={`+${c06.stepEuros} € de revenu, +${formatInt(cliff.impotApresEuros)} € d’impôt : pour un foyer ${c06.sampleHousehold.toLowerCase()}, passer de ${formatInt(cliff.revenuAvantEuros)} € à ${formatInt(cliff.revenuApresEuros)} € réduit le revenu disponible de ${formatInt(cliff.perteRevenuDisponibleEuros)} €.`}
-          code="CGI"
-          codeLabel="Impôt sur le revenu · CGI"
-          verdict="Effet de seuil · candidat"
-          verdictTone="watch"
-          authorInstitution="openfisca"
-          shareTitle={`BugDeLoi · +${c06.stepEuros} € de revenu, +${formatInt(cliff.impotApresEuros)} € d’impôt (candidat C0.6)`}
-          shareText={`Sur le barème ${c06.millesime} (CGI art. 1657 1 bis), +1 € de revenu imposable déclenche +${cliff.impotApresEuros} € d’impôt d’un coup. Effet de seuil candidat reproduit sur BugDeLoi.`}
-          sharePath="/experiences/ir"
-          contextLinks={[
-            { label: 'Simulateur impôt sur le revenu 2026', href: '/experiences/ir', meta: `${c06.totalCliffs1657} effets de seuil` },
-            { label: 'Méthode du balayage C0.6', href: '/methode', meta: 'un compte, pas une probabilité' },
-          ]}
-          summary={cliffSummary}
-          tabs={[
-            { id: 'preuves', label: 'Preuves', content: cliffEvidence },
-            { id: 'sim', label: 'Simulateur', content: cliffSim },
-          ]}
-        />
-      {/if}
-
       {#if feedFilter === 'all' || feedFilter === 'social'}
         {#snippet allocSummary()}
           <p>
             Réplication aveugle des allocations familiales : {c03.scores.completed.passed} cas officiels Inria sur
             {c03.scores.completed.total} concordent à l’euro près, et {c03Deltas.length} divergences de lecture restent
-            en attente d’arbitrage par un juriste.
+            non tranchées.
           </p>
         {/snippet}
 
@@ -320,11 +236,11 @@ const c03Deltas = $derived(
           claim={`Allocations familiales outre-mer : ${c03.scores.completed.passed} cas sur ${c03.scores.completed.total} concordent avec le programme de référence Inria, et ${c03Deltas.length} lectures opposées apparaissent en Guyane (${c03Deltas[0]?.deltaLabel ?? ''}) et à Mayotte (${c03Deltas[1]?.deltaLabel ?? ''}).`}
           code="CSS"
           codeLabel="Allocations familiales · CSS"
-          verdict={`${c03Deltas.length} écarts · à qualifier`}
+          verdict={`${c03Deltas.length} écarts non tranchés`}
           verdictTone="watch"
           authorInstitution="inria"
-          shareTitle={`BugDeLoi · ${c03Deltas.length} écarts à qualifier sur les allocations familiales outre-mer`}
-          shareText={`Réplication aveugle C0.3 : ${c03.scores.completed.passed}/${c03.scores.completed.total} cas Inria alignés et ${c03Deltas.length} lectures opposées en Guyane et à Mayotte, en attente de juriste.`}
+          shareTitle={`BugDeLoi · ${c03Deltas.length} écarts non tranchés sur les allocations familiales outre-mer`}
+          shareText={`Réplication aveugle C0.3 : ${c03.scores.completed.passed}/${c03.scores.completed.total} cas Inria alignés et ${c03Deltas.length} lectures opposées en Guyane et à Mayotte, encore non tranchées.`}
           sharePath="/experiences/allocations"
           contextLinks={[
             { label: 'Étude C0.3 · Guyane et Mayotte', href: '/experiences/allocations', meta: `${c03.scores.completed.passed}/${c03.scores.completed.total}` },
@@ -395,43 +311,25 @@ const c03Deltas = $derived(
 
       {#if snap && feedFilter === 'all'}
         {#snippet sweepSummary()}
-          <p>
-            Deux détecteurs indépendants ont balayé les trois grands codes pour repérer les renvois vers des articles
-            abrogés. Aucun constat n’est compté comme anomalie publique avant qualification signée par un humain.
-          </p>
-        {/snippet}
-
-        {#snippet sweepAction()}
-          <div class="flex flex-wrap items-center gap-3">
-            <a href="/anomalies" class="btn btn-primary text-small">
-              <span>Parcourir les constats reproduits</span>
-              <ArrowRight class="size-4" aria-hidden="true" />
-            </a>
-            <a href="/anomalies/cimetiere" class="btn btn-secondary text-small">
-              <span>Voir le cimetière</span>
-            </a>
-          </div>
+          <p>Les programmes examinent les textes et leurs renvois. Les constats figurent au registre dès leur détection.</p>
         {/snippet}
 
         <FactCard
           id="fil-balayage"
           railLabel="C0.2"
-          claim={`${formatInt(reproducedCount)} renvois vers des textes abrogés, reproduits par deux chaînes indépendantes, attendent une qualification humaine ; ${formatInt(qualifiedCount)} ont déjà été qualifiés.`}
+          claim="Les résultats des contrôles automatiques"
           code="CORPUS"
           codeLabel="Trois grands codes"
-          verdict={`${formatInt(reproducedCount)} en attente · ${formatInt(qualifiedCount)} qualifiés`}
+          verdict="Détection automatique"
           verdictTone="live"
           authorInstitution="sweep"
           shareTitle="BugDeLoi · Balayage des renvois entre articles de loi"
-          shareText={`${formatInt(reproducedCount)} renvois reproduits par deux chaînes indépendantes sur BugDeLoi, en attente de qualification humaine.`}
+          shareText="Les anomalies et les renvois vers des textes abrogés détectés par BugDeLoi."
           sharePath="/anomalies"
-          contextLinks={[
-            { label: 'Liste des constats reproduits', href: '/anomalies', meta: `${formatInt(reproducedCount)} en attente` },
-            { label: 'Cimetière des constats écartés', href: '/anomalies/cimetiere' },
-          ]}
           summary={sweepSummary}
-          tabs={[{ id: 'explorer', label: 'Explorer', content: sweepAction }]}
         />
+        <FindingCounts counts={snap.findings} />
+        <p class="text-small"><a href="/methode#compteur-anomalies">Consulter la méthode de comptage</a></p>
       {/if}
     </div>
   </div>
@@ -463,7 +361,7 @@ const c03Deltas = $derived(
           OpenFisca ou dérivation écrite).
         </p>
         <p>
-          La qualification d’une anomalie exige un commit humain signé. Consultez
+          Un constat peut être mis en avant dès sa détection. Consultez
           <a href="/methode">la méthode complète</a> et le <a href="/registre">registre public des comptes</a>.
         </p>
       </div>

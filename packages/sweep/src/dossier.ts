@@ -98,7 +98,7 @@ export async function writeDossier(db: Db, options: DossierOptions) {
   const content = [
     `# Dossier de qualification · ${date} · ${type ? FINDING_TYPE_LABEL[type] : 'Tous types'}`,
     '',
-    'Dossier de travail pour la revue humaine. Les passages sont tirés des certificats du balayage.',
+    'Dossier pour documenter un verdict ou une correction. Les passages proviennent des certificats du balayage.',
     '',
     ...(selected.length
       ? selected.map(({ row }) => dossierEntry(row))

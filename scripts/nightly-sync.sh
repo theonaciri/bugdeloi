@@ -30,7 +30,7 @@ if [[ "$DRY_RUN" == 1 ]]; then
   log "DRY-RUN : aucune commande exécutée, base intacte"
   log "racine    : $ROOT"
   log "base      : $(safe_url)"
-  log "verrou    : flock -n $LOCK"
+  log "verrou    : flock -n $LOCK, puis verrou de déploiement $(dirname "$ROOT")/deploy.lock"
   log "étape 1/2 : cd $ROOT && ${INGEST[*]}"
   log "étape 2/2 : cd $ROOT && ${SWEEP[*]}"
   exit 0
@@ -42,11 +42,40 @@ if ! flock -n 9; then
   exit 0
 fi
 
+# Attendre la fin d'un déploiement en cours (bascule de `current`, promotion du corpus) : le
+# déploiement prend ce verrou pour toute sa durée. Le lien `current` est résolu après l'attente.
+DEPLOY_LOCK="${BUGDELOI_DEPLOY_LOCK:-$(dirname "$ROOT")/deploy.lock}"
+if [[ -e "$DEPLOY_LOCK" ]]; then
+  exec 8<"$DEPLOY_LOCK"
+  log "attente d'un éventuel déploiement ($DEPLOY_LOCK)"
+  flock 8
+  # Un retour arrière automatique inachevé est prioritaire : ne pas ingérer sur une révision
+  # rejetée. Le prochain passage du déploiement le termine ; la synchronisation reprend la nuit suivante.
+  STATE="$(dirname "$DEPLOY_LOCK")"
+  if [[ -e "$STATE/rollback-pending" ]]; then
+    log "retour arrière en attente, synchronisation reportée"
+    exit 0
+  fi
+  # Un déploiement interrompu entre la bascule et le contrôle de santé laisse `current` sur une
+  # révision non validée, sans marqueur : n'ingérer qu'avec la révision enregistrée comme saine.
+  if [[ ! -f "$STATE/healthy-release" ]]; then
+    log "aucune révision enregistrée comme saine, synchronisation reportée"
+    exit 0
+  fi
+  if [[ "$(basename "$(readlink -f "$ROOT")")" != "$(<"$STATE/healthy-release")" ]]; then
+    log "current ne désigne pas la révision saine ($(<"$STATE/healthy-release")), synchronisation reportée"
+    exit 0
+  fi
+fi
+
 cd "$ROOT"
 log "début (révision $(cat REVISION 2>/dev/null || echo inconnue), base $(safe_url))"
 
 log "étape 1/2 : ingestion LEGI incrémentale + reprojection"
 "${INGEST[@]}"
+# Seule l'ingestion doit exclure une promotion du corpus : libérer le verrou de déploiement
+# avant le balayage pour qu'une reprise manuelle n'attende pas sa fin.
+exec 8<&-
 
 log "étape 2/2 : balayage C0.2"
 "${SWEEP[@]}"

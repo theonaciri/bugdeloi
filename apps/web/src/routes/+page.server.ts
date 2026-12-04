@@ -19,7 +19,6 @@ import {
   primaryTranslator,
 } from '#lib/server/queries.ts'
 import summary from '../../../../replications/c0.3/summary.json'
-import c06Summary from '../../../../replications/c0.6/summary.json'
 import type { PageServerLoad } from './$types'
 
 const reports = import.meta.glob<string>('../../../../docs/audits/verifications/2026-11-25-c0.3-*.md', {
@@ -56,7 +55,7 @@ const c03Spotlights = [
     inriaWhy: 'Applique le filtre de métropole qui exclut l’enfant unique de la majoration d’âge.',
     lawWhy: 'L’article D755-5 en vigueur prévoit une majoration de 3,69 % dès 11 ans en Guyane.',
     summary:
-      'Deux lectures du texte s’opposent : le renvoi général excluant l’aîné (24,37 €) face à la règle spéciale Guyane pour enfant unique dès 11 ans (39,66 €). Un juriste doit trancher.',
+      'Deux lectures du texte s’opposent : le renvoi général excluant l’aîné (24,37 €) face à la règle spéciale Guyane pour enfant unique dès 11 ans (39,66 €). L’écart reste non tranché.',
     verifications: readVerifications('Test3', reports, reportsUrl),
   },
   {
@@ -71,24 +70,10 @@ const c03Spotlights = [
       'Cumule un ancien montant maintenu (57,28 €) et une majoration d’âge métropolitaine avec le barème 4 enfants.',
     lawWhy: 'L’ordonnance en vigueur réserve ce maintien au cas d’un enfant resté seul à charge.',
     summary:
-      'Les deux relectures indépendantes confirment que la loi en vigueur ne prévoit pas ce cumul pour 4 enfants. En attente d’arbitrage par un juriste.',
+      'Les deux relectures indépendantes confirment que la loi en vigueur ne prévoit pas ce cumul pour 4 enfants. L’écart reste non tranché.',
     verifications: readVerifications('Test12', reports, reportsUrl),
   },
 ]
-
-const c06Highlight = {
-  millesime: c06Summary.millesime,
-  sweepRangeEuros: c06Summary.sweepRangeEuros,
-  stepEuros: c06Summary.stepEuros,
-  householdCount: c06Summary.households.length,
-  totalCliffs: c06Summary.totalCliffs,
-  totalCliffs1657: c06Summary.totalCliffs1657,
-  totalKinks: c06Summary.totalKinks,
-  note: c06Summary.note,
-  sampleHousehold: c06Summary.households[0]?.label ?? 'Célibataire sans enfant (1 part)',
-  // Mesure du balayage C0.6 ou rien : aucune valeur de secours n'est publiée comme mesure.
-  cliff: c06Summary.households[0]?.cliff1657 ?? null,
-}
 
 /**
  * Exemple réel pour l'accueil : un article traduit du corpus, lu tel quel dans son fichier.
@@ -183,7 +168,6 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
     return {
       snapshot: snap,
       c03,
-      c06: c06Highlight,
       contributors: contributors ?? [],
       contributorsAvailable: contributors !== null,
       contributorTotal: totals?.contributors ?? null,
@@ -204,7 +188,6 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
     return {
       snapshot: null,
       c03,
-      c06: c06Highlight,
       contributors: [],
       contributorsAvailable: false,
       contributorTotal: null,

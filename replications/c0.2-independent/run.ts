@@ -145,6 +145,9 @@ async function run(args: string[]) {
             ...(result.verdict === 'confirmé' ? { status: 'reproduced' } : {}),
           })
           .where(eq(finding.id, item.id))
+        if (result.verdict === 'confirmé') {
+          await tx.insert(event).values({ type: 'finding.reproduced', subject: item.id, actor: agent })
+        }
         updated++
       }
       const [recorded] = await tx

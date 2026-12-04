@@ -1,4 +1,13 @@
-import { FINDING_ID_RE, FINDING_STATUSES, FINDING_TYPES } from '@bugdeloi/core/findings'
+import {
+  FINDING_CATEGORIES,
+  FINDING_ID_RE,
+  FINDING_STAGES,
+  FINDING_STATUSES,
+  FINDING_TYPES,
+  isFindingCategory,
+  isFindingStage,
+  isFindingStatus,
+} from '@bugdeloi/core/findings'
 import { LEGIARTI_RE, legifranceArticleUrl } from '@bugdeloi/core/legi'
 import summary from '../../../../../replications/c0.3/summary.json'
 import { joinText } from '../join-text.ts'
@@ -14,7 +23,6 @@ import {
   FINDINGS_OFFSET_MAX,
   findingDetail,
   isCodeKey,
-  isFindingStatus,
   isFindingType,
   isSearchQuery,
   SEARCH_LIMIT_MAX,
@@ -56,7 +64,7 @@ const tools = [
   ),
   tool(
     'search_articles',
-    'Rechercher des articles en vigueur et des constats reproduits ou qualifiés.',
+    'Rechercher des articles en vigueur et des constats actifs.',
     {
       query: { type: 'string', minLength: 1, maxLength: SEARCH_QUERY_MAX },
       code: codeProperty,
@@ -72,8 +80,10 @@ const tools = [
     },
     ['legiarti'],
   ),
-  tool('list_findings', 'Parcourir les constats par statut. Par défaut, affiche les constats reproduits.', {
-    status: { type: 'string', enum: FINDING_STATUSES },
+  tool('list_findings', 'Parcourir les constats publics par catégorie, type ou étape.', {
+    category: { type: 'string', enum: FINDING_CATEGORIES },
+    stage: { type: 'string', enum: FINDING_STAGES },
+    status: { type: 'string', enum: FINDING_STATUSES, description: 'Alias historique de stage.' },
     type: { type: 'string', enum: FINDING_TYPES },
     code: codeProperty,
     limit: { type: 'integer', minimum: 1, maximum: FINDINGS_LIMIT_MAX },
@@ -155,7 +165,9 @@ function dataSources(origin: string, reports: Record<string, string>): McpSource
     async findings(options) {
       return {
         ...(await workingFindings(options)),
-        status: options.status ?? 'reproduced',
+        category: options.category ?? null,
+        stage: options.stage ?? null,
+        status: options.stage === 'removed' ? null : (options.stage ?? null),
         note: FINDINGS_NOTE,
       }
     },
@@ -235,15 +247,17 @@ async function callTool(params: Record<string, unknown>, sources: McpSources) {
         ? ((await sources.article(args.legiarti)) ?? { article: null })
         : null
     case 'list_findings': {
-      const { status, type, code, limit, offset } = args
+      const { category, stage, status, type, code, limit, offset } = args
       if (
-        (status === undefined || (typeof status === 'string' && isFindingStatus(status))) &&
+        (category === undefined || isFindingCategory(category)) &&
+        (stage === undefined || (isFindingStage(stage) && status === undefined)) &&
+        (status === undefined || isFindingStatus(status)) &&
         (type === undefined || (typeof type === 'string' && isFindingType(type))) &&
         validCode(code) &&
         validInteger(limit, 1, FINDINGS_LIMIT_MAX) &&
         validInteger(offset, 0, FINDINGS_OFFSET_MAX)
       ) {
-        return sources.findings({ status, type, code, limit, offset })
+        return sources.findings({ category, stage: stage ?? status, type, code, limit, offset })
       }
       return null
     }

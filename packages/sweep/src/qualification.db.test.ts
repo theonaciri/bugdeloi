@@ -107,6 +107,36 @@ test.skipIf(!reachable)('qualification et publication atomiques sur bugdeloi_tes
           { type: 'finding.qualified', payload: { id: a, type: 'SYNTAXE', verdict: 'lacune' } },
           { type: 'finding.rejected', payload: { id: b, type: 'SYNTAXE', verdict: 'erreur_nôtre' } },
         ])
+        const directlyPublished = 'F-2099-7014'
+        await tx.insert(finding).values({
+          id: directlyPublished,
+          status: 'candidate',
+          claim: 'Donnée fictive',
+          detector: 'test',
+          type: 'SYNTAXE',
+          certificate: {},
+        })
+        expect(await publishFindings(db, [directlyPublished])).toEqual([
+          { id: directlyPublished, status: 'published', changed: true },
+        ])
+        const retract = {
+          ...verdicts(b),
+          entries: [
+            {
+              id: directlyPublished,
+              verdict: 'erreur_nôtre' as const,
+              reviewer: 'exemple',
+              note: 'Motif de correction',
+            },
+          ],
+        }
+        expect(await qualifyFindings(db, retract)).toEqual([
+          { id: directlyPublished, status: 'rejected', changed: true },
+        ])
+        expect(await qualifyFindings(db, retract)).toEqual([
+          { id: directlyPublished, status: 'rejected', changed: false },
+        ])
+        await expect(publishFindings(db, [directlyPublished])).rejects.toThrow('rejected')
         throw rollback
       }),
     ).rejects.toBe(rollback)

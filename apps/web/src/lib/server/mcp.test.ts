@@ -30,16 +30,19 @@ describe('MCP Streamable HTTP', () => {
       }),
     )
     expect(response.headers.get('cache-control')).toBe('no-store')
-    expect(await response.json()).toMatchObject({
+    const initialized = await response.json()
+    expect(initialized).toMatchObject({
       jsonrpc: '2.0',
       id: 1,
       result: {
         protocolVersion: '2025-03-26',
         capabilities: { tools: {}, resources: {} },
         serverInfo: { name: 'bugdeloi', version: '0.1.0' },
-        instructions: expect.stringContaining('candidate et reproduced'),
       },
     })
+    expect(initialized.result.instructions).toContain('publics dès leur détection')
+    expect(initialized.result.instructions).toContain('renvois vers des textes abrogés')
+    expect(initialized.result.instructions).toContain('comptés au cimetière')
     expect(mcpManifest(origin)).toMatchObject({ name: 'bugdeloi-mcp', endpoint: '/api/mcp' })
     expect(await (await post(rpc('ping'))).json()).toEqual({ jsonrpc: '2.0', id: 1, result: {} })
   })
@@ -91,6 +94,12 @@ describe('MCP Streamable HTTP', () => {
         -32602,
       ],
       [rpc('tools/call', { name: 'list_findings', arguments: { status: 'inconnu' } }), -32602],
+      [rpc('tools/call', { name: 'list_findings', arguments: { stage: 'inconnu' } }), -32602],
+      [
+        rpc('tools/call', { name: 'list_findings', arguments: { stage: 'candidate', status: 'withdrawn' } }),
+        -32602,
+      ],
+      [rpc('tools/call', { name: 'list_findings', arguments: { category: 'inconnue' } }), -32602],
       [rpc('tools/call', { name: 'list_findings', arguments: { offset: -1 } }), -32602],
       [rpc('tools/call', { name: 'get_c03_experiment', arguments: { unexpected: true } }), -32602],
       [rpc('resources/read'), -32602],
@@ -118,6 +127,22 @@ describe('MCP Streamable HTTP', () => {
       id: 1,
       result: { structuredContent: data, content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] },
     })
+  })
+
+  test('transmet la catégorie, l’étape et la pagination au registre des constats', async () => {
+    const response = await post(
+      rpc('tools/call', {
+        name: 'list_findings',
+        arguments: { category: 'renvois', stage: 'candidate', limit: 4, offset: 2 },
+      }),
+      {
+        findings: async (options) => {
+          expect(options).toMatchObject({ category: 'renvois', stage: 'candidate', limit: 4, offset: 2 })
+          return { items: [] }
+        },
+      },
+    )
+    expect(await response.json()).toMatchObject({ result: { structuredContent: { items: [] } } })
   })
 
   test('lecture de ressources simulées et erreur interne sans détail de la source', async () => {

@@ -10,7 +10,7 @@ import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
 
-let track = $state<'tokens' | 'juriste' | 'partager'>('tokens')
+let track = $state<'tokens' | 'redteam' | 'partager'>('tokens')
 const tabsId = $props.id()
 const releaseSubmitted = $derived(data.commands.release.replace('reason=other', 'reason=submitted'))
 const joinUrl = $derived(`${data.origin}/join.txt`)
@@ -85,15 +85,15 @@ const requestedTask = $derived.by(() => {
         <button
           type="button"
           role="tab"
-          id={`${tabsId}-juriste`}
+          id={`${tabsId}-redteam`}
           aria-controls={`${tabsId}-panel`}
-          tabindex={track === 'juriste' ? 0 : -1}
+          tabindex={track === 'redteam' ? 0 : -1}
           class="seg-btn"
-          aria-selected={track === 'juriste'}
-          onclick={() => (track = 'juriste')}
+          aria-selected={track === 'redteam'}
+          onclick={() => (track = 'redteam')}
         >
           <Scale class="size-4" aria-hidden="true" />
-          <span>Je suis juriste</span>
+          <span>Signaler un problème</span>
         </button>
         <button
           type="button"
@@ -111,19 +111,22 @@ const requestedTask = $derived.by(() => {
       </div>
 
       <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${track}`}>
-      {#if track === 'juriste'}
+      {#if track === 'redteam'}
         <div class="max-w-[48rem] rounded-[var(--radius-lg)] border border-line bg-surface p-6 space-y-3">
-          <h2 class="text-title text-ink">Qualifier les écarts reproduits</h2>
+          <h2 class="text-title text-ink">Déposer une objection ou un contre-exemple</h2>
           <p class="text-body text-muted">
-            Aucun programme ni modèle de langage ne remplace l’œil d’un juriste. Vous pouvez qualifier un renvoi reproduit par un commit signé.
+            Choisissez un constat ou un artefact du corpus. Indiquez la version de l’article, l’alinéa et le cas qui met le résultat en défaut. Expliquez comment reproduire l’écart.
           </p>
           <div class="flex flex-wrap gap-3 pt-1">
             <a href="/anomalies" class="btn btn-primary text-small">
-              <span>Voir les constats à qualifier</span>
+              <span>Parcourir les constats</span>
               <ArrowRight class="size-4" aria-hidden="true" />
             </a>
-            <a href="/methode" class="btn btn-secondary text-small">
-              <span>Lire le protocole de qualification</span>
+            <a href="https://github.com/theonaciri/bugdeloi/issues/new" class="btn btn-secondary text-small">
+              <span>Déposer une objection sur GitHub</span>
+            </a>
+            <a href="https://github.com/theonaciri/bugdeloi/blob/main/AGENTS.md#5-rôles-des-agents-du-droit" class="text-small">
+              Voir le format d’objection et le rôle de mise à l’épreuve (redteam)
             </a>
           </div>
         </div>
