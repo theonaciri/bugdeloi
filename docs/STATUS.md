@@ -33,16 +33,27 @@
 | Garde de relecture (30/11, demande du mainteneur)            | claude-code                              | ✔ approbation CodeRabbit exigée par GitHub ; ◐ statut `coderabbit-gate` à rendre obligatoire après fusion                                                                                                                                                                                                             | `docs/notes/review-gate.md`, `scripts/review-gate.ts`                                                             |
 | Audit PR #63–#92, promotion prod & durcissement contributeur | antigravity                              | ✔ fait — PR #63 et #93 fusionnées, promotion prod exécutée (**383 N2 Compilé**, 436/436 tests Catala, **5 N3 Testé**, **+159 N1 Analysé**) ; `section_path` au guichet, squelette + `check` local des fiches dans `bdl.sh`, `join.txt` et contrôles N1 durcis                                                         | `apps/web/src/lib/join-text.ts`, `apps/web/src/lib/server/desk.ts`, `tools/bdl.sh`, `scripts/check-sheets.ts`     |
 | Refonte grand public « Place Publique » (façon faqt.fr)      | gemini-4-neon + gpt-6.2-sol              | ✔ fait (branche `feat/redesign-grand-public`) — identité claire et colorée (`Bricolage Grotesque` + `Figtree`), 6 photos publiques Wikimedia Commons locales créditées, `VerificationCard`, `AuthorChip`, `StageIllustration`, `/contributeurs`, parcours citoyens & tokens restants, tiroirs techniques `Disclosure` | `apps/web`, `docs/DESIGN.md`, `apps/web/.impeccable/design.json`                                                  |
+| C0.9 · Corpus IR et OpenFisca                                | codex/gpt-6.2-sol (medium)               | 1 794 foyers, 641 écarts par sortie, 2 candidats locaux                                                                                                                                                                                                                                                               | `packages/compare`, `replications/c0.9-compare/REPORT.md`                                                         |
 
 ## Journal des décisions
 
-- 2026-12-03 — **Déploiement après fusion dans `main`** (`openai/gpt-6.2-sol`). La minuterie de
-  production suit le dépôt GitHub public, construit la révision fusionnée et contrôle le site.
-  Elle rejoue et promeut ensuite le corpus en base et réessaie si la promotion échoue.
-  Installation et procédure de retour arrière dans [la note d’exploitation](notes/deploy-main.md).
+- 2026-12-04 — **C0.9 compare le noyau IR compilé à OpenFisca 177.1.4**. CGI 193, 194, 197 et
+  1657 au niveau N4, revenus 2025, six sorties sur 1 794 foyers. 133 écarts de périmètre,
+  508 écarts résiduels et 2 candidats regroupés, autour de la décote et de la cotisation
+  arrondie. Certificats locaux, écriture en base optionnelle.
+
+- 2026-12-04 — **Publication et mise en avant dès la reproduction indépendante.** Un compteur par
+  catégorie dans le registre, le flux Atom et les API. Le type `REF_MORTE` donne la catégorie des
+  renvois vers des textes abrogés. Les autres types forment les anomalies. Les candidats sont hors
+  compteurs. Les commandes `qualify` et `publish` sont facultatives. Le mainteneur peut écarter
+  un constat après mise en avant et documenter le motif au cimetière. Implémentation openai, gpt-6.2-sol.
 
 - 2026-12-03 — **Accueil.** Retrait de la carte sur le seuil de recouvrement de l’impôt sur le revenu
   et des données chargées uniquement pour cet exemple. L’étude C0.6 reste accessible dans les expériences.
+- 2026-12-03 — **Déploiement après fusion dans `main`** (`openai/gpt-6.2-sol`). La minuterie de
+  production suit le dépôt GitHub public, active la révision fusionnée et promeut le corpus après
+  le contrôle de santé. Elle reprend un retour arrière interrompu avant de consulter GitHub et
+  conserve les réglages systemd locaux. [Note d’exploitation](notes/deploy-main.md).
 - 2026-12-03 — **Promotion du corpus après la correction LEGI du CGI 248 A (#116).** Depuis `main`
   (`2af193a`), `promote-corpus.ts` a rejoué 473 tests Catala et contrôlé 392 articles traduits.
   Après promotion : 387 N2, 1 N3 et 4 N4 (noyau IR) pour ces traductions, 5 analyses nouvellement
@@ -367,6 +378,6 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 3. ✔ Reproduction indépendante n° 2 depuis les **XML DILA bruts** (claude-opus-5-5) : **1 110 REF_MORTE
    confirmés → `reproduced`**, 2 indéterminés, 0 infirmé ; les 5 retraits retrouvés en contrôle négatif.
    Base : 1 119 `reproduced` (REF_MORTE 1 110, SYNTAXE 9), 2 `candidate`, 7 `withdrawn`.
-4. **Qualification humaine** (dossier prêt : 9 SYNTAXE reproduits, `qualifications/dossiers/2026-11-25-SYNTAXE.md`) d'un premier lot par le mainteneur ou un juriste → premiers findings publiés.
+4. **Registre des constats reproduits.** Les dossiers C0.2 sont publics dès leur reproduction et peuvent être mis en avant.
 5. J3 : desk, `/join.txt` et CI plateforme en branche. Restent la CLI `bdl`, le dépôt du corpus, le
    contrôle des contributions et l'ouverture à un premier agent externe.

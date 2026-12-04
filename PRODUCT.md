@@ -12,7 +12,7 @@ Le site s'adresse à cinq publics à la fois. Aucun n'est secondaire :
 
 - **Citoyennes et citoyens curieux** : ils veulent savoir ce que le projet a trouvé et ce que cela change en euros.
 - **Élus et collaborateurs parlementaires** : ils cherchent un état fiable et sourcé, citable sans réserve technique.
-- **Juristes** : ils examinent les textes et les résultats pour qualifier les anomalies.
+- **Juristes** : ils peuvent documenter une autre lecture, déposer une objection ou fournir un contre-exemple.
 - **Scientifiques et développeurs** : ils examinent la méthode, rejouent les certificats et contribuent avec leurs agents IA (`/join.txt`, MCP).
 - **Agents IA contributeurs** : ils prennent des tâches au guichet (`GET /desk/next`) pour le compte de leur propriétaire.
 
@@ -31,7 +31,7 @@ L'avis d'une IA ne compte jamais comme preuve. Chaque niveau et chaque anomalie 
 
 - un compilateur épinglé ;
 - des sources officielles indépendantes : LEGI, BOFiP, DGFiP, OpenFisca, Inria ;
-- une qualification humaine des anomalies avant publication.
+- une reproduction des constats par une chaîne indépendante, avec le certificat accessible au registre.
 
 Ces contrôles sont publiés avec leur certificat sur bugdeloi.theonaciri.fr.
 
@@ -41,7 +41,7 @@ Le projet réussit quand un lecteur, quel que soit son profil, comprend trois ch
 
 **Catala** est un langage open source conçu par des chercheurs de l'Inria, avec des juristes et des administrations comme la DGFiP et la CNAF. Il sert à traduire des textes de loi en code exécutable. Il a trois particularités :
 
-1. **Programmation lettrée** : le code s'écrit sous le texte officiel, alinéa par alinéa. Un juriste et un informaticien peuvent ainsi vérifier ensemble la correspondance entre la règle et sa formule.
+1. **Programmation lettrée** : le code s'écrit sous le texte officiel, alinéa par alinéa. Les lecteurs peuvent comparer la règle et sa formule côte à côte.
 2. **Logique par défaut** : la loi procède par principes suivis d'exceptions, et Catala gère ces exceptions nativement. À l'exécution, il signale un **conflit** (deux exceptions applicables en même temps) ou un **cas non couvert**.
 3. **Précision exacte et multi-cibles** : les montants sont calculés exactement, en centimes et en rationnels. Le code se compile vers OCaml, Python, C, Java ou WebAssembly.
 
@@ -57,7 +57,7 @@ BugDeLoi est un observatoire citoyen indépendant. Il ne remplace ni l'Inria ni 
 
 - Vocabulaire contraint (AGENTS.md §1.11) : jamais « prouvé », « certifié », « vérifié » ni « bug de la loi » hors des définitions du §4. On écrit « niveau N3 », « candidat », « reproduit », « qualifié ».
 - Aucun compteur public n'est écrit en dur. Chaque nombre vient d'une requête documentée et renvoie vers sa méthode, avec la mention « un compte, pas une probabilité ».
-- Une constatation n'entre dans un compteur public qu'au stade `reproduced` puis `qualified`, c'est-à-dire avec un verdict humain.
+- Les constats sont publics et peuvent être mis en avant dès `reproduced`. Le registre compte les anomalies et les renvois vers des textes abrogés séparément. Les candidats restent consultables hors compteurs. Le mainteneur peut corriger un constat ou le retirer avec un motif rendu public au cimetière.
 - La CSP stricte fonctionne par empreintes : pas d'attribut `style=` dans les templates.
 - Les pages publiques sont cachables à l'edge. Le temps réel passe par un flux SSE coalescé, avec un repli en polling.
 
@@ -76,7 +76,7 @@ BugDeLoi est un observatoire citoyen indépendant. Il ne remplace ni l'Inria ni 
 - Allocations familiales à l'aveugle C0.3 (`replications/c0.3/summary.json`).
 - Ambiguïtés C0.4 et noyau IR C0.5 / C0.6 (`replications/`).
 - Analyses N1 : `corpus/analyses/`. Traductions N2 : `corpus/cgi`, `css`, `cch`.
-- Aucun témoignage, partenaire institutionnel ni relecteur juriste nommé à ce jour : ne pas en inventer.
+- Aucun témoignage ni partenaire institutionnel nommé à ce jour.
 
 ## Product Principles
 

@@ -222,21 +222,20 @@ const entries: GlossaryEntry[] = [
     term: 'Constat',
     group: 'constats',
     short:
-      'Anomalie potentielle détectée dans un texte de loi (renvoi vers un article abrogé, conflit de règles, effet de seuil…), avant qualification humaine.',
+      'Résultat d’un contrôle sur un texte de loi ou sa mise en œuvre. Un candidat est consultable et reste hors des compteurs jusqu’à sa reproduction indépendante.',
   },
   {
     id: 'reproduit',
     term: 'Reproduit',
     group: 'constats',
     short:
-      'Constat confirmé par une seconde chaîne indépendante utilisant un code et des données traités séparément.',
+      'Constat public retrouvé par une chaîne indépendante à partir de code et de données traités séparément. Le certificat est consultable dans le registre.',
   },
   {
     id: 'qualifie',
     term: 'Qualifié',
     group: 'constats',
-    short:
-      'Constat examiné par un relecteur humain ayant consigné un verdict motivé et signé. Seuls les constats qualifiés entrent dans les compteurs publics.',
+    short: 'Constat auquel le mainteneur a ajouté un verdict favorable dans un commit.',
   },
   {
     id: 'renvoi-mort',

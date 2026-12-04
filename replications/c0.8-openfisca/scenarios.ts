@@ -14,7 +14,7 @@ export interface Scenario {
   domicileFiscal: Foyer['domicileFiscal']
 }
 
-interface ProfilIR {
+export interface ProfilIR {
   id: string
   situationFamiliale: Foyer['situationFamiliale']
   enfants: number
@@ -96,18 +96,22 @@ export function scenariosIR(): Scenario[] {
     )
     if (profil.id === 'celibataire') revenus.push(REVENU_HORS_PERIMETRE)
     for (const revenu of revenus) {
-      scenarios.push({
-        id: `ir-${profil.id}-${revenu}`,
-        domaine: 'ir',
-        revenuEuros: revenu,
-        situationFamiliale: foyer.situationFamiliale,
-        agesEnfants: AGES_SANS_MAJORATION.slice(0, profil.enfants),
-        appreciationVitSeul: foyer.appreciationVitSeul,
-        domicileFiscal: foyer.domicileFiscal,
-      })
+      scenarios.push(foyerIR(profil, revenu))
     }
   }
   return scenarios
+}
+
+export function foyerIR(profil: ProfilIR, revenu: number): Scenario {
+  return {
+    id: `ir-${profil.id}-${revenu}`,
+    domaine: 'ir',
+    revenuEuros: revenu,
+    situationFamiliale: profil.situationFamiliale,
+    agesEnfants: Array.from({ length: profil.enfants }, (_, i) => AGES_SANS_MAJORATION[i] ?? 4),
+    appreciationVitSeul: profil.appreciationVitSeul ?? false,
+    domicileFiscal: profil.domicileFiscal ?? 'Métropole',
+  }
 }
 
 function foyerAF(

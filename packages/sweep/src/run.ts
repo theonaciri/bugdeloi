@@ -1,7 +1,7 @@
 /**
  * Lancement d'un balayage : charge le contexte, exécute les détecteurs, insère les candidats
  * (dédoublonnés par empreinte), consigne `sweep_run` et l'événement public `sweep.finished`.
- * L'événement ne porte **aucun** nombre de candidats (rien de non qualifié dans un compteur public).
+ * L'événement ne porte **aucun** nombre de candidats. Les constats sont comptés dès leur reproduction indépendante.
  */
 import { type Db, event, finding, findingFingerprint, sweepRun } from '@bugdeloi/db'
 import { and, eq, inArray, like, ne, sql } from 'drizzle-orm'

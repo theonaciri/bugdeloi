@@ -19,6 +19,7 @@ OpenFisca-France est importé comme bibliothèque ; aucun de ses codes n'est rec
 
 import contextlib
 import json
+import re
 import sys
 from importlib import metadata
 
@@ -147,12 +148,12 @@ def parametres_af(tbs):
     }
 
 
-def situation(s, annee):
+def situation(s, annee, prefix=""):
     mois = [f"{annee}-{m:02d}" for m in range(1, 13)] if s["domaine"] == "ir" else [MOIS_AF]
     annuel = str(annee)
     couple = s["situationFamiliale"] == "ImpositionCommune"
-    adultes = ["adulte1", "adulte2"] if couple else ["adulte1"]
-    enfants = [f"enfant{i + 1}" for i in range(len(s["agesEnfants"]))]
+    adultes = [f"{prefix}adulte{i + 1}" for i in range(2 if couple else 1)]
+    enfants = [f"{prefix}enfant{i + 1}" for i in range(len(s["agesEnfants"]))]
 
     individus = {}
     for nom in adultes:
@@ -186,9 +187,9 @@ def situation(s, annee):
 
     return {
         "individus": individus,
-        "foyers_fiscaux": {"foyer": foyer},
-        "familles": {"famille": famille},
-        "menages": {"menage": menage},
+        "foyers_fiscaux": {f"{prefix}foyer": foyer},
+        "familles": {f"{prefix}famille": famille},
+        "menages": {f"{prefix}menage": menage},
     }
 
 
@@ -232,6 +233,30 @@ def evaluer(tbs, builder, s, annee):
     return resultat
 
 
+def evaluer_ir_lots(tbs, builder, scenarios, annee, variables):
+    """Chaque ligne garde des entités disjointes au sein du lot vectorisé."""
+    taille_lot = 64
+    for start in range(0, len(scenarios), taille_lot):
+        lot = scenarios[start : start + taille_lot]
+        entites = {}
+        ids = {}
+        for s in lot:
+            prefix = f"{s['id']}:"
+            for groupe, valeurs in situation(s, annee, prefix).items():
+                entites.setdefault(groupe, {}).update(valeurs)
+            ids[prefix + "foyer"] = s["id"]
+        simulation = builder().build_from_entities(tbs, entites)
+        foyer_ids = simulation.get_population("foyers_fiscaux").ids
+        colonnes = {v: simulation.calculate(v, str(annee)) for v in variables}
+        for index, foyer in enumerate(foyer_ids):
+            yield {
+                "id": ids[foyer],
+                "impot_revenu": None,
+                "af": None,
+                "details": {v: round(float(colonne[index]), 4) for v, colonne in colonnes.items()},
+            }
+
+
 def main(argv):
     try:
         if len(argv) > 1:
@@ -239,7 +264,21 @@ def main(argv):
                 scenarios = json.load(fichier)
         else:
             scenarios = json.load(sys.stdin)
+        annee_demandee = PERIODE_DEMANDEE
+        variables = None
+        if isinstance(scenarios, dict):
+            annee_demandee = scenarios.get("period")
+            variables = scenarios.get("variables")
+            scenarios = scenarios.get("scenarios")
+            if type(annee_demandee) is not int or not 1900 <= annee_demandee <= 9999:
+                raise EntreeInvalide("Période IR invalide.")
+            if not isinstance(variables, list) or not variables or not all(
+                isinstance(v, str) and re.fullmatch(r"[a-z][a-z0-9_]*", v) for v in variables
+            ):
+                raise EntreeInvalide("Variables OpenFisca invalides.")
         valider(scenarios)
+        if variables is not None and any(s["domaine"] != "ir" for s in scenarios):
+            raise EntreeInvalide("La sélection de variables utilise des foyers IR.")
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, EntreeInvalide) as exc:
         erreur("invalid_input", str(exc), 2)
 
@@ -263,7 +302,12 @@ def main(argv):
     try:
         with contextlib.redirect_stdout(sys.stderr):
             tbs = CountryTaxBenefitSystem()
-            annee = periode_utilisee(tbs)
+            annee = periode_utilisee(tbs) if variables is None else annee_demandee
+            results = (
+                [evaluer(tbs, SimulationBuilder, s, annee) for s in scenarios]
+                if variables is None
+                else list(evaluer_ir_lots(tbs, SimulationBuilder, scenarios, annee, variables))
+            )
             sortie = {
                 "status": "ok",
                 "versions": {
@@ -272,9 +316,9 @@ def main(argv):
                     "numpy": metadata.version("numpy"),
                     "python": ".".join(str(n) for n in sys.version_info[:3]),
                 },
-                "periode": {"demandee": PERIODE_DEMANDEE, "utilisee": annee, "moisAF": MOIS_AF},
+                "periode": {"demandee": annee_demandee, "utilisee": annee, "moisAF": MOIS_AF},
                 "parametres": {"ir": parametres_ir(tbs, annee), "af": parametres_af(tbs)},
-                "results": [evaluer(tbs, SimulationBuilder, s, annee) for s in scenarios],
+                "results": results,
             }
     except Exception as exc:  # noqa: BLE001
         erreur("evaluation_failed", f"{type(exc).__name__}: {exc}", 1)

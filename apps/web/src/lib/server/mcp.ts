@@ -1,4 +1,10 @@
-import { FINDING_ID_RE, FINDING_STATUSES, FINDING_TYPES } from '@bugdeloi/core/findings'
+import {
+  FINDING_CATEGORIES,
+  FINDING_ID_RE,
+  FINDING_STATUSES,
+  FINDING_TYPES,
+  isFindingCategory,
+} from '@bugdeloi/core/findings'
 import { LEGIARTI_RE, legifranceArticleUrl } from '@bugdeloi/core/legi'
 import summary from '../../../../../replications/c0.3/summary.json'
 import { joinText } from '../join-text.ts'
@@ -72,7 +78,8 @@ const tools = [
     },
     ['legiarti'],
   ),
-  tool('list_findings', 'Parcourir les constats par statut. Par défaut, affiche les constats reproduits.', {
+  tool('list_findings', 'Parcourir les constats publics par catégorie, type ou statut.', {
+    category: { type: 'string', enum: FINDING_CATEGORIES },
     status: { type: 'string', enum: FINDING_STATUSES },
     type: { type: 'string', enum: FINDING_TYPES },
     code: codeProperty,
@@ -155,7 +162,8 @@ function dataSources(origin: string, reports: Record<string, string>): McpSource
     async findings(options) {
       return {
         ...(await workingFindings(options)),
-        status: options.status ?? 'reproduced',
+        category: options.category ?? null,
+        status: options.status ?? null,
         note: FINDINGS_NOTE,
       }
     },
@@ -235,15 +243,16 @@ async function callTool(params: Record<string, unknown>, sources: McpSources) {
         ? ((await sources.article(args.legiarti)) ?? { article: null })
         : null
     case 'list_findings': {
-      const { status, type, code, limit, offset } = args
+      const { category, status, type, code, limit, offset } = args
       if (
+        (category === undefined || isFindingCategory(category)) &&
         (status === undefined || (typeof status === 'string' && isFindingStatus(status))) &&
         (type === undefined || (typeof type === 'string' && isFindingType(type))) &&
         validCode(code) &&
         validInteger(limit, 1, FINDINGS_LIMIT_MAX) &&
         validInteger(offset, 0, FINDINGS_OFFSET_MAX)
       ) {
-        return sources.findings({ status, type, code, limit, offset })
+        return sources.findings({ category, status, type, code, limit, offset })
       }
       return null
     }
