@@ -17,6 +17,7 @@ CURRENT="$ROOT/current"
 HEALTHY="$ROOT/healthy-release"
 PROMOTED="$ROOT/promoted-revision"
 FAILED="$ROOT/failed-revision"
+ROLLBACK="$ROOT/rollback-pending"
 SERVICE="bugdeloi-web"
 HEALTH_URL="http://127.0.0.1:19069/api/status.json"
 BUN="${BUN:-$HOME/.bun/bin/bun}"
@@ -26,24 +27,6 @@ log() { printf '\033[1m[deploy]\033[0m %s\n' "$*"; }
 mkdir -p "$RELEASES"
 exec 9>"$ROOT/deploy.lock"
 flock 9
-
-if [[ "$REF" == --follow-main ]]; then
-  FOLLOW_MAIN=1
-  REPO="$ROOT/upstream.git"
-  if [[ ! -f "$REPO/HEAD" ]]; then
-    git init --bare --quiet "$REPO"
-  fi
-  REF=refs/heads/main
-  git -C "$REPO" fetch --quiet --no-tags https://github.com/theonaciri/bugdeloi.git "refs/heads/main:$REF"
-else
-  FOLLOW_MAIN=0
-  REPO="$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)"
-fi
-
-SHA="$(git -C "$REPO" rev-parse --verify "$REF^{commit}")"
-SHORT="${SHA:0:12}"
-DEST="$RELEASES/$SHORT"
-CURRENT_TARGET="$(readlink -f "$CURRENT" 2>/dev/null || true)"
 
 running_web_dir() {
   local pid
@@ -62,6 +45,68 @@ remember_healthy_release() {
   if [[ -f "$HEALTHY" && "$(<"$HEALTHY")" == "$release" ]]; then return; fi
   printf '%s\n' "$release" > "$HEALTHY.tmp" && mv -f "$HEALTHY.tmp" "$HEALTHY"
 }
+
+install_units() {
+  local release="$1" unit
+  log "installation des unités systemd de $(basename "$release")"
+  for unit in "$SERVICE.service" bugdeloi-nightly.service bugdeloi-nightly.timer; do
+    sudo install -m 0644 "$release/infra/systemd/$unit" "/etc/systemd/system/$unit" || return 1
+  done
+  sudo systemctl daemon-reload
+}
+
+select_release() {
+  ln -sfn "$1" "$CURRENT.next" || return 1
+  mv -Tf "$CURRENT.next" "$CURRENT"
+}
+
+restart_healthy_release() {
+  local release="$1" attempt
+  sudo systemctl restart "$SERVICE" || return 1
+  for ((attempt = 0; attempt < 20; attempt++)); do
+    if healthy_release "$release"; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+recover_automatic_rollback() {
+  [[ -f "$ROLLBACK" ]] || return 0
+  local failed_sha release previous
+  read -r failed_sha release < "$ROLLBACK"
+  if [[ ! "$failed_sha" =~ ^[0-9a-f]{40}$ || ! "$release" =~ ^[0-9a-f]{12}$ || ! -d "$RELEASES/$release" ]]; then
+    log "Retour arrière en attente illisible : $ROLLBACK"
+    return 1
+  fi
+  previous="$RELEASES/$release"
+  if [[ "$(readlink -f "$CURRENT")" != "$previous" ]] || ! healthy_release "$previous"; then
+    log "retour à $release"
+    select_release "$previous" && restart_healthy_release "$previous" || return 1
+  fi
+  remember_healthy_release "$previous"
+  printf '%s\n' "$failed_sha" > "$FAILED.tmp"
+  mv -f "$FAILED.tmp" "$FAILED"
+  rm -f -- "$ROLLBACK"
+}
+
+if [[ "$REF" == --follow-main ]]; then
+  FOLLOW_MAIN=1
+  REPO="$ROOT/upstream.git"
+  if [[ ! -f "$REPO/HEAD" ]]; then
+    git init --bare --quiet "$REPO"
+  fi
+  REF=refs/heads/main
+  recover_automatic_rollback
+  git -C "$REPO" fetch --quiet --no-tags https://github.com/theonaciri/bugdeloi.git "refs/heads/main:$REF"
+else
+  FOLLOW_MAIN=0
+  REPO="$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)"
+fi
+
+SHA="$(git -C "$REPO" rev-parse --verify "$REF^{commit}")"
+SHORT="${SHA:0:12}"
+DEST="$RELEASES/$SHORT"
+CURRENT_TARGET="$(readlink -f "$CURRENT" 2>/dev/null || true)"
 
 # Le lien et le PID peuvent déjà désigner un démarrage interrompu avant le contrôle de santé.
 PREVIOUS=
@@ -87,6 +132,7 @@ publish_corpus() {
 
 if [[ "$FOLLOW_MAIN" == 1 && "$CURRENT_TARGET" == "$DEST" ]] && healthy_release "$DEST"; then
   remember_healthy_release "$DEST"
+  rm -f -- "$FAILED"
   if [[ ! -f "$PROMOTED" || "$(<"$PROMOTED")" != "$SHA" ]]; then
     publish_corpus
   fi
@@ -123,59 +169,35 @@ else
   log "révision $SHORT déjà construite"
 fi
 
-install_units() {
-  local release="$1" unit
-  log "installation des unités systemd de $(basename "$release")"
-  for unit in "$SERVICE.service" bugdeloi-nightly.service bugdeloi-nightly.timer; do
-    sudo install -m 0644 "$release/infra/systemd/$unit" "/etc/systemd/system/$unit" || return 1
-  done
-  sudo systemctl daemon-reload
-}
-
-select_release() {
-  ln -sfn "$1" "$CURRENT.next" || return 1
-  mv -Tf "$CURRENT.next" "$CURRENT"
-}
-
-restart_healthy_release() {
-  local release="$1" attempt
-  sudo systemctl restart "$SERVICE" || return 1
-  for ((attempt = 0; attempt < 20; attempt++)); do
-    if healthy_release "$release"; then return 0; fi
-    sleep 1
-  done
-  return 1
-}
-
 mkdir -p "$HOME/.cache/bugdeloi"
 log "activation de $SHORT"
-if ! (install_units "$DEST" && select_release "$DEST" && restart_healthy_release "$DEST"); then
+if ! { if [[ "$FOLLOW_MAIN" == 0 ]]; then install_units "$DEST"; fi; } ||
+  ! select_release "$DEST" || ! restart_healthy_release "$DEST"; then
   log "ÉCHEC de l’activation de $SHORT ($HEALTH_URL)"
-  if [[ "$FOLLOW_MAIN" == 1 ]]; then
-    printf '%s\n' "$SHA" > "$FAILED.tmp"
-    mv -f "$FAILED.tmp" "$FAILED"
-  fi
-  sudo journalctl -u "$SERVICE" -n 30 --no-pager || true
-  if [[ -n "$PREVIOUS" && -d "$PREVIOUS" && "$PREVIOUS" != "$DEST" ]]; then
-    log "retour à $(basename "$PREVIOUS")"
-    install_units "$PREVIOUS"
-    select_release "$PREVIOUS"
-    if ! restart_healthy_release "$PREVIOUS"; then
-      log "ÉCHEC du contrôle de santé après le retour arrière"
+  journalctl -u "$SERVICE" -n 30 --no-pager || true
+  if [[ -n "$PREVIOUS" && "$PREVIOUS" != "$DEST" ]]; then
+    if [[ "$FOLLOW_MAIN" == 1 ]]; then
+      printf '%s %s\n' "$SHA" "${PREVIOUS##*/}" > "$ROLLBACK.tmp"
+      mv -f "$ROLLBACK.tmp" "$ROLLBACK"
+      recover_automatic_rollback
+    else
+      log "retour à $(basename "$PREVIOUS")"
+      install_units "$PREVIOUS"
+      select_release "$PREVIOUS"
+      restart_healthy_release "$PREVIOUS"
     fi
   fi
   exit 1
 fi
 
 remember_healthy_release "$DEST"
-if [[ -f "$FAILED" && "$(<"$FAILED")" == "$SHA" ]]; then rm -f -- "$FAILED"; fi
-sudo systemctl enable "$SERVICE" >/dev/null 2>&1 || true
+rm -f -- "$FAILED"
 if [[ "$FOLLOW_MAIN" == 0 ]]; then
+  sudo systemctl enable "$SERVICE" >/dev/null 2>&1 || true
   sudo systemctl enable --now --no-block bugdeloi-nightly.timer >/dev/null 2>&1 || log "avertissement : activation du timer nocturne impossible"
-fi
-
-if systemctl is-enabled --quiet bugdeloi-desk.timer; then
-  sudo systemctl disable --now bugdeloi-desk.timer >/dev/null
+  if systemctl is-enabled --quiet bugdeloi-desk.timer; then
+    sudo systemctl disable --now bugdeloi-desk.timer >/dev/null
+  fi
 fi
 
 log "en ligne : $SHORT ($HEALTH_URL)"

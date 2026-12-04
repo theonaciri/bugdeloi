@@ -341,23 +341,24 @@ try {
       .select({ id: legalArticle.id })
       .from(legalArticle)
       .where(and(inArray(legalArticle.id, analysisIds), articleInForce()))
-    const existingStatuses = await db
-      .select({
-        articleId: articleStatus.articleId,
-        level: articleStatus.level,
-        evidence: articleStatus.evidence,
-      })
-      .from(articleStatus)
-      .where(
-        inArray(
-          articleStatus.articleId,
-          inForceAnalyses.map((r) => r.id),
-        ),
-      )
-    const statusById = new Map(existingStatuses.map((s) => [s.articleId, s]))
-
     const nowN1 = new Date()
     await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('bugdeloi:promote-corpus'))`)
+      const existingStatuses = await tx
+        .select({
+          articleId: articleStatus.articleId,
+          level: articleStatus.level,
+          evidence: articleStatus.evidence,
+        })
+        .from(articleStatus)
+        .where(
+          inArray(
+            articleStatus.articleId,
+            inForceAnalyses.map((r) => r.id),
+          ),
+        )
+      const statusById = new Map(existingStatuses.map((s) => [s.articleId, s]))
+
       for (const row of inForceAnalyses) {
         const current = statusById.get(row.id)
         if (current && current.level !== 'N0') continue
@@ -372,7 +373,7 @@ try {
             verified_at: nowN1.toISOString(),
           },
         }
-        await tx
+        const updated = await tx
           .insert(articleStatus)
           .values({
             articleId: row.id,
@@ -382,13 +383,15 @@ try {
           })
           .onConflictDoUpdate({
             target: articleStatus.articleId,
+            setWhere: eq(articleStatus.level, 'N0'),
             set: {
               level: 'N1',
               evidence,
               updatedAt: nowN1,
             },
           })
-        promotedN1 += 1
+          .returning({ id: articleStatus.articleId })
+        promotedN1 += updated.length
       }
     })
   }

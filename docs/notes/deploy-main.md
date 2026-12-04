@@ -7,22 +7,25 @@ dans un seul déploiement. Le dépôt Git de déploiement est distinct des copie
 
 Le script construit la révision fusionnée, applique les migrations, redémarre le site et
 contrôle sa disponibilité sur `127.0.0.1:19069` et la révision servie par le processus systemd.
-Le script conserve la dernière révision dont il a contrôlé la santé. Si l’activation échoue, il
-réinstalle les unités de cette révision, relance le site et contrôle sa réponse.
-Le déploiement automatique écarte ensuite le commit défaillant jusqu’à une nouvelle
+Le script conserve la dernière révision dont il a contrôlé la santé. Si l’activation automatique
+échoue, il enregistre le retour arrière à effectuer, relance le site sur cette version et contrôle
+sa réponse. Un retour arrière interrompu reprend au passage suivant, avant de consulter GitHub.
+Le déploiement automatique écarte le commit défaillant après le retour arrière réussi, jusqu’à une nouvelle
 fusion ou un nouvel essai manuel réussi. Après le contrôle, le corpus est rejoué et promu
 en base. Le journal de promotion enregistre uniquement les changements de niveau.
 Le script enregistre la révision promue uniquement après le succès de la promotion.
 Si elle échoue, le passage suivant la relance sans reconstruire ni redémarrer le site sain.
 Le verrou de déploiement sérialise les passages automatiques et manuels.
-La minuterie nocturne conserve son état lors des déploiements automatiques. Le nettoyage des
-versions est différé pendant la synchronisation nocturne.
+Le déploiement automatique conserve les unités système installées sur l’hôte et l’état des
+minuteries. Les changements d’unités s’appliquent après un déploiement manuel explicite.
+Le nettoyage des versions est différé pendant la synchronisation nocturne.
 
 ## Installation sur l’hôte
 
 Exécuter depuis une copie de la révision retenue, sous le compte de production `ubuntu`.
-Le compte utilise déjà Podman rootless, PostgreSQL par socket Unix et `sudo` non interactif
-pour installer les unités système et redémarrer le service web.
+Le compte utilise déjà Podman rootless et PostgreSQL par socket Unix. Le passage automatique
+utilise `sudo` non interactif pour redémarrer le service web. Un premier déploiement manuel
+installe les unités système.
 
 ```bash
 install -D -m 0755 scripts/deploy.sh ~/.local/share/bugdeloi/automation/deploy.sh
