@@ -1,21 +1,19 @@
 <script lang="ts">
-import { VERDICT_LABEL } from '@bugdeloi/core/findings'
+import { FINDING_TYPE_LABEL, FINDING_TYPES, VERDICT_LABEL } from '@bugdeloi/core/findings'
 import { ArrowLeft, ArrowRight } from '@lucide/svelte'
 import { AuthorChip } from '#lib/components/editorial/index.ts'
 import { etatLabel, formatDateTime, formatInt, formatLegiDate } from '#lib/format.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
-const pending = $derived(data.pending)
-const totalReproduced = $derived(pending.refMorteCount + pending.syntaxeCount)
-const totalQualified = $derived(data.findings.length)
-const totalPublished = $derived(data.findings.filter((f) => f.status === 'published').length)
-const lastPage = $derived(Math.max(1, Math.ceil(pending.total / pending.pageSize)))
+const reproduced = $derived(data.reproduced)
+const lastPage = $derived(Math.max(1, Math.ceil(reproduced.total / reproduced.pageSize)))
 
 const filters = $derived([
-  { type: null, label: 'Tous', count: totalReproduced },
-  { type: 'REF_MORTE', label: 'Renvois vers un article abrogé', count: pending.refMorteCount },
-  { type: 'SYNTAXE', label: 'Défauts typographiques', count: pending.syntaxeCount },
+  { type: null, label: 'Tous les types' },
+  ...FINDING_TYPES.filter((type) => data.counts.reproducedByType[type] || type === reproduced.activeType).map(
+    (type) => ({ type, label: FINDING_TYPE_LABEL[type] }),
+  ),
 ])
 
 function listHref(type: string | null, page = 1) {
@@ -37,48 +35,13 @@ function readableClaim(claim: string) {
     )
     .replace(' ; fin le ', ', avec une fin au ')
 }
-
-const funnelSteps = $derived([
-  {
-    key: 'candidate',
-    label: 'Candidats',
-    count: pending.candidateCount + totalReproduced + totalQualified,
-    meaning: 'Repérés par un détecteur automatique',
-    fill: 'var(--surface-2)',
-    bar: 'var(--line-strong)',
-  },
-  {
-    key: 'reproduced',
-    label: 'Reproduits',
-    count: totalReproduced,
-    meaning: 'Confirmés par deux programmes indépendants',
-    fill: 'var(--amber-soft)',
-    bar: 'var(--amber-vivid)',
-  },
-  {
-    key: 'qualified',
-    label: 'Qualifiés',
-    count: totalQualified,
-    meaning: 'Verdict humain motivé et commité',
-    fill: 'var(--brand-soft)',
-    bar: 'var(--brand)',
-  },
-  {
-    key: 'published',
-    label: 'Publiés',
-    count: totalPublished,
-    meaning: 'Comptés publiquement avec certificat',
-    fill: 'var(--brand-soft)',
-    bar: 'var(--brand-strong)',
-  },
-])
 </script>
 
 <svelte:head>
   <title>Constats et signalements · BugDeLoi</title>
   <meta
     name="description"
-    content="Entonnoir de qualification des signalements BugDeLoi : candidats, reproduits par deux programmes indépendants, qualifiés par un juriste et publiés."
+    content="Les constats reproduits par une chaîne indépendante et les constats validés par le mainteneur."
   />
 </svelte:head>
 
@@ -87,29 +50,24 @@ const funnelSteps = $derived([
     <div class="max-w-[58ch] space-y-3">
       <h1 class="text-display text-ink">Constats et signalements</h1>
       <p class="text-body text-muted">
-        Un signalement n’entre jamais dans un compteur public avant reproduction par deux chaînes indépendantes et
-        verdict humain signé.
+        Un constat entre dans le registre public dès qu’une chaîne indépendante retrouve le résultat. Le
+        mainteneur consigne un verdict avant toute mise en avant.
       </p>
     </div>
 
-    <!-- Entonnoir visuel en 4 marches (SVG + chiffres serveur exacts) -->
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Entonnoir de qualification des constats">
-      {#each funnelSteps as step, idx (step.key)}
-        <div class="funnel-step" data-step={idx}>
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-display text-small font-bold text-muted">{idx + 1}. {step.label}</span>
-            <svg viewBox="0 0 28 10" width="28" height="10" aria-hidden="true">
-              <rect x="0" y="2" width={28 - idx * 5} height="6" rx="3" fill={step.bar} />
-            </svg>
-          </div>
-          <p class="mt-2 font-display text-display font-extrabold text-ink tabular">{formatInt(step.count)}</p>
-          <p class="mt-1 text-small text-muted">{step.meaning}</p>
-        </div>
-      {/each}
-    </div>
+    <dl class="grid gap-3 sm:grid-cols-2" aria-label="Compteurs des constats">
+      <div class="finding-count">
+        <dt><a href="/methode#compteur-relecture">Reproduits, non relus par un humain</a></dt>
+        <dd class="mt-2 font-display text-display font-extrabold text-ink tabular">{formatInt(data.counts.reproduced)}</dd>
+      </div>
+      <div class="finding-count">
+        <dt><a href="/methode#compteur-anomalies">Validés par le mainteneur</a></dt>
+        <dd class="mt-2 font-display text-display font-extrabold text-ink tabular">{formatInt(data.counts.validated)}</dd>
+      </div>
+    </dl>
 
     <nav aria-label="Liens associés" class="flex flex-wrap gap-x-6 gap-y-2 text-small font-semibold">
-      <a href="/methode#cycle">Protocole de qualification</a>
+      <a href="/methode#cycle">Cycle de vie d’un constat</a>
       <a href="/anomalies/cimetiere">Cimetière des signalements écartés</a>
       <a href="/anomalies/arrondis">Points d’arrondi du corpus</a>
     </nav>
@@ -120,7 +78,7 @@ const funnelSteps = $derived([
   <section class="border-b border-line bg-surface py-12 sm:py-14" aria-labelledby="anomalies-validees">
     <div class="container-page space-y-6">
       <h2 id="anomalies-validees" class="text-title text-ink">
-        Constats qualifiés par un juriste ({formatInt(data.findings.length)})
+        Constats validés par le mainteneur
       </h2>
 
       <ul class="grid max-w-4xl gap-6">
@@ -128,7 +86,7 @@ const funnelSteps = $derived([
           <li class="min-w-0 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               {#if item.qualification}
-                <AuthorChip handle={item.qualification.reviewer} roleLabel="Relecture humaine" size="sm" />
+                <AuthorChip handle={item.qualification.reviewer} roleLabel="Mainteneur" size="sm" />
                 <time class="text-small text-muted tabular" datetime={item.qualification.qualified_at}>
                   {formatDateTime(item.qualification.qualified_at)}
                 </time>
@@ -140,7 +98,7 @@ const funnelSteps = $derived([
               <h3 class="text-title text-ink">{item.typeLabel}</h3>
               <p class="max-w-[54ch] text-body text-ink">{item.claim}</p>
               {#if item.qualification}
-                <p class="text-small font-semibold text-brand-strong">{VERDICT_LABEL[item.qualification.verdict]}</p>
+                <p class="text-small font-semibold text-brand-strong">{VERDICT_LABEL[item.qualification.verdict]}{item.status === 'published' ? ' · Mis en avant' : ''}</p>
               {/if}
               <a href="/anomalies/{item.id}" class="inline-flex items-center gap-1.5 text-small font-bold text-brand-strong no-underline hover:underline">
                 <span>Ouvrir le certificat</span>
@@ -159,11 +117,8 @@ const funnelSteps = $derived([
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div class="space-y-1">
         <h2 id="signalements" class="text-display text-ink">
-          En attente de relecture humaine ({formatInt(totalReproduced)})
+          Constats reproduits, non relus par un humain
         </h2>
-        <p class="text-small text-muted">
-          Confirmés par deux programmes indépendants ; chaque dossier attend un verdict humain motivé.
-        </p>
       </div>
     </div>
 
@@ -171,18 +126,17 @@ const funnelSteps = $derived([
       {#each filters as filter (filter.type)}
         <a
           href={listHref(filter.type)}
-          aria-current={pending.activeType === filter.type ? 'true' : undefined}
+          aria-current={reproduced.activeType === filter.type ? 'true' : undefined}
           class="seg-btn no-underline"
         >
           <span>{filter.label}</span>
-          <span class="font-display font-extrabold tabular">{formatInt(filter.count)}</span>
         </a>
       {/each}
     </nav>
 
-    {#if pending.items.length > 0}
+    {#if reproduced.items.length > 0}
       <ul class="divide-y divide-line rounded-[var(--radius-lg)] border border-line bg-bg">
-        {#each pending.items as item (item.id)}
+        {#each reproduced.items as item (item.id)}
           <li>
             <a href="/anomalies/{item.id}" class="finding-row">
               <span class="min-w-0 flex-1 space-y-1">
@@ -198,33 +152,33 @@ const funnelSteps = $derived([
                 </span>
                 <span class="block text-small text-muted">{readableClaim(item.claim)}</span>
               </span>
-              <span class="shrink-0 text-small font-semibold text-amber">Reproduit</span>
+              <span class="text-small font-semibold text-amber">{item.statusLabel}</span>
               <ArrowRight class="size-4 shrink-0 text-muted" aria-hidden="true" />
             </a>
           </li>
         {/each}
       </ul>
-    {:else if pending.page > lastPage}
+    {:else if reproduced.page > lastPage}
       <p class="text-body text-muted">
-        Cette page est vide. <a href={listHref(pending.activeType, lastPage)}>Aller à la dernière page</a>.
+        Cette page est vide. <a href={listHref(reproduced.activeType, lastPage)}>Aller à la dernière page</a>.
       </p>
     {:else}
-      <p class="text-body text-muted">Aucun signalement en attente de relecture dans cette liste.</p>
+      <p class="text-body text-muted">Aucun constat reproduit dans cette liste.</p>
     {/if}
 
-    {#if pending.total > pending.pageSize && pending.page <= lastPage}
+    {#if reproduced.total > reproduced.pageSize && reproduced.page <= lastPage}
       <nav aria-label="Pages des signalements" class="flex items-center justify-between gap-4 pt-2">
-        {#if pending.page > 1}
-          <a href={listHref(pending.activeType, pending.page - 1)} rel="prev" class="btn btn-secondary text-small">
+        {#if reproduced.page > 1}
+          <a href={listHref(reproduced.activeType, reproduced.page - 1)} rel="prev" class="btn btn-secondary text-small">
             <ArrowLeft class="size-4" aria-hidden="true" />
             <span>Page précédente</span>
           </a>
         {:else}
           <span></span>
         {/if}
-        <span class="text-small text-muted tabular">Page {formatInt(pending.page)} sur {formatInt(lastPage)}</span>
-        {#if pending.page < lastPage}
-          <a href={listHref(pending.activeType, pending.page + 1)} rel="next" class="btn btn-secondary text-small">
+        <span class="text-small text-muted tabular">Page {formatInt(reproduced.page)} sur {formatInt(lastPage)}</span>
+        {#if reproduced.page < lastPage}
+          <a href={listHref(reproduced.activeType, reproduced.page + 1)} rel="next" class="btn btn-secondary text-small">
             <span>Page suivante</span>
             <ArrowRight class="size-4" aria-hidden="true" />
           </a>
@@ -237,7 +191,7 @@ const funnelSteps = $derived([
 </section>
 
 <style>
-  .funnel-step {
+  .finding-count {
     padding: 1.1rem 1.2rem;
     border-radius: var(--radius-lg);
     border: 1px solid var(--line);

@@ -79,7 +79,7 @@ function classify(test: (typeof data.cases)[number]) {
       {data.scores.completed.total} contrôles et comparons les montants mensuels obtenus.
     </p>
     <p class="max-w-[54ch] rounded-xl border border-notice-line/50 bg-notice/60 px-5 py-3.5 text-sm font-medium text-notice-ink">
-      Résultat provisoire : non relu par un juriste et non publié comme constat définitif.
+      Les écarts présentés ici restent non tranchés.
     </p>
   </div>
 </header>
@@ -160,7 +160,7 @@ function classify(test: (typeof data.cases)[number]) {
         Deux écarts à trancher : Guyane et Mayotte
       </h2>
       <p class="leading-relaxed text-muted">
-        Un juriste doit encore déterminer si chaque écart vient d’une version différente du texte, d’un choix
+        Il reste à déterminer si chaque écart vient d’une version différente du texte, d’un choix
         d’interprétation ou d’une erreur dans l’un des programmes. Les montants qui suivent concernent les dates et
         les situations des tests.
       </p>

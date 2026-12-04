@@ -29,6 +29,7 @@ export const GET: RequestHandler = async ({ url }) => {
     <updated>${esc(e.ts)}</updated>
     <link href="${esc(link)}"/>
     <author><name>${esc(e.actor)}</name></author>
+    <category term="${esc(e.type)}"/>
     <summary>${esc(summary)}</summary>
   </entry>`
     })

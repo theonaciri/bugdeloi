@@ -96,15 +96,28 @@ export async function seedImpeccableFixtures(testUrl: string | undefined) {
           allowed_paths: [],
         },
       })
-      await tx.insert(finding).values({
-        id: findingId,
-        type: 'SYNTAXE',
-        status: 'candidate',
-        claim: 'Constat fictif utilisé pour contrôler le rendu de la fiche.',
-        legalUnits: [articleId],
-        certificate: {},
-        detector: 'impeccable-fixture',
-      })
+      await tx.insert(finding).values([
+        {
+          id: findingId,
+          type: 'SYNTAXE',
+          status: 'reproduced',
+          claim: 'Constat fictif utilisé pour contrôler le rendu de la fiche.',
+          legalUnits: [articleId],
+          certificate: {
+            independent_reproduction: { source: 'source synthétique', verdict: 'confirmé' },
+          },
+          detector: 'impeccable-fixture',
+        },
+        {
+          id: 'F-2099-9998',
+          type: 'REF_MORTE',
+          status: 'candidate',
+          claim: 'Signalement fictif hors compteurs publics.',
+          legalUnits: [articleId],
+          certificate: {},
+          detector: 'impeccable-fixture',
+        },
+      ])
       await tx
         .insert(event)
         .values({ id: eventId, type: 'ingest.finished', actor: 'system:impeccable-fixture' })

@@ -21,7 +21,7 @@ let { data }: PageProps = $props()
     <p class="mt-5 max-w-[54ch] text-lg leading-relaxed text-muted">
       Ces simulateurs et études comparatives servent à étalonner la méthode : détection d’effets de seuil, comparaison
       avec OpenFisca-France et mesure de l’effet d’un amendement en euros. Il s’agit de résultats de travail qui n’ont
-      pas encore été qualifiés par un juriste.
+      pas encore été tranchés.
     </p>
   </div>
 </header>
@@ -147,7 +147,7 @@ let { data }: PageProps = $props()
             juridique.
           </p>
           <p class="mt-3 text-sm font-medium text-notice-ink">
-            Résultat provisoire · en attente de relecture humaine
+            Résultat provisoire · écarts non tranchés
           </p>
         </div>
         <a href="/experiences/allocations-familiales" class="btn btn-primary mt-auto">

@@ -30,8 +30,21 @@ export const FINDING_STATUSES = [
 ] as const
 export type FindingStatus = (typeof FINDING_STATUSES)[number]
 
-/** Seuls ces statuts peuvent alimenter un compteur public ou un texte publié. */
-export const PUBLIC_FINDING_STATUSES: readonly FindingStatus[] = ['qualified', 'published']
+/** La validation est comptée à part. Seul `published` autorise une mise en avant. */
+export const VALIDATED_FINDING_STATUSES: readonly FindingStatus[] = ['qualified', 'published']
+export const PUBLIC_FINDING_STATUSES: readonly FindingStatus[] = ['reproduced', ...VALIDATED_FINDING_STATUSES]
+
+export const REPRODUCED_FINDING_LABEL = 'Reproduit, non relu par un humain'
+export const VALIDATED_FINDING_LABEL = 'Validé par le mainteneur'
+
+export const FINDING_STATUS_LABEL: Record<FindingStatus, string> = {
+  candidate: 'Candidat',
+  reproduced: REPRODUCED_FINDING_LABEL,
+  qualified: VALIDATED_FINDING_LABEL,
+  published: 'Validé par le mainteneur et mis en avant',
+  rejected: 'Écarté par le mainteneur',
+  withdrawn: 'Retiré par un contrôle automatique',
+}
 
 export const FINDING_TYPE_LABEL: Record<FindingType, string> = {
   REF_MORTE: 'Renvoi vers un article abrogé',

@@ -26,16 +26,16 @@ const lifecycle = [
     text: 'Un programme de détection ou une personne signale un problème possible. Le constat doit encore être confirmé.',
   },
   {
-    label: 'Reproduit',
-    text: 'Un second programme indépendant confirme le constat à partir d’archives traitées séparément. La fiche conserve les sources, leurs versions et le résultat du contrôle. L’exécution automatique et publique du contrôle reste à mettre en place.',
+    label: 'Reproduit, non relu par un humain',
+    text: 'Un second programme indépendant confirme le constat à partir d’archives traitées séparément. La fiche publique conserve les sources, leurs versions et le résultat du contrôle. L’exécution automatique et publique du contrôle reste à mettre en place.',
   },
   {
-    label: 'Qualifié',
-    text: 'Une personne relit le dossier et conclut à un défaut du texte ou à une lacune. Son verdict motivé est enregistré publiquement et horodaté dans l’historique du projet. La fiche renvoie à cet enregistrement.',
+    label: 'Validé par le mainteneur',
+    text: 'Le mainteneur retient un défaut du texte ou une lacune. Son verdict motivé figure dans un commit accessible depuis la fiche.',
   },
   {
-    label: 'Publié',
-    text: 'La fiche est consultable dans le registre dès la qualification. La publication inscrit ensuite le constat au journal public.',
+    label: 'Mis en avant',
+    text: 'La commande de mise en avant inscrit cette décision au journal public. Elle exige la validation du mainteneur.',
   },
 ]
 
@@ -52,7 +52,7 @@ const verdicts = [
   },
   {
     label: 'Non pertinent',
-    text: 'La personne qui relit explique pourquoi le signalement ne relève pas d’une anomalie à retenir.',
+    text: 'Le mainteneur explique pourquoi le signalement ne relève pas d’une anomalie à retenir.',
   },
 ]
 </script>
@@ -323,7 +323,7 @@ const verdicts = [
     </div>
 
     <div class="max-w-[64ch] space-y-4">
-      <h3 class="text-2xl text-ink sm:text-3xl">Les verdicts de la relecture humaine</h3>
+      <h3 class="text-2xl text-ink sm:text-3xl">Les verdicts du mainteneur</h3>
       <dl class="divide-y divide-line border-y border-line">
         {#each verdicts as verdict (verdict.label)}
           <div class="grid gap-1 py-3 sm:grid-cols-[12rem_1fr] sm:gap-5">
@@ -333,7 +333,7 @@ const verdicts = [
         {/each}
       </dl>
       <p class="leading-relaxed text-muted">
-        Les défauts du texte et les lacunes rejoignent le <a href="/anomalies">registre des anomalies qualifiées</a>.
+        Les défauts du texte et les lacunes rejoignent le <a href="/anomalies">registre des constats validés</a>.
         Les trois autres verdicts sont conservés dans le <a href="/anomalies/cimetiere">cimetière public</a> pour que
         chacun puisse comprendre pourquoi le signalement a été écarté. Les signalements retirés automatiquement,
         par exemple après correction d’un outil de détection, restent dans l’historique interne.
@@ -400,17 +400,17 @@ const verdicts = [
         </dd>
       </div>
       <div id="compteur-anomalies" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
-        <dt class="font-display text-lg font-bold text-ink">Anomalies qualifiées</dt>
+        <dt class="font-display text-lg font-bold text-ink">Constats validés par le mainteneur</dt>
         <dd class="leading-relaxed text-muted">
-          Ce compteur additionne les constats au statut « Qualifié » ou « Publié ». Dans les deux cas, un contrôle
-          indépendant a confirmé le constat et une relecture humaine a conclu à un défaut du texte ou à une lacune.
+          Ce compteur additionne les constats validés par le mainteneur, avec ou sans mise en avant.
+          Dans les deux cas, le verdict motivé figure dans l’historique Git.
         </dd>
       </div>
       <div id="compteur-relecture" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
-        <dt class="font-display text-lg font-bold text-ink">Signalements à examiner</dt>
+        <dt class="font-display text-lg font-bold text-ink">Constats reproduits, non relus par un humain</dt>
         <dd class="leading-relaxed text-muted">
-          Ce compte de travail additionne les signalements à confirmer par un contrôle indépendant et ceux déjà
-          confirmés qui attendent un verdict humain.
+          Ce compteur inclut les constats au statut « Reproduit ». Les candidats sont hors compteurs publics.
+          La validation fait passer le constat dans l’autre compteur.
         </dd>
       </div>
       <div id="compteur-rejeux" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
@@ -446,7 +446,7 @@ const verdicts = [
         <dd class="leading-relaxed text-muted">
           L’accueil présente les trois entrées ou groupes les plus récents. Les contrôles, les chargements de textes
           et les mises à jour des articles ★ sont regroupés par type et par jour, à l’heure de Paris. Chaque groupe
-          donne accès à ses fiches. Pour les anomalies, le journal affiche la qualification favorable et la publication.
+          donne accès à ses fiches. Pour les constats, le journal indique la reproduction indépendante, la validation et la mise en avant.
         </dd>
       </div>
     </dl>
@@ -502,14 +502,13 @@ const verdicts = [
           <dt class="font-semibold text-ink">Pourquoi certains compteurs sont-ils encore à zéro ?</dt>
           <dd class="leading-relaxed text-muted">
             Le projet débute. Un zéro signifie qu’aucun élément ne remplit encore les conditions du compteur.
-            Par exemple, une anomalie entre dans le compte des anomalies qualifiées après un verdict humain favorable.
+            Par exemple, un constat rejoint le compteur des constats validés après un verdict favorable du mainteneur.
           </dd>
         </div>
         <div class="space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5">
           <dt class="font-semibold text-ink">Comment aider le projet ?</dt>
           <dd class="leading-relaxed text-muted">
-            La <a href="/join">page Participer</a> décrit les façons de contribuer. Les juristes peuvent aider à
-            relire les interprétations et à examiner les signalements.
+            La <a href="/join">page Participer</a> décrit les façons de contribuer. Vous pouvez y trouver le format pour déposer une objection ou un contre-exemple.
           </dd>
         </div>
       </dl>

@@ -6,12 +6,12 @@ import { findingSteps } from '#lib/finding-guide.ts'
 import { etatLabel, formatDateTime, formatLegiDate } from '#lib/format.ts'
 import type { PageProps } from './$types'
 
-const STATUS: Record<string, { label: string; pill: string }> = {
-  candidate: { label: 'Candidat', pill: 'pill-sky' },
-  reproduced: { label: 'Reproduit', pill: 'pill-amber' },
-  qualified: { label: 'Qualifié par un juriste', pill: 'pill-emerald' },
-  published: { label: 'Publié après verdict humain', pill: 'pill-emerald' },
-  rejected: { label: 'Écarté par un juriste', pill: 'pill-coral' },
+const STATUS_PILLS: Record<string, string> = {
+  candidate: 'pill-sky',
+  reproduced: 'pill-amber',
+  qualified: 'pill-emerald',
+  published: 'pill-emerald',
+  rejected: 'pill-coral',
 }
 
 let { data }: PageProps = $props()
@@ -20,7 +20,7 @@ const rejected = $derived(item.status === 'rejected')
 const pending = $derived(item.status === 'candidate' || item.status === 'reproduced')
 const title = $derived(item.type === 'SYNTAXE' ? 'Défaut typographique' : item.typeLabel)
 const currentStep = $derived(findingSteps.findIndex((step) => step.status === item.status))
-const status = $derived(STATUS[item.status] ?? { label: 'Statut indisponible', pill: 'pill-neutral' })
+const statusPill = $derived(STATUS_PILLS[item.status] ?? 'pill-neutral')
 const otherArticles = $derived(
   item.articles.filter((article) => article.id !== item.source?.id && article.id !== item.target?.id),
 )
@@ -38,7 +38,7 @@ function articleLabel(ref: typeof item.source, fallback: string) {
 
 <svelte:head>
   <title>{title} · {item.id} · BugDeLoi</title>
-  <meta name="description" content="Le texte concerné, les contrôles effectués et l’état de la relecture humaine pour le dossier {item.id}." />
+  <meta name="description" content="Le texte concerné, les contrôles effectués et le statut du constat pour le dossier {item.id}." />
 </svelte:head>
 
 <article>
@@ -52,25 +52,24 @@ function articleLabel(ref: typeof item.source, fallback: string) {
       <h1 class="text-4xl tracking-tight sm:text-5xl">{title}</h1>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <code class="text-sm text-muted">{item.id}</code>
-        <span class="pill {status.pill}">{status.label}</span>
+        {#if !pending}<span class="pill {statusPill}">{item.statusLabel}</span>{/if}
       </div>
 
       {#if pending}
         <div class="max-w-3xl space-y-1 rounded-[var(--radius-lg)] border border-amber-line bg-notice p-5 text-notice-ink">
-          <p class="font-semibold">En attente de qualification</p>
+          <p class="font-semibold">{item.statusLabel}</p>
           <p class="text-sm leading-relaxed">
             {#if item.status === 'reproduced'}
-              Deux programmes indépendants ont retrouvé ce signalement. Un juriste doit encore relire le texte et
-              signer son verdict. Le signalement ne compte pas parmi les anomalies qualifiées.
+              Une chaîne indépendante a retrouvé ce résultat. Le constat figure au registre public avec son certificat.
             {:else}
-              Un premier programme a repéré ce signalement. Un contrôle indépendant doit d’abord retrouver le résultat.
-              Si ce contrôle le confirme, un juriste pourra examiner le dossier. Le signalement ne compte pas parmi
-              les anomalies qualifiées.
+              Un premier programme a repéré ce signalement. Il reste hors des compteurs publics jusqu’à sa reproduction indépendante.
             {/if}
           </p>
         </div>
       {/if}
-      <ShareBar title={title} text={`${title} · ${item.id} (${status.label}) · BugDeLoi`} />
+      {#if item.status === 'published'}
+        <ShareBar title={title} text={`${title} · ${item.id} (${item.statusLabel}) · BugDeLoi`} />
+      {/if}
     </div>
   </header>
 
@@ -91,7 +90,7 @@ function articleLabel(ref: typeof item.source, fallback: string) {
           />
           <p class="leading-relaxed text-muted">
             Un renvoi à un ancien texte peut être volontaire. Une règle de transition peut, par exemple, maintenir
-            les anciennes règles pour certaines situations. Un juriste examine le contexte du renvoi pour trancher.
+            les anciennes règles pour certaines situations.
           </p>
           <Disclosure title="Afficher le signalement enregistré par le programme">
             <p class="text-sm leading-relaxed">{item.claim}</p>
@@ -113,17 +112,17 @@ function articleLabel(ref: typeof item.source, fallback: string) {
               aria-current={active ? 'step' : undefined}
             >
               <p class="font-display text-lg font-bold">{step.term}</p>
-              <p class="pill {(active || reached ? STATUS[step.status]?.pill : null) ?? 'pill-neutral'}">
-                {active ? 'Étape actuelle' : reached ? 'Étape terminée' : rejected ? 'Étape non atteinte' : 'Étape à venir'}
+              <p class="pill {(active || reached ? STATUS_PILLS[step.status] : null) ?? 'pill-neutral'}">
+                {active ? 'Étape actuelle' : reached ? 'Étape terminée' : rejected ? 'Étape non atteinte' : 'Étape possible'}
               </p>
               <p class="text-sm leading-relaxed text-muted">{step.definition}</p>
             </li>
           {/each}
         </ol>
         {#if rejected}
-          <p class="text-sm text-muted">Un juriste a écarté le signalement. <a href="#verdict">Lire son motif</a>.</p>
+          <p class="text-sm text-muted">Le mainteneur a écarté le signalement. <a href="#verdict">Lire son motif</a>.</p>
         {:else if item.humanQualified}
-          <p class="text-sm"><a href="#verdict">Lire le verdict du juriste</a></p>
+          <p class="text-sm"><a href="#verdict">Lire le verdict du mainteneur</a></p>
         {/if}
       </section>
 
@@ -196,19 +195,19 @@ function articleLabel(ref: typeof item.source, fallback: string) {
         </section>
 
         <section class="min-w-0 space-y-3 rounded-[var(--radius-xl)] border border-line bg-surface p-5 sm:p-6" aria-labelledby="verdict">
-          <h2 id="verdict" class="text-2xl sm:text-3xl">Verdict humain</h2>
+          <h2 id="verdict" class="text-2xl sm:text-3xl">Verdict du mainteneur</h2>
           {#if item.qualification}
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <AuthorChip handle={item.qualification.reviewer} roleLabel="Relecture humaine" size="sm" />
+              <AuthorChip handle={item.qualification.reviewer} roleLabel="Mainteneur" size="sm" />
               <time class="text-sm text-muted" datetime={item.qualification.qualified_at}>
                 {formatDateTime(item.qualification.qualified_at)}
               </time>
             </div>
-            <p class="pill {status.pill}">{VERDICT_LABEL[item.qualification.verdict]}</p>
+            <p class="pill {statusPill}">{VERDICT_LABEL[item.qualification.verdict]}</p>
             <p class="whitespace-pre-wrap leading-relaxed">{item.qualification.note}</p>
-            <p class="text-sm"><a href="https://github.com/theonaciri/bugdeloi/commit/{item.qualification.commit}" rel="external">Consulter le verdict signé sur GitHub</a></p>
+            <p class="text-sm"><a href="https://github.com/theonaciri/bugdeloi/commit/{item.qualification.commit}" rel="external">Voir le commit du verdict sur GitHub</a></p>
           {:else if pending}
-            <p class="leading-relaxed text-muted">Un juriste doit encore déterminer si le signalement correspond à un défaut du texte, à une lacune ou à un choix volontaire.</p>
+            <p class="leading-relaxed text-muted">Le mainteneur consigne un verdict lorsqu’il valide un constat pour le mettre en avant ou qu’il écarte un signalement.</p>
           {:else}
             <p class="text-muted">Le détail du verdict est indisponible dans ce dossier.</p>
           {/if}

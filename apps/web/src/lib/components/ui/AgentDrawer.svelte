@@ -33,7 +33,7 @@ const serverTools = [
     name: 'list_findings',
     label: 'Constats reproduits (5)',
     args: { status: 'reproduced', limit: 5 },
-    desc: 'Constats reproduits avant qualification humaine.',
+    desc: 'Constats reproduits, non relus par un humain.',
   },
   {
     name: 'get_c03_experiment',
@@ -129,7 +129,7 @@ async function runServerTool(name: string, args: Record<string, unknown>) {
         {#if tab === 'mcp'}
           <div class="space-y-3">
             <p class="text-xs text-muted">
-              Exécutez un appel JSON-RPC 2.0 réel sur <code class="text-ink">POST /api/mcp</code> (lecture seule, inclut les constats pré-qualification marqués comme non qualifiés).
+              Exécutez un appel JSON-RPC 2.0 réel sur <code class="text-ink">POST /api/mcp</code> (lecture seule, accès aux constats reproduits avec leur statut).
             </p>
             <div class="grid gap-2 sm:grid-cols-2">
               {#each serverTools as t (t.name)}

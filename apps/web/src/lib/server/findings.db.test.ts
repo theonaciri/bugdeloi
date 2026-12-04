@@ -1,7 +1,15 @@
 import { expect, test } from 'bun:test'
 import { createSql, type Db, event, finding, schema } from '@bugdeloi/db'
 import { drizzle } from 'drizzle-orm/postgres-js'
-import { eventDetail, findingDetail, publicFindings, rejectedFindings, workingFindings } from './queries.ts'
+import {
+  eventDetail,
+  feedEvents,
+  findingDetail,
+  publicFindingCounts,
+  rejectedFindings,
+  validatedFindings,
+  workingFindings,
+} from './queries.ts'
 
 const url =
   process.env.TEST_DATABASE_URL ?? 'postgres://ubuntu@localhost:5432/bugdeloi_test?host=/var/run/postgresql'
@@ -38,6 +46,7 @@ test.skipIf(!reachable)('requêtes publiques et cimetière sur bugdeloi_test', a
     await expect(
       database.transaction(async (tx) => {
         const db = tx as unknown as Db
+        const before = await publicFindingCounts(db)
         await tx.insert(finding).values(
           fixtures.map(({ id, status, qualification }) => ({
             id,
@@ -67,7 +76,10 @@ test.skipIf(!reachable)('requêtes publiques et cimetière sur bugdeloi_test', a
           })),
         )
         const ids = new Set(fixtures.map(({ id }) => id))
-        expect((await publicFindings(db)).map(({ id }) => id).filter((id) => ids.has(id))).toEqual([
+        const after = await publicFindingCounts(db)
+        expect(after.reproduced - before.reproduced).toBe(1)
+        expect(after.validated - before.validated).toBe(2)
+        expect((await validatedFindings(db)).map(({ id }) => id).filter((id) => ids.has(id))).toEqual([
           'F-2099-7026',
           'F-2099-7027',
         ])
@@ -82,6 +94,10 @@ test.skipIf(!reachable)('requêtes publiques et cimetière sur bugdeloi_test', a
         for (const { id } of fixtures.slice(2, 6)) expect(await findingDetail(id, db)).toBeNull()
         for (const { id } of fixtures.slice(6)) expect((await findingDetail(id, db))?.id).toBe(id)
         const reproducedDetail = await findingDetail('F-2099-7021', db)
+        expect(reproducedDetail).toMatchObject({
+          statusLabel: 'Reproduit, non relu par un humain',
+          humanQualified: false,
+        })
         expect(reproducedDetail?.reproduction).toEqual({
           source: 'seconde source fictive',
           verdict: 'confirmé',
@@ -91,6 +107,7 @@ test.skipIf(!reachable)('requêtes publiques et cimetière sur bugdeloi_test', a
           expect.objectContaining({
             id: 'F-2099-7021',
             humanQualified: false,
+            statusLabel: 'Reproduit, non relu par un humain',
             reproductionSource: 'seconde source fictive',
             reproductionVerdict: 'confirmé',
           }),
@@ -125,6 +142,7 @@ test.skipIf(!reachable)(
               { type: 'finding.candidate', actor: 'test', subject: 'F-2099-7020' },
               { type: 'finding.rejected', actor: 'test', subject: 'F-2099-7028' },
               { type: 'finding.qualified', actor: 'test', subject: 'F-2099-7026' },
+              { type: 'finding.reproduced', actor: 'test', subject: 'F-2099-7021' },
               {
                 type: 'reproduction.finished',
                 actor: 'test',
@@ -137,12 +155,19 @@ test.skipIf(!reachable)(
               },
             ])
             .returning({ id: event.id })
-          const [candidate, rejected, qualified, reproduction, sweep] = rows.map(({ id }) => id)
-          if (!candidate || !rejected || !qualified || !reproduction || !sweep)
+          const [candidate, rejected, qualified, reproduced, reproduction, sweep] = rows.map(({ id }) => id)
+          if (!candidate || !rejected || !qualified || !reproduced || !reproduction || !sweep)
             throw new Error('Événements fictifs absents')
           expect(await eventDetail(candidate, db)).toBeNull()
           expect(await eventDetail(rejected, db)).toBeNull()
           expect(await eventDetail(qualified, db)).toMatchObject({ findingHref: '/anomalies/F-2099-7026' })
+          expect(await eventDetail(reproduced, db)).toMatchObject({
+            headline: 'Constat F-2099-7021 · reproduit, non relu par un humain',
+            findingHref: '/anomalies/F-2099-7021',
+          })
+          const feed = await feedEvents(50, db)
+          expect(feed.find(({ id }) => id === reproduced)?.headline).toContain('non relu par un humain')
+          expect(feed.some(({ id }) => id === candidate || id === rejected)).toBe(false)
           const reproductionDetail = await eventDetail(reproduction, db)
           expect(reproductionDetail).toMatchObject({ summary: null })
           expect(reproductionDetail).not.toHaveProperty('payload')

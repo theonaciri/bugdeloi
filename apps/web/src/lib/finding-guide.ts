@@ -1,24 +1,26 @@
+import { REPRODUCED_FINDING_LABEL, VALIDATED_FINDING_LABEL } from '@bugdeloi/core/findings'
+
 export const findingSteps = [
   {
     status: 'candidate',
-    term: '1. Candidat',
+    term: 'Candidat',
     definition: 'Un premier programme automatique repère une anomalie potentielle dans le texte de loi.',
   },
   {
     status: 'reproduced',
-    term: '2. Reproduit',
+    term: REPRODUCED_FINDING_LABEL,
     definition:
-      'Une seconde chaîne indépendante retrouve le même constat sur des archives traitées séparément.',
+      'Une chaîne indépendante retrouve le résultat. La fiche et le certificat entrent au registre public.',
   },
   {
     status: 'qualified',
-    term: '3. Qualifié',
+    term: VALIDATED_FINDING_LABEL,
     definition:
-      'Un relecteur humain examine le texte, confirme un défaut ou une lacune et signe publiquement son verdict.',
+      'Le mainteneur retient un défaut du texte ou une lacune et consigne son verdict dans un commit.',
   },
   {
     status: 'published',
-    term: '4. Publié',
-    definition: 'La fiche complète entre au registre public avec son certificat de rejeu.',
+    term: 'Mis en avant',
+    definition: 'Le projet met en avant le constat validé. La mise en avant est inscrite au journal.',
   },
 ] as const

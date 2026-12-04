@@ -175,7 +175,7 @@ export async function publishFindings(db: Db, ids: string[]) {
       if (row.status !== 'qualified') throw new Error(`${id} : statut ${row.status}, qualified attendu.`)
       const qualification = findingQualification(row.certificate)
       if (!qualification || qualifiedStatus(qualification.verdict) !== 'qualified') {
-        throw new Error(`${id} : qualification humaine favorable absente du certificat.`)
+        throw new Error(`${id} : verdict favorable du mainteneur absent du certificat.`)
       }
       await tx.update(finding).set({ status: 'published', updatedAt: now }).where(eq(finding.id, id))
       await tx.insert(event).values({

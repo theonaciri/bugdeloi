@@ -43,8 +43,8 @@ const levels = $derived.by(() => {
 })
 const totalArticles = $derived((snap?.codes ?? []).reduce((sum, c) => sum + c.inForce, 0))
 
-const reproducedCount = $derived(snap?.pipeline.reproducedCount ?? 0)
-const qualifiedCount = $derived((snap?.pipeline.qualifiedCount ?? 0) + (snap?.pipeline.publishedCount ?? 0))
+const reproducedCount = $derived(snap?.findings.reproduced ?? 0)
+const validatedCount = $derived(snap?.findings.validated ?? 0)
 
 const joinUrl = $derived(`${data.origin}/join.txt`)
 const mcpCommand = $derived(`claude mcp add --transport http bugdeloi ${data.origin}/api/mcp`)
@@ -193,7 +193,7 @@ const c03Deltas = $derived(
           <p>
             Réplication aveugle des allocations familiales : {c03.scores.completed.passed} cas officiels Inria sur
             {c03.scores.completed.total} concordent à l’euro près, et {c03Deltas.length} divergences de lecture restent
-            en attente d’arbitrage par un juriste.
+            non tranchées.
           </p>
         {/snippet}
 
@@ -238,11 +238,11 @@ const c03Deltas = $derived(
           claim={`Allocations familiales outre-mer : ${c03.scores.completed.passed} cas sur ${c03.scores.completed.total} concordent avec le programme de référence Inria, et ${c03Deltas.length} lectures opposées apparaissent en Guyane (${c03Deltas[0]?.deltaLabel ?? ''}) et à Mayotte (${c03Deltas[1]?.deltaLabel ?? ''}).`}
           code="CSS"
           codeLabel="Allocations familiales · CSS"
-          verdict={`${c03Deltas.length} écarts · à qualifier`}
+          verdict={`${c03Deltas.length} écarts non tranchés`}
           verdictTone="watch"
           authorInstitution="inria"
-          shareTitle={`BugDeLoi · ${c03Deltas.length} écarts à qualifier sur les allocations familiales outre-mer`}
-          shareText={`Réplication aveugle C0.3 : ${c03.scores.completed.passed}/${c03.scores.completed.total} cas Inria alignés et ${c03Deltas.length} lectures opposées en Guyane et à Mayotte, en attente de juriste.`}
+          shareTitle={`BugDeLoi · ${c03Deltas.length} écarts non tranchés sur les allocations familiales outre-mer`}
+          shareText={`Réplication aveugle C0.3 : ${c03.scores.completed.passed}/${c03.scores.completed.total} cas Inria alignés et ${c03Deltas.length} lectures opposées en Guyane et à Mayotte, encore non tranchées.`}
           sharePath="/experiences/allocations"
           contextLinks={[
             { label: 'Étude C0.3 · Guyane et Mayotte', href: '/experiences/allocations', meta: `${c03.scores.completed.passed}/${c03.scores.completed.total}` },
@@ -314,8 +314,8 @@ const c03Deltas = $derived(
       {#if snap && feedFilter === 'all'}
         {#snippet sweepSummary()}
           <p>
-            Deux détecteurs indépendants ont balayé les trois grands codes pour repérer les renvois vers des articles
-            abrogés. Aucun constat n’est compté comme anomalie publique avant qualification signée par un humain.
+            Le balayage C0.2 repère les renvois vers des articles abrogés et des défauts typographiques.
+            Les compteurs couvrent tous les types de constats du registre.
           </p>
         {/snippet}
 
@@ -334,17 +334,18 @@ const c03Deltas = $derived(
         <FactCard
           id="fil-balayage"
           railLabel="C0.2"
-          claim={`${formatInt(reproducedCount)} renvois vers des textes abrogés, reproduits par deux chaînes indépendantes, attendent une qualification humaine ; ${formatInt(qualifiedCount)} ont déjà été qualifiés.`}
+          claim={`${formatInt(reproducedCount)} constats reproduits, non relus par un humain. ${formatInt(validatedCount)} validés par le mainteneur.`}
           code="CORPUS"
           codeLabel="Trois grands codes"
-          verdict={`${formatInt(reproducedCount)} en attente · ${formatInt(qualifiedCount)} qualifiés`}
+          verdict="Reproduction indépendante"
           verdictTone="live"
           authorInstitution="sweep"
           shareTitle="BugDeLoi · Balayage des renvois entre articles de loi"
-          shareText={`${formatInt(reproducedCount)} renvois reproduits par deux chaînes indépendantes sur BugDeLoi, en attente de qualification humaine.`}
+          shareText={`${formatInt(reproducedCount)} constats reproduits, non relus par un humain. ${formatInt(validatedCount)} validés par le mainteneur.`}
           sharePath="/anomalies"
           contextLinks={[
-            { label: 'Liste des constats reproduits', href: '/anomalies', meta: `${formatInt(reproducedCount)} en attente` },
+            { label: 'Parcourir le registre des constats', href: '/anomalies' },
+            { label: 'Consulter la méthode de comptage', href: '/methode#compteur-relecture' },
             { label: 'Cimetière des constats écartés', href: '/anomalies/cimetiere' },
           ]}
           summary={sweepSummary}
@@ -381,7 +382,7 @@ const c03Deltas = $derived(
           OpenFisca ou dérivation écrite).
         </p>
         <p>
-          La qualification d’une anomalie exige un commit humain signé. Consultez
+          Le mainteneur consigne son verdict dans un commit avant toute mise en avant. Consultez
           <a href="/methode">la méthode complète</a> et le <a href="/registre">registre public des comptes</a>.
         </p>
       </div>

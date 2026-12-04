@@ -67,13 +67,6 @@ export interface RunInfo {
 export interface PipelineStats {
   articlesChecked: number
   linksTotal: number
-  reproducedByType: Record<string, number>
-  candidateCount: number
-  reproducedCount: number
-  withdrawnCount: number
-  rejectedCount: number
-  qualifiedCount: number
-  publishedCount: number
   lastSweepAt: string | null
   lastSweepId: number | null
   detectors: Record<string, string>
@@ -105,6 +98,7 @@ export interface FindingPreview {
   excerpt: { before: string; marked: string; after: string } | null
   reproductionSource: string | null
   reproductionVerdict: string | null
+  statusLabel: string
   humanQualified: boolean
 }
 
@@ -113,7 +107,7 @@ export interface Snapshot {
   /** Vrai si la base contient les données fictives de `scripts/seed-dev.ts`. */
   fictional: boolean
   codes: CodeProgress[]
-  findings: { public: number; pendingReview: number }
+  findings: { reproduced: number; validated: number }
   replications: { passed: number; total: number; last: RunInfo | null }
   coverage: { sources: number; cited: number; matched: number }
   events: PublicEvent[]

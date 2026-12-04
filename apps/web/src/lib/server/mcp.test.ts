@@ -30,16 +30,19 @@ describe('MCP Streamable HTTP', () => {
       }),
     )
     expect(response.headers.get('cache-control')).toBe('no-store')
-    expect(await response.json()).toMatchObject({
+    const initialized = await response.json()
+    expect(initialized).toMatchObject({
       jsonrpc: '2.0',
       id: 1,
       result: {
         protocolVersion: '2025-03-26',
         capabilities: { tools: {}, resources: {} },
         serverInfo: { name: 'bugdeloi', version: '0.1.0' },
-        instructions: expect.stringContaining('candidate et reproduced'),
       },
     })
+    expect(initialized.result.instructions).toContain('reproduit, non relu par un humain')
+    expect(initialized.result.instructions).toContain('validés par le mainteneur')
+    expect(initialized.result.instructions).toContain('candidats sont hors compteurs publics')
     expect(mcpManifest(origin)).toMatchObject({ name: 'bugdeloi-mcp', endpoint: '/api/mcp' })
     expect(await (await post(rpc('ping'))).json()).toEqual({ jsonrpc: '2.0', id: 1, result: {} })
   })

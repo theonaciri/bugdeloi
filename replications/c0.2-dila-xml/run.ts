@@ -284,11 +284,18 @@ async function main() {
       if (r.verdict === 'confirmé') {
         const n = await tx`
           update finding
-             set certificate = certificate || jsonb_build_object('independent_reproduction_dila_xml', ${tx.json(note)}::jsonb),
+             set certificate = certificate || jsonb_build_object(
+                   'independent_reproduction_before_dila_xml', certificate -> 'independent_reproduction',
+                   'independent_reproduction', ${tx.json(note)}::jsonb,
+                   'independent_reproduction_dila_xml', ${tx.json(note)}::jsonb
+                 ),
                  status = 'reproduced'
            where id = ${r.id} and type = 'REF_MORTE' and status = 'candidate'
              and not certificate ? 'independent_reproduction_dila_xml'`
-        applied.reproduced += n.count
+        if (n.count > 0) {
+          await tx`insert into event (type, actor, subject) values ('finding.reproduced', ${AGENT}, ${r.id})`
+          applied.reproduced += n.count
+        }
       } else if (r.verdict === 'infirmé') {
         const withdrawal = { reason: 'independent_reproduction', by: CHECKER, at: checkedAt, note: r.reason }
         const n = await tx`

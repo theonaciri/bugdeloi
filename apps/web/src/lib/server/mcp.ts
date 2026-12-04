@@ -72,13 +72,17 @@ const tools = [
     },
     ['legiarti'],
   ),
-  tool('list_findings', 'Parcourir les constats par statut. Par défaut, affiche les constats reproduits.', {
-    status: { type: 'string', enum: FINDING_STATUSES },
-    type: { type: 'string', enum: FINDING_TYPES },
-    code: codeProperty,
-    limit: { type: 'integer', minimum: 1, maximum: FINDINGS_LIMIT_MAX },
-    offset: { type: 'integer', minimum: 0, maximum: FINDINGS_OFFSET_MAX },
-  }),
+  tool(
+    'list_findings',
+    'Parcourir les constats par statut. Par défaut, affiche les constats reproduits, non relus par un humain.',
+    {
+      status: { type: 'string', enum: FINDING_STATUSES },
+      type: { type: 'string', enum: FINDING_TYPES },
+      code: codeProperty,
+      limit: { type: 'integer', minimum: 1, maximum: FINDINGS_LIMIT_MAX },
+      offset: { type: 'integer', minimum: 0, maximum: FINDINGS_OFFSET_MAX },
+    },
+  ),
   tool(
     'get_finding',
     'Lire le certificat, les extraits, la reproduction indépendante et la commande de reproduction.',

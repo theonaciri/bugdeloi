@@ -51,7 +51,7 @@ export function buildCertificate(
     provenance: { sweep_run_id: runId, first_seen_at: new Date().toISOString() },
     replay: `bun packages/sweep/src/cli.ts replay ${findingId}`,
     status_note:
-      'Candidat non qualifié, calculé sans LLM. Rien ici ne vaut qualification : seul un relecteur humain conclut (AGENTS.md §4.4).',
+      'Ce certificat documente le signalement automatique initial. La reproduction indépendante rend le constat public. Le mainteneur consigne son verdict avant toute mise en avant (AGENTS.md §4.4).',
   }
 }
 

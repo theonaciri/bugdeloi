@@ -78,20 +78,19 @@ const sampleFunnel: FunnelStage[] = [
   },
   {
     id: 'reproduced',
-    label: 'Constats reproduits par chaîne indépendante',
+    label: 'Constats reproduits, non relus par un humain',
     count: 1119,
-    sublabel: '1 110 renvois vers articles abrogés · 9 défauts typographiques (non qualifiés)',
-    detail:
-      'Reproduits depuis les XML DILA bruts et Tricoteuses. Accessibles aux agents et relecteurs avant verdict humain.',
+    sublabel: '1 110 renvois vers articles abrogés · 9 défauts typographiques',
+    detail: 'Reproduits depuis les XML DILA bruts et Tricoteuses. Ces constats figurent au registre public.',
     tone: 'amber',
   },
   {
     id: 'qualified',
-    label: 'Anomalies qualifiées par un humain',
+    label: 'Constats validés par le mainteneur',
     count: 0,
     sublabel: 'Premier dossier prêt : 9 défauts typographiques',
     detail:
-      'Seul un verdict humain commité dans Git fait passer un constat dans le compteur public des anomalies qualifiées.',
+      'Le verdict favorable du mainteneur figure dans un commit. La validation précède la mise en avant.',
     tone: 'emerald',
   },
 ]
@@ -169,7 +168,7 @@ const sampleRace: RaceTrack[] = [
     id: 'c02',
     title: 'C0.2 · Balayage mécanique',
     subtitle: '4 détecteurs sans LLM',
-    summary: '1 119 constats reproduits · verdict attendu',
+    summary: '1 119 constats reproduits, non relus par un humain',
     statusBadge: 'Dossier prêt',
     statusTone: 'amber',
     href: '/anomalies',
@@ -183,9 +182,9 @@ const sampleRace: RaceTrack[] = [
       },
       {
         id: 'r3',
-        label: 'Verdict humain',
+        label: 'Verdict du mainteneur',
         state: 'blocked',
-        detail: 'Premier lot de 9 défauts typographiques prêt à qualifier.',
+        detail: 'Exemple de lot de 9 défauts typographiques reproduits.',
       },
     ],
   },
@@ -368,7 +367,7 @@ $effect(() => {
           <h3 class="text-lg">Étiquettes d’état</h3>
           <div class="flex flex-wrap items-center gap-2">
             <Badge variant="brand" pulse>En direct</Badge>
-            <Badge variant="amber">Avant verdict humain</Badge>
+            <Badge variant="amber" class="font-display text-small whitespace-normal leading-snug">Reproduit, non relu par un humain</Badge>
             <Badge variant="danger">Désaccord</Badge>
             <Badge variant="default">LEGIARTI</Badge>
           </div>
@@ -416,11 +415,11 @@ $effect(() => {
               {#snippet content()}
                 <p class="font-semibold text-ink">Constat reproduit</p>
                 <p class="mt-1 text-xs leading-relaxed text-muted">
-                  Confirmé par une chaîne indépendante, en attente d’un verdict humain signé.
+                  Une chaîne indépendante a retrouvé ce résultat. La fiche est publique.
                 </p>
               {/snippet}
             </HoverCard>
-            reste distinct d’une anomalie qualifiée.
+            porte la mention « reproduit, non relu par un humain ».
           </p>
         </div>
 
@@ -561,7 +560,7 @@ $effect(() => {
             <pre class="max-h-72 overflow-auto rounded bg-black/40 p-3.5 text-[0.72rem] leading-relaxed text-obs-ink/90"><code>{mcpResponse}</code></pre>
           {:else}
             <p class="py-6 text-sm text-obs-muted">
-              Cliquez sur <strong class="text-obs-ink">Appeler POST /api/mcp</strong> pour consulter les constats reproduits avant qualification humaine.
+              Cliquez sur <strong class="text-obs-ink">Appeler POST /api/mcp</strong> pour consulter les constats reproduits, non relus par un humain.
             </p>
           {/if}
         </div>

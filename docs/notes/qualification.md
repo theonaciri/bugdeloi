@@ -1,6 +1,6 @@
-# Notes — qualification humaine des anomalies
+# Notes — validation des constats par le mainteneur
 
-Le dossier est généré dans `qualifications/dossiers/`, ignoré par Git. Sans filtre, il prend au plus
+Avant une mise en avant ou un rejet, le mainteneur peut générer un dossier de travail. Le dossier est généré dans `qualifications/dossiers/`, ignoré par Git. Sans filtre, il prend au plus
 25 constats reproduits, tous types confondus. Pour un statut donné, les fiches sans indice textuel de
 légitimité passent en premier. `--seed` départage les fiches d’une même priorité dans un ordre
 reproductible à jeu de certificats inchangé. Les extraits proviennent du certificat. Pour les renvois,
@@ -14,17 +14,23 @@ bun packages/sweep/src/cli.ts qualify qualifications/verdicts/AAAA-MM-JJ-handle.
 bun packages/sweep/src/cli.ts publish F-AAAA-NNNN
 ```
 
-Le relecteur crée et commite son fichier en suivant `qualifications/verdicts/EXEMPLE.yaml.sample`.
-Chaque entrée comporte un identifiant unique, un verdict, une note motivée et le handle du relecteur,
+Le mainteneur crée et commite son fichier en suivant `qualifications/verdicts/EXEMPLE.yaml.sample`.
+Chaque entrée comporte un identifiant unique, un verdict, une note motivée et le handle du mainteneur,
 identique à celui du nom du fichier. Le CLI lit le blob Git, compare l’index et le fichier local et
-enregistre le dernier commit ayant touché le fichier. Le rapprochement entre le commit et le relecteur
+enregistre le dernier commit ayant touché le fichier. Le rapprochement entre le commit et le mainteneur
 relève de la revue du dépôt. Un lot est appliqué dans une transaction avec ses événements. Le même
-lot peut être rejoué sans effet, y compris après publication.
+lot peut être rejoué sans effet, y compris après mise en avant.
 
-Le registre et le compteur sélectionnent `qualified` et `published`. Le cimetière exige un statut
-`rejected`, un verdict défavorable et les champs de traçabilité Git. Le journal public continue à
-afficher les événements de qualification favorable et de publication. Les pages sont en lecture seule
-avec la politique de cache des pages de données.
+Le registre est public dès la reproduction indépendante. Les deux compteurs lisent la table `finding`.
+Le premier compte `reproduced` (« reproduits, non relus par un humain »). Le second compte `qualified`
+et `published` (« validés par le mainteneur »). Les candidats restent consultables hors compteurs.
+Le cimetière exige `rejected`, un verdict défavorable et les champs de traçabilité Git.
+Le journal et le flux Atom affichent les étapes publiques. Les anciens rejeux C0.2 ont une entrée de
+journal par lot. Les prochains ajoutent une entrée par constat reproduit, dans la transaction du rejeu.
+Les pages sont en lecture seule avec la politique de cache des pages de données.
+
+Le mainteneur lance `publish` après un verdict favorable appliqué par `qualify`. Le statut `published`
+consigne la mise en avant. Le projet ne prévoit pas de relecture systématique.
 
 Dépendance `yaml@2.8.3` dans le CLI sweep (ISC, sans dépendance transitive, maintenue). Le parseur
 détecte les clés répétées et les documents multiples. Le schéma métier rejette les entrées ambiguës.

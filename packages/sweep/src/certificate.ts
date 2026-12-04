@@ -1,7 +1,7 @@
 /**
  * Éléments communs des certificats : références de versions, indices (`hints`), JSON canonique.
  * Les certificats ne contiennent que des faits relisibles à la main (identifiants LEGI, dates,
- * extraits exacts) ; la qualification reste humaine (AGENTS.md §4.4).
+ * extraits exacts) ; le verdict relève du mainteneur (AGENTS.md §4.4).
  */
 import { legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
 import type { Lineage, Version } from './types.ts'

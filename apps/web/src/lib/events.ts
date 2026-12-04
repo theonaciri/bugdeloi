@@ -22,8 +22,8 @@ const diagrams = {
     to: 'Comparer les constats',
     relation: '',
   },
-  review: { from: 'Constat reproduit', to: 'Verdict humain', relation: 'Relire' },
-  publication: { from: 'Verdict motivé', to: 'Fiche publique', relation: 'Publier' },
+  review: { from: 'Constat reproduit', to: 'Verdict du mainteneur', relation: 'Valider' },
+  publication: { from: 'Verdict motivé', to: 'Constat mis en avant', relation: 'Mettre en avant' },
   level: { from: 'Contrôles du nœud', to: 'Niveau affiché', relation: 'Actualiser' },
   deployment: { from: 'Version du code', to: 'Site en ligne', relation: 'Mettre en ligne' },
 } satisfies Record<string, Diagram>
@@ -164,31 +164,36 @@ const events: Record<string, Explanation> = {
     why: 'Des programmes cherchent des irrégularités, par exemple un article en vigueur qui renvoie vers un article abrogé.',
     meaning:
       'Les nombres d’articles examinés décrivent le périmètre du contrôle. Un signalement automatique reste un candidat.',
-    next: 'Une chaîne indépendante examine le signalement avant une éventuelle relecture humaine.',
+    next: 'Une chaîne indépendante examine le signalement.',
     diagram: diagrams.sweep,
   },
   'reproduction.finished': {
     title: 'Une chaîne indépendante a terminé son contrôle',
     why: 'Une autre chaîne examine les signalements sur des données traitées séparément.',
     meaning:
-      'La comparaison peut confirmer un constat, l’infirmer ou laisser la question ouverte. La qualification demande encore un verdict humain.',
-    next: 'Un humain peut examiner les constats reproduits et motiver son verdict.',
+      'La comparaison peut confirmer un constat, l’infirmer ou laisser la question ouverte. Les constats reproduits rejoignent le registre public.',
+    next: 'Le registre donne accès aux constats reproduits, non relus par un humain.',
+    diagram: diagrams.reproduction,
+  },
+  'finding.reproduced': {
+    title: 'Constat reproduit, non relu par un humain',
+    why: 'Une chaîne indépendante a retrouvé le résultat.',
+    meaning: 'La fiche et le certificat rejoignent le registre public.',
+    next: 'Le certificat permet de rejouer le contrôle.',
     diagram: diagrams.reproduction,
   },
   'finding.qualified': {
-    title: 'Un humain a qualifié un constat',
-    why: 'Un relecteur a examiné le constat reproduit et consigné son verdict motivé dans un commit.',
-    meaning:
-      'Le verdict favorable permet de compter le constat parmi les anomalies qualifiées. La publication est une étape distincte.',
-    next: 'Le projet peut passer la fiche au statut publié.',
+    title: 'Le mainteneur a validé un constat',
+    why: 'Le mainteneur a examiné le constat reproduit et consigné son verdict motivé dans un commit.',
+    meaning: 'Le constat rejoint le compteur des constats validés par le mainteneur.',
+    next: 'Le projet peut mettre le constat en avant.',
     diagram: diagrams.review,
   },
   'finding.published': {
-    title: 'Une anomalie qualifiée a été publiée',
-    why: 'Le projet rend le constat reproduit et qualifié consultable avec son certificat.',
-    meaning:
-      'La fiche documente le constat et le verdict humain. Une éventuelle modification du texte relève de la procédure législative ou réglementaire.',
-    next: 'Le lecteur peut consulter le verdict et reproduire le résultat à l’aide du certificat.',
+    title: 'Le projet a mis en avant un constat validé',
+    why: 'Le mainteneur a validé le constat avant sa mise en avant.',
+    meaning: 'La fiche présente le certificat et le verdict du mainteneur.',
+    next: 'Le certificat permet de rejouer le contrôle.',
     diagram: diagrams.publication,
   },
   'level.changed': {
@@ -227,6 +232,7 @@ export function eventHref(id: number) {
 export const journalGroupLabels = {
   'sweep.finished': 'contrôles automatiques',
   'reproduction.finished': 'contrôles indépendants',
+  'finding.reproduced': 'constats reproduits, non relus par un humain',
   'ingest.finished': 'chargements de textes officiels',
   'reference.promoted': 'mises à jour des articles ★',
   'desk.claimed': 'réservations de tâches',
