@@ -26,6 +26,7 @@ export async function appelerPont(scenarios: Scenario[] | RequeteIR, python = PY
   // -I : ignore le répertoire courant et les variables PYTHON* ; -B : aucun fichier .pyc.
   const processus = Bun.spawn([python, '-I', '-B', join(DOSSIER, 'compare_openfisca.py')], {
     stdin: new TextEncoder().encode(JSON.stringify(scenarios)),
+    env: { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' },
     stdout: 'pipe',
     stderr: 'pipe',
     timeout: DELAI_MS,

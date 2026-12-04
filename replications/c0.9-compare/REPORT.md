@@ -16,7 +16,7 @@ Correspondance `LEGIARTI000053542636.v1`, revenus 2025, OpenFisca-France 177.1.4
 - `LEGIARTI000053542636@2026-02-21` (N4)
 - `LEGIARTI000051219510@2025-02-16` (N4)
 
-Corpus `ad6ec94cb14d705eb7a10a7e93357bb05ff8bf94`. Image Catala `localhost/bugdeloi-catala@sha256:d62905c562db64c7ad8d7aebc0ae7032e035e0f41594b8b05be107fd8c63e26b`.
+Corpus `2e60fb210f23c6944b92f42d64ccfa9830e62107`. Image Catala `localhost/bugdeloi-catala@sha256:d62905c562db64c7ad8d7aebc0ae7032e035e0f41594b8b05be107fd8c63e26b`.
 
 1794 foyers, 6 sorties par foyer, 2 candidat(s).
 
@@ -26,8 +26,19 @@ Corpus `ad6ec94cb14d705eb7a10a7e93357bb05ff8bf94`. Image Catala `localhost/bugde
 | `difference_de_perimetre` |    133 |
 | `divergence_simulateur`   |    508 |
 
+Tolérances appliquées par sortie
+
+- `parts` · 0,000001 part
+- `bareme` · 0,25 EUR
+- `plafonnement_et_refaction` · 0,25 EUR
+- `decote` · 0,02 EUR
+- `cotisation_arrondie` · 0,005 EUR
+- `recouvrement` · 0,005 EUR
+
+### Candidats
+
 - `C09-b90dbb90028f` · `cotisation_arrondie` · `ir-celibataire-1-enfant-84578` / `ir-celibataire-1-enfant-84577`
-- `C09-3e22e5b0f8ef` · `decote` · `ir-celibataire-1-enfant-17401` / `ir-celibataire-1-enfant-17400`
+- `C09-3e22e5b0f8ef` · `decote` · `ir-celibataire-1-enfant-23393` / `ir-celibataire-1-enfant-23392`
 
 ## Limites
 
@@ -37,7 +48,5 @@ les réductions et crédits, les acomptes et les seuils propres aux autres impô
 Guadeloupe et Guyane représentent les deux régimes testés. Les seuils de calcul sont approchés
 par profils à ± 1 €, avec des recherches de bascule sur les sorties Catala et une borne à 1 M€.
 Les deux variables de décote et de cotisation incorporent les conventions d’arrondi de chaque moteur.
-Le barème et le plafonnement admettent 0,25 € d’écart, compte tenu des arrondis aux centimes
-Catala et de la représentation flottante OpenFisca. La tolérance de la décote est de 0,02 € et
-celle de la cotisation arrondie et du recouvrement de 0,005 €. Le dépôt de candidats en base est optionnel.
+Le dépôt de candidats en base est optionnel.
 Voir [la méthode](../../docs/notes/comparateur.md).
