@@ -182,10 +182,23 @@ test('lit toutes les pages d’une liste', async () => {
   const asked: string[] = []
   const read = async (url: string) => {
     asked.push(url)
-    return Array.from({ length: asked.length === 1 ? 100 : 1 }, (_, i) => i)
+    const hasNextPage = asked.length === 1
+    return { nodes: Array.from({ length: hasNextPage ? 100 : 1 }, (_, i) => i), hasNextPage }
   }
   expect((await pages('/pulls?state=open', read)).nodes).toHaveLength(101)
   expect(asked).toEqual(['/pulls?state=open&per_page=100&page=1', '/pulls?state=open&per_page=100&page=2'])
+})
+
+test('distingue la trentième page complète d’une liste tronquée', async () => {
+  for (const extraPage of [false, true]) {
+    let read = 0
+    const result = await pages('/pulls', async () => ({
+      nodes: Array.from({ length: 100 }, (_, i) => i),
+      hasNextPage: ++read < 30 || extraPage,
+    }))
+    expect(result.nodes).toHaveLength(3_000)
+    expect(result.truncated).toBe(extraPage)
+  }
 })
 
 describe('fusion sans humain', () => {
@@ -234,7 +247,8 @@ describe('fusion sans humain', () => {
       entries,
       {
         disarm: (id) => effect('disarm', id),
-        publish: (_, verdict) => effect('publish', verdict.state),
+        publish: (sha, verdict) =>
+          effect('publish', sha === head ? verdict.state : `${verdict.state} ${sha}`),
         arm: (state) => effect('arm', state.id),
         report: () => done.push('erreur'),
       },
@@ -253,12 +267,13 @@ describe('fusion sans humain', () => {
     expect(await run([judged()])).toEqual(['publish success', 'arm PR_1'])
   })
 
-  test('retire les fusions du robot et ne publie aucun succès sur une liste tronquée', async () => {
+  test('publie les blocages avant les retraits justifiés et conserve les autres demandes', async () => {
     const armed = judged({ id: 'PR_2', autoMergeBy: 'github-actions' })
-    expect(await run([judged(), armed], [], true)).toEqual([
-      'disarm PR_2',
+    const denied = { ...unreadable, id: 'PR_3', head: 'another' }
+    expect(await run([judged(), armed, denied], [], true)).toEqual([
+      'publish failure another',
       'publish failure',
-      'publish failure',
+      'disarm PR_3',
     ])
   })
 

@@ -199,11 +199,24 @@ function gateVerdict(judged: Judged[], head: string, listTruncated: boolean): Ve
  * avant toute publication ; rien n'est armé sans statut publié.
  */
 export async function apply(judged: Judged[], effects: Effects, listTruncated = false) {
+  if (listTruncated) {
+    // Publier les refus connus en premier, une fois par commit, avant toute tentative de retrait.
+    const heads = new Set([
+      ...judged.filter((entry) => entry.verdict.state === 'failure').map((entry) => entry.head),
+      ...judged.map((entry) => entry.head),
+    ])
+    for (const head of heads) {
+      await effects.publish(head, gateVerdict(judged, head, true)).catch(effects.report)
+    }
+  }
+
   const stuck = new Set<string>()
   const verdictOf = (head: string): Verdict => {
     if (stuck.has(head))
       return { state: 'failure', reason: 'La fusion armée par le robot n’a pas pu être retirée.' }
-    return gateVerdict(judged, head, listTruncated)
+    // Une liste tronquée bloque la fusion par son statut. Le retrait reste réservé aux cas
+    // où les verdicts déjà lus imposeraient un retrait même avec une liste complète.
+    return gateVerdict(judged, head, false)
   }
   const tried = new Set<Judged>()
   const withdraw = async () => {
@@ -219,6 +232,7 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
   await withdraw()
   // Second tour : les PR vues avant l'échec, sur un commit désormais en échec.
   await withdraw()
+  if (listTruncated) return
   for (const entry of judged) {
     const verdict = verdictOf(entry.head)
     try {
@@ -251,7 +265,7 @@ export function hidesHistory(text: Pick<Written, 'author' | 'userContentEdits'>)
 const repository = process.env.GITHUB_REPOSITORY ?? 'theonaciri/bugdeloi'
 const [owner = '', name = ''] = repository.split('/')
 
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
   const response = await fetch(`https://api.github.com${path}`, {
     ...init,
     headers: {
@@ -262,6 +276,11 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     signal: AbortSignal.timeout(30_000),
   })
   if (!response.ok) throw new Error(`${init.method ?? 'GET'} ${path} : HTTP ${response.status}`)
+  return response
+}
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await apiResponse(path, init)
   return (response.status === 204 ? null : await response.json()) as T
 }
 
@@ -279,13 +298,21 @@ interface Page<T> {
   nodes: T[]
 }
 
+async function readRestPage<T>(path: string): Promise<{ nodes: T[]; hasNextPage: boolean }> {
+  const response = await apiResponse(path)
+  return {
+    nodes: (await response.json()) as T[],
+    hasNextPage: /;\s*rel="next"/.test(response.headers.get('link') ?? ''),
+  }
+}
+
 /** Toutes les pages d'une liste de l'API REST (30 pages au plus). */
-export async function pages<T>(path: string, read: (url: string) => Promise<T[]> = (url) => api<T[]>(url)) {
+export async function pages<T>(path: string, read = readRestPage<T>) {
   const nodes: T[] = []
   for (let page = 1; page <= 30; page++) {
     const batch = await read(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`)
-    nodes.push(...batch)
-    if (batch.length < 100) return { nodes, truncated: false }
+    nodes.push(...batch.nodes)
+    if (!batch.hasNextPage) return { nodes, truncated: false }
   }
   return { nodes, truncated: true }
 }
