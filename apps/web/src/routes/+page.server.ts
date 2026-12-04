@@ -19,7 +19,6 @@ import {
   primaryTranslator,
 } from '#lib/server/queries.ts'
 import summary from '../../../../replications/c0.3/summary.json'
-import c06Summary from '../../../../replications/c0.6/summary.json'
 import type { PageServerLoad } from './$types'
 
 const reports = import.meta.glob<string>('../../../../docs/audits/verifications/2026-11-25-c0.3-*.md', {
@@ -75,20 +74,6 @@ const c03Spotlights = [
     verifications: readVerifications('Test12', reports, reportsUrl),
   },
 ]
-
-const c06Highlight = {
-  millesime: c06Summary.millesime,
-  sweepRangeEuros: c06Summary.sweepRangeEuros,
-  stepEuros: c06Summary.stepEuros,
-  householdCount: c06Summary.households.length,
-  totalCliffs: c06Summary.totalCliffs,
-  totalCliffs1657: c06Summary.totalCliffs1657,
-  totalKinks: c06Summary.totalKinks,
-  note: c06Summary.note,
-  sampleHousehold: c06Summary.households[0]?.label ?? 'Célibataire sans enfant (1 part)',
-  // Mesure du balayage C0.6 ou rien : aucune valeur de secours n'est publiée comme mesure.
-  cliff: c06Summary.households[0]?.cliff1657 ?? null,
-}
 
 /**
  * Exemple réel pour l'accueil : un article traduit du corpus, lu tel quel dans son fichier.
@@ -183,7 +168,6 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
     return {
       snapshot: snap,
       c03,
-      c06: c06Highlight,
       contributors: contributors ?? [],
       contributorsAvailable: contributors !== null,
       contributorTotal: totals?.contributors ?? null,
@@ -204,7 +188,6 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
     return {
       snapshot: null,
       c03,
-      c06: c06Highlight,
       contributors: [],
       contributorsAvailable: false,
       contributorTotal: null,
