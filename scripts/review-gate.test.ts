@@ -238,7 +238,7 @@ describe('fusion sans humain', () => {
   /** « failing » : débuts des effets qui échouent, par exemple « publish » ou « disarm PR_2 ». */
   const run = async (entries: Judged[], failing: string[] = [], listTruncated = false) => {
     const done: string[] = []
-    const effect = async (name: 'disarm' | 'publish' | 'arm', detail: string) => {
+    const effect = async (name: 'disarm' | 'disarm-if-owned' | 'publish' | 'arm', detail: string) => {
       const line = `${name} ${detail}`
       if (failing.some((f) => line.startsWith(f))) throw new Error(line)
       done.push(line)
@@ -247,6 +247,7 @@ describe('fusion sans humain', () => {
       entries,
       {
         disarm: (id) => effect('disarm', id),
+        disarmIfStillRobotOwned: (id) => effect('disarm-if-owned', id),
         publish: (sha, verdict) =>
           effect('publish', sha === head ? verdict.state : `${verdict.state} ${sha}`),
         arm: (state) => effect('arm', state.id),
@@ -275,13 +276,13 @@ describe('fusion sans humain', () => {
       'publish failure another',
       'disarm PR_3',
       'publish failure',
-      'disarm PR_2',
+      'disarm-if-owned PR_2',
     ])
   })
 
   test('retire aussi une fusion admissible si la liste est tronquée et que la publication échoue', async () => {
     const armed = judged({ id: 'PR_2', autoMergeBy: 'github-actions' })
-    expect((await run([armed], ['publish'], true)).sort()).toEqual(['disarm PR_2', 'erreur'])
+    expect((await run([armed], ['publish'], true)).sort()).toEqual(['disarm-if-owned PR_2', 'erreur'])
   })
 
   test('traite les retraits usuels dans l’ordre de lecture avant ceux dus à la troncature', async () => {
@@ -297,7 +298,7 @@ describe('fusion sans humain', () => {
     expect(done.filter((effect) => effect.startsWith('disarm'))).toEqual([
       'disarm PR_2',
       'disarm PR_3',
-      'disarm PR_1',
+      'disarm-if-owned PR_1',
     ])
     expect(done.find((effect) => effect.startsWith('publish'))).toBe('publish failure another')
   })
@@ -312,6 +313,9 @@ describe('fusion sans humain', () => {
         publish: (sha) => (sha === first.head ? unblock.promise : Promise.resolve()),
         disarm: async (id) => {
           disarmed.push(id)
+        },
+        disarmIfStillRobotOwned: async (id) => {
+          throw new Error(`vérification superflue pour ${id}`)
         },
         arm: async () => {
           throw new Error('fusion armée malgré une liste tronquée')

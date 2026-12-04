@@ -176,6 +176,7 @@ export function mergeAction(
 
 export interface Effects {
   disarm(id: string): Promise<void>
+  disarmIfStillRobotOwned(id: string): Promise<void>
   publish(head: string, verdict: Verdict): Promise<void>
   arm(pull: PullState): Promise<void>
   report(error: unknown): void
@@ -214,7 +215,8 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
     for (const entry of entries) {
       if (tried.has(entry) || mergeAction(entry, verdictOf(entry.head, incomplete)) !== 'disarm') continue
       tried.add(entry)
-      await effects.disarm(entry.id).catch((error) => {
+      const disarm = incomplete ? effects.disarmIfStillRobotOwned : effects.disarm
+      await disarm(entry.id).catch((error) => {
         stuck.add(entry.head)
         effects.report(error)
       })
@@ -516,11 +518,15 @@ async function publish(head: string, verdict: Verdict) {
   })
 }
 
-async function disarmAutoMerge(id: string) {
+async function disarmIfStillRobotOwned(id: string) {
   const { node } = await graphql<{
     node: { autoMergeRequest: { enabledBy: { login: string } | null } | null } | null
   }>('query($id:ID!){node(id:$id){... on PullRequest{autoMergeRequest{enabledBy{login}}}}}', { id })
   if (!robotArmed(node?.autoMergeRequest?.enabledBy?.login ?? null)) return
+  await disarmAutoMerge(id)
+}
+
+async function disarmAutoMerge(id: string) {
   await graphql(
     `mutation($id:ID!){disablePullRequestAutoMerge(input:{pullRequestId:$id}){clientMutationId}}`,
     { id },
@@ -598,7 +604,11 @@ if (import.meta.main) {
   } else if (requestsOnly) {
     for (const { pull } of judged) if (pull && needsReview(pull, Date.now())) waiting.push(pull)
   } else {
-    await apply(judged, { disarm: disarmAutoMerge, publish, arm: armAutoMerge, report }, open.truncated)
+    await apply(
+      judged,
+      { disarm: disarmAutoMerge, disarmIfStillRobotOwned, publish, arm: armAutoMerge, report },
+      open.truncated,
+    )
   }
   // La plus ancienne d'abord, une par passage.
   const next = waiting.sort((a, b) => a.headDate.localeCompare(b.headDate))[0]
