@@ -129,7 +129,7 @@ async function runServerTool(name: string, args: Record<string, unknown>) {
         {#if tab === 'mcp'}
           <div class="space-y-3">
             <p class="text-xs text-muted">
-              Exécutez un appel JSON-RPC 2.0 réel sur <code class="text-ink">POST /api/mcp</code> (lecture seule, accès aux constats reproduits avec leur statut).
+              Exécutez un appel JSON-RPC 2.0 réel sur <code class="text-ink">POST /api/mcp</code> (lecture seule, accès aux constats avec leur étape).
             </p>
             <div class="grid gap-2 sm:grid-cols-2">
               {#each serverTools as t (t.name)}

@@ -222,14 +222,14 @@ const entries: GlossaryEntry[] = [
     term: 'Constat',
     group: 'constats',
     short:
-      'Résultat d’un contrôle sur un texte de loi ou sa mise en œuvre. Un candidat est consultable et reste hors des compteurs jusqu’à sa reproduction indépendante.',
+      'Résultat d’un contrôle sur un texte de loi ou sa mise en œuvre. Le registre le compte dès sa détection.',
   },
   {
     id: 'reproduit',
     term: 'Reproduit',
     group: 'constats',
     short:
-      'Constat public retrouvé par une chaîne indépendante à partir de code et de données traités séparément. Le certificat est consultable dans le registre.',
+      'Constat dont un second programme retrouve le résultat à partir de code et de données traités séparément.',
   },
   {
     id: 'qualifie',

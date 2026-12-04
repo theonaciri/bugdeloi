@@ -23,7 +23,7 @@ const diagrams = {
     relation: '',
   },
   review: { from: 'Constat reproduit', to: 'Verdict du mainteneur', relation: 'Consigner' },
-  publication: { from: 'Constat reproduit', to: 'Constat mis en avant', relation: 'Mettre en avant' },
+  publication: { from: 'Constat détecté', to: 'Constat mis en avant', relation: 'Mettre en avant' },
   level: { from: 'Contrôles du nœud', to: 'Niveau affiché', relation: 'Actualiser' },
   deployment: { from: 'Version du code', to: 'Site en ligne', relation: 'Mettre en ligne' },
 } satisfies Record<string, Diagram>
@@ -163,22 +163,33 @@ const events: Record<string, Explanation> = {
     title: 'Les contrôles automatiques des textes sont terminés',
     why: 'Des programmes cherchent des irrégularités, par exemple un article en vigueur qui renvoie vers un article abrogé.',
     meaning:
-      'Les nombres d’articles examinés décrivent le périmètre du contrôle. Un signalement automatique reste un candidat.',
-    next: 'Une chaîne indépendante examine le signalement.',
+      'Les nombres d’articles examinés décrivent le périmètre du contrôle. Les constats sont publics dès leur détection.',
+    next: 'Un second programme peut examiner le signalement.',
     diagram: diagrams.sweep,
   },
   'reproduction.finished': {
     title: 'Une chaîne indépendante a terminé son contrôle',
     why: 'Une autre chaîne examine les signalements sur des données traitées séparément.',
-    meaning:
-      'La comparaison peut confirmer un constat, l’infirmer ou laisser la question ouverte. Les constats reproduits rejoignent le registre public.',
+    meaning: 'La comparaison peut confirmer un constat, l’infirmer ou laisser la question ouverte.',
     next: 'Le registre donne accès aux fiches et aux certificats.',
     diagram: diagrams.reproduction,
+  },
+  'finding.candidate': {
+    title: 'Un programme a détecté un constat',
+    why: 'Le détecteur a signalé un résultat.',
+    meaning: 'La fiche et son certificat sont publics dès la détection.',
+    next: 'Un second programme peut examiner le résultat.',
+  },
+  'finding.withdrawn': {
+    title: 'Un programme a retiré un constat',
+    why: 'Un contrôle automatique a retiré le constat.',
+    meaning: 'Le constat rejoint le cimetière.',
+    next: 'Sa fiche donne accès au motif.',
   },
   'finding.reproduced': {
     title: 'Constat reproduit',
     why: 'Une chaîne indépendante a retrouvé le résultat.',
-    meaning: 'La fiche et le certificat rejoignent le registre public.',
+    meaning: 'La fiche indique le résultat du second programme.',
     next: 'Le certificat permet de rejouer le contrôle.',
     diagram: diagrams.reproduction,
   },
@@ -191,15 +202,15 @@ const events: Record<string, Explanation> = {
   },
   'finding.published': {
     title: 'Le projet a mis en avant un constat',
-    why: 'Une chaîne indépendante avait reproduit le constat.',
-    meaning: 'La fiche présente le certificat de reproduction.',
+    why: 'Le projet a choisi de présenter ce constat.',
+    meaning: 'La fiche présente le certificat et les contrôles effectués.',
     next: 'Le certificat permet de rejouer le contrôle.',
     diagram: diagrams.publication,
   },
   'finding.rejected': {
     title: 'Le mainteneur a écarté un constat',
     why: 'Le mainteneur a consigné le motif du retrait dans un commit.',
-    meaning: 'Le constat quitte les compteurs et figure au cimetière.',
+    meaning: 'Le constat rejoint les compteurs du cimetière.',
     next: 'La fiche du cimetière donne accès au motif.',
   },
   'level.changed': {

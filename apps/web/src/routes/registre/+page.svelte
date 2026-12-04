@@ -33,7 +33,7 @@ import DraftNotice from '#lib/components/DraftNotice.svelte'
       </section>
       <section class="space-y-3">
         <h2 class="text-2xl sm:text-3xl">Contribuer sans soutien financier</h2>
-        <p class="text-muted">Consultez la <a href="/methode">méthode du projet</a> et signalez les passages imprécis ou inexacts.</p>
+        <p class="text-muted">Consultez la <a href="/methode">méthode du projet</a> ou parcourez le <a href="/anomalies">registre des constats détectés</a>.</p>
       </section>
     </div>
   </div>

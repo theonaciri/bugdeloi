@@ -16,21 +16,25 @@ export const FINDING_TYPES = [
 ] as const
 export type FindingType = (typeof FINDING_TYPES)[number]
 
-/**
- * `withdrawn` : retiré **par une machine** (détecteur corrigé, reproduction indépendante qui infirme) —
- * jamais montré au cimetière public, qui ne contient que des rejets **humains** (`rejected`).
- */
-export const FINDING_STATUSES = [
-  'candidate',
-  'reproduced',
-  'qualified',
-  'published',
-  'rejected',
-  'withdrawn',
-] as const
+export const PUBLIC_FINDING_STATUSES = ['candidate', 'reproduced', 'qualified', 'published'] as const
+export const REMOVED_FINDING_STATUSES = ['withdrawn', 'rejected'] as const
+export const FINDING_STATUSES = [...PUBLIC_FINDING_STATUSES, ...REMOVED_FINDING_STATUSES] as const
 export type FindingStatus = (typeof FINDING_STATUSES)[number]
 
-export const PUBLIC_FINDING_STATUSES: readonly FindingStatus[] = ['reproduced', 'qualified', 'published']
+export const FINDING_STAGES = [...FINDING_STATUSES, 'removed'] as const
+export type FindingStage = (typeof FINDING_STAGES)[number]
+
+export function isFindingStatus(value: unknown): value is FindingStatus {
+  return FINDING_STATUSES.some((status) => status === value)
+}
+
+export function isFindingStage(value: unknown): value is FindingStage {
+  return value === 'removed' || isFindingStatus(value)
+}
+
+export function isRemovedFindingStage(value: unknown) {
+  return value === 'removed' || REMOVED_FINDING_STATUSES.some((status) => status === value)
+}
 
 export const FINDING_CATEGORIES = ['anomalies', 'renvois'] as const
 export type FindingCategory = (typeof FINDING_CATEGORIES)[number]
@@ -45,12 +49,12 @@ export function findingCategory(type: string): FindingCategory {
 }
 
 export const FINDING_STATUS_LABEL: Record<FindingStatus, string> = {
-  candidate: 'Candidat',
-  reproduced: 'Reproduit',
-  qualified: 'Qualifié',
-  published: 'Mis en avant',
-  rejected: 'Écarté par le mainteneur',
-  withdrawn: 'Retiré par un contrôle automatique',
+  candidate: 'Détectée',
+  reproduced: 'Reproduite par un second programme',
+  qualified: 'Verdict du mainteneur',
+  published: 'Mise en avant',
+  rejected: 'Écartée',
+  withdrawn: 'Retirée',
 }
 
 export const FINDING_TYPE_LABEL: Record<FindingType, string> = {

@@ -42,6 +42,10 @@
   508 écarts résiduels et 2 candidats regroupés, autour de la décote et de la cotisation
   arrondie. Certificats locaux, écriture en base optionnelle.
 
+- 2026-12-04 — **Compteurs publics dès la détection.** Cette décision remplace le seuil de
+  publication fixé par la PR #142. Les deux catégories gardent chacune un total actif et un total
+  de retraits. Totaux et étapes ouvrent des listes paginées. Le cimetière affiche les motifs des
+  retraits automatiques et des constats écartés. Implémentation openai, gpt-6.2-sol.
 - 2026-12-04 — **Publication et mise en avant dès la reproduction indépendante.** Un compteur par
   catégorie dans le registre, le flux Atom et les API. Le type `REF_MORTE` donne la catégorie des
   renvois vers des textes abrogés. Les autres types forment les anomalies. Les candidats sont hors
@@ -296,6 +300,9 @@
 
 ## Pièges connus
 
+- Constats : une détection ancienne peut exister dans `finding` sans événement individuel. Le flux
+  Atom utilise alors la date de la fiche pour la détection ou le retrait, tandis que le journal
+  conserve ses événements enregistrés.
 - Desk : les tâches antérieures au 27/11/2026 n'ont pas d'événements `desk.*` ; leur fiche reconstitue
   seulement le dernier bail conservé dans `desk_task`.
 - Desk : activer avec `DESK_ENABLED=1` après migration et ingestion LEGI. Les baux existants
@@ -373,6 +380,6 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 3. ✔ Reproduction indépendante n° 2 depuis les **XML DILA bruts** (claude-opus-5-5) : **1 110 REF_MORTE
    confirmés → `reproduced`**, 2 indéterminés, 0 infirmé ; les 5 retraits retrouvés en contrôle négatif.
    Base : 1 119 `reproduced` (REF_MORTE 1 110, SYNTAXE 9), 2 `candidate`, 7 `withdrawn`.
-4. **Registre des constats reproduits.** Les dossiers C0.2 sont publics dès leur reproduction et peuvent être mis en avant.
+4. **Registre des constats détectés.** Les dossiers C0.2 sont comptés et peuvent être mis en avant dès leur détection.
 5. J3 : desk, `/join.txt` et CI plateforme en branche. Restent la CLI `bdl`, le dépôt du corpus, le
    contrôle des contributions et l'ouverture à un premier agent externe.

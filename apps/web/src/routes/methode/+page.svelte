@@ -3,6 +3,7 @@ import { FINDING_TYPE_LABEL, FINDING_TYPES } from '@bugdeloi/core/findings'
 import LevelSwatch from '#lib/components/LevelSwatch.svelte'
 import Term from '#lib/components/Term.svelte'
 import ArticleJourney from '#lib/components/work/ArticleJourney.svelte'
+import { findingSteps } from '#lib/finding-guide.ts'
 import { formatInt } from '#lib/format.ts'
 import { GLOSSARY_GROUPS, GLOSSARY_LIST } from '#lib/glossary.ts'
 import { LEVELS, type Level, levelName } from '#lib/levels.ts'
@@ -19,21 +20,6 @@ const levelDescriptions: Record<Level, string> = {
   N4: 'Une comparaison indépendante porte sur au moins 10 000 cas, dont chaque seuil à ± 1 €, sans écart inexpliqué. Les tests détectent au moins 80 % des erreurs introduites volontairement. Sept jours d’examen ouvert s’écoulent sans contre-exemple retenu.',
   REF: 'La recherche publique ou une administration a formalisé la version en vigueur. La dernière exécution de sa propre suite a réussi dans notre environnement épinglé, avec au moins un test.',
 }
-
-const lifecycle = [
-  {
-    label: 'Candidat',
-    text: 'Un programme ou une personne signale un problème possible. La fiche est consultable hors des compteurs.',
-  },
-  {
-    label: 'Reproduit',
-    text: 'Une chaîne indépendante retrouve le résultat. Le constat entre au registre avec son certificat et peut être mis en avant.',
-  },
-  {
-    label: 'Écarté',
-    text: 'Le mainteneur peut retirer un constat après publication. Le motif reste consultable dans le cimetière.',
-  },
-]
 
 const verdicts = [
   { label: 'Défaut du texte', text: 'La relecture relève un défaut dans le texte officiel.' },
@@ -309,10 +295,10 @@ const verdicts = [
     <div class="space-y-4">
       <h3 id="cycle" class="scroll-mt-24 text-2xl text-ink sm:text-3xl">Le parcours d’un signalement</h3>
       <ol class="grid gap-4 sm:grid-cols-3">
-        {#each lifecycle as step (step.label)}
+        {#each findingSteps as step (step.status)}
           <li class="space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
-            <h4 class="font-semibold text-ink">{step.label}</h4>
-            <p class="text-sm leading-relaxed text-muted">{step.text}</p>
+            <h4 class="font-semibold text-ink">{step.term}</h4>
+            <p class="text-sm leading-relaxed text-muted">{step.definition}</p>
           </li>
         {/each}
       </ol>
@@ -329,9 +315,7 @@ const verdicts = [
         {/each}
       </dl>
       <p class="leading-relaxed text-muted">
-        Le mainteneur peut consigner un verdict à tout moment après la reproduction.
-        Les motifs de retrait sont conservés dans le <a href="/anomalies/cimetiere">cimetière public</a>. Les signalements retirés automatiquement,
-        par exemple après correction d’un outil de détection, restent dans l’historique interne.
+        La reproduction indépendante et le verdict du mainteneur sont des étapes facultatives. Les retraits par un programme et les constats écartés par le mainteneur figurent avec leurs motifs dans le <a href="/anomalies/cimetiere">cimetière public</a>.
       </p>
     </div>
   </div>
@@ -397,7 +381,7 @@ const verdicts = [
       <div id="compteur-anomalies" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
         <dt class="font-display text-lg font-bold text-ink">Anomalies</dt>
         <dd class="leading-relaxed text-muted">
-          Le compteur inclut les anomalies reproduites, qualifiées ou mises en avant. Les renvois vers des textes abrogés ont leur propre compteur.
+          Le compteur inclut les anomalies détectées, reproduites, assorties d’un verdict favorable ou mises en avant. Les retraits automatiques et les constats écartés sont comptés au cimetière.
         </dd>
       </div>
       <div id="compteur-renvois" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
@@ -440,7 +424,7 @@ const verdicts = [
         <dd class="leading-relaxed text-muted">
           L’accueil présente les trois entrées ou groupes les plus récents. Les contrôles, les chargements de textes
           et les mises à jour des articles ★ sont regroupés par type et par jour, à l’heure de Paris. Chaque groupe
-          donne accès à ses fiches. Pour les constats, le journal consigne la reproduction, la mise en avant et les verdicts éventuels.
+          donne accès à ses fiches. Pour les constats, le journal consigne les événements de la détection au retrait éventuel.
         </dd>
       </div>
     </dl>

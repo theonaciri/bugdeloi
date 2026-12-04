@@ -110,11 +110,11 @@ test.skipIf(!reachable)('qualification et publication atomiques sur bugdeloi_tes
         const directlyPublished = 'F-2099-7014'
         await tx.insert(finding).values({
           id: directlyPublished,
-          status: 'reproduced',
+          status: 'candidate',
           claim: 'Donnée fictive',
           detector: 'test',
           type: 'SYNTAXE',
-          certificate: { independent_reproduction: { verdict: 'confirmé' } },
+          certificate: {},
         })
         expect(await publishFindings(db, [directlyPublished])).toEqual([
           { id: directlyPublished, status: 'published', changed: true },

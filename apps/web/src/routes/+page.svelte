@@ -23,6 +23,7 @@ import {
   LevelProgressBar,
   ShareButton,
 } from '#lib/components/editorial/index.ts'
+import FindingCounts from '#lib/components/FindingCounts.svelte'
 import { CopyButton } from '#lib/components/ui/index.ts'
 import AllowanceGap from '#lib/components/viz/AllowanceGap.svelte'
 import { formatInt } from '#lib/format.ts'
@@ -42,9 +43,6 @@ const levels = $derived.by(() => {
   return counts
 })
 const totalArticles = $derived((snap?.codes ?? []).reduce((sum, c) => sum + c.inForce, 0))
-
-const anomalyCount = $derived(snap?.findings.anomalies ?? 0)
-const referenceCount = $derived(snap?.findings.renvois ?? 0)
 
 const joinUrl = $derived(`${data.origin}/join.txt`)
 const mcpCommand = $derived(`claude mcp add --transport http bugdeloi ${data.origin}/api/mcp`)
@@ -313,43 +311,25 @@ const c03Deltas = $derived(
 
       {#if snap && feedFilter === 'all'}
         {#snippet sweepSummary()}
-          <p>
-            Le nombre de renvois vers des textes abrogés renseigne sur la rédaction des codes. Le registre publie les certificats des anomalies et des renvois reproduits par une chaîne indépendante.
-          </p>
-        {/snippet}
-
-        {#snippet sweepAction()}
-          <div class="flex flex-wrap items-center gap-3">
-            <a href="/anomalies" class="btn btn-primary text-small">
-              <span>Parcourir les anomalies</span>
-              <ArrowRight class="size-4" aria-hidden="true" />
-            </a>
-            <a href="/anomalies/cimetiere" class="btn btn-secondary text-small">
-              <span>Voir le cimetière</span>
-            </a>
-          </div>
+          <p>Les programmes examinent les textes et leurs renvois. Les constats figurent au registre dès leur détection.</p>
         {/snippet}
 
         <FactCard
           id="fil-balayage"
           railLabel="C0.2"
-          claim={`${formatInt(anomalyCount)} anomalies et ${formatInt(referenceCount)} renvois vers des textes abrogés dans le registre.`}
+          claim="Les résultats des contrôles automatiques"
           code="CORPUS"
           codeLabel="Trois grands codes"
-          verdict="Reproduction indépendante"
+          verdict="Détection automatique"
           verdictTone="live"
           authorInstitution="sweep"
           shareTitle="BugDeLoi · Balayage des renvois entre articles de loi"
-          shareText={`${formatInt(anomalyCount)} anomalies et ${formatInt(referenceCount)} renvois vers des textes abrogés dans le registre.`}
+          shareText="Les anomalies et les renvois vers des textes abrogés détectés par BugDeLoi."
           sharePath="/anomalies"
-          contextLinks={[
-            { label: 'Parcourir les renvois vers des textes abrogés', href: '/anomalies?category=renvois' },
-            { label: 'Consulter la méthode de comptage', href: '/methode#compteur-anomalies' },
-            { label: 'Cimetière des constats écartés', href: '/anomalies/cimetiere' },
-          ]}
           summary={sweepSummary}
-          tabs={[{ id: 'explorer', label: 'Explorer', content: sweepAction }]}
         />
+        <FindingCounts counts={snap.findings} />
+        <p class="text-small"><a href="/methode#compteur-anomalies">Consulter la méthode de comptage</a></p>
       {/if}
     </div>
   </div>
@@ -381,7 +361,7 @@ const c03Deltas = $derived(
           OpenFisca ou dérivation écrite).
         </p>
         <p>
-          Un constat peut être mis en avant dès sa reproduction indépendante. Consultez
+          Un constat peut être mis en avant dès sa détection. Consultez
           <a href="/methode">la méthode complète</a> et le <a href="/registre">registre public des comptes</a>.
         </p>
       </div>
