@@ -15,6 +15,7 @@ ROOT="$(realpath -m -- "${BUGDELOI_HOME:-$HOME/.local/share/bugdeloi}")"
 RELEASES="$ROOT/releases"
 CURRENT="$ROOT/current"
 PROMOTED="$ROOT/promoted-revision"
+FAILED="$ROOT/failed-revision"
 SERVICE="bugdeloi-web"
 HEALTH_URL="http://127.0.0.1:19069/api/status.json"
 BUN="${BUN:-$HOME/.bun/bin/bun}"
@@ -76,6 +77,11 @@ if [[ "$FOLLOW_MAIN" == 1 && "$CURRENT_TARGET" == "$DEST" ]] && healthy_release 
   exit 0
 fi
 
+if [[ "$FOLLOW_MAIN" == 1 && -f "$FAILED" && "$(<"$FAILED")" == "$SHA" ]]; then
+  log "$SHORT a échoué à l’activation. Le prochain changement de main ou un déploiement manuel permettra un nouvel essai."
+  exit 0
+fi
+
 if [[ "$REF" == "HEAD" && -n "$(git -C "$REPO" status --porcelain)" ]]; then
   log "attention : la copie de travail a des modifications non commitées ; elles ne seront PAS déployées."
 fi
@@ -101,42 +107,51 @@ else
   log "révision $SHORT déjà construite"
 fi
 
-log "installation de l'unité systemd"
-sudo install -m 0644 "$DEST/infra/systemd/$SERVICE.service" "/etc/systemd/system/$SERVICE.service"
-for unit in bugdeloi-nightly.service bugdeloi-nightly.timer; do
-  sudo install -m 0644 "$DEST/infra/systemd/$unit" "/etc/systemd/system/$unit"
-done
-mkdir -p "$HOME/.cache/bugdeloi"
-sudo systemctl daemon-reload
-sudo systemctl enable "$SERVICE" >/dev/null 2>&1 || true
-# Le timer est activé sans lancer la synchronisation (--no-block ne s'applique qu'au timer).
-sudo systemctl enable --now --no-block bugdeloi-nightly.timer >/dev/null 2>&1 || log "avertissement : activation du timer nocturne impossible"
+install_units() {
+  local release="$1" unit
+  log "installation des unités systemd de $(basename "$release")"
+  for unit in "$SERVICE.service" bugdeloi-nightly.service bugdeloi-nightly.timer; do
+    sudo install -m 0644 "$release/infra/systemd/$unit" "/etc/systemd/system/$unit" || return 1
+  done
+  sudo systemctl daemon-reload
+}
 
 select_release() {
-  ln -sfn "$1" "$CURRENT.next"
+  ln -sfn "$1" "$CURRENT.next" || return 1
   mv -Tf "$CURRENT.next" "$CURRENT"
 }
 
-select_release "$DEST"
-log "redémarrage de $SERVICE sur $SHORT"
+mkdir -p "$HOME/.cache/bugdeloi"
 ok=0
-if sudo systemctl restart "$SERVICE"; then
-  for _ in $(seq 1 20); do
-    if healthy_release "$DEST"; then ok=1; break; fi
-    sleep 1
-  done
+if install_units "$DEST" && select_release "$DEST"; then
+  log "redémarrage de $SERVICE sur $SHORT"
+  if sudo systemctl restart "$SERVICE"; then
+    for _ in $(seq 1 20); do
+      if healthy_release "$DEST"; then ok=1; break; fi
+      sleep 1
+    done
+  fi
 fi
 
 if [[ "$ok" != 1 ]]; then
-  log "ÉCHEC du contrôle de santé ($HEALTH_URL)"
+  log "ÉCHEC de l’activation de $SHORT ($HEALTH_URL)"
+  if [[ "$FOLLOW_MAIN" == 1 ]]; then
+    printf '%s\n' "$SHA" > "$FAILED.tmp"
+    mv -f "$FAILED.tmp" "$FAILED"
+  fi
   sudo journalctl -u "$SERVICE" -n 30 --no-pager || true
   if [[ -n "$PREVIOUS" && -d "$PREVIOUS" && "$PREVIOUS" != "$DEST" ]]; then
     log "retour à $(basename "$PREVIOUS")"
+    install_units "$PREVIOUS"
     select_release "$PREVIOUS"
     sudo systemctl restart "$SERVICE"
   fi
   exit 1
 fi
+
+if [[ -f "$FAILED" && "$(<"$FAILED")" == "$SHA" ]]; then rm -f -- "$FAILED"; fi
+sudo systemctl enable "$SERVICE" >/dev/null 2>&1 || true
+sudo systemctl enable --now --no-block bugdeloi-nightly.timer >/dev/null 2>&1 || log "avertissement : activation du timer nocturne impossible"
 
 if systemctl is-enabled --quiet bugdeloi-desk.timer; then
   sudo systemctl disable --now bugdeloi-desk.timer >/dev/null

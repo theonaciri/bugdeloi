@@ -7,9 +7,11 @@ dans un seul déploiement. Le dépôt Git de déploiement est distinct des copie
 
 Le script construit la révision fusionnée, applique les migrations, redémarre le site et
 contrôle sa disponibilité sur `127.0.0.1:19069` et la révision servie par le processus systemd.
-Le site revient à la version précédente
-si le redémarrage ou le contrôle échoue. Après le contrôle, le corpus est rejoué et promu
-en base. Le script enregistre la révision promue uniquement après le succès de la promotion.
+Si l’activation échoue, le script réinstalle les unités de la version précédente et relance le site
+sur cette version. Le déploiement automatique écarte ensuite le commit défaillant jusqu’à une nouvelle
+fusion ou un nouvel essai manuel réussi. Après le contrôle, le corpus est rejoué et promu
+en base. Le journal de promotion enregistre uniquement les changements de niveau.
+Le script enregistre la révision promue uniquement après le succès de la promotion.
 Si elle échoue, le passage suivant la relance sans reconstruire ni redémarrer le site sain.
 Le verrou de déploiement sérialise les passages automatiques et manuels.
 
@@ -39,7 +41,8 @@ cat ~/.local/share/bugdeloi/current/REVISION
 cat ~/.local/share/bugdeloi/promoted-revision
 ```
 
-Pour maintenir le site sur une révision antérieure, arrêter d’abord la minuterie et attendre
+Pour maintenir le site sur une révision antérieure, désactiver d’abord la minuterie avec
+`systemctl --user disable --now bugdeloi-deploy-main.timer` et attendre
 la fin d’un éventuel déploiement commencé. Déployer ensuite la révision choisie avec
 `scripts/deploy.sh <ref>`. Les migrations et les promotions en base ne sont pas annulées
 par le retour à une version du site.
