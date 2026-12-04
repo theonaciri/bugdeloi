@@ -281,7 +281,25 @@ describe('fusion sans humain', () => {
 
   test('retire aussi une fusion admissible si la liste est tronquée et que la publication échoue', async () => {
     const armed = judged({ id: 'PR_2', autoMergeBy: 'github-actions' })
-    expect(await run([armed], ['publish'], true)).toEqual(['disarm PR_2', 'erreur'])
+    expect((await run([armed], ['publish'], true)).sort()).toEqual(['disarm PR_2', 'erreur'])
+  })
+
+  test('traite les retraits usuels dans l’ordre de lecture avant ceux dus à la troncature', async () => {
+    const armed = judged({ id: 'PR_1', autoMergeBy: 'github-actions' })
+    const pending = judged({
+      id: 'PR_2',
+      head: 'pending',
+      autoMergeBy: 'github-actions',
+      verdict: waiting,
+    })
+    const denied = { ...unreadable, id: 'PR_3', head: 'another' }
+    const done = await run([armed, pending, denied], [], true)
+    expect(done.filter((effect) => effect.startsWith('disarm'))).toEqual([
+      'disarm PR_2',
+      'disarm PR_3',
+      'disarm PR_1',
+    ])
+    expect(done.find((effect) => effect.startsWith('publish'))).toBe('publish failure another')
   })
 
   test('poursuit les retraits pendant la publication du premier statut bloquant', async () => {

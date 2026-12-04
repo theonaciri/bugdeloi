@@ -328,7 +328,9 @@
   les PR ouvertes dans la limite de 30 pages. S’il reste une page à lire, la garde bloque les
   commits examinés et traite en priorité ceux dont elle connaît déjà le refus. La publication
   des statuts bloquants et le retrait des fusions armées par le robot avancent indépendamment
-  pour les PR examinées.
+  pour les PR examinées. Les retraits requis même avec une liste complète passent en premier,
+  dans l’ordre de lecture. La garde relit l’auteur de la demande juste avant le retrait.
+  GitHub applique le retrait à la PR, avec deux appels distincts pour la lecture et le retrait.
   Le motif `submitted` clôt la tâche sur déclaration du détenteur du bail.
   Derrière le tunnel, `ADDRESS_HEADER=cf-connecting-ip` suppose une origine accessible seulement via
   un proxy de confiance. La base conserve l'empreinte du bail. Éviter de journaliser les URL du desk,

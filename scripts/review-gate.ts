@@ -170,8 +170,7 @@ export function mergeAction(
     pull.base === PROTECTED_BRANCH &&
     pull.corpusPassed &&
     autoMergeable(pull)
-  const ours = autoMergeBy?.replace(/\[bot\]$/, '') === 'github-actions'
-  if (ours && !allowed) return 'disarm'
+  if (robotArmed(autoMergeBy) && !allowed) return 'disarm'
   return allowed && autoMergeBy === null ? 'arm' : 'none'
 }
 
@@ -180,6 +179,10 @@ export interface Effects {
   publish(head: string, verdict: Verdict): Promise<void>
   arm(pull: PullState): Promise<void>
   report(error: unknown): void
+}
+
+function robotArmed(autoMergeBy: string | null): boolean {
+  return autoMergeBy?.replace(/\[bot\]$/, '') === 'github-actions'
 }
 
 function gateVerdict(judged: Judged[], head: string, listTruncated: boolean): Verdict {
@@ -201,15 +204,15 @@ function gateVerdict(judged: Judged[], head: string, listTruncated: boolean): Ve
  */
 export async function apply(judged: Judged[], effects: Effects, listTruncated = false) {
   const stuck = new Set<string>()
-  const verdictOf = (head: string): Verdict => {
+  const verdictOf = (head: string, incomplete = false): Verdict => {
     if (stuck.has(head))
       return { state: 'failure', reason: 'La fusion armée par le robot n’a pas pu être retirée.' }
-    return gateVerdict(judged, head, listTruncated)
+    return gateVerdict(judged, head, incomplete)
   }
   const tried = new Set<Judged>()
-  const withdraw = async (entries: Judged[]) => {
+  const withdraw = async (entries: Judged[], incomplete = false) => {
     for (const entry of entries) {
-      if (tried.has(entry) || mergeAction(entry, verdictOf(entry.head)) !== 'disarm') continue
+      if (tried.has(entry) || mergeAction(entry, verdictOf(entry.head, incomplete)) !== 'disarm') continue
       tried.add(entry)
       await effects.disarm(entry.id).catch((error) => {
         stuck.add(entry.head)
@@ -231,7 +234,13 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
         await effects.publish(head, gateVerdict(entries, head, true)).catch(effects.report)
       }
     }
-    await Promise.all([publishFailures(), withdraw(groups.flatMap(({ entries }) => entries))])
+    const withdrawIncomplete = async () => {
+      // Traiter d'abord les retraits que la garde aurait aussi faits avec une liste complète.
+      await withdraw(judged)
+      await withdraw(judged)
+      await withdraw(judged, true)
+    }
+    await Promise.all([publishFailures(), withdrawIncomplete()])
     return
   }
   await withdraw(judged)
@@ -508,6 +517,10 @@ async function publish(head: string, verdict: Verdict) {
 }
 
 async function disarmAutoMerge(id: string) {
+  const { node } = await graphql<{
+    node: { autoMergeRequest: { enabledBy: { login: string } | null } | null } | null
+  }>('query($id:ID!){node(id:$id){... on PullRequest{autoMergeRequest{enabledBy{login}}}}}', { id })
+  if (!robotArmed(node?.autoMergeRequest?.enabledBy?.login ?? null)) return
   await graphql(
     `mutation($id:ID!){disablePullRequestAutoMerge(input:{pullRequestId:$id}){clientMutationId}}`,
     { id },
