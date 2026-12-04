@@ -192,8 +192,13 @@ if ! { if [[ "$FOLLOW_MAIN" == 0 ]]; then install_units "$DEST"; fi; } ||
       select_release "$PREVIOUS"
       restart_healthy_release "$PREVIOUS"
       # L'opérateur a rétabli une révision saine : une instruction automatique plus ancienne
-      # ne doit plus s'appliquer à la reprise de la minuterie.
-      rm -f -- "$ROLLBACK"
+      # ne doit plus s'appliquer à la reprise de la minuterie. La révision de main qu'elle
+      # désignait reste marquée en échec pour ne pas être réactivée telle quelle.
+      if [[ -f "$ROLLBACK" ]]; then
+        read -r stale_sha _ < "$ROLLBACK" || true
+        if [[ "$stale_sha" =~ ^[0-9a-f]{40}$ ]]; then printf '%s\n' "$stale_sha" > "$FAILED"; fi
+        rm -f -- "$ROLLBACK"
+      fi
     fi
   fi
   exit 1

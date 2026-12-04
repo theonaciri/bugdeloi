@@ -49,6 +49,12 @@ if [[ -e "$DEPLOY_LOCK" ]]; then
   exec 8<"$DEPLOY_LOCK"
   log "attente d'un éventuel déploiement ($DEPLOY_LOCK)"
   flock 8
+  # Un retour arrière automatique inachevé est prioritaire : ne pas ingérer sur une révision
+  # rejetée. Le prochain passage du déploiement le termine ; la synchronisation reprend la nuit suivante.
+  if [[ -e "$(dirname "$DEPLOY_LOCK")/rollback-pending" ]]; then
+    log "retour arrière en attente, synchronisation reportée"
+    exit 0
+  fi
 fi
 
 cd "$ROOT"
