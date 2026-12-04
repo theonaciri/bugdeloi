@@ -35,12 +35,13 @@ const stampFile = join(stampDir, 'pages.stamp')
 
 function pageRoutes(workspace: string, examples: Map<string, string>): string[] {
   const routesDir = join(workspace, 'apps', 'web', 'src', 'routes')
-  return [...new Bun.Glob('**/+page.svelte').scanSync(routesDir)].sort().map((file) => {
+  const routes = [...new Bun.Glob('**/+page.svelte').scanSync(routesDir)].sort().map((file) => {
     const pattern = `/${file}`.replace(/\/\+page\.svelte$/, '').replace(/\/\([^/]+\)/g, '') || '/'
     const example = examples.get(pattern)
     if (pattern.includes('[') && !example) throw new Error(`Ajoutez un exemple Impeccable pour ${pattern}.`)
     return example ?? pattern
   })
+  return [...routes, '/anomalies?category=renvois']
 }
 
 async function run(command: string[], cwd: string, env = process.env): Promise<void> {

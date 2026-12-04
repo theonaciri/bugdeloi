@@ -55,7 +55,7 @@ const c03Spotlights = [
     inriaWhy: 'Applique le filtre de métropole qui exclut l’enfant unique de la majoration d’âge.',
     lawWhy: 'L’article D755-5 en vigueur prévoit une majoration de 3,69 % dès 11 ans en Guyane.',
     summary:
-      'Deux lectures du texte s’opposent : le renvoi général excluant l’aîné (24,37 €) face à la règle spéciale Guyane pour enfant unique dès 11 ans (39,66 €). Un juriste doit trancher.',
+      'Deux lectures du texte s’opposent : le renvoi général excluant l’aîné (24,37 €) face à la règle spéciale Guyane pour enfant unique dès 11 ans (39,66 €). L’écart reste non tranché.',
     verifications: readVerifications('Test3', reports, reportsUrl),
   },
   {
@@ -70,7 +70,7 @@ const c03Spotlights = [
       'Cumule un ancien montant maintenu (57,28 €) et une majoration d’âge métropolitaine avec le barème 4 enfants.',
     lawWhy: 'L’ordonnance en vigueur réserve ce maintien au cas d’un enfant resté seul à charge.',
     summary:
-      'Les deux relectures indépendantes confirment que la loi en vigueur ne prévoit pas ce cumul pour 4 enfants. En attente d’arbitrage par un juriste.',
+      'Les deux relectures indépendantes confirment que la loi en vigueur ne prévoit pas ce cumul pour 4 enfants. L’écart reste non tranché.',
     verifications: readVerifications('Test12', reports, reportsUrl),
   },
 ]

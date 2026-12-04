@@ -9,7 +9,7 @@ let { data }: PageProps = $props()
 
 <svelte:head>
   <title>Cimetière des signalements écartés · BugDeLoi</title>
-  <meta name="description" content="Les signalements écartés par un juriste, avec le motif de chaque décision." />
+  <meta name="description" content="Les signalements écartés par le mainteneur, avec le motif de chaque décision." />
 </svelte:head>
 
 <header class="band-wash">
@@ -34,7 +34,7 @@ let { data }: PageProps = $props()
             <p class="leading-relaxed">{item.claim}</p>
             <div class="space-y-3 border-t border-line pt-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <AuthorChip handle={item.qualification.reviewer} roleLabel="Relecture humaine" size="sm" />
+                <AuthorChip handle={item.qualification.reviewer} roleLabel="Mainteneur" size="sm" />
                 <time class="text-sm text-muted" datetime={item.qualification.qualified_at}>
                   {formatDateTime(item.qualification.qualified_at)}
                 </time>
@@ -47,7 +47,7 @@ let { data }: PageProps = $props()
       </ul>
     {:else}
       <p class="max-w-[54ch] rounded-[var(--radius-xl)] border border-line bg-surface p-5 text-muted sm:p-6">
-        Aucun signalement n’a encore été écarté par un juriste à ce jour.
+        Aucun signalement n’a encore été écarté par le mainteneur à ce jour.
       </p>
     {/if}
   </div>

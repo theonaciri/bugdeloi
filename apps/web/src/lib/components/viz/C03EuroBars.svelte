@@ -215,7 +215,7 @@ const counts = $derived({
           {#if active.status === 'passed'}
             La formalisation de la loi en vigueur produit le même montant au centime près que le programme de référence de l’Inria.
           {:else if active.classification === 'erreur_oracle'}
-            La lecture littérale de l’article en vigueur diverge du programme de référence de l’Inria. Deux relectures indépendantes ont confirmé cet écart. Un juriste doit encore trancher.
+            La lecture littérale de l’article en vigueur diverge du programme de référence de l’Inria. Deux relectures indépendantes ont confirmé cet écart. Cet écart reste non tranché.
           {:else}
             Écart d’un centime lié à l’ordre d’arrondi. Le programme de l’Inria arrondit chaque composante avant d’additionner, alors que la formalisation testée arrondit uniquement le total final.
           {/if}

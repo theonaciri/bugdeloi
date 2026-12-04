@@ -8,10 +8,9 @@
  *   la date de projection du code et état non exclu, même règle que l'arbre de la carte (ingestion) ;
  *   inclut `ABROGE_DIFF` (abrogation programmée, pas encore effective) ;
  * - un article sans ligne dans `article_status` est au niveau N0 (ingéré = N0 par définition) ;
- * - les anomalies ne sont comptées qu'aux statuts publics (`qualified`, `published`), jamais
- *   au stade `candidate` ou `reproduced` (AGENTS.md §4.4) ;
- * - le journal public exclut les événements d'anomalies non qualifiées (`finding.*` sauf
- *   `finding.qualified` / `finding.published`).
+ * - les compteurs lisent les trois statuts publics et regroupent les constats par catégorie :
+ *   renvois vers des textes abrogés ou anomalies (AGENTS.md §4.4) ;
+ * - le journal et le flux Atom affichent les reproductions, qualifications, mises en avant et retraits.
  *
  * SQL via Drizzle uniquement (paramètres liés, jamais de concaténation). La connexion est en
  * lecture seule (voir `db.ts`).
@@ -19,11 +18,17 @@
 
 import { findingArticle, findingEvidence } from '@bugdeloi/core/finding-certificate'
 import {
+  ABROGATED_REFERENCE_TYPE,
   FINDING_ID_RE,
+  FINDING_STATUS_LABEL,
   FINDING_STATUSES,
   FINDING_TYPE_LABEL,
   FINDING_TYPES,
+  type FindingCategory,
+  type FindingStatus,
+  findingCategory,
   findingQualification,
+  isFindingCategory,
   PUBLIC_FINDING_STATUSES,
   qualifiedStatus,
   REJECTED_VERDICTS,
@@ -44,7 +49,21 @@ import {
   replicationRun,
   sweepRun,
 } from '@bugdeloi/db/schema'
-import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import { journalGroupLabels } from '../events.ts'
 import { asLevel, countAtLeast, emptyLevelCounts, type Level } from '../levels.ts'
 import { MAP_WINDOW, type MapArticleRow, type MapCountRow, type MapSectionRow } from '../map-tree.ts'
@@ -86,8 +105,14 @@ const ISO = (d: Date | string | null | undefined): string | null =>
 // Journal public
 // ---------------------------------------------------------------------------
 
-/** Filtre des événements publiables : tout sauf les anomalies non encore qualifiées. */
-const publicEventFilter: SQL = sql`(${event.type} NOT LIKE 'finding.%' OR ${event.type} IN ('finding.qualified', 'finding.published'))`
+const publicFindingEvents = [
+  'finding.reproduced',
+  'finding.qualified',
+  'finding.published',
+  'finding.rejected',
+]
+const isPublicFindingEvent = (type: string) => publicFindingEvents.includes(type)
+const publicEventFilter: SQL = sql`(${event.type} NOT LIKE 'finding.%' OR ${inArray(event.type, publicFindingEvents)})`
 
 const frInt = new Intl.NumberFormat('fr-FR')
 
@@ -122,18 +147,18 @@ function formatEventCopy(r: typeof event.$inferSelect): { headline: string; deta
     if (confirmed !== null && refuted !== null) {
       if (isDila) {
         return {
-          headline: `${frInt.format(confirmed)} renvois vers des articles abrogés reproduits sur les archives officielles`,
+          headline: `${frInt.format(confirmed)} renvois reproduits sur les archives officielles`,
           detail: `Reproduction indépendante sur les fichiers XML bruts de la DILA : ${frInt.format(confirmed)} confirmés, ${frInt.format(refuted)} infirmé${refuted > 1 ? 's' : ''}${undetermined ? `, ${frInt.format(undetermined)} indéterminés` : ''}.`,
         }
       }
       if (isTricoteuses) {
         return {
-          headline: `${frInt.format(confirmed)} défauts typographiques reproduits, ${frInt.format(refuted)} signalements infirmés`,
+          headline: `${frInt.format(confirmed)} défauts typographiques reproduits`,
           detail: `Reproduction indépendante sur « La loi sous git » : les ${frInt.format(confirmed)} défauts typographiques sont confirmés et ${frInt.format(refuted)} erreurs des détecteurs ont été retirées.`,
         }
       }
       return {
-        headline: `Reproduction indépendante : ${frInt.format(confirmed)} confirmés, ${frInt.format(refuted)} infirmés`,
+        headline: `${frInt.format(confirmed)} constats reproduits`,
         detail: undetermined
           ? `${frInt.format(undetermined)} cas restent indéterminés sur cette source.`
           : 'Contrôle indépendant terminé sur des données traitées séparément.',
@@ -210,9 +235,17 @@ function formatEventCopy(r: typeof event.$inferSelect): { headline: string; deta
     }
   }
 
+  if (r.type === 'finding.reproduced' && r.subject) {
+    return {
+      headline: `Constat ${r.subject} · reproduit`,
+      detail:
+        'Une chaîne indépendante a retrouvé le résultat. Le certificat est consultable dans le registre.',
+    }
+  }
+
   if (r.type === 'finding.qualified' && r.subject) {
     return {
-      headline: `Anomalie ${r.subject} qualifiée par un relecteur humain`,
+      headline: `Verdict consigné pour ${r.subject}`,
       detail: 'Verdict motivé consigné dans l’historique Git et consultable au registre public.',
     }
   }
@@ -234,16 +267,23 @@ function formatEventCopy(r: typeof event.$inferSelect): { headline: string; deta
     }
   }
 
+  if (r.type === 'finding.rejected' && r.subject) {
+    return {
+      headline: `Constat ${r.subject} écarté`,
+      detail: 'Le motif du retrait est consultable dans le cimetière.',
+    }
+  }
+
   if (r.type === 'finding.published' && r.subject) {
     return {
-      headline: `Anomalie ${r.subject} publiée au registre`,
-      detail: 'Constat reproduit, qualifié par un humain et accompagné de son certificat de rejeu.',
+      headline: `Constat ${r.subject} mis en avant`,
+      detail: 'Le certificat de reproduction est consultable dans le registre.',
     }
   }
 
   return {
     headline:
-      r.type !== 'reproduction.finished' && typeof p.summary === 'string'
+      r.type !== 'reproduction.finished' && !isPublicFindingEvent(r.type) && typeof p.summary === 'string'
         ? p.summary
         : 'Mise à jour enregistrée dans le journal',
     detail: 'Consultez la fiche pour voir les données et la provenance complète.',
@@ -259,16 +299,20 @@ function publicEvent(r: typeof event.$inferSelect): PublicEvent {
     actor: r.actor,
     subject: r.subject,
     summary:
-      r.type !== 'reproduction.finished' && typeof r.payload.summary === 'string' ? r.payload.summary : null,
+      r.type !== 'reproduction.finished' &&
+      !isPublicFindingEvent(r.type) &&
+      typeof r.payload.summary === 'string'
+        ? r.payload.summary
+        : null,
     headline,
     detail,
   }
 }
 
 /** Les `limit` derniers événements publics, du plus récent au plus ancien. */
-export async function latestEvents(limit = 10, withDesk = false): Promise<PublicEvent[]> {
+export async function latestEvents(limit = 10, withDesk = false, database = db()): Promise<PublicEvent[]> {
   const where = withDesk ? publicEventFilter : and(publicEventFilter, sql`${event.type} not like 'desk.%'`)
-  const rows = await db().select().from(event).where(where).orderBy(desc(event.id)).limit(limit)
+  const rows = await database.select().from(event).where(where).orderBy(desc(event.id)).limit(limit)
   return rows.map(publicEvent)
 }
 
@@ -330,9 +374,7 @@ export async function eventDetail(id: number, database = db()) {
           .where(eq(legalArticle.id, subject))
       : []
   const findingHref =
-    subject && (type === 'finding.qualified' || type === 'finding.published') && FINDING_ID_RE.test(subject)
-      ? `/anomalies/${subject}`
-      : null
+    subject && isPublicFindingEvent(type) && FINDING_ID_RE.test(subject) ? `/anomalies/${subject}` : null
   return {
     ...publicEvent(row),
     archive: type.startsWith('ingest.') && typeof payload.archive === 'string' ? payload.archive : null,
@@ -437,10 +479,15 @@ export async function codeProgress(): Promise<CodeProgress[]> {
   })
 }
 
-/** Anomalies publiques : statut `qualified` ou `published` (jamais les candidats). */
-export async function publicFindingCount(): Promise<number> {
-  const [r] = await db().select({ n: count() }).from(finding).where(publicFindingFilter)
-  return Number(r?.n ?? 0)
+export async function publicFindingCounts(database = db()) {
+  const rows = await database
+    .select({ type: finding.type, total: count() })
+    .from(finding)
+    .where(publicFindingFilter)
+    .groupBy(finding.type)
+  const totals: Snapshot['findings'] = { anomalies: 0, renvois: 0 }
+  for (const { type, total } of rows) totals[findingCategory(type)] += total
+  return { ...totals, byType: Object.fromEntries(rows.map(({ type, total }) => [type, total])) }
 }
 
 const referenceCommit = '9e251b932288cf5f4a74af072d203144a057494b'
@@ -641,9 +688,9 @@ function legalLinkCount(): Promise<number> {
   return result
 }
 
-/** Dernier balayage abouti, inventaire des liens et état de chaque constat dans le registre de travail. */
+/** Dernier balayage abouti et inventaire des liens. */
 async function pipelineStats(): Promise<PipelineStats> {
-  const [runs, links, counts] = await Promise.all([
+  const [runs, links] = await Promise.all([
     db()
       .select({
         id: sweepRun.id,
@@ -656,27 +703,12 @@ async function pipelineStats(): Promise<PipelineStats> {
       .orderBy(desc(sweepRun.startedAt), desc(sweepRun.id))
       .limit(1),
     legalLinkCount(),
-    db()
-      .select({ status: finding.status, type: finding.type, total: count() })
-      .from(finding)
-      .groupBy(finding.status, finding.type),
   ])
   const latest = runs[0]
-  const totalFor = (status: string) =>
-    counts.reduce((total, row) => total + (row.status === status ? row.total : 0), 0)
 
   return {
     articlesChecked: Object.values(latest?.articlesChecked ?? {}).reduce((total, n) => total + n, 0),
     linksTotal: links,
-    reproducedByType: Object.fromEntries(
-      counts.filter(({ status }) => status === 'reproduced').map(({ type, total }) => [type, total]),
-    ),
-    candidateCount: totalFor('candidate'),
-    reproducedCount: totalFor('reproduced'),
-    withdrawnCount: totalFor('withdrawn'),
-    rejectedCount: totalFor('rejected'),
-    qualifiedCount: totalFor('qualified'),
-    publishedCount: totalFor('published'),
     lastSweepAt: ISO(latest?.finishedAt),
     lastSweepId: latest?.id ?? null,
     detectors: latest?.detectors ?? {},
@@ -785,6 +817,7 @@ async function computeSnapshot(): Promise<Snapshot> {
     example,
     fictional,
     pipeline,
+    counts,
     suites,
     work,
     activitySeries,
@@ -798,6 +831,7 @@ async function computeSnapshot(): Promise<Snapshot> {
     referenceExample(),
     hasFictionalData(),
     pipelineStats(),
+    publicFindingCounts(),
     referenceSuites(),
     workBoard(),
     publicActivity(),
@@ -807,10 +841,7 @@ async function computeSnapshot(): Promise<Snapshot> {
     generatedAt: new Date().toISOString(),
     fictional,
     codes,
-    findings: {
-      public: pipeline.qualifiedCount + pipeline.publishedCount,
-      pendingReview: pipeline.candidateCount + pipeline.reproducedCount,
-    },
+    findings: { anomalies: counts.anomalies, renvois: counts.renvois },
     replications,
     coverage,
     events,
@@ -1297,16 +1328,6 @@ function findingSummary(
   }
 }
 
-/** Registre public, même filtre que le compteur d’accueil. */
-export async function publicFindings(database = db()) {
-  const rows = await database
-    .select(findingSummaryFields)
-    .from(finding)
-    .where(publicFindingFilter)
-    .orderBy(desc(sql<string>`${finding.certificate}->'qualification'->>'qualified_at'`), asc(finding.id))
-  return rows.map((row) => findingSummary(row, row.qualification))
-}
-
 /** Cimetière : requête limitée aux rejets, puis contrôle du verdict et de sa provenance Git. */
 export async function rejectedFindings(database = db()) {
   const rows = await database
@@ -1320,7 +1341,8 @@ export async function rejectedFindings(database = db()) {
   })
 }
 
-export const FINDINGS_NOTE = 'Les statuts candidate et reproduced ne sont pas qualifiés par un humain.'
+export const FINDINGS_NOTE =
+  'Les constats sont publics dès leur reproduction indépendante. Les renvois vers des textes abrogés ont leur propre catégorie. Les candidats restent hors des compteurs publics.'
 export const SEARCH_QUERY_MAX = 200
 export const SEARCH_LIMIT_MAX = 25
 export const FINDINGS_LIMIT_MAX = 100
@@ -1335,7 +1357,7 @@ export function isSearchQuery(query: unknown): query is string {
   )
 }
 
-export function isFindingStatus(status: unknown) {
+export function isFindingStatus(status: unknown): status is FindingStatus {
   return FINDING_STATUSES.some((value) => value === status)
 }
 
@@ -1394,6 +1416,7 @@ function findingPreview(row: FindingPreviewRow): FindingPreview {
   return {
     id: row.id,
     type: row.type,
+    category: findingCategory(row.type),
     typeLabel: type ? FINDING_TYPE_LABEL[type] : row.type,
     status: row.status,
     claim: row.claim,
@@ -1404,7 +1427,7 @@ function findingPreview(row: FindingPreviewRow): FindingPreview {
     excerpt: excerpts[0] ?? null,
     reproductionSource: typeof reproduction.source === 'string' ? reproduction.source : null,
     reproductionVerdict: typeof reproduction.verdict === 'string' ? reproduction.verdict : null,
-    humanQualified: PUBLIC_FINDING_STATUSES.some((status) => status === row.status),
+    statusLabel: isFindingStatus(row.status) ? FINDING_STATUS_LABEL[row.status] : row.status,
   }
 }
 
@@ -1435,6 +1458,7 @@ async function reproducedPreviews(): Promise<FindingPreview[]> {
 }
 
 export interface WorkingFindingsOptions {
+  category?: FindingCategory
   status?: string
   type?: string
   code?: string
@@ -1442,13 +1466,14 @@ export interface WorkingFindingsOptions {
   offset?: number
 }
 
-/** Registre de travail. Les statuts exposés ici ne changent ni le registre public ni le cimetière. */
+/** Liste par statut. Le filtre candidat donne accès aux signalements hors compteurs publics. */
 export async function workingFindings(
-  { status = 'reproduced', type, code, limit = 20, offset = 0 }: WorkingFindingsOptions = {},
+  { category, status, type, code, limit = 20, offset = 0 }: WorkingFindingsOptions = {},
   database = db(),
 ): Promise<{ total: number; items: FindingPreview[] }> {
   if (
-    !isFindingStatus(status) ||
+    (status !== undefined && !isFindingStatus(status)) ||
+    (category !== undefined && !isFindingCategory(category)) ||
     (type !== undefined && !isFindingType(type)) ||
     (code !== undefined && !isCodeKey(code)) ||
     !Number.isInteger(limit) ||
@@ -1461,7 +1486,8 @@ export async function workingFindings(
     throw new RangeError('Filtres de constats invalides')
 
   const filter = and(
-    eq(finding.status, status),
+    status === undefined ? publicFindingFilter : eq(finding.status, status),
+    findingCategoryFilter(category),
     type === undefined ? undefined : eq(finding.type, type),
     findingCodeFilter(code && isCodeKey(code) ? code : undefined),
   )
@@ -1529,7 +1555,7 @@ export async function searchCatalog(
     findingPreviewQuery()
       .where(
         and(
-          inArray(finding.status, ['reproduced', ...PUBLIC_FINDING_STATUSES]),
+          publicFindingFilter,
           findingCodeFilter(code),
           or(exactFinding, ilike(finding.claim, claimPattern)),
         ),
@@ -1558,21 +1584,22 @@ export async function findingDetail(id: string, database = db()) {
     .where(
       and(
         eq(finding.id, id),
-        or(inArray(finding.status, ['candidate', 'reproduced']), publicFindingFilter, rejectedFindingFilter),
+        or(eq(finding.status, 'candidate'), publicFindingFilter, rejectedFindingFilter),
       ),
     )
     .limit(1)
   if (!row) return null
 
-  const preQualification = row.status === 'candidate' || row.status === 'reproduced'
-  const summary = findingSummary(row, preQualification ? null : row.certificate.qualification)
+  const hasVerdict = row.status !== 'candidate' && row.status !== 'reproduced'
+  const summary = findingSummary(row, hasVerdict ? row.certificate.qualification : null)
   const q = summary.qualification
   if (row.status === 'rejected' && (!q || qualifiedStatus(q.verdict) !== 'rejected')) return null
 
   return {
     ...summary,
     type: row.type,
-    humanQualified: PUBLIC_FINDING_STATUSES.some((status) => status === row.status),
+    category: findingCategory(row.type),
+    statusLabel: isFindingStatus(row.status) ? FINDING_STATUS_LABEL[row.status] : row.status,
     ...workingEvidence(row.certificate),
     certificate: JSON.stringify(row.certificate, null, 2),
     replay: typeof row.certificate.replay === 'string' ? row.certificate.replay : null,
@@ -1755,9 +1782,33 @@ export async function isKnownContributor(handle: string): Promise<boolean> {
 // Flux Atom
 // ---------------------------------------------------------------------------
 
-/** Événements publics pour /feed.atom (mêmes règles que le journal de l'accueil). */
-export async function feedEvents(limit = 50): Promise<PublicEvent[]> {
-  return latestEvents(limit, true)
+function findingCategoryFilter(category: FindingCategory | undefined) {
+  if (category === 'renvois') return eq(finding.type, ABROGATED_REFERENCE_TYPE)
+  if (category === 'anomalies') return ne(finding.type, ABROGATED_REFERENCE_TYPE)
+  return undefined
+}
+
+/** Le flux filtré garde les événements de la catégorie, dont le rejeu C0.2 historique. */
+export async function feedEvents(
+  limit = 50,
+  database = db(),
+  category?: FindingCategory,
+): Promise<PublicEvent[]> {
+  if (!category) return latestEvents(limit, true, database)
+  const subjects = database.select({ id: finding.id }).from(finding).where(findingCategoryFilter(category))
+  const historicalPrefix = category === 'renvois' ? 'c0.2-dila-xml:' : 'c0.2-independent:'
+  const rows = await database
+    .select()
+    .from(event)
+    .where(
+      or(
+        and(inArray(event.type, publicFindingEvents), inArray(event.subject, subjects)),
+        and(eq(event.type, 'reproduction.finished'), sql`starts_with(${event.subject}, ${historicalPrefix})`),
+      ),
+    )
+    .orderBy(desc(event.id))
+    .limit(limit)
+  return rows.map(publicEvent)
 }
 
 export { getLevelCounts } from './level-counts.ts'

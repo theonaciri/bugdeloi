@@ -127,6 +127,8 @@ const replayCounts = $derived(Object.entries(Object.groupBy(entry.replayStatuses
           {/if}
           {#if entry.findingHref}
             <p><a href={entry.findingHref}>Lire la fiche {entry.subject}</a></p>
+          {:else if entry.type === 'reproduction.finished'}
+            <p><a href="/anomalies">Consulter le registre des constats</a></p>
           {:else if entry.article}
             <p><a href="/article/{entry.article.id}">Lire la fiche de l’article {entry.article.num ?? entry.article.id}</a></p>
           {/if}

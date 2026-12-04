@@ -22,8 +22,8 @@ const diagrams = {
     to: 'Comparer les constats',
     relation: '',
   },
-  review: { from: 'Constat reproduit', to: 'Verdict humain', relation: 'Relire' },
-  publication: { from: 'Verdict motivé', to: 'Fiche publique', relation: 'Publier' },
+  review: { from: 'Constat reproduit', to: 'Verdict du mainteneur', relation: 'Consigner' },
+  publication: { from: 'Constat reproduit', to: 'Constat mis en avant', relation: 'Mettre en avant' },
   level: { from: 'Contrôles du nœud', to: 'Niveau affiché', relation: 'Actualiser' },
   deployment: { from: 'Version du code', to: 'Site en ligne', relation: 'Mettre en ligne' },
 } satisfies Record<string, Diagram>
@@ -164,32 +164,43 @@ const events: Record<string, Explanation> = {
     why: 'Des programmes cherchent des irrégularités, par exemple un article en vigueur qui renvoie vers un article abrogé.',
     meaning:
       'Les nombres d’articles examinés décrivent le périmètre du contrôle. Un signalement automatique reste un candidat.',
-    next: 'Une chaîne indépendante examine le signalement avant une éventuelle relecture humaine.',
+    next: 'Une chaîne indépendante examine le signalement.',
     diagram: diagrams.sweep,
   },
   'reproduction.finished': {
     title: 'Une chaîne indépendante a terminé son contrôle',
     why: 'Une autre chaîne examine les signalements sur des données traitées séparément.',
     meaning:
-      'La comparaison peut confirmer un constat, l’infirmer ou laisser la question ouverte. La qualification demande encore un verdict humain.',
-    next: 'Un humain peut examiner les constats reproduits et motiver son verdict.',
+      'La comparaison peut confirmer un constat, l’infirmer ou laisser la question ouverte. Les constats reproduits rejoignent le registre public.',
+    next: 'Le registre donne accès aux fiches et aux certificats.',
+    diagram: diagrams.reproduction,
+  },
+  'finding.reproduced': {
+    title: 'Constat reproduit',
+    why: 'Une chaîne indépendante a retrouvé le résultat.',
+    meaning: 'La fiche et le certificat rejoignent le registre public.',
+    next: 'Le certificat permet de rejouer le contrôle.',
     diagram: diagrams.reproduction,
   },
   'finding.qualified': {
-    title: 'Un humain a qualifié un constat',
-    why: 'Un relecteur a examiné le constat reproduit et consigné son verdict motivé dans un commit.',
-    meaning:
-      'Le verdict favorable permet de compter le constat parmi les anomalies qualifiées. La publication est une étape distincte.',
-    next: 'Le projet peut passer la fiche au statut publié.',
+    title: 'Le mainteneur a consigné un verdict',
+    why: 'Le mainteneur a examiné le constat reproduit et consigné son verdict motivé dans un commit.',
+    meaning: 'Le verdict est ajouté à la fiche du constat.',
+    next: 'La fiche indique le motif et le commit du verdict.',
     diagram: diagrams.review,
   },
   'finding.published': {
-    title: 'Une anomalie qualifiée a été publiée',
-    why: 'Le projet rend le constat reproduit et qualifié consultable avec son certificat.',
-    meaning:
-      'La fiche documente le constat et le verdict humain. Une éventuelle modification du texte relève de la procédure législative ou réglementaire.',
-    next: 'Le lecteur peut consulter le verdict et reproduire le résultat à l’aide du certificat.',
+    title: 'Le projet a mis en avant un constat',
+    why: 'Une chaîne indépendante avait reproduit le constat.',
+    meaning: 'La fiche présente le certificat de reproduction.',
+    next: 'Le certificat permet de rejouer le contrôle.',
     diagram: diagrams.publication,
+  },
+  'finding.rejected': {
+    title: 'Le mainteneur a écarté un constat',
+    why: 'Le mainteneur a consigné le motif du retrait dans un commit.',
+    meaning: 'Le constat quitte les compteurs et figure au cimetière.',
+    next: 'La fiche du cimetière donne accès au motif.',
   },
   'level.changed': {
     title: 'Le statut d’un article a changé',
@@ -227,6 +238,7 @@ export function eventHref(id: number) {
 export const journalGroupLabels = {
   'sweep.finished': 'contrôles automatiques',
   'reproduction.finished': 'contrôles indépendants',
+  'finding.reproduced': 'constats reproduits',
   'ingest.finished': 'chargements de textes officiels',
   'reference.promoted': 'mises à jour des articles ★',
   'desk.claimed': 'réservations de tâches',
