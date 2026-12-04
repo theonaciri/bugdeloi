@@ -14,6 +14,7 @@ REF="${1:-HEAD}"
 ROOT="$(realpath -m -- "${BUGDELOI_HOME:-$HOME/.local/share/bugdeloi}")"
 RELEASES="$ROOT/releases"
 CURRENT="$ROOT/current"
+HEALTHY="$ROOT/healthy-release"
 PROMOTED="$ROOT/promoted-revision"
 FAILED="$ROOT/failed-revision"
 SERVICE="bugdeloi-web"
@@ -43,7 +44,6 @@ SHA="$(git -C "$REPO" rev-parse --verify "$REF^{commit}")"
 SHORT="${SHA:0:12}"
 DEST="$RELEASES/$SHORT"
 CURRENT_TARGET="$(readlink -f "$CURRENT" 2>/dev/null || true)"
-PREVIOUS="$CURRENT_TARGET"
 
 running_web_dir() {
   local pid
@@ -57,10 +57,25 @@ healthy_release() {
     curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1
 }
 
-# En cas d'interruption après la bascule du lien, le processus peut encore servir l'ancienne version.
-RUNNING_WEB="$(running_web_dir 2>/dev/null || true)"
-if [[ "$RUNNING_WEB" == "$RELEASES/"*/apps/web ]]; then
-  PREVIOUS="${RUNNING_WEB%/apps/web}"
+remember_healthy_release() {
+  local release="${1##*/}"
+  if [[ -f "$HEALTHY" && "$(<"$HEALTHY")" == "$release" ]]; then return; fi
+  printf '%s\n' "$release" > "$HEALTHY.tmp" && mv -f "$HEALTHY.tmp" "$HEALTHY"
+}
+
+# Le lien et le PID peuvent déjà désigner un démarrage interrompu avant le contrôle de santé.
+PREVIOUS=
+if [[ -f "$HEALTHY" ]]; then
+  known_release="$(<"$HEALTHY")"
+  if [[ "$known_release" =~ ^[0-9a-f]{12}$ && -d "$RELEASES/$known_release" ]]; then
+    PREVIOUS="$RELEASES/$known_release"
+  fi
+else
+  running_web="$(running_web_dir 2>/dev/null || true)"
+  if [[ "$running_web" == "$RELEASES/"*/apps/web ]] && healthy_release "${running_web%/apps/web}"; then
+    PREVIOUS="${running_web%/apps/web}"
+    remember_healthy_release "$PREVIOUS"
+  fi
 fi
 
 publish_corpus() {
@@ -71,6 +86,7 @@ publish_corpus() {
 }
 
 if [[ "$FOLLOW_MAIN" == 1 && "$CURRENT_TARGET" == "$DEST" ]] && healthy_release "$DEST"; then
+  remember_healthy_release "$DEST"
   if [[ ! -f "$PROMOTED" || "$(<"$PROMOTED")" != "$SHA" ]]; then
     publish_corpus
   fi
@@ -121,19 +137,19 @@ select_release() {
   mv -Tf "$CURRENT.next" "$CURRENT"
 }
 
-mkdir -p "$HOME/.cache/bugdeloi"
-ok=0
-if install_units "$DEST" && select_release "$DEST"; then
-  log "redémarrage de $SERVICE sur $SHORT"
-  if sudo systemctl restart "$SERVICE"; then
-    for _ in $(seq 1 20); do
-      if healthy_release "$DEST"; then ok=1; break; fi
-      sleep 1
-    done
-  fi
-fi
+restart_healthy_release() {
+  local release="$1" attempt
+  sudo systemctl restart "$SERVICE" || return 1
+  for ((attempt = 0; attempt < 20; attempt++)); do
+    if healthy_release "$release"; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
 
-if [[ "$ok" != 1 ]]; then
+mkdir -p "$HOME/.cache/bugdeloi"
+log "activation de $SHORT"
+if ! (install_units "$DEST" && select_release "$DEST" && restart_healthy_release "$DEST"); then
   log "ÉCHEC de l’activation de $SHORT ($HEALTH_URL)"
   if [[ "$FOLLOW_MAIN" == 1 ]]; then
     printf '%s\n' "$SHA" > "$FAILED.tmp"
@@ -144,14 +160,19 @@ if [[ "$ok" != 1 ]]; then
     log "retour à $(basename "$PREVIOUS")"
     install_units "$PREVIOUS"
     select_release "$PREVIOUS"
-    sudo systemctl restart "$SERVICE"
+    if ! restart_healthy_release "$PREVIOUS"; then
+      log "ÉCHEC du contrôle de santé après le retour arrière"
+    fi
   fi
   exit 1
 fi
 
+remember_healthy_release "$DEST"
 if [[ -f "$FAILED" && "$(<"$FAILED")" == "$SHA" ]]; then rm -f -- "$FAILED"; fi
 sudo systemctl enable "$SERVICE" >/dev/null 2>&1 || true
-sudo systemctl enable --now --no-block bugdeloi-nightly.timer >/dev/null 2>&1 || log "avertissement : activation du timer nocturne impossible"
+if [[ "$FOLLOW_MAIN" == 0 ]]; then
+  sudo systemctl enable --now --no-block bugdeloi-nightly.timer >/dev/null 2>&1 || log "avertissement : activation du timer nocturne impossible"
+fi
 
 if systemctl is-enabled --quiet bugdeloi-desk.timer; then
   sudo systemctl disable --now bugdeloi-desk.timer >/dev/null
@@ -163,8 +184,16 @@ if [[ "$FOLLOW_MAIN" == 1 && (! -f "$PROMOTED" || "$(<"$PROMOTED")" != "$SHA") ]
   publish_corpus
 fi
 
-# Ménage : garder les 5 révisions les plus récentes (jamais celle en service).
+# La synchronisation peut encore utiliser le code de la version qui était courante au démarrage.
+# Une invocation qui démarre après ce contrôle utilisera la nouvelle cible de current.
+case "$(systemctl show bugdeloi-nightly.service --property=ActiveState --value)" in
+  inactive|failed) ;;
+  *) exit 0 ;;
+esac
+
+# Garder les cinq révisions les plus récentes, ainsi que les versions en service et de retour.
 ls -1dt "$RELEASES"/*/ 2>/dev/null | tail -n +6 | while read -r old; do
-  [[ "$(readlink -f "$old")" == "$(readlink -f "$CURRENT")" ]] && continue
+  old_release="$(readlink -f "$old")"
+  [[ "$old_release" == "$DEST" || "$old_release" == "$PREVIOUS" ]] && continue
   rm -rf "$old"
 done
