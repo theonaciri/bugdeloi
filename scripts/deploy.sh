@@ -2,6 +2,7 @@
 # Déploie une révision Git de BugDeLoi en production locale (127.0.0.1:19069).
 #
 #   scripts/deploy.sh [ref]        # ref par défaut : HEAD
+#   scripts/deploy.sh --follow-main # récupère main sur GitHub et actualise la production
 #
 # Chaque révision est construite dans son propre dossier (releases/<sha>) à partir de `git archive`,
 # indépendamment de la copie de travail. Le lien `current` bascule seulement si la construction
@@ -10,29 +11,62 @@
 set -euo pipefail
 
 REF="${1:-HEAD}"
-REPO="$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)"
 ROOT="${BUGDELOI_HOME:-$HOME/.local/share/bugdeloi}"
 RELEASES="$ROOT/releases"
 CURRENT="$ROOT/current"
+PROMOTED="$ROOT/promoted-revision"
 SERVICE="bugdeloi-web"
 HEALTH_URL="http://127.0.0.1:19069/api/status.json"
 BUN="${BUN:-$HOME/.bun/bin/bun}"
+
+log() { printf '\033[1m[deploy]\033[0m %s\n' "$*"; }
+
+mkdir -p "$RELEASES"
+exec 9>"$ROOT/deploy.lock"
+flock 9
+
+if [[ "$REF" == --follow-main ]]; then
+  FOLLOW_MAIN=1
+  REPO="$ROOT/upstream.git"
+  if [[ ! -f "$REPO/HEAD" ]]; then
+    git init --bare --quiet "$REPO"
+  fi
+  REF=refs/heads/main
+  git -C "$REPO" fetch --quiet --no-tags https://github.com/theonaciri/bugdeloi.git "refs/heads/main:$REF"
+else
+  FOLLOW_MAIN=0
+  REPO="$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)"
+fi
 
 SHA="$(git -C "$REPO" rev-parse --verify "$REF^{commit}")"
 SHORT="${SHA:0:12}"
 DEST="$RELEASES/$SHORT"
 PREVIOUS="$(readlink -f "$CURRENT" 2>/dev/null || true)"
 
-log() { printf '\033[1m[deploy]\033[0m %s\n' "$*"; }
+healthy() { curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1; }
 
-if [[ -n "$(git -C "$REPO" status --porcelain)" && "$REF" == "HEAD" ]]; then
+publish_corpus() {
+  log "rejeu et promotion du corpus de $SHORT"
+  (cd "$DEST" && nice -n 10 "$BUN" scripts/promote-corpus.ts)
+  printf '%s\n' "$SHA" > "$PROMOTED.tmp"
+  mv -f "$PROMOTED.tmp" "$PROMOTED"
+}
+
+if [[ "$FOLLOW_MAIN" == 1 && "$PREVIOUS" == "$DEST" ]] && healthy; then
+  if [[ ! -f "$PROMOTED" || "$(<"$PROMOTED")" != "$SHA" ]]; then
+    publish_corpus
+  fi
+  exit 0
+fi
+
+if [[ "$REF" == "HEAD" && -n "$(git -C "$REPO" status --porcelain)" ]]; then
   log "attention : la copie de travail a des modifications non commitées ; elles ne seront PAS déployées."
 fi
 
-mkdir -p "$RELEASES"
 if [[ ! -d "$DEST" ]]; then
   log "extraction de $SHORT dans $DEST"
   TMP="$(mktemp -d "$RELEASES/.tmp-$SHORT-XXXX")"
+  trap 'rm -rf -- "$TMP"' EXIT
   git -C "$REPO" archive "$SHA" | tar -x -C "$TMP"
   printf '%s\n' "$SHA" > "$TMP/REVISION"
   (
@@ -45,6 +79,7 @@ if [[ ! -d "$DEST" ]]; then
     nice -n 10 "$BUN" run --filter @bugdeloi/web build
   )
   mv "$TMP" "$DEST"
+  trap - EXIT
 else
   log "révision $SHORT déjà construite"
 fi
@@ -60,22 +95,27 @@ sudo systemctl enable "$SERVICE" >/dev/null 2>&1 || true
 # Le timer est activé sans lancer la synchronisation (--no-block ne s'applique qu'au timer).
 sudo systemctl enable --now --no-block bugdeloi-nightly.timer >/dev/null 2>&1 || log "avertissement : activation du timer nocturne impossible"
 
-ln -sfn "$DEST" "$CURRENT"
-log "redémarrage de $SERVICE sur $SHORT"
-sudo systemctl restart "$SERVICE"
+select_release() {
+  ln -sfn "$1" "$CURRENT.next"
+  mv -Tf "$CURRENT.next" "$CURRENT"
+}
 
+select_release "$DEST"
+log "redémarrage de $SERVICE sur $SHORT"
 ok=0
-for _ in $(seq 1 20); do
-  if curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1; then ok=1; break; fi
-  sleep 1
-done
+if sudo systemctl restart "$SERVICE"; then
+  for _ in $(seq 1 20); do
+    if healthy; then ok=1; break; fi
+    sleep 1
+  done
+fi
 
 if [[ "$ok" != 1 ]]; then
   log "ÉCHEC du contrôle de santé ($HEALTH_URL)"
   sudo journalctl -u "$SERVICE" -n 30 --no-pager || true
   if [[ -n "$PREVIOUS" && -d "$PREVIOUS" && "$PREVIOUS" != "$DEST" ]]; then
     log "retour à $(basename "$PREVIOUS")"
-    ln -sfn "$PREVIOUS" "$CURRENT"
+    select_release "$PREVIOUS"
     sudo systemctl restart "$SERVICE"
   fi
   exit 1
@@ -86,6 +126,10 @@ if systemctl is-enabled --quiet bugdeloi-desk.timer; then
 fi
 
 log "en ligne : $SHORT ($HEALTH_URL)"
+
+if [[ "$FOLLOW_MAIN" == 1 && (! -f "$PROMOTED" || "$(<"$PROMOTED")" != "$SHA") ]]; then
+  publish_corpus
+fi
 
 # Ménage : garder les 5 révisions les plus récentes (jamais celle en service).
 ls -1dt "$RELEASES"/*/ 2>/dev/null | tail -n +6 | while read -r old; do

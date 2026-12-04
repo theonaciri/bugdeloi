@@ -36,6 +36,11 @@
 
 ## Journal des décisions
 
+- 2026-12-03 — **Déploiement après fusion dans `main`** (`openai/gpt-6.2-sol`). La minuterie de
+  production suit le dépôt GitHub public, construit la révision fusionnée et contrôle le site.
+  Elle rejoue et promeut ensuite le corpus en base et réessaie si la promotion échoue.
+  Installation et procédure de retour arrière dans [la note d’exploitation](notes/deploy-main.md).
+
 - 2026-12-03 — **Promotion du corpus après la correction LEGI du CGI 248 A (#116).** Depuis `main`
   (`2af193a`), `promote-corpus.ts` a rejoué 473 tests Catala et contrôlé 392 articles traduits.
   Après promotion : 387 N2, 1 N3 et 4 N4 (noyau IR) pour ces traductions, 5 analyses nouvellement
