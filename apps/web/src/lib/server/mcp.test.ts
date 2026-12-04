@@ -40,9 +40,9 @@ describe('MCP Streamable HTTP', () => {
         serverInfo: { name: 'bugdeloi', version: '0.1.0' },
       },
     })
-    expect(initialized.result.instructions).toContain('publics dès leur reproduction indépendante')
+    expect(initialized.result.instructions).toContain('publics dès leur détection')
     expect(initialized.result.instructions).toContain('renvois vers des textes abrogés')
-    expect(initialized.result.instructions).toContain('candidats restent hors des compteurs publics')
+    expect(initialized.result.instructions).toContain('comptés au cimetière')
     expect(mcpManifest(origin)).toMatchObject({ name: 'bugdeloi-mcp', endpoint: '/api/mcp' })
     expect(await (await post(rpc('ping'))).json()).toEqual({ jsonrpc: '2.0', id: 1, result: {} })
   })
@@ -94,6 +94,11 @@ describe('MCP Streamable HTTP', () => {
         -32602,
       ],
       [rpc('tools/call', { name: 'list_findings', arguments: { status: 'inconnu' } }), -32602],
+      [rpc('tools/call', { name: 'list_findings', arguments: { stage: 'inconnu' } }), -32602],
+      [
+        rpc('tools/call', { name: 'list_findings', arguments: { stage: 'candidate', status: 'withdrawn' } }),
+        -32602,
+      ],
       [rpc('tools/call', { name: 'list_findings', arguments: { category: 'inconnue' } }), -32602],
       [rpc('tools/call', { name: 'list_findings', arguments: { offset: -1 } }), -32602],
       [rpc('tools/call', { name: 'get_c03_experiment', arguments: { unexpected: true } }), -32602],
@@ -124,12 +129,15 @@ describe('MCP Streamable HTTP', () => {
     })
   })
 
-  test('transmet la catégorie au registre des constats', async () => {
+  test('transmet la catégorie, l’étape et la pagination au registre des constats', async () => {
     const response = await post(
-      rpc('tools/call', { name: 'list_findings', arguments: { category: 'renvois' } }),
+      rpc('tools/call', {
+        name: 'list_findings',
+        arguments: { category: 'renvois', stage: 'candidate', limit: 4, offset: 2 },
+      }),
       {
         findings: async (options) => {
-          expect(options).toMatchObject({ category: 'renvois', status: undefined })
+          expect(options).toMatchObject({ category: 'renvois', stage: 'candidate', limit: 4, offset: 2 })
           return { items: [] }
         },
       },

@@ -53,7 +53,7 @@ const quickLinks = [
   {
     href: '/anomalies',
     label: 'Anomalies et cimetière',
-    desc: 'Registre des constats et motifs des rejets',
+    desc: 'Registre des constats et motifs de retrait',
     icon: ShieldAlert,
   },
   {
