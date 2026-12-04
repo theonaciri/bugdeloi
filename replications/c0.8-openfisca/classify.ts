@@ -91,6 +91,18 @@ export function parametresAFDifferents(openfisca: BaremeAF, local: BaremeAF = AF
 
 type Verdict = Pick<Ecart, 'categorie' | 'motif'>
 
+/** Une explication doit ramener la mesure dans la tolérance. */
+export function classerEcartComparaison(
+  local: number,
+  tolerance: number,
+  explications: { categorie: Exclude<Categorie, 'divergence_simulateur'>; valeur: number; motif: string }[],
+): Verdict {
+  const explication = explications.find(({ valeur }) => Math.abs(valeur - local) <= tolerance)
+  return explication
+    ? { categorie: explication.categorie, motif: explication.motif }
+    : { categorie: 'divergence_simulateur', motif: 'Écart résiduel entre les sorties comparables.' }
+}
+
 /**
  * Contrefactuel d'arrondi, ordre observé dans OpenFisca : impôt arrondi à l'euro pour calculer la
  * décote, décote arrondie à l'euro, puis résultat arrondi. Il sert à qualifier l'indice, pas à

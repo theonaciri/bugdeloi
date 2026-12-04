@@ -9,7 +9,13 @@ const DOSSIER = import.meta.dir
 const PYTHON = join(DOSSIER, '.venv', 'bin', 'python')
 const DELAI_MS = 300_000
 
-export async function appelerPont(scenarios: Scenario[], python = PYTHON): Promise<SortiePont> {
+export interface RequeteIR {
+  period: number
+  variables: string[]
+  scenarios: Scenario[]
+}
+
+export async function appelerPont(scenarios: Scenario[] | RequeteIR, python = PYTHON): Promise<SortiePont> {
   if (!existsSync(python)) {
     return {
       status: 'error',
