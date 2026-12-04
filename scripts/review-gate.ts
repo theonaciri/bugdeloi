@@ -170,43 +170,84 @@ export function mergeAction(
     pull.base === PROTECTED_BRANCH &&
     pull.corpusPassed &&
     autoMergeable(pull)
-  const ours = autoMergeBy?.replace(/\[bot\]$/, '') === 'github-actions'
-  if (ours && !allowed) return 'disarm'
+  if (robotArmed(autoMergeBy) && !allowed) return 'disarm'
   return allowed && autoMergeBy === null ? 'arm' : 'none'
 }
 
 export interface Effects {
   disarm(id: string): Promise<void>
+  disarmIfStillRobotOwned(id: string): Promise<void>
   publish(head: string, verdict: Verdict): Promise<void>
   arm(pull: PullState): Promise<void>
   report(error: unknown): void
 }
 
+function robotArmed(autoMergeBy: string | null): boolean {
+  return autoMergeBy?.replace(/\[bot\]$/, '') === 'github-actions'
+}
+
+function gateVerdict(judged: Judged[], head: string, listTruncated: boolean): Verdict {
+  const verdict = strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
+  if (listTruncated && verdict.state !== 'failure') {
+    return {
+      state: 'failure',
+      reason: 'Liste des PR ouvertes incomplète ; nouvel essai au prochain passage.',
+    }
+  }
+  return verdict
+}
+
 /**
  * Applique un passage : retire d'abord les fusions que le robot ne doit plus porter, puis publie les statuts et
  * arme. Un retrait qui échoue met le commit en échec et fait retirer les autres fusions du robot sur ce commit,
- * avant toute publication ; rien n'est armé sans statut publié.
+ * avant toute publication. Sur une liste tronquée, les retraits et les statuts bloquants avancent
+ * indépendamment. Rien n'est armé sans statut publié.
  */
-export async function apply(judged: Judged[], effects: Effects) {
+export async function apply(judged: Judged[], effects: Effects, listTruncated = false) {
   const stuck = new Set<string>()
-  const verdictOf = (head: string): Verdict =>
-    stuck.has(head)
-      ? { state: 'failure', reason: 'La fusion armée par le robot n’a pas pu être retirée.' }
-      : strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
+  const verdictOf = (head: string, incomplete = false): Verdict => {
+    if (stuck.has(head))
+      return { state: 'failure', reason: 'La fusion armée par le robot n’a pas pu être retirée.' }
+    return gateVerdict(judged, head, incomplete)
+  }
   const tried = new Set<Judged>()
-  const withdraw = async () => {
-    for (const entry of judged) {
-      if (tried.has(entry) || mergeAction(entry, verdictOf(entry.head)) !== 'disarm') continue
+  const withdraw = async (entries: Judged[], incomplete = false) => {
+    for (const entry of entries) {
+      if (tried.has(entry) || mergeAction(entry, verdictOf(entry.head, incomplete)) !== 'disarm') continue
       tried.add(entry)
-      await effects.disarm(entry.id).catch((error) => {
+      const disarm = incomplete ? effects.disarmIfStillRobotOwned : effects.disarm
+      await disarm(entry.id).catch((error) => {
         stuck.add(entry.head)
         effects.report(error)
       })
     }
   }
-  await withdraw()
+  if (listTruncated) {
+    const publishFailures = async () => {
+      const published = new Set<string>()
+      // Chaque PR peut donner une nouvelle tentative jusqu'à la confirmation du statut du commit.
+      for (const { head } of judged) {
+        if (published.has(head)) continue
+        try {
+          await effects.publish(head, gateVerdict(judged, head, true))
+          published.add(head)
+        } catch (error) {
+          effects.report(error)
+        }
+      }
+    }
+    const withdrawIncomplete = async () => {
+      // Traiter d'abord les retraits que la garde aurait aussi faits avec une liste complète.
+      await withdraw(judged)
+      await withdraw(judged)
+      await withdraw(judged, true)
+    }
+    await Promise.all([publishFailures(), withdrawIncomplete()])
+    return
+  }
+  await withdraw(judged)
   // Second tour : les PR vues avant l'échec, sur un commit désormais en échec.
-  await withdraw()
+  await withdraw(judged)
   for (const entry of judged) {
     const verdict = verdictOf(entry.head)
     try {
@@ -239,7 +280,7 @@ export function hidesHistory(text: Pick<Written, 'author' | 'userContentEdits'>)
 const repository = process.env.GITHUB_REPOSITORY ?? 'theonaciri/bugdeloi'
 const [owner = '', name = ''] = repository.split('/')
 
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
   const response = await fetch(`https://api.github.com${path}`, {
     ...init,
     headers: {
@@ -250,6 +291,11 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     signal: AbortSignal.timeout(30_000),
   })
   if (!response.ok) throw new Error(`${init.method ?? 'GET'} ${path} : HTTP ${response.status}`)
+  return response
+}
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await apiResponse(path, init)
   return (response.status === 204 ? null : await response.json()) as T
 }
 
@@ -267,13 +313,21 @@ interface Page<T> {
   nodes: T[]
 }
 
+async function readRestPage<T>(path: string): Promise<{ nodes: T[]; hasNextPage: boolean }> {
+  const response = await apiResponse(path)
+  return {
+    nodes: (await response.json()) as T[],
+    hasNextPage: /;\s*rel="next"/.test(response.headers.get('link') ?? ''),
+  }
+}
+
 /** Toutes les pages d'une liste de l'API REST (30 pages au plus). */
-export async function pages<T>(path: string, read: (url: string) => Promise<T[]> = (url) => api<T[]>(url)) {
+export async function pages<T>(path: string, read = readRestPage<T>) {
   const nodes: T[] = []
   for (let page = 1; page <= 30; page++) {
     const batch = await read(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`)
-    nodes.push(...batch)
-    if (batch.length < 100) return { nodes, truncated: false }
+    nodes.push(...batch.nodes)
+    if (!batch.hasNextPage) return { nodes, truncated: false }
   }
   return { nodes, truncated: true }
 }
@@ -464,6 +518,14 @@ async function publish(head: string, verdict: Verdict) {
   })
 }
 
+async function disarmIfStillRobotOwned(id: string) {
+  const { node } = await graphql<{
+    node: { autoMergeRequest: { enabledBy: { login: string } | null } | null } | null
+  }>('query($id:ID!){node(id:$id){... on PullRequest{autoMergeRequest{enabledBy{login}}}}}', { id })
+  if (!robotArmed(node?.autoMergeRequest?.enabledBy?.login ?? null)) return
+  await disarmAutoMerge(id)
+}
+
 async function disarmAutoMerge(id: string) {
   await graphql(
     `mutation($id:ID!){disablePullRequestAutoMerge(input:{pullRequestId:$id}){clientMutationId}}`,
@@ -534,7 +596,7 @@ if (import.meta.main) {
   if (dryRun) {
     for (const { pull, head } of judged) {
       if (!pull) continue
-      const verdict = strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
+      const verdict = gateVerdict(judged, head, open.truncated)
       console.log(
         `  #${pull.number} statut ${verdict.state} ; revue à redemander : ${needsReview(pull, Date.now())} ; fusion automatique : ${autoMergeable(pull)}`,
       )
@@ -542,7 +604,11 @@ if (import.meta.main) {
   } else if (requestsOnly) {
     for (const { pull } of judged) if (pull && needsReview(pull, Date.now())) waiting.push(pull)
   } else {
-    await apply(judged, { disarm: disarmAutoMerge, publish, arm: armAutoMerge, report })
+    await apply(
+      judged,
+      { disarm: disarmAutoMerge, disarmIfStillRobotOwned, publish, arm: armAutoMerge, report },
+      open.truncated,
+    )
   }
   // La plus ancienne d'abord, une par passage.
   const next = waiting.sort((a, b) => a.headDate.localeCompare(b.headDate))[0]

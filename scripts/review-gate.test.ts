@@ -182,10 +182,23 @@ test('lit toutes les pages d’une liste', async () => {
   const asked: string[] = []
   const read = async (url: string) => {
     asked.push(url)
-    return Array.from({ length: asked.length === 1 ? 100 : 1 }, (_, i) => i)
+    const hasNextPage = asked.length === 1
+    return { nodes: Array.from({ length: hasNextPage ? 100 : 1 }, (_, i) => i), hasNextPage }
   }
   expect((await pages('/pulls?state=open', read)).nodes).toHaveLength(101)
   expect(asked).toEqual(['/pulls?state=open&per_page=100&page=1', '/pulls?state=open&per_page=100&page=2'])
+})
+
+test('distingue la trentième page complète d’une liste tronquée', async () => {
+  for (const extraPage of [false, true]) {
+    let read = 0
+    const result = await pages('/pulls', async () => ({
+      nodes: Array.from({ length: 100 }, (_, i) => i),
+      hasNextPage: ++read < 30 || extraPage,
+    }))
+    expect(result.nodes).toHaveLength(3_000)
+    expect(result.truncated).toBe(extraPage)
+  }
 })
 
 describe('fusion sans humain', () => {
@@ -223,19 +236,25 @@ describe('fusion sans humain', () => {
     ...over,
   })
   /** « failing » : débuts des effets qui échouent, par exemple « publish » ou « disarm PR_2 ». */
-  const run = async (entries: Judged[], failing: string[] = []) => {
+  const run = async (entries: Judged[], failing: string[] = [], listTruncated = false) => {
     const done: string[] = []
-    const effect = async (name: 'disarm' | 'publish' | 'arm', detail: string) => {
+    const effect = async (name: 'disarm' | 'disarm-if-owned' | 'publish' | 'arm', detail: string) => {
       const line = `${name} ${detail}`
       if (failing.some((f) => line.startsWith(f))) throw new Error(line)
       done.push(line)
     }
-    await apply(entries, {
-      disarm: (id) => effect('disarm', id),
-      publish: (_, verdict) => effect('publish', verdict.state),
-      arm: (state) => effect('arm', state.id),
-      report: () => done.push('erreur'),
-    })
+    await apply(
+      entries,
+      {
+        disarm: (id) => effect('disarm', id),
+        disarmIfStillRobotOwned: (id) => effect('disarm-if-owned', id),
+        publish: (sha, verdict) =>
+          effect('publish', sha === head ? verdict.state : `${verdict.state} ${sha}`),
+        arm: (state) => effect('arm', state.id),
+        report: () => done.push('erreur'),
+      },
+      listTruncated,
+    )
     return done
   }
   const unreadable = judged({
@@ -247,6 +266,113 @@ describe('fusion sans humain', () => {
 
   test('publie puis arme une PR admise', async () => {
     expect(await run([judged()])).toEqual(['publish success', 'arm PR_1'])
+  })
+
+  test('publie les statuts bloquants dans l’ordre de lecture et conserve les fusions du mainteneur', async () => {
+    const armed = judged({ id: 'PR_2', autoMergeBy: 'github-actions' })
+    const denied = { ...unreadable, id: 'PR_3', head: 'another' }
+    const manual = judged({ id: 'PR_4', autoMergeBy: 'mainteneur' })
+    const pending = judged({ id: 'PR_5', head: 'pending', verdict: waiting })
+    const done = await run([pending, judged(), armed, manual, denied], [], true)
+    expect(done.filter((effect) => effect.startsWith('publish'))).toEqual([
+      'publish failure pending',
+      'publish failure',
+      'publish failure another',
+    ])
+    expect(done.filter((effect) => effect.startsWith('disarm'))).toEqual([
+      'disarm PR_3',
+      'disarm-if-owned PR_2',
+    ])
+  })
+
+  test('retire aussi une fusion admissible si la liste est tronquée et que la publication échoue', async () => {
+    const armed = judged({ id: 'PR_2', autoMergeBy: 'github-actions' })
+    expect((await run([armed], ['publish'], true)).sort()).toEqual(['disarm-if-owned PR_2', 'erreur'])
+  })
+
+  test('traite les retraits usuels dans l’ordre de lecture avant ceux dus à la troncature', async () => {
+    const armed = judged({ id: 'PR_1', autoMergeBy: 'github-actions' })
+    const pending = judged({
+      id: 'PR_2',
+      head: 'pending',
+      autoMergeBy: 'github-actions',
+      verdict: waiting,
+    })
+    const denied = { ...unreadable, id: 'PR_3', head: 'another' }
+    const done = await run([armed, pending, denied], [], true)
+    expect(done.filter((effect) => effect.startsWith('disarm'))).toEqual([
+      'disarm PR_2',
+      'disarm PR_3',
+      'disarm-if-owned PR_1',
+    ])
+  })
+
+  test('retente un statut en échec sur les PR du même commit jusqu’à la première publication réussie', async () => {
+    const attempts: [string, string][] = []
+    const errors: unknown[] = []
+    const transient = new Error('publication indisponible')
+    let sharedAttempts = 0
+    await apply(
+      [
+        judged({ verdict: unreadable.verdict }),
+        judged({ id: 'PR_2', head: 'another', verdict: unreadable.verdict }),
+        judged({ id: 'PR_3' }),
+        judged({ id: 'PR_4' }),
+        judged({ id: 'PR_5' }),
+        judged({ id: 'PR_6', head: 'later' }),
+      ],
+      {
+        publish: async (sha, verdict) => {
+          attempts.push([sha, verdict.state])
+          if (sha === head && ++sharedAttempts <= 2) throw transient
+        },
+        disarm: async () => {},
+        disarmIfStillRobotOwned: async () => {},
+        arm: async () => {
+          throw new Error('fusion armée malgré une liste tronquée')
+        },
+        report: (error) => errors.push(error),
+      },
+      true,
+    )
+    expect(attempts).toEqual([
+      [head, 'failure'],
+      ['another', 'failure'],
+      [head, 'failure'],
+      [head, 'failure'],
+      ['later', 'failure'],
+    ])
+    expect(errors).toEqual([transient, transient])
+  })
+
+  test('poursuit les retraits pendant la publication du premier statut bloquant', async () => {
+    const first = { ...unreadable, id: 'PR_3', head: 'another' }
+    const unblock = Promise.withResolvers<void>()
+    const disarmed: string[] = []
+    const work = apply(
+      [first, unreadable],
+      {
+        publish: (sha) => (sha === first.head ? unblock.promise : Promise.resolve()),
+        disarm: async (id) => {
+          disarmed.push(id)
+        },
+        disarmIfStillRobotOwned: async (id) => {
+          throw new Error(`vérification superflue pour ${id}`)
+        },
+        arm: async () => {
+          throw new Error('fusion armée malgré une liste tronquée')
+        },
+        report: (error) => {
+          throw error
+        },
+      },
+      true,
+    )
+    await Bun.sleep(0)
+    const disarmedDuringPublish = [...disarmed]
+    unblock.resolve()
+    await work
+    expect(disarmedDuringPublish).toEqual(['PR_3', 'PR_2'])
   })
 
   test('retire la fusion d’une PR illisible, même si la publication échoue', async () => {
