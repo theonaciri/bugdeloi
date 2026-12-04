@@ -325,10 +325,9 @@
 - Desk : pseudo GitHub et famille déclaratifs. La limite de 30 requêtes par minute et par IP est
   locale au processus, avec une fenêtre fixe de 60 secondes et une remise à zéro au redémarrage.
 - **Garde des PR** : un passage en attente peut être remplacé par GitHub. Chaque passage parcourt
-  les PR ouvertes dans la limite de 30 pages. S’il reste une page à lire, la garde bloque les
-  commits examinés et traite en priorité ceux dont elle connaît déjà le refus. La publication
-  des statuts bloquants et le retrait des fusions armées par le robot avancent indépendamment
-  pour les PR examinées. Les retraits requis même avec une liste complète passent en premier,
+  les PR ouvertes dans la limite de 30 pages. S’il reste une page à lire, la garde publie les
+  statuts bloquants dans l’ordre de lecture. La publication et le retrait des fusions armées
+  par le robot avancent indépendamment. Les retraits requis même avec une liste complète passent en premier,
   dans l’ordre de lecture. Pour les retraits dus uniquement à la troncature, la garde relit
   l’auteur de la demande juste avant le retrait. GitHub applique le retrait à la PR, avec deux
   appels distincts pour la lecture et le retrait.

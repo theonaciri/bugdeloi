@@ -268,14 +268,19 @@ describe('fusion sans humain', () => {
     expect(await run([judged()])).toEqual(['publish success', 'arm PR_1'])
   })
 
-  test('traite les refus connus en premier et conserve les fusions armées par le mainteneur', async () => {
+  test('publie les statuts bloquants dans l’ordre de lecture et conserve les fusions du mainteneur', async () => {
     const armed = judged({ id: 'PR_2', autoMergeBy: 'github-actions' })
     const denied = { ...unreadable, id: 'PR_3', head: 'another' }
     const manual = judged({ id: 'PR_4', autoMergeBy: 'mainteneur' })
-    expect(await run([judged(), armed, manual, denied], [], true)).toEqual([
-      'publish failure another',
-      'disarm PR_3',
+    const pending = judged({ id: 'PR_5', head: 'pending', verdict: waiting })
+    const done = await run([pending, judged(), armed, manual, denied], [], true)
+    expect(done.filter((effect) => effect.startsWith('publish'))).toEqual([
+      'publish failure pending',
       'publish failure',
+      'publish failure another',
+    ])
+    expect(done.filter((effect) => effect.startsWith('disarm'))).toEqual([
+      'disarm PR_3',
       'disarm-if-owned PR_2',
     ])
   })
@@ -300,7 +305,6 @@ describe('fusion sans humain', () => {
       'disarm PR_3',
       'disarm-if-owned PR_1',
     ])
-    expect(done.find((effect) => effect.startsWith('publish'))).toBe('publish failure another')
   })
 
   test('retente un statut en échec sur les PR du même commit jusqu’à la première publication réussie', async () => {

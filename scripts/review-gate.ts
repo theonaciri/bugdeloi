@@ -223,17 +223,10 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
     }
   }
   if (listTruncated) {
-    const deniedHeads = new Set(
-      judged.filter((entry) => entry.verdict.state === 'failure').map((entry) => entry.head),
-    )
     const publishFailures = async () => {
-      const ordered = [
-        ...judged.filter(({ head }) => deniedHeads.has(head)),
-        ...judged.filter(({ head }) => !deniedHeads.has(head)),
-      ]
       const published = new Set<string>()
       // Chaque PR peut donner une nouvelle tentative jusqu'à la confirmation du statut du commit.
-      for (const { head } of ordered) {
+      for (const { head } of judged) {
         if (published.has(head)) continue
         try {
           await effects.publish(head, gateVerdict(judged, head, true))
