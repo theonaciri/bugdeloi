@@ -182,17 +182,29 @@ export interface Effects {
   report(error: unknown): void
 }
 
+function gateVerdict(judged: Judged[], head: string, listTruncated: boolean): Verdict {
+  const verdict = strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
+  if (listTruncated && verdict.state !== 'failure') {
+    return {
+      state: 'failure',
+      reason: 'Liste des PR ouvertes incomplète ; nouvel essai au prochain passage.',
+    }
+  }
+  return verdict
+}
+
 /**
  * Applique un passage : retire d'abord les fusions que le robot ne doit plus porter, puis publie les statuts et
  * arme. Un retrait qui échoue met le commit en échec et fait retirer les autres fusions du robot sur ce commit,
  * avant toute publication ; rien n'est armé sans statut publié.
  */
-export async function apply(judged: Judged[], effects: Effects) {
+export async function apply(judged: Judged[], effects: Effects, listTruncated = false) {
   const stuck = new Set<string>()
-  const verdictOf = (head: string): Verdict =>
-    stuck.has(head)
-      ? { state: 'failure', reason: 'La fusion armée par le robot n’a pas pu être retirée.' }
-      : strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
+  const verdictOf = (head: string): Verdict => {
+    if (stuck.has(head))
+      return { state: 'failure', reason: 'La fusion armée par le robot n’a pas pu être retirée.' }
+    return gateVerdict(judged, head, listTruncated)
+  }
   const tried = new Set<Judged>()
   const withdraw = async () => {
     for (const entry of judged) {
@@ -553,7 +565,8 @@ if (import.meta.main) {
     requestsOnly || open.truncated ? open.nodes : selectTargets(open.nodes, { prNumber, headSha })
   const scoped = initialTargets.length < open.nodes.length
   let judged: Judged[] = []
-  let failed = open.truncated
+  let listTruncated = open.truncated
+  let failed = listTruncated
   const report = (error: unknown) => {
     failed = true
     console.error(error instanceof Error ? error.message : String(error))
@@ -608,21 +621,26 @@ if (import.meta.main) {
       auto_merge: { enabled_by: { login: string } | null } | null
     }>(`/repos/${repository}/pulls?state=open`)
     if (after.truncated || needsFullSweepAfterScoped(judged, after.nodes)) {
-      failed = after.truncated
+      listTruncated = after.truncated
+      failed ||= listTruncated
       fallbackNodes = after.nodes
     }
   }
   if (fallbackNodes) {
     // Un commit a été poussé ou une autre PR a rejoint ce commit pendant la sélection ciblée : balayage complet.
     console.log('Mouvement de commit détecté pendant le passage ciblé : bascule sur le balayage complet.')
-    if (!okScoped) failed = open.truncated
+    // Si la liste est tronquée, conserver les refus déjà lus sur les PR désormais absentes.
+    const retainedFailures = listTruncated
+      ? judged.filter((j) => j.verdict.state === 'failure' && !fallbackNodes.some((p) => p.node_id === j.id))
+      : []
     await judgeAll(fallbackNodes, false)
+    judged.push(...retainedFailures)
   }
   const waiting: PullState[] = []
   if (dryRun) {
     for (const { pull, head } of judged) {
       if (!pull) continue
-      const verdict = strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
+      const verdict = gateVerdict(judged, head, listTruncated)
       console.log(
         `  #${pull.number} statut ${verdict.state} ; revue à redemander : ${needsReview(pull, Date.now())} ; fusion automatique : ${autoMergeable(pull)}`,
       )
@@ -630,7 +648,7 @@ if (import.meta.main) {
   } else if (requestsOnly) {
     for (const { pull } of judged) if (pull && needsReview(pull, Date.now())) waiting.push(pull)
   } else {
-    await apply(judged, { disarm: disarmAutoMerge, publish, arm: armAutoMerge, report })
+    await apply(judged, { disarm: disarmAutoMerge, publish, arm: armAutoMerge, report }, listTruncated)
   }
   // La plus ancienne d'abord, une par passage.
   const next = waiting.sort((a, b) => a.headDate.localeCompare(b.headDate))[0]

@@ -225,19 +225,23 @@ describe('fusion sans humain', () => {
     ...over,
   })
   /** « failing » : débuts des effets qui échouent, par exemple « publish » ou « disarm PR_2 ». */
-  const run = async (entries: Judged[], failing: string[] = []) => {
+  const run = async (entries: Judged[], failing: string[] = [], listTruncated = false) => {
     const done: string[] = []
     const effect = async (name: 'disarm' | 'publish' | 'arm', detail: string) => {
       const line = `${name} ${detail}`
       if (failing.some((f) => line.startsWith(f))) throw new Error(line)
       done.push(line)
     }
-    await apply(entries, {
-      disarm: (id) => effect('disarm', id),
-      publish: (_, verdict) => effect('publish', verdict.state),
-      arm: (state) => effect('arm', state.id),
-      report: () => done.push('erreur'),
-    })
+    await apply(
+      entries,
+      {
+        disarm: (id) => effect('disarm', id),
+        publish: (_, verdict) => effect('publish', verdict.state),
+        arm: (state) => effect('arm', state.id),
+        report: () => done.push('erreur'),
+      },
+      listTruncated,
+    )
     return done
   }
   const unreadable = judged({
@@ -249,6 +253,15 @@ describe('fusion sans humain', () => {
 
   test('publie puis arme une PR admise', async () => {
     expect(await run([judged()])).toEqual(['publish success', 'arm PR_1'])
+  })
+
+  test('retire les fusions du robot et ne publie aucun succès sur une liste tronquée', async () => {
+    const armed = judged({ id: 'PR_2', autoMergeBy: 'github-actions' })
+    expect(await run([judged(), armed], [], true)).toEqual([
+      'disarm PR_2',
+      'publish failure',
+      'publish failure',
+    ])
   })
 
   test('retire la fusion d’une PR illisible, même si la publication échoue', async () => {
