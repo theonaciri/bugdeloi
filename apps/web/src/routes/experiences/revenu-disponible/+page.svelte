@@ -448,7 +448,7 @@ const coche = 'flex items-start gap-2.5 text-sm text-ink'
         Pour un couple avec deux enfants, un seul revenu et un loyer de {euros.format(balayage.foyer.loyerMensuelEuros)}
         par mois en zone 2, un programme a testé chaque euro de {euros.format(balayage.balayage.deEuros)} à
         {euros.format(balayage.balayage.aEuros)}. Un effet de seuil est un saut du revenu disponible pour un euro de plus.
-        Ces résultats sont des candidats : aucun humain ne les a encore qualifiés.
+        Ces candidats restent hors des compteurs publics.
       </p>
       <ul class="mt-5 grid gap-3 md:grid-cols-3">
         {#each baisses as effet (effet.revenuApresEuros)}

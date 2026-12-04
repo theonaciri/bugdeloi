@@ -30,8 +30,28 @@ export const FINDING_STATUSES = [
 ] as const
 export type FindingStatus = (typeof FINDING_STATUSES)[number]
 
-/** Seuls ces statuts peuvent alimenter un compteur public ou un texte publié. */
-export const PUBLIC_FINDING_STATUSES: readonly FindingStatus[] = ['qualified', 'published']
+export const PUBLIC_FINDING_STATUSES: readonly FindingStatus[] = ['reproduced', 'qualified', 'published']
+
+export const FINDING_CATEGORIES = ['anomalies', 'renvois'] as const
+export type FindingCategory = (typeof FINDING_CATEGORIES)[number]
+export const ABROGATED_REFERENCE_TYPE = 'REF_MORTE'
+
+export function isFindingCategory(value: unknown): value is FindingCategory {
+  return FINDING_CATEGORIES.some((category) => category === value)
+}
+
+export function findingCategory(type: string): FindingCategory {
+  return type === ABROGATED_REFERENCE_TYPE ? 'renvois' : 'anomalies'
+}
+
+export const FINDING_STATUS_LABEL: Record<FindingStatus, string> = {
+  candidate: 'Candidat',
+  reproduced: 'Reproduit',
+  qualified: 'Qualifié',
+  published: 'Mis en avant',
+  rejected: 'Écarté par le mainteneur',
+  withdrawn: 'Retiré par un contrôle automatique',
+}
 
 export const FINDING_TYPE_LABEL: Record<FindingType, string> = {
   REF_MORTE: 'Renvoi vers un article abrogé',

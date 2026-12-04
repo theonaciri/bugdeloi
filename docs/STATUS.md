@@ -36,6 +36,11 @@
 
 ## Journal des décisions
 
+- 2026-12-04 — **Publication et mise en avant dès la reproduction indépendante.** Un compteur par
+  catégorie dans le registre, le flux Atom et les API. Le type `REF_MORTE` donne la catégorie des
+  renvois vers des textes abrogés. Les autres types forment les anomalies. Les candidats sont hors
+  compteurs. Les commandes `qualify` et `publish` sont facultatives. Le mainteneur peut écarter
+  un constat après mise en avant et documenter le motif au cimetière. Implémentation openai, gpt-6.2-sol.
 - 2026-12-03 — **Accueil.** Retrait de la carte sur le seuil de recouvrement de l’impôt sur le revenu
   et des données chargées uniquement pour cet exemple. L’étude C0.6 reste accessible dans les expériences.
 - 2026-12-03 — **Promotion du corpus après la correction LEGI du CGI 248 A (#116).** Depuis `main`
@@ -362,6 +367,6 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 3. ✔ Reproduction indépendante n° 2 depuis les **XML DILA bruts** (claude-opus-5-5) : **1 110 REF_MORTE
    confirmés → `reproduced`**, 2 indéterminés, 0 infirmé ; les 5 retraits retrouvés en contrôle négatif.
    Base : 1 119 `reproduced` (REF_MORTE 1 110, SYNTAXE 9), 2 `candidate`, 7 `withdrawn`.
-4. **Qualification humaine** (dossier prêt : 9 SYNTAXE reproduits, `qualifications/dossiers/2026-11-25-SYNTAXE.md`) d'un premier lot par le mainteneur ou un juriste → premiers findings publiés.
+4. **Registre des constats reproduits.** Les dossiers C0.2 sont publics dès leur reproduction et peuvent être mis en avant.
 5. J3 : desk, `/join.txt` et CI plateforme en branche. Restent la CLI `bdl`, le dépôt du corpus, le
    contrôle des contributions et l'ouverture à un premier agent externe.

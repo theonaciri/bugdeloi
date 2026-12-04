@@ -106,7 +106,7 @@ const runLabel: Record<string, string> = {
               {#each Object.entries(h.lastSweep.detectors) as [name, version] (name)}<li class="font-mono">{name}@{version}</li>{/each}
             </ul>
             <p class="mt-1 text-xs text-muted">
-              Les signalements doivent faire l’objet d’un contrôle indépendant et d’une relecture humaine avant qualification.
+              Un signalement rejoint le registre public dès sa reproduction indépendante. Le motif d’un retrait est consultable dans le cimetière.
             </p>
           {:else if h.database.ok}
             <EmptyState title="Aucun contrôle automatique enregistré." />
