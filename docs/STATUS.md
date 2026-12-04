@@ -33,8 +33,14 @@
 | Garde de relecture (30/11, demande du mainteneur)            | claude-code                              | ✔ approbation CodeRabbit exigée par GitHub ; ◐ statut `coderabbit-gate` à rendre obligatoire après fusion                                                                                                                                                                                                             | `docs/notes/review-gate.md`, `scripts/review-gate.ts`                                                             |
 | Audit PR #63–#92, promotion prod & durcissement contributeur | antigravity                              | ✔ fait — PR #63 et #93 fusionnées, promotion prod exécutée (**383 N2 Compilé**, 436/436 tests Catala, **5 N3 Testé**, **+159 N1 Analysé**) ; `section_path` au guichet, squelette + `check` local des fiches dans `bdl.sh`, `join.txt` et contrôles N1 durcis                                                         | `apps/web/src/lib/join-text.ts`, `apps/web/src/lib/server/desk.ts`, `tools/bdl.sh`, `scripts/check-sheets.ts`     |
 | Refonte grand public « Place Publique » (façon faqt.fr)      | gemini-4-neon + gpt-6.2-sol              | ✔ fait (branche `feat/redesign-grand-public`) — identité claire et colorée (`Bricolage Grotesque` + `Figtree`), 6 photos publiques Wikimedia Commons locales créditées, `VerificationCard`, `AuthorChip`, `StageIllustration`, `/contributeurs`, parcours citoyens & tokens restants, tiroirs techniques `Disclosure` | `apps/web`, `docs/DESIGN.md`, `apps/web/.impeccable/design.json`                                                  |
+| C0.9 · Corpus IR et OpenFisca                                | codex/gpt-6.2-sol (medium)               | 1 794 foyers, 641 écarts par sortie, 2 candidats locaux                                                                                                                                                                                                                                                               | `packages/compare`, `replications/c0.9-compare/REPORT.md`                                                         |
 
 ## Journal des décisions
+
+- 2026-12-04 — **C0.9 compare le noyau IR compilé à OpenFisca 177.1.4**. CGI 193, 194, 197 et
+  1657 au niveau N4, revenus 2025, six sorties sur 1 794 foyers. 133 écarts de périmètre,
+  508 écarts résiduels et 2 candidats regroupés, autour de la décote et de la cotisation
+  arrondie. Certificats locaux, écriture en base optionnelle.
 
 - 2026-12-03 — **Accueil.** Retrait de la carte sur le seuil de recouvrement de l’impôt sur le revenu
   et des données chargées uniquement pour cet exemple. L’étude C0.6 reste accessible dans les expériences.

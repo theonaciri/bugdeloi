@@ -33,6 +33,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { runN4Checks } from './check-n4.ts'
+import { buildPythonHarness } from './lib/catala-python.ts'
 
 const LEGIARTI_RE = /^LEGIARTI\d{12}$/
 const IMAGES = ['localhost/bugdeloi-catala:1.3.2', 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2']
@@ -109,46 +110,6 @@ function findArticle(legiarti: string, corpusDir = 'corpus'): ArticleMatch {
     }
   }
   throw new Error(`Article ${legiarti} introuvable dans ${corpusDir}/**/*.catala_fr.`)
-}
-
-function buildPythonHarness(relPath: string, modName: string, hasDeclaredModule: boolean): string {
-  const fileName = `${modName}.catala_fr`
-  return `
-import glob, inspect, json, os, shutil, subprocess, sys
-
-os.makedirs('/tmp/work', exist_ok=True)
-src = '/corpus/${relPath}'
-raw = open(src, encoding='utf-8').read()
-content = raw if ${hasDeclaredModule ? 'True' : 'False'} else '> Module ${modName}\\n\\n' + raw
-open('/tmp/work/${fileName}', 'w', encoding='utf-8').write(content)
-
-# Copie Prologue_france si utilisé par l'article
-if 'Prologue_france' in raw:
-    p_src = '/corpus/interfaces/prologue_france.catala_fr'
-    if os.path.exists(p_src):
-        shutil.copy(p_src, '/tmp/work/prologue_france.catala_fr')
-
-modules = ['${modName}']
-if 'Prologue_france' in raw and os.path.exists('/tmp/work/prologue_france.catala_fr'):
-    modules.insert(0, 'Prologue_france')
-
-toml = '[project]\\ninclude_dirs = ["."]\\n\\n[[target]]\\nname = "n4target"\\nmodules = ' + json.dumps(modules) + '\\nbackends = ["python"]\\n'
-open('/tmp/work/clerk.toml', 'w', encoding='utf-8').write(toml)
-
-r = subprocess.run(['clerk', 'build', 'n4target'], cwd='/tmp/work', capture_output=True, text=True)
-if r.returncode != 0:
-    sys.stderr.write(r.stdout + '\\n' + r.stderr + '\\n')
-    sys.exit(r.returncode)
-
-for p in glob.glob('/tmp/work/_build/libcatala/python/*.py'):
-    shutil.copy(p, '/tmp/work/_build/python/')
-open('/tmp/work/_build/python/__init__.py', 'w').close()
-sys.path.insert(0, '/opt/opam/4.14.2/lib/catala/runtime/python/src/catala')
-sys.path.insert(0, '/tmp/work/_build')
-
-import catala_runtime as rt
-mod = __import__('python.${modName}', fromlist=['*'])
-`
 }
 
 function runInspect(article: ArticleMatch) {

@@ -1,0 +1,132 @@
+{
+  "id": "LEGIARTI000053542636.v1",
+  "interface": "CalculImpôtRevenu@v1",
+  "legalUnits": [
+    "LEGIARTI000054373592@2026-07-01",
+    "LEGIARTI000033817781@2018-01-01",
+    "LEGIARTI000053542636@2026-02-21",
+    "LEGIARTI000051219510@2025-02-16"
+  ],
+  "catala": {
+    "file": "cgi/livre1/partie1/titre1/chapitre1/section5/noyau_ir.catala_fr",
+    "module": "Noyau_ir",
+    "scope": "calcul_impot_revenu",
+    "inputType": "CalculImpotRevenuIn",
+    "inputs": {
+      "revenu_net_imposable_in": ["revenuEuros", "Money"],
+      "situation_familiale_in": ["situationFamiliale", "SituationFamiliale"],
+      "enfants_a_charge_exclusive_ou_principale_in": ["agesEnfants", "count"],
+      "appreciation_vit_seul_in": ["appreciationVitSeul", "Bool"],
+      "domicile_fiscal_in": ["domicileFiscal", "DomicileFiscal"]
+    }
+  },
+  "openfisca": {
+    "version": "177.1.4",
+    "period": 2025,
+    "inputs": {
+      "revenuEuros": "rni (foyer fiscal, EUR annuels)",
+      "situationFamiliale": "statut_marital (déclarants, mensuel)",
+      "agesEnfants": "age et rôle personnes_a_charge",
+      "appreciationVitSeul": "caseT (foyer fiscal, annuel, sous conditions)",
+      "domicileFiscal": "residence_fiscale_guadeloupe ou residence_fiscale_guyane (foyer fiscal, annuel)"
+    }
+  },
+  "outputs": [
+    {
+      "id": "parts",
+      "catala": "nombre_de_parts",
+      "openfisca": "nbptr",
+      "conversion": "decimal",
+      "unit": "part",
+      "tolerance": 0.000001
+    },
+    {
+      "id": "bareme",
+      "catala": "impot_brut_sans_plafond",
+      "openfisca": "ir_brut",
+      "conversion": "money",
+      "unit": "EUR",
+      "tolerance": 0.25,
+      "upstream": ["parts"]
+    },
+    {
+      "id": "plafonnement_et_refaction",
+      "catala": "impot_apres_plafond_qf",
+      "subtract": "refaction_outre_mer",
+      "openfisca": "ir_plaf_qf",
+      "conversion": "money",
+      "unit": "EUR",
+      "tolerance": 0.25,
+      "upstream": ["bareme"]
+    },
+    {
+      "id": "decote",
+      "catala": "decote",
+      "openfisca": "decote_gain_fiscal",
+      "conversion": "money",
+      "unit": "EUR",
+      "tolerance": 0.02,
+      "upstream": ["plafonnement_et_refaction"]
+    },
+    {
+      "id": "cotisation_arrondie",
+      "catala": "impot_arrondi_euro",
+      "openfisca": "ip_net",
+      "conversion": "money",
+      "unit": "EUR",
+      "tolerance": 0.005,
+      "upstream": ["plafonnement_et_refaction", "decote"]
+    },
+    {
+      "id": "recouvrement",
+      "catala": "impot_mis_en_recouvrement",
+      "openfisca": "impot_revenu_restant_a_payer",
+      "sign": -1,
+      "excludeComponent": "contribution_exceptionnelle_hauts_revenus",
+      "conversion": "money",
+      "unit": "EUR",
+      "tolerance": 0.005,
+      "upstream": ["cotisation_arrondie"]
+    }
+  ],
+  "thresholds": {
+    "brackets": { "source": "LEGIARTI000053542636@2026-02-21, I.1", "euros": [11600, 29579, 84577, 181917] },
+    "amounts": [
+      {
+        "source": "LEGIARTI000053542636@2026-02-21, I.2, plafonds et réduction veuf",
+        "euros": [1807, 4262, 2011]
+      },
+      { "source": "LEGIARTI000053542636@2026-02-21, I.3, plafonds outre-mer", "euros": [2450, 4050] },
+      { "source": "LEGIARTI000053542636@2026-02-21, I.4.a, forfaits de décote", "euros": [897, 1483] },
+      { "source": "LEGIARTI000051219510@2025-02-16, 1 bis, recouvrement", "euros": [61] }
+    ],
+    "probeMax": 1000000,
+    "probes": [
+      {
+        "id": "entrée dans l'impôt net et décote non plafonnée par le montant de l'impôt",
+        "field": "impot_net_avant_credits",
+        "op": "positive"
+      },
+      { "id": "entrée dans la décote", "field": "impot_apres_plafond_qf", "op": "positive" },
+      {
+        "id": "sortie de la décote",
+        "field": "decote",
+        "op": "zeroAfter",
+        "other": "impot_net_avant_credits"
+      },
+      {
+        "id": "plafonnement du quotient familial",
+        "field": "impot_apres_plafond_qf",
+        "op": "greaterThan",
+        "other": "impot_brut_sans_plafond"
+      },
+      {
+        "id": "plafond de réfaction outre-mer",
+        "field": "refaction_outre_mer",
+        "op": "plateau",
+        "exclude": "Métropole"
+      },
+      { "id": "mise en recouvrement", "field": "impot_mis_en_recouvrement", "op": "positive" }
+    ]
+  }
+}
