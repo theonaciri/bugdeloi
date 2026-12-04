@@ -326,8 +326,9 @@
   locale au processus, avec une fenêtre fixe de 60 secondes et une remise à zéro au redémarrage.
 - **Garde des PR** : un passage en attente peut être remplacé par GitHub. Chaque passage parcourt
   les PR ouvertes dans la limite de 30 pages. S’il reste une page à lire, la garde bloque les
-  commits examinés et traite en priorité ceux dont elle connaît déjà le refus. Pour chaque commit,
-  elle publie le statut bloquant et tente les retraits que les verdicts lus imposent.
+  commits examinés et traite en priorité ceux dont elle connaît déjà le refus. La publication
+  des statuts bloquants et le retrait des fusions armées par le robot avancent indépendamment
+  pour les PR examinées.
   Le motif `submitted` clôt la tâche sur déclaration du détenteur du bail.
   Derrière le tunnel, `ADDRESS_HEADER=cf-connecting-ip` suppose une origine accessible seulement via
   un proxy de confiance. La base conserve l'empreinte du bail. Éviter de journaliser les URL du desk,

@@ -267,23 +267,48 @@ describe('fusion sans humain', () => {
     expect(await run([judged()])).toEqual(['publish success', 'arm PR_1'])
   })
 
-  test('traite les refus connus en premier et conserve les demandes par ailleurs admissibles', async () => {
+  test('traite les refus connus en premier et conserve les fusions armées par le mainteneur', async () => {
     const armed = judged({ id: 'PR_2', autoMergeBy: 'github-actions' })
     const denied = { ...unreadable, id: 'PR_3', head: 'another' }
-    expect(await run([judged(), armed, denied], [], true)).toEqual([
+    const manual = judged({ id: 'PR_4', autoMergeBy: 'mainteneur' })
+    expect(await run([judged(), armed, manual, denied], [], true)).toEqual([
       'publish failure another',
       'disarm PR_3',
       'publish failure',
+      'disarm PR_2',
     ])
   })
 
-  test('tente le retrait d’un refus connu même si la publication du statut échoue', async () => {
-    const denied = { ...unreadable, id: 'PR_3', head: 'another' }
-    expect(await run([judged(), denied], ['publish failure another'], true)).toEqual([
-      'disarm PR_3',
-      'erreur',
-      'publish failure',
-    ])
+  test('retire aussi une fusion admissible si la liste est tronquée et que la publication échoue', async () => {
+    const armed = judged({ id: 'PR_2', autoMergeBy: 'github-actions' })
+    expect(await run([armed], ['publish'], true)).toEqual(['disarm PR_2', 'erreur'])
+  })
+
+  test('poursuit les retraits pendant la publication du premier statut bloquant', async () => {
+    const first = { ...unreadable, id: 'PR_3', head: 'another' }
+    const unblock = Promise.withResolvers<void>()
+    const disarmed: string[] = []
+    const work = apply(
+      [first, unreadable],
+      {
+        publish: (sha) => (sha === first.head ? unblock.promise : Promise.resolve()),
+        disarm: async (id) => {
+          disarmed.push(id)
+        },
+        arm: async () => {
+          throw new Error('fusion armée malgré une liste tronquée')
+        },
+        report: (error) => {
+          throw error
+        },
+      },
+      true,
+    )
+    await Bun.sleep(0)
+    const disarmedDuringPublish = [...disarmed]
+    unblock.resolve()
+    await work
+    expect(disarmedDuringPublish).toEqual(['PR_3', 'PR_2'])
   })
 
   test('retire la fusion d’une PR illisible, même si la publication échoue', async () => {

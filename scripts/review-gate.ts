@@ -196,16 +196,15 @@ function gateVerdict(judged: Judged[], head: string, listTruncated: boolean): Ve
 /**
  * Applique un passage : retire d'abord les fusions que le robot ne doit plus porter, puis publie les statuts et
  * arme. Un retrait qui échoue met le commit en échec et fait retirer les autres fusions du robot sur ce commit,
- * avant toute publication ; rien n'est armé sans statut publié.
+ * avant toute publication. Sur une liste tronquée, les retraits et les statuts bloquants avancent
+ * indépendamment. Rien n'est armé sans statut publié.
  */
 export async function apply(judged: Judged[], effects: Effects, listTruncated = false) {
   const stuck = new Set<string>()
   const verdictOf = (head: string): Verdict => {
     if (stuck.has(head))
       return { state: 'failure', reason: 'La fusion armée par le robot n’a pas pu être retirée.' }
-    // Une liste tronquée bloque la fusion par son statut. Le retrait reste réservé aux cas
-    // où les verdicts déjà lus imposeraient un retrait même avec une liste complète.
-    return gateVerdict(judged, head, false)
+    return gateVerdict(judged, head, listTruncated)
   }
   const tried = new Set<Judged>()
   const withdraw = async (entries: Judged[]) => {
@@ -219,19 +218,20 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
     }
   }
   if (listTruncated) {
-    // Pour chaque commit, lancer les deux protections sans faire dépendre l’une du succès de l’autre.
     const heads = new Set([
       ...judged.filter((entry) => entry.verdict.state === 'failure').map((entry) => entry.head),
       ...judged.map((entry) => entry.head),
     ])
-    for (const head of heads) {
-      const entries = judged.filter((entry) => entry.head === head)
-      await Promise.all([
-        effects.publish(head, gateVerdict(entries, head, true)).catch(effects.report),
-        withdraw(entries),
-      ])
-      await withdraw(entries)
+    const groups = [...heads].map((head) => ({
+      head,
+      entries: judged.filter((entry) => entry.head === head),
+    }))
+    const publishFailures = async () => {
+      for (const { head, entries } of groups) {
+        await effects.publish(head, gateVerdict(entries, head, true)).catch(effects.report)
+      }
     }
+    await Promise.all([publishFailures(), withdraw(groups.flatMap(({ entries }) => entries))])
     return
   }
   await withdraw(judged)
