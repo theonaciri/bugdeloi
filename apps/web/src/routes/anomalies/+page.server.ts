@@ -1,18 +1,24 @@
-import { FINDING_TYPES } from '@bugdeloi/core/findings'
-import { CACHE } from '#lib/server/http.ts'
 import {
-  FINDINGS_OFFSET_MAX,
-  publicFindingCounts,
-  validatedFindings,
-  workingFindings,
-} from '#lib/server/queries.ts'
+  ABROGATED_REFERENCE_TYPE,
+  FINDING_TYPES,
+  findingCategory,
+  isFindingCategory,
+} from '@bugdeloi/core/findings'
+import { CACHE } from '#lib/server/http.ts'
+import { FINDINGS_OFFSET_MAX, publicFindingCounts, workingFindings } from '#lib/server/queries.ts'
 import type { PageServerLoad } from './$types'
 
 const pageSize = 20
 
 export const load: PageServerLoad = async ({ url, setHeaders }) => {
   const requestedType = url.searchParams.get('type')
-  const type = FINDING_TYPES.find((value) => value === requestedType)
+  const requestedCategory = url.searchParams.get('category')
+  const category = isFindingCategory(requestedCategory)
+    ? requestedCategory
+    : requestedType === ABROGATED_REFERENCE_TYPE
+      ? 'renvois'
+      : 'anomalies'
+  const type = FINDING_TYPES.find((value) => value === requestedType && findingCategory(value) === category)
   const requestedPage = url.searchParams.get('page') ?? ''
   const pageNumber = Number(requestedPage)
   const page =
@@ -25,16 +31,15 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
   const offset = (page - 1) * pageSize
 
   setHeaders({ 'cache-control': CACHE.live })
-  const [findings, activeList, counts] = await Promise.all([
-    validatedFindings(),
-    workingFindings({ status: 'reproduced', type, limit: pageSize, offset }),
+  const [activeList, counts] = await Promise.all([
+    workingFindings({ category, type, limit: pageSize, offset }),
     publicFindingCounts(),
   ])
 
   return {
-    findings,
+    category,
     counts,
-    reproduced: {
+    list: {
       total: activeList.total,
       items: activeList.items,
       activeType: type ?? null,

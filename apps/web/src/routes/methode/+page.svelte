@@ -23,19 +23,15 @@ const levelDescriptions: Record<Level, string> = {
 const lifecycle = [
   {
     label: 'Candidat',
-    text: 'Un programme de détection ou une personne signale un problème possible. Le constat doit encore être confirmé.',
+    text: 'Un programme ou une personne signale un problème possible. La fiche est consultable hors des compteurs.',
   },
   {
-    label: 'Reproduit, non relu par un humain',
-    text: 'Un second programme indépendant confirme le constat à partir d’archives traitées séparément. La fiche publique conserve les sources, leurs versions et le résultat du contrôle. L’exécution automatique et publique du contrôle reste à mettre en place.',
+    label: 'Reproduit',
+    text: 'Une chaîne indépendante retrouve le résultat. Le constat entre au registre avec son certificat et peut être mis en avant.',
   },
   {
-    label: 'Validé par le mainteneur',
-    text: 'Le mainteneur retient un défaut du texte ou une lacune. Son verdict motivé figure dans un commit accessible depuis la fiche.',
-  },
-  {
-    label: 'Mis en avant',
-    text: 'La commande de mise en avant inscrit cette décision au journal public. Elle exige la validation du mainteneur.',
+    label: 'Écarté',
+    text: 'Le mainteneur peut retirer un constat après publication. Le motif reste consultable dans le cimetière.',
   },
 ]
 
@@ -311,8 +307,8 @@ const verdicts = [
     </p>
 
     <div class="space-y-4">
-      <h3 id="cycle" class="scroll-mt-24 text-2xl text-ink sm:text-3xl">Les quatre statuts d’un signalement</h3>
-      <ol class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <h3 id="cycle" class="scroll-mt-24 text-2xl text-ink sm:text-3xl">Le parcours d’un signalement</h3>
+      <ol class="grid gap-4 sm:grid-cols-3">
         {#each lifecycle as step (step.label)}
           <li class="space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
             <h4 class="font-semibold text-ink">{step.label}</h4>
@@ -333,9 +329,8 @@ const verdicts = [
         {/each}
       </dl>
       <p class="leading-relaxed text-muted">
-        Les défauts du texte et les lacunes rejoignent le <a href="/anomalies">registre des constats validés</a>.
-        Les trois autres verdicts sont conservés dans le <a href="/anomalies/cimetiere">cimetière public</a> pour que
-        chacun puisse comprendre pourquoi le signalement a été écarté. Les signalements retirés automatiquement,
+        Le mainteneur peut consigner un verdict à tout moment après la reproduction.
+        Les motifs de retrait sont conservés dans le <a href="/anomalies/cimetiere">cimetière public</a>. Les signalements retirés automatiquement,
         par exemple après correction d’un outil de détection, restent dans l’historique interne.
       </p>
     </div>
@@ -400,17 +395,16 @@ const verdicts = [
         </dd>
       </div>
       <div id="compteur-anomalies" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
-        <dt class="font-display text-lg font-bold text-ink">Constats validés par le mainteneur</dt>
+        <dt class="font-display text-lg font-bold text-ink">Anomalies</dt>
         <dd class="leading-relaxed text-muted">
-          Ce compteur additionne les constats validés par le mainteneur, avec ou sans mise en avant.
-          Dans les deux cas, le verdict motivé figure dans l’historique Git.
+          Le compteur inclut les anomalies reproduites, qualifiées ou mises en avant. Les renvois vers des textes abrogés ont leur propre compteur.
         </dd>
       </div>
-      <div id="compteur-relecture" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
-        <dt class="font-display text-lg font-bold text-ink">Constats reproduits, non relus par un humain</dt>
+      <div id="compteur-renvois" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Renvois vers des textes abrogés</dt>
         <dd class="leading-relaxed text-muted">
-          Ce compteur inclut les constats au statut « Reproduit ». Les candidats sont hors compteurs publics.
-          La validation fait passer le constat dans l’autre compteur.
+          Le même calcul s’applique aux renvois vers des textes abrogés. Ce décompte renseigne sur la rédaction des codes.
+          Il figure dans la <a href="/anomalies?category=renvois">rubrique des renvois</a>.
         </dd>
       </div>
       <div id="compteur-rejeux" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
@@ -446,7 +440,7 @@ const verdicts = [
         <dd class="leading-relaxed text-muted">
           L’accueil présente les trois entrées ou groupes les plus récents. Les contrôles, les chargements de textes
           et les mises à jour des articles ★ sont regroupés par type et par jour, à l’heure de Paris. Chaque groupe
-          donne accès à ses fiches. Pour les constats, le journal indique la reproduction indépendante, la validation et la mise en avant.
+          donne accès à ses fiches. Pour les constats, le journal consigne la reproduction, la mise en avant et les verdicts éventuels.
         </dd>
       </div>
     </dl>
@@ -502,7 +496,7 @@ const verdicts = [
           <dt class="font-semibold text-ink">Pourquoi certains compteurs sont-ils encore à zéro ?</dt>
           <dd class="leading-relaxed text-muted">
             Le projet débute. Un zéro signifie qu’aucun élément ne remplit encore les conditions du compteur.
-            Par exemple, un constat rejoint le compteur des constats validés après un verdict favorable du mainteneur.
+            Par exemple, une anomalie rejoint le compteur après sa reproduction indépendante.
           </dd>
         </div>
         <div class="space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5">

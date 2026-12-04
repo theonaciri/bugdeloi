@@ -51,7 +51,7 @@ export function buildCertificate(
     provenance: { sweep_run_id: runId, first_seen_at: new Date().toISOString() },
     replay: `bun packages/sweep/src/cli.ts replay ${findingId}`,
     status_note:
-      'Ce certificat documente le signalement automatique initial. La reproduction indépendante rend le constat public. Le mainteneur consigne son verdict avant toute mise en avant (AGENTS.md §4.4).',
+      'Ce certificat documente le signalement automatique initial. La reproduction indépendante rend le constat public et permet de le mettre en avant (AGENTS.md §4.4).',
   }
 }
 

@@ -147,7 +147,7 @@ Pour faire monter un nœud vers **N4 Éprouvé**, utilise `bun scripts/run-n4.ts
 ```yaml
 id: F-2026-0001
 type: FALAISE # REF_MORTE | NUMEROTATION | SYNTAXE | CONFLIT | VIDE | FALAISE | ARRONDI | DIVERGENCE_DOCTRINE | DIVERGENCE_SIMULATEUR | AMBIGUITE
-status: candidate # candidate → reproduced → qualified → published (mis en avant) | rejected (mainteneur) | withdrawn (machine)
+status: candidate # candidate → reproduced → qualified (facultatif) ou published (mise en avant consignée) | rejected (mainteneur) | withdrawn (machine)
 claim: "Une phrase factuelle, sans adjectif."
 legal_units: [LEGIARTI…@<version>]
 pinned:
@@ -179,13 +179,15 @@ Définitions précises :
 - `AMBIGUITE` : deux traductions indépendantes, chacune défendable par une lecture citée du texte,
   divergent sur une entrée donnée.
 
-**Décision du 04/12/2026.** Dès `reproduced`, le constat est public (compteurs, listes, fiches, flux
-Atom et journal) avec la mention « reproduit, non relu par un humain ». Le registre ne prévoit pas de
-relecture systématique. Un candidat reste consultable avec un bandeau et hors des compteurs.
-Les compteurs affichent deux nombres distincts : « reproduits, non relus par un humain »
-(`reproduced`) et « validés par le mainteneur » (`qualified` et `published`).
-Toute mise en avant (accueil, communiqué, réseaux sociaux, presse) exige le verdict du mainteneur,
-appliqué par `qualify` (`qualified`), puis `publish` (`published`).
+**Décision du 04/12/2026.** Dès `reproduced`, le constat est public, compté et peut être mis en avant
+sur l’accueil, dans un communiqué, sur les réseaux sociaux ou dans la presse. La reproduction indépendante
+suffit. Les statuts facultatifs `qualified` et `published` restent publics. Les candidats sont consultables
+avec un bandeau et restent hors des compteurs.
+Les renvois vers des articles abrogés (`REF_MORTE`) forment une catégorie distincte dans le registre,
+les compteurs, le flux Atom et les API. Leur nombre renseigne sur la rédaction des codes. Le compteur
+des anomalies regroupe tous les autres types publics.
+Le mainteneur corrige les erreurs après publication. Il peut écarter un constat avec un motif public
+au cimetière. Une correction qui change le constat donne lieu à un nouveau certificat reproduit.
 
 - `reproduced` exige une confirmation par une **chaîne indépendante** (autre code, autre famille de modèles,
   données traitées séparément) consignée dans `certificate.independent_reproduction`, en attendant le rejeu
@@ -194,11 +196,12 @@ appliqué par `qualify` (`qualified`), puis `publish` (`published`).
   avec `certificate.withdrawal = { reason, by, at }`. Il n'est jamais supprimé ni montré au cimetière.
 - `rejected` : verdict **humain** (`non_pertinent`, `erreur_nôtre`, `choix_assumé`), montré au cimetière
   public avec son motif.
-- **Qualification = un commit du mainteneur.** Ce verdict est requis pour une mise en avant ou un rejet.
-  Depuis `reproduced`, le mainteneur écrit ses verdicts motivés dans
+- **Verdict facultatif.** À partir de `reproduced`, le mainteneur peut consigner un verdict favorable ou
+  un motif de retrait. Il écrit le verdict dans
   `qualifications/verdicts/AAAA-MM-JJ-<handle>.yaml` (modèle : `EXEMPLE.yaml.sample`), **commite**, puis lance
   `qualify`. Le SHA du dernier commit du fichier est consigné dans `certificate.qualification`.
   Un agent LLM n'écrit jamais de fichier de verdicts.
+- **Mise en avant.** La commande facultative `publish` consigne une mise en avant dès `reproduced`.
 
 ### 4.5 Marqueurs d'étalonnage du système
 
@@ -422,7 +425,7 @@ bun packages/ingest/src/cli.ts legi --incremental   # applique les nouveaux lots
 bun packages/sweep/src/cli.ts run          # balayage mécanique C0.2 (candidats non qualifiés)
 bun packages/sweep/src/cli.ts dossier --status reproduced [--type …]   # dossier pour un humain (non versionné)
 bun packages/sweep/src/cli.ts qualify qualifications/verdicts/<date>-<handle>.yaml [--dry-run]
-bun packages/sweep/src/cli.ts publish <id…>   # qualified → published
+bun packages/sweep/src/cli.ts publish <id…>   # consigne une mise en avant dès reproduced
 scripts/deploy.sh [ref]     # mise en production (127.0.0.1:19069), retour arrière automatique
 ```
 

@@ -1,3 +1,4 @@
+import type { FindingCategory } from '@bugdeloi/core/findings'
 /**
  * Types partagés serveur/navigateur pour les compteurs publics (/, /api/snapshot.json, /api/stream).
  * Aucun nombre ici : tout est calculé par `lib/server/queries.ts`.
@@ -88,6 +89,7 @@ export interface SuiteInfo {
 export interface FindingPreview {
   id: string
   type: string
+  category: FindingCategory
   typeLabel: string
   status: string
   claim: string
@@ -99,7 +101,6 @@ export interface FindingPreview {
   reproductionSource: string | null
   reproductionVerdict: string | null
   statusLabel: string
-  humanQualified: boolean
 }
 
 export interface Snapshot {
@@ -107,7 +108,7 @@ export interface Snapshot {
   /** Vrai si la base contient les données fictives de `scripts/seed-dev.ts`. */
   fictional: boolean
   codes: CodeProgress[]
-  findings: { reproduced: number; validated: number }
+  findings: Record<FindingCategory, number>
   replications: { passed: number; total: number; last: RunInfo | null }
   coverage: { sources: number; cited: number; matched: number }
   events: PublicEvent[]

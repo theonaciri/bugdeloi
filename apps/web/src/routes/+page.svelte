@@ -43,8 +43,8 @@ const levels = $derived.by(() => {
 })
 const totalArticles = $derived((snap?.codes ?? []).reduce((sum, c) => sum + c.inForce, 0))
 
-const reproducedCount = $derived(snap?.findings.reproduced ?? 0)
-const validatedCount = $derived(snap?.findings.validated ?? 0)
+const anomalyCount = $derived(snap?.findings.anomalies ?? 0)
+const referenceCount = $derived(snap?.findings.renvois ?? 0)
 
 const joinUrl = $derived(`${data.origin}/join.txt`)
 const mcpCommand = $derived(`claude mcp add --transport http bugdeloi ${data.origin}/api/mcp`)
@@ -314,15 +314,14 @@ const c03Deltas = $derived(
       {#if snap && feedFilter === 'all'}
         {#snippet sweepSummary()}
           <p>
-            Le balayage C0.2 repère les renvois vers des articles abrogés et des défauts typographiques.
-            Les compteurs couvrent tous les types de constats du registre.
+            Le nombre de renvois vers des textes abrogés renseigne sur la rédaction des codes. Le registre publie les certificats des anomalies et des renvois reproduits par une chaîne indépendante.
           </p>
         {/snippet}
 
         {#snippet sweepAction()}
           <div class="flex flex-wrap items-center gap-3">
             <a href="/anomalies" class="btn btn-primary text-small">
-              <span>Parcourir les constats reproduits</span>
+              <span>Parcourir les anomalies</span>
               <ArrowRight class="size-4" aria-hidden="true" />
             </a>
             <a href="/anomalies/cimetiere" class="btn btn-secondary text-small">
@@ -334,18 +333,18 @@ const c03Deltas = $derived(
         <FactCard
           id="fil-balayage"
           railLabel="C0.2"
-          claim={`${formatInt(reproducedCount)} constats reproduits, non relus par un humain. ${formatInt(validatedCount)} validés par le mainteneur.`}
+          claim={`${formatInt(anomalyCount)} anomalies et ${formatInt(referenceCount)} renvois vers des textes abrogés dans le registre.`}
           code="CORPUS"
           codeLabel="Trois grands codes"
           verdict="Reproduction indépendante"
           verdictTone="live"
           authorInstitution="sweep"
           shareTitle="BugDeLoi · Balayage des renvois entre articles de loi"
-          shareText={`${formatInt(reproducedCount)} constats reproduits, non relus par un humain. ${formatInt(validatedCount)} validés par le mainteneur.`}
+          shareText={`${formatInt(anomalyCount)} anomalies et ${formatInt(referenceCount)} renvois vers des textes abrogés dans le registre.`}
           sharePath="/anomalies"
           contextLinks={[
-            { label: 'Parcourir le registre des constats', href: '/anomalies' },
-            { label: 'Consulter la méthode de comptage', href: '/methode#compteur-relecture' },
+            { label: 'Parcourir les renvois vers des textes abrogés', href: '/anomalies?category=renvois' },
+            { label: 'Consulter la méthode de comptage', href: '/methode#compteur-anomalies' },
             { label: 'Cimetière des constats écartés', href: '/anomalies/cimetiere' },
           ]}
           summary={sweepSummary}
@@ -382,7 +381,7 @@ const c03Deltas = $derived(
           OpenFisca ou dérivation écrite).
         </p>
         <p>
-          Le mainteneur consigne son verdict dans un commit avant toute mise en avant. Consultez
+          Un constat peut être mis en avant dès sa reproduction indépendante. Consultez
           <a href="/methode">la méthode complète</a> et le <a href="/registre">registre public des comptes</a>.
         </p>
       </div>

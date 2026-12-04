@@ -1,3 +1,4 @@
+import { isFindingCategory } from '@bugdeloi/core/findings'
 import { eventHref, explainEvent } from '#lib/events.ts'
 import { CACHE } from '#lib/server/http.ts'
 import { feedEvents } from '#lib/server/queries.ts'
@@ -13,7 +14,11 @@ const esc = (s: string) =>
 
 /** Flux Atom du journal public (mêmes règles de filtrage que l'accueil). */
 export const GET: RequestHandler = async ({ url }) => {
-  const events = await feedEvents(50)
+  const category = url.searchParams.get('category') ?? undefined
+  if (category !== undefined && !isFindingCategory(category)) {
+    return new Response('Catégorie inconnue', { status: 400, headers: { 'cache-control': CACHE.none } })
+  }
+  const events = await feedEvents(50, undefined, category)
   const origin = url.origin
   const updated = events[0]?.ts ?? new Date(0).toISOString()
   const entries = events
@@ -36,11 +41,11 @@ export const GET: RequestHandler = async ({ url }) => {
     .join('\n')
   const xml = `<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="fr">
-  <id>tag:bugdeloi,2026:journal</id>
+  <id>tag:bugdeloi,2026:journal${category ? `/${category}` : ''}</id>
   <title>BugDeLoi · Journal public</title>
   <subtitle>Site citoyen indépendant · pas un service officiel · pas un conseil juridique</subtitle>
   <updated>${esc(updated)}</updated>
-  <link rel="self" href="${esc(`${origin}/feed.atom`)}"/>
+  <link rel="self" href="${esc(url.href)}"/>
   <link href="${esc(`${origin}/`)}"/>
 ${entries}
 </feed>

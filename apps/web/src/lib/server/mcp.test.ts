@@ -40,9 +40,9 @@ describe('MCP Streamable HTTP', () => {
         serverInfo: { name: 'bugdeloi', version: '0.1.0' },
       },
     })
-    expect(initialized.result.instructions).toContain('reproduit, non relu par un humain')
-    expect(initialized.result.instructions).toContain('validés par le mainteneur')
-    expect(initialized.result.instructions).toContain('candidats sont hors compteurs publics')
+    expect(initialized.result.instructions).toContain('publics dès leur reproduction indépendante')
+    expect(initialized.result.instructions).toContain('renvois vers des textes abrogés')
+    expect(initialized.result.instructions).toContain('candidats restent hors des compteurs publics')
     expect(mcpManifest(origin)).toMatchObject({ name: 'bugdeloi-mcp', endpoint: '/api/mcp' })
     expect(await (await post(rpc('ping'))).json()).toEqual({ jsonrpc: '2.0', id: 1, result: {} })
   })
@@ -94,6 +94,7 @@ describe('MCP Streamable HTTP', () => {
         -32602,
       ],
       [rpc('tools/call', { name: 'list_findings', arguments: { status: 'inconnu' } }), -32602],
+      [rpc('tools/call', { name: 'list_findings', arguments: { category: 'inconnue' } }), -32602],
       [rpc('tools/call', { name: 'list_findings', arguments: { offset: -1 } }), -32602],
       [rpc('tools/call', { name: 'get_c03_experiment', arguments: { unexpected: true } }), -32602],
       [rpc('resources/read'), -32602],
@@ -121,6 +122,19 @@ describe('MCP Streamable HTTP', () => {
       id: 1,
       result: { structuredContent: data, content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] },
     })
+  })
+
+  test('transmet la catégorie au registre des constats', async () => {
+    const response = await post(
+      rpc('tools/call', { name: 'list_findings', arguments: { category: 'renvois' } }),
+      {
+        findings: async (options) => {
+          expect(options).toMatchObject({ category: 'renvois', status: undefined })
+          return { items: [] }
+        },
+      },
+    )
+    expect(await response.json()).toMatchObject({ result: { structuredContent: { items: [] } } })
   })
 
   test('lecture de ressources simulées et erreur interne sans détail de la source', async () => {

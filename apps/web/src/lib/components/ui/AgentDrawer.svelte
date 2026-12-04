@@ -31,9 +31,9 @@ const serverTools = [
   },
   {
     name: 'list_findings',
-    label: 'Constats reproduits (5)',
-    args: { status: 'reproduced', limit: 5 },
-    desc: 'Constats reproduits, non relus par un humain.',
+    label: 'Anomalies (5)',
+    args: { category: 'anomalies', limit: 5 },
+    desc: 'Anomalies et certificats disponibles dans le registre.',
   },
   {
     name: 'get_c03_experiment',

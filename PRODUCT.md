@@ -55,9 +55,9 @@ BugDeLoi est un observatoire citoyen indépendant. Il ne remplace ni l'Inria ni 
 
 ## Capabilities and Constraints
 
-- Vocabulaire contraint (AGENTS.md §1.11) : jamais « prouvé », « certifié », « vérifié » ni « bug de la loi » hors des définitions du §4. On écrit « niveau N3 », « candidat », « reproduit », « validé par le mainteneur ».
+- Vocabulaire contraint (AGENTS.md §1.11) : jamais « prouvé », « certifié », « vérifié » ni « bug de la loi » hors des définitions du §4. On écrit « niveau N3 », « candidat », « reproduit », « qualifié ».
 - Aucun compteur public n'est écrit en dur. Chaque nombre vient d'une requête documentée et renvoie vers sa méthode, avec la mention « un compte, pas une probabilité ».
-- Les constats sont publics dès `reproduced`. Les compteurs distinguent « reproduits, non relus par un humain » et « validés par le mainteneur » (`qualified` et `published`). Les candidats restent consultables hors compteurs. Toute mise en avant exige un verdict du mainteneur consigné dans Git (`qualify`), puis le passage à `published` (`publish`).
+- Les constats sont publics et peuvent être mis en avant dès `reproduced`. Le registre compte les anomalies et les renvois vers des textes abrogés séparément. Les candidats restent consultables hors compteurs. Le mainteneur peut corriger un constat ou le retirer avec un motif rendu public au cimetière.
 - La CSP stricte fonctionne par empreintes : pas d'attribut `style=` dans les templates.
 - Les pages publiques sont cachables à l'edge. Le temps réel passe par un flux SSE coalescé, avec un repli en polling.
 

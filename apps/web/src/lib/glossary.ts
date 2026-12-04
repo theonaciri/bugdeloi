@@ -229,14 +229,13 @@ const entries: GlossaryEntry[] = [
     term: 'Reproduit',
     group: 'constats',
     short:
-      'Constat public retrouvé par une chaîne indépendante à partir de code et de données traités séparément. La fiche porte la mention « reproduit, non relu par un humain ».',
+      'Constat public retrouvé par une chaîne indépendante à partir de code et de données traités séparément. Le certificat est consultable dans le registre.',
   },
   {
     id: 'qualifie',
     term: 'Qualifié',
     group: 'constats',
-    short:
-      'Constat validé par le mainteneur. Son verdict motivé figure dans un commit. Cette validation précède toute mise en avant.',
+    short: 'Constat auquel le mainteneur a ajouté un verdict favorable dans un commit.',
   },
   {
     id: 'renvoi-mort',

@@ -1,6 +1,6 @@
-# Notes — validation des constats par le mainteneur
+# Notes — verdicts, retraits et mises en avant
 
-Avant une mise en avant ou un rejet, le mainteneur peut générer un dossier de travail. Le dossier est généré dans `qualifications/dossiers/`, ignoré par Git. Sans filtre, il prend au plus
+Pour documenter un verdict ou une correction, le mainteneur peut générer un dossier de travail dans `qualifications/dossiers/`, ignoré par Git. Sans filtre, il prend au plus
 25 constats reproduits, tous types confondus. Pour un statut donné, les fiches sans indice textuel de
 légitimité passent en premier. `--seed` départage les fiches d’une même priorité dans un ordre
 reproductible à jeu de certificats inchangé. Les extraits proviennent du certificat. Pour les renvois,
@@ -21,16 +21,18 @@ enregistre le dernier commit ayant touché le fichier. Le rapprochement entre le
 relève de la revue du dépôt. Un lot est appliqué dans une transaction avec ses événements. Le même
 lot peut être rejoué sans effet, y compris après mise en avant.
 
-Le registre est public dès la reproduction indépendante. Les deux compteurs lisent la table `finding`.
-Le premier compte `reproduced` (« reproduits, non relus par un humain »). Le second compte `qualified`
-et `published` (« validés par le mainteneur »). Les candidats restent consultables hors compteurs.
-Le cimetière exige `rejected`, un verdict défavorable et les champs de traçabilité Git.
-Le journal et le flux Atom affichent les étapes publiques. Les anciens rejeux C0.2 ont une entrée de
-journal par lot. Les prochains ajoutent une entrée par constat reproduit, dans la transaction du rejeu.
-Les pages sont en lecture seule avec la politique de cache des pages de données.
+Le registre est public dès la reproduction indépendante. Les compteurs lisent la table `finding` aux statuts
+`reproduced`, `qualified` et `published`. Le type `REF_MORTE` donne la catégorie « Renvois vers des textes
+abrogés ». Les autres types comptent dans « Anomalies ». Les candidats sont consultables hors compteurs.
 
-Le mainteneur lance `publish` après un verdict favorable appliqué par `qualify`. Le statut `published`
-consigne la mise en avant. Le projet ne prévoit pas de relecture systématique.
+La commande facultative `publish` consigne la mise en avant dès `reproduced`. La commande `qualify` peut
+consigner un verdict favorable. Elle permet aussi de retirer un constat public, y compris au statut
+`published`. Le cimetière exige `rejected`, un motif et les champs de traçabilité Git. Une correction qui
+change le résultat passe par un nouveau certificat et sa reproduction indépendante.
+
+Le registre propose une rubrique pour chaque catégorie. Le flux Atom, l’API et MCP acceptent les
+catégories `anomalies` et `renvois`. Le journal et le flux Atom affichent les étapes publiques. Les anciens
+rejeux C0.2 ont une entrée de journal par lot. Les prochains ajoutent une entrée par constat reproduit.
 
 Dépendance `yaml@2.8.3` dans le CLI sweep (ISC, sans dépendance transitive, maintenue). Le parseur
 détecte les clés répétées et les documents multiples. Le schéma métier rejette les entrées ambiguës.

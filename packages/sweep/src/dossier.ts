@@ -46,7 +46,7 @@ function dossierEntry(row: typeof finding.$inferSelect) {
     '',
     markdown(row.claim),
     '',
-    `- **Statut** · ${row.status === 'reproduced' ? 'reproduit, non relu par un humain' : 'candidat'}`,
+    `- **Statut** · ${row.status === 'reproduced' ? 'reproduit' : 'candidat'}`,
     `- **Date de projection** · ${markdown(evidence.projectionDate ?? 'absente du certificat')}`,
     `- **Article source** · ${source ? versionLine(source) : 'version non détaillée dans le certificat'}`,
     `- **Dernière version connue de la cible** · ${target ? versionLine(target) : 'aucune cible dans le certificat'}`,
@@ -98,7 +98,7 @@ export async function writeDossier(db: Db, options: DossierOptions) {
   const content = [
     `# Dossier de qualification · ${date} · ${type ? FINDING_TYPE_LABEL[type] : 'Tous types'}`,
     '',
-    'Dossier pour le mainteneur avant une mise en avant ou un rejet. Les passages proviennent des certificats du balayage.',
+    'Dossier pour documenter un verdict ou une correction. Les passages proviennent des certificats du balayage.',
     '',
     ...(selected.length
       ? selected.map(({ row }) => dossierEntry(row))

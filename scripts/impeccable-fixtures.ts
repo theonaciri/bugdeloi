@@ -109,6 +109,17 @@ export async function seedImpeccableFixtures(testUrl: string | undefined) {
           detector: 'impeccable-fixture',
         },
         {
+          id: 'F-2099-9997',
+          type: 'REF_MORTE',
+          status: 'reproduced',
+          claim: 'Renvoi fictif utilisé pour contrôler le rendu du registre.',
+          legalUnits: [articleId],
+          certificate: {
+            independent_reproduction: { source: 'source synthétique', verdict: 'confirmé' },
+          },
+          detector: 'impeccable-fixture',
+        },
+        {
           id: 'F-2099-9998',
           type: 'REF_MORTE',
           status: 'candidate',

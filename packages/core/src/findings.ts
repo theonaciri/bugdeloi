@@ -30,18 +30,25 @@ export const FINDING_STATUSES = [
 ] as const
 export type FindingStatus = (typeof FINDING_STATUSES)[number]
 
-/** La validation est comptée à part. Seul `published` autorise une mise en avant. */
-export const VALIDATED_FINDING_STATUSES: readonly FindingStatus[] = ['qualified', 'published']
-export const PUBLIC_FINDING_STATUSES: readonly FindingStatus[] = ['reproduced', ...VALIDATED_FINDING_STATUSES]
+export const PUBLIC_FINDING_STATUSES: readonly FindingStatus[] = ['reproduced', 'qualified', 'published']
 
-export const REPRODUCED_FINDING_LABEL = 'Reproduit, non relu par un humain'
-export const VALIDATED_FINDING_LABEL = 'Validé par le mainteneur'
+export const FINDING_CATEGORIES = ['anomalies', 'renvois'] as const
+export type FindingCategory = (typeof FINDING_CATEGORIES)[number]
+export const ABROGATED_REFERENCE_TYPE = 'REF_MORTE'
+
+export function isFindingCategory(value: unknown): value is FindingCategory {
+  return FINDING_CATEGORIES.some((category) => category === value)
+}
+
+export function findingCategory(type: string): FindingCategory {
+  return type === ABROGATED_REFERENCE_TYPE ? 'renvois' : 'anomalies'
+}
 
 export const FINDING_STATUS_LABEL: Record<FindingStatus, string> = {
   candidate: 'Candidat',
-  reproduced: REPRODUCED_FINDING_LABEL,
-  qualified: VALIDATED_FINDING_LABEL,
-  published: 'Validé par le mainteneur et mis en avant',
+  reproduced: 'Reproduit',
+  qualified: 'Qualifié',
+  published: 'Mis en avant',
   rejected: 'Écarté par le mainteneur',
   withdrawn: 'Retiré par un contrôle automatique',
 }

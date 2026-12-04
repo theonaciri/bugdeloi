@@ -42,10 +42,15 @@ export const DATA_TOOLS = [
   },
   {
     name: 'bugdeloi_list_findings',
-    description: 'Lister les constats publics et les filtrer par statut ou type.',
+    description: 'Lister les constats publics et les filtrer par catégorie, statut ou type.',
     inputSchema: {
       type: 'object',
-      properties: { status: { type: 'string' }, type: { type: 'string' }, limit },
+      properties: {
+        category: { type: 'string', enum: ['anomalies', 'renvois'] },
+        status: { type: 'string' },
+        type: { type: 'string' },
+        limit,
+      },
       additionalProperties: false,
     },
     annotations: readOnly,
@@ -95,7 +100,7 @@ export async function executeDataTool(
       response = await fetcher(queryUrl('/api/search', args, ['q', 'code', 'limit']))
       break
     case 'bugdeloi_list_findings':
-      response = await fetcher(queryUrl('/api/findings', args, ['status', 'type', 'limit']))
+      response = await fetcher(queryUrl('/api/findings', args, ['category', 'status', 'type', 'limit']))
       break
     case 'bugdeloi_mcp_call':
       if (typeof args.name !== 'string' || !args.name.trim()) throw new Error('Paramètre requis : name')
