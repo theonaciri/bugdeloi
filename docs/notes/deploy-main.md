@@ -6,7 +6,8 @@ avec un premier passage au démarrage. Plusieurs fusions rapprochées peuvent ê
 dans un seul déploiement. Le dépôt Git de déploiement est distinct des copies de travail.
 
 Le script construit la révision fusionnée, applique les migrations, redémarre le site et
-contrôle sa disponibilité sur `127.0.0.1:19069`. Le site revient à la version précédente
+contrôle sa disponibilité sur `127.0.0.1:19069` et la révision servie par le processus systemd.
+Le site revient à la version précédente
 si le redémarrage ou le contrôle échoue. Après le contrôle, le corpus est rejoué et promu
 en base. Le script enregistre la révision promue uniquement après le succès de la promotion.
 Si elle échoue, le passage suivant la relance sans reconstruire ni redémarrer le site sain.

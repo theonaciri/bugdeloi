@@ -11,7 +11,7 @@
 set -euo pipefail
 
 REF="${1:-HEAD}"
-ROOT="${BUGDELOI_HOME:-$HOME/.local/share/bugdeloi}"
+ROOT="$(realpath -m -- "${BUGDELOI_HOME:-$HOME/.local/share/bugdeloi}")"
 RELEASES="$ROOT/releases"
 CURRENT="$ROOT/current"
 PROMOTED="$ROOT/promoted-revision"
@@ -41,9 +41,26 @@ fi
 SHA="$(git -C "$REPO" rev-parse --verify "$REF^{commit}")"
 SHORT="${SHA:0:12}"
 DEST="$RELEASES/$SHORT"
-PREVIOUS="$(readlink -f "$CURRENT" 2>/dev/null || true)"
+CURRENT_TARGET="$(readlink -f "$CURRENT" 2>/dev/null || true)"
+PREVIOUS="$CURRENT_TARGET"
 
-healthy() { curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1; }
+running_web_dir() {
+  local pid
+  pid="$(systemctl show "$SERVICE" --property=MainPID --value)" || return 1
+  [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
+  readlink -e "/proc/$pid/cwd"
+}
+
+healthy_release() {
+  [[ "$(running_web_dir 2>/dev/null)" == "$1/apps/web" ]] &&
+    curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1
+}
+
+# En cas d'interruption après la bascule du lien, le processus peut encore servir l'ancienne version.
+RUNNING_WEB="$(running_web_dir 2>/dev/null || true)"
+if [[ "$RUNNING_WEB" == "$RELEASES/"*/apps/web ]]; then
+  PREVIOUS="${RUNNING_WEB%/apps/web}"
+fi
 
 publish_corpus() {
   log "rejeu et promotion du corpus de $SHORT"
@@ -52,7 +69,7 @@ publish_corpus() {
   mv -f "$PROMOTED.tmp" "$PROMOTED"
 }
 
-if [[ "$FOLLOW_MAIN" == 1 && "$PREVIOUS" == "$DEST" ]] && healthy; then
+if [[ "$FOLLOW_MAIN" == 1 && "$CURRENT_TARGET" == "$DEST" ]] && healthy_release "$DEST"; then
   if [[ ! -f "$PROMOTED" || "$(<"$PROMOTED")" != "$SHA" ]]; then
     publish_corpus
   fi
@@ -105,7 +122,7 @@ log "redémarrage de $SERVICE sur $SHORT"
 ok=0
 if sudo systemctl restart "$SERVICE"; then
   for _ in $(seq 1 20); do
-    if healthy; then ok=1; break; fi
+    if healthy_release "$DEST"; then ok=1; break; fi
     sleep 1
   done
 fi
