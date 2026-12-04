@@ -283,6 +283,10 @@
 
 ## Pièges connus
 
+- **Garde des PR** : un passage en attente peut être remplacé par GitHub. La garde examine donc
+  toutes les PR ouvertes à chaque passage. Si la liste est tronquée, elle ne publie aucun succès
+  et retire les fusions qu’elle avait armées pour les PR lues.
+
 - Desk : les tâches antérieures au 27/11/2026 n'ont pas d'événements `desk.*` ; leur fiche reconstitue
   seulement le dernier bail conservé dans `desk_task`.
 - Desk : activer avec `DESK_ENABLED=1` après migration et ingestion LEGI. Les baux existants

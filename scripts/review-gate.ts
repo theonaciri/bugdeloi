@@ -246,54 +246,6 @@ export function hidesHistory(text: Pick<Written, 'author' | 'userContentEdits'>)
   return pageInfo.hasNextPage || nodes.some((edit) => edit.diff === null || edit.deletedAt !== null)
 }
 
-export interface TargetFilter {
-  prNumber?: number | null
-  headSha?: string | null
-}
-
-/**
- * Restreint le passage à la PR ou au commit déclencheur, tout en gardant toutes les PR ouvertes
- * pointant sur le même commit `head` afin de préserver la règle `strictest`.
- */
-export function selectTargets<T extends { number: number; head: { sha: string } }>(
-  open: T[],
-  filter: TargetFilter,
-): T[] {
-  if (filter.prNumber != null) {
-    const match = open.find((p) => p.number === filter.prNumber)
-    if (!match) return []
-    const sha = match.head.sha.toLowerCase()
-    return open.filter((p) => p.head.sha.toLowerCase() === sha)
-  }
-  if (filter.headSha) {
-    const sha = filter.headSha.toLowerCase()
-    return open.filter((p) => p.head.sha.toLowerCase() === sha)
-  }
-  return open
-}
-
-/**
- * Vrai si, après un passage ciblé, une PR non jugée porte désormais un commit `head` présent dans `judged`
- * ou si une PR jugée a changé de commit `head` entre-temps.
- */
-export function needsFullSweepAfterScoped(
-  judged: Pick<Judged, 'id' | 'head'>[],
-  openAfter: { node_id: string; head: { sha: string } }[],
-): boolean {
-  const judgedById = new Map(judged.map((j) => [j.id, j.head.toLowerCase()]))
-  const judgedHeads = new Set(judgedById.values())
-  for (const listed of openAfter) {
-    const sha = listed.head.sha.toLowerCase()
-    const knownHead = judgedById.get(listed.node_id)
-    if (knownHead !== undefined) {
-      if (knownHead !== sha) return true
-    } else if (judgedHeads.has(sha)) {
-      return true
-    }
-  }
-  return false
-}
-
 // ── Accès à GitHub ──────────────────────────────────────────────────────────────────────────────
 
 const repository = process.env.GITHUB_REPOSITORY ?? 'theonaciri/bugdeloi'
@@ -557,90 +509,44 @@ if (import.meta.main) {
     head: { sha: string }
     auto_merge: { enabled_by: { login: string } | null } | null
   }>(`/repos/${repository}/pulls?state=open`)
-  const rawPr = process.env.TARGET_PR_NUMBER?.trim() ?? ''
-  const rawSha = process.env.TARGET_HEAD_SHA?.trim() ?? ''
-  const prNumber = /^\d+$/.test(rawPr) ? Number(rawPr) : null
-  const headSha = /^[0-9a-f]{40}$/i.test(rawSha) ? rawSha.toLowerCase() : null
-  const initialTargets =
-    requestsOnly || open.truncated ? open.nodes : selectTargets(open.nodes, { prNumber, headSha })
-  const scoped = initialTargets.length < open.nodes.length
-  let judged: Judged[] = []
-  let listTruncated = open.truncated
-  let failed = listTruncated
+  const judged: Judged[] = []
+  let failed = open.truncated
   const report = (error: unknown) => {
     failed = true
     console.error(error instanceof Error ? error.message : String(error))
   }
-  const judgeAll = async (list: typeof open.nodes, checkHeadDrift: boolean): Promise<boolean> => {
-    const out: Judged[] = []
-    for (const listed of list) {
-      // Remplacé par la lecture de la PR dès sa première réponse : un commit a pu être poussé entre-temps.
-      let known: Glimpse = {
-        id: listed.node_id,
-        head: listed.head.sha,
-        autoMergeBy: listed.auto_merge ? (listed.auto_merge.enabled_by?.login ?? '') : null,
-      }
-      try {
-        const pull = await readPull(listed.number, (glimpse) => {
-          known = glimpse
-        })
-        if (checkHeadDrift && known.head.toLowerCase() !== listed.head.sha.toLowerCase()) {
-          return false
-        }
-        const verdict = evaluate(pull)
-        out.push({ ...known, pull, verdict })
-        console.log(`#${listed.number} ${pull.head.slice(0, 7)} ${verdict.state} : ${verdict.reason}`)
-      } catch (error) {
-        if (checkHeadDrift && known.head.toLowerCase() !== listed.head.sha.toLowerCase()) {
-          return false
-        }
-        // Une PR illisible ne garde ni un ancien « réussi » ni une fusion armée par le robot.
-        out.push({
-          ...known,
-          pull: null,
-          verdict: {
-            state: 'failure',
-            reason: 'La PR n’a pas pu être contrôlée ; nouvel essai au prochain passage.',
-          },
-        })
-        report(error)
-      }
+  for (const listed of open.nodes) {
+    // Remplacé par la lecture de la PR dès sa première réponse : un commit a pu être poussé entre-temps.
+    let known: Glimpse = {
+      id: listed.node_id,
+      head: listed.head.sha,
+      autoMergeBy: listed.auto_merge ? (listed.auto_merge.enabled_by?.login ?? '') : null,
     }
-    judged = out
-    return true
-  }
-  const okScoped = await judgeAll(initialTargets, scoped)
-  let fallbackNodes: typeof open.nodes | null = null
-  if (!okScoped) {
-    fallbackNodes = open.nodes
-  } else if (scoped && judged.length > 0) {
-    const after = await pages<{
-      number: number
-      node_id: string
-      head: { sha: string }
-      auto_merge: { enabled_by: { login: string } | null } | null
-    }>(`/repos/${repository}/pulls?state=open`)
-    if (after.truncated || needsFullSweepAfterScoped(judged, after.nodes)) {
-      listTruncated = after.truncated
-      failed ||= listTruncated
-      fallbackNodes = after.nodes
+    try {
+      const pull = await readPull(listed.number, (glimpse) => {
+        known = glimpse
+      })
+      const verdict = evaluate(pull)
+      judged.push({ ...known, pull, verdict })
+      console.log(`#${listed.number} ${pull.head.slice(0, 7)} ${verdict.state} : ${verdict.reason}`)
+    } catch (error) {
+      // Une PR illisible ne garde ni un ancien « réussi » ni une fusion armée par le robot.
+      judged.push({
+        ...known,
+        pull: null,
+        verdict: {
+          state: 'failure',
+          reason: 'La PR n’a pas pu être contrôlée ; nouvel essai au prochain passage.',
+        },
+      })
+      report(error)
     }
-  }
-  if (fallbackNodes) {
-    // Un commit a été poussé ou une autre PR a rejoint ce commit pendant la sélection ciblée : balayage complet.
-    console.log('Mouvement de commit détecté pendant le passage ciblé : bascule sur le balayage complet.')
-    // Si la liste est tronquée, conserver les refus déjà lus sur les PR désormais absentes.
-    const retainedFailures = listTruncated
-      ? judged.filter((j) => j.verdict.state === 'failure' && !fallbackNodes.some((p) => p.node_id === j.id))
-      : []
-    await judgeAll(fallbackNodes, false)
-    judged.push(...retainedFailures)
   }
   const waiting: PullState[] = []
   if (dryRun) {
     for (const { pull, head } of judged) {
       if (!pull) continue
-      const verdict = gateVerdict(judged, head, listTruncated)
+      const verdict = gateVerdict(judged, head, open.truncated)
       console.log(
         `  #${pull.number} statut ${verdict.state} ; revue à redemander : ${needsReview(pull, Date.now())} ; fusion automatique : ${autoMergeable(pull)}`,
       )
@@ -648,7 +554,7 @@ if (import.meta.main) {
   } else if (requestsOnly) {
     for (const { pull } of judged) if (pull && needsReview(pull, Date.now())) waiting.push(pull)
   } else {
-    await apply(judged, { disarm: disarmAutoMerge, publish, arm: armAutoMerge, report }, listTruncated)
+    await apply(judged, { disarm: disarmAutoMerge, publish, arm: armAutoMerge, report }, open.truncated)
   }
   // La plus ancienne d'abord, une par passage.
   const next = waiting.sort((a, b) => a.headDate.localeCompare(b.headDate))[0]
