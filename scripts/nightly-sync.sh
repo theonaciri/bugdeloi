@@ -30,7 +30,7 @@ if [[ "$DRY_RUN" == 1 ]]; then
   log "DRY-RUN : aucune commande exécutée, base intacte"
   log "racine    : $ROOT"
   log "base      : $(safe_url)"
-  log "verrou    : flock -n $LOCK"
+  log "verrou    : flock -n $LOCK, puis verrou de déploiement $(dirname "$ROOT")/deploy.lock"
   log "étape 1/2 : cd $ROOT && ${INGEST[*]}"
   log "étape 2/2 : cd $ROOT && ${SWEEP[*]}"
   exit 0
@@ -40,6 +40,15 @@ exec 9>"$LOCK"
 if ! flock -n 9; then
   log "une synchronisation est déjà en cours ($LOCK), abandon"
   exit 0
+fi
+
+# Attendre la fin d'un déploiement en cours (bascule de `current`, promotion du corpus) : le
+# déploiement prend ce verrou pour toute sa durée. Le lien `current` est résolu après l'attente.
+DEPLOY_LOCK="${BUGDELOI_DEPLOY_LOCK:-$(dirname "$ROOT")/deploy.lock}"
+if [[ -e "$DEPLOY_LOCK" ]]; then
+  exec 8<"$DEPLOY_LOCK"
+  log "attente d'un éventuel déploiement ($DEPLOY_LOCK)"
+  flock 8
 fi
 
 cd "$ROOT"
