@@ -25,8 +25,14 @@ BUN="${BUN:-$HOME/.bun/bin/bun}"
 log() { printf '\033[1m[deploy]\033[0m %s\n' "$*"; }
 
 mkdir -p "$RELEASES"
+# Verrou partagé avec scripts/nightly-sync.sh : aucune ingestion pendant une bascule ou une
+# promotion du corpus. Le suivi automatique de main n'attend pas : il réessaie à la minute suivante.
 exec 9>"$ROOT/deploy.lock"
-flock 9
+if [[ "$REF" == "--follow-main" ]]; then
+  flock -n 9 || exit 0
+else
+  flock 9
+fi
 
 running_web_dir() {
   local pid
@@ -185,6 +191,14 @@ if ! { if [[ "$FOLLOW_MAIN" == 0 ]]; then install_units "$DEST"; fi; } ||
       install_units "$PREVIOUS"
       select_release "$PREVIOUS"
       restart_healthy_release "$PREVIOUS"
+      # L'opérateur a rétabli une révision saine : une instruction automatique plus ancienne
+      # ne doit plus s'appliquer à la reprise de la minuterie. La révision de main qu'elle
+      # désignait reste marquée en échec pour ne pas être réactivée telle quelle.
+      if [[ -f "$ROLLBACK" ]]; then
+        read -r stale_sha _ < "$ROLLBACK" || true
+        if [[ "$stale_sha" =~ ^[0-9a-f]{40}$ ]]; then printf '%s\n' "$stale_sha" > "$FAILED"; fi
+        rm -f -- "$ROLLBACK"
+      fi
     fi
   fi
   exit 1
