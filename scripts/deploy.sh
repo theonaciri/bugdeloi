@@ -192,6 +192,8 @@ fi
 
 remember_healthy_release "$DEST"
 rm -f -- "$FAILED"
+# Un succès, même manuel, annule tout retour arrière en attente.
+rm -f -- "$ROLLBACK"
 if [[ "$FOLLOW_MAIN" == 0 ]]; then
   sudo systemctl enable "$SERVICE" >/dev/null 2>&1 || true
   sudo systemctl enable --now --no-block bugdeloi-nightly.timer >/dev/null 2>&1 || log "avertissement : activation du timer nocturne impossible"
