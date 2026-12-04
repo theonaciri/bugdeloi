@@ -51,8 +51,13 @@
   renvois vers des textes abrogés. Les autres types forment les anomalies. Les candidats sont hors
   compteurs. Les commandes `qualify` et `publish` sont facultatives. Le mainteneur peut écarter
   un constat après mise en avant et documenter le motif au cimetière. Implémentation openai, gpt-6.2-sol.
+
 - 2026-12-03 — **Accueil.** Retrait de la carte sur le seuil de recouvrement de l’impôt sur le revenu
   et des données chargées uniquement pour cet exemple. L’étude C0.6 reste accessible dans les expériences.
+- 2026-12-03 — **Déploiement après fusion dans `main`** (`openai/gpt-6.2-sol`). La minuterie de
+  production suit le dépôt GitHub public, active la révision fusionnée et promeut le corpus après
+  le contrôle de santé. Elle reprend un retour arrière interrompu avant de consulter GitHub et
+  conserve les réglages systemd locaux. [Note d’exploitation](notes/deploy-main.md).
 - 2026-12-03 — **Promotion du corpus après la correction LEGI du CGI 248 A (#116).** Depuis `main`
   (`2af193a`), `promote-corpus.ts` a rejoué 473 tests Catala et contrôlé 392 articles traduits.
   Après promotion : 387 N2, 1 N3 et 4 N4 (noyau IR) pour ces traductions, 5 analyses nouvellement
