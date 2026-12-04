@@ -315,7 +315,7 @@ const verdicts = [
         {/each}
       </dl>
       <p class="leading-relaxed text-muted">
-        La reproduction indépendante et le verdict du mainteneur sont des étapes facultatives. Les retraits par un programme et les décisions du mainteneur figurent avec leurs motifs dans le <a href="/anomalies/cimetiere">cimetière public</a>.
+        La reproduction indépendante et le verdict du mainteneur sont des étapes facultatives. Les retraits par un programme et les constats écartés par le mainteneur figurent avec leurs motifs dans le <a href="/anomalies/cimetiere">cimetière public</a>.
       </p>
     </div>
   </div>

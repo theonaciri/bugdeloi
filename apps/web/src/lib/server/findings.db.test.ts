@@ -248,7 +248,14 @@ test.skipIf(!reachable)(
             (await feedEvents(50, db, 'renvois')).filter(({ id }) => ids.has(id)).map(({ id }) => id),
           ).toEqual([reference, candidate])
           const historical = await historicalFindingFeedEntries(50, 'renvois', db)
-          expect(historical.filter(({ actor }) => actor === 'test')).toMatchObject([
+          // Une détection sans événement reste dans le flux après reproduction (F-2099-7029).
+          expect(
+            historical
+              .filter(({ actor }) => actor === 'test')
+              .map(({ path, type }) => ({ path, type }))
+              .sort((a, b) => a.path.localeCompare(b.path)),
+          ).toEqual([
+            { path: '/anomalies/F-2099-7029', type: 'finding.candidate' },
             { path: '/anomalies/F-2099-7030', type: 'finding.candidate' },
           ])
           const reproductionDetail = await eventDetail(reproduction, db)

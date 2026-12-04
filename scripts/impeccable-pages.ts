@@ -177,7 +177,7 @@ try {
   } else {
     if (process.argv.includes('--fixtures')) throw new Error('Utilisez --build avec --fixtures.')
     const base = (process.env.IMPECCABLE_BASE_URL ?? 'http://127.0.0.1:19070').replace(/\/$/, '')
-    process.exitCode = await scanPages(root, base, pageRoutes(root, dataRoutes))
+    process.exitCode = await scanPages(root, base, pageRoutes(root, dataRoutes, false))
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error)

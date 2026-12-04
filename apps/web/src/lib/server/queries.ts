@@ -1844,40 +1844,56 @@ export async function feedEvents(
   return rows.map(publicEvent)
 }
 
-/** Détections et retraits antérieurs à l’enregistrement d’un événement individuel. */
+/**
+ * Détections et retraits antérieurs à l’enregistrement d’un événement individuel.
+ * Une détection reste dans le flux quel que soit le statut courant du constat : le flux suit
+ * l’historique public, qui est append-only.
+ */
 export async function historicalFindingFeedEntries(
   limit: number,
   category?: FindingCategory,
   database = db(),
 ) {
-  const eventType = sql<string>`case when ${finding.status} = 'candidate' then 'finding.candidate' else 'finding.withdrawn' end`
-  const date =
-    sql<Date>`case when ${finding.status} = 'candidate' then ${finding.createdAt} else ${finding.updatedAt} end`.mapWith(
-      finding.createdAt,
+  const missingEvent = (eventType: string) =>
+    notExists(
+      database
+        .select({ id: event.id })
+        .from(event)
+        .where(and(eq(event.subject, finding.id), eq(event.type, eventType))),
     )
-  const rows = await database
-    .select({ id: finding.id, status: finding.status, actor: finding.detector, type: eventType, date })
-    .from(finding)
-    .where(
-      and(
-        inArray(finding.status, ['candidate', 'withdrawn']),
-        findingCategoryFilter(category),
-        notExists(
-          database
-            .select({ id: event.id })
-            .from(event)
-            .where(and(eq(event.subject, finding.id), eq(event.type, eventType))),
+  const columns = { id: finding.id, actor: finding.detector }
+  const [detections, withdrawals] = await Promise.all([
+    database
+      .select({ ...columns, date: finding.createdAt })
+      .from(finding)
+      .where(and(findingCategoryFilter(category), missingEvent('finding.candidate')))
+      .orderBy(desc(finding.createdAt), asc(finding.id))
+      .limit(limit),
+    database
+      .select({ ...columns, date: finding.updatedAt })
+      .from(finding)
+      .where(
+        and(
+          eq(finding.status, 'withdrawn'),
+          findingCategoryFilter(category),
+          missingEvent('finding.withdrawn'),
         ),
-      ),
-    )
-    .orderBy(desc(date), asc(finding.id))
-    .limit(limit)
-  return rows.map(({ id, type, status, actor, date }) => ({
+      )
+      .orderBy(desc(finding.updatedAt), asc(finding.id))
+      .limit(limit),
+  ])
+  const entries = [
+    ...detections.map((row) => ({ ...row, status: 'candidate' as const })),
+    ...withdrawals.map((row) => ({ ...row, status: 'withdrawn' as const })),
+  ]
+    .sort((a, b) => b.date.getTime() - a.date.getTime() || a.id.localeCompare(b.id))
+    .slice(0, limit)
+  return entries.map(({ id, status, actor, date }) => ({
     id: `tag:bugdeloi,2026:finding/${id}/${status}`,
     title: `Constat ${id} · ${status === 'candidate' ? 'détection' : 'retrait'}`,
     ts: date.toISOString(),
     path: `/anomalies/${id}`,
-    type,
+    type: status === 'candidate' ? 'finding.candidate' : 'finding.withdrawn',
     actor,
     detail:
       status === 'candidate'
