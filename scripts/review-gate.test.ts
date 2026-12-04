@@ -303,16 +303,24 @@ describe('fusion sans humain', () => {
     expect(done.find((effect) => effect.startsWith('publish'))).toBe('publish failure another')
   })
 
-  test('retente un statut en échec sur un commit partagé après la publication des autres statuts', async () => {
+  test('retente un statut en échec sur les PR du même commit jusqu’à la première publication réussie', async () => {
     const attempts: [string, string][] = []
     const errors: unknown[] = []
     const transient = new Error('publication indisponible')
+    let sharedAttempts = 0
     await apply(
-      [judged({ verdict: unreadable.verdict }), judged({ id: 'PR_2' }), judged({ head: 'another' })],
+      [
+        judged({ verdict: unreadable.verdict }),
+        judged({ id: 'PR_2', head: 'another', verdict: unreadable.verdict }),
+        judged({ id: 'PR_3' }),
+        judged({ id: 'PR_4' }),
+        judged({ id: 'PR_5' }),
+        judged({ id: 'PR_6', head: 'later' }),
+      ],
       {
         publish: async (sha, verdict) => {
           attempts.push([sha, verdict.state])
-          if (attempts.length === 1) throw transient
+          if (sha === head && ++sharedAttempts <= 2) throw transient
         },
         disarm: async () => {},
         disarmIfStillRobotOwned: async () => {},
@@ -327,8 +335,10 @@ describe('fusion sans humain', () => {
       [head, 'failure'],
       ['another', 'failure'],
       [head, 'failure'],
+      [head, 'failure'],
+      ['later', 'failure'],
     ])
-    expect(errors).toEqual([transient])
+    expect(errors).toEqual([transient, transient])
   })
 
   test('poursuit les retraits pendant la publication du premier statut bloquant', async () => {

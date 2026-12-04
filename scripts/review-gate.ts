@@ -223,27 +223,24 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
     }
   }
   if (listTruncated) {
-    const heads = new Set([
-      ...judged.filter((entry) => entry.verdict.state === 'failure').map((entry) => entry.head),
-      ...judged.map((entry) => entry.head),
-    ])
-    const groups = [...heads].map((head) => ({
-      head,
-      entries: judged.filter((entry) => entry.head === head),
-    }))
+    const deniedHeads = new Set(
+      judged.filter((entry) => entry.verdict.state === 'failure').map((entry) => entry.head),
+    )
     const publishFailures = async () => {
-      const retries: { head: string; verdict: Verdict }[] = []
-      for (const { head, entries } of groups) {
-        const verdict = gateVerdict(entries, head, true)
+      const ordered = [
+        ...judged.filter(({ head }) => deniedHeads.has(head)),
+        ...judged.filter(({ head }) => !deniedHeads.has(head)),
+      ]
+      const published = new Set<string>()
+      // Chaque PR peut donner une nouvelle tentative jusqu'à la confirmation du statut du commit.
+      for (const { head } of ordered) {
+        if (published.has(head)) continue
         try {
-          await effects.publish(head, verdict)
+          await effects.publish(head, gateVerdict(judged, head, true))
+          published.add(head)
         } catch (error) {
           effects.report(error)
-          if (entries.length > 1) retries.push({ head, verdict })
         }
-      }
-      for (const { head, verdict } of retries) {
-        await effects.publish(head, verdict).catch(effects.report)
       }
     }
     const withdrawIncomplete = async () => {
