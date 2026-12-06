@@ -56,11 +56,13 @@ export function candidateRow(id: string, certificate: Certificate): typeof findi
 }
 
 export async function persistCandidates(db: Db, certificates: Certificate[], mapping: Mapping) {
+  // Transaction distincte, hors du verrou d’attribution des identifiants : attendre une ligne
+  // en cours de qualification ne retient pas les dépôts du balayage sweep.
+  await db.transaction((tx) => refreshClaims(tx, mapping))
+  if (!certificates.length) return []
   return db.transaction(async (tx) => {
     // Même verrou et série d’identifiants que le balayage sweep.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('bugdeloi.finding.id'))`)
-    await refreshClaims(tx, mapping)
-    if (!certificates.length) return []
     const known = await tx
       .select()
       .from(findingFingerprint)
