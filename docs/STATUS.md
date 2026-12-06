@@ -38,6 +38,11 @@
 
 ## Journal des décisions
 
+- 2026-12-06 — **Comparateur chaque nuit, phrases chiffrées.** Les cinq écarts C0.9/C0.10 sont en
+  base (F-2026-1131 à 1135, candidats). Leur phrase décrit le foyer et les montants (« la décote est
+  de 598,69 € selon le corpus Catala et de 599 € selon le code M… »). `bugdeloi-compare.timer`
+  (unité utilisateur, 05:30) relance les deux comparaisons sur la révision saine.
+
 - 2026-12-06 — **`/join.txt` demande de suivre chaque PR jusqu’à sa fusion.** Nouvelle section
   « Suivre sa PR jusqu’à la fusion ». L’agent consulte ses PR ouvertes toutes les 10 à 20 minutes. Il traite
   chaque remarque CodeRabbit, par un commit ou une réponse sourcée, et relit les réponses après chaque push.

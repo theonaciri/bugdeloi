@@ -1,0 +1,16 @@
+# BugDeLoi : comparateur nocturne C0.9 (OpenFisca) et C0.10 (code M de la DGFiP).
+# Unité utilisateur : le moteur Catala et le binaire Mlang passent par Podman sans privilèges, que
+# le service système durci de la synchronisation nocturne ne permet pas (docs/notes/nightly-worker.md).
+[Unit]
+Description=BugDeLoi - comparateur nocturne (OpenFisca, code M de la DGFiP)
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.bun/bin:/usr/local/bin:/usr/bin:/bin
+Environment=DATABASE_URL=postgres://ubuntu@localhost:5432/bugdeloi?host=/var/run/postgresql
+# Le lanceur vient de la révision enregistrée comme saine, pas de `current` : pendant un
+# déploiement, `current` désigne une révision dont le contrôle de santé n'a pas encore réussi.
+ExecStart=/bin/bash -c 'state="$$HOME/.local/share/bugdeloi"; exec "$$state/releases/$$(cat "$$state/healthy-release")/scripts/nightly-compare.sh"'
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle
