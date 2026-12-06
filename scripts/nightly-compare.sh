@@ -66,8 +66,13 @@ fi
 # verrou dont un retour arrière manuel a besoin.
 DEPLOY_LOCK="$STATE/deploy.lock"
 COMPARE_TIMEOUT="${BUGDELOI_COMPARE_TIMEOUT:-20m}"
+# Le marqueur de promotion n'est fiable qu'avec le script de déploiement installé de la même
+# révision (installé à part, docs/notes/deploy-main.md) : un ancien script le laisse en place
+# pendant une promotion.
+DEPLOYER="${BUGDELOI_DEPLOYER:-$STATE/automation/deploy.sh}"
 healthy_revision() {
   [[ ! -e "$STATE/rollback-pending" && -f "$STATE/healthy-release" && -f "$STATE/promoted-revision" ]] || return 1
+  cmp -s "$DEPLOYER" "$ROOT/scripts/deploy.sh" || return 1
   [[ "$(basename "$(readlink -f "$ROOT")")" == "$(<"$STATE/healthy-release")" ]] || return 1
   local rev
   rev="$(<"$ROOT/REVISION")"
@@ -84,7 +89,7 @@ deploy_unlock() { exec 8<&-; }
 
 deploy_lock
 if ! REV="$(healthy_revision)"; then
-  log "aucune révision saine et promue, comparaison reportée"
+  log "aucune révision saine et promue (ou $DEPLOYER différent de scripts/deploy.sh), comparaison reportée"
   exit 0
 fi
 deploy_unlock

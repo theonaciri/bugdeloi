@@ -31,7 +31,11 @@ dont le corpus a été promu (`promoted-revision`), sinon le passage est report�
 déploiement automatique (`--follow-main`) promeut le corpus et écrit ce marqueur, qu'il efface
 pendant la promotion. Après un déploiement manuel de la révision de `main`, la minuterie de
 déploiement promeut le corpus dans la minute ; une autre révision déployée à la main est remplacée
-par `main` de la même façon. D'ici là, la comparaison est reportée.
+par `main` de la même façon. D'ici là, la comparaison est reportée. Le script de déploiement
+installé (`~/.local/share/bugdeloi/automation/deploy.sh`, voir [deploy-main](deploy-main.md)) doit
+être identique à `scripts/deploy.sh` de la révision déployée : sinon la comparaison est reportée, car
+un ancien script ne garantit pas l'effacement du marqueur pendant la promotion. Après une fusion qui
+modifie `scripts/deploy.sh`, le réinstaller.
 
 Prérequis : le dépôt amont `~/.local/share/bugdeloi/upstream.git`, créé par le déploiement
 automatique (`scripts/deploy.sh --follow-main`). Après des déploiements uniquement manuels
@@ -40,6 +44,7 @@ automatique (`scripts/deploy.sh --follow-main`). Après des déploiements unique
 révision déployée. Le `--dry-run` signale l'absence de ce dépôt. Installation, une fois :
 
 ```bash
+install -D -m 0755 scripts/deploy.sh ~/.local/share/bugdeloi/automation/deploy.sh
 install -m 0644 infra/systemd/bugdeloi-compare.{service,timer} ~/.config/systemd/user/
 systemctl --user daemon-reload && systemctl --user enable --now bugdeloi-compare.timer
 scripts/nightly-compare.sh --dry-run          # étapes, sans rien exécuter
