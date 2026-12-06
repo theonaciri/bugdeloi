@@ -1,0 +1,103 @@
+#### Article 238 bis GA|LEGIARTI000006309120
+
+Le montant de la cotisation perçue sur les boissons alcooliques prévue par l'article L. 245-7 du code de la sécurité sociale n'est pas déductible pour l'établissement de l'impôt sur le revenu ou de l'impôt sur les sociétés dû par le consommateur conformément à l'article L. 245-11 du même code.
+
+Interface `NonDeductibiliteCotisationAlcool238BisGA@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+Le montant est celui d’un élément distinct payé par le consommateur dont on
+examine l’impôt. L’appelant fournit sa qualification au regard de l’article
+L. 245-7 du code de la sécurité sociale. La sortie `Absent` indique que la
+règle de non-déductibilité de l’article 238 bis GA ne s’applique pas à cet élément
+pour le prélèvement considéré.
+
+```catala
+déclaration énumération NonDeductibiliteCotisationAlcool238BisGATaxe:
+  -- ImpôtSurLeRevenu
+  -- ImpôtSurLesSociétés
+  -- AutrePrélèvement
+
+déclaration champ d'application NonDeductibiliteCotisationAlcool238BisGA:
+  entrée date_d_application contenu date
+  entrée appréciation_montant_est_cotisation_l245_7 contenu booléen
+  entrée prélèvement_du_consommateur contenu NonDeductibiliteCotisationAlcool238BisGATaxe
+  entrée montant_qualifié contenu argent
+  résultat montant_non_déductible_selon_238_bis_ga contenu optionnel de argent
+
+champ d'application NonDeductibiliteCotisationAlcool238BisGA:
+  # LEGIARTI000006309120, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # CGI, article 238 bis GA, alinéa unique : non-déductibilité de la cotisation
+  # pour l'impôt sur le revenu ou sur les sociétés dû par le consommateur.
+  définition montant_non_déductible_selon_238_bis_ga égal à
+    si appréciation_montant_est_cotisation_l245_7 et
+       (prélèvement_du_consommateur = ImpôtSurLeRevenu ou
+        prélèvement_du_consommateur = ImpôtSurLesSociétés)
+    alors Présent contenu montant_qualifié
+    sinon Absent
+
+#[test]
+déclaration champ d'application Test238BisGAImpotRevenu:
+  cotisation champ d'application NonDeductibiliteCotisationAlcool238BisGA
+
+champ d'application Test238BisGAImpotRevenu:
+  # LEGIARTI000006309120, début de validité de la version.
+  définition cotisation.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : le montant entier de la cotisation qualifiée est exclu des déductions pour l’IR.
+  définition cotisation.appréciation_montant_est_cotisation_l245_7 égal à vrai
+  définition cotisation.prélèvement_du_consommateur égal à ImpôtSurLeRevenu
+  définition cotisation.montant_qualifié égal à 40 €
+  assertion cotisation.montant_non_déductible_selon_238_bis_ga = (Présent contenu 40 €)
+
+#[test]
+déclaration champ d'application Test238BisGAImpotSocietes:
+  cotisation champ d'application NonDeductibiliteCotisationAlcool238BisGA
+
+champ d'application Test238BisGAImpotSocietes:
+  # LEGIARTI000006309120, début de validité de la version.
+  définition cotisation.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : le montant entier de la cotisation qualifiée est exclu des déductions pour l’IS.
+  définition cotisation.appréciation_montant_est_cotisation_l245_7 égal à vrai
+  définition cotisation.prélèvement_du_consommateur égal à ImpôtSurLesSociétés
+  définition cotisation.montant_qualifié égal à 40 €
+  assertion cotisation.montant_non_déductible_selon_238_bis_ga = (Présent contenu 40 €)
+
+#[test]
+déclaration champ d'application Test238BisGAAutrePrelevement:
+  cotisation champ d'application NonDeductibiliteCotisationAlcool238BisGA
+
+champ d'application Test238BisGAAutrePrelevement:
+  # LEGIARTI000006309120, début de validité de la version.
+  définition cotisation.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : le prélèvement écarte l’article même si la cotisation est qualifiée.
+  définition cotisation.appréciation_montant_est_cotisation_l245_7 égal à vrai
+  définition cotisation.prélèvement_du_consommateur égal à AutrePrélèvement
+  définition cotisation.montant_qualifié égal à 40 €
+  assertion cotisation.montant_non_déductible_selon_238_bis_ga = Absent
+
+#[test]
+déclaration champ d'application Test238BisGAAutreMontantIr:
+  cotisation champ d'application NonDeductibiliteCotisationAlcool238BisGA
+
+champ d'application Test238BisGAAutreMontantIr:
+  # LEGIARTI000006309120, début de validité de la version.
+  définition cotisation.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : le montant ne relève pas de la cotisation visée, même pour l’IR.
+  définition cotisation.appréciation_montant_est_cotisation_l245_7 égal à faux
+  définition cotisation.prélèvement_du_consommateur égal à ImpôtSurLeRevenu
+  définition cotisation.montant_qualifié égal à 40 €
+  assertion cotisation.montant_non_déductible_selon_238_bis_ga = Absent
+
+#[test]
+déclaration champ d'application Test238BisGAAutreMontantIs:
+  cotisation champ d'application NonDeductibiliteCotisationAlcool238BisGA
+
+champ d'application Test238BisGAAutreMontantIs:
+  # LEGIARTI000006309120, début de validité de la version.
+  définition cotisation.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : le montant ne relève pas de la cotisation visée, même pour l’IS.
+  définition cotisation.appréciation_montant_est_cotisation_l245_7 égal à faux
+  définition cotisation.prélèvement_du_consommateur égal à ImpôtSurLesSociétés
+  définition cotisation.montant_qualifié égal à 40 €
+  assertion cotisation.montant_non_déductible_selon_238_bis_ga = Absent
+```
