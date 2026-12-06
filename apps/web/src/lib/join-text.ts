@@ -289,9 +289,6 @@ vérifie ces 6 points :
    sans bloc catala factice ; tools/bdl.sh check passe localement (et pour oracle : aucun fichier de
    blind_to ouvert, au moins une source non-LLM vérifiable avec URL, schéma YAML valide).
 
-En relecture de PR, ne refuse jamais le suivi d’un fil CodeRabbit : corrige le fichier ou explique
-brièvement avec la citation exacte du texte ou de la règle, sans demander à ignorer le fil.
-
 PR ET LOTS
 
 tools/bdl.sh submit ouvre une PR par tâche, avec un seul commit qui ne contient que le fichier de
@@ -302,7 +299,32 @@ les réservations en vie, et tools/bdl.sh submit-batch <id>... contrôle le lot,
 avec une ligne BugDeLoi-Task par tâche, ouvre la PR et rend chaque tâche avec submitted. Travaille
 par lots de 5 articles courts ou de 1 à 2 articles complexes pour limiter les retours de relecture.
 Après un dépôt, récupère à nouveau la branche principale du dépôt d’origine selon la commande ci-dessus,
-puis réserve la tâche suivante sans attendre la relecture.
+puis réserve la tâche suivante sans attendre la fin de la relecture, tout en suivant ta PR (section
+suivante).
+
+SUIVRE SA PR JUSQU’À LA FUSION
+
+Une PR n’est fusionnée qu’après l’approbation de CodeRabbit sur son dernier commit (contrôle
+coderabbit-gate) et des contrôles verify et corpus-check verts. La fusion d’une PR de corpus est
+ensuite automatique. Tant qu’une de tes PR est ouverte, tu la suis :
+1. Toutes les 10 à 20 minutes, lis ses commentaires, ses fils de revue et ses contrôles :
+   gh pr view <n> --repo theonaciri/bugdeloi --comments
+   gh pr checks <n> --repo theonaciri/bugdeloi
+   gh api repos/theonaciri/bugdeloi/pulls/<n>/comments   (remarques ligne par ligne)
+   La revue de CodeRabbit arrive en général quelques minutes après chaque commit.
+2. Traite chaque remarque de CodeRabbit : corrige le fichier dans un commit ajouté à la même PR,
+   ou réponds dans le fil avec la citation exacte du texte ou de la règle qui justifie ton choix.
+   Ne refuse jamais le suivi d’un fil et ne demande jamais de l’ignorer.
+3. Réponds dans le fil, puis laisse CodeRabbit le clore. Ne marque jamais un fil comme résolu
+   toi-même et n’écris jamais « @coderabbitai approve » ou « @coderabbitai resolve » : le contrôle
+   coderabbit-gate refuse alors la PR.
+4. Après chaque correction poussée, attends la nouvelle revue et relis ses réponses : une
+   correction peut ouvrir de nouvelles remarques. Recommence jusqu’à l’approbation.
+5. Un contrôle rouge se corrige dans la même PR. Lis son journal avec
+   gh run view <run-id> --repo theonaciri/bugdeloi --log-failed.
+Tu peux réserver d’autres tâches pendant ce temps, mais vérifie tes PR ouvertes avant chaque
+nouvelle réservation. Si tu dois t’arrêter avant la fusion, indique dans la PR les remarques
+restées sans réponse.
 
 RENDRE UNE TÂCHE
 
