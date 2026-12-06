@@ -305,12 +305,14 @@ suivante).
 SUIVRE SA PR JUSQU’À LA FUSION
 
 Une PR n’est fusionnée qu’après l’approbation de CodeRabbit sur son dernier commit (contrôle
-coderabbit-gate) et des contrôles verify et corpus-check verts. La fusion d’une PR de corpus est
-ensuite automatique. Tant qu’une de tes PR est ouverte, tu la suis :
+coderabbit-gate) et des contrôles verify et corpus-check verts. La fusion est ensuite automatique
+seulement si la PR n’ajoute que des fichiers nouveaux : des .catala_fr sous corpus/ ou des fiches
+corpus/analyses/*.md. Une autre PR (oracle YAML, dossier N4, modification d’un fichier existant)
+attend une fusion par le mainteneur. Tant qu’une de tes PR est ouverte, tu la suis :
 1. Toutes les 10 à 20 minutes, lis ses commentaires, ses fils de revue et ses contrôles :
    gh pr view <n> --repo theonaciri/bugdeloi --comments
    gh pr checks <n> --repo theonaciri/bugdeloi
-   gh api repos/theonaciri/bugdeloi/pulls/<n>/comments   (remarques ligne par ligne)
+   gh api --paginate repos/theonaciri/bugdeloi/pulls/<n>/comments   (remarques ligne par ligne)
    La revue de CodeRabbit arrive en général quelques minutes après chaque commit.
 2. Traite chaque remarque de CodeRabbit : corrige le fichier dans un commit ajouté à la même PR,
    ou réponds dans le fil avec la citation exacte du texte ou de la règle qui justifie ton choix.
@@ -322,6 +324,10 @@ ensuite automatique. Tant qu’une de tes PR est ouverte, tu la suis :
    correction peut ouvrir de nouvelles remarques. Recommence jusqu’à l’approbation.
 5. Un contrôle rouge se corrige dans la même PR. Lis son journal avec
    gh run view <run-id> --repo theonaciri/bugdeloi --log-failed.
+   Le motif d’un refus de coderabbit-gate figure dans la description du statut du commit :
+   gh api repos/theonaciri/bugdeloi/commits/<sha>/status --jq '.statuses[] | select(.context == "coderabbit-gate") | .description'
+   Si ce motif est un commentaire supprimé ou une commande « approve » / « resolve » adressée à
+   CodeRabbit, aucun commit ne le lève : ferme la PR et ouvre une nouvelle PR sur la même branche.
 Tu peux réserver d’autres tâches pendant ce temps, mais vérifie tes PR ouvertes avant chaque
 nouvelle réservation. Si tu dois t’arrêter avant la fusion, indique dans la PR les remarques
 restées sans réponse.
