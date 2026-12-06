@@ -326,13 +326,18 @@ attend une fusion par le mainteneur. Tant qu’une de tes PR est ouverte, tu la 
    gh run view <run-id> --repo theonaciri/bugdeloi --log-failed.
    Le motif d’un refus de coderabbit-gate figure dans la description du statut du commit :
    gh api repos/theonaciri/bugdeloi/commits/<sha>/status --jq '.statuses[] | select(.context == "coderabbit-gate") | .description'
-   Ce statut est commun à toutes les PR ouvertes sur le même commit : avant d’agir, vérifie sur la
-   page de ta PR que le motif la concerne (commentaire supprimé dans son historique, commande
-   « @coderabbitai approve » ou « resolve » dans ses commentaires). Si c’est le cas, aucun commit ne
-   lève ce refus : ferme la PR, ouvre aussitôt une nouvelle PR sur la même branche avec
-   gh pr create --head <branche>, et cite l’ancienne dans sa description. Si l’ouverture échoue,
-   rouvre l’ancienne avec gh pr reopen <n> pour qu’elle reste suivie. Si le motif ne vient pas de
-   ta PR, ne ferme rien : signale-le au mainteneur dans un commentaire de la PR.
+   Ce statut est commun à toutes les PR ouvertes sur le même commit et ne nomme aucune PR. Tu ne
+   fermes ta PR que si son motif est une commande « @coderabbitai approve » ou « resolve » visible
+   dans ses propres commentaires : aucun commit ne lève ce refus. Ferme-la avec
+   gh pr close <n> --repo theonaciri/bugdeloi, puis ouvre aussitôt une nouvelle PR sur la même
+   branche, dans le même dépôt et vers la même base que la première, en citant l’ancienne :
+   gh api repos/theonaciri/bugdeloi/pulls --method POST -f head=<propriétaire>:<branche> \\
+     -f base=main -f title=<titre> -f body=<description>
+   (<propriétaire> est le compte qui porte la branche, ton fork ou theonaciri). Vérifie qu’elle est
+   ouverte avec gh pr view <nouveau n> --repo theonaciri/bugdeloi ; si l’ouverture échoue, rouvre
+   l’ancienne avec gh pr reopen <n> --repo theonaciri/bugdeloi pour qu’elle reste suivie. Pour tout
+   autre motif sans correction possible (commentaire supprimé, motif que ta PR n’explique pas), ne
+   ferme rien : signale le refus au mainteneur dans un commentaire de la PR.
 Tu peux réserver d’autres tâches pendant ce temps, mais vérifie tes PR ouvertes avant chaque
 nouvelle réservation. Si tu dois t’arrêter avant la fusion, indique dans la PR les remarques
 restées sans réponse.
