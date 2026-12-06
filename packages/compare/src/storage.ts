@@ -1,4 +1,5 @@
 import { articleStatus, type Db, event, finding, findingFingerprint, legalArticle } from '@bugdeloi/db'
+import { hashOf } from '@bugdeloi/sweep'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { type Certificate, describeCandidate, detector, dgfipDetector, findingType } from './compare.ts'
 import type { Mapping } from './mapping.ts'
@@ -111,9 +112,19 @@ export async function refreshClaims(db: Pick<Db, 'select' | 'update'>, mapping: 
     .orderBy(asc(finding.id))
     .for('update')
   const updated: string[] = []
+  const mappingSha256 = hashOf(mapping)
   for (const row of rows) {
-    const claim = describeCandidate(mapping, row.certificate as unknown as Certificate)
-    if (claim === row.claim && row.certificate.claim === claim) continue
+    const stored = row.certificate as unknown as Certificate
+    // La phrase lit période, étapes et unités dans la correspondance : seule celle qui a produit
+    // le certificat peut la réécrire. Un constat d’une autre version reste tel quel.
+    if (stored.pinned?.mapping_sha256 !== mappingSha256) continue
+    let claim: string
+    try {
+      claim = describeCandidate(mapping, stored)
+    } catch {
+      continue
+    }
+    if (claim === row.claim && stored.claim === claim) continue
     await db
       .update(finding)
       .set({

@@ -26,7 +26,8 @@ diffère du verrou ; en cas d'échec, seule la comparaison DGFiP est sautée. Le
 Podman sans privilèges n'y fonctionne pas, d'où une unité utilisateur distincte, comme le déploiement
 automatique. Le service lance le script de la révision enregistrée comme saine
 (`releases/<healthy-release>`), pas celui de `current`. Le verrou de déploiement est repris pour
-chaque passage : la révision saine doit encore être celle du clone, sinon le passage est reporté.
+chaque passage, borné à 20 minutes : la révision saine doit encore être celle du clone et celle
+dont le corpus a été promu (`promoted-revision`), sinon le passage est reporté.
 
 Prérequis : le dépôt amont `~/.local/share/bugdeloi/upstream.git`, créé par le déploiement
 automatique (`scripts/deploy.sh --follow-main`). Après des déploiements uniquement manuels

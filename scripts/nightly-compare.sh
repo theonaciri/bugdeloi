@@ -28,13 +28,15 @@ LOCKFILE=replications/c0.9-compare/requirements.lock.txt
 RUNS=("run --write" "run --dgfip-m --write")
 
 log() { printf '%s [compare] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
+# Dépôt nu (upstream.git) ou clone ordinaire : seul Git sait le reconnaître.
+upstream_ok() { git -C "$UPSTREAM" rev-parse --git-dir >/dev/null 2>&1; }
 
 if [[ "$DRY_RUN" == 1 ]]; then
   log "DRY-RUN : aucune commande exécutée, base intacte"
-  if [[ -f "$UPSTREAM/HEAD" ]]; then
+  if upstream_ok; then
     log "amont     : $UPSTREAM présent"
   else
-    log "amont     : $UPSTREAM ABSENT (créé par scripts/deploy.sh --follow-main)"
+    log "amont     : $UPSTREAM ABSENT ou non Git (créé par scripts/deploy.sh --follow-main)"
   fi
   log "clone     : $WORK (depuis $UPSTREAM), placé sur $ROOT/REVISION"
   log "prérequis : bun install, venv $VENV ($LOCKFILE), binaire Mlang (infra/mlang/build.sh)"
@@ -44,8 +46,8 @@ if [[ "$DRY_RUN" == 1 ]]; then
   exit 0
 fi
 
-if [[ ! -f "$UPSTREAM/HEAD" ]]; then
-  log "dépôt amont $UPSTREAM absent : lancer une fois scripts/deploy.sh --follow-main, ou définir BUGDELOI_UPSTREAM"
+if ! upstream_ok; then
+  log "dépôt Git amont $UPSTREAM absent : lancer une fois scripts/deploy.sh --follow-main, ou définir BUGDELOI_UPSTREAM"
   exit 1
 fi
 
@@ -58,12 +60,19 @@ fi
 # Même garde que la synchronisation nocturne : attendre un déploiement en cours et ne comparer
 # que la révision enregistrée comme saine. Le verrou est repris pour chaque écriture en base
 # (`compare_run`) : un déploiement ne promeut pas le corpus pendant un passage, et un passage
-# n'écrit pas si la révision saine a changé depuis la mise en place du clone.
+# n'écrit pas si la révision saine a changé depuis la mise en place du clone. La révision doit
+# aussi être celle dont le corpus a été promu en base (niveaux de preuve lus par le comparateur).
+# Chaque passage est borné (COMPARE_TIMEOUT) : un passage bloqué ne retient pas indéfiniment le
+# verrou dont un retour arrière manuel a besoin.
 DEPLOY_LOCK="$STATE/deploy.lock"
+COMPARE_TIMEOUT="${BUGDELOI_COMPARE_TIMEOUT:-20m}"
 healthy_revision() {
-  [[ ! -e "$STATE/rollback-pending" && -f "$STATE/healthy-release" ]] || return 1
+  [[ ! -e "$STATE/rollback-pending" && -f "$STATE/healthy-release" && -f "$STATE/promoted-revision" ]] || return 1
   [[ "$(basename "$(readlink -f "$ROOT")")" == "$(<"$STATE/healthy-release")" ]] || return 1
-  cat "$ROOT/REVISION"
+  local rev
+  rev="$(<"$ROOT/REVISION")"
+  [[ "$(<"$STATE/promoted-revision")" == "$rev" ]] || return 1
+  printf '%s\n' "$rev"
 }
 deploy_lock() {
   if [[ -e "$DEPLOY_LOCK" ]]; then
@@ -75,7 +84,7 @@ deploy_unlock() { exec 8<&-; }
 
 deploy_lock
 if ! REV="$(healthy_revision)"; then
-  log "aucune révision saine stable, comparaison reportée"
+  log "aucune révision saine et promue, comparaison reportée"
   exit 0
 fi
 deploy_unlock
@@ -117,7 +126,7 @@ compare_run() {
   log "comparaison : $args"
   local code=0
   # shellcheck disable=SC2086 # arguments fixes, découpés volontairement
-  nice "$BUN" packages/compare/src/cli.ts $args || code=$?
+  timeout "$COMPARE_TIMEOUT" nice "$BUN" packages/compare/src/cli.ts $args || code=$?
   deploy_unlock
   if [[ "$code" != 0 ]]; then
     log "échec : $args"
