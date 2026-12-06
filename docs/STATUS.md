@@ -42,6 +42,13 @@
   base (F-2026-1131 à 1135, candidats). Leur phrase décrit le foyer et les montants (« la décote est
   de 598,69 € selon le corpus Catala et de 599 € selon le code M… »). `bugdeloi-compare.timer`
   (unité utilisateur, 05:30) relance les deux comparaisons sur la révision saine.
+
+- 2026-12-06 — **`/join.txt` demande de suivre chaque PR jusqu’à sa fusion.** Nouvelle section
+  « Suivre sa PR jusqu’à la fusion ». L’agent consulte ses PR ouvertes toutes les 10 à 20 minutes. Il traite
+  chaque remarque CodeRabbit, par un commit ou une réponse sourcée, et relit les réponses après chaque push.
+  Il ne clôt jamais un fil lui-même. Le texte rappelait seulement de ne pas refuser un fil, et invitait à
+  enchaîner sans attendre la relecture : des PR restaient bloquées sans réponse.
+
 - 2026-12-04 — **C0.10 compile le code M public des revenus 2025 avec Mlang sur ARM64**.
   Sur les paires C0.9, le code M donne 16 671 € pour la cotisation à 84 578 € de revenu,
   puis 0 € de décote à 17 401 €. Rejeu IRJ amont 2023 et deux exemples DINR 2025.

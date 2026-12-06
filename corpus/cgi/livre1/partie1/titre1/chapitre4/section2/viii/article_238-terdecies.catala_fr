@@ -1,0 +1,204 @@
+#### Article 238 terdecies|LEGIARTI000006309130
+
+Les articles 238 nonies à 238 duodecies s'appliquent lorsque la cession intervient au moins deux ans après l'acquisition. Toutefois, le différé d'imposition ne peut excéder cinq ans. Les articles 238 nonies à 238 duodecies ne s'appliquent pas aux plus-values imposées conformément à l'article 150 U.
+
+Interface `LimitesDiffereTerrains238Terdecies@v1`. Version applicable à compter du 2003-12-31, sans date de fin connue.
+
+Le champ examine les conditions propres à l’article 238 terdecies pour une
+opération relevant par ailleurs des articles 238 nonies à 238 duodecies.
+Si le jour d’acquisition existe dans l’année du deuxième anniversaire, l’appelant
+laisse l’entrée d’appréciation absente. S’il manque, l’appelant fournit la date
+d’anniversaire retenue. La durée renvoyée est un plafond. Elle vaut `Absent`
+lorsque l’ancienneté requise manque ou si l’imposition relève de l’article 150 U.
+
+```catala
+déclaration champ d'application LimitesDiffereTerrains238Terdecies:
+  entrée date_d_application contenu date
+  entrée date_d_acquisition contenu date
+  entrée appréciation_anniversaire_en_cas_de_jour_inexistant contenu optionnel de date
+  entrée date_de_cession contenu date
+  entrée appréciation_plus_value_imposée_selon_150_u contenu booléen
+  résultat conditions_du_238_terdecies_remplies contenu booléen
+  résultat durée_maximale_du_différé contenu optionnel de durée
+  interne anniversaire_arrondi_inférieur contenu date
+  interne anniversaire_retenu contenu date
+
+champ d'application LimitesDiffereTerrains238Terdecies:
+  # LEGIARTI000006309130, début de validité de la version.
+  assertion date_d_application >= |2003-12-31|
+
+  # CGI, article 238 terdecies, première phrase : deux années après l'acquisition.
+  définition anniversaire_arrondi_inférieur égal à
+    Date.ajout_arrondi_inférieur de date_d_acquisition, 2 an
+
+  # Cohérence des entrées : l'appréciation est requise si le jour n'existe pas.
+  assertion
+    (appréciation_anniversaire_en_cas_de_jour_inexistant = Absent) =
+    ((Date.accès_jour de anniversaire_arrondi_inférieur) = (Date.accès_jour de date_d_acquisition))
+
+  # TODO juridique : le texte ne fixe pas la convention si le jour d'acquisition
+  # n'existe pas dans l'année du deuxième anniversaire. L'appelant fournit la date retenue.
+  définition anniversaire_retenu égal à
+    selon appréciation_anniversaire_en_cas_de_jour_inexistant sous forme
+    -- Présent contenu anniversaire : anniversaire
+    -- Absent : anniversaire_arrondi_inférieur
+
+  # CGI, article 238 terdecies, première et troisième phrases : ancienneté
+  # minimale de la cession et exclusion des plus-values imposées selon l'article 150 U.
+  définition conditions_du_238_terdecies_remplies égal à
+    date_de_cession >= anniversaire_retenu et non appréciation_plus_value_imposée_selon_150_u
+
+  # CGI, article 238 terdecies, deuxième phrase : plafond de cinq années.
+  définition durée_maximale_du_différé égal à
+    si conditions_du_238_terdecies_remplies alors Présent contenu 5 an sinon Absent
+
+#[test]
+déclaration champ d'application Test238TerdeciesAvantAnniversaire:
+  différé champ d'application LimitesDiffereTerrains238Terdecies
+
+champ d'application Test238TerdeciesAvantAnniversaire:
+  # LEGIARTI000006309130, début de validité de la version.
+  définition différé.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : la cession précède d’un jour le deuxième anniversaire.
+  définition différé.date_d_acquisition égal à |2002-06-15|
+  définition différé.appréciation_anniversaire_en_cas_de_jour_inexistant égal à Absent
+  définition différé.date_de_cession égal à |2004-06-14|
+  définition différé.appréciation_plus_value_imposée_selon_150_u égal à faux
+  assertion différé.conditions_du_238_terdecies_remplies = faux
+  assertion différé.durée_maximale_du_différé = Absent
+
+#[test]
+déclaration champ d'application Test238TerdeciesAnniversaire:
+  différé champ d'application LimitesDiffereTerrains238Terdecies
+
+champ d'application Test238TerdeciesAnniversaire:
+  # LEGIARTI000006309130, début de validité de la version.
+  définition différé.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : deux ans exactement et exclusion 150 U écartée, le plafond est de cinq ans.
+  définition différé.date_d_acquisition égal à |2002-06-15|
+  définition différé.appréciation_anniversaire_en_cas_de_jour_inexistant égal à Absent
+  définition différé.date_de_cession égal à |2004-06-15|
+  définition différé.appréciation_plus_value_imposée_selon_150_u égal à faux
+  assertion différé.conditions_du_238_terdecies_remplies = vrai
+  assertion différé.durée_maximale_du_différé = (Présent contenu 5 an)
+
+#[test]
+déclaration champ d'application Test238TerdeciesApresAnniversaire:
+  différé champ d'application LimitesDiffereTerrains238Terdecies
+
+champ d'application Test238TerdeciesApresAnniversaire:
+  # LEGIARTI000006309130, début de validité de la version.
+  définition différé.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : un jour après le deuxième anniversaire, le plafond reste de cinq ans.
+  définition différé.date_d_acquisition égal à |2002-06-15|
+  définition différé.appréciation_anniversaire_en_cas_de_jour_inexistant égal à Absent
+  définition différé.date_de_cession égal à |2004-06-16|
+  définition différé.appréciation_plus_value_imposée_selon_150_u égal à faux
+  assertion différé.conditions_du_238_terdecies_remplies = vrai
+  assertion différé.durée_maximale_du_différé = (Présent contenu 5 an)
+
+#[test]
+déclaration champ d'application Test238TerdeciesPlusValue150U:
+  différé champ d'application LimitesDiffereTerrains238Terdecies
+
+champ d'application Test238TerdeciesPlusValue150U:
+  # LEGIARTI000006309130, début de validité de la version.
+  définition différé.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : une plus-value imposée selon l’article 150 U est exclue, même à deux ans.
+  définition différé.date_d_acquisition égal à |2002-06-15|
+  définition différé.appréciation_anniversaire_en_cas_de_jour_inexistant égal à Absent
+  définition différé.date_de_cession égal à |2004-06-15|
+  définition différé.appréciation_plus_value_imposée_selon_150_u égal à vrai
+  assertion différé.conditions_du_238_terdecies_remplies = faux
+  assertion différé.durée_maximale_du_différé = Absent
+
+#[test]
+déclaration champ d'application Test238TerdeciesJourInexistantFevrier:
+  différé champ d'application LimitesDiffereTerrains238Terdecies
+
+champ d'application Test238TerdeciesJourInexistantFevrier:
+  # LEGIARTI000006309130, début de validité de la version.
+  définition différé.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : avec le 28 février fourni, la cession ce jour atteint le seuil.
+  définition différé.date_d_acquisition égal à |2004-02-29|
+  définition différé.appréciation_anniversaire_en_cas_de_jour_inexistant égal à Présent contenu |2006-02-28|
+  définition différé.date_de_cession égal à |2006-02-28|
+  définition différé.appréciation_plus_value_imposée_selon_150_u égal à faux
+  assertion différé.conditions_du_238_terdecies_remplies = vrai
+  assertion différé.durée_maximale_du_différé = (Présent contenu 5 an)
+
+#[test]
+déclaration champ d'application Test238TerdeciesJourInexistantMarsAvant:
+  différé champ d'application LimitesDiffereTerrains238Terdecies
+
+champ d'application Test238TerdeciesJourInexistantMarsAvant:
+  # LEGIARTI000006309130, début de validité de la version.
+  définition différé.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : avec le 1er mars fourni, la même date de cession précède le seuil.
+  définition différé.date_d_acquisition égal à |2004-02-29|
+  définition différé.appréciation_anniversaire_en_cas_de_jour_inexistant égal à Présent contenu |2006-03-01|
+  définition différé.date_de_cession égal à |2006-02-28|
+  définition différé.appréciation_plus_value_imposée_selon_150_u égal à faux
+  assertion différé.conditions_du_238_terdecies_remplies = faux
+  assertion différé.durée_maximale_du_différé = Absent
+
+#[test]
+déclaration champ d'application Test238TerdeciesJourInexistantMars:
+  différé champ d'application LimitesDiffereTerrains238Terdecies
+
+champ d'application Test238TerdeciesJourInexistantMars:
+  # LEGIARTI000006309130, début de validité de la version.
+  définition différé.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : avec le 1er mars fourni, la cession ce jour atteint le seuil.
+  définition différé.date_d_acquisition égal à |2004-02-29|
+  définition différé.appréciation_anniversaire_en_cas_de_jour_inexistant égal à Présent contenu |2006-03-01|
+  définition différé.date_de_cession égal à |2006-03-01|
+  définition différé.appréciation_plus_value_imposée_selon_150_u égal à faux
+  assertion différé.conditions_du_238_terdecies_remplies = vrai
+  assertion différé.durée_maximale_du_différé = (Présent contenu 5 an)
+
+#[test]
+déclaration champ d'application Test238TerdeciesJourInexistantFevrierAvant:
+  différé champ d'application LimitesDiffereTerrains238Terdecies
+
+champ d'application Test238TerdeciesJourInexistantFevrierAvant:
+  # LEGIARTI000006309130, début de validité de la version.
+  définition différé.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : le 27 février précède d’un jour le seuil fourni du 28 février.
+  définition différé.date_d_acquisition égal à |2004-02-29|
+  définition différé.appréciation_anniversaire_en_cas_de_jour_inexistant égal à Présent contenu |2006-02-28|
+  définition différé.date_de_cession égal à |2006-02-27|
+  définition différé.appréciation_plus_value_imposée_selon_150_u égal à faux
+  assertion différé.conditions_du_238_terdecies_remplies = faux
+  assertion différé.durée_maximale_du_différé = Absent
+
+#[test]
+déclaration champ d'application Test238TerdeciesJourInexistantFevrierApres:
+  différé champ d'application LimitesDiffereTerrains238Terdecies
+
+champ d'application Test238TerdeciesJourInexistantFevrierApres:
+  # LEGIARTI000006309130, début de validité de la version.
+  définition différé.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : le 1er mars suit d’un jour le seuil fourni du 28 février.
+  définition différé.date_d_acquisition égal à |2004-02-29|
+  définition différé.appréciation_anniversaire_en_cas_de_jour_inexistant égal à Présent contenu |2006-02-28|
+  définition différé.date_de_cession égal à |2006-03-01|
+  définition différé.appréciation_plus_value_imposée_selon_150_u égal à faux
+  assertion différé.conditions_du_238_terdecies_remplies = vrai
+  assertion différé.durée_maximale_du_différé = (Présent contenu 5 an)
+
+#[test]
+déclaration champ d'application Test238TerdeciesJourInexistantMarsApres:
+  différé champ d'application LimitesDiffereTerrains238Terdecies
+
+champ d'application Test238TerdeciesJourInexistantMarsApres:
+  # LEGIARTI000006309130, début de validité de la version.
+  définition différé.date_d_application égal à |2003-12-31|
+  # Cas d'essai synthétique : le 2 mars suit d’un jour le seuil fourni du 1er mars.
+  définition différé.date_d_acquisition égal à |2004-02-29|
+  définition différé.appréciation_anniversaire_en_cas_de_jour_inexistant égal à Présent contenu |2006-03-01|
+  définition différé.date_de_cession égal à |2006-03-02|
+  définition différé.appréciation_plus_value_imposée_selon_150_u égal à faux
+  assertion différé.conditions_du_238_terdecies_remplies = vrai
+  assertion différé.durée_maximale_du_différé = (Présent contenu 5 an)
+```
