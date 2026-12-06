@@ -31,10 +31,22 @@ log() { printf '%s [compare] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 
 if [[ "$DRY_RUN" == 1 ]]; then
   log "DRY-RUN : aucune commande exécutée, base intacte"
+  if [[ -f "$UPSTREAM/HEAD" ]]; then
+    log "amont     : $UPSTREAM présent"
+  else
+    log "amont     : $UPSTREAM ABSENT (créé par scripts/deploy.sh --follow-main)"
+  fi
   log "clone     : $WORK (depuis $UPSTREAM), placé sur $ROOT/REVISION"
   log "prérequis : bun install, venv $VENV ($LOCKFILE), binaire Mlang (infra/mlang/build.sh)"
-  for args in "${RUNS[@]}"; do log "comparaison : cd $WORK && nice $BUN packages/compare/src/cli.ts $args"; done
+  for args in "${RUNS[@]}"; do
+    log "comparaison : cd $WORK && nice $BUN packages/compare/src/cli.ts $args (sous le verrou de déploiement)"
+  done
   exit 0
+fi
+
+if [[ ! -f "$UPSTREAM/HEAD" ]]; then
+  log "dépôt amont $UPSTREAM absent : lancer une fois scripts/deploy.sh --follow-main, ou définir BUGDELOI_UPSTREAM"
+  exit 1
 fi
 
 exec 9>"$STATE/compare.lock"
@@ -44,22 +56,29 @@ if ! flock -n 9; then
 fi
 
 # Même garde que la synchronisation nocturne : attendre un déploiement en cours et ne comparer
-# que la révision enregistrée comme saine.
+# que la révision enregistrée comme saine. Le verrou est repris pour chaque écriture en base
+# (`compare_run`) : un déploiement ne promeut pas le corpus pendant un passage, et un passage
+# n'écrit pas si la révision saine a changé depuis la mise en place du clone.
 DEPLOY_LOCK="$STATE/deploy.lock"
-if [[ -e "$DEPLOY_LOCK" ]]; then
-  exec 8<"$DEPLOY_LOCK"
-  flock 8
-fi
-if [[ -e "$STATE/rollback-pending" || ! -f "$STATE/healthy-release" ]]; then
+healthy_revision() {
+  [[ ! -e "$STATE/rollback-pending" && -f "$STATE/healthy-release" ]] || return 1
+  [[ "$(basename "$(readlink -f "$ROOT")")" == "$(<"$STATE/healthy-release")" ]] || return 1
+  cat "$ROOT/REVISION"
+}
+deploy_lock() {
+  if [[ -e "$DEPLOY_LOCK" ]]; then
+    exec 8<"$DEPLOY_LOCK"
+    flock 8
+  fi
+}
+deploy_unlock() { exec 8<&-; }
+
+deploy_lock
+if ! REV="$(healthy_revision)"; then
   log "aucune révision saine stable, comparaison reportée"
   exit 0
 fi
-if [[ "$(basename "$(readlink -f "$ROOT")")" != "$(<"$STATE/healthy-release")" ]]; then
-  log "current ne désigne pas la révision saine, comparaison reportée"
-  exit 0
-fi
-REV="$(<"$ROOT/REVISION")"
-exec 8<&-
+deploy_unlock
 if [[ ! "$REV" =~ ^[0-9a-f]{40}$ ]]; then
   log "révision déployée illisible ($ROOT/REVISION), abandon"
   exit 1
@@ -87,28 +106,41 @@ if [[ ! -x "$VENV/bin/python" ]]; then
 fi
 nice python3 -m pip --python "$VENV/bin/python" install --quiet --disable-pip-version-check -r "$LOCKFILE"
 
+compare_run() {
+  local args=$1 current
+  deploy_lock
+  if ! current="$(healthy_revision)" || [[ "$current" != "$REV" ]]; then
+    deploy_unlock
+    log "la révision saine a changé depuis $REV : $args reporté à la nuit suivante"
+    return 1
+  fi
+  log "comparaison : $args"
+  local code=0
+  # shellcheck disable=SC2086 # arguments fixes, découpés volontairement
+  nice "$BUN" packages/compare/src/cli.ts $args || code=$?
+  deploy_unlock
+  if [[ "$code" != 0 ]]; then
+    log "échec : $args"
+    return 1
+  fi
+}
+
 binary_ok() {
   [[ -x .compare/mlang/dgfip-m ]] &&
     [[ "$(sha256sum .compare/mlang/dgfip-m | cut -d' ' -f1)" == "$(jq -r .binarySha256 infra/mlang/image.lock.json)" ]]
 }
-if ! binary_ok; then
-  log "construction du binaire Mlang (infra/mlang/build.sh)"
-  nice infra/mlang/build.sh || log "échec de la construction Mlang"
-fi
-
 status=0
-for args in "${RUNS[@]}"; do
-  if [[ "$args" == *--dgfip-m* ]] && ! binary_ok; then
-    log "binaire Mlang absent ou différent du verrou : comparaison DGFiP sautée"
-    status=1
-    continue
-  fi
-  log "comparaison : $args"
-  # shellcheck disable=SC2086 # arguments fixes, découpés volontairement
-  if ! nice "$BUN" packages/compare/src/cli.ts $args; then
-    log "échec : $args"
-    status=1
-  fi
-done
+# OpenFisca d'abord : une reconstruction Mlang, longue, ne doit pas l'empêcher.
+compare_run "${RUNS[0]}" || status=1
+if ! binary_ok; then
+  log "construction du binaire Mlang (infra/mlang/build.sh, 90 min au plus)"
+  timeout 90m nice infra/mlang/build.sh || log "échec de la construction Mlang"
+fi
+if binary_ok; then
+  compare_run "${RUNS[1]}" || status=1
+else
+  log "binaire Mlang absent ou différent du verrou : comparaison DGFiP sautée"
+  status=1
+fi
 log "terminé (code $status)"
 exit "$status"

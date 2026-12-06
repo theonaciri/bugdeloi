@@ -129,8 +129,11 @@ pas de candidat. Le candidat est rattaché à la première étape qui diverge.
 
 La phrase publiée d’un candidat (`describeCandidate`) décrit le foyer témoin, donne la valeur de
 l’étape divergente dans le corpus et dans l’autre moteur, puis le montant final dû quand il diffère
-aussi. Elle est calculée depuis les seules preuves du certificat. Quand sa rédaction change, le dépôt
-suivant (`run --write`) la réécrit pour les constats déjà en base, à partir du certificat conservé.
+aussi sans explication (un écart final de périmètre ou de millésime n'est pas cité). Elle est
+calculée depuis les seules preuves du certificat. Quand sa rédaction change, chaque dépôt
+(`run --write`) la réécrit pour tous les constats du comparateur de la correspondance, à partir du
+certificat conservé en base, même s'il ne retrouve aucun candidat. Seule la clé `claim` du certificat
+change, sous verrou de ligne : statut et verdict restent intacts.
 
 Le comparateur tourne chaque nuit à 05:30 sur la révision saine déployée
 (`scripts/nightly-compare.sh`, voir [la synchronisation nocturne](nightly-worker.md)). Un écart

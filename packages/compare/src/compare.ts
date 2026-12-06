@@ -179,15 +179,15 @@ const engineNames: Record<Simulator, string> = {
   dgfip_m: 'le code M de la DGFiP',
 }
 const situations: Record<Scenario['situationFamiliale'], string> = {
-  Célibataire: 'célibataire',
-  Divorcé: 'divorcé',
-  Veuf: 'veuf',
-  ImpositionCommune: 'soumis à imposition commune',
+  Célibataire: 'un déclarant célibataire',
+  Divorcé: 'un déclarant divorcé',
+  Veuf: 'un déclarant veuf',
+  ImpositionCommune: 'un couple soumis à imposition commune',
 }
 const domiciles: Record<Scenario['domicileFiscal'], string> = {
   Métropole: '',
-  GuadeloupeMartiniqueRéunion: ' domicilié en Guadeloupe, en Martinique ou à La Réunion',
-  GuyaneMayotte: ' domicilié en Guyane ou à Mayotte',
+  GuadeloupeMartiniqueRéunion: ', domicilié en Guadeloupe, en Martinique ou à La Réunion',
+  GuyaneMayotte: ', domicilié en Guyane ou à Mayotte',
 }
 const outputLabels: Record<string, string> = {
   parts: 'le nombre de parts',
@@ -200,13 +200,15 @@ const outputLabels: Record<string, string> = {
 const numberFr = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
 
 function quantity(value: number, unit: Mapping['outputs'][number]['unit']) {
-  const n = numberFr.format(value).replace(/\s/g, '\u00a0')
+  // -0 (signe inversé d’un solde nul) s’afficherait « -0 ».
+  const n = numberFr.format(value + 0).replace(/\s/g, '\u00a0')
   return unit === 'EUR' ? `${n}\u00a0€` : `${n}\u00a0part${Math.abs(value) >= 2 ? 's' : ''}`
 }
 
 /**
  * Phrase factuelle d’un candidat : le foyer témoin, l’étape où les moteurs divergent et, si elle
- * diffère, la sortie finale (le montant dû). Calculée depuis les seules preuves du certificat.
+ * diverge aussi sans explication, la sortie finale (le montant dû). Un écart final expliqué
+ * (périmètre, millésime) n’est pas cité. Calculée depuis les seules preuves du certificat.
  */
 export function describeCandidate(
   mapping: Mapping,
@@ -223,7 +225,9 @@ export function describeCandidate(
     mapping,
     new Set(mapping.outputs.filter((o) => measured(o.id) !== undefined).map((o) => o.id)),
   )
-  const differing = new Set(differences.map((d) => d.output))
+  const differing = new Set(
+    differences.filter((d) => d.category === 'divergence_simulateur').map((d) => d.output),
+  )
   const final = mapping.outputs.findLast((o) => finals.has(o.id) && differing.has(o.id))
   const step = (id: string, start: boolean) => {
     const output = mapping.outputs.find((o) => o.id === id)
@@ -237,11 +241,13 @@ export function describeCandidate(
   }
   const children = input.agesEnfants.length
   const household = [
-    `Pour un foyer ${situations[input.situationFamiliale]}`,
-    children ? ` avec ${children} enfant${children > 1 ? 's' : ''}` : ' sans enfant',
-    input.appreciationVitSeul ? ' vivant seul' : '',
+    `Pour ${situations[input.situationFamiliale]}`,
+    input.appreciationVitSeul ? ' vivant seul (case T)' : '',
+    input.appreciationVitSeul ? ',' : '',
+    children ? ` avec ${children} enfant${children > 1 ? 's' : ''} à charge` : ' sans enfant à charge',
+    ` et ${quantity(input.revenuEuros, 'EUR')} de revenu net imposable en ${mapping.openfisca.period}`,
     domiciles[input.domicileFiscal],
-    `, déclarant ${quantity(input.revenuEuros, 'EUR')} de revenu net imposable pour ${mapping.openfisca.period}, `,
+    ', ',
   ].join('')
   const first = `${household}${step(certificate.cause, true)}`
   return final && final.id !== certificate.cause ? `${first} ${step(final.id, false)}` : first

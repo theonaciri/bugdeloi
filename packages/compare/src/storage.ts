@@ -1,5 +1,5 @@
 import { articleStatus, type Db, event, finding, findingFingerprint, legalArticle } from '@bugdeloi/db'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { type Certificate, describeCandidate, detector, dgfipDetector, findingType } from './compare.ts'
 import type { Mapping } from './mapping.ts'
 
@@ -55,10 +55,11 @@ export function candidateRow(id: string, certificate: Certificate): typeof findi
 }
 
 export async function persistCandidates(db: Db, certificates: Certificate[], mapping: Mapping) {
-  if (!certificates.length) return []
   return db.transaction(async (tx) => {
     // Même verrou et série d’identifiants que le balayage sweep.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('bugdeloi.finding.id'))`)
+    await refreshClaims(tx, mapping)
+    if (!certificates.length) return []
     const known = await tx
       .select()
       .from(findingFingerprint)
@@ -69,7 +70,6 @@ export async function persistCandidates(db: Db, certificates: Certificate[], map
         ),
       )
     const ids = new Map(known.map((row) => [row.fingerprint, row.findingId]))
-    await refreshClaims(tx, [...ids.values()], mapping)
     const year = new Date().getUTCFullYear()
     const [row] = await tx.execute<{ n: number }>(
       sql`select coalesce(max(substring(id from '^F-[0-9]+-([0-9]+)$')::int), 0) as n from finding where id like ${`F-${year}-%`}`,
@@ -93,24 +93,34 @@ export async function persistCandidates(db: Db, certificates: Certificate[], map
 }
 
 /**
- * Réécrit la phrase des constats déjà déposés quand sa rédaction change, à partir des preuves
- * conservées dans leur propre certificat : les mesures et le statut restent ceux du dépôt.
+ * Réécrit la phrase de tous les constats du comparateur pour cette correspondance quand sa
+ * rédaction change, à partir des preuves conservées dans leur propre certificat : mesures, statut
+ * et verdict restent ceux de la base. Les lignes sont verrouillées dans l’ordre des identifiants
+ * (même ordre que `qualifyFindings`) et seule la clé `claim` du certificat est réécrite.
  */
-export async function refreshClaims(db: Pick<Db, 'select' | 'update'>, ids: string[], mapping: Mapping) {
-  if (!ids.length) return []
+export async function refreshClaims(db: Pick<Db, 'select' | 'update'>, mapping: Mapping) {
   const rows = await db
     .select({ id: finding.id, claim: finding.claim, certificate: finding.certificate })
     .from(finding)
-    .where(inArray(finding.id, ids))
+    .where(
+      and(
+        inArray(finding.detector, [detector, dgfipDetector]),
+        sql`${finding.certificate}->>'mapping' = ${mapping.id}`,
+      ),
+    )
+    .orderBy(asc(finding.id))
+    .for('update')
   const updated: string[] = []
   for (const row of rows) {
-    const stored = row.certificate as unknown as Certificate
-    if (stored.mapping !== mapping.id) continue
-    const claim = describeCandidate(mapping, stored)
-    if (claim === row.claim && stored.claim === claim) continue
+    const claim = describeCandidate(mapping, row.certificate as unknown as Certificate)
+    if (claim === row.claim && row.certificate.claim === claim) continue
     await db
       .update(finding)
-      .set({ claim, certificate: { ...stored, claim }, updatedAt: new Date() })
+      .set({
+        claim,
+        certificate: sql`jsonb_set(${finding.certificate}, '{claim}', to_jsonb(${claim}::text))`,
+        updatedAt: new Date(),
+      })
       .where(eq(finding.id, row.id))
     updated.push(row.id)
   }

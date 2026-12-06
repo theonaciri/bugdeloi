@@ -20,11 +20,19 @@ compare que la révision enregistrée comme saine, place sur elle un clone persi
 `compare run --write` (OpenFisca) et `compare run --dgfip-m --write` (code M de la DGFiP). Les écarts
 nouveaux deviennent des candidats ; un écart déjà connu n'est pas dupliqué.
 
-Le clone garde le venv OpenFisca et le binaire Mlang. Le binaire est reconstruit par
-`infra/mlang/build.sh` s'il manque ou diffère du verrou ; en cas d'échec, seule la comparaison DGFiP
-est sautée. Le service système de la synchronisation LEGI est durci (`NoNewPrivileges`, `ProtectHome`) :
+Le clone garde le venv OpenFisca et le binaire Mlang. La comparaison OpenFisca passe en premier ;
+le binaire est ensuite reconstruit par `infra/mlang/build.sh` (90 min au plus) s'il manque ou
+diffère du verrou ; en cas d'échec, seule la comparaison DGFiP est sautée. Le service système de la synchronisation LEGI est durci (`NoNewPrivileges`, `ProtectHome`) :
 Podman sans privilèges n'y fonctionne pas, d'où une unité utilisateur distincte, comme le déploiement
-automatique. Installation, une fois :
+automatique. Le service lance le script de la révision enregistrée comme saine
+(`releases/<healthy-release>`), pas celui de `current`. Le verrou de déploiement est repris pour
+chaque passage : la révision saine doit encore être celle du clone, sinon le passage est reporté.
+
+Prérequis : le dépôt amont `~/.local/share/bugdeloi/upstream.git`, créé par le déploiement
+automatique (`scripts/deploy.sh --follow-main`). Après des déploiements uniquement manuels
+(`scripts/deploy.sh HEAD`), lancer une fois `scripts/deploy.sh --follow-main`, ou surcharger
+`BUGDELOI_UPSTREAM` (`systemctl --user edit bugdeloi-compare.service`) vers un dépôt qui contient la
+révision déployée. Le `--dry-run` signale l'absence de ce dépôt. Installation, une fois :
 
 ```bash
 install -m 0644 infra/systemd/bugdeloi-compare.{service,timer} ~/.config/systemd/user/
