@@ -1,6 +1,6 @@
 import { articleStatus, type Db, event, finding, findingFingerprint, legalArticle } from '@bugdeloi/db'
 import { eq, inArray, sql } from 'drizzle-orm'
-import { type Certificate, detector, dgfipDetector, findingType } from './compare.ts'
+import { type Certificate, describeCandidate, detector, dgfipDetector, findingType } from './compare.ts'
 import type { Mapping } from './mapping.ts'
 
 export async function proofLevels(db: Db, mapping: Mapping) {
@@ -54,7 +54,7 @@ export function candidateRow(id: string, certificate: Certificate): typeof findi
   }
 }
 
-export async function persistCandidates(db: Db, certificates: Certificate[]) {
+export async function persistCandidates(db: Db, certificates: Certificate[], mapping: Mapping) {
   if (!certificates.length) return []
   return db.transaction(async (tx) => {
     // Même verrou et série d’identifiants que le balayage sweep.
@@ -69,6 +69,7 @@ export async function persistCandidates(db: Db, certificates: Certificate[]) {
         ),
       )
     const ids = new Map(known.map((row) => [row.fingerprint, row.findingId]))
+    await refreshClaims(tx, [...ids.values()], mapping)
     const year = new Date().getUTCFullYear()
     const [row] = await tx.execute<{ n: number }>(
       sql`select coalesce(max(substring(id from '^F-[0-9]+-([0-9]+)$')::int), 0) as n from finding where id like ${`F-${year}-%`}`,
@@ -89,4 +90,29 @@ export async function persistCandidates(db: Db, certificates: Certificate[]) {
     }
     return [...ids.values()]
   })
+}
+
+/**
+ * Réécrit la phrase des constats déjà déposés quand sa rédaction change, à partir des preuves
+ * conservées dans leur propre certificat : les mesures et le statut restent ceux du dépôt.
+ */
+export async function refreshClaims(db: Pick<Db, 'select' | 'update'>, ids: string[], mapping: Mapping) {
+  if (!ids.length) return []
+  const rows = await db
+    .select({ id: finding.id, claim: finding.claim, certificate: finding.certificate })
+    .from(finding)
+    .where(inArray(finding.id, ids))
+  const updated: string[] = []
+  for (const row of rows) {
+    const stored = row.certificate as unknown as Certificate
+    if (stored.mapping !== mapping.id) continue
+    const claim = describeCandidate(mapping, stored)
+    if (claim === row.claim && stored.claim === claim) continue
+    await db
+      .update(finding)
+      .set({ claim, certificate: { ...stored, claim }, updatedAt: new Date() })
+      .where(eq(finding.id, row.id))
+    updated.push(row.id)
+  }
+  return updated
 }

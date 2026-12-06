@@ -18,7 +18,7 @@ export interface Measurement {
   openfisca_autre_millesime?: number
 }
 
-type Difference = { output: string; category: Categorie; reason: string; cause: string }
+export type Difference = { output: string; category: Categorie; reason: string; cause: string }
 interface Household {
   input: Scenario
   outputs: Record<string, Measurement>
@@ -174,6 +174,79 @@ export function finalOutputs(mapping: Mapping, compared = new Set(mapping.output
   return new Set([...compared].filter((id) => !upstream.has(id)))
 }
 
+const engineNames: Record<Simulator, string> = {
+  openfisca: 'OpenFisca',
+  dgfip_m: 'le code M de la DGFiP',
+}
+const situations: Record<Scenario['situationFamiliale'], string> = {
+  Célibataire: 'célibataire',
+  Divorcé: 'divorcé',
+  Veuf: 'veuf',
+  ImpositionCommune: 'soumis à imposition commune',
+}
+const domiciles: Record<Scenario['domicileFiscal'], string> = {
+  Métropole: '',
+  GuadeloupeMartiniqueRéunion: ' domicilié en Guadeloupe, en Martinique ou à La Réunion',
+  GuyaneMayotte: ' domicilié en Guyane ou à Mayotte',
+}
+const outputLabels: Record<string, string> = {
+  parts: 'le nombre de parts',
+  bareme: 'l’impôt issu du barème',
+  plafonnement_et_refaction: 'l’impôt après plafonnement du quotient familial et réfaction outre-mer',
+  decote: 'la décote',
+  cotisation_arrondie: 'l’impôt arrondi à l’euro',
+  recouvrement: 'l’impôt mis en recouvrement',
+}
+const numberFr = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
+
+function quantity(value: number, unit: Mapping['outputs'][number]['unit']) {
+  const n = numberFr.format(value).replace(/\s/g, '\u00a0')
+  return unit === 'EUR' ? `${n}\u00a0€` : `${n}\u00a0part${Math.abs(value) >= 2 ? 's' : ''}`
+}
+
+/**
+ * Phrase factuelle d’un candidat : le foyer témoin, l’étape où les moteurs divergent et, si elle
+ * diffère, la sortie finale (le montant dû). Calculée depuis les seules preuves du certificat.
+ */
+export function describeCandidate(
+  mapping: Mapping,
+  certificate: {
+    engine?: Simulator
+    cause: string
+    evidence: { inputs_a: Scenario; outputs_a: Record<string, Measurement>; differences_a: Difference[] }
+  },
+) {
+  const engine = certificate.engine ?? 'openfisca'
+  const { inputs_a: input, outputs_a: outputs, differences_a: differences } = certificate.evidence
+  const measured = (id: string) => outputs[id]?.[engine === 'dgfip_m' ? 'dgfip_m' : 'openfisca']
+  const finals = finalOutputs(
+    mapping,
+    new Set(mapping.outputs.filter((o) => measured(o.id) !== undefined).map((o) => o.id)),
+  )
+  const differing = new Set(differences.map((d) => d.output))
+  const final = mapping.outputs.findLast((o) => finals.has(o.id) && differing.has(o.id))
+  const step = (id: string, start: boolean) => {
+    const output = mapping.outputs.find((o) => o.id === id)
+    const value = measured(id)
+    const catala = outputs[id]?.catala
+    if (!output || value === undefined || catala === undefined)
+      throw new Error(`Mesure absente du certificat : ${id}.`)
+    const label = outputLabels[id] ?? `la sortie ${id}`
+    const subject = start ? label : label.charAt(0).toUpperCase() + label.slice(1)
+    return `${subject} est de ${quantity(catala, output.unit)} selon le corpus Catala et de ${quantity(value, output.unit)} selon ${engineNames[engine]}.`
+  }
+  const children = input.agesEnfants.length
+  const household = [
+    `Pour un foyer ${situations[input.situationFamiliale]}`,
+    children ? ` avec ${children} enfant${children > 1 ? 's' : ''}` : ' sans enfant',
+    input.appreciationVitSeul ? ' vivant seul' : '',
+    domiciles[input.domicileFiscal],
+    `, déclarant ${quantity(input.revenuEuros, 'EUR')} de revenu net imposable pour ${mapping.openfisca.period}, `,
+  ].join('')
+  const first = `${household}${step(certificate.cause, true)}`
+  return final && final.id !== certificate.cause ? `${first} ${step(final.id, false)}` : first
+}
+
 const profileKey = ({ input }: Household) =>
   canonicalJson({
     famille: input.situationFamiliale,
@@ -259,7 +332,7 @@ export function candidates(
         ...(engine === 'dgfip_m' ? { engine } : {}),
       })
       const id = `${engine === 'dgfip_m' ? 'C10' : 'C09'}-${fingerprint.slice(0, 12)}`
-      const claim = `Les résultats de Catala et ${engine === 'dgfip_m' ? 'du code M de la DGFiP' : 'd’OpenFisca'} diffèrent à l’étape ${cause} pour les entrées du certificat.`
+      const claim = describeCandidate(mapping, { engine, cause, evidence })
       return {
         schema: 'bugdeloi/comparateur-certificate@1',
         id,

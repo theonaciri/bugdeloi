@@ -38,6 +38,10 @@
 
 ## Journal des décisions
 
+- 2026-12-06 — **Comparateur chaque nuit, phrases chiffrées.** Les cinq écarts C0.9/C0.10 sont en
+  base (F-2026-1131 à 1135, candidats). Leur phrase décrit le foyer et les montants (« la décote est
+  de 598,69 € selon le corpus Catala et de 599 € selon le code M… »). `bugdeloi-compare.timer`
+  (unité utilisateur, 05:30) relance les deux comparaisons sur la révision saine.
 - 2026-12-04 — **C0.10 compile le code M public des revenus 2025 avec Mlang sur ARM64**.
   Sur les paires C0.9, le code M donne 16 671 € pour la cotisation à 84 578 € de revenu,
   puis 0 € de décote à 17 401 €. Rejeu IRJ amont 2023 et deux exemples DINR 2025.

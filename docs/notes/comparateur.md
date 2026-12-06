@@ -127,6 +127,15 @@ comparée dont aucune autre sortie comparée ne dépend, même indirectement (`f
 limité aux étapes intermédiaires, sans effet sur l’impôt, reste compté dans le rapport mais n’ouvre
 pas de candidat. Le candidat est rattaché à la première étape qui diverge.
 
+La phrase publiée d’un candidat (`describeCandidate`) décrit le foyer témoin, donne la valeur de
+l’étape divergente dans le corpus et dans l’autre moteur, puis le montant final dû quand il diffère
+aussi. Elle est calculée depuis les seules preuves du certificat. Quand sa rédaction change, le dépôt
+suivant (`run --write`) la réécrit pour les constats déjà en base, à partir du certificat conservé.
+
+Le comparateur tourne chaque nuit à 05:30 sur la révision saine déployée
+(`scripts/nightly-compare.sh`, voir [la synchronisation nocturne](nightly-worker.md)). Un écart
+nouveau entre ainsi en base, et dans les compteurs, sans passage manuel.
+
 Les trois candidats C10 portent sur le placement des arrondis :
 
 | Certificat         | Foyer                                                    |  Catala | OpenFisca |  Code M | Mécanisme observé                                                                                                                   |

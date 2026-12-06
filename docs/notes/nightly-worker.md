@@ -11,6 +11,28 @@ Chaque nuit à 03:30 (Europe/Paris, +0–15 min aléatoires), `bugdeloi-nightly.
 Un verrou `flock -n` (`$XDG_RUNTIME_DIR` ou `/tmp`, `bugdeloi-nightly.lock`) empêche tout chevauchement.
 Aucun secret n'est journalisé ; la connexion Postgres passe par le socket Unix.
 
+## Comparateur nocturne (C0.9, C0.10)
+
+Chaque nuit à 05:30 (Europe/Paris, +0–15 min), l'unité **utilisateur** `bugdeloi-compare.timer`
+lance `scripts/nightly-compare.sh` depuis `current`. Le script attend un éventuel déploiement, ne
+compare que la révision enregistrée comme saine, place sur elle un clone persistant
+(`~/.local/share/bugdeloi/compare`, créé depuis `upstream.git`), puis lance
+`compare run --write` (OpenFisca) et `compare run --dgfip-m --write` (code M de la DGFiP). Les écarts
+nouveaux deviennent des candidats ; un écart déjà connu n'est pas dupliqué.
+
+Le clone garde le venv OpenFisca et le binaire Mlang. Le binaire est reconstruit par
+`infra/mlang/build.sh` s'il manque ou diffère du verrou ; en cas d'échec, seule la comparaison DGFiP
+est sautée. Le service système de la synchronisation LEGI est durci (`NoNewPrivileges`, `ProtectHome`) :
+Podman sans privilèges n'y fonctionne pas, d'où une unité utilisateur distincte, comme le déploiement
+automatique. Installation, une fois :
+
+```bash
+install -m 0644 infra/systemd/bugdeloi-compare.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now bugdeloi-compare.timer
+scripts/nightly-compare.sh --dry-run          # étapes, sans rien exécuter
+journalctl --user -u bugdeloi-compare -n 50   # suivi
+```
+
 ## Essai à blanc
 
 ```bash
