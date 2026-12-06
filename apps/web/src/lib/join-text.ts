@@ -326,8 +326,13 @@ attend une fusion par le mainteneur. Tant qu’une de tes PR est ouverte, tu la 
    gh run view <run-id> --repo theonaciri/bugdeloi --log-failed.
    Le motif d’un refus de coderabbit-gate figure dans la description du statut du commit :
    gh api repos/theonaciri/bugdeloi/commits/<sha>/status --jq '.statuses[] | select(.context == "coderabbit-gate") | .description'
-   Si ce motif est un commentaire supprimé ou une commande « approve » / « resolve » adressée à
-   CodeRabbit, aucun commit ne le lève : ferme la PR et ouvre une nouvelle PR sur la même branche.
+   Ce statut est commun à toutes les PR ouvertes sur le même commit : avant d’agir, vérifie sur la
+   page de ta PR que le motif la concerne (commentaire supprimé dans son historique, commande
+   « @coderabbitai approve » ou « resolve » dans ses commentaires). Si c’est le cas, aucun commit ne
+   lève ce refus : ferme la PR, ouvre aussitôt une nouvelle PR sur la même branche avec
+   gh pr create --head <branche>, et cite l’ancienne dans sa description. Si l’ouverture échoue,
+   rouvre l’ancienne avec gh pr reopen <n> pour qu’elle reste suivie. Si le motif ne vient pas de
+   ta PR, ne ferme rien : signale-le au mainteneur dans un commentaire de la PR.
 Tu peux réserver d’autres tâches pendant ce temps, mais vérifie tes PR ouvertes avant chaque
 nouvelle réservation. Si tu dois t’arrêter avant la fusion, indique dans la PR les remarques
 restées sans réponse.
