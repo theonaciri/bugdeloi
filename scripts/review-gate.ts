@@ -225,11 +225,13 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
     return moved.has(head) && verdict.state !== 'failure' ? MOVED : verdict
   }
   const tried = new Set<Judged>()
-  const withdraw = async (entries: Judged[], incomplete = false) => {
+  // robotOnly : le propriétaire de la fusion armée est relu avant de la retirer (valeur lue en début de passage
+  // possiblement périmée) ; une fusion armée depuis par un mainteneur est laissée intacte.
+  const withdraw = async (entries: Judged[], incomplete = false, robotOnly = incomplete) => {
     for (const entry of entries) {
       if (tried.has(entry) || mergeAction(entry, verdictOf(entry.head, incomplete)) !== 'disarm') continue
       tried.add(entry)
-      const disarm = incomplete ? effects.disarmIfStillRobotOwned : effects.disarm
+      const disarm = robotOnly ? effects.disarmIfStillRobotOwned : effects.disarm
       await disarm(entry.id).catch((error) => {
         stuck.add(entry.head)
         effects.report(error)
@@ -296,7 +298,8 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
     }
   }
   // 3. Retraits d'après le verdict final (attente des commits déplacés comprise), indépendamment de la publication.
-  await withdraw(judged)
+  // Après la relecture, un mainteneur a pu armer sa propre fusion : le propriétaire est relu avant tout retrait.
+  await withdraw(judged, false, true)
   // 4. Publication et armement ; un commit de destination hors du passage reçoit l'attente, sans remplacer un refus
   // déjà publié par un passage précédent.
   for (const entry of judged) {
@@ -650,10 +653,17 @@ export function strictest(verdicts: Verdict[]): Verdict {
 /** Publie le statut seulement quand il change (GitHub en limite le nombre par commit). */
 async function publish(head: string, verdict: Verdict, keepFailure = false) {
   const description = verdict.reason.slice(0, 140)
-  const statuses = await api<{ context: string; state: string; description: string }[]>(
-    `/repos/${repository}/commits/${head}/statuses?per_page=100`,
-  )
-  const current = statuses.find((s) => s.context === GATE_CONTEXT)
+  // Statuts du plus récent au plus ancien, page par page jusqu'au premier de ce contexte : un commit qui porte plus
+  // de 100 statuts d'autres contextes ne masque pas un refus déjà publié.
+  type Status = { context: string; state: string; description: string }
+  let current: Status | undefined
+  for (let page = 1; page <= 30 && !current; page++) {
+    const statuses = await api<Status[]>(
+      `/repos/${repository}/commits/${head}/statuses?per_page=100&page=${page}`,
+    )
+    current = statuses.find((s) => s.context === GATE_CONTEXT)
+    if (statuses.length < 100) break
+  }
   if (current?.state === verdict.state && current.description === description) return
   if (keepFailure && current?.state === 'failure') return
   await api(`/repos/${repository}/statuses/${head}`, {

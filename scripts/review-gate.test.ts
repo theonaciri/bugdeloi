@@ -338,7 +338,8 @@ describe('fusion sans humain', () => {
         ]),
     )
     await apply([armedA, b], joined.effects)
-    expect(joined.done).toEqual(['disarm PR_1', `publish pending ${head}`, 'publish pending old'])
+    // Retrait tardif (après la relecture) : le propriétaire est relu, une fusion armée depuis par un mainteneur reste.
+    expect(joined.done).toEqual(['disarm-if-owned PR_1', `publish pending ${head}`, 'publish pending old'])
     // B part sur un commit qu'aucune PR du passage ne porte : ce commit reçoit l'attente, sans remplacer un refus.
     const away = effects(
       async () =>
@@ -374,12 +375,12 @@ describe('fusion sans humain', () => {
     )
     await apply([judged()], unrelated.effects)
     expect(unrelated.done).toEqual([`publish success ${head}`, 'arm PR_1'])
-    // Relecture impossible : la fusion armée par le robot est retirée.
+    // Relecture impossible : la fusion armée par le robot est retirée, après relecture de son propriétaire.
     const unread = effects(async () => {
       throw new Error('quota')
     })
     await apply([armedA], unread.effects)
-    expect(unread.done).toEqual(['erreur', 'disarm PR_1', `publish pending ${head}`])
+    expect(unread.done).toEqual(['erreur', 'disarm-if-owned PR_1', `publish pending ${head}`])
   })
 
   test('publie les statuts bloquants dans l’ordre de lecture et conserve les fusions du mainteneur', async () => {

@@ -74,8 +74,10 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
   centaine). Une PR jugée qui a changé de commit, ou une PR non jugée qui porte désormais un commit jugé, met ce
   commit en attente : aucun succès n'y est publié ni aucune fusion armée, et une fusion déjà armée par le robot est
   retirée. Une relecture impossible met en attente tous les commits non refusés. Reste une course entre cette
-  relecture et l'écriture du statut : GitHub n'offre pas d'écriture conditionnelle des statuts. Elle se limite
-  au temps entre deux appels. La PR qui bouge déclenche ses propres passages, qui rejugent le commit partagé, et
+  relecture et l'écriture du statut : GitHub n'offre pas d'écriture conditionnelle des statuts. La fenêtre
+  couvre la lecture de toutes les pages de la relecture (une PR de la première page peut bouger pendant la lecture
+  des suivantes) et le reste du passage jusqu'à l'écriture du statut concerné (retraits, autres PR) : elle peut
+  donc dépasser l'intervalle entre deux appels. La PR qui bouge déclenche ses propres passages, qui rejugent le commit partagé, et
   toute fusion reste liée par GitHub au commit jugé (`expectedHeadOid`, `sha`). Ce risque est accepté.
 - Le statut est recalculé à chaque événement lu sur `main` : entre deux passages, il peut décrire l'état
   précédent. Un passage lancé par un événement ne lit que la PR concernée, celles modifiées depuis moins de
