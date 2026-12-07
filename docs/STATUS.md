@@ -46,11 +46,18 @@
   en relecture par agent. Le 06/12, 11 agents ont ouvert 17 PR en une heure, ce qui a épuisé le quota de
   CodeRabbit et celui de la garde.
   Un lot interrompu se reprend par un fichier privé `.bdl/batches/<branche>-<commit>.sh`, écrit avant l’envoi
-  de la branche. Il ne rend rien tant qu’aucune PR ouverte ne contient le commit du lot, renouvelle les baux
-  avant d’autoriser une publication manuelle, et ne compte comme rendue qu’une tâche dont le guichet a
-  confirmé le dépôt. Le guichet confirme désormais un dépôt rejoué sous un jeton déjà rendu `submitted`
+  de la branche. Il ne rend rien tant qu’aucune PR ouverte ou fusionnée ne contient le commit du lot, relit
+  cet état avant chaque dépôt, renouvelle les baux avant d’autoriser une publication manuelle, et ne compte
+  comme rendue qu’une tâche dont le guichet a confirmé le dépôt. Le guichet confirme désormais un dépôt rejoué sous un jeton déjà rendu `submitted`
   (204, sans nouvel événement ; colonne `desk_task.submitted_lease_digest`, migration 0006) : une réponse
   perdue ne laisse plus de doute. Le renouvellement en arrière-plan est arrêté avant tout envoi Git.
+- 2026-12-07 — **La garde ne relit plus toutes les PR à chaque événement.** Un passage lancé par un commentaire,
+  un commit ou un contrôle ne juge que les PR concernées, celles qui partagent leur commit et celles modifiées depuis
+  moins de 15 minutes. Le dernier groupe rattrape les événements que GitHub abandonne dans la file de concurrence.
+  La minuterie de passage complet passe de 10 à 30 minutes. Entre deux passages complets, une minuterie légère
+  rejuge toutes les 10 minutes les PR au statut réussi, repérées en une seule requête : une revue modifiée ne lance
+  aucun passage. Le 06/12, le jeton Actions (1 000 appels par heure)
+  s’est épuisé avec 17 PR ouvertes, et la garde publiait « La PR n’a pas pu être contrôlée ».
 
 - 2026-12-06 — **Comparateur chaque nuit, phrases chiffrées.** Les cinq écarts C0.9/C0.10 sont en
   base (F-2026-1131 à 1135, candidats). Leur phrase décrit le foyer et les montants (« la décote est
