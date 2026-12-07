@@ -668,8 +668,7 @@ async function publish(head: string, verdict: Verdict, keepFailure = false) {
   // Statuts du plus récent au plus ancien, page par page jusqu'au premier de ce contexte : un commit qui porte plus
   // de 100 statuts d'autres contextes ne masque pas un refus déjà publié.
   type Status = { context: string; state: string; description: string }
-  // Limite de 30 pages atteinte sans statut de ce contexte ni fin de liste : rien n'est publié (un refus plus ancien
-  // pourrait exister), l'erreur est signalée et le passage suivant réessaie.
+  // Limite de 30 pages atteinte sans statut de ce contexte ni fin de liste : un refus plus ancien pourrait exister.
   let current: Status | undefined
   let complete = false
   for (let page = 1; page <= 30 && !current && !complete; page++) {
@@ -679,7 +678,9 @@ async function publish(head: string, verdict: Verdict, keepFailure = false) {
     current = statuses.find((s) => s.context === GATE_CONTEXT)
     complete = statuses.length < 100
   }
-  if (!current && !complete)
+  // Seule l'attente d'un commit de destination (keepFailure) dépend d'un refus ancien : sans lui, rien n'est publié.
+  // Un verdict de la garde sur un commit qu'elle a jugé est toujours écrit.
+  if (keepFailure && !current && !complete)
     throw new Error(`Statuts de ${head} trop nombreux : statut de garde introuvable, rien n’est publié.`)
   if (current?.state === verdict.state && current.description === description) return
   if (keepFailure && current?.state === 'failure') return
