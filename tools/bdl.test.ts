@@ -537,6 +537,58 @@ describe('tools/bdl.sh', () => {
     }
   })
 
+  test('serializes lease removals behind a lock and reports STOPPED from beat --min', async () => {
+    const leases = join(repo, '.bdl', 'leases')
+    await mkdir(leases, { recursive: true })
+    const id = 'oracle-LEGIARTI000000000001'
+    const path = join(leases, `${id}.json`)
+    const token = '00000000-0000-4000-8000-000000000001'
+    const write = () =>
+      writeFile(path, JSON.stringify({ ...claim, lease: token, task: { ...claim.task, id }, origin }))
+    const lock = join(leases, '.lock')
+    await write()
+    // Verrou tenu par une autre commande : le 410 n'efface le bail qu'après sa libération.
+    await mkdir(lock)
+    const call = Bun.spawn([script, 'beat', id], {
+      cwd: repo,
+      stdout: 'pipe',
+      env: {
+        ...process.env,
+        PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
+        BDL_TEST_REQUESTS: join(repo, 'requests'),
+        BDL_TEST_POST_STATUS: '410',
+        BDL_KEEPALIVE: '0',
+      },
+    })
+    for (let i = 0; i < 80; i++) {
+      const log = await readFile(join(repo, 'requests'), 'utf8').catch(() => '')
+      if (log.includes('/desk/beat?')) break
+      await Bun.sleep(50)
+    }
+    await Bun.sleep(500)
+    expect(await Bun.file(path).exists()).toBe(true)
+    await rm(lock, { recursive: true })
+    expect(await call.exited).toBe(1)
+    expect(await new Response(call.stdout).text()).toContain('STOPPED')
+    expect(await Bun.file(path).exists()).toBe(false)
+    expect(await Bun.file(lock).exists()).toBe(false)
+    // Verrou abandonné depuis plus d'une minute (processus tué) : il est retiré.
+    await write()
+    await mkdir(lock)
+    Bun.spawnSync(['touch', '-d', '2 minutes ago', lock])
+    const stale = run(['beat', id], { BDL_TEST_POST_STATUS: '410' })
+    expect(stale.code).toBe(1)
+    expect(await Bun.file(path).exists()).toBe(false)
+    // beat --lease --min : un 410 affiche STOPPED, comme beat seul.
+    await write()
+    const min = run(['beat', id, '--lease', '--min', '600'], {
+      BDL_LEASE_TOKEN: token,
+      BDL_TEST_POST_STATUS: '410',
+    })
+    expect(min.code).toBe(1)
+    expect(min.stdout).toContain('STOPPED')
+  })
+
   test('renews every local lease with beat --all', async () => {
     const leases = join(repo, '.bdl', 'leases')
     await mkdir(leases, { recursive: true })

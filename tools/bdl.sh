@@ -352,7 +352,9 @@ next_task() {
     | select(.task.allowed_paths | type == "array" and length > 0 and all(.[]; type == "string" and test($path_pattern)))
     | . + {origin: $origin, family: $family, model: $model}
   ' "$response" > "$temp_lease" || die "Réponse de réservation invalide."
+  lease_lock
   mv -f -- "$temp_lease" "$lease_file"
+  lease_unlock
   first_path=$(jq -r '.task.allowed_paths[0]' "$lease_file")
   if [[ $first_path == *.catala_fr ]]; then
     [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
@@ -422,19 +424,31 @@ desk_post() {
     die "Impossible de joindre le guichet."
 }
 
+# Verrou des fichiers de bail : toute écriture (next) et toute suppression (410, libération) d'un bail local passent
+# par lui, pour qu'aucune réponse concurrente ne retire une réservation écrite entre-temps. mkdir est atomique sur
+# tous les systèmes (flock manque sous macOS). Un verrou laissé par un processus tué est retiré après une minute.
+lease_lock() {
+  local lock=$lease_dir/.lock tries=0
+  until mkdir -- "$lock" 2>/dev/null; do
+    if [[ -n $(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
+      rmdir -- "$lock" 2>/dev/null || true
+      continue
+    fi
+    (( ++tries <= 400 )) || die "Verrou des baux occupé ($lock) : relancez la commande."
+    sleep 0.05
+  done
+}
+lease_unlock() { rmdir -- "$lease_dir/.lock" 2>/dev/null || true; }
+
 # Retire le fichier du bail seulement s'il porte encore le jeton de la requête : une réservation écrite entre-temps
-# au même chemin (autre jeton) n'est jamais supprimée. Sans verrou (flock manque sous macOS) : le fichier est
-# d'abord écarté par un renommage atomique, puis examiné. S'il porte un autre jeton, il est remis par un lien
-# physique, qui échoue plutôt que d'écraser une réservation encore plus récente écrite par next (mv atomique).
+# au même chemin (autre jeton) n'est jamais supprimée. La comparaison et la suppression se font sous le verrou.
 drop_lease_file() {
-  [[ -n ${lease_file:-} && -f $lease_file ]] || return 0
-  local aside
-  aside=$(mktemp "$lease_dir/.drop.XXXXXXXX") || return 0
-  if ! mv -f -- "$lease_file" "$aside" 2>/dev/null; then rm -f -- "$aside"; return 0; fi
-  if [[ $(jq -r '.lease // empty' "$aside" 2>/dev/null) != "$lease" ]]; then
-    ln -- "$aside" "$lease_file" 2>/dev/null || true
+  [[ -n ${lease_file:-} ]] || return 0
+  lease_lock
+  if [[ -f $lease_file && $(jq -r '.lease // empty' "$lease_file" 2>/dev/null) == "$lease" ]]; then
+    rm -f -- "$lease_file"
   fi
-  rm -f -- "$aside"
+  lease_unlock
 }
 
 beat() {
@@ -461,7 +475,9 @@ beat_for() {
   body=$(mktemp "$lease_dir/.beat.XXXXXXXX")
   # beat peut quitter le script (die) : le corps de réponse est retiré dans tous les cas.
   trap 'rm -f -- "${body:-}"' EXIT
-  desk_body=$body beat >/dev/null || { rm -f -- "$body"; trap - EXIT; return 1; }
+  local said
+  # STOPPED (HTTP 410) reste visible : seul « Bail renouvelé. » est remplacé par la marge restante.
+  said=$(desk_body=$body beat) || { [[ $said != *STOPPED* ]] || printf 'STOPPED\n'; rm -f -- "$body"; trap - EXIT; return 1; }
   expires=$(jq -r '.expires_at // empty' "$body" 2>/dev/null) || expires=
   rm -f -- "$body"
   trap - EXIT
