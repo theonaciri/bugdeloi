@@ -70,10 +70,11 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
   sans statut de garde ne peut pas être fusionné. S'il porte déjà le statut réussi d'une autre PR qui partage
   ce commit, la fusion reste possible avant ce jugement si les autres règles de GitHub sont satisfaites.
 
-- Juste avant de publier, la garde relit le commit de tête de toutes les PR ouvertes (un appel GraphQL par
-  centaine). Une PR jugée qui a changé de commit, ou une PR non jugée qui porte désormais un commit jugé, met ce
-  commit en attente : aucun succès n'y est publié ni aucune fusion armée, et une fusion déjà armée par le robot est
-  retirée. Une relecture impossible met en attente tous les commits non refusés. Reste une course entre cette
+- Les verdicts bloquants déjà connus (refus et attentes) sont publiés d'abord. Avant de publier un succès, la garde
+  relit le commit de tête de toutes les PR ouvertes (un appel GraphQL par centaine). Une PR jugée qui a changé de
+  commit, ou une PR non jugée qui porte désormais un commit jugé, met ce commit en attente : aucun succès n'y est
+  publié ni aucune fusion armée, et une fusion déjà armée par le robot est retirée, y compris sur la PR non jugée
+  (propriétaire relu avant le retrait). Une relecture impossible met en attente tous les commits non refusés. Reste une course entre cette
   relecture et l'écriture du statut : GitHub n'offre pas d'écriture conditionnelle des statuts. La fenêtre
   couvre la lecture de toutes les pages de la relecture (une PR de la première page peut bouger pendant la lecture
   des suivantes) et le reste du passage jusqu'à l'écriture du statut concerné (retraits, autres PR) : elle peut

@@ -262,16 +262,17 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
     return
   }
   // 1. Retraits des refus déjà connus (second tour : les PR vues avant un échec de retrait, sur un commit désormais
-  // en échec), puis publication de ces refus : la relecture des têtes ne peut pas les changer, elle ne les retarde
-  // donc pas.
+  // en échec), puis publication de tous les verdicts bloquants déjà connus (refus et attentes) : la relecture des
+  // têtes ne peut pas en faire un succès, elle ne les retarde donc pas (délai de cinq minutes de GitHub Actions).
   await withdraw(judged)
   await withdraw(judged)
-  // Une tentative par PR, comme la publication finale, qui ne la renouvelle pas.
-  const published = new Set<Judged>()
+  // Une tentative par PR ; la publication finale ne la renouvelle que si le verdict a changé depuis (attente devenue
+  // refus après un retrait impossible).
+  const published = new Map<Judged, Verdict>()
   for (const entry of judged) {
     const verdict = verdictOf(entry.head)
-    if (verdict.state !== 'failure') continue
-    published.add(entry)
+    if (verdict.state === 'success') continue
+    published.set(entry, verdict)
     await effects.publish(entry.head, verdict).catch((error) => effects.report(error))
   }
   // 2. Une PR lue sur un commit puis déplacée avant la publication : son verdict ne compte plus pour aucun des deux
@@ -280,6 +281,8 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
   // Une PR non jugée (écartée par un passage ciblé, ou ouverte depuis la liste) qui porte maintenant un commit jugé
   // en partage le verdict sans avoir été lue : ce commit passe aussi en attente.
   const destinations: string[] = []
+  // PR non jugées qui portent un commit jugé : une fusion qu'y aurait armée le robot est retirée elle aussi.
+  const strays: string[] = []
   if (effects.openHeads) {
     const heads = new Set(judged.map((j) => j.head))
     try {
@@ -291,7 +294,11 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
         moved.add(j.head).add(current)
         if (!heads.has(current) && !destinations.includes(current)) destinations.push(current)
       }
-      for (const [id, current] of now) if (!judgedIds.has(id) && heads.has(current)) moved.add(current)
+      for (const [id, current] of now) {
+        if (judgedIds.has(id) || !heads.has(current)) continue
+        moved.add(current)
+        strays.push(id)
+      }
     } catch (error) {
       effects.report(error)
       for (const j of judged) moved.add(j.head)
@@ -300,12 +307,14 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
   // 3. Retraits d'après le verdict final (attente des commits déplacés comprise), indépendamment de la publication.
   // Après la relecture, un mainteneur a pu armer sa propre fusion : le propriétaire est relu avant tout retrait.
   await withdraw(judged, false, true)
+  for (const id of strays) await effects.disarmIfStillRobotOwned(id).catch((error) => effects.report(error))
   // 4. Publication et armement ; un commit de destination hors du passage reçoit l'attente, sans remplacer un refus
   // déjà publié par un passage précédent.
   for (const entry of judged) {
     const verdict = verdictOf(entry.head)
     try {
-      if (published.has(entry)) continue
+      const early = published.get(entry)
+      if (early && early.state === verdict.state && early.reason === verdict.reason) continue
       await effects.publish(entry.head, verdict)
       if (entry.pull && mergeAction(entry, verdict) === 'arm') await effects.arm(entry.pull)
     } catch (error) {

@@ -272,6 +272,23 @@ describe('fusion sans humain', () => {
     verdict: { state: 'failure', reason: '' },
   })
 
+  test('publie une attente déjà connue avant la relecture des têtes', async () => {
+    const done: string[] = []
+    await apply([judged({ verdict: waiting })], {
+      disarm: async (id) => void done.push(`disarm ${id}`),
+      disarmIfStillRobotOwned: async (id) => void done.push(`disarm-if-owned ${id}`),
+      publish: async (sha, verdict) => void done.push(`publish ${verdict.state} ${sha}`),
+      arm: async (state) => void done.push(`arm ${state.id}`),
+      report: () => done.push('erreur'),
+      openHeads: async () => {
+        done.push('relecture')
+        return new Map([['PR_1', head]])
+      },
+    })
+    // Publiée une seule fois, avant la relecture : le verdict n'a pas changé.
+    expect(done).toEqual([`publish pending ${head}`, 'relecture'])
+  })
+
   test('publie puis arme une PR admise', async () => {
     expect(await run([judged()])).toEqual(['publish success', 'arm PR_1'])
   })
@@ -364,7 +381,8 @@ describe('fusion sans humain', () => {
         ]),
     )
     await apply([judged()], late.effects)
-    expect(late.done).toEqual([`publish pending ${head}`])
+    // Une fusion armée par le robot sur C serait retirée aussi (propriétaire relu).
+    expect(late.done).toEqual(['disarm-if-owned PR_3', `publish pending ${head}`])
     // Une PR non jugée sur un autre commit ne change rien.
     const unrelated = effects(
       async () =>
