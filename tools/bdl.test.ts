@@ -698,6 +698,23 @@ describe('tools/bdl.sh', () => {
       expect(refused.stderr).toContain('n’est plus celui du lot publié')
       reclaimed.lease = published
       await writeFile(leasePath, JSON.stringify(reclaimed))
+      // Sans PR, guichet en quota persistant (429) : publication refusée, sans affirmer que le bail est repris.
+      const throttled = Bun.spawnSync(['bash', recoveryPath], {
+        cwd: repo,
+        env: {
+          ...process.env,
+          PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
+          BDL_TEST_REQUESTS: join(repo, 'requests'),
+          BDL_TEST_POST_STATUS: '429',
+          BDL_THROTTLE_SECONDS: '0',
+          BDL_KEEPALIVE: '0',
+        },
+      })
+      expect(throttled.exitCode).toBe(1)
+      expect(throttled.stderr.toString()).toContain(`${ids[1]} : bail non confirmé`)
+      expect(throttled.stderr.toString()).toContain('Un bail du lot n’est pas confirmé')
+      expect(throttled.stderr.toString()).not.toContain('a repris')
+      expect(await readdir(leases)).toEqual([`${ids[1]}.json`])
       // Sans PR, baux du lot tous actifs (renouvelés) : la publication est autorisée, rien n'est rendu.
       const publishable = recover('200')
       expect(publishable.exitCode).toBe(1)

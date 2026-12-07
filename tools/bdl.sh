@@ -1009,7 +1009,7 @@ submit_batch() {
       printf '  elif ! %q beat %q --lease %q >/dev/null; then\n' "$bdl_self" "$id" "${published_lease[$id]}"
       printf '    echo "%s : bail non confirmé (repris, clos, ou guichet indisponible)" >&2; status=1; fi\n' "$id"
     done
-    printf '  if (( status )); then echo "Le guichet a repris une tâche du lot : ne publiez pas la branche %s." >&2\n' "$branch"
+    printf '  if (( status )); then echo "Un bail du lot n’est pas confirmé : ne publiez pas la branche %s. Relancez ce fichier plus tard si le guichet était indisponible." >&2\n' "$branch"
     printf '  else echo "Aucune PR ouverte sur %s ne contient le commit %s. Baux du lot toujours actifs : envoyez la branche, ouvrez la PR, puis relancez ce fichier." >&2; fi\n' \
       "$branch" "${sha:0:12}"
     printf '  exit 1\nfi\n'
