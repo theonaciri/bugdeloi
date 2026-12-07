@@ -64,8 +64,34 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
 
 ## Limites
 
-- Le statut est recalculé à chaque événement lu sur `main` et toutes les dix minutes : entre deux passages, il
-  peut décrire l'état précédent. L'approbation et les conversations résolues, exigées par GitHub, sont
+- La garde n'utilise pas `pull_request_target`, que GitHub bloque par défaut dans un dépôt public depuis
+  décembre 2026. Une PR ouverte, poussée ou passée en brouillon est jugée à la fin des contrôles de son commit
+  (`check_run`), au premier commentaire ou au passage planifié suivant. Tant qu'il n'est pas jugé, un commit poussé
+  sans statut de garde ne peut pas être fusionné. S'il porte déjà le statut réussi d'une autre PR qui partage
+  ce commit, la fusion reste possible avant ce jugement si les autres règles de GitHub sont satisfaites.
+
+- Le statut est recalculé à chaque événement lu sur `main` : entre deux passages, il peut décrire l'état
+  précédent. Un passage lancé par un événement ne lit que la PR concernée, celles modifiées depuis moins de
+  15 minutes et les PR qui partagent leur commit, y compris un commit révélé par la lecture. La liste des PR est
+  relue juste avant de publier, pour juger aussi une PR écartée qui a rejoint entre-temps le commit d'une PR
+  jugée. Le budget de 3 minutes est contrôlé avant la relecture, avant chaque PR ajoutée et une dernière fois
+  avant de publier. Passé ce budget, les PR restantes ne sont pas jugées et les verdicts sont publiés sans
+  succès. Une requête en cours n'est pas interrompue, mais chacune s'arrête au bout de 30 secondes. Les
+  retraits de fusion et les statuts disposent donc en principe des 2 minutes restantes, sans garantie : si
+  l'API est lente, le job peut être coupé à 5 minutes avant d'avoir tout retiré. Une fusion armée sur une PR
+  refusée reste alors en place jusqu'au premier passage qui réussit le retrait : le suivant est planifié 10 minutes
+  plus tard, mais GitHub peut retarder ou abandonner une exécution planifiée, et ce passage peut lui aussi
+  échouer (quota épuisé) : aucun délai maximal n'est garanti.
+  Entre-temps, seules les règles de GitHub la bloquent (conversations résolues, approbation, statuts exigés).
+  Un commit poussé ensuite n'a en général aucun statut de garde, sauf s'il porte déjà celui d'une autre PR qui
+  partage ce commit. La minuterie est planifiée
+  pour relire toutes les PR toutes les 30 minutes, et entre-temps, toutes les 10 minutes, les PR dont le statut est réussi ou
+  provisoire (liste incomplète, PR illisible) et celles dont le robot a armé la fusion. Si cette recherche est
+  incomplète ou échoue, le passage relit tout.
+  Une revue modifiée ne lance aucun passage : une validation des garde-fous modifiée peut donc garder un statut
+  réussi jusqu'au passage planifié suivant (dix minutes en temps normal), comme avant ce changement. Le
+  jeton Actions est limité à 1 000 appels par heure, et un passage complet coûte plusieurs appels par PR ouverte.
+  Le 06/12, 17 PR ouvertes en une heure ont épuisé ce quota. L'approbation et les conversations résolues, exigées par GitHub, sont
   immédiates.
 - Un compte administrateur peut changer ces réglages. Un agent qui agit avec le compte du propriétaire n'est donc
   pas contenu : donner aux contributeurs un fork, jamais un droit d'écriture.

@@ -38,6 +38,14 @@
 
 ## Journal des décisions
 
+- 2026-12-07 — **La garde ne relit plus toutes les PR à chaque événement.** Un passage lancé par un commentaire,
+  un commit ou un contrôle ne juge que les PR concernées, celles qui partagent leur commit et celles modifiées depuis
+  moins de 15 minutes. Le dernier groupe rattrape les événements que GitHub abandonne dans la file de concurrence.
+  La minuterie de passage complet passe de 10 à 30 minutes. Entre deux passages complets, une minuterie légère
+  rejuge toutes les 10 minutes les PR au statut réussi, repérées en une seule requête : une revue modifiée ne lance
+  aucun passage. Le 06/12, le jeton Actions (1 000 appels par heure)
+  s’est épuisé avec 17 PR ouvertes, et la garde publiait « La PR n’a pas pu être contrôlée ».
+
 - 2026-12-06 — **Comparateur chaque nuit, phrases chiffrées.** Les cinq écarts C0.9/C0.10 sont en
   base (F-2026-1131 à 1135, candidats). Leur phrase décrit le foyer et les montants (« la décote est
   de 598,69 € selon le corpus Catala et de 599 € selon le code M… »). `bugdeloi-compare.timer`
