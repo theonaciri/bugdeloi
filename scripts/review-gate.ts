@@ -442,6 +442,65 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
   }
 }
 
+/** PR ouverte telle que la liste l'annonce, avant toute lecture détaillée. */
+export interface Listed {
+  number: number
+  head: string
+  updatedAt: string
+}
+
+/** Une PR modifiée depuis moins longtemps est rejugée à chaque passage, quel que soit l'événement. */
+export const RECENT_MS = 15 * 60_000
+
+/**
+ * PR à juger pour l'événement qui a lancé le passage ; null pour toutes (minuterie, lancement manuel,
+ * événement inconnu). Chaque passage d'événement ne lit que les PR concernées, pour ménager le quota du
+ * jeton Actions ; la minuterie rejuge tout.
+ * - Les PR qui partagent le commit d'une PR visée sont jugées avec elle : le statut porte sur le commit.
+ * - Les PR modifiées récemment sont rejugées aussi : GitHub ne garde qu'un passage en attente par groupe de
+ *   concurrence et abandonne les autres. Un commentaire, un commit ou une revue met à jour la PR, donc un
+ *   événement abandonné est rattrapé par le passage suivant, ou au plus tard par la minuterie.
+ */
+export function eventTargets(
+  eventName: string | undefined,
+  event: Record<string, unknown> | null,
+  listed: Listed[],
+  now: number,
+): Listed[] | null {
+  const numbers = new Set<number>()
+  const heads = new Set<string>()
+  const payload = (event ?? {}) as {
+    pull_request?: { number?: number }
+    issue?: { number?: number; pull_request?: unknown }
+    check_run?: { head_sha?: string; pull_requests?: { number?: number }[] }
+  }
+  switch (eventName) {
+    case 'pull_request_target':
+      if (typeof payload.pull_request?.number !== 'number') return null
+      numbers.add(payload.pull_request.number)
+      break
+    case 'issue_comment':
+      // Un commentaire sur une issue ordinaire ne concerne aucune PR.
+      if (payload.issue?.pull_request && typeof payload.issue.number === 'number')
+        numbers.add(payload.issue.number)
+      break
+    case 'check_run':
+      // La liste des PR d'un contrôle est vide pour une PR venue d'un fork : le commit suffit.
+      if (typeof payload.check_run?.head_sha !== 'string') return null
+      heads.add(payload.check_run.head_sha)
+      for (const pr of payload.check_run.pull_requests ?? [])
+        if (typeof pr.number === 'number') numbers.add(pr.number)
+      break
+    default:
+      return null
+  }
+  for (const pull of listed) if (numbers.has(pull.number)) heads.add(pull.head)
+  return listed.filter(
+    (pull) =>
+      numbers.has(pull.number) || heads.has(pull.head) || now - Date.parse(pull.updatedAt) < RECENT_MS,
+  )
+}
+
 /**
  * Un statut porte sur un commit, que plusieurs PR peuvent partager : le verdict le plus sévère l'emporte.
  */
@@ -495,15 +554,29 @@ if (import.meta.main) {
     number: number
     node_id: string
     head: { sha: string }
+    updated_at: string
     auto_merge: { enabled_by: { login: string } | null } | null
   }>(`/repos/${repository}/pulls?state=open`)
+  const eventPath = process.env.GITHUB_EVENT_PATH
+  const targets = eventTargets(
+    process.env.GITHUB_EVENT_NAME,
+    eventPath ? JSON.parse(await Bun.file(eventPath).text()) : null,
+    open.nodes.map((p) => ({ number: p.number, head: p.head.sha, updatedAt: p.updated_at })),
+    Date.now(),
+  )
+  const selected = targets ? open.nodes.filter((p) => targets.some((t) => t.number === p.number)) : open.nodes
+  console.log(
+    targets
+      ? `${selected.length} PR sur ${open.nodes.length} concernées par l'événement.`
+      : 'Passage complet.',
+  )
   const judged: Judged[] = []
   let failed = open.truncated
   const report = (error: unknown) => {
     failed = true
     console.error(error instanceof Error ? error.message : String(error))
   }
-  for (const listed of open.nodes) {
+  for (const listed of selected) {
     // Remplacé par la lecture de la PR dès sa première réponse : un commit a pu être poussé entre-temps.
     let known: Glimpse = {
       id: listed.node_id,

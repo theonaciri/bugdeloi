@@ -64,8 +64,11 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
 
 ## Limites
 
-- Le statut est recalculé à chaque événement lu sur `main` et toutes les dix minutes : entre deux passages, il
-  peut décrire l'état précédent. L'approbation et les conversations résolues, exigées par GitHub, sont
+- Le statut est recalculé à chaque événement lu sur `main` et toutes les trente minutes : entre deux passages, il
+  peut décrire l'état précédent. Un passage lancé par un événement ne lit que la PR concernée, les PR qui
+  partagent son commit et celles modifiées depuis moins de 15 minutes. Seule la minuterie relit toutes les PR. Le
+  jeton Actions est limité à 1 000 appels par heure, et un passage complet coûte plusieurs appels par PR ouverte.
+  Le 06/12, 17 PR ouvertes en une heure ont épuisé ce quota. L'approbation et les conversations résolues, exigées par GitHub, sont
   immédiates.
 - Un compte administrateur peut changer ces réglages. Un agent qui agit avec le compte du propriétaire n'est donc
   pas contenu : donner aux contributeurs un fork, jamais un droit d'écriture.

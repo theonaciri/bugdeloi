@@ -2,6 +2,7 @@ import {
   apply,
   autoMergeable,
   evaluate,
+  eventTargets,
   hidesHistory,
   isGuardReview,
   type Judged,
@@ -304,4 +305,45 @@ test('tient pour illisible un texte dont une version est effacée, expurgée ou 
   expect(
     hidesHistory({ ...text([{ diff: null, deletedAt: null }]), author: { login: 'coderabbitai' } }),
   ).toBe(false)
+})
+
+describe('PR jugées par un passage d’événement', () => {
+  const now = Date.parse('2026-12-07T12:00:00Z')
+  const old = '2026-12-07T11:00:00Z'
+  const listed = [
+    { number: 1, head: 'h1', updatedAt: old },
+    { number: 2, head: 'h2', updatedAt: old },
+    { number: 3, head: 'h2', updatedAt: old },
+    { number: 4, head: 'h4', updatedAt: '2026-12-07T11:50:00Z' },
+  ]
+  const numbers = (targets: { number: number }[] | null) => targets?.map((t) => t.number) ?? null
+
+  test('la minuterie, le lancement manuel et un événement inconnu jugent toutes les PR', () => {
+    for (const name of ['schedule', 'workflow_dispatch', undefined, 'push'])
+      expect(eventTargets(name, {}, listed, now)).toBeNull()
+  })
+
+  test('une PR visée entraîne celles de son commit et les PR modifiées récemment', () => {
+    expect(
+      numbers(eventTargets('pull_request_target', { pull_request: { number: 2 } }, listed, now)),
+    ).toEqual([2, 3, 4])
+    expect(
+      numbers(eventTargets('issue_comment', { issue: { number: 1, pull_request: {} } }, listed, now)),
+    ).toEqual([1, 4])
+  })
+
+  test('un commentaire d’issue ne vise que les PR modifiées récemment', () => {
+    expect(numbers(eventTargets('issue_comment', { issue: { number: 1 } }, listed, now))).toEqual([4])
+  })
+
+  test('un contrôle vise les PR de son commit, même sans liste de PR (fork)', () => {
+    expect(
+      numbers(eventTargets('check_run', { check_run: { head_sha: 'h2', pull_requests: [] } }, listed, now)),
+    ).toEqual([2, 3, 4])
+  })
+
+  test('un événement mal formé retombe sur un passage complet', () => {
+    expect(eventTargets('pull_request_target', {}, listed, now)).toBeNull()
+    expect(eventTargets('check_run', { check_run: {} }, listed, now)).toBeNull()
+  })
 })
