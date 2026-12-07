@@ -4,6 +4,7 @@ import {
   evaluate,
   eventTargets,
   FULL_SCHEDULE,
+  HOLD_REASON,
   hidesHistory,
   holdSuccesses,
   isGuardReview,
@@ -15,6 +16,7 @@ import {
   type PullState,
   pages,
   strictest,
+  UNREADABLE_REASON,
   type Verdict,
 } from './review-gate.ts'
 
@@ -371,7 +373,15 @@ describe('PR jugées par un passage d’événement', () => {
           nodes: Array.from({ length: count }, (_, i) => ({
             number: i + 1,
             commits: {
-              nodes: [{ commit: { status: { context: { state: i === 0 ? 'SUCCESS' : 'PENDING' } } } }],
+              nodes: [
+                {
+                  commit: {
+                    status: {
+                      context: { state: i === 0 ? 'SUCCESS' : 'PENDING', description: 'En attente de revue' },
+                    },
+                  },
+                },
+              ],
             },
           })),
         },
@@ -392,6 +402,26 @@ describe('PR jugées par un passage d’événement', () => {
     })
     expect(failed).toBeNull()
     expect(eventTargets('schedule', light, listed, now, failed)).toBeNull()
+  })
+
+  test('le passage léger rejuge les verdicts provisoires, pas les attentes ordinaires', async () => {
+    const status = (state: string, description: string | null) => ({
+      commits: { nodes: [{ commit: { status: { context: { state, description } } } }] },
+    })
+    const targets = await lightTargets([], async () => ({
+      repository: {
+        pullRequests: {
+          pageInfo: { hasNextPage: false },
+          nodes: [
+            { number: 1, ...status('PENDING', HOLD_REASON) },
+            { number: 2, ...status('FAILURE', UNREADABLE_REASON) },
+            { number: 3, ...status('PENDING', 'En attente de revue') },
+            { number: 4, ...status('FAILURE', null) },
+          ],
+        },
+      },
+    }))
+    expect(targets).toEqual([1, 2])
   })
 
   test('un événement mal formé retombe sur un passage complet', () => {
