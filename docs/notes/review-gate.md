@@ -73,16 +73,17 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
   succès. Une requête en cours n'est pas interrompue, mais chacune s'arrête au bout de 30 secondes. Les
   retraits de fusion et les statuts disposent donc en principe des 2 minutes restantes, sans garantie : si
   l'API est lente, le job peut être coupé à 5 minutes avant d'avoir tout retiré. Une fusion armée sur une PR
-  refusée reste alors en place jusqu'au premier passage qui réussit le retrait : le suivant a lieu 10 minutes
-  plus tard au plus, mais il peut lui aussi échouer (quota épuisé), et aucun délai maximal n'est garanti.
+  refusée reste alors en place jusqu'au premier passage qui réussit le retrait : le suivant est planifié 10 minutes
+  plus tard, mais GitHub peut retarder ou abandonner une exécution planifiée, et ce passage peut lui aussi
+  échouer (quota épuisé) : aucun délai maximal n'est garanti.
   Entre-temps, seules les règles de GitHub la bloquent (conversations résolues, approbation, statuts exigés).
   Un commit poussé ensuite n'a en général aucun statut de garde, sauf s'il porte déjà celui d'une autre PR qui
-  partage ce commit. La minuterie relit toutes
-  les PR toutes les 30 minutes, et entre-temps, toutes les 10 minutes, les PR dont le statut est réussi ou
+  partage ce commit. La minuterie est planifiée
+  pour relire toutes les PR toutes les 30 minutes, et entre-temps, toutes les 10 minutes, les PR dont le statut est réussi ou
   provisoire (liste incomplète, PR illisible) et celles dont le robot a armé la fusion. Si cette recherche est
   incomplète ou échoue, le passage relit tout.
   Une revue modifiée ne lance aucun passage : une validation des garde-fous modifiée peut donc garder un statut
-  réussi dix minutes au plus, comme avant ce changement. Le
+  réussi jusqu'au passage planifié suivant (dix minutes en temps normal), comme avant ce changement. Le
   jeton Actions est limité à 1 000 appels par heure, et un passage complet coûte plusieurs appels par PR ouverte.
   Le 06/12, 17 PR ouvertes en une heure ont épuisé ce quota. L'approbation et les conversations résolues, exigées par GitHub, sont
   immédiates.
