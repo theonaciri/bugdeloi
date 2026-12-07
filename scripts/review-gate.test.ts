@@ -9,6 +9,7 @@ import {
   isGuardReview,
   type Judged,
   LIGHT_SCHEDULE,
+  lightTargets,
   mergeAction,
   needsReview,
   type PullState,
@@ -360,6 +361,37 @@ describe('PR jugées par un passage d’événement', () => {
 
   test('une recherche légère incomplète ou en erreur retombe sur un passage complet', () => {
     expect(eventTargets('schedule', { schedule: LIGHT_SCHEDULE }, listed, now, null)).toBeNull()
+  })
+
+  test('le passage léger lit les statuts réussis et ajoute les fusions armées par le robot', async () => {
+    const page = (hasNextPage: boolean, count: number) => async () => ({
+      repository: {
+        pullRequests: {
+          pageInfo: { hasNextPage },
+          nodes: Array.from({ length: count }, (_, i) => ({
+            number: i + 1,
+            commits: {
+              nodes: [{ commit: { status: { context: { state: i === 0 ? 'SUCCESS' : 'PENDING' } } } }],
+            },
+          })),
+        },
+      },
+    })
+    const light = { schedule: LIGHT_SCHEDULE }
+    // Réponse complète : la PR réussie et celle armée par le robot.
+    const complete = await lightTargets([5], page(false, 3))
+    expect(complete).toEqual([1, 5])
+    expect(numbers(eventTargets('schedule', light, listed, now, complete))).toEqual([1, 4, 5])
+    // Plus de 100 PR (réponse paginée) : passage complet.
+    const paginated = await lightTargets([5], page(true, 100))
+    expect(paginated).toBeNull()
+    expect(eventTargets('schedule', light, listed, now, paginated)).toBeNull()
+    // Erreur GraphQL : passage complet.
+    const failed = await lightTargets([5], async () => {
+      throw new Error('API rate limit exceeded')
+    })
+    expect(failed).toBeNull()
+    expect(eventTargets('schedule', light, listed, now, failed)).toBeNull()
   })
 
   test('un événement mal formé retombe sur un passage complet', () => {

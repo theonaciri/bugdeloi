@@ -570,30 +570,48 @@ async function armAutoMerge(pull: PullState) {
   }
 }
 
-/** PR ouvertes dont le dernier commit porte un statut de garde réussi : une seule requête pour toutes. */
-async function succeededPulls(): Promise<number[] | null> {
-  const data = await graphql<{
-    repository: {
-      pullRequests: {
-        pageInfo: { hasNextPage: boolean }
-        nodes: {
-          number: number
-          commits: { nodes: { commit: { status: { context: { state: string } | null } | null } }[] }
-        }[]
-      }
+/** Réponse de la recherche légère : PR ouvertes et statut de garde de leur dernier commit. */
+export interface SucceededQuery {
+  repository: {
+    pullRequests: {
+      pageInfo: { hasNextPage: boolean }
+      nodes: {
+        number: number
+        commits: { nodes: { commit: { status: { context: { state: string } | null } | null } }[] }
+      }[]
     }
-  }>(
+  }
+}
+
+const succeededQuery = () =>
+  graphql<SucceededQuery>(
     `query($owner:String!,$name:String!,$context:String!){repository(owner:$owner,name:$name){
       pullRequests(states:OPEN,first:100){pageInfo{hasNextPage} nodes{number
         commits(last:1){nodes{commit{status{context(name:$context){state}}}}}}}}}`,
     { owner, name, context: GATE_CONTEXT },
   )
+
+/**
+ * PR à rejuger au passage léger : statut de garde réussi (une seule requête pour toutes), plus celles dont le
+ * robot a armé la fusion. Null, donc passage complet, si la recherche est incomplète ou échoue.
+ */
+export async function lightTargets(
+  botArmed: number[],
+  query: () => Promise<SucceededQuery> = succeededQuery,
+): Promise<number[] | null> {
+  let data: SucceededQuery
+  try {
+    data = await query()
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return null
+  }
   const { pageInfo, nodes } = data.repository.pullRequests
-  // Liste incomplète : passage complet plutôt que d'oublier une PR réussie.
   if (pageInfo.hasNextPage) return null
-  return nodes
+  const succeeded = nodes
     .filter((n) => n.commits.nodes[0]?.commit.status?.context?.state === 'SUCCESS')
     .map((n) => n.number)
+  return [...succeeded, ...botArmed]
 }
 
 if (import.meta.main) {
@@ -613,23 +631,15 @@ if (import.meta.main) {
   const light = process.env.GITHUB_EVENT_NAME === 'schedule' && event?.schedule === LIGHT_SCHEDULE
   // Passage léger : PR au statut réussi, et PR dont le robot a armé la fusion (un retrait échoué laisse la
   // demande en place sous un statut en échec). Recherche incomplète ou en erreur : passage complet.
-  const lightTargets = async () => {
-    const succeeded = await succeededPulls().catch((error) => {
-      console.error(error instanceof Error ? error.message : String(error))
-      return null
-    })
-    if (!succeeded) return null
-    const botArmed = open.nodes
-      .filter((p) => p.auto_merge?.enabled_by?.login.replace(/\[bot\]$/, '') === 'github-actions')
-      .map((p) => p.number)
-    return [...succeeded, ...botArmed]
-  }
+  const botArmed = open.nodes
+    .filter((p) => p.auto_merge?.enabled_by?.login.replace(/\[bot\]$/, '') === 'github-actions')
+    .map((p) => p.number)
   const targets = eventTargets(
     process.env.GITHUB_EVENT_NAME,
     event,
     open.nodes.map((p) => ({ number: p.number, head: p.head.sha, updatedAt: p.updated_at })),
     Date.now(),
-    light ? await lightTargets() : [],
+    light ? await lightTargets(botArmed) : [],
   )
   // File de lecture : une PR dont la lecture révèle un autre commit y ajoute les PR annoncées sur ce commit,
   // pour que le verdict publié sur un commit tienne compte de toutes les PR qui le partagent.
