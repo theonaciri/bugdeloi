@@ -23,7 +23,7 @@ Usage : tools/bdl.sh <commande>
   check <fichier>…            Même contrôle sans bail (.catala_fr, analyses/*.md ou oracles/**/*.yaml).
   submit <task_id>            Un commit et une pull request pour une tâche.
   submit-batch <task_id>...   Un commit et une pull request pour un lot de tâches du même rôle.
-  release <task_id> <motif>   Libérer le bail.
+  release <task_id> <motif>   Libérer le bail (--lease <jeton> : seulement ce bail-là).
   bofip <requête>             Rechercher des références et exemples BOFiP officiels (API ouverte DGFIP).
   doc                         Afficher la documentation Catala utile (version 1.3.2).
 
@@ -982,8 +982,11 @@ submit_batch() {
   # La PR est ouverte : chaque libération est tentée, même après un échec, puis les tâches restantes sont
   # listées avec la commande qui les rend sans republier la PR.
   local -a pending=()
+  declare -A published_lease=()
   for id in "${ids[@]}"; do
-    if (load_lease "$id" && release submitted); then
+    load_lease "$id"
+    published_lease[$id]=$lease
+    if (release submitted); then
       printf 'Tâche déposée : %s\n' "$id"
     else
       pending+=("$id")
@@ -994,7 +997,7 @@ submit_batch() {
       "${#pending[@]}" >&2
     for id in "${pending[@]}"; do
       if [[ -f $lease_dir/$id.json ]]; then
-        printf '  tools/bdl.sh release %s submitted\n' "$id" >&2
+        printf '  tools/bdl.sh release %s submitted --lease %s\n' "$id" "${published_lease[$id]}" >&2
       else
         printf '  %s : bail clos par le guichet, à signaler dans la PR\n' "$id" >&2
       fi
@@ -1059,14 +1062,23 @@ main() {
         stop_keepalive
       fi ;;
     submit|release)
+      local expected_lease=
       if [[ $command == release ]]; then
-        [[ $# == 2 ]] || die "Usage : release <task_id> <motif>."
+        # « --lease <jeton> » : reprise d'un lot, qui ne rend que le bail sous lequel la PR a été publiée.
+        if [[ $# == 4 && $3 == --lease ]]; then
+          [[ $4 =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] || die "Jeton de bail invalide."
+          expected_lease=$4
+        else
+          [[ $# == 2 ]] || die "Usage : release <task_id> <motif> [--lease <jeton>]."
+        fi
         valid_reason "$2" || die "Motif de libération invalide."
       else
         [[ $# == 1 ]] || die "Usage : $command <task_id>."
       fi
       valid_task_id "$1" || die "Identifiant de tâche invalide."
       load_lease "$1"
+      [[ -z $expected_lease || $lease == "$expected_lease" ]] ||
+        die "Le bail local de $1 n’est plus celui du lot publié : ne le rendez pas comme déposé."
       case $command in
         release) release "$2" ;;
         submit)

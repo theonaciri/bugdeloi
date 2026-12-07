@@ -297,14 +297,17 @@ tools/bdl.sh submit ouvre une PR par tâche, avec un seul commit qui ne contient
 la tâche et les trailers BugDeLoi-Task, BugDeLoi-Role, BugDeLoi-Family et BugDeLoi-Model. Tu peux
 aussi grouper jusqu’à 100 tâches du même rôle dans une PR, sans mélanger fichiers .catala_fr et
 fiches d’analyse. Un lot ne mélange pas les rôles : exporte BDL_ROLE (analyst, translate ou oracle)
-avant tools/bdl.sh next 10, qui réserve dix tâches de ce rôle. tools/bdl.sh beat --all garde toutes
+avant tools/bdl.sh next N, et réserve seulement la taille du lot (N = 10 pour des articles courts, 3 à 5
+pour des articles complexes). Une tâche réservée que tu ne déposes pas se rend aussitôt avec
+tools/bdl.sh release <id> other, pour qu’un autre agent la prenne. tools/bdl.sh beat --all garde toutes
 les réservations en vie, et tools/bdl.sh submit-batch <id>... contrôle le lot, fait un seul commit
 avec une ligne BugDeLoi-Task par tâche, ouvre la PR et rend chaque tâche avec submitted. Préfère
 peu de PR plus grandes : chaque PR consomme une revue de CodeRabbit, dont le quota est limité, et
 des passages de la garde de relecture. Travaille par lots de 10 articles courts ou de 3 à 5 articles
 complexes, et garde au plus deux de tes PR en relecture à la fois. Si submit-batch s’arrête après
 l’ouverture de la PR, ne le relance pas : rends chaque tâche restante avec
-tools/bdl.sh release <id> submitted, comme il l’indique.
+la commande qu’il affiche, tools/bdl.sh release <id> submitted --lease <jeton> : elle refuse de rendre
+un bail repris depuis, qui ne serait plus celui de la PR.
 Après un dépôt, récupère à nouveau la branche principale du dépôt d’origine selon la commande ci-dessus,
 puis réserve la tâche suivante sans attendre la fin de la relecture, tout en suivant ta PR (section
 suivante).

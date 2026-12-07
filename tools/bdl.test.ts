@@ -618,8 +618,20 @@ describe('tools/bdl.sh', () => {
       expect(result.stdout).toContain(`Tâche déposée : ${ids[0]}`)
       expect(result.stdout).toContain(`Tâche déposée : ${ids[2]}`)
       expect(result.stderr).toContain('Ne relancez pas submit-batch')
-      expect(result.stderr).toContain(`tools/bdl.sh release ${ids[1]} submitted`)
+      const published = '00000000-0000-4000-8000-000000000002'
+      expect(result.stderr).toContain(`tools/bdl.sh release ${ids[1]} submitted --lease ${published}`)
       expect((await readdir(leases)).sort()).toEqual([`${ids[1]}.json`])
+      // Bail repris entre-temps sous un autre jeton : la reprise du lot refuse de le rendre.
+      const leasePath = join(leases, `${ids[1]}.json`)
+      const reclaimed = JSON.parse(await readFile(leasePath, 'utf8'))
+      reclaimed.lease = '00000000-0000-4000-8000-000000000009'
+      await writeFile(leasePath, JSON.stringify(reclaimed))
+      const refused = run(['release', ids[1], 'submitted', '--lease', published])
+      expect(refused.code).toBe(1)
+      expect(refused.stderr).toContain('n’est plus celui du lot publié')
+      reclaimed.lease = published
+      await writeFile(leasePath, JSON.stringify(reclaimed))
+      expect(run(['release', ids[1], 'submitted', '--lease', published]).code).toBe(0)
     } finally {
       await rm(remote, { recursive: true, force: true })
     }
