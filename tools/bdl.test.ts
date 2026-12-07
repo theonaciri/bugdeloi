@@ -48,6 +48,8 @@ if [[ $method == POST ]]; then
   if [[ -n \${BDL_TEST_STATUS_FILE:-} && -f $BDL_TEST_STATUS_FILE ]]; then status=$(<"$BDL_TEST_STATUS_FILE"); fi
   # Journal facultatif des statuts réellement renvoyés, avec le jeton du bail visé.
   [[ -z \${BDL_TEST_STATUS_LOG:-} ]] || printf '%s %s\\n' "$status" "\${url##*lease=}" >> "$BDL_TEST_STATUS_LOG"
+  # Corps facultatif de la réponse (échéance renvoyée par un battement).
+  [[ -z \${BDL_TEST_POST_BODY:-} || $output == /dev/null ]] || printf '%s' "$BDL_TEST_POST_BODY" > "$output"
   printf '%s' "$status"
 else
   printf '%s\\n' "$role" >> "$BDL_TEST_REQUESTS"
@@ -443,8 +445,13 @@ describe('tools/bdl.sh', () => {
         BDL_KEEPALIVE: '0',
       },
     })
-    // Une autre commande réserve la tâche pendant que le rejeu attend la réponse 410 du guichet.
-    await Bun.sleep(300)
+    // Une autre commande réserve la tâche pendant que le rejeu attend la réponse 410 du guichet : le bail n'est
+    // créé qu'une fois la requête partie (trace dans le journal du faux guichet), au plus 10 s d'attente.
+    for (let i = 0; i < 200; i++) {
+      const log = await readFile(join(repo, 'requests'), 'utf8').catch(() => '')
+      if (log.includes('/desk/release?')) break
+      await Bun.sleep(50)
+    }
     const fresh = join(leases, `${id}.json`)
     await writeFile(fresh, JSON.stringify({ ...claim, task: { ...claim.task, id }, origin }))
     expect(await replay.exited).toBe(1)
@@ -697,7 +704,7 @@ describe('tools/bdl.sh', () => {
       const reclaimed = JSON.parse(await readFile(leasePath, 'utf8'))
       reclaimed.lease = '00000000-0000-4000-8000-000000000009'
       await writeFile(leasePath, JSON.stringify(reclaimed))
-      const recover = (postStatus = '204') =>
+      const recover = (postStatus = '204', postBody = '') =>
         Bun.spawnSync(['bash', recoveryPath], {
           cwd: repo,
           env: {
@@ -709,6 +716,7 @@ describe('tools/bdl.sh', () => {
             BDL_TEST_REQUESTS: join(repo, 'requests'),
             BDL_TEST_FALLBACK: 'no',
             BDL_TEST_POST_STATUS: postStatus,
+            BDL_TEST_POST_BODY: postBody,
             BDL_KEEPALIVE: '0',
           },
         })
@@ -741,9 +749,16 @@ describe('tools/bdl.sh', () => {
       expect(throttled.stderr.toString()).not.toContain('a repris')
       expect(await readdir(leases)).toEqual([`${ids[1]}.json`])
       // Sans PR, baux du lot tous actifs (renouvelés) : la publication est autorisée, rien n'est rendu.
-      const publishable = recover('200')
+      const expiresIn = (seconds: number) =>
+        JSON.stringify({ expires_at: new Date(Date.now() + seconds * 1000).toISOString() })
+      // Bail renouvelé mais proche de sa limite de 6 heures : la publication n'est pas autorisée.
+      const capped = recover('200', expiresIn(300))
+      expect(capped.exitCode).toBe(1)
+      expect(capped.stderr.toString()).toContain(`${ids[1]} : bail non confirmé`)
+      expect(capped.stderr.toString()).toContain('actif encore')
+      const publishable = recover('200', expiresIn(1200))
       expect(publishable.exitCode).toBe(1)
-      expect(publishable.stderr.toString()).toContain('Baux du lot toujours actifs')
+      expect(publishable.stderr.toString()).toContain('Baux du lot actifs encore 5 minutes au moins')
       expect(await readdir(leases)).toEqual([`${ids[1]}.json`])
       // PR ouverte qui contient le commit du lot suivi d'un commit de relecture : la reprise passe les tâches
       // déjà rendues et rend celle qui reste.

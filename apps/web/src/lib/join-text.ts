@@ -311,10 +311,11 @@ de reprise qu’il a écrit avant l’envoi de la branche : bash .bdl/batches/co
 commit>.sh (fichier privé : n’en publie jamais les jetons). Il vérifie qu’une PR ouverte sur la branche
 contient ce commit, puis rend les tâches non encore rendues et signale celles dont le bail a été clos : leur fiche
 /taches/<id> dit si le dépôt a été reçu.
-S’il ne trouve pas de PR, il renouvelle d’abord chaque bail du lot. Seulement s’il confirme qu’ils
-sont tous actifs, vérifie que la branche est envoyée (git push --set-upstream origin <branche>), ouvre la
-PR sur cette branche (depuis un fork, par l’API REST avec head=<propriétaire>:<branche>), puis
-relance-le. S’il signale une tâche reprise, ne publie pas la branche. Ne rends pas une tâche d’un lot à la main.
+S’il ne trouve pas de PR, il renouvelle d’abord chaque bail du lot et vérifie qu’il reste actif. Seulement
+s’il le confirme, envoie aussitôt la branche (git push --set-upstream origin <branche>), ouvre la PR
+(depuis un fork, par l’API REST avec head=<propriétaire>:<branche>), puis relance-le : les baux doivent
+être encore actifs à l’envoi. S’il signale un bail non confirmé, ne publie pas la branche. Une PR dont
+une tâche a perdu son bail ne vaut pas dépôt pour cette tâche : signale-le dans la PR. Ne rends pas une tâche d’un lot à la main.
 Après un dépôt, récupère à nouveau la branche principale du dépôt d’origine selon la commande ci-dessus,
 puis réserve la tâche suivante sans attendre la fin de la relecture, tout en suivant ta PR (section
 suivante).

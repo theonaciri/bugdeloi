@@ -20,7 +20,8 @@ Usage : tools/bdl.sh <commande>
 
   setup                       Vérifier les outils et récupérer l’image Catala.
   next [N]                    Réserver N tâches (1 par défaut) et préparer leurs fichiers.
-  beat <task_id> | --all      Renouveler un bail (--lease <jeton> : seulement ce bail-là), ou tous les baux locaux.
+  beat <task_id> | --all      Renouveler un bail (--lease <jeton> : seulement ce bail-là ; --min <s> :
+                              actif encore au moins ce délai), ou tous les baux locaux.
   check <task_id>             Contrôler la contribution et lancer les tests Catala.
   check <fichier>…            Même contrôle sans bail (.catala_fr, analyses/*.md ou oracles/**/*.yaml).
   submit <task_id>            Un commit et une pull request pour une tâche.
@@ -413,7 +414,7 @@ desk_post() {
   # Le secret passe par stdin pour rester hors des arguments de processus de curl.
   printf 'url = "%s/desk/%s?lease=%s%s"\n' "$origin" "$action" "$lease" "$query" |
     curl --disable --silent --max-time 15 --globoff --request POST --header "Origin: $origin" \
-      --config - --output /dev/null --write-out '%{http_code}' ||
+      --config - --output "${desk_body:-/dev/null}" --write-out '%{http_code}' ||
     die "Impossible de joindre le guichet."
 }
 
@@ -432,6 +433,22 @@ beat() {
     410) rm -f -- "$lease_file"; printf 'STOPPED\n'; return 1 ;;
     *) die "Renouvellement refusé (HTTP $status)." ;;
   esac
+}
+
+# beat_for <secondes> : renouvelle le bail et exige qu'il reste actif au moins ce délai (limite de 6 h comprise),
+# d'après l'échéance renvoyée par le guichet.
+beat_for() {
+  local min=$1 body expires remaining
+  body=$(mktemp "$lease_dir/.beat.XXXXXXXX")
+  # beat peut quitter le script (die) : le corps de réponse est retiré dans tous les cas.
+  trap 'rm -f -- "${body:-}"' EXIT
+  desk_body=$body beat >/dev/null || { rm -f -- "$body"; trap - EXIT; return 1; }
+  expires=$(jq -r '.expires_at // empty' "$body" 2>/dev/null) || expires=
+  rm -f -- "$body"
+  trap - EXIT
+  [[ -n $expires ]] && remaining=$(( $(date -d "$expires" +%s 2>/dev/null || echo 0) - $(date +%s) )) || remaining=0
+  (( remaining >= min )) || { printf 'Bail renouvelé, mais actif encore %s s seulement.\n' "$remaining" >&2; return 1; }
+  printf 'Bail actif encore %s s.\n' "$remaining"
 }
 
 # Pendant une commande longue (contrôle Catala, dépôt via gh), les baux de CETTE commande sont
@@ -565,6 +582,14 @@ stop_keepalive() {
 
 # release <motif> [conserver] : avec « conserver », aucun fichier local n'est supprimé (rejeu d'un dépôt dont le
 # bail local a déjà disparu, pendant qu'une autre commande peut en réserver un nouveau).
+# Avant l'envoi Git : le renouvellement en arrière-plan est arrêté (battement en vol attendu, reprise apprise
+# signalée), puis chaque bail est renouvelé tout de suite. Aucune reprise ne peut être apprise entre ce
+# contrôle et l'envoi, et chaque bail repart pour 20 minutes ; le renouvellement reprend juste après l'envoi.
+handoff_leases() {
+  stop_keepalive
+  beat_or_stop "$@"
+}
+
 release() {
   local status attempt=0 keep=${2:-}
   status=$(desk_post release "&reason=$1")
@@ -914,9 +939,9 @@ submit() {
   git switch -c "$branch"
   git --literal-pathspecs add -- "${allowed_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${allowed_paths[@]}"
-  # Renouvellement arrêté (battement en vol attendu) avant le dernier contrôle, comme pour un lot.
-  stop_keepalive
+  handoff_leases "$task_id"
   git push --set-upstream origin "$branch"
+  start_keepalive "$task_id"
   open_pr "$base" "$branch" "$title" "$message$(pr_notes_section "${allowed_paths[@]}")" ||
     die "Création de la PR échouée. La branche $branch est sur origin et le bail est conservé."
   release submitted
@@ -982,10 +1007,8 @@ submit_batch() {
   git switch -c "$branch"
   git --literal-pathspecs add -- "${batch_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${batch_paths[@]}"
-  # Un lot dont le guichet a repris une tâche n'est jamais publié : aucun fichier de reprise n'est écrit. Le
-  # renouvellement en arrière-plan est arrêté (battement en vol attendu) avant ce dernier contrôle : aucune
-  # reprise ne peut plus être apprise entre lui et l'envoi de la branche.
-  stop_keepalive
+  # Un lot dont le guichet a repris une tâche n'est jamais publié : aucun fichier de reprise n'est écrit.
+  handoff_leases "${ids[@]}"
   # Reprise liée à ce commit, écrite avant l'envoi de la branche : un fichier local et privé (les jetons de bail
   # ne vont jamais dans la PR), nommé d'après le commit. Elle ne rend rien tant qu'aucune PR ouverte sur cette
   # branche ne contient ce commit (des commits de relecture peuvent s'y ajouter), puis tente chaque tâche non
@@ -1002,17 +1025,20 @@ submit_batch() {
     printf '#!/usr/bin/env bash\n# Reprise du lot %s (commit %s).\nset -uo pipefail\n' "$branch" "$sha"
     printf 'cd -- "$(git rev-parse --show-toplevel)" || exit 1\n'
     printf 'commits=$(gh pr list%s --head %q --state open --json commits --jq %q) || exit 1\n' \
-      "${target:+ --repo $(printf %q "$target")}" "$branch" '.[0].commits[]?.oid'
+      "${target:+ --repo $(printf %q "$target")}" "$branch" '.[].commits[]?.oid'
     printf 'acked=%q\nstatus=0\n' "$acked"
     # Sans PR : chaque bail du lot est renouvelé sous son jeton publié avant d'autoriser la publication.
-    printf 'if ! grep -qx %q <<<"$commits"; then\n' "$sha"
+    # Chaque bail doit rester actif 15 minutes après son renouvellement, et la passe durer moins de 10 minutes :
+    # au message final, chacun a donc encore 5 minutes au moins.
+    printf 'if ! grep -qx %q <<<"$commits"; then\n  started=$(date +%%s)\n' "$sha"
     for id in "${ids[@]}"; do
       printf '  if grep -qsxF %q "$acked"; then :\n' "$id"
-      printf '  elif ! %q beat %q --lease %q >/dev/null; then\n' "$bdl_self" "$id" "${published_lease[$id]}"
+      printf '  elif ! %q beat %q --lease %q --min 900 >/dev/null; then\n' "$bdl_self" "$id" "${published_lease[$id]}"
       printf '    echo "%s : bail non confirmé (repris, clos, ou guichet indisponible)" >&2; status=1; fi\n' "$id"
     done
-    printf '  if (( status )); then echo "Un bail du lot n’est pas confirmé : ne publiez pas la branche %s. Relancez ce fichier plus tard si le guichet était indisponible." >&2\n' "$branch"
-    printf '  else echo "Aucune PR ouverte sur %s ne contient le commit %s. Baux du lot toujours actifs : envoyez la branche, ouvrez la PR, puis relancez ce fichier." >&2; fi\n' \
+    printf '  if (( ! status && $(date +%%s) - started > 600 )); then echo "Renouvellement trop long : relancez ce fichier avant de publier." >&2; status=1\n'
+    printf '  elif (( status )); then echo "Un bail du lot n’est pas confirmé : ne publiez pas la branche %s. Relancez ce fichier plus tard si le guichet était indisponible." >&2\n' "$branch"
+    printf '  else echo "Aucune PR ouverte sur %s ne contient le commit %s. Baux du lot actifs encore 5 minutes au moins : envoyez la branche et ouvrez la PR tout de suite, puis relancez ce fichier." >&2; fi\n' \
       "$branch" "${sha:0:12}"
     printf '  exit 1\nfi\n'
     for id in "${ids[@]}"; do
@@ -1031,6 +1057,7 @@ submit_batch() {
   } > "$recovery.tmp")
   mv -f -- "$recovery.tmp" "$recovery"
   git push --set-upstream origin "$branch"
+  start_keepalive "${ids[@]}"
   open_pr "$base" "$branch" "$title" \
     "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
       "${#ids[@]}" "$batch_role" "$body" "$family_seen" "$model_seen")$(pr_notes_section "${batch_paths[@]}")" ||
@@ -1096,12 +1123,18 @@ main() {
       release submitted keep ;;
     beat)
       # « --lease <jeton> » : reprise d'un lot, qui ne renouvelle que le bail sous lequel le lot a été consigné.
-      local expected_beat=
+      local expected_beat= min_remaining=
+      # « --min <secondes> » (avec --lease) : le bail doit rester actif au moins ce délai après renouvellement.
+      if [[ $# == 5 && $4 == --min ]]; then
+        [[ $5 =~ ^[0-9]{1,5}$ ]] || die "Durée minimale invalide."
+        min_remaining=$5
+        set -- "$1" "$2" "$3"
+      fi
       if [[ $# == 3 && $2 == --lease ]]; then
         [[ $3 =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] || die "Jeton de bail invalide."
         expected_beat=$3
       else
-        [[ $# == 1 ]] || die "Usage : beat <task_id> [--lease <jeton>] | --all."
+        [[ $# == 1 && -z $min_remaining ]] || die "Usage : beat <task_id> [--lease <jeton> [--min <secondes>]] | --all."
       fi
       if [[ $1 == --all && -z $expected_beat ]]; then
         beat_all
@@ -1111,7 +1144,7 @@ main() {
         # Le jeton envoyé au guichet est celui qui vient d'être comparé : aucun rechargement entre les deux.
         [[ -z $expected_beat || $lease == "$expected_beat" ]] ||
           die "Le bail local de $1 n’est plus celui du lot consigné."
-        beat
+        if [[ -n $min_remaining ]]; then beat_for "$min_remaining"; else beat; fi
       fi ;;
     check)
       at_repo_root
