@@ -224,7 +224,16 @@ export async function updateLease(db: Db, lease: string, reason?: ReleaseReason)
       .from(deskTask)
       .where(leaseMatches)
       .for('update')
-    if (!current) return null
+    if (!current) {
+      // Dépôt rejoué (réponse perdue, reprise d'un lot) sous le jeton déjà rendu « submitted » : confirmé sans
+      // nouvel événement. Tout autre usage d'un jeton consommé reste refusé.
+      if (reason !== 'submitted') return null
+      const [done] = await tx
+        .select({ id: deskTask.id })
+        .from(deskTask)
+        .where(eq(deskTask.submittedLeaseDigest, sha256Hex(lease)))
+      return done ? { expires_at: null } : null
+    }
 
     // L'heure est lue au début de l'UPDATE, après toute attente du verrou.
     const [row] = await tx
@@ -236,6 +245,7 @@ export async function updateLease(db: Db, lease: string, reason?: ReleaseReason)
               leaseExpiresAt: null,
               releaseReason: reason,
               completedAt: reason === 'submitted' ? time : null,
+              submittedLeaseDigest: reason === 'submitted' ? sha256Hex(lease) : null,
             }
           : {
               leaseExpiresAt: sql`least(${heartbeatExpiry}, ${deskTask.leaseStartedAt} + interval '6 hours')`,

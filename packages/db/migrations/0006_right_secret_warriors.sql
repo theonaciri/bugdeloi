@@ -1,0 +1,1 @@
+ALTER TABLE "desk_task" ADD COLUMN "submitted_lease_digest" text;

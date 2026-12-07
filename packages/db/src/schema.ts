@@ -397,6 +397,8 @@ export const deskTask = pgTable(
     leaseStartedAt: timestamp('lease_started_at', { withTimezone: true }),
     leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
     releaseReason: text('release_reason', { enum: DESK_RELEASE_REASONS }),
+    /** Empreinte du dernier bail rendu « submitted » : un dépôt rejoué sous ce jeton est confirmé, pas refusé. */
+    submittedLeaseDigest: text('submitted_lease_digest'),
     completedAt: timestamp('completed_at', { withTimezone: true }),
   },
   (t) => [index('desk_task_open_idx').on(t.role, t.id).where(sql`${t.completedAt} is null`)],

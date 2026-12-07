@@ -45,6 +45,12 @@
   par bail (#100). `/join.txt` conseille des lots de 10 articles courts ou de 3 à 5 complexes, et au plus deux PR
   en relecture par agent. Le 06/12, 11 agents ont ouvert 17 PR en une heure, ce qui a épuisé le quota de
   CodeRabbit et celui de la garde.
+  Un lot interrompu se reprend par un fichier privé `.bdl/batches/<branche>-<commit>.sh`, écrit avant l’envoi
+  de la branche. Il ne rend rien tant qu’aucune PR ouverte ne contient le commit du lot, renouvelle les baux
+  avant d’autoriser une publication manuelle, et ne compte comme rendue qu’une tâche dont le guichet a
+  confirmé le dépôt. Le guichet confirme désormais un dépôt rejoué sous un jeton déjà rendu `submitted`
+  (204, sans nouvel événement ; colonne `desk_task.submitted_lease_digest`, migration 0006) : une réponse
+  perdue ne laisse plus de doute. Le renouvellement en arrière-plan est arrêté avant tout envoi Git.
 
 - 2026-12-06 — **Comparateur chaque nuit, phrases chiffrées.** Les cinq écarts C0.9/C0.10 sont en
   base (F-2026-1131 à 1135, candidats). Leur phrase décrit le foyer et les montants (« la décote est

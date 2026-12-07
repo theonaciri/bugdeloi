@@ -719,9 +719,15 @@ describe('tools/bdl.sh', () => {
       const ackedPath = recoveryPath.replace(/\.sh$/, '.rendues')
       const acked = (await readFile(ackedPath, 'utf8')).split('\n').filter((id) => id !== ids[2])
       await writeFile(ackedPath, acked.join('\n'))
-      const closed = recover()
+      // Le guichet refuse le rejeu (410) : la tâche reste signalée, jamais comptée comme rendue.
+      const closed = recover('410')
       expect(closed.exitCode).toBe(1)
       expect(closed.stderr.toString()).toContain(`${ids[2]} : bail clos sans dépôt confirmé`)
+      // Le guichet confirme le rejeu (204, dépôt déjà accepté sous ce jeton) : la tâche est consignée.
+      const confirmed = recover()
+      expect(confirmed.exitCode).toBe(0)
+      expect(confirmed.stdout.toString()).toContain(`Tâche déposée : ${ids[2]}`)
+      await writeFile(ackedPath, acked.join('\n'))
       // Bail clos par le guichet (HTTP 410) pendant la reprise : il est supprimé sans trace, et une relance le
       // signale toujours au lieu de le compter comme rendu.
       const third = JSON.stringify({
@@ -733,7 +739,7 @@ describe('tools/bdl.sh', () => {
       const gone = recover('410')
       expect(gone.exitCode).toBe(1)
       expect(await readdir(leases)).toEqual([])
-      const again = recover()
+      const again = recover('410')
       expect(again.exitCode).toBe(1)
       expect(again.stderr.toString()).toContain(`${ids[2]} : bail clos sans dépôt confirmé`)
       // Dépôt accepté mais consignation impossible : signalé, et la reprise sort en erreur.

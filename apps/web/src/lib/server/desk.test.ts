@@ -191,6 +191,11 @@ test.skipIf(!reachable)(
       if (!final) throw new Error('Tâche libérée indisponible')
       expect(await updateLease(database, final.lease, 'submitted')).toEqual({ expires_at: null })
       expect(await updateLease(database, final.lease)).toBeNull()
+      // Dépôt rejoué sous le même jeton : confirmé, sans nouvel événement ; tout autre motif reste refusé, et
+      // un jeton rendu autrement (« other ») n'est jamais confirmé comme dépôt.
+      expect(await updateLease(database, final.lease, 'submitted')).toEqual({ expires_at: null })
+      expect(await updateLease(database, final.lease, 'other')).toBeNull()
+      expect(await updateLease(database, retry.lease, 'submitted')).toBeNull()
       expect(await claimTask(database, assignment)).toBeNull()
 
       // Journal : trois réservations, une libération « other » puis un dépôt ; jamais le battement.

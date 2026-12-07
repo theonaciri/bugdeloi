@@ -437,7 +437,7 @@ beat() {
 # Pendant une commande longue (contrôle Catala, dépôt via gh), les baux de CETTE commande sont
 # renouvelés en arrière-plan toutes les BDL_KEEPALIVE_SECONDS (300 par défaut) : un agent occupé ne
 # perd plus sa tâche faute de battement. Le renouvellement ne supprime jamais un bail local : sur HTTP
-# 410 il pose un marqueur <id>.stopped (le jeton refusé), lu avant tout envoi Git (abort_if_revoked) et
+# 410 il pose un marqueur <id>.stopped (le jeton refusé), lu avant tout envoi Git et
 # en fin de commande (stop_keepalive), qui signalent STOPPED. Le fichier du bail refusé est retiré plus
 # tard par beat ou release, qui reçoivent eux aussi 410 : aucune suppression concurrente, donc aucun
 # verrou. Seul un 410 arrête ; panne réseau, 429 ou autre réponse : on continue.
@@ -549,15 +549,8 @@ consume_revocations() {
   done
 }
 
-# Avant tout envoi Git : si le guichet a déjà repris une tâche, on n'ouvre pas de PR pour elle.
-abort_if_revoked() {
-  keepalive_enabled || return 0
-  local revoked=()
-  consume_revocations
-  (( ${#revoked[@]} == 0 )) || die "STOPPED : le guichet a repris ${revoked[*]} ; aucune PR n'est ouverte. Arrêtez-vous."
-}
-
-# Arrête l'arrière-plan ; si le guichet a repris une des tâches pendant la commande, le signale.
+# Arrête l'arrière-plan (battement en vol attendu) ; si le guichet a repris une des tâches pendant la
+# commande, le signale. Appelé avant tout envoi Git, puis en fin de commande (sans effet la seconde fois).
 stop_keepalive() {
   local revoked=()
   if [[ -n $keepalive_pid ]]; then
@@ -919,7 +912,8 @@ submit() {
   git switch -c "$branch"
   git --literal-pathspecs add -- "${allowed_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${allowed_paths[@]}"
-  abort_if_revoked
+  # Renouvellement arrêté (battement en vol attendu) avant le dernier contrôle, comme pour un lot.
+  stop_keepalive
   git push --set-upstream origin "$branch"
   open_pr "$base" "$branch" "$title" "$message$(pr_notes_section "${allowed_paths[@]}")" ||
     die "Création de la PR échouée. La branche $branch est sur origin et le bail est conservé."
@@ -929,7 +923,7 @@ submit() {
 submit_batch() {
   local id first title message branch base batch_role= item_role trailers= body= family_seen= model_seen= art_num art_list=
   local -a batch_paths=() art_nums=() ids=("$@")
-  declare -A published_lease=()
+  declare -A published_lease=() published_origin=()
   need gh
   (( ${#ids[@]} >= 2 )) || die "Usage : submit-batch <task_id> <task_id>... (au moins deux tâches)."
   (( ${#ids[@]} <= 100 )) || die "Un lot compte au plus 100 tâches."
@@ -959,6 +953,7 @@ submit_batch() {
     [[ -z $art_num ]] || art_nums+=("$art_num")
     # Jeton relevé avant toute publication : la reprise ne rendra que ce bail-là.
     published_lease[$id]=$lease
+    published_origin[$id]=$origin
     trailers+="BugDeLoi-Task: $id"$'\n'
     body+="- \`$id\` : \`${allowed_paths[0]}\`"$'\n'
   done
@@ -985,8 +980,10 @@ submit_batch() {
   git switch -c "$branch"
   git --literal-pathspecs add -- "${batch_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${batch_paths[@]}"
-  # Un lot dont le guichet a repris une tâche n'est jamais publié : aucun fichier de reprise n'est écrit.
-  abort_if_revoked
+  # Un lot dont le guichet a repris une tâche n'est jamais publié : aucun fichier de reprise n'est écrit. Le
+  # renouvellement en arrière-plan est arrêté (battement en vol attendu) avant ce dernier contrôle : aucune
+  # reprise ne peut plus être apprise entre lui et l'envoi de la branche.
+  stop_keepalive
   # Reprise liée à ce commit, écrite avant l'envoi de la branche : un fichier local et privé (les jetons de bail
   # ne vont jamais dans la PR), nommé d'après le commit. Elle ne rend rien tant qu'aucune PR ouverte sur cette
   # branche ne contient ce commit (des commits de relecture peuvent s'y ajouter), puis tente chaque tâche non
@@ -1018,11 +1015,15 @@ submit_batch() {
     printf '  exit 1\nfi\n'
     for id in "${ids[@]}"; do
       printf 'if grep -qsxF %q "$acked"; then echo "Déjà rendue : %s"\n' "$id" "$id"
-      printf 'elif [[ ! -e .bdl/leases/%q.json ]]; then echo "%s : bail clos sans dépôt confirmé localement ; voir sa fiche /taches, à signaler dans la PR" >&2; status=1\n' "$id" "$id"
-      printf 'elif %q release %q submitted --lease %q; then\n' "$bdl_self" "$id" "${published_lease[$id]}"
+      # Bail local présent : dépôt sous ce jeton. Bail local disparu (réponse perdue, interruption) : le même
+      # dépôt est rejoué ; le guichet le confirme (204) s'il a déjà été accepté sous ce jeton, 410 sinon.
+      printf 'elif { [[ -e .bdl/leases/%q.json ]] && %q release %q submitted --lease %q; } ||\n' \
+        "$id" "$bdl_self" "$id" "${published_lease[$id]}"
+      printf '  { [[ ! -e .bdl/leases/%q.json ]] && %q redeposit %q %q %q; }; then\n' \
+        "$id" "$bdl_self" "$id" "${published_lease[$id]}" "${published_origin[$id]}"
       printf '  if echo %q >> "$acked"; then echo "Tâche déposée : %s"\n' "$id" "$id"
       printf '  else echo "%s : dépôt accepté par le guichet mais non consigné dans $acked" >&2; status=1; fi\n' "$id"
-      printf 'else status=1; fi\n'
+      printf 'else\n  [[ -e .bdl/leases/%q.json ]] || echo "%s : bail clos sans dépôt confirmé par le guichet ; voir sa fiche /taches, à signaler dans la PR" >&2\n  status=1\nfi\n' "$id" "$id"
     done
     printf 'exit "$status"\n'
   } > "$recovery.tmp")
@@ -1081,6 +1082,16 @@ main() {
       start_keepalive "$@"
       submit_batch "$@"
       stop_keepalive ;;
+    redeposit)
+      # Réservé aux fichiers de reprise : rejoue le dépôt d'une tâche du lot dont le bail local a disparu.
+      [[ $# == 3 ]] || die "Usage : redeposit <task_id> <jeton> <origine>."
+      valid_task_id "$1" || die "Identifiant de tâche invalide."
+      [[ $2 =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] || die "Jeton de bail invalide."
+      valid_origin "$3" || die "Origine invalide."
+      at_repo_root
+      [[ ! -e $lease_dir/$1.json ]] || die "Un bail local existe pour $1 : utilisez release."
+      lease=$2 origin=$3 lease_file=$lease_dir/$1.json
+      release submitted ;;
     beat)
       # « --lease <jeton> » : reprise d'un lot, qui ne renouvelle que le bail sous lequel le lot a été consigné.
       local expected_beat=
