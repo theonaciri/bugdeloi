@@ -42,12 +42,12 @@ du commit épinglé dans `queries.ts` (`referenceCommit`), et
    inattendu ; enfin `promote.ts`.
 
 `promote.ts` en écriture refuse de tourner s’il ne trouve aucun rejeu du commit épinglé. Retour arrière :
-redéployer l’ancienne version, puis lancer avec elle `coverage.ts`, `promote.ts --dry-run` et `promote.ts`.
-La promotion rattache de nouveau les références ★ à l’ancien épinglage si le dernier rejeu de chaque dossier pour
-ce commit a réussi avec au moins un test. Sinon, relancer d’abord `run.ts` avec l’ancienne version. Relancer
-`coverage.ts` seul ne restaure pas les preuves ★. Une version antérieure à ce filtre compte les rejeux de tous les
-épinglages : tant que les rejeux du nouveau commit restent en base, ses compteurs publics et sa liste des suites
-les comptent en double. Le traitement de ces rejeux (conservés pour la provenance) est à décider par le mainteneur.
+par un nouveau commit qui remet l’ancien commit dans `source.ts` et `referenceCommit` (`queries.ts`), et non par le
+redéploiement d’une version antérieure à ce filtre. Le site déployé ne compte alors que les rejeux de l’ancien
+commit. Les rejeux du nouveau commit restent en base pour la provenance, sans être comptés. Après le déploiement,
+lancer `coverage.ts`, `promote.ts --dry-run` et `promote.ts`. La promotion rattache de nouveau les références ★ à
+l’ancien épinglage si le dernier rejeu de chaque dossier pour ce commit a réussi avec au moins un test. Sinon,
+relancer d’abord `run.ts`. Relancer `coverage.ts` seul ne restaure pas les preuves ★.
 
 Le runner monte cette archive extraite dans `/work` en lecture seule. Clerk utilise `/build` sur
 tmpfs. Clerk 1.3.2 crée aussi son répertoire de cibles durant `test`. Les options `--build-dir=/build`
