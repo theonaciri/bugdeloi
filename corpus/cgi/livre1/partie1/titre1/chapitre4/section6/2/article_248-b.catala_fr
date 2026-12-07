@@ -1,0 +1,159 @@
+#### Article 248 B|LEGIARTI000006309247
+
+Les dispositions des articles 92, et 150-0 A ne sont pas applicables aux échanges de titres effectués dans le cadre de la loi de nationalisation n° 82-155 du 11 février 1982. En cas de vente des titres reçus en échange, la plus ou moins-value est calculée à partir du prix ou de la valeur d'acquisition des titres ayant ouvert droit à l'indemnisation. Pour l'application de ces dispositions, le remboursement des titres reçus en échange est assimilé à une vente.
+
+Interface `TitresNationalisation248B@v1`. Version applicable à compter du 2000-03-31, sans date de fin connue.
+
+L’appréciation porte sur l’échange d’origine, y compris les extensions relatives aux obligations de l’ONERA mentionnées par la note LEGI. La disposition relative à l’ancien article 160 mentionnée par la note est hors périmètre. Pour la vente et le remboursement, l’appelant fournit la base rattachée aux titres concernés et le produit fiscal après déductions applicables. Une valeur absente indique que l’article ne calcule aucun gain ni aucune perte pour cette opération.
+
+```catala
+déclaration énumération TitresNationalisation248BOperation:
+  -- Échange
+  -- VenteDesTitresReçus
+  -- RemboursementDesTitresReçus
+  -- AutreOpération
+
+déclaration champ d'application TitresNationalisation248B:
+  entrée date_d_application contenu date
+  entrée opération contenu TitresNationalisation248BOperation
+  entrée appréciation_opération_couverte_par_248_b contenu booléen
+  entrée prix_ou_valeur_d_acquisition_des_titres_d_origine contenu argent
+  entrée produit_fiscal_retenu_pour_la_vente_ou_le_remboursement contenu argent
+  résultat articles_92_et_150_0_a_écartés_pour_l_échange contenu booléen
+  résultat plus_ou_moins_value_sur_titres_reçus contenu optionnel de argent
+
+champ d'application TitresNationalisation248B:
+  # LEGIARTI000006309247, début de validité de la version.
+  assertion date_d_application >= |2000-03-31|
+  # CGI, article 248 B, première phrase : exclusion des articles cités lors de l’échange couvert.
+  définition articles_92_et_150_0_a_écartés_pour_l_échange égal à
+    appréciation_opération_couverte_par_248_b et (opération = Échange)
+
+  # CGI, article 248 B, deuxième et troisième phrases : base historique et assimilation du remboursement.
+  définition plus_ou_moins_value_sur_titres_reçus égal à
+    si appréciation_opération_couverte_par_248_b et
+       ((opération = VenteDesTitresReçus) ou (opération = RemboursementDesTitresReçus))
+    alors Présent contenu (produit_fiscal_retenu_pour_la_vente_ou_le_remboursement
+      - prix_ou_valeur_d_acquisition_des_titres_d_origine)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestTitresNationalisation248BEchange:
+  cas champ d'application TitresNationalisation248B
+
+champ d'application TestTitresNationalisation248BEchange:
+  # LEGIARTI000006309247, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : l’échange couvert écarte les dispositions citées et ne calcule aucun gain.
+  définition cas.opération égal à Échange
+  définition cas.appréciation_opération_couverte_par_248_b égal à vrai
+  définition cas.prix_ou_valeur_d_acquisition_des_titres_d_origine égal à 100 €
+  définition cas.produit_fiscal_retenu_pour_la_vente_ou_le_remboursement égal à 120 €
+  assertion cas.articles_92_et_150_0_a_écartés_pour_l_échange = vrai
+  assertion cas.plus_ou_moins_value_sur_titres_reçus = Absent
+
+#[test]
+déclaration champ d'application TestTitresNationalisation248BEchangeHorsChamp:
+  cas champ d'application TitresNationalisation248B
+
+champ d'application TestTitresNationalisation248BEchangeHorsChamp:
+  # LEGIARTI000006309247, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : l’échange hors champ ne produit aucun des deux effets de l’article.
+  définition cas.opération égal à Échange
+  définition cas.appréciation_opération_couverte_par_248_b égal à faux
+  définition cas.prix_ou_valeur_d_acquisition_des_titres_d_origine égal à 100 €
+  définition cas.produit_fiscal_retenu_pour_la_vente_ou_le_remboursement égal à 120 €
+  assertion cas.articles_92_et_150_0_a_écartés_pour_l_échange = faux
+  assertion cas.plus_ou_moins_value_sur_titres_reçus = Absent
+
+#[test]
+déclaration champ d'application TestTitresNationalisation248BVente:
+  cas champ d'application TitresNationalisation248B
+
+champ d'application TestTitresNationalisation248BVente:
+  # LEGIARTI000006309247, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : vente couverte, 101 € moins 100 € donne 1 €.
+  définition cas.opération égal à VenteDesTitresReçus
+  définition cas.appréciation_opération_couverte_par_248_b égal à vrai
+  définition cas.prix_ou_valeur_d_acquisition_des_titres_d_origine égal à 100 €
+  définition cas.produit_fiscal_retenu_pour_la_vente_ou_le_remboursement égal à 101 €
+  assertion cas.articles_92_et_150_0_a_écartés_pour_l_échange = faux
+  assertion cas.plus_ou_moins_value_sur_titres_reçus = (Présent contenu 1 €)
+
+#[test]
+déclaration champ d'application TestTitresNationalisation248BVenteNulle:
+  cas champ d'application TitresNationalisation248B
+
+champ d'application TestTitresNationalisation248BVenteNulle:
+  # LEGIARTI000006309247, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : vente couverte, 100 € moins 100 € donne une valeur présente de zéro.
+  définition cas.opération égal à VenteDesTitresReçus
+  définition cas.appréciation_opération_couverte_par_248_b égal à vrai
+  définition cas.prix_ou_valeur_d_acquisition_des_titres_d_origine égal à 100 €
+  définition cas.produit_fiscal_retenu_pour_la_vente_ou_le_remboursement égal à 100 €
+  assertion cas.articles_92_et_150_0_a_écartés_pour_l_échange = faux
+  assertion cas.plus_ou_moins_value_sur_titres_reçus = (Présent contenu 0 €)
+
+#[test]
+déclaration champ d'application TestTitresNationalisation248BRemboursement:
+  cas champ d'application TitresNationalisation248B
+
+champ d'application TestTitresNationalisation248BRemboursement:
+  # LEGIARTI000006309247, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : remboursement couvert, 99 € moins 100 € donne une moins-value de 1 €.
+  définition cas.opération égal à RemboursementDesTitresReçus
+  définition cas.appréciation_opération_couverte_par_248_b égal à vrai
+  définition cas.prix_ou_valeur_d_acquisition_des_titres_d_origine égal à 100 €
+  définition cas.produit_fiscal_retenu_pour_la_vente_ou_le_remboursement égal à 99 €
+  assertion cas.articles_92_et_150_0_a_écartés_pour_l_échange = faux
+  assertion cas.plus_ou_moins_value_sur_titres_reçus = (Présent contenu (0 € - 1 €))
+
+#[test]
+déclaration champ d'application TestTitresNationalisation248BVenteHorsChamp:
+  cas champ d'application TitresNationalisation248B
+
+champ d'application TestTitresNationalisation248BVenteHorsChamp:
+  # LEGIARTI000006309247, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : la vente issue d’un échange hors champ ne donne aucun calcul selon l’article.
+  définition cas.opération égal à VenteDesTitresReçus
+  définition cas.appréciation_opération_couverte_par_248_b égal à faux
+  définition cas.prix_ou_valeur_d_acquisition_des_titres_d_origine égal à 100 €
+  définition cas.produit_fiscal_retenu_pour_la_vente_ou_le_remboursement égal à 120 €
+  assertion cas.articles_92_et_150_0_a_écartés_pour_l_échange = faux
+  assertion cas.plus_ou_moins_value_sur_titres_reçus = Absent
+
+#[test]
+déclaration champ d'application TestTitresNationalisation248BRemboursementHorsChamp:
+  cas champ d'application TitresNationalisation248B
+
+champ d'application TestTitresNationalisation248BRemboursementHorsChamp:
+  # LEGIARTI000006309247, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : le remboursement issu d’un échange hors champ ne donne aucun calcul selon l’article.
+  définition cas.opération égal à RemboursementDesTitresReçus
+  définition cas.appréciation_opération_couverte_par_248_b égal à faux
+  définition cas.prix_ou_valeur_d_acquisition_des_titres_d_origine égal à 100 €
+  définition cas.produit_fiscal_retenu_pour_la_vente_ou_le_remboursement égal à 120 €
+  assertion cas.articles_92_et_150_0_a_écartés_pour_l_échange = faux
+  assertion cas.plus_ou_moins_value_sur_titres_reçus = Absent
+
+#[test]
+déclaration champ d'application TestTitresNationalisation248BAutreOperation:
+  cas champ d'application TitresNationalisation248B
+
+champ d'application TestTitresNationalisation248BAutreOperation:
+  # LEGIARTI000006309247, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : l’opération ne correspond à aucune des trois opérations prévues.
+  définition cas.opération égal à AutreOpération
+  définition cas.appréciation_opération_couverte_par_248_b égal à vrai
+  définition cas.prix_ou_valeur_d_acquisition_des_titres_d_origine égal à 100 €
+  définition cas.produit_fiscal_retenu_pour_la_vente_ou_le_remboursement égal à 120 €
+  assertion cas.articles_92_et_150_0_a_écartés_pour_l_échange = faux
+  assertion cas.plus_ou_moins_value_sur_titres_reçus = Absent
+```

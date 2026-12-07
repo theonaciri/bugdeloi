@@ -1,0 +1,82 @@
+#### Article 674|LEGIARTI000006310182
+
+Il ne peut être perçu moins de 25 € dans les cas où les sommes et valeurs ne produiraient pas 25 € de droit ou taxe proportionnels ou de droit progressif.
+
+Interface `MinimumPerception674@v1`. Version applicable à compter du 1er janvier 2006.
+
+Selon la note LEGI, l’appelant fournit la date de l’acte ou de la convention si l’enregistrement ou la déclaration est obligatoire, et la date de présentation à la formalité en cas de présentation volontaire.
+
+Le total rassemble les seuls droits et taxes visés pour l’acte ou la mutation. Le minimum s’applique une fois à ce total. L’appréciation de l’imposition effectivement due distingue une absence de prélèvement visé d’un total calculé nul.
+
+```catala
+déclaration champ d'application MinimumPerception674:
+  entrée date_d_application contenu date
+  entrée appréciation_imposition_visée_effectivement_due contenu booléen
+  entrée total_des_droits_et_taxes_visés_avant_minimum contenu argent
+  résultat montant_après_minimum_selon_674 contenu optionnel de argent
+
+champ d'application MinimumPerception674:
+  # LEGIARTI000006310182, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  définition montant_après_minimum_selon_674 égal à
+    si appréciation_imposition_visée_effectivement_due
+    # CGI, article 674, alinéa unique : minimum de perception de 25 €.
+    alors Présent contenu (Argent.max de total_des_droits_et_taxes_visés_avant_minimum, 25 €)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestMinimumPerception674SousSeuil:
+  cas champ d'application MinimumPerception674
+
+champ d'application TestMinimumPerception674SousSeuil:
+  # Cas d’essai synthétique : un total de 24 € donne un montant de 25 €.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_imposition_visée_effectivement_due égal à vrai
+  définition cas.total_des_droits_et_taxes_visés_avant_minimum égal à 24 €
+  assertion cas.montant_après_minimum_selon_674 = (Présent contenu 25 €)
+
+#[test]
+déclaration champ d'application TestMinimumPerception674AuSeuil:
+  cas champ d'application MinimumPerception674
+
+champ d'application TestMinimumPerception674AuSeuil:
+  # Cas d’essai synthétique : le montant reste de 25 € au seuil.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_imposition_visée_effectivement_due égal à vrai
+  définition cas.total_des_droits_et_taxes_visés_avant_minimum égal à 25 €
+  assertion cas.montant_après_minimum_selon_674 = (Présent contenu 25 €)
+
+#[test]
+déclaration champ d'application TestMinimumPerception674AuDessus:
+  cas champ d'application MinimumPerception674
+
+champ d'application TestMinimumPerception674AuDessus:
+  # Cas d’essai synthétique : le montant reste de 26 € au-dessus du seuil.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_imposition_visée_effectivement_due égal à vrai
+  définition cas.total_des_droits_et_taxes_visés_avant_minimum égal à 26 €
+  assertion cas.montant_après_minimum_selon_674 = (Présent contenu 26 €)
+
+#[test]
+déclaration champ d'application TestMinimumPerception674TotalNul:
+  cas champ d'application MinimumPerception674
+
+champ d'application TestMinimumPerception674TotalNul:
+  # Cas d’essai synthétique : une imposition visée à total nul reste soumise au minimum.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_imposition_visée_effectivement_due égal à vrai
+  définition cas.total_des_droits_et_taxes_visés_avant_minimum égal à 0 €
+  assertion cas.montant_après_minimum_selon_674 = (Présent contenu 25 €)
+
+#[test]
+déclaration champ d'application TestMinimumPerception674SansImposition:
+  cas champ d'application MinimumPerception674
+
+champ d'application TestMinimumPerception674SansImposition:
+  # Cas d’essai synthétique : sans imposition visée, aucun montant ne résulte de l’article.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_imposition_visée_effectivement_due égal à faux
+  définition cas.total_des_droits_et_taxes_visés_avant_minimum égal à 0 €
+  assertion cas.montant_après_minimum_selon_674 = (Absent)
+```

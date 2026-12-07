@@ -1,0 +1,141 @@
+#### Article 683|LEGIARTI000006310209
+
+I. - Les actes civils et judiciaires translatifs de propriété ou d'usufruit de biens immeubles à titre onéreux sont assujettis à une taxe de publicité foncière ou à un droit d'enregistrement au taux prévu à l'article 1594 D. La taxe ou le droit sont liquidés sur le prix exprimé, en y ajoutant toutes les charges en capital ainsi que toutes les indemnités stipulées au profit du cédant, à quelque titre et pour quelque cause que ce soit, ou sur une estimation d'experts, dans les cas autorisés par le présent code. Lorsque la mutation porte à la fois sur des immeubles par nature et sur des immeubles par destination, ces derniers doivent faire l'objet d'un prix particulier et d'une désignation détaillée. II. - Les ventes d'immeubles domaniaux sont soumises aux impositions prévues au I.
+
+Interface `MutationImmeublesAssiette683@v1`. Version applicable à compter du 31 mars 1999.
+
+L’appelant qualifie la mutation et fournit le prix et ses accessoires, ou l’estimation d’experts lorsqu’elle est autorisée. Une assiette absente peut correspondre à une mutation hors champ ou à une base encore indéterminée. Le renvoi de taux permet de distinguer ces deux situations. Dans une mutation visée qui réunit des immeubles des deux catégories, le prix particulier et la désignation détaillée portent sur les immeubles par destination.
+
+```catala
+déclaration énumération MutationImmeublesAssiette683Mutation:
+  -- ActeCivilOuJudiciaireTranslatifÀTitreOnéreux
+  -- VenteImmeubleDomanial
+  -- AutreMutation
+
+déclaration structure MutationImmeublesAssiette683Prix:
+  donnée prix_exprimé contenu argent
+  donnée charges_en_capital contenu liste de argent
+  donnée indemnités_au_cédant contenu liste de argent
+
+déclaration énumération MutationImmeublesAssiette683Base:
+  -- PrixExpriméEtAccessoires contenu MutationImmeublesAssiette683Prix
+  -- EstimationDExpertsAutorisée contenu argent
+  -- BaseÀDéterminer
+
+déclaration champ d'application MutationImmeublesAssiette683:
+  entrée date_d_application contenu date
+  entrée appréciation_mutation contenu MutationImmeublesAssiette683Mutation
+  entrée base_déclarée contenu MutationImmeublesAssiette683Base
+  entrée comprend_des_immeubles_par_nature_et_par_destination contenu booléen
+  résultat assiette_selon_683 contenu optionnel de argent
+  résultat renvoi_de_taux_au_1594_d contenu booléen
+  résultat prix_particulier_et_désignation_requis contenu booléen
+
+champ d'application MutationImmeublesAssiette683:
+  # LEGIARTI000006310209, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+
+  # CGI, article 683, I, premier alinéa, et II : mutations visées et ventes domaniales.
+  définition renvoi_de_taux_au_1594_d égal à
+    selon appréciation_mutation sous forme
+    -- ActeCivilOuJudiciaireTranslatifÀTitreOnéreux : vrai
+    -- VenteImmeubleDomanial : vrai
+    -- AutreMutation : faux
+
+  # CGI, article 683, I, deuxième alinéa : prix et accessoires ou expertise autorisée.
+  définition assiette_selon_683 égal à
+    si non renvoi_de_taux_au_1594_d alors Absent
+    sinon
+      selon base_déclarée sous forme
+      -- PrixExpriméEtAccessoires contenu prix :
+        Présent contenu (prix.prix_exprimé +
+          (Argent.somme de prix.charges_en_capital) + (Argent.somme de prix.indemnités_au_cédant))
+      -- EstimationDExpertsAutorisée contenu estimation : Présent contenu estimation
+      -- BaseÀDéterminer : Absent
+
+  # CGI, article 683, I, troisième alinéa : prix particulier et désignation détaillée.
+  définition prix_particulier_et_désignation_requis égal à
+    renvoi_de_taux_au_1594_d et comprend_des_immeubles_par_nature_et_par_destination
+
+#[test]
+déclaration champ d'application TestMutationImmeublesAssiette683PrixEtAccessoires:
+  cas champ d'application MutationImmeublesAssiette683
+
+champ d'application TestMutationImmeublesAssiette683PrixEtAccessoires:
+  # Cas d’essai synthétique : 100 000 € + 1 000 € + 500 € + 300 € + 200 € = 102 000 €.
+  définition cas.date_d_application égal à |1999-03-31|
+  définition cas.appréciation_mutation égal à ActeCivilOuJudiciaireTranslatifÀTitreOnéreux
+  définition cas.base_déclarée égal à PrixExpriméEtAccessoires contenu MutationImmeublesAssiette683Prix {
+    -- prix_exprimé : 100 000 €
+    -- charges_en_capital : [1 000 €; 500 €]
+    -- indemnités_au_cédant : [300 €; 200 €]
+  }
+  définition cas.comprend_des_immeubles_par_nature_et_par_destination égal à vrai
+  assertion cas.assiette_selon_683 = (Présent contenu 102 000 €)
+  assertion cas.renvoi_de_taux_au_1594_d = vrai
+  assertion cas.prix_particulier_et_désignation_requis = vrai
+
+#[test]
+déclaration champ d'application TestMutationImmeublesAssiette683ExpertiseAutorisée:
+  cas champ d'application MutationImmeublesAssiette683
+
+champ d'application TestMutationImmeublesAssiette683ExpertiseAutorisée:
+  # Cas d’essai synthétique : l’expertise autorisée donne une assiette de 90 000 €.
+  définition cas.date_d_application égal à |1999-03-31|
+  définition cas.appréciation_mutation égal à ActeCivilOuJudiciaireTranslatifÀTitreOnéreux
+  définition cas.base_déclarée égal à EstimationDExpertsAutorisée contenu 90 000 €
+  définition cas.comprend_des_immeubles_par_nature_et_par_destination égal à faux
+  assertion cas.assiette_selon_683 = (Présent contenu 90 000 €)
+  assertion cas.renvoi_de_taux_au_1594_d = vrai
+  assertion cas.prix_particulier_et_désignation_requis = faux
+
+#[test]
+déclaration champ d'application TestMutationImmeublesAssiette683BaseIndéterminée:
+  cas champ d'application MutationImmeublesAssiette683
+
+champ d'application TestMutationImmeublesAssiette683BaseIndéterminée:
+  # Cas d’essai synthétique : les obligations restent déterminées avec une base inconnue.
+  définition cas.date_d_application égal à |1999-03-31|
+  définition cas.appréciation_mutation égal à ActeCivilOuJudiciaireTranslatifÀTitreOnéreux
+  définition cas.base_déclarée égal à BaseÀDéterminer
+  définition cas.comprend_des_immeubles_par_nature_et_par_destination égal à vrai
+  assertion cas.assiette_selon_683 = (Absent)
+  assertion cas.renvoi_de_taux_au_1594_d = vrai
+  assertion cas.prix_particulier_et_désignation_requis = vrai
+
+#[test]
+déclaration champ d'application TestMutationImmeublesAssiette683VenteDomaniale:
+  cas champ d'application MutationImmeublesAssiette683
+
+champ d'application TestMutationImmeublesAssiette683VenteDomaniale:
+  # Cas d’essai synthétique : la vente domaniale relève du même calcul et des mêmes obligations.
+  définition cas.date_d_application égal à |1999-03-31|
+  définition cas.appréciation_mutation égal à VenteImmeubleDomanial
+  définition cas.base_déclarée égal à PrixExpriméEtAccessoires contenu MutationImmeublesAssiette683Prix {
+    -- prix_exprimé : 100 000 €
+    -- charges_en_capital : [1 000 €; 500 €]
+    -- indemnités_au_cédant : [300 €; 200 €]
+  }
+  définition cas.comprend_des_immeubles_par_nature_et_par_destination égal à vrai
+  assertion cas.assiette_selon_683 = (Présent contenu 102 000 €)
+  assertion cas.renvoi_de_taux_au_1594_d = vrai
+  assertion cas.prix_particulier_et_désignation_requis = vrai
+
+#[test]
+déclaration champ d'application TestMutationImmeublesAssiette683HorsChamp:
+  cas champ d'application MutationImmeublesAssiette683
+
+champ d'application TestMutationImmeublesAssiette683HorsChamp:
+  # Cas d’essai synthétique : les caractéristiques de l’acte ne déclenchent aucun effet de cet article hors champ.
+  définition cas.date_d_application égal à |1999-03-31|
+  définition cas.appréciation_mutation égal à AutreMutation
+  définition cas.base_déclarée égal à PrixExpriméEtAccessoires contenu MutationImmeublesAssiette683Prix {
+    -- prix_exprimé : 100 000 €
+    -- charges_en_capital : [1 000 €; 500 €]
+    -- indemnités_au_cédant : [300 €; 200 €]
+  }
+  définition cas.comprend_des_immeubles_par_nature_et_par_destination égal à vrai
+  assertion cas.assiette_selon_683 = (Absent)
+  assertion cas.renvoi_de_taux_au_1594_d = faux
+  assertion cas.prix_particulier_et_désignation_requis = faux
+```

@@ -1,0 +1,108 @@
+#### Article 242|LEGIARTI000006309171
+
+1. Les sociétés en nom collectif, en commandite simple, les sociétés en participation et les sociétés de copropriétaires de navires qui n'ont pas opté pour le régime fiscal des sociétés de capitaux, sont tenues de fournir à l'administration, en même temps que la déclaration annuelle prévue par les articles 53 A et 97 un état indiquant les conditions dans lesquelles leurs bénéfices sont répartis ou ont été distribués entre les associés et coparticipants. 2. Les personnes morales, sociétés et entreprises passibles de l'impôt sur les sociétés sont tenues de fournir à l'administration, dans les trois premiers mois de chaque année, un état indiquant les conditions dans lesquelles leurs bénéfices sont répartis ou ont été distribués, à titre de rémunération de leurs fonctions ou de leurs apports, entre les associés en nom ou commandités, associés-gérants, coparticipants ou membres de leur conseil d'administration. 3. Les modalités d'application du présent article sont fixées par décret (1). (1) Annexe III, art. 48.
+Interface `EtatsRepartitionBenefices242@v1`. Version applicable à compter du 1999-03-31, sans date de fin connue.
+
+Le résultat du 1 porte sur l'état joint à la déclaration annuelle des articles 53 A et 97.
+Le résultat du 2 indique le premier jour exclu de la période de dépôt, ou `Absent` quand l'entité
+n'est pas passible de l'impôt sur les sociétés. Le premier jour fourni par l'appelant est le début
+de l'année civile du dépôt. Les modalités fixées par décret au 3 sont hors périmètre.
+
+```catala
+déclaration champ d'application EtatsRepartitionBenefices242:
+  entrée date_d_application contenu date
+  entrée appréciation_forme_visée_au_1 contenu booléen
+  entrée a_opté_pour_le_régime_des_sociétés_de_capitaux contenu booléen
+  entrée appréciation_passible_de_l_impôt_sur_les_sociétés contenu booléen
+  entrée premier_jour_de_l_année_de_dépôt contenu date
+  résultat état_joint_à_la_déclaration_annuelle_requis contenu booléen
+  résultat terme_exclusif_de_dépôt_selon_le_2 contenu optionnel de date
+
+champ d'application EtatsRepartitionBenefices242:
+  # LEGIARTI000006309171, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+  assertion premier_jour_de_l_année_de_dépôt = (Date.premier_jour_de_l_année de premier_jour_de_l_année_de_dépôt)
+
+  # CGI, article 242, 1 : forme visée et absence d'option pour le régime des sociétés de capitaux.
+  définition état_joint_à_la_déclaration_annuelle_requis égal à
+    appréciation_forme_visée_au_1 et non a_opté_pour_le_régime_des_sociétés_de_capitaux
+
+  # CGI, article 242, 2 : dépôt dans les trois premiers mois de l'année.
+  définition terme_exclusif_de_dépôt_selon_le_2 égal à
+    si appréciation_passible_de_l_impôt_sur_les_sociétés alors
+      # CGI, article 242, 2 : le terme exclusif suit les trois premiers mois.
+      Présent contenu (Date.ajout_arrondi_inférieur de premier_jour_de_l_année_de_dépôt, 3 mois)
+    sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEtatsRepartitionBenefices242DeuxEtats:
+  dépôt champ d'application EtatsRepartitionBenefices242
+
+champ d'application TestEtatsRepartitionBenefices242DeuxEtats:
+  # LEGIARTI000006309171, début de validité de la version.
+  définition dépôt.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : Les deux conditions donnent lieu à deux obligations. Le 31 mars précède le terme, les 1er et 2 avril ne le précèdent pas.
+  définition dépôt.appréciation_forme_visée_au_1 égal à vrai
+  définition dépôt.a_opté_pour_le_régime_des_sociétés_de_capitaux égal à faux
+  définition dépôt.appréciation_passible_de_l_impôt_sur_les_sociétés égal à vrai
+  définition dépôt.premier_jour_de_l_année_de_dépôt égal à |2000-01-01|
+  assertion dépôt.état_joint_à_la_déclaration_annuelle_requis = vrai
+  assertion dépôt.terme_exclusif_de_dépôt_selon_le_2 = (Présent contenu |2000-04-01|)
+  assertion
+    selon dépôt.terme_exclusif_de_dépôt_selon_le_2 sous forme
+    -- Présent contenu terme : (|2000-03-31| < terme) et (non (|2000-04-01| < terme)) et (non (|2000-04-02| < terme))
+    -- Absent : faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEtatsRepartitionBenefices242Option:
+  dépôt champ d'application EtatsRepartitionBenefices242
+
+champ d'application TestEtatsRepartitionBenefices242Option:
+  # LEGIARTI000006309171, début de validité de la version.
+  définition dépôt.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : L'option écarte le 1, le 2 s'applique.
+  définition dépôt.appréciation_forme_visée_au_1 égal à vrai
+  définition dépôt.a_opté_pour_le_régime_des_sociétés_de_capitaux égal à vrai
+  définition dépôt.appréciation_passible_de_l_impôt_sur_les_sociétés égal à vrai
+  définition dépôt.premier_jour_de_l_année_de_dépôt égal à |2000-01-01|
+  assertion dépôt.état_joint_à_la_déclaration_annuelle_requis = faux
+  assertion dépôt.terme_exclusif_de_dépôt_selon_le_2 = (Présent contenu |2000-04-01|)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEtatsRepartitionBenefices242AutreForme:
+  dépôt champ d'application EtatsRepartitionBenefices242
+
+champ d'application TestEtatsRepartitionBenefices242AutreForme:
+  # LEGIARTI000006309171, début de validité de la version.
+  définition dépôt.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : La forme écarte le 1, le 2 s'applique.
+  définition dépôt.appréciation_forme_visée_au_1 égal à faux
+  définition dépôt.a_opté_pour_le_régime_des_sociétés_de_capitaux égal à faux
+  définition dépôt.appréciation_passible_de_l_impôt_sur_les_sociétés égal à vrai
+  définition dépôt.premier_jour_de_l_année_de_dépôt égal à |2000-01-01|
+  assertion dépôt.état_joint_à_la_déclaration_annuelle_requis = faux
+  assertion dépôt.terme_exclusif_de_dépôt_selon_le_2 = (Présent contenu |2000-04-01|)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEtatsRepartitionBenefices242SansIS:
+  dépôt champ d'application EtatsRepartitionBenefices242
+
+champ d'application TestEtatsRepartitionBenefices242SansIS:
+  # LEGIARTI000006309171, début de validité de la version.
+  définition dépôt.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : L'état est joint à la déclaration annuelle. Le 2 est sans objet.
+  définition dépôt.appréciation_forme_visée_au_1 égal à vrai
+  définition dépôt.a_opté_pour_le_régime_des_sociétés_de_capitaux égal à faux
+  définition dépôt.appréciation_passible_de_l_impôt_sur_les_sociétés égal à faux
+  définition dépôt.premier_jour_de_l_année_de_dépôt égal à |2000-01-01|
+  assertion dépôt.état_joint_à_la_déclaration_annuelle_requis = vrai
+  assertion dépôt.terme_exclusif_de_dépôt_selon_le_2 = (Absent)
+```

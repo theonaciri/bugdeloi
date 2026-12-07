@@ -2,14 +2,22 @@ import {
   apply,
   autoMergeable,
   evaluate,
+  eventTargets,
+  FULL_SCHEDULE,
+  HOLD_REASON,
   hidesHistory,
+  holdSuccesses,
   isGuardReview,
   type Judged,
+  LIGHT_SCHEDULE,
+  lightTargets,
   mergeAction,
   needsReview,
   type PullState,
   pages,
   strictest,
+  UNREADABLE_REASON,
+  type Verdict,
 } from './review-gate.ts'
 
 const head = 'a'.repeat(40)
@@ -430,4 +438,138 @@ test('tient pour illisible un texte dont une version est effacée, expurgée ou 
   expect(
     hidesHistory({ ...text([{ diff: null, deletedAt: null }]), author: { login: 'coderabbitai' } }),
   ).toBe(false)
+})
+
+describe('PR jugées par un passage d’événement', () => {
+  const now = Date.parse('2026-12-07T12:00:00Z')
+  const old = '2026-12-07T11:00:00Z'
+  const listed = [
+    { number: 1, head: 'h1', updatedAt: old },
+    { number: 2, head: 'h2', updatedAt: old },
+    { number: 3, head: 'h2', updatedAt: old },
+    { number: 4, head: 'h4', updatedAt: '2026-12-07T11:50:00Z' },
+    { number: 5, head: 'h4', updatedAt: old },
+  ]
+  const numbers = (targets: { number: number }[] | null) => targets?.map((t) => t.number) ?? null
+
+  test('la minuterie complète, le lancement manuel et un événement inconnu jugent toutes les PR', () => {
+    for (const [name, event] of [
+      ['schedule', { schedule: FULL_SCHEDULE }],
+      ['workflow_dispatch', {}],
+      [undefined, {}],
+      ['push', {}],
+    ] as const)
+      expect(eventTargets(name, event, listed, now)).toBeNull()
+  })
+
+  test('une PR visée entraîne celles de son commit, et les PR récentes celles du leur', () => {
+    expect(
+      numbers(eventTargets('pull_request_target', { pull_request: { number: 2 } }, listed, now)),
+    ).toEqual([2, 3, 4, 5])
+    expect(
+      numbers(eventTargets('issue_comment', { issue: { number: 1, pull_request: {} } }, listed, now)),
+    ).toEqual([1, 4, 5])
+  })
+
+  test('un commentaire d’issue ne vise que les PR récentes et celles de leur commit', () => {
+    expect(numbers(eventTargets('issue_comment', { issue: { number: 1 } }, listed, now))).toEqual([4, 5])
+  })
+
+  test('un contrôle vise les PR de son commit, même sans liste de PR (fork)', () => {
+    expect(
+      numbers(eventTargets('check_run', { check_run: { head_sha: 'h2', pull_requests: [] } }, listed, now)),
+    ).toEqual([2, 3, 4, 5])
+  })
+
+  test('la minuterie légère rejuge les PR au statut réussi', () => {
+    expect(numbers(eventTargets('schedule', { schedule: LIGHT_SCHEDULE }, listed, now, [1]))).toEqual([
+      1, 4, 5,
+    ])
+  })
+
+  test('une recherche légère incomplète ou en erreur retombe sur un passage complet', () => {
+    expect(eventTargets('schedule', { schedule: LIGHT_SCHEDULE }, listed, now, null)).toBeNull()
+  })
+
+  test('le passage léger lit les statuts réussis et ajoute les fusions armées par le robot', async () => {
+    const page = (hasNextPage: boolean, count: number) => async () => ({
+      repository: {
+        pullRequests: {
+          pageInfo: { hasNextPage },
+          nodes: Array.from({ length: count }, (_, i) => ({
+            number: i + 1,
+            commits: {
+              nodes: [
+                {
+                  commit: {
+                    status: {
+                      context: { state: i === 0 ? 'SUCCESS' : 'PENDING', description: 'En attente de revue' },
+                    },
+                  },
+                },
+              ],
+            },
+          })),
+        },
+      },
+    })
+    const light = { schedule: LIGHT_SCHEDULE }
+    // Réponse complète : la PR réussie et celle armée par le robot.
+    const complete = await lightTargets([5], page(false, 3))
+    expect(complete).toEqual([1, 5])
+    expect(numbers(eventTargets('schedule', light, listed, now, complete))).toEqual([1, 4, 5])
+    // Plus de 100 PR (réponse paginée) : passage complet.
+    const paginated = await lightTargets([5], page(true, 100))
+    expect(paginated).toBeNull()
+    expect(eventTargets('schedule', light, listed, now, paginated)).toBeNull()
+    // Erreur GraphQL : passage complet.
+    const failed = await lightTargets([5], async () => {
+      throw new Error('API rate limit exceeded')
+    })
+    expect(failed).toBeNull()
+    expect(eventTargets('schedule', light, listed, now, failed)).toBeNull()
+  })
+
+  test('le passage léger rejuge les verdicts provisoires, pas les attentes ordinaires', async () => {
+    const status = (state: string, description: string | null) => ({
+      commits: { nodes: [{ commit: { status: { context: { state, description } } } }] },
+    })
+    const targets = await lightTargets([], async () => ({
+      repository: {
+        pullRequests: {
+          pageInfo: { hasNextPage: false },
+          nodes: [
+            { number: 1, ...status('PENDING', HOLD_REASON) },
+            { number: 2, ...status('FAILURE', UNREADABLE_REASON) },
+            { number: 3, ...status('PENDING', 'En attente de revue') },
+            { number: 4, ...status('FAILURE', null) },
+          ],
+        },
+      },
+    }))
+    expect(targets).toEqual([1, 2])
+  })
+
+  test('un événement mal formé retombe sur un passage complet', () => {
+    expect(eventTargets('pull_request_target', {}, listed, now)).toBeNull()
+    expect(eventTargets('check_run', { check_run: {} }, listed, now)).toBeNull()
+    expect(eventTargets('issue_comment', null, listed, now)).toBeNull()
+    expect(eventTargets('issue_comment', { issue: {} }, listed, now)).toBeNull()
+  })
+
+  test('le workflow déclare les deux minuteries reconnues par le script', async () => {
+    const workflow = await Bun.file(`${import.meta.dir}/../.github/workflows/review-gate.yml`).text()
+    expect(workflow).toContain(`cron: "${FULL_SCHEDULE}"`)
+    expect(workflow).toContain(`cron: "${LIGHT_SCHEDULE}"`)
+    // Bloqué par défaut par GitHub dans un dépôt public : le workflow ne doit pas en dépendre.
+    expect(workflow).not.toMatch(/^\s*pull_request_target:/m)
+  })
+})
+
+test('une liste relue incomplète retient les succès sans toucher aux refus', () => {
+  const held = { verdict: { state: 'success' as Verdict['state'], reason: 'Approuvé' } }
+  const judged = [held, { verdict: { state: 'failure' as Verdict['state'], reason: 'Refusé' } }]
+  holdSuccesses(judged)
+  expect(judged.map((j) => j.verdict.state)).toEqual(['pending', 'failure'])
+  expect(mergeAction({ autoMergeBy: 'github-actions', pull: null }, held.verdict)).toBe('disarm')
 })

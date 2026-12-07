@@ -496,6 +496,90 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
   }
 }
 
+/** PR ouverte telle que la liste l'annonce, avant toute lecture détaillée. */
+export interface Listed {
+  number: number
+  head: string
+  updatedAt: string
+}
+
+/** Une PR modifiée depuis moins longtemps est rejugée à chaque passage, quel que soit l'événement. */
+export const RECENT_MS = 15 * 60_000
+/** Minuteries de `.github/workflows/review-gate.yml` : passage complet, et passage léger entre les deux. */
+export const FULL_SCHEDULE = '0,30 * * * *'
+/** Au-delà, un passage ciblé ne relit plus la liste et publie ses verdicts sans succès. */
+const REFRESH_BUDGET_MS = 3 * 60_000
+export const LIGHT_SCHEDULE = '10,20,40,50 * * * *'
+
+/**
+ * PR à juger pour l'événement qui a lancé le passage ; null pour toutes (minuterie, lancement manuel,
+ * événement inconnu). Chaque passage d'événement ne lit que les PR concernées, pour ménager le quota du
+ * jeton Actions ; la minuterie rejuge tout.
+ * - Les PR qui partagent le commit d'une PR visée sont jugées avec elle : le statut porte sur le commit.
+ * - Les PR modifiées récemment sont rejugées aussi, avec les PR de leur commit : GitHub ne garde qu'un passage
+ *   en attente par groupe de concurrence et abandonne les autres. Un commentaire, un commit ou une revue met à
+ *   jour la PR, donc un événement abandonné est rattrapé par le passage suivant, ou au plus tard par la minuterie.
+ * - Le passage léger de la minuterie rejuge les PR dont le statut est réussi et celles dont le robot a armé la
+ *   fusion (`succeeded`) : une revue modifiée ne lance aucun passage, et une validation des garde-fous modifiée ne
+ *   doit pas garder un statut réussi plus de dix minutes. `succeeded` nul (recherche incomplète ou en erreur) :
+ *   passage complet.
+ */
+export function eventTargets(
+  eventName: string | undefined,
+  event: Record<string, unknown> | null,
+  listed: Listed[],
+  now: number,
+  succeeded: number[] | null = [],
+): Listed[] | null {
+  const numbers = new Set<number>()
+  const heads = new Set<string>()
+  const payload = (event ?? {}) as {
+    pull_request?: { number?: number }
+    issue?: { number?: number; pull_request?: unknown }
+    check_run?: { head_sha?: string; pull_requests?: { number?: number }[] }
+    schedule?: string
+  }
+  switch (eventName) {
+    case 'pull_request_target':
+      if (typeof payload.pull_request?.number !== 'number') return null
+      numbers.add(payload.pull_request.number)
+      break
+    case 'issue_comment':
+      if (typeof payload.issue?.number !== 'number') return null
+      // Un commentaire sur une issue ordinaire ne concerne aucune PR.
+      if (payload.issue.pull_request) numbers.add(payload.issue.number)
+      break
+    case 'schedule':
+      if (payload.schedule !== LIGHT_SCHEDULE || succeeded === null) return null
+      for (const number of succeeded) numbers.add(number)
+      break
+    case 'check_run':
+      // La liste des PR d'un contrôle est vide pour une PR venue d'un fork : le commit suffit.
+      if (typeof payload.check_run?.head_sha !== 'string') return null
+      heads.add(payload.check_run.head_sha)
+      for (const pr of payload.check_run.pull_requests ?? [])
+        if (typeof pr.number === 'number') numbers.add(pr.number)
+      break
+    default:
+      return null
+  }
+  for (const pull of listed) {
+    if (now - Date.parse(pull.updatedAt) < RECENT_MS) numbers.add(pull.number)
+    if (numbers.has(pull.number)) heads.add(pull.head)
+  }
+  return listed.filter((pull) => numbers.has(pull.number) || heads.has(pull.head))
+}
+
+/** Motifs d'un verdict provisoire : le passage léger rejuge ces PR comme celles au statut réussi. */
+export const HOLD_REASON = 'Liste des PR incomplète ; nouvel essai au prochain passage.'
+export const UNREADABLE_REASON = 'La PR n’a pas pu être contrôlée ; nouvel essai au prochain passage.'
+
+/** Passage partiel dont la liste relue est incomplète : aucun succès n'est publié ni aucune fusion armée. */
+export function holdSuccesses(judged: Pick<Judged, 'verdict'>[]) {
+  for (const entry of judged)
+    if (entry.verdict.state === 'success') entry.verdict = { state: 'pending', reason: HOLD_REASON }
+}
+
 /**
  * Un statut porte sur un commit, que plusieurs PR peuvent partager : le verdict le plus sévère l'emporte.
  */
@@ -550,22 +634,115 @@ async function armAutoMerge(pull: PullState) {
   }
 }
 
+/** Réponse de la recherche légère : PR ouvertes et statut de garde de leur dernier commit. */
+export interface SucceededQuery {
+  repository: {
+    pullRequests: {
+      pageInfo: { hasNextPage: boolean }
+      nodes: {
+        number: number
+        commits: {
+          nodes: {
+            commit: { status: { context: { state: string; description: string | null } | null } | null }
+          }[]
+        }
+      }[]
+    }
+  }
+}
+
+const succeededQuery = () =>
+  graphql<SucceededQuery>(
+    `query($owner:String!,$name:String!,$context:String!){repository(owner:$owner,name:$name){
+      pullRequests(states:OPEN,first:100){pageInfo{hasNextPage} nodes{number
+        commits(last:1){nodes{commit{status{context(name:$context){state description}}}}}}}}}`,
+    { owner, name, context: GATE_CONTEXT },
+  )
+
+/**
+ * PR à rejuger au passage léger : statut de garde réussi ou provisoire (liste incomplète, PR illisible), en une
+ * seule requête pour toutes, plus celles dont le robot a armé la fusion. Null, donc passage complet, si la recherche est incomplète ou échoue.
+ */
+export async function lightTargets(
+  botArmed: number[],
+  query: () => Promise<SucceededQuery> = succeededQuery,
+): Promise<number[] | null> {
+  let data: SucceededQuery
+  try {
+    data = await query()
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return null
+  }
+  const { pageInfo, nodes } = data.repository.pullRequests
+  if (pageInfo.hasNextPage) return null
+  const retried = nodes
+    .filter((n) => {
+      const status = n.commits.nodes[0]?.commit.status?.context
+      return (
+        status?.state === 'SUCCESS' ||
+        status?.description === HOLD_REASON ||
+        status?.description === UNREADABLE_REASON
+      )
+    })
+    .map((n) => n.number)
+  return [...retried, ...botArmed]
+}
+
 if (import.meta.main) {
   const dryRun = process.env.DRY_RUN === 'true'
   const requestsOnly = process.argv.includes('--request-reviews')
-  const open = await pages<{
-    number: number
-    node_id: string
-    head: { sha: string }
-    auto_merge: { enabled_by: { login: string } | null } | null
-  }>(`/repos/${repository}/pulls?state=open`)
+  const listOpen = () =>
+    pages<{
+      number: number
+      node_id: string
+      head: { sha: string }
+      updated_at: string
+      auto_merge: { enabled_by: { login: string } | null } | null
+    }>(`/repos/${repository}/pulls?state=open`)
+  const started = Date.now()
+  // Le travail est limité à 5 minutes : la relecture de la liste et les PR qu'elle ajoute s'arrêtent avant ce
+  // budget, pour laisser le temps de publier les statuts et de retirer les fusions armées par le robot.
+  const withinBudget = () => Date.now() - started < REFRESH_BUDGET_MS
+  const open = await listOpen()
+  const eventPath = process.env.GITHUB_EVENT_PATH
+  const event = eventPath ? JSON.parse(await Bun.file(eventPath).text()) : null
+  const light = process.env.GITHUB_EVENT_NAME === 'schedule' && event?.schedule === LIGHT_SCHEDULE
+  // Passage léger : PR au statut réussi, et PR dont le robot a armé la fusion (un retrait échoué laisse la
+  // demande en place sous un statut en échec). Recherche incomplète ou en erreur : passage complet.
+  const botArmed = open.nodes
+    .filter((p) => p.auto_merge?.enabled_by?.login.replace(/\[bot\]$/, '') === 'github-actions')
+    .map((p) => p.number)
+  const targets = eventTargets(
+    process.env.GITHUB_EVENT_NAME,
+    event,
+    open.nodes.map((p) => ({ number: p.number, head: p.head.sha, updatedAt: p.updated_at })),
+    Date.now(),
+    light ? await lightTargets(botArmed) : [],
+  )
+  // File de lecture : une PR dont la lecture révèle un autre commit y ajoute les PR annoncées sur ce commit,
+  // pour que le verdict publié sur un commit tienne compte de toutes les PR qui le partagent.
+  const selected = targets ? open.nodes.filter((p) => targets.some((t) => t.number === p.number)) : open.nodes
+  const queued = new Set(selected.map((p) => p.number))
+  const enqueuePeers = (head: string) => {
+    for (const other of open.nodes)
+      if (!queued.has(other.number) && other.head.sha === head) {
+        queued.add(other.number)
+        selected.push(other)
+      }
+  }
+  console.log(
+    targets
+      ? `${selected.length} PR sur ${open.nodes.length} concernées par l'événement.`
+      : 'Passage complet.',
+  )
   const judged: Judged[] = []
   let failed = open.truncated
   const report = (error: unknown) => {
     failed = true
     console.error(error instanceof Error ? error.message : String(error))
   }
-  for (const listed of open.nodes) {
+  const judge = async (listed: (typeof open.nodes)[number]) => {
     // Remplacé par la lecture de la PR dès sa première réponse : un commit a pu être poussé entre-temps.
     let known: Glimpse = {
       id: listed.node_id,
@@ -584,12 +761,51 @@ if (import.meta.main) {
       judged.push({
         ...known,
         pull: null,
-        verdict: {
-          state: 'failure',
-          reason: 'La PR n’a pas pu être contrôlée ; nouvel essai au prochain passage.',
-        },
+        verdict: { state: 'failure', reason: UNREADABLE_REASON },
       })
       report(error)
+    }
+    enqueuePeers(known.head)
+  }
+  let cursor = 0
+  const drain = async () => {
+    for (; cursor < selected.length; cursor++) await judge(selected[cursor])
+  }
+  await drain()
+  if (targets) {
+    // Une PR écartée a pu rejoindre depuis la liste le commit d'une PR jugée : la liste est relue juste avant
+    // de publier, et ces PR sont jugées à leur tour, jusqu'à ce qu'aucune ne s'ajoute.
+    // Une relecture en erreur est traitée comme une liste incomplète : les verdicts déjà calculés sont publiés,
+    // sans succès, pour que les refus remplacent les anciens succès et que les fusions du robot soient retirées.
+    // Budget épuisé : la relecture est sautée ou interrompue, comme une liste incomplète.
+    const skipped = { nodes: [], truncated: true }
+    const fresh = withinBudget()
+      ? await listOpen().catch((error) => {
+          report(error)
+          return skipped
+        })
+      : skipped
+    // Une relecture achevée après le budget compte comme incomplète : aucun succès n'est publié.
+    if (!withinBudget()) fresh.truncated = true
+    for (;;) {
+      const heads = new Set(judged.map((j) => j.head))
+      const late = fresh.nodes.filter((p) => !queued.has(p.number) && heads.has(p.head.sha))
+      if (late.length === 0) break
+      for (const p of late) {
+        queued.add(p.number)
+        selected.push(p)
+      }
+      // Budget contrôlé avant chaque PR ajoutée ; celles qui restent ne sont pas jugées à ce passage.
+      for (; cursor < selected.length && withinBudget(); cursor++) await judge(selected[cursor])
+      if (cursor < selected.length) break
+    }
+    // Un jugement achevé après le budget compte aussi comme une liste incomplète.
+    if (!withinBudget()) fresh.truncated = true
+    if (fresh.truncated) {
+      // Liste relue incomplète ou illisible : une PR absente peut partager un commit jugé. Aucun succès n'est
+      // publié ni aucune fusion armée ; les succès déjà publiés sur ces commits repassent en attente.
+      failed = true
+      holdSuccesses(judged)
     }
   }
   const waiting: PullState[] = []

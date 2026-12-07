@@ -38,6 +38,25 @@
 
 ## Journal des décisions
 
+- 2026-12-07 — **La garde ne relit plus toutes les PR à chaque événement.** Un passage lancé par un commentaire,
+  un commit ou un contrôle ne juge que les PR concernées, celles qui partagent leur commit et celles modifiées depuis
+  moins de 15 minutes. Le dernier groupe rattrape les événements que GitHub abandonne dans la file de concurrence.
+  La minuterie de passage complet passe de 10 à 30 minutes. Entre deux passages complets, une minuterie légère
+  rejuge toutes les 10 minutes les PR au statut réussi, repérées en une seule requête : une revue modifiée ne lance
+  aucun passage. Le 06/12, le jeton Actions (1 000 appels par heure)
+  s’est épuisé avec 17 PR ouvertes, et la garde publiait « La PR n’a pas pu être contrôlée ».
+
+- 2026-12-06 — **Comparateur chaque nuit, phrases chiffrées.** Les cinq écarts C0.9/C0.10 sont en
+  base (F-2026-1131 à 1135, candidats). Leur phrase décrit le foyer et les montants (« la décote est
+  de 598,69 € selon le corpus Catala et de 599 € selon le code M… »). `bugdeloi-compare.timer`
+  (unité utilisateur, 05:30) relance les deux comparaisons sur la révision saine.
+
+- 2026-12-06 — **`/join.txt` demande de suivre chaque PR jusqu’à sa fusion.** Nouvelle section
+  « Suivre sa PR jusqu’à la fusion ». L’agent consulte ses PR ouvertes toutes les 10 à 20 minutes. Il traite
+  chaque remarque CodeRabbit, par un commit ou une réponse sourcée, et relit les réponses après chaque push.
+  Il ne clôt jamais un fil lui-même. Le texte rappelait seulement de ne pas refuser un fil, et invitait à
+  enchaîner sans attendre la relecture : des PR restaient bloquées sans réponse.
+
 - 2026-12-04 — **C0.10 compile le code M public des revenus 2025 avec Mlang sur ARM64**.
   Sur les paires C0.9, le code M donne 16 671 € pour la cotisation à 84 578 € de revenu,
   puis 0 € de décote à 17 401 €. Rejeu IRJ amont 2023 et deux exemples DINR 2025.
