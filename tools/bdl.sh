@@ -353,10 +353,9 @@ next_task() {
     | . + {origin: $origin, family: $family, model: $model}
   ' "$response" > "$temp_lease" || die "Réponse de réservation invalide."
   # Le bail n'est publié au chemin partagé que sous le verrou : une suppression en cours (410 d'un ancien jeton) ne
-  # peut pas le retirer. L'attente couvre le retrait d'un verrou abandonné (une minute) : 2 400 essais de 50 ms,
-  # BDL_NEXT_LOCK_TRIES. Au-delà, le bail réservé est conservé à part (<id>.pending), jamais perdu ni publié sans
-  # verrou.
-  if ! lease_lock "${BDL_NEXT_LOCK_TRIES:-2400}"; then
+  # peut pas le retirer. Attente de 400 essais de 50 ms au plus (BDL_NEXT_LOCK_TRIES) ; au-delà, le bail réservé
+  # est conservé à part (<id>.pending), jamais perdu ni publié sans verrou.
+  if ! lease_lock "${BDL_NEXT_LOCK_TRIES:-400}"; then
     mv -f -- "$temp_lease" "$lease_dir/$task_id.pending"
     temp_lease=
     die "Tâche $task_id réservée, mais le verrou des baux est resté occupé : le bail est conservé dans $lease_dir/$task_id.pending. Quand aucune autre commande bdl ne tourne, renommez-le en $lease_file."
@@ -434,32 +433,43 @@ desk_post() {
 
 # Verrou des fichiers de bail : toute écriture (next) et toute suppression (410, libération) d'un bail local passent
 # par lui, pour qu'aucune réponse concurrente ne retire une réservation écrite entre-temps. mkdir est atomique sur
-# tous les systèmes (flock manque sous macOS). Un verrou laissé par un processus tué depuis plus d'une minute est
-# retiré, sous un second verrou (.lock.reap) et après une nouvelle vérification de son âge : deux processus qui voient
-# le même verrou abandonné ne peuvent pas retirer celui que l'un d'eux vient de reprendre. Attente bornée par
-# BDL_LOCK_TRIES essais de 50 ms (400 par défaut, ou le nombre passé en argument) ; au-delà, lease_lock échoue sans
-# quitter le script.
+# tous les systèmes (flock manque sous macOS). Le verrou n'est jamais retiré automatiquement : un détenteur suspendu
+# puis repris supprimerait sinon un bail publié entre-temps. Les interruptions (INT, TERM, HUP) sont différées
+# pendant la section critique (quelques millisecondes) puis relayées : seul un processus tué brutalement (kill -9)
+# laisse le verrou, et le message indique alors comment le retirer à la main. Attente bornée par BDL_LOCK_TRIES
+# essais de 50 ms (400 par défaut, ou le nombre passé en argument), interrompue par un signal ; au-delà, lease_lock
+# échoue sans quitter le script.
 lease_lock() {
-  local lock=$lease_dir/.lock reap=$lease_dir/.lock.reap tries=0 max=${1:-${BDL_LOCK_TRIES:-400}}
+  local lock=$lease_dir/.lock tries=0 max=${1:-${BDL_LOCK_TRIES:-400}}
   [[ $max =~ ^[0-9]+$ ]] || max=400
+  lease_signal=
+  trap 'lease_signal=INT' INT
+  trap 'lease_signal=TERM' TERM
+  trap 'lease_signal=HUP' HUP
   until mkdir -- "$lock" 2>/dev/null; do
-    if [[ -n $(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
-      until mkdir -- "$reap" 2>/dev/null; do
-        # Second verrou abandonné (processus tué pendant le retrait, quelques microsecondes) : retiré après 5 minutes.
-        [[ -z $(find "$reap" -maxdepth 0 -mmin +5 2>/dev/null) ]] || rmdir -- "$reap" 2>/dev/null || true
-        (( ++tries <= max )) || { printf 'Verrou des baux occupé (%s).\n' "$lock" >&2; return 1; }
-        sleep 0.05
-      done
-      # Le verrou a pu être repris entre-temps par un autre processus : son âge est revérifié sous .lock.reap.
-      [[ -z $(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) ]] || rmdir -- "$lock" 2>/dev/null || true
-      rmdir -- "$reap" 2>/dev/null || true
-      continue
+    # Interruption pendant l'attente : relayée aussitôt (le verrou n'est pas tenu).
+    [[ -z $lease_signal ]] || { lease_restore_signals; return 1; }
+    if (( ++tries > max )); then
+      lease_restore_signals
+      printf 'Verrou des baux occupé (%s). Si aucune autre commande bdl ne tourne, supprimez ce dossier (rmdir) puis relancez.\n' "$lock" >&2
+      return 1
     fi
-    (( ++tries <= max )) || { printf 'Verrou des baux occupé (%s).\n' "$lock" >&2; return 1; }
     sleep 0.05
   done
+  lease_locked=1
 }
-lease_unlock() { rmdir -- "$lease_dir/.lock" 2>/dev/null || true; }
+lease_locked=0
+lease_signal=
+lease_unlock() {
+  (( ! lease_locked )) || rmdir -- "$lease_dir/.lock" 2>/dev/null || true
+  lease_locked=0
+  lease_restore_signals
+}
+# Rétablit les signaux et relaie une interruption reçue pendant la section critique.
+lease_restore_signals() {
+  trap - INT TERM HUP
+  [[ -z $lease_signal ]] || kill -s "$lease_signal" "$BASHPID"
+}
 
 # Retire le fichier du bail seulement s'il porte encore le jeton de la requête : une réservation écrite entre-temps
 # au même chemin (autre jeton) n'est jamais supprimée. La comparaison et la suppression se font sous le verrou ; sans
