@@ -973,26 +973,34 @@ submit_batch() {
   printf -v message '%s\n\n%sBugDeLoi-Role: %s\nBugDeLoi-Family: %s\nBugDeLoi-Model: %s' \
     "$title" "$trailers" "$batch_role" "$family_seen" "$model_seen"
   branch=corpus/lot-$first
-  # Commandes de reprise écrites avant la publication, dans un fichier local et privé (les jetons de bail ne
-  # vont jamais dans la PR) : elles servent si la commande s'interrompt après l'envoi de la branche.
-  local recovery=.bdl/batches/${branch//\//_}.sh
-  mkdir -p .bdl/batches
-  {
-    printf '# Reprise du lot %s : à lancer seulement si la PR est ouverte et la commande interrompue.\n' "$branch"
-    for id in "${ids[@]}"; do
-      printf 'tools/bdl.sh release %s submitted --lease %s\n' "$id" "${published_lease[$id]}"
-    done
-  } > "$recovery"
-  chmod 600 "$recovery"
   git switch -c "$branch"
   git --literal-pathspecs add -- "${batch_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${batch_paths[@]}"
   abort_if_revoked
   git push --set-upstream origin "$branch"
+  # Reprise liée à cette publication : écrite dès l'envoi de la branche, nommée d'après son commit, dans un
+  # fichier local et privé (les jetons de bail ne vont jamais dans la PR). Elle ne rend rien tant que la PR
+  # ouverte sur cette branche n'a pas ce commit pour tête.
+  local sha target recovery
+  sha=$(git rev-parse HEAD)
+  if [[ $base == upstream/* ]]; then target=$(github_slug upstream) || target=; else target=$(github_slug origin) || target=; fi
+  recovery=.bdl/batches/${branch//\//_}-${sha:0:12}.sh
+  mkdir -p .bdl/batches
+  {
+    printf '#!/usr/bin/env bash\n# Reprise du lot %s (commit %s).\nset -euo pipefail\n' "$branch" "$sha"
+    printf 'head=$(gh pr list%s --head %q --state open --json headRefOid --jq %q)\n' \
+      "${target:+ --repo $(printf %q "$target")}" "$branch" '.[0].headRefOid // ""'
+    printf '[[ $head == %q ]] || { echo "Aucune PR ouverte sur %s avec le commit %s : rien n’est rendu." >&2; exit 1; }\n' \
+      "$sha" "$branch" "${sha:0:12}"
+    for id in "${ids[@]}"; do
+      printf 'tools/bdl.sh release %q submitted --lease %q\n' "$id" "${published_lease[$id]}"
+    done
+  } > "$recovery"
+  chmod 600 "$recovery"
   open_pr "$base" "$branch" "$title" \
     "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
       "${#ids[@]}" "$batch_role" "$body" "$family_seen" "$model_seen")$(pr_notes_section "${batch_paths[@]}")" ||
-    die "Création de la PR échouée. La branche $branch est sur origin et les baux sont conservés."
+    die "Création de la PR échouée. La branche $branch est sur origin et les baux sont conservés. Ouvrez la PR sur cette branche, puis lancez bash $recovery."
   # La PR est ouverte : chaque libération est tentée, même après un échec, puis les tâches restantes sont
   # listées avec la commande qui les rend sans republier la PR.
   local -a pending=()
@@ -1014,7 +1022,7 @@ submit_batch() {
         printf '  %s : bail clos par le guichet, à signaler dans la PR\n' "$id" >&2
       fi
     done
-    printf 'Ces commandes sont aussi dans %s.\n' "$recovery" >&2
+    printf 'Ou lancez bash %s, qui vérifie d’abord la PR.\n' "$recovery" >&2
     exit 1
   fi
   rm -f -- "$recovery"

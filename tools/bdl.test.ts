@@ -621,10 +621,16 @@ describe('tools/bdl.sh', () => {
       const published = '00000000-0000-4000-8000-000000000002'
       expect(result.stderr).toContain(`tools/bdl.sh release ${ids[1]} submitted --lease ${published}`)
       expect((await readdir(leases)).sort()).toEqual([`${ids[1]}.json`])
-      const recovery = await readFile(
-        join(repo, '.bdl', 'batches', 'corpus_lot-oracle-LEGIARTI000000000001.sh'),
-        'utf8',
+      const sha = git('rev-parse', 'corpus/lot-oracle-LEGIARTI000000000001').trim()
+      const recoveryPath = join(
+        repo,
+        '.bdl',
+        'batches',
+        `corpus_lot-oracle-LEGIARTI000000000001-${sha.slice(0, 12)}.sh`,
       )
+      const recovery = await readFile(recoveryPath, 'utf8')
+      expect(recovery).toContain('gh pr list --head corpus/lot-oracle-LEGIARTI000000000001')
+      expect(recovery).toContain(`[[ $head == ${sha} ]]`)
       expect(recovery).toContain(
         `tools/bdl.sh release ${ids[0]} submitted --lease 00000000-0000-4000-8000-000000000001`,
       )
@@ -634,6 +640,13 @@ describe('tools/bdl.sh', () => {
       const reclaimed = JSON.parse(await readFile(leasePath, 'utf8'))
       reclaimed.lease = '00000000-0000-4000-8000-000000000009'
       await writeFile(leasePath, JSON.stringify(reclaimed))
+      // Sans PR ouverte dont ce commit est la tête, la reprise ne rend rien.
+      const unpublished = Bun.spawnSync(['bash', recoveryPath], {
+        cwd: repo,
+        env: { ...process.env, PATH: `${join(repo, 'bin')}:${process.env.PATH}` },
+      })
+      expect(unpublished.exitCode).toBe(1)
+      expect(unpublished.stderr.toString()).toContain('rien n’est rendu')
       const refused = run(['release', ids[1], 'submitted', '--lease', published])
       expect(refused.code).toBe(1)
       expect(refused.stderr).toContain('n’est plus celui du lot publié')
