@@ -121,6 +121,11 @@ function run(args: string[], overrides: Record<string, string | undefined> = {})
 const savedLease = () => join(repo, '.bdl', 'leases', `${task}.json`)
 const skeleton = () => join(repo, 'corpus', allowedPath)
 const requests = () => readFile(join(repo, 'requests'), 'utf8')
+const isDir = (path: string) =>
+  stat(path).then(
+    (s) => s.isDirectory(),
+    () => false,
+  )
 
 describe('tools/bdl.sh', () => {
   test('lists contributor commands without calling the desk', async () => {
@@ -571,7 +576,7 @@ describe('tools/bdl.sh', () => {
     expect(await call.exited).toBe(1)
     expect(await new Response(call.stdout).text()).toContain('STOPPED')
     expect(await Bun.file(path).exists()).toBe(false)
-    expect(await Bun.file(lock).exists()).toBe(false)
+    expect(await isDir(lock)).toBe(false)
     // Verrou abandonné depuis plus d'une minute (processus tué) : il est retiré.
     await write()
     await mkdir(lock)
@@ -579,6 +584,44 @@ describe('tools/bdl.sh', () => {
     const stale = run(['beat', id], { BDL_TEST_POST_STATUS: '410' })
     expect(stale.code).toBe(1)
     expect(await Bun.file(path).exists()).toBe(false)
+    // Verrou abandonné vu par deux processus : pendant que l'un tient le retrait (.lock.reap), l'autre reprend le
+    // verrou. Une fois le retrait libéré, l'âge est revérifié : le verrou repris n'est pas retiré, l'attente
+    // (bornée) échoue, le bail est conservé et STOPPED reste affiché.
+    await write()
+    await mkdir(lock)
+    Bun.spawnSync(['touch', '-d', '2 minutes ago', lock])
+    const reap = join(leases, '.lock.reap')
+    await mkdir(reap)
+    await rm(join(repo, 'requests'), { force: true })
+    const racing = Bun.spawn([script, 'beat', id], {
+      cwd: repo,
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: {
+        ...process.env,
+        PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
+        BDL_TEST_REQUESTS: join(repo, 'requests'),
+        BDL_TEST_POST_STATUS: '410',
+        BDL_KEEPALIVE: '0',
+        BDL_LOCK_TRIES: '40',
+      },
+    })
+    for (let i = 0; i < 80; i++) {
+      const log = await readFile(join(repo, 'requests'), 'utf8').catch(() => '')
+      if (log.includes('/desk/beat?')) break
+      await Bun.sleep(50)
+    }
+    await Bun.sleep(300)
+    // L'autre processus a repris le verrou (âge neuf), puis libère le retrait.
+    await rm(lock, { recursive: true })
+    await mkdir(lock)
+    await rm(reap, { recursive: true })
+    expect(await racing.exited).toBe(1)
+    expect(await new Response(racing.stdout).text()).toContain('STOPPED')
+    expect(await new Response(racing.stderr).text()).toContain('Fichier du bail conservé')
+    expect(await isDir(lock)).toBe(true)
+    expect(await Bun.file(path).exists()).toBe(true)
+    await rm(lock, { recursive: true })
     // beat --lease --min : un 410 affiche STOPPED, comme beat seul.
     await write()
     const min = run(['beat', id, '--lease', '--min', '600'], {

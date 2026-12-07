@@ -352,9 +352,12 @@ next_task() {
     | select(.task.allowed_paths | type == "array" and length > 0 and all(.[]; type == "string" and test($path_pattern)))
     | . + {origin: $origin, family: $family, model: $model}
   ' "$response" > "$temp_lease" || die "Réponse de réservation invalide."
-  lease_lock
+  # Le bail réservé est toujours enregistré : sans verrou (attente dépassée), il l'est quand même, car le guichet le
+  # garde et seul ce fichier permet de le renouveler ou de le rendre.
+  local locked=1
+  lease_lock || { locked=0; printf 'Bail enregistré sans verrou.\n' >&2; }
   mv -f -- "$temp_lease" "$lease_file"
-  lease_unlock
+  (( ! locked )) || lease_unlock
   first_path=$(jq -r '.task.allowed_paths[0]' "$lease_file")
   if [[ $first_path == *.catala_fr ]]; then
     [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
@@ -426,25 +429,38 @@ desk_post() {
 
 # Verrou des fichiers de bail : toute écriture (next) et toute suppression (410, libération) d'un bail local passent
 # par lui, pour qu'aucune réponse concurrente ne retire une réservation écrite entre-temps. mkdir est atomique sur
-# tous les systèmes (flock manque sous macOS). Un verrou laissé par un processus tué est retiré après une minute.
+# tous les systèmes (flock manque sous macOS). Un verrou laissé par un processus tué depuis plus d'une minute est
+# retiré, sous un second verrou (.lock.reap) et après une nouvelle vérification de son âge : deux processus qui voient
+# le même verrou abandonné ne peuvent pas retirer celui que l'un d'eux vient de reprendre. Attente bornée par
+# BDL_LOCK_TRIES essais de 50 ms (400 par défaut) ; au-delà, lease_lock échoue sans quitter le script.
 lease_lock() {
-  local lock=$lease_dir/.lock tries=0
+  local lock=$lease_dir/.lock reap=$lease_dir/.lock.reap tries=0 max=${BDL_LOCK_TRIES:-400}
+  [[ $max =~ ^[0-9]+$ ]] || max=400
   until mkdir -- "$lock" 2>/dev/null; do
     if [[ -n $(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
-      rmdir -- "$lock" 2>/dev/null || true
+      until mkdir -- "$reap" 2>/dev/null; do
+        # Second verrou abandonné (processus tué pendant le retrait, quelques microsecondes) : retiré après 5 minutes.
+        [[ -z $(find "$reap" -maxdepth 0 -mmin +5 2>/dev/null) ]] || rmdir -- "$reap" 2>/dev/null || true
+        (( ++tries <= max )) || { printf 'Verrou des baux occupé (%s).\n' "$lock" >&2; return 1; }
+        sleep 0.05
+      done
+      # Le verrou a pu être repris entre-temps par un autre processus : son âge est revérifié sous .lock.reap.
+      [[ -z $(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) ]] || rmdir -- "$lock" 2>/dev/null || true
+      rmdir -- "$reap" 2>/dev/null || true
       continue
     fi
-    (( ++tries <= 400 )) || die "Verrou des baux occupé ($lock) : relancez la commande."
+    (( ++tries <= max )) || { printf 'Verrou des baux occupé (%s).\n' "$lock" >&2; return 1; }
     sleep 0.05
   done
 }
 lease_unlock() { rmdir -- "$lease_dir/.lock" 2>/dev/null || true; }
 
 # Retire le fichier du bail seulement s'il porte encore le jeton de la requête : une réservation écrite entre-temps
-# au même chemin (autre jeton) n'est jamais supprimée. La comparaison et la suppression se font sous le verrou.
+# au même chemin (autre jeton) n'est jamais supprimée. La comparaison et la suppression se font sous le verrou ; sans
+# verrou, le fichier est conservé (le bail clos sera retiré par la prochaine commande).
 drop_lease_file() {
   [[ -n ${lease_file:-} ]] || return 0
-  lease_lock
+  lease_lock || { printf 'Fichier du bail conservé : %s.\n' "$lease_file" >&2; return 0; }
   if [[ -f $lease_file && $(jq -r '.lease // empty' "$lease_file" 2>/dev/null) == "$lease" ]]; then
     rm -f -- "$lease_file"
   fi
