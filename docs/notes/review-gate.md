@@ -66,9 +66,9 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
 
 - La garde n'utilise pas `pull_request_target`, que GitHub bloque par défaut dans un dépôt public depuis
   décembre 2026. Une PR ouverte, poussée ou passée en brouillon est jugée à la fin des contrôles de son commit
-  (`check_run`), au premier commentaire ou au passage planifié suivant. Un commit poussé n'a en général aucun
-  statut de garde tant qu'il n'est pas jugé (sauf s'il porte déjà celui d'une autre PR), et ne peut donc pas
-  être fusionné entre-temps.
+  (`check_run`), au premier commentaire ou au passage planifié suivant. Tant qu'il n'est pas jugé, un commit poussé
+  sans statut de garde ne peut pas être fusionné. S'il porte déjà le statut réussi d'une autre PR qui partage
+  ce commit, la fusion reste possible avant ce jugement si les autres règles de GitHub sont satisfaites.
 
 - Le statut est recalculé à chaque événement lu sur `main` : entre deux passages, il peut décrire l'état
   précédent. Un passage lancé par un événement ne lit que la PR concernée, celles modifiées depuis moins de
