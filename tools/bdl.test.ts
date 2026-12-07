@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -642,7 +642,7 @@ describe('tools/bdl.sh', () => {
       const reclaimed = JSON.parse(await readFile(leasePath, 'utf8'))
       reclaimed.lease = '00000000-0000-4000-8000-000000000009'
       await writeFile(leasePath, JSON.stringify(reclaimed))
-      const recover = () =>
+      const recover = (postStatus = '204') =>
         Bun.spawnSync(['bash', recoveryPath], {
           cwd: repo,
           env: {
@@ -653,7 +653,7 @@ describe('tools/bdl.sh', () => {
             BDL_TEST_CLAIM: JSON.stringify(claim),
             BDL_TEST_REQUESTS: join(repo, 'requests'),
             BDL_TEST_FALLBACK: 'no',
-            BDL_TEST_POST_STATUS: '204',
+            BDL_TEST_POST_STATUS: postStatus,
             BDL_KEEPALIVE: '0',
           },
         })
@@ -685,6 +685,29 @@ describe('tools/bdl.sh', () => {
       const closed = recover()
       expect(closed.exitCode).toBe(1)
       expect(closed.stderr.toString()).toContain(`${ids[2]} : bail clos sans dépôt confirmé`)
+      // Bail clos par le guichet (HTTP 410) pendant la reprise : il est supprimé sans trace, et une relance le
+      // signale toujours au lieu de le compter comme rendu.
+      const third = JSON.stringify({
+        ...reclaimed,
+        lease: '00000000-0000-4000-8000-000000000003',
+        task: { ...reclaimed.task, id: ids[2] },
+      })
+      await writeFile(join(leases, `${ids[2]}.json`), third)
+      const gone = recover('410')
+      expect(gone.exitCode).toBe(1)
+      expect(await readdir(leases)).toEqual([])
+      const again = recover()
+      expect(again.exitCode).toBe(1)
+      expect(again.stderr.toString()).toContain(`${ids[2]} : bail clos sans dépôt confirmé`)
+      // Dépôt accepté mais consignation impossible : signalé, et la reprise sort en erreur.
+      await writeFile(join(leases, `${ids[2]}.json`), third)
+      await chmod(ackedPath, 0o444)
+      const unrecorded = recover()
+      expect(unrecorded.exitCode).toBe(1)
+      expect(unrecorded.stderr.toString()).toContain(
+        `${ids[2]} : dépôt accepté par le guichet mais non consigné`,
+      )
+      expect(unrecorded.stdout.toString()).not.toContain(`Tâche déposée : ${ids[2]}`)
     } finally {
       await rm(remote, { recursive: true, force: true })
     }
