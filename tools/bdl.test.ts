@@ -630,21 +630,31 @@ describe('tools/bdl.sh', () => {
       )
       const recovery = await readFile(recoveryPath, 'utf8')
       expect(recovery).toContain('gh pr list --head corpus/lot-oracle-LEGIARTI000000000001')
-      expect(recovery).toContain(`[[ $head == ${sha} ]]`)
-      expect(recovery).toContain(
-        `tools/bdl.sh release ${ids[0]} submitted --lease 00000000-0000-4000-8000-000000000001`,
-      )
-      expect(recovery).toContain(`tools/bdl.sh release ${ids[1]} submitted --lease ${published}`)
+      expect(recovery).toContain(`grep -qx ${sha}`)
+      expect(recovery).toContain(`release ${ids[0]} submitted --lease 00000000-0000-4000-8000-000000000001`)
+      expect(recovery).toContain(`release ${ids[1]} submitted --lease ${published}`)
       // Bail repris entre-temps sous un autre jeton : la reprise du lot refuse de le rendre.
       const leasePath = join(leases, `${ids[1]}.json`)
       const reclaimed = JSON.parse(await readFile(leasePath, 'utf8'))
       reclaimed.lease = '00000000-0000-4000-8000-000000000009'
       await writeFile(leasePath, JSON.stringify(reclaimed))
-      // Sans PR ouverte dont ce commit est la tête, la reprise ne rend rien.
-      const unpublished = Bun.spawnSync(['bash', recoveryPath], {
-        cwd: repo,
-        env: { ...process.env, PATH: `${join(repo, 'bin')}:${process.env.PATH}` },
-      })
+      const recover = () =>
+        Bun.spawnSync(['bash', recoveryPath], {
+          cwd: repo,
+          env: {
+            ...process.env,
+            PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
+            BDL_HANDLE: 'test-handle',
+            BDL_ORIGIN: origin,
+            BDL_TEST_CLAIM: JSON.stringify(claim),
+            BDL_TEST_REQUESTS: join(repo, 'requests'),
+            BDL_TEST_FALLBACK: 'no',
+            BDL_TEST_POST_STATUS: '204',
+            BDL_KEEPALIVE: '0',
+          },
+        })
+      // Sans PR ouverte qui contient ce commit, la reprise ne rend rien.
+      const unpublished = recover()
       expect(unpublished.exitCode).toBe(1)
       expect(unpublished.stderr.toString()).toContain('rien n’est rendu')
       const refused = run(['release', ids[1], 'submitted', '--lease', published])
@@ -652,7 +662,17 @@ describe('tools/bdl.sh', () => {
       expect(refused.stderr).toContain('n’est plus celui du lot publié')
       reclaimed.lease = published
       await writeFile(leasePath, JSON.stringify(reclaimed))
-      expect(run(['release', ids[1], 'submitted', '--lease', published]).code).toBe(0)
+      // PR ouverte qui contient le commit du lot suivi d'un commit de relecture : la reprise passe les tâches
+      // déjà rendues et rend celle qui reste.
+      await writeFile(join(repo, 'bin', 'gh'), `#!/bin/sh\nprintf '%s\\n' ${sha} ${'b'.repeat(40)}\n`, {
+        mode: 0o755,
+      })
+      const recovered = recover()
+      expect(recovered.stderr.toString()).toBe('')
+      expect(recovered.exitCode).toBe(0)
+      expect(recovered.stdout.toString()).toContain(`Déjà rendue : ${ids[0]}`)
+      expect(recovered.stdout.toString()).toContain(`Déjà rendue : ${ids[2]}`)
+      expect(await readdir(leases)).toEqual([])
     } finally {
       await rm(remote, { recursive: true, force: true })
     }

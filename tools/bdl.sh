@@ -980,21 +980,27 @@ submit_batch() {
   git push --set-upstream origin "$branch"
   # Reprise liée à cette publication : écrite dès l'envoi de la branche, nommée d'après son commit, dans un
   # fichier local et privé (les jetons de bail ne vont jamais dans la PR). Elle ne rend rien tant que la PR
-  # ouverte sur cette branche n'a pas ce commit pour tête.
-  local sha target recovery
+  # ouverte sur cette branche ne contient pas ce commit (des commits de relecture peuvent s'y ajouter), puis
+  # tente chaque tâche encore réservée, même après un échec.
+  local sha target recovery self
   sha=$(git rev-parse HEAD)
+  self=$(realpath -- "${BASH_SOURCE[0]}")
   if [[ $base == upstream/* ]]; then target=$(github_slug upstream) || target=; else target=$(github_slug origin) || target=; fi
   recovery=.bdl/batches/${branch//\//_}-${sha:0:12}.sh
   mkdir -p .bdl/batches
   {
-    printf '#!/usr/bin/env bash\n# Reprise du lot %s (commit %s).\nset -euo pipefail\n' "$branch" "$sha"
-    printf 'head=$(gh pr list%s --head %q --state open --json headRefOid --jq %q)\n' \
-      "${target:+ --repo $(printf %q "$target")}" "$branch" '.[0].headRefOid // ""'
-    printf '[[ $head == %q ]] || { echo "Aucune PR ouverte sur %s avec le commit %s : rien n’est rendu." >&2; exit 1; }\n' \
+    printf '#!/usr/bin/env bash\n# Reprise du lot %s (commit %s).\nset -uo pipefail\n' "$branch" "$sha"
+    printf 'cd -- "$(git rev-parse --show-toplevel)" || exit 1\n'
+    printf 'commits=$(gh pr list%s --head %q --state open --json commits --jq %q) || exit 1\n' \
+      "${target:+ --repo $(printf %q "$target")}" "$branch" '.[0].commits[]?.oid'
+    printf 'grep -qx %q <<<"$commits" || { echo "Aucune PR ouverte sur %s ne contient le commit %s : rien n’est rendu." >&2; exit 1; }\n' \
       "$sha" "$branch" "${sha:0:12}"
+    printf 'status=0\n'
     for id in "${ids[@]}"; do
-      printf 'tools/bdl.sh release %q submitted --lease %q\n' "$id" "${published_lease[$id]}"
+      printf 'if [[ ! -e .bdl/leases/%q.json ]]; then echo "Déjà rendue : %s"\n' "$id" "$id"
+      printf 'else %q release %q submitted --lease %q || status=1; fi\n' "$self" "$id" "${published_lease[$id]}"
     done
+    printf 'exit "$status"\n'
   } > "$recovery"
   chmod 600 "$recovery"
   open_pr "$base" "$branch" "$title" \
