@@ -68,10 +68,14 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
   précédent. Un passage lancé par un événement ne lit que la PR concernée, celles modifiées depuis moins de
   15 minutes et les PR qui partagent leur commit, y compris un commit révélé par la lecture. La liste des PR est
   relue juste avant de publier, pour juger aussi une PR écartée qui a rejoint entre-temps le commit d'une PR
-  jugée. Le budget de 3 minutes est contrôlé avant la relecture, après elle et avant chaque PR ajoutée. Une
-  requête en cours n'est pas interrompue, mais chacune s'arrête au bout de 30 secondes. Budget dépassé : les
-  verdicts sont publiés sans succès, et il reste le temps de retirer les fusions avant la limite de 5 minutes
-  du job. La minuterie relit toutes
+  jugée. Le budget de 3 minutes est contrôlé avant la relecture, avant chaque PR ajoutée et une dernière fois
+  avant de publier. Passé ce budget, les PR restantes ne sont pas jugées et les verdicts sont publiés sans
+  succès. Une requête en cours n'est pas interrompue, mais chacune s'arrête au bout de 30 secondes. Les
+  retraits de fusion et les statuts disposent donc en principe des 2 minutes restantes, sans garantie : si
+  l'API est lente, le job peut être coupé à 5 minutes avant d'avoir tout retiré. Une fusion armée sur une PR
+  refusée reste alors en place jusqu'au passage suivant (10 minutes au plus), seulement bloquée par les règles
+  de GitHub (conversations résolues, approbation, statuts exigés) ; un nouveau commit n'a aucun statut de garde
+  et ne peut pas être fusionné. La minuterie relit toutes
   les PR toutes les 30 minutes, et entre-temps, toutes les 10 minutes, les PR dont le statut est réussi ou
   provisoire (liste incomplète, PR illisible) et celles dont le robot a armé la fusion. Si cette recherche est
   incomplète ou échoue, le passage relit tout.

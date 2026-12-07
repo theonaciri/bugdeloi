@@ -729,16 +729,16 @@ if (import.meta.main) {
       const heads = new Set(judged.map((j) => j.head))
       const late = fresh.nodes.filter((p) => !queued.has(p.number) && heads.has(p.head.sha))
       if (late.length === 0) break
-      if (!withinBudget()) {
-        fresh.truncated = true
-        break
-      }
       for (const p of late) {
         queued.add(p.number)
         selected.push(p)
       }
-      await drain()
+      // Budget contrôlé avant chaque PR ajoutée ; celles qui restent ne sont pas jugées à ce passage.
+      for (; cursor < selected.length && withinBudget(); cursor++) await judge(selected[cursor])
+      if (cursor < selected.length) break
     }
+    // Un jugement achevé après le budget compte aussi comme une liste incomplète.
+    if (!withinBudget()) fresh.truncated = true
     if (fresh.truncated) {
       // Liste relue incomplète ou illisible : une PR absente peut partager un commit jugé. Aucun succès n'est
       // publié ni aucune fusion armée ; les succès déjà publiés sur ces commits repassent en attente.
