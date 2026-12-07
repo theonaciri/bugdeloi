@@ -985,7 +985,10 @@ describe('tools/bdl.sh', () => {
         )
       // PR fermée sans fusion qui contient le commit du lot : rien n'est rendu ni republié.
       await ghWith([{ state: 'CLOSED', commits: [{ oid: sha }] }])
+      const beforeClosed = await requests()
       const closedPr = recover('200', expiresIn(1200))
+      // Aucune requête au guichet : ni renouvellement, ni libération.
+      expect(await requests()).toBe(beforeClosed)
       expect(closedPr.exitCode).toBe(1)
       expect(closedPr.stderr.toString()).toContain('fermée sans fusion')
       expect(await readdir(leases)).toEqual([`${ids[1]}.json`])
