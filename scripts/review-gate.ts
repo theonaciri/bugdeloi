@@ -723,6 +723,8 @@ if (import.meta.main) {
           return skipped
         })
       : skipped
+    // Une relecture achevée après le budget compte comme incomplète : aucun succès n'est publié.
+    if (!withinBudget()) fresh.truncated = true
     for (;;) {
       const heads = new Set(judged.map((j) => j.head))
       const late = fresh.nodes.filter((p) => !queued.has(p.number) && heads.has(p.head.sha))

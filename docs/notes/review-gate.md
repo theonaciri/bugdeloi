@@ -68,8 +68,10 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
   précédent. Un passage lancé par un événement ne lit que la PR concernée, celles modifiées depuis moins de
   15 minutes et les PR qui partagent leur commit, y compris un commit révélé par la lecture. La liste des PR est
   relue juste avant de publier, pour juger aussi une PR écartée qui a rejoint entre-temps le commit d'une PR
-  jugée. Passé 3 minutes, cette relecture est sautée ou interrompue : les verdicts sont publiés sans succès,
-  pour laisser le temps de retirer les fusions avant la limite de 5 minutes du job. La minuterie relit toutes
+  jugée. Le budget de 3 minutes est contrôlé avant la relecture, après elle et avant chaque PR ajoutée. Une
+  requête en cours n'est pas interrompue, mais chacune s'arrête au bout de 30 secondes. Budget dépassé : les
+  verdicts sont publiés sans succès, et il reste le temps de retirer les fusions avant la limite de 5 minutes
+  du job. La minuterie relit toutes
   les PR toutes les 30 minutes, et entre-temps, toutes les 10 minutes, les PR dont le statut est réussi ou
   provisoire (liste incomplète, PR illisible) et celles dont le robot a armé la fusion. Si cette recherche est
   incomplète ou échoue, le passage relit tout.
