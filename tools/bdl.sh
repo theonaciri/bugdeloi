@@ -20,7 +20,7 @@ Usage : tools/bdl.sh <commande>
 
   setup                       Vérifier les outils et récupérer l’image Catala.
   next [N]                    Réserver N tâches (1 par défaut) et préparer leurs fichiers.
-  beat <task_id> | --all      Renouveler un bail, ou tous les baux locaux.
+  beat <task_id> | --all      Renouveler un bail (--lease <jeton> : seulement ce bail-là), ou tous les baux locaux.
   check <task_id>             Contrôler la contribution et lancer les tests Catala.
   check <fichier>…            Même contrôle sans bail (.catala_fr, analyses/*.md ou oracles/**/*.yaml).
   submit <task_id>            Un commit et une pull request pour une tâche.
@@ -418,8 +418,15 @@ desk_post() {
 }
 
 beat() {
-  local status
+  local status attempt=0
   status=$(desk_post beat)
+  # Quota du guichet (HTTP 429) : nouvel essai après la fenêtre, comme pour release, pour ne pas confondre une
+  # limitation avec un bail repris.
+  while [[ $status == 429 ]] && (( ++attempt <= 3 )); do
+    printf 'Quota du guichet atteint : nouvel essai dans %s s.\n' "${BDL_THROTTLE_SECONDS:-60}" >&2
+    sleep "${BDL_THROTTLE_SECONDS:-60}"
+    status=$(desk_post beat)
+  done
   case $status in
     200) printf 'Bail renouvelé.\n' ;;
     410) rm -f -- "$lease_file"; printf 'STOPPED\n'; return 1 ;;
@@ -1002,9 +1009,8 @@ submit_batch() {
     printf 'if ! grep -qx %q <<<"$commits"; then\n' "$sha"
     for id in "${ids[@]}"; do
       printf '  if grep -qsxF %q "$acked"; then :\n' "$id"
-      printf '  elif [[ $(jq -r .lease .bdl/leases/%q.json 2>/dev/null) != %q ]] || ! %q beat %q >/dev/null; then\n' \
-        "$id" "${published_lease[$id]}" "$bdl_self" "$id"
-      printf '    echo "%s : bail repris ou clos par le guichet" >&2; status=1; fi\n' "$id"
+      printf '  elif ! %q beat %q --lease %q >/dev/null; then\n' "$bdl_self" "$id" "${published_lease[$id]}"
+      printf '    echo "%s : bail non confirmé (repris, clos, ou guichet indisponible)" >&2; status=1; fi\n' "$id"
     done
     printf '  if (( status )); then echo "Le guichet a repris une tâche du lot : ne publiez pas la branche %s." >&2\n' "$branch"
     printf '  else echo "Aucune PR ouverte sur %s ne contient le commit %s. Baux du lot toujours actifs : envoyez la branche, ouvrez la PR, puis relancez ce fichier." >&2; fi\n' \
@@ -1025,7 +1031,7 @@ submit_batch() {
   open_pr "$base" "$branch" "$title" \
     "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
       "${#ids[@]}" "$batch_role" "$body" "$family_seen" "$model_seen")$(pr_notes_section "${batch_paths[@]}")" ||
-    die "Création de la PR échouée. La branche $branch est sur origin et les baux sont conservés. Ouvrez la PR sur cette branche, puis lancez bash $recovery."
+    die "Création de la PR échouée. La branche $branch est sur origin et les baux sont conservés. Lancez bash $recovery : il vérifie les baux du lot et dit s’il faut ouvrir la PR."
   # La PR est ouverte : chaque libération est tentée, même après un échec. Les dépôts confirmés sont consignés
   # pour la reprise, qui rend les tâches restantes sans republier la PR.
   local -a pending=()
@@ -1076,12 +1082,22 @@ main() {
       submit_batch "$@"
       stop_keepalive ;;
     beat)
-      [[ $# == 1 ]] || die "Usage : beat <task_id> | --all."
-      if [[ $1 == --all ]]; then
+      # « --lease <jeton> » : reprise d'un lot, qui ne renouvelle que le bail sous lequel le lot a été consigné.
+      local expected_beat=
+      if [[ $# == 3 && $2 == --lease ]]; then
+        [[ $3 =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] || die "Jeton de bail invalide."
+        expected_beat=$3
+      else
+        [[ $# == 1 ]] || die "Usage : beat <task_id> [--lease <jeton>] | --all."
+      fi
+      if [[ $1 == --all && -z $expected_beat ]]; then
         beat_all
       else
         valid_task_id "$1" || die "Identifiant de tâche invalide."
         load_lease "$1"
+        # Le jeton envoyé au guichet est celui qui vient d'être comparé : aucun rechargement entre les deux.
+        [[ -z $expected_beat || $lease == "$expected_beat" ]] ||
+          die "Le bail local de $1 n’est plus celui du lot consigné."
         beat
       fi ;;
     check)

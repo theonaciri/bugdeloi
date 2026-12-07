@@ -397,6 +397,36 @@ describe('tools/bdl.sh', () => {
     expect(await Bun.file(join(repo, '.bdl', 'leases', `${task}.json`)).exists()).toBe(false)
   })
 
+  test('retries a beat refused by the desk quota (HTTP 429), bound to the expected lease', async () => {
+    const statusFile = join(repo, 'post-status')
+    const statusLog = join(repo, 'status-log')
+    expect(run(['next']).code).toBe(0)
+    const leaseFile = join(repo, '.bdl', 'leases', `${task}.json`)
+    const token = JSON.parse(await readFile(leaseFile, 'utf8')).lease
+    // Jeton attendu différent du bail local : rien n'est envoyé au guichet.
+    const before = await requests()
+    const other = run(['beat', task, '--lease', '00000000-0000-4000-8000-00000000000f'])
+    expect(other.code).toBe(1)
+    expect(other.stderr).toContain('n’est plus celui du lot consigné')
+    expect(await requests()).toBe(before)
+    await writeFile(statusFile, '429')
+    const helper = Bun.spawn([
+      'bash',
+      '-c',
+      `for _ in $(seq 200); do if grep -q '^429 ' "${statusLog}" 2>/dev/null; then rm -f "${statusFile}"; exit 0; fi; sleep 0.05; done; exit 1`,
+    ])
+    const result = run(['beat', task, '--lease', token], {
+      BDL_TEST_POST_STATUS: '200',
+      BDL_TEST_STATUS_FILE: statusFile,
+      BDL_TEST_STATUS_LOG: statusLog,
+      BDL_THROTTLE_SECONDS: '1',
+    })
+    expect(await helper.exited).toBe(0)
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain('Bail renouvelé')
+    expect(await Bun.file(statusLog).text()).toMatch(new RegExp(`^429 [\\s\\S]*\\n200 ${token}`))
+  })
+
   test('renews every local lease with beat --all', async () => {
     const leases = join(repo, '.bdl', 'leases')
     await mkdir(leases, { recursive: true })
@@ -661,7 +691,7 @@ describe('tools/bdl.sh', () => {
       const unpublished = recover()
       expect(unpublished.exitCode).toBe(1)
       // Sans PR, un bail repris sous un autre jeton interdit de publier la branche.
-      expect(unpublished.stderr.toString()).toContain(`${ids[1]} : bail repris ou clos`)
+      expect(unpublished.stderr.toString()).toContain(`${ids[1]} : bail non confirmé`)
       expect(unpublished.stderr.toString()).toContain('ne publiez pas la branche')
       const refused = run(['release', ids[1], 'submitted', '--lease', published])
       expect(refused.code).toBe(1)
