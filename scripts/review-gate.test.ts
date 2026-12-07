@@ -294,7 +294,8 @@ describe('fusion sans humain', () => {
           ['PR_2', head],
         ]),
     })
-    expect(done).toEqual([`publish pending ${head}`, 'publish failure old'])
+    // Le refus connu est publié avant la relecture des têtes, qui ne peut pas le changer.
+    expect(done).toEqual(['publish failure old', `publish pending ${head}`])
     // Relecture impossible : rien de non refusé n'est publié comme réussi, rien n'est armé.
     const failed: string[] = []
     await apply([judged()], {
@@ -308,6 +309,57 @@ describe('fusion sans humain', () => {
       },
     })
     expect(failed).toEqual(['erreur', 'publish pending'])
+  })
+
+  test('retire la fusion armée sur un commit déplacé et publie l’attente sur le commit de destination', async () => {
+    const effects = (heads: () => Promise<Map<string, string>>) => {
+      const done: string[] = []
+      return {
+        done,
+        effects: {
+          disarm: async (id: string) => void done.push(`disarm ${id}`),
+          disarmIfStillRobotOwned: async (id: string) => void done.push(`disarm-if-owned ${id}`),
+          publish: async (sha: string, verdict: Verdict, keepFailure?: boolean) =>
+            void done.push(`publish ${verdict.state} ${sha}${keepFailure ? ' sans remplacer un refus' : ''}`),
+          arm: async (state: PullState) => void done.push(`arm ${state.id}`),
+          report: () => done.push('erreur'),
+          currentHeads: heads,
+        },
+      }
+    }
+    // A, admise et déjà armée par le robot sur son commit ; B la rejoint sur ce commit pendant le passage.
+    const armedA = judged({ autoMergeBy: 'github-actions', pull: pull({ autoMergeBy: 'github-actions' }) })
+    const b = judged({ id: 'PR_2', head: 'old' })
+    const joined = effects(
+      async () =>
+        new Map([
+          ['PR_1', head],
+          ['PR_2', head],
+        ]),
+    )
+    await apply([armedA, b], joined.effects)
+    expect(joined.done).toEqual(['disarm PR_1', `publish pending ${head}`, 'publish pending old'])
+    // B part sur un commit qu'aucune PR du passage ne porte : ce commit reçoit l'attente, sans remplacer un refus.
+    const away = effects(
+      async () =>
+        new Map([
+          ['PR_1', head],
+          ['PR_2', 'elsewhere'],
+        ]),
+    )
+    await apply([judged(), b], away.effects)
+    expect(away.done).toEqual([
+      `publish success ${head}`,
+      'arm PR_1',
+      'publish pending old',
+      'publish pending elsewhere sans remplacer un refus',
+    ])
+    // Relecture impossible : la fusion armée par le robot est retirée.
+    const unread = effects(async () => {
+      throw new Error('quota')
+    })
+    await apply([armedA], unread.effects)
+    expect(unread.done).toEqual(['erreur', 'disarm PR_1', `publish pending ${head}`])
   })
 
   test('publie les statuts bloquants dans l’ordre de lecture et conserve les fusions du mainteneur', async () => {

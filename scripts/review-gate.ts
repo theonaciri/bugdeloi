@@ -177,7 +177,8 @@ export function mergeAction(
 export interface Effects {
   disarm(id: string): Promise<void>
   disarmIfStillRobotOwned(id: string): Promise<void>
-  publish(head: string, verdict: Verdict): Promise<void>
+  /** keepFailure : un refus déjà publié sur ce commit n'est jamais remplacé (commit hors du passage). */
+  publish(head: string, verdict: Verdict, keepFailure?: boolean): Promise<void>
   arm(pull: PullState): Promise<void>
   report(error: unknown): void
   /** Commit de tête actuel de chaque PR (identifiant de nœud), relu juste avant de publier. */
@@ -212,10 +213,13 @@ function gateVerdict(judged: Judged[], head: string, listTruncated: boolean): Ve
  */
 export async function apply(judged: Judged[], effects: Effects, listTruncated = false) {
   const stuck = new Set<string>()
+  // Commits d'une PR déplacée pendant le passage (rempli avant les retraits, sur une liste complète).
+  const moved = new Set<string>()
   const verdictOf = (head: string, incomplete = false): Verdict => {
     if (stuck.has(head))
       return { state: 'failure', reason: 'La fusion armée par le robot n’a pas pu être retirée.' }
-    return gateVerdict(judged, head, incomplete)
+    const verdict = gateVerdict(judged, head, incomplete)
+    return moved.has(head) && verdict.state !== 'failure' ? MOVED : verdict
   }
   const tried = new Set<Judged>()
   const withdraw = async (entries: Judged[], incomplete = false) => {
@@ -252,31 +256,55 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
     await Promise.all([publishFailures(), withdrawIncomplete()])
     return
   }
+  // 1. Retraits des refus déjà connus (second tour : les PR vues avant un échec de retrait, sur un commit désormais
+  // en échec), puis publication de ces refus : la relecture des têtes ne peut pas les changer, elle ne les retarde
+  // donc pas.
   await withdraw(judged)
-  // Second tour : les PR vues avant l'échec, sur un commit désormais en échec.
   await withdraw(judged)
-  // Une PR lue sur un commit puis déplacée avant la publication : son verdict ne compte plus pour aucun des deux
+  // Une tentative par PR, comme la publication finale, qui ne la renouvelle pas.
+  const published = new Set<Judged>()
+  for (const entry of judged) {
+    const verdict = verdictOf(entry.head)
+    if (verdict.state !== 'failure') continue
+    published.add(entry)
+    await effects.publish(entry.head, verdict).catch((error) => effects.report(error))
+  }
+  // 2. Une PR lue sur un commit puis déplacée avant la publication : son verdict ne compte plus pour aucun des deux
   // commits. Ils passent en attente (un refus reste un refus) et rien n'est armé ; le passage suivant les rejuge.
   // Si la relecture échoue, tous les commits non refusés passent en attente.
-  const moved = new Set<string>()
+  const destinations: string[] = []
   if (effects.currentHeads) {
+    const heads = new Set(judged.map((j) => j.head))
     try {
       const now = await effects.currentHeads(judged.map((j) => j.id))
       for (const j of judged) {
         const current = now.get(j.id)
-        if (current !== undefined && current !== j.head) moved.add(j.head).add(current)
+        if (current === undefined || current === j.head) continue
+        moved.add(j.head).add(current)
+        if (!heads.has(current) && !destinations.includes(current)) destinations.push(current)
       }
     } catch (error) {
       effects.report(error)
       for (const j of judged) moved.add(j.head)
     }
   }
+  // 3. Retraits d'après le verdict final (attente des commits déplacés comprise), indépendamment de la publication.
+  await withdraw(judged)
+  // 4. Publication et armement ; un commit de destination hors du passage reçoit l'attente, sans remplacer un refus
+  // déjà publié par un passage précédent.
   for (const entry of judged) {
-    const judgedVerdict = verdictOf(entry.head)
-    const verdict = moved.has(entry.head) && judgedVerdict.state !== 'failure' ? MOVED : judgedVerdict
+    const verdict = verdictOf(entry.head)
     try {
+      if (published.has(entry)) continue
       await effects.publish(entry.head, verdict)
       if (entry.pull && mergeAction(entry, verdict) === 'arm') await effects.arm(entry.pull)
+    } catch (error) {
+      effects.report(error)
+    }
+  }
+  for (const head of destinations) {
+    try {
+      await effects.publish(head, MOVED, true)
     } catch (error) {
       effects.report(error)
     }
@@ -613,13 +641,14 @@ export function strictest(verdicts: Verdict[]): Verdict {
 }
 
 /** Publie le statut seulement quand il change (GitHub en limite le nombre par commit). */
-async function publish(head: string, verdict: Verdict) {
+async function publish(head: string, verdict: Verdict, keepFailure = false) {
   const description = verdict.reason.slice(0, 140)
   const statuses = await api<{ context: string; state: string; description: string }[]>(
     `/repos/${repository}/commits/${head}/statuses?per_page=100`,
   )
   const current = statuses.find((s) => s.context === GATE_CONTEXT)
   if (current?.state === verdict.state && current.description === description) return
+  if (keepFailure && current?.state === 'failure') return
   await api(`/repos/${repository}/statuses/${head}`, {
     method: 'POST',
     body: JSON.stringify({ context: GATE_CONTEXT, state: verdict.state, description }),
