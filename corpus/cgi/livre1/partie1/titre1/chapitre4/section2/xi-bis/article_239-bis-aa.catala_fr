@@ -1,0 +1,216 @@
+#### Article 239 bis AA|LEGIARTI000006309269
+
+Les sociétés à responsabilité limitée exerçant une activité industrielle, commerciale, artisanale ou agricole, et formées uniquement entre personnes parentes en ligne directe ou entre frères et soeurs, ainsi que les conjoints et les partenaires liés par un pacte civil de solidarité défini à l'article 515-1 du code civil, peuvent opter pour le régime fiscal des sociétés de personnes mentionné à l'article 8. L'option ne peut être exercée qu'avec l'accord de tous les associés. Elle cesse de produire ses effets dès que des personnes autres que celles prévues dans le présent article deviennent associées.
+
+Interface `OptionSarlFamille239BisAA@v1`. Version applicable à compter du 2005-01-01, sans date de fin connue.
+
+Les conditions de forme, d’activité, de parenté et d’accord s’apprécient lorsque l’option est exercée, ou à la date examinée en l’absence d’option. La date d’entrée d’un associé non admis est celle du premier événement depuis l’exercice de l’option. La sortie d’éligibilité décrit la possibilité d’exercer l’option, même si aucun exercice n’a eu lieu. La seconde sortie décrit ses effets à la date d’application.
+
+```catala
+déclaration énumération OptionSarlFamille239BisAAEffet:
+  -- AbsenceDOptionValide
+  -- OptionEnEffet
+  -- OptionAyantCessé
+
+déclaration champ d'application OptionSarlFamille239BisAA:
+  entrée date_d_application contenu date
+  entrée appréciation_forme_sarl contenu booléen
+  entrée appréciation_activité_admise contenu booléen
+  entrée appréciation_composition_familiale_à_l_option contenu booléen
+  entrée accord_unanime_à_l_option contenu booléen
+  entrée date_d_exercice_de_l_option contenu optionnel de date
+  entrée première_date_d_entrée_d_un_associé_non_admis contenu optionnel de date
+  résultat option_pouvait_être_exercée contenu booléen
+  résultat effet_de_l_option_à_la_date_d_application contenu OptionSarlFamille239BisAAEffet
+
+champ d'application OptionSarlFamille239BisAA:
+  # LEGIARTI000006309269, début de validité de la version.
+  assertion date_d_application >= |2005-01-01|
+  # CGI, article 239 bis AA, première et deuxième phrases : conditions de l’option.
+  définition option_pouvait_être_exercée égal à
+    appréciation_forme_sarl et appréciation_activité_admise et
+    appréciation_composition_familiale_à_l_option et accord_unanime_à_l_option
+
+  # CGI, article 239 bis AA, troisième phrase : cessation dès l’entrée d’un associé non admis.
+  définition effet_de_l_option_à_la_date_d_application égal à
+    selon date_d_exercice_de_l_option sous forme
+    -- Absent : AbsenceDOptionValide
+    -- Présent contenu exercice :
+      si (non option_pouvait_être_exercée) ou (exercice > date_d_application)
+      alors AbsenceDOptionValide
+      sinon
+        selon première_date_d_entrée_d_un_associé_non_admis sous forme
+        -- Absent : OptionEnEffet
+        -- Présent contenu arrivée :
+          si arrivée <= date_d_application alors OptionAyantCessé sinon OptionEnEffet
+
+#[test]
+déclaration champ d'application TestOptionSarlFamille239BisAAExerciceLeJour:
+  cas champ d'application OptionSarlFamille239BisAA
+
+champ d'application TestOptionSarlFamille239BisAAExerciceLeJour:
+  # LEGIARTI000006309269, date de début de validité de la version.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : option exercée à la date d’application avec toutes les conditions réunies.
+  définition cas.appréciation_forme_sarl égal à vrai
+  définition cas.appréciation_activité_admise égal à vrai
+  définition cas.appréciation_composition_familiale_à_l_option égal à vrai
+  définition cas.accord_unanime_à_l_option égal à vrai
+  définition cas.date_d_exercice_de_l_option égal à Présent contenu |2005-01-01|
+  définition cas.première_date_d_entrée_d_un_associé_non_admis égal à Absent
+  assertion cas.option_pouvait_être_exercée = vrai
+  assertion cas.effet_de_l_option_à_la_date_d_application = OptionEnEffet
+
+#[test]
+déclaration champ d'application TestOptionSarlFamille239BisAASansExercice:
+  cas champ d'application OptionSarlFamille239BisAA
+
+champ d'application TestOptionSarlFamille239BisAASansExercice:
+  # LEGIARTI000006309269, date de début de validité de la version.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : toutes les conditions sont réunies mais l’option n’a pas été exercée.
+  définition cas.appréciation_forme_sarl égal à vrai
+  définition cas.appréciation_activité_admise égal à vrai
+  définition cas.appréciation_composition_familiale_à_l_option égal à vrai
+  définition cas.accord_unanime_à_l_option égal à vrai
+  définition cas.date_d_exercice_de_l_option égal à Absent
+  définition cas.première_date_d_entrée_d_un_associé_non_admis égal à Absent
+  assertion cas.option_pouvait_être_exercée = vrai
+  assertion cas.effet_de_l_option_à_la_date_d_application = AbsenceDOptionValide
+
+#[test]
+déclaration champ d'application TestOptionSarlFamille239BisAAExerciceUlterieur:
+  cas champ d'application OptionSarlFamille239BisAA
+
+champ d'application TestOptionSarlFamille239BisAAExerciceUlterieur:
+  # LEGIARTI000006309269, date de début de validité de la version.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : l’option s’exerce le lendemain de la date examinée.
+  définition cas.appréciation_forme_sarl égal à vrai
+  définition cas.appréciation_activité_admise égal à vrai
+  définition cas.appréciation_composition_familiale_à_l_option égal à vrai
+  définition cas.accord_unanime_à_l_option égal à vrai
+  définition cas.date_d_exercice_de_l_option égal à Présent contenu |2005-01-02|
+  définition cas.première_date_d_entrée_d_un_associé_non_admis égal à Absent
+  assertion cas.option_pouvait_être_exercée = vrai
+  assertion cas.effet_de_l_option_à_la_date_d_application = AbsenceDOptionValide
+
+#[test]
+déclaration champ d'application TestOptionSarlFamille239BisAAAutreForme:
+  cas champ d'application OptionSarlFamille239BisAA
+
+champ d'application TestOptionSarlFamille239BisAAAutreForme:
+  # LEGIARTI000006309269, date de début de validité de la version.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : la seule condition manquante est la forme de SARL.
+  définition cas.appréciation_forme_sarl égal à faux
+  définition cas.appréciation_activité_admise égal à vrai
+  définition cas.appréciation_composition_familiale_à_l_option égal à vrai
+  définition cas.accord_unanime_à_l_option égal à vrai
+  définition cas.date_d_exercice_de_l_option égal à Présent contenu |2005-01-01|
+  définition cas.première_date_d_entrée_d_un_associé_non_admis égal à Absent
+  assertion cas.option_pouvait_être_exercée = faux
+  assertion cas.effet_de_l_option_à_la_date_d_application = AbsenceDOptionValide
+
+#[test]
+déclaration champ d'application TestOptionSarlFamille239BisAAAutreActivite:
+  cas champ d'application OptionSarlFamille239BisAA
+
+champ d'application TestOptionSarlFamille239BisAAAutreActivite:
+  # LEGIARTI000006309269, date de début de validité de la version.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : la seule condition manquante est l’activité admissible.
+  définition cas.appréciation_forme_sarl égal à vrai
+  définition cas.appréciation_activité_admise égal à faux
+  définition cas.appréciation_composition_familiale_à_l_option égal à vrai
+  définition cas.accord_unanime_à_l_option égal à vrai
+  définition cas.date_d_exercice_de_l_option égal à Présent contenu |2005-01-01|
+  définition cas.première_date_d_entrée_d_un_associé_non_admis égal à Absent
+  assertion cas.option_pouvait_être_exercée = faux
+  assertion cas.effet_de_l_option_à_la_date_d_application = AbsenceDOptionValide
+
+#[test]
+déclaration champ d'application TestOptionSarlFamille239BisAAAutreComposition:
+  cas champ d'application OptionSarlFamille239BisAA
+
+champ d'application TestOptionSarlFamille239BisAAAutreComposition:
+  # LEGIARTI000006309269, date de début de validité de la version.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : la seule condition manquante est la composition familiale.
+  définition cas.appréciation_forme_sarl égal à vrai
+  définition cas.appréciation_activité_admise égal à vrai
+  définition cas.appréciation_composition_familiale_à_l_option égal à faux
+  définition cas.accord_unanime_à_l_option égal à vrai
+  définition cas.date_d_exercice_de_l_option égal à Présent contenu |2005-01-01|
+  définition cas.première_date_d_entrée_d_un_associé_non_admis égal à Absent
+  assertion cas.option_pouvait_être_exercée = faux
+  assertion cas.effet_de_l_option_à_la_date_d_application = AbsenceDOptionValide
+
+#[test]
+déclaration champ d'application TestOptionSarlFamille239BisAASansUnanimite:
+  cas champ d'application OptionSarlFamille239BisAA
+
+champ d'application TestOptionSarlFamille239BisAASansUnanimite:
+  # LEGIARTI000006309269, date de début de validité de la version.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : la seule condition manquante est l’unanimité.
+  définition cas.appréciation_forme_sarl égal à vrai
+  définition cas.appréciation_activité_admise égal à vrai
+  définition cas.appréciation_composition_familiale_à_l_option égal à vrai
+  définition cas.accord_unanime_à_l_option égal à faux
+  définition cas.date_d_exercice_de_l_option égal à Présent contenu |2005-01-01|
+  définition cas.première_date_d_entrée_d_un_associé_non_admis égal à Absent
+  assertion cas.option_pouvait_être_exercée = faux
+  assertion cas.effet_de_l_option_à_la_date_d_application = AbsenceDOptionValide
+
+#[test]
+déclaration champ d'application TestOptionSarlFamille239BisAAArriveeVeille:
+  cas champ d'application OptionSarlFamille239BisAA
+
+champ d'application TestOptionSarlFamille239BisAAArriveeVeille:
+  # LEGIARTI000006309269, date de début de validité de la version.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : un associé non admis entre la veille de la date examinée.
+  définition cas.appréciation_forme_sarl égal à vrai
+  définition cas.appréciation_activité_admise égal à vrai
+  définition cas.appréciation_composition_familiale_à_l_option égal à vrai
+  définition cas.accord_unanime_à_l_option égal à vrai
+  définition cas.date_d_exercice_de_l_option égal à Présent contenu |2004-12-30|
+  définition cas.première_date_d_entrée_d_un_associé_non_admis égal à Présent contenu |2004-12-31|
+  assertion cas.option_pouvait_être_exercée = vrai
+  assertion cas.effet_de_l_option_à_la_date_d_application = OptionAyantCessé
+
+#[test]
+déclaration champ d'application TestOptionSarlFamille239BisAAArriveeLeJour:
+  cas champ d'application OptionSarlFamille239BisAA
+
+champ d'application TestOptionSarlFamille239BisAAArriveeLeJour:
+  # LEGIARTI000006309269, date de début de validité de la version.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : un associé non admis entre à la date examinée.
+  définition cas.appréciation_forme_sarl égal à vrai
+  définition cas.appréciation_activité_admise égal à vrai
+  définition cas.appréciation_composition_familiale_à_l_option égal à vrai
+  définition cas.accord_unanime_à_l_option égal à vrai
+  définition cas.date_d_exercice_de_l_option égal à Présent contenu |2004-12-31|
+  définition cas.première_date_d_entrée_d_un_associé_non_admis égal à Présent contenu |2005-01-01|
+  assertion cas.option_pouvait_être_exercée = vrai
+  assertion cas.effet_de_l_option_à_la_date_d_application = OptionAyantCessé
+
+#[test]
+déclaration champ d'application TestOptionSarlFamille239BisAAArriveeLendemain:
+  cas champ d'application OptionSarlFamille239BisAA
+
+champ d'application TestOptionSarlFamille239BisAAArriveeLendemain:
+  # LEGIARTI000006309269, date de début de validité de la version.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : un associé non admis entre le lendemain de la date examinée.
+  définition cas.appréciation_forme_sarl égal à vrai
+  définition cas.appréciation_activité_admise égal à vrai
+  définition cas.appréciation_composition_familiale_à_l_option égal à vrai
+  définition cas.accord_unanime_à_l_option égal à vrai
+  définition cas.date_d_exercice_de_l_option égal à Présent contenu |2004-12-31|
+  définition cas.première_date_d_entrée_d_un_associé_non_admis égal à Présent contenu |2005-01-02|
+  assertion cas.option_pouvait_être_exercée = vrai
+  assertion cas.effet_de_l_option_à_la_date_d_application = OptionEnEffet
+```

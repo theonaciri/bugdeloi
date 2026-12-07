@@ -44,7 +44,7 @@ async function run(ids: string[], write: boolean, engine: Simulator) {
           `${JSON.stringify(certificate, null, 2)}\n`,
         )
       }
-      if (write) console.log('Identifiants en base', await persistCandidates(db, found))
+      if (write) console.log('Identifiants en base', await persistCandidates(db, found, mapping))
       const summary = summarize(mapping, pins, levels, outcome, found)
       summaries.push(summary)
       console.log(JSON.stringify(summary))

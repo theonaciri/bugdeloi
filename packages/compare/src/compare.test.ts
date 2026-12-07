@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { hashOf } from '@bugdeloi/sweep'
 import { foyerIR, PROFILS_IR } from '../../../replications/c0.8-openfisca/scenarios.ts'
-import { candidates, compare, finalOutputs, type Pins, replay } from './compare.ts'
+import { candidates, compare, describeCandidate, finalOutputs, type Pins, replay } from './compare.ts'
 import { dgfipInputs, dgfipMapping } from './dgfip.ts'
 import type { Engines } from './engines.ts'
 import { loadMapping, parseMapping } from './mapping.ts'
@@ -188,4 +188,53 @@ test('n’ouvre pas de candidat quand seules des étapes intermédiaires diffèr
   }))
   expect(intermediateOnly.some((h) => h.differences.length > 0)).toBe(true)
   expect(candidates(mapping, pins, intermediateOnly)).toHaveLength(0)
+})
+
+test('décrit le foyer, l’étape divergente et le montant dû en euros', async () => {
+  const certificate = await Bun.file(
+    new URL('../../../replications/c0.10-dgfip/certificates/C10-a69680bd0afd.json', import.meta.url),
+  ).json()
+  expect(describeCandidate(mapping, certificate)).toBe(
+    'Pour un déclarant célibataire avec 1 enfant à charge et 23\u00a0393\u00a0€ de revenu net imposable en 2025, ' +
+      'la décote est de 598,69\u00a0€ selon le corpus Catala et de 599\u00a0€ selon le code M de la DGFiP. ' +
+      'L’impôt mis en recouvrement est de 61\u00a0€ selon le corpus Catala et de 0\u00a0€ selon le code M de la DGFiP.',
+  )
+  expect(certificate.claim).toBe(describeCandidate(mapping, certificate))
+  const final = { ...certificate, engine: 'openfisca', cause: 'recouvrement' }
+  expect(describeCandidate(mapping, final)).toEndWith(
+    'l’impôt mis en recouvrement est de 61\u00a0€ selon le corpus Catala et de 0\u00a0€ selon OpenFisca.',
+  )
+  const evidence = certificate.evidence
+  const outreMer = {
+    ...certificate,
+    evidence: {
+      ...evidence,
+      inputs_a: { ...evidence.inputs_a, appreciationVitSeul: true, domicileFiscal: 'GuyaneMayotte' },
+    },
+  }
+  expect(describeCandidate(mapping, outreMer)).toStartWith(
+    'Pour un déclarant célibataire vivant seul (case T), avec 1 enfant à charge et 23\u00a0393\u00a0€ de revenu net imposable en 2025, domicilié en Guyane ou à Mayotte, la décote',
+  )
+  // Un écart final expliqué (ici par le périmètre) n’est pas présenté comme la suite de l’étape.
+  const explained = {
+    ...certificate,
+    evidence: {
+      ...evidence,
+      differences_a: evidence.differences_a.map((d: { output: string }) =>
+        d.output === 'recouvrement' ? { ...d, category: 'difference_de_perimetre' } : d,
+      ),
+    },
+  }
+  expect(describeCandidate(mapping, explained)).toEndWith('599\u00a0€ selon le code M de la DGFiP.')
+  const negativeZero = {
+    ...final,
+    evidence: {
+      ...evidence,
+      outputs_a: {
+        ...evidence.outputs_a,
+        recouvrement: { ...evidence.outputs_a.recouvrement, openfisca: -0 },
+      },
+    },
+  }
+  expect(describeCandidate(mapping, negativeZero)).toEndWith('et de 0\u00a0€ selon OpenFisca.')
 })

@@ -131,6 +131,10 @@ fi
 
 publish_corpus() {
   log "rejeu et promotion du corpus de $SHORT"
+  # Le marqueur disparaît pendant la promotion : une promotion échouée ou interrompue ne laisse
+  # pas croire au comparateur nocturne que la base correspond encore à l'ancienne révision.
+  # Absent, il fait aussi retenter la promotion au passage suivant de la minuterie.
+  rm -f -- "$PROMOTED"
   (cd "$DEST" && nice -n 10 "$BUN" scripts/promote-corpus.ts)
   printf '%s\n' "$SHA" > "$PROMOTED.tmp"
   mv -f "$PROMOTED.tmp" "$PROMOTED"
