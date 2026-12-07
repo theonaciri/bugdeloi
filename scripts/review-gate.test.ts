@@ -356,6 +356,10 @@ describe('PR jugées par un passage d’événement', () => {
     ])
   })
 
+  test('une recherche légère incomplète ou en erreur retombe sur un passage complet', () => {
+    expect(eventTargets('schedule', { schedule: LIGHT_SCHEDULE }, listed, now, null)).toBeNull()
+  })
+
   test('un événement mal formé retombe sur un passage complet', () => {
     expect(eventTargets('pull_request_target', {}, listed, now)).toBeNull()
     expect(eventTargets('check_run', { check_run: {} }, listed, now)).toBeNull()

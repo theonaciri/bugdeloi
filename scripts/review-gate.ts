@@ -463,16 +463,17 @@ export const LIGHT_SCHEDULE = '10,20,40,50 * * * *'
  * - Les PR modifiées récemment sont rejugées aussi, avec les PR de leur commit : GitHub ne garde qu'un passage
  *   en attente par groupe de concurrence et abandonne les autres. Un commentaire, un commit ou une revue met à
  *   jour la PR, donc un événement abandonné est rattrapé par le passage suivant, ou au plus tard par la minuterie.
- * - Le passage léger de la minuterie rejuge les PR dont le statut est réussi (`succeeded`) : une revue modifiée
- *   ne lance aucun passage, et une validation des garde-fous modifiée ne doit pas garder un statut réussi plus de
- *   dix minutes.
+ * - Le passage léger de la minuterie rejuge les PR dont le statut est réussi et celles dont le robot a armé la
+ *   fusion (`succeeded`) : une revue modifiée ne lance aucun passage, et une validation des garde-fous modifiée ne
+ *   doit pas garder un statut réussi plus de dix minutes. `succeeded` nul (recherche incomplète ou en erreur) :
+ *   passage complet.
  */
 export function eventTargets(
   eventName: string | undefined,
   event: Record<string, unknown> | null,
   listed: Listed[],
   now: number,
-  succeeded: number[] = [],
+  succeeded: number[] | null = [],
 ): Listed[] | null {
   const numbers = new Set<number>()
   const heads = new Set<string>()
@@ -493,7 +494,7 @@ export function eventTargets(
       if (payload.issue.pull_request) numbers.add(payload.issue.number)
       break
     case 'schedule':
-      if (payload.schedule !== LIGHT_SCHEDULE) return null
+      if (payload.schedule !== LIGHT_SCHEDULE || succeeded === null) return null
       for (const number of succeeded) numbers.add(number)
       break
     case 'check_run':
@@ -560,7 +561,7 @@ async function armAutoMerge(pull: PullState) {
 }
 
 /** PR ouvertes dont le dernier commit porte un statut de garde réussi : une seule requête pour toutes. */
-async function succeededPulls(): Promise<number[]> {
+async function succeededPulls(): Promise<number[] | null> {
   const data = await graphql<{
     repository: {
       pullRequests: {
@@ -578,8 +579,8 @@ async function succeededPulls(): Promise<number[]> {
     { owner, name, context: GATE_CONTEXT },
   )
   const { pageInfo, nodes } = data.repository.pullRequests
-  // Liste incomplète : on rejuge tout plutôt que d'oublier une PR réussie.
-  if (pageInfo.hasNextPage) return nodes.map((n) => n.number)
+  // Liste incomplète : passage complet plutôt que d'oublier une PR réussie.
+  if (pageInfo.hasNextPage) return null
   return nodes
     .filter((n) => n.commits.nodes[0]?.commit.status?.context?.state === 'SUCCESS')
     .map((n) => n.number)
@@ -588,22 +589,37 @@ async function succeededPulls(): Promise<number[]> {
 if (import.meta.main) {
   const dryRun = process.env.DRY_RUN === 'true'
   const requestsOnly = process.argv.includes('--request-reviews')
-  const open = await pages<{
-    number: number
-    node_id: string
-    head: { sha: string }
-    updated_at: string
-    auto_merge: { enabled_by: { login: string } | null } | null
-  }>(`/repos/${repository}/pulls?state=open`)
+  const listOpen = () =>
+    pages<{
+      number: number
+      node_id: string
+      head: { sha: string }
+      updated_at: string
+      auto_merge: { enabled_by: { login: string } | null } | null
+    }>(`/repos/${repository}/pulls?state=open`)
+  const open = await listOpen()
   const eventPath = process.env.GITHUB_EVENT_PATH
   const event = eventPath ? JSON.parse(await Bun.file(eventPath).text()) : null
   const light = process.env.GITHUB_EVENT_NAME === 'schedule' && event?.schedule === LIGHT_SCHEDULE
+  // Passage léger : PR au statut réussi, et PR dont le robot a armé la fusion (un retrait échoué laisse la
+  // demande en place sous un statut en échec). Recherche incomplète ou en erreur : passage complet.
+  const lightTargets = async () => {
+    const succeeded = await succeededPulls().catch((error) => {
+      console.error(error instanceof Error ? error.message : String(error))
+      return null
+    })
+    if (!succeeded) return null
+    const botArmed = open.nodes
+      .filter((p) => p.auto_merge?.enabled_by?.login.replace(/\[bot\]$/, '') === 'github-actions')
+      .map((p) => p.number)
+    return [...succeeded, ...botArmed]
+  }
   const targets = eventTargets(
     process.env.GITHUB_EVENT_NAME,
     event,
     open.nodes.map((p) => ({ number: p.number, head: p.head.sha, updatedAt: p.updated_at })),
     Date.now(),
-    light ? await succeededPulls() : [],
+    light ? await lightTargets() : [],
   )
   // File de lecture : une PR dont la lecture révèle un autre commit y ajoute les PR annoncées sur ce commit,
   // pour que le verdict publié sur un commit tienne compte de toutes les PR qui le partagent.
@@ -627,7 +643,7 @@ if (import.meta.main) {
     failed = true
     console.error(error instanceof Error ? error.message : String(error))
   }
-  for (const listed of selected) {
+  const judge = async (listed: (typeof open.nodes)[number]) => {
     // Remplacé par la lecture de la PR dès sa première réponse : un commit a pu être poussé entre-temps.
     let known: Glimpse = {
       id: listed.node_id,
@@ -654,6 +670,27 @@ if (import.meta.main) {
       report(error)
     }
     enqueuePeers(known.head)
+  }
+  let cursor = 0
+  const drain = async () => {
+    for (; cursor < selected.length; cursor++) await judge(selected[cursor])
+  }
+  await drain()
+  if (targets) {
+    // Une PR écartée a pu rejoindre depuis la liste le commit d'une PR jugée : la liste est relue juste avant
+    // de publier, et ces PR sont jugées à leur tour, jusqu'à ce qu'aucune ne s'ajoute.
+    const fresh = await listOpen()
+    if (fresh.truncated) failed = true
+    for (;;) {
+      const heads = new Set(judged.map((j) => j.head))
+      const late = fresh.nodes.filter((p) => !queued.has(p.number) && heads.has(p.head.sha))
+      if (late.length === 0) break
+      for (const p of late) {
+        queued.add(p.number)
+        selected.push(p)
+      }
+      await drain()
+    }
   }
   const waiting: PullState[] = []
   if (dryRun) {
