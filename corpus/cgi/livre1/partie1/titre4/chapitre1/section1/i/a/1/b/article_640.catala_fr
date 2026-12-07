@@ -1,0 +1,169 @@
+#### Article 640|LEGIARTI000006310159
+
+A défaut d'actes, les mutations de jouissance à vie ou à durée illimitée d'immeubles, de fonds de commerce ou de clientèles doivent être déclarées dans le mois de l'entrée en jouissance.
+
+Interface `DeclarationJouissanceSansActe640@v1`. Version applicable à compter du 1999-03-31, sans date de fin connue.
+
+En cas d'application de l'article, la sortie fournit le point de départ du délai et sa durée en
+mois calendaires. `Absent` indique que cet article ne prescrit pas la déclaration dans le cas
+fourni. Le calcul du dernier jour de dépôt et les modalités de la déclaration sont hors périmètre.
+
+```catala
+déclaration énumération DeclarationJouissanceSansActe640Durée:
+  -- ÀVie
+  -- ÀDuréeIllimitée
+  -- AutreDurée
+
+déclaration énumération DeclarationJouissanceSansActe640Objet:
+  -- Immeuble
+  -- FondsDeCommerce
+  -- Clientèle
+  -- AutreObjet
+
+déclaration structure DeclarationJouissanceSansActe640Délai:
+  donnée point_de_départ contenu date
+  donnée délai_de_déclaration contenu durée
+
+déclaration champ d'application DeclarationJouissanceSansActe640:
+  entrée date_d_application contenu date
+  entrée mutation_constatée_par_acte contenu booléen
+  entrée appréciation_mutation_de_jouissance contenu booléen
+  entrée durée_de_jouissance contenu DeclarationJouissanceSansActe640Durée
+  entrée objet_de_la_mutation contenu DeclarationJouissanceSansActe640Objet
+  entrée date_d_entrée_en_jouissance contenu date
+  résultat déclaration_selon_640 contenu optionnel de DeclarationJouissanceSansActe640Délai
+
+champ d'application DeclarationJouissanceSansActe640:
+  # LEGIARTI000006310159, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+
+  # CGI, article 640, alinéa unique : déclaration des mutations visées dans le mois de l'entrée en jouissance.
+  définition déclaration_selon_640 égal à
+    si non mutation_constatée_par_acte et appréciation_mutation_de_jouissance
+       et durée_de_jouissance != AutreDurée et objet_de_la_mutation != AutreObjet
+    alors Présent contenu DeclarationJouissanceSansActe640Délai {
+      -- point_de_départ : date_d_entrée_en_jouissance
+      # CGI, article 640, alinéa unique : un mois à compter de l'entrée en jouissance.
+      -- délai_de_déclaration : 1 mois
+    }
+    sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDeclarationJouissanceSansActe640ImmeubleÀVie:
+  cas champ d'application DeclarationJouissanceSansActe640
+
+champ d'application TestDeclarationJouissanceSansActe640ImmeubleÀVie:
+  # LEGIARTI000006310159, début de validité de la version.
+  définition cas.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : L’immeuble transmis à vie sans acte ouvre un délai d’un mois à partir du 31 janvier.
+  définition cas.mutation_constatée_par_acte égal à faux
+  définition cas.appréciation_mutation_de_jouissance égal à vrai
+  définition cas.durée_de_jouissance égal à ÀVie
+  définition cas.objet_de_la_mutation égal à Immeuble
+  définition cas.date_d_entrée_en_jouissance égal à |2000-01-31|
+  assertion cas.déclaration_selon_640 = (Présent contenu DeclarationJouissanceSansActe640Délai { -- point_de_départ : |2000-01-31| -- délai_de_déclaration : 1 mois })
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDeclarationJouissanceSansActe640FondsDuréeIllimitée:
+  cas champ d'application DeclarationJouissanceSansActe640
+
+champ d'application TestDeclarationJouissanceSansActe640FondsDuréeIllimitée:
+  # LEGIARTI000006310159, début de validité de la version.
+  définition cas.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : Le fonds transmis sans acte pour une durée illimitée ouvre le même délai.
+  définition cas.mutation_constatée_par_acte égal à faux
+  définition cas.appréciation_mutation_de_jouissance égal à vrai
+  définition cas.durée_de_jouissance égal à ÀDuréeIllimitée
+  définition cas.objet_de_la_mutation égal à FondsDeCommerce
+  définition cas.date_d_entrée_en_jouissance égal à |2000-01-31|
+  assertion cas.déclaration_selon_640 = (Présent contenu DeclarationJouissanceSansActe640Délai { -- point_de_départ : |2000-01-31| -- délai_de_déclaration : 1 mois })
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDeclarationJouissanceSansActe640Clientèle:
+  cas champ d'application DeclarationJouissanceSansActe640
+
+champ d'application TestDeclarationJouissanceSansActe640Clientèle:
+  # LEGIARTI000006310159, début de validité de la version.
+  définition cas.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : La clientèle transmise à vie sans acte ouvre le même délai.
+  définition cas.mutation_constatée_par_acte égal à faux
+  définition cas.appréciation_mutation_de_jouissance égal à vrai
+  définition cas.durée_de_jouissance égal à ÀVie
+  définition cas.objet_de_la_mutation égal à Clientèle
+  définition cas.date_d_entrée_en_jouissance égal à |2000-01-31|
+  assertion cas.déclaration_selon_640 = (Présent contenu DeclarationJouissanceSansActe640Délai { -- point_de_départ : |2000-01-31| -- délai_de_déclaration : 1 mois })
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDeclarationJouissanceSansActe640AvecActe:
+  cas champ d'application DeclarationJouissanceSansActe640
+
+champ d'application TestDeclarationJouissanceSansActe640AvecActe:
+  # LEGIARTI000006310159, début de validité de la version.
+  définition cas.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : La présence d’un acte écarte la déclaration prévue par cet article.
+  définition cas.mutation_constatée_par_acte égal à vrai
+  définition cas.appréciation_mutation_de_jouissance égal à vrai
+  définition cas.durée_de_jouissance égal à ÀVie
+  définition cas.objet_de_la_mutation égal à Immeuble
+  définition cas.date_d_entrée_en_jouissance égal à |2000-01-31|
+  assertion cas.déclaration_selon_640 = Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDeclarationJouissanceSansActe640AutreMutation:
+  cas champ d'application DeclarationJouissanceSansActe640
+
+champ d'application TestDeclarationJouissanceSansActe640AutreMutation:
+  # LEGIARTI000006310159, début de validité de la version.
+  définition cas.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : Une opération qui ne constitue pas une mutation de jouissance est hors du champ.
+  définition cas.mutation_constatée_par_acte égal à faux
+  définition cas.appréciation_mutation_de_jouissance égal à faux
+  définition cas.durée_de_jouissance égal à ÀVie
+  définition cas.objet_de_la_mutation égal à Immeuble
+  définition cas.date_d_entrée_en_jouissance égal à |2000-01-31|
+  assertion cas.déclaration_selon_640 = Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDeclarationJouissanceSansActe640AutreDurée:
+  cas champ d'application DeclarationJouissanceSansActe640
+
+champ d'application TestDeclarationJouissanceSansActe640AutreDurée:
+  # LEGIARTI000006310159, début de validité de la version.
+  définition cas.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : La durée est autre qu’à vie ou illimitée.
+  définition cas.mutation_constatée_par_acte égal à faux
+  définition cas.appréciation_mutation_de_jouissance égal à vrai
+  définition cas.durée_de_jouissance égal à AutreDurée
+  définition cas.objet_de_la_mutation égal à Immeuble
+  définition cas.date_d_entrée_en_jouissance égal à |2000-01-31|
+  assertion cas.déclaration_selon_640 = Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDeclarationJouissanceSansActe640AutreObjet:
+  cas champ d'application DeclarationJouissanceSansActe640
+
+champ d'application TestDeclarationJouissanceSansActe640AutreObjet:
+  # LEGIARTI000006310159, début de validité de la version.
+  définition cas.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : L’objet est extérieur à la liste de l’article.
+  définition cas.mutation_constatée_par_acte égal à faux
+  définition cas.appréciation_mutation_de_jouissance égal à vrai
+  définition cas.durée_de_jouissance égal à ÀVie
+  définition cas.objet_de_la_mutation égal à AutreObjet
+  définition cas.date_d_entrée_en_jouissance égal à |2000-01-31|
+  assertion cas.déclaration_selon_640 = Absent
+```
