@@ -589,12 +589,22 @@ expected_token() {
 
 # release <motif> [conserver] : avec « conserver », aucun fichier local n'est supprimé (rejeu d'un dépôt dont le
 # bail local a déjà disparu, pendant qu'une autre commande peut en réserver un nouveau).
-# Avant l'envoi Git : le renouvellement en arrière-plan est arrêté (battement en vol attendu, reprise apprise
-# signalée), puis chaque bail est renouvelé tout de suite. Aucune reprise ne peut être apprise entre ce
-# contrôle et l'envoi, et chaque bail repart pour 20 minutes ; le renouvellement reprend juste après l'envoi.
+# Avant la publication (branche, commit, envoi) : le renouvellement en arrière-plan est arrêté (battement en vol
+# attendu, reprise apprise signalée), puis chaque bail doit être renouvelé et confirmé par le guichet, avec au
+# moins BDL_HANDOFF_MIN secondes restantes (600 par défaut, limite de 6 h comprise). Une réponse 429 est
+# réessayée ; toute autre absence de confirmation arrête la commande avant toute modification Git. Le
+# renouvellement reprend juste après l'envoi de la branche.
 handoff_leases() {
   stop_keepalive
-  beat_or_stop "$@"
+  keepalive_enabled || return 0
+  local id first=1 min=${BDL_HANDOFF_MIN:-600}
+  [[ $min =~ ^[0-9]{1,5}$ ]] || min=600
+  for id in "$@"; do
+    (( first )) || sleep "$(beat_spacing)"
+    first=0
+    ( load_lease "$id" && beat_for "$((10#$min))" >/dev/null ) ||
+      die "Bail de $id non confirmé par le guichet avant la publication : rien n’est publié. Relancez plus tard, ou rendez la tâche."
+  done
 }
 
 release() {
@@ -943,10 +953,10 @@ submit() {
   fi
   printf -v message '%s\n\nBugDeLoi-Task: %s\nBugDeLoi-Role: %s\nBugDeLoi-Family: %s\nBugDeLoi-Model: %s' \
     "$title" "$task_id" "$role" "$family" "$model"
+  handoff_leases "$task_id"
   git switch -c "$branch"
   git --literal-pathspecs add -- "${allowed_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${allowed_paths[@]}"
-  handoff_leases "$task_id"
   git push --set-upstream origin "$branch"
   start_keepalive "$task_id"
   open_pr "$base" "$branch" "$title" "$message$(pr_notes_section "${allowed_paths[@]}")" ||
@@ -1011,11 +1021,11 @@ submit_batch() {
   printf -v message '%s\n\n%sBugDeLoi-Role: %s\nBugDeLoi-Family: %s\nBugDeLoi-Model: %s' \
     "$title" "$trailers" "$batch_role" "$family_seen" "$model_seen"
   branch=corpus/lot-$first
+  # Un lot dont un bail n'est pas confirmé n'est jamais publié : ni branche, ni commit, ni fichier de reprise.
+  handoff_leases "${ids[@]}"
   git switch -c "$branch"
   git --literal-pathspecs add -- "${batch_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${batch_paths[@]}"
-  # Un lot dont le guichet a repris une tâche n'est jamais publié : aucun fichier de reprise n'est écrit.
-  handoff_leases "${ids[@]}"
   # Reprise liée à ce commit, écrite avant l'envoi de la branche : un fichier local et privé (les jetons de bail
   # ne vont jamais dans la PR), nommé d'après le commit. Elle ne rend rien tant qu'aucune PR ouverte sur cette
   # branche ne contient ce commit (des commits de relecture peuvent s'y ajouter), puis tente chaque tâche non

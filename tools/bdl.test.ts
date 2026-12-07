@@ -566,6 +566,86 @@ describe('tools/bdl.sh', () => {
     }
   })
 
+  test('publishes nothing unless every lease is confirmed with time left just before the push', async () => {
+    const remote = await mkdtemp(join(tmpdir(), 'bdl-remote-'))
+    const git = (...args: string[]) => {
+      const r = Bun.spawnSync(['git', ...args], { cwd: repo })
+      if (r.exitCode !== 0) throw new Error(r.stderr.toString())
+      return r.stdout.toString()
+    }
+    try {
+      Bun.spawnSync(['git', 'init', '--quiet', '--bare', remote])
+      git('config', 'user.email', 'test@example.invalid')
+      git('config', 'user.name', 'Test')
+      await writeFile(join(repo, 'README'), 'base\n')
+      git('add', 'README')
+      git('commit', '--quiet', '-m', 'base')
+      git('branch', '-M', 'main')
+      git('remote', 'add', 'origin', remote)
+      git('push', '--quiet', '-u', 'origin', 'main')
+      git('remote', 'set-head', 'origin', 'main')
+      await writeFile(
+        join(repo, 'bin', 'gh'),
+        '#!/bin/sh\nprintf "gh %s\\n" "$*" >> "$BDL_TEST_REQUESTS"\n',
+        {
+          mode: 0o755,
+        },
+      )
+      for (const name of ['bun', 'podman']) {
+        await writeFile(join(repo, 'bin', name), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+      }
+      const leases = join(repo, '.bdl', 'leases')
+      await mkdir(join(repo, 'corpus', 'cgi'), { recursive: true })
+      await mkdir(leases, { recursive: true })
+      const ids = ['translate-LEGIARTI000000000001', 'translate-LEGIARTI000000000002']
+      for (const [i, id] of ids.entries()) {
+        const path = `cgi/article_${i + 1}.catala_fr`
+        await writeFile(join(repo, 'corpus', path), `#### Article ${i + 1}|LEGIARTI00000000000${i + 1}\n`)
+        await writeFile(
+          join(leases, `${id}.json`),
+          JSON.stringify({
+            ...claim,
+            lease: `00000000-0000-4000-8000-00000000000${i + 1}`,
+            task: { ...claim.task, id, allowed_paths: [path] },
+            origin,
+            family: 'anthropic',
+            model: 'test-model',
+          }),
+        )
+      }
+      const expiresIn = (seconds: number) =>
+        JSON.stringify({ expires_at: new Date(Date.now() + seconds * 1000).toISOString() })
+      const attempt = (status: string, body: string) =>
+        run(['submit-batch', ...ids], {
+          BDL_KEEPALIVE: '1',
+          BDL_BEAT_SPACING: '0',
+          BDL_THROTTLE_SECONDS: '0',
+          BDL_TEST_POST_STATUS: status,
+          BDL_TEST_POST_BODY: body,
+        })
+      const untouched = async () => {
+        expect(await requests()).not.toContain('gh pr create')
+        expect(git('branch', '--list', 'corpus/*').trim()).toBe('')
+        expect(git('ls-remote', '--heads', 'origin', 'corpus/*').trim()).toBe('')
+        expect((await readdir(leases)).sort()).toEqual(ids.map((id) => `${id}.json`))
+      }
+      // Guichet indisponible (503), ou quota persistant (429) : rien n'est publié, les baux restent.
+      for (const status of ['503', '429']) {
+        const failed = attempt(status, '')
+        expect(failed.code).toBe(1)
+        expect(failed.stderr).toContain('non confirmé par le guichet avant la publication')
+        await untouched()
+      }
+      // Renouvelé (200) mais proche de la limite de 6 heures : rien n'est publié.
+      const capped = attempt('200', expiresIn(120))
+      expect(capped.code).toBe(1)
+      expect(capped.stderr).toContain('actif encore')
+      await untouched()
+    } finally {
+      await rm(remote, { recursive: true, force: true })
+    }
+  })
+
   test('submits oracles with blind_to as a batch, each checked against its own lease', async () => {
     const remote = await mkdtemp(join(tmpdir(), 'bdl-remote-'))
     const git = (...args: string[]) => {
