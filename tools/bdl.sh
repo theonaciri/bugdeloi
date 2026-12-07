@@ -11,6 +11,10 @@ image=${BDL_IMAGE:-ghcr.io/theonaciri/bugdeloi-catala:1.3.2}
 lease_dir=.bdl/leases
 # Chemin absolu de ce script, pris avant tout changement de répertoire : les fichiers de reprise l'appellent.
 bdl_self=$(realpath -- "${BASH_SOURCE[0]}")
+# Jeton d'une reprise de lot : lu une fois puis retiré de l'environnement, pour que curl, git, jq et les autres
+# processus enfants n'en héritent pas.
+bdl_lease_token=${BDL_LEASE_TOKEN:-}
+unset BDL_LEASE_TOKEN
 lease_pattern='^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z'
 path_pattern='^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*/?\z'
 
@@ -600,9 +604,9 @@ stop_keepalive() {
 
 # Jeton attendu d'une reprise de lot, lu dans BDL_LEASE_TOKEN : jamais en argument, où « ps » le montrerait.
 expected_token() {
-  [[ ${BDL_LEASE_TOKEN:-} =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] ||
+  [[ $bdl_lease_token =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] ||
     die "Jeton de bail attendu dans BDL_LEASE_TOKEN."
-  printf '%s' "$BDL_LEASE_TOKEN"
+  printf '%s' "$bdl_lease_token"
 }
 
 # release <motif> [conserver] : avec « conserver », aucun fichier local n'est supprimé (rejeu d'un dépôt dont le

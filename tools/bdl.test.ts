@@ -38,6 +38,8 @@ while (( $# )); do
   shift
 done
 if [[ $method == POST ]]; then
+  # Le jeton d'une reprise n'est jamais transmis aux processus enfants par l'environnement.
+  [[ -z \${BDL_LEASE_TOKEN:-} ]] || printf 'env-token\\n' >> "$BDL_TEST_REQUESTS"
   printf '%s\\n' "$origin" "$url" >> "$BDL_TEST_REQUESTS"
   # Délai de réponse facultatif (battement encore en vol quand la commande se termine).
   [[ -z \${BDL_TEST_POST_DELAY:-} ]] || sleep "$BDL_TEST_POST_DELAY"
@@ -450,6 +452,8 @@ describe('tools/bdl.sh', () => {
     expect(decimal.stderr).toBe('')
     expect(decimal.code).toBe(0)
     expect(decimal.stdout).toContain('Bail actif encore')
+    // Le jeton lu dans l'environnement n'est hérité par aucun processus enfant (ici le faux curl).
+    expect(await requests()).not.toContain('env-token')
   })
 
   test('redeposit never removes a lease reserved while its request is in flight', async () => {
