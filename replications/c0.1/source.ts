@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 
 export const source = 'inria/catala-examples'
 export const sourceUrl = 'https://github.com/CatalaLang/catala-examples'
-export const sourceCommit = '9e251b932288cf5f4a74af072d203144a057494b'
+export const sourceCommit = 'cf4c5ea4143f9f9c759628dd4bf94fd29bcdc4f0'
 const sourceRepo = join(homedir(), '.cache/bugdeloi/ext/catala-examples')
 
 async function exec(command: string[]) {
@@ -18,6 +18,9 @@ export async function withSource<T>(use: (directory: string) => Promise<T>): Pro
     await mkdir(dirname(sourceRepo), { recursive: true })
     await exec(['git', 'clone', sourceUrl, sourceRepo])
   }
+  // Cache cloné avant une montée d'épinglage : le commit épinglé est récupéré s'il manque.
+  const known = Bun.spawnSync(['git', '-C', sourceRepo, 'cat-file', '-e', `${sourceCommit}^{commit}`])
+  if (known.exitCode !== 0) await exec(['git', '-C', sourceRepo, 'fetch', '--quiet', sourceUrl])
   const temp = await mkdtemp(join(tmpdir(), 'bugdeloi-c01-'))
   try {
     const archive = join(temp, 'source.tar')

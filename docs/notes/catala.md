@@ -28,8 +28,28 @@ bun replications/c0.1/run.ts
 bun replications/c0.1/coverage.ts
 ```
 
-Les scripts clonent la source dans `~/.cache/bugdeloi/ext/catala-examples` si elle est absente
-et utilisent uniquement l’archive Git du commit épinglé dans [source.ts](../../replications/c0.1/source.ts).
+Les scripts clonent la source dans `~/.cache/bugdeloi/ext/catala-examples` si elle est absente,
+récupèrent le commit épinglé s’il manque au cache, et utilisent uniquement l’archive Git du commit épinglé dans [source.ts](../../replications/c0.1/source.ts).
+
+**Montée de l’épinglage.** `coverage.ts` remplace toute la couverture de la source (les lignes absentes de la
+nouvelle couverture sont supprimées, quel que soit leur commit). Les pages publiques ne comptent que les rejeux
+du commit épinglé dans `queries.ts` (`referenceCommit`), et
+`promote.ts` retire les références ★ sans rejeu réussi du commit épinglé. L’ordre en production est donc :
+
+1. `run.ts` avant la fusion (ajoute des rejeux, ne retire rien) ;
+2. fusion, puis déploiement automatique ;
+3. aussitôt après, `coverage.ts`, puis `promote.ts --dry-run` : le rapport ne doit annoncer aucun retrait
+   inattendu ; enfin `promote.ts`.
+
+`promote.ts` en écriture refuse de tourner s’il ne trouve aucun rejeu du commit épinglé. Retour arrière :
+par un nouveau commit qui remet l’ancien commit dans `source.ts`, `referenceCommit` (`queries.ts`) et `devPin`
+(`apps/web/scripts/seed-dev.ts`), et non par le
+redéploiement d’une version antérieure à ce filtre. Le site déployé ne compte alors que les rejeux de l’ancien
+commit. Les rejeux du nouveau commit restent en base pour la provenance, sans être comptés. Après le déploiement,
+lancer `coverage.ts`, `promote.ts --dry-run` et `promote.ts`. La promotion rattache de nouveau les références ★ à
+l’ancien épinglage si le dernier rejeu de chaque dossier pour ce commit a réussi avec au moins un test. Sinon,
+relancer d’abord `run.ts`. Relancer `coverage.ts` seul ne restaure pas les preuves ★.
+
 Le runner monte cette archive extraite dans `/work` en lecture seule. Clerk utilise `/build` sur
 tmpfs. Clerk 1.3.2 crée aussi son répertoire de cibles durant `test`. Les options `--build-dir=/build`
 et `--target-dir=/build/targets` maintiennent toutes ces écritures sur le tmpfs. Le conteneur tourne sans réseau ni capacités, avec racine en lecture seule, mémoire et CPU

@@ -382,10 +382,13 @@ async function main() {
       },
     ])
 
+    // Rejeux fictifs sous le commit épinglé par les pages (referenceCommit dans queries.ts) : seuls ceux-là sont
+    // comptés et listés.
+    const devPin = 'catala-examples@cf4c5ea4143f9f9c759628dd4bf94fd29bcdc4f0'
     await tx.insert(replicationRun).values([
       {
         kind: 'C0.1-inria-replay',
-        subject: 'catala-examples@fictif/impot_revenu',
+        subject: `${devPin}/impot_revenu`,
         catalaVersion: '1.3.2',
         imageDigest: 'sha256:fictif',
         startedAt: ago(70),
@@ -395,7 +398,7 @@ async function main() {
       },
       {
         kind: 'C0.1-inria-replay',
-        subject: 'catala-examples@fictif/aides_logement',
+        subject: `${devPin}/aides_logement`,
         catalaVersion: '1.3.2',
         imageDigest: 'sha256:fictif',
         startedAt: ago(60),
@@ -433,21 +436,21 @@ async function main() {
         ts: ago(70),
         type: 'replication.started',
         actor: 'system:seed-dev',
-        subject: 'catala-examples@fictif/impot_revenu',
+        subject: `${devPin}/impot_revenu`,
         payload: {},
       },
       {
         ts: ago(66),
         type: 'replication.passed',
         actor: 'system:seed-dev',
-        subject: 'catala-examples@fictif/impot_revenu',
+        subject: `${devPin}/impot_revenu`,
         payload: { summary: '42 tests sur 42 (fictif).' },
       },
       {
         ts: ago(52),
         type: 'replication.failed',
         actor: 'system:seed-dev',
-        subject: 'catala-examples@fictif/aides_logement',
+        subject: `${devPin}/aides_logement`,
         payload: { summary: '117 tests sur 120 (fictif).' },
       },
       {
