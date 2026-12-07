@@ -525,6 +525,9 @@ export async function publicFindingCounts(database = db()) {
 }
 
 const referenceCommit = 'cf4c5ea4143f9f9c759628dd4bf94fd29bcdc4f0'
+// Rejeux de l'épinglage actif seulement : les rejeux d'un autre commit (montée en cours, épinglage précédent) restent
+// en base pour la provenance, mais ne sont ni comptés ni listés deux fois.
+const activePinRuns = sql`${replicationRun.subject} like ${`catala-examples@${referenceCommit}/%`}`
 // Les explications portent sur les versions datées et le code du commit ci-dessus.
 // Une citation seule dans reference_coverage ne suffit pas à expliquer ce que le programme fait.
 const referenceExplanations = [
@@ -653,7 +656,7 @@ function toRunInfo(r: typeof replicationRun.$inferSelect | undefined): RunInfo |
  * Rejeux de référence : pour chaque suite (`subject`), on ne retient que son **dernier** rejeu terminé.
  * `passed` = suites dont le dernier rejeu est `passed` ; `total` = suites dont le dernier rejeu est
  * `passed`, `failed` ou `error`. Les suites sans aucun test (`no_tests`) ne sont comptées ni d'un côté
- * ni de l'autre : elles n'ont rien démontré.
+ * ni de l'autre : elles n'ont rien démontré. Seuls les rejeux du commit épinglé (`referenceCommit`) comptent.
  */
 export async function replicationStats(): Promise<Snapshot['replications']> {
   const latest = db()
@@ -662,7 +665,7 @@ export async function replicationStats(): Promise<Snapshot['replications']> {
       status: replicationRun.status,
     })
     .from(replicationRun)
-    .where(sql`${replicationRun.status} <> 'running'`)
+    .where(and(sql`${replicationRun.status} <> 'running'`, activePinRuns))
     .orderBy(replicationRun.subject, desc(replicationRun.startedAt))
     .as('latest')
   const [agg, last] = await Promise.all([
@@ -765,7 +768,13 @@ async function referenceSuites(): Promise<SuiteInfo[]> {
       finishedAt: replicationRun.finishedAt,
     })
     .from(replicationRun)
-    .where(and(eq(replicationRun.kind, 'C0.1-inria-replay'), sql`${replicationRun.status} <> 'running'`))
+    .where(
+      and(
+        eq(replicationRun.kind, 'C0.1-inria-replay'),
+        sql`${replicationRun.status} <> 'running'`,
+        activePinRuns,
+      ),
+    )
     .orderBy(replicationRun.subject, desc(replicationRun.startedAt), desc(replicationRun.id))
   return rows.map(({ summary, finishedAt, ...row }) => ({
     ...row,

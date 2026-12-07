@@ -31,7 +31,9 @@ bun replications/c0.1/coverage.ts
 Les scripts clonent la source dans `~/.cache/bugdeloi/ext/catala-examples` si elle est absente,
 récupèrent le commit épinglé s’il manque au cache, et utilisent uniquement l’archive Git du commit épinglé dans [source.ts](../../replications/c0.1/source.ts).
 
-**Montée de l’épinglage.** `coverage.ts` remplace les lignes de couverture de l’ancien commit, et
+**Montée de l’épinglage.** `coverage.ts` remplace toute la couverture de la source (les lignes absentes de la
+nouvelle couverture sont supprimées, quel que soit leur commit). Les pages publiques ne comptent que les rejeux
+du commit épinglé dans `queries.ts` (`referenceCommit`), et
 `promote.ts` retire les références ★ sans rejeu réussi du commit épinglé. L’ordre en production est donc :
 
 1. `run.ts` avant la fusion (ajoute des rejeux, ne retire rien) ;

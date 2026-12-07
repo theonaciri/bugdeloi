@@ -97,11 +97,11 @@ export async function syncCoverage(tx: Pick<Db, 'insert' | 'delete'>, entries: C
         sql`, `,
       )})`
     : undefined
-  await tx
-    .delete(referenceCoverage)
-    .where(
-      and(eq(referenceCoverage.source, source), eq(referenceCoverage.sourceCommit, sourceCommit), retained),
-    )
+  await tx.delete(referenceCoverage).where(
+    // Toute ligne de cette source absente de la nouvelle couverture, quel que soit son commit : un article retiré
+    // par une montée d'épinglage ne reste pas compté sous l'ancien commit.
+    and(eq(referenceCoverage.source, source), retained),
+  )
   if (entries.length === 0) return
   await tx
     .insert(referenceCoverage)
