@@ -180,6 +180,13 @@ export interface Effects {
   publish(head: string, verdict: Verdict): Promise<void>
   arm(pull: PullState): Promise<void>
   report(error: unknown): void
+  /** Commit de tête actuel de chaque PR (identifiant de nœud), relu juste avant de publier. */
+  currentHeads?(ids: string[]): Promise<Map<string, string>>
+}
+
+const MOVED: Verdict = {
+  state: 'pending',
+  reason: 'Une PR a changé de commit pendant le passage ; nouvel essai au prochain passage.',
 }
 
 function robotArmed(autoMergeBy: string | null): boolean {
@@ -248,8 +255,25 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
   await withdraw(judged)
   // Second tour : les PR vues avant l'échec, sur un commit désormais en échec.
   await withdraw(judged)
+  // Une PR lue sur un commit puis déplacée avant la publication : son verdict ne compte plus pour aucun des deux
+  // commits. Ils passent en attente (un refus reste un refus) et rien n'est armé ; le passage suivant les rejuge.
+  // Si la relecture échoue, tous les commits non refusés passent en attente.
+  const moved = new Set<string>()
+  if (effects.currentHeads) {
+    try {
+      const now = await effects.currentHeads(judged.map((j) => j.id))
+      for (const j of judged) {
+        const current = now.get(j.id)
+        if (current !== undefined && current !== j.head) moved.add(j.head).add(current)
+      }
+    } catch (error) {
+      effects.report(error)
+      for (const j of judged) moved.add(j.head)
+    }
+  }
   for (const entry of judged) {
-    const verdict = verdictOf(entry.head)
+    const judgedVerdict = verdictOf(entry.head)
+    const verdict = moved.has(entry.head) && judgedVerdict.state !== 'failure' ? MOVED : judgedVerdict
     try {
       await effects.publish(entry.head, verdict)
       if (entry.pull && mergeAction(entry, verdict) === 'arm') await effects.arm(entry.pull)
@@ -602,6 +626,19 @@ async function publish(head: string, verdict: Verdict) {
   })
 }
 
+/** Commit de tête actuel des PR, par lots de 100 identifiants (un appel GraphQL par lot). */
+async function currentHeads(ids: string[]) {
+  const heads = new Map<string, string>()
+  for (let i = 0; i < ids.length; i += 100) {
+    const { nodes } = await graphql<{ nodes: ({ id: string; headRefOid: string } | null)[] }>(
+      'query($ids:[ID!]!){nodes(ids:$ids){... on PullRequest{id headRefOid}}}',
+      { ids: ids.slice(i, i + 100) },
+    )
+    for (const node of nodes) if (node?.headRefOid) heads.set(node.id, node.headRefOid)
+  }
+  return heads
+}
+
 async function disarmIfStillRobotOwned(id: string) {
   const { node } = await graphql<{
     node: { autoMergeRequest: { enabledBy: { login: string } | null } | null } | null
@@ -822,7 +859,7 @@ if (import.meta.main) {
   } else {
     await apply(
       judged,
-      { disarm: disarmAutoMerge, disarmIfStillRobotOwned, publish, arm: armAutoMerge, report },
+      { disarm: disarmAutoMerge, disarmIfStillRobotOwned, publish, arm: armAutoMerge, report, currentHeads },
       open.truncated,
     )
   }

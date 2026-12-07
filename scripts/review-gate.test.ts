@@ -276,6 +276,40 @@ describe('fusion sans humain', () => {
     expect(await run([judged()])).toEqual(['publish success', 'arm PR_1'])
   })
 
+  test('met en attente les commits d’une PR déplacée pendant le passage, sans rien armer', async () => {
+    // B lue sur « old » (refus), puis déplacée sur le commit de A avant la publication : le succès de A sur ce
+    // commit ne doit pas être publié à partir de la seule lecture de A.
+    const a = judged()
+    const b = judged({ id: 'PR_2', head: 'old', verdict: { state: 'failure', reason: 'refus de B' } })
+    const done: string[] = []
+    await apply([a, b], {
+      disarm: async (id) => void done.push(`disarm ${id}`),
+      disarmIfStillRobotOwned: async (id) => void done.push(`disarm-if-owned ${id}`),
+      publish: async (sha, verdict) => void done.push(`publish ${verdict.state} ${sha}`),
+      arm: async (state) => void done.push(`arm ${state.id}`),
+      report: () => done.push('erreur'),
+      currentHeads: async () =>
+        new Map([
+          ['PR_1', head],
+          ['PR_2', head],
+        ]),
+    })
+    expect(done).toEqual([`publish pending ${head}`, 'publish failure old'])
+    // Relecture impossible : rien de non refusé n'est publié comme réussi, rien n'est armé.
+    const failed: string[] = []
+    await apply([judged()], {
+      disarm: async () => {},
+      disarmIfStillRobotOwned: async () => {},
+      publish: async (sha, verdict) => void failed.push(`publish ${verdict.state}`),
+      arm: async (state) => void failed.push(`arm ${state.id}`),
+      report: () => failed.push('erreur'),
+      currentHeads: async () => {
+        throw new Error('quota')
+      },
+    })
+    expect(failed).toEqual(['erreur', 'publish pending'])
+  })
+
   test('publie les statuts bloquants dans l’ordre de lecture et conserve les fusions du mainteneur', async () => {
     const armed = judged({ id: 'PR_2', autoMergeBy: 'github-actions' })
     const denied = { ...unreadable, id: 'PR_3', head: 'another' }
