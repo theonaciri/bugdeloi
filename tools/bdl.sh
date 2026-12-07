@@ -352,12 +352,17 @@ next_task() {
     | select(.task.allowed_paths | type == "array" and length > 0 and all(.[]; type == "string" and test($path_pattern)))
     | . + {origin: $origin, family: $family, model: $model}
   ' "$response" > "$temp_lease" || die "Réponse de réservation invalide."
-  # Le bail réservé est toujours enregistré : sans verrou (attente dépassée), il l'est quand même, car le guichet le
-  # garde et seul ce fichier permet de le renouveler ou de le rendre.
-  local locked=1
-  lease_lock || { locked=0; printf 'Bail enregistré sans verrou.\n' >&2; }
+  # Le bail n'est publié au chemin partagé que sous le verrou : une suppression en cours (410 d'un ancien jeton) ne
+  # peut pas le retirer. L'attente couvre le retrait d'un verrou abandonné (une minute) : 2 400 essais de 50 ms,
+  # BDL_NEXT_LOCK_TRIES. Au-delà, le bail réservé est conservé à part (<id>.pending), jamais perdu ni publié sans
+  # verrou.
+  if ! lease_lock "${BDL_NEXT_LOCK_TRIES:-2400}"; then
+    mv -f -- "$temp_lease" "$lease_dir/$task_id.pending"
+    temp_lease=
+    die "Tâche $task_id réservée, mais le verrou des baux est resté occupé : le bail est conservé dans $lease_dir/$task_id.pending. Quand aucune autre commande bdl ne tourne, renommez-le en $lease_file."
+  fi
   mv -f -- "$temp_lease" "$lease_file"
-  (( ! locked )) || lease_unlock
+  lease_unlock
   first_path=$(jq -r '.task.allowed_paths[0]' "$lease_file")
   if [[ $first_path == *.catala_fr ]]; then
     [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
@@ -432,9 +437,10 @@ desk_post() {
 # tous les systèmes (flock manque sous macOS). Un verrou laissé par un processus tué depuis plus d'une minute est
 # retiré, sous un second verrou (.lock.reap) et après une nouvelle vérification de son âge : deux processus qui voient
 # le même verrou abandonné ne peuvent pas retirer celui que l'un d'eux vient de reprendre. Attente bornée par
-# BDL_LOCK_TRIES essais de 50 ms (400 par défaut) ; au-delà, lease_lock échoue sans quitter le script.
+# BDL_LOCK_TRIES essais de 50 ms (400 par défaut, ou le nombre passé en argument) ; au-delà, lease_lock échoue sans
+# quitter le script.
 lease_lock() {
-  local lock=$lease_dir/.lock reap=$lease_dir/.lock.reap tries=0 max=${BDL_LOCK_TRIES:-400}
+  local lock=$lease_dir/.lock reap=$lease_dir/.lock.reap tries=0 max=${1:-${BDL_LOCK_TRIES:-400}}
   [[ $max =~ ^[0-9]+$ ]] || max=400
   until mkdir -- "$lock" 2>/dev/null; do
     if [[ -n $(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then

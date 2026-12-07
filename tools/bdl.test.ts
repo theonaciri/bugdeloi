@@ -632,6 +632,23 @@ describe('tools/bdl.sh', () => {
     expect(min.stdout).toContain('STOPPED')
   })
 
+  test('never publishes a reserved lease at the shared path without the lock', async () => {
+    const leases = join(repo, '.bdl', 'leases')
+    await mkdir(leases, { recursive: true })
+    // Ancien bail au chemin partagé, verrou tenu par une suppression en cours (410 de l'ancien jeton).
+    const old = { ...claim, lease: '00000000-0000-4000-8000-00000000000e', origin }
+    await writeFile(savedLease(), JSON.stringify(old))
+    await mkdir(join(leases, '.lock'))
+    const result = run(['next'], { BDL_NEXT_LOCK_TRIES: '3' })
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain('verrou des baux est resté occupé')
+    // Le chemin partagé n'est pas touché ; le bail réservé est conservé à part, jamais perdu.
+    expect(JSON.parse(await readFile(savedLease(), 'utf8')).lease).toBe(old.lease)
+    expect(JSON.parse(await readFile(join(leases, `${task}.pending`), 'utf8')).lease).toBe(claim.lease)
+    expect((await readdir(leases)).filter((name) => name.startsWith('.lease.'))).toEqual([])
+    await rm(join(leases, '.lock'), { recursive: true })
+  })
+
   test('renews every local lease with beat --all', async () => {
     const leases = join(repo, '.bdl', 'leases')
     await mkdir(leases, { recursive: true })
