@@ -689,7 +689,12 @@ if (import.meta.main) {
   if (targets) {
     // Une PR écartée a pu rejoindre depuis la liste le commit d'une PR jugée : la liste est relue juste avant
     // de publier, et ces PR sont jugées à leur tour, jusqu'à ce qu'aucune ne s'ajoute.
-    const fresh = await listOpen()
+    // Une relecture en erreur est traitée comme une liste incomplète : les verdicts déjà calculés sont publiés,
+    // sans succès, pour que les refus remplacent les anciens succès et que les fusions du robot soient retirées.
+    const fresh = await listOpen().catch((error) => {
+      report(error)
+      return { nodes: [], truncated: true }
+    })
     for (;;) {
       const heads = new Set(judged.map((j) => j.head))
       const late = fresh.nodes.filter((p) => !queued.has(p.number) && heads.has(p.head.sha))
@@ -701,8 +706,8 @@ if (import.meta.main) {
       await drain()
     }
     if (fresh.truncated) {
-      // Liste relue incomplète : une PR absente peut partager un commit jugé. Aucun succès n'est publié ni
-      // aucune fusion armée ; les succès déjà publiés sur ces commits repassent en attente.
+      // Liste relue incomplète ou illisible : une PR absente peut partager un commit jugé. Aucun succès n'est
+      // publié ni aucune fusion armée ; les succès déjà publiés sur ces commits repassent en attente.
       failed = true
       holdSuccesses(judged)
     }
