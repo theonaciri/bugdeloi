@@ -1073,7 +1073,7 @@ submit() {
   local resume=0 changed
   if [[ $(git symbolic-ref --quiet --short HEAD 2>/dev/null) == "corpus/$task_id" ]] &&
     git log -1 --format=%B | grep -qxF "BugDeLoi-Task: $task_id" &&
-    [[ $(git rev-list --parents -n 1 HEAD | wc -w) == 2 ]] && git merge-base --is-ancestor HEAD^ "$base" &&
+    (( $(git rev-list --parents -n 1 HEAD | wc -w) == 2 )) && git merge-base --is-ancestor HEAD^ "$base" &&
     ! git ls-remote --exit-code --heads origin "corpus/$task_id" >/dev/null 2>&1; then
     resume=1
     # Chemins de la tâche identiques au commit (ni modification ni fichier non suivi) : le contenu contrôlé est
