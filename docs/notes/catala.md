@@ -42,8 +42,10 @@ du commit épinglé dans `queries.ts` (`referenceCommit`), et
    inattendu ; enfin `promote.ts`.
 
 `promote.ts` en écriture refuse de tourner s’il ne trouve aucun rejeu du commit épinglé. Retour arrière :
-redéployer l’ancienne version, puis relancer `coverage.ts` avec elle pour rétablir la couverture de l’ancien
-commit.
+redéployer l’ancienne version, puis lancer avec elle `coverage.ts` et `promote.ts --dry-run`, puis `promote.ts`.
+Les rejeux de l’ancien commit sont toujours en base : la promotion rattache de nouveau les références ★ et leurs
+preuves à l’ancien épinglage. Relancer `coverage.ts` seul ne restaure pas les preuves ★.
+
 Le runner monte cette archive extraite dans `/work` en lecture seule. Clerk utilise `/build` sur
 tmpfs. Clerk 1.3.2 crée aussi son répertoire de cibles durant `test`. Les options `--build-dir=/build`
 et `--target-dir=/build/targets` maintiennent toutes ces écritures sur le tmpfs. Le conteneur tourne sans réseau ni capacités, avec racine en lecture seule, mémoire et CPU
