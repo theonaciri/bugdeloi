@@ -357,6 +357,15 @@
   conservent leur historique. Une nouvelle réservation requiert des versions et empreintes courantes.
 - Desk : pseudo GitHub et famille déclaratifs. La limite de 30 requêtes par minute et par IP est
   locale au processus, avec une fenêtre fixe de 60 secondes et une remise à zéro au redémarrage.
+- **Garde des PR** : un passage en attente peut être remplacé par GitHub. Chaque passage parcourt
+  les PR ouvertes dans la limite de 30 pages. S’il reste une page à lire, la garde publie les
+  statuts bloquants dans l’ordre de lecture. La publication et le retrait des fusions armées
+  par le robot avancent indépendamment. Les retraits requis même avec une liste complète passent en premier,
+  dans l’ordre de lecture. Pour les retraits dus uniquement à la troncature, la garde relit
+  l’auteur de la demande juste avant le retrait. GitHub applique le retrait à la PR, avec deux
+  appels distincts pour la lecture et le retrait.
+  Si la publication échoue pour un commit partagé, chaque autre PR examinée sur ce commit
+  donne une nouvelle tentative dans l’ordre de traitement, jusqu’à la première réussite.
   Le motif `submitted` clôt la tâche sur déclaration du détenteur du bail.
   Derrière le tunnel, `ADDRESS_HEADER=cf-connecting-ip` suppose une origine accessible seulement via
   un proxy de confiance. La base conserve l'empreinte du bail. Éviter de journaliser les URL du desk,

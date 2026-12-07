@@ -170,48 +170,163 @@ export function mergeAction(
     pull.base === PROTECTED_BRANCH &&
     pull.corpusPassed &&
     autoMergeable(pull)
-  const ours = autoMergeBy?.replace(/\[bot\]$/, '') === 'github-actions'
-  if (ours && !allowed) return 'disarm'
+  if (robotArmed(autoMergeBy) && !allowed) return 'disarm'
   return allowed && autoMergeBy === null ? 'arm' : 'none'
 }
 
 export interface Effects {
   disarm(id: string): Promise<void>
-  publish(head: string, verdict: Verdict): Promise<void>
+  disarmIfStillRobotOwned(id: string): Promise<void>
+  /** keepFailure : un refus déjà publié sur ce commit n'est jamais remplacé (commit hors du passage). */
+  publish(head: string, verdict: Verdict, keepFailure?: boolean): Promise<void>
   arm(pull: PullState): Promise<void>
   report(error: unknown): void
+  /**
+   * Commit de tête actuel de chaque PR ouverte (identifiant de nœud), jugée ou non, relu juste avant de publier.
+   * Échoue si la liste ne peut pas être lue en entier.
+   */
+  openHeads?(): Promise<Map<string, string>>
+}
+
+const MOVED: Verdict = {
+  state: 'pending',
+  reason: 'Une PR a changé de commit pendant le passage ; nouvel essai au prochain passage.',
+}
+
+function robotArmed(autoMergeBy: string | null): boolean {
+  return autoMergeBy?.replace(/\[bot\]$/, '') === 'github-actions'
+}
+
+function gateVerdict(judged: Judged[], head: string, listTruncated: boolean): Verdict {
+  const verdict = strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
+  if (listTruncated && verdict.state !== 'failure') {
+    return {
+      state: 'failure',
+      reason: 'Liste des PR ouvertes incomplète ; nouvel essai au prochain passage.',
+    }
+  }
+  return verdict
 }
 
 /**
  * Applique un passage : retire d'abord les fusions que le robot ne doit plus porter, puis publie les statuts et
  * arme. Un retrait qui échoue met le commit en échec et fait retirer les autres fusions du robot sur ce commit,
- * avant toute publication ; rien n'est armé sans statut publié.
+ * avant toute publication. Sur une liste tronquée, les retraits et les statuts bloquants avancent
+ * indépendamment. Rien n'est armé sans statut publié.
  */
-export async function apply(judged: Judged[], effects: Effects) {
+export async function apply(judged: Judged[], effects: Effects, listTruncated = false) {
   const stuck = new Set<string>()
-  const verdictOf = (head: string): Verdict =>
-    stuck.has(head)
-      ? { state: 'failure', reason: 'La fusion armée par le robot n’a pas pu être retirée.' }
-      : strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
+  // Commits d'une PR déplacée pendant le passage (rempli avant les retraits, sur une liste complète).
+  const moved = new Set<string>()
+  const verdictOf = (head: string, incomplete = false): Verdict => {
+    if (stuck.has(head))
+      return { state: 'failure', reason: 'La fusion armée par le robot n’a pas pu être retirée.' }
+    const verdict = gateVerdict(judged, head, incomplete)
+    return moved.has(head) && verdict.state !== 'failure' ? MOVED : verdict
+  }
   const tried = new Set<Judged>()
-  const withdraw = async () => {
-    for (const entry of judged) {
-      if (tried.has(entry) || mergeAction(entry, verdictOf(entry.head)) !== 'disarm') continue
+  // robotOnly : le propriétaire de la fusion armée est relu avant de la retirer (valeur lue en début de passage
+  // possiblement périmée) ; une fusion armée depuis par un mainteneur est laissée intacte.
+  const withdraw = async (entries: Judged[], incomplete = false, robotOnly = incomplete) => {
+    for (const entry of entries) {
+      if (tried.has(entry) || mergeAction(entry, verdictOf(entry.head, incomplete)) !== 'disarm') continue
       tried.add(entry)
-      await effects.disarm(entry.id).catch((error) => {
+      const disarm = robotOnly ? effects.disarmIfStillRobotOwned : effects.disarm
+      await disarm(entry.id).catch((error) => {
         stuck.add(entry.head)
         effects.report(error)
       })
     }
   }
-  await withdraw()
-  // Second tour : les PR vues avant l'échec, sur un commit désormais en échec.
-  await withdraw()
+  if (listTruncated) {
+    const publishFailures = async () => {
+      const published = new Set<string>()
+      // Chaque PR peut donner une nouvelle tentative jusqu'à la confirmation du statut du commit.
+      for (const { head } of judged) {
+        if (published.has(head)) continue
+        try {
+          await effects.publish(head, gateVerdict(judged, head, true))
+          published.add(head)
+        } catch (error) {
+          effects.report(error)
+        }
+      }
+    }
+    const withdrawIncomplete = async () => {
+      // Traiter d'abord les retraits que la garde aurait aussi faits avec une liste complète.
+      await withdraw(judged)
+      await withdraw(judged)
+      await withdraw(judged, true)
+    }
+    await Promise.all([publishFailures(), withdrawIncomplete()])
+    return
+  }
+  // 1. Retraits des refus déjà connus (second tour : les PR vues avant un échec de retrait, sur un commit désormais
+  // en échec), puis publication de tous les verdicts bloquants déjà connus (refus et attentes) : la relecture des
+  // têtes ne peut pas en faire un succès, elle ne les retarde donc pas (délai de cinq minutes de GitHub Actions).
+  await withdraw(judged)
+  await withdraw(judged)
+  // Une tentative par PR ; la publication finale ne la renouvelle que si le verdict a changé depuis (attente devenue
+  // refus après un retrait impossible).
+  const published = new Map<Judged, Verdict>()
+  for (const entry of judged) {
+    const verdict = verdictOf(entry.head)
+    if (verdict.state === 'success') continue
+    published.set(entry, verdict)
+    await effects.publish(entry.head, verdict).catch((error) => effects.report(error))
+  }
+  // 2. Une PR lue sur un commit puis déplacée avant la publication : son verdict ne compte plus pour aucun des deux
+  // commits. Ils passent en attente (un refus reste un refus) et rien n'est armé ; le passage suivant les rejuge.
+  // Si la relecture échoue, tous les commits non refusés passent en attente.
+  // Une PR non jugée (écartée par un passage ciblé, ou ouverte depuis la liste) qui porte maintenant un commit jugé
+  // en partage le verdict sans avoir été lue : ce commit passe aussi en attente.
+  const destinations: string[] = []
+  // PR non jugées qui portent un commit jugé : une fusion qu'y aurait armée le robot est retirée elle aussi.
+  const strays: string[] = []
+  if (effects.openHeads) {
+    const heads = new Set(judged.map((j) => j.head))
+    try {
+      const now = await effects.openHeads()
+      const judgedIds = new Set(judged.map((j) => j.id))
+      for (const j of judged) {
+        const current = now.get(j.id)
+        if (current === undefined || current === j.head) continue
+        moved.add(j.head).add(current)
+        if (!heads.has(current) && !destinations.includes(current)) destinations.push(current)
+      }
+      // PR non jugées sur un commit jugé (mis en attente) ou sur un commit de destination (qui reçoit l'attente) :
+      // une fusion qu'y aurait armée le robot est retirée.
+      for (const [id, current] of now) {
+        if (judgedIds.has(id)) continue
+        if (heads.has(current)) moved.add(current)
+        else if (!destinations.includes(current)) continue
+        strays.push(id)
+      }
+    } catch (error) {
+      effects.report(error)
+      for (const j of judged) moved.add(j.head)
+    }
+  }
+  // 3. Retraits d'après le verdict final (attente des commits déplacés comprise), indépendamment de la publication.
+  // Après la relecture, un mainteneur a pu armer sa propre fusion : le propriétaire est relu avant tout retrait.
+  await withdraw(judged, false, true)
+  for (const id of strays) await effects.disarmIfStillRobotOwned(id).catch((error) => effects.report(error))
+  // 4. Publication et armement ; un commit de destination hors du passage reçoit l'attente, sans remplacer un refus
+  // déjà publié par un passage précédent.
   for (const entry of judged) {
     const verdict = verdictOf(entry.head)
     try {
+      const early = published.get(entry)
+      if (early && early.state === verdict.state && early.reason === verdict.reason) continue
       await effects.publish(entry.head, verdict)
       if (entry.pull && mergeAction(entry, verdict) === 'arm') await effects.arm(entry.pull)
+    } catch (error) {
+      effects.report(error)
+    }
+  }
+  for (const head of destinations) {
+    try {
+      await effects.publish(head, MOVED, true)
     } catch (error) {
       effects.report(error)
     }
@@ -239,7 +354,7 @@ export function hidesHistory(text: Pick<Written, 'author' | 'userContentEdits'>)
 const repository = process.env.GITHUB_REPOSITORY ?? 'theonaciri/bugdeloi'
 const [owner = '', name = ''] = repository.split('/')
 
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
   const response = await fetch(`https://api.github.com${path}`, {
     ...init,
     headers: {
@@ -250,6 +365,11 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     signal: AbortSignal.timeout(30_000),
   })
   if (!response.ok) throw new Error(`${init.method ?? 'GET'} ${path} : HTTP ${response.status}`)
+  return response
+}
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await apiResponse(path, init)
   return (response.status === 204 ? null : await response.json()) as T
 }
 
@@ -267,13 +387,21 @@ interface Page<T> {
   nodes: T[]
 }
 
+async function readRestPage<T>(path: string): Promise<{ nodes: T[]; hasNextPage: boolean }> {
+  const response = await apiResponse(path)
+  return {
+    nodes: (await response.json()) as T[],
+    hasNextPage: /;\s*rel="next"/.test(response.headers.get('link') ?? ''),
+  }
+}
+
 /** Toutes les pages d'une liste de l'API REST (30 pages au plus). */
-export async function pages<T>(path: string, read: (url: string) => Promise<T[]> = (url) => api<T[]>(url)) {
+export async function pages<T>(path: string, read = readRestPage<T>) {
   const nodes: T[] = []
   for (let page = 1; page <= 30; page++) {
     const batch = await read(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`)
-    nodes.push(...batch)
-    if (batch.length < 100) return { nodes, truncated: false }
+    nodes.push(...batch.nodes)
+    if (!batch.hasNextPage) return { nodes, truncated: false }
   }
   return { nodes, truncated: true }
 }
@@ -535,17 +663,63 @@ export function strictest(verdicts: Verdict[]): Verdict {
 }
 
 /** Publie le statut seulement quand il change (GitHub en limite le nombre par commit). */
-async function publish(head: string, verdict: Verdict) {
+async function publish(head: string, verdict: Verdict, keepFailure = false) {
   const description = verdict.reason.slice(0, 140)
-  const statuses = await api<{ context: string; state: string; description: string }[]>(
-    `/repos/${repository}/commits/${head}/statuses?per_page=100`,
-  )
-  const current = statuses.find((s) => s.context === GATE_CONTEXT)
+  // Statuts du plus récent au plus ancien, page par page jusqu'au premier de ce contexte : un commit qui porte plus
+  // de 100 statuts d'autres contextes ne masque pas un refus déjà publié.
+  type Status = { context: string; state: string; description: string }
+  // Limite de 30 pages atteinte sans statut de ce contexte ni fin de liste : un refus plus ancien pourrait exister.
+  let current: Status | undefined
+  let complete = false
+  for (let page = 1; page <= 30 && !current && !complete; page++) {
+    const statuses = await api<Status[]>(
+      `/repos/${repository}/commits/${head}/statuses?per_page=100&page=${page}`,
+    )
+    current = statuses.find((s) => s.context === GATE_CONTEXT)
+    complete = statuses.length < 100
+  }
+  // Seule l'attente d'un commit de destination (keepFailure) dépend d'un refus ancien : sans lui, rien n'est publié.
+  // Un verdict de la garde sur un commit qu'elle a jugé est toujours écrit.
+  if (keepFailure && !current && !complete)
+    throw new Error(`Statuts de ${head} trop nombreux : statut de garde introuvable, rien n’est publié.`)
   if (current?.state === verdict.state && current.description === description) return
+  if (keepFailure && current?.state === 'failure') return
   await api(`/repos/${repository}/statuses/${head}`, {
     method: 'POST',
     body: JSON.stringify({ context: GATE_CONTEXT, state: verdict.state, description }),
   })
+}
+
+/** Commit de tête de toutes les PR ouvertes, 100 par appel GraphQL (30 pages au plus, sinon échec). */
+async function openHeads() {
+  const heads = new Map<string, string>()
+  let after: string | null = null
+  for (let page = 0; page < 30; page++) {
+    const { repository: repo } = await graphql<{
+      repository: {
+        pullRequests: {
+          pageInfo: { hasNextPage: boolean; endCursor: string | null }
+          nodes: { id: string; headRefOid: string }[]
+        }
+      }
+    }>(
+      `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){
+        pullRequests(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{id headRefOid}}}}`,
+      { owner, name, after },
+    )
+    for (const node of repo.pullRequests.nodes) heads.set(node.id, node.headRefOid)
+    if (!repo.pullRequests.pageInfo.hasNextPage) return heads
+    after = repo.pullRequests.pageInfo.endCursor
+  }
+  throw new Error('Liste des PR ouvertes incomplète à la relecture des têtes.')
+}
+
+async function disarmIfStillRobotOwned(id: string) {
+  const { node } = await graphql<{
+    node: { autoMergeRequest: { enabledBy: { login: string } | null } | null } | null
+  }>('query($id:ID!){node(id:$id){... on PullRequest{autoMergeRequest{enabledBy{login}}}}}', { id })
+  if (!robotArmed(node?.autoMergeRequest?.enabledBy?.login ?? null)) return
+  await disarmAutoMerge(id)
 }
 
 async function disarmAutoMerge(id: string) {
@@ -750,7 +924,7 @@ if (import.meta.main) {
   if (dryRun) {
     for (const { pull, head } of judged) {
       if (!pull) continue
-      const verdict = strictest(judged.filter((j) => j.head === head).map((j) => j.verdict))
+      const verdict = gateVerdict(judged, head, open.truncated)
       console.log(
         `  #${pull.number} statut ${verdict.state} ; revue à redemander : ${needsReview(pull, Date.now())} ; fusion automatique : ${autoMergeable(pull)}`,
       )
@@ -758,7 +932,11 @@ if (import.meta.main) {
   } else if (requestsOnly) {
     for (const { pull } of judged) if (pull && needsReview(pull, Date.now())) waiting.push(pull)
   } else {
-    await apply(judged, { disarm: disarmAutoMerge, publish, arm: armAutoMerge, report })
+    await apply(
+      judged,
+      { disarm: disarmAutoMerge, disarmIfStillRobotOwned, publish, arm: armAutoMerge, report, openHeads },
+      open.truncated,
+    )
   }
   // La plus ancienne d'abord, une par passage.
   const next = waiting.sort((a, b) => a.headDate.localeCompare(b.headDate))[0]
