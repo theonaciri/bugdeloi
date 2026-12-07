@@ -978,6 +978,8 @@ submit_batch() {
   git switch -c "$branch"
   git --literal-pathspecs add -- "${batch_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${batch_paths[@]}"
+  # Un lot dont le guichet a repris une tâche n'est jamais publié : aucun fichier de reprise n'est écrit.
+  abort_if_revoked
   # Reprise liée à ce commit, écrite avant l'envoi de la branche : un fichier local et privé (les jetons de bail
   # ne vont jamais dans la PR), nommé d'après le commit. Elle ne rend rien tant qu'aucune PR ouverte sur cette
   # branche ne contient ce commit (des commits de relecture peuvent s'y ajouter), puis tente chaque tâche non
@@ -999,15 +1001,15 @@ submit_batch() {
     printf 'acked=%q\nstatus=0\n' "$acked"
     for id in "${ids[@]}"; do
       printf 'if grep -qsxF %q "$acked"; then echo "Déjà rendue : %s"\n' "$id" "$id"
-      printf 'elif [[ ! -e .bdl/leases/%q.json ]]; then echo "%s : bail clos sans dépôt confirmé, à signaler dans la PR" >&2; status=1\n' "$id" "$id"
-      printf 'elif %q release %q submitted --lease %q; then echo %q >> "$acked"; echo "Tâche déposée : %s"\n' \
-        "$bdl_self" "$id" "${published_lease[$id]}" "$id" "$id"
+      printf 'elif [[ ! -e .bdl/leases/%q.json ]]; then echo "%s : bail clos sans dépôt confirmé localement ; voir sa fiche /taches, à signaler dans la PR" >&2; status=1\n' "$id" "$id"
+      printf 'elif %q release %q submitted --lease %q; then\n' "$bdl_self" "$id" "${published_lease[$id]}"
+      printf '  if echo %q >> "$acked"; then echo "Tâche déposée : %s"\n' "$id" "$id"
+      printf '  else echo "%s : dépôt accepté par le guichet mais non consigné dans $acked" >&2; status=1; fi\n' "$id"
       printf 'else status=1; fi\n'
     done
     printf 'exit "$status"\n'
   } > "$recovery"
   chmod 600 "$recovery"
-  abort_if_revoked
   git push --set-upstream origin "$branch"
   open_pr "$base" "$branch" "$title" \
     "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
@@ -1016,11 +1018,16 @@ submit_batch() {
   # La PR est ouverte : chaque libération est tentée, même après un échec. Les dépôts confirmés sont consignés
   # pour la reprise, qui rend les tâches restantes sans republier la PR.
   local -a pending=()
+  local unconfirmed=0
   for id in "${ids[@]}"; do
     # Bail absent ou remplacé depuis la publication : rien n'est rendu sous un autre jeton.
     if (load_lease "$id" && [[ $lease == "${published_lease[$id]}" ]] && release submitted); then
-      printf '%s\n' "$id" >> "$acked"
-      printf 'Tâche déposée : %s\n' "$id"
+      if printf '%s\n' "$id" >> "$acked"; then
+        printf 'Tâche déposée : %s\n' "$id"
+      else
+        printf '%s : dépôt accepté par le guichet mais non consigné dans %s\n' "$id" "$acked" >&2
+        unconfirmed=1
+      fi
     else
       pending+=("$id")
     fi
@@ -1030,6 +1037,7 @@ submit_batch() {
     printf 'Ne relancez pas submit-batch. Lancez bash %s : il vérifie la PR, puis rend ces tâches.\n' "$recovery" >&2
     exit 1
   fi
+  (( unconfirmed == 0 )) || exit 1
   rm -f -- "$recovery" "$acked"
 }
 

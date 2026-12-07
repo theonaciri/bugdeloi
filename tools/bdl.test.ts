@@ -635,7 +635,8 @@ describe('tools/bdl.sh', () => {
       expect(recovery).toContain(`release ${ids[0]} submitted --lease 00000000-0000-4000-8000-000000000001`)
       expect(recovery).toContain(`release ${ids[1]} submitted --lease ${published}`)
       // Le fichier appelle ce script par son chemin absolu, quel que soit le répertoire de lancement.
-      expect(recovery).toContain(`${script} release`)
+      const quoted = Bun.spawnSync(['bash', '-c', 'printf %q "$1"', '_', script]).stdout.toString()
+      expect(recovery).toContain(`${quoted} release`)
       // Bail repris entre-temps sous un autre jeton : la reprise du lot refuse de le rendre.
       const leasePath = join(leases, `${ids[1]}.json`)
       const reclaimed = JSON.parse(await readFile(leasePath, 'utf8'))
