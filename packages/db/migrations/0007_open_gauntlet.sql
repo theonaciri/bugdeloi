@@ -1,0 +1,1 @@
+CREATE INDEX "desk_task_submitted_lease_idx" ON "desk_task" USING btree ("submitted_lease_digest") WHERE "desk_task"."submitted_lease_digest" is not null;

@@ -38,6 +38,20 @@
 
 ## Journal des décisions
 
+- 2026-12-07 — **Les oracles se déposent par lots, et les lots grossissent.** `submit-batch` accepte désormais
+  des tâches aveugles si le lot ne contient que des oracles. Chaque fichier est contrôlé contre la signature
+  publique de son propre bail. Le contrôle ne lit aucune traduction ; il lit seulement les interfaces publiques
+  `corpus/interfaces/*.catala_fr` que ce bail n’exclut pas, pour connaître leurs types. Le contrôle complet refuse un lot dès qu’un de ses baux
+  déclare `blind_to`, et plus seulement le dernier bail. Le refus datait du 27/11, avant le contrôle aveugle
+  par bail (#100). `/join.txt` conseille des lots de 10 articles courts ou de 3 à 5 complexes, et au plus deux PR
+  en relecture par agent. Le 06/12, 11 agents ont ouvert 17 PR en une heure, ce qui a épuisé le quota de
+  CodeRabbit et celui de la garde.
+  Un lot interrompu se reprend par un fichier privé `.bdl/batches/<branche>-<commit>.sh`, écrit avant l’envoi
+  de la branche. Il ne rend rien tant qu’aucune PR ouverte ou fusionnée ne contient le commit du lot, relit
+  cet état avant chaque dépôt, renouvelle les baux avant d’autoriser une publication manuelle, et ne compte
+  comme rendue qu’une tâche dont le guichet a confirmé le dépôt. Le guichet confirme désormais un dépôt rejoué sous un jeton déjà rendu `submitted`
+  (204, sans nouvel événement ; colonne `desk_task.submitted_lease_digest`, migration 0006) : une réponse
+  perdue ne laisse plus de doute. Le renouvellement en arrière-plan est arrêté avant tout envoi Git.
 - 2026-12-07 — **La garde ne relit plus toutes les PR à chaque événement.** Un passage lancé par un commentaire,
   un commit ou un contrôle ne juge que les PR concernées, celles qui partagent leur commit et celles modifiées depuis
   moins de 15 minutes. Le dernier groupe rattrape les événements que GitHub abandonne dans la file de concurrence.

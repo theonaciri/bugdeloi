@@ -9,6 +9,12 @@ model=${BDL_MODEL:-unknown}
 role=${BDL_ROLE-translate}
 image=${BDL_IMAGE:-ghcr.io/theonaciri/bugdeloi-catala:1.3.2}
 lease_dir=.bdl/leases
+# Jeton d'une reprise de lot : lu une fois puis retiré de l'environnement avant tout processus enfant (realpath,
+# curl, git, jq…), pour qu'aucun n'en hérite.
+bdl_lease_token=${BDL_LEASE_TOKEN:-}
+unset BDL_LEASE_TOKEN
+# Chemin absolu de ce script, pris avant tout changement de répertoire : les fichiers de reprise l'appellent.
+bdl_self=$(realpath -- "${BASH_SOURCE[0]}")
 lease_pattern='^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z'
 path_pattern='^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*/?\z'
 
@@ -18,12 +24,13 @@ Usage : tools/bdl.sh <commande>
 
   setup                       Vérifier les outils et récupérer l’image Catala.
   next [N]                    Réserver N tâches (1 par défaut) et préparer leurs fichiers.
-  beat <task_id> | --all      Renouveler un bail, ou tous les baux locaux.
+  beat <task_id> | --all      Renouveler un bail (--lease : seulement celui de BDL_LEASE_TOKEN ; --min <s> :
+                              actif encore au moins ce délai), ou tous les baux locaux.
   check <task_id>             Contrôler la contribution et lancer les tests Catala.
   check <fichier>…            Même contrôle sans bail (.catala_fr, analyses/*.md ou oracles/**/*.yaml).
   submit <task_id>            Un commit et une pull request pour une tâche.
   submit-batch <task_id>...   Un commit et une pull request pour un lot de tâches du même rôle.
-  release <task_id> <motif>   Libérer le bail.
+  release <task_id> <motif>   Libérer le bail (--lease : seulement celui de BDL_LEASE_TOKEN).
   bofip <requête>             Rechercher des références et exemples BOFiP officiels (API ouverte DGFIP).
   doc                         Afficher la documentation Catala utile (version 1.3.2).
 
@@ -128,8 +135,10 @@ valid_task_id() {
   [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$ ]]
 }
 
+# Le jeton de bail circule dans les requêtes : HTTPS exigé, sauf pour un guichet local (développement).
 valid_origin() {
-  [[ $1 =~ ^https?://([A-Za-z0-9.-]+|\[[[:xdigit:]:]+\])(:[0-9]+)?$ ]]
+  [[ $1 =~ ^https://([A-Za-z0-9.-]+|\[[[:xdigit:]:]+\])(:[0-9]+)?$ ]] ||
+    [[ $1 =~ ^http://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$ ]]
 }
 
 valid_role() {
@@ -306,7 +315,7 @@ next_task() {
   fi
   [[ ${#handle} -le 39 && $handle =~ ^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$ ]] ||
     die "Définissez BDL_HANDLE avec un pseudo GitHub valide."
-  valid_origin "$origin" || die "BDL_ORIGIN doit être une origine HTTP(S)."
+  valid_origin "$origin" || die "BDL_ORIGIN doit être une origine HTTPS (HTTP admis pour localhost seulement)."
   valid_role "$role" || die "BDL_ROLE invalide."
   valid_family "$family" || die "BDL_FAMILY invalide."
   valid_model "$model" || die "BDL_MODEL doit tenir sur une ligne."
@@ -345,7 +354,32 @@ next_task() {
     | select(.task.allowed_paths | type == "array" and length > 0 and all(.[]; type == "string" and test($path_pattern)))
     | . + {origin: $origin, family: $family, model: $model}
   ' "$response" > "$temp_lease" || die "Réponse de réservation invalide."
-  mv -f -- "$temp_lease" "$lease_file"
+  # Le bail n'est publié au chemin partagé que sous le verrou : une suppression en cours (410 d'un ancien jeton) ne
+  # peut pas le retirer. Avant toute attente, il est d'abord conservé à part, dans un fichier propre à cette
+  # réservation (<id>.pending.XXXXXXXX, hors du motif *.json) : une interruption, une attente dépassée (400 essais de
+  # 50 ms, BDL_NEXT_LOCK_TRIES) ou une réservation concurrente de la même tâche ne le perd ni ne l'écrase jamais.
+  # Sous le verrou, un bail local plus récent (autre jeton, échéance plus tardive) n'est jamais remplacé.
+  # Chaque déplacement est contrôlé (next_tasks appelle next_task hors de set -e) : sur échec, le fichier qui porte le
+  # nouveau jeton est conservé et nommé, le verrou est rendu, et la commande échoue.
+  local pending kept
+  if ! pending=$(mktemp "$lease_dir/$task_id.pending.XXXXXXXX") || ! mv -f -- "$temp_lease" "$pending"; then
+    [[ -z ${pending:-} || -s $pending ]] || rm -f -- "$pending"
+    kept=$temp_lease
+    temp_lease=
+    die "Tâche $task_id réservée, mais le bail n’a pas pu être mis de côté : il est conservé dans $kept. Renommez-le en $lease_file."
+  fi
+  temp_lease=
+  lease_lock "${BDL_NEXT_LOCK_TRIES:-400}" ||
+    die "Tâche $task_id réservée, mais le verrou des baux est resté occupé : le bail est conservé dans $pending. Quand aucune autre commande bdl ne tourne, renommez-le en $lease_file."
+  if [[ -f $lease_file ]] && newer_lease "$lease_file" "$pending"; then
+    lease_unlock
+    die "Tâche $task_id : un bail plus récent est déjà enregistré dans $lease_file ; il est conservé. Le bail de cette réservation reste dans $pending."
+  fi
+  if ! mv -f -- "$pending" "$lease_file"; then
+    lease_unlock
+    die "Tâche $task_id réservée, mais le bail n’a pas pu être enregistré : il est conservé dans $pending. Renommez-le en $lease_file."
+  fi
+  lease_unlock
   first_path=$(jq -r '.task.allowed_paths[0]' "$lease_file")
   if [[ $first_path == *.catala_fr ]]; then
     [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
@@ -411,30 +445,121 @@ desk_post() {
   # Le secret passe par stdin pour rester hors des arguments de processus de curl.
   printf 'url = "%s/desk/%s?lease=%s%s"\n' "$origin" "$action" "$lease" "$query" |
     curl --disable --silent --max-time 15 --globoff --request POST --header "Origin: $origin" \
-      --config - --output /dev/null --write-out '%{http_code}' ||
+      --config - --output "${desk_body:-/dev/null}" --write-out '%{http_code}' ||
     die "Impossible de joindre le guichet."
 }
 
+# Verrou des fichiers de bail : toute écriture (next) et toute suppression (410, libération) d'un bail local passent
+# par lui, pour qu'aucune réponse concurrente ne retire une réservation écrite entre-temps. mkdir est atomique sur
+# tous les systèmes (flock manque sous macOS). Le verrou n'est jamais retiré automatiquement : un détenteur suspendu
+# puis repris supprimerait sinon un bail publié entre-temps. Les interruptions (INT, TERM, HUP) sont différées
+# pendant la section critique (quelques millisecondes) puis relayées : seul un processus tué brutalement (kill -9)
+# laisse le verrou, et le message indique alors comment le retirer à la main. Attente bornée par BDL_LOCK_TRIES
+# essais de 50 ms (400 par défaut, ou le nombre passé en argument), interrompue par un signal ; au-delà, lease_lock
+# échoue sans quitter le script.
+lease_lock() {
+  local lock=$lease_dir/.lock tries=0 max=${1:-${BDL_LOCK_TRIES:-400}}
+  [[ $max =~ ^[0-9]+$ ]] || max=400
+  lease_signal=
+  trap 'lease_signal=INT' INT
+  trap 'lease_signal=TERM' TERM
+  trap 'lease_signal=HUP' HUP
+  until mkdir -- "$lock" 2>/dev/null; do
+    # Interruption pendant l'attente : relayée aussitôt (le verrou n'est pas tenu).
+    [[ -z $lease_signal ]] || { lease_restore_signals; return 1; }
+    if (( ++tries > max )); then
+      lease_restore_signals
+      printf 'Verrou des baux occupé (%s). Si aucune autre commande bdl ne tourne, supprimez ce dossier (rmdir) puis relancez.\n' "$lock" >&2
+      return 1
+    fi
+    sleep 0.05
+  done
+  lease_locked=1
+}
+lease_locked=0
+lease_signal=
+lease_unlock() {
+  (( ! lease_locked )) || rmdir -- "$lease_dir/.lock" 2>/dev/null || true
+  lease_locked=0
+  lease_restore_signals
+}
+# Rétablit les signaux et relaie une interruption reçue pendant la section critique.
+lease_restore_signals() {
+  trap - INT TERM HUP
+  [[ -z $lease_signal ]] || kill -s "$lease_signal" "$BASHPID"
+}
+
+# Retire le fichier du bail seulement s'il porte encore le jeton de la requête : une réservation écrite entre-temps
+# au même chemin (autre jeton) n'est jamais supprimée. La comparaison et la suppression se font sous le verrou ; sans
+# verrou, le fichier est conservé (le bail clos sera retiré par la prochaine commande).
+drop_lease_file() {
+  [[ -n ${lease_file:-} ]] || return 0
+  lease_lock || { printf 'Fichier du bail conservé : %s.\n' "$lease_file" >&2; return 0; }
+  if [[ -f $lease_file && $(jq -r '.lease // empty' "$lease_file" 2>/dev/null) == "$lease" ]]; then
+    rm -f -- "$lease_file"
+  fi
+  lease_unlock
+}
+
+# newer_lease <existant> <nouveau> : vrai si le bail existant porte un autre jeton et une échéance plus tardive.
+newer_lease() {
+  local deadline='.expires_at | strings | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601'
+  jq -ne --slurpfile old "$1" --slurpfile new "$2" "
+    (\$old[0].lease != \$new[0].lease) and ((\$old[0] | $deadline) > (\$new[0] | $deadline))
+  " >/dev/null 2>&1
+}
+
 beat() {
-  local status
+  local status attempt=0
   status=$(desk_post beat)
+  # Quota du guichet (HTTP 429) : nouvel essai après la fenêtre, comme pour release, pour ne pas confondre une
+  # limitation avec un bail repris.
+  while [[ $status == 429 ]] && (( ++attempt <= 3 )); do
+    printf 'Quota du guichet atteint : nouvel essai dans %s s.\n' "${BDL_THROTTLE_SECONDS:-60}" >&2
+    sleep "${BDL_THROTTLE_SECONDS:-60}"
+    status=$(desk_post beat)
+  done
   case $status in
     200) printf 'Bail renouvelé.\n' ;;
-    410) rm -f -- "$lease_file"; printf 'STOPPED\n'; return 1 ;;
+    410) drop_lease_file; printf 'STOPPED\n'; return 1 ;;
     *) die "Renouvellement refusé (HTTP $status)." ;;
   esac
+}
+
+# beat_for <secondes> : renouvelle le bail et exige qu'il reste actif au moins ce délai (limite de 6 h comprise),
+# d'après l'échéance renvoyée par le guichet.
+beat_for() {
+  local min=$1 body remaining
+  body=$(mktemp "$lease_dir/.beat.XXXXXXXX")
+  # beat peut quitter le script (die) : le corps de réponse est retiré dans tous les cas.
+  trap 'rm -f -- "${body:-}"' EXIT
+  local said
+  # STOPPED (HTTP 410) reste visible : seul « Bail renouvelé. » est remplacé par la marge restante.
+  said=$(desk_body=$body beat) || { [[ $said != *STOPPED* ]] || printf 'STOPPED\n'; rm -f -- "$body"; trap - EXIT; return 1; }
+  # Échéance ISO 8601 en UTC (toISOString du guichet) convertie par jq, sur Linux comme sur macOS (le date BSD ne lit
+  # pas cette forme). Fraction de seconde ignorée.
+  local deadline
+  deadline=$(jq -er '.expires_at | strings | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601 | floor' "$body" 2>/dev/null) ||
+    deadline=
+  rm -f -- "$body"
+  trap - EXIT
+  [[ $deadline =~ ^[0-9]+$ ]] || { printf 'Bail renouvelé, mais échéance illisible.\n' >&2; return 1; }
+  remaining=$(( deadline - $(date +%s) ))
+  (( remaining >= min )) || { printf 'Bail renouvelé, mais actif encore %s s seulement.\n' "$remaining" >&2; return 1; }
+  printf 'Bail actif encore %s s (échéance %s).\n' "$remaining" "$deadline"
 }
 
 # Pendant une commande longue (contrôle Catala, dépôt via gh), les baux de CETTE commande sont
 # renouvelés en arrière-plan toutes les BDL_KEEPALIVE_SECONDS (300 par défaut) : un agent occupé ne
 # perd plus sa tâche faute de battement. Le renouvellement ne supprime jamais un bail local : sur HTTP
-# 410 il pose un marqueur <id>.stopped (le jeton refusé), lu avant tout envoi Git (abort_if_revoked) et
+# 410 il pose un marqueur <id>.stopped (le jeton refusé), lu avant tout envoi Git et
 # en fin de commande (stop_keepalive), qui signalent STOPPED. Le fichier du bail refusé est retiré plus
 # tard par beat ou release, qui reçoivent eux aussi 410 : aucune suppression concurrente, donc aucun
 # verrou. Seul un 410 arrête ; panne réseau, 429 ou autre réponse : on continue.
 # Les battements d'un lot sont espacés de BDL_BEAT_SPACING secondes (2,1 par défaut) pour rester sous
 # le quota du guichet (30 requêtes par minute et par IP).
-# BDL_KEEPALIVE=0 désactive ce renouvellement (tests, ou agent qui bat lui-même).
+# BDL_KEEPALIVE=0 désactive ce renouvellement (tests, ou agent qui bat lui-même) ; jamais la confirmation des baux
+# avant publication (handoff_leases).
 keepalive_pid=
 keepalive_ids=()
 keepalive_enabled() { [[ ${BDL_KEEPALIVE:-1} != 0 ]]; }
@@ -540,15 +665,8 @@ consume_revocations() {
   done
 }
 
-# Avant tout envoi Git : si le guichet a déjà repris une tâche, on n'ouvre pas de PR pour elle.
-abort_if_revoked() {
-  keepalive_enabled || return 0
-  local revoked=()
-  consume_revocations
-  (( ${#revoked[@]} == 0 )) || die "STOPPED : le guichet a repris ${revoked[*]} ; aucune PR n'est ouverte. Arrêtez-vous."
-}
-
-# Arrête l'arrière-plan ; si le guichet a repris une des tâches pendant la commande, le signale.
+# Arrête l'arrière-plan (battement en vol attendu) ; si le guichet a repris une des tâches pendant la
+# commande, le signale. Appelé avant tout envoi Git, puis en fin de commande (sans effet la seconde fois).
 stop_keepalive() {
   local revoked=()
   if [[ -n $keepalive_pid ]]; then
@@ -561,20 +679,84 @@ stop_keepalive() {
   (( ${#revoked[@]} == 0 )) || die "STOPPED : le guichet a repris ${revoked[*]} pendant la commande. Arrêtez-vous."
 }
 
+# Jeton attendu d'une reprise de lot, lu dans BDL_LEASE_TOKEN : jamais en argument, où « ps » le montrerait.
+expected_token() {
+  [[ $bdl_lease_token =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] ||
+    die "Jeton de bail attendu dans BDL_LEASE_TOKEN."
+  printf '%s' "$bdl_lease_token"
+}
+
+# release <motif> [conserver] : avec « conserver », aucun fichier local n'est supprimé (rejeu d'un dépôt dont le
+# bail local a déjà disparu, pendant qu'une autre commande peut en réserver un nouveau).
+# Avant la publication (branche, commit, envoi), quel que soit BDL_KEEPALIVE : le renouvellement en arrière-plan
+# est arrêté (battement en vol attendu, reprise apprise signalée), puis chaque bail doit être renouvelé et confirmé
+# par le guichet, sous le jeton et l'origine relevés pour la publication (tableaux published_lease et
+# published_origin de l'appelant), avec au moins BDL_HANDOFF_MIN secondes restantes (600 par défaut, limite de
+# 6 h comprise). Une réponse 429 est réessayée ; toute autre absence de confirmation arrête la commande avant
+# toute modification Git. Les échéances sont gardées pour check_margin, juste avant l'envoi.
+declare -A handoff_deadline=()
+handoff_min() {
+  local min=${BDL_HANDOFF_MIN:-600}
+  [[ $min =~ ^[0-9]{1,5}$ ]] || min=600
+  # Au moins 5 s : une marge nulle laisserait publier un bail sur le point d'expirer.
+  min=$((10#$min))
+  (( min >= 5 )) || min=5
+  printf '%s' "$min"
+}
+handoff_leases() {
+  stop_keepalive
+  local id first=1 min out deadline
+  min=$(handoff_min)
+  handoff_deadline=()
+  for id in "$@"; do
+    (( first )) || sleep "$(beat_spacing)"
+    first=0
+    out=$(
+      load_lease "$id" &&
+        [[ $lease == "${published_lease[$id]}" && $origin == "${published_origin[$id]}" ]] ||
+        { printf 'Le bail local de %s n’est plus celui relevé pour la publication.\n' "$id" >&2; exit 1; }
+      beat_for "$min"
+    ) || {
+      # Bail clos par le guichet (HTTP 410) : STOPPED, distinct d'un échec temporaire qu'on peut relancer.
+      [[ $out != *STOPPED* ]] || die "STOPPED : le guichet a clos le bail de $id. Rien n’est publié ; ne déposez pas cette tâche."
+      die "Bail de $id non confirmé par le guichet avant la publication : rien n’est publié. Relancez plus tard, ou rendez la tâche."
+    }
+    deadline=$(sed -n 's/^Bail actif encore -\{0,1\}[0-9]* s (échéance \([0-9]*\))\.$/\1/p' <<<"$out")
+    [[ -n $deadline ]] || die "Échéance du bail de $id illisible : rien n’est publié."
+    handoff_deadline[$id]=$deadline
+  done
+  # Les baux sont renouvelés l'un après l'autre : la marge de chacun est recalculée après le dernier.
+  check_margin "au moment de publier : rien n’est publié" "$@"
+}
+# check_margin <contexte> <id>... : chaque bail garde encore la marge exigée, d'après l'échéance du guichet.
+check_margin() {
+  local context=$1 id now min
+  shift
+  min=$(handoff_min)
+  now=$(date +%s)
+  for id in "$@"; do
+    (( handoff_deadline[$id] - now >= min )) ||
+      die "Bail de $id actif encore $(( handoff_deadline[$id] - now )) s seulement $context. Relancez la commande."
+  done
+}
+
 release() {
-  local status attempt=0
+  local status attempt=0 keep=${2:-}
   status=$(desk_post release "&reason=$1")
   # Quota du guichet (HTTP 429, AGENTS.md §6) : une libération n'est jamais perdue pour autant. On
   # attend la fin de la fenêtre d'une minute (BDL_THROTTLE_SECONDS) puis on réessaie, trois fois au plus.
   # Utile surtout pour submit-batch, qui enchaîne jusqu'à 100 libérations après l'ouverture de la PR.
-  while [[ $status == 429 ]] && (( ++attempt <= 3 )); do
+  # BDL_RELEASE_RETRIES (3 par défaut, de 0 à 9) : la reprise d'un lot le met à 0 et relit la PR entre deux essais.
+  local retries=${BDL_RELEASE_RETRIES:-3}
+  [[ $retries =~ ^[0-9]$ ]] || retries=3
+  while [[ $status == 429 ]] && (( ++attempt <= retries )); do
     printf 'Quota du guichet atteint : nouvel essai dans %s s.\n' "${BDL_THROTTLE_SECONDS:-60}" >&2
     sleep "${BDL_THROTTLE_SECONDS:-60}"
     status=$(desk_post release "&reason=$1")
   done
   case $status in
-    204) rm -f -- "$lease_file" ;;
-    410) rm -f -- "$lease_file"; die STOPPED ;;
+    204) [[ -n $keep ]] || drop_lease_file ;;
+    410) [[ -n $keep ]] || drop_lease_file; die STOPPED ;;
     *) die "Libération refusée (HTTP $status)." ;;
   esac
 }
@@ -745,10 +927,12 @@ check_task() {
     trap - EXIT
     return 0
   fi
-  if [[ -n ${lease_file:-} ]]; then
-    jq -e '(.task.blind_to // []) == []' "$lease_file" >/dev/null ||
-      die "Le contrôle parcourt le corpus et cette tâche déclare des fichiers à garder aveugles."
-  fi
+  # Le contrôle complet lit tout le corpus : aucun bail du lot ne doit déclarer de fichiers aveugles.
+  local checked_lease
+  for checked_lease in "${path_leases[@]}" ${lease_file:+"$lease_file"}; do
+    jq -e '(.task.blind_to // []) == []' "$checked_lease" >/dev/null ||
+      die "Le contrôle parcourt le corpus et une tâche déclare des fichiers à garder aveugles."
+  done
   bun scripts/check-corpus-pr.ts
   if (( ${#sheet_paths[@]} )); then
     sheet_dir=$(mktemp -d)
@@ -883,7 +1067,37 @@ submit() {
     die "L’index Git contient déjà des modifications. Utilisez un index vide pour soumettre la tâche."
   fi
   base=$(base_branch)
-  from_base "$base" || die "Partez de $base pour soumettre un seul commit."
+  # Reprise d'un dépôt arrêté après le commit (marge insuffisante avant l'envoi) : la branche corpus/<id> porte un
+  # seul commit de cette tâche au-dessus de la base, limité à ses chemins, et n'est pas encore sur origin. Ce commit
+  # est repris tel quel, avec la même confirmation du bail et de sa marge avant l'envoi.
+  local resume=0 changed
+  if [[ $(git symbolic-ref --quiet --short HEAD 2>/dev/null) == "corpus/$task_id" ]] &&
+    git log -1 --format=%B | grep -qxF "BugDeLoi-Task: $task_id" &&
+    (( $(git rev-list --parents -n 1 HEAD | wc -w) == 2 )) && git merge-base --is-ancestor HEAD^ "$base" &&
+    ! git ls-remote --exit-code --heads origin "corpus/$task_id" >/dev/null 2>&1; then
+    resume=1
+    # Chemins de la tâche identiques au commit (ni modification ni fichier non suivi) : le contenu contrôlé est
+    # exactement celui qui sera envoyé.
+    local dirty
+    dirty=$(git status --porcelain --untracked-files=all -- "${allowed_paths[@]}") ||
+      die "Lecture de l’état de corpus/$task_id impossible."
+    [[ -z $dirty ]] ||
+      die "Des modifications non commitées existent sur corpus/$task_id : commitez-les ou retirez-les avant de reprendre."
+    local allowed inside changes
+    # Sans détection des renommages : l'ancien chemin d'un fichier déplacé est contrôlé lui aussi.
+    changes=$(git diff --no-renames --name-only HEAD^ HEAD) || die "Lecture du commit de corpus/$task_id impossible."
+    while IFS= read -r changed; do
+      [[ -n $changed ]] || continue
+      inside=0
+      for allowed in "${allowed_paths[@]}"; do
+        [[ $changed == "$allowed" || $changed == "${allowed%/}/"* ]] && inside=1
+      done
+      (( inside )) || resume=0
+    done <<<"$changes"
+    (( resume )) || die "Le commit de corpus/$task_id touche des fichiers hors de la tâche : rien n’est envoyé."
+  else
+    from_base "$base" || die "Partez de $base pour soumettre un seul commit."
+  fi
   role=$(jq -er '.task.role | strings' "$lease_file") && valid_role "$role" || die "Rôle du bail invalide."
   family=$(jq -er '.family | strings' "$lease_file") && valid_family "$family" || die "Famille du bail invalide."
   model=$(jq -er '.model | strings | select(length > 0 and (test("[[:cntrl:]]") | not))' "$lease_file") ||
@@ -905,11 +1119,18 @@ submit() {
   fi
   printf -v message '%s\n\nBugDeLoi-Task: %s\nBugDeLoi-Role: %s\nBugDeLoi-Family: %s\nBugDeLoi-Model: %s' \
     "$title" "$task_id" "$role" "$family" "$model"
-  git switch -c "$branch"
-  git --literal-pathspecs add -- "${allowed_paths[@]}"
-  git --literal-pathspecs commit --only -m "$message" -- "${allowed_paths[@]}"
-  abort_if_revoked
+  local -A published_lease=([$task_id]=$lease) published_origin=([$task_id]=$origin)
+  handoff_leases "$task_id"
+  if (( resume )); then
+    printf 'Reprise du commit %s de %s.\n' "$(git rev-parse --short HEAD)" "$branch"
+  else
+    git switch -c "$branch"
+    git --literal-pathspecs add -- "${allowed_paths[@]}"
+    git --literal-pathspecs commit --only -m "$message" -- "${allowed_paths[@]}"
+  fi
+  check_margin "avant l’envoi : rien n’est envoyé, le commit reste local (relancez submit $task_id pour le reprendre)" "$task_id"
   git push --set-upstream origin "$branch"
+  start_keepalive "$task_id"
   open_pr "$base" "$branch" "$title" "$message$(pr_notes_section "${allowed_paths[@]}")" ||
     die "Création de la PR échouée. La branche $branch est sur origin et le bail est conservé."
   release submitted
@@ -918,6 +1139,7 @@ submit() {
 submit_batch() {
   local id first title message branch base batch_role= item_role trailers= body= family_seen= model_seen= art_num art_list=
   local -a batch_paths=() art_nums=() ids=("$@")
+  declare -A published_lease=() published_origin=()
   need gh
   (( ${#ids[@]} >= 2 )) || die "Usage : submit-batch <task_id> <task_id>... (au moins deux tâches)."
   (( ${#ids[@]} <= 100 )) || die "Un lot compte au plus 100 tâches."
@@ -937,12 +1159,17 @@ submit_batch() {
     [[ -z $family_seen || $family_seen == "$family" ]] || die "Un lot vient d’une seule famille de modèles."
     family_seen=$family
     model_seen=$model
-    jq -e '(.task.blind_to // []) == []' "$lease_file" >/dev/null ||
+    # Une tâche aveugle n'entre dans un lot que s'il ne contient que des oracles : check_task les valide alors
+    # chacun contre son propre bail, sans parcourir le corpus.
+    [[ $item_role == oracle ]] || jq -e '(.task.blind_to // []) == []' "$lease_file" >/dev/null ||
       die "La tâche $id déclare des fichiers à garder aveugles : soumettez-la seule."
     load_paths
     batch_paths+=("${allowed_paths[@]}")
     art_num=$(jq -r '.task.context_pack.article_number | if type == "string" and length > 0 then gsub("[[:cntrl:]]"; " ") else "" end' "$lease_file")
     [[ -z $art_num ]] || art_nums+=("$art_num")
+    # Jeton relevé avant toute publication : la reprise ne rendra que ce bail-là.
+    published_lease[$id]=$lease
+    published_origin[$id]=$origin
     trailers+="BugDeLoi-Task: $id"$'\n'
     body+="- \`$id\` : \`${allowed_paths[0]}\`"$'\n'
   done
@@ -957,6 +1184,7 @@ submit_batch() {
     case $batch_role in
       analyst) title="Analyser ${#ids[@]} articles ($art_list)" ;;
       translate) title="Traduire ${#ids[@]} articles en Catala ($art_list)" ;;
+      oracle) title="Ajouter les oracles de ${#ids[@]} articles ($art_list)" ;;
       *) title="Contribuer à ${#ids[@]} tâches $batch_role ($art_list)" ;;
     esac
   else
@@ -965,20 +1193,128 @@ submit_batch() {
   printf -v message '%s\n\n%sBugDeLoi-Role: %s\nBugDeLoi-Family: %s\nBugDeLoi-Model: %s' \
     "$title" "$trailers" "$batch_role" "$family_seen" "$model_seen"
   branch=corpus/lot-$first
+  # Un lot dont un bail n'est pas confirmé n'est jamais publié : ni branche, ni commit, ni fichier de reprise.
+  handoff_leases "${ids[@]}"
   git switch -c "$branch"
   git --literal-pathspecs add -- "${batch_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${batch_paths[@]}"
-  abort_if_revoked
+  # Reprise liée à ce commit, écrite avant l'envoi de la branche : un fichier local et privé (les jetons de bail
+  # ne vont jamais dans la PR), nommé d'après le commit. Elle ne rend rien tant qu'aucune PR ouverte sur cette
+  # branche ne contient ce commit (des commits de relecture peuvent s'y ajouter), puis tente chaque tâche non
+  # encore rendue, même après un échec. Seul un dépôt confirmé par le guichet (HTTP 204) est consigné comme
+  # rendu ; un bail disparu sans cette trace reste signalé.
+  local sha target recovery acked
+  sha=$(git rev-parse HEAD)
+  if [[ $base == upstream/* ]]; then target=$(github_slug upstream) || target=; else target=$(github_slug origin) || target=; fi
+  recovery=.bdl/batches/${branch//\//_}-${sha:0:12}.sh
+  acked=${recovery%.sh}.rendues
+  mkdir -p .bdl/batches
+  # Écrit à côté puis renommé : le fichier n'existe sous son nom qu'une fois le lot entier consigné.
+  (umask 077; {
+    printf '#!/usr/bin/env bash\n# Reprise du lot %s (commit %s).\nset -uo pipefail\n' "$branch" "$sha"
+    printf 'cd -- "$(git rev-parse --show-toplevel)" || exit 1\n'
+    # État de chaque PR de la branche qui contient le commit du lot : OPEN ou MERGED, publié ; CLOSED, fermé
+    # sans fusion par décision humaine, jamais republié par la reprise.
+    # L'état est relu avant chaque dépôt : une PR fermée pendant la reprise arrête les dépôts suivants.
+    printf 'pr_states() { gh pr list%s --head %q --state all --json state,commits --jq %q; }\n' \
+      "${target:+ --repo $(printf %q "$target")}" "$branch" \
+      "[.[] | select(any(.commits[]?; .oid == \"$sha\")) | .state] | unique | .[]"
+    printf 'states=$(pr_states) || exit 1\n'
+    printf 'acked=%q\nstatus=0\n' "$acked"
+    # Sans PR : chaque bail du lot est renouvelé sous son jeton publié avant d'autoriser la publication.
+    # Chaque bail doit rester actif 15 minutes après son renouvellement, et la passe durer moins de 10 minutes :
+    # au message final, chacun a donc encore 5 minutes au moins.
+    printf 'if ! grep -qxE "OPEN|MERGED" <<<"$states" && grep -qx CLOSED <<<"$states"; then\n'
+    printf '  echo "La PR du lot %s a été fermée sans fusion : rien n’est rendu ni republié sans décision explicite du mainteneur." >&2\n  exit 1\nfi\n' "$branch"
+    # Des tâches déjà rendues prouvent une publication antérieure : si plus aucune PR ne contient le commit
+    # (branche réécrite, PR supprimée), leurs jetons sont consommés et rien n'autorise une nouvelle publication.
+    printf 'if ! grep -qxE "OPEN|MERGED" <<<"$states" && [[ -s $acked ]]; then\n'
+    printf '  echo "Des tâches du lot %s sont déjà rendues ($acked), mais plus aucune PR ne contient le commit %s : rien n’est republié. Réconciliez à la main (PR, branche, fiches /taches) avec le mainteneur." >&2\n  exit 1\nfi\n' "$branch" "${sha:0:12}"
+    printf 'if ! grep -qxE "OPEN|MERGED" <<<"$states"; then\n  started=$(date +%%s)\n'
+    for id in "${ids[@]}"; do
+      printf '  if grep -qsxF %q "$acked"; then :\n' "$id"
+      # Bail clos par le guichet (410) : STOPPED, distinct d'un échec temporaire ; aucun des deux n'autorise à publier.
+      printf '  elif ! out=$(BDL_LEASE_TOKEN=%q %q beat %q --lease --min 900); then\n' "${published_lease[$id]}" "$bdl_self" "$id"
+      printf '    if [[ $out == *STOPPED* ]]; then echo "STOPPED : le guichet a clos le bail de %s ; ne déposez pas cette tâche." >&2\n' "$id"
+      printf '    else echo "%s : bail non confirmé (repris, ou guichet indisponible)" >&2; fi\n    status=1\n  fi\n' "$id"
+    done
+    printf '  if (( ! status && $(date +%%s) - started > 600 )); then echo "Renouvellement trop long : relancez ce fichier avant de publier." >&2; status=1\n'
+    printf '  elif (( status )); then echo "Un bail du lot n’est pas confirmé : ne publiez pas la branche %s. Relancez ce fichier plus tard si le guichet était indisponible." >&2\n' "$branch"
+    printf '  else echo "Aucune PR ouverte sur %s ne contient le commit %s. Baux du lot actifs encore 5 minutes au moins : envoyez la branche et ouvrez la PR tout de suite, puis relancez ce fichier." >&2; fi\n' \
+      "$branch" "${sha:0:12}"
+    printf '  exit 1\nfi\n'
+    # deposit <id> <jeton> <origine> : l'état de la PR est relu avant chaque essai (429 compris) ; si plus aucune
+    # PR ouverte ou fusionnée ne contient le commit, arrêt sans rien rendre. Fichier local portant le jeton publié :
+    # dépôt sous ce bail. Fichier disparu (réponse perdue, interruption) ou remplacé par une réservation plus
+    # récente : le même dépôt est rejoué sous le jeton publié sans toucher au fichier ; le guichet le confirme
+    # (204) s'il a déjà été accepté sous ce jeton, 410 sinon. Les 429 remontent ici (BDL_RELEASE_RETRIES=0).
+    printf 'bdl=%q\nsha12=%q\n' "$bdl_self" "${sha:0:12}"
+    cat <<'EOS'
+deposit() {
+  local id=$1 token=$2 origin=$3 file=.bdl/leases/$1.json try out
+  for try in 1 2 3 4; do
+    states=$(pr_states) || exit 1
+    if ! grep -qxE "OPEN|MERGED" <<<"$states"; then
+      echo "Plus aucune PR ouverte ou fusionnée ne contient le commit $sha12 : rien d’autre n’est rendu sans décision explicite du mainteneur." >&2
+      exit 1
+    fi
+    if [[ -e $file && $(jq -r '.lease // empty' "$file" 2>/dev/null) == "$token" ]]; then
+      out=$(BDL_RELEASE_RETRIES=0 BDL_LEASE_TOKEN=$token "$bdl" release "$id" submitted --lease 2>&1) && return 0
+    else
+      out=$(BDL_RELEASE_RETRIES=0 BDL_LEASE_TOKEN=$token "$bdl" redeposit "$id" "$origin" 2>&1) && return 0
+    fi
+    [[ -z $out ]] || printf '%s\n' "$out" >&2
+    [[ $out == *"HTTP 429"* ]] || return 1
+    (( try < 4 )) || return 1
+    echo "Quota du guichet atteint : nouvel essai dans ${BDL_THROTTLE_SECONDS:-60} s, après relecture de la PR." >&2
+    sleep "${BDL_THROTTLE_SECONDS:-60}"
+  done
+  return 1
+}
+EOS
+    for id in "${ids[@]}"; do
+      printf 'if grep -qsxF %q "$acked"; then echo "Déjà rendue : %s"\n' "$id" "$id"
+      printf 'elif deposit %q %q %q; then\n' "$id" "${published_lease[$id]}" "${published_origin[$id]}"
+      printf '  if echo %q >> "$acked"; then echo "Tâche déposée : %s"\n' "$id" "$id"
+      printf '  else echo "%s : dépôt accepté par le guichet mais non consigné dans $acked" >&2; status=1; fi\n' "$id"
+      printf 'else\n  [[ $(jq -r ".lease // empty" .bdl/leases/%q.json 2>/dev/null) == %q ]] || echo "%s : bail clos sans dépôt confirmé par le guichet ; voir sa fiche /taches, à signaler dans la PR" >&2\n  status=1\nfi\n' \
+        "$id" "${published_lease[$id]}" "$id"
+    done
+    printf 'exit "$status"\n'
+  } > "$recovery.tmp")
+  mv -f -- "$recovery.tmp" "$recovery"
+  # Le fichier de reprise ne tient le lot pour publié qu'après avoir trouvé une PR qui contient ce commit.
+  check_margin "avant l’envoi : rien n’est envoyé, le commit reste local (reprise : bash $recovery)" "${ids[@]}"
   git push --set-upstream origin "$branch"
+  start_keepalive "${ids[@]}"
   open_pr "$base" "$branch" "$title" \
     "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
       "${#ids[@]}" "$batch_role" "$body" "$family_seen" "$model_seen")$(pr_notes_section "${batch_paths[@]}")" ||
-    die "Création de la PR échouée. La branche $branch est sur origin et les baux sont conservés."
+    die "Création de la PR échouée. La branche $branch est sur origin et les baux sont conservés. Lancez bash $recovery : il vérifie les baux du lot et dit s’il faut ouvrir la PR."
+  # La PR est ouverte : chaque libération est tentée, même après un échec. Les dépôts confirmés sont consignés
+  # pour la reprise, qui rend les tâches restantes sans republier la PR.
+  local -a pending=()
+  local unconfirmed=0
   for id in "${ids[@]}"; do
-    load_lease "$id"
-    release submitted
-    printf 'Tâche déposée : %s\n' "$id"
+    # Bail absent ou remplacé depuis la publication : rien n'est rendu sous un autre jeton.
+    if (load_lease "$id" && [[ $lease == "${published_lease[$id]}" ]] && release submitted); then
+      if printf '%s\n' "$id" >> "$acked"; then
+        printf 'Tâche déposée : %s\n' "$id"
+      else
+        printf '%s : dépôt accepté par le guichet mais non consigné dans %s\n' "$id" "$acked" >&2
+        unconfirmed=1
+      fi
+    else
+      pending+=("$id")
+    fi
   done
+  if (( ${#pending[@]} )); then
+    printf 'PR ouverte, mais %s tâche(s) non rendue(s) : %s.\n' "${#pending[@]}" "${pending[*]}" >&2
+    printf 'Ne relancez pas submit-batch. Lancez bash %s : il vérifie la PR, puis rend ces tâches.\n' "$recovery" >&2
+    exit 1
+  fi
+  (( unconfirmed == 0 )) || exit 1
+  rm -f -- "$recovery" "$acked"
 }
 
 main() {
@@ -1004,14 +1340,43 @@ main() {
       start_keepalive "$@"
       submit_batch "$@"
       stop_keepalive ;;
+    redeposit)
+      # Réservé aux fichiers de reprise : rejoue le dépôt d'une tâche du lot dont le bail local a disparu.
+      # Le jeton vient de BDL_LEASE_TOKEN, jamais des arguments.
+      [[ $# == 2 ]] || die "Usage : BDL_LEASE_TOKEN=<jeton> redeposit <task_id> <origine>."
+      valid_task_id "$1" || die "Identifiant de tâche invalide."
+      valid_origin "$2" || die "Origine invalide."
+      local replay_token
+      replay_token=$(expected_token)
+      at_repo_root
+      # Un fichier local sous un autre jeton (réservation plus récente) est laissé intact.
+      [[ ! -e $lease_dir/$1.json || $(jq -r '.lease // empty' "$lease_dir/$1.json" 2>/dev/null) != "$replay_token" ]] ||
+        die "Un bail local existe pour $1 sous ce jeton : utilisez release."
+      lease=$replay_token origin=$2 lease_file=
+      release submitted keep ;;
     beat)
-      [[ $# == 1 ]] || die "Usage : beat <task_id> | --all."
-      if [[ $1 == --all ]]; then
+      # « --lease » : reprise d'un lot, qui ne renouvelle que le bail sous lequel le lot a été consigné (jeton
+      # dans BDL_LEASE_TOKEN). « --min <secondes> » : le bail doit rester actif au moins ce délai.
+      local expected_beat= min_remaining=
+      if [[ $# == 4 && $3 == --min ]]; then
+        [[ $4 =~ ^[0-9]{1,5}$ ]] || die "Durée minimale invalide."
+        min_remaining=$((10#$4))
+        set -- "$1" "$2"
+      fi
+      if [[ $# == 2 && $2 == --lease ]]; then
+        expected_beat=$(expected_token)
+      else
+        [[ $# == 1 && -z $min_remaining ]] || die "Usage : beat <task_id> [--lease [--min <secondes>]] | --all."
+      fi
+      if [[ $1 == --all && -z $expected_beat ]]; then
         beat_all
       else
         valid_task_id "$1" || die "Identifiant de tâche invalide."
         load_lease "$1"
-        beat
+        # Le jeton envoyé au guichet est celui qui vient d'être comparé : aucun rechargement entre les deux.
+        [[ -z $expected_beat || $lease == "$expected_beat" ]] ||
+          die "Le bail local de $1 n’est plus celui du lot consigné."
+        if [[ -n $min_remaining ]]; then beat_for "$min_remaining"; else beat; fi
       fi ;;
     check)
       at_repo_root
@@ -1037,14 +1402,23 @@ main() {
         stop_keepalive
       fi ;;
     submit|release)
+      local expected_lease=
       if [[ $command == release ]]; then
-        [[ $# == 2 ]] || die "Usage : release <task_id> <motif>."
+        # « --lease » : reprise d'un lot, qui ne rend que le bail sous lequel la PR a été publiée (jeton dans
+        # BDL_LEASE_TOKEN, jamais en argument).
+        if [[ $# == 3 && $3 == --lease ]]; then
+          expected_lease=$(expected_token)
+        else
+          [[ $# == 2 ]] || die "Usage : release <task_id> <motif> [--lease]."
+        fi
         valid_reason "$2" || die "Motif de libération invalide."
       else
         [[ $# == 1 ]] || die "Usage : $command <task_id>."
       fi
       valid_task_id "$1" || die "Identifiant de tâche invalide."
       load_lease "$1"
+      [[ -z $expected_lease || $lease == "$expected_lease" ]] ||
+        die "Le bail local de $1 n’est plus celui du lot publié : ne le rendez pas comme déposé."
       case $command in
         release) release "$2" ;;
         submit)
