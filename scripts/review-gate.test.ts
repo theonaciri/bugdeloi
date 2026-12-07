@@ -5,6 +5,7 @@ import {
   eventTargets,
   FULL_SCHEDULE,
   hidesHistory,
+  holdSuccesses,
   isGuardReview,
   type Judged,
   LIGHT_SCHEDULE,
@@ -13,6 +14,7 @@ import {
   type PullState,
   pages,
   strictest,
+  type Verdict,
 } from './review-gate.ts'
 
 const head = 'a'.repeat(40)
@@ -372,4 +374,12 @@ describe('PR jugées par un passage d’événement', () => {
     expect(workflow).toContain(`cron: "${FULL_SCHEDULE}"`)
     expect(workflow).toContain(`cron: "${LIGHT_SCHEDULE}"`)
   })
+})
+
+test('une liste relue incomplète retient les succès sans toucher aux refus', () => {
+  const held = { verdict: { state: 'success' as Verdict['state'], reason: 'Approuvé' } }
+  const judged = [held, { verdict: { state: 'failure' as Verdict['state'], reason: 'Refusé' } }]
+  holdSuccesses(judged)
+  expect(judged.map((j) => j.verdict.state)).toEqual(['pending', 'failure'])
+  expect(mergeAction({ autoMergeBy: 'github-actions', pull: null }, held.verdict)).toBe('disarm')
 })

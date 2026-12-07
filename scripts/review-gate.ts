@@ -514,6 +514,16 @@ export function eventTargets(
   return listed.filter((pull) => numbers.has(pull.number) || heads.has(pull.head))
 }
 
+/** Passage partiel dont la liste relue est incomplète : aucun succès n'est publié ni aucune fusion armée. */
+export function holdSuccesses(judged: Pick<Judged, 'verdict'>[]) {
+  for (const entry of judged)
+    if (entry.verdict.state === 'success')
+      entry.verdict = {
+        state: 'pending',
+        reason: 'Liste des PR incomplète ; nouvel essai au prochain passage.',
+      }
+}
+
 /**
  * Un statut porte sur un commit, que plusieurs PR peuvent partager : le verdict le plus sévère l'emporte.
  */
@@ -680,7 +690,6 @@ if (import.meta.main) {
     // Une PR écartée a pu rejoindre depuis la liste le commit d'une PR jugée : la liste est relue juste avant
     // de publier, et ces PR sont jugées à leur tour, jusqu'à ce qu'aucune ne s'ajoute.
     const fresh = await listOpen()
-    if (fresh.truncated) failed = true
     for (;;) {
       const heads = new Set(judged.map((j) => j.head))
       const late = fresh.nodes.filter((p) => !queued.has(p.number) && heads.has(p.head.sha))
@@ -690,6 +699,12 @@ if (import.meta.main) {
         selected.push(p)
       }
       await drain()
+    }
+    if (fresh.truncated) {
+      // Liste relue incomplète : une PR absente peut partager un commit jugé. Aucun succès n'est publié ni
+      // aucune fusion armée ; les succès déjà publiés sur ces commits repassent en attente.
+      failed = true
+      holdSuccesses(judged)
     }
   }
   const waiting: PullState[] = []
