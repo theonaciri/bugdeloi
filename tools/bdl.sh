@@ -419,11 +419,18 @@ desk_post() {
 }
 
 # Retire le fichier du bail seulement s'il porte encore le jeton de la requête : une réservation écrite entre-temps
-# au même chemin (autre jeton) n'est jamais supprimée.
+# au même chemin (autre jeton) n'est jamais supprimée. Sans verrou (flock manque sous macOS) : le fichier est
+# d'abord écarté par un renommage atomique, puis examiné. S'il porte un autre jeton, il est remis par un lien
+# physique, qui échoue plutôt que d'écraser une réservation encore plus récente écrite par next (mv atomique).
 drop_lease_file() {
   [[ -n ${lease_file:-} && -f $lease_file ]] || return 0
-  [[ $(jq -r '.lease // empty' "$lease_file" 2>/dev/null) == "$lease" ]] || return 0
-  rm -f -- "$lease_file"
+  local aside
+  aside=$(mktemp "$lease_dir/.drop.XXXXXXXX") || return 0
+  if ! mv -f -- "$lease_file" "$aside" 2>/dev/null; then rm -f -- "$aside"; return 0; fi
+  if [[ $(jq -r '.lease // empty' "$aside" 2>/dev/null) != "$lease" ]]; then
+    ln -- "$aside" "$lease_file" 2>/dev/null || true
+  fi
+  rm -f -- "$aside"
 }
 
 beat() {
