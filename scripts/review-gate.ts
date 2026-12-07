@@ -294,9 +294,12 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
         moved.add(j.head).add(current)
         if (!heads.has(current) && !destinations.includes(current)) destinations.push(current)
       }
+      // PR non jugées sur un commit jugé (mis en attente) ou sur un commit de destination (qui reçoit l'attente) :
+      // une fusion qu'y aurait armée le robot est retirée.
       for (const [id, current] of now) {
-        if (judgedIds.has(id) || !heads.has(current)) continue
-        moved.add(current)
+        if (judgedIds.has(id)) continue
+        if (heads.has(current)) moved.add(current)
+        else if (!destinations.includes(current)) continue
         strays.push(id)
       }
     } catch (error) {

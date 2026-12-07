@@ -383,6 +383,23 @@ describe('fusion sans humain', () => {
     await apply([judged()], late.effects)
     // Une fusion armée par le robot sur C serait retirée aussi (propriétaire relu).
     expect(late.done).toEqual(['disarm-if-owned PR_3', `publish pending ${head}`])
+    // B part sur un commit où se trouve déjà D, non jugée : une fusion armée par le robot sur D est retirée.
+    const peer = effects(
+      async () =>
+        new Map([
+          ['PR_1', head],
+          ['PR_2', 'elsewhere'],
+          ['PR_4', 'elsewhere'],
+        ]),
+    )
+    await apply([judged(), b], peer.effects)
+    expect(peer.done).toEqual([
+      'disarm-if-owned PR_4',
+      `publish success ${head}`,
+      'arm PR_1',
+      'publish pending old',
+      'publish pending elsewhere sans remplacer un refus',
+    ])
     // Une PR non jugée sur un autre commit ne change rien.
     const unrelated = effects(
       async () =>
