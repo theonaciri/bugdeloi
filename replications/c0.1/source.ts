@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 
 export const source = 'inria/catala-examples'
 export const sourceUrl = 'https://github.com/CatalaLang/catala-examples'
-export const sourceCommit = '9e251b932288cf5f4a74af072d203144a057494b'
+export const sourceCommit = 'cf4c5ea4143f9f9c759628dd4bf94fd29bcdc4f0'
 const sourceRepo = join(homedir(), '.cache/bugdeloi/ext/catala-examples')
 
 async function exec(command: string[]) {

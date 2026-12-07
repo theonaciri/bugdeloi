@@ -524,7 +524,7 @@ export async function publicFindingCounts(database = db()) {
   return { ...totals, byType }
 }
 
-const referenceCommit = '9e251b932288cf5f4a74af072d203144a057494b'
+const referenceCommit = 'cf4c5ea4143f9f9c759628dd4bf94fd29bcdc4f0'
 // Les explications portent sur les versions datées et le code du commit ci-dessus.
 // Une citation seule dans reference_coverage ne suffit pas à expliquer ce que le programme fait.
 const referenceExplanations = [
