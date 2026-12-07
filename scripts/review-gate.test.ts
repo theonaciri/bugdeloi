@@ -3,9 +3,11 @@ import {
   autoMergeable,
   evaluate,
   eventTargets,
+  FULL_SCHEDULE,
   hidesHistory,
   isGuardReview,
   type Judged,
+  LIGHT_SCHEDULE,
   mergeAction,
   needsReview,
   type PullState,
@@ -315,35 +317,55 @@ describe('PR jugées par un passage d’événement', () => {
     { number: 2, head: 'h2', updatedAt: old },
     { number: 3, head: 'h2', updatedAt: old },
     { number: 4, head: 'h4', updatedAt: '2026-12-07T11:50:00Z' },
+    { number: 5, head: 'h4', updatedAt: old },
   ]
   const numbers = (targets: { number: number }[] | null) => targets?.map((t) => t.number) ?? null
 
-  test('la minuterie, le lancement manuel et un événement inconnu jugent toutes les PR', () => {
-    for (const name of ['schedule', 'workflow_dispatch', undefined, 'push'])
-      expect(eventTargets(name, {}, listed, now)).toBeNull()
+  test('la minuterie complète, le lancement manuel et un événement inconnu jugent toutes les PR', () => {
+    for (const [name, event] of [
+      ['schedule', { schedule: FULL_SCHEDULE }],
+      ['workflow_dispatch', {}],
+      [undefined, {}],
+      ['push', {}],
+    ] as const)
+      expect(eventTargets(name, event, listed, now)).toBeNull()
   })
 
-  test('une PR visée entraîne celles de son commit et les PR modifiées récemment', () => {
+  test('une PR visée entraîne celles de son commit, et les PR récentes celles du leur', () => {
     expect(
       numbers(eventTargets('pull_request_target', { pull_request: { number: 2 } }, listed, now)),
-    ).toEqual([2, 3, 4])
+    ).toEqual([2, 3, 4, 5])
     expect(
       numbers(eventTargets('issue_comment', { issue: { number: 1, pull_request: {} } }, listed, now)),
-    ).toEqual([1, 4])
+    ).toEqual([1, 4, 5])
   })
 
-  test('un commentaire d’issue ne vise que les PR modifiées récemment', () => {
-    expect(numbers(eventTargets('issue_comment', { issue: { number: 1 } }, listed, now))).toEqual([4])
+  test('un commentaire d’issue ne vise que les PR récentes et celles de leur commit', () => {
+    expect(numbers(eventTargets('issue_comment', { issue: { number: 1 } }, listed, now))).toEqual([4, 5])
   })
 
   test('un contrôle vise les PR de son commit, même sans liste de PR (fork)', () => {
     expect(
       numbers(eventTargets('check_run', { check_run: { head_sha: 'h2', pull_requests: [] } }, listed, now)),
-    ).toEqual([2, 3, 4])
+    ).toEqual([2, 3, 4, 5])
+  })
+
+  test('la minuterie légère rejuge les PR au statut réussi', () => {
+    expect(numbers(eventTargets('schedule', { schedule: LIGHT_SCHEDULE }, listed, now, [1]))).toEqual([
+      1, 4, 5,
+    ])
   })
 
   test('un événement mal formé retombe sur un passage complet', () => {
     expect(eventTargets('pull_request_target', {}, listed, now)).toBeNull()
     expect(eventTargets('check_run', { check_run: {} }, listed, now)).toBeNull()
+    expect(eventTargets('issue_comment', null, listed, now)).toBeNull()
+    expect(eventTargets('issue_comment', { issue: {} }, listed, now)).toBeNull()
+  })
+
+  test('le workflow déclare les deux minuteries reconnues par le script', async () => {
+    const workflow = await Bun.file(`${import.meta.dir}/../.github/workflows/review-gate.yml`).text()
+    expect(workflow).toContain(`cron: "${FULL_SCHEDULE}"`)
+    expect(workflow).toContain(`cron: "${LIGHT_SCHEDULE}"`)
   })
 })

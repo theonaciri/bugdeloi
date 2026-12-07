@@ -451,21 +451,28 @@ export interface Listed {
 
 /** Une PR modifiée depuis moins longtemps est rejugée à chaque passage, quel que soit l'événement. */
 export const RECENT_MS = 15 * 60_000
+/** Minuteries de `.github/workflows/review-gate.yml` : passage complet, et passage léger entre les deux. */
+export const FULL_SCHEDULE = '0,30 * * * *'
+export const LIGHT_SCHEDULE = '10,20,40,50 * * * *'
 
 /**
  * PR à juger pour l'événement qui a lancé le passage ; null pour toutes (minuterie, lancement manuel,
  * événement inconnu). Chaque passage d'événement ne lit que les PR concernées, pour ménager le quota du
  * jeton Actions ; la minuterie rejuge tout.
  * - Les PR qui partagent le commit d'une PR visée sont jugées avec elle : le statut porte sur le commit.
- * - Les PR modifiées récemment sont rejugées aussi : GitHub ne garde qu'un passage en attente par groupe de
- *   concurrence et abandonne les autres. Un commentaire, un commit ou une revue met à jour la PR, donc un
- *   événement abandonné est rattrapé par le passage suivant, ou au plus tard par la minuterie.
+ * - Les PR modifiées récemment sont rejugées aussi, avec les PR de leur commit : GitHub ne garde qu'un passage
+ *   en attente par groupe de concurrence et abandonne les autres. Un commentaire, un commit ou une revue met à
+ *   jour la PR, donc un événement abandonné est rattrapé par le passage suivant, ou au plus tard par la minuterie.
+ * - Le passage léger de la minuterie rejuge les PR dont le statut est réussi (`succeeded`) : une revue modifiée
+ *   ne lance aucun passage, et une validation des garde-fous modifiée ne doit pas garder un statut réussi plus de
+ *   dix minutes.
  */
 export function eventTargets(
   eventName: string | undefined,
   event: Record<string, unknown> | null,
   listed: Listed[],
   now: number,
+  succeeded: number[] = [],
 ): Listed[] | null {
   const numbers = new Set<number>()
   const heads = new Set<string>()
@@ -473,6 +480,7 @@ export function eventTargets(
     pull_request?: { number?: number }
     issue?: { number?: number; pull_request?: unknown }
     check_run?: { head_sha?: string; pull_requests?: { number?: number }[] }
+    schedule?: string
   }
   switch (eventName) {
     case 'pull_request_target':
@@ -480,9 +488,13 @@ export function eventTargets(
       numbers.add(payload.pull_request.number)
       break
     case 'issue_comment':
+      if (typeof payload.issue?.number !== 'number') return null
       // Un commentaire sur une issue ordinaire ne concerne aucune PR.
-      if (payload.issue?.pull_request && typeof payload.issue.number === 'number')
-        numbers.add(payload.issue.number)
+      if (payload.issue.pull_request) numbers.add(payload.issue.number)
+      break
+    case 'schedule':
+      if (payload.schedule !== LIGHT_SCHEDULE) return null
+      for (const number of succeeded) numbers.add(number)
       break
     case 'check_run':
       // La liste des PR d'un contrôle est vide pour une PR venue d'un fork : le commit suffit.
@@ -494,11 +506,11 @@ export function eventTargets(
     default:
       return null
   }
-  for (const pull of listed) if (numbers.has(pull.number)) heads.add(pull.head)
-  return listed.filter(
-    (pull) =>
-      numbers.has(pull.number) || heads.has(pull.head) || now - Date.parse(pull.updatedAt) < RECENT_MS,
-  )
+  for (const pull of listed) {
+    if (now - Date.parse(pull.updatedAt) < RECENT_MS) numbers.add(pull.number)
+    if (numbers.has(pull.number)) heads.add(pull.head)
+  }
+  return listed.filter((pull) => numbers.has(pull.number) || heads.has(pull.head))
 }
 
 /**
@@ -547,6 +559,32 @@ async function armAutoMerge(pull: PullState) {
   }
 }
 
+/** PR ouvertes dont le dernier commit porte un statut de garde réussi : une seule requête pour toutes. */
+async function succeededPulls(): Promise<number[]> {
+  const data = await graphql<{
+    repository: {
+      pullRequests: {
+        pageInfo: { hasNextPage: boolean }
+        nodes: {
+          number: number
+          commits: { nodes: { commit: { status: { context: { state: string } | null } | null } }[] }
+        }[]
+      }
+    }
+  }>(
+    `query($owner:String!,$name:String!,$context:String!){repository(owner:$owner,name:$name){
+      pullRequests(states:OPEN,first:100){pageInfo{hasNextPage} nodes{number
+        commits(last:1){nodes{commit{status{context(name:$context){state}}}}}}}}}`,
+    { owner, name, context: GATE_CONTEXT },
+  )
+  const { pageInfo, nodes } = data.repository.pullRequests
+  // Liste incomplète : on rejuge tout plutôt que d'oublier une PR réussie.
+  if (pageInfo.hasNextPage) return nodes.map((n) => n.number)
+  return nodes
+    .filter((n) => n.commits.nodes[0]?.commit.status?.context?.state === 'SUCCESS')
+    .map((n) => n.number)
+}
+
 if (import.meta.main) {
   const dryRun = process.env.DRY_RUN === 'true'
   const requestsOnly = process.argv.includes('--request-reviews')
@@ -558,13 +596,26 @@ if (import.meta.main) {
     auto_merge: { enabled_by: { login: string } | null } | null
   }>(`/repos/${repository}/pulls?state=open`)
   const eventPath = process.env.GITHUB_EVENT_PATH
+  const event = eventPath ? JSON.parse(await Bun.file(eventPath).text()) : null
+  const light = process.env.GITHUB_EVENT_NAME === 'schedule' && event?.schedule === LIGHT_SCHEDULE
   const targets = eventTargets(
     process.env.GITHUB_EVENT_NAME,
-    eventPath ? JSON.parse(await Bun.file(eventPath).text()) : null,
+    event,
     open.nodes.map((p) => ({ number: p.number, head: p.head.sha, updatedAt: p.updated_at })),
     Date.now(),
+    light ? await succeededPulls() : [],
   )
+  // File de lecture : une PR dont la lecture révèle un autre commit y ajoute les PR annoncées sur ce commit,
+  // pour que le verdict publié sur un commit tienne compte de toutes les PR qui le partagent.
   const selected = targets ? open.nodes.filter((p) => targets.some((t) => t.number === p.number)) : open.nodes
+  const queued = new Set(selected.map((p) => p.number))
+  const enqueuePeers = (head: string) => {
+    for (const other of open.nodes)
+      if (!queued.has(other.number) && other.head.sha === head) {
+        queued.add(other.number)
+        selected.push(other)
+      }
+  }
   console.log(
     targets
       ? `${selected.length} PR sur ${open.nodes.length} concernées par l'événement.`
@@ -602,6 +653,7 @@ if (import.meta.main) {
       })
       report(error)
     }
+    enqueuePeers(known.head)
   }
   const waiting: PullState[] = []
   if (dryRun) {

@@ -64,9 +64,12 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
 
 ## Limites
 
-- Le statut est recalculé à chaque événement lu sur `main` et toutes les trente minutes : entre deux passages, il
-  peut décrire l'état précédent. Un passage lancé par un événement ne lit que la PR concernée, les PR qui
-  partagent son commit et celles modifiées depuis moins de 15 minutes. Seule la minuterie relit toutes les PR. Le
+- Le statut est recalculé à chaque événement lu sur `main` : entre deux passages, il peut décrire l'état
+  précédent. Un passage lancé par un événement ne lit que la PR concernée, celles modifiées depuis moins de
+  15 minutes et les PR qui partagent leur commit, y compris un commit révélé par la lecture. La minuterie relit
+  toutes les PR toutes les 30 minutes, et entre-temps, toutes les 10 minutes, les PR dont le statut est réussi.
+  Une revue modifiée ne lance aucun passage : une validation des garde-fous modifiée peut donc garder un statut
+  réussi dix minutes au plus, comme avant ce changement. Le
   jeton Actions est limité à 1 000 appels par heure, et un passage complet coûte plusieurs appels par PR ouverte.
   Le 06/12, 17 PR ouvertes en une heure ont épuisé ce quota. L'approbation et les conversations résolues, exigées par GitHub, sont
   immédiates.
