@@ -249,8 +249,10 @@ ni derivation_manuelle qui est réservé aux humains). Les entrées et sorties a
 décimal, montant "1 200 €", date "AAAA-MM-JJ", durée "3 mois" / "1 an") et les types composites Catala :
 liste de … en tableau YAML ([…]), structure en objet ({ champ: valeur }), optionnel de … en null ou
 "Absent" (ou la valeur directe / { Présent: valeur }), énumération en chaîne ("Variante") ou objet à
-une clé ({ Variante: valeur }) quand la variante porte un contenu. Comme une tâche oracle déclare
-blind_to, soumets-la toujours seule avec tools/bdl.sh submit <id> (jamais submit-batch). Un article
+une clé ({ Variante: valeur }) quand la variante porte un contenu. Les tâches oracle se groupent
+entre elles avec tools/bdl.sh submit-batch <id>... : chaque fichier est contrôlé contre la signature
+publique de son propre bail, sans lire le corpus. Un lot d’oracles ne contient que des oracles, et tu
+n’ouvres aucun fichier listé dans le blind_to d’une seule des tâches du lot. Un article
 passe au niveau N3 Testé lorsque tous ses cas d’oracle réussissent en CI sans erreur de conflit ni de
 cas vide, avec au moins un cas issu d’une source non-LLM (AGENTS.md §4.1).
 
@@ -294,10 +296,12 @@ PR ET LOTS
 tools/bdl.sh submit ouvre une PR par tâche, avec un seul commit qui ne contient que le fichier de
 la tâche et les trailers BugDeLoi-Task, BugDeLoi-Role, BugDeLoi-Family et BugDeLoi-Model. Tu peux
 aussi grouper jusqu’à 100 tâches du même rôle dans une PR, sans mélanger fichiers .catala_fr et
-fiches d’analyse : tools/bdl.sh next 5 réserve cinq tâches, tools/bdl.sh beat --all garde toutes
+fiches d’analyse : tools/bdl.sh next 10 réserve dix tâches, tools/bdl.sh beat --all garde toutes
 les réservations en vie, et tools/bdl.sh submit-batch <id>... contrôle le lot, fait un seul commit
-avec une ligne BugDeLoi-Task par tâche, ouvre la PR et rend chaque tâche avec submitted. Travaille
-par lots de 5 articles courts ou de 1 à 2 articles complexes pour limiter les retours de relecture.
+avec une ligne BugDeLoi-Task par tâche, ouvre la PR et rend chaque tâche avec submitted. Préfère
+peu de PR plus grandes : chaque PR consomme une revue de CodeRabbit, dont le quota est limité, et
+des passages de la garde de relecture. Travaille par lots de 10 articles courts ou de 3 à 5 articles
+complexes, et garde au plus deux de tes PR en relecture à la fois.
 Après un dépôt, récupère à nouveau la branche principale du dépôt d’origine selon la commande ci-dessus,
 puis réserve la tâche suivante sans attendre la fin de la relecture, tout en suivant ta PR (section
 suivante).

@@ -745,10 +745,12 @@ check_task() {
     trap - EXIT
     return 0
   fi
-  if [[ -n ${lease_file:-} ]]; then
-    jq -e '(.task.blind_to // []) == []' "$lease_file" >/dev/null ||
-      die "Le contrôle parcourt le corpus et cette tâche déclare des fichiers à garder aveugles."
-  fi
+  # Le contrôle complet lit tout le corpus : aucun bail du lot ne doit déclarer de fichiers aveugles.
+  local checked_lease
+  for checked_lease in "${path_leases[@]}" ${lease_file:+"$lease_file"}; do
+    jq -e '(.task.blind_to // []) == []' "$checked_lease" >/dev/null ||
+      die "Le contrôle parcourt le corpus et une tâche déclare des fichiers à garder aveugles."
+  done
   bun scripts/check-corpus-pr.ts
   if (( ${#sheet_paths[@]} )); then
     sheet_dir=$(mktemp -d)
@@ -937,7 +939,9 @@ submit_batch() {
     [[ -z $family_seen || $family_seen == "$family" ]] || die "Un lot vient d’une seule famille de modèles."
     family_seen=$family
     model_seen=$model
-    jq -e '(.task.blind_to // []) == []' "$lease_file" >/dev/null ||
+    # Une tâche aveugle n'entre dans un lot que s'il ne contient que des oracles : check_task les valide alors
+    # chacun contre son propre bail, sans parcourir le corpus.
+    [[ $item_role == oracle ]] || jq -e '(.task.blind_to // []) == []' "$lease_file" >/dev/null ||
       die "La tâche $id déclare des fichiers à garder aveugles : soumettez-la seule."
     load_paths
     batch_paths+=("${allowed_paths[@]}")
@@ -957,6 +961,7 @@ submit_batch() {
     case $batch_role in
       analyst) title="Analyser ${#ids[@]} articles ($art_list)" ;;
       translate) title="Traduire ${#ids[@]} articles en Catala ($art_list)" ;;
+      oracle) title="Ajouter les oracles de ${#ids[@]} articles ($art_list)" ;;
       *) title="Contribuer à ${#ids[@]} tâches $batch_role ($art_list)" ;;
     esac
   else

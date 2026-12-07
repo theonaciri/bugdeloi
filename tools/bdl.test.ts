@@ -490,6 +490,126 @@ describe('tools/bdl.sh', () => {
     }
   })
 
+  test('submits oracles with blind_to as a batch, each checked against its own lease', async () => {
+    const remote = await mkdtemp(join(tmpdir(), 'bdl-remote-'))
+    const git = (...args: string[]) => {
+      const r = Bun.spawnSync(['git', ...args], { cwd: repo })
+      if (r.exitCode !== 0) throw new Error(r.stderr.toString())
+      return r.stdout.toString()
+    }
+    try {
+      Bun.spawnSync(['git', 'init', '--quiet', '--bare', remote])
+      git('config', 'user.email', 'test@example.invalid')
+      git('config', 'user.name', 'Test')
+      await writeFile(join(repo, 'README'), 'base\n')
+      git('add', 'README')
+      git('commit', '--quiet', '-m', 'base')
+      git('branch', '-M', 'main')
+      git('remote', 'add', 'origin', remote)
+      git('push', '--quiet', '-u', 'origin', 'main')
+      git('remote', 'set-head', 'origin', 'main')
+      await writeFile(
+        join(repo, 'bin', 'gh'),
+        '#!/bin/sh\nprintf "gh %s\\n" "$*" >> "$BDL_TEST_REQUESTS"\n',
+        { mode: 0o755 },
+      )
+      // bun journalise ses arguments : le contrôle aveugle reçoit chaque fichier avec son bail.
+      await writeFile(
+        join(repo, 'bin', 'bun'),
+        '#!/bin/sh\nshift 2\nprintf "bun %s\\n" "$*" >> "$BDL_TEST_REQUESTS"\n',
+        { mode: 0o755 },
+      )
+      const leases = join(repo, '.bdl', 'leases')
+      await mkdir(leases, { recursive: true })
+      await mkdir(join(repo, 'corpus', 'oracles', 'cgi'), { recursive: true })
+      const ids = ['oracle-LEGIARTI000000000001', 'oracle-LEGIARTI000000000002']
+      const leaseFile = (id: string) => join(leases, `${id}.json`)
+      const leaseRel = (id: string) => `.bdl/leases/${id}.json`
+      for (const [i, id] of ids.entries()) {
+        const path = `oracles/cgi/legiarti00000000000${i + 1}.yaml`
+        await writeFile(join(repo, 'corpus', path), `- id: cas-${i + 1}\n`)
+        await writeFile(
+          leaseFile(id),
+          JSON.stringify({
+            ...claim,
+            lease: `00000000-0000-4000-8000-00000000000${i + 1}`,
+            task: {
+              ...claim.task,
+              id,
+              role: 'oracle',
+              allowed_paths: [path],
+              blind_to: [`cgi/article_${i + 1}.catala_fr`],
+              context_pack: { article_number: String(i + 1) },
+            },
+            origin,
+            family: 'openai',
+            model: 'test-model',
+          }),
+        )
+      }
+      const result = run(['submit-batch', ...ids])
+      expect(result.stderr).not.toContain('aveugles')
+      expect(result.code).toBe(0)
+      expect(git('show', '--name-only', '--format=', 'HEAD').trim().split('\n').sort()).toEqual([
+        'corpus/oracles/cgi/legiarti000000000001.yaml',
+        'corpus/oracles/cgi/legiarti000000000002.yaml',
+      ])
+      expect(git('log', '-1', '--format=%s')).toContain('Ajouter les oracles de 2 articles (1, 2)')
+      const log = await requests()
+      expect(log).toContain(
+        `bun corpus/oracles/cgi/legiarti000000000001.yaml ${leaseRel(ids[0])} corpus/oracles/cgi/legiarti000000000002.yaml ${leaseRel(ids[1])}`,
+      )
+      expect(log).not.toContain('check-corpus-pr')
+      expect(log.match(/reason=submitted/g)?.length).toBe(2)
+    } finally {
+      await rm(remote, { recursive: true, force: true })
+    }
+  })
+
+  test('still refuses a blind task outside an oracle batch', async () => {
+    const leases = join(repo, '.bdl', 'leases')
+    await mkdir(leases, { recursive: true })
+    await writeFile(join(repo, 'bin', 'gh'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    const remote = await mkdtemp(join(tmpdir(), 'bdl-remote-'))
+    Bun.spawnSync(['git', 'init', '--quiet', '--bare', remote])
+    for (const args of [
+      [
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=T',
+        'commit',
+        '--quiet',
+        '--allow-empty',
+        '-m',
+        'base',
+      ],
+      ['branch', '-M', 'main'],
+      ['remote', 'add', 'origin', remote],
+      ['push', '--quiet', '-u', 'origin', 'main'],
+      ['remote', 'set-head', 'origin', 'main'],
+    ])
+      Bun.spawnSync(['git', ...args], { cwd: repo })
+    const ids = ['translate-LEGIARTI000000000001', 'translate-LEGIARTI000000000002']
+    for (const [i, id] of ids.entries()) {
+      await writeFile(
+        join(leases, `${id}.json`),
+        JSON.stringify({
+          ...claim,
+          lease: `00000000-0000-4000-8000-00000000000${i + 1}`,
+          task: { ...claim.task, id, blind_to: i === 1 ? ['cgi/autre.catala_fr'] : [] },
+          origin,
+          family: 'openai',
+          model: 'test-model',
+        }),
+      )
+    }
+    const result = run(['submit-batch', ...ids])
+    expect(result.code).not.toBe(0)
+    expect(result.stderr).toContain('soumettez-la seule')
+    await rm(remote, { recursive: true, force: true })
+  })
+
   test('opens a fork’s pull request against the upstream repository', async () => {
     const remote = await mkdtemp(join(tmpdir(), 'bdl-remote-'))
     const git = (...args: string[]) => {
