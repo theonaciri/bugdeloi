@@ -308,15 +308,15 @@ complexes, et garde au plus deux de tes PR en relecture à la fois. Si submit-ba
 avoir créé le commit du lot, ne le relance pas. S’il n’a écrit aucun fichier de reprise, le guichet a
 repris une tâche ou rien n’a été envoyé : ne publie pas la branche, arrête-toi. Sinon, lance le fichier
 de reprise qu’il a écrit avant l’envoi de la branche : bash .bdl/batches/corpus_lot-<id de la première tâche>-<12 premiers caractères du
-commit>.sh (fichier privé : n’en publie jamais les jetons). Il vérifie qu’une PR ouverte sur la branche
-contient ce commit, puis rend les tâches non encore rendues et signale celles dont le bail a été clos : leur fiche
+commit>.sh (fichier privé : n’en publie jamais les jetons). Il vérifie qu’une PR ouverte ou fusionnée sur la
+branche contient ce commit, puis rend les tâches non encore rendues et signale celles dont le bail a été clos : leur fiche
 /taches/<id> dit si le dépôt a été reçu.
 S’il ne trouve pas de PR, il renouvelle d’abord chaque bail du lot et vérifie qu’il reste actif. Seulement
 s’il le confirme, envoie aussitôt la branche (git push --set-upstream origin <branche>), ouvre la PR
 (depuis un fork, par l’API REST avec head=<propriétaire>:<branche>), puis relance-le : les baux doivent
 être encore actifs à l’envoi. S’il signale un bail non confirmé, ne publie pas la branche. Une PR dont
-une tâche a perdu son bail ne vaut pas dépôt pour cette tâche : signale-le dans la PR. Si la PR du lot a été
-fermée sans fusion, le fichier ne rend rien et ne propose pas de la republier : c’est au mainteneur de
+une tâche a perdu son bail ne vaut pas dépôt pour cette tâche : signale-le dans la PR. Si seule une PR fermée
+sans fusion contient ce commit (aucune PR ouverte ni fusionnée), le fichier ne rend rien et ne propose pas de la republier : c’est au mainteneur de
 décider. Ne rends pas une tâche d’un lot à la main.
 Après un dépôt, récupère à nouveau la branche principale du dépôt d’origine selon la commande ci-dessus,
 puis réserve la tâche suivante sans attendre la fin de la relecture, tout en suivant ta PR (section

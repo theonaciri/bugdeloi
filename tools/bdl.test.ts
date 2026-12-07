@@ -48,6 +48,12 @@ if [[ $method == POST ]]; then
   if [[ -n \${BDL_TEST_STATUS_FILE:-} && -f $BDL_TEST_STATUS_FILE ]]; then status=$(<"$BDL_TEST_STATUS_FILE"); fi
   # Journal facultatif des statuts réellement renvoyés, avec le jeton du bail visé.
   [[ -z \${BDL_TEST_STATUS_LOG:-} ]] || printf '%s %s\\n' "$status" "\${url##*lease=}" >> "$BDL_TEST_STATUS_LOG"
+  # Un battement n'est jamais confirmé par 204 : le 204 par défaut des libérations vaut 200 pour un battement,
+  # avec une échéance dans une heure (confirmation des baux avant chaque publication).
+  if [[ $url == *"/desk/beat?"* && $status == 204 ]]; then
+    status=200
+    [[ $output == /dev/null ]] || printf '{"expires_at":"%s"}' "$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)" > "$output"
+  fi
   # Corps facultatif de la réponse (échéance renvoyée par un battement).
   [[ -z \${BDL_TEST_POST_BODY:-} || $output == /dev/null ]] || printf '%s' "$BDL_TEST_POST_BODY" > "$output"
   # Corps propre à un bail : fichier nommé d'après le jeton dans BDL_TEST_BODY_DIR.
@@ -98,6 +104,8 @@ function run(args: string[], overrides: Record<string, string | undefined> = {})
       BDL_TEST_POST_STATUS: '204',
       // Renouvellement automatique coupé par défaut : les tests vérifient la liste exacte des requêtes.
       BDL_KEEPALIVE: '0',
+      // Confirmation des baux avant publication sans espacement entre battements.
+      BDL_BEAT_SPACING: '0',
       ...overrides,
     },
   })
@@ -475,6 +483,56 @@ describe('tools/bdl.sh', () => {
     expect(await Bun.file(fresh).exists()).toBe(true)
   })
 
+  test('keeps a lease replaced while a beat or release refused by 410 was in flight', async () => {
+    const leases = join(repo, '.bdl', 'leases')
+    await mkdir(leases, { recursive: true })
+    const id = 'oracle-LEGIARTI000000000001'
+    const path = join(leases, `${id}.json`)
+    for (const args of [
+      ['beat', id],
+      ['release', id, 'submitted'],
+    ]) {
+      await rm(join(repo, 'requests'), { force: true })
+      await writeFile(
+        path,
+        JSON.stringify({
+          ...claim,
+          lease: '00000000-0000-4000-8000-000000000001',
+          task: { ...claim.task, id },
+          origin,
+        }),
+      )
+      const call = Bun.spawn([script, ...args], {
+        cwd: repo,
+        stdout: 'pipe',
+        stderr: 'pipe',
+        env: {
+          ...process.env,
+          PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
+          BDL_TEST_REQUESTS: join(repo, 'requests'),
+          BDL_TEST_POST_STATUS: '410',
+          BDL_TEST_POST_DELAY: '1',
+          BDL_KEEPALIVE: '0',
+        },
+      })
+      // La tâche est réservée de nouveau (autre jeton) pendant que la requête refusée est en vol.
+      for (let i = 0; i < 80; i++) {
+        const log = await readFile(join(repo, 'requests'), 'utf8').catch(() => '')
+        if (log.includes(`/desk/${args[0]}?`)) break
+        await Bun.sleep(50)
+      }
+      const fresh = {
+        ...claim,
+        lease: '00000000-0000-4000-8000-000000000009',
+        task: { ...claim.task, id },
+        origin,
+      }
+      await writeFile(path, JSON.stringify(fresh))
+      expect(await call.exited).toBe(1)
+      expect(JSON.parse(await readFile(path, 'utf8')).lease).toBe(fresh.lease)
+    }
+  })
+
   test('renews every local lease with beat --all', async () => {
     const leases = join(repo, '.bdl', 'leases')
     await mkdir(leases, { recursive: true })
@@ -570,9 +628,7 @@ describe('tools/bdl.sh', () => {
     }
   })
 
-  test('publishes nothing unless every lease is confirmed with time left just before the push', {
-    timeout: 20_000,
-  }, async () => {
+  test('publishes nothing unless every lease is confirmed with time left just before the push', async () => {
     const remote = await mkdtemp(join(tmpdir(), 'bdl-remote-'))
     const git = (...args: string[]) => {
       const r = Bun.spawnSync(['git', ...args], { cwd: repo })
@@ -647,23 +703,58 @@ describe('tools/bdl.sh', () => {
       expect(capped.code).toBe(1)
       expect(capped.stderr).toContain('actif encore')
       await untouched()
-      // Premier bail confirmé avec juste assez de marge (16 s pour 8 exigées, soit 11 s après le battement
-      // initial de 5 s), second renouvellement 5 s plus tard : la marge du premier, recalculée avant de publier, ne suffit plus.
+      // Horloge simulée : chaque lecture de `date +%s` avance de 7 s à partir de T0, les autres appels de date
+      // sont délégués au vrai programme. Premier bail confirmé à T0 avec 20 s de marge (8 exigées), second
+      // renouvelé à T0+7 : la marge du premier, recalculée à T0+14 avant de publier, ne vaut plus que 6 s.
+      const t0 = 2_000_000_000
+      const clock = join(repo, 'clock')
+      await writeFile(clock, String(t0))
+      await writeFile(
+        join(repo, 'bin', 'date'),
+        `#!/bin/bash\nif [[ $# == 1 && $1 == +%s ]]; then now=$(<"$BDL_TEST_CLOCK"); printf '%s\\n' $((now + 7)) > "$BDL_TEST_CLOCK"; printf '%s\\n' "$now"; else exec /usr/bin/date "$@"; fi\n`,
+        { mode: 0o755 },
+      )
+      const at = (epoch: number) => JSON.stringify({ expires_at: new Date(epoch * 1000).toISOString() })
       const bodies = join(repo, 'bodies')
       await mkdir(bodies, { recursive: true })
-      await writeFile(join(bodies, '00000000-0000-4000-8000-000000000001'), expiresIn(16))
-      await writeFile(join(bodies, '00000000-0000-4000-8000-000000000002'), expiresIn(1000))
+      await writeFile(join(bodies, '00000000-0000-4000-8000-000000000001'), at(t0 + 20))
+      await writeFile(join(bodies, '00000000-0000-4000-8000-000000000002'), at(t0 + 1000))
       const slow = run(['submit-batch', ...ids], {
-        BDL_KEEPALIVE: '1',
-        BDL_BEAT_SPACING: '5',
         BDL_HANDOFF_MIN: '8',
+        BDL_TEST_CLOCK: clock,
         BDL_TEST_POST_STATUS: '200',
         BDL_TEST_BODY_DIR: bodies,
       })
+      await rm(join(repo, 'bin', 'date'))
       expect(slow.code).toBe(1)
-      expect(slow.stderr).toContain(`Bail de ${ids[0]} actif encore`)
+      expect(slow.stderr).toContain(`Bail de ${ids[0]} actif encore 6 s seulement`)
       expect(slow.stderr).toContain('au moment de publier')
       await untouched()
+      // Bail repris sous un autre jeton pendant le contrôle (faux bun) : la confirmation finale le refuse.
+      const second = join(leases, `${ids[1]}.json`)
+      const swapped = JSON.stringify({
+        ...JSON.parse(await readFile(second, 'utf8')),
+        lease: '00000000-0000-4000-8000-000000000009',
+      })
+      await writeFile(join(repo, 'swapped.json'), swapped)
+      await writeFile(
+        join(repo, 'bin', 'bun'),
+        `#!/bin/sh\ncp "${join(repo, 'swapped.json')}" "${second}"\n`,
+        {
+          mode: 0o755,
+        },
+      )
+      const replaced = run(['submit-batch', ...ids], {
+        BDL_TEST_POST_STATUS: '200',
+        BDL_TEST_POST_BODY: expiresIn(3600),
+      })
+      expect(replaced.code).toBe(1)
+      expect(replaced.stderr).toContain(
+        `Le bail local de ${ids[1]} n’est plus celui relevé pour la publication`,
+      )
+      expect(await requests()).not.toContain('gh pr create')
+      expect(git('branch', '--list', 'corpus/*').trim()).toBe('')
+      expect(git('ls-remote', '--heads', 'origin', 'corpus/*').trim()).toBe('')
     } finally {
       await rm(remote, { recursive: true, force: true })
     }
@@ -835,6 +926,7 @@ describe('tools/bdl.sh', () => {
             BDL_TEST_POST_STATUS: postStatus,
             BDL_TEST_POST_BODY: postBody,
             BDL_KEEPALIVE: '0',
+            BDL_BEAT_SPACING: '0',
           },
         })
       // Sans PR ouverte qui contient ce commit, la reprise ne rend rien.
@@ -858,6 +950,7 @@ describe('tools/bdl.sh', () => {
           BDL_TEST_POST_STATUS: '429',
           BDL_THROTTLE_SECONDS: '0',
           BDL_KEEPALIVE: '0',
+          BDL_BEAT_SPACING: '0',
         },
       })
       expect(throttled.exitCode).toBe(1)

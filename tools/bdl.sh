@@ -418,6 +418,14 @@ desk_post() {
     die "Impossible de joindre le guichet."
 }
 
+# Retire le fichier du bail seulement s'il porte encore le jeton de la requête : une réservation écrite entre-temps
+# au même chemin (autre jeton) n'est jamais supprimée.
+drop_lease_file() {
+  [[ -n ${lease_file:-} && -f $lease_file ]] || return 0
+  [[ $(jq -r '.lease // empty' "$lease_file" 2>/dev/null) == "$lease" ]] || return 0
+  rm -f -- "$lease_file"
+}
+
 beat() {
   local status attempt=0
   status=$(desk_post beat)
@@ -430,7 +438,7 @@ beat() {
   done
   case $status in
     200) printf 'Bail renouvelé.\n' ;;
-    410) rm -f -- "$lease_file"; printf 'STOPPED\n'; return 1 ;;
+    410) drop_lease_file; printf 'STOPPED\n'; return 1 ;;
     *) die "Renouvellement refusé (HTTP $status)." ;;
   esac
 }
@@ -446,9 +454,11 @@ beat_for() {
   expires=$(jq -r '.expires_at // empty' "$body" 2>/dev/null) || expires=
   rm -f -- "$body"
   trap - EXIT
-  [[ -n $expires ]] && remaining=$(( $(date -d "$expires" +%s 2>/dev/null || echo 0) - $(date +%s) )) || remaining=0
+  local deadline=0
+  [[ -n $expires ]] && deadline=$(date -d "$expires" +%s 2>/dev/null) || deadline=0
+  remaining=$(( deadline - $(date +%s) ))
   (( remaining >= min )) || { printf 'Bail renouvelé, mais actif encore %s s seulement.\n' "$remaining" >&2; return 1; }
-  printf 'Bail actif encore %s s.\n' "$remaining"
+  printf 'Bail actif encore %s s (échéance %s).\n' "$remaining" "$deadline"
 }
 
 # Pendant une commande longue (contrôle Catala, dépôt via gh), les baux de CETTE commande sont
@@ -460,7 +470,8 @@ beat_for() {
 # verrou. Seul un 410 arrête ; panne réseau, 429 ou autre réponse : on continue.
 # Les battements d'un lot sont espacés de BDL_BEAT_SPACING secondes (2,1 par défaut) pour rester sous
 # le quota du guichet (30 requêtes par minute et par IP).
-# BDL_KEEPALIVE=0 désactive ce renouvellement (tests, ou agent qui bat lui-même).
+# BDL_KEEPALIVE=0 désactive ce renouvellement (tests, ou agent qui bat lui-même) ; jamais la confirmation des baux
+# avant publication (handoff_leases).
 keepalive_pid=
 keepalive_ids=()
 keepalive_enabled() { [[ ${BDL_KEEPALIVE:-1} != 0 ]]; }
@@ -589,33 +600,48 @@ expected_token() {
 
 # release <motif> [conserver] : avec « conserver », aucun fichier local n'est supprimé (rejeu d'un dépôt dont le
 # bail local a déjà disparu, pendant qu'une autre commande peut en réserver un nouveau).
-# Avant la publication (branche, commit, envoi) : le renouvellement en arrière-plan est arrêté (battement en vol
-# attendu, reprise apprise signalée), puis chaque bail doit être renouvelé et confirmé par le guichet, avec au
-# moins BDL_HANDOFF_MIN secondes restantes (600 par défaut, limite de 6 h comprise). Une réponse 429 est
-# réessayée ; toute autre absence de confirmation arrête la commande avant toute modification Git. Le
-# renouvellement reprend juste après l'envoi de la branche.
+# Avant la publication (branche, commit, envoi), quel que soit BDL_KEEPALIVE : le renouvellement en arrière-plan
+# est arrêté (battement en vol attendu, reprise apprise signalée), puis chaque bail doit être renouvelé et confirmé
+# par le guichet, sous le jeton et l'origine relevés pour la publication (tableaux published_lease et
+# published_origin de l'appelant), avec au moins BDL_HANDOFF_MIN secondes restantes (600 par défaut, limite de
+# 6 h comprise). Une réponse 429 est réessayée ; toute autre absence de confirmation arrête la commande avant
+# toute modification Git. Les échéances sont gardées pour check_margin, juste avant l'envoi.
+declare -A handoff_deadline=()
+handoff_min() {
+  local min=${BDL_HANDOFF_MIN:-600}
+  [[ $min =~ ^[0-9]{1,5}$ ]] || min=600
+  printf '%s' "$((10#$min))"
+}
 handoff_leases() {
   stop_keepalive
-  keepalive_enabled || return 0
-  local id first=1 min=${BDL_HANDOFF_MIN:-600} out remaining now
-  local -A expiry=()
-  [[ $min =~ ^[0-9]{1,5}$ ]] || min=600
-  min=$((10#$min))
+  local id first=1 min out deadline
+  min=$(handoff_min)
+  handoff_deadline=()
   for id in "$@"; do
     (( first )) || sleep "$(beat_spacing)"
     first=0
-    out=$( load_lease "$id" && beat_for "$min" ) ||
-      die "Bail de $id non confirmé par le guichet avant la publication : rien n’est publié. Relancez plus tard, ou rendez la tâche."
-    remaining=$(sed -n 's/^Bail actif encore \([0-9]*\) s\.$/\1/p' <<<"$out")
-    [[ -n $remaining ]] || die "Échéance du bail de $id illisible : rien n’est publié."
-    expiry[$id]=$(( $(date +%s) + remaining ))
+    out=$(
+      load_lease "$id" &&
+        [[ $lease == "${published_lease[$id]}" && $origin == "${published_origin[$id]}" ]] ||
+        { printf 'Le bail local de %s n’est plus celui relevé pour la publication.\n' "$id" >&2; exit 1; }
+      beat_for "$min"
+    ) || die "Bail de $id non confirmé par le guichet avant la publication : rien n’est publié. Relancez plus tard, ou rendez la tâche."
+    deadline=$(sed -n 's/^Bail actif encore -\{0,1\}[0-9]* s (échéance \([0-9]*\))\.$/\1/p' <<<"$out")
+    [[ -n $deadline ]] || die "Échéance du bail de $id illisible : rien n’est publié."
+    handoff_deadline[$id]=$deadline
   done
-  # Les baux sont renouvelés l'un après l'autre : la marge de chacun est recalculée ici, juste avant la
-  # publication, depuis l'échéance que le guichet a renvoyée.
+  # Les baux sont renouvelés l'un après l'autre : la marge de chacun est recalculée après le dernier.
+  check_margin "au moment de publier : rien n’est publié" "$@"
+}
+# check_margin <contexte> <id>... : chaque bail garde encore la marge exigée, d'après l'échéance du guichet.
+check_margin() {
+  local context=$1 id now min
+  shift
+  min=$(handoff_min)
   now=$(date +%s)
   for id in "$@"; do
-    (( expiry[$id] - now >= min )) ||
-      die "Bail de $id actif encore $(( expiry[$id] - now )) s seulement au moment de publier : rien n’est publié. Relancez la commande."
+    (( handoff_deadline[$id] - now >= min )) ||
+      die "Bail de $id actif encore $(( handoff_deadline[$id] - now )) s seulement $context. Relancez la commande."
   done
 }
 
@@ -631,8 +657,8 @@ release() {
     status=$(desk_post release "&reason=$1")
   done
   case $status in
-    204) [[ -n $keep ]] || rm -f -- "$lease_file" ;;
-    410) [[ -n $keep ]] || rm -f -- "$lease_file"; die STOPPED ;;
+    204) [[ -n $keep ]] || drop_lease_file ;;
+    410) [[ -n $keep ]] || drop_lease_file; die STOPPED ;;
     *) die "Libération refusée (HTTP $status)." ;;
   esac
 }
@@ -965,10 +991,12 @@ submit() {
   fi
   printf -v message '%s\n\nBugDeLoi-Task: %s\nBugDeLoi-Role: %s\nBugDeLoi-Family: %s\nBugDeLoi-Model: %s' \
     "$title" "$task_id" "$role" "$family" "$model"
+  local -A published_lease=([$task_id]=$lease) published_origin=([$task_id]=$origin)
   handoff_leases "$task_id"
   git switch -c "$branch"
   git --literal-pathspecs add -- "${allowed_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${allowed_paths[@]}"
+  check_margin "avant l’envoi : rien n’est envoyé, le commit reste local" "$task_id"
   git push --set-upstream origin "$branch"
   start_keepalive "$task_id"
   open_pr "$base" "$branch" "$title" "$message$(pr_notes_section "${allowed_paths[@]}")" ||
@@ -1090,6 +1118,8 @@ submit_batch() {
     printf 'exit "$status"\n'
   } > "$recovery.tmp")
   mv -f -- "$recovery.tmp" "$recovery"
+  # Le fichier de reprise ne tient le lot pour publié qu'après avoir trouvé une PR qui contient ce commit.
+  check_margin "avant l’envoi : rien n’est envoyé, le commit reste local (reprise : bash $recovery)" "${ids[@]}"
   git push --set-upstream origin "$branch"
   start_keepalive "${ids[@]}"
   open_pr "$base" "$branch" "$title" \
