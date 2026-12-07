@@ -640,6 +640,30 @@ describe('tools/bdl.sh', () => {
     expect(JSON.parse(await readFile(savedLease(), 'utf8')).lease).toBe(old.lease)
     expect(JSON.parse(await readFile(join(leases, `${task}.pending`), 'utf8')).lease).toBe(claim.lease)
     expect((await readdir(leases)).filter((name) => name.startsWith('.lease.'))).toEqual([])
+    // Interruption (SIGTERM) pendant l'attente du verrou : le bail réservé est déjà conservé dans .pending.
+    await rm(join(leases, `${task}.pending`))
+    await rm(join(repo, 'requests'), { force: true })
+    const waiting = Bun.spawn([script, 'next'], {
+      cwd: repo,
+      env: {
+        ...process.env,
+        PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
+        BDL_HANDLE: 'test-handle',
+        BDL_ORIGIN: origin,
+        BDL_TEST_CLAIM: JSON.stringify(claim),
+        BDL_TEST_REQUESTS: join(repo, 'requests'),
+        BDL_TEST_FALLBACK: 'no',
+        BDL_KEEPALIVE: '0',
+      },
+    })
+    for (let i = 0; i < 80 && !(await Bun.file(join(leases, `${task}.pending`)).exists()); i++)
+      await Bun.sleep(50)
+    await Bun.sleep(200)
+    waiting.kill('SIGTERM')
+    await waiting.exited
+    expect(waiting.signalCode).toBe('SIGTERM')
+    expect(JSON.parse(await readFile(join(leases, `${task}.pending`), 'utf8')).lease).toBe(claim.lease)
+    expect(JSON.parse(await readFile(savedLease(), 'utf8')).lease).toBe(old.lease)
     await rm(join(leases, '.lock'), { recursive: true })
   })
 

@@ -353,14 +353,14 @@ next_task() {
     | . + {origin: $origin, family: $family, model: $model}
   ' "$response" > "$temp_lease" || die "Réponse de réservation invalide."
   # Le bail n'est publié au chemin partagé que sous le verrou : une suppression en cours (410 d'un ancien jeton) ne
-  # peut pas le retirer. Attente de 400 essais de 50 ms au plus (BDL_NEXT_LOCK_TRIES) ; au-delà, le bail réservé
-  # est conservé à part (<id>.pending), jamais perdu ni publié sans verrou.
-  if ! lease_lock "${BDL_NEXT_LOCK_TRIES:-400}"; then
-    mv -f -- "$temp_lease" "$lease_dir/$task_id.pending"
-    temp_lease=
-    die "Tâche $task_id réservée, mais le verrou des baux est resté occupé : le bail est conservé dans $lease_dir/$task_id.pending. Quand aucune autre commande bdl ne tourne, renommez-le en $lease_file."
-  fi
-  mv -f -- "$temp_lease" "$lease_file"
+  # peut pas le retirer. Avant toute attente, il est d'abord conservé à part (<id>.pending, hors du motif *.json) :
+  # une interruption ou une attente dépassée (400 essais de 50 ms, BDL_NEXT_LOCK_TRIES) ne le perd jamais.
+  local pending=$lease_dir/$task_id.pending
+  mv -f -- "$temp_lease" "$pending"
+  temp_lease=
+  lease_lock "${BDL_NEXT_LOCK_TRIES:-400}" ||
+    die "Tâche $task_id réservée, mais le verrou des baux est resté occupé : le bail est conservé dans $pending. Quand aucune autre commande bdl ne tourne, renommez-le en $lease_file."
+  mv -f -- "$pending" "$lease_file"
   lease_unlock
   first_path=$(jq -r '.task.allowed_paths[0]' "$lease_file")
   if [[ $first_path == *.catala_fr ]]; then
