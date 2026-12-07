@@ -401,5 +401,11 @@ export const deskTask = pgTable(
     submittedLeaseDigest: text('submitted_lease_digest'),
     completedAt: timestamp('completed_at', { withTimezone: true }),
   },
-  (t) => [index('desk_task_open_idx').on(t.role, t.id).where(sql`${t.completedAt} is null`)],
+  (t) => [
+    index('desk_task_open_idx').on(t.role, t.id).where(sql`${t.completedAt} is null`),
+    // Rejeu d'un dépôt (reprise d'un lot) : recherche par empreinte du jeton rendu « submitted ».
+    index('desk_task_submitted_lease_idx')
+      .on(t.submittedLeaseDigest)
+      .where(sql`${t.submittedLeaseDigest} is not null`),
+  ],
 )

@@ -60,7 +60,7 @@ if [[ $method == POST ]]; then
   # avec une échéance dans une heure (confirmation des baux avant chaque publication).
   if [[ $url == *"/desk/beat?"* && $status == 204 ]]; then
     status=200
-    [[ $output == /dev/null ]] || printf '{"expires_at":"%s"}' "$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)" > "$output"
+    [[ $output == /dev/null ]] || printf '{"expires_at":"%s"}' "$BDL_TEST_DEFAULT_EXPIRES" > "$output"
   fi
   # Corps facultatif de la réponse (échéance renvoyée par un battement).
   [[ -z \${BDL_TEST_POST_BODY:-} || $output == /dev/null ]] || printf '%s' "$BDL_TEST_POST_BODY" > "$output"
@@ -114,6 +114,8 @@ function run(args: string[], overrides: Record<string, string | undefined> = {})
       BDL_KEEPALIVE: '0',
       // Confirmation des baux avant publication sans espacement entre battements.
       BDL_BEAT_SPACING: '0',
+      // Échéance renvoyée par le faux guichet : calculée ici, sans dépendre du « date » GNU ou BSD.
+      BDL_TEST_DEFAULT_EXPIRES: new Date(Date.now() + 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z'),
       ...overrides,
     },
   })
@@ -125,6 +127,12 @@ function run(args: string[], overrides: Record<string, string | undefined> = {})
 }
 
 const savedLease = () => join(repo, '.bdl', 'leases', `${task}.json`)
+// Fichier propre à une réservation en attente du verrou (<id>.pending.XXXXXXXX), ou undefined.
+const pendingLease = async () => {
+  const dir = join(repo, '.bdl', 'leases')
+  const name = (await readdir(dir).catch(() => [] as string[])).find((n) => n.startsWith(`${task}.pending.`))
+  return name ? join(dir, name) : undefined
+}
 const skeleton = () => join(repo, 'corpus', allowedPath)
 const requests = () => readFile(join(repo, 'requests'), 'utf8')
 const isDir = (path: string) =>
@@ -683,10 +691,13 @@ describe('tools/bdl.sh', () => {
     expect(result.stderr).toContain('verrou des baux est resté occupé')
     // Le chemin partagé n'est pas touché ; le bail réservé est conservé à part, jamais perdu.
     expect(JSON.parse(await readFile(savedLease(), 'utf8')).lease).toBe(old.lease)
-    expect(JSON.parse(await readFile(join(leases, `${task}.pending`), 'utf8')).lease).toBe(claim.lease)
+    const kept = await pendingLease()
+    expect(kept).toBeDefined()
+    expect(result.stderr).toContain(`conservé dans ${(kept as string).slice(repo.length + 1)}`)
+    expect(JSON.parse(await readFile(kept as string, 'utf8')).lease).toBe(claim.lease)
     expect((await readdir(leases)).filter((name) => name.startsWith('.lease.'))).toEqual([])
     // Interruption (SIGTERM) pendant l'attente du verrou : le bail réservé est déjà conservé dans .pending.
-    await rm(join(leases, `${task}.pending`))
+    await rm(kept as string)
     await rm(join(repo, 'requests'), { force: true })
     const waiting = Bun.spawn([script, 'next'], {
       cwd: repo,
@@ -701,15 +712,48 @@ describe('tools/bdl.sh', () => {
         BDL_KEEPALIVE: '0',
       },
     })
-    for (let i = 0; i < 80 && !(await Bun.file(join(leases, `${task}.pending`)).exists()); i++)
-      await Bun.sleep(50)
+    for (let i = 0; i < 80 && !(await pendingLease()); i++) await Bun.sleep(50)
     await Bun.sleep(200)
     waiting.kill('SIGTERM')
     await waiting.exited
     expect(waiting.signalCode).toBe('SIGTERM')
-    expect(JSON.parse(await readFile(join(leases, `${task}.pending`), 'utf8')).lease).toBe(claim.lease)
+    expect(JSON.parse(await readFile((await pendingLease()) as string, 'utf8')).lease).toBe(claim.lease)
     expect(JSON.parse(await readFile(savedLease(), 'utf8')).lease).toBe(old.lease)
     await rm(join(leases, '.lock'), { recursive: true })
+  })
+
+  test('never replaces a newer local lease with an older reservation of the same task', async () => {
+    const leases = join(repo, '.bdl', 'leases')
+    await mkdir(leases, { recursive: true })
+    // Bail local plus récent (autre jeton, échéance plus tardive) : la réservation plus ancienne ne l'écrase pas.
+    const newer = {
+      ...claim,
+      lease: '00000000-0000-4000-8000-00000000000f',
+      expires_at: '2026-11-26T13:00:00Z',
+      origin,
+    }
+    await writeFile(savedLease(), JSON.stringify(newer))
+    const refused = run(['next'])
+    expect(refused.code).toBe(1)
+    expect(refused.stderr).toContain('un bail plus récent est déjà enregistré')
+    expect(JSON.parse(await readFile(savedLease(), 'utf8')).lease).toBe(newer.lease)
+    const kept = await pendingLease()
+    expect(refused.stderr).toContain(`reste dans ${(kept as string).slice(repo.length + 1)}`)
+    expect(JSON.parse(await readFile(kept as string, 'utf8')).lease).toBe(claim.lease)
+    // Bail local plus ancien : la nouvelle réservation le remplace.
+    await rm(kept as string)
+    await writeFile(savedLease(), JSON.stringify({ ...newer, expires_at: '2026-11-26T11:00:00Z' }))
+    expect(run(['next']).code).toBe(0)
+    expect(JSON.parse(await readFile(savedLease(), 'utf8')).lease).toBe(claim.lease)
+    expect(await pendingLease()).toBeUndefined()
+  })
+
+  test('requires HTTPS for the desk origin except on localhost', async () => {
+    const plain = run(['next'], { BDL_ORIGIN: 'http://desk.example' })
+    expect(plain.code).not.toBe(0)
+    expect(plain.stderr).toContain('origine HTTPS')
+    expect(await Bun.file(join(repo, 'requests')).exists()).toBe(false)
+    expect(run(['next'], { BDL_ORIGIN: 'http://127.0.0.1:19070' }).code).toBe(0)
   })
 
   test('renews every local lease with beat --all', async () => {
@@ -1011,6 +1055,31 @@ describe('tools/bdl.sh', () => {
       const commit = git('rev-parse', `corpus/${task}`).trim()
       expect(git('ls-remote', '--heads', 'origin', 'corpus/*').trim()).toBe('')
       expect(await requests()).not.toContain('gh pr create')
+      // Chemin de la tâche modifié après le commit : la reprise est refusée (le contenu contrôlé serait autre).
+      const taskFile = join(repo, 'corpus', allowedPath)
+      const committed = await readFile(taskFile, 'utf8')
+      await writeFile(taskFile, `${committed}modifié\n`)
+      const dirty = run(['submit', task])
+      expect(dirty.code).toBe(1)
+      expect(dirty.stderr).toContain('modifications non commitées')
+      await writeFile(taskFile, committed)
+      // Commit qui déplace un fichier hors de la tâche vers son chemin : l'ancien chemin est contrôlé, refus.
+      git('branch', 'keep')
+      git('reset', '--quiet', '--hard', 'main')
+      await mkdir(join(repo, 'corpus', 'cgi'), { recursive: true })
+      git('mv', 'README', `corpus/${allowedPath}`)
+      git('commit', '--quiet', '-m', `Renommer\n\nBugDeLoi-Task: ${task}`)
+      const renamed = run(['submit', task])
+      expect(renamed.code).toBe(1)
+      expect(renamed.stderr).toContain('hors de la tâche')
+      // Commit de fusion porteur du trailer, premier parent dans la base : jamais repris.
+      git('reset', '--quiet', '--hard', 'main')
+      git('merge', '--quiet', '--no-ff', 'keep', '-m', `Fusion\n\nBugDeLoi-Task: ${task}`)
+      const merged = run(['submit', task])
+      expect(merged.code).toBe(1)
+      expect(merged.stdout).not.toContain('Reprise du commit')
+      git('reset', '--quiet', '--hard', 'keep')
+      git('branch', '-D', 'keep')
       // Relance avec un bail renouvelé : le même commit est repris et envoyé, sans en créer un second.
       // Battements confirmés (204 du faux guichet changé en 200, échéance dans une heure), libération acceptée (204).
       const resumed = run(['submit', task])
@@ -1168,18 +1237,19 @@ describe('tools/bdl.sh', () => {
       expect(recovery).toContain('gh pr list --head corpus/lot-oracle-LEGIARTI000000000001')
       expect(recovery).toContain(sha)
       expect(recovery).toContain(`BDL_LEASE_TOKEN=00000000-0000-4000-8000-000000000001 `)
-      expect(recovery).toContain(`release ${ids[0]} submitted --lease;`)
+      expect(recovery).toContain('release "$id" submitted --lease')
+      expect(recovery).toContain(`deposit ${ids[0]} 00000000-0000-4000-8000-000000000001 `)
       // Aucun jeton dans les arguments des commandes : seulement dans l'environnement de chacune.
       expect(recovery).not.toMatch(/--lease [0-9a-f]{8}-/)
       // Le fichier appelle ce script par son chemin absolu, quel que soit le répertoire de lancement.
       const quoted = Bun.spawnSync(['bash', '-c', 'printf %q "$1"', '_', script]).stdout.toString()
-      expect(recovery).toContain(`${quoted} release`)
+      expect(recovery).toContain(`bdl=${quoted}\n`)
       // Bail repris entre-temps sous un autre jeton : la reprise du lot refuse de le rendre.
       const leasePath = join(leases, `${ids[1]}.json`)
       const reclaimed = JSON.parse(await readFile(leasePath, 'utf8'))
       reclaimed.lease = '00000000-0000-4000-8000-000000000009'
       await writeFile(leasePath, JSON.stringify(reclaimed))
-      const recover = (postStatus = '204', postBody = '') =>
+      const recover = (postStatus = '204', postBody = '', extra: Record<string, string> = {}) =>
         Bun.spawnSync(['bash', recoveryPath], {
           cwd: repo,
           env: {
@@ -1194,6 +1264,8 @@ describe('tools/bdl.sh', () => {
             BDL_TEST_POST_BODY: postBody,
             BDL_KEEPALIVE: '0',
             BDL_BEAT_SPACING: '0',
+            BDL_THROTTLE_SECONDS: '0',
+            ...extra,
           },
         })
       // Sans PR ouverte qui contient ce commit, la reprise ne rend rien.
@@ -1325,6 +1397,54 @@ describe('tools/bdl.sh', () => {
       const again = recover('410')
       expect(again.exitCode).toBe(1)
       expect(again.stderr.toString()).toContain(`${ids[2]} : bail clos sans dépôt confirmé`)
+      // Fichier local remplacé par une réservation plus récente (autre jeton) : le dépôt est rejoué sous le jeton
+      // publié, sans toucher au fichier de l'autre bail.
+      const replacement = JSON.stringify({
+        ...JSON.parse(third),
+        lease: '00000000-0000-4000-8000-00000000000a',
+      })
+      await writeFile(join(leases, `${ids[2]}.json`), replacement)
+      const beforeReplaced = (await requests()).length
+      const replaced = recover()
+      expect(replaced.exitCode).toBe(0)
+      expect(replaced.stdout.toString()).toContain(`Tâche déposée : ${ids[2]}`)
+      const replayed = (await requests()).slice(beforeReplaced)
+      expect(replayed).toContain('lease=00000000-0000-4000-8000-000000000003')
+      expect(replayed).not.toContain('00000000-0000-4000-8000-00000000000a')
+      expect(await readFile(join(leases, `${ids[2]}.json`), 'utf8')).toBe(replacement)
+      await rm(join(leases, `${ids[2]}.json`))
+      await writeFile(ackedPath, acked.join('\n'))
+      // Quota du guichet (429) pendant le dépôt : l'état de la PR est relu avant chaque nouvel essai (3e lecture :
+      // après celle du lancement et celle du premier essai). PR toujours
+      // ouverte au second essai : dépôt confirmé. PR fermée entre-temps : rien n'est rendu.
+      const statusFile = join(repo, 'post-status')
+      const ghCount = join(repo, 'gh-count-429')
+      const ghThenStatus = (second: string) =>
+        writeFile(
+          join(repo, 'bin', 'gh'),
+          `#!/bin/bash\nwhile (( $# )); do [[ $1 == --jq ]] && q=$2; shift; done\nn=$(cat "${ghCount}" 2>/dev/null || echo 0)\necho $((n + 1)) > "${ghCount}"\nif (( n > 1 )); then printf 204 > "${statusFile}"; printf '%s' '${second}' > "${repo}/pulls-now.json"; fi\n[[ -f "${repo}/pulls-now.json" ]] || printf '%s' '[{"state":"OPEN","commits":[{"oid":"${sha}"}]}]' > "${repo}/pulls-now.json"\njq -r "$q" "${repo}/pulls-now.json"\n`,
+          { mode: 0o755 },
+        )
+      await writeFile(statusFile, '429')
+      await rm(ghCount, { force: true })
+      await rm(join(repo, 'pulls-now.json'), { force: true })
+      await ghThenStatus(JSON.stringify([{ state: 'OPEN', commits: [{ oid: sha }] }]))
+      const retried = recover('204', '', { BDL_TEST_STATUS_FILE: statusFile })
+      expect(retried.stderr.toString()).toContain('après relecture de la PR')
+      expect(retried.exitCode).toBe(0)
+      expect(retried.stdout.toString()).toContain(`Tâche déposée : ${ids[2]}`)
+      expect(Number(await readFile(ghCount, 'utf8'))).toBe(3)
+      await writeFile(ackedPath, acked.join('\n'))
+      await writeFile(statusFile, '429')
+      await rm(ghCount, { force: true })
+      await rm(join(repo, 'pulls-now.json'), { force: true })
+      await ghThenStatus(JSON.stringify([{ state: 'CLOSED', commits: [{ oid: sha }] }]))
+      const closedDuringQuota = recover('204', '', { BDL_TEST_STATUS_FILE: statusFile })
+      expect(closedDuringQuota.exitCode).toBe(1)
+      expect(closedDuringQuota.stderr.toString()).toContain('Plus aucune PR ouverte ou fusionnée')
+      expect(closedDuringQuota.stdout.toString()).not.toContain(`Tâche déposée : ${ids[2]}`)
+      await rm(statusFile)
+      await ghWith([{ state: 'OPEN', commits: [{ oid: sha }] }])
       // Dépôt accepté mais consignation impossible : signalé, et la reprise sort en erreur.
       await writeFile(join(leases, `${ids[2]}.json`), third)
       await chmod(ackedPath, 0o444)
