@@ -1,0 +1,192 @@
+#### Article 686|LEGIARTI000006310231
+
+Les déclarations ou élections de command ou d'ami, par suite d'adjudication ou contrat de vente de biens immeubles sont assujetties à une imposition fixe de 125 € lorsque la faculté d'élire command a été réservée dans l'acte d'adjudication ou le contrat de vente et que la déclaration est faite par acte public et notifiée dans les vingt-quatre heures de l'adjudication ou du contrat. Si la déclaration est faite après les vingt-quatre heures de l'adjudication ou du contrat, ou lorsque la faculté d'élire un command n'y a pas été réservée, les déclarations ou élections de command ou d'ami prévues au premier alinéa, sont assujetties à l'impôt aux taux prévus par le présent code.
+
+Interface `ImpositionElectionCommand686@v1`. Version applicable à compter du 1er janvier 2006.
+
+Selon la note LEGI, l’appelant fournit la date de l’acte ou de la convention si l’enregistrement ou la déclaration est obligatoire, et la date de présentation à la formalité en cas de présentation volontaire.
+
+L’appelant exprime les deux délais en heures depuis la même adjudication ou conclusion du contrat. Pour une déclaration visée, la notification, si elle existe, intervient au plus tôt au moment de la déclaration. Le résultat `EffetNonDéterminéParLe686` couvre les opérations hors champ ainsi que les déclarations réservées et faites à temps qui ne remplissent pas les autres conditions de l’imposition fixe.
+
+```catala
+déclaration énumération ImpositionElectionCommand686Imposition:
+  -- ImpositionFixe contenu argent
+  -- TauxPrévusParLeCode
+  -- EffetNonDéterminéParLe686
+
+déclaration champ d'application ImpositionElectionCommand686:
+  entrée date_d_application contenu date
+  entrée appréciation_déclaration_ou_élection_visée contenu booléen
+  entrée faculté_réservée_dans_l_acte contenu booléen
+  entrée déclaration_par_acte_public contenu booléen
+  entrée heures_écoulées_avant_déclaration contenu décimal
+  entrée heures_écoulées_avant_notification contenu optionnel de décimal
+  résultat imposition_selon_686 contenu ImpositionElectionCommand686Imposition
+
+champ d'application ImpositionElectionCommand686:
+  # LEGIARTI000006310231, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # Cohérence des entrées : les durées sont comptées depuis l’adjudication ou le contrat.
+  assertion si appréciation_déclaration_ou_élection_visée alors
+    # CGI, article 686, alinéas 1 et 2 : l’adjudication ou le contrat constitue l’origine du délai.
+    heures_écoulées_avant_déclaration >= 0,0 et
+    (selon heures_écoulées_avant_notification sous forme
+     -- Présent contenu délai : délai >= heures_écoulées_avant_déclaration
+     -- Absent : vrai)
+  sinon vrai
+
+  définition imposition_selon_686 égal à
+    si non appréciation_déclaration_ou_élection_visée alors EffetNonDéterminéParLe686
+    # CGI, article 686, deuxième alinéa : déclaration après vingt-quatre heures ou faculté non réservée.
+    sinon si heures_écoulées_avant_déclaration > 24,0 ou non faculté_réservée_dans_l_acte
+    alors TauxPrévusParLeCode
+    sinon si non déclaration_par_acte_public alors EffetNonDéterminéParLe686
+    sinon
+      selon heures_écoulées_avant_notification sous forme
+      -- Absent : EffetNonDéterminéParLe686
+      # CGI, article 686, premier alinéa : vingt-quatre heures et imposition fixe de 125 €.
+      -- Présent contenu délai :
+        si délai <= 24,0 alors ImpositionFixe contenu 125 €
+        sinon EffetNonDéterminéParLe686
+
+#[test]
+déclaration champ d'application TestImpositionElectionCommand686AvantLaBorne:
+  cas champ d'application ImpositionElectionCommand686
+
+champ d'application TestImpositionElectionCommand686AvantLaBorne:
+  # Cas d’essai synthétique : la déclaration par acte public et sa notification ont lieu à 23 heures.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_déclaration_ou_élection_visée égal à vrai
+  définition cas.faculté_réservée_dans_l_acte égal à vrai
+  définition cas.déclaration_par_acte_public égal à vrai
+  définition cas.heures_écoulées_avant_déclaration égal à 23,0
+  définition cas.heures_écoulées_avant_notification égal à Présent contenu 23,0
+  assertion cas.imposition_selon_686 = (ImpositionFixe contenu 125 €)
+
+#[test]
+déclaration champ d'application TestImpositionElectionCommand686ÀLaBorne:
+  cas champ d'application ImpositionElectionCommand686
+
+champ d'application TestImpositionElectionCommand686ÀLaBorne:
+  # Cas d’essai synthétique : la déclaration par acte public et sa notification ont lieu exactement à 24 heures.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_déclaration_ou_élection_visée égal à vrai
+  définition cas.faculté_réservée_dans_l_acte égal à vrai
+  définition cas.déclaration_par_acte_public égal à vrai
+  définition cas.heures_écoulées_avant_déclaration égal à 24,0
+  définition cas.heures_écoulées_avant_notification égal à Présent contenu 24,0
+  assertion cas.imposition_selon_686 = (ImpositionFixe contenu 125 €)
+
+#[test]
+déclaration champ d'application TestImpositionElectionCommand686DéclarationTardive:
+  cas champ d'application ImpositionElectionCommand686
+
+champ d'application TestImpositionElectionCommand686DéclarationTardive:
+  # Cas d’essai synthétique : la déclaration et la notification ont lieu après 24 heures.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_déclaration_ou_élection_visée égal à vrai
+  définition cas.faculté_réservée_dans_l_acte égal à vrai
+  définition cas.déclaration_par_acte_public égal à vrai
+  définition cas.heures_écoulées_avant_déclaration égal à 25,0
+  définition cas.heures_écoulées_avant_notification égal à Présent contenu 25,0
+  assertion cas.imposition_selon_686 = (TauxPrévusParLeCode)
+
+#[test]
+déclaration champ d'application TestImpositionElectionCommand686NotificationÀLaBorne:
+  cas champ d'application ImpositionElectionCommand686
+
+champ d'application TestImpositionElectionCommand686NotificationÀLaBorne:
+  # Cas d’essai synthétique : la déclaration a lieu à 23 heures et la notification à 24 heures.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_déclaration_ou_élection_visée égal à vrai
+  définition cas.faculté_réservée_dans_l_acte égal à vrai
+  définition cas.déclaration_par_acte_public égal à vrai
+  définition cas.heures_écoulées_avant_déclaration égal à 23,0
+  définition cas.heures_écoulées_avant_notification égal à Présent contenu 24,0
+  assertion cas.imposition_selon_686 = (ImpositionFixe contenu 125 €)
+
+#[test]
+déclaration champ d'application TestImpositionElectionCommand686NotificationTardive:
+  cas champ d'application ImpositionElectionCommand686
+
+champ d'application TestImpositionElectionCommand686NotificationTardive:
+  # Cas d’essai synthétique : la déclaration est faite à temps et la notification à 25 heures.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_déclaration_ou_élection_visée égal à vrai
+  définition cas.faculté_réservée_dans_l_acte égal à vrai
+  définition cas.déclaration_par_acte_public égal à vrai
+  définition cas.heures_écoulées_avant_déclaration égal à 23,0
+  définition cas.heures_écoulées_avant_notification égal à Présent contenu 25,0
+  assertion cas.imposition_selon_686 = (EffetNonDéterminéParLe686)
+
+#[test]
+déclaration champ d'application TestImpositionElectionCommand686NotificationAbsente:
+  cas champ d'application ImpositionElectionCommand686
+
+champ d'application TestImpositionElectionCommand686NotificationAbsente:
+  # Cas d’essai synthétique : la déclaration est faite à temps mais reste sans notification.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_déclaration_ou_élection_visée égal à vrai
+  définition cas.faculté_réservée_dans_l_acte égal à vrai
+  définition cas.déclaration_par_acte_public égal à vrai
+  définition cas.heures_écoulées_avant_déclaration égal à 23,0
+  définition cas.heures_écoulées_avant_notification égal à Absent
+  assertion cas.imposition_selon_686 = (EffetNonDéterminéParLe686)
+
+#[test]
+déclaration champ d'application TestImpositionElectionCommand686SansActePublic:
+  cas champ d'application ImpositionElectionCommand686
+
+champ d'application TestImpositionElectionCommand686SansActePublic:
+  # Cas d’essai synthétique : la déclaration et la notification ont lieu à temps sans acte public.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_déclaration_ou_élection_visée égal à vrai
+  définition cas.faculté_réservée_dans_l_acte égal à vrai
+  définition cas.déclaration_par_acte_public égal à faux
+  définition cas.heures_écoulées_avant_déclaration égal à 23,0
+  définition cas.heures_écoulées_avant_notification égal à Présent contenu 23,0
+  assertion cas.imposition_selon_686 = (EffetNonDéterminéParLe686)
+
+#[test]
+déclaration champ d'application TestImpositionElectionCommand686SansRéserve:
+  cas champ d'application ImpositionElectionCommand686
+
+champ d'application TestImpositionElectionCommand686SansRéserve:
+  # Cas d’essai synthétique : la faculté manque malgré la déclaration par acte public et la notification à temps.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_déclaration_ou_élection_visée égal à vrai
+  définition cas.faculté_réservée_dans_l_acte égal à faux
+  définition cas.déclaration_par_acte_public égal à vrai
+  définition cas.heures_écoulées_avant_déclaration égal à 23,0
+  définition cas.heures_écoulées_avant_notification égal à Présent contenu 23,0
+  assertion cas.imposition_selon_686 = (TauxPrévusParLeCode)
+
+#[test]
+déclaration champ d'application TestImpositionElectionCommand686HorsChamp:
+  cas champ d'application ImpositionElectionCommand686
+
+champ d'application TestImpositionElectionCommand686HorsChamp:
+  # Cas d’essai synthétique : la déclaration hors champ donnerait une imposition fixe si elle était visée.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_déclaration_ou_élection_visée égal à faux
+  définition cas.faculté_réservée_dans_l_acte égal à vrai
+  définition cas.déclaration_par_acte_public égal à vrai
+  définition cas.heures_écoulées_avant_déclaration égal à 23,0
+  définition cas.heures_écoulées_avant_notification égal à Présent contenu 23,0
+  assertion cas.imposition_selon_686 = (EffetNonDéterminéParLe686)
+
+#[test]
+déclaration champ d'application TestImpositionElectionCommand686DéclarationTardiveSansNotification:
+  cas champ d'application ImpositionElectionCommand686
+
+champ d'application TestImpositionElectionCommand686DéclarationTardiveSansNotification:
+  # Cas d’essai synthétique : une déclaration tardive suffit au renvoi aux taux même sans notification.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.appréciation_déclaration_ou_élection_visée égal à vrai
+  définition cas.faculté_réservée_dans_l_acte égal à vrai
+  définition cas.déclaration_par_acte_public égal à vrai
+  définition cas.heures_écoulées_avant_déclaration égal à 25,0
+  définition cas.heures_écoulées_avant_notification égal à Absent
+  assertion cas.imposition_selon_686 = (TauxPrévusParLeCode)
+```
