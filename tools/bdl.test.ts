@@ -43,6 +43,8 @@ if [[ $method == POST ]]; then
   [[ -z \${BDL_TEST_POST_DELAY:-} ]] || sleep "$BDL_TEST_POST_DELAY"
   # Un fichier de statut, s'il existe, remplace la valeur fixe (réponse qui change en cours de commande).
   status=$BDL_TEST_POST_STATUS
+  # Échec ciblé d'une seule libération (lot dont la PR est déjà ouverte).
+  [[ -z \${BDL_TEST_FAIL_RELEASE:-} || $url != *"$BDL_TEST_FAIL_RELEASE"*reason=* ]] || status=500
   if [[ -n \${BDL_TEST_STATUS_FILE:-} && -f $BDL_TEST_STATUS_FILE ]]; then status=$(<"$BDL_TEST_STATUS_FILE"); fi
   # Journal facultatif des statuts réellement renvoyés, avec le jeton du bail visé.
   [[ -z \${BDL_TEST_STATUS_LOG:-} ]] || printf '%s %s\\n' "$status" "\${url##*lease=}" >> "$BDL_TEST_STATUS_LOG"
@@ -561,6 +563,63 @@ describe('tools/bdl.sh', () => {
       )
       expect(log).not.toContain('check-corpus-pr')
       expect(log.match(/reason=submitted/g)?.length).toBe(2)
+    } finally {
+      await rm(remote, { recursive: true, force: true })
+    }
+  })
+
+  test('releases every other task when one release fails after the batch PR opened', async () => {
+    const remote = await mkdtemp(join(tmpdir(), 'bdl-remote-'))
+    const git = (...args: string[]) => {
+      const r = Bun.spawnSync(['git', ...args], { cwd: repo })
+      if (r.exitCode !== 0) throw new Error(r.stderr.toString())
+      return r.stdout.toString()
+    }
+    try {
+      Bun.spawnSync(['git', 'init', '--quiet', '--bare', remote])
+      git('config', 'user.email', 'test@example.invalid')
+      git('config', 'user.name', 'Test')
+      await writeFile(join(repo, 'README'), 'base\n')
+      git('add', 'README')
+      git('commit', '--quiet', '-m', 'base')
+      git('branch', '-M', 'main')
+      git('remote', 'add', 'origin', remote)
+      git('push', '--quiet', '-u', 'origin', 'main')
+      git('remote', 'set-head', 'origin', 'main')
+      await writeFile(join(repo, 'bin', 'gh'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+      await writeFile(join(repo, 'bin', 'bun'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+      const leases = join(repo, '.bdl', 'leases')
+      await mkdir(leases, { recursive: true })
+      await mkdir(join(repo, 'corpus', 'oracles', 'cgi'), { recursive: true })
+      const ids = [
+        'oracle-LEGIARTI000000000001',
+        'oracle-LEGIARTI000000000002',
+        'oracle-LEGIARTI000000000003',
+      ]
+      for (const [i, id] of ids.entries()) {
+        const path = `oracles/cgi/legiarti00000000000${i + 1}.yaml`
+        await writeFile(join(repo, 'corpus', path), `- id: cas-${i + 1}\n`)
+        await writeFile(
+          join(leases, `${id}.json`),
+          JSON.stringify({
+            ...claim,
+            lease: `00000000-0000-4000-8000-00000000000${i + 1}`,
+            task: { ...claim.task, id, role: 'oracle', allowed_paths: [path], blind_to: ['cgi/x.catala_fr'] },
+            origin,
+            family: 'openai',
+            model: 'test-model',
+          }),
+        )
+      }
+      const result = run(['submit-batch', ...ids], {
+        BDL_TEST_FAIL_RELEASE: '00000000-0000-4000-8000-000000000002',
+      })
+      expect(result.code).toBe(1)
+      expect(result.stdout).toContain(`Tâche déposée : ${ids[0]}`)
+      expect(result.stdout).toContain(`Tâche déposée : ${ids[2]}`)
+      expect(result.stderr).toContain('Ne relancez pas submit-batch')
+      expect(result.stderr).toContain(`tools/bdl.sh release ${ids[1]} submitted`)
+      expect((await readdir(leases)).sort()).toEqual([`${ids[1]}.json`])
     } finally {
       await rm(remote, { recursive: true, force: true })
     }

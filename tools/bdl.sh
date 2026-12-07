@@ -979,11 +979,28 @@ submit_batch() {
     "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
       "${#ids[@]}" "$batch_role" "$body" "$family_seen" "$model_seen")$(pr_notes_section "${batch_paths[@]}")" ||
     die "Création de la PR échouée. La branche $branch est sur origin et les baux sont conservés."
+  # La PR est ouverte : chaque libération est tentée, même après un échec, puis les tâches restantes sont
+  # listées avec la commande qui les rend sans republier la PR.
+  local -a pending=()
   for id in "${ids[@]}"; do
-    load_lease "$id"
-    release submitted
-    printf 'Tâche déposée : %s\n' "$id"
+    if (load_lease "$id" && release submitted); then
+      printf 'Tâche déposée : %s\n' "$id"
+    else
+      pending+=("$id")
+    fi
   done
+  if (( ${#pending[@]} )); then
+    printf 'PR ouverte, mais %s tâche(s) non rendue(s). Ne relancez pas submit-batch ; pour chacune :\n' \
+      "${#pending[@]}" >&2
+    for id in "${pending[@]}"; do
+      if [[ -f $lease_dir/$id.json ]]; then
+        printf '  tools/bdl.sh release %s submitted\n' "$id" >&2
+      else
+        printf '  %s : bail clos par le guichet, à signaler dans la PR\n' "$id" >&2
+      fi
+    done
+    exit 1
+  fi
 }
 
 main() {
