@@ -73,9 +73,11 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
   succès. Une requête en cours n'est pas interrompue, mais chacune s'arrête au bout de 30 secondes. Les
   retraits de fusion et les statuts disposent donc en principe des 2 minutes restantes, sans garantie : si
   l'API est lente, le job peut être coupé à 5 minutes avant d'avoir tout retiré. Une fusion armée sur une PR
-  refusée reste alors en place jusqu'au passage suivant (10 minutes au plus), seulement bloquée par les règles
-  de GitHub (conversations résolues, approbation, statuts exigés) ; un nouveau commit n'a aucun statut de garde
-  et ne peut pas être fusionné. La minuterie relit toutes
+  refusée reste alors en place jusqu'au premier passage qui réussit le retrait : le suivant a lieu 10 minutes
+  plus tard au plus, mais il peut lui aussi échouer (quota épuisé), et aucun délai maximal n'est garanti.
+  Entre-temps, seules les règles de GitHub la bloquent (conversations résolues, approbation, statuts exigés).
+  Un commit poussé ensuite n'a en général aucun statut de garde, sauf s'il porte déjà celui d'une autre PR qui
+  partage ce commit. La minuterie relit toutes
   les PR toutes les 30 minutes, et entre-temps, toutes les 10 minutes, les PR dont le statut est réussi ou
   provisoire (liste incomplète, PR illisible) et celles dont le robot a armé la fusion. Si cette recherche est
   incomplète ou échoue, le passage relit tout.
