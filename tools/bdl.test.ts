@@ -1268,6 +1268,21 @@ describe('tools/bdl.sh', () => {
             ...extra,
           },
         })
+      // Phase « sans PR » : aucune tâche consignée comme rendue (sinon la reprise exige une réconciliation, voir plus bas).
+      const ackedFile = recoveryPath.replace(/\.sh$/, '.rendues')
+      const ackedSaved = await readFile(ackedFile, 'utf8')
+      await rm(ackedFile)
+      // Baux des tâches 1 et 3 remis en place sous leurs jetons publiés, comme avant toute publication.
+      const otherLeases = [0, 2].map((i) => join(leases, `${ids[i]}.json`))
+      for (const i of [0, 2])
+        await writeFile(
+          join(leases, `${ids[i]}.json`),
+          JSON.stringify({
+            ...reclaimed,
+            lease: `00000000-0000-4000-8000-00000000000${i + 1}`,
+            task: { ...reclaimed.task, id: ids[i] },
+          }),
+        )
       // Sans PR ouverte qui contient ce commit, la reprise ne rend rien.
       const unpublished = recover()
       expect(unpublished.exitCode).toBe(1)
@@ -1296,7 +1311,7 @@ describe('tools/bdl.sh', () => {
       expect(throttled.stderr.toString()).toContain(`${ids[1]} : bail non confirmé`)
       expect(throttled.stderr.toString()).toContain('Un bail du lot n’est pas confirmé')
       expect(throttled.stderr.toString()).not.toContain('a repris')
-      expect(await readdir(leases)).toEqual([`${ids[1]}.json`])
+      expect((await readdir(leases)).sort()).toEqual(ids.map((id) => `${id}.json`))
       // Sans PR, baux du lot tous actifs (renouvelés) : la publication est autorisée, rien n'est rendu.
       const expiresIn = (seconds: number) =>
         JSON.stringify({ expires_at: new Date(Date.now() + seconds * 1000).toISOString() })
@@ -1314,6 +1329,7 @@ describe('tools/bdl.sh', () => {
       expect(stopped.exitCode).toBe(1)
       expect(stopped.stderr.toString()).toContain(`STOPPED : le guichet a clos le bail de ${ids[1]}`)
       expect(stopped.stderr.toString()).not.toContain(`${ids[1]} : bail non confirmé`)
+      // Les trois baux sont clos (410) et retirés ; seul celui de la tâche 2 est remis pour la suite.
       await writeFile(leasePath, kept)
       expect(await readdir(leases)).toEqual([`${ids[1]}.json`])
       // PR ouverte qui contient le commit du lot suivi d'un commit de relecture : la reprise passe les tâches
@@ -1325,6 +1341,8 @@ describe('tools/bdl.sh', () => {
           `#!/bin/bash\nwhile (( $# )); do [[ $1 == --jq ]] && q=$2; shift; done\njq -r "$q" <<'JSON'\n${JSON.stringify(pulls)}\nJSON\n`,
           { mode: 0o755 },
         )
+      for (const path of otherLeases) await rm(path, { force: true })
+      await writeFile(ackedFile, ackedSaved)
       // PR fermée sans fusion qui contient le commit du lot : rien n'est rendu ni republié.
       await ghWith([{ state: 'CLOSED', commits: [{ oid: sha }] }])
       const beforeClosed = await requests()
@@ -1444,6 +1462,16 @@ describe('tools/bdl.sh', () => {
       expect(closedDuringQuota.stderr.toString()).toContain('Plus aucune PR ouverte ou fusionnée')
       expect(closedDuringQuota.stdout.toString()).not.toContain(`Tâche déposée : ${ids[2]}`)
       await rm(statusFile)
+      await ghWith([{ state: 'OPEN', commits: [{ oid: sha }] }])
+      // Tâches déjà rendues, puis plus aucune PR qui contient le commit (branche réécrite) : aucune publication
+      // n'est autorisée, ni renouvellement tenté.
+      await ghWith([{ state: 'OPEN', commits: [{ oid: 'd'.repeat(40) }] }])
+      const beforeRewritten = await requests()
+      const rewritten = recover('200', expiresIn(1200))
+      expect(rewritten.exitCode).toBe(1)
+      expect(rewritten.stderr.toString()).toContain('sont déjà rendues')
+      expect(rewritten.stderr.toString()).not.toContain('Baux du lot actifs')
+      expect(await requests()).toBe(beforeRewritten)
       await ghWith([{ state: 'OPEN', commits: [{ oid: sha }] }])
       // Dépôt accepté mais consignation impossible : signalé, et la reprise sort en erreur.
       await writeFile(join(leases, `${ids[2]}.json`), third)

@@ -1226,6 +1226,10 @@ submit_batch() {
     # au message final, chacun a donc encore 5 minutes au moins.
     printf 'if ! grep -qxE "OPEN|MERGED" <<<"$states" && grep -qx CLOSED <<<"$states"; then\n'
     printf '  echo "La PR du lot %s a été fermée sans fusion : rien n’est rendu ni republié sans décision explicite du mainteneur." >&2\n  exit 1\nfi\n' "$branch"
+    # Des tâches déjà rendues prouvent une publication antérieure : si plus aucune PR ne contient le commit
+    # (branche réécrite, PR supprimée), leurs jetons sont consommés et rien n'autorise une nouvelle publication.
+    printf 'if ! grep -qxE "OPEN|MERGED" <<<"$states" && [[ -s $acked ]]; then\n'
+    printf '  echo "Des tâches du lot %s sont déjà rendues ($acked), mais plus aucune PR ne contient le commit %s : rien n’est republié. Réconciliez à la main (PR, branche, fiches /taches) avec le mainteneur." >&2\n  exit 1\nfi\n' "$branch" "${sha:0:12}"
     printf 'if ! grep -qxE "OPEN|MERGED" <<<"$states"; then\n  started=$(date +%%s)\n'
     for id in "${ids[@]}"; do
       printf '  if grep -qsxF %q "$acked"; then :\n' "$id"
