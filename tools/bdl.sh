@@ -920,6 +920,7 @@ submit() {
 submit_batch() {
   local id first title message branch base batch_role= item_role trailers= body= family_seen= model_seen= art_num art_list=
   local -a batch_paths=() art_nums=() ids=("$@")
+  declare -A published_lease=()
   need gh
   (( ${#ids[@]} >= 2 )) || die "Usage : submit-batch <task_id> <task_id>... (au moins deux tâches)."
   (( ${#ids[@]} <= 100 )) || die "Un lot compte au plus 100 tâches."
@@ -947,6 +948,8 @@ submit_batch() {
     batch_paths+=("${allowed_paths[@]}")
     art_num=$(jq -r '.task.context_pack.article_number | if type == "string" and length > 0 then gsub("[[:cntrl:]]"; " ") else "" end' "$lease_file")
     [[ -z $art_num ]] || art_nums+=("$art_num")
+    # Jeton relevé avant toute publication : la reprise ne rendra que ce bail-là.
+    published_lease[$id]=$lease
     trailers+="BugDeLoi-Task: $id"$'\n'
     body+="- \`$id\` : \`${allowed_paths[0]}\`"$'\n'
   done
@@ -970,6 +973,17 @@ submit_batch() {
   printf -v message '%s\n\n%sBugDeLoi-Role: %s\nBugDeLoi-Family: %s\nBugDeLoi-Model: %s' \
     "$title" "$trailers" "$batch_role" "$family_seen" "$model_seen"
   branch=corpus/lot-$first
+  # Commandes de reprise écrites avant la publication, dans un fichier local et privé (les jetons de bail ne
+  # vont jamais dans la PR) : elles servent si la commande s'interrompt après l'envoi de la branche.
+  local recovery=.bdl/batches/${branch//\//_}.sh
+  mkdir -p .bdl/batches
+  {
+    printf '# Reprise du lot %s : à lancer seulement si la PR est ouverte et la commande interrompue.\n' "$branch"
+    for id in "${ids[@]}"; do
+      printf 'tools/bdl.sh release %s submitted --lease %s\n' "$id" "${published_lease[$id]}"
+    done
+  } > "$recovery"
+  chmod 600 "$recovery"
   git switch -c "$branch"
   git --literal-pathspecs add -- "${batch_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${batch_paths[@]}"
@@ -982,11 +996,9 @@ submit_batch() {
   # La PR est ouverte : chaque libération est tentée, même après un échec, puis les tâches restantes sont
   # listées avec la commande qui les rend sans republier la PR.
   local -a pending=()
-  declare -A published_lease=()
   for id in "${ids[@]}"; do
-    load_lease "$id"
-    published_lease[$id]=$lease
-    if (release submitted); then
+    # Bail absent ou remplacé depuis la publication : rien n'est rendu sous un autre jeton.
+    if (load_lease "$id" && [[ $lease == "${published_lease[$id]}" ]] && release submitted); then
       printf 'Tâche déposée : %s\n' "$id"
     else
       pending+=("$id")
@@ -1002,8 +1014,10 @@ submit_batch() {
         printf '  %s : bail clos par le guichet, à signaler dans la PR\n' "$id" >&2
       fi
     done
+    printf 'Ces commandes sont aussi dans %s.\n' "$recovery" >&2
     exit 1
   fi
+  rm -f -- "$recovery"
 }
 
 main() {

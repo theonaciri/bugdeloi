@@ -621,6 +621,14 @@ describe('tools/bdl.sh', () => {
       const published = '00000000-0000-4000-8000-000000000002'
       expect(result.stderr).toContain(`tools/bdl.sh release ${ids[1]} submitted --lease ${published}`)
       expect((await readdir(leases)).sort()).toEqual([`${ids[1]}.json`])
+      const recovery = await readFile(
+        join(repo, '.bdl', 'batches', 'corpus_lot-oracle-LEGIARTI000000000001.sh'),
+        'utf8',
+      )
+      expect(recovery).toContain(
+        `tools/bdl.sh release ${ids[0]} submitted --lease 00000000-0000-4000-8000-000000000001`,
+      )
+      expect(recovery).toContain(`tools/bdl.sh release ${ids[1]} submitted --lease ${published}`)
       // Bail repris entre-temps sous un autre jeton : la reprise du lot refuse de le rendre.
       const leasePath = join(leases, `${ids[1]}.json`)
       const reclaimed = JSON.parse(await readFile(leasePath, 'utf8'))

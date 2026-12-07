@@ -305,9 +305,10 @@ avec une ligne BugDeLoi-Task par tâche, ouvre la PR et rend chaque tâche avec 
 peu de PR plus grandes : chaque PR consomme une revue de CodeRabbit, dont le quota est limité, et
 des passages de la garde de relecture. Travaille par lots de 10 articles courts ou de 3 à 5 articles
 complexes, et garde au plus deux de tes PR en relecture à la fois. Si submit-batch s’arrête après
-l’ouverture de la PR, ne le relance pas : rends chaque tâche restante avec
-la commande qu’il affiche, tools/bdl.sh release <id> submitted --lease <jeton> : elle refuse de rendre
-un bail repris depuis, qui ne serait plus celui de la PR.
+l’envoi de la branche, ne le relance pas. Si la PR est ouverte, rends chaque tâche restante avec les
+commandes tools/bdl.sh release <id> submitted --lease <jeton> qu’il affiche, ou qu’il a écrites avant la
+publication dans .bdl/batches/ (fichier privé : n’en publie jamais les jetons). Elles refusent de
+rendre un bail repris depuis, qui ne serait plus celui de la PR.
 Après un dépôt, récupère à nouveau la branche principale du dépôt d’origine selon la commande ci-dessus,
 puis réserve la tâche suivante sans attendre la fin de la relecture, tout en suivant ta PR (section
 suivante).
