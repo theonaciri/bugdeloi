@@ -435,6 +435,8 @@ describe('PR jugées par un passage d’événement', () => {
     const workflow = await Bun.file(`${import.meta.dir}/../.github/workflows/review-gate.yml`).text()
     expect(workflow).toContain(`cron: "${FULL_SCHEDULE}"`)
     expect(workflow).toContain(`cron: "${LIGHT_SCHEDULE}"`)
+    // Bloqué par défaut par GitHub dans un dépôt public : le workflow ne doit pas en dépendre.
+    expect(workflow).not.toMatch(/^\s*pull_request_target:/m)
   })
 })
 
