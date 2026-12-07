@@ -665,14 +665,19 @@ async function publish(head: string, verdict: Verdict, keepFailure = false) {
   // Statuts du plus récent au plus ancien, page par page jusqu'au premier de ce contexte : un commit qui porte plus
   // de 100 statuts d'autres contextes ne masque pas un refus déjà publié.
   type Status = { context: string; state: string; description: string }
+  // Limite de 30 pages atteinte sans statut de ce contexte ni fin de liste : rien n'est publié (un refus plus ancien
+  // pourrait exister), l'erreur est signalée et le passage suivant réessaie.
   let current: Status | undefined
-  for (let page = 1; page <= 30 && !current; page++) {
+  let complete = false
+  for (let page = 1; page <= 30 && !current && !complete; page++) {
     const statuses = await api<Status[]>(
       `/repos/${repository}/commits/${head}/statuses?per_page=100&page=${page}`,
     )
     current = statuses.find((s) => s.context === GATE_CONTEXT)
-    if (statuses.length < 100) break
+    complete = statuses.length < 100
   }
+  if (!current && !complete)
+    throw new Error(`Statuts de ${head} trop nombreux : statut de garde introuvable, rien n’est publié.`)
   if (current?.state === verdict.state && current.description === description) return
   if (keepFailure && current?.state === 'failure') return
   await api(`/repos/${repository}/statuses/${head}`, {
