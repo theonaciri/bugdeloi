@@ -660,12 +660,19 @@ describe('tools/bdl.sh', () => {
       // Sans PR ouverte qui contient ce commit, la reprise ne rend rien.
       const unpublished = recover()
       expect(unpublished.exitCode).toBe(1)
-      expect(unpublished.stderr.toString()).toContain('Rien n’est rendu')
+      // Sans PR, un bail repris sous un autre jeton interdit de publier la branche.
+      expect(unpublished.stderr.toString()).toContain(`${ids[1]} : bail repris ou clos`)
+      expect(unpublished.stderr.toString()).toContain('ne publiez pas la branche')
       const refused = run(['release', ids[1], 'submitted', '--lease', published])
       expect(refused.code).toBe(1)
       expect(refused.stderr).toContain('n’est plus celui du lot publié')
       reclaimed.lease = published
       await writeFile(leasePath, JSON.stringify(reclaimed))
+      // Sans PR, baux du lot tous actifs (renouvelés) : la publication est autorisée, rien n'est rendu.
+      const publishable = recover('200')
+      expect(publishable.exitCode).toBe(1)
+      expect(publishable.stderr.toString()).toContain('Baux du lot toujours actifs')
+      expect(await readdir(leases)).toEqual([`${ids[1]}.json`])
       // PR ouverte qui contient le commit du lot suivi d'un commit de relecture : la reprise passe les tâches
       // déjà rendues et rend celle qui reste.
       await writeFile(join(repo, 'bin', 'gh'), `#!/bin/sh\nprintf '%s\\n' ${sha} ${'b'.repeat(40)}\n`, {

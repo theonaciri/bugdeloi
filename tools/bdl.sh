@@ -991,14 +991,25 @@ submit_batch() {
   recovery=.bdl/batches/${branch//\//_}-${sha:0:12}.sh
   acked=${recovery%.sh}.rendues
   mkdir -p .bdl/batches
-  {
+  # Écrit à côté puis renommé : le fichier n'existe sous son nom qu'une fois le lot entier consigné.
+  (umask 077; {
     printf '#!/usr/bin/env bash\n# Reprise du lot %s (commit %s).\nset -uo pipefail\n' "$branch" "$sha"
     printf 'cd -- "$(git rev-parse --show-toplevel)" || exit 1\n'
     printf 'commits=$(gh pr list%s --head %q --state open --json commits --jq %q) || exit 1\n' \
       "${target:+ --repo $(printf %q "$target")}" "$branch" '.[0].commits[]?.oid'
-    printf 'grep -qx %q <<<"$commits" || { echo "Aucune PR ouverte sur %s ne contient le commit %s : ouvrez-la, puis relancez. Rien n’est rendu." >&2; exit 1; }\n' \
-      "$sha" "$branch" "${sha:0:12}"
     printf 'acked=%q\nstatus=0\n' "$acked"
+    # Sans PR : chaque bail du lot est renouvelé sous son jeton publié avant d'autoriser la publication.
+    printf 'if ! grep -qx %q <<<"$commits"; then\n' "$sha"
+    for id in "${ids[@]}"; do
+      printf '  if grep -qsxF %q "$acked"; then :\n' "$id"
+      printf '  elif [[ $(jq -r .lease .bdl/leases/%q.json 2>/dev/null) != %q ]] || ! %q beat %q >/dev/null; then\n' \
+        "$id" "${published_lease[$id]}" "$bdl_self" "$id"
+      printf '    echo "%s : bail repris ou clos par le guichet" >&2; status=1; fi\n' "$id"
+    done
+    printf '  if (( status )); then echo "Le guichet a repris une tâche du lot : ne publiez pas la branche %s." >&2\n' "$branch"
+    printf '  else echo "Aucune PR ouverte sur %s ne contient le commit %s. Baux du lot toujours actifs : envoyez la branche, ouvrez la PR, puis relancez ce fichier." >&2; fi\n' \
+      "$branch" "${sha:0:12}"
+    printf '  exit 1\nfi\n'
     for id in "${ids[@]}"; do
       printf 'if grep -qsxF %q "$acked"; then echo "Déjà rendue : %s"\n' "$id" "$id"
       printf 'elif [[ ! -e .bdl/leases/%q.json ]]; then echo "%s : bail clos sans dépôt confirmé localement ; voir sa fiche /taches, à signaler dans la PR" >&2; status=1\n' "$id" "$id"
@@ -1008,8 +1019,8 @@ submit_batch() {
       printf 'else status=1; fi\n'
     done
     printf 'exit "$status"\n'
-  } > "$recovery"
-  chmod 600 "$recovery"
+  } > "$recovery.tmp")
+  mv -f -- "$recovery.tmp" "$recovery"
   git push --set-upstream origin "$branch"
   open_pr "$base" "$branch" "$title" \
     "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
