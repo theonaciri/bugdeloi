@@ -407,7 +407,7 @@ describe('tools/bdl.sh', () => {
     const token = JSON.parse(await readFile(leaseFile, 'utf8')).lease
     // Jeton attendu différent du bail local : rien n'est envoyé au guichet.
     const before = await requests()
-    const other = run(['beat', task, '--lease', '00000000-0000-4000-8000-00000000000f'])
+    const other = run(['beat', task, '--lease'], { BDL_LEASE_TOKEN: '00000000-0000-4000-8000-00000000000f' })
     expect(other.code).toBe(1)
     expect(other.stderr).toContain('n’est plus celui du lot consigné')
     expect(await requests()).toBe(before)
@@ -417,7 +417,8 @@ describe('tools/bdl.sh', () => {
       '-c',
       `for _ in $(seq 200); do if grep -q '^429 ' "${statusLog}" 2>/dev/null; then rm -f "${statusFile}"; exit 0; fi; sleep 0.05; done; exit 1`,
     ])
-    const result = run(['beat', task, '--lease', token], {
+    const result = run(['beat', task, '--lease'], {
+      BDL_LEASE_TOKEN: token,
       BDL_TEST_POST_STATUS: '200',
       BDL_TEST_STATUS_FILE: statusFile,
       BDL_TEST_STATUS_LOG: statusLog,
@@ -427,13 +428,23 @@ describe('tools/bdl.sh', () => {
     expect(result.code).toBe(0)
     expect(result.stdout).toContain('Bail renouvelé')
     expect(await Bun.file(statusLog).text()).toMatch(new RegExp(`^429 [\\s\\S]*\\n200 ${token}`))
+    // Durée minimale lue en base 10 : « 0900 » vaut 900 s, pas une valeur octale invalide.
+    const body = JSON.stringify({ expires_at: new Date(Date.now() + 1_200_000).toISOString() })
+    const decimal = run(['beat', task, '--lease', '--min', '0900'], {
+      BDL_LEASE_TOKEN: token,
+      BDL_TEST_POST_STATUS: '200',
+      BDL_TEST_POST_BODY: body,
+    })
+    expect(decimal.stderr).toBe('')
+    expect(decimal.code).toBe(0)
+    expect(decimal.stdout).toContain('Bail actif encore')
   })
 
   test('redeposit never removes a lease reserved while its request is in flight', async () => {
     const leases = join(repo, '.bdl', 'leases')
     await mkdir(leases, { recursive: true })
     const id = 'oracle-LEGIARTI000000000001'
-    const replay = Bun.spawn([script, 'redeposit', id, '00000000-0000-4000-8000-000000000001', origin], {
+    const replay = Bun.spawn([script, 'redeposit', id, origin], {
       cwd: repo,
       stderr: 'pipe',
       env: {
@@ -442,12 +453,13 @@ describe('tools/bdl.sh', () => {
         BDL_TEST_REQUESTS: join(repo, 'requests'),
         BDL_TEST_POST_STATUS: '410',
         BDL_TEST_POST_DELAY: '1',
+        BDL_LEASE_TOKEN: '00000000-0000-4000-8000-000000000001',
         BDL_KEEPALIVE: '0',
       },
     })
     // Une autre commande réserve la tâche pendant que le rejeu attend la réponse 410 du guichet : le bail n'est
-    // créé qu'une fois la requête partie (trace dans le journal du faux guichet), au plus 10 s d'attente.
-    for (let i = 0; i < 200; i++) {
+    // créé qu'une fois la requête partie (trace dans le journal du faux guichet), au plus 4 s d'attente.
+    for (let i = 0; i < 80; i++) {
       const log = await readFile(join(repo, 'requests'), 'utf8').catch(() => '')
       if (log.includes('/desk/release?')) break
       await Bun.sleep(50)
@@ -693,9 +705,11 @@ describe('tools/bdl.sh', () => {
       )
       const recovery = await readFile(recoveryPath, 'utf8')
       expect(recovery).toContain('gh pr list --head corpus/lot-oracle-LEGIARTI000000000001')
-      expect(recovery).toContain(`grep -qx ${sha}`)
-      expect(recovery).toContain(`release ${ids[0]} submitted --lease 00000000-0000-4000-8000-000000000001`)
-      expect(recovery).toContain(`release ${ids[1]} submitted --lease ${published}`)
+      expect(recovery).toContain(sha)
+      expect(recovery).toContain(`BDL_LEASE_TOKEN=00000000-0000-4000-8000-000000000001 `)
+      expect(recovery).toContain(`release ${ids[0]} submitted --lease;`)
+      // Aucun jeton dans les arguments des commandes : seulement dans l'environnement de chacune.
+      expect(recovery).not.toMatch(/--lease [0-9a-f]{8}-/)
       // Le fichier appelle ce script par son chemin absolu, quel que soit le répertoire de lancement.
       const quoted = Bun.spawnSync(['bash', '-c', 'printf %q "$1"', '_', script]).stdout.toString()
       expect(recovery).toContain(`${quoted} release`)
@@ -726,7 +740,7 @@ describe('tools/bdl.sh', () => {
       // Sans PR, un bail repris sous un autre jeton interdit de publier la branche.
       expect(unpublished.stderr.toString()).toContain(`${ids[1]} : bail non confirmé`)
       expect(unpublished.stderr.toString()).toContain('ne publiez pas la branche')
-      const refused = run(['release', ids[1], 'submitted', '--lease', published])
+      const refused = run(['release', ids[1], 'submitted', '--lease'], { BDL_LEASE_TOKEN: published })
       expect(refused.code).toBe(1)
       expect(refused.stderr).toContain('n’est plus celui du lot publié')
       reclaimed.lease = published
@@ -762,9 +776,23 @@ describe('tools/bdl.sh', () => {
       expect(await readdir(leases)).toEqual([`${ids[1]}.json`])
       // PR ouverte qui contient le commit du lot suivi d'un commit de relecture : la reprise passe les tâches
       // déjà rendues et rend celle qui reste.
-      await writeFile(join(repo, 'bin', 'gh'), `#!/bin/sh\nprintf '%s\\n' ${sha} ${'b'.repeat(40)}\n`, {
-        mode: 0o755,
-      })
+      // Faux gh : applique le vrai filtre --jq du fichier de reprise à une liste de PR donnée.
+      const ghWith = (pulls: unknown) =>
+        writeFile(
+          join(repo, 'bin', 'gh'),
+          `#!/bin/bash\nwhile (( $# )); do [[ $1 == --jq ]] && q=$2; shift; done\njq -r "$q" <<'JSON'\n${JSON.stringify(pulls)}\nJSON\n`,
+          { mode: 0o755 },
+        )
+      // PR fermée sans fusion qui contient le commit du lot : rien n'est rendu ni republié.
+      await ghWith([{ state: 'CLOSED', commits: [{ oid: sha }] }])
+      const closedPr = recover('200', expiresIn(1200))
+      expect(closedPr.exitCode).toBe(1)
+      expect(closedPr.stderr.toString()).toContain('fermée sans fusion')
+      expect(await readdir(leases)).toEqual([`${ids[1]}.json`])
+      await ghWith([
+        { state: 'OPEN', commits: [{ oid: 'c'.repeat(40) }] },
+        { state: 'OPEN', commits: [{ oid: sha }, { oid: 'b'.repeat(40) }] },
+      ])
       const recovered = recover()
       expect(recovered.stderr.toString()).toBe('')
       expect(recovered.exitCode).toBe(0)

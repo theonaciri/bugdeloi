@@ -20,13 +20,13 @@ Usage : tools/bdl.sh <commande>
 
   setup                       Vérifier les outils et récupérer l’image Catala.
   next [N]                    Réserver N tâches (1 par défaut) et préparer leurs fichiers.
-  beat <task_id> | --all      Renouveler un bail (--lease <jeton> : seulement ce bail-là ; --min <s> :
+  beat <task_id> | --all      Renouveler un bail (--lease : seulement celui de BDL_LEASE_TOKEN ; --min <s> :
                               actif encore au moins ce délai), ou tous les baux locaux.
   check <task_id>             Contrôler la contribution et lancer les tests Catala.
   check <fichier>…            Même contrôle sans bail (.catala_fr, analyses/*.md ou oracles/**/*.yaml).
   submit <task_id>            Un commit et une pull request pour une tâche.
   submit-batch <task_id>...   Un commit et une pull request pour un lot de tâches du même rôle.
-  release <task_id> <motif>   Libérer le bail (--lease <jeton> : seulement ce bail-là).
+  release <task_id> <motif>   Libérer le bail (--lease : seulement celui de BDL_LEASE_TOKEN).
   bofip <requête>             Rechercher des références et exemples BOFiP officiels (API ouverte DGFIP).
   doc                         Afficher la documentation Catala utile (version 1.3.2).
 
@@ -580,6 +580,13 @@ stop_keepalive() {
   (( ${#revoked[@]} == 0 )) || die "STOPPED : le guichet a repris ${revoked[*]} pendant la commande. Arrêtez-vous."
 }
 
+# Jeton attendu d'une reprise de lot, lu dans BDL_LEASE_TOKEN : jamais en argument, où « ps » le montrerait.
+expected_token() {
+  [[ ${BDL_LEASE_TOKEN:-} =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] ||
+    die "Jeton de bail attendu dans BDL_LEASE_TOKEN."
+  printf '%s' "$BDL_LEASE_TOKEN"
+}
+
 # release <motif> [conserver] : avec « conserver », aucun fichier local n'est supprimé (rejeu d'un dépôt dont le
 # bail local a déjà disparu, pendant qu'une autre commande peut en réserver un nouveau).
 # Avant l'envoi Git : le renouvellement en arrière-plan est arrêté (battement en vol attendu, reprise apprise
@@ -1024,16 +1031,21 @@ submit_batch() {
   (umask 077; {
     printf '#!/usr/bin/env bash\n# Reprise du lot %s (commit %s).\nset -uo pipefail\n' "$branch" "$sha"
     printf 'cd -- "$(git rev-parse --show-toplevel)" || exit 1\n'
-    printf 'commits=$(gh pr list%s --head %q --state open --json commits --jq %q) || exit 1\n' \
-      "${target:+ --repo $(printf %q "$target")}" "$branch" '.[].commits[]?.oid'
+    # État de chaque PR de la branche qui contient le commit du lot : OPEN ou MERGED, publié ; CLOSED, fermé
+    # sans fusion par décision humaine, jamais republié par la reprise.
+    printf 'states=$(gh pr list%s --head %q --state all --json state,commits --jq %q) || exit 1\n' \
+      "${target:+ --repo $(printf %q "$target")}" "$branch" \
+      "[.[] | select(any(.commits[]?; .oid == \"$sha\")) | .state] | unique | .[]"
     printf 'acked=%q\nstatus=0\n' "$acked"
     # Sans PR : chaque bail du lot est renouvelé sous son jeton publié avant d'autoriser la publication.
     # Chaque bail doit rester actif 15 minutes après son renouvellement, et la passe durer moins de 10 minutes :
     # au message final, chacun a donc encore 5 minutes au moins.
-    printf 'if ! grep -qx %q <<<"$commits"; then\n  started=$(date +%%s)\n' "$sha"
+    printf 'if ! grep -qxE "OPEN|MERGED" <<<"$states" && grep -qx CLOSED <<<"$states"; then\n'
+    printf '  echo "La PR du lot %s a été fermée sans fusion : rien n’est rendu ni republié sans décision explicite du mainteneur." >&2\n  exit 1\nfi\n' "$branch"
+    printf 'if ! grep -qxE "OPEN|MERGED" <<<"$states"; then\n  started=$(date +%%s)\n'
     for id in "${ids[@]}"; do
       printf '  if grep -qsxF %q "$acked"; then :\n' "$id"
-      printf '  elif ! %q beat %q --lease %q --min 900 >/dev/null; then\n' "$bdl_self" "$id" "${published_lease[$id]}"
+      printf '  elif ! BDL_LEASE_TOKEN=%q %q beat %q --lease --min 900 >/dev/null; then\n' "${published_lease[$id]}" "$bdl_self" "$id"
       printf '    echo "%s : bail non confirmé (repris, clos, ou guichet indisponible)" >&2; status=1; fi\n' "$id"
     done
     printf '  if (( ! status && $(date +%%s) - started > 600 )); then echo "Renouvellement trop long : relancez ce fichier avant de publier." >&2; status=1\n'
@@ -1045,10 +1057,10 @@ submit_batch() {
       printf 'if grep -qsxF %q "$acked"; then echo "Déjà rendue : %s"\n' "$id" "$id"
       # Bail local présent : dépôt sous ce jeton. Bail local disparu (réponse perdue, interruption) : le même
       # dépôt est rejoué ; le guichet le confirme (204) s'il a déjà été accepté sous ce jeton, 410 sinon.
-      printf 'elif { [[ -e .bdl/leases/%q.json ]] && %q release %q submitted --lease %q; } ||\n' \
-        "$id" "$bdl_self" "$id" "${published_lease[$id]}"
-      printf '  { [[ ! -e .bdl/leases/%q.json ]] && %q redeposit %q %q %q; }; then\n' \
-        "$id" "$bdl_self" "$id" "${published_lease[$id]}" "${published_origin[$id]}"
+      printf 'elif { [[ -e .bdl/leases/%q.json ]] && BDL_LEASE_TOKEN=%q %q release %q submitted --lease; } ||\n' \
+        "$id" "${published_lease[$id]}" "$bdl_self" "$id"
+      printf '  { [[ ! -e .bdl/leases/%q.json ]] && BDL_LEASE_TOKEN=%q %q redeposit %q %q; }; then\n' \
+        "$id" "${published_lease[$id]}" "$bdl_self" "$id" "${published_origin[$id]}"
       printf '  if echo %q >> "$acked"; then echo "Tâche déposée : %s"\n' "$id" "$id"
       printf '  else echo "%s : dépôt accepté par le guichet mais non consigné dans $acked" >&2; status=1; fi\n' "$id"
       printf 'else\n  [[ -e .bdl/leases/%q.json ]] || echo "%s : bail clos sans dépôt confirmé par le guichet ; voir sa fiche /taches, à signaler dans la PR" >&2\n  status=1\nfi\n' "$id" "$id"
@@ -1113,28 +1125,29 @@ main() {
       stop_keepalive ;;
     redeposit)
       # Réservé aux fichiers de reprise : rejoue le dépôt d'une tâche du lot dont le bail local a disparu.
-      [[ $# == 3 ]] || die "Usage : redeposit <task_id> <jeton> <origine>."
+      # Le jeton vient de BDL_LEASE_TOKEN, jamais des arguments.
+      [[ $# == 2 ]] || die "Usage : BDL_LEASE_TOKEN=<jeton> redeposit <task_id> <origine>."
       valid_task_id "$1" || die "Identifiant de tâche invalide."
-      [[ $2 =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] || die "Jeton de bail invalide."
-      valid_origin "$3" || die "Origine invalide."
+      valid_origin "$2" || die "Origine invalide."
+      local replay_token
+      replay_token=$(expected_token)
       at_repo_root
       [[ ! -e $lease_dir/$1.json ]] || die "Un bail local existe pour $1 : utilisez release."
-      lease=$2 origin=$3 lease_file=
+      lease=$replay_token origin=$2 lease_file=
       release submitted keep ;;
     beat)
-      # « --lease <jeton> » : reprise d'un lot, qui ne renouvelle que le bail sous lequel le lot a été consigné.
+      # « --lease » : reprise d'un lot, qui ne renouvelle que le bail sous lequel le lot a été consigné (jeton
+      # dans BDL_LEASE_TOKEN). « --min <secondes> » : le bail doit rester actif au moins ce délai.
       local expected_beat= min_remaining=
-      # « --min <secondes> » (avec --lease) : le bail doit rester actif au moins ce délai après renouvellement.
-      if [[ $# == 5 && $4 == --min ]]; then
-        [[ $5 =~ ^[0-9]{1,5}$ ]] || die "Durée minimale invalide."
-        min_remaining=$5
-        set -- "$1" "$2" "$3"
+      if [[ $# == 4 && $3 == --min ]]; then
+        [[ $4 =~ ^[0-9]{1,5}$ ]] || die "Durée minimale invalide."
+        min_remaining=$((10#$4))
+        set -- "$1" "$2"
       fi
-      if [[ $# == 3 && $2 == --lease ]]; then
-        [[ $3 =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] || die "Jeton de bail invalide."
-        expected_beat=$3
+      if [[ $# == 2 && $2 == --lease ]]; then
+        expected_beat=$(expected_token)
       else
-        [[ $# == 1 && -z $min_remaining ]] || die "Usage : beat <task_id> [--lease <jeton> [--min <secondes>]] | --all."
+        [[ $# == 1 && -z $min_remaining ]] || die "Usage : beat <task_id> [--lease [--min <secondes>]] | --all."
       fi
       if [[ $1 == --all && -z $expected_beat ]]; then
         beat_all
@@ -1172,12 +1185,12 @@ main() {
     submit|release)
       local expected_lease=
       if [[ $command == release ]]; then
-        # « --lease <jeton> » : reprise d'un lot, qui ne rend que le bail sous lequel la PR a été publiée.
-        if [[ $# == 4 && $3 == --lease ]]; then
-          [[ $4 =~ ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] || die "Jeton de bail invalide."
-          expected_lease=$4
+        # « --lease » : reprise d'un lot, qui ne rend que le bail sous lequel la PR a été publiée (jeton dans
+        # BDL_LEASE_TOKEN, jamais en argument).
+        if [[ $# == 3 && $3 == --lease ]]; then
+          expected_lease=$(expected_token)
         else
-          [[ $# == 2 ]] || die "Usage : release <task_id> <motif> [--lease <jeton>]."
+          [[ $# == 2 ]] || die "Usage : release <task_id> <motif> [--lease]."
         fi
         valid_reason "$2" || die "Motif de libération invalide."
       else
