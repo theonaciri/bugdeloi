@@ -1,6 +1,7 @@
 import { articleStatus, type Db, event, finding, findingFingerprint, legalArticle } from '@bugdeloi/db'
-import { eq, inArray, sql } from 'drizzle-orm'
-import { type Certificate, detector, dgfipDetector, findingType } from './compare.ts'
+import { hashOf } from '@bugdeloi/sweep'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { type Certificate, describeCandidate, detector, dgfipDetector, findingType } from './compare.ts'
 import type { Mapping } from './mapping.ts'
 
 export async function proofLevels(db: Db, mapping: Mapping) {
@@ -54,7 +55,10 @@ export function candidateRow(id: string, certificate: Certificate): typeof findi
   }
 }
 
-export async function persistCandidates(db: Db, certificates: Certificate[]) {
+export async function persistCandidates(db: Db, certificates: Certificate[], mapping: Mapping) {
+  // Transaction distincte, hors du verrou d’attribution des identifiants : attendre une ligne
+  // en cours de qualification ne retient pas les dépôts du balayage sweep.
+  await db.transaction((tx) => refreshClaims(tx, mapping))
   if (!certificates.length) return []
   return db.transaction(async (tx) => {
     // Même verrou et série d’identifiants que le balayage sweep.
@@ -89,4 +93,49 @@ export async function persistCandidates(db: Db, certificates: Certificate[]) {
     }
     return [...ids.values()]
   })
+}
+
+/**
+ * Réécrit la phrase de tous les constats du comparateur pour cette correspondance quand sa
+ * rédaction change, à partir des preuves conservées dans leur propre certificat : mesures, statut
+ * et verdict restent ceux de la base. Les lignes sont verrouillées dans l’ordre des identifiants
+ * (même ordre que `qualifyFindings`) et seule la clé `claim` du certificat est réécrite.
+ */
+export async function refreshClaims(db: Pick<Db, 'select' | 'update'>, mapping: Mapping) {
+  const rows = await db
+    .select({ id: finding.id, claim: finding.claim, certificate: finding.certificate })
+    .from(finding)
+    .where(
+      and(
+        inArray(finding.detector, [detector, dgfipDetector]),
+        sql`${finding.certificate}->>'mapping' = ${mapping.id}`,
+      ),
+    )
+    .orderBy(asc(finding.id))
+    .for('update')
+  const updated: string[] = []
+  const mappingSha256 = hashOf(mapping)
+  for (const row of rows) {
+    const stored = row.certificate as unknown as Certificate
+    // La phrase lit période, étapes et unités dans la correspondance : seule celle qui a produit
+    // le certificat peut la réécrire. Un constat d’une autre version reste tel quel.
+    if (stored.pinned?.mapping_sha256 !== mappingSha256) continue
+    let claim: string
+    try {
+      claim = describeCandidate(mapping, stored)
+    } catch {
+      continue
+    }
+    if (claim === row.claim && stored.claim === claim) continue
+    await db
+      .update(finding)
+      .set({
+        claim,
+        certificate: sql`jsonb_set(${finding.certificate}, '{claim}', to_jsonb(${claim}::text))`,
+        updatedAt: new Date(),
+      })
+      .where(eq(finding.id, row.id))
+    updated.push(row.id)
+  }
+  return updated
 }
