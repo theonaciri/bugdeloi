@@ -427,6 +427,31 @@ describe('tools/bdl.sh', () => {
     expect(await Bun.file(statusLog).text()).toMatch(new RegExp(`^429 [\\s\\S]*\\n200 ${token}`))
   })
 
+  test('redeposit never removes a lease reserved while its request is in flight', async () => {
+    const leases = join(repo, '.bdl', 'leases')
+    await mkdir(leases, { recursive: true })
+    const id = 'oracle-LEGIARTI000000000001'
+    const replay = Bun.spawn([script, 'redeposit', id, '00000000-0000-4000-8000-000000000001', origin], {
+      cwd: repo,
+      stderr: 'pipe',
+      env: {
+        ...process.env,
+        PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
+        BDL_TEST_REQUESTS: join(repo, 'requests'),
+        BDL_TEST_POST_STATUS: '410',
+        BDL_TEST_POST_DELAY: '1',
+        BDL_KEEPALIVE: '0',
+      },
+    })
+    // Une autre commande réserve la tâche pendant que le rejeu attend la réponse 410 du guichet.
+    await Bun.sleep(300)
+    const fresh = join(leases, `${id}.json`)
+    await writeFile(fresh, JSON.stringify({ ...claim, task: { ...claim.task, id }, origin }))
+    expect(await replay.exited).toBe(1)
+    expect(await new Response(replay.stderr).text()).toContain('STOPPED')
+    expect(await Bun.file(fresh).exists()).toBe(true)
+  })
+
   test('renews every local lease with beat --all', async () => {
     const leases = join(repo, '.bdl', 'leases')
     await mkdir(leases, { recursive: true })

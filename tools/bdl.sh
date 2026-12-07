@@ -563,8 +563,10 @@ stop_keepalive() {
   (( ${#revoked[@]} == 0 )) || die "STOPPED : le guichet a repris ${revoked[*]} pendant la commande. Arrêtez-vous."
 }
 
+# release <motif> [conserver] : avec « conserver », aucun fichier local n'est supprimé (rejeu d'un dépôt dont le
+# bail local a déjà disparu, pendant qu'une autre commande peut en réserver un nouveau).
 release() {
-  local status attempt=0
+  local status attempt=0 keep=${2:-}
   status=$(desk_post release "&reason=$1")
   # Quota du guichet (HTTP 429, AGENTS.md §6) : une libération n'est jamais perdue pour autant. On
   # attend la fin de la fenêtre d'une minute (BDL_THROTTLE_SECONDS) puis on réessaie, trois fois au plus.
@@ -575,8 +577,8 @@ release() {
     status=$(desk_post release "&reason=$1")
   done
   case $status in
-    204) rm -f -- "$lease_file" ;;
-    410) rm -f -- "$lease_file"; die STOPPED ;;
+    204) [[ -n $keep ]] || rm -f -- "$lease_file" ;;
+    410) [[ -n $keep ]] || rm -f -- "$lease_file"; die STOPPED ;;
     *) die "Libération refusée (HTTP $status)." ;;
   esac
 }
@@ -1090,8 +1092,8 @@ main() {
       valid_origin "$3" || die "Origine invalide."
       at_repo_root
       [[ ! -e $lease_dir/$1.json ]] || die "Un bail local existe pour $1 : utilisez release."
-      lease=$2 origin=$3 lease_file=$lease_dir/$1.json
-      release submitted ;;
+      lease=$2 origin=$3 lease_file=
+      release submitted keep ;;
     beat)
       # « --lease <jeton> » : reprise d'un lot, qui ne renouvelle que le bail sous lequel le lot a été consigné.
       local expected_beat=
