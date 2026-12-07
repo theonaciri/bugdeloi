@@ -50,6 +50,10 @@ if [[ $method == POST ]]; then
   [[ -z \${BDL_TEST_STATUS_LOG:-} ]] || printf '%s %s\\n' "$status" "\${url##*lease=}" >> "$BDL_TEST_STATUS_LOG"
   # Corps facultatif de la réponse (échéance renvoyée par un battement).
   [[ -z \${BDL_TEST_POST_BODY:-} || $output == /dev/null ]] || printf '%s' "$BDL_TEST_POST_BODY" > "$output"
+  # Corps propre à un bail : fichier nommé d'après le jeton dans BDL_TEST_BODY_DIR.
+  body_token=$(printf '%s' "\${url##*lease=}" | tr -d '"')
+  body_file=\${BDL_TEST_BODY_DIR:-/nonexistent}/$body_token
+  [[ ! -f $body_file || $output == /dev/null ]] || cp "$body_file" "$output"
   printf '%s' "$status"
 else
   printf '%s\\n' "$role" >> "$BDL_TEST_REQUESTS"
@@ -566,7 +570,9 @@ describe('tools/bdl.sh', () => {
     }
   })
 
-  test('publishes nothing unless every lease is confirmed with time left just before the push', async () => {
+  test('publishes nothing unless every lease is confirmed with time left just before the push', {
+    timeout: 20_000,
+  }, async () => {
     const remote = await mkdtemp(join(tmpdir(), 'bdl-remote-'))
     const git = (...args: string[]) => {
       const r = Bun.spawnSync(['git', ...args], { cwd: repo })
@@ -640,6 +646,23 @@ describe('tools/bdl.sh', () => {
       const capped = attempt('200', expiresIn(120))
       expect(capped.code).toBe(1)
       expect(capped.stderr).toContain('actif encore')
+      await untouched()
+      // Premier bail confirmé avec juste assez de marge (16 s pour 8 exigées, soit 11 s après le battement
+      // initial de 5 s), second renouvellement 5 s plus tard : la marge du premier, recalculée avant de publier, ne suffit plus.
+      const bodies = join(repo, 'bodies')
+      await mkdir(bodies, { recursive: true })
+      await writeFile(join(bodies, '00000000-0000-4000-8000-000000000001'), expiresIn(16))
+      await writeFile(join(bodies, '00000000-0000-4000-8000-000000000002'), expiresIn(1000))
+      const slow = run(['submit-batch', ...ids], {
+        BDL_KEEPALIVE: '1',
+        BDL_BEAT_SPACING: '5',
+        BDL_HANDOFF_MIN: '8',
+        BDL_TEST_POST_STATUS: '200',
+        BDL_TEST_BODY_DIR: bodies,
+      })
+      expect(slow.code).toBe(1)
+      expect(slow.stderr).toContain(`Bail de ${ids[0]} actif encore`)
+      expect(slow.stderr).toContain('au moment de publier')
       await untouched()
     } finally {
       await rm(remote, { recursive: true, force: true })

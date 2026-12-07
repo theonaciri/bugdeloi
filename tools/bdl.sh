@@ -597,13 +597,25 @@ expected_token() {
 handoff_leases() {
   stop_keepalive
   keepalive_enabled || return 0
-  local id first=1 min=${BDL_HANDOFF_MIN:-600}
+  local id first=1 min=${BDL_HANDOFF_MIN:-600} out remaining now
+  local -A expiry=()
   [[ $min =~ ^[0-9]{1,5}$ ]] || min=600
+  min=$((10#$min))
   for id in "$@"; do
     (( first )) || sleep "$(beat_spacing)"
     first=0
-    ( load_lease "$id" && beat_for "$((10#$min))" >/dev/null ) ||
+    out=$( load_lease "$id" && beat_for "$min" ) ||
       die "Bail de $id non confirmé par le guichet avant la publication : rien n’est publié. Relancez plus tard, ou rendez la tâche."
+    remaining=$(sed -n 's/^Bail actif encore \([0-9]*\) s\.$/\1/p' <<<"$out")
+    [[ -n $remaining ]] || die "Échéance du bail de $id illisible : rien n’est publié."
+    expiry[$id]=$(( $(date +%s) + remaining ))
+  done
+  # Les baux sont renouvelés l'un après l'autre : la marge de chacun est recalculée ici, juste avant la
+  # publication, depuis l'échéance que le guichet a renvoyée.
+  now=$(date +%s)
+  for id in "$@"; do
+    (( expiry[$id] - now >= min )) ||
+      die "Bail de $id actif encore $(( expiry[$id] - now )) s seulement au moment de publier : rien n’est publié. Relancez la commande."
   done
 }
 
