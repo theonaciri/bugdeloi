@@ -70,6 +70,13 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
   sans statut de garde ne peut pas être fusionné. S'il porte déjà le statut réussi d'une autre PR qui partage
   ce commit, la fusion reste possible avant ce jugement si les autres règles de GitHub sont satisfaites.
 
+- Juste avant de publier, la garde relit le commit de tête de toutes les PR ouvertes (un appel GraphQL par
+  centaine). Une PR jugée qui a changé de commit, ou une PR non jugée qui porte désormais un commit jugé, met ce
+  commit en attente : aucun succès n'y est publié ni aucune fusion armée, et une fusion déjà armée par le robot est
+  retirée. Une relecture impossible met en attente tous les commits non refusés. Reste une course entre cette
+  relecture et l'écriture du statut : GitHub n'offre pas d'écriture conditionnelle des statuts. Elle se limite
+  au temps entre deux appels. La PR qui bouge déclenche ses propres passages, qui rejugent le commit partagé, et
+  toute fusion reste liée par GitHub au commit jugé (`expectedHeadOid`, `sha`). Ce risque est accepté.
 - Le statut est recalculé à chaque événement lu sur `main` : entre deux passages, il peut décrire l'état
   précédent. Un passage lancé par un événement ne lit que la PR concernée, celles modifiées depuis moins de
   15 minutes et les PR qui partagent leur commit, y compris un commit révélé par la lecture. La liste des PR est

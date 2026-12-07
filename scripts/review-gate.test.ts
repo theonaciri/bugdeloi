@@ -288,7 +288,7 @@ describe('fusion sans humain', () => {
       publish: async (sha, verdict) => void done.push(`publish ${verdict.state} ${sha}`),
       arm: async (state) => void done.push(`arm ${state.id}`),
       report: () => done.push('erreur'),
-      currentHeads: async () =>
+      openHeads: async () =>
         new Map([
           ['PR_1', head],
           ['PR_2', head],
@@ -304,7 +304,7 @@ describe('fusion sans humain', () => {
       publish: async (sha, verdict) => void failed.push(`publish ${verdict.state}`),
       arm: async (state) => void failed.push(`arm ${state.id}`),
       report: () => failed.push('erreur'),
-      currentHeads: async () => {
+      openHeads: async () => {
         throw new Error('quota')
       },
     })
@@ -323,7 +323,7 @@ describe('fusion sans humain', () => {
             void done.push(`publish ${verdict.state} ${sha}${keepFailure ? ' sans remplacer un refus' : ''}`),
           arm: async (state: PullState) => void done.push(`arm ${state.id}`),
           report: () => done.push('erreur'),
-          currentHeads: heads,
+          openHeads: heads,
         },
       }
     }
@@ -354,6 +354,26 @@ describe('fusion sans humain', () => {
       'publish pending old',
       'publish pending elsewhere sans remplacer un refus',
     ])
+    // C, non jugée (passage ciblé), rejoint le commit de A après la relecture de la liste : pas de succès.
+    const late = effects(
+      async () =>
+        new Map([
+          ['PR_1', head],
+          ['PR_3', head],
+        ]),
+    )
+    await apply([judged()], late.effects)
+    expect(late.done).toEqual([`publish pending ${head}`])
+    // Une PR non jugée sur un autre commit ne change rien.
+    const unrelated = effects(
+      async () =>
+        new Map([
+          ['PR_1', head],
+          ['PR_3', 'other'],
+        ]),
+    )
+    await apply([judged()], unrelated.effects)
+    expect(unrelated.done).toEqual([`publish success ${head}`, 'arm PR_1'])
     // Relecture impossible : la fusion armée par le robot est retirée.
     const unread = effects(async () => {
       throw new Error('quota')

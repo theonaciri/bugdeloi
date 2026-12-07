@@ -181,8 +181,11 @@ export interface Effects {
   publish(head: string, verdict: Verdict, keepFailure?: boolean): Promise<void>
   arm(pull: PullState): Promise<void>
   report(error: unknown): void
-  /** Commit de tête actuel de chaque PR (identifiant de nœud), relu juste avant de publier. */
-  currentHeads?(ids: string[]): Promise<Map<string, string>>
+  /**
+   * Commit de tête actuel de chaque PR ouverte (identifiant de nœud), jugée ou non, relu juste avant de publier.
+   * Échoue si la liste ne peut pas être lue en entier.
+   */
+  openHeads?(): Promise<Map<string, string>>
 }
 
 const MOVED: Verdict = {
@@ -272,17 +275,21 @@ export async function apply(judged: Judged[], effects: Effects, listTruncated = 
   // 2. Une PR lue sur un commit puis déplacée avant la publication : son verdict ne compte plus pour aucun des deux
   // commits. Ils passent en attente (un refus reste un refus) et rien n'est armé ; le passage suivant les rejuge.
   // Si la relecture échoue, tous les commits non refusés passent en attente.
+  // Une PR non jugée (écartée par un passage ciblé, ou ouverte depuis la liste) qui porte maintenant un commit jugé
+  // en partage le verdict sans avoir été lue : ce commit passe aussi en attente.
   const destinations: string[] = []
-  if (effects.currentHeads) {
+  if (effects.openHeads) {
     const heads = new Set(judged.map((j) => j.head))
     try {
-      const now = await effects.currentHeads(judged.map((j) => j.id))
+      const now = await effects.openHeads()
+      const judgedIds = new Set(judged.map((j) => j.id))
       for (const j of judged) {
         const current = now.get(j.id)
         if (current === undefined || current === j.head) continue
         moved.add(j.head).add(current)
         if (!heads.has(current) && !destinations.includes(current)) destinations.push(current)
       }
+      for (const [id, current] of now) if (!judgedIds.has(id) && heads.has(current)) moved.add(current)
     } catch (error) {
       effects.report(error)
       for (const j of judged) moved.add(j.head)
@@ -655,17 +662,28 @@ async function publish(head: string, verdict: Verdict, keepFailure = false) {
   })
 }
 
-/** Commit de tête actuel des PR, par lots de 100 identifiants (un appel GraphQL par lot). */
-async function currentHeads(ids: string[]) {
+/** Commit de tête de toutes les PR ouvertes, 100 par appel GraphQL (30 pages au plus, sinon échec). */
+async function openHeads() {
   const heads = new Map<string, string>()
-  for (let i = 0; i < ids.length; i += 100) {
-    const { nodes } = await graphql<{ nodes: ({ id: string; headRefOid: string } | null)[] }>(
-      'query($ids:[ID!]!){nodes(ids:$ids){... on PullRequest{id headRefOid}}}',
-      { ids: ids.slice(i, i + 100) },
+  let after: string | null = null
+  for (let page = 0; page < 30; page++) {
+    const { repository: repo } = await graphql<{
+      repository: {
+        pullRequests: {
+          pageInfo: { hasNextPage: boolean; endCursor: string | null }
+          nodes: { id: string; headRefOid: string }[]
+        }
+      }
+    }>(
+      `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){
+        pullRequests(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{id headRefOid}}}}`,
+      { owner, name, after },
     )
-    for (const node of nodes) if (node?.headRefOid) heads.set(node.id, node.headRefOid)
+    for (const node of repo.pullRequests.nodes) heads.set(node.id, node.headRefOid)
+    if (!repo.pullRequests.pageInfo.hasNextPage) return heads
+    after = repo.pullRequests.pageInfo.endCursor
   }
-  return heads
+  throw new Error('Liste des PR ouvertes incomplète à la relecture des têtes.')
 }
 
 async function disarmIfStillRobotOwned(id: string) {
@@ -888,7 +906,7 @@ if (import.meta.main) {
   } else {
     await apply(
       judged,
-      { disarm: disarmAutoMerge, disarmIfStillRobotOwned, publish, arm: armAutoMerge, report, currentHeads },
+      { disarm: disarmAutoMerge, disarmIfStillRobotOwned, publish, arm: armAutoMerge, report, openHeads },
       open.truncated,
     )
   }
