@@ -42,7 +42,8 @@ du commit épinglé dans `queries.ts` (`referenceCommit`), et
    inattendu ; enfin `promote.ts`.
 
 `promote.ts` en écriture refuse de tourner s’il ne trouve aucun rejeu du commit épinglé. Retour arrière :
-par un nouveau commit qui remet l’ancien commit dans `source.ts` et `referenceCommit` (`queries.ts`), et non par le
+par un nouveau commit qui remet l’ancien commit dans `source.ts`, `referenceCommit` (`queries.ts`) et `devPin`
+(`apps/web/scripts/seed-dev.ts`), et non par le
 redéploiement d’une version antérieure à ce filtre. Le site déployé ne compte alors que les rejeux de l’ancien
 commit. Les rejeux du nouveau commit restent en base pour la provenance, sans être comptés. Après le déploiement,
 lancer `coverage.ts`, `promote.ts --dry-run` et `promote.ts`. La promotion rattache de nouveau les références ★ à
