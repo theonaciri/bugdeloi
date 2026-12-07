@@ -18,6 +18,9 @@ export async function withSource<T>(use: (directory: string) => Promise<T>): Pro
     await mkdir(dirname(sourceRepo), { recursive: true })
     await exec(['git', 'clone', sourceUrl, sourceRepo])
   }
+  // Cache cloné avant une montée d'épinglage : le commit épinglé est récupéré s'il manque.
+  const known = Bun.spawnSync(['git', '-C', sourceRepo, 'cat-file', '-e', `${sourceCommit}^{commit}`])
+  if (known.exitCode !== 0) await exec(['git', '-C', sourceRepo, 'fetch', '--quiet', sourceUrl])
   const temp = await mkdtemp(join(tmpdir(), 'bugdeloi-c01-'))
   try {
     const archive = join(temp, 'source.tar')

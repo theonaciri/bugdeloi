@@ -28,8 +28,20 @@ bun replications/c0.1/run.ts
 bun replications/c0.1/coverage.ts
 ```
 
-Les scripts clonent la source dans `~/.cache/bugdeloi/ext/catala-examples` si elle est absente
-et utilisent uniquement l’archive Git du commit épinglé dans [source.ts](../../replications/c0.1/source.ts).
+Les scripts clonent la source dans `~/.cache/bugdeloi/ext/catala-examples` si elle est absente,
+récupèrent le commit épinglé s’il manque au cache, et utilisent uniquement l’archive Git du commit épinglé dans [source.ts](../../replications/c0.1/source.ts).
+
+**Montée de l’épinglage.** `coverage.ts` remplace les lignes de couverture de l’ancien commit, et
+`promote.ts` retire les références ★ sans rejeu réussi du commit épinglé. L’ordre en production est donc :
+
+1. `run.ts` avant la fusion (ajoute des rejeux, ne retire rien) ;
+2. fusion, puis déploiement automatique ;
+3. aussitôt après, `coverage.ts`, puis `promote.ts --dry-run` : le rapport ne doit annoncer aucun retrait
+   inattendu ; enfin `promote.ts`.
+
+`promote.ts` en écriture refuse de tourner s’il ne trouve aucun rejeu du commit épinglé. Retour arrière :
+redéployer l’ancienne version, puis relancer `coverage.ts` avec elle pour rétablir la couverture de l’ancien
+commit.
 Le runner monte cette archive extraite dans `/work` en lecture seule. Clerk utilise `/build` sur
 tmpfs. Clerk 1.3.2 crée aussi son répertoire de cibles durant `test`. Les options `--build-dir=/build`
 et `--target-dir=/build/targets` maintiennent toutes ces écritures sur le tmpfs. Le conteneur tourne sans réseau ni capacités, avec racine en lecture seule, mémoire et CPU

@@ -46,6 +46,13 @@ try {
         .map((r) => ({ ...r, folder: r.subject.slice(subjectPrefix.length) }))
         .sort((a, b) => b.folder.length - a.folder.length)
 
+      // Aucun rejeu de la source épinglée (run.ts pas encore lancé après une montée d'épinglage) : une promotion
+      // en écriture retirerait toutes les références ★ de cette source. Elle est refusée ; --dry-run reste permis.
+      if (!dryRun && folders.length === 0 && entries.length > 0)
+        throw new Error(
+          `Aucun rejeu C0.1 pour ${source}@${sourceCommit} : lancez bun replications/c0.1/run.ts avant la promotion.`,
+        )
+
       const candidates = new Map<string, { files: string[]; runIds: Set<number> }>()
       for (const row of entries) {
         const run = folders.find((r) => row.file.startsWith(`${r.folder}/`))
