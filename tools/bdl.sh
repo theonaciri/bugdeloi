@@ -9,6 +9,8 @@ model=${BDL_MODEL:-unknown}
 role=${BDL_ROLE-translate}
 image=${BDL_IMAGE:-ghcr.io/theonaciri/bugdeloi-catala:1.3.2}
 lease_dir=.bdl/leases
+# Chemin absolu de ce script, pris avant tout changement de répertoire : les fichiers de reprise l'appellent.
+bdl_self=$(realpath -- "${BASH_SOURCE[0]}")
 lease_pattern='^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z'
 path_pattern='^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*/?\z'
 
@@ -976,62 +978,59 @@ submit_batch() {
   git switch -c "$branch"
   git --literal-pathspecs add -- "${batch_paths[@]}"
   git --literal-pathspecs commit --only -m "$message" -- "${batch_paths[@]}"
-  abort_if_revoked
-  git push --set-upstream origin "$branch"
-  # Reprise liée à cette publication : écrite dès l'envoi de la branche, nommée d'après son commit, dans un
-  # fichier local et privé (les jetons de bail ne vont jamais dans la PR). Elle ne rend rien tant que la PR
-  # ouverte sur cette branche ne contient pas ce commit (des commits de relecture peuvent s'y ajouter), puis
-  # tente chaque tâche encore réservée, même après un échec.
-  local sha target recovery self
+  # Reprise liée à ce commit, écrite avant l'envoi de la branche : un fichier local et privé (les jetons de bail
+  # ne vont jamais dans la PR), nommé d'après le commit. Elle ne rend rien tant qu'aucune PR ouverte sur cette
+  # branche ne contient ce commit (des commits de relecture peuvent s'y ajouter), puis tente chaque tâche non
+  # encore rendue, même après un échec. Seul un dépôt confirmé par le guichet (HTTP 204) est consigné comme
+  # rendu ; un bail disparu sans cette trace reste signalé.
+  local sha target recovery acked
   sha=$(git rev-parse HEAD)
-  self=$(realpath -- "${BASH_SOURCE[0]}")
   if [[ $base == upstream/* ]]; then target=$(github_slug upstream) || target=; else target=$(github_slug origin) || target=; fi
   recovery=.bdl/batches/${branch//\//_}-${sha:0:12}.sh
+  acked=${recovery%.sh}.rendues
   mkdir -p .bdl/batches
   {
     printf '#!/usr/bin/env bash\n# Reprise du lot %s (commit %s).\nset -uo pipefail\n' "$branch" "$sha"
     printf 'cd -- "$(git rev-parse --show-toplevel)" || exit 1\n'
     printf 'commits=$(gh pr list%s --head %q --state open --json commits --jq %q) || exit 1\n' \
       "${target:+ --repo $(printf %q "$target")}" "$branch" '.[0].commits[]?.oid'
-    printf 'grep -qx %q <<<"$commits" || { echo "Aucune PR ouverte sur %s ne contient le commit %s : rien n’est rendu." >&2; exit 1; }\n' \
+    printf 'grep -qx %q <<<"$commits" || { echo "Aucune PR ouverte sur %s ne contient le commit %s : ouvrez-la, puis relancez. Rien n’est rendu." >&2; exit 1; }\n' \
       "$sha" "$branch" "${sha:0:12}"
-    printf 'status=0\n'
+    printf 'acked=%q\nstatus=0\n' "$acked"
     for id in "${ids[@]}"; do
-      printf 'if [[ ! -e .bdl/leases/%q.json ]]; then echo "Déjà rendue : %s"\n' "$id" "$id"
-      printf 'else %q release %q submitted --lease %q || status=1; fi\n' "$self" "$id" "${published_lease[$id]}"
+      printf 'if grep -qsxF %q "$acked"; then echo "Déjà rendue : %s"\n' "$id" "$id"
+      printf 'elif [[ ! -e .bdl/leases/%q.json ]]; then echo "%s : bail clos sans dépôt confirmé, à signaler dans la PR" >&2; status=1\n' "$id" "$id"
+      printf 'elif %q release %q submitted --lease %q; then echo %q >> "$acked"; echo "Tâche déposée : %s"\n' \
+        "$bdl_self" "$id" "${published_lease[$id]}" "$id" "$id"
+      printf 'else status=1; fi\n'
     done
     printf 'exit "$status"\n'
   } > "$recovery"
   chmod 600 "$recovery"
+  abort_if_revoked
+  git push --set-upstream origin "$branch"
   open_pr "$base" "$branch" "$title" \
     "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
       "${#ids[@]}" "$batch_role" "$body" "$family_seen" "$model_seen")$(pr_notes_section "${batch_paths[@]}")" ||
     die "Création de la PR échouée. La branche $branch est sur origin et les baux sont conservés. Ouvrez la PR sur cette branche, puis lancez bash $recovery."
-  # La PR est ouverte : chaque libération est tentée, même après un échec, puis les tâches restantes sont
-  # listées avec la commande qui les rend sans republier la PR.
+  # La PR est ouverte : chaque libération est tentée, même après un échec. Les dépôts confirmés sont consignés
+  # pour la reprise, qui rend les tâches restantes sans republier la PR.
   local -a pending=()
   for id in "${ids[@]}"; do
     # Bail absent ou remplacé depuis la publication : rien n'est rendu sous un autre jeton.
     if (load_lease "$id" && [[ $lease == "${published_lease[$id]}" ]] && release submitted); then
+      printf '%s\n' "$id" >> "$acked"
       printf 'Tâche déposée : %s\n' "$id"
     else
       pending+=("$id")
     fi
   done
   if (( ${#pending[@]} )); then
-    printf 'PR ouverte, mais %s tâche(s) non rendue(s). Ne relancez pas submit-batch ; pour chacune :\n' \
-      "${#pending[@]}" >&2
-    for id in "${pending[@]}"; do
-      if [[ -f $lease_dir/$id.json ]]; then
-        printf '  tools/bdl.sh release %s submitted --lease %s\n' "$id" "${published_lease[$id]}" >&2
-      else
-        printf '  %s : bail clos par le guichet, à signaler dans la PR\n' "$id" >&2
-      fi
-    done
-    printf 'Ou lancez bash %s, qui vérifie d’abord la PR.\n' "$recovery" >&2
+    printf 'PR ouverte, mais %s tâche(s) non rendue(s) : %s.\n' "${#pending[@]}" "${pending[*]}" >&2
+    printf 'Ne relancez pas submit-batch. Lancez bash %s : il vérifie la PR, puis rend ces tâches.\n' "$recovery" >&2
     exit 1
   fi
-  rm -f -- "$recovery"
+  rm -f -- "$recovery" "$acked"
 }
 
 main() {

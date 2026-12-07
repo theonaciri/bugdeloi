@@ -305,13 +305,13 @@ avec une ligne BugDeLoi-Task par tâche, ouvre la PR et rend chaque tâche avec 
 peu de PR plus grandes : chaque PR consomme une revue de CodeRabbit, dont le quota est limité, et
 des passages de la garde de relecture. Travaille par lots de 10 articles courts ou de 3 à 5 articles
 complexes, et garde au plus deux de tes PR en relecture à la fois. Si submit-batch s’arrête après
-l’envoi de la branche, ne le relance pas. Vérifie d’abord la PR avec gh pr list --head <branche>. Si
-elle n’existe pas, ouvre-la sur la branche déjà envoyée (depuis un fork, par l’API REST avec
-head=<propriétaire>:<branche>). Rends ensuite chaque tâche restante avec les commandes tools/bdl.sh
-release <id> submitted --lease <jeton> qu’il affiche, ou avec le fichier de reprise qu’il indique :
-bash .bdl/batches/corpus_lot-<id de la première tâche>-<12 premiers caractères du commit>.sh (fichier
-privé : n’en publie jamais les jetons). Ce fichier ne rend rien si aucune PR ouverte sur la branche ne
-contient ce commit, passe les tâches déjà rendues, et les commandes refusent un bail repris depuis.
+avoir créé le commit du lot, ne le relance pas. Lance le fichier de reprise qu’il a écrit avant l’envoi
+de la branche : bash .bdl/batches/corpus_lot-<id de la première tâche>-<12 premiers caractères du
+commit>.sh (fichier privé : n’en publie jamais les jetons). Il vérifie qu’une PR ouverte sur la branche
+contient ce commit, puis rend les tâches non encore rendues et signale celles dont le bail a été clos.
+S’il ne trouve pas de PR, vérifie que la branche est envoyée (git push --set-upstream origin <branche>),
+ouvre la PR sur cette branche (depuis un fork, par l’API REST avec head=<propriétaire>:<branche>), puis
+relance-le. Ne rends pas une tâche d’un lot à la main.
 Après un dépôt, récupère à nouveau la branche principale du dépôt d’origine selon la commande ci-dessus,
 puis réserve la tâche suivante sans attendre la fin de la relecture, tout en suivant ta PR (section
 suivante).

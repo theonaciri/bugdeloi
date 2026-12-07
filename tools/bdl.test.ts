@@ -619,7 +619,8 @@ describe('tools/bdl.sh', () => {
       expect(result.stdout).toContain(`Tâche déposée : ${ids[2]}`)
       expect(result.stderr).toContain('Ne relancez pas submit-batch')
       const published = '00000000-0000-4000-8000-000000000002'
-      expect(result.stderr).toContain(`tools/bdl.sh release ${ids[1]} submitted --lease ${published}`)
+      expect(result.stderr).toContain(`non rendue(s) : ${ids[1]}`)
+      expect(result.stderr).toContain('bash .bdl/batches/corpus_lot-oracle-LEGIARTI000000000001-')
       expect((await readdir(leases)).sort()).toEqual([`${ids[1]}.json`])
       const sha = git('rev-parse', 'corpus/lot-oracle-LEGIARTI000000000001').trim()
       const recoveryPath = join(
@@ -633,6 +634,8 @@ describe('tools/bdl.sh', () => {
       expect(recovery).toContain(`grep -qx ${sha}`)
       expect(recovery).toContain(`release ${ids[0]} submitted --lease 00000000-0000-4000-8000-000000000001`)
       expect(recovery).toContain(`release ${ids[1]} submitted --lease ${published}`)
+      // Le fichier appelle ce script par son chemin absolu, quel que soit le répertoire de lancement.
+      expect(recovery).toContain(`${script} release`)
       // Bail repris entre-temps sous un autre jeton : la reprise du lot refuse de le rendre.
       const leasePath = join(leases, `${ids[1]}.json`)
       const reclaimed = JSON.parse(await readFile(leasePath, 'utf8'))
@@ -656,7 +659,7 @@ describe('tools/bdl.sh', () => {
       // Sans PR ouverte qui contient ce commit, la reprise ne rend rien.
       const unpublished = recover()
       expect(unpublished.exitCode).toBe(1)
-      expect(unpublished.stderr.toString()).toContain('rien n’est rendu')
+      expect(unpublished.stderr.toString()).toContain('Rien n’est rendu')
       const refused = run(['release', ids[1], 'submitted', '--lease', published])
       expect(refused.code).toBe(1)
       expect(refused.stderr).toContain('n’est plus celui du lot publié')
@@ -672,7 +675,15 @@ describe('tools/bdl.sh', () => {
       expect(recovered.exitCode).toBe(0)
       expect(recovered.stdout.toString()).toContain(`Déjà rendue : ${ids[0]}`)
       expect(recovered.stdout.toString()).toContain(`Déjà rendue : ${ids[2]}`)
+      expect(recovered.stdout.toString()).toContain(`Tâche déposée : ${ids[1]}`)
       expect(await readdir(leases)).toEqual([])
+      // Un bail disparu sans dépôt confirmé (clos par le guichet) reste signalé, jamais compté comme rendu.
+      const ackedPath = recoveryPath.replace(/\.sh$/, '.rendues')
+      const acked = (await readFile(ackedPath, 'utf8')).split('\n').filter((id) => id !== ids[2])
+      await writeFile(ackedPath, acked.join('\n'))
+      const closed = recover()
+      expect(closed.exitCode).toBe(1)
+      expect(closed.stderr.toString()).toContain(`${ids[2]} : bail clos sans dépôt confirmé`)
     } finally {
       await rm(remote, { recursive: true, force: true })
     }
