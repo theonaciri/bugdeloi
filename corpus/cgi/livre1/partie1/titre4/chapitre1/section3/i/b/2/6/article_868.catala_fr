@@ -1,0 +1,153 @@
+#### Article 868|LEGIARTI000006310742
+
+Indépendamment des obligations qui leur incombent en vertu de l'article 867, les huissiers et les greffiers tiennent, sur un registre, coté et paraphé dans les conditions prévues au second alinéa du III de l'article 867, des répertoires à colonnes sur lesquels ils inscrivent, jour par jour, sans blanc ni interligne et par ordre de numéros, tous les actes, jugements et arrêts qui sont dispensés de la formalité de l'enregistrement. Chaque article du répertoire contient : 1° Son numéro ; 2° La date de l'acte ; 3° Sa nature ; 4° Les noms et prénoms des parties et leur domicile. Chaque acte porté sur ce répertoire doit être annoté de son numéro d'ordre. Les greffiers sont tenus d'inscrire à ce répertoire les bulletins n° 3 du casier judiciaire par eux délivrés.
+
+Interface `RepertoireActesDispenses868@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant désigne le teneur du répertoire et liste les événements à examiner, chacun avec un identifiant unique et sa nature. La date d’application suit la note LEGI (acte passé à compter du 1er janvier 2006, ou présentation volontaire à compter de cette date). La sortie liste, dans l’ordre fourni, les événements à inscrire et dit si le numéro d’ordre est à reporter sur l’acte. La tenue matérielle du registre, les mentions de chaque ligne (1° à 4°) et les obligations de l’article 867 ne sont pas évaluées.
+
+```catala
+déclaration énumération RepertoireActesDispenses868Teneur:
+  -- Huissier
+  -- Greffier
+  -- AutreTeneur
+
+déclaration énumération RepertoireActesDispenses868Nature:
+  -- ActeJugementOuArrêtDispensé
+  -- Bulletin3DélivréParLeGreffe
+  -- AutreÉvénement
+
+déclaration structure RepertoireActesDispenses868Evénement:
+  donnée identifiant_de_l_événement contenu entier
+  donnée appréciation_nature contenu RepertoireActesDispenses868Nature
+
+déclaration structure RepertoireActesDispenses868Inscription:
+  donnée identifiant_de_l_inscription contenu entier
+  donnée report_du_numéro_sur_l_acte_requis contenu booléen
+
+déclaration champ d'application RepertoireActesDispenses868:
+  entrée date_d_application contenu date
+  entrée appréciation_teneur_du_répertoire contenu RepertoireActesDispenses868Teneur
+  entrée événements_à_examiner contenu liste de RepertoireActesDispenses868Evénement
+  résultat répertoire_prévu_selon_868_requis contenu booléen
+  résultat inscriptions_requises contenu liste de RepertoireActesDispenses868Inscription
+  interne événements_retenus contenu liste de RepertoireActesDispenses868Evénement
+
+champ d'application RepertoireActesDispenses868:
+  # LEGIARTI000006310742, début de validité de la version (note LEGI : actes à compter du 1er janvier 2006).
+  assertion date_d_application >= |2006-01-01|
+
+  # Cohérence des entrées : la fiche d'analyse exige des identifiants sans doublon.
+  # CGI, article 868 : les inscriptions se font par ordre de numéros, un seul article par événement.
+  assertion
+    pour tout événement parmi événements_à_examiner on a
+      (nombre de (
+        liste de autre parmi événements_à_examiner
+        # CGI, article 868 : chaque événement examiné figure une seule fois (cohérence des entrées).
+        tel que autre.identifiant_de_l_événement = événement.identifiant_de_l_événement)) = 1
+
+  # CGI, article 868, premier alinéa : les huissiers et les greffiers tiennent le répertoire.
+  définition répertoire_prévu_selon_868_requis égal à
+    selon appréciation_teneur_du_répertoire sous forme
+    -- Huissier : vrai
+    -- Greffier : vrai
+    -- AutreTeneur : faux
+
+  # CGI, article 868 : actes, jugements et arrêts dispensés de l'enregistrement pour les huissiers et les greffiers ;
+  # dernière phrase : bulletins n° 3 du casier judiciaire délivrés par les seuls greffiers.
+  définition événements_retenus égal à
+    liste de événement parmi événements_à_examiner
+    tel que (
+      selon événement.appréciation_nature sous forme
+      -- ActeJugementOuArrêtDispensé : répertoire_prévu_selon_868_requis
+      -- Bulletin3DélivréParLeGreffe : (
+          selon appréciation_teneur_du_répertoire sous forme
+          -- Greffier : vrai
+          -- n'importe quel : faux)
+      -- AutreÉvénement : faux)
+
+  # TODO juridique : l'article impose d'annoter « chaque acte porté sur ce répertoire » et ne dit pas si un
+  # bulletin n° 3 est un acte ; comme la fiche d'analyse renvoie ce point à un examen distinct, la sortie
+  # vaut faux pour un bulletin, sans exclure que le report soit dû.
+  définition inscriptions_requises égal à
+    transforme chaque événement parmi événements_retenus en
+      RepertoireActesDispenses868Inscription {
+        -- identifiant_de_l_inscription: événement.identifiant_de_l_événement
+        -- report_du_numéro_sur_l_acte_requis: (
+            selon événement.appréciation_nature sous forme
+            -- ActeJugementOuArrêtDispensé : vrai
+            -- n'importe quel : faux)
+      }
+
+#[test]
+déclaration champ d'application TestRepertoireActesDispenses868Greffier:
+  cas champ d'application RepertoireActesDispenses868
+
+champ d'application TestRepertoireActesDispenses868Greffier:
+  # LEGIARTI000006310742, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : greffier avec un acte dispensé (11), un bulletin n° 3 (12) et un autre
+  # événement (13) ; les deux premiers sont inscrits, seul l’acte appelle le report du numéro.
+  définition cas.appréciation_teneur_du_répertoire égal à Greffier
+  définition cas.événements_à_examiner égal à [
+    RepertoireActesDispenses868Evénement {
+      -- identifiant_de_l_événement: 11
+      -- appréciation_nature: ActeJugementOuArrêtDispensé } ;
+    RepertoireActesDispenses868Evénement {
+      -- identifiant_de_l_événement: 12
+      -- appréciation_nature: Bulletin3DélivréParLeGreffe } ;
+    RepertoireActesDispenses868Evénement {
+      -- identifiant_de_l_événement: 13
+      -- appréciation_nature: AutreÉvénement }
+  ]
+  assertion cas.répertoire_prévu_selon_868_requis
+  assertion cas.inscriptions_requises = [
+    RepertoireActesDispenses868Inscription {
+      -- identifiant_de_l_inscription: 11
+      -- report_du_numéro_sur_l_acte_requis: vrai } ;
+    RepertoireActesDispenses868Inscription {
+      -- identifiant_de_l_inscription: 12
+      -- report_du_numéro_sur_l_acte_requis: faux }
+  ]
+
+#[test]
+déclaration champ d'application TestRepertoireActesDispenses868Huissier:
+  cas champ d'application RepertoireActesDispenses868
+
+champ d'application TestRepertoireActesDispenses868Huissier:
+  # LEGIARTI000006310742, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : huissier avec un bulletin (21) et un acte dispensé (22) ; seul l’acte est inscrit.
+  définition cas.appréciation_teneur_du_répertoire égal à Huissier
+  définition cas.événements_à_examiner égal à [
+    RepertoireActesDispenses868Evénement {
+      -- identifiant_de_l_événement: 21
+      -- appréciation_nature: Bulletin3DélivréParLeGreffe } ;
+    RepertoireActesDispenses868Evénement {
+      -- identifiant_de_l_événement: 22
+      -- appréciation_nature: ActeJugementOuArrêtDispensé }
+  ]
+  assertion cas.répertoire_prévu_selon_868_requis
+  assertion cas.inscriptions_requises = [
+    RepertoireActesDispenses868Inscription {
+      -- identifiant_de_l_inscription: 22
+      -- report_du_numéro_sur_l_acte_requis: vrai }
+  ]
+
+#[test]
+déclaration champ d'application TestRepertoireActesDispenses868AutreTeneur:
+  cas champ d'application RepertoireActesDispenses868
+
+champ d'application TestRepertoireActesDispenses868AutreTeneur:
+  # LEGIARTI000006310742, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : teneur non visé avec un acte dispensé (31) ; ni répertoire ni inscription.
+  définition cas.appréciation_teneur_du_répertoire égal à AutreTeneur
+  définition cas.événements_à_examiner égal à [
+    RepertoireActesDispenses868Evénement {
+      -- identifiant_de_l_événement: 31
+      -- appréciation_nature: ActeJugementOuArrêtDispensé }
+  ]
+  assertion non cas.répertoire_prévu_selon_868_requis
+  assertion (nombre de cas.inscriptions_requises) = 0
+```
