@@ -1,0 +1,223 @@
+#### Article A932-3-3|LEGIARTI000006735092
+
+Les institutions de prévoyance et leurs unions pratiquant les opérations relevant du a de l'article L. 931-1 peuvent, dans les conditions fixées à l'article A. 932-3-4, garantir dans leurs règlements ou leurs contrats un montant total d'intérêts techniques et de participations aux excédents qui, rapporté aux provisions mathématiques, ne sera pas inférieur à un taux minimum garanti.
+
+Interface `GarantieRendementPrévoyance@v1`. Version applicable à compter du 1998-04-02, sans date de fin connue.
+
+Le calcul porte sur une opération, sur une même assiette et une même période. L’appelant qualifie l’organisme, la nature de l’opération et le respect des conditions de l’article A. 932-3-4. La comparaison porte sur la somme des intérêts techniques et de la participation aux excédents rapportée aux provisions mathématiques, sans arrondi.
+
+```catala
+déclaration structure GarantieRendementPrévoyanceDonnées:
+  donnée taux_garanti contenu décimal
+  donnée intérêts_techniques contenu optionnel de argent
+  donnée participation_aux_excédents contenu optionnel de argent
+  donnée provisions_mathématiques contenu optionnel de argent
+
+déclaration énumération GarantieRendementPrévoyanceContrôle:
+  -- HorsChamp
+  -- GarantieNonPrévue
+  -- ConditionsDuRenvoiNonRemplies
+  -- MontantsNonConnus
+  -- QuotientNonCalculable
+  -- MinimumAtteint
+  -- MinimumNonAtteint
+
+déclaration champ d'application GarantieRendementPrévoyance:
+  entrée date_d_application contenu date
+  entrée institution_de_prévoyance_ou_union contenu booléen
+  entrée relève_du_a_de_l_article_l931_1 contenu booléen
+  entrée conditions_de_l_article_a932_3_4_remplies contenu booléen
+  entrée garantie contenu optionnel de GarantieRendementPrévoyanceDonnées
+  résultat contrôle contenu GarantieRendementPrévoyanceContrôle
+
+champ d'application GarantieRendementPrévoyance:
+  # LEGIARTI000006735092, début de validité de la version.
+  assertion date_d_application >= |1998-04-02|
+
+  # CSS, article A932-3-3 : montant total d'intérêts et de participations rapporté aux provisions mathématiques.
+  définition contrôle égal à
+    si non (institution_de_prévoyance_ou_union et relève_du_a_de_l_article_l931_1) alors HorsChamp
+    sinon selon garantie sous forme
+    -- Absent : GarantieNonPrévue
+    -- Présent contenu prévue :
+      si non conditions_de_l_article_a932_3_4_remplies alors ConditionsDuRenvoiNonRemplies
+      sinon (selon prévue.intérêts_techniques sous forme
+      -- Absent : MontantsNonConnus
+      -- Présent contenu intérêts : (selon prévue.participation_aux_excédents sous forme
+        -- Absent : MontantsNonConnus
+        -- Présent contenu participation : (selon prévue.provisions_mathématiques sous forme
+          -- Absent : MontantsNonConnus
+          -- Présent contenu provisions :
+            # CSS, article A932-3-3 : quotient défini seulement pour des provisions strictement positives (0 €).
+            si provisions <= 0 € alors QuotientNonCalculable
+            sinon si (intérêts + participation) / provisions >= prévue.taux_garanti alors MinimumAtteint
+            sinon MinimumNonAtteint)))
+
+#[test]
+déclaration champ d'application TestGarantieRendementPrévoyanceEgalite:
+  cas champ d'application GarantieRendementPrévoyance
+
+champ d'application TestGarantieRendementPrévoyanceEgalite:
+  # LEGIARTI000006735092, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-04-02|
+  # Cas d’essai synthétique : 200 € sur 10 000 € face à un taux de 2 %.
+  définition cas.institution_de_prévoyance_ou_union égal à vrai
+  définition cas.relève_du_a_de_l_article_l931_1 égal à vrai
+  définition cas.conditions_de_l_article_a932_3_4_remplies égal à vrai
+  définition cas.garantie égal à Présent contenu (GarantieRendementPrévoyanceDonnées { -- taux_garanti: 0,02 -- intérêts_techniques: Présent contenu 150 € -- participation_aux_excédents: Présent contenu 50 € -- provisions_mathématiques: Présent contenu 10 000 € })
+  assertion cas.contrôle = MinimumAtteint
+
+#[test]
+déclaration champ d'application TestGarantieRendementPrévoyanceAuDessus:
+  cas champ d'application GarantieRendementPrévoyance
+
+champ d'application TestGarantieRendementPrévoyanceAuDessus:
+  # LEGIARTI000006735092, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-04-02|
+  # Cas d’essai synthétique : un centime de plus.
+  définition cas.institution_de_prévoyance_ou_union égal à vrai
+  définition cas.relève_du_a_de_l_article_l931_1 égal à vrai
+  définition cas.conditions_de_l_article_a932_3_4_remplies égal à vrai
+  définition cas.garantie égal à Présent contenu (GarantieRendementPrévoyanceDonnées { -- taux_garanti: 0,02 -- intérêts_techniques: Présent contenu 150,01 € -- participation_aux_excédents: Présent contenu 50 € -- provisions_mathématiques: Présent contenu 10 000 € })
+  assertion cas.contrôle = MinimumAtteint
+
+#[test]
+déclaration champ d'application TestGarantieRendementPrévoyanceEnDessous:
+  cas champ d'application GarantieRendementPrévoyance
+
+champ d'application TestGarantieRendementPrévoyanceEnDessous:
+  # LEGIARTI000006735092, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-04-02|
+  # Cas d’essai synthétique : un centime de moins.
+  définition cas.institution_de_prévoyance_ou_union égal à vrai
+  définition cas.relève_du_a_de_l_article_l931_1 égal à vrai
+  définition cas.conditions_de_l_article_a932_3_4_remplies égal à vrai
+  définition cas.garantie égal à Présent contenu (GarantieRendementPrévoyanceDonnées { -- taux_garanti: 0,02 -- intérêts_techniques: Présent contenu 149,99 € -- participation_aux_excédents: Présent contenu 50 € -- provisions_mathématiques: Présent contenu 10 000 € })
+  assertion cas.contrôle = MinimumNonAtteint
+
+#[test]
+déclaration champ d'application TestGarantieRendementPrévoyanceAutreOrganisme:
+  cas champ d'application GarantieRendementPrévoyance
+
+champ d'application TestGarantieRendementPrévoyanceAutreOrganisme:
+  # LEGIARTI000006735092, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-04-02|
+  # Cas d’essai synthétique : organisme hors champ.
+  définition cas.institution_de_prévoyance_ou_union égal à faux
+  définition cas.relève_du_a_de_l_article_l931_1 égal à vrai
+  définition cas.conditions_de_l_article_a932_3_4_remplies égal à vrai
+  définition cas.garantie égal à Présent contenu (GarantieRendementPrévoyanceDonnées { -- taux_garanti: 0,02 -- intérêts_techniques: Présent contenu 150 € -- participation_aux_excédents: Présent contenu 50 € -- provisions_mathématiques: Présent contenu 10 000 € })
+  assertion cas.contrôle = HorsChamp
+
+#[test]
+déclaration champ d'application TestGarantieRendementPrévoyanceAutreOperation:
+  cas champ d'application GarantieRendementPrévoyance
+
+champ d'application TestGarantieRendementPrévoyanceAutreOperation:
+  # LEGIARTI000006735092, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-04-02|
+  # Cas d’essai synthétique : opération hors du a.
+  définition cas.institution_de_prévoyance_ou_union égal à vrai
+  définition cas.relève_du_a_de_l_article_l931_1 égal à faux
+  définition cas.conditions_de_l_article_a932_3_4_remplies égal à vrai
+  définition cas.garantie égal à Présent contenu (GarantieRendementPrévoyanceDonnées { -- taux_garanti: 0,02 -- intérêts_techniques: Présent contenu 150 € -- participation_aux_excédents: Présent contenu 50 € -- provisions_mathématiques: Présent contenu 10 000 € })
+  assertion cas.contrôle = HorsChamp
+
+#[test]
+déclaration champ d'application TestGarantieRendementPrévoyanceSansGarantie:
+  cas champ d'application GarantieRendementPrévoyance
+
+champ d'application TestGarantieRendementPrévoyanceSansGarantie:
+  # LEGIARTI000006735092, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-04-02|
+  # Cas d’essai synthétique : aucune garantie prévue.
+  définition cas.institution_de_prévoyance_ou_union égal à vrai
+  définition cas.relève_du_a_de_l_article_l931_1 égal à vrai
+  définition cas.conditions_de_l_article_a932_3_4_remplies égal à vrai
+  définition cas.garantie égal à Absent
+  assertion cas.contrôle = GarantieNonPrévue
+
+#[test]
+déclaration champ d'application TestGarantieRendementPrévoyanceConditions:
+  cas champ d'application GarantieRendementPrévoyance
+
+champ d'application TestGarantieRendementPrévoyanceConditions:
+  # LEGIARTI000006735092, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-04-02|
+  # Cas d’essai synthétique : conditions du renvoi non remplies.
+  définition cas.institution_de_prévoyance_ou_union égal à vrai
+  définition cas.relève_du_a_de_l_article_l931_1 égal à vrai
+  définition cas.conditions_de_l_article_a932_3_4_remplies égal à faux
+  définition cas.garantie égal à Présent contenu (GarantieRendementPrévoyanceDonnées { -- taux_garanti: 0,02 -- intérêts_techniques: Présent contenu 150 € -- participation_aux_excédents: Présent contenu 50 € -- provisions_mathématiques: Présent contenu 10 000 € })
+  assertion cas.contrôle = ConditionsDuRenvoiNonRemplies
+
+#[test]
+déclaration champ d'application TestGarantieRendementPrévoyanceInteretsInconnus:
+  cas champ d'application GarantieRendementPrévoyance
+
+champ d'application TestGarantieRendementPrévoyanceInteretsInconnus:
+  # LEGIARTI000006735092, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-04-02|
+  # Cas d’essai synthétique : intérêts non connus.
+  définition cas.institution_de_prévoyance_ou_union égal à vrai
+  définition cas.relève_du_a_de_l_article_l931_1 égal à vrai
+  définition cas.conditions_de_l_article_a932_3_4_remplies égal à vrai
+  définition cas.garantie égal à Présent contenu (GarantieRendementPrévoyanceDonnées { -- taux_garanti: 0,02 -- intérêts_techniques: Absent -- participation_aux_excédents: Présent contenu 50 € -- provisions_mathématiques: Présent contenu 10 000 € })
+  assertion cas.contrôle = MontantsNonConnus
+
+#[test]
+déclaration champ d'application TestGarantieRendementPrévoyanceParticipationInconnue:
+  cas champ d'application GarantieRendementPrévoyance
+
+champ d'application TestGarantieRendementPrévoyanceParticipationInconnue:
+  # LEGIARTI000006735092, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-04-02|
+  # Cas d’essai synthétique : participation non connue.
+  définition cas.institution_de_prévoyance_ou_union égal à vrai
+  définition cas.relève_du_a_de_l_article_l931_1 égal à vrai
+  définition cas.conditions_de_l_article_a932_3_4_remplies égal à vrai
+  définition cas.garantie égal à Présent contenu (GarantieRendementPrévoyanceDonnées { -- taux_garanti: 0,02 -- intérêts_techniques: Présent contenu 150 € -- participation_aux_excédents: Absent -- provisions_mathématiques: Présent contenu 10 000 € })
+  assertion cas.contrôle = MontantsNonConnus
+
+#[test]
+déclaration champ d'application TestGarantieRendementPrévoyanceProvisionsInconnues:
+  cas champ d'application GarantieRendementPrévoyance
+
+champ d'application TestGarantieRendementPrévoyanceProvisionsInconnues:
+  # LEGIARTI000006735092, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-04-02|
+  # Cas d’essai synthétique : provisions non connues.
+  définition cas.institution_de_prévoyance_ou_union égal à vrai
+  définition cas.relève_du_a_de_l_article_l931_1 égal à vrai
+  définition cas.conditions_de_l_article_a932_3_4_remplies égal à vrai
+  définition cas.garantie égal à Présent contenu (GarantieRendementPrévoyanceDonnées { -- taux_garanti: 0,02 -- intérêts_techniques: Présent contenu 150 € -- participation_aux_excédents: Présent contenu 50 € -- provisions_mathématiques: Absent })
+  assertion cas.contrôle = MontantsNonConnus
+
+#[test]
+déclaration champ d'application TestGarantieRendementPrévoyanceProvisionsNulles:
+  cas champ d'application GarantieRendementPrévoyance
+
+champ d'application TestGarantieRendementPrévoyanceProvisionsNulles:
+  # LEGIARTI000006735092, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-04-02|
+  # Cas d’essai synthétique : provisions nulles.
+  définition cas.institution_de_prévoyance_ou_union égal à vrai
+  définition cas.relève_du_a_de_l_article_l931_1 égal à vrai
+  définition cas.conditions_de_l_article_a932_3_4_remplies égal à vrai
+  définition cas.garantie égal à Présent contenu (GarantieRendementPrévoyanceDonnées { -- taux_garanti: 0,02 -- intérêts_techniques: Présent contenu 150 € -- participation_aux_excédents: Présent contenu 50 € -- provisions_mathématiques: Présent contenu 0 € })
+  assertion cas.contrôle = QuotientNonCalculable
+
+#[test]
+déclaration champ d'application TestGarantieRendementPrévoyanceProvisionsNegatives:
+  cas champ d'application GarantieRendementPrévoyance
+
+champ d'application TestGarantieRendementPrévoyanceProvisionsNegatives:
+  # LEGIARTI000006735092, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-04-02|
+  # Cas d’essai synthétique : provisions négatives.
+  définition cas.institution_de_prévoyance_ou_union égal à vrai
+  définition cas.relève_du_a_de_l_article_l931_1 égal à vrai
+  définition cas.conditions_de_l_article_a932_3_4_remplies égal à vrai
+  définition cas.garantie égal à Présent contenu (GarantieRendementPrévoyanceDonnées { -- taux_garanti: 0,02 -- intérêts_techniques: Présent contenu 150 € -- participation_aux_excédents: Présent contenu 50 € -- provisions_mathématiques: Présent contenu -0,01 € })
+  assertion cas.contrôle = QuotientNonCalculable
+```
