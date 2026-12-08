@@ -1,0 +1,193 @@
+#### Article D173-21|LEGIARTI000006735540
+
+Lorsqu'un assuré satisfait aux conditions prévues par la règlementation propre à un régime spécial de retraites pour avoir droit à une majoration de pension pour conjoint à charge et que, simultanément, il remplit les conditions requises pour avoir droit à un avantage de même nature au titre du régime général de sécurité sociale, d'un autre régime spécial de retraites ou des dispositions des première et deuxième sous-sections de la présente section, il ne lui est servi que la majoration attachée à la pension calculée sur le plus grand nombre d'annuités.
+
+Interface `MajorationConjointÀChargeUnique@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+La liste recense les majorations dont l’assuré remplit simultanément les conditions. L’article joue quand l’une vient d’un régime spécial et qu’une autre vient du régime général, des sous-sections citées ou d’un autre régime spécial. Seule la majoration de la pension aux annuités les plus nombreuses est alors servie. Les montants et le décompte des annuités ne sont pas calculés.
+
+```catala
+déclaration énumération MajorationConjointÀChargeUniqueOrigine:
+  -- RégimeSpécial
+  -- RégimeGénéral
+  -- SousSectionsUneEtDeux
+
+déclaration structure MajorationConjointÀChargeUniqueDroit:
+  donnée identifiant contenu entier
+  donnée régime contenu entier
+  donnée origine contenu MajorationConjointÀChargeUniqueOrigine
+  donnée annuités contenu décimal
+
+déclaration énumération MajorationConjointÀChargeUniqueStatut:
+  -- ArticleSansEffet
+  -- UneSeuleMajorationServie
+  # TODO juridique : le texte ne départage pas deux pensions calculées sur le même plus grand nombre d'annuités (voir Candidat AMBIGUITE).
+  -- ÉgalitéÀQualifier
+
+déclaration champ d'application MajorationConjointÀChargeUnique:
+  entrée date_d_application contenu date
+  entrée majorations contenu liste de MajorationConjointÀChargeUniqueDroit
+  résultat statut contenu MajorationConjointÀChargeUniqueStatut
+  résultat majoration_servie contenu optionnel de entier
+  interne article_joue contenu booléen
+  interne droits_au_maximum contenu liste de MajorationConjointÀChargeUniqueDroit
+
+champ d'application MajorationConjointÀChargeUnique:
+  # LEGIARTI000006735540, début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées : CSS, article D173-21, chaque ligne a un identifiant unique.
+  assertion pour tout droit parmi majorations on a
+    # CSS, article D173-21 : identifiant présent une seule (1) fois.
+    (nombre de (liste de autre parmi majorations tel que autre.identifiant = droit.identifiant)) = 1
+
+  # CSS, article D173-21 : droit d'un régime spécial et, simultanément, avantage de même nature d'une autre source.
+  définition article_joue égal à
+    existe spécial parmi majorations tel que
+      (selon spécial.origine sous forme
+       -- RégimeSpécial : vrai
+       -- n'importe quel : faux)
+      et (existe autre parmi majorations tel que
+            (selon autre.origine sous forme
+             -- RégimeSpécial : autre.régime != spécial.régime
+             -- n'importe quel : vrai))
+
+  # CSS, article D173-21 : pensions calculées sur le plus grand nombre d'annuités.
+  définition droits_au_maximum égal à
+    liste de droit parmi majorations tel que
+      (pour tout autre parmi majorations on a droit.annuités >= autre.annuités)
+
+  # TODO juridique : le texte ne départage pas deux pensions au même plus grand nombre d'annuités (candidat
+  # AMBIGUITE) ; aucune n'est choisie.
+  définition statut égal à
+    si non article_joue alors ArticleSansEffet
+    # CSS, article D173-21 : une seule (1) pension atteint le maximum.
+    sinon si (nombre de droits_au_maximum) = 1 alors UneSeuleMajorationServie
+    sinon ÉgalitéÀQualifier
+
+  définition majoration_servie égal à
+    selon statut sous forme
+    -- UneSeuleMajorationServie :
+      Présent contenu (Entier.somme de (transforme chaque droit parmi droits_au_maximum en droit.identifiant))
+    -- n'importe quel : Absent
+
+#[test]
+déclaration champ d'application TestMajorationConjointÀChargeUniqueSpecialPlusLong:
+  cas champ d'application MajorationConjointÀChargeUnique
+
+champ d'application TestMajorationConjointÀChargeUniqueSpecialPlusLong:
+  # LEGIARTI000006735540, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : régime spécial aux annuités plus nombreuses que le régime général.
+  définition cas.majorations égal à [ MajorationConjointÀChargeUniqueDroit { -- identifiant: 11 -- régime: 1 -- origine: RégimeSpécial -- annuités: 30,0 }; MajorationConjointÀChargeUniqueDroit { -- identifiant: 12 -- régime: 2 -- origine: RégimeGénéral -- annuités: 20,0 } ]
+  assertion cas.statut = UneSeuleMajorationServie
+  assertion cas.majoration_servie = (Présent contenu 11)
+
+#[test]
+déclaration champ d'application TestMajorationConjointÀChargeUniqueGeneralPlusLong:
+  cas champ d'application MajorationConjointÀChargeUnique
+
+champ d'application TestMajorationConjointÀChargeUniqueGeneralPlusLong:
+  # LEGIARTI000006735540, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : régime général aux annuités plus nombreuses.
+  définition cas.majorations égal à [ MajorationConjointÀChargeUniqueDroit { -- identifiant: 11 -- régime: 1 -- origine: RégimeSpécial -- annuités: 20,0 }; MajorationConjointÀChargeUniqueDroit { -- identifiant: 12 -- régime: 2 -- origine: RégimeGénéral -- annuités: 30,5 } ]
+  assertion cas.statut = UneSeuleMajorationServie
+  assertion cas.majoration_servie = (Présent contenu 12)
+
+#[test]
+déclaration champ d'application TestMajorationConjointÀChargeUniqueSousSections:
+  cas champ d'application MajorationConjointÀChargeUnique
+
+champ d'application TestMajorationConjointÀChargeUniqueSousSections:
+  # LEGIARTI000006735540, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : droit des sous-sections aux annuités plus nombreuses.
+  définition cas.majorations égal à [ MajorationConjointÀChargeUniqueDroit { -- identifiant: 11 -- régime: 1 -- origine: RégimeSpécial -- annuités: 20,0 }; MajorationConjointÀChargeUniqueDroit { -- identifiant: 13 -- régime: 3 -- origine: SousSectionsUneEtDeux -- annuités: 25,0 } ]
+  assertion cas.statut = UneSeuleMajorationServie
+  assertion cas.majoration_servie = (Présent contenu 13)
+
+#[test]
+déclaration champ d'application TestMajorationConjointÀChargeUniqueAutreSpecial:
+  cas champ d'application MajorationConjointÀChargeUnique
+
+champ d'application TestMajorationConjointÀChargeUniqueAutreSpecial:
+  # LEGIARTI000006735540, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : deux régimes spéciaux distincts.
+  définition cas.majorations égal à [ MajorationConjointÀChargeUniqueDroit { -- identifiant: 11 -- régime: 1 -- origine: RégimeSpécial -- annuités: 20,0 }; MajorationConjointÀChargeUniqueDroit { -- identifiant: 14 -- régime: 4 -- origine: RégimeSpécial -- annuités: 21,0 } ]
+  assertion cas.statut = UneSeuleMajorationServie
+  assertion cas.majoration_servie = (Présent contenu 14)
+
+#[test]
+déclaration champ d'application TestMajorationConjointÀChargeUniqueMemeSpecial:
+  cas champ d'application MajorationConjointÀChargeUnique
+
+champ d'application TestMajorationConjointÀChargeUniqueMemeSpecial:
+  # LEGIARTI000006735540, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : deux droits d’un même régime spécial.
+  définition cas.majorations égal à [ MajorationConjointÀChargeUniqueDroit { -- identifiant: 11 -- régime: 1 -- origine: RégimeSpécial -- annuités: 20,0 }; MajorationConjointÀChargeUniqueDroit { -- identifiant: 15 -- régime: 1 -- origine: RégimeSpécial -- annuités: 21,0 } ]
+  assertion cas.statut = ArticleSansEffet
+  assertion cas.majoration_servie = Absent
+
+#[test]
+déclaration champ d'application TestMajorationConjointÀChargeUniqueSansSpecial:
+  cas champ d'application MajorationConjointÀChargeUnique
+
+champ d'application TestMajorationConjointÀChargeUniqueSansSpecial:
+  # LEGIARTI000006735540, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : aucun droit d’un régime spécial.
+  définition cas.majorations égal à [ MajorationConjointÀChargeUniqueDroit { -- identifiant: 12 -- régime: 2 -- origine: RégimeGénéral -- annuités: 20,0 }; MajorationConjointÀChargeUniqueDroit { -- identifiant: 13 -- régime: 3 -- origine: SousSectionsUneEtDeux -- annuités: 25,0 } ]
+  assertion cas.statut = ArticleSansEffet
+  assertion cas.majoration_servie = Absent
+
+#[test]
+déclaration champ d'application TestMajorationConjointÀChargeUniqueDroitUnique:
+  cas champ d'application MajorationConjointÀChargeUnique
+
+champ d'application TestMajorationConjointÀChargeUniqueDroitUnique:
+  # LEGIARTI000006735540, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : un seul droit spécial.
+  définition cas.majorations égal à [ MajorationConjointÀChargeUniqueDroit { -- identifiant: 11 -- régime: 1 -- origine: RégimeSpécial -- annuités: 20,0 } ]
+  assertion cas.statut = ArticleSansEffet
+  assertion cas.majoration_servie = Absent
+
+#[test]
+déclaration champ d'application TestMajorationConjointÀChargeUniqueVide:
+  cas champ d'application MajorationConjointÀChargeUnique
+
+champ d'application TestMajorationConjointÀChargeUniqueVide:
+  # LEGIARTI000006735540, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : aucune majoration.
+  définition cas.majorations égal à []
+  assertion cas.statut = ArticleSansEffet
+  assertion cas.majoration_servie = Absent
+
+#[test]
+déclaration champ d'application TestMajorationConjointÀChargeUniqueEgalite:
+  cas champ d'application MajorationConjointÀChargeUnique
+
+champ d'application TestMajorationConjointÀChargeUniqueEgalite:
+  # LEGIARTI000006735540, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : égalité entre régime spécial et régime général.
+  définition cas.majorations égal à [ MajorationConjointÀChargeUniqueDroit { -- identifiant: 11 -- régime: 1 -- origine: RégimeSpécial -- annuités: 30,0 }; MajorationConjointÀChargeUniqueDroit { -- identifiant: 12 -- régime: 2 -- origine: RégimeGénéral -- annuités: 30,0 } ]
+  assertion cas.statut = ÉgalitéÀQualifier
+  assertion cas.majoration_servie = Absent
+
+#[test]
+déclaration champ d'application TestMajorationConjointÀChargeUniqueEgaliteSousLeMaximum:
+  cas champ d'application MajorationConjointÀChargeUnique
+
+champ d'application TestMajorationConjointÀChargeUniqueEgaliteSousLeMaximum:
+  # LEGIARTI000006735540, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : égalité entre deux droits moins longs que le troisième.
+  définition cas.majorations égal à [ MajorationConjointÀChargeUniqueDroit { -- identifiant: 11 -- régime: 1 -- origine: RégimeSpécial -- annuités: 20,0 }; MajorationConjointÀChargeUniqueDroit { -- identifiant: 12 -- régime: 2 -- origine: RégimeGénéral -- annuités: 20,0 }; MajorationConjointÀChargeUniqueDroit { -- identifiant: 13 -- régime: 3 -- origine: SousSectionsUneEtDeux -- annuités: 22,0 } ]
+  assertion cas.statut = UneSeuleMajorationServie
+  assertion cas.majoration_servie = (Présent contenu 13)
+```

@@ -1,0 +1,178 @@
+#### Article D174-11|LEGIARTI000006735559
+
+Pour les services de soins à domicile privés ne relevant pas des dispositions de l'article D. 174-10, le forfait global de soins et le forfait journalier sont fixés par convention conclue entre les régimes d'assurance maladie et le service, en tenant compte des dépenses prévisionnelles du service. Ces conventions sont soumises à l'homologation du préfet de la région dans laquelle est situé le service. A défaut de convention, le forfait global de soins supporté par l'assurance maladie est fixé d'autorité par les organismes d'assurance maladie à un montant qui ne peut être inférieur à 75 p. 100 de la moyenne des montants des forfaits globaux applicables aux services de soins à domicile situés dans la région, ramenés à la journée.
+
+Interface `ForfaitSoinsDomicileServicePrivé@v1`. Version applicable à compter du 1988-03-02, sans date de fin connue.
+
+L’appelant qualifie le service et l’état de la convention, puis fournit les forfaits de la région et le forfait fixé d’autorité, déjà ramenés à la journée. Sans convention, le plancher est une part de la moyenne régionale, comparée sans arrondi. Le contenu des conventions n’est pas calculé. La qualification au regard de l’article D. 174-10 est reçue en entrée.
+
+```catala
+déclaration énumération ForfaitSoinsDomicileServicePrivéConvention:
+  -- ConventionHomologuée
+  -- ConventionNonHomologuée
+  -- AucuneConvention
+
+déclaration énumération ForfaitSoinsDomicileServicePrivéStatut:
+  -- HorsChamp
+  -- FixationParConvention
+  # TODO juridique : le texte vise le « défaut de convention » et ne dit pas si une convention non homologuée en est un (voir Candidat AMBIGUITE).
+  -- HomologationÀQualifier
+  -- FixationDAutorité
+
+déclaration champ d'application ForfaitSoinsDomicileServicePrivé:
+  entrée date_d_application contenu date
+  entrée service_privé_hors_article_d174_10 contenu booléen
+  entrée convention contenu ForfaitSoinsDomicileServicePrivéConvention
+  entrée forfait_fixé_d_autorité_par_jour_en_euros contenu optionnel de décimal
+  entrée forfaits_de_la_région_par_jour_en_euros contenu liste de décimal
+  résultat statut contenu ForfaitSoinsDomicileServicePrivéStatut
+  résultat plancher_par_jour_en_euros contenu optionnel de décimal
+  résultat respecte_le_plancher contenu optionnel de booléen
+
+champ d'application ForfaitSoinsDomicileServicePrivé:
+  # LEGIARTI000006735559, début de validité de la version.
+  assertion date_d_application >= |1988-03-02|
+
+  # TODO juridique : le texte vise le « défaut de convention » sans dire si une convention non homologuée en est
+  # un (candidat AMBIGUITE) ; ce cas reste à qualifier.
+  définition statut égal à
+    si non service_privé_hors_article_d174_10 alors HorsChamp
+    sinon selon convention sous forme
+      -- ConventionHomologuée : FixationParConvention
+      -- ConventionNonHomologuée : HomologationÀQualifier
+      -- AucuneConvention : FixationDAutorité
+
+  # Cohérence des entrées : CSS, article D174-11, la moyenne régionale suppose au moins un forfait.
+  assertion selon statut sous forme
+    # CSS, article D174-11, troisième alinéa : liste non vide (0 élément exclu) pour la fixation d'autorité.
+    -- FixationDAutorité : (nombre de forfaits_de_la_région_par_jour_en_euros) > 0
+    -- n'importe quel : vrai
+
+  définition plancher_par_jour_en_euros égal à
+    selon statut sous forme
+    -- FixationDAutorité : Présent contenu (
+      # CSS, article D174-11, troisième alinéa : 75 p. 100 (0,75) de la moyenne régionale.
+      0,75 * (Décimal.somme de forfaits_de_la_région_par_jour_en_euros)
+      / (décimal de (nombre de forfaits_de_la_région_par_jour_en_euros)))
+    -- n'importe quel : Absent
+
+  # CSS, article D174-11, troisième alinéa : le montant ne peut être inférieur au plancher.
+  définition respecte_le_plancher égal à
+    selon plancher_par_jour_en_euros sous forme
+    -- Absent : Absent
+    -- Présent contenu plancher : (selon forfait_fixé_d_autorité_par_jour_en_euros sous forme
+      -- Absent : Absent
+      -- Présent contenu forfait : Présent contenu (forfait >= plancher))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsDomicileServicePrivéAuPlancher:
+  cas champ d'application ForfaitSoinsDomicileServicePrivé
+
+champ d'application TestForfaitSoinsDomicileServicePrivéAuPlancher:
+  # LEGIARTI000006735559, date de début de validité de la version.
+  définition cas.date_d_application égal à |1988-03-02|
+  # Cas d’essai synthétique : forfait égal au plancher.
+  définition cas.service_privé_hors_article_d174_10 égal à vrai
+  définition cas.convention égal à AucuneConvention
+  définition cas.forfait_fixé_d_autorité_par_jour_en_euros égal à Présent contenu 37,5
+  définition cas.forfaits_de_la_région_par_jour_en_euros égal à [ 40,0; 60,0 ]
+  assertion cas.statut = FixationDAutorité
+  assertion cas.plancher_par_jour_en_euros = (Présent contenu 37,5)
+  assertion cas.respecte_le_plancher = (Présent contenu vrai)
+
+#[test]
+déclaration champ d'application TestForfaitSoinsDomicileServicePrivéSousLePlancher:
+  cas champ d'application ForfaitSoinsDomicileServicePrivé
+
+champ d'application TestForfaitSoinsDomicileServicePrivéSousLePlancher:
+  # LEGIARTI000006735559, date de début de validité de la version.
+  définition cas.date_d_application égal à |1988-03-02|
+  # Cas d’essai synthétique : forfait inférieur d’un centième.
+  définition cas.service_privé_hors_article_d174_10 égal à vrai
+  définition cas.convention égal à AucuneConvention
+  définition cas.forfait_fixé_d_autorité_par_jour_en_euros égal à Présent contenu 37,49
+  définition cas.forfaits_de_la_région_par_jour_en_euros égal à [ 40,0; 60,0 ]
+  assertion cas.statut = FixationDAutorité
+  assertion cas.plancher_par_jour_en_euros = (Présent contenu 37,5)
+  assertion cas.respecte_le_plancher = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestForfaitSoinsDomicileServicePrivéAuDessus:
+  cas champ d'application ForfaitSoinsDomicileServicePrivé
+
+champ d'application TestForfaitSoinsDomicileServicePrivéAuDessus:
+  # LEGIARTI000006735559, date de début de validité de la version.
+  définition cas.date_d_application égal à |1988-03-02|
+  # Cas d’essai synthétique : forfait supérieur d’un centième.
+  définition cas.service_privé_hors_article_d174_10 égal à vrai
+  définition cas.convention égal à AucuneConvention
+  définition cas.forfait_fixé_d_autorité_par_jour_en_euros égal à Présent contenu 37,51
+  définition cas.forfaits_de_la_région_par_jour_en_euros égal à [ 40,0; 60,0 ]
+  assertion cas.statut = FixationDAutorité
+  assertion cas.plancher_par_jour_en_euros = (Présent contenu 37,5)
+  assertion cas.respecte_le_plancher = (Présent contenu vrai)
+
+#[test]
+déclaration champ d'application TestForfaitSoinsDomicileServicePrivéNonFixe:
+  cas champ d'application ForfaitSoinsDomicileServicePrivé
+
+champ d'application TestForfaitSoinsDomicileServicePrivéNonFixe:
+  # LEGIARTI000006735559, date de début de validité de la version.
+  définition cas.date_d_application égal à |1988-03-02|
+  # Cas d’essai synthétique : forfait pas encore fixé.
+  définition cas.service_privé_hors_article_d174_10 égal à vrai
+  définition cas.convention égal à AucuneConvention
+  définition cas.forfait_fixé_d_autorité_par_jour_en_euros égal à Absent
+  définition cas.forfaits_de_la_région_par_jour_en_euros égal à [ 40,0; 60,0 ]
+  assertion cas.statut = FixationDAutorité
+  assertion cas.plancher_par_jour_en_euros = (Présent contenu 37,5)
+  assertion cas.respecte_le_plancher = Absent
+
+#[test]
+déclaration champ d'application TestForfaitSoinsDomicileServicePrivéHomologuee:
+  cas champ d'application ForfaitSoinsDomicileServicePrivé
+
+champ d'application TestForfaitSoinsDomicileServicePrivéHomologuee:
+  # LEGIARTI000006735559, date de début de validité de la version.
+  définition cas.date_d_application égal à |1988-03-02|
+  # Cas d’essai synthétique : convention homologuée sans liste régionale.
+  définition cas.service_privé_hors_article_d174_10 égal à vrai
+  définition cas.convention égal à ConventionHomologuée
+  définition cas.forfait_fixé_d_autorité_par_jour_en_euros égal à Présent contenu 37,5
+  définition cas.forfaits_de_la_région_par_jour_en_euros égal à []
+  assertion cas.statut = FixationParConvention
+  assertion cas.plancher_par_jour_en_euros = Absent
+  assertion cas.respecte_le_plancher = Absent
+
+#[test]
+déclaration champ d'application TestForfaitSoinsDomicileServicePrivéNonHomologuee:
+  cas champ d'application ForfaitSoinsDomicileServicePrivé
+
+champ d'application TestForfaitSoinsDomicileServicePrivéNonHomologuee:
+  # LEGIARTI000006735559, date de début de validité de la version.
+  définition cas.date_d_application égal à |1988-03-02|
+  # Cas d’essai synthétique : convention non homologuée.
+  définition cas.service_privé_hors_article_d174_10 égal à vrai
+  définition cas.convention égal à ConventionNonHomologuée
+  définition cas.forfait_fixé_d_autorité_par_jour_en_euros égal à Présent contenu 37,5
+  définition cas.forfaits_de_la_région_par_jour_en_euros égal à [ 40,0; 60,0 ]
+  assertion cas.statut = HomologationÀQualifier
+  assertion cas.plancher_par_jour_en_euros = Absent
+  assertion cas.respecte_le_plancher = Absent
+
+#[test]
+déclaration champ d'application TestForfaitSoinsDomicileServicePrivéHorsChamp:
+  cas champ d'application ForfaitSoinsDomicileServicePrivé
+
+champ d'application TestForfaitSoinsDomicileServicePrivéHorsChamp:
+  # LEGIARTI000006735559, date de début de validité de la version.
+  définition cas.date_d_application égal à |1988-03-02|
+  # Cas d’essai synthétique : service hors champ sans liste régionale.
+  définition cas.service_privé_hors_article_d174_10 égal à faux
+  définition cas.convention égal à AucuneConvention
+  définition cas.forfait_fixé_d_autorité_par_jour_en_euros égal à Présent contenu 37,5
+  définition cas.forfaits_de_la_région_par_jour_en_euros égal à []
+  assertion cas.statut = HorsChamp
+  assertion cas.plancher_par_jour_en_euros = Absent
+  assertion cas.respecte_le_plancher = Absent
+```
