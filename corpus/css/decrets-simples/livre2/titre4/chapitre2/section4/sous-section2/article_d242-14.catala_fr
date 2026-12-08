@@ -1,0 +1,158 @@
+#### Article D242-14|LEGIARTI000006735903
+
+La cotisation prélevée sur l'avantage indemnisant la cessation d'activité est réduite, le cas échéant, de telle sorte que soit assuré au bénéficiaire de cet avantage, un montant minimal de prestations correspondant au seuil d'exonération déterminé comme il est dit à l'article D. 242-13 ci-dessus. En cas de cessation partielle d'activité, il doit être tenu compte, pour déterminer si le seuil d'exonération est atteint, du total constitué par l'avantage net indemnisant cette cessation et la rémunération nette d'activité.
+
+Interface `ReductionCotisationAvantageCessationActivite@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Les montants portent sur la même période de paiement. La cotisation est réduite pour que le bénéficiaire conserve au moins le seuil d’exonération, reçu en entrée. En cessation partielle, la rémunération nette d’activité s’ajoute à l’avantage.
+
+```catala
+déclaration champ d'application ReductionCotisationAvantageCessationActivite:
+  entrée date_d_application contenu date
+  entrée cotisation_avant_réduction contenu argent
+  # TODO juridique : le texte ne dit pas de quels autres prélèvements l'avantage est « net » (voir Candidat AMBIGUITE).
+  entrée appréciation_avantage_retenu_avant_cette_cotisation contenu argent
+  entrée cessation_partielle contenu booléen
+  entrée appréciation_rémunération_nette_d_activité contenu argent
+  entrée seuil_d_exonération contenu argent
+  résultat montant_comparé_au_seuil contenu argent
+  résultat cotisation_après_réduction contenu argent
+  résultat réduction contenu argent
+
+champ d'application ReductionCotisationAvantageCessationActivite:
+  # LEGIARTI000006735903, début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D242-14, seconde phrase : en cessation partielle, total de l'avantage et de la rémunération.
+  définition montant_comparé_au_seuil égal à
+    si cessation_partielle
+    alors appréciation_avantage_retenu_avant_cette_cotisation + appréciation_rémunération_nette_d_activité
+    sinon appréciation_avantage_retenu_avant_cette_cotisation
+
+  # CSS, article D242-14, première phrase : le bénéficiaire conserve au moins le seuil d'exonération.
+  définition cotisation_après_réduction égal à
+    # CSS, article D242-14 : sans excédent sur le seuil, aucune cotisation (0 €).
+    si montant_comparé_au_seuil <= seuil_d_exonération alors 0 €
+    sinon Argent.min de cotisation_avant_réduction, (montant_comparé_au_seuil - seuil_d_exonération)
+
+  définition réduction égal à cotisation_avant_réduction - cotisation_après_réduction
+
+#[test]
+déclaration champ d'application TestReductionCotisationAvantageCessationActiviteExcedentPartiel:
+  cas champ d'application ReductionCotisationAvantageCessationActivite
+
+champ d'application TestReductionCotisationAvantageCessationActiviteExcedentPartiel:
+  # LEGIARTI000006735903, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : excédent inférieur à la cotisation ; la rémunération est sans effet.
+  définition cas.cotisation_avant_réduction égal à 50 €
+  définition cas.appréciation_avantage_retenu_avant_cette_cotisation égal à 1 030 €
+  définition cas.cessation_partielle égal à faux
+  définition cas.appréciation_rémunération_nette_d_activité égal à 400 €
+  définition cas.seuil_d_exonération égal à 1 000 €
+  assertion cas.montant_comparé_au_seuil = 1 030 €
+  assertion cas.cotisation_après_réduction = 30 €
+  assertion cas.réduction = 20 €
+
+#[test]
+déclaration champ d'application TestReductionCotisationAvantageCessationActiviteSousLeSeuil:
+  cas champ d'application ReductionCotisationAvantageCessationActivite
+
+champ d'application TestReductionCotisationAvantageCessationActiviteSousLeSeuil:
+  # LEGIARTI000006735903, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : avantage sous le seuil.
+  définition cas.cotisation_avant_réduction égal à 50 €
+  définition cas.appréciation_avantage_retenu_avant_cette_cotisation égal à 900 €
+  définition cas.cessation_partielle égal à faux
+  définition cas.appréciation_rémunération_nette_d_activité égal à 400 €
+  définition cas.seuil_d_exonération égal à 1 000 €
+  assertion cas.montant_comparé_au_seuil = 900 €
+  assertion cas.cotisation_après_réduction = 0 €
+  assertion cas.réduction = 50 €
+
+#[test]
+déclaration champ d'application TestReductionCotisationAvantageCessationActiviteAuSeuil:
+  cas champ d'application ReductionCotisationAvantageCessationActivite
+
+champ d'application TestReductionCotisationAvantageCessationActiviteAuSeuil:
+  # LEGIARTI000006735903, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : avantage égal au seuil.
+  définition cas.cotisation_avant_réduction égal à 50 €
+  définition cas.appréciation_avantage_retenu_avant_cette_cotisation égal à 1 000 €
+  définition cas.cessation_partielle égal à faux
+  définition cas.appréciation_rémunération_nette_d_activité égal à 400 €
+  définition cas.seuil_d_exonération égal à 1 000 €
+  assertion cas.montant_comparé_au_seuil = 1 000 €
+  assertion cas.cotisation_après_réduction = 0 €
+  assertion cas.réduction = 50 €
+
+#[test]
+déclaration champ d'application TestReductionCotisationAvantageCessationActiviteUnCentimeAuDessus:
+  cas champ d'application ReductionCotisationAvantageCessationActivite
+
+champ d'application TestReductionCotisationAvantageCessationActiviteUnCentimeAuDessus:
+  # LEGIARTI000006735903, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : un centime au-dessus du seuil.
+  définition cas.cotisation_avant_réduction égal à 50 €
+  définition cas.appréciation_avantage_retenu_avant_cette_cotisation égal à 1 000,01 €
+  définition cas.cessation_partielle égal à faux
+  définition cas.appréciation_rémunération_nette_d_activité égal à 400 €
+  définition cas.seuil_d_exonération égal à 1 000 €
+  assertion cas.montant_comparé_au_seuil = 1 000,01 €
+  assertion cas.cotisation_après_réduction = 0,01 €
+  assertion cas.réduction = 49,99 €
+
+#[test]
+déclaration champ d'application TestReductionCotisationAvantageCessationActiviteExcedentEgal:
+  cas champ d'application ReductionCotisationAvantageCessationActivite
+
+champ d'application TestReductionCotisationAvantageCessationActiviteExcedentEgal:
+  # LEGIARTI000006735903, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : excédent égal à la cotisation.
+  définition cas.cotisation_avant_réduction égal à 50 €
+  définition cas.appréciation_avantage_retenu_avant_cette_cotisation égal à 1 050 €
+  définition cas.cessation_partielle égal à faux
+  définition cas.appréciation_rémunération_nette_d_activité égal à 400 €
+  définition cas.seuil_d_exonération égal à 1 000 €
+  assertion cas.montant_comparé_au_seuil = 1 050 €
+  assertion cas.cotisation_après_réduction = 50 €
+  assertion cas.réduction = 0 €
+
+#[test]
+déclaration champ d'application TestReductionCotisationAvantageCessationActiviteExcedentSuperieur:
+  cas champ d'application ReductionCotisationAvantageCessationActivite
+
+champ d'application TestReductionCotisationAvantageCessationActiviteExcedentSuperieur:
+  # LEGIARTI000006735903, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : excédent supérieur à la cotisation.
+  définition cas.cotisation_avant_réduction égal à 50 €
+  définition cas.appréciation_avantage_retenu_avant_cette_cotisation égal à 1 200 €
+  définition cas.cessation_partielle égal à faux
+  définition cas.appréciation_rémunération_nette_d_activité égal à 400 €
+  définition cas.seuil_d_exonération égal à 1 000 €
+  assertion cas.montant_comparé_au_seuil = 1 200 €
+  assertion cas.cotisation_après_réduction = 50 €
+  assertion cas.réduction = 0 €
+
+#[test]
+déclaration champ d'application TestReductionCotisationAvantageCessationActiviteCessationPartielle:
+  cas champ d'application ReductionCotisationAvantageCessationActivite
+
+champ d'application TestReductionCotisationAvantageCessationActiviteCessationPartielle:
+  # LEGIARTI000006735903, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : 600 € d’avantage et 430 € de rémunération.
+  définition cas.cotisation_avant_réduction égal à 50 €
+  définition cas.appréciation_avantage_retenu_avant_cette_cotisation égal à 600 €
+  définition cas.cessation_partielle égal à vrai
+  définition cas.appréciation_rémunération_nette_d_activité égal à 430 €
+  définition cas.seuil_d_exonération égal à 1 000 €
+  assertion cas.montant_comparé_au_seuil = 1 030 €
+  assertion cas.cotisation_après_réduction = 30 €
+  assertion cas.réduction = 20 €
+```

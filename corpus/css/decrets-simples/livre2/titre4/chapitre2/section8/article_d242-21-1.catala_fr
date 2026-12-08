@@ -1,0 +1,370 @@
+#### Article D242-21-1|LEGIARTI000006735906
+
+La part de la cotisation due au titre d'un ou plusieurs avantages de vieillesse servis au titre de la législation d'un ou plusieurs autres Etats est prélevée mensuellement sur le montant de la pension acquise au titre du régime général. Son montant est calculé sur la base du montant mensuel moyen des avantages d'origine étrangère perçus au cours de l'année civile précédente. Lorsque la cotisation excède la pension acquise au titre du régime général, l'intéressé effectue directement à la caisse régionale d'assurance vieillesse d'Alsace-Moselle un versement complémentaire de la part correspondant à la partie restant due de ladite cotisation. Si le versement de la cotisation ou le versement complémentaire ne sont pas effectués dans un délai de deux mois à compter de la demande émise par la caisse régionale d'assurance vieillesse d'Alsace-Moselle, le droit aux prestations du régime local est suspendu. Ce droit peut être rétabli dès la mise à jour de la situation de l'ancien bénéficiaire affilié au régime ; il est alors procédé à une récupération des cotisations non honorées sur l'ensemble de la période.
+
+Interface `CotisationAvantagesEtrangersRegimeLocal@v1`. Version applicable à compter du 2002-10-27, sans date de fin connue.
+
+L’unité est un assuré et un mois de prélèvement. La cotisation et la pension disponible sont reçues en entrée. Le délai de deux mois se compte jusqu’au même quantième, ce jour compris ; en fin de mois sans quantième correspondant, les deux échéances possibles sont examinées et le résultat reste absent si elles divergent.
+
+```catala
+déclaration champ d'application CotisationAvantagesEtrangersRegimeLocal:
+  entrée date_d_application contenu date
+  entrée total_étranger_de_l_année_précédente contenu argent
+  entrée mois_de_perception_l_année_précédente contenu entier
+  entrée cotisation_mensuelle_sur_les_avantages_étrangers contenu argent
+  # TODO juridique : le texte ne dit pas si la pension s'entend avant ou après les autres prélèvements qu'elle supporte.
+  entrée appréciation_pension_du_régime_général_disponible contenu argent
+  entrée date_de_la_demande contenu optionnel de date
+  entrée date_du_versement_complet contenu optionnel de date
+  entrée date_d_examen contenu date
+  entrée droit_rétabli_après_suspension contenu booléen
+  # TODO juridique : « montant mensuel moyen » ne dit pas s'il faut diviser par douze ou par les mois de perception.
+  # TODO juridique : le texte ne fixe pas l'arrondi de la division ; au centime, l'écart reste inférieur à 1 €.
+  résultat base_mensuelle_moyenne contenu optionnel de argent
+  résultat prélèvement_sur_la_pension contenu argent
+  résultat versement_complémentaire_direct contenu argent
+  # TODO juridique : fin de mois sans quantième correspondant pour le délai de deux mois.
+  résultat suspension_encourue contenu optionnel de booléen
+  résultat récupération_des_cotisations_non_honorées contenu booléen
+
+champ d'application CotisationAvantagesEtrangersRegimeLocal:
+  # LEGIARTI000006735906, début de validité de la version.
+  assertion date_d_application >= |2002-10-27|
+
+  # CSS, article D242-21-1 : la fiche borne les mois de perception de l'année civile de 0 à 12.
+  assertion mois_de_perception_l_année_précédente >= 0
+  # CSS, article D242-21-1, deuxième phrase : au plus les douze (12) mois de l'année civile.
+  assertion mois_de_perception_l_année_précédente <= 12
+
+  # TODO juridique : avec moins de douze mois de perception, les deux moyennes possibles divergent (candidat
+  # AMBIGUITE) ; la base reste absente.
+  définition base_mensuelle_moyenne égal à
+    # CSS, article D242-21-1, deuxième phrase : un total nul donne une base nulle (0 €).
+    si total_étranger_de_l_année_précédente = 0 € alors Présent contenu 0 €
+    # CSS, article D242-21-1, deuxième phrase : douze (12) mois de perception, moyenne sur douze (12,0).
+    sinon si mois_de_perception_l_année_précédente = 12
+    alors Présent contenu (total_étranger_de_l_année_précédente / 12,0)
+    sinon Absent
+
+  # CSS, article D242-21-1, première phrase : prélèvement sur la pension du régime général.
+  définition prélèvement_sur_la_pension égal à
+    Argent.min de cotisation_mensuelle_sur_les_avantages_étrangers, appréciation_pension_du_régime_général_disponible
+
+  # CSS, article D242-21-1, troisième phrase : versement direct de la partie restant due.
+  définition versement_complémentaire_direct égal à
+    cotisation_mensuelle_sur_les_avantages_étrangers - prélèvement_sur_la_pension
+
+  définition suspension_encourue égal à
+    selon date_de_la_demande sous forme
+    -- Absent : Présent contenu faux
+    -- Présent contenu demande :
+      # CSS, article D242-21-1, quatrième phrase : deux (2) mois à compter de la demande, échéance au plus tôt.
+      soit échéance_basse égal à Date.ajout_arrondi_inférieur de demande, 2 mois dans
+      # CSS, article D242-21-1, quatrième phrase : deux (2) mois, échéance au plus tard en fin de mois.
+      soit échéance_haute égal à Date.ajout_arrondi_supérieur de demande, 2 mois dans
+      soit suspendu_au_plus_tôt égal à
+        date_d_examen > échéance_basse
+        et non (selon date_du_versement_complet sous forme
+                -- Présent contenu versement : versement <= échéance_basse
+                -- Absent : faux)
+      dans
+      soit suspendu_au_plus_tard égal à
+        date_d_examen > échéance_haute
+        et non (selon date_du_versement_complet sous forme
+                -- Présent contenu versement : versement <= échéance_haute
+                -- Absent : faux)
+      dans
+      (si (suspendu_au_plus_tôt et suspendu_au_plus_tard)
+          ou (non suspendu_au_plus_tôt et non suspendu_au_plus_tard)
+       alors Présent contenu suspendu_au_plus_tôt
+       sinon Absent)
+
+  # CSS, article D242-21-1, cinquième phrase : récupération quand le droit est rétabli.
+  définition récupération_des_cotisations_non_honorées égal à droit_rétabli_après_suspension
+
+#[test]
+déclaration champ d'application TestCotisationAvantagesEtrangersRegimeLocalSansDemande:
+  cas champ d'application CotisationAvantagesEtrangersRegimeLocal
+
+champ d'application TestCotisationAvantagesEtrangersRegimeLocalSansDemande:
+  # LEGIARTI000006735906, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : douze mois de perception et pension suffisante.
+  définition cas.total_étranger_de_l_année_précédente égal à 1 200 €
+  définition cas.mois_de_perception_l_année_précédente égal à 12
+  définition cas.cotisation_mensuelle_sur_les_avantages_étrangers égal à 80 €
+  définition cas.appréciation_pension_du_régime_général_disponible égal à 100 €
+  définition cas.date_de_la_demande égal à Absent
+  définition cas.date_du_versement_complet égal à Absent
+  définition cas.date_d_examen égal à |2003-10-01|
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.base_mensuelle_moyenne = (Présent contenu 100 €)
+  assertion cas.prélèvement_sur_la_pension = 80 €
+  assertion cas.versement_complémentaire_direct = 0 €
+  assertion cas.suspension_encourue = (Présent contenu faux)
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestCotisationAvantagesEtrangersRegimeLocalTotalNul:
+  cas champ d'application CotisationAvantagesEtrangersRegimeLocal
+
+champ d'application TestCotisationAvantagesEtrangersRegimeLocalTotalNul:
+  # LEGIARTI000006735906, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : aucun avantage étranger.
+  définition cas.total_étranger_de_l_année_précédente égal à 0 €
+  définition cas.mois_de_perception_l_année_précédente égal à 0
+  définition cas.cotisation_mensuelle_sur_les_avantages_étrangers égal à 80 €
+  définition cas.appréciation_pension_du_régime_général_disponible égal à 100 €
+  définition cas.date_de_la_demande égal à Absent
+  définition cas.date_du_versement_complet égal à Absent
+  définition cas.date_d_examen égal à |2003-10-01|
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.base_mensuelle_moyenne = (Présent contenu 0 €)
+  assertion cas.prélèvement_sur_la_pension = 80 €
+  assertion cas.versement_complémentaire_direct = 0 €
+  assertion cas.suspension_encourue = (Présent contenu faux)
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestCotisationAvantagesEtrangersRegimeLocalSixMois:
+  cas champ d'application CotisationAvantagesEtrangersRegimeLocal
+
+champ d'application TestCotisationAvantagesEtrangersRegimeLocalSixMois:
+  # LEGIARTI000006735906, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : six mois de perception : base à qualifier.
+  définition cas.total_étranger_de_l_année_précédente égal à 1 200 €
+  définition cas.mois_de_perception_l_année_précédente égal à 6
+  définition cas.cotisation_mensuelle_sur_les_avantages_étrangers égal à 80 €
+  définition cas.appréciation_pension_du_régime_général_disponible égal à 100 €
+  définition cas.date_de_la_demande égal à Absent
+  définition cas.date_du_versement_complet égal à Absent
+  définition cas.date_d_examen égal à |2003-10-01|
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.base_mensuelle_moyenne = Absent
+  assertion cas.prélèvement_sur_la_pension = 80 €
+  assertion cas.versement_complémentaire_direct = 0 €
+  assertion cas.suspension_encourue = (Présent contenu faux)
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestCotisationAvantagesEtrangersRegimeLocalPensionInsuffisante:
+  cas champ d'application CotisationAvantagesEtrangersRegimeLocal
+
+champ d'application TestCotisationAvantagesEtrangersRegimeLocalPensionInsuffisante:
+  # LEGIARTI000006735906, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : cotisation supérieure à la pension.
+  définition cas.total_étranger_de_l_année_précédente égal à 1 200 €
+  définition cas.mois_de_perception_l_année_précédente égal à 12
+  définition cas.cotisation_mensuelle_sur_les_avantages_étrangers égal à 80 €
+  définition cas.appréciation_pension_du_régime_général_disponible égal à 30 €
+  définition cas.date_de_la_demande égal à Absent
+  définition cas.date_du_versement_complet égal à Absent
+  définition cas.date_d_examen égal à |2003-10-01|
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.base_mensuelle_moyenne = (Présent contenu 100 €)
+  assertion cas.prélèvement_sur_la_pension = 30 €
+  assertion cas.versement_complémentaire_direct = 50 €
+  assertion cas.suspension_encourue = (Présent contenu faux)
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestCotisationAvantagesEtrangersRegimeLocalPensionEgale:
+  cas champ d'application CotisationAvantagesEtrangersRegimeLocal
+
+champ d'application TestCotisationAvantagesEtrangersRegimeLocalPensionEgale:
+  # LEGIARTI000006735906, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : cotisation égale à la pension.
+  définition cas.total_étranger_de_l_année_précédente égal à 1 200 €
+  définition cas.mois_de_perception_l_année_précédente égal à 12
+  définition cas.cotisation_mensuelle_sur_les_avantages_étrangers égal à 80 €
+  définition cas.appréciation_pension_du_régime_général_disponible égal à 80 €
+  définition cas.date_de_la_demande égal à Absent
+  définition cas.date_du_versement_complet égal à Absent
+  définition cas.date_d_examen égal à |2003-10-01|
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.base_mensuelle_moyenne = (Présent contenu 100 €)
+  assertion cas.prélèvement_sur_la_pension = 80 €
+  assertion cas.versement_complémentaire_direct = 0 €
+  assertion cas.suspension_encourue = (Présent contenu faux)
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestCotisationAvantagesEtrangersRegimeLocalExamenALEcheance:
+  cas champ d'application CotisationAvantagesEtrangersRegimeLocal
+
+champ d'application TestCotisationAvantagesEtrangersRegimeLocalExamenALEcheance:
+  # LEGIARTI000006735906, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : examen le jour de l’échéance.
+  définition cas.total_étranger_de_l_année_précédente égal à 1 200 €
+  définition cas.mois_de_perception_l_année_précédente égal à 12
+  définition cas.cotisation_mensuelle_sur_les_avantages_étrangers égal à 80 €
+  définition cas.appréciation_pension_du_régime_général_disponible égal à 100 €
+  définition cas.date_de_la_demande égal à Présent contenu |2003-08-01|
+  définition cas.date_du_versement_complet égal à Absent
+  définition cas.date_d_examen égal à |2003-10-01|
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.base_mensuelle_moyenne = (Présent contenu 100 €)
+  assertion cas.prélèvement_sur_la_pension = 80 €
+  assertion cas.versement_complémentaire_direct = 0 €
+  assertion cas.suspension_encourue = (Présent contenu faux)
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestCotisationAvantagesEtrangersRegimeLocalLendemainEcheance:
+  cas champ d'application CotisationAvantagesEtrangersRegimeLocal
+
+champ d'application TestCotisationAvantagesEtrangersRegimeLocalLendemainEcheance:
+  # LEGIARTI000006735906, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : examen le lendemain de l’échéance, sans versement.
+  définition cas.total_étranger_de_l_année_précédente égal à 1 200 €
+  définition cas.mois_de_perception_l_année_précédente égal à 12
+  définition cas.cotisation_mensuelle_sur_les_avantages_étrangers égal à 80 €
+  définition cas.appréciation_pension_du_régime_général_disponible égal à 100 €
+  définition cas.date_de_la_demande égal à Présent contenu |2003-08-01|
+  définition cas.date_du_versement_complet égal à Absent
+  définition cas.date_d_examen égal à |2003-10-02|
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.base_mensuelle_moyenne = (Présent contenu 100 €)
+  assertion cas.prélèvement_sur_la_pension = 80 €
+  assertion cas.versement_complémentaire_direct = 0 €
+  assertion cas.suspension_encourue = (Présent contenu vrai)
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestCotisationAvantagesEtrangersRegimeLocalVersementALEcheance:
+  cas champ d'application CotisationAvantagesEtrangersRegimeLocal
+
+champ d'application TestCotisationAvantagesEtrangersRegimeLocalVersementALEcheance:
+  # LEGIARTI000006735906, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : versement le jour de l’échéance.
+  définition cas.total_étranger_de_l_année_précédente égal à 1 200 €
+  définition cas.mois_de_perception_l_année_précédente égal à 12
+  définition cas.cotisation_mensuelle_sur_les_avantages_étrangers égal à 80 €
+  définition cas.appréciation_pension_du_régime_général_disponible égal à 100 €
+  définition cas.date_de_la_demande égal à Présent contenu |2003-08-01|
+  définition cas.date_du_versement_complet égal à Présent contenu |2003-10-01|
+  définition cas.date_d_examen égal à |2003-10-02|
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.base_mensuelle_moyenne = (Présent contenu 100 €)
+  assertion cas.prélèvement_sur_la_pension = 80 €
+  assertion cas.versement_complémentaire_direct = 0 €
+  assertion cas.suspension_encourue = (Présent contenu faux)
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestCotisationAvantagesEtrangersRegimeLocalVersementTardif:
+  cas champ d'application CotisationAvantagesEtrangersRegimeLocal
+
+champ d'application TestCotisationAvantagesEtrangersRegimeLocalVersementTardif:
+  # LEGIARTI000006735906, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : versement le lendemain de l’échéance.
+  définition cas.total_étranger_de_l_année_précédente égal à 1 200 €
+  définition cas.mois_de_perception_l_année_précédente égal à 12
+  définition cas.cotisation_mensuelle_sur_les_avantages_étrangers égal à 80 €
+  définition cas.appréciation_pension_du_régime_général_disponible égal à 100 €
+  définition cas.date_de_la_demande égal à Présent contenu |2003-08-01|
+  définition cas.date_du_versement_complet égal à Présent contenu |2003-10-02|
+  définition cas.date_d_examen égal à |2003-10-03|
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.base_mensuelle_moyenne = (Présent contenu 100 €)
+  assertion cas.prélèvement_sur_la_pension = 80 €
+  assertion cas.versement_complémentaire_direct = 0 €
+  assertion cas.suspension_encourue = (Présent contenu vrai)
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestCotisationAvantagesEtrangersRegimeLocalFinDeMoisExamen:
+  cas champ d'application CotisationAvantagesEtrangersRegimeLocal
+
+champ d'application TestCotisationAvantagesEtrangersRegimeLocalFinDeMoisExamen:
+  # LEGIARTI000006735906, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : demande le 31 juillet, examen le 1er octobre.
+  définition cas.total_étranger_de_l_année_précédente égal à 1 200 €
+  définition cas.mois_de_perception_l_année_précédente égal à 12
+  définition cas.cotisation_mensuelle_sur_les_avantages_étrangers égal à 80 €
+  définition cas.appréciation_pension_du_régime_général_disponible égal à 100 €
+  définition cas.date_de_la_demande égal à Présent contenu |2003-07-31|
+  définition cas.date_du_versement_complet égal à Absent
+  définition cas.date_d_examen égal à |2003-10-01|
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.base_mensuelle_moyenne = (Présent contenu 100 €)
+  assertion cas.prélèvement_sur_la_pension = 80 €
+  assertion cas.versement_complémentaire_direct = 0 €
+  assertion cas.suspension_encourue = Absent
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestCotisationAvantagesEtrangersRegimeLocalFinDeMoisVersement:
+  cas champ d'application CotisationAvantagesEtrangersRegimeLocal
+
+champ d'application TestCotisationAvantagesEtrangersRegimeLocalFinDeMoisVersement:
+  # LEGIARTI000006735906, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : demande le 31 décembre, versement le 1er mars.
+  définition cas.total_étranger_de_l_année_précédente égal à 1 200 €
+  définition cas.mois_de_perception_l_année_précédente égal à 12
+  définition cas.cotisation_mensuelle_sur_les_avantages_étrangers égal à 80 €
+  définition cas.appréciation_pension_du_régime_général_disponible égal à 100 €
+  définition cas.date_de_la_demande égal à Présent contenu |2003-12-31|
+  définition cas.date_du_versement_complet égal à Présent contenu |2004-03-01|
+  définition cas.date_d_examen égal à |2004-03-02|
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.base_mensuelle_moyenne = (Présent contenu 100 €)
+  assertion cas.prélèvement_sur_la_pension = 80 €
+  assertion cas.versement_complémentaire_direct = 0 €
+  assertion cas.suspension_encourue = Absent
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestCotisationAvantagesEtrangersRegimeLocalFinDeMoisConcordante:
+  cas champ d'application CotisationAvantagesEtrangersRegimeLocal
+
+champ d'application TestCotisationAvantagesEtrangersRegimeLocalFinDeMoisConcordante:
+  # LEGIARTI000006735906, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : demande le 31 juillet, examen bien après les deux échéances.
+  définition cas.total_étranger_de_l_année_précédente égal à 1 200 €
+  définition cas.mois_de_perception_l_année_précédente égal à 12
+  définition cas.cotisation_mensuelle_sur_les_avantages_étrangers égal à 80 €
+  définition cas.appréciation_pension_du_régime_général_disponible égal à 100 €
+  définition cas.date_de_la_demande égal à Présent contenu |2003-07-31|
+  définition cas.date_du_versement_complet égal à Absent
+  définition cas.date_d_examen égal à |2003-10-15|
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.base_mensuelle_moyenne = (Présent contenu 100 €)
+  assertion cas.prélèvement_sur_la_pension = 80 €
+  assertion cas.versement_complémentaire_direct = 0 €
+  assertion cas.suspension_encourue = (Présent contenu vrai)
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestCotisationAvantagesEtrangersRegimeLocalRetabli:
+  cas champ d'application CotisationAvantagesEtrangersRegimeLocal
+
+champ d'application TestCotisationAvantagesEtrangersRegimeLocalRetabli:
+  # LEGIARTI000006735906, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : droit rétabli après suspension.
+  définition cas.total_étranger_de_l_année_précédente égal à 1 200 €
+  définition cas.mois_de_perception_l_année_précédente égal à 12
+  définition cas.cotisation_mensuelle_sur_les_avantages_étrangers égal à 80 €
+  définition cas.appréciation_pension_du_régime_général_disponible égal à 100 €
+  définition cas.date_de_la_demande égal à Absent
+  définition cas.date_du_versement_complet égal à Absent
+  définition cas.date_d_examen égal à |2003-10-01|
+  définition cas.droit_rétabli_après_suspension égal à vrai
+  assertion cas.base_mensuelle_moyenne = (Présent contenu 100 €)
+  assertion cas.prélèvement_sur_la_pension = 80 €
+  assertion cas.versement_complémentaire_direct = 0 €
+  assertion cas.suspension_encourue = (Présent contenu faux)
+  assertion cas.récupération_des_cotisations_non_honorées
+```
