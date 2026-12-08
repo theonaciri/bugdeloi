@@ -1,0 +1,133 @@
+#### Article 1773|LEGIARTI000006313834
+
+Est puni de l'amende prévue au 1 de l'article 1772 le contribuable qui a commis sciemment dans la déclaration des revenus de valeurs et capitaux mobiliers pour l'établissement de l'impôt sur le revenu une omission ou insuffisance excédant le dixième de son revenu imposable ou la somme de 153 €.
+
+Interface `OmissionRevenusMobiliers1773@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant qualifie le caractère conscient et la déclaration visée, puis donne le montant omis et le revenu imposable de la même imposition. Les deux comparaisons sont strictes et calculées dans tous les cas ; le renvoi suppose la qualification et le dépassement d’au moins un des deux seuils. Le montant de l’amende n’est pas calculé.
+
+```catala
+déclaration champ d'application OmissionRevenusMobiliers1773:
+  entrée date_d_application contenu date
+  entrée appréciation_omission_ou_insuffisance_commise_sciemment_dans_la_déclaration_visée contenu booléen
+  entrée montant_de_l_omission_ou_de_l_insuffisance contenu argent
+  entrée revenu_imposable_du_contribuable contenu argent
+  résultat seuil_relatif_du_dixième_dépassé contenu booléen
+  résultat seuil_absolu_de_153_euros_dépassé contenu booléen
+  résultat renvoi_à_l_amende_du_1_de_1772 contenu booléen
+
+champ d'application OmissionRevenusMobiliers1773:
+  # LEGIARTI000006313834, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+
+  # Cohérence des entrées : CGI, article 1773, une omission n'est pas négative (0 €).
+  assertion montant_de_l_omission_ou_de_l_insuffisance >= 0 €
+  # Cohérence des entrées : CGI, article 1773, un revenu imposable n'est pas négatif (0 €).
+  assertion revenu_imposable_du_contribuable >= 0 €
+
+  # CGI, article 1773 : excédant le dixième du revenu imposable ; le calcul se fait sans arrondi au centime.
+  définition seuil_relatif_du_dixième_dépassé égal à
+    # CGI, article 1773 : le dixième, soit 10 %.
+    (décimal de montant_de_l_omission_ou_de_l_insuffisance) > (décimal de revenu_imposable_du_contribuable) * 10%
+
+  # CGI, article 1773 : excédant la somme de 153 €.
+  définition seuil_absolu_de_153_euros_dépassé égal à
+    # CGI, article 1773 : 153 €.
+    montant_de_l_omission_ou_de_l_insuffisance > 153 €
+
+  # TODO juridique : « excédant le dixième de son revenu imposable ou la somme de 153 € » est lu comme deux seuils
+  # dont un seul suffit, comme dans la fiche d'analyse ; une autre lecture retiendrait un seul seuil composé.
+  définition renvoi_à_l_amende_du_1_de_1772 égal à
+    appréciation_omission_ou_insuffisance_commise_sciemment_dans_la_déclaration_visée
+    et (seuil_relatif_du_dixième_dépassé ou seuil_absolu_de_153_euros_dépassé)
+
+#[test]
+déclaration champ d'application TestOmissionRevenusMobiliers1773AuDixieme:
+  cas champ d'application OmissionRevenusMobiliers1773
+
+champ d'application TestOmissionRevenusMobiliers1773AuDixieme:
+  # LEGIARTI000006313834, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : 100 € pour 1 000 € de revenu : égalité au dixième.
+  définition cas.appréciation_omission_ou_insuffisance_commise_sciemment_dans_la_déclaration_visée égal à vrai
+  définition cas.montant_de_l_omission_ou_de_l_insuffisance égal à 100 €
+  définition cas.revenu_imposable_du_contribuable égal à 1 000 €
+  assertion non cas.seuil_relatif_du_dixième_dépassé
+  assertion non cas.seuil_absolu_de_153_euros_dépassé
+  assertion non cas.renvoi_à_l_amende_du_1_de_1772
+
+#[test]
+déclaration champ d'application TestOmissionRevenusMobiliers1773AuDessusDuDixieme:
+  cas champ d'application OmissionRevenusMobiliers1773
+
+champ d'application TestOmissionRevenusMobiliers1773AuDessusDuDixieme:
+  # LEGIARTI000006313834, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : 100,01 € pour 1 000 € de revenu.
+  définition cas.appréciation_omission_ou_insuffisance_commise_sciemment_dans_la_déclaration_visée égal à vrai
+  définition cas.montant_de_l_omission_ou_de_l_insuffisance égal à 100,01 €
+  définition cas.revenu_imposable_du_contribuable égal à 1 000 €
+  assertion cas.seuil_relatif_du_dixième_dépassé
+  assertion non cas.seuil_absolu_de_153_euros_dépassé
+  assertion cas.renvoi_à_l_amende_du_1_de_1772
+
+#[test]
+déclaration champ d'application TestOmissionRevenusMobiliers1773AuSeuilAbsolu:
+  cas champ d'application OmissionRevenusMobiliers1773
+
+champ d'application TestOmissionRevenusMobiliers1773AuSeuilAbsolu:
+  # LEGIARTI000006313834, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : 153 € pour 10 000 € de revenu.
+  définition cas.appréciation_omission_ou_insuffisance_commise_sciemment_dans_la_déclaration_visée égal à vrai
+  définition cas.montant_de_l_omission_ou_de_l_insuffisance égal à 153 €
+  définition cas.revenu_imposable_du_contribuable égal à 10 000 €
+  assertion non cas.seuil_relatif_du_dixième_dépassé
+  assertion non cas.seuil_absolu_de_153_euros_dépassé
+  assertion non cas.renvoi_à_l_amende_du_1_de_1772
+
+#[test]
+déclaration champ d'application TestOmissionRevenusMobiliers1773AuDessusDuSeuilAbsolu:
+  cas champ d'application OmissionRevenusMobiliers1773
+
+champ d'application TestOmissionRevenusMobiliers1773AuDessusDuSeuilAbsolu:
+  # LEGIARTI000006313834, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : 153,01 € pour 10 000 € de revenu.
+  définition cas.appréciation_omission_ou_insuffisance_commise_sciemment_dans_la_déclaration_visée égal à vrai
+  définition cas.montant_de_l_omission_ou_de_l_insuffisance égal à 153,01 €
+  définition cas.revenu_imposable_du_contribuable égal à 10 000 €
+  assertion non cas.seuil_relatif_du_dixième_dépassé
+  assertion cas.seuil_absolu_de_153_euros_dépassé
+  assertion cas.renvoi_à_l_amende_du_1_de_1772
+
+#[test]
+déclaration champ d'application TestOmissionRevenusMobiliers1773DixiemeSansArrondi:
+  cas champ d'application OmissionRevenusMobiliers1773
+
+champ d'application TestOmissionRevenusMobiliers1773DixiemeSansArrondi:
+  # LEGIARTI000006313834, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : 10,01 € pour un revenu de 100,09 € : le dixième vaut 10,009 €.
+  définition cas.appréciation_omission_ou_insuffisance_commise_sciemment_dans_la_déclaration_visée égal à vrai
+  définition cas.montant_de_l_omission_ou_de_l_insuffisance égal à 10,01 €
+  définition cas.revenu_imposable_du_contribuable égal à 100,09 €
+  assertion cas.seuil_relatif_du_dixième_dépassé
+  assertion non cas.seuil_absolu_de_153_euros_dépassé
+  assertion cas.renvoi_à_l_amende_du_1_de_1772
+
+#[test]
+déclaration champ d'application TestOmissionRevenusMobiliers1773NonSciemment:
+  cas champ d'application OmissionRevenusMobiliers1773
+
+champ d'application TestOmissionRevenusMobiliers1773NonSciemment:
+  # LEGIARTI000006313834, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : les deux seuils dépassés sans le caractère conscient.
+  définition cas.appréciation_omission_ou_insuffisance_commise_sciemment_dans_la_déclaration_visée égal à faux
+  définition cas.montant_de_l_omission_ou_de_l_insuffisance égal à 500 €
+  définition cas.revenu_imposable_du_contribuable égal à 1 000 €
+  assertion cas.seuil_relatif_du_dixième_dépassé
+  assertion cas.seuil_absolu_de_153_euros_dépassé
+  assertion non cas.renvoi_à_l_amende_du_1_de_1772
+```
