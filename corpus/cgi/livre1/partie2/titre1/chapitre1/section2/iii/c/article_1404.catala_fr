@@ -1,0 +1,222 @@
+#### Article 1404|LEGIARTI000006311587
+
+I. - Lorsque au titre d'une année une cotisation de taxe foncière a été établie au nom d'une personne autre que le redevable légal, le dégrèvement de cette cotisation est prononcé à condition que les obligations prévues à l'article 1402 aient été respectées. L'imposition du redevable légal au titre de la même année est établie au profit de l'Etat dans la limite de ce dégrèvement (1). II. - Les réclamations sont présentées, instruites et jugées comme les demandes en décharge ou réduction de la taxe foncière. S'il y a contestation sur le droit à la propriété, l'application du I ci-dessus peut intervenir jusqu'au 31 décembre de l'année qui suit le jugement définitif portant sur ce droit (1). (1) Disposition applicable à compter du 1er août 1994.
+
+Interface `CorrectionRedevableTaxeFonciere1404@v1`. Version applicable à compter du 2 septembre 1994, sans date de fin connue.
+
+Les deux cotisations concernent la même année ; celle du redevable légal est établie en amont. La sortie
+donne le dégrèvement, l'imposition du redevable légal et, après un jugement définitif sur la propriété,
+l'échéance du II. La procédure de réclamation et l'effet d'une contestation encore pendante ne sont pas
+traités.
+
+```catala
+déclaration énumération CorrectionRedevableTaxeFonciere1404Contestation:
+  -- SansContestationDePropriété
+  -- ContestationSansJugementDéfinitif
+  -- JugementDéfinitif contenu date
+
+déclaration champ d'application CorrectionRedevableTaxeFonciere1404:
+  entrée date_d_application contenu date
+  entrée cotisation_établie_au_nom_d_une_autre_personne contenu booléen
+  entrée appréciation_obligations_1402_respectées contenu booléen
+  entrée cotisation_initiale contenu argent
+  entrée cotisation_du_redevable_légal_avant_limite contenu optionnel de argent
+  entrée contestation_sur_la_propriété contenu CorrectionRedevableTaxeFonciere1404Contestation
+  entrée date_de_l_examen_du_ii contenu date
+  résultat dégrèvement_selon_1404 contenu optionnel de argent
+  résultat imposition_du_redevable_au_profit_de_l_état contenu optionnel de argent
+  résultat échéance_spéciale_du_ii contenu optionnel de date
+  interne hors_délai_du_ii contenu booléen
+
+champ d'application CorrectionRedevableTaxeFonciere1404:
+  # LEGIARTI000006311587 : début de la version.
+  assertion date_d_application >= |1994-09-02|
+
+  # CGI, article 1404, II, seconde phrase : jusqu'au 31 décembre de l'année qui suit le jugement définitif.
+  définition échéance_spéciale_du_ii égal à
+    selon contestation_sur_la_propriété sous forme
+    -- JugementDéfinitif contenu jugement :
+      Présent contenu
+        (Date.depuis_année_mois_jour de
+          # CGI, article 1404, II : l'année qui suit celle du jugement.
+          ((Date.accès_année de jugement) + 1),
+          # CGI, article 1404, II : le 31 décembre.
+          12, 31)
+    -- n'importe quel : Absent
+
+  # CGI, article 1404, II : l'application du I peut intervenir jusqu'à l'échéance, incluse.
+  définition hors_délai_du_ii égal à
+    selon échéance_spéciale_du_ii sous forme
+    -- Absent : faux
+    -- Présent contenu échéance : date_de_l_examen_du_ii > échéance
+
+  # CGI, article 1404, I : cotisation au nom d'une autre personne et obligations de l'article 1402 respectées.
+  définition dégrèvement_selon_1404 égal à
+    si cotisation_établie_au_nom_d_une_autre_personne
+      et appréciation_obligations_1402_respectées
+      et non hors_délai_du_ii
+    alors Présent contenu cotisation_initiale
+    sinon Absent
+
+  # CGI, article 1404, I : imposition du redevable légal dans la limite de ce dégrèvement.
+  définition imposition_du_redevable_au_profit_de_l_état égal à
+    selon dégrèvement_selon_1404 sous forme
+    -- Absent : Absent
+    -- Présent contenu dégrèvement :
+      (selon cotisation_du_redevable_légal_avant_limite sous forme
+      -- Absent : Absent
+      -- Présent contenu cotisation_légale :
+        Présent contenu (Argent.min de cotisation_légale, dégrèvement))
+
+#[test]
+déclaration champ d'application TestCorrectionRedevableTaxeFonciere1404LimiteAuDégrèvement:
+  cas champ d'application CorrectionRedevableTaxeFonciere1404
+
+champ d'application TestCorrectionRedevableTaxeFonciere1404LimiteAuDégrèvement:
+  # LEGIARTI000006311587 : date de début de la version.
+  définition cas.date_d_application égal à |1994-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # cotisation légale de 1 100 € limitée au dégrèvement de 900 €.
+  définition cas.cotisation_établie_au_nom_d_une_autre_personne égal à vrai
+  définition cas.appréciation_obligations_1402_respectées égal à vrai
+  définition cas.cotisation_initiale égal à 900 €
+  définition cas.cotisation_du_redevable_légal_avant_limite égal à Présent contenu 1 100 €
+  définition cas.contestation_sur_la_propriété égal à SansContestationDePropriété
+  définition cas.date_de_l_examen_du_ii égal à |2000-01-01|
+  assertion cas.dégrèvement_selon_1404 = Présent contenu 900 €
+  assertion cas.imposition_du_redevable_au_profit_de_l_état = Présent contenu 900 €
+  assertion cas.échéance_spéciale_du_ii = Absent
+
+#[test]
+déclaration champ d'application TestCorrectionRedevableTaxeFonciere1404SousLaLimite:
+  cas champ d'application CorrectionRedevableTaxeFonciere1404
+
+champ d'application TestCorrectionRedevableTaxeFonciere1404SousLaLimite:
+  # LEGIARTI000006311587 : date de début de la version.
+  définition cas.date_d_application égal à |1994-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # cotisation légale de 700 €, inférieure au dégrèvement.
+  définition cas.cotisation_établie_au_nom_d_une_autre_personne égal à vrai
+  définition cas.appréciation_obligations_1402_respectées égal à vrai
+  définition cas.cotisation_initiale égal à 900 €
+  définition cas.cotisation_du_redevable_légal_avant_limite égal à Présent contenu 700 €
+  définition cas.contestation_sur_la_propriété égal à SansContestationDePropriété
+  définition cas.date_de_l_examen_du_ii égal à |2000-01-01|
+  assertion cas.dégrèvement_selon_1404 = Présent contenu 900 €
+  assertion cas.imposition_du_redevable_au_profit_de_l_état = Présent contenu 700 €
+  assertion cas.échéance_spéciale_du_ii = Absent
+
+#[test]
+déclaration champ d'application TestCorrectionRedevableTaxeFonciere1404CotisationÀÉtablir:
+  cas champ d'application CorrectionRedevableTaxeFonciere1404
+
+champ d'application TestCorrectionRedevableTaxeFonciere1404CotisationÀÉtablir:
+  # LEGIARTI000006311587 : date de début de la version.
+  définition cas.date_d_application égal à |1994-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # cotisation légale non établie : seul le dégrèvement est connu.
+  définition cas.cotisation_établie_au_nom_d_une_autre_personne égal à vrai
+  définition cas.appréciation_obligations_1402_respectées égal à vrai
+  définition cas.cotisation_initiale égal à 900 €
+  définition cas.cotisation_du_redevable_légal_avant_limite égal à Absent
+  définition cas.contestation_sur_la_propriété égal à SansContestationDePropriété
+  définition cas.date_de_l_examen_du_ii égal à |2000-01-01|
+  assertion cas.dégrèvement_selon_1404 = Présent contenu 900 €
+  assertion cas.imposition_du_redevable_au_profit_de_l_état = Absent
+  assertion cas.échéance_spéciale_du_ii = Absent
+
+#[test]
+déclaration champ d'application TestCorrectionRedevableTaxeFonciere1404BonRedevable:
+  cas champ d'application CorrectionRedevableTaxeFonciere1404
+
+champ d'application TestCorrectionRedevableTaxeFonciere1404BonRedevable:
+  # LEGIARTI000006311587 : date de début de la version.
+  définition cas.date_d_application égal à |1994-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # cotisation établie au nom du redevable légal.
+  définition cas.cotisation_établie_au_nom_d_une_autre_personne égal à faux
+  définition cas.appréciation_obligations_1402_respectées égal à vrai
+  définition cas.cotisation_initiale égal à 900 €
+  définition cas.cotisation_du_redevable_légal_avant_limite égal à Présent contenu 700 €
+  définition cas.contestation_sur_la_propriété égal à SansContestationDePropriété
+  définition cas.date_de_l_examen_du_ii égal à |2000-01-01|
+  assertion cas.dégrèvement_selon_1404 = Absent
+  assertion cas.imposition_du_redevable_au_profit_de_l_état = Absent
+  assertion cas.échéance_spéciale_du_ii = Absent
+
+#[test]
+déclaration champ d'application TestCorrectionRedevableTaxeFonciere1404Obligations:
+  cas champ d'application CorrectionRedevableTaxeFonciere1404
+
+champ d'application TestCorrectionRedevableTaxeFonciere1404Obligations:
+  # LEGIARTI000006311587 : date de début de la version.
+  définition cas.date_d_application égal à |1994-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # obligations de l'article 1402 non respectées.
+  définition cas.cotisation_établie_au_nom_d_une_autre_personne égal à vrai
+  définition cas.appréciation_obligations_1402_respectées égal à faux
+  définition cas.cotisation_initiale égal à 900 €
+  définition cas.cotisation_du_redevable_légal_avant_limite égal à Présent contenu 700 €
+  définition cas.contestation_sur_la_propriété égal à SansContestationDePropriété
+  définition cas.date_de_l_examen_du_ii égal à |2000-01-01|
+  assertion cas.dégrèvement_selon_1404 = Absent
+  assertion cas.imposition_du_redevable_au_profit_de_l_état = Absent
+  assertion cas.échéance_spéciale_du_ii = Absent
+
+#[test]
+déclaration champ d'application TestCorrectionRedevableTaxeFonciere1404ContestationPendante:
+  cas champ d'application CorrectionRedevableTaxeFonciere1404
+
+champ d'application TestCorrectionRedevableTaxeFonciere1404ContestationPendante:
+  # LEGIARTI000006311587 : date de début de la version.
+  définition cas.date_d_application égal à |1994-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # contestation sans jugement définitif : aucune borne spéciale.
+  définition cas.cotisation_établie_au_nom_d_une_autre_personne égal à vrai
+  définition cas.appréciation_obligations_1402_respectées égal à vrai
+  définition cas.cotisation_initiale égal à 900 €
+  définition cas.cotisation_du_redevable_légal_avant_limite égal à Présent contenu 700 €
+  définition cas.contestation_sur_la_propriété égal à ContestationSansJugementDéfinitif
+  définition cas.date_de_l_examen_du_ii égal à |2010-01-01|
+  assertion cas.dégrèvement_selon_1404 = Présent contenu 900 €
+  assertion cas.imposition_du_redevable_au_profit_de_l_état = Présent contenu 700 €
+  assertion cas.échéance_spéciale_du_ii = Absent
+
+#[test]
+déclaration champ d'application TestCorrectionRedevableTaxeFonciere1404DernierJour:
+  cas champ d'application CorrectionRedevableTaxeFonciere1404
+
+champ d'application TestCorrectionRedevableTaxeFonciere1404DernierJour:
+  # LEGIARTI000006311587 : date de début de la version.
+  définition cas.date_d_application égal à |1994-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # examen le 31 décembre 2002, borne incluse pour un jugement de 2001.
+  définition cas.cotisation_établie_au_nom_d_une_autre_personne égal à vrai
+  définition cas.appréciation_obligations_1402_respectées égal à vrai
+  définition cas.cotisation_initiale égal à 900 €
+  définition cas.cotisation_du_redevable_légal_avant_limite égal à Présent contenu 700 €
+  définition cas.contestation_sur_la_propriété égal à JugementDéfinitif contenu |2001-06-15|
+  définition cas.date_de_l_examen_du_ii égal à |2002-12-31|
+  assertion cas.dégrèvement_selon_1404 = Présent contenu 900 €
+  assertion cas.imposition_du_redevable_au_profit_de_l_état = Présent contenu 700 €
+  assertion cas.échéance_spéciale_du_ii = Présent contenu |2002-12-31|
+
+#[test]
+déclaration champ d'application TestCorrectionRedevableTaxeFonciere1404HorsDélai:
+  cas champ d'application CorrectionRedevableTaxeFonciere1404
+
+champ d'application TestCorrectionRedevableTaxeFonciere1404HorsDélai:
+  # LEGIARTI000006311587 : date de début de la version.
+  définition cas.date_d_application égal à |1994-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # examen le 1er janvier 2003, après la borne.
+  définition cas.cotisation_établie_au_nom_d_une_autre_personne égal à vrai
+  définition cas.appréciation_obligations_1402_respectées égal à vrai
+  définition cas.cotisation_initiale égal à 900 €
+  définition cas.cotisation_du_redevable_légal_avant_limite égal à Présent contenu 700 €
+  définition cas.contestation_sur_la_propriété égal à JugementDéfinitif contenu |2001-06-15|
+  définition cas.date_de_l_examen_du_ii égal à |2003-01-01|
+  assertion cas.dégrèvement_selon_1404 = Absent
+  assertion cas.imposition_du_redevable_au_profit_de_l_état = Absent
+  assertion cas.échéance_spéciale_du_ii = Présent contenu |2002-12-31|
+```

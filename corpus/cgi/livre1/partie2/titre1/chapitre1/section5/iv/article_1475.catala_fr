@@ -1,0 +1,217 @@
+#### Article 1475|LEGIARTI000006311706
+
+Les valeurs locatives des ouvrages hydro-électriques concédés ou d'une puissance supérieure à 500 kilowatts sont réparties entre les communes sur le territoire desquelles coulent les cours d'eau utilisés ou existent des ouvrages de génie civil, compte tenu de l'importance de ces derniers, de l'existence éventuelle de retenues d'eau et de la puissance hydraulique moyenne devenue indisponible dans la limite de chaque commune, du fait de l'usine ; les pourcentages fixant cette répartition sont déterminés par l'acte d'autorisation ou de concession. Un décret rendu sur la proposition du ministre de l'économie et des finances, du ministre de l'intérieur et du ministre de l'industrie précise le mode de détermination des pourcentages prévus au premier alinéa ainsi que les conditions d'application de cet alinéa (1). (1) Annexe III, art. 323.
+
+Interface `RepartitionValeursHydroelectriques1475@v1`. Version applicable à compter du 31 mars 2002, sans date de fin connue.
+
+L'appelant qualifie l'ouvrage, puis fournit sa valeur locative et les pourcentages de l'acte d'autorisation
+ou de concession. Les parts sont exactes, en euros. Le choix des communes, la construction des
+pourcentages par décret et l'arrondi de liquidation ne sont pas traités.
+
+```catala
+déclaration structure RepartitionValeursHydroelectriques1475QuotePart:
+  donnée identifiant_de_commune contenu entier
+  donnée proportion_de_l_acte contenu décimal
+
+déclaration structure RepartitionValeursHydroelectriques1475Valeur:
+  donnée identifiant_de_commune contenu entier
+  donnée valeur_exacte_en_euros contenu décimal
+
+déclaration énumération RepartitionValeursHydroelectriques1475Ventilation:
+  -- RépartitionÉtablie contenu liste de RepartitionValeursHydroelectriques1475Valeur
+  -- RépartitionÀDéterminer
+  -- HorsChamp
+
+déclaration champ d'application RepartitionValeursHydroelectriques1475:
+  entrée date_d_application contenu date
+  entrée ouvrage_hydroélectrique contenu booléen
+  entrée ouvrage_concédé contenu booléen
+  entrée puissance_en_kilowatts contenu décimal
+  entrée valeur_locative_à_répartir contenu optionnel de argent
+  entrée répartition_de_l_acte contenu optionnel de liste de RepartitionValeursHydroelectriques1475QuotePart
+  résultat ventilation_selon_1475 contenu RepartitionValeursHydroelectriques1475Ventilation
+
+déclaration champ d'application RepartitionValeursHydroelectriques1475Parts:
+  entrée valeur contenu argent
+  entrée quotes_parts contenu liste de RepartitionValeursHydroelectriques1475QuotePart
+  résultat parts contenu liste de RepartitionValeursHydroelectriques1475Valeur
+
+champ d'application RepartitionValeursHydroelectriques1475Parts:
+  # Cohérence des entrées, CGI, article 1475 : une ligne par commune.
+  assertion
+    pour tout quote parmi quotes_parts on a
+      (nombre de
+        (liste de autre parmi quotes_parts
+          tel que autre.identifiant_de_commune = quote.identifiant_de_commune))
+      # CGI, article 1475 : chaque commune a un seul pourcentage dans l'acte.
+      = 1
+
+  # Cohérence des entrées, CGI, article 1475 : pourcentages de l'acte, entre 0 et 1.
+  assertion
+    pour tout quote parmi quotes_parts on a
+      # CGI, article 1475 : un pourcentage de répartition va de 0 à 1.
+      quote.proportion_de_l_acte >= 0,0 et quote.proportion_de_l_acte <= 1,0
+
+  # Cohérence des entrées, CGI, article 1475 : les valeurs sont réparties entre les communes.
+  assertion
+    (Décimal.somme de (transforme chaque quote parmi quotes_parts en quote.proportion_de_l_acte))
+    # CGI, article 1475 : la répartition porte sur la totalité de la valeur.
+    = 1,0
+
+  # CGI, article 1475, premier alinéa : répartition selon les pourcentages de l'acte.
+  # La part reste exacte : l'arrondi de liquidation est hors périmètre.
+  définition parts égal à
+    transforme chaque quote parmi quotes_parts en
+      RepartitionValeursHydroelectriques1475Valeur {
+        -- identifiant_de_commune: quote.identifiant_de_commune
+        -- valeur_exacte_en_euros: (décimal de valeur) * quote.proportion_de_l_acte
+      }
+
+champ d'application RepartitionValeursHydroelectriques1475:
+  # LEGIARTI000006311706 : début de la version.
+  assertion date_d_application >= |2002-03-31|
+
+  # CGI, article 1475, premier alinéa : ouvrages hydro-électriques concédés ou d'une puissance
+  # supérieure à 500 kilowatts.
+  définition ventilation_selon_1475 égal à
+    si non (ouvrage_hydroélectrique
+      # CGI, article 1475, premier alinéa : puissance strictement supérieure à 500 kilowatts.
+      et (ouvrage_concédé ou puissance_en_kilowatts > 500,0))
+    alors HorsChamp
+    sinon
+      (selon valeur_locative_à_répartir sous forme
+      -- Absent : RépartitionÀDéterminer
+      -- Présent contenu valeur_à_répartir :
+        (selon répartition_de_l_acte sous forme
+        -- Absent : RépartitionÀDéterminer
+        -- Présent contenu quotes :
+          RépartitionÉtablie contenu
+            ((résultat de RepartitionValeursHydroelectriques1475Parts avec {
+              -- valeur: valeur_à_répartir
+              -- quotes_parts: quotes
+            }).parts)))
+
+#[test]
+déclaration champ d'application TestRepartitionValeursHydroelectriques1475Concédé:
+  cas champ d'application RepartitionValeursHydroelectriques1475
+
+champ d'application TestRepartitionValeursHydroelectriques1475Concédé:
+  # LEGIARTI000006311706 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # ouvrage concédé : 20 000 € répartis à 40 % et 60 %.
+  définition cas.ouvrage_hydroélectrique égal à vrai
+  définition cas.ouvrage_concédé égal à vrai
+  définition cas.puissance_en_kilowatts égal à 80,0
+  définition cas.valeur_locative_à_répartir égal à Présent contenu 20 000 €
+  définition cas.répartition_de_l_acte égal à Présent contenu [RepartitionValeursHydroelectriques1475QuotePart { -- identifiant_de_commune: 1 -- proportion_de_l_acte: 0,4 }; RepartitionValeursHydroelectriques1475QuotePart { -- identifiant_de_commune: 2 -- proportion_de_l_acte: 0,6 }]
+  assertion
+    selon cas.ventilation_selon_1475 sous forme
+    -- RépartitionÉtablie contenu parts :
+      (nombre de parts) = 2
+      et (existe part parmi parts tel que
+            part.identifiant_de_commune = 1 et part.valeur_exacte_en_euros = 8000,0)
+      et (existe part parmi parts tel que
+            part.identifiant_de_commune = 2 et part.valeur_exacte_en_euros = 12000,0)
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestRepartitionValeursHydroelectriques1475Puissance:
+  cas champ d'application RepartitionValeursHydroelectriques1475
+
+champ d'application TestRepartitionValeursHydroelectriques1475Puissance:
+  # LEGIARTI000006311706 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # sans concession, 501 kW : l'article s'applique.
+  définition cas.ouvrage_hydroélectrique égal à vrai
+  définition cas.ouvrage_concédé égal à faux
+  définition cas.puissance_en_kilowatts égal à 501,0
+  définition cas.valeur_locative_à_répartir égal à Présent contenu 20 000 €
+  définition cas.répartition_de_l_acte égal à Présent contenu [RepartitionValeursHydroelectriques1475QuotePart { -- identifiant_de_commune: 1 -- proportion_de_l_acte: 0,4 }; RepartitionValeursHydroelectriques1475QuotePart { -- identifiant_de_commune: 2 -- proportion_de_l_acte: 0,6 }]
+  assertion
+    selon cas.ventilation_selon_1475 sous forme
+    -- RépartitionÉtablie contenu parts :
+      (nombre de parts) = 2
+      et (existe part parmi parts tel que
+            part.identifiant_de_commune = 1 et part.valeur_exacte_en_euros = 8000,0)
+      et (existe part parmi parts tel que
+            part.identifiant_de_commune = 2 et part.valeur_exacte_en_euros = 12000,0)
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestRepartitionValeursHydroelectriques1475Seuil:
+  cas champ d'application RepartitionValeursHydroelectriques1475
+
+champ d'application TestRepartitionValeursHydroelectriques1475Seuil:
+  # LEGIARTI000006311706 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # sans concession, 500 kW : hors champ.
+  définition cas.ouvrage_hydroélectrique égal à vrai
+  définition cas.ouvrage_concédé égal à faux
+  définition cas.puissance_en_kilowatts égal à 500,0
+  définition cas.valeur_locative_à_répartir égal à Présent contenu 20 000 €
+  définition cas.répartition_de_l_acte égal à Présent contenu [RepartitionValeursHydroelectriques1475QuotePart { -- identifiant_de_commune: 1 -- proportion_de_l_acte: 0,4 }; RepartitionValeursHydroelectriques1475QuotePart { -- identifiant_de_commune: 2 -- proportion_de_l_acte: 0,6 }]
+  assertion
+    selon cas.ventilation_selon_1475 sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestRepartitionValeursHydroelectriques1475NonHydroélectrique:
+  cas champ d'application RepartitionValeursHydroelectriques1475
+
+champ d'application TestRepartitionValeursHydroelectriques1475NonHydroélectrique:
+  # LEGIARTI000006311706 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # ouvrage qui n'est pas hydro-électrique : hors champ.
+  définition cas.ouvrage_hydroélectrique égal à faux
+  définition cas.ouvrage_concédé égal à vrai
+  définition cas.puissance_en_kilowatts égal à 900,0
+  définition cas.valeur_locative_à_répartir égal à Présent contenu 20 000 €
+  définition cas.répartition_de_l_acte égal à Présent contenu [RepartitionValeursHydroelectriques1475QuotePart { -- identifiant_de_commune: 1 -- proportion_de_l_acte: 0,4 }; RepartitionValeursHydroelectriques1475QuotePart { -- identifiant_de_commune: 2 -- proportion_de_l_acte: 0,6 }]
+  assertion
+    selon cas.ventilation_selon_1475 sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestRepartitionValeursHydroelectriques1475SansValeur:
+  cas champ d'application RepartitionValeursHydroelectriques1475
+
+champ d'application TestRepartitionValeursHydroelectriques1475SansValeur:
+  # LEGIARTI000006311706 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # valeur inconnue : répartition à déterminer.
+  définition cas.ouvrage_hydroélectrique égal à vrai
+  définition cas.ouvrage_concédé égal à vrai
+  définition cas.puissance_en_kilowatts égal à 900,0
+  définition cas.valeur_locative_à_répartir égal à Absent
+  définition cas.répartition_de_l_acte égal à Présent contenu [RepartitionValeursHydroelectriques1475QuotePart { -- identifiant_de_commune: 1 -- proportion_de_l_acte: 0,4 }; RepartitionValeursHydroelectriques1475QuotePart { -- identifiant_de_commune: 2 -- proportion_de_l_acte: 0,6 }]
+  assertion
+    selon cas.ventilation_selon_1475 sous forme
+    -- RépartitionÀDéterminer : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestRepartitionValeursHydroelectriques1475SansActe:
+  cas champ d'application RepartitionValeursHydroelectriques1475
+
+champ d'application TestRepartitionValeursHydroelectriques1475SansActe:
+  # LEGIARTI000006311706 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # pourcentages inconnus : répartition à déterminer.
+  définition cas.ouvrage_hydroélectrique égal à vrai
+  définition cas.ouvrage_concédé égal à vrai
+  définition cas.puissance_en_kilowatts égal à 900,0
+  définition cas.valeur_locative_à_répartir égal à Présent contenu 20 000 €
+  définition cas.répartition_de_l_acte égal à Absent
+  assertion
+    selon cas.ventilation_selon_1475 sous forme
+    -- RépartitionÀDéterminer : vrai
+    -- n'importe quel : faux
+```
