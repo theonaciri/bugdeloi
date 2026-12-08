@@ -1,0 +1,386 @@
+#### Article D242-21-2|LEGIARTI000006735907
+
+Lorsque la caisse régionale d'assurance vieillesse d'Alsace-Moselle ne dispose pas des informations permettant de déterminer l'assiette de la cotisation prévue au 2° du I de l'article L. 242-13 s'agissant des avantages de retraite servis au titre de la législation d'un ou plusieurs autres Etats, l'assuré produit, à la demande de la caisse, une déclaration des avantages et pensions de retraite perçus à l'étranger et la lui adresse en vue de réaliser le prélèvement de la cotisation. La déclaration annuelle des avantages et pensions perçus par les retraités au titre d'un ou plusieurs autres Etats et éventuellement les pièces justificatives à l'appui de cette déclaration devront être produites avant le 1er avril de l'année qui suit celle au titre de laquelle ces avantages ont été perçus. L'organisme qui précompte ou prélève les cotisations procède à tout type de contrôle nécessaire à la détermination de l'assiette. En l'absence de déclaration dans les délais, les cotisations pour l'année en cours sont calculées sur la base qui a servi au calcul des cotisations prélevées l'année précédente. Les prestations continuent d'être versées jusqu'à la fin de l'année civile au cours de laquelle la déclaration doit être faite. Au-delà de ce délai, si aucune déclaration n'a été transmise, le droit aux prestations du régime local est suspendu. Ce droit peut être rétabli dès la mise à jour de la situation de l'ancien bénéficiaire affilié au régime ; il est alors procédé à une récupération des cotisations non honorées, sur l'ensemble de la période. S'il est établi que la déclaration prévue au présent article a fait l'objet d'une falsification, le droit aux prestations du régime local est immédiatement suspendu.
+
+Interface `DeclarationAvantagesEtrangersRegimeLocal@v1`. Version applicable à compter du 2002-10-27, sans date de fin connue.
+
+L’unité est un assuré et une année de perception, examinés à une date. Une transmission postérieure à la date d’examen est ignorée. La base précédente est reconduite et le droit suspendu quand la déclaration demandée manque aux échéances ; sans demande, les suites restent à qualifier. Aucun montant à récupérer n’est calculé.
+
+```catala
+déclaration énumération DeclarationAvantagesEtrangersRegimeLocalBase:
+  -- DéclarationDansLesDélais
+  -- DélaiEnCours
+  -- BasePrécédenteReconduite contenu argent
+  -- BaseÀQualifier
+
+déclaration énumération DeclarationAvantagesEtrangersRegimeLocalSuspension:
+  -- PasDeSuspension
+  -- SuspensionPourDéfautDeDéclaration
+  -- SuspensionPourFalsification
+  -- DroitRétabli
+  -- SuspensionÀQualifier
+
+déclaration champ d'application DeclarationAvantagesEtrangersRegimeLocal:
+  entrée date_d_application contenu date
+  entrée année_de_perception contenu entier
+  entrée déclaration_demandée_par_la_caisse contenu booléen
+  entrée date_de_transmission contenu optionnel de date
+  entrée date_d_examen contenu date
+  entrée base_de_l_année_précédente contenu argent
+  entrée falsification_établie contenu booléen
+  entrée droit_rétabli_après_suspension contenu booléen
+  résultat dernier_jour_de_production contenu date
+  # TODO juridique : la deuxième phrase peut viser toute déclaration annuelle ou la seule déclaration demandée (voir Candidat AMBIGUITE).
+  résultat base_de_calcul contenu DeclarationAvantagesEtrangersRegimeLocalBase
+  résultat suspension contenu DeclarationAvantagesEtrangersRegimeLocalSuspension
+  résultat récupération_des_cotisations_non_honorées contenu booléen
+  interne fin_de_l_année_de_déclaration contenu date
+  interne transmise_dans_les_délais contenu booléen
+  interne transmise_dans_l_année contenu booléen
+
+champ d'application DeclarationAvantagesEtrangersRegimeLocal:
+  # LEGIARTI000006735907, début de validité de la version.
+  assertion date_d_application >= |2002-10-27|
+
+  # CSS, article D242-21-2, deuxième phrase : avant le 1er avril de l'année suivante, soit le 31 mars (1, 3, 31).
+  définition dernier_jour_de_production égal à
+    Date.depuis_année_mois_jour de (année_de_perception + 1), 3, 31
+
+  # CSS, article D242-21-2, cinquième phrase : fin de l'année civile suivante, 31 décembre (1, 12, 31).
+  définition fin_de_l_année_de_déclaration égal à
+    Date.depuis_année_mois_jour de (année_de_perception + 1), 12, 31
+
+  définition transmise_dans_les_délais égal à
+    selon date_de_transmission sous forme
+    -- Présent contenu transmission :
+      transmission <= dernier_jour_de_production et transmission <= date_d_examen
+    -- Absent : faux
+
+  définition transmise_dans_l_année égal à
+    selon date_de_transmission sous forme
+    -- Présent contenu transmission :
+      transmission <= fin_de_l_année_de_déclaration et transmission <= date_d_examen
+    -- Absent : faux
+
+  # TODO juridique : la déclaration annuelle peut viser tout retraité ou le seul assuré à qui la caisse la demande
+  # (candidat AMBIGUITE) ; sans demande, base et suspension restent à qualifier.
+  définition base_de_calcul égal à
+    si transmise_dans_les_délais alors DéclarationDansLesDélais
+    sinon si date_d_examen <= dernier_jour_de_production alors DélaiEnCours
+    sinon si déclaration_demandée_par_la_caisse alors BasePrécédenteReconduite contenu base_de_l_année_précédente
+    sinon BaseÀQualifier
+
+  # CSS, article D242-21-2, cinquième à huitième phrases : suspension, rétablissement et falsification.
+  définition suspension égal à
+    si falsification_établie alors SuspensionPourFalsification
+    sinon si date_d_examen <= fin_de_l_année_de_déclaration ou transmise_dans_l_année alors PasDeSuspension
+    sinon si droit_rétabli_après_suspension alors DroitRétabli
+    sinon si déclaration_demandée_par_la_caisse alors SuspensionPourDéfautDeDéclaration
+    sinon SuspensionÀQualifier
+
+  # CSS, article D242-21-2, septième phrase : récupération après rétablissement.
+  définition récupération_des_cotisations_non_honorées égal à
+    droit_rétabli_après_suspension
+    et date_d_examen > fin_de_l_année_de_déclaration
+    et non transmise_dans_l_année
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalDefaut:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalDefaut:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : déclaration demandée et jamais transmise.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à vrai
+  définition cas.date_de_transmission égal à Absent
+  définition cas.date_d_examen égal à |2005-02-01|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à faux
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = (BasePrécédenteReconduite contenu 500 €)
+  assertion cas.suspension = SuspensionPourDéfautDeDéclaration
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalDernierJour:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalDernierJour:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : transmission le 31 mars.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à vrai
+  définition cas.date_de_transmission égal à Présent contenu |2004-03-31|
+  définition cas.date_d_examen égal à |2005-02-01|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à faux
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = DéclarationDansLesDélais
+  assertion cas.suspension = PasDeSuspension
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalPremierAvril:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalPremierAvril:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : transmission le 1er avril.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à vrai
+  définition cas.date_de_transmission égal à Présent contenu |2004-04-01|
+  définition cas.date_d_examen égal à |2005-02-01|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à faux
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = (BasePrécédenteReconduite contenu 500 €)
+  assertion cas.suspension = PasDeSuspension
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalDelaiEnCours:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalDelaiEnCours:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : examen le 31 mars sans transmission.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à vrai
+  définition cas.date_de_transmission égal à Absent
+  définition cas.date_d_examen égal à |2004-03-31|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à faux
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = DélaiEnCours
+  assertion cas.suspension = PasDeSuspension
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalApresDelai:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalApresDelai:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : examen le 1er avril sans transmission.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à vrai
+  définition cas.date_de_transmission égal à Absent
+  définition cas.date_d_examen égal à |2004-04-01|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à faux
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = (BasePrécédenteReconduite contenu 500 €)
+  assertion cas.suspension = PasDeSuspension
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalFinDAnnee:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalFinDAnnee:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : examen le 31 décembre.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à vrai
+  définition cas.date_de_transmission égal à Absent
+  définition cas.date_d_examen égal à |2004-12-31|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à faux
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = (BasePrécédenteReconduite contenu 500 €)
+  assertion cas.suspension = PasDeSuspension
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalLendemainFinDAnnee:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalLendemainFinDAnnee:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : examen le 1er janvier suivant.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à vrai
+  définition cas.date_de_transmission égal à Absent
+  définition cas.date_d_examen égal à |2005-01-01|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à faux
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = (BasePrécédenteReconduite contenu 500 €)
+  assertion cas.suspension = SuspensionPourDéfautDeDéclaration
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalTransmissionLe31Decembre:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalTransmissionLe31Decembre:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : transmission le 31 décembre.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à vrai
+  définition cas.date_de_transmission égal à Présent contenu |2004-12-31|
+  définition cas.date_d_examen égal à |2005-02-01|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à faux
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = (BasePrécédenteReconduite contenu 500 €)
+  assertion cas.suspension = PasDeSuspension
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalTransmissionIgnoree:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalTransmissionIgnoree:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : transmission postérieure à l’examen.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à vrai
+  définition cas.date_de_transmission égal à Présent contenu |2005-03-01|
+  définition cas.date_d_examen égal à |2005-02-01|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à faux
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = (BasePrécédenteReconduite contenu 500 €)
+  assertion cas.suspension = SuspensionPourDéfautDeDéclaration
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalRetabli:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalRetabli:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : transmission le 10 janvier 2005 et droit rétabli.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à vrai
+  définition cas.date_de_transmission égal à Présent contenu |2005-01-10|
+  définition cas.date_d_examen égal à |2005-02-01|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à faux
+  définition cas.droit_rétabli_après_suspension égal à vrai
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = (BasePrécédenteReconduite contenu 500 €)
+  assertion cas.suspension = DroitRétabli
+  assertion cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalTardifSansRetablissement:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalTardifSansRetablissement:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : transmission le 10 janvier 2005 sans rétablissement.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à vrai
+  définition cas.date_de_transmission égal à Présent contenu |2005-01-10|
+  définition cas.date_d_examen égal à |2005-02-01|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à faux
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = (BasePrécédenteReconduite contenu 500 €)
+  assertion cas.suspension = SuspensionPourDéfautDeDéclaration
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalSansDemande:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalSansDemande:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : aucune demande, examen après la fin d’année.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à faux
+  définition cas.date_de_transmission égal à Absent
+  définition cas.date_d_examen égal à |2005-01-15|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à faux
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = BaseÀQualifier
+  assertion cas.suspension = SuspensionÀQualifier
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalSansDemandeAnneeSuivante:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalSansDemandeAnneeSuivante:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : avantages de 2004, aucune demande, examen en mai 2005.
+  définition cas.année_de_perception égal à 2004
+  définition cas.déclaration_demandée_par_la_caisse égal à faux
+  définition cas.date_de_transmission égal à Absent
+  définition cas.date_d_examen égal à |2005-05-15|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à faux
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.dernier_jour_de_production = |2005-03-31|
+  assertion cas.base_de_calcul = BaseÀQualifier
+  assertion cas.suspension = PasDeSuspension
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalFalsification:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalFalsification:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : falsification établie avant toute échéance.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à vrai
+  définition cas.date_de_transmission égal à Absent
+  définition cas.date_d_examen égal à |2004-01-15|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à vrai
+  définition cas.droit_rétabli_après_suspension égal à faux
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = DélaiEnCours
+  assertion cas.suspension = SuspensionPourFalsification
+  assertion non cas.récupération_des_cotisations_non_honorées
+
+#[test]
+déclaration champ d'application TestDeclarationAvantagesEtrangersRegimeLocalFalsificationMalgreRetablissement:
+  cas champ d'application DeclarationAvantagesEtrangersRegimeLocal
+
+champ d'application TestDeclarationAvantagesEtrangersRegimeLocalFalsificationMalgreRetablissement:
+  # LEGIARTI000006735907, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d’essai synthétique : falsification et rétablissement.
+  définition cas.année_de_perception égal à 2003
+  définition cas.déclaration_demandée_par_la_caisse égal à vrai
+  définition cas.date_de_transmission égal à Absent
+  définition cas.date_d_examen égal à |2005-02-01|
+  définition cas.base_de_l_année_précédente égal à 500 €
+  définition cas.falsification_établie égal à vrai
+  définition cas.droit_rétabli_après_suspension égal à vrai
+  assertion cas.dernier_jour_de_production = |2004-03-31|
+  assertion cas.base_de_calcul = (BasePrécédenteReconduite contenu 500 €)
+  assertion cas.suspension = SuspensionPourFalsification
+  assertion cas.récupération_des_cotisations_non_honorées
+```
