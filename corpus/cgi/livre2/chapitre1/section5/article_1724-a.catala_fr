@@ -1,0 +1,82 @@
+#### Article 1724 A|LEGIARTI000006313681
+
+Les créances de toute nature dont la perception incombe aux comptables publics désignés par décret et non acquittées à l'échéance ne sont mises en recouvrement que lorsque leur montant cumulé excède 16 €.
+
+Interface `SeuilRecouvrementCreances1724A@v1`. Version applicable à compter du 31 mars 2002, sans date de fin connue.
+
+L'appelant fournit les soldes échus et non acquittés d'un même groupe, relevant d'un comptable public
+désigné par décret. La sortie dit si leur cumul permet la mise en recouvrement au regard du seuil. Les
+autres conditions du recouvrement ne sont pas traitées.
+
+```catala
+déclaration champ d'application SeuilRecouvrementCreances1724A:
+  entrée date_d_application contenu date
+  entrée liste_des_soldes_échus_non_acquittés_relevant_du_comptable_désigné contenu liste de argent
+  résultat cumul_des_créances_éligibles contenu argent
+  résultat seuil_de_mise_en_recouvrement_franchi contenu booléen
+
+champ d'application SeuilRecouvrementCreances1724A:
+  # LEGIARTI000006313681 : début de la version.
+  assertion date_d_application >= |2002-03-31|
+
+  # Cohérence des entrées, CGI, article 1724 A : un solde non acquitté n'est pas négatif.
+  assertion pour tout solde parmi liste_des_soldes_échus_non_acquittés_relevant_du_comptable_désigné on a solde >= 0 €
+
+  # CGI, article 1724 A : montant cumulé des créances non acquittées à l'échéance.
+  définition cumul_des_créances_éligibles égal à Argent.somme de liste_des_soldes_échus_non_acquittés_relevant_du_comptable_désigné
+
+  # CGI, article 1724 A : mise en recouvrement seulement lorsque le cumul excède 16 €.
+  définition seuil_de_mise_en_recouvrement_franchi égal à cumul_des_créances_éligibles > 16 €
+
+#[test]
+déclaration champ d'application TestSeuilRecouvrementCreances1724ASousLeSeuil:
+  cas champ d'application SeuilRecouvrementCreances1724A
+
+champ d'application TestSeuilRecouvrementCreances1724ASousLeSeuil:
+  # LEGIARTI000006313681 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # deux soldes cumulant 15,99 €.
+  définition cas.liste_des_soldes_échus_non_acquittés_relevant_du_comptable_désigné égal à [10 €; 5,99 €]
+  assertion cas.cumul_des_créances_éligibles = 15,99 €
+  assertion non cas.seuil_de_mise_en_recouvrement_franchi
+
+#[test]
+déclaration champ d'application TestSeuilRecouvrementCreances1724AAuSeuil:
+  cas champ d'application SeuilRecouvrementCreances1724A
+
+champ d'application TestSeuilRecouvrementCreances1724AAuSeuil:
+  # LEGIARTI000006313681 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # cumul de 16 € exactement : seuil non franchi.
+  définition cas.liste_des_soldes_échus_non_acquittés_relevant_du_comptable_désigné égal à [10 €; 6 €]
+  assertion cas.cumul_des_créances_éligibles = 16 €
+  assertion non cas.seuil_de_mise_en_recouvrement_franchi
+
+#[test]
+déclaration champ d'application TestSeuilRecouvrementCreances1724AAuDessus:
+  cas champ d'application SeuilRecouvrementCreances1724A
+
+champ d'application TestSeuilRecouvrementCreances1724AAuDessus:
+  # LEGIARTI000006313681 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # cumul de 16,01 € : seuil franchi par addition.
+  définition cas.liste_des_soldes_échus_non_acquittés_relevant_du_comptable_désigné égal à [10 €; 6,01 €]
+  assertion cas.cumul_des_créances_éligibles = 16,01 €
+  assertion cas.seuil_de_mise_en_recouvrement_franchi
+
+#[test]
+déclaration champ d'application TestSeuilRecouvrementCreances1724AListeVide:
+  cas champ d'application SeuilRecouvrementCreances1724A
+
+champ d'application TestSeuilRecouvrementCreances1724AListeVide:
+  # LEGIARTI000006313681 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucune créance.
+  définition cas.liste_des_soldes_échus_non_acquittés_relevant_du_comptable_désigné égal à []
+  assertion cas.cumul_des_créances_éligibles = 0 €
+  assertion non cas.seuil_de_mise_en_recouvrement_franchi
+```

@@ -1,0 +1,205 @@
+#### Article 1729 A|LEGIARTI000006313746
+
+1. Lorsque des rehaussements opérés sur une déclaration souscrite dans les délais sont passibles de pénalités n'ayant pas le même taux, les pénalités sont calculées en ajoutant les rehaussements aux éléments déclarés en suivant l'ordre décroissant des différents taux applicables. La même règle s'applique lorsque des rehaussements réduisent un déficit ou un crédit et que des pénalités sont appliquées au titre de l'année ou de l'exercice d'imputation. 2. Lorsque des rehaussements sont opérés sur une déclaration tardive, la majoration prévue par l'article 1728 s'applique, à l'exclusion des majorations prévues par l'article 1729, tant aux droits résultant de la déclaration tardive qu'aux droits résultant des rehaussements apportés à la déclaration. Toutefois, les majorations prévues par l'article 1729 se substituent à la majoration pour retard sur la fraction des droits résultant des rehaussements lorsque leur taux est supérieur.
+
+Interface `CalculPenalitesRehaussements1729A@v1`. Version applicable à compter du 1er janvier 2006, sans date de fin connue.
+
+Pour une déclaration dans les délais, l'appelant fournit un palier par taux, du plus élevé au plus faible,
+avec les droits liquidés après chaque ajout cumulatif. Pour une déclaration tardive, il fournit le taux de
+l'article 1728 et les fractions de droits rehaussés avec leur éventuel taux de l'article 1729. La
+liquidation des droits et l'imputation des déficits ou crédits sont faites en amont.
+
+```catala
+déclaration structure CalculPenalitesRehaussements1729APalier:
+  donnée taux_de_pénalité_du_bloc contenu décimal
+  donnée droits_totaux_après_ajout_cumulatif_du_bloc contenu argent
+
+déclaration structure CalculPenalitesRehaussements1729AFraction:
+  donnée droits_attribués_à_la_fraction contenu argent
+  donnée taux_1729_applicable_à_la_fraction contenu optionnel de décimal
+
+déclaration champ d'application CalculPenalitesRehaussements1729A:
+  entrée date_d_application contenu date
+  entrée déclaration_souscrite_dans_les_délais contenu booléen
+  entrée droits_liquidés_sur_les_éléments_déclarés_avant_rehaussements contenu argent
+  entrée blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux contenu liste de CalculPenalitesRehaussements1729APalier
+  entrée appréciation_majoration_de_retard_de_1728_applicable contenu booléen
+  entrée taux_de_majoration_de_retard_selon_1728 contenu décimal
+  entrée fractions_de_droits_issus_des_rehaussements_pour_déclaration_tardive contenu liste de CalculPenalitesRehaussements1729AFraction
+  résultat pénalités_sur_rehaussements_d_une_déclaration_dans_les_délais contenu optionnel de argent
+  résultat majoration_sur_les_droits_de_la_seule_déclaration_tardive contenu optionnel de argent
+  résultat majorations_sur_les_droits_des_rehaussements_tardifs contenu optionnel de argent
+
+champ d'application CalculPenalitesRehaussements1729A:
+  # LEGIARTI000006313746 : début de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # Cohérence des entrées, CGI, article 1729 A : ni droits ni taux négatifs.
+  assertion droits_liquidés_sur_les_éléments_déclarés_avant_rehaussements >= 0 €
+  # CGI, article 1729 A, 2 : taux de la majoration de retard, jamais négatif.
+  assertion taux_de_majoration_de_retard_selon_1728 >= 0,0
+  assertion
+    pour tout palier parmi blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux on a
+      # CGI, article 1729 A, 1 : un rehaussement ajouté ne diminue pas les droits ; taux positif ou nul.
+      palier.taux_de_pénalité_du_bloc >= 0,0
+      et palier.droits_totaux_après_ajout_cumulatif_du_bloc >= droits_liquidés_sur_les_éléments_déclarés_avant_rehaussements
+  # CGI, article 1729 A, 2 : les droits d'une fraction rehaussée ne sont pas négatifs.
+  assertion
+    pour tout fraction parmi fractions_de_droits_issus_des_rehaussements_pour_déclaration_tardive on a
+      fraction.droits_attribués_à_la_fraction >= 0 €
+
+  # CGI, article 1729 A, 1 : paliers dans l'ordre décroissant des taux, un par taux. Seul un palier dont le
+  # taux est inférieur à tous les précédents est retenu ; la liste doit donc être retenue en entier.
+  assertion
+    (nombre de
+      (combine tout palier parmi blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux
+        dans taux_lus initialement []
+        avec
+          (si (pour tout taux_lu parmi taux_lus on a taux_lu > palier.taux_de_pénalité_du_bloc)
+          alors taux_lus ++ [palier.taux_de_pénalité_du_bloc]
+          sinon taux_lus)))
+    = (nombre de blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux)
+
+  # CGI, article 1729 A, 1 : chaque ajout part des droits du palier précédent.
+  assertion
+    pour tout premier parmi blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux on a
+      (pour tout second parmi blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux on a
+        (non (premier.taux_de_pénalité_du_bloc > second.taux_de_pénalité_du_bloc)
+          ou premier.droits_totaux_après_ajout_cumulatif_du_bloc
+            <= second.droits_totaux_après_ajout_cumulatif_du_bloc))
+
+  # CGI, article 1729 A, 1, première et seconde phrases : chaque taux s'applique à l'écart de droits créé par
+  # son bloc, les blocs étant ajoutés par taux décroissant.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit chaque produit au centime.
+  définition pénalités_sur_rehaussements_d_une_déclaration_dans_les_délais égal à
+    si non déclaration_souscrite_dans_les_délais alors Absent
+    sinon
+      Présent contenu
+        (Argent.somme de
+          (transforme chaque palier parmi blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux en
+            ((palier.droits_totaux_après_ajout_cumulatif_du_bloc
+              - (combine tout antérieur parmi
+                  (liste de autre parmi blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux
+                    tel que autre.taux_de_pénalité_du_bloc > palier.taux_de_pénalité_du_bloc)
+                dans droits_précédents initialement droits_liquidés_sur_les_éléments_déclarés_avant_rehaussements
+                avec
+                  Argent.max de droits_précédents, antérieur.droits_totaux_après_ajout_cumulatif_du_bloc))
+              * palier.taux_de_pénalité_du_bloc)))
+
+  # CGI, article 1729 A, 2, première phrase : la majoration de l'article 1728 s'applique aux droits de la
+  # déclaration tardive.
+  définition majoration_sur_les_droits_de_la_seule_déclaration_tardive égal à
+    si non déclaration_souscrite_dans_les_délais et appréciation_majoration_de_retard_de_1728_applicable
+    alors Présent contenu (droits_liquidés_sur_les_éléments_déclarés_avant_rehaussements * taux_de_majoration_de_retard_selon_1728)
+    sinon Absent
+
+  # CGI, article 1729 A, 2 : sur chaque fraction rehaussée, le taux de l'article 1729 remplace celui de
+  # l'article 1728 seulement s'il est supérieur.
+  définition majorations_sur_les_droits_des_rehaussements_tardifs égal à
+    si non déclaration_souscrite_dans_les_délais et appréciation_majoration_de_retard_de_1728_applicable
+    alors
+      Présent contenu
+        (Argent.somme de
+          (transforme chaque fraction parmi fractions_de_droits_issus_des_rehaussements_pour_déclaration_tardive en
+            (fraction.droits_attribués_à_la_fraction
+              * (selon fraction.taux_1729_applicable_à_la_fraction sous forme
+                 -- Absent : taux_de_majoration_de_retard_selon_1728
+                 -- Présent contenu taux_1729 :
+                   si taux_1729 > taux_de_majoration_de_retard_selon_1728 alors taux_1729 sinon taux_de_majoration_de_retard_selon_1728))))
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestCalculPenalitesRehaussements1729ADeuxPaliers:
+  cas champ d'application CalculPenalitesRehaussements1729A
+
+champ d'application TestCalculPenalitesRehaussements1729ADeuxPaliers:
+  # LEGIARTI000006313746 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # (1 500 − 1 000) × 80 % + (2 000 − 1 500) × 40 % = 600 €.
+  définition cas.déclaration_souscrite_dans_les_délais égal à vrai
+  définition cas.droits_liquidés_sur_les_éléments_déclarés_avant_rehaussements égal à 1 000 €
+  définition cas.blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux égal à [CalculPenalitesRehaussements1729APalier { -- taux_de_pénalité_du_bloc: 0,80 -- droits_totaux_après_ajout_cumulatif_du_bloc: 1 500 € }; CalculPenalitesRehaussements1729APalier { -- taux_de_pénalité_du_bloc: 0,40 -- droits_totaux_après_ajout_cumulatif_du_bloc: 2 000 € }]
+  définition cas.appréciation_majoration_de_retard_de_1728_applicable égal à faux
+  définition cas.taux_de_majoration_de_retard_selon_1728 égal à 0,10
+  définition cas.fractions_de_droits_issus_des_rehaussements_pour_déclaration_tardive égal à []
+  assertion cas.pénalités_sur_rehaussements_d_une_déclaration_dans_les_délais = Présent contenu 600 €
+  assertion cas.majoration_sur_les_droits_de_la_seule_déclaration_tardive = Absent
+  assertion cas.majorations_sur_les_droits_des_rehaussements_tardifs = Absent
+
+#[test]
+déclaration champ d'application TestCalculPenalitesRehaussements1729ATroisPaliers:
+  cas champ d'application CalculPenalitesRehaussements1729A
+
+champ d'application TestCalculPenalitesRehaussements1729ATroisPaliers:
+  # LEGIARTI000006313746 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 400 € + 200 € + (2 600 − 2 000) × 10 % = 660 € ; la majoration de retard est sans effet.
+  définition cas.déclaration_souscrite_dans_les_délais égal à vrai
+  définition cas.droits_liquidés_sur_les_éléments_déclarés_avant_rehaussements égal à 1 000 €
+  définition cas.blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux égal à [CalculPenalitesRehaussements1729APalier { -- taux_de_pénalité_du_bloc: 0,80 -- droits_totaux_après_ajout_cumulatif_du_bloc: 1 500 € }; CalculPenalitesRehaussements1729APalier { -- taux_de_pénalité_du_bloc: 0,40 -- droits_totaux_après_ajout_cumulatif_du_bloc: 2 000 € }; CalculPenalitesRehaussements1729APalier { -- taux_de_pénalité_du_bloc: 0,10 -- droits_totaux_après_ajout_cumulatif_du_bloc: 2 600 € }]
+  définition cas.appréciation_majoration_de_retard_de_1728_applicable égal à vrai
+  définition cas.taux_de_majoration_de_retard_selon_1728 égal à 0,10
+  définition cas.fractions_de_droits_issus_des_rehaussements_pour_déclaration_tardive égal à [CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 200 € -- taux_1729_applicable_à_la_fraction: Présent contenu 0,40 }; CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 300 € -- taux_1729_applicable_à_la_fraction: Présent contenu 0,05 }; CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 400 € -- taux_1729_applicable_à_la_fraction: Présent contenu 0,10 }; CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 500 € -- taux_1729_applicable_à_la_fraction: Absent }]
+  assertion cas.pénalités_sur_rehaussements_d_une_déclaration_dans_les_délais = Présent contenu 660 €
+  assertion cas.majoration_sur_les_droits_de_la_seule_déclaration_tardive = Absent
+  assertion cas.majorations_sur_les_droits_des_rehaussements_tardifs = Absent
+
+#[test]
+déclaration champ d'application TestCalculPenalitesRehaussements1729ASansPalier:
+  cas champ d'application CalculPenalitesRehaussements1729A
+
+champ d'application TestCalculPenalitesRehaussements1729ASansPalier:
+  # LEGIARTI000006313746 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucun rehaussement : pénalités nulles.
+  définition cas.déclaration_souscrite_dans_les_délais égal à vrai
+  définition cas.droits_liquidés_sur_les_éléments_déclarés_avant_rehaussements égal à 1 000 €
+  définition cas.blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux égal à []
+  définition cas.appréciation_majoration_de_retard_de_1728_applicable égal à faux
+  définition cas.taux_de_majoration_de_retard_selon_1728 égal à 0,10
+  définition cas.fractions_de_droits_issus_des_rehaussements_pour_déclaration_tardive égal à []
+  assertion cas.pénalités_sur_rehaussements_d_une_déclaration_dans_les_délais = Présent contenu 0 €
+  assertion cas.majoration_sur_les_droits_de_la_seule_déclaration_tardive = Absent
+  assertion cas.majorations_sur_les_droits_des_rehaussements_tardifs = Absent
+
+#[test]
+déclaration champ d'application TestCalculPenalitesRehaussements1729ATardive:
+  cas champ d'application CalculPenalitesRehaussements1729A
+
+champ d'application TestCalculPenalitesRehaussements1729ATardive:
+  # LEGIARTI000006313746 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # déclaration : 1 000 × 10 % = 100 € ; fractions : 80 + 30 + 40 + 50 = 200 €.
+  définition cas.déclaration_souscrite_dans_les_délais égal à faux
+  définition cas.droits_liquidés_sur_les_éléments_déclarés_avant_rehaussements égal à 1 000 €
+  définition cas.blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux égal à []
+  définition cas.appréciation_majoration_de_retard_de_1728_applicable égal à vrai
+  définition cas.taux_de_majoration_de_retard_selon_1728 égal à 0,10
+  définition cas.fractions_de_droits_issus_des_rehaussements_pour_déclaration_tardive égal à [CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 200 € -- taux_1729_applicable_à_la_fraction: Présent contenu 0,40 }; CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 300 € -- taux_1729_applicable_à_la_fraction: Présent contenu 0,05 }; CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 400 € -- taux_1729_applicable_à_la_fraction: Présent contenu 0,10 }; CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 500 € -- taux_1729_applicable_à_la_fraction: Absent }]
+  assertion cas.pénalités_sur_rehaussements_d_une_déclaration_dans_les_délais = Absent
+  assertion cas.majoration_sur_les_droits_de_la_seule_déclaration_tardive = Présent contenu 100 €
+  assertion cas.majorations_sur_les_droits_des_rehaussements_tardifs = Présent contenu 200 €
+
+#[test]
+déclaration champ d'application TestCalculPenalitesRehaussements1729ATardiveSansMajoration:
+  cas champ d'application CalculPenalitesRehaussements1729A
+
+champ d'application TestCalculPenalitesRehaussements1729ATardiveSansMajoration:
+  # LEGIARTI000006313746 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # déclaration tardive sans majoration de retard applicable.
+  définition cas.déclaration_souscrite_dans_les_délais égal à faux
+  définition cas.droits_liquidés_sur_les_éléments_déclarés_avant_rehaussements égal à 1 000 €
+  définition cas.blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux égal à []
+  définition cas.appréciation_majoration_de_retard_de_1728_applicable égal à faux
+  définition cas.taux_de_majoration_de_retard_selon_1728 égal à 0,10
+  définition cas.fractions_de_droits_issus_des_rehaussements_pour_déclaration_tardive égal à [CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 200 € -- taux_1729_applicable_à_la_fraction: Présent contenu 0,40 }; CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 300 € -- taux_1729_applicable_à_la_fraction: Présent contenu 0,05 }; CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 400 € -- taux_1729_applicable_à_la_fraction: Présent contenu 0,10 }; CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 500 € -- taux_1729_applicable_à_la_fraction: Absent }]
+  assertion cas.pénalités_sur_rehaussements_d_une_déclaration_dans_les_délais = Absent
+  assertion cas.majoration_sur_les_droits_de_la_seule_déclaration_tardive = Absent
+  assertion cas.majorations_sur_les_droits_des_rehaussements_tardifs = Absent
+```
