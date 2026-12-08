@@ -1,0 +1,86 @@
+#### Article D172-10|LEGIARTI000006735506
+
+Le salaire servant de base au calcul des prestations en espèces dues à un assuré qui a été affilié successivement à un régime spécial et au régime général de sécurité sociale ou inversement est fixé en ne tenant compte que des rémunérations perçues au cours des périodes d'affiliation au régime auquel incombe la charge desdites prestations.
+
+Interface `RémunérationsBasePrestationsCoordonnées@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L’appelant indique pour chaque rémunération si elle a été perçue sous le régime débiteur. La sortie rend les montants dont le salaire de base tient compte, ou `Absent` quand l’article ne s’applique pas ; la formule du salaire de base n’est pas fixée ici.
+
+```catala
+déclaration structure RémunérationsBasePrestationsCoordonnéesLigne:
+  donnée montant contenu argent
+  donnée perçue_sous_le_régime_débiteur contenu booléen
+
+déclaration champ d'application RémunérationsBasePrestationsCoordonnées:
+  entrée date_d_application contenu date
+  entrée prestation_en_espèces contenu booléen
+  entrée affilié_successivement_spécial_et_général contenu booléen
+  entrée rémunérations contenu liste de RémunérationsBasePrestationsCoordonnéesLigne
+  résultat rémunérations_retenues contenu optionnel de liste de argent
+
+champ d'application RémunérationsBasePrestationsCoordonnées:
+  # CSS, article D172-10, LEGIARTI000006735506 : version applicable à compter du 21 décembre 1985.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D172-10 : prestations en espèces d'un assuré affilié successivement aux deux régimes ;
+  # seules les rémunérations perçues sous le régime à qui incombe la charge comptent.
+  définition rémunérations_retenues égal à
+    si non (prestation_en_espèces et affilié_successivement_spécial_et_général) alors Absent
+    sinon Présent contenu
+      (transforme chaque ligne
+       parmi (liste de ligne parmi rémunérations tel que ligne.perçue_sous_le_régime_débiteur)
+       en ligne.montant)
+
+#[test]
+déclaration champ d'application TestRémunérationsBasePrestationsCoordonnées:
+  tri champ d'application RémunérationsBasePrestationsCoordonnées
+  aucune_retenue champ d'application RémunérationsBasePrestationsCoordonnées
+  en_nature champ d'application RémunérationsBasePrestationsCoordonnées
+  sans_succession champ d'application RémunérationsBasePrestationsCoordonnées
+
+champ d'application TestRémunérationsBasePrestationsCoordonnées:
+  # Cas d'essai synthétique : tri des lignes, puis chaque condition écartée.
+  # LEGIARTI000006735506, date de début de la version.
+  définition tri.date_d_application égal à |1985-12-21|
+  définition tri.prestation_en_espèces égal à vrai
+  définition tri.affilié_successivement_spécial_et_général égal à vrai
+  # Valeur d'essai synthétique : montants des lignes.
+  définition tri.rémunérations égal à [ RémunérationsBasePrestationsCoordonnéesLigne { -- montant: 1 000 € -- perçue_sous_le_régime_débiteur: vrai }; RémunérationsBasePrestationsCoordonnéesLigne { -- montant: 700 € -- perçue_sous_le_régime_débiteur: faux }; RémunérationsBasePrestationsCoordonnéesLigne { -- montant: 200 € -- perçue_sous_le_régime_débiteur: vrai } ]
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon tri.rémunérations_retenues sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : nombre et total des montants retenus.
+    -- Présent contenu montants : nombre de montants = 2 et (Argent.somme de montants) = 1 200 €)
+
+  # LEGIARTI000006735506, date de début de la version.
+  définition aucune_retenue.date_d_application égal à |1985-12-21|
+  définition aucune_retenue.prestation_en_espèces égal à vrai
+  définition aucune_retenue.affilié_successivement_spécial_et_général égal à vrai
+  # Valeur d'essai synthétique : montant de la ligne.
+  définition aucune_retenue.rémunérations égal à [ RémunérationsBasePrestationsCoordonnéesLigne { -- montant: 700 € -- perçue_sous_le_régime_débiteur: faux } ]
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon aucune_retenue.rémunérations_retenues sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : nombre et total des montants retenus.
+    -- Présent contenu montants : nombre de montants = 0 et (Argent.somme de montants) = 0 €)
+
+  # LEGIARTI000006735506, date de début de la version.
+  définition en_nature.date_d_application égal à |1985-12-21|
+  définition en_nature.prestation_en_espèces égal à faux
+  définition en_nature.affilié_successivement_spécial_et_général égal à vrai
+  # Valeur d'essai synthétique : montants des lignes.
+  définition en_nature.rémunérations égal à [ RémunérationsBasePrestationsCoordonnéesLigne { -- montant: 1 000 € -- perçue_sous_le_régime_débiteur: vrai }; RémunérationsBasePrestationsCoordonnéesLigne { -- montant: 700 € -- perçue_sous_le_régime_débiteur: faux }; RémunérationsBasePrestationsCoordonnéesLigne { -- montant: 200 € -- perçue_sous_le_régime_débiteur: vrai } ]
+  assertion (selon en_nature.rémunérations_retenues sous forme
+    -- Absent : vrai
+    -- Présent contenu montants : faux)
+
+  # LEGIARTI000006735506, date de début de la version.
+  définition sans_succession.date_d_application égal à |1985-12-21|
+  définition sans_succession.prestation_en_espèces égal à vrai
+  définition sans_succession.affilié_successivement_spécial_et_général égal à faux
+  # Valeur d'essai synthétique : montants des lignes.
+  définition sans_succession.rémunérations égal à [ RémunérationsBasePrestationsCoordonnéesLigne { -- montant: 1 000 € -- perçue_sous_le_régime_débiteur: vrai }; RémunérationsBasePrestationsCoordonnéesLigne { -- montant: 700 € -- perçue_sous_le_régime_débiteur: faux }; RémunérationsBasePrestationsCoordonnéesLigne { -- montant: 200 € -- perçue_sous_le_régime_débiteur: vrai } ]
+  assertion (selon sans_succession.rémunérations_retenues sous forme
+    -- Absent : vrai
+    -- Présent contenu montants : faux)
+```

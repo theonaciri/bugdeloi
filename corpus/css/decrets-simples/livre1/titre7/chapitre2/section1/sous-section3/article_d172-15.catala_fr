@@ -1,0 +1,62 @@
+#### Article D172-15|LEGIARTI000006735512
+
+Le montant de la pension est déterminé sans tenir compte des avantages de réversion dont le conjoint survivant est éventuellement titulaire au titre du régime spécial de retraites dont relevait le "de cujus".
+
+Interface `RéversionSpécialeÉcartéePension@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L’appelant qualifie chaque avantage du conjoint survivant. Les sorties séparent les montants écartés de la détermination de la pension de ceux que cet article n’écarte pas.
+
+```catala
+déclaration structure RéversionSpécialeÉcartéePensionAvantage:
+  donnée montant contenu argent
+  donnée avantage_de_réversion contenu booléen
+  donnée régime_spécial_dont_relevait_le_de_cujus contenu booléen
+
+déclaration champ d'application RéversionSpécialeÉcartéePension:
+  entrée date_d_application contenu date
+  entrée avantages contenu liste de RéversionSpécialeÉcartéePensionAvantage
+  résultat montants_écartés contenu liste de argent
+  résultat montants_non_écartés contenu liste de argent
+
+champ d'application RéversionSpécialeÉcartéePension:
+  # CSS, article D172-15, LEGIARTI000006735512 : version applicable à compter du 21 décembre 1985.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D172-15 : avantages de réversion au titre du régime spécial dont relevait le « de cujus ».
+  définition montants_écartés égal à
+    transforme chaque ligne
+    parmi (liste de ligne parmi avantages
+           tel que ligne.avantage_de_réversion et ligne.régime_spécial_dont_relevait_le_de_cujus)
+    en ligne.montant
+
+  # CSS, article D172-15 : les autres avantages ne sont pas écartés par cet article.
+  définition montants_non_écartés égal à
+    transforme chaque ligne
+    parmi (liste de ligne parmi avantages
+           tel que non (ligne.avantage_de_réversion et ligne.régime_spécial_dont_relevait_le_de_cujus))
+    en ligne.montant
+
+#[test]
+déclaration champ d'application TestRéversionSpécialeÉcartéePension:
+  mélange champ d'application RéversionSpécialeÉcartéePension
+  sans_avantage champ d'application RéversionSpécialeÉcartéePension
+
+champ d'application TestRéversionSpécialeÉcartéePension:
+  # Cas d'essai synthétique : les quatre combinaisons des deux qualifications, puis aucune ligne.
+  # LEGIARTI000006735512, date de début de la version.
+  définition mélange.date_d_application égal à |1985-12-21|
+  # Valeur d'essai synthétique : montants et qualifications des avantages.
+  définition mélange.avantages égal à [ RéversionSpécialeÉcartéePensionAvantage { -- montant: 500 € -- avantage_de_réversion: vrai -- régime_spécial_dont_relevait_le_de_cujus: vrai }; RéversionSpécialeÉcartéePensionAvantage { -- montant: 300 € -- avantage_de_réversion: vrai -- régime_spécial_dont_relevait_le_de_cujus: faux }; RéversionSpécialeÉcartéePensionAvantage { -- montant: 200 € -- avantage_de_réversion: faux -- régime_spécial_dont_relevait_le_de_cujus: vrai }; RéversionSpécialeÉcartéePensionAvantage { -- montant: 100 € -- avantage_de_réversion: faux -- régime_spécial_dont_relevait_le_de_cujus: faux } ]
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de mélange.montants_écartés = 1 et (Argent.somme de mélange.montants_écartés) = 500 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de mélange.montants_non_écartés = 3 et (Argent.somme de mélange.montants_non_écartés) = 600 €
+
+  # LEGIARTI000006735512, date de début de la version.
+  définition sans_avantage.date_d_application égal à |1985-12-21|
+  définition sans_avantage.avantages égal à []
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de sans_avantage.montants_écartés = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de sans_avantage.montants_non_écartés = 0
+```

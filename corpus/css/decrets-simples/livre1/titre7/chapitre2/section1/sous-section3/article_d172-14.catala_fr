@@ -1,0 +1,275 @@
+#### Article D172-14|LEGIARTI000006735511
+
+Les conjoints survivants des assurés qui ont été : 1°) soit affiliés successivement ou simultanément au régime général de sécurité sociale (vieillesse) applicable aux assurés des professions non agricoles et à un ou plusieurs régimes spéciaux de retraites relevant de l'article R. 711-1 ou de l'article R. 711-23 ; 2°) soit affiliés successivement ou alternativement à plusieurs régimes spéciaux de retraites ; 3°) soit affiliés à un régime spécial de retraites, ont droit à la pension dont ils auraient bénéficié, en application de l'article L. 342-1, si le " de cujus " avait été soumis au régime général de sécurité sociale durant la ou les périodes où il a été affilié à un régime spécial postérieurement au 30 juin 1930. Ces périodes entrent en compte, quel qu'ait été le montant du salaire, tant pour l'ouverture et la détermination des droits que pour le calcul des avantages prévus audit article L. 342-1. Le " de cujus " est supposé, pour l'application des articles D. 172-16 à D. 172-19 inclus, avoir donné lieu au versement des cotisations prévues par le régime général pendant les périodes au cours desquelles il a été soumis à un régime spécial. Pour les périodes où sa rémunération était supérieure au chiffre limite d'assujettissement aux assurances sociales, il est supposé avoir donné lieu au versement des cotisations dues pour un travailleur dont la rémunération aurait été égale audit chiffre limite.
+
+Interface `CarrièreFictiveConjointSurvivant@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L’appelant décrit les périodes au régime spécial, une ligne par durée de fixation du chiffre limite au plus. Les sorties disent si ces périodes sont à reconstituer, lesquelles et sur quelle rémunération supposée cotisée ; la pension de l’article L. 342-1 n’est pas calculée.
+
+```catala
+déclaration structure CarrièreFictiveConjointSurvivantPériode:
+  donnée affiliation contenu entier
+  donnée début contenu date
+  donnée fin contenu date
+  donnée rémunération contenu argent
+  donnée chiffre_limite contenu optionnel de argent
+  # TODO juridique : le texte ne dit pas quel chiffre limite retenir pour une durée incomplète ; aucun prorata n'est fixé ici (voir Candidat AMBIGUITE).
+  donnée couvre_la_durée_de_fixation contenu booléen
+
+déclaration structure CarrièreFictiveConjointSurvivantPériodeAssimilée:
+  donnée début contenu date
+  donnée fin contenu date
+  donnée rémunération_supposée_cotisée contenu optionnel de argent
+
+déclaration champ d'application CarrièreFictiveConjointSurvivant:
+  entrée date_d_application contenu date
+  entrée conjoint_survivant contenu booléen
+  entrée périodes_au_régime_spécial contenu liste de CarrièreFictiveConjointSurvivantPériode
+  résultat droit_à_la_reconstitution contenu booléen
+  # TODO juridique : le texte ne dit pas sur quelle durée la rémunération se compare au chiffre limite ; le résultat dépend du découpage des périodes (voir Candidat AMBIGUITE).
+  résultat plafonnement_à_qualifier contenu booléen
+  résultat périodes_assimilées contenu liste de CarrièreFictiveConjointSurvivantPériodeAssimilée
+  interne retenues contenu liste de CarrièreFictiveConjointSurvivantPériode
+  interne dépasse contenu booléen dépend de période contenu CarrièreFictiveConjointSurvivantPériode
+  interne reste_au_dessous contenu booléen dépend de période contenu CarrièreFictiveConjointSurvivantPériode
+
+champ d'application CarrièreFictiveConjointSurvivant:
+  # CSS, article D172-14, LEGIARTI000006735511 : version applicable à compter du 21 décembre 1985.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D172-14 : « postérieurement au 30 juin 1930 » ; aucune ligne ne chevauche ce passage.
+  assertion pour tout période parmi périodes_au_régime_spécial on a
+    # CSS, article D172-14 : 30 juin 1930, et son lendemain.
+    non (période.début <= |1930-06-30| et période.fin >= |1930-07-01|)
+
+  # CSS, article D172-14, 1° à 3° : le 3° vise toute affiliation à un régime spécial de retraites.
+  définition droit_à_la_reconstitution égal à
+    # CSS, article D172-14, 3° : au moins une affiliation, soit une liste non vide.
+    conjoint_survivant et (nombre de périodes_au_régime_spécial) > 0
+
+  définition retenues égal à
+    liste de période parmi périodes_au_régime_spécial
+    # CSS, article D172-14 : périodes postérieures au 30 juin 1930.
+    tel que droit_à_la_reconstitution et période.début >= |1930-07-01|
+
+  # CSS, article D172-14 : cotisations supposées sur la rémunération, ramenée au chiffre limite quand elle le dépasse.
+  # TODO juridique : aucun prorata n'est fixé pour une durée incomplète ; le montant reste Absent.
+  définition périodes_assimilées égal à
+    transforme chaque période parmi retenues en
+      (CarrièreFictiveConjointSurvivantPériodeAssimilée {
+        -- début: période.début
+        -- fin: période.fin
+        -- rémunération_supposée_cotisée:
+          (selon période.chiffre_limite sous forme
+           -- Absent : Présent contenu période.rémunération
+           -- Présent contenu limite :
+             (si non période.couvre_la_durée_de_fixation alors Absent
+              sinon si période.rémunération > limite alors Présent contenu limite
+              sinon Présent contenu période.rémunération))
+      })
+
+  définition dépasse de période égal à
+    selon période.chiffre_limite sous forme
+    -- Absent : faux
+    -- Présent contenu limite : période.couvre_la_durée_de_fixation et période.rémunération > limite
+
+  définition reste_au_dessous de période égal à
+    selon période.chiffre_limite sous forme
+    -- Absent : faux
+    -- Présent contenu limite : période.couvre_la_durée_de_fixation et période.rémunération < limite
+
+  # TODO juridique : unité de plafonnement non fixée (fiche, candidat AMBIGUITE) ; signalée quand un montant
+  # reste Absent ou quand, dans une même affiliation, un regroupement de lignes changerait le total.
+  définition plafonnement_à_qualifier égal à
+    (existe période parmi retenues tel que
+       (selon période.chiffre_limite sous forme
+        -- Absent : faux
+        -- Présent contenu limite : non période.couvre_la_durée_de_fixation))
+    ou
+    (existe haute parmi retenues tel que
+       (dépasse de haute)
+       et
+       (existe basse parmi retenues tel que
+          basse.affiliation = haute.affiliation et (reste_au_dessous de basse)))
+
+#[test]
+déclaration champ d'application TestCarrièreFictiveConjointSurvivant:
+  même_affiliation champ d'application CarrièreFictiveConjointSurvivant
+  affiliations_distinctes champ d'application CarrièreFictiveConjointSurvivant
+  durée_incomplète champ d'application CarrièreFictiveConjointSurvivant
+  sans_chiffre_limite champ d'application CarrièreFictiveConjointSurvivant
+  autour_du_30_juin_1930 champ d'application CarrièreFictiveConjointSurvivant
+  pas_conjoint champ d'application CarrièreFictiveConjointSurvivant
+  sans_période champ d'application CarrièreFictiveConjointSurvivant
+
+champ d'application TestCarrièreFictiveConjointSurvivant:
+  # Cas d'essai synthétique : compensation possible ou non, durée incomplète, borne de 1930, droit écarté.
+  # LEGIARTI000006735511, date de début de la version.
+  définition même_affiliation.date_d_application égal à |1985-12-21|
+  définition même_affiliation.conjoint_survivant égal à vrai
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition même_affiliation.périodes_au_régime_spécial égal à [ CarrièreFictiveConjointSurvivantPériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-12-31| -- rémunération: 150 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai }; CarrièreFictiveConjointSurvivantPériode { -- affiliation: 1 -- début: |1951-01-01| -- fin: |1951-12-31| -- rémunération: 10 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai } ]
+  assertion même_affiliation.droit_à_la_reconstitution
+  assertion même_affiliation.plafonnement_à_qualifier
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de même_affiliation.périodes_assimilées = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de
+    (transforme chaque période parmi même_affiliation.périodes_assimilées
+     en
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : 0 €
+        -- Présent contenu retenue : retenue))) = 110 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de
+    (liste de période parmi même_affiliation.périodes_assimilées
+     tel que
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : vrai
+        -- Présent contenu retenue : faux)) = 0
+
+  # LEGIARTI000006735511, date de début de la version.
+  définition affiliations_distinctes.date_d_application égal à |1985-12-21|
+  définition affiliations_distinctes.conjoint_survivant égal à vrai
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition affiliations_distinctes.périodes_au_régime_spécial égal à [ CarrièreFictiveConjointSurvivantPériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-12-31| -- rémunération: 150 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai }; CarrièreFictiveConjointSurvivantPériode { -- affiliation: 2 -- début: |1952-01-01| -- fin: |1952-12-31| -- rémunération: 10 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai } ]
+  assertion affiliations_distinctes.droit_à_la_reconstitution
+  assertion non affiliations_distinctes.plafonnement_à_qualifier
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de affiliations_distinctes.périodes_assimilées = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de
+    (transforme chaque période parmi affiliations_distinctes.périodes_assimilées
+     en
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : 0 €
+        -- Présent contenu retenue : retenue))) = 110 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de
+    (liste de période parmi affiliations_distinctes.périodes_assimilées
+     tel que
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : vrai
+        -- Présent contenu retenue : faux)) = 0
+
+  # LEGIARTI000006735511, date de début de la version.
+  définition durée_incomplète.date_d_application égal à |1985-12-21|
+  définition durée_incomplète.conjoint_survivant égal à vrai
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition durée_incomplète.périodes_au_régime_spécial égal à [ CarrièreFictiveConjointSurvivantPériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-06-30| -- rémunération: 60 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: faux } ]
+  assertion durée_incomplète.droit_à_la_reconstitution
+  assertion durée_incomplète.plafonnement_à_qualifier
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de durée_incomplète.périodes_assimilées = 1
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de
+    (transforme chaque période parmi durée_incomplète.périodes_assimilées
+     en
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : 0 €
+        -- Présent contenu retenue : retenue))) = 0 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de
+    (liste de période parmi durée_incomplète.périodes_assimilées
+     tel que
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : vrai
+        -- Présent contenu retenue : faux)) = 1
+
+  # LEGIARTI000006735511, date de début de la version.
+  définition sans_chiffre_limite.date_d_application égal à |1985-12-21|
+  définition sans_chiffre_limite.conjoint_survivant égal à vrai
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition sans_chiffre_limite.périodes_au_régime_spécial égal à [ CarrièreFictiveConjointSurvivantPériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-12-31| -- rémunération: 150 € -- chiffre_limite: Absent -- couvre_la_durée_de_fixation: faux } ]
+  assertion sans_chiffre_limite.droit_à_la_reconstitution
+  assertion non sans_chiffre_limite.plafonnement_à_qualifier
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de sans_chiffre_limite.périodes_assimilées = 1
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de
+    (transforme chaque période parmi sans_chiffre_limite.périodes_assimilées
+     en
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : 0 €
+        -- Présent contenu retenue : retenue))) = 150 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de
+    (liste de période parmi sans_chiffre_limite.périodes_assimilées
+     tel que
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : vrai
+        -- Présent contenu retenue : faux)) = 0
+
+  # LEGIARTI000006735511, date de début de la version.
+  définition autour_du_30_juin_1930.date_d_application égal à |1985-12-21|
+  définition autour_du_30_juin_1930.conjoint_survivant égal à vrai
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition autour_du_30_juin_1930.périodes_au_régime_spécial égal à [ CarrièreFictiveConjointSurvivantPériode { -- affiliation: 1 -- début: |1930-01-01| -- fin: |1930-06-30| -- rémunération: 40 € -- chiffre_limite: Absent -- couvre_la_durée_de_fixation: vrai }; CarrièreFictiveConjointSurvivantPériode { -- affiliation: 1 -- début: |1930-07-01| -- fin: |1930-12-31| -- rémunération: 30 € -- chiffre_limite: Absent -- couvre_la_durée_de_fixation: vrai } ]
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion autour_du_30_juin_1930.droit_à_la_reconstitution
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion non autour_du_30_juin_1930.plafonnement_à_qualifier
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de autour_du_30_juin_1930.périodes_assimilées = 1
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de
+    (transforme chaque période parmi autour_du_30_juin_1930.périodes_assimilées
+     en
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : 0 €
+        -- Présent contenu retenue : retenue))) = 30 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de
+    (liste de période parmi autour_du_30_juin_1930.périodes_assimilées
+     tel que
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : vrai
+        -- Présent contenu retenue : faux)) = 0
+
+  # LEGIARTI000006735511, date de début de la version.
+  définition pas_conjoint.date_d_application égal à |1985-12-21|
+  définition pas_conjoint.conjoint_survivant égal à faux
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition pas_conjoint.périodes_au_régime_spécial égal à [ CarrièreFictiveConjointSurvivantPériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-12-31| -- rémunération: 150 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai }; CarrièreFictiveConjointSurvivantPériode { -- affiliation: 1 -- début: |1951-01-01| -- fin: |1951-12-31| -- rémunération: 10 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai } ]
+  assertion non pas_conjoint.droit_à_la_reconstitution
+  assertion non pas_conjoint.plafonnement_à_qualifier
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de pas_conjoint.périodes_assimilées = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de
+    (transforme chaque période parmi pas_conjoint.périodes_assimilées
+     en
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : 0 €
+        -- Présent contenu retenue : retenue))) = 0 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de
+    (liste de période parmi pas_conjoint.périodes_assimilées
+     tel que
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : vrai
+        -- Présent contenu retenue : faux)) = 0
+
+  # LEGIARTI000006735511, date de début de la version.
+  définition sans_période.date_d_application égal à |1985-12-21|
+  définition sans_période.conjoint_survivant égal à vrai
+  définition sans_période.périodes_au_régime_spécial égal à []
+  assertion non sans_période.droit_à_la_reconstitution
+  assertion non sans_période.plafonnement_à_qualifier
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de sans_période.périodes_assimilées = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de
+    (transforme chaque période parmi sans_période.périodes_assimilées
+     en
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : 0 €
+        -- Présent contenu retenue : retenue))) = 0 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de
+    (liste de période parmi sans_période.périodes_assimilées
+     tel que
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : vrai
+        -- Présent contenu retenue : faux)) = 0
+```
