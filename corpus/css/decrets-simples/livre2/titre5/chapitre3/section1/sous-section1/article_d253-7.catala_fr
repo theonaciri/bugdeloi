@@ -1,0 +1,248 @@
+#### Article D253-7|LEGIARTI000006736173
+
+Conformément aux dispositions de l'article R. 122-3, en cas de vacance d'emploi, d'absence momentanée ou d'empêchement du directeur, ses fonctions sont exercées par le directeur adjoint. Si la vacance est définitive, le conseil d'administration procède à la nomination dans les six mois au plus tard. En cas d'absence ou d'empêchement du directeur ou du directeur adjoint ou, à défaut de directeur adjoint, les fonctions de directeur sont exercées par un agent de l'organisme désigné à cet effet dans les conditions prévues au 7° de l'article R. 121-1.
+
+Interface `SuppleanceDirecteurOrganisme@v1`. Version applicable à compter du 1993-09-01, sans date de fin connue.
+
+L’appelant décrit la situation du directeur et du directeur adjoint, et fournit le point de départ des six
+mois quand il est qualifié. `TitulaireÀQualifier` couvre le directeur absent ou empêché avec un adjoint
+disponible, car la troisième phrase admet une autre lecture (candidat `AMBIGUITE` de la fiche).
+
+```catala
+déclaration énumération SuppleanceDirecteurOrganismeSituation:
+  -- EnFonctions
+  -- VacanceNonDéfinitive
+  -- VacanceDéfinitive
+  -- AbsenceMomentanée
+  -- Empêchement
+
+déclaration énumération SuppleanceDirecteurOrganismeAdjoint:
+  -- Disponible
+  -- AbsentOuEmpêché
+  -- PasDeDirecteurAdjoint
+
+déclaration énumération SuppleanceDirecteurOrganismeTitulaire:
+  -- Directeur
+  -- DirecteurAdjoint
+  -- AgentDésigné
+  -- TitulaireÀQualifier
+
+déclaration énumération SuppleanceDirecteurOrganismeNomination:
+  -- SansObjet
+  -- AuPlusTard contenu date
+  -- ÉchéanceÀQualifier
+
+déclaration champ d'application SuppleanceDirecteurOrganisme:
+  entrée date_d_application contenu date
+  entrée directeur contenu SuppleanceDirecteurOrganismeSituation
+  entrée directeur_adjoint contenu SuppleanceDirecteurOrganismeAdjoint
+  # TODO juridique : le texte ne dit pas si les six mois courent de l'ouverture de la vacance ou du moment où elle devient définitive.
+  entrée appréciation_point_de_départ_des_six_mois contenu optionnel de date
+  # TODO juridique : la troisième phrase écrit « du directeur ou du directeur adjoint » ; directeur absent ou empêché avec un adjoint disponible reste à qualifier.
+  résultat fonctions_de_directeur_exercées_par contenu SuppleanceDirecteurOrganismeTitulaire
+  # TODO juridique : fin de mois sans quantième correspondant pour le délai de six mois.
+  résultat nomination contenu SuppleanceDirecteurOrganismeNomination
+
+champ d'application SuppleanceDirecteurOrganisme:
+  # LEGIARTI000006736173, début de validité de la version.
+  assertion date_d_application >= |1993-09-01|
+
+  # TODO juridique : « du directeur ou du directeur adjoint » (troisième phrase) rend la suppléance incertaine
+  # quand le directeur est absent ou empêché et l’adjoint disponible.
+  # CSS, article D253-7, première et troisième phrases : directeur adjoint, ou agent désigné à défaut.
+  définition fonctions_de_directeur_exercées_par égal à
+    selon directeur sous forme
+    -- EnFonctions : Directeur
+    -- n'importe quel :
+      (selon directeur_adjoint sous forme
+       -- AbsentOuEmpêché : AgentDésigné
+       -- PasDeDirecteurAdjoint : AgentDésigné
+       -- Disponible :
+         (selon directeur sous forme
+          -- AbsenceMomentanée : TitulaireÀQualifier
+          -- Empêchement : TitulaireÀQualifier
+          -- n'importe quel : DirecteurAdjoint))
+
+  # TODO juridique : le texte ne règle pas les fins de mois du délai de six mois.
+  # CSS, article D253-7, deuxième phrase : en cas de vacance définitive, nomination dans les six mois (6 mois).
+  définition nomination égal à
+    selon directeur sous forme
+    -- VacanceDéfinitive :
+      (selon appréciation_point_de_départ_des_six_mois sous forme
+       -- Absent : ÉchéanceÀQualifier
+       -- Présent contenu départ :
+         # CSS, article D253-7 : « dans les six mois au plus tard » (6 mois), avec les deux arrondis possibles.
+         (si (Date.ajout_arrondi_inférieur de départ, 6 mois) = (Date.ajout_arrondi_supérieur de départ, 6 mois)
+          # CSS, article D253-7 : échéance de six mois (6 mois).
+          alors AuPlusTard contenu (Date.ajout_arrondi_inférieur de départ, 6 mois)
+          sinon ÉchéanceÀQualifier))
+    -- n'importe quel : SansObjet
+
+#[test]
+déclaration champ d'application TestSuppleanceDirecteurOrganismeEnFonctions:
+  cas champ d'application SuppleanceDirecteurOrganisme
+
+champ d'application TestSuppleanceDirecteurOrganismeEnFonctions:
+  # LEGIARTI000006736173, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d’essai synthétique : directeur en fonctions.
+  définition cas.directeur égal à EnFonctions
+  définition cas.directeur_adjoint égal à Disponible
+  définition cas.appréciation_point_de_départ_des_six_mois égal à Présent contenu |1994-03-15|
+  assertion cas.fonctions_de_directeur_exercées_par = Directeur
+  assertion cas.nomination = SansObjet
+
+#[test]
+déclaration champ d'application TestSuppleanceDirecteurOrganismeEnFonctionsAdjointAbsent:
+  cas champ d'application SuppleanceDirecteurOrganisme
+
+champ d'application TestSuppleanceDirecteurOrganismeEnFonctionsAdjointAbsent:
+  # LEGIARTI000006736173, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d’essai synthétique : directeur en fonctions, adjoint absent.
+  définition cas.directeur égal à EnFonctions
+  définition cas.directeur_adjoint égal à AbsentOuEmpêché
+  définition cas.appréciation_point_de_départ_des_six_mois égal à Présent contenu |1994-03-15|
+  assertion cas.fonctions_de_directeur_exercées_par = Directeur
+  assertion cas.nomination = SansObjet
+
+#[test]
+déclaration champ d'application TestSuppleanceDirecteurOrganismeEnFonctionsSansAdjoint:
+  cas champ d'application SuppleanceDirecteurOrganisme
+
+champ d'application TestSuppleanceDirecteurOrganismeEnFonctionsSansAdjoint:
+  # LEGIARTI000006736173, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d’essai synthétique : directeur en fonctions, pas d’adjoint.
+  définition cas.directeur égal à EnFonctions
+  définition cas.directeur_adjoint égal à PasDeDirecteurAdjoint
+  définition cas.appréciation_point_de_départ_des_six_mois égal à Présent contenu |1994-03-15|
+  assertion cas.fonctions_de_directeur_exercées_par = Directeur
+  assertion cas.nomination = SansObjet
+
+#[test]
+déclaration champ d'application TestSuppleanceDirecteurOrganismeVacanceNonDefinitive:
+  cas champ d'application SuppleanceDirecteurOrganisme
+
+champ d'application TestSuppleanceDirecteurOrganismeVacanceNonDefinitive:
+  # LEGIARTI000006736173, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d’essai synthétique : vacance non définitive, adjoint disponible.
+  définition cas.directeur égal à VacanceNonDéfinitive
+  définition cas.directeur_adjoint égal à Disponible
+  définition cas.appréciation_point_de_départ_des_six_mois égal à Présent contenu |1994-03-15|
+  assertion cas.fonctions_de_directeur_exercées_par = DirecteurAdjoint
+  assertion cas.nomination = SansObjet
+
+#[test]
+déclaration champ d'application TestSuppleanceDirecteurOrganismeVacanceDefinitive:
+  cas champ d'application SuppleanceDirecteurOrganisme
+
+champ d'application TestSuppleanceDirecteurOrganismeVacanceDefinitive:
+  # LEGIARTI000006736173, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d’essai synthétique : vacance définitive, adjoint disponible.
+  définition cas.directeur égal à VacanceDéfinitive
+  définition cas.directeur_adjoint égal à Disponible
+  définition cas.appréciation_point_de_départ_des_six_mois égal à Présent contenu |1994-03-15|
+  assertion cas.fonctions_de_directeur_exercées_par = DirecteurAdjoint
+  assertion cas.nomination = (AuPlusTard contenu |1994-09-15|)
+
+#[test]
+déclaration champ d'application TestSuppleanceDirecteurOrganismeAbsence:
+  cas champ d'application SuppleanceDirecteurOrganisme
+
+champ d'application TestSuppleanceDirecteurOrganismeAbsence:
+  # LEGIARTI000006736173, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d’essai synthétique : directeur momentanément absent, adjoint disponible.
+  définition cas.directeur égal à AbsenceMomentanée
+  définition cas.directeur_adjoint égal à Disponible
+  définition cas.appréciation_point_de_départ_des_six_mois égal à Présent contenu |1994-03-15|
+  assertion cas.fonctions_de_directeur_exercées_par = TitulaireÀQualifier
+  assertion cas.nomination = SansObjet
+
+#[test]
+déclaration champ d'application TestSuppleanceDirecteurOrganismeEmpechement:
+  cas champ d'application SuppleanceDirecteurOrganisme
+
+champ d'application TestSuppleanceDirecteurOrganismeEmpechement:
+  # LEGIARTI000006736173, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d’essai synthétique : directeur empêché, adjoint disponible.
+  définition cas.directeur égal à Empêchement
+  définition cas.directeur_adjoint égal à Disponible
+  définition cas.appréciation_point_de_départ_des_six_mois égal à Présent contenu |1994-03-15|
+  assertion cas.fonctions_de_directeur_exercées_par = TitulaireÀQualifier
+  assertion cas.nomination = SansObjet
+
+#[test]
+déclaration champ d'application TestSuppleanceDirecteurOrganismeAbsenceAdjointAbsent:
+  cas champ d'application SuppleanceDirecteurOrganisme
+
+champ d'application TestSuppleanceDirecteurOrganismeAbsenceAdjointAbsent:
+  # LEGIARTI000006736173, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d’essai synthétique : directeur et adjoint absents.
+  définition cas.directeur égal à AbsenceMomentanée
+  définition cas.directeur_adjoint égal à AbsentOuEmpêché
+  définition cas.appréciation_point_de_départ_des_six_mois égal à Présent contenu |1994-03-15|
+  assertion cas.fonctions_de_directeur_exercées_par = AgentDésigné
+  assertion cas.nomination = SansObjet
+
+#[test]
+déclaration champ d'application TestSuppleanceDirecteurOrganismeEmpechementSansAdjoint:
+  cas champ d'application SuppleanceDirecteurOrganisme
+
+champ d'application TestSuppleanceDirecteurOrganismeEmpechementSansAdjoint:
+  # LEGIARTI000006736173, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d’essai synthétique : directeur empêché, pas d’adjoint.
+  définition cas.directeur égal à Empêchement
+  définition cas.directeur_adjoint égal à PasDeDirecteurAdjoint
+  définition cas.appréciation_point_de_départ_des_six_mois égal à Présent contenu |1994-03-15|
+  assertion cas.fonctions_de_directeur_exercées_par = AgentDésigné
+  assertion cas.nomination = SansObjet
+
+#[test]
+déclaration champ d'application TestSuppleanceDirecteurOrganismeVacanceAdjointAbsent:
+  cas champ d'application SuppleanceDirecteurOrganisme
+
+champ d'application TestSuppleanceDirecteurOrganismeVacanceAdjointAbsent:
+  # LEGIARTI000006736173, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d’essai synthétique : vacance définitive, adjoint absent.
+  définition cas.directeur égal à VacanceDéfinitive
+  définition cas.directeur_adjoint égal à AbsentOuEmpêché
+  définition cas.appréciation_point_de_départ_des_six_mois égal à Présent contenu |1994-03-15|
+  assertion cas.fonctions_de_directeur_exercées_par = AgentDésigné
+  assertion cas.nomination = (AuPlusTard contenu |1994-09-15|)
+
+#[test]
+déclaration champ d'application TestSuppleanceDirecteurOrganismeDepartNonQualifie:
+  cas champ d'application SuppleanceDirecteurOrganisme
+
+champ d'application TestSuppleanceDirecteurOrganismeDepartNonQualifie:
+  # LEGIARTI000006736173, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d’essai synthétique : point de départ non qualifié.
+  définition cas.directeur égal à VacanceDéfinitive
+  définition cas.directeur_adjoint égal à Disponible
+  définition cas.appréciation_point_de_départ_des_six_mois égal à Absent
+  assertion cas.fonctions_de_directeur_exercées_par = DirecteurAdjoint
+  assertion cas.nomination = ÉchéanceÀQualifier
+
+#[test]
+déclaration champ d'application TestSuppleanceDirecteurOrganismeFinDeMois:
+  cas champ d'application SuppleanceDirecteurOrganisme
+
+champ d'application TestSuppleanceDirecteurOrganismeFinDeMois:
+  # LEGIARTI000006736173, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d’essai synthétique : départ un 31 août, sans quantième correspondant six mois plus tard.
+  définition cas.directeur égal à VacanceDéfinitive
+  définition cas.directeur_adjoint égal à Disponible
+  définition cas.appréciation_point_de_départ_des_six_mois égal à Présent contenu |1994-08-31|
+  assertion cas.fonctions_de_directeur_exercées_par = DirecteurAdjoint
+  assertion cas.nomination = ÉchéanceÀQualifier
+```
