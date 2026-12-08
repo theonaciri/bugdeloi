@@ -7,8 +7,15 @@ import { type Db, event, finding, findingFingerprint, sweepRun } from '@bugdeloi
 import { and, eq, inArray, like, ne, sql } from 'drizzle-orm'
 import { buildCertificate, fingerprintOf } from './certificate-builder.ts'
 import { loadContext } from './context.ts'
-import { DETECTORS } from './detectors/index.ts'
-import { type Candidate, type Detector, detectorId, type ScanResult, type SweepContext } from './types.ts'
+import { DEFAULT_DETECTORS, DETECTORS } from './detectors/index.ts'
+import {
+  type Candidate,
+  type Detector,
+  detectorId,
+  runDetector,
+  type ScanResult,
+  type SweepContext,
+} from './types.ts'
 
 export interface RunOptions {
   codes?: string[]
@@ -40,7 +47,7 @@ export interface RunSummary {
 }
 
 export function selectDetectors(names?: string[]): Detector[] {
-  if (!names || names.length === 0) return [...DETECTORS]
+  if (!names || names.length === 0) return [...DEFAULT_DETECTORS]
   return names.map((n) => {
     const d = DETECTORS.find((x) => x.name === n)
     if (!d)
@@ -102,9 +109,10 @@ export async function runSweep(db: Db, options: RunOptions = {}): Promise<RunSum
     for (const v of ctx.inForce)
       if (codeSet.has(v.code)) articlesChecked[v.code] = (articlesChecked[v.code] ?? 0) + 1
 
-    const scans = detectors.map((detector) => {
+    const scans: Array<{ detector: Detector; result: ScanResult; outcome: DetectorOutcome }> = []
+    for (const detector of detectors) {
       const t0 = performance.now()
-      const result = detector.scan(ctx, { codes: codeSet })
+      const result = await runDetector(detector, ctx, { codes: codeSet })
       const durationMs = Math.round(performance.now() - t0)
       const bySubtype: Record<string, number> = {}
       for (const c of result.candidates) bySubtype[c.subtype] = (bySubtype[c.subtype] ?? 0) + 1
@@ -117,8 +125,8 @@ export async function runSweep(db: Db, options: RunOptions = {}): Promise<RunSum
         stats: result.stats,
         bySubtype,
       }
-      return { detector, result, outcome }
-    })
+      scans.push({ detector, result, outcome })
+    }
 
     const asOf = Object.fromEntries(ctx.codes.filter((c) => codeSet.has(c.code)).map((c) => [c.code, c.asOf]))
     const elapsed = () =>

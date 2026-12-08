@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 /**
  * bun packages/sweep/src/cli.ts run [--codes CGI,CSS,CCH] [--detectors a,b] [--dry-run] [--json]
+ *   (`--detectors catala-defauts` : CONFLIT/VIDE dans les traductions Catala, sandbox Podman requise)
  * bun packages/sweep/src/cli.ts replay <id> [--json]
  * bun packages/sweep/src/cli.ts list [--type REF_MORTE] [--subtype abrogé] [--status candidate] [--limit 50] [--json]
  * bun packages/sweep/src/cli.ts detectors
@@ -57,7 +58,9 @@ try {
   switch (command) {
     case 'detectors': {
       for (const d of DETECTORS)
-        console.log(`${d.name}@${d.version}  [${d.types.join(', ')}]\n  ${d.describe}`)
+        console.log(
+          `${d.name}@${d.version}  [${d.types.join(', ')}]${d.onDemand ? '  (à la demande : --detectors ' + d.name + ')' : ''}\n  ${d.describe}`,
+        )
       break
     }
     case 'run': {

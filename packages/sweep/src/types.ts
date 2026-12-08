@@ -92,6 +92,8 @@ export interface ScanOptions {
   only?: ReadonlySet<string>
   /** Restreint aux articles de ces codes (sigles). Les cibles restent résolues dans tous les codes. */
   codes?: ReadonlySet<string>
+  /** Recalcule sans cache (rejeu d'un détecteur qui exécute du code). */
+  fresh?: boolean
 }
 
 export interface ScanResult {
@@ -109,7 +111,21 @@ export interface Detector {
   family: string
   types: FindingType[]
   describe: string
-  scan(ctx: SweepContext, options?: ScanOptions): ScanResult
+  /** Lancé seulement s'il est nommé dans `--detectors` (exécution longue en sandbox). */
+  onDemand?: boolean
+  /** Étape asynchrone préalable (exécution en sandbox) ; son résultat est passé à `scan`. */
+  prepare?(ctx: SweepContext, options?: ScanOptions): Promise<unknown>
+  scan(ctx: SweepContext, options?: ScanOptions, prepared?: unknown): ScanResult
+}
+
+/** Exécute un détecteur, avec son étape préalable s'il en a une. */
+export async function runDetector(
+  detector: Detector,
+  ctx: SweepContext,
+  options?: ScanOptions,
+): Promise<ScanResult> {
+  const prepared = detector.prepare ? await detector.prepare(ctx, options) : undefined
+  return detector.scan(ctx, options, prepared)
 }
 
 export const detectorId = (d: Pick<Detector, 'name' | 'version'>) => `${d.name}@${d.version}`

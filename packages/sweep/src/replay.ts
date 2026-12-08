@@ -9,7 +9,7 @@ import { canonicalJson, hashOf } from './certificate.ts'
 import { fingerprintOf, pinnedStates } from './certificate-builder.ts'
 import { loadContext } from './context.ts'
 import { detectorByName } from './detectors/index.ts'
-import { detectorId } from './types.ts'
+import { detectorId, runDetector } from './types.ts'
 
 export type ReplayVerdict = 'identique' | 'différente' | 'introuvable'
 
@@ -76,7 +76,7 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
     }
   }
   const ctx = await loadContext(db)
-  const result = detector.scan(ctx, { only: new Set([cert.source_id]) })
+  const result = await runDetector(detector, ctx, { only: new Set([cert.source_id]), fresh: true })
   const match = result.candidates.find((c) => fingerprintOf(detector, c) === cert.fingerprint)
   const current = pinnedStates(ctx)
   const legiState = {
