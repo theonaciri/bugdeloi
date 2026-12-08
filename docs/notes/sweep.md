@@ -62,7 +62,7 @@ dates ± 1 jour, durées en mois ou en années comme le veut `corpus/CATALA.md`)
   harnais, de l'image et des paramètres : un balayage ne relance que les traductions nouvelles ou modifiées.
   Le rejeu (`replay`) ignore le cache.
 - Hors du balayage par défaut (Podman requis). La première exécution du corpus entier (612 traductions) prend
-  environ deux heures ; la comparaison nocturne (`nightly-worker.md`) la relance ensuite chaque nuit.
+  environ 10 minutes sur l’hôte de production ; la comparaison nocturne (`nightly-worker.md`) la relance ensuite chaque nuit.
 
 ## Pièges LEGI rencontrés
 
