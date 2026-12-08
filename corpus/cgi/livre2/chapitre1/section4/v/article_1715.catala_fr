@@ -1,0 +1,114 @@
+#### Article 1715|LEGIARTI000006313658
+
+Le paiement des droits de mutation par décès peut être effectué en valeurs du Trésor dans la proportion fixée respectivement par le conseil d'administration de la caisse autonome de gestion des bons de la défense nationale, d'exploitation industrielle des tabacs et d'amortissement de la dette publique et par arrêté du ministre de l'économie et des finances. La valeur de reprise de ces divers titres est fixée par décret. La liste des valeurs susceptibles d'être ainsi reçues en paiement est établie par arrêté du ministre de l'économie et des finances, après avis du conseil d'administration de la caisse susvisée.
+
+Interface `PaiementDroitsValeursTresor1715@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant présente un lot entier : nature du paiement, admission des valeurs par l’arrêté, valeur de reprise fixée par décret et capacité restante calculée en amont selon la proportion applicable. Un lot qui excède la capacité n’est pas admis tel quel ; aucun lot plus petit n’est recherché.
+
+```catala
+déclaration champ d'application PaiementDroitsValeursTresor1715:
+  entrée date_d_application contenu date
+  entrée appréciation_paiement_de_droits_de_mutation_par_décès contenu booléen
+  entrée appréciation_valeur_du_trésor_admise_par_l_arrêté contenu booléen
+  entrée valeur_de_reprise_du_lot_selon_le_décret contenu argent
+  entrée capacité_restante_de_paiement_en_valeurs_selon_la_proportion_applicable contenu argent
+  résultat lot_admissible_en_paiement_selon_1715 contenu booléen
+  résultat contre_valeur_admise_pour_le_lot contenu optionnel de argent
+
+champ d'application PaiementDroitsValeursTresor1715:
+  # LEGIARTI000006313658, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+
+  # Cohérence des entrées : CGI, article 1715, une valeur de reprise n'est pas négative (0 €).
+  assertion valeur_de_reprise_du_lot_selon_le_décret >= 0 €
+  # Cohérence des entrées : CGI, article 1715, une capacité de paiement n'est pas négative (0 €).
+  assertion capacité_restante_de_paiement_en_valeurs_selon_la_proportion_applicable >= 0 €
+
+  # CGI, article 1715 : droits de mutation par décès, valeurs de la liste, dans la proportion fixée.
+  définition lot_admissible_en_paiement_selon_1715 égal à
+    appréciation_paiement_de_droits_de_mutation_par_décès
+    et appréciation_valeur_du_trésor_admise_par_l_arrêté
+    et valeur_de_reprise_du_lot_selon_le_décret <= capacité_restante_de_paiement_en_valeurs_selon_la_proportion_applicable
+
+  # CGI, article 1715 : le lot admis est reçu pour sa valeur de reprise.
+  définition contre_valeur_admise_pour_le_lot égal à
+    si lot_admissible_en_paiement_selon_1715
+    alors Présent contenu valeur_de_reprise_du_lot_selon_le_décret
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestPaiementDroitsValeursTresor1715Admis:
+  cas champ d'application PaiementDroitsValeursTresor1715
+
+champ d'application TestPaiementDroitsValeursTresor1715Admis:
+  # LEGIARTI000006313658, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : lot de 800 € pour une capacité de 1 000 €.
+  définition cas.appréciation_paiement_de_droits_de_mutation_par_décès égal à vrai
+  définition cas.appréciation_valeur_du_trésor_admise_par_l_arrêté égal à vrai
+  définition cas.valeur_de_reprise_du_lot_selon_le_décret égal à 800 €
+  définition cas.capacité_restante_de_paiement_en_valeurs_selon_la_proportion_applicable égal à 1 000 €
+  assertion cas.lot_admissible_en_paiement_selon_1715
+  assertion cas.contre_valeur_admise_pour_le_lot = (Présent contenu 800 €)
+
+#[test]
+déclaration champ d'application TestPaiementDroitsValeursTresor1715CapaciteExacte:
+  cas champ d'application PaiementDroitsValeursTresor1715
+
+champ d'application TestPaiementDroitsValeursTresor1715CapaciteExacte:
+  # LEGIARTI000006313658, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : capacité égale à la valeur de reprise.
+  définition cas.appréciation_paiement_de_droits_de_mutation_par_décès égal à vrai
+  définition cas.appréciation_valeur_du_trésor_admise_par_l_arrêté égal à vrai
+  définition cas.valeur_de_reprise_du_lot_selon_le_décret égal à 800 €
+  définition cas.capacité_restante_de_paiement_en_valeurs_selon_la_proportion_applicable égal à 800 €
+  assertion cas.lot_admissible_en_paiement_selon_1715
+  assertion cas.contre_valeur_admise_pour_le_lot = (Présent contenu 800 €)
+
+#[test]
+déclaration champ d'application TestPaiementDroitsValeursTresor1715Excede:
+  cas champ d'application PaiementDroitsValeursTresor1715
+
+champ d'application TestPaiementDroitsValeursTresor1715Excede:
+  # LEGIARTI000006313658, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : capacité inférieure d’un centime.
+  définition cas.appréciation_paiement_de_droits_de_mutation_par_décès égal à vrai
+  définition cas.appréciation_valeur_du_trésor_admise_par_l_arrêté égal à vrai
+  définition cas.valeur_de_reprise_du_lot_selon_le_décret égal à 800 €
+  définition cas.capacité_restante_de_paiement_en_valeurs_selon_la_proportion_applicable égal à 799,99 €
+  assertion non cas.lot_admissible_en_paiement_selon_1715
+  assertion cas.contre_valeur_admise_pour_le_lot = Absent
+
+#[test]
+déclaration champ d'application TestPaiementDroitsValeursTresor1715AutresDroits:
+  cas champ d'application PaiementDroitsValeursTresor1715
+
+champ d'application TestPaiementDroitsValeursTresor1715AutresDroits:
+  # LEGIARTI000006313658, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : paiement d’autres droits.
+  définition cas.appréciation_paiement_de_droits_de_mutation_par_décès égal à faux
+  définition cas.appréciation_valeur_du_trésor_admise_par_l_arrêté égal à vrai
+  définition cas.valeur_de_reprise_du_lot_selon_le_décret égal à 800 €
+  définition cas.capacité_restante_de_paiement_en_valeurs_selon_la_proportion_applicable égal à 1 000 €
+  assertion non cas.lot_admissible_en_paiement_selon_1715
+  assertion cas.contre_valeur_admise_pour_le_lot = Absent
+
+#[test]
+déclaration champ d'application TestPaiementDroitsValeursTresor1715ValeurNonAdmise:
+  cas champ d'application PaiementDroitsValeursTresor1715
+
+champ d'application TestPaiementDroitsValeursTresor1715ValeurNonAdmise:
+  # LEGIARTI000006313658, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : valeur absente de la liste.
+  définition cas.appréciation_paiement_de_droits_de_mutation_par_décès égal à vrai
+  définition cas.appréciation_valeur_du_trésor_admise_par_l_arrêté égal à faux
+  définition cas.valeur_de_reprise_du_lot_selon_le_décret égal à 800 €
+  définition cas.capacité_restante_de_paiement_en_valeurs_selon_la_proportion_applicable égal à 1 000 €
+  assertion non cas.lot_admissible_en_paiement_selon_1715
+  assertion cas.contre_valeur_admise_pour_le_lot = Absent
+```
