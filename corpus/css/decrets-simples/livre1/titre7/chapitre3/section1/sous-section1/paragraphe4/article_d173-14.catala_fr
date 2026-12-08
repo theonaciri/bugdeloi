@@ -1,0 +1,296 @@
+#### Article D173-14|LEGIARTI000006735532
+
+Les pensions ou les fractions de pensions du régime général de sécurité sociale se rapportant à des périodes d'assurance validées au titre d'un régime spécial de retraites relevant de l'article R. 711-1 ou de l'article R. 711-24 et ouvrant droit à pension au titre de ce régime peuvent faire l'objet, lorsqu'elles ne sont pas cumulables avec la pension du régime spécial, d'un versement de rachat dans les conditions prévues par arrêté du ministre chargé de la sécurité sociale et du ministre chargé du budget. Ce versement est opéré au profit de l'organisme ou service gérant le régime spécial de retraites et, sur sa demande, par la caisse chargée de la liquidation des droits à prestations vieillesse dans le régime général des travailleurs salariés. Les mêmes dispositions sont applicables aux avantages dont les assurés mentionnés au présent article peuvent bénéficier au titre des retraites ouvrières et paysannes ou du régime d'assurances sociales en vigueur avant le 1er juillet 1946 dans les départements du Haut-Rhin, du Bas-Rhin et de la Moselle.
+
+Interface `VersementRachatPensionRégimeSpécial@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+Un appel porte sur un avantage et un seul régime spécial. La sortie dit si le versement de rachat est à
+opérer, permis sans demande, bloqué ou hors du champ. Son montant relève d'un arrêté et n'est pas calculé.
+
+```catala
+déclaration énumération VersementRachatPensionRégimeSpécialAvantage:
+  -- PensionOuFractionDuRégimeGénéral
+  -- RetraitesOuvrièresEtPaysannes
+  -- AssurancesSocialesAlsaceMoselle
+  -- AutreAvantage
+
+déclaration énumération VersementRachatPensionRégimeSpécialStatut:
+  -- HorsChamp
+  # TODO juridique : « les mêmes dispositions » ne dit pas si ces avantages anciens doivent se rapporter aux périodes validées au régime spécial (voir Candidat AMBIGUITE).
+  -- RattachementÀQualifier
+  -- ConditionsDeLArrêtéNonRemplies
+  -- RachatPermisSansDemande
+  -- VersementÀOpérer
+
+déclaration champ d'application VersementRachatPensionRégimeSpécial:
+  entrée date_d_application contenu date
+  entrée avantage contenu VersementRachatPensionRégimeSpécialAvantage
+  entrée assuré_avec_périodes_ouvrant_droit contenu booléen
+  entrée avantage_se_rapportant_à_ces_périodes contenu booléen
+  entrée lecture_exigeant_le_rattachement contenu optionnel de booléen
+  entrée non_cumulable_avec_la_pension_spéciale contenu booléen
+  entrée conditions_de_l_arrêté_remplies contenu booléen
+  entrée demande_de_l_organisme_gestionnaire contenu booléen
+  résultat statut contenu VersementRachatPensionRégimeSpécialStatut
+  interne issue_dans_le_champ contenu VersementRachatPensionRégimeSpécialStatut
+
+champ d'application VersementRachatPensionRégimeSpécial:
+  # LEGIARTI000006735532 : début de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D. 173-14, premier et deuxième alinéas : conditions de l'arrêté, puis demande de l'organisme
+  # gérant le régime spécial.
+  définition issue_dans_le_champ égal à
+    si non conditions_de_l_arrêté_remplies alors ConditionsDeLArrêtéNonRemplies
+    sinon si demande_de_l_organisme_gestionnaire alors VersementÀOpérer
+    sinon RachatPermisSansDemande
+
+  # CSS, article D. 173-14, premier et troisième alinéas : champ des avantages.
+  # TODO juridique : rattachement des avantages anciens aux périodes du régime spécial (candidat AMBIGUITE de
+  # la fiche) : la lecture est reçue, à défaut la sortie demande une qualification.
+  définition statut égal à
+    si non (assuré_avec_périodes_ouvrant_droit et non_cumulable_avec_la_pension_spéciale) alors HorsChamp
+    sinon
+      (selon avantage sous forme
+      -- AutreAvantage : HorsChamp
+      -- PensionOuFractionDuRégimeGénéral :
+        si avantage_se_rapportant_à_ces_périodes alors issue_dans_le_champ sinon HorsChamp
+      -- n'importe quel :
+        si avantage_se_rapportant_à_ces_périodes alors issue_dans_le_champ
+        sinon
+          (selon lecture_exigeant_le_rattachement sous forme
+          -- Absent : RattachementÀQualifier
+          -- Présent contenu exigé :
+            si exigé alors HorsChamp sinon issue_dans_le_champ))
+
+#[test]
+déclaration champ d'application TestVersementRachatPensionRégimeSpécialVersement:
+  cas champ d'application VersementRachatPensionRégimeSpécial
+
+champ d'application TestVersementRachatPensionRégimeSpécialVersement:
+  # LEGIARTI000006735532 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # pension rattachée, arrêté respecté, demande.
+  définition cas.avantage égal à PensionOuFractionDuRégimeGénéral
+  définition cas.assuré_avec_périodes_ouvrant_droit égal à vrai
+  définition cas.avantage_se_rapportant_à_ces_périodes égal à vrai
+  définition cas.lecture_exigeant_le_rattachement égal à Absent
+  définition cas.non_cumulable_avec_la_pension_spéciale égal à vrai
+  définition cas.conditions_de_l_arrêté_remplies égal à vrai
+  définition cas.demande_de_l_organisme_gestionnaire égal à vrai
+  assertion
+    selon cas.statut sous forme
+    -- VersementÀOpérer : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestVersementRachatPensionRégimeSpécialSansDemande:
+  cas champ d'application VersementRachatPensionRégimeSpécial
+
+champ d'application TestVersementRachatPensionRégimeSpécialSansDemande:
+  # LEGIARTI000006735532 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucune demande de l'organisme.
+  définition cas.avantage égal à PensionOuFractionDuRégimeGénéral
+  définition cas.assuré_avec_périodes_ouvrant_droit égal à vrai
+  définition cas.avantage_se_rapportant_à_ces_périodes égal à vrai
+  définition cas.lecture_exigeant_le_rattachement égal à Absent
+  définition cas.non_cumulable_avec_la_pension_spéciale égal à vrai
+  définition cas.conditions_de_l_arrêté_remplies égal à vrai
+  définition cas.demande_de_l_organisme_gestionnaire égal à faux
+  assertion
+    selon cas.statut sous forme
+    -- RachatPermisSansDemande : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestVersementRachatPensionRégimeSpécialSansArrêté:
+  cas champ d'application VersementRachatPensionRégimeSpécial
+
+champ d'application TestVersementRachatPensionRégimeSpécialSansArrêté:
+  # LEGIARTI000006735532 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # conditions de l'arrêté non remplies.
+  définition cas.avantage égal à PensionOuFractionDuRégimeGénéral
+  définition cas.assuré_avec_périodes_ouvrant_droit égal à vrai
+  définition cas.avantage_se_rapportant_à_ces_périodes égal à vrai
+  définition cas.lecture_exigeant_le_rattachement égal à Absent
+  définition cas.non_cumulable_avec_la_pension_spéciale égal à vrai
+  définition cas.conditions_de_l_arrêté_remplies égal à faux
+  définition cas.demande_de_l_organisme_gestionnaire égal à vrai
+  assertion
+    selon cas.statut sous forme
+    -- ConditionsDeLArrêtéNonRemplies : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestVersementRachatPensionRégimeSpécialPensionNonRattachée:
+  cas champ d'application VersementRachatPensionRégimeSpécial
+
+champ d'application TestVersementRachatPensionRégimeSpécialPensionNonRattachée:
+  # LEGIARTI000006735532 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # pension du régime général non rattachée : la lecture est sans effet.
+  définition cas.avantage égal à PensionOuFractionDuRégimeGénéral
+  définition cas.assuré_avec_périodes_ouvrant_droit égal à vrai
+  définition cas.avantage_se_rapportant_à_ces_périodes égal à faux
+  définition cas.lecture_exigeant_le_rattachement égal à Présent contenu faux
+  définition cas.non_cumulable_avec_la_pension_spéciale égal à vrai
+  définition cas.conditions_de_l_arrêté_remplies égal à vrai
+  définition cas.demande_de_l_organisme_gestionnaire égal à vrai
+  assertion
+    selon cas.statut sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestVersementRachatPensionRégimeSpécialAutreAvantage:
+  cas champ d'application VersementRachatPensionRégimeSpécial
+
+champ d'application TestVersementRachatPensionRégimeSpécialAutreAvantage:
+  # LEGIARTI000006735532 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # autre avantage.
+  définition cas.avantage égal à AutreAvantage
+  définition cas.assuré_avec_périodes_ouvrant_droit égal à vrai
+  définition cas.avantage_se_rapportant_à_ces_périodes égal à vrai
+  définition cas.lecture_exigeant_le_rattachement égal à Absent
+  définition cas.non_cumulable_avec_la_pension_spéciale égal à vrai
+  définition cas.conditions_de_l_arrêté_remplies égal à vrai
+  définition cas.demande_de_l_organisme_gestionnaire égal à vrai
+  assertion
+    selon cas.statut sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestVersementRachatPensionRégimeSpécialSansPériodes:
+  cas champ d'application VersementRachatPensionRégimeSpécial
+
+champ d'application TestVersementRachatPensionRégimeSpécialSansPériodes:
+  # LEGIARTI000006735532 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # assuré sans périodes ouvrant droit.
+  définition cas.avantage égal à PensionOuFractionDuRégimeGénéral
+  définition cas.assuré_avec_périodes_ouvrant_droit égal à faux
+  définition cas.avantage_se_rapportant_à_ces_périodes égal à vrai
+  définition cas.lecture_exigeant_le_rattachement égal à Absent
+  définition cas.non_cumulable_avec_la_pension_spéciale égal à vrai
+  définition cas.conditions_de_l_arrêté_remplies égal à vrai
+  définition cas.demande_de_l_organisme_gestionnaire égal à vrai
+  assertion
+    selon cas.statut sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestVersementRachatPensionRégimeSpécialCumulable:
+  cas champ d'application VersementRachatPensionRégimeSpécial
+
+champ d'application TestVersementRachatPensionRégimeSpécialCumulable:
+  # LEGIARTI000006735532 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # avantage cumulable.
+  définition cas.avantage égal à PensionOuFractionDuRégimeGénéral
+  définition cas.assuré_avec_périodes_ouvrant_droit égal à vrai
+  définition cas.avantage_se_rapportant_à_ces_périodes égal à vrai
+  définition cas.lecture_exigeant_le_rattachement égal à Absent
+  définition cas.non_cumulable_avec_la_pension_spéciale égal à faux
+  définition cas.conditions_de_l_arrêté_remplies égal à vrai
+  définition cas.demande_de_l_organisme_gestionnaire égal à vrai
+  assertion
+    selon cas.statut sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestVersementRachatPensionRégimeSpécialÀQualifier:
+  cas champ d'application VersementRachatPensionRégimeSpécial
+
+champ d'application TestVersementRachatPensionRégimeSpécialÀQualifier:
+  # LEGIARTI000006735532 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # retraites ouvrières non rattachées, lecture absente.
+  définition cas.avantage égal à RetraitesOuvrièresEtPaysannes
+  définition cas.assuré_avec_périodes_ouvrant_droit égal à vrai
+  définition cas.avantage_se_rapportant_à_ces_périodes égal à faux
+  définition cas.lecture_exigeant_le_rattachement égal à Absent
+  définition cas.non_cumulable_avec_la_pension_spéciale égal à vrai
+  définition cas.conditions_de_l_arrêté_remplies égal à vrai
+  définition cas.demande_de_l_organisme_gestionnaire égal à vrai
+  assertion
+    selon cas.statut sous forme
+    -- RattachementÀQualifier : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestVersementRachatPensionRégimeSpécialRattachementExigé:
+  cas champ d'application VersementRachatPensionRégimeSpécial
+
+champ d'application TestVersementRachatPensionRégimeSpécialRattachementExigé:
+  # LEGIARTI000006735532 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # lecture exigeant le rattachement.
+  définition cas.avantage égal à RetraitesOuvrièresEtPaysannes
+  définition cas.assuré_avec_périodes_ouvrant_droit égal à vrai
+  définition cas.avantage_se_rapportant_à_ces_périodes égal à faux
+  définition cas.lecture_exigeant_le_rattachement égal à Présent contenu vrai
+  définition cas.non_cumulable_avec_la_pension_spéciale égal à vrai
+  définition cas.conditions_de_l_arrêté_remplies égal à vrai
+  définition cas.demande_de_l_organisme_gestionnaire égal à vrai
+  assertion
+    selon cas.statut sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestVersementRachatPensionRégimeSpécialRattachementNonExigé:
+  cas champ d'application VersementRachatPensionRégimeSpécial
+
+champ d'application TestVersementRachatPensionRégimeSpécialRattachementNonExigé:
+  # LEGIARTI000006735532 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # lecture n'exigeant pas le rattachement.
+  définition cas.avantage égal à AssurancesSocialesAlsaceMoselle
+  définition cas.assuré_avec_périodes_ouvrant_droit égal à vrai
+  définition cas.avantage_se_rapportant_à_ces_périodes égal à faux
+  définition cas.lecture_exigeant_le_rattachement égal à Présent contenu faux
+  définition cas.non_cumulable_avec_la_pension_spéciale égal à vrai
+  définition cas.conditions_de_l_arrêté_remplies égal à vrai
+  définition cas.demande_de_l_organisme_gestionnaire égal à vrai
+  assertion
+    selon cas.statut sous forme
+    -- VersementÀOpérer : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestVersementRachatPensionRégimeSpécialAncienRattaché:
+  cas champ d'application VersementRachatPensionRégimeSpécial
+
+champ d'application TestVersementRachatPensionRégimeSpécialAncienRattaché:
+  # LEGIARTI000006735532 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # avantage d'Alsace-Moselle rattaché.
+  définition cas.avantage égal à AssurancesSocialesAlsaceMoselle
+  définition cas.assuré_avec_périodes_ouvrant_droit égal à vrai
+  définition cas.avantage_se_rapportant_à_ces_périodes égal à vrai
+  définition cas.lecture_exigeant_le_rattachement égal à Absent
+  définition cas.non_cumulable_avec_la_pension_spéciale égal à vrai
+  définition cas.conditions_de_l_arrêté_remplies égal à vrai
+  définition cas.demande_de_l_organisme_gestionnaire égal à faux
+  assertion
+    selon cas.statut sous forme
+    -- RachatPermisSansDemande : vrai
+    -- n'importe quel : faux
+```
