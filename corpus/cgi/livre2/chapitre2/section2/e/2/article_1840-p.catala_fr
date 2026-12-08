@@ -1,0 +1,174 @@
+#### Article 1840 P|LEGIARTI000006314039
+
+1. Ceux qui ont sciemment employé, vendu ou tenté de vendre des timbres mobiles ayant déjà servi, sont poursuivis devant le tribunal correctionnel et punis d'une amende de 3 750 €. En cas de récidive, la peine est d'un emprisonnement d'un mois et l'amende est doublée. Les dispositions du présent article sont applicables dans tous les cas où un impôt, une taxe ou un droit quelconque recouvré par l'administration fiscale est acquitté au moyen de l'apposition de timbres mobiles. 2. Les dispositions du premier alinéa du 1 sont applicables à ceux qui, dans une intention frauduleuse, ont altéré, employé, vendu ou tenté de vendre des papiers timbrés ayant déjà servi.
+
+Interface `PeinesReemploiTimbres1840P@v1`. Version applicable du 31 mars 2002 au 1er janvier 2029 exclu.
+
+L'appelant qualifie les faits, le prélèvement acquitté par timbres mobiles et la récidive. Les sorties sont
+la voie de poursuite et les peines prévues ; la peine prononcée et le concours ne sont pas traités.
+
+```catala
+déclaration champ d'application PeinesReemploiTimbres1840P:
+  entrée date_d_application contenu date
+  entrée appréciation_usage_vente_ou_tentative_de_vente_sciemment_de_timbres_mobiles_déjà_utilisés contenu booléen
+  entrée appréciation_altération_usage_vente_ou_tentative_de_vente_frauduleux_de_papiers_timbrés_déjà_utilisés contenu booléen
+  entrée appréciation_prélèvement_recouvré_par_l_administration_fiscale_et_acquitté_par_timbres_mobiles contenu booléen
+  entrée appréciation_récidive contenu booléen
+  résultat poursuite_devant_le_tribunal_correctionnel_prévue_selon_1840_p contenu booléen
+  résultat montant_d_amende_prévu_selon_1840_p contenu optionnel de argent
+  résultat durée_d_emprisonnement_prévue_en_récidive contenu optionnel de durée
+
+champ d'application PeinesReemploiTimbres1840P:
+  # LEGIARTI000006314039 : début de la version.
+  assertion date_d_application >= |2002-03-31|
+  # LEGIARTI000006314039 : fin de la version.
+  assertion date_d_application < |2029-01-01|
+
+  # CGI, article 1840 P, 1, premier et deuxième alinéas : timbres mobiles ayant servi, pour un prélèvement
+  # acquitté par timbres mobiles. 2 : papiers timbrés ayant servi, dans une intention frauduleuse.
+  définition poursuite_devant_le_tribunal_correctionnel_prévue_selon_1840_p égal à
+    (appréciation_usage_vente_ou_tentative_de_vente_sciemment_de_timbres_mobiles_déjà_utilisés
+      et appréciation_prélèvement_recouvré_par_l_administration_fiscale_et_acquitté_par_timbres_mobiles)
+    ou appréciation_altération_usage_vente_ou_tentative_de_vente_frauduleux_de_papiers_timbrés_déjà_utilisés
+
+  définition montant_d_amende_prévu_selon_1840_p égal à
+    si non poursuite_devant_le_tribunal_correctionnel_prévue_selon_1840_p alors Absent
+    sinon si appréciation_récidive
+    # CGI, article 1840 P, 1, premier alinéa : en cas de récidive, l'amende de 3 750 € est doublée.
+    alors Présent contenu (3 750 € * 2,0)
+    # CGI, article 1840 P, 1, premier alinéa : amende de 3 750 €.
+    sinon Présent contenu 3 750 €
+
+  définition durée_d_emprisonnement_prévue_en_récidive égal à
+    si poursuite_devant_le_tribunal_correctionnel_prévue_selon_1840_p
+      et appréciation_récidive
+    # CGI, article 1840 P, 1, premier alinéa : emprisonnement d'un mois en cas de récidive.
+    alors Présent contenu 1 mois
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestPeinesReemploiTimbres1840PTimbres:
+  cas champ d'application PeinesReemploiTimbres1840P
+
+champ d'application TestPeinesReemploiTimbres1840PTimbres:
+  # LEGIARTI000006314039 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # timbres mobiles ayant servi, sans récidive.
+  définition cas.appréciation_usage_vente_ou_tentative_de_vente_sciemment_de_timbres_mobiles_déjà_utilisés égal à vrai
+  définition cas.appréciation_altération_usage_vente_ou_tentative_de_vente_frauduleux_de_papiers_timbrés_déjà_utilisés égal à faux
+  définition cas.appréciation_prélèvement_recouvré_par_l_administration_fiscale_et_acquitté_par_timbres_mobiles égal à vrai
+  définition cas.appréciation_récidive égal à faux
+  assertion cas.poursuite_devant_le_tribunal_correctionnel_prévue_selon_1840_p
+  assertion cas.montant_d_amende_prévu_selon_1840_p = Présent contenu 3 750 €
+  # CGI, article 1840 P, 1 : un mois.
+  assertion
+    selon cas.durée_d_emprisonnement_prévue_en_récidive sous forme
+    -- Présent contenu peine : faux
+    -- Absent : vrai
+
+#[test]
+déclaration champ d'application TestPeinesReemploiTimbres1840PTimbresRécidive:
+  cas champ d'application PeinesReemploiTimbres1840P
+
+champ d'application TestPeinesReemploiTimbres1840PTimbresRécidive:
+  # LEGIARTI000006314039 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # récidive : 2 × 3 750 € = 7 500 € et un mois.
+  définition cas.appréciation_usage_vente_ou_tentative_de_vente_sciemment_de_timbres_mobiles_déjà_utilisés égal à vrai
+  définition cas.appréciation_altération_usage_vente_ou_tentative_de_vente_frauduleux_de_papiers_timbrés_déjà_utilisés égal à faux
+  définition cas.appréciation_prélèvement_recouvré_par_l_administration_fiscale_et_acquitté_par_timbres_mobiles égal à vrai
+  définition cas.appréciation_récidive égal à vrai
+  assertion cas.poursuite_devant_le_tribunal_correctionnel_prévue_selon_1840_p
+  assertion cas.montant_d_amende_prévu_selon_1840_p = Présent contenu 7 500 €
+  # CGI, article 1840 P, 1 : un mois.
+  assertion
+    selon cas.durée_d_emprisonnement_prévue_en_récidive sous forme
+    -- Présent contenu peine : peine = 1 mois
+    -- Absent : faux
+
+#[test]
+déclaration champ d'application TestPeinesReemploiTimbres1840PPapiers:
+  cas champ d'application PeinesReemploiTimbres1840P
+
+champ d'application TestPeinesReemploiTimbres1840PPapiers:
+  # LEGIARTI000006314039 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # papiers timbrés, sans condition de timbres mobiles.
+  définition cas.appréciation_usage_vente_ou_tentative_de_vente_sciemment_de_timbres_mobiles_déjà_utilisés égal à faux
+  définition cas.appréciation_altération_usage_vente_ou_tentative_de_vente_frauduleux_de_papiers_timbrés_déjà_utilisés égal à vrai
+  définition cas.appréciation_prélèvement_recouvré_par_l_administration_fiscale_et_acquitté_par_timbres_mobiles égal à faux
+  définition cas.appréciation_récidive égal à faux
+  assertion cas.poursuite_devant_le_tribunal_correctionnel_prévue_selon_1840_p
+  assertion cas.montant_d_amende_prévu_selon_1840_p = Présent contenu 3 750 €
+  # CGI, article 1840 P, 1 : un mois.
+  assertion
+    selon cas.durée_d_emprisonnement_prévue_en_récidive sous forme
+    -- Présent contenu peine : faux
+    -- Absent : vrai
+
+#[test]
+déclaration champ d'application TestPeinesReemploiTimbres1840PPapiersRécidive:
+  cas champ d'application PeinesReemploiTimbres1840P
+
+champ d'application TestPeinesReemploiTimbres1840PPapiersRécidive:
+  # LEGIARTI000006314039 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # papiers timbrés en récidive.
+  définition cas.appréciation_usage_vente_ou_tentative_de_vente_sciemment_de_timbres_mobiles_déjà_utilisés égal à faux
+  définition cas.appréciation_altération_usage_vente_ou_tentative_de_vente_frauduleux_de_papiers_timbrés_déjà_utilisés égal à vrai
+  définition cas.appréciation_prélèvement_recouvré_par_l_administration_fiscale_et_acquitté_par_timbres_mobiles égal à faux
+  définition cas.appréciation_récidive égal à vrai
+  assertion cas.poursuite_devant_le_tribunal_correctionnel_prévue_selon_1840_p
+  assertion cas.montant_d_amende_prévu_selon_1840_p = Présent contenu 7 500 €
+  # CGI, article 1840 P, 1 : un mois.
+  assertion
+    selon cas.durée_d_emprisonnement_prévue_en_récidive sous forme
+    -- Présent contenu peine : peine = 1 mois
+    -- Absent : faux
+
+#[test]
+déclaration champ d'application TestPeinesReemploiTimbres1840PHorsChampMobiles:
+  cas champ d'application PeinesReemploiTimbres1840P
+
+champ d'application TestPeinesReemploiTimbres1840PHorsChampMobiles:
+  # LEGIARTI000006314039 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # timbres mobiles hors d'un prélèvement recouvré par l'administration fiscale.
+  définition cas.appréciation_usage_vente_ou_tentative_de_vente_sciemment_de_timbres_mobiles_déjà_utilisés égal à vrai
+  définition cas.appréciation_altération_usage_vente_ou_tentative_de_vente_frauduleux_de_papiers_timbrés_déjà_utilisés égal à faux
+  définition cas.appréciation_prélèvement_recouvré_par_l_administration_fiscale_et_acquitté_par_timbres_mobiles égal à faux
+  définition cas.appréciation_récidive égal à vrai
+  assertion non cas.poursuite_devant_le_tribunal_correctionnel_prévue_selon_1840_p
+  assertion cas.montant_d_amende_prévu_selon_1840_p = Absent
+  # CGI, article 1840 P, 1 : un mois.
+  assertion
+    selon cas.durée_d_emprisonnement_prévue_en_récidive sous forme
+    -- Présent contenu peine : faux
+    -- Absent : vrai
+
+#[test]
+déclaration champ d'application TestPeinesReemploiTimbres1840PAucunFait:
+  cas champ d'application PeinesReemploiTimbres1840P
+
+champ d'application TestPeinesReemploiTimbres1840PAucunFait:
+  # LEGIARTI000006314039 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucun fait qualifié.
+  définition cas.appréciation_usage_vente_ou_tentative_de_vente_sciemment_de_timbres_mobiles_déjà_utilisés égal à faux
+  définition cas.appréciation_altération_usage_vente_ou_tentative_de_vente_frauduleux_de_papiers_timbrés_déjà_utilisés égal à faux
+  définition cas.appréciation_prélèvement_recouvré_par_l_administration_fiscale_et_acquitté_par_timbres_mobiles égal à vrai
+  définition cas.appréciation_récidive égal à vrai
+  assertion non cas.poursuite_devant_le_tribunal_correctionnel_prévue_selon_1840_p
+  assertion cas.montant_d_amende_prévu_selon_1840_p = Absent
+  # CGI, article 1840 P, 1 : un mois.
+  assertion
+    selon cas.durée_d_emprisonnement_prévue_en_récidive sous forme
+    -- Présent contenu peine : faux
+    -- Absent : vrai
+```
