@@ -1,0 +1,148 @@
+#### Article A931-3-6|LEGIARTI000006734963
+
+Les copies ou extraits de procès-verbaux des délibérations sont valablement certifiés par le président du conseil d'administration ou le vice-président ou, en cas d'empêchement, par tout administrateur. Au cours de la liquidation de l'institution de prévoyance ou de l'union d'institutions de prévoyance, ces copies ou extraits sont valablement certifiés par un seul liquidateur.
+
+Interface `CertificationProcesVerbauxA93136@v1`. Version applicable à compter du 4 mai 2000, sans date de fin connue.
+
+L’appelant qualifie la pièce, la qualité du signataire, l’empêchement et la liquidation. La sortie dit si la certification est valable au titre de la qualité du signataire ; `Absent` signifie « à qualifier ».
+
+```catala
+déclaration énumération CertificationProcesVerbauxA93136Qualité:
+  -- Président
+  -- VicePrésident
+  -- AutreAdministrateur
+  -- Liquidateur
+  -- AutrePersonne
+
+déclaration champ d'application CertificationProcesVerbauxA93136:
+  entrée date_d_application contenu date
+  entrée appréciation_copie_ou_extrait_du_procès_verbal_de_délibération_concerné contenu booléen
+  entrée appréciation_institution_ou_union_en_liquidation contenu booléen
+  entrée appréciation_qualité_du_signataire contenu CertificationProcesVerbauxA93136Qualité
+  entrée appréciation_empêchement_ouvrant_la_certification_subsidiaire contenu booléen
+  résultat certification_valable_selon_a_931_3_6 contenu optionnel de booléen
+  interne habilité_en_régime_ordinaire contenu booléen
+
+champ d'application CertificationProcesVerbauxA93136:
+  # CSS, article A931-3-6, LEGIARTI000006734963 : version applicable à compter du 4 mai 2000.
+  assertion date_d_application >= |2000-05-04|
+
+  # CSS, article A931-3-6, première phrase : président, vice-président ou, en cas d'empêchement, tout administrateur.
+  définition habilité_en_régime_ordinaire égal à
+    selon appréciation_qualité_du_signataire sous forme
+    -- Président : vrai
+    -- VicePrésident : vrai
+    -- AutreAdministrateur : appréciation_empêchement_ouvrant_la_certification_subsidiaire
+    -- Liquidateur : faux
+    -- AutrePersonne : faux
+
+  # TODO juridique : pendant la liquidation, la seconde phrase peut être exclusive ou ajouter le liquidateur aux
+  # signataires ordinaires ; Absent quand les deux lectures diffèrent (fiche, candidat AMBIGUITE).
+  définition certification_valable_selon_a_931_3_6 égal à
+    si non appréciation_copie_ou_extrait_du_procès_verbal_de_délibération_concerné alors Présent contenu faux
+    sinon si non appréciation_institution_ou_union_en_liquidation alors
+      Présent contenu habilité_en_régime_ordinaire
+    # CSS, article A931-3-6, seconde phrase : un seul liquidateur suffit pendant la liquidation.
+    sinon si
+      (selon appréciation_qualité_du_signataire sous forme
+       -- Liquidateur : vrai
+       -- n'importe quel : faux)
+    alors Présent contenu vrai
+    sinon si habilité_en_régime_ordinaire alors Absent
+    sinon Présent contenu faux
+
+#[test]
+déclaration champ d'application TestCertificationProcesVerbauxA93136:
+  président champ d'application CertificationProcesVerbauxA93136
+  vice_président champ d'application CertificationProcesVerbauxA93136
+  administrateur_empêchement champ d'application CertificationProcesVerbauxA93136
+  administrateur_sans_empêchement champ d'application CertificationProcesVerbauxA93136
+  liquidateur_hors_liquidation champ d'application CertificationProcesVerbauxA93136
+  autre_personne champ d'application CertificationProcesVerbauxA93136
+  autre_pièce champ d'application CertificationProcesVerbauxA93136
+  liquidateur champ d'application CertificationProcesVerbauxA93136
+  président_en_liquidation champ d'application CertificationProcesVerbauxA93136
+  autre_en_liquidation champ d'application CertificationProcesVerbauxA93136
+
+champ d'application TestCertificationProcesVerbauxA93136:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  # LEGIARTI000006734963, date de début de la version.
+  définition président.date_d_application égal à |2000-05-04|
+  définition président.appréciation_copie_ou_extrait_du_procès_verbal_de_délibération_concerné égal à vrai
+  définition président.appréciation_institution_ou_union_en_liquidation égal à faux
+  définition président.appréciation_qualité_du_signataire égal à CertificationProcesVerbauxA93136Qualité.Président
+  définition président.appréciation_empêchement_ouvrant_la_certification_subsidiaire égal à faux
+  assertion président.certification_valable_selon_a_931_3_6 = Présent contenu vrai
+
+  # LEGIARTI000006734963, date de début de la version.
+  définition vice_président.date_d_application égal à |2000-05-04|
+  définition vice_président.appréciation_copie_ou_extrait_du_procès_verbal_de_délibération_concerné égal à vrai
+  définition vice_président.appréciation_institution_ou_union_en_liquidation égal à faux
+  définition vice_président.appréciation_qualité_du_signataire égal à CertificationProcesVerbauxA93136Qualité.VicePrésident
+  définition vice_président.appréciation_empêchement_ouvrant_la_certification_subsidiaire égal à faux
+  assertion vice_président.certification_valable_selon_a_931_3_6 = Présent contenu vrai
+
+  # LEGIARTI000006734963, date de début de la version.
+  définition administrateur_empêchement.date_d_application égal à |2000-05-04|
+  définition administrateur_empêchement.appréciation_copie_ou_extrait_du_procès_verbal_de_délibération_concerné égal à vrai
+  définition administrateur_empêchement.appréciation_institution_ou_union_en_liquidation égal à faux
+  définition administrateur_empêchement.appréciation_qualité_du_signataire égal à CertificationProcesVerbauxA93136Qualité.AutreAdministrateur
+  définition administrateur_empêchement.appréciation_empêchement_ouvrant_la_certification_subsidiaire égal à vrai
+  assertion administrateur_empêchement.certification_valable_selon_a_931_3_6 = Présent contenu vrai
+
+  # LEGIARTI000006734963, date de début de la version.
+  définition administrateur_sans_empêchement.date_d_application égal à |2000-05-04|
+  définition administrateur_sans_empêchement.appréciation_copie_ou_extrait_du_procès_verbal_de_délibération_concerné égal à vrai
+  définition administrateur_sans_empêchement.appréciation_institution_ou_union_en_liquidation égal à faux
+  définition administrateur_sans_empêchement.appréciation_qualité_du_signataire égal à CertificationProcesVerbauxA93136Qualité.AutreAdministrateur
+  définition administrateur_sans_empêchement.appréciation_empêchement_ouvrant_la_certification_subsidiaire égal à faux
+  assertion administrateur_sans_empêchement.certification_valable_selon_a_931_3_6 = Présent contenu faux
+
+  # LEGIARTI000006734963, date de début de la version.
+  définition liquidateur_hors_liquidation.date_d_application égal à |2000-05-04|
+  définition liquidateur_hors_liquidation.appréciation_copie_ou_extrait_du_procès_verbal_de_délibération_concerné égal à vrai
+  définition liquidateur_hors_liquidation.appréciation_institution_ou_union_en_liquidation égal à faux
+  définition liquidateur_hors_liquidation.appréciation_qualité_du_signataire égal à CertificationProcesVerbauxA93136Qualité.Liquidateur
+  définition liquidateur_hors_liquidation.appréciation_empêchement_ouvrant_la_certification_subsidiaire égal à vrai
+  assertion liquidateur_hors_liquidation.certification_valable_selon_a_931_3_6 = Présent contenu faux
+
+  # LEGIARTI000006734963, date de début de la version.
+  définition autre_personne.date_d_application égal à |2000-05-04|
+  définition autre_personne.appréciation_copie_ou_extrait_du_procès_verbal_de_délibération_concerné égal à vrai
+  définition autre_personne.appréciation_institution_ou_union_en_liquidation égal à faux
+  définition autre_personne.appréciation_qualité_du_signataire égal à CertificationProcesVerbauxA93136Qualité.AutrePersonne
+  définition autre_personne.appréciation_empêchement_ouvrant_la_certification_subsidiaire égal à vrai
+  assertion autre_personne.certification_valable_selon_a_931_3_6 = Présent contenu faux
+
+  # LEGIARTI000006734963, date de début de la version.
+  définition autre_pièce.date_d_application égal à |2000-05-04|
+  définition autre_pièce.appréciation_copie_ou_extrait_du_procès_verbal_de_délibération_concerné égal à faux
+  définition autre_pièce.appréciation_institution_ou_union_en_liquidation égal à faux
+  définition autre_pièce.appréciation_qualité_du_signataire égal à CertificationProcesVerbauxA93136Qualité.Président
+  définition autre_pièce.appréciation_empêchement_ouvrant_la_certification_subsidiaire égal à faux
+  assertion autre_pièce.certification_valable_selon_a_931_3_6 = Présent contenu faux
+
+  # LEGIARTI000006734963, date de début de la version.
+  définition liquidateur.date_d_application égal à |2000-05-04|
+  définition liquidateur.appréciation_copie_ou_extrait_du_procès_verbal_de_délibération_concerné égal à vrai
+  définition liquidateur.appréciation_institution_ou_union_en_liquidation égal à vrai
+  définition liquidateur.appréciation_qualité_du_signataire égal à CertificationProcesVerbauxA93136Qualité.Liquidateur
+  définition liquidateur.appréciation_empêchement_ouvrant_la_certification_subsidiaire égal à faux
+  assertion liquidateur.certification_valable_selon_a_931_3_6 = Présent contenu vrai
+
+  # LEGIARTI000006734963, date de début de la version.
+  définition président_en_liquidation.date_d_application égal à |2000-05-04|
+  définition président_en_liquidation.appréciation_copie_ou_extrait_du_procès_verbal_de_délibération_concerné égal à vrai
+  définition président_en_liquidation.appréciation_institution_ou_union_en_liquidation égal à vrai
+  définition président_en_liquidation.appréciation_qualité_du_signataire égal à CertificationProcesVerbauxA93136Qualité.Président
+  définition président_en_liquidation.appréciation_empêchement_ouvrant_la_certification_subsidiaire égal à faux
+  assertion président_en_liquidation.certification_valable_selon_a_931_3_6 = Absent
+
+  # LEGIARTI000006734963, date de début de la version.
+  définition autre_en_liquidation.date_d_application égal à |2000-05-04|
+  définition autre_en_liquidation.appréciation_copie_ou_extrait_du_procès_verbal_de_délibération_concerné égal à vrai
+  définition autre_en_liquidation.appréciation_institution_ou_union_en_liquidation égal à vrai
+  définition autre_en_liquidation.appréciation_qualité_du_signataire égal à CertificationProcesVerbauxA93136Qualité.AutrePersonne
+  définition autre_en_liquidation.appréciation_empêchement_ouvrant_la_certification_subsidiaire égal à faux
+  assertion autre_en_liquidation.certification_valable_selon_a_931_3_6 = Présent contenu faux
+```

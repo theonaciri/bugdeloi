@@ -1,0 +1,283 @@
+#### Article A931-3-34|LEGIARTI000006734994
+
+Les statuts prévoient que les commissaires aux comptes sont convoqués, selon les cas, à toute commission paritaire ou assemblée générale au plus tard lors de la convocation des membres de celles-ci. Ils sont convoqués, s'il y a lieu, à une réunion du conseil d'administration en même temps que les administrateurs eux-mêmes. La convocation des commissaires aux comptes est faite par lettre recommandée avec demande d'avis de réception.
+
+Interface `ConvocationCommissairePrevoyance@v1`. Version applicable à compter du 4 mai 2000, sans date de fin connue.
+
+L’appelant décrit la réunion, la convocation de référence et celle du commissaire aux comptes ; les rangs ordonnent les envois d’une même réunion. Les deux sorties contrôlent séparément le moment et la forme.
+
+```catala
+déclaration énumération ConvocationCommissairePrevoyanceAppreciationConseil:
+  -- ConvocationRequise
+  -- ConvocationNonRequise
+  -- ConvocationAuConseilIndéterminée
+
+déclaration structure ConvocationCommissairePrevoyanceConseil:
+  donnée appréciation_convocation_au_conseil contenu ConvocationCommissairePrevoyanceAppreciationConseil
+
+déclaration énumération ConvocationCommissairePrevoyanceReunion:
+  -- CommissionParitaire
+  -- AssembléeGénérale
+  -- ConseilDAdministration contenu ConvocationCommissairePrevoyanceConseil
+
+déclaration énumération ConvocationCommissairePrevoyanceReference:
+  -- RéférenceNonEnvoyée
+  -- ExistenceRéférenceIndéterminée
+  -- RéférenceEnvoyée contenu optionnel de entier
+
+déclaration énumération ConvocationCommissairePrevoyanceForme:
+  -- RecommandéeAvecDemandeAvis
+  -- AutreForme
+  -- FormeInconnue
+
+déclaration structure ConvocationCommissairePrevoyanceEnvoiDocumente:
+  donnée rang_d_envoi contenu optionnel de entier
+  donnée forme_d_envoi contenu ConvocationCommissairePrevoyanceForme
+
+déclaration énumération ConvocationCommissairePrevoyanceEnvoi:
+  -- CommissaireNonConvoqué
+  -- ExistenceEnvoiIndéterminée
+  -- CommissaireConvoqué contenu ConvocationCommissairePrevoyanceEnvoiDocumente
+
+déclaration énumération ConvocationCommissairePrevoyanceMoment:
+  -- MomentHorsChamp
+  -- AttenteDeLaRéférence
+  -- CommissaireSansEnvoi
+  -- MomentRespecté
+  -- MomentMéconnu
+  -- MomentIndéterminé
+
+déclaration énumération ConvocationCommissairePrevoyanceControleForme:
+  -- FormeSansEnvoi
+  -- FormeRespectée
+  -- FormeMéconnue
+  -- FormeIndéterminée
+
+déclaration champ d'application ConvocationCommissairePrevoyance:
+  entrée date_d_application contenu date
+  entrée réunion contenu ConvocationCommissairePrevoyanceReunion
+  entrée convocation_de_référence contenu ConvocationCommissairePrevoyanceReference
+  entrée convocation_du_commissaire contenu ConvocationCommissairePrevoyanceEnvoi
+  résultat contrôle_du_moment contenu ConvocationCommissairePrevoyanceMoment
+  résultat contrôle_de_la_forme contenu ConvocationCommissairePrevoyanceControleForme
+  interne moment_à_comparer contenu ConvocationCommissairePrevoyanceMoment dépend de rang_de_référence contenu entier, rang_du_commissaire contenu entier
+  interne moment_quand_la_règle_s_applique contenu ConvocationCommissairePrevoyanceMoment
+  interne réunion_du_conseil contenu booléen
+
+champ d'application ConvocationCommissairePrevoyance:
+  # CSS, article A931-3-34, LEGIARTI000006734994 : version applicable à compter du 4 mai 2000.
+  assertion date_d_application >= |2000-05-04|
+
+  définition réunion_du_conseil égal à
+    selon réunion sous forme
+    -- ConseilDAdministration contenu conseil : vrai
+    -- n'importe quel : faux
+
+  # CSS, article A931-3-34, deux premières phrases : au conseil, « en même temps que les administrateurs » ;
+  # en commission paritaire ou assemblée générale, « au plus tard lors de la convocation des membres ».
+  définition moment_à_comparer de rang_de_référence, rang_du_commissaire égal à
+    si réunion_du_conseil alors
+      (si rang_du_commissaire = rang_de_référence alors ConvocationCommissairePrevoyanceMoment.MomentRespecté
+       sinon ConvocationCommissairePrevoyanceMoment.MomentMéconnu)
+    sinon si rang_du_commissaire <= rang_de_référence alors ConvocationCommissairePrevoyanceMoment.MomentRespecté
+    sinon ConvocationCommissairePrevoyanceMoment.MomentMéconnu
+
+  # CSS, article A931-3-34 : le contrôle du moment suppose la convocation de référence, puis celle du commissaire.
+  définition moment_quand_la_règle_s_applique égal à
+    selon convocation_de_référence sous forme
+    -- RéférenceNonEnvoyée : ConvocationCommissairePrevoyanceMoment.AttenteDeLaRéférence
+    -- ExistenceRéférenceIndéterminée : ConvocationCommissairePrevoyanceMoment.MomentIndéterminé
+    -- RéférenceEnvoyée contenu rang_éventuel_de_référence :
+      (selon convocation_du_commissaire sous forme
+       -- CommissaireNonConvoqué : ConvocationCommissairePrevoyanceMoment.CommissaireSansEnvoi
+       -- ExistenceEnvoiIndéterminée : ConvocationCommissairePrevoyanceMoment.MomentIndéterminé
+       -- CommissaireConvoqué contenu envoi :
+         (selon rang_éventuel_de_référence sous forme
+          -- Absent : ConvocationCommissairePrevoyanceMoment.MomentIndéterminé
+          -- Présent contenu rang_de_référence :
+            (selon envoi.rang_d_envoi sous forme
+             -- Absent : ConvocationCommissairePrevoyanceMoment.MomentIndéterminé
+             -- Présent contenu rang_du_commissaire :
+               (moment_à_comparer de rang_de_référence, rang_du_commissaire))))
+
+  # CSS, article A931-3-34, deuxième phrase : au conseil, les commissaires ne sont convoqués que « s'il y a lieu ».
+  définition contrôle_du_moment égal à
+    selon réunion sous forme
+    -- CommissionParitaire : moment_quand_la_règle_s_applique
+    -- AssembléeGénérale : moment_quand_la_règle_s_applique
+    -- ConseilDAdministration contenu conseil :
+      (selon conseil.appréciation_convocation_au_conseil sous forme
+       -- ConvocationRequise : moment_quand_la_règle_s_applique
+       -- ConvocationNonRequise : ConvocationCommissairePrevoyanceMoment.MomentHorsChamp
+       -- ConvocationAuConseilIndéterminée : ConvocationCommissairePrevoyanceMoment.MomentIndéterminé)
+
+  # CSS, article A931-3-34, troisième phrase : lettre recommandée avec demande d'avis de réception.
+  définition contrôle_de_la_forme égal à
+    selon convocation_du_commissaire sous forme
+    -- CommissaireNonConvoqué : ConvocationCommissairePrevoyanceControleForme.FormeSansEnvoi
+    -- ExistenceEnvoiIndéterminée : ConvocationCommissairePrevoyanceControleForme.FormeIndéterminée
+    -- CommissaireConvoqué contenu envoi :
+      (selon envoi.forme_d_envoi sous forme
+       -- RecommandéeAvecDemandeAvis : ConvocationCommissairePrevoyanceControleForme.FormeRespectée
+       -- AutreForme : ConvocationCommissairePrevoyanceControleForme.FormeMéconnue
+       -- FormeInconnue : ConvocationCommissairePrevoyanceControleForme.FormeIndéterminée)
+
+#[test]
+déclaration champ d'application TestConvocationCommissairePrevoyance:
+  antérieur_assemblée champ d'application ConvocationCommissairePrevoyance
+  simultané_commission champ d'application ConvocationCommissairePrevoyance
+  postérieur_assemblée champ d'application ConvocationCommissairePrevoyance
+  antérieur_conseil champ d'application ConvocationCommissairePrevoyance
+  simultané_conseil champ d'application ConvocationCommissairePrevoyance
+  postérieur_conseil champ d'application ConvocationCommissairePrevoyance
+  conseil_non_requis champ d'application ConvocationCommissairePrevoyance
+  conseil_indéterminé champ d'application ConvocationCommissairePrevoyance
+  référence_non_envoyée champ d'application ConvocationCommissairePrevoyance
+  référence_indéterminée champ d'application ConvocationCommissairePrevoyance
+  sans_envoi champ d'application ConvocationCommissairePrevoyance
+  envoi_indéterminé champ d'application ConvocationCommissairePrevoyance
+  rang_référence_inconnu champ d'application ConvocationCommissairePrevoyance
+  rang_commissaire_inconnu champ d'application ConvocationCommissairePrevoyance
+
+champ d'application TestConvocationCommissairePrevoyance:
+  # Cas d'essai synthétique : rangs et envois choisis pour le test, absents du texte.
+  # LEGIARTI000006734994, date de début de la version.
+  définition antérieur_assemblée.date_d_application égal à |2000-05-04|
+  définition antérieur_assemblée.réunion égal à ConvocationCommissairePrevoyanceReunion.AssembléeGénérale
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition antérieur_assemblée.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.RéférenceEnvoyée contenu (Présent contenu 2)
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition antérieur_assemblée.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.CommissaireConvoqué contenu (ConvocationCommissairePrevoyanceEnvoiDocumente { -- rang_d_envoi: Présent contenu 1 -- forme_d_envoi: ConvocationCommissairePrevoyanceForme.RecommandéeAvecDemandeAvis })
+  assertion antérieur_assemblée.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.MomentRespecté
+  assertion antérieur_assemblée.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeRespectée
+
+  # LEGIARTI000006734994, date de début de la version.
+  définition simultané_commission.date_d_application égal à |2000-05-04|
+  définition simultané_commission.réunion égal à ConvocationCommissairePrevoyanceReunion.CommissionParitaire
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition simultané_commission.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.RéférenceEnvoyée contenu (Présent contenu 2)
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition simultané_commission.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.CommissaireConvoqué contenu (ConvocationCommissairePrevoyanceEnvoiDocumente { -- rang_d_envoi: Présent contenu 2 -- forme_d_envoi: ConvocationCommissairePrevoyanceForme.RecommandéeAvecDemandeAvis })
+  assertion simultané_commission.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.MomentRespecté
+  assertion simultané_commission.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeRespectée
+
+  # LEGIARTI000006734994, date de début de la version.
+  définition postérieur_assemblée.date_d_application égal à |2000-05-04|
+  définition postérieur_assemblée.réunion égal à ConvocationCommissairePrevoyanceReunion.AssembléeGénérale
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition postérieur_assemblée.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.RéférenceEnvoyée contenu (Présent contenu 2)
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition postérieur_assemblée.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.CommissaireConvoqué contenu (ConvocationCommissairePrevoyanceEnvoiDocumente { -- rang_d_envoi: Présent contenu 3 -- forme_d_envoi: ConvocationCommissairePrevoyanceForme.AutreForme })
+  assertion postérieur_assemblée.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.MomentMéconnu
+  assertion postérieur_assemblée.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeMéconnue
+
+  # LEGIARTI000006734994, date de début de la version.
+  définition antérieur_conseil.date_d_application égal à |2000-05-04|
+  définition antérieur_conseil.réunion égal à ConvocationCommissairePrevoyanceReunion.ConseilDAdministration contenu (ConvocationCommissairePrevoyanceConseil { -- appréciation_convocation_au_conseil: ConvocationCommissairePrevoyanceAppreciationConseil.ConvocationRequise })
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition antérieur_conseil.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.RéférenceEnvoyée contenu (Présent contenu 2)
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition antérieur_conseil.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.CommissaireConvoqué contenu (ConvocationCommissairePrevoyanceEnvoiDocumente { -- rang_d_envoi: Présent contenu 1 -- forme_d_envoi: ConvocationCommissairePrevoyanceForme.RecommandéeAvecDemandeAvis })
+  assertion antérieur_conseil.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.MomentMéconnu
+  assertion antérieur_conseil.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeRespectée
+
+  # LEGIARTI000006734994, date de début de la version.
+  définition simultané_conseil.date_d_application égal à |2000-05-04|
+  définition simultané_conseil.réunion égal à ConvocationCommissairePrevoyanceReunion.ConseilDAdministration contenu (ConvocationCommissairePrevoyanceConseil { -- appréciation_convocation_au_conseil: ConvocationCommissairePrevoyanceAppreciationConseil.ConvocationRequise })
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition simultané_conseil.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.RéférenceEnvoyée contenu (Présent contenu 2)
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition simultané_conseil.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.CommissaireConvoqué contenu (ConvocationCommissairePrevoyanceEnvoiDocumente { -- rang_d_envoi: Présent contenu 2 -- forme_d_envoi: ConvocationCommissairePrevoyanceForme.FormeInconnue })
+  assertion simultané_conseil.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.MomentRespecté
+  assertion simultané_conseil.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeIndéterminée
+
+  # LEGIARTI000006734994, date de début de la version.
+  définition postérieur_conseil.date_d_application égal à |2000-05-04|
+  définition postérieur_conseil.réunion égal à ConvocationCommissairePrevoyanceReunion.ConseilDAdministration contenu (ConvocationCommissairePrevoyanceConseil { -- appréciation_convocation_au_conseil: ConvocationCommissairePrevoyanceAppreciationConseil.ConvocationRequise })
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition postérieur_conseil.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.RéférenceEnvoyée contenu (Présent contenu 2)
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition postérieur_conseil.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.CommissaireConvoqué contenu (ConvocationCommissairePrevoyanceEnvoiDocumente { -- rang_d_envoi: Présent contenu 3 -- forme_d_envoi: ConvocationCommissairePrevoyanceForme.RecommandéeAvecDemandeAvis })
+  assertion postérieur_conseil.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.MomentMéconnu
+  assertion postérieur_conseil.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeRespectée
+
+  # LEGIARTI000006734994, date de début de la version.
+  définition conseil_non_requis.date_d_application égal à |2000-05-04|
+  définition conseil_non_requis.réunion égal à ConvocationCommissairePrevoyanceReunion.ConseilDAdministration contenu (ConvocationCommissairePrevoyanceConseil { -- appréciation_convocation_au_conseil: ConvocationCommissairePrevoyanceAppreciationConseil.ConvocationNonRequise })
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition conseil_non_requis.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.RéférenceEnvoyée contenu (Présent contenu 2)
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition conseil_non_requis.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.CommissaireConvoqué contenu (ConvocationCommissairePrevoyanceEnvoiDocumente { -- rang_d_envoi: Présent contenu 1 -- forme_d_envoi: ConvocationCommissairePrevoyanceForme.RecommandéeAvecDemandeAvis })
+  assertion conseil_non_requis.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.MomentHorsChamp
+  assertion conseil_non_requis.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeRespectée
+
+  # LEGIARTI000006734994, date de début de la version.
+  définition conseil_indéterminé.date_d_application égal à |2000-05-04|
+  définition conseil_indéterminé.réunion égal à ConvocationCommissairePrevoyanceReunion.ConseilDAdministration contenu (ConvocationCommissairePrevoyanceConseil { -- appréciation_convocation_au_conseil: ConvocationCommissairePrevoyanceAppreciationConseil.ConvocationAuConseilIndéterminée })
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition conseil_indéterminé.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.RéférenceEnvoyée contenu (Présent contenu 2)
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition conseil_indéterminé.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.CommissaireConvoqué contenu (ConvocationCommissairePrevoyanceEnvoiDocumente { -- rang_d_envoi: Présent contenu 2 -- forme_d_envoi: ConvocationCommissairePrevoyanceForme.RecommandéeAvecDemandeAvis })
+  assertion conseil_indéterminé.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.MomentIndéterminé
+  assertion conseil_indéterminé.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeRespectée
+
+  # LEGIARTI000006734994, date de début de la version.
+  définition référence_non_envoyée.date_d_application égal à |2000-05-04|
+  définition référence_non_envoyée.réunion égal à ConvocationCommissairePrevoyanceReunion.AssembléeGénérale
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition référence_non_envoyée.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.RéférenceNonEnvoyée
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition référence_non_envoyée.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.CommissaireNonConvoqué
+  assertion référence_non_envoyée.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.AttenteDeLaRéférence
+  assertion référence_non_envoyée.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeSansEnvoi
+
+  # LEGIARTI000006734994, date de début de la version.
+  définition référence_indéterminée.date_d_application égal à |2000-05-04|
+  définition référence_indéterminée.réunion égal à ConvocationCommissairePrevoyanceReunion.AssembléeGénérale
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition référence_indéterminée.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.ExistenceRéférenceIndéterminée
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition référence_indéterminée.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.CommissaireConvoqué contenu (ConvocationCommissairePrevoyanceEnvoiDocumente { -- rang_d_envoi: Présent contenu 1 -- forme_d_envoi: ConvocationCommissairePrevoyanceForme.RecommandéeAvecDemandeAvis })
+  assertion référence_indéterminée.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.MomentIndéterminé
+  assertion référence_indéterminée.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeRespectée
+
+  # LEGIARTI000006734994, date de début de la version.
+  définition sans_envoi.date_d_application égal à |2000-05-04|
+  définition sans_envoi.réunion égal à ConvocationCommissairePrevoyanceReunion.AssembléeGénérale
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition sans_envoi.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.RéférenceEnvoyée contenu (Absent)
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition sans_envoi.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.CommissaireNonConvoqué
+  assertion sans_envoi.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.CommissaireSansEnvoi
+  assertion sans_envoi.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeSansEnvoi
+
+  # LEGIARTI000006734994, date de début de la version.
+  définition envoi_indéterminé.date_d_application égal à |2000-05-04|
+  définition envoi_indéterminé.réunion égal à ConvocationCommissairePrevoyanceReunion.AssembléeGénérale
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition envoi_indéterminé.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.RéférenceEnvoyée contenu (Présent contenu 2)
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition envoi_indéterminé.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.ExistenceEnvoiIndéterminée
+  assertion envoi_indéterminé.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.MomentIndéterminé
+  assertion envoi_indéterminé.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeIndéterminée
+
+  # LEGIARTI000006734994, date de début de la version.
+  définition rang_référence_inconnu.date_d_application égal à |2000-05-04|
+  définition rang_référence_inconnu.réunion égal à ConvocationCommissairePrevoyanceReunion.AssembléeGénérale
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition rang_référence_inconnu.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.RéférenceEnvoyée contenu (Absent)
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition rang_référence_inconnu.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.CommissaireConvoqué contenu (ConvocationCommissairePrevoyanceEnvoiDocumente { -- rang_d_envoi: Présent contenu 1 -- forme_d_envoi: ConvocationCommissairePrevoyanceForme.RecommandéeAvecDemandeAvis })
+  assertion rang_référence_inconnu.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.MomentIndéterminé
+  assertion rang_référence_inconnu.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeRespectée
+
+  # LEGIARTI000006734994, date de début de la version.
+  définition rang_commissaire_inconnu.date_d_application égal à |2000-05-04|
+  définition rang_commissaire_inconnu.réunion égal à ConvocationCommissairePrevoyanceReunion.AssembléeGénérale
+  # Valeur d'essai synthétique : rang de la convocation de référence.
+  définition rang_commissaire_inconnu.convocation_de_référence égal à ConvocationCommissairePrevoyanceReference.RéférenceEnvoyée contenu (Présent contenu 2)
+  # Valeur d'essai synthétique : rang de l'envoi au commissaire.
+  définition rang_commissaire_inconnu.convocation_du_commissaire égal à ConvocationCommissairePrevoyanceEnvoi.CommissaireConvoqué contenu (ConvocationCommissairePrevoyanceEnvoiDocumente { -- rang_d_envoi: Absent -- forme_d_envoi: ConvocationCommissairePrevoyanceForme.RecommandéeAvecDemandeAvis })
+  assertion rang_commissaire_inconnu.contrôle_du_moment sous forme ConvocationCommissairePrevoyanceMoment.MomentIndéterminé
+  assertion rang_commissaire_inconnu.contrôle_de_la_forme sous forme ConvocationCommissairePrevoyanceControleForme.FormeRespectée
+```
