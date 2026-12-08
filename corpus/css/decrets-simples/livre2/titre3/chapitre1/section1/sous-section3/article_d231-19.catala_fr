@@ -1,0 +1,115 @@
+#### Article D231-19|LEGIARTI000006735780
+
+L'élection a lieu au scrutin de liste, avec représentation proportionnelle à la plus forte moyenne, sans panachage. Lorsque le nom d'un candidat a été raturé, les ratures ne sont pas prises en compte si leur nombre est inférieur à 10 p. 100 des suffrages valablement exprimés en faveur de la liste sur laquelle figure ce candidat ; dans ce cas, les candidats sont proclamés élus dans l'ordre de présentation.
+
+Interface `RaturesScrutinPersonnel@v1`. Version applicable à compter du 2004-11-27, sans date de fin connue.
+
+L’appelant fournit les suffrages valablement exprimés pour une liste et, par candidat, le rang de
+présentation et le nombre de ratures. La sortie liste les rangs dont les ratures comptent. Quand aucune ne
+compte, les élus suivent l’ordre de présentation. Sinon `ordre_de_présentation_applicable` vaut `Absent` :
+le texte ne dit pas comment une rature modifie l’ordre (candidat `AMBIGUITE` de la fiche).
+
+```catala
+déclaration structure RaturesScrutinPersonnelCandidat:
+  donnée rang contenu entier
+  donnée ratures contenu entier
+
+déclaration champ d'application RaturesScrutinPersonnel:
+  entrée date_d_application contenu date
+  entrée suffrages_exprimés_pour_la_liste contenu entier
+  entrée candidats contenu liste de RaturesScrutinPersonnelCandidat
+  résultat rangs_dont_les_ratures_comptent contenu liste de entier
+  # TODO juridique : le texte ne dit pas comment une rature qui compte modifie l'ordre des élus (voir Candidat AMBIGUITE et Limite de la fiche).
+  résultat ordre_de_présentation_applicable contenu optionnel de booléen
+
+champ d'application RaturesScrutinPersonnel:
+  # LEGIARTI000006735780, début de validité de la version.
+  assertion date_d_application >= |2004-11-27|
+
+  # CSS, article D231-19, et fiche d'analyse : au moins un suffrage (1).
+  assertion suffrages_exprimés_pour_la_liste >= 1
+  # CSS, article D231-19, fiche d'analyse : ratures entre 0 et les suffrages ; rang de présentation unique (1).
+  assertion pour tout candidat parmi candidats on a
+    candidat.ratures >= 0 et candidat.ratures <= suffrages_exprimés_pour_la_liste
+  assertion pour tout candidat parmi candidats on a
+    # CSS, article D231-19, fiche d'analyse : un seul candidat (1) par rang.
+    (nombre de (liste de autre parmi candidats tel que autre.rang = candidat.rang)) = 1
+
+  # CSS, article D231-19 : les ratures ne comptent pas sous 10 p. 100 des suffrages ; elles comptent donc
+  # quand 10 fois leur nombre atteint les suffrages.
+  définition rangs_dont_les_ratures_comptent égal à
+    transforme chaque candidat parmi
+      # CSS, article D231-19 : seuil de 10 p. 100 des suffrages de la liste.
+      (liste de examiné parmi candidats tel que examiné.ratures * 10 >= suffrages_exprimés_pour_la_liste)
+    en candidat.rang
+
+  # CSS, article D231-19 : aucune rature prise en compte (0), proclamation dans l’ordre de présentation.
+  définition ordre_de_présentation_applicable égal à
+    si (nombre de rangs_dont_les_ratures_comptent) = 0 alors Présent contenu vrai
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestRaturesScrutinPersonnelSousLeSeuil:
+  cas champ d'application RaturesScrutinPersonnel
+
+champ d'application TestRaturesScrutinPersonnelSousLeSeuil:
+  # LEGIARTI000006735780, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : deux candidats avec une rature chacun.
+  définition cas.suffrages_exprimés_pour_la_liste égal à 100
+  définition cas.candidats égal à [RaturesScrutinPersonnelCandidat { -- rang: 1 -- ratures: 1 }; RaturesScrutinPersonnelCandidat { -- rang: 2 -- ratures: 1 }]
+  assertion cas.rangs_dont_les_ratures_comptent = []
+  assertion cas.ordre_de_présentation_applicable = (Présent contenu vrai)
+
+#[test]
+déclaration champ d'application TestRaturesScrutinPersonnelJusteSousLeSeuil:
+  cas champ d'application RaturesScrutinPersonnel
+
+champ d'application TestRaturesScrutinPersonnelJusteSousLeSeuil:
+  # LEGIARTI000006735780, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : neuf ratures pour cent suffrages.
+  définition cas.suffrages_exprimés_pour_la_liste égal à 100
+  définition cas.candidats égal à [RaturesScrutinPersonnelCandidat { -- rang: 1 -- ratures: 9 }]
+  assertion cas.rangs_dont_les_ratures_comptent = []
+  assertion cas.ordre_de_présentation_applicable = (Présent contenu vrai)
+
+#[test]
+déclaration champ d'application TestRaturesScrutinPersonnelAuSeuil:
+  cas champ d'application RaturesScrutinPersonnel
+
+champ d'application TestRaturesScrutinPersonnelAuSeuil:
+  # LEGIARTI000006735780, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : dix ratures pour cent suffrages.
+  définition cas.suffrages_exprimés_pour_la_liste égal à 100
+  définition cas.candidats égal à [RaturesScrutinPersonnelCandidat { -- rang: 1 -- ratures: 1 }; RaturesScrutinPersonnelCandidat { -- rang: 2 -- ratures: 10 }]
+  assertion cas.rangs_dont_les_ratures_comptent = [2]
+  assertion cas.ordre_de_présentation_applicable = Absent
+
+#[test]
+déclaration champ d'application TestRaturesScrutinPersonnelSeuilNonEntierSous:
+  cas champ d'application RaturesScrutinPersonnel
+
+champ d'application TestRaturesScrutinPersonnelSeuilNonEntierSous:
+  # LEGIARTI000006735780, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : dix ratures pour cent cinq suffrages.
+  définition cas.suffrages_exprimés_pour_la_liste égal à 105
+  définition cas.candidats égal à [RaturesScrutinPersonnelCandidat { -- rang: 1 -- ratures: 10 }]
+  assertion cas.rangs_dont_les_ratures_comptent = []
+  assertion cas.ordre_de_présentation_applicable = (Présent contenu vrai)
+
+#[test]
+déclaration champ d'application TestRaturesScrutinPersonnelSeuilNonEntierAu:
+  cas champ d'application RaturesScrutinPersonnel
+
+champ d'application TestRaturesScrutinPersonnelSeuilNonEntierAu:
+  # LEGIARTI000006735780, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : onze ratures pour cent cinq suffrages.
+  définition cas.suffrages_exprimés_pour_la_liste égal à 105
+  définition cas.candidats égal à [RaturesScrutinPersonnelCandidat { -- rang: 1 -- ratures: 11 }]
+  assertion cas.rangs_dont_les_ratures_comptent = [1]
+  assertion cas.ordre_de_présentation_applicable = Absent
+```

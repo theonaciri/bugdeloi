@@ -1,0 +1,337 @@
+#### Article D231-20|LEGIARTI000006735782
+
+Il est attribué à chaque liste autant de sièges que le nombre de voix recueilli par elle contient de fois le quotient électoral. Le quotient électoral est égal au nombre total des suffrages valablement exprimés par les électeurs du collège, divisé par le nombre de sièges à pourvoir. Au cas où il n'a été pourvu à aucun siège ou s'il reste des sièges à pourvoir, les sièges restant sont attribués sur la base de la plus forte moyenne. A cet effet, le nombre de voix obtenu par chaque liste est divisé par le nombre augmenté d'une unité des sièges attribués à la liste. Les différentes listes sont classées dans l'ordre décroissant des moyennes ainsi obtenues. Le premier siège non pourvu est attribué à la liste ayant la plus forte moyenne. Il est procédé successivement à la même opération pour chacun des sièges non pourvus. Dans le cas où deux listes ont la même moyenne et où il ne reste qu'un siège à pourvoir, ledit siège est attribué à la liste qui a le plus grand nombre de voix. Si deux listes ont recueilli le même nombre de voix, le siège est attribué au plus âgé des deux candidats susceptibles d'être élus.
+
+Interface `SiègesPlusForteMoyenne@v1`. Version applicable à compter du 2004-11-27, sans date de fin connue.
+
+L’appelant fournit les sièges d’un collège, les suffrages valablement exprimés et les listes. Chaque liste
+reçoit d’abord ses sièges au quotient, puis les sièges restants à la plus forte moyenne, sans arrondi. Les
+sorties ne contiennent que les sièges certains ; les égalités que le texte ne règle pas restent comptées
+dans `sièges_non_départagés`.
+
+Le calcul de la plus forte moyenne compare toutes les moyennes en une fois. Une moyenne donne un siège
+certain quand le nombre de moyennes au moins égales ne dépasse pas les sièges restants. Elle est à la
+limite quand les moyennes strictement supérieures laissent un siège, mais pas assez pour toutes les égales.
+Ce résultat est le même qu’une attribution siège par siège, car les moyennes d’une liste décroissent.
+
+```catala
+déclaration structure SiègesPlusForteMoyenneCandidat:
+  donnée rang contenu entier
+  donnée date_de_naissance contenu date
+
+déclaration structure SiègesPlusForteMoyenneListe:
+  donnée identifiant contenu entier
+  donnée voix contenu entier
+  donnée ordre_des_élus_établi contenu booléen
+  donnée candidats contenu liste de SiègesPlusForteMoyenneCandidat
+
+déclaration structure SiègesPlusForteMoyenneAttribution:
+  donnée identifiant contenu entier
+  donnée sièges contenu entier
+
+déclaration champ d'application SiègesPlusForteMoyenne:
+  entrée date_d_application contenu date
+  entrée sièges_à_pourvoir contenu entier
+  entrée suffrages_valablement_exprimés contenu entier
+  entrée listes contenu liste de SiègesPlusForteMoyenneListe
+  résultat attributions contenu liste de SiègesPlusForteMoyenneAttribution
+  # TODO juridique : le texte ne départage ni plus de deux listes à égalité, ni deux candidats nés le même jour (voir Limite de la fiche).
+  résultat sièges_non_départagés contenu entier
+  résultat listes_sans_candidat_suffisant contenu liste de entier
+  interne au_quotient contenu entier dépend de voix_de_la_liste contenu entier
+  interne sièges_restants contenu entier
+  interne rangs_restants contenu liste de entier
+  interne moyennes_au_moins contenu entier dépend de voix_de_la_liste contenu entier, diviseur contenu entier
+  interne moyennes_supérieures contenu entier dépend de voix_de_la_liste contenu entier, diviseur contenu entier
+  interne sièges_certains contenu entier dépend de candidature contenu SiègesPlusForteMoyenneListe
+  interne listes_à_la_limite contenu liste de SiègesPlusForteMoyenneListe
+  interne sièges_en_jeu contenu entier
+  interne prochain_candidat contenu liste de SiègesPlusForteMoyenneCandidat dépend de candidature contenu SiègesPlusForteMoyenneListe
+  interne emporte_le_siège contenu booléen dépend de candidature contenu SiègesPlusForteMoyenneListe
+
+champ d'application SiègesPlusForteMoyenne:
+  # LEGIARTI000006735782, début de validité de la version.
+  assertion date_d_application >= |2004-11-27|
+
+  # CSS, article D231-20, et fiche d'analyse : au moins un siège (1) et un suffrage (1).
+  assertion sièges_à_pourvoir >= 1
+  assertion suffrages_valablement_exprimés >= 1
+  # CSS, article D231-20, fiche d'analyse : les suffrages sont la somme des voix des listes.
+  assertion suffrages_valablement_exprimés =
+    (Entier.somme de (transforme chaque examinée parmi listes en examinée.voix))
+  # CSS, article D231-20, fiche d'analyse : voix positives ou nulles (0).
+  assertion pour tout examinée parmi listes on a examinée.voix >= 0
+  assertion pour tout examinée parmi listes on a
+    # CSS, article D231-20, fiche d'analyse : identifiant unique (1).
+    (nombre de (liste de autre parmi listes tel que autre.identifiant = examinée.identifiant)) = 1
+
+  # CSS, article D231-20 : autant de sièges que les voix contiennent de fois le quotient, sans arrondi du quotient.
+  définition au_quotient de voix_de_la_liste égal à
+    entier de (Décimal.troncature de ((voix_de_la_liste * sièges_à_pourvoir) / suffrages_valablement_exprimés))
+
+  définition sièges_restants égal à
+    sièges_à_pourvoir - (Entier.somme de (transforme chaque examinée parmi listes en au_quotient de examinée.voix))
+
+  # CSS, article D231-20 : rangs 1, 2, … des sièges restants ; ils sont moins nombreux que les listes (1).
+  définition rangs_restants égal à
+    liste de rang parmi
+      (combine tout examinée parmi listes dans rangs initialement [] avec rangs ++ [(nombre de rangs) + 1])
+    tel que rang <= sièges_restants
+
+  # CSS, article D231-20 : moyenne d’une liste = voix divisées par les sièges attribués augmentés d’une unité ;
+  # comparaison par produits en croix, sans arrondi.
+  définition moyennes_au_moins de voix_de_la_liste, diviseur égal à
+    Entier.somme de
+      (transforme chaque examinée parmi listes en
+        nombre de (liste de rang parmi rangs_restants tel que
+          examinée.voix * diviseur >= voix_de_la_liste * ((au_quotient de examinée.voix) + rang)))
+
+  définition moyennes_supérieures de voix_de_la_liste, diviseur égal à
+    Entier.somme de
+      (transforme chaque examinée parmi listes en
+        nombre de (liste de rang parmi rangs_restants tel que
+          examinée.voix * diviseur > voix_de_la_liste * ((au_quotient de examinée.voix) + rang)))
+
+  # CSS, article D231-20 : sièges au quotient, puis sièges restants à la plus forte moyenne.
+  définition sièges_certains de candidature égal à
+    (au_quotient de candidature.voix)
+    + (nombre de (liste de rang parmi rangs_restants tel que
+        (moyennes_au_moins de candidature.voix, ((au_quotient de candidature.voix) + rang)) <= sièges_restants))
+
+  définition listes_à_la_limite égal à
+    liste de candidature parmi listes tel que
+      (existe rang parmi rangs_restants tel que
+        (moyennes_supérieures de candidature.voix, ((au_quotient de candidature.voix) + rang)) < sièges_restants
+        et (moyennes_au_moins de candidature.voix, ((au_quotient de candidature.voix) + rang)) > sièges_restants)
+
+  définition sièges_en_jeu égal à
+    sièges_à_pourvoir - (Entier.somme de (transforme chaque examinée parmi listes en sièges_certains de examinée))
+
+  # CSS, article D231-20 : candidat susceptible d’être élu, premier non encore élu dans l’ordre des élus.
+  définition prochain_candidat de candidature égal à
+    si candidature.ordre_des_élus_établi
+    alors
+      liste de candidat parmi candidature.candidats tel que
+        (nombre de (liste de précédent parmi candidature.candidats tel que précédent.rang < candidat.rang))
+        = (sièges_certains de candidature)
+    sinon []
+
+  # TODO juridique : plus de deux listes à égalité, ou deux candidats nés le même jour, ne sont pas départagés.
+  # CSS, article D231-20 : deux listes (2) de même moyenne et un seul siège (1) : le plus de voix, puis, à voix
+  # égales, le plus âgé des deux candidats susceptibles d’être élus.
+  définition emporte_le_siège de candidature égal à
+    (nombre de listes_à_la_limite) = 2
+    # CSS, article D231-20 : « il ne reste qu’un siège » (1).
+    et sièges_en_jeu = 1
+    et (existe concernée parmi listes_à_la_limite tel que concernée.identifiant = candidature.identifiant)
+    et (pour tout autre parmi listes_à_la_limite on a
+      autre.identifiant = candidature.identifiant
+      ou candidature.voix > autre.voix
+      ou (candidature.voix = autre.voix
+          # CSS, article D231-20 : un candidat (1) susceptible d’être élu sur chacune des deux listes.
+          et (nombre de (prochain_candidat de candidature)) = 1
+          # CSS, article D231-20 : un candidat (1) susceptible d’être élu sur l’autre liste.
+          et (nombre de (prochain_candidat de autre)) = 1
+          et (pour tout mien parmi (prochain_candidat de candidature) on a
+                pour tout sien parmi (prochain_candidat de autre) on a
+                  mien.date_de_naissance < sien.date_de_naissance)))
+
+  # CSS, article D231-20 : sièges certains, plus le siège départagé (1).
+  définition attributions égal à
+    transforme chaque candidature parmi listes en
+      SiègesPlusForteMoyenneAttribution {
+        -- identifiant: candidature.identifiant
+        # CSS, article D231-20 : le siège départagé compte pour 1, sinon 0.
+        -- sièges: (sièges_certains de candidature) + (si emporte_le_siège de candidature alors 1 sinon 0)
+      }
+
+  définition sièges_non_départagés égal à
+    sièges_à_pourvoir - (Entier.somme de (transforme chaque attribution parmi attributions en attribution.sièges))
+
+  définition listes_sans_candidat_suffisant égal à
+    transforme chaque candidature parmi
+      (liste de examinée parmi listes tel que
+        (existe attribution parmi attributions tel que
+          attribution.identifiant = examinée.identifiant et attribution.sièges > (nombre de examinée.candidats)))
+    en candidature.identifiant
+
+#[test]
+déclaration champ d'application TestSiègesPlusForteMoyenneQuotientPuisMoyenne:
+  cas champ d'application SiègesPlusForteMoyenne
+
+champ d'application TestSiègesPlusForteMoyenneQuotientPuisMoyenne:
+  # LEGIARTI000006735782, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : cinq sièges, listes de 48, 30 et 22 voix.
+  définition cas.sièges_à_pourvoir égal à 5
+  définition cas.suffrages_valablement_exprimés égal à 100
+  définition cas.listes égal à [SiègesPlusForteMoyenneListe { -- identifiant: 1 -- voix: 48 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 2 -- voix: 30 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 3 -- voix: 22 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }]
+  assertion (transforme chaque attribution parmi cas.attributions en attribution.sièges) = [3; 1; 1]
+  assertion cas.sièges_non_départagés = 0
+  assertion cas.listes_sans_candidat_suffisant = []
+
+#[test]
+déclaration champ d'application TestSiègesPlusForteMoyenneAucunAuQuotient:
+  cas champ d'application SiègesPlusForteMoyenne
+
+champ d'application TestSiègesPlusForteMoyenneAucunAuQuotient:
+  # LEGIARTI000006735782, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : aucun siège au quotient, deux sièges à la moyenne.
+  définition cas.sièges_à_pourvoir égal à 2
+  définition cas.suffrages_valablement_exprimés égal à 27
+  définition cas.listes égal à [SiègesPlusForteMoyenneListe { -- identifiant: 1 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 2 -- voix: 9 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 3 -- voix: 8 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }]
+  assertion (transforme chaque attribution parmi cas.attributions en attribution.sièges) = [1; 1; 0]
+  assertion cas.sièges_non_départagés = 0
+  assertion cas.listes_sans_candidat_suffisant = []
+
+#[test]
+déclaration champ d'application TestSiègesPlusForteMoyenneDeuxRestantsMemeListe:
+  cas champ d'application SiègesPlusForteMoyenne
+
+champ d'application TestSiègesPlusForteMoyenneDeuxRestantsMemeListe:
+  # LEGIARTI000006735782, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : les deux sièges restants vont à la même liste.
+  définition cas.sièges_à_pourvoir égal à 4
+  définition cas.suffrages_valablement_exprimés égal à 100
+  définition cas.listes égal à [SiègesPlusForteMoyenneListe { -- identifiant: 1 -- voix: 70 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 2 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 3 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 4 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }]
+  assertion (transforme chaque attribution parmi cas.attributions en attribution.sièges) = [4; 0; 0; 0]
+  assertion cas.sièges_non_départagés = 0
+  assertion cas.listes_sans_candidat_suffisant = []
+
+#[test]
+déclaration champ d'application TestSiègesPlusForteMoyenneEgaliteSansEffet:
+  cas champ d'application SiègesPlusForteMoyenne
+
+champ d'application TestSiègesPlusForteMoyenneEgaliteSansEffet:
+  # LEGIARTI000006735782, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : deux moyennes égales pour deux sièges.
+  définition cas.sièges_à_pourvoir égal à 2
+  définition cas.suffrages_valablement_exprimés égal à 21
+  définition cas.listes égal à [SiègesPlusForteMoyenneListe { -- identifiant: 1 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 2 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 3 -- voix: 1 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }]
+  assertion (transforme chaque attribution parmi cas.attributions en attribution.sièges) = [1; 1; 0]
+  assertion cas.sièges_non_départagés = 0
+  assertion cas.listes_sans_candidat_suffisant = []
+
+#[test]
+déclaration champ d'application TestSiègesPlusForteMoyenneEgaliteParLesVoix:
+  cas champ d'application SiègesPlusForteMoyenne
+
+champ d'application TestSiègesPlusForteMoyenneEgaliteParLesVoix:
+  # LEGIARTI000006735782, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : même moyenne, un siège, voix différentes.
+  définition cas.sièges_à_pourvoir égal à 2
+  définition cas.suffrages_valablement_exprimés égal à 30
+  définition cas.listes égal à [SiègesPlusForteMoyenneListe { -- identifiant: 1 -- voix: 20 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 2 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }]
+  assertion (transforme chaque attribution parmi cas.attributions en attribution.sièges) = [2; 0]
+  assertion cas.sièges_non_départagés = 0
+  assertion cas.listes_sans_candidat_suffisant = []
+
+#[test]
+déclaration champ d'application TestSiègesPlusForteMoyenneEgaliteParLAge:
+  cas champ d'application SiègesPlusForteMoyenne
+
+champ d'application TestSiègesPlusForteMoyenneEgaliteParLAge:
+  # LEGIARTI000006735782, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : mêmes voix, un siège, la seconde liste a le candidat le plus âgé.
+  définition cas.sièges_à_pourvoir égal à 1
+  définition cas.suffrages_valablement_exprimés égal à 20
+  définition cas.listes égal à [SiègesPlusForteMoyenneListe { -- identifiant: 1 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1980-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 2 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1950-01-01| }] }]
+  assertion (transforme chaque attribution parmi cas.attributions en attribution.sièges) = [0; 1]
+  assertion cas.sièges_non_départagés = 0
+  assertion cas.listes_sans_candidat_suffisant = []
+
+#[test]
+déclaration champ d'application TestSiègesPlusForteMoyenneAgeDuProchainCandidat:
+  cas champ d'application SiègesPlusForteMoyenne
+
+champ d'application TestSiègesPlusForteMoyenneAgeDuProchainCandidat:
+  # LEGIARTI000006735782, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : départage par l’âge du deuxième candidat de chaque liste.
+  définition cas.sièges_à_pourvoir égal à 3
+  définition cas.suffrages_valablement_exprimés égal à 20
+  définition cas.listes égal à [SiègesPlusForteMoyenneListe { -- identifiant: 1 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1950-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1975-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 2 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1980-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1965-01-01| }] }]
+  assertion (transforme chaque attribution parmi cas.attributions en attribution.sièges) = [1; 2]
+  assertion cas.sièges_non_départagés = 0
+  assertion cas.listes_sans_candidat_suffisant = []
+
+#[test]
+déclaration champ d'application TestSiègesPlusForteMoyenneMemeDateDeNaissance:
+  cas champ d'application SiègesPlusForteMoyenne
+
+champ d'application TestSiègesPlusForteMoyenneMemeDateDeNaissance:
+  # LEGIARTI000006735782, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : deux candidats nés le même jour.
+  définition cas.sièges_à_pourvoir égal à 1
+  définition cas.suffrages_valablement_exprimés égal à 20
+  définition cas.listes égal à [SiègesPlusForteMoyenneListe { -- identifiant: 1 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1950-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 2 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1950-01-01| }] }]
+  assertion (transforme chaque attribution parmi cas.attributions en attribution.sièges) = [0; 0]
+  assertion cas.sièges_non_départagés = 1
+  assertion cas.listes_sans_candidat_suffisant = []
+
+#[test]
+déclaration champ d'application TestSiègesPlusForteMoyenneOrdreNonEtabli:
+  cas champ d'application SiègesPlusForteMoyenne
+
+champ d'application TestSiègesPlusForteMoyenneOrdreNonEtabli:
+  # LEGIARTI000006735782, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : ordre des élus non établi pour une liste.
+  définition cas.sièges_à_pourvoir égal à 1
+  définition cas.suffrages_valablement_exprimés égal à 20
+  définition cas.listes égal à [SiègesPlusForteMoyenneListe { -- identifiant: 1 -- voix: 10 -- ordre_des_élus_établi: faux -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1980-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 2 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1950-01-01| }] }]
+  assertion (transforme chaque attribution parmi cas.attributions en attribution.sièges) = [0; 0]
+  assertion cas.sièges_non_départagés = 1
+  assertion cas.listes_sans_candidat_suffisant = []
+
+#[test]
+déclaration champ d'application TestSiègesPlusForteMoyenneSansCandidat:
+  cas champ d'application SiègesPlusForteMoyenne
+
+champ d'application TestSiègesPlusForteMoyenneSansCandidat:
+  # LEGIARTI000006735782, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : une des deux listes n’a plus de candidat.
+  définition cas.sièges_à_pourvoir égal à 1
+  définition cas.suffrages_valablement_exprimés égal à 20
+  définition cas.listes égal à [SiègesPlusForteMoyenneListe { -- identifiant: 1 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [] }; SiègesPlusForteMoyenneListe { -- identifiant: 2 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1950-01-01| }] }]
+  assertion (transforme chaque attribution parmi cas.attributions en attribution.sièges) = [0; 0]
+  assertion cas.sièges_non_départagés = 1
+  assertion cas.listes_sans_candidat_suffisant = []
+
+#[test]
+déclaration champ d'application TestSiègesPlusForteMoyenneTroisListesEgales:
+  cas champ d'application SiègesPlusForteMoyenne
+
+champ d'application TestSiègesPlusForteMoyenneTroisListesEgales:
+  # LEGIARTI000006735782, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : trois listes de dix voix pour deux sièges.
+  définition cas.sièges_à_pourvoir égal à 2
+  définition cas.suffrages_valablement_exprimés égal à 30
+  définition cas.listes égal à [SiègesPlusForteMoyenneListe { -- identifiant: 1 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 2 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 3 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }]
+  assertion (transforme chaque attribution parmi cas.attributions en attribution.sièges) = [0; 0; 0]
+  assertion cas.sièges_non_départagés = 2
+  assertion cas.listes_sans_candidat_suffisant = []
+
+#[test]
+déclaration champ d'application TestSiègesPlusForteMoyenneCandidatsInsuffisants:
+  cas champ d'application SiègesPlusForteMoyenne
+
+champ d'application TestSiègesPlusForteMoyenneCandidatsInsuffisants:
+  # LEGIARTI000006735782, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : quatre sièges ; la première liste n’a qu’un candidat.
+  définition cas.sièges_à_pourvoir égal à 4
+  définition cas.suffrages_valablement_exprimés égal à 60
+  définition cas.listes égal à [SiègesPlusForteMoyenneListe { -- identifiant: 1 -- voix: 30 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1950-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 2 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 3 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }; SiègesPlusForteMoyenneListe { -- identifiant: 4 -- voix: 10 -- ordre_des_élus_établi: vrai -- candidats: [SiègesPlusForteMoyenneCandidat { -- rang: 1 -- date_de_naissance: |1960-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 2 -- date_de_naissance: |1961-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 3 -- date_de_naissance: |1962-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 4 -- date_de_naissance: |1963-01-01| }; SiègesPlusForteMoyenneCandidat { -- rang: 5 -- date_de_naissance: |1964-01-01| }] }]
+  assertion (transforme chaque attribution parmi cas.attributions en attribution.sièges) = [2; 0; 0; 0]
+  assertion cas.sièges_non_départagés = 2
+  assertion cas.listes_sans_candidat_suffisant = [1]
+```
