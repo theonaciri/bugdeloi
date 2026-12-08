@@ -501,7 +501,8 @@ bun run impeccable:pages --build --fixtures
 Claude Code analyse les fichiers `.svelte`, `.css`, `.ts` et `.html` sous `apps/web/src` après une
 édition ou une écriture directe. À l'arrêt, le hook compare l'empreinte des sources, ressources
 statiques, données utilisées par les pages et fichiers de configuration à celle du début de session,
-y compris après un commit. En cas de changement, il demande un contrôle des pages rendues réussi
+y compris après un commit. Les fiches d'analyse et les traductions Catala du corpus en sont exclues :
+une contribution au corpus ne demande pas de contrôle Impeccable. En cas de changement, il demande un contrôle des pages rendues réussi
 pour l'état courant. Un constat ne s'ignore que par `impeccable hooks ignore-value`, avec sa raison.
 
 ### 9.7 Git
