@@ -357,6 +357,11 @@ Podman ou Docker.
 - **Doctrine** : dans des fichiers `doctrine/…` distincts, jamais mêlée à la couche loi.
 - **Commentaires** : `# TODO juridique : …` pour une question d'interprétation ouverte (convention
   Inria, comptée par les métriques), `# Source : …` pour une citation hors LEGI.
+- **Règles et exceptions** : chaque règle du texte est une définition `sous condition` ; chaque dérogation
+  (« toutefois », « par dérogation », « sauf ») est une `exception` de la règle qu'elle écarte. Pas de
+  chaîne `si … sinon` qui couvre tous les cas : un cas qu'aucun alinéa ne règle doit rester visible comme
+  `VIDE`, deux alinéas qui se recouvrent comme `CONFLIT` (§4.4). Modèle : [`corpus/CATALA.md`](corpus/CATALA.md),
+  « Règles et exceptions ».
 - **Tests** : un scope `#[test]` **sans assertion ne teste rien** (il réussit toujours) ; il est refusé.
   La date d'application d'un test est le début de la version. Les entrées d'essai absentes du texte sont
   annoncées par `# Cas d'essai synthétique : …` et ne sont jamais attribuées à l'article ; la règle de
