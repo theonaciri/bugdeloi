@@ -1,0 +1,118 @@
+#### Article 1964|LEGIARTI000006313401
+
+Les droits perçus sur les transmissions d'offices en vertu de l'article 724 sont sujets à restitution toutes les fois que la transmission n'a pas été suivie d'effet. S'il y a lieu seulement à réduction de prix, tout ce qui a été perçu sur l'excédent est également restitué. La demande en restitution doit être faite dans les délais fixés par l'article R. 196-1 du livre des procédures fiscales.
+
+Interface `RestitutionTransmissionOffice1964@v1`. Version applicable à compter du 1982-01-01, sans date de fin connue.
+
+L’appelant qualifie la perception au titre de l’article 724 et l’effet de la transmission d’office, donne les droits perçus au total et ceux perçus sur le seul excédent de prix, et dit si la demande respecte le délai. La sortie est la totalité des droits si la transmission n’a pas été suivie d’effet, la part sur l’excédent si seul le prix est réduit ; elle est absente sinon.
+
+```catala
+déclaration énumération RestitutionTransmissionOffice1964Effet:
+  -- TransmissionSansEffet
+  -- PrixSeulementRéduit
+  -- AutreSituation
+
+déclaration champ d'application RestitutionTransmissionOffice1964:
+  entrée date_d_application contenu date
+  entrée appréciation_droits_perçus_selon_724 contenu booléen
+  entrée appréciation_effet_de_la_transmission contenu RestitutionTransmissionOffice1964Effet
+  entrée droits_perçus_sur_la_transmission contenu argent
+  entrée droits_perçus_sur_le_seul_excédent_de_prix contenu argent
+  entrée demande_présentée_dans_le_délai_de_r_196_1 contenu booléen
+  résultat montant_à_restituer_selon_1964 contenu optionnel de argent
+
+champ d'application RestitutionTransmissionOffice1964:
+  # LEGIARTI000006313401, début de validité de la version.
+  assertion date_d_application >= |1982-01-01|
+
+  # Cohérence des entrées : CGI, article 1964, la part perçue sur l'excédent n'est pas négative (0 €).
+  assertion droits_perçus_sur_le_seul_excédent_de_prix >= 0 €
+  # Cohérence des entrées : CGI, article 1964, cette part est comprise dans les droits perçus.
+  assertion droits_perçus_sur_le_seul_excédent_de_prix <= droits_perçus_sur_la_transmission
+
+  # CGI, article 1964 : perception selon l'article 724 (premier alinéa) et demande dans le délai (troisième alinéa).
+  définition montant_à_restituer_selon_1964 égal à
+    si non (appréciation_droits_perçus_selon_724 et demande_présentée_dans_le_délai_de_r_196_1) alors Absent
+    sinon
+      selon appréciation_effet_de_la_transmission sous forme
+      # CGI, article 1964, premier alinéa : transmission non suivie d'effet, restitution des droits.
+      -- TransmissionSansEffet : Présent contenu droits_perçus_sur_la_transmission
+      # CGI, article 1964, deuxième alinéa : réduction de prix, restitution du perçu sur l'excédent.
+      -- PrixSeulementRéduit : Présent contenu droits_perçus_sur_le_seul_excédent_de_prix
+      -- AutreSituation : Absent
+
+#[test]
+déclaration champ d'application TestRestitutionTransmissionOffice1964SansEffet:
+  cas champ d'application RestitutionTransmissionOffice1964
+
+champ d'application TestRestitutionTransmissionOffice1964SansEffet:
+  # LEGIARTI000006313401, date de début de validité de la version.
+  définition cas.date_d_application égal à |1982-01-01|
+  # Cas d’essai synthétique : transmission sans effet : 5 000 €.
+  définition cas.appréciation_droits_perçus_selon_724 égal à vrai
+  définition cas.appréciation_effet_de_la_transmission égal à TransmissionSansEffet
+  définition cas.droits_perçus_sur_la_transmission égal à 5 000 €
+  définition cas.droits_perçus_sur_le_seul_excédent_de_prix égal à 700 €
+  définition cas.demande_présentée_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.montant_à_restituer_selon_1964 = (Présent contenu 5 000 €)
+
+#[test]
+déclaration champ d'application TestRestitutionTransmissionOffice1964PrixReduit:
+  cas champ d'application RestitutionTransmissionOffice1964
+
+champ d'application TestRestitutionTransmissionOffice1964PrixReduit:
+  # LEGIARTI000006313401, date de début de validité de la version.
+  définition cas.date_d_application égal à |1982-01-01|
+  # Cas d’essai synthétique : prix seulement réduit : 700 €.
+  définition cas.appréciation_droits_perçus_selon_724 égal à vrai
+  définition cas.appréciation_effet_de_la_transmission égal à PrixSeulementRéduit
+  définition cas.droits_perçus_sur_la_transmission égal à 5 000 €
+  définition cas.droits_perçus_sur_le_seul_excédent_de_prix égal à 700 €
+  définition cas.demande_présentée_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.montant_à_restituer_selon_1964 = (Présent contenu 700 €)
+
+#[test]
+déclaration champ d'application TestRestitutionTransmissionOffice1964Autre:
+  cas champ d'application RestitutionTransmissionOffice1964
+
+champ d'application TestRestitutionTransmissionOffice1964Autre:
+  # LEGIARTI000006313401, date de début de validité de la version.
+  définition cas.date_d_application égal à |1982-01-01|
+  # Cas d’essai synthétique : autre situation.
+  définition cas.appréciation_droits_perçus_selon_724 égal à vrai
+  définition cas.appréciation_effet_de_la_transmission égal à AutreSituation
+  définition cas.droits_perçus_sur_la_transmission égal à 5 000 €
+  définition cas.droits_perçus_sur_le_seul_excédent_de_prix égal à 700 €
+  définition cas.demande_présentée_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.montant_à_restituer_selon_1964 = Absent
+
+#[test]
+déclaration champ d'application TestRestitutionTransmissionOffice1964Hors724:
+  cas champ d'application RestitutionTransmissionOffice1964
+
+champ d'application TestRestitutionTransmissionOffice1964Hors724:
+  # LEGIARTI000006313401, date de début de validité de la version.
+  définition cas.date_d_application égal à |1982-01-01|
+  # Cas d’essai synthétique : droits non perçus au titre de l’article 724.
+  définition cas.appréciation_droits_perçus_selon_724 égal à faux
+  définition cas.appréciation_effet_de_la_transmission égal à TransmissionSansEffet
+  définition cas.droits_perçus_sur_la_transmission égal à 5 000 €
+  définition cas.droits_perçus_sur_le_seul_excédent_de_prix égal à 700 €
+  définition cas.demande_présentée_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.montant_à_restituer_selon_1964 = Absent
+
+#[test]
+déclaration champ d'application TestRestitutionTransmissionOffice1964HorsDelai:
+  cas champ d'application RestitutionTransmissionOffice1964
+
+champ d'application TestRestitutionTransmissionOffice1964HorsDelai:
+  # LEGIARTI000006313401, date de début de validité de la version.
+  définition cas.date_d_application égal à |1982-01-01|
+  # Cas d’essai synthétique : demande hors délai.
+  définition cas.appréciation_droits_perçus_selon_724 égal à vrai
+  définition cas.appréciation_effet_de_la_transmission égal à TransmissionSansEffet
+  définition cas.droits_perçus_sur_la_transmission égal à 5 000 €
+  définition cas.droits_perçus_sur_le_seul_excédent_de_prix égal à 700 €
+  définition cas.demande_présentée_dans_le_délai_de_r_196_1 égal à faux
+  assertion cas.montant_à_restituer_selon_1964 = Absent
+```
