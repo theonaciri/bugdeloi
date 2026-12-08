@@ -1,0 +1,187 @@
+#### Article 1735|LEGIARTI000006314326
+
+I. - Entraîne l'application d'une amende égale à 50 % des sommes non communiquées le fait de ne pas se conformer aux obligations de l'article L. 96 A du livre des procédures fiscales. Le taux de l'amende est réduit à 5 % lorsque le contrevenant établit que l'Etat n'a subi aucun préjudice et son montant est plafonné à 750 € lorsqu'il s'agit de la première infraction de l'année civile en cours et des trois années précédentes. II. - Le défaut de réponse à la demande faite en application de l'article L. 13 B du livre des procédures fiscales entraîne l'application d'une amende de 10 000 € pour chaque exercice visé par cette demande.
+
+Interface `AmendesCommunication1735@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+Pour le I, l’appelant qualifie le manquement, l’absence de préjudice et la première infraction, et donne les sommes non communiquées. Pour le II, il qualifie le défaut de réponse et donne le nombre d’exercices distincts visés. Chaque sortie est absente quand le manquement qu’elle sanctionne n’est pas qualifié. Le concours des deux amendes n’est pas traité.
+
+```catala
+déclaration champ d'application AmendesCommunication1735:
+  entrée date_d_application contenu date
+  entrée appréciation_manquement_aux_obligations_de_l_96_a_lpf contenu booléen
+  entrée sommes_non_communiquées_selon_l_96_a contenu argent
+  entrée appréciation_absence_de_préjudice_établie_par_le_contrevenant contenu booléen
+  entrée appréciation_première_infraction_de_l_année_civile_et_des_trois_précédentes contenu booléen
+  entrée appréciation_défaut_de_réponse_à_la_demande_de_l_13_b_lpf contenu booléen
+  entrée nombre_d_exercices_distincts_visés_par_la_demande contenu entier
+  résultat amende_du_i_selon_1735 contenu optionnel de argent
+  résultat amende_du_ii_selon_1735 contenu optionnel de argent
+  interne taux_du_i contenu décimal
+  interne amende_avant_plafond contenu argent
+
+champ d'application AmendesCommunication1735:
+  # LEGIARTI000006314326, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # CGI, article 1735 : cohérence des entrées. Contrôle de saisie que le texte n’énonce pas,
+  # Valeurs non négatives (0).
+  assertion sommes_non_communiquées_selon_l_96_a >= 0 €
+  assertion nombre_d_exercices_distincts_visés_par_la_demande >= 0
+
+  # CGI, article 1735, I : 50 % des sommes non communiquées, taux réduit à 5 % sans préjudice pour l’État.
+  définition taux_du_i égal à
+    # CGI, article 1735, I : taux de 5 % ou de 50 %.
+    si appréciation_absence_de_préjudice_établie_par_le_contrevenant alors 5% sinon 50%
+
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit le produit au centime.
+  définition amende_avant_plafond égal à
+    sommes_non_communiquées_selon_l_96_a * taux_du_i
+
+  # TODO juridique : « et son montant est plafonné à 750 € lorsqu’il s’agit de la première infraction » peut se
+  # lire comme un plafond propre à toute première infraction (lecture retenue, celle de la fiche d’analyse) ou
+  # comme un plafond de la seule amende réduite à 5 %. Les deux lectures divergent sur une première infraction
+  # avec préjudice dont l’amende à 50 % dépasse 750 €.
+  définition amende_du_i_selon_1735 égal à
+    si non appréciation_manquement_aux_obligations_de_l_96_a_lpf alors Absent
+    # CGI, article 1735, I, seconde phrase : plafond de 750 € pour la première infraction.
+    sinon si appréciation_première_infraction_de_l_année_civile_et_des_trois_précédentes et amende_avant_plafond > 750 € alors Présent contenu 750 €
+    sinon Présent contenu amende_avant_plafond
+
+  # CGI, article 1735, II : 10 000 € pour chaque exercice visé par la demande.
+  définition amende_du_ii_selon_1735 égal à
+    si appréciation_défaut_de_réponse_à_la_demande_de_l_13_b_lpf
+    # CGI, article 1735, II : montant unitaire de 10 000 €.
+    alors Présent contenu (10 000 € * (décimal de nombre_d_exercices_distincts_visés_par_la_demande))
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestAmendesCommunication1735TauxPlein:
+  cas champ d'application AmendesCommunication1735
+
+champ d'application TestAmendesCommunication1735TauxPlein:
+  # LEGIARTI000006314326, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : 10 000 € × 50 % = 5 000 €, sans plafond hors première infraction.
+  définition cas.appréciation_manquement_aux_obligations_de_l_96_a_lpf égal à vrai
+  définition cas.sommes_non_communiquées_selon_l_96_a égal à 10 000 €
+  définition cas.appréciation_absence_de_préjudice_établie_par_le_contrevenant égal à faux
+  définition cas.appréciation_première_infraction_de_l_année_civile_et_des_trois_précédentes égal à faux
+  définition cas.appréciation_défaut_de_réponse_à_la_demande_de_l_13_b_lpf égal à faux
+  définition cas.nombre_d_exercices_distincts_visés_par_la_demande égal à 0
+  assertion cas.amende_du_i_selon_1735 = (Présent contenu 5 000 €)
+  assertion cas.amende_du_ii_selon_1735 = Absent
+
+#[test]
+déclaration champ d'application TestAmendesCommunication1735TauxReduit:
+  cas champ d'application AmendesCommunication1735
+
+champ d'application TestAmendesCommunication1735TauxReduit:
+  # LEGIARTI000006314326, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : 10 000 € × 5 % = 500 €.
+  définition cas.appréciation_manquement_aux_obligations_de_l_96_a_lpf égal à vrai
+  définition cas.sommes_non_communiquées_selon_l_96_a égal à 10 000 €
+  définition cas.appréciation_absence_de_préjudice_établie_par_le_contrevenant égal à vrai
+  définition cas.appréciation_première_infraction_de_l_année_civile_et_des_trois_précédentes égal à faux
+  définition cas.appréciation_défaut_de_réponse_à_la_demande_de_l_13_b_lpf égal à faux
+  définition cas.nombre_d_exercices_distincts_visés_par_la_demande égal à 0
+  assertion cas.amende_du_i_selon_1735 = (Présent contenu 500 €)
+
+#[test]
+déclaration champ d'application TestAmendesCommunication1735PremierePlafonnee:
+  cas champ d'application AmendesCommunication1735
+
+champ d'application TestAmendesCommunication1735PremierePlafonnee:
+  # LEGIARTI000006314326, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : première infraction avec préjudice : 5 000 € ramenés à 750 €.
+  définition cas.appréciation_manquement_aux_obligations_de_l_96_a_lpf égal à vrai
+  définition cas.sommes_non_communiquées_selon_l_96_a égal à 10 000 €
+  définition cas.appréciation_absence_de_préjudice_établie_par_le_contrevenant égal à faux
+  définition cas.appréciation_première_infraction_de_l_année_civile_et_des_trois_précédentes égal à vrai
+  définition cas.appréciation_défaut_de_réponse_à_la_demande_de_l_13_b_lpf égal à faux
+  définition cas.nombre_d_exercices_distincts_visés_par_la_demande égal à 0
+  assertion cas.amende_du_i_selon_1735 = (Présent contenu 750 €)
+
+#[test]
+déclaration champ d'application TestAmendesCommunication1735PremiereSousPlafond:
+  cas champ d'application AmendesCommunication1735
+
+champ d'application TestAmendesCommunication1735PremiereSousPlafond:
+  # LEGIARTI000006314326, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : première infraction réduite : 500 € sous le plafond.
+  définition cas.appréciation_manquement_aux_obligations_de_l_96_a_lpf égal à vrai
+  définition cas.sommes_non_communiquées_selon_l_96_a égal à 10 000 €
+  définition cas.appréciation_absence_de_préjudice_établie_par_le_contrevenant égal à vrai
+  définition cas.appréciation_première_infraction_de_l_année_civile_et_des_trois_précédentes égal à vrai
+  définition cas.appréciation_défaut_de_réponse_à_la_demande_de_l_13_b_lpf égal à faux
+  définition cas.nombre_d_exercices_distincts_visés_par_la_demande égal à 0
+  assertion cas.amende_du_i_selon_1735 = (Présent contenu 500 €)
+
+#[test]
+déclaration champ d'application TestAmendesCommunication1735PremiereReduitePlafonnee:
+  cas champ d'application AmendesCommunication1735
+
+champ d'application TestAmendesCommunication1735PremiereReduitePlafonnee:
+  # LEGIARTI000006314326, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : 20 000 € × 5 % = 1 000 €, ramenés à 750 €.
+  définition cas.appréciation_manquement_aux_obligations_de_l_96_a_lpf égal à vrai
+  définition cas.sommes_non_communiquées_selon_l_96_a égal à 20 000 €
+  définition cas.appréciation_absence_de_préjudice_établie_par_le_contrevenant égal à vrai
+  définition cas.appréciation_première_infraction_de_l_année_civile_et_des_trois_précédentes égal à vrai
+  définition cas.appréciation_défaut_de_réponse_à_la_demande_de_l_13_b_lpf égal à faux
+  définition cas.nombre_d_exercices_distincts_visés_par_la_demande égal à 0
+  assertion cas.amende_du_i_selon_1735 = (Présent contenu 750 €)
+
+#[test]
+déclaration champ d'application TestAmendesCommunication1735SansManquement:
+  cas champ d'application AmendesCommunication1735
+
+champ d'application TestAmendesCommunication1735SansManquement:
+  # LEGIARTI000006314326, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : aucun manquement à l’article L. 96 A.
+  définition cas.appréciation_manquement_aux_obligations_de_l_96_a_lpf égal à faux
+  définition cas.sommes_non_communiquées_selon_l_96_a égal à 10 000 €
+  définition cas.appréciation_absence_de_préjudice_établie_par_le_contrevenant égal à faux
+  définition cas.appréciation_première_infraction_de_l_année_civile_et_des_trois_précédentes égal à faux
+  définition cas.appréciation_défaut_de_réponse_à_la_demande_de_l_13_b_lpf égal à faux
+  définition cas.nombre_d_exercices_distincts_visés_par_la_demande égal à 0
+  assertion cas.amende_du_i_selon_1735 = Absent
+
+#[test]
+déclaration champ d'application TestAmendesCommunication1735TroisExercices:
+  cas champ d'application AmendesCommunication1735
+
+champ d'application TestAmendesCommunication1735TroisExercices:
+  # LEGIARTI000006314326, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : défaut de réponse portant sur trois exercices : 30 000 €.
+  définition cas.appréciation_manquement_aux_obligations_de_l_96_a_lpf égal à faux
+  définition cas.sommes_non_communiquées_selon_l_96_a égal à 10 000 €
+  définition cas.appréciation_absence_de_préjudice_établie_par_le_contrevenant égal à faux
+  définition cas.appréciation_première_infraction_de_l_année_civile_et_des_trois_précédentes égal à faux
+  définition cas.appréciation_défaut_de_réponse_à_la_demande_de_l_13_b_lpf égal à vrai
+  définition cas.nombre_d_exercices_distincts_visés_par_la_demande égal à 3
+  assertion cas.amende_du_ii_selon_1735 = (Présent contenu 30 000 €)
+  assertion cas.amende_du_i_selon_1735 = Absent
+
+#[test]
+déclaration champ d'application TestAmendesCommunication1735SansDefaut:
+  cas champ d'application AmendesCommunication1735
+
+champ d'application TestAmendesCommunication1735SansDefaut:
+  # LEGIARTI000006314326, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : trois exercices visés sans défaut de réponse.
+  définition cas.appréciation_manquement_aux_obligations_de_l_96_a_lpf égal à vrai
+  définition cas.sommes_non_communiquées_selon_l_96_a égal à 10 000 €
+  définition cas.appréciation_absence_de_préjudice_établie_par_le_contrevenant égal à faux
+  définition cas.appréciation_première_infraction_de_l_année_civile_et_des_trois_précédentes égal à faux
+  définition cas.appréciation_défaut_de_réponse_à_la_demande_de_l_13_b_lpf égal à faux
+  définition cas.nombre_d_exercices_distincts_visés_par_la_demande égal à 3
+  assertion cas.amende_du_ii_selon_1735 = Absent
+```

@@ -1,0 +1,125 @@
+#### Article 1760|LEGIARTI000006314337
+
+Toute infraction aux dispositions du troisième alinéa du 1 de l'article 170 donne lieu à l'application d'une amende égale à 5 % des sommes non déclarées, sans que le montant de cette amende puisse être inférieur à 150 € ou supérieur à 1 500 € ; lorsqu'aucune infraction aux dispositions du 1 de l'article 170 n'a été commise au cours des trois années précédentes, ces montants sont réduits respectivement à 75 € et 750 €.
+
+Interface `AmendeSommesNonDeclarees1760@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant qualifie l’infraction et l’absence d’infraction antérieure, et donne les sommes non déclarées. La sortie est l’amende, bornée par la paire de montants que fixe l’historique ; elle est absente sans infraction.
+
+```catala
+déclaration champ d'application AmendeSommesNonDeclarees1760:
+  entrée date_d_application contenu date
+  entrée appréciation_infraction_au_troisième_alinéa_du_1_de_170 contenu booléen
+  entrée sommes_non_déclarées_rattachées_à_l_infraction contenu argent
+  entrée appréciation_aucune_infraction_du_1_de_170_dans_les_trois_années_précédentes contenu booléen
+  résultat amende_selon_1760 contenu optionnel de argent
+  interne amende_minimale contenu argent
+  interne amende_maximale contenu argent
+  interne amende_proportionnelle contenu argent
+
+champ d'application AmendeSommesNonDeclarees1760:
+  # LEGIARTI000006314337, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # CGI, article 1760 : cohérence des entrées. Contrôle de saisie que le texte n’énonce pas,
+  # Sommes non négatives (0 €).
+  assertion sommes_non_déclarées_rattachées_à_l_infraction >= 0 €
+
+  # CGI, article 1760 : minimum de 150 €, réduit à 75 € sans infraction dans les trois années précédentes.
+  définition amende_minimale égal à
+    si appréciation_aucune_infraction_du_1_de_170_dans_les_trois_années_précédentes alors 75 € sinon 150 €
+
+  # CGI, article 1760 : maximum de 1 500 €, réduit à 750 € sans infraction dans les trois années précédentes.
+  définition amende_maximale égal à
+    si appréciation_aucune_infraction_du_1_de_170_dans_les_trois_années_précédentes alors 750 € sinon 1 500 €
+
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit le produit au centime.
+  # CGI, article 1760 : 5 % des sommes non déclarées.
+  définition amende_proportionnelle égal à
+    sommes_non_déclarées_rattachées_à_l_infraction * 5%
+
+  # CGI, article 1760 : l’amende reste entre le minimum et le maximum applicables.
+  définition amende_selon_1760 égal à
+    si non appréciation_infraction_au_troisième_alinéa_du_1_de_170 alors Absent
+    sinon si amende_proportionnelle < amende_minimale alors Présent contenu amende_minimale
+    sinon si amende_proportionnelle > amende_maximale alors Présent contenu amende_maximale
+    sinon Présent contenu amende_proportionnelle
+
+#[test]
+déclaration champ d'application TestAmendeSommesNonDeclarees1760Proportionnelle:
+  cas champ d'application AmendeSommesNonDeclarees1760
+
+champ d'application TestAmendeSommesNonDeclarees1760Proportionnelle:
+  # LEGIARTI000006314337, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : 10 000 € × 5 % = 500 €, entre 150 € et 1 500 €.
+  définition cas.appréciation_infraction_au_troisième_alinéa_du_1_de_170 égal à vrai
+  définition cas.sommes_non_déclarées_rattachées_à_l_infraction égal à 10 000 €
+  définition cas.appréciation_aucune_infraction_du_1_de_170_dans_les_trois_années_précédentes égal à faux
+  assertion cas.amende_selon_1760 = (Présent contenu 500 €)
+
+#[test]
+déclaration champ d'application TestAmendeSommesNonDeclarees1760Minimum:
+  cas champ d'application AmendeSommesNonDeclarees1760
+
+champ d'application TestAmendeSommesNonDeclarees1760Minimum:
+  # LEGIARTI000006314337, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : 1 000 € × 5 % = 50 €, relevés à 150 €.
+  définition cas.appréciation_infraction_au_troisième_alinéa_du_1_de_170 égal à vrai
+  définition cas.sommes_non_déclarées_rattachées_à_l_infraction égal à 1 000 €
+  définition cas.appréciation_aucune_infraction_du_1_de_170_dans_les_trois_années_précédentes égal à faux
+  assertion cas.amende_selon_1760 = (Présent contenu 150 €)
+
+#[test]
+déclaration champ d'application TestAmendeSommesNonDeclarees1760Maximum:
+  cas champ d'application AmendeSommesNonDeclarees1760
+
+champ d'application TestAmendeSommesNonDeclarees1760Maximum:
+  # LEGIARTI000006314337, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : 100 000 € × 5 % = 5 000 €, ramenés à 1 500 €.
+  définition cas.appréciation_infraction_au_troisième_alinéa_du_1_de_170 égal à vrai
+  définition cas.sommes_non_déclarées_rattachées_à_l_infraction égal à 100 000 €
+  définition cas.appréciation_aucune_infraction_du_1_de_170_dans_les_trois_années_précédentes égal à faux
+  assertion cas.amende_selon_1760 = (Présent contenu 1 500 €)
+
+#[test]
+déclaration champ d'application TestAmendeSommesNonDeclarees1760MinimumReduit:
+  cas champ d'application AmendeSommesNonDeclarees1760
+
+champ d'application TestAmendeSommesNonDeclarees1760MinimumReduit:
+  # LEGIARTI000006314337, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : 1 000 € × 5 % = 50 €, relevés à 75 € sans antécédent.
+  définition cas.appréciation_infraction_au_troisième_alinéa_du_1_de_170 égal à vrai
+  définition cas.sommes_non_déclarées_rattachées_à_l_infraction égal à 1 000 €
+  définition cas.appréciation_aucune_infraction_du_1_de_170_dans_les_trois_années_précédentes égal à vrai
+  assertion cas.amende_selon_1760 = (Présent contenu 75 €)
+
+#[test]
+déclaration champ d'application TestAmendeSommesNonDeclarees1760MaximumReduit:
+  cas champ d'application AmendeSommesNonDeclarees1760
+
+champ d'application TestAmendeSommesNonDeclarees1760MaximumReduit:
+  # LEGIARTI000006314337, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : 100 000 € × 5 % = 5 000 €, ramenés à 750 € sans antécédent.
+  définition cas.appréciation_infraction_au_troisième_alinéa_du_1_de_170 égal à vrai
+  définition cas.sommes_non_déclarées_rattachées_à_l_infraction égal à 100 000 €
+  définition cas.appréciation_aucune_infraction_du_1_de_170_dans_les_trois_années_précédentes égal à vrai
+  assertion cas.amende_selon_1760 = (Présent contenu 750 €)
+
+#[test]
+déclaration champ d'application TestAmendeSommesNonDeclarees1760SansInfraction:
+  cas champ d'application AmendeSommesNonDeclarees1760
+
+champ d'application TestAmendeSommesNonDeclarees1760SansInfraction:
+  # LEGIARTI000006314337, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : aucune infraction.
+  définition cas.appréciation_infraction_au_troisième_alinéa_du_1_de_170 égal à faux
+  définition cas.sommes_non_déclarées_rattachées_à_l_infraction égal à 10 000 €
+  définition cas.appréciation_aucune_infraction_du_1_de_170_dans_les_trois_années_précédentes égal à faux
+  assertion cas.amende_selon_1760 = Absent
+```
