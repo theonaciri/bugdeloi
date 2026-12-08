@@ -1,0 +1,104 @@
+#### Article D162-24|LEGIARTI000006735468
+
+Pour bénéficier de la dispense d'avance des frais prévue à l'article L. 162-32, le malade devra produire sa carte d'assuré social mentionnée à l'article L. 161-31, pour justifier de son droit aux prestations. Le centre de santé transmet, avec sa demande de paiement, à l'organisme d'assurance maladie servant les prestations de base à l'assuré, dans les conditions fixées aux articles R. 161-47 et R. 161-48, les documents mentionnés à l'article R. 161-40 permettant la constatation des soins et conditionnant l'ouverture du droit au remboursement. Le règlement de la part garantie par la caisse d'assurance maladie est effectué directement auprès du centre de santé.
+
+Interface `DispenseAvanceFraisCentreSanté@v1`. Version applicable à compter du 15 décembre 2000, sans date de fin connue.
+
+L’appelant dit si la carte est produite et décrit la transmission des documents. L’issue suit l’ordre des trois phrases ; `RèglementDirectAuCentre` vise la part garantie par la caisse, sans la chiffrer.
+
+```catala
+déclaration énumération DispenseAvanceFraisCentreSantéIssue:
+  -- CarteNonProduite
+  -- DocumentsNonTransmis
+  -- RespectDesConditionsNonConnu
+  # TODO juridique : le texte ne dit pas ce que devient le règlement direct quand les documents sont transmis sans respecter les conditions des articles R. 161-47 et R. 161-48 (voir Candidat AMBIGUITE).
+  -- ConditionsDeTransmissionÀQualifier
+  -- RèglementDirectAuCentre
+
+déclaration champ d'application DispenseAvanceFraisCentreSanté:
+  entrée date_d_application contenu date
+  entrée carte_d_assuré_social_produite contenu booléen
+  entrée documents_joints_à_la_demande contenu booléen
+  entrée transmis_à_l_organisme_de_base_de_l_assuré contenu booléen
+  entrée conditions_de_transmission_respectées contenu optionnel de booléen
+  résultat issue contenu DispenseAvanceFraisCentreSantéIssue
+
+champ d'application DispenseAvanceFraisCentreSanté:
+  # CSS, article D162-24, LEGIARTI000006735468 : version applicable à compter du 15 décembre 2000.
+  assertion date_d_application >= |2000-12-15|
+
+  # TODO juridique : documents transmis hors des conditions des articles R. 161-47 et R. 161-48 ;
+  # l'issue reste à qualifier (fiche, candidat AMBIGUITE).
+  définition issue égal à
+    # CSS, article D162-24, première phrase : la carte d'assuré social est à produire.
+    si non carte_d_assuré_social_produite alors DispenseAvanceFraisCentreSantéIssue.CarteNonProduite
+    # CSS, article D162-24, deuxième phrase : documents joints, adressés à l'organisme servant les prestations de base.
+    sinon si non (documents_joints_à_la_demande et transmis_à_l_organisme_de_base_de_l_assuré) alors
+      DispenseAvanceFraisCentreSantéIssue.DocumentsNonTransmis
+    sinon
+      (selon conditions_de_transmission_respectées sous forme
+       -- Absent : DispenseAvanceFraisCentreSantéIssue.RespectDesConditionsNonConnu
+       -- Présent contenu respectées :
+         # CSS, article D162-24, troisième phrase : règlement direct de la part garantie auprès du centre.
+         (si respectées alors DispenseAvanceFraisCentreSantéIssue.RèglementDirectAuCentre
+          sinon DispenseAvanceFraisCentreSantéIssue.ConditionsDeTransmissionÀQualifier))
+
+#[test]
+déclaration champ d'application TestDispenseAvanceFraisCentreSanté:
+  règlement champ d'application DispenseAvanceFraisCentreSanté
+  sans_carte champ d'application DispenseAvanceFraisCentreSanté
+  sans_documents champ d'application DispenseAvanceFraisCentreSanté
+  autre_organisme champ d'application DispenseAvanceFraisCentreSanté
+  conditions_inconnues champ d'application DispenseAvanceFraisCentreSanté
+  conditions_non_remplies champ d'application DispenseAvanceFraisCentreSanté
+
+champ d'application TestDispenseAvanceFraisCentreSanté:
+  # Cas d'essai synthétique : chaque condition écartée seule.
+  # LEGIARTI000006735468, date de début de la version.
+  définition règlement.date_d_application égal à |2000-12-15|
+  définition règlement.carte_d_assuré_social_produite égal à vrai
+  définition règlement.documents_joints_à_la_demande égal à vrai
+  définition règlement.transmis_à_l_organisme_de_base_de_l_assuré égal à vrai
+  définition règlement.conditions_de_transmission_respectées égal à Présent contenu vrai
+  assertion règlement.issue sous forme DispenseAvanceFraisCentreSantéIssue.RèglementDirectAuCentre
+
+  # LEGIARTI000006735468, date de début de la version.
+  définition sans_carte.date_d_application égal à |2000-12-15|
+  définition sans_carte.carte_d_assuré_social_produite égal à faux
+  définition sans_carte.documents_joints_à_la_demande égal à vrai
+  définition sans_carte.transmis_à_l_organisme_de_base_de_l_assuré égal à vrai
+  définition sans_carte.conditions_de_transmission_respectées égal à Présent contenu vrai
+  assertion sans_carte.issue sous forme DispenseAvanceFraisCentreSantéIssue.CarteNonProduite
+
+  # LEGIARTI000006735468, date de début de la version.
+  définition sans_documents.date_d_application égal à |2000-12-15|
+  définition sans_documents.carte_d_assuré_social_produite égal à vrai
+  définition sans_documents.documents_joints_à_la_demande égal à faux
+  définition sans_documents.transmis_à_l_organisme_de_base_de_l_assuré égal à vrai
+  définition sans_documents.conditions_de_transmission_respectées égal à Présent contenu vrai
+  assertion sans_documents.issue sous forme DispenseAvanceFraisCentreSantéIssue.DocumentsNonTransmis
+
+  # LEGIARTI000006735468, date de début de la version.
+  définition autre_organisme.date_d_application égal à |2000-12-15|
+  définition autre_organisme.carte_d_assuré_social_produite égal à vrai
+  définition autre_organisme.documents_joints_à_la_demande égal à vrai
+  définition autre_organisme.transmis_à_l_organisme_de_base_de_l_assuré égal à faux
+  définition autre_organisme.conditions_de_transmission_respectées égal à Présent contenu vrai
+  assertion autre_organisme.issue sous forme DispenseAvanceFraisCentreSantéIssue.DocumentsNonTransmis
+
+  # LEGIARTI000006735468, date de début de la version.
+  définition conditions_inconnues.date_d_application égal à |2000-12-15|
+  définition conditions_inconnues.carte_d_assuré_social_produite égal à vrai
+  définition conditions_inconnues.documents_joints_à_la_demande égal à vrai
+  définition conditions_inconnues.transmis_à_l_organisme_de_base_de_l_assuré égal à vrai
+  définition conditions_inconnues.conditions_de_transmission_respectées égal à Absent
+  assertion conditions_inconnues.issue sous forme DispenseAvanceFraisCentreSantéIssue.RespectDesConditionsNonConnu
+
+  # LEGIARTI000006735468, date de début de la version.
+  définition conditions_non_remplies.date_d_application égal à |2000-12-15|
+  définition conditions_non_remplies.carte_d_assuré_social_produite égal à vrai
+  définition conditions_non_remplies.documents_joints_à_la_demande égal à vrai
+  définition conditions_non_remplies.transmis_à_l_organisme_de_base_de_l_assuré égal à vrai
+  définition conditions_non_remplies.conditions_de_transmission_respectées égal à Présent contenu faux
+  assertion conditions_non_remplies.issue sous forme DispenseAvanceFraisCentreSantéIssue.ConditionsDeTransmissionÀQualifier
+```

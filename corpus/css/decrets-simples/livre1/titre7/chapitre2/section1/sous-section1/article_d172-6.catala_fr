@@ -1,0 +1,117 @@
+#### Article D172-6|LEGIARTI000006735502
+
+Lorsque la réglementation propre à un régime spécial ne permet pas l'attribution des prestations dudit régime dans les cas mentionnés aux articles précédents, ce régime doit accorder à l'intéressé les prestations prévues par le régime général de sécurité sociale.
+
+Interface `PrestationsSubsidiairesRégimeSpécial@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L’appelant qualifie le rattachement aux cas mentionnés et ce que la réglementation du régime spécial permet. L’issue dit si ce régime doit accorder les prestations du régime général, sans en fixer la nature ni le montant.
+
+```catala
+déclaration énumération PrestationsSubsidiairesRégimeSpécialAttribution:
+  -- ToutesPermises
+  -- AucunePermise
+  -- PermiseEnPartie
+  -- NonÉtablie
+
+déclaration énumération PrestationsSubsidiairesRégimeSpécialIssue:
+  -- ArticleSansEffet
+  -- RattachementÀÉtablir
+  -- AttributionÀÉtablir
+  -- PrestationsDuRégimeGénéralDues
+  # TODO juridique : le texte vise l'impossibilité d'attribuer « les prestations » et ne règle pas le cas où une partie seulement peut l'être (voir Candidat AMBIGUITE).
+  -- AttributionPartielleÀQualifier
+
+déclaration champ d'application PrestationsSubsidiairesRégimeSpécial:
+  entrée date_d_application contenu date
+  entrée cas_mentionné_aux_articles_précédents contenu optionnel de booléen
+  entrée attribution_par_le_régime_spécial contenu PrestationsSubsidiairesRégimeSpécialAttribution
+  résultat issue contenu PrestationsSubsidiairesRégimeSpécialIssue
+
+champ d'application PrestationsSubsidiairesRégimeSpécial:
+  # CSS, article D172-6, LEGIARTI000006735502 : version applicable à compter du 21 décembre 1985.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D172-6 : quand la réglementation du régime spécial ne permet pas l'attribution de ses prestations
+  # dans les cas mentionnés, ce régime accorde les prestations du régime général.
+  # TODO juridique : attribution permise en partie seulement (fiche, candidat AMBIGUITE).
+  définition issue égal à
+    selon cas_mentionné_aux_articles_précédents sous forme
+    -- Absent :
+      (selon attribution_par_le_régime_spécial sous forme
+       -- ToutesPermises : PrestationsSubsidiairesRégimeSpécialIssue.ArticleSansEffet
+       -- n'importe quel : PrestationsSubsidiairesRégimeSpécialIssue.RattachementÀÉtablir)
+    -- Présent contenu dans_un_cas_mentionné :
+      (si non dans_un_cas_mentionné alors PrestationsSubsidiairesRégimeSpécialIssue.ArticleSansEffet
+       sinon
+         (selon attribution_par_le_régime_spécial sous forme
+          -- ToutesPermises : PrestationsSubsidiairesRégimeSpécialIssue.ArticleSansEffet
+          -- AucunePermise : PrestationsSubsidiairesRégimeSpécialIssue.PrestationsDuRégimeGénéralDues
+          -- PermiseEnPartie : PrestationsSubsidiairesRégimeSpécialIssue.AttributionPartielleÀQualifier
+          -- NonÉtablie : PrestationsSubsidiairesRégimeSpécialIssue.AttributionÀÉtablir))
+
+#[test]
+déclaration champ d'application TestPrestationsSubsidiairesRégimeSpécial:
+  dues champ d'application PrestationsSubsidiairesRégimeSpécial
+  toutes_permises champ d'application PrestationsSubsidiairesRégimeSpécial
+  en_partie champ d'application PrestationsSubsidiairesRégimeSpécial
+  non_établie champ d'application PrestationsSubsidiairesRégimeSpécial
+  hors_cas champ d'application PrestationsSubsidiairesRégimeSpécial
+  rattachement_inconnu champ d'application PrestationsSubsidiairesRégimeSpécial
+  rattachement_indifférent champ d'application PrestationsSubsidiairesRégimeSpécial
+
+champ d'application TestPrestationsSubsidiairesRégimeSpécial:
+  # Cas d'essai synthétique : chaque rattachement et chaque attribution.
+  # LEGIARTI000006735502, date de début de la version.
+  définition dues.date_d_application égal à |1985-12-21|
+  définition dues.cas_mentionné_aux_articles_précédents égal à Présent contenu vrai
+  définition dues.attribution_par_le_régime_spécial égal à PrestationsSubsidiairesRégimeSpécialAttribution.AucunePermise
+  assertion dues.issue sous forme PrestationsSubsidiairesRégimeSpécialIssue.PrestationsDuRégimeGénéralDues
+
+  # LEGIARTI000006735502, date de début de la version.
+  définition toutes_permises.date_d_application égal à |1985-12-21|
+  définition toutes_permises.cas_mentionné_aux_articles_précédents égal à Présent contenu vrai
+  définition toutes_permises.attribution_par_le_régime_spécial égal à PrestationsSubsidiairesRégimeSpécialAttribution.ToutesPermises
+  assertion toutes_permises.issue sous forme PrestationsSubsidiairesRégimeSpécialIssue.ArticleSansEffet
+
+  # LEGIARTI000006735502, date de début de la version.
+  définition en_partie.date_d_application égal à |1985-12-21|
+  définition en_partie.cas_mentionné_aux_articles_précédents égal à Présent contenu vrai
+  définition en_partie.attribution_par_le_régime_spécial égal à PrestationsSubsidiairesRégimeSpécialAttribution.PermiseEnPartie
+  assertion en_partie.issue sous forme PrestationsSubsidiairesRégimeSpécialIssue.AttributionPartielleÀQualifier
+
+  # LEGIARTI000006735502, date de début de la version.
+  définition non_établie.date_d_application égal à |1985-12-21|
+  définition non_établie.cas_mentionné_aux_articles_précédents égal à Présent contenu vrai
+  définition non_établie.attribution_par_le_régime_spécial égal à PrestationsSubsidiairesRégimeSpécialAttribution.NonÉtablie
+  assertion non_établie.issue sous forme PrestationsSubsidiairesRégimeSpécialIssue.AttributionÀÉtablir
+
+  # LEGIARTI000006735502, date de début de la version.
+  définition hors_cas.date_d_application égal à |1985-12-21|
+  définition hors_cas.cas_mentionné_aux_articles_précédents égal à Présent contenu faux
+  définition hors_cas.attribution_par_le_régime_spécial égal à PrestationsSubsidiairesRégimeSpécialAttribution.NonÉtablie
+  assertion hors_cas.issue sous forme PrestationsSubsidiairesRégimeSpécialIssue.ArticleSansEffet
+
+  # LEGIARTI000006735502, date de début de la version.
+  définition rattachement_inconnu.date_d_application égal à |1985-12-21|
+  définition rattachement_inconnu.cas_mentionné_aux_articles_précédents égal à Absent
+  définition rattachement_inconnu.attribution_par_le_régime_spécial égal à PrestationsSubsidiairesRégimeSpécialAttribution.AucunePermise
+  assertion rattachement_inconnu.issue sous forme PrestationsSubsidiairesRégimeSpécialIssue.RattachementÀÉtablir
+
+  # LEGIARTI000006735502, date de début de la version.
+  définition rattachement_indifférent.date_d_application égal à |1985-12-21|
+  définition rattachement_indifférent.cas_mentionné_aux_articles_précédents égal à Absent
+  définition rattachement_indifférent.attribution_par_le_régime_spécial égal à PrestationsSubsidiairesRégimeSpécialAttribution.ToutesPermises
+  assertion rattachement_indifférent.issue sous forme PrestationsSubsidiairesRégimeSpécialIssue.ArticleSansEffet
+
+#[test]
+déclaration champ d'application TestPrestationsSubsidiairesRégimeSpécialExclusion:
+  hors_cas_sans_attribution champ d'application PrestationsSubsidiairesRégimeSpécial
+
+champ d'application TestPrestationsSubsidiairesRégimeSpécialExclusion:
+  # Cas d'essai synthétique : hors des cas mentionnés, seule condition écartée.
+  # LEGIARTI000006735502, date de début de la version.
+  définition hors_cas_sans_attribution.date_d_application égal à |1985-12-21|
+  définition hors_cas_sans_attribution.cas_mentionné_aux_articles_précédents égal à Présent contenu faux
+  définition hors_cas_sans_attribution.attribution_par_le_régime_spécial égal à PrestationsSubsidiairesRégimeSpécialAttribution.AucunePermise
+  assertion hors_cas_sans_attribution.issue sous forme PrestationsSubsidiairesRégimeSpécialIssue.ArticleSansEffet
+```
