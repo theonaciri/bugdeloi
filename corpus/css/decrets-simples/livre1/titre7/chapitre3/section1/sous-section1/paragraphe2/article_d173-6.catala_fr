@@ -1,0 +1,351 @@
+#### Article D173-6|LEGIARTI000006735524
+
+Les avantages auxquels un assuré peut prétendre en cas d'affiliation successive ou alternative à plusieurs régimes spéciaux sont liquidés par le régime spécial de retraites auquel l'intéressé était affilié en dernier lieu. Chaque régime auquel l'assuré a été affilié supporte la charge de la prestation qui lui incombe sur la base des seules périodes valables au regard dudit régime, postérieures au 30 juin 1930 et antérieures à la date de l'entrée en jouissance. Chaque régime effectue le service de la fraction des avantages dont il a la charge. Lorsque l'assuré bénéficie d'une pension ou d'une rente au titre de la législation ou de la réglementation propre au régime spécial de retraites auquel il a été soumis, cet avantage est imputé sur les prestations dont le régime spécial doit supporter la charge.
+
+Interface `LiquidationPlusieursRégimesSpéciaux@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L’appelant qualifie le champ et l’exclusion, puis donne les périodes et, par régime, la prestation à charge et l’avantage propre. Les sorties désignent le régime liquidateur, les périodes retenues et l’imputation par régime.
+
+```catala
+déclaration énumération LiquidationPlusieursRégimesSpéciauxStatut:
+  -- HorsChampDeLArticleD173_1
+  -- ParagrapheÉcarté
+  -- LiquidateurDésigné
+  -- DernierRégimeÀQualifier
+
+déclaration structure LiquidationPlusieursRégimesSpéciauxPériode:
+  donnée régime contenu entier
+  donnée début contenu date
+  donnée fin contenu date
+  donnée valable_pour_ce_régime contenu booléen
+
+déclaration structure LiquidationPlusieursRégimesSpéciauxCharge:
+  donnée régime contenu entier
+  donnée prestation_à_charge contenu argent
+  donnée avantage_propre contenu argent
+
+déclaration structure LiquidationPlusieursRégimesSpéciauxImputation:
+  donnée régime contenu entier
+  donnée montant_imputé contenu argent
+  donnée reste_à_servir contenu argent
+
+déclaration champ d'application LiquidationPlusieursRégimesSpéciaux:
+  entrée date_d_application contenu date
+  entrée assuré_du_2_de_l_article_d173_1 contenu booléen
+  entrée écarté_par_l_article_d173_7 contenu booléen
+  entrée entrée_en_jouissance contenu date
+  entrée périodes contenu liste de LiquidationPlusieursRégimesSpéciauxPériode
+  entrée charges contenu liste de LiquidationPlusieursRégimesSpéciauxCharge
+  # TODO juridique : le texte ne dit pas si le dernier régime est le dernier quitté ou le dernier rejoint ; le résultat reste absent quand ces deux lectures ne désignent pas un même régime, seul (voir Candidat AMBIGUITE).
+  résultat statut contenu LiquidationPlusieursRégimesSpéciauxStatut
+  résultat régime_liquidateur contenu optionnel de entier
+  résultat périodes_retenues contenu liste de LiquidationPlusieursRégimesSpéciauxPériode
+  résultat imputations contenu liste de LiquidationPlusieursRégimesSpéciauxImputation
+  interne prolonge_une_affiliation contenu booléen dépend de ligne contenu LiquidationPlusieursRégimesSpéciauxPériode
+  interne quittées_le_plus_tard contenu liste de LiquidationPlusieursRégimesSpéciauxPériode
+  interne débuts_d_affiliation contenu liste de LiquidationPlusieursRégimesSpéciauxPériode
+  interne rejointes_le_plus_tard contenu liste de LiquidationPlusieursRégimesSpéciauxPériode
+  interne dernier_régime contenu optionnel de entier
+  interne dans_le_champ contenu booléen
+
+champ d'application LiquidationPlusieursRégimesSpéciaux:
+  # CSS, article D173-6, LEGIARTI000006735524 : version applicable à compter du 21 décembre 1985.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D173-6 : cohérence des entrées, liste de périodes non vide (0 exclu).
+  assertion (nombre de périodes) > 0
+  # CSS, article D173-6 : cohérence des entrées, aucune période ne chevauche le 1er juillet 1930 ni l'entrée en jouissance.
+  assertion pour tout ligne parmi périodes on a
+    # CSS, article D173-6 : « postérieures au 30 juin 1930 ».
+    non (ligne.début < |1930-07-01| et ligne.fin >= |1930-07-01|)
+    et non (ligne.début < entrée_en_jouissance et ligne.fin >= entrée_en_jouissance)
+  # CSS, article D173-6 : cohérence des entrées, chaque régime une seule fois (1) dans les charges.
+  assertion pour tout charge parmi charges on a
+    (nombre de (liste de autre parmi charges tel que autre.régime = charge.régime)) = 1
+    et (existe ligne parmi périodes tel que ligne.régime = charge.régime)
+  assertion pour tout ligne parmi périodes on a
+    (existe charge parmi charges tel que charge.régime = ligne.régime)
+  # CSS, article D173-6 : cohérence des entrées, montants positifs ou nuls (0 €).
+  assertion pour tout charge parmi charges on a
+    charge.prestation_à_charge >= 0 € et charge.avantage_propre >= 0 €
+
+  # CSS, article D173-6 (fiche) : assuré du 2° de l'article D. 173-1 non écarté par l'article D. 173-7.
+  définition dans_le_champ égal à
+    assuré_du_2_de_l_article_d173_1 et non écarté_par_l_article_d173_7
+
+  # CSS, article D173-6 : une ligne qui commence au plus tard le lendemain de la fin d'une ligne antérieure
+  # du même régime prolonge la même affiliation.
+  définition prolonge_une_affiliation de ligne égal à
+    existe antérieure parmi périodes tel que
+      antérieure.régime = ligne.régime
+      et antérieure.début < ligne.début
+      # Article D173-6 (fiche) : lendemain de la fin, soit un jour.
+      et ligne.début <= antérieure.fin + 1 jour
+
+  définition quittées_le_plus_tard égal à
+    liste de ligne parmi périodes
+    tel que (pour tout autre parmi périodes on a autre.fin <= ligne.fin)
+
+  définition débuts_d_affiliation égal à
+    liste de ligne parmi périodes tel que non (prolonge_une_affiliation de ligne)
+
+  définition rejointes_le_plus_tard égal à
+    liste de ligne parmi débuts_d_affiliation
+    tel que (pour tout autre parmi débuts_d_affiliation on a autre.début <= ligne.début)
+
+  # TODO juridique : « affilié en dernier lieu » ; un régime n'est désigné que si les deux lectures
+  # (quitté le plus tard, rejoint le plus tard) donnent le même, seul (fiche, candidat AMBIGUITE).
+  définition dernier_régime égal à
+    si
+      (pour tout quittée parmi quittées_le_plus_tard on a
+         (pour tout rejointe parmi rejointes_le_plus_tard on a quittée.régime = rejointe.régime))
+    alors Présent contenu
+      (combine tout quittée parmi quittées_le_plus_tard dans retenu
+       # CSS, article D173-6 : valeur de départ sans effet (0), la liste des périodes n'est jamais vide.
+       initialement 0
+       avec quittée.régime)
+    sinon Absent
+
+  définition statut égal à
+    si non assuré_du_2_de_l_article_d173_1 alors LiquidationPlusieursRégimesSpéciauxStatut.HorsChampDeLArticleD173_1
+    sinon si écarté_par_l_article_d173_7 alors LiquidationPlusieursRégimesSpéciauxStatut.ParagrapheÉcarté
+    sinon
+      (selon dernier_régime sous forme
+       -- Présent contenu désigné : LiquidationPlusieursRégimesSpéciauxStatut.LiquidateurDésigné
+       -- Absent : LiquidationPlusieursRégimesSpéciauxStatut.DernierRégimeÀQualifier)
+
+  # CSS, article D173-6, première phrase : liquidation par le régime d'affiliation en dernier lieu.
+  définition régime_liquidateur égal à
+    si dans_le_champ alors dernier_régime sinon Absent
+
+  # CSS, article D173-6, deuxième phrase : périodes valables, après le 30 juin 1930 et avant l'entrée en jouissance.
+  définition périodes_retenues égal à
+    liste de ligne parmi périodes
+    tel que
+      dans_le_champ
+      et ligne.valable_pour_ce_régime
+      # CSS, article D173-6 : postérieures au 30 juin 1930.
+      et ligne.début >= |1930-07-01|
+      et ligne.fin < entrée_en_jouissance
+
+  # CSS, article D173-6, troisième et quatrième phrases : chaque régime sert sa fraction, après imputation
+  # de l'avantage propre sur la prestation à sa charge, sans report sur un autre régime.
+  définition imputations égal à
+    transforme chaque charge
+    parmi (liste de c parmi charges tel que dans_le_champ)
+    en
+      (LiquidationPlusieursRégimesSpéciauxImputation {
+        -- régime: charge.régime
+        -- montant_imputé:
+          (si charge.avantage_propre < charge.prestation_à_charge
+           alors charge.avantage_propre sinon charge.prestation_à_charge)
+        -- reste_à_servir:
+          (si charge.avantage_propre < charge.prestation_à_charge
+           # CSS, article D173-6 : aucun reste négatif, 0 € quand l'avantage atteint la prestation.
+           alors charge.prestation_à_charge - charge.avantage_propre sinon 0 €)
+      })
+
+#[test]
+déclaration champ d'application TestLiquidationPlusieursRégimesSpéciaux:
+  successives champ d'application LiquidationPlusieursRégimesSpéciaux
+  recouvrement_inclus champ d'application LiquidationPlusieursRégimesSpéciaux
+  même_départ champ d'application LiquidationPlusieursRégimesSpéciaux
+  recouvrement_concordant champ d'application LiquidationPlusieursRégimesSpéciaux
+  affiliation_prolongée champ d'application LiquidationPlusieursRégimesSpéciaux
+  périodes_écartées champ d'application LiquidationPlusieursRégimesSpéciaux
+  hors_champ champ d'application LiquidationPlusieursRégimesSpéciaux
+  paragraphe_écarté champ d'application LiquidationPlusieursRégimesSpéciaux
+
+champ d'application TestLiquidationPlusieursRégimesSpéciaux:
+  # Cas d'essai synthétique : les quatre cas de la fiche sur le dernier régime, puis les filtres et exclusions.
+  # LEGIARTI000006735524, date de début de la version.
+  définition successives.date_d_application égal à |1985-12-21|
+  définition successives.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition successives.écarté_par_l_article_d173_7 égal à faux
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition successives.entrée_en_jouissance égal à |2020-01-01|
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition successives.périodes égal à [ LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2010-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition successives.charges égal à [ LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 1 -- prestation_à_charge: 100 € -- avantage_propre: 30 € }; LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 2 -- prestation_à_charge: 50 € -- avantage_propre: 80 € } ]
+  assertion successives.statut sous forme LiquidationPlusieursRégimesSpéciauxStatut.LiquidateurDésigné
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon successives.régime_liquidateur sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : identifiant du régime attendu.
+    -- Présent contenu désigné : désigné = 2)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de successives.périodes_retenues = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de successives.imputations = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi successives.imputations en i.montant_imputé)) = 80 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi successives.imputations en i.reste_à_servir)) = 70 €
+
+  # LEGIARTI000006735524, date de début de la version.
+  définition recouvrement_inclus.date_d_application égal à |1985-12-21|
+  définition recouvrement_inclus.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition recouvrement_inclus.écarté_par_l_article_d173_7 égal à faux
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition recouvrement_inclus.entrée_en_jouissance égal à |2020-01-01|
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition recouvrement_inclus.périodes égal à [ LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |2010-12-31| -- valable_pour_ce_régime: vrai }; LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2005-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition recouvrement_inclus.charges égal à [ LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 1 -- prestation_à_charge: 100 € -- avantage_propre: 30 € }; LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 2 -- prestation_à_charge: 50 € -- avantage_propre: 80 € } ]
+  assertion recouvrement_inclus.statut sous forme LiquidationPlusieursRégimesSpéciauxStatut.DernierRégimeÀQualifier
+  assertion (selon recouvrement_inclus.régime_liquidateur sous forme
+    -- Absent : vrai
+    -- Présent contenu désigné : faux)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de recouvrement_inclus.périodes_retenues = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de recouvrement_inclus.imputations = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi recouvrement_inclus.imputations en i.montant_imputé)) = 80 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi recouvrement_inclus.imputations en i.reste_à_servir)) = 70 €
+
+  # LEGIARTI000006735524, date de début de la version.
+  définition même_départ.date_d_application égal à |1985-12-21|
+  définition même_départ.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition même_départ.écarté_par_l_article_d173_7 égal à faux
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition même_départ.entrée_en_jouissance égal à |2020-01-01|
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition même_départ.périodes égal à [ LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |2010-12-31| -- valable_pour_ce_régime: vrai }; LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2010-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition même_départ.charges égal à [ LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 1 -- prestation_à_charge: 100 € -- avantage_propre: 30 € }; LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 2 -- prestation_à_charge: 50 € -- avantage_propre: 80 € } ]
+  assertion même_départ.statut sous forme LiquidationPlusieursRégimesSpéciauxStatut.DernierRégimeÀQualifier
+  assertion (selon même_départ.régime_liquidateur sous forme
+    -- Absent : vrai
+    -- Présent contenu désigné : faux)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de même_départ.périodes_retenues = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de même_départ.imputations = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi même_départ.imputations en i.montant_imputé)) = 80 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi même_départ.imputations en i.reste_à_servir)) = 70 €
+
+  # LEGIARTI000006735524, date de début de la version.
+  définition recouvrement_concordant.date_d_application égal à |1985-12-21|
+  définition recouvrement_concordant.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition recouvrement_concordant.écarté_par_l_article_d173_7 égal à faux
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition recouvrement_concordant.entrée_en_jouissance égal à |2020-01-01|
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition recouvrement_concordant.périodes égal à [ LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |2005-12-31| -- valable_pour_ce_régime: vrai }; LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2010-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition recouvrement_concordant.charges égal à [ LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 1 -- prestation_à_charge: 100 € -- avantage_propre: 30 € }; LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 2 -- prestation_à_charge: 50 € -- avantage_propre: 80 € } ]
+  assertion recouvrement_concordant.statut sous forme LiquidationPlusieursRégimesSpéciauxStatut.LiquidateurDésigné
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon recouvrement_concordant.régime_liquidateur sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : identifiant du régime attendu.
+    -- Présent contenu désigné : désigné = 2)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de recouvrement_concordant.périodes_retenues = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de recouvrement_concordant.imputations = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi recouvrement_concordant.imputations en i.montant_imputé)) = 80 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi recouvrement_concordant.imputations en i.reste_à_servir)) = 70 €
+
+  # LEGIARTI000006735524, date de début de la version.
+  définition affiliation_prolongée.date_d_application égal à |1985-12-21|
+  définition affiliation_prolongée.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition affiliation_prolongée.écarté_par_l_article_d173_7 égal à faux
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition affiliation_prolongée.entrée_en_jouissance égal à |2020-01-01|
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition affiliation_prolongée.périodes égal à [ LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |1995-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |2000-01-01| -- fin: |2010-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition affiliation_prolongée.charges égal à [ LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 1 -- prestation_à_charge: 100 € -- avantage_propre: 30 € }; LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 2 -- prestation_à_charge: 50 € -- avantage_propre: 80 € } ]
+  assertion affiliation_prolongée.statut sous forme LiquidationPlusieursRégimesSpéciauxStatut.DernierRégimeÀQualifier
+  assertion (selon affiliation_prolongée.régime_liquidateur sous forme
+    -- Absent : vrai
+    -- Présent contenu désigné : faux)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de affiliation_prolongée.périodes_retenues = 3
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de affiliation_prolongée.imputations = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi affiliation_prolongée.imputations en i.montant_imputé)) = 80 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi affiliation_prolongée.imputations en i.reste_à_servir)) = 70 €
+
+  # LEGIARTI000006735524, date de début de la version.
+  définition périodes_écartées.date_d_application égal à |1985-12-21|
+  définition périodes_écartées.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition périodes_écartées.écarté_par_l_article_d173_7 égal à faux
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition périodes_écartées.entrée_en_jouissance égal à |2020-01-01|
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition périodes_écartées.périodes égal à [ LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1929-01-01| -- fin: |1930-06-30| -- valable_pour_ce_régime: vrai }; LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: faux }; LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2010-12-31| -- valable_pour_ce_régime: vrai }; LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2020-01-01| -- fin: |2020-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition périodes_écartées.charges égal à [ LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 1 -- prestation_à_charge: 100 € -- avantage_propre: 30 € }; LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 2 -- prestation_à_charge: 50 € -- avantage_propre: 80 € } ]
+  assertion périodes_écartées.statut sous forme LiquidationPlusieursRégimesSpéciauxStatut.LiquidateurDésigné
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon périodes_écartées.régime_liquidateur sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : identifiant du régime attendu.
+    -- Présent contenu désigné : désigné = 2)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de périodes_écartées.périodes_retenues = 1
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de périodes_écartées.imputations = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi périodes_écartées.imputations en i.montant_imputé)) = 80 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi périodes_écartées.imputations en i.reste_à_servir)) = 70 €
+
+  # LEGIARTI000006735524, date de début de la version.
+  définition hors_champ.date_d_application égal à |1985-12-21|
+  définition hors_champ.assuré_du_2_de_l_article_d173_1 égal à faux
+  définition hors_champ.écarté_par_l_article_d173_7 égal à faux
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition hors_champ.entrée_en_jouissance égal à |2020-01-01|
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition hors_champ.périodes égal à [ LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2010-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition hors_champ.charges égal à [ LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 1 -- prestation_à_charge: 100 € -- avantage_propre: 30 € }; LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 2 -- prestation_à_charge: 50 € -- avantage_propre: 80 € } ]
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion hors_champ.statut sous forme LiquidationPlusieursRégimesSpéciauxStatut.HorsChampDeLArticleD173_1
+  assertion (selon hors_champ.régime_liquidateur sous forme
+    -- Absent : vrai
+    -- Présent contenu désigné : faux)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de hors_champ.périodes_retenues = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de hors_champ.imputations = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi hors_champ.imputations en i.montant_imputé)) = 0 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi hors_champ.imputations en i.reste_à_servir)) = 0 €
+
+  # LEGIARTI000006735524, date de début de la version.
+  définition paragraphe_écarté.date_d_application égal à |1985-12-21|
+  définition paragraphe_écarté.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition paragraphe_écarté.écarté_par_l_article_d173_7 égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition paragraphe_écarté.entrée_en_jouissance égal à |2020-01-01|
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition paragraphe_écarté.périodes égal à [ LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; LiquidationPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2010-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition paragraphe_écarté.charges égal à [ LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 1 -- prestation_à_charge: 100 € -- avantage_propre: 30 € }; LiquidationPlusieursRégimesSpéciauxCharge { -- régime: 2 -- prestation_à_charge: 50 € -- avantage_propre: 80 € } ]
+  assertion paragraphe_écarté.statut sous forme LiquidationPlusieursRégimesSpéciauxStatut.ParagrapheÉcarté
+  assertion (selon paragraphe_écarté.régime_liquidateur sous forme
+    -- Absent : vrai
+    -- Présent contenu désigné : faux)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de paragraphe_écarté.périodes_retenues = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de paragraphe_écarté.imputations = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi paragraphe_écarté.imputations en i.montant_imputé)) = 0 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi paragraphe_écarté.imputations en i.reste_à_servir)) = 0 €
+```

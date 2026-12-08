@@ -1,0 +1,116 @@
+#### Article D173-10|LEGIARTI000006735528
+
+La liquidation des avantages auxquels un assuré peut prétendre en application de l'article D. 173-9 et le service des arrérages de la pension sont effectués par le régime spécial de retraites auquel l'intéressé était affilié. Les avantages dont l'intéressé bénéficie, le cas échéant, au titre de son régime spécial sont imputés sur les prestations dont ledit régime doit supporter la charge.
+
+Interface `ImputationAvantageRégimeQuitté@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L’appelant dit si l’article D. 173-9 ouvre des avantages et donne les deux montants d’une même période de service. Les sorties donnent le montant imputé et le reste à la charge du régime, ou `Absent` quand l’article ne s’applique pas.
+
+```catala
+déclaration champ d'application ImputationAvantageRégimeQuitté:
+  entrée date_d_application contenu date
+  entrée avantages_ouverts_par_l_article_d173_9 contenu booléen
+  entrée prestations_à_la_charge_du_régime_spécial contenu argent
+  entrée avantages_du_régime_spécial contenu argent
+  résultat montant_imputé contenu optionnel de argent
+  résultat reste_à_la_charge_du_régime contenu optionnel de argent
+
+champ d'application ImputationAvantageRégimeQuitté:
+  # CSS, article D173-10, LEGIARTI000006735528 : version applicable à compter du 21 décembre 1985.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D173-10 : cohérence des entrées, montants positifs ou nuls (0 €).
+  assertion prestations_à_la_charge_du_régime_spécial >= 0 € et avantages_du_régime_spécial >= 0 €
+
+  # CSS, article D173-10, seconde phrase : imputation des avantages du régime spécial sur les prestations
+  # dont ce régime doit supporter la charge.
+  définition montant_imputé égal à
+    si non avantages_ouverts_par_l_article_d173_9 alors Absent
+    sinon si avantages_du_régime_spécial < prestations_à_la_charge_du_régime_spécial alors
+      Présent contenu avantages_du_régime_spécial
+    sinon Présent contenu prestations_à_la_charge_du_régime_spécial
+
+  définition reste_à_la_charge_du_régime égal à
+    si non avantages_ouverts_par_l_article_d173_9 alors Absent
+    sinon si avantages_du_régime_spécial < prestations_à_la_charge_du_régime_spécial alors
+      Présent contenu (prestations_à_la_charge_du_régime_spécial - avantages_du_régime_spécial)
+    # CSS, article D173-10 : aucun reste négatif, 0 €.
+    sinon Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestImputationAvantageRégimeQuitté:
+  partielle champ d'application ImputationAvantageRégimeQuitté
+  excédent champ d'application ImputationAvantageRégimeQuitté
+  sans_avantage champ d'application ImputationAvantageRégimeQuitté
+  non_ouverts champ d'application ImputationAvantageRégimeQuitté
+
+champ d'application TestImputationAvantageRégimeQuitté:
+  # Cas d'essai synthétique : avantage inférieur, supérieur, nul, puis article écarté.
+  # LEGIARTI000006735528, date de début de la version.
+  définition partielle.date_d_application égal à |1985-12-21|
+  définition partielle.avantages_ouverts_par_l_article_d173_9 égal à vrai
+  # Valeur d'essai synthétique : montants du cas.
+  définition partielle.prestations_à_la_charge_du_régime_spécial égal à 100 €
+  # Valeur d'essai synthétique : montants du cas.
+  définition partielle.avantages_du_régime_spécial égal à 30 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon partielle.montant_imputé sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : montant attendu.
+    -- Présent contenu obtenu : obtenu = 30 €)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon partielle.reste_à_la_charge_du_régime sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : montant attendu.
+    -- Présent contenu obtenu : obtenu = 70 €)
+
+  # LEGIARTI000006735528, date de début de la version.
+  définition excédent.date_d_application égal à |1985-12-21|
+  définition excédent.avantages_ouverts_par_l_article_d173_9 égal à vrai
+  # Valeur d'essai synthétique : montants du cas.
+  définition excédent.prestations_à_la_charge_du_régime_spécial égal à 100 €
+  # Valeur d'essai synthétique : montants du cas.
+  définition excédent.avantages_du_régime_spécial égal à 130 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon excédent.montant_imputé sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : montant attendu.
+    -- Présent contenu obtenu : obtenu = 100 €)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon excédent.reste_à_la_charge_du_régime sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : montant attendu.
+    -- Présent contenu obtenu : obtenu = 0 €)
+
+  # LEGIARTI000006735528, date de début de la version.
+  définition sans_avantage.date_d_application égal à |1985-12-21|
+  définition sans_avantage.avantages_ouverts_par_l_article_d173_9 égal à vrai
+  # Valeur d'essai synthétique : montants du cas.
+  définition sans_avantage.prestations_à_la_charge_du_régime_spécial égal à 100 €
+  # Valeur d'essai synthétique : montants du cas.
+  définition sans_avantage.avantages_du_régime_spécial égal à 0 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon sans_avantage.montant_imputé sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : montant attendu.
+    -- Présent contenu obtenu : obtenu = 0 €)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon sans_avantage.reste_à_la_charge_du_régime sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : montant attendu.
+    -- Présent contenu obtenu : obtenu = 100 €)
+
+  # LEGIARTI000006735528, date de début de la version.
+  définition non_ouverts.date_d_application égal à |1985-12-21|
+  définition non_ouverts.avantages_ouverts_par_l_article_d173_9 égal à faux
+  # Valeur d'essai synthétique : montants du cas.
+  définition non_ouverts.prestations_à_la_charge_du_régime_spécial égal à 100 €
+  # Valeur d'essai synthétique : montants du cas.
+  définition non_ouverts.avantages_du_régime_spécial égal à 30 €
+  assertion (selon non_ouverts.montant_imputé sous forme
+    -- Absent : vrai
+    -- Présent contenu obtenu : faux)
+  assertion (selon non_ouverts.reste_à_la_charge_du_régime sous forme
+    -- Absent : vrai
+    -- Présent contenu obtenu : faux)
+```
