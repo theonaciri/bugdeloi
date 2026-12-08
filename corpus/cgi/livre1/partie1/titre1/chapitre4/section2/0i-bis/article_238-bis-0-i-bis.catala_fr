@@ -46,6 +46,7 @@ déclaration champ d'application ProduitsÉmissionTransféréeHorsFrance:
   interne fin_quinzième_année contenu date
   interne premières_clôtures contenu liste de ProduitsÉmissionTransféréeHorsFranceClôture
   interne clôtures_de_la_quinzième_année contenu liste de ProduitsÉmissionTransféréeHorsFranceClôture
+  interne clôtures_postérieures_au_premier contenu liste de ProduitsÉmissionTransféréeHorsFranceClôture
   interne clôtures_de_référence contenu liste de ProduitsÉmissionTransféréeHorsFranceClôture
   interne reports contenu liste de ProduitsÉmissionTransféréeHorsFranceClôture
   interne clôtures_candidates contenu liste de ProduitsÉmissionTransféréeHorsFranceClôture
@@ -107,15 +108,25 @@ champ d'application ProduitsÉmissionTransféréeHorsFrance:
       et (pour tout autre parmi clôtures on a
             autre.date_de_clôture <= c.date_de_clôture ou autre.date_de_clôture > fin_quinzième_année)
 
-  # CGI, article 238 bis-0 I bis, I, premier alinéa : l'exercice de la quinzième année l'emporte « s'il est
-  # postérieur » au premier exercice ; sans premier exercice fourni, aucune référence.
-  définition clôtures_de_référence égal à
-    soit postérieures égal à
-      liste de c parmi clôtures_de_la_quinzième_année tel que
-        (existe premier parmi premières_clôtures tel que c.date_de_clôture > premier.date_de_clôture)
-    dans
-    # CGI, article 238 bis-0 I bis, I : à défaut d'exercice postérieur, le premier exercice.
-    si nombre de postérieures > 0 alors postérieures sinon premières_clôtures
+  # CGI, article 238 bis-0 I bis, I, premier alinéa : l'exercice de la quinzième année est postérieur au
+  # premier exercice clos à compter du 31 décembre 2005 ; les exercices de la quinzième année qui la
+  # suivent sont ceux qui sont postérieurs au premier.
+  définition clôtures_postérieures_au_premier égal à
+    liste de c parmi clôtures_de_la_quinzième_année tel que
+      (existe premier parmi premières_clôtures tel que c.date_de_clôture > premier.date_de_clôture)
+
+  # CGI, article 238 bis-0 I bis, I, premier alinéa : référence, le premier exercice clos à compter du
+  # 31 décembre 2005.
+  étiquette premier_exercice_de_référence
+  définition clôtures_de_référence égal à premières_clôtures
+
+  # CGI, article 238 bis-0 I bis, I, premier alinéa : « ou, s'il est postérieur, de l'exercice clos au cours
+  # de la quinzième année » : cet exercice remplace le premier.
+  exception premier_exercice_de_référence
+  définition clôtures_de_référence sous condition
+    # CGI, article 238 bis-0 I bis, I, premier alinéa : un exercice postérieur existe (« s'il est postérieur »).
+    nombre de clôtures_postérieures_au_premier > 0
+    conséquence égal à clôtures_postérieures_au_premier
 
   # TODO juridique : le report « différé » est limité aux exercices clos après l'exercice de référence et
   # après la quinzième année ; le texte ne dit pas lequel retenir quand plusieurs remplissent le test.
@@ -131,11 +142,21 @@ champ d'application ProduitsÉmissionTransféréeHorsFrance:
       et (existe i parmi intérêts_payés_et_taux_légal_par_exercice tel que
         i.exercice = c.exercice et i.intérêts_payés < nominal * i.taux_légal)
 
-  définition clôtures_candidates égal à
-    si non article_applicable alors []
-    # CGI, article 238 bis-0 I bis, I, deuxième alinéa : le report, s'il existe, remplace la référence.
-    sinon si nombre de reports > 0 alors reports
-    sinon clôtures_de_référence
+  # CGI, article 238 bis-0 I bis, II : hors du champ, aucun exercice candidat.
+  définition clôtures_candidates sous condition non article_applicable conséquence égal à []
+
+  # CGI, article 238 bis-0 I bis, I, premier alinéa : les exercices de référence.
+  étiquette exercices_de_référence
+  définition clôtures_candidates sous condition article_applicable conséquence égal à clôtures_de_référence
+
+  # CGI, article 238 bis-0 I bis, I, deuxième alinéa : « Par exception aux dispositions du premier alinéa »,
+  # l'imposition est différée aux exercices du report, qui remplacent les exercices de référence.
+  exception exercices_de_référence
+  définition clôtures_candidates sous condition
+    article_applicable
+    # CGI, article 238 bis-0 I bis, I, deuxième alinéa : au moins un exercice du report.
+    et nombre de reports > 0
+    conséquence égal à reports
 
   définition exercices_candidats_d_inclusion égal à
     transforme chaque c parmi clôtures_candidates en c.exercice
@@ -143,21 +164,30 @@ champ d'application ProduitsÉmissionTransféréeHorsFrance:
   # TODO juridique : un écart négatif est ramené à zéro, le texte ne visant que des produits.
   # CGI, article 238 bis-0 I bis, I, premier alinéa : nominal diminué de la fraction transférée majorée des
   # intérêts capitalisés, sous déduction des intérêts déjà imposés après le douzième anniversaire.
-  définition produits_nets égal à
-    si article_applicable
-    alors Présent contenu
+  # CGI, article 238 bis-0 I bis, II : hors du champ, aucun produit à inclure.
+  définition produits_nets sous condition non article_applicable conséquence égal à Absent
+
+  définition produits_nets sous condition article_applicable conséquence égal à
+    Présent contenu
       (Argent.max de
         # CGI, article 238 bis-0 I bis, I : produits non négatifs.
         0 €,
         (nominal - (fraction_transférée + intérêts_capitalisés_jusqu_au_douzième_anniversaire)
          - intérêts_déjà_imposés_après))
-    sinon Absent
 
   # CGI, article 238 bis-0 I bis, I, troisième alinéa : un rachat postérieur à l'exercice d'imposition
   # n'entraîne pas d'imposition supplémentaire.
-  définition annulation_sans_imposition_supplémentaire_par_exercice_candidat égal à
-    si non article_applicable alors Absent
-    sinon
+  # CGI, article 238 bis-0 I bis, II : hors du champ, aucune annulation à examiner.
+  définition annulation_sans_imposition_supplémentaire_par_exercice_candidat
+    sous condition non article_applicable
+    conséquence égal à Absent
+
+  # CGI, article 238 bis-0 I bis, I, troisième alinéa : en cas de rachat, le rachat postérieur à la clôture
+  # de l'exercice d'imposition n'entraîne pas d'imposition supplémentaire. Sans rachat, aucune annulation
+  # n'est visée par le texte : la valeur est absente.
+  définition annulation_sans_imposition_supplémentaire_par_exercice_candidat
+    sous condition article_applicable
+    conséquence égal à
       selon date_de_rachat sous forme
       -- Présent contenu rachat :
         Présent contenu
