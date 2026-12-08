@@ -1,0 +1,93 @@
+#### Article D173-23|LEGIARTI000006735546
+
+Les périodes d'assurance valables au regard du régime d'assurance vieillesse institué par l'article L. 721-1 ou assimilées sont prises en compte, pour l'examen de la condition d'ouverture du droit, par les régimes d'assurance vieillesse entrant dans le champ d'application des décrets n° 58-436 du 14 avril 1958 et n° 65-69 du 26 janvier 1965, chacun des régimes concernés déterminant le montant de l'avantage de vieillesse dont la charge lui incombe au prorata de la durée de la période susceptible d'être prise en considération en ce qui le concerne.
+
+Interface `PériodesCultesAutresRégimes@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Les deux durées sont fournies dans la même unité et sur des périodes sans recouvrement. La condition d’ouverture s’examine sur leur somme ; la charge du régime se fonde sur sa seule durée propre. Le montant de l’avantage n’est pas calculé.
+
+```catala
+déclaration champ d'application PériodesCultesAutresRégimes:
+  entrée date_d_application contenu date
+  entrée régime_dans_le_champ_des_décrets contenu booléen
+  entrée durée_propre_au_régime contenu décimal
+  entrée durée_au_titre_des_cultes contenu décimal
+  résultat durée_pour_l_ouverture_du_droit contenu optionnel de décimal
+  résultat durée_pour_la_charge contenu optionnel de décimal
+
+champ d'application PériodesCultesAutresRégimes:
+  # LEGIARTI000006735546, début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées : CSS, article D173-23, la fiche exige des durées non négatives (0,0).
+  assertion durée_propre_au_régime >= 0,0
+  # Cohérence des entrées : CSS, article D173-23, durée au titre des cultes non négative (0,0).
+  assertion durée_au_titre_des_cultes >= 0,0
+
+  # CSS, article D173-23 : les périodes des cultes comptent pour l'ouverture du droit.
+  définition durée_pour_l_ouverture_du_droit égal à
+    si régime_dans_le_champ_des_décrets
+    alors Présent contenu (durée_propre_au_régime + durée_au_titre_des_cultes)
+    sinon Absent
+
+  # CSS, article D173-23 : prorata de la durée que le régime peut prendre en considération pour lui-même.
+  définition durée_pour_la_charge égal à
+    si régime_dans_le_champ_des_décrets alors Présent contenu durée_propre_au_régime
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestPériodesCultesAutresRégimesDansLeChamp:
+  cas champ d'application PériodesCultesAutresRégimes
+
+champ d'application TestPériodesCultesAutresRégimesDansLeChamp:
+  # LEGIARTI000006735546, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : durées de 20 et 7,5 unités.
+  définition cas.régime_dans_le_champ_des_décrets égal à vrai
+  définition cas.durée_propre_au_régime égal à 20,0
+  définition cas.durée_au_titre_des_cultes égal à 7,5
+  assertion cas.durée_pour_l_ouverture_du_droit = (Présent contenu 27,5)
+  assertion cas.durée_pour_la_charge = (Présent contenu 20,0)
+
+#[test]
+déclaration champ d'application TestPériodesCultesAutresRégimesSansCultes:
+  cas champ d'application PériodesCultesAutresRégimes
+
+champ d'application TestPériodesCultesAutresRégimesSansCultes:
+  # LEGIARTI000006735546, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : aucune période des cultes.
+  définition cas.régime_dans_le_champ_des_décrets égal à vrai
+  définition cas.durée_propre_au_régime égal à 20,0
+  définition cas.durée_au_titre_des_cultes égal à 0,0
+  assertion cas.durée_pour_l_ouverture_du_droit = (Présent contenu 20,0)
+  assertion cas.durée_pour_la_charge = (Présent contenu 20,0)
+
+#[test]
+déclaration champ d'application TestPériodesCultesAutresRégimesCultesSeuls:
+  cas champ d'application PériodesCultesAutresRégimes
+
+champ d'application TestPériodesCultesAutresRégimesCultesSeuls:
+  # LEGIARTI000006735546, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : aucune durée propre.
+  définition cas.régime_dans_le_champ_des_décrets égal à vrai
+  définition cas.durée_propre_au_régime égal à 0,0
+  définition cas.durée_au_titre_des_cultes égal à 7,5
+  assertion cas.durée_pour_l_ouverture_du_droit = (Présent contenu 7,5)
+  assertion cas.durée_pour_la_charge = (Présent contenu 0,0)
+
+#[test]
+déclaration champ d'application TestPériodesCultesAutresRégimesHorsChamp:
+  cas champ d'application PériodesCultesAutresRégimes
+
+champ d'application TestPériodesCultesAutresRégimesHorsChamp:
+  # LEGIARTI000006735546, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : régime hors du champ des décrets.
+  définition cas.régime_dans_le_champ_des_décrets égal à faux
+  définition cas.durée_propre_au_régime égal à 20,0
+  définition cas.durée_au_titre_des_cultes égal à 7,5
+  assertion cas.durée_pour_l_ouverture_du_droit = Absent
+  assertion cas.durée_pour_la_charge = Absent
+```
