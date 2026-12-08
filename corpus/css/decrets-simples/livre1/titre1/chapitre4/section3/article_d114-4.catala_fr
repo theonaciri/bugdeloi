@@ -1,0 +1,248 @@
+#### Article D114-4|LEGIARTI000006735161
+
+Il est alloué une indemnité forfaitaire mensuelle au secrétaire général permanent et aux autres membres du comité d'alerte. Le secrétaire général permanent peut faire appel à des rapporteurs extérieurs qui perçoivent pour leurs travaux des vacations dont le nombre est fixé par le secrétaire général permanent selon l'importance des travaux effectués. Le taux unitaire des vacations est fixé à 1/1 000 du traitement brut annuel afférent à l'indice brut 494 soumis à retenue pour pension. Ces vacations sont exclusives de toute autre rémunération pour travaux effectués pour le compte du ministre chargé de la sécurité sociale. Le montant de l'indemnité allouée au secrétaire général permanent et aux autres membres du comité d'alerte et le nombre maximum annuel de vacations susceptibles d'être allouées à un même rapporteur extérieur, en application du présent article, sont fixés par arrêté conjoint des ministres chargés de la sécurité sociale, du budget et de la fonction publique.
+
+Interface `IndemnitésComitéAlerte@v1`. Version applicable à compter du 2004-10-13, sans date de fin connue.
+
+L’appelant fournit les valeurs en vigueur à la date d’application : le traitement brut annuel de
+l’indice brut 494, le forfait et le maximum annuel fixés par arrêté. Pour un rapporteur extérieur, il
+examine une attribution et indique les vacations déjà allouées dans l’année. Le montant des vacations est
+un nombre décimal d’euros, sans arrondi, car le texte n’en fixe aucun. L’article ne prescrit ni
+attribution partielle ni choix entre des rémunérations incompatibles.
+
+```catala
+déclaration énumération IndemnitésComitéAlerteQualité:
+  -- SecrétaireGénéralPermanent
+  -- AutreMembre
+  -- RapporteurExtérieur
+  -- AutrePersonne
+
+déclaration énumération IndemnitésComitéAlerteIssue:
+  -- ForfaitMensuel contenu argent
+  -- PlafondAnnuelDépassé
+  -- CumulIncompatible
+  -- PlafondDépasséEtCumulIncompatible
+  -- VacationsEnEurosAvantArrondi contenu décimal
+  -- HorsChamp
+
+déclaration champ d'application IndemnitésComitéAlerte:
+  entrée date_d_application contenu date
+  entrée qualité contenu IndemnitésComitéAlerteQualité
+  entrée traitement_brut_annuel_indice_brut_de_référence contenu argent
+  entrée forfait_mensuel_applicable contenu argent
+  entrée maximum_annuel_par_rapporteur contenu entier
+  entrée appréciation_nombre_de_vacations_selon_travaux contenu entier
+  entrée vacations_déjà_allouées_dans_l_année contenu entier
+  entrée autre_rémunération_pour_travaux_pour_le_ministre contenu booléen
+  résultat issue contenu IndemnitésComitéAlerteIssue
+  interne plafond_dépassé contenu booléen
+  interne cumul_incompatible contenu booléen
+
+champ d'application IndemnitésComitéAlerte:
+  # LEGIARTI000006735161, début de validité de la version.
+  assertion date_d_application >= |2004-10-13|
+
+  # CSS, article D114-4 : cohérence des entrées. Contrôle de saisie que le texte n’énonce pas :
+  # montants et nombres de vacations non négatifs (0).
+  assertion traitement_brut_annuel_indice_brut_de_référence >= 0 €
+  assertion forfait_mensuel_applicable >= 0 €
+  # CSS, article D114-4 : même contrôle de saisie pour les nombres de vacations (0).
+  assertion maximum_annuel_par_rapporteur >= 0
+  assertion appréciation_nombre_de_vacations_selon_travaux >= 0
+  assertion vacations_déjà_allouées_dans_l_année >= 0
+
+  # CSS, article D114-4 : nombre maximum annuel de vacations pour un même rapporteur.
+  définition plafond_dépassé égal à
+    vacations_déjà_allouées_dans_l_année + appréciation_nombre_de_vacations_selon_travaux > maximum_annuel_par_rapporteur
+
+  # CSS, article D114-4 : les vacations sont exclusives de toute autre rémunération pour travaux effectués
+  # pour le compte du ministre ; le signalement suppose au moins une vacation (plus de 0).
+  définition cumul_incompatible égal à
+    appréciation_nombre_de_vacations_selon_travaux > 0 et autre_rémunération_pour_travaux_pour_le_ministre
+
+  # CSS, article D114-4 : forfait mensuel pour le secrétaire général permanent et les autres membres ; pour un
+  # rapporteur, taux unitaire de 1/1 000 du traitement brut annuel (1000), multiplié par le nombre de vacations.
+  définition issue égal à
+    selon qualité sous forme
+    -- SecrétaireGénéralPermanent : ForfaitMensuel contenu forfait_mensuel_applicable
+    -- AutreMembre : ForfaitMensuel contenu forfait_mensuel_applicable
+    -- AutrePersonne : HorsChamp
+    -- RapporteurExtérieur :
+      (si plafond_dépassé et cumul_incompatible alors PlafondDépasséEtCumulIncompatible
+       sinon si plafond_dépassé alors PlafondAnnuelDépassé
+       sinon si cumul_incompatible alors CumulIncompatible
+       # CSS, article D114-4 : un millième (1000) du traitement par vacation.
+       sinon VacationsEnEurosAvantArrondi contenu
+         (((décimal de traitement_brut_annuel_indice_brut_de_référence) / 1000,0)
+          * (décimal de appréciation_nombre_de_vacations_selon_travaux)))
+
+#[test]
+déclaration champ d'application TestIndemnitésComitéAlerteSousLePlafond:
+  cas champ d'application IndemnitésComitéAlerte
+
+champ d'application TestIndemnitésComitéAlerteSousLePlafond:
+  # LEGIARTI000006735161, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d’essai synthétique : neuf vacations au total pour un maximum de dix.
+  définition cas.qualité égal à RapporteurExtérieur
+  définition cas.traitement_brut_annuel_indice_brut_de_référence égal à 25 000 €
+  définition cas.forfait_mensuel_applicable égal à 300 €
+  définition cas.maximum_annuel_par_rapporteur égal à 10
+  définition cas.appréciation_nombre_de_vacations_selon_travaux égal à 4
+  définition cas.vacations_déjà_allouées_dans_l_année égal à 5
+  définition cas.autre_rémunération_pour_travaux_pour_le_ministre égal à faux
+  assertion cas.issue = (VacationsEnEurosAvantArrondi contenu 100,0)
+
+#[test]
+déclaration champ d'application TestIndemnitésComitéAlerteAuPlafond:
+  cas champ d'application IndemnitésComitéAlerte
+
+champ d'application TestIndemnitésComitéAlerteAuPlafond:
+  # LEGIARTI000006735161, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d’essai synthétique : dix vacations au total.
+  définition cas.qualité égal à RapporteurExtérieur
+  définition cas.traitement_brut_annuel_indice_brut_de_référence égal à 25 000 €
+  définition cas.forfait_mensuel_applicable égal à 300 €
+  définition cas.maximum_annuel_par_rapporteur égal à 10
+  définition cas.appréciation_nombre_de_vacations_selon_travaux égal à 5
+  définition cas.vacations_déjà_allouées_dans_l_année égal à 5
+  définition cas.autre_rémunération_pour_travaux_pour_le_ministre égal à faux
+  assertion cas.issue = (VacationsEnEurosAvantArrondi contenu 125,0)
+
+#[test]
+déclaration champ d'application TestIndemnitésComitéAlerteSansArrondi:
+  cas champ d'application IndemnitésComitéAlerte
+
+champ d'application TestIndemnitésComitéAlerteSansArrondi:
+  # LEGIARTI000006735161, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d’essai synthétique : traitement dont le millième n’est pas un nombre entier de centimes.
+  définition cas.qualité égal à RapporteurExtérieur
+  définition cas.traitement_brut_annuel_indice_brut_de_référence égal à 25 000,01 €
+  définition cas.forfait_mensuel_applicable égal à 300 €
+  définition cas.maximum_annuel_par_rapporteur égal à 10
+  définition cas.appréciation_nombre_de_vacations_selon_travaux égal à 4
+  définition cas.vacations_déjà_allouées_dans_l_année égal à 5
+  définition cas.autre_rémunération_pour_travaux_pour_le_ministre égal à faux
+  assertion cas.issue = (VacationsEnEurosAvantArrondi contenu 100,00004)
+
+#[test]
+déclaration champ d'application TestIndemnitésComitéAlerteDepasse:
+  cas champ d'application IndemnitésComitéAlerte
+
+champ d'application TestIndemnitésComitéAlerteDepasse:
+  # LEGIARTI000006735161, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d’essai synthétique : onze vacations au total.
+  définition cas.qualité égal à RapporteurExtérieur
+  définition cas.traitement_brut_annuel_indice_brut_de_référence égal à 25 000 €
+  définition cas.forfait_mensuel_applicable égal à 300 €
+  définition cas.maximum_annuel_par_rapporteur égal à 10
+  définition cas.appréciation_nombre_de_vacations_selon_travaux égal à 6
+  définition cas.vacations_déjà_allouées_dans_l_année égal à 5
+  définition cas.autre_rémunération_pour_travaux_pour_le_ministre égal à faux
+  assertion cas.issue = PlafondAnnuelDépassé
+
+#[test]
+déclaration champ d'application TestIndemnitésComitéAlerteCumul:
+  cas champ d'application IndemnitésComitéAlerte
+
+champ d'application TestIndemnitésComitéAlerteCumul:
+  # LEGIARTI000006735161, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d’essai synthétique : autre rémunération du ministre.
+  définition cas.qualité égal à RapporteurExtérieur
+  définition cas.traitement_brut_annuel_indice_brut_de_référence égal à 25 000 €
+  définition cas.forfait_mensuel_applicable égal à 300 €
+  définition cas.maximum_annuel_par_rapporteur égal à 10
+  définition cas.appréciation_nombre_de_vacations_selon_travaux égal à 4
+  définition cas.vacations_déjà_allouées_dans_l_année égal à 5
+  définition cas.autre_rémunération_pour_travaux_pour_le_ministre égal à vrai
+  assertion cas.issue = CumulIncompatible
+
+#[test]
+déclaration champ d'application TestIndemnitésComitéAlerteDeuxMotifs:
+  cas champ d'application IndemnitésComitéAlerte
+
+champ d'application TestIndemnitésComitéAlerteDeuxMotifs:
+  # LEGIARTI000006735161, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d’essai synthétique : plafond dépassé et autre rémunération.
+  définition cas.qualité égal à RapporteurExtérieur
+  définition cas.traitement_brut_annuel_indice_brut_de_référence égal à 25 000 €
+  définition cas.forfait_mensuel_applicable égal à 300 €
+  définition cas.maximum_annuel_par_rapporteur égal à 10
+  définition cas.appréciation_nombre_de_vacations_selon_travaux égal à 6
+  définition cas.vacations_déjà_allouées_dans_l_année égal à 5
+  définition cas.autre_rémunération_pour_travaux_pour_le_ministre égal à vrai
+  assertion cas.issue = PlafondDépasséEtCumulIncompatible
+
+#[test]
+déclaration champ d'application TestIndemnitésComitéAlerteAucuneVacation:
+  cas champ d'application IndemnitésComitéAlerte
+
+champ d'application TestIndemnitésComitéAlerteAucuneVacation:
+  # LEGIARTI000006735161, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d’essai synthétique : aucune nouvelle vacation, autre rémunération présente.
+  définition cas.qualité égal à RapporteurExtérieur
+  définition cas.traitement_brut_annuel_indice_brut_de_référence égal à 25 000 €
+  définition cas.forfait_mensuel_applicable égal à 300 €
+  définition cas.maximum_annuel_par_rapporteur égal à 10
+  définition cas.appréciation_nombre_de_vacations_selon_travaux égal à 0
+  définition cas.vacations_déjà_allouées_dans_l_année égal à 5
+  définition cas.autre_rémunération_pour_travaux_pour_le_ministre égal à vrai
+  assertion cas.issue = (VacationsEnEurosAvantArrondi contenu 0,0)
+
+#[test]
+déclaration champ d'application TestIndemnitésComitéAlerteSecretaireGeneral:
+  cas champ d'application IndemnitésComitéAlerte
+
+champ d'application TestIndemnitésComitéAlerteSecretaireGeneral:
+  # LEGIARTI000006735161, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d’essai synthétique : forfait du secrétaire général permanent.
+  définition cas.qualité égal à SecrétaireGénéralPermanent
+  définition cas.traitement_brut_annuel_indice_brut_de_référence égal à 25 000 €
+  définition cas.forfait_mensuel_applicable égal à 300 €
+  définition cas.maximum_annuel_par_rapporteur égal à 10
+  définition cas.appréciation_nombre_de_vacations_selon_travaux égal à 4
+  définition cas.vacations_déjà_allouées_dans_l_année égal à 5
+  définition cas.autre_rémunération_pour_travaux_pour_le_ministre égal à faux
+  assertion cas.issue = (ForfaitMensuel contenu 300 €)
+
+#[test]
+déclaration champ d'application TestIndemnitésComitéAlerteAutreMembre:
+  cas champ d'application IndemnitésComitéAlerte
+
+champ d'application TestIndemnitésComitéAlerteAutreMembre:
+  # LEGIARTI000006735161, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d’essai synthétique : forfait d’un autre membre du comité.
+  définition cas.qualité égal à AutreMembre
+  définition cas.traitement_brut_annuel_indice_brut_de_référence égal à 25 000 €
+  définition cas.forfait_mensuel_applicable égal à 300 €
+  définition cas.maximum_annuel_par_rapporteur égal à 10
+  définition cas.appréciation_nombre_de_vacations_selon_travaux égal à 4
+  définition cas.vacations_déjà_allouées_dans_l_année égal à 5
+  définition cas.autre_rémunération_pour_travaux_pour_le_ministre égal à faux
+  assertion cas.issue = (ForfaitMensuel contenu 300 €)
+
+#[test]
+déclaration champ d'application TestIndemnitésComitéAlerteAutrePersonne:
+  cas champ d'application IndemnitésComitéAlerte
+
+champ d'application TestIndemnitésComitéAlerteAutrePersonne:
+  # LEGIARTI000006735161, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d’essai synthétique : personne extérieure au champ.
+  définition cas.qualité égal à AutrePersonne
+  définition cas.traitement_brut_annuel_indice_brut_de_référence égal à 25 000 €
+  définition cas.forfait_mensuel_applicable égal à 300 €
+  définition cas.maximum_annuel_par_rapporteur égal à 10
+  définition cas.appréciation_nombre_de_vacations_selon_travaux égal à 4
+  définition cas.vacations_déjà_allouées_dans_l_année égal à 5
+  définition cas.autre_rémunération_pour_travaux_pour_le_ministre égal à faux
+  assertion cas.issue = HorsChamp
+```
