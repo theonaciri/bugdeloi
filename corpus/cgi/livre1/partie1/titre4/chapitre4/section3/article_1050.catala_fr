@@ -1,0 +1,156 @@
+#### Article 1050|LEGIARTI000006311446
+
+Les dispositions sujettes à publicité foncière des actes portant transferts de propriété à titre gratuit effectués par les départements ou les communes au nom des organismes d'habitations à loyer modéré ou au nom des sociétés d'économie mixte de construction dont les statuts sont conformes aux clauses types annexées au décret n° 69-295 du 24 mars 1969 et dont la majeure partie du capital est détenue par des collectivités publiques sont soumises à une taxe de publicité foncière ou à un droit d'enregistrement de 0,60 %. Toutefois ces actes sont soumis à une imposition fixe de 125 € : 1° Lorsqu'ils ne contiennent pas de dispositions sujettes à publicité foncière ; 2° Lorsqu'ils contiennent des dispositions sujettes à publicité foncière et d'autres qui ne le sont pas et que le produit de l'imposition est inférieur à 125 €.
+
+Interface `ImpositionTransfertsLogement1050@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant qualifie le transfert et le bénéficiaire (une SEM remplissant les deux critères du texte) et décrit la composition de l’acte. Pour un acte mixte, il fournit le produit de l’imposition proportionnelle, ou aucune valeur s’il est inconnu. La sortie donne l’imposition fixe, le taux applicable aux dispositions publiables (sans base ni liquidation), un produit à déterminer ou le hors champ. La date d’application suit la note LEGI : date de l’acte ou de la convention obligatoirement déclaré ou soumis à l’enregistrement, sinon date de la présentation volontaire à la formalité.
+
+```catala
+déclaration énumération ImpositionTransfertsLogement1050Bénéficiaire:
+  -- OrganismeDHabitationÀLoyerModéré
+  -- SemDeConstructionAuxStatutsEtCapitalConformes
+  -- AutreBénéficiaire
+
+déclaration énumération ImpositionTransfertsLogement1050Composition:
+  -- AucuneDispositionPubliable
+  -- ToutesDispositionsPubliables
+  -- ActeMixte contenu optionnel de argent
+
+déclaration énumération ImpositionTransfertsLogement1050Imposition:
+  -- ImpositionFixe contenu argent
+  -- TauxProportionnel contenu décimal
+  -- ProduitÀDéterminer
+  -- HorsChamp
+
+déclaration champ d'application ImpositionTransfertsLogement1050:
+  entrée date_d_application contenu date
+  entrée appréciation_transfert_gratuit_par_département_ou_commune contenu booléen
+  entrée appréciation_bénéficiaire_visé contenu ImpositionTransfertsLogement1050Bénéficiaire
+  entrée composition_de_l_acte contenu ImpositionTransfertsLogement1050Composition
+  résultat imposition_selon_1050 contenu ImpositionTransfertsLogement1050Imposition
+  interne dans_le_champ contenu booléen
+
+champ d'application ImpositionTransfertsLogement1050:
+  # LEGIARTI000006311446, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # CGI, article 1050, premier alinéa : transferts gratuits par les départements ou communes au nom des
+  # organismes d'habitations à loyer modéré ou des sociétés d'économie mixte répondant aux conditions.
+  définition dans_le_champ égal à
+    appréciation_transfert_gratuit_par_département_ou_commune
+    et (
+      selon appréciation_bénéficiaire_visé sous forme
+      -- OrganismeDHabitationÀLoyerModéré : vrai
+      -- SemDeConstructionAuxStatutsEtCapitalConformes : vrai
+      -- AutreBénéficiaire : faux)
+
+  # CGI, article 1050 : taux de 0,60 % (premier alinéa) ou imposition fixe de 125 € (1° et 2°).
+  définition imposition_selon_1050 égal à
+    si non dans_le_champ alors HorsChamp
+    sinon
+      selon composition_de_l_acte sous forme
+      # CGI, article 1050, 1° : aucune disposition sujette à publicité foncière, 125 €.
+      -- AucuneDispositionPubliable : ImpositionFixe contenu 125 €
+      # CGI, article 1050, premier alinéa : 0,60 %.
+      -- ToutesDispositionsPubliables : TauxProportionnel contenu 0,60%
+      -- ActeMixte contenu produit : (
+          selon produit sous forme
+          -- Absent : ProduitÀDéterminer
+          -- Présent contenu montant :
+            # CGI, article 1050, 2° : produit inférieur à 125 €, imposition fixe de 125 €.
+            si montant < 125 € alors ImpositionFixe contenu 125 €
+            # CGI, article 1050, premier alinéa : sinon, taux de 0,60 %.
+            sinon TauxProportionnel contenu 0,60%)
+
+#[test]
+déclaration champ d'application TestImpositionTransfertsLogement1050SansPubliable:
+  cas champ d'application ImpositionTransfertsLogement1050
+
+champ d'application TestImpositionTransfertsLogement1050SansPubliable:
+  # LEGIARTI000006311446, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : organisme HLM, aucune disposition publiable : 125 €.
+  définition cas.appréciation_transfert_gratuit_par_département_ou_commune égal à vrai
+  définition cas.appréciation_bénéficiaire_visé égal à OrganismeDHabitationÀLoyerModéré
+  définition cas.composition_de_l_acte égal à AucuneDispositionPubliable
+  assertion cas.imposition_selon_1050 = (ImpositionFixe contenu 125 €)
+
+#[test]
+déclaration champ d'application TestImpositionTransfertsLogement1050ToutPubliable:
+  cas champ d'application ImpositionTransfertsLogement1050
+
+champ d'application TestImpositionTransfertsLogement1050ToutPubliable:
+  # LEGIARTI000006311446, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : SEM conforme, toutes dispositions publiables : 0,60 %.
+  définition cas.appréciation_transfert_gratuit_par_département_ou_commune égal à vrai
+  définition cas.appréciation_bénéficiaire_visé égal à SemDeConstructionAuxStatutsEtCapitalConformes
+  définition cas.composition_de_l_acte égal à ToutesDispositionsPubliables
+  assertion cas.imposition_selon_1050 = (TauxProportionnel contenu 0,60%)
+
+#[test]
+déclaration champ d'application TestImpositionTransfertsLogement1050MixteSousSeuil:
+  cas champ d'application ImpositionTransfertsLogement1050
+
+champ d'application TestImpositionTransfertsLogement1050MixteSousSeuil:
+  # LEGIARTI000006311446, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : acte mixte, produit de 124,99 € : imposition fixe.
+  définition cas.appréciation_transfert_gratuit_par_département_ou_commune égal à vrai
+  définition cas.appréciation_bénéficiaire_visé égal à OrganismeDHabitationÀLoyerModéré
+  définition cas.composition_de_l_acte égal à ActeMixte contenu (Présent contenu 124,99 €)
+  assertion cas.imposition_selon_1050 = (ImpositionFixe contenu 125 €)
+
+#[test]
+déclaration champ d'application TestImpositionTransfertsLogement1050MixteAuSeuil:
+  cas champ d'application ImpositionTransfertsLogement1050
+
+champ d'application TestImpositionTransfertsLogement1050MixteAuSeuil:
+  # LEGIARTI000006311446, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : acte mixte, produit de 125 € : taux proportionnel.
+  définition cas.appréciation_transfert_gratuit_par_département_ou_commune égal à vrai
+  définition cas.appréciation_bénéficiaire_visé égal à OrganismeDHabitationÀLoyerModéré
+  définition cas.composition_de_l_acte égal à ActeMixte contenu (Présent contenu 125 €)
+  assertion cas.imposition_selon_1050 = (TauxProportionnel contenu 0,60%)
+
+#[test]
+déclaration champ d'application TestImpositionTransfertsLogement1050MixteInconnu:
+  cas champ d'application ImpositionTransfertsLogement1050
+
+champ d'application TestImpositionTransfertsLogement1050MixteInconnu:
+  # LEGIARTI000006311446, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : acte mixte, produit inconnu.
+  définition cas.appréciation_transfert_gratuit_par_département_ou_commune égal à vrai
+  définition cas.appréciation_bénéficiaire_visé égal à OrganismeDHabitationÀLoyerModéré
+  définition cas.composition_de_l_acte égal à ActeMixte contenu Absent
+  assertion cas.imposition_selon_1050 = ProduitÀDéterminer
+
+#[test]
+déclaration champ d'application TestImpositionTransfertsLogement1050AutreBeneficiaire:
+  cas champ d'application ImpositionTransfertsLogement1050
+
+champ d'application TestImpositionTransfertsLogement1050AutreBeneficiaire:
+  # LEGIARTI000006311446, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : bénéficiaire non visé.
+  définition cas.appréciation_transfert_gratuit_par_département_ou_commune égal à vrai
+  définition cas.appréciation_bénéficiaire_visé égal à AutreBénéficiaire
+  définition cas.composition_de_l_acte égal à AucuneDispositionPubliable
+  assertion cas.imposition_selon_1050 = HorsChamp
+
+#[test]
+déclaration champ d'application TestImpositionTransfertsLogement1050HorsTransfert:
+  cas champ d'application ImpositionTransfertsLogement1050
+
+champ d'application TestImpositionTransfertsLogement1050HorsTransfert:
+  # LEGIARTI000006311446, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : opération qui n’est pas un transfert gratuit visé.
+  définition cas.appréciation_transfert_gratuit_par_département_ou_commune égal à faux
+  définition cas.appréciation_bénéficiaire_visé égal à OrganismeDHabitationÀLoyerModéré
+  définition cas.composition_de_l_acte égal à ToutesDispositionsPubliables
+  assertion cas.imposition_selon_1050 = HorsChamp
+```

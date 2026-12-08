@@ -1,0 +1,144 @@
+#### Article 954|LEGIARTI000006311185
+
+Chaque visa de passeport étranger, dont la durée de validité ne peut être supérieure à un an, donne lieu à la perception d'un droit de 12 €, si le visa est valable pour l'aller et retour, et de 6 €, s'il n'est valable que pour la sortie. Toutefois, le visa est délivré gratuitement, par mesure de réciprocité, aux ressortissants des puissances étrangères dont la liste est établie par arrêté du ministre des affaires étrangères, du ministre de l'intérieur et du ministre de l'économie et des finances. Les dispositions du présent article sont applicables aux visas des titres de voyage délivrés aux réfugiés et aux apatrides.
+
+Interface `DroitTimbreVisas954@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant indique la nature du titre, la portée du visa et si la gratuité par réciprocité est acquise pour le demandeur. Un droit absent signifie que l’article ne fixe pas de tarif pour le dossier ; la durée maximale est absente pour un titre non visé. La liste de réciprocité est établie par arrêté et n’est pas évaluée.
+
+```catala
+déclaration énumération DroitTimbreVisas954Titre:
+  -- PasseportÉtranger
+  -- TitreDeVoyageDeRéfugié
+  -- TitreDeVoyageDApatride
+  -- AutreTitre
+
+déclaration énumération DroitTimbreVisas954Portée:
+  -- AllerEtRetour
+  -- SortieSeulement
+  -- AutrePortée
+
+déclaration champ d'application DroitTimbreVisas954:
+  entrée date_d_application contenu date
+  entrée nature_du_titre contenu DroitTimbreVisas954Titre
+  entrée portée_du_visa contenu DroitTimbreVisas954Portée
+  entrée appréciation_gratuité_par_réciprocité_acquise contenu booléen
+  résultat droit_selon_954 contenu optionnel de argent
+  résultat durée_maximale_selon_954 contenu optionnel de durée
+  interne titre_visé contenu booléen
+
+champ d'application DroitTimbreVisas954:
+  # LEGIARTI000006311185, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+
+  # CGI, article 954, premier et troisième alinéas : passeports étrangers, titres de voyage des réfugiés et des apatrides.
+  définition titre_visé égal à
+    selon nature_du_titre sous forme
+    -- PasseportÉtranger : vrai
+    -- TitreDeVoyageDeRéfugié : vrai
+    -- TitreDeVoyageDApatride : vrai
+    -- AutreTitre : faux
+
+  # CGI, article 954, premier et deuxième alinéas : droit selon la portée, sauf gratuité par réciprocité.
+  définition droit_selon_954 égal à
+    si non titre_visé alors Absent
+    # CGI, article 954, deuxième alinéa : visa délivré gratuitement, soit 0 €.
+    sinon si appréciation_gratuité_par_réciprocité_acquise alors Présent contenu 0 €
+    sinon
+      selon portée_du_visa sous forme
+      # CGI, article 954, premier alinéa : 12 € pour l'aller et retour.
+      -- AllerEtRetour : Présent contenu 12 €
+      # CGI, article 954, premier alinéa : 6 € pour la sortie seulement.
+      -- SortieSeulement : Présent contenu 6 €
+      -- AutrePortée : Absent
+
+  # CGI, article 954, premier alinéa : durée de validité qui ne peut être supérieure à un an.
+  définition durée_maximale_selon_954 égal à
+    # CGI, article 954, premier alinéa : un an.
+    si titre_visé alors Présent contenu 1 an
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestDroitTimbreVisas954AllerEtRetour:
+  cas champ d'application DroitTimbreVisas954
+
+champ d'application TestDroitTimbreVisas954AllerEtRetour:
+  # LEGIARTI000006311185, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : passeport étranger, aller et retour : 12 €, un an au plus.
+  définition cas.nature_du_titre égal à PasseportÉtranger
+  définition cas.portée_du_visa égal à AllerEtRetour
+  définition cas.appréciation_gratuité_par_réciprocité_acquise égal à faux
+  assertion cas.droit_selon_954 = (Présent contenu 12 €)
+  assertion cas.durée_maximale_selon_954 = (Présent contenu 1 an)
+
+#[test]
+déclaration champ d'application TestDroitTimbreVisas954Sortie:
+  cas champ d'application DroitTimbreVisas954
+
+champ d'application TestDroitTimbreVisas954Sortie:
+  # LEGIARTI000006311185, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : titre de voyage de réfugié, sortie seulement : 6 €.
+  définition cas.nature_du_titre égal à TitreDeVoyageDeRéfugié
+  définition cas.portée_du_visa égal à SortieSeulement
+  définition cas.appréciation_gratuité_par_réciprocité_acquise égal à faux
+  assertion cas.droit_selon_954 = (Présent contenu 6 €)
+  assertion cas.durée_maximale_selon_954 = (Présent contenu 1 an)
+
+#[test]
+déclaration champ d'application TestDroitTimbreVisas954Apatride:
+  cas champ d'application DroitTimbreVisas954
+
+champ d'application TestDroitTimbreVisas954Apatride:
+  # LEGIARTI000006311185, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : titre de voyage d’apatride, aller et retour : 12 €.
+  définition cas.nature_du_titre égal à TitreDeVoyageDApatride
+  définition cas.portée_du_visa égal à AllerEtRetour
+  définition cas.appréciation_gratuité_par_réciprocité_acquise égal à faux
+  assertion cas.droit_selon_954 = (Présent contenu 12 €)
+  assertion cas.durée_maximale_selon_954 = (Présent contenu 1 an)
+
+#[test]
+déclaration champ d'application TestDroitTimbreVisas954Gratuit:
+  cas champ d'application DroitTimbreVisas954
+
+champ d'application TestDroitTimbreVisas954Gratuit:
+  # LEGIARTI000006311185, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : passeport étranger avec gratuité par réciprocité : 0 €.
+  définition cas.nature_du_titre égal à PasseportÉtranger
+  définition cas.portée_du_visa égal à AllerEtRetour
+  définition cas.appréciation_gratuité_par_réciprocité_acquise égal à vrai
+  assertion cas.droit_selon_954 = (Présent contenu 0 €)
+  assertion cas.durée_maximale_selon_954 = (Présent contenu 1 an)
+
+#[test]
+déclaration champ d'application TestDroitTimbreVisas954AutrePortee:
+  cas champ d'application DroitTimbreVisas954
+
+champ d'application TestDroitTimbreVisas954AutrePortee:
+  # LEGIARTI000006311185, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : portée non tarifée : aucun droit, durée maximale maintenue.
+  définition cas.nature_du_titre égal à PasseportÉtranger
+  définition cas.portée_du_visa égal à AutrePortée
+  définition cas.appréciation_gratuité_par_réciprocité_acquise égal à faux
+  assertion cas.droit_selon_954 = Absent
+  assertion cas.durée_maximale_selon_954 = (Présent contenu 1 an)
+
+#[test]
+déclaration champ d'application TestDroitTimbreVisas954AutreTitre:
+  cas champ d'application DroitTimbreVisas954
+
+champ d'application TestDroitTimbreVisas954AutreTitre:
+  # LEGIARTI000006311185, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : titre non visé : aucune sortie, même avec gratuité.
+  définition cas.nature_du_titre égal à AutreTitre
+  définition cas.portée_du_visa égal à AllerEtRetour
+  définition cas.appréciation_gratuité_par_réciprocité_acquise égal à vrai
+  assertion cas.droit_selon_954 = Absent
+  assertion cas.durée_maximale_selon_954 = Absent
+```
