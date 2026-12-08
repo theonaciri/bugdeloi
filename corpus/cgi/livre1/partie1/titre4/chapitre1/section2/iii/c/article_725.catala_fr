@@ -1,0 +1,142 @@
+#### Article 725|LEGIARTI000006310771
+
+Toute cession d'un droit à un bail ou du bénéfice d'une promesse de bail portant sur tout ou partie d'un immeuble, quelle que soit la forme qui lui est donnée par les parties, qu'elle soit qualifiée cession de pas de porte, indemnité de départ ou autrement, est soumise à un droit d'enregistrement déterminé selon le tarif prévu à l'article 719 (1). Le droit est perçu sur le montant de la somme ou indemnité stipulée par le cédant à son profit ou sur la valeur vénale réelle du droit cédé, déterminée par une déclaration estimative des parties, si la convention ne contient aucune stipulation expresse d'une somme ou indemnité au profit du cédant ou si la somme ou indemnité stipulée est inférieure à la valeur vénale réelle du droit cédé. Le droit ainsi perçu est indépendant de celui qui peut être dû pour la jouissance des biens loués. Les dispositions du présent code concernant le régime fiscal des cessions de droit à un bail ou du bénéfice d'une promesse de bail portant sur tout ou partie d'un immeuble, sont applicables à tous actes ou conventions, quelles qu'en soient la nature, les modalités, la forme ou la qualification, qui ont pour effet, direct ou indirect, de transférer le droit à la jouissance d'immeubles ou de locaux entrant dans les prévisions des articles L. 145-1 à L. 145-3 du code de commerce. (1) Ce tarif s'applique aux actes passés et aux conventions conclues à compter du 1er décembre 1995.
+
+Interface `AssietteCessionDroitAuBail725@v1`. Version applicable à compter du 31 mars 2001, sans date de fin connue.
+
+L'appelant qualifie le transfert et fournit, s'ils existent, la somme expressément stipulée au profit du
+cédant et la valeur vénale réelle déclarée par les parties. Une assiette absente reste à déterminer. Le
+tarif de l'article 719, la note sur son application dans le temps et le droit dû pour la jouissance des
+biens loués ne sont pas traités ici.
+
+```catala
+déclaration énumération AssietteCessionDroitAuBail725Opération:
+  -- CessionDUnDroitAuBailDImmeuble
+  -- CessionDuBénéficeDUnePromesseDeBailDImmeuble
+  -- TransfertDeJouissanceDirectOuIndirectVisé
+  -- AutreOpération
+
+déclaration champ d'application AssietteCessionDroitAuBail725:
+  entrée date_d_application contenu date
+  entrée appréciation_opération contenu AssietteCessionDroitAuBail725Opération
+  entrée somme_ou_indemnité_expressément_stipulée contenu optionnel de argent
+  entrée valeur_vénale_réelle_déclarée contenu optionnel de argent
+  résultat assiette_selon_725 contenu optionnel de argent
+  résultat droit_selon_tarif_du_719_applicable contenu booléen
+
+champ d'application AssietteCessionDroitAuBail725:
+  # LEGIARTI000006310771 : début de la version.
+  assertion date_d_application >= |2001-03-31|
+
+  # CGI, article 725, premier et quatrième alinéas : cessions et transferts de jouissance visés.
+  définition droit_selon_tarif_du_719_applicable égal à
+    selon appréciation_opération sous forme
+    -- AutreOpération : faux
+    -- n'importe quel : vrai
+
+  # CGI, article 725, deuxième alinéa : la somme stipulée, ou la valeur vénale réelle si aucune somme
+  # n'est stipulée ou si la somme stipulée lui est inférieure. Sans valeur vénale, la comparaison
+  # n'est pas possible et l'assiette reste à déterminer.
+  définition assiette_selon_725 égal à
+    si non droit_selon_tarif_du_719_applicable alors Absent
+    sinon
+      selon valeur_vénale_réelle_déclarée sous forme
+      -- Absent : Absent
+      -- Présent contenu valeur :
+        (selon somme_ou_indemnité_expressément_stipulée sous forme
+        -- Absent : Présent contenu valeur
+        -- Présent contenu stipulation :
+          si stipulation < valeur
+          alors Présent contenu valeur
+          sinon Présent contenu stipulation)
+
+#[test]
+déclaration champ d'application TestAssietteCessionDroitAuBail725SommeSupérieure:
+  cas champ d'application AssietteCessionDroitAuBail725
+
+champ d'application TestAssietteCessionDroitAuBail725SommeSupérieure:
+  # LEGIARTI000006310771 : date de début de la version.
+  définition cas.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # la somme stipulée dépasse la valeur vénale : 50 000 € sont retenus.
+  définition cas.appréciation_opération égal à CessionDUnDroitAuBailDImmeuble
+  définition cas.somme_ou_indemnité_expressément_stipulée égal à Présent contenu 50 000 €
+  définition cas.valeur_vénale_réelle_déclarée égal à Présent contenu 40 000 €
+  assertion cas.assiette_selon_725 = Présent contenu 50 000 €
+  assertion cas.droit_selon_tarif_du_719_applicable
+
+#[test]
+déclaration champ d'application TestAssietteCessionDroitAuBail725SommeInférieure:
+  cas champ d'application AssietteCessionDroitAuBail725
+
+champ d'application TestAssietteCessionDroitAuBail725SommeInférieure:
+  # LEGIARTI000006310771 : date de début de la version.
+  définition cas.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # la somme stipulée est inférieure à la valeur vénale : 40 000 € sont retenus.
+  définition cas.appréciation_opération égal à CessionDuBénéficeDUnePromesseDeBailDImmeuble
+  définition cas.somme_ou_indemnité_expressément_stipulée égal à Présent contenu 25 000 €
+  définition cas.valeur_vénale_réelle_déclarée égal à Présent contenu 40 000 €
+  assertion cas.assiette_selon_725 = Présent contenu 40 000 €
+  assertion cas.droit_selon_tarif_du_719_applicable
+
+#[test]
+déclaration champ d'application TestAssietteCessionDroitAuBail725SansStipulation:
+  cas champ d'application AssietteCessionDroitAuBail725
+
+champ d'application TestAssietteCessionDroitAuBail725SansStipulation:
+  # LEGIARTI000006310771 : date de début de la version.
+  définition cas.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucune somme stipulée : la valeur vénale de 18 000 € est retenue.
+  définition cas.appréciation_opération égal à TransfertDeJouissanceDirectOuIndirectVisé
+  définition cas.somme_ou_indemnité_expressément_stipulée égal à Absent
+  définition cas.valeur_vénale_réelle_déclarée égal à Présent contenu 18 000 €
+  assertion cas.assiette_selon_725 = Présent contenu 18 000 €
+  assertion cas.droit_selon_tarif_du_719_applicable
+
+#[test]
+déclaration champ d'application TestAssietteCessionDroitAuBail725ValeurInconnue:
+  cas champ d'application AssietteCessionDroitAuBail725
+
+champ d'application TestAssietteCessionDroitAuBail725ValeurInconnue:
+  # LEGIARTI000006310771 : date de début de la version.
+  définition cas.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # somme stipulée sans valeur vénale : assiette à déterminer.
+  définition cas.appréciation_opération égal à CessionDUnDroitAuBailDImmeuble
+  définition cas.somme_ou_indemnité_expressément_stipulée égal à Présent contenu 12 000 €
+  définition cas.valeur_vénale_réelle_déclarée égal à Absent
+  assertion cas.assiette_selon_725 = Absent
+  assertion cas.droit_selon_tarif_du_719_applicable
+
+#[test]
+déclaration champ d'application TestAssietteCessionDroitAuBail725AucunMontant:
+  cas champ d'application AssietteCessionDroitAuBail725
+
+champ d'application TestAssietteCessionDroitAuBail725AucunMontant:
+  # LEGIARTI000006310771 : date de début de la version.
+  définition cas.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # ni somme stipulée ni valeur vénale : assiette à déterminer.
+  définition cas.appréciation_opération égal à CessionDUnDroitAuBailDImmeuble
+  définition cas.somme_ou_indemnité_expressément_stipulée égal à Absent
+  définition cas.valeur_vénale_réelle_déclarée égal à Absent
+  assertion cas.assiette_selon_725 = Absent
+  assertion cas.droit_selon_tarif_du_719_applicable
+
+#[test]
+déclaration champ d'application TestAssietteCessionDroitAuBail725AutreOpération:
+  cas champ d'application AssietteCessionDroitAuBail725
+
+champ d'application TestAssietteCessionDroitAuBail725AutreOpération:
+  # LEGIARTI000006310771 : date de début de la version.
+  définition cas.date_d_application égal à |2001-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # opération hors des cas visés par l'article.
+  définition cas.appréciation_opération égal à AutreOpération
+  définition cas.somme_ou_indemnité_expressément_stipulée égal à Présent contenu 30 000 €
+  définition cas.valeur_vénale_réelle_déclarée égal à Présent contenu 35 000 €
+  assertion cas.assiette_selon_725 = Absent
+  assertion non cas.droit_selon_tarif_du_719_applicable
+```
