@@ -1,11 +1,53 @@
 # Cas d'oracle pour le CGI art. 200 bis (imputation et report de la réduction de l'article 238 bis).
-# Source non-LLM : BOI-BIC-RICI-20-30-30, § 20 (même règle à l'impôt sur le revenu) et § 50 (exemple : réduction 5 000, impôt 2 000).
-# Chaque année de report reçoit un montant positif : l'interface ne dit pas si une année sans imputation figure à 0 € ou est omise.
-- id: bofip-cgi-200bis-exemple-exercice-n
+# Source non-LLM : BOI-BIC-RICI-20-30-30, § 40 et 50 (tableau : report utilisé année par année, zéros compris).
+# Les cas complémentaires donnent un montant positif à chaque année : l'interface ne dit pas si une année sans imputation figure à 0 € ou est omise.
+- id: bofip-cgi-200bis-exemple-tableau
   interface: ReportRéduction238BisIR@v1
   source:
     kind: bofip_example
-    ref: "BOI-BIC-RICI-20-30-30, § 50, exercice N : réduction de 5 000 € et impôt dû de 2 000 € (entreprise à l'impôt sur les sociétés ; le § 20 applique la même règle à l'article 200 bis), excédent de 3 000 € reportable sur les cinq années suivantes. N = 2021 ; les 500 € d'impôt de chacune de ces années sont des valeurs d'essai absentes du BOFiP"
+    ref: "BOI-BIC-RICI-20-30-30, § 50, tableau (N = 2021 ; modalités identiques à l'impôt sur le revenu) : réduction de N de 5 000, impôt de N 2 000 ; l'impôt disponible ensuite est l'impôt dû moins la réduction de l'exercice (§ 40), soit 0, 0, 1 000, 0, 0 ; report utilisé 0, 0, 1 000, 0, 0 et 2 000 perdus après N+5"
+    url: "https://bofip.impots.gouv.fr/bofip/6502-PGP.html/identifiant=BOI-BIC-RICI-20-30-30-20210203"
+    retrieved: 2026-12-08
+    legal_units:
+      - LEGIARTI000006303326@2003-08-03
+  author:
+    handle: "theonaciri"
+    role: oracle
+    family: "anthropic"
+    model_declared: "claude-sonnet-5-5"
+  blind_to:
+    - cgi/livre1/partie1/titre1/chapitre1/section5/ii/21/article_200-bis.catala_fr
+  inputs:
+    date_d_application: "2026-12-31"
+    réduction_238_bis: "5 000 €"
+    année_de_dépense: 2021
+    année_de_constat_de_l_excédent: 2021
+    impôts_disponibles_par_année:
+      [
+        { "année": 2021, "impôt_disponible": "2 000 €" },
+        { "année": 2022, "impôt_disponible": "0 €" },
+        { "année": 2023, "impôt_disponible": "0 €" },
+        { "année": 2024, "impôt_disponible": "1 000 €" },
+        { "année": 2025, "impôt_disponible": "0 €" },
+        { "année": 2026, "impôt_disponible": "0 €" },
+      ]
+  expected:
+    imputation_initiale: "2 000 €"
+    fenêtre_de_report: { "première_année": 2022, "dernière_année": 2026 }
+    imputations_sur_impôt_dû:
+      [
+        { "année": 2022, "montant": "0 €" },
+        { "année": 2023, "montant": "0 €" },
+        { "année": 2024, "montant": "1 000 €" },
+        { "année": 2025, "montant": "0 €" },
+        { "année": 2026, "montant": "0 €" },
+      ]
+
+- id: blind-cgi-200bis-excedent-reparti-sur-cinq-ans
+  interface: ReportRéduction238BisIR@v1
+  source:
+    kind: llm_blind
+    ref: "Cas complémentaire aveugle (CGI art. 200 bis) : excédent de 3 000 € utilisé par 500 € sur les cinq années suivantes ; montants d'essai"
     url: "https://bofip.impots.gouv.fr/bofip/6502-PGP.html/identifiant=BOI-BIC-RICI-20-30-30-20210203"
     retrieved: 2026-12-08
     legal_units:
