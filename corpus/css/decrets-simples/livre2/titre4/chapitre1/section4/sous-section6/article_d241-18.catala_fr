@@ -1,0 +1,104 @@
+#### Article D241-18|LEGIARTI000006735845
+
+Le versement des cotisations et contributions de sécurité sociale mentionné à l'article D. 241-15 intervient au cours du mois civil suivant le trimestre au cours duquel les rémunérations perçues au titre des missions arbitrales ont été versées et à la date d'échéance de paiement applicable à la fédération sportive ou à la ligue professionnelle.
+
+Interface `ÉchéanceCotisationsArbitres@v1`. Version applicable à compter du 25 septembre 2007, sans date de fin connue.
+
+L’appelant fournit le dernier jour du trimestre des rémunérations et le quantième de l’échéance applicable à la fédération ou à la ligue. La sortie est la date du versement, qui tombe le quantième de ce mois civil suivant le trimestre.
+
+```catala
+déclaration champ d'application ÉchéanceCotisationsArbitres:
+  entrée date_d_application contenu date
+  entrée dernier_jour_du_trimestre contenu date
+  entrée quantième_de_l_échéance contenu entier
+  résultat date_du_versement contenu date
+  interne premier_jour_du_mois_suivant contenu date
+
+champ d'application ÉchéanceCotisationsArbitres:
+  # LEGIARTI000006735845 : début de la version.
+  assertion date_d_application >= |2007-09-25|
+
+  # Cohérence des entrées : le dernier jour du trimestre est un dernier jour de mois.
+  assertion dernier_jour_du_trimestre = Date.dernier_jour_du_mois de dernier_jour_du_trimestre
+
+  définition premier_jour_du_mois_suivant égal à
+    soit mois_du_trimestre égal à Date.accès_mois de dernier_jour_du_trimestre dans
+    soit année_du_trimestre égal à Date.accès_année de dernier_jour_du_trimestre dans
+    # CSS, article D. 241-18 : le mois civil suivant le trimestre ; après décembre, janvier.
+    si mois_du_trimestre = 12
+    # CSS, article D. 241-18 : le mois suivant est janvier de l'année suivante, le premier jour.
+    alors Date.depuis_année_mois_jour de (année_du_trimestre + 1), 1, 1
+    # CSS, article D. 241-18 : sinon le mois suivant de la même année, le premier jour.
+    sinon Date.depuis_année_mois_jour de année_du_trimestre, (mois_du_trimestre + 1), 1
+
+  # CSS, article D. 241-18 : le versement tombe à la date d'échéance, c'est-à-dire le quantième du mois suivant.
+  assertion quantième_de_l_échéance >= 1
+  assertion
+    quantième_de_l_échéance <= Date.accès_jour de (Date.dernier_jour_du_mois de premier_jour_du_mois_suivant)
+
+  définition date_du_versement égal à
+    Date.depuis_année_mois_jour de
+      (Date.accès_année de premier_jour_du_mois_suivant),
+      (Date.accès_mois de premier_jour_du_mois_suivant),
+      quantième_de_l_échéance
+
+#[test]
+déclaration champ d'application TestÉchéanceCotisationsArbitresAvril:
+  bénéficiaire champ d'application ÉchéanceCotisationsArbitres
+
+champ d'application TestÉchéanceCotisationsArbitresAvril:
+  # LEGIARTI000006735845, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2007-09-25|
+  # Cas d'essai synthétique : trimestre clos le 31 mars 2025, échéance le 5 : versement le 5 avril 2025.
+  définition bénéficiaire.dernier_jour_du_trimestre égal à |2025-03-31|
+  définition bénéficiaire.quantième_de_l_échéance égal à 5
+  assertion bénéficiaire.date_du_versement = |2025-04-05|
+
+#[test]
+déclaration champ d'application TestÉchéanceCotisationsArbitresJanvier:
+  bénéficiaire champ d'application ÉchéanceCotisationsArbitres
+
+champ d'application TestÉchéanceCotisationsArbitresJanvier:
+  # LEGIARTI000006735845, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2007-09-25|
+  # Cas d'essai synthétique : trimestre clos le 31 décembre 2025 ; après décembre vient janvier : versement le 15 janvier 2026.
+  définition bénéficiaire.dernier_jour_du_trimestre égal à |2025-12-31|
+  définition bénéficiaire.quantième_de_l_échéance égal à 15
+  assertion bénéficiaire.date_du_versement = |2026-01-15|
+
+#[test]
+déclaration champ d'application TestÉchéanceCotisationsArbitresJuillet:
+  bénéficiaire champ d'application ÉchéanceCotisationsArbitres
+
+champ d'application TestÉchéanceCotisationsArbitresJuillet:
+  # LEGIARTI000006735845, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2007-09-25|
+  # Cas d'essai synthétique : trimestre clos le 30 juin 2025 ; juillet compte 31 jours, le 31 juillet est la borne haute du quantième.
+  définition bénéficiaire.dernier_jour_du_trimestre égal à |2025-06-30|
+  définition bénéficiaire.quantième_de_l_échéance égal à 31
+  assertion bénéficiaire.date_du_versement = |2025-07-31|
+
+#[test]
+déclaration champ d'application TestÉchéanceCotisationsArbitresAvrilBorneHaute:
+  bénéficiaire champ d'application ÉchéanceCotisationsArbitres
+
+champ d'application TestÉchéanceCotisationsArbitresAvrilBorneHaute:
+  # LEGIARTI000006735845, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2007-09-25|
+  # Cas d'essai synthétique : trimestre clos le 30 mars 2024 ; avril compte 30 jours, le 30 avril est la borne haute du quantième.
+  définition bénéficiaire.dernier_jour_du_trimestre égal à |2024-03-31|
+  définition bénéficiaire.quantième_de_l_échéance égal à 30
+  assertion bénéficiaire.date_du_versement = |2024-04-30|
+
+#[test]
+déclaration champ d'application TestÉchéanceCotisationsArbitresOctobre:
+  bénéficiaire champ d'application ÉchéanceCotisationsArbitres
+
+champ d'application TestÉchéanceCotisationsArbitresOctobre:
+  # LEGIARTI000006735845, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2007-09-25|
+  # Cas d'essai synthétique : trimestre clos le 30 septembre 2025 ; le 1er octobre est la borne basse du quantième.
+  définition bénéficiaire.dernier_jour_du_trimestre égal à |2025-09-30|
+  définition bénéficiaire.quantième_de_l_échéance égal à 1
+  assertion bénéficiaire.date_du_versement = |2025-10-01|
+```
