@@ -1,0 +1,82 @@
+#### Article D162-21|LEGIARTI000006735381
+
+Il est procédé, une fois par an, à l'évaluation des résultats des actions expérimentales, dans les conditions définies à l'article R. 162-50. Le rapport d'activité est en outre transmis, pour avis, aux syndicats des professions de santé représentatifs au plan national concernées par l'expérience ainsi qu'à la fédération nationale de la mutualité française.
+
+Interface `ÉvaluationEtAvisActionExpérimentale@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+La liste d’entrée recense chaque syndicat de santé une seule fois. L’évaluation est annuelle, sans date d’échéance fixée. Le rapport va pour avis aux syndicats représentatifs au plan national d’une profession concernée, et toujours à la Fédération nationale de la mutualité française.
+
+```catala
+déclaration structure ÉvaluationEtAvisActionExpérimentaleSyndicat:
+  donnée identifiant contenu entier
+  donnée représentatif_au_plan_national contenu booléen
+  donnée appréciation_profession_concernée contenu booléen
+
+déclaration champ d'application ÉvaluationEtAvisActionExpérimentale:
+  entrée date_d_application contenu date
+  entrée syndicats_professionnels_de_santé contenu liste de ÉvaluationEtAvisActionExpérimentaleSyndicat
+  résultat évaluations_prescrites_par_an contenu entier
+  résultat identifiants_des_syndicats_destinataires_pour_avis contenu liste de entier
+  résultat transmission_pour_avis_à_la_fédération_nationale_de_la_mutualité_française contenu booléen
+
+champ d'application ÉvaluationEtAvisActionExpérimentale:
+  # LEGIARTI000006735381, début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées : CSS, article D162-21, chaque syndicat figure une seule (1) fois.
+  assertion pour tout syndicat parmi syndicats_professionnels_de_santé on a
+    # CSS, article D162-21 : identifiant présent une seule fois (1).
+    (nombre de (liste de autre parmi syndicats_professionnels_de_santé tel que autre.identifiant = syndicat.identifiant)) = 1
+
+  # CSS, article D162-21, première phrase : une fois par an.
+  définition évaluations_prescrites_par_an égal à 1
+
+  # CSS, article D162-21, seconde phrase : syndicats représentatifs au plan national des professions concernées.
+  définition identifiants_des_syndicats_destinataires_pour_avis égal à
+    transforme chaque syndicat
+    parmi (liste de candidat parmi syndicats_professionnels_de_santé
+           tel que candidat.représentatif_au_plan_national et candidat.appréciation_profession_concernée)
+    en syndicat.identifiant
+
+  # CSS, article D162-21, seconde phrase : ainsi qu'à la fédération nationale de la mutualité française.
+  définition transmission_pour_avis_à_la_fédération_nationale_de_la_mutualité_française égal à vrai
+
+#[test]
+déclaration champ d'application TestÉvaluationEtAvisActionExpérimentaleTri:
+  cas champ d'application ÉvaluationEtAvisActionExpérimentale
+
+champ d'application TestÉvaluationEtAvisActionExpérimentaleTri:
+  # LEGIARTI000006735381, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : quatre syndicats couvrant les combinaisons de critères.
+  définition cas.syndicats_professionnels_de_santé égal à [ ÉvaluationEtAvisActionExpérimentaleSyndicat { -- identifiant: 1 -- représentatif_au_plan_national: vrai -- appréciation_profession_concernée: vrai }; ÉvaluationEtAvisActionExpérimentaleSyndicat { -- identifiant: 2 -- représentatif_au_plan_national: vrai -- appréciation_profession_concernée: faux }; ÉvaluationEtAvisActionExpérimentaleSyndicat { -- identifiant: 3 -- représentatif_au_plan_national: faux -- appréciation_profession_concernée: vrai }; ÉvaluationEtAvisActionExpérimentaleSyndicat { -- identifiant: 4 -- représentatif_au_plan_national: faux -- appréciation_profession_concernée: faux } ]
+  assertion cas.évaluations_prescrites_par_an = 1
+  assertion cas.identifiants_des_syndicats_destinataires_pour_avis = [ 1 ]
+  assertion cas.transmission_pour_avis_à_la_fédération_nationale_de_la_mutualité_française
+
+#[test]
+déclaration champ d'application TestÉvaluationEtAvisActionExpérimentaleDeux:
+  cas champ d'application ÉvaluationEtAvisActionExpérimentale
+
+champ d'application TestÉvaluationEtAvisActionExpérimentaleDeux:
+  # LEGIARTI000006735381, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : deux syndicats remplissant les critères.
+  définition cas.syndicats_professionnels_de_santé égal à [ ÉvaluationEtAvisActionExpérimentaleSyndicat { -- identifiant: 7 -- représentatif_au_plan_national: vrai -- appréciation_profession_concernée: vrai }; ÉvaluationEtAvisActionExpérimentaleSyndicat { -- identifiant: 9 -- représentatif_au_plan_national: vrai -- appréciation_profession_concernée: vrai } ]
+  assertion cas.évaluations_prescrites_par_an = 1
+  assertion cas.identifiants_des_syndicats_destinataires_pour_avis = [ 7; 9 ]
+  assertion cas.transmission_pour_avis_à_la_fédération_nationale_de_la_mutualité_française
+
+#[test]
+déclaration champ d'application TestÉvaluationEtAvisActionExpérimentaleAucun:
+  cas champ d'application ÉvaluationEtAvisActionExpérimentale
+
+champ d'application TestÉvaluationEtAvisActionExpérimentaleAucun:
+  # LEGIARTI000006735381, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : aucun syndicat à examiner.
+  définition cas.syndicats_professionnels_de_santé égal à []
+  assertion cas.évaluations_prescrites_par_an = 1
+  assertion (nombre de cas.identifiants_des_syndicats_destinataires_pour_avis) = 0
+  assertion cas.transmission_pour_avis_à_la_fédération_nationale_de_la_mutualité_française
+```
