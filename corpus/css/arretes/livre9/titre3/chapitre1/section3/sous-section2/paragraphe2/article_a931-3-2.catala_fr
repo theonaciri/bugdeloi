@@ -1,0 +1,251 @@
+#### Article A931-3-2|LEGIARTI000006734958
+
+Les statuts de l'institution de prévoyance ou de l'union d'institutions de prévoyance déterminent les règles relatives à la convocation et aux délibérations du conseil d'administration. Ils prévoient également que, lorsque le conseil d'administration ne s'est pas réuni depuis plus de quatre mois, des administrateurs constituant le tiers du conseil d'administration peuvent convoquer le conseil, en indiquant l'ordre du jour de la séance.
+
+Interface `ConvocationConseilParAdministrateursA93132@v1`. Version applicable à compter du 2000-05-04, sans date de fin connue.
+
+L’appelant examine un conseil et une convocation envisagée. Il fournit l’effectif retenu pour le tiers,
+strictement positif, et le nombre d’administrateurs distincts à l’initiative. La faculté vaut `Absent`
+quand les autres conditions sont réunies mais que la date de la dernière réunion est inconnue. Le contenu
+des règles statutaires de convocation et de délibération reste externe.
+
+Le délai se compte en mois calendaires. Quand le quantième n’existe pas dans le mois d’arrivée,
+l’échéance est ramenée au dernier jour de ce mois.
+
+```catala
+déclaration champ d'application ConvocationConseilParAdministrateursA93132:
+  entrée date_d_application contenu date
+  entrée appréciation_statuts_d_une_institution_ou_union_de_prévoyance contenu booléen
+  entrée date_de_la_dernière_réunion_du_conseil contenu optionnel de date
+  entrée date_de_la_convocation_envisagée contenu date
+  entrée effectif_du_conseil_retenu_pour_le_tiers contenu entier
+  entrée nombre_d_administrateurs_distincts_à_l_initiative contenu entier
+  entrée ordre_du_jour_indiqué contenu booléen
+  résultat règles_de_convocation_et_délibération_à_prévoir_dans_les_statuts contenu booléen
+  résultat faculté_de_convoquer_selon_a_931_3_2 contenu optionnel de booléen
+
+champ d'application ConvocationConseilParAdministrateursA93132:
+  # LEGIARTI000006734958, début de validité de la version.
+  assertion date_d_application >= |2000-05-04|
+
+  # CSS, article A931-3-2 : cohérence des entrées. Contrôle de saisie que le texte n’énonce pas :
+  # effectif positif et initiateurs compris entre 0 et l’effectif.
+  assertion effectif_du_conseil_retenu_pour_le_tiers > 0
+  assertion nombre_d_administrateurs_distincts_à_l_initiative >= 0
+  assertion nombre_d_administrateurs_distincts_à_l_initiative <= effectif_du_conseil_retenu_pour_le_tiers
+
+  # CSS, article A931-3-2, première phrase : les statuts déterminent les règles de convocation et de délibération.
+  définition règles_de_convocation_et_délibération_à_prévoir_dans_les_statuts égal à
+    appréciation_statuts_d_une_institution_ou_union_de_prévoyance
+
+  # TODO juridique : « constituant le tiers » est lu comme « au moins un tiers ».
+  # TODO juridique : le texte ne règle pas les fins de mois ; l’échéance est ramenée au dernier jour du mois.
+  # CSS, article A931-3-2, seconde phrase : plus de 4 mois sans réunion, tiers du conseil (3 fois le nombre
+  # des initiateurs au moins égal à l’effectif) et ordre du jour indiqué.
+  définition faculté_de_convoquer_selon_a_931_3_2 égal à
+    si non appréciation_statuts_d_une_institution_ou_union_de_prévoyance
+      ou non ordre_du_jour_indiqué
+      # CSS, article A931-3-2 : le tiers, comparé sans arrondi (3).
+      ou nombre_d_administrateurs_distincts_à_l_initiative * 3 < effectif_du_conseil_retenu_pour_le_tiers
+    alors Présent contenu faux
+    sinon
+      (selon date_de_la_dernière_réunion_du_conseil sous forme
+       -- Absent : Absent
+       -- Présent contenu dernière :
+         # CSS, article A931-3-2 : « depuis plus de quatre mois ».
+         Présent contenu (date_de_la_convocation_envisagée > (Date.ajout_arrondi_inférieur de dernière, 4 mois)))
+
+#[test]
+déclaration champ d'application TestConvocationConseilParAdministrateursA93132Ouverte:
+  cas champ d'application ConvocationConseilParAdministrateursA93132
+
+champ d'application TestConvocationConseilParAdministrateursA93132Ouverte:
+  # LEGIARTI000006734958, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : plus de quatre mois, quatre administrateurs sur douze, ordre du jour.
+  définition cas.appréciation_statuts_d_une_institution_ou_union_de_prévoyance égal à vrai
+  définition cas.date_de_la_dernière_réunion_du_conseil égal à Présent contenu |2000-05-10|
+  définition cas.date_de_la_convocation_envisagée égal à |2000-10-01|
+  définition cas.effectif_du_conseil_retenu_pour_le_tiers égal à 12
+  définition cas.nombre_d_administrateurs_distincts_à_l_initiative égal à 4
+  définition cas.ordre_du_jour_indiqué égal à vrai
+  assertion cas.faculté_de_convoquer_selon_a_931_3_2 = (Présent contenu vrai)
+  assertion cas.règles_de_convocation_et_délibération_à_prévoir_dans_les_statuts = vrai
+
+#[test]
+déclaration champ d'application TestConvocationConseilParAdministrateursA93132VeilleDesQuatreMois:
+  cas champ d'application ConvocationConseilParAdministrateursA93132
+
+champ d'application TestConvocationConseilParAdministrateursA93132VeilleDesQuatreMois:
+  # LEGIARTI000006734958, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : convocation la veille de l’échéance de quatre mois.
+  définition cas.appréciation_statuts_d_une_institution_ou_union_de_prévoyance égal à vrai
+  définition cas.date_de_la_dernière_réunion_du_conseil égal à Présent contenu |2000-05-10|
+  définition cas.date_de_la_convocation_envisagée égal à |2000-09-09|
+  définition cas.effectif_du_conseil_retenu_pour_le_tiers égal à 12
+  définition cas.nombre_d_administrateurs_distincts_à_l_initiative égal à 4
+  définition cas.ordre_du_jour_indiqué égal à vrai
+  assertion cas.faculté_de_convoquer_selon_a_931_3_2 = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestConvocationConseilParAdministrateursA93132QuatreMoisExactement:
+  cas champ d'application ConvocationConseilParAdministrateursA93132
+
+champ d'application TestConvocationConseilParAdministrateursA93132QuatreMoisExactement:
+  # LEGIARTI000006734958, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : convocation à exactement quatre mois.
+  définition cas.appréciation_statuts_d_une_institution_ou_union_de_prévoyance égal à vrai
+  définition cas.date_de_la_dernière_réunion_du_conseil égal à Présent contenu |2000-05-10|
+  définition cas.date_de_la_convocation_envisagée égal à |2000-09-10|
+  définition cas.effectif_du_conseil_retenu_pour_le_tiers égal à 12
+  définition cas.nombre_d_administrateurs_distincts_à_l_initiative égal à 4
+  définition cas.ordre_du_jour_indiqué égal à vrai
+  assertion cas.faculté_de_convoquer_selon_a_931_3_2 = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestConvocationConseilParAdministrateursA93132QuatreMoisEtUnJour:
+  cas champ d'application ConvocationConseilParAdministrateursA93132
+
+champ d'application TestConvocationConseilParAdministrateursA93132QuatreMoisEtUnJour:
+  # LEGIARTI000006734958, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : convocation le lendemain de l’échéance de quatre mois.
+  définition cas.appréciation_statuts_d_une_institution_ou_union_de_prévoyance égal à vrai
+  définition cas.date_de_la_dernière_réunion_du_conseil égal à Présent contenu |2000-05-10|
+  définition cas.date_de_la_convocation_envisagée égal à |2000-09-11|
+  définition cas.effectif_du_conseil_retenu_pour_le_tiers égal à 12
+  définition cas.nombre_d_administrateurs_distincts_à_l_initiative égal à 4
+  définition cas.ordre_du_jour_indiqué égal à vrai
+  assertion cas.faculté_de_convoquer_selon_a_931_3_2 = (Présent contenu vrai)
+
+#[test]
+déclaration champ d'application TestConvocationConseilParAdministrateursA93132FinDeMois:
+  cas champ d'application ConvocationConseilParAdministrateursA93132
+
+champ d'application TestConvocationConseilParAdministrateursA93132FinDeMois:
+  # LEGIARTI000006734958, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : dernière réunion un 31 octobre, convocation le 1er mars.
+  définition cas.appréciation_statuts_d_une_institution_ou_union_de_prévoyance égal à vrai
+  définition cas.date_de_la_dernière_réunion_du_conseil égal à Présent contenu |2000-10-31|
+  définition cas.date_de_la_convocation_envisagée égal à |2001-03-01|
+  définition cas.effectif_du_conseil_retenu_pour_le_tiers égal à 12
+  définition cas.nombre_d_administrateurs_distincts_à_l_initiative égal à 4
+  définition cas.ordre_du_jour_indiqué égal à vrai
+  assertion cas.faculté_de_convoquer_selon_a_931_3_2 = (Présent contenu vrai)
+
+#[test]
+déclaration champ d'application TestConvocationConseilParAdministrateursA93132SousLeTiers:
+  cas champ d'application ConvocationConseilParAdministrateursA93132
+
+champ d'application TestConvocationConseilParAdministrateursA93132SousLeTiers:
+  # LEGIARTI000006734958, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : trois administrateurs sur douze.
+  définition cas.appréciation_statuts_d_une_institution_ou_union_de_prévoyance égal à vrai
+  définition cas.date_de_la_dernière_réunion_du_conseil égal à Présent contenu |2000-05-10|
+  définition cas.date_de_la_convocation_envisagée égal à |2000-10-01|
+  définition cas.effectif_du_conseil_retenu_pour_le_tiers égal à 12
+  définition cas.nombre_d_administrateurs_distincts_à_l_initiative égal à 3
+  définition cas.ordre_du_jour_indiqué égal à vrai
+  assertion cas.faculté_de_convoquer_selon_a_931_3_2 = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestConvocationConseilParAdministrateursA93132TiersNonEntier:
+  cas champ d'application ConvocationConseilParAdministrateursA93132
+
+champ d'application TestConvocationConseilParAdministrateursA93132TiersNonEntier:
+  # LEGIARTI000006734958, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : quatre administrateurs sur treize.
+  définition cas.appréciation_statuts_d_une_institution_ou_union_de_prévoyance égal à vrai
+  définition cas.date_de_la_dernière_réunion_du_conseil égal à Présent contenu |2000-05-10|
+  définition cas.date_de_la_convocation_envisagée égal à |2000-10-01|
+  définition cas.effectif_du_conseil_retenu_pour_le_tiers égal à 13
+  définition cas.nombre_d_administrateurs_distincts_à_l_initiative égal à 4
+  définition cas.ordre_du_jour_indiqué égal à vrai
+  assertion cas.faculté_de_convoquer_selon_a_931_3_2 = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestConvocationConseilParAdministrateursA93132TiersDepasse:
+  cas champ d'application ConvocationConseilParAdministrateursA93132
+
+champ d'application TestConvocationConseilParAdministrateursA93132TiersDepasse:
+  # LEGIARTI000006734958, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : cinq administrateurs sur treize.
+  définition cas.appréciation_statuts_d_une_institution_ou_union_de_prévoyance égal à vrai
+  définition cas.date_de_la_dernière_réunion_du_conseil égal à Présent contenu |2000-05-10|
+  définition cas.date_de_la_convocation_envisagée égal à |2000-10-01|
+  définition cas.effectif_du_conseil_retenu_pour_le_tiers égal à 13
+  définition cas.nombre_d_administrateurs_distincts_à_l_initiative égal à 5
+  définition cas.ordre_du_jour_indiqué égal à vrai
+  assertion cas.faculté_de_convoquer_selon_a_931_3_2 = (Présent contenu vrai)
+
+#[test]
+déclaration champ d'application TestConvocationConseilParAdministrateursA93132SansOrdreDuJour:
+  cas champ d'application ConvocationConseilParAdministrateursA93132
+
+champ d'application TestConvocationConseilParAdministrateursA93132SansOrdreDuJour:
+  # LEGIARTI000006734958, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : ordre du jour non indiqué.
+  définition cas.appréciation_statuts_d_une_institution_ou_union_de_prévoyance égal à vrai
+  définition cas.date_de_la_dernière_réunion_du_conseil égal à Présent contenu |2000-05-10|
+  définition cas.date_de_la_convocation_envisagée égal à |2000-10-01|
+  définition cas.effectif_du_conseil_retenu_pour_le_tiers égal à 12
+  définition cas.nombre_d_administrateurs_distincts_à_l_initiative égal à 4
+  définition cas.ordre_du_jour_indiqué égal à faux
+  assertion cas.faculté_de_convoquer_selon_a_931_3_2 = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestConvocationConseilParAdministrateursA93132HorsChamp:
+  cas champ d'application ConvocationConseilParAdministrateursA93132
+
+champ d'application TestConvocationConseilParAdministrateursA93132HorsChamp:
+  # LEGIARTI000006734958, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : organisme qui n’est ni une institution ni une union de prévoyance.
+  définition cas.appréciation_statuts_d_une_institution_ou_union_de_prévoyance égal à faux
+  définition cas.date_de_la_dernière_réunion_du_conseil égal à Présent contenu |2000-05-10|
+  définition cas.date_de_la_convocation_envisagée égal à |2000-10-01|
+  définition cas.effectif_du_conseil_retenu_pour_le_tiers égal à 12
+  définition cas.nombre_d_administrateurs_distincts_à_l_initiative égal à 4
+  définition cas.ordre_du_jour_indiqué égal à vrai
+  assertion cas.faculté_de_convoquer_selon_a_931_3_2 = (Présent contenu faux)
+  assertion cas.règles_de_convocation_et_délibération_à_prévoir_dans_les_statuts = faux
+
+#[test]
+déclaration champ d'application TestConvocationConseilParAdministrateursA93132DateInconnue:
+  cas champ d'application ConvocationConseilParAdministrateursA93132
+
+champ d'application TestConvocationConseilParAdministrateursA93132DateInconnue:
+  # LEGIARTI000006734958, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : date de dernière réunion inconnue.
+  définition cas.appréciation_statuts_d_une_institution_ou_union_de_prévoyance égal à vrai
+  définition cas.date_de_la_dernière_réunion_du_conseil égal à Absent
+  définition cas.date_de_la_convocation_envisagée égal à |2000-10-01|
+  définition cas.effectif_du_conseil_retenu_pour_le_tiers égal à 12
+  définition cas.nombre_d_administrateurs_distincts_à_l_initiative égal à 4
+  définition cas.ordre_du_jour_indiqué égal à vrai
+  assertion cas.faculté_de_convoquer_selon_a_931_3_2 = Absent
+
+#[test]
+déclaration champ d'application TestConvocationConseilParAdministrateursA93132DateInconnueSansOrdreDuJour:
+  cas champ d'application ConvocationConseilParAdministrateursA93132
+
+champ d'application TestConvocationConseilParAdministrateursA93132DateInconnueSansOrdreDuJour:
+  # LEGIARTI000006734958, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : date inconnue et ordre du jour non indiqué.
+  définition cas.appréciation_statuts_d_une_institution_ou_union_de_prévoyance égal à vrai
+  définition cas.date_de_la_dernière_réunion_du_conseil égal à Absent
+  définition cas.date_de_la_convocation_envisagée égal à |2000-10-01|
+  définition cas.effectif_du_conseil_retenu_pour_le_tiers égal à 12
+  définition cas.nombre_d_administrateurs_distincts_à_l_initiative égal à 4
+  définition cas.ordre_du_jour_indiqué égal à faux
+  assertion cas.faculté_de_convoquer_selon_a_931_3_2 = (Présent contenu faux)
+```
