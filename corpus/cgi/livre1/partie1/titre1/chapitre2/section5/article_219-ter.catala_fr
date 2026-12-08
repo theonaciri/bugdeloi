@@ -14,22 +14,34 @@ déclaration champ d'application TauxIndemnitésSinistresGuerre:
   entrée demande_de_l_entreprise contenu booléen
   entrée exercice_de_déduction_de_la_réparation_ou_perte contenu optionnel de entier
   entrée taux_historique_bic_ou_is_applicable contenu optionnel de décimal
+  interne régime_applicable contenu booléen
   résultat taux_dérogatoire_selon_219_ter contenu optionnel de décimal
 
 champ d'application TauxIndemnitésSinistresGuerre:
   # LEGIARTI000006303539, début de validité de la version.
   assertion date_d_application >= |1979-07-01|
+
+  # CGI, article 219 ter : le régime s'applique si les trois conditions sont réunies : entreprise sinistrée
+  # par faits de guerre, indemnité de réparation d'actif immobilisé ou de remplacement de stocks détruits,
+  # et demande de l'entreprise.
+  définition régime_applicable égal à
+    appréciation_sinistre_de_guerre
+    et appréciation_indemnité_de_réparation_actif_ou_remplacement_stocks
+    et demande_de_l_entreprise
+
   # CGI, article 219 ter : sur demande, les indemnités des entreprises sinistrées par faits de guerre
   # peuvent n'être soumises qu'au taux en vigueur lors de l'exercice de déduction de la dépense ou perte.
-  définition taux_dérogatoire_selon_219_ter égal à
-    si appréciation_sinistre_de_guerre
-      et appréciation_indemnité_de_réparation_actif_ou_remplacement_stocks
-      et demande_de_l_entreprise
-    alors
-      selon exercice_de_déduction_de_la_réparation_ou_perte sous forme
-      -- Présent contenu exercice : taux_historique_bic_ou_is_applicable
-      -- Absent : Absent
-    sinon Absent
+  # Ce taux est dérogatoire à l'article 219, qui n'est pas traduit ici : la sortie est donc ce taux seul.
+  # Donnée absente : l'exercice ou le taux manque, la sortie est absente (contrat de l'interface, non le texte).
+  définition taux_dérogatoire_selon_219_ter sous condition régime_applicable
+  conséquence égal à
+    selon exercice_de_déduction_de_la_réparation_ou_perte sous forme
+    -- Présent contenu exercice : taux_historique_bic_ou_is_applicable
+    -- Absent : Absent
+
+  # CGI, article 219 ter, premier alinéa, a contrario : hors du régime, aucune sortie du présent article.
+  définition taux_dérogatoire_selon_219_ter sous condition non régime_applicable
+  conséquence égal à Absent
 
 #[test]
 déclaration champ d'application TestTauxIndemnitésSinistresGuerre:
