@@ -1,0 +1,159 @@
+#### Article D132-3|LEGIARTI000006735222
+
+Les dépenses mentionnées aux 1° et 2° de l'article D. 132-1 sont remboursées aux médecins autres que ceux mentionnés à l'alinéa suivant par la caisse primaire d'assurance maladie dans le ressort de laquelle ces médecins sont installés. Lorsqu'un médecin, en application de l'article L. 2212-2 du code de la santé publique, a conclu une convention avec un établissement de santé, les dépenses mentionnées au 3° et, le cas échéant, au 1° de l'article D. 132-1 sont remboursées à ce médecin par la caisse primaire dans le ressort de laquelle est implanté l'établissement avec lequel le médecin a passé convention. Les documents nécessaires au remboursement de ces dépenses sont anonymes. Ils sont envoyés par le professionnel de santé ou l'établissement à la caisse primaire d'assurance maladie définie aux deux premiers alinéas. Celle-ci procède, chaque trimestre, au vu des documents qui lui ont été envoyés, au remboursement de ces dépenses pour le compte de l'ensemble des régimes obligatoires d'assurance maladie.
+
+Interface `RemboursementIvgD132Trois@v1`. Version applicable à compter du 2002-05-05, sans date de fin connue.
+
+L’appelant examine une ligne de dépense. Il la rattache aux 1°, 2° ou 3° de l’article D. 132-1 et fournit
+l’identifiant de la caisse : celle du ressort d’installation du médecin sans convention, ou celle du
+ressort de l’établissement avec lequel le médecin a conclu convention. L’intervalle décrit la périodicité
+trimestrielle de la caisse, pas un délai propre à la ligne. L’anonymat et l’envoi des pièces restent hors
+du calcul.
+
+```catala
+déclaration énumération RemboursementIvgD132TroisImplantation:
+  -- SansConvention contenu entier
+  -- AvecConvention contenu entier
+
+déclaration énumération RemboursementIvgD132TroisOrientation:
+  -- RemboursementParLaCaisse contenu entier
+  -- HorsChamp
+
+déclaration champ d'application RemboursementIvgD132Trois:
+  entrée date_d_application contenu date
+  entrée dépense_du_premier contenu booléen
+  entrée dépense_du_deuxième contenu booléen
+  entrée dépense_du_troisième contenu booléen
+  entrée implantation contenu RemboursementIvgD132TroisImplantation
+  résultat orientation contenu RemboursementIvgD132TroisOrientation
+  résultat intervalle_de_remboursement contenu optionnel de durée
+
+champ d'application RemboursementIvgD132Trois:
+  # LEGIARTI000006735222, début de validité de la version.
+  assertion date_d_application >= |2002-05-05|
+
+  # CSS, article D132-3, premier et deuxième alinéas : sans convention, dépenses des 1° et 2° ; avec convention,
+  # dépenses du 3° et, le cas échéant, du 1°.
+  définition orientation égal à
+    selon implantation sous forme
+    -- SansConvention contenu caisse_d_installation :
+      (si dépense_du_premier ou dépense_du_deuxième
+       alors RemboursementParLaCaisse contenu caisse_d_installation
+       sinon HorsChamp)
+    -- AvecConvention contenu caisse_de_l_établissement :
+      (si dépense_du_troisième ou dépense_du_premier
+       alors RemboursementParLaCaisse contenu caisse_de_l_établissement
+       sinon HorsChamp)
+
+  # CSS, article D132-3, dernier alinéa : remboursement chaque trimestre (3 mois).
+  définition intervalle_de_remboursement égal à
+    selon orientation sous forme
+    -- HorsChamp : Absent
+    # CSS, article D132-3, dernier alinéa : « chaque trimestre », soit 3 mois.
+    -- RemboursementParLaCaisse contenu caisse : Présent contenu 3 mois
+
+#[test]
+déclaration champ d'application TestRemboursementIvgD132TroisPremierSansConvention:
+  cas champ d'application RemboursementIvgD132Trois
+
+champ d'application TestRemboursementIvgD132TroisPremierSansConvention:
+  # LEGIARTI000006735222, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-05-05|
+  # Cas d’essai synthétique : ligne du 1°, médecin sans convention.
+  définition cas.dépense_du_premier égal à vrai
+  définition cas.dépense_du_deuxième égal à faux
+  définition cas.dépense_du_troisième égal à faux
+  définition cas.implantation égal à SansConvention contenu 11
+  assertion cas.orientation = (RemboursementParLaCaisse contenu 11)
+  assertion cas.intervalle_de_remboursement = (Présent contenu 3 mois)
+
+#[test]
+déclaration champ d'application TestRemboursementIvgD132TroisPremierAvecConvention:
+  cas champ d'application RemboursementIvgD132Trois
+
+champ d'application TestRemboursementIvgD132TroisPremierAvecConvention:
+  # LEGIARTI000006735222, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-05-05|
+  # Cas d’essai synthétique : ligne du 1°, médecin avec convention.
+  définition cas.dépense_du_premier égal à vrai
+  définition cas.dépense_du_deuxième égal à faux
+  définition cas.dépense_du_troisième égal à faux
+  définition cas.implantation égal à AvecConvention contenu 22
+  assertion cas.orientation = (RemboursementParLaCaisse contenu 22)
+  assertion cas.intervalle_de_remboursement = (Présent contenu 3 mois)
+
+#[test]
+déclaration champ d'application TestRemboursementIvgD132TroisDeuxiemeSansConvention:
+  cas champ d'application RemboursementIvgD132Trois
+
+champ d'application TestRemboursementIvgD132TroisDeuxiemeSansConvention:
+  # LEGIARTI000006735222, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-05-05|
+  # Cas d’essai synthétique : ligne du 2° seul, sans convention.
+  définition cas.dépense_du_premier égal à faux
+  définition cas.dépense_du_deuxième égal à vrai
+  définition cas.dépense_du_troisième égal à faux
+  définition cas.implantation égal à SansConvention contenu 11
+  assertion cas.orientation = (RemboursementParLaCaisse contenu 11)
+  assertion cas.intervalle_de_remboursement = (Présent contenu 3 mois)
+
+#[test]
+déclaration champ d'application TestRemboursementIvgD132TroisDeuxiemeAvecConvention:
+  cas champ d'application RemboursementIvgD132Trois
+
+champ d'application TestRemboursementIvgD132TroisDeuxiemeAvecConvention:
+  # LEGIARTI000006735222, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-05-05|
+  # Cas d’essai synthétique : ligne du 2° seul, avec convention.
+  définition cas.dépense_du_premier égal à faux
+  définition cas.dépense_du_deuxième égal à vrai
+  définition cas.dépense_du_troisième égal à faux
+  définition cas.implantation égal à AvecConvention contenu 22
+  assertion cas.orientation = HorsChamp
+  assertion cas.intervalle_de_remboursement = Absent
+
+#[test]
+déclaration champ d'application TestRemboursementIvgD132TroisTroisiemeSansConvention:
+  cas champ d'application RemboursementIvgD132Trois
+
+champ d'application TestRemboursementIvgD132TroisTroisiemeSansConvention:
+  # LEGIARTI000006735222, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-05-05|
+  # Cas d’essai synthétique : ligne du 3° seul, sans convention.
+  définition cas.dépense_du_premier égal à faux
+  définition cas.dépense_du_deuxième égal à faux
+  définition cas.dépense_du_troisième égal à vrai
+  définition cas.implantation égal à SansConvention contenu 11
+  assertion cas.orientation = HorsChamp
+  assertion cas.intervalle_de_remboursement = Absent
+
+#[test]
+déclaration champ d'application TestRemboursementIvgD132TroisTroisiemeAvecConvention:
+  cas champ d'application RemboursementIvgD132Trois
+
+champ d'application TestRemboursementIvgD132TroisTroisiemeAvecConvention:
+  # LEGIARTI000006735222, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-05-05|
+  # Cas d’essai synthétique : ligne du 3° seul, avec convention.
+  définition cas.dépense_du_premier égal à faux
+  définition cas.dépense_du_deuxième égal à faux
+  définition cas.dépense_du_troisième égal à vrai
+  définition cas.implantation égal à AvecConvention contenu 22
+  assertion cas.orientation = (RemboursementParLaCaisse contenu 22)
+  assertion cas.intervalle_de_remboursement = (Présent contenu 3 mois)
+
+#[test]
+déclaration champ d'application TestRemboursementIvgD132TroisSansCategorie:
+  cas champ d'application RemboursementIvgD132Trois
+
+champ d'application TestRemboursementIvgD132TroisSansCategorie:
+  # LEGIARTI000006735222, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-05-05|
+  # Cas d’essai synthétique : ligne sans catégorie couverte.
+  définition cas.dépense_du_premier égal à faux
+  définition cas.dépense_du_deuxième égal à faux
+  définition cas.dépense_du_troisième égal à faux
+  définition cas.implantation égal à SansConvention contenu 11
+  assertion cas.orientation = HorsChamp
+  assertion cas.intervalle_de_remboursement = Absent
+```
