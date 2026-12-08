@@ -1,0 +1,82 @@
+#### Article D174-13|LEGIARTI000006735563
+
+Le forfait global et annuel de soins ainsi que les dotations prévues à l'article 15 du décret n° 81-448 du 8 mai 1981 sont versés par un organisme d'assurance maladie et répartis entre les régimes dans les mêmes conditions que celles prévues par les articles D. 174-2 à D. 174-11. Des avances de trésorerie peuvent être versées dans la limite d'un douzième du budget global de soins.
+
+Interface `PlafondAvancesTresorerieSoinsDomicile@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’interface ne porte que sur la limite des avances de trésorerie. La limite est le douzième du budget, arrondi au centime inférieur pour ne pas la dépasser. La décision de verser et le versement du forfait ne sont pas calculés.
+
+```catala
+déclaration champ d'application PlafondAvancesTresorerieSoinsDomicile:
+  entrée date_d_application contenu date
+  entrée budget_global_de_soins contenu argent
+  résultat plafond_des_avances contenu argent
+
+champ d'application PlafondAvancesTresorerieSoinsDomicile:
+  # LEGIARTI000006735563, début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées : CSS, article D174-13, la fiche exige un budget non négatif (0 €).
+  assertion budget_global_de_soins >= 0 €
+
+  # TODO juridique : le texte ne dit pas si la limite vaut pour chaque avance ou pour leur cumul, ni sur quelle
+  # période ; seul le montant de la limite est donné.
+  définition plafond_des_avances égal à
+    # CSS, article D174-13, seconde phrase : un douzième (12,0) ; calcul en centimes (100,0 et 0,01).
+    (Argent.arrondi_par_défaut de ((budget_global_de_soins * 100,0) / 12,0)) * 0,01
+
+#[test]
+déclaration champ d'application TestPlafondAvancesTresorerieSoinsDomicileDivisible:
+  cas champ d'application PlafondAvancesTresorerieSoinsDomicile
+
+champ d'application TestPlafondAvancesTresorerieSoinsDomicileDivisible:
+  # LEGIARTI000006735563, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : budget divisible par douze.
+  définition cas.budget_global_de_soins égal à 1 200 €
+  assertion cas.plafond_des_avances = 100 €
+
+#[test]
+déclaration champ d'application TestPlafondAvancesTresorerieSoinsDomicileArrondiInferieur:
+  cas champ d'application PlafondAvancesTresorerieSoinsDomicile
+
+champ d'application TestPlafondAvancesTresorerieSoinsDomicileArrondiInferieur:
+  # LEGIARTI000006735563, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : douzième de 83,339… € ramené au centime inférieur.
+  définition cas.budget_global_de_soins égal à 1 000,07 €
+  assertion cas.plafond_des_avances = 83,33 €
+
+#[test]
+déclaration champ d'application TestPlafondAvancesTresorerieSoinsDomicileSousUnCentime:
+  cas champ d'application PlafondAvancesTresorerieSoinsDomicile
+
+champ d'application TestPlafondAvancesTresorerieSoinsDomicileSousUnCentime:
+  # LEGIARTI000006735563, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : douzième inférieur à un centime.
+  définition cas.budget_global_de_soins égal à 0,11 €
+  assertion cas.plafond_des_avances = 0 €
+
+#[test]
+déclaration champ d'application TestPlafondAvancesTresorerieSoinsDomicileUnCentime:
+  cas champ d'application PlafondAvancesTresorerieSoinsDomicile
+
+champ d'application TestPlafondAvancesTresorerieSoinsDomicileUnCentime:
+  # LEGIARTI000006735563, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : douzième égal à un centime.
+  définition cas.budget_global_de_soins égal à 0,12 €
+  assertion cas.plafond_des_avances = 0,01 €
+
+#[test]
+déclaration champ d'application TestPlafondAvancesTresorerieSoinsDomicileNul:
+  cas champ d'application PlafondAvancesTresorerieSoinsDomicile
+
+champ d'application TestPlafondAvancesTresorerieSoinsDomicileNul:
+  # LEGIARTI000006735563, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : budget nul.
+  définition cas.budget_global_de_soins égal à 0 €
+  assertion cas.plafond_des_avances = 0 €
+```
