@@ -1,0 +1,270 @@
+#### Article D241-17|LEGIARTI000006735841
+
+Lorsque le dépassement est lié à des sommes qu'elle n'a pas versées, la fédération ou la ligue professionnelle qu'elle a créée peut répartir le montant des cotisations et contributions dues entre les différents organismes ayant versé ces sommes. Elle informe alors les organismes du montant dû. Ceux-ci doivent lui verser les sommes correspondantes avant la date qu'elle fixe. Dans le cas où ces organismes ne s'acquittent pas de leurs obligations avant la date d'exigibilité, la fédération ou la ligue professionnelle verse l'ensemble des cotisations et contributions dues. Elle peut ensuite engager une action en remboursement des sommes versées.
+
+Interface `RépartitionDépassementArbitres@v1`. Version applicable à compter du 2007-09-25, sans date de fin connue.
+
+Les faits sont appréciés après la date fixée par la fédération et après l’échéance des cotisations. Un défaut est établi quand les deux lectures de la « date d’exigibilité » le constatent. L’action en remboursement suppose un versement de la fédération ; pour un versement partiel après défaut, elle reste absente. La répartition des montants n’est pas calculée.
+
+```catala
+déclaration structure RépartitionDépassementArbitresOrganisme:
+  donnée versé_avant_la_date_fixée contenu booléen
+  donnée versé_avant_la_date_d_échéance_des_cotisations contenu booléen
+
+déclaration énumération RépartitionDépassementArbitresVersement:
+  -- AucunVersement
+  -- VersementPartiel
+  -- VersementDeLEnsemble
+
+déclaration champ d'application RépartitionDépassementArbitres:
+  entrée date_d_application contenu date
+  entrée dépassement_lié_à_des_sommes_non_versées_par_la_fédération contenu booléen
+  entrée répartition_décidée contenu booléen
+  # TODO juridique : le texte ne dit pas si un versement partiel de la fédération ouvre l'action pour la part versée (voir second Candidat AMBIGUITE).
+  entrée versement_de_la_fédération contenu RépartitionDépassementArbitresVersement
+  entrée organismes contenu liste de RépartitionDépassementArbitresOrganisme
+  résultat faculté_de_répartir contenu booléen
+  résultat information_des_organismes_requise contenu booléen
+  résultat versement_exigé_des_organismes contenu booléen
+  # TODO juridique : le texte distingue la « date qu'elle fixe » et la « date d'exigibilité » sans définir la seconde (voir Candidat AMBIGUITE).
+  résultat versement_de_l_ensemble_après_défaut contenu optionnel de booléen
+  résultat faculté_d_action_en_remboursement contenu optionnel de booléen
+
+champ d'application RépartitionDépassementArbitres:
+  # LEGIARTI000006735841, début de validité de la version.
+  assertion date_d_application >= |2007-09-25|
+
+  # CSS, article D241-17, première phrase : faculté de répartir.
+  définition faculté_de_répartir égal à dépassement_lié_à_des_sommes_non_versées_par_la_fédération
+
+  # CSS, article D241-17, deuxième phrase : information des organismes du montant dû.
+  définition information_des_organismes_requise égal à
+    dépassement_lié_à_des_sommes_non_versées_par_la_fédération et répartition_décidée
+
+  # CSS, article D241-17, troisième phrase : versement à la fédération avant la date qu'elle fixe.
+  définition versement_exigé_des_organismes égal à
+    dépassement_lié_à_des_sommes_non_versées_par_la_fédération et répartition_décidée
+
+  # TODO juridique : la « date d'exigibilité » n'est pas définie (candidat AMBIGUITE) ; chaque lecture est examinée.
+  définition versement_de_l_ensemble_après_défaut égal à
+    si non (dépassement_lié_à_des_sommes_non_versées_par_la_fédération et répartition_décidée)
+    alors Présent contenu faux
+    sinon
+      soit défaut_à_la_date_fixée égal à
+        existe organisme parmi organismes tel que non organisme.versé_avant_la_date_fixée
+      dans
+      soit défaut_à_l_échéance égal à
+        existe organisme parmi organismes tel que non organisme.versé_avant_la_date_d_échéance_des_cotisations
+      dans
+      (si défaut_à_la_date_fixée et défaut_à_l_échéance alors Présent contenu vrai
+       sinon si non défaut_à_la_date_fixée et non défaut_à_l_échéance alors Présent contenu faux
+       sinon Absent)
+
+  # TODO juridique : le texte ne dit pas si un versement partiel ouvre l'action pour la part versée (second candidat
+  # AMBIGUITE) ; après défaut possible, la faculté reste absente.
+  définition faculté_d_action_en_remboursement égal à
+    selon versement_de_la_fédération sous forme
+    -- AucunVersement : Présent contenu faux
+    -- VersementDeLEnsemble : versement_de_l_ensemble_après_défaut
+    -- VersementPartiel : (selon versement_de_l_ensemble_après_défaut sous forme
+      -- Présent contenu défaut : (si défaut alors Absent sinon Présent contenu faux)
+      -- Absent : Absent)
+
+#[test]
+déclaration champ d'application TestRépartitionDépassementArbitresDefaut:
+  cas champ d'application RépartitionDépassementArbitres
+
+champ d'application TestRépartitionDépassementArbitresDefaut:
+  # LEGIARTI000006735841, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : organisme en défaut aux deux dates, ensemble versé.
+  définition cas.dépassement_lié_à_des_sommes_non_versées_par_la_fédération égal à vrai
+  définition cas.répartition_décidée égal à vrai
+  définition cas.versement_de_la_fédération égal à VersementDeLEnsemble
+  définition cas.organismes égal à [ RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: faux -- versé_avant_la_date_d_échéance_des_cotisations: faux } ]
+  assertion cas.faculté_de_répartir
+  assertion cas.information_des_organismes_requise
+  assertion cas.versement_exigé_des_organismes
+  assertion cas.versement_de_l_ensemble_après_défaut = (Présent contenu vrai)
+  assertion cas.faculté_d_action_en_remboursement = (Présent contenu vrai)
+
+#[test]
+déclaration champ d'application TestRépartitionDépassementArbitresDeuxDefautsDistincts:
+  cas champ d'application RépartitionDépassementArbitres
+
+champ d'application TestRépartitionDépassementArbitresDeuxDefautsDistincts:
+  # LEGIARTI000006735841, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : chaque organisme manque une date différente.
+  définition cas.dépassement_lié_à_des_sommes_non_versées_par_la_fédération égal à vrai
+  définition cas.répartition_décidée égal à vrai
+  définition cas.versement_de_la_fédération égal à VersementDeLEnsemble
+  définition cas.organismes égal à [ RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: faux -- versé_avant_la_date_d_échéance_des_cotisations: vrai }; RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: vrai -- versé_avant_la_date_d_échéance_des_cotisations: faux } ]
+  assertion cas.faculté_de_répartir
+  assertion cas.information_des_organismes_requise
+  assertion cas.versement_exigé_des_organismes
+  assertion cas.versement_de_l_ensemble_après_défaut = (Présent contenu vrai)
+  assertion cas.faculté_d_action_en_remboursement = (Présent contenu vrai)
+
+#[test]
+déclaration champ d'application TestRépartitionDépassementArbitresAucunDefaut:
+  cas champ d'application RépartitionDépassementArbitres
+
+champ d'application TestRépartitionDépassementArbitresAucunDefaut:
+  # LEGIARTI000006735841, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : tous ont versé avant les deux dates.
+  définition cas.dépassement_lié_à_des_sommes_non_versées_par_la_fédération égal à vrai
+  définition cas.répartition_décidée égal à vrai
+  définition cas.versement_de_la_fédération égal à VersementDeLEnsemble
+  définition cas.organismes égal à [ RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: vrai -- versé_avant_la_date_d_échéance_des_cotisations: vrai }; RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: vrai -- versé_avant_la_date_d_échéance_des_cotisations: vrai } ]
+  assertion cas.faculté_de_répartir
+  assertion cas.information_des_organismes_requise
+  assertion cas.versement_exigé_des_organismes
+  assertion cas.versement_de_l_ensemble_après_défaut = (Présent contenu faux)
+  assertion cas.faculté_d_action_en_remboursement = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestRépartitionDépassementArbitresDateFixeeManquee:
+  cas champ d'application RépartitionDépassementArbitres
+
+champ d'application TestRépartitionDépassementArbitresDateFixeeManquee:
+  # LEGIARTI000006735841, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : versement après la date fixée et avant l’échéance.
+  définition cas.dépassement_lié_à_des_sommes_non_versées_par_la_fédération égal à vrai
+  définition cas.répartition_décidée égal à vrai
+  définition cas.versement_de_la_fédération égal à VersementDeLEnsemble
+  définition cas.organismes égal à [ RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: faux -- versé_avant_la_date_d_échéance_des_cotisations: vrai } ]
+  assertion cas.faculté_de_répartir
+  assertion cas.information_des_organismes_requise
+  assertion cas.versement_exigé_des_organismes
+  assertion cas.versement_de_l_ensemble_après_défaut = Absent
+  assertion cas.faculté_d_action_en_remboursement = Absent
+
+#[test]
+déclaration champ d'application TestRépartitionDépassementArbitresEcheanceManquee:
+  cas champ d'application RépartitionDépassementArbitres
+
+champ d'application TestRépartitionDépassementArbitresEcheanceManquee:
+  # LEGIARTI000006735841, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : versement avant la date fixée et après l’échéance.
+  définition cas.dépassement_lié_à_des_sommes_non_versées_par_la_fédération égal à vrai
+  définition cas.répartition_décidée égal à vrai
+  définition cas.versement_de_la_fédération égal à VersementDeLEnsemble
+  définition cas.organismes égal à [ RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: vrai -- versé_avant_la_date_d_échéance_des_cotisations: faux } ]
+  assertion cas.faculté_de_répartir
+  assertion cas.information_des_organismes_requise
+  assertion cas.versement_exigé_des_organismes
+  assertion cas.versement_de_l_ensemble_après_défaut = Absent
+  assertion cas.faculté_d_action_en_remboursement = Absent
+
+#[test]
+déclaration champ d'application TestRépartitionDépassementArbitresSansVersement:
+  cas champ d'application RépartitionDépassementArbitres
+
+champ d'application TestRépartitionDépassementArbitresSansVersement:
+  # LEGIARTI000006735841, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : défaut sans versement de la fédération.
+  définition cas.dépassement_lié_à_des_sommes_non_versées_par_la_fédération égal à vrai
+  définition cas.répartition_décidée égal à vrai
+  définition cas.versement_de_la_fédération égal à AucunVersement
+  définition cas.organismes égal à [ RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: faux -- versé_avant_la_date_d_échéance_des_cotisations: faux } ]
+  assertion cas.faculté_de_répartir
+  assertion cas.information_des_organismes_requise
+  assertion cas.versement_exigé_des_organismes
+  assertion cas.versement_de_l_ensemble_après_défaut = (Présent contenu vrai)
+  assertion cas.faculté_d_action_en_remboursement = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestRépartitionDépassementArbitresPartiel:
+  cas champ d'application RépartitionDépassementArbitres
+
+champ d'application TestRépartitionDépassementArbitresPartiel:
+  # LEGIARTI000006735841, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : versement partiel après défaut.
+  définition cas.dépassement_lié_à_des_sommes_non_versées_par_la_fédération égal à vrai
+  définition cas.répartition_décidée égal à vrai
+  définition cas.versement_de_la_fédération égal à VersementPartiel
+  définition cas.organismes égal à [ RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: faux -- versé_avant_la_date_d_échéance_des_cotisations: faux } ]
+  assertion cas.faculté_de_répartir
+  assertion cas.information_des_organismes_requise
+  assertion cas.versement_exigé_des_organismes
+  assertion cas.versement_de_l_ensemble_après_défaut = (Présent contenu vrai)
+  assertion cas.faculté_d_action_en_remboursement = Absent
+
+#[test]
+déclaration champ d'application TestRépartitionDépassementArbitresPartielSansDefaut:
+  cas champ d'application RépartitionDépassementArbitres
+
+champ d'application TestRépartitionDépassementArbitresPartielSansDefaut:
+  # LEGIARTI000006735841, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : versement partiel sans défaut.
+  définition cas.dépassement_lié_à_des_sommes_non_versées_par_la_fédération égal à vrai
+  définition cas.répartition_décidée égal à vrai
+  définition cas.versement_de_la_fédération égal à VersementPartiel
+  définition cas.organismes égal à [ RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: vrai -- versé_avant_la_date_d_échéance_des_cotisations: vrai }; RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: vrai -- versé_avant_la_date_d_échéance_des_cotisations: vrai } ]
+  assertion cas.faculté_de_répartir
+  assertion cas.information_des_organismes_requise
+  assertion cas.versement_exigé_des_organismes
+  assertion cas.versement_de_l_ensemble_après_défaut = (Présent contenu faux)
+  assertion cas.faculté_d_action_en_remboursement = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestRépartitionDépassementArbitresPartielDefautIncertain:
+  cas champ d'application RépartitionDépassementArbitres
+
+champ d'application TestRépartitionDépassementArbitresPartielDefautIncertain:
+  # LEGIARTI000006735841, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : versement partiel, défaut selon une seule date.
+  définition cas.dépassement_lié_à_des_sommes_non_versées_par_la_fédération égal à vrai
+  définition cas.répartition_décidée égal à vrai
+  définition cas.versement_de_la_fédération égal à VersementPartiel
+  définition cas.organismes égal à [ RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: faux -- versé_avant_la_date_d_échéance_des_cotisations: vrai } ]
+  assertion cas.faculté_de_répartir
+  assertion cas.information_des_organismes_requise
+  assertion cas.versement_exigé_des_organismes
+  assertion cas.versement_de_l_ensemble_après_défaut = Absent
+  assertion cas.faculté_d_action_en_remboursement = Absent
+
+#[test]
+déclaration champ d'application TestRépartitionDépassementArbitresNonDecidee:
+  cas champ d'application RépartitionDépassementArbitres
+
+champ d'application TestRépartitionDépassementArbitresNonDecidee:
+  # LEGIARTI000006735841, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : répartition non décidée.
+  définition cas.dépassement_lié_à_des_sommes_non_versées_par_la_fédération égal à vrai
+  définition cas.répartition_décidée égal à faux
+  définition cas.versement_de_la_fédération égal à VersementDeLEnsemble
+  définition cas.organismes égal à [ RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: faux -- versé_avant_la_date_d_échéance_des_cotisations: faux } ]
+  assertion cas.faculté_de_répartir
+  assertion non cas.information_des_organismes_requise
+  assertion non cas.versement_exigé_des_organismes
+  assertion cas.versement_de_l_ensemble_après_défaut = (Présent contenu faux)
+  assertion cas.faculté_d_action_en_remboursement = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestRépartitionDépassementArbitresHorsFaculte:
+  cas champ d'application RépartitionDépassementArbitres
+
+champ d'application TestRépartitionDépassementArbitresHorsFaculte:
+  # LEGIARTI000006735841, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : dépassement sans somme versée par un tiers.
+  définition cas.dépassement_lié_à_des_sommes_non_versées_par_la_fédération égal à faux
+  définition cas.répartition_décidée égal à vrai
+  définition cas.versement_de_la_fédération égal à VersementDeLEnsemble
+  définition cas.organismes égal à [ RépartitionDépassementArbitresOrganisme { -- versé_avant_la_date_fixée: faux -- versé_avant_la_date_d_échéance_des_cotisations: faux } ]
+  assertion non cas.faculté_de_répartir
+  assertion non cas.information_des_organismes_requise
+  assertion non cas.versement_exigé_des_organismes
+  assertion cas.versement_de_l_ensemble_après_défaut = (Présent contenu faux)
+  assertion cas.faculté_d_action_en_remboursement = (Présent contenu faux)
+```
