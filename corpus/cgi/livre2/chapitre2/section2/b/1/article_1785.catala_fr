@@ -1,0 +1,182 @@
+#### Article 1785|LEGIARTI000006314342
+
+Par dérogation aux dispositions des articles 1727 et 1731, aucun intérêt de retard ni aucune majoration n'est applicable aux exploitants agricoles nouvellement assujettis à la taxe sur la valeur ajoutée dans le cas où un ou plusieurs des acomptes qu'ils ont versés lors de leur première année d'imposition se révèlent inférieurs de 30 % au plus au montant de l'impôt réellement dû pour le trimestre correspondant.
+
+Interface `ExclusionInteretsAcomptesAgricoles1785@v1`. Version applicable du 1er janvier 2006 au 1er janvier 2027 exclu.
+
+L'unité est un acompte et son trimestre. L'appelant qualifie l'exploitant et l'année, fournit l'acompte et
+la taxe réellement due, et signale si un autre acompte de la même année remplit le critère. Les sorties
+sont absentes quand la portée de l'exclusion reste à qualifier.
+
+```catala
+déclaration champ d'application ExclusionInteretsAcomptesAgricoles1785:
+  entrée date_d_application contenu date
+  entrée appréciation_exploitant_agricole_nouvellement_assujetti_à_la_tva contenu booléen
+  entrée appréciation_acompte_versé_dans_la_première_année_d_imposition contenu booléen
+  entrée montant_de_l_acompte_versé contenu argent
+  entrée tva_réellement_due_pour_le_trimestre_correspondant contenu argent
+  entrée autre_acompte_de_la_même_première_année_présente_une_insuffisance_d_au_plus_trente_pour_cent contenu booléen
+  résultat intérêt_de_retard_de_1727_écarté_pour_l_acompte contenu optionnel de booléen
+  résultat majoration_de_1731_écartée_pour_l_acompte contenu optionnel de booléen
+
+champ d'application ExclusionInteretsAcomptesAgricoles1785:
+  # LEGIARTI000006314342 : début de la version.
+  assertion date_d_application >= |2006-01-01|
+  # LEGIARTI000006314342 : fin de la version.
+  assertion date_d_application < |2027-01-01|
+
+  # CGI, article 1785 : exploitant nouvellement assujetti, acompte de la première année d'imposition,
+  # inférieur à la taxe réellement due du trimestre. La comparaison est exacte, sans arrondi.
+  # TODO juridique : « un ou plusieurs » des acomptes (candidat AMBIGUITE de la fiche) : quand seul un autre
+  # acompte de l'année remplit le critère, la sortie reste absente.
+  définition intérêt_de_retard_de_1727_écarté_pour_l_acompte égal à
+    si non (appréciation_exploitant_agricole_nouvellement_assujetti_à_la_tva
+      et appréciation_acompte_versé_dans_la_première_année_d_imposition)
+    alors Présent contenu faux
+    sinon si montant_de_l_acompte_versé < tva_réellement_due_pour_le_trimestre_correspondant
+      # CGI, article 1785 : insuffisance de 30 % au plus.
+      et (décimal de (tva_réellement_due_pour_le_trimestre_correspondant - montant_de_l_acompte_versé)) <= (décimal de tva_réellement_due_pour_le_trimestre_correspondant) * 30%
+    alors Présent contenu vrai
+    sinon si autre_acompte_de_la_même_première_année_présente_une_insuffisance_d_au_plus_trente_pour_cent
+    alors Absent
+    sinon Présent contenu faux
+
+  # CGI, article 1785 : « aucun intérêt de retard ni aucune majoration », mêmes conditions.
+  définition majoration_de_1731_écartée_pour_l_acompte égal à intérêt_de_retard_de_1727_écarté_pour_l_acompte
+
+#[test]
+déclaration champ d'application TestExclusionInteretsAcomptesAgricoles1785VingtPourCent:
+  cas champ d'application ExclusionInteretsAcomptesAgricoles1785
+
+champ d'application TestExclusionInteretsAcomptesAgricoles1785VingtPourCent:
+  # LEGIARTI000006314342 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # insuffisance de 20 % pour 1 000 € dus.
+  définition cas.appréciation_exploitant_agricole_nouvellement_assujetti_à_la_tva égal à vrai
+  définition cas.appréciation_acompte_versé_dans_la_première_année_d_imposition égal à vrai
+  définition cas.montant_de_l_acompte_versé égal à 800 €
+  définition cas.tva_réellement_due_pour_le_trimestre_correspondant égal à 1 000 €
+  définition cas.autre_acompte_de_la_même_première_année_présente_une_insuffisance_d_au_plus_trente_pour_cent égal à faux
+  assertion cas.intérêt_de_retard_de_1727_écarté_pour_l_acompte = Présent contenu vrai
+  assertion cas.majoration_de_1731_écartée_pour_l_acompte = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestExclusionInteretsAcomptesAgricoles1785TrentePourCent:
+  cas champ d'application ExclusionInteretsAcomptesAgricoles1785
+
+champ d'application TestExclusionInteretsAcomptesAgricoles1785TrentePourCent:
+  # LEGIARTI000006314342 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # insuffisance de 30 % exactement : exclusion.
+  définition cas.appréciation_exploitant_agricole_nouvellement_assujetti_à_la_tva égal à vrai
+  définition cas.appréciation_acompte_versé_dans_la_première_année_d_imposition égal à vrai
+  définition cas.montant_de_l_acompte_versé égal à 700 €
+  définition cas.tva_réellement_due_pour_le_trimestre_correspondant égal à 1 000 €
+  définition cas.autre_acompte_de_la_même_première_année_présente_une_insuffisance_d_au_plus_trente_pour_cent égal à faux
+  assertion cas.intérêt_de_retard_de_1727_écarté_pour_l_acompte = Présent contenu vrai
+  assertion cas.majoration_de_1731_écartée_pour_l_acompte = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestExclusionInteretsAcomptesAgricoles1785AuDelà:
+  cas champ d'application ExclusionInteretsAcomptesAgricoles1785
+
+champ d'application TestExclusionInteretsAcomptesAgricoles1785AuDelà:
+  # LEGIARTI000006314342 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # insuffisance de 300,01 €, au-delà de 30 %.
+  définition cas.appréciation_exploitant_agricole_nouvellement_assujetti_à_la_tva égal à vrai
+  définition cas.appréciation_acompte_versé_dans_la_première_année_d_imposition égal à vrai
+  définition cas.montant_de_l_acompte_versé égal à 699,99 €
+  définition cas.tva_réellement_due_pour_le_trimestre_correspondant égal à 1 000 €
+  définition cas.autre_acompte_de_la_même_première_année_présente_une_insuffisance_d_au_plus_trente_pour_cent égal à faux
+  assertion cas.intérêt_de_retard_de_1727_écarté_pour_l_acompte = Présent contenu faux
+  assertion cas.majoration_de_1731_écartée_pour_l_acompte = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestExclusionInteretsAcomptesAgricoles1785SansInsuffisance:
+  cas champ d'application ExclusionInteretsAcomptesAgricoles1785
+
+champ d'application TestExclusionInteretsAcomptesAgricoles1785SansInsuffisance:
+  # LEGIARTI000006314342 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # acompte égal à la taxe due.
+  définition cas.appréciation_exploitant_agricole_nouvellement_assujetti_à_la_tva égal à vrai
+  définition cas.appréciation_acompte_versé_dans_la_première_année_d_imposition égal à vrai
+  définition cas.montant_de_l_acompte_versé égal à 1 000 €
+  définition cas.tva_réellement_due_pour_le_trimestre_correspondant égal à 1 000 €
+  définition cas.autre_acompte_de_la_même_première_année_présente_une_insuffisance_d_au_plus_trente_pour_cent égal à faux
+  assertion cas.intérêt_de_retard_de_1727_écarté_pour_l_acompte = Présent contenu faux
+  assertion cas.majoration_de_1731_écartée_pour_l_acompte = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestExclusionInteretsAcomptesAgricoles1785AutreAcompte:
+  cas champ d'application ExclusionInteretsAcomptesAgricoles1785
+
+champ d'application TestExclusionInteretsAcomptesAgricoles1785AutreAcompte:
+  # LEGIARTI000006314342 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # acompte au-delà du seuil, un autre le respecte : à qualifier.
+  définition cas.appréciation_exploitant_agricole_nouvellement_assujetti_à_la_tva égal à vrai
+  définition cas.appréciation_acompte_versé_dans_la_première_année_d_imposition égal à vrai
+  définition cas.montant_de_l_acompte_versé égal à 500 €
+  définition cas.tva_réellement_due_pour_le_trimestre_correspondant égal à 1 000 €
+  définition cas.autre_acompte_de_la_même_première_année_présente_une_insuffisance_d_au_plus_trente_pour_cent égal à vrai
+  assertion cas.intérêt_de_retard_de_1727_écarté_pour_l_acompte = Absent
+  assertion cas.majoration_de_1731_écartée_pour_l_acompte = Absent
+
+#[test]
+déclaration champ d'application TestExclusionInteretsAcomptesAgricoles1785AutreAcompteSansInsuffisance:
+  cas champ d'application ExclusionInteretsAcomptesAgricoles1785
+
+champ d'application TestExclusionInteretsAcomptesAgricoles1785AutreAcompteSansInsuffisance:
+  # LEGIARTI000006314342 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # acompte sans insuffisance, un autre respecte le critère : à qualifier.
+  définition cas.appréciation_exploitant_agricole_nouvellement_assujetti_à_la_tva égal à vrai
+  définition cas.appréciation_acompte_versé_dans_la_première_année_d_imposition égal à vrai
+  définition cas.montant_de_l_acompte_versé égal à 1 000 €
+  définition cas.tva_réellement_due_pour_le_trimestre_correspondant égal à 1 000 €
+  définition cas.autre_acompte_de_la_même_première_année_présente_une_insuffisance_d_au_plus_trente_pour_cent égal à vrai
+  assertion cas.intérêt_de_retard_de_1727_écarté_pour_l_acompte = Absent
+  assertion cas.majoration_de_1731_écartée_pour_l_acompte = Absent
+
+#[test]
+déclaration champ d'application TestExclusionInteretsAcomptesAgricoles1785NonExploitant:
+  cas champ d'application ExclusionInteretsAcomptesAgricoles1785
+
+champ d'application TestExclusionInteretsAcomptesAgricoles1785NonExploitant:
+  # LEGIARTI000006314342 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # personne hors du champ.
+  définition cas.appréciation_exploitant_agricole_nouvellement_assujetti_à_la_tva égal à faux
+  définition cas.appréciation_acompte_versé_dans_la_première_année_d_imposition égal à vrai
+  définition cas.montant_de_l_acompte_versé égal à 800 €
+  définition cas.tva_réellement_due_pour_le_trimestre_correspondant égal à 1 000 €
+  définition cas.autre_acompte_de_la_même_première_année_présente_une_insuffisance_d_au_plus_trente_pour_cent égal à vrai
+  assertion cas.intérêt_de_retard_de_1727_écarté_pour_l_acompte = Présent contenu faux
+  assertion cas.majoration_de_1731_écartée_pour_l_acompte = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestExclusionInteretsAcomptesAgricoles1785AutreAnnée:
+  cas champ d'application ExclusionInteretsAcomptesAgricoles1785
+
+champ d'application TestExclusionInteretsAcomptesAgricoles1785AutreAnnée:
+  # LEGIARTI000006314342 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # acompte hors de la première année.
+  définition cas.appréciation_exploitant_agricole_nouvellement_assujetti_à_la_tva égal à vrai
+  définition cas.appréciation_acompte_versé_dans_la_première_année_d_imposition égal à faux
+  définition cas.montant_de_l_acompte_versé égal à 800 €
+  définition cas.tva_réellement_due_pour_le_trimestre_correspondant égal à 1 000 €
+  définition cas.autre_acompte_de_la_même_première_année_présente_une_insuffisance_d_au_plus_trente_pour_cent égal à vrai
+  assertion cas.intérêt_de_retard_de_1727_écarté_pour_l_acompte = Présent contenu faux
+  assertion cas.majoration_de_1731_écartée_pour_l_acompte = Présent contenu faux
+```
