@@ -1,0 +1,220 @@
+#### Article D231-8|LEGIARTI000006735757
+
+Sont éligibles les électeurs âgés de dix-huit ans accomplis au jour du scrutin et ayant travaillé sans interruption depuis six mois au moins dans un organisme de sécurité sociale. Ne peuvent être candidats les directeurs, agents de direction et agents comptables nommés dans le cadre de l'article R. 224-6 et de l'article R. 225-6. Aucun agent de direction ou agent comptable nommé ou désigné par le conseil d'administration en vertu de l'article R. 121-1 ne peut être candidat.
+
+Interface `ÉligibilitéReprésentantsPersonnel@v1`. Version applicable à compter du 2004-11-27, sans date de fin connue.
+
+L’appelant établit la qualité d’électeur, l’âge et les mois de travail sans interruption au jour du scrutin, ainsi que les exclusions. Quand seul le cumul de plusieurs organismes atteint la durée exigée, le résultat suit la lecture fournie après qualification, ou reste à qualifier.
+
+```catala
+déclaration énumération ÉligibilitéReprésentantsPersonnelStatut:
+  -- Éligible
+  -- Inéligible
+  # TODO juridique : « dans un organisme » ne dit pas si le travail continu dans plusieurs organismes se cumule (voir Candidat AMBIGUITE).
+  -- AnciennetéÀQualifier
+
+déclaration champ d'application ÉligibilitéReprésentantsPersonnel:
+  entrée date_d_application contenu date
+  entrée électeur contenu booléen
+  entrée âge_en_années_révolues_au_jour_du_scrutin contenu entier
+  entrée mois_sans_interruption_dans_l_organisme_actuel contenu entier
+  entrée mois_sans_interruption_dans_des_organismes contenu entier
+  entrée lecture_cumulant_les_organismes contenu optionnel de booléen
+  entrée nommé_dans_le_cadre_des_articles_r224_6_et_r225_6 contenu booléen
+  entrée direction_ou_comptable_au_titre_de_l_article_r121_1 contenu booléen
+  résultat statut contenu ÉligibilitéReprésentantsPersonnelStatut
+
+champ d'application ÉligibilitéReprésentantsPersonnel:
+  # LEGIARTI000006735757, début de validité de la version.
+  assertion date_d_application >= |2004-11-27|
+
+  # Cohérence des entrées : CSS, article D231-8, le total des organismes couvre l'organisme actuel.
+  assertion mois_sans_interruption_dans_des_organismes >= mois_sans_interruption_dans_l_organisme_actuel
+
+  # TODO juridique : « dans un organisme » ne dit pas si le travail continu dans plusieurs organismes se cumule
+  # (candidat AMBIGUITE) ; sans lecture fournie, l'ancienneté reste à qualifier.
+  définition statut égal à
+    si non électeur
+      # CSS, article D231-8, première phrase : dix-huit (18) ans accomplis.
+      ou âge_en_années_révolues_au_jour_du_scrutin < 18
+      ou nommé_dans_le_cadre_des_articles_r224_6_et_r225_6
+      ou direction_ou_comptable_au_titre_de_l_article_r121_1
+    alors Inéligible
+    # CSS, article D231-8, première phrase : six (6) mois au moins dans un organisme.
+    sinon si mois_sans_interruption_dans_l_organisme_actuel >= 6 alors Éligible
+    # CSS, article D231-8, première phrase : moins de six (6) mois même en cumulant.
+    sinon si mois_sans_interruption_dans_des_organismes < 6 alors Inéligible
+    sinon selon lecture_cumulant_les_organismes sous forme
+      -- Présent contenu cumul : (si cumul alors Éligible sinon Inéligible)
+      -- Absent : AnciennetéÀQualifier
+
+#[test]
+déclaration champ d'application TestÉligibilitéReprésentantsPersonnelEligible:
+  cas champ d'application ÉligibilitéReprésentantsPersonnel
+
+champ d'application TestÉligibilitéReprésentantsPersonnelEligible:
+  # LEGIARTI000006735757, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : conditions atteintes aux seuils.
+  définition cas.électeur égal à vrai
+  définition cas.âge_en_années_révolues_au_jour_du_scrutin égal à 18
+  définition cas.mois_sans_interruption_dans_l_organisme_actuel égal à 6
+  définition cas.mois_sans_interruption_dans_des_organismes égal à 6
+  définition cas.lecture_cumulant_les_organismes égal à Absent
+  définition cas.nommé_dans_le_cadre_des_articles_r224_6_et_r225_6 égal à faux
+  définition cas.direction_ou_comptable_au_titre_de_l_article_r121_1 égal à faux
+  assertion cas.statut = Éligible
+
+#[test]
+déclaration champ d'application TestÉligibilitéReprésentantsPersonnelNonElecteur:
+  cas champ d'application ÉligibilitéReprésentantsPersonnel
+
+champ d'application TestÉligibilitéReprésentantsPersonnelNonElecteur:
+  # LEGIARTI000006735757, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : personne non électrice.
+  définition cas.électeur égal à faux
+  définition cas.âge_en_années_révolues_au_jour_du_scrutin égal à 18
+  définition cas.mois_sans_interruption_dans_l_organisme_actuel égal à 6
+  définition cas.mois_sans_interruption_dans_des_organismes égal à 6
+  définition cas.lecture_cumulant_les_organismes égal à Absent
+  définition cas.nommé_dans_le_cadre_des_articles_r224_6_et_r225_6 égal à faux
+  définition cas.direction_ou_comptable_au_titre_de_l_article_r121_1 égal à faux
+  assertion cas.statut = Inéligible
+
+#[test]
+déclaration champ d'application TestÉligibilitéReprésentantsPersonnelMineur:
+  cas champ d'application ÉligibilitéReprésentantsPersonnel
+
+champ d'application TestÉligibilitéReprésentantsPersonnelMineur:
+  # LEGIARTI000006735757, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : dix-sept ans.
+  définition cas.électeur égal à vrai
+  définition cas.âge_en_années_révolues_au_jour_du_scrutin égal à 17
+  définition cas.mois_sans_interruption_dans_l_organisme_actuel égal à 6
+  définition cas.mois_sans_interruption_dans_des_organismes égal à 6
+  définition cas.lecture_cumulant_les_organismes égal à Absent
+  définition cas.nommé_dans_le_cadre_des_articles_r224_6_et_r225_6 égal à faux
+  définition cas.direction_ou_comptable_au_titre_de_l_article_r121_1 égal à faux
+  assertion cas.statut = Inéligible
+
+#[test]
+déclaration champ d'application TestÉligibilitéReprésentantsPersonnelCinqMois:
+  cas champ d'application ÉligibilitéReprésentantsPersonnel
+
+champ d'application TestÉligibilitéReprésentantsPersonnelCinqMois:
+  # LEGIARTI000006735757, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : cinq mois au total.
+  définition cas.électeur égal à vrai
+  définition cas.âge_en_années_révolues_au_jour_du_scrutin égal à 18
+  définition cas.mois_sans_interruption_dans_l_organisme_actuel égal à 5
+  définition cas.mois_sans_interruption_dans_des_organismes égal à 5
+  définition cas.lecture_cumulant_les_organismes égal à Absent
+  définition cas.nommé_dans_le_cadre_des_articles_r224_6_et_r225_6 égal à faux
+  définition cas.direction_ou_comptable_au_titre_de_l_article_r121_1 égal à faux
+  assertion cas.statut = Inéligible
+
+#[test]
+déclaration champ d'application TestÉligibilitéReprésentantsPersonnelCumulAQualifier:
+  cas champ d'application ÉligibilitéReprésentantsPersonnel
+
+champ d'application TestÉligibilitéReprésentantsPersonnelCumulAQualifier:
+  # LEGIARTI000006735757, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : trois mois actuels et sept au total.
+  définition cas.électeur égal à vrai
+  définition cas.âge_en_années_révolues_au_jour_du_scrutin égal à 18
+  définition cas.mois_sans_interruption_dans_l_organisme_actuel égal à 3
+  définition cas.mois_sans_interruption_dans_des_organismes égal à 7
+  définition cas.lecture_cumulant_les_organismes égal à Absent
+  définition cas.nommé_dans_le_cadre_des_articles_r224_6_et_r225_6 égal à faux
+  définition cas.direction_ou_comptable_au_titre_de_l_article_r121_1 égal à faux
+  assertion cas.statut = AnciennetéÀQualifier
+
+#[test]
+déclaration champ d'application TestÉligibilitéReprésentantsPersonnelCumulAuSeuil:
+  cas champ d'application ÉligibilitéReprésentantsPersonnel
+
+champ d'application TestÉligibilitéReprésentantsPersonnelCumulAuSeuil:
+  # LEGIARTI000006735757, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : trois mois actuels et six au total.
+  définition cas.électeur égal à vrai
+  définition cas.âge_en_années_révolues_au_jour_du_scrutin égal à 18
+  définition cas.mois_sans_interruption_dans_l_organisme_actuel égal à 3
+  définition cas.mois_sans_interruption_dans_des_organismes égal à 6
+  définition cas.lecture_cumulant_les_organismes égal à Absent
+  définition cas.nommé_dans_le_cadre_des_articles_r224_6_et_r225_6 égal à faux
+  définition cas.direction_ou_comptable_au_titre_de_l_article_r121_1 égal à faux
+  assertion cas.statut = AnciennetéÀQualifier
+
+#[test]
+déclaration champ d'application TestÉligibilitéReprésentantsPersonnelCumulAdmis:
+  cas champ d'application ÉligibilitéReprésentantsPersonnel
+
+champ d'application TestÉligibilitéReprésentantsPersonnelCumulAdmis:
+  # LEGIARTI000006735757, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : lecture qui cumule.
+  définition cas.électeur égal à vrai
+  définition cas.âge_en_années_révolues_au_jour_du_scrutin égal à 18
+  définition cas.mois_sans_interruption_dans_l_organisme_actuel égal à 3
+  définition cas.mois_sans_interruption_dans_des_organismes égal à 7
+  définition cas.lecture_cumulant_les_organismes égal à Présent contenu vrai
+  définition cas.nommé_dans_le_cadre_des_articles_r224_6_et_r225_6 égal à faux
+  définition cas.direction_ou_comptable_au_titre_de_l_article_r121_1 égal à faux
+  assertion cas.statut = Éligible
+
+#[test]
+déclaration champ d'application TestÉligibilitéReprésentantsPersonnelCumulEcarte:
+  cas champ d'application ÉligibilitéReprésentantsPersonnel
+
+champ d'application TestÉligibilitéReprésentantsPersonnelCumulEcarte:
+  # LEGIARTI000006735757, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : lecture qui ne cumule pas.
+  définition cas.électeur égal à vrai
+  définition cas.âge_en_années_révolues_au_jour_du_scrutin égal à 18
+  définition cas.mois_sans_interruption_dans_l_organisme_actuel égal à 3
+  définition cas.mois_sans_interruption_dans_des_organismes égal à 7
+  définition cas.lecture_cumulant_les_organismes égal à Présent contenu faux
+  définition cas.nommé_dans_le_cadre_des_articles_r224_6_et_r225_6 égal à faux
+  définition cas.direction_ou_comptable_au_titre_de_l_article_r121_1 égal à faux
+  assertion cas.statut = Inéligible
+
+#[test]
+déclaration champ d'application TestÉligibilitéReprésentantsPersonnelNomme:
+  cas champ d'application ÉligibilitéReprésentantsPersonnel
+
+champ d'application TestÉligibilitéReprésentantsPersonnelNomme:
+  # LEGIARTI000006735757, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : nomination visée par la première exclusion.
+  définition cas.électeur égal à vrai
+  définition cas.âge_en_années_révolues_au_jour_du_scrutin égal à 18
+  définition cas.mois_sans_interruption_dans_l_organisme_actuel égal à 6
+  définition cas.mois_sans_interruption_dans_des_organismes égal à 6
+  définition cas.lecture_cumulant_les_organismes égal à Absent
+  définition cas.nommé_dans_le_cadre_des_articles_r224_6_et_r225_6 égal à vrai
+  définition cas.direction_ou_comptable_au_titre_de_l_article_r121_1 égal à faux
+  assertion cas.statut = Inéligible
+
+#[test]
+déclaration champ d'application TestÉligibilitéReprésentantsPersonnelDirection:
+  cas champ d'application ÉligibilitéReprésentantsPersonnel
+
+champ d'application TestÉligibilitéReprésentantsPersonnelDirection:
+  # LEGIARTI000006735757, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : désignation visée par la seconde exclusion.
+  définition cas.électeur égal à vrai
+  définition cas.âge_en_années_révolues_au_jour_du_scrutin égal à 18
+  définition cas.mois_sans_interruption_dans_l_organisme_actuel égal à 6
+  définition cas.mois_sans_interruption_dans_des_organismes égal à 6
+  définition cas.lecture_cumulant_les_organismes égal à Absent
+  définition cas.nommé_dans_le_cadre_des_articles_r224_6_et_r225_6 égal à faux
+  définition cas.direction_ou_comptable_au_titre_de_l_article_r121_1 égal à vrai
+  assertion cas.statut = Inéligible
+```
