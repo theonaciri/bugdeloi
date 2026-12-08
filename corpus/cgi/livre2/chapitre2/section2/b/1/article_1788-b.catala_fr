@@ -1,0 +1,135 @@
+#### Article 1788 B|LEGIARTI000006313865
+
+Le défaut de présentation ou de tenue des registres prévus à l'article 286 quater donne lieu à l'application d'une amende de 750 €. Les omissions ou inexactitudes relevées dans les renseignements devant figurer sur ces registres donnent lieu à l'application d'une amende de 15 € par omission ou inexactitude.
+
+Interface `AmendesRegistres1788B@v1`. Version applicable à compter du 2006-01-01, jusqu’au 2027-01-01 exclu.
+
+L’appelant examine un registre : champ de l’article 286 quater, défaut de tenue, défaut de présentation et nombre d’omissions ou d’inexactitudes. Les deux défauts ouvrent un seul forfait. Les deux amendes sont indépendantes ; l’agrégation entre registres et le concours de sanctions ne sont pas évalués.
+
+```catala
+déclaration champ d'application AmendesRegistres1788B:
+  entrée date_d_application contenu date
+  entrée appréciation_unité_de_registre_visée_par_286_quater contenu booléen
+  entrée appréciation_défaut_de_tenue_du_registre contenu booléen
+  entrée appréciation_défaut_de_présentation_du_registre contenu booléen
+  entrée nombre_d_omissions_ou_inexactitudes_relevées contenu entier
+  résultat amende_pour_défaut_de_tenue_ou_de_présentation contenu optionnel de argent
+  résultat amende_pour_omissions_ou_inexactitudes contenu optionnel de argent
+
+champ d'application AmendesRegistres1788B:
+  # LEGIARTI000006313865, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+  # LEGIARTI000006313865, fin de validité de la version.
+  assertion date_d_application < |2027-01-01|
+
+  # Cohérence des entrées : CGI, article 1788 B, un nombre d'omissions n'est pas négatif (0).
+  assertion nombre_d_omissions_ou_inexactitudes_relevées >= 0
+
+  # TODO juridique : le texte ne dit pas comment agréger les amendes de plusieurs registres ni les cumuler avec
+  # d'autres sanctions ; chaque alinéa est calculé séparément pour un registre.
+  définition amende_pour_défaut_de_tenue_ou_de_présentation égal à
+    si appréciation_unité_de_registre_visée_par_286_quater
+       et (appréciation_défaut_de_tenue_du_registre ou appréciation_défaut_de_présentation_du_registre)
+    # CGI, article 1788 B, premier alinéa : amende de 750 €.
+    alors Présent contenu 750 €
+    sinon Absent
+
+  # CGI, article 1788 B, second alinéa : 15 € par omission ou inexactitude.
+  définition amende_pour_omissions_ou_inexactitudes égal à
+    si appréciation_unité_de_registre_visée_par_286_quater
+       # CGI, article 1788 B, second alinéa : au moins une omission, donc plus de 0.
+       et nombre_d_omissions_ou_inexactitudes_relevées > 0
+    # CGI, article 1788 B, second alinéa : 15 €.
+    alors Présent contenu (15 € * (décimal de nombre_d_omissions_ou_inexactitudes_relevées))
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestAmendesRegistres1788BCumul:
+  cas champ d'application AmendesRegistres1788B
+
+champ d'application TestAmendesRegistres1788BCumul:
+  # LEGIARTI000006313865, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : deux défauts et trois omissions : 750 € et 45 €.
+  définition cas.appréciation_unité_de_registre_visée_par_286_quater égal à vrai
+  définition cas.appréciation_défaut_de_tenue_du_registre égal à vrai
+  définition cas.appréciation_défaut_de_présentation_du_registre égal à vrai
+  définition cas.nombre_d_omissions_ou_inexactitudes_relevées égal à 3
+  assertion cas.amende_pour_défaut_de_tenue_ou_de_présentation = (Présent contenu 750 €)
+  assertion cas.amende_pour_omissions_ou_inexactitudes = (Présent contenu 45 €)
+
+#[test]
+déclaration champ d'application TestAmendesRegistres1788BTenueSeule:
+  cas champ d'application AmendesRegistres1788B
+
+champ d'application TestAmendesRegistres1788BTenueSeule:
+  # LEGIARTI000006313865, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : défaut de tenue seul.
+  définition cas.appréciation_unité_de_registre_visée_par_286_quater égal à vrai
+  définition cas.appréciation_défaut_de_tenue_du_registre égal à vrai
+  définition cas.appréciation_défaut_de_présentation_du_registre égal à faux
+  définition cas.nombre_d_omissions_ou_inexactitudes_relevées égal à 3
+  assertion cas.amende_pour_défaut_de_tenue_ou_de_présentation = (Présent contenu 750 €)
+  assertion cas.amende_pour_omissions_ou_inexactitudes = (Présent contenu 45 €)
+
+#[test]
+déclaration champ d'application TestAmendesRegistres1788BPresentationSeule:
+  cas champ d'application AmendesRegistres1788B
+
+champ d'application TestAmendesRegistres1788BPresentationSeule:
+  # LEGIARTI000006313865, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : défaut de présentation seul.
+  définition cas.appréciation_unité_de_registre_visée_par_286_quater égal à vrai
+  définition cas.appréciation_défaut_de_tenue_du_registre égal à faux
+  définition cas.appréciation_défaut_de_présentation_du_registre égal à vrai
+  définition cas.nombre_d_omissions_ou_inexactitudes_relevées égal à 3
+  assertion cas.amende_pour_défaut_de_tenue_ou_de_présentation = (Présent contenu 750 €)
+  assertion cas.amende_pour_omissions_ou_inexactitudes = (Présent contenu 45 €)
+
+#[test]
+déclaration champ d'application TestAmendesRegistres1788BSansDefaut:
+  cas champ d'application AmendesRegistres1788B
+
+champ d'application TestAmendesRegistres1788BSansDefaut:
+  # LEGIARTI000006313865, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : aucun défaut, une omission.
+  définition cas.appréciation_unité_de_registre_visée_par_286_quater égal à vrai
+  définition cas.appréciation_défaut_de_tenue_du_registre égal à faux
+  définition cas.appréciation_défaut_de_présentation_du_registre égal à faux
+  définition cas.nombre_d_omissions_ou_inexactitudes_relevées égal à 1
+  assertion cas.amende_pour_défaut_de_tenue_ou_de_présentation = Absent
+  assertion cas.amende_pour_omissions_ou_inexactitudes = (Présent contenu 15 €)
+
+#[test]
+déclaration champ d'application TestAmendesRegistres1788BSansOmission:
+  cas champ d'application AmendesRegistres1788B
+
+champ d'application TestAmendesRegistres1788BSansOmission:
+  # LEGIARTI000006313865, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : aucune omission.
+  définition cas.appréciation_unité_de_registre_visée_par_286_quater égal à vrai
+  définition cas.appréciation_défaut_de_tenue_du_registre égal à vrai
+  définition cas.appréciation_défaut_de_présentation_du_registre égal à vrai
+  définition cas.nombre_d_omissions_ou_inexactitudes_relevées égal à 0
+  assertion cas.amende_pour_défaut_de_tenue_ou_de_présentation = (Présent contenu 750 €)
+  assertion cas.amende_pour_omissions_ou_inexactitudes = Absent
+
+#[test]
+déclaration champ d'application TestAmendesRegistres1788BHorsChamp:
+  cas champ d'application AmendesRegistres1788B
+
+champ d'application TestAmendesRegistres1788BHorsChamp:
+  # LEGIARTI000006313865, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : registre hors de l’article 286 quater.
+  définition cas.appréciation_unité_de_registre_visée_par_286_quater égal à faux
+  définition cas.appréciation_défaut_de_tenue_du_registre égal à vrai
+  définition cas.appréciation_défaut_de_présentation_du_registre égal à vrai
+  définition cas.nombre_d_omissions_ou_inexactitudes_relevées égal à 3
+  assertion cas.amende_pour_défaut_de_tenue_ou_de_présentation = Absent
+  assertion cas.amende_pour_omissions_ou_inexactitudes = Absent
+```

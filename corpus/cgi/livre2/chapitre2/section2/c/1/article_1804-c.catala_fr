@@ -1,0 +1,75 @@
+#### Article 1804 C|LEGIARTI000006313913
+
+La méconnaissance de l'obligation prévue à l'article 1698 D entraîne l'application d'une majoration de 0,2 % du montant des sommes dont le versement a été effectué selon un autre moyen de paiement. Cette majoration est recouvrée selon les procédures et sous le bénéfice des sûretés prévues par le présent code en matière de contributions indirectes.
+
+Interface `MajorationModePaiement1804C@v1`. Version applicable à compter du 2000-03-31, jusqu’au 2027-01-01 exclu.
+
+L’appelant qualifie le manquement à l’article 1698 D et donne les sommes versées par un autre moyen de paiement. La majoration est calculée au centime et son recouvrement suit les règles des contributions indirectes ; sans manquement, la majoration est absente et le renvoi vaut faux.
+
+```catala
+déclaration champ d'application MajorationModePaiement1804C:
+  entrée date_d_application contenu date
+  entrée appréciation_versement_par_un_autre_moyen_en_violation_de_1698_d contenu booléen
+  entrée sommes_effectivement_versées_selon_un_autre_moyen contenu argent
+  résultat majoration_selon_1804_c contenu optionnel de argent
+  résultat recouvrement_selon_procédures_et_sûretés_des_contributions_indirectes contenu booléen
+
+champ d'application MajorationModePaiement1804C:
+  # LEGIARTI000006313913, début de validité de la version.
+  assertion date_d_application >= |2000-03-31|
+  # LEGIARTI000006313913, fin de validité de la version.
+  assertion date_d_application < |2027-01-01|
+
+  # Cohérence des entrées : CGI, article 1804 C, une somme versée n'est pas négative (0 €).
+  assertion sommes_effectivement_versées_selon_un_autre_moyen >= 0 €
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit la majoration au centime.
+  définition majoration_selon_1804_c égal à
+    si appréciation_versement_par_un_autre_moyen_en_violation_de_1698_d
+    # CGI, article 1804 C, premier alinéa : majoration de 0,2 %.
+    alors Présent contenu (sommes_effectivement_versées_selon_un_autre_moyen * 0,2%)
+    sinon Absent
+
+  # CGI, article 1804 C, second alinéa : recouvrement comme en matière de contributions indirectes.
+  définition recouvrement_selon_procédures_et_sûretés_des_contributions_indirectes égal à
+    appréciation_versement_par_un_autre_moyen_en_violation_de_1698_d
+
+#[test]
+déclaration champ d'application TestMajorationModePaiement1804CMajoration:
+  cas champ d'application MajorationModePaiement1804C
+
+champ d'application TestMajorationModePaiement1804CMajoration:
+  # LEGIARTI000006313913, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : 10 000 € versés par un autre moyen : 20 €.
+  définition cas.appréciation_versement_par_un_autre_moyen_en_violation_de_1698_d égal à vrai
+  définition cas.sommes_effectivement_versées_selon_un_autre_moyen égal à 10 000 €
+  assertion cas.majoration_selon_1804_c = (Présent contenu 20 €)
+  assertion cas.recouvrement_selon_procédures_et_sûretés_des_contributions_indirectes
+
+#[test]
+déclaration champ d'application TestMajorationModePaiement1804CArrondi:
+  cas champ d'application MajorationModePaiement1804C
+
+champ d'application TestMajorationModePaiement1804CArrondi:
+  # LEGIARTI000006313913, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : 1 234,56 € : 2,46912 € arrondis à 2,47 €.
+  définition cas.appréciation_versement_par_un_autre_moyen_en_violation_de_1698_d égal à vrai
+  définition cas.sommes_effectivement_versées_selon_un_autre_moyen égal à 1 234,56 €
+  assertion cas.majoration_selon_1804_c = (Présent contenu 2,47 €)
+  assertion cas.recouvrement_selon_procédures_et_sûretés_des_contributions_indirectes
+
+#[test]
+déclaration champ d'application TestMajorationModePaiement1804CSansManquement:
+  cas champ d'application MajorationModePaiement1804C
+
+champ d'application TestMajorationModePaiement1804CSansManquement:
+  # LEGIARTI000006313913, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : aucun manquement.
+  définition cas.appréciation_versement_par_un_autre_moyen_en_violation_de_1698_d égal à faux
+  définition cas.sommes_effectivement_versées_selon_un_autre_moyen égal à 10 000 €
+  assertion cas.majoration_selon_1804_c = Absent
+  assertion non cas.recouvrement_selon_procédures_et_sûretés_des_contributions_indirectes
+```
