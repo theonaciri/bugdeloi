@@ -1,0 +1,546 @@
+#### Article 1965 A|LEGIARTI000006313406
+
+1. Les héritiers ou légataires sont admis, dans le délai fixé à l'article R. 196-1 du livre des procédures fiscales, à réclamer, sous les justifications prescrites à l'article 770, la déduction des dettes établies par les opérations de la liquidation des biens ou du règlement judiciaire (1), de sauvegarde, du redressement ou de la liquidation judiciaires ou par le règlement définitif de la distribution par contribution postérieure à la déclaration et à obtenir le remboursement des droits qu'ils auraient payés en trop. 2. En cas de décès du débiteur d'une rente viagère ou d'une rente perpétuelle constituée entre particuliers, ses héritiers, tenus du service des majorations en exécution de la loi n° 49-420 du 25 mars 1949 modifiée, peuvent, à partir de la date à laquelle ces majorations sont fixées d'une manière définitive et dans le délai prévu à l'article R. 196-1 du livre des procédures fiscales, déposer une déclaration de succession rectificative en vue de la déduction du passif nouveau et de la restitution partielle des droits.
+
+Interface `RestitutionPassifSuccessoral1965A@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+Le 1 examine une dette : qualité du demandeur, origine, justifications, délai et trop-perçu imputable à sa déduction. La déduction est examinée d’abord ; le montant n’est présent que si elle est réclamable et que le trop-perçu est positif. Le 2 est examiné séparément : décès du débiteur de la rente, héritier tenu des majorations, fixation définitive, date du dépôt et délai ; il ne dépend pas des entrées du 1. La date d’application suit la note LEGI : date de la convention ou de l’acte obligatoirement déclaré ou soumis à l’enregistrement, sinon date de la présentation volontaire à la formalité.
+
+```catala
+déclaration énumération RestitutionPassifSuccessoral1965AQualité:
+  -- Héritier
+  -- Légataire
+  -- AutreDemandeur
+
+déclaration énumération RestitutionPassifSuccessoral1965AOrigine:
+  -- LiquidationDesBiensOuRèglementJudiciaire
+  -- Sauvegarde
+  -- RedressementJudiciaire
+  -- LiquidationJudiciaire
+  -- RèglementDéfinitifDeDistributionParContribution
+  -- AutreOrigine
+
+déclaration champ d'application RestitutionPassifSuccessoral1965A:
+  entrée date_d_application contenu date
+  entrée appréciation_qualité_du_demandeur contenu RestitutionPassifSuccessoral1965AQualité
+  entrée appréciation_origine_de_la_dette contenu RestitutionPassifSuccessoral1965AOrigine
+  entrée procédure_ouverte_avant_le_premier_janvier_1986 contenu booléen
+  entrée distribution_par_contribution_postérieure_à_la_déclaration contenu booléen
+  entrée appréciation_justifications_selon_770_fournies contenu booléen
+  entrée réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 contenu booléen
+  entrée droits_payés_en_trop_du_fait_de_la_dette_déductible contenu argent
+  entrée appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers contenu booléen
+  entrée appréciation_héritier_tenu_des_majorations_selon_la_loi_citée contenu booléen
+  entrée date_de_fixation_définitive_des_majorations contenu optionnel de date
+  entrée date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative contenu date
+  entrée dépôt_rectificatif_dans_le_délai_de_r_196_1 contenu booléen
+  résultat déduction_réclamable_selon_le_premier_paragraphe contenu booléen
+  résultat droits_payés_en_trop_restituables_selon_le_premier_paragraphe contenu optionnel de argent
+  résultat déclaration_rectificative_admise_selon_le_second_paragraphe contenu booléen
+  interne origine_admise contenu booléen
+
+champ d'application RestitutionPassifSuccessoral1965A:
+  # LEGIARTI000006313406, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # Cohérence des entrées : CGI, article 1965 A, 1, un trop-perçu n'est pas négatif (0 €).
+  assertion droits_payés_en_trop_du_fait_de_la_dette_déductible >= 0 €
+
+  # TODO juridique : l'appel de note (1), « procédures ouvertes avant le 1er janvier 1986 », suit « règlement
+  # judiciaire » ; il est rattaché au groupe « liquidation des biens ou règlement judiciaire », comme dans la fiche.
+  définition origine_admise égal à
+    selon appréciation_origine_de_la_dette sous forme
+    -- LiquidationDesBiensOuRèglementJudiciaire : procédure_ouverte_avant_le_premier_janvier_1986
+    -- Sauvegarde : vrai
+    -- RedressementJudiciaire : vrai
+    -- LiquidationJudiciaire : vrai
+    # CGI, article 1965 A, 1 : distribution par contribution postérieure à la déclaration.
+    -- RèglementDéfinitifDeDistributionParContribution : distribution_par_contribution_postérieure_à_la_déclaration
+    -- AutreOrigine : faux
+
+  # CGI, article 1965 A, 1 : héritiers ou légataires, justifications de l'article 770, délai de réclamation.
+  définition déduction_réclamable_selon_le_premier_paragraphe égal à
+    (
+      selon appréciation_qualité_du_demandeur sous forme
+      -- Héritier : vrai
+      -- Légataire : vrai
+      -- AutreDemandeur : faux)
+    et origine_admise
+    et appréciation_justifications_selon_770_fournies
+    et réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1
+
+  # CGI, article 1965 A, 1 : remboursement des droits payés en trop (donc supérieurs à 0 €).
+  définition droits_payés_en_trop_restituables_selon_le_premier_paragraphe égal à
+    si déduction_réclamable_selon_le_premier_paragraphe
+       # CGI, article 1965 A, 1 : un trop-payé existe s'il dépasse 0 €.
+       et droits_payés_en_trop_du_fait_de_la_dette_déductible > 0 €
+    alors Présent contenu droits_payés_en_trop_du_fait_de_la_dette_déductible
+    sinon Absent
+
+  # CGI, article 1965 A, 2 : à partir de la fixation définitive des majorations et dans le délai.
+  définition déclaration_rectificative_admise_selon_le_second_paragraphe égal à
+    appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers
+    et appréciation_héritier_tenu_des_majorations_selon_la_loi_citée
+    et dépôt_rectificatif_dans_le_délai_de_r_196_1
+    et (
+      selon date_de_fixation_définitive_des_majorations sous forme
+      -- Absent : faux
+      -- Présent contenu fixation :
+        date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative >= fixation)
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965ASauvegarde:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965ASauvegarde:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : héritier, dette issue d’une sauvegarde : 900 €.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à Sauvegarde
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = (Présent contenu 900 €)
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965ALegataire:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965ALegataire:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : légataire.
+  définition cas.appréciation_qualité_du_demandeur égal à Légataire
+  définition cas.appréciation_origine_de_la_dette égal à Sauvegarde
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = (Présent contenu 900 €)
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965AAutreDemandeur:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965AAutreDemandeur:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : demandeur ni héritier ni légataire.
+  définition cas.appréciation_qualité_du_demandeur égal à AutreDemandeur
+  définition cas.appréciation_origine_de_la_dette égal à Sauvegarde
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion non cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = Absent
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965ARedressement:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965ARedressement:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : redressement judiciaire.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à RedressementJudiciaire
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = (Présent contenu 900 €)
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965ALiquidationJudiciaire:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965ALiquidationJudiciaire:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : liquidation judiciaire.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à LiquidationJudiciaire
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = (Présent contenu 900 €)
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965AAncienneProcedure:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965AAncienneProcedure:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : liquidation des biens ouverte avant 1986.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à LiquidationDesBiensOuRèglementJudiciaire
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à vrai
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = (Présent contenu 900 €)
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965AProcedureNonAncienne:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965AProcedureNonAncienne:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : règlement judiciaire non ouvert avant 1986.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à LiquidationDesBiensOuRèglementJudiciaire
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion non cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = Absent
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965ADistribution:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965ADistribution:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : distribution postérieure à la déclaration.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à RèglementDéfinitifDeDistributionParContribution
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à vrai
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = (Présent contenu 900 €)
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965ADistributionAnterieure:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965ADistributionAnterieure:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : distribution non postérieure à la déclaration.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à RèglementDéfinitifDeDistributionParContribution
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion non cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = Absent
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965AAutreOrigine:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965AAutreOrigine:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : autre origine.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à AutreOrigine
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion non cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = Absent
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965ASansJustifications:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965ASansJustifications:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : justifications non fournies.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à Sauvegarde
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à faux
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion non cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = Absent
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965AReclamationHorsDelai:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965AReclamationHorsDelai:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : réclamation hors délai.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à Sauvegarde
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à faux
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion non cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = Absent
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965ASansTropPercu:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965ASansTropPercu:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : aucun trop-perçu : déduction réclamable, montant absent.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à Sauvegarde
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 0 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = Absent
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965ASansDeces:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965ASansDeces:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : pas de décès du débiteur d’une rente visée.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à Sauvegarde
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à faux
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = (Présent contenu 900 €)
+  assertion non cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965ANonTenu:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965ANonTenu:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : héritier non tenu des majorations.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à Sauvegarde
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à faux
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = (Présent contenu 900 €)
+  assertion non cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965ADepotHorsDelai:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965ADepotHorsDelai:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : dépôt hors délai.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à Sauvegarde
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à faux
+  assertion cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = (Présent contenu 900 €)
+  assertion non cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965ASansFixation:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965ASansFixation:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : majorations non fixées.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à Sauvegarde
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Absent
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-05-01|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = (Présent contenu 900 €)
+  assertion non cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965AJourDeFixation:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965AJourDeFixation:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : dépôt le jour de la fixation.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à Sauvegarde
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-04-10|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = (Présent contenu 900 €)
+  assertion cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+
+#[test]
+déclaration champ d'application TestRestitutionPassifSuccessoral1965AAvantFixation:
+  cas champ d'application RestitutionPassifSuccessoral1965A
+
+champ d'application TestRestitutionPassifSuccessoral1965AAvantFixation:
+  # LEGIARTI000006313406, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : dépôt la veille de la fixation.
+  définition cas.appréciation_qualité_du_demandeur égal à Héritier
+  définition cas.appréciation_origine_de_la_dette égal à Sauvegarde
+  définition cas.procédure_ouverte_avant_le_premier_janvier_1986 égal à faux
+  définition cas.distribution_par_contribution_postérieure_à_la_déclaration égal à faux
+  définition cas.appréciation_justifications_selon_770_fournies égal à vrai
+  définition cas.réclamation_du_premier_paragraphe_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_payés_en_trop_du_fait_de_la_dette_déductible égal à 900 €
+  définition cas.appréciation_décès_du_débiteur_d_une_rente_visée_entre_particuliers égal à vrai
+  définition cas.appréciation_héritier_tenu_des_majorations_selon_la_loi_citée égal à vrai
+  définition cas.date_de_fixation_définitive_des_majorations égal à Présent contenu |2007-04-10|
+  définition cas.date_de_dépôt_envisagé_ou_effectif_de_la_déclaration_rectificative égal à |2007-04-09|
+  définition cas.dépôt_rectificatif_dans_le_délai_de_r_196_1 égal à vrai
+  assertion cas.déduction_réclamable_selon_le_premier_paragraphe
+  assertion cas.droits_payés_en_trop_restituables_selon_le_premier_paragraphe = (Présent contenu 900 €)
+  assertion non cas.déclaration_rectificative_admise_selon_le_second_paragraphe
+```

@@ -1,0 +1,138 @@
+#### Article 1965 C|LEGIARTI000006313409
+
+A défaut des indications ou justifications prescrites par l'article 763, les droits les plus élevés sont perçus, conformément au même article, sauf restitution du trop-perçu, sur demande présentée dans le délai prévu à l'article R. 196-1 du livre des procédures fiscales et sur la représentation de l'acte de naissance, dans le cas où la naissance aurait eu lieu hors de France.
+
+Interface `RestitutionJustificationsNaissance1965C@v1`. Version applicable à compter du 1982-01-01, sans date de fin connue.
+
+L’appelant indique si les indications ou justifications de l’article 763 manquent, si la naissance a eu lieu hors de France, si l’acte de naissance est représenté, si la demande respecte le délai et le trop-perçu par rapport aux droits finalement dus. Le défaut de justification entraîne la perception des droits les plus élevés ; le montant à restituer est présent seulement quand ce défaut et toutes les conditions de restitution sont réunis avec un trop-perçu positif.
+
+```catala
+déclaration champ d'application RestitutionJustificationsNaissance1965C:
+  entrée date_d_application contenu date
+  entrée appréciation_indications_ou_justifications_de_763_manquantes contenu booléen
+  entrée appréciation_naissance_hors_de_france contenu booléen
+  entrée acte_de_naissance_représenté contenu booléen
+  entrée demande_présentée_dans_le_délai_de_r_196_1 contenu booléen
+  entrée droits_perçus_en_trop contenu argent
+  résultat droits_les_plus_élevés_à_percevoir_initialement contenu booléen
+  résultat trop_perçu_à_restituer_selon_1965_c contenu optionnel de argent
+
+champ d'application RestitutionJustificationsNaissance1965C:
+  # LEGIARTI000006313409, début de validité de la version.
+  assertion date_d_application >= |1982-01-01|
+
+  # Cohérence des entrées : CGI, article 1965 C, un trop-perçu n'est pas négatif (0 €).
+  assertion droits_perçus_en_trop >= 0 €
+
+  # CGI, article 1965 C : à défaut des indications ou justifications, les droits les plus élevés sont perçus.
+  définition droits_les_plus_élevés_à_percevoir_initialement égal à
+    appréciation_indications_ou_justifications_de_763_manquantes
+
+  # TODO juridique : « dans le cas où la naissance aurait eu lieu hors de France » suit la représentation de l'acte
+  # de naissance ; seule cette branche explicite est calculée, sans trancher le cas d'une naissance en France.
+  définition trop_perçu_à_restituer_selon_1965_c égal à
+    si droits_les_plus_élevés_à_percevoir_initialement
+       et appréciation_naissance_hors_de_france
+       et acte_de_naissance_représenté
+       et demande_présentée_dans_le_délai_de_r_196_1
+       # CGI, article 1965 C : restitution d'un trop-perçu, donc supérieur à 0 €.
+       et droits_perçus_en_trop > 0 €
+    alors Présent contenu droits_perçus_en_trop
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestRestitutionJustificationsNaissance1965CRestitution:
+  cas champ d'application RestitutionJustificationsNaissance1965C
+
+champ d'application TestRestitutionJustificationsNaissance1965CRestitution:
+  # LEGIARTI000006313409, date de début de validité de la version.
+  définition cas.date_d_application égal à |1982-01-01|
+  # Cas d’essai synthétique : naissance hors de France, acte représenté, demande à temps : 450 €.
+  définition cas.appréciation_indications_ou_justifications_de_763_manquantes égal à vrai
+  définition cas.appréciation_naissance_hors_de_france égal à vrai
+  définition cas.acte_de_naissance_représenté égal à vrai
+  définition cas.demande_présentée_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_perçus_en_trop égal à 450 €
+  assertion cas.droits_les_plus_élevés_à_percevoir_initialement
+  assertion cas.trop_perçu_à_restituer_selon_1965_c = (Présent contenu 450 €)
+
+#[test]
+déclaration champ d'application TestRestitutionJustificationsNaissance1965CJustifie:
+  cas champ d'application RestitutionJustificationsNaissance1965C
+
+champ d'application TestRestitutionJustificationsNaissance1965CJustifie:
+  # LEGIARTI000006313409, date de début de validité de la version.
+  définition cas.date_d_application égal à |1982-01-01|
+  # Cas d’essai synthétique : indications fournies.
+  définition cas.appréciation_indications_ou_justifications_de_763_manquantes égal à faux
+  définition cas.appréciation_naissance_hors_de_france égal à vrai
+  définition cas.acte_de_naissance_représenté égal à vrai
+  définition cas.demande_présentée_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_perçus_en_trop égal à 450 €
+  assertion non cas.droits_les_plus_élevés_à_percevoir_initialement
+  assertion cas.trop_perçu_à_restituer_selon_1965_c = Absent
+
+#[test]
+déclaration champ d'application TestRestitutionJustificationsNaissance1965CNaissanceEnFrance:
+  cas champ d'application RestitutionJustificationsNaissance1965C
+
+champ d'application TestRestitutionJustificationsNaissance1965CNaissanceEnFrance:
+  # LEGIARTI000006313409, date de début de validité de la version.
+  définition cas.date_d_application égal à |1982-01-01|
+  # Cas d’essai synthétique : naissance en France : branche non calculée.
+  définition cas.appréciation_indications_ou_justifications_de_763_manquantes égal à vrai
+  définition cas.appréciation_naissance_hors_de_france égal à faux
+  définition cas.acte_de_naissance_représenté égal à vrai
+  définition cas.demande_présentée_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_perçus_en_trop égal à 450 €
+  assertion cas.droits_les_plus_élevés_à_percevoir_initialement
+  assertion cas.trop_perçu_à_restituer_selon_1965_c = Absent
+
+#[test]
+déclaration champ d'application TestRestitutionJustificationsNaissance1965CSansActe:
+  cas champ d'application RestitutionJustificationsNaissance1965C
+
+champ d'application TestRestitutionJustificationsNaissance1965CSansActe:
+  # LEGIARTI000006313409, date de début de validité de la version.
+  définition cas.date_d_application égal à |1982-01-01|
+  # Cas d’essai synthétique : acte de naissance non représenté.
+  définition cas.appréciation_indications_ou_justifications_de_763_manquantes égal à vrai
+  définition cas.appréciation_naissance_hors_de_france égal à vrai
+  définition cas.acte_de_naissance_représenté égal à faux
+  définition cas.demande_présentée_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_perçus_en_trop égal à 450 €
+  assertion cas.droits_les_plus_élevés_à_percevoir_initialement
+  assertion cas.trop_perçu_à_restituer_selon_1965_c = Absent
+
+#[test]
+déclaration champ d'application TestRestitutionJustificationsNaissance1965CHorsDelai:
+  cas champ d'application RestitutionJustificationsNaissance1965C
+
+champ d'application TestRestitutionJustificationsNaissance1965CHorsDelai:
+  # LEGIARTI000006313409, date de début de validité de la version.
+  définition cas.date_d_application égal à |1982-01-01|
+  # Cas d’essai synthétique : demande hors délai.
+  définition cas.appréciation_indications_ou_justifications_de_763_manquantes égal à vrai
+  définition cas.appréciation_naissance_hors_de_france égal à vrai
+  définition cas.acte_de_naissance_représenté égal à vrai
+  définition cas.demande_présentée_dans_le_délai_de_r_196_1 égal à faux
+  définition cas.droits_perçus_en_trop égal à 450 €
+  assertion cas.droits_les_plus_élevés_à_percevoir_initialement
+  assertion cas.trop_perçu_à_restituer_selon_1965_c = Absent
+
+#[test]
+déclaration champ d'application TestRestitutionJustificationsNaissance1965CSansTropPercu:
+  cas champ d'application RestitutionJustificationsNaissance1965C
+
+champ d'application TestRestitutionJustificationsNaissance1965CSansTropPercu:
+  # LEGIARTI000006313409, date de début de validité de la version.
+  définition cas.date_d_application égal à |1982-01-01|
+  # Cas d’essai synthétique : aucun trop-perçu.
+  définition cas.appréciation_indications_ou_justifications_de_763_manquantes égal à vrai
+  définition cas.appréciation_naissance_hors_de_france égal à vrai
+  définition cas.acte_de_naissance_représenté égal à vrai
+  définition cas.demande_présentée_dans_le_délai_de_r_196_1 égal à vrai
+  définition cas.droits_perçus_en_trop égal à 0 €
+  assertion cas.droits_les_plus_élevés_à_percevoir_initialement
+  assertion cas.trop_perçu_à_restituer_selon_1965_c = Absent
+```
