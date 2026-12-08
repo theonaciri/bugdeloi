@@ -1,0 +1,243 @@
+#### Article D231-18|LEGIARTI000006735777
+
+Il est constitué un bureau de vote pour chacun des collèges électoraux. Chaque liste de candidats a le droit d'être représentée dans chaque bureau de vote par un délégué habilité à contrôler toutes les opérations de vote, de dépouillement des bulletins et de décompte des voix. Le délégué qui doit avoir la qualité d'électeur peut exiger l'inscription au procès-verbal de toutes observations, protestations ou contestations sur ces opérations, soit avant la proclamation des résultats, soit immédiatement après. Un même délégué peut être habilité à exercer ce contrôle dans plusieurs bureaux de vote. Pour assurer pendant le vote les fonctions définies au premier alinéa du présent article, l'intéressé peut quitter son poste de travail sans perte de salaire. Des bureaux de vote annexes peuvent être constitués. Chaque liste peut nommer un délégué pour composer ces bureaux. Lorsque plusieurs bureaux de vote ont été constitués, l'un des bureaux déterminé par le protocole d'accord préélectoral ou, à défaut, par le directeur de l'organisme est le bureau centralisateur. Les procès-verbaux établis dans chacun des bureaux de vote sont transmis au bureau centralisateur qui recense les résultats de l'ensemble de l'organisme.
+
+Interface `BureauxDeVoteDélégués@v1`. Version applicable à compter du 2004-11-27, sans date de fin connue.
+
+L’appelant examine un délégué d’une liste et l’organisation du vote d’un organisme. Il compte les bureaux
+constitués, annexes comprises, et fournit les désignations du protocole et du directeur. Un `faux` dit que
+l’article n’accorde pas le droit, sans l’interdire sur un autre fondement.
+
+```catala
+déclaration énumération BureauxDeVoteDéléguésMoment:
+  -- AvantLaProclamation
+  -- ImmédiatementAprès
+  -- PlusTard
+
+déclaration énumération BureauxDeVoteDéléguésCentralisateur:
+  -- SansObjet
+  -- Désigné
+  -- ÀDésigner
+
+déclaration champ d'application BureauxDeVoteDélégués:
+  entrée date_d_application contenu date
+  entrée délégué_électeur contenu booléen
+  entrée moment_de_la_demande contenu BureauxDeVoteDéléguésMoment
+  entrée demande_portant_sur_les_opérations_contrôlées contenu booléen
+  entrée absence_pour_ses_fonctions_pendant_le_vote contenu booléen
+  entrée nombre_de_bureaux_constitués contenu entier
+  entrée bureau_désigné_par_le_protocole contenu optionnel de entier
+  entrée bureau_désigné_par_le_directeur contenu optionnel de entier
+  résultat peut_exiger_l_inscription contenu booléen
+  résultat absence_sans_perte_de_salaire contenu booléen
+  résultat statut_du_bureau_centralisateur contenu BureauxDeVoteDéléguésCentralisateur
+  résultat bureau_centralisateur contenu optionnel de entier
+
+champ d'application BureauxDeVoteDélégués:
+  # LEGIARTI000006735777, début de validité de la version.
+  assertion date_d_application >= |2004-11-27|
+
+  # CSS, article D231-18, et fiche d'analyse : au moins un bureau (1), et une désignation numérotée
+  # entre 1 et le nombre de bureaux.
+  assertion nombre_de_bureaux_constitués >= 1
+  assertion
+    selon bureau_désigné_par_le_protocole sous forme
+    -- Absent : vrai
+    # CSS, article D231-18, fiche d'analyse : numéro compris entre 1 et le nombre de bureaux.
+    -- Présent contenu numéro : numéro >= 1 et numéro <= nombre_de_bureaux_constitués
+  assertion
+    selon bureau_désigné_par_le_directeur sous forme
+    -- Absent : vrai
+    # CSS, article D231-18, fiche d'analyse : numéro compris entre 1 et le nombre de bureaux.
+    -- Présent contenu numéro : numéro >= 1 et numéro <= nombre_de_bureaux_constitués
+
+  # CSS, article D231-18 : le délégué électeur peut exiger l’inscription avant la proclamation ou
+  # immédiatement après.
+  définition peut_exiger_l_inscription égal à
+    délégué_électeur
+    et demande_portant_sur_les_opérations_contrôlées
+    et (selon moment_de_la_demande sous forme
+        -- PlusTard : faux
+        -- n'importe quel : vrai)
+
+  # CSS, article D231-18 : pour assurer ses fonctions pendant le vote, absence sans perte de salaire.
+  définition absence_sans_perte_de_salaire égal à
+    délégué_électeur et absence_pour_ses_fonctions_pendant_le_vote
+
+  # CSS, article D231-18 : avec plusieurs bureaux (plus de 1), désignation par le protocole préélectoral ou,
+  # à défaut, par le directeur.
+  définition bureau_centralisateur égal à
+    si nombre_de_bureaux_constitués = 1 alors Absent
+    sinon
+      (selon bureau_désigné_par_le_protocole sous forme
+       -- Présent contenu numéro : Présent contenu numéro
+       -- Absent : bureau_désigné_par_le_directeur)
+
+  # CSS, article D231-18 : un seul bureau (1) rend la désignation sans objet.
+  définition statut_du_bureau_centralisateur égal à
+    si nombre_de_bureaux_constitués = 1 alors SansObjet
+    sinon
+      (selon bureau_centralisateur sous forme
+       -- Présent contenu numéro : Désigné
+       -- Absent : ÀDésigner)
+
+#[test]
+déclaration champ d'application TestBureauxDeVoteDéléguésElecteur:
+  cas champ d'application BureauxDeVoteDélégués
+
+champ d'application TestBureauxDeVoteDéléguésElecteur:
+  # LEGIARTI000006735777, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : délégué électeur, demande avant la proclamation, protocole désignant le bureau 2.
+  définition cas.délégué_électeur égal à vrai
+  définition cas.moment_de_la_demande égal à AvantLaProclamation
+  définition cas.demande_portant_sur_les_opérations_contrôlées égal à vrai
+  définition cas.absence_pour_ses_fonctions_pendant_le_vote égal à vrai
+  définition cas.nombre_de_bureaux_constitués égal à 3
+  définition cas.bureau_désigné_par_le_protocole égal à Présent contenu 2
+  définition cas.bureau_désigné_par_le_directeur égal à Présent contenu 3
+  assertion cas.peut_exiger_l_inscription = vrai
+  assertion cas.absence_sans_perte_de_salaire = vrai
+  assertion cas.statut_du_bureau_centralisateur = Désigné
+  assertion cas.bureau_centralisateur = (Présent contenu 2)
+
+#[test]
+déclaration champ d'application TestBureauxDeVoteDéléguésJusteApres:
+  cas champ d'application BureauxDeVoteDélégués
+
+champ d'application TestBureauxDeVoteDéléguésJusteApres:
+  # LEGIARTI000006735777, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : demande immédiatement après la proclamation.
+  définition cas.délégué_électeur égal à vrai
+  définition cas.moment_de_la_demande égal à ImmédiatementAprès
+  définition cas.demande_portant_sur_les_opérations_contrôlées égal à vrai
+  définition cas.absence_pour_ses_fonctions_pendant_le_vote égal à vrai
+  définition cas.nombre_de_bureaux_constitués égal à 3
+  définition cas.bureau_désigné_par_le_protocole égal à Présent contenu 2
+  définition cas.bureau_désigné_par_le_directeur égal à Présent contenu 3
+  assertion cas.peut_exiger_l_inscription = vrai
+
+#[test]
+déclaration champ d'application TestBureauxDeVoteDéléguésPlusTard:
+  cas champ d'application BureauxDeVoteDélégués
+
+champ d'application TestBureauxDeVoteDéléguésPlusTard:
+  # LEGIARTI000006735777, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : demande présentée plus tard.
+  définition cas.délégué_électeur égal à vrai
+  définition cas.moment_de_la_demande égal à PlusTard
+  définition cas.demande_portant_sur_les_opérations_contrôlées égal à vrai
+  définition cas.absence_pour_ses_fonctions_pendant_le_vote égal à vrai
+  définition cas.nombre_de_bureaux_constitués égal à 3
+  définition cas.bureau_désigné_par_le_protocole égal à Présent contenu 2
+  définition cas.bureau_désigné_par_le_directeur égal à Présent contenu 3
+  assertion cas.peut_exiger_l_inscription = faux
+
+#[test]
+déclaration champ d'application TestBureauxDeVoteDéléguésAutreObjet:
+  cas champ d'application BureauxDeVoteDélégués
+
+champ d'application TestBureauxDeVoteDéléguésAutreObjet:
+  # LEGIARTI000006735777, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : demande étrangère aux opérations contrôlées.
+  définition cas.délégué_électeur égal à vrai
+  définition cas.moment_de_la_demande égal à AvantLaProclamation
+  définition cas.demande_portant_sur_les_opérations_contrôlées égal à faux
+  définition cas.absence_pour_ses_fonctions_pendant_le_vote égal à vrai
+  définition cas.nombre_de_bureaux_constitués égal à 3
+  définition cas.bureau_désigné_par_le_protocole égal à Présent contenu 2
+  définition cas.bureau_désigné_par_le_directeur égal à Présent contenu 3
+  assertion cas.peut_exiger_l_inscription = faux
+
+#[test]
+déclaration champ d'application TestBureauxDeVoteDéléguésNonElecteur:
+  cas champ d'application BureauxDeVoteDélégués
+
+champ d'application TestBureauxDeVoteDéléguésNonElecteur:
+  # LEGIARTI000006735777, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : délégué qui n’est pas électeur.
+  définition cas.délégué_électeur égal à faux
+  définition cas.moment_de_la_demande égal à AvantLaProclamation
+  définition cas.demande_portant_sur_les_opérations_contrôlées égal à vrai
+  définition cas.absence_pour_ses_fonctions_pendant_le_vote égal à vrai
+  définition cas.nombre_de_bureaux_constitués égal à 3
+  définition cas.bureau_désigné_par_le_protocole égal à Présent contenu 2
+  définition cas.bureau_désigné_par_le_directeur égal à Présent contenu 3
+  assertion cas.peut_exiger_l_inscription = faux
+  assertion cas.absence_sans_perte_de_salaire = faux
+
+#[test]
+déclaration champ d'application TestBureauxDeVoteDéléguésSansAbsence:
+  cas champ d'application BureauxDeVoteDélégués
+
+champ d'application TestBureauxDeVoteDéléguésSansAbsence:
+  # LEGIARTI000006735777, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : délégué qui ne quitte pas son poste.
+  définition cas.délégué_électeur égal à vrai
+  définition cas.moment_de_la_demande égal à AvantLaProclamation
+  définition cas.demande_portant_sur_les_opérations_contrôlées égal à vrai
+  définition cas.absence_pour_ses_fonctions_pendant_le_vote égal à faux
+  définition cas.nombre_de_bureaux_constitués égal à 3
+  définition cas.bureau_désigné_par_le_protocole égal à Présent contenu 2
+  définition cas.bureau_désigné_par_le_directeur égal à Présent contenu 3
+  assertion cas.absence_sans_perte_de_salaire = faux
+
+#[test]
+déclaration champ d'application TestBureauxDeVoteDéléguésDirecteur:
+  cas champ d'application BureauxDeVoteDélégués
+
+champ d'application TestBureauxDeVoteDéléguésDirecteur:
+  # LEGIARTI000006735777, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : protocole muet, désignation par le directeur.
+  définition cas.délégué_électeur égal à vrai
+  définition cas.moment_de_la_demande égal à AvantLaProclamation
+  définition cas.demande_portant_sur_les_opérations_contrôlées égal à vrai
+  définition cas.absence_pour_ses_fonctions_pendant_le_vote égal à vrai
+  définition cas.nombre_de_bureaux_constitués égal à 3
+  définition cas.bureau_désigné_par_le_protocole égal à Absent
+  définition cas.bureau_désigné_par_le_directeur égal à Présent contenu 3
+  assertion cas.statut_du_bureau_centralisateur = Désigné
+  assertion cas.bureau_centralisateur = (Présent contenu 3)
+
+#[test]
+déclaration champ d'application TestBureauxDeVoteDéléguésADesigner:
+  cas champ d'application BureauxDeVoteDélégués
+
+champ d'application TestBureauxDeVoteDéléguésADesigner:
+  # LEGIARTI000006735777, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : aucune désignation avec plusieurs bureaux.
+  définition cas.délégué_électeur égal à vrai
+  définition cas.moment_de_la_demande égal à AvantLaProclamation
+  définition cas.demande_portant_sur_les_opérations_contrôlées égal à vrai
+  définition cas.absence_pour_ses_fonctions_pendant_le_vote égal à vrai
+  définition cas.nombre_de_bureaux_constitués égal à 3
+  définition cas.bureau_désigné_par_le_protocole égal à Absent
+  définition cas.bureau_désigné_par_le_directeur égal à Absent
+  assertion cas.statut_du_bureau_centralisateur = ÀDésigner
+  assertion cas.bureau_centralisateur = Absent
+
+#[test]
+déclaration champ d'application TestBureauxDeVoteDéléguésBureauUnique:
+  cas champ d'application BureauxDeVoteDélégués
+
+champ d'application TestBureauxDeVoteDéléguésBureauUnique:
+  # LEGIARTI000006735777, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-11-27|
+  # Cas d’essai synthétique : un seul bureau constitué.
+  définition cas.délégué_électeur égal à vrai
+  définition cas.moment_de_la_demande égal à AvantLaProclamation
+  définition cas.demande_portant_sur_les_opérations_contrôlées égal à vrai
+  définition cas.absence_pour_ses_fonctions_pendant_le_vote égal à vrai
+  définition cas.nombre_de_bureaux_constitués égal à 1
+  définition cas.bureau_désigné_par_le_protocole égal à Présent contenu 1
+  définition cas.bureau_désigné_par_le_directeur égal à Absent
+  assertion cas.statut_du_bureau_centralisateur = SansObjet
+  assertion cas.bureau_centralisateur = Absent
+```

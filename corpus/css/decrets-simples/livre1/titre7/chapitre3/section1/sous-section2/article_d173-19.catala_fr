@@ -1,0 +1,149 @@
+#### Article D173-19|LEGIARTI000006735714
+
+Lorsqu'un des bénéficiaires des régimes de retraites mentionnés à l'article D. 173-15 a été admis à effectuer sous ce régime des versements rétroactifs pour des services antérieurement accomplis dans la collectivité ou l'établissement et que, pour la période correspondant à ces services, il a acquitté les versements prévus par les législations sur les retraites ouvrières et paysannes et les assurances sociales, les sommes qui ont été acquittées pour ladite période, au titre de l'assurance vieillesse, sont annulées et versées à la collectivité ou à l'établissement qui l'emploie, pour être affectées, s'il y a lieu, à sa caisse de retraites. La part correspondant aux contributions personnelles de l'assuré est réduite, par ladite collectivité ou ledit établissement, des versements rétroactifs que l'intéressé doit effectuer au titre de son régime de retraites. L'annulation de versement prescrite au premier alinéa ci-dessus est opérée par la caisse du régime général de sécurité sociale chargée de la gestion du risque vieillesse dont l'intéressé relevait en dernier lieu à la demande de l'établissement ou de la collectivité concerné.
+
+Interface `AnnulationVersementsRetroactifsRetraite@v1`. Version applicable à compter du 1990-03-01, sans date de fin connue.
+
+L’appelant examine un bénéficiaire d’un régime mentionné à l’article D. 173-15 et distingue, dans les
+sommes acquittées au titre de l’assurance vieillesse, les contributions personnelles du reste. La part
+personnelle et les versements rétroactifs dus se compensent à hauteur du plus petit des deux montants.
+L’affectation à la caisse de retraites et la caisse qui opère l’annulation restent hors du calcul.
+
+```catala
+déclaration champ d'application AnnulationVersementsRetroactifsRetraite:
+  entrée date_d_application contenu date
+  entrée admis_aux_versements_rétroactifs contenu booléen
+  entrée a_acquitté_les_versements_pour_la_période contenu booléen
+  entrée contributions_personnelles contenu argent
+  entrée autres_sommes_vieillesse contenu argent
+  entrée versements_rétroactifs_dus contenu argent
+  résultat sommes_annulées_et_versées_à_l_employeur contenu argent
+  résultat montant_compensé contenu argent
+  # TODO juridique : le texte ne dit pas à qui revient un solde des contributions personnelles qui dépasse les versements rétroactifs dus.
+  résultat contributions_personnelles_après_réduction contenu argent
+  résultat versements_rétroactifs_restant_à_effectuer contenu argent
+  interne conditions_réunies contenu booléen
+
+champ d'application AnnulationVersementsRetroactifsRetraite:
+  # LEGIARTI000006735714, début de validité de la version.
+  assertion date_d_application >= |1990-03-01|
+
+  # CSS, article D173-19, et fiche d'analyse : les trois montants reçus ne sont pas négatifs (0 €).
+  assertion contributions_personnelles >= 0 €
+  assertion autres_sommes_vieillesse >= 0 €
+  assertion versements_rétroactifs_dus >= 0 €
+
+  # CSS, article D173-19, première phrase : versements rétroactifs admis et versements acquittés pour la période.
+  définition conditions_réunies égal à
+    admis_aux_versements_rétroactifs et a_acquitté_les_versements_pour_la_période
+
+  # CSS, article D173-19, première phrase : les sommes acquittées au titre de l’assurance vieillesse sont
+  # annulées et versées à l’employeur ; sans les deux conditions, aucune somme (0 €).
+  définition sommes_annulées_et_versées_à_l_employeur égal à
+    si conditions_réunies alors contributions_personnelles + autres_sommes_vieillesse
+    # CSS, article D173-19 : conditions non réunies, aucun montant (0 €).
+    sinon 0 €
+
+  # CSS, article D173-19, deuxième phrase : la part personnelle est réduite des versements rétroactifs ;
+  # compensation à hauteur du plus petit montant, nulle (0 €) sans les deux conditions.
+  définition montant_compensé égal à
+    si conditions_réunies alors Argent.min de contributions_personnelles, versements_rétroactifs_dus
+    # CSS, article D173-19 : conditions non réunies, aucun montant (0 €).
+    sinon 0 €
+
+  définition contributions_personnelles_après_réduction égal à
+    contributions_personnelles - montant_compensé
+
+  définition versements_rétroactifs_restant_à_effectuer égal à
+    versements_rétroactifs_dus - montant_compensé
+
+#[test]
+déclaration champ d'application TestAnnulationVersementsRetroactifsRetraiteDuSuperieur:
+  cas champ d'application AnnulationVersementsRetroactifsRetraite
+
+champ d'application TestAnnulationVersementsRetroactifsRetraiteDuSuperieur:
+  # LEGIARTI000006735714, date de début de validité de la version.
+  définition cas.date_d_application égal à |1990-03-01|
+  # Cas d’essai synthétique : versements dus supérieurs à la part personnelle.
+  définition cas.admis_aux_versements_rétroactifs égal à vrai
+  définition cas.a_acquitté_les_versements_pour_la_période égal à vrai
+  définition cas.contributions_personnelles égal à 400 €
+  définition cas.autres_sommes_vieillesse égal à 600 €
+  définition cas.versements_rétroactifs_dus égal à 700 €
+  assertion cas.sommes_annulées_et_versées_à_l_employeur = 1 000 €
+  assertion cas.montant_compensé = 400 €
+  assertion cas.contributions_personnelles_après_réduction = 0 €
+  assertion cas.versements_rétroactifs_restant_à_effectuer = 300 €
+
+#[test]
+déclaration champ d'application TestAnnulationVersementsRetroactifsRetraitePartSuperieure:
+  cas champ d'application AnnulationVersementsRetroactifsRetraite
+
+champ d'application TestAnnulationVersementsRetroactifsRetraitePartSuperieure:
+  # LEGIARTI000006735714, date de début de validité de la version.
+  définition cas.date_d_application égal à |1990-03-01|
+  # Cas d’essai synthétique : part personnelle supérieure aux versements dus.
+  définition cas.admis_aux_versements_rétroactifs égal à vrai
+  définition cas.a_acquitté_les_versements_pour_la_période égal à vrai
+  définition cas.contributions_personnelles égal à 400 €
+  définition cas.autres_sommes_vieillesse égal à 600 €
+  définition cas.versements_rétroactifs_dus égal à 150 €
+  assertion cas.sommes_annulées_et_versées_à_l_employeur = 1 000 €
+  assertion cas.montant_compensé = 150 €
+  assertion cas.contributions_personnelles_après_réduction = 250 €
+  assertion cas.versements_rétroactifs_restant_à_effectuer = 0 €
+
+#[test]
+déclaration champ d'application TestAnnulationVersementsRetroactifsRetraiteMontantsEgaux:
+  cas champ d'application AnnulationVersementsRetroactifsRetraite
+
+champ d'application TestAnnulationVersementsRetroactifsRetraiteMontantsEgaux:
+  # LEGIARTI000006735714, date de début de validité de la version.
+  définition cas.date_d_application égal à |1990-03-01|
+  # Cas d’essai synthétique : part personnelle égale aux versements dus.
+  définition cas.admis_aux_versements_rétroactifs égal à vrai
+  définition cas.a_acquitté_les_versements_pour_la_période égal à vrai
+  définition cas.contributions_personnelles égal à 400 €
+  définition cas.autres_sommes_vieillesse égal à 600 €
+  définition cas.versements_rétroactifs_dus égal à 400 €
+  assertion cas.sommes_annulées_et_versées_à_l_employeur = 1 000 €
+  assertion cas.montant_compensé = 400 €
+  assertion cas.contributions_personnelles_après_réduction = 0 €
+  assertion cas.versements_rétroactifs_restant_à_effectuer = 0 €
+
+#[test]
+déclaration champ d'application TestAnnulationVersementsRetroactifsRetraiteNonAdmis:
+  cas champ d'application AnnulationVersementsRetroactifsRetraite
+
+champ d'application TestAnnulationVersementsRetroactifsRetraiteNonAdmis:
+  # LEGIARTI000006735714, date de début de validité de la version.
+  définition cas.date_d_application égal à |1990-03-01|
+  # Cas d’essai synthétique : bénéficiaire non admis aux versements rétroactifs.
+  définition cas.admis_aux_versements_rétroactifs égal à faux
+  définition cas.a_acquitté_les_versements_pour_la_période égal à vrai
+  définition cas.contributions_personnelles égal à 400 €
+  définition cas.autres_sommes_vieillesse égal à 600 €
+  définition cas.versements_rétroactifs_dus égal à 700 €
+  assertion cas.sommes_annulées_et_versées_à_l_employeur = 0 €
+  assertion cas.montant_compensé = 0 €
+  assertion cas.contributions_personnelles_après_réduction = 400 €
+  assertion cas.versements_rétroactifs_restant_à_effectuer = 700 €
+
+#[test]
+déclaration champ d'application TestAnnulationVersementsRetroactifsRetraiteRienAcquitte:
+  cas champ d'application AnnulationVersementsRetroactifsRetraite
+
+champ d'application TestAnnulationVersementsRetroactifsRetraiteRienAcquitte:
+  # LEGIARTI000006735714, date de début de validité de la version.
+  définition cas.date_d_application égal à |1990-03-01|
+  # Cas d’essai synthétique : aucun versement acquitté pour la période.
+  définition cas.admis_aux_versements_rétroactifs égal à vrai
+  définition cas.a_acquitté_les_versements_pour_la_période égal à faux
+  définition cas.contributions_personnelles égal à 400 €
+  définition cas.autres_sommes_vieillesse égal à 600 €
+  définition cas.versements_rétroactifs_dus égal à 700 €
+  assertion cas.sommes_annulées_et_versées_à_l_employeur = 0 €
+  assertion cas.montant_compensé = 0 €
+  assertion cas.contributions_personnelles_après_réduction = 400 €
+  assertion cas.versements_rétroactifs_restant_à_effectuer = 700 €
+```

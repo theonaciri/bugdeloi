@@ -1,0 +1,106 @@
+#### Article D213-1-1|LEGIARTI000006735723
+
+Pour l'application du dernier alinéa de l'article L. 213-1, la délégation de compétences en matière de contrôle entre unions de recouvrement prend la forme d'une convention générale de réciprocité ouverte à l'adhésion de l'ensemble des unions, pour une période d'adhésion minimale d'un an, renouvelable par tacite reconduction. Le directeur de l'Agence centrale des organismes de sécurité sociale est chargé d'établir cette convention et de recevoir les adhésions.
+
+Interface `AdhesionConventionReciprociteControle@v1`. Version applicable à compter du 2001-10-28, sans date de fin connue.
+
+L’appelant fournit le premier jour de l’adhésion d’une union de recouvrement et le premier jour où elle ne
+serait plus adhérente. Les sorties portent sur la seule durée minimale d’un an. Pour une adhésion un 29
+février, les résultats que deux lectures départagent valent `Absent` (candidat `AMBIGUITE` de la fiche).
+
+```catala
+déclaration champ d'application AdhesionConventionReciprociteControle:
+  entrée date_d_application contenu date
+  entrée date_d_adhésion contenu date
+  entrée date_d_effet_de_la_sortie contenu date
+  # TODO juridique : pour une adhésion un 29 février, « un an » plus tard tombe une année sans ce jour ; 28 février ou 1er mars.
+  résultat première_date_de_sortie_possible contenu optionnel de date
+  résultat durée_minimale_respectée contenu optionnel de booléen
+  interne échéance_basse contenu date
+  interne échéance_haute contenu date
+
+champ d'application AdhesionConventionReciprociteControle:
+  # LEGIARTI000006735723, début de validité de la version.
+  assertion date_d_application >= |2001-10-28|
+
+  # CSS, article D213-1-1, et fiche d'analyse : la sortie est postérieure à l’adhésion.
+  assertion date_d_effet_de_la_sortie > date_d_adhésion
+
+  # CSS, article D213-1-1 : période d’adhésion minimale d’un an (1 an), avec les deux arrondis possibles.
+  définition échéance_basse égal à Date.ajout_arrondi_inférieur de date_d_adhésion, 1 an
+  # CSS, article D213-1-1 : même durée d’un an (1 an), arrondie au jour suivant.
+  définition échéance_haute égal à Date.ajout_arrondi_supérieur de date_d_adhésion, 1 an
+
+  # TODO juridique : les deux arrondis ne diffèrent que pour une adhésion un 29 février ; le texte ne choisit pas.
+  définition première_date_de_sortie_possible égal à
+    si échéance_basse = échéance_haute alors Présent contenu échéance_basse
+    sinon Absent
+
+  définition durée_minimale_respectée égal à
+    si date_d_effet_de_la_sortie < échéance_basse alors Présent contenu faux
+    sinon si date_d_effet_de_la_sortie >= échéance_haute alors Présent contenu vrai
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestAdhesionConventionReciprociteControleUnAn:
+  cas champ d'application AdhesionConventionReciprociteControle
+
+champ d'application TestAdhesionConventionReciprociteControleUnAn:
+  # LEGIARTI000006735723, date de début de validité de la version.
+  définition cas.date_d_application égal à |2001-10-28|
+  # Cas d’essai synthétique : sortie un an jour pour jour après l’adhésion.
+  définition cas.date_d_adhésion égal à |2002-03-15|
+  définition cas.date_d_effet_de_la_sortie égal à |2003-03-15|
+  assertion cas.première_date_de_sortie_possible = (Présent contenu |2003-03-15|)
+  assertion cas.durée_minimale_respectée = (Présent contenu vrai)
+
+#[test]
+déclaration champ d'application TestAdhesionConventionReciprociteControleVeille:
+  cas champ d'application AdhesionConventionReciprociteControle
+
+champ d'application TestAdhesionConventionReciprociteControleVeille:
+  # LEGIARTI000006735723, date de début de validité de la version.
+  définition cas.date_d_application égal à |2001-10-28|
+  # Cas d’essai synthétique : sortie la veille de l’échéance.
+  définition cas.date_d_adhésion égal à |2002-03-15|
+  définition cas.date_d_effet_de_la_sortie égal à |2003-03-14|
+  assertion cas.durée_minimale_respectée = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestAdhesionConventionReciprociteControleBissextileAvant:
+  cas champ d'application AdhesionConventionReciprociteControle
+
+champ d'application TestAdhesionConventionReciprociteControleBissextileAvant:
+  # LEGIARTI000006735723, date de début de validité de la version.
+  définition cas.date_d_application égal à |2001-10-28|
+  # Cas d’essai synthétique : adhésion un 29 février, sortie le 27 février suivant.
+  définition cas.date_d_adhésion égal à |2024-02-29|
+  définition cas.date_d_effet_de_la_sortie égal à |2025-02-27|
+  assertion cas.première_date_de_sortie_possible = Absent
+  assertion cas.durée_minimale_respectée = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestAdhesionConventionReciprociteControleBissextileDernierFevrier:
+  cas champ d'application AdhesionConventionReciprociteControle
+
+champ d'application TestAdhesionConventionReciprociteControleBissextileDernierFevrier:
+  # LEGIARTI000006735723, date de début de validité de la version.
+  définition cas.date_d_application égal à |2001-10-28|
+  # Cas d’essai synthétique : adhésion un 29 février, sortie le 28 février suivant.
+  définition cas.date_d_adhésion égal à |2024-02-29|
+  définition cas.date_d_effet_de_la_sortie égal à |2025-02-28|
+  assertion cas.première_date_de_sortie_possible = Absent
+  assertion cas.durée_minimale_respectée = Absent
+
+#[test]
+déclaration champ d'application TestAdhesionConventionReciprociteControleBissextileMars:
+  cas champ d'application AdhesionConventionReciprociteControle
+
+champ d'application TestAdhesionConventionReciprociteControleBissextileMars:
+  # LEGIARTI000006735723, date de début de validité de la version.
+  définition cas.date_d_application égal à |2001-10-28|
+  # Cas d’essai synthétique : adhésion un 29 février, sortie le 1er mars suivant.
+  définition cas.date_d_adhésion égal à |2024-02-29|
+  définition cas.date_d_effet_de_la_sortie égal à |2025-03-01|
+  assertion cas.durée_minimale_respectée = (Présent contenu vrai)
+```
