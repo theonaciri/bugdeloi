@@ -1,0 +1,184 @@
+#### Article 1965 E|LEGIARTI000006313412
+
+1. La taxe spéciale sur les conventions d'assurances et les pénalités payées à tort peuvent être restituées. 2. La taxe dûment payée ne peut être restituée qu'en cas de résiliation, d'annulation ou de résolution judiciaire de la convention, à concurrence de la fraction afférente : a. Aux sommes stipulées au profit de l'assureur et à leurs accessoires dont le remboursement à l'assuré est ordonné par le jugement ou arrêt ; b. Aux sommes stipulées au profit de l'assureur et à leurs accessoires qui, ayant donné lieu à un paiement effectif de la taxe, bien que n'ayant pas encore été payées à l'assureur, ne peuvent plus, d'après les dispositions de la décision judiciaire, être exigées par lui de l'assuré.
+
+Interface `RestitutionTaxeAssurances1965E@v1`. Version applicable à compter du 17 décembre 1972, sans date de fin connue.
+
+L'appelant qualifie la fraction payée et, pour la taxe dûment payée, les effets de la décision judiciaire.
+La sortie est le montant restituable sur cette fraction ; sa liquidation en amont n'est pas traitée.
+
+```catala
+déclaration énumération RestitutionTaxeAssurances1965ENature:
+  -- TaxeSpécialePayéeÀTort
+  -- PénalitéPayéeÀTort
+  -- TaxeSpécialeDûmentPayée
+  -- AutrePaiement
+
+déclaration champ d'application RestitutionTaxeAssurances1965E:
+  entrée date_d_application contenu date
+  entrée appréciation_nature_de_la_fraction_payée contenu RestitutionTaxeAssurances1965ENature
+  entrée montant_de_taxe_ou_de_pénalité_effectivement_payé_sur_la_fraction contenu argent
+  entrée appréciation_résiliation_annulation_ou_résolution_judiciaire contenu booléen
+  entrée appréciation_fraction_afférente_aux_sommes_stipulées_pour_l_assureur_ou_à_leurs_accessoires contenu booléen
+  entrée appréciation_remboursement_à_l_assuré_ordonné_par_la_décision contenu booléen
+  entrée appréciation_sommes_non_payées_à_l_assureur_et_désormais_inexigibles_par_la_décision contenu booléen
+  résultat montant_restituable_selon_1965_e contenu optionnel de argent
+
+champ d'application RestitutionTaxeAssurances1965E:
+  # LEGIARTI000006313412 : début de la version.
+  assertion date_d_application >= |1972-12-17|
+
+  # Cohérence des entrées, CGI, article 1965 E : un montant payé n'est pas négatif.
+  assertion montant_de_taxe_ou_de_pénalité_effectivement_payé_sur_la_fraction >= 0 €
+
+  # CGI, article 1965 E, 1 : taxe ou pénalité payée à tort. 2, a et b : taxe dûment payée, restituable
+  # seulement après résiliation, annulation ou résolution judiciaire de la convention.
+  définition montant_restituable_selon_1965_e égal à
+    selon appréciation_nature_de_la_fraction_payée sous forme
+    -- TaxeSpécialePayéeÀTort : Présent contenu montant_de_taxe_ou_de_pénalité_effectivement_payé_sur_la_fraction
+    -- PénalitéPayéeÀTort : Présent contenu montant_de_taxe_ou_de_pénalité_effectivement_payé_sur_la_fraction
+    -- TaxeSpécialeDûmentPayée :
+      (si appréciation_résiliation_annulation_ou_résolution_judiciaire
+        et appréciation_fraction_afférente_aux_sommes_stipulées_pour_l_assureur_ou_à_leurs_accessoires
+        et (appréciation_remboursement_à_l_assuré_ordonné_par_la_décision
+          ou appréciation_sommes_non_payées_à_l_assureur_et_désormais_inexigibles_par_la_décision)
+      alors Présent contenu montant_de_taxe_ou_de_pénalité_effectivement_payé_sur_la_fraction
+      sinon Absent)
+    -- AutrePaiement : Absent
+
+#[test]
+déclaration champ d'application TestRestitutionTaxeAssurances1965ETaxeÀTort:
+  cas champ d'application RestitutionTaxeAssurances1965E
+
+champ d'application TestRestitutionTaxeAssurances1965ETaxeÀTort:
+  # LEGIARTI000006313412 : date de début de la version.
+  définition cas.date_d_application égal à |1972-12-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # taxe payée à tort, sans décision judiciaire.
+  définition cas.appréciation_nature_de_la_fraction_payée égal à TaxeSpécialePayéeÀTort
+  définition cas.montant_de_taxe_ou_de_pénalité_effectivement_payé_sur_la_fraction égal à 320 €
+  définition cas.appréciation_résiliation_annulation_ou_résolution_judiciaire égal à faux
+  définition cas.appréciation_fraction_afférente_aux_sommes_stipulées_pour_l_assureur_ou_à_leurs_accessoires égal à faux
+  définition cas.appréciation_remboursement_à_l_assuré_ordonné_par_la_décision égal à faux
+  définition cas.appréciation_sommes_non_payées_à_l_assureur_et_désormais_inexigibles_par_la_décision égal à faux
+  assertion cas.montant_restituable_selon_1965_e = Présent contenu 320 €
+
+#[test]
+déclaration champ d'application TestRestitutionTaxeAssurances1965EPénalitéÀTort:
+  cas champ d'application RestitutionTaxeAssurances1965E
+
+champ d'application TestRestitutionTaxeAssurances1965EPénalitéÀTort:
+  # LEGIARTI000006313412 : date de début de la version.
+  définition cas.date_d_application égal à |1972-12-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # pénalité payée à tort.
+  définition cas.appréciation_nature_de_la_fraction_payée égal à PénalitéPayéeÀTort
+  définition cas.montant_de_taxe_ou_de_pénalité_effectivement_payé_sur_la_fraction égal à 320 €
+  définition cas.appréciation_résiliation_annulation_ou_résolution_judiciaire égal à faux
+  définition cas.appréciation_fraction_afférente_aux_sommes_stipulées_pour_l_assureur_ou_à_leurs_accessoires égal à faux
+  définition cas.appréciation_remboursement_à_l_assuré_ordonné_par_la_décision égal à faux
+  définition cas.appréciation_sommes_non_payées_à_l_assureur_et_désormais_inexigibles_par_la_décision égal à faux
+  assertion cas.montant_restituable_selon_1965_e = Présent contenu 320 €
+
+#[test]
+déclaration champ d'application TestRestitutionTaxeAssurances1965ERemboursement:
+  cas champ d'application RestitutionTaxeAssurances1965E
+
+champ d'application TestRestitutionTaxeAssurances1965ERemboursement:
+  # LEGIARTI000006313412 : date de début de la version.
+  définition cas.date_d_application égal à |1972-12-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 2 a : remboursement à l'assuré ordonné.
+  définition cas.appréciation_nature_de_la_fraction_payée égal à TaxeSpécialeDûmentPayée
+  définition cas.montant_de_taxe_ou_de_pénalité_effectivement_payé_sur_la_fraction égal à 320 €
+  définition cas.appréciation_résiliation_annulation_ou_résolution_judiciaire égal à vrai
+  définition cas.appréciation_fraction_afférente_aux_sommes_stipulées_pour_l_assureur_ou_à_leurs_accessoires égal à vrai
+  définition cas.appréciation_remboursement_à_l_assuré_ordonné_par_la_décision égal à vrai
+  définition cas.appréciation_sommes_non_payées_à_l_assureur_et_désormais_inexigibles_par_la_décision égal à faux
+  assertion cas.montant_restituable_selon_1965_e = Présent contenu 320 €
+
+#[test]
+déclaration champ d'application TestRestitutionTaxeAssurances1965EInexigible:
+  cas champ d'application RestitutionTaxeAssurances1965E
+
+champ d'application TestRestitutionTaxeAssurances1965EInexigible:
+  # LEGIARTI000006313412 : date de début de la version.
+  définition cas.date_d_application égal à |1972-12-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 2 b : sommes impayées devenues inexigibles.
+  définition cas.appréciation_nature_de_la_fraction_payée égal à TaxeSpécialeDûmentPayée
+  définition cas.montant_de_taxe_ou_de_pénalité_effectivement_payé_sur_la_fraction égal à 320 €
+  définition cas.appréciation_résiliation_annulation_ou_résolution_judiciaire égal à vrai
+  définition cas.appréciation_fraction_afférente_aux_sommes_stipulées_pour_l_assureur_ou_à_leurs_accessoires égal à vrai
+  définition cas.appréciation_remboursement_à_l_assuré_ordonné_par_la_décision égal à faux
+  définition cas.appréciation_sommes_non_payées_à_l_assureur_et_désormais_inexigibles_par_la_décision égal à vrai
+  assertion cas.montant_restituable_selon_1965_e = Présent contenu 320 €
+
+#[test]
+déclaration champ d'application TestRestitutionTaxeAssurances1965ESansDécision:
+  cas champ d'application RestitutionTaxeAssurances1965E
+
+champ d'application TestRestitutionTaxeAssurances1965ESansDécision:
+  # LEGIARTI000006313412 : date de début de la version.
+  définition cas.date_d_application égal à |1972-12-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # taxe dûment payée sans résiliation, annulation ni résolution judiciaire.
+  définition cas.appréciation_nature_de_la_fraction_payée égal à TaxeSpécialeDûmentPayée
+  définition cas.montant_de_taxe_ou_de_pénalité_effectivement_payé_sur_la_fraction égal à 320 €
+  définition cas.appréciation_résiliation_annulation_ou_résolution_judiciaire égal à faux
+  définition cas.appréciation_fraction_afférente_aux_sommes_stipulées_pour_l_assureur_ou_à_leurs_accessoires égal à vrai
+  définition cas.appréciation_remboursement_à_l_assuré_ordonné_par_la_décision égal à vrai
+  définition cas.appréciation_sommes_non_payées_à_l_assureur_et_désormais_inexigibles_par_la_décision égal à vrai
+  assertion cas.montant_restituable_selon_1965_e = Absent
+
+#[test]
+déclaration champ d'application TestRestitutionTaxeAssurances1965EFractionÉtrangère:
+  cas champ d'application RestitutionTaxeAssurances1965E
+
+champ d'application TestRestitutionTaxeAssurances1965EFractionÉtrangère:
+  # LEGIARTI000006313412 : date de début de la version.
+  définition cas.date_d_application égal à |1972-12-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # fraction étrangère aux sommes stipulées pour l'assureur.
+  définition cas.appréciation_nature_de_la_fraction_payée égal à TaxeSpécialeDûmentPayée
+  définition cas.montant_de_taxe_ou_de_pénalité_effectivement_payé_sur_la_fraction égal à 320 €
+  définition cas.appréciation_résiliation_annulation_ou_résolution_judiciaire égal à vrai
+  définition cas.appréciation_fraction_afférente_aux_sommes_stipulées_pour_l_assureur_ou_à_leurs_accessoires égal à faux
+  définition cas.appréciation_remboursement_à_l_assuré_ordonné_par_la_décision égal à vrai
+  définition cas.appréciation_sommes_non_payées_à_l_assureur_et_désormais_inexigibles_par_la_décision égal à vrai
+  assertion cas.montant_restituable_selon_1965_e = Absent
+
+#[test]
+déclaration champ d'application TestRestitutionTaxeAssurances1965ESansEffet:
+  cas champ d'application RestitutionTaxeAssurances1965E
+
+champ d'application TestRestitutionTaxeAssurances1965ESansEffet:
+  # LEGIARTI000006313412 : date de début de la version.
+  définition cas.date_d_application égal à |1972-12-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # ni remboursement ordonné ni sommes devenues inexigibles.
+  définition cas.appréciation_nature_de_la_fraction_payée égal à TaxeSpécialeDûmentPayée
+  définition cas.montant_de_taxe_ou_de_pénalité_effectivement_payé_sur_la_fraction égal à 320 €
+  définition cas.appréciation_résiliation_annulation_ou_résolution_judiciaire égal à vrai
+  définition cas.appréciation_fraction_afférente_aux_sommes_stipulées_pour_l_assureur_ou_à_leurs_accessoires égal à vrai
+  définition cas.appréciation_remboursement_à_l_assuré_ordonné_par_la_décision égal à faux
+  définition cas.appréciation_sommes_non_payées_à_l_assureur_et_désormais_inexigibles_par_la_décision égal à faux
+  assertion cas.montant_restituable_selon_1965_e = Absent
+
+#[test]
+déclaration champ d'application TestRestitutionTaxeAssurances1965EAutrePaiement:
+  cas champ d'application RestitutionTaxeAssurances1965E
+
+champ d'application TestRestitutionTaxeAssurances1965EAutrePaiement:
+  # LEGIARTI000006313412 : date de début de la version.
+  définition cas.date_d_application égal à |1972-12-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # paiement hors du champ de l'article.
+  définition cas.appréciation_nature_de_la_fraction_payée égal à AutrePaiement
+  définition cas.montant_de_taxe_ou_de_pénalité_effectivement_payé_sur_la_fraction égal à 320 €
+  définition cas.appréciation_résiliation_annulation_ou_résolution_judiciaire égal à vrai
+  définition cas.appréciation_fraction_afférente_aux_sommes_stipulées_pour_l_assureur_ou_à_leurs_accessoires égal à vrai
+  définition cas.appréciation_remboursement_à_l_assuré_ordonné_par_la_décision égal à vrai
+  définition cas.appréciation_sommes_non_payées_à_l_assureur_et_désormais_inexigibles_par_la_décision égal à vrai
+  assertion cas.montant_restituable_selon_1965_e = Absent
+```

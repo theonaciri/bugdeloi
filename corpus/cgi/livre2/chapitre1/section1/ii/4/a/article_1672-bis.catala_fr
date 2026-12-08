@@ -1,0 +1,227 @@
+#### Article 1672 bis|LEGIARTI000006313530
+
+1. Il est interdit aux sociétés et personnes morales de prendre à leur charge le montant de la retenue afférente : 1° Aux dividendes et autres produits répartis aux associés, actionnaires et porteurs de parts ou aux membres des conseils d'administration des sociétés anonymes ; 2° Aux revenus visés au 1° de l'article 118 et afférents à des valeurs émises à compter du 1er janvier 1965. Ces dispositions ne sont pas applicables en cas de remboursement d'actions gratuites. 2. Dans la mesure où elles ne sont pas contraires aux dispositions du 1, les clauses des statuts ou des contrats d'émission, en vertu desquelles les sociétés ou entreprises débitrices étaient tenues de prendre à leur charge la taxe proportionnelle antérieurement en vigueur, s'appliquent de plein droit à la retenue à la source visée au 1 de l'article 1672.
+
+Interface `ChargeRetenueSource1672Bis@v1`. Version applicable à compter du 1er juillet 1979, sans date de fin connue.
+
+L'appelant qualifie le preneur en charge, le produit, la clause et la retenue. La première sortie dit si la
+prise en charge est interdite, la seconde si la clause s'applique de plein droit ; elles sont absentes
+quand la date d'émission nécessaire manque. La liquidation de la retenue n'est pas traitée.
+
+```catala
+déclaration champ d'application ChargeRetenueSource1672Bis:
+  entrée date_d_application contenu date
+  entrée appréciation_preneur_en_charge_est_une_société_ou_personne_morale contenu booléen
+  entrée appréciation_distribution_visée_au_1_du_premier_paragraphe contenu booléen
+  entrée appréciation_revenu_visé_au_1_de_l_article_118 contenu booléen
+  entrée date_d_émission_de_la_valeur_si_revenu_de_l_article_118 contenu optionnel de date
+  entrée appréciation_remboursement_d_actions_gratuites contenu booléen
+  entrée appréciation_clause_statutaire_ou_d_émission_relative_à_l_ancienne_taxe contenu booléen
+  entrée appréciation_retenue_visée_au_1_de_l_article_1672 contenu booléen
+  résultat prise_en_charge_interdite_selon_le_premier_paragraphe contenu optionnel de booléen
+  résultat clause_applicable_de_plein_droit_selon_le_second_paragraphe contenu optionnel de booléen
+
+champ d'application ChargeRetenueSource1672Bis:
+  # LEGIARTI000006313530 : début de la version.
+  assertion date_d_application >= |1979-07-01|
+
+  # CGI, article 1672 bis, 1 : interdiction pour les sociétés et personnes morales, sauf remboursement
+  # d'actions gratuites. 1° : dividendes et produits répartis. 2° : revenus du 1° de l'article 118.
+  définition prise_en_charge_interdite_selon_le_premier_paragraphe égal à
+    si non appréciation_preneur_en_charge_est_une_société_ou_personne_morale
+      ou appréciation_remboursement_d_actions_gratuites
+    alors Présent contenu faux
+    sinon si appréciation_distribution_visée_au_1_du_premier_paragraphe
+    alors Présent contenu vrai
+    sinon si appréciation_revenu_visé_au_1_de_l_article_118
+    alors
+      (selon date_d_émission_de_la_valeur_si_revenu_de_l_article_118 sous forme
+      -- Absent : Absent
+      -- Présent contenu émission :
+        Présent contenu
+          # CGI, article 1672 bis, 1, 2° : valeurs émises à compter du 1er janvier 1965.
+          (émission >= |1965-01-01|))
+    sinon Présent contenu faux
+
+  # CGI, article 1672 bis, 2 : les clauses relatives à l'ancienne taxe proportionnelle s'appliquent à la
+  # retenue du 1 de l'article 1672, dans la mesure où elles ne sont pas contraires au 1.
+  définition clause_applicable_de_plein_droit_selon_le_second_paragraphe égal à
+    si appréciation_clause_statutaire_ou_d_émission_relative_à_l_ancienne_taxe
+      et appréciation_retenue_visée_au_1_de_l_article_1672
+    alors
+      (selon prise_en_charge_interdite_selon_le_premier_paragraphe sous forme
+      -- Absent : Absent
+      -- Présent contenu interdite : Présent contenu (non interdite))
+    sinon Présent contenu faux
+
+#[test]
+déclaration champ d'application TestChargeRetenueSource1672BisDividendes:
+  cas champ d'application ChargeRetenueSource1672Bis
+
+champ d'application TestChargeRetenueSource1672BisDividendes:
+  # LEGIARTI000006313530 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # dividendes : prise en charge interdite, clause écartée.
+  définition cas.appréciation_preneur_en_charge_est_une_société_ou_personne_morale égal à vrai
+  définition cas.appréciation_distribution_visée_au_1_du_premier_paragraphe égal à vrai
+  définition cas.appréciation_revenu_visé_au_1_de_l_article_118 égal à faux
+  définition cas.date_d_émission_de_la_valeur_si_revenu_de_l_article_118 égal à Absent
+  définition cas.appréciation_remboursement_d_actions_gratuites égal à faux
+  définition cas.appréciation_clause_statutaire_ou_d_émission_relative_à_l_ancienne_taxe égal à vrai
+  définition cas.appréciation_retenue_visée_au_1_de_l_article_1672 égal à vrai
+  assertion cas.prise_en_charge_interdite_selon_le_premier_paragraphe = Présent contenu vrai
+  assertion cas.clause_applicable_de_plein_droit_selon_le_second_paragraphe = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestChargeRetenueSource1672BisÉmission1965:
+  cas champ d'application ChargeRetenueSource1672Bis
+
+champ d'application TestChargeRetenueSource1672BisÉmission1965:
+  # LEGIARTI000006313530 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # revenu de valeurs émises le 1er janvier 1965 : interdiction.
+  définition cas.appréciation_preneur_en_charge_est_une_société_ou_personne_morale égal à vrai
+  définition cas.appréciation_distribution_visée_au_1_du_premier_paragraphe égal à faux
+  définition cas.appréciation_revenu_visé_au_1_de_l_article_118 égal à vrai
+  définition cas.date_d_émission_de_la_valeur_si_revenu_de_l_article_118 égal à Présent contenu |1965-01-01|
+  définition cas.appréciation_remboursement_d_actions_gratuites égal à faux
+  définition cas.appréciation_clause_statutaire_ou_d_émission_relative_à_l_ancienne_taxe égal à vrai
+  définition cas.appréciation_retenue_visée_au_1_de_l_article_1672 égal à vrai
+  assertion cas.prise_en_charge_interdite_selon_le_premier_paragraphe = Présent contenu vrai
+  assertion cas.clause_applicable_de_plein_droit_selon_le_second_paragraphe = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestChargeRetenueSource1672BisÉmission1964:
+  cas champ d'application ChargeRetenueSource1672Bis
+
+champ d'application TestChargeRetenueSource1672BisÉmission1964:
+  # LEGIARTI000006313530 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # valeurs émises le 31 décembre 1964 : clause applicable.
+  définition cas.appréciation_preneur_en_charge_est_une_société_ou_personne_morale égal à vrai
+  définition cas.appréciation_distribution_visée_au_1_du_premier_paragraphe égal à faux
+  définition cas.appréciation_revenu_visé_au_1_de_l_article_118 égal à vrai
+  définition cas.date_d_émission_de_la_valeur_si_revenu_de_l_article_118 égal à Présent contenu |1964-12-31|
+  définition cas.appréciation_remboursement_d_actions_gratuites égal à faux
+  définition cas.appréciation_clause_statutaire_ou_d_émission_relative_à_l_ancienne_taxe égal à vrai
+  définition cas.appréciation_retenue_visée_au_1_de_l_article_1672 égal à vrai
+  assertion cas.prise_en_charge_interdite_selon_le_premier_paragraphe = Présent contenu faux
+  assertion cas.clause_applicable_de_plein_droit_selon_le_second_paragraphe = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestChargeRetenueSource1672BisÉmissionInconnue:
+  cas champ d'application ChargeRetenueSource1672Bis
+
+champ d'application TestChargeRetenueSource1672BisÉmissionInconnue:
+  # LEGIARTI000006313530 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # date d'émission manquante : résultats indéterminés.
+  définition cas.appréciation_preneur_en_charge_est_une_société_ou_personne_morale égal à vrai
+  définition cas.appréciation_distribution_visée_au_1_du_premier_paragraphe égal à faux
+  définition cas.appréciation_revenu_visé_au_1_de_l_article_118 égal à vrai
+  définition cas.date_d_émission_de_la_valeur_si_revenu_de_l_article_118 égal à Absent
+  définition cas.appréciation_remboursement_d_actions_gratuites égal à faux
+  définition cas.appréciation_clause_statutaire_ou_d_émission_relative_à_l_ancienne_taxe égal à vrai
+  définition cas.appréciation_retenue_visée_au_1_de_l_article_1672 égal à vrai
+  assertion cas.prise_en_charge_interdite_selon_le_premier_paragraphe = Absent
+  assertion cas.clause_applicable_de_plein_droit_selon_le_second_paragraphe = Absent
+
+#[test]
+déclaration champ d'application TestChargeRetenueSource1672BisActionsGratuites:
+  cas champ d'application ChargeRetenueSource1672Bis
+
+champ d'application TestChargeRetenueSource1672BisActionsGratuites:
+  # LEGIARTI000006313530 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # remboursement d'actions gratuites : interdiction écartée.
+  définition cas.appréciation_preneur_en_charge_est_une_société_ou_personne_morale égal à vrai
+  définition cas.appréciation_distribution_visée_au_1_du_premier_paragraphe égal à vrai
+  définition cas.appréciation_revenu_visé_au_1_de_l_article_118 égal à faux
+  définition cas.date_d_émission_de_la_valeur_si_revenu_de_l_article_118 égal à Absent
+  définition cas.appréciation_remboursement_d_actions_gratuites égal à vrai
+  définition cas.appréciation_clause_statutaire_ou_d_émission_relative_à_l_ancienne_taxe égal à vrai
+  définition cas.appréciation_retenue_visée_au_1_de_l_article_1672 égal à vrai
+  assertion cas.prise_en_charge_interdite_selon_le_premier_paragraphe = Présent contenu faux
+  assertion cas.clause_applicable_de_plein_droit_selon_le_second_paragraphe = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestChargeRetenueSource1672BisPersonnePhysique:
+  cas champ d'application ChargeRetenueSource1672Bis
+
+champ d'application TestChargeRetenueSource1672BisPersonnePhysique:
+  # LEGIARTI000006313530 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # preneur en charge qui n'est ni société ni personne morale.
+  définition cas.appréciation_preneur_en_charge_est_une_société_ou_personne_morale égal à faux
+  définition cas.appréciation_distribution_visée_au_1_du_premier_paragraphe égal à vrai
+  définition cas.appréciation_revenu_visé_au_1_de_l_article_118 égal à faux
+  définition cas.date_d_émission_de_la_valeur_si_revenu_de_l_article_118 égal à Absent
+  définition cas.appréciation_remboursement_d_actions_gratuites égal à faux
+  définition cas.appréciation_clause_statutaire_ou_d_émission_relative_à_l_ancienne_taxe égal à vrai
+  définition cas.appréciation_retenue_visée_au_1_de_l_article_1672 égal à vrai
+  assertion cas.prise_en_charge_interdite_selon_le_premier_paragraphe = Présent contenu faux
+  assertion cas.clause_applicable_de_plein_droit_selon_le_second_paragraphe = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestChargeRetenueSource1672BisAutreProduit:
+  cas champ d'application ChargeRetenueSource1672Bis
+
+champ d'application TestChargeRetenueSource1672BisAutreProduit:
+  # LEGIARTI000006313530 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # ni distribution visée ni revenu de l'article 118.
+  définition cas.appréciation_preneur_en_charge_est_une_société_ou_personne_morale égal à vrai
+  définition cas.appréciation_distribution_visée_au_1_du_premier_paragraphe égal à faux
+  définition cas.appréciation_revenu_visé_au_1_de_l_article_118 égal à faux
+  définition cas.date_d_émission_de_la_valeur_si_revenu_de_l_article_118 égal à Absent
+  définition cas.appréciation_remboursement_d_actions_gratuites égal à faux
+  définition cas.appréciation_clause_statutaire_ou_d_émission_relative_à_l_ancienne_taxe égal à vrai
+  définition cas.appréciation_retenue_visée_au_1_de_l_article_1672 égal à vrai
+  assertion cas.prise_en_charge_interdite_selon_le_premier_paragraphe = Présent contenu faux
+  assertion cas.clause_applicable_de_plein_droit_selon_le_second_paragraphe = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestChargeRetenueSource1672BisSansClause:
+  cas champ d'application ChargeRetenueSource1672Bis
+
+champ d'application TestChargeRetenueSource1672BisSansClause:
+  # LEGIARTI000006313530 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucune clause qualifiée.
+  définition cas.appréciation_preneur_en_charge_est_une_société_ou_personne_morale égal à vrai
+  définition cas.appréciation_distribution_visée_au_1_du_premier_paragraphe égal à faux
+  définition cas.appréciation_revenu_visé_au_1_de_l_article_118 égal à faux
+  définition cas.date_d_émission_de_la_valeur_si_revenu_de_l_article_118 égal à Absent
+  définition cas.appréciation_remboursement_d_actions_gratuites égal à faux
+  définition cas.appréciation_clause_statutaire_ou_d_émission_relative_à_l_ancienne_taxe égal à faux
+  définition cas.appréciation_retenue_visée_au_1_de_l_article_1672 égal à vrai
+  assertion cas.prise_en_charge_interdite_selon_le_premier_paragraphe = Présent contenu faux
+  assertion cas.clause_applicable_de_plein_droit_selon_le_second_paragraphe = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestChargeRetenueSource1672BisAutreRetenue:
+  cas champ d'application ChargeRetenueSource1672Bis
+
+champ d'application TestChargeRetenueSource1672BisAutreRetenue:
+  # LEGIARTI000006313530 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # retenue qui n'est pas celle du 1 de l'article 1672.
+  définition cas.appréciation_preneur_en_charge_est_une_société_ou_personne_morale égal à vrai
+  définition cas.appréciation_distribution_visée_au_1_du_premier_paragraphe égal à faux
+  définition cas.appréciation_revenu_visé_au_1_de_l_article_118 égal à vrai
+  définition cas.date_d_émission_de_la_valeur_si_revenu_de_l_article_118 égal à Absent
+  définition cas.appréciation_remboursement_d_actions_gratuites égal à faux
+  définition cas.appréciation_clause_statutaire_ou_d_émission_relative_à_l_ancienne_taxe égal à vrai
+  définition cas.appréciation_retenue_visée_au_1_de_l_article_1672 égal à faux
+  assertion cas.prise_en_charge_interdite_selon_le_premier_paragraphe = Absent
+  assertion cas.clause_applicable_de_plein_droit_selon_le_second_paragraphe = Présent contenu faux
+```

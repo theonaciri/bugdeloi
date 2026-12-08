@@ -1,0 +1,239 @@
+#### Article 1693|LEGIARTI000006313601
+
+Les redevables de la taxe sur la valeur ajoutée autorisés à disposer du délai supplémentaire d'un mois prévu au 2 de l'article 287 pour remettre la déclaration visée au 1 du même article sont tenus de verser, à titre d'acompte, dans le délai prévu audit 1, une somme déterminée par eux en fonction de leur chiffre d'affaires, des taxes auxquelles ils sont assujettis et des déductions auxquelles ils peuvent prétendre. Cette somme doit être au moins égale à 80 % de la somme réellement due. La différence éventuellement constatée entre la somme ainsi versée et celle effectivement due fait l'objet, soit d'une imputation sur les acomptes afférents aux mois suivants, soit d'un versement complémentaire qui doit être effectué au moment même où ces redevables déposent la déclaration de leurs affaires.
+
+Interface `AcompteTvaDelaiSupplementaire1693@v1`. Version applicable à compter du 1er juillet 1979.
+
+Selon la note LEGI, l'article est maintenu jusqu'à sa reprise par des mesures réglementaires : l'appelant
+dit s'il reste applicable. Il fournit aussi la taxe réellement due, les versements faits à temps, ceux à
+régulariser et la date de dépôt. L'estimation de l'acompte par le redevable n'a pas de formule dans le
+texte et n'est pas calculée. Une date d'application antérieure à la version est refusée.
+
+```catala
+déclaration champ d'application AcompteTvaDelaiSupplementaire1693:
+  entrée date_d_application contenu date
+  entrée appréciation_redevable_tva_autorisé_au_délai_supplémentaire_du_2_de_287 contenu booléen
+  entrée appréciation_disposition_encore_applicable_au_regard_de_la_reprise_réglementaire contenu booléen
+  entrée date_limite_ordinaire_selon_le_1_de_287 contenu date
+  entrée tva_réellement_due_pour_la_période contenu argent
+  entrée versements_d_acompte_effectués_au_plus_tard_à_la_date_limite contenu argent
+  entrée versements_d_acompte_à_régulariser_pour_la_période contenu argent
+  entrée date_de_dépôt_de_la_déclaration contenu optionnel de date
+  résultat date_limite_de_versement_de_l_acompte contenu optionnel de date
+  résultat minimum_d_acompte_selon_1693 contenu optionnel de argent
+  résultat seuil_minimal_atteint_dans_le_délai contenu optionnel de booléen
+  résultat excédent_à_imputer_sur_des_acomptes_ultérieurs contenu optionnel de argent
+  résultat complément_à_verser_au_dépôt contenu optionnel de argent
+  résultat date_de_versement_du_complément_si_dépôt_connu contenu optionnel de date
+  interne dans_le_champ contenu booléen
+
+champ d'application AcompteTvaDelaiSupplementaire1693:
+  # LEGIARTI000006313601 : début de la version. La borne 2222-02-22 des métadonnées LEGI ne date pas la reprise
+  # réglementaire : aucune assertion de fin.
+  assertion date_d_application >= |1979-07-01|
+
+  # Cohérence des entrées, CGI, article 1693 : ni la taxe due ni les versements ne sont négatifs.
+  assertion tva_réellement_due_pour_la_période >= 0 €
+  assertion versements_d_acompte_effectués_au_plus_tard_à_la_date_limite >= 0 €
+  assertion versements_d_acompte_à_régulariser_pour_la_période >= 0 €
+
+  # CGI, article 1693, première phrase : redevables autorisés à disposer du délai supplémentaire d'un mois.
+  définition dans_le_champ égal à
+    appréciation_redevable_tva_autorisé_au_délai_supplémentaire_du_2_de_287
+    et appréciation_disposition_encore_applicable_au_regard_de_la_reprise_réglementaire
+
+  # CGI, article 1693, première phrase : acompte versé dans le délai prévu au 1 de l'article 287.
+  définition date_limite_de_versement_de_l_acompte égal à
+    si dans_le_champ alors Présent contenu date_limite_ordinaire_selon_le_1_de_287 sinon Absent
+
+  # TODO juridique : le texte ne fixe pas l'arrondi du minimum ; Catala arrondit au centime.
+  définition minimum_d_acompte_selon_1693 égal à
+    si dans_le_champ
+    # CGI, article 1693, deuxième phrase : au moins égale à 80 % de la somme réellement due.
+    alors Présent contenu (tva_réellement_due_pour_la_période * 80%)
+    sinon Absent
+
+  # CGI, article 1693, deuxième phrase : contrôle sur les versements effectués dans le délai.
+  définition seuil_minimal_atteint_dans_le_délai égal à
+    selon minimum_d_acompte_selon_1693 sous forme
+    -- Absent : Absent
+    -- Présent contenu minimum_exigé : Présent contenu (versements_d_acompte_effectués_au_plus_tard_à_la_date_limite >= minimum_exigé)
+
+  # CGI, article 1693, troisième phrase : l'excédent s'impute sur les acomptes des mois suivants.
+  définition excédent_à_imputer_sur_des_acomptes_ultérieurs égal à
+    si dans_le_champ et versements_d_acompte_à_régulariser_pour_la_période > tva_réellement_due_pour_la_période
+    alors Présent contenu (versements_d_acompte_à_régulariser_pour_la_période - tva_réellement_due_pour_la_période)
+    sinon Absent
+
+  # CGI, article 1693, troisième phrase : l'insuffisance se verse au dépôt de la déclaration.
+  définition complément_à_verser_au_dépôt égal à
+    si dans_le_champ et tva_réellement_due_pour_la_période > versements_d_acompte_à_régulariser_pour_la_période
+    alors Présent contenu (tva_réellement_due_pour_la_période - versements_d_acompte_à_régulariser_pour_la_période)
+    sinon Absent
+
+  définition date_de_versement_du_complément_si_dépôt_connu égal à
+    selon complément_à_verser_au_dépôt sous forme
+    -- Absent : Absent
+    -- Présent contenu complément : date_de_dépôt_de_la_déclaration
+
+#[test]
+déclaration champ d'application TestAcompteTvaDelaiSupplementaire1693SeuilExact:
+  cas champ d'application AcompteTvaDelaiSupplementaire1693
+
+champ d'application TestAcompteTvaDelaiSupplementaire1693SeuilExact:
+  # LEGIARTI000006313601 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 80 % de 1 000 € = 800 € ; complément de 200 € au dépôt.
+  définition cas.appréciation_redevable_tva_autorisé_au_délai_supplémentaire_du_2_de_287 égal à vrai
+  définition cas.appréciation_disposition_encore_applicable_au_regard_de_la_reprise_réglementaire égal à vrai
+  définition cas.date_limite_ordinaire_selon_le_1_de_287 égal à |1979-08-19|
+  définition cas.tva_réellement_due_pour_la_période égal à 1 000 €
+  définition cas.versements_d_acompte_effectués_au_plus_tard_à_la_date_limite égal à 800 €
+  définition cas.versements_d_acompte_à_régulariser_pour_la_période égal à 800 €
+  définition cas.date_de_dépôt_de_la_déclaration égal à Présent contenu |1979-09-18|
+  assertion cas.date_limite_de_versement_de_l_acompte = Présent contenu |1979-08-19|
+  assertion cas.minimum_d_acompte_selon_1693 = Présent contenu 800 €
+  assertion cas.seuil_minimal_atteint_dans_le_délai = Présent contenu vrai
+  assertion cas.excédent_à_imputer_sur_des_acomptes_ultérieurs = Absent
+  assertion cas.complément_à_verser_au_dépôt = Présent contenu 200 €
+  assertion cas.date_de_versement_du_complément_si_dépôt_connu = Présent contenu |1979-09-18|
+
+#[test]
+déclaration champ d'application TestAcompteTvaDelaiSupplementaire1693SousLeSeuil:
+  cas champ d'application AcompteTvaDelaiSupplementaire1693
+
+champ d'application TestAcompteTvaDelaiSupplementaire1693SousLeSeuil:
+  # LEGIARTI000006313601 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 799,99 € versés à temps, un centime sous le minimum.
+  définition cas.appréciation_redevable_tva_autorisé_au_délai_supplémentaire_du_2_de_287 égal à vrai
+  définition cas.appréciation_disposition_encore_applicable_au_regard_de_la_reprise_réglementaire égal à vrai
+  définition cas.date_limite_ordinaire_selon_le_1_de_287 égal à |1979-08-19|
+  définition cas.tva_réellement_due_pour_la_période égal à 1 000 €
+  définition cas.versements_d_acompte_effectués_au_plus_tard_à_la_date_limite égal à 799,99 €
+  définition cas.versements_d_acompte_à_régulariser_pour_la_période égal à 799,99 €
+  définition cas.date_de_dépôt_de_la_déclaration égal à Absent
+  assertion cas.date_limite_de_versement_de_l_acompte = Présent contenu |1979-08-19|
+  assertion cas.minimum_d_acompte_selon_1693 = Présent contenu 800 €
+  assertion cas.seuil_minimal_atteint_dans_le_délai = Présent contenu faux
+  assertion cas.excédent_à_imputer_sur_des_acomptes_ultérieurs = Absent
+  assertion cas.complément_à_verser_au_dépôt = Présent contenu 200,01 €
+  assertion cas.date_de_versement_du_complément_si_dépôt_connu = Absent
+
+#[test]
+déclaration champ d'application TestAcompteTvaDelaiSupplementaire1693Excédent:
+  cas champ d'application AcompteTvaDelaiSupplementaire1693
+
+champ d'application TestAcompteTvaDelaiSupplementaire1693Excédent:
+  # LEGIARTI000006313601 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 1 150 € versés pour 1 000 € dus : excédent de 150 €.
+  définition cas.appréciation_redevable_tva_autorisé_au_délai_supplémentaire_du_2_de_287 égal à vrai
+  définition cas.appréciation_disposition_encore_applicable_au_regard_de_la_reprise_réglementaire égal à vrai
+  définition cas.date_limite_ordinaire_selon_le_1_de_287 égal à |1979-08-19|
+  définition cas.tva_réellement_due_pour_la_période égal à 1 000 €
+  définition cas.versements_d_acompte_effectués_au_plus_tard_à_la_date_limite égal à 1 150 €
+  définition cas.versements_d_acompte_à_régulariser_pour_la_période égal à 1 150 €
+  définition cas.date_de_dépôt_de_la_déclaration égal à Présent contenu |1979-09-18|
+  assertion cas.date_limite_de_versement_de_l_acompte = Présent contenu |1979-08-19|
+  assertion cas.minimum_d_acompte_selon_1693 = Présent contenu 800 €
+  assertion cas.seuil_minimal_atteint_dans_le_délai = Présent contenu vrai
+  assertion cas.excédent_à_imputer_sur_des_acomptes_ultérieurs = Présent contenu 150 €
+  assertion cas.complément_à_verser_au_dépôt = Absent
+  assertion cas.date_de_versement_du_complément_si_dépôt_connu = Absent
+
+#[test]
+déclaration champ d'application TestAcompteTvaDelaiSupplementaire1693Égalité:
+  cas champ d'application AcompteTvaDelaiSupplementaire1693
+
+champ d'application TestAcompteTvaDelaiSupplementaire1693Égalité:
+  # LEGIARTI000006313601 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # versements égaux à la taxe due : aucune correction.
+  définition cas.appréciation_redevable_tva_autorisé_au_délai_supplémentaire_du_2_de_287 égal à vrai
+  définition cas.appréciation_disposition_encore_applicable_au_regard_de_la_reprise_réglementaire égal à vrai
+  définition cas.date_limite_ordinaire_selon_le_1_de_287 égal à |1979-08-19|
+  définition cas.tva_réellement_due_pour_la_période égal à 1 000 €
+  définition cas.versements_d_acompte_effectués_au_plus_tard_à_la_date_limite égal à 1 000 €
+  définition cas.versements_d_acompte_à_régulariser_pour_la_période égal à 1 000 €
+  définition cas.date_de_dépôt_de_la_déclaration égal à Présent contenu |1979-09-18|
+  assertion cas.date_limite_de_versement_de_l_acompte = Présent contenu |1979-08-19|
+  assertion cas.minimum_d_acompte_selon_1693 = Présent contenu 800 €
+  assertion cas.seuil_minimal_atteint_dans_le_délai = Présent contenu vrai
+  assertion cas.excédent_à_imputer_sur_des_acomptes_ultérieurs = Absent
+  assertion cas.complément_à_verser_au_dépôt = Absent
+  assertion cas.date_de_versement_du_complément_si_dépôt_connu = Absent
+
+#[test]
+déclaration champ d'application TestAcompteTvaDelaiSupplementaire1693PaiementTardif:
+  cas champ d'application AcompteTvaDelaiSupplementaire1693
+
+champ d'application TestAcompteTvaDelaiSupplementaire1693PaiementTardif:
+  # LEGIARTI000006313601 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 500 € à temps puis 500 € tardifs : seuil manqué, aucune différence à régulariser.
+  définition cas.appréciation_redevable_tva_autorisé_au_délai_supplémentaire_du_2_de_287 égal à vrai
+  définition cas.appréciation_disposition_encore_applicable_au_regard_de_la_reprise_réglementaire égal à vrai
+  définition cas.date_limite_ordinaire_selon_le_1_de_287 égal à |1979-08-19|
+  définition cas.tva_réellement_due_pour_la_période égal à 1 000 €
+  définition cas.versements_d_acompte_effectués_au_plus_tard_à_la_date_limite égal à 500 €
+  définition cas.versements_d_acompte_à_régulariser_pour_la_période égal à 1 000 €
+  définition cas.date_de_dépôt_de_la_déclaration égal à Présent contenu |1979-09-18|
+  assertion cas.date_limite_de_versement_de_l_acompte = Présent contenu |1979-08-19|
+  assertion cas.minimum_d_acompte_selon_1693 = Présent contenu 800 €
+  assertion cas.seuil_minimal_atteint_dans_le_délai = Présent contenu faux
+  assertion cas.excédent_à_imputer_sur_des_acomptes_ultérieurs = Absent
+  assertion cas.complément_à_verser_au_dépôt = Absent
+  assertion cas.date_de_versement_du_complément_si_dépôt_connu = Absent
+
+#[test]
+déclaration champ d'application TestAcompteTvaDelaiSupplementaire1693SansAutorisation:
+  cas champ d'application AcompteTvaDelaiSupplementaire1693
+
+champ d'application TestAcompteTvaDelaiSupplementaire1693SansAutorisation:
+  # LEGIARTI000006313601 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # redevable sans délai supplémentaire.
+  définition cas.appréciation_redevable_tva_autorisé_au_délai_supplémentaire_du_2_de_287 égal à faux
+  définition cas.appréciation_disposition_encore_applicable_au_regard_de_la_reprise_réglementaire égal à vrai
+  définition cas.date_limite_ordinaire_selon_le_1_de_287 égal à |1979-08-19|
+  définition cas.tva_réellement_due_pour_la_période égal à 1 000 €
+  définition cas.versements_d_acompte_effectués_au_plus_tard_à_la_date_limite égal à 800 €
+  définition cas.versements_d_acompte_à_régulariser_pour_la_période égal à 800 €
+  définition cas.date_de_dépôt_de_la_déclaration égal à Présent contenu |1979-09-18|
+  assertion cas.date_limite_de_versement_de_l_acompte = Absent
+  assertion cas.minimum_d_acompte_selon_1693 = Absent
+  assertion cas.seuil_minimal_atteint_dans_le_délai = Absent
+  assertion cas.excédent_à_imputer_sur_des_acomptes_ultérieurs = Absent
+  assertion cas.complément_à_verser_au_dépôt = Absent
+  assertion cas.date_de_versement_du_complément_si_dépôt_connu = Absent
+
+#[test]
+déclaration champ d'application TestAcompteTvaDelaiSupplementaire1693DispositionReprise:
+  cas champ d'application AcompteTvaDelaiSupplementaire1693
+
+champ d'application TestAcompteTvaDelaiSupplementaire1693DispositionReprise:
+  # LEGIARTI000006313601 : date de début de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # disposition qualifiée comme n'étant plus applicable.
+  définition cas.appréciation_redevable_tva_autorisé_au_délai_supplémentaire_du_2_de_287 égal à vrai
+  définition cas.appréciation_disposition_encore_applicable_au_regard_de_la_reprise_réglementaire égal à faux
+  définition cas.date_limite_ordinaire_selon_le_1_de_287 égal à |1979-08-19|
+  définition cas.tva_réellement_due_pour_la_période égal à 1 000 €
+  définition cas.versements_d_acompte_effectués_au_plus_tard_à_la_date_limite égal à 800 €
+  définition cas.versements_d_acompte_à_régulariser_pour_la_période égal à 800 €
+  définition cas.date_de_dépôt_de_la_déclaration égal à Présent contenu |1979-09-18|
+  assertion cas.date_limite_de_versement_de_l_acompte = Absent
+  assertion cas.minimum_d_acompte_selon_1693 = Absent
+  assertion cas.seuil_minimal_atteint_dans_le_délai = Absent
+  assertion cas.excédent_à_imputer_sur_des_acomptes_ultérieurs = Absent
+  assertion cas.complément_à_verser_au_dépôt = Absent
+  assertion cas.date_de_versement_du_complément_si_dépôt_connu = Absent
+```
