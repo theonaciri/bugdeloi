@@ -1,0 +1,476 @@
+#### Article D174-12|LEGIARTI000006735562
+
+Le médecin-conseil du régime d'assurance maladie dont relève l'assuré est immédiatement informé de toute admission dans le service de soins à domicile ; il reçoit alors copie du protocole de traitement établi par le médecin prescripteur de l'intervention du service. Il est également informé des modifications apportées au traitement et de toutes les prolongations de prise en charge au-delà du trentième jour et tous les trois mois ensuite. Il peut mettre fin à tout moment à la prise en charge. Il évalue régulièrement le fonctionnement médical du service.
+
+Interface `InformationMédecinConseilSoinsDomicile@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+La sortie dit si le médecin-conseil doit être informé et recevoir le protocole. Pour le suivi trimestriel,
+elle donne l'échéance quand tous les calculs concordent, sinon elle demande une qualification. La faculté de
+mettre fin à la prise en charge et l'évaluation du service n'ont pas de sortie.
+
+```catala
+déclaration énumération InformationMédecinConseilSoinsDomicileÉvènement:
+  -- Admission
+  -- ModificationDuTraitement
+  -- Prolongation
+  -- SuiviTrimestriel
+
+déclaration énumération InformationMédecinConseilSoinsDomicileÉchéance:
+  -- SansObjet
+  -- PointDeDépartÀQualifier
+  # TODO juridique : le texte ne dit ni comment traiter un quantième absent ni d'où repart chaque période (voir Candidat AMBIGUITE).
+  -- CalendrierÀQualifier
+  -- Calculée
+  -- Qualifiée
+
+déclaration champ d'application InformationMédecinConseilSoinsDomicile:
+  entrée date_d_application contenu date
+  entrée évènement contenu InformationMédecinConseilSoinsDomicileÉvènement
+  entrée dernier_jour_couvert contenu entier
+  # TODO juridique : le texte ne dit pas d'où courent les trois mois (voir Candidat AMBIGUITE).
+  entrée point_de_départ_trimestriel contenu optionnel de date
+  entrée rang_de_l_échéance contenu entier
+  entrée échéance_qualifiée contenu optionnel de date
+  résultat information_du_médecin_conseil_due contenu booléen
+  résultat copie_du_protocole_due contenu booléen
+  résultat statut_de_l_échéance contenu InformationMédecinConseilSoinsDomicileÉchéance
+  résultat échéance_trimestrielle contenu optionnel de date
+  interne suivi contenu booléen
+  interne rangs_examinés contenu liste de entier
+  interne calendrier_concordant contenu booléen dépend de départ contenu date
+  interne échéance_depuis_le_départ contenu date dépend de départ contenu date
+  interne échéance_en_chaîne contenu date dépend de départ contenu date
+  interne échéance_reportée contenu date dépend de départ contenu date
+
+champ d'application InformationMédecinConseilSoinsDomicile:
+  # LEGIARTI000006735562 : début de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D. 174-12, première et deuxième phrases : informations dues.
+  définition information_du_médecin_conseil_due égal à
+    selon évènement sous forme
+    # CSS, article D. 174-12 : prolongations « au-delà du trentième jour ».
+    -- Prolongation : dernier_jour_couvert > 30
+    -- n'importe quel : vrai
+
+  # CSS, article D. 174-12, première phrase : copie du protocole à l'admission.
+  définition copie_du_protocole_due égal à
+    selon évènement sous forme
+    -- Admission : vrai
+    -- n'importe quel : faux
+
+  définition suivi égal à
+    selon évènement sous forme
+    -- SuiviTrimestriel : vrai
+    -- n'importe quel : faux
+
+  # CSS, article D. 174-12, deuxième phrase : le rang d'une échéance trimestrielle commence à un.
+  assertion non suivi ou rang_de_l_échéance >= 1
+
+  # CSS, article D. 174-12 : les huit premiers rangs suffisent à examiner le calendrier (fiche d'analyse).
+  définition rangs_examinés égal à
+    liste de rang parmi [1; 2; 3; 4; 5; 6; 7; 8] tel que rang <= rang_de_l_échéance
+
+  # TODO juridique : le texte ne dit pas comment compter un quantième absent (candidat AMBIGUITE de la
+  # fiche). Les calculs concordent quand aucun des mois visés ne l'omet.
+  définition calendrier_concordant de départ égal à
+    pour tout rang parmi rangs_examinés on a
+      # CSS, article D. 174-12 : « tous les trois mois ».
+      (Date.ajout_arrondi_inférieur de départ, (3 mois * rang))
+      = (Date.ajout_arrondi_supérieur de départ, (3 mois * rang))
+
+  définition échéance_depuis_le_départ de départ égal à
+    # CSS, article D. 174-12 : « tous les trois mois ».
+    Date.ajout_arrondi_inférieur de départ, (3 mois * rang_de_l_échéance)
+
+  # CSS, article D. 174-12 : calcul en chaîne, de période en période, au dernier jour du mois.
+  définition échéance_en_chaîne de départ égal à
+    soit examinée égal à
+      combine tout rang parmi rangs_examinés
+      dans courante initialement départ
+      avec
+        # CSS, article D. 174-12 : « tous les trois mois ».
+        (Date.ajout_arrondi_inférieur de courante, 3 mois)
+    dans
+    # CSS, article D. 174-12 : au-delà des huit rangs examinés, le quantième ne diminue plus.
+    si rang_de_l_échéance > 8
+    alors
+      # CSS, article D. 174-12 : périodes de trois mois restantes.
+      Date.ajout_arrondi_inférieur de examinée, (3 mois * (rang_de_l_échéance - 8))
+    sinon examinée
+
+  # CSS, article D. 174-12 : report au premier jour du mois qui suit le mois visé.
+  définition échéance_reportée de départ égal à
+    Date.ajout_arrondi_inférieur de
+      (Date.premier_jour_du_mois de (échéance_depuis_le_départ de départ)),
+      # CSS, article D. 174-12 : mois suivant le mois visé.
+      1 mois
+
+  définition statut_de_l_échéance égal à
+    si non suivi alors SansObjet
+    sinon
+      (selon point_de_départ_trimestriel sous forme
+      -- Absent : PointDeDépartÀQualifier
+      -- Présent contenu départ :
+        si calendrier_concordant de départ alors Calculée
+        sinon
+          (selon échéance_qualifiée sous forme
+          -- Absent : CalendrierÀQualifier
+          -- Présent contenu retenue : Qualifiée))
+
+  # CSS, article D. 174-12 : une date qualifiée lue est l'une des trois dates des lectures admises.
+  assertion
+    si non suivi alors vrai
+    sinon
+      (selon point_de_départ_trimestriel sous forme
+      -- Absent : vrai
+      -- Présent contenu départ :
+        si calendrier_concordant de départ alors vrai
+        sinon
+          (selon échéance_qualifiée sous forme
+          -- Absent : vrai
+          -- Présent contenu retenue :
+            retenue = (échéance_depuis_le_départ de départ)
+            ou retenue = (échéance_en_chaîne de départ)
+            ou retenue = (échéance_reportée de départ)))
+
+  définition échéance_trimestrielle égal à
+    si non suivi alors Absent
+    sinon
+      (selon point_de_départ_trimestriel sous forme
+      -- Absent : Absent
+      -- Présent contenu départ :
+        si calendrier_concordant de départ
+        alors Présent contenu (échéance_depuis_le_départ de départ)
+        sinon échéance_qualifiée)
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileAdmission:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileAdmission:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # admission.
+  définition cas.évènement égal à Admission
+  définition cas.dernier_jour_couvert égal à 0
+  définition cas.point_de_départ_trimestriel égal à Absent
+  définition cas.rang_de_l_échéance égal à 0
+  définition cas.échéance_qualifiée égal à Absent
+  assertion cas.information_du_médecin_conseil_due
+  assertion cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- SansObjet : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Absent
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileModification:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileModification:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # modification du traitement.
+  définition cas.évènement égal à ModificationDuTraitement
+  définition cas.dernier_jour_couvert égal à 0
+  définition cas.point_de_départ_trimestriel égal à Absent
+  définition cas.rang_de_l_échéance égal à 0
+  définition cas.échéance_qualifiée égal à Absent
+  assertion cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- SansObjet : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Absent
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileTrentièmeJour:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileTrentièmeJour:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # prolongation arrêtée au trentième jour.
+  définition cas.évènement égal à Prolongation
+  définition cas.dernier_jour_couvert égal à 30
+  définition cas.point_de_départ_trimestriel égal à Absent
+  définition cas.rang_de_l_échéance égal à 0
+  définition cas.échéance_qualifiée égal à Absent
+  assertion non cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- SansObjet : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Absent
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileTrenteEtUn:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileTrenteEtUn:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # prolongation jusqu'au trente et unième jour.
+  définition cas.évènement égal à Prolongation
+  définition cas.dernier_jour_couvert égal à 31
+  définition cas.point_de_départ_trimestriel égal à Absent
+  définition cas.rang_de_l_échéance égal à 0
+  définition cas.échéance_qualifiée égal à Absent
+  assertion cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- SansObjet : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Absent
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileSansDépart:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileSansDépart:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # point de départ non qualifié.
+  définition cas.évènement égal à SuiviTrimestriel
+  définition cas.dernier_jour_couvert égal à 0
+  définition cas.point_de_départ_trimestriel égal à Absent
+  définition cas.rang_de_l_échéance égal à 1
+  définition cas.échéance_qualifiée égal à Absent
+  assertion cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- PointDeDépartÀQualifier : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Absent
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileCalculée:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileCalculée:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # troisième échéance depuis le 15 janvier 2027.
+  définition cas.évènement égal à SuiviTrimestriel
+  définition cas.dernier_jour_couvert égal à 0
+  définition cas.point_de_départ_trimestriel égal à Présent contenu |2027-01-15|
+  définition cas.rang_de_l_échéance égal à 3
+  définition cas.échéance_qualifiée égal à Absent
+  assertion cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- Calculée : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Présent contenu |2027-10-15|
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileÀQualifier:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileÀQualifier:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 30 novembre 2026 : février n'a pas de 30.
+  définition cas.évènement égal à SuiviTrimestriel
+  définition cas.dernier_jour_couvert égal à 0
+  définition cas.point_de_départ_trimestriel égal à Présent contenu |2026-11-30|
+  définition cas.rang_de_l_échéance égal à 1
+  définition cas.échéance_qualifiée égal à Absent
+  assertion cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- CalendrierÀQualifier : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Absent
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileDeuxièmeDivergente:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileDeuxièmeDivergente:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # deuxième échéance : un rang antérieur diverge.
+  définition cas.évènement égal à SuiviTrimestriel
+  définition cas.dernier_jour_couvert égal à 0
+  définition cas.point_de_départ_trimestriel égal à Présent contenu |2026-11-30|
+  définition cas.rang_de_l_échéance égal à 2
+  définition cas.échéance_qualifiée égal à Absent
+  assertion cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- CalendrierÀQualifier : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Absent
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileDernierJour:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileDernierJour:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # date retenue : dernier jour de février 2027.
+  définition cas.évènement égal à SuiviTrimestriel
+  définition cas.dernier_jour_couvert égal à 0
+  définition cas.point_de_départ_trimestriel égal à Présent contenu |2026-11-30|
+  définition cas.rang_de_l_échéance égal à 1
+  définition cas.échéance_qualifiée égal à Présent contenu |2027-02-28|
+  assertion cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- Qualifiée : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Présent contenu |2027-02-28|
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileReport:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileReport:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # date retenue : report au 1er mars 2027.
+  définition cas.évènement égal à SuiviTrimestriel
+  définition cas.dernier_jour_couvert égal à 0
+  définition cas.point_de_départ_trimestriel égal à Présent contenu |2026-11-30|
+  définition cas.rang_de_l_échéance égal à 1
+  définition cas.échéance_qualifiée égal à Présent contenu |2027-03-01|
+  assertion cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- Qualifiée : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Présent contenu |2027-03-01|
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileDepuisLeDépart:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileDepuisLeDépart:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # deuxième échéance comptée depuis le départ.
+  définition cas.évènement égal à SuiviTrimestriel
+  définition cas.dernier_jour_couvert égal à 0
+  définition cas.point_de_départ_trimestriel égal à Présent contenu |2026-11-30|
+  définition cas.rang_de_l_échéance égal à 2
+  définition cas.échéance_qualifiée égal à Présent contenu |2027-05-30|
+  assertion cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- Qualifiée : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Présent contenu |2027-05-30|
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileEnChaîne:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileEnChaîne:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # deuxième échéance comptée en chaîne.
+  définition cas.évènement égal à SuiviTrimestriel
+  définition cas.dernier_jour_couvert égal à 0
+  définition cas.point_de_départ_trimestriel égal à Présent contenu |2026-11-30|
+  définition cas.rang_de_l_échéance égal à 2
+  définition cas.échéance_qualifiée égal à Présent contenu |2027-05-28|
+  assertion cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- Qualifiée : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Présent contenu |2027-05-28|
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileReportEnChaîne:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileReportEnChaîne:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # deuxième échéance après un report.
+  définition cas.évènement égal à SuiviTrimestriel
+  définition cas.dernier_jour_couvert égal à 0
+  définition cas.point_de_départ_trimestriel égal à Présent contenu |2026-11-30|
+  définition cas.rang_de_l_échéance égal à 2
+  définition cas.échéance_qualifiée égal à Présent contenu |2027-06-01|
+  assertion cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- Qualifiée : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Présent contenu |2027-06-01|
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileNeuvième:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileNeuvième:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # neuvième échéance en chaîne, au-delà des huit rangs examinés.
+  définition cas.évènement égal à SuiviTrimestriel
+  définition cas.dernier_jour_couvert égal à 0
+  définition cas.point_de_départ_trimestriel égal à Présent contenu |2026-11-30|
+  définition cas.rang_de_l_échéance égal à 9
+  définition cas.échéance_qualifiée égal à Présent contenu |2029-02-28|
+  assertion cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- Qualifiée : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Présent contenu |2029-02-28|
+
+#[test]
+déclaration champ d'application TestInformationMédecinConseilSoinsDomicileDixièmeEnChaîne:
+  cas champ d'application InformationMédecinConseilSoinsDomicile
+
+champ d'application TestInformationMédecinConseilSoinsDomicileDixièmeEnChaîne:
+  # LEGIARTI000006735562 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # dixième échéance en chaîne : le quantième reste le 28.
+  définition cas.évènement égal à SuiviTrimestriel
+  définition cas.dernier_jour_couvert égal à 0
+  définition cas.point_de_départ_trimestriel égal à Présent contenu |2026-11-30|
+  définition cas.rang_de_l_échéance égal à 10
+  définition cas.échéance_qualifiée égal à Présent contenu |2029-05-28|
+  assertion cas.information_du_médecin_conseil_due
+  assertion non cas.copie_du_protocole_due
+  assertion
+    selon cas.statut_de_l_échéance sous forme
+    -- Qualifiée : vrai
+    -- n'importe quel : faux
+  assertion cas.échéance_trimestrielle = Présent contenu |2029-05-28|
+```

@@ -1,0 +1,313 @@
+#### Article D114-3|LEGIARTI000006735605
+
+La commission se réunit au moins deux fois par an, à l'initiative de son président. La commission est réunie une première fois entre le 15 avril et le 15 juin et traite des comptes du régime général de sécurité sociale. La seconde réunion se déroule entre le 15 septembre et le 15 octobre. Les comptes de l'ensemble des régimes obligatoires de sécurité sociale y sont présentés à la commission et analysés par elle. Elle reçoit communication des comptes des régimes de sécurité sociale établis pour l'année antérieure et des comptes prévisionnels établis pour l'année en cours et l'année suivante par les directions compétentes des ministères concernés, qui assistent aux séances de la commission. La commission prend en outre connaissance des comptes définitifs et prévisionnels, établis dans les mêmes conditions, des régimes complémentaires de retraites rendus obligatoires par la loi. Le secrétaire général permanent établit un rapport qui est exposé à la commission et transmis au Gouvernement en vue de sa présentation au Parlement. La commission peut créer, en son sein, des groupes de travail sur des thèmes déterminés. Elle peut faire participer à ses travaux les experts de son choix et procéder à toute audition qu'elle jugera utile.
+
+Interface `CalendrierCommissionComptesSecurite@v1`. Version applicable à compter du 22 septembre 1996, sans date de fin connue.
+
+L'appelant fournit les dates des réunions d'une année. Les sorties contrôlent leur nombre et les deux
+fenêtres, selon les deux lectures de leur rang, et donnent les années des comptes communiqués. Les
+attributions et facultés de la commission n'ont pas de sortie.
+
+```catala
+déclaration champ d'application CalendrierCommissionComptesSecurite:
+  entrée date_d_application contenu date
+  entrée année contenu entier
+  entrée dates_des_réunions contenu liste de date
+  résultat au_moins_deux_réunions contenu booléen
+  # TODO juridique : « une première fois » peut viser une réunion quelconque de la fenêtre ou la première de l'année (voir Candidat AMBIGUITE).
+  # TODO juridique : « entre le … et le … » ne dit pas si les dates bornes sont comprises ; Absent quand la réponse en dépend.
+  résultat une_réunion_entre_le_15_avril_et_le_15_juin contenu optionnel de booléen
+  résultat première_réunion_entre_le_15_avril_et_le_15_juin contenu optionnel de booléen
+  résultat une_réunion_entre_le_15_septembre_et_le_15_octobre contenu optionnel de booléen
+  résultat seconde_réunion_entre_le_15_septembre_et_le_15_octobre contenu optionnel de booléen
+  résultat année_des_comptes_établis contenu entier
+  résultat première_année_prévisionnelle contenu entier
+  résultat seconde_année_prévisionnelle contenu entier
+  interne dans_la_fenêtre contenu optionnel de booléen
+    dépend de dates contenu liste de date, début contenu date, fin contenu date
+  interne première_en_date contenu liste de date
+  interne deuxième_en_date contenu liste de date
+
+champ d'application CalendrierCommissionComptesSecurite:
+  # LEGIARTI000006735605 : début de la version.
+  assertion date_d_application >= |1996-09-22|
+
+  # Cohérence des entrées, CSS, article D. 114-3 : les réunions appartiennent à l'année examinée.
+  assertion
+    pour tout réunion parmi dates_des_réunions on a
+      # CSS, article D. 114-3 : « par an », année civile du 1er janvier au 31 décembre.
+      réunion >= (Date.depuis_année_mois_jour de année, 1, 1)
+      et réunion <= (Date.depuis_année_mois_jour de année, 12, 31)
+
+  # CSS, article D. 114-3, première phrase : « au moins deux fois par an ».
+  définition au_moins_deux_réunions égal à nombre de dates_des_réunions >= 2
+
+  # TODO juridique : bornes comprises ou non : sans réponse commune, le résultat est Absent.
+  définition dans_la_fenêtre de dates, début, fin égal à
+    si existe réunion parmi dates tel que réunion > début et réunion < fin
+    alors Présent contenu vrai
+    sinon si existe réunion parmi dates tel que réunion = début ou réunion = fin
+    alors Absent
+    sinon Présent contenu faux
+
+  définition première_en_date égal à
+    liste de réunion parmi dates_des_réunions
+      tel que pour tout autre parmi dates_des_réunions on a réunion <= autre
+
+  # CSS, article D. 114-3 : la seconde réunion est la deuxième dans l'ordre des dates.
+  définition deuxième_en_date égal à
+    liste de réunion parmi dates_des_réunions
+      tel que
+        (nombre de (liste de autre parmi dates_des_réunions tel que autre < réunion))
+          # CSS, article D. 114-3 : au plus une réunion avant la seconde.
+          <= 1
+        et (nombre de (liste de autre parmi dates_des_réunions tel que autre <= réunion))
+          # CSS, article D. 114-3 : « la seconde réunion ».
+          >= 2
+
+  # TODO juridique : « une première fois » et « la seconde réunion » (candidat AMBIGUITE de la fiche) : les
+  # deux lectures sont données.
+  # CSS, article D. 114-3, deuxième phrase : entre le 15 avril et le 15 juin.
+  définition une_réunion_entre_le_15_avril_et_le_15_juin égal à
+    dans_la_fenêtre de dates_des_réunions,
+      # CSS, article D. 114-3 : 15 avril.
+      (Date.depuis_année_mois_jour de année, 4, 15),
+      # CSS, article D. 114-3 : 15 juin.
+      (Date.depuis_année_mois_jour de année, 6, 15)
+
+  définition première_réunion_entre_le_15_avril_et_le_15_juin égal à
+    dans_la_fenêtre de première_en_date,
+      # CSS, article D. 114-3 : 15 avril.
+      (Date.depuis_année_mois_jour de année, 4, 15),
+      # CSS, article D. 114-3 : 15 juin.
+      (Date.depuis_année_mois_jour de année, 6, 15)
+
+  # CSS, article D. 114-3, troisième phrase : entre le 15 septembre et le 15 octobre.
+  définition une_réunion_entre_le_15_septembre_et_le_15_octobre égal à
+    dans_la_fenêtre de dates_des_réunions,
+      # CSS, article D. 114-3 : 15 septembre.
+      (Date.depuis_année_mois_jour de année, 9, 15),
+      # CSS, article D. 114-3 : 15 octobre.
+      (Date.depuis_année_mois_jour de année, 10, 15)
+
+  définition seconde_réunion_entre_le_15_septembre_et_le_15_octobre égal à
+    dans_la_fenêtre de deuxième_en_date,
+      # CSS, article D. 114-3 : 15 septembre.
+      (Date.depuis_année_mois_jour de année, 9, 15),
+      # CSS, article D. 114-3 : 15 octobre.
+      (Date.depuis_année_mois_jour de année, 10, 15)
+
+  # CSS, article D. 114-3, cinquième phrase : année antérieure, année en cours et année suivante.
+  # CSS, article D. 114-3 : « l'année antérieure ».
+  définition année_des_comptes_établis égal à année - 1
+  définition première_année_prévisionnelle égal à année
+  # CSS, article D. 114-3 : « l'année suivante ».
+  définition seconde_année_prévisionnelle égal à année + 1
+
+#[test]
+déclaration champ d'application TestCalendrierCommissionComptesSecuriteConforme:
+  cas champ d'application CalendrierCommissionComptesSecurite
+
+champ d'application TestCalendrierCommissionComptesSecuriteConforme:
+  # LEGIARTI000006735605 : date de début de la version.
+  définition cas.date_d_application égal à |1996-09-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # deux réunions dans les fenêtres, dans un ordre quelconque ; années des comptes.
+  définition cas.année égal à 2027
+  définition cas.dates_des_réunions égal à [|2027-09-20|; |2027-05-02|]
+  assertion cas.au_moins_deux_réunions
+  assertion cas.une_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu vrai
+  assertion cas.première_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu vrai
+  assertion cas.une_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu vrai
+  assertion cas.seconde_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu vrai
+  assertion cas.année_des_comptes_établis = 2026
+  assertion cas.première_année_prévisionnelle = 2027
+  assertion cas.seconde_année_prévisionnelle = 2028
+
+#[test]
+déclaration champ d'application TestCalendrierCommissionComptesSecuriteAucune:
+  cas champ d'application CalendrierCommissionComptesSecurite
+
+champ d'application TestCalendrierCommissionComptesSecuriteAucune:
+  # LEGIARTI000006735605 : date de début de la version.
+  définition cas.date_d_application égal à |1996-09-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucune réunion.
+  définition cas.année égal à 2027
+  définition cas.dates_des_réunions égal à []
+  assertion non cas.au_moins_deux_réunions
+  assertion cas.une_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu faux
+  assertion cas.première_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu faux
+  assertion cas.une_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu faux
+  assertion cas.seconde_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestCalendrierCommissionComptesSecuriteUneSeule:
+  cas champ d'application CalendrierCommissionComptesSecurite
+
+champ d'application TestCalendrierCommissionComptesSecuriteUneSeule:
+  # LEGIARTI000006735605 : date de début de la version.
+  définition cas.date_d_application égal à |1996-09-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # une seule réunion : pas de seconde.
+  définition cas.année égal à 2027
+  définition cas.dates_des_réunions égal à [|2027-09-20|]
+  assertion non cas.au_moins_deux_réunions
+  assertion cas.une_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu faux
+  assertion cas.première_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu faux
+  assertion cas.une_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu vrai
+  assertion cas.seconde_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestCalendrierCommissionComptesSecuriteTroisRéunions:
+  cas champ d'application CalendrierCommissionComptesSecurite
+
+champ d'application TestCalendrierCommissionComptesSecuriteTroisRéunions:
+  # LEGIARTI000006735605 : date de début de la version.
+  définition cas.date_d_application égal à |1996-09-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 10 janvier, 2 mai et 20 septembre : les deux lectures divergent.
+  définition cas.année égal à 2027
+  définition cas.dates_des_réunions égal à [|2027-01-10|; |2027-05-02|; |2027-09-20|]
+  assertion cas.au_moins_deux_réunions
+  assertion cas.une_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu vrai
+  assertion cas.première_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu faux
+  assertion cas.une_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu vrai
+  assertion cas.seconde_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestCalendrierCommissionComptesSecuriteBorneAvril:
+  cas champ d'application CalendrierCommissionComptesSecurite
+
+champ d'application TestCalendrierCommissionComptesSecuriteBorneAvril:
+  # LEGIARTI000006735605 : date de début de la version.
+  définition cas.date_d_application égal à |1996-09-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # première réunion le 15 avril.
+  définition cas.année égal à 2027
+  définition cas.dates_des_réunions égal à [|2027-04-15|; |2027-09-20|]
+  assertion cas.au_moins_deux_réunions
+  assertion cas.une_réunion_entre_le_15_avril_et_le_15_juin = Absent
+  assertion cas.première_réunion_entre_le_15_avril_et_le_15_juin = Absent
+  assertion cas.une_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu vrai
+  assertion cas.seconde_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestCalendrierCommissionComptesSecuriteBorneOctobre:
+  cas champ d'application CalendrierCommissionComptesSecurite
+
+champ d'application TestCalendrierCommissionComptesSecuriteBorneOctobre:
+  # LEGIARTI000006735605 : date de début de la version.
+  définition cas.date_d_application égal à |1996-09-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # seconde réunion le 15 octobre.
+  définition cas.année égal à 2027
+  définition cas.dates_des_réunions égal à [|2027-05-02|; |2027-10-15|]
+  assertion cas.au_moins_deux_réunions
+  assertion cas.une_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu vrai
+  assertion cas.première_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu vrai
+  assertion cas.une_réunion_entre_le_15_septembre_et_le_15_octobre = Absent
+  assertion cas.seconde_réunion_entre_le_15_septembre_et_le_15_octobre = Absent
+
+#[test]
+déclaration champ d'application TestCalendrierCommissionComptesSecuriteBornesJuinSeptembre:
+  cas champ d'application CalendrierCommissionComptesSecurite
+
+champ d'application TestCalendrierCommissionComptesSecuriteBornesJuinSeptembre:
+  # LEGIARTI000006735605 : date de début de la version.
+  définition cas.date_d_application égal à |1996-09-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # réunions les 15 juin et 15 septembre.
+  définition cas.année égal à 2027
+  définition cas.dates_des_réunions égal à [|2027-06-15|; |2027-09-15|]
+  assertion cas.au_moins_deux_réunions
+  assertion cas.une_réunion_entre_le_15_avril_et_le_15_juin = Absent
+  assertion cas.première_réunion_entre_le_15_avril_et_le_15_juin = Absent
+  assertion cas.une_réunion_entre_le_15_septembre_et_le_15_octobre = Absent
+  assertion cas.seconde_réunion_entre_le_15_septembre_et_le_15_octobre = Absent
+
+#[test]
+déclaration champ d'application TestCalendrierCommissionComptesSecuriteDedansBornes:
+  cas champ d'application CalendrierCommissionComptesSecurite
+
+champ d'application TestCalendrierCommissionComptesSecuriteDedansBornes:
+  # LEGIARTI000006735605 : date de début de la version.
+  définition cas.date_d_application égal à |1996-09-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # lendemains et veilles des bornes.
+  définition cas.année égal à 2027
+  définition cas.dates_des_réunions égal à [|2027-04-16|; |2027-09-16|]
+  assertion cas.au_moins_deux_réunions
+  assertion cas.une_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu vrai
+  assertion cas.première_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu vrai
+  assertion cas.une_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu vrai
+  assertion cas.seconde_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestCalendrierCommissionComptesSecuriteDedansBornesFin:
+  cas champ d'application CalendrierCommissionComptesSecurite
+
+champ d'application TestCalendrierCommissionComptesSecuriteDedansBornesFin:
+  # LEGIARTI000006735605 : date de début de la version.
+  définition cas.date_d_application égal à |1996-09-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # veilles des bornes de fin.
+  définition cas.année égal à 2027
+  définition cas.dates_des_réunions égal à [|2027-06-14|; |2027-10-14|]
+  assertion cas.au_moins_deux_réunions
+  assertion cas.une_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu vrai
+  assertion cas.première_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu vrai
+  assertion cas.une_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu vrai
+  assertion cas.seconde_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestCalendrierCommissionComptesSecuriteDehorsBornes:
+  cas champ d'application CalendrierCommissionComptesSecurite
+
+champ d'application TestCalendrierCommissionComptesSecuriteDehorsBornes:
+  # LEGIARTI000006735605 : date de début de la version.
+  définition cas.date_d_application égal à |1996-09-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # veille du 15 avril et veille du 15 septembre.
+  définition cas.année égal à 2027
+  définition cas.dates_des_réunions égal à [|2027-04-14|; |2027-09-14|]
+  assertion cas.au_moins_deux_réunions
+  assertion cas.une_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu faux
+  assertion cas.première_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu faux
+  assertion cas.une_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu faux
+  assertion cas.seconde_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestCalendrierCommissionComptesSecuriteDehorsBornesFin:
+  cas champ d'application CalendrierCommissionComptesSecurite
+
+champ d'application TestCalendrierCommissionComptesSecuriteDehorsBornesFin:
+  # LEGIARTI000006735605 : date de début de la version.
+  définition cas.date_d_application égal à |1996-09-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # lendemains des bornes de fin.
+  définition cas.année égal à 2027
+  définition cas.dates_des_réunions égal à [|2027-06-16|; |2027-10-16|]
+  assertion cas.au_moins_deux_réunions
+  assertion cas.une_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu faux
+  assertion cas.première_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu faux
+  assertion cas.une_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu faux
+  assertion cas.seconde_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestCalendrierCommissionComptesSecuriteMêmeJour:
+  cas champ d'application CalendrierCommissionComptesSecurite
+
+champ d'application TestCalendrierCommissionComptesSecuriteMêmeJour:
+  # LEGIARTI000006735605 : date de début de la version.
+  définition cas.date_d_application égal à |1996-09-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # deux réunions le même jour : la seconde porte cette date.
+  définition cas.année égal à 2027
+  définition cas.dates_des_réunions égal à [|2027-05-02|; |2027-05-02|; |2027-09-20|]
+  assertion cas.au_moins_deux_réunions
+  assertion cas.une_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu vrai
+  assertion cas.première_réunion_entre_le_15_avril_et_le_15_juin = Présent contenu vrai
+  assertion cas.une_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu vrai
+  assertion cas.seconde_réunion_entre_le_15_septembre_et_le_15_octobre = Présent contenu faux
+```
