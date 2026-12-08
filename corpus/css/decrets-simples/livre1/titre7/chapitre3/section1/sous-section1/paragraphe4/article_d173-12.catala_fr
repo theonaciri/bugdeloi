@@ -1,0 +1,166 @@
+#### Article D173-12|LEGIARTI000006735530
+
+Lorsqu'un régime spécial de retraites prévoit en faveur des assurés qui cessent d'être soumis à ce régime, sans avoir droit à une pension d'invalidité ou de vieillesse à jouissance immédiate ou différée, le remboursement des cotisations qui ont été retenues sur leur salaire, ledit remboursement n'est effectué que sous la déduction du montant des cotisations d'assurance vieillesse qu'ils auraient acquittées sous le régime général de sécurité sociale si ce régime leur avait été applicable durant la période où ils ont été soumis au régime spécial, compte tenu des dispositions du deuxième alinéa des articles D. 173-2, D. 173-5 et D. 173-9.
+
+Interface `DéductionRemboursementCotisationsSpéciales@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L'appelant fournit le remboursement prévu par le régime spécial et les cotisations d'assurance vieillesse
+fictives, établies compte tenu des articles D. 173-2, D. 173-5 ou D. 173-9. L'article ne fixe ni taux ni
+assiette.
+
+```catala
+déclaration énumération DéductionRemboursementCotisationsSpécialesStatut:
+  -- HorsChamp
+  -- DéductionCalculée
+  # TODO juridique : le texte ne dit pas si l'assuré doit la part des cotisations fictives qui dépasse le remboursement (voir Candidat AMBIGUITE).
+  -- ExcédentÀQualifier
+
+déclaration champ d'application DéductionRemboursementCotisationsSpéciales:
+  entrée date_d_application contenu date
+  entrée régime_prévoit_le_remboursement contenu booléen
+  entrée quitte_le_régime_sans_droit_à_pension contenu booléen
+  entrée remboursement_prévu_par_le_régime contenu argent
+  entrée cotisations_vieillesse_fictives contenu argent
+  résultat statut contenu DéductionRemboursementCotisationsSpécialesStatut
+  résultat montant_déduit contenu optionnel de argent
+  résultat remboursement_à_effectuer contenu optionnel de argent
+  résultat excédent_des_cotisations_fictives contenu optionnel de argent
+
+champ d'application DéductionRemboursementCotisationsSpéciales:
+  # LEGIARTI000006735530 : début de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées, CSS, article D. 173-12 : montants positifs ou nuls.
+  assertion remboursement_prévu_par_le_régime >= 0 €
+  assertion cotisations_vieillesse_fictives >= 0 €
+
+  # CSS, article D. 173-12 : le remboursement n'est effectué que sous déduction des cotisations fictives.
+  définition statut égal à
+    si non (régime_prévoit_le_remboursement et quitte_le_régime_sans_droit_à_pension) alors HorsChamp
+    sinon si cotisations_vieillesse_fictives <= remboursement_prévu_par_le_régime alors DéductionCalculée
+    sinon ExcédentÀQualifier
+
+  # CSS, article D. 173-12 : déduction du montant des cotisations fictives.
+  définition montant_déduit égal à
+    si régime_prévoit_le_remboursement et quitte_le_régime_sans_droit_à_pension et cotisations_vieillesse_fictives <= remboursement_prévu_par_le_régime
+    alors Présent contenu cotisations_vieillesse_fictives
+    sinon Absent
+
+  # CSS, article D. 173-12 : ce qui reste à rembourser ; rien quand les cotisations fictives dépassent.
+  définition remboursement_à_effectuer égal à
+    si non (régime_prévoit_le_remboursement et quitte_le_régime_sans_droit_à_pension) alors Absent
+    sinon si cotisations_vieillesse_fictives <= remboursement_prévu_par_le_régime alors Présent contenu (remboursement_prévu_par_le_régime - cotisations_vieillesse_fictives)
+    # CSS, article D. 173-12 : le remboursement ne laisse rien à verser.
+    sinon Présent contenu 0 €
+
+  # TODO juridique : le texte ne dit pas qui doit l'excédent (candidat AMBIGUITE de la fiche) : il est exposé.
+  définition excédent_des_cotisations_fictives égal à
+    si régime_prévoit_le_remboursement et quitte_le_régime_sans_droit_à_pension et cotisations_vieillesse_fictives > remboursement_prévu_par_le_régime
+    alors Présent contenu (cotisations_vieillesse_fictives - remboursement_prévu_par_le_régime)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestDéductionRemboursementCotisationsSpécialesDéduction:
+  cas champ d'application DéductionRemboursementCotisationsSpéciales
+
+champ d'application TestDéductionRemboursementCotisationsSpécialesDéduction:
+  # LEGIARTI000006735530 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 80 € de cotisations fictives sur 100 €.
+  définition cas.régime_prévoit_le_remboursement égal à vrai
+  définition cas.quitte_le_régime_sans_droit_à_pension égal à vrai
+  définition cas.remboursement_prévu_par_le_régime égal à 100 €
+  définition cas.cotisations_vieillesse_fictives égal à 80 €
+  assertion
+    selon cas.statut sous forme
+    -- DéductionCalculée : vrai
+    -- n'importe quel : faux
+  assertion cas.montant_déduit = Présent contenu 80 €
+  assertion cas.remboursement_à_effectuer = Présent contenu 20 €
+  assertion cas.excédent_des_cotisations_fictives = Absent
+
+#[test]
+déclaration champ d'application TestDéductionRemboursementCotisationsSpécialesÉgalité:
+  cas champ d'application DéductionRemboursementCotisationsSpéciales
+
+champ d'application TestDéductionRemboursementCotisationsSpécialesÉgalité:
+  # LEGIARTI000006735530 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # cotisations fictives égales au remboursement.
+  définition cas.régime_prévoit_le_remboursement égal à vrai
+  définition cas.quitte_le_régime_sans_droit_à_pension égal à vrai
+  définition cas.remboursement_prévu_par_le_régime égal à 100 €
+  définition cas.cotisations_vieillesse_fictives égal à 100 €
+  assertion
+    selon cas.statut sous forme
+    -- DéductionCalculée : vrai
+    -- n'importe quel : faux
+  assertion cas.montant_déduit = Présent contenu 100 €
+  assertion cas.remboursement_à_effectuer = Présent contenu 0 €
+  assertion cas.excédent_des_cotisations_fictives = Absent
+
+#[test]
+déclaration champ d'application TestDéductionRemboursementCotisationsSpécialesExcédent:
+  cas champ d'application DéductionRemboursementCotisationsSpéciales
+
+champ d'application TestDéductionRemboursementCotisationsSpécialesExcédent:
+  # LEGIARTI000006735530 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 150 € de cotisations fictives sur 100 €.
+  définition cas.régime_prévoit_le_remboursement égal à vrai
+  définition cas.quitte_le_régime_sans_droit_à_pension égal à vrai
+  définition cas.remboursement_prévu_par_le_régime égal à 100 €
+  définition cas.cotisations_vieillesse_fictives égal à 150 €
+  assertion
+    selon cas.statut sous forme
+    -- ExcédentÀQualifier : vrai
+    -- n'importe quel : faux
+  assertion cas.montant_déduit = Absent
+  assertion cas.remboursement_à_effectuer = Présent contenu 0 €
+  assertion cas.excédent_des_cotisations_fictives = Présent contenu 50 €
+
+#[test]
+déclaration champ d'application TestDéductionRemboursementCotisationsSpécialesSansRemboursement:
+  cas champ d'application DéductionRemboursementCotisationsSpéciales
+
+champ d'application TestDéductionRemboursementCotisationsSpécialesSansRemboursement:
+  # LEGIARTI000006735530 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # le régime ne prévoit pas de remboursement.
+  définition cas.régime_prévoit_le_remboursement égal à faux
+  définition cas.quitte_le_régime_sans_droit_à_pension égal à vrai
+  définition cas.remboursement_prévu_par_le_régime égal à 100 €
+  définition cas.cotisations_vieillesse_fictives égal à 80 €
+  assertion
+    selon cas.statut sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+  assertion cas.montant_déduit = Absent
+  assertion cas.remboursement_à_effectuer = Absent
+  assertion cas.excédent_des_cotisations_fictives = Absent
+
+#[test]
+déclaration champ d'application TestDéductionRemboursementCotisationsSpécialesAvecDroit:
+  cas champ d'application DéductionRemboursementCotisationsSpéciales
+
+champ d'application TestDéductionRemboursementCotisationsSpécialesAvecDroit:
+  # LEGIARTI000006735530 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # l'assuré a droit à une pension.
+  définition cas.régime_prévoit_le_remboursement égal à vrai
+  définition cas.quitte_le_régime_sans_droit_à_pension égal à faux
+  définition cas.remboursement_prévu_par_le_régime égal à 100 €
+  définition cas.cotisations_vieillesse_fictives égal à 80 €
+  assertion
+    selon cas.statut sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+  assertion cas.montant_déduit = Absent
+  assertion cas.remboursement_à_effectuer = Absent
+  assertion cas.excédent_des_cotisations_fictives = Absent
+```

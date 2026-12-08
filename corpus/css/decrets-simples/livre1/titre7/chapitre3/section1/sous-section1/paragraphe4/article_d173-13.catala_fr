@@ -1,0 +1,187 @@
+#### Article D173-13|LEGIARTI000006735531
+
+Lorsqu'un assuré, tributaire d'un régime spécial de retraites, a été admis à effectuer, sous ce régime, des versements rétroactifs pour des services antérieurement accomplis dans la collectivité ou l'établissement et que, pour la période correspondant à ces services, il a acquitté les versements prévus par les législations sur les retraites ouvrières et paysannes et les assurances sociales, les sommes qui ont été acquittées pour ladite période, au titre de l'assurance vieillesse, sont annulées et versées à la collectivité ou à l'établissement qui l'emploie pour être affectées, s'il y a lieu, à sa caisse de retraites. La part correspondant aux contributions personnelles de l'assuré est déduite, par ladite collectivité ou ledit établissement, des versements rétroactifs que l'intéressé doit effectuer au titre du régime spécial. L'annulation de versements prescrite au premier alinéa ci-dessus est opérée par la caisse chargée de la liquidation des droits à prestations vieillesse dans le régime général à laquelle l'intéressé était affilié en dernier lieu.
+
+Interface `AnnulationVersementsServicesRétroactifs@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L'appelant fournit, pour la période des services, la part personnelle et l'autre part versées à l'assurance
+vieillesse ainsi que les versements rétroactifs dus. L'affectation à la caisse de retraites de l'employeur et
+la caisse qui opère l'annulation n'ont pas de sortie.
+
+```catala
+déclaration énumération AnnulationVersementsServicesRétroactifsStatut:
+  -- HorsChamp
+  -- DéductionCalculée
+  # TODO juridique : le texte ne dit pas ce que devient la part personnelle qui dépasse les versements dus (voir Candidat AMBIGUITE).
+  -- ExcédentÀQualifier
+
+déclaration champ d'application AnnulationVersementsServicesRétroactifs:
+  entrée date_d_application contenu date
+  entrée admis_aux_versements_rétroactifs contenu booléen
+  entrée versements_sociaux_acquittés_pour_la_période contenu booléen
+  entrée part_personnelle_vieillesse contenu argent
+  entrée autre_part_vieillesse contenu argent
+  entrée versements_rétroactifs_dus contenu argent
+  résultat statut contenu AnnulationVersementsServicesRétroactifsStatut
+  résultat somme_annulée_versée_à_l_employeur contenu optionnel de argent
+  résultat déduction_sur_les_versements_rétroactifs contenu optionnel de argent
+  résultat versements_rétroactifs_restant_dus contenu optionnel de argent
+  résultat excédent_de_la_part_personnelle contenu optionnel de argent
+
+champ d'application AnnulationVersementsServicesRétroactifs:
+  # LEGIARTI000006735531 : début de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées, CSS, article D. 173-13 : montants positifs ou nuls.
+  assertion part_personnelle_vieillesse >= 0 €
+  assertion autre_part_vieillesse >= 0 €
+  assertion versements_rétroactifs_dus >= 0 €
+
+  # CSS, article D. 173-13 : champ puis déduction de la part personnelle.
+  définition statut égal à
+    si non (admis_aux_versements_rétroactifs et versements_sociaux_acquittés_pour_la_période) alors HorsChamp
+    sinon si part_personnelle_vieillesse <= versements_rétroactifs_dus alors DéductionCalculée
+    sinon ExcédentÀQualifier
+
+  # CSS, article D. 173-13, première phrase : les sommes de l'assurance vieillesse sont annulées et versées à
+  # l'employeur.
+  définition somme_annulée_versée_à_l_employeur égal à
+    si admis_aux_versements_rétroactifs et versements_sociaux_acquittés_pour_la_période
+    alors Présent contenu (part_personnelle_vieillesse + autre_part_vieillesse)
+    sinon Absent
+
+  # CSS, article D. 173-13, deuxième phrase : la part personnelle est déduite des versements rétroactifs.
+  définition déduction_sur_les_versements_rétroactifs égal à
+    si admis_aux_versements_rétroactifs et versements_sociaux_acquittés_pour_la_période et part_personnelle_vieillesse <= versements_rétroactifs_dus
+    alors Présent contenu part_personnelle_vieillesse
+    sinon Absent
+
+  # CSS, article D. 173-13, deuxième phrase : solde des versements rétroactifs.
+  définition versements_rétroactifs_restant_dus égal à
+    si non (admis_aux_versements_rétroactifs et versements_sociaux_acquittés_pour_la_période) alors Absent
+    sinon si part_personnelle_vieillesse <= versements_rétroactifs_dus alors Présent contenu (versements_rétroactifs_dus - part_personnelle_vieillesse)
+    # CSS, article D. 173-13 : plus rien à verser quand la part personnelle dépasse.
+    sinon Présent contenu 0 €
+
+  # TODO juridique : sort de la part personnelle qui dépasse les versements dus (candidat AMBIGUITE de la
+  # fiche) : l'excédent est exposé sans destinataire.
+  définition excédent_de_la_part_personnelle égal à
+    si admis_aux_versements_rétroactifs et versements_sociaux_acquittés_pour_la_période et part_personnelle_vieillesse > versements_rétroactifs_dus
+    alors Présent contenu (part_personnelle_vieillesse - versements_rétroactifs_dus)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestAnnulationVersementsServicesRétroactifsDéduction:
+  cas champ d'application AnnulationVersementsServicesRétroactifs
+
+champ d'application TestAnnulationVersementsServicesRétroactifsDéduction:
+  # LEGIARTI000006735531 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # part personnelle de 80 € sur 100 € dus.
+  définition cas.admis_aux_versements_rétroactifs égal à vrai
+  définition cas.versements_sociaux_acquittés_pour_la_période égal à vrai
+  définition cas.part_personnelle_vieillesse égal à 80 €
+  définition cas.autre_part_vieillesse égal à 40 €
+  définition cas.versements_rétroactifs_dus égal à 100 €
+  assertion
+    selon cas.statut sous forme
+    -- DéductionCalculée : vrai
+    -- n'importe quel : faux
+  assertion cas.somme_annulée_versée_à_l_employeur = Présent contenu 120 €
+  assertion cas.déduction_sur_les_versements_rétroactifs = Présent contenu 80 €
+  assertion cas.versements_rétroactifs_restant_dus = Présent contenu 20 €
+  assertion cas.excédent_de_la_part_personnelle = Absent
+
+#[test]
+déclaration champ d'application TestAnnulationVersementsServicesRétroactifsÉgalité:
+  cas champ d'application AnnulationVersementsServicesRétroactifs
+
+champ d'application TestAnnulationVersementsServicesRétroactifsÉgalité:
+  # LEGIARTI000006735531 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # part personnelle égale aux versements dus.
+  définition cas.admis_aux_versements_rétroactifs égal à vrai
+  définition cas.versements_sociaux_acquittés_pour_la_période égal à vrai
+  définition cas.part_personnelle_vieillesse égal à 100 €
+  définition cas.autre_part_vieillesse égal à 0 €
+  définition cas.versements_rétroactifs_dus égal à 100 €
+  assertion
+    selon cas.statut sous forme
+    -- DéductionCalculée : vrai
+    -- n'importe quel : faux
+  assertion cas.somme_annulée_versée_à_l_employeur = Présent contenu 100 €
+  assertion cas.déduction_sur_les_versements_rétroactifs = Présent contenu 100 €
+  assertion cas.versements_rétroactifs_restant_dus = Présent contenu 0 €
+  assertion cas.excédent_de_la_part_personnelle = Absent
+
+#[test]
+déclaration champ d'application TestAnnulationVersementsServicesRétroactifsExcédent:
+  cas champ d'application AnnulationVersementsServicesRétroactifs
+
+champ d'application TestAnnulationVersementsServicesRétroactifsExcédent:
+  # LEGIARTI000006735531 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # part personnelle de 150 € sur 100 € dus.
+  définition cas.admis_aux_versements_rétroactifs égal à vrai
+  définition cas.versements_sociaux_acquittés_pour_la_période égal à vrai
+  définition cas.part_personnelle_vieillesse égal à 150 €
+  définition cas.autre_part_vieillesse égal à 40 €
+  définition cas.versements_rétroactifs_dus égal à 100 €
+  assertion
+    selon cas.statut sous forme
+    -- ExcédentÀQualifier : vrai
+    -- n'importe quel : faux
+  assertion cas.somme_annulée_versée_à_l_employeur = Présent contenu 190 €
+  assertion cas.déduction_sur_les_versements_rétroactifs = Absent
+  assertion cas.versements_rétroactifs_restant_dus = Présent contenu 0 €
+  assertion cas.excédent_de_la_part_personnelle = Présent contenu 50 €
+
+#[test]
+déclaration champ d'application TestAnnulationVersementsServicesRétroactifsNonAdmis:
+  cas champ d'application AnnulationVersementsServicesRétroactifs
+
+champ d'application TestAnnulationVersementsServicesRétroactifsNonAdmis:
+  # LEGIARTI000006735531 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # pas de versements rétroactifs admis.
+  définition cas.admis_aux_versements_rétroactifs égal à faux
+  définition cas.versements_sociaux_acquittés_pour_la_période égal à vrai
+  définition cas.part_personnelle_vieillesse égal à 80 €
+  définition cas.autre_part_vieillesse égal à 40 €
+  définition cas.versements_rétroactifs_dus égal à 100 €
+  assertion
+    selon cas.statut sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+  assertion cas.somme_annulée_versée_à_l_employeur = Absent
+  assertion cas.déduction_sur_les_versements_rétroactifs = Absent
+  assertion cas.versements_rétroactifs_restant_dus = Absent
+  assertion cas.excédent_de_la_part_personnelle = Absent
+
+#[test]
+déclaration champ d'application TestAnnulationVersementsServicesRétroactifsSansVersements:
+  cas champ d'application AnnulationVersementsServicesRétroactifs
+
+champ d'application TestAnnulationVersementsServicesRétroactifsSansVersements:
+  # LEGIARTI000006735531 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucun versement social pour la période.
+  définition cas.admis_aux_versements_rétroactifs égal à vrai
+  définition cas.versements_sociaux_acquittés_pour_la_période égal à faux
+  définition cas.part_personnelle_vieillesse égal à 80 €
+  définition cas.autre_part_vieillesse égal à 40 €
+  définition cas.versements_rétroactifs_dus égal à 100 €
+  assertion
+    selon cas.statut sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+  assertion cas.somme_annulée_versée_à_l_employeur = Absent
+  assertion cas.déduction_sur_les_versements_rétroactifs = Absent
+  assertion cas.versements_rétroactifs_restant_dus = Absent
+  assertion cas.excédent_de_la_part_personnelle = Absent
+```

@@ -1,0 +1,198 @@
+#### Article D173-11|LEGIARTI000006735529
+
+En cas de décès de l'assuré, le conjoint survivant peut prétendre à la pension de réversion prévue à l'article L. 353-1, si les conditions exigées par ledit article se trouvent remplies. Le montant de l'avantage de réversion dont le conjoint survivant est éventuellement titulaire au titre du régime spécial de retraites dont relevait le " de cujus " est imputé sur la pension mise à la charge de ce régime en application du présent article. La liquidation de la pension et le service des arrérages sont effectués par le régime spécial de retraites auquel le de cujus était affilié.
+
+Interface `RéversionRégimeQuitté@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L'appelant qualifie le de cujus et les conditions de l'article L. 353-1, puis fournit la pension à la charge
+du régime spécial et l'avantage de réversion. La liquidation et le service des arrérages, confiés au régime
+spécial, n'ont pas de sortie.
+
+```catala
+déclaration énumération RéversionRégimeQuittéStatut:
+  -- HorsChampDeLArticle
+  -- ConditionsDeRéversionNonRemplies
+  -- RéversionOuverteMontantsÀÉtablir
+  -- RéversionOuverte
+
+déclaration champ d'application RéversionRégimeQuitté:
+  entrée date_d_application contenu date
+  entrée assuré_du_3_de_l_article_d173_1 contenu booléen
+  entrée conditions_de_l_article_l353_1_remplies contenu booléen
+  entrée pension_à_la_charge_du_régime_spécial contenu optionnel de argent
+  entrée avantage_de_réversion_du_régime_spécial contenu optionnel de argent
+  résultat statut contenu RéversionRégimeQuittéStatut
+  résultat montant_imputé contenu optionnel de argent
+  résultat reste_à_la_charge_du_régime contenu optionnel de argent
+
+champ d'application RéversionRégimeQuitté:
+  # LEGIARTI000006735529 : début de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées, CSS, article D. 173-11 : montants présents positifs ou nuls.
+  assertion
+    selon pension_à_la_charge_du_régime_spécial sous forme
+    -- Absent : vrai
+    -- Présent contenu montant :
+      # CSS, article D. 173-11 : montant positif ou nul (fiche d'analyse).
+      montant >= 0 €
+  assertion
+    selon avantage_de_réversion_du_régime_spécial sous forme
+    -- Absent : vrai
+    -- Présent contenu montant :
+      # CSS, article D. 173-11 : montant positif ou nul (fiche d'analyse).
+      montant >= 0 €
+
+  # CSS, article D. 173-11, première phrase : réversion si les conditions de l'article L. 353-1 sont remplies.
+  définition statut égal à
+    si non assuré_du_3_de_l_article_d173_1 alors HorsChampDeLArticle
+    sinon si non conditions_de_l_article_l353_1_remplies alors ConditionsDeRéversionNonRemplies
+    sinon
+      (selon pension_à_la_charge_du_régime_spécial sous forme
+      -- Absent : RéversionOuverteMontantsÀÉtablir
+      -- Présent contenu pension :
+        (selon avantage_de_réversion_du_régime_spécial sous forme
+        -- Absent : RéversionOuverteMontantsÀÉtablir
+        -- Présent contenu avantage : RéversionOuverte))
+
+  # CSS, article D. 173-11, deuxième phrase : l'avantage est imputé sur la pension à la charge du régime, sans
+  # report de l'excédent.
+  définition montant_imputé égal à
+    si non (assuré_du_3_de_l_article_d173_1 et conditions_de_l_article_l353_1_remplies) alors Absent
+    sinon
+      (selon pension_à_la_charge_du_régime_spécial sous forme
+      -- Absent : Absent
+      -- Présent contenu pension :
+        (selon avantage_de_réversion_du_régime_spécial sous forme
+        -- Absent : Absent
+        -- Présent contenu avantage : Présent contenu (Argent.min de avantage, pension)))
+
+  # CSS, article D. 173-11, deuxième phrase : pension à la charge du régime après imputation.
+  définition reste_à_la_charge_du_régime égal à
+    selon montant_imputé sous forme
+    -- Absent : Absent
+    -- Présent contenu imputé :
+      (selon pension_à_la_charge_du_régime_spécial sous forme
+      -- Absent : Absent
+      -- Présent contenu pension : Présent contenu (pension - imputé))
+
+#[test]
+déclaration champ d'application TestRéversionRégimeQuittéImputation:
+  cas champ d'application RéversionRégimeQuitté
+
+champ d'application TestRéversionRégimeQuittéImputation:
+  # LEGIARTI000006735529 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # avantage de 300 € sur une pension de 1 000 €.
+  définition cas.assuré_du_3_de_l_article_d173_1 égal à vrai
+  définition cas.conditions_de_l_article_l353_1_remplies égal à vrai
+  définition cas.pension_à_la_charge_du_régime_spécial égal à Présent contenu 1 000 €
+  définition cas.avantage_de_réversion_du_régime_spécial égal à Présent contenu 300 €
+  assertion
+    selon cas.statut sous forme
+    -- RéversionOuverte : vrai
+    -- n'importe quel : faux
+  assertion cas.montant_imputé = Présent contenu 300 €
+  assertion cas.reste_à_la_charge_du_régime = Présent contenu 700 €
+
+#[test]
+déclaration champ d'application TestRéversionRégimeQuittéPlafonnée:
+  cas champ d'application RéversionRégimeQuitté
+
+champ d'application TestRéversionRégimeQuittéPlafonnée:
+  # LEGIARTI000006735529 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # avantage de 1 200 € limité à la pension de 1 000 €.
+  définition cas.assuré_du_3_de_l_article_d173_1 égal à vrai
+  définition cas.conditions_de_l_article_l353_1_remplies égal à vrai
+  définition cas.pension_à_la_charge_du_régime_spécial égal à Présent contenu 1 000 €
+  définition cas.avantage_de_réversion_du_régime_spécial égal à Présent contenu 1 200 €
+  assertion
+    selon cas.statut sous forme
+    -- RéversionOuverte : vrai
+    -- n'importe quel : faux
+  assertion cas.montant_imputé = Présent contenu 1 000 €
+  assertion cas.reste_à_la_charge_du_régime = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestRéversionRégimeQuittéPensionAbsente:
+  cas champ d'application RéversionRégimeQuitté
+
+champ d'application TestRéversionRégimeQuittéPensionAbsente:
+  # LEGIARTI000006735529 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # pension non établie.
+  définition cas.assuré_du_3_de_l_article_d173_1 égal à vrai
+  définition cas.conditions_de_l_article_l353_1_remplies égal à vrai
+  définition cas.pension_à_la_charge_du_régime_spécial égal à Absent
+  définition cas.avantage_de_réversion_du_régime_spécial égal à Présent contenu 300 €
+  assertion
+    selon cas.statut sous forme
+    -- RéversionOuverteMontantsÀÉtablir : vrai
+    -- n'importe quel : faux
+  assertion cas.montant_imputé = Absent
+  assertion cas.reste_à_la_charge_du_régime = Absent
+
+#[test]
+déclaration champ d'application TestRéversionRégimeQuittéAvantageAbsent:
+  cas champ d'application RéversionRégimeQuitté
+
+champ d'application TestRéversionRégimeQuittéAvantageAbsent:
+  # LEGIARTI000006735529 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # avantage non établi.
+  définition cas.assuré_du_3_de_l_article_d173_1 égal à vrai
+  définition cas.conditions_de_l_article_l353_1_remplies égal à vrai
+  définition cas.pension_à_la_charge_du_régime_spécial égal à Présent contenu 1 000 €
+  définition cas.avantage_de_réversion_du_régime_spécial égal à Absent
+  assertion
+    selon cas.statut sous forme
+    -- RéversionOuverteMontantsÀÉtablir : vrai
+    -- n'importe quel : faux
+  assertion cas.montant_imputé = Absent
+  assertion cas.reste_à_la_charge_du_régime = Absent
+
+#[test]
+déclaration champ d'application TestRéversionRégimeQuittéSansConditions:
+  cas champ d'application RéversionRégimeQuitté
+
+champ d'application TestRéversionRégimeQuittéSansConditions:
+  # LEGIARTI000006735529 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # conditions de l'article L. 353-1 non remplies.
+  définition cas.assuré_du_3_de_l_article_d173_1 égal à vrai
+  définition cas.conditions_de_l_article_l353_1_remplies égal à faux
+  définition cas.pension_à_la_charge_du_régime_spécial égal à Présent contenu 1 000 €
+  définition cas.avantage_de_réversion_du_régime_spécial égal à Présent contenu 300 €
+  assertion
+    selon cas.statut sous forme
+    -- ConditionsDeRéversionNonRemplies : vrai
+    -- n'importe quel : faux
+  assertion cas.montant_imputé = Absent
+  assertion cas.reste_à_la_charge_du_régime = Absent
+
+#[test]
+déclaration champ d'application TestRéversionRégimeQuittéHorsChamp:
+  cas champ d'application RéversionRégimeQuitté
+
+champ d'application TestRéversionRégimeQuittéHorsChamp:
+  # LEGIARTI000006735529 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # de cujus hors du 3° de l'article D. 173-1.
+  définition cas.assuré_du_3_de_l_article_d173_1 égal à faux
+  définition cas.conditions_de_l_article_l353_1_remplies égal à vrai
+  définition cas.pension_à_la_charge_du_régime_spécial égal à Présent contenu 1 000 €
+  définition cas.avantage_de_réversion_du_régime_spécial égal à Présent contenu 300 €
+  assertion
+    selon cas.statut sous forme
+    -- HorsChampDeLArticle : vrai
+    -- n'importe quel : faux
+  assertion cas.montant_imputé = Absent
+  assertion cas.reste_à_la_charge_du_régime = Absent
+```

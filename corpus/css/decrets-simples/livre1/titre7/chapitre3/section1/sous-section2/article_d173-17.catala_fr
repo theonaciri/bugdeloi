@@ -1,0 +1,80 @@
+#### Article D173-17|LEGIARTI000006735536
+
+Pour l'application de l'article précédent, en ce qui concerne les militaires tributaires du code des pensions civiles et militaires de retraite, il est effectué chaque année, au profit de l'agence centrale des organismes de sécurité sociale, un versement forfaitaire pour l'ensemble des militaires ayant quitté l'armée sans droit à pension au cours de l'année civile précédente. Le montant de ce versement est fixé annuellement par décision concertée du ministre chargé de la sécurité sociale, du ministre chargé de la défense et du ministre chargé du budget, compte tenu du montant moyen de la solde des militaires quittant l'armée sans droit à pension.
+
+Interface `VersementForfaitaireMilitairesSansPension@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L'appelant fournit les départs de militaires. La sortie liste ceux que couvre le versement forfaitaire de
+l'année. Son montant est fixé par décision ministérielle et n'est pas calculé.
+
+```catala
+déclaration structure VersementForfaitaireMilitairesSansPensionDépart:
+  donnée militaire contenu entier
+  donnée année_du_départ contenu entier
+  donnée tributaire_du_code_des_pensions contenu booléen
+  donnée droit_à_pension contenu booléen
+
+déclaration champ d'application VersementForfaitaireMilitairesSansPension:
+  entrée date_d_application contenu date
+  entrée année_du_versement contenu entier
+  entrée départs contenu liste de VersementForfaitaireMilitairesSansPensionDépart
+  résultat départs_couverts contenu liste de VersementForfaitaireMilitairesSansPensionDépart
+
+champ d'application VersementForfaitaireMilitairesSansPension:
+  # LEGIARTI000006735536 : début de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D. 173-17, première phrase : militaires tributaires du code des pensions ayant quitté l'armée
+  # sans droit à pension au cours de l'année civile précédente.
+  définition départs_couverts égal à
+    liste de départ parmi départs
+      tel que départ.tributaire_du_code_des_pensions
+        et non départ.droit_à_pension
+        # CSS, article D. 173-17 : « au cours de l'année civile précédente », une année avant le versement.
+        et départ.année_du_départ = année_du_versement - 1
+
+#[test]
+déclaration champ d'application TestVersementForfaitaireMilitairesSansPensionFiltre:
+  cas champ d'application VersementForfaitaireMilitairesSansPension
+
+champ d'application TestVersementForfaitaireMilitairesSansPensionFiltre:
+  # LEGIARTI000006735536 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # seuls les militaires 1 et 6 sont couverts par le versement de 2026.
+  définition cas.année_du_versement égal à 2026
+  définition cas.départs égal à 
+    [VersementForfaitaireMilitairesSansPensionDépart { -- militaire: 1 -- année_du_départ: 2025 -- tributaire_du_code_des_pensions: vrai -- droit_à_pension: faux };
+     VersementForfaitaireMilitairesSansPensionDépart { -- militaire: 2 -- année_du_départ: 2024 -- tributaire_du_code_des_pensions: vrai -- droit_à_pension: faux };
+     VersementForfaitaireMilitairesSansPensionDépart { -- militaire: 3 -- année_du_départ: 2026 -- tributaire_du_code_des_pensions: vrai -- droit_à_pension: faux };
+     VersementForfaitaireMilitairesSansPensionDépart { -- militaire: 4 -- année_du_départ: 2025 -- tributaire_du_code_des_pensions: faux -- droit_à_pension: faux };
+     VersementForfaitaireMilitairesSansPensionDépart { -- militaire: 5 -- année_du_départ: 2025 -- tributaire_du_code_des_pensions: vrai -- droit_à_pension: vrai };
+     VersementForfaitaireMilitairesSansPensionDépart { -- militaire: 6 -- année_du_départ: 2025 -- tributaire_du_code_des_pensions: vrai -- droit_à_pension: faux }]
+  assertion (nombre de cas.départs_couverts) = 2
+  assertion
+    pour tout départ parmi cas.départs_couverts on a
+      départ.militaire = 1 ou départ.militaire = 6
+  assertion
+    existe départ parmi cas.départs_couverts tel que départ.militaire = 1
+  assertion
+    existe départ parmi cas.départs_couverts tel que départ.militaire = 6
+
+#[test]
+déclaration champ d'application TestVersementForfaitaireMilitairesSansPensionAutreAnnée:
+  cas champ d'application VersementForfaitaireMilitairesSansPension
+
+champ d'application TestVersementForfaitaireMilitairesSansPensionAutreAnnée:
+  # LEGIARTI000006735536 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucun départ en 2030 : le versement de 2031 ne couvre personne.
+  définition cas.année_du_versement égal à 2031
+  définition cas.départs égal à 
+    [VersementForfaitaireMilitairesSansPensionDépart { -- militaire: 1 -- année_du_départ: 2025 -- tributaire_du_code_des_pensions: vrai -- droit_à_pension: faux };
+     VersementForfaitaireMilitairesSansPensionDépart { -- militaire: 2 -- année_du_départ: 2024 -- tributaire_du_code_des_pensions: vrai -- droit_à_pension: faux };
+     VersementForfaitaireMilitairesSansPensionDépart { -- militaire: 3 -- année_du_départ: 2026 -- tributaire_du_code_des_pensions: vrai -- droit_à_pension: faux };
+     VersementForfaitaireMilitairesSansPensionDépart { -- militaire: 4 -- année_du_départ: 2025 -- tributaire_du_code_des_pensions: faux -- droit_à_pension: faux };
+     VersementForfaitaireMilitairesSansPensionDépart { -- militaire: 5 -- année_du_départ: 2025 -- tributaire_du_code_des_pensions: vrai -- droit_à_pension: vrai };
+     VersementForfaitaireMilitairesSansPensionDépart { -- militaire: 6 -- année_du_départ: 2025 -- tributaire_du_code_des_pensions: vrai -- droit_à_pension: faux }]
+  assertion (nombre de cas.départs_couverts) = 0
+```
