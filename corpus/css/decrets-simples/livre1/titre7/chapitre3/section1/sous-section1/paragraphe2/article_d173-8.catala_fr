@@ -1,0 +1,634 @@
+#### Article D173-8|LEGIARTI000006735526
+
+En cas de décès de l'assuré, le conjoint survivant peut prétendre à la pension de réversion prévue à l'article L. 353-1 si les conditions exigées par ledit article se trouvent remplies. Le montant de la pension est déterminé sans tenir compte des avantages de réversion dont le conjoint survivant est éventuellement titulaire au titre des régimes spéciaux de retraites auxquels avait été affilié le de cujus. Chaque régime auquel le de cujus a été assujetti supporte la charge de la prestation qui lui incombe sur la base des seules périodes valables au regard dudit régime, postérieures au 30 juin 1930 et antérieures à la date de l'entrée en jouissance de la pension attribuée en application de l'article D. 173-6 ou à la date du décès. L'avantage de réversion dont le conjoint survivant est titulaire au titre d'un régime spécial est imputé sur la fraction de pension mise à la charge de ce régime en application du présent article. Les avantages auxquels le conjoint survivant peut prétendre en application du présent article sont liquidés par le régime spécial de retraites auquel le de cujus était affilié en dernier lieu. Chaque régime effectue le service de la fraction des avantages dont il a la charge. Les dispositions du présent article ne sont pas applicables aux conjoints survivants titulaires d'un avantage de réversion au titre de chacun des régimes spéciaux auxquels le de cujus avait été soumis.
+
+Interface `RéversionPlusieursRégimesSpéciaux@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L’appelant qualifie le champ, les conditions de l’article L. 353-1 et, le cas échéant, la lecture des périodes situées après l’entrée en jouissance. Les sorties donnent le statut, le régime liquidateur, les périodes et l’imputation par régime.
+
+```catala
+déclaration énumération RéversionPlusieursRégimesSpéciauxStatut:
+  -- HorsChampDeLArticleD173_1
+  -- ArticleNonApplicable
+  # TODO juridique : le texte ne dit pas si l'exclusion de l'assuré par l'article D. 173-7 écarte aussi la réversion de son conjoint (voir Candidat AMBIGUITE).
+  -- ExclusionDeLAssuréÀQualifier
+  -- ConditionsDeRéversionNonRemplies
+  -- RéversionOuverte
+
+déclaration structure RéversionPlusieursRégimesSpéciauxPériode:
+  donnée régime contenu entier
+  donnée début contenu date
+  donnée fin contenu date
+  donnée valable_pour_ce_régime contenu booléen
+
+déclaration structure RéversionPlusieursRégimesSpéciauxCharge:
+  donnée régime contenu entier
+  donnée titulaire_d_un_avantage_de_réversion contenu booléen
+  donnée fraction_à_charge contenu argent
+  donnée avantage_de_réversion contenu argent
+
+déclaration structure RéversionPlusieursRégimesSpéciauxImputation:
+  donnée régime contenu entier
+  donnée montant_imputé contenu argent
+  donnée reste_à_servir contenu argent
+
+déclaration champ d'application RéversionPlusieursRégimesSpéciaux:
+  entrée date_d_application contenu date
+  entrée assuré_du_2_de_l_article_d173_1 contenu booléen
+  entrée assuré_écarté_par_l_article_d173_7 contenu booléen
+  entrée conditions_de_l_article_l353_1_remplies contenu booléen
+  entrée date_du_décès contenu date
+  entrée entrée_en_jouissance_attribuée contenu optionnel de date
+  entrée lecture_retenant_les_périodes_après_jouissance contenu optionnel de booléen
+  entrée périodes contenu liste de RéversionPlusieursRégimesSpéciauxPériode
+  entrée charges contenu liste de RéversionPlusieursRégimesSpéciauxCharge
+  résultat statut contenu RéversionPlusieursRégimesSpéciauxStatut
+  # TODO juridique : le texte ne dit pas si le dernier régime est le dernier quitté ou le dernier rejoint ; le résultat reste absent quand ces deux lectures ne désignent pas un même régime, seul (voir Candidat AMBIGUITE).
+  résultat régime_liquidateur contenu optionnel de entier
+  résultat périodes_retenues contenu liste de RéversionPlusieursRégimesSpéciauxPériode
+  # TODO juridique : le texte borne les périodes à l'entrée en jouissance « ou » à la date du décès ; les périodes situées entre les deux sont à qualifier (voir Candidat AMBIGUITE).
+  résultat périodes_à_qualifier contenu liste de RéversionPlusieursRégimesSpéciauxPériode
+  résultat imputations contenu liste de RéversionPlusieursRégimesSpéciauxImputation
+  interne prolonge_une_affiliation contenu booléen dépend de ligne contenu RéversionPlusieursRégimesSpéciauxPériode
+  interne quittées_le_plus_tard contenu liste de RéversionPlusieursRégimesSpéciauxPériode
+  interne débuts_d_affiliation contenu liste de RéversionPlusieursRégimesSpéciauxPériode
+  interne rejointes_le_plus_tard contenu liste de RéversionPlusieursRégimesSpéciauxPériode
+  interne dernier_régime contenu optionnel de entier
+  interne réversion_ouverte contenu booléen
+  interne après_jouissance contenu booléen dépend de ligne contenu RéversionPlusieursRégimesSpéciauxPériode
+
+champ d'application RéversionPlusieursRégimesSpéciaux:
+  # CSS, article D173-8, LEGIARTI000006735526 : version applicable à compter du 21 décembre 1985.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D173-8 : cohérence des entrées, listes non vides (0 exclu).
+  assertion (nombre de périodes) > 0 et (nombre de charges) > 0
+  # CSS, article D173-8 : cohérence des entrées, l'entrée en jouissance présente ne suit pas le décès.
+  assertion
+    selon entrée_en_jouissance_attribuée sous forme
+    -- Absent : vrai
+    -- Présent contenu jouissance : jouissance <= date_du_décès
+  # CSS, article D173-8 : cohérence des entrées, aucune période ne chevauche le 1er juillet 1930, l'entrée en jouissance ni le décès.
+  assertion pour tout ligne parmi périodes on a
+    # CSS, article D173-8 : « postérieures au 30 juin 1930 ».
+    non (ligne.début < |1930-07-01| et ligne.fin >= |1930-07-01|)
+    et non (ligne.début < date_du_décès et ligne.fin >= date_du_décès)
+    et
+      (selon entrée_en_jouissance_attribuée sous forme
+       -- Absent : vrai
+       -- Présent contenu jouissance : non (ligne.début < jouissance et ligne.fin >= jouissance))
+  # CSS, article D173-8 : cohérence des entrées, chaque régime une seule fois (1) dans les charges.
+  assertion pour tout charge parmi charges on a
+    (nombre de (liste de autre parmi charges tel que autre.régime = charge.régime)) = 1
+    et (existe ligne parmi périodes tel que ligne.régime = charge.régime)
+  assertion pour tout ligne parmi périodes on a
+    (existe charge parmi charges tel que charge.régime = ligne.régime)
+  # CSS, article D173-8 : cohérence des entrées, montants positifs ou nuls (0 €).
+  assertion pour tout charge parmi charges on a
+    charge.fraction_à_charge >= 0 € et charge.avantage_de_réversion >= 0 €
+
+  # CSS, article D173-8 : une ligne qui commence au plus tard le lendemain de la fin d'une ligne antérieure
+  # du même régime prolonge la même affiliation.
+  définition prolonge_une_affiliation de ligne égal à
+    existe antérieure parmi périodes tel que
+      antérieure.régime = ligne.régime
+      et antérieure.début < ligne.début
+      # Article D173-8 (fiche) : lendemain de la fin, soit un jour.
+      et ligne.début <= antérieure.fin + 1 jour
+
+  définition quittées_le_plus_tard égal à
+    liste de ligne parmi périodes
+    tel que (pour tout autre parmi périodes on a autre.fin <= ligne.fin)
+
+  définition débuts_d_affiliation égal à
+    liste de ligne parmi périodes tel que non (prolonge_une_affiliation de ligne)
+
+  définition rejointes_le_plus_tard égal à
+    liste de ligne parmi débuts_d_affiliation
+    tel que (pour tout autre parmi débuts_d_affiliation on a autre.début <= ligne.début)
+
+  # TODO juridique : « affilié en dernier lieu » ; un régime n'est désigné que si les deux lectures
+  # (quitté le plus tard, rejoint le plus tard) donnent le même, seul (fiche, candidat AMBIGUITE).
+  définition dernier_régime égal à
+    si
+      (pour tout quittée parmi quittées_le_plus_tard on a
+         (pour tout rejointe parmi rejointes_le_plus_tard on a quittée.régime = rejointe.régime))
+    alors Présent contenu
+      (combine tout quittée parmi quittées_le_plus_tard dans retenu
+       # CSS, article D173-8 : valeur de départ sans effet (0), la liste des périodes n'est jamais vide.
+       initialement 0
+       avec quittée.régime)
+    sinon Absent
+
+  # CSS, article D173-8, septième phrase puis première phrase, dans l'ordre de la fiche.
+  # TODO juridique : effet sur le conjoint de l'exclusion de l'assuré par l'article D. 173-7.
+  définition statut égal à
+    si non assuré_du_2_de_l_article_d173_1 alors RéversionPlusieursRégimesSpéciauxStatut.HorsChampDeLArticleD173_1
+    sinon si (pour tout charge parmi charges on a charge.titulaire_d_un_avantage_de_réversion) alors
+      RéversionPlusieursRégimesSpéciauxStatut.ArticleNonApplicable
+    sinon si assuré_écarté_par_l_article_d173_7 alors RéversionPlusieursRégimesSpéciauxStatut.ExclusionDeLAssuréÀQualifier
+    sinon si non conditions_de_l_article_l353_1_remplies alors RéversionPlusieursRégimesSpéciauxStatut.ConditionsDeRéversionNonRemplies
+    sinon RéversionPlusieursRégimesSpéciauxStatut.RéversionOuverte
+
+  définition réversion_ouverte égal à
+    selon statut sous forme
+    -- RéversionOuverte : vrai
+    -- n'importe quel : faux
+
+  # CSS, article D173-8, cinquième phrase : liquidation par le régime d'affiliation en dernier lieu.
+  définition régime_liquidateur égal à
+    si réversion_ouverte alors dernier_régime sinon Absent
+
+  # Période commencée à l'entrée en jouissance ou après, et terminée avant le décès.
+  définition après_jouissance de ligne égal à
+    selon entrée_en_jouissance_attribuée sous forme
+    -- Absent : faux
+    -- Présent contenu jouissance : ligne.début >= jouissance et ligne.fin < date_du_décès
+
+  # CSS, article D173-8, troisième phrase : périodes valables, après le 30 juin 1930, avant l'entrée en
+  # jouissance ou le décès.
+  # TODO juridique : périodes entre l'entrée en jouissance et le décès (fiche, candidat AMBIGUITE).
+  définition périodes_retenues égal à
+    liste de ligne parmi périodes
+    tel que
+      réversion_ouverte
+      et ligne.valable_pour_ce_régime
+      # CSS, article D173-8 : postérieures au 30 juin 1930.
+      et ligne.début >= |1930-07-01|
+      et
+        ((selon entrée_en_jouissance_attribuée sous forme
+          -- Absent : ligne.fin < date_du_décès
+          -- Présent contenu jouissance : ligne.fin < jouissance)
+         ou
+         ((après_jouissance de ligne)
+          et
+            (selon lecture_retenant_les_périodes_après_jouissance sous forme
+             -- Absent : faux
+             -- Présent contenu retenir : retenir)))
+
+  définition périodes_à_qualifier égal à
+    liste de ligne parmi périodes
+    tel que
+      réversion_ouverte
+      et ligne.valable_pour_ce_régime
+      # CSS, article D173-8 : postérieures au 30 juin 1930.
+      et ligne.début >= |1930-07-01|
+      et (après_jouissance de ligne)
+      et
+        (selon lecture_retenant_les_périodes_après_jouissance sous forme
+         -- Absent : vrai
+         -- Présent contenu retenir : faux)
+
+  # CSS, article D173-8, quatrième et sixième phrases : imputation sur la fraction du même régime, sans report.
+  définition imputations égal à
+    transforme chaque charge
+    parmi (liste de c parmi charges tel que réversion_ouverte)
+    en
+      (RéversionPlusieursRégimesSpéciauxImputation {
+        -- régime: charge.régime
+        -- montant_imputé:
+          (si charge.avantage_de_réversion < charge.fraction_à_charge
+           alors charge.avantage_de_réversion sinon charge.fraction_à_charge)
+        -- reste_à_servir:
+          (si charge.avantage_de_réversion < charge.fraction_à_charge
+           # CSS, article D173-8 : aucun reste négatif, 0 € quand l'avantage atteint la fraction.
+           alors charge.fraction_à_charge - charge.avantage_de_réversion sinon 0 €)
+      })
+
+#[test]
+déclaration champ d'application TestRéversionPlusieursRégimesSpéciaux:
+  ouverte champ d'application RéversionPlusieursRégimesSpéciaux
+  article_non_applicable champ d'application RéversionPlusieursRégimesSpéciaux
+  assuré_écarté champ d'application RéversionPlusieursRégimesSpéciaux
+  sans_conditions champ d'application RéversionPlusieursRégimesSpéciaux
+  hors_champ champ d'application RéversionPlusieursRégimesSpéciaux
+  à_qualifier champ d'application RéversionPlusieursRégimesSpéciaux
+  lecture_retient champ d'application RéversionPlusieursRégimesSpéciaux
+  lecture_écarte champ d'application RéversionPlusieursRégimesSpéciaux
+  dernier_à_qualifier champ d'application RéversionPlusieursRégimesSpéciaux
+
+champ d'application TestRéversionPlusieursRégimesSpéciaux:
+  # Cas d'essai synthétique : chaque statut, les trois lectures des périodes tardives, le dernier régime.
+  # LEGIARTI000006735526, date de début de la version.
+  définition ouverte.date_d_application égal à |1985-12-21|
+  définition ouverte.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition ouverte.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition ouverte.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition ouverte.date_du_décès égal à |2015-06-01|
+  définition ouverte.entrée_en_jouissance_attribuée égal à Absent
+  définition ouverte.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition ouverte.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2009-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition ouverte.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 100 € -- avantage_de_réversion: 30 € }; RéversionPlusieursRégimesSpéciauxCharge { -- régime: 2 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 50 € -- avantage_de_réversion: 0 € } ]
+  assertion ouverte.statut sous forme RéversionPlusieursRégimesSpéciauxStatut.RéversionOuverte
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon ouverte.régime_liquidateur sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : identifiant du régime attendu.
+    -- Présent contenu désigné : désigné = 2)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de ouverte.périodes_retenues = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de ouverte.périodes_à_qualifier = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de ouverte.imputations = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi ouverte.imputations en i.montant_imputé)) = 30 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi ouverte.imputations en i.reste_à_servir)) = 120 €
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition article_non_applicable.date_d_application égal à |1985-12-21|
+  définition article_non_applicable.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition article_non_applicable.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition article_non_applicable.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition article_non_applicable.date_du_décès égal à |2015-06-01|
+  définition article_non_applicable.entrée_en_jouissance_attribuée égal à Absent
+  définition article_non_applicable.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition article_non_applicable.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2009-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition article_non_applicable.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 100 € -- avantage_de_réversion: 30 € }; RéversionPlusieursRégimesSpéciauxCharge { -- régime: 2 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 50 € -- avantage_de_réversion: 10 € } ]
+  assertion article_non_applicable.statut sous forme RéversionPlusieursRégimesSpéciauxStatut.ArticleNonApplicable
+  assertion (selon article_non_applicable.régime_liquidateur sous forme
+    -- Absent : vrai
+    -- Présent contenu désigné : faux)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de article_non_applicable.périodes_retenues = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de article_non_applicable.périodes_à_qualifier = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de article_non_applicable.imputations = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi article_non_applicable.imputations en i.montant_imputé)) = 0 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi article_non_applicable.imputations en i.reste_à_servir)) = 0 €
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition assuré_écarté.date_d_application égal à |1985-12-21|
+  définition assuré_écarté.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition assuré_écarté.assuré_écarté_par_l_article_d173_7 égal à vrai
+  définition assuré_écarté.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition assuré_écarté.date_du_décès égal à |2015-06-01|
+  définition assuré_écarté.entrée_en_jouissance_attribuée égal à Absent
+  définition assuré_écarté.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition assuré_écarté.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2009-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition assuré_écarté.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 100 € -- avantage_de_réversion: 30 € }; RéversionPlusieursRégimesSpéciauxCharge { -- régime: 2 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 50 € -- avantage_de_réversion: 0 € } ]
+  assertion assuré_écarté.statut sous forme RéversionPlusieursRégimesSpéciauxStatut.ExclusionDeLAssuréÀQualifier
+  assertion (selon assuré_écarté.régime_liquidateur sous forme
+    -- Absent : vrai
+    -- Présent contenu désigné : faux)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de assuré_écarté.périodes_retenues = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de assuré_écarté.périodes_à_qualifier = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de assuré_écarté.imputations = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi assuré_écarté.imputations en i.montant_imputé)) = 0 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi assuré_écarté.imputations en i.reste_à_servir)) = 0 €
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition sans_conditions.date_d_application égal à |1985-12-21|
+  définition sans_conditions.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition sans_conditions.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition sans_conditions.conditions_de_l_article_l353_1_remplies égal à faux
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition sans_conditions.date_du_décès égal à |2015-06-01|
+  définition sans_conditions.entrée_en_jouissance_attribuée égal à Absent
+  définition sans_conditions.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition sans_conditions.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2009-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition sans_conditions.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 100 € -- avantage_de_réversion: 30 € }; RéversionPlusieursRégimesSpéciauxCharge { -- régime: 2 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 50 € -- avantage_de_réversion: 0 € } ]
+  assertion sans_conditions.statut sous forme RéversionPlusieursRégimesSpéciauxStatut.ConditionsDeRéversionNonRemplies
+  assertion (selon sans_conditions.régime_liquidateur sous forme
+    -- Absent : vrai
+    -- Présent contenu désigné : faux)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de sans_conditions.périodes_retenues = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de sans_conditions.périodes_à_qualifier = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de sans_conditions.imputations = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi sans_conditions.imputations en i.montant_imputé)) = 0 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi sans_conditions.imputations en i.reste_à_servir)) = 0 €
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition hors_champ.date_d_application égal à |1985-12-21|
+  définition hors_champ.assuré_du_2_de_l_article_d173_1 égal à faux
+  définition hors_champ.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition hors_champ.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition hors_champ.date_du_décès égal à |2015-06-01|
+  définition hors_champ.entrée_en_jouissance_attribuée égal à Absent
+  définition hors_champ.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition hors_champ.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2009-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition hors_champ.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 100 € -- avantage_de_réversion: 30 € }; RéversionPlusieursRégimesSpéciauxCharge { -- régime: 2 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 50 € -- avantage_de_réversion: 0 € } ]
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion hors_champ.statut sous forme RéversionPlusieursRégimesSpéciauxStatut.HorsChampDeLArticleD173_1
+  assertion (selon hors_champ.régime_liquidateur sous forme
+    -- Absent : vrai
+    -- Présent contenu désigné : faux)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de hors_champ.périodes_retenues = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de hors_champ.périodes_à_qualifier = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de hors_champ.imputations = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi hors_champ.imputations en i.montant_imputé)) = 0 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi hors_champ.imputations en i.reste_à_servir)) = 0 €
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition à_qualifier.date_d_application égal à |1985-12-21|
+  définition à_qualifier.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition à_qualifier.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition à_qualifier.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition à_qualifier.date_du_décès égal à |2015-06-01|
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition à_qualifier.entrée_en_jouissance_attribuée égal à Présent contenu |2010-01-01|
+  définition à_qualifier.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition à_qualifier.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2009-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2011-01-01| -- fin: |2011-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition à_qualifier.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 100 € -- avantage_de_réversion: 30 € }; RéversionPlusieursRégimesSpéciauxCharge { -- régime: 2 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 50 € -- avantage_de_réversion: 0 € } ]
+  assertion à_qualifier.statut sous forme RéversionPlusieursRégimesSpéciauxStatut.RéversionOuverte
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon à_qualifier.régime_liquidateur sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : identifiant du régime attendu.
+    -- Présent contenu désigné : désigné = 2)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de à_qualifier.périodes_retenues = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de à_qualifier.périodes_à_qualifier = 1
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de à_qualifier.imputations = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi à_qualifier.imputations en i.montant_imputé)) = 30 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi à_qualifier.imputations en i.reste_à_servir)) = 120 €
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition lecture_retient.date_d_application égal à |1985-12-21|
+  définition lecture_retient.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition lecture_retient.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition lecture_retient.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition lecture_retient.date_du_décès égal à |2015-06-01|
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition lecture_retient.entrée_en_jouissance_attribuée égal à Présent contenu |2010-01-01|
+  définition lecture_retient.lecture_retenant_les_périodes_après_jouissance égal à Présent contenu vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition lecture_retient.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2009-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2011-01-01| -- fin: |2011-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition lecture_retient.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 100 € -- avantage_de_réversion: 30 € }; RéversionPlusieursRégimesSpéciauxCharge { -- régime: 2 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 50 € -- avantage_de_réversion: 0 € } ]
+  assertion lecture_retient.statut sous forme RéversionPlusieursRégimesSpéciauxStatut.RéversionOuverte
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon lecture_retient.régime_liquidateur sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : identifiant du régime attendu.
+    -- Présent contenu désigné : désigné = 2)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de lecture_retient.périodes_retenues = 3
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de lecture_retient.périodes_à_qualifier = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de lecture_retient.imputations = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi lecture_retient.imputations en i.montant_imputé)) = 30 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi lecture_retient.imputations en i.reste_à_servir)) = 120 €
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition lecture_écarte.date_d_application égal à |1985-12-21|
+  définition lecture_écarte.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition lecture_écarte.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition lecture_écarte.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition lecture_écarte.date_du_décès égal à |2015-06-01|
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition lecture_écarte.entrée_en_jouissance_attribuée égal à Présent contenu |2010-01-01|
+  définition lecture_écarte.lecture_retenant_les_périodes_après_jouissance égal à Présent contenu faux
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition lecture_écarte.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2009-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2011-01-01| -- fin: |2011-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition lecture_écarte.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 100 € -- avantage_de_réversion: 30 € }; RéversionPlusieursRégimesSpéciauxCharge { -- régime: 2 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 50 € -- avantage_de_réversion: 0 € } ]
+  assertion lecture_écarte.statut sous forme RéversionPlusieursRégimesSpéciauxStatut.RéversionOuverte
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (selon lecture_écarte.régime_liquidateur sous forme
+    -- Absent : faux
+    # Valeur d'essai synthétique : identifiant du régime attendu.
+    -- Présent contenu désigné : désigné = 2)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de lecture_écarte.périodes_retenues = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de lecture_écarte.périodes_à_qualifier = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de lecture_écarte.imputations = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi lecture_écarte.imputations en i.montant_imputé)) = 30 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi lecture_écarte.imputations en i.reste_à_servir)) = 120 €
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition dernier_à_qualifier.date_d_application égal à |1985-12-21|
+  définition dernier_à_qualifier.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition dernier_à_qualifier.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition dernier_à_qualifier.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition dernier_à_qualifier.date_du_décès égal à |2015-06-01|
+  définition dernier_à_qualifier.entrée_en_jouissance_attribuée égal à Absent
+  définition dernier_à_qualifier.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition dernier_à_qualifier.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |2010-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2005-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition dernier_à_qualifier.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 100 € -- avantage_de_réversion: 30 € }; RéversionPlusieursRégimesSpéciauxCharge { -- régime: 2 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 50 € -- avantage_de_réversion: 0 € } ]
+  assertion dernier_à_qualifier.statut sous forme RéversionPlusieursRégimesSpéciauxStatut.RéversionOuverte
+  assertion (selon dernier_à_qualifier.régime_liquidateur sous forme
+    -- Absent : vrai
+    -- Présent contenu désigné : faux)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de dernier_à_qualifier.périodes_retenues = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de dernier_à_qualifier.périodes_à_qualifier = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de dernier_à_qualifier.imputations = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi dernier_à_qualifier.imputations en i.montant_imputé)) = 30 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de (transforme chaque i parmi dernier_à_qualifier.imputations en i.reste_à_servir)) = 120 €
+
+#[test]
+déclaration champ d'application TestRéversionPlusieursRégimesSpéciauxBornes:
+  affiliation_prolongée champ d'application RéversionPlusieursRégimesSpéciaux
+  fins_simultanées champ d'application RéversionPlusieursRégimesSpéciaux
+  période_non_valable champ d'application RéversionPlusieursRégimesSpéciaux
+  bornes_sans_jouissance champ d'application RéversionPlusieursRégimesSpéciaux
+  bornes_avec_jouissance champ d'application RéversionPlusieursRégimesSpéciaux
+  avantage_supérieur champ d'application RéversionPlusieursRégimesSpéciaux
+  avantage_égal champ d'application RéversionPlusieursRégimesSpéciaux
+
+champ d'application TestRéversionPlusieursRégimesSpéciauxBornes:
+  # Cas d'essai synthétique : affiliations, exclusions et bornes des périodes, plafonnement de l'imputation.
+  # LEGIARTI000006735526, date de début de la version.
+  définition affiliation_prolongée.date_d_application égal à |1985-12-21|
+  définition affiliation_prolongée.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition affiliation_prolongée.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition affiliation_prolongée.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition affiliation_prolongée.date_du_décès égal à |2015-06-01|
+  définition affiliation_prolongée.entrée_en_jouissance_attribuée égal à Absent
+  définition affiliation_prolongée.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition affiliation_prolongée.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |1995-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |2000-01-01| -- fin: |2010-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition affiliation_prolongée.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 100 € -- avantage_de_réversion: 30 € }; RéversionPlusieursRégimesSpéciauxCharge { -- régime: 2 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 50 € -- avantage_de_réversion: 0 € } ]
+  assertion (selon affiliation_prolongée.régime_liquidateur sous forme
+    -- Absent : vrai
+    -- Présent contenu désigné : faux)
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition fins_simultanées.date_d_application égal à |1985-12-21|
+  définition fins_simultanées.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition fins_simultanées.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition fins_simultanées.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition fins_simultanées.date_du_décès égal à |2015-06-01|
+  définition fins_simultanées.entrée_en_jouissance_attribuée égal à Absent
+  définition fins_simultanées.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition fins_simultanées.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |2010-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2010-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition fins_simultanées.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 100 € -- avantage_de_réversion: 30 € }; RéversionPlusieursRégimesSpéciauxCharge { -- régime: 2 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 50 € -- avantage_de_réversion: 0 € } ]
+  assertion (selon fins_simultanées.régime_liquidateur sous forme
+    -- Absent : vrai
+    -- Présent contenu désigné : faux)
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition période_non_valable.date_d_application égal à |1985-12-21|
+  définition période_non_valable.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition période_non_valable.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition période_non_valable.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition période_non_valable.date_du_décès égal à |2015-06-01|
+  définition période_non_valable.entrée_en_jouissance_attribuée égal à Absent
+  définition période_non_valable.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition période_non_valable.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: faux } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition période_non_valable.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 100 € -- avantage_de_réversion: 0 € } ]
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de période_non_valable.périodes_retenues = 0
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition bornes_sans_jouissance.date_d_application égal à |1985-12-21|
+  définition bornes_sans_jouissance.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition bornes_sans_jouissance.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition bornes_sans_jouissance.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition bornes_sans_jouissance.date_du_décès égal à |2015-06-01|
+  définition bornes_sans_jouissance.entrée_en_jouissance_attribuée égal à Absent
+  définition bornes_sans_jouissance.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition bornes_sans_jouissance.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1930-06-30| -- fin: |1930-06-30| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1930-07-01| -- fin: |1930-07-01| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |2015-05-31| -- fin: |2015-05-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |2015-06-01| -- fin: |2015-06-01| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition bornes_sans_jouissance.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 100 € -- avantage_de_réversion: 0 € } ]
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de bornes_sans_jouissance.périodes_retenues = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (existe ligne parmi bornes_sans_jouissance.périodes_retenues tel que
+    # Valeur d'essai synthétique : date de début recherchée.
+    ligne.début = |1930-07-01|)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (existe ligne parmi bornes_sans_jouissance.périodes_retenues tel que
+    # Valeur d'essai synthétique : date de début recherchée.
+    ligne.début = |2015-05-31|)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de bornes_sans_jouissance.périodes_à_qualifier = 0
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition bornes_avec_jouissance.date_d_application égal à |1985-12-21|
+  définition bornes_avec_jouissance.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition bornes_avec_jouissance.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition bornes_avec_jouissance.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition bornes_avec_jouissance.date_du_décès égal à |2015-06-01|
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition bornes_avec_jouissance.entrée_en_jouissance_attribuée égal à Présent contenu |2010-01-01|
+  définition bornes_avec_jouissance.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition bornes_avec_jouissance.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |2009-12-31| -- fin: |2009-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |2010-01-01| -- fin: |2010-01-01| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |2011-01-01| -- fin: |2011-12-31| -- valable_pour_ce_régime: faux }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |2015-05-31| -- fin: |2015-05-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |2015-06-01| -- fin: |2015-06-01| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition bornes_avec_jouissance.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 100 € -- avantage_de_réversion: 0 € } ]
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de bornes_avec_jouissance.périodes_retenues = 1
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (existe ligne parmi bornes_avec_jouissance.périodes_retenues tel que
+    # Valeur d'essai synthétique : date de début recherchée.
+    ligne.début = |2009-12-31|)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de bornes_avec_jouissance.périodes_à_qualifier = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (existe ligne parmi bornes_avec_jouissance.périodes_à_qualifier tel que
+    # Valeur d'essai synthétique : date de début recherchée.
+    ligne.début = |2010-01-01|)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (existe ligne parmi bornes_avec_jouissance.périodes_à_qualifier tel que
+    # Valeur d'essai synthétique : date de début recherchée.
+    ligne.début = |2015-05-31|)
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition avantage_supérieur.date_d_application égal à |1985-12-21|
+  définition avantage_supérieur.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition avantage_supérieur.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition avantage_supérieur.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition avantage_supérieur.date_du_décès égal à |2015-06-01|
+  définition avantage_supérieur.entrée_en_jouissance_attribuée égal à Absent
+  définition avantage_supérieur.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition avantage_supérieur.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2009-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition avantage_supérieur.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 50 € -- avantage_de_réversion: 80 € }; RéversionPlusieursRégimesSpéciauxCharge { -- régime: 2 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 40 € -- avantage_de_réversion: 0 € } ]
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (existe i parmi avantage_supérieur.imputations tel que
+    # Valeur d'essai synthétique : imputation attendue pour ce régime.
+    i.régime = 1 et i.montant_imputé = 50 € et i.reste_à_servir = 0 €)
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (existe i parmi avantage_supérieur.imputations tel que
+    # Valeur d'essai synthétique : imputation attendue pour ce régime.
+    i.régime = 2 et i.montant_imputé = 0 € et i.reste_à_servir = 40 €)
+
+  # LEGIARTI000006735526, date de début de la version.
+  définition avantage_égal.date_d_application égal à |1985-12-21|
+  définition avantage_égal.assuré_du_2_de_l_article_d173_1 égal à vrai
+  définition avantage_égal.assuré_écarté_par_l_article_d173_7 égal à faux
+  définition avantage_égal.conditions_de_l_article_l353_1_remplies égal à vrai
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition avantage_égal.date_du_décès égal à |2015-06-01|
+  définition avantage_égal.entrée_en_jouissance_attribuée égal à Absent
+  définition avantage_égal.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition avantage_égal.périodes égal à [ RéversionPlusieursRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1999-12-31| -- valable_pour_ce_régime: vrai }; RéversionPlusieursRégimesSpéciauxPériode { -- régime: 2 -- début: |2000-01-01| -- fin: |2009-12-31| -- valable_pour_ce_régime: vrai } ]
+  # Valeur d'essai synthétique : dates, régimes et montants du cas.
+  définition avantage_égal.charges égal à [ RéversionPlusieursRégimesSpéciauxCharge { -- régime: 1 -- titulaire_d_un_avantage_de_réversion: vrai -- fraction_à_charge: 50 € -- avantage_de_réversion: 50 € }; RéversionPlusieursRégimesSpéciauxCharge { -- régime: 2 -- titulaire_d_un_avantage_de_réversion: faux -- fraction_à_charge: 40 € -- avantage_de_réversion: 0 € } ]
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (existe i parmi avantage_égal.imputations tel que
+    # Valeur d'essai synthétique : imputation attendue pour ce régime.
+    i.régime = 1 et i.montant_imputé = 50 € et i.reste_à_servir = 0 €)
+```

@@ -1,0 +1,270 @@
+#### Article D173-9|LEGIARTI000006735527
+
+Les assurés mentionnés au 3° de l'article D. 173-1 ont droit, en ce qui concerne l'assurance vieillesse, aux avantages dont ils auraient bénéficié sous le régime général de sécurité sociale si ce régime leur avait été applicable durant la ou les périodes où ils ont été soumis à un régime spécial de retraites postérieurement au 30 juin 1930. Ces périodes entrent en compte, quel qu'ait été le montant de leur salaire, tant pour l'ouverture et la détermination de leurs droits que pour le calcul des avantages prévus par le régime général de sécurité sociale en matière d'assurance vieillesse. Les intéressés sont supposés, pour l'application des dispositions du présent article, avoir donné lieu au versement des cotisations prévues par le régime général pendant les périodes au cours desquelles ils ont été soumis à un régime spécial. Pour les périodes où leur rémunération était supérieure au chiffre limite d'assujettissement aux assurances sociales, ils sont supposés avoir donné lieu au versement des cotisations dues pour un travailleur dont la rémunération aurait été égale audit chiffre limite.
+
+Interface `CarrièreFictiveVieillesseSansPension@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L’appelant qualifie le champ et décrit les périodes au régime spécial, une ligne par durée de fixation du chiffre limite au plus. Les sorties rendent la carrière assimilée et signalent un plafonnement à qualifier ; aucune pension n’est calculée.
+
+```catala
+déclaration structure CarrièreFictiveVieillesseSansPensionPériode:
+  donnée affiliation contenu entier
+  donnée début contenu date
+  donnée fin contenu date
+  donnée rémunération contenu argent
+  donnée chiffre_limite contenu optionnel de argent
+  # TODO juridique : le texte ne dit pas quel chiffre limite retenir pour une durée incomplète ; aucun prorata n'est fixé ici (voir Candidat AMBIGUITE).
+  donnée couvre_la_durée_de_fixation contenu booléen
+
+déclaration structure CarrièreFictiveVieillesseSansPensionPériodeAssimilée:
+  donnée début contenu date
+  donnée fin contenu date
+  donnée rémunération_supposée_cotisée contenu optionnel de argent
+
+déclaration champ d'application CarrièreFictiveVieillesseSansPension:
+  entrée date_d_application contenu date
+  # TODO juridique : si l'exclusion de D. 173-1 est à qualifier (assuré relevant en partie d'un régime cité), ne pas fixer ce booléen avant qualification ; la représentation d'une exclusion limitée à ce régime reste ouverte.
+  entrée assuré_du_3_de_l_article_d173_1 contenu booléen
+  entrée périodes_au_régime_spécial contenu liste de CarrièreFictiveVieillesseSansPensionPériode
+  # TODO juridique : le texte ne dit pas sur quelle durée la rémunération se compare au chiffre limite ; le résultat dépend du découpage des périodes (voir Candidat AMBIGUITE).
+  résultat plafonnement_à_qualifier contenu booléen
+  résultat périodes_assimilées contenu liste de CarrièreFictiveVieillesseSansPensionPériodeAssimilée
+  interne retenues contenu liste de CarrièreFictiveVieillesseSansPensionPériode
+  interne dépasse contenu booléen dépend de période contenu CarrièreFictiveVieillesseSansPensionPériode
+  interne reste_au_dessous contenu booléen dépend de période contenu CarrièreFictiveVieillesseSansPensionPériode
+
+champ d'application CarrièreFictiveVieillesseSansPension:
+  # CSS, article D173-9, LEGIARTI000006735527 : version applicable à compter du 21 décembre 1985.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées : aucune ligne ne chevauche le passage du 30 juin au 1er juillet 1930.
+  assertion pour tout période parmi périodes_au_régime_spécial on a
+    # CSS, article D173-9 : « postérieurement au 30 juin 1930 ».
+    non (période.début <= |1930-06-30| et période.fin >= |1930-07-01|)
+
+  # CSS, article D173-9, première phrase : assurés du 3° de l'article D. 173-1, périodes après le 30 juin 1930.
+  définition retenues égal à
+    liste de période parmi périodes_au_régime_spécial
+    # CSS, article D173-9 : postérieurement au 30 juin 1930.
+    tel que assuré_du_3_de_l_article_d173_1 et période.début >= |1930-07-01|
+
+  # CSS, article D173-9, troisième et quatrième phrases : cotisations supposées sur la rémunération,
+  # ramenée au chiffre limite quand elle le dépasse.
+  # TODO juridique : aucun prorata n'est fixé pour une durée incomplète ; le montant reste Absent.
+  définition périodes_assimilées égal à
+    transforme chaque période parmi retenues en
+      (CarrièreFictiveVieillesseSansPensionPériodeAssimilée {
+        -- début: période.début
+        -- fin: période.fin
+        -- rémunération_supposée_cotisée:
+          (selon période.chiffre_limite sous forme
+           -- Absent : Présent contenu période.rémunération
+           -- Présent contenu limite :
+             (si non période.couvre_la_durée_de_fixation alors Absent
+              sinon si période.rémunération > limite alors Présent contenu limite
+              sinon Présent contenu période.rémunération))
+      })
+
+  définition dépasse de période égal à
+    selon période.chiffre_limite sous forme
+    -- Absent : faux
+    -- Présent contenu limite : période.couvre_la_durée_de_fixation et période.rémunération > limite
+
+  définition reste_au_dessous de période égal à
+    selon période.chiffre_limite sous forme
+    -- Absent : faux
+    -- Présent contenu limite : période.couvre_la_durée_de_fixation et période.rémunération < limite
+
+  # TODO juridique : unité de plafonnement non fixée (fiche, candidat AMBIGUITE).
+  définition plafonnement_à_qualifier égal à
+    (existe période parmi retenues tel que
+       (selon période.chiffre_limite sous forme
+        -- Absent : faux
+        -- Présent contenu limite : non période.couvre_la_durée_de_fixation))
+    ou
+    (existe haute parmi retenues tel que
+       (dépasse de haute)
+       et
+       (existe basse parmi retenues tel que
+          basse.affiliation = haute.affiliation et (reste_au_dessous de basse)))
+
+#[test]
+déclaration champ d'application TestCarrièreFictiveVieillesseSansPension:
+  même_affiliation champ d'application CarrièreFictiveVieillesseSansPension
+  affiliations_distinctes champ d'application CarrièreFictiveVieillesseSansPension
+  durée_incomplète champ d'application CarrièreFictiveVieillesseSansPension
+  sans_chiffre_limite champ d'application CarrièreFictiveVieillesseSansPension
+  autour_du_30_juin_1930 champ d'application CarrièreFictiveVieillesseSansPension
+  hors_champ champ d'application CarrièreFictiveVieillesseSansPension
+
+champ d'application TestCarrièreFictiveVieillesseSansPension:
+  # Cas d'essai synthétique : compensation possible ou non, durée incomplète, borne de 1930, champ écarté.
+  # LEGIARTI000006735527, date de début de la version.
+  définition même_affiliation.date_d_application égal à |1985-12-21|
+  définition même_affiliation.assuré_du_3_de_l_article_d173_1 égal à vrai
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition même_affiliation.périodes_au_régime_spécial égal à [ CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-12-31| -- rémunération: 150 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai }; CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1951-01-01| -- fin: |1951-12-31| -- rémunération: 10 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai } ]
+  assertion même_affiliation.plafonnement_à_qualifier
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de même_affiliation.périodes_assimilées = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de
+    (transforme chaque période parmi même_affiliation.périodes_assimilées
+     en
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : 0 €
+        -- Présent contenu retenue : retenue))) = 110 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de
+    (liste de période parmi même_affiliation.périodes_assimilées
+     tel que
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : vrai
+        -- Présent contenu retenue : faux)) = 0
+
+  # LEGIARTI000006735527, date de début de la version.
+  définition affiliations_distinctes.date_d_application égal à |1985-12-21|
+  définition affiliations_distinctes.assuré_du_3_de_l_article_d173_1 égal à vrai
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition affiliations_distinctes.périodes_au_régime_spécial égal à [ CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-12-31| -- rémunération: 150 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai }; CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 2 -- début: |1952-01-01| -- fin: |1952-12-31| -- rémunération: 10 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai } ]
+  assertion non affiliations_distinctes.plafonnement_à_qualifier
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de affiliations_distinctes.périodes_assimilées = 2
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de
+    (transforme chaque période parmi affiliations_distinctes.périodes_assimilées
+     en
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : 0 €
+        -- Présent contenu retenue : retenue))) = 110 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de
+    (liste de période parmi affiliations_distinctes.périodes_assimilées
+     tel que
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : vrai
+        -- Présent contenu retenue : faux)) = 0
+
+  # LEGIARTI000006735527, date de début de la version.
+  définition durée_incomplète.date_d_application égal à |1985-12-21|
+  définition durée_incomplète.assuré_du_3_de_l_article_d173_1 égal à vrai
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition durée_incomplète.périodes_au_régime_spécial égal à [ CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-06-30| -- rémunération: 60 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: faux } ]
+  assertion durée_incomplète.plafonnement_à_qualifier
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de durée_incomplète.périodes_assimilées = 1
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de
+    (transforme chaque période parmi durée_incomplète.périodes_assimilées
+     en
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : 0 €
+        -- Présent contenu retenue : retenue))) = 0 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de
+    (liste de période parmi durée_incomplète.périodes_assimilées
+     tel que
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : vrai
+        -- Présent contenu retenue : faux)) = 1
+
+  # LEGIARTI000006735527, date de début de la version.
+  définition sans_chiffre_limite.date_d_application égal à |1985-12-21|
+  définition sans_chiffre_limite.assuré_du_3_de_l_article_d173_1 égal à vrai
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition sans_chiffre_limite.périodes_au_régime_spécial égal à [ CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-12-31| -- rémunération: 150 € -- chiffre_limite: Absent -- couvre_la_durée_de_fixation: faux } ]
+  assertion non sans_chiffre_limite.plafonnement_à_qualifier
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de sans_chiffre_limite.périodes_assimilées = 1
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de
+    (transforme chaque période parmi sans_chiffre_limite.périodes_assimilées
+     en
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : 0 €
+        -- Présent contenu retenue : retenue))) = 150 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de
+    (liste de période parmi sans_chiffre_limite.périodes_assimilées
+     tel que
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : vrai
+        -- Présent contenu retenue : faux)) = 0
+
+  # LEGIARTI000006735527, date de début de la version.
+  définition autour_du_30_juin_1930.date_d_application égal à |1985-12-21|
+  définition autour_du_30_juin_1930.assuré_du_3_de_l_article_d173_1 égal à vrai
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition autour_du_30_juin_1930.périodes_au_régime_spécial égal à [ CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1930-01-01| -- fin: |1930-06-30| -- rémunération: 40 € -- chiffre_limite: Absent -- couvre_la_durée_de_fixation: vrai }; CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1930-07-01| -- fin: |1930-12-31| -- rémunération: 30 € -- chiffre_limite: Absent -- couvre_la_durée_de_fixation: vrai } ]
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion non autour_du_30_juin_1930.plafonnement_à_qualifier
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de autour_du_30_juin_1930.périodes_assimilées = 1
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de
+    (transforme chaque période parmi autour_du_30_juin_1930.périodes_assimilées
+     en
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : 0 €
+        -- Présent contenu retenue : retenue))) = 30 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de
+    (liste de période parmi autour_du_30_juin_1930.périodes_assimilées
+     tel que
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : vrai
+        -- Présent contenu retenue : faux)) = 0
+
+  # LEGIARTI000006735527, date de début de la version.
+  définition hors_champ.date_d_application égal à |1985-12-21|
+  définition hors_champ.assuré_du_3_de_l_article_d173_1 égal à faux
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition hors_champ.périodes_au_régime_spécial égal à [ CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-12-31| -- rémunération: 150 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai }; CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1951-01-01| -- fin: |1951-12-31| -- rémunération: 10 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai } ]
+  assertion non hors_champ.plafonnement_à_qualifier
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de hors_champ.périodes_assimilées = 0
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion (Argent.somme de
+    (transforme chaque période parmi hors_champ.périodes_assimilées
+     en
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : 0 €
+        -- Présent contenu retenue : retenue))) = 0 €
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de
+    (liste de période parmi hors_champ.périodes_assimilées
+     tel que
+       (selon période.rémunération_supposée_cotisée sous forme
+        -- Absent : vrai
+        -- Présent contenu retenue : faux)) = 0
+
+#[test]
+déclaration champ d'application TestCarrièreFictiveVieillesseSansPensionBornes:
+  veille_de_la_borne champ d'application CarrièreFictiveVieillesseSansPension
+  dépassement_et_égalité champ d'application CarrièreFictiveVieillesseSansPension
+  en_dessous_et_égalité champ d'application CarrièreFictiveVieillesseSansPension
+
+champ d'application TestCarrièreFictiveVieillesseSansPensionBornes:
+  # Cas d'essai synthétique : veille de la borne de 1930, puis rémunération égale au chiffre limite.
+  # LEGIARTI000006735527, date de début de la version.
+  définition veille_de_la_borne.date_d_application égal à |1985-12-21|
+  définition veille_de_la_borne.assuré_du_3_de_l_article_d173_1 égal à vrai
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition veille_de_la_borne.périodes_au_régime_spécial égal à [ CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1930-06-30| -- fin: |1930-06-30| -- rémunération: 40 € -- chiffre_limite: Absent -- couvre_la_durée_de_fixation: vrai } ]
+  # Valeur d'essai synthétique : résultat attendu du cas ci-dessus.
+  assertion nombre de veille_de_la_borne.périodes_assimilées = 0
+
+  # LEGIARTI000006735527, date de début de la version.
+  définition dépassement_et_égalité.date_d_application égal à |1985-12-21|
+  définition dépassement_et_égalité.assuré_du_3_de_l_article_d173_1 égal à vrai
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition dépassement_et_égalité.périodes_au_régime_spécial égal à [ CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-12-31| -- rémunération: 150 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai }; CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1951-01-01| -- fin: |1951-12-31| -- rémunération: 100 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai } ]
+  assertion non dépassement_et_égalité.plafonnement_à_qualifier
+
+  # LEGIARTI000006735527, date de début de la version.
+  définition en_dessous_et_égalité.date_d_application égal à |1985-12-21|
+  définition en_dessous_et_égalité.assuré_du_3_de_l_article_d173_1 égal à vrai
+  # Valeur d'essai synthétique : périodes, rémunérations et chiffres limites.
+  définition en_dessous_et_égalité.périodes_au_régime_spécial égal à [ CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-12-31| -- rémunération: 10 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai }; CarrièreFictiveVieillesseSansPensionPériode { -- affiliation: 1 -- début: |1951-01-01| -- fin: |1951-12-31| -- rémunération: 100 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai } ]
+  assertion non en_dessous_et_égalité.plafonnement_à_qualifier
+```
