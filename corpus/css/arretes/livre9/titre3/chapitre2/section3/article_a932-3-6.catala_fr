@@ -1,0 +1,159 @@
+#### Article A932-3-6|LEGIARTI000006735099
+
+Lorsque le participant ou le bénéficiaire choisit le règlement en espèces, la somme versée selon les dispositions figurant au bulletin d'adhésion, au règlement ou au contrat est égale à la contrevaleur en devises des unités de compte, sur la base de la valeur de rachat ou de réalisation de ces titres à la date prévue à cet effet par le bulletin d'adhésion, le règlement ou le contrat. Cette date ne peut être postérieure de plus de trente jours à la date de demande du capital ou de la rente garantis à l'institution de prévoyance ou l'union d'institutions de prévoyance.
+
+Interface `RèglementEspècesUnitésCompte@v1`. Version applicable à compter du 1998-01-31, sans date de fin connue.
+
+Les valeurs unitaires sont données dans la devise du dossier, à la date contractuelle. La contrevaleur est la somme exacte des produits du nombre d’unités par la valeur unitaire. Au-delà de trente jours après la demande, la date est signalée sans dire si la contrevaleur reste due.
+
+```catala
+déclaration structure RèglementEspècesUnitésCompteLigne:
+  donnée nombre_d_unités contenu décimal
+  donnée valeur_unitaire_en_devise contenu optionnel de décimal
+
+déclaration énumération RèglementEspècesUnitésCompteIssue:
+  -- HorsChamp
+  -- ValeurUnitaireInconnue
+  # TODO juridique : le texte ne dit pas si la contrevaleur reste due quand la date contractuelle dépasse de plus de trente jours la demande (voir Candidat AMBIGUITE).
+  -- DateContractuelleTropTardiveÀQualifier contenu optionnel de décimal
+  -- ContrevaleurEnDevise contenu décimal
+
+déclaration champ d'application RèglementEspècesUnitésCompte:
+  entrée date_d_application contenu date
+  entrée règlement_en_espèces_choisi contenu booléen
+  entrée date_de_demande contenu date
+  entrée date_contractuelle_de_valorisation contenu date
+  entrée lignes contenu liste de RèglementEspècesUnitésCompteLigne
+  résultat issue contenu RèglementEspècesUnitésCompteIssue
+  interne valeurs_toutes_connues contenu booléen
+  interne contrevaleur contenu optionnel de décimal
+
+champ d'application RèglementEspècesUnitésCompte:
+  # LEGIARTI000006735099, début de validité de la version.
+  assertion date_d_application >= |1998-01-31|
+
+  définition valeurs_toutes_connues égal à
+    pour tout ligne parmi lignes on a
+      (selon ligne.valeur_unitaire_en_devise sous forme
+       -- Présent contenu valeur : vrai
+       -- Absent : faux)
+
+  # CSS, article A932-3-6, première phrase : contrevaleur des unités de compte.
+  définition contrevaleur égal à
+    si valeurs_toutes_connues alors
+      Présent contenu (Décimal.somme de (transforme chaque ligne parmi lignes en
+        (selon ligne.valeur_unitaire_en_devise sous forme
+         -- Présent contenu valeur : ligne.nombre_d_unités * valeur
+         # CSS, article A932-3-6 : branche inatteinte, toutes les valeurs sont connues (0,0).
+         -- Absent : 0,0)))
+    sinon Absent
+
+  # TODO juridique : le texte ne dit pas ce qui est dû quand la date contractuelle dépasse la borne (candidat
+  # AMBIGUITE) ; la date est signalée avec la contrevaleur calculée, sans dire si elle est due.
+  définition issue égal à
+    si non règlement_en_espèces_choisi alors HorsChamp
+    # CSS, article A932-3-6, seconde phrase : pas plus de trente jours après la demande.
+    sinon si date_contractuelle_de_valorisation > date_de_demande + 30 jour
+    alors DateContractuelleTropTardiveÀQualifier contenu contrevaleur
+    sinon selon contrevaleur sous forme
+      -- Présent contenu montant : ContrevaleurEnDevise contenu montant
+      -- Absent : ValeurUnitaireInconnue
+
+#[test]
+déclaration champ d'application TestRèglementEspècesUnitésCompteTrentiemeJour:
+  cas champ d'application RèglementEspècesUnitésCompte
+
+champ d'application TestRèglementEspècesUnitésCompteTrentiemeJour:
+  # LEGIARTI000006735099, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-01-31|
+  # Cas d’essai synthétique : trentième jour après la demande.
+  définition cas.règlement_en_espèces_choisi égal à vrai
+  définition cas.date_de_demande égal à |1999-03-01|
+  définition cas.date_contractuelle_de_valorisation égal à |1999-03-31|
+  définition cas.lignes égal à [ RèglementEspècesUnitésCompteLigne { -- nombre_d_unités: 10,0 -- valeur_unitaire_en_devise: Présent contenu 5,0 } ]
+  assertion cas.issue = (ContrevaleurEnDevise contenu 50,0)
+
+#[test]
+déclaration champ d'application TestRèglementEspècesUnitésCompteTrenteEtUniemeJour:
+  cas champ d'application RèglementEspècesUnitésCompte
+
+champ d'application TestRèglementEspècesUnitésCompteTrenteEtUniemeJour:
+  # LEGIARTI000006735099, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-01-31|
+  # Cas d’essai synthétique : trente et unième jour.
+  définition cas.règlement_en_espèces_choisi égal à vrai
+  définition cas.date_de_demande égal à |1999-03-01|
+  définition cas.date_contractuelle_de_valorisation égal à |1999-04-01|
+  définition cas.lignes égal à [ RèglementEspècesUnitésCompteLigne { -- nombre_d_unités: 10,0 -- valeur_unitaire_en_devise: Présent contenu 5,0 } ]
+  assertion cas.issue = (DateContractuelleTropTardiveÀQualifier contenu (Présent contenu 50,0))
+
+#[test]
+déclaration champ d'application TestRèglementEspècesUnitésCompteAvantDemande:
+  cas champ d'application RèglementEspècesUnitésCompte
+
+champ d'application TestRèglementEspècesUnitésCompteAvantDemande:
+  # LEGIARTI000006735099, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-01-31|
+  # Cas d’essai synthétique : valorisation avant la demande.
+  définition cas.règlement_en_espèces_choisi égal à vrai
+  définition cas.date_de_demande égal à |1999-03-01|
+  définition cas.date_contractuelle_de_valorisation égal à |1999-02-01|
+  définition cas.lignes égal à [ RèglementEspècesUnitésCompteLigne { -- nombre_d_unités: 10,0 -- valeur_unitaire_en_devise: Présent contenu 5,0 } ]
+  assertion cas.issue = (ContrevaleurEnDevise contenu 50,0)
+
+#[test]
+déclaration champ d'application TestRèglementEspècesUnitésCompteDeuxLignes:
+  cas champ d'application RèglementEspècesUnitésCompte
+
+champ d'application TestRèglementEspècesUnitésCompteDeuxLignes:
+  # LEGIARTI000006735099, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-01-31|
+  # Cas d’essai synthétique : deux lignes d’unités.
+  définition cas.règlement_en_espèces_choisi égal à vrai
+  définition cas.date_de_demande égal à |1999-03-01|
+  définition cas.date_contractuelle_de_valorisation égal à |1999-03-31|
+  définition cas.lignes égal à [ RèglementEspècesUnitésCompteLigne { -- nombre_d_unités: 10,0 -- valeur_unitaire_en_devise: Présent contenu 5,0 }; RèglementEspècesUnitésCompteLigne { -- nombre_d_unités: 2,5 -- valeur_unitaire_en_devise: Présent contenu 3,0 } ]
+  assertion cas.issue = (ContrevaleurEnDevise contenu 57,5)
+
+#[test]
+déclaration champ d'application TestRèglementEspècesUnitésCompteValeurInconnue:
+  cas champ d'application RèglementEspècesUnitésCompte
+
+champ d'application TestRèglementEspècesUnitésCompteValeurInconnue:
+  # LEGIARTI000006735099, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-01-31|
+  # Cas d’essai synthétique : une valeur manque dans le délai.
+  définition cas.règlement_en_espèces_choisi égal à vrai
+  définition cas.date_de_demande égal à |1999-03-01|
+  définition cas.date_contractuelle_de_valorisation égal à |1999-03-31|
+  définition cas.lignes égal à [ RèglementEspècesUnitésCompteLigne { -- nombre_d_unités: 10,0 -- valeur_unitaire_en_devise: Présent contenu 5,0 }; RèglementEspècesUnitésCompteLigne { -- nombre_d_unités: 2,5 -- valeur_unitaire_en_devise: Absent } ]
+  assertion cas.issue = ValeurUnitaireInconnue
+
+#[test]
+déclaration champ d'application TestRèglementEspècesUnitésCompteValeurInconnueTardive:
+  cas champ d'application RèglementEspècesUnitésCompte
+
+champ d'application TestRèglementEspècesUnitésCompteValeurInconnueTardive:
+  # LEGIARTI000006735099, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-01-31|
+  # Cas d’essai synthétique : une valeur manque hors délai.
+  définition cas.règlement_en_espèces_choisi égal à vrai
+  définition cas.date_de_demande égal à |1999-03-01|
+  définition cas.date_contractuelle_de_valorisation égal à |1999-04-01|
+  définition cas.lignes égal à [ RèglementEspècesUnitésCompteLigne { -- nombre_d_unités: 10,0 -- valeur_unitaire_en_devise: Absent } ]
+  assertion cas.issue = (DateContractuelleTropTardiveÀQualifier contenu Absent)
+
+#[test]
+déclaration champ d'application TestRèglementEspècesUnitésCompteNonChoisi:
+  cas champ d'application RèglementEspècesUnitésCompte
+
+champ d'application TestRèglementEspècesUnitésCompteNonChoisi:
+  # LEGIARTI000006735099, date de début de validité de la version.
+  définition cas.date_d_application égal à |1998-01-31|
+  # Cas d’essai synthétique : pas de règlement en espèces.
+  définition cas.règlement_en_espèces_choisi égal à faux
+  définition cas.date_de_demande égal à |1999-03-01|
+  définition cas.date_contractuelle_de_valorisation égal à |1999-03-31|
+  définition cas.lignes égal à [ RèglementEspècesUnitésCompteLigne { -- nombre_d_unités: 10,0 -- valeur_unitaire_en_devise: Présent contenu 5,0 } ]
+  assertion cas.issue = HorsChamp
+```
