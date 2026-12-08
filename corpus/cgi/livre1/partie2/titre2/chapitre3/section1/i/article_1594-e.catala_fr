@@ -1,0 +1,149 @@
+#### Article 1594 E|LEGIARTI000006312205
+
+Les délibérations sont notifiées aux services fiscaux dans les conditions prévues à l'article 1639 A. Les décisions prennent effet le 1er juin. A défaut de vote ou en cas de non-respect des règles énumérées à l'article 1594 D, le taux en vigueur est reconduit.
+
+Interface `DateEtReconductionTaux1594E@v1`. Version applicable à compter du 2000-03-31, sans date de fin connue.
+
+L’appelant donne l’année au titre de laquelle la décision doit prendre effet, le taux en vigueur, le taux voté s’il y en a un et sa conformité à l’article 1594 D. La sortie donne le taux retenu, la date d’effet d’une décision conforme et l’obligation de notifier une délibération adoptée. La note LEGI remplace le 1er juin par le 1er septembre pour l’application en 2020 (ordonnance n° 2020-330, article 12).
+
+```catala
+déclaration champ d'application DateEtReconductionTaux1594E:
+  entrée date_d_application contenu date
+  entrée année_de_la_délibération contenu entier
+  entrée taux_en_vigueur contenu décimal
+  entrée vote_exprimé contenu optionnel de décimal
+  entrée appréciation_vote_conforme_au_1594_d contenu booléen
+  résultat taux_retenu_selon_1594_e contenu décimal
+  résultat date_d_effet_de_la_décision contenu optionnel de date
+  résultat notification_aux_services_fiscaux_requise contenu booléen
+  interne vote_conforme contenu optionnel de décimal
+
+champ d'application DateEtReconductionTaux1594E:
+  # LEGIARTI000006312205, début de validité de la version.
+  assertion date_d_application >= |2000-03-31|
+
+  # CGI, article 1594 E, troisième phrase : à défaut de vote ou en cas de vote non conforme, le taux est reconduit.
+  définition vote_conforme égal à
+    selon vote_exprimé sous forme
+    -- Absent : Absent
+    -- Présent contenu taux : (si appréciation_vote_conforme_au_1594_d alors Présent contenu taux sinon Absent)
+
+  définition taux_retenu_selon_1594_e égal à
+    selon vote_conforme sous forme
+    -- Présent contenu taux : taux
+    -- Absent : taux_en_vigueur
+
+  # CGI, article 1594 E, deuxième phrase et note LEGI : effet le 1er juin, remplacé en 2020 par le 1er septembre.
+  définition date_d_effet_de_la_décision égal à
+    selon vote_conforme sous forme
+    -- Absent : Absent
+    -- Présent contenu taux :
+      # Note LEGI de l'article 1594 E : pour 2020, 1er septembre.
+      si année_de_la_délibération = 2020
+      # Note LEGI de l'article 1594 E : 1er septembre.
+      alors Présent contenu (Date.depuis_année_mois_jour de année_de_la_délibération, 9, 1)
+      # CGI, article 1594 E, deuxième phrase : 1er juin.
+      sinon Présent contenu (Date.depuis_année_mois_jour de année_de_la_délibération, 6, 1)
+
+  # CGI, article 1594 E, première phrase : les délibérations sont notifiées aux services fiscaux.
+  définition notification_aux_services_fiscaux_requise égal à
+    selon vote_exprimé sous forme
+    -- Absent : faux
+    -- Présent contenu taux : vrai
+
+#[test]
+déclaration champ d'application TestDateEtReconductionTaux1594EVoteConforme:
+  cas champ d'application DateEtReconductionTaux1594E
+
+champ d'application TestDateEtReconductionTaux1594EVoteConforme:
+  # LEGIARTI000006312205, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : vote conforme en 2001 : taux voté, effet au 1er juin.
+  définition cas.année_de_la_délibération égal à 2001
+  définition cas.taux_en_vigueur égal à 3,60%
+  définition cas.vote_exprimé égal à Présent contenu 3,80%
+  définition cas.appréciation_vote_conforme_au_1594_d égal à vrai
+  assertion cas.taux_retenu_selon_1594_e = 3,80%
+  assertion cas.date_d_effet_de_la_décision = (Présent contenu |2001-06-01|)
+  assertion cas.notification_aux_services_fiscaux_requise
+
+#[test]
+déclaration champ d'application TestDateEtReconductionTaux1594EAnnee2020:
+  cas champ d'application DateEtReconductionTaux1594E
+
+champ d'application TestDateEtReconductionTaux1594EAnnee2020:
+  # LEGIARTI000006312205, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : vote conforme en 2020 : effet au 1er septembre.
+  définition cas.année_de_la_délibération égal à 2020
+  définition cas.taux_en_vigueur égal à 3,60%
+  définition cas.vote_exprimé égal à Présent contenu 3,80%
+  définition cas.appréciation_vote_conforme_au_1594_d égal à vrai
+  assertion cas.taux_retenu_selon_1594_e = 3,80%
+  assertion cas.date_d_effet_de_la_décision = (Présent contenu |2020-09-01|)
+  assertion cas.notification_aux_services_fiscaux_requise
+
+#[test]
+déclaration champ d'application TestDateEtReconductionTaux1594EAnnee2021:
+  cas champ d'application DateEtReconductionTaux1594E
+
+champ d'application TestDateEtReconductionTaux1594EAnnee2021:
+  # LEGIARTI000006312205, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : vote conforme en 2021 : retour au 1er juin.
+  définition cas.année_de_la_délibération égal à 2021
+  définition cas.taux_en_vigueur égal à 3,60%
+  définition cas.vote_exprimé égal à Présent contenu 3,80%
+  définition cas.appréciation_vote_conforme_au_1594_d égal à vrai
+  assertion cas.taux_retenu_selon_1594_e = 3,80%
+  assertion cas.date_d_effet_de_la_décision = (Présent contenu |2021-06-01|)
+  assertion cas.notification_aux_services_fiscaux_requise
+
+#[test]
+déclaration champ d'application TestDateEtReconductionTaux1594ENonConforme:
+  cas champ d'application DateEtReconductionTaux1594E
+
+champ d'application TestDateEtReconductionTaux1594ENonConforme:
+  # LEGIARTI000006312205, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : vote non conforme : taux reconduit, notification de la délibération.
+  définition cas.année_de_la_délibération égal à 2001
+  définition cas.taux_en_vigueur égal à 3,60%
+  définition cas.vote_exprimé égal à Présent contenu 6,00%
+  définition cas.appréciation_vote_conforme_au_1594_d égal à faux
+  assertion cas.taux_retenu_selon_1594_e = 3,60%
+  assertion cas.date_d_effet_de_la_décision = Absent
+  assertion cas.notification_aux_services_fiscaux_requise
+
+#[test]
+déclaration champ d'application TestDateEtReconductionTaux1594ESansVote:
+  cas champ d'application DateEtReconductionTaux1594E
+
+champ d'application TestDateEtReconductionTaux1594ESansVote:
+  # LEGIARTI000006312205, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : aucun vote : taux reconduit.
+  définition cas.année_de_la_délibération égal à 2001
+  définition cas.taux_en_vigueur égal à 3,60%
+  définition cas.vote_exprimé égal à Absent
+  définition cas.appréciation_vote_conforme_au_1594_d égal à faux
+  assertion cas.taux_retenu_selon_1594_e = 3,60%
+  assertion cas.date_d_effet_de_la_décision = Absent
+  assertion non cas.notification_aux_services_fiscaux_requise
+
+#[test]
+déclaration champ d'application TestDateEtReconductionTaux1594EAnnee2019:
+  cas champ d'application DateEtReconductionTaux1594E
+
+champ d'application TestDateEtReconductionTaux1594EAnnee2019:
+  # LEGIARTI000006312205, date de début de validité de la version.
+  définition cas.date_d_application égal à |2000-03-31|
+  # Cas d’essai synthétique : vote conforme en 2019, avant l’exception de 2020 : effet au 1er juin.
+  définition cas.année_de_la_délibération égal à 2019
+  définition cas.taux_en_vigueur égal à 3,60%
+  définition cas.vote_exprimé égal à Présent contenu 3,80%
+  définition cas.appréciation_vote_conforme_au_1594_d égal à vrai
+  assertion cas.taux_retenu_selon_1594_e = 3,80%
+  assertion cas.date_d_effet_de_la_décision = (Présent contenu |2019-06-01|)
+  assertion cas.notification_aux_services_fiscaux_requise
+```

@@ -1,0 +1,192 @@
+#### Article 1595|LEGIARTI000006312235
+
+Est perçue au profit des départements une taxe additionnelle aux droits d'enregistrement ou à la taxe de publicité foncière exigibles sur les mutations à titre onéreux : 1° d'immeubles ou de droits immobiliers situés sur leur territoire passibles de la taxe de publicité foncière ou de droits d'enregistrement aux taux prévus aux articles 683 bis et 810 ; 2° de meubles corporels vendus publiquement dans le département ; 3° d'offices ministériels ayant leur siège dans le département ; 4° de fonds de commerce ou de clientèle établis sur leur territoire et de marchandises neuves dépendant de ces fonds ; 5° de droit à bail ou de bénéfice d'une promesse de bail portant sur tout ou partie d'un immeuble quelle que soit la forme donnée par les parties, qu'elle soit qualifiée cession de pas de porte, indemnité de départ ou autrement. Cette taxe, dont la perception est confiée au service des impôts, est fixée à 1,60%. Le taux est fixé à 0,50% pour les mutations à titre onéreux visées au 2°. Pour les mutations visées aux 3°, 4° et 5° ci-dessus constatées par un acte passé ou une convention conclue à compter du 1er janvier 2002, les taux de la taxe sont fixés à : FRACTION DE LA VALEUR TAXABLE TARIF APPLICABLE % N'excédant pas 23 000 € 0 Comprise entre 23 000 € et 107 000 € 0,60 Supérieure à 107 000 € 1,40 Elle est soumise aux règles qui gouvernent l'exigibilité, la restitution et le recouvrement des droits ou de la taxe auxquels elle s'ajoute (1).
+
+Interface `TaxeAdditionnelleDepartementale1595@v1`. Version applicable à compter du 2002-03-31, sans date de fin connue.
+
+L’appelant qualifie une mutation à titre onéreux pour le département bénéficiaire (conditions territoriales, vente publique et régime fiscal compris), donne la date de l’acte ou de la convention et la valeur taxable. La sortie est la taxe exacte en euros, avant tout arrondi de liquidation ; elle est absente hors champ. L’exigibilité, la restitution, le recouvrement et l’extension territoriale de la note ne sont pas évalués.
+
+```catala
+déclaration énumération TaxeAdditionnelleDepartementale1595Catégorie:
+  -- ImmeubleOuDroitImmobilierViséAu1
+  -- MeubleCorporelVenduPubliquement
+  -- OfficeMinistériel
+  -- FondsClientèleOuMarchandisesNeuvesVisés
+  -- DroitOuPromesseDeBailVisé
+  -- HorsChamp
+
+déclaration champ d'application TaxeAdditionnelleDepartementale1595:
+  entrée date_d_application contenu date
+  entrée appréciation_mutation_onéreuse_qualifiée contenu TaxeAdditionnelleDepartementale1595Catégorie
+  entrée date_de_l_acte_ou_de_la_convention contenu date
+  entrée valeur_taxable contenu argent
+  résultat taxe_exacte_selon_1595_en_euros contenu optionnel de décimal
+  interne valeur_en_euros contenu décimal
+  interne fraction_intermédiaire contenu décimal
+  interne fraction_supérieure contenu décimal
+  interne taxe_au_barème contenu décimal
+  interne barème_applicable contenu booléen
+
+champ d'application TaxeAdditionnelleDepartementale1595:
+  # LEGIARTI000006312235, début de validité de la version.
+  assertion date_d_application >= |2002-03-31|
+
+  # Cohérence des entrées : CGI, article 1595, une valeur taxable n'est pas négative (0 €).
+  assertion valeur_taxable >= 0 €
+
+  définition valeur_en_euros égal à décimal de valeur_taxable
+
+  # CGI, article 1595, tableau : fraction comprise entre 23 000 € et 107 000 €.
+  définition fraction_intermédiaire égal à
+    # CGI, article 1595, tableau : bornes de 23 000 € et 107 000 €.
+    Décimal.max de 0,0, ((Décimal.min de valeur_en_euros, 107000,0) - 23000,0)
+
+  # CGI, article 1595, tableau : fraction supérieure à 107 000 €.
+  définition fraction_supérieure égal à
+    # CGI, article 1595, tableau : seuil de 107 000 €.
+    Décimal.max de 0,0, (valeur_en_euros - 107000,0)
+
+  # CGI, article 1595, tableau : 0 % jusqu'à 23 000 €, 0,60 % puis 1,40 %.
+  définition taxe_au_barème égal à
+    # CGI, article 1595, tableau : 0,60 % et 1,40 %.
+    fraction_intermédiaire * 0,60% + fraction_supérieure * 1,40%
+
+  # CGI, article 1595 : barème des 3°, 4° et 5° pour les actes à compter du 1er janvier 2002.
+  définition barème_applicable égal à
+    (
+      selon appréciation_mutation_onéreuse_qualifiée sous forme
+      -- OfficeMinistériel : vrai
+      -- FondsClientèleOuMarchandisesNeuvesVisés : vrai
+      -- DroitOuPromesseDeBailVisé : vrai
+      -- n'importe quel : faux)
+    # CGI, article 1595 : acte passé ou convention conclue à compter du 1er janvier 2002.
+    et date_de_l_acte_ou_de_la_convention >= |2002-01-01|
+
+  # CGI, article 1595 : taxe fixée à 1,60 %, taux de 0,50 % au 2°.
+  définition taxe_exacte_selon_1595_en_euros égal à
+    selon appréciation_mutation_onéreuse_qualifiée sous forme
+    -- HorsChamp : Absent
+    # CGI, article 1595 : 0,50 % pour les meubles corporels du 2°.
+    -- MeubleCorporelVenduPubliquement : Présent contenu (valeur_en_euros * 0,50%)
+    -- n'importe quel :
+      si barème_applicable alors Présent contenu taxe_au_barème
+      # CGI, article 1595 : 1,60 %.
+      sinon Présent contenu (valeur_en_euros * 1,60%)
+
+#[test]
+déclaration champ d'application TestTaxeAdditionnelleDepartementale1595Immeuble:
+  cas champ d'application TaxeAdditionnelleDepartementale1595
+
+champ d'application TestTaxeAdditionnelleDepartementale1595Immeuble:
+  # LEGIARTI000006312235, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : immeuble, 100 000 € : 1 600 €.
+  définition cas.appréciation_mutation_onéreuse_qualifiée égal à ImmeubleOuDroitImmobilierViséAu1
+  définition cas.date_de_l_acte_ou_de_la_convention égal à |2002-03-31|
+  définition cas.valeur_taxable égal à 100 000 €
+  assertion cas.taxe_exacte_selon_1595_en_euros = (Présent contenu 1600,0)
+
+#[test]
+déclaration champ d'application TestTaxeAdditionnelleDepartementale1595Meuble:
+  cas champ d'application TaxeAdditionnelleDepartementale1595
+
+champ d'application TestTaxeAdditionnelleDepartementale1595Meuble:
+  # LEGIARTI000006312235, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : meuble vendu publiquement, 1000,01 € : 5,00005 € sans arrondi.
+  définition cas.appréciation_mutation_onéreuse_qualifiée égal à MeubleCorporelVenduPubliquement
+  définition cas.date_de_l_acte_ou_de_la_convention égal à |2002-03-31|
+  définition cas.valeur_taxable égal à 1000,01 €
+  assertion cas.taxe_exacte_selon_1595_en_euros = (Présent contenu 5,00005)
+
+#[test]
+déclaration champ d'application TestTaxeAdditionnelleDepartementale1595OfficeSousSeuil:
+  cas champ d'application TaxeAdditionnelleDepartementale1595
+
+champ d'application TestTaxeAdditionnelleDepartementale1595OfficeSousSeuil:
+  # LEGIARTI000006312235, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : office, 23 000 € : taxe nulle.
+  définition cas.appréciation_mutation_onéreuse_qualifiée égal à OfficeMinistériel
+  définition cas.date_de_l_acte_ou_de_la_convention égal à |2002-01-01|
+  définition cas.valeur_taxable égal à 23 000 €
+  assertion cas.taxe_exacte_selon_1595_en_euros = (Présent contenu 0,0)
+
+#[test]
+déclaration champ d'application TestTaxeAdditionnelleDepartementale1595OfficeAuDessusSeuil:
+  cas champ d'application TaxeAdditionnelleDepartementale1595
+
+champ d'application TestTaxeAdditionnelleDepartementale1595OfficeAuDessusSeuil:
+  # LEGIARTI000006312235, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : office, 23 001 € : 1 € à 0,60 %, soit 0,006 €.
+  définition cas.appréciation_mutation_onéreuse_qualifiée égal à OfficeMinistériel
+  définition cas.date_de_l_acte_ou_de_la_convention égal à |2002-01-01|
+  définition cas.valeur_taxable égal à 23 001 €
+  assertion cas.taxe_exacte_selon_1595_en_euros = (Présent contenu 0,006)
+
+#[test]
+déclaration champ d'application TestTaxeAdditionnelleDepartementale1595FondsPlafondIntermediaire:
+  cas champ d'application TaxeAdditionnelleDepartementale1595
+
+champ d'application TestTaxeAdditionnelleDepartementale1595FondsPlafondIntermediaire:
+  # LEGIARTI000006312235, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : fonds, 107 000 € : 84 000 € à 0,60 %, soit 504 €.
+  définition cas.appréciation_mutation_onéreuse_qualifiée égal à FondsClientèleOuMarchandisesNeuvesVisés
+  définition cas.date_de_l_acte_ou_de_la_convention égal à |2002-03-31|
+  définition cas.valeur_taxable égal à 107 000 €
+  assertion cas.taxe_exacte_selon_1595_en_euros = (Présent contenu 504,0)
+
+#[test]
+déclaration champ d'application TestTaxeAdditionnelleDepartementale1595BailTranches:
+  cas champ d'application TaxeAdditionnelleDepartementale1595
+
+champ d'application TestTaxeAdditionnelleDepartementale1595BailTranches:
+  # LEGIARTI000006312235, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : droit au bail, 200 000 € : 504 € + 93 000 € à 1,40 % = 1 806 €.
+  définition cas.appréciation_mutation_onéreuse_qualifiée égal à DroitOuPromesseDeBailVisé
+  définition cas.date_de_l_acte_ou_de_la_convention égal à |2002-03-31|
+  définition cas.valeur_taxable égal à 200 000 €
+  assertion cas.taxe_exacte_selon_1595_en_euros = (Présent contenu 1806,0)
+
+#[test]
+déclaration champ d'application TestTaxeAdditionnelleDepartementale1595ActeAnterieur:
+  cas champ d'application TaxeAdditionnelleDepartementale1595
+
+champ d'application TestTaxeAdditionnelleDepartementale1595ActeAnterieur:
+  # LEGIARTI000006312235, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : office, acte du 31 décembre 2001 : 1,60 % de 100 000 €.
+  définition cas.appréciation_mutation_onéreuse_qualifiée égal à OfficeMinistériel
+  définition cas.date_de_l_acte_ou_de_la_convention égal à |2001-12-31|
+  définition cas.valeur_taxable égal à 100 000 €
+  assertion cas.taxe_exacte_selon_1595_en_euros = (Présent contenu 1600,0)
+
+#[test]
+déclaration champ d'application TestTaxeAdditionnelleDepartementale1595HorsChamp:
+  cas champ d'application TaxeAdditionnelleDepartementale1595
+
+champ d'application TestTaxeAdditionnelleDepartementale1595HorsChamp:
+  # LEGIARTI000006312235, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : mutation hors champ.
+  définition cas.appréciation_mutation_onéreuse_qualifiée égal à HorsChamp
+  définition cas.date_de_l_acte_ou_de_la_convention égal à |2002-03-31|
+  définition cas.valeur_taxable égal à 100 000 €
+  assertion cas.taxe_exacte_selon_1595_en_euros = Absent
+
+#[test]
+déclaration champ d'application TestTaxeAdditionnelleDepartementale1595OfficeSousLaBorne:
+  cas champ d'application TaxeAdditionnelleDepartementale1595
+
+champ d'application TestTaxeAdditionnelleDepartementale1595OfficeSousLaBorne:
+  # LEGIARTI000006312235, date de début de validité de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d’essai synthétique : office, 22 999 € : sous la première borne, taxe nulle et jamais négative.
+  définition cas.appréciation_mutation_onéreuse_qualifiée égal à OfficeMinistériel
+  définition cas.date_de_l_acte_ou_de_la_convention égal à |2002-01-01|
+  définition cas.valeur_taxable égal à 22 999 €
+  assertion cas.taxe_exacte_selon_1595_en_euros = (Présent contenu 0,0)
+```
