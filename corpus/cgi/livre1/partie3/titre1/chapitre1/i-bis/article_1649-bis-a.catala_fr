@@ -1,0 +1,166 @@
+#### Article 1649 bis A|LEGIARTI000006312525
+
+Sans préjudice des dispositions de l'article L. 85 du livre des procédures fiscales concernant le droit de communication de l'administration des impôts, les commerçants et artisans en ce qui concerne l'imposition de leur bénéfice ou de leur chiffre d'affaires, peuvent être tenus, suivant des modalités qui seront fixées par décret, de déclarer à l'administration le montant total, par client, des ventes autres que les ventes au détail, réalisées au cours de l'année civile ou de leur exercice comptable lorsque cet exercice ne coïncide pas avec l'année civile. Pour l'application du présent article, il faut entendre par ventes au détail les ventes faites à un prix de détail portant sur des quantités qui n'excèdent pas les besoins privés normaux d'un consommateur. Ne sont pas considérées comme faites au détail : - les ventes portant sur des objets qui, en raison de leur nature ou de leur emploi, ne sont pas usuellement utilisés par de simples particuliers ; - les ventes faites à des prix identiques, qu'elles soient réalisées en gros ou en détail ; - les ventes de produits destinés à la revente, quelle que soit l'importance des quantités livrées.
+
+Interface `TotauxVentesNonDetail1649BisA@v1`. Version applicable à compter du 1999-03-31, sans date de fin connue.
+
+L’appelant qualifie le commerçant ou l’artisan, fournit la période de déclaration (année civile, ou exercice comptable s’il ne coïncide pas avec elle) et chaque vente une seule fois. La sortie donne le total des ventes autres qu’au détail par client, pour les résultats des années 1999 et suivantes (note LEGI). Elle ne dit pas si le décret rend la déclaration obligatoire.
+
+```catala
+déclaration structure TotauxVentesNonDetail1649BisAVente:
+  donnée identifiant_de_vente contenu entier
+  donnée identifiant_de_client contenu entier
+  donnée date_de_vente contenu date
+  donnée montant_de_vente contenu argent
+  donnée appréciation_prix_de_détail contenu booléen
+  donnée appréciation_quantité_pour_besoins_privés_normaux contenu booléen
+  donnée appréciation_objet_usuellement_utilisé_par_des_particuliers contenu booléen
+  donnée prix_identique_en_gros_et_au_détail contenu booléen
+  donnée produits_destinés_à_la_revente contenu booléen
+
+déclaration structure TotauxVentesNonDetail1649BisATotal:
+  donnée identifiant_de_client contenu entier
+  donnée montant_total contenu argent
+
+déclaration champ d'application TotauxVentesNonDetail1649BisA:
+  entrée date_d_application contenu date
+  entrée appréciation_commerçant_ou_artisan_dans_le_champ contenu booléen
+  entrée période_de_déclaration contenu Période.Période
+  entrée ventes_à_examiner contenu liste de TotauxVentesNonDetail1649BisAVente
+  résultat totaux_non_détail_par_client contenu liste de TotauxVentesNonDetail1649BisATotal
+  interne période_couverte contenu booléen
+  interne ventes_retenues contenu liste de TotauxVentesNonDetail1649BisAVente
+  interne ventes_représentant_un_client contenu liste de TotauxVentesNonDetail1649BisAVente
+
+champ d'application TotauxVentesNonDetail1649BisA:
+  # LEGIARTI000006312525, début de validité de la version.
+  assertion date_d_application >= |1999-03-31|
+
+  assertion
+    pour tout vente parmi ventes_à_examiner on a
+      (nombre de (
+        liste de autre parmi ventes_à_examiner
+        # CGI, article 1649 bis A : cohérence des entrées, chaque vente figure une seule fois.
+        tel que autre.identifiant_de_vente = vente.identifiant_de_vente)) = 1
+
+  # TODO juridique : la note LEGI vise « les résultats des années 1999 et suivantes » ; pour un exercice à cheval
+  # sur deux années, le résultat est rattaché ici à l'année de clôture de la période.
+  # Note LEGI de l'article 1649 bis A : 1999.
+  définition période_couverte égal à (Date.accès_année de période_de_déclaration.fin) >= 1999
+
+  # CGI, article 1649 bis A : ventes de la période qui ne sont pas des ventes au détail. Une vente est au détail si
+  # elle est faite à un prix de détail, en quantité n'excédant pas les besoins privés normaux, sans l'un des trois
+  # cas exclus.
+  définition ventes_retenues égal à
+    liste de vente parmi ventes_à_examiner
+    tel que
+      appréciation_commerçant_ou_artisan_dans_le_champ
+      et période_couverte
+      et vente.date_de_vente >= période_de_déclaration.début
+      et vente.date_de_vente <= période_de_déclaration.fin
+      et non (
+        vente.appréciation_prix_de_détail
+        et vente.appréciation_quantité_pour_besoins_privés_normaux
+        et vente.appréciation_objet_usuellement_utilisé_par_des_particuliers
+        et (non vente.prix_identique_en_gros_et_au_détail)
+        et (non vente.produits_destinés_à_la_revente))
+
+  # CGI, article 1649 bis A, premier alinéa : montant total par client. Chaque client est représenté par sa vente
+  # retenue de plus petit identifiant.
+  définition ventes_représentant_un_client égal à
+    liste de vente parmi ventes_retenues
+    tel que non (
+      existe autre parmi ventes_retenues
+      tel que autre.identifiant_de_client = vente.identifiant_de_client
+        et autre.identifiant_de_vente < vente.identifiant_de_vente)
+
+  définition totaux_non_détail_par_client égal à
+    transforme chaque représentante parmi ventes_représentant_un_client en
+      TotauxVentesNonDetail1649BisATotal {
+        -- identifiant_de_client: représentante.identifiant_de_client
+        -- montant_total: (
+            Argent.somme de (
+              transforme chaque vente parmi (
+                liste de vente parmi ventes_retenues
+                tel que vente.identifiant_de_client = représentante.identifiant_de_client)
+              en vente.montant_de_vente))
+      }
+
+#[test]
+déclaration champ d'application TestTotauxVentesNonDetail1649BisATotaux:
+  cas champ d'application TotauxVentesNonDetail1649BisA
+
+champ d'application TestTotauxVentesNonDetail1649BisATotaux:
+  # LEGIARTI000006312525, date de début de validité de la version.
+  définition cas.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : client 7 : ventes à un prix non de détail (100 €) et en grande quantité (50 €) ; client 8 : revente (30 €) ; une vente au détail (999 €) du client 7 est écartée.
+  définition cas.appréciation_commerçant_ou_artisan_dans_le_champ égal à vrai
+  définition cas.période_de_déclaration égal à Période.depuis_année de 1999
+  définition cas.ventes_à_examiner égal à [ TotauxVentesNonDetail1649BisAVente { -- identifiant_de_vente: 1 -- identifiant_de_client: 7 -- date_de_vente: |1999-01-01| -- montant_de_vente: 100 € -- appréciation_prix_de_détail: faux -- appréciation_quantité_pour_besoins_privés_normaux: vrai -- appréciation_objet_usuellement_utilisé_par_des_particuliers: vrai -- prix_identique_en_gros_et_au_détail: faux -- produits_destinés_à_la_revente: faux } ; TotauxVentesNonDetail1649BisAVente { -- identifiant_de_vente: 2 -- identifiant_de_client: 7 -- date_de_vente: |1999-12-31| -- montant_de_vente: 50 € -- appréciation_prix_de_détail: vrai -- appréciation_quantité_pour_besoins_privés_normaux: faux -- appréciation_objet_usuellement_utilisé_par_des_particuliers: vrai -- prix_identique_en_gros_et_au_détail: faux -- produits_destinés_à_la_revente: faux } ; TotauxVentesNonDetail1649BisAVente { -- identifiant_de_vente: 3 -- identifiant_de_client: 8 -- date_de_vente: |1999-06-01| -- montant_de_vente: 30 € -- appréciation_prix_de_détail: vrai -- appréciation_quantité_pour_besoins_privés_normaux: vrai -- appréciation_objet_usuellement_utilisé_par_des_particuliers: vrai -- prix_identique_en_gros_et_au_détail: faux -- produits_destinés_à_la_revente: vrai } ; TotauxVentesNonDetail1649BisAVente { -- identifiant_de_vente: 4 -- identifiant_de_client: 7 -- date_de_vente: |1999-06-01| -- montant_de_vente: 999 € -- appréciation_prix_de_détail: vrai -- appréciation_quantité_pour_besoins_privés_normaux: vrai -- appréciation_objet_usuellement_utilisé_par_des_particuliers: vrai -- prix_identique_en_gros_et_au_détail: faux -- produits_destinés_à_la_revente: faux } ]
+  assertion cas.totaux_non_détail_par_client = [ TotauxVentesNonDetail1649BisATotal { -- identifiant_de_client: 7 -- montant_total: 150 € } ; TotauxVentesNonDetail1649BisATotal { -- identifiant_de_client: 8 -- montant_total: 30 € } ]
+
+#[test]
+déclaration champ d'application TestTotauxVentesNonDetail1649BisAObjetNonUsuel:
+  cas champ d'application TotauxVentesNonDetail1649BisA
+
+champ d'application TestTotauxVentesNonDetail1649BisAObjetNonUsuel:
+  # LEGIARTI000006312525, date de début de validité de la version.
+  définition cas.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : objet non usuellement utilisé par des particuliers : hors détail.
+  définition cas.appréciation_commerçant_ou_artisan_dans_le_champ égal à vrai
+  définition cas.période_de_déclaration égal à Période.depuis_année de 1999
+  définition cas.ventes_à_examiner égal à [ TotauxVentesNonDetail1649BisAVente { -- identifiant_de_vente: 1 -- identifiant_de_client: 7 -- date_de_vente: |1999-06-01| -- montant_de_vente: 20 € -- appréciation_prix_de_détail: vrai -- appréciation_quantité_pour_besoins_privés_normaux: vrai -- appréciation_objet_usuellement_utilisé_par_des_particuliers: faux -- prix_identique_en_gros_et_au_détail: faux -- produits_destinés_à_la_revente: faux } ]
+  assertion cas.totaux_non_détail_par_client = [ TotauxVentesNonDetail1649BisATotal { -- identifiant_de_client: 7 -- montant_total: 20 € } ]
+
+#[test]
+déclaration champ d'application TestTotauxVentesNonDetail1649BisAPrixIdentique:
+  cas champ d'application TotauxVentesNonDetail1649BisA
+
+champ d'application TestTotauxVentesNonDetail1649BisAPrixIdentique:
+  # LEGIARTI000006312525, date de début de validité de la version.
+  définition cas.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : prix identique en gros et au détail : hors détail.
+  définition cas.appréciation_commerçant_ou_artisan_dans_le_champ égal à vrai
+  définition cas.période_de_déclaration égal à Période.depuis_année de 1999
+  définition cas.ventes_à_examiner égal à [ TotauxVentesNonDetail1649BisAVente { -- identifiant_de_vente: 1 -- identifiant_de_client: 7 -- date_de_vente: |1999-06-01| -- montant_de_vente: 25 € -- appréciation_prix_de_détail: vrai -- appréciation_quantité_pour_besoins_privés_normaux: vrai -- appréciation_objet_usuellement_utilisé_par_des_particuliers: vrai -- prix_identique_en_gros_et_au_détail: vrai -- produits_destinés_à_la_revente: faux } ]
+  assertion cas.totaux_non_détail_par_client = [ TotauxVentesNonDetail1649BisATotal { -- identifiant_de_client: 7 -- montant_total: 25 € } ]
+
+#[test]
+déclaration champ d'application TestTotauxVentesNonDetail1649BisAHorsPeriode:
+  cas champ d'application TotauxVentesNonDetail1649BisA
+
+champ d'application TestTotauxVentesNonDetail1649BisAHorsPeriode:
+  # LEGIARTI000006312525, date de début de validité de la version.
+  définition cas.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : ventes la veille et le lendemain de la période.
+  définition cas.appréciation_commerçant_ou_artisan_dans_le_champ égal à vrai
+  définition cas.période_de_déclaration égal à Période.depuis_année de 1999
+  définition cas.ventes_à_examiner égal à [ TotauxVentesNonDetail1649BisAVente { -- identifiant_de_vente: 1 -- identifiant_de_client: 7 -- date_de_vente: |1998-12-31| -- montant_de_vente: 10 € -- appréciation_prix_de_détail: vrai -- appréciation_quantité_pour_besoins_privés_normaux: vrai -- appréciation_objet_usuellement_utilisé_par_des_particuliers: vrai -- prix_identique_en_gros_et_au_détail: faux -- produits_destinés_à_la_revente: vrai } ; TotauxVentesNonDetail1649BisAVente { -- identifiant_de_vente: 2 -- identifiant_de_client: 7 -- date_de_vente: |2000-01-01| -- montant_de_vente: 10 € -- appréciation_prix_de_détail: vrai -- appréciation_quantité_pour_besoins_privés_normaux: vrai -- appréciation_objet_usuellement_utilisé_par_des_particuliers: vrai -- prix_identique_en_gros_et_au_détail: faux -- produits_destinés_à_la_revente: vrai } ]
+  assertion (nombre de cas.totaux_non_détail_par_client) = 0
+
+#[test]
+déclaration champ d'application TestTotauxVentesNonDetail1649BisAResultats1998:
+  cas champ d'application TotauxVentesNonDetail1649BisA
+
+champ d'application TestTotauxVentesNonDetail1649BisAResultats1998:
+  # LEGIARTI000006312525, date de début de validité de la version.
+  définition cas.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : période de 1998, antérieure à la note de version.
+  définition cas.appréciation_commerçant_ou_artisan_dans_le_champ égal à vrai
+  définition cas.période_de_déclaration égal à Période.depuis_année de 1998
+  définition cas.ventes_à_examiner égal à [ TotauxVentesNonDetail1649BisAVente { -- identifiant_de_vente: 1 -- identifiant_de_client: 7 -- date_de_vente: |1998-06-01| -- montant_de_vente: 10 € -- appréciation_prix_de_détail: vrai -- appréciation_quantité_pour_besoins_privés_normaux: vrai -- appréciation_objet_usuellement_utilisé_par_des_particuliers: vrai -- prix_identique_en_gros_et_au_détail: faux -- produits_destinés_à_la_revente: vrai } ]
+  assertion (nombre de cas.totaux_non_détail_par_client) = 0
+
+#[test]
+déclaration champ d'application TestTotauxVentesNonDetail1649BisAHorsChamp:
+  cas champ d'application TotauxVentesNonDetail1649BisA
+
+champ d'application TestTotauxVentesNonDetail1649BisAHorsChamp:
+  # LEGIARTI000006312525, date de début de validité de la version.
+  définition cas.date_d_application égal à |1999-03-31|
+  # Cas d’essai synthétique : personne qui n’est ni commerçant ni artisan visé.
+  définition cas.appréciation_commerçant_ou_artisan_dans_le_champ égal à faux
+  définition cas.période_de_déclaration égal à Période.depuis_année de 1999
+  définition cas.ventes_à_examiner égal à [ TotauxVentesNonDetail1649BisAVente { -- identifiant_de_vente: 1 -- identifiant_de_client: 7 -- date_de_vente: |1999-06-01| -- montant_de_vente: 10 € -- appréciation_prix_de_détail: vrai -- appréciation_quantité_pour_besoins_privés_normaux: vrai -- appréciation_objet_usuellement_utilisé_par_des_particuliers: vrai -- prix_identique_en_gros_et_au_détail: faux -- produits_destinés_à_la_revente: vrai } ]
+  assertion (nombre de cas.totaux_non_détail_par_client) = 0
+```
