@@ -1,0 +1,119 @@
+#### Article 916 A|LEGIARTI000006311066
+
+Les formules de chèques ne répondant pas aux caractéristiques de barrement d'avance et de non-transmissibilité par voie d'endossement mentionnées à l'article 85 de la loi n° 78-1239 du 29 décembre 1978 sont soumises à un droit de timbre de 1,5 € par formule (1).
+
+Interface `TimbreFormulesCheque916A@v1`. Version applicable à compter du 31 mars 2002, sans date de fin connue.
+
+L'appelant fournit une ligne par formule de chèque, avec un identifiant distinct, et qualifie les deux
+caractéristiques au sens de l'article 85 de la loi n° 78-1239 du 29 décembre 1978. La sortie compte les
+formules imposables et additionne le droit de timbre. Les modalités de perception ne sont pas traitées.
+
+```catala
+déclaration structure TimbreFormulesCheque916AFormule:
+  donnée identifiant_de_la_formule contenu entier
+  donnée appréciation_barrement_d_avance_conforme contenu booléen
+  donnée appréciation_non_transmissibilité_par_endossement_conforme contenu booléen
+
+déclaration champ d'application TimbreFormulesCheque916A:
+  entrée date_d_application contenu date
+  entrée formules_à_examiner contenu liste de TimbreFormulesCheque916AFormule
+  résultat nombre_de_formules_imposables contenu entier
+  résultat droit_total_selon_916_a contenu argent
+
+champ d'application TimbreFormulesCheque916A:
+  # LEGIARTI000006311066 : début de la version.
+  assertion date_d_application >= |2002-03-31|
+
+  # Cohérence des entrées : une ligne par formule, avec des identifiants distincts.
+  assertion
+    pour tout formule parmi formules_à_examiner on a
+      (nombre de
+        (liste de autre parmi formules_à_examiner
+          tel que autre.identifiant_de_la_formule = formule.identifiant_de_la_formule))
+      # CGI, article 916 A : le droit est dû « par formule » ; un identifiant désigne une seule formule.
+      = 1
+
+  # CGI, article 916 A : formules ne répondant pas aux caractéristiques de barrement d'avance et de
+  # non-transmissibilité. La fiche d'analyse retient qu'une seule caractéristique manquante suffit.
+  # TODO juridique : « ne répondant pas aux caractéristiques de barrement d'avance et de
+  # non-transmissibilité » est lu comme l'absence d'au moins l'une des deux.
+  définition nombre_de_formules_imposables égal à
+    nombre de
+      (liste de formule parmi formules_à_examiner
+        tel que
+          non (formule.appréciation_barrement_d_avance_conforme
+            et formule.appréciation_non_transmissibilité_par_endossement_conforme))
+
+  définition droit_total_selon_916_a égal à
+    # CGI, article 916 A : 1,5 € par formule.
+    1,50 € * (décimal de nombre_de_formules_imposables)
+
+#[test]
+déclaration champ d'application TestTimbreFormulesCheque916AConforme:
+  cas champ d'application TimbreFormulesCheque916A
+
+champ d'application TestTimbreFormulesCheque916AConforme:
+  # LEGIARTI000006311066 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # une formule cumulant les deux caractéristiques n'est pas imposable.
+  définition cas.formules_à_examiner égal à [TimbreFormulesCheque916AFormule { -- identifiant_de_la_formule: 1 -- appréciation_barrement_d_avance_conforme: vrai -- appréciation_non_transmissibilité_par_endossement_conforme: vrai }]
+  assertion cas.nombre_de_formules_imposables = 0
+  assertion cas.droit_total_selon_916_a = 0 €
+
+#[test]
+déclaration champ d'application TestTimbreFormulesCheque916ASansBarrement:
+  cas champ d'application TimbreFormulesCheque916A
+
+champ d'application TestTimbreFormulesCheque916ASansBarrement:
+  # LEGIARTI000006311066 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # seul le barrement d'avance manque : une formule à 1,50 €.
+  définition cas.formules_à_examiner égal à [TimbreFormulesCheque916AFormule { -- identifiant_de_la_formule: 1 -- appréciation_barrement_d_avance_conforme: faux -- appréciation_non_transmissibilité_par_endossement_conforme: vrai }]
+  assertion cas.nombre_de_formules_imposables = 1
+  assertion cas.droit_total_selon_916_a = 1,50 €
+
+#[test]
+déclaration champ d'application TestTimbreFormulesCheque916AEndossable:
+  cas champ d'application TimbreFormulesCheque916A
+
+champ d'application TestTimbreFormulesCheque916AEndossable:
+  # LEGIARTI000006311066 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # seule la non-transmissibilité manque : une formule à 1,50 €.
+  définition cas.formules_à_examiner égal à [TimbreFormulesCheque916AFormule { -- identifiant_de_la_formule: 1 -- appréciation_barrement_d_avance_conforme: vrai -- appréciation_non_transmissibilité_par_endossement_conforme: faux }]
+  assertion cas.nombre_de_formules_imposables = 1
+  assertion cas.droit_total_selon_916_a = 1,50 €
+
+#[test]
+déclaration champ d'application TestTimbreFormulesCheque916AMélange:
+  cas champ d'application TimbreFormulesCheque916A
+
+champ d'application TestTimbreFormulesCheque916AMélange:
+  # LEGIARTI000006311066 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # trois formules imposables sur quatre, dont une sans aucune des deux : 3 × 1,50 € = 4,50 €.
+  définition cas.formules_à_examiner égal à 
+    [TimbreFormulesCheque916AFormule { -- identifiant_de_la_formule: 1 -- appréciation_barrement_d_avance_conforme: faux -- appréciation_non_transmissibilité_par_endossement_conforme: faux };
+     TimbreFormulesCheque916AFormule { -- identifiant_de_la_formule: 2 -- appréciation_barrement_d_avance_conforme: vrai -- appréciation_non_transmissibilité_par_endossement_conforme: vrai };
+     TimbreFormulesCheque916AFormule { -- identifiant_de_la_formule: 3 -- appréciation_barrement_d_avance_conforme: faux -- appréciation_non_transmissibilité_par_endossement_conforme: vrai };
+     TimbreFormulesCheque916AFormule { -- identifiant_de_la_formule: 4 -- appréciation_barrement_d_avance_conforme: vrai -- appréciation_non_transmissibilité_par_endossement_conforme: faux }]
+  assertion cas.nombre_de_formules_imposables = 3
+  assertion cas.droit_total_selon_916_a = 4,50 €
+
+#[test]
+déclaration champ d'application TestTimbreFormulesCheque916AListeVide:
+  cas champ d'application TimbreFormulesCheque916A
+
+champ d'application TestTimbreFormulesCheque916AListeVide:
+  # LEGIARTI000006311066 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucune formule à examiner : total nul.
+  définition cas.formules_à_examiner égal à []
+  assertion cas.nombre_de_formules_imposables = 0
+  assertion cas.droit_total_selon_916_a = 0 €
+```
