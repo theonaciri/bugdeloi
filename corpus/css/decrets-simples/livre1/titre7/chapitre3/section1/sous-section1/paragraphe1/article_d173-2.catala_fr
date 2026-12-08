@@ -1,0 +1,236 @@
+#### Article D173-2|LEGIARTI000006735519
+
+Les assurés mentionnés à l'article D. 173-1 ont droit, en ce qui concerne l'assurance vieillesse, aux avantages dont ils auraient bénéficié sous le régime général de sécurité sociale si ce régime leur avait été applicable durant la ou les périodes où ils ont été soumis à un régime spécial de retraites postérieurement au 30 juin 1930. Ces périodes entrent en compte, quel qu'ait été le montant de leur salaire, tant pour l'ouverture et la détermination de leurs droits que pour le calcul des avantages prévus par le régime général de sécurité sociale en matière d'assurance vieillesse. Les intéressés sont supposés, pour l'application des dispositions du présent article, avoir donné lieu au versement des cotisations prévues par le régime général pendant les périodes au cours desquelles ils ont été soumis à un régime spécial. Pour les périodes où leur rémunération était supérieure au chiffre limite d'assujettissement aux assurances sociales, ils sont supposés avoir donné lieu au versement des cotisations dues pour un travailleur dont la rémunération aurait été égale audit chiffre limite.
+
+Interface `CarrièreFictiveVieillesseCoordonnée@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L'appelant qualifie l'assuré et fournit ses périodes de régime spécial, découpées au 1er juillet 1930. La
+sortie est la carrière assimilée avec la rémunération supposée cotisée ; elle signale quand le plafonnement
+reste à qualifier. Aucune pension n'est calculée.
+
+```catala
+déclaration structure CarrièreFictiveVieillesseCoordonnéePériode:
+  donnée affiliation contenu entier
+  donnée début contenu date
+  donnée fin contenu date
+  donnée rémunération contenu argent
+  donnée chiffre_limite contenu optionnel de argent
+  # TODO juridique : le texte ne dit pas quel chiffre limite retenir pour une durée incomplète ; aucun prorata n'est fixé ici (voir Candidat AMBIGUITE).
+  donnée couvre_la_durée_de_fixation contenu booléen
+
+déclaration structure CarrièreFictiveVieillesseCoordonnéePériodeAssimilée:
+  donnée début contenu date
+  donnée fin contenu date
+  donnée rémunération_supposée_cotisée contenu optionnel de argent
+
+déclaration champ d'application CarrièreFictiveVieillesseCoordonnée:
+  entrée date_d_application contenu date
+  # TODO juridique : si l'exclusion de D. 173-1 est à qualifier (assuré relevant en partie d'un régime cité), ne pas fixer ce booléen avant qualification ; la représentation d'une exclusion limitée à ce régime reste ouverte.
+  entrée assuré_mentionné_à_l_article_d173_1 contenu booléen
+  entrée périodes_au_régime_spécial contenu liste de CarrièreFictiveVieillesseCoordonnéePériode
+  # TODO juridique : le texte ne dit pas sur quelle durée la rémunération se compare au chiffre limite ; le résultat dépend du découpage des périodes (voir Candidat AMBIGUITE).
+  résultat plafonnement_à_qualifier contenu booléen
+  résultat périodes_assimilées contenu liste de CarrièreFictiveVieillesseCoordonnéePériodeAssimilée
+  interne retenues contenu liste de CarrièreFictiveVieillesseCoordonnéePériode
+
+champ d'application CarrièreFictiveVieillesseCoordonnée:
+  # LEGIARTI000006735519 : début de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées, CSS, article D. 173-2 : aucune période ne chevauche le passage au 1er juillet 1930.
+  assertion
+    pour tout période parmi périodes_au_régime_spécial on a
+      # CSS, article D. 173-2 : périodes « postérieurement au 30 juin 1930 ».
+      non (période.début < |1930-07-01| et période.fin >= |1930-07-01|)
+
+  # CSS, article D. 173-2, première et deuxième phrases : toutes les périodes de régime spécial postérieures au
+  # 30 juin 1930 comptent, quel qu'ait été le montant du salaire.
+  définition retenues égal à
+    si assuré_mentionné_à_l_article_d173_1
+    alors
+      liste de période parmi périodes_au_régime_spécial
+        # CSS, article D. 173-2 : à compter du 1er juillet 1930.
+        tel que période.début >= |1930-07-01|
+    sinon []
+
+  # CSS, article D. 173-2, troisième et quatrième phrases : cotisations supposées sur la rémunération, ramenée
+  # au chiffre limite.
+  # TODO juridique : la comparaison se fait ligne par ligne et aucun prorata n'est appliqué à une durée
+  # incomplète (candidats AMBIGUITE de la fiche).
+  définition périodes_assimilées égal à
+    transforme chaque période parmi retenues en
+      CarrièreFictiveVieillesseCoordonnéePériodeAssimilée {
+        -- début: période.début
+        -- fin: période.fin
+        -- rémunération_supposée_cotisée:
+          (selon période.chiffre_limite sous forme
+          -- Absent : Présent contenu période.rémunération
+          -- Présent contenu limite :
+            si période.couvre_la_durée_de_fixation
+            alors Présent contenu (Argent.min de période.rémunération, limite)
+            sinon Absent)
+      }
+
+  # CSS, article D. 173-2, quatrième phrase : à qualifier si une ligne incomplète a un chiffre limite, ou si une
+  # même affiliation a des lignes complètes au-dessus et au-dessous du chiffre limite.
+  définition plafonnement_à_qualifier égal à
+    (existe période parmi retenues tel que
+      non période.couvre_la_durée_de_fixation
+      et (selon période.chiffre_limite sous forme
+          -- Absent : faux
+          -- Présent contenu limite : vrai))
+    ou (existe haute parmi retenues tel que
+      haute.couvre_la_durée_de_fixation
+      et (selon haute.chiffre_limite sous forme
+          -- Absent : faux
+          -- Présent contenu limite : haute.rémunération > limite)
+      et (existe basse parmi retenues tel que
+        basse.affiliation = haute.affiliation
+        et basse.couvre_la_durée_de_fixation
+        et (selon basse.chiffre_limite sous forme
+            -- Absent : faux
+            -- Présent contenu autre_limite : basse.rémunération < autre_limite)))
+
+#[test]
+déclaration champ d'application TestCarrièreFictiveVieillesseCoordonnéePlafonnement:
+  cas champ d'application CarrièreFictiveVieillesseCoordonnée
+
+champ d'application TestCarrièreFictiveVieillesseCoordonnéePlafonnement:
+  # LEGIARTI000006735519 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 150 € ramenés au chiffre limite de 100 € ; 80 € d'une autre affiliation : pas de compensation.
+  définition cas.assuré_mentionné_à_l_article_d173_1 égal à vrai
+  définition cas.périodes_au_régime_spécial égal à 
+    [CarrièreFictiveVieillesseCoordonnéePériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-12-31| -- rémunération: 150 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai };
+     CarrièreFictiveVieillesseCoordonnéePériode { -- affiliation: 2 -- début: |1952-01-01| -- fin: |1952-12-31| -- rémunération: 80 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai }]
+  assertion (nombre de cas.périodes_assimilées) = 2
+  assertion non cas.plafonnement_à_qualifier
+  assertion
+    existe ligne parmi cas.périodes_assimilées tel que
+      ligne.début = |1950-01-01|
+      et ligne.rémunération_supposée_cotisée = Présent contenu 100 €
+  assertion
+    existe ligne parmi cas.périodes_assimilées tel que
+      ligne.début = |1952-01-01|
+      et ligne.rémunération_supposée_cotisée = Présent contenu 80 €
+
+#[test]
+déclaration champ d'application TestCarrièreFictiveVieillesseCoordonnéeMêmeAffiliation:
+  cas champ d'application CarrièreFictiveVieillesseCoordonnée
+
+champ d'application TestCarrièreFictiveVieillesseCoordonnéeMêmeAffiliation:
+  # LEGIARTI000006735519 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 150 € puis 10 € dans la même affiliation : 100 € et 10 €, à qualifier.
+  définition cas.assuré_mentionné_à_l_article_d173_1 égal à vrai
+  définition cas.périodes_au_régime_spécial égal à 
+    [CarrièreFictiveVieillesseCoordonnéePériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-12-31| -- rémunération: 150 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai };
+     CarrièreFictiveVieillesseCoordonnéePériode { -- affiliation: 1 -- début: |1951-01-01| -- fin: |1951-12-31| -- rémunération: 10 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai }]
+  assertion (nombre de cas.périodes_assimilées) = 2
+  assertion cas.plafonnement_à_qualifier
+  assertion
+    existe ligne parmi cas.périodes_assimilées tel que
+      ligne.début = |1950-01-01|
+      et ligne.rémunération_supposée_cotisée = Présent contenu 100 €
+  assertion
+    existe ligne parmi cas.périodes_assimilées tel que
+      ligne.début = |1951-01-01|
+      et ligne.rémunération_supposée_cotisée = Présent contenu 10 €
+
+#[test]
+déclaration champ d'application TestCarrièreFictiveVieillesseCoordonnéeÉgalité:
+  cas champ d'application CarrièreFictiveVieillesseCoordonnée
+
+champ d'application TestCarrièreFictiveVieillesseCoordonnéeÉgalité:
+  # LEGIARTI000006735519 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 150 € et 100 € pour un chiffre limite de 100 € : aucune ligne strictement au-dessous.
+  définition cas.assuré_mentionné_à_l_article_d173_1 égal à vrai
+  définition cas.périodes_au_régime_spécial égal à 
+    [CarrièreFictiveVieillesseCoordonnéePériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-12-31| -- rémunération: 150 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai };
+     CarrièreFictiveVieillesseCoordonnéePériode { -- affiliation: 1 -- début: |1951-01-01| -- fin: |1951-12-31| -- rémunération: 100 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: vrai }]
+  assertion (nombre de cas.périodes_assimilées) = 2
+  assertion non cas.plafonnement_à_qualifier
+  assertion
+    existe ligne parmi cas.périodes_assimilées tel que
+      ligne.début = |1951-01-01|
+      et ligne.rémunération_supposée_cotisée = Présent contenu 100 €
+
+#[test]
+déclaration champ d'application TestCarrièreFictiveVieillesseCoordonnéeDuréeIncomplète:
+  cas champ d'application CarrièreFictiveVieillesseCoordonnée
+
+champ d'application TestCarrièreFictiveVieillesseCoordonnéeDuréeIncomplète:
+  # LEGIARTI000006735519 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # ligne incomplète avec chiffre limite : montant absent, à qualifier.
+  définition cas.assuré_mentionné_à_l_article_d173_1 égal à vrai
+  définition cas.périodes_au_régime_spécial égal à 
+    [CarrièreFictiveVieillesseCoordonnéePériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-06-30| -- rémunération: 60 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: faux }]
+  assertion (nombre de cas.périodes_assimilées) = 1
+  assertion cas.plafonnement_à_qualifier
+  assertion
+    existe ligne parmi cas.périodes_assimilées tel que
+      ligne.début = |1950-01-01|
+      et (selon ligne.rémunération_supposée_cotisée sous forme
+          -- Absent : vrai
+          -- Présent contenu montant : faux)
+
+#[test]
+déclaration champ d'application TestCarrièreFictiveVieillesseCoordonnéeSansLimite:
+  cas champ d'application CarrièreFictiveVieillesseCoordonnée
+
+champ d'application TestCarrièreFictiveVieillesseCoordonnéeSansLimite:
+  # LEGIARTI000006735519 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucun chiffre limite : la rémunération est retenue, même sur une durée incomplète.
+  définition cas.assuré_mentionné_à_l_article_d173_1 égal à vrai
+  définition cas.périodes_au_régime_spécial égal à 
+    [CarrièreFictiveVieillesseCoordonnéePériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-06-30| -- rémunération: 900 € -- chiffre_limite: Absent -- couvre_la_durée_de_fixation: faux }]
+  assertion (nombre de cas.périodes_assimilées) = 1
+  assertion non cas.plafonnement_à_qualifier
+  assertion
+    existe ligne parmi cas.périodes_assimilées tel que
+      ligne.début = |1950-01-01|
+      et ligne.rémunération_supposée_cotisée = Présent contenu 900 €
+
+#[test]
+déclaration champ d'application TestCarrièreFictiveVieillesseCoordonnéeAvant1930:
+  cas champ d'application CarrièreFictiveVieillesseCoordonnée
+
+champ d'application TestCarrièreFictiveVieillesseCoordonnéeAvant1930:
+  # LEGIARTI000006735519 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # période finie le 30 juin 1930 écartée ; période commencée le 1er juillet 1930 retenue.
+  définition cas.assuré_mentionné_à_l_article_d173_1 égal à vrai
+  définition cas.périodes_au_régime_spécial égal à 
+    [CarrièreFictiveVieillesseCoordonnéePériode { -- affiliation: 1 -- début: |1930-01-01| -- fin: |1930-06-30| -- rémunération: 50 € -- chiffre_limite: Absent -- couvre_la_durée_de_fixation: vrai };
+     CarrièreFictiveVieillesseCoordonnéePériode { -- affiliation: 1 -- début: |1930-07-01| -- fin: |1930-12-31| -- rémunération: 60 € -- chiffre_limite: Absent -- couvre_la_durée_de_fixation: vrai }]
+  assertion (nombre de cas.périodes_assimilées) = 1
+  assertion non cas.plafonnement_à_qualifier
+  assertion
+    existe ligne parmi cas.périodes_assimilées tel que
+      ligne.début = |1930-07-01|
+      et ligne.rémunération_supposée_cotisée = Présent contenu 60 €
+
+#[test]
+déclaration champ d'application TestCarrièreFictiveVieillesseCoordonnéeHorsChamp:
+  cas champ d'application CarrièreFictiveVieillesseCoordonnée
+
+champ d'application TestCarrièreFictiveVieillesseCoordonnéeHorsChamp:
+  # LEGIARTI000006735519 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # assuré hors du champ de l'article D. 173-1.
+  définition cas.assuré_mentionné_à_l_article_d173_1 égal à faux
+  définition cas.périodes_au_régime_spécial égal à 
+    [CarrièreFictiveVieillesseCoordonnéePériode { -- affiliation: 1 -- début: |1950-01-01| -- fin: |1950-06-30| -- rémunération: 60 € -- chiffre_limite: Présent contenu 100 € -- couvre_la_durée_de_fixation: faux }]
+  assertion (nombre de cas.périodes_assimilées) = 0
+  assertion non cas.plafonnement_à_qualifier
+```

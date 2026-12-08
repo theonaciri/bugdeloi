@@ -1,0 +1,275 @@
+#### Article D173-4|LEGIARTI000006735522
+
+En cas de décès de l'assuré, le conjoint survivant peut prétendre à la pension de réversion prévue à l'article L. 353-1 si les conditions exigées par ledit article se trouvent remplies. Chaque régime auquel le de cujus a été affilié supporte la charge de la prestation qui lui incombe sur la base des seules périodes valables au regard dudit régime, postérieures au 30 juin 1930 et antérieures à la date de l'entrée en jouissance de la pension attribuée en application de l'article D. 173-3 ou à la date du décès. L'avantage de réversion dont le conjoint survivant est titulaire au titre du régime spécial est imputé sur la fraction de pension mise à la charge de ce régime en application du présent article. Les avantages auxquels le conjoint survivant peut prétendre en application du présent article sont liquidés par la dernière caisse chargée de la liquidation des droits à prestation vieillesse dans le régime général à laquelle le de cujus a été affilié. Chaque régime effectue le service de la fraction des avantages dont il a la charge.
+
+Interface `RéversionCoordonnéeRégimesSpéciaux@v1`. Version applicable à compter du 25 août 2004, sans date de fin connue.
+
+L'appelant qualifie les conditions de l'article L. 353-1, fournit le décès, l'éventuelle entrée en
+jouissance, les périodes découpées à ces bornes et la fraction à la charge de chaque régime. Tant que des
+périodes restent à qualifier, les montants sont provisoires. La désignation de la caisse n'a pas de sortie.
+
+```catala
+déclaration structure RéversionCoordonnéeRégimesSpéciauxPériode:
+  donnée régime contenu entier
+  donnée début contenu date
+  donnée fin contenu date
+  donnée valable_pour_ce_régime contenu booléen
+
+déclaration structure RéversionCoordonnéeRégimesSpéciauxCharge:
+  donnée régime contenu entier
+  donnée fraction_à_charge contenu argent
+  donnée avantage_de_réversion contenu argent
+
+déclaration structure RéversionCoordonnéeRégimesSpéciauxImputation:
+  donnée régime contenu entier
+  donnée montant_imputé contenu argent
+  donnée reste_à_servir contenu argent
+
+déclaration champ d'application RéversionCoordonnéeRégimesSpéciaux:
+  entrée date_d_application contenu date
+  entrée conditions_de_l_article_l353_1_remplies contenu booléen
+  entrée date_du_décès contenu date
+  entrée entrée_en_jouissance_attribuée contenu optionnel de date
+  entrée lecture_retenant_les_périodes_après_jouissance contenu optionnel de booléen
+  entrée périodes contenu liste de RéversionCoordonnéeRégimesSpéciauxPériode
+  entrée charges_des_régimes_spéciaux contenu liste de RéversionCoordonnéeRégimesSpéciauxCharge
+  entrée fraction_à_la_charge_du_régime_général contenu argent
+  résultat peut_prétendre_à_la_réversion contenu booléen
+  résultat périodes_retenues contenu liste de RéversionCoordonnéeRégimesSpéciauxPériode
+  # TODO juridique : le texte borne les périodes à l'entrée en jouissance « ou » à la date du décès ; les périodes situées entre les deux sont à qualifier (voir Candidat AMBIGUITE).
+  résultat périodes_à_qualifier contenu liste de RéversionCoordonnéeRégimesSpéciauxPériode
+  résultat à_servir_par_le_régime_général contenu argent
+  résultat imputations contenu liste de RéversionCoordonnéeRégimesSpéciauxImputation
+  interne borne contenu date
+  interne valables contenu liste de RéversionCoordonnéeRégimesSpéciauxPériode
+
+champ d'application RéversionCoordonnéeRégimesSpéciaux:
+  # LEGIARTI000006735522 : début de la version.
+  assertion date_d_application >= |2004-08-25|
+
+  # Cohérence des entrées, CSS, article D. 173-4 : l'entrée en jouissance ne suit pas le décès.
+  assertion
+    selon entrée_en_jouissance_attribuée sous forme
+    -- Absent : vrai
+    -- Présent contenu jouissance : jouissance <= date_du_décès
+
+  # Cohérence des entrées, CSS, article D. 173-4 : aucune période ne chevauche une borne.
+  assertion
+    pour tout période parmi périodes on a
+      # CSS, article D. 173-4 : périodes « postérieures au 30 juin 1930 ».
+      non (période.début < |1930-07-01| et période.fin >= |1930-07-01|)
+      et non (période.début < date_du_décès et période.fin >= date_du_décès)
+      et (selon entrée_en_jouissance_attribuée sous forme
+          -- Absent : vrai
+          -- Présent contenu jouissance :
+            non (période.début < jouissance et période.fin >= jouissance))
+
+  # Cohérence des entrées, CSS, article D. 173-4 : une ligne par régime, montants positifs ou nuls.
+  assertion
+    pour tout charge parmi charges_des_régimes_spéciaux on a
+      (nombre de
+        (liste de autre parmi charges_des_régimes_spéciaux tel que autre.régime = charge.régime))
+      # CSS, article D. 173-4 : une seule ligne par régime spécial.
+      = 1
+  assertion
+    pour tout charge parmi charges_des_régimes_spéciaux on a
+      # CSS, article D. 173-4 : fraction et avantage positifs ou nuls.
+      charge.fraction_à_charge >= 0 € et charge.avantage_de_réversion >= 0 €
+  # CSS, article D. 173-4 : fraction du régime général positive ou nulle.
+  assertion fraction_à_la_charge_du_régime_général >= 0 €
+
+  # CSS, article D. 173-4, première phrase : pension de réversion si les conditions de L. 353-1 sont remplies.
+  définition peut_prétendre_à_la_réversion égal à conditions_de_l_article_l353_1_remplies
+
+  # CSS, article D. 173-4, deuxième phrase : la borne est l'entrée en jouissance, à défaut le décès.
+  définition borne égal à
+    selon entrée_en_jouissance_attribuée sous forme
+    -- Absent : date_du_décès
+    -- Présent contenu jouissance : jouissance
+
+  # CSS, article D. 173-4, deuxième phrase : seules périodes valables et postérieures au 30 juin 1930.
+  définition valables égal à
+    liste de période parmi périodes
+      tel que période.valable_pour_ce_régime
+        # CSS, article D. 173-4 : à compter du 1er juillet 1930.
+        et période.début >= |1930-07-01|
+
+  # TODO juridique : périodes entre l'entrée en jouissance et le décès (candidat AMBIGUITE de la fiche) ;
+  # elles suivent la lecture reçue et restent à qualifier sans elle.
+  définition périodes_retenues égal à
+    si non conditions_de_l_article_l353_1_remplies alors []
+    sinon
+      liste de période parmi valables
+        tel que période.fin < borne
+          ou (lecture_retenant_les_périodes_après_jouissance = Présent contenu vrai
+            et période.début >= borne
+            et période.fin < date_du_décès)
+
+  définition périodes_à_qualifier égal à
+    si non conditions_de_l_article_l353_1_remplies alors []
+    sinon
+      (selon lecture_retenant_les_périodes_après_jouissance sous forme
+      -- Présent contenu lecture : []
+      -- Absent :
+        liste de période parmi valables
+          tel que période.début >= borne
+            et période.fin < date_du_décès)
+
+  # CSS, article D. 173-4, cinquième phrase : chaque régime sert la fraction à sa charge.
+  définition à_servir_par_le_régime_général égal à
+    si conditions_de_l_article_l353_1_remplies alors fraction_à_la_charge_du_régime_général sinon 0 €
+
+  # CSS, article D. 173-4, troisième phrase : l'avantage de réversion est imputé sur la fraction du régime spécial.
+  définition imputations égal à
+    si non conditions_de_l_article_l353_1_remplies alors []
+    sinon
+      transforme chaque charge parmi charges_des_régimes_spéciaux en
+        RéversionCoordonnéeRégimesSpéciauxImputation {
+          -- régime: charge.régime
+          -- montant_imputé: (Argent.min de charge.avantage_de_réversion, charge.fraction_à_charge)
+          -- reste_à_servir:
+            charge.fraction_à_charge
+              - (Argent.min de charge.avantage_de_réversion, charge.fraction_à_charge)
+        }
+
+#[test]
+déclaration champ d'application TestRéversionCoordonnéeRégimesSpéciauxÀQualifier:
+  cas champ d'application RéversionCoordonnéeRégimesSpéciaux
+
+champ d'application TestRéversionCoordonnéeRégimesSpéciauxÀQualifier:
+  # LEGIARTI000006735522 : date de début de la version.
+  définition cas.date_d_application égal à |2004-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # période de 2011 entre la jouissance et le décès, lecture non qualifiée.
+  définition cas.conditions_de_l_article_l353_1_remplies égal à vrai
+  définition cas.date_du_décès égal à |2015-03-01|
+  définition cas.entrée_en_jouissance_attribuée égal à Présent contenu |2010-01-01|
+  définition cas.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  définition cas.périodes égal à 
+    [RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1930-01-01| -- fin: |1930-06-30| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1980-01-01| -- fin: |1989-12-31| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |2011-01-01| -- fin: |2011-12-31| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1970-01-01| -- fin: |1971-12-31| -- valable_pour_ce_régime: faux }]
+  définition cas.charges_des_régimes_spéciaux égal à 
+    [RéversionCoordonnéeRégimesSpéciauxCharge { -- régime: 1 -- fraction_à_charge: 500 € -- avantage_de_réversion: 200 € };
+     RéversionCoordonnéeRégimesSpéciauxCharge { -- régime: 2 -- fraction_à_charge: 300 € -- avantage_de_réversion: 450 € }]
+  définition cas.fraction_à_la_charge_du_régime_général égal à 800 €
+  assertion (nombre de cas.périodes_retenues) = 1
+  assertion (nombre de cas.périodes_à_qualifier) = 1
+  assertion cas.peut_prétendre_à_la_réversion
+  assertion cas.à_servir_par_le_régime_général = 800 €
+  assertion (nombre de cas.imputations) = 2
+  assertion
+    existe ligne parmi cas.imputations tel que
+      ligne.régime = 1 et ligne.montant_imputé = 200 € et ligne.reste_à_servir = 300 €
+  assertion
+    existe ligne parmi cas.imputations tel que
+      ligne.régime = 2 et ligne.montant_imputé = 300 € et ligne.reste_à_servir = 0 €
+
+#[test]
+déclaration champ d'application TestRéversionCoordonnéeRégimesSpéciauxLectureRetenue:
+  cas champ d'application RéversionCoordonnéeRégimesSpéciaux
+
+champ d'application TestRéversionCoordonnéeRégimesSpéciauxLectureRetenue:
+  # LEGIARTI000006735522 : date de début de la version.
+  définition cas.date_d_application égal à |2004-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # lecture retenant la période de 2011.
+  définition cas.conditions_de_l_article_l353_1_remplies égal à vrai
+  définition cas.date_du_décès égal à |2015-03-01|
+  définition cas.entrée_en_jouissance_attribuée égal à Présent contenu |2010-01-01|
+  définition cas.lecture_retenant_les_périodes_après_jouissance égal à Présent contenu vrai
+  définition cas.périodes égal à 
+    [RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1930-01-01| -- fin: |1930-06-30| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1980-01-01| -- fin: |1989-12-31| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |2011-01-01| -- fin: |2011-12-31| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1970-01-01| -- fin: |1971-12-31| -- valable_pour_ce_régime: faux }]
+  définition cas.charges_des_régimes_spéciaux égal à 
+    [RéversionCoordonnéeRégimesSpéciauxCharge { -- régime: 1 -- fraction_à_charge: 500 € -- avantage_de_réversion: 200 € };
+     RéversionCoordonnéeRégimesSpéciauxCharge { -- régime: 2 -- fraction_à_charge: 300 € -- avantage_de_réversion: 450 € }]
+  définition cas.fraction_à_la_charge_du_régime_général égal à 800 €
+  assertion (nombre de cas.périodes_retenues) = 2
+  assertion (nombre de cas.périodes_à_qualifier) = 0
+  assertion
+    existe retenue parmi cas.périodes_retenues tel que retenue.début = |2011-01-01|
+
+#[test]
+déclaration champ d'application TestRéversionCoordonnéeRégimesSpéciauxLectureÉcartée:
+  cas champ d'application RéversionCoordonnéeRégimesSpéciaux
+
+champ d'application TestRéversionCoordonnéeRégimesSpéciauxLectureÉcartée:
+  # LEGIARTI000006735522 : date de début de la version.
+  définition cas.date_d_application égal à |2004-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # lecture écartant la période de 2011.
+  définition cas.conditions_de_l_article_l353_1_remplies égal à vrai
+  définition cas.date_du_décès égal à |2015-03-01|
+  définition cas.entrée_en_jouissance_attribuée égal à Présent contenu |2010-01-01|
+  définition cas.lecture_retenant_les_périodes_après_jouissance égal à Présent contenu faux
+  définition cas.périodes égal à 
+    [RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1930-01-01| -- fin: |1930-06-30| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1980-01-01| -- fin: |1989-12-31| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |2011-01-01| -- fin: |2011-12-31| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1970-01-01| -- fin: |1971-12-31| -- valable_pour_ce_régime: faux }]
+  définition cas.charges_des_régimes_spéciaux égal à 
+    [RéversionCoordonnéeRégimesSpéciauxCharge { -- régime: 1 -- fraction_à_charge: 500 € -- avantage_de_réversion: 200 € };
+     RéversionCoordonnéeRégimesSpéciauxCharge { -- régime: 2 -- fraction_à_charge: 300 € -- avantage_de_réversion: 450 € }]
+  définition cas.fraction_à_la_charge_du_régime_général égal à 800 €
+  assertion (nombre de cas.périodes_retenues) = 1
+  assertion (nombre de cas.périodes_à_qualifier) = 0
+  assertion
+    existe retenue parmi cas.périodes_retenues tel que retenue.début = |1980-01-01|
+
+#[test]
+déclaration champ d'application TestRéversionCoordonnéeRégimesSpéciauxSansJouissance:
+  cas champ d'application RéversionCoordonnéeRégimesSpéciaux
+
+champ d'application TestRéversionCoordonnéeRégimesSpéciauxSansJouissance:
+  # LEGIARTI000006735522 : date de début de la version.
+  définition cas.date_d_application égal à |2004-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # sans pension attribuée, la borne est le décès.
+  définition cas.conditions_de_l_article_l353_1_remplies égal à vrai
+  définition cas.date_du_décès égal à |2015-03-01|
+  définition cas.entrée_en_jouissance_attribuée égal à Absent
+  définition cas.lecture_retenant_les_périodes_après_jouissance égal à Absent
+  définition cas.périodes égal à 
+    [RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1930-01-01| -- fin: |1930-06-30| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1980-01-01| -- fin: |1989-12-31| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |2011-01-01| -- fin: |2011-12-31| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1970-01-01| -- fin: |1971-12-31| -- valable_pour_ce_régime: faux }]
+  définition cas.charges_des_régimes_spéciaux égal à 
+    [RéversionCoordonnéeRégimesSpéciauxCharge { -- régime: 1 -- fraction_à_charge: 500 € -- avantage_de_réversion: 200 € };
+     RéversionCoordonnéeRégimesSpéciauxCharge { -- régime: 2 -- fraction_à_charge: 300 € -- avantage_de_réversion: 450 € }]
+  définition cas.fraction_à_la_charge_du_régime_général égal à 800 €
+  assertion (nombre de cas.périodes_retenues) = 2
+  assertion (nombre de cas.périodes_à_qualifier) = 0
+
+#[test]
+déclaration champ d'application TestRéversionCoordonnéeRégimesSpéciauxSansDroit:
+  cas champ d'application RéversionCoordonnéeRégimesSpéciaux
+
+champ d'application TestRéversionCoordonnéeRégimesSpéciauxSansDroit:
+  # LEGIARTI000006735522 : date de début de la version.
+  définition cas.date_d_application égal à |2004-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # conditions de l'article L. 353-1 non remplies.
+  définition cas.conditions_de_l_article_l353_1_remplies égal à faux
+  définition cas.date_du_décès égal à |2015-03-01|
+  définition cas.entrée_en_jouissance_attribuée égal à Présent contenu |2010-01-01|
+  définition cas.lecture_retenant_les_périodes_après_jouissance égal à Présent contenu vrai
+  définition cas.périodes égal à 
+    [RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1930-01-01| -- fin: |1930-06-30| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1980-01-01| -- fin: |1989-12-31| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |2011-01-01| -- fin: |2011-12-31| -- valable_pour_ce_régime: vrai };
+     RéversionCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1970-01-01| -- fin: |1971-12-31| -- valable_pour_ce_régime: faux }]
+  définition cas.charges_des_régimes_spéciaux égal à 
+    [RéversionCoordonnéeRégimesSpéciauxCharge { -- régime: 1 -- fraction_à_charge: 500 € -- avantage_de_réversion: 200 € };
+     RéversionCoordonnéeRégimesSpéciauxCharge { -- régime: 2 -- fraction_à_charge: 300 € -- avantage_de_réversion: 450 € }]
+  définition cas.fraction_à_la_charge_du_régime_général égal à 800 €
+  assertion (nombre de cas.périodes_retenues) = 0
+  assertion (nombre de cas.périodes_à_qualifier) = 0
+  assertion non cas.peut_prétendre_à_la_réversion
+  assertion cas.à_servir_par_le_régime_général = 0 €
+  assertion (nombre de cas.imputations) = 0
+```
