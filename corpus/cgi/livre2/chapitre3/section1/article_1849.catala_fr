@@ -1,0 +1,113 @@
+#### Article 1849|LEGIARTI000006314055
+
+L'annulation ou la réduction de l'imposition contestée entraînent de plein droit allocation totale ou proportionnelle en non-valeurs du coût des actes de poursuites signifiés au réclamant ainsi que de la majoration du dixième pour paiement tardif prévue à l'article 1730.
+
+Interface `NonValeursImpositionContestee1849@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant donne l’issue de la contestation, la part supprimée de l’imposition en fraction décimale, et les deux montants attribuables à cette imposition. L’annulation alloue les deux montants en entier, sans tenir compte de la proportion ; la réduction en alloue la même fraction, au centime ; sinon les deux sorties sont absentes.
+
+```catala
+déclaration énumération NonValeursImpositionContestee1849Issue:
+  -- Annulation
+  -- Réduction
+  -- NiAnnulationNiRéduction
+
+déclaration champ d'application NonValeursImpositionContestee1849:
+  entrée date_d_application contenu date
+  entrée appréciation_issue_de_la_contestation contenu NonValeursImpositionContestee1849Issue
+  entrée proportion_de_réduction_applicable_à_l_imposition_contestée contenu décimal
+  entrée coût_des_actes_de_poursuites_signifiés_au_réclamant contenu argent
+  entrée montant_de_la_majoration_de_retard_selon_1730 contenu argent
+  résultat coût_des_actes_alloué_en_non_valeurs contenu optionnel de argent
+  résultat majoration_allouée_en_non_valeurs contenu optionnel de argent
+
+champ d'application NonValeursImpositionContestee1849:
+  # LEGIARTI000006314055, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # Cohérence des entrées : CGI, article 1849, la proportion de réduction n'est pas négative (0 %).
+  assertion proportion_de_réduction_applicable_à_l_imposition_contestée >= 0%
+  # Cohérence des entrées : CGI, article 1849, elle ne dépasse pas la totalité (100 %).
+  assertion proportion_de_réduction_applicable_à_l_imposition_contestée <= 100%
+  # Cohérence des entrées : CGI, article 1849, un coût d'actes n'est pas négatif (0 €).
+  assertion coût_des_actes_de_poursuites_signifiés_au_réclamant >= 0 €
+  # Cohérence des entrées : CGI, article 1849, une majoration n'est pas négative (0 €).
+  assertion montant_de_la_majoration_de_retard_selon_1730 >= 0 €
+
+  # TODO juridique : le texte ne fixe ni méthode de proratisation entre plusieurs impositions ni arrondi ; la
+  # proportion est reçue par imposition et Catala arrondit au centime.
+  définition coût_des_actes_alloué_en_non_valeurs égal à
+    selon appréciation_issue_de_la_contestation sous forme
+    -- Annulation : Présent contenu coût_des_actes_de_poursuites_signifiés_au_réclamant
+    -- Réduction : Présent contenu (
+        coût_des_actes_de_poursuites_signifiés_au_réclamant * proportion_de_réduction_applicable_à_l_imposition_contestée)
+    -- NiAnnulationNiRéduction : Absent
+
+  # CGI, article 1849 : même allocation totale ou proportionnelle pour la majoration de l'article 1730.
+  définition majoration_allouée_en_non_valeurs égal à
+    selon appréciation_issue_de_la_contestation sous forme
+    -- Annulation : Présent contenu montant_de_la_majoration_de_retard_selon_1730
+    -- Réduction : Présent contenu (
+        montant_de_la_majoration_de_retard_selon_1730 * proportion_de_réduction_applicable_à_l_imposition_contestée)
+    -- NiAnnulationNiRéduction : Absent
+
+#[test]
+déclaration champ d'application TestNonValeursImpositionContestee1849Annulation:
+  cas champ d'application NonValeursImpositionContestee1849
+
+champ d'application TestNonValeursImpositionContestee1849Annulation:
+  # LEGIARTI000006314055, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : annulation : 80 € et 200 € en entier.
+  définition cas.appréciation_issue_de_la_contestation égal à Annulation
+  définition cas.proportion_de_réduction_applicable_à_l_imposition_contestée égal à 25%
+  définition cas.coût_des_actes_de_poursuites_signifiés_au_réclamant égal à 80 €
+  définition cas.montant_de_la_majoration_de_retard_selon_1730 égal à 200 €
+  assertion cas.coût_des_actes_alloué_en_non_valeurs = (Présent contenu 80 €)
+  assertion cas.majoration_allouée_en_non_valeurs = (Présent contenu 200 €)
+
+#[test]
+déclaration champ d'application TestNonValeursImpositionContestee1849Reduction:
+  cas champ d'application NonValeursImpositionContestee1849
+
+champ d'application TestNonValeursImpositionContestee1849Reduction:
+  # LEGIARTI000006314055, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : réduction d’un quart : 20 € et 50 €.
+  définition cas.appréciation_issue_de_la_contestation égal à Réduction
+  définition cas.proportion_de_réduction_applicable_à_l_imposition_contestée égal à 25%
+  définition cas.coût_des_actes_de_poursuites_signifiés_au_réclamant égal à 80 €
+  définition cas.montant_de_la_majoration_de_retard_selon_1730 égal à 200 €
+  assertion cas.coût_des_actes_alloué_en_non_valeurs = (Présent contenu 20 €)
+  assertion cas.majoration_allouée_en_non_valeurs = (Présent contenu 50 €)
+
+#[test]
+déclaration champ d'application TestNonValeursImpositionContestee1849Arrondi:
+  cas champ d'application NonValeursImpositionContestee1849
+
+champ d'application TestNonValeursImpositionContestee1849Arrondi:
+  # LEGIARTI000006314055, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : un tiers approché (33 %) de 10,01 € et 100,05 € : 3,3033 € et 33,0165 € arrondis.
+  définition cas.appréciation_issue_de_la_contestation égal à Réduction
+  définition cas.proportion_de_réduction_applicable_à_l_imposition_contestée égal à 33%
+  définition cas.coût_des_actes_de_poursuites_signifiés_au_réclamant égal à 10,01 €
+  définition cas.montant_de_la_majoration_de_retard_selon_1730 égal à 100,05 €
+  assertion cas.coût_des_actes_alloué_en_non_valeurs = (Présent contenu 3,30 €)
+  assertion cas.majoration_allouée_en_non_valeurs = (Présent contenu 33,02 €)
+
+#[test]
+déclaration champ d'application TestNonValeursImpositionContestee1849Rejet:
+  cas champ d'application NonValeursImpositionContestee1849
+
+champ d'application TestNonValeursImpositionContestee1849Rejet:
+  # LEGIARTI000006314055, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : ni annulation ni réduction.
+  définition cas.appréciation_issue_de_la_contestation égal à NiAnnulationNiRéduction
+  définition cas.proportion_de_réduction_applicable_à_l_imposition_contestée égal à 25%
+  définition cas.coût_des_actes_de_poursuites_signifiés_au_réclamant égal à 80 €
+  définition cas.montant_de_la_majoration_de_retard_selon_1730 égal à 200 €
+  assertion cas.coût_des_actes_alloué_en_non_valeurs = Absent
+  assertion cas.majoration_allouée_en_non_valeurs = Absent
+```
