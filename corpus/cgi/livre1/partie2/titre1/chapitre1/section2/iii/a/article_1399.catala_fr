@@ -1,0 +1,225 @@
+#### Article 1399|LEGIARTI000006311584
+
+I. - Toute propriété foncière, bâtie ou non bâtie, doit être imposée dans la commune où elle est située. II. - Toutefois, pour l'assiette de la taxe foncière sur les propriétés bâties, la valeur locative de la force motrice des chutes d'eau et de leurs aménagements utilisés par les entreprises hydrauliques concédées ou d'une puissance supérieure à 500 kilowatts est répartie entre les communes sur le territoire desquelles coulent les cours d'eau utilisés ou existent des ouvrages de génie civil, compte tenu de l'importance de ces derniers, de l'existence éventuelle de retenues d'eau et de la puissance hydraulique moyenne devenue indisponible dans la limite de chaque commune, du fait de l'usine. Les pourcentages fixant cette répartition sont déterminés par l'acte d'autorisation ou de concession. Le mode de détermination des pourcentages prévus au premier alinéa, ainsi que les conditions d'application de cet alinéa sont fixés par décret rendu sur la proposition du ministre de l'économie et des finances, du ministre de l'intérieur et du ministre de l'industrie (1).
+
+Interface `RepartitionCommuneTaxeFonciere1399@v1`. Version applicable à compter du 31 mars 2002, sans date de fin connue.
+
+L'appelant donne la commune de situation, qualifie la part de valeur correspondant à la force motrice et à
+ses aménagements, puis fournit la valeur à répartir et les pourcentages de l'acte d'autorisation ou de
+concession. Les parts sont exactes, en euros. Le mode de détermination des pourcentages par décret et
+l'arrondi de liquidation ne sont pas traités.
+
+```catala
+déclaration structure RepartitionCommuneTaxeFonciere1399QuotePart:
+  donnée identifiant_de_commune contenu entier
+  donnée proportion_de_l_acte contenu décimal
+
+déclaration structure RepartitionCommuneTaxeFonciere1399Valeur:
+  donnée identifiant_de_commune contenu entier
+  donnée valeur_exacte_en_euros contenu décimal
+
+déclaration énumération RepartitionCommuneTaxeFonciere1399Implantation:
+  -- CommuneDeSituation contenu entier
+  -- RépartitionHydraulique contenu liste de RepartitionCommuneTaxeFonciere1399Valeur
+  -- RépartitionHydrauliqueÀDéterminer
+
+déclaration champ d'application RepartitionCommuneTaxeFonciere1399:
+  entrée date_d_application contenu date
+  entrée commune_de_situation contenu entier
+  entrée appréciation_valeur_de_force_motrice_bâtie_visée contenu booléen
+  entrée entreprise_hydraulique_concédée contenu booléen
+  entrée puissance_en_kilowatts contenu décimal
+  entrée valeur_locative_à_répartir contenu optionnel de argent
+  entrée répartition_de_l_acte contenu optionnel de liste de RepartitionCommuneTaxeFonciere1399QuotePart
+  résultat règle_d_implantation_selon_1399 contenu RepartitionCommuneTaxeFonciere1399Implantation
+
+déclaration champ d'application RepartitionCommuneTaxeFonciere1399Parts:
+  entrée valeur contenu argent
+  entrée quotes_parts contenu liste de RepartitionCommuneTaxeFonciere1399QuotePart
+  résultat parts contenu liste de RepartitionCommuneTaxeFonciere1399Valeur
+
+champ d'application RepartitionCommuneTaxeFonciere1399Parts:
+  # Cohérence des entrées, CGI, article 1399, II : une ligne par commune.
+  assertion
+    pour tout quote parmi quotes_parts on a
+      (nombre de
+        (liste de autre parmi quotes_parts
+          tel que autre.identifiant_de_commune = quote.identifiant_de_commune))
+      # CGI, article 1399, II : chaque commune a un seul pourcentage dans l'acte.
+      = 1
+
+  # Cohérence des entrées, CGI, article 1399, II : pourcentages de l'acte, entre 0 et 1.
+  assertion
+    pour tout quote parmi quotes_parts on a
+      # CGI, article 1399, II : un pourcentage de répartition va de 0 à 1.
+      quote.proportion_de_l_acte >= 0,0 et quote.proportion_de_l_acte <= 1,0
+
+  # Cohérence des entrées, CGI, article 1399, II : la valeur est répartie entre les communes.
+  assertion
+    (Décimal.somme de (transforme chaque quote parmi quotes_parts en quote.proportion_de_l_acte))
+    # CGI, article 1399, II : la répartition porte sur la totalité de la valeur.
+    = 1,0
+
+  # CGI, article 1399, II, premier alinéa : la valeur est répartie selon les pourcentages de l'acte.
+  # La part reste exacte : l'arrondi de liquidation est hors périmètre.
+  définition parts égal à
+    transforme chaque quote parmi quotes_parts en
+      RepartitionCommuneTaxeFonciere1399Valeur {
+        -- identifiant_de_commune: quote.identifiant_de_commune
+        -- valeur_exacte_en_euros: (décimal de valeur) * quote.proportion_de_l_acte
+      }
+
+champ d'application RepartitionCommuneTaxeFonciere1399:
+  # LEGIARTI000006311584 : début de la version.
+  assertion date_d_application >= |2002-03-31|
+
+  # CGI, article 1399, I : imposition dans la commune de situation. II : exception pour la force motrice
+  # des entreprises hydrauliques concédées ou d'une puissance supérieure à 500 kilowatts.
+  définition règle_d_implantation_selon_1399 égal à
+    si appréciation_valeur_de_force_motrice_bâtie_visée
+      # CGI, article 1399, II : puissance strictement supérieure à 500 kilowatts.
+      et (entreprise_hydraulique_concédée ou puissance_en_kilowatts > 500,0)
+    alors
+      (selon valeur_locative_à_répartir sous forme
+      -- Absent : RépartitionHydrauliqueÀDéterminer
+      -- Présent contenu valeur_à_répartir :
+        (selon répartition_de_l_acte sous forme
+        -- Absent : RépartitionHydrauliqueÀDéterminer
+        -- Présent contenu quotes :
+          RépartitionHydraulique contenu
+            ((résultat de RepartitionCommuneTaxeFonciere1399Parts avec {
+              -- valeur: valeur_à_répartir
+              -- quotes_parts: quotes
+            }).parts)))
+    sinon CommuneDeSituation contenu commune_de_situation
+
+#[test]
+déclaration champ d'application TestRepartitionCommuneTaxeFonciere1399Concédée:
+  cas champ d'application RepartitionCommuneTaxeFonciere1399
+
+champ d'application TestRepartitionCommuneTaxeFonciere1399Concédée:
+  # LEGIARTI000006311584 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # entreprise concédée : 10 000 € répartis à 25 % et 75 %.
+  définition cas.commune_de_situation égal à 10
+  définition cas.appréciation_valeur_de_force_motrice_bâtie_visée égal à vrai
+  définition cas.entreprise_hydraulique_concédée égal à vrai
+  définition cas.puissance_en_kilowatts égal à 100,0
+  définition cas.valeur_locative_à_répartir égal à Présent contenu 10 000 €
+  définition cas.répartition_de_l_acte égal à Présent contenu [RepartitionCommuneTaxeFonciere1399QuotePart { -- identifiant_de_commune: 10 -- proportion_de_l_acte: 0,25 }; RepartitionCommuneTaxeFonciere1399QuotePart { -- identifiant_de_commune: 20 -- proportion_de_l_acte: 0,75 }]
+  assertion
+    selon cas.règle_d_implantation_selon_1399 sous forme
+    -- RépartitionHydraulique contenu parts :
+      (nombre de parts) = 2
+      et (existe part parmi parts tel que
+            part.identifiant_de_commune = 10 et part.valeur_exacte_en_euros = 2500,0)
+      et (existe part parmi parts tel que
+            part.identifiant_de_commune = 20 et part.valeur_exacte_en_euros = 7500,0)
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestRepartitionCommuneTaxeFonciere1399Puissance:
+  cas champ d'application RepartitionCommuneTaxeFonciere1399
+
+champ d'application TestRepartitionCommuneTaxeFonciere1399Puissance:
+  # LEGIARTI000006311584 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # sans concession, 501 kW : l'exception s'applique.
+  définition cas.commune_de_situation égal à 10
+  définition cas.appréciation_valeur_de_force_motrice_bâtie_visée égal à vrai
+  définition cas.entreprise_hydraulique_concédée égal à faux
+  définition cas.puissance_en_kilowatts égal à 501,0
+  définition cas.valeur_locative_à_répartir égal à Présent contenu 10 000 €
+  définition cas.répartition_de_l_acte égal à Présent contenu [RepartitionCommuneTaxeFonciere1399QuotePart { -- identifiant_de_commune: 10 -- proportion_de_l_acte: 0,25 }; RepartitionCommuneTaxeFonciere1399QuotePart { -- identifiant_de_commune: 20 -- proportion_de_l_acte: 0,75 }]
+  assertion
+    selon cas.règle_d_implantation_selon_1399 sous forme
+    -- RépartitionHydraulique contenu parts :
+      (nombre de parts) = 2
+      et (existe part parmi parts tel que
+            part.identifiant_de_commune = 10 et part.valeur_exacte_en_euros = 2500,0)
+      et (existe part parmi parts tel que
+            part.identifiant_de_commune = 20 et part.valeur_exacte_en_euros = 7500,0)
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestRepartitionCommuneTaxeFonciere1399Seuil:
+  cas champ d'application RepartitionCommuneTaxeFonciere1399
+
+champ d'application TestRepartitionCommuneTaxeFonciere1399Seuil:
+  # LEGIARTI000006311584 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # sans concession, 500 kW : la commune de situation est retenue.
+  définition cas.commune_de_situation égal à 10
+  définition cas.appréciation_valeur_de_force_motrice_bâtie_visée égal à vrai
+  définition cas.entreprise_hydraulique_concédée égal à faux
+  définition cas.puissance_en_kilowatts égal à 500,0
+  définition cas.valeur_locative_à_répartir égal à Présent contenu 10 000 €
+  définition cas.répartition_de_l_acte égal à Présent contenu [RepartitionCommuneTaxeFonciere1399QuotePart { -- identifiant_de_commune: 10 -- proportion_de_l_acte: 0,25 }; RepartitionCommuneTaxeFonciere1399QuotePart { -- identifiant_de_commune: 20 -- proportion_de_l_acte: 0,75 }]
+  assertion
+    selon cas.règle_d_implantation_selon_1399 sous forme
+    -- CommuneDeSituation contenu commune : commune = 10
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestRepartitionCommuneTaxeFonciere1399ValeurNonVisée:
+  cas champ d'application RepartitionCommuneTaxeFonciere1399
+
+champ d'application TestRepartitionCommuneTaxeFonciere1399ValeurNonVisée:
+  # LEGIARTI000006311584 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # valeur hors de la force motrice : la commune de situation est retenue.
+  définition cas.commune_de_situation égal à 10
+  définition cas.appréciation_valeur_de_force_motrice_bâtie_visée égal à faux
+  définition cas.entreprise_hydraulique_concédée égal à vrai
+  définition cas.puissance_en_kilowatts égal à 900,0
+  définition cas.valeur_locative_à_répartir égal à Présent contenu 10 000 €
+  définition cas.répartition_de_l_acte égal à Présent contenu [RepartitionCommuneTaxeFonciere1399QuotePart { -- identifiant_de_commune: 10 -- proportion_de_l_acte: 0,25 }; RepartitionCommuneTaxeFonciere1399QuotePart { -- identifiant_de_commune: 20 -- proportion_de_l_acte: 0,75 }]
+  assertion
+    selon cas.règle_d_implantation_selon_1399 sous forme
+    -- CommuneDeSituation contenu commune : commune = 10
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestRepartitionCommuneTaxeFonciere1399SansValeur:
+  cas champ d'application RepartitionCommuneTaxeFonciere1399
+
+champ d'application TestRepartitionCommuneTaxeFonciere1399SansValeur:
+  # LEGIARTI000006311584 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # valeur inconnue : répartition à déterminer.
+  définition cas.commune_de_situation égal à 10
+  définition cas.appréciation_valeur_de_force_motrice_bâtie_visée égal à vrai
+  définition cas.entreprise_hydraulique_concédée égal à vrai
+  définition cas.puissance_en_kilowatts égal à 900,0
+  définition cas.valeur_locative_à_répartir égal à Absent
+  définition cas.répartition_de_l_acte égal à Présent contenu [RepartitionCommuneTaxeFonciere1399QuotePart { -- identifiant_de_commune: 10 -- proportion_de_l_acte: 0,25 }; RepartitionCommuneTaxeFonciere1399QuotePart { -- identifiant_de_commune: 20 -- proportion_de_l_acte: 0,75 }]
+  assertion
+    selon cas.règle_d_implantation_selon_1399 sous forme
+    -- RépartitionHydrauliqueÀDéterminer : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestRepartitionCommuneTaxeFonciere1399SansActe:
+  cas champ d'application RepartitionCommuneTaxeFonciere1399
+
+champ d'application TestRepartitionCommuneTaxeFonciere1399SansActe:
+  # LEGIARTI000006311584 : date de début de la version.
+  définition cas.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # pourcentages inconnus : répartition à déterminer.
+  définition cas.commune_de_situation égal à 10
+  définition cas.appréciation_valeur_de_force_motrice_bâtie_visée égal à vrai
+  définition cas.entreprise_hydraulique_concédée égal à vrai
+  définition cas.puissance_en_kilowatts égal à 900,0
+  définition cas.valeur_locative_à_répartir égal à Présent contenu 10 000 €
+  définition cas.répartition_de_l_acte égal à Absent
+  assertion
+    selon cas.règle_d_implantation_selon_1399 sous forme
+    -- RépartitionHydrauliqueÀDéterminer : vrai
+    -- n'importe quel : faux
+```

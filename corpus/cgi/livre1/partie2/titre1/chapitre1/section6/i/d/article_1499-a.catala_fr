@@ -1,0 +1,131 @@
+#### Article 1499 A|LEGIARTI000006311727
+
+La valeur locative des immobilisations acquises à la suite d'apports, de scissions ou de fusions de sociétés réalisés avant 1976 ne peut être inférieure aux deux tiers de celle qui a été retenue pour l'établissement de la contribution foncière de l'année 1973, majorée dans la proportion de l'augmentation moyenne des bases d'imposition des immobilisations industrielles constatée dans le département à la suite de la révision (2) (3).
+
+Interface `PlancherHistoriqueValeur1499A@v1`. Version applicable à compter du 11 janvier 1980, sans date de fin connue.
+
+L'appelant qualifie l'acquisition et fournit la valeur retenue pour 1973 et la proportion d'augmentation
+constatée dans le département (zéro en l'absence d'augmentation). La sortie est le plancher exact, en
+euros, avant tout arrondi. Les autres régimes cités par les notes ne sont pas traités.
+
+```catala
+déclaration champ d'application PlancherHistoriqueValeur1499A:
+  entrée date_d_application contenu date
+  entrée appréciation_acquisition_issue_d_apport_scission_ou_fusion contenu booléen
+  entrée date_de_l_opération contenu date
+  entrée valeur_retenue_pour_la_contribution_foncière_1973 contenu optionnel de argent
+  entrée hausse_moyenne_départementale_des_bases_industrielles contenu optionnel de décimal
+  résultat plancher_exact_selon_1499_a_en_euros contenu optionnel de décimal
+
+champ d'application PlancherHistoriqueValeur1499A:
+  # LEGIARTI000006311727 : début de la version.
+  assertion date_d_application >= |1980-01-11|
+
+  # CGI, article 1499 A : opérations réalisées avant 1976 ; deux tiers de la valeur retenue pour 1973,
+  # majorée dans la proportion de l'augmentation moyenne départementale. Aucun arrondi : valeur exacte.
+  définition plancher_exact_selon_1499_a_en_euros égal à
+    si appréciation_acquisition_issue_d_apport_scission_ou_fusion
+      # CGI, article 1499 A : « réalisés avant 1976 ».
+      et date_de_l_opération < |1976-01-01|
+    alors
+      (selon valeur_retenue_pour_la_contribution_foncière_1973 sous forme
+      -- Absent : Absent
+      -- Présent contenu valeur_1973 :
+        (selon hausse_moyenne_départementale_des_bases_industrielles sous forme
+        -- Absent : Absent
+        -- Présent contenu hausse :
+          Présent contenu
+            # CGI, article 1499 A : deux tiers, puis majoration (1 + proportion).
+            ((décimal de valeur_1973) * (2,0 / 3,0) * (1,0 + hausse))))
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestPlancherHistoriqueValeur1499AMajoré:
+  cas champ d'application PlancherHistoriqueValeur1499A
+
+champ d'application TestPlancherHistoriqueValeur1499AMajoré:
+  # LEGIARTI000006311727 : date de début de la version.
+  définition cas.date_d_application égal à |1980-01-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 90 000 € × 2/3 × 1,10 = 66 000.
+  définition cas.appréciation_acquisition_issue_d_apport_scission_ou_fusion égal à vrai
+  définition cas.date_de_l_opération égal à |1975-12-31|
+  définition cas.valeur_retenue_pour_la_contribution_foncière_1973 égal à Présent contenu 90 000 €
+  définition cas.hausse_moyenne_départementale_des_bases_industrielles égal à Présent contenu 0,10
+  assertion cas.plancher_exact_selon_1499_a_en_euros = Présent contenu 66000,0
+
+#[test]
+déclaration champ d'application TestPlancherHistoriqueValeur1499ASansHausse:
+  cas champ d'application PlancherHistoriqueValeur1499A
+
+champ d'application TestPlancherHistoriqueValeur1499ASansHausse:
+  # LEGIARTI000006311727 : date de début de la version.
+  définition cas.date_d_application égal à |1980-01-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # hausse nulle : 90 000 € × 2/3 = 60 000.
+  définition cas.appréciation_acquisition_issue_d_apport_scission_ou_fusion égal à vrai
+  définition cas.date_de_l_opération égal à |1970-05-04|
+  définition cas.valeur_retenue_pour_la_contribution_foncière_1973 égal à Présent contenu 90 000 €
+  définition cas.hausse_moyenne_départementale_des_bases_industrielles égal à Présent contenu 0,0
+  assertion cas.plancher_exact_selon_1499_a_en_euros = Présent contenu 60000,0
+
+#[test]
+déclaration champ d'application TestPlancherHistoriqueValeur1499AEn1976:
+  cas champ d'application PlancherHistoriqueValeur1499A
+
+champ d'application TestPlancherHistoriqueValeur1499AEn1976:
+  # LEGIARTI000006311727 : date de début de la version.
+  définition cas.date_d_application égal à |1980-01-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # opération du 1er janvier 1976 : hors champ.
+  définition cas.appréciation_acquisition_issue_d_apport_scission_ou_fusion égal à vrai
+  définition cas.date_de_l_opération égal à |1976-01-01|
+  définition cas.valeur_retenue_pour_la_contribution_foncière_1973 égal à Présent contenu 90 000 €
+  définition cas.hausse_moyenne_départementale_des_bases_industrielles égal à Présent contenu 0,10
+  assertion cas.plancher_exact_selon_1499_a_en_euros = Absent
+
+#[test]
+déclaration champ d'application TestPlancherHistoriqueValeur1499AAutreAcquisition:
+  cas champ d'application PlancherHistoriqueValeur1499A
+
+champ d'application TestPlancherHistoriqueValeur1499AAutreAcquisition:
+  # LEGIARTI000006311727 : date de début de la version.
+  définition cas.date_d_application égal à |1980-01-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # acquisition sans apport, scission ni fusion.
+  définition cas.appréciation_acquisition_issue_d_apport_scission_ou_fusion égal à faux
+  définition cas.date_de_l_opération égal à |1975-01-01|
+  définition cas.valeur_retenue_pour_la_contribution_foncière_1973 égal à Présent contenu 90 000 €
+  définition cas.hausse_moyenne_départementale_des_bases_industrielles égal à Présent contenu 0,10
+  assertion cas.plancher_exact_selon_1499_a_en_euros = Absent
+
+#[test]
+déclaration champ d'application TestPlancherHistoriqueValeur1499ASansValeur:
+  cas champ d'application PlancherHistoriqueValeur1499A
+
+champ d'application TestPlancherHistoriqueValeur1499ASansValeur:
+  # LEGIARTI000006311727 : date de début de la version.
+  définition cas.date_d_application égal à |1980-01-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # valeur de 1973 inconnue.
+  définition cas.appréciation_acquisition_issue_d_apport_scission_ou_fusion égal à vrai
+  définition cas.date_de_l_opération égal à |1975-01-01|
+  définition cas.valeur_retenue_pour_la_contribution_foncière_1973 égal à Absent
+  définition cas.hausse_moyenne_départementale_des_bases_industrielles égal à Présent contenu 0,10
+  assertion cas.plancher_exact_selon_1499_a_en_euros = Absent
+
+#[test]
+déclaration champ d'application TestPlancherHistoriqueValeur1499ASansTaux:
+  cas champ d'application PlancherHistoriqueValeur1499A
+
+champ d'application TestPlancherHistoriqueValeur1499ASansTaux:
+  # LEGIARTI000006311727 : date de début de la version.
+  définition cas.date_d_application égal à |1980-01-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # proportion d'augmentation inconnue.
+  définition cas.appréciation_acquisition_issue_d_apport_scission_ou_fusion égal à vrai
+  définition cas.date_de_l_opération égal à |1975-01-01|
+  définition cas.valeur_retenue_pour_la_contribution_foncière_1973 égal à Présent contenu 90 000 €
+  définition cas.hausse_moyenne_départementale_des_bases_industrielles égal à Absent
+  assertion cas.plancher_exact_selon_1499_a_en_euros = Absent
+```
