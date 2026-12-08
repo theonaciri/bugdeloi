@@ -362,6 +362,58 @@ Podman ou Docker.
   annoncées par `# Cas d'essai synthétique : …` et ne sont jamais attribuées à l'article ; la règle de
   citation (§8) vaut pour les constantes de la règle, pas pour ces valeurs d'essai.
 
+### 7 bis. Erreurs récurrentes relevées en revue (à vérifier avant dépôt)
+
+Relevé du 08/12/2026 : environ 100 remarques de CodeRabbit sur les PR #175 à #256. Chacune a coûté au moins un
+aller-retour de revue. Vérifie ces points **avant** `submit` :
+
+**Fiches d'analyse (N1)**
+
+1. **Ambiguïté exposée, jamais tranchée** (environ 25 % des remarques). Quand deux lectures changent une sortie, la
+   sortie vaut « à qualifier », le choix passe par une entrée `appréciation_…`, et un bloc `### Candidat AMBIGUITE`
+   donne **un cas daté ou chiffré par lecture**. Les lectures concernées sont par exemple : borne incluse ou exclue,
+   « dans ce cas », ajout de mois et fin de mois, 29 février, « tous les trois mois », priorité entre deux
+   conditions, paiement partiel. Quand les lectures coïncident, la fiche calcule la valeur. Une valeur qualifiée
+   reste dans l'ensemble des valeurs que produisent les lectures admises.
+2. **Trois états distincts**, jamais confondus dans un même `Absent` :
+   - **non applicable** : l'article ne s'applique pas ;
+   - **à qualifier** : le texte ne tranche pas ;
+   - **inconnu ou non reçu** : il manque une donnée.
+3. **Tout cas réel est représentable.** Une date, un montant, un taux, une fin d'affiliation ou un point de départ
+   encore inconnus sont `optionnel`. Ne jamais imposer de montant fictif. Prévoir aussi le recalcul après
+   qualification et l'historique incomplet.
+4. **Sorties définies dans chaque branche**, y compris `faux`, zéro et hors champ.
+5. **Périmètre fidèle au texte.** N'élargis pas une définition (« toutes les sommes » au lieu de celles que vise le
+   texte). N'ajoute pas de plafond ou de condition que le texte ne prévoit pas. Nomme la catégorie exacte que vise
+   chaque 1°, 2°… Conserve les totaux que le texte fixe.
+6. **Version applicable.** Cite et décris la version LEGI applicable à `date_d_application`, ainsi que celle des
+   articles auxquels l'article renvoie, et non la version en vigueur aujourd'hui. Un renvoi vers un article abrogé
+   ou renuméroté se décrit comme candidat `REF_MORTE` ou `NUMEROTATION`.
+7. **Concordance des entrées.** Quand deux entrées doivent concorder (par exemple `charges` et `périodes`), la fiche
+   l'écrit sous forme d'assertion.
+
+**Traductions (N2)**
+
+8. **Aucune borne absente du texte ou de la fiche.** Pas d'assertion de signe, d'intervalle ou de liste non vide
+   que ni l'un ni l'autre n'énonce (remarque de #212, présente aussi dans 17 traductions déjà fusionnées).
+9. **Arrondi du total exact**, pas de chaque ligne, sauf si le texte en dispose autrement (§7, arrondis).
+10. **Tests aux bornes**, pour chaque seuil, date ou plafond du texte :
+    - seuils : la valeur égale, juste en dessous et juste au-dessus ;
+    - dates : la veille, le jour et le lendemain, avec un cas avant et un cas après chaque date d'effet ou
+      d'exception ;
+    - plafonds : un cas où le plafond s'applique effectivement ;
+    - exclusions : chacune isolée dans un test, avec une seule condition changée ;
+    - énumérations : un cas par valeur ;
+    - périodes : chevauchantes, prolongées, finissant le même jour, et une fin égale à la date d'effet.
+11. **Scénarios réalisables.** Un test n'utilise que des dates et des effectifs possibles (assez d'exercices clos,
+    séries non chevauchantes…).
+
+**Revue**
+
+12. Quand un fil corrigé reste ouvert, demande dans **ce fil** : « @coderabbitai Peux-tu vérifier le correctif
+    <sha> et clore ce fil s'il te convient ? ». Un « @coderabbitai review » relance une revue de la PR, pas celle
+    du fil. Ne résous jamais un fil toi-même.
+
 ---
 
 ## 8. Liste blanche (contrôlée par un programme avant compilation)

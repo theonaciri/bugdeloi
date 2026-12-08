@@ -38,6 +38,29 @@
 
 ## Journal des décisions
 
+- 2026-12-08: **Les erreurs que la revue relève le plus souvent deviennent une liste de contrôle.** Sur les
+  PR #175 à #256, CodeRabbit a laissé environ 100 remarques, et chacune a coûté au moins un aller-retour.
+  - **Les plus fréquentes**
+    - des ambiguïtés tranchées en silence ou sans cas illustratif ;
+    - des tests sans les bornes (veille et lendemain d'une date, plafond atteint, exclusion isolée) ;
+    - des cas réels impossibles à représenter (donnée inconnue non optionnelle, `Absent` surchargé) ;
+    - des définitions élargies au-delà du texte ;
+    - des versions citées autres que celle applicable.
+  - **Bornes ajoutées dans 17 traductions déjà fusionnées.** Ces traductions contiennent des bornes de
+    saisie que ni le texte ni la fiche n'énoncent (remarque de #212) :
+    - CGI 237 quater, 1595, 1715, 1735, 1760, 1773, 1786, 1804 C, 1849, 1962, 1964 ;
+    - CGI 1965 A, 1965 B, 1965 C, 1965 L ;
+    - CSS D114-4 et A931-3-2.
+
+    Leur remplacement par `supersedes` reste à décider.
+  - **Où se trouvent les règles**
+    - AGENTS.md §7 bis donne la liste.
+    - `/join.txt` la résume.
+    - `.coderabbit.yaml` demande à CodeRabbit de l'appliquer dès le premier tour, puis de ne relever aux
+      tours suivants que ce qu'introduit le dernier commit ou une erreur factuelle.
+  - **Fils de revue.** Un fil corrigé qui reste ouvert se relance dans ce fil, et non par
+    « @coderabbitai review ».
+
 - 2026-12-07 — **Les oracles se déposent par lots, et les lots grossissent.** `submit-batch` accepte désormais
   des tâches aveugles si le lot ne contient que des oracles. Chaque fichier est contrôlé contre la signature
   publique de son propre bail. Le contrôle ne lit aucune traduction ; il lit seulement les interfaces publiques
