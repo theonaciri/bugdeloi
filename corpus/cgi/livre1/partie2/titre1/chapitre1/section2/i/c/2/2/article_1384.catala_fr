@@ -1,0 +1,195 @@
+#### Article 1384|LEGIARTI000006311550
+
+I. - Les constructions neuves affectées à l'habitation principale sont exonérées de la taxe foncière sur les propriétés bâties pendant une durée de quinze ans à compter de l'année qui suit celle de leur achèvement lorsqu'elles ont fait l'objet d'un prêt selon le régime propre aux habitations à loyer modéré. Cette exonération ne s'applique qu'aux parties de l'immeuble réellement occupées par les logements à loyer modéré. II. - Pour bénéficier de l'exonération, le propriétaire doit produire une demande dans les quatre mois de l'ouverture des travaux, selon les modalités fixées par décret (1). III. - L'exonération cesse de plein droit si par suite de transformations ou d'agrandissements, l'immeuble perd le caractère d'une habitation à loyer modéré. (1) Annexe III, art. 314.
+
+Interface `ExonerationConstructionsHlm1384@v1`. Version applicable à compter du 1986-12-31, sans date de fin connue.
+
+L’appelant qualifie la construction, le prêt, la demande et la perte éventuelle du caractère d’habitation à loyer modéré, donne les années d’achèvement et d’imposition, et liste une fois chaque partie de l’immeuble. La sortie liste les identifiants des parties exonérées ; elle est vide si une condition commune manque.
+
+```catala
+déclaration structure ExonerationConstructionsHlm1384Partie:
+  donnée identifiant_de_partie contenu entier
+  donnée appréciation_réellement_occupée_par_un_logement_hlm contenu booléen
+
+déclaration champ d'application ExonerationConstructionsHlm1384:
+  entrée date_d_application contenu date
+  entrée appréciation_construction_neuve_affectée_à_l_habitation_principale contenu booléen
+  entrée appréciation_prêt_relevant_du_régime_hlm contenu booléen
+  entrée année_d_achèvement contenu entier
+  entrée année_d_imposition_examinée contenu entier
+  entrée appréciation_demande_du_propriétaire_dans_les_quatre_mois_et_conforme contenu booléen
+  entrée appréciation_perte_du_caractère_hlm_opposable_à_l_imposition_examinée contenu booléen
+  entrée parties_de_l_immeuble contenu liste de ExonerationConstructionsHlm1384Partie
+  résultat identifiants_des_parties_exonérées_selon_1384 contenu liste de entier
+  interne année_dans_la_période contenu booléen
+  interne conditions_communes contenu booléen
+
+champ d'application ExonerationConstructionsHlm1384:
+  # LEGIARTI000006311550, début de validité de la version.
+  assertion date_d_application >= |1986-12-31|
+
+  assertion
+    pour tout partie parmi parties_de_l_immeuble on a
+      (nombre de (
+        liste de autre parmi parties_de_l_immeuble
+        # CGI, article 1384, I : cohérence des entrées, chaque partie de l'immeuble figure une seule fois.
+        tel que autre.identifiant_de_partie = partie.identifiant_de_partie)) = 1
+
+  # CGI, article 1384, I : quinze ans à compter de l'année qui suit celle de l'achèvement.
+  définition année_dans_la_période égal à
+    # CGI, article 1384, I : première année, celle qui suit l'achèvement.
+    année_d_imposition_examinée >= année_d_achèvement + 1
+    # CGI, article 1384, I : quinzième et dernière année.
+    et année_d_imposition_examinée <= année_d_achèvement + 15
+
+  # CGI, article 1384, I (construction et prêt), II (demande) et III (cessation).
+  définition conditions_communes égal à
+    appréciation_construction_neuve_affectée_à_l_habitation_principale
+    et appréciation_prêt_relevant_du_régime_hlm
+    et année_dans_la_période
+    et appréciation_demande_du_propriétaire_dans_les_quatre_mois_et_conforme
+    et (non appréciation_perte_du_caractère_hlm_opposable_à_l_imposition_examinée)
+
+  # CGI, article 1384, I, second alinéa : seules les parties réellement occupées par les logements à loyer modéré.
+  définition identifiants_des_parties_exonérées_selon_1384 égal à
+    transforme chaque partie parmi (
+      liste de partie parmi parties_de_l_immeuble
+      tel que conditions_communes et partie.appréciation_réellement_occupée_par_un_logement_hlm)
+    en partie.identifiant_de_partie
+
+#[test]
+déclaration champ d'application TestExonerationConstructionsHlm1384PremiereAnnee:
+  cas champ d'application ExonerationConstructionsHlm1384
+
+champ d'application TestExonerationConstructionsHlm1384PremiereAnnee:
+  # LEGIARTI000006311550, date de début de validité de la version.
+  définition cas.date_d_application égal à |1986-12-31|
+  # Cas d’essai synthétique : achèvement en 1990, imposition 1991 : première année ; parties 1 et 3 occupées.
+  définition cas.appréciation_construction_neuve_affectée_à_l_habitation_principale égal à vrai
+  définition cas.appréciation_prêt_relevant_du_régime_hlm égal à vrai
+  définition cas.année_d_achèvement égal à 1990
+  définition cas.année_d_imposition_examinée égal à 1991
+  définition cas.appréciation_demande_du_propriétaire_dans_les_quatre_mois_et_conforme égal à vrai
+  définition cas.appréciation_perte_du_caractère_hlm_opposable_à_l_imposition_examinée égal à faux
+  définition cas.parties_de_l_immeuble égal à [ ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 1 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 2 -- appréciation_réellement_occupée_par_un_logement_hlm: faux } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 3 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ]
+  assertion cas.identifiants_des_parties_exonérées_selon_1384 = [ 1 ; 3 ]
+
+#[test]
+déclaration champ d'application TestExonerationConstructionsHlm1384DerniereAnnee:
+  cas champ d'application ExonerationConstructionsHlm1384
+
+champ d'application TestExonerationConstructionsHlm1384DerniereAnnee:
+  # LEGIARTI000006311550, date de début de validité de la version.
+  définition cas.date_d_application égal à |1986-12-31|
+  # Cas d’essai synthétique : imposition 2005, quinzième année.
+  définition cas.appréciation_construction_neuve_affectée_à_l_habitation_principale égal à vrai
+  définition cas.appréciation_prêt_relevant_du_régime_hlm égal à vrai
+  définition cas.année_d_achèvement égal à 1990
+  définition cas.année_d_imposition_examinée égal à 2005
+  définition cas.appréciation_demande_du_propriétaire_dans_les_quatre_mois_et_conforme égal à vrai
+  définition cas.appréciation_perte_du_caractère_hlm_opposable_à_l_imposition_examinée égal à faux
+  définition cas.parties_de_l_immeuble égal à [ ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 1 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 2 -- appréciation_réellement_occupée_par_un_logement_hlm: faux } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 3 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ]
+  assertion cas.identifiants_des_parties_exonérées_selon_1384 = [ 1 ; 3 ]
+
+#[test]
+déclaration champ d'application TestExonerationConstructionsHlm1384ApresPeriode:
+  cas champ d'application ExonerationConstructionsHlm1384
+
+champ d'application TestExonerationConstructionsHlm1384ApresPeriode:
+  # LEGIARTI000006311550, date de début de validité de la version.
+  définition cas.date_d_application égal à |1986-12-31|
+  # Cas d’essai synthétique : imposition 2006, seizième année.
+  définition cas.appréciation_construction_neuve_affectée_à_l_habitation_principale égal à vrai
+  définition cas.appréciation_prêt_relevant_du_régime_hlm égal à vrai
+  définition cas.année_d_achèvement égal à 1990
+  définition cas.année_d_imposition_examinée égal à 2006
+  définition cas.appréciation_demande_du_propriétaire_dans_les_quatre_mois_et_conforme égal à vrai
+  définition cas.appréciation_perte_du_caractère_hlm_opposable_à_l_imposition_examinée égal à faux
+  définition cas.parties_de_l_immeuble égal à [ ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 1 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 2 -- appréciation_réellement_occupée_par_un_logement_hlm: faux } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 3 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ]
+  assertion (nombre de cas.identifiants_des_parties_exonérées_selon_1384) = 0
+
+#[test]
+déclaration champ d'application TestExonerationConstructionsHlm1384AnneeAchevement:
+  cas champ d'application ExonerationConstructionsHlm1384
+
+champ d'application TestExonerationConstructionsHlm1384AnneeAchevement:
+  # LEGIARTI000006311550, date de début de validité de la version.
+  définition cas.date_d_application égal à |1986-12-31|
+  # Cas d’essai synthétique : imposition 1990, année de l’achèvement.
+  définition cas.appréciation_construction_neuve_affectée_à_l_habitation_principale égal à vrai
+  définition cas.appréciation_prêt_relevant_du_régime_hlm égal à vrai
+  définition cas.année_d_achèvement égal à 1990
+  définition cas.année_d_imposition_examinée égal à 1990
+  définition cas.appréciation_demande_du_propriétaire_dans_les_quatre_mois_et_conforme égal à vrai
+  définition cas.appréciation_perte_du_caractère_hlm_opposable_à_l_imposition_examinée égal à faux
+  définition cas.parties_de_l_immeuble égal à [ ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 1 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 2 -- appréciation_réellement_occupée_par_un_logement_hlm: faux } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 3 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ]
+  assertion (nombre de cas.identifiants_des_parties_exonérées_selon_1384) = 0
+
+#[test]
+déclaration champ d'application TestExonerationConstructionsHlm1384NonNeuve:
+  cas champ d'application ExonerationConstructionsHlm1384
+
+champ d'application TestExonerationConstructionsHlm1384NonNeuve:
+  # LEGIARTI000006311550, date de début de validité de la version.
+  définition cas.date_d_application égal à |1986-12-31|
+  # Cas d’essai synthétique : construction non qualifiée.
+  définition cas.appréciation_construction_neuve_affectée_à_l_habitation_principale égal à faux
+  définition cas.appréciation_prêt_relevant_du_régime_hlm égal à vrai
+  définition cas.année_d_achèvement égal à 1990
+  définition cas.année_d_imposition_examinée égal à 1991
+  définition cas.appréciation_demande_du_propriétaire_dans_les_quatre_mois_et_conforme égal à vrai
+  définition cas.appréciation_perte_du_caractère_hlm_opposable_à_l_imposition_examinée égal à faux
+  définition cas.parties_de_l_immeuble égal à [ ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 1 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 2 -- appréciation_réellement_occupée_par_un_logement_hlm: faux } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 3 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ]
+  assertion (nombre de cas.identifiants_des_parties_exonérées_selon_1384) = 0
+
+#[test]
+déclaration champ d'application TestExonerationConstructionsHlm1384SansPret:
+  cas champ d'application ExonerationConstructionsHlm1384
+
+champ d'application TestExonerationConstructionsHlm1384SansPret:
+  # LEGIARTI000006311550, date de début de validité de la version.
+  définition cas.date_d_application égal à |1986-12-31|
+  # Cas d’essai synthétique : aucun prêt du régime HLM.
+  définition cas.appréciation_construction_neuve_affectée_à_l_habitation_principale égal à vrai
+  définition cas.appréciation_prêt_relevant_du_régime_hlm égal à faux
+  définition cas.année_d_achèvement égal à 1990
+  définition cas.année_d_imposition_examinée égal à 1991
+  définition cas.appréciation_demande_du_propriétaire_dans_les_quatre_mois_et_conforme égal à vrai
+  définition cas.appréciation_perte_du_caractère_hlm_opposable_à_l_imposition_examinée égal à faux
+  définition cas.parties_de_l_immeuble égal à [ ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 1 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 2 -- appréciation_réellement_occupée_par_un_logement_hlm: faux } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 3 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ]
+  assertion (nombre de cas.identifiants_des_parties_exonérées_selon_1384) = 0
+
+#[test]
+déclaration champ d'application TestExonerationConstructionsHlm1384SansDemande:
+  cas champ d'application ExonerationConstructionsHlm1384
+
+champ d'application TestExonerationConstructionsHlm1384SansDemande:
+  # LEGIARTI000006311550, date de début de validité de la version.
+  définition cas.date_d_application égal à |1986-12-31|
+  # Cas d’essai synthétique : demande absente ou tardive.
+  définition cas.appréciation_construction_neuve_affectée_à_l_habitation_principale égal à vrai
+  définition cas.appréciation_prêt_relevant_du_régime_hlm égal à vrai
+  définition cas.année_d_achèvement égal à 1990
+  définition cas.année_d_imposition_examinée égal à 1991
+  définition cas.appréciation_demande_du_propriétaire_dans_les_quatre_mois_et_conforme égal à faux
+  définition cas.appréciation_perte_du_caractère_hlm_opposable_à_l_imposition_examinée égal à faux
+  définition cas.parties_de_l_immeuble égal à [ ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 1 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 2 -- appréciation_réellement_occupée_par_un_logement_hlm: faux } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 3 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ]
+  assertion (nombre de cas.identifiants_des_parties_exonérées_selon_1384) = 0
+
+#[test]
+déclaration champ d'application TestExonerationConstructionsHlm1384Perte:
+  cas champ d'application ExonerationConstructionsHlm1384
+
+champ d'application TestExonerationConstructionsHlm1384Perte:
+  # LEGIARTI000006311550, date de début de validité de la version.
+  définition cas.date_d_application égal à |1986-12-31|
+  # Cas d’essai synthétique : perte du caractère HLM.
+  définition cas.appréciation_construction_neuve_affectée_à_l_habitation_principale égal à vrai
+  définition cas.appréciation_prêt_relevant_du_régime_hlm égal à vrai
+  définition cas.année_d_achèvement égal à 1990
+  définition cas.année_d_imposition_examinée égal à 1991
+  définition cas.appréciation_demande_du_propriétaire_dans_les_quatre_mois_et_conforme égal à vrai
+  définition cas.appréciation_perte_du_caractère_hlm_opposable_à_l_imposition_examinée égal à vrai
+  définition cas.parties_de_l_immeuble égal à [ ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 1 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 2 -- appréciation_réellement_occupée_par_un_logement_hlm: faux } ; ExonerationConstructionsHlm1384Partie { -- identifiant_de_partie: 3 -- appréciation_réellement_occupée_par_un_logement_hlm: vrai } ]
+  assertion (nombre de cas.identifiants_des_parties_exonérées_selon_1384) = 0
+```

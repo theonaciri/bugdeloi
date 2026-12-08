@@ -1,0 +1,65 @@
+#### Article 1388|LEGIARTI000006311555
+
+La taxe foncière sur les propriétés bâties est établie d'après la valeur locative cadastrale de ces propriétés déterminée conformément aux principes définis par les articles 1494 à 1508 et 1516 à 1518 B et sous déduction de 50 % de son montant en considération des frais de gestion, d'assurances, d'amortissement, d'entretien et de réparation.
+
+Interface `BaseTaxeFonciereBati1388@v1`. Version applicable à compter du 1980-01-11, sans date de fin connue.
+
+L’appelant indique si la propriété est une propriété bâtie visée et fournit sa valeur locative cadastrale, établie selon les articles cités. La base est exprimée en euros, en décimal, avant tout arrondi de liquidation ; elle est absente hors champ ou sans valeur.
+
+```catala
+déclaration champ d'application BaseTaxeFonciereBati1388:
+  entrée date_d_application contenu date
+  entrée propriété_bâtie_visée contenu booléen
+  entrée valeur_locative_cadastrale contenu optionnel de argent
+  résultat base_exacte_selon_1388_en_euros contenu optionnel de décimal
+
+champ d'application BaseTaxeFonciereBati1388:
+  # LEGIARTI000006311555, début de validité de la version.
+  assertion date_d_application >= |1980-01-11|
+
+  # CGI, article 1388, alinéa unique : valeur locative cadastrale sous déduction de 50 % de son montant.
+  définition base_exacte_selon_1388_en_euros égal à
+    si non propriété_bâtie_visée alors Absent
+    sinon
+      selon valeur_locative_cadastrale sous forme
+      -- Absent : Absent
+      -- Présent contenu valeur :
+        # CGI, article 1388, alinéa unique : déduction de 50 %.
+        Présent contenu ((décimal de valeur) * (1,0 - 50%))
+
+#[test]
+déclaration champ d'application TestBaseTaxeFonciereBati1388Base:
+  cas champ d'application BaseTaxeFonciereBati1388
+
+champ d'application TestBaseTaxeFonciereBati1388Base:
+  # LEGIARTI000006311555, date de début de validité de la version.
+  définition cas.date_d_application égal à |1980-01-11|
+  # Cas d’essai synthétique : valeur de 1 000,01 € : base de 500,005 €, sans arrondi.
+  définition cas.propriété_bâtie_visée égal à vrai
+  définition cas.valeur_locative_cadastrale égal à Présent contenu 1 000,01 €
+  assertion cas.base_exacte_selon_1388_en_euros = (Présent contenu 500,005)
+
+#[test]
+déclaration champ d'application TestBaseTaxeFonciereBati1388SansValeur:
+  cas champ d'application BaseTaxeFonciereBati1388
+
+champ d'application TestBaseTaxeFonciereBati1388SansValeur:
+  # LEGIARTI000006311555, date de début de validité de la version.
+  définition cas.date_d_application égal à |1980-01-11|
+  # Cas d’essai synthétique : valeur locative non fournie.
+  définition cas.propriété_bâtie_visée égal à vrai
+  définition cas.valeur_locative_cadastrale égal à Absent
+  assertion cas.base_exacte_selon_1388_en_euros = Absent
+
+#[test]
+déclaration champ d'application TestBaseTaxeFonciereBati1388HorsChamp:
+  cas champ d'application BaseTaxeFonciereBati1388
+
+champ d'application TestBaseTaxeFonciereBati1388HorsChamp:
+  # LEGIARTI000006311555, date de début de validité de la version.
+  définition cas.date_d_application égal à |1980-01-11|
+  # Cas d’essai synthétique : propriété non visée.
+  définition cas.propriété_bâtie_visée égal à faux
+  définition cas.valeur_locative_cadastrale égal à Présent contenu 1 000 €
+  assertion cas.base_exacte_selon_1388_en_euros = Absent
+```
