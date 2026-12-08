@@ -1,0 +1,145 @@
+#### Article 1840 G bis|LEGIARTI000006313985
+
+La violation de l'engagement prévu au I de l'article 1131 met fin de plein droit à la réserve de jouissance et les biens donnés doivent être remis à l'Etat à la première réquisition, sous peine d'une astreinte de 150 € au plus par jour de retard, établie et recouvrée selon les règles applicables en matière de droits d'enregistrement.
+
+Interface `AstreinteReserveJouissance1840GBis@v1`. Version applicable à compter du 1er janvier 2006, sans date de fin connue.
+
+L'appelant qualifie la violation et la réquisition, et compte les jours de retard. Les sorties donnent des
+plafonds : le montant de l'astreinte effectivement établie n'est pas calculé.
+
+```catala
+déclaration champ d'application AstreinteReserveJouissance1840GBis:
+  entrée date_d_application contenu date
+  entrée appréciation_violation_de_l_engagement_du_i_de_1131 contenu booléen
+  entrée appréciation_première_réquisition_de_l_état_intervenue contenu booléen
+  entrée jours_de_retard_de_remise_après_réquisition contenu entier
+  résultat réserve_de_jouissance_prend_fin_de_plein_droit contenu booléen
+  résultat remise_des_biens_donnés_exigée_à_la_réquisition contenu booléen
+  résultat plafond_d_astreinte_par_jour_de_retard contenu optionnel de argent
+  résultat plafond_d_astreinte_sur_les_jours_de_retard_fournis contenu optionnel de argent
+  résultat astreinte_régie_par_les_règles_des_droits_d_enregistrement contenu booléen
+
+champ d'application AstreinteReserveJouissance1840GBis:
+  # LEGIARTI000006313985 : début de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # Cohérence des entrées, CGI, article 1840 G bis : un nombre de jours de retard n'est pas négatif.
+  assertion jours_de_retard_de_remise_après_réquisition >= 0
+
+  # CGI, article 1840 G bis : la violation met fin de plein droit à la réserve de jouissance.
+  définition réserve_de_jouissance_prend_fin_de_plein_droit égal à appréciation_violation_de_l_engagement_du_i_de_1131
+
+  # CGI, article 1840 G bis : remise des biens à l'État à la première réquisition.
+  définition remise_des_biens_donnés_exigée_à_la_réquisition égal à
+    appréciation_violation_de_l_engagement_du_i_de_1131 et appréciation_première_réquisition_de_l_état_intervenue
+
+  définition plafond_d_astreinte_par_jour_de_retard égal à
+    # CGI, article 1840 G bis : astreinte par jour de retard.
+    si remise_des_biens_donnés_exigée_à_la_réquisition et jours_de_retard_de_remise_après_réquisition > 0
+    # CGI, article 1840 G bis : 150 € au plus par jour de retard.
+    alors Présent contenu 150 €
+    sinon Absent
+
+  # CGI, article 1840 G bis : plafond journalier appliqué à chacun des jours de retard.
+  définition plafond_d_astreinte_sur_les_jours_de_retard_fournis égal à
+    selon plafond_d_astreinte_par_jour_de_retard sous forme
+    -- Absent : Absent
+    -- Présent contenu plafond_journalier :
+      Présent contenu (plafond_journalier * (décimal de jours_de_retard_de_remise_après_réquisition))
+
+  # CGI, article 1840 G bis : astreinte établie et recouvrée comme les droits d'enregistrement.
+  définition astreinte_régie_par_les_règles_des_droits_d_enregistrement égal à
+    remise_des_biens_donnés_exigée_à_la_réquisition
+    # CGI, article 1840 G bis : l'astreinte suppose au moins un jour de retard.
+    et jours_de_retard_de_remise_après_réquisition > 0
+
+#[test]
+déclaration champ d'application TestAstreinteReserveJouissance1840GBisDixJours:
+  cas champ d'application AstreinteReserveJouissance1840GBis
+
+champ d'application TestAstreinteReserveJouissance1840GBisDixJours:
+  # LEGIARTI000006313985 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 10 jours de retard : plafond de 10 × 150 € = 1 500 €.
+  définition cas.appréciation_violation_de_l_engagement_du_i_de_1131 égal à vrai
+  définition cas.appréciation_première_réquisition_de_l_état_intervenue égal à vrai
+  définition cas.jours_de_retard_de_remise_après_réquisition égal à 10
+  assertion cas.réserve_de_jouissance_prend_fin_de_plein_droit
+  assertion cas.remise_des_biens_donnés_exigée_à_la_réquisition
+  assertion cas.plafond_d_astreinte_par_jour_de_retard = Présent contenu 150 €
+  assertion cas.plafond_d_astreinte_sur_les_jours_de_retard_fournis = Présent contenu 1 500 €
+  assertion cas.astreinte_régie_par_les_règles_des_droits_d_enregistrement
+
+#[test]
+déclaration champ d'application TestAstreinteReserveJouissance1840GBisUnJour:
+  cas champ d'application AstreinteReserveJouissance1840GBis
+
+champ d'application TestAstreinteReserveJouissance1840GBisUnJour:
+  # LEGIARTI000006313985 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # un jour de retard.
+  définition cas.appréciation_violation_de_l_engagement_du_i_de_1131 égal à vrai
+  définition cas.appréciation_première_réquisition_de_l_état_intervenue égal à vrai
+  définition cas.jours_de_retard_de_remise_après_réquisition égal à 1
+  assertion cas.réserve_de_jouissance_prend_fin_de_plein_droit
+  assertion cas.remise_des_biens_donnés_exigée_à_la_réquisition
+  assertion cas.plafond_d_astreinte_par_jour_de_retard = Présent contenu 150 €
+  assertion cas.plafond_d_astreinte_sur_les_jours_de_retard_fournis = Présent contenu 150 €
+  assertion cas.astreinte_régie_par_les_règles_des_droits_d_enregistrement
+
+#[test]
+déclaration champ d'application TestAstreinteReserveJouissance1840GBisSansRetard:
+  cas champ d'application AstreinteReserveJouissance1840GBis
+
+champ d'application TestAstreinteReserveJouissance1840GBisSansRetard:
+  # LEGIARTI000006313985 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucun jour de retard.
+  définition cas.appréciation_violation_de_l_engagement_du_i_de_1131 égal à vrai
+  définition cas.appréciation_première_réquisition_de_l_état_intervenue égal à vrai
+  définition cas.jours_de_retard_de_remise_après_réquisition égal à 0
+  assertion cas.réserve_de_jouissance_prend_fin_de_plein_droit
+  assertion cas.remise_des_biens_donnés_exigée_à_la_réquisition
+  assertion cas.plafond_d_astreinte_par_jour_de_retard = Absent
+  assertion cas.plafond_d_astreinte_sur_les_jours_de_retard_fournis = Absent
+  assertion non cas.astreinte_régie_par_les_règles_des_droits_d_enregistrement
+
+#[test]
+déclaration champ d'application TestAstreinteReserveJouissance1840GBisAvantRéquisition:
+  cas champ d'application AstreinteReserveJouissance1840GBis
+
+champ d'application TestAstreinteReserveJouissance1840GBisAvantRéquisition:
+  # LEGIARTI000006313985 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # violation sans réquisition : la réserve prend fin.
+  définition cas.appréciation_violation_de_l_engagement_du_i_de_1131 égal à vrai
+  définition cas.appréciation_première_réquisition_de_l_état_intervenue égal à faux
+  définition cas.jours_de_retard_de_remise_après_réquisition égal à 3
+  assertion cas.réserve_de_jouissance_prend_fin_de_plein_droit
+  assertion non cas.remise_des_biens_donnés_exigée_à_la_réquisition
+  assertion cas.plafond_d_astreinte_par_jour_de_retard = Absent
+  assertion cas.plafond_d_astreinte_sur_les_jours_de_retard_fournis = Absent
+  assertion non cas.astreinte_régie_par_les_règles_des_droits_d_enregistrement
+
+#[test]
+déclaration champ d'application TestAstreinteReserveJouissance1840GBisSansViolation:
+  cas champ d'application AstreinteReserveJouissance1840GBis
+
+champ d'application TestAstreinteReserveJouissance1840GBisSansViolation:
+  # LEGIARTI000006313985 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucune violation de l'engagement.
+  définition cas.appréciation_violation_de_l_engagement_du_i_de_1131 égal à faux
+  définition cas.appréciation_première_réquisition_de_l_état_intervenue égal à vrai
+  définition cas.jours_de_retard_de_remise_après_réquisition égal à 3
+  assertion non cas.réserve_de_jouissance_prend_fin_de_plein_droit
+  assertion non cas.remise_des_biens_donnés_exigée_à_la_réquisition
+  assertion cas.plafond_d_astreinte_par_jour_de_retard = Absent
+  assertion cas.plafond_d_astreinte_sur_les_jours_de_retard_fournis = Absent
+  assertion non cas.astreinte_régie_par_les_règles_des_droits_d_enregistrement
+```
