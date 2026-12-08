@@ -1,0 +1,462 @@
+#### Article A931-1-5|LEGIARTI000006734939
+
+Les unions d'institutions de prévoyance mentionnées à l'article L. 931-2 ne sont valablement constituées que si elles groupent un nombre d'institutions de prévoyance membres au moins égal à quatre et un nombre total de participants au moins égal à 50 000. Lorsque le nombre des membres participants est, pendant trois exercices consécutifs, inférieur à ce seuil ou lorsque le nombre des institutions membres tombe en dessous de quatre, les opérations de l'union sont transférées dans un délai de six mois soit aux institutions qui en sont membres, soit à une institution de prévoyance, une union d'institutions ou une société d'assurance conformément aux dispositions de l'article L. 931-16.
+
+Interface `ConstitutionTransfertUnionsA93115@v1`. Version applicable à compter du 1996-06-18, sans date de fin connue.
+
+La date d’application est celle de l’évaluation de l’union. Les seuils de constitution et le transfert sont indépendants. Le transfert suit deux critères, institutions membres et participants : un critère établi suffit à rendre le transfert requis ; il est écarté quand les deux critères le sont ; sinon il reste absent. Le critère des institutions est établi par une baisse sous quatre qui persiste, et écarté quand l’historique exclut toute baisse. Le critère des participants est écarté avant trois exercices clos. Hors champ, les trois sorties sont absentes.
+
+```catala
+déclaration structure ConstitutionTransfertUnionsA93115Historique:
+  donnée effectif_du_premier_exercice contenu optionnel de entier
+  donnée effectif_du_deuxième_exercice contenu optionnel de entier
+  donnée effectif_du_troisième_exercice contenu optionnel de entier
+
+déclaration champ d'application ConstitutionTransfertUnionsA93115:
+  entrée date_d_application contenu date
+  entrée appréciation_union_visée_à_l_931_2 contenu booléen
+  entrée nombre_d_institutions_membres_à_la_constitution contenu entier
+  entrée nombre_total_de_participants_à_la_constitution contenu entier
+  entrée nombre_actuel_d_institutions_membres contenu entier
+  entrée appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours contenu optionnel de booléen
+  entrée nombre_d_exercices_clos_à_la_date_d_application contenu entier
+  entrée effectifs_des_trois_derniers_exercices_clos_consécutifs contenu ConstitutionTransfertUnionsA93115Historique
+  entrée appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours contenu optionnel de booléen
+  résultat seuils_d_effectifs_de_constitution_atteints contenu optionnel de booléen
+  résultat transfert_des_opérations_requis contenu optionnel de booléen
+  résultat délai_de_transfert_si_requis contenu optionnel de durée
+  interne effectifs_connus contenu liste de entier
+  interne institutions_déclenchent contenu booléen
+  interne institutions_écartées contenu booléen
+  interne participants_déclenchent contenu booléen
+  interne participants_écartés contenu booléen
+
+champ d'application ConstitutionTransfertUnionsA93115:
+  # LEGIARTI000006734939, début de validité de la version.
+  assertion date_d_application >= |1996-06-18|
+
+  # CSS, article A931-1-5, cohérence des entrées : la fiche exige des nombres non négatifs (0 institution à la constitution).
+  assertion nombre_d_institutions_membres_à_la_constitution >= 0
+  # CSS, article A931-1-5, cohérence des entrées : nombre de participants non négatif (0).
+  assertion nombre_total_de_participants_à_la_constitution >= 0
+  # CSS, article A931-1-5, cohérence des entrées : nombre actuel d'institutions non négatif (0).
+  assertion nombre_actuel_d_institutions_membres >= 0
+  # CSS, article A931-1-5, cohérence des entrées : nombre d'exercices clos non négatif (0).
+  assertion nombre_d_exercices_clos_à_la_date_d_application >= 0
+
+  définition effectifs_connus égal à
+    (selon effectifs_des_trois_derniers_exercices_clos_consécutifs.effectif_du_premier_exercice sous forme
+     -- Présent contenu effectif : [ effectif ]
+     -- Absent : [])
+    ++ (selon effectifs_des_trois_derniers_exercices_clos_consécutifs.effectif_du_deuxième_exercice sous forme
+     -- Présent contenu effectif : [ effectif ]
+     -- Absent : [])
+    ++ (selon effectifs_des_trois_derniers_exercices_clos_consécutifs.effectif_du_troisième_exercice sous forme
+     -- Présent contenu effectif : [ effectif ]
+     -- Absent : [])
+
+  # CSS, article A931-1-5, cohérence des entrées : effectifs non négatifs (0).
+  assertion pour tout effectif parmi effectifs_connus on a effectif >= 0
+  # CSS, article A931-1-5, cohérence des entrées : avant trois exercices clos la fenêtre n'existe pas (0 relevé).
+  assertion
+    # CSS, article A931-1-5, seconde phrase : trois exercices consécutifs.
+    (nombre_d_exercices_clos_à_la_date_d_application >= 3) ou ((nombre de effectifs_connus) = 0)
+
+  # CSS, article A931-1-5, première phrase : au moins quatre institutions et au moins 50 000 participants.
+  définition seuils_d_effectifs_de_constitution_atteints égal à
+    si non appréciation_union_visée_à_l_931_2 alors Absent
+    sinon Présent contenu (
+      # CSS, article A931-1-5, première phrase : quatre institutions membres.
+      nombre_d_institutions_membres_à_la_constitution >= 4
+      # CSS, article A931-1-5, première phrase : 50 000 participants.
+      et nombre_total_de_participants_à_la_constitution >= 50000)
+
+  # TODO juridique : après une baisse sous quatre institutions suivie d'un retour au seuil avant le transfert, le
+  # texte ne dit pas si l'obligation persiste (candidat AMBIGUITE) ; le critère reste alors indéterminé.
+  définition institutions_déclenchent égal à
+    selon appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours sous forme
+    -- Absent : faux
+    # CSS, article A931-1-5, seconde phrase : le nombre des institutions tombe en dessous de quatre.
+    -- Présent contenu baisse : baisse et nombre_actuel_d_institutions_membres < 4
+
+  définition institutions_écartées égal à
+    selon appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours sous forme
+    -- Absent : faux
+    -- Présent contenu baisse : non baisse
+
+  # CSS, article A931-1-5, seconde phrase : pendant trois exercices consécutifs sous le seuil de 50 000.
+  définition participants_déclenchent égal à
+    # CSS, article A931-1-5, seconde phrase : trois exercices, tous connus.
+    (nombre de effectifs_connus) = 3
+    # CSS, article A931-1-5, seconde phrase : effectif inférieur à 50 000.
+    et (pour tout effectif parmi effectifs_connus on a effectif < 50000)
+
+  # TODO juridique : après trois exercices sous 50 000 puis une remontée, le texte ne dit pas si l'obligation née
+  # de la première série persiste (candidat AMBIGUITE) ; seule une série antérieure exclue écarte le critère.
+  définition participants_écartés égal à
+    # CSS, article A931-1-5, seconde phrase : avant trois exercices clos, le critère ne peut pas être rempli.
+    si nombre_d_exercices_clos_à_la_date_d_application < 3 alors vrai
+    sinon
+      # CSS, article A931-1-5, seconde phrase : un exercice à 50 000 ou plus écarte la dernière série.
+      (existe effectif parmi effectifs_connus tel que effectif >= 50000)
+      et (
+        # CSS, article A931-1-5, seconde phrase : avec exactement trois exercices, aucune série antérieure.
+        si nombre_d_exercices_clos_à_la_date_d_application = 3 alors vrai
+        sinon
+          selon appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours sous forme
+          -- Absent : faux
+          -- Présent contenu série : non série)
+
+  définition transfert_des_opérations_requis égal à
+    si non appréciation_union_visée_à_l_931_2 alors Absent
+    sinon si institutions_déclenchent ou participants_déclenchent alors Présent contenu vrai
+    sinon si institutions_écartées et participants_écartés alors Présent contenu faux
+    sinon Absent
+
+  # CSS, article A931-1-5, seconde phrase : transfert dans un délai de six mois.
+  définition délai_de_transfert_si_requis égal à
+    selon transfert_des_opérations_requis sous forme
+    -- Absent : Absent
+    # CSS, article A931-1-5, seconde phrase : six mois.
+    -- Présent contenu requis : (si requis alors Présent contenu 6 mois sinon Absent)
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115Stable:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115Stable:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : union au seuil, trois exercices au-dessus.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu faux
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 3
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 60000 -- effectif_du_deuxième_exercice: Présent contenu 60000 -- effectif_du_troisième_exercice: Présent contenu 60000 }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = (Présent contenu faux)
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115TroisInstitutions:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115TroisInstitutions:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : constitution avec trois institutions.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 3
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu faux
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 3
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 60000 -- effectif_du_deuxième_exercice: Présent contenu 60000 -- effectif_du_troisième_exercice: Présent contenu 60000 }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu faux)
+  assertion cas.transfert_des_opérations_requis = (Présent contenu faux)
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115ParticipantsInsuffisants:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115ParticipantsInsuffisants:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : constitution avec 49 999 participants.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 49999
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu faux
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 3
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 60000 -- effectif_du_deuxième_exercice: Présent contenu 60000 -- effectif_du_troisième_exercice: Présent contenu 60000 }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu faux)
+  assertion cas.transfert_des_opérations_requis = (Présent contenu faux)
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115BaissePersistante:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115BaissePersistante:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : baisse établie, trois institutions.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 3
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu vrai
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 3
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 60000 -- effectif_du_deuxième_exercice: Présent contenu 60000 -- effectif_du_troisième_exercice: Présent contenu 60000 }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = (Présent contenu vrai)
+  assertion cas.délai_de_transfert_si_requis = (Présent contenu 6 mois)
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115BaisseSuivieDUnRetour:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115BaisseSuivieDUnRetour:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : baisse établie, retour à quatre institutions : indéterminé.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu vrai
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 3
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 60000 -- effectif_du_deuxième_exercice: Présent contenu 60000 -- effectif_du_troisième_exercice: Présent contenu 60000 }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = Absent
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115HistoriqueManquant:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115HistoriqueManquant:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : aucun historique de baisse, deux exercices clos.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Absent
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 2
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Absent -- effectif_du_deuxième_exercice: Absent -- effectif_du_troisième_exercice: Absent }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = Absent
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115DeuxExercices:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115DeuxExercices:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : baisse exclue, deux exercices clos.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu faux
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 2
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Absent -- effectif_du_deuxième_exercice: Absent -- effectif_du_troisième_exercice: Absent }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = (Présent contenu faux)
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115TroisSousLeSeuil:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115TroisSousLeSeuil:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : trois effectifs à 49 999, historique de baisse inconnu.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Absent
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 3
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 49999 -- effectif_du_deuxième_exercice: Présent contenu 49999 -- effectif_du_troisième_exercice: Présent contenu 49999 }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = (Présent contenu vrai)
+  assertion cas.délai_de_transfert_si_requis = (Présent contenu 6 mois)
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115PremierAuSeuil:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115PremierAuSeuil:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : premier effectif à 50 000, deux manquants.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu faux
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 3
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 50000 -- effectif_du_deuxième_exercice: Absent -- effectif_du_troisième_exercice: Absent }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = (Présent contenu faux)
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115DeuxiemeAuSeuil:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115DeuxiemeAuSeuil:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : deuxième effectif à 50 000.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu faux
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 3
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 49999 -- effectif_du_deuxième_exercice: Présent contenu 50000 -- effectif_du_troisième_exercice: Présent contenu 49999 }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = (Présent contenu faux)
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115TroisiemeAuSeuil:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115TroisiemeAuSeuil:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : troisième effectif à 50 000.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu faux
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 3
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 49999 -- effectif_du_deuxième_exercice: Présent contenu 49999 -- effectif_du_troisième_exercice: Présent contenu 50000 }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = (Présent contenu faux)
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115TousManquants:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115TousManquants:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : trois relevés manquants.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu faux
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 3
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Absent -- effectif_du_deuxième_exercice: Absent -- effectif_du_troisième_exercice: Absent }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = Absent
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115SousLeSeuilIncomplet:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115SousLeSeuilIncomplet:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : deux effectifs sous le seuil, un manquant.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu faux
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 3
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 49999 -- effectif_du_deuxième_exercice: Présent contenu 49999 -- effectif_du_troisième_exercice: Absent }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = Absent
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115SerieAnterieureExclue:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115SerieAnterieureExclue:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : quatre exercices clos, série antérieure exclue.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu faux
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 4
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 60000 -- effectif_du_deuxième_exercice: Présent contenu 60000 -- effectif_du_troisième_exercice: Présent contenu 60000 }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Présent contenu faux
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = (Présent contenu faux)
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115SerieAnterieureEtablie:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115SerieAnterieureEtablie:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : série antérieure établie puis remontée : indéterminé.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu faux
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 4
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 60000 -- effectif_du_deuxième_exercice: Présent contenu 60000 -- effectif_du_troisième_exercice: Présent contenu 60000 }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Présent contenu vrai
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = Absent
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115SerieAnterieureInconnue:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115SerieAnterieureInconnue:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : série antérieure inconnue.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à vrai
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu faux
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 4
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 60000 -- effectif_du_deuxième_exercice: Présent contenu 60000 -- effectif_du_troisième_exercice: Présent contenu 60000 }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = (Présent contenu vrai)
+  assertion cas.transfert_des_opérations_requis = Absent
+  assertion cas.délai_de_transfert_si_requis = Absent
+
+#[test]
+déclaration champ d'application TestConstitutionTransfertUnionsA93115HorsChamp:
+  cas champ d'application ConstitutionTransfertUnionsA93115
+
+champ d'application TestConstitutionTransfertUnionsA93115HorsChamp:
+  # LEGIARTI000006734939, date de début de validité de la version.
+  définition cas.date_d_application égal à |1996-06-18|
+  # Cas d’essai synthétique : union hors champ.
+  définition cas.appréciation_union_visée_à_l_931_2 égal à faux
+  définition cas.nombre_d_institutions_membres_à_la_constitution égal à 4
+  définition cas.nombre_total_de_participants_à_la_constitution égal à 50000
+  définition cas.nombre_actuel_d_institutions_membres égal à 4
+  définition cas.appréciation_baisse_antérieure_sous_quatre_institutions_pour_les_opérations_en_cours égal à Présent contenu faux
+  définition cas.nombre_d_exercices_clos_à_la_date_d_application égal à 3
+  définition cas.effectifs_des_trois_derniers_exercices_clos_consécutifs égal à ConstitutionTransfertUnionsA93115Historique { -- effectif_du_premier_exercice: Présent contenu 60000 -- effectif_du_deuxième_exercice: Présent contenu 60000 -- effectif_du_troisième_exercice: Présent contenu 60000 }
+  définition cas.appréciation_série_antérieure_de_trois_exercices_sous_le_seuil_pour_les_opérations_en_cours égal à Absent
+  assertion cas.seuils_d_effectifs_de_constitution_atteints = Absent
+  assertion cas.transfert_des_opérations_requis = Absent
+  assertion cas.délai_de_transfert_si_requis = Absent
+```
