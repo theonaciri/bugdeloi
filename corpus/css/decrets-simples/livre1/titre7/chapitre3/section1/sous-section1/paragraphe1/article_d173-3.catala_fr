@@ -1,0 +1,199 @@
+#### Article D173-3|LEGIARTI000006735520
+
+Les avantages auxquels un assuré peut prétendre en application du présent paragraphe sont liquidés par la dernière caisse régionale d'assurance chargée de la liquidation des prestations vieillesse dans le régime général à laquelle il a été affilié, ou par la caisse que l'assuré a saisie conformément à l'article R. 351-34. Chaque régime auquel l'assuré a été affilié supporte la charge de la prestation qui lui incombe, sur la base des seules périodes valables au regard dudit régime, postérieures au 30 juin 1930 et antérieures à la date de l'entrée en jouissance. Chaque régime effectue le service de la fraction des avantages dont il a la charge. Lorsque l'assuré bénéficie d'une pension ou d'une rente au titre de la législation ou de la réglementation propre au régime spécial de retraites auquel il a été soumis, cet avantage est imputé sur les prestations dont le régime spécial doit supporter la charge.
+
+Interface `LiquidationCoordonnéeRégimesSpéciaux@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L'appelant fournit la saisine, l'entrée en jouissance, les périodes découpées à ces bornes et la charge de
+chaque régime. Les sorties donnent la caisse, les périodes retenues, la part servie par le régime général et
+les imputations. La formule qui chiffre chaque charge n'est pas traitée.
+
+```catala
+déclaration énumération LiquidationCoordonnéeRégimesSpéciauxSaisine:
+  -- AucuneSaisine
+  -- DernièreCaisseSaisie
+  -- AutreCaisseSaisie
+
+déclaration énumération LiquidationCoordonnéeRégimesSpéciauxCaisse:
+  -- DernièreCaisseRégionale
+  # TODO juridique : le texte désigne la dernière caisse « ou » la caisse saisie, sans ordre de priorité quand elles diffèrent (voir Candidat AMBIGUITE).
+  -- CaisseÀQualifier
+
+déclaration structure LiquidationCoordonnéeRégimesSpéciauxPériode:
+  donnée régime contenu entier
+  donnée début contenu date
+  donnée fin contenu date
+  donnée valable_pour_ce_régime contenu booléen
+
+déclaration structure LiquidationCoordonnéeRégimesSpéciauxCharge:
+  donnée régime contenu entier
+  donnée prestation_à_charge contenu argent
+  donnée avantage_propre contenu argent
+
+déclaration structure LiquidationCoordonnéeRégimesSpéciauxImputation:
+  donnée régime contenu entier
+  donnée montant_imputé contenu argent
+  donnée reste_à_servir contenu argent
+
+déclaration champ d'application LiquidationCoordonnéeRégimesSpéciaux:
+  entrée date_d_application contenu date
+  entrée saisine contenu LiquidationCoordonnéeRégimesSpéciauxSaisine
+  entrée entrée_en_jouissance contenu date
+  entrée périodes contenu liste de LiquidationCoordonnéeRégimesSpéciauxPériode
+  entrée charges_des_régimes_spéciaux contenu liste de LiquidationCoordonnéeRégimesSpéciauxCharge
+  entrée prestation_à_la_charge_du_régime_général contenu argent
+  résultat caisse_liquidatrice contenu LiquidationCoordonnéeRégimesSpéciauxCaisse
+  résultat périodes_retenues contenu liste de LiquidationCoordonnéeRégimesSpéciauxPériode
+  résultat à_servir_par_le_régime_général contenu argent
+  résultat imputations contenu liste de LiquidationCoordonnéeRégimesSpéciauxImputation
+
+champ d'application LiquidationCoordonnéeRégimesSpéciaux:
+  # LEGIARTI000006735520 : début de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées, CSS, article D. 173-3 : aucune période ne chevauche le 1er juillet 1930 ni l'entrée en
+  # jouissance.
+  assertion
+    pour tout période parmi périodes on a
+      # CSS, article D. 173-3 : périodes « postérieures au 30 juin 1930 ».
+      non (période.début < |1930-07-01| et période.fin >= |1930-07-01|)
+      et non (période.début < entrée_en_jouissance et période.fin >= entrée_en_jouissance)
+
+  # Cohérence des entrées, CSS, article D. 173-3 : une ligne par régime, montants positifs ou nuls.
+  assertion
+    pour tout charge parmi charges_des_régimes_spéciaux on a
+      (nombre de
+        (liste de autre parmi charges_des_régimes_spéciaux tel que autre.régime = charge.régime))
+      # CSS, article D. 173-3 : une seule ligne par régime spécial.
+      = 1
+  assertion
+    pour tout charge parmi charges_des_régimes_spéciaux on a
+      # CSS, article D. 173-3 : prestation et avantage propre positifs ou nuls.
+      charge.prestation_à_charge >= 0 € et charge.avantage_propre >= 0 €
+  # CSS, article D. 173-3 : part du régime général positive ou nulle.
+  assertion prestation_à_la_charge_du_régime_général >= 0 €
+
+  # CSS, article D. 173-3, première phrase : dernière caisse régionale, ou caisse saisie.
+  # TODO juridique : aucun ordre de priorité quand les deux diffèrent (candidat AMBIGUITE de la fiche).
+  définition caisse_liquidatrice égal à
+    selon saisine sous forme
+    -- AucuneSaisine : DernièreCaisseRégionale
+    -- DernièreCaisseSaisie : DernièreCaisseRégionale
+    -- AutreCaisseSaisie : CaisseÀQualifier
+
+  # CSS, article D. 173-3, deuxième phrase : seules périodes valables, postérieures au 30 juin 1930 et antérieures
+  # à l'entrée en jouissance.
+  définition périodes_retenues égal à
+    liste de période parmi périodes
+      tel que période.valable_pour_ce_régime
+        # CSS, article D. 173-3 : à compter du 1er juillet 1930.
+        et période.début >= |1930-07-01|
+        et période.fin < entrée_en_jouissance
+
+  # CSS, article D. 173-3, troisième phrase : chaque régime sert la fraction à sa charge.
+  définition à_servir_par_le_régime_général égal à prestation_à_la_charge_du_régime_général
+
+  # CSS, article D. 173-3, quatrième phrase : l'avantage propre est imputé sur la charge du régime spécial.
+  définition imputations égal à
+    transforme chaque charge parmi charges_des_régimes_spéciaux en
+      LiquidationCoordonnéeRégimesSpéciauxImputation {
+        -- régime: charge.régime
+        -- montant_imputé: (Argent.min de charge.avantage_propre, charge.prestation_à_charge)
+        -- reste_à_servir:
+          charge.prestation_à_charge - (Argent.min de charge.avantage_propre, charge.prestation_à_charge)
+      }
+
+#[test]
+déclaration champ d'application TestLiquidationCoordonnéeRégimesSpéciauxLiquidation:
+  cas champ d'application LiquidationCoordonnéeRégimesSpéciaux
+
+champ d'application TestLiquidationCoordonnéeRégimesSpéciauxLiquidation:
+  # LEGIARTI000006735520 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # deux périodes retenues ; régime 1 : 200 € imputés sur 500 € ; régime 2 : 300 € sur 300 €.
+  définition cas.saisine égal à AucuneSaisine
+  définition cas.entrée_en_jouissance égal à |1990-01-01|
+  définition cas.périodes égal à 
+    [LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1930-06-30| -- fin: |1930-06-30| -- valable_pour_ce_régime: vrai };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1930-07-01| -- fin: |1940-12-31| -- valable_pour_ce_régime: vrai };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1950-01-01| -- fin: |1989-12-31| -- valable_pour_ce_régime: vrai };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1950-01-01| -- fin: |1960-12-31| -- valable_pour_ce_régime: faux };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1991-12-31| -- valable_pour_ce_régime: vrai };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1990-01-01| -- fin: |1990-01-01| -- valable_pour_ce_régime: vrai }]
+  définition cas.charges_des_régimes_spéciaux égal à 
+    [LiquidationCoordonnéeRégimesSpéciauxCharge { -- régime: 1 -- prestation_à_charge: 500 € -- avantage_propre: 200 € };
+     LiquidationCoordonnéeRégimesSpéciauxCharge { -- régime: 2 -- prestation_à_charge: 300 € -- avantage_propre: 450 € }]
+  définition cas.prestation_à_la_charge_du_régime_général égal à 800 €
+  assertion
+    selon cas.caisse_liquidatrice sous forme
+    -- DernièreCaisseRégionale : vrai
+    -- n'importe quel : faux
+  assertion (nombre de cas.périodes_retenues) = 2
+  assertion
+    existe retenue parmi cas.périodes_retenues tel que retenue.début = |1930-07-01|
+  assertion
+    existe retenue parmi cas.périodes_retenues tel que retenue.début = |1950-01-01|
+  assertion cas.à_servir_par_le_régime_général = 800 €
+  assertion (nombre de cas.imputations) = 2
+  assertion
+    existe ligne parmi cas.imputations tel que
+      ligne.régime = 1 et ligne.montant_imputé = 200 € et ligne.reste_à_servir = 300 €
+  assertion
+    existe ligne parmi cas.imputations tel que
+      ligne.régime = 2 et ligne.montant_imputé = 300 € et ligne.reste_à_servir = 0 €
+
+#[test]
+déclaration champ d'application TestLiquidationCoordonnéeRégimesSpéciauxDernièreCaisseSaisie:
+  cas champ d'application LiquidationCoordonnéeRégimesSpéciaux
+
+champ d'application TestLiquidationCoordonnéeRégimesSpéciauxDernièreCaisseSaisie:
+  # LEGIARTI000006735520 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # la caisse saisie est la dernière caisse régionale.
+  définition cas.saisine égal à DernièreCaisseSaisie
+  définition cas.entrée_en_jouissance égal à |1990-01-01|
+  définition cas.périodes égal à 
+    [LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1930-06-30| -- fin: |1930-06-30| -- valable_pour_ce_régime: vrai };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1930-07-01| -- fin: |1940-12-31| -- valable_pour_ce_régime: vrai };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1950-01-01| -- fin: |1989-12-31| -- valable_pour_ce_régime: vrai };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1950-01-01| -- fin: |1960-12-31| -- valable_pour_ce_régime: faux };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1991-12-31| -- valable_pour_ce_régime: vrai };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1990-01-01| -- fin: |1990-01-01| -- valable_pour_ce_régime: vrai }]
+  définition cas.charges_des_régimes_spéciaux égal à 
+    [LiquidationCoordonnéeRégimesSpéciauxCharge { -- régime: 1 -- prestation_à_charge: 500 € -- avantage_propre: 200 € };
+     LiquidationCoordonnéeRégimesSpéciauxCharge { -- régime: 2 -- prestation_à_charge: 300 € -- avantage_propre: 450 € }]
+  définition cas.prestation_à_la_charge_du_régime_général égal à 800 €
+  assertion
+    selon cas.caisse_liquidatrice sous forme
+    -- DernièreCaisseRégionale : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestLiquidationCoordonnéeRégimesSpéciauxAutreCaisse:
+  cas champ d'application LiquidationCoordonnéeRégimesSpéciaux
+
+champ d'application TestLiquidationCoordonnéeRégimesSpéciauxAutreCaisse:
+  # LEGIARTI000006735520 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # une autre caisse est saisie : à qualifier.
+  définition cas.saisine égal à AutreCaisseSaisie
+  définition cas.entrée_en_jouissance égal à |1990-01-01|
+  définition cas.périodes égal à 
+    [LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1930-06-30| -- fin: |1930-06-30| -- valable_pour_ce_régime: vrai };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1930-07-01| -- fin: |1940-12-31| -- valable_pour_ce_régime: vrai };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1950-01-01| -- fin: |1989-12-31| -- valable_pour_ce_régime: vrai };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1950-01-01| -- fin: |1960-12-31| -- valable_pour_ce_régime: faux };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 1 -- début: |1990-01-01| -- fin: |1991-12-31| -- valable_pour_ce_régime: vrai };
+     LiquidationCoordonnéeRégimesSpéciauxPériode { -- régime: 2 -- début: |1990-01-01| -- fin: |1990-01-01| -- valable_pour_ce_régime: vrai }]
+  définition cas.charges_des_régimes_spéciaux égal à 
+    [LiquidationCoordonnéeRégimesSpéciauxCharge { -- régime: 1 -- prestation_à_charge: 500 € -- avantage_propre: 200 € };
+     LiquidationCoordonnéeRégimesSpéciauxCharge { -- régime: 2 -- prestation_à_charge: 300 € -- avantage_propre: 450 € }]
+  définition cas.prestation_à_la_charge_du_régime_général égal à 800 €
+  assertion
+    selon cas.caisse_liquidatrice sous forme
+    -- CaisseÀQualifier : vrai
+    -- n'importe quel : faux
+```

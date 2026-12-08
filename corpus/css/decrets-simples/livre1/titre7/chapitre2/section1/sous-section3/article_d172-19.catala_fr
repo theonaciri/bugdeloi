@@ -1,0 +1,91 @@
+#### Article D172-19|LEGIARTI000006735516
+
+L'avantage de réversion dont le conjoint survivant est titulaire au titre du régime spécial dont relevait le " de cujus " est imputé sur la pension ou sur la fraction de pension mise à la charge de ce régime en application des articles D. 172-14 à D. 172-18.
+
+Interface `ImputationRéversionRégimeSpécial@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+Un appel porte sur une seule période de service. L'appelant fournit la part de pension à la charge du
+régime spécial et l'avantage de réversion tenu de ce régime. La détermination des parts relève des
+articles D. 172-14 à D. 172-18.
+
+```catala
+déclaration champ d'application ImputationRéversionRégimeSpécial:
+  entrée date_d_application contenu date
+  entrée pension_à_la_charge_du_régime_spécial contenu argent
+  entrée avantage_de_réversion contenu argent
+  résultat montant_imputé contenu argent
+  résultat reste_à_la_charge_du_régime contenu argent
+
+champ d'application ImputationRéversionRégimeSpécial:
+  # LEGIARTI000006735516 : début de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées, CSS, article D. 172-19 : montants positifs ou nuls (fiche d'analyse).
+  assertion pension_à_la_charge_du_régime_spécial >= 0 €
+  assertion avantage_de_réversion >= 0 €
+
+  # CSS, article D. 172-19 : l'avantage de réversion est imputé sur la pension à la charge du régime, sans
+  # report de l'excédent.
+  définition montant_imputé égal à
+    Argent.min de avantage_de_réversion, pension_à_la_charge_du_régime_spécial
+
+  # CSS, article D. 172-19 : ce qui reste à la charge du régime après imputation.
+  définition reste_à_la_charge_du_régime égal à
+    pension_à_la_charge_du_régime_spécial - montant_imputé
+
+#[test]
+déclaration champ d'application TestImputationRéversionRégimeSpécialInférieur:
+  cas champ d'application ImputationRéversionRégimeSpécial
+
+champ d'application TestImputationRéversionRégimeSpécialInférieur:
+  # LEGIARTI000006735516 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # avantage de 300 € sur une pension de 1 000 € : reste 700 €.
+  définition cas.pension_à_la_charge_du_régime_spécial égal à 1 000 €
+  définition cas.avantage_de_réversion égal à 300 €
+  assertion cas.montant_imputé = 300 €
+  assertion cas.reste_à_la_charge_du_régime = 700 €
+
+#[test]
+déclaration champ d'application TestImputationRéversionRégimeSpécialÉgal:
+  cas champ d'application ImputationRéversionRégimeSpécial
+
+champ d'application TestImputationRéversionRégimeSpécialÉgal:
+  # LEGIARTI000006735516 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # avantage égal à la pension.
+  définition cas.pension_à_la_charge_du_régime_spécial égal à 1 000 €
+  définition cas.avantage_de_réversion égal à 1 000 €
+  assertion cas.montant_imputé = 1 000 €
+  assertion cas.reste_à_la_charge_du_régime = 0 €
+
+#[test]
+déclaration champ d'application TestImputationRéversionRégimeSpécialSupérieur:
+  cas champ d'application ImputationRéversionRégimeSpécial
+
+champ d'application TestImputationRéversionRégimeSpécialSupérieur:
+  # LEGIARTI000006735516 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # avantage de 1 200 € limité à la pension de 1 000 €.
+  définition cas.pension_à_la_charge_du_régime_spécial égal à 1 000 €
+  définition cas.avantage_de_réversion égal à 1 200 €
+  assertion cas.montant_imputé = 1 000 €
+  assertion cas.reste_à_la_charge_du_régime = 0 €
+
+#[test]
+déclaration champ d'application TestImputationRéversionRégimeSpécialSansAvantage:
+  cas champ d'application ImputationRéversionRégimeSpécial
+
+champ d'application TestImputationRéversionRégimeSpécialSansAvantage:
+  # LEGIARTI000006735516 : date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucun avantage.
+  définition cas.pension_à_la_charge_du_régime_spécial égal à 1 000 €
+  définition cas.avantage_de_réversion égal à 0 €
+  assertion cas.montant_imputé = 0 €
+  assertion cas.reste_à_la_charge_du_régime = 1 000 €
+```
