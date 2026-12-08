@@ -1,0 +1,79 @@
+#### Article D242-10|LEGIARTI000006735899
+
+Les dispositions de l'article D. 242-9 s'appliquent aux personnes domiciliées en France métropolitaine ou dans les départements mentionnés à l'article L. 751-1. Les personnes n'ayant pas leur domicile en France métropolitaine ou dans un département mentionné à l'article L. 751-1 ne bénéficient de l'exonération que si elles ont perçu ou perçoivent l'un des avantages de retraite mentionnés au 2° du premier alinéa de l'article D. 242-9 dans les conditions prévues audit article.
+
+Interface `ExonérationRetraiteSelonDomicile@v1`. Version applicable à compter du 21 décembre 1985, sans date de fin connue.
+
+L’appelant qualifie le domicile et la perception d’un avantage du 2° de l’article D. 242-9. La sortie dit quel alinéa s’applique ; le montant de la cotisation exonérée est hors périmètre.
+
+```catala
+déclaration énumération ExonérationRetraiteSelonDomicileStatut:
+  -- ArticleD2429Applicable
+  -- ExonérationParAvantageDeRetraite
+  -- ExonérationExclue
+
+déclaration champ d'application ExonérationRetraiteSelonDomicile:
+  entrée date_d_application contenu date
+  entrée domicilié_en_métropole_ou_dans_un_département_de_l751_1 contenu booléen
+  entrée avantage_du_2_perçu_dans_les_conditions contenu booléen
+  résultat statut contenu ExonérationRetraiteSelonDomicileStatut
+
+champ d'application ExonérationRetraiteSelonDomicile:
+  # LEGIARTI000006735899 : début de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Premier alinéa : domicile en France métropolitaine ou dans un département de l'article L. 751-1, quel que soit l'avantage.
+  # Second alinéa : autres personnes, exonérées si elles ont perçu ou perçoivent un avantage du 2° de l'article D. 242-9.
+  définition statut égal à
+    si domicilié_en_métropole_ou_dans_un_département_de_l751_1 alors ArticleD2429Applicable
+    sinon si avantage_du_2_perçu_dans_les_conditions alors ExonérationParAvantageDeRetraite
+    sinon ExonérationExclue
+
+#[test]
+déclaration champ d'application TestExonérationRetraiteSelonDomicileApplicable:
+  bénéficiaire champ d'application ExonérationRetraiteSelonDomicile
+
+champ d'application TestExonérationRetraiteSelonDomicileApplicable:
+  # LEGIARTI000006735899, début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; domicile en métropole seul, article D. 242-9 applicable.
+  définition bénéficiaire.domicilié_en_métropole_ou_dans_un_département_de_l751_1 égal à vrai
+  définition bénéficiaire.avantage_du_2_perçu_dans_les_conditions égal à faux
+  assertion bénéficiaire.statut = ArticleD2429Applicable
+
+#[test]
+déclaration champ d'application TestExonérationRetraiteSelonDomicileApplicableAvecAvantage:
+  bénéficiaire champ d'application ExonérationRetraiteSelonDomicile
+
+champ d'application TestExonérationRetraiteSelonDomicileApplicableAvecAvantage:
+  # LEGIARTI000006735899, début de la version.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; domicile en métropole et avantage perçu : le premier alinéa l'emporte.
+  définition bénéficiaire.domicilié_en_métropole_ou_dans_un_département_de_l751_1 égal à vrai
+  définition bénéficiaire.avantage_du_2_perçu_dans_les_conditions égal à vrai
+  assertion bénéficiaire.statut = ArticleD2429Applicable
+
+#[test]
+déclaration champ d'application TestExonérationRetraiteSelonDomicileAvantage:
+  bénéficiaire champ d'application ExonérationRetraiteSelonDomicile
+
+champ d'application TestExonérationRetraiteSelonDomicileAvantage:
+  # LEGIARTI000006735899, début de la version.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; domicile hors métropole et avantage perçu.
+  définition bénéficiaire.domicilié_en_métropole_ou_dans_un_département_de_l751_1 égal à faux
+  définition bénéficiaire.avantage_du_2_perçu_dans_les_conditions égal à vrai
+  assertion bénéficiaire.statut = ExonérationParAvantageDeRetraite
+
+#[test]
+déclaration champ d'application TestExonérationRetraiteSelonDomicileExclue:
+  bénéficiaire champ d'application ExonérationRetraiteSelonDomicile
+
+champ d'application TestExonérationRetraiteSelonDomicileExclue:
+  # LEGIARTI000006735899, début de la version.
+  définition bénéficiaire.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; domicile hors métropole et aucun avantage perçu.
+  définition bénéficiaire.domicilié_en_métropole_ou_dans_un_département_de_l751_1 égal à faux
+  définition bénéficiaire.avantage_du_2_perçu_dans_les_conditions égal à faux
+  assertion bénéficiaire.statut = ExonérationExclue
+```
