@@ -1,0 +1,115 @@
+#### Article 1965|LEGIARTI000006314077
+
+Lorsque l'existence de la personne dont l'absence avait entraîné le paiement de droits de mutation par décès est judiciairement constatée, ces droits peuvent être restitués à l'exception de ceux correspondants au droit de jouissance dont ont bénéficié les héritiers.
+
+Interface `RestitutionDroitsRetourAbsent1965@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant qualifie le paiement dû à l’absence et la constatation judiciaire de l’existence, puis donne le total payé et la part correspondant à la jouissance des héritiers. La faculté suppose les deux qualifications ; le montant est le total diminué de cette part, éventuellement nul, et il est absent sans faculté. La décision de restituer n’est pas évaluée.
+
+```catala
+déclaration champ d'application RestitutionDroitsRetourAbsent1965:
+  entrée date_d_application contenu date
+  entrée appréciation_droits_de_mutation_par_décès_payés_du_fait_de_l_absence contenu booléen
+  entrée appréciation_existence_de_la_même_personne_constatée_judiciairement contenu booléen
+  entrée total_des_droits_payés_du_fait_de_l_absence contenu argent
+  entrée part_de_ces_droits_correspondant_à_la_jouissance_des_héritiers contenu argent
+  résultat faculté_de_restitution_selon_1965 contenu booléen
+  résultat montant_restituable_selon_1965 contenu optionnel de argent
+
+champ d'application RestitutionDroitsRetourAbsent1965:
+  # LEGIARTI000006314077, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+
+  # Cohérence des entrées : CGI, article 1965, la part de jouissance n'est pas négative (0 €).
+  assertion part_de_ces_droits_correspondant_à_la_jouissance_des_héritiers >= 0 €
+  # Cohérence des entrées : CGI, article 1965, elle est comprise dans le total des droits payés.
+  assertion part_de_ces_droits_correspondant_à_la_jouissance_des_héritiers
+    <= total_des_droits_payés_du_fait_de_l_absence
+
+  # CGI, article 1965 : droits payés du fait de l'absence et existence judiciairement constatée.
+  définition faculté_de_restitution_selon_1965 égal à
+    appréciation_droits_de_mutation_par_décès_payés_du_fait_de_l_absence
+    et appréciation_existence_de_la_même_personne_constatée_judiciairement
+
+  # CGI, article 1965 : à l'exception des droits correspondant à la jouissance des héritiers.
+  définition montant_restituable_selon_1965 égal à
+    si faculté_de_restitution_selon_1965
+    alors Présent contenu (
+      total_des_droits_payés_du_fait_de_l_absence - part_de_ces_droits_correspondant_à_la_jouissance_des_héritiers)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestRestitutionDroitsRetourAbsent1965Restitution:
+  cas champ d'application RestitutionDroitsRetourAbsent1965
+
+champ d'application TestRestitutionDroitsRetourAbsent1965Restitution:
+  # LEGIARTI000006314077, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : 3 000 € payés dont 1 100 € de jouissance : 1 900 €.
+  définition cas.appréciation_droits_de_mutation_par_décès_payés_du_fait_de_l_absence égal à vrai
+  définition cas.appréciation_existence_de_la_même_personne_constatée_judiciairement égal à vrai
+  définition cas.total_des_droits_payés_du_fait_de_l_absence égal à 3 000 €
+  définition cas.part_de_ces_droits_correspondant_à_la_jouissance_des_héritiers égal à 1 100 €
+  assertion cas.faculté_de_restitution_selon_1965
+  assertion cas.montant_restituable_selon_1965 = (Présent contenu 1 900 €)
+
+#[test]
+déclaration champ d'application TestRestitutionDroitsRetourAbsent1965ToutJouissance:
+  cas champ d'application RestitutionDroitsRetourAbsent1965
+
+champ d'application TestRestitutionDroitsRetourAbsent1965ToutJouissance:
+  # LEGIARTI000006314077, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : la jouissance couvre le total.
+  définition cas.appréciation_droits_de_mutation_par_décès_payés_du_fait_de_l_absence égal à vrai
+  définition cas.appréciation_existence_de_la_même_personne_constatée_judiciairement égal à vrai
+  définition cas.total_des_droits_payés_du_fait_de_l_absence égal à 3 000 €
+  définition cas.part_de_ces_droits_correspondant_à_la_jouissance_des_héritiers égal à 3 000 €
+  assertion cas.faculté_de_restitution_selon_1965
+  assertion cas.montant_restituable_selon_1965 = (Présent contenu 0 €)
+
+#[test]
+déclaration champ d'application TestRestitutionDroitsRetourAbsent1965SansJouissance:
+  cas champ d'application RestitutionDroitsRetourAbsent1965
+
+champ d'application TestRestitutionDroitsRetourAbsent1965SansJouissance:
+  # LEGIARTI000006314077, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : aucune jouissance.
+  définition cas.appréciation_droits_de_mutation_par_décès_payés_du_fait_de_l_absence égal à vrai
+  définition cas.appréciation_existence_de_la_même_personne_constatée_judiciairement égal à vrai
+  définition cas.total_des_droits_payés_du_fait_de_l_absence égal à 3 000 €
+  définition cas.part_de_ces_droits_correspondant_à_la_jouissance_des_héritiers égal à 0 €
+  assertion cas.faculté_de_restitution_selon_1965
+  assertion cas.montant_restituable_selon_1965 = (Présent contenu 3 000 €)
+
+#[test]
+déclaration champ d'application TestRestitutionDroitsRetourAbsent1965AutreCause:
+  cas champ d'application RestitutionDroitsRetourAbsent1965
+
+champ d'application TestRestitutionDroitsRetourAbsent1965AutreCause:
+  # LEGIARTI000006314077, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : droits non payés du fait de l’absence.
+  définition cas.appréciation_droits_de_mutation_par_décès_payés_du_fait_de_l_absence égal à faux
+  définition cas.appréciation_existence_de_la_même_personne_constatée_judiciairement égal à vrai
+  définition cas.total_des_droits_payés_du_fait_de_l_absence égal à 3 000 €
+  définition cas.part_de_ces_droits_correspondant_à_la_jouissance_des_héritiers égal à 1 100 €
+  assertion non cas.faculté_de_restitution_selon_1965
+  assertion cas.montant_restituable_selon_1965 = Absent
+
+#[test]
+déclaration champ d'application TestRestitutionDroitsRetourAbsent1965NonConstatee:
+  cas champ d'application RestitutionDroitsRetourAbsent1965
+
+champ d'application TestRestitutionDroitsRetourAbsent1965NonConstatee:
+  # LEGIARTI000006314077, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : existence non constatée judiciairement.
+  définition cas.appréciation_droits_de_mutation_par_décès_payés_du_fait_de_l_absence égal à vrai
+  définition cas.appréciation_existence_de_la_même_personne_constatée_judiciairement égal à faux
+  définition cas.total_des_droits_payés_du_fait_de_l_absence égal à 3 000 €
+  définition cas.part_de_ces_droits_correspondant_à_la_jouissance_des_héritiers égal à 1 100 €
+  assertion non cas.faculté_de_restitution_selon_1965
+  assertion cas.montant_restituable_selon_1965 = Absent
+```
