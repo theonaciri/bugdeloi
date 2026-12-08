@@ -1,0 +1,92 @@
+#### Article 1786|LEGIARTI000006313863
+
+Pour l'application des sanctions prévues en cas de manoeuvres frauduleuses, tout achat pour lequel il n'est pas représenté de facture régulière et conforme à la nature, à la quantité et à la valeur des marchandises cédées est réputé avoir été effectué en fraude des taxes sur le chiffre d'affaires et taxes assimilées, quelle que soit la qualité du vendeur au regard desdites taxes. En pareil cas, l'acheteur est, soit personnellement, soit solidairement avec le vendeur si celui-ci est connu, tenu de payer lesdites taxes sur le montant de cet achat, ainsi que la pénalité exigible.
+
+Interface `AchatFactureTaxes1786@v1`. Version applicable à compter du 2006-01-01, jusqu’au 2027-01-01 exclu.
+
+L’appelant indique si une facture régulière et conforme est représentée, si le vendeur est connu et le montant de l’achat. La facture est examinée d’abord : conforme, la présomption est écartée, l’assiette est absente et le mode est hors champ, que le vendeur soit connu ou non. Les taxes et la pénalité ne sont pas liquidées.
+
+```catala
+déclaration énumération AchatFactureTaxes1786Obligation:
+  -- HorsChamp
+  -- Personnelle
+  -- ModeÀQualifierPourVendeurConnu
+
+déclaration champ d'application AchatFactureTaxes1786:
+  entrée date_d_application contenu date
+  entrée appréciation_facture_régulière_représentée_et_conforme_aux_marchandises_cédées contenu booléen
+  entrée vendeur_connu contenu booléen
+  entrée montant_de_l_achat contenu argent
+  résultat présomption_de_fraude_aux_taxes_selon_1786 contenu booléen
+  résultat assiette_de_l_achat_pour_les_taxes_visées contenu optionnel de argent
+  résultat mode_d_obligation_de_l_acheteur contenu AchatFactureTaxes1786Obligation
+
+champ d'application AchatFactureTaxes1786:
+  # LEGIARTI000006313863, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+  # LEGIARTI000006313863, fin de validité de la version.
+  assertion date_d_application < |2027-01-01|
+
+  # Cohérence des entrées : CGI, article 1786, un montant d'achat n'est pas négatif (0 €).
+  assertion montant_de_l_achat >= 0 €
+
+  # CGI, article 1786, première phrase : achat sans facture régulière et conforme réputé effectué en fraude.
+  définition présomption_de_fraude_aux_taxes_selon_1786 égal à
+    non appréciation_facture_régulière_représentée_et_conforme_aux_marchandises_cédées
+
+  # CGI, article 1786, seconde phrase : taxes dues sur le montant de cet achat.
+  définition assiette_de_l_achat_pour_les_taxes_visées égal à
+    si présomption_de_fraude_aux_taxes_selon_1786 alors Présent contenu montant_de_l_achat sinon Absent
+
+  # TODO juridique : « soit personnellement, soit solidairement avec le vendeur si celui-ci est connu » ne dit pas
+  # si la connaissance du vendeur impose la solidarité ou la permet seulement ; le mode reste à qualifier.
+  définition mode_d_obligation_de_l_acheteur égal à
+    si non présomption_de_fraude_aux_taxes_selon_1786 alors HorsChamp
+    sinon si vendeur_connu alors ModeÀQualifierPourVendeurConnu
+    sinon Personnelle
+
+#[test]
+déclaration champ d'application TestAchatFactureTaxes1786VendeurInconnu:
+  cas champ d'application AchatFactureTaxes1786
+
+champ d'application TestAchatFactureTaxes1786VendeurInconnu:
+  # LEGIARTI000006313863, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : pas de facture conforme, vendeur inconnu.
+  définition cas.appréciation_facture_régulière_représentée_et_conforme_aux_marchandises_cédées égal à faux
+  définition cas.vendeur_connu égal à faux
+  définition cas.montant_de_l_achat égal à 2 500 €
+  assertion cas.présomption_de_fraude_aux_taxes_selon_1786
+  assertion cas.assiette_de_l_achat_pour_les_taxes_visées = (Présent contenu 2 500 €)
+  assertion cas.mode_d_obligation_de_l_acheteur = Personnelle
+
+#[test]
+déclaration champ d'application TestAchatFactureTaxes1786VendeurConnu:
+  cas champ d'application AchatFactureTaxes1786
+
+champ d'application TestAchatFactureTaxes1786VendeurConnu:
+  # LEGIARTI000006313863, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : pas de facture conforme, vendeur connu.
+  définition cas.appréciation_facture_régulière_représentée_et_conforme_aux_marchandises_cédées égal à faux
+  définition cas.vendeur_connu égal à vrai
+  définition cas.montant_de_l_achat égal à 2 500 €
+  assertion cas.présomption_de_fraude_aux_taxes_selon_1786
+  assertion cas.assiette_de_l_achat_pour_les_taxes_visées = (Présent contenu 2 500 €)
+  assertion cas.mode_d_obligation_de_l_acheteur = ModeÀQualifierPourVendeurConnu
+
+#[test]
+déclaration champ d'application TestAchatFactureTaxes1786FactureConforme:
+  cas champ d'application AchatFactureTaxes1786
+
+champ d'application TestAchatFactureTaxes1786FactureConforme:
+  # LEGIARTI000006313863, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : facture conforme, vendeur connu.
+  définition cas.appréciation_facture_régulière_représentée_et_conforme_aux_marchandises_cédées égal à vrai
+  définition cas.vendeur_connu égal à vrai
+  définition cas.montant_de_l_achat égal à 2 500 €
+  assertion non cas.présomption_de_fraude_aux_taxes_selon_1786
+  assertion cas.assiette_de_l_achat_pour_les_taxes_visées = Absent
+  assertion cas.mode_d_obligation_de_l_acheteur = HorsChamp
+```
