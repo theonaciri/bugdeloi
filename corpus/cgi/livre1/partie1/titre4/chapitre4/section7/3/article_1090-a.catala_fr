@@ -1,0 +1,169 @@
+#### Article 1090 A|LEGIARTI000006311499
+
+I. - Sauf lorsqu'elles portent mutation de propriété, d'usufruit ou de jouissance, les décisions rendues dans les instances où l'une au moins des parties bénéficie de l'aide juridictionnelle sont exonérées des droits d'enregistrement (1). II. - Sont liquidés en débet les droits et pénalités d'enregistrement exigibles sur : a) les décisions mentionnées au I et qui portent mutation de propriété, d'usufruit ou de jouissance ; b) les actes et titres produits par le bénéficiaire de l'aide juridictionnelle pour justifier de ses droits et qualités, lorsqu'ils sont du nombre de ceux soumis par leur nature à l'enregistrement dans un délai déterminé ; c) (Abrogé). Les sommes ainsi liquidées deviennent exigibles immédiatement après le jugement.
+
+Interface `EnregistrementAideJuridictionnelle1090A@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant décrit l’objet examiné (décision rendue ou acte ou titre produit) et indique si le jugement de l’instance est rendu. La sortie donne l’exonération, la liquidation en débet ou le hors champ, et dit si les sommes liquidées en débet sont exigibles. Le II, c est abrogé ; le montant des droits et pénalités n’est pas calculé. La date d’application suit la note LEGI : date de l’acte ou de la convention obligatoirement déclaré ou soumis à l’enregistrement, sinon date de la présentation volontaire à la formalité ; pour une décision, la date pertinente pour son enregistrement, qualifiée en amont.
+
+```catala
+déclaration structure EnregistrementAideJuridictionnelle1090ADécision:
+  donnée au_moins_une_partie_bénéficie_de_l_aide contenu booléen
+  donnée appréciation_mutation_propriété_usufruit_ou_jouissance contenu booléen
+
+déclaration structure EnregistrementAideJuridictionnelle1090APièce:
+  donnée produite_par_un_bénéficiaire_de_l_aide contenu booléen
+  donnée appréciation_justifie_les_droits_et_qualités contenu booléen
+  donnée appréciation_soumise_à_enregistrement_dans_un_délai contenu booléen
+
+déclaration énumération EnregistrementAideJuridictionnelle1090AObjet:
+  -- DécisionRendue contenu EnregistrementAideJuridictionnelle1090ADécision
+  -- ActeOuTitreProduit contenu EnregistrementAideJuridictionnelle1090APièce
+  -- AutreObjet
+
+déclaration énumération EnregistrementAideJuridictionnelle1090ARégime:
+  -- ExonérationDesDroitsDEnregistrement
+  -- LiquidationEnDébetDesDroitsEtPénalitésExigibles
+  -- HorsChamp
+
+déclaration champ d'application EnregistrementAideJuridictionnelle1090A:
+  entrée date_d_application contenu date
+  entrée objet_examiné contenu EnregistrementAideJuridictionnelle1090AObjet
+  entrée jugement_rendu contenu booléen
+  résultat régime_selon_1090_a contenu EnregistrementAideJuridictionnelle1090ARégime
+  résultat sommes_liquidées_en_débet_exigibles contenu booléen
+
+champ d'application EnregistrementAideJuridictionnelle1090A:
+  # LEGIARTI000006311499, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # CGI, article 1090 A, I et II, a et b.
+  définition régime_selon_1090_a égal à
+    selon objet_examiné sous forme
+    -- DécisionRendue contenu décision : (
+        si non décision.au_moins_une_partie_bénéficie_de_l_aide alors HorsChamp
+        # CGI, article 1090 A, II, a : décision qui porte mutation, liquidation en débet.
+        sinon si décision.appréciation_mutation_propriété_usufruit_ou_jouissance
+        alors LiquidationEnDébetDesDroitsEtPénalitésExigibles
+        # CGI, article 1090 A, I : sinon, exonération des droits d'enregistrement.
+        sinon ExonérationDesDroitsDEnregistrement)
+    -- ActeOuTitreProduit contenu pièce : (
+        # CGI, article 1090 A, II, b : pièce produite par le bénéficiaire et soumise à enregistrement dans un délai.
+        si pièce.produite_par_un_bénéficiaire_de_l_aide
+           et pièce.appréciation_justifie_les_droits_et_qualités
+           et pièce.appréciation_soumise_à_enregistrement_dans_un_délai
+        alors LiquidationEnDébetDesDroitsEtPénalitésExigibles
+        sinon HorsChamp)
+    -- AutreObjet : HorsChamp
+
+  # CGI, article 1090 A, II, dernière phrase : exigibles immédiatement après le jugement.
+  définition sommes_liquidées_en_débet_exigibles égal à
+    jugement_rendu et (
+      selon régime_selon_1090_a sous forme
+      -- LiquidationEnDébetDesDroitsEtPénalitésExigibles : vrai
+      -- n'importe quel : faux)
+
+#[test]
+déclaration champ d'application TestEnregistrementAideJuridictionnelle1090ADecisionExoneree:
+  cas champ d'application EnregistrementAideJuridictionnelle1090A
+
+champ d'application TestEnregistrementAideJuridictionnelle1090ADecisionExoneree:
+  # LEGIARTI000006311499, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : décision sans mutation, une partie aidée.
+  définition cas.objet_examiné égal à DécisionRendue contenu EnregistrementAideJuridictionnelle1090ADécision { -- au_moins_une_partie_bénéficie_de_l_aide: vrai -- appréciation_mutation_propriété_usufruit_ou_jouissance: faux }
+  définition cas.jugement_rendu égal à vrai
+  assertion cas.régime_selon_1090_a = ExonérationDesDroitsDEnregistrement
+  assertion non cas.sommes_liquidées_en_débet_exigibles
+
+#[test]
+déclaration champ d'application TestEnregistrementAideJuridictionnelle1090ADecisionMutation:
+  cas champ d'application EnregistrementAideJuridictionnelle1090A
+
+champ d'application TestEnregistrementAideJuridictionnelle1090ADecisionMutation:
+  # LEGIARTI000006311499, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : décision portant mutation, jugement rendu.
+  définition cas.objet_examiné égal à DécisionRendue contenu EnregistrementAideJuridictionnelle1090ADécision { -- au_moins_une_partie_bénéficie_de_l_aide: vrai -- appréciation_mutation_propriété_usufruit_ou_jouissance: vrai }
+  définition cas.jugement_rendu égal à vrai
+  assertion cas.régime_selon_1090_a = LiquidationEnDébetDesDroitsEtPénalitésExigibles
+  assertion cas.sommes_liquidées_en_débet_exigibles
+
+#[test]
+déclaration champ d'application TestEnregistrementAideJuridictionnelle1090ADecisionSansAide:
+  cas champ d'application EnregistrementAideJuridictionnelle1090A
+
+champ d'application TestEnregistrementAideJuridictionnelle1090ADecisionSansAide:
+  # LEGIARTI000006311499, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : décision sans partie aidée.
+  définition cas.objet_examiné égal à DécisionRendue contenu EnregistrementAideJuridictionnelle1090ADécision { -- au_moins_une_partie_bénéficie_de_l_aide: faux -- appréciation_mutation_propriété_usufruit_ou_jouissance: vrai }
+  définition cas.jugement_rendu égal à vrai
+  assertion cas.régime_selon_1090_a = HorsChamp
+  assertion non cas.sommes_liquidées_en_débet_exigibles
+
+#[test]
+déclaration champ d'application TestEnregistrementAideJuridictionnelle1090APieceEnDebet:
+  cas champ d'application EnregistrementAideJuridictionnelle1090A
+
+champ d'application TestEnregistrementAideJuridictionnelle1090APieceEnDebet:
+  # LEGIARTI000006311499, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : pièce produite par le bénéficiaire, jugement non rendu.
+  définition cas.objet_examiné égal à ActeOuTitreProduit contenu EnregistrementAideJuridictionnelle1090APièce { -- produite_par_un_bénéficiaire_de_l_aide: vrai -- appréciation_justifie_les_droits_et_qualités: vrai -- appréciation_soumise_à_enregistrement_dans_un_délai: vrai }
+  définition cas.jugement_rendu égal à faux
+  assertion cas.régime_selon_1090_a = LiquidationEnDébetDesDroitsEtPénalitésExigibles
+  assertion non cas.sommes_liquidées_en_débet_exigibles
+
+#[test]
+déclaration champ d'application TestEnregistrementAideJuridictionnelle1090APieceNonBeneficiaire:
+  cas champ d'application EnregistrementAideJuridictionnelle1090A
+
+champ d'application TestEnregistrementAideJuridictionnelle1090APieceNonBeneficiaire:
+  # LEGIARTI000006311499, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : pièce produite par une autre personne.
+  définition cas.objet_examiné égal à ActeOuTitreProduit contenu EnregistrementAideJuridictionnelle1090APièce { -- produite_par_un_bénéficiaire_de_l_aide: faux -- appréciation_justifie_les_droits_et_qualités: vrai -- appréciation_soumise_à_enregistrement_dans_un_délai: vrai }
+  définition cas.jugement_rendu égal à vrai
+  assertion cas.régime_selon_1090_a = HorsChamp
+  assertion non cas.sommes_liquidées_en_débet_exigibles
+
+#[test]
+déclaration champ d'application TestEnregistrementAideJuridictionnelle1090APieceSansJustification:
+  cas champ d'application EnregistrementAideJuridictionnelle1090A
+
+champ d'application TestEnregistrementAideJuridictionnelle1090APieceSansJustification:
+  # LEGIARTI000006311499, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : pièce qui ne justifie pas des droits et qualités.
+  définition cas.objet_examiné égal à ActeOuTitreProduit contenu EnregistrementAideJuridictionnelle1090APièce { -- produite_par_un_bénéficiaire_de_l_aide: vrai -- appréciation_justifie_les_droits_et_qualités: faux -- appréciation_soumise_à_enregistrement_dans_un_délai: vrai }
+  définition cas.jugement_rendu égal à vrai
+  assertion cas.régime_selon_1090_a = HorsChamp
+  assertion non cas.sommes_liquidées_en_débet_exigibles
+
+#[test]
+déclaration champ d'application TestEnregistrementAideJuridictionnelle1090APieceSansDelai:
+  cas champ d'application EnregistrementAideJuridictionnelle1090A
+
+champ d'application TestEnregistrementAideJuridictionnelle1090APieceSansDelai:
+  # LEGIARTI000006311499, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : pièce sans enregistrement dans un délai déterminé.
+  définition cas.objet_examiné égal à ActeOuTitreProduit contenu EnregistrementAideJuridictionnelle1090APièce { -- produite_par_un_bénéficiaire_de_l_aide: vrai -- appréciation_justifie_les_droits_et_qualités: vrai -- appréciation_soumise_à_enregistrement_dans_un_délai: faux }
+  définition cas.jugement_rendu égal à vrai
+  assertion cas.régime_selon_1090_a = HorsChamp
+  assertion non cas.sommes_liquidées_en_débet_exigibles
+
+#[test]
+déclaration champ d'application TestEnregistrementAideJuridictionnelle1090AAutreObjet:
+  cas champ d'application EnregistrementAideJuridictionnelle1090A
+
+champ d'application TestEnregistrementAideJuridictionnelle1090AAutreObjet:
+  # LEGIARTI000006311499, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : objet qui n’est ni une décision ni une pièce.
+  définition cas.objet_examiné égal à AutreObjet
+  définition cas.jugement_rendu égal à vrai
+  assertion cas.régime_selon_1090_a = HorsChamp
+  assertion non cas.sommes_liquidées_en_débet_exigibles
+```
