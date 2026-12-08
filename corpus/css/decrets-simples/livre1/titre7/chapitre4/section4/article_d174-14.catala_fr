@@ -1,0 +1,105 @@
+#### Article D174-14|LEGIARTI000006735564
+
+Lorsqu'une personne relève du code des pensions militaires d'invalidité et des victimes de la guerre et d'un régime d'assurance maladie, la charge des soins à domicile incombe à l'organisme dont dépend la prise en charge de l'affection motivant principalement ces soins. La détermination de l'origine de cette affection est faite par concertation entre les médecins chargés du contrôle médical des organismes considérés.
+
+Interface `ChargeSoinsDomicilePensionneMilitaire@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant indique la situation de la personne et le résultat de la concertation des médecins, absent tant qu’elle n’a pas conclu. La charge reprend ce résultat quand la personne relève des deux régimes. Les règles de prise en charge propres à chacun ne sont pas formalisées.
+
+```catala
+déclaration énumération ChargeSoinsDomicilePensionneMilitaireOrganisme:
+  -- OrganismeAuTitreDuCodeDesPensions
+  -- OrganismeDAssuranceMaladie
+
+déclaration champ d'application ChargeSoinsDomicilePensionneMilitaire:
+  entrée date_d_application contenu date
+  entrée relève_du_code_des_pensions_militaires contenu booléen
+  entrée relève_d_un_régime_d_assurance_maladie contenu booléen
+  entrée appréciation_prise_en_charge_de_l_affection_principale contenu optionnel de ChargeSoinsDomicilePensionneMilitaireOrganisme
+  résultat article_applicable contenu booléen
+  résultat charge_des_soins_à_domicile contenu optionnel de ChargeSoinsDomicilePensionneMilitaireOrganisme
+
+champ d'application ChargeSoinsDomicilePensionneMilitaire:
+  # LEGIARTI000006735564, début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D174-14, première phrase : personne relevant du code des pensions et d'un régime d'assurance maladie.
+  définition article_applicable égal à
+    relève_du_code_des_pensions_militaires et relève_d_un_régime_d_assurance_maladie
+
+  # CSS, article D174-14 : la charge suit la prise en charge de l'affection principale, issue de la concertation.
+  définition charge_des_soins_à_domicile égal à
+    si relève_du_code_des_pensions_militaires et relève_d_un_régime_d_assurance_maladie
+    alors appréciation_prise_en_charge_de_l_affection_principale
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestChargeSoinsDomicilePensionneMilitaireCodeDesPensions:
+  cas champ d'application ChargeSoinsDomicilePensionneMilitaire
+
+champ d'application TestChargeSoinsDomicilePensionneMilitaireCodeDesPensions:
+  # LEGIARTI000006735564, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : affection prise en charge au titre du code des pensions.
+  définition cas.relève_du_code_des_pensions_militaires égal à vrai
+  définition cas.relève_d_un_régime_d_assurance_maladie égal à vrai
+  définition cas.appréciation_prise_en_charge_de_l_affection_principale égal à Présent contenu OrganismeAuTitreDuCodeDesPensions
+  assertion cas.article_applicable
+  assertion cas.charge_des_soins_à_domicile = (Présent contenu OrganismeAuTitreDuCodeDesPensions)
+
+#[test]
+déclaration champ d'application TestChargeSoinsDomicilePensionneMilitaireAssuranceMaladie:
+  cas champ d'application ChargeSoinsDomicilePensionneMilitaire
+
+champ d'application TestChargeSoinsDomicilePensionneMilitaireAssuranceMaladie:
+  # LEGIARTI000006735564, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : affection prise en charge par l’assurance maladie.
+  définition cas.relève_du_code_des_pensions_militaires égal à vrai
+  définition cas.relève_d_un_régime_d_assurance_maladie égal à vrai
+  définition cas.appréciation_prise_en_charge_de_l_affection_principale égal à Présent contenu OrganismeDAssuranceMaladie
+  assertion cas.article_applicable
+  assertion cas.charge_des_soins_à_domicile = (Présent contenu OrganismeDAssuranceMaladie)
+
+#[test]
+déclaration champ d'application TestChargeSoinsDomicilePensionneMilitaireConcertationEnCours:
+  cas champ d'application ChargeSoinsDomicilePensionneMilitaire
+
+champ d'application TestChargeSoinsDomicilePensionneMilitaireConcertationEnCours:
+  # LEGIARTI000006735564, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : concertation sans conclusion.
+  définition cas.relève_du_code_des_pensions_militaires égal à vrai
+  définition cas.relève_d_un_régime_d_assurance_maladie égal à vrai
+  définition cas.appréciation_prise_en_charge_de_l_affection_principale égal à Absent
+  assertion cas.article_applicable
+  assertion cas.charge_des_soins_à_domicile = Absent
+
+#[test]
+déclaration champ d'application TestChargeSoinsDomicilePensionneMilitaireSansPension:
+  cas champ d'application ChargeSoinsDomicilePensionneMilitaire
+
+champ d'application TestChargeSoinsDomicilePensionneMilitaireSansPension:
+  # LEGIARTI000006735564, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : personne hors du code des pensions.
+  définition cas.relève_du_code_des_pensions_militaires égal à faux
+  définition cas.relève_d_un_régime_d_assurance_maladie égal à vrai
+  définition cas.appréciation_prise_en_charge_de_l_affection_principale égal à Présent contenu OrganismeAuTitreDuCodeDesPensions
+  assertion non cas.article_applicable
+  assertion cas.charge_des_soins_à_domicile = Absent
+
+#[test]
+déclaration champ d'application TestChargeSoinsDomicilePensionneMilitaireSansAssuranceMaladie:
+  cas champ d'application ChargeSoinsDomicilePensionneMilitaire
+
+champ d'application TestChargeSoinsDomicilePensionneMilitaireSansAssuranceMaladie:
+  # LEGIARTI000006735564, date de début de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : personne sans régime d’assurance maladie.
+  définition cas.relève_du_code_des_pensions_militaires égal à vrai
+  définition cas.relève_d_un_régime_d_assurance_maladie égal à faux
+  définition cas.appréciation_prise_en_charge_de_l_affection_principale égal à Présent contenu OrganismeAuTitreDuCodeDesPensions
+  assertion non cas.article_applicable
+  assertion cas.charge_des_soins_à_domicile = Absent
+```

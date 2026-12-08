@@ -1,0 +1,117 @@
+#### Article D173-18|LEGIARTI000006735538
+
+En cas de décès de l'assuré, le conjoint survivant peut prétendre à la pension de réversion prévue à l'article L. 353-1 si les conditions exigées par ledit article se trouvent remplies. Le régime général de sécurité sociale sert à l'intéressé le montant de la pension de réversion attribuée en application du premier alinéa de l'article D. 173-16.
+
+Interface `RéversionRégimePublicQuitté@v1`. Version applicable à compter du 2004-08-25, sans date de fin connue.
+
+L’appelant établit que l’assuré décédé relève de l’article D. 173-16 et que les conditions de l’article L. 353-1 sont remplies, puis fournit le montant attribué s’il existe. Le calcul de la pension n’est pas repris. Hors champ ne retire aucun droit ouvert par d’autres dispositions.
+
+```catala
+déclaration énumération RéversionRégimePublicQuittéStatut:
+  -- HorsChamp
+  -- ConditionsDeRéversionNonRemplies
+  -- RéversionOuverteMontantÀÉtablir
+  -- RéversionOuverte
+
+déclaration champ d'application RéversionRégimePublicQuitté:
+  entrée date_d_application contenu date
+  entrée assuré_rétabli_par_l_article_d173_16 contenu booléen
+  entrée conditions_de_l_article_l353_1_remplies contenu booléen
+  entrée pension_de_réversion_attribuée contenu optionnel de argent
+  résultat statut contenu RéversionRégimePublicQuittéStatut
+  résultat montant_servi_par_le_régime_général contenu optionnel de argent
+
+champ d'application RéversionRégimePublicQuitté:
+  # LEGIARTI000006735538, début de validité de la version.
+  assertion date_d_application >= |2004-08-25|
+
+  # Cohérence des entrées : CSS, article D173-18, un montant attribué présent n'est pas négatif (0 €).
+  assertion selon pension_de_réversion_attribuée sous forme
+    # CSS, article D173-18 : montant attribué positif ou nul (0 €).
+    -- Présent contenu montant : montant >= 0 €
+    -- Absent : vrai
+
+  # CSS, article D173-18, première phrase : le conjoint survivant peut prétendre à la pension de réversion.
+  définition statut égal à
+    si non assuré_rétabli_par_l_article_d173_16 alors HorsChamp
+    sinon si non conditions_de_l_article_l353_1_remplies alors ConditionsDeRéversionNonRemplies
+    sinon selon pension_de_réversion_attribuée sous forme
+      -- Présent contenu montant : RéversionOuverte
+      -- Absent : RéversionOuverteMontantÀÉtablir
+
+  # CSS, article D173-18, seconde phrase : le régime général sert le montant attribué.
+  définition montant_servi_par_le_régime_général égal à
+    si assuré_rétabli_par_l_article_d173_16 et conditions_de_l_article_l353_1_remplies
+    alors pension_de_réversion_attribuée
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestRéversionRégimePublicQuittéOuverte:
+  cas champ d'application RéversionRégimePublicQuitté
+
+champ d'application TestRéversionRégimePublicQuittéOuverte:
+  # LEGIARTI000006735538, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-08-25|
+  # Cas d’essai synthétique : conditions remplies avec un montant attribué.
+  définition cas.assuré_rétabli_par_l_article_d173_16 égal à vrai
+  définition cas.conditions_de_l_article_l353_1_remplies égal à vrai
+  définition cas.pension_de_réversion_attribuée égal à Présent contenu 500 €
+  assertion cas.statut = RéversionOuverte
+  assertion cas.montant_servi_par_le_régime_général = (Présent contenu 500 €)
+
+#[test]
+déclaration champ d'application TestRéversionRégimePublicQuittéMontantNul:
+  cas champ d'application RéversionRégimePublicQuitté
+
+champ d'application TestRéversionRégimePublicQuittéMontantNul:
+  # LEGIARTI000006735538, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-08-25|
+  # Cas d’essai synthétique : montant attribué nul.
+  définition cas.assuré_rétabli_par_l_article_d173_16 égal à vrai
+  définition cas.conditions_de_l_article_l353_1_remplies égal à vrai
+  définition cas.pension_de_réversion_attribuée égal à Présent contenu 0 €
+  assertion cas.statut = RéversionOuverte
+  assertion cas.montant_servi_par_le_régime_général = (Présent contenu 0 €)
+
+#[test]
+déclaration champ d'application TestRéversionRégimePublicQuittéAEtablir:
+  cas champ d'application RéversionRégimePublicQuitté
+
+champ d'application TestRéversionRégimePublicQuittéAEtablir:
+  # LEGIARTI000006735538, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-08-25|
+  # Cas d’essai synthétique : montant pas encore attribué.
+  définition cas.assuré_rétabli_par_l_article_d173_16 égal à vrai
+  définition cas.conditions_de_l_article_l353_1_remplies égal à vrai
+  définition cas.pension_de_réversion_attribuée égal à Absent
+  assertion cas.statut = RéversionOuverteMontantÀÉtablir
+  assertion cas.montant_servi_par_le_régime_général = Absent
+
+#[test]
+déclaration champ d'application TestRéversionRégimePublicQuittéConditionsNonRemplies:
+  cas champ d'application RéversionRégimePublicQuitté
+
+champ d'application TestRéversionRégimePublicQuittéConditionsNonRemplies:
+  # LEGIARTI000006735538, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-08-25|
+  # Cas d’essai synthétique : conditions de réversion non remplies.
+  définition cas.assuré_rétabli_par_l_article_d173_16 égal à vrai
+  définition cas.conditions_de_l_article_l353_1_remplies égal à faux
+  définition cas.pension_de_réversion_attribuée égal à Présent contenu 500 €
+  assertion cas.statut = ConditionsDeRéversionNonRemplies
+  assertion cas.montant_servi_par_le_régime_général = Absent
+
+#[test]
+déclaration champ d'application TestRéversionRégimePublicQuittéHorsChamp:
+  cas champ d'application RéversionRégimePublicQuitté
+
+champ d'application TestRéversionRégimePublicQuittéHorsChamp:
+  # LEGIARTI000006735538, date de début de validité de la version.
+  définition cas.date_d_application égal à |2004-08-25|
+  # Cas d’essai synthétique : assuré hors de l’article D. 173-16.
+  définition cas.assuré_rétabli_par_l_article_d173_16 égal à faux
+  définition cas.conditions_de_l_article_l353_1_remplies égal à vrai
+  définition cas.pension_de_réversion_attribuée égal à Présent contenu 500 €
+  assertion cas.statut = HorsChamp
+  assertion cas.montant_servi_par_le_régime_général = Absent
+```
