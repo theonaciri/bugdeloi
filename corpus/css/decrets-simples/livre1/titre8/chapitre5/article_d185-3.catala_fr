@@ -1,0 +1,171 @@
+#### Article D185-3|LEGIARTI000006735586
+
+Le bénéfice de l'aide cesse à compter de la date du renoncement à l'accréditation, du retrait d'accréditation ou du refus de renouvellement de l'accréditation.
+
+Interface `CessationAideAssuranceAccreditation@v1`. Version applicable à compter du 23 juillet 2006, sans date de fin connue.
+
+Pour un même cycle d'accréditation, l'appelant fournit les dates des trois événements. La sortie donne la
+date à compter de laquelle l'aide cesse. Les conditions d'ouverture et le montant de l'aide ne sont pas
+traités.
+
+```catala
+déclaration champ d'application CessationAideAssuranceAccreditation:
+  entrée date_d_application contenu date
+  entrée date_du_renoncement contenu optionnel de date
+  entrée date_du_retrait contenu optionnel de date
+  entrée date_du_refus_de_renouvellement contenu optionnel de date
+  entrée date_examinée contenu date
+  résultat date_de_cessation contenu optionnel de date
+  résultat aide_cessée contenu booléen
+
+champ d'application CessationAideAssuranceAccreditation:
+  # LEGIARTI000006735586 : début de la version.
+  assertion date_d_application >= |2006-07-23|
+
+  # CSS, article D. 185-3 : chacun des trois événements suffit ; la cessation court du premier.
+  définition date_de_cessation égal à
+    combine tout évènement parmi [date_du_renoncement; date_du_retrait; date_du_refus_de_renouvellement]
+    dans première initialement Absent
+    avec
+      (selon évènement sous forme
+      -- Absent : première
+      -- Présent contenu survenue :
+        (selon première sous forme
+        -- Absent : Présent contenu survenue
+        -- Présent contenu connue :
+          si survenue < connue alors Présent contenu survenue sinon Présent contenu connue))
+
+  # CSS, article D. 185-3 : « à compter de la date » comprend le jour de l'événement.
+  définition aide_cessée égal à
+    selon date_de_cessation sous forme
+    -- Absent : faux
+    -- Présent contenu survenue : survenue <= date_examinée
+
+#[test]
+déclaration champ d'application TestCessationAideAssuranceAccreditationAucun:
+  cas champ d'application CessationAideAssuranceAccreditation
+
+champ d'application TestCessationAideAssuranceAccreditationAucun:
+  # LEGIARTI000006735586 : date de début de la version.
+  définition cas.date_d_application égal à |2006-07-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucun événement.
+  définition cas.date_du_renoncement égal à Absent
+  définition cas.date_du_retrait égal à Absent
+  définition cas.date_du_refus_de_renouvellement égal à Absent
+  définition cas.date_examinée égal à |2027-06-01|
+  assertion cas.date_de_cessation = Absent
+  assertion non cas.aide_cessée
+
+#[test]
+déclaration champ d'application TestCessationAideAssuranceAccreditationVeille:
+  cas champ d'application CessationAideAssuranceAccreditation
+
+champ d'application TestCessationAideAssuranceAccreditationVeille:
+  # LEGIARTI000006735586 : date de début de la version.
+  définition cas.date_d_application égal à |2006-07-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # veille du renoncement.
+  définition cas.date_du_renoncement égal à Présent contenu |2027-03-10|
+  définition cas.date_du_retrait égal à Absent
+  définition cas.date_du_refus_de_renouvellement égal à Absent
+  définition cas.date_examinée égal à |2027-03-09|
+  assertion cas.date_de_cessation = Présent contenu |2027-03-10|
+  assertion non cas.aide_cessée
+
+#[test]
+déclaration champ d'application TestCessationAideAssuranceAccreditationJourMême:
+  cas champ d'application CessationAideAssuranceAccreditation
+
+champ d'application TestCessationAideAssuranceAccreditationJourMême:
+  # LEGIARTI000006735586 : date de début de la version.
+  définition cas.date_d_application égal à |2006-07-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # jour du renoncement.
+  définition cas.date_du_renoncement égal à Présent contenu |2027-03-10|
+  définition cas.date_du_retrait égal à Absent
+  définition cas.date_du_refus_de_renouvellement égal à Absent
+  définition cas.date_examinée égal à |2027-03-10|
+  assertion cas.date_de_cessation = Présent contenu |2027-03-10|
+  assertion cas.aide_cessée
+
+#[test]
+déclaration champ d'application TestCessationAideAssuranceAccreditationRetrait:
+  cas champ d'application CessationAideAssuranceAccreditation
+
+champ d'application TestCessationAideAssuranceAccreditationRetrait:
+  # LEGIARTI000006735586 : date de début de la version.
+  définition cas.date_d_application égal à |2006-07-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # retrait seul.
+  définition cas.date_du_renoncement égal à Absent
+  définition cas.date_du_retrait égal à Présent contenu |2027-03-10|
+  définition cas.date_du_refus_de_renouvellement égal à Absent
+  définition cas.date_examinée égal à |2027-03-11|
+  assertion cas.date_de_cessation = Présent contenu |2027-03-10|
+  assertion cas.aide_cessée
+
+#[test]
+déclaration champ d'application TestCessationAideAssuranceAccreditationRefus:
+  cas champ d'application CessationAideAssuranceAccreditation
+
+champ d'application TestCessationAideAssuranceAccreditationRefus:
+  # LEGIARTI000006735586 : date de début de la version.
+  définition cas.date_d_application égal à |2006-07-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # refus de renouvellement seul.
+  définition cas.date_du_renoncement égal à Absent
+  définition cas.date_du_retrait égal à Absent
+  définition cas.date_du_refus_de_renouvellement égal à Présent contenu |2027-03-10|
+  définition cas.date_examinée égal à |2027-03-11|
+  assertion cas.date_de_cessation = Présent contenu |2027-03-10|
+  assertion cas.aide_cessée
+
+#[test]
+déclaration champ d'application TestCessationAideAssuranceAccreditationPremierRetrait:
+  cas champ d'application CessationAideAssuranceAccreditation
+
+champ d'application TestCessationAideAssuranceAccreditationPremierRetrait:
+  # LEGIARTI000006735586 : date de début de la version.
+  définition cas.date_d_application égal à |2006-07-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # le retrait précède le renoncement et le refus.
+  définition cas.date_du_renoncement égal à Présent contenu |2027-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2027-03-10|
+  définition cas.date_du_refus_de_renouvellement égal à Présent contenu |2027-05-01|
+  définition cas.date_examinée égal à |2027-04-01|
+  assertion cas.date_de_cessation = Présent contenu |2027-03-10|
+  assertion cas.aide_cessée
+
+#[test]
+déclaration champ d'application TestCessationAideAssuranceAccreditationPremierRefus:
+  cas champ d'application CessationAideAssuranceAccreditation
+
+champ d'application TestCessationAideAssuranceAccreditationPremierRefus:
+  # LEGIARTI000006735586 : date de début de la version.
+  définition cas.date_d_application égal à |2006-07-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # le refus précède le renoncement.
+  définition cas.date_du_renoncement égal à Présent contenu |2027-05-01|
+  définition cas.date_du_retrait égal à Absent
+  définition cas.date_du_refus_de_renouvellement égal à Présent contenu |2027-03-10|
+  définition cas.date_examinée égal à |2027-04-01|
+  assertion cas.date_de_cessation = Présent contenu |2027-03-10|
+  assertion cas.aide_cessée
+
+#[test]
+déclaration champ d'application TestCessationAideAssuranceAccreditationPremierRenoncement:
+  cas champ d'application CessationAideAssuranceAccreditation
+
+champ d'application TestCessationAideAssuranceAccreditationPremierRenoncement:
+  # LEGIARTI000006735586 : date de début de la version.
+  définition cas.date_d_application égal à |2006-07-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # le renoncement précède les deux autres.
+  définition cas.date_du_renoncement égal à Présent contenu |2027-03-10|
+  définition cas.date_du_retrait égal à Présent contenu |2027-05-01|
+  définition cas.date_du_refus_de_renouvellement égal à Présent contenu |2027-05-01|
+  définition cas.date_examinée égal à |2027-04-01|
+  assertion cas.date_de_cessation = Présent contenu |2027-03-10|
+  assertion cas.aide_cessée
+```
