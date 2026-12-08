@@ -1,0 +1,138 @@
+#### Article 1701|LEGIARTI000006313642
+
+Les droits des actes et ceux des mutations par décès sont payés avant l'exécution de l'enregistrement, de la publicité foncière ou de la formalité fusionnée, aux taux et quotités réglés par le présent code. Nul ne peut en atténuer ni différer le paiement sous le prétexte de contestation sur la quotité, ni pour quelque autre motif que ce soit, sauf à se pourvoir en restitution s'il y a lieu. A défaut de paiement préalable de la taxe de publicité foncière, le dépôt est refusé (1).
+
+Interface `PaiementPrealableFormalites1701@v1`. Version applicable à compter du 1979-07-01, sans date de fin connue.
+
+L’appelant examine un acte ou une mutation par décès et sa formalité : champ de la première phrase, effet d’un fractionnement ou d’un différé autorisé par le I de l’article 1717 sur les droits, part de taxe de publicité foncière exigible au dépôt et son paiement. Les deux sorties sont indépendantes : le refus de dépôt dépend seulement de la taxe exigible et impayée. Une contestation sur la quotité ne réduit ni ne diffère le paiement ; les montants et échéances ne sont pas calculés.
+
+```catala
+déclaration énumération PaiementPrealableFormalites1701DérogationDroits:
+  -- SansDérogation
+  -- DérogationAvecPartExigibleAvantFormalité
+  -- DérogationSansPartExigibleAvantFormalité
+
+déclaration énumération PaiementPrealableFormalites1701ExigibilitéDroits:
+  -- HorsChamp
+  -- PaiementIntégral
+  -- PaiementPartiel
+  -- AucunPaiement
+
+déclaration champ d'application PaiementPrealableFormalites1701:
+  entrée date_d_application contenu date
+  entrée appréciation_droits_d_acte_ou_de_mutation_par_décès_et_formalité_visés contenu booléen
+  entrée appréciation_part_de_taxe_de_publicité_foncière_exigible_au_dépôt_après_dérogation_éventuelle contenu booléen
+  entrée part_exigible_de_taxe_de_publicité_foncière_payée_avant_le_dépôt contenu booléen
+  entrée appréciation_effet_du_i_de_1717_sur_les_droits_avant_la_formalité contenu PaiementPrealableFormalites1701DérogationDroits
+  résultat étendue_du_paiement_préalable_des_droits contenu PaiementPrealableFormalites1701ExigibilitéDroits
+  résultat dépôt_à_refuser_pour_défaut_de_paiement_préalable_selon_1701 contenu booléen
+
+champ d'application PaiementPrealableFormalites1701:
+  # LEGIARTI000006313642, début de validité de la version.
+  assertion date_d_application >= |1979-07-01|
+
+  # CGI, article 1701, première et deuxième phrases : paiement avant la formalité, sans atténuation ni différé pour
+  # contestation ; note (1) : voir toutefois le I de l'article 1717.
+  définition étendue_du_paiement_préalable_des_droits égal à
+    si non appréciation_droits_d_acte_ou_de_mutation_par_décès_et_formalité_visés alors HorsChamp
+    sinon
+      selon appréciation_effet_du_i_de_1717_sur_les_droits_avant_la_formalité sous forme
+      -- SansDérogation : PaiementIntégral
+      -- DérogationAvecPartExigibleAvantFormalité : PaiementPartiel
+      -- DérogationSansPartExigibleAvantFormalité : AucunPaiement
+
+  # CGI, article 1701, troisième phrase : à défaut de paiement préalable de la taxe, le dépôt est refusé.
+  définition dépôt_à_refuser_pour_défaut_de_paiement_préalable_selon_1701 égal à
+    appréciation_part_de_taxe_de_publicité_foncière_exigible_au_dépôt_après_dérogation_éventuelle
+    et (non part_exigible_de_taxe_de_publicité_foncière_payée_avant_le_dépôt)
+
+#[test]
+déclaration champ d'application TestPaiementPrealableFormalites1701Integral:
+  cas champ d'application PaiementPrealableFormalites1701
+
+champ d'application TestPaiementPrealableFormalites1701Integral:
+  # LEGIARTI000006313642, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : sans dérogation, taxe payée.
+  définition cas.appréciation_droits_d_acte_ou_de_mutation_par_décès_et_formalité_visés égal à vrai
+  définition cas.appréciation_part_de_taxe_de_publicité_foncière_exigible_au_dépôt_après_dérogation_éventuelle égal à vrai
+  définition cas.part_exigible_de_taxe_de_publicité_foncière_payée_avant_le_dépôt égal à vrai
+  définition cas.appréciation_effet_du_i_de_1717_sur_les_droits_avant_la_formalité égal à SansDérogation
+  assertion cas.étendue_du_paiement_préalable_des_droits = PaiementIntégral
+  assertion non cas.dépôt_à_refuser_pour_défaut_de_paiement_préalable_selon_1701
+
+#[test]
+déclaration champ d'application TestPaiementPrealableFormalites1701Partiel:
+  cas champ d'application PaiementPrealableFormalites1701
+
+champ d'application TestPaiementPrealableFormalites1701Partiel:
+  # LEGIARTI000006313642, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : dérogation laissant une part exigible.
+  définition cas.appréciation_droits_d_acte_ou_de_mutation_par_décès_et_formalité_visés égal à vrai
+  définition cas.appréciation_part_de_taxe_de_publicité_foncière_exigible_au_dépôt_après_dérogation_éventuelle égal à vrai
+  définition cas.part_exigible_de_taxe_de_publicité_foncière_payée_avant_le_dépôt égal à vrai
+  définition cas.appréciation_effet_du_i_de_1717_sur_les_droits_avant_la_formalité égal à DérogationAvecPartExigibleAvantFormalité
+  assertion cas.étendue_du_paiement_préalable_des_droits = PaiementPartiel
+  assertion non cas.dépôt_à_refuser_pour_défaut_de_paiement_préalable_selon_1701
+
+#[test]
+déclaration champ d'application TestPaiementPrealableFormalites1701Aucun:
+  cas champ d'application PaiementPrealableFormalites1701
+
+champ d'application TestPaiementPrealableFormalites1701Aucun:
+  # LEGIARTI000006313642, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : dérogation reportant la totalité des droits.
+  définition cas.appréciation_droits_d_acte_ou_de_mutation_par_décès_et_formalité_visés égal à vrai
+  définition cas.appréciation_part_de_taxe_de_publicité_foncière_exigible_au_dépôt_après_dérogation_éventuelle égal à vrai
+  définition cas.part_exigible_de_taxe_de_publicité_foncière_payée_avant_le_dépôt égal à vrai
+  définition cas.appréciation_effet_du_i_de_1717_sur_les_droits_avant_la_formalité égal à DérogationSansPartExigibleAvantFormalité
+  assertion cas.étendue_du_paiement_préalable_des_droits = AucunPaiement
+  assertion non cas.dépôt_à_refuser_pour_défaut_de_paiement_préalable_selon_1701
+
+#[test]
+déclaration champ d'application TestPaiementPrealableFormalites1701HorsChamp:
+  cas champ d'application PaiementPrealableFormalites1701
+
+champ d'application TestPaiementPrealableFormalites1701HorsChamp:
+  # LEGIARTI000006313642, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : hors du champ de la première phrase, taxe impayée : le refus demeure.
+  définition cas.appréciation_droits_d_acte_ou_de_mutation_par_décès_et_formalité_visés égal à faux
+  définition cas.appréciation_part_de_taxe_de_publicité_foncière_exigible_au_dépôt_après_dérogation_éventuelle égal à vrai
+  définition cas.part_exigible_de_taxe_de_publicité_foncière_payée_avant_le_dépôt égal à faux
+  définition cas.appréciation_effet_du_i_de_1717_sur_les_droits_avant_la_formalité égal à SansDérogation
+  assertion cas.étendue_du_paiement_préalable_des_droits = HorsChamp
+  assertion cas.dépôt_à_refuser_pour_défaut_de_paiement_préalable_selon_1701
+
+#[test]
+déclaration champ d'application TestPaiementPrealableFormalites1701TaxeImpayee:
+  cas champ d'application PaiementPrealableFormalites1701
+
+champ d'application TestPaiementPrealableFormalites1701TaxeImpayee:
+  # LEGIARTI000006313642, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : taxe exigible non payée.
+  définition cas.appréciation_droits_d_acte_ou_de_mutation_par_décès_et_formalité_visés égal à vrai
+  définition cas.appréciation_part_de_taxe_de_publicité_foncière_exigible_au_dépôt_après_dérogation_éventuelle égal à vrai
+  définition cas.part_exigible_de_taxe_de_publicité_foncière_payée_avant_le_dépôt égal à faux
+  définition cas.appréciation_effet_du_i_de_1717_sur_les_droits_avant_la_formalité égal à SansDérogation
+  assertion cas.étendue_du_paiement_préalable_des_droits = PaiementIntégral
+  assertion cas.dépôt_à_refuser_pour_défaut_de_paiement_préalable_selon_1701
+
+#[test]
+déclaration champ d'application TestPaiementPrealableFormalites1701AucuneTaxeExigible:
+  cas champ d'application PaiementPrealableFormalites1701
+
+champ d'application TestPaiementPrealableFormalites1701AucuneTaxeExigible:
+  # LEGIARTI000006313642, date de début de validité de la version.
+  définition cas.date_d_application égal à |1979-07-01|
+  # Cas d’essai synthétique : aucune taxe exigible au dépôt.
+  définition cas.appréciation_droits_d_acte_ou_de_mutation_par_décès_et_formalité_visés égal à vrai
+  définition cas.appréciation_part_de_taxe_de_publicité_foncière_exigible_au_dépôt_après_dérogation_éventuelle égal à faux
+  définition cas.part_exigible_de_taxe_de_publicité_foncière_payée_avant_le_dépôt égal à faux
+  définition cas.appréciation_effet_du_i_de_1717_sur_les_droits_avant_la_formalité égal à SansDérogation
+  assertion cas.étendue_du_paiement_préalable_des_droits = PaiementIntégral
+  assertion non cas.dépôt_à_refuser_pour_défaut_de_paiement_préalable_selon_1701
+```
