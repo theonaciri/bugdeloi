@@ -56,8 +56,9 @@
   - **Où se trouvent les règles**
     - AGENTS.md §7 bis donne la liste.
     - `/join.txt` la résume.
-    - `.coderabbit.yaml` demande à CodeRabbit de l'appliquer dès le premier tour, puis de ne relever aux
-      tours suivants que ce qu'introduit le dernier commit ou une erreur factuelle.
+    - Pour les fiches d'analyse (`corpus/analyses/*.md`), `.coderabbit.yaml` demande à CodeRabbit de l'appliquer
+      dès le premier tour. Aux tours suivants, il examine d'abord le correctif, puis relève en une fois tous les
+      défauts restants, au lieu d'un nouveau point à chaque tour.
   - **Fils de revue.** Un fil corrigé qui reste ouvert se relance dans ce fil, et non par
     « @coderabbitai review ».
 
