@@ -1,0 +1,146 @@
+#### Article 1716 A|LEGIARTI000006312803
+
+Lorsque leur auteur a acquis, en application de la loi n° 78-1 du 2 janvier 1978 relative à l'indemnisation des rapatriés d'outre-mer dépossédés de leurs biens et de la loi n° 87-549 du 16 juillet 1987 modifiée relative au règlement de l'indemnisation des rapatriés, une créance sur l'Etat, les droits de mutation par décès exigibles sur la créance revenant à chaque ayant droit peuvent ^etre acquittés par imputation sur cette créance. (1) Disposition applicable aux titres remis aux créanciers mentionnés au chapitre Ier du titre IV de la loi du 15 juillet 1970 qui ont formé opposition conformément aux prescriptions de l'article 50 de la même loi et dont l'opposition a été validée dans les conditions prévues par le décret n° 70-813 du 11 septembre 1970 (Voir décret n° 78-231 du 2 mars 1978, article 3).
+
+Interface `ImputationDroitsCreance1716A@v1`. Version applicable à compter du 1993-08-18, sans date de fin connue.
+
+L’appelant qualifie l’acquisition de la créance par l’auteur de l’ayant droit et la portée de la note (1), puis donne, pour le même ayant droit, les droits exigibles sur la créance et le montant de créance qui lui revient. La sortie dit si l’imputation est possible et son maximum. L’acquisition est examinée d’abord : si elle n’est pas établie, la faculté vaut faux et le maximum est absent, quelle que soit la qualification de la note. Les deux sorties sont absentes seulement quand l’acquisition est établie et que la portée de la note reste à qualifier. Le choix d’imputer n’est pas évalué.
+
+```catala
+déclaration énumération ImputationDroitsCreance1716ANote:
+  -- TitresVisésAvecConditionsRemplies
+  -- TitresVisésAvecConditionsNonRemplies
+  -- CréanceHorsDuChampDeLaNote
+  -- PortéeOuConditionsDeLaNoteÀQualifier
+
+déclaration champ d'application ImputationDroitsCreance1716A:
+  entrée date_d_application contenu date
+  entrée appréciation_leur_auteur_a_acquis_la_créance_sur_l_état_en_application_des_lois_citées contenu booléen
+  entrée appréciation_application_de_la_note contenu ImputationDroitsCreance1716ANote
+  entrée droits_de_mutation_par_décès_exigibles_sur_la_créance contenu argent
+  entrée montant_de_créance_revenant_à_l_ayant_droit contenu argent
+  résultat faculté_d_imputation_selon_1716_a contenu optionnel de booléen
+  résultat maximum_imputable_selon_1716_a contenu optionnel de argent
+
+champ d'application ImputationDroitsCreance1716A:
+  # LEGIARTI000006312803, début de validité de la version.
+  assertion date_d_application >= |1993-08-18|
+
+  # Cohérence des entrées : CGI, article 1716 A, des droits et une créance ne sont pas négatifs (0 €).
+  assertion droits_de_mutation_par_décès_exigibles_sur_la_créance >= 0 €
+  # Cohérence des entrées : CGI, article 1716 A, montant de créance non négatif (0 €).
+  assertion montant_de_créance_revenant_à_l_ayant_droit >= 0 €
+
+  # TODO juridique : les conditions d'opposition de la note (1) sont rattachées aux seuls titres qu'elle désigne ;
+  # la portée du renvoi à l'article 3 du décret n° 78-231 pour les autres créances reste à instruire.
+  définition faculté_d_imputation_selon_1716_a égal à
+    si non appréciation_leur_auteur_a_acquis_la_créance_sur_l_état_en_application_des_lois_citées
+    alors Présent contenu faux
+    sinon
+      selon appréciation_application_de_la_note sous forme
+      -- TitresVisésAvecConditionsRemplies : Présent contenu vrai
+      -- TitresVisésAvecConditionsNonRemplies : Présent contenu faux
+      -- CréanceHorsDuChampDeLaNote : Présent contenu vrai
+      -- PortéeOuConditionsDeLaNoteÀQualifier : Absent
+
+  # CGI, article 1716 A : imputation sur la créance des droits exigibles sur la créance revenant à l'ayant droit.
+  définition maximum_imputable_selon_1716_a égal à
+    selon faculté_d_imputation_selon_1716_a sous forme
+    -- Absent : Absent
+    -- Présent contenu possible :
+      si possible alors
+        Présent contenu (
+          Argent.min de droits_de_mutation_par_décès_exigibles_sur_la_créance,
+            montant_de_créance_revenant_à_l_ayant_droit)
+      sinon Absent
+
+#[test]
+déclaration champ d'application TestImputationDroitsCreance1716AHorsNote:
+  cas champ d'application ImputationDroitsCreance1716A
+
+champ d'application TestImputationDroitsCreance1716AHorsNote:
+  # LEGIARTI000006312803, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-08-18|
+  # Cas d’essai synthétique : créance hors du champ de la note, droits inférieurs à la créance.
+  définition cas.appréciation_leur_auteur_a_acquis_la_créance_sur_l_état_en_application_des_lois_citées égal à vrai
+  définition cas.appréciation_application_de_la_note égal à CréanceHorsDuChampDeLaNote
+  définition cas.droits_de_mutation_par_décès_exigibles_sur_la_créance égal à 4 000 €
+  définition cas.montant_de_créance_revenant_à_l_ayant_droit égal à 10 000 €
+  assertion cas.faculté_d_imputation_selon_1716_a = (Présent contenu vrai)
+  assertion cas.maximum_imputable_selon_1716_a = (Présent contenu 4 000 €)
+
+#[test]
+déclaration champ d'application TestImputationDroitsCreance1716ATitresRemplis:
+  cas champ d'application ImputationDroitsCreance1716A
+
+champ d'application TestImputationDroitsCreance1716ATitresRemplis:
+  # LEGIARTI000006312803, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-08-18|
+  # Cas d’essai synthétique : titres visés, conditions remplies, droits supérieurs à la créance.
+  définition cas.appréciation_leur_auteur_a_acquis_la_créance_sur_l_état_en_application_des_lois_citées égal à vrai
+  définition cas.appréciation_application_de_la_note égal à TitresVisésAvecConditionsRemplies
+  définition cas.droits_de_mutation_par_décès_exigibles_sur_la_créance égal à 12 000 €
+  définition cas.montant_de_créance_revenant_à_l_ayant_droit égal à 10 000 €
+  assertion cas.faculté_d_imputation_selon_1716_a = (Présent contenu vrai)
+  assertion cas.maximum_imputable_selon_1716_a = (Présent contenu 10 000 €)
+
+#[test]
+déclaration champ d'application TestImputationDroitsCreance1716ATitresNonRemplis:
+  cas champ d'application ImputationDroitsCreance1716A
+
+champ d'application TestImputationDroitsCreance1716ATitresNonRemplis:
+  # LEGIARTI000006312803, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-08-18|
+  # Cas d’essai synthétique : titres visés, conditions non remplies.
+  définition cas.appréciation_leur_auteur_a_acquis_la_créance_sur_l_état_en_application_des_lois_citées égal à vrai
+  définition cas.appréciation_application_de_la_note égal à TitresVisésAvecConditionsNonRemplies
+  définition cas.droits_de_mutation_par_décès_exigibles_sur_la_créance égal à 4 000 €
+  définition cas.montant_de_créance_revenant_à_l_ayant_droit égal à 10 000 €
+  assertion cas.faculté_d_imputation_selon_1716_a = (Présent contenu faux)
+  assertion cas.maximum_imputable_selon_1716_a = Absent
+
+#[test]
+déclaration champ d'application TestImputationDroitsCreance1716AAQualifier:
+  cas champ d'application ImputationDroitsCreance1716A
+
+champ d'application TestImputationDroitsCreance1716AAQualifier:
+  # LEGIARTI000006312803, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-08-18|
+  # Cas d’essai synthétique : portée de la note à qualifier.
+  définition cas.appréciation_leur_auteur_a_acquis_la_créance_sur_l_état_en_application_des_lois_citées égal à vrai
+  définition cas.appréciation_application_de_la_note égal à PortéeOuConditionsDeLaNoteÀQualifier
+  définition cas.droits_de_mutation_par_décès_exigibles_sur_la_créance égal à 4 000 €
+  définition cas.montant_de_créance_revenant_à_l_ayant_droit égal à 10 000 €
+  assertion cas.faculté_d_imputation_selon_1716_a = Absent
+  assertion cas.maximum_imputable_selon_1716_a = Absent
+
+#[test]
+déclaration champ d'application TestImputationDroitsCreance1716ANonAcquise:
+  cas champ d'application ImputationDroitsCreance1716A
+
+champ d'application TestImputationDroitsCreance1716ANonAcquise:
+  # LEGIARTI000006312803, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-08-18|
+  # Cas d’essai synthétique : créance non acquise par l’auteur au titre des lois citées.
+  définition cas.appréciation_leur_auteur_a_acquis_la_créance_sur_l_état_en_application_des_lois_citées égal à faux
+  définition cas.appréciation_application_de_la_note égal à PortéeOuConditionsDeLaNoteÀQualifier
+  définition cas.droits_de_mutation_par_décès_exigibles_sur_la_créance égal à 4 000 €
+  définition cas.montant_de_créance_revenant_à_l_ayant_droit égal à 10 000 €
+  assertion cas.faculté_d_imputation_selon_1716_a = (Présent contenu faux)
+  assertion cas.maximum_imputable_selon_1716_a = Absent
+
+#[test]
+déclaration champ d'application TestImputationDroitsCreance1716ANonAcquiseNoteRemplie:
+  cas champ d'application ImputationDroitsCreance1716A
+
+champ d'application TestImputationDroitsCreance1716ANonAcquiseNoteRemplie:
+  # LEGIARTI000006312803, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-08-18|
+  # Cas d’essai synthétique : seule l’acquisition manque ; la note, remplie, permettrait l’imputation.
+  définition cas.appréciation_leur_auteur_a_acquis_la_créance_sur_l_état_en_application_des_lois_citées égal à faux
+  définition cas.appréciation_application_de_la_note égal à TitresVisésAvecConditionsRemplies
+  définition cas.droits_de_mutation_par_décès_exigibles_sur_la_créance égal à 4 000 €
+  définition cas.montant_de_créance_revenant_à_l_ayant_droit égal à 10 000 €
+  assertion cas.faculté_d_imputation_selon_1716_a = (Présent contenu faux)
+  assertion cas.maximum_imputable_selon_1716_a = Absent
+```
