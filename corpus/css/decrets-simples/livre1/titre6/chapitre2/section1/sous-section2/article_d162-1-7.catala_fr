@@ -1,0 +1,203 @@
+#### Article D162-1-7|LEGIARTI000006735431
+
+La majoration prévue au cinquième alinéa de l'article L. 162-5-3 n'est pas appliquée lorsque le patient consulte, sans prescription de son médecin traitant, des médecins relevant des spécialités suivantes : gynécologie médicale, gynécologie obstétrique, ophtalmologie, psychiatrie et neuro-psychiatrie.
+
+Interface `ExonérationMajorationSpécialistes@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant examine une consultation et fournit les spécialités dont relève le médecin consulté. La sortie
+dit seulement si le présent article écarte la majoration. Elle ne dit pas que la majoration est due.
+
+Pour un patient sans médecin traitant, la sortie est `SansMédecinTraitantÀQualifier` : le texte vise la
+consultation « sans prescription de son médecin traitant » (candidat `AMBIGUITE` de la fiche d’analyse).
+L’article renvoie au cinquième alinéa de l’article L. 162-5-3 ; la fiche signale un candidat
+`NUMEROTATION`, non qualifié.
+
+```catala
+déclaration énumération ExonérationMajorationSpécialistesSpécialité:
+  -- GynécologieMédicale
+  -- GynécologieObstétrique
+  -- Ophtalmologie
+  -- Psychiatrie
+  -- NeuroPsychiatrie
+  -- AutreSpécialité
+
+déclaration énumération ExonérationMajorationSpécialistesIssue:
+  -- MajorationÉcartée
+  -- NonÉcartéeParCetArticle
+  # TODO juridique : le texte vise la consultation « sans prescription de son médecin traitant » et ne dit pas s'il couvre le patient qui n'a pas de médecin traitant (voir Candidat AMBIGUITE).
+  -- SansMédecinTraitantÀQualifier
+
+déclaration champ d'application ExonérationMajorationSpécialistes:
+  entrée date_d_application contenu date
+  entrée médecin_traitant_choisi contenu booléen
+  entrée prescription_du_médecin_traitant contenu booléen
+  entrée spécialités_du_médecin_consulté contenu liste de ExonérationMajorationSpécialistesSpécialité
+  résultat issue contenu ExonérationMajorationSpécialistesIssue
+  interne spécialité_visée contenu booléen
+
+champ d'application ExonérationMajorationSpécialistes:
+  # LEGIARTI000006735431, début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # CSS, article D162-1-7 : cohérence des entrées. La prescription est celle de « son médecin traitant » ;
+  # sans médecin traitant, il ne peut y avoir de prescription de sa part.
+  assertion médecin_traitant_choisi ou non prescription_du_médecin_traitant
+
+  # CSS, article D162-1-7 : gynécologie médicale, gynécologie obstétrique, ophtalmologie, psychiatrie
+  # et neuro-psychiatrie.
+  définition spécialité_visée égal à
+    existe spécialité parmi spécialités_du_médecin_consulté tel que
+      (selon spécialité sous forme
+       -- AutreSpécialité : faux
+       -- n'importe quel : vrai)
+
+  # TODO juridique : le sort du patient sans médecin traitant n'est pas tranché par le texte.
+  # CSS, article D162-1-7 : majoration non appliquée pour la consultation sans prescription du médecin traitant.
+  définition issue égal à
+    si non spécialité_visée ou prescription_du_médecin_traitant alors NonÉcartéeParCetArticle
+    sinon si médecin_traitant_choisi alors MajorationÉcartée
+    sinon SansMédecinTraitantÀQualifier
+
+#[test]
+déclaration champ d'application TestExonérationMajorationSpécialistesOphtalmologie:
+  cas champ d'application ExonérationMajorationSpécialistes
+
+champ d'application TestExonérationMajorationSpécialistesOphtalmologie:
+  # LEGIARTI000006735431, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : ophtalmologiste consulté sans prescription.
+  définition cas.médecin_traitant_choisi égal à vrai
+  définition cas.prescription_du_médecin_traitant égal à faux
+  définition cas.spécialités_du_médecin_consulté égal à [Ophtalmologie]
+  assertion cas.issue = MajorationÉcartée
+
+#[test]
+déclaration champ d'application TestExonérationMajorationSpécialistesGynecologieMedicale:
+  cas champ d'application ExonérationMajorationSpécialistes
+
+champ d'application TestExonérationMajorationSpécialistesGynecologieMedicale:
+  # LEGIARTI000006735431, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : gynécologie médicale.
+  définition cas.médecin_traitant_choisi égal à vrai
+  définition cas.prescription_du_médecin_traitant égal à faux
+  définition cas.spécialités_du_médecin_consulté égal à [GynécologieMédicale]
+  assertion cas.issue = MajorationÉcartée
+
+#[test]
+déclaration champ d'application TestExonérationMajorationSpécialistesGynecologieObstetrique:
+  cas champ d'application ExonérationMajorationSpécialistes
+
+champ d'application TestExonérationMajorationSpécialistesGynecologieObstetrique:
+  # LEGIARTI000006735431, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : gynécologie obstétrique.
+  définition cas.médecin_traitant_choisi égal à vrai
+  définition cas.prescription_du_médecin_traitant égal à faux
+  définition cas.spécialités_du_médecin_consulté égal à [GynécologieObstétrique]
+  assertion cas.issue = MajorationÉcartée
+
+#[test]
+déclaration champ d'application TestExonérationMajorationSpécialistesPsychiatrie:
+  cas champ d'application ExonérationMajorationSpécialistes
+
+champ d'application TestExonérationMajorationSpécialistesPsychiatrie:
+  # LEGIARTI000006735431, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : psychiatrie.
+  définition cas.médecin_traitant_choisi égal à vrai
+  définition cas.prescription_du_médecin_traitant égal à faux
+  définition cas.spécialités_du_médecin_consulté égal à [Psychiatrie]
+  assertion cas.issue = MajorationÉcartée
+
+#[test]
+déclaration champ d'application TestExonérationMajorationSpécialistesNeuroPsychiatrie:
+  cas champ d'application ExonérationMajorationSpécialistes
+
+champ d'application TestExonérationMajorationSpécialistesNeuroPsychiatrie:
+  # LEGIARTI000006735431, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : neuro-psychiatrie.
+  définition cas.médecin_traitant_choisi égal à vrai
+  définition cas.prescription_du_médecin_traitant égal à faux
+  définition cas.spécialités_du_médecin_consulté égal à [NeuroPsychiatrie]
+  assertion cas.issue = MajorationÉcartée
+
+#[test]
+déclaration champ d'application TestExonérationMajorationSpécialistesAutreSpecialite:
+  cas champ d'application ExonérationMajorationSpécialistes
+
+champ d'application TestExonérationMajorationSpécialistesAutreSpecialite:
+  # LEGIARTI000006735431, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : spécialité que l’article ne cite pas.
+  définition cas.médecin_traitant_choisi égal à vrai
+  définition cas.prescription_du_médecin_traitant égal à faux
+  définition cas.spécialités_du_médecin_consulté égal à [AutreSpécialité]
+  assertion cas.issue = NonÉcartéeParCetArticle
+
+#[test]
+déclaration champ d'application TestExonérationMajorationSpécialistesListeVide:
+  cas champ d'application ExonérationMajorationSpécialistes
+
+champ d'application TestExonérationMajorationSpécialistesListeVide:
+  # LEGIARTI000006735431, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : aucune spécialité renseignée.
+  définition cas.médecin_traitant_choisi égal à vrai
+  définition cas.prescription_du_médecin_traitant égal à faux
+  définition cas.spécialités_du_médecin_consulté égal à []
+  assertion cas.issue = NonÉcartéeParCetArticle
+
+#[test]
+déclaration champ d'application TestExonérationMajorationSpécialistesPlusieursSpecialites:
+  cas champ d'application ExonérationMajorationSpécialistes
+
+champ d'application TestExonérationMajorationSpécialistesPlusieursSpecialites:
+  # LEGIARTI000006735431, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : médecin relevant d’une spécialité citée et d’une autre.
+  définition cas.médecin_traitant_choisi égal à vrai
+  définition cas.prescription_du_médecin_traitant égal à faux
+  définition cas.spécialités_du_médecin_consulté égal à [AutreSpécialité; Psychiatrie]
+  assertion cas.issue = MajorationÉcartée
+
+#[test]
+déclaration champ d'application TestExonérationMajorationSpécialistesSurPrescription:
+  cas champ d'application ExonérationMajorationSpécialistes
+
+champ d'application TestExonérationMajorationSpécialistesSurPrescription:
+  # LEGIARTI000006735431, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : consultation sur prescription du médecin traitant.
+  définition cas.médecin_traitant_choisi égal à vrai
+  définition cas.prescription_du_médecin_traitant égal à vrai
+  définition cas.spécialités_du_médecin_consulté égal à [Ophtalmologie]
+  assertion cas.issue = NonÉcartéeParCetArticle
+
+#[test]
+déclaration champ d'application TestExonérationMajorationSpécialistesSansMedecinTraitant:
+  cas champ d'application ExonérationMajorationSpécialistes
+
+champ d'application TestExonérationMajorationSpécialistesSansMedecinTraitant:
+  # LEGIARTI000006735431, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : patient sans médecin traitant.
+  définition cas.médecin_traitant_choisi égal à faux
+  définition cas.prescription_du_médecin_traitant égal à faux
+  définition cas.spécialités_du_médecin_consulté égal à [Ophtalmologie]
+  assertion cas.issue = SansMédecinTraitantÀQualifier
+
+#[test]
+déclaration champ d'application TestExonérationMajorationSpécialistesSansMedecinTraitantAutreSpecialite:
+  cas champ d'application ExonérationMajorationSpécialistes
+
+champ d'application TestExonérationMajorationSpécialistesSansMedecinTraitantAutreSpecialite:
+  # LEGIARTI000006735431, date de début de validité de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : patient sans médecin traitant, autre spécialité.
+  définition cas.médecin_traitant_choisi égal à faux
+  définition cas.prescription_du_médecin_traitant égal à faux
+  définition cas.spécialités_du_médecin_consulté égal à [AutreSpécialité]
+  assertion cas.issue = NonÉcartéeParCetArticle
+```
