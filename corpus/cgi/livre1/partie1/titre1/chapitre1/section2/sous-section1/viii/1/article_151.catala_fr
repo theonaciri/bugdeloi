@@ -1,0 +1,70 @@
+#### Article 151|LEGIARTI000006314132
+
+Pour l'application de l'article L. 69 du livre des procédures fiscales, l'impôt sur les revenus des avoirs à l'étranger est établi sur le produit du montant de ces avoirs par la moyenne annuelle des taux de rendement brut à l'émission des obligations des sociétés privées.
+
+Interface `BaseRevenusAvoirsEtranger151@v1`. Version applicable à compter du 1990-06-15, sans date de fin connue.
+
+L’appelant indique si l’imposition relève de l’article L. 69 du livre des procédures fiscales, le montant des avoirs à l’étranger et la moyenne annuelle des taux, en fraction décimale. La sortie est la base sur laquelle l’impôt est établi ; elle est absente hors de ce cadre. L’impôt lui-même n’est pas liquidé.
+
+```catala
+déclaration champ d'application BaseRevenusAvoirsEtranger151:
+  entrée date_d_application contenu date
+  entrée appréciation_imposition_des_revenus_d_avoirs_à_l_étranger_dans_le_cadre_de_l_69_lpf contenu booléen
+  entrée montant_des_avoirs_à_l_étranger_concernés contenu argent
+  entrée moyenne_annuelle_des_taux_de_rendement_brut_à_l_émission_des_obligations_des_sociétés_privées contenu décimal
+  résultat base_des_revenus_d_avoirs_à_l_étranger_selon_151 contenu optionnel de argent
+
+champ d'application BaseRevenusAvoirsEtranger151:
+  # LEGIARTI000006314132, début de validité de la version.
+  assertion date_d_application >= |1990-06-15|
+
+  # Cohérence des entrées : CGI, article 151, des avoirs et un taux de rendement ne sont pas négatifs (0).
+  assertion montant_des_avoirs_à_l_étranger_concernés >= 0 €
+  assertion moyenne_annuelle_des_taux_de_rendement_brut_à_l_émission_des_obligations_des_sociétés_privées >= 0,0
+
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit le produit au centime.
+  # CGI, article 151 : produit du montant des avoirs par la moyenne annuelle des taux.
+  définition base_des_revenus_d_avoirs_à_l_étranger_selon_151 égal à
+    si appréciation_imposition_des_revenus_d_avoirs_à_l_étranger_dans_le_cadre_de_l_69_lpf
+    alors Présent contenu (montant_des_avoirs_à_l_étranger_concernés * moyenne_annuelle_des_taux_de_rendement_brut_à_l_émission_des_obligations_des_sociétés_privées)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestBaseRevenusAvoirsEtranger151Applicable:
+  cas champ d'application BaseRevenusAvoirsEtranger151
+
+champ d'application TestBaseRevenusAvoirsEtranger151Applicable:
+  # LEGIARTI000006314132, date de début de validité de la version.
+  définition cas.date_d_application égal à |1990-06-15|
+  # Cas d’essai synthétique : 200 000 € × 0,04 = 8 000 €.
+  définition cas.appréciation_imposition_des_revenus_d_avoirs_à_l_étranger_dans_le_cadre_de_l_69_lpf égal à vrai
+  définition cas.montant_des_avoirs_à_l_étranger_concernés égal à 200 000 €
+  définition cas.moyenne_annuelle_des_taux_de_rendement_brut_à_l_émission_des_obligations_des_sociétés_privées égal à 0,04
+  assertion cas.base_des_revenus_d_avoirs_à_l_étranger_selon_151 = (Présent contenu 8 000 €)
+
+#[test]
+déclaration champ d'application TestBaseRevenusAvoirsEtranger151Arrondi:
+  cas champ d'application BaseRevenusAvoirsEtranger151
+
+champ d'application TestBaseRevenusAvoirsEtranger151Arrondi:
+  # LEGIARTI000006314132, date de début de validité de la version.
+  définition cas.date_d_application égal à |1990-06-15|
+  # Cas d’essai synthétique : 1 000,01 € × 0,035 = 35,00035 €, arrondi à 35,00 €.
+  définition cas.appréciation_imposition_des_revenus_d_avoirs_à_l_étranger_dans_le_cadre_de_l_69_lpf égal à vrai
+  définition cas.montant_des_avoirs_à_l_étranger_concernés égal à 1 000,01 €
+  définition cas.moyenne_annuelle_des_taux_de_rendement_brut_à_l_émission_des_obligations_des_sociétés_privées égal à 0,035
+  assertion cas.base_des_revenus_d_avoirs_à_l_étranger_selon_151 = (Présent contenu 35 €)
+
+#[test]
+déclaration champ d'application TestBaseRevenusAvoirsEtranger151HorsCadre:
+  cas champ d'application BaseRevenusAvoirsEtranger151
+
+champ d'application TestBaseRevenusAvoirsEtranger151HorsCadre:
+  # LEGIARTI000006314132, date de début de validité de la version.
+  définition cas.date_d_application égal à |1990-06-15|
+  # Cas d’essai synthétique : imposition hors de l’article L. 69.
+  définition cas.appréciation_imposition_des_revenus_d_avoirs_à_l_étranger_dans_le_cadre_de_l_69_lpf égal à faux
+  définition cas.montant_des_avoirs_à_l_étranger_concernés égal à 200 000 €
+  définition cas.moyenne_annuelle_des_taux_de_rendement_brut_à_l_émission_des_obligations_des_sociétés_privées égal à 0,04
+  assertion cas.base_des_revenus_d_avoirs_à_l_étranger_selon_151 = Absent
+```

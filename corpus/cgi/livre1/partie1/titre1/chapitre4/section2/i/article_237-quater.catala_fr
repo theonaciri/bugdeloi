@@ -1,0 +1,373 @@
+#### Article 237 quater|LEGIARTI000006314166
+
+Les dons reçus par une entreprise ayant subi un sinistre survenu à la suite d'une catastrophe naturelle constatée par arrêté pris en application de l'article L. 125-1 du code des assurances ou d'un événement ayant des conséquences dommageables, mentionné par un arrêté contresigné par le ministre du budget pris en application du présent dispositif, ne sont pas pris en compte pour la détermination des résultats imposables.
+
+Interface `DonsEntrepriseSinistree237Quater@v1`. Version applicable à compter du 2003-01-01, sans date de fin connue.
+
+L’appelant qualifie l’entreprise, l’événement et le versement, puis décrit l’exercice cible. La première sortie est le montant du don à exclure du résultat d’un exercice ouvert à compter du 1er janvier 2002. La seconde est la déduction transitoire prévue par la note LEGI de l’article, pour un don déjà compris dans le résultat d’un exercice ouvert de 1999 à 2001. Un don déjà compris dans un exercice antérieur n’est pas exclu une seconde fois. La date d’application choisit la version ; la date d’ouverture de l’exercice règle l’application dans le temps.
+
+```catala
+déclaration champ d'application DonsEntrepriseSinistree237Quater:
+  entrée date_d_application contenu date
+  entrée appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné contenu booléen
+  entrée appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 contenu booléen
+  entrée appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné contenu booléen
+  entrée appréciation_versement_qualifié_de_don_reçu_par_l_entreprise contenu booléen
+  entrée montant_du_don_reçu contenu argent
+  entrée date_d_ouverture_de_l_exercice_de_détermination_du_résultat contenu date
+  entrée appréciation_don_rattaché_à_l_exercice_cible contenu booléen
+  entrée date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte contenu optionnel de date
+  entrée montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice contenu argent
+  entrée exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 contenu booléen
+  résultat montant_du_don_à_exclure_du_résultat_de_l_exercice_cible contenu optionnel de argent
+  résultat montant_du_don_à_déduire_au_titre_de_la_transition contenu optionnel de argent
+  interne don_dans_les_conditions contenu booléen
+  interne exercice_cible_couvert contenu booléen
+
+champ d'application DonsEntrepriseSinistree237Quater:
+  # LEGIARTI000006314166, début de validité de la version.
+  assertion date_d_application >= |2003-01-01|
+
+  # Cohérence des entrées : CGI, article 237 quater, les montants d’un don ne sont pas négatifs (0 €).
+  assertion montant_du_don_reçu >= 0 €
+  assertion montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice >= 0 €
+
+  # CGI, article 237 quater : don reçu par une entreprise sinistrée, après une catastrophe naturelle
+  # constatée par arrêté ou un événement dommageable mentionné par arrêté.
+  définition don_dans_les_conditions égal à
+    appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné
+    et appréciation_versement_qualifié_de_don_reçu_par_l_entreprise
+    et (appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 ou appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné)
+
+  # CGI, article 237 quater, note LEGI : application aux exercices ouverts à compter du 1er janvier 2002.
+  définition exercice_cible_couvert égal à
+    date_d_ouverture_de_l_exercice_de_détermination_du_résultat >= |2002-01-01|
+
+  # CGI, article 237 quater : le don n’est pas pris en compte pour déterminer le résultat imposable.
+  définition montant_du_don_à_exclure_du_résultat_de_l_exercice_cible égal à
+    si don_dans_les_conditions et exercice_cible_couvert et appréciation_don_rattaché_à_l_exercice_cible
+    alors
+      (selon date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte sous forme
+       -- Absent : Présent contenu montant_du_don_reçu
+       -- Présent contenu ouverture_antérieure : Absent)
+    sinon Absent
+
+  définition montant_du_don_à_déduire_au_titre_de_la_transition égal à
+    si don_dans_les_conditions et exercice_cible_couvert et exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002
+    alors
+      (selon date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte sous forme
+       -- Absent : Absent
+       -- Présent contenu ouverture_antérieure :
+         # CGI, article 237 quater, note LEGI : exercices ouverts à compter du 1er janvier 1999
+         # et jusqu’au 31 décembre 2001.
+         si ouverture_antérieure >= |1999-01-01| et ouverture_antérieure <= |2001-12-31|
+         alors Présent contenu montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice
+         sinon Absent)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterExclusion:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterExclusion:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : don de 10 000 € rattaché à l’exercice ouvert le 1er janvier 2002.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à vrai
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2002-01-01|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à vrai
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Absent
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 0 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_exclure_du_résultat_de_l_exercice_cible = (Présent contenu 10 000 €)
+  assertion cas.montant_du_don_à_déduire_au_titre_de_la_transition = Absent
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterEvenement:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterEvenement:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : événement dommageable sans catastrophe naturelle.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à faux
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à vrai
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2002-01-01|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à vrai
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Absent
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 0 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_exclure_du_résultat_de_l_exercice_cible = (Présent contenu 10 000 €)
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterSansEvenement:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterSansEvenement:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : ni catastrophe naturelle ni événement mentionné.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à faux
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2002-01-01|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à vrai
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Absent
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 0 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_exclure_du_résultat_de_l_exercice_cible = Absent
+  assertion cas.montant_du_don_à_déduire_au_titre_de_la_transition = Absent
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterNonSinistree:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterNonSinistree:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : entreprise qui n’a pas subi le sinistre.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à faux
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à vrai
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2002-01-01|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à vrai
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Absent
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 0 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_exclure_du_résultat_de_l_exercice_cible = Absent
+  assertion cas.montant_du_don_à_déduire_au_titre_de_la_transition = Absent
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterPasUnDon:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterPasUnDon:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : versement non qualifié de don.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à vrai
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à faux
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2002-01-01|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à vrai
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Absent
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 0 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_exclure_du_résultat_de_l_exercice_cible = Absent
+  assertion cas.montant_du_don_à_déduire_au_titre_de_la_transition = Absent
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterNonRattache:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterNonRattache:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : don non rattaché à l’exercice cible.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à vrai
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2002-01-01|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à faux
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Absent
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 0 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_exclure_du_résultat_de_l_exercice_cible = Absent
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterExerciceAnterieur:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterExerciceAnterieur:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : exercice cible ouvert la veille du 1er janvier 2002.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à vrai
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2001-12-31|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à vrai
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Absent
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 0 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_exclure_du_résultat_de_l_exercice_cible = Absent
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterTransition:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterTransition:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : 7 500 € déjà compris dans un exercice ouvert en 2000.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à vrai
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2002-01-01|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à faux
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Présent contenu |2000-04-01|
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 7 500 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_déduire_au_titre_de_la_transition = (Présent contenu 7 500 €)
+  assertion cas.montant_du_don_à_exclure_du_résultat_de_l_exercice_cible = Absent
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterDejaPrisEnCompte:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterDejaPrisEnCompte:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : don rattaché mais déjà compris dans un exercice antérieur.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à vrai
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2002-01-01|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à vrai
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Présent contenu |2000-04-01|
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 7 500 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_exclure_du_résultat_de_l_exercice_cible = Absent
+  assertion cas.montant_du_don_à_déduire_au_titre_de_la_transition = (Présent contenu 7 500 €)
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterTransitionDebut:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterTransitionDebut:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : exercice antérieur ouvert le 1er janvier 1999.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à vrai
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2002-01-01|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à faux
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Présent contenu |1999-01-01|
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 7 500 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_déduire_au_titre_de_la_transition = (Présent contenu 7 500 €)
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterTransitionAvant:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterTransitionAvant:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : exercice antérieur ouvert le 31 décembre 1998.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à vrai
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2002-01-01|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à faux
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Présent contenu |1998-12-31|
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 7 500 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_déduire_au_titre_de_la_transition = Absent
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterTransitionFin:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterTransitionFin:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : exercice antérieur ouvert le 31 décembre 2001.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à vrai
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2002-01-01|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à faux
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Présent contenu |2001-12-31|
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 7 500 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_déduire_au_titre_de_la_transition = (Présent contenu 7 500 €)
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterTransitionApres:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterTransitionApres:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : exercice antérieur ouvert le 1er janvier 2002.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à vrai
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2002-01-01|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à faux
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Présent contenu |2002-01-01|
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 7 500 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_déduire_au_titre_de_la_transition = Absent
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterPasLePremier:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterPasLePremier:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : exercice cible qui n’est pas le premier ouvert depuis 2002.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à vrai
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2002-01-01|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à faux
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Présent contenu |2000-04-01|
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 7 500 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à faux
+  assertion cas.montant_du_don_à_déduire_au_titre_de_la_transition = Absent
+
+#[test]
+déclaration champ d'application TestDonsEntrepriseSinistree237QuaterTransitionCibleAvant:
+  cas champ d'application DonsEntrepriseSinistree237Quater
+
+champ d'application TestDonsEntrepriseSinistree237QuaterTransitionCibleAvant:
+  # LEGIARTI000006314166, date de début de validité de la version.
+  définition cas.date_d_application égal à |2003-01-01|
+  # Cas d’essai synthétique : exercice cible ouvert avant le 1er janvier 2002.
+  définition cas.appréciation_entreprise_bénéficiaire_ayant_subi_le_sinistre_concerné égal à vrai
+  définition cas.appréciation_catastrophe_naturelle_constatée_par_arrêté_selon_l_125_1 égal à vrai
+  définition cas.appréciation_événement_dommageable_mentionné_par_arrêté_qualifié_contresigné égal à faux
+  définition cas.appréciation_versement_qualifié_de_don_reçu_par_l_entreprise égal à vrai
+  définition cas.montant_du_don_reçu égal à 10 000 €
+  définition cas.date_d_ouverture_de_l_exercice_de_détermination_du_résultat égal à |2001-12-31|
+  définition cas.appréciation_don_rattaché_à_l_exercice_cible égal à faux
+  définition cas.date_d_ouverture_de_l_exercice_dans_lequel_le_don_a_déjà_été_pris_en_compte égal à Présent contenu |2000-04-01|
+  définition cas.montant_du_don_déjà_compris_dans_le_résultat_de_cet_exercice égal à 7 500 €
+  définition cas.exercice_cible_est_le_premier_ouvert_depuis_le_premier_janvier_2002 égal à vrai
+  assertion cas.montant_du_don_à_déduire_au_titre_de_la_transition = Absent
+```
