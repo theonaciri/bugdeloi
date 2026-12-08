@@ -1,0 +1,109 @@
+#### Article D241-16|LEGIARTI000006735837
+
+Lorsque le montant total perçu par l'arbitre ou par le juge dépasse la limite prévue au premier alinéa de l'article L. 241-16, il doit sans délai en informer les fédérations ou la ligue professionnelle dont il relève, puis leur communiquer l'ensemble des sommes perçues ainsi que l'identité des organismes les ayant versées.
+
+Interface `InformationDépassementArbitre@v1`. Version applicable à compter du 2007-09-25, sans date de fin connue.
+
+Les montants portent sur les missions arbitrales d’une année civile et la limite est fournie par l’appelant. Les obligations sont applicables quand les deux lectures du « montant total perçu » dépassent la limite, écartées quand aucune ne la dépasse, absentes sinon.
+
+```catala
+déclaration champ d'application InformationDépassementArbitre:
+  entrée date_d_application contenu date
+  entrée sommes_perçues_hors_remboursements_exceptés contenu argent
+  entrée remboursements_de_frais_professionnels_exceptés contenu argent
+  entrée limite_du_premier_alinéa_de_l_article_l241_16 contenu argent
+  # TODO juridique : le texte vise le « montant total perçu » sans dire s'il comprend les remboursements de frais professionnels exceptés (voir Candidat AMBIGUITE).
+  résultat obligations_d_information_applicables contenu optionnel de booléen
+
+champ d'application InformationDépassementArbitre:
+  # LEGIARTI000006735837, début de validité de la version.
+  assertion date_d_application >= |2007-09-25|
+
+  # TODO juridique : le texte vise le « montant total perçu » sans dire s'il comprend les remboursements de frais
+  # professionnels exceptés (candidat AMBIGUITE) ; quand les lectures divergent, le résultat reste absent.
+  définition obligations_d_information_applicables égal à
+    si sommes_perçues_hors_remboursements_exceptés > limite_du_premier_alinéa_de_l_article_l241_16
+    alors Présent contenu vrai
+    sinon si sommes_perçues_hors_remboursements_exceptés + remboursements_de_frais_professionnels_exceptés
+      <= limite_du_premier_alinéa_de_l_article_l241_16
+    alors Présent contenu faux
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestInformationDépassementArbitreDivergence:
+  cas champ d'application InformationDépassementArbitre
+
+champ d'application TestInformationDépassementArbitreDivergence:
+  # LEGIARTI000006735837, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : seuls les remboursements font dépasser la limite.
+  définition cas.sommes_perçues_hors_remboursements_exceptés égal à 4 800 €
+  définition cas.remboursements_de_frais_professionnels_exceptés égal à 500 €
+  définition cas.limite_du_premier_alinéa_de_l_article_l241_16 égal à 5 000 €
+  assertion cas.obligations_d_information_applicables = Absent
+
+#[test]
+déclaration champ d'application TestInformationDépassementArbitreDepassement:
+  cas champ d'application InformationDépassementArbitre
+
+champ d'application TestInformationDépassementArbitreDepassement:
+  # LEGIARTI000006735837, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : un centime au-dessus de la limite hors remboursements.
+  définition cas.sommes_perçues_hors_remboursements_exceptés égal à 5 000,01 €
+  définition cas.remboursements_de_frais_professionnels_exceptés égal à 500 €
+  définition cas.limite_du_premier_alinéa_de_l_article_l241_16 égal à 5 000 €
+  assertion cas.obligations_d_information_applicables = (Présent contenu vrai)
+
+#[test]
+déclaration champ d'application TestInformationDépassementArbitreAuSeuilHorsRemboursements:
+  cas champ d'application InformationDépassementArbitre
+
+champ d'application TestInformationDépassementArbitreAuSeuilHorsRemboursements:
+  # LEGIARTI000006735837, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : limite atteinte hors remboursements, dépassée avec eux.
+  définition cas.sommes_perçues_hors_remboursements_exceptés égal à 5 000 €
+  définition cas.remboursements_de_frais_professionnels_exceptés égal à 500 €
+  définition cas.limite_du_premier_alinéa_de_l_article_l241_16 égal à 5 000 €
+  assertion cas.obligations_d_information_applicables = Absent
+
+#[test]
+déclaration champ d'application TestInformationDépassementArbitreTotalAuSeuil:
+  cas champ d'application InformationDépassementArbitre
+
+champ d'application TestInformationDépassementArbitreTotalAuSeuil:
+  # LEGIARTI000006735837, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : total égal à la limite.
+  définition cas.sommes_perçues_hors_remboursements_exceptés égal à 4 500 €
+  définition cas.remboursements_de_frais_professionnels_exceptés égal à 500 €
+  définition cas.limite_du_premier_alinéa_de_l_article_l241_16 égal à 5 000 €
+  assertion cas.obligations_d_information_applicables = (Présent contenu faux)
+
+#[test]
+déclaration champ d'application TestInformationDépassementArbitreTotalUnCentimeAuDessus:
+  cas champ d'application InformationDépassementArbitre
+
+champ d'application TestInformationDépassementArbitreTotalUnCentimeAuDessus:
+  # LEGIARTI000006735837, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : total supérieur d’un centime.
+  définition cas.sommes_perçues_hors_remboursements_exceptés égal à 4 500,01 €
+  définition cas.remboursements_de_frais_professionnels_exceptés égal à 500 €
+  définition cas.limite_du_premier_alinéa_de_l_article_l241_16 égal à 5 000 €
+  assertion cas.obligations_d_information_applicables = Absent
+
+#[test]
+déclaration champ d'application TestInformationDépassementArbitreSansRemboursement:
+  cas champ d'application InformationDépassementArbitre
+
+champ d'application TestInformationDépassementArbitreSansRemboursement:
+  # LEGIARTI000006735837, date de début de validité de la version.
+  définition cas.date_d_application égal à |2007-09-25|
+  # Cas d’essai synthétique : aucun remboursement excepté, montant sous la limite.
+  définition cas.sommes_perçues_hors_remboursements_exceptés égal à 4 800 €
+  définition cas.remboursements_de_frais_professionnels_exceptés égal à 0 €
+  définition cas.limite_du_premier_alinéa_de_l_article_l241_16 égal à 5 000 €
+  assertion cas.obligations_d_information_applicables = (Présent contenu faux)
+```
