@@ -1,0 +1,209 @@
+#### Article 1717 bis|LEGIARTI000006312812
+
+Lors de leur présentation à la formalité de l'enregistrement ou à la formalité fusionnée, dans le délai prévu aux articles 635 et 647 III, les actes constatant la formation de sociétés commerciales sont provisoirement enregistrés gratis. Sous réserve des dispositions de l'article 1717, les droits et taxes normalement dus sont exigibles, au plus tard, à l'expiration d'un délai de trois mois à compter de la date de ces actes.
+
+Interface `EnregistrementFormationSociete1717Bis@v1`. Version applicable à compter du 1er janvier 1985, sans date de fin connue.
+
+L'appelant qualifie l'acte et la réserve de l'article 1717, et fournit la date limite de présentation
+issue des articles 635 ou 647 III. Quand la présentation est tardive ou absente, il qualifie la portée de
+la seconde phrase, faute de quoi la sortie est `PortéeÀQualifier`.
+
+```catala
+déclaration énumération EnregistrementFormationSociete1717BisExigibilite:
+  -- HorsChamp
+  -- PortéeÀQualifier
+  -- DateLimite contenu date
+
+déclaration champ d'application EnregistrementFormationSociete1717Bis:
+  entrée date_d_application contenu date
+  entrée appréciation_acte_constatant_la_formation_d_une_société_commerciale contenu booléen
+  entrée date_de_l_acte contenu date
+  entrée date_de_présentation_à_la_formalité contenu optionnel de date
+  entrée date_limite_de_présentation_selon_635_ou_647_iii contenu date
+  entrée appréciation_réserve_de_l_article_1717_applicable contenu booléen
+  entrée appréciation_délai_d_exigibilité_applicable_hors_présentation_dans_les_délais contenu optionnel de booléen
+  résultat enregistrement_provisoirement_gratuit_selon_1717_bis contenu booléen
+  résultat exigibilité_selon_1717_bis contenu EnregistrementFormationSociete1717BisExigibilite
+
+champ d'application EnregistrementFormationSociete1717Bis:
+  # LEGIARTI000006312812 : début de la version.
+  assertion date_d_application >= |1985-01-01|
+
+  # CGI, article 1717 bis, première phrase : acte de formation présenté dans le délai de la formalité.
+  définition enregistrement_provisoirement_gratuit_selon_1717_bis égal à
+    appréciation_acte_constatant_la_formation_d_une_société_commerciale
+    et (selon date_de_présentation_à_la_formalité sous forme
+        -- Absent : faux
+        -- Présent contenu présentation :
+          présentation <= date_limite_de_présentation_selon_635_ou_647_iii)
+
+  # CGI, article 1717 bis, seconde phrase : droits exigibles au plus tard trois mois après la date de l'acte,
+  # sous réserve de l'article 1717.
+  # TODO juridique : quand le quantième n'existe pas trois mois plus tard (acte du 30 novembre), le dernier
+  # jour du mois est retenu ; le texte ne le précise pas.
+  # TODO juridique : la seconde phrase ne répète pas la condition de présentation dans le délai (ambiguïté
+  # relevée par la fiche) ; hors délai, la portée est reçue en entrée et rien n'est choisi en silence.
+  définition exigibilité_selon_1717_bis égal à
+    si non appréciation_acte_constatant_la_formation_d_une_société_commerciale
+      ou appréciation_réserve_de_l_article_1717_applicable
+    alors HorsChamp
+    sinon si enregistrement_provisoirement_gratuit_selon_1717_bis
+      ou (selon appréciation_délai_d_exigibilité_applicable_hors_présentation_dans_les_délais sous forme
+          -- Absent : faux
+          -- Présent contenu applicable : applicable)
+    alors
+      DateLimite contenu
+        # CGI, article 1717 bis, seconde phrase : délai de trois mois à compter de la date de l'acte.
+        (Date.ajout_arrondi_inférieur de date_de_l_acte, 3 mois)
+    sinon
+      (selon appréciation_délai_d_exigibilité_applicable_hors_présentation_dans_les_délais sous forme
+      -- Absent : PortéeÀQualifier
+      -- Présent contenu applicable : HorsChamp)
+
+#[test]
+déclaration champ d'application TestEnregistrementFormationSociete1717BisDernierJour:
+  cas champ d'application EnregistrementFormationSociete1717Bis
+
+champ d'application TestEnregistrementFormationSociete1717BisDernierJour:
+  # LEGIARTI000006312812 : date de début de la version.
+  définition cas.date_d_application égal à |1985-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # acte du 15 janvier 1990 présenté le dernier jour du délai ; échéance le 15 avril.
+  définition cas.appréciation_acte_constatant_la_formation_d_une_société_commerciale égal à vrai
+  définition cas.date_de_l_acte égal à |1990-01-15|
+  définition cas.date_de_présentation_à_la_formalité égal à Présent contenu |1990-02-15|
+  définition cas.date_limite_de_présentation_selon_635_ou_647_iii égal à |1990-02-15|
+  définition cas.appréciation_réserve_de_l_article_1717_applicable égal à faux
+  définition cas.appréciation_délai_d_exigibilité_applicable_hors_présentation_dans_les_délais égal à Absent
+  assertion cas.enregistrement_provisoirement_gratuit_selon_1717_bis
+  assertion
+    selon cas.exigibilité_selon_1717_bis sous forme
+    -- DateLimite contenu limite : limite = |1990-04-15|
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestEnregistrementFormationSociete1717BisFinDeMois:
+  cas champ d'application EnregistrementFormationSociete1717Bis
+
+champ d'application TestEnregistrementFormationSociete1717BisFinDeMois:
+  # LEGIARTI000006312812 : date de début de la version.
+  définition cas.date_d_application égal à |1985-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # acte du 30 novembre 1989 : trois mois mènent au dernier jour de février 1990.
+  définition cas.appréciation_acte_constatant_la_formation_d_une_société_commerciale égal à vrai
+  définition cas.date_de_l_acte égal à |1989-11-30|
+  définition cas.date_de_présentation_à_la_formalité égal à Présent contenu |1989-12-01|
+  définition cas.date_limite_de_présentation_selon_635_ou_647_iii égal à |1990-02-15|
+  définition cas.appréciation_réserve_de_l_article_1717_applicable égal à faux
+  définition cas.appréciation_délai_d_exigibilité_applicable_hors_présentation_dans_les_délais égal à Absent
+  assertion cas.enregistrement_provisoirement_gratuit_selon_1717_bis
+  assertion
+    selon cas.exigibilité_selon_1717_bis sous forme
+    -- DateLimite contenu limite : limite = |1990-02-28|
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestEnregistrementFormationSociete1717BisTardiveNonQualifiée:
+  cas champ d'application EnregistrementFormationSociete1717Bis
+
+champ d'application TestEnregistrementFormationSociete1717BisTardiveNonQualifiée:
+  # LEGIARTI000006312812 : date de début de la version.
+  définition cas.date_d_application égal à |1985-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # présentation au lendemain du délai, portée non qualifiée.
+  définition cas.appréciation_acte_constatant_la_formation_d_une_société_commerciale égal à vrai
+  définition cas.date_de_l_acte égal à |1990-01-15|
+  définition cas.date_de_présentation_à_la_formalité égal à Présent contenu |1990-02-16|
+  définition cas.date_limite_de_présentation_selon_635_ou_647_iii égal à |1990-02-15|
+  définition cas.appréciation_réserve_de_l_article_1717_applicable égal à faux
+  définition cas.appréciation_délai_d_exigibilité_applicable_hors_présentation_dans_les_délais égal à Absent
+  assertion non cas.enregistrement_provisoirement_gratuit_selon_1717_bis
+  assertion
+    selon cas.exigibilité_selon_1717_bis sous forme
+    -- PortéeÀQualifier : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestEnregistrementFormationSociete1717BisTardiveApplicable:
+  cas champ d'application EnregistrementFormationSociete1717Bis
+
+champ d'application TestEnregistrementFormationSociete1717BisTardiveApplicable:
+  # LEGIARTI000006312812 : date de début de la version.
+  définition cas.date_d_application égal à |1985-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # présentation tardive, seconde phrase qualifiée comme applicable.
+  définition cas.appréciation_acte_constatant_la_formation_d_une_société_commerciale égal à vrai
+  définition cas.date_de_l_acte égal à |1990-01-15|
+  définition cas.date_de_présentation_à_la_formalité égal à Présent contenu |1990-02-16|
+  définition cas.date_limite_de_présentation_selon_635_ou_647_iii égal à |1990-02-15|
+  définition cas.appréciation_réserve_de_l_article_1717_applicable égal à faux
+  définition cas.appréciation_délai_d_exigibilité_applicable_hors_présentation_dans_les_délais égal à Présent contenu vrai
+  assertion non cas.enregistrement_provisoirement_gratuit_selon_1717_bis
+  assertion
+    selon cas.exigibilité_selon_1717_bis sous forme
+    -- DateLimite contenu limite : limite = |1990-04-15|
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestEnregistrementFormationSociete1717BisAbsenteNonApplicable:
+  cas champ d'application EnregistrementFormationSociete1717Bis
+
+champ d'application TestEnregistrementFormationSociete1717BisAbsenteNonApplicable:
+  # LEGIARTI000006312812 : date de début de la version.
+  définition cas.date_d_application égal à |1985-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucune présentation, seconde phrase qualifiée comme inapplicable.
+  définition cas.appréciation_acte_constatant_la_formation_d_une_société_commerciale égal à vrai
+  définition cas.date_de_l_acte égal à |1990-01-15|
+  définition cas.date_de_présentation_à_la_formalité égal à Absent
+  définition cas.date_limite_de_présentation_selon_635_ou_647_iii égal à |1990-02-15|
+  définition cas.appréciation_réserve_de_l_article_1717_applicable égal à faux
+  définition cas.appréciation_délai_d_exigibilité_applicable_hors_présentation_dans_les_délais égal à Présent contenu faux
+  assertion non cas.enregistrement_provisoirement_gratuit_selon_1717_bis
+  assertion
+    selon cas.exigibilité_selon_1717_bis sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestEnregistrementFormationSociete1717BisRéserve:
+  cas champ d'application EnregistrementFormationSociete1717Bis
+
+champ d'application TestEnregistrementFormationSociete1717BisRéserve:
+  # LEGIARTI000006312812 : date de début de la version.
+  définition cas.date_d_application égal à |1985-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # réserve de l'article 1717 applicable : la gratuité provisoire reste acquise.
+  définition cas.appréciation_acte_constatant_la_formation_d_une_société_commerciale égal à vrai
+  définition cas.date_de_l_acte égal à |1990-01-15|
+  définition cas.date_de_présentation_à_la_formalité égal à Présent contenu |1990-02-01|
+  définition cas.date_limite_de_présentation_selon_635_ou_647_iii égal à |1990-02-15|
+  définition cas.appréciation_réserve_de_l_article_1717_applicable égal à vrai
+  définition cas.appréciation_délai_d_exigibilité_applicable_hors_présentation_dans_les_délais égal à Absent
+  assertion cas.enregistrement_provisoirement_gratuit_selon_1717_bis
+  assertion
+    selon cas.exigibilité_selon_1717_bis sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+
+#[test]
+déclaration champ d'application TestEnregistrementFormationSociete1717BisAutreActe:
+  cas champ d'application EnregistrementFormationSociete1717Bis
+
+champ d'application TestEnregistrementFormationSociete1717BisAutreActe:
+  # LEGIARTI000006312812 : date de début de la version.
+  définition cas.date_d_application égal à |1985-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # acte qui ne constate pas la formation d'une société commerciale.
+  définition cas.appréciation_acte_constatant_la_formation_d_une_société_commerciale égal à faux
+  définition cas.date_de_l_acte égal à |1990-01-15|
+  définition cas.date_de_présentation_à_la_formalité égal à Présent contenu |1990-02-01|
+  définition cas.date_limite_de_présentation_selon_635_ou_647_iii égal à |1990-02-15|
+  définition cas.appréciation_réserve_de_l_article_1717_applicable égal à faux
+  définition cas.appréciation_délai_d_exigibilité_applicable_hors_présentation_dans_les_délais égal à Absent
+  assertion non cas.enregistrement_provisoirement_gratuit_selon_1717_bis
+  assertion
+    selon cas.exigibilité_selon_1717_bis sous forme
+    -- HorsChamp : vrai
+    -- n'importe quel : faux
+```

@@ -1,0 +1,293 @@
+#### Article 1840 D|LEGIARTI000006313195
+
+Par dérogation aux dispositions de l'article 1840 C, lorsque les droits d'enregistrement ou la taxe de publicité foncière et les taxes assimilées, afférents aux jugements rendus à l'audience qui doivent être enregistrés sur les minutes, aux actes et procès-verbaux de vente de prises et de navires ou bris de navires et aux actes administratifs, n'ont pas été consignés aux mains des greffiers et des autorités administratives, dans les délais prescrits pour l'enregistrement ou la formalité fusionnée, le recouvrement en est poursuivi contre les parties qui supportent, en outre, la majoration prévue au 1 de l'article 1728. A cet effet, les greffiers et les autorités administratives fournissent aux agents des impôts, dans la décade qui suit l'expiration des délais, des extraits par eux certifiés des actes, procès-verbaux et jugements, dont les droits ou taxes ne leur ont pas été remis par les parties, à peine, pour chaque acte, procès-verbal et jugement, de l'amende prévue au 1 de l'article 1729 B, et d'être, en outre, personnellement contraints au paiement des droits ou taxes et pénalités exigibles. Il leur est délivré récépissé, sur papier libre, de ces extraits. Ce récépissé est inscrit sur leur répertoire.
+
+Interface `RecouvrementActesNonConsignes1840D@v1`. Version applicable à compter du 1er janvier 2006, sans date de fin connue.
+
+L'unité de calcul est un acte, un procès-verbal ou un jugement. L'appelant le qualifie, fournit la date
+limite de la formalité, dit si les droits ont été consignés en totalité et donne la date d'évaluation. Les
+sommes dues, le régime de l'article 1840 C et le montant des sanctions ne sont pas traités.
+
+```catala
+déclaration énumération RecouvrementActesNonConsignes1840DDocument:
+  -- JugementDAudienceEnregistrableSurMinutes
+  -- ActeOuProcesVerbalDeVenteOuBrisVise
+  -- ActeAdministratif
+  -- AutreDocument
+
+déclaration champ d'application RecouvrementActesNonConsignes1840D:
+  entrée date_d_application contenu date
+  entrée appréciation_document contenu RecouvrementActesNonConsignes1840DDocument
+  entrée appréciation_droits_ou_taxes_visés_exigibles contenu booléen
+  entrée date_limite_d_enregistrement_ou_de_formalité_fusionnée contenu date
+  entrée appréciation_consignation_intégrale_dans_le_délai contenu booléen
+  entrée date_de_remise_de_l_extrait_certifié contenu optionnel de date
+  entrée date_d_évaluation_de_l_obligation contenu date
+  entrée récépissé_délivré contenu booléen
+  résultat recouvrement_contre_les_parties contenu booléen
+  résultat majoration_des_parties_selon_1728_1 contenu booléen
+  résultat obligation_de_fournir_un_extrait_certifié contenu booléen
+  résultat date_limite_de_remise_de_l_extrait contenu optionnel de date
+  résultat amende_par_document_selon_1729_b_1 contenu booléen
+  résultat contrainte_personnelle_aux_droits_et_pénalités contenu booléen
+  résultat récépissé_à_délivrer_sur_papier_libre contenu booléen
+  résultat récépissé_à_inscrire_au_répertoire contenu booléen
+
+champ d'application RecouvrementActesNonConsignes1840D:
+  # LEGIARTI000006313195 : début de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # Cohérence des entrées, CGI, article 1840 D : l'extrait pris en compte est remis au plus tard à la date
+  # d'évaluation.
+  assertion
+    selon date_de_remise_de_l_extrait_certifié sous forme
+    -- Absent : vrai
+    -- Présent contenu remise : remise <= date_d_évaluation_de_l_obligation
+
+  # CGI, article 1840 D, premier alinéa : documents énumérés, droits ou taxes non consignés dans les délais.
+  définition recouvrement_contre_les_parties égal à
+    (selon appréciation_document sous forme
+     -- AutreDocument : faux
+     -- n'importe quel : vrai)
+    et appréciation_droits_ou_taxes_visés_exigibles
+    et non appréciation_consignation_intégrale_dans_le_délai
+    et date_d_évaluation_de_l_obligation > date_limite_d_enregistrement_ou_de_formalité_fusionnée
+
+  # CGI, article 1840 D, premier alinéa : les parties supportent la majoration du 1 de l'article 1728.
+  définition majoration_des_parties_selon_1728_1 égal à recouvrement_contre_les_parties
+
+  # CGI, article 1840 D, deuxième alinéa : extraits certifiés des documents dont les droits n'ont pas été remis.
+  définition obligation_de_fournir_un_extrait_certifié égal à recouvrement_contre_les_parties
+
+  # CGI, article 1840 D, deuxième alinéa : « dans la décade qui suit l'expiration des délais ».
+  définition date_limite_de_remise_de_l_extrait égal à
+    si obligation_de_fournir_un_extrait_certifié
+    alors
+      Présent contenu
+        # CGI, article 1840 D, deuxième alinéa : une décade, soit dix jours.
+        (date_limite_d_enregistrement_ou_de_formalité_fusionnée + 10 jour)
+    sinon Absent
+
+  # CGI, article 1840 D, deuxième alinéa : amende du 1 de l'article 1729 B pour remise tardive ou absente.
+  définition amende_par_document_selon_1729_b_1 égal à
+    selon date_limite_de_remise_de_l_extrait sous forme
+    -- Absent : faux
+    -- Présent contenu limite :
+      (selon date_de_remise_de_l_extrait_certifié sous forme
+      -- Présent contenu remise : remise > limite
+      -- Absent : date_d_évaluation_de_l_obligation > limite)
+
+  # CGI, article 1840 D, deuxième alinéa : contrainte personnelle « en outre », pour le même manquement.
+  définition contrainte_personnelle_aux_droits_et_pénalités égal à amende_par_document_selon_1729_b_1
+
+  # CGI, article 1840 D, troisième alinéa : récépissé sur papier libre des extraits fournis.
+  définition récépissé_à_délivrer_sur_papier_libre égal à
+    obligation_de_fournir_un_extrait_certifié
+    et (selon date_de_remise_de_l_extrait_certifié sous forme
+        -- Absent : faux
+        -- Présent contenu remise : vrai)
+
+  # CGI, article 1840 D, troisième alinéa : le récépissé est inscrit sur le répertoire.
+  définition récépissé_à_inscrire_au_répertoire égal à
+    récépissé_à_délivrer_sur_papier_libre et récépissé_délivré
+
+#[test]
+déclaration champ d'application TestRecouvrementActesNonConsignes1840DRemiseDernierJour:
+  cas champ d'application RecouvrementActesNonConsignes1840D
+
+champ d'application TestRecouvrementActesNonConsignes1840DRemiseDernierJour:
+  # LEGIARTI000006313195 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # extrait remis le dixième jour, récépissé délivré.
+  définition cas.appréciation_document égal à JugementDAudienceEnregistrableSurMinutes
+  définition cas.appréciation_droits_ou_taxes_visés_exigibles égal à vrai
+  définition cas.date_limite_d_enregistrement_ou_de_formalité_fusionnée égal à |2006-02-01|
+  définition cas.appréciation_consignation_intégrale_dans_le_délai égal à faux
+  définition cas.date_de_remise_de_l_extrait_certifié égal à Présent contenu |2006-02-11|
+  définition cas.date_d_évaluation_de_l_obligation égal à |2006-03-01|
+  définition cas.récépissé_délivré égal à vrai
+  assertion cas.recouvrement_contre_les_parties
+  assertion cas.majoration_des_parties_selon_1728_1
+  assertion cas.obligation_de_fournir_un_extrait_certifié
+  assertion cas.date_limite_de_remise_de_l_extrait = Présent contenu |2006-02-11|
+  assertion non cas.amende_par_document_selon_1729_b_1
+  assertion non cas.contrainte_personnelle_aux_droits_et_pénalités
+  assertion cas.récépissé_à_délivrer_sur_papier_libre
+  assertion cas.récépissé_à_inscrire_au_répertoire
+
+#[test]
+déclaration champ d'application TestRecouvrementActesNonConsignes1840DRemiseTardive:
+  cas champ d'application RecouvrementActesNonConsignes1840D
+
+champ d'application TestRecouvrementActesNonConsignes1840DRemiseTardive:
+  # LEGIARTI000006313195 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # extrait remis le onzième jour, récépissé à délivrer mais pas encore délivré.
+  définition cas.appréciation_document égal à ActeAdministratif
+  définition cas.appréciation_droits_ou_taxes_visés_exigibles égal à vrai
+  définition cas.date_limite_d_enregistrement_ou_de_formalité_fusionnée égal à |2006-02-01|
+  définition cas.appréciation_consignation_intégrale_dans_le_délai égal à faux
+  définition cas.date_de_remise_de_l_extrait_certifié égal à Présent contenu |2006-02-12|
+  définition cas.date_d_évaluation_de_l_obligation égal à |2006-03-01|
+  définition cas.récépissé_délivré égal à faux
+  assertion cas.recouvrement_contre_les_parties
+  assertion cas.majoration_des_parties_selon_1728_1
+  assertion cas.obligation_de_fournir_un_extrait_certifié
+  assertion cas.date_limite_de_remise_de_l_extrait = Présent contenu |2006-02-11|
+  assertion cas.amende_par_document_selon_1729_b_1
+  assertion cas.contrainte_personnelle_aux_droits_et_pénalités
+  assertion cas.récépissé_à_délivrer_sur_papier_libre
+  assertion non cas.récépissé_à_inscrire_au_répertoire
+
+#[test]
+déclaration champ d'application TestRecouvrementActesNonConsignes1840DAbsenceAvantÉchéance:
+  cas champ d'application RecouvrementActesNonConsignes1840D
+
+champ d'application TestRecouvrementActesNonConsignes1840DAbsenceAvantÉchéance:
+  # LEGIARTI000006313195 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucun extrait au dixième jour : pas encore de manquement.
+  définition cas.appréciation_document égal à ActeOuProcesVerbalDeVenteOuBrisVise
+  définition cas.appréciation_droits_ou_taxes_visés_exigibles égal à vrai
+  définition cas.date_limite_d_enregistrement_ou_de_formalité_fusionnée égal à |2006-02-01|
+  définition cas.appréciation_consignation_intégrale_dans_le_délai égal à faux
+  définition cas.date_de_remise_de_l_extrait_certifié égal à Absent
+  définition cas.date_d_évaluation_de_l_obligation égal à |2006-02-11|
+  définition cas.récépissé_délivré égal à faux
+  assertion cas.recouvrement_contre_les_parties
+  assertion cas.majoration_des_parties_selon_1728_1
+  assertion cas.obligation_de_fournir_un_extrait_certifié
+  assertion cas.date_limite_de_remise_de_l_extrait = Présent contenu |2006-02-11|
+  assertion non cas.amende_par_document_selon_1729_b_1
+  assertion non cas.contrainte_personnelle_aux_droits_et_pénalités
+  assertion non cas.récépissé_à_délivrer_sur_papier_libre
+  assertion non cas.récépissé_à_inscrire_au_répertoire
+
+#[test]
+déclaration champ d'application TestRecouvrementActesNonConsignes1840DAbsenceAprèsÉchéance:
+  cas champ d'application RecouvrementActesNonConsignes1840D
+
+champ d'application TestRecouvrementActesNonConsignes1840DAbsenceAprèsÉchéance:
+  # LEGIARTI000006313195 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucun extrait au onzième jour.
+  définition cas.appréciation_document égal à JugementDAudienceEnregistrableSurMinutes
+  définition cas.appréciation_droits_ou_taxes_visés_exigibles égal à vrai
+  définition cas.date_limite_d_enregistrement_ou_de_formalité_fusionnée égal à |2006-02-01|
+  définition cas.appréciation_consignation_intégrale_dans_le_délai égal à faux
+  définition cas.date_de_remise_de_l_extrait_certifié égal à Absent
+  définition cas.date_d_évaluation_de_l_obligation égal à |2006-02-12|
+  définition cas.récépissé_délivré égal à vrai
+  assertion cas.recouvrement_contre_les_parties
+  assertion cas.majoration_des_parties_selon_1728_1
+  assertion cas.obligation_de_fournir_un_extrait_certifié
+  assertion cas.date_limite_de_remise_de_l_extrait = Présent contenu |2006-02-11|
+  assertion cas.amende_par_document_selon_1729_b_1
+  assertion cas.contrainte_personnelle_aux_droits_et_pénalités
+  assertion non cas.récépissé_à_délivrer_sur_papier_libre
+  assertion non cas.récépissé_à_inscrire_au_répertoire
+
+#[test]
+déclaration champ d'application TestRecouvrementActesNonConsignes1840DDélaiNonExpiré:
+  cas champ d'application RecouvrementActesNonConsignes1840D
+
+champ d'application TestRecouvrementActesNonConsignes1840DDélaiNonExpiré:
+  # LEGIARTI000006313195 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # évaluation le dernier jour du délai de la formalité.
+  définition cas.appréciation_document égal à JugementDAudienceEnregistrableSurMinutes
+  définition cas.appréciation_droits_ou_taxes_visés_exigibles égal à vrai
+  définition cas.date_limite_d_enregistrement_ou_de_formalité_fusionnée égal à |2006-02-01|
+  définition cas.appréciation_consignation_intégrale_dans_le_délai égal à faux
+  définition cas.date_de_remise_de_l_extrait_certifié égal à Absent
+  définition cas.date_d_évaluation_de_l_obligation égal à |2006-02-01|
+  définition cas.récépissé_délivré égal à faux
+  assertion non cas.recouvrement_contre_les_parties
+  assertion non cas.majoration_des_parties_selon_1728_1
+  assertion non cas.obligation_de_fournir_un_extrait_certifié
+  assertion cas.date_limite_de_remise_de_l_extrait = Absent
+  assertion non cas.amende_par_document_selon_1729_b_1
+  assertion non cas.contrainte_personnelle_aux_droits_et_pénalités
+  assertion non cas.récépissé_à_délivrer_sur_papier_libre
+  assertion non cas.récépissé_à_inscrire_au_répertoire
+
+#[test]
+déclaration champ d'application TestRecouvrementActesNonConsignes1840DAutreDocument:
+  cas champ d'application RecouvrementActesNonConsignes1840D
+
+champ d'application TestRecouvrementActesNonConsignes1840DAutreDocument:
+  # LEGIARTI000006313195 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # document hors des catégories énumérées.
+  définition cas.appréciation_document égal à AutreDocument
+  définition cas.appréciation_droits_ou_taxes_visés_exigibles égal à vrai
+  définition cas.date_limite_d_enregistrement_ou_de_formalité_fusionnée égal à |2006-02-01|
+  définition cas.appréciation_consignation_intégrale_dans_le_délai égal à faux
+  définition cas.date_de_remise_de_l_extrait_certifié égal à Absent
+  définition cas.date_d_évaluation_de_l_obligation égal à |2006-03-01|
+  définition cas.récépissé_délivré égal à faux
+  assertion non cas.recouvrement_contre_les_parties
+  assertion non cas.majoration_des_parties_selon_1728_1
+  assertion non cas.obligation_de_fournir_un_extrait_certifié
+  assertion cas.date_limite_de_remise_de_l_extrait = Absent
+  assertion non cas.amende_par_document_selon_1729_b_1
+  assertion non cas.contrainte_personnelle_aux_droits_et_pénalités
+  assertion non cas.récépissé_à_délivrer_sur_papier_libre
+  assertion non cas.récépissé_à_inscrire_au_répertoire
+
+#[test]
+déclaration champ d'application TestRecouvrementActesNonConsignes1840DDroitsNonExigibles:
+  cas champ d'application RecouvrementActesNonConsignes1840D
+
+champ d'application TestRecouvrementActesNonConsignes1840DDroitsNonExigibles:
+  # LEGIARTI000006313195 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucun droit ou taxe visé n'est exigible.
+  définition cas.appréciation_document égal à JugementDAudienceEnregistrableSurMinutes
+  définition cas.appréciation_droits_ou_taxes_visés_exigibles égal à faux
+  définition cas.date_limite_d_enregistrement_ou_de_formalité_fusionnée égal à |2006-02-01|
+  définition cas.appréciation_consignation_intégrale_dans_le_délai égal à faux
+  définition cas.date_de_remise_de_l_extrait_certifié égal à Absent
+  définition cas.date_d_évaluation_de_l_obligation égal à |2006-03-01|
+  définition cas.récépissé_délivré égal à faux
+  assertion non cas.recouvrement_contre_les_parties
+  assertion non cas.majoration_des_parties_selon_1728_1
+  assertion non cas.obligation_de_fournir_un_extrait_certifié
+  assertion cas.date_limite_de_remise_de_l_extrait = Absent
+  assertion non cas.amende_par_document_selon_1729_b_1
+  assertion non cas.contrainte_personnelle_aux_droits_et_pénalités
+  assertion non cas.récépissé_à_délivrer_sur_papier_libre
+  assertion non cas.récépissé_à_inscrire_au_répertoire
+
+#[test]
+déclaration champ d'application TestRecouvrementActesNonConsignes1840DConsigné:
+  cas champ d'application RecouvrementActesNonConsignes1840D
+
+champ d'application TestRecouvrementActesNonConsignes1840DConsigné:
+  # LEGIARTI000006313195 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # consignation intégrale dans le délai.
+  définition cas.appréciation_document égal à JugementDAudienceEnregistrableSurMinutes
+  définition cas.appréciation_droits_ou_taxes_visés_exigibles égal à vrai
+  définition cas.date_limite_d_enregistrement_ou_de_formalité_fusionnée égal à |2006-02-01|
+  définition cas.appréciation_consignation_intégrale_dans_le_délai égal à vrai
+  définition cas.date_de_remise_de_l_extrait_certifié égal à Absent
+  définition cas.date_d_évaluation_de_l_obligation égal à |2006-03-01|
+  définition cas.récépissé_délivré égal à faux
+  assertion non cas.recouvrement_contre_les_parties
+  assertion non cas.majoration_des_parties_selon_1728_1
+  assertion non cas.obligation_de_fournir_un_extrait_certifié
+  assertion cas.date_limite_de_remise_de_l_extrait = Absent
+  assertion non cas.amende_par_document_selon_1729_b_1
+  assertion non cas.contrainte_personnelle_aux_droits_et_pénalités
+  assertion non cas.récépissé_à_délivrer_sur_papier_libre
+  assertion non cas.récépissé_à_inscrire_au_répertoire
+```

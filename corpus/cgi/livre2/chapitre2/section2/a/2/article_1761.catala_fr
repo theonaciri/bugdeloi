@@ -1,0 +1,105 @@
+#### Article 1761|LEGIARTI000006313055
+
+Entraînent l'application d'une amende égale à 25 % du montant des droits éludés : 1. Les infractions aux dispositions du I de l'article 244 bis A ; 2. Les infractions aux articles 150 VI à 150 VM.
+
+Interface `AmendeDroitsEludes1761@v1`. Version applicable à compter du 1er janvier 2006, sans date de fin connue.
+
+L'appelant qualifie l'infraction et fournit les droits éludés qui lui sont imputables. Le concours de
+sanctions entre infractions distinctes n'est pas traité.
+
+```catala
+déclaration champ d'application AmendeDroitsEludes1761:
+  entrée date_d_application contenu date
+  entrée appréciation_infraction_au_i_de_244_bis_a contenu booléen
+  entrée appréciation_infraction_aux_articles_150_vi_à_150_vm contenu booléen
+  entrée droits_éludés_imputables_à_l_infraction contenu argent
+  résultat amende_selon_1761 contenu optionnel de argent
+
+champ d'application AmendeDroitsEludes1761:
+  # LEGIARTI000006313055 : début de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # Cohérence des entrées, CGI, article 1761 : le montant des droits éludés n'est pas négatif.
+  assertion droits_éludés_imputables_à_l_infraction >= 0 €
+
+  # CGI, article 1761, 1 et 2 : amende de 25 % des droits éludés. Les deux renvois sur les mêmes droits
+  # ouvrent un taux unique.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime. L'arrondissement de
+  # liquidation de l'article 1724 n'est pas appliqué ici.
+  définition amende_selon_1761 égal à
+    si appréciation_infraction_au_i_de_244_bis_a
+      ou appréciation_infraction_aux_articles_150_vi_à_150_vm
+    # CGI, article 1761 : « 25 % du montant des droits éludés ».
+    alors Présent contenu (droits_éludés_imputables_à_l_infraction * 25%)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestAmendeDroitsEludes1761PlusValueImmobilière:
+  cas champ d'application AmendeDroitsEludes1761
+
+champ d'application TestAmendeDroitsEludes1761PlusValueImmobilière:
+  # LEGIARTI000006313055 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 25 % de 8 000 € = 2 000 €.
+  définition cas.appréciation_infraction_au_i_de_244_bis_a égal à vrai
+  définition cas.appréciation_infraction_aux_articles_150_vi_à_150_vm égal à faux
+  définition cas.droits_éludés_imputables_à_l_infraction égal à 8 000 €
+  assertion cas.amende_selon_1761 = Présent contenu 2 000 €
+
+#[test]
+déclaration champ d'application TestAmendeDroitsEludes1761MétauxPrécieux:
+  cas champ d'application AmendeDroitsEludes1761
+
+champ d'application TestAmendeDroitsEludes1761MétauxPrécieux:
+  # LEGIARTI000006313055 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 25 % de 1 200 € = 300 €.
+  définition cas.appréciation_infraction_au_i_de_244_bis_a égal à faux
+  définition cas.appréciation_infraction_aux_articles_150_vi_à_150_vm égal à vrai
+  définition cas.droits_éludés_imputables_à_l_infraction égal à 1 200 €
+  assertion cas.amende_selon_1761 = Présent contenu 300 €
+
+#[test]
+déclaration champ d'application TestAmendeDroitsEludes1761DeuxRenvois:
+  cas champ d'application AmendeDroitsEludes1761
+
+champ d'application TestAmendeDroitsEludes1761DeuxRenvois:
+  # LEGIARTI000006313055 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # les deux renvois sur les mêmes droits : un seul taux, 25 % de 400 € = 100 €.
+  définition cas.appréciation_infraction_au_i_de_244_bis_a égal à vrai
+  définition cas.appréciation_infraction_aux_articles_150_vi_à_150_vm égal à vrai
+  définition cas.droits_éludés_imputables_à_l_infraction égal à 400 €
+  assertion cas.amende_selon_1761 = Présent contenu 100 €
+
+#[test]
+déclaration champ d'application TestAmendeDroitsEludes1761Centimes:
+  cas champ d'application AmendeDroitsEludes1761
+
+champ d'application TestAmendeDroitsEludes1761Centimes:
+  # LEGIARTI000006313055 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 25 % de 100,01 € = 25,0025 €, arrondi au centime.
+  définition cas.appréciation_infraction_au_i_de_244_bis_a égal à vrai
+  définition cas.appréciation_infraction_aux_articles_150_vi_à_150_vm égal à faux
+  définition cas.droits_éludés_imputables_à_l_infraction égal à 100,01 €
+  assertion cas.amende_selon_1761 = Présent contenu 25 €
+
+#[test]
+déclaration champ d'application TestAmendeDroitsEludes1761Aucune:
+  cas champ d'application AmendeDroitsEludes1761
+
+champ d'application TestAmendeDroitsEludes1761Aucune:
+  # LEGIARTI000006313055 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucune des deux infractions.
+  définition cas.appréciation_infraction_au_i_de_244_bis_a égal à faux
+  définition cas.appréciation_infraction_aux_articles_150_vi_à_150_vm égal à faux
+  définition cas.droits_éludés_imputables_à_l_infraction égal à 8 000 €
+  assertion cas.amende_selon_1761 = Absent
+```
