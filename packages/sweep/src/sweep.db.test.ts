@@ -121,6 +121,9 @@ describe('sweep sur bugdeloi_test', async () => {
         const changed = await replayFinding(t, (target as { id: string }).id)
         expect(changed.verdict).toBe('différente')
         expect(changed.differences.length).toBeGreaterThan(0)
+        // chaque chemin modifié porte la valeur stockée et la valeur recalculée
+        expect(changed.changes.map((c) => c.path)).toEqual(changed.differences)
+        expect(changed.changes.some((c) => c.recomputed === '2019-01-01')).toBe(true)
 
         // liste
         const listed = await listFindings(t, { type: 'SYNTAXE' })

@@ -193,6 +193,20 @@ test('une traduction sans marqueur de fin est signalée comme incomplète', () =
   ])
 })
 
+test('une traduction sans champ hors #[test] est incomplète : rien n’a été exécuté', () => {
+  const vide = {
+    ...result([]),
+    records: [
+      { file: 'cgi/a.catala_fr', status: 'aucun_champ' as const },
+      { file: 'cgi/a.catala_fr', status: 'fin' as const },
+    ],
+  }
+  expect(scanFuzzRun(ctx, { results: [vide] }, meta).incomplete).toEqual([
+    'LEGIARTI000000000001',
+    'LEGIARTI000000000002',
+  ])
+})
+
 test("un champ non exécuté rend la traduction incomplète, et une empreinte en double n'est gardée qu'une fois", () => {
   const generation = {
     ...result([]),
