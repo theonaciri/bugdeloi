@@ -183,9 +183,10 @@ export function installationFiable(
   path: string,
   {
     arbre,
+    venv = false,
     uid = process.getuid?.(),
     gid = process.getgid?.(),
-  }: { arbre?: string; uid?: number; gid?: number } = {},
+  }: { arbre?: string; venv?: boolean; uid?: number; gid?: number } = {},
 ) {
   if (uid === undefined || relative(dir, path).startsWith('..')) return false
   if (arbre !== undefined && relative(dir, arbre).startsWith('..')) return false
@@ -193,15 +194,16 @@ export function installationFiable(
   return (
     cheminFiable(path, id, new Set(ancetres(path, dir))) &&
     cibleFiable(path, id) &&
-    (arbre === undefined || (arborescenceFiable(arbre, id) && paquetsSystemeExclus(arbre, path)))
+    (arbre === undefined || (arborescenceFiable(arbre, id) && (!venv || paquetsSystemeExclus(arbre, path))))
   )
 }
 
-async function disponible(chemin: string, arbre: string) {
+// `venv` : l'arbre est un venv Python, dont la configuration doit exclure les paquets système.
+async function disponible(chemin: string, arbre: string, venv = false) {
   for (const dir of [racine, clone]) {
     const path = resolve(dir, chemin)
     if (!(await Bun.file(path).exists())) continue
-    if (!installationFiable(dir, path, { arbre: resolve(dir, arbre) }))
+    if (!installationFiable(dir, path, { arbre: resolve(dir, arbre), venv }))
       throw new Error(`Installation non fiable (propriétaire ou droits d'écriture) : ${path}`)
     return path
   }
@@ -212,6 +214,7 @@ async function comparerOpenFisca(sorties: Sortie[]) {
   const python = await disponible(
     'replications/c0.8-openfisca/.venv/bin/python',
     'replications/c0.8-openfisca/.venv',
+    true,
   )
   if (!python) return { statut: 'indisponible', motif: 'Environnement Python C0.9 absent.' }
   // Le script est lu une fois : les octets exécutés sont ceux dont l'empreinte est consignée.

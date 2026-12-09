@@ -131,7 +131,7 @@ test('une installation de comparaison modifiable par un tiers n’est pas lancé
   writeFileSync(pth, '', { mode: 0o644 })
   const cfg = join(venv, 'pyvenv.cfg')
   writeFileSync(cfg, 'home = /usr/bin\ninclude-system-site-packages = false\n', { mode: 0o644 })
-  const fiable = (options = {}) => installationFiable(dir, python, { arbre: venv, ...options })
+  const fiable = (options = {}) => installationFiable(dir, python, { arbre: venv, venv: true, ...options })
   expect(fiable()).toBe(true)
   // Dossier du chemin modifiable par les autres.
   chmodSync(bin, 0o777)
@@ -210,6 +210,8 @@ test('une installation de comparaison modifiable par un tiers n’est pas lancé
   rmSync(join(bin, 'pyvenv.cfg'))
   rmSync(cfg)
   expect(fiable()).toBe(false)
+  // Un arbre qui n'est pas un venv (binaire Mlang) n'a pas de `pyvenv.cfg` : il n'est pas exigé.
+  expect(fiable({ venv: false })).toBe(true)
   writeFileSync(cfg, 'include-system-site-packages = false\n', { mode: 0o644 })
   expect(fiable()).toBe(true)
   writeFileSync(pth, `${join(dir, 'absent')}\n`, { mode: 0o644 })
