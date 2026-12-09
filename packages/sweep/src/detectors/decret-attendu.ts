@@ -1,0 +1,206 @@
+import { isInForce } from '@bugdeloi/core/legi'
+import { hintsAround, legalUnit, versionRef } from '../certificate.ts'
+import { citationsOf } from '../citations.ts'
+import { inForceWithNum, lineagesWithNum } from '../resolve.ts'
+import { excerptAround, paragraphsOutsideQuotes, quotedAt } from '../text.ts'
+import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
+import { targetTextId } from './ref-morte-texte.ts'
+
+const NAME = 'decret-attendu'
+const VERSION = '1.0.0'
+const LEGISLATIVE = /^L[.* ]*\d/u
+const REGULATORY = /^[RDA][.* ]*\d/u
+const ACT =
+  "(?:décrets?(?: en Conseil d'[ÉE]tat)?|arrêtés?(?: conjoints?)?(?: (?:du|des) ministres?(?: chargés? [^,;.]{1,120}?)?)?)"
+const VERB =
+  '(?:fixe(?:nt)?|détermine(?:nt)?|défini(?:t|ssent)|précise(?:nt)?|établi(?:t|ssent)|arrête(?:nt)?|prévoi(?:t|ent)|dresse(?:nt)?|désigne(?:nt)?|autorise(?:nt)?|peut|peuvent)'
+const ACTIVE = new RegExp(`(?<![\\p{L}])(?:un|le|des|les) ${ACT} ${VERB}(?![\\p{L}])`, 'giu')
+const PASSIVE = new RegExp(
+  '(?<![\\p{L}])(?:fix[ée]|détermin[ée]|défini|précis[ée]|établi|arrêt[ée]|pr[ée]vu|autoris[ée])(?:e?s?) par (?:un |le |l\\x27)?' +
+    ACT +
+    '(?![\\p{L}-])',
+  'giu',
+)
+const GENERAL = new RegExp(
+  '(?<![\\p{L}])(?:par|dans les conditions prévues par|selon les modalités prévues par) (?:un )?' +
+    ACT +
+    '(?![\\p{L}-])',
+  'giu',
+)
+const DATED_ACT =
+  /^(?:-loi\b| +(?:n[°ºo] *\d|du \d{1,2}(?:er)? [\p{L}]+ \d{4}|précité|susvisé|mentionné\b))/iu
+const TRANSITION = /(?:transitoire|redaction_anterieure|en_vigueur_avant)/u
+
+function isRegulatory(v: Version) {
+  const num = v.num ?? ''
+  return v.cgiAnnex || REGULATORY.test(num) || (v.code === 'CGI' && /^annexe\b/iu.test(num))
+}
+
+function isLegislative(v: Version) {
+  const num = v.num ?? ''
+  return v.code === 'CGI' ? !isRegulatory(v) && /^\d/u.test(num) : LEGISLATIVE.test(num)
+}
+
+/** Indexe les citations inverses avant de filtrer les sources du balayage ou du rejeu. */
+function regulatoryReferences(ctx: SweepContext, regulatory: Version[], date: string) {
+  const cited = new Set<string>()
+  for (const article of regulatory) {
+    if (!isInForce(article, date)) continue
+    for (const link of ctx.citations.get(article.id) ?? []) {
+      const byId = link.targetId ? ctx.lineageOf.get(link.targetId) : undefined
+      if (byId) cited.add(byId.id)
+      else if (link.targetCid && link.targetNum) {
+        for (const lineage of inForceWithNum(
+          lineagesWithNum(ctx, link.targetCid, link.targetNum),
+          link.targetNum,
+        )) {
+          cited.add(lineage.id)
+        }
+      }
+    }
+    for (const citation of citationsOf(article)) {
+      const textId = targetTextId(ctx, article, citation)
+      if (!textId) continue
+      for (const lineage of inForceWithNum(lineagesWithNum(ctx, textId, citation.num), citation.num)) {
+        cited.add(lineage.id)
+      }
+    }
+  }
+  return cited
+}
+
+function delegations(source: Version) {
+  return paragraphsOutsideQuotes(source.paragraphsWithBreaks ?? source.paragraphs).flatMap((p, index) => {
+    if (p === null || /^[«"]/.test(p)) return []
+    const occurrences: Array<ReturnType<typeof excerptAround> & { paragraph: number; explicit: boolean }> = []
+    for (const re of [ACTIVE, PASSIVE, GENERAL]) {
+      for (const match of p.matchAll(re)) {
+        const start = match.index
+        const end = start + match[0].length
+        // Une référence à un acte identifié ne constitue pas un appel à un acte indéterminé.
+        if (
+          quotedAt(p, start) ||
+          DATED_ACT.test(p.slice(end)) ||
+          occurrences.some((o) => start >= o.start && start < o.end)
+        )
+          continue
+        if (
+          /\b(?:notifi[ée]e?s?|nomm[ée]e?s?|prononc[ée]e?s?|notifie(?:nt)?),?$/iu.test(
+            p.slice(0, start).trimEnd(),
+          )
+        )
+          continue
+        const historical =
+          hintsAround(p, start, end).some((h) => TRANSITION.test(h.id)) ||
+          /^(?:,? en tant que de besoin|,? le cas échéant)/iu.test(p.slice(end))
+        const explicit = re !== GENERAL && !historical && !/\b(?:peut|peuvent)$/iu.test(match[0])
+        occurrences.push({ ...excerptAround(p, start, end), paragraph: index + 1, explicit })
+      }
+    }
+    return occurrences.sort((a, b) => a.start - b.start)
+  })
+}
+
+function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
+  const candidates: Candidate[] = []
+  const incomplete = new Set<string>()
+  const regulatory = ctx.inForce.filter(isRegulatory)
+  const regulatoryContentMissing = regulatory.some((v) => !v.contentText)
+  const dates = new Map(ctx.codes.map((code) => [code.textId, code.asOf]))
+  const projectionDates = new Set(dates.values())
+  const citedByDate = new Map(
+    [...projectionDates].map((date) => [date, regulatoryReferences(ctx, regulatory, date)]),
+  )
+  const coverage = ctx.codes.map((code) => ({
+    code: code.code,
+    date: code.asOf,
+    articles_reglementaires: 0,
+  }))
+  const byCode = new Map(coverage.map((entry) => [entry.code, entry]))
+  for (const article of regulatory) {
+    const entry = byCode.get(article.code)
+    if (entry) entry.articles_reglementaires++
+  }
+  const signals = { fort: 0, moyen: 0, faible: 0 }
+  let articles = 0
+  let withDelegation = 0
+  let citedByRegulatory = 0
+  for (const source of ctx.inForce) {
+    if (options.only && !options.only.has(source.id)) continue
+    if (options.codes && !options.codes.has(source.code)) continue
+    if (!isLegislative(source)) continue
+    articles++
+    if (!source.contentText) incomplete.add(source.id)
+    const occurrences = delegations(source)
+    const first = occurrences.find((o) => o.explicit) ?? occurrences[0]
+    if (!first) continue
+    withDelegation++
+    const lineage = ctx.lineageOf.get(source.id)
+    const date = dates.get(source.textId) ?? ''
+    if (lineage && citedByDate.get(date)?.has(lineage.id)) {
+      citedByRegulatory++
+      continue
+    }
+    const partial = regulatoryContentMissing || projectionDates.size !== 1 || !lineage
+    if (partial) incomplete.add(source.id)
+    const signal = first.explicit && !partial ? 'moyen' : 'faible'
+    signals[signal]++
+    candidates.push({
+      type: 'DECRET_ATTENDU',
+      subtype: 'sans_renvoi_reglementaire',
+      fingerprintParts: [source.id],
+      claim:
+        'Au ' +
+        date +
+        ', l’article ' +
+        source.num +
+        ' du ' +
+        source.code +
+        ' mentionne une mesure à prendre par décret ou arrêté et aucun renvoi réglementaire vers cet article n’a été retrouvé dans les codes balayés.',
+      legalUnits: [legalUnit(source)],
+      sourceId: source.id,
+      signal,
+      proof: {
+        method: `${NAME}@${VERSION}`,
+        projection_date: date,
+        source: { ...versionRef(source), text_sha256: source.textSha256 },
+        delegation: first,
+        occurrences,
+        codes_scanned: coverage,
+        regulatory_references_found: 0,
+        reading: [
+          'Formule de délégation lue dans un article législatif. Recherche inverse dans les textes et liens CITATION LEGI des articles réglementaires R., D., A. et des annexes du CGI présentes.',
+          'La projection couvre des codes. Le texte d’application peut exister hors des codes ingérés ou être en cours. L’indice est plafonné à moyen.',
+          'Une formule indirecte, facultative ou transitoire donne un indice faible.',
+          partial ? 'La couverture des articles réglementaires à la date retenue est incomplète.' : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      },
+    })
+  }
+  return {
+    candidates,
+    incomplete: [...incomplete],
+    stats: {
+      articles_controles: articles,
+      articles_avec_delegation: withDelegation,
+      articles_cites_par_reglement: citedByRegulatory,
+      articles_incomplets: incomplete.size,
+      articles_reglementaires_par_code: Object.fromEntries(
+        coverage.map((c) => [c.code, c.articles_reglementaires]),
+      ),
+      candidats_par_indice: signals,
+    },
+  }
+}
+
+export const detector: Detector = {
+  name: NAME,
+  version: VERSION,
+  family: NAME,
+  types: ['DECRET_ATTENDU'],
+  onDemand: true,
+  describe: 'Délégations législatives sans renvoi réglementaire retrouvé dans les codes ingérés.',
+  scan,
+}

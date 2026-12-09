@@ -62,6 +62,79 @@ Une borne échue peut encore régir des situations en cours, notamment des droit
 contentieux. Les statistiques distinguent les articles par sous-type et par indice. Un article
 porteur des deux sous-types peut être compté sous deux indices.
 
+## Renvois vers des subdivisions (`renvoi-subdivision`)
+
+```sh
+bun packages/sweep/src/cli.ts run --detectors renvoi-subdivision --dry-run --json
+```
+
+Le détecteur part des renvois explicites à un article unique et des renvois internes. Il lit aussi
+les chaînes internes implicites comme « au b du 1 du I » dans un alinéa sans autre article cité.
+Chaque cible est résolue par code et numéro dans une version unique en vigueur à la date du balayage.
+Les renvois à une autre norme identifiée et les citations enchâssées sont hors périmètre. Une cible
+absente ou ambiguë, une version sans texte ou une date de projection différente rend la source
+incomplète pour le rejeu.
+
+Le détecteur construit les chemins des marqueurs romains, des nombres et des lettres en tête des
+segments HTML `p` ou `br`, avec leurs parents. Il lit aussi les marqueurs composés et les subdivisions
+dont le numéro figure encore devant une mention de suppression. Le certificat conserve ce relevé,
+l’extrait citant et l’identifiant, les dates et l’empreinte de la version cible. Un candidat
+`NUMEROTATION/subdivision_inexistante` regroupe les renvois de la même version source vers le même
+chemin dans la même version cible. L’occurrence de plus fort indice illustre le certificat.
+
+- **Fort** si au moins deux autres subdivisions distinctes de même niveau sont lues dans la portée
+  attendue et si la lecture ne présente pas d’incertitude reconnue.
+- **Moyen** si le détecteur ne trouve pas assez de subdivisions de même niveau dans la portée.
+- **Faible** pour un décompte d’alinéas, un rattachement interne implicite, une rédaction antérieure
+  ou une disposition transitoire reconnue, une subdivision lue sous un autre parent ou un texte
+  difficile à découper.
+
+Une liste peut être mêlée au corps du texte, utiliser des marqueurs atypiques ou reprendre une
+numérotation à l’intérieur d’une autre. Le nombre de segments HTML peut différer du nombre d’alinéas
+juridiques. Les références coordonnées et les plages ne sont pas interprétées dans leur ensemble.
+Le tri initial a conduit à lire les sauts de ligne avec attributs, des marqueurs accolés comme
+`II.-1)` et des lettres sans ponctuation comme dans l’article 80 ter du CGI. Un premier alinéa
+non numéroté suivi d’un `II` peut tenir lieu de `I` et donne un indice faible.
+
+## Décrets et arrêtés attendus (`decret-attendu`)
+
+```sh
+bun packages/sweep/src/cli.ts run --detectors decret-attendu --dry-run --json
+```
+
+Le détecteur relève les formules actives et passives qui confient une mesure à un décret ou à un
+arrêté dans les articles `L.` et les articles législatifs du CGI. Il conserve les articles qui
+contiennent seulement une habilitation. Avant de produire un candidat, il recherche une citation
+entrante dans les articles en vigueur `R.`, `D.`, `A.` et les annexes du CGI présentes, pour tous
+les codes chargés, par numéro écrit et par lien `CITATION` de sens `source`. Le candidat
+`DECRET_ATTENDU/sans_renvoi_reglementaire` regroupe les formules relevées dans une version source.
+Le certificat indique les codes, leurs dates de projection et le nombre d’articles réglementaires
+lus dans chacun.
+
+La projection du 09/12/2026 contient le CCH, le CGI et le CSS. Elle ne contient ni textes autonomes
+ni annexes du CGI. Une délégation explicite donne au plus un indice **moyen**. Une formulation
+indirecte, facultative ou transitoire reconnue, ou une couverture réglementaire partielle, donne
+un indice **faible**. Une couverture partielle dans les codes chargés rend aussi le rejeu de la
+source incomplet.
+
+Les mentions d’un acte daté ou identifié, les décrets-lois et les simples notifications reconnues
+sont écartés. Des formules visant des décisions individuelles peuvent encore ressortir, par
+exemple pour une nomination. Un texte d’application peut exister hors des codes ingérés, être en
+cours ou renvoyer à une autre disposition qui porte la même délégation. Un lien LEGI hérité peut
+également masquer un candidat, même en l’absence d’une citation écrite dans la version projetée.
+
+### Balayage à blanc du 09/12/2026
+
+| Détecteur            | Fort | Moyen | Faible | Total |
+| -------------------- | ---: | ----: | -----: | ----: |
+| `renvoi-subdivision` |    7 |    55 |     92 |   154 |
+| `decret-attendu`     |    0 |   761 |    114 |   875 |
+
+Les deux détecteurs restent à la demande. Le tri par ordre d’empreinte porte sur les sept renvois
+forts disponibles et dix faibles, ainsi que quinze délégations moyennes et dix faibles. La lecture
+par l’agent d’implémentation sert à repérer les erreurs du détecteur. Les candidats réglementaires
+restent limités à l’absence de citation dans la projection.
+
 ## CONFLIT, VIDE et falaises locales dans les traductions (`catala-defauts`, à la demande)
 
 ```sh
@@ -158,7 +231,6 @@ Le tirage change si le jeu de candidats change : figer les détecteurs avant de 
 
 ## Reste à faire
 
-- Détecter les renvois vers des **alinéas inexistants** (PLAN C0.2) : non couvert, il faut un modèle des subdivisions.
 - Plages : seules les bornes sont lues ; les articles intermédiaires d'une plage ne sont pas jugés.
 - Étendre la résolution aux codes cités mais non ingérés quand d'autres codes seront chargés.
 - Rejeu en CI : `replay` sait comparer la preuve, pas encore passer un candidat à `reproduced`.

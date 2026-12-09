@@ -12,6 +12,7 @@
 import { legifranceArticleUrl } from '@bugdeloi/core/legi'
 import { hintsAround, legalUnit, versionRef } from '../certificate.ts'
 import { normalizeNum } from '../citations.ts'
+import { paragraphsOutsideQuotes } from '../text.ts'
 import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
 
 export const NAME = 'numerotation'
@@ -120,17 +121,8 @@ export interface Duplicate {
 export function duplicateMarkers(paragraphs: string[]): Duplicate[] {
   const history: Marker[][] = LEVELS.map(() => [])
   const out: Duplicate[] = []
-  let frenchDepth = 0
-  let straightOpen = false
-  paragraphs.forEach((p, i) => {
-    const outsideQuote = frenchDepth === 0 && !straightOpen
-    for (const { 0: quote, index } of p.matchAll(/[«»"]/g)) {
-      // Un guillemet ouvrant repris en tête d'alinéa continue la citation.
-      if (quote === '«' && (index !== 0 || frenchDepth === 0)) frenchDepth++
-      if (quote === '»' && frenchDepth > 0) frenchDepth--
-      if (quote === '"' && (index !== 0 || !straightOpen)) straightOpen = !straightOpen
-    }
-    if (!outsideQuote) return
+  paragraphsOutsideQuotes(paragraphs).forEach((p, i) => {
+    if (p === null) return
     for (const marker of markersOf(p, i)) {
       const hist = history[marker.level] as Marker[]
       const prev = hist[hist.length - 1]

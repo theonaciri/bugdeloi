@@ -14,9 +14,9 @@ export function normalizeKeepingGuillemets(input: string): string {
 }
 
 /** Alinéas d'un bloc HTML LEGI : un par `<p>` ou segment séparé par `<br>`. Alinéas vides écartés. */
-export function paragraphsOf(html: string): string[] {
+export function paragraphsOf(html: string, withAttributes = false): string[] {
   return html
-    .split(/<\/p>|<br\s*\/?>/gi)
+    .split(withAttributes ? /<\/p>|<br\b[^>]*>/gi : /<\/p>|<br\s*\/?>/gi)
     .map((p) => normalizeKeepingGuillemets(p))
     .filter((p) => p.length > 0)
 }
@@ -43,4 +43,32 @@ export function excerptAround(text: string, start: number, end: number, radius =
     end,
     cited: text.slice(start, end),
   }
+}
+
+/** Position d'une occurrence à l'intérieur d'un alinéa qui commence hors citation. */
+export function quotedAt(text: string, position: number): boolean {
+  let french = 0
+  let straight = false
+  for (const [quote] of text.slice(0, position).matchAll(/[«»"]/g)) {
+    if (quote === '«') french++
+    else if (quote === '»') french = Math.max(0, french - 1)
+    else straight = !straight
+  }
+  return french > 0 || straight
+}
+
+/** Conserve les positions des alinéas dont le début est hors citation. */
+export function paragraphsOutsideQuotes(paragraphs: readonly string[]): Array<string | null> {
+  let frenchDepth = 0
+  let straightOpen = false
+  return paragraphs.map((p) => {
+    const outsideQuote = frenchDepth === 0 && !straightOpen
+    for (const { 0: quote, index } of p.matchAll(/[«»"]/g)) {
+      // Un guillemet ouvrant repris en tête d'alinéa continue la citation.
+      if (quote === '«' && (index !== 0 || frenchDepth === 0)) frenchDepth++
+      if (quote === '»' && frenchDepth > 0) frenchDepth--
+      if (quote === '"' && (index !== 0 || !straightOpen)) straightOpen = !straightOpen
+    }
+    return outsideQuote ? p : null
+  })
 }

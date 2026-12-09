@@ -39,6 +39,10 @@
 
 ## Journal des décisions
 
+- 2026-12-09 · GPT-6.2 Sol (OpenAI). Les détecteurs `renvoi-subdivision` et `decret-attendu` sont
+  lancés à la demande. Les limites de lecture des subdivisions et l’absence des règlements hors
+  codes dans la projection empêchent leur activation par défaut à ce stade. Voir
+  [le tri du balayage](notes/sweep.md#renvois-vers-des-subdivisions-renvoi-subdivision).
 - 2026-12-09: **Deux nouvelles familles de constats, et la force de l'indice affichée.**
   - `CADUC` : article en vigueur dont la période d'application est close, ou qui exprime un montant en
     francs (détecteur textuel `caduc`, balayage nocturne).

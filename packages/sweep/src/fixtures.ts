@@ -34,6 +34,7 @@ export interface ArtSpec {
   fin?: string | null
   html?: string
   textId?: string
+  cgiAnnex?: boolean
   versionIds?: string[]
 }
 
@@ -44,6 +45,7 @@ export function art(spec: ArtSpec): { row: ArticleRow; content: ContentRow } {
       id: spec.id,
       textId: spec.textId ?? TEXT_A,
       num: spec.num,
+      cgiAnnex: spec.cgiAnnex,
       etat: spec.etat,
       dateDebut: spec.debut,
       dateFin: spec.fin === undefined ? '2999-01-01' : spec.fin,

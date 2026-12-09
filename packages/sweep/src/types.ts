@@ -7,6 +7,8 @@ export interface Version {
   /** Sigle du code (CGI, CSS, CCH). */
   code: string
   num: string | null
+  /** Article rattaché à une annexe réglementaire du CGI. */
+  cgiAnnex?: boolean
   etat: string | null
   dateDebut: string | null
   dateFin: string | null
@@ -18,6 +20,8 @@ export interface Version {
   contentText: string
   /** Alinéas (un par `<p>`), guillemets « » conservés. Vide hors vigueur. */
   paragraphs: string[]
+  /** Segments supplémentaires quand une balise br LEGI porte des attributs. */
+  paragraphsWithBreaks?: string[]
 }
 
 /** Un article au sens juridique : ensemble des versions reliées entre elles par les blocs VERSIONS. */

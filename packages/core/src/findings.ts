@@ -14,6 +14,7 @@ export const FINDING_TYPES = [
   'DIVERGENCE_SIMULATEUR',
   'AMBIGUITE',
   'CADUC',
+  'DECRET_ATTENDU',
 ] as const
 export type FindingType = (typeof FINDING_TYPES)[number]
 
@@ -69,6 +70,7 @@ export const FINDING_TYPE_LABEL: Record<FindingType, string> = {
   DIVERGENCE_DOCTRINE: 'Écart loi / doctrine administrative',
   DIVERGENCE_SIMULATEUR: 'Écart loi / simulateur',
   AMBIGUITE: 'Ambiguïté (deux lectures divergent)',
+  DECRET_ATTENDU: 'Décret ou arrêté attendu',
   CADUC: 'Disposition en vigueur dont la période est échue',
 }
 
