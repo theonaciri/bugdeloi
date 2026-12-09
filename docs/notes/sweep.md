@@ -47,13 +47,27 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
    filtre de type (l'exclusion d'un article touche aussi ses `CONFLIT` et `VIDE`) et aucune limite de
    50 lignes : `list --status <statut> --limit 100000 --json`, en ne gardant que les lignes dont
    `detector` commence par `catala-defauts@`.
-   - `candidate` et `reproduced` : un finding reproduit par la nouvelle version porte son numéro dans
-     `detector`. Un numéro antérieur signale un finding non réconcilié.
-   - `qualified` et `published` : la réconciliation ne met jamais ce numéro à jour. On rejoue donc chacun
-     (`replay <id>`, code de sortie 0 si la preuve est identique). Un rejeu qui échoue signale un finding à
-     porter au mainteneur (étape 2).
+   Le numéro dans `detector` ne suffit pas : un finding écrit par la nouvelle version peut ne plus être
+   reproduit après un changement de la source. On rejoue donc chaque finding actif (`replay <id>`) :
+   - `identique` (code de sortie 0) : le finding est reproduit ;
+   - `différente` : l'empreinte est toujours produite, seule la preuve a changé (champ `differences`). Le
+     balayage conserve ce finding et ne réécrit pas un certificat connu : la preuve et le signal restent ceux
+     du premier constat (pour une falaise, l'empreinte ne contient ni le saut ni le signal). L'écart n'est
+     visible qu'au rejeu ; on le consigne dans le compte rendu du retour arrière. Une preuve différente ne
+     justifie ni retrait ni rejet ;
+   - `introuvable` : l'empreinte n'est plus produite. Le détecteur exécute toutes les traductions du corpus
+     qui citent l'article, et une exécution en échec rend le rejeu `non_concluant`. Il reste donc un seul cas
+     ambigu : plus aucune traduction ne cite l'article. On le contrôle par
+     `grep -rl '|<LEGIARTI>' corpus --include='*.catala_fr'`. Si rien ne sort, le finding a disparu faute de
+     couverture, pas parce que le défaut a été corrigé : on rétablit la traduction avant de conclure, et l'on
+     ne demande aucun rejet `erreur_nôtre` sur cette base. Si une traduction cite l'article : pour
+     `candidate` et `reproduced`, on publie une nouvelle version supérieure et on relance `run`, qui retire
+     le finding ; pour `qualified` et `published`, on passe à l'étape 2 ;
+   - `non_concluant` : le rejeu n'a pas pu conclure (source incomplète, outil absent). Ce n'est pas la preuve
+     d'une erreur. On corrige d'abord la cause, puis on rejoue ; aucun verdict n'est rendu avant un rejeu
+     concluant.
 
-   Tant qu'un de ces cas subsiste, le retour arrière n'est pas terminé.
+   Tant qu'un finding reste `introuvable` ou `non_concluant`, le retour arrière n'est pas terminé.
 2. **Findings protégés.** Un finding `qualified` ou `published` que la version corrigée ne reproduit plus
    bloque le balayage. L'erreur `Balayage bloqué` en donne la liste dans `sweep_run.error`, et rien n'est
    écrit. Le mainteneur le rejette par un verdict (`erreur_nôtre`, voir §4.4 d'AGENTS.md), puis relance le
@@ -276,6 +290,8 @@ Le tirage change si le jeu de candidats change : figer les détecteurs avant de 
 
 ## Reste à faire
 
+- Rafraîchir le certificat d'un finding dont l'empreinte est toujours produite mais dont la preuve a changé
+  (saut d'une falaise, signal) : le balayage garde aujourd'hui la preuve du premier constat.
 - Plages : seules les bornes sont lues ; les articles intermédiaires d'une plage ne sont pas jugés.
 - Étendre la résolution aux codes cités mais non ingérés quand d'autres codes seront chargés.
 - Rejeu en CI : `replay` sait comparer la preuve, pas encore passer un candidat à `reproduced`.
