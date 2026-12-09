@@ -42,6 +42,13 @@
 
 ## Journal des décisions
 
+- 2026-12-09 — **Rechercher le franchissement du recouvrement sur les bruts de décembre.**
+  `chaine-revenu@1.1.0` simule les paies de décembre de 2 000 € à 2 250 € avec OpenFisca
+  puis retient le premier recouvrement positif de Catala. Le balayage à blanc trouve une baisse
+  de 61,21 € du net annuel après impôt entre 2 152 € et 2 153 € brut en décembre, avec 62 € recouvrés
+  sur la seconde paie. Le témoin à 2 147 € et 2 148 € donne +0,79 €. Le balayage signale si la
+  recherche ou le témoin échoue. Famille OpenAI, modèle déclaré `gpt-6.2-sol`.
+
 - 2026-12-09: **L'orchestrateur décide sans solliciter le mainteneur.** À la demande du mainteneur, l'agent
   orchestrateur (LLM opérant depuis un compte de mainteneur) prend les décisions du §10 d'AGENTS.md, dont la
   fusion des changements de sécurité et de ce fichier, dès que les contrôles sont verts. Il consigne chaque

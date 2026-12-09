@@ -5,7 +5,6 @@ import { sha256Hex } from '@bugdeloi/core/legi'
 import { readImageLock, runInSandbox } from '@bugdeloi/runner'
 import { buildPythonHarness } from '../../../../scripts/lib/catala-python.ts'
 import mapping from '../../../compare/mappings/LEGIARTI000053542636.v1.json'
-import fixture from '../../fixtures/chaine-revenu.json'
 import { articleHeaders } from './candidates.ts'
 import { DEFAULT_CORPUS } from './fuzz.ts'
 
@@ -75,14 +74,33 @@ export function classement(delta: number) {
   return delta < -100 ? ({ signal: 'faible' } as const) : {}
 }
 
-export const trajectoires = fixture.variantes.map(({ paie, revenuNetImposableCentimes }) =>
-  lireTrajectoire({ paies: [...fixture.paiesCommunes, paie], revenuNetImposableCentimes }),
+const brutDecembreMin = 2_000
+const brutDecembreMax = 2_250
+export const brutsDecembre = Array.from(
+  { length: brutDecembreMax - brutDecembreMin + 1 },
+  (_, i) => brutDecembreMin + i,
 )
-export const provenancePaie = fixture.source
-export const paires = [
-  { id: 'temoin', a: 0, b: 1 },
-  { id: 'recouvrement', a: 1, b: 2 },
-] as const
+const temoin = { id: 'temoin', a: 2_147 - brutDecembreMin, b: 2_148 - brutDecembreMin }
+
+export function chercherPaires(sorties: Sortie[]) {
+  const recouvrements = sorties.map((sortie) => sortie.impotCentimes.impot_mis_en_recouvrement)
+  const bascule = recouvrements.findIndex((impot) => impot > 0)
+  const recherche = {
+    brutMinEuros: brutDecembreMin,
+    brutMaxEuros: brutDecembreMax,
+    brutsTestes: sorties.length,
+    premierBrutPositifEuros: brutsDecembre[bascule] ?? null,
+  }
+  const echecs = []
+  if (bascule < 0) echecs.push('Aucun recouvrement positif dans les bornes du balayage.')
+  if (bascule === 0) echecs.push('Recouvrement positif dès la borne basse du balayage.')
+  if (recouvrements[temoin.a] !== 0 || recouvrements[temoin.b] !== 0)
+    echecs.push('Les deux paies témoins doivent donner un recouvrement nul.')
+  if (bascule > 0 && recouvrements[bascule - 1] !== 0)
+    echecs.push('La paie précédant le premier recouvrement positif doit donner un recouvrement nul.')
+  const paires = echecs.length === 0 ? [temoin, { id: 'recouvrement', a: bascule - 1, b: bascule }] : []
+  return { recherche, echecs, paires }
+}
 
 const sortiesIr = [
   'impot_brut_sans_plafond',
@@ -104,7 +122,7 @@ export interface Sortie {
   salaireNetApresIrCentimes: number
 }
 
-export async function rejouerChaine() {
+export async function rejouerChaine(trajectoires: Trajectoire[]) {
   const sources = await Promise.all(
     [article12, mapping.catala.file].map(async (path) => {
       const source = await Bun.file(join(DEFAULT_CORPUS, path)).text()

@@ -6,7 +6,7 @@ import { foyerIR } from '../../../../replications/c0.8-openfisca/scenarios.ts'
 import irMapping from '../../../compare/mappings/LEGIARTI000053542636.v1.json'
 import { dgfipEngine } from '../../../compare/src/dgfip.ts'
 import { parseMapping } from '../../../compare/src/mapping.ts'
-import { lireTrajectoire, profil, type Sortie, trajectoires } from './chaine-revenu.ts'
+import { lireTrajectoire, profil, type Sortie } from './chaine-revenu.ts'
 
 const racine = resolve(import.meta.dir, '../../../..')
 const clone = process.env.BUGDELOI_COMPARE_DIR ?? join(homedir(), '.local/share/bugdeloi/compare')
@@ -210,58 +210,77 @@ async function disponible(chemin: string, arbre: string, venv = false) {
   return undefined
 }
 
-async function comparerOpenFisca(sorties: Sortie[]) {
+export async function simulerPaie(bruts: number[][]) {
   const python = await disponible(
     'replications/c0.8-openfisca/.venv/bin/python',
     'replications/c0.8-openfisca/.venv',
     true,
   )
-  if (!python) return { statut: 'indisponible', motif: 'Environnement Python C0.9 absent.' }
+  if (!python) throw new Error('Environnement Python C0.9 absent.')
   // Le script est lu une fois : les octets exécutés sont ceux dont l'empreinte est consignée.
   const adaptateur = await Bun.file(join(import.meta.dir, 'chaine_openfisca.py')).text()
-  const brut = trajectoires.map((t) => t.paies.map((p) => p.salaire_de_base))
-  const execution = Bun.spawnSync([python, '-I', '-B', '-c', adaptateur], {
-    stdin: Buffer.from(JSON.stringify(brut)),
-    timeout: 120_000,
+  const execution = Bun.spawn([python, '-I', '-B', '-c', adaptateur], {
+    stdin: Buffer.from(JSON.stringify(bruts)),
+    stdout: 'pipe',
+    stderr: 'pipe',
+    timeout: 240_000,
     env: { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' },
   })
-  if (execution.exitCode !== 0) throw new Error(execution.stderr.toString().trim().slice(-800))
-  const sortie = JSON.parse(execution.stdout.toString()) as {
+  const [code, stdout, stderr] = await Promise.all([
+    execution.exited,
+    new Response(execution.stdout).text(),
+    new Response(execution.stderr).text(),
+  ])
+  if (code !== 0) throw new Error(`Simulation OpenFisca incomplète (${code}) : ${stderr.trim().slice(-800)}`)
+  const sortie = JSON.parse(stdout) as {
     versions: Record<string, string>
     resultats: Array<{ paies: unknown; ir: Record<(typeof postesOpenFisca)[number], number>; parts: number }>
   }
-  if (sortie.resultats.length !== sorties.length) throw new Error('Nombre de sorties OpenFisca incohérent.')
+  if (sortie.resultats.length !== bruts.length) throw new Error('Nombre de sorties OpenFisca incohérent.')
+  const lignes = bruts.map((brutsCentimes, i) => {
+    const row = sortie.resultats[i]
+    if (
+      !row ||
+      !Number.isFinite(row.parts) ||
+      !postesOpenFisca.every((poste) => Number.isSafeInteger(row.ir?.[poste]))
+    )
+      throw new Error('Sortie OpenFisca incomplète.')
+    const trajectoire = lireTrajectoire({ paies: row.paies, revenuNetImposableCentimes: row.ir.rni })
+    if (trajectoire.paies.some((paie, j) => paie.salaire_de_base !== brutsCentimes[j]))
+      throw new Error('Brut simulé par OpenFisca différent du brut demandé.')
+    return { brutsCentimes, trajectoire, ir: row.ir, parts: row.parts }
+  })
+  return {
+    provenancePaie: {
+      moteur: 'OpenFisca-France',
+      versions: sortie.versions,
+      periode: profil.revenus,
+      adaptateur_sha256: sha256Hex(adaptateur),
+    },
+    lignes,
+  }
+}
+
+type LignePaie = Awaited<ReturnType<typeof simulerPaie>>['lignes'][number]
+
+function comparerOpenFisca(
+  lignes: LignePaie[],
+  sorties: Sortie[],
+  provenance: Awaited<ReturnType<typeof simulerPaie>>['provenancePaie'],
+) {
   return {
     statut: 'compare',
-    versions: sortie.versions,
-    adaptateur_sha256: sha256Hex(adaptateur),
+    versions: provenance.versions,
+    adaptateur_sha256: provenance.adaptateur_sha256,
     lignes: sorties.map((catala, i) => {
-      const row = sortie.resultats[i]
-      const fixture = trajectoires[i]
-      if (
-        !row ||
-        !fixture ||
-        !Number.isFinite(row.parts) ||
-        !postesOpenFisca.every((poste) => Number.isSafeInteger(row.ir?.[poste]))
-      )
-        throw new Error('Sortie OpenFisca incomplète.')
-      const of = lireTrajectoire({ paies: row.paies, revenuNetImposableCentimes: row.ir.rni })
-      const ecartsPaie = of.paies.flatMap((paie, j) => {
-        const attendue = fixture.paies[j]
-        if (!attendue) throw new Error('Paie absente.')
-        return Object.keys(attendue).flatMap((key) => {
-          const champ = key as keyof typeof paie
-          if (champ === 'mois') return []
-          const ecartCentimes = paie[champ] - attendue[champ]
-          return ecartCentimes === 0 ? [] : [{ mois: paie.mois, champ, ecartCentimes }]
-        })
-      })
+      const row = lignes[i]
+      if (!row) throw new Error('Sortie OpenFisca absente.')
+      const of = row.trajectoire
       const netAvantIr = of.paies.reduce((sum, p) => sum + p.salaire_net, 0)
       const irDu = -row.ir.impot_revenu_restant_a_payer
       const netApresIr = netAvantIr - irDu
       return {
-        brutsCentimes: brut[i],
-        ecartsPaie,
+        brutsCentimes: row.brutsCentimes,
         valeurs: { ...row.ir, parts: row.parts, salaireNetApresIrCentimes: netApresIr },
         ecarts: {
           rni: of.revenuNetImposableCentimes - catala.revenuNetImposableRattacheCentimes,
@@ -278,7 +297,7 @@ async function comparerOpenFisca(sorties: Sortie[]) {
   }
 }
 
-async function comparerMlang(sorties: Sortie[]) {
+async function comparerMlang(lignes: LignePaie[], sorties: Sortie[]) {
   const binaire = await disponible('.compare/mlang/dgfip-m', '.compare/mlang')
   if (!binaire) return { statut: 'indisponible', motif: 'Binaire Mlang C0.10 absent.' }
   const scenarios = sorties.map((s, i) =>
@@ -312,7 +331,7 @@ async function comparerMlang(sorties: Sortie[]) {
         recouvrement: ir.impot_mis_en_recouvrement / 100,
       }
       return {
-        brutsCentimes: trajectoires[i]?.paies.map((p) => p.salaire_de_base),
+        brutsCentimes: lignes[i]?.brutsCentimes,
         revenuNetImposableEuros: scenario.revenuEuros,
         valeurs: brut,
         ecartsHorsTolerance: Object.entries(postes).flatMap(([poste, valeur]) => {
@@ -326,14 +345,25 @@ async function comparerMlang(sorties: Sortie[]) {
   }
 }
 
-export async function comparerChaine(sorties: Sortie[]) {
-  const mesurer = async (moteur: (s: Sortie[]) => Promise<object>) => {
-    try {
-      return await moteur(sorties)
-    } catch (error) {
-      return { statut: 'echec', motif: String(error) }
-    }
-  }
-  const [openfisca, mlang] = await Promise.all([mesurer(comparerOpenFisca), mesurer(comparerMlang)])
+export async function comparerChaine(
+  simulation: Awaited<ReturnType<typeof simulerPaie>>,
+  sorties: Sortie[],
+  indices: number[],
+) {
+  const lignes = indices.map((i) => {
+    const ligne = simulation.lignes[i]
+    if (!ligne) throw new Error('Sortie OpenFisca absente.')
+    return ligne
+  })
+  const sortiesCatala = indices.map((i) => {
+    const sortie = sorties[i]
+    if (!sortie) throw new Error('Sortie Catala absente.')
+    return sortie
+  })
+  const openfisca = comparerOpenFisca(lignes, sortiesCatala, simulation.provenancePaie)
+  const mlang = await comparerMlang(lignes, sortiesCatala).catch((error: unknown) => ({
+    statut: 'echec',
+    motif: String(error),
+  }))
   return { openfisca, mlang }
 }
