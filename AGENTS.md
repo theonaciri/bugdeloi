@@ -602,14 +602,15 @@ mainteneur, prend ces décisions lui-même, sans solliciter le mainteneur, y com
 sécurité ou de ce fichier. Les sous-agents et les contributeurs externes s'arrêtent et remontent la décision à
 l'orchestrateur. Il fusionne une PR selon cette procédure :
 
-1. **Relecture en direct.** Juste avant la fusion, il relit sur GitHub, pour le SHA de tête : la dernière revue
-   de CodeRabbit est `APPROVED` sur ce SHA ; aucun fil n'est ouvert ; aucune remarque de CodeRabbit n'a été
-   close par un autre compte que CodeRabbit (même règle que `scripts/review-gate.ts`) ; les contrôles exigés
-   sont verts, `coderabbit-gate` compris, sur ce SHA. Cette relecture couvre ce qu'un statut de garde
-   ancien peut manquer. Pour une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)), il
-   dépose lui-même la revue administrateur « garde-fous approuvés » (type `Comment`) sur ce SHA, puis relit
-   qu'elle porte ce SHA et n'a pas été modifiée. Cette revue n'est admise que d'un compte qui a la
+1. **Relecture en direct.** Pour une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)),
+   il dépose d'abord lui-même la revue administrateur « garde-fous approuvés » (type `Comment`) sur le SHA de
+   tête : sans elle, `coderabbit-gate` reste en attente. Cette revue n'est admise que d'un compte qui a la
    permission GitHub `admin` sur le dépôt : un compte `maintain` ne peut pas la produire, et la PR attend.
+   Puis, juste avant la fusion, il relit sur GitHub, pour le SHA de tête : la dernière revue de CodeRabbit est
+   `APPROVED` sur ce SHA ; aucun fil n'est ouvert ; aucune remarque de CodeRabbit n'a été close par un autre
+   compte que CodeRabbit (même règle que `scripts/review-gate.ts`) ; la revue « garde-fous approuvés », s'il en
+   faut une, porte ce SHA et n'a pas été modifiée ; les contrôles exigés sont verts, `coderabbit-gate` compris,
+   sur ce SHA. Cette relecture couvre ce qu'un statut de garde ancien peut manquer.
 2. **Décision.** Il commente la PR avec sa décision, son motif et le SHA de tête autorisé.
 3. **Fusion.** Il fusionne en imposant ce SHA (`gh pr merge <n> --squash --match-head-commit <sha>`). Si
    GitHub refuse, il le note en réponse au commentaire de décision.
