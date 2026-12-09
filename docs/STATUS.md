@@ -40,8 +40,9 @@
 
 - 2026-12-09: **Chaîne du revenu disponible : plan avant détection des falaises réelles.** La note
   [`notes/chaine-revenu-disponible.md`](notes/chaine-revenu-disponible.md) fixe le périmètre (salarié, foyers
-  simples), la couverture Catala, le rejeu de deux trajectoires à 1 € d'écart dans le harnais et le contrôle
-  croisé avec OpenFisca et Mlang avant tout affichage.
+  simples), la couverture Catala et le rejeu de deux trajectoires à 1 € d'écart dans le harnais. Un candidat
+  est affiché dès sa détection (décision du 04/12) ; sa reproduction exige une chaîne indépendante, avec un
+  contrôle croisé par OpenFisca et Mlang.
 - 2026-12-08: **Les erreurs que la revue relève le plus souvent deviennent une liste de contrôle.** Sur les
   PR #175 à #256, CodeRabbit a laissé environ 100 remarques, et chacune a coûté au moins un aller-retour.
   - **Les plus fréquentes**
