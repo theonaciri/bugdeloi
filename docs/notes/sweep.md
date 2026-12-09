@@ -149,7 +149,9 @@ La projection du 09/12/2026 contient le CCH, le CGI et le CSS. Elle ne contient 
 ni annexes du CGI. Une délégation explicite donne au plus un indice **moyen**. Une formulation
 indirecte, facultative ou transitoire reconnue, ou une couverture réglementaire partielle, donne
 un indice **faible**. Une couverture partielle dans les codes chargés rend aussi le rejeu de la
-source incomplet.
+source incomplet. Le candidat regroupé prend l’indice de sa formule la plus forte : si la source contient
+une délégation explicite et une formulation indirecte, l’explicite prime, et le candidat reçoit
+l’indice **moyen** quand la couverture n’est pas partielle.
 
 Les sauts `br` au sein d’un `p` valent une espace. La détection reprend après la fermeture d’une
 citation. Les délégations niées, les mentions d’un acte daté ou identifié, les décrets-lois et les
