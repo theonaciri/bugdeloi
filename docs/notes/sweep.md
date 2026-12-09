@@ -48,6 +48,12 @@ réécrites entre-temps (« Projection LEGI modifiée pendant le balayage ») : 
 le relancer. La comparaison porte sur la version de ligne (`xmin`), car une reprojection peut changer le
 classement en annexe sans changer la date ni le lot.
 
+**Limite connue (09/12/2026).** Le contrôle de projection couvre le texte LEGI, pas le corpus Catala.
+Le comparateur nocturne lance `catala-defauts` sur la révision saine après avoir libéré le verrou de
+déploiement. Si une promotion change cette révision pendant son passage, la réconciliation peut retirer des
+constats d'après des traductions qui ne sont plus celles de la révision courante. Le passage suivant les
+recrée comme nouvelles détections. Lier les retraits de `catala-defauts` à la révision balayée reste à faire.
+
 **Retour arrière d'un détecteur.** La réconciliation ne retire que les findings écrits par une version
 antérieure ou égale du détecteur. Revenir à l'ancien code ne retire donc rien : les findings écrits par la version
 fautive restent actifs. On ne revient jamais en arrière. On publie une version corrigée de numéro supérieur

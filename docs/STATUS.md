@@ -49,6 +49,9 @@
   sur la seconde paie. Le témoin à 2 147 € et 2 148 € donne +0,79 €. Le balayage signale si la
   recherche ou le témoin échoue. Famille OpenAI, modèle déclaré `gpt-6.2-sol`.
 
+- 2026-12-09: **Fusion décidée par l'orchestrateur** (AGENTS.md §10, étape 4). #289 (retrait `source_change` à
+  version égale, nouvelle détection pour un constat qui réapparaît, détecteurs de texte chaque nuit) fusionnée en
+  `7f22e0f5110ea3c4a8714516deb471e94f548409`. Décision et motif dans la PR.
 - 2026-12-09: **Fusion décidée par l'orchestrateur** (AGENTS.md §10, étape 4). #290 (`chaine-revenu@1.1.0`,
   recherche de la bascule du recouvrement) fusionnée en `17ad896e748473bcd854c5315c47e02abcd5b379`. Décision et
   motif dans la PR. #288 (consignation) n'est consignée que par son commentaire de décision.
