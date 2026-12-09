@@ -1,6 +1,6 @@
 import { CACHE } from '#lib/server/http.ts'
 import {
-  getReferenceIndex,
+  getPublishedReferenceIndex,
   isValidCodeFilter,
   isValidLegiarti,
   isValidProofLevelFilter,
@@ -11,6 +11,7 @@ import {
 import type { RequestHandler } from './$types'
 
 const ALLOWED_PARAMS = new Set(['legiarti', 'code', 'level', 'limit', 'offset'])
+const CORS_HEADERS = { 'access-control-allow-origin': '*' } as const
 
 /** API publique versionnée v1 — Référence commune des constantes, seuils, taux et dates (N2–N4). */
 export const GET: RequestHandler = async ({ url }) => {
@@ -35,42 +36,41 @@ export const GET: RequestHandler = async ({ url }) => {
   ) {
     return Response.json(
       { error: 'invalid_parameters' },
-      { status: 400, headers: { 'cache-control': CACHE.none } },
+      { status: 400, headers: { 'cache-control': CACHE.none, ...CORS_HEADERS } },
     )
   }
 
-  try {
-    const index = await getReferenceIndex()
-    const filtered = index.articles.filter(
-      (article) =>
-        (!legiarti || article.legiarti === legiarti) &&
-        (!code || article.code === code) &&
-        (!level || article.level === level),
-    )
-    const offsetNum = Number(offset)
-    const limitNum = Number(limit)
-    const page = filtered.slice(offsetNum, offsetNum + limitNum)
-
-    return Response.json(
-      {
-        version: 'v1',
-        generated_at: index.generatedAt,
-        total: filtered.length,
-        limit: limitNum,
-        offset: offsetNum,
-        articles: page,
-      },
-      {
-        headers: {
-          'cache-control': CACHE.data,
-          'access-control-allow-origin': '*',
-        },
-      },
-    )
-  } catch {
+  const index = getPublishedReferenceIndex()
+  if (!index) {
     return Response.json(
       { error: 'reference_unavailable' },
-      { status: 503, headers: { 'cache-control': 'no-store', 'retry-after': '30' } },
+      { status: 503, headers: { 'cache-control': 'no-store', 'retry-after': '5', ...CORS_HEADERS } },
     )
   }
+  const filtered = index.articles.filter(
+    (article) =>
+      (!legiarti || article.legiarti === legiarti) &&
+      (!code || article.code === code) &&
+      (!level || article.level === level),
+  )
+  const offsetNum = Number(offset)
+  const limitNum = Number(limit)
+  const page = filtered.slice(offsetNum, offsetNum + limitNum)
+
+  return Response.json(
+    {
+      version: 'v1',
+      generated_at: index.generatedAt,
+      total: filtered.length,
+      limit: limitNum,
+      offset: offsetNum,
+      articles: page,
+    },
+    {
+      headers: {
+        'cache-control': CACHE.data,
+        ...CORS_HEADERS,
+      },
+    },
+  )
 }

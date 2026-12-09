@@ -1,10 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
+import { readdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { CODES, LEGIARTI_RE } from '@bugdeloi/core/legi'
 import { articleStatus, legalArticle, legalText } from '@bugdeloi/db'
 import { eq, inArray } from 'drizzle-orm'
 import { db } from './db.ts'
-import { walkCatalaFiles } from './interfaces.ts'
 
 export type ProofLevelN2Plus = 'N2' | 'N3' | 'N4'
 export type ConstantKind = 'montant' | 'taux' | 'date' | 'duree' | 'seuil' | 'constante'
@@ -256,6 +256,25 @@ async function defaultFetchMetadata(): Promise<ArticleDbMetadata[]> {
   }))
 }
 
+const EXCLUDED_CORPUS_DIRS = new Set(['analyses', 'doctrine', 'interfaces', 'oracles', 'redteam'])
+
+/** Parcours asynchrone des fichiers `.catala_fr` du corpus (ne bloque pas la boucle événementielle). */
+async function walkCatalaFilesAsync(root: string, rel = ''): Promise<string[]> {
+  const dir = rel ? join(root, rel) : root
+  const entries = await readdir(dir, { withFileTypes: true })
+  const out: string[] = []
+  for (const entry of entries) {
+    if (!rel && EXCLUDED_CORPUS_DIRS.has(entry.name)) continue
+    const nextRel = rel ? `${rel}/${entry.name}` : entry.name
+    if (entry.isDirectory()) {
+      out.push(...(await walkCatalaFilesAsync(root, nextRel)))
+    } else if (entry.isFile() && entry.name.endsWith('.catala_fr')) {
+      out.push(nextRel)
+    }
+  }
+  return out
+}
+
 export async function buildReferenceIndex(options: ReferenceIndexOptions = {}): Promise<{
   articles: ReferenceArticle[]
   byId: Map<string, ReferenceArticle>
@@ -266,13 +285,13 @@ export async function buildReferenceIndex(options: ReferenceIndexOptions = {}): 
     return { articles: [], byId: new Map(), generatedAt: new Date((options.now ?? Date.now)()).toISOString() }
   }
   const fetchMeta = options.fetchMetadata ?? defaultFetchMetadata
-  const metaRows = await fetchMeta()
+  const [metaRows, files] = await Promise.all([fetchMeta(), walkCatalaFilesAsync(corpusRoot)])
   const metaById = new Map(metaRows.map((row) => [row.id, row]))
 
   const articles: ReferenceArticle[] = []
   const byId = new Map<string, ReferenceArticle>()
-  for (const relPath of walkCatalaFiles(corpusRoot).sort()) {
-    const raw = readFileSync(join(corpusRoot, relPath), 'utf8')
+  for (const relPath of files.sort()) {
+    const raw = await readFile(join(corpusRoot, relPath), 'utf8')
     for (const parsed of parseCatalaArticleConstants(raw, relPath)) {
       const meta = metaById.get(parsed.legiarti)
       if (!meta) continue
@@ -311,38 +330,78 @@ interface CachedIndex {
 
 const g = globalThis as typeof globalThis & {
   __bugdeloiReferenceIndex?: CachedIndex
-  __bugdeloiReferencePending?: Promise<Awaited<ReturnType<typeof buildReferenceIndex>>>
+  __bugdeloiReferencePending?: Promise<Awaited<ReturnType<typeof buildReferenceIndex>> | null>
+  __bugdeloiReferenceWarmupStarted?: boolean
 }
 
 /**
- * Index en mémoire avec TTL (5 min par défaut) pour servir `/api/v1/reference` sans tâche longue
- * par requête.
+ * Lance ou rejoint une construction asynchrone de l'index en arrière-plan, hors chemin critique HTTP.
+ * À la fin, publie le résultat dans le cache mémoire avec le TTL demandé.
+ */
+export function refreshReferenceIndexInBackground(
+  options: ReferenceIndexOptions = {},
+): Promise<Awaited<ReturnType<typeof buildReferenceIndex>> | null> {
+  if (g.__bugdeloiReferencePending) return g.__bugdeloiReferencePending
+  const ttlMs = options.ttlMs ?? DEFAULT_TTL_MS
+  g.__bugdeloiReferencePending = buildReferenceIndex(options)
+    .then((data) => {
+      g.__bugdeloiReferenceIndex = { data, expiresAt: (options.now ?? Date.now)() + ttlMs }
+      return data
+    })
+    .catch(() => null)
+    .finally(() => {
+      g.__bugdeloiReferencePending = undefined
+    })
+  return g.__bugdeloiReferencePending
+}
+
+/**
+ * Retourne immédiatement l'index publié en mémoire sans jamais bloquer une requête HTTP sur le
+ * parcours du corpus. Quand le TTL expire, sert la version publiée courante et déclenche un
+ * renouvellement asynchrone en arrière-plan. Retourne `null` tant que le préchauffage initial n'est
+ * pas encore terminé.
+ */
+export function getPublishedReferenceIndex(
+  options: ReferenceIndexOptions = {},
+): Awaited<ReturnType<typeof buildReferenceIndex>> | null {
+  const now = (options.now ?? Date.now)()
+  const cached = g.__bugdeloiReferenceIndex
+  if (cached) {
+    if (options.forceRefresh || cached.expiresAt <= now) {
+      void refreshReferenceIndexInBackground(options)
+    }
+    return cached.data
+  }
+  void refreshReferenceIndexInBackground(options)
+  return null
+}
+
+/**
+ * Préconstruit l'index hors requête (utilisé par les tests et le préchauffage au démarrage).
  */
 export async function getReferenceIndex(options: ReferenceIndexOptions = {}) {
   const custom = Boolean(options.corpusRoot || options.fetchMetadata)
   if (custom) return buildReferenceIndex(options)
 
   const now = (options.now ?? Date.now)()
-  const ttlMs = options.ttlMs ?? DEFAULT_TTL_MS
   if (!options.forceRefresh && g.__bugdeloiReferenceIndex && g.__bugdeloiReferenceIndex.expiresAt > now) {
     return g.__bugdeloiReferenceIndex.data
   }
-  if (!g.__bugdeloiReferencePending) {
-    g.__bugdeloiReferencePending = buildReferenceIndex(options)
-      .then((data) => {
-        g.__bugdeloiReferenceIndex = { data, expiresAt: (options.now ?? Date.now)() + ttlMs }
-        return data
-      })
-      .finally(() => {
-        g.__bugdeloiReferencePending = undefined
-      })
-  }
-  return g.__bugdeloiReferencePending
+  const built = await refreshReferenceIndexInBackground(options)
+  if (!built) throw new Error('reference_index_unavailable')
+  return built
 }
 
 export function clearReferenceIndexCache() {
   g.__bugdeloiReferenceIndex = undefined
   g.__bugdeloiReferencePending = undefined
+  g.__bugdeloiReferenceWarmupStarted = undefined
+}
+
+// Préchauffage non bloquant au chargement du module en environnement serveur (hors tests unitaires).
+if (process.env.NODE_ENV !== 'test' && !process.env.BUN_TEST && !g.__bugdeloiReferenceWarmupStarted) {
+  g.__bugdeloiReferenceWarmupStarted = true
+  void refreshReferenceIndexInBackground()
 }
 
 export function isValidProofLevelFilter(value: string | null): value is ProofLevelN2Plus {

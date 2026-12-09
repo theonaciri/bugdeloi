@@ -111,7 +111,7 @@ export function parseMapping(data: unknown) {
   )
   return {
     id,
-    domain: o.domain === undefined ? ('ir' as const) : choice(o.domain, 'domain', domains),
+    ...(o.domain === undefined ? {} : { domain: choice(o.domain, 'domain', domains) }),
     interface: string(o.interface, 'interface', /^\p{L}[\p{L}\p{N}_]*@v[1-9]\d*$/u),
     legalUnits,
     catala: {
