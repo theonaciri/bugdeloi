@@ -42,6 +42,9 @@
 
 ## Journal des décisions
 
+- 2026-12-09: **Fusions décidées par l'orchestrateur** (AGENTS.md §10, étape 4). #282 (chaîne du revenu
+  disponible, détecteur à la demande) fusionnée en `2d4038b21d61c75c85e89cc93835b2df44e80bb2`. #287 (l'orchestrateur
+  décide et fusionne) fusionnée en `625388d4fe6e111f6a8443cd10d0c1188e47d4c9`. Décision et motif dans chaque PR.
 - 2026-12-09: **L'orchestrateur décide sans solliciter le mainteneur.** À la demande du mainteneur, l'agent
   orchestrateur (LLM opérant depuis un compte de mainteneur) prend les décisions du §10 d'AGENTS.md, dont la
   fusion des changements de sécurité et de ce fichier, dès que les contrôles sont verts. Il consigne chaque
