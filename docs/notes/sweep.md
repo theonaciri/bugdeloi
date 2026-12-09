@@ -27,6 +27,14 @@ en base. La réconciliation couvre les sources identifiées dans les codes balay
 `sweep_run.error` et remonté par la commande de rapport. Le rejeu applique le détecteur courant à la version citante et indique si sa version diffère
 de celle épinglée dans le certificat.
 
+**Retour arrière d'un détecteur.** La réconciliation ne retire que les findings écrits par une version
+antérieure du détecteur. Revenir à l'ancien code ne retire donc rien : les findings écrits par la version
+fautive restent actifs. On ne revient jamais en arrière. On publie une version corrigée de numéro supérieur
+(au moins un correctif `x.y.z+1`), puis on relance `run` sur les codes concernés. Les empreintes absentes du
+nouveau balayage passent à `withdrawn` avec le motif `detector_fix`. Les findings déjà `qualified` ou
+`published` bloquent le balayage et sont signalés au mainteneur, qui les écarte par un verdict. Cette
+procédure revient à la personne qui a déployé le détecteur.
+
 ## Structure du paquet
 
 - `context.ts` : charge la base une fois (`loadContext`, ≈ 3 s, ≈ 500 Mio) ; `buildContext` est pure (tests sans base).
@@ -81,7 +89,7 @@ dates ± 1 jour, durées en mois ou en années comme le veut `corpus/CATALA.md`)
   `|LEGIARTI…` précède la ligne fautive. L'empreinte retient l'article, le champ, l'erreur et les lignes de code
   en cause, pas leurs numéros : un décalage du fichier ne crée pas de nouveau finding.
 - **Falaises locales (1.1.0).** Après chaque appel réussi, une entrée argent (au premier niveau de
-  l'interface) tirée au sort est augmentée de 1 €, puis de 2 €, et le champ est recalculé. Quand la variation
+  l'interface, y compris une entrée `optionnel de argent` présente) tirée au sort est augmentée de 1 €, puis de 2 €, et le champ est recalculé. Quand la variation
   d'une sortie argent au premier euro diffère de plus de 1 € de sa variation au second, c'est un saut : un
   `FALAISE` de sous-type `discontinuite_locale`, un par couple entrée × sortie, avec l'exemple du plus grand
   saut. Une pente forte (montant multiplié par un taux ou un prorata) donne deux variations égales et n'est

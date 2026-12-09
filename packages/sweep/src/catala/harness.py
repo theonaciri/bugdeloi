@@ -307,10 +307,13 @@ def probe_cliff(fn, guard, in_cls, args, field, res, cliffs):
     est relevée quand la variation du premier euro et celle du second diffèrent de plus de 1 € : c'est
     un saut, pas une pente (une formule proportionnelle donne deux variations égales). Une erreur ou
     une assertion violée à la sonde est ignorée : le tirage principal la rencontre de toute façon."""
+    base = money_of(args[field])
+    wrap = isinstance(args[field], rt.Option)
     outs = []
     for step in (CLIFF_STEP, 2 * CLIFF_STEP):
         args2 = dict(args)
-        args2[field] = rt.Money(int(args[field]) + step)
+        moved = rt.Money(base + step)
+        args2[field] = rt.Option(moved) if wrap else moved
         value2 = in_cls(**args2)
         try:
             if guard is not None:
@@ -330,7 +333,7 @@ def probe_cliff(fn, guard, in_cls, args, field, res, cliffs):
             cur = cliffs[key] = {'input_field': field, 'output_field': out, 'count': 0, 'delta': 0}
         cur['count'] += 1
         if abs(jump) > abs(cur['delta']):
-            cur.update({'delta': jump, 'input_before': int(args[field]), 'output_before': before[out],
+            cur.update({'delta': jump, 'input_before': base, 'output_before': before[out],
                         'output_after': after[out], 'output_after2': after2[out],
                         'input': {k: to_jsonable(v) for k, v in args.items()}})
 
@@ -366,7 +369,10 @@ def run_file(rel, idx):
                  'assertions_sur_entrees': guarded, 'assertions_sur_calculs': unguarded}
         found = {}
         cliffs = {}
-        money_fields = [f for f in in_cls.fields if (typing.get_origin(hints[f]) or hints[f]) is rt.Money]
+        # Entrées argent, et entrées `optionnel de argent` (sondées seulement quand elles sont présentes).
+        money_fields = [f for f in in_cls.fields
+                        if (typing.get_origin(hints[f]) or hints[f]) is rt.Money
+                        or (typing.get_origin(hints[f]) is rt.Option and typing.get_args(hints[f])[:1] == (rt.Money,))]
         for _ in range(SAMPLES):
             try:
                 args = {f: gen.value(hints[f], f) for f in in_cls.fields}
@@ -385,8 +391,9 @@ def run_file(rel, idx):
                 try:
                     res = fn(value)
                     stats['sans_erreur'] += 1
-                    if money_fields:
-                        probe_cliff(fn, guard, in_cls, args, probe_rng.choice(money_fields), res, cliffs)
+                    present = [f for f in money_fields if money_of(args[f]) is not None]
+                    if present:
+                        probe_cliff(fn, guard, in_cls, args, probe_rng.choice(present), res, cliffs)
                 except rt.AssertionFailed:
                     stats['ecartees_assertion'] += 1
                 except RUNTIME_ERRORS as e:
