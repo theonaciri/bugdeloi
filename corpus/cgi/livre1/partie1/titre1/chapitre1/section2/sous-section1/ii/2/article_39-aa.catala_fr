@@ -24,18 +24,46 @@ champ d'application MajorationDegressifMaterielsEnergie:
   # LEGIARTI000006302279, début de validité de la version.
   assertion date_d_application >= |2002-03-31|
   # TODO juridique : « entre le 1er janvier 2001 et le 1er janvier 2003 » est lu bornes comprises.
-  définition dans_le_champ égal à
-    # CGI, article 39 AA, 2° a : matériel listé par arrêté ; phrase sur l'aide fiscale : exclusion des
-    # biens dont la commande a bénéficié de l'aide des lois n° 75-408 et n° 75-853.
+  # CGI, article 39 AA, 2° a : matériel listé par arrêté, acquis ou fabriqué à compter du 1er janvier 1977.
+  étiquette régime_2_a
+  définition dans_le_champ sous condition
     matériel_du_2_a_et_listé
-    et non aide_fiscale_sur_commande
-    # CGI, article 39 AA, 2° a : matériels acquis ou fabriqués à compter du 1er janvier 1977.
+    # CGI, article 39 AA, 2° a : à compter du 1er janvier 1977.
     et acquisition_ou_fabrication >= |1977-01-01|
-    et (
-      # CGI, article 39 AA, avant-dernière phrase : le 2° ne s'applique pas à compter du 1er janvier 1991.
-      acquisition_ou_fabrication < |1991-01-01|
-      # CGI, article 39 AA, dernière phrase : il s'applique entre le 1er janvier 2001 et le 1er janvier 2003.
-      ou (acquisition_ou_fabrication >= |2001-01-01| et acquisition_ou_fabrication <= |2003-01-01|))
+  conséquence égal à vrai
+
+  # CGI, article 39 AA, 2° a : hors de ce matériel listé, ou acquis avant le 1er janvier 1977, le 2° ne s'applique pas.
+  définition dans_le_champ sous condition
+    non matériel_du_2_a_et_listé
+    # CGI, article 39 AA, 2° a : à compter du 1er janvier 1977.
+    ou acquisition_ou_fabrication < |1977-01-01|
+  conséquence égal à faux
+
+  # CGI, article 39 AA, 2° a, phrase sur l'aide fiscale : les biens dont la commande a bénéficié de l'aide des
+  # lois n° 75-408 et n° 75-853 sont exclus. Le texte ajoute, avant-dernière phrase, que le 2° ne s'applique pas
+  # pour les matériels acquis ou fabriqués à compter du 1er janvier 1991 : les deux exclusions sont réunies ici,
+  # sans priorité entre elles, parce qu'elles mènent au même résultat.
+  étiquette exclusion_2_a
+  exception régime_2_a
+  définition dans_le_champ sous condition
+    matériel_du_2_a_et_listé
+    # CGI, article 39 AA, 2° a : à compter du 1er janvier 1977.
+    et acquisition_ou_fabrication >= |1977-01-01|
+    # CGI, article 39 AA, avant-dernière phrase : le 2° ne s'applique pas à compter du 1er janvier 1991.
+    et (aide_fiscale_sur_commande ou acquisition_ou_fabrication >= |1991-01-01|)
+  conséquence égal à faux
+
+  # CGI, article 39 AA, dernière phrase : « Par dérogation aux dispositions du septième alinéa », les matériels
+  # acquis ou fabriqués entre le 1er janvier 2001 et le 1er janvier 2003 restent dans le champ. Cette dérogation ne
+  # lève pas l'exclusion de l'aide fiscale.
+  exception exclusion_2_a
+  définition dans_le_champ sous condition
+    matériel_du_2_a_et_listé
+    # CGI, article 39 AA, dernière phrase : entre le 1er janvier 2001 et le 1er janvier 2003.
+    et acquisition_ou_fabrication >= |2001-01-01| et acquisition_ou_fabrication <= |2003-01-01|
+    et non aide_fiscale_sur_commande
+  conséquence égal à vrai
+
   # TODO juridique : une durée entre quatre et cinq ans est rangée avec la tranche de trois ou quatre
   # ans ; le texte ne nomme que des années entières. Une durée de plus de six ans, même non entière, est
   # « supérieure à six ans ».
@@ -57,6 +85,9 @@ déclaration champ d'application TestMajorationDegressifMaterielsEnergie:
   huit_ans champ d'application MajorationDegressifMaterielsEnergie
   deux_ans champ d'application MajorationDegressifMaterielsEnergie
   dérogation_2002 champ d'application MajorationDegressifMaterielsEnergie
+  aide_dans_la_fenêtre champ d'application MajorationDegressifMaterielsEnergie
+  borne_2001 champ d'application MajorationDegressifMaterielsEnergie
+  borne_2003 champ d'application MajorationDegressifMaterielsEnergie
   après_la_dérogation champ d'application MajorationDegressifMaterielsEnergie
   acquis_en_1995 champ d'application MajorationDegressifMaterielsEnergie
   acquis_en_1976 champ d'application MajorationDegressifMaterielsEnergie
@@ -144,4 +175,31 @@ champ d'application TestMajorationDegressifMaterielsEnergie:
   définition aide_fiscale.matériel_du_2_a_et_listé égal à vrai
   définition aide_fiscale.aide_fiscale_sur_commande égal à vrai
   assertion aide_fiscale.coefficient_spécial = Absent
+
+champ d'application TestMajorationDegressifMaterielsEnergie:
+  # LEGIARTI000006302279, date de début de la version : le cas s'applique dès le premier jour.
+  définition aide_dans_la_fenêtre.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; matériel listé acquis en 2002, dans la fenêtre, mais commande aidée : l'exclusion de l'aide reste en vigueur.
+  définition aide_dans_la_fenêtre.acquisition_ou_fabrication égal à |2002-06-15|
+  définition aide_dans_la_fenêtre.durée_normale égal à 5 an
+  définition aide_dans_la_fenêtre.matériel_du_2_a_et_listé égal à vrai
+  définition aide_dans_la_fenêtre.aide_fiscale_sur_commande égal à vrai
+  assertion aide_dans_la_fenêtre.coefficient_spécial = Absent
+
+  # LEGIARTI000006302279, date de début de la version : le cas s'applique dès le premier jour.
+  définition borne_2001.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; matériel listé acquis le ('2001-01-01', '1er janvier 2001'), cinq ans, sans aide : borne de la fenêtre.
+  définition borne_2001.acquisition_ou_fabrication égal à |2001-01-01|
+  définition borne_2001.durée_normale égal à 5 an
+  définition borne_2001.matériel_du_2_a_et_listé égal à vrai
+  définition borne_2001.aide_fiscale_sur_commande égal à faux
+  assertion borne_2001.coefficient_spécial = Présent contenu 2,5
+  # LEGIARTI000006302279, date de début de la version : le cas s'applique dès le premier jour.
+  définition borne_2003.date_d_application égal à |2002-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; matériel listé acquis le ('2003-01-01', '1er janvier 2003'), cinq ans, sans aide : borne de la fenêtre.
+  définition borne_2003.acquisition_ou_fabrication égal à |2003-01-01|
+  définition borne_2003.durée_normale égal à 5 an
+  définition borne_2003.matériel_du_2_a_et_listé égal à vrai
+  définition borne_2003.aide_fiscale_sur_commande égal à faux
+  assertion borne_2003.coefficient_spécial = Présent contenu 2,5
 ```
