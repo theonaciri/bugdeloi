@@ -12,6 +12,13 @@ import type { PageData } from './$types'
 
 let { data }: { data: PageData } = $props()
 
+// « : le Code …, le Code … et le Code … », tiré des codes chargés en base.
+const codeSuffix = $derived(
+  data.codeTitles.length > 0
+    ? ` : ${new Intl.ListFormat('fr', { type: 'conjunction' }).format(data.codeTitles.map((title) => `le ${title}`))}`
+    : '',
+)
+
 const levelDescriptions: Record<Level, string> = {
   N0: 'Le texte officiel est importé depuis LEGI avec son identifiant, ses dates de version et son empreinte numérique.',
   N1: 'La fiche classe chaque alinéa (calculable, entrée d’appréciation ou hors périmètre), confirme l’empreinte LEGI et propose une interface pour la traduction.',
@@ -338,9 +345,8 @@ const verdicts = [
       <div id="compteur-articles" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
         <dt class="font-display text-lg font-bold text-ink">Articles en vigueur recensés</dt>
         <dd class="leading-relaxed text-muted">
-          Ce compteur recense les versions applicables à la date de mise à jour de chaque code suivi : le Code général des
-          impôts, le Code de la sécurité sociale et le Code de la construction et de l’habitation. La DILA fournit les
-          dates de validité et l’état de chaque version, identifiée par un numéro unique LEGIARTI. Une version dont
+          Ce compteur recense les versions applicables à la date de mise à jour de chaque code suivi{codeSuffix}. La DILA
+          fournit les dates de validité et l’état de chaque version, identifiée par un numéro unique LEGIARTI. Une version dont
           l’abrogation est différée reste comptée jusqu’à la date d’effet de cette abrogation. Les versions antérieures
           restent accessibles en base pour consultation.
         </dd>
