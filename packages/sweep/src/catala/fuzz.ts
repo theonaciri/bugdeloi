@@ -167,6 +167,11 @@ export async function fuzzCorpus(options: FuzzOptions): Promise<FuzzRun> {
       const cached = Bun.file(join(cacheDir, `${key}.json`))
       if (await cached.exists()) {
         const records = (await cached.json()) as FuzzRecord[]
+        // Une entrée écrite avant ce contrôle peut contenir un échec de sonde : elle n'est pas réutilisée.
+        if (probeFailed(records)) {
+          pending.push(f)
+          continue
+        }
         results.set(f, { file: f, source: sources.get(f) ?? '', sha256: fileSha, records, cached: true })
         continue
       }

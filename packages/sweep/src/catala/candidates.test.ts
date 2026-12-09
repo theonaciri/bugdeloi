@@ -41,7 +41,9 @@ function result(
     source: SOURCE,
     sha256: 'f',
     cached: false,
-    records: [{ file: 'cgi/a.catala_fr', scope: 'A', status: 'ok', stats: { appels: 10 }, errors }],
+    records: [
+      { file: 'cgi/a.catala_fr', scope: 'A', status: 'ok', stats: { appels: 10, sans_erreur: 10 }, errors },
+    ],
     ...extra,
   }
 }
@@ -387,4 +389,23 @@ test('un échec inattendu de la sonde de falaise rend la traduction incomplète'
   )
   expect(probeFailed(sonde.records)).toBe(true)
   expect(probeFailed(result([]).records)).toBe(false)
+})
+
+test("un champ dont aucun calcul n'a abouti n'est pas couvert", () => {
+  const ecarte = {
+    ...result([]),
+    records: [
+      {
+        file: 'cgi/a.catala_fr',
+        scope: 'A',
+        status: 'ok' as const,
+        stats: { appels: 0, sans_erreur: 0, ecartees_garde: 10 },
+        errors: [],
+      },
+      { file: 'cgi/a.catala_fr', status: 'fin' as const },
+    ],
+  }
+  const covered = scanFuzzRun(ctx, { results: [ecarte] }, meta).covered ?? []
+  // L'article est parcouru, mais son champ n'a rien observé : un finding de ce champ n'est pas réconcilié.
+  expect(covered.some((k) => k.includes('#'))).toBe(false)
 })

@@ -234,7 +234,11 @@ export function scanFuzzRun(
     ...new Set(
       run.results.flatMap((r) => {
         const ids = articleHeaders(r.source).map((h) => h.legiarti)
-        const scopes = r.records.filter((x) => x.status === 'ok' && x.scope).map((x) => x.scope as string)
+        // Un champ n'est couvert que si au moins un calcul a abouti : si la garde ou les erreurs ont écarté
+        // toutes les entrées, rien n'a été observé, et l'absence d'un finding n'y prouve rien.
+        const scopes = r.records
+          .filter((x) => x.status === 'ok' && x.scope && Number(x.stats?.sans_erreur ?? 0) > 0)
+          .map((x) => x.scope as string)
         return [...ids, ...ids.flatMap((id) => scopes.map((s) => `${id}#${s}`))]
       }),
     ),
