@@ -1,5 +1,6 @@
 import {
   aLEuroEnCentimes,
+  arrondiEuro,
   domiciles,
   type Foyer,
   situations,
@@ -125,19 +126,23 @@ export function calculImpot2026(revenuNetImposableEuros: number, foyer: FoyerEte
   }
   // Réductions complémentaires : demi-parts de l'article 195 et part supplémentaire des veufs.
   const complement = euros(1801n) * BigInt(parts.quarts195 / 2) + (parts.veufAvecEnfants ? euros(2011n) : 0n)
-  const apresPlafond = max(brut, reference - avantage - complement)
+  // CGI 1657, 1 (LEGIARTI000051219510@2025-02-16) : la cotisation est arrondie à l'euro, puis les réductions.
+  const apresPlafond = arrondiEuro(max(brut, reference - avantage - complement))
 
   // CGI 197 I.3.
-  const refaction =
+  const refaction = arrondiEuro(
     foyer.domicileFiscal === 'GuyaneMayotte'
       ? min(euros(4050n), (apresPlafond * 40n) / 100n)
       : foyer.domicileFiscal === 'GuadeloupeMartiniqueRéunion'
         ? min(euros(2450n), (apresPlafond * 30n) / 100n)
-        : 0n
+        : 0n,
+  )
   // CGI 197 I.4.a.
   const apresRefaction = apresPlafond - refaction
-  const decoteTheorique = euros(parts.commune ? 1483n : 897n) - (apresRefaction * 4525n) / 10000n
-  const decote = min(apresRefaction, max(0n, decoteTheorique))
+  const decoteTheorique = arrondiEuro(
+    max(0n, euros(parts.commune ? 1483n : 897n) - (apresRefaction * 4525n) / 10000n),
+  )
+  const decote = min(apresRefaction, decoteTheorique)
   const arrondi = aLEuroEnCentimes(apresRefaction - decote)
 
   return {

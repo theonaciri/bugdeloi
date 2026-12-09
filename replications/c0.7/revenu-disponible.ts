@@ -232,17 +232,22 @@ export function simulerAmendementIR(
     const maxRed =
       (isParentIsole ? 4262 + (extraHalfParts - 2) * 1807 : extraHalfParts * 1807) +
       (isVeufEnfants ? 2011 : 0)
-    const apresQf = Math.max(brut, refImpot - maxRed)
-    const refaction =
+    // CGI 1657, 1 (LEGIARTI000051219510@2025-02-16), comme pour la loi en vigueur : la cotisation est
+    // arrondie à l'euro, puis la réfaction et la décote. L'écart mesure ainsi le seul amendement.
+    // La marge absorbe l'erreur des flottants sur une fraction de 0,50 € (comptée pour 1).
+    const aLEuro = (montant: number) => Math.floor(montant + 0.5 + 1e-9)
+    const apresQf = aLEuro(Math.max(brut, refImpot - maxRed))
+    const refaction = aLEuro(
       foyer.domicileFiscal === 'GuyaneMayotte'
         ? Math.min(4050, apresQf * 0.4)
         : foyer.domicileFiscal === 'GuadeloupeMartiniqueRéunion'
           ? Math.min(2450, apresQf * 0.3)
-          : 0
+          : 0,
+    )
     const apresRef = apresQf - refaction
     const forfaitDecote = isCouple ? 1483 : 897
-    const decote = Math.min(apresRef, Math.max(0, forfaitDecote - apresRef * 0.4525))
-    const arrondi = Math.round(apresRef - decote)
+    const decote = Math.min(apresRef, aLEuro(Math.max(0, forfaitDecote - apresRef * 0.4525)))
+    const arrondi = apresRef - decote
     const impotAjuste = arrondi < 61 ? 0 : arrondi
     return {
       loiEnVigueurEuros,
