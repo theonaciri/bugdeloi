@@ -52,6 +52,21 @@ export function diffPaths(a: unknown, b: unknown, path = '', out: Change[] = [])
   return out
 }
 
+/**
+ * Compare la preuve du certificat à la preuve recalculée. `changes` est borné à 25 chemins ;
+ * `recomputedProof` porte la preuve complète dès qu'elle diffère, pour qu'aucun changement ne se perde.
+ */
+export function compareProofs(stored: unknown, storedSha256: unknown, proof: unknown) {
+  const recomputed = hashOf(proof)
+  const same = recomputed === storedSha256
+  return {
+    recomputed,
+    same,
+    changes: same ? [] : diffPaths(stored, proof),
+    recomputedProof: same ? null : proof,
+  }
+}
+
 export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
   const [row] = await db.select().from(finding).where(eq(finding.id, id)).limit(1)
   if (!row) throw new Error(`Finding inconnu : ${id}`)
@@ -131,9 +146,11 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
         : 'Le détecteur ne produit plus cette anomalie : la base a changé depuis le certificat (nouveau lot DILA : version modifiée, article abrogé ou corrigé).',
     }
   }
-  const recomputed = hashOf(match.proof)
-  const same = recomputed === cert.proof_sha256
-  const changes = same ? [] : diffPaths(cert.proof, match.proof)
+  const { recomputed, same, changes, recomputedProof } = compareProofs(
+    cert.proof,
+    cert.proof_sha256,
+    match.proof,
+  )
   return {
     ...base,
     verdict: same ? 'identique' : 'différente',
@@ -141,7 +158,7 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
     recomputedProofSha256: recomputed,
     differences: changes.map((c) => c.path),
     changes,
-    recomputedProof: same ? null : match.proof,
+    recomputedProof,
     recomputedSignal: match.signal ?? null,
     note: same
       ? legiState.same
