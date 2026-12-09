@@ -43,6 +43,15 @@ function citationExcerpt(value: unknown) {
   return [{ before: '', marked: text, after: '' }]
 }
 
+function matchExcerpt(value: unknown) {
+  const { excerpt, expression } = object(value)
+  if (typeof excerpt !== 'string' || !excerpt) return []
+  const at = typeof expression === 'string' && expression ? excerpt.indexOf(expression) : -1
+  if (at < 0) return [{ before: '', marked: excerpt, after: '' }]
+  const end = at + (expression as string).length
+  return [{ before: excerpt.slice(0, at), marked: excerpt.slice(at, end), after: excerpt.slice(end) }]
+}
+
 export function findingEvidence(certificate: Record<string, unknown>) {
   const proof = object(certificate.proof)
   const hints = object(proof.hints)
@@ -58,6 +67,8 @@ export function findingEvidence(certificate: Record<string, unknown>) {
     ].flatMap((value) =>
       typeof value === 'string' && value ? [{ before: '', marked: value, after: '' }] : [],
     ),
+    // CADUC : seule l'expression relevée est surlignée dans son extrait.
+    ...array(proof.matches).flatMap(matchExcerpt),
   ]
   const source = version(proof.source) ?? version(array(proof.versions)[0])
   return {

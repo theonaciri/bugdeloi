@@ -1,4 +1,4 @@
-"""Recherche de CONFLIT et de VIDE dans les traductions Catala du corpus.
+"""Recherche de CONFLIT, de VIDE et de falaises locales dans les traductions Catala du corpus.
 
 Exécuté dans la sandbox Catala épinglée (réseau coupé, dossier de travail en lecture seule).
 Usage : python3 harness.py <corpus> <échantillons> <graine> <fichier relatif>...
@@ -7,7 +7,9 @@ Pour chaque fichier : compilation Python par clerk, puis appels de chaque champ 
 hors `#[test]` avec des entrées générées depuis les types de l'interface et des valeurs tirées du
 code (seuils ± 1, dates ± 1 jour). Avant chaque appel, les assertions qui ne lisent que des
 entrées sont évaluées : une entrée qui en viole une est écartée, même si le calcul aurait levé
-une erreur avant d'atteindre l'assertion. Chaque résultat est une ligne `@@FZ <json>` sur stdout.
+une erreur avant d'atteindre l'assertion. Après chaque appel réussi, une entrée argent tirée au
+sort est augmentée de 1 € : toute sortie argent qui varie alors de plus de 1 € est relevée
+(falaise locale). Chaque résultat est une ligne `@@FZ <json>` sur stdout.
 """
 import ast
 import contextlib
@@ -47,6 +49,8 @@ ENUM_DECL_RE = re.compile(r"déclaration énumération\s+([^\s:]+)\s*:\s*\n((?:\
 CASE_RE = re.compile(r"--\s*([^\s:]+)(?:\s+contenu\s+([^\n#]+))?")
 TEST_SCOPE_RE = re.compile(r"#\[test\]\s*\n\s*déclaration champ d'application\s+([^\s:]+)")
 SCOPE_RE = re.compile(r"déclaration champ d'application\s+([^\s:]+)")
+# Pas de la sonde de falaise : 1 € en centimes (AGENTS.md §4.4, FALAISE).
+CLIFF_STEP = 100
 RUNTIME_ERRORS = (rt.Conflict, rt.NoValue, rt.DivisionByZero, rt.ListEmpty, rt.DateError,
                   rt.NotSameLength, rt.UncomparableValues, rt.Impossible)
 
@@ -280,6 +284,66 @@ def input_guard(mod, fname):
     return namespace['__garde'], len(kept), skipped
 
 
+def money_of(v):
+    """Centimes d'une valeur argent, ou d'une valeur optionnelle présente ; sinon None."""
+    if isinstance(v, rt.Money):
+        return int(v)
+    if isinstance(v, rt.Option) and isinstance(getattr(v, 'value', None), rt.Money):
+        return int(v.value)
+    return None
+
+
+def money_outputs(res):
+    out = {}
+    for f in getattr(type(res), 'fields', None) or []:
+        c = money_of(getattr(res, f, None))
+        if c is not None:
+            out[f] = c
+    return out
+
+
+def probe_cliff(fn, guard, in_cls, args, field, res, cliffs, stats):
+    """Sonde de falaise locale : recalcule avec `field` augmenté de 1 €, puis de 2 €. Une sortie argent
+    est relevée quand la variation du premier euro et celle du second diffèrent de plus de 1 € : c'est
+    un saut, pas une pente (une formule proportionnelle donne deux variations égales). Une erreur Catala
+    ou une assertion violée à la sonde est ignorée : l'entrée n'a pas de sortie comparable, et le tirage
+    principal rencontre ces erreurs de toute façon. Toute autre exception est comptée dans
+    `sonde_echecs` : la sonde n'a pas observé ce qu'elle devait, et le champ n'est pas couvert."""
+    base = money_of(args[field])
+    wrap = isinstance(args[field], rt.Option)
+    outs = []
+    for step in (CLIFF_STEP, 2 * CLIFF_STEP):
+        args2 = dict(args)
+        moved = rt.Money(base + step)
+        args2[field] = rt.Option(moved) if wrap else moved
+        value2 = in_cls(**args2)
+        try:
+            if guard is not None:
+                guard(value2)
+            outs.append(money_outputs(fn(value2)))
+        except (rt.AssertionFailed, *RUNTIME_ERRORS):
+            return
+        except Exception as e:  # erreur du harnais ou du runtime : la sonde n'a rien observé
+            stats['sonde_echecs'] = stats.get('sonde_echecs', 0) + 1
+            stats.setdefault('sonde_exemple', repr(e)[:300])
+            return
+    before = money_outputs(res)
+    after, after2 = outs
+    for out in sorted(before.keys() & after.keys() & after2.keys()):
+        jump = (after[out] - before[out]) - (after2[out] - after[out])
+        if abs(jump) <= CLIFF_STEP:
+            continue
+        key = (field, out)
+        cur = cliffs.get(key)
+        if cur is None:
+            cur = cliffs[key] = {'input_field': field, 'output_field': out, 'count': 0, 'delta': 0}
+        cur['count'] += 1
+        if abs(jump) > abs(cur['delta']):
+            cur.update({'delta': jump, 'input_before': base, 'output_before': before[out],
+                        'output_after': after[out], 'output_after2': after2[out],
+                        'input': {k: to_jsonable(v) for k, v in args.items()}})
+
+
 def run_file(rel, idx):
     raw, mod, shift = build(rel, idx)
     code = code_blocks(raw)
@@ -292,6 +356,8 @@ def run_file(rel, idx):
              if callable(f) and getattr(f, '__module__', '') == mod.__name__ and not isinstance(f, type)}
     for scope in scopes:
         rng = random.Random(f'{SEED}:{rel}:{scope}')
+        # Générateur distinct pour la sonde : les tirages de Gen restent ceux de la version 1.0.0.
+        probe_rng = random.Random(f'{SEED}:sonde:{rel}:{scope}')
         gen = Gen(mod, raw, pools, rng)
         fname = snake(scope)
         if fname not in funcs:
@@ -308,6 +374,11 @@ def run_file(rel, idx):
         stats = {'appels': 0, 'sans_erreur': 0, 'ecartees_garde': 0, 'ecartees_assertion': 0, 'autres': 0,
                  'assertions_sur_entrees': guarded, 'assertions_sur_calculs': unguarded}
         found = {}
+        cliffs = {}
+        # Entrées argent, et entrées `optionnel de argent` (sondées seulement quand elles sont présentes).
+        money_fields = [f for f in in_cls.fields
+                        if (typing.get_origin(hints[f]) or hints[f]) is rt.Money
+                        or (typing.get_origin(hints[f]) is rt.Option and typing.get_args(hints[f])[:1] == (rt.Money,))]
         for _ in range(SAMPLES):
             try:
                 args = {f: gen.value(hints[f], f) for f in in_cls.fields}
@@ -324,8 +395,11 @@ def run_file(rel, idx):
                         continue
                 stats['appels'] += 1
                 try:
-                    fn(value)
+                    res = fn(value)
                     stats['sans_erreur'] += 1
+                    present = [f for f in money_fields if money_of(args[f]) is not None]
+                    if present:
+                        probe_cliff(fn, guard, in_cls, args, probe_rng.choice(present), res, cliffs, stats)
                 except rt.AssertionFailed:
                     stats['ecartees_assertion'] += 1
                 except RUNTIME_ERRORS as e:
@@ -342,7 +416,8 @@ def run_file(rel, idx):
                     stats['autres'] += 1
                     stats.setdefault('autre_exemple', repr(e)[:300])
         emit({'file': rel, 'scope': scope, 'status': 'ok', 'stats': stats,
-              'errors': sorted(found.values(), key=lambda x: (x['kind'], json.dumps(x['positions'])))})
+              'errors': sorted(found.values(), key=lambda x: (x['kind'], json.dumps(x['positions']))),
+              'cliffs': sorted(cliffs.values(), key=lambda x: (x['input_field'], x['output_field']))})
     shutil.rmtree(f'{BUILD_ROOT}/w{idx}', ignore_errors=True)
     # Marqueur de fin : sans lui, le parcours du fichier est incomplet et n'est pas mis en cache.
     emit({'file': rel, 'status': 'fin'})

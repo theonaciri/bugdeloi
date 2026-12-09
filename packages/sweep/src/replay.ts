@@ -9,6 +9,7 @@ import { canonicalJson, hashOf } from './certificate.ts'
 import { fingerprintOf, pinnedStates } from './certificate-builder.ts'
 import { loadContext } from './context.ts'
 import { detectorByName } from './detectors/index.ts'
+import { certificateScope, coveredSource } from './run.ts'
 import { detectorId, runDetector } from './types.ts'
 
 export type ReplayVerdict = 'identique' | 'différente' | 'introuvable' | 'non_concluant'
@@ -22,10 +23,23 @@ export interface ReplayResult {
   recomputedProofSha256: string | null
   /** Chemins (notation pointée) où la preuve recalculée diffère de la preuve stockée. */
   differences: string[]
+  /** Valeurs stockée et recalculée à chacun de ces chemins (au plus 25). */
+  changes: Change[]
+  /** Preuve recalculée complète quand elle diffère (aucune limite de chemins), sinon null. */
+  recomputedProof: unknown
+
+  /** Force de l'indice recalculée (null si le rejeu ne produit pas le finding). */
+  recomputedSignal: string | null
   note: string
 }
 
-function diffPaths(a: unknown, b: unknown, path = '', out: string[] = []): string[] {
+export interface Change {
+  path: string
+  stored: unknown
+  recomputed: unknown
+}
+
+export function diffPaths(a: unknown, b: unknown, path = '', out: Change[] = []): Change[] {
   if (out.length >= 25) return out
   if (canonicalJson(a) === canonicalJson(b)) return out
   const isObj = (x: unknown): x is Record<string, unknown> =>
@@ -35,8 +49,23 @@ function diffPaths(a: unknown, b: unknown, path = '', out: string[] = []): strin
       diffPaths(a[k], b[k], path ? `${path}.${k}` : k, out)
   } else if (Array.isArray(a) && Array.isArray(b)) {
     for (let i = 0; i < Math.max(a.length, b.length); i++) diffPaths(a[i], b[i], `${path}[${i}]`, out)
-  } else out.push(path || '(racine)')
+  } else out.push({ path: path || '(racine)', stored: a ?? null, recomputed: b ?? null })
   return out
+}
+
+/**
+ * Compare la preuve du certificat à la preuve recalculée. `changes` est borné à 25 chemins ;
+ * `recomputedProof` porte la preuve complète dès qu'elle diffère, pour qu'aucun changement ne se perde.
+ */
+export function compareProofs(stored: unknown, storedSha256: unknown, proof: unknown) {
+  const recomputed = hashOf(proof)
+  const same = recomputed === storedSha256
+  return {
+    recomputed,
+    same,
+    changes: same ? [] : diffPaths(stored, proof),
+    recomputedProof: same ? null : proof,
+  }
 }
 
 export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
@@ -70,6 +99,9 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
       legiState: { same: false, stored: cert.pinned?.legi_state ?? null, current: null },
       recomputedProofSha256: null,
       differences: [],
+      changes: [],
+      recomputedProof: null,
+      recomputedSignal: null,
       note: !detector
         ? `Détecteur « ${name} » absent de ce dépôt.`
         : 'Certificat sans source_id, empreinte ou preuve.',
@@ -84,14 +116,23 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
     stored: cert.pinned?.legi_state ?? null,
     current,
   }
-  if (!match && result.incomplete?.includes(cert.source_id)) {
+  const uncovered = !coveredSource(
+    cert.source_id,
+    new Set(result.incomplete ?? []),
+    result.covered ? new Set(result.covered) : undefined,
+    certificateScope(cert),
+  )
+  if (!match && uncovered) {
     return {
       ...base,
       verdict: 'non_concluant',
       legiState,
       recomputedProofSha256: null,
       differences: [],
-      note: "L'exécution n'a pas couvert entièrement la traduction de cette source (échec ou interruption) : le rejeu ne conclut pas.",
+      changes: [],
+      recomputedProof: null,
+      recomputedSignal: null,
+      note: "L'exécution n'a pas couvert entièrement cette source (échec, interruption ou plus aucune traduction) : le rejeu ne conclut pas.",
     }
   }
   if (!match) {
@@ -101,19 +142,28 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
       legiState,
       recomputedProofSha256: null,
       differences: [],
+      changes: [],
+      recomputedProof: null,
+      recomputedSignal: null,
       note: legiState.same
         ? 'Le détecteur ne produit plus cette anomalie sur une base pourtant identique (changement de détecteur ?).'
         : 'Le détecteur ne produit plus cette anomalie : la base a changé depuis le certificat (nouveau lot DILA : version modifiée, article abrogé ou corrigé).',
     }
   }
-  const recomputed = hashOf(match.proof)
-  const same = recomputed === cert.proof_sha256
+  const { recomputed, same, changes, recomputedProof } = compareProofs(
+    cert.proof,
+    cert.proof_sha256,
+    match.proof,
+  )
   return {
     ...base,
     verdict: same ? 'identique' : 'différente',
     legiState,
     recomputedProofSha256: recomputed,
-    differences: same ? [] : diffPaths(cert.proof, match.proof),
+    differences: changes.map((c) => c.path),
+    changes,
+    recomputedProof,
+    recomputedSignal: match.signal ?? null,
     note: same
       ? legiState.same
         ? 'La preuve recalculée depuis la base est identique, à la même date de projection et au même lot DILA.'

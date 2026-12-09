@@ -146,7 +146,7 @@ Pour faire monter un nœud vers **N4 Éprouvé**, utilise `bun scripts/run-n4.ts
 
 ```yaml
 id: F-2026-0001
-type: FALAISE # REF_MORTE | NUMEROTATION | SYNTAXE | CONFLIT | VIDE | FALAISE | ARRONDI | DIVERGENCE_DOCTRINE | DIVERGENCE_SIMULATEUR | AMBIGUITE
+type: FALAISE # REF_MORTE | NUMEROTATION | SYNTAXE | CONFLIT | VIDE | FALAISE | ARRONDI | DIVERGENCE_DOCTRINE | DIVERGENCE_SIMULATEUR | AMBIGUITE | CADUC
 status: candidate # candidate → reproduced → qualified (facultatif) ou published (mise en avant consignée) | rejected (mainteneur) | withdrawn (machine)
 claim: "Une phrase factuelle, sans adjectif."
 legal_units: [LEGIARTI…@<version>]
@@ -173,11 +173,23 @@ Définitions précises :
   seulement : les renvois « dans sa rédaction antérieure » et les dispositions transitoires sont légitimes.
 - `FALAISE` : deux foyers ne différant que d'un revenu brut `r` et `r + δ` (δ ≤ 1 €, ou le plus petit
   pas significatif) tels que le revenu disponible **baisse**, ou taux marginal effectif > 100 %.
+  Candidat local (sous-type `discontinuite_locale`) : dans une seule traduction, la variation d'une
+  sortie monétaire quand une entrée monétaire gagne 1 € diffère de plus de 1 € de sa variation à l'euro
+  suivant (un saut, et non une pente). Le sens de la variation pour le revenu disponible reste à établir
+  en chaînant les articles.
 - `ARRONDI` : deux placements d'arrondi compatibles avec le texte donnent un écart > 1 €.
 - `CONFLIT` / `VIDE` : erreur Catala de conflit d'exceptions / de cas non couvert, sur une entrée
   **réaliste** (respectant les contraintes de l'interface).
 - `AMBIGUITE` : deux traductions indépendantes, chacune défendable par une lecture citée du texte,
   divergent sur une entrée donnée.
+- `CADUC` : un article **en vigueur** à la date D dont le texte ne s'applique qu'à une période close
+  avant D (« jusqu'au 31 décembre 1995 », « au titre des années 2018 à 2020 »), ou qui exprime un
+  montant en francs. Candidat seulement : une disposition close peut régir des situations passées
+  encore en cours (contentieux, reports).
+
+**Force de l'indice.** Un détecteur peut consigner `certificate.signal` : `fort`, `moyen` ou `faible`,
+selon une règle écrite dans le détecteur. Un constat faible n'est jamais écarté pour sa faiblesse :
+il est compté, listé et affiché avec son libellé (« Indice faible »).
 
 **Décision du 04/12/2026.** Un constat est compté, listé et peut être mis en avant dès sa détection
 par un programme. Les statuts actifs sont `candidate`, `reproduced`, `qualified` et `published`.

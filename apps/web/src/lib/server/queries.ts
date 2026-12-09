@@ -20,6 +20,7 @@ import { findingArticle, findingEvidence } from '@bugdeloi/core/finding-certific
 import {
   ABROGATED_REFERENCE_TYPE,
   FINDING_ID_RE,
+  FINDING_SIGNAL_LABEL,
   FINDING_STATUS_LABEL,
   FINDING_STATUSES,
   FINDING_TYPE_LABEL,
@@ -29,6 +30,7 @@ import {
   findingCategory,
   findingQualification,
   isFindingCategory,
+  isFindingSignal,
   isFindingStage,
   isFindingStatus,
   PUBLIC_FINDING_STATUSES,
@@ -1417,6 +1419,7 @@ const previewFields = {
   proof: sql<unknown>`${finding.certificate}->'proof'`,
   reproduction: sql<unknown>`${finding.certificate}->'independent_reproduction'`,
   reproductionDila: sql<unknown>`${finding.certificate}->'independent_reproduction_dila_xml'`,
+  signal: sql<unknown>`${finding.certificate}->'signal'`,
   articleCode: legalText.shortTitle,
   articleNum: legalArticle.num,
 }
@@ -1470,8 +1473,14 @@ function findingPreview(row: FindingPreviewRow): FindingPreview {
     reproductionSource: typeof reproduction.source === 'string' ? reproduction.source : null,
     reproductionVerdict: typeof reproduction.verdict === 'string' ? reproduction.verdict : null,
     statusLabel: isFindingStatus(row.status) ? FINDING_STATUS_LABEL[row.status] : row.status,
+    signalLabel: signalLabel(row.signal),
     removalReason: removalReason(row.status, row),
   }
+}
+
+/** Libellé de la force de l'indice, s'il est consigné dans le certificat. */
+function signalLabel(value: unknown): string | null {
+  return isFindingSignal(value) ? FINDING_SIGNAL_LABEL[value] : null
 }
 
 function findingCodeFilter(code: CodeKey | undefined) {
@@ -1641,6 +1650,7 @@ export async function findingDetail(id: string, database = db()) {
     type: row.type,
     category: findingCategory(row.type),
     statusLabel: isFindingStatus(row.status) ? FINDING_STATUS_LABEL[row.status] : row.status,
+    signalLabel: signalLabel(row.certificate.signal),
     removalReason: removalReason(row.status, row.certificate),
     ...workingEvidence(row.certificate),
     certificate: JSON.stringify(row.certificate, null, 2),
