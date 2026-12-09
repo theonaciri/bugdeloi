@@ -9,6 +9,7 @@ import { canonicalJson, hashOf } from './certificate.ts'
 import { fingerprintOf, pinnedStates } from './certificate-builder.ts'
 import { loadContext } from './context.ts'
 import { detectorByName } from './detectors/index.ts'
+import { certificateScope, coveredSource } from './run.ts'
 import { detectorId, runDetector } from './types.ts'
 
 export type ReplayVerdict = 'identique' | 'différente' | 'introuvable' | 'non_concluant'
@@ -50,6 +51,21 @@ export function diffPaths(a: unknown, b: unknown, path = '', out: Change[] = [])
     for (let i = 0; i < Math.max(a.length, b.length); i++) diffPaths(a[i], b[i], `${path}[${i}]`, out)
   } else out.push({ path: path || '(racine)', stored: a ?? null, recomputed: b ?? null })
   return out
+}
+
+/**
+ * Compare la preuve du certificat à la preuve recalculée. `changes` est borné à 25 chemins ;
+ * `recomputedProof` porte la preuve complète dès qu'elle diffère, pour qu'aucun changement ne se perde.
+ */
+export function compareProofs(stored: unknown, storedSha256: unknown, proof: unknown) {
+  const recomputed = hashOf(proof)
+  const same = recomputed === storedSha256
+  return {
+    recomputed,
+    same,
+    changes: same ? [] : diffPaths(stored, proof),
+    recomputedProof: same ? null : proof,
+  }
 }
 
 export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
@@ -100,7 +116,13 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
     stored: cert.pinned?.legi_state ?? null,
     current,
   }
-  if (!match && result.incomplete?.includes(cert.source_id)) {
+  const uncovered = !coveredSource(
+    cert.source_id,
+    new Set(result.incomplete ?? []),
+    result.covered ? new Set(result.covered) : undefined,
+    certificateScope(cert),
+  )
+  if (!match && uncovered) {
     return {
       ...base,
       verdict: 'non_concluant',
@@ -110,7 +132,7 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
       changes: [],
       recomputedProof: null,
       recomputedSignal: null,
-      note: "L'exécution n'a pas couvert entièrement la traduction de cette source (échec ou interruption) : le rejeu ne conclut pas.",
+      note: "L'exécution n'a pas couvert entièrement cette source (échec, interruption ou plus aucune traduction) : le rejeu ne conclut pas.",
     }
   }
   if (!match) {
@@ -128,9 +150,11 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
         : 'Le détecteur ne produit plus cette anomalie : la base a changé depuis le certificat (nouveau lot DILA : version modifiée, article abrogé ou corrigé).',
     }
   }
-  const recomputed = hashOf(match.proof)
-  const same = recomputed === cert.proof_sha256
-  const changes = same ? [] : diffPaths(cert.proof, match.proof)
+  const { recomputed, same, changes, recomputedProof } = compareProofs(
+    cert.proof,
+    cert.proof_sha256,
+    match.proof,
+  )
   return {
     ...base,
     verdict: same ? 'identique' : 'différente',
@@ -138,7 +162,7 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
     recomputedProofSha256: recomputed,
     differences: changes.map((c) => c.path),
     changes,
-    recomputedProof: same ? null : match.proof,
+    recomputedProof,
     recomputedSignal: match.signal ?? null,
     note: same
       ? legiState.same

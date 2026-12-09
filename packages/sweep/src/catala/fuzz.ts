@@ -87,6 +87,22 @@ const HARNESS = fileURLToPath(new URL('./harness.py', import.meta.url))
 const defaultCacheDir = () =>
   join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'bugdeloi', 'catala-defauts')
 
+/** Une sonde de falaise a échoué hors erreur Catala : le parcours n'est pas réutilisable. */
+export function probeFailed(records: readonly FuzzRecord[]): boolean {
+  return records.some((r) => Number(r.stats?.sonde_echecs ?? 0) > 0)
+}
+
+/**
+ * Entrée de cache réutilisable, ou null. Une entrée écrite avant le contrôle des sondes peut contenir un
+ * échec de sonde : elle n'est pas réutilisée, et la traduction est réexécutée.
+ */
+export async function readCache(cacheDir: string, key: string): Promise<FuzzRecord[] | null> {
+  const cached = Bun.file(join(cacheDir, `${key}.json`))
+  if (!(await cached.exists())) return null
+  const records = (await cached.json()) as FuzzRecord[]
+  return probeFailed(records) ? null : records
+}
+
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
 
 async function walk(dir: string, root: string, out: string[]) {
@@ -159,9 +175,8 @@ export async function fuzzCorpus(options: FuzzOptions): Promise<FuzzRun> {
   for (const f of files) {
     const { fileSha, key } = keyOf(f)
     if (!options.fresh) {
-      const cached = Bun.file(join(cacheDir, `${key}.json`))
-      if (await cached.exists()) {
-        const records = (await cached.json()) as FuzzRecord[]
+      const records = await readCache(cacheDir, key)
+      if (records) {
         results.set(f, { file: f, source: sources.get(f) ?? '', sha256: fileSha, records, cached: true })
         continue
       }
@@ -204,10 +219,10 @@ export async function fuzzCorpus(options: FuzzOptions): Promise<FuzzRun> {
           log(`lot ${i / batchSize + 1} : sortie ${run.exitCode}${run.timedOut ? ' (délai dépassé)' : ''}`)
         for (const f of batch) {
           const own = records.filter((r) => r.file === f)
-          // Seul un parcours terminé (marqueur `fin`) et sans échec va en cache ; sinon le fichier est
-          // retenté au passage suivant, et les résultats partiels restent visibles dans les notes.
+          // Seul un parcours terminé (marqueur `fin`), sans échec ni échec de sonde, va en cache ; sinon le
+          // fichier est retenté au passage suivant, et les résultats partiels restent visibles dans les notes.
           const finished = own.some((r) => r.status === 'fin')
-          const complete = finished && !own.some((r) => r.status === 'echec')
+          const complete = finished && !own.some((r) => r.status === 'echec') && !probeFailed(own)
           const recs: FuzzRecord[] = finished
             ? own
             : [

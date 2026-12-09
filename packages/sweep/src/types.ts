@@ -115,6 +115,12 @@ export interface ScanResult {
   notes?: Record<string, Array<Record<string, unknown>>>
   /** Sources que l'exécution n'a pas entièrement couvertes : un rejeu sans correspondance n'y conclut rien. */
   incomplete?: string[]
+  /**
+   * Sources que l'exécution a entièrement couvertes, quand le détecteur ne lit pas toutes les versions en
+   * vigueur (traductions Catala). Absent : toutes les sources des codes demandés sont couvertes. Un finding
+   * dont la source n'y figure pas n'est ni retiré ni jugé introuvable.
+   */
+  covered?: string[]
 }
 
 export interface Detector {

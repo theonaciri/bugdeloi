@@ -165,6 +165,7 @@ export async function runSweep(db: Db, options: RunOptions = {}): Promise<RunSum
             new Set(withFp.map(({ fp }) => fp)),
             codeSet,
             new Set(result.incomplete ?? []),
+            result.covered ? new Set(result.covered) : undefined,
           )
           const persisted = await insertCandidates(tx, ctx, detector, withFp, id)
           outcome.new = persisted.added
@@ -221,6 +222,32 @@ function lockFindings(tx: SweepTransaction) {
 }
 
 /** Réconcilie uniquement les versions antérieures et les sources du périmètre balayé. */
+/**
+ * Une disparition ne vaut correction que si l'exécution a couvert la source : ni incomplète, ni absente de la
+ * liste des sources couvertes quand le détecteur la déclare (plus aucune traduction, en-tête illisible).
+ */
+export function coveredSource(
+  sourceId: unknown,
+  uncovered: ReadonlySet<string>,
+  covered: ReadonlySet<string> | undefined,
+  scope?: unknown,
+): boolean {
+  if (typeof sourceId !== 'string') return covered === undefined
+  if (uncovered.has(sourceId)) return false
+  if (covered === undefined) return true
+  // Le champ consigné dans le certificat doit avoir été exécuté, pas seulement un autre champ de l'article.
+  return typeof scope === 'string' && scope !== ''
+    ? covered.has(`${sourceId}#${scope}`)
+    : covered.has(sourceId)
+}
+
+/** Champ d'application consigné dans le certificat d'un finding Catala, s'il y en a un. */
+export function certificateScope(certificate: unknown): string | undefined {
+  const scope = (certificate as { proof?: { translation?: { scope?: unknown } } } | null)?.proof?.translation
+    ?.scope
+  return typeof scope === 'string' ? scope : undefined
+}
+
 async function reconcileVersion(
   tx: SweepTransaction,
   ctx: SweepContext,
@@ -229,6 +256,8 @@ async function reconcileVersion(
   codes: ReadonlySet<string>,
   /** Sources que l'exécution n'a pas couvertes : leurs findings ne sont ni retirés ni bloquants. */
   uncovered: ReadonlySet<string> = new Set(),
+  /** Sources couvertes, si le détecteur les déclare : une autre source n'est jamais réconciliée. */
+  covered?: ReadonlySet<string>,
 ) {
   const current = detectorId(detector)
   const prefix = `${detector.name}@`
@@ -254,7 +283,7 @@ async function reconcileVersion(
     if (!code || !codes.has(code)) continue
 
     const present = produced.has(fp)
-    if (!present && typeof sourceId === 'string' && uncovered.has(sourceId)) continue
+    if (!present && !coveredSource(sourceId, uncovered, covered, certificateScope(row.certificate))) continue
     // Un finding `rejected` est déjà écarté par un verdict humain et présenté au cimetière : sa disparition
     // ne change rien et ne bloque pas le balayage. C'est la transition qui débloque un finding
     // `qualified` ou `published` disparu : le mainteneur le rejette, puis relance le balayage.

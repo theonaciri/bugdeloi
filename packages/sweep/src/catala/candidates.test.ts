@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { detector, selectTranslation } from '../detectors/catala-defauts.ts'
 import { ctxOf } from '../fixtures.ts'
 import { collectCandidates } from '../run.ts'
 import { articleAt, articleHeaders, cliffSignal, excerpt, scanFuzzRun } from './candidates.ts'
-import { type FileResult, parseHarnessOutput } from './fuzz.ts'
+import { type FileResult, parseHarnessOutput, probeFailed, readCache } from './fuzz.ts'
 
 const SOURCE = [
   '#### Article 1|LEGIARTI000000000001', // 1
@@ -41,7 +44,9 @@ function result(
     source: SOURCE,
     sha256: 'f',
     cached: false,
-    records: [{ file: 'cgi/a.catala_fr', scope: 'A', status: 'ok', stats: { appels: 10 }, errors }],
+    records: [
+      { file: 'cgi/a.catala_fr', scope: 'A', status: 'ok', stats: { appels: 10, sans_erreur: 10 }, errors },
+    ],
     ...extra,
   }
 }
@@ -205,6 +210,23 @@ test('une traduction sans champ hors #[test] est incomplète : rien n’a été 
     'LEGIARTI000000000001',
     'LEGIARTI000000000002',
   ])
+  expect(scanFuzzRun(ctx, { results: [vide] }, meta).covered).toEqual([])
+})
+
+test('les sources couvertes sont celles des traductions exécutées en entier', () => {
+  const done = {
+    ...result([]),
+    records: [...result([]).records, { file: 'cgi/a.catala_fr', status: 'fin' as const }],
+  }
+  // Chaque article, et chaque champ exécuté de cet article.
+  expect(scanFuzzRun(ctx, { results: [done] }, meta).covered).toEqual([
+    'LEGIARTI000000000001',
+    'LEGIARTI000000000001#A',
+    'LEGIARTI000000000002',
+    'LEGIARTI000000000002#A',
+  ])
+  // Plus aucune traduction : aucune source couverte, donc rien n'est retiré.
+  expect(scanFuzzRun(ctx, { results: [] }, meta).covered).toEqual([])
 })
 
 test("un champ non exécuté rend la traduction incomplète, et une empreinte en double n'est gardée qu'une fois", () => {
@@ -344,4 +366,77 @@ describe('catala-defauts : falaises locales', () => {
     }
     expect(scanFuzzRun(ctx, { results: [done] }, meta).incomplete).toEqual(['LEGIARTI000000000099'])
   })
+})
+
+test('un échec inattendu de la sonde de falaise rend la traduction incomplète', () => {
+  const sonde = {
+    ...result([]),
+    records: [
+      {
+        file: 'cgi/a.catala_fr',
+        scope: 'A',
+        status: 'ok' as const,
+        stats: { appels: 10, sonde_echecs: 2, sonde_exemple: "KeyError('x')" },
+        errors: [],
+      },
+      { file: 'cgi/a.catala_fr', status: 'fin' as const },
+    ],
+  }
+  const scan = scanFuzzRun(ctx, { results: [sonde] }, meta)
+  expect(scan.incomplete).toEqual(['LEGIARTI000000000001', 'LEGIARTI000000000002'])
+  expect(scan.covered).toEqual([])
+  // Compté dans le bilan et listé dans les notes.
+  expect(scan.stats.echecs_de_sonde).toBe(2)
+  expect(scan.notes?.traductions_non_executees).toContainEqual(
+    // Le compteur du champ accompagne l'exemple d'exception.
+    expect.objectContaining({
+      file: 'cgi/a.catala_fr',
+      scope: 'A',
+      status: 'sonde',
+      occurrences: 2,
+      error: "KeyError('x')",
+    }),
+  )
+  expect(probeFailed(sonde.records)).toBe(true)
+  expect(probeFailed(result([]).records)).toBe(false)
+})
+
+test("un champ dont aucun calcul n'a abouti n'est pas couvert", () => {
+  const ecarte = {
+    ...result([]),
+    records: [
+      {
+        file: 'cgi/a.catala_fr',
+        scope: 'A',
+        status: 'ok' as const,
+        stats: { appels: 0, sans_erreur: 0, ecartees_garde: 10 },
+        errors: [],
+      },
+      { file: 'cgi/a.catala_fr', status: 'fin' as const },
+    ],
+  }
+  const covered = scanFuzzRun(ctx, { results: [ecarte] }, meta).covered ?? []
+  // L'article est parcouru, mais son champ n'a rien observé : un finding de ce champ n'est pas réconcilié.
+  expect(covered.some((k) => k.includes('#'))).toBe(false)
+})
+
+test("une ancienne entrée de cache contenant un échec de sonde n'est pas relue", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'bdl-cache-'))
+  try {
+    const ok = [
+      { file: 'a', scope: 'A', status: 'ok', stats: { appels: 1, sans_erreur: 1 } },
+      { file: 'a', status: 'fin' },
+    ]
+    const sonde = [
+      { file: 'a', scope: 'A', status: 'ok', stats: { appels: 1, sonde_echecs: 1 } },
+      { file: 'a', status: 'fin' },
+    ]
+    await writeFile(join(dir, 'ok.json'), JSON.stringify(ok))
+    await writeFile(join(dir, 'sonde.json'), JSON.stringify(sonde))
+    expect(await readCache(dir, 'ok')).toEqual(ok as never)
+    expect(await readCache(dir, 'sonde')).toBeNull()
+    expect(await readCache(dir, 'absente')).toBeNull()
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
