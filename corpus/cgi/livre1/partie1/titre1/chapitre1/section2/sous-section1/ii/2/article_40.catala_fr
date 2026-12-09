@@ -51,6 +51,7 @@ déclaration champ d'application RéinvestissementPlusValues40:
   interne date_limite_de_remploi contenu date
   interne remploi_admissible contenu argent
   interne remplois_admissibles contenu liste de RéinvestissementPlusValues40Remploi
+  interne remplois_dans_le_délai contenu liste de RéinvestissementPlusValues40Remploi
   interne engagement_annexé contenu booléen
   interne requis_connu contenu booléen
   interne engagement_couvre_requis contenu booléen
@@ -89,7 +90,27 @@ champ d'application RéinvestissementPlusValues40:
       et candidat.date_du_remploi <= date_limite_de_remploi
       et candidat.date_du_remploi <= date_d_observation
 
+  # CGI, article 40, I : remplois effectués dans le délai et au plus tard à la date d'observation.
+  définition remplois_dans_le_délai égal à
+    liste de candidat parmi remplois tel que
+      candidat.date_du_remploi <= date_limite_de_remploi
+      et candidat.date_du_remploi <= date_d_observation
+
+  # CGI, article 40, I : somme des remplois dans le délai.
+  étiquette remploi_dans_le_délai
   définition remploi_admissible égal à
+    Argent.somme de (transforme chaque remploi parmi remplois_dans_le_délai en remploi.montant)
+
+  # CGI, article 40, I, « Toutefois, le remploi ainsi prévu ne peut pas être effectué en l'achat de lingots de
+  # métaux précieux et de pièces d'or, en l'acquisition de biens meubles ou immeubles présentant un caractère
+  # somptuaire..., ni en l'achat ou la souscription d'actions de sociétés d'investissement » : un remploi de ce
+  # type n'entre pas dans le total, qui ne retient que les remplois hors exclusions.
+  exception remploi_dans_le_délai
+  définition remploi_admissible sous condition
+    # CGI, article 40, I, « Toutefois » : au moins un remploi de nature exclue (la comparaison à 0 compte les remplois).
+    (nombre de (liste de candidat parmi remplois_dans_le_délai tel que
+       non candidat.appréciation_immobilisation_dans_entreprise_hors_exclusions)) > 0
+  conséquence égal à
     Argent.somme de (transforme chaque remploi parmi remplois_admissibles en remploi.montant)
 
   # CGI, article 40, I, troisième phrase : l'engagement doit être annexé à la déclaration des résultats.
@@ -239,6 +260,7 @@ déclaration champ d'application TestRéinvestissementPlusValues40:
   deux_remplois champ d'application RéinvestissementPlusValues40
   tardif champ d'application RéinvestissementPlusValues40
   exclu champ d'application RéinvestissementPlusValues40
+  mélange champ d'application RéinvestissementPlusValues40
   insuffisant champ d'application RéinvestissementPlusValues40
   dernier_jour champ d'application RéinvestissementPlusValues40
   remploi_futur champ d'application RéinvestissementPlusValues40
@@ -349,6 +371,25 @@ champ d'application TestRéinvestissementPlusValues40:
     -- Présent contenu q : q.montant = 100 € et q.date_limite = |1981-12-31|
     -- Absent : faux)
   assertion (selon exclu.traitement_ultérieur sous forme
+    -- Présent contenu t : (selon t sous forme
+       -- RéintégréAuBénéfice contenu x : x.exercice = 1981 et x.montant = 40 €
+       -- EnCoursAvantLÉchéance : faux
+       -- AffectéÀLAmortissement : faux
+       -- TraitementÀQualifier : faux)
+    -- Absent : faux)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition mélange.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un remploi exclu de 100 € et un remploi admissible de 50 € : seul le second compte.
+  définition mélange.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition mélange.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition mélange.plus_value_ou_profit_admissible égal à 40 €
+  définition mélange.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition mélange.clôture_de_l_exercice égal à |1978-12-31|
+  définition mélange.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: vrai -- montant_promis: 100 € }
+  définition mélange.remplois égal à [RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1980-05-01| -- montant: 100 € -- prix_de_revient: 100 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: faux }; RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1980-05-01| -- montant: 50 € -- prix_de_revient: 50 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: vrai }]
+  définition mélange.date_d_observation égal à |1982-06-01|
+  définition mélange.exercice_d_expiration_du_délai égal à 1981
+  assertion (selon mélange.traitement_ultérieur sous forme
     -- Présent contenu t : (selon t sous forme
        -- RéintégréAuBénéfice contenu x : x.exercice = 1981 et x.montant = 40 €
        -- EnCoursAvantLÉchéance : faux

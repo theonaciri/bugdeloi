@@ -81,12 +81,17 @@ déclaration champ d'application RégimeGainsTitresImmobiliers150ABis:
   interne soulte_dans_la_limite contenu booléen
   interne voie_du_quatrième_alinéa contenu booléen
   interne échange_en_report contenu booléen
+  interne renvoi_160_remplies contenu booléen
+  interne renvoi_160_non_remplies contenu booléen
+  interne renvoi_160_indéterminées contenu booléen
+  interne soulte_non_nulle contenu booléen
   résultat régime_du_gain_selon_150_a_bis contenu optionnel de RégimeGainsTitresImmobiliers150ABisRégime
   résultat traitement_du_gain_d_échange contenu optionnel de RégimeGainsTitresImmobiliers150ABisTraitement
   résultat plus_value_antérieure_reportée_et_événement_de_fin contenu optionnel de RégimeGainsTitresImmobiliers150ABisAntérieure
 
 champ d'application RégimeGainsTitresImmobiliers150ABis:
   # LEGIARTI000006307388, début de validité de la version.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   assertion date_d_application >= |2004-01-01|
   # Cohérence des entrées, CGI, article 150 A bis : soulte et nominal non négatifs.
   assertion soulte_et_nominal_des_titres_reçus.soulte >= 0 €
@@ -122,35 +127,31 @@ champ d'application RégimeGainsTitresImmobiliers150ABis:
         -- ÉchangeParApport : opération.société_bénéficiaire_à_l_is
         -- AutreOpération150 : faux)
 
-  # CGI, article 150 A bis, alinéas 1 et 2 : régime des biens immeubles ; titres des sociétés immobilières pour le
-  # commerce et l'industrie assimilés à des titres cotés.
+  # CGI, article 150 A bis, premier alinéa : titres dont l'actif est principalement immobilier, régime des biens
+  # immeubles.
   # TODO juridique : la note officielle LEGI limite ces dispositions aux plus-values en report d'imposition au
   # 1er janvier 2004 ; les trois résultats sont absents pour une plus-value qui ne l'était pas.
   # CGI, article 150 A bis, et note LEGIARTI000006307388 : report au 1er janvier 2004.
-  # CGI, article 150 A bis, et note LEGIARTI000006307388 : hors plus-value en report au 1er janvier 2004, aucun régime.
-  définition régime_du_gain_selon_150_a_bis sous condition non appréciation_plus_value_en_report_au_1er_janvier_2004
-    conséquence égal à Absent
+  étiquette biens_immeubles_150_a_bis
+  définition régime_du_gain_selon_150_a_bis
+    sous condition appréciation_plus_value_en_report_au_1er_janvier_2004
+      et appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse
+    conséquence égal à Présent contenu RégimeDesBiensImmeubles
 
-  # CGI, article 150 A bis, deuxième alinéa : titres des sociétés immobilières pour le commerce et l'industrie non
-  # cotées, assimilés à des titres cotés.
+  # CGI, article 150 A bis, deuxième alinéa, « Toutefois les titres des sociétés immobilières pour le commerce et
+  # l'industrie non cotées sont assimilés à des titres cotés » : exception au régime des biens immeubles.
+  exception biens_immeubles_150_a_bis
   définition régime_du_gain_selon_150_a_bis
     sous condition appréciation_plus_value_en_report_au_1er_janvier_2004
       et appréciation_société_immobilière_commerce_industrie_non_cotée
     conséquence égal à Présent contenu AssimiléÀDesTitresCotés
 
-  # CGI, article 150 A bis, premier alinéa : titres dont l'actif est principalement immobilier, régime des biens
-  # immeubles.
+  # CGI, article 150 A bis : hors de ces titres, et hors plus-value en report au 1er janvier 2004, aucun régime.
+  # CGI, article 150 A bis, et note LEGIARTI000006307388 : hors plus-value en report au 1er janvier 2004, aucun régime.
   définition régime_du_gain_selon_150_a_bis
-    sous condition appréciation_plus_value_en_report_au_1er_janvier_2004
-      et non appréciation_société_immobilière_commerce_industrie_non_cotée
-      et appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse
-    conséquence égal à Présent contenu RégimeDesBiensImmeubles
-
-  # CGI, article 150 A bis, premier alinéa : hors de ces titres, le régime des biens immeubles ne s'applique pas.
-  définition régime_du_gain_selon_150_a_bis
-    sous condition appréciation_plus_value_en_report_au_1er_janvier_2004
-      et non appréciation_société_immobilière_commerce_industrie_non_cotée
-      et non appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse
+    sous condition non appréciation_plus_value_en_report_au_1er_janvier_2004
+      ou (non appréciation_société_immobilière_commerce_industrie_non_cotée
+          et non appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse)
     conséquence égal à Absent
 
   # CGI, article 150 A bis, troisième et quatrième alinéas : report des échanges antérieurs à 2000 ; ensuite,
@@ -163,6 +164,7 @@ champ d'application RégimeGainsTitresImmobiliers150ABis:
     échange
     et appréciation_plus_value_en_report_au_1er_janvier_2004
     # CGI, article 150 A bis, et note LEGIARTI000006307388 : échange antérieur au 1er janvier 2004.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
     et opération.date_de_l_opération < |2004-01-01|
     et appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse
     et non appréciation_société_immobilière_commerce_industrie_non_cotée
@@ -170,22 +172,64 @@ champ d'application RégimeGainsTitresImmobiliers150ABis:
   # Hors échange en report : aucun traitement.
   définition traitement_du_gain_d_échange sous condition non échange_en_report conséquence égal à Absent
 
-  # CGI, article 150 A bis : « antérieurement au 1er janvier 2000 ».
+  # CGI, article 150 A bis : « antérieurement au 1er janvier 2000 », conditions du I ter de l'article 160 renseignées.
+  définition renvoi_160_remplies égal à
+    selon appréciation_conditions_des_renvois_160_i_ter_et_150_0_b.conditions_160_i_ter sous forme
+    -- Remplies : vrai
+    -- NonRemplies : faux
+    -- Indéterminées : faux
+
+  définition renvoi_160_non_remplies égal à
+    selon appréciation_conditions_des_renvois_160_i_ter_et_150_0_b.conditions_160_i_ter sous forme
+    -- Remplies : faux
+    -- NonRemplies : vrai
+    -- Indéterminées : faux
+
+  définition renvoi_160_indéterminées égal à
+    selon appréciation_conditions_des_renvois_160_i_ter_et_150_0_b.conditions_160_i_ter sous forme
+    -- Remplies : faux
+    -- NonRemplies : faux
+    -- Indéterminées : vrai
+
+  # CGI, article 150 A bis, troisième alinéa : soulte reçue non nulle.
+  définition soulte_non_nulle égal à soulte_et_nominal_des_titres_reçus.soulte > 0 €
+
+  # CGI, article 150 A bis : « antérieurement au 1er janvier 2000 », conditions du I ter de l'article 160 non remplies.
+  définition traitement_du_gain_d_échange
+    sous condition échange_en_report et opération.date_de_l_opération < |2000-01-01| et renvoi_160_non_remplies
+    conséquence égal à Présent contenu ReportÉcartéFauteDeConditions
+
+  # CGI, article 150 A bis : conditions indéterminées, le traitement reste à qualifier.
+  définition traitement_du_gain_d_échange
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
+    sous condition échange_en_report et opération.date_de_l_opération < |2000-01-01| et renvoi_160_indéterminées
+    conséquence égal à Présent contenu ÉchangeÀQualifier
+
+  # CGI, article 150 A bis, troisième alinéa : soulte au-delà de la limite, report écarté.
   définition traitement_du_gain_d_échange
     sous condition échange_en_report et opération.date_de_l_opération < |2000-01-01|
+      et renvoi_160_remplies et non soulte_dans_la_limite
+    conséquence égal à Présent contenu ReportÉcartéParLaSoulte
+
+  # CGI, article 150 A bis, troisième alinéa : report de l'échange, soulte nulle ou dans la limite.
+  étiquette report_150_a_bis
+  définition traitement_du_gain_d_échange
+    sous condition échange_en_report et opération.date_de_l_opération < |2000-01-01|
+      et renvoi_160_remplies et soulte_dans_la_limite
+    conséquence égal à Présent contenu Report
+
+  # CGI, article 150 A bis, troisième alinéa, « Toutefois, la partie de la plus-value correspondant à la soulte reçue
+  # est imposée immédiatement » : exception au report pour la soulte reçue non nulle.
+  exception report_150_a_bis
+  définition traitement_du_gain_d_échange
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
+    sous condition échange_en_report et opération.date_de_l_opération < |2000-01-01|
+      et renvoi_160_remplies et soulte_dans_la_limite et soulte_non_nulle
     conséquence égal à
       Présent contenu
-        (selon appréciation_conditions_des_renvois_160_i_ter_et_150_0_b.conditions_160_i_ter sous forme
-         -- NonRemplies : ReportÉcartéFauteDeConditions
-         -- Indéterminées : ÉchangeÀQualifier
-         -- Remplies :
-           (si non soulte_dans_la_limite alors ReportÉcartéParLaSoulte
-            # CGI, article 150 A bis : sans soulte, report entier.
-            sinon si soulte_et_nominal_des_titres_reçus.soulte = 0 € alors Report
-            sinon
-              selon plus_value_rattachée_à_la_soulte sous forme
-              -- Présent contenu fraction : ReportAvecFractionImmédiate contenu fraction
-              -- Absent : ReportAvecFractionÀQualifier))
+        (selon plus_value_rattachée_à_la_soulte sous forme
+         -- Présent contenu fraction : ReportAvecFractionImmédiate contenu fraction
+         -- Absent : ReportAvecFractionÀQualifier)
 
   # CGI, article 150 A bis, quatrième alinéa : échange de 2000 à 2003 relevant de ce quatrième alinéa.
   définition traitement_du_gain_d_échange
@@ -286,6 +330,7 @@ déclaration champ d'application TestRégimeGainsTitresImmobiliers150ABis:
 
 champ d'application TestRégimeGainsTitresImmobiliers150ABis:
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition cession.date_d_application égal à |2004-01-01|
   définition cession.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession de titres à prépondérance immobilière.
@@ -308,6 +353,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition sicomi.date_d_application égal à |2004-01-01|
   définition sicomi.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société immobilière pour le commerce et l'industrie.
@@ -330,6 +376,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition autres_titres.date_d_application égal à |2004-01-01|
   définition autres_titres.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titres hors du premier alinéa.
@@ -352,6 +399,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition échange_1998.date_d_application égal à |2004-01-01|
   définition échange_1998.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange de 1998 sans soulte.
@@ -374,6 +422,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition soulte_au_seuil.date_d_application égal à |2004-01-01|
   définition soulte_au_seuil.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soulte de 10 € sur un nominal de 100 € en 1998.
@@ -404,6 +453,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition soulte_fraction_inconnue.date_d_application égal à |2004-01-01|
   définition soulte_fraction_inconnue.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fraction de la soulte non fournie.
@@ -426,6 +476,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition soulte_excessive_1998.date_d_application égal à |2004-01-01|
   définition soulte_excessive_1998.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soulte de 11 € en 1998.
@@ -448,6 +499,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition conditions_non_remplies.date_d_application égal à |2004-01-01|
   définition conditions_non_remplies.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions du 160 I ter non remplies.
@@ -470,6 +522,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition conditions_inconnues.date_d_application égal à |2004-01-01|
   définition conditions_inconnues.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions du 160 I ter indéterminées.
@@ -492,6 +545,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition groupement_1998.date_d_application égal à |2004-01-01|
   définition groupement_1998.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange par un groupement transparent.
@@ -514,6 +568,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition dernier_jour_1999.date_d_application égal à |2004-01-01|
   définition dernier_jour_1999.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange du 31 décembre 1999.
@@ -536,11 +591,13 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition fusion_2000.date_d_application égal à |2004-01-01|
   définition fusion_2000.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fusion du 1er janvier 2000 : premier alinéa inapplicable.
   définition fusion_2000.appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse égal à vrai
   définition fusion_2000.appréciation_société_immobilière_commerce_industrie_non_cotée égal à faux
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition fusion_2000.opération égal à RégimeGainsTitresImmobiliers150ABisOpération { -- catégorie: ÉchangeParFusion -- date_de_l_opération: |2000-01-01| -- société_bénéficiaire_à_l_is: faux }
   définition fusion_2000.appréciation_échange_par_groupement_membres_imposés_personnellement_à_l_ir égal à faux
   définition fusion_2000.soulte_et_nominal_des_titres_reçus égal à RégimeGainsTitresImmobiliers150ABisSoulte { -- soulte: 0 € -- nominal_des_titres_reçus: 100 € }
@@ -558,6 +615,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition apport_is.date_d_application égal à |2004-01-01|
   définition apport_is.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apport à une société à l'impôt sur les sociétés.
@@ -580,6 +638,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition apport_hors_is.date_d_application égal à |2004-01-01|
   définition apport_hors_is.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; apport à une société hors impôt sur les sociétés.
@@ -602,6 +661,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition soulte_excessive_2005.date_d_application égal à |2004-01-01|
   définition soulte_excessive_2005.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soulte de 11 € : exception écartée.
@@ -624,6 +684,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition report_maintenu.date_d_application égal à |2004-01-01|
   définition report_maintenu.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nouvel échange du quatrième alinéa : report antérieur maintenu.
@@ -646,6 +707,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportMaintenu)
     -- Absent : faux)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition report_terminé.date_d_application égal à |2004-01-01|
   définition report_terminé.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession ultérieure des nouveaux titres.
@@ -668,6 +730,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportTerminé)
     -- Absent : faux)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition report_par_150_0_b.date_d_application égal à |2004-01-01|
   définition report_par_150_0_b.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nouvel échange du 150-0 B.
@@ -690,6 +753,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportMaintenu)
     -- Absent : faux)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition report_sans_voie.date_d_application égal à |2004-01-01|
   définition report_sans_voie.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni quatrième alinéa ni 150-0 B.
@@ -712,6 +776,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition report_à_qualifier.date_d_application égal à |2004-01-01|
   définition report_à_qualifier.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions du 150-0 B indéterminées.
@@ -734,6 +799,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportÀQualifier)
     -- Absent : faux)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition autre_opération.date_d_application égal à |2004-01-01|
   définition autre_opération.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération.
@@ -756,6 +822,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition fin_par_rachat.date_d_application égal à |2004-01-01|
   définition fin_par_rachat.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rachat des nouveaux titres.
@@ -772,6 +839,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportTerminé)
     -- Absent : faux)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition fin_par_remboursement.date_d_application égal à |2004-01-01|
   définition fin_par_remboursement.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remboursement des nouveaux titres.
@@ -788,6 +856,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportTerminé)
     -- Absent : faux)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition fin_par_annulation.date_d_application égal à |2004-01-01|
   définition fin_par_annulation.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; annulation des nouveaux titres.
@@ -804,6 +873,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportTerminé)
     -- Absent : faux)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition échange_hors_premier_alinéa.date_d_application égal à |2004-01-01|
   définition échange_hors_premier_alinéa.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange de titres hors du premier alinéa.
@@ -823,6 +893,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition échange_sicomi.date_d_application égal à |2004-01-01|
   définition échange_sicomi.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange de titres d’une société immobilière pour le commerce et l’industrie.
@@ -842,6 +913,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition offre_publique_150_0_b.date_d_application égal à |2004-01-01|
   définition offre_publique_150_0_b.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opération remplissant les conditions du 150-0 B : report maintenu.
@@ -861,6 +933,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportMaintenu)
     -- Absent : faux)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition cession_avec_renvoi.date_d_application égal à |2004-01-01|
   définition cession_avec_renvoi.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession : aucun nouvel échange, malgré un renvoi déclaré rempli.
@@ -877,6 +950,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition soulte_au_dessus_du_seuil_exact.date_d_application égal à |2004-01-01|
   définition soulte_au_dessus_du_seuil_exact.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nominal de 100,09 € et soulte de 10,01 €, au-delà de 10 %.
@@ -893,6 +967,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu t : t sous forme ReportÉcartéParLaSoulte
     -- Absent : faux)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition cession_sans_report_en_2004.date_d_application égal à |2004-01-01|
   définition cession_sans_report_en_2004.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à faux
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession de 2005 sans report au 1er janvier 2004.
@@ -915,6 +990,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition échange_sans_report_en_2004.date_d_application égal à |2004-01-01|
   définition échange_sans_report_en_2004.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à faux
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange sans plus-value en report au 1er janvier 2004.
@@ -937,6 +1013,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition report_échange_1999.date_d_application égal à |2004-01-01|
   définition report_échange_1999.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange du 31 décembre 1999 : avant le dernier alinéa.
@@ -953,11 +1030,13 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu v : faux
     -- Absent : vrai)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition report_échange_2000.date_d_application égal à |2004-01-01|
   définition report_échange_2000.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange du 1er janvier 2000, sans événement.
   définition report_échange_2000.appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse égal à vrai
   définition report_échange_2000.appréciation_société_immobilière_commerce_industrie_non_cotée égal à faux
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition report_échange_2000.opération égal à RégimeGainsTitresImmobiliers150ABisOpération { -- catégorie: ÉchangeParFusion -- date_de_l_opération: |2000-01-01| -- société_bénéficiaire_à_l_is: vrai }
   définition report_échange_2000.appréciation_échange_par_groupement_membres_imposés_personnellement_à_l_ir égal à faux
   définition report_échange_2000.soulte_et_nominal_des_titres_reçus égal à RégimeGainsTitresImmobiliers150ABisSoulte { -- soulte: 0 € -- nominal_des_titres_reçus: 100 € }
@@ -969,6 +1048,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportMaintenu)
     -- Absent : faux)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition événement_antérieur_à_l_échange.date_d_application égal à |2004-01-01|
   définition événement_antérieur_à_l_échange.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; événement antérieur à l’échange.
@@ -985,6 +1065,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportMaintenu)
     -- Absent : faux)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition événement_le_jour_de_l_échange.date_d_application égal à |2004-01-01|
   définition événement_le_jour_de_l_échange.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; événement le jour de l’échange.
@@ -1001,6 +1082,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu x : x.montant = 500 € et (x.état_du_report sous forme ReportTerminé)
     -- Absent : faux)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition échange_dernier_jour_2003.date_d_application égal à |2004-01-01|
   définition échange_dernier_jour_2003.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange du dernier jour antérieur au 1er janvier 2004.
@@ -1017,11 +1099,13 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
     -- Présent contenu t : t sous forme PremierAlinéaInapplicablePourLAnnée
     -- Absent : faux)
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition échange_premier_jour_2004.date_d_application égal à |2004-01-01|
   définition échange_premier_jour_2004.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échange du 1er janvier 2004 : gain hors report à cette date.
   définition échange_premier_jour_2004.appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse égal à vrai
   définition échange_premier_jour_2004.appréciation_société_immobilière_commerce_industrie_non_cotée égal à faux
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition échange_premier_jour_2004.opération égal à RégimeGainsTitresImmobiliers150ABisOpération { -- catégorie: ÉchangeParFusion -- date_de_l_opération: |2004-01-01| -- société_bénéficiaire_à_l_is: vrai }
   définition échange_premier_jour_2004.appréciation_échange_par_groupement_membres_imposés_personnellement_à_l_ir égal à faux
   définition échange_premier_jour_2004.soulte_et_nominal_des_titres_reçus égal à RégimeGainsTitresImmobiliers150ABisSoulte { -- soulte: 0 € -- nominal_des_titres_reçus: 100 € }
@@ -1035,6 +1119,7 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
 
 champ d'application TestRégimeGainsTitresImmobiliers150ABis:
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+    # CGI, article 150 A bis : « à compter du 1er janvier 2000 » ou « antérieurement au 1er janvier 2000 ».
   définition fusion_2002_soulte_hors_limite.date_d_application égal à |2004-01-01|
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fusion de 2002 en report, soulte de 200 € pour un nominal de 100 € : au-delà de 10 %, l'exception du quatrième alinéa ne s'applique pas.
   définition fusion_2002_soulte_hors_limite.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai

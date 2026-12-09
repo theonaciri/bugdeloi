@@ -115,7 +115,7 @@ export function scanFuzzRun(
           error: record.stats.generation,
         })
       for (const cliff of record.cliffs ?? []) {
-        const header = articleAt(headers, scopeLine(result.source, record.scope ?? ''))
+        const header = cliffArticle(headers, result.source, cliff.output_field)
         const version = header ? ctx.versions.get(header.legiarti) : undefined
         if (!header || !version) {
           unmapped.push({ file: result.file, scope: record.scope, kind: 'falaise', cliff })
@@ -268,6 +268,31 @@ function buildCandidate(
 }
 
 /** Ligne (base 1) de la déclaration du champ d'application, pour le rattacher à son article. */
+const plain = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+/**
+ * Article qui porte la règle d'une sortie : le titre qui précède la première `définition` de cette sortie.
+ * Le nom Python généré perd les accents du nom Catala. Sans définition repérée, ou sans titre avant elle,
+ * la falaise reste non rattachée : on ne choisit pas le premier article du fichier par défaut.
+ */
+export function cliffArticle(
+  headers: ArticleHeader[],
+  source: string,
+  outputField: string,
+): ArticleHeader | undefined {
+  const target = plain(outputField)
+  const lines = source.split('\n')
+  const i = lines.findIndex((l) => {
+    const m = /^\s*définition\s+([\p{L}\p{N}_.']+)/u.exec(l)
+    const name = m?.[1]?.split('.').pop()
+    return name !== undefined && plain(name) === target
+  })
+  if (i < 0) return undefined
+  let found: ArticleHeader | undefined
+  for (const h of headers) if (h.line <= i + 1) found = h
+  return found
+}
+
 export function scopeLine(source: string, scope: string): number {
   const lines = source.split('\n')
   const i = lines.findIndex((l) => new RegExp(`déclaration champ d'application\\s+${scope}\\s*:`).test(l))
