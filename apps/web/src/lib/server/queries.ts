@@ -1383,6 +1383,7 @@ function removalReason(status: string, certificate: Record<string, unknown>): st
     return withdrawal.note
   }
   if ('reason' in withdrawal && withdrawal.reason === 'detector_fix') return 'Correction du détecteur.'
+  if ('reason' in withdrawal && withdrawal.reason === 'source_change') return 'Le texte en vigueur a changé.'
   if ('reason' in withdrawal && withdrawal.reason === 'independent_reproduction') {
     return 'Résultat infirmé par le contrôle indépendant.'
   }

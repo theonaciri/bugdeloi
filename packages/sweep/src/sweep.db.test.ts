@@ -225,6 +225,32 @@ describe('sweep sur bugdeloi_test', async () => {
         await upgraded()
         expect(await snapshots()).toEqual(afterUpgrade)
 
+        // Même version, texte changé : un constat actif que le balayage ne produit plus est retiré
+        // (`source_change`) ; un constat protégé reste tel quel, sans bloquer le balayage.
+        const stale = ['candidate', 'published'].map((status) => ({
+          id: `sweep-test-same-${status}`,
+          status,
+          type: surviving.type,
+          claim: surviving.claim,
+          detector: current,
+          certificate: { source_id: surviving.certificate.source_id },
+        }))
+        await tx.insert(finding).values(stale)
+        await tx
+          .insert(findingFingerprint)
+          .values(stale.map(({ id }) => ({ findingId: id, fingerprint: id })))
+        await upgraded()
+        const [gone] = await tx.select().from(finding).where(eq(finding.id, 'sweep-test-same-candidate'))
+        expect(gone?.status).toBe('withdrawn')
+        expect(gone?.detector).toBe(current)
+        expect(gone?.certificate).toMatchObject({
+          withdrawal: { reason: 'source_change', by: current, note: expect.stringContaining(AS_OF) },
+        })
+        const [kept] = await tx.select().from(finding).where(eq(finding.id, 'sweep-test-same-published'))
+        expect(kept?.status).toBe('published')
+        const [stillThere] = await tx.select().from(finding).where(eq(finding.id, surviving.id))
+        expect(stillThere?.status).toBe(surviving.status)
+
         tx.rollback()
       })
     } catch (error) {

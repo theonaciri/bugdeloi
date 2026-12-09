@@ -27,8 +27,15 @@ en base. La réconciliation couvre les sources identifiées dans les codes balay
 `sweep_run.error` et remonté par la commande de rapport. Le rejeu applique le détecteur courant à la version citante et indique si sa version diffère
 de celle épinglée dans le certificat.
 
+À version égale, seul le texte projeté a pu changer (mise à jour LEGI). Un finding `candidate` ou
+`reproduced` que le balayage ne produit plus sur une source couverte passe à `withdrawn` avec
+`certificate.withdrawal = { reason: 'source_change', by, at, note }` ; la note date la projection. Un finding
+`qualified` ou `published` reste tel quel et ne bloque pas le balayage : aucune correction du détecteur n'est
+en cause. La synchronisation nocturne relance ainsi chaque nuit les détecteurs de texte
+([nightly-worker.md](nightly-worker.md)).
+
 **Retour arrière d'un détecteur.** La réconciliation ne retire que les findings écrits par une version
-antérieure du détecteur. Revenir à l'ancien code ne retire donc rien : les findings écrits par la version
+antérieure ou égale du détecteur. Revenir à l'ancien code ne retire donc rien : les findings écrits par la version
 fautive restent actifs. On ne revient jamais en arrière. On publie une version corrigée de numéro supérieur
 (au moins un correctif `x.y.z+1`), puis on relance `run` sur les codes concernés. Les empreintes absentes du
 nouveau balayage passent à `withdrawn` avec le motif `detector_fix`. Cette procédure revient à la personne
@@ -40,9 +47,9 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
    `notes.erreurs_sans_article`, avec `kind: 'falaise'` et le fichier. Ces notes servent d'indice : chaque
    liste est tronquée à 200 éléments, toutes sortes confondues (`total` donne le nombre réel). Le contrôle final ci-dessous, lui, est
    exhaustif. Après avoir levé l'homonymie dans la
-   traduction, on publie une nouvelle version supérieure de `catala-defauts` : une relance au même numéro ne
-   retire rien, car la réconciliation ne traite que les findings d'une version antérieure. On relance alors
-   `run --codes <code> --detectors catala-defauts`. Pour finir, on contrôle tous les findings actifs du
+   traduction, on relance `run --codes <code> --detectors catala-defauts` : à version égale, les findings
+   `candidate` et `reproduced` qui ne sont plus produits sur une source couverte passent à `withdrawn`
+   (`source_change`). Pour finir, on contrôle tous les findings actifs du
    détecteur. Il faut les quatre statuts actifs (`candidate`, `reproduced`, `qualified`, `published`), aucun
    filtre de type (l'exclusion d'un article touche aussi ses `CONFLIT` et `VIDE`) et aucune limite de
    50 lignes : `list --status <statut> --limit 100000 --json`, en ne gardant que les lignes dont

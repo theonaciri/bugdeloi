@@ -4,7 +4,7 @@
  * Chaque nouvelle détection a aussi son événement. Les compteurs lisent les statuts dans `finding`.
  */
 import { type Db, event, finding, findingFingerprint, sweepRun } from '@bugdeloi/db'
-import { and, eq, inArray, like, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, like, sql } from 'drizzle-orm'
 import { buildCertificate, fingerprintOf } from './certificate-builder.ts'
 import { loadContext } from './context.ts'
 import { DEFAULT_DETECTORS, DETECTORS } from './detectors/index.ts'
@@ -248,6 +248,11 @@ export function certificateScope(certificate: unknown): string | undefined {
   return typeof scope === 'string' ? scope : undefined
 }
 
+function asOfNote(ctx: SweepContext, code: string) {
+  const asOf = ctx.codes.find((c) => c.code === code)?.asOf
+  return asOf ? ` au ${asOf}` : ''
+}
+
 async function reconcileVersion(
   tx: SweepTransaction,
   ctx: SweepContext,
@@ -265,14 +270,20 @@ async function reconcileVersion(
     .select({ row: finding, fp: findingFingerprint.fingerprint })
     .from(finding)
     .innerJoin(findingFingerprint, eq(findingFingerprint.findingId, finding.id))
-    .where(and(like(finding.detector, `${prefix}%`), ne(finding.detector, current)))
+    .where(like(finding.detector, `${prefix}%`))
     .for('update', { of: finding })
   const at = new Date()
   const protectedMissing: string[] = []
   const retained: string[] = []
   for (const { row, fp } of rows) {
     const version = row.detector.slice(prefix.length)
-    if (!/^\d+\.\d+\.\d+$/.test(version) || Bun.semver.order(version, detector.version) >= 0) continue
+    if (!/^\d+\.\d+\.\d+$/.test(version)) continue
+    const order = Bun.semver.order(version, detector.version)
+    if (order > 0) continue
+    // Même version : seul le texte projeté a pu changer (mise à jour LEGI). Un constat que le balayage ne
+    // produit plus sur une source couverte est retiré ; un constat protégé reste tel quel sans bloquer,
+    // car aucune correction du détecteur n'est en cause.
+    const sameVersion = order === 0
     const sourceId = row.certificate.source_id
     const source = typeof sourceId === 'string' ? ctx.versions.get(sourceId) : undefined
     // La version source peut être absente du stock courant. Le certificat en conserve le code.
@@ -289,12 +300,12 @@ async function reconcileVersion(
     // `qualified` ou `published` disparu : le mainteneur le rejette, puis relance le balayage.
     if (row.status === 'rejected') continue
     if (row.status === 'qualified' || row.status === 'published') {
-      if (!present) protectedMissing.push(`${row.id} (${row.status})`)
+      if (!present && !sameVersion) protectedMissing.push(`${row.id} (${row.status})`)
       continue
     }
     if (row.status !== 'candidate' && row.status !== 'reproduced') continue
     if (present) {
-      retained.push(row.id)
+      if (!sameVersion) retained.push(row.id)
       continue
     }
     await tx
@@ -304,12 +315,19 @@ async function reconcileVersion(
         updatedAt: at,
         certificate: {
           ...row.certificate,
-          withdrawal: {
-            reason: 'detector_fix',
-            by: current,
-            at: at.toISOString(),
-            note: `Empreinte produite par ${row.detector}, absente du balayage de ${current}.`,
-          },
+          withdrawal: sameVersion
+            ? {
+                reason: 'source_change',
+                by: current,
+                at: at.toISOString(),
+                note: `Constat absent du balayage de ${current} sur le texte projeté${asOfNote(ctx, code)} : le texte en vigueur a changé.`,
+              }
+            : {
+                reason: 'detector_fix',
+                by: current,
+                at: at.toISOString(),
+                note: `Empreinte produite par ${row.detector}, absente du balayage de ${current}.`,
+              },
         },
       })
       .where(eq(finding.id, row.id))

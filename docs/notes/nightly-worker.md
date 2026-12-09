@@ -5,10 +5,13 @@ Chaque nuit à 03:30 (Europe/Paris, +0–15 min aléatoires), `bugdeloi-nightly.
 `~/.local/share/bugdeloi/current` :
 
 1. `ingest legi --incremental --reproject` (incréments DILA, puis reprojection de l'arbre daté) ;
-2. `sweep run` (détecteurs déterministes par défaut), puis
-   `sweep run --detectors renvoi-subdivision,decret-attendu` (détecteurs de texte à la demande). Un constat
-   est compté et affiché dès sa détection, avec son étape et son indice (AGENTS.md §4.4, décision du
-   04/12/2026) ; un constat qui disparaît du texte projeté est retiré (`withdrawn`) au passage suivant.
+2. `sweep run` (détecteurs déterministes par défaut), puis un passage par détecteur de texte à la demande
+   (`renvoi-subdivision`, `decret-attendu`). Un passage qui échoue n'empêche pas les suivants ; le service
+   finit alors en échec. Un constat est compté et affiché dès sa détection, avec son étape et son indice
+   (AGENTS.md §4.4, décision du 04/12/2026). Un constat `candidate` ou `reproduced` que le même détecteur, à
+   la même version, ne produit plus sur une source couverte est retiré (`withdrawn`, motif `source_change`) :
+   le texte en vigueur a changé. Un constat `qualified` ou `published` reste tel quel. Une montée de version
+   du détecteur garde sa règle : motif `detector_fix`, et blocage si un constat protégé disparaît.
 
 Un verrou `flock -n` (`$XDG_RUNTIME_DIR` ou `/tmp`, `bugdeloi-nightly.lock`) empêche tout chevauchement.
 Aucun secret n'est journalisé ; la connexion Postgres passe par le socket Unix.
