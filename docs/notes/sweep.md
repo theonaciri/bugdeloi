@@ -38,6 +38,30 @@ de celle épinglée dans le certificat.
   sous-type, version source, empreinte). `replay.ts` : relance le détecteur sur la seule version citante.
 - `citations.ts` : extraction des numéros d'articles écrits dans le texte (pure, la plus testée).
 
+## Périodes échues et montants en francs (`caduc`)
+
+```sh
+bun packages/sweep/src/cli.ts run --detectors caduc --dry-run --json
+```
+
+Le balayage par défaut compare les bornes écrites dans les articles en vigueur à la date de
+projection de leur code. Pour une année sans jour ni mois, la borne est le 31 décembre. Un
+candidat `periode_echue` regroupe toutes les bornes échues et cite la plus récente. Le certificat
+indique l’alinéa et l’extrait de chaque occurrence.
+
+- **Indice fort** si le texte ne présente ni année au moins égale à l’année de projection, ni
+  formulation de début au moins aussi récente que la dernière borne hors « avant le ».
+- **Indice moyen** si l’un de ces indices de continuité apparaît ou si les bornes hors « avant le »
+  datent uniquement une rédaction ou des situations transitoires reconnues, par exemple un emprunt.
+- **Indice faible** si toutes les bornes relevées sont introduites par « avant le ».
+- **Montants en francs.** Un candidat `montant_en_francs` regroupe les mentions monétaires. L’indice
+  est moyen, ou faible si le texte mentionne aussi des euros. Les emplois adjectivaux reconnus et
+  les renvois comme « article 223 F » sont exclus.
+
+Une borne échue peut encore régir des situations en cours, notamment des droits ouverts ou des
+contentieux. Les statistiques distinguent les articles par sous-type et par indice. Un article
+porteur des deux sous-types peut être compté sous deux indices.
+
 ## CONFLIT, VIDE et falaises locales dans les traductions (`catala-defauts`, à la demande)
 
 ```sh
