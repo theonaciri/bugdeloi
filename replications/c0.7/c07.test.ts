@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { calculIR2026, domiciles, situations } from '../c0.6/ir2026.ts'
+import { calculIR2026ArrondiFinal, domiciles, situations } from '../c0.6/ir2026.ts'
 import { detecterEffetsDeSeuil } from './detect-multi-cliffs.ts'
 import { calculImpot2026, type FoyerEtendu, nombreDeQuartsDeParts } from './impot-parts.ts'
 import {
@@ -29,7 +29,7 @@ const impot = (revenu: number, foyer: FoyerEtendu) =>
 const parts = (foyer: FoyerEtendu) => nombreDeQuartsDeParts(foyer).quarts / 4
 
 describe('Quotient familial (CGI art. 194, 195 et 197)', () => {
-  test('retrouve le calcul c0.6 sans résidence alternée ni demi-part de l’article 195', () => {
+  test('retrouve le calcul à arrondi final sans résidence alternée ni demi-part de l’article 195', () => {
     let differences = 0
     for (const situationFamiliale of situations) {
       for (const domicileFiscal of domiciles) {
@@ -42,7 +42,7 @@ describe('Quotient familial (CGI art. 194, 195 et 197)', () => {
               enfantsAChargeExclusiveOuPrincipale: enfants,
             }
             for (let revenu = 0; revenu <= 250_000; revenu += 997) {
-              const reference = calculIR2026({
+              const reference = calculIR2026ArrondiFinal({
                 dateDeCalcul: '2026-07-01',
                 revenuNetImposableCentimes: revenu * 100,
                 ...foyer,

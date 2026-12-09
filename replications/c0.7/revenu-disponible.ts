@@ -1,4 +1,4 @@
-import { calculIR2026, type Foyer } from '../c0.6/ir2026.ts'
+import { calculIR2026ArrondiFinal, type Foyer } from '../c0.6/ir2026.ts'
 import { calculImpot2026, type FoyerEtendu } from './impot-parts.ts'
 import { DATE_DE_CALCUL } from './parametres.ts'
 import {
@@ -193,7 +193,7 @@ export function simulerAmendementIR(
   foyer: Foyer,
   amendement: PropositionAmendement,
 ): { loiEnVigueurEuros: number; apresAmendementEuros: number; ecartEuros: number } {
-  const base = calculIR2026({
+  const base = calculIR2026ArrondiFinal({
     dateDeCalcul: DATE_DE_CALCUL,
     revenuNetImposableCentimes: Math.max(0, Math.round(revenuNetImposableEuros)) * 100,
     ...foyer,

@@ -57,6 +57,9 @@
   Guadeloupe, OpenFisca applique la réfaction au brut non arrondi et donne 127 € contre 128 €
   pour Catala, le simulateur et le code M. Les rapports historiques restent à rejouer : balayage,
   différentiel et mutation C0.6, puis comparaisons OpenFisca et code M C0.9/C0.10.
+  Le comparateur échantillonne le nouveau seuil et la veille parlementaire garde les mêmes arrondis
+  dans ses deux scénarios. La réplication C0.7 garde sa convention d’arrondi final pour son calcul
+  et ses amendements d’exemple, en cohérence avec son rapport d’origine.
 
 - 2026-12-09: **Chaîne du revenu disponible : plan avant détection des falaises réelles.** La note
   [`notes/chaine-revenu-disponible.md`](notes/chaine-revenu-disponible.md) fixe le périmètre (salarié, foyers
