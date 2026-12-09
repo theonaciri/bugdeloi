@@ -2,6 +2,7 @@ import { normalizeLegalText } from '@bugdeloi/core/legi'
 
 const OPEN = ''
 const CLOSE = ''
+const INTERNAL_BREAK = ''
 
 /**
  * Comme `normalizeLegalText`, mais « et » restent distincts (la normalisation canonique les
@@ -21,12 +22,19 @@ export function paragraphsOf(html: string, withAttributes = false): string[] {
     .filter((p) => p.length > 0)
 }
 
-/** Alinéas pour la recherche de phrases : les br internes à un p valent une espace. */
-export function sentenceParagraphsOf(html: string): string[] {
-  return paragraphsOf(
-    html.replace(/<p\b[^>]*>[\s\S]*?(?=<\/p>|<p\b|$)/gi, (p) => p.replace(/<br\b[^>]*>/gi, ' ')),
-    true,
+/** Regroupe les segments br d'un même p pour lire une phrase de part et d'autre du saut. */
+export function sentenceParagraphsOf(html: string): Array<string | string[]> {
+  const marked = html.replace(/<p\b[^>]*>[\s\S]*?(?=<\/p>|<p\b|$)/gi, (p) =>
+    p.replace(/<br\b[^>]*>/gi, INTERNAL_BREAK),
   )
+  return paragraphsOf(marked, true).flatMap((paragraph): Array<string | string[]> => {
+    if (!paragraph.includes(INTERNAL_BREAK)) return [paragraph]
+    const segments = paragraph
+      .split(INTERNAL_BREAK)
+      .map((segment) => segment.trim())
+      .filter(Boolean)
+    return segments.length ? [segments] : []
+  })
 }
 
 /** Extrait de `text` autour de [start, end[ avec `radius` caractères de chaque côté, aligné sur des mots. */
@@ -55,13 +63,14 @@ export function excerptAround(text: string, start: number, end: number, radius =
 
 type QuoteState = { frenchDepth: number; straightOpen: boolean }
 
-function quoteStateAfter(text: string, initial: QuoteState): QuoteState {
+function quoteStateAfter(text: string, initial: QuoteState, segmentStarts?: ReadonlySet<number>): QuoteState {
   let { frenchDepth, straightOpen } = initial
   for (const { 0: quote, index } of text.matchAll(/[«»"]/g)) {
-    // Un guillemet ouvrant repris en tête d'alinéa continue la citation.
-    if (quote === '«' && (index !== 0 || frenchDepth === 0)) frenchDepth++
+    // Un guillemet ouvrant repris en tête de segment continue la citation.
+    const atSegmentStart = index === 0 || segmentStarts?.has(index)
+    if (quote === '«' && (!atSegmentStart || frenchDepth === 0)) frenchDepth++
     if (quote === '»' && frenchDepth > 0) frenchDepth--
-    if (quote === '"' && (index !== 0 || !straightOpen)) straightOpen = !straightOpen
+    if (quote === '"' && (!atSegmentStart || !straightOpen)) straightOpen = !straightOpen
   }
   return { frenchDepth, straightOpen }
 }
@@ -70,21 +79,27 @@ function insideQuote(state: QuoteState): boolean {
   return state.frenchDepth > 0 || state.straightOpen
 }
 
-/** Position d'une occurrence à l'intérieur d'un alinéa, avec l'état hérité de l'alinéa précédent. */
-export function quotedAt(
-  text: string,
-  position: number,
-  initial = { frenchDepth: 0, straightOpen: false },
-): boolean {
-  return insideQuote(quoteStateAfter(text.slice(0, position), initial))
-}
-
-export function paragraphsWithQuoteState(paragraphs: readonly string[]) {
+export function paragraphsWithQuoteState(paragraphs: readonly (string | string[])[]) {
   let state = { frenchDepth: 0, straightOpen: false }
-  return paragraphs.map((text) => {
+  return paragraphs.map((paragraph) => {
+    const segmentStarts = new Set<number>()
+    let text = ''
+    if (typeof paragraph === 'string') text = paragraph
+    else {
+      for (const segment of paragraph) {
+        if (text) text += ' '
+        segmentStarts.add(text.length)
+        text += segment
+      }
+    }
     const initial = state
-    state = quoteStateAfter(text, initial)
-    return { text, initial }
+    state = quoteStateAfter(text, initial, segmentStarts)
+    return {
+      text,
+      initial,
+      isQuoted: (position: number) =>
+        insideQuote(quoteStateAfter(text.slice(0, position), initial, segmentStarts)),
+    }
   })
 }
 

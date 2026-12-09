@@ -25,8 +25,8 @@ export interface Version {
   paragraphs: string[]
   /** Segments supplémentaires quand une balise br LEGI porte des attributs. */
   paragraphsWithBreaks?: string[]
-  /** Alinéas avec les br internes aux balises p traités comme des espaces. */
-  sentenceParagraphs?: string[]
+  /** Alinéas pour la lecture des phrases, avec les segments br internes à un p regroupés. */
+  sentenceParagraphs?: Array<string | string[]>
 }
 
 /** Un article au sens juridique : ensemble des versions reliées entre elles par les blocs VERSIONS. */

@@ -2,12 +2,12 @@ import { isInForce } from '@bugdeloi/core/legi'
 import { hintsAround, legalUnit, versionRef } from '../certificate.ts'
 import { citationsOf, extractCitations, normalizeNum } from '../citations.ts'
 import { lineagesWithNum } from '../resolve.ts'
-import { excerptAround, paragraphsWithQuoteState, quotedAt } from '../text.ts'
+import { excerptAround, paragraphsWithQuoteState } from '../text.ts'
 import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'decret-attendu'
-const VERSION = '1.0.3'
+const VERSION = '1.0.4'
 const LEGISLATIVE = /^L[.* ]*\d/u
 const REGULATORY = /^[RDA][.* ]*\d/u
 const MINISTER_QUALIFICATION =
@@ -108,27 +108,41 @@ function regulatoryScanAt(ctx: SweepContext, regulatory: Version[], date: string
   return { cited, coverage, partial }
 }
 
-const NEGATED_PREFIX =
-  /(?<![\p{L}])(?:ne |n')(?:[\p{L}']+ ){1,4}(?:pas|plus|jamais|nullement|point|en aucun cas)(?: [\p{L}']+){0,3} *,? *$/iu
-
-const FRONTED_NEGATION =
-  /(?<![\p{L}])en aucun cas,? [^,;:.!?]*?(?<![\p{L}])(?:ne |n')[\p{L}']+(?: [\p{L}']+){0,4} *$/iu
+const NE = "(?<![\\p{L}])(?:ne |n')"
+const NEGATION = '(?:pas|plus|jamais|nullement|point|en aucun cas)'
+const FRONTED_NEGATION = '(?<![\\p{L}])en aucun cas,? [^,;:.!?]*?'
+const ETRE = '(?:est|sont|était|étaient|sera|seront|serait|seraient|soit|soient|fut|furent)'
+const AUXILIARY = '(?:a|ont|avait|avaient|ait|aient|peut|peuvent|pourrait|pourraient|doit|doivent)'
+const PASSIVE_AUXILIARY = `(?:${ETRE}|${AUXILIARY} (?:été|être))`
+const NEGATED_PASSIVE = new RegExp(
+  `(?:${FRONTED_NEGATION}${NE}${PASSIVE_AUXILIARY}|${NE}(?:${PASSIVE_AUXILIARY} ${NEGATION}|${AUXILIARY} ${NEGATION} (?:été|être))) $`,
+  'iu',
+)
+const NEGATED_PREDICATE = new RegExp(
+  `(?:${FRONTED_NEGATION}${NE}[\\p{L}']+|${NE}[\\p{L}']+ ${NEGATION}),? $`,
+  'iu',
+)
 
 function delegations(source: Version) {
   const paragraphs = source.sentenceParagraphs ?? source.paragraphsWithBreaks ?? source.paragraphs
-  return paragraphsWithQuoteState(paragraphs).flatMap(({ text: p, initial }, index) => {
+  return paragraphsWithQuoteState(paragraphs).flatMap(({ text: p, isQuoted }, index) => {
     const occurrences: Array<ReturnType<typeof excerptAround> & { paragraph: number; explicit: boolean }> = []
+    // Le motif général « par décret » peut faire partie d'un passif nié.
+    const negatedPassiveEnds = new Set<number>()
     for (const re of [ACTIVE, PASSIVE, GENERAL]) {
       for (const match of p.matchAll(re)) {
         const start = match.index
         const end = start + match[0].length
         const prefix = p.slice(0, start)
         const suffix = p.slice(end)
+        if (re === PASSIVE && NEGATED_PASSIVE.test(prefix)) {
+          negatedPassiveEnds.add(end)
+          continue
+        }
         // Une référence à un acte identifié ne constitue pas un appel à un acte indéterminé.
         if (
-          quotedAt(p, start, initial) ||
-          NEGATED_PREFIX.test(prefix) ||
-          FRONTED_NEGATION.test(prefix) ||
+          isQuoted(start) ||
+          (re === GENERAL && (negatedPassiveEnds.has(end) || NEGATED_PREDICATE.test(prefix))) ||
           DATED_ACT.test(suffix) ||
           (/ ministres?$/iu.test(match[0]) && DATED_QUALIFIED_ACT.test(suffix)) ||
           occurrences.some((o) => start >= o.start && start < o.end)
@@ -165,6 +179,10 @@ function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
   for (const source of ctx.inForce) {
     if (options.only && !options.only.has(source.id)) continue
     if (options.codes && !options.codes.has(source.code)) continue
+    if (hasUnknownCgiPlacement(source)) {
+      incomplete.add(source.id)
+      continue
+    }
     if (!isLegislative(source)) continue
     articles++
     if (!source.contentText) incomplete.add(source.id)

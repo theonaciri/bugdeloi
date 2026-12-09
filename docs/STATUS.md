@@ -41,6 +41,13 @@
 
 ## Journal des décisions
 
+- 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage `1.0.4` (#281).
+  Les deux détecteurs reconnaissent la reprise des guillemets après un saut de ligne interne.
+  La lecture du code nommé traverse « art. » suivi d’un numéro dans une incise historique.
+  Le détecteur réglementaire écarte les négations qui portent sur la délégation et laisse
+  les articles numériques du CGI de rattachement inconnu hors des sources législatives, avec
+  un rejeu incomplet. Détails dans [la note de balayage](notes/sweep.md).
+
 - 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage `1.0.3` (#281).
   La recherche réglementaire compte les rattachements inconnus du CGI à la date de projection,
   reconnaît « en aucun cas » en tête de phrase et distingue la date de l’arrêté de celle de la

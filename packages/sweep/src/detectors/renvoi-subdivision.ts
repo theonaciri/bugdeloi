@@ -1,12 +1,12 @@
 import { hintsAround, legalUnit, versionRef } from '../certificate.ts'
 import { designationAfter, extractCitations, normalizeNum } from '../citations.ts'
 import { lineagesWithNum } from '../resolve.ts'
-import { excerptAround, paragraphsOutsideQuotes, paragraphsWithQuoteState, quotedAt } from '../text.ts'
+import { excerptAround, paragraphsOutsideQuotes, paragraphsWithQuoteState } from '../text.ts'
 import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'renvoi-subdivision'
-const VERSION = '1.0.3'
+const VERSION = '1.0.4'
 const ORDINALS = [
   'premier',
   'deuxième',
@@ -179,15 +179,13 @@ function referencesIn(
   ctx: SweepContext,
   source: Version,
   paragraph: string,
-  initial: ReturnType<typeof paragraphsWithQuoteState>[number]['initial'],
+  isQuoted: (position: number) => boolean,
   projectionDate: string,
   dates: ReadonlyMap<string, string>,
   incomplete: Set<string>,
 ): Reference[] {
   const references: Reference[] = []
-  const citations = extractCitations(paragraph).filter(
-    (citation) => !quotedAt(paragraph, citation.matchStart, initial),
-  )
+  const citations = extractCitations(paragraph).filter((citation) => !isQuoted(citation.matchStart))
   for (const [index, citation] of citations.entries()) {
     if (citation.listSize !== 1) continue
     const prefix = EXPLICIT.exec(paragraph.slice(0, citation.matchStart))
@@ -198,7 +196,7 @@ function referencesIn(
         paragraph.slice(Math.max(0, prefix.index - 50), prefix.index),
       )
     const path = rawPath && (alineaRange ? `deuxième alinéa du ${rawPath}` : rawPath)
-    if (!prefix || !path || quotedAt(paragraph, prefix.index, initial)) continue
+    if (!prefix || !path || isQuoted(prefix.index)) continue
     const tail = paragraph.slice(citation.end)
     const coordinator = /^(?:,? et| ou|,) (?:à |de )?l'/u.exec(tail)
     const coordinated = citations[index + 1]
@@ -210,7 +208,8 @@ function referencesIn(
       citation.designation = coordinated.designation
     // Une rédaction antérieure est un indice temporel. Un code peut être nommé après l'incise.
     if (citation.designation.kind === 'none' || citation.designation.kind === 'other') {
-      const historical = /^,? dans (?:sa|leur|la) rédaction(?:(?! du code)[^,;.])*,?/u.exec(tail)
+      const historical =
+        /^,? dans (?:sa|leur|la) rédaction(?:(?! du code)(?:\bart\.(?= \d)|[^,;.]))*,?/u.exec(tail)
       if (historical) citation.designation = designationAfter(tail, historical[0].length)
     }
     const textId = targetTextId(ctx, source, citation)
@@ -229,7 +228,7 @@ function referencesIn(
     references.push({ path: pathOf(path), start: prefix.index, end: citation.end, target })
   }
   for (const match of paragraph.matchAll(SELF)) {
-    if (quotedAt(paragraph, match.index, initial)) continue
+    if (isQuoted(match.index)) continue
     const path = pathOf(match.groups?.path ?? '')
     const explicit = match[0].endsWith(' du présent article')
     const end = match.index + match[0].length
@@ -256,10 +255,10 @@ function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
     articles++
     const date = dates.get(source.textId) ?? ''
     if (!source.paragraphs.length) incomplete.add(source.id)
-    for (const [index, { text: paragraph, initial }] of paragraphsWithQuoteState(
+    for (const [index, { text: paragraph, isQuoted }] of paragraphsWithQuoteState(
       source.sentenceParagraphs ?? source.paragraphsWithBreaks ?? source.paragraphs,
     ).entries()) {
-      for (const ref of referencesIn(ctx, source, paragraph, initial, date, dates, incomplete)) {
+      for (const ref of referencesIn(ctx, source, paragraph, isQuoted, date, dates, incomplete)) {
         const { target, path } = ref
         if (!target.paragraphs.length) {
           incomplete.add(source.id)

@@ -114,7 +114,7 @@ porteur des deux sous-types peut être compté sous deux indices.
 
 <a name="renvois-vers-des-subdivisions"></a>
 
-## Renvois vers des subdivisions (`renvoi-subdivision@1.0.3`)
+## Renvois vers des subdivisions (`renvoi-subdivision@1.0.4`)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors renvoi-subdivision --dry-run --json
@@ -126,9 +126,13 @@ Chaque cible est résolue par code et numéro dans une version unique en vigueur
 Les renvois à une autre norme identifiée et les citations enchâssées sont hors périmètre. La
 lecture reprend après la fermeture d’une citation, même ouverte dans un alinéa précédent. Une
 désignation de norme se transmet depuis la citation immédiatement coordonnée si celle-ci la porte.
-Le détecteur lit aussi le code nommé après une incise de rédaction antérieure. Il traite un saut
-`br` interne à un `p` comme une espace pour repérer les renvois dans la source. Une cible absente ou ambiguë, une version sans texte ou une date de projection différente rend
-la source incomplète pour le rejeu.
+Le détecteur lit aussi le code nommé après une incise de rédaction antérieure, y compris si
+l’incise contient « art. » suivi d’un numéro. Le point des autres abréviations peut encore
+interrompre cette lecture et laisser le détecteur chercher la cible dans le code source. Il
+traite un saut `br` interne à un `p` comme une espace pour repérer les renvois et reconnaît
+qu’un guillemet ouvrant en tête de segment peut reprendre la citation en cours. Une cible
+absente ou ambiguë, une version sans texte ou une date de projection différente rend la source
+incomplète pour le rejeu.
 
 Le détecteur construit les chemins des marqueurs romains, des nombres et des lettres en tête des
 segments HTML `p` ou `br`, avec leurs parents. Il lit aussi les marqueurs composés et les subdivisions
@@ -152,7 +156,7 @@ Le tri initial a conduit à lire les sauts de ligne avec attributs, des marqueur
 `II.-1)` et des lettres sans ponctuation comme dans l’article 80 ter du CGI. Un premier alinéa
 non numéroté suivi d’un `II` peut tenir lieu de `I` et donne un indice faible.
 
-## Décrets et arrêtés attendus (`decret-attendu@1.0.3`)
+## Décrets et arrêtés attendus (`decret-attendu@1.0.4`)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors decret-attendu --dry-run --json
@@ -168,9 +172,9 @@ les formules relevées dans une version source. Le certificat donne les dates de
 code, le nombre de versions réglementaires lues à la date du candidat et le nombre de versions
 connues qui étaient nécessaires mais indisponibles pour la lecture. Ce dernier nombre inclut les
 versions numériques du CGI applicables à la date examinée dont le rattachement à une annexe est
-indéterminé, y compris à leur date de projection. Ces versions ne fournissent aucune preuve
-réglementaire. Les liens CITATION des versions reconnues comme réglementaires sont lus même si
-leur texte manque.
+indéterminé, y compris à leur date de projection. Ces versions restent hors de la recherche
+des citations réglementaires et des sources législatives. Leur rejeu est incomplet. Les liens
+CITATION des versions reconnues comme réglementaires sont lus même si leur texte manque.
 
 La projection du 09/12/2026 contient le CCH, le CGI et le CSS. Elle ne contient ni textes autonomes
 ni annexes du CGI. Une délégation explicite donne au plus un indice **moyen**. Une formulation
@@ -182,9 +186,10 @@ l’indice **moyen** quand la couverture n’est pas partielle.
 
 Les sauts `br` au sein d’un `p` valent une espace pour la lecture des délégations. Les sauts
 avec attributs séparent aussi les mots lors de la recherche des citations réglementaires.
-La détection reprend après la fermeture d’une citation. Elle écarte les négations reconnues,
-dont « en aucun cas » avant ou après « ne » dans la même proposition, et les actes identifiés,
-y compris par une date qui suit la qualification du ministre. La date d’une loi citée dans le
+La détection reprend après la fermeture d’une citation, y compris après une reprise de guillemets
+en tête de segment. Elle écarte les négations reconnues qui portent sur le verbe de délégation,
+dont « en aucun cas » avant ou après « ne », ainsi que les actes identifiés, y compris par une
+date qui suit la qualification du ministre. La date d’une loi citée dans le
 complément « en application de la loi » ne date pas l’arrêté. Les décrets-lois et les simples notifications reconnues sont également
 écartés. Des formules visant des décisions individuelles peuvent encore ressortir, par exemple
 pour une nomination. Un texte d’application peut exister hors des codes ingérés, être en
@@ -216,6 +221,10 @@ Le balayage à blanc avec `1.0.3` sur la même projection produit 156 candidats 
 (8 forts, 55 moyens et 93 faibles, avec 144 sources incomplètes) et 873 candidats réglementaires.
 Ces 873 candidats ont un indice faible, car la couverture tient désormais compte des versions
 numériques du CGI dont le rattachement est inconnu à la date de projection.
+
+Le balayage à blanc avec `1.0.4` sur la même projection produit 155 candidats de subdivision
+(7 forts, 55 moyens et 93 faibles, avec 144 sources incomplètes) et 865 candidats réglementaires
+d’indice faible, avec 897 sources incomplètes.
 
 ## CONFLIT, VIDE et falaises locales dans les traductions (`catala-defauts`, à la demande)
 

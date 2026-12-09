@@ -801,6 +801,7 @@ describe('renvoi-subdivision', () => {
               "Voir le IV de l'article L. 100-2, dans sa rédaction antérieure, du code de la construction et de l'habitation.",
               "Voir le V de l'article L. 100-2, dans sa rédaction antérieure, du code de la construction et de l'habitation.",
               "Voir le VI de l'article L. 100-2 du code de la construction et de l'habitation dans sa rédaction antérieure.",
+              "Voir le VII de l'article L. 100-2, dans sa rédaction issue de l'art. 3, du code de la construction et de l'habitation.",
             ),
           },
           target,
@@ -815,6 +816,7 @@ describe('renvoi-subdivision', () => {
     expect(candidates.map((c) => [c.proof.subdivision_cited, c.proof.target, c.signal])).toEqual([
       [['V'], expect.objectContaining({ id: otherTarget.id }), 'faible'],
       [['VI'], expect.objectContaining({ id: otherTarget.id }), 'faible'],
+      [['VII'], expect.objectContaining({ id: otherTarget.id }), 'faible'],
     ])
   })
 
@@ -850,6 +852,21 @@ describe('renvoi-subdivision', () => {
     expect(candidates.map((c) => [c.proof.subdivision_cited, c.proof.citation])).toEqual([
       [['IV'], expect.objectContaining({ paragraph: 1 })],
       [['V'], expect.objectContaining({ paragraph: 3 })],
+    ])
+  })
+
+  test('conserve la reprise des guillemets après un br et lit le renvoi hors citation', () => {
+    const { candidates } = renvoiSubdivision.scan(
+      ctxOf([
+        {
+          ...source,
+          html: '<p>« Texte cité.<br/>« Voir le V de l’article L. 100-2. » Voir le IV de<br/>l’article L. 100-2.</p>',
+        },
+        target,
+      ]),
+    )
+    expect(candidates.map((c) => c.proof.citation)).toEqual([
+      expect.objectContaining({ cited: "le IV de l'article L. 100-2", paragraph: 1 }),
     ])
   })
 
@@ -1036,6 +1053,7 @@ describe('decret-attendu', () => {
             '« Un décret fixe le taux. » Un arrêté fixe les délais.',
             '« Un décret fixe les seuils.',
             '« Un décret précise les exceptions. » Un arrêté définit les pièces.',
+            '« Un décret fixe le montant.<br/>« Un arrêté fixe le délai. » Un arrêté fixe le taux.',
           ),
         },
       ]),
@@ -1043,6 +1061,7 @@ describe('decret-attendu', () => {
     expect(candidates[0]?.proof.occurrences).toEqual([
       expect.objectContaining({ cited: 'Un arrêté fixe', paragraph: 1 }),
       expect.objectContaining({ cited: 'Un arrêté définit', paragraph: 3 }),
+      expect.objectContaining({ cited: 'Un arrêté fixe', paragraph: 4 }),
     ])
   })
 
@@ -1068,6 +1087,30 @@ describe('decret-attendu', () => {
     )
     expect(candidates.map((c) => c.sourceId)).toEqual([fiscal.id])
     expect(candidates[0]?.proof.occurrences).toEqual([expect.objectContaining({ cited: 'fixé par arrêté' })])
+  })
+
+  test('conserve une délégation affirmative dans le complément d’un verbe nié', () => {
+    const { candidates } = decretAttendu.scan(
+      ctxOf([
+        {
+          ...law,
+          html: p(
+            'En aucun cas les aides ne dépassent le plafond fixé par décret.',
+            'Les aides ne dépassent pas le plafond fixé par arrêté.',
+          ),
+        },
+      ]),
+    )
+    expect(candidates[0]?.proof.occurrences).toEqual([
+      expect.objectContaining({ cited: 'fixé par décret', explicit: true }),
+      expect.objectContaining({ cited: 'fixé par arrêté', explicit: true }),
+    ])
+  })
+
+  test('un article numérique du CGI sans rattachement connu ne porte pas de candidat', () => {
+    const { candidates, incomplete } = decretAttendu.scan(ctxOf([{ ...fiscal, cgiAnnex: null }]))
+    expect(candidates).toEqual([])
+    expect(incomplete).toEqual([fiscal.id])
   })
 
   test('conserve à indice faible les délégations passives facultatives', () => {
@@ -1148,7 +1191,7 @@ describe('decret-attendu', () => {
       articles_reglementaires: 0,
       versions_non_examinees: 1,
     })
-    expect(incomplete).toEqual([law.id])
+    expect(incomplete).toEqual([law.id, unplaced.id])
   })
 
   test('une date qui précise la loi citée ne date pas l’arrêté', () => {
