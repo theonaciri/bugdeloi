@@ -19,7 +19,7 @@ import {
   schema,
   sweepRun,
 } from '@bugdeloi/db'
-import { eq, like } from 'drizzle-orm'
+import { eq, like, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { legalUnit } from './certificate.ts'
 import { loadContext } from './context.ts'
@@ -319,12 +319,26 @@ describe('sweep sur bugdeloi_test', async () => {
         const beforeRace = await snapshots()
         // Une reprojection peut réécrire la ligne sans changer la date ni le lot (classement en annexe) :
         // la version de ligne suffit à la repérer.
+        // La réécriture a lieu dans une sous-transaction, qui reçoit son propre identifiant : `xmin` change,
+        // comme lors d'une ingestion commitée par une autre connexion.
         const loaded = await loadContext(t)
-        const [state] = await tx.select().from(legiState).where(eq(legiState.textId, TEXT_ID))
-        await tx
-          .update(legiState)
-          .set({ asOf: state?.asOf as string })
-          .where(eq(legiState.textId, TEXT_ID))
+        const rowVersion = async () =>
+          (
+            await tx
+              .select({ v: sql<string>`${legiState}.xmin::text` })
+              .from(legiState)
+              .where(eq(legiState.textId, TEXT_ID))
+          )[0]?.v
+        const versionBefore = await rowVersion()
+        expect(loaded.codes.find((c) => c.textId === TEXT_ID)?.rowVersion).toBe(versionBefore)
+        await tx.transaction(async (sp) => {
+          const [state] = await sp.select().from(legiState).where(eq(legiState.textId, TEXT_ID))
+          await sp
+            .update(legiState)
+            .set({ asOf: state?.asOf as string })
+            .where(eq(legiState.textId, TEXT_ID))
+        })
+        expect(await rowVersion()).not.toBe(versionBefore)
         await expect(
           runSweep(t, { codes: [TEXT_ID], detectors: ['ref-morte-liens'], context: loaded }),
         ).rejects.toThrow('Projection LEGI modifiée')
