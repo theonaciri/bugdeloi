@@ -40,8 +40,8 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
       </nav>
     </div>
     <figure class="vision-figure">
-      <VisionFigure kind="carte" />
-      <figcaption>
+      <VisionFigure kind="carte" labelledby="fig-carte" />
+      <figcaption id="fig-carte">
         À gauche, des articles sans lien visible. À droite, les mêmes articles reliés par leurs renvois : la carte montre
         un renvoi cassé (trait rouge pointillé) et signale les points à examiner (drapeaux).
       </figcaption>
@@ -66,8 +66,8 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
         </p>
       </div>
       <figure class="vision-figure">
-        <VisionFigure kind="boucle" />
-        <figcaption>
+        <VisionFigure kind="boucle" labelledby="fig-boucle" />
+        <figcaption id="fig-boucle">
           Le texte officiel est relu chaque nuit par des détecteurs. Chaque constat entre dans un registre public avec un
           certificat rejouable.
         </figcaption>
@@ -87,8 +87,8 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
         </p>
       </div>
       <figure class="vision-figure">
-        <VisionFigure kind="chaine" />
-        <figcaption>
+        <VisionFigure kind="chaine" labelledby="fig-chaine" />
+        <figcaption id="fig-chaine">
           Schéma de principe, sans échelle : trois règles continues dont la somme baisse sur une plage de revenu (trait
           rouge).
         </figcaption>
@@ -117,8 +117,8 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
         <p class="vision-lead">Un renvoi cassé ou un seuil déplacé se voit avant l’adoption, pas après.</p>
       </div>
       <figure class="vision-figure">
-        <VisionFigure kind="onde" />
-        <figcaption>
+        <VisionFigure kind="onde" labelledby="fig-onde" />
+        <figcaption id="fig-onde">
           L’article modifié est au centre. Les textes reliés à lui sont atteints : deux restent cohérents, deux sont
           signalés en rouge.
         </figcaption>
@@ -134,10 +134,11 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
         </p>
       </div>
       <figure class="vision-figure">
-        <VisionFigure kind="gagnants" />
-        <figcaption>
-          Schéma de principe, sans échelle : la règle proposée (pointillés verts) comparée à la règle actuelle (trait
-          noir). Zone verte : les foyers qui gagnent. Zone rouge : ceux qui perdent.
+        <VisionFigure kind="gagnants" labelledby="fig-gagnants" />
+        <figcaption id="fig-gagnants">
+          Schéma de principe, sans échelle. Le revenu est en abscisse, le montant perçu en ordonnée. Dans cet exemple,
+          la règle proposée (pointillés) verse plus que la règle actuelle (trait plein) sur les revenus les plus bas, puis
+          moins au-delà du point où les deux courbes se croisent.
         </figcaption>
       </figure>
     </div>
@@ -162,8 +163,8 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
         </p>
       </div>
       <figure class="vision-figure">
-        <VisionFigure kind="reference" />
-        <figcaption>
+        <VisionFigure kind="reference" labelledby="fig-reference" />
+        <figcaption id="fig-reference">
           Une seule lecture du texte, écrite et rejouable, sert d’étalon à trois mises en œuvre. Deux donnent le même
           résultat ; la troisième s’en écarte (≠).
         </figcaption>
@@ -189,8 +190,8 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
         </p>
       </div>
       <figure class="vision-figure">
-        <VisionFigure kind="redaction" />
-        <figcaption>Un projet de texte relu par les contrôles : trois lignes reçoivent une remarque dans la marge.</figcaption>
+        <VisionFigure kind="redaction" labelledby="fig-redaction" />
+        <figcaption id="fig-redaction">Un projet de texte relu par les contrôles : trois lignes reçoivent une remarque dans la marge.</figcaption>
       </figure>
     </div>
   </div>
@@ -214,8 +215,8 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
         </p>
       </div>
       <figure class="vision-figure">
-        <VisionFigure kind="appreciation" />
-        <figcaption>
+        <VisionFigure kind="appreciation" labelledby="fig-appreciation" />
+        <figcaption id="fig-appreciation">
           Le calcul reçoit des données (revenu, nombre d’enfants) et une appréciation humaine (pointillés verts). Il
           n’invente pas cette appréciation.
         </figcaption>
@@ -231,8 +232,8 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
         </p>
       </div>
       <figure class="vision-figure">
-        <VisionFigure kind="couches" />
-        <figcaption>
+        <VisionFigure kind="couches" labelledby="fig-couches" />
+        <figcaption id="fig-couches">
           Schéma de principe : les largeurs ne sont pas à l’échelle. Les comptes réels figurent dans la section suivante.
         </figcaption>
       </figure>

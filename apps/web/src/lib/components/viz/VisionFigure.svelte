@@ -24,8 +24,6 @@ export type VisionKind =
 </script>
 
 <script lang="ts">
-let { kind }: { kind: VisionKind } = $props()
-
 const VIEWBOX: Record<VisionKind, string> = {
   'detect-mini': '0 0 200 140',
   'impact-mini': '0 0 200 140',
@@ -41,6 +39,14 @@ const VIEWBOX: Record<VisionKind, string> = {
   appreciation: '0 0 480 200',
   couches: '0 0 480 220',
 }
+
+/** `labelledby` : identifiant de la légende ; requis pour les grands formats, qui défilent sur petit écran. */
+let { kind, labelledby }: { kind: VisionKind; labelledby?: string } = $props()
+
+const mini = $derived(kind.endsWith('-mini'))
+// Plancher typographique de 0,8125rem (docs/DESIGN.md) : un libellé de 15 unités ne doit pas
+// descendre sous 13 px. En dessous de cette largeur, le schéma défile au lieu de rétrécir.
+const minWidth = $derived(`${((Number(VIEWBOX[kind].split(' ')[2]) * 13) / 15 / 16).toFixed(2)}rem`)
 
 // Positions des six articles de la carte (coin haut gauche d'une page de 34 × 44).
 const SCATTERED = [
@@ -96,7 +102,8 @@ const MAP_LINKS = [
   />
 {/snippet}
 
-<svg viewBox={VIEWBOX[kind]} class="vision block h-auto w-full" aria-hidden="true">
+{#snippet drawing()}
+<svg viewBox={VIEWBOX[kind]} class="vision block h-auto w-full" style:min-width={mini ? null : minWidth} aria-hidden="true">
   {#if kind === 'detect-mini'}
     <!-- Trois articles reliés ; un renvoi casse, un drapeau le signale. -->
     <line class="link" x1="44" y1="44" x2="100" y2="80" />
@@ -302,8 +309,25 @@ const MAP_LINKS = [
     {/each}
   {/if}
 </svg>
+{/snippet}
+
+{#if mini}
+  {@render drawing()}
+{:else}
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (Défilement horizontal du schéma au clavier sur petit écran.) -->
+  <div class="vision-scroll" role="region" aria-labelledby={labelledby} tabindex="0">
+    {@render drawing()}
+  </div>
+{/if}
 
 <style>
+  .vision-scroll {
+    overflow-x: auto;
+  }
+  .vision-scroll:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
   .vision text {
     font-size: 15px;
     fill: var(--ink-muted);
@@ -334,8 +358,9 @@ const MAP_LINKS = [
     font-weight: 700;
   }
   /* Les petits formats (200 de large) gardent la taille d'AnomalyDiagram. */
+  /* Petits formats : 9,5rem de large ; 18 unités ≈ 13,7 px, au-dessus du plancher. */
   .vision[viewBox='0 0 200 140'] text {
-    font-size: 16px;
+    font-size: 18px;
   }
   .doc rect,
   .out {
