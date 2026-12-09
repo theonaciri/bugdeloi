@@ -1,12 +1,12 @@
 import { hintsAround, legalUnit, versionRef } from '../certificate.ts'
 import { designationAfter, extractCitations, normalizeNum } from '../citations.ts'
 import { lineagesWithNum } from '../resolve.ts'
-import { excerptAround, paragraphsOutsideQuotes, quotedAt } from '../text.ts'
+import { excerptAround, paragraphsOutsideQuotes, paragraphsWithQuoteState, quotedAt } from '../text.ts'
 import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'renvoi-subdivision'
-const VERSION = '1.0.1'
+const VERSION = '1.0.2'
 const ORDINALS = [
   'premier',
   'deuxième',
@@ -46,15 +46,13 @@ function pathOf(text: string): string[] {
 }
 
 const ROMAN = '(?:X{0,3}(?:IX|IV|V?I{1,3}|V)|X{1,3})'
+const REMOVED = ' (?=\\((?:Abrogé|Supprimé|Sans objet)(?![\\p{L}]))'
 const MARKERS = [
-  new RegExp(
-    `^(${ROMAN})(?:\\.?(?: ${SUFFIX}))?(?:[.)](?=[ \\t-]|$)|(?= *-)| (?=\\((?:Abrogé|Supprimé|Sans objet)))`,
-    'u',
-  ),
-  new RegExp(`^([A-Z])(?: ${SUFFIX})?[.)](?= |-|$)`, 'u'),
-  new RegExp(`^(\\d+)(?: ${SUFFIX})?[.)](?= |-|$|\\d+°)`, 'u'),
+  new RegExp(`^(${ROMAN})(?:\\.?(?: ${SUFFIX}))?(?:[.)](?=[ \\t-]|$)|(?= *-)|${REMOVED})`, 'u'),
+  new RegExp(`^([A-Z])(?: ${SUFFIX})?(?:[.)](?= |-|$)|${REMOVED})`, 'u'),
+  new RegExp(`^(\\d+)(?: ${SUFFIX})?(?:[.)](?= |-|$|\\d+°)|${REMOVED})`, 'u'),
   new RegExp(`^(\\d+°)(?: ${SUFFIX})?\\)?(?= |-|$)`, 'u'),
-  new RegExp(`^([a-z])(?: ${SUFFIX})?(?:[.)](?= |-|$)| (?=\\p{Lu}))`, 'u'),
+  new RegExp(`^([a-z])(?: ${SUFFIX})?(?:[.)](?= |-|$)| (?=\\p{Lu})|${REMOVED})`, 'u'),
 ]
 const SUFFIX_AT_END = new RegExp(` (${SUFFIX})[.)]?$`, 'u')
 
@@ -181,13 +179,16 @@ function referencesIn(
   ctx: SweepContext,
   source: Version,
   paragraph: string,
+  initial: ReturnType<typeof paragraphsWithQuoteState>[number]['initial'],
   projectionDate: string,
   dates: ReadonlyMap<string, string>,
   incomplete: Set<string>,
 ): Reference[] {
   const references: Reference[] = []
-  const citations = extractCitations(paragraph)
-  for (const citation of citations) {
+  const citations = extractCitations(paragraph).filter(
+    (citation) => !quotedAt(paragraph, citation.matchStart, initial),
+  )
+  for (const [index, citation] of citations.entries()) {
     if (citation.listSize !== 1) continue
     const prefix = EXPLICIT.exec(paragraph.slice(0, citation.matchStart))
     const rawPath = prefix?.groups?.path
@@ -197,12 +198,16 @@ function referencesIn(
         paragraph.slice(Math.max(0, prefix.index - 50), prefix.index),
       )
     const path = rawPath && (alineaRange ? `deuxième alinéa du ${rawPath}` : rawPath)
-    if (!prefix || !path || quotedAt(paragraph, prefix.index)) continue
+    if (!prefix || !path || quotedAt(paragraph, prefix.index, initial)) continue
     const tail = paragraph.slice(citation.end)
-    if (citation.designation.kind === 'none' && /^(?:,? et| ou|,) (?:à |de )?l'article /u.test(tail)) {
-      const coordinated = extractCitations(tail).find((c) => c.designation.kind !== 'none')
-      if (coordinated) citation.designation = coordinated.designation
-    }
+    const coordinator = /^(?:,? et| ou|,) (?:à |de )?l'/u.exec(tail)
+    const coordinated = citations[index + 1]
+    if (
+      citation.designation.kind === 'none' &&
+      coordinator &&
+      coordinated?.matchStart === citation.end + coordinator[0].length
+    )
+      citation.designation = coordinated.designation
     // Une rédaction antérieure est un indice temporel. Un code peut être nommé après l'incise.
     if (citation.designation.kind === 'other') {
       const rest = paragraph.slice(citation.end)
@@ -225,7 +230,7 @@ function referencesIn(
     references.push({ path: pathOf(path), start: prefix.index, end: citation.end, target })
   }
   for (const match of paragraph.matchAll(SELF)) {
-    if (quotedAt(paragraph, match.index)) continue
+    if (quotedAt(paragraph, match.index, initial)) continue
     const path = pathOf(match.groups?.path ?? '')
     const explicit = match[0].endsWith(' du présent article')
     const end = match.index + match[0].length
@@ -252,11 +257,10 @@ function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
     articles++
     const date = dates.get(source.textId) ?? ''
     if (!source.paragraphs.length) incomplete.add(source.id)
-    for (const [index, paragraph] of paragraphsOutsideQuotes(
+    for (const [index, { text: paragraph, initial }] of paragraphsWithQuoteState(
       source.paragraphsWithBreaks ?? source.paragraphs,
     ).entries()) {
-      if (paragraph === null || /^[«"]/.test(paragraph)) continue
-      for (const ref of referencesIn(ctx, source, paragraph, date, dates, incomplete)) {
+      for (const ref of referencesIn(ctx, source, paragraph, initial, date, dates, incomplete)) {
         const { target, path } = ref
         if (!target.paragraphs.length) {
           incomplete.add(source.id)

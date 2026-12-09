@@ -6,7 +6,7 @@
  * du code de la version — jamais `etat = 'VIGUEUR'` seul. `loadContext` contrôle qu'elle retient
  * exactement les mêmes versions que `articleInForce()` (SQL) et s'arrête sinon.
  */
-import { CODES, isInForce, NEVER_IN_FORCE_ETATS } from '@bugdeloi/core/legi'
+import { CODES, isInForce, NEVER_IN_FORCE_ETATS, normalizeLegalText } from '@bugdeloi/core/legi'
 import {
   articleInForce,
   type Db,
@@ -25,7 +25,7 @@ export interface ArticleRow {
   id: string
   textId: string
   num: string | null
-  cgiAnnex?: boolean
+  cgiAnnex?: boolean | null
   etat: string | null
   dateDebut: string | null
   dateFin: string | null
@@ -108,6 +108,7 @@ export function buildContext(input: ContextInput): SweepContext {
     const asOf = asOfByText.get(a.textId)
     const inForce = asOf ? isInForce(a, asOf) : false
     const content = inForce ? contents.get(a.id) : undefined
+    const hasAttributedBreak = content && /<br\s+[^\s/>]/i.test(content.contentHtml)
     versions.set(a.id, {
       id: a.id,
       textId: a.textId,
@@ -126,10 +127,10 @@ export function buildContext(input: ContextInput): SweepContext {
         content && /<p\b/i.test(content.contentHtml) && /<br\b/i.test(content.contentHtml)
           ? sentenceParagraphsOf(content.contentHtml)
           : undefined,
-      paragraphsWithBreaks:
-        content && /<br\s+[^\s/>]/i.test(content.contentHtml)
-          ? paragraphsOf(content.contentHtml, true)
-          : undefined,
+      citationText: hasAttributedBreak
+        ? normalizeLegalText(content.contentHtml.replace(/<br\b[^>]*>/gi, ' '))
+        : undefined,
+      paragraphsWithBreaks: hasAttributedBreak ? paragraphsOf(content.contentHtml, true) : undefined,
     })
   }
 
@@ -249,11 +250,15 @@ export async function loadContext(db: Db): Promise<SweepContext> {
       id: legalArticle.id,
       textId: legalArticle.textId,
       num: legalArticle.num,
-      cgiAnnex: sql<boolean>`exists (
-        select 1 from ${legalSection} join ${cgiAnnexSections}
-          on legal_section.path <@ cgi_annex.path
-        where legal_section.id = legal_article.section_id
-      )`,
+      // Le placement de la projection ne renseigne pas les anciennes versions sans section.
+      cgiAnnex: sql<boolean | null>`case
+        when legal_article.text_id = ${CODES.CGI.id} and legal_article.section_id is null then null
+        else exists (
+          select 1 from ${legalSection} join ${cgiAnnexSections}
+            on legal_section.path <@ cgi_annex.path
+          where legal_section.id = legal_article.section_id
+        )
+      end`,
       etat: legalArticle.etat,
       dateDebut: legalArticle.dateDebut,
       dateFin: legalArticle.dateFin,

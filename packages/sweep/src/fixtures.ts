@@ -34,7 +34,7 @@ export interface ArtSpec {
   fin?: string | null
   html?: string
   textId?: string
-  cgiAnnex?: boolean
+  cgiAnnex?: boolean | null
   versionIds?: string[]
 }
 

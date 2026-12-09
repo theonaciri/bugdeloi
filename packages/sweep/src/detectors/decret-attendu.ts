@@ -1,34 +1,39 @@
 import { isInForce } from '@bugdeloi/core/legi'
 import { hintsAround, legalUnit, versionRef } from '../certificate.ts'
-import { citationsOf, normalizeNum } from '../citations.ts'
+import { citationsOf, extractCitations, normalizeNum } from '../citations.ts'
 import { lineagesWithNum } from '../resolve.ts'
 import { excerptAround, paragraphsWithQuoteState, quotedAt } from '../text.ts'
 import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'decret-attendu'
-const VERSION = '1.0.1'
+const VERSION = '1.0.2'
 const LEGISLATIVE = /^L[.* ]*\d/u
 const REGULATORY = /^[RDA][.* ]*\d/u
-const ACT =
-  "(?:décrets?(?: en Conseil d'[ÉE]tat)?|arrêtés?(?: conjoints?)?(?: (?:du|des) ministres?(?: chargés? [^,;.]{1,120}?)?)?)"
+const MINISTER_QUALIFICATION = ' chargés? [^,;.]{1,120}?'
+const act = (qualification = '') =>
+  `(?:décrets?(?: en Conseil d'[ÉE]tat)?|arrêtés?(?: conjoints?)?(?: (?:du|des) ministres?${qualification})?)`
 const VERB =
   '(?:fixe(?:nt)?|détermine(?:nt)?|défini(?:t|ssent)|précise(?:nt)?|établi(?:t|ssent)|arrête(?:nt)?|prévoi(?:t|ent)|dresse(?:nt)?|désigne(?:nt)?|autorise(?:nt)?|peut|peuvent)'
-const ACTIVE = new RegExp(`(?<![\\p{L}])(?:un|le|des|les) ${ACT} ${VERB}(?![\\p{L}])`, 'giu')
+const ACTIVE = new RegExp(
+  `(?<![\\p{L}])(?:un|le|des|les) ${act(`(?:${MINISTER_QUALIFICATION})?`)} ${VERB}(?![\\p{L}])`,
+  'giu',
+)
 const PASSIVE = new RegExp(
   '(?<![\\p{L}])(?:fix[ée]|détermin[ée]|défini|précis[ée]|établi|arrêt[ée]|pr[ée]vu|autoris[ée])(?:e?s?) par (?:un |le |l\\x27)?' +
-    ACT +
+    act() +
     '(?![\\p{L}-])',
   'giu',
 )
 const GENERAL = new RegExp(
   '(?<![\\p{L}])(?:par|dans les conditions prévues par|selon les modalités prévues par) (?:un )?' +
-    ACT +
+    act() +
     '(?![\\p{L}-])',
   'giu',
 )
-const DATED_ACT =
-  /^(?:-loi\b| +(?:n[°ºo] *\d|du \d{1,2}(?:er)? [\p{L}]+ \d{4}|précité|susvisé|mentionné\b))/iu
+const ACT_IDENTIFIER = / +(?:n[°ºo] *\d|du \d{1,2}(?:er)? [\p{L}]+ \d{4}|précité|susvisé|mentionné\b)/u
+const DATED_ACT = new RegExp(`^(?:-loi\\b|${ACT_IDENTIFIER.source})`, 'iu')
+const DATED_QUALIFIED_ACT = new RegExp(`^${MINISTER_QUALIFICATION}${ACT_IDENTIFIER.source}`, 'iu')
 const TRANSITION = /(?:transitoire|redaction_anterieure|en_vigueur_avant)/u
 
 function isRegulatory(v: Version) {
@@ -67,11 +72,10 @@ function regulatoryScanAt(ctx: SweepContext, regulatory: Version[], date: string
     if (!isInForce(article, date)) continue
     const coverage = byText.get(article.textId)
     if (!coverage) continue
-    if (!article.inForce || !article.contentText) {
+    if (!article.inForce) {
       coverage.versions_non_examinees++
       continue
     }
-    coverage.articles_reglementaires++
     for (const link of ctx.citations.get(article.id) ?? []) {
       const byId = link.targetId ? ctx.lineageOf.get(link.targetId) : undefined
       const lineage =
@@ -81,7 +85,13 @@ function regulatoryScanAt(ctx: SweepContext, regulatory: Version[], date: string
           : undefined)
       if (lineage) cited.add(lineage.id)
     }
-    for (const citation of citationsOf(article)) {
+    if (!article.contentText) {
+      coverage.versions_non_examinees++
+      continue
+    }
+    coverage.articles_reglementaires++
+    const citations = article.citationText ? extractCitations(article.citationText) : citationsOf(article)
+    for (const citation of citations) {
       const textId = targetTextId(ctx, article, citation)
       if (!textId) continue
       const lineage = uniqueLineageAt(ctx, textId, citation.num, date)
@@ -94,7 +104,7 @@ function regulatoryScanAt(ctx: SweepContext, regulatory: Version[], date: string
 }
 
 const NEGATED_PREFIX =
-  /(?<![\p{L}])(?:ne |n')(?:[\p{L}']+ ){1,4}(?:pas|plus|jamais|nullement|point)(?: [\p{L}']+){0,3} *,? *$/iu
+  /(?<![\p{L}])(?:ne |n')(?:[\p{L}']+ ){1,4}(?:pas|plus|jamais|nullement|point|en aucun cas)(?: [\p{L}']+){0,3} *,? *$/iu
 
 function delegations(source: Version) {
   const paragraphs = source.sentenceParagraphs ?? source.paragraphsWithBreaks ?? source.paragraphs
@@ -104,24 +114,26 @@ function delegations(source: Version) {
       for (const match of p.matchAll(re)) {
         const start = match.index
         const end = start + match[0].length
+        const prefix = p.slice(0, start)
+        const suffix = p.slice(end)
         // Une référence à un acte identifié ne constitue pas un appel à un acte indéterminé.
         if (
           quotedAt(p, start, initial) ||
-          NEGATED_PREFIX.test(p.slice(0, start)) ||
-          DATED_ACT.test(p.slice(end)) ||
+          NEGATED_PREFIX.test(prefix) ||
+          DATED_ACT.test(suffix) ||
+          (/ ministres?$/iu.test(match[0]) && DATED_QUALIFIED_ACT.test(suffix)) ||
           occurrences.some((o) => start >= o.start && start < o.end)
         )
           continue
-        if (
-          /\b(?:notifi[ée]e?s?|nomm[ée]e?s?|prononc[ée]e?s?|notifie(?:nt)?),?$/iu.test(
-            p.slice(0, start).trimEnd(),
-          )
-        )
+        if (/\b(?:notifi[ée]e?s?|nomm[ée]e?s?|prononc[ée]e?s?|notifie(?:nt)?),?$/iu.test(prefix.trimEnd()))
           continue
         const historical =
           hintsAround(p, start, end).some((h) => TRANSITION.test(h.id)) ||
-          /^(?:,? en tant que de besoin|,? le cas échéant)/iu.test(p.slice(end))
-        const explicit = re !== GENERAL && !historical && !/\b(?:peut|peuvent)$/iu.test(match[0])
+          /^(?:,? en tant que de besoin|,? le cas échéant)/iu.test(suffix)
+        const optional =
+          /\b(?:peut|peuvent)$/iu.test(match[0]) ||
+          (re === PASSIVE && /\b(?:peut|peuvent) être $/iu.test(prefix))
+        const explicit = re !== GENERAL && !historical && !optional
         occurrences.push({ ...excerptAround(p, start, end), paragraph: index + 1, explicit })
       }
     }
@@ -132,7 +144,9 @@ function delegations(source: Version) {
 function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
   const candidates: Candidate[] = []
   const incomplete = new Set<string>()
-  const regulatory = [...ctx.versions.values()].filter(isRegulatory)
+  const regulatory = [...ctx.versions.values()].filter(
+    (v) => isRegulatory(v) || (!v.inForce && v.cgiAnnex === null && /^\d/u.test(v.num ?? '')),
+  )
   const dates = new Map(ctx.codes.map((code) => [code.textId, code.asOf]))
   const byDate = new Map(
     [...new Set(dates.values())].map((date) => [date, regulatoryScanAt(ctx, regulatory, date)]),

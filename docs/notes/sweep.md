@@ -109,7 +109,7 @@ Une borne échue peut encore régir des situations en cours, notamment des droit
 contentieux. Les statistiques distinguent les articles par sous-type et par indice. Un article
 porteur des deux sous-types peut être compté sous deux indices.
 
-## Renvois vers des subdivisions (`renvoi-subdivision`)
+## Renvois vers des subdivisions (`renvoi-subdivision@1.0.2`)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors renvoi-subdivision --dry-run --json
@@ -118,13 +118,16 @@ bun packages/sweep/src/cli.ts run --detectors renvoi-subdivision --dry-run --jso
 Le détecteur part des renvois explicites à un article unique et des renvois internes. Il lit aussi
 les chaînes internes implicites comme « au b du 1 du I » dans un alinéa sans autre article cité.
 Chaque cible est résolue par code et numéro dans une version unique en vigueur à la date du balayage.
-Les renvois à une autre norme identifiée et les citations enchâssées sont hors périmètre. Une cible
-absente ou ambiguë, une version sans texte ou une date de projection différente rend la source
-incomplète pour le rejeu.
+Les renvois à une autre norme identifiée et les citations enchâssées sont hors périmètre. La
+lecture reprend après la fermeture d’une citation, même ouverte dans un alinéa précédent. Une
+désignation de norme se transmet depuis la citation immédiatement coordonnée si celle-ci la porte.
+Une cible absente ou ambiguë, une version sans texte ou une date de projection différente rend
+la source incomplète pour le rejeu.
 
 Le détecteur construit les chemins des marqueurs romains, des nombres et des lettres en tête des
 segments HTML `p` ou `br`, avec leurs parents. Il lit aussi les marqueurs composés et les subdivisions
-dont le numéro figure encore devant une mention de suppression. Le certificat conserve ce relevé,
+dont le marqueur figure encore devant « (Abrogé) », « (Supprimé) » ou « (Sans objet) », y compris
+sans ponctuation après un chiffre ou une lettre, comme dans « 1 (Abrogé) ». Le certificat conserve ce relevé,
 l’extrait citant et l’identifiant, les dates et l’empreinte de la version cible. Un candidat
 `NUMEROTATION/subdivision_inexistante` regroupe les renvois de la même version source vers le même
 chemin dans la même version cible. L’occurrence de plus fort indice illustre le certificat.
@@ -143,7 +146,7 @@ Le tri initial a conduit à lire les sauts de ligne avec attributs, des marqueur
 `II.-1)` et des lettres sans ponctuation comme dans l’article 80 ter du CGI. Un premier alinéa
 non numéroté suivi d’un `II` peut tenir lieu de `I` et donne un indice faible.
 
-## Décrets et arrêtés attendus (`decret-attendu`)
+## Décrets et arrêtés attendus (`decret-attendu@1.0.2`)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors decret-attendu --dry-run --json
@@ -157,7 +160,9 @@ les codes chargés, par lien `CITATION` de sens `source` ou par numéro si une s
 correspond à la date du candidat. Le candidat `DECRET_ATTENDU/sans_renvoi_reglementaire` regroupe
 les formules relevées dans une version source. Le certificat donne les dates de projection par
 code, le nombre de versions réglementaires lues à la date du candidat et le nombre de versions
-connues qui étaient nécessaires mais indisponibles pour la lecture.
+connues qui étaient nécessaires mais indisponibles pour la lecture. Ce dernier nombre inclut les
+versions numériques du CGI applicables à la date examinée et hors projection dont le rattachement
+à une annexe est indéterminé. Les liens CITATION disponibles sont lus même si le texte manque.
 
 La projection du 09/12/2026 contient le CCH, le CGI et le CSS. Elle ne contient ni textes autonomes
 ni annexes du CGI. Une délégation explicite donne au plus un indice **moyen**. Une formulation
@@ -167,10 +172,13 @@ source incomplet. Le candidat regroupé prend l’indice de sa formule la plus f
 une délégation explicite et une formulation indirecte, l’explicite prime, et le candidat reçoit
 l’indice **moyen** quand la couverture n’est pas partielle.
 
-Les sauts `br` au sein d’un `p` valent une espace. La détection reprend après la fermeture d’une
-citation. Les délégations niées, les mentions d’un acte daté ou identifié, les décrets-lois et les
-simples notifications reconnues sont écartés. Des formules visant des décisions individuelles peuvent encore ressortir, par
-exemple pour une nomination. Un texte d’application peut exister hors des codes ingérés, être en
+Les sauts `br` au sein d’un `p` valent une espace pour la lecture des délégations. Les sauts
+avec attributs séparent aussi les mots lors de la recherche des citations réglementaires.
+La détection reprend après la fermeture d’une citation. Les délégations niées, y compris par
+« en aucun cas », et les mentions d’un acte daté ou identifié, y compris après la qualification
+du ministre, sont écartées. Les décrets-lois et les simples notifications reconnues sont également
+écartés. Des formules visant des décisions individuelles peuvent encore ressortir, par exemple
+pour une nomination. Un texte d’application peut exister hors des codes ingérés, être en
 cours ou renvoyer à une autre disposition qui porte la même délégation. Un lien LEGI hérité peut
 également masquer un candidat, même en l’absence d’une citation écrite dans la version projetée.
 
@@ -190,6 +198,10 @@ Après les corrections de revue (`1.0.1`), le balayage sur la même projection c
 7 renvois forts, 55 moyens et 92 faibles. Il marque 146 sources comme incomplètes, dont les
 renvois dont le numéro n’a plus de version projetée. Le détecteur réglementaire compte 761
 candidats moyens et 113 faibles, soit 874 candidats.
+
+Le balayage à blanc avec `1.0.2`, sur les trois codes projetés au 09/12/2026, produit 158
+candidats de subdivision (7 forts, 55 moyens et 96 faibles, avec 144 sources incomplètes) et 873
+candidats réglementaires (756 moyens et 117 faibles).
 
 ## CONFLIT, VIDE et falaises locales dans les traductions (`catala-defauts`, à la demande)
 

@@ -8,7 +8,8 @@ export interface Version {
   code: string
   num: string | null
   /** Article rattaché à une annexe réglementaire du CGI. */
-  cgiAnnex?: boolean
+  /** null si le rattachement au sein du CGI est inconnu. */
+  cgiAnnex?: boolean | null
   etat: string | null
   dateDebut: string | null
   dateFin: string | null
@@ -18,6 +19,8 @@ export interface Version {
   inForce: boolean
   /** Texte normalisé (`normalizeLegalText`) — celui dont l'empreinte est `textSha256`. */
   contentText: string
+  /** Vue de citation quand un saut HTML avec attributs joint deux mots dans contentText. */
+  citationText?: string
   /** Alinéas (un par `<p>`), guillemets « » conservés. Vide hors vigueur. */
   paragraphs: string[]
   /** Segments supplémentaires quand une balise br LEGI porte des attributs. */

@@ -41,6 +41,12 @@
 
 ## Journal des décisions
 
+- 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage `1.0.2` (#281). La recherche
+  réglementaire comptabilise le rattachement indéterminé des versions numériques du CGI hors
+  projection, lit les liens LEGI des articles sans texte et conserve les délégations facultatives
+  à indice faible. La lecture des renvois reprend après une citation et reconnaît les marqueurs
+  supprimés sans ponctuation. Détails et limites dans [la note de balayage](notes/sweep.md).
+
 - 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage `1.0.1` (#281). La recherche
   réglementaire compte les versions lues à la date du candidat et ignore les cibles ambiguës
   comme preuve d’un renvoi. Après rejeu à blanc, 154 candidats de subdivision (146 sources
