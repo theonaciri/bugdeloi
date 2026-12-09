@@ -47,11 +47,15 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
    filtre de type (l'exclusion d'un article touche aussi ses `CONFLIT` et `VIDE`) et aucune limite de
    50 lignes : `list --status <statut> --limit 100000 --json`, en ne gardant que les lignes dont
    `detector` commence par `catala-defauts@`.
-   - `candidate` et `reproduced` : un finding reproduit par la nouvelle version porte son numéro dans
-     `detector`. Un numéro antérieur signale un finding non réconcilié.
-   - `qualified` et `published` : la réconciliation ne met jamais ce numéro à jour. On rejoue donc chacun
-     (`replay <id>`, code de sortie 0 si la preuve est identique). Un rejeu qui échoue signale un finding à
-     porter au mainteneur (étape 2).
+   Le numéro dans `detector` ne suffit pas : un finding écrit par la nouvelle version peut ne plus être
+   reproduit après un changement de la source. On rejoue donc chaque finding actif (`replay <id>`) :
+   - `identique` (code de sortie 0) : le finding est reproduit ;
+   - `différente` ou `introuvable` : le finding n'est plus reproduit. Pour `candidate` et `reproduced`, on
+     publie une nouvelle version supérieure et on relance `run`, qui le retire. Pour `qualified` et
+     `published`, on passe à l'étape 2 ;
+   - `non_concluant` : le rejeu n'a pas pu conclure (source incomplète, outil absent). Ce n'est pas la preuve
+     d'une erreur. On corrige d'abord la cause, puis on rejoue ; aucun verdict n'est rendu avant un rejeu
+     concluant.
 
    Tant qu'un de ces cas subsiste, le retour arrière n'est pas terminé.
 2. **Findings protégés.** Un finding `qualified` ou `published` que la version corrigée ne reproduit plus
