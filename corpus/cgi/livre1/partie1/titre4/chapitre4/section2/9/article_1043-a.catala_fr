@@ -23,7 +23,8 @@ déclaration champ d'application TarifsGuyane1043A:
   entrée droit contenu TarifsGuyane1043ADroit
   entrée tarif_normal contenu TarifsGuyane1043ATarif
   entrée perception_selon_taux_1594_d contenu booléen
-  interne réduction_applicable contenu booléen
+  interne droit_réduit_par_1043_a contenu booléen
+  interne droit_visé_par_sauf_1594_d contenu booléen
   résultat tarif_retenu_selon_1043_a contenu optionnel de TarifsGuyane1043ATarif
 
 champ d'application TarifsGuyane1043A:
@@ -35,26 +36,48 @@ champ d'application TarifsGuyane1043A:
     # Cohérence des entrées, CGI, article 1043 A : taux au moins égal à zéro.
     -- TauxDuTarif contenu taux : taux >= 0,0)
 
-  # CGI, article 1043 A, alinéas 1 et 2 : timbre réduit en Guyane ; enregistrement et publicité foncière aussi,
-  # sauf au taux de l'article 1594 D.
-  définition réduction_applicable égal à
-    département_est_la_guyane
-    et (selon droit sous forme
-        -- Timbre : vrai
-        -- Enregistrement : non perception_selon_taux_1594_d
-        -- TaxeDePublicitéFoncière : non perception_selon_taux_1594_d
-        -- AutreDroit1043A : faux)
+  # CGI, article 1043 A, premier alinéa : le timbre est réduit en Guyane.
+  # CGI, article 1043 A, deuxième alinéa, première phrase : la même réduction vaut pour l'enregistrement et la
+  # taxe de publicité foncière.
+  définition droit_réduit_par_1043_a égal à
+    selon droit sous forme
+    -- Timbre : vrai
+    -- Enregistrement : vrai
+    -- TaxeDePublicitéFoncière : vrai
+    -- AutreDroit1043A : faux
+
+  # CGI, article 1043 A, deuxième alinéa, « sauf » : seuls l'enregistrement et la publicité foncière sont
+  # concernés par l'exception au taux de l'article 1594 D.
+  définition droit_visé_par_sauf_1594_d égal à
+    selon droit sous forme
+    -- Timbre : faux
+    -- Enregistrement : vrai
+    -- TaxeDePublicitéFoncière : vrai
+    -- AutreDroit1043A : faux
 
   # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit la moitié d'un montant au centime.
   # CGI, article 1043 A : « réduits de moitié ».
-  définition tarif_retenu_selon_1043_a égal à
-    si non réduction_applicable alors Absent
-    sinon Présent contenu
+  étiquette réduction_de_moitié_en_guyane
+  définition tarif_retenu_selon_1043_a sous condition
+    département_est_la_guyane et droit_réduit_par_1043_a
+  conséquence égal à Présent contenu
       (selon tarif_normal sous forme
        # CGI, article 1043 A : moitié.
        -- MontantDuTarif contenu montant : MontantDuTarif contenu (montant * 50 %)
        # CGI, article 1043 A : moitié.
        -- TauxDuTarif contenu taux : TauxDuTarif contenu (taux * 50 %))
+
+  # CGI, article 1043 A, deuxième alinéa, « sauf lorsque ces droits et taxe sont perçus au taux prévu à
+  # l'article 1594 D » : pas de tarif réduit retenu, le tarif normal restant hors de ce calcul.
+  exception réduction_de_moitié_en_guyane
+  définition tarif_retenu_selon_1043_a sous condition
+    département_est_la_guyane et droit_visé_par_sauf_1594_d et perception_selon_taux_1594_d
+  conséquence égal à Absent
+
+  # CGI, article 1043 A : hors de la réduction, la sortie est absente.
+  définition tarif_retenu_selon_1043_a sous condition
+    non (département_est_la_guyane et droit_réduit_par_1043_a)
+  conséquence égal à Absent
 
 #[test]
 déclaration champ d'application TestTarifsGuyane1043A:
