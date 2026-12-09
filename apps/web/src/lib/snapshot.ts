@@ -111,6 +111,8 @@ export interface FindingCounts {
   renvois: number
   byStage: Record<FindingCategory, Record<FindingStatus, number>>
   removed: Record<FindingCategory, number>
+  /** Constats actifs (ni retirés ni écartés) par type, comptés par la même requête. */
+  byType: Record<string, number>
 }
 
 export interface Snapshot {

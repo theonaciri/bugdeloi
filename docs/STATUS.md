@@ -39,6 +39,9 @@
 
 ## Journal des décisions
 
+- 2026-12-09: **L'accueil énonce le but : cartographier toute la loi calculable.** Une carte schématique
+  (articles, renvois, repères) et cinq dessins montrent les sortes d'anomalies recherchées. Chaque dessin
+  mène à sa liste et affiche le compte réel par type (`snapshot.findings.byType`), ou « Aucun constat à ce jour ».
 - 2026-12-09: **Deux nouvelles familles de constats, et la force de l'indice affichée.**
   - `CADUC` : article en vigueur dont la période d'application est close, ou qui exprime un montant en
     francs (détecteur textuel `caduc`, balayage nocturne).
