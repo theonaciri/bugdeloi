@@ -255,7 +255,11 @@ async function reconcileVersion(
 
     const present = produced.has(fp)
     if (!present && typeof sourceId === 'string' && uncovered.has(sourceId)) continue
-    if (row.status === 'qualified' || row.status === 'published' || row.status === 'rejected') {
+    // Un finding `rejected` est déjà écarté par un verdict humain et présenté au cimetière : sa disparition
+    // ne change rien et ne bloque pas le balayage. C'est la transition qui débloque un finding
+    // `qualified` ou `published` disparu : le mainteneur le rejette, puis relance le balayage.
+    if (row.status === 'rejected') continue
+    if (row.status === 'qualified' || row.status === 'published') {
       if (!present) protectedMissing.push(`${row.id} (${row.status})`)
       continue
     }
