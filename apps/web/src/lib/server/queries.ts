@@ -510,8 +510,9 @@ export async function publicFindingCounts(database = db()) {
     renvois: 0,
     byStage: { anomalies: { ...emptyStages }, renvois: { ...emptyStages } },
     removed: { anomalies: 0, renvois: 0 },
+    byType: {},
   }
-  const byType: Record<string, number> = {}
+  const byType = totals.byType
   for (const { type, status, total } of rows) {
     if (!isFindingStatus(status)) continue
     const category = findingCategory(type)
@@ -523,7 +524,7 @@ export async function publicFindingCounts(database = db()) {
       byType[type] = (byType[type] ?? 0) + total
     }
   }
-  return { ...totals, byType }
+  return totals
 }
 
 const referenceCommit = 'cf4c5ea4143f9f9c759628dd4bf94fd29bcdc4f0'
@@ -891,6 +892,7 @@ async function computeSnapshot(): Promise<Snapshot> {
       renvois: counts.renvois,
       byStage: counts.byStage,
       removed: counts.removed,
+      byType: counts.byType,
     },
     replications,
     coverage,

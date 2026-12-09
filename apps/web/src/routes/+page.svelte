@@ -26,6 +26,9 @@ import {
 import FindingCounts from '#lib/components/FindingCounts.svelte'
 import { CopyButton } from '#lib/components/ui/index.ts'
 import AllowanceGap from '#lib/components/viz/AllowanceGap.svelte'
+import AnomalyDiagram from '#lib/components/viz/AnomalyDiagram.svelte'
+import GoalAtlas, { type AnomalyKind } from '#lib/components/viz/GoalAtlas.svelte'
+import { findingListHref } from '#lib/finding-links.ts'
 import { formatInt } from '#lib/format.ts'
 import { addCounts, emptyLevelCounts } from '#lib/levels.ts'
 import { countUp } from '#lib/motion.ts'
@@ -48,6 +51,32 @@ const joinUrl = $derived(`${data.origin}/join.txt`)
 const mcpCommand = $derived(`claude mcp add --transport http bugdeloi ${data.origin}/api/mcp`)
 
 let feedFilter = $state<'all' | 'impots' | 'social'>('all')
+
+// Les cinq sortes d'anomalies que la carte doit faire apparaître (définitions : /methode, AGENTS.md §4.4).
+const GOAL_KINDS: { kind: AnomalyKind; title: string; line: string }[] = [
+  { kind: 'VIDE', title: 'Cas sans règle', line: 'Une situation réelle qu’aucun alinéa ne règle.' },
+  {
+    kind: 'CONFLIT',
+    title: 'Règles contradictoires',
+    line: 'Deux alinéas donnent deux résultats pour le même cas.',
+  },
+  {
+    kind: 'FALAISE',
+    title: 'Effet de seuil',
+    line: 'Un euro de plus fait faire un saut à un montant calculé.',
+  },
+  {
+    kind: 'CADUC',
+    title: 'Période échue',
+    line: 'Un article en vigueur dont la période est close, ou chiffré en francs.',
+  },
+  {
+    kind: 'REF_MORTE',
+    title: 'Renvoi vers un texte abrogé',
+    line: 'Un article en vigueur cite un article qui n’existe plus.',
+  },
+]
+let goalActive = $state<AnomalyKind | null>(null)
 
 const CODE_TAGLINES: Record<string, string> = {
   CGI: 'Impôt sur le revenu, TVA, décote et crédits d’impôt.',
@@ -139,6 +168,54 @@ const c03Deltas = $derived(
         />
       {/if}
     </div>
+  </div>
+</section>
+
+<!-- 1 bis. LE BUT : la carte du droit calculable et les cinq sortes d'anomalies qu'elle fait apparaître -->
+<section id="but" class="border-t border-line bg-bg py-14 sm:py-20" aria-labelledby="but-title">
+  <div class="container-wide space-y-8">
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
+      <h2 id="but-title" class="text-display text-ink max-w-[20ch]">Notre but : cartographier toute la loi calculable</h2>
+      <p class="max-w-[44ch] text-body text-muted">
+        Relier chaque article à ceux qu’il cite et rejouer chaque calcul, pour montrer ce que la lecture seule ne
+        voit pas.
+      </p>
+    </div>
+
+    <GoalAtlas active={goalActive} />
+
+    <ul class="goal-kinds" aria-label="Ce que la carte doit faire apparaître">
+      {#each GOAL_KINDS as g (g.kind)}
+        {@const n = snap?.findings.byType[g.kind] ?? 0}
+        <li>
+          <a
+            class="goal-kind"
+            href={findingListHref(undefined, undefined, g.kind)}
+            onmouseenter={() => (goalActive = g.kind)}
+            onmouseleave={() => (goalActive = null)}
+            onfocus={() => (goalActive = g.kind)}
+            onblur={() => (goalActive = null)}
+          >
+            <span class="goal-art"><AnomalyDiagram kind={g.kind} /></span>
+            <span class="goal-text">
+              <span class="block font-display text-title font-bold text-ink">{g.title}</span>
+              <span class="block text-small text-muted">{g.line}</span>
+              <span class="goal-count">
+                {#if !snap}
+                  Compte indisponible
+                {:else if n > 0}
+                  <span class="tabular">{formatInt(n)}</span> {n > 1 ? 'constats' : 'constat'}
+                  <ArrowRight class="size-3.5" aria-hidden="true" />
+                {:else}
+                  Aucun constat à ce jour
+                {/if}
+              </span>
+            </span>
+          </a>
+        </li>
+      {/each}
+    </ul>
+    <p class="text-small"><a href="/methode#compteur-anomalies">Consulter la méthode de comptage</a></p>
   </div>
 </section>
 
@@ -547,6 +624,73 @@ const c03Deltas = $derived(
 </section>
 
 <style>
+  .goal-kinds {
+    display: grid;
+    border-top: 1px solid var(--line-strong);
+  }
+  @media (min-width: 64rem) {
+    .goal-kinds {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .goal-kinds li + li {
+      border-left: 1px solid var(--line);
+    }
+  }
+  .goal-kinds li {
+    border-bottom: 1px solid var(--line);
+  }
+  .goal-kind {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+    align-content: start;
+    height: 100%;
+    padding: 1.25rem 0.75rem;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  /* Sur un écran étroit, le dessin passe au-dessus du texte ; à côté, dès que la largeur le permet. */
+  .goal-art {
+    display: block;
+    max-width: 9.5rem;
+  }
+  @media (min-width: 30rem) {
+    .goal-kind {
+      grid-template-columns: 9.5rem minmax(0, 1fr);
+    }
+  }
+  @media (min-width: 64rem) {
+    .goal-art {
+      max-width: none;
+    }
+    .goal-kind {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 1.25rem 1rem 1.5rem;
+    }
+  }
+  .goal-kind:hover,
+  .goal-kind:focus-visible {
+    background: var(--surface);
+  }
+  .goal-text {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .goal-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.35rem;
+    font-size: var(--fs-small);
+    font-weight: 700;
+    color: var(--brand-strong);
+  }
+  .goal-kind:hover .goal-count {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
   .hero-promises {
     display: grid;
     gap: 0.45rem;
