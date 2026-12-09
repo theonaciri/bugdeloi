@@ -36,8 +36,10 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
 
 1. **Articles laissés de côté.** Un article listé dans `incomplete` n'est pas réconcilié : ses findings
    restent actifs. Pour `catala-defauts`, une falaise non rattachée (définitions homonymes) produit ce cas.
-   On la repère dans la sortie `run --json` (ou dans `sweep_run.outcomes`), sous
-   `notes.erreurs_sans_article`, avec `kind: 'falaise'` et le fichier. Après avoir levé l'homonymie dans la
+   On la repère dans la sortie `run --json` (ou dans `sweep_run.stats.detectors`), sous
+   `notes.erreurs_sans_article`, avec `kind: 'falaise'` et le fichier. Ces notes servent d'indice : chaque
+   liste est tronquée à 200 éléments, toutes sortes confondues (`total` donne le nombre réel). Le contrôle final ci-dessous, lui, est
+   exhaustif. Après avoir levé l'homonymie dans la
    traduction, on publie une nouvelle version supérieure de `catala-defauts` : une relance au même numéro ne
    retire rien, car la réconciliation ne traite que les findings d'une version antérieure. On relance alors
    `run --codes <code> --detectors catala-defauts`. Pour finir, on contrôle tous les findings actifs, pour
