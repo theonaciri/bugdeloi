@@ -113,6 +113,7 @@ déclaration champ d'application ConditionsAgrémentPêche238BisHP:
   interne accession_avec_armement contenu booléen
   interne accession_conforme contenu booléen
   interne capital_retenu contenu argent
+  interne disponibilités_conformes contenu booléen
   résultat conditions_d_agrément_et_de_suivi contenu ConditionsAgrémentPêche238BisHPConditions
   résultat rétrocession_minimale contenu argent
 
@@ -220,6 +221,20 @@ champ d'application ConditionsAgrémentPêche238BisHP:
   # CGI, article 238 bis HP, II, « L'avantage en impôt… » : rétrocession d'au moins 15 % des souscriptions.
   définition rétrocession_minimale égal à souscription * 15%
 
+  # CGI, article 238 bis HP, II, « L'agrément prévu… » : premier alinéa, les disponibilités ne sont pas placées.
+  étiquette aucun_placement
+  définition disponibilités_conformes égal à
+    # CGI, article 238 bis HP, II : rien n'est placé (0 €).
+    disponibilités_placées = 0 €
+
+  # CGI, article 238 bis HP, II, « Par dérogation au premier alinéa… » : les disponibilités peuvent être
+  # placées, dans la limite de 25 % du capital social libéré, si la créance correspondante est liquide.
+  exception aucun_placement
+  définition disponibilités_conformes sous condition appréciation_créance_liquide
+    conséquence égal à
+      # CGI, article 238 bis HP, II : limite de 25 % du capital social libéré.
+      disponibilités_placées <= capital_libéré * 25%
+
   définition conditions_d_agrément_et_de_suivi égal à
     ConditionsAgrémentPêche238BisHPConditions {
       # TODO juridique : le II vise des navires de pêche neufs et aucune entrée ne décrit l'état du
@@ -238,14 +253,8 @@ champ d'application ConditionsAgrémentPêche238BisHP:
            -- Article199UndeciesB : vrai
            -- Article217Undecies : vrai
            -- AutreAide : faux))
-      # CGI, article 238 bis HP, II, « Par dérogation… » : dans la limite de 25 % du capital libéré, si la
-      # créance est liquide.
-      -- disponibilités_placées_conformes:
-        # CGI, article 238 bis HP, II : rien n'est placé.
-        disponibilités_placées = 0 €
-        ou (appréciation_créance_liquide
-            # CGI, article 238 bis HP, II : limite de 25 % du capital social libéré.
-            et disponibilités_placées <= capital_libéré * 25%)
+      # CGI, article 238 bis HP, II, « Par dérogation… » : voir la règle et son exception ci-dessus.
+      -- disponibilités_placées_conformes: disponibilités_conformes
       # CGI, article 238 bis HP, II, « Plus de la moitié des parts… » : plus de la moitié des parts, seul ou avec
       # l'armement agréé dans le cadre d'une accession à la propriété.
       -- détention_de_la_copropriété:
