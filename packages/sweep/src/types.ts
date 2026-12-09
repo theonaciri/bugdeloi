@@ -102,6 +102,8 @@ export interface ScanResult {
   stats: Record<string, number | Record<string, number>>
   /** Constats qui ne sont pas des findings (jamais insérés en base), p. ex. écarts lien LEGI / texte. */
   notes?: Record<string, Array<Record<string, unknown>>>
+  /** Sources que l'exécution n'a pas entièrement couvertes : un rejeu sans correspondance n'y conclut rien. */
+  incomplete?: string[]
 }
 
 export interface Detector {

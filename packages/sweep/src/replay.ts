@@ -11,7 +11,7 @@ import { loadContext } from './context.ts'
 import { detectorByName } from './detectors/index.ts'
 import { detectorId, runDetector } from './types.ts'
 
-export type ReplayVerdict = 'identique' | 'différente' | 'introuvable'
+export type ReplayVerdict = 'identique' | 'différente' | 'introuvable' | 'non_concluant'
 
 export interface ReplayResult {
   id: string
@@ -83,6 +83,16 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
     same: canonicalJson(current) === canonicalJson(cert.pinned?.legi_state ?? null),
     stored: cert.pinned?.legi_state ?? null,
     current,
+  }
+  if (!match && result.incomplete?.includes(cert.source_id)) {
+    return {
+      ...base,
+      verdict: 'non_concluant',
+      legiState,
+      recomputedProofSha256: null,
+      differences: [],
+      note: "L'exécution n'a pas couvert entièrement la traduction de cette source (échec ou interruption) : le rejeu ne conclut pas.",
+    }
   }
   if (!match) {
     return {

@@ -147,7 +147,7 @@ describe('catala-defauts', () => {
   test('la sortie du harnais ne garde que les lignes @@FZ valides', () => {
     const out = 'bruit\n@@FZ {"file":"a","status":"aucun_champ"}\ndate_d_application = …\n'
     expect(parseHarnessOutput(out)).toEqual([{ file: 'a', status: 'aucun_champ' }])
-    expect(() => parseHarnessOutput('@@FZ {"status":"ok"}')).toThrow()
+    expect(parseHarnessOutput('@@FZ {"status":"ok"}\n@@FZ {"file":"b","sta')).toEqual([])
   })
 })
 
@@ -177,4 +177,16 @@ describe('catala-defauts : comptage', () => {
     expect(r.stats.champs_executes).toBe(0)
     expect(r.notes?.traductions_non_executees).toHaveLength(1)
   })
+})
+
+test('une traduction sans marqueur de fin est signalée comme incomplète', () => {
+  const done = {
+    ...result([]),
+    records: [...result([]).records, { file: 'cgi/a.catala_fr', status: 'fin' as const }],
+  }
+  expect(scanFuzzRun(ctx, { results: [done] }, meta).incomplete).toEqual([])
+  expect(scanFuzzRun(ctx, { results: [result([])] }, meta).incomplete).toEqual([
+    'LEGIARTI000000000001',
+    'LEGIARTI000000000002',
+  ])
 })

@@ -86,18 +86,24 @@ async function walk(dir: string, root: string, out: string[]) {
 const MODULE_RE = /^>\s*Module\s+([A-Za-z0-9_]+)/m
 const USAGE_RE = /^>\s*Usage de\s+([A-Za-z0-9_]+)/gm
 
-/** Lignes `@@FZ <json>` produites par le harnais ; le reste de la sortie est ignoré. */
+const STATUSES: readonly string[] = ['ok', 'aucun_champ', 'scope_introuvable', 'echec', 'fin']
+
+/**
+ * Lignes `@@FZ <json>` produites par le harnais ; le reste de la sortie est ignoré. Une ligne
+ * illisible (sortie tronquée par une interruption) est écartée : le fichier concerné n'a alors pas
+ * son marqueur `fin` et il est retenté, sans interrompre le balayage.
+ */
 export function parseHarnessOutput(stdout: string): FuzzRecord[] {
   const records: FuzzRecord[] = []
   for (const line of stdout.split('\n')) {
     if (!line.startsWith('@@FZ ')) continue
-    const value = JSON.parse(line.slice(5)) as FuzzRecord
-    if (
-      typeof value?.file !== 'string' ||
-      !['ok', 'aucun_champ', 'scope_introuvable', 'echec', 'fin'].includes(value.status)
-    )
-      throw new Error(`Ligne de harnais invalide : ${line.slice(0, 200)}`)
-    records.push(value)
+    let value: FuzzRecord
+    try {
+      value = JSON.parse(line.slice(5)) as FuzzRecord
+    } catch {
+      continue
+    }
+    if (typeof value?.file === 'string' && STATUSES.includes(value.status)) records.push(value)
   }
   return records
 }

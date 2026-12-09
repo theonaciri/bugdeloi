@@ -152,6 +152,15 @@ export function scanFuzzRun(
   return {
     candidates,
     stats,
+    incomplete: [
+      ...new Set(
+        run.results
+          .filter(
+            (r) => !r.records.some((x) => x.status === 'fin') || r.records.some((x) => x.status === 'echec'),
+          )
+          .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti)),
+      ),
+    ].sort(),
     notes: {
       erreurs_hors_conflit_vide: others,
       traductions_non_executees: failures,
