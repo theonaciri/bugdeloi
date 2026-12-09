@@ -210,7 +210,8 @@ cours ou renvoyer à une autre disposition qui porte la même délégation. Un l
 | `renvoi-subdivision` |    7 |    55 |     92 |   154 |
 | `decret-attendu`     |    0 |   761 |    114 |   875 |
 
-Les deux détecteurs restent à la demande. Le tri par ordre d’empreinte porte sur les sept renvois
+Les deux détecteurs restent hors du passage par défaut ; depuis le 09/12/2026, la synchronisation nocturne
+les lance juste après lui ([nightly-worker.md](nightly-worker.md)). Le tri par ordre d’empreinte porte sur les sept renvois
 forts disponibles et dix faibles, ainsi que quinze délégations moyennes et dix faibles. La lecture
 par l’agent d’implémentation sert à repérer les erreurs du détecteur. Les candidats réglementaires
 restent limités à l’absence de citation dans la projection.

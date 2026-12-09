@@ -5,8 +5,10 @@ Chaque nuit à 03:30 (Europe/Paris, +0–15 min aléatoires), `bugdeloi-nightly.
 `~/.local/share/bugdeloi/current` :
 
 1. `ingest legi --incremental --reproject` (incréments DILA, puis reprojection de l'arbre daté) ;
-2. `sweep run` (4 détecteurs déterministes C0.2). Les résultats restent des **candidats** : rien n'est
-   publié sans rejeu et qualification humaine.
+2. `sweep run` (détecteurs déterministes par défaut), puis
+   `sweep run --detectors renvoi-subdivision,decret-attendu` (détecteurs de texte à la demande). Un constat
+   est compté et affiché dès sa détection, avec son étape et son indice (AGENTS.md §4.4, décision du
+   04/12/2026) ; un constat qui disparaît du texte projeté est retiré (`withdrawn`) au passage suivant.
 
 Un verrou `flock -n` (`$XDG_RUNTIME_DIR` ou `/tmp`, `bugdeloi-nightly.lock`) empêche tout chevauchement.
 Aucun secret n'est journalisé ; la connexion Postgres passe par le socket Unix.
