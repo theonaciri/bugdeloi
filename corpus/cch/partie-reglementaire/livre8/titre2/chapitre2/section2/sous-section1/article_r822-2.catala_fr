@@ -14,41 +14,74 @@ déclaration énumération PriseEnCompteRessourcesAidesLogementQualité:
   -- Conjoint
   -- AutrePersonne
 
+déclaration énumération PriseEnCompteRessourcesAidesLogementMotifIndétermination:
+  -- DuréeDeRésidenceInconnue
+  -- InterprétationDeLaContinuitéÀQualifier
+
 déclaration champ d'application PriseEnCompteRessourcesAidesLogement:
   entrée date_d_application contenu date
   entrée qualité_de_la_personne contenu PriseEnCompteRessourcesAidesLogementQualité
-  entrée mois_de_résidence_cumulés_sur_la_période contenu décimal
-  entrée mois_de_résidence_consécutifs_sur_la_période contenu décimal
+  entrée mois_de_résidence_cumulés_sur_la_période contenu optionnel de décimal
+  entrée mois_de_résidence_consécutifs_sur_la_période contenu optionnel de décimal
   entrée appréciation_durée_continue_exigée contenu optionnel de booléen
   entrée réside_au_foyer_à_la_demande_ou_au_réexamen contenu booléen
   résultat vit_habituellement_au_foyer contenu optionnel de booléen
   résultat ressources_prises_en_compte contenu optionnel de booléen
-  interne plus_de_six_mois_cumulés contenu booléen
-  interne plus_de_six_mois_consécutifs contenu booléen
+  résultat motif_d_indétermination contenu optionnel de PriseEnCompteRessourcesAidesLogementMotifIndétermination
+  interne plus_de_six_mois_cumulés contenu optionnel de booléen
+  interne plus_de_six_mois_consécutifs contenu optionnel de booléen
 
 champ d'application PriseEnCompteRessourcesAidesLogement:
   # LEGIARTI000041419135, début de validité de la version.
   assertion date_d_application >= |2021-01-01|
 
-  # Cohérence des entrées (fiche) : la durée consécutive est incluse dans la durée cumulée.
-  assertion mois_de_résidence_consécutifs_sur_la_période <= mois_de_résidence_cumulés_sur_la_période
+  # Cohérence des entrées (fiche) : lorsque les deux durées sont connues, la durée consécutive ne dépasse pas la cumulée.
+  assertion
+    selon mois_de_résidence_cumulés_sur_la_période sous forme
+    -- Absent : vrai
+    -- Présent contenu cumulés :
+      selon mois_de_résidence_consécutifs_sur_la_période sous forme
+      -- Absent : vrai
+      -- Présent contenu consécutifs : consécutifs <= cumulés
 
-  # CCH, article R822-2, seconde phrase : « plus de six mois », mois cumulés.
-  définition plus_de_six_mois_cumulés égal à mois_de_résidence_cumulés_sur_la_période > 6,0
+  # CCH, article R822-2, seconde phrase : « plus de six mois », mois cumulés (déductible si la durée consécutive dépasse déjà 6).
+  définition plus_de_six_mois_cumulés égal à
+    selon mois_de_résidence_cumulés_sur_la_période sous forme
+    -- Présent contenu cumulés : Présent contenu (cumulés > 6,0)
+    -- Absent :
+      selon mois_de_résidence_consécutifs_sur_la_période sous forme
+      -- Absent : Absent
+      -- Présent contenu consécutifs :
+        # CCH, article R822-2, seconde phrase : si la durée consécutive dépasse 6 mois, la durée cumulée aussi.
+        si consécutifs > 6,0 alors Présent contenu vrai sinon Absent
 
-  # CCH, article R822-2, seconde phrase : « plus de six mois », mois continus.
-  définition plus_de_six_mois_consécutifs égal à mois_de_résidence_consécutifs_sur_la_période > 6,0
+  # CCH, article R822-2, seconde phrase : « plus de six mois », mois continus (déductible si la durée cumulée ne dépasse pas 6).
+  définition plus_de_six_mois_consécutifs égal à
+    selon mois_de_résidence_consécutifs_sur_la_période sous forme
+    -- Présent contenu consécutifs : Présent contenu (consécutifs > 6,0)
+    -- Absent :
+      selon mois_de_résidence_cumulés_sur_la_période sous forme
+      -- Absent : Absent
+      -- Présent contenu cumulés :
+        # CCH, article R822-2, seconde phrase : si la durée cumulée ne dépasse pas 6 mois, la durée consécutive non plus.
+        si cumulés <= 6,0 alors Présent contenu faux sinon Absent
 
-  # CCH, article R822-2, seconde phrase : la lecture reçue choisit ; sans elle, la valeur commune.
+  # CCH, article R822-2, seconde phrase : la lecture reçue choisit ; sans elle, la valeur commune aux deux lectures connues.
   étiquette durée_de_résidence
   définition vit_habituellement_au_foyer égal à
     selon appréciation_durée_continue_exigée sous forme
     -- Présent contenu continue :
-      Présent contenu (si continue alors plus_de_six_mois_consécutifs sinon plus_de_six_mois_cumulés)
+      si continue alors plus_de_six_mois_consécutifs sinon plus_de_six_mois_cumulés
     -- Absent :
-      si plus_de_six_mois_cumulés = plus_de_six_mois_consécutifs
-      alors Présent contenu plus_de_six_mois_cumulés
-      sinon Absent
+      selon plus_de_six_mois_cumulés sous forme
+      -- Absent : Absent
+      -- Présent contenu cumulés_ok :
+        selon plus_de_six_mois_consécutifs sous forme
+        -- Absent : Absent
+        -- Présent contenu consécutifs_ok :
+          si cumulés_ok = consécutifs_ok
+          alors Présent contenu cumulés_ok
+          sinon Absent
 
   # CCH, article R822-2, seconde phrase : « et qui y résident encore » au moment de la demande ou du réexamen.
   exception durée_de_résidence
@@ -66,9 +99,24 @@ champ d'application PriseEnCompteRessourcesAidesLogement:
     sous condition qualité_de_la_personne sous forme DemandeurOuAllocataire
       ou qualité_de_la_personne sous forme Conjoint
     conséquence égal à Présent contenu vrai
+
+  # CCH, article R822-2 : distingue une durée manquante d'une divergence d'interprétation non tranchée.
+  définition motif_d_indétermination égal à
+    selon ressources_prises_en_compte sous forme
+    -- Présent contenu déterminé : Absent
+    -- Absent :
+      selon appréciation_durée_continue_exigée sous forme
+      -- Présent contenu continue : Présent contenu DuréeDeRésidenceInconnue
+      -- Absent :
+        selon plus_de_six_mois_cumulés sous forme
+        -- Absent : Présent contenu DuréeDeRésidenceInconnue
+        -- Présent contenu cumulés_ok :
+          selon plus_de_six_mois_consécutifs sous forme
+          -- Absent : Présent contenu DuréeDeRésidenceInconnue
+          -- Présent contenu consécutifs_ok : Présent contenu InterprétationDeLaContinuitéÀQualifier
 ```
 
-Cas d’essai synthétiques : durées choisies autour du seuil.
+Cas d’essai synthétiques : durées choisies autour du seuil et dossiers à historique incomplet.
 
 ```catala
 #[test]
@@ -82,32 +130,34 @@ champ d'application TestPriseEnCompteRessourcesAidesLogementSeuil:
   # Cas d'essai synthétique : exactement six mois, la condition « plus de six mois » n'est pas remplie.
   définition six.date_d_application égal à |2021-01-01|
   définition six.qualité_de_la_personne égal à AutrePersonne
-  définition six.mois_de_résidence_cumulés_sur_la_période égal à 6,0
-  définition six.mois_de_résidence_consécutifs_sur_la_période égal à 6,0
+  définition six.mois_de_résidence_cumulés_sur_la_période égal à Présent contenu 6,0
+  définition six.mois_de_résidence_consécutifs_sur_la_période égal à Présent contenu 6,0
   définition six.appréciation_durée_continue_exigée égal à Absent
   définition six.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
   définition plus_de_six.date_d_application égal à |2021-01-01|
   définition plus_de_six.qualité_de_la_personne égal à AutrePersonne
-  définition plus_de_six.mois_de_résidence_cumulés_sur_la_période égal à 6,1
-  définition plus_de_six.mois_de_résidence_consécutifs_sur_la_période égal à 6,1
+  définition plus_de_six.mois_de_résidence_cumulés_sur_la_période égal à Présent contenu 6,1
+  définition plus_de_six.mois_de_résidence_consécutifs_sur_la_période égal à Présent contenu 6,1
   définition plus_de_six.appréciation_durée_continue_exigée égal à Absent
   définition plus_de_six.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
   définition cinq.date_d_application égal à |2021-01-01|
   définition cinq.qualité_de_la_personne égal à AutrePersonne
-  définition cinq.mois_de_résidence_cumulés_sur_la_période égal à 5,9
-  définition cinq.mois_de_résidence_consécutifs_sur_la_période égal à 5,9
+  définition cinq.mois_de_résidence_cumulés_sur_la_période égal à Présent contenu 5,9
+  définition cinq.mois_de_résidence_consécutifs_sur_la_période égal à Présent contenu 5,9
   définition cinq.appréciation_durée_continue_exigée égal à Absent
   définition cinq.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
   # Cas d'essai synthétique : huit mois de résidence mais plus au foyer à la demande.
   définition parti.date_d_application égal à |2021-01-01|
   définition parti.qualité_de_la_personne égal à AutrePersonne
-  définition parti.mois_de_résidence_cumulés_sur_la_période égal à 8,0
-  définition parti.mois_de_résidence_consécutifs_sur_la_période égal à 8,0
+  définition parti.mois_de_résidence_cumulés_sur_la_période égal à Présent contenu 8,0
+  définition parti.mois_de_résidence_consécutifs_sur_la_période égal à Présent contenu 8,0
   définition parti.appréciation_durée_continue_exigée égal à Absent
   définition parti.réside_au_foyer_à_la_demande_ou_au_réexamen égal à faux
   assertion six.vit_habituellement_au_foyer = Présent contenu faux
   assertion six.ressources_prises_en_compte = Présent contenu faux
+  assertion six.motif_d_indétermination = Absent
   assertion plus_de_six.ressources_prises_en_compte = Présent contenu vrai
+  assertion plus_de_six.motif_d_indétermination = Absent
   assertion cinq.ressources_prises_en_compte = Présent contenu faux
   assertion parti.ressources_prises_en_compte = Présent contenu faux
 
@@ -118,43 +168,96 @@ déclaration champ d'application TestPriseEnCompteRessourcesAidesLogementQualit�
   interrompu champ d'application PriseEnCompteRessourcesAidesLogement
   cumul champ d'application PriseEnCompteRessourcesAidesLogement
   continu champ d'application PriseEnCompteRessourcesAidesLogement
+  consécutif_inconnu_sans_lecture champ d'application PriseEnCompteRessourcesAidesLogement
+  consécutif_inconnu_lecture_cumul champ d'application PriseEnCompteRessourcesAidesLogement
+  consécutif_inconnu_lecture_continu champ d'application PriseEnCompteRessourcesAidesLogement
+  consécutif_inconnu_cumul_court champ d'application PriseEnCompteRessourcesAidesLogement
+  cumul_inconnu_consécutif_long champ d'application PriseEnCompteRessourcesAidesLogement
 
 champ d'application TestPriseEnCompteRessourcesAidesLogementQualités:
-  # Cas d'essai synthétique : demandeur et conjoint comptent quelle que soit la durée.
+  # Cas d'essai synthétique : demandeur et conjoint comptent même sans historique connu.
   définition demandeur.date_d_application égal à |2021-01-01|
   définition demandeur.qualité_de_la_personne égal à DemandeurOuAllocataire
-  définition demandeur.mois_de_résidence_cumulés_sur_la_période égal à 0,0
-  définition demandeur.mois_de_résidence_consécutifs_sur_la_période égal à 0,0
+  définition demandeur.mois_de_résidence_cumulés_sur_la_période égal à Absent
+  définition demandeur.mois_de_résidence_consécutifs_sur_la_période égal à Absent
   définition demandeur.appréciation_durée_continue_exigée égal à Absent
   définition demandeur.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
   définition conjoint.date_d_application égal à |2021-01-01|
   définition conjoint.qualité_de_la_personne égal à Conjoint
-  définition conjoint.mois_de_résidence_cumulés_sur_la_période égal à 1,0
-  définition conjoint.mois_de_résidence_consécutifs_sur_la_période égal à 1,0
+  définition conjoint.mois_de_résidence_cumulés_sur_la_période égal à Présent contenu 1,0
+  définition conjoint.mois_de_résidence_consécutifs_sur_la_période égal à Présent contenu 1,0
   définition conjoint.appréciation_durée_continue_exigée égal à Absent
   définition conjoint.réside_au_foyer_à_la_demande_ou_au_réexamen égal à faux
   # Cas d'essai synthétique : exemple de la fiche, huit mois cumulés et quatre consécutifs.
   définition interrompu.date_d_application égal à |2026-01-01|
   définition interrompu.qualité_de_la_personne égal à AutrePersonne
-  définition interrompu.mois_de_résidence_cumulés_sur_la_période égal à 8,0
-  définition interrompu.mois_de_résidence_consécutifs_sur_la_période égal à 4,0
+  définition interrompu.mois_de_résidence_cumulés_sur_la_période égal à Présent contenu 8,0
+  définition interrompu.mois_de_résidence_consécutifs_sur_la_période égal à Présent contenu 4,0
   définition interrompu.appréciation_durée_continue_exigée égal à Absent
   définition interrompu.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
   définition cumul.date_d_application égal à |2026-01-01|
   définition cumul.qualité_de_la_personne égal à AutrePersonne
-  définition cumul.mois_de_résidence_cumulés_sur_la_période égal à 8,0
-  définition cumul.mois_de_résidence_consécutifs_sur_la_période égal à 4,0
+  définition cumul.mois_de_résidence_cumulés_sur_la_période égal à Présent contenu 8,0
+  définition cumul.mois_de_résidence_consécutifs_sur_la_période égal à Présent contenu 4,0
   définition cumul.appréciation_durée_continue_exigée égal à Présent contenu faux
   définition cumul.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
   définition continu.date_d_application égal à |2026-01-01|
   définition continu.qualité_de_la_personne égal à AutrePersonne
-  définition continu.mois_de_résidence_cumulés_sur_la_période égal à 8,0
-  définition continu.mois_de_résidence_consécutifs_sur_la_période égal à 4,0
+  définition continu.mois_de_résidence_cumulés_sur_la_période égal à Présent contenu 8,0
+  définition continu.mois_de_résidence_consécutifs_sur_la_période égal à Présent contenu 4,0
   définition continu.appréciation_durée_continue_exigée égal à Présent contenu vrai
   définition continu.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
+  # Cas d'essai synthétique : historique incomplet (8 mois cumulés connus, durée consécutive inconnue).
+  définition consécutif_inconnu_sans_lecture.date_d_application égal à |2026-01-01|
+  définition consécutif_inconnu_sans_lecture.qualité_de_la_personne égal à AutrePersonne
+  définition consécutif_inconnu_sans_lecture.mois_de_résidence_cumulés_sur_la_période égal à Présent contenu 8,0
+  définition consécutif_inconnu_sans_lecture.mois_de_résidence_consécutifs_sur_la_période égal à Absent
+  définition consécutif_inconnu_sans_lecture.appréciation_durée_continue_exigée égal à Absent
+  définition consécutif_inconnu_sans_lecture.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
+  définition consécutif_inconnu_lecture_cumul.date_d_application égal à |2026-01-01|
+  définition consécutif_inconnu_lecture_cumul.qualité_de_la_personne égal à AutrePersonne
+  définition consécutif_inconnu_lecture_cumul.mois_de_résidence_cumulés_sur_la_période égal à Présent contenu 8,0
+  définition consécutif_inconnu_lecture_cumul.mois_de_résidence_consécutifs_sur_la_période égal à Absent
+  définition consécutif_inconnu_lecture_cumul.appréciation_durée_continue_exigée égal à Présent contenu faux
+  définition consécutif_inconnu_lecture_cumul.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
+  définition consécutif_inconnu_lecture_continu.date_d_application égal à |2026-01-01|
+  définition consécutif_inconnu_lecture_continu.qualité_de_la_personne égal à AutrePersonne
+  définition consécutif_inconnu_lecture_continu.mois_de_résidence_cumulés_sur_la_période égal à Présent contenu 8,0
+  définition consécutif_inconnu_lecture_continu.mois_de_résidence_consécutifs_sur_la_période égal à Absent
+  définition consécutif_inconnu_lecture_continu.appréciation_durée_continue_exigée égal à Présent contenu vrai
+  définition consécutif_inconnu_lecture_continu.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
+  # Cas d'essai synthétique : durée cumulée <= 6 mois implique durée consécutive <= 6 mois.
+  définition consécutif_inconnu_cumul_court.date_d_application égal à |2026-01-01|
+  définition consécutif_inconnu_cumul_court.qualité_de_la_personne égal à AutrePersonne
+  définition consécutif_inconnu_cumul_court.mois_de_résidence_cumulés_sur_la_période égal à Présent contenu 5,0
+  définition consécutif_inconnu_cumul_court.mois_de_résidence_consécutifs_sur_la_période égal à Absent
+  définition consécutif_inconnu_cumul_court.appréciation_durée_continue_exigée égal à Absent
+  définition consécutif_inconnu_cumul_court.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
+  # Cas d'essai synthétique : durée consécutive > 6 mois implique durée cumulée > 6 mois.
+  définition cumul_inconnu_consécutif_long.date_d_application égal à |2026-01-01|
+  définition cumul_inconnu_consécutif_long.qualité_de_la_personne égal à AutrePersonne
+  définition cumul_inconnu_consécutif_long.mois_de_résidence_cumulés_sur_la_période égal à Absent
+  définition cumul_inconnu_consécutif_long.mois_de_résidence_consécutifs_sur_la_période égal à Présent contenu 7,0
+  définition cumul_inconnu_consécutif_long.appréciation_durée_continue_exigée égal à Absent
+  définition cumul_inconnu_consécutif_long.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
   assertion demandeur.ressources_prises_en_compte = Présent contenu vrai
+  assertion demandeur.motif_d_indétermination = Absent
   assertion conjoint.ressources_prises_en_compte = Présent contenu vrai
+  assertion conjoint.motif_d_indétermination = Absent
   assertion interrompu.ressources_prises_en_compte = Absent
+  assertion interrompu.motif_d_indétermination = Présent contenu InterprétationDeLaContinuitéÀQualifier
   assertion cumul.ressources_prises_en_compte = Présent contenu vrai
+  assertion cumul.motif_d_indétermination = Absent
   assertion continu.ressources_prises_en_compte = Présent contenu faux
+  assertion continu.motif_d_indétermination = Absent
+  assertion consécutif_inconnu_sans_lecture.ressources_prises_en_compte = Absent
+  assertion consécutif_inconnu_sans_lecture.motif_d_indétermination = Présent contenu DuréeDeRésidenceInconnue
+  assertion consécutif_inconnu_lecture_cumul.ressources_prises_en_compte = Présent contenu vrai
+  assertion consécutif_inconnu_lecture_cumul.motif_d_indétermination = Absent
+  assertion consécutif_inconnu_lecture_continu.ressources_prises_en_compte = Absent
+  assertion consécutif_inconnu_lecture_continu.motif_d_indétermination = Présent contenu DuréeDeRésidenceInconnue
+  assertion consécutif_inconnu_cumul_court.ressources_prises_en_compte = Présent contenu faux
+  assertion consécutif_inconnu_cumul_court.motif_d_indétermination = Absent
+  assertion cumul_inconnu_consécutif_long.ressources_prises_en_compte = Présent contenu vrai
+  assertion cumul_inconnu_consécutif_long.motif_d_indétermination = Absent
 ```
