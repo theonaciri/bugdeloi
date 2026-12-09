@@ -38,7 +38,7 @@ de celle épinglée dans le certificat.
   sous-type, version source, empreinte). `replay.ts` : relance le détecteur sur la seule version citante.
 - `citations.ts` : extraction des numéros d'articles écrits dans le texte (pure, la plus testée).
 
-## CONFLIT et VIDE dans les traductions (`catala-defauts`, à la demande)
+## CONFLIT, VIDE et falaises locales dans les traductions (`catala-defauts`, à la demande)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors catala-defauts [--dry-run] [--json]
@@ -56,6 +56,11 @@ dates ± 1 jour, durées en mois ou en années comme le veut `corpus/CATALA.md`)
 - **Findings.** `Conflict` donne un `CONFLIT`, `NoValue` un `VIDE`, rattachés à l'article dont le titre
   `|LEGIARTI…` précède la ligne fautive. L'empreinte retient l'article, le champ, l'erreur et les lignes de code
   en cause, pas leurs numéros : un décalage du fichier ne crée pas de nouveau finding.
+- **Falaises locales (1.1.0).** Après chaque appel réussi, une entrée argent (au premier niveau de
+  l'interface) tirée au sort est augmentée de 1 € et le champ est recalculé. Une sortie argent qui varie de
+  plus de 1 € donne un `FALAISE` de sous-type `discontinuite_locale`, un par couple entrée × sortie, avec
+  l'exemple du plus grand écart. Force de l'indice : fort à partir de 100 €, moyen à partir de 10 €, faible
+  au-delà de 1 €. Les entrées imbriquées dans une structure ne sont pas encore sondées.
 - **Notes.** Les autres erreurs Catala (division par zéro, date invalide…) et les fichiers non exécutés vont
   dans les notes du balayage, jamais en findings.
 - **Cache.** `~/.cache/bugdeloi/catala-defauts/`, par empreinte du fichier, de ses modules `> Usage de`, du

@@ -25,12 +25,25 @@ export interface FuzzError {
   input: Record<string, unknown>
 }
 
+/** Sortie argent qui varie de plus de 1 € quand une entrée argent augmente de 1 € (centimes). */
+export interface FuzzCliff {
+  input_field: string
+  output_field: string
+  count: number
+  delta: number
+  input_before: number
+  output_before: number
+  output_after: number
+  input: Record<string, unknown>
+}
+
 export interface FuzzRecord {
   file: string
   scope?: string
   status: 'ok' | 'aucun_champ' | 'scope_introuvable' | 'echec' | 'fin'
   stats?: Record<string, number | string>
   errors?: FuzzError[]
+  cliffs?: FuzzCliff[]
   error?: string
 }
 

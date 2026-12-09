@@ -289,6 +289,8 @@ const verdicts = [
     </ul>
     <p class="max-w-[54ch] text-sm leading-relaxed text-muted">
       Un effet de falaise survient par exemple quand une petite hausse de revenu fait perdre davantage en prestations.
+      Chaque signalement automatique peut indiquer la force de son indice : fort, moyen ou faible. Un indice faible
+      n’est jamais écarté : il reste listé avec son libellé.
       La doctrine administrative désigne les instructions par lesquelles une administration explique comment elle applique le texte.
     </p>
 

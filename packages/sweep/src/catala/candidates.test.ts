@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { detector, selectTranslation } from '../detectors/catala-defauts.ts'
 import { ctxOf } from '../fixtures.ts'
 import { collectCandidates } from '../run.ts'
-import { articleAt, articleHeaders, excerpt, scanFuzzRun } from './candidates.ts'
+import { articleAt, articleHeaders, cliffSignal, excerpt, scanFuzzRun } from './candidates.ts'
 import { type FileResult, parseHarnessOutput } from './fuzz.ts'
 
 const SOURCE = [
@@ -230,4 +230,61 @@ test('--codes et le rejeu restreignent les traductions exécutées', () => {
 
 test('collectCandidates refuse un détecteur qui exige une étape préalable', () => {
   expect(() => collectCandidates(ctx, [detector])).toThrow()
+})
+
+describe('catala-defauts : falaises locales', () => {
+  const cliff = {
+    input_field: 'revenu',
+    output_field: 'aide',
+    count: 4,
+    delta: -25_000,
+    input_before: 1_454_800,
+    output_before: 30_000,
+    output_after: 5_000,
+    input: { revenu: '14548.00' },
+  }
+  test('une sortie qui varie de plus de 1 € pour 1 € donne un FALAISE avec la force de l’indice', () => {
+    const r = scanFuzzRun(
+      ctx,
+      {
+        results: [
+          {
+            ...result([]),
+            records: [
+              {
+                file: 'cgi/a.catala_fr',
+                scope: 'A',
+                status: 'ok',
+                stats: { appels: 1 },
+                errors: [],
+                cliffs: [cliff],
+              },
+              { file: 'cgi/a.catala_fr', status: 'fin' },
+            ],
+          },
+        ],
+      },
+      meta,
+    )
+    expect(r.candidates).toHaveLength(1)
+    const c = r.candidates[0]
+    expect([c?.type, c?.subtype, c?.signal, c?.sourceId]).toEqual([
+      'FALAISE',
+      'discontinuite_locale',
+      'fort',
+      'LEGIARTI000000000001',
+    ])
+    expect(c?.claim).toContain('passe de 14')
+  })
+  test('force de l’indice selon l’écart', () => {
+    expect([cliffSignal(150), cliffSignal(-1_500), cliffSignal(10_000)]).toEqual(['faible', 'moyen', 'fort'])
+  })
+  test('une source absente de la base rend la traduction incomplète', () => {
+    const other = SOURCE.replace('LEGIARTI000000000001', 'LEGIARTI000000000099')
+    const done = {
+      ...result([], { source: other }),
+      records: [{ file: 'cgi/a.catala_fr', status: 'fin' as const }],
+    }
+    expect(scanFuzzRun(ctx, { results: [done] }, meta).incomplete).toEqual(['LEGIARTI000000000099'])
+  })
 })

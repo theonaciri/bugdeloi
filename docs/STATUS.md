@@ -38,6 +38,16 @@
 
 ## Journal des décisions
 
+- 2026-12-09: **Deux nouvelles familles de constats, et la force de l'indice affichée.**
+  - `CADUC` : article en vigueur dont la période d'application est close, ou qui exprime un montant en
+    francs (détecteur textuel `caduc`, balayage nocturne).
+  - `FALAISE`, sous-type `discontinuite_locale` : dans une traduction, 1 € de plus sur une entrée argent fait
+    varier une sortie argent de plus de 1 € (sonde ajoutée au harnais `catala-defauts@1.1.0`).
+  - Chaque constat peut porter `certificate.signal` (fort, moyen, faible). Un constat faible est publié avec
+    son libellé, jamais écarté. Définitions : AGENTS.md §4.4.
+- 2026-12-09: **Les traductions écrivent chaque dérogation comme une `exception`** (#270), et le balayage
+  nocturne cherche les CONFLIT et VIDE dans les traductions (`catala-defauts`, #271).
+
 - 2026-12-08: **Les erreurs que la revue relève le plus souvent deviennent une liste de contrôle.** Sur les
   PR #175 à #256, CodeRabbit a laissé environ 100 remarques, et chacune a coûté au moins un aller-retour.
   - **Les plus fréquentes**

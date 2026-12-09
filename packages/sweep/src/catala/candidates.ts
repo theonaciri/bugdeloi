@@ -1,12 +1,14 @@
 /**
- * Conversion des résultats du harnais en candidats CONFLIT / VIDE. Fonction pure : testée sans
+ * Conversion des résultats du harnais en candidats CONFLIT, VIDE et FALAISE (discontinuité locale,
+ * avec la force de l'indice). Fonction pure : testée sans
  * sandbox. Les autres erreurs Catala (division par zéro, date invalide…) ne sont pas des findings :
  * elles vont dans les notes du balayage, comme les fichiers que le harnais n'a pas pu exécuter.
  */
+import type { FindingSignal } from '@bugdeloi/core/findings'
 import { legifranceArticleUrl } from '@bugdeloi/core/legi'
 import { legalUnit, versionRef } from '../certificate.ts'
-import type { Candidate, ScanOptions, ScanResult, SweepContext } from '../types.ts'
-import type { FileResult, FuzzError, FuzzRun } from './fuzz.ts'
+import type { Candidate, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
+import type { FileResult, FuzzCliff, FuzzError, FuzzRun } from './fuzz.ts'
 
 export const FINDING_KINDS = {
   Conflict: { type: 'CONFLIT', subtype: 'conflit_exceptions' },
@@ -77,6 +79,7 @@ export function scanFuzzRun(
     entrees_ecartees_par_assertion: 0,
     echecs: 0,
     erreurs_par_type: {} as Record<string, number>,
+    falaises_par_signal: {} as Record<string, number>,
   }
   const asOfByText = new Map(ctx.codes.map((c) => [c.textId, c.asOf]))
 
@@ -111,6 +114,28 @@ export function scanFuzzRun(
           status: 'generation',
           error: record.stats.generation,
         })
+      for (const cliff of record.cliffs ?? []) {
+        const header = articleAt(headers, scopeLine(result.source, record.scope ?? ''))
+        const version = header ? ctx.versions.get(header.legiarti) : undefined
+        if (!header || !version) {
+          unmapped.push({ file: result.file, scope: record.scope, kind: 'falaise', cliff })
+          continue
+        }
+        if (options.only && !options.only.has(version.id)) continue
+        if (options.codes && !options.codes.has(version.code)) continue
+        const candidate = buildCliffCandidate(
+          result,
+          record.scope ?? '',
+          cliff,
+          header,
+          version,
+          meta,
+          asOfByText.get(version.textId) ?? '',
+        )
+        stats.falaises_par_signal[candidate.signal ?? 'faible'] =
+          (stats.falaises_par_signal[candidate.signal ?? 'faible'] ?? 0) + 1
+        candidates.push(candidate)
+      }
       for (const error of record.errors ?? []) {
         stats.erreurs_par_type[error.kind] = (stats.erreurs_par_type[error.kind] ?? 0) + 1
         const header = articleAt(headers, error.positions[0]?.line ?? 1)
@@ -168,7 +193,14 @@ export function scanFuzzRun(
                   x.status === 'echec' || x.status === 'scope_introuvable' || Boolean(x.stats?.generation),
               ),
           )
-          .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti)),
+          .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
+          // Une source absente de la base n'est jamais rattachée à un candidat : la réconciliation ne
+          // doit pas conclure à sa disparition.
+          .concat(
+            run.results
+              .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
+              .filter((id) => !ctx.versions.has(id)),
+          ),
       ),
     ].sort(),
     notes: {
@@ -229,6 +261,70 @@ function buildCandidate(
     subtype: kind.subtype,
     fingerprintParts: ['catala-defauts', version.id, scope, error.kind, ...code],
     claim: `La traduction Catala de l'article ${version.num ?? '(sans numéro)'} du ${version.code} (${version.id}, corpus/${result.file}, champ d'application ${scope}, ligne ${lines}) trouve ${what} pour l'entrée consignée dans le certificat.`,
+    legalUnits: [legalUnit(version)],
+    sourceId: version.id,
+    proof,
+  }
+}
+
+/** Ligne (base 1) de la déclaration du champ d'application, pour le rattacher à son article. */
+export function scopeLine(source: string, scope: string): number {
+  const lines = source.split('\n')
+  const i = lines.findIndex((l) => new RegExp(`déclaration champ d'application\\s+${scope}\\s*:`).test(l))
+  return i >= 0 ? i + 1 : 1
+}
+
+const euros = (cents: number) =>
+  `${(cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+
+/** Force de l'indice d'une falaise locale, selon l'écart provoqué par 1 € d'entrée. */
+export function cliffSignal(delta: number): FindingSignal {
+  const abs = Math.abs(delta)
+  return abs >= 10_000 ? 'fort' : abs >= 1_000 ? 'moyen' : 'faible'
+}
+
+function buildCliffCandidate(
+  result: FileResult,
+  scope: string,
+  cliff: FuzzCliff,
+  header: ArticleHeader,
+  version: Version,
+  meta: CatalaMeta,
+  asOf: string,
+): Candidate {
+  const signal = cliffSignal(cliff.delta)
+  const proof = {
+    method: meta.method,
+    reading:
+      "Après chaque appel réussi, une entrée argent tirée au sort est augmentée de 1 € et le champ d'application est recalculé. Une sortie argent qui varie de plus de 1 € est relevée ; l'exemple consigné est celui du plus grand écart. Indice fort à partir de 100 €, moyen à partir de 10 €, faible au-delà de 1 €. Le sens de l'écart pour le revenu disponible n'est pas établi.",
+    projection_date: asOf,
+    source: { ...versionRef(version), text_sha256: version.textSha256 },
+    translation: { file: `corpus/${result.file}`, sha256: result.sha256, article_title: header.title, scope },
+    cliff: {
+      input_field: cliff.input_field,
+      output_field: cliff.output_field,
+      input_before_cents: cliff.input_before,
+      input_after_cents: cliff.input_before + 100,
+      output_before_cents: cliff.output_before,
+      output_after_cents: cliff.output_after,
+      delta_cents: cliff.delta,
+      occurrences: cliff.count,
+      input: cliff.input,
+    },
+    pinned: {
+      catala_image_digest: meta.imageDigest,
+      harness_sha256: meta.harnessSha256,
+      samples: meta.samples,
+      seed: meta.seed,
+    },
+    urls: { source: legifranceArticleUrl(version.id) },
+  }
+  return {
+    type: 'FALAISE',
+    subtype: 'discontinuite_locale',
+    signal,
+    fingerprintParts: ['catala-falaise', version.id, scope, cliff.input_field, cliff.output_field],
+    claim: `Dans la traduction Catala de l'article ${version.num ?? '(sans numéro)'} du ${version.code} (${version.id}, champ d'application ${scope}), quand l'entrée ${cliff.input_field} passe de ${euros(cliff.input_before)} à ${euros(cliff.input_before + 100)}, la sortie ${cliff.output_field} passe de ${euros(cliff.output_before)} à ${euros(cliff.output_after)}.`,
     legalUnits: [legalUnit(version)],
     sourceId: version.id,
     proof,
