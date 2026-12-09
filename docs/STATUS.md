@@ -36,11 +36,17 @@
 | C0.9 · Corpus IR et OpenFisca                                | codex/gpt-6.2-sol (medium)               | 1 794 foyers, 641 écarts par sortie, 2 candidats locaux                                                                                                                                                                                                                                                               | `packages/compare`, `replications/c0.9-compare/REPORT.md`                                                         |
 | C0.10 · Corpus IR et code M de la DGFiP                      | codex/gpt-6.2-sol + claude-opus-5-5      | Revenus 2025, 1 794 foyers, 508 écarts Catala–M, 170 écarts bruts OpenFisca–M, 3 candidats locaux (arrondis, jusqu’à 61 €)                                                                                                                                                                                            | `infra/mlang`, `packages/compare`, `replications/c0.10-dgfip/REPORT.md`                                           |
 | CADUC · Périodes échues et montants en francs                | openai / gpt-6.2-sol (medium)            | Balayage à blanc au 09/12/2026 sur 13 946 articles du CGI, du CSS et du CCH. 223 candidats pour période échue et 16 pour des mentions monétaires en francs.                                                                                                                                                           | `packages/sweep`, `docs/notes/sweep.md`                                                                           |
+| NUMEROTATION · Notion définie ailleurs (`definitions`)       | claude-opus-5-5                          | Balayage à blanc au 09/12/2026 : 431 renvois « au sens de l'article N » résolus, 9 candidats (4 moyens : l'« impayé » de R. 824-1 du CCH n'y est plus défini à compter du 01/01/2027).                                                                                                                                | `packages/sweep`, `docs/notes/sweep.md`                                                                           |
 
 | Chaîne du revenu disponible (FALAISE réelles) | codex/gpt-6.2-sol + claude-opus-5-5 | Plan rédigé ([note](notes/chaine-revenu-disponible.md)) ; premier incrément (paie brute → net après IR, seuil du CGI 1657) en PR #282 | `docs/notes/chaine-revenu-disponible.md` |
 
 ## Journal des décisions
 
+- 2026-12-09: **Renvois à une définition (« au sens de l'article N »).** Le détecteur `definitions` vérifie que
+  la version de l'article N applicable à la même date, aujourd'hui ou à l'entrée en vigueur d'une version à venir,
+  emploie encore la notion. Les candidats sont classés NUMEROTATION, sous-type `renvoi_sans_definition`, sans
+  nouveau type de constat. Le contexte du balayage charge pour cela le texte des versions à venir.
+  Voir [les règles du détecteur](notes/sweep.md#notions-définies-dans-un-autre-article-definitions).
 - 2026-12-09: **Chaîne du revenu disponible : plan avant détection des falaises réelles.** La note
   [`notes/chaine-revenu-disponible.md`](notes/chaine-revenu-disponible.md) fixe le périmètre (salarié, foyers
   simples), la couverture Catala et le rejeu de deux trajectoires à 1 € d'écart dans le harnais. Un candidat

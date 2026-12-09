@@ -8,7 +8,7 @@
  */
 import { CODES, isInForce, NEVER_IN_FORCE_ETATS } from '@bugdeloi/core/legi'
 import { articleInForce, type Db, legalArticle, legalLink, legalText, legiState } from '@bugdeloi/db'
-import { and, inArray, or, sql } from 'drizzle-orm'
+import { and, inArray, notInArray, or, sql } from 'drizzle-orm'
 import { normalizeNum } from './citations.ts'
 import { paragraphsOf } from './text.ts'
 import type { CodeState, Lineage, LinkRow, SweepContext, Version } from './types.ts'
@@ -34,6 +34,8 @@ export interface ContextInput {
   codes: CodeState[]
   articles: ArticleRow[]
   contents: ContentRow[]
+  /** Contenu des versions à venir (début après la date de projection) : lu par les détecteurs qui jugent une date future. */
+  upcomingContents?: ContentRow[]
   citations: LinkRow[]
   endOfLife: LinkRow[]
 }
@@ -93,12 +95,15 @@ export function buildContext(input: ContextInput): SweepContext {
   const asOfByText = new Map(input.codes.map((c) => [c.textId, c.asOf]))
   const codeByText = new Map(input.codes.map((c) => [c.textId, c.code]))
   const contents = new Map(input.contents.map((c) => [c.id, c]))
+  const upcomingContents = new Map((input.upcomingContents ?? []).map((c) => [c.id, c]))
 
   const versions = new Map<string, Version>()
   for (const a of input.articles) {
     const asOf = asOfByText.get(a.textId)
     const inForce = asOf ? isInForce(a, asOf) : false
     const content = inForce ? contents.get(a.id) : undefined
+    const upcoming =
+      !inForce && asOf && a.dateDebut && a.dateDebut > asOf ? upcomingContents.get(a.id) : undefined
     versions.set(a.id, {
       id: a.id,
       textId: a.textId,
@@ -110,7 +115,7 @@ export function buildContext(input: ContextInput): SweepContext {
       versionIds: a.versionIds,
       textSha256: a.textSha256,
       inForce,
-      contentText: content?.contentText ?? '',
+      contentText: content?.contentText ?? upcoming?.contentText ?? '',
       paragraphs: content ? paragraphsOf(content.contentHtml) : [],
     })
   }
@@ -238,6 +243,21 @@ export async function loadContext(db: Db): Promise<SweepContext> {
     })
     .from(legalArticle)
     .where(articleInForce())
+  // Versions à venir : filtrées ensuite par la date de projection de leur code (`buildContext`).
+  const earliest = codes.map((c) => c.asOf).sort()[0] as string
+  const upcomingContents: ContentRow[] = await db
+    .select({
+      id: legalArticle.id,
+      contentText: legalArticle.contentText,
+      contentHtml: legalArticle.contentHtml,
+    })
+    .from(legalArticle)
+    .where(
+      and(
+        sql`${legalArticle.dateDebut} > ${earliest}`,
+        notInArray(legalArticle.etat, [...NEVER_IN_FORCE_ETATS]),
+      ),
+    )
 
   const citationRows = await db
     .select({
@@ -276,6 +296,7 @@ export async function loadContext(db: Db): Promise<SweepContext> {
     codes,
     articles,
     contents,
+    upcomingContents,
     citations: citationRows.map(strip),
     endOfLife: endRows.map(strip),
   })

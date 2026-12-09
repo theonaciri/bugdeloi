@@ -79,6 +79,7 @@ export function ctxOf(specs: ArtSpec[], links: LinkRow[] = [], endOfLife: LinkRo
     codes: CODES_FIXTURE,
     articles: arts.map((a) => a.row),
     contents: arts.map((a) => a.content),
+    upcomingContents: arts.map((a) => a.content),
     citations: links,
     endOfLife,
   })
