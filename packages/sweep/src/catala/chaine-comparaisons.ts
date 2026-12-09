@@ -59,7 +59,9 @@ function cheminFiable(p: string, id: Identite, dedans: ReadonlySet<string> = new
   })
 }
 
-// Le premier composant (la cible elle-même) n'admet pas de bit collant ; ses parents, si.
+// Contrôle le chemin suivi pas à pas, puis la forme physique (`realpath`) de la cible et chacun de ses
+// dossiers parents jusqu'à `/` : `resolve` réduit `..` lexicalement, alors que le noyau suit d'abord
+// le lien. La cible elle-même n'admet pas de bit collant ; ses parents, si.
 function cibleFiable(p: string, id: Identite) {
   let cible: string
   try {
@@ -67,7 +69,7 @@ function cibleFiable(p: string, id: Identite) {
   } catch {
     return false
   }
-  return cheminFiable(p, id) && entreeFiable(cible, id)
+  return cheminFiable(p, id) && ancetres(cible).every((q, i) => entreeFiable(q, id, i > 0))
 }
 
 // Parcourt l'arborescence, y compris le contenu des dossiers atteints par un lien symbolique.

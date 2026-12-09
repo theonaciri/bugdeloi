@@ -178,9 +178,10 @@ Sont contrôlés chaque composant du chemin lancé jusqu’à `/` (un lien inter
 final), chaque lien suivi pas à pas, y compris un lien qui pointe vers un autre lien (au plus 40),
 la cible résolue et tous ses dossiers parents, et toute l’installation
 chargée : le venv entier, dont `site-packages` et les fichiers `.pth`, avec le contenu des dossiers
-atteints par un lien (sans boucler sur un cycle), et le dossier du binaire Mlang. Comme chaque composant
-est réservé à l’utilisateur ou à root, un tiers ne peut pas en substituer un entre le contrôle et le
-lancement. Un dossier parent à bit
+atteints par un lien (sans boucler sur un cycle), et le dossier du binaire Mlang. La cible résolue est
+contrôlée sous sa forme physique (`realpath`), car `..` après un lien remonte depuis la cible du lien.
+Seuls l’utilisateur, root et les membres du groupe principal de l’utilisateur peuvent donc modifier un
+composant entre le contrôle et le lancement ; ces derniers sont des tiers admis. Un dossier parent à bit
 collant, comme `/tmp`, est accepté ; jamais un dossier de l’installation. Sinon la comparaison est
 consignée en échec. Le contrôle du venv OpenFisca (≈ 10 500 entrées) prend environ 0,1 s.
 
