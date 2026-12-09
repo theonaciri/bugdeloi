@@ -433,14 +433,23 @@ collant, comme `/tmp`, est accepté ; jamais un dossier de l’installation. Sin
 consignée en échec. Le contrôle du venv OpenFisca (≈ 10 500 entrées) prend environ 0,1 s.
 
 Un venv créé par `python3 -m venv` avec pip installe le `distutils-precedence.pth` de setuptools, qui
-contient une ligne `import` : il est refusé. Recréer le venv local sans pip, avec le verrou C0.9, comme
-le fait la comparaison nocturne :
+contient une ligne `import` : il est refusé. Un venv doit aussi déclarer
+`include-system-site-packages = false` dans le `pyvenv.cfg` que lit Python (`bin/pyvenv.cfg` s'il existe) ;
+sans cette clé, Python charge les paquets système. Recréer le venv local sans pip, avec le verrou C0.9,
+comme le fait la comparaison nocturne. Le nouveau venv est construit à côté et ne remplace l'ancien
+qu'une fois l'installation réussie :
 
 ```sh
+python3 -m pip --version
+rm -rf replications/c0.8-openfisca/.venv.new
+python3 -m venv --without-pip replications/c0.8-openfisca/.venv.new
+python3 -m pip --python replications/c0.8-openfisca/.venv.new/bin/python install -r replications/c0.9-compare/requirements.lock.txt
 rm -rf replications/c0.8-openfisca/.venv
-python3 -m venv --without-pip replications/c0.8-openfisca/.venv
-python3 -m pip --python replications/c0.8-openfisca/.venv/bin/python install -r replications/c0.9-compare/requirements.lock.txt
+mv replications/c0.8-openfisca/.venv.new replications/c0.8-openfisca/.venv
 ```
+
+Le dossier est déplacé après l'installation ; le comparateur lance `.venv/bin/python`, dont le lien vers
+l'interpréteur système et le `pyvenv.cfg` ne dépendent pas du nom du dossier.
 
 | Cas                   | Brut de décembre | RNI annuel fourni | Net annuel avant IR | IR recouvré par Catala | Net annuel après IR |
 | --------------------- | ---------------: | ----------------: | ------------------: | ---------------------: | ------------------: |

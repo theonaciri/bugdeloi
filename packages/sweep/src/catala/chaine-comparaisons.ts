@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { sha256Hex } from '@bugdeloi/core/legi'
@@ -97,6 +97,8 @@ function cibleFiable(p: string, id: Identite) {
 // - une ligne `import`, que Python exécute au démarrage : aucun code n'est admis hors des fichiers contrôlés ;
 // - un composant `..` : Python le normalise depuis le chemin lexical de `site-packages`, qui peut différer
 //   du dossier physique parcouru ici quand un dossier parent est un lien.
+// - une ligne contenant U+FEFF ou U+001F : `trim` de JavaScript et `strip` de Python les traitent
+//   différemment, si bien que le dossier contrôlé pourrait ne pas être celui que Python charge.
 // Les autres chemins relatifs sont résolus depuis le dossier du fichier, comme le fait `site`.
 // Séparateurs de `str.splitlines()` hors `\r\n` (traité à part).
 const SEPARATEURS_LIGNE = new Set(
@@ -111,10 +113,10 @@ export function cheminsPth(fichier: string): string[] | null {
     .map((c) => (SEPARATEURS_LIGNE.has(c) ? '\n' : c))
     .join('')
     .split('\n')
-    .map((l) => l.trimEnd())
-    .filter((l) => l.trim() !== '' && !l.startsWith('#'))
-  if (lignes.some((l) => /^import[ \t]/.test(l) || l.split(/[\\/]/).includes('..'))) return null
-  return lignes.map((l) => resolve(dirname(fichier), l))
+  if (lignes.some((l) => l.includes('\uFEFF') || l.includes(String.fromCharCode(0x1f)))) return null
+  const chemins = lignes.map((l) => l.trimEnd()).filter((l) => l.trim() !== '' && !l.startsWith('#'))
+  if (chemins.some((l) => /^import[ \t]/.test(l) || l.split(/[\\/]/).includes('..'))) return null
+  return chemins.map((l) => resolve(dirname(fichier), l))
 }
 
 // Parcourt l'arborescence, y compris le contenu des dossiers atteints par un lien symbolique et des
@@ -154,15 +156,26 @@ function arborescenceFiable(racine: string, id: Identite): boolean {
   return true
 }
 
-// Un venv dont `pyvenv.cfg` active les paquets système charge des dossiers hors de l'arborescence contrôlée.
-export function paquetsSysteme(venv: string): boolean {
-  let cfg: string
-  try {
-    cfg = readFileSync(join(venv, 'pyvenv.cfg'), 'utf8')
-  } catch {
-    return false
+// Un venv qui active les paquets système charge des dossiers hors de l'arborescence contrôlée. Lecture
+// alignée sur `site.venv` (CPython 3.14, `Lib/site.py`) : `bin/pyvenv.cfg` prime s'il existe ; la dernière
+// valeur de `include-system-site-packages` l'emporte ; sans cette clé, Python active les paquets système.
+// Seul un `false` explicite est admis ; une configuration absente ou qui n'est pas un fichier ordinaire est
+// refusée. À n'appeler qu'après le contrôle de l'arborescence : aucun tiers ne peut alors la modifier.
+export function paquetsSystemeExclus(venv: string, python: string): boolean {
+  const candidats = [join(dirname(python), 'pyvenv.cfg'), join(venv, 'pyvenv.cfg')]
+  const cfg = candidats.find((f) => existsSync(f))
+  if (cfg === undefined || !lstatSync(cfg).isFile()) return false
+  let valeur = 'true'
+  for (const ligne of readFileSync(cfg, 'utf8').split(/\r\n|\r|\n/)) {
+    const i = ligne.indexOf('=')
+    if (i < 0) continue
+    if (ligne.slice(0, i).trim().toLowerCase() === 'include-system-site-packages')
+      valeur = ligne
+        .slice(i + 1)
+        .trim()
+        .toLowerCase()
   }
-  return /^\s*include-system-site-packages\s*=\s*true\s*$/im.test(cfg)
+  return valeur === 'false'
 }
 
 export function installationFiable(
@@ -177,12 +190,10 @@ export function installationFiable(
   if (uid === undefined || relative(dir, path).startsWith('..')) return false
   if (arbre !== undefined && relative(dir, arbre).startsWith('..')) return false
   const id = { uid, gid }
-  // `include-system-site-packages = true` ajoute les paquets du préfixe système, hors du venv contrôlé.
-  if (arbre !== undefined && paquetsSysteme(arbre)) return false
   return (
     cheminFiable(path, id, new Set(ancetres(path, dir))) &&
     cibleFiable(path, id) &&
-    (arbre === undefined || arborescenceFiable(arbre, id))
+    (arbre === undefined || (arborescenceFiable(arbre, id) && paquetsSystemeExclus(arbre, path)))
   )
 }
 
@@ -203,9 +214,10 @@ async function comparerOpenFisca(sorties: Sortie[]) {
     'replications/c0.8-openfisca/.venv',
   )
   if (!python) return { statut: 'indisponible', motif: 'Environnement Python C0.9 absent.' }
-  const script = join(import.meta.dir, 'chaine_openfisca.py')
+  // Le script est lu une fois : les octets exécutés sont ceux dont l'empreinte est consignée.
+  const adaptateur = await Bun.file(join(import.meta.dir, 'chaine_openfisca.py')).text()
   const brut = trajectoires.map((t) => t.paies.map((p) => p.salaire_de_base))
-  const execution = Bun.spawnSync([python, '-I', '-B', script], {
+  const execution = Bun.spawnSync([python, '-I', '-B', '-c', adaptateur], {
     stdin: Buffer.from(JSON.stringify(brut)),
     timeout: 120_000,
     env: { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' },
@@ -219,7 +231,7 @@ async function comparerOpenFisca(sorties: Sortie[]) {
   return {
     statut: 'compare',
     versions: sortie.versions,
-    adaptateur_sha256: sha256Hex(await Bun.file(script).text()),
+    adaptateur_sha256: sha256Hex(adaptateur),
     lignes: sorties.map((catala, i) => {
       const row = sortie.resultats[i]
       const fixture = trajectoires[i]

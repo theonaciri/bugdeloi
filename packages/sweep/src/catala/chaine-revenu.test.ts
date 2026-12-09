@@ -129,6 +129,8 @@ test('une installation de comparaison modifiable par un tiers n’est pas lancé
   writeFileSync(python, '', { mode: 0o755 })
   const pth = join(site, 'outil.pth')
   writeFileSync(pth, '', { mode: 0o644 })
+  const cfg = join(venv, 'pyvenv.cfg')
+  writeFileSync(cfg, 'home = /usr/bin\ninclude-system-site-packages = false\n', { mode: 0o644 })
   const fiable = (options = {}) => installationFiable(dir, python, { arbre: venv, ...options })
   expect(fiable()).toBe(true)
   // Dossier du chemin modifiable par les autres.
@@ -185,11 +187,30 @@ test('une installation de comparaison modifiable par un tiers n’est pas lancé
   chmodSync(extPth, 0o755)
   writeFileSync(pth, `x\u2028import os\n`, { mode: 0o644 })
   expect(fiable()).toBe(false)
-  // Paquets système activés dans pyvenv.cfg : refusé.
-  writeFileSync(pth, '', { mode: 0o644 })
-  writeFileSync(join(venv, 'pyvenv.cfg'), 'include-system-site-packages = true\n', { mode: 0o644 })
+  // U+FEFF ou U+001F hors du début : `trim` et `rstrip` divergent, ligne refusée.
+  writeFileSync(pth, `${extPth}\uFEFF\n`, { mode: 0o644 })
   expect(fiable()).toBe(false)
-  writeFileSync(join(venv, 'pyvenv.cfg'), 'include-system-site-packages = false\n', { mode: 0o644 })
+  writeFileSync(pth, `${extPth}${String.fromCharCode(0x1f)}\n`, { mode: 0o644 })
+  expect(fiable()).toBe(false)
+  // Paquets système : seul un `false` explicite, dans la configuration lue par Python, est admis.
+  writeFileSync(pth, '', { mode: 0o644 })
+  writeFileSync(cfg, 'include-system-site-packages = true\n', { mode: 0o644 })
+  expect(fiable()).toBe(false)
+  writeFileSync(cfg, 'home = /usr/bin\n', { mode: 0o644 })
+  expect(fiable()).toBe(false)
+  writeFileSync(cfg, 'include-system-site-packages = false\ninclude-system-site-packages = TRUE\n', {
+    mode: 0o644,
+  })
+  expect(fiable()).toBe(false)
+  writeFileSync(cfg, 'Include-System-Site-Packages = False\n', { mode: 0o644 })
+  expect(fiable()).toBe(true)
+  // `bin/pyvenv.cfg` prime sur celui du venv.
+  writeFileSync(join(bin, 'pyvenv.cfg'), 'include-system-site-packages = true\n', { mode: 0o644 })
+  expect(fiable()).toBe(false)
+  rmSync(join(bin, 'pyvenv.cfg'))
+  rmSync(cfg)
+  expect(fiable()).toBe(false)
+  writeFileSync(cfg, 'include-system-site-packages = false\n', { mode: 0o644 })
   expect(fiable()).toBe(true)
   writeFileSync(pth, `${join(dir, 'absent')}\n`, { mode: 0o644 })
   expect(fiable()).toBe(false)
