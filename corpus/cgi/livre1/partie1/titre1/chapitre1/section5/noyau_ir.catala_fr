@@ -518,23 +518,47 @@ champ d'application TestPlafondNeDepassePasAugmentation:
   assertion c.impôt_après_plafond_qf = 2 772,00€
 
 # CGI 193 (LEGIARTI000054373592), 197 I.1 et I.4.a (LEGIARTI000053542636)
-# et 1657, 1 et 1 bis (LEGIARTI000051219510). RNI de la trajectoire à 2 149 € brut en décembre.
+# et 1657, 1 et 1 bis (LEGIARTI000051219510). RNI pour 2 148 € et 2 149 € brut en décembre.
 #[test]
 déclaration champ d'application TestSousSeuilRecouvrement:
-  c champ d'application CalculImpôtRevenu
+  avant champ d'application CalculImpôtRevenu
+  après champ d'application CalculImpôtRevenu
 
 champ d'application TestSousSeuilRecouvrement:
-  définition c.revenu_net_imposable égal à 17 593,04€
+  définition avant.revenu_net_imposable égal à 17 592,22€
+  définition avant.situation_familiale égal à Célibataire
+  définition avant.enfants_à_charge_exclusive_ou_principale égal à 0
+  définition avant.appréciation_vit_seul égal à vrai
+  définition avant.domicile_fiscal égal à Métropole
+  définition après.revenu_net_imposable égal à 17 593,04€
+  définition après.situation_familiale égal à Célibataire
+  définition après.enfants_à_charge_exclusive_ou_principale égal à 0
+  définition après.appréciation_vit_seul égal à vrai
+  définition après.domicile_fiscal égal à Métropole
+  # CGI 197 I.1 et I.4.a et 1657, 1 : les bruts de 659,12 € et 659,23 € s'arrondissent à 659 €.
+  # La décote vaut 897 € - 45,25 % × 659 € = 598,8025 €, arrondis à 599 €.
+  assertion avant.impôt_brut_sans_plafond = 659,12€
+  assertion après.impôt_brut_sans_plafond = 659,23€
+  assertion avant.décote = 599€
+  assertion après.décote = 599€
+  # CGI 1657, 1 et 1 bis : 659 € - 599 € = 60 €, sous le seuil.
+  assertion avant.impôt_arrondi_euro = 60€
+  assertion après.impôt_arrondi_euro = 60€
+  assertion avant.impôt_mis_en_recouvrement = 0€
+  assertion après.impôt_mis_en_recouvrement = 0€
+
+# Cas d'essai synthétique : CGI 197 I.1 et I.4.a et 1657, 1 et 1 bis.
+#[test]
+déclaration champ d'application TestDernierRevenuSousSeuil:
+  c champ d'application CalculImpôtRevenu
+
+champ d'application TestDernierRevenuSousSeuil:
+  # Le barème donne 659,45 €, arrondis à 659 €. Après la décote de 599 €, il reste 60 €.
+  définition c.revenu_net_imposable égal à 17 595€
   définition c.situation_familiale égal à Célibataire
   définition c.enfants_à_charge_exclusive_ou_principale égal à 0
   définition c.appréciation_vit_seul égal à vrai
   définition c.domicile_fiscal égal à Métropole
-  # CGI 197 I.1 et I.4.a et 1657, 1 : le barème donne 659,23 €, arrondis à 659 €.
-  # La décote vaut 897 € - 45,25 % × 659 € = 598,8025 €, arrondis à 599 €.
-  assertion c.impôt_brut_sans_plafond = 659,23€
-  assertion c.décote = 599€
-  # CGI 1657, 1 et 1 bis : 659 € - 599 € = 60 €, sous le seuil.
-  assertion c.impôt_net_avant_crédits = 60€
   assertion c.impôt_arrondi_euro = 60€
   assertion c.impôt_mis_en_recouvrement = 0€
 
@@ -571,4 +595,128 @@ champ d'application TestSeuilRecouvrementInclus:
   # CGI 1657, 1 bis : 1 063 € - 1 002 € = 61 €, mis en recouvrement.
   assertion c.impôt_arrondi_euro = 61€
   assertion c.impôt_mis_en_recouvrement = 61€
+
+# Les seuls paramètres variables des cas suivants sont le RNI et le domicile fiscal.
+déclaration champ d'application TestFoyerCelibataireSansEnfant:
+  entrée revenu contenu argent
+  entrée domicile contenu DomicileFiscal
+  résultat c champ d'application CalculImpôtRevenu
+
+champ d'application TestFoyerCelibataireSansEnfant:
+  définition c.revenu_net_imposable égal à revenu
+  définition c.situation_familiale égal à Célibataire
+  définition c.enfants_à_charge_exclusive_ou_principale égal à 0
+  définition c.appréciation_vit_seul égal à faux
+  définition c.domicile_fiscal égal à domicile
+
+# Cas d'essai synthétique : CGI 197 I.1 et 1657, 1 : les bruts 710,49 €, 709,50 € et 708,51 € donnent 710 €, 710 € et 709 €.
+#[test]
+déclaration champ d'application TestBornesCotisation:
+  premier champ d'application TestFoyerCelibataireSansEnfant
+  deuxième champ d'application TestFoyerCelibataireSansEnfant
+  troisième champ d'application TestFoyerCelibataireSansEnfant
+
+champ d'application TestBornesCotisation:
+  définition premier.revenu égal à 18 059€
+  définition premier.domicile égal à Métropole
+  assertion premier.c.impôt_brut_sans_plafond = 710,49€
+  assertion premier.c.décote = 576€
+  assertion premier.c.impôt_net_avant_crédits = 134€
+  définition deuxième.revenu égal à 18 050€
+  définition deuxième.domicile égal à Métropole
+  assertion deuxième.c.impôt_brut_sans_plafond = 709,50€
+  assertion deuxième.c.décote = 576€
+  assertion deuxième.c.impôt_net_avant_crédits = 134€
+  définition troisième.revenu égal à 18 041€
+  définition troisième.domicile égal à Métropole
+  assertion troisième.c.impôt_brut_sans_plafond = 708,51€
+  assertion troisième.c.décote = 576€
+  assertion troisième.c.impôt_net_avant_crédits = 133€
+
+# Cas d'essai synthétique : CGI 197 I.3 et 1657, 1 : 30 % de 1 008 €, 1 015 € et 1 012 € donnent 302,40 €, 304,50 € et 303,60 €.
+# À 8 169 € de cotisation brute, 2 450,70 € sont ramenés au plafond de 2 450 €.
+#[test]
+déclaration champ d'application TestBornesRefaction:
+  premier champ d'application TestFoyerCelibataireSansEnfant
+  deuxième champ d'application TestFoyerCelibataireSansEnfant
+  troisième champ d'application TestFoyerCelibataireSansEnfant
+  quatrième champ d'application TestFoyerCelibataireSansEnfant
+
+champ d'application TestBornesRefaction:
+  définition premier.revenu égal à 20 760€
+  définition premier.domicile égal à GuadeloupeMartiniqueRéunion
+  assertion premier.c.réfaction_outre_mer = 302€
+  assertion premier.c.décote = 578€
+  assertion premier.c.impôt_net_avant_crédits = 128€
+  définition deuxième.revenu égal à 20 823€
+  définition deuxième.domicile égal à GuadeloupeMartiniqueRéunion
+  assertion deuxième.c.réfaction_outre_mer = 305€
+  assertion deuxième.c.décote = 576€
+  assertion deuxième.c.impôt_net_avant_crédits = 134€
+  définition troisième.revenu égal à 20 796€
+  définition troisième.domicile égal à GuadeloupeMartiniqueRéunion
+  assertion troisième.c.réfaction_outre_mer = 304€
+  assertion troisième.c.décote = 577€
+  assertion troisième.c.impôt_net_avant_crédits = 131€
+  définition quatrième.revenu égal à 50 216€
+  définition quatrième.domicile égal à GuadeloupeMartiniqueRéunion
+  assertion quatrième.c.réfaction_outre_mer = 2 450€
+  assertion quatrième.c.décote = 0€
+  assertion quatrième.c.impôt_net_avant_crédits = 5 719€
+
+# Cas d'essai synthétique : CGI 197 I.4.a et 1657, 1 : la décote exacte est 525,4975 €, 444,50 € et 544,5025 €.
+# À 19 064 €, l’arrondi préalable au centime donnerait une décote de 526 €.
+#[test]
+déclaration champ d'application TestBornesDecote:
+  premier champ d'application TestFoyerCelibataireSansEnfant
+  deuxième champ d'application TestFoyerCelibataireSansEnfant
+  troisième champ d'application TestFoyerCelibataireSansEnfant
+
+champ d'application TestBornesDecote:
+  définition premier.revenu égal à 19 064€
+  définition premier.domicile égal à Métropole
+  assertion premier.c.impôt_brut_sans_plafond = 821,04€
+  assertion premier.c.décote = 525€
+  assertion premier.c.impôt_net_avant_crédits = 296€
+  définition deuxième.revenu égal à 20 691€
+  définition deuxième.domicile égal à Métropole
+  assertion deuxième.c.impôt_brut_sans_plafond = 1000,01€
+  assertion deuxième.c.décote = 445€
+  assertion deuxième.c.impôt_net_avant_crédits = 555€
+  définition troisième.revenu égal à 18 678€
+  définition troisième.domicile égal à Métropole
+  assertion troisième.c.impôt_brut_sans_plafond = 778,58€
+  assertion troisième.c.décote = 545€
+  assertion troisième.c.impôt_net_avant_crédits = 234€
+
+# Cas d'essai synthétique : CGI 197 I.4.a et 1657, 1 : cotisations brutes arrondies de 617 €, 618 €, 1 981 € et 1 982 €.
+# Au premier point, la décote est plafonnée à la cotisation de 617 €. À 1 982 €, 0,145 € s’arrondit à zéro.
+#[test]
+déclaration champ d'application TestBornesTransitionsDecote:
+  premier champ d'application TestFoyerCelibataireSansEnfant
+  deuxième champ d'application TestFoyerCelibataireSansEnfant
+  troisième champ d'application TestFoyerCelibataireSansEnfant
+  quatrième champ d'application TestFoyerCelibataireSansEnfant
+
+champ d'application TestBornesTransitionsDecote:
+  définition premier.revenu égal à 17 213€
+  définition premier.domicile égal à Métropole
+  assertion premier.c.impôt_brut_sans_plafond = 617,43€
+  assertion premier.c.décote = 617€
+  assertion premier.c.impôt_net_avant_crédits = 0€
+  définition deuxième.revenu égal à 17 214€
+  définition deuxième.domicile égal à Métropole
+  assertion deuxième.c.impôt_brut_sans_plafond = 617,54€
+  assertion deuxième.c.décote = 617€
+  assertion deuxième.c.impôt_net_avant_crédits = 1€
+  définition troisième.revenu égal à 29 591€
+  définition troisième.domicile égal à Métropole
+  assertion troisième.c.impôt_brut_sans_plafond = 1981,29€
+  assertion troisième.c.décote = 1€
+  assertion troisième.c.impôt_net_avant_crédits = 1 980€
+  définition quatrième.revenu égal à 29 592€
+  définition quatrième.domicile égal à Métropole
+  assertion quatrième.c.impôt_brut_sans_plafond = 1981,59€
+  assertion quatrième.c.décote = 0€
+  assertion quatrième.c.impôt_net_avant_crédits = 1 982€
 ```

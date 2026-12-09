@@ -50,6 +50,13 @@
   Les rapports C0.6 et C0.10 portent sur leurs révisions d'origine. Famille OpenAI,
   modèle déclaré `gpt-6.2-sol`.
 
+  Suite de la revue #283. Le simulateur applique les mêmes arrondis que Catala. Les tests couvrent
+  le demi-euro, les régimes de décote et le plafond de la réfaction à 30 %. Pour un célibataire en
+  métropole, la première cotisation recouvrable est de 62 € à 17 596 € de RNI. À 20 760 € en
+  Guadeloupe, OpenFisca applique la réfaction au brut non arrondi et donne 127 € contre 128 €
+  pour Catala, le simulateur et le code M. Les rapports historiques restent à rejouer : balayage,
+  différentiel et mutation C0.6, puis comparaisons OpenFisca et code M C0.9/C0.10.
+
 - 2026-12-08: **Les erreurs que la revue relève le plus souvent deviennent une liste de contrôle.** Sur les
   PR #175 à #256, CodeRabbit a laissé environ 100 remarques, et chacune a coûté au moins un aller-retour.
   - **Les plus fréquentes**
