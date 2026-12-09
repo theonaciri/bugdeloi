@@ -38,6 +38,18 @@
 
 ## Journal des décisions
 
+- 2026-12-09 — **Arrondir la cotisation et la décote avant le seuil de recouvrement.**
+  Le rejeu de `chaine-revenu@1.0.0` reproduit le passage de 0 € à 61 € recouvrés pour une
+  paie brute de décembre passant de 2 148 € à 2 149 € (revenus 2025). À 2 149 €, Catala
+  calcule 659,23 € au barème et déduit 598,70 €. OpenFisca et le code M utilisent 659 €
+  pour calculer la décote, arrondie à 599 €, d'où une cotisation de 60 €.
+  Classement `erreur_traduction` au regard du CGI 1657, 1
+  (`LEGIARTI000051219510@2025-02-16`). Le noyau arrondit désormais la cotisation brute utilisée
+  pour la liquidation et les réductions, puis applique le 1 bis après décote. Les tests couvrent
+  la trajectoire à 2 149 €, le premier franchissement pour ce profil et une cotisation de 61 €.
+  Les rapports C0.6 et C0.10 portent sur leurs révisions d'origine. Famille OpenAI,
+  modèle déclaré `gpt-6.2-sol`.
+
 - 2026-12-08: **Les erreurs que la revue relève le plus souvent deviennent une liste de contrôle.** Sur les
   PR #175 à #256, CodeRabbit a laissé environ 100 remarques, et chacune a coûté au moins un aller-retour.
   - **Les plus fréquentes**
