@@ -91,15 +91,26 @@ function cibleFiable(p: string, id: Identite) {
 }
 
 // Chemins qu'un fichier `.pth` ajoute au `sys.path` (Python les lit même avec `-I`), ou null si le fichier
-// est refusé. Les lignes sont découpées sur `\r\n`, `\r` et `\n`, comme en mode texte Python ; les
-// commentaires et lignes vides sont ignorés. Sont refusés :
+// est refusé. La marque UTF-8 initiale est retirée, et les lignes sont découpées comme `str.splitlines()`
+// (CPython 3.13 et suivants : `\r\n`, `\r`, `\n`, `\v`, `\f`, `\x1c` à `\x1e`, `\x85`, `\u2028`, `\u2029`) ;
+// les commentaires et lignes vides sont ignorés. Sont refusés :
 // - une ligne `import`, que Python exécute au démarrage : aucun code n'est admis hors des fichiers contrôlés ;
 // - un composant `..` : Python le normalise depuis le chemin lexical de `site-packages`, qui peut différer
 //   du dossier physique parcouru ici quand un dossier parent est un lien.
 // Les autres chemins relatifs sont résolus depuis le dossier du fichier, comme le fait `site`.
+// Séparateurs de `str.splitlines()` hors `\r\n` (traité à part).
+const SEPARATEURS_LIGNE = new Set(
+  [0x0a, 0x0b, 0x0c, 0x0d, 0x1c, 0x1d, 0x1e, 0x85, 0x2028, 0x2029].map((c) => String.fromCharCode(c)),
+)
+
 export function cheminsPth(fichier: string): string[] | null {
   const lignes = readFileSync(fichier, 'utf8')
-    .split(/\r\n|\r|\n/)
+    .replace(/^\uFEFF/, '')
+    .replaceAll('\r\n', '\n')
+    .split('')
+    .map((c) => (SEPARATEURS_LIGNE.has(c) ? '\n' : c))
+    .join('')
+    .split('\n')
     .map((l) => l.trimEnd())
     .filter((l) => l.trim() !== '' && !l.startsWith('#'))
   if (lignes.some((l) => /^import[ \t]/.test(l) || l.split(/[\\/]/).includes('..'))) return null
@@ -143,6 +154,17 @@ function arborescenceFiable(racine: string, id: Identite): boolean {
   return true
 }
 
+// Un venv dont `pyvenv.cfg` active les paquets système charge des dossiers hors de l'arborescence contrôlée.
+export function paquetsSysteme(venv: string): boolean {
+  let cfg: string
+  try {
+    cfg = readFileSync(join(venv, 'pyvenv.cfg'), 'utf8')
+  } catch {
+    return false
+  }
+  return /^\s*include-system-site-packages\s*=\s*true\s*$/im.test(cfg)
+}
+
 export function installationFiable(
   dir: string,
   path: string,
@@ -155,6 +177,8 @@ export function installationFiable(
   if (uid === undefined || relative(dir, path).startsWith('..')) return false
   if (arbre !== undefined && relative(dir, arbre).startsWith('..')) return false
   const id = { uid, gid }
+  // `include-system-site-packages = true` ajoute les paquets du préfixe système, hors du venv contrôlé.
+  if (arbre !== undefined && paquetsSysteme(arbre)) return false
   return (
     cheminFiable(path, id, new Set(ancetres(path, dir))) &&
     cibleFiable(path, id) &&

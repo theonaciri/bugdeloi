@@ -139,7 +139,9 @@ test('une installation de comparaison modifiable par un tiers n’est pas lancé
   expect(fiable()).toBe(true)
   expect(fiable({ gid: 123_456 })).toBe(false)
   chmodSync(bin, 0o755)
-  expect(fiable({ uid: 123_456 })).toBe(false)
+  // Sous root, les entrées de la fixture appartiennent à root, toujours admis : le refus d'un autre
+  // propriétaire ne se teste qu'avec une fixture d'un utilisateur ordinaire.
+  if (process.getuid?.() !== 0) expect(fiable({ uid: 123_456 })).toBe(false)
   // Fichier .pth de site-packages modifiable par les autres.
   chmodSync(pth, 0o666)
   expect(fiable()).toBe(false)
@@ -173,6 +175,22 @@ test('une installation de comparaison modifiable par un tiers n’est pas lancé
   expect(fiable()).toBe(true)
   writeFileSync(pth, '../../../extPth-pth\n', { mode: 0o644 })
   expect(fiable()).toBe(false)
+  // Marque UTF-8 initiale retirée, comme le fait `site`.
+  writeFileSync(pth, `\uFEFF${extPth}\n`, { mode: 0o644 })
+  expect(fiable()).toBe(true)
+  // Séparateurs de `str.splitlines()` : la ligne après U+2028 est lue et contrôlée.
+  chmodSync(extPth, 0o777)
+  writeFileSync(pth, `# c\u2028${extPth}\n`, { mode: 0o644 })
+  expect(fiable()).toBe(false)
+  chmodSync(extPth, 0o755)
+  writeFileSync(pth, `x\u2028import os\n`, { mode: 0o644 })
+  expect(fiable()).toBe(false)
+  // Paquets système activés dans pyvenv.cfg : refusé.
+  writeFileSync(pth, '', { mode: 0o644 })
+  writeFileSync(join(venv, 'pyvenv.cfg'), 'include-system-site-packages = true\n', { mode: 0o644 })
+  expect(fiable()).toBe(false)
+  writeFileSync(join(venv, 'pyvenv.cfg'), 'include-system-site-packages = false\n', { mode: 0o644 })
+  expect(fiable()).toBe(true)
   writeFileSync(pth, `${join(dir, 'absent')}\n`, { mode: 0o644 })
   expect(fiable()).toBe(false)
   writeFileSync(pth, '', { mode: 0o644 })

@@ -7,6 +7,9 @@ export interface Version {
   /** Sigle du code (CGI, CSS, CCH). */
   code: string
   num: string | null
+  /** Article rattaché à une annexe réglementaire du CGI. */
+  /** null si le rattachement au sein du CGI est inconnu. */
+  cgiAnnex?: boolean | null
   etat: string | null
   dateDebut: string | null
   dateFin: string | null
@@ -16,8 +19,14 @@ export interface Version {
   inForce: boolean
   /** Texte normalisé (`normalizeLegalText`) — celui dont l'empreinte est `textSha256`. */
   contentText: string
+  /** Vue de citation quand un saut HTML avec attributs joint deux mots dans contentText. */
+  citationText?: string
   /** Alinéas (un par `<p>`), guillemets « » conservés. Vide hors vigueur. */
   paragraphs: string[]
+  /** Segments supplémentaires quand une balise br LEGI porte des attributs. */
+  paragraphsWithBreaks?: string[]
+  /** Alinéas pour la lecture des phrases, avec les segments br internes à un p regroupés. */
+  sentenceParagraphs?: Array<string | string[]>
 }
 
 /** Un article au sens juridique : ensemble des versions reliées entre elles par les blocs VERSIONS. */

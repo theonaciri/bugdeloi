@@ -6,17 +6,26 @@
  * du code de la version — jamais `etat = 'VIGUEUR'` seul. `loadContext` contrôle qu'elle retient
  * exactement les mêmes versions que `articleInForce()` (SQL) et s'arrête sinon.
  */
-import { CODES, isInForce, NEVER_IN_FORCE_ETATS } from '@bugdeloi/core/legi'
-import { articleInForce, type Db, legalArticle, legalLink, legalText, legiState } from '@bugdeloi/db'
+import { CODES, isInForce, NEVER_IN_FORCE_ETATS, normalizeLegalText } from '@bugdeloi/core/legi'
+import {
+  articleInForce,
+  type Db,
+  legalArticle,
+  legalLink,
+  legalSection,
+  legalText,
+  legiState,
+} from '@bugdeloi/db'
 import { and, inArray, isNull, notInArray, or, sql } from 'drizzle-orm'
 import { normalizeNum } from './citations.ts'
-import { paragraphsOf } from './text.ts'
+import { paragraphsOf, sentenceParagraphsOf } from './text.ts'
 import type { CodeState, Lineage, LinkRow, SweepContext, Version } from './types.ts'
 
 export interface ArticleRow {
   id: string
   textId: string
   num: string | null
+  cgiAnnex?: boolean | null
   etat: string | null
   dateDebut: string | null
   dateFin: string | null
@@ -106,6 +115,7 @@ export function buildContext(input: ContextInput): SweepContext {
     const asOf = asOfByText.get(a.textId)
     const inForce = asOf ? isInForce(a, asOf) : false
     const content = inForce ? contents.get(a.id) : undefined
+    const hasAttributedBreak = content && /<br\s+[^\s/>]/i.test(content.contentHtml)
     const upcoming =
       !inForce &&
       asOf &&
@@ -117,6 +127,7 @@ export function buildContext(input: ContextInput): SweepContext {
       textId: a.textId,
       code: codeByText.get(a.textId) ?? a.textId,
       num: a.num,
+      cgiAnnex: a.cgiAnnex,
       etat: a.etat,
       dateDebut: a.dateDebut,
       dateFin: a.dateFin,
@@ -125,6 +136,14 @@ export function buildContext(input: ContextInput): SweepContext {
       inForce,
       contentText: content?.contentText ?? upcoming?.contentText ?? '',
       paragraphs: content ? paragraphsOf(content.contentHtml) : [],
+      sentenceParagraphs:
+        content && /<p\b/i.test(content.contentHtml) && /<br\b/i.test(content.contentHtml)
+          ? sentenceParagraphsOf(content.contentHtml)
+          : undefined,
+      citationText: hasAttributedBreak
+        ? normalizeLegalText(content.contentHtml.replace(/<br\b[^>]*>/gi, ' '))
+        : undefined,
+      paragraphsWithBreaks: hasAttributedBreak ? paragraphsOf(content.contentHtml, true) : undefined,
     })
   }
 
@@ -229,11 +248,30 @@ export async function loadContext(db: Db): Promise<SweepContext> {
     .sort((a, b) => a.code.localeCompare(b.code))
   if (codes.length === 0) throw new Error('Aucun code ingéré (table legi_state vide).')
 
+  const cgiAnnexSections = db
+    .select({ path: legalSection.path })
+    .from(legalSection)
+    .where(
+      and(
+        sql`${legalSection.textId} = ${CODES.CGI.id}`,
+        sql`${legalSection.title} ~* '^annexe (i{1,3}|iv)([^[:alpha:]]|$)'`,
+      ),
+    )
+    .as('cgi_annex')
   const articles: ArticleRow[] = await db
     .select({
       id: legalArticle.id,
       textId: legalArticle.textId,
       num: legalArticle.num,
+      // Le placement de la projection ne renseigne pas les anciennes versions sans section.
+      cgiAnnex: sql<boolean | null>`case
+        when legal_article.text_id = ${CODES.CGI.id} and legal_article.section_id is null then null
+        else exists (
+          select 1 from ${legalSection} join ${cgiAnnexSections}
+            on legal_section.path <@ cgi_annex.path
+          where legal_section.id = legal_article.section_id
+        )
+      end`,
       etat: legalArticle.etat,
       dateDebut: legalArticle.dateDebut,
       dateFin: legalArticle.dateFin,
