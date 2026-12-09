@@ -39,6 +39,7 @@ export function buildCertificate(
     detector: detectorId(detector),
     type: c.type,
     subtype: c.subtype,
+    ...(c.signal ? { signal: c.signal } : {}),
     fingerprint,
     source_id: c.sourceId,
     proof: c.proof,
