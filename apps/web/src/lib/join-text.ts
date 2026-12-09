@@ -273,7 +273,7 @@ CHECKLIST PRÉ-PR ET AUTO-RELECTURE (ZÉRO PING-PONG)
 
 Avant tools/bdl.sh submit ou submit-batch, fais une passe d’auto-relecture « avocat du diable » en
 relisant chaque fichier directement contre le texte LEGI brut (et non contre ton brouillon), puis
-vérifie ces 6 points :
+vérifie ces 9 points :
 1. Zéro choix silencieux : si deux lectures changent le résultat et qu’aucune n’est évidente, rends
    la tâche avec ambiguous_text ; réserve # TODO juridique : … aux choix secondaires documentables
    (arrondi <= 1 €, portée d’une réserve). Si un placement d’arrondi peut dépasser 1 €, expose le
@@ -286,10 +286,22 @@ vérifie ces 6 points :
 4. Version bornée : date_d_application >= |date_debut| dans la traduction (sans borne de fin si
    date_fin = 2999-01-01), en-tête LEGI et empreinte SHA-256 exacts dans la fiche.
 5. Bornes strictes et constantes citées : tests sur S-1, S et S+1 pour chaque seuil, chaque exclusion
-   et chaque branche ; chaque constante citée dans les 3 lignes au-dessus.
+   et chaque branche ; chaque constante citée dans les 3 lignes au-dessus. Pour une date du texte :
+   la veille, le jour et le lendemain. Pour un plafond : un cas où il s’applique vraiment. Chaque
+   exclusion se teste seule, avec des scénarios réalisables (dates et effectifs possibles).
 6. Périmètre propre et contrôle local vert : un article purement déclaratif reste hors périmètre
    sans bloc catala factice ; tools/bdl.sh check passe localement (et pour oracle : aucun fichier de
    blind_to ouvert, au moins une source non-LLM vérifiable avec URL, schéma YAML valide).
+7. Fidélité au texte : n’ajoute aucune borne (signe, intervalle, liste non vide), aucun plafond ni
+   aucune condition que le texte ou la fiche n’énonce ; n’élargis pas une définition. Arrondis le
+   total exact, pas chaque ligne, sauf si le texte le dit.
+8. Ambiguïté illustrée et données manquantes : chaque bloc Candidat AMBIGUITE donne un cas chiffré
+   ou daté par lecture, et la fiche calcule la valeur quand les lectures coïncident. Distingue
+   « non applicable », « à qualifier » et « donnée inconnue » ; une date, un montant ou un taux
+   encore inconnus sont optionnels.
+9. Version applicable : cite et décris la version LEGI applicable à date_d_application (et celle des
+   articles auxquels il renvoie), pas la version en vigueur aujourd’hui.
+La liste complète des erreurs relevées en revue figure dans AGENTS.md §7 bis.
 
 PR ET LOTS
 
@@ -339,7 +351,9 @@ attend une fusion par le mainteneur. Tant qu’une de tes PR est ouverte, tu la 
    Ne refuse jamais le suivi d’un fil et ne demande jamais de l’ignorer.
 3. Réponds dans le fil, puis laisse CodeRabbit le clore. Ne marque jamais un fil comme résolu
    toi-même et n’écris jamais « @coderabbitai approve » ou « @coderabbitai resolve » : le contrôle
-   coderabbit-gate refuse alors la PR.
+   coderabbit-gate refuse alors la PR. Si un fil corrigé reste ouvert, demande dans ce même fil :
+   « @coderabbitai Peux-tu vérifier le correctif <sha> et clore ce fil s’il te convient ? ».
+   « @coderabbitai review » relance une revue de toute la PR et ne clôt pas le fil.
 4. Après chaque correction poussée, attends la nouvelle revue et relis ses réponses : une
    correction peut ouvrir de nouvelles remarques. Recommence jusqu’à l’approbation.
 5. Un contrôle rouge se corrige dans la même PR. Lis son journal avec
