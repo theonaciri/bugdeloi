@@ -160,7 +160,8 @@ la même date. Si elle est absente, il produit un candidat NUMEROTATION de sous-
 - La notion est le groupe de mots (au plus 7) avant « au sens de l'article ». On garde les mots d'au moins
   5 lettres hors liste d'arrêt. Elle est présente si le texte cité contient le préfixe de 6 lettres, sans
   accents, d'un de ces mots. Une forme voisine suffit (« domiciliés » / « domicile ») ; une famille de mots
-  différente (« reçus » / « réception ») donne un faux positif, publié avec son indice faible.
+  différente (« reçus » / « réception ») donne un faux positif, publié avec l'indice que donnent les
+  autres versions comparées : `moyen` si l'une d'elles contient la notion, `faible` sinon.
 - Le détecteur cherche une lignée qui porte le numéro à la projection du code citant, puis, à défaut,
   une lignée qui pourra le porter plus tard. Il juge la version applicable à cette projection et les
   versions suivantes de cette lignée à leur date de début, tant que la version citante s'applique.
