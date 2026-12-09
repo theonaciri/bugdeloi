@@ -42,6 +42,13 @@
 
 ## Journal des décisions
 
+- 2026-12-09 — **Rechercher le franchissement du recouvrement sur les bruts de décembre.**
+  `chaine-revenu@1.1.0` simule les paies de décembre de 2 000 € à 2 250 € avec OpenFisca
+  puis retient le premier recouvrement positif de Catala. Le balayage à blanc trouve une baisse
+  de 61,21 € du net annuel après impôt entre 2 152 € et 2 153 € brut en décembre, avec 62 € recouvrés
+  sur la seconde paie. Le témoin à 2 147 € et 2 148 € donne +0,79 €. Le balayage signale si la
+  recherche ou le témoin échoue. Famille OpenAI, modèle déclaré `gpt-6.2-sol`.
+
 - 2026-12-09: **Fusions décidées par l'orchestrateur** (AGENTS.md §10, étape 4). #282 (chaîne du revenu
   disponible, détecteur à la demande) fusionnée en `2d4038b21d61c75c85e89cc93835b2df44e80bb2`. #287 (l'orchestrateur
   décide et fusionne) fusionnée en `625388d4fe6e111f6a8443cd10d0c1188e47d4c9`. Décision et motif dans chaque PR.

@@ -1,4 +1,4 @@
-"""Adaptateurs de CGI 12 et du noyau IR. Les paies et le RNI viennent de la fixture."""
+"""Adaptateurs de CGI 12 et du noyau IR. Les paies et le RNI sont fournis en entrée."""
 
 from python import Rattachement_chain as rattachement
 
