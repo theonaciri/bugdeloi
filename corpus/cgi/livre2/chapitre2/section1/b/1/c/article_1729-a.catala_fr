@@ -26,6 +26,8 @@ déclaration champ d'application CalculPenalitesRehaussements1729A:
   entrée appréciation_majoration_de_retard_de_1728_applicable contenu booléen
   entrée taux_de_majoration_de_retard_selon_1728 contenu décimal
   entrée fractions_de_droits_issus_des_rehaussements_pour_déclaration_tardive contenu liste de CalculPenalitesRehaussements1729AFraction
+  interne majoration_de_retard_applicable_en_déclaration_tardive contenu booléen
+  interne au_moins_une_fraction_à_taux_1729_supérieur contenu booléen
   résultat pénalités_sur_rehaussements_d_une_déclaration_dans_les_délais contenu optionnel de argent
   résultat majoration_sur_les_droits_de_la_seule_déclaration_tardive contenu optionnel de argent
   résultat majorations_sur_les_droits_des_rehaussements_tardifs contenu optionnel de argent
@@ -73,9 +75,9 @@ champ d'application CalculPenalitesRehaussements1729A:
   # TODO juridique : le texte ne fixe pas d'arrondi. Les produits restent exacts et seul leur total est
   # arrondi au centime. Arrondir plutôt chaque taux changerait le total d'un demi-centime au plus par taux :
   # sous 1 € (AGENTS.md §7). L'arrondi à l'euro de l'article 1724 porte sur le décompte et reste en aval.
-  définition pénalités_sur_rehaussements_d_une_déclaration_dans_les_délais égal à
-    si non déclaration_souscrite_dans_les_délais alors Absent
-    sinon
+  définition pénalités_sur_rehaussements_d_une_déclaration_dans_les_délais sous condition
+    déclaration_souscrite_dans_les_délais
+  conséquence égal à
       Présent contenu
         # CGI, article 1729 A, 1 : conversion du total exact, exprimé en euros.
         (1 € * (Décimal.somme de
@@ -89,12 +91,23 @@ champ d'application CalculPenalitesRehaussements1729A:
                   Argent.max de droits_précédents, antérieur.droits_totaux_après_ajout_cumulatif_du_bloc)))
               * palier.taux_de_pénalité_du_bloc))))
 
+  # CGI, article 1729 A, 1 : hors déclaration souscrite dans les délais, ces pénalités ne sont pas calculées ici.
+  définition pénalités_sur_rehaussements_d_une_déclaration_dans_les_délais sous condition
+    non déclaration_souscrite_dans_les_délais
+  conséquence égal à Absent
+
   # CGI, article 1729 A, 2, première phrase : la majoration de l'article 1728 s'applique aux droits de la
   # déclaration tardive.
-  définition majoration_sur_les_droits_de_la_seule_déclaration_tardive égal à
-    si non déclaration_souscrite_dans_les_délais et appréciation_majoration_de_retard_de_1728_applicable
-    alors Présent contenu (droits_liquidés_sur_les_éléments_déclarés_avant_rehaussements * taux_de_majoration_de_retard_selon_1728)
-    sinon Absent
+  définition majoration_de_retard_applicable_en_déclaration_tardive égal à
+    non déclaration_souscrite_dans_les_délais et appréciation_majoration_de_retard_de_1728_applicable
+
+  définition majoration_sur_les_droits_de_la_seule_déclaration_tardive sous condition
+    majoration_de_retard_applicable_en_déclaration_tardive
+  conséquence égal à Présent contenu (droits_liquidés_sur_les_éléments_déclarés_avant_rehaussements * taux_de_majoration_de_retard_selon_1728)
+
+  définition majoration_sur_les_droits_de_la_seule_déclaration_tardive sous condition
+    non majoration_de_retard_applicable_en_déclaration_tardive
+  conséquence égal à Absent
 
   # CGI, article 1729 A, 2 : sur chaque fraction rehaussée, le taux de l'article 1729 remplace celui de
   # l'article 1728 seulement s'il est supérieur.
@@ -102,9 +115,39 @@ champ d'application CalculPenalitesRehaussements1729A:
   # du découpage ; seul le total exact est arrondi au centime. Arrondir plutôt chaque taux changerait ce
   # total d'un demi-centime au plus par taux : sous 1 € (AGENTS.md §7). L'arrondi à l'euro de l'article
   # 1724, « au niveau du décompte de chaque impôt ou taxe », reste en aval.
-  définition majorations_sur_les_droits_des_rehaussements_tardifs égal à
-    si non déclaration_souscrite_dans_les_délais et appréciation_majoration_de_retard_de_1728_applicable
-    alors
+  définition au_moins_une_fraction_à_taux_1729_supérieur égal à
+    (nombre de
+      (liste de fraction parmi fractions_de_droits_issus_des_rehaussements_pour_déclaration_tardive
+        tel que
+          (selon fraction.taux_1729_applicable_à_la_fraction sous forme
+            -- Absent : faux
+            -- Présent contenu taux_1729 : taux_1729 > taux_de_majoration_de_retard_selon_1728)))
+      # CGI, article 1729 A, 2 : au moins une fraction dont le taux de l'article 1729 dépasse celui de l'article 1728.
+      > 0
+
+  # CGI, article 1729 A, 2 : la majoration de l'article 1728 s'applique à chaque fraction rehaussée.
+  # TODO juridique : le texte ne fixe pas d'arrondi. Seul le total exact est arrondi au centime : sous 1 € (AGENTS.md §7).
+  # L'arrondi à l'euro de l'article 1724 reste en aval.
+  étiquette majoration_1728_sur_les_rehaussements
+  définition majorations_sur_les_droits_des_rehaussements_tardifs sous condition
+    majoration_de_retard_applicable_en_déclaration_tardive
+  conséquence égal à
+      Présent contenu
+        # CGI, article 1729 A, 2 : conversion du total exact, exprimé en euros.
+        (1 € * (Décimal.somme de
+          (transforme chaque fraction parmi fractions_de_droits_issus_des_rehaussements_pour_déclaration_tardive en
+            ((décimal de fraction.droits_attribués_à_la_fraction)
+              * taux_de_majoration_de_retard_selon_1728))))
+
+  # CGI, article 1729 A, 2, « toutefois » : le taux de l'article 1729 se substitue à celui de l'article 1728 sur
+  # la fraction où il est supérieur. Les autres fractions gardent le taux de l'article 1728.
+  # TODO juridique : le texte ne fixe pas d'arrondi. Arrondir chaque ligne fournie ferait dépendre le total
+  # du découpage ; seul le total exact est arrondi au centime (AGENTS.md §7).
+  exception majoration_1728_sur_les_rehaussements
+  définition majorations_sur_les_droits_des_rehaussements_tardifs sous condition
+    majoration_de_retard_applicable_en_déclaration_tardive
+    et au_moins_une_fraction_à_taux_1729_supérieur
+  conséquence égal à
       Présent contenu
         # CGI, article 1729 A, 2 : conversion du total exact, exprimé en euros.
         (1 € * (Décimal.somme de
@@ -114,7 +157,11 @@ champ d'application CalculPenalitesRehaussements1729A:
                  -- Absent : taux_de_majoration_de_retard_selon_1728
                  -- Présent contenu taux_1729 :
                    si taux_1729 > taux_de_majoration_de_retard_selon_1728 alors taux_1729 sinon taux_de_majoration_de_retard_selon_1728)))))
-    sinon Absent
+
+  # CGI, article 1729 A, 2 : hors déclaration tardive ou hors majoration de l'article 1728, aucune majoration ici.
+  définition majorations_sur_les_droits_des_rehaussements_tardifs sous condition
+    non majoration_de_retard_applicable_en_déclaration_tardive
+  conséquence égal à Absent
 
 #[test]
 déclaration champ d'application TestCalculPenalitesRehaussements1729ADeuxPaliers:
@@ -230,4 +277,23 @@ champ d'application TestCalculPenalitesRehaussements1729ATotalSeulArrondi:
      CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 1,04 € -- taux_1729_applicable_à_la_fraction: Absent };
      CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 1,04 € -- taux_1729_applicable_à_la_fraction: Absent }]
   assertion cas.majorations_sur_les_droits_des_rehaussements_tardifs = Présent contenu 0,31 €
+
+#[test]
+déclaration champ d'application TestCalculPenalitesRehaussements1729ATardiveSansSubstitution:
+  cas champ d'application CalculPenalitesRehaussements1729A
+
+champ d'application TestCalculPenalitesRehaussements1729ATardiveSansSubstitution:
+  # LEGIARTI000006313746 : date de début de la version.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # aucun taux de l'article 1729 supérieur à celui de l'article 1728 (10 %) : 200 € + 300 € = 500 € × 10 % = 50 €.
+  définition cas.déclaration_souscrite_dans_les_délais égal à faux
+  définition cas.droits_liquidés_sur_les_éléments_déclarés_avant_rehaussements égal à 1 000 €
+  définition cas.blocs_liquidés_après_ajouts_successifs_en_ordre_décroissant_de_taux égal à []
+  définition cas.appréciation_majoration_de_retard_de_1728_applicable égal à vrai
+  définition cas.taux_de_majoration_de_retard_selon_1728 égal à 0,10
+  définition cas.fractions_de_droits_issus_des_rehaussements_pour_déclaration_tardive égal à [CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 200 € -- taux_1729_applicable_à_la_fraction: Présent contenu 0,10 }; CalculPenalitesRehaussements1729AFraction { -- droits_attribués_à_la_fraction: 300 € -- taux_1729_applicable_à_la_fraction: Absent }]
+  assertion cas.pénalités_sur_rehaussements_d_une_déclaration_dans_les_délais = Absent
+  assertion cas.majoration_sur_les_droits_de_la_seule_déclaration_tardive = Présent contenu 100 €
+  assertion cas.majorations_sur_les_droits_des_rehaussements_tardifs = Présent contenu 50 €
 ```
