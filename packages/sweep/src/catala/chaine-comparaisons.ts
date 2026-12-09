@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, readlinkSync, realpathSync } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { sha256Hex } from '@bugdeloi/core/legi'
@@ -90,8 +90,19 @@ function cibleFiable(p: string, id: Identite) {
   return cheminFiable(p, id) && ancetres(cible).every((q, i) => entreeFiable(q, id, i > 0))
 }
 
-// Parcourt l'arborescence, y compris le contenu des dossiers atteints par un lien symbolique.
-// Les dossiers sont repérés par leur chemin réel, ce qui évite les cycles.
+// Chemins qu'un fichier `.pth` ajoute au `sys.path` (Python les lit même avec `-I`) : hors commentaires,
+// lignes vides et lignes `import`, résolus depuis le dossier du fichier, comme le fait `site`.
+export function cheminsPth(fichier: string): string[] {
+  return readFileSync(fichier, 'utf8')
+    .split('\n')
+    .map((l) => l.replace(/\r$/, '').trimEnd())
+    .filter((l) => l.trim() !== '' && !l.startsWith('#') && !/^import[ \t]/.test(l))
+    .map((l) => resolve(dirname(fichier), l))
+}
+
+// Parcourt l'arborescence, y compris le contenu des dossiers atteints par un lien symbolique et des
+// chemins listés dans les fichiers `.pth`. Un chemin `.pth` absent est refusé : un tiers pourrait le créer
+// après le contrôle. Les dossiers sont repérés par leur chemin réel, ce qui évite les cycles.
 function arborescenceFiable(racine: string, id: Identite): boolean {
   if (!entreeFiable(racine, id) || !cibleFiable(racine, id)) return false
   const vus = new Set<string>()
@@ -108,6 +119,13 @@ function arborescenceFiable(racine: string, id: Identite): boolean {
         const cible = realpathSync(p)
         if (lstatSync(cible).isDirectory()) pile.push(cible)
       } else if (entree.isDirectory()) pile.push(p)
+      if (entree.name.endsWith('.pth') && lstatSync(realpathSync(p)).isFile()) {
+        for (const ajoute of cheminsPth(realpathSync(p))) {
+          if (!cibleFiable(ajoute, id)) return false
+          const cible = realpathSync(ajoute)
+          if (lstatSync(cible).isDirectory()) pile.push(cible)
+        }
+      }
     }
   }
   return true
