@@ -417,7 +417,7 @@ export function compareRuns(official: EditorRun, modified: EditorRun): EditorCom
   tests.sort((x, y) => CHANGE_ORDER.indexOf(x.change) - CHANGE_ORDER.indexOf(y.change))
 
   const outputs: OutputComparison[] = []
-  const hasAfterScenario = modified.scenario !== null
+  const hasAfterScenario = modified.scenario !== null && modified.scenario.diagnostics.length === 0
   const afterOutputs = new Map((modified.scenario?.outputs ?? []).map((o) => [o.name, o.value]))
   const seen = new Set<string>()
   for (const output of official.scenario?.outputs ?? []) {

@@ -234,4 +234,25 @@ describe('compareRuns', () => {
       { name: 'impôt', before: '66,00 €', after: null, changed: false, status: 'non_calculée' },
     ])
   })
+
+  test('scénario en échec à l’exécution : sorties marquées « non_calculée » et non « modifiée »', () => {
+    const runtimeErr: EditorRun = {
+      ...run([]),
+      scenario: {
+        outputs: [],
+        diagnostics: [
+          {
+            kind: 'conflit',
+            message: 'Conflict between multiple valid consequences',
+            line: null,
+            excerpt: null,
+          },
+        ],
+      },
+    }
+    const result = compareRuns(run([], [['impôt', '66,00 €']]), runtimeErr)
+    expect(result.outputs).toEqual([
+      { name: 'impôt', before: '66,00 €', after: null, changed: false, status: 'non_calculée' },
+    ])
+  })
 })

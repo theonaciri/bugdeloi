@@ -161,12 +161,34 @@ export function officialText(source: string): OfficialSection[] {
   let current: OfficialSection | null = null
   let inNotes = false
   let fenced = false
-  for (const line of source.split('\n')) {
-    if (/^\s*```/u.test(line)) {
+  let inHtmlComment = false
+  for (const rawLine of source.split('\n')) {
+    if (/^\s*```/u.test(rawLine)) {
       fenced = !fenced
       continue
     }
     if (fenced) continue
+    let line = rawLine
+    while (true) {
+      if (inHtmlComment) {
+        const end = line.indexOf('-->')
+        if (end === -1) {
+          line = ''
+          break
+        }
+        line = line.slice(end + 3)
+        inHtmlComment = false
+      }
+      const start = line.indexOf('<!--')
+      if (start === -1) break
+      const end = line.indexOf('-->', start + 4)
+      if (end === -1) {
+        line = line.slice(0, start)
+        inHtmlComment = true
+        break
+      }
+      line = line.slice(0, start) + line.slice(end + 3)
+    }
     const heading = /^#{2,6}\s+(Article [^|\n]+?)\s*\|\s*(LEGIARTI\d{12})\s*$/u.exec(line)
     if (heading?.[1] && heading[2]) {
       current = { num: heading[1].trim(), legiarti: heading[2], paragraphs: [], notes: [] }
@@ -563,6 +585,7 @@ export interface SandboxRunResult {
   stderr: string
   durationMs: number
   timedOut: boolean
+  truncated?: boolean
 }
 
 export interface SandboxRunner {
@@ -586,6 +609,10 @@ function execAsync(
     let stderr = ''
     let outBytes = 0
     let errBytes = 0
+    let outTruncated = false
+    let errTruncated = false
+    const outDecoder = new TextDecoder('utf-8')
+    const errDecoder = new TextDecoder('utf-8')
     let timedOut = false
     const timer = setTimeout(() => {
       timedOut = true
@@ -596,15 +623,23 @@ function execAsync(
     child.stdout?.on('data', (chunk: Buffer) => {
       const remaining = OUTPUT_LIMIT_BYTES - outBytes
       if (remaining > 0) {
-        stdout += chunk.subarray(0, remaining).toString('utf8')
-        outBytes += Math.min(remaining, chunk.length)
+        const slice = chunk.length > remaining ? chunk.subarray(0, remaining) : chunk
+        if (chunk.length > remaining) outTruncated = true
+        stdout += outDecoder.decode(slice, { stream: true })
+        outBytes += slice.length
+      } else {
+        outTruncated = true
       }
     })
     child.stderr?.on('data', (chunk: Buffer) => {
       const remaining = OUTPUT_LIMIT_BYTES - errBytes
       if (remaining > 0) {
-        stderr += chunk.subarray(0, remaining).toString('utf8')
-        errBytes += Math.min(remaining, chunk.length)
+        const slice = chunk.length > remaining ? chunk.subarray(0, remaining) : chunk
+        if (chunk.length > remaining) errTruncated = true
+        stderr += errDecoder.decode(slice, { stream: true })
+        errBytes += slice.length
+      } else {
+        errTruncated = true
       }
     })
     child.on('error', (err) => {
@@ -613,12 +648,15 @@ function execAsync(
     })
     child.on('close', (code) => {
       clearTimeout(timer)
+      stdout += outDecoder.decode()
+      stderr += errDecoder.decode()
       resolvePromise({
         exitCode: code ?? 1,
         stdout,
         stderr,
         durationMs: Math.round(performance.now() - started),
         timedOut,
+        truncated: outTruncated || errTruncated,
       })
     })
   })
@@ -628,7 +666,14 @@ async function resolveImageAsync(root: string, timeoutMs: number): Promise<strin
   const started = performance.now()
   const lockPath = join(root, 'infra', 'catala', 'image.lock.json')
   if (!existsSync(lockPath)) return null
-  const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(readFileSync(lockPath, 'utf8'))
+  } catch {
+    return null
+  }
+  if (typeof parsed !== 'object' || parsed === null) return null
+  const lock = parsed as {
     catala?: unknown
     image?: unknown
     digest?: unknown
@@ -867,6 +912,8 @@ async function executeOnce(
     })
     if (result.timedOut)
       throw new EditorTimeout(`L’exécution a dépassé ${EDITOR_LIMITS.timeoutMs / 1000} s et a été arrêtée.`)
+    if (result.truncated)
+      throw new EditorFailure('La sortie du bac à sable a dépassé la limite autorisée et a été tronquée.')
     const parsed = parseSandboxOutput(result.stdout, {
       fileName,
       lines: full.split('\n'),
@@ -887,6 +934,25 @@ async function execute(
   appendix: Appendix,
   budget: { remaining: number },
 ): Promise<EditorRun> {
+  if (budget.remaining <= 0) {
+    return {
+      compiled: false,
+      compileErrors: [
+        {
+          kind: 'autre',
+          message:
+            'Le budget de deux exécutions par requête est atteint (reprise de la version officielle). Relancez l’essai : la version officielle est désormais en cache.',
+          line: null,
+          excerpt: null,
+        },
+      ],
+      tests: [],
+      scenario: null,
+      appendedSkipped: false,
+      cached: false,
+      durationMs: 0,
+    }
+  }
   const userLines = source.split('\n').length
   budget.remaining--
   const first = await executeOnce(runner, fileName, source, userLines, appendix)

@@ -331,6 +331,78 @@ describe('runEditor (runner simulé)', () => {
     })
     for (const dir of slow.workdirs) expect(existsSync(dir)).toBe(false)
   })
+
+  test('commentaires HTML éditoriaux exclus de la citation LEGI (y compris multi-lignes)', () => {
+    const sample = [
+      '#### Article D861-7|LEGIARTI000038879999',
+      '',
+      'Texte officiel de loi.',
+      '<!-- Commentaire éditorial',
+      '     sur deux lignes -->',
+      'Interface `Demo@v1`.',
+    ].join('\n')
+    const [sec] = officialText(sample)
+    expect(sec?.paragraphs).toEqual(['Texte officiel de loi.'])
+    expect(sec?.notes).toEqual(['Interface `Demo@v1`.'])
+  })
+
+  test('budget strict de 2 exécutions même si l’annexe officielle échoue à cache froid', async () => {
+    const calls: SandboxRunOptions[] = []
+    const officialLines = official.split('\n').length
+    const appendixErrorLine = officialLines + 5
+    const brokenAppendixStdout = `${JSON.stringify({
+      'test-results': [
+        {
+          tests: {
+            scopes: [
+              {
+                scope_name: 'compilation',
+                success: false,
+                errors: [
+                  {
+                    location: {
+                      file: `/work/${noyauFileName}`,
+                      range: { start: { line: appendixErrorLine, character: 0 } },
+                    },
+                    message: 'Unknown field',
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    })}\n\n@@BDL-RUN@@\n`
+    const okStdout = `${JSON.stringify({ 'test-results': [{ tests: { scopes: [{ scope_name: 'T', success: true, errors: [] }] } }] })}\n\n@@BDL-RUN@@\n`
+    const deps: EditorDeps = {
+      root,
+      officialCache: createEditorDeps().officialCache,
+      runner: {
+        available: async () => true,
+        run: async (run): Promise<SandboxRunResult> => {
+          calls.push(run)
+          return {
+            exitCode: 0,
+            stdout: calls.length === 1 ? brokenAppendixStdout : okStdout,
+            stderr: '',
+            durationMs: 5,
+            timedOut: false,
+          }
+        },
+      },
+    }
+    const firstEdit = noyau.edits[0]
+    if (!firstEdit) throw new Error('modification absente')
+    const code = applyQuickEdit(official, firstEdit) ?? ''
+    const result = await runEditor({ file: noyau.file, code, scenario: noyau.scenario }, deps)
+    expect(result.ok).toBe(true)
+    expect(calls).toHaveLength(2)
+    if (result.ok) {
+      expect(result.official.appendedSkipped).toBe(true)
+      expect(result.modified.compiled).toBe(false)
+      expect(result.modified.compileErrors[0]?.message).toContain('budget de deux exécutions')
+    }
+  })
 })
 
 const podman = await podmanRunner(root).available()
