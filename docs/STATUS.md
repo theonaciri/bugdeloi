@@ -42,6 +42,11 @@
 
 ## Journal des décisions
 
+- 2026-12-09: **L'orchestrateur décide sans solliciter le mainteneur.** À la demande du mainteneur, l'agent
+  orchestrateur (LLM opérant depuis un compte de mainteneur) prend les décisions du §10 d'AGENTS.md, dont la
+  fusion des changements de sécurité et de ce fichier, dès que les contrôles sont verts. Il consigne chaque
+  décision ici et dans la PR. La relecture CodeRabbit, la CI, l'échelle de preuve et les verdicts humains
+  restent inchangés. Famille Anthropic, modèle déclaré `claude-opus-5-5`.
 - 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage (#281).
   Version 1.0.5 pour les subdivisions visées et les décrets attendus. La lecture reconnaît les
   sigles de code après une incise historique, les arrêtés datés après « ministre de… » et les

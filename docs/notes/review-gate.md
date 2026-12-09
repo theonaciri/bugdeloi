@@ -58,7 +58,8 @@ Pour l'arrêter : `systemctl --user stop bugdeloi-review-requests.timer`, puis `
 ## Fusion automatique
 
 Une PR admise qui vise `main`, réussit `corpus-check` et n'ajoute que des fichiers `corpus/**/*.catala_fr` ou
-`corpus/analyses/*.md` fusionne sans humain, y compris depuis un fork. Les autres PR attendent un humain. Une
+`corpus/analyses/*.md` fusionne sans humain, y compris depuis un fork. Le robot n'arme pas la fusion des autres PR : l'agent
+orchestrateur les fusionne selon la procédure d'[AGENTS.md §10](../../AGENTS.md#10-quand-tarrêter-et-qui-décide). Une
 fusion armée par le robot est retirée dès qu'une de ces conditions manque, verdict compris, ou que la PR ne
 peut pas être lue. Si le retrait échoue, le statut passe en échec.
 

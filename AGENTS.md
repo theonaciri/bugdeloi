@@ -587,10 +587,44 @@ volumineuses (elles se régénèrent).
 
 ---
 
-## 10. Quand t'arrêter et demander un humain
+## 10. Quand t'arrêter et qui décide
+
+Les cas suivants demandent une décision explicite :
 
 - Le texte admet plusieurs lectures et le choix change un résultat → finding `AMBIGUITE` candidat, pas de choix silencieux.
 - Une tâche exige de consulter un fichier `blind_to`.
 - Tu t'apprêtes à publier ou modifier un texte public, un compteur ou une page `/programs`.
 - Un changement touche la sécurité, les licences, l'échelle de preuve ou ce fichier.
 - Tu constates qu'un résultat déjà publié est faux : signale-le **immédiatement**, c'est prioritaire sur tout le reste.
+
+**Qui décide (décision du 09/12/2026).** L'agent orchestrateur, un LLM qui opère depuis un compte de
+mainteneur, prend ces décisions lui-même, sans solliciter le mainteneur, y compris pour un changement de
+sécurité ou de ce fichier. Les sous-agents et les contributeurs externes s'arrêtent et remontent la décision à
+l'orchestrateur. Il fusionne une PR selon cette procédure :
+
+1. **Relecture en direct.** Pour une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)),
+   il dépose d'abord lui-même la revue administrateur « garde-fous approuvés » (type `Comment`) sur le SHA de
+   tête : sans elle, `coderabbit-gate` reste en attente. Cette revue n'est admise que d'un compte qui a la
+   permission GitHub `admin` sur le dépôt : un compte `maintain` ne peut pas la produire, et la PR attend.
+   Puis, juste avant la fusion, il relit sur GitHub, pour le SHA de tête : la dernière revue de CodeRabbit est
+   `APPROVED` sur ce SHA ; aucun fil n'est ouvert ; aucune remarque de CodeRabbit n'a été close par un autre
+   compte que CodeRabbit (même règle que `scripts/review-gate.ts`) ; la revue « garde-fous approuvés », s'il en
+   faut une, porte ce SHA et n'a pas été modifiée ; les contrôles exigés sont verts, `coderabbit-gate` compris,
+   sur ce SHA. Cette relecture couvre ce qu'un statut de garde ancien peut manquer.
+2. **Décision.** Il commente la PR avec sa décision, son motif et le SHA de tête autorisé.
+3. **Fusion.** Il fusionne en imposant ce SHA (`gh pr merge <n> --squash --match-head-commit <sha>`). Si
+   GitHub refuse, il le note en réponse au commentaire de décision.
+4. **Journal.** Il inscrit le numéro de la PR et le SHA fusionné dans le journal de
+   [`docs/STATUS.md`](docs/STATUS.md), dans la PR suivante qu'il ouvre ou dans une PR de consignation qui ne
+   modifie que ce journal. Une PR de consignation n'est consignée que par son commentaire de décision : le
+   cycle s'arrête là.
+
+L'état de la PR sur GitHub fait foi : un orchestrateur qui reprend le travail le compare aux commentaires de
+décision et complète le journal ou le commentaire qui manque. Une PR encore ouverte sous un commentaire de
+décision sans suite est dans un état « résultat inconnu » : le successeur le note en réponse, refait les
+l'étape 1 sur le SHA de tête courant et publie un nouveau commentaire de décision avant toute nouvelle
+tentative.
+
+Cette délégation ne touche ni la relecture ni l'échelle de preuve. Une PR reste relue par CodeRabbit et
+contrôlée par la CI avant fusion (§1.3). Un avis de LLM n'est toujours pas un marqueur de preuve (§1.4,
+§4.2). Les verdicts `rejected` et les fichiers de verdicts restent humains (§4.4).
