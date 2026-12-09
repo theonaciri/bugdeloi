@@ -80,6 +80,7 @@ export function scanFuzzRun(
     appels: 0,
     entrees_ecartees_par_assertion: 0,
     echecs: 0,
+    echecs_de_sonde: 0,
     erreurs_par_type: {} as Record<string, number>,
     falaises_par_signal: {} as Record<string, number>,
   }
@@ -116,6 +117,17 @@ export function scanFuzzRun(
           status: 'generation',
           error: record.stats.generation,
         })
+      // Échec inattendu de la sonde de falaise : compté et listé, la traduction est incomplète.
+      if (Number(record.stats?.sonde_echecs ?? 0) > 0) {
+        stats.echecs_de_sonde += Number(record.stats?.sonde_echecs)
+        failures.push({
+          file: result.file,
+          scope: record.scope,
+          status: 'sonde',
+          occurrences: Number(record.stats?.sonde_echecs),
+          error: String(record.stats?.sonde_exemple ?? `${record.stats?.sonde_echecs} échec(s) de sonde`),
+        })
+      }
       for (const cliff of record.cliffs ?? []) {
         const header = cliffArticle(headers, result.source, cliff.output_field)
         const version = header ? ctx.versions.get(header.legiarti) : undefined
@@ -182,41 +194,63 @@ export function scanFuzzRun(
       }
     }
   }
+  const incomplete = [
+    ...new Set(
+      run.results
+        .filter(
+          (r) =>
+            !r.records.some((x) => x.status === 'fin') ||
+            r.records.some(
+              (x) =>
+                x.status === 'echec' ||
+                x.status === 'scope_introuvable' ||
+                // Aucun champ hors `#[test]` : rien n'a été exécuté, la source n'est pas couverte.
+                x.status === 'aucun_champ' ||
+                Boolean(x.stats?.generation) ||
+                // La sonde de falaise a échoué hors erreur Catala : une falaise existante a pu échapper.
+                Number(x.stats?.sonde_echecs ?? 0) > 0,
+            ),
+        )
+        .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
+        // Une source absente de la base n'est jamais rattachée à un candidat : la réconciliation ne
+        // doit pas conclure à sa disparition.
+        .concat(
+          run.results
+            .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
+            .filter((id) => !ctx.versions.has(id)),
+        )
+        // Une falaise non rattachée (définitions homonymes) n'est pas une falaise disparue : les
+        // articles du fichier ne sont pas réconciliés, et leurs falaises déjà écrites restent actives.
+        .concat(
+          run.results
+            .filter((r) => unattributed.has(r.file))
+            .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti)),
+        ),
+    ),
+  ].sort()
+  // Sources effectivement exécutées en entier : seule leur disparition vaut correction.
+  // Chaque champ exécuté est aussi déclaré (`LEGIARTI#champ`) : un finding dont le champ n'est plus exécuté
+  // (devenu `#[test]`, renommé) n'est pas couvert, même si un autre champ de l'article l'est.
+  const covered = [
+    ...new Set(
+      run.results.flatMap((r) => {
+        const ids = articleHeaders(r.source).map((h) => h.legiarti)
+        // Un champ n'est couvert que si au moins un calcul a abouti : si la garde ou les erreurs ont écarté
+        // toutes les entrées, rien n'a été observé, et l'absence d'un finding n'y prouve rien.
+        const scopes = r.records
+          .filter((x) => x.status === 'ok' && x.scope && Number(x.stats?.sans_erreur ?? 0) > 0)
+          .map((x) => x.scope as string)
+        return [...ids, ...ids.flatMap((id) => scopes.map((s) => `${id}#${s}`))]
+      }),
+    ),
+  ]
+    .filter((key) => !incomplete.includes(key.split('#')[0] as string))
+    .sort()
   return {
     candidates,
     stats,
-    incomplete: [
-      ...new Set(
-        run.results
-          .filter(
-            (r) =>
-              !r.records.some((x) => x.status === 'fin') ||
-              r.records.some(
-                (x) =>
-                  x.status === 'echec' ||
-                  x.status === 'scope_introuvable' ||
-                  // Aucun champ hors `#[test]` : rien n'a été exécuté, la source n'est pas couverte.
-                  x.status === 'aucun_champ' ||
-                  Boolean(x.stats?.generation),
-              ),
-          )
-          .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
-          // Une source absente de la base n'est jamais rattachée à un candidat : la réconciliation ne
-          // doit pas conclure à sa disparition.
-          .concat(
-            run.results
-              .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
-              .filter((id) => !ctx.versions.has(id)),
-          )
-          // Une falaise non rattachée (définitions homonymes) n'est pas une falaise disparue : les
-          // articles du fichier ne sont pas réconciliés, et leurs falaises déjà écrites restent actives.
-          .concat(
-            run.results
-              .filter((r) => unattributed.has(r.file))
-              .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti)),
-          ),
-      ),
-    ].sort(),
+    incomplete,
+    covered,
     notes: {
       erreurs_hors_conflit_vide: others,
       traductions_non_executees: failures,
