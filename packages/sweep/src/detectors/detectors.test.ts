@@ -4,6 +4,7 @@ import { CODES_FIXTURE, ctxOf, link, TEXT_A, TEXT_B } from '../fixtures.ts'
 import type { Candidate } from '../types.ts'
 import { scan as scanCaduc } from './caduc.ts'
 import { detector as decretAttendu } from './decret-attendu.ts'
+import { scan as scanDefinitions } from './definitions.ts'
 import { duplicateMarkers, scan as scanNum } from './numerotation.ts'
 import { classifyLink, scan as scanLiens } from './ref-morte-liens.ts'
 import { scan as scanTexte } from './ref-morte-texte.ts'
@@ -1315,5 +1316,304 @@ describe('decret-attendu', () => {
       ]),
     )
     expect(candidates.map((c) => [c.sourceId, c.signal])).toEqual([[fiscal.id, 'faible']])
+  })
+})
+
+describe('definitions', () => {
+  const cible = (
+    id: string,
+    html: string,
+    debut = '2020-01-01',
+    fin: string | null = null,
+    versionIds = [id],
+  ) => ({
+    id,
+    num: 'L200-1',
+    etat: fin ? 'VIGUEUR' : debut > '2026-11-25' ? 'VIGUEUR_DIFF' : 'VIGUEUR',
+    debut,
+    fin: fin ?? '2999-01-01',
+    html,
+    versionIds,
+  })
+  const source = (html: string, extra = {}) => ({
+    id: 'LEGIARTI000000000101',
+    num: 'L100-1',
+    etat: 'VIGUEUR',
+    debut: '2020-01-01',
+    html,
+    ...extra,
+  })
+  const renvoi = "<p>Les revenus d'activité au sens de l'article L. 200-1 sont déclarés.</p>"
+
+  test('une notion présente dans l’article cité ne donne rien', () => {
+    const ctx = ctxOf([
+      source(renvoi),
+      cible('LEGIARTI000000000201', "<p>Les revenus d'activité comprennent…</p>"),
+    ])
+    const r = scanDefinitions(ctx)
+    expect(r.candidates).toHaveLength(0)
+    expect(r.stats.notions_presentes).toBe(1)
+  })
+
+  test('une forme voisine suffit (préfixe de 6 lettres sans accents)', () => {
+    const ctx = ctxOf([
+      source("<p>Les contribuables domiciliés en France au sens de l'article L. 200-1 déclarent.</p>"),
+      cible('LEGIARTI000000000201', '<p>Le domicile fiscal est…</p>'),
+    ])
+    expect(scanDefinitions(ctx).candidates).toHaveLength(0)
+  })
+
+  test('une notion absente aujourd’hui est un indice faible', () => {
+    const ctx = ctxOf([
+      source(renvoi),
+      cible('LEGIARTI000000000201', "<p>Les cotisations sont assises sur l'assiette.</p>"),
+    ])
+    const [c, ...rest] = scanDefinitions(ctx).candidates
+    expect(rest).toHaveLength(0)
+    expect(c?.type).toBe('NUMEROTATION')
+    expect(c?.subtype).toBe('renvoi_sans_definition')
+    expect(c?.signal).toBe('faible')
+    expect(c?.claim).toStartWith('Au 2026-11-25')
+    expect(c?.claim).toContain('« revenu »')
+  })
+
+  test('une version à venir qui abandonne la notion est un indice moyen, daté de son début', () => {
+    const ids = ['LEGIARTI000000000201', 'LEGIARTI000000000202']
+    const ctx = ctxOf([
+      source(renvoi),
+      cible(ids[0] as string, "<p>Les revenus d'activité comprennent…</p>", '2020-01-01', '2027-01-01', ids),
+      cible(ids[1] as string, '<p>Le gestionnaire est assimilé au bailleur.</p>', '2027-01-01', null, ids),
+    ])
+    const [c, ...rest] = scanDefinitions(ctx).candidates
+    expect(rest).toHaveLength(0)
+    expect(c?.signal).toBe('moyen')
+    expect(c?.claim).toStartWith('À compter du 2027-01-01')
+    expect(c?.legalUnits).toEqual(['LEGIARTI000000000101@2020-01-01', 'LEGIARTI000000000202@2027-01-01'])
+  })
+
+  test('une date n’est pas jugée si l’article citant n’est plus en vigueur ce jour-là', () => {
+    const ids = ['LEGIARTI000000000201', 'LEGIARTI000000000202']
+    const src = ['LEGIARTI000000000101', 'LEGIARTI000000000102']
+    const ctx = ctxOf([
+      source(renvoi, { fin: '2027-01-01', versionIds: src }),
+      {
+        id: src[1] as string,
+        num: 'L100-1',
+        etat: 'VIGUEUR_DIFF',
+        debut: '2027-01-01',
+        html: '<p>Nouveau texte.</p>',
+        versionIds: src,
+      },
+      cible(ids[0] as string, "<p>Les revenus d'activité comprennent…</p>", '2020-01-01', '2027-01-01', ids),
+      cible(ids[1] as string, '<p>Le gestionnaire est assimilé au bailleur.</p>', '2027-01-01', null, ids),
+    ])
+    const r = scanDefinitions(ctx)
+    expect(r.candidates).toHaveLength(0)
+  })
+
+  test('une date écartée après le remplacement du texte citant ne renforce pas l’indice', () => {
+    const ids = ['LEGIARTI000000000201', 'LEGIARTI000000000202']
+    const src = ['LEGIARTI000000000101', 'LEGIARTI000000000102']
+    const ctx = ctxOf([
+      source(renvoi, { versionIds: src }),
+      source('<p>Nouveau texte.</p>', {
+        id: src[1],
+        etat: 'VIGUEUR_DIFF',
+        debut: '2027-01-01',
+        versionIds: src,
+      }),
+      cible(ids[0] as string, '<p>Sans rapport.</p>', '2020-01-01', '2027-01-01', ids),
+      cible(ids[1] as string, "<p>Les revenus d'activité comprennent…</p>", '2027-01-01', null, ids),
+    ])
+    const { candidates, stats } = scanDefinitions(ctx)
+    expect(stats.dates_source_modifiee).toBe(1)
+    expect(candidates.map((c) => c.signal)).toEqual(['faible'])
+    expect(candidates[0]?.proof.other_version_with_notion).toBeNull()
+  })
+
+  test('une version renumérotée ne donne pas de candidat pour l’ancien numéro', () => {
+    const ids = ['LEGIARTI000000000201', 'LEGIARTI000000000202']
+    const ctx = ctxOf([
+      source(renvoi),
+      cible(ids[0] as string, "<p>Les revenus d'activité comprennent…</p>", '2020-01-01', '2027-01-01', ids),
+      { ...cible(ids[1] as string, '<p>Sans rapport.</p>', '2027-01-01', null, ids), num: 'L200-2' },
+    ])
+    const { candidates, stats } = scanDefinitions(ctx)
+    expect(stats.dates_jugees).toBe(1)
+    expect(candidates).toHaveLength(0)
+  })
+
+  test('une version à venir qui ne peut pas entrer en vigueur n’est pas une cible', () => {
+    const ids = ['LEGIARTI000000000201', 'LEGIARTI000000000202']
+    const ctx = ctxOf([
+      source(renvoi),
+      cible(ids[0] as string, "<p>Les revenus d'activité comprennent…</p>", '2020-01-01', '2027-01-01', ids),
+      { ...cible(ids[1] as string, '<p>Sans la notion.</p>', '2027-01-01', null, ids), etat: 'MODIFIE' },
+    ])
+    expect(scanDefinitions(ctx).candidates).toHaveLength(0)
+  })
+
+  test('une version mort-née de l’article citant ne suspend pas le contrôle', () => {
+    const ids = ['LEGIARTI000000000201', 'LEGIARTI000000000202']
+    const src = ['LEGIARTI000000000101', 'LEGIARTI000000000102']
+    const ctx = ctxOf([
+      source(renvoi, { versionIds: src }),
+      {
+        id: src[1] as string,
+        num: 'L100-1',
+        etat: 'MODIFIE_MORT_NE',
+        debut: '2026-12-15',
+        html: '<p>Autre texte.</p>',
+        versionIds: src,
+      },
+      cible(ids[0] as string, "<p>Les revenus d'activité comprennent…</p>", '2020-01-01', '2027-01-01', ids),
+      cible(ids[1] as string, '<p>Le gestionnaire est assimilé au bailleur.</p>', '2027-01-01', null, ids),
+    ])
+    const [c] = scanDefinitions(ctx).candidates
+    expect(c?.claim).toStartWith('À compter du 2027-01-01')
+    // L'empreinte désigne la version citée, pas la date de projection.
+    expect(c?.fingerprintParts).toEqual([
+      'definition',
+      'LEGIARTI000000000101',
+      'LEGIARTI000000000202',
+      'revenus activite',
+    ])
+  })
+
+  describe('codes projetés à des dates différentes', () => {
+    // CSS (TEXT_A) projeté au 09/12, CGI (TEXT_B) au 25/11.
+    const codes = CODES_FIXTURE.map((c) => ({ ...c, asOf: c.code === 'CSS' ? '2026-12-09' : '2026-11-25' }))
+    const avec = "<p>Les revenus d'activité comprennent…</p>"
+    const sans = '<p>Sans rapport.</p>'
+
+    const renvoiAuCss = source(
+      "<p>Les revenus d'activité au sens de l'article L. 200-1 du code de la sécurité sociale sont imposés.</p>",
+      { num: '10', textId: TEXT_B },
+    )
+
+    test('une absence de la notion entre les deux projections donne un candidat', () => {
+      const first = 'LEGIARTI000000000401'
+      const intermediate = 'LEGIARTI000000000402'
+      const last = 'LEGIARTI000000000403'
+      const ids = [first, intermediate, last]
+      const ctx = ctxOf(
+        [
+          renvoiAuCss,
+          cible(first, avec, '2020-01-01', '2026-11-30', ids),
+          { ...cible(intermediate, sans, '2026-11-30', '2026-12-05', ids), etat: 'MODIFIE' },
+          cible(last, avec, '2026-12-05', null, ids),
+        ],
+        [],
+        [],
+        codes,
+      )
+      const { candidates, stats } = scanDefinitions(ctx)
+      expect(stats.dates_jugees).toBe(3)
+      expect(candidates).toHaveLength(1)
+      expect(candidates[0]?.legalUnits[1]).toBe(`${intermediate}@2026-11-30`)
+      expect(candidates[0]?.claim).toStartWith('À compter du 2026-11-30')
+    })
+
+    test('le contexte garde le texte d’une version intermédiaire hors des projections', () => {
+      const id = 'LEGIARTI000000000401'
+      const ctx = ctxOf([{ ...cible(id, avec, '2026-11-30', '2026-12-05'), etat: 'MODIFIE' }], [], [], codes)
+      expect(ctx.versions.get(id)?.contentText).toContain("revenus d'activité")
+      expect(ctx.inForce).toHaveLength(0)
+    })
+
+    test('le numéro applicable au code citant est résolu même si sa lignée a pris fin depuis', () => {
+      const id = 'LEGIARTI000000000401'
+      const ctx = ctxOf(
+        [renvoiAuCss, { ...cible(id, sans, '2020-01-01', '2026-12-01'), etat: 'ABROGE' }],
+        [],
+        [],
+        codes,
+      )
+      const { candidates } = scanDefinitions(ctx)
+      expect(candidates).toHaveLength(1)
+      expect(candidates[0]?.legalUnits[1]).toBe(`${id}@2020-01-01`)
+      expect(candidates[0]?.claim).toStartWith('Au 2026-11-25')
+    })
+
+    test('une lignée qui portera le numéro après les deux projections est résolue', () => {
+      const id = 'LEGIARTI000000000401'
+      const ctx = ctxOf([renvoiAuCss, cible(id, sans, '2027-01-01')], [], [], codes)
+      const { candidates } = scanDefinitions(ctx)
+      expect(candidates).toHaveLength(1)
+      expect(candidates[0]?.legalUnits[1]).toBe(`${id}@2027-01-01`)
+      expect(candidates[0]?.claim).toStartWith('À compter du 2027-01-01')
+    })
+
+    test('source projetée après la cible : la version citée est celle du jour de la source', () => {
+      const ids = ['LEGIARTI000000000301', 'LEGIARTI000000000302']
+      const ctx = ctxOf(
+        [
+          source(
+            "<p>Les revenus d'activité au sens de l'article 200 du code général des impôts sont déclarés.</p>",
+          ),
+          {
+            id: ids[0] as string,
+            num: '200',
+            etat: 'MODIFIE',
+            debut: '2020-01-01',
+            fin: '2026-12-01',
+            html: avec,
+            textId: TEXT_B,
+            versionIds: ids,
+          },
+          {
+            id: ids[1] as string,
+            num: '200',
+            etat: 'VIGUEUR',
+            debut: '2026-12-01',
+            html: sans,
+            textId: TEXT_B,
+            versionIds: ids,
+          },
+        ],
+        [],
+        [],
+        codes,
+      )
+      const [c, ...rest] = scanDefinitions(ctx).candidates
+      expect(rest).toHaveLength(0)
+      expect(c?.claim).toStartWith('Au 2026-12-09')
+      expect(c?.legalUnits[1]).toBe('LEGIARTI000000000302@2026-12-01')
+    })
+
+    test('source projetée avant la cible : la version close de la cible est chargée et jugée', () => {
+      const ids = ['LEGIARTI000000000401', 'LEGIARTI000000000402']
+      const ctx = ctxOf(
+        [
+          {
+            id: 'LEGIARTI000000000111',
+            num: '10',
+            etat: 'VIGUEUR',
+            debut: '2020-01-01',
+            html: "<p>Les revenus d'activité au sens de l'article L. 200-1 du code de la sécurité sociale sont imposés.</p>",
+            textId: TEXT_B,
+          },
+          { ...cible(ids[0] as string, sans, '2020-01-01', '2026-12-01', ids), etat: 'MODIFIE' },
+          cible(ids[1] as string, avec, '2026-12-01', null, ids),
+        ],
+        [],
+        [],
+        codes,
+      )
+      expect(ctx.versions.get(ids[0] as string)?.contentText).not.toBe('')
+      const [c, ...rest] = scanDefinitions(ctx).candidates
+      expect(rest).toHaveLength(0)
+      expect(c?.claim).toStartWith('Au 2026-11-25')
+      expect(c?.signal).toBe('moyen')
+      expect(c?.legalUnits[1]).toBe('LEGIARTI000000000401@2020-01-01')
+    })
+  })
+
+  test('une liste d’articles n’est pas jugée', () => {
+    const ctx = ctxOf([
+      source("<p>Les revenus d'activité au sens des articles L. 200-1 et L. 200-2 sont déclarés.</p>"),
+      cible('LEGIARTI000000000201', '<p>Sans rapport.</p>'),
+    ])
+    expect(scanDefinitions(ctx).stats.renvois_au_sens).toBe(0)
   })
 })

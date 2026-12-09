@@ -79,13 +79,14 @@ export function ctxOf(
   specs: ArtSpec[],
   links: LinkRow[] = [],
   endOfLife: LinkRow[] = [],
-  codes = CODES_FIXTURE,
+  codes: CodeState[] = CODES_FIXTURE,
 ): SweepContext {
   const arts = specs.map(art)
   return buildContext({
     codes,
     articles: arts.map((a) => a.row),
     contents: arts.map((a) => a.content),
+    upcomingContents: arts.map((a) => a.content),
     citations: links,
     endOfLife,
   })
