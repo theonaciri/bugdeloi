@@ -154,7 +154,14 @@ export async function runSweep(db: Db, options: RunOptions = {}): Promise<RunSum
         await lockFindings(tx)
         for (const { detector, result, outcome } of scans) {
           const withFp = prepareCandidates(detector, result.candidates)
-          await reconcileVersion(tx, ctx, detector, new Set(withFp.map(({ fp }) => fp)), codeSet)
+          await reconcileVersion(
+            tx,
+            ctx,
+            detector,
+            new Set(withFp.map(({ fp }) => fp)),
+            codeSet,
+            new Set(result.incomplete ?? []),
+          )
           const persisted = await insertCandidates(tx, ctx, detector, withFp, id)
           outcome.new = persisted.added
           outcome.alreadyKnown = persisted.known
@@ -216,6 +223,8 @@ async function reconcileVersion(
   detector: Detector,
   produced: ReadonlySet<string>,
   codes: ReadonlySet<string>,
+  /** Sources que l'exécution n'a pas couvertes : leurs findings ne sont ni retirés ni bloquants. */
+  uncovered: ReadonlySet<string> = new Set(),
 ) {
   const current = detectorId(detector)
   const prefix = `${detector.name}@`
@@ -241,6 +250,7 @@ async function reconcileVersion(
     if (!code || !codes.has(code)) continue
 
     const present = produced.has(fp)
+    if (!present && typeof sourceId === 'string' && uncovered.has(sourceId)) continue
     if (row.status === 'qualified' || row.status === 'published' || row.status === 'rejected') {
       if (!present) protectedMissing.push(`${row.id} (${row.status})`)
       continue
