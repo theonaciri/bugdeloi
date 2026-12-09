@@ -56,20 +56,38 @@ function cibleFiable(p: string, id: Identite) {
   return ancetres(cible).every((q, i) => entreeFiable(q, id, i > 0))
 }
 
+// Parcourt l'arborescence, y compris le contenu des dossiers atteints par un lien symbolique.
+// Les dossiers sont repérés par leur chemin réel, ce qui évite les cycles.
 function arborescenceFiable(racine: string, id: Identite): boolean {
   if (!entreeFiable(racine, id) || !cibleFiable(racine, id)) return false
-  const pile = [racine]
+  const vus = new Set<string>()
+  const pile = [realpathSync(racine)]
   while (pile.length > 0) {
     const dossier = pile.pop() as string
+    if (vus.has(dossier)) continue
+    vus.add(dossier)
     for (const entree of readdirSync(dossier, { withFileTypes: true })) {
       const p = join(dossier, entree.name)
       if (!entreeFiable(p, id)) return false
       if (entree.isSymbolicLink()) {
         if (!cibleFiable(p, id)) return false
+        const cible = realpathSync(p)
+        if (lstatSync(cible).isDirectory()) pile.push(cible)
       } else if (entree.isDirectory()) pile.push(p)
     }
   }
   return true
+}
+
+// Contrôle chaque composant du chemin lancé, jusqu'à `/` : un lien intermédiaire est contrôlé comme le
+// fichier final, avec sa cible. Au-dessus de la racine de l'installation, un dossier à bit collant reste
+// admis. Une fois chaque composant réservé à l'utilisateur ou à root, un tiers ne peut plus le remplacer
+// entre le contrôle et le lancement.
+function cheminFiable(dir: string, path: string, id: Identite) {
+  const dedans = new Set(ancetres(path, dir))
+  return ancetres(path).every(
+    (p) => entreeFiable(p, id, !dedans.has(p)) && (!lstatSync(p).isSymbolicLink() || cibleFiable(p, id)),
+  )
 }
 
 export function installationFiable(
@@ -85,7 +103,7 @@ export function installationFiable(
   if (arbre !== undefined && relative(dir, arbre).startsWith('..')) return false
   const id = { uid, gid }
   return (
-    ancetres(path, dir).every((p) => entreeFiable(p, id)) &&
+    cheminFiable(dir, path, id) &&
     cibleFiable(path, id) &&
     (arbre === undefined || arborescenceFiable(arbre, id))
   )

@@ -174,9 +174,12 @@ versions, les mesures et les écarts des comparateurs disponibles. Les résultat
 restent hors de l’empreinte du rejeu Catala. Un comparateur tourne avec les droits du balayage :
 il n’est lancé que si chaque entrée concernée appartient à l’utilisateur courant ou à root et
 n’est modifiable ni par les autres, ni par un groupe autre que le groupe principal de l’utilisateur.
-Sont contrôlés le chemin depuis la racine du dépôt ou du clone, la cible résolue de chaque lien
-symbolique et tous ses dossiers parents, et toute l’installation chargée (le venv entier, dont
-`site-packages` et les fichiers `.pth` ; le dossier du binaire Mlang). Un dossier parent à bit
+Sont contrôlés chaque composant du chemin lancé jusqu’à `/` (un lien intermédiaire comme le fichier
+final), la cible résolue de chaque lien symbolique et tous ses dossiers parents, et toute l’installation
+chargée : le venv entier, dont `site-packages` et les fichiers `.pth`, avec le contenu des dossiers
+atteints par un lien (sans boucler sur un cycle), et le dossier du binaire Mlang. Comme chaque composant
+est réservé à l’utilisateur ou à root, un tiers ne peut pas en substituer un entre le contrôle et le
+lancement. Un dossier parent à bit
 collant, comme `/tmp`, est accepté ; jamais un dossier de l’installation. Sinon la comparaison est
 consignée en échec. Le contrôle du venv OpenFisca (≈ 10 500 entrées) prend environ 0,1 s.
 
