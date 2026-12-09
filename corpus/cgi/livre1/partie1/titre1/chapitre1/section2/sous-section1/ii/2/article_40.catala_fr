@@ -52,6 +52,11 @@ déclaration champ d'application RéinvestissementPlusValues40:
   interne remploi_admissible contenu argent
   interne remplois_admissibles contenu liste de RéinvestissementPlusValues40Remploi
   interne engagement_annexé contenu booléen
+  interne requis_connu contenu booléen
+  interne engagement_couvre_requis contenu booléen
+  interne remploi_suffisant contenu booléen
+  interne remploi_affecté_à_l_amortissement contenu booléen
+  interne base_corrigée_calculable contenu booléen
   résultat plus_value_écartée_du_bénéfice_initial contenu optionnel de argent
   résultat montant_de_remploi_requis_et_date_limite contenu optionnel de RéinvestissementPlusValues40Requis
   résultat traitement_ultérieur contenu optionnel de RéinvestissementPlusValues40Traitement
@@ -93,75 +98,133 @@ champ d'application RéinvestissementPlusValues40:
     -- Présent contenu engagement : engagement.annexé_à_la_déclaration
     -- Absent : faux
 
+  # CGI, article 40, I : hors du périmètre historique, aucun montant de remploi n'est requis.
+  définition montant_de_remploi_requis_et_date_limite sous condition non visée conséquence égal à Absent
+
   # CGI, article 40, I : somme égale aux plus-values ajoutées au prix de revient des éléments cédés.
-  définition montant_de_remploi_requis_et_date_limite égal à
-    si non visée alors Absent
-    sinon
-      selon prix_de_revient_pour_le_seuil_de_remploi sous forme
-      -- Présent contenu revient :
-        Présent contenu RéinvestissementPlusValues40Requis {
-          -- montant: plus_value_ou_profit_admissible + revient
-          -- date_limite: date_limite_de_remploi
-        }
-      -- Absent : Absent
+  définition montant_de_remploi_requis_et_date_limite sous condition visée conséquence égal à
+    selon prix_de_revient_pour_le_seuil_de_remploi sous forme
+    -- Présent contenu revient :
+      Présent contenu RéinvestissementPlusValues40Requis {
+        -- montant: plus_value_ou_profit_admissible + revient
+        -- date_limite: date_limite_de_remploi
+      }
+    -- Absent : Absent
+
+  # Variables intermédiaires : seuil connu, engagement annexé couvrant le seuil, remploi couvrant le seuil.
+  définition requis_connu égal à
+    selon montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu r : vrai
+    -- Absent : faux
+
+  # CGI, article 40, I : engagement annexé dont le montant promis couvre la somme requise.
+  définition engagement_couvre_requis égal à
+    engagement_annexé
+    et (selon engagement_annexé_à_la_déclaration_et_montant_promis sous forme
+        -- Présent contenu e :
+          (selon montant_de_remploi_requis_et_date_limite sous forme
+           -- Présent contenu r : e.montant_promis >= r.montant
+           -- Absent : faux)
+        -- Absent : faux)
+
+  # CGI, article 40, 4 : le remploi admissible couvre la somme requise.
+  définition remploi_suffisant égal à
+    selon montant_de_remploi_requis_et_date_limite sous forme
+    -- Présent contenu r : remploi_admissible >= r.montant
+    -- Absent : faux
+
+  # CGI, article 40, 4 : le remploi a été affecté à l'amortissement.
+  définition remploi_affecté_à_l_amortissement égal à
+    selon traitement_ultérieur sous forme
+    -- Présent contenu t : t sous forme AffectéÀLAmortissement
+    -- Absent : faux
+
+  # CGI, article 40, 4 : remploi unique dont le prix de revient couvre la plus-value.
+  définition base_corrigée_calculable égal à
+    nombre de remplois_admissibles = 1
+    et (Argent.somme de (transforme chaque r parmi remplois_admissibles en r.prix_de_revient))
+       >= plus_value_ou_profit_admissible
 
   # CGI, article 40, I : plus-values écartées avec un engagement annexé de réinvestir ce montant ; sans
   # engagement annexé, rien n'est écarté, que le seuil soit connu ou non.
-  définition plus_value_écartée_du_bénéfice_initial égal à
-    si non visée alors Absent
-    # CGI, article 40, I : sans engagement annexé, rien n'est écarté.
-    sinon si non engagement_annexé alors Présent contenu 0 €
-    sinon
-      selon montant_de_remploi_requis_et_date_limite sous forme
-      -- Présent contenu requis :
-        Présent contenu
-          (selon engagement_annexé_à_la_déclaration_et_montant_promis sous forme
-           -- Présent contenu engagement :
-             (si engagement.montant_promis >= requis.montant
-              alors plus_value_ou_profit_admissible
-              # CGI, article 40, I : montant promis insuffisant, rien n'est écarté.
-              sinon 0 €)
-           # CGI, article 40, I : sans engagement, rien n'est écarté.
-           -- Absent : 0 €)
-      -- Absent : Absent
+  # CGI, article 40, I : hors du périmètre historique, rien n'est écarté.
+  définition plus_value_écartée_du_bénéfice_initial sous condition non visée conséquence égal à Absent
+
+  # CGI, article 40, I : sans engagement annexé, rien n'est écarté, que le seuil soit connu ou non.
+  définition plus_value_écartée_du_bénéfice_initial sous condition visée et non engagement_annexé conséquence égal à
+    Présent contenu 0 €
+
+  # CGI, article 40, I : engagement annexé mais seuil de remploi inconnu : la plus-value écartée n'est pas
+  # déterminée.
+  définition plus_value_écartée_du_bénéfice_initial sous condition visée et engagement_annexé et non requis_connu
+    conséquence égal à Absent
+
+  # CGI, article 40, I : engagement annexé couvrant la somme requise : la plus-value est écartée.
+  définition plus_value_écartée_du_bénéfice_initial sous condition visée et engagement_couvre_requis conséquence égal à
+    Présent contenu plus_value_ou_profit_admissible
+
+  # CGI, article 40, I : montant promis insuffisant, rien n'est écarté.
+  définition plus_value_écartée_du_bénéfice_initial
+    sous condition visée et engagement_annexé et requis_connu et non engagement_couvre_requis
+    conséquence égal à Présent contenu 0 €
 
   # CGI, article 40, 4 : remploi effectué dans le délai, affecté à l'amortissement ; sinon, réintégration au
   # bénéfice de l'exercice d'expiration. Sans différé, aucun traitement ultérieur.
-  définition traitement_ultérieur égal à
-    si non (visée et engagement_annexé) alors Absent
-    sinon
-      selon montant_de_remploi_requis_et_date_limite sous forme
-      -- Présent contenu requis :
-        (si (selon engagement_annexé_à_la_déclaration_et_montant_promis sous forme
-             -- Présent contenu engagement : engagement.montant_promis < requis.montant
-             -- Absent : vrai)
-         alors Absent
-         sinon Présent contenu
-           (si remploi_admissible >= requis.montant alors AffectéÀLAmortissement
-            sinon si date_d_observation <= date_limite_de_remploi alors EnCoursAvantLÉchéance
-            sinon RéintégréAuBénéfice contenu RéinvestissementPlusValues40Réintégration {
-              -- exercice: exercice_d_expiration_du_délai
-              -- montant: plus_value_ou_profit_admissible
-            }))
-      -- Absent : Présent contenu TraitementÀQualifier
+  # CGI, article 40, I : hors du périmètre, ou sans engagement annexé, aucun traitement ultérieur.
+  définition traitement_ultérieur sous condition non (visée et engagement_annexé) conséquence égal à Absent
+
+  # TODO juridique : seuil de remploi non fourni, le traitement ultérieur reste à qualifier.
+  définition traitement_ultérieur sous condition visée et engagement_annexé et non requis_connu
+    conséquence égal à Présent contenu TraitementÀQualifier
+
+  # CGI, article 40, I : engagement annexé inférieur à la somme requise, le traitement ne s'applique pas.
+  définition traitement_ultérieur sous condition visée et engagement_annexé et requis_connu
+    et non engagement_couvre_requis
+    conséquence égal à Absent
+
+  # CGI, article 40, 4, première phrase : remploi dans le délai couvrant la somme requise, affecté à l'amortissement.
+  définition traitement_ultérieur sous condition visée et engagement_couvre_requis et remploi_suffisant
+    conséquence égal à Présent contenu AffectéÀLAmortissement
+
+  # CGI, article 40, 4, « dans le cas contraire » : délai non expiré à la date d'observation, remploi en cours.
+  définition traitement_ultérieur
+    sous condition visée et engagement_couvre_requis et non remploi_suffisant
+      et date_d_observation <= date_limite_de_remploi
+    conséquence égal à Présent contenu EnCoursAvantLÉchéance
+
+  # CGI, article 40, 4, « dans le cas contraire » : délai expiré, réintégration au bénéfice de l'exercice
+  # d'expiration du délai.
+  définition traitement_ultérieur
+    sous condition visée et engagement_couvre_requis et non remploi_suffisant
+      et date_d_observation > date_limite_de_remploi
+    conséquence égal à
+      Présent contenu RéintégréAuBénéfice contenu RéinvestissementPlusValues40Réintégration {
+        -- exercice: exercice_d_expiration_du_délai
+        -- montant: plus_value_ou_profit_admissible
+      }
 
   # TODO juridique : la ventilation entre plusieurs immobilisations n'est pas fixée par l'article ; le prix de
   # revient corrigé n'est calculé que pour un remploi unique dont le prix de revient couvre la plus-value.
   # CGI, article 40, 4 : les plus-values distraites viennent en déduction du prix de revient pour le calcul des
   # amortissements et des plus-values ultérieures.
-  définition prix_de_revient_corrigé_pour_les_amortissements égal à
-    selon traitement_ultérieur sous forme
-    -- Présent contenu traitement :
-      (si (traitement sous forme AffectéÀLAmortissement)
-          # CGI, article 40, 4 : une seule nouvelle immobilisation, sans ventilation.
-          et nombre de remplois_admissibles = 1
-          et (Argent.somme de (transforme chaque r parmi remplois_admissibles en r.prix_de_revient))
-             >= plus_value_ou_profit_admissible
-       alors Présent contenu
-         ((Argent.somme de (transforme chaque r parmi remplois_admissibles en r.prix_de_revient))
-          - plus_value_ou_profit_admissible)
-       sinon Absent)
-    -- Absent : Absent
+  # CGI, article 40, 4 : hors remploi affecté à l'amortissement, aucune base corrigée.
+  définition prix_de_revient_corrigé_pour_les_amortissements sous condition non remploi_affecté_à_l_amortissement
+    conséquence égal à Absent
+
+  # CGI, article 40, 4 : une seule nouvelle immobilisation, sans ventilation, dont le prix de revient couvre la
+  # plus-value : la base est le prix de revient diminué de la plus-value.
+  définition prix_de_revient_corrigé_pour_les_amortissements
+    sous condition remploi_affecté_à_l_amortissement et base_corrigée_calculable
+    conséquence égal à
+      Présent contenu
+        ((Argent.somme de (transforme chaque r parmi remplois_admissibles en r.prix_de_revient))
+         - plus_value_ou_profit_admissible)
+
+  # TODO juridique : ventilation entre plusieurs immobilisations ou prix de revient inférieur à la plus-value : le
+  # texte ne fixe pas de base corrigée ; Absent est une sortie choisie, candidat AMBIGUITÉ.
+  définition prix_de_revient_corrigé_pour_les_amortissements
+    sous condition remploi_affecté_à_l_amortissement et non base_corrigée_calculable
+    conséquence égal à Absent
 
 #[test]
 déclaration champ d'application TestRéinvestissementPlusValues40:
@@ -186,6 +249,7 @@ déclaration champ d'application TestRéinvestissementPlusValues40:
   brevet champ d'application RéinvestissementPlusValues40
   autre_opération champ d'application RéinvestissementPlusValues40
   hors_périmètre champ d'application RéinvestissementPlusValues40
+  non_annexé_couvrant champ d'application RéinvestissementPlusValues40
 
 champ d'application TestRéinvestissementPlusValues40:
   # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
@@ -591,6 +655,25 @@ champ d'application TestRéinvestissementPlusValues40:
     -- Présent contenu v : faux
     -- Absent : vrai)
   assertion (selon non_annexé_sans_seuil.prix_de_revient_corrigé_pour_les_amortissements sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  # LEGIARTI000006307719, date de début de la version : le cas s'applique dès le premier jour.
+  définition non_annexé_couvrant.date_d_application égal à |1977-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement non annexé dont le montant promis couvre le seuil : l'engagement annexé est une condition, aucune plus-value n'est écartée et il n'y a pas de traitement ultérieur.
+  définition non_annexé_couvrant.appréciation_opération_historique_dans_périmètre_et_réserve_238_octies égal à vrai
+  définition non_annexé_couvrant.opération égal à CessionDImmobilisationEnCoursDExploitation
+  définition non_annexé_couvrant.plus_value_ou_profit_admissible égal à 40 €
+  définition non_annexé_couvrant.prix_de_revient_pour_le_seuil_de_remploi égal à Présent contenu 60 €
+  définition non_annexé_couvrant.clôture_de_l_exercice égal à |1978-12-31|
+  définition non_annexé_couvrant.engagement_annexé_à_la_déclaration_et_montant_promis égal à Présent contenu RéinvestissementPlusValues40Engagement { -- annexé_à_la_déclaration: faux -- montant_promis: 100 € }
+  définition non_annexé_couvrant.remplois égal à [RéinvestissementPlusValues40Remploi { -- date_du_remploi: |1980-05-01| -- montant: 100 € -- prix_de_revient: 100 € -- appréciation_immobilisation_dans_entreprise_hors_exclusions: vrai }]
+  définition non_annexé_couvrant.date_d_observation égal à |1980-06-01|
+  définition non_annexé_couvrant.exercice_d_expiration_du_délai égal à 1981
+  assertion non_annexé_couvrant.plus_value_écartée_du_bénéfice_initial = Présent contenu 0 €
+  assertion (selon non_annexé_couvrant.traitement_ultérieur sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+  assertion (selon non_annexé_couvrant.prix_de_revient_corrigé_pour_les_amortissements sous forme
     -- Présent contenu v : faux
     -- Absent : vrai)
 ```

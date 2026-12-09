@@ -72,21 +72,27 @@ champ d'application ComposantsEtChargesÀRépartir:
     # CGI, article 237 septies, I : l'exercice et les quatre suivants, soit cinq parts.
     variation_due_aux_composants * ((décimal de nombre_d_exercices) / 5,0)
 
-  # CGI, article 237 septies, I : répartition sur cet exercice et les quatre exercices ou périodes
-  # d'imposition suivants, sauf renonciation admise.
-  définition répartition égal à
-    si non étalement_du_premier_exercice alors []
-    sinon si renonciation_admise
-    # CGI, article 237 septies, I, second alinéa : sans étalement, tout sur le premier exercice (rang 0).
-    alors [ComposantsEtChargesÀRépartirPart { -- rang: 0 -- montant: variation_due_aux_composants }]
-    sinon
-      # CGI, article 237 septies, I : rangs 0 à 4.
-      transforme chaque rang parmi [0; 1; 2; 3; 4] en
-        ComposantsEtChargesÀRépartirPart {
-          -- rang: rang
-          # CGI, article 237 septies, I : part de l'exercice de ce rang.
-          -- montant: (cumul_étalé de (rang + 1)) - (cumul_étalé de rang)
-        }
+  # CGI, article 237 septies, I, premier alinéa : répartition sur cet exercice et les quatre exercices ou
+  # périodes d'imposition suivants, en parts égales.
+  étiquette répartition_par_parts
+  définition répartition sous condition étalement_du_premier_exercice conséquence égal à
+    # CGI, article 237 septies, I : rangs 0 à 4.
+    transforme chaque rang parmi [0; 1; 2; 3; 4] en
+      ComposantsEtChargesÀRépartirPart {
+        -- rang: rang
+        # CGI, article 237 septies, I : part de l'exercice de ce rang.
+        -- montant: (cumul_étalé de (rang + 1)) - (cumul_étalé de rang)
+      }
+
+  # CGI, article 237 septies, I, second alinéa : « Toutefois, lorsque le montant ... n'excède pas 150 000 €,
+  # l'entreprise peut renoncer à l'étalement ». Sans étalement, tout sur le premier exercice (rang 0).
+  exception répartition_par_parts
+  définition répartition sous condition étalement_du_premier_exercice et renonciation_admise conséquence égal à
+    # CGI, article 237 septies, I, second alinéa : tout au rang 0, le premier exercice.
+    [ComposantsEtChargesÀRépartirPart { -- rang: 0 -- montant: variation_due_aux_composants }]
+
+  # CGI, article 237 septies, I : hors du premier exercice visé, aucune répartition.
+  définition répartition sous condition non étalement_du_premier_exercice conséquence égal à []
 
   # CGI, article 237 septies, II, premier alinéa : exercices ouverts à compter du 1er janvier 2004.
   définition charges_visées égal à
@@ -94,20 +100,19 @@ champ d'application ComposantsEtChargesÀRépartir:
     date_d_ouverture >= |2004-01-01|
 
   # CGI, article 237 septies, II, premier alinéa : les charges transférées ne peuvent être ni amorties ni
-  # dépréciées.
-  définition charges_non_amortissables_ni_dépréciables égal à
-    si charges_visées
-    alors charges_transférées_hors_exceptions
-    # CGI, article 237 septies, II : exercice antérieur à 2004.
-    sinon 0 €
+  # dépréciées, pour les exercices visés.
+  définition charges_non_amortissables_ni_dépréciables sous condition charges_visées conséquence égal à
+    charges_transférées_hors_exceptions
+
+  # CGI, article 237 septies, II : exercice antérieur à 2004, hors du champ ; rien n'est transféré.
+  définition charges_non_amortissables_ni_dépréciables sous condition non charges_visées conséquence égal à 0 €
 
   # CGI, article 237 septies, II, second alinéa : charges diminuées des amortissements exclus.
-  définition montant_net égal à
-    charges_non_amortissables_ni_dépréciables
-    - (si charges_visées
-       alors amortissements_exclus
-       # CGI, article 237 septies, II : rien à diminuer hors du champ.
-       sinon 0 €)
+  définition montant_net sous condition charges_visées conséquence égal à
+    charges_non_amortissables_ni_dépréciables - amortissements_exclus
+
+  # CGI, article 237 septies, II : rien à diminuer hors du champ, la charge nette est nulle.
+  définition montant_net sous condition non charges_visées conséquence égal à 0 €
 
   # TODO juridique : le texte ne règle pas le cas d'une charge nette supérieure à la moins-value ; la
   # minoration est limitée au montant de la moins-value, qui ne devient pas une plus-value.
@@ -129,6 +134,7 @@ déclaration champ d'application TestComposantsEtChargesÀRépartir:
   exercice_de_2004 champ d'application ComposantsEtChargesÀRépartir
   exercice_de_2003 champ d'application ComposantsEtChargesÀRépartir
   premier_jour_du_ii champ d'application ComposantsEtChargesÀRépartir
+  renonciation_hors_premier_exercice champ d'application ComposantsEtChargesÀRépartir
 
 champ d'application TestComposantsEtChargesÀRépartir:
   # LEGIARTI000006303958, date de début de la version : le cas s'applique dès le premier jour.
@@ -248,4 +254,15 @@ champ d'application TestComposantsEtChargesÀRépartir:
   définition premier_jour_du_ii.résultat_de_cession égal à PlusValue contenu 100 €
   assertion premier_jour_du_ii.charges_non_amortissables_ni_dépréciables = 5 000 €
   assertion premier_jour_du_ii.correction_de_cession = 4 000 €
+  # LEGIARTI000006303958, date de début de la version : le cas s'applique dès le premier jour.
+  définition renonciation_hors_premier_exercice.date_d_application égal à |2005-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renonciation admise mais exercice qui n'est pas le premier visé : l'exception du I ne s'applique pas, aucune répartition.
+  définition renonciation_hors_premier_exercice.date_d_ouverture égal à |2005-03-01|
+  définition renonciation_hors_premier_exercice.premier_exercice_visé égal à faux
+  définition renonciation_hors_premier_exercice.variation_due_aux_composants égal à 100 €
+  définition renonciation_hors_premier_exercice.renonciation égal à vrai
+  définition renonciation_hors_premier_exercice.charges_transférées_hors_exceptions égal à 0 €
+  définition renonciation_hors_premier_exercice.amortissements_exclus égal à 0 €
+  définition renonciation_hors_premier_exercice.résultat_de_cession égal à PlusValue contenu 0 €
+  assertion nombre de renonciation_hors_premier_exercice.répartition = 0
 ```

@@ -80,6 +80,7 @@ déclaration champ d'application RégimeGainsTitresImmobiliers150ABis:
   interne échange contenu booléen
   interne soulte_dans_la_limite contenu booléen
   interne voie_du_quatrième_alinéa contenu booléen
+  interne échange_en_report contenu booléen
   résultat régime_du_gain_selon_150_a_bis contenu optionnel de RégimeGainsTitresImmobiliers150ABisRégime
   résultat traitement_du_gain_d_échange contenu optionnel de RégimeGainsTitresImmobiliers150ABisTraitement
   résultat plus_value_antérieure_reportée_et_événement_de_fin contenu optionnel de RégimeGainsTitresImmobiliers150ABisAntérieure
@@ -126,29 +127,53 @@ champ d'application RégimeGainsTitresImmobiliers150ABis:
   # TODO juridique : la note officielle LEGI limite ces dispositions aux plus-values en report d'imposition au
   # 1er janvier 2004 ; les trois résultats sont absents pour une plus-value qui ne l'était pas.
   # CGI, article 150 A bis, et note LEGIARTI000006307388 : report au 1er janvier 2004.
-  définition régime_du_gain_selon_150_a_bis égal à
-    si non appréciation_plus_value_en_report_au_1er_janvier_2004 alors Absent
-    sinon si appréciation_société_immobilière_commerce_industrie_non_cotée alors Présent contenu AssimiléÀDesTitresCotés
-    sinon si appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse
-    alors Présent contenu RégimeDesBiensImmeubles
-    sinon Absent
+  # CGI, article 150 A bis, et note LEGIARTI000006307388 : hors plus-value en report au 1er janvier 2004, aucun régime.
+  définition régime_du_gain_selon_150_a_bis sous condition non appréciation_plus_value_en_report_au_1er_janvier_2004
+    conséquence égal à Absent
+
+  # CGI, article 150 A bis, deuxième alinéa : titres des sociétés immobilières pour le commerce et l'industrie non
+  # cotées, assimilés à des titres cotés.
+  définition régime_du_gain_selon_150_a_bis
+    sous condition appréciation_plus_value_en_report_au_1er_janvier_2004
+      et appréciation_société_immobilière_commerce_industrie_non_cotée
+    conséquence égal à Présent contenu AssimiléÀDesTitresCotés
+
+  # CGI, article 150 A bis, premier alinéa : titres dont l'actif est principalement immobilier, régime des biens
+  # immeubles.
+  définition régime_du_gain_selon_150_a_bis
+    sous condition appréciation_plus_value_en_report_au_1er_janvier_2004
+      et non appréciation_société_immobilière_commerce_industrie_non_cotée
+      et appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse
+    conséquence égal à Présent contenu RégimeDesBiensImmeubles
+
+  # CGI, article 150 A bis, premier alinéa : hors de ces titres, le régime des biens immeubles ne s'applique pas.
+  définition régime_du_gain_selon_150_a_bis
+    sous condition appréciation_plus_value_en_report_au_1er_janvier_2004
+      et non appréciation_société_immobilière_commerce_industrie_non_cotée
+      et non appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse
+    conséquence égal à Absent
 
   # CGI, article 150 A bis, troisième et quatrième alinéas : report des échanges antérieurs à 2000 ; ensuite,
   # premier alinéa inapplicable pour l'année de l'échange.
-  définition traitement_du_gain_d_échange égal à
-    # CGI, article 150 A bis : les titres des sociétés immobilières pour le commerce et l'industrie non cotées
-    # sortent du régime du premier alinéa, que visent les alinéas sur l'échange.
-    si non (échange
-      et appréciation_plus_value_en_report_au_1er_janvier_2004
-      # TODO juridique : le gain d'un échange réalisé à partir du 1er janvier 2004 ne pouvait pas être en report à
-      # cette date ; il ne reçoit aucun traitement au titre de cet article.
-      # CGI, article 150 A bis, et note LEGIARTI000006307388 : échange antérieur au 1er janvier 2004.
-      et opération.date_de_l_opération < |2004-01-01|
-      et appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse
-      et non appréciation_société_immobilière_commerce_industrie_non_cotée)
-    alors Absent
-    # CGI, article 150 A bis : « antérieurement au 1er janvier 2000 ».
-    sinon si opération.date_de_l_opération < |2000-01-01| alors
+  # CGI, article 150 A bis, et note LEGIARTI000006307388 : échange en report au 1er janvier 2004 ; les titres des
+  # sociétés immobilières pour le commerce et l'industrie non cotées sortent du premier alinéa.
+  # TODO juridique : le gain d'un échange réalisé à partir du 1er janvier 2004 ne pouvait pas être en report à
+  # cette date ; il ne reçoit aucun traitement au titre de cet article.
+  définition échange_en_report égal à
+    échange
+    et appréciation_plus_value_en_report_au_1er_janvier_2004
+    # CGI, article 150 A bis, et note LEGIARTI000006307388 : échange antérieur au 1er janvier 2004.
+    et opération.date_de_l_opération < |2004-01-01|
+    et appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse
+    et non appréciation_société_immobilière_commerce_industrie_non_cotée
+
+  # Hors échange en report : aucun traitement.
+  définition traitement_du_gain_d_échange sous condition non échange_en_report conséquence égal à Absent
+
+  # CGI, article 150 A bis : « antérieurement au 1er janvier 2000 ».
+  définition traitement_du_gain_d_échange
+    sous condition échange_en_report et opération.date_de_l_opération < |2000-01-01|
+    conséquence égal à
       Présent contenu
         (selon appréciation_conditions_des_renvois_160_i_ter_et_150_0_b.conditions_160_i_ter sous forme
          -- NonRemplies : ReportÉcartéFauteDeConditions
@@ -161,17 +186,40 @@ champ d'application RégimeGainsTitresImmobiliers150ABis:
               selon plus_value_rattachée_à_la_soulte sous forme
               -- Présent contenu fraction : ReportAvecFractionImmédiate contenu fraction
               -- Absent : ReportAvecFractionÀQualifier))
-    sinon Présent contenu
-      (si voie_du_quatrième_alinéa alors PremierAlinéaInapplicablePourLAnnée
-       sinon si non soulte_dans_la_limite alors ExceptionÉcartéeParLaSoulte
-       sinon ÉchangeÀQualifier)
+
+  # CGI, article 150 A bis, quatrième alinéa : échange de 2000 à 2003 relevant de ce quatrième alinéa.
+  définition traitement_du_gain_d_échange
+    sous condition échange_en_report et voie_du_quatrième_alinéa
+    conséquence égal à Présent contenu PremierAlinéaInapplicablePourLAnnée
+
+  # CGI, article 150 A bis, quatrième alinéa : soulte au-delà de la limite, exception écartée.
+  définition traitement_du_gain_d_échange
+    sous condition échange_en_report
+      # CGI, article 150 A bis : « à compter du 1er janvier 2000 ».
+      et opération.date_de_l_opération >= |2000-01-01|
+      et non voie_du_quatrième_alinéa
+      et non soulte_dans_la_limite
+    conséquence égal à Présent contenu ExceptionÉcartéeParLaSoulte
+
+  # TODO juridique : échange postérieur au 1er janvier 2000, hors quatrième alinéa, soulte dans la limite : le texte
+  # ne fixe pas le traitement ; à qualifier.
+  définition traitement_du_gain_d_échange
+    sous condition échange_en_report
+      # CGI, article 150 A bis : « à compter du 1er janvier 2000 ».
+      et opération.date_de_l_opération >= |2000-01-01|
+      et non voie_du_quatrième_alinéa
+      et soulte_dans_la_limite
+    conséquence égal à Présent contenu ÉchangeÀQualifier
 
   # CGI, article 150 A bis, dernier alinéa : nouvel échange du quatrième alinéa ou du 150-0 B, report maintenu
   # jusqu'à la cession, au rachat, au remboursement ou à l'annulation des nouveaux titres.
-  définition plus_value_antérieure_reportée_et_événement_de_fin égal à
-    # CGI, article 150 A bis, et note : seules les plus-values en report au 1er janvier 2004.
-    si non appréciation_plus_value_en_report_au_1er_janvier_2004 alors Absent
-    sinon
+  # CGI, article 150 A bis, et note : seules les plus-values en report au 1er janvier 2004 sont suivies.
+  définition plus_value_antérieure_reportée_et_événement_de_fin
+    sous condition non appréciation_plus_value_en_report_au_1er_janvier_2004
+    conséquence égal à Absent
+
+  définition plus_value_antérieure_reportée_et_événement_de_fin
+    sous condition appréciation_plus_value_en_report_au_1er_janvier_2004 conséquence égal à
     selon plus_value_antérieure_reportée_au_titre_de_l_alinéa_3 sous forme
     -- Absent : Absent
     -- Présent contenu montant :
@@ -234,6 +282,7 @@ déclaration champ d'application TestRégimeGainsTitresImmobiliers150ABis:
   report_sans_voie champ d'application RégimeGainsTitresImmobiliers150ABis
   report_à_qualifier champ d'application RégimeGainsTitresImmobiliers150ABis
   autre_opération champ d'application RégimeGainsTitresImmobiliers150ABis
+  fusion_2002_soulte_hors_limite champ d'application RégimeGainsTitresImmobiliers150ABis
 
 champ d'application TestRégimeGainsTitresImmobiliers150ABis:
   # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
@@ -983,4 +1032,22 @@ champ d'application TestRégimeGainsTitresImmobiliers150ABis:
   assertion (selon échange_premier_jour_2004.traitement_du_gain_d_échange sous forme
     -- Présent contenu v : faux
     -- Absent : vrai)
+
+champ d'application TestRégimeGainsTitresImmobiliers150ABis:
+  # LEGIARTI000006307388, date de début de la version : le cas s'applique dès le premier jour.
+  définition fusion_2002_soulte_hors_limite.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fusion de 2002 en report, soulte de 200 € pour un nominal de 100 € : au-delà de 10 %, l'exception du quatrième alinéa ne s'applique pas.
+  définition fusion_2002_soulte_hors_limite.appréciation_plus_value_en_report_au_1er_janvier_2004 égal à vrai
+  définition fusion_2002_soulte_hors_limite.appréciation_titres_non_cotés_actif_principalement_immobilier_hors_immeubles_d_exploitation_et_cession_onéreuse égal à vrai
+  définition fusion_2002_soulte_hors_limite.appréciation_société_immobilière_commerce_industrie_non_cotée égal à faux
+  définition fusion_2002_soulte_hors_limite.opération égal à RégimeGainsTitresImmobiliers150ABisOpération { -- catégorie: ÉchangeParFusion -- date_de_l_opération: |2002-03-01| -- société_bénéficiaire_à_l_is: vrai }
+  définition fusion_2002_soulte_hors_limite.appréciation_échange_par_groupement_membres_imposés_personnellement_à_l_ir égal à faux
+  définition fusion_2002_soulte_hors_limite.soulte_et_nominal_des_titres_reçus égal à RégimeGainsTitresImmobiliers150ABisSoulte { -- soulte: 200 € -- nominal_des_titres_reçus: 100 € }
+  définition fusion_2002_soulte_hors_limite.plus_value_rattachée_à_la_soulte égal à Absent
+  définition fusion_2002_soulte_hors_limite.plus_value_antérieure_reportée_au_titre_de_l_alinéa_3 égal à Absent
+  définition fusion_2002_soulte_hors_limite.appréciation_conditions_des_renvois_160_i_ter_et_150_0_b égal à RégimeGainsTitresImmobiliers150ABisRenvois { -- conditions_160_i_ter: Remplies -- conditions_150_0_b: NonRemplies }
+  définition fusion_2002_soulte_hors_limite.événement_sur_nouveaux_titres égal à Absent
+  assertion (selon fusion_2002_soulte_hors_limite.traitement_du_gain_d_échange sous forme
+    -- Présent contenu t : t sous forme ExceptionÉcartéeParLaSoulte
+    -- Absent : faux)
 ```
