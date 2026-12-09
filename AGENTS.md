@@ -607,7 +607,10 @@ fusionne en imposant ce SHA (`gh pr merge <n> --squash --match-head-commit <sha>
 inscrit dans le journal de [`docs/STATUS.md`](docs/STATUS.md) le numéro de la PR et le SHA du commit
 fusionné. Si GitHub refuse la fusion, il le note en réponse au commentaire de décision. L'état de la PR
 sur GitHub fait foi : un orchestrateur qui reprend le travail le compare aux commentaires de décision et
-complète le journal ou le commentaire qui manque. Les sous-agents et les contributeurs externes s'arrêtent et
+complète le journal ou le commentaire qui manque. Une PR encore ouverte sous un commentaire de décision sans
+suite est dans un état « résultat inconnu » : le successeur le note en réponse, refait les vérifications
+ci-dessus sur le SHA de tête courant et publie un nouveau commentaire de décision avant toute nouvelle
+tentative. Les sous-agents et les contributeurs externes s'arrêtent et
 remontent la décision à l'orchestrateur.
 
 Cette délégation ne touche ni la relecture ni l'échelle de preuve. Une PR reste relue par CodeRabbit et
