@@ -41,6 +41,34 @@
 
 ## Journal des décisions
 
+- 2026-12-09 — **Arrondir la cotisation et la décote avant le seuil de recouvrement.**
+  Le rejeu de `chaine-revenu@1.0.0` reproduit le passage de 0 € à 61 € recouvrés pour une
+  paie brute de décembre passant de 2 148 € à 2 149 € (revenus 2025). À 2 149 €, Catala
+  calcule 659,23 € au barème et déduit 598,70 €. OpenFisca et le code M utilisent 659 €
+  pour calculer la décote, arrondie à 599 €, d'où une cotisation de 60 €.
+  Classement `erreur_traduction` au regard du CGI 1657, 1
+  (`LEGIARTI000051219510@2025-02-16`). Le noyau arrondit désormais la cotisation brute utilisée
+  pour la liquidation et les réductions, puis applique le 1 bis après décote. Les tests couvrent
+  la trajectoire à 2 149 €, le premier franchissement pour ce profil et une cotisation de 61 €.
+  Les rapports C0.6 et C0.10 portent sur leurs révisions d'origine. Famille OpenAI,
+  modèle déclaré `gpt-6.2-sol`.
+
+  Suite de la revue #283. Le simulateur applique les mêmes arrondis que Catala. Les tests couvrent
+  le demi-euro, les régimes de décote et le plafond de la réfaction à 30 %. Pour un célibataire en
+  métropole, la première cotisation recouvrable est de 62 € à 17 596 € de RNI. À 20 760 € en
+  Guadeloupe, OpenFisca applique la réfaction au brut non arrondi et donne 127 € contre 128 €
+  pour Catala, le simulateur et le code M. Les rapports historiques restent à rejouer : balayage,
+  différentiel et mutation C0.6, puis comparaisons OpenFisca et code M C0.9/C0.10.
+  Le comparateur échantillonne le nouveau seuil et la veille parlementaire garde les mêmes arrondis
+  dans ses deux scénarios. La réplication C0.7 applique désormais les mêmes arrondis : le revenu
+  disponible et l'impôt sur le revenu donnent le même recouvrement pour un même foyer, et la loi en
+  vigueur et l'amendement d'un exemple passent par le même calcul. Son balayage est régénéré : pour un
+  couple avec deux enfants, l'impôt entre en recouvrement à 44 460 € au lieu de 44 461 €.
+  Le barème Catala ne fait plus d'arrondi au centime par part : le montant reste exact jusqu'à
+  l'arrondi à l'euro du CGI 1657, 1. Pour un couple sans enfant à 32 859 € de RNI, l'impôt vaut
+  1 062,49 €, arrondi à 1 062 €, soit 60 € après décote, non recouvrés (le calcul précédent donnait
+  61 €). Le rejeu N4 du noyau IR reste à refaire.
+
 - 2026-12-09: **Chaîne du revenu disponible : plan avant détection des falaises réelles.** La note
   [`notes/chaine-revenu-disponible.md`](notes/chaine-revenu-disponible.md) fixe le périmètre (salarié, foyers
   simples), la couverture Catala et le rejeu de deux trajectoires à 1 € d'écart dans le harnais. Un candidat

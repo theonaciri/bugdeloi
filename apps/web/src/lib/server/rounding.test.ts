@@ -108,6 +108,9 @@ describe('inventaire des arrondis', () => {
     expect(ir?.points.filter((p) => p.kind === 'prescrit').map((p) => p.article?.num)).toEqual([
       '193',
       '1657',
+      '1657',
+      '1657',
+      '1657',
     ])
   })
 })

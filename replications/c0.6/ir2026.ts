@@ -47,8 +47,11 @@ export function auCentime(montant: bigint): number {
 
 /** CGI 1657.1 : arrondi à l'euro le plus proche (0,50 -> 1), renvoyé en centimes entiers. */
 export function aLEuroEnCentimes(montant: bigint): number {
-  const eurosArrondis = (montant + unitesParEuro / 2n) / unitesParEuro
-  return Number(eurosArrondis * 100n)
+  return auCentime(arrondiEuro(montant))
+}
+
+export function arrondiEuro(montant: bigint): bigint {
+  return euros((montant + unitesParEuro / 2n) / unitesParEuro)
 }
 
 export function nombreDeDemiParts(foyer: Foyer) {
@@ -85,7 +88,7 @@ function cotisation(revenuEuros: bigint, demiParts: bigint) {
   return { montant: demiCentimes * (unitesParCentime / 2n), taux }
 }
 
-export function calculExact(revenuEuros: bigint, foyer: Foyer) {
+function calcul(revenuEuros: bigint, foyer: Foyer, arrondir: (montant: bigint) => bigint) {
   const { demiParts, demiPartsDeReference, commune, parentIsole, veufAvecEnfants } = nombreDeDemiParts(foyer)
   const brut = cotisation(revenuEuros, demiParts)
   const reference = cotisation(revenuEuros, demiPartsDeReference)
@@ -99,18 +102,21 @@ export function calculExact(revenuEuros: bigint, foyer: Foyer) {
   const apresPlafond = max(brut.montant, limite)
   const qfPlafonne = limite > brut.montant
 
+  // CGI 1657, 1, LEGIARTI000051219510@2025-02-16 : arrondir la cotisation, puis les réductions.
+  const cotisationBrute = arrondir(apresPlafond)
   // CGI 197 I.3.
-  const refaction =
+  const refaction = arrondir(
     foyer.domicileFiscal === 'GuyaneMayotte'
-      ? min(euros(4050n), (apresPlafond * 40n) / 100n)
+      ? min(euros(4050n), (cotisationBrute * 40n) / 100n)
       : foyer.domicileFiscal === 'GuadeloupeMartiniqueRéunion'
-        ? min(euros(2450n), (apresPlafond * 30n) / 100n)
-        : 0n
+        ? min(euros(2450n), (cotisationBrute * 30n) / 100n)
+        : 0n,
+  )
 
-  // CGI 197 I.4.a.
-  const apresRefaction = apresPlafond - refaction
-  const decoteTheorique = euros(commune ? 1483n : 897n) - (apresRefaction * 4525n) / 10000n
-  const decote = min(apresRefaction, max(0n, decoteTheorique))
+  // CGI 197 I.4.a. La décote est calculée en unités exactes avant l’arrondi de l’article 1657.
+  const apresRefaction = cotisationBrute - refaction
+  const decoteTheorique = arrondir(max(0n, euros(commune ? 1483n : 897n) - (apresRefaction * 4525n) / 10000n))
+  const decote = min(apresRefaction, decoteTheorique)
   const regimeDecote =
     decoteTheorique <= 0n ? 'nulle' : decoteTheorique >= apresRefaction ? 'totale' : 'partielle'
   return {
@@ -127,7 +133,16 @@ export function calculExact(revenuEuros: bigint, foyer: Foyer) {
   }
 }
 
+/** Calcul avant les arrondis de liquidation, pour les courbes et l’analyse des pentes du barème. */
+export function calculExact(revenuEuros: bigint, foyer: Foyer) {
+  return calcul(revenuEuros, foyer, (montant) => montant)
+}
+
 export function calculIR2026(entree: EntreeIR2026): ResultatIR2026 {
+  return calculerIR(entree, arrondiEuro)
+}
+
+function calculerIR(entree: EntreeIR2026, arrondir: (montant: bigint) => bigint): ResultatIR2026 {
   const { enfantsAChargeExclusiveOuPrincipale: enfants, revenuNetImposableCentimes: revenu } = entree
   const { dateDeCalcul } = entree
   // Bornes communes aux trois versions LEGI épinglées.
@@ -152,7 +167,7 @@ export function calculIR2026(entree: EntreeIR2026): ResultatIR2026 {
   }
   // CGI 193, dernière phrase, LEGIARTI000054373592@2026-07-01.
   const revenuEuros = (BigInt(revenu) + 50n) / 100n
-  const exact = calculExact(revenuEuros, entree)
+  const exact = calcul(revenuEuros, entree, arrondir)
   const impotArrondiEuro = aLEuroEnCentimes(exact.net)
   // CGI 1657 1 bis, LEGIARTI000051219510@2025-02-16 : non mis en recouvrement si < 61 €.
   const impotMisEnRecouvrement = impotArrondiEuro < 6100 ? 0 : impotArrondiEuro
