@@ -267,8 +267,10 @@ la cible résolue et tous ses dossiers parents, et toute l’installation
 chargée : le venv entier, dont `site-packages` et les fichiers `.pth`, avec le contenu des dossiers
 atteints par un lien (sans boucler sur un cycle), chaque chemin qu’un fichier `.pth` ajoute au
 `sys.path` avec son contenu (Python les lit même avec `-I` ; un chemin absent est refusé, car un tiers
-pourrait le créer après le contrôle, et un `.pth` symbolique aussi, car Python résout ses chemins depuis
-le dossier du lien), et le dossier du binaire Mlang. Le chemin est suivi dans
+pourrait le créer après le contrôle ; un `.pth` symbolique aussi, car Python résout ses chemins depuis
+le dossier du lien ; un `.pth` qui contient une ligne `import`, que Python exécute au démarrage, ou un
+composant `..`, que Python normalise depuis le chemin lexical de `site-packages` ; les lignes sont
+découpées sur `\r\n`, `\r` et `\n`, comme en mode texte Python), et le dossier du binaire Mlang. Le chemin est suivi dans
 l’ordre du noyau : chaque lien est remplacé sur place par sa cible et `..` remonte depuis le dossier
 physique atteint, si bien qu’aucun dossier traversé n’échappe au contrôle.
 Seuls l’utilisateur, root et les membres du groupe principal de l’utilisateur peuvent donc modifier un

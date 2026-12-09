@@ -90,14 +90,20 @@ function cibleFiable(p: string, id: Identite) {
   return cheminFiable(p, id) && ancetres(cible).every((q, i) => entreeFiable(q, id, i > 0))
 }
 
-// Chemins qu'un fichier `.pth` ajoute au `sys.path` (Python les lit même avec `-I`) : hors commentaires,
-// lignes vides et lignes `import`, résolus depuis le dossier du fichier, comme le fait `site`.
-export function cheminsPth(fichier: string): string[] {
-  return readFileSync(fichier, 'utf8')
-    .split('\n')
-    .map((l) => l.replace(/\r$/, '').trimEnd())
-    .filter((l) => l.trim() !== '' && !l.startsWith('#') && !/^import[ \t]/.test(l))
-    .map((l) => resolve(dirname(fichier), l))
+// Chemins qu'un fichier `.pth` ajoute au `sys.path` (Python les lit même avec `-I`), ou null si le fichier
+// est refusé. Les lignes sont découpées sur `\r\n`, `\r` et `\n`, comme en mode texte Python ; les
+// commentaires et lignes vides sont ignorés. Sont refusés :
+// - une ligne `import`, que Python exécute au démarrage : aucun code n'est admis hors des fichiers contrôlés ;
+// - un composant `..` : Python le normalise depuis le chemin lexical de `site-packages`, qui peut différer
+//   du dossier physique parcouru ici quand un dossier parent est un lien.
+// Les autres chemins relatifs sont résolus depuis le dossier du fichier, comme le fait `site`.
+export function cheminsPth(fichier: string): string[] | null {
+  const lignes = readFileSync(fichier, 'utf8')
+    .split(/\r\n|\r|\n/)
+    .map((l) => l.trimEnd())
+    .filter((l) => l.trim() !== '' && !l.startsWith('#'))
+  if (lignes.some((l) => /^import[ \t]/.test(l) || l.split(/[\\/]/).includes('..'))) return null
+  return lignes.map((l) => resolve(dirname(fichier), l))
 }
 
 // Parcourt l'arborescence, y compris le contenu des dossiers atteints par un lien symbolique et des
@@ -124,7 +130,9 @@ function arborescenceFiable(racine: string, id: Identite): boolean {
         // d'un lien : un `.pth` symbolique est refusé, plutôt que de deviner le dossier retenu par `site`.
         if (entree.isSymbolicLink()) return false
         if (!entree.isFile()) continue
-        for (const ajoute of cheminsPth(p)) {
+        const ajoutes = cheminsPth(p)
+        if (ajoutes === null) return false
+        for (const ajoute of ajoutes) {
           if (!cibleFiable(ajoute, id)) return false
           const cible = realpathSync(ajoute)
           if (lstatSync(cible).isDirectory()) pile.push(cible)

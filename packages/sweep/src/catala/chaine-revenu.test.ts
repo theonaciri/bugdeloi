@@ -148,7 +148,13 @@ test('une installation de comparaison modifiable par un tiers n’est pas lancé
   const extPth = join(dir, 'extPth-pth')
   mkdirSync(extPth, { mode: 0o755 })
   writeFileSync(join(extPth, 'mod.py'), '', { mode: 0o644 })
-  writeFileSync(pth, `# commentaire\nimport os\n\n${extPth}\n`, { mode: 0o644 })
+  writeFileSync(pth, `# commentaire\n\n${extPth}\n`, { mode: 0o644 })
+  expect(fiable()).toBe(true)
+  // Une ligne `import` est du code exécuté au démarrage : refusée.
+  writeFileSync(pth, `import os\n${extPth}\n`, { mode: 0o644 })
+  expect(fiable()).toBe(false)
+  // Fins de ligne `\r` : le chemin après le commentaire est lu et contrôlé, comme Python le lit.
+  writeFileSync(pth, `# commentaire\r${extPth}\r`, { mode: 0o644 })
   expect(fiable()).toBe(true)
   chmodSync(extPth, 0o777)
   expect(fiable()).toBe(false)
@@ -156,9 +162,17 @@ test('une installation de comparaison modifiable par un tiers n’est pas lancé
   chmodSync(join(extPth, 'mod.py'), 0o666)
   expect(fiable()).toBe(false)
   chmodSync(join(extPth, 'mod.py'), 0o644)
-  // Chemin relatif, et chemin absent qu'un tiers pourrait créer plus tard.
-  writeFileSync(pth, '../../../extPth-pth\n', { mode: 0o644 })
+  // Fins de ligne `\r` vers un dossier modifiable : refusé.
+  chmodSync(extPth, 0o777)
+  writeFileSync(pth, `# commentaire\r${extPth}\r`, { mode: 0o644 })
+  expect(fiable()).toBe(false)
+  chmodSync(extPth, 0o755)
+  // Chemin relatif sans `..` (dans site-packages), chemin avec `..` refusé, chemin absent refusé.
+  mkdirSync(join(site, 'sous'), { mode: 0o755 })
+  writeFileSync(pth, 'sous\n', { mode: 0o644 })
   expect(fiable()).toBe(true)
+  writeFileSync(pth, '../../../extPth-pth\n', { mode: 0o644 })
+  expect(fiable()).toBe(false)
   writeFileSync(pth, `${join(dir, 'absent')}\n`, { mode: 0o644 })
   expect(fiable()).toBe(false)
   writeFileSync(pth, '', { mode: 0o644 })
