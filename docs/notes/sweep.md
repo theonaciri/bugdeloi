@@ -42,12 +42,18 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
    exhaustif. Après avoir levé l'homonymie dans la
    traduction, on publie une nouvelle version supérieure de `catala-defauts` : une relance au même numéro ne
    retire rien, car la réconciliation ne traite que les findings d'une version antérieure. On relance alors
-   `run --codes <code> --detectors catala-defauts`. Pour finir, on contrôle tous les findings actifs, pour
-   chacun des deux statuts et sans la limite de 50 lignes :
-   `list --type FALAISE --status candidate --limit 100000 --json`, puis la même commande avec
-   `--status reproduced`. Un finding reproduit par la nouvelle version porte son numéro dans `detector`.
-   S'il en reste un avec un numéro antérieur, il n'a pas été réconcilié : le retour arrière n'est pas
-   terminé.
+   `run --codes <code> --detectors catala-defauts`. Pour finir, on contrôle tous les findings actifs du
+   détecteur. Il faut les quatre statuts actifs (`candidate`, `reproduced`, `qualified`, `published`), aucun
+   filtre de type (l'exclusion d'un article touche aussi ses `CONFLIT` et `VIDE`) et aucune limite de
+   50 lignes : `list --status <statut> --limit 100000 --json`, en ne gardant que les lignes dont
+   `detector` commence par `catala-defauts@`.
+   - `candidate` et `reproduced` : un finding reproduit par la nouvelle version porte son numéro dans
+     `detector`. Un numéro antérieur signale un finding non réconcilié.
+   - `qualified` et `published` : la réconciliation ne met jamais ce numéro à jour. On rejoue donc chacun
+     (`replay <id>`, code de sortie 0 si la preuve est identique). Un rejeu qui échoue signale un finding à
+     porter au mainteneur (étape 2).
+
+   Tant qu'un de ces cas subsiste, le retour arrière n'est pas terminé.
 2. **Findings protégés.** Un finding `qualified`, `published` ou `rejected` que la version corrigée ne
    reproduit plus bloque le balayage. L'erreur `Balayage bloqué` en donne la liste dans `sweep_run.error`, et
    rien n'est écrit. Aucune transition prise en charge ne lève aujourd'hui ce blocage, même pour un finding
