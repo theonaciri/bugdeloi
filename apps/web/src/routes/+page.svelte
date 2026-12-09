@@ -28,6 +28,7 @@ import { CopyButton } from '#lib/components/ui/index.ts'
 import AllowanceGap from '#lib/components/viz/AllowanceGap.svelte'
 import AnomalyDiagram from '#lib/components/viz/AnomalyDiagram.svelte'
 import GoalAtlas, { type AnomalyKind } from '#lib/components/viz/GoalAtlas.svelte'
+import VisionFigure, { type VisionKind } from '#lib/components/viz/VisionFigure.svelte'
 import { findingListHref } from '#lib/finding-links.ts'
 import { formatInt } from '#lib/format.ts'
 import { addCounts, emptyLevelCounts } from '#lib/levels.ts'
@@ -51,6 +52,34 @@ const joinUrl = $derived(`${data.origin}/join.txt`)
 const mcpCommand = $derived(`claude mcp add --transport http bugdeloi ${data.origin}/api/mcp`)
 
 let feedFilter = $state<'all' | 'impots' | 'social'>('all')
+
+// Ce qu'une carte complète permettrait : chaque ligne mène à sa section de /perspectives.
+const VISION_USES: { kind: VisionKind; anchor: string; title: string; line: string }[] = [
+  {
+    kind: 'detect-mini',
+    anchor: 'defauts',
+    title: 'Repérer les défauts en continu',
+    line: 'Renvois cassés, cas sans règle, sauts de revenu : relevés à chaque mise à jour, avec un certificat rejouable.',
+  },
+  {
+    kind: 'impact-mini',
+    anchor: 'impact',
+    title: 'Mesurer un changement avant le vote',
+    line: 'Voir les articles qu’un amendement touche et les foyers qu’il fait gagner ou perdre.',
+  },
+  {
+    kind: 'reference-mini',
+    anchor: 'reference',
+    title: 'Partager une référence commune',
+    line: 'Comparer simulateurs et logiciels à une même lecture du texte, écrite et rejouable.',
+  },
+  {
+    kind: 'redaction-mini',
+    anchor: 'redaction',
+    title: 'Écrire la loi avec des contrôles',
+    line: 'Signaler dès la rédaction un renvoi cassé ou un seuil sans règle d’arrondi.',
+  },
+]
 
 // Les cinq sortes d'anomalies que la carte doit faire apparaître (définitions : /methode, AGENTS.md §4.4).
 const GOAL_KINDS: { kind: AnomalyKind; title: string; line: string }[] = [
@@ -216,6 +245,38 @@ const c03Deltas = $derived(
       {/each}
     </ul>
     <p class="text-small"><a href="/methode#compteur-anomalies">Consulter la méthode de comptage</a></p>
+  </div>
+</section>
+
+<!-- 1 bis. CE QUE LA CARTE PERMETTRAIT : quatre usages, chacun mène à sa section de /perspectives -->
+<section id="perspectives" class="border-t border-line bg-surface py-14 sm:py-20" aria-labelledby="perspectives-title">
+  <div class="container-wide space-y-8">
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
+      <h2 id="perspectives-title" class="text-display text-ink max-w-[22ch]">Ce qu’une carte complète de la loi permettrait</h2>
+      <p class="max-w-[44ch] text-body text-muted">
+        Une fois chaque article relié et chaque calcul rejouable, la loi devient un objet que chacun peut contrôler,
+        avant comme après son vote.
+      </p>
+    </div>
+
+    <ul class="vision-uses">
+      {#each VISION_USES as u (u.anchor)}
+        <li>
+          <a class="vision-use" href="/perspectives#{u.anchor}">
+            <span class="vision-art"><VisionFigure kind={u.kind} /></span>
+            <span class="goal-text">
+              <span class="block font-display text-title font-bold text-ink">{u.title}</span>
+              <span class="block text-small text-muted">{u.line}</span>
+            </span>
+          </a>
+        </li>
+      {/each}
+    </ul>
+    <p>
+      <a class="inline-flex items-center gap-1 font-semibold" href="/perspectives">
+        Voir en détail ce que la carte rendrait possible, et ses limites <ArrowRight class="size-4" aria-hidden="true" />
+      </a>
+    </p>
   </div>
 </section>
 
@@ -686,6 +747,49 @@ const c03Deltas = $derived(
     font-size: var(--fs-small);
     font-weight: 700;
     color: var(--brand-strong);
+  }
+  .vision-uses {
+    display: grid;
+    border-top: 1px solid var(--line-strong);
+  }
+  .vision-uses li {
+    border-bottom: 1px solid var(--line);
+  }
+  @media (min-width: 48rem) {
+    .vision-uses {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .vision-uses li:nth-child(even) {
+      border-left: 1px solid var(--line);
+    }
+  }
+  .vision-use {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    align-items: center;
+    height: 100%;
+    padding: 1.25rem 1rem;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .vision-art {
+    display: block;
+    max-width: 9.5rem;
+  }
+  @media (min-width: 30rem) {
+    .vision-use {
+      grid-template-columns: 9.5rem minmax(0, 1fr);
+    }
+  }
+  .vision-use:hover,
+  .vision-use:focus-visible {
+    background: var(--bg);
+  }
+  .vision-use:hover .font-display {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
   .goal-kind:hover .goal-count {
     text-decoration: underline;

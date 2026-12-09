@@ -49,6 +49,15 @@
   sur la seconde paie. Le témoin à 2 147 € et 2 148 € donne +0,79 €. Le balayage signale si la
   recherche ou le témoin échoue. Famille OpenAI, modèle déclaré `gpt-6.2-sol`.
 
+- 2026-12-09 — **Expliquer ce qu'une carte complète de la loi permettrait.** Nouvelle section de l'accueil
+  (quatre usages, chacun illustré) et page `/perspectives` : repérer les défauts en continu, mesurer un changement
+  avant le vote, partager une référence commune, écrire la loi avec des contrôles, puis les limites (appréciation
+  humaine, constat ≠ verdict, couverture par couches). Schémas sans échelle ni nombre ; les seuls comptes de la page
+  viennent de l'instantané et renvoient à `/methode#compteurs`. Famille Anthropic, modèle déclaré `claude-opus-5-5`.
+
+- 2026-12-09: **Fusion décidée par l'orchestrateur** (AGENTS.md §10, étape 4). #291 (consignation de #289, limite
+  connue des retraits `catala-defauts`) fusionnée en `b50fa358b3be04a09ec6a6b78cb3fcab258d2441`. Décision et motif
+  dans la PR.
 - 2026-12-09: **Fusion décidée par l'orchestrateur** (AGENTS.md §10, étape 4). #289 (retrait `source_change` à
   version égale, nouvelle détection pour un constat qui réapparaît, détecteurs de texte chaque nuit) fusionnée en
   `7f22e0f5110ea3c4a8714516deb471e94f548409`. Décision et motif dans la PR.
