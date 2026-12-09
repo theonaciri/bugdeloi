@@ -146,7 +146,7 @@ Pour faire monter un nœud vers **N4 Éprouvé**, utilise `bun scripts/run-n4.ts
 
 ```yaml
 id: F-2026-0001
-type: FALAISE # REF_MORTE | NUMEROTATION | SYNTAXE | CONFLIT | VIDE | FALAISE | ARRONDI | DIVERGENCE_DOCTRINE | DIVERGENCE_SIMULATEUR | AMBIGUITE | CADUC
+type: FALAISE # REF_MORTE | NUMEROTATION | SYNTAXE | CONFLIT | VIDE | FALAISE | ARRONDI | DIVERGENCE_DOCTRINE | DIVERGENCE_SIMULATEUR | AMBIGUITE | CADUC | DECRET_ATTENDU
 status: candidate # candidate → reproduced → qualified (facultatif) ou published (mise en avant consignée) | rejected (mainteneur) | withdrawn (machine)
 claim: "Une phrase factuelle, sans adjectif."
 legal_units: [LEGIARTI…@<version>]
@@ -186,6 +186,10 @@ Définitions précises :
   avant D (« jusqu'au 31 décembre 1995 », « au titre des années 2018 à 2020 »), ou qui exprime un
   montant en francs. Candidat seulement : une disposition close peut régir des situations passées
   encore en cours (contentieux, reports).
+- `DECRET_ATTENDU` désigne un article législatif en vigueur qui renvoie à un décret ou à un
+  arrêté sans citation entrante trouvée dans les articles réglementaires en vigueur des codes
+  ingérés. Candidat seulement : le texte d'application peut exister hors des codes ingérés ou être
+  en cours.
 
 **Force de l'indice.** Un détecteur peut consigner `certificate.signal` : `fort`, `moyen` ou `faible`,
 selon une règle écrite dans le détecteur. Un constat faible n'est jamais écarté pour sa faiblesse :
