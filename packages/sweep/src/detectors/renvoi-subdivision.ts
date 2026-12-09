@@ -1,12 +1,13 @@
 import { hintsAround, legalUnit, versionRef } from '../certificate.ts'
 import { designationAfter, extractCitations, normalizeNum } from '../citations.ts'
+import { extractRelativeArticleRefs, resolveRelativeArticle } from '../implicit-refs.ts'
 import { lineagesWithNum } from '../resolve.ts'
 import { excerptAround, paragraphsOutsideQuotes, paragraphsWithQuoteState } from '../text.ts'
 import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'renvoi-subdivision'
-const VERSION = '1.0.6'
+const VERSION = '1.0.7'
 const ORDINALS = [
   'premier',
   'deuxième',
@@ -173,7 +174,14 @@ function readPath(structure: ReturnType<typeof readStructure>, path: string[]) {
   return { present, signal } as const
 }
 
-type Reference = { path: string[]; start: number; end: number; target: Version; implicit?: boolean }
+type Reference = {
+  path: string[]
+  start: number
+  end: number
+  target: Version
+  implicit?: boolean
+  implicitRelative?: string
+}
 
 function referencesIn(
   ctx: SweepContext,
@@ -235,6 +243,30 @@ function referencesIn(
     }
     references.push({ path: pathOf(path), start: prefix.index, end: citation.end, target })
   }
+  for (const rel of extractRelativeArticleRefs(paragraph)) {
+    if (isQuoted(rel.matchStart) || rel.count !== 1) continue
+    const prefix = EXPLICIT.exec(paragraph.slice(0, rel.matchStart))
+    const rawPath = prefix?.groups?.path
+    const alineaRange =
+      prefix &&
+      /(?:premier|deuxième|troisième|\d+e) à dernier alinéas? ?$/u.test(
+        paragraph.slice(Math.max(0, prefix.index - 50), prefix.index),
+      )
+    const path = rawPath && (alineaRange ? `deuxième alinéa du ${rawPath}` : rawPath)
+    if (!prefix || !path || isQuoted(prefix.index)) continue
+    const resolved = resolveRelativeArticle(ctx, source, rel)
+    if (resolved.status !== 'resolu' || resolved.targets.length !== 1) {
+      incomplete.add(source.id)
+      continue
+    }
+    references.push({
+      path: pathOf(path),
+      start: prefix.index,
+      end: rel.end,
+      target: resolved.targets[0] as Version,
+      implicitRelative: rel.raw,
+    })
+  }
   for (const match of paragraph.matchAll(SELF)) {
     if (isQuoted(match.index)) continue
     const path = pathOf(match.groups?.path ?? '')
@@ -279,6 +311,9 @@ function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
         const citation = excerptAround(paragraph, ref.start, ref.end)
         const hints = hintsAround(paragraph, ref.start, ref.end).filter((h) => HISTORICAL.has(h.id))
         const self = ref.implicit ? "Le rattachement à l'article citant est implicite." : ''
+        const relative = ref.implicitRelative
+          ? `La cible a été résolue par position dans la section (« ${ref.implicitRelative} »).`
+          : ''
         const history = hints.length
           ? 'La rédaction citée peut être antérieure ou relever d’une disposition transitoire.'
           : ''
@@ -326,6 +361,7 @@ function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
               'Indice fort si au moins deux subdivisions du même niveau sont lues dans la portée sans difficulté reconnue. Les renvois ordinaux, les marqueurs incertains et les subdivisions retrouvées sous un autre parent donnent un indice faible.',
               history,
               self,
+              relative,
             ]
               .filter(Boolean)
               .join(' '),

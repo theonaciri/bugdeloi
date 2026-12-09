@@ -25,12 +25,85 @@ export interface ArticleRow {
   id: string
   textId: string
   num: string | null
+  sectionId?: string | null
+  position?: number
   cgiAnnex?: boolean | null
   etat: string | null
   dateDebut: string | null
   dateFin: string | null
   versionIds: string[]
   textSha256: string
+}
+
+export interface SectionRow {
+  id: string
+  textId: string
+  parentId: string | null
+  path: string
+  depth: number
+  position: number
+  title: string
+  etat?: string | null
+  dateDebut?: string | null
+  dateFin?: string | null
+}
+
+export type SectionKind =
+  | 'partie'
+  | 'livre'
+  | 'titre'
+  | 'chapitre'
+  | 'section'
+  | 'sous-section'
+  | 'paragraphe'
+  | 'sous-paragraphe'
+
+export interface SectionNode {
+  id: string
+  textId: string
+  parentId: string | null
+  path: string
+  depth: number
+  position: number
+  title: string
+  kind: SectionKind | null
+  /** Articles en vigueur rattachés directement à cette section, triés par `position`. */
+  articles: Version[]
+  /** Sections filles directes en vigueur, triées par `position`. */
+  children: SectionNode[]
+  /** Vrai si deux articles en vigueur de cette section partagent la même `position`. */
+  ambiguousOrder: boolean
+}
+
+export interface SectionIndex {
+  sections: Map<string, SectionNode>
+  articleSection: Map<string, { sectionId: string; position: number; index: number }>
+  articlesInSubtree(sectionId: string): Version[]
+}
+
+const sectionIndexes = new WeakMap<SweepContext, SectionIndex>()
+
+/** Index des sections LEGI associé au contexte, si les sections ont été chargées. */
+export function sectionIndexOf(ctx: SweepContext): SectionIndex | undefined {
+  return sectionIndexes.get(ctx)
+}
+
+export function classifySectionKind(title: string): SectionKind | null {
+  const t = title.trim()
+  if (/^sous-section(?![\p{L}])/iu.test(t)) return 'sous-section'
+  if (/^section(?![\p{L}])/iu.test(t)) return 'section'
+  if (/^chapitre(?![\p{L}])/iu.test(t)) return 'chapitre'
+  if (/^titre(?![\p{L}])/iu.test(t)) return 'titre'
+  if (/^livre(?![\p{L}])/iu.test(t)) return 'livre'
+  if (/^sous-paragraphe(?![\p{L}])/iu.test(t)) return 'sous-paragraphe'
+  if (/^paragraphe(?![\p{L}])/iu.test(t)) return 'paragraphe'
+  if (
+    /^(?:partie(?![\p{L}])|(?:première|deuxième|troisième|quatrième|cinquième|\d+(?:re|ère|e|ème))\s+partie(?![\p{L}]))/iu.test(
+      t,
+    )
+  )
+    return 'partie'
+  return null
 }
 
 export interface ContentRow {
@@ -48,6 +121,7 @@ export interface ContextInput {
    * d'une projection possible du code citant.
    */
   upcomingContents?: ContentRow[]
+  sections?: SectionRow[]
   citations: LinkRow[]
   endOfLife: LinkRow[]
 }
@@ -210,7 +284,7 @@ export function buildContext(input: ContextInput): SweepContext {
     return m
   }
 
-  return {
+  const ctx: SweepContext = {
     codes: input.codes,
     versions,
     lineageOf,
@@ -220,6 +294,95 @@ export function buildContext(input: ContextInput): SweepContext {
     citations: group(input.citations),
     endOfLife: group(input.endOfLife),
   }
+  if (input.sections?.length) {
+    sectionIndexes.set(ctx, buildSectionIndex(input.sections, input.articles, versions, asOfByText))
+  }
+  return ctx
+}
+
+function buildSectionIndex(
+  sectionRows: SectionRow[],
+  articleRows: ArticleRow[],
+  versions: Map<string, Version>,
+  asOfByText: Map<string, string>,
+): SectionIndex {
+  const sections = new Map<string, SectionNode>()
+  for (const row of sectionRows) {
+    const asOf = asOfByText.get(row.textId)
+    if (
+      asOf &&
+      (row.etat !== undefined || row.dateDebut !== undefined || row.dateFin !== undefined) &&
+      !isInForce(
+        { etat: row.etat ?? null, dateDebut: row.dateDebut ?? null, dateFin: row.dateFin ?? null },
+        asOf,
+      )
+    ) {
+      continue
+    }
+    sections.set(row.id, {
+      id: row.id,
+      textId: row.textId,
+      parentId: row.parentId,
+      path: row.path,
+      depth: row.depth,
+      position: row.position,
+      title: row.title,
+      kind: classifySectionKind(row.title),
+      articles: [],
+      children: [],
+      ambiguousOrder: false,
+    })
+  }
+
+  for (const node of sections.values()) {
+    if (node.parentId) sections.get(node.parentId)?.children.push(node)
+  }
+  for (const node of sections.values()) {
+    node.children.sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+  }
+
+  const posByArticle = new Map<string, { sectionId: string; position: number }>()
+  for (const row of articleRows) {
+    if (!row.sectionId || row.position === undefined) continue
+    const v = versions.get(row.id)
+    if (!v?.inForce) continue
+    const sec = sections.get(row.sectionId)
+    if (!sec) continue
+    sec.articles.push(v)
+    posByArticle.set(v.id, { sectionId: row.sectionId, position: row.position })
+  }
+
+  const articleSection = new Map<string, { sectionId: string; position: number; index: number }>()
+  for (const sec of sections.values()) {
+    sec.articles.sort((a, b) => {
+      const pa = posByArticle.get(a.id)?.position ?? 0
+      const pb = posByArticle.get(b.id)?.position ?? 0
+      return pa - pb || a.id.localeCompare(b.id)
+    })
+    const seenPositions = new Set<number>()
+    for (const [index, v] of sec.articles.entries()) {
+      const pos = posByArticle.get(v.id)?.position ?? 0
+      if (seenPositions.has(pos)) sec.ambiguousOrder = true
+      seenPositions.add(pos)
+      articleSection.set(v.id, { sectionId: sec.id, position: pos, index })
+    }
+  }
+
+  const subtreeCache = new Map<string, Version[]>()
+  const articlesInSubtree = (sectionId: string): Version[] => {
+    const cached = subtreeCache.get(sectionId)
+    if (cached) return cached
+    const node = sections.get(sectionId)
+    if (!node) return []
+    const out: Version[] = [...node.articles]
+    for (const child of node.children) {
+      out.push(...articlesInSubtree(child.id))
+    }
+    subtreeCache.set(sectionId, out)
+    return out
+  }
+
+  return { sections, articleSection, articlesInSubtree }
 }
 
 const shortOf = (textId: string) => Object.values(CODES).find((c) => c.id === textId)?.short ?? textId
@@ -265,6 +428,8 @@ export async function loadContext(db: Db): Promise<SweepContext> {
       id: legalArticle.id,
       textId: legalArticle.textId,
       num: legalArticle.num,
+      sectionId: legalArticle.sectionId,
+      position: legalArticle.position,
       // Le placement de la projection ne renseigne pas les anciennes versions sans section.
       cgiAnnex: sql<boolean | null>`case
         when legal_article.text_id = ${CODES.CGI.id} and legal_article.section_id is null then null
@@ -281,6 +446,21 @@ export async function loadContext(db: Db): Promise<SweepContext> {
       textSha256: legalArticle.textSha256,
     })
     .from(legalArticle)
+
+  const sections: SectionRow[] = await db
+    .select({
+      id: legalSection.id,
+      textId: legalSection.textId,
+      parentId: legalSection.parentId,
+      path: sql<string>`${legalSection.path}::text`,
+      depth: legalSection.depth,
+      position: legalSection.position,
+      title: legalSection.title,
+      etat: legalSection.etat,
+      dateDebut: legalSection.dateDebut,
+      dateFin: legalSection.dateFin,
+    })
+    .from(legalSection)
 
   // Contenu : uniquement les versions en vigueur selon le prédicat SQL commun.
   const contents: ContentRow[] = await db
@@ -352,6 +532,7 @@ export async function loadContext(db: Db): Promise<SweepContext> {
     articles,
     contents,
     upcomingContents,
+    sections,
     citations: citationRows.map(strip),
     endOfLife: endRows.map(strip),
   })

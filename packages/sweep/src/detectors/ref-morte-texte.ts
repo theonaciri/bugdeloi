@@ -13,6 +13,7 @@
 import { legifranceArticleUrl } from '@bugdeloi/core/legi'
 import { hintsAround, legalUnit, lineageRef, versionRef } from '../certificate.ts'
 import { citationsOf, type TextCitation } from '../citations.ts'
+import { resolveImplicitRefs } from '../implicit-refs.ts'
 import { deadSubtype, inForceWithNum, lineagesWithNum, statusOf } from '../resolve.ts'
 import { excerptAround } from '../text.ts'
 import type {
@@ -26,7 +27,7 @@ import type {
 } from '../types.ts'
 
 export const NAME = 'ref-morte-texte'
-export const VERSION = '1.1.0'
+export const VERSION = '1.1.1'
 
 const PREFIXED = /^[ldra]\d/
 const MAX_OCCURRENCES = 8
@@ -62,14 +63,43 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
     couples_vivants: 0,
     couples_a_venir: 0,
     couples_morts: 0,
+    renvois_implicites_extraits: 0,
+    renvois_implicites_resolus: 0,
+    renvois_implicites_non_resolus: 0,
   }
   const subtypes: Record<string, number> = {}
   const designations: Record<string, number> = {}
+  const unresolvedImplicitNotes: Array<Record<string, unknown>> = []
 
   for (const source of ctx.inForce) {
     if (options.only && !options.only.has(source.id)) continue
     if (options.codes && !options.codes.has(source.code)) continue
     stats.articles_controles++
+    const implicit = resolveImplicitRefs(ctx, source)
+    for (const rel of implicit.relativeArticles) {
+      stats.renvois_implicites_extraits++
+      if (rel.status === 'resolu') {
+        stats.renvois_implicites_resolus++
+      } else {
+        stats.renvois_implicites_non_resolus++
+        if (
+          rel.reason === 'premier_article_section' ||
+          rel.reason === 'dernier_article_section' ||
+          rel.reason === 'ordre_ambigu' ||
+          rel.reason === 'aucun_article_precedent' ||
+          rel.reason === 'aucun_article_suivant'
+        ) {
+          unresolvedImplicitNotes.push({
+            source_id: source.id,
+            num: source.num,
+            code: source.code,
+            cited: rel.ref.raw,
+            reason: rel.reason,
+            section_id: rel.sectionId,
+          })
+        }
+      }
+    }
     const groups = new Map<string, { textId: string; num: string; cits: TextCitation[] }>()
     for (const c of citationsOf(source)) {
       stats.citations_extraites++
@@ -112,6 +142,9 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
   return {
     candidates,
     stats: { ...stats, candidats_par_sous_type: subtypes, candidats_par_designation: designations },
+    ...(unresolvedImplicitNotes.length
+      ? { notes: { renvois_implicites_non_resolus: unresolvedImplicitNotes } }
+      : {}),
   }
 }
 
