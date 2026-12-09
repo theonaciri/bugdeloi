@@ -77,6 +77,9 @@
   lancés à la demande. Les limites de lecture des subdivisions et l’absence des règlements hors
   codes dans la projection empêchent leur activation par défaut à ce stade. Voir
   [le tri du balayage](notes/sweep.md#renvois-vers-des-subdivisions).
+- 2026-12-09: **L'accueil énonce le but : cartographier toute la loi calculable.** Une carte schématique
+  (articles, renvois, repères) et cinq dessins montrent les sortes d'anomalies recherchées. Chaque dessin
+  mène à sa liste et affiche le compte réel par type (`snapshot.findings.byType`), ou « Aucun constat à ce jour ».
 - 2026-12-09: **Renvois à une définition (« au sens de l'article N »).** Le détecteur `definitions` vérifie que
   la version de l'article N applicable à la même date, aujourd'hui ou à l'entrée en vigueur d'une version à venir,
   emploie encore la notion. Les candidats sont classés NUMEROTATION, sous-type `renvoi_sans_definition`, sans
