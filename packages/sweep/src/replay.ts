@@ -24,6 +24,9 @@ export interface ReplayResult {
   differences: string[]
   /** Valeurs stockée et recalculée à chacun de ces chemins (au plus 25). */
   changes: Change[]
+  /** Preuve recalculée complète quand elle diffère (aucune limite de chemins), sinon null. */
+  recomputedProof: unknown
+
   /** Force de l'indice recalculée (null si le rejeu ne produit pas le finding). */
   recomputedSignal: string | null
   note: string
@@ -81,6 +84,7 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
       recomputedProofSha256: null,
       differences: [],
       changes: [],
+      recomputedProof: null,
       recomputedSignal: null,
       note: !detector
         ? `Détecteur « ${name} » absent de ce dépôt.`
@@ -104,6 +108,7 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
       recomputedProofSha256: null,
       differences: [],
       changes: [],
+      recomputedProof: null,
       recomputedSignal: null,
       note: "L'exécution n'a pas couvert entièrement la traduction de cette source (échec ou interruption) : le rejeu ne conclut pas.",
     }
@@ -116,6 +121,7 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
       recomputedProofSha256: null,
       differences: [],
       changes: [],
+      recomputedProof: null,
       recomputedSignal: null,
       note: legiState.same
         ? 'Le détecteur ne produit plus cette anomalie sur une base pourtant identique (changement de détecteur ?).'
@@ -132,6 +138,7 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
     recomputedProofSha256: recomputed,
     differences: changes.map((c) => c.path),
     changes,
+    recomputedProof: same ? null : match.proof,
     recomputedSignal: match.signal ?? null,
     note: same
       ? legiState.same

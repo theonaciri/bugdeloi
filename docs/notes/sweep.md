@@ -54,7 +54,8 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
      balayage conserve ce finding et ne réécrit pas un certificat connu : la preuve et le signal restent ceux
      du premier constat (pour une falaise, l'empreinte ne contient ni le saut ni le signal). Le rejeu affiche,
      pour chaque chemin modifié, la valeur stockée et la valeur recalculée (`changes`), ainsi que l'indice
-     recalculé (`recomputedSignal`) ; on les consigne dans le compte rendu du retour arrière. Une preuve différente ne
+     recalculé (`recomputedSignal`) et, avec `--json`, la preuve recalculée complète (`recomputedProof`, sans
+     limite de chemins) ; on les consigne dans le compte rendu du retour arrière. Une preuve différente ne
      justifie ni retrait ni rejet ;
    - `introuvable` : l'empreinte n'est plus produite. Le détecteur exécute toutes les traductions du corpus
      qui citent l'article. Une exécution en échec, ou une traduction sans champ hors `#[test]` (rien n'est
