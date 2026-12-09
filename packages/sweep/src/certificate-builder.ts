@@ -40,9 +40,7 @@ export function buildCertificate(
     type: c.type,
     subtype: c.subtype,
     legal_units: c.legalUnits,
-    ...((c.signal ?? c.certificateDetails?.signal)
-      ? { signal: c.signal ?? c.certificateDetails?.signal }
-      : {}),
+    ...(c.signal ? { signal: c.signal } : {}),
     ...(c.certificateDetails?.comparaisons ? { comparaisons: c.certificateDetails.comparaisons } : {}),
     fingerprint,
     source_id: c.sourceId,

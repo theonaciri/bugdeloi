@@ -98,6 +98,8 @@ test('un témoin à delta nul et une baisse faible produisent un seul certificat
   expect(result.stats).toEqual({ paires: 2, baisses: 1 })
   const [c] = result.candidates
   if (!c) throw new Error('Candidat attendu.')
+  // L'indice est dans le champ commun, lu aussi par le rejeu (`recomputedSignal`).
+  expect(c.signal).toBe('faible')
   const certificat = buildCertificate(detector, c, fingerprintOf(detector, c), ctx, null, 'F-test')
   expect(certificat).toMatchObject({
     type: 'FALAISE',

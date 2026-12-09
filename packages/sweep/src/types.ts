@@ -88,7 +88,6 @@ export interface Candidate {
   /** Tout ce qui est déterministe : recalculable depuis la base. Hachée pour le rejeu. */
   proof: Record<string, unknown>
   certificateDetails?: {
-    signal?: 'fort' | 'moyen' | 'faible'
     pinned?: Record<string, unknown>
     comparaisons?: Record<string, unknown>
   }

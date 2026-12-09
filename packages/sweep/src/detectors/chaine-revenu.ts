@@ -68,8 +68,9 @@ function scan(ctx: SweepContext, _options: ScanOptions = {}, prepared?: unknown)
         fingerprintParts: [sourceId, mois, hashOf([profil, entreeA, entreeB, sortieA, sortieB])],
         claim: `Dans le calcul Catala de cette paire de paies, 1 € brut supplémentaire réduit le salaire annuel net après impôt de ${(-delta / 100).toFixed(2).replace('.', ',')} €.`,
         proof: preuve,
+        // Champ commun : le certificat et le rejeu lisent le même indice.
+        signal: classe.signal,
         certificateDetails: {
-          ...classe,
           pinned: { ...rejeu.pins, corpus_commit: rejeu.corpusCommit },
           comparaisons: rejeu.comparaisons,
         },
