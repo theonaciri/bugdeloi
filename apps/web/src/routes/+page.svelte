@@ -60,7 +60,11 @@ const GOAL_KINDS: { kind: AnomalyKind; title: string; line: string }[] = [
     title: 'Règles contradictoires',
     line: 'Deux alinéas donnent deux résultats pour le même cas.',
   },
-  { kind: 'FALAISE', title: 'Effet de seuil', line: 'Un euro de revenu en plus, et il reste moins à vivre.' },
+  {
+    kind: 'FALAISE',
+    title: 'Effet de seuil',
+    line: 'Un euro de plus fait faire un saut à un montant calculé.',
+  },
   {
     kind: 'CADUC',
     title: 'Période échue',
@@ -211,6 +215,7 @@ const c03Deltas = $derived(
         </li>
       {/each}
     </ul>
+    <p class="text-small"><a href="/methode#compteur-anomalies">Consulter la méthode de comptage</a></p>
   </div>
 </section>
 

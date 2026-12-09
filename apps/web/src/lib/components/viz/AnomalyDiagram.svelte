@@ -49,8 +49,8 @@ let { kind }: { kind: AnomalyKind } = $props()
     <circle class="hot-fill" cx="104" cy="54" r="3.5" />
     <circle class="hot-fill" cx="106" cy="84" r="3.5" />
     <text class="hot-text" x="114" y="64">+ 1 €</text>
-    <text x="190" y="130" text-anchor="end">revenu</text>
-    <text x="28" y="12">reste à vivre</text>
+    <text x="190" y="130" text-anchor="end">entrée en euros</text>
+    <text x="28" y="12">montant</text>
   {:else if kind === 'CONFLIT'}
     <!-- Deux alinéas s'appliquent au même cas et donnent deux résultats. -->
     <g class="doc">
