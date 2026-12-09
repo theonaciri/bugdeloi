@@ -1,15 +1,18 @@
+import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 const identifier = /^[a-z][a-z0-9_]*$/i
 export const mappingId = /^LEGIARTI\d{12}\.v[1-9]\d*$/
 const legalUnit = /^LEGIARTI\d{12}@\d{4}-\d{2}-\d{2}$/
 const sourceFile = /^(?:[a-z0-9_-]+\/)+[a-z0-9_-]+\.catala_fr$/
+const domains = ['ir', 'prestations', 'autre'] as const
 const sourceFields = [
   'revenuEuros',
   'situationFamiliale',
   'agesEnfants',
   'appreciationVitSeul',
   'domicileFiscal',
+  'dateApplication',
 ]
 
 function invalid(field: string): never {
@@ -71,11 +74,13 @@ export function parseMapping(data: unknown) {
     if (tolerance < 0) invalid('tolerance')
     const optionalField = (key: string) =>
       row[key] === undefined ? undefined : string(row[key], key, identifier)
-    const conversion = choice(row.conversion, 'conversion', ['decimal', 'money'])
-    const unit = choice(row.unit, 'unit', ['part', 'EUR'])
+    const conversion = choice(row.conversion, 'conversion', ['decimal', 'money', 'integer', 'bool'])
+    const unit = choice(row.unit, 'unit', ['part', 'EUR', 'bool', 'ratio', 'jour'])
     if ((conversion === 'money') !== (unit === 'EUR')) invalid('unit')
+    if ((conversion === 'bool') !== (unit === 'bool')) invalid('unit')
     return {
       id: string(row.id, 'output.id', identifier),
+      label: row.label === undefined ? undefined : string(row.label, 'output.label'),
       catala: string(row.catala, 'output.catala', identifier),
       openfisca: string(row.openfisca, 'output.openfisca', identifier),
       subtract: optionalField('subtract'),
@@ -106,6 +111,7 @@ export function parseMapping(data: unknown) {
   )
   return {
     id,
+    domain: o.domain === undefined ? ('ir' as const) : choice(o.domain, 'domain', domains),
     interface: string(o.interface, 'interface', /^\p{L}[\p{L}\p{N}_]*@v[1-9]\d*$/u),
     legalUnits,
     catala: {
@@ -153,4 +159,14 @@ export async function loadMapping(id: string) {
   const mapping = parseMapping(await Bun.file(join(import.meta.dir, '../mappings', `${id}.json`)).json())
   if (mapping.id !== id) invalid('id du fichier')
   return mapping
+}
+
+/** Liste les identifiants de correspondances versionnées disponibles dans `packages/compare/mappings/`. */
+export function listMappings(): string[] {
+  const dir = join(import.meta.dir, '../mappings')
+  return readdirSync(dir)
+    .filter((file) => file.endsWith('.json'))
+    .map((file) => file.slice(0, -'.json'.length))
+    .filter((id) => mappingId.test(id))
+    .sort()
 }

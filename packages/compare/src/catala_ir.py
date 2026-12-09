@@ -29,6 +29,10 @@ def run(mod, rt, req):
             return rt.Money(value * 100)
         if kind == "count":
             return rt.Integer(len(value))
+        if kind == "Int":
+            return rt.Integer(int(value))
+        if kind == "Decimal":
+            return rt.Decimal(value)
         if kind == "Bool":
             return rt.Bool(value)
         enum = getattr(mod, kind)
@@ -48,7 +52,15 @@ def run(mod, rt, req):
             value = getattr(output, field["catala"])
             if "subtract" in field:
                 value -= getattr(output, field["subtract"])
-            values[field["id"]] = int(value) / 100 if field["conversion"] == "money" else float(value)
+            conv = field["conversion"]
+            if conv == "money":
+                values[field["id"]] = int(value) / 100
+            elif conv == "integer":
+                values[field["id"]] = int(value)
+            elif conv == "bool":
+                values[field["id"]] = 1.0 if bool(value) else 0.0
+            else:
+                values[field["id"]] = float(value)
         return {"scenario": scenario, "values": values}
 
     def around(anchor):
@@ -69,9 +81,9 @@ def run(mod, rt, req):
             for amount in entry["euros"]:
                 incomes.update(around(amount))
         if "brackets" in rules:
-            parts_field = next(out["catala"] for out in mapping["outputs"] if out["id"] == "parts")
-            actual = float(getattr(output(0), parts_field))
-            reference = float(getattr(evaluate({**profile, "agesEnfants": []}), parts_field))
+            parts_field = next((out["catala"] for out in mapping["outputs"] if out["id"] == "parts"), None)
+            actual = float(getattr(output(0), parts_field)) if parts_field else 1.0
+            reference = float(getattr(evaluate({**profile, "agesEnfants": []}), parts_field)) if parts_field else 1.0
             for amount in rules["brackets"]["euros"]:
                 for parts in {actual, reference}:
                     incomes.update(around(math.floor(amount * parts + 0.5)))

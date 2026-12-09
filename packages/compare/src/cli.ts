@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm'
 import { type Certificate, candidates, compare, replay, type Simulator } from './compare.ts'
 import { dgfipEngine } from './dgfip.ts'
 import { assertPythonLock, catalaImage, corpusHead, engines, parseScenario, pythonLock } from './engines.ts'
-import { loadMapping, mappingId, record } from './mapping.ts'
+import { listMappings, loadMapping, mappingId, record } from './mapping.ts'
 import { report, type Summary, summarize } from './report.ts'
 import { persistCandidates, proofLevels } from './storage.ts'
 
@@ -127,8 +127,13 @@ if (import.meta.main) {
   try {
     const [command, ...args] = process.argv.slice(2)
     const engine = args.includes('--dgfip-m') ? 'dgfip_m' : 'openfisca'
-    if (command === 'run' && args.every((a) => a === '--write' || a === '--dgfip-m' || mappingId.test(a))) {
-      const ids = [...new Set(args.filter((a) => mappingId.test(a)))]
+    if (
+      command === 'run' &&
+      args.every((a) => a === '--write' || a === '--dgfip-m' || a === '--all' || mappingId.test(a))
+    ) {
+      const ids = args.includes('--all')
+        ? listMappings()
+        : [...new Set(args.filter((a) => mappingId.test(a)))]
       await run(ids.length ? ids : ['LEGIARTI000053542636.v1'], args.includes('--write'), engine)
     } else if (command === 'replay' && args.length === 1 && args[0]) {
       await replayFile(args[0])
@@ -136,7 +141,7 @@ if (import.meta.main) {
       console.log(await Bun.file(reportFile(engine)).text())
     } else {
       throw new Error(
-        'Usage : compare run [LEGIARTI….vN …] [--dgfip-m] [--write] | replay <certificat.json|C09/C10-empreinte|F-AAAA-NNNN> | report [--dgfip-m]',
+        'Usage : compare run [LEGIARTI….vN …] [--all] [--dgfip-m] [--write] | replay <certificat.json|C09/C10-empreinte|F-AAAA-NNNN> | report [--dgfip-m]',
       )
     }
   } catch (error) {
