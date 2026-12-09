@@ -1,5 +1,6 @@
+import { lstatSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { sha256Hex } from '@bugdeloi/core/legi'
 import { foyerIR } from '../../../../replications/c0.8-openfisca/scenarios.ts'
 import irMapping from '../../../compare/mappings/LEGIARTI000053542636.v1.json'
@@ -18,10 +19,38 @@ const postesOpenFisca = [
   'impot_revenu_restant_a_payer',
 ] as const
 
+// Un moteur de comparaison s'exécute avec les droits du balayage : on ne lance qu'une installation
+// dont chaque dossier, depuis la racine qui la contient, appartient à l'utilisateur courant ou à root,
+// n'est pas modifiable par les autres, et ne l'est par le groupe que s'il s'agit du groupe principal
+// de l'utilisateur.
+export function installationFiable(
+  dir: string,
+  path: string,
+  uid = process.getuid?.(),
+  gid = process.getgid?.(),
+) {
+  if (uid === undefined || relative(dir, path).startsWith('..')) return false
+  const chemins: string[] = []
+  for (let p = path; ; p = dirname(p)) {
+    chemins.push(p)
+    if (p === dir || p === dirname(p)) break
+  }
+  return chemins.every((p) => {
+    const stat = lstatSync(p, { throwIfNoEntry: false })
+    if (stat === undefined || (stat.uid !== uid && stat.uid !== 0)) return false
+    // Les droits d'un lien symbolique ne servent pas : seul son propriétaire compte.
+    if (stat.isSymbolicLink()) return true
+    return (stat.mode & 0o002) === 0 && ((stat.mode & 0o020) === 0 || stat.gid === gid)
+  })
+}
+
 async function disponible(chemin: string) {
   for (const dir of [racine, clone]) {
     const path = resolve(dir, chemin)
-    if (await Bun.file(path).exists()) return path
+    if (!(await Bun.file(path).exists())) continue
+    if (!installationFiable(dir, path))
+      throw new Error(`Installation non fiable (propriétaire ou droits d'écriture) : ${path}`)
+    return path
   }
   return undefined
 }

@@ -32,6 +32,8 @@ function scan(ctx: SweepContext, _options: ScanOptions = {}, prepared?: unknown)
       throw new Error(`Unité légale absente de la projection : ${unit}`)
     return { ...versionRef(version), text_sha256: version.textSha256 }
   })
+  const source = versions.find((version) => version.id === sourceId)
+  if (!source) throw new Error(`Article source absent de la chaîne : ${sourceId}`)
   const candidates: Candidate[] = []
   const traces = paires.map(({ id, a, b }) => {
     const entreeA = trajectoires[a]
@@ -52,6 +54,7 @@ function scan(ctx: SweepContext, _options: ScanOptions = {}, prepared?: unknown)
       trajectoireB: { entrees: entreeB, sorties: sortieB },
       deltaCentimes: delta,
       basculeRecouvrement,
+      source,
       versions,
       ...rejeu.pins,
     }

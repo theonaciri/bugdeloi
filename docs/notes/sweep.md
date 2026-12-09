@@ -171,7 +171,10 @@ blanc recalcule aussi les comparaisons si les outils sont présents dans le dép
 le clone de `nightly-compare.sh` (`BUGDELOI_COMPARE_DIR`). OpenFisca repart des bruts. Mlang reçoit
 les revenus nets imposables aux euros entiers selon le pont C0.10. Le certificat conserve les
 versions, les mesures et les écarts des comparateurs disponibles. Les résultats des comparateurs
-restent hors de l’empreinte du rejeu Catala.
+restent hors de l’empreinte du rejeu Catala. Un comparateur tourne avec les droits du balayage :
+il n’est lancé que si chaque dossier de son chemin appartient à l’utilisateur courant ou à root et
+n’est modifiable ni par les autres, ni par un groupe autre que le groupe principal de l’utilisateur.
+Sinon la comparaison est consignée en échec.
 
 | Cas                   | Brut de décembre | RNI annuel fourni | Net annuel avant IR | IR recouvré par Catala | Net annuel après IR |
 | --------------------- | ---------------: | ----------------: | ------------------: | ---------------------: | ------------------: |

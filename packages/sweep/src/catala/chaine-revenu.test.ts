@@ -1,8 +1,13 @@
 import { expect, test } from 'bun:test'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { findingEvidence } from '@bugdeloi/core/finding-certificate'
 import { buildCertificate, fingerprintOf } from '../certificate-builder.ts'
 import { detector } from '../detectors/chaine-revenu.ts'
 import { ctxOf, TEXT_B } from '../fixtures.ts'
-import { classement, legalUnits, lireTrajectoire, moisDuPas, type Sortie } from './chaine-revenu.ts'
+import { installationFiable } from './chaine-comparaisons.ts'
+import { classement, legalUnits, lireTrajectoire, moisDuPas, type Sortie, sourceId } from './chaine-revenu.ts'
 
 function synthetique(brut: number) {
   return lireTrajectoire({
@@ -107,4 +112,24 @@ test('un témoin à delta nul et une baisse faible produisent un seul certificat
     comparaisons,
     pinned: pins,
   })
+  expect(findingEvidence(certificat).source?.id).toBe(sourceId)
+  expect((certificat.proof as { versions: unknown[] }).versions).toHaveLength(legalUnits.length)
+})
+
+test('une installation de comparaison modifiable par un tiers n’est pas lancée', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chaine-'))
+  const bin = join(dir, 'venv/bin')
+  mkdirSync(bin, { recursive: true, mode: 0o755 })
+  const python = join(bin, 'python')
+  writeFileSync(python, '', { mode: 0o755 })
+  expect(installationFiable(dir, python)).toBe(true)
+  chmodSync(bin, 0o777)
+  expect(installationFiable(dir, python)).toBe(false)
+  chmodSync(bin, 0o775)
+  expect(installationFiable(dir, python)).toBe(true)
+  expect(installationFiable(dir, python, process.getuid?.(), 123_456)).toBe(false)
+  chmodSync(bin, 0o755)
+  expect(installationFiable(dir, python, 123_456)).toBe(false)
+  expect(installationFiable(join(dir, 'venv'), join(dir, 'autre'))).toBe(false)
+  rmSync(dir, { recursive: true })
 })
