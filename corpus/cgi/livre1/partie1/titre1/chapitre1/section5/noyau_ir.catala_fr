@@ -166,22 +166,47 @@ champ d'application CalculImpôtRevenu:
   définition barème_référence.revenu_par_part égal à revenu_imposable_arrondi / parts.parts_de_référence
   définition impôt_référence égal à barème_référence.cotisation_par_part * parts.parts_de_référence
 
-  définition plafond_avantage_qf égal à
-    # Article 197 (LEGIARTI000053542636), I.2 : nombre de demi-parts supplémentaires.
+  # Article 197 (LEGIARTI000053542636), I.2, premier alinéa : 1 807 € par demi-part supplémentaire.
+  # Règle générale, pour les contribuables qui ne sont pas veufs avec enfants à charge.
+  étiquette plafond_qf_par_demi_part
+  définition plafond_avantage_qf sous condition non parts.veuf_avec_enfants conséquence égal à
+    # Article 197 (LEGIARTI000053542636), I.2 : demi-parts supplémentaires = 2 × (parts − parts de référence).
     soit demi_parts_supp égal à (parts.nombre_de_parts - parts.parts_de_référence) * 2,0 dans
-    # Article 197 (LEGIARTI000053542636), I.2 : 4 262 € (parent isolé), 1 807 € par demi-part, +2 011 € (veuf).
-    soit plafond_base égal à
-      si parts.parent_isolé alors 4 262€ + (demi_parts_supp - 2,0) * 1 807€
-      sinon demi_parts_supp * 1 807€
-    dans
-    # Article 197 (LEGIARTI000053542636), I.2, dernier alinéa : réduction complémentaire de 2 011 € pour les veufs.
-    soit bonus_veuf égal à si parts.veuf_avec_enfants alors 2 011€ sinon 0€ dans
-    plafond_base + bonus_veuf
+    # Article 197 (LEGIARTI000053542636), I.2, premier alinéa : 1 807 € par demi-part.
+    demi_parts_supp * 1 807€
 
+  # Article 197 (LEGIARTI000053542636), I.2, dernier alinéa : réduction complémentaire de 2 011 € pour le veuf
+  # ayant des enfants à charge (part supplémentaire de l'article 194 I), s'ajoutant aux demi-parts.
+  définition plafond_avantage_qf sous condition parts.veuf_avec_enfants conséquence égal à
+    # Article 197 (LEGIARTI000053542636), I.2 : demi-parts supplémentaires = 2 × (parts − parts de référence).
+    soit demi_parts_supp égal à (parts.nombre_de_parts - parts.parts_de_référence) * 2,0 dans
+    # Article 197 (LEGIARTI000053542636), I.2, dernier alinéa : 2 011 € pour la part supplémentaire du veuf.
+    demi_parts_supp * 1 807€ + 2 011€
+
+  # Article 197 (LEGIARTI000053542636), I.2, « Toutefois » : pour les contribuables célibataires ou divorcés
+  # répondant au II de l'article 194 (parent isolé), la réduction au titre du premier enfant est limitée à 4 262 €,
+  # puis 1 807 € par demi-part au-delà. Le texte vise aussi les contribuables à imposition distincte (art. 6, 4) :
+  # ce statut n'est pas une entrée de l'interface, donc non modélisé (voir la PR).
+  exception plafond_qf_par_demi_part
+  définition plafond_avantage_qf sous condition parts.parent_isolé conséquence égal à
+    # Article 197 (LEGIARTI000053542636), I.2 : demi-parts supplémentaires = 2 × (parts − parts de référence).
+    soit demi_parts_supp égal à (parts.nombre_de_parts - parts.parts_de_référence) * 2,0 dans
+    # Article 197 (LEGIARTI000053542636), I.2, « Toutefois » : 4 262 € pour le premier enfant (parent isolé).
+    4 262€ + (demi_parts_supp - 2,0) * 1 807€
+
+  # Article 197 (LEGIARTI000053542636), I.2 : la réduction est plafonnée ; l'impôt est l'impôt de référence
+  # diminué du plafond, et ne peut être inférieur à l'impôt brut sans plafond (voir l'exception ci-dessous).
+  étiquette impôt_plafonné
   définition impôt_après_plafond_qf égal à
-    # Article 197 (LEGIARTI000053542636), I.2 : l'impôt ne peut être inférieur à impôt_référence - plafond.
-    soit plancher égal à impôt_référence - plafond_avantage_qf dans
-    si plancher > impôt_brut_sans_plafond alors plancher sinon impôt_brut_sans_plafond
+    # Article 197 (LEGIARTI000053542636), I.2, premier alinéa : impôt de référence moins le plafond.
+    impôt_référence - plafond_avantage_qf
+
+  # Article 197 (LEGIARTI000053542636), I.2, « Cette réduction d'impôt ne peut toutefois excéder l'augmentation
+  # de la cotisation d'impôt résultant du plafonnement » : si le plafonnement n'augmente pas la cotisation,
+  # l'impôt reste l'impôt brut sans plafond.
+  exception impôt_plafonné
+  définition impôt_après_plafond_qf sous condition impôt_référence - plafond_avantage_qf < impôt_brut_sans_plafond conséquence égal à
+    impôt_brut_sans_plafond
 
   définition réfaction_outre_mer égal à
     selon domicile_fiscal sous forme
@@ -211,11 +236,16 @@ champ d'application CalculImpôtRevenu:
     # Article 197 (LEGIARTI000053542636), I.4.a : taux de décote 45,25 %.
     forfait - impôt_après_réfaction * 45,25%
 
-  définition décote égal à
-    # Article 197 (LEGIARTI000053542636), I.4.a : dans la limite du montant de l'impôt, si positif.
-    si décote_théorique <= 0€ alors 0€
-    sinon si décote_théorique >= impôt_après_réfaction alors impôt_après_réfaction
-    sinon décote_théorique
+  # Article 197 (LEGIARTI000053542636), I.4.a : pas de décote si la décote théorique n'est pas positive.
+  définition décote sous condition décote_théorique <= 0€ conséquence égal à 0€
+
+  # Article 197 (LEGIARTI000053542636), I.4.a : la décote ne peut excéder le montant de l'impôt.
+  définition décote sous condition décote_théorique > 0€ et décote_théorique >= impôt_après_réfaction
+    conséquence égal à impôt_après_réfaction
+
+  # Article 197 (LEGIARTI000053542636), I.4.a : décote théorique retenue, comprise entre 0 € et l'impôt.
+  définition décote sous condition décote_théorique > 0€ et décote_théorique < impôt_après_réfaction
+    conséquence égal à décote_théorique
 
   définition impôt_net_avant_crédits égal à impôt_après_réfaction - décote
 ```
@@ -437,6 +467,37 @@ champ d'application TestRefactionGuyaneMayotte40:
   # source : CGI article 1657, 1 et 1 bis : 13 054 € mis en recouvrement.
   assertion c.impôt_arrondi_euro = 13 054€
   assertion c.impôt_mis_en_recouvrement = 13 054€
+
+# source : dérivation CGI article 197 I.2 (LEGIARTI000053542636), célibataire à 1 enfant non isolé : pas de « Toutefois ».
+#[test]
+déclaration champ d'application TestUnEnfantNonIsole:
+  c champ d'application CalculImpôtRevenu
+
+champ d'application TestUnEnfantNonIsole:
+  # source : CGI article 197 I.2, premier alinéa, sans exception (parent isolé non retenu).
+  définition c.revenu_net_imposable égal à 60 000€
+  définition c.situation_familiale égal à Célibataire
+  définition c.enfants_à_charge_exclusive_ou_principale égal à 1
+  définition c.appréciation_vit_seul égal à faux
+  définition c.domicile_fiscal égal à Métropole
+  # source : CGI article 194 I, 1,5 part. Plafond 1 807 € : impôt de référence 11 103,99 € - 1 807 € = 9 296,99 €.
+  assertion c.nombre_de_parts = 1,5
+  assertion c.impôt_après_plafond_qf = 9 296,99€
+
+# source : dérivation CGI article 197 I.2, dernier alinéa (LEGIARTI000053542636) : exception « ne peut toutefois excéder ».
+#[test]
+déclaration champ d'application TestPlafondNeDepassePasAugmentation:
+  c champ d'application CalculImpôtRevenu
+
+champ d'application TestPlafondNeDepassePasAugmentation:
+  # source : CGI article 197 I.2, couple à 2 enfants : le plafonnement n'augmente pas la cotisation.
+  définition c.revenu_net_imposable égal à 60 000€
+  définition c.situation_familiale égal à ImpositionCommune
+  définition c.enfants_à_charge_exclusive_ou_principale égal à 2
+  définition c.appréciation_vit_seul égal à faux
+  définition c.domicile_fiscal égal à Métropole
+  # source : CGI article 197 I.2, impôt de référence 4 207,98 € - plafond 3 614 € = 593,98 € < impôt brut 2 772 € : l'impôt reste 2 772 €.
+  assertion c.impôt_après_plafond_qf = 2 772,00€
 
 # source : dérivation CGI article 1657 1 bis (LEGIARTI000051219510), avant falaise 61 €.
 #[test]
