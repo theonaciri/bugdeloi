@@ -1,0 +1,150 @@
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { sha256Hex } from '@bugdeloi/core/legi'
+import { foyerIR } from '../../../../replications/c0.8-openfisca/scenarios.ts'
+import irMapping from '../../../compare/mappings/LEGIARTI000053542636.v1.json'
+import { dgfipEngine } from '../../../compare/src/dgfip.ts'
+import { parseMapping } from '../../../compare/src/mapping.ts'
+import { lireTrajectoire, profil, type Sortie, trajectoires } from './chaine-revenu.ts'
+
+const racine = resolve(import.meta.dir, '../../../..')
+const clone = process.env.BUGDELOI_COMPARE_DIR ?? join(homedir(), '.local/share/bugdeloi/compare')
+const postesOpenFisca = [
+  'rni',
+  'ir_brut',
+  'ir_plaf_qf',
+  'decote_gain_fiscal',
+  'ip_net',
+  'impot_revenu_restant_a_payer',
+] as const
+
+async function disponible(chemin: string) {
+  for (const dir of [racine, clone]) {
+    const path = resolve(dir, chemin)
+    if (await Bun.file(path).exists()) return path
+  }
+  return undefined
+}
+
+async function comparerOpenFisca(sorties: Sortie[]) {
+  const python = await disponible('replications/c0.8-openfisca/.venv/bin/python')
+  if (!python) return { statut: 'indisponible', motif: 'Environnement Python C0.9 absent.' }
+  const script = join(import.meta.dir, 'chaine_openfisca.py')
+  const brut = trajectoires.map((t) => t.paies.map((p) => p.salaire_de_base))
+  const execution = Bun.spawnSync([python, '-I', '-B', script], {
+    stdin: Buffer.from(JSON.stringify(brut)),
+    timeout: 120_000,
+    env: { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' },
+  })
+  if (execution.exitCode !== 0) throw new Error(execution.stderr.toString().trim().slice(-800))
+  const sortie = JSON.parse(execution.stdout.toString()) as {
+    versions: Record<string, string>
+    resultats: Array<{ paies: unknown; ir: Record<(typeof postesOpenFisca)[number], number>; parts: number }>
+  }
+  if (sortie.resultats.length !== sorties.length) throw new Error('Nombre de sorties OpenFisca incohérent.')
+  return {
+    statut: 'compare',
+    versions: sortie.versions,
+    adaptateur_sha256: sha256Hex(await Bun.file(script).text()),
+    lignes: sorties.map((catala, i) => {
+      const row = sortie.resultats[i]
+      const fixture = trajectoires[i]
+      if (
+        !row ||
+        !fixture ||
+        !Number.isFinite(row.parts) ||
+        !postesOpenFisca.every((poste) => Number.isSafeInteger(row.ir?.[poste]))
+      )
+        throw new Error('Sortie OpenFisca incomplète.')
+      const of = lireTrajectoire({ paies: row.paies, revenuNetImposableCentimes: row.ir.rni })
+      const ecartsPaie = of.paies.flatMap((paie, j) => {
+        const attendue = fixture.paies[j]
+        if (!attendue) throw new Error('Paie absente.')
+        return Object.keys(attendue).flatMap((key) => {
+          const champ = key as keyof typeof paie
+          if (champ === 'mois') return []
+          const ecartCentimes = paie[champ] - attendue[champ]
+          return ecartCentimes === 0 ? [] : [{ mois: paie.mois, champ, ecartCentimes }]
+        })
+      })
+      const netAvantIr = of.paies.reduce((sum, p) => sum + p.salaire_net, 0)
+      const irDu = -row.ir.impot_revenu_restant_a_payer
+      const netApresIr = netAvantIr - irDu
+      return {
+        brutsCentimes: brut[i],
+        ecartsPaie,
+        valeurs: { ...row.ir, parts: row.parts, salaireNetApresIrCentimes: netApresIr },
+        ecarts: {
+          rni: of.revenuNetImposableCentimes - catala.revenuNetImposableRattacheCentimes,
+          parts: row.parts - catala.parts,
+          bareme: row.ir.ir_brut - catala.impotCentimes.impot_brut_sans_plafond,
+          plafonnement: row.ir.ir_plaf_qf - catala.impotCentimes.impot_apres_plafond_qf,
+          decote: row.ir.decote_gain_fiscal - catala.impotCentimes.decote,
+          cotisationArrondie: row.ir.ip_net - catala.impotCentimes.impot_arrondi_euro,
+          recouvrement: irDu - catala.impotCentimes.impot_mis_en_recouvrement,
+          salaireNetApresIr: netApresIr - catala.salaireNetApresIrCentimes,
+        },
+      }
+    }),
+  }
+}
+
+async function comparerMlang(sorties: Sortie[]) {
+  const binaire = await disponible('.compare/mlang/dgfip-m')
+  if (!binaire) return { statut: 'indisponible', motif: 'Binaire Mlang C0.10 absent.' }
+  const scenarios = sorties.map((s, i) =>
+    foyerIR(
+      {
+        id: `chaine-revenu-${i}`,
+        situationFamiliale: profil.situation,
+        enfants: profil.enfants,
+        appreciationVitSeul: profil.appreciationVitSeul,
+      },
+      // Le pont C0.10 reçoit une déclaration en euros entiers (CGI 193, LEGIARTI000054373592).
+      Math.round(s.revenuNetImposableRattacheCentimes / 100),
+    ),
+  )
+  const mesure = await dgfipEngine.run(parseMapping(irMapping), scenarios, binaire)
+  const { outputs } = dgfipEngine.mapping
+  return {
+    statut: 'compare',
+    versions: mesure.versions,
+    lignes: scenarios.map((scenario, i) => {
+      const brut = mesure.results.get(scenario.id)
+      const catala = sorties[i]
+      if (!brut || !catala) throw new Error('Sortie Mlang absente.')
+      const ir = catala.impotCentimes
+      const postes = {
+        parts: catala.parts,
+        bareme: ir.impot_brut_sans_plafond / 100,
+        plafonnement_et_refaction: ir.impot_apres_plafond_qf / 100,
+        decote: ir.decote / 100,
+        cotisation_arrondie: ir.impot_arrondi_euro / 100,
+        recouvrement: ir.impot_mis_en_recouvrement / 100,
+      }
+      return {
+        brutsCentimes: trajectoires[i]?.paies.map((p) => p.salaire_de_base),
+        revenuNetImposableEuros: scenario.revenuEuros,
+        valeurs: brut,
+        ecartsHorsTolerance: Object.entries(postes).flatMap(([poste, valeur]) => {
+          const spec = outputs[poste]
+          const v = spec && brut[spec.variable]
+          if (!spec || v === undefined) throw new Error(`Poste Mlang absent : ${poste}`)
+          return Math.abs(v - valeur) > spec.tolerance ? [{ poste, mlang: v, catala: valeur }] : []
+        }),
+      }
+    }),
+  }
+}
+
+export async function comparerChaine(sorties: Sortie[]) {
+  const mesurer = async (moteur: (s: Sortie[]) => Promise<object>) => {
+    try {
+      return await moteur(sorties)
+    } catch (error) {
+      return { statut: 'echec', motif: String(error) }
+    }
+  }
+  const [openfisca, mlang] = await Promise.all([mesurer(comparerOpenFisca), mesurer(comparerMlang)])
+  return { openfisca, mlang }
+}

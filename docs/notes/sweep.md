@@ -131,3 +131,57 @@ Le tirage change si le jeu de candidats change : figer les détecteurs avant de 
 - Plages : seules les bornes sont lues ; les articles intermédiaires d'une plage ne sont pas jugés.
 - Étendre la résolution aux codes cités mais non ingérés quand d'autres codes seront chargés.
 - Rejeu en CI : `replay` sait comparer la preuve, pas encore passer un candidat à `reproduced`.
+
+## Hausse d’une paie et salaire net après IR
+
+`chaine-revenu@1.0.0` s’exécute à la demande. Le cas porte sur un adulte célibataire sans enfant,
+salarié non cadre à temps plein en métropole, avec onze paies de 2 000 € brut et trois variantes pour
+décembre 2025. Le contrat de santé collectif est synthétique (40 € par mois, dont la moitié à la
+charge de l’employeur). OpenFisca-France 177.1.4 fournit les retenues, les nets mensuels et le
+revenu net imposable annuel de la [fixture](../../packages/sweep/fixtures/chaine-revenu.json).
+Les données sont converties en centimes à la sortie du simulateur.
+
+Le harnais compile le CGI 12 (`LEGIARTI000006302214@1979-07-01`) et le noyau IR dans la même
+sandbox Catala 1.3.2, en lecture seule et sans réseau. Il rattache les salaires fiscaux et le
+revenu net imposable annuel à 2025. Celui-ci est fourni après frais professionnels. Le noyau IR
+calcule les parts, le barème, le plafonnement, la réfaction, la décote, la cotisation arrondie et
+l’impôt mis en recouvrement (CGI 193, 194, 197 et 1657). Le harnais retranche ce dernier du cumul
+des salaires nets avant IR. Le contrôle porte sur l’impôt 2026 sur les revenus 2025. Il couvre un
+sous-total annuel sans prestations, autres revenus, réductions ou crédits d’impôt, ni calendrier
+des paiements. La construction de la paie et la déduction des frais professionnels restent des
+entrées produites par OpenFisca.
+
+```sh
+bun packages/sweep/src/cli.ts run --codes CGI --detectors chaine-revenu --dry-run --json
+```
+
+Le JSON donne les deux paires dans `notes.trajectoires` et les comparaisons dans
+`notes.comparaisons`. L’exécution exige la projection LEGI locale et l’image Catala verrouillée.
+Le détecteur contrôle l’écart de 1 € brut sur un seul mois et la présence de chaque retenue.
+Une baisse seule produit un candidat `FALAISE/chaine_revenu`. La force vaut `fort` à partir de
+100 € de baisse, `moyen` à partir de 10 € et `faible` au-delà de 1 €. Une baisse de 1 € ou moins
+reste un candidat sans libellé de force.
+
+Le certificat contient les paies et les sorties des deux trajectoires, les références LEGI
+datées et les empreintes des textes, des sources Catala, du harnais compilé et de l’image.
+`pinned.corpus_commit` indique la révision Git quand les sources Catala correspondent à cette
+révision. Le rejeu d’un certificat enregistré reprend les traces Catala
+(`bun packages/sweep/src/cli.ts replay <id> --json`, depuis la révision épinglée). L’exécution à
+blanc recalcule aussi les comparaisons si les outils sont présents dans le dépôt courant ou dans
+le clone de `nightly-compare.sh` (`BUGDELOI_COMPARE_DIR`). OpenFisca repart des bruts. Mlang reçoit
+les revenus nets imposables aux euros entiers selon le pont C0.10. Le certificat conserve les
+versions, les mesures et les écarts des comparateurs disponibles. Les résultats des comparateurs
+restent hors de l’empreinte du rejeu Catala.
+
+| Cas                   | Brut de décembre | RNI annuel fourni | Net annuel avant IR | IR recouvré par Catala | Net annuel après IR |
+| --------------------- | ---------------: | ----------------: | ------------------: | ---------------------: | ------------------: |
+| Témoin A              |          2 147 € |       17 591,40 € |         18 851,49 € |                    0 € |         18 851,49 € |
+| Témoin B et bascule A |          2 148 € |       17 592,22 € |         18 852,28 € |                    0 € |         18 852,28 € |
+| Bascule B             |          2 149 € |       17 593,04 € |         18 853,07 € |                   61 € |         18 792,07 € |
+
+Le témoin donne **+0,79 €**. Le rejeu Catala donne **−60,21 €** sur la seconde paire (indice moyen,
+CGI 1657, 1 bis, `LEGIARTI000051219510@2025-02-16`). OpenFisca retrouve les entrées de paie et le
+RNI de la fixture. Sur la dernière trajectoire, OpenFisca et Mlang affichent une décote de
+599 € et une cotisation de 60 €, contre 598,70 € et 61 € pour Catala. Les deux comparateurs
+aboutissent à 0 € recouvré et le constat reste candidat. Ce balayage couvre deux paires d’un
+seul profil. Implémentation de la famille OpenAI, modèle déclaré `gpt-6.2-sol`.

@@ -1,0 +1,110 @@
+import { expect, test } from 'bun:test'
+import { buildCertificate, fingerprintOf } from '../certificate-builder.ts'
+import { detector } from '../detectors/chaine-revenu.ts'
+import { ctxOf, TEXT_B } from '../fixtures.ts'
+import { classement, legalUnits, lireTrajectoire, moisDuPas, type Sortie } from './chaine-revenu.ts'
+
+function synthetique(brut: number) {
+  return lireTrajectoire({
+    paies: Array.from({ length: 12 }, (_, i) => ({
+      mois: `2025-${String(i + 1).padStart(2, '0')}`,
+      salaire_de_base: i === 11 ? brut : 200_000,
+      cotisations_salariales: -20_000,
+      complementaire_sante_salarie: -1_000,
+      csg_deductible_salaire: -10_000,
+      csg_imposable_salaire: -5_000,
+      crds_salaire: -1_000,
+      salaire_imposable: 169_000,
+      salaire_net: 163_000,
+    })),
+    revenuNetImposableCentimes: 1_700_000,
+  })
+}
+
+test('la paire fait varier une seule paie de 1 € brut', () => {
+  const avant = synthetique(230_000)
+  const apres = synthetique(230_100)
+  expect(moisDuPas(avant, apres)).toBe('2025-12')
+  expect(() => moisDuPas(avant, synthetique(230_101))).toThrow('1 € brut')
+  const janvier = apres.paies[0]
+  if (!janvier) throw new Error('Paie de janvier attendue.')
+  janvier.salaire_de_base += 100
+  expect(() => moisDuPas(avant, apres)).toThrow('une seule paie')
+})
+
+test('une retenue absente rend le scénario incomplet', () => {
+  const t = synthetique(230_000)
+  const paies = t.paies.map(({ crds_salaire: _, ...paie }) => paie)
+  expect(() => lireTrajectoire({ ...t, paies })).toThrow('crds_salaire')
+})
+
+test('seules les baisses donnent lieu à un candidat et les indices faibles sont conservés', () => {
+  expect(classement(1)).toBeNull()
+  expect(classement(0)).toBeNull()
+  expect(classement(-100)).toEqual({})
+  expect(classement(-101)).toEqual({ signal: 'faible' })
+  expect(classement(-999)).toEqual({ signal: 'faible' })
+  expect(classement(-1_000)).toEqual({ signal: 'moyen' })
+  expect(classement(-9_999)).toEqual({ signal: 'moyen' })
+  expect(classement(-10_000)).toEqual({ signal: 'fort' })
+})
+
+function sortieSynthetique(netApresIr: number, recouvrement: number): Sortie {
+  return {
+    salaireNetApresIrCentimes: netApresIr,
+    salaireNetAvantIrCentimes: netApresIr + recouvrement,
+    salairesFiscauxRattachesCentimes: Array(12).fill(100_000),
+    salaireFiscalAnnuelCentimes: 1_200_000,
+    revenuNetImposableRattacheCentimes: 1_000_000,
+    parts: 1,
+    impotCentimes: {
+      impot_brut_sans_plafond: 7_000,
+      impot_apres_plafond_qf: 7_000,
+      refaction_outre_mer: 0,
+      decote: 900,
+      impot_net_avant_credits: 6_100,
+      impot_arrondi_euro: 6_100,
+      impot_mis_en_recouvrement: recouvrement,
+    },
+  }
+}
+
+test('un témoin à delta nul et une baisse faible produisent un seul certificat', () => {
+  const ctx = ctxOf(
+    legalUnits.map((unit, i) => ({
+      id: unit.split('@')[0] ?? '',
+      num: String(i),
+      debut: unit.split('@')[1] ?? '',
+      etat: 'VIGUEUR',
+      textId: TEXT_B,
+    })),
+  )
+  const pins = { catala_image: 'image@sha256:synthetique', harness_sha256: 'synthetique', corpus: [] }
+  const comparaisons = { openfisca: { statut: 'indisponible' } }
+  const result = detector.scan(
+    ctx,
+    {},
+    {
+      pins,
+      comparaisons,
+      sorties: [sortieSynthetique(10_000, 0), sortieSynthetique(10_000, 0), sortieSynthetique(9_800, 6_100)],
+    },
+  )
+  expect(result.stats).toEqual({ paires: 2, baisses: 1 })
+  const [c] = result.candidates
+  if (!c) throw new Error('Candidat attendu.')
+  const certificat = buildCertificate(detector, c, fingerprintOf(detector, c), ctx, null, 'F-test')
+  expect(certificat).toMatchObject({
+    type: 'FALAISE',
+    subtype: 'chaine_revenu',
+    signal: 'faible',
+    proof: {
+      deltaCentimes: -200,
+      trajectoireA: { sorties: { salaireNetApresIrCentimes: 10_000 } },
+      trajectoireB: { sorties: { salaireNetApresIrCentimes: 9_800 } },
+    },
+    legal_units: legalUnits,
+    comparaisons,
+    pinned: pins,
+  })
+})

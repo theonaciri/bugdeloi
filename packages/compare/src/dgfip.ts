@@ -2,9 +2,9 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { runInSandbox } from '@bugdeloi/runner'
-import { hashOf } from '@bugdeloi/sweep'
 import lock from '../../../infra/mlang/image.lock.json'
 import type { Scenario } from '../../../replications/c0.8-openfisca/scenarios.ts'
+import { hashOf } from '../../sweep/src/certificate.ts'
 import irMapping from '../mappings/LEGIARTI000053542636.v1.dgfip-m.v1.json'
 import type { SimulatorResult } from './engines.ts'
 import type { Mapping } from './mapping.ts'
@@ -14,11 +14,10 @@ export type DgfipMapping = Omit<typeof irMapping, 'outputs'> & { outputs: Record
 
 export interface DgfipEngine {
   mapping: DgfipMapping
-  run: (mapping: Mapping, scenarios: Scenario[]) => Promise<SimulatorResult>
+  run: (mapping: Mapping, scenarios: Scenario[], executablePath?: string) => Promise<SimulatorResult>
 }
 
 const binaryPath = resolve(import.meta.dir, '../../../.compare/mlang/dgfip-m')
-const binary = Bun.file(binaryPath)
 
 export const dgfipMapping: DgfipMapping = irMapping
 
@@ -69,7 +68,8 @@ export function dgfipInputs(scenario: Scenario, mapping: DgfipMapping) {
   return fields
 }
 
-async function runM(inputs: Record<string, number>[], outputs: string[]) {
+async function runM(inputs: Record<string, number>[], outputs: string[], executablePath: string) {
+  const binary = Bun.file(executablePath)
   if (!(await binary.exists())) throw new Error('Construire le moteur DGFiP avec infra/mlang/build.sh.')
   const executable = await binary.bytes()
   const digest = new Bun.CryptoHasher('sha256').update(executable).digest('hex')
@@ -113,7 +113,7 @@ async function runM(inputs: Record<string, number>[], outputs: string[]) {
 
 export const dgfipEngine: DgfipEngine = {
   mapping: dgfipMapping,
-  async run(mapping, scenarios) {
+  async run(mapping, scenarios, executablePath = binaryPath) {
     if (mapping.id !== dgfipMapping.mapping || mapping.interface !== dgfipMapping.interface) {
       throw new Error(`Correspondance DGFiP absente pour ${mapping.id}.`)
     }
@@ -143,6 +143,7 @@ export const dgfipEngine: DgfipEngine = {
     const measured = await runM(
       [...controls, ...scenarios.map((scenario) => dgfipInputs(scenario, dgfipMapping))],
       columns,
+      executablePath,
     )
     const controlResults = measured.splice(0, controls.length)
     for (const [i, { id, expected }] of officialCases.entries()) {
