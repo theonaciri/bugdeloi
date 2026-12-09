@@ -601,7 +601,10 @@ Les cas suivants demandent une décision explicite :
 mainteneur, prend ces décisions lui-même, sans solliciter le mainteneur. Il fusionne une PR dès que ses
 contrôles sont verts (`coderabbit-gate` compris), y compris pour un changement de sécurité ou de ce
 fichier. Il ne se fie pas au dernier statut de `coderabbit-gate` : juste avant la fusion, il relit sur GitHub
-que la dernière revue de CodeRabbit est `APPROVED` sur le SHA de tête et qu'aucun fil n'est ouvert. Il
+que la dernière revue de CodeRabbit est `APPROVED` sur le SHA de tête et qu'aucun fil n'est ouvert. Pour
+une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)), il dépose lui-même la revue
+administrateur « garde-fous approuvés » (type `Comment`) sur le SHA de tête, puis relit sur GitHub qu'elle
+porte ce SHA et n'a pas été modifiée. Il
 commente ensuite la PR avec sa décision, son motif et le SHA de tête autorisé, puis
 fusionne en imposant ce SHA (`gh pr merge <n> --squash --match-head-commit <sha>`). Après la fusion, il
 inscrit dans le journal de [`docs/STATUS.md`](docs/STATUS.md) le numéro de la PR et le SHA du commit
