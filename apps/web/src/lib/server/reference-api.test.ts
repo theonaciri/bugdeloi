@@ -183,7 +183,7 @@ champ d'application TauxReduit:
     expect(isValidProofLevelFilter('N1')).toBe(false)
   })
 
-  test('getReferenceIndex avec options personnalisées retourne un index valide', async () => {
+  test('getReferenceIndex avec options personnalisées retourne un index valide (y compris via worker)', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'bdl-ref-cache-'))
     tempDirs.push(dir)
     const index = await getReferenceIndex({
@@ -193,5 +193,39 @@ champ d'application TauxReduit:
     })
     expect(index.articles).toEqual([])
     expect(index.generatedAt).toBe(new Date(1_700_000_000_000).toISOString())
+  })
+
+  test('buildReferenceIndex via worker produit les mêmes constantes que le parcours direct', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bdl-ref-worker-'))
+    tempDirs.push(dir)
+    mkdirSync(join(dir, 'cgi'), { recursive: true })
+    writeFileSync(
+      join(dir, 'cgi/article_278.catala_fr'),
+      `#### Article 278|LEGIARTI000026950057
+
+\`\`\`catala
+champ d'application TauxNormalTva:
+  # CGI, article 278, alinéa unique.
+  définition taux_normal égal à 20%
+\`\`\`
+`,
+    )
+    const fetchMetadata = async () => [
+      {
+        id: 'LEGIARTI000026950057',
+        code: 'CGI',
+        num: '278',
+        dateDebut: '2014-01-01',
+        dateFin: '2999-01-01',
+        textSha256: 'b'.repeat(64),
+        level: 'N3' as const,
+      },
+    ]
+    const now = () => Date.parse('2026-12-09T12:00:00Z')
+    const [viaWorker, direct] = await Promise.all([
+      buildReferenceIndex({ corpusRoot: dir, fetchMetadata, now, useWorker: true }),
+      buildReferenceIndex({ corpusRoot: dir, fetchMetadata, now, useWorker: false }),
+    ])
+    expect(viaWorker.articles).toEqual(direct.articles)
   })
 })
