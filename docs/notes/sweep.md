@@ -27,8 +27,29 @@ en base. La réconciliation couvre les sources identifiées dans les codes balay
 `sweep_run.error` et remonté par la commande de rapport. Le rejeu applique le détecteur courant à la version citante et indique si sa version diffère
 de celle épinglée dans le certificat.
 
+À version égale, seul le texte projeté a pu changer (mise à jour LEGI). Un finding `candidate` ou
+`reproduced` que le balayage ne produit plus sur une source couverte passe à `withdrawn` avec
+`certificate.withdrawal = { reason: 'source_change', by, at, note }` ; la note date la projection. Un finding
+`qualified` ou `published` reste tel quel et ne bloque pas le balayage : aucune correction du détecteur n'est
+en cause. La synchronisation nocturne relance ainsi chaque nuit les détecteurs de texte
+([nightly-worker.md](nightly-worker.md)).
+
+Un finding retiré par une machine (`source_change` ou `detector_fix`) que le balayage produit de nouveau
+est une nouvelle détection. Elle reçoit un nouvel identifiant et un certificat du balayage courant, et
+l'empreinte, unique, lui passe. L'ancien finding reste `withdrawn` avec son certificat, son retrait et une
+éventuelle reproduction indépendante. Les deux sont reliés par `supersedes` (nouveau) et `superseded_by`
+(ancien). Un verdict ou une reproduction préparés pour l'ancien identifiant ne visent donc jamais la nouvelle
+preuve. Un retrait dû à la reproduction indépendante, ou écrit par une version plus récente du détecteur,
+n'ouvre pas de nouvelle détection.
+
+Les retraits et nouvelles détections reposent sur la projection lue au chargement du contexte. Dans sa transaction, le
+balayage verrouille en partage les lignes `legi_state` des codes chargés et échoue si une ingestion les a
+réécrites entre-temps (« Projection LEGI modifiée pendant le balayage ») : rien n'est écrit, et il suffit de
+le relancer. La comparaison porte sur la version de ligne (`xmin`), car une reprojection peut changer le
+classement en annexe sans changer la date ni le lot.
+
 **Retour arrière d'un détecteur.** La réconciliation ne retire que les findings écrits par une version
-antérieure du détecteur. Revenir à l'ancien code ne retire donc rien : les findings écrits par la version
+antérieure ou égale du détecteur. Revenir à l'ancien code ne retire donc rien : les findings écrits par la version
 fautive restent actifs. On ne revient jamais en arrière. On publie une version corrigée de numéro supérieur
 (au moins un correctif `x.y.z+1`), puis on relance `run` sur les codes concernés. Les empreintes absentes du
 nouveau balayage passent à `withdrawn` avec le motif `detector_fix`. Cette procédure revient à la personne
@@ -40,9 +61,9 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
    `notes.erreurs_sans_article`, avec `kind: 'falaise'` et le fichier. Ces notes servent d'indice : chaque
    liste est tronquée à 200 éléments, toutes sortes confondues (`total` donne le nombre réel). Le contrôle final ci-dessous, lui, est
    exhaustif. Après avoir levé l'homonymie dans la
-   traduction, on publie une nouvelle version supérieure de `catala-defauts` : une relance au même numéro ne
-   retire rien, car la réconciliation ne traite que les findings d'une version antérieure. On relance alors
-   `run --codes <code> --detectors catala-defauts`. Pour finir, on contrôle tous les findings actifs du
+   traduction, on relance `run --codes <code> --detectors catala-defauts` : à version égale, les findings
+   `candidate` et `reproduced` qui ne sont plus produits sur une source couverte passent à `withdrawn`
+   (`source_change`). Pour finir, on contrôle tous les findings actifs du
    détecteur. Il faut les quatre statuts actifs (`candidate`, `reproduced`, `qualified`, `published`), aucun
    filtre de type (l'exclusion d'un article touche aussi ses `CONFLIT` et `VIDE`) et aucune limite de
    50 lignes : `list --status <statut> --limit 100000 --json`, en ne gardant que les lignes dont
@@ -210,7 +231,8 @@ cours ou renvoyer à une autre disposition qui porte la même délégation. Un l
 | `renvoi-subdivision` |    7 |    55 |     92 |   154 |
 | `decret-attendu`     |    0 |   761 |    114 |   875 |
 
-Les deux détecteurs restent à la demande. Le tri par ordre d’empreinte porte sur les sept renvois
+Les deux détecteurs restent hors du passage par défaut ; depuis le 09/12/2026, la synchronisation nocturne
+les lance juste après lui ([nightly-worker.md](nightly-worker.md)). Le tri par ordre d’empreinte porte sur les sept renvois
 forts disponibles et dix faibles, ainsi que quinze délégations moyennes et dix faibles. La lecture
 par l’agent d’implémentation sert à repérer les erreurs du détecteur. Les candidats réglementaires
 restent limités à l’absence de citation dans la projection.

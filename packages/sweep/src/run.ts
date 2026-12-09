@@ -3,8 +3,8 @@
  * (dédoublonnés par empreinte), consigne `sweep_run` et l'événement public `sweep.finished`.
  * Chaque nouvelle détection a aussi son événement. Les compteurs lisent les statuts dans `finding`.
  */
-import { type Db, event, finding, findingFingerprint, sweepRun } from '@bugdeloi/db'
-import { and, eq, inArray, like, ne, sql } from 'drizzle-orm'
+import { type Db, event, finding, findingFingerprint, legiState, sweepRun } from '@bugdeloi/db'
+import { and, eq, inArray, like, sql } from 'drizzle-orm'
 import { buildCertificate, fingerprintOf } from './certificate-builder.ts'
 import { loadContext } from './context.ts'
 import { DEFAULT_DETECTORS, DETECTORS } from './detectors/index.ts'
@@ -156,9 +156,10 @@ export async function runSweep(db: Db, options: RunOptions = {}): Promise<RunSum
       const id = runId
       await db.transaction(async (tx) => {
         await lockFindings(tx)
+        await lockProjection(tx, ctx)
         for (const { detector, result, outcome } of scans) {
           const withFp = prepareCandidates(detector, result.candidates)
-          await reconcileVersion(
+          const superseded = await reconcileVersion(
             tx,
             ctx,
             detector,
@@ -168,6 +169,7 @@ export async function runSweep(db: Db, options: RunOptions = {}): Promise<RunSum
             result.covered ? new Set(result.covered) : undefined,
           )
           const persisted = await insertCandidates(tx, ctx, detector, withFp, id)
+          await linkSuccessors(tx, superseded)
           outcome.new = persisted.added
           outcome.alreadyKnown = persisted.known
         }
@@ -221,6 +223,31 @@ function lockFindings(tx: SweepTransaction) {
   return tx.execute(sql`select pg_advisory_xact_lock(hashtext('bugdeloi.finding.id'))`)
 }
 
+/**
+ * Lie les écritures du balayage à la projection qu'il a lue : les lignes `legi_state` sont verrouillées en
+ * partage jusqu'à la fin de la transaction, et le balayage échoue si une ingestion les a changées depuis le
+ * chargement du contexte. Il faut alors le relancer ; aucun retrait ni remise ne repose sur un texte périmé.
+ */
+async function lockProjection(tx: SweepTransaction, ctx: SweepContext) {
+  const ids = ctx.codes.map((c) => c.textId)
+  if (ids.length === 0) return
+  // `xmin` change à chaque écriture de la ligne : l'ingestion et la reprojection (classement en annexe
+  // compris) réécrivent `legi_state` dans leur transaction, même quand la date et le lot sont inchangés.
+  const rows = await tx
+    .select({ textId: legiState.textId, rowVersion: sql<string>`${legiState}.xmin::text` })
+    .from(legiState)
+    .where(inArray(legiState.textId, ids))
+    .for('share')
+  const now = new Map(rows.map((r) => [r.textId, r.rowVersion]))
+  const changed = ctx.codes
+    .filter((c) => c.rowVersion !== undefined && now.get(c.textId) !== c.rowVersion)
+    .map((c) => c.code)
+  if (changed.length > 0)
+    throw new Error(
+      `Projection LEGI modifiée pendant le balayage (${changed.join(', ')}) : relancer le balayage.`,
+    )
+}
+
 /** Réconcilie uniquement les versions antérieures et les sources du périmètre balayé. */
 /**
  * Une disparition ne vaut correction que si l'exécution a couvert la source : ni incomplète, ni absente de la
@@ -248,6 +275,11 @@ export function certificateScope(certificate: unknown): string | undefined {
   return typeof scope === 'string' ? scope : undefined
 }
 
+function asOfNote(ctx: SweepContext, code: string) {
+  const asOf = ctx.codes.find((c) => c.code === code)?.asOf
+  return asOf ? ` au ${asOf}` : ''
+}
+
 async function reconcileVersion(
   tx: SweepTransaction,
   ctx: SweepContext,
@@ -258,21 +290,29 @@ async function reconcileVersion(
   uncovered: ReadonlySet<string> = new Set(),
   /** Sources couvertes, si le détecteur les déclare : une autre source n'est jamais réconciliée. */
   covered?: ReadonlySet<string>,
-) {
+): Promise<Map<string, string>> {
+  /** Empreinte → constat retiré qu'une nouvelle détection remplace. */
+  const superseded = new Map<string, string>()
   const current = detectorId(detector)
   const prefix = `${detector.name}@`
   const rows = await tx
     .select({ row: finding, fp: findingFingerprint.fingerprint })
     .from(finding)
     .innerJoin(findingFingerprint, eq(findingFingerprint.findingId, finding.id))
-    .where(and(like(finding.detector, `${prefix}%`), ne(finding.detector, current)))
+    .where(like(finding.detector, `${prefix}%`))
     .for('update', { of: finding })
   const at = new Date()
   const protectedMissing: string[] = []
   const retained: string[] = []
   for (const { row, fp } of rows) {
     const version = row.detector.slice(prefix.length)
-    if (!/^\d+\.\d+\.\d+$/.test(version) || Bun.semver.order(version, detector.version) >= 0) continue
+    if (!/^\d+\.\d+\.\d+$/.test(version)) continue
+    const order = Bun.semver.order(version, detector.version)
+    if (order > 0) continue
+    // Même version : seul le texte projeté a pu changer (mise à jour LEGI). Un constat que le balayage ne
+    // produit plus sur une source couverte est retiré ; un constat protégé reste tel quel sans bloquer,
+    // car aucune correction du détecteur n'est en cause.
+    const sameVersion = order === 0
     const sourceId = row.certificate.source_id
     const source = typeof sourceId === 'string' ? ctx.versions.get(sourceId) : undefined
     // La version source peut être absente du stock courant. Le certificat en conserve le code.
@@ -289,12 +329,28 @@ async function reconcileVersion(
     // `qualified` ou `published` disparu : le mainteneur le rejette, puis relance le balayage.
     if (row.status === 'rejected') continue
     if (row.status === 'qualified' || row.status === 'published') {
-      if (!present) protectedMissing.push(`${row.id} (${row.status})`)
+      if (!present && !sameVersion) protectedMissing.push(`${row.id} (${row.status})`)
+      continue
+    }
+    if (row.status === 'withdrawn') {
+      // Un constat retiré par une machine (texte changé ou détecteur corrigé) que le balayage produit de
+      // nouveau est une nouvelle détection : il reçoit un nouvel identifiant et un nouveau certificat, et
+      // l'empreinte (unique) lui passe. L'ancien constat reste retiré avec tout son historique ; un verdict ou
+      // une reproduction préparés pour lui ne peuvent donc pas viser la nouvelle preuve. Un retrait par la
+      // reproduction indépendante n'est pas levé, ni un retrait écrit par une version plus récente.
+      const withdrawal = row.certificate.withdrawal as { reason?: unknown; by?: unknown } | undefined
+      if (!present || (withdrawal?.reason !== 'source_change' && withdrawal?.reason !== 'detector_fix'))
+        continue
+      const by = typeof withdrawal.by === 'string' && withdrawal.by.startsWith(prefix) ? withdrawal.by : ''
+      const byVersion = by.slice(prefix.length)
+      if (/^\d+\.\d+\.\d+$/.test(byVersion) && Bun.semver.order(byVersion, detector.version) > 0) continue
+      await tx.delete(findingFingerprint).where(eq(findingFingerprint.findingId, row.id))
+      superseded.set(fp, row.id)
       continue
     }
     if (row.status !== 'candidate' && row.status !== 'reproduced') continue
     if (present) {
-      retained.push(row.id)
+      if (!sameVersion) retained.push(row.id)
       continue
     }
     await tx
@@ -304,12 +360,19 @@ async function reconcileVersion(
         updatedAt: at,
         certificate: {
           ...row.certificate,
-          withdrawal: {
-            reason: 'detector_fix',
-            by: current,
-            at: at.toISOString(),
-            note: `Empreinte produite par ${row.detector}, absente du balayage de ${current}.`,
-          },
+          withdrawal: sameVersion
+            ? {
+                reason: 'source_change',
+                by: current,
+                at: at.toISOString(),
+                note: `Constat absent du balayage de ${current} sur le texte projeté${asOfNote(ctx, code)} : le texte en vigueur a changé.`,
+              }
+            : {
+                reason: 'detector_fix',
+                by: current,
+                at: at.toISOString(),
+                note: `Empreinte produite par ${row.detector}, absente du balayage de ${current}.`,
+              },
         },
       })
       .where(eq(finding.id, row.id))
@@ -325,6 +388,28 @@ async function reconcileVersion(
       .update(finding)
       .set({ detector: current, updatedAt: at })
       .where(inArray(finding.id, retained.slice(i, i + 1000)))
+  }
+  return superseded
+}
+
+/** Relie chaque nouvelle détection au constat retiré qu'elle remplace, dans les deux certificats. */
+async function linkSuccessors(tx: SweepTransaction, superseded: ReadonlyMap<string, string>) {
+  if (superseded.size === 0) return
+  const rows = await tx
+    .select({ fp: findingFingerprint.fingerprint, id: findingFingerprint.findingId })
+    .from(findingFingerprint)
+    .where(inArray(findingFingerprint.fingerprint, [...superseded.keys()]))
+  for (const { fp, id } of rows) {
+    const previous = superseded.get(fp)
+    if (!previous) continue
+    await tx
+      .update(finding)
+      .set({ certificate: sql`${finding.certificate} || ${JSON.stringify({ supersedes: previous })}::jsonb` })
+      .where(eq(finding.id, id))
+    await tx
+      .update(finding)
+      .set({ certificate: sql`${finding.certificate} || ${JSON.stringify({ superseded_by: id })}::jsonb` })
+      .where(eq(finding.id, previous))
   }
 }
 

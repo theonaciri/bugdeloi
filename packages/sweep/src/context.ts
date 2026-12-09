@@ -233,6 +233,7 @@ export async function loadContext(db: Db): Promise<SweepContext> {
       asOf: legiState.asOf,
       archive: legiState.archive,
       archiveSha256: legiState.archiveSha256,
+      rowVersion: sql<string>`${legiState}.xmin::text`,
     })
     .from(legiState)
     .innerJoin(legalText, sql`${legalText.id} = ${legiState.textId}`)
@@ -244,6 +245,7 @@ export async function loadContext(db: Db): Promise<SweepContext> {
       asOf: r.asOf,
       archive: r.archive,
       archiveSha256: r.archiveSha256,
+      rowVersion: r.rowVersion,
     }))
     .sort((a, b) => a.code.localeCompare(b.code))
   if (codes.length === 0) throw new Error('Aucun code ingéré (table legi_state vide).')

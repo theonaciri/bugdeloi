@@ -25,6 +25,10 @@ safe_url() { printf '%s' "${DATABASE_URL%%\?*}" | sed -E 's#(://[^:/@]*):[^@]*@#
 
 INGEST=("$BUN" packages/ingest/src/cli.ts legi --incremental --reproject)
 SWEEP=("$BUN" packages/sweep/src/cli.ts run)
+# Détecteurs de texte à la demande, rapides (moins de 2 s chacun), relancés chaque nuit : un constat qui
+# n'est plus produit sur une source couverte est retiré (`withdrawn`, motif `source_change`). Un passage
+# par détecteur : l'échec de l'un (constat protégé disparu après une montée de version) ne bloque pas l'autre.
+SWEEP_TEXTE=(renvoi-subdivision decret-attendu)
 
 if [[ "$DRY_RUN" == 1 ]]; then
   log "DRY-RUN : aucune commande exécutée, base intacte"
@@ -33,6 +37,7 @@ if [[ "$DRY_RUN" == 1 ]]; then
   log "verrou    : flock -n $LOCK, puis verrou de déploiement $(dirname "$ROOT")/deploy.lock"
   log "étape 1/2 : cd $ROOT && ${INGEST[*]}"
   log "étape 2/2 : cd $ROOT && ${SWEEP[*]}"
+  for d in "${SWEEP_TEXTE[@]}"; do log "            cd $ROOT && ${SWEEP[*]} --detectors $d"; done
   exit 0
 fi
 
@@ -78,6 +83,11 @@ log "étape 1/2 : ingestion LEGI incrémentale + reprojection"
 exec 8<&-
 
 log "étape 2/2 : balayage C0.2"
-"${SWEEP[@]}"
+status=0
+"${SWEEP[@]}" || { log "échec : balayage par défaut"; status=1; }
+for d in "${SWEEP_TEXTE[@]}"; do
+  "${SWEEP[@]}" --detectors "$d" || { log "échec : balayage $d"; status=1; }
+done
 
-log "terminé"
+log "terminé (code $status)"
+exit "$status"
