@@ -29,8 +29,10 @@ const filters = $derived([
   ).map((type) => ({ type, label: FINDING_TYPE_LABEL[type] })),
 ])
 
-function listHref(type: string | null, page = 1) {
-  return findingListHref(data.category, data.stage, type ?? undefined, page)
+function listHref(type: string | null, page = 1, arrondis = data.showRounding) {
+  const base = findingListHref(data.category, data.stage, type ?? undefined, page)
+  if (!arrondis || type === 'ARRONDI') return base
+  return base.includes('?') ? `${base}&arrondis=1` : `${base}?arrondis=1`
 }
 
 function readableClaim(claim: string) {
@@ -102,6 +104,41 @@ function readableClaim(claim: string) {
       </nav>
     {/if}
 
+    {#if data.roundingCount > 0 && !data.showRounding}
+      <aside
+        aria-label="Écarts d’arrondi mis en retrait"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-line bg-bg p-4"
+      >
+        <p class="text-small text-muted">
+          <strong class="text-ink">
+            {data.roundingCount === 1
+              ? '1 écart d’arrondi masqué par défaut'
+              : `${formatInt(data.roundingCount)} écarts d’arrondi masqués par défaut`}
+          </strong>
+          pour mettre en avant les défauts structurels.
+        </p>
+        <a href={listHref(data.type ?? null, 1, true)} class="btn btn-secondary text-small">
+          {data.roundingCount === 1
+            ? 'Afficher aussi l’écart d’arrondi'
+            : `Afficher aussi les ${formatInt(data.roundingCount)} écarts d’arrondi`}
+        </a>
+      </aside>
+    {:else if data.roundingCount > 0 && data.showRounding && data.type !== 'ARRONDI'}
+      <aside
+        aria-label="Écarts d’arrondi affichés"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-line bg-bg p-4"
+      >
+        <p class="text-small text-muted">
+          {data.roundingCount === 1
+            ? '1 écart d’arrondi est affiché dans cette liste avec le libellé « Écart d’arrondi ».'
+            : `${formatInt(data.roundingCount)} écarts d’arrondi sont affichés dans cette liste avec le libellé « Écart d’arrondi ».`}
+        </p>
+        <a href={listHref(data.type ?? null, 1, false)} class="btn btn-secondary text-small">
+          Masquer les écarts d’arrondi
+        </a>
+      </aside>
+    {/if}
+
     {#if list.items.length > 0}
       <ul class="divide-y divide-line rounded-[var(--radius-lg)] border border-line bg-bg">
         {#each list.items as item (item.id)}
@@ -112,6 +149,9 @@ function readableClaim(claim: string) {
                   <span class="font-display text-body font-bold text-ink">
                     {item.type === 'SYNTAXE' ? 'Défaut typographique' : item.typeLabel}
                   </span>
+                  {#if item.isRounding}
+                    <span class="pill pill-neutral">Écart d’arrondi</span>
+                  {/if}
                   {#if item.articleCode || item.articleNum}
                     <span class="code-tag code-tag-neutral">
                       {item.articleCode}{item.articleCode && item.articleNum ? ' · ' : ''}{item.articleNum ? `Art. ${item.articleNum}` : ''}
@@ -134,6 +174,10 @@ function readableClaim(claim: string) {
     {:else if list.page > lastPage}
       <p class="text-body text-muted">
         Cette page est vide. <a href={listHref(data.type ?? null, lastPage)}>Aller à la dernière page</a>.
+      </p>
+    {:else if !data.showRounding && data.roundingCount > 0}
+      <p class="text-body text-muted">
+        Aucun défaut structurel dans cette liste. Les écarts d’arrondi sont masqués ci-dessus.
       </p>
     {:else}
       <p class="text-body text-muted">Aucun constat dans cette liste.</p>
