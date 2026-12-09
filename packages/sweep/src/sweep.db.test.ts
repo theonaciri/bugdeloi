@@ -253,7 +253,8 @@ describe('sweep sur bugdeloi_test', async () => {
         expect(stillThere?.status).toBe(surviving.status)
 
         // Réapparition : le constat retiré parce que le texte avait changé est de nouveau produit (même
-        // empreinte) ; il redevient `candidate` et garde la trace de son retrait.
+        // empreinte). C'est une nouvelle détection : nouvel identifiant, nouveau certificat ; l'ancien reste
+        // retiré et les deux sont reliés.
         const survivingFp = await tx
           .select({ fp: findingFingerprint.fingerprint })
           .from(findingFingerprint)
@@ -264,24 +265,32 @@ describe('sweep sur bugdeloi_test', async () => {
           .set({ fingerprint: survivingFp[0]?.fp as string })
           .where(eq(findingFingerprint.findingId, 'sweep-test-same-candidate'))
         await tx.delete(finding).where(eq(finding.id, surviving.id))
-        await upgraded()
-        const [back] = await tx.select().from(finding).where(eq(finding.id, 'sweep-test-same-candidate'))
-        expect(back?.status).toBe('candidate')
-        expect(back?.certificate).not.toHaveProperty('withdrawal')
-        // Nouvelle détection : affirmation et certificat du balayage courant, ancien certificat conservé.
+        const successorOf = async (id: string) => {
+          const [old] = await tx.select().from(finding).where(eq(finding.id, id))
+          const next = (old?.certificate as { superseded_by?: string } | undefined)?.superseded_by
+          const [row] = next ? await tx.select().from(finding).where(eq(finding.id, next)) : []
+          return { old, row }
+        }
+        expect((await upgraded()).outcomes[0]?.new).toBe(1)
+        const reborn = await successorOf('sweep-test-same-candidate')
+        expect(reborn.old?.status).toBe('withdrawn')
+        expect(reborn.old?.certificate).toMatchObject({ withdrawal: { reason: 'source_change' } })
+        expect(reborn.row?.status).toBe('candidate')
+        expect(reborn.row?.id).not.toBe('sweep-test-same-candidate')
+        expect(reborn.row?.certificate).toMatchObject({ supersedes: 'sweep-test-same-candidate' })
+        expect(reborn.row?.certificate).not.toHaveProperty('withdrawal')
         // (la base de test date désormais la fin de l'article cité au 2019-01-01, plus haut dans ce test)
-        expect(back?.claim).toContain('fin le 2019-01-01')
-        expect(back?.claim).not.toBe(surviving.claim)
-        expect(back?.certificate).toMatchObject({
-          replay: 'bun packages/sweep/src/cli.ts replay sweep-test-same-candidate',
-          previous_certificate: { withdrawal: { reason: 'source_change' } },
-        })
-        const reinstated = await tx.select().from(event).where(eq(event.subject, 'sweep-test-same-candidate'))
-        expect(reinstated.map((e) => e.type)).toEqual(['finding.withdrawn', 'finding.candidate'])
+        expect(reborn.row?.claim).toContain('fin le 2019-01-01')
 
         // Même règle pour un retrait `detector_fix`, sauf s'il a été écrit par une version plus récente : un
         // balayage plus ancien ne l'annule pas.
+        const successorId = reborn.row?.id as string
         await tx.delete(findingFingerprint).where(eq(findingFingerprint.findingId, 'sweep-test-reproduced'))
+        await tx
+          .update(findingFingerprint)
+          .set({ findingId: 'sweep-test-reproduced' })
+          .where(eq(findingFingerprint.findingId, successorId))
+        await tx.delete(finding).where(eq(finding.id, successorId))
         const [reproducedRow] = await tx.select().from(finding).where(eq(finding.id, 'sweep-test-reproduced'))
         const original = reproducedRow?.certificate as Record<string, unknown>
         await tx
@@ -290,30 +299,18 @@ describe('sweep sur bugdeloi_test', async () => {
             certificate: { ...original, withdrawal: { reason: 'detector_fix', by: 'ref-morte-liens@9.0.0' } },
           })
           .where(eq(finding.id, 'sweep-test-reproduced'))
-        await tx
-          .update(findingFingerprint)
-          .set({ findingId: 'sweep-test-reproduced' })
-          .where(eq(findingFingerprint.findingId, 'sweep-test-same-candidate'))
-        await tx.delete(finding).where(eq(finding.id, 'sweep-test-same-candidate'))
-        await upgraded()
-        const [stillWithdrawn] = await tx
-          .select()
-          .from(finding)
-          .where(eq(finding.id, 'sweep-test-reproduced'))
-        expect(stillWithdrawn?.status).toBe('withdrawn')
+        expect((await upgraded()).outcomes[0]?.new).toBe(0)
+        expect((await successorOf('sweep-test-reproduced')).row).toBeUndefined()
         await tx.update(finding).set({ certificate: original }).where(eq(finding.id, 'sweep-test-reproduced'))
-        await upgraded()
-        const [fixedBack] = await tx.select().from(finding).where(eq(finding.id, 'sweep-test-reproduced'))
-        expect(fixedBack?.status).toBe('candidate')
-        expect(fixedBack?.detector).toBe(current)
-        // La reproduction indépendante portait sur l'ancienne détection : elle reste dans l'ancien certificat.
-        expect(fixedBack?.certificate).not.toHaveProperty('independent_reproduction')
-        expect(fixedBack?.certificate).toMatchObject({
-          previous_certificate: {
-            independent_reproduction: { result: 'test' },
-            withdrawal: { reason: 'detector_fix' },
-          },
-        })
+        expect((await upgraded()).outcomes[0]?.new).toBe(1)
+        const refixed = await successorOf('sweep-test-reproduced')
+        // La reproduction indépendante portait sur l'ancienne détection : elle reste sur l'ancien constat.
+        expect(refixed.old?.status).toBe('withdrawn')
+        expect(refixed.old?.certificate).toMatchObject({ independent_reproduction: { result: 'test' } })
+        expect(refixed.row?.status).toBe('candidate')
+        expect(refixed.row?.detector).toBe(current)
+        expect(refixed.row?.certificate).not.toHaveProperty('independent_reproduction')
+        expect(refixed.row?.certificate).toMatchObject({ supersedes: 'sweep-test-reproduced' })
 
         // Une ingestion entre le chargement du contexte et l'écriture : le balayage échoue sans rien écrire.
         const beforeRace = await snapshots()

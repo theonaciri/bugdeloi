@@ -21,7 +21,6 @@ test.skipIf(!reachable)('qualification et publication atomiques sur bugdeloi_tes
   const verdicts = (...ids: string[]) => ({
     file,
     commit,
-    committedAt: '2099-01-01T00:00:00Z',
     entries: parseVerdicts(
       ids
         .map(
@@ -59,21 +58,6 @@ test.skipIf(!reachable)('qualification et publication atomiques sur bugdeloi_tes
             .select()
             .from(event)
             .where(inArray(event.subject, [a, b, candidate, withdrawn]))
-        // Constat remis en `candidate` après le commit du verdict : le verdict porte sur l'ancienne preuve.
-        const redetected = 'F-2099-7014'
-        await tx.insert(finding).values({
-          id: redetected,
-          status: 'candidate',
-          claim: 'Donnée fictive',
-          detector: 'test',
-          type: 'SYNTAXE',
-          certificate: {
-            provenance: { first_seen_at: '2099-01-02T00:00:00Z' },
-            previous_certificate: { withdrawal: { reason: 'source_change' } },
-          },
-        })
-        await expect(qualifyFindings(db, verdicts(redetected))).rejects.toThrow('après le verdict')
-        await tx.delete(finding).where(inArray(finding.id, [redetected]))
         expect(await qualifyFindings(db, verdicts(a), true)).toEqual([
           { id: a, status: 'qualified', changed: true },
         ])

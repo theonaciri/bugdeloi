@@ -65,12 +65,7 @@ test('exige un fichier commité et propre et retient son dernier commit', () => 
     git('commit', '-m', 'Ajoute le verdict fictif')
     const commit = git('rev-parse', 'HEAD')
     git('commit', '--allow-empty', '-m', 'Commit sans changement du verdict')
-    expect(readCommittedVerdicts(path, dir)).toEqual({
-      file,
-      commit,
-      committedAt: git('log', '-1', '--format=%cI', commit),
-      entries: parseVerdicts(yaml),
-    })
+    expect(readCommittedVerdicts(path, dir)).toEqual({ file, commit, entries: parseVerdicts(yaml) })
 
     writeFileSync(path, `${yaml}# modification locale\n`)
     expect(() => readCommittedVerdicts(file, dir)).toThrow('modifié localement')

@@ -35,22 +35,18 @@ en cause. La synchronisation nocturne relance ainsi chaque nuit les détecteurs 
 ([nightly-worker.md](nightly-worker.md)).
 
 Un finding retiré par une machine (`source_change` ou `detector_fix`) que le balayage produit de nouveau
-redevient `candidate` sous le même identifiant, car l'empreinte est unique. C'est une nouvelle détection :
-l'affirmation, les unités légales et le certificat sont ceux du balayage courant. L'ancien certificat, avec
-son retrait et une éventuelle reproduction indépendante, est conservé dans `certificate.previous_certificate`,
-et un événement `finding.candidate` est ajouté au journal. Ne sont jamais levés ainsi un retrait dû à la
-reproduction indépendante, ni un retrait écrit par une version plus récente du détecteur.
+est une nouvelle détection. Elle reçoit un nouvel identifiant et un certificat du balayage courant, et
+l'empreinte, unique, lui passe. L'ancien finding reste `withdrawn` avec son certificat, son retrait et une
+éventuelle reproduction indépendante. Les deux sont reliés par `supersedes` (nouveau) et `superseded_by`
+(ancien). Un verdict ou une reproduction préparés pour l'ancien identifiant ne visent donc jamais la nouvelle
+preuve. Un retrait dû à la reproduction indépendante, ou écrit par une version plus récente du détecteur,
+n'ouvre pas de nouvelle détection.
 
-Les retraits et remises reposent sur la projection lue au chargement du contexte. Dans sa transaction, le
+Les retraits et nouvelles détections reposent sur la projection lue au chargement du contexte. Dans sa transaction, le
 balayage verrouille en partage les lignes `legi_state` des codes chargés et échoue si une ingestion les a
 réécrites entre-temps (« Projection LEGI modifiée pendant le balayage ») : rien n'est écrit, et il suffit de
 le relancer. La comparaison porte sur la version de ligne (`xmin`), car une reprojection peut changer le
 classement en annexe sans changer la date ni le lot.
-
-Un verdict commité avant la remise d'un constat porte sur l'ancienne preuve : `qualify` le refuse si le
-certificat courant a un `previous_certificate` et une première détection (`provenance.first_seen_at`)
-postérieure au commit du fichier de verdicts. Le mainteneur relit la nouvelle preuve et écrit un nouveau
-verdict.
 
 **Retour arrière d'un détecteur.** La réconciliation ne retire que les findings écrits par une version
 antérieure ou égale du détecteur. Revenir à l'ancien code ne retire donc rien : les findings écrits par la version

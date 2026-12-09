@@ -159,17 +159,17 @@ export async function runSweep(db: Db, options: RunOptions = {}): Promise<RunSum
         await lockProjection(tx, ctx)
         for (const { detector, result, outcome } of scans) {
           const withFp = prepareCandidates(detector, result.candidates)
-          await reconcileVersion(
+          const superseded = await reconcileVersion(
             tx,
             ctx,
             detector,
-            new Map(withFp.map(({ fp, c }) => [fp, c])),
+            new Set(withFp.map(({ fp }) => fp)),
             codeSet,
             new Set(result.incomplete ?? []),
             result.covered ? new Set(result.covered) : undefined,
-            id,
           )
           const persisted = await insertCandidates(tx, ctx, detector, withFp, id)
+          await linkSuccessors(tx, superseded)
           outcome.new = persisted.added
           outcome.alreadyKnown = persisted.known
         }
@@ -284,14 +284,15 @@ async function reconcileVersion(
   tx: SweepTransaction,
   ctx: SweepContext,
   detector: Detector,
-  produced: ReadonlyMap<string, Candidate>,
+  produced: ReadonlySet<string>,
   codes: ReadonlySet<string>,
   /** Sources que l'exécution n'a pas couvertes : leurs findings ne sont ni retirés ni bloquants. */
   uncovered: ReadonlySet<string> = new Set(),
   /** Sources couvertes, si le détecteur les déclare : une autre source n'est jamais réconciliée. */
   covered?: ReadonlySet<string>,
-  runId: number | null = null,
-) {
+): Promise<Map<string, string>> {
+  /** Empreinte → constat retiré qu'une nouvelle détection remplace. */
+  const superseded = new Map<string, string>()
   const current = detectorId(detector)
   const prefix = `${detector.name}@`
   const rows = await tx
@@ -333,34 +334,18 @@ async function reconcileVersion(
     }
     if (row.status === 'withdrawn') {
       // Un constat retiré par une machine (texte changé ou détecteur corrigé) que le balayage produit de
-      // nouveau redevient `candidate` sous le même identifiant (l'empreinte est unique). C'est une nouvelle
-      // détection : affirmation, unités et certificat sont ceux du balayage courant ; l'ancien certificat,
-      // retrait et éventuelle reproduction compris, est conservé dans `previous_certificate`. Un retrait par
-      // la reproduction indépendante n'est pas levé, ni un retrait écrit par une version plus récente.
+      // nouveau est une nouvelle détection : il reçoit un nouvel identifiant et un nouveau certificat, et
+      // l'empreinte (unique) lui passe. L'ancien constat reste retiré avec tout son historique ; un verdict ou
+      // une reproduction préparés pour lui ne peuvent donc pas viser la nouvelle preuve. Un retrait par la
+      // reproduction indépendante n'est pas levé, ni un retrait écrit par une version plus récente.
       const withdrawal = row.certificate.withdrawal as { reason?: unknown; by?: unknown } | undefined
-      const candidate = produced.get(fp)
-      if (!candidate || (withdrawal?.reason !== 'source_change' && withdrawal?.reason !== 'detector_fix'))
+      if (!present || (withdrawal?.reason !== 'source_change' && withdrawal?.reason !== 'detector_fix'))
         continue
       const by = typeof withdrawal.by === 'string' && withdrawal.by.startsWith(prefix) ? withdrawal.by : ''
       const byVersion = by.slice(prefix.length)
       if (/^\d+\.\d+\.\d+$/.test(byVersion) && Bun.semver.order(byVersion, detector.version) > 0) continue
-      const fresh = buildCertificate(detector, candidate, fp, ctx, runId, row.id) as unknown as Record<
-        string,
-        unknown
-      >
-      await tx
-        .update(finding)
-        .set({
-          status: 'candidate',
-          type: candidate.type,
-          claim: candidate.claim,
-          legalUnits: candidate.legalUnits,
-          detector: current,
-          updatedAt: at,
-          certificate: { ...fresh, previous_certificate: row.certificate },
-        })
-        .where(eq(finding.id, row.id))
-      await tx.insert(event).values({ type: 'finding.candidate', actor: 'system:sweep', subject: row.id })
+      await tx.delete(findingFingerprint).where(eq(findingFingerprint.findingId, row.id))
+      superseded.set(fp, row.id)
       continue
     }
     if (row.status !== 'candidate' && row.status !== 'reproduced') continue
@@ -403,6 +388,28 @@ async function reconcileVersion(
       .update(finding)
       .set({ detector: current, updatedAt: at })
       .where(inArray(finding.id, retained.slice(i, i + 1000)))
+  }
+  return superseded
+}
+
+/** Relie chaque nouvelle détection au constat retiré qu'elle remplace, dans les deux certificats. */
+async function linkSuccessors(tx: SweepTransaction, superseded: ReadonlyMap<string, string>) {
+  if (superseded.size === 0) return
+  const rows = await tx
+    .select({ fp: findingFingerprint.fingerprint, id: findingFingerprint.findingId })
+    .from(findingFingerprint)
+    .where(inArray(findingFingerprint.fingerprint, [...superseded.keys()]))
+  for (const { fp, id } of rows) {
+    const previous = superseded.get(fp)
+    if (!previous) continue
+    await tx
+      .update(finding)
+      .set({ certificate: sql`${finding.certificate} || ${JSON.stringify({ supersedes: previous })}::jsonb` })
+      .where(eq(finding.id, id))
+    await tx
+      .update(finding)
+      .set({ certificate: sql`${finding.certificate} || ${JSON.stringify({ superseded_by: id })}::jsonb` })
+      .where(eq(finding.id, previous))
   }
 }
 
