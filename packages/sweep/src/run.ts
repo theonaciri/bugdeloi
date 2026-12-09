@@ -35,6 +35,20 @@ export interface DetectorOutcome {
   durationMs: number
   stats: ScanResult['stats']
   bySubtype: Record<string, number>
+  /** Diagnostics du détecteur (jamais des findings), plafonnés à `NOTE_LIMIT` entrées par liste. */
+  notes?: Record<string, { total: number; items: Array<Record<string, unknown>> }>
+}
+
+const NOTE_LIMIT = 200
+
+function capNotes(notes: ScanResult['notes']): DetectorOutcome['notes'] {
+  if (!notes) return undefined
+  return Object.fromEntries(
+    Object.entries(notes).map(([k, items]) => [
+      k,
+      { total: items.length, items: items.slice(0, NOTE_LIMIT) },
+    ]),
+  )
 }
 
 export interface RunSummary {
@@ -123,6 +137,7 @@ export async function runSweep(db: Db, options: RunOptions = {}): Promise<RunSum
         alreadyKnown: 0,
         durationMs,
         stats: result.stats,
+        notes: capNotes(result.notes),
         bySubtype,
       }
       scans.push({ detector, result, outcome })

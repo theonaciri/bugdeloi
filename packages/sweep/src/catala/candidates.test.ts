@@ -150,3 +150,31 @@ describe('catala-defauts', () => {
     expect(() => parseHarnessOutput('@@FZ {"status":"ok"}')).toThrow()
   })
 })
+
+describe('catala-defauts : comptage', () => {
+  test("un champ dont la génération échoue avant tout appel n'est pas compté comme exécuté", () => {
+    const r = scanFuzzRun(
+      ctx,
+      {
+        results: [
+          {
+            ...result([]),
+            records: [
+              {
+                file: 'cgi/a.catala_fr',
+                scope: 'A',
+                status: 'ok',
+                stats: { appels: 0, generation: 'type' },
+                errors: [],
+              },
+              { file: 'cgi/a.catala_fr', status: 'fin' },
+            ],
+          },
+        ],
+      },
+      meta,
+    )
+    expect(r.stats.champs_executes).toBe(0)
+    expect(r.notes?.traductions_non_executees).toHaveLength(1)
+  })
+})

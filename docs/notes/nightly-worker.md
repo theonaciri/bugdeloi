@@ -21,7 +21,7 @@ compare que la révision enregistrée comme saine, place sur elle un clone persi
 nouveaux deviennent des candidats ; un écart déjà connu n'est pas dupliqué.
 
 Le même passage lance ensuite `sweep run --detectors catala-defauts` (CONFLIT et VIDE dans les traductions
-du corpus de la révision saine, voir `sweep.md`), hors du verrou de déploiement et borné à 4 h
+du corpus de la révision saine, voir `sweep.md`), hors du verrou de déploiement et borné à 1 h
 (`BUGDELOI_CATALA_SWEEP_TIMEOUT`). Le cache ne relance que les traductions nouvelles ou modifiées.
 
 Le clone garde le venv OpenFisca et le binaire Mlang. La comparaison OpenFisca passe en premier ;
@@ -54,6 +54,10 @@ systemctl --user daemon-reload && systemctl --user enable --now bugdeloi-compare
 scripts/nightly-compare.sh --dry-run          # étapes, sans rien exécuter
 journalctl --user -u bugdeloi-compare -n 50   # suivi
 ```
+
+Toute modification de `infra/systemd/bugdeloi-compare.service` (p. ex. `TimeoutStartSec`, aligné sur le
+budget cumulé des étapes) demande de relancer, après la mise en production, la commande `install -m 0644 infra/systemd/bugdeloi-compare.{service,timer} …`
+puis `systemctl --user daemon-reload`.
 
 ## Essai à blanc
 

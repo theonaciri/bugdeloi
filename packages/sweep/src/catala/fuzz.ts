@@ -28,7 +28,7 @@ export interface FuzzError {
 export interface FuzzRecord {
   file: string
   scope?: string
-  status: 'ok' | 'aucun_champ' | 'scope_introuvable' | 'echec'
+  status: 'ok' | 'aucun_champ' | 'scope_introuvable' | 'echec' | 'fin'
   stats?: Record<string, number | string>
   errors?: FuzzError[]
   error?: string
@@ -94,7 +94,7 @@ export function parseHarnessOutput(stdout: string): FuzzRecord[] {
     const value = JSON.parse(line.slice(5)) as FuzzRecord
     if (
       typeof value?.file !== 'string' ||
-      !['ok', 'aucun_champ', 'scope_introuvable', 'echec'].includes(value.status)
+      !['ok', 'aucun_champ', 'scope_introuvable', 'echec', 'fin'].includes(value.status)
     )
       throw new Error(`Ligne de harnais invalide : ${line.slice(0, 200)}`)
     records.push(value)
@@ -183,10 +183,20 @@ export async function fuzzCorpus(options: FuzzOptions): Promise<FuzzRun> {
           log(`lot ${i / batchSize + 1} : sortie ${run.exitCode}${run.timedOut ? ' (délai dépassé)' : ''}`)
         for (const f of batch) {
           const own = records.filter((r) => r.file === f)
-          const complete = own.length > 0 && !run.timedOut
-          const recs: FuzzRecord[] = complete
+          // Seul un parcours terminé (marqueur `fin`) et sans échec va en cache ; sinon le fichier est
+          // retenté au passage suivant, et les résultats partiels restent visibles dans les notes.
+          const finished = own.some((r) => r.status === 'fin')
+          const complete = finished && !own.some((r) => r.status === 'echec')
+          const recs: FuzzRecord[] = finished
             ? own
-            : [{ file: f, status: 'echec', error: `sandbox : ${run.stderr.slice(-400)}` }]
+            : [
+                ...own,
+                {
+                  file: f,
+                  status: 'echec',
+                  error: `parcours incomplet${run.timedOut ? ' (délai dépassé)' : ''} : ${run.stderr.slice(-400)}`,
+                },
+              ]
           const { fileSha, key } = keyOf(f)
           if (complete) await writeFile(join(cacheDir, `${key}.json`), JSON.stringify(recs))
           results.set(f, {

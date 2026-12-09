@@ -160,7 +160,7 @@ fi
 # CONFLIT / VIDE dans les traductions du corpus de la révision saine (docs/notes/sweep.md). Le cache
 # ne relance que les traductions nouvelles ou modifiées ; un passage interrompu reprend la nuit suivante.
 log "balayage CONFLIT/VIDE des traductions"
-timeout "${BUGDELOI_CATALA_SWEEP_TIMEOUT:-4h}" nice "$BUN" packages/sweep/src/cli.ts run --detectors catala-defauts ||
+timeout "${BUGDELOI_CATALA_SWEEP_TIMEOUT:-1h}" nice "$BUN" packages/sweep/src/cli.ts run --detectors catala-defauts ||
   { log "échec : balayage CONFLIT/VIDE"; status=1; }
 log "terminé (code $status)"
 exit "$status"

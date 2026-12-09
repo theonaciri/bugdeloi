@@ -344,6 +344,8 @@ def run_file(rel, idx):
         emit({'file': rel, 'scope': scope, 'status': 'ok', 'stats': stats,
               'errors': sorted(found.values(), key=lambda x: (x['kind'], json.dumps(x['positions'])))})
     shutil.rmtree(f'{BUILD_ROOT}/w{idx}', ignore_errors=True)
+    # Marqueur de fin : sans lui, le parcours du fichier est incomplet et n'est pas mis en cache.
+    emit({'file': rel, 'status': 'fin'})
 
 
 def main():

@@ -84,7 +84,7 @@ export function scanFuzzRun(
     stats.traductions++
     if (result.cached) stats.traductions_en_cache++
     for (const record of result.records) {
-      if (record.status !== 'ok') {
+      if (record.status !== 'ok' && record.status !== 'fin') {
         if (record.status !== 'aucun_champ') {
           stats.echecs++
           failures.push({
@@ -96,8 +96,11 @@ export function scanFuzzRun(
         }
         continue
       }
-      stats.champs_executes++
-      stats.appels += Number(record.stats?.appels ?? 0)
+      if (record.status === 'fin') continue
+      const appels = Number(record.stats?.appels ?? 0)
+      // Génération impossible dès la première entrée : le champ n'a pas été exécuté (voir les notes).
+      if (!(record.stats?.generation && appels === 0)) stats.champs_executes++
+      stats.appels += appels
       stats.entrees_ecartees_par_assertion +=
         Number(record.stats?.ecartees_garde ?? 0) + Number(record.stats?.ecartees_assertion ?? 0)
       if (record.stats?.generation)
