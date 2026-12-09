@@ -35,9 +35,16 @@ en cause. La synchronisation nocturne relance ainsi chaque nuit les détecteurs 
 ([nightly-worker.md](nightly-worker.md)).
 
 Un finding retiré par une machine (`source_change` ou `detector_fix`) que le balayage produit de nouveau
-redevient `candidate` sous le même identifiant, car l'empreinte est unique. Le retrait passe dans
-`certificate.withdrawal_history` et un événement `finding.candidate` est ajouté au journal. Un retrait
-dû à la reproduction indépendante n'est jamais levé ainsi.
+redevient `candidate` sous le même identifiant, car l'empreinte est unique. C'est une nouvelle détection :
+l'affirmation, les unités légales et le certificat sont ceux du balayage courant. L'ancien certificat, avec
+son retrait et une éventuelle reproduction indépendante, est conservé dans `certificate.previous_certificate`,
+et un événement `finding.candidate` est ajouté au journal. Ne sont jamais levés ainsi un retrait dû à la
+reproduction indépendante, ni un retrait écrit par une version plus récente du détecteur.
+
+Les retraits et remises reposent sur la projection lue au chargement du contexte. Dans sa transaction, le
+balayage verrouille en partage les lignes `legi_state` des codes chargés et échoue si une ingestion les a
+modifiées entre-temps (« Projection LEGI modifiée pendant le balayage ») : rien n'est écrit, et il suffit de
+le relancer.
 
 **Retour arrière d'un détecteur.** La réconciliation ne retire que les findings écrits par une version
 antérieure ou égale du détecteur. Revenir à l'ancien code ne retire donc rien : les findings écrits par la version

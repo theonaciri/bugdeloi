@@ -22,6 +22,7 @@ import {
 import { eq, like } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { legalUnit } from './certificate.ts'
+import { loadContext } from './context.ts'
 import { listFindings } from './list.ts'
 import { replayFinding } from './replay.ts'
 import { runSweep } from './run.ts'
@@ -267,26 +268,61 @@ describe('sweep sur bugdeloi_test', async () => {
         const [back] = await tx.select().from(finding).where(eq(finding.id, 'sweep-test-same-candidate'))
         expect(back?.status).toBe('candidate')
         expect(back?.certificate).not.toHaveProperty('withdrawal')
-        expect(back?.certificate).toMatchObject({ withdrawal_history: [{ reason: 'source_change' }] })
+        // Nouvelle détection : affirmation et certificat du balayage courant, ancien certificat conservé.
+        // (la base de test date désormais la fin de l'article cité au 2019-01-01, plus haut dans ce test)
+        expect(back?.claim).toContain('fin le 2019-01-01')
+        expect(back?.claim).not.toBe(surviving.claim)
+        expect(back?.certificate).toMatchObject({
+          replay: 'bun packages/sweep/src/cli.ts replay sweep-test-same-candidate',
+          previous_certificate: { withdrawal: { reason: 'source_change' } },
+        })
         const reinstated = await tx.select().from(event).where(eq(event.subject, 'sweep-test-same-candidate'))
         expect(reinstated.map((e) => e.type)).toEqual(['finding.withdrawn', 'finding.candidate'])
 
-        // Même règle pour un retrait `detector_fix` : l'empreinte passe au constat retiré par la montée de
-        // version, qui redevient `candidate`.
+        // Même règle pour un retrait `detector_fix`, sauf s'il a été écrit par une version plus récente : un
+        // balayage plus ancien ne l'annule pas.
         await tx.delete(findingFingerprint).where(eq(findingFingerprint.findingId, 'sweep-test-reproduced'))
+        const [reproducedRow] = await tx.select().from(finding).where(eq(finding.id, 'sweep-test-reproduced'))
+        const original = reproducedRow?.certificate as Record<string, unknown>
+        await tx
+          .update(finding)
+          .set({
+            certificate: { ...original, withdrawal: { reason: 'detector_fix', by: 'ref-morte-liens@9.0.0' } },
+          })
+          .where(eq(finding.id, 'sweep-test-reproduced'))
         await tx
           .update(findingFingerprint)
           .set({ findingId: 'sweep-test-reproduced' })
           .where(eq(findingFingerprint.findingId, 'sweep-test-same-candidate'))
         await tx.delete(finding).where(eq(finding.id, 'sweep-test-same-candidate'))
         await upgraded()
+        const [stillWithdrawn] = await tx
+          .select()
+          .from(finding)
+          .where(eq(finding.id, 'sweep-test-reproduced'))
+        expect(stillWithdrawn?.status).toBe('withdrawn')
+        await tx.update(finding).set({ certificate: original }).where(eq(finding.id, 'sweep-test-reproduced'))
+        await upgraded()
         const [fixedBack] = await tx.select().from(finding).where(eq(finding.id, 'sweep-test-reproduced'))
         expect(fixedBack?.status).toBe('candidate')
         expect(fixedBack?.detector).toBe(current)
+        // La reproduction indépendante portait sur l'ancienne détection : elle reste dans l'ancien certificat.
+        expect(fixedBack?.certificate).not.toHaveProperty('independent_reproduction')
         expect(fixedBack?.certificate).toMatchObject({
-          independent_reproduction: { result: 'test' },
-          withdrawal_history: [{ reason: 'detector_fix' }],
+          previous_certificate: {
+            independent_reproduction: { result: 'test' },
+            withdrawal: { reason: 'detector_fix' },
+          },
         })
+
+        // Une ingestion entre le chargement du contexte et l'écriture : le balayage échoue sans rien écrire.
+        const beforeRace = await snapshots()
+        const loaded = await loadContext(t)
+        await tx.update(legiState).set({ asOf: '2026-12-31' }).where(eq(legiState.textId, TEXT_ID))
+        await expect(
+          runSweep(t, { codes: [TEXT_ID], detectors: ['ref-morte-liens'], context: loaded }),
+        ).rejects.toThrow('Projection LEGI modifiée')
+        expect(await snapshots()).toEqual(beforeRace)
 
         tx.rollback()
       })

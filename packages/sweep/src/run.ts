@@ -3,7 +3,7 @@
  * (dédoublonnés par empreinte), consigne `sweep_run` et l'événement public `sweep.finished`.
  * Chaque nouvelle détection a aussi son événement. Les compteurs lisent les statuts dans `finding`.
  */
-import { type Db, event, finding, findingFingerprint, sweepRun } from '@bugdeloi/db'
+import { type Db, event, finding, findingFingerprint, legiState, sweepRun } from '@bugdeloi/db'
 import { and, eq, inArray, like, sql } from 'drizzle-orm'
 import { buildCertificate, fingerprintOf } from './certificate-builder.ts'
 import { loadContext } from './context.ts'
@@ -156,16 +156,18 @@ export async function runSweep(db: Db, options: RunOptions = {}): Promise<RunSum
       const id = runId
       await db.transaction(async (tx) => {
         await lockFindings(tx)
+        await lockProjection(tx, ctx)
         for (const { detector, result, outcome } of scans) {
           const withFp = prepareCandidates(detector, result.candidates)
           await reconcileVersion(
             tx,
             ctx,
             detector,
-            new Set(withFp.map(({ fp }) => fp)),
+            new Map(withFp.map(({ fp, c }) => [fp, c])),
             codeSet,
             new Set(result.incomplete ?? []),
             result.covered ? new Set(result.covered) : undefined,
+            id,
           )
           const persisted = await insertCandidates(tx, ctx, detector, withFp, id)
           outcome.new = persisted.added
@@ -221,6 +223,27 @@ function lockFindings(tx: SweepTransaction) {
   return tx.execute(sql`select pg_advisory_xact_lock(hashtext('bugdeloi.finding.id'))`)
 }
 
+/**
+ * Lie les écritures du balayage à la projection qu'il a lue : les lignes `legi_state` sont verrouillées en
+ * partage jusqu'à la fin de la transaction, et le balayage échoue si une ingestion les a changées depuis le
+ * chargement du contexte. Il faut alors le relancer ; aucun retrait ni remise ne repose sur un texte périmé.
+ */
+async function lockProjection(tx: SweepTransaction, ctx: SweepContext) {
+  const ids = ctx.codes.map((c) => c.textId)
+  if (ids.length === 0) return
+  const rows = await tx
+    .select({ textId: legiState.textId, asOf: legiState.asOf, archive: legiState.archive })
+    .from(legiState)
+    .where(inArray(legiState.textId, ids))
+    .for('share')
+  const now = new Map(rows.map((r) => [r.textId, `${r.asOf}|${r.archive}`]))
+  const changed = ctx.codes.filter((c) => now.get(c.textId) !== `${c.asOf}|${c.archive}`).map((c) => c.code)
+  if (changed.length > 0)
+    throw new Error(
+      `Projection LEGI modifiée pendant le balayage (${changed.join(', ')}) : relancer le balayage.`,
+    )
+}
+
 /** Réconcilie uniquement les versions antérieures et les sources du périmètre balayé. */
 /**
  * Une disparition ne vaut correction que si l'exécution a couvert la source : ni incomplète, ni absente de la
@@ -257,12 +280,13 @@ async function reconcileVersion(
   tx: SweepTransaction,
   ctx: SweepContext,
   detector: Detector,
-  produced: ReadonlySet<string>,
+  produced: ReadonlyMap<string, Candidate>,
   codes: ReadonlySet<string>,
   /** Sources que l'exécution n'a pas couvertes : leurs findings ne sont ni retirés ni bloquants. */
   uncovered: ReadonlySet<string> = new Set(),
   /** Sources couvertes, si le détecteur les déclare : une autre source n'est jamais réconciliée. */
   covered?: ReadonlySet<string>,
+  runId: number | null = null,
 ) {
   const current = detectorId(detector)
   const prefix = `${detector.name}@`
@@ -305,22 +329,31 @@ async function reconcileVersion(
     }
     if (row.status === 'withdrawn') {
       // Un constat retiré par une machine (texte changé ou détecteur corrigé) que le balayage produit de
-      // nouveau redevient `candidate` sous le même identifiant (l'empreinte est unique). Le retrait reste
-      // consigné dans `withdrawal_history`. Un retrait par la reproduction indépendante n'est pas levé.
-      const withdrawal = row.certificate.withdrawal as { reason?: unknown } | undefined
-      if (!present || (withdrawal?.reason !== 'source_change' && withdrawal?.reason !== 'detector_fix'))
+      // nouveau redevient `candidate` sous le même identifiant (l'empreinte est unique). C'est une nouvelle
+      // détection : affirmation, unités et certificat sont ceux du balayage courant ; l'ancien certificat,
+      // retrait et éventuelle reproduction compris, est conservé dans `previous_certificate`. Un retrait par
+      // la reproduction indépendante n'est pas levé, ni un retrait écrit par une version plus récente.
+      const withdrawal = row.certificate.withdrawal as { reason?: unknown; by?: unknown } | undefined
+      const candidate = produced.get(fp)
+      if (!candidate || (withdrawal?.reason !== 'source_change' && withdrawal?.reason !== 'detector_fix'))
         continue
-      const { withdrawal: _, ...rest } = row.certificate
-      const history = Array.isArray(row.certificate.withdrawal_history)
-        ? row.certificate.withdrawal_history
-        : []
+      const by = typeof withdrawal.by === 'string' && withdrawal.by.startsWith(prefix) ? withdrawal.by : ''
+      const byVersion = by.slice(prefix.length)
+      if (/^\d+\.\d+\.\d+$/.test(byVersion) && Bun.semver.order(byVersion, detector.version) > 0) continue
+      const fresh = buildCertificate(detector, candidate, fp, ctx, runId, row.id) as unknown as Record<
+        string,
+        unknown
+      >
       await tx
         .update(finding)
         .set({
           status: 'candidate',
+          type: candidate.type,
+          claim: candidate.claim,
+          legalUnits: candidate.legalUnits,
           detector: current,
           updatedAt: at,
-          certificate: { ...rest, withdrawal_history: [...history, withdrawal] },
+          certificate: { ...fresh, previous_certificate: row.certificate },
         })
         .where(eq(finding.id, row.id))
       await tx.insert(event).values({ type: 'finding.candidate', actor: 'system:sweep', subject: row.id })
