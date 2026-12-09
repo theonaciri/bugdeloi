@@ -1,13 +1,39 @@
-<script lang="ts">
-import { scaleLinear } from 'd3-scale'
-import { line } from 'd3-shape'
-import Term from '#lib/components/Term.svelte'
+<script lang="ts" module>
 import {
   calculExact,
   calculIR2026,
   type Foyer,
   unitesParEuro,
 } from '../../../../../../replications/c0.6/ir2026.ts'
+
+// Exemple du seuil de recouvrement (CGI 1657, 1 bis), calculé et non recopié : premier revenu d'un
+// célibataire en métropole dont l'impôt est mis en recouvrement, et le revenu d'un euro inférieur.
+// Calculé une fois par chargement du module ; l'impôt croît avec le revenu, d'où une recherche par
+// dichotomie (une vingtaine de calculs).
+const celibataire: Foyer = {
+  situationFamiliale: 'Célibataire',
+  enfantsAChargeExclusiveOuPrincipale: 0,
+  appreciationVitSeul: false,
+  domicileFiscal: 'Métropole',
+}
+const irCelibataire = (revenu: number) =>
+  calculIR2026({ dateDeCalcul: '2026-07-01', revenuNetImposableCentimes: revenu * 100, ...celibataire })
+const exempleSeuil = (() => {
+  let bas = 0
+  let haut = 1_000_000
+  while (haut - bas > 1) {
+    const milieu = Math.floor((bas + haut) / 2)
+    if (irCelibataire(milieu).impotMisEnRecouvrement === 0) bas = milieu
+    else haut = milieu
+  }
+  return { avant: irCelibataire(haut - 1), apres: irCelibataire(haut), revenuApres: haut }
+})()
+</script>
+
+<script lang="ts">
+import { scaleLinear } from 'd3-scale'
+import { line } from 'd3-shape'
+import Term from '#lib/components/Term.svelte'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
@@ -48,22 +74,6 @@ const tauxMoyenPct = $derived(
   revenuEuros > 0 ? Math.round((resultat.impotNetAvantCredits / 100 / revenuEuros) * 10000) / 100 : 0,
 )
 const effetPlafondQf = $derived(Math.max(0, resultat.impotApresPlafondQf - resultat.impotBrutSansPlafond))
-
-// Exemple du seuil de recouvrement (CGI 1657, 1 bis), calculé et non recopié : premier revenu d'un
-// célibataire en métropole dont l'impôt est mis en recouvrement, et le revenu d'un euro inférieur.
-const celibataire: Foyer = {
-  situationFamiliale: 'Célibataire',
-  enfantsAChargeExclusiveOuPrincipale: 0,
-  appreciationVitSeul: false,
-  domicileFiscal: 'Métropole',
-}
-const irCelibataire = (revenu: number) =>
-  calculIR2026({ dateDeCalcul: '2026-07-01', revenuNetImposableCentimes: revenu * 100, ...celibataire })
-const exempleSeuil = (() => {
-  let revenu = 0
-  while (irCelibataire(revenu).impotMisEnRecouvrement === 0) revenu++
-  return { avant: irCelibataire(revenu - 1), apres: irCelibataire(revenu), revenuApres: revenu }
-})()
 
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 const intFmt = new Intl.NumberFormat('fr-FR')

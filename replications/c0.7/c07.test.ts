@@ -268,6 +268,24 @@ describe('C0.7 · Revenu disponible combiné', () => {
     expect(diff.apresAmendementEuros).toBeLessThan(diff.loiEnVigueurEuros)
     expect(diff.ecartEuros).toBeLessThan(0)
   })
+
+  test('applique les arrondis de l’article 1657 aux deux scénarios', () => {
+    const indexation = AMENDEMENTS_EXEMPLES.find((a) => a.indexationBaremePct === 2)
+    if (!indexation) throw new Error('Indexation de 2 % absente')
+    const celibataire = {
+      situationFamiliale: 'Célibataire' as const,
+      enfantsAChargeExclusiveOuPrincipale: 0,
+      appreciationVitSeul: false,
+      domicileFiscal: 'Métropole' as const,
+    }
+    // Cas d'essai synthétique : brut indexé 1 448,48 € arrondi à 1 448 €, décote 897 € - 45,25 % × 1 448 €
+    // = 241,78 € arrondie à 242 €, soit 1 206 € (CGI 197 I.4.a et 1657, 1).
+    expect(simulerAmendementIR(25_000, celibataire, indexation)).toEqual({
+      loiEnVigueurEuros: 1244,
+      apresAmendementEuros: 1206,
+      ecartEuros: -38,
+    })
+  })
 })
 
 describe('Balayage des effets de seuil', () => {
