@@ -149,11 +149,15 @@ bun scripts/parlement-impact.ts --legiarti LEGIARTI000053542636 --action modifie
   article), les autres normes (« du code de la sécurité sociale », « de la loi »). Seuls les codes CGI,
   CSS et CCH sont reconnus pour une désignation explicite de code : pour une cible hors de ces trois codes,
   un renvoi nommant explicitement le code cible n'est pas reconnu et peut produire `lien_sans_renvoi_lisible`.
-  Un renvoi « dans sa rédaction antérieure » ou « dans sa version antérieure » est marqué historique.
+  Un renvoi accompagné d'un marqueur temporel (« rédaction antérieure/précédente/initiale », « dans sa version
+  antérieure/précédente/initiale/applicable avant/en vigueur avant », « en vigueur avant », « dispositions
+  transitoires ») est marqué historique.
 - **Verdicts** :
   - `casse` (abrogation) : renvoi vivant à l'article ;
   - `casse` (suppression de subdivision) : renvoi vivant dont la chaîne contient la subdivision ;
-  - `historique` : seuls des renvois à une rédaction antérieure ;
+  - `historique` : tous les renvois reconnus portent un marqueur temporel ; cela inclut des mentions génériques
+    comme « L'article 197 s'applique aux dispositions transitoires » même sans rédaction antérieure explicite
+    (non comptés comme cassés en cas d'abrogation) ;
   - `lien_sans_renvoi_lisible` : aucun renvoi vers la cible n'a été reconnu dans le texte (non compté,
     comme dans `ref-morte-liens`) ; cela inclut les cibles figurant dans une liste (« articles 196 et 197 »),
     dont seul le premier numéro est lu, et les codes non reconnus ;
