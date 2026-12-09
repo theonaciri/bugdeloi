@@ -92,6 +92,17 @@ export function probeFailed(records: readonly FuzzRecord[]): boolean {
   return records.some((r) => Number(r.stats?.sonde_echecs ?? 0) > 0)
 }
 
+/**
+ * Entrée de cache réutilisable, ou null. Une entrée écrite avant le contrôle des sondes peut contenir un
+ * échec de sonde : elle n'est pas réutilisée, et la traduction est réexécutée.
+ */
+export async function readCache(cacheDir: string, key: string): Promise<FuzzRecord[] | null> {
+  const cached = Bun.file(join(cacheDir, `${key}.json`))
+  if (!(await cached.exists())) return null
+  const records = (await cached.json()) as FuzzRecord[]
+  return probeFailed(records) ? null : records
+}
+
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
 
 async function walk(dir: string, root: string, out: string[]) {
@@ -164,14 +175,8 @@ export async function fuzzCorpus(options: FuzzOptions): Promise<FuzzRun> {
   for (const f of files) {
     const { fileSha, key } = keyOf(f)
     if (!options.fresh) {
-      const cached = Bun.file(join(cacheDir, `${key}.json`))
-      if (await cached.exists()) {
-        const records = (await cached.json()) as FuzzRecord[]
-        // Une entrée écrite avant ce contrôle peut contenir un échec de sonde : elle n'est pas réutilisée.
-        if (probeFailed(records)) {
-          pending.push(f)
-          continue
-        }
+      const records = await readCache(cacheDir, key)
+      if (records) {
         results.set(f, { file: f, source: sources.get(f) ?? '', sha256: fileSha, records, cached: true })
         continue
       }

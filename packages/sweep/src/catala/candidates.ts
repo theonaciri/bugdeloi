@@ -124,6 +124,7 @@ export function scanFuzzRun(
           file: result.file,
           scope: record.scope,
           status: 'sonde',
+          occurrences: Number(record.stats?.sonde_echecs),
           error: String(record.stats?.sonde_exemple ?? `${record.stats?.sonde_echecs} échec(s) de sonde`),
         })
       }
