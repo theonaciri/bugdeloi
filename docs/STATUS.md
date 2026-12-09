@@ -35,8 +35,14 @@
 | Refonte grand public « Place Publique » (façon faqt.fr)      | gemini-4-neon + gpt-6.2-sol              | ✔ fait (branche `feat/redesign-grand-public`) — identité claire et colorée (`Bricolage Grotesque` + `Figtree`), 6 photos publiques Wikimedia Commons locales créditées, `VerificationCard`, `AuthorChip`, `StageIllustration`, `/contributeurs`, parcours citoyens & tokens restants, tiroirs techniques `Disclosure` | `apps/web`, `docs/DESIGN.md`, `apps/web/.impeccable/design.json`                                                  |
 | C0.9 · Corpus IR et OpenFisca                                | codex/gpt-6.2-sol (medium)               | 1 794 foyers, 641 écarts par sortie, 2 candidats locaux                                                                                                                                                                                                                                                               | `packages/compare`, `replications/c0.9-compare/REPORT.md`                                                         |
 | C0.10 · Corpus IR et code M de la DGFiP                      | codex/gpt-6.2-sol + claude-opus-5-5      | Revenus 2025, 1 794 foyers, 508 écarts Catala–M, 170 écarts bruts OpenFisca–M, 3 candidats locaux (arrondis, jusqu’à 61 €)                                                                                                                                                                                            | `infra/mlang`, `packages/compare`, `replications/c0.10-dgfip/REPORT.md`                                           |
+| CADUC · Périodes échues et montants en francs                | openai / gpt-6.2-sol (medium)            | Balayage à blanc au 09/12/2026 sur 13 946 articles du CGI, du CSS et du CCH. 223 candidats pour période échue et 16 pour des mentions monétaires en francs.                                                                                                                                                           | `packages/sweep`, `docs/notes/sweep.md`                                                                           |
 
 ## Journal des décisions
+
+- 2026-12-09 — **CADUC entre dans le balayage par défaut.** Un candidat par article et par sous-type,
+  avec les occurrences localisées et un indice explicite. Le repérage des échéances conserve les
+  situations transitoires avec un indice moyen ou faible selon la formulation.
+  Voir [les règles du détecteur](notes/sweep.md#périodes-échues-et-montants-en-francs-caduc).
 
 - 2026-12-08: **Les erreurs que la revue relève le plus souvent deviennent une liste de contrôle.** Sur les
   PR #175 à #256, CodeRabbit a laissé environ 100 remarques, et chacune a coûté au moins un aller-retour.
@@ -372,6 +378,7 @@
 
 ## Pièges connus
 
+- CADUC : « jours francs » et un numéro suivi d’un « F » dans un renvoi ne désignent pas la monnaie.
 - Constats : une détection ancienne peut exister dans `finding` sans événement individuel. Le flux
   Atom utilise alors la date de la fiche pour la détection ou le retrait, tandis que le journal
   conserve ses événements enregistrés.

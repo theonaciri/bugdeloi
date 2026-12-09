@@ -19,6 +19,7 @@ const markdown = (text: string) =>
     .replace(/[\\`*_{}[\]()#+.!|~]/g, '\\$&')
 
 const questions: Partial<Record<FindingType, string>> = {
+  CADUC: 'La période visée est-elle close, ou la disposition régit-elle encore des situations en cours ?',
   REF_MORTE:
     'À la date de projection, le renvoi vise-t-il une rédaction antérieure ou une disposition transitoire, ou faut-il corriger le texte ?',
   NUMEROTATION:

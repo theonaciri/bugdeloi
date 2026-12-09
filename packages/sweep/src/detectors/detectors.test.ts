@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { ctxOf, link, TEXT_A, TEXT_B } from '../fixtures.ts'
 import type { Candidate } from '../types.ts'
+import { scan as scanCaduc } from './caduc.ts'
 import { duplicateMarkers, scan as scanNum } from './numerotation.ts'
 import { classifyLink, scan as scanLiens } from './ref-morte-liens.ts'
 import { scan as scanTexte } from './ref-morte-texte.ts'
@@ -562,5 +563,115 @@ describe('syntaxe', () => {
       proofOf<{ defect: { locations: Array<{ paragraph: number }> } }>(candidates[0]).defect.locations[0]
         ?.paragraph,
     ).toBe(2)
+  })
+})
+
+describe('caduc', () => {
+  const article = {
+    id: 'LEGIARTI000000000001',
+    num: 'L100-1',
+    etat: 'VIGUEUR',
+    debut: '2020-01-01',
+  }
+
+  test('regroupe les bornes, conserve les alinéas et retient la date la plus récente', () => {
+    const { candidates } = scanCaduc(
+      ctxOf([
+        {
+          ...article,
+          html: p(
+            'İntroduction.',
+            'Pour les exercices clos JUSQU’AU 31 DECEMBRE 2015.',
+            'Droits ouverts au titre des années 2018 à 2020.',
+            'Applicable jusqu’en 2012 et jusqu’à l’imposition des revenus de 2017.',
+            'La disposition est applicable jusqu’au 1er janvier 2020.',
+          ),
+        },
+      ]),
+    )
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]).toMatchObject({
+      type: 'CADUC',
+      subtype: 'periode_echue',
+      signal: 'fort',
+      fingerprintParts: ['caduc', article.id, 'periode_echue'],
+      proof: { latest_expiry: '2020-12-31', later_years: [] },
+    })
+    expect(
+      proofOf<{ matches: Array<{ paragraph: number; expression: string }> }>(candidates[0]).matches,
+    ).toEqual([
+      expect.objectContaining({ paragraph: 2, expression: "JUSQU'AU 31 DECEMBRE 2015" }),
+      expect.objectContaining({ paragraph: 3, expression: 'au titre des années 2018 à 2020' }),
+      expect.objectContaining({ paragraph: 4, expression: "jusqu'en 2012" }),
+      expect.objectContaining({ paragraph: 4, expression: "jusqu'à l'imposition des revenus de 2017" }),
+      expect.objectContaining({ paragraph: 5, expression: "jusqu'au 1er janvier 2020" }),
+    ])
+  })
+
+  test.each([
+    ['faible', 'Les contrats signés avant le 1er février 2020 sont concernés.'],
+    ['moyen', 'Applicable jusqu’au 1er février 2020. À partir du 1er fevrier 2020, le régime change.'],
+    ['moyen', 'Le rachat est autorisé jusqu’au 31 décembre 2020. La réforme de 2027 prévoit un rachat.'],
+    ['moyen', 'Elle s’applique aux emprunts contractés jusqu’au 31 décembre 2011.'],
+    ['moyen', 'Elle vise les primes versées jusqu’au 31 décembre 2020.'],
+    [
+      'fort',
+      'Depuis le 1er janvier 2019, le rachat est autorisé jusqu’au 1er février 2020. Avant le 1er mars 2021, les contrats sont concernés.',
+    ],
+    [undefined, 'Applicable jusqu’au 25 novembre 2026.'],
+    [undefined, 'Applicable jusqu’au 26 novembre 2026.'],
+    [undefined, 'Applicable jusqu’en 2026.'],
+    [undefined, 'Applicable jusqu’au 29 février 2023.'],
+  ] satisfies Array<[Candidate['signal'], string]>)('classe %s pour « %s »', (signal, phrase) => {
+    const { candidates } = scanCaduc(ctxOf([{ ...article, html: p(phrase) }]))
+    expect(candidates.map((candidate) => candidate.signal)).toEqual(signal ? [signal] : [])
+  })
+
+  test('compare à la projection du code, après les filtres de code et de version', () => {
+    const second = { ...article, id: 'LEGIARTI000000000002', textId: TEXT_B }
+    const html = p('Applicable jusqu’au 24 novembre 2026.')
+    const ctx = ctxOf([
+      { ...article, html },
+      { ...second, html },
+    ])
+    ctx.codes = ctx.codes.map((code) => (code.textId === TEXT_A ? { ...code, asOf: '2026-11-24' } : code))
+
+    const result = scanCaduc(ctx)
+    expect(result.candidates.map((candidate) => candidate.sourceId)).toEqual([second.id])
+    expect(result.candidates[0]?.signal).toBe('moyen')
+    expect(scanCaduc(ctx, { codes: new Set(['CSS']) }).stats.articles_controles).toBe(1)
+    expect(scanCaduc(ctx, { only: new Set([article.id]) }).candidates).toEqual([])
+  })
+
+  test('écarte les emplois adjectivaux et les renvois, et relève les mentions monétaires', () => {
+    const other = { ...article, id: 'LEGIARTI000000000002' }
+    const { candidates, stats } = scanCaduc(
+      ctxOf([
+        {
+          ...article,
+          html: p(
+            'Les articles 223 B et 223 F concernent le franc de port, le franc-bord et la zone franche.',
+            'Un texte francophone mentionne les francs-maçons, trois jours francs et l’entrepôt franc.',
+            'Se reporter à l’annexe IV art. 188 B à 188 F.',
+            'Le montant est de 100 000 F et s’exprime en francs.',
+            'La conversion en euros reste possible.',
+          ),
+        },
+        { ...other, html: p('Le montant est de 30.000 F.') },
+      ]),
+    )
+    expect(candidates.map(({ subtype, signal }) => [subtype, signal])).toEqual([
+      ['montant_en_francs', 'faible'],
+      ['montant_en_francs', 'moyen'],
+    ])
+    const matches = proofOf<{ matches: Array<{ paragraph: number; expression: string }> }>(
+      candidates[0],
+    ).matches
+    expect(matches.map(({ paragraph, expression }) => [paragraph, expression])).toEqual([
+      [4, '100 000 F'],
+      [4, 'francs'],
+    ])
+    expect(candidates[1]?.claim).toContain('30.000 F')
+    expect(stats.articles_par_signal).toEqual({ fort: 0, moyen: 1, faible: 1 })
   })
 })
