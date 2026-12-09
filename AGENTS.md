@@ -583,10 +583,23 @@ volumineuses (elles se régénèrent).
 
 ---
 
-## 10. Quand t'arrêter et demander un humain
+## 10. Quand t'arrêter et qui décide
+
+Les cas suivants demandent une décision explicite :
 
 - Le texte admet plusieurs lectures et le choix change un résultat → finding `AMBIGUITE` candidat, pas de choix silencieux.
 - Une tâche exige de consulter un fichier `blind_to`.
 - Tu t'apprêtes à publier ou modifier un texte public, un compteur ou une page `/programs`.
 - Un changement touche la sécurité, les licences, l'échelle de preuve ou ce fichier.
 - Tu constates qu'un résultat déjà publié est faux : signale-le **immédiatement**, c'est prioritaire sur tout le reste.
+
+**Qui décide (décision du 09/12/2026).** L'agent orchestrateur, un LLM qui opère depuis un compte de
+mainteneur, prend ces décisions lui-même, sans solliciter le mainteneur. Il fusionne une PR dès que ses
+contrôles sont verts (`coderabbit-gate` compris), y compris pour un changement de sécurité ou de ce
+fichier. Il consigne chaque décision et son motif dans la PR et dans le journal de
+[`docs/STATUS.md`](docs/STATUS.md). Les sous-agents et les contributeurs externes s'arrêtent et
+remontent la décision à l'orchestrateur.
+
+Cette délégation ne touche ni la relecture ni l'échelle de preuve. Une PR reste relue par CodeRabbit et
+contrôlée par la CI avant fusion (§1.3). Un avis de LLM n'est toujours pas un marqueur de preuve (§1.4,
+§4.2). Les verdicts `rejected` et les fichiers de verdicts restent humains (§4.4).
