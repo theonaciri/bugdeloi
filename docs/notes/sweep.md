@@ -175,7 +175,8 @@ restent hors de l’empreinte du rejeu Catala. Un comparateur tourne avec les dr
 il n’est lancé que si chaque entrée concernée appartient à l’utilisateur courant ou à root et
 n’est modifiable ni par les autres, ni par un groupe autre que le groupe principal de l’utilisateur.
 Sont contrôlés chaque composant du chemin lancé jusqu’à `/` (un lien intermédiaire comme le fichier
-final), la cible résolue de chaque lien symbolique et tous ses dossiers parents, et toute l’installation
+final), chaque lien suivi pas à pas, y compris un lien qui pointe vers un autre lien (au plus 40),
+la cible résolue et tous ses dossiers parents, et toute l’installation
 chargée : le venv entier, dont `site-packages` et les fichiers `.pth`, avec le contenu des dossiers
 atteints par un lien (sans boucler sur un cycle), et le dossier du binaire Mlang. Comme chaque composant
 est réservé à l’utilisateur ou à root, un tiers ne peut pas en substituer un entre le contrôle et le

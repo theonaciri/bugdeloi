@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, realpathSync } from 'node:fs'
+import { lstatSync, readdirSync, readlinkSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { sha256Hex } from '@bugdeloi/core/legi'
@@ -46,6 +46,20 @@ function ancetres(p: string, jusqua = '/') {
   }
 }
 
+// Suit un chemin composant par composant, jusqu'à `/`. Chaque lien rencontré est suivi pas à pas
+// (`readlink`) : son chemin cible est contrôlé de la même façon, et ainsi de suite pour un lien qui
+// pointe vers un autre lien. Les composants de `dedans` appartiennent à l'installation et n'admettent
+// pas de bit collant. Au-delà de 40 liens, le chemin est refusé, comme le fait le noyau.
+function cheminFiable(p: string, id: Identite, dedans: ReadonlySet<string> = new Set(), liens = 0): boolean {
+  if (liens > 40) return false
+  return ancetres(p).every((q) => {
+    if (!entreeFiable(q, id, !dedans.has(q))) return false
+    if (!lstatSync(q).isSymbolicLink()) return true
+    return cheminFiable(resolve(dirname(q), readlinkSync(q)), id, new Set(), liens + 1)
+  })
+}
+
+// Le premier composant (la cible elle-même) n'admet pas de bit collant ; ses parents, si.
 function cibleFiable(p: string, id: Identite) {
   let cible: string
   try {
@@ -53,7 +67,7 @@ function cibleFiable(p: string, id: Identite) {
   } catch {
     return false
   }
-  return ancetres(cible).every((q, i) => entreeFiable(q, id, i > 0))
+  return cheminFiable(p, id) && entreeFiable(cible, id)
 }
 
 // Parcourt l'arborescence, y compris le contenu des dossiers atteints par un lien symbolique.
@@ -79,17 +93,6 @@ function arborescenceFiable(racine: string, id: Identite): boolean {
   return true
 }
 
-// Contrôle chaque composant du chemin lancé, jusqu'à `/` : un lien intermédiaire est contrôlé comme le
-// fichier final, avec sa cible. Au-dessus de la racine de l'installation, un dossier à bit collant reste
-// admis. Une fois chaque composant réservé à l'utilisateur ou à root, un tiers ne peut plus le remplacer
-// entre le contrôle et le lancement.
-function cheminFiable(dir: string, path: string, id: Identite) {
-  const dedans = new Set(ancetres(path, dir))
-  return ancetres(path).every(
-    (p) => entreeFiable(p, id, !dedans.has(p)) && (!lstatSync(p).isSymbolicLink() || cibleFiable(p, id)),
-  )
-}
-
 export function installationFiable(
   dir: string,
   path: string,
@@ -103,7 +106,7 @@ export function installationFiable(
   if (arbre !== undefined && relative(dir, arbre).startsWith('..')) return false
   const id = { uid, gid }
   return (
-    cheminFiable(dir, path, id) &&
+    cheminFiable(path, id, new Set(ancetres(path, dir))) &&
     cibleFiable(path, id) &&
     (arbre === undefined || arborescenceFiable(arbre, id))
   )
