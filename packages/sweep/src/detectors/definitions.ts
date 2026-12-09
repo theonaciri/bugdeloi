@@ -24,7 +24,7 @@
  * Force de l'indice : `moyen` si une autre version connue de l'article cité (en vigueur ou à venir)
  * contient la notion — le texte l'a donc employée puis abandonnée ; `faible` sinon.
  */
-import { legifranceArticleUrl } from '@bugdeloi/core/legi'
+import { isInForce, legifranceArticleUrl } from '@bugdeloi/core/legi'
 import { legalUnit, lineageRef, versionRef } from '../certificate.ts'
 import { citationsOf, type TextCitation } from '../citations.ts'
 import { inForceWithNum, lineagesWithNum } from '../resolve.ts'
@@ -41,7 +41,7 @@ import type {
 import { targetTextId } from './ref-morte-texte.ts'
 
 export const NAME = 'definitions'
-export const VERSION = '1.0.0'
+export const VERSION = '1.1.0'
 
 const AU_SENS =
   /(?:^|[\s(])([^\s,;:().«»]+(?:\s+[^\s,;:().«»]+){0,6})\s+au sens (?:du [^\s,;]+ |de l'alinéa [^\s,;]+ |des? [^\s,;]+ (?:alinéas? )?)?de l'$/u
@@ -84,10 +84,14 @@ function datedTargets(
   asOf: string,
 ): Array<{ date: string; version: Version }> {
   const out: Array<{ date: string; version: Version }> = []
-  const current = lineage.inForce.find((v) => v.contentText !== '')
+  // Version applicable à la date de projection de la source (les codes peuvent être projetés à des
+  // dates différentes) ; sans texte chargé, la date n'est pas jugée.
+  const current = lineage.versions.find((v) => isInForce(v, asOf) && v.contentText !== '')
   if (current) out.push({ date: asOf, version: current })
   for (const v of lineage.versions) {
-    if (v.inForce || !v.dateDebut || v.dateDebut <= asOf || v.contentText === '') continue
+    if (!v.dateDebut || v.dateDebut <= asOf || v.contentText === '') continue
+    // Seule une version qui peut entrer en vigueur est une cible (pas un `MODIFIE` à fin ouverte…).
+    if (!isInForce(v, v.dateDebut)) continue
     if (!OPEN_END(source.dateFin) && v.dateDebut >= (source.dateFin as string)) continue
     out.push({ date: v.dateDebut, version: v })
   }
@@ -130,7 +134,13 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
         const sourceChanges =
           date > asOf &&
           (sourceLineage?.versions ?? []).some(
-            (v) => v.id !== source.id && v.dateDebut !== null && v.dateDebut > asOf && v.dateDebut <= date,
+            (v) =>
+              v.id !== source.id &&
+              v.dateDebut !== null &&
+              v.dateDebut > asOf &&
+              v.dateDebut <= date &&
+              // Une version mort-née, annulée ou non entrée en vigueur ne remplace pas la source.
+              isInForce(v, v.dateDebut),
           )
         if (sourceChanges) {
           stats.dates_source_modifiee++
@@ -197,7 +207,7 @@ function buildCandidate(
     type: 'NUMEROTATION',
     subtype: 'renvoi_sans_definition',
     signal: elsewhere ? 'moyen' : 'faible',
-    fingerprintParts: ['definition', source.id, lineage.id, date, notion.words.join(' ')],
+    fingerprintParts: ['definition', source.id, target.id, notion.words.join(' ')],
     claim:
       `${when}, l'article ${source.num ?? '(sans numéro)'} du ${source.code} (${source.id}) emploie « ${notion.phrase} » au sens de l'article ${c.raw} du ${lineage.code} ; ` +
       `la version de cet article applicable à cette date (${target.id}) ne contient aucun des préfixes ${notion.words.map((w) => `« ${w.slice(0, 6)} »`).join(', ')} (sans accents).${before}`,

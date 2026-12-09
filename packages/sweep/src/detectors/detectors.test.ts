@@ -774,6 +774,43 @@ describe('definitions', () => {
     expect(r.candidates).toHaveLength(0)
   })
 
+  test('une version à venir qui ne peut pas entrer en vigueur n’est pas une cible', () => {
+    const ids = ['LEGIARTI000000000201', 'LEGIARTI000000000202']
+    const ctx = ctxOf([
+      source(renvoi),
+      cible(ids[0] as string, "<p>Les revenus d'activité comprennent…</p>", '2020-01-01', '2027-01-01', ids),
+      { ...cible(ids[1] as string, '<p>Sans la notion.</p>', '2027-01-01', null, ids), etat: 'MODIFIE' },
+    ])
+    expect(scanDefinitions(ctx).candidates).toHaveLength(0)
+  })
+
+  test('une version mort-née de l’article citant ne suspend pas le contrôle', () => {
+    const ids = ['LEGIARTI000000000201', 'LEGIARTI000000000202']
+    const src = ['LEGIARTI000000000101', 'LEGIARTI000000000102']
+    const ctx = ctxOf([
+      source(renvoi, { versionIds: src }),
+      {
+        id: src[1] as string,
+        num: 'L100-1',
+        etat: 'MODIFIE_MORT_NE',
+        debut: '2026-12-15',
+        html: '<p>Autre texte.</p>',
+        versionIds: src,
+      },
+      cible(ids[0] as string, "<p>Les revenus d'activité comprennent…</p>", '2020-01-01', '2027-01-01', ids),
+      cible(ids[1] as string, '<p>Le gestionnaire est assimilé au bailleur.</p>', '2027-01-01', null, ids),
+    ])
+    const [c] = scanDefinitions(ctx).candidates
+    expect(c?.claim).toStartWith('À compter du 2027-01-01')
+    // L'empreinte désigne la version citée, pas la date de projection.
+    expect(c?.fingerprintParts).toEqual([
+      'definition',
+      'LEGIARTI000000000101',
+      'LEGIARTI000000000202',
+      'revenus activite',
+    ])
+  })
+
   test('une liste d’articles n’est pas jugée', () => {
     const ctx = ctxOf([
       source("<p>Les revenus d'activité au sens des articles L. 200-1 et L. 200-2 sont déclarés.</p>"),

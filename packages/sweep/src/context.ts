@@ -8,7 +8,7 @@
  */
 import { CODES, isInForce, NEVER_IN_FORCE_ETATS } from '@bugdeloi/core/legi'
 import { articleInForce, type Db, legalArticle, legalLink, legalText, legiState } from '@bugdeloi/db'
-import { and, inArray, notInArray, or, sql } from 'drizzle-orm'
+import { and, inArray, isNull, notInArray, or, sql } from 'drizzle-orm'
 import { normalizeNum } from './citations.ts'
 import { paragraphsOf } from './text.ts'
 import type { CodeState, Lineage, LinkRow, SweepContext, Version } from './types.ts'
@@ -255,7 +255,8 @@ export async function loadContext(db: Db): Promise<SweepContext> {
     .where(
       and(
         sql`${legalArticle.dateDebut} > ${earliest}`,
-        notInArray(legalArticle.etat, [...NEVER_IN_FORCE_ETATS]),
+        // Un état absent (NULL) est gardé, comme dans `isInForce` : `NULL NOT IN (…)` ne vaut pas vrai.
+        or(isNull(legalArticle.etat), notInArray(legalArticle.etat, [...NEVER_IN_FORCE_ETATS])),
       ),
     )
 

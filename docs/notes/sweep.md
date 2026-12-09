@@ -145,6 +145,11 @@ la notion. Sinon, il produit un candidat NUMEROTATION de sous-type `renvoi_sans_
   différente (« reçus » / « réception ») donne un faux positif, publié avec son indice faible.
 - Dates jugées : la date de projection, puis le début de chaque version à venir de l'article cité tant
   que l'article citant reste en vigueur. Le contexte charge pour cela le texte des versions à venir.
+  La version jugée est celle applicable à la date de projection du code citant. Une version à venir
+  n'est retenue, côté cité comme côté citant, que si elle peut entrer en vigueur (`isInForce` à sa date de
+  début : ni mort-née, ni annulée, ni `MODIFIE` à fin ouverte).
+- L'empreinte désigne l'article citant, la version citée et la notion, sans la date de projection : une
+  nouvelle projection ne recrée pas le même constat.
 - Indice `moyen` si une autre version connue de l'article cité contient la notion (le texte l'a
   employée puis abandonnée) ; `faible` sinon.
 
