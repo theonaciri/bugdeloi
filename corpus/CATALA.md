@@ -162,6 +162,40 @@ Arrondis les N − 1 premières parts au centime inférieur, en centimes :
 et un `# TODO juridique` expose ce choix (CGI 38 quater). Teste un montant dont le reliquat n’est pas nul
 et un montant de quelques centimes.
 
+## Règles et exceptions
+
+Écris chaque règle du texte comme une définition **sous condition**, et chaque dérogation (« toutefois »,
+« par dérogation », « sauf », « à l'exception de », « nonobstant ») comme une `exception` de la règle
+qu'elle écarte. N'écris pas de chaîne `si … sinon` qui couvre tous les cas : un `sinon` final attribue
+au texte une valeur qu'il ne donne pas.
+
+```catala
+champ d'application Exemple:
+  # Article X, premier alinéa : règle générale.
+  étiquette règle_générale
+  définition taux sous condition dans_le_champ conséquence égal à 10 %
+
+  # Article X, deuxième alinéa : « Toutefois, … ».
+  exception règle_générale
+  définition taux sous condition dans_le_champ et logement_neuf conséquence égal à 5 %
+
+  # Article X, premier alinéa : hors du champ, la règle ne s'applique pas.
+  définition taux sous condition non dans_le_champ conséquence égal à 0 %
+```
+
+Ce découpage permet de détecter mécaniquement deux anomalies (AGENTS.md §4.4) :
+
+- **`VIDE`** : aucune condition ne vaut pour une entrée réaliste. Le texte ne dit pas quelle règle
+  appliquer ;
+- **`CONFLIT`** : deux définitions de même rang valent en même temps. Deux alinéas se recouvrent sans
+  que le texte dise lequel l'emporte.
+
+Ne comble pas ces cas pour faire passer les tests. Une valeur par défaut (`définition x égal à …` sans
+condition) n'est admise que si le texte la fixe. Le cas « hors champ » (sortie `Absent`, zéro ou `faux`)
+s'écrit comme une définition sous la condition inverse du champ, citée. Si tu constates qu'un cas
+réaliste n'est couvert par aucun alinéa, écris un `# TODO juridique` et signale un candidat `VIDE` dans
+la PR au lieu d'inventer la règle.
+
 ## Citations et tests
 
 Chaque constante de la règle (montant, taux, seuil, durée, date, rang) est précédée dans les trois
