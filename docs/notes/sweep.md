@@ -149,6 +149,36 @@ dates ± 1 jour, durées en mois ou en années comme le veut `corpus/CATALA.md`)
 - Hors du balayage par défaut (Podman requis). La première exécution du corpus entier (612 traductions) prend
   environ 10 minutes sur l’hôte de production ; la comparaison nocturne (`nightly-worker.md`) la relance ensuite chaque nuit.
 
+## Notions définies dans un autre article (`definitions`)
+
+Un article en vigueur qui emploie une notion « au sens de l'article N » renvoie à la définition que
+donne l'article N. Le détecteur `definitions@1.1.1` cherche la notion dans la version de N applicable à
+la même date. Si elle est absente, il produit un candidat NUMEROTATION de sous-type `renvoi_sans_definition`.
+
+- Seule une citation isolée est jugée, avec la résolution de `ref-morte-texte` (même code, « du présent
+  code » ou l'un des trois codes nommés). Les listes et les plages sont ignorées.
+- La notion est le groupe de mots (au plus 7) avant « au sens de l'article ». On garde les mots d'au moins
+  5 lettres hors liste d'arrêt. Elle est présente si le texte cité contient le préfixe de 6 lettres, sans
+  accents, d'un de ces mots. Une forme voisine suffit (« domiciliés » / « domicile ») ; une famille de mots
+  différente (« reçus » / « réception ») donne un faux positif, publié avec l'indice que donnent les
+  autres versions comparées : `moyen` si l'une d'elles contient la notion, `faible` sinon.
+- Le détecteur cherche une lignée qui porte le numéro à la projection du code citant, puis, à défaut,
+  une lignée qui pourra le porter plus tard. Il juge la version applicable à cette projection et les
+  versions suivantes de cette lignée à leur date de début, tant que la version citante s'applique.
+  Chaque version jugée doit porter le numéro cité. Le contexte charge aussi le texte des versions
+  intermédiaires dont l'intervalle ne recouvre aucune projection. Côté cité comme côté citant, une
+  version à venir doit satisfaire `isInForce` à sa date de début.
+- L'empreinte désigne l'article citant, la version citée et la notion, sans la date de projection : une
+  nouvelle projection ne recrée pas le même constat.
+- L'indice est `moyen` si une autre version effectivement comparée contient la notion, indépendamment
+  de l'ordre des versions. Il est `faible` dans les autres cas.
+
+Le premier passage avec `definitions@1.1.0`, à la projection du 09/12/2026, a résolu 431 renvois et
+produit 9 candidats. Quatre renvois à l'« impayé » de l'article R. 824-1 du CCH (R843-6 et trois
+annexes de conventions types) visent une version qui ne contient aucun des préfixes cherchés à
+compter du 01/01/2027. Deux renvois du CSS (L133-5-6, L311-3) à la « rémunération au sens de
+l'article L. 242-1 » visent une version qui emploie « revenus d'activité ».
+
 ## Pièges LEGI rencontrés
 
 - **Sens des liens** : pour `CITATION`, `sens = 'source'` = « CET article cite la cible » ; `cible` = « la cible cite
