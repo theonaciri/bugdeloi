@@ -53,6 +53,9 @@ function articleLabel(ref: typeof item.source, fallback: string) {
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <code class="text-sm text-muted">{item.id}</code>
         <span class="pill {statusPill}">{item.statusLabel}</span>
+        {#if item.signalLabel}
+          <span class="text-sm text-muted">{item.signalLabel}</span>
+        {/if}
       </div>
       {#if !removed}
         <ShareBar title={title} text={`${title} · ${item.id} (${item.statusLabel}) · BugDeLoi`} />

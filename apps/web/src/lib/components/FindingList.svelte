@@ -118,7 +118,9 @@ function readableClaim(claim: string) {
                     </span>
                   {/if}
                 </span>
-                <span class="block text-small font-semibold">{item.statusLabel}</span>
+                <span class="block text-small font-semibold">
+                  {item.statusLabel}{#if item.signalLabel}<span class="font-normal text-muted"> · {item.signalLabel}</span>{/if}
+                </span>
                 <span class="block text-small text-muted">{readableClaim(item.claim)}</span>
                 {#if data.removed}
                   <span class="block text-small">{item.removalReason ?? 'Motif absent du certificat.'}</span>

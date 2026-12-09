@@ -23,9 +23,60 @@ certificat d'origine. Pour les statuts `candidate` et `reproduced`, seule la ver
 est actualisée. Si son empreinte disparaît du nouveau balayage, il passe à `withdrawn` avec
 `certificate.withdrawal = { reason: 'detector_fix', by, at, note }`. L'ancien certificat et l'empreinte restent
 en base. La réconciliation couvre les sources identifiées dans les codes balayés. La disparition d'un finding
-`qualified`, `published` ou `rejected` annule les écritures du balayage. Le détail est consigné dans
+`qualified` ou `published` annule les écritures du balayage ; celle d’un finding `rejected` ne change rien. Le détail est consigné dans
 `sweep_run.error` et remonté par la commande de rapport. Le rejeu applique le détecteur courant à la version citante et indique si sa version diffère
 de celle épinglée dans le certificat.
+
+**Retour arrière d'un détecteur.** La réconciliation ne retire que les findings écrits par une version
+antérieure du détecteur. Revenir à l'ancien code ne retire donc rien : les findings écrits par la version
+fautive restent actifs. On ne revient jamais en arrière. On publie une version corrigée de numéro supérieur
+(au moins un correctif `x.y.z+1`), puis on relance `run` sur les codes concernés. Les empreintes absentes du
+nouveau balayage passent à `withdrawn` avec le motif `detector_fix`. Cette procédure revient à la personne
+qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les deux contrôles suivants.
+
+1. **Articles laissés de côté.** Un article listé dans `incomplete` n'est pas réconcilié : ses findings
+   restent actifs. Pour `catala-defauts`, une falaise non rattachée (définitions homonymes) produit ce cas.
+   On la repère dans la sortie `run --json` (ou dans `sweep_run.stats.detectors`), sous
+   `notes.erreurs_sans_article`, avec `kind: 'falaise'` et le fichier. Ces notes servent d'indice : chaque
+   liste est tronquée à 200 éléments, toutes sortes confondues (`total` donne le nombre réel). Le contrôle final ci-dessous, lui, est
+   exhaustif. Après avoir levé l'homonymie dans la
+   traduction, on publie une nouvelle version supérieure de `catala-defauts` : une relance au même numéro ne
+   retire rien, car la réconciliation ne traite que les findings d'une version antérieure. On relance alors
+   `run --codes <code> --detectors catala-defauts`. Pour finir, on contrôle tous les findings actifs du
+   détecteur. Il faut les quatre statuts actifs (`candidate`, `reproduced`, `qualified`, `published`), aucun
+   filtre de type (l'exclusion d'un article touche aussi ses `CONFLIT` et `VIDE`) et aucune limite de
+   50 lignes : `list --status <statut> --limit 100000 --json`, en ne gardant que les lignes dont
+   `detector` commence par `catala-defauts@`.
+   Le numéro dans `detector` ne suffit pas : un finding écrit par la nouvelle version peut ne plus être
+   reproduit après un changement de la source. On rejoue donc chaque finding actif (`replay <id>`) :
+   - `identique` (code de sortie 0) : le finding est reproduit ;
+   - `différente` : l'empreinte est toujours produite, seule la preuve a changé (champ `differences`). Le
+     balayage conserve ce finding et ne réécrit pas un certificat connu : la preuve et le signal restent ceux
+     du premier constat (pour une falaise, l'empreinte ne contient ni le saut ni le signal). Le rejeu affiche,
+     pour chaque chemin modifié, la valeur stockée et la valeur recalculée (`changes`), ainsi que l'indice
+     recalculé (`recomputedSignal`) et, avec `--json`, la preuve recalculée complète (`recomputedProof`, sans
+     limite de chemins) ; on les consigne dans le compte rendu du retour arrière. Une preuve différente ne
+     justifie ni retrait ni rejet ;
+   - `introuvable` : l'empreinte n'est plus produite par une exécution qui a couvert la source.
+     `catala-defauts` déclare les sources exécutées en entier et chacun de leurs champs exécutés (`covered`,
+     `LEGIARTI#champ`). Le champ consigné dans le certificat doit y figurer. Une source qu'aucune traduction
+     n'exécute plus (traduction supprimée, en-tête illisible), un champ qui ne s'exécute plus alors qu'un autre
+     champ de l'article tourne (devenu `#[test]`, renommé), un champ dont aucun calcul n'a abouti (toutes les
+     entrées écartées par la garde ou en erreur), un échec, un échec inattendu de la sonde de
+     falaise (`sonde_echecs`), ou une traduction sans champ hors `#[test]` ne sont donc jamais réconciliés :
+     leurs findings restent actifs et le rejeu est `non_concluant`.
+     Pour `candidate` et `reproduced`, on publie une nouvelle version supérieure et on relance `run`, qui
+     retire le finding ; pour `qualified` et `published`, on passe à l'étape 2 ;
+   - `non_concluant` : le rejeu n'a pas pu conclure (source incomplète, outil absent). Ce n'est pas la preuve
+     d'une erreur. On corrige d'abord la cause, puis on rejoue ; aucun verdict n'est rendu avant un rejeu
+     concluant.
+
+   Tant qu'un finding reste `introuvable` ou `non_concluant`, le retour arrière n'est pas terminé.
+2. **Findings protégés.** Un finding `qualified` ou `published` que la version corrigée ne reproduit plus
+   bloque le balayage. L'erreur `Balayage bloqué` en donne la liste dans `sweep_run.error`, et rien n'est
+   écrit. Le mainteneur le rejette par un verdict (`erreur_nôtre`, voir §4.4 d'AGENTS.md), puis relance le
+   balayage. Un finding `rejected` est déjà au cimetière : sa disparition ne bloque rien et il reste tel
+   quel.
 
 ## Structure du paquet
 
@@ -38,7 +89,31 @@ de celle épinglée dans le certificat.
   sous-type, version source, empreinte). `replay.ts` : relance le détecteur sur la seule version citante.
 - `citations.ts` : extraction des numéros d'articles écrits dans le texte (pure, la plus testée).
 
-## CONFLIT et VIDE dans les traductions (`catala-defauts`, à la demande)
+## Périodes échues et montants en francs (`caduc`)
+
+```sh
+bun packages/sweep/src/cli.ts run --detectors caduc --dry-run --json
+```
+
+Le balayage par défaut compare les bornes écrites dans les articles en vigueur à la date de
+projection de leur code. Pour une année sans jour ni mois, la borne est le 31 décembre. Un
+candidat `periode_echue` regroupe toutes les bornes échues et cite la plus récente. Le certificat
+indique l’alinéa et l’extrait de chaque occurrence.
+
+- **Indice fort** si le texte ne présente ni année au moins égale à l’année de projection, ni
+  formulation de début au moins aussi récente que la dernière borne hors « avant le ».
+- **Indice moyen** si l’un de ces indices de continuité apparaît ou si les bornes hors « avant le »
+  datent uniquement une rédaction ou des situations transitoires reconnues, par exemple un emprunt.
+- **Indice faible** si toutes les bornes relevées sont introduites par « avant le ».
+- **Montants en francs.** Un candidat `montant_en_francs` regroupe les mentions monétaires. L’indice
+  est moyen, ou faible si le texte mentionne aussi des euros. Les emplois adjectivaux reconnus et
+  les renvois comme « article 223 F » sont exclus.
+
+Une borne échue peut encore régir des situations en cours, notamment des droits ouverts ou des
+contentieux. Les statistiques distinguent les articles par sous-type et par indice. Un article
+porteur des deux sous-types peut être compté sous deux indices.
+
+## CONFLIT, VIDE et falaises locales dans les traductions (`catala-defauts`, à la demande)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors catala-defauts [--dry-run] [--json]
@@ -56,6 +131,16 @@ dates ± 1 jour, durées en mois ou en années comme le veut `corpus/CATALA.md`)
 - **Findings.** `Conflict` donne un `CONFLIT`, `NoValue` un `VIDE`, rattachés à l'article dont le titre
   `|LEGIARTI…` précède la ligne fautive. L'empreinte retient l'article, le champ, l'erreur et les lignes de code
   en cause, pas leurs numéros : un décalage du fichier ne crée pas de nouveau finding.
+- **Falaises locales (1.1.0).** Après chaque appel réussi, une entrée argent (au premier niveau de
+  l'interface, y compris une entrée `optionnel de argent` présente) tirée au sort est augmentée de 1 €, puis de 2 €, et le champ est recalculé. Quand la variation
+  d'une sortie argent au premier euro diffère de plus de 1 € de sa variation au second, c'est un saut : un
+  `FALAISE` de sous-type `discontinuite_locale`, un par couple entrée × sortie, avec l'exemple du plus grand
+  saut. Une pente forte (montant multiplié par un taux ou un prorata) donne deux variations égales et n'est
+  pas relevée : une première version qui relevait toute variation de plus de 1 € en faisait des faux positifs. Force de l'indice : fort à partir de 100 €, moyen à partir de 10 €, faible
+  au-delà de 1 €. Les entrées imbriquées dans une structure ne sont pas encore sondées. La falaise est
+  rattachée à l'article sous lequel la sortie est définie. Si plusieurs articles définissent une sortie du
+  même nom, elle reste non rattachée (notes), et les articles du fichier sont exclus de la réconciliation :
+  une falaise non rattachée n'est pas une falaise disparue.
 - **Notes.** Les autres erreurs Catala (division par zéro, date invalide…) et les fichiers non exécutés vont
   dans les notes du balayage, jamais en findings.
 - **Cache.** `~/.cache/bugdeloi/catala-defauts/`, par empreinte du fichier, de ses modules `> Usage de`, du
@@ -127,6 +212,8 @@ Le tirage change si le jeu de candidats change : figer les détecteurs avant de 
 
 ## Reste à faire
 
+- Rafraîchir le certificat d'un finding dont l'empreinte est toujours produite mais dont la preuve a changé
+  (saut d'une falaise, signal) : le balayage garde aujourd'hui la preuve du premier constat.
 - Détecter les renvois vers des **alinéas inexistants** (PLAN C0.2) : non couvert, il faut un modèle des subdivisions.
 - Plages : seules les bornes sont lues ; les articles intermédiaires d'une plage ne sont pas jugés.
 - Étendre la résolution aux codes cités mais non ingérés quand d'autres codes seront chargés.

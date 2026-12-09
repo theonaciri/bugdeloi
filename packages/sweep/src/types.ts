@@ -1,4 +1,4 @@
-import type { FindingType } from '@bugdeloi/core/findings'
+import type { FindingSignal, FindingType } from '@bugdeloi/core/findings'
 
 /** Une version d'article (un LEGIARTI). Le contenu n'est chargé que pour les versions en vigueur. */
 export interface Version {
@@ -83,6 +83,8 @@ export interface Candidate {
   legalUnits: string[]
   /** Version en vigueur dans laquelle l'anomalie est lue : sert au rejeu. */
   sourceId: string
+  /** Force de l'indice (AGENTS.md §4.4) : un constat faible est publié avec son libellé, jamais écarté. */
+  signal?: FindingSignal
   /** Tout ce qui est déterministe : recalculable depuis la base. Hachée pour le rejeu. */
   proof: Record<string, unknown>
   certificateDetails?: {
@@ -109,6 +111,12 @@ export interface ScanResult {
   notes?: Record<string, Array<Record<string, unknown>>>
   /** Sources que l'exécution n'a pas entièrement couvertes : un rejeu sans correspondance n'y conclut rien. */
   incomplete?: string[]
+  /**
+   * Sources que l'exécution a entièrement couvertes, quand le détecteur ne lit pas toutes les versions en
+   * vigueur (traductions Catala). Absent : toutes les sources des codes demandés sont couvertes. Un finding
+   * dont la source n'y figure pas n'est ni retiré ni jugé introuvable.
+   */
+  covered?: string[]
 }
 
 export interface Detector {

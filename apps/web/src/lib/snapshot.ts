@@ -101,6 +101,8 @@ export interface FindingPreview {
   reproductionSource: string | null
   reproductionVerdict: string | null
   statusLabel: string
+  /** Force de l'indice (« Indice fort », …), si le certificat la consigne. */
+  signalLabel: string | null
   removalReason: string | null
 }
 

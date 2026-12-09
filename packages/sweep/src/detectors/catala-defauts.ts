@@ -13,7 +13,7 @@ import { type FuzzRun, fuzzCorpus } from '../catala/fuzz.ts'
 import type { Detector, ScanOptions, ScanResult, SweepContext } from '../types.ts'
 
 export const NAME = 'catala-defauts'
-export const VERSION = '1.0.0'
+export const VERSION = '1.1.0'
 export const SAMPLES = 1000
 export const SEED = 'bugdeloi-catala-defauts-1'
 
@@ -64,9 +64,9 @@ export const detector: Detector = {
   name: NAME,
   version: VERSION,
   family: 'catala-defauts',
-  types: ['CONFLIT', 'VIDE'],
+  types: ['CONFLIT', 'VIDE', 'FALAISE'],
   describe:
-    "Conflits d'exceptions et cas non couverts levés par les traductions Catala du corpus sur des entrées générées (sandbox, à la demande).",
+    "Conflits d'exceptions, cas non couverts et falaises locales (1 € d'entrée, plus de 1 € de sortie) dans les traductions Catala du corpus, sur des entrées générées (sandbox, à la demande).",
   onDemand: true,
   prepare,
   scan,

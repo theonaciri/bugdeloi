@@ -13,6 +13,7 @@ export const FINDING_TYPES = [
   'DIVERGENCE_DOCTRINE',
   'DIVERGENCE_SIMULATEUR',
   'AMBIGUITE',
+  'CADUC',
 ] as const
 export type FindingType = (typeof FINDING_TYPES)[number]
 
@@ -68,6 +69,24 @@ export const FINDING_TYPE_LABEL: Record<FindingType, string> = {
   DIVERGENCE_DOCTRINE: 'Écart loi / doctrine administrative',
   DIVERGENCE_SIMULATEUR: 'Écart loi / simulateur',
   AMBIGUITE: 'Ambiguïté (deux lectures divergent)',
+  CADUC: 'Disposition en vigueur dont la période est échue',
+}
+
+/**
+ * Force de l'indice porté par un constat automatique (AGENTS.md §4.4). Aucun constat n'est écarté pour
+ * sa faiblesse : il est publié avec ce libellé.
+ */
+export const FINDING_SIGNALS = ['fort', 'moyen', 'faible'] as const
+export type FindingSignal = (typeof FINDING_SIGNALS)[number]
+
+export const FINDING_SIGNAL_LABEL: Record<FindingSignal, string> = {
+  fort: 'Indice fort',
+  moyen: 'Indice moyen',
+  faible: 'Indice faible',
+}
+
+export function isFindingSignal(value: unknown): value is FindingSignal {
+  return FINDING_SIGNALS.some((signal) => signal === value)
 }
 
 export const FINDING_ID_RE = /^F-\d{4}-\d{4,}$/

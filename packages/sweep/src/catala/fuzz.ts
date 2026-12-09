@@ -25,12 +25,27 @@ export interface FuzzError {
   input: Record<string, unknown>
 }
 
+/** Sortie argent qui varie de plus de 1 € quand une entrée argent augmente de 1 € (centimes). */
+export interface FuzzCliff {
+  input_field: string
+  output_field: string
+  count: number
+  delta: number
+  input_before: number
+  output_before: number
+  output_after: number
+  /** Sortie avec l'entrée augmentée de 2 €. */
+  output_after2: number
+  input: Record<string, unknown>
+}
+
 export interface FuzzRecord {
   file: string
   scope?: string
   status: 'ok' | 'aucun_champ' | 'scope_introuvable' | 'echec' | 'fin'
   stats?: Record<string, number | string>
   errors?: FuzzError[]
+  cliffs?: FuzzCliff[]
   error?: string
 }
 
@@ -71,6 +86,22 @@ export const DEFAULT_CORPUS = fileURLToPath(new URL('../../../../corpus', import
 const HARNESS = fileURLToPath(new URL('./harness.py', import.meta.url))
 const defaultCacheDir = () =>
   join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'bugdeloi', 'catala-defauts')
+
+/** Une sonde de falaise a échoué hors erreur Catala : le parcours n'est pas réutilisable. */
+export function probeFailed(records: readonly FuzzRecord[]): boolean {
+  return records.some((r) => Number(r.stats?.sonde_echecs ?? 0) > 0)
+}
+
+/**
+ * Entrée de cache réutilisable, ou null. Une entrée écrite avant le contrôle des sondes peut contenir un
+ * échec de sonde : elle n'est pas réutilisée, et la traduction est réexécutée.
+ */
+export async function readCache(cacheDir: string, key: string): Promise<FuzzRecord[] | null> {
+  const cached = Bun.file(join(cacheDir, `${key}.json`))
+  if (!(await cached.exists())) return null
+  const records = (await cached.json()) as FuzzRecord[]
+  return probeFailed(records) ? null : records
+}
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
 
@@ -144,9 +175,8 @@ export async function fuzzCorpus(options: FuzzOptions): Promise<FuzzRun> {
   for (const f of files) {
     const { fileSha, key } = keyOf(f)
     if (!options.fresh) {
-      const cached = Bun.file(join(cacheDir, `${key}.json`))
-      if (await cached.exists()) {
-        const records = (await cached.json()) as FuzzRecord[]
+      const records = await readCache(cacheDir, key)
+      if (records) {
         results.set(f, { file: f, source: sources.get(f) ?? '', sha256: fileSha, records, cached: true })
         continue
       }
@@ -189,10 +219,10 @@ export async function fuzzCorpus(options: FuzzOptions): Promise<FuzzRun> {
           log(`lot ${i / batchSize + 1} : sortie ${run.exitCode}${run.timedOut ? ' (délai dépassé)' : ''}`)
         for (const f of batch) {
           const own = records.filter((r) => r.file === f)
-          // Seul un parcours terminé (marqueur `fin`) et sans échec va en cache ; sinon le fichier est
-          // retenté au passage suivant, et les résultats partiels restent visibles dans les notes.
+          // Seul un parcours terminé (marqueur `fin`), sans échec ni échec de sonde, va en cache ; sinon le
+          // fichier est retenté au passage suivant, et les résultats partiels restent visibles dans les notes.
           const finished = own.some((r) => r.status === 'fin')
-          const complete = finished && !own.some((r) => r.status === 'echec')
+          const complete = finished && !own.some((r) => r.status === 'echec') && !probeFailed(own)
           const recs: FuzzRecord[] = finished
             ? own
             : [
