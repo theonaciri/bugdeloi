@@ -41,6 +41,13 @@
 
 ## Journal des décisions
 
+- 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage (#281).
+  Version 1.0.5 pour les subdivisions visées et les décrets attendus. La lecture reconnaît les
+  sigles de code après une incise historique, les arrêtés datés après « ministre de… » et les
+  guillemets français encodés en HTML. Une délégation passive prime sur une formule générale
+  qui la recouvre. Le dossier affiche la version cible projetée. La lecture partagée des
+  guillemets porte aussi le détecteur de doublons de subdivision à 1.1.1.
+
 - 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage `1.0.4` (#281).
   Les deux détecteurs reconnaissent la reprise des guillemets après un saut de ligne interne.
   La lecture du code nommé traverse « art. » suivi d’un numéro dans une incise historique.

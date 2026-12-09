@@ -52,3 +52,37 @@ test('le dossier de subdivision surligne le renvoi consigné à plat dans le cer
   if (!candidate) throw new Error('Renvoi attendu')
   expect(dossier(candidate)).toContain("> Voir **le IV de l'article L\\. 100-2** pour les modalités\\.")
 })
+
+test('le dossier distingue la version cible projetée de la dernière version de sa lignée', () => {
+  const entry = dossierEntry({
+    id: 'F-2099-0001',
+    status: 'candidate',
+    type: 'NUMEROTATION',
+    claim: 'Subdivision non retrouvée.',
+    legalUnits: [],
+    certificate: {
+      proof: {
+        target: {
+          id: 'LEGIARTI000000000002',
+          etat: 'MODIFIE',
+          date_debut: '2020-01-01',
+          date_fin: '2027-01-01',
+        },
+        target_lineage: {
+          derniere_version: {
+            id: 'LEGIARTI000000000003',
+            etat: 'VIGUEUR',
+            date_debut: '2027-01-01',
+            date_fin: '2999-01-01',
+          },
+        },
+      },
+    },
+  })
+  expect(entry).toMatch(
+    /Version cible projetée.*LEGIARTI000000000002.*état MODIFIE · début 2020-01-01 · fin 2027-01-01/u,
+  )
+  expect(entry).toMatch(
+    /Dernière version connue de la cible.*LEGIARTI000000000003.*état VIGUEUR · début 2027-01-01 · fin 2999-01-01/u,
+  )
+})

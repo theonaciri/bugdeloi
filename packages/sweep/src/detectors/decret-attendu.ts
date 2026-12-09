@@ -7,17 +7,16 @@ import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Versio
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'decret-attendu'
-const VERSION = '1.0.4'
+const VERSION = '1.0.5'
 const LEGISLATIVE = /^L[.* ]*\d/u
 const REGULATORY = /^[RDA][.* ]*\d/u
-const MINISTER_QUALIFICATION =
-  ' chargés? (?:(?! (?:en application de|en vertu de|conformément à) )[^,;.]){1,120}?'
+const MINISTER_TITLE = '(?:(?! (?:en application de|en vertu de|conformément à) )[^,;.]){1,120}?'
 const act = (qualification = '') =>
   `(?:décrets?(?: en Conseil d'[ÉE]tat)?|arrêtés?(?: conjoints?)?(?: (?:du|des) ministres?${qualification})?)`
 const VERB =
   '(?:fixe(?:nt)?|détermine(?:nt)?|défini(?:t|ssent)|précise(?:nt)?|établi(?:t|ssent)|arrête(?:nt)?|prévoi(?:t|ent)|dresse(?:nt)?|désigne(?:nt)?|autorise(?:nt)?|peut|peuvent)'
 const ACTIVE = new RegExp(
-  `(?<![\\p{L}])(?:un|le|des|les) ${act(`(?:${MINISTER_QUALIFICATION})?`)} ${VERB}(?![\\p{L}])`,
+  `(?<![\\p{L}])(?:un|le|des|les) ${act(`(?: chargés? ${MINISTER_TITLE})?`)} ${VERB}(?![\\p{L}])`,
   'giu',
 )
 const PASSIVE = new RegExp(
@@ -34,7 +33,10 @@ const GENERAL = new RegExp(
 )
 const ACT_IDENTIFIER = / +(?:n[°ºo] *\d|du \d{1,2}(?:er)? [\p{L}]+ \d{4}|précité|susvisé|mentionné\b)/u
 const DATED_ACT = new RegExp(`^(?:-loi\\b|${ACT_IDENTIFIER.source})`, 'iu')
-const DATED_QUALIFIED_ACT = new RegExp(`^${MINISTER_QUALIFICATION}${ACT_IDENTIFIER.source}`, 'iu')
+const DATED_QUALIFIED_ACT = new RegExp(
+  `^ (?:chargés? |de |des |du |de l')${MINISTER_TITLE}${ACT_IDENTIFIER.source}`,
+  'iu',
+)
 const TRANSITION = /(?:transitoire|redaction_anterieure|en_vigueur_avant)/u
 
 function isRegulatory(v: Version) {
@@ -145,7 +147,7 @@ function delegations(source: Version) {
           (re === GENERAL && (negatedPassiveEnds.has(end) || NEGATED_PREDICATE.test(prefix))) ||
           DATED_ACT.test(suffix) ||
           (/ ministres?$/iu.test(match[0]) && DATED_QUALIFIED_ACT.test(suffix)) ||
-          occurrences.some((o) => start >= o.start && start < o.end)
+          occurrences.some((o) => start < o.end && end > o.start)
         )
           continue
         if (/\b(?:notifi[ée]e?s?|nomm[ée]e?s?|prononc[ée]e?s?|notifie(?:nt)?),?$/iu.test(prefix.trimEnd()))

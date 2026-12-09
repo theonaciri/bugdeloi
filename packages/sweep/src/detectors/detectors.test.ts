@@ -442,6 +442,7 @@ describe('numerotation', () => {
     for (const [open, close] of [
       ['"', '"'],
       ['«', '»'],
+      ['&#171;', '&#xBB;'],
     ]) {
       const paragraphs = [
         'a) Première adaptation',
@@ -820,6 +821,25 @@ describe('renvoi-subdivision', () => {
     ])
   })
 
+  test('résout le sigle du code après une incise historique sans virgule', () => {
+    const fiscal = { ...source, textId: TEXT_B, num: '197', id: 'LEGIARTI000000000003' }
+    const { candidates, incomplete } = renvoiSubdivision.scan(
+      ctxOf([
+        { ...source, html: p("Voir le IV de l'article 197 dans sa rédaction antérieure du CGI.") },
+        {
+          ...fiscal,
+          html: p('I. Règle.', "Voir le IV de l'article L. 100-2 dans sa rédaction antérieure du CSS."),
+        },
+        target,
+      ]),
+    )
+    expect(incomplete).toEqual([])
+    expect(candidates.map((c) => [c.sourceId, c.proof.target, c.signal])).toEqual([
+      [source.id, expect.objectContaining({ id: fiscal.id }), 'faible'],
+      [fiscal.id, expect.objectContaining({ id: target.id }), 'faible'],
+    ])
+  })
+
   test('lit un renvoi de part et d’autre d’un br interne mais pas entre deux p', () => {
     const { candidates } = renvoiSubdivision.scan(
       ctxOf([
@@ -1065,6 +1085,40 @@ describe('decret-attendu', () => {
     ])
   })
 
+  test('écarte les délégations citées entre guillemets encodés en HTML', () => {
+    const { candidates } = decretAttendu.scan(
+      ctxOf([
+        {
+          ...law,
+          html: p(
+            '&#171; Un décret fixe le seuil.<br/>&#xAB; Un décret fixe le délai. &#187; Un arrêté fixe les délais.',
+            '&#xab; Un décret fixe le montant. &#xBB;',
+          ),
+        },
+      ]),
+    )
+    expect(candidates[0]?.proof.occurrences).toEqual([
+      expect.objectContaining({ cited: 'Un arrêté fixe', paragraph: 1 }),
+    ])
+  })
+
+  test('ne conserve que le passif en cas de chevauchement avec un motif général', () => {
+    const { candidates } = decretAttendu.scan(
+      ctxOf([
+        {
+          ...law,
+          html: p(
+            'Les pièces sont transmises selon les modalités prévues par décret et les copies par arrêté.',
+          ),
+        },
+      ]),
+    )
+    expect(candidates[0]?.proof.occurrences).toEqual([
+      expect.objectContaining({ cited: 'prévues par décret', explicit: true }),
+      expect.objectContaining({ cited: 'par arrêté', explicit: false }),
+    ])
+  })
+
   test.each(["n'est pas", 'ne peut pas être', "n'est plus", 'ne peut en aucun cas être'])(
     'écarte la délégation niée (%s), y compris le motif indirect imbriqué',
     (negative) => {
@@ -1220,6 +1274,26 @@ describe('decret-attendu', () => {
       ]),
     )
     expect(candidates.map((c) => [c.sourceId, c.signal])).toEqual([[fiscal.id, 'moyen']])
+  })
+
+  test('distingue la date de l’arrêté du ministre de l’intérieur de la date d’une loi citée', () => {
+    const { candidates } = decretAttendu.scan(
+      ctxOf([
+        {
+          ...law,
+          html: p("La liste est fixée par arrêté du ministre de l'intérieur du 20 juin 2000."),
+        },
+        {
+          ...fiscal,
+          html: p(
+            "Le délai est fixé par arrêté du ministre de l'intérieur.",
+            "La liste est fixée par arrêté du ministre de l'intérieur en application de la loi du 20 juin 2000.",
+          ),
+        },
+      ]),
+    )
+    expect(candidates.map((c) => c.sourceId)).toEqual([fiscal.id])
+    expect(candidates[0]?.proof.occurrences).toHaveLength(2)
   })
 
   test('les actes datés, les décrets-lois et les citations sont écartés, les délégations indirectes sont faibles', () => {

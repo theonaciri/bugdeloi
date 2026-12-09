@@ -79,17 +79,22 @@ function insideQuote(state: QuoteState): boolean {
   return state.frenchDepth > 0 || state.straightOpen
 }
 
+// Le texte canonique et les vues qui reprennent ses positions gardent les entités telles quelles.
+function decodeGuillemetEntities(text: string): string {
+  return text.replace(/&(?:laquo|#0*171|#x0*ab);/gi, '«').replace(/&(?:raquo|#0*187|#x0*bb);/gi, '»')
+}
+
 export function paragraphsWithQuoteState(paragraphs: readonly (string | string[])[]) {
   let state = { frenchDepth: 0, straightOpen: false }
   return paragraphs.map((paragraph) => {
     const segmentStarts = new Set<number>()
     let text = ''
-    if (typeof paragraph === 'string') text = paragraph
+    if (typeof paragraph === 'string') text = decodeGuillemetEntities(paragraph)
     else {
       for (const segment of paragraph) {
         if (text) text += ' '
         segmentStarts.add(text.length)
-        text += segment
+        text += decodeGuillemetEntities(segment)
       }
     }
     const initial = state

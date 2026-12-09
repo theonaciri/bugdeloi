@@ -88,6 +88,9 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
 - `run.ts` : exécution, insertion, numérotation `F-AAAA-NNNN` sous verrou consultatif (ordre déterministe : type,
   sous-type, version source, empreinte). `replay.ts` : relance le détecteur sur la seule version citante.
 - `citations.ts` : extraction des numéros d'articles écrits dans le texte (pure, la plus testée).
+- La lecture des citations distingue les guillemets français littéraux et encodés en HTML de
+  la ponctuation du texte qui les entoure. Elle sert aussi à `numerotation@1.1.1` pour exclure
+  les subdivisions citées. La normalisation canonique des empreintes LEGI reste identique.
 
 ## Périodes échues et montants en francs (`caduc`)
 
@@ -115,7 +118,7 @@ porteur des deux sous-types peut être compté sous deux indices.
 
 <a name="renvois-vers-des-subdivisions"></a>
 
-## Renvois vers des subdivisions (`renvoi-subdivision@1.0.4`)
+## Renvois vers des subdivisions (`renvoi-subdivision@1.0.5`)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors renvoi-subdivision --dry-run --json
@@ -128,9 +131,9 @@ Les renvois à une autre norme identifiée et les citations enchâssées sont ho
 lecture reprend après la fermeture d’une citation, même ouverte dans un alinéa précédent. Une
 désignation de norme se transmet depuis la citation immédiatement coordonnée si celle-ci la porte.
 Le détecteur lit aussi le code nommé après une incise de rédaction antérieure, y compris si
-l’incise contient « art. » suivi d’un numéro. Le point des autres abréviations peut encore
-interrompre cette lecture et laisser le détecteur chercher la cible dans le code source. Il
-traite un saut `br` interne à un `p` comme une espace pour repérer les renvois et reconnaît
+l’incise contient « art. » suivi d’un numéro ou se termine directement avant un sigle de code.
+Le point des autres abréviations peut encore interrompre cette lecture et laisser le détecteur
+chercher la cible dans le code source. Il traite un saut `br` interne à un `p` comme une espace pour repérer les renvois et reconnaît
 qu’un guillemet ouvrant en tête de segment peut reprendre la citation en cours. Une cible
 absente ou ambiguë, une version sans texte ou une date de projection différente rend la source
 incomplète pour le rejeu.
@@ -142,6 +145,7 @@ sans ponctuation après un chiffre ou une lettre, comme dans « 1 (Abrogé) ». 
 l’extrait citant et l’identifiant, les dates et l’empreinte de la version cible. Un candidat
 `NUMEROTATION/subdivision_inexistante` regroupe les renvois de la même version source vers le même
 chemin dans la même version cible. L’occurrence de plus fort indice illustre le certificat.
+Le dossier affiche l’identifiant, l’état et les dates de cette version cible projetée.
 
 - **Fort** si au moins deux autres subdivisions distinctes de même niveau sont lues dans la portée
   attendue et si la lecture ne présente pas d’incertitude reconnue.
@@ -157,7 +161,7 @@ Le tri initial a conduit à lire les sauts de ligne avec attributs, des marqueur
 `II.-1)` et des lettres sans ponctuation comme dans l’article 80 ter du CGI. Un premier alinéa
 non numéroté suivi d’un `II` peut tenir lieu de `I` et donne un indice faible.
 
-## Décrets et arrêtés attendus (`decret-attendu@1.0.4`)
+## Décrets et arrêtés attendus (`decret-attendu@1.0.5`)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors decret-attendu --dry-run --json
@@ -190,10 +194,11 @@ avec attributs séparent aussi les mots lors de la recherche des citations régl
 La détection reprend après la fermeture d’une citation, y compris après une reprise de guillemets
 en tête de segment. Elle écarte les négations reconnues qui portent sur le verbe de délégation,
 dont « en aucun cas » avant ou après « ne », ainsi que les actes identifiés, y compris par une
-date qui suit la qualification du ministre. La date d’une loi citée dans le
-complément « en application de la loi » ne date pas l’arrêté. Les décrets-lois et les simples notifications reconnues sont également
-écartés. Des formules visant des décisions individuelles peuvent encore ressortir, par exemple
-pour une nomination. Un texte d’application peut exister hors des codes ingérés, être en
+date qui suit la qualification du ministre, comme « ministre de l’intérieur ». La date d’une loi
+citée dans le complément « en application de la loi » ne date pas l’arrêté. Quand une formule
+passive est incluse dans une formule générale, seul l’extrait passif est consigné. Les
+décrets-lois et les simples notifications reconnues sont également écartés. Des formules visant
+des décisions individuelles peuvent encore ressortir, par exemple pour une nomination. Un texte d’application peut exister hors des codes ingérés, être en
 cours ou renvoyer à une autre disposition qui porte la même délégation. Un lien LEGI hérité peut
 également masquer un candidat, même en l’absence d’une citation écrite dans la version projetée.
 
@@ -226,6 +231,9 @@ numériques du CGI dont le rattachement est inconnu à la date de projection.
 Le balayage à blanc avec `1.0.4` sur la même projection produit 155 candidats de subdivision
 (7 forts, 55 moyens et 93 faibles, avec 144 sources incomplètes) et 865 candidats réglementaires
 d’indice faible, avec 897 sources incomplètes.
+
+Le balayage à blanc avec `1.0.5` sur la même projection donne les mêmes totaux pour ces deux
+détecteurs. `numerotation@1.1.1` ne produit aucun candidat sur cette projection.
 
 ## CONFLIT, VIDE et falaises locales dans les traductions (`catala-defauts`, à la demande)
 

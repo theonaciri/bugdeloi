@@ -32,7 +32,7 @@ export function dossierEntry(
   row: Pick<typeof finding.$inferSelect, 'id' | 'type' | 'claim' | 'status' | 'legalUnits' | 'certificate'>,
 ) {
   const evidence = findingEvidence(row.certificate)
-  const { source, target, excerpts, hints, reproduction } = evidence
+  const { source, projectedTarget, target, excerpts, hints, reproduction } = evidence
   const versionLine = (ref: NonNullable<typeof source>) => {
     const title = [ref.code, ref.num, ref.id].filter(Boolean).join(' · ')
     return `[${markdown(title)}](${ref.url}) · état ${markdown(ref.etat ?? 'inconnu')} · début ${markdown(ref.dateDebut ?? 'inconnu')} · fin ${markdown(ref.dateFin ?? 'inconnue')}`
@@ -52,7 +52,9 @@ export function dossierEntry(
     `- **Statut** · ${row.status === 'reproduced' ? 'reproduit' : 'candidat'}`,
     `- **Date de projection** · ${markdown(evidence.projectionDate ?? 'absente du certificat')}`,
     `- **Article source** · ${source ? versionLine(source) : 'version non détaillée dans le certificat'}`,
-    `- **Dernière version connue de la cible** · ${target ? versionLine(target) : 'aucune cible dans le certificat'}`,
+    ...(projectedTarget ? [`- **Version cible projetée** · ${versionLine(projectedTarget)}`] : []),
+    ...(target ? [`- **Dernière version connue de la cible** · ${versionLine(target)}`] : []),
+    ...(!projectedTarget && !target ? ['- **Cible** · aucune cible dans le certificat'] : []),
     `- **Unités légales** · ${units.join(', ') || 'absentes du certificat'}`,
     `- **Indices** · ${hints.map((hint) => `« ${markdown(hint)} »`).join(', ') || 'aucun indice textuel consigné'}`,
     `- **Verdict de la reproduction indépendante** · ${verdict}`,

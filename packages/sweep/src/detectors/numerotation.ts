@@ -16,7 +16,7 @@ import { paragraphsOutsideQuotes } from '../text.ts'
 import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
 
 export const NAME = 'numerotation'
-export const VERSION = '1.1.0'
+export const VERSION = '1.1.1'
 
 const ADV = '(?:bis|ter|quater|quinquies|sexies|septies|octies|nonies|novies|decies)'
 

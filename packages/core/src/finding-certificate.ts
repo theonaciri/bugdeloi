@@ -78,6 +78,7 @@ export function findingEvidence(certificate: Record<string, unknown>) {
   const source = version(proof.source) ?? version(array(proof.versions)[0])
   return {
     source,
+    projectedTarget: version(proof.target),
     target: version(object(proof.target_lineage).derniere_version),
     projectionDate: string(proof.projection_date),
     excerpts,
