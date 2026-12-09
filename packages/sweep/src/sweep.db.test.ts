@@ -251,6 +251,26 @@ describe('sweep sur bugdeloi_test', async () => {
         const [stillThere] = await tx.select().from(finding).where(eq(finding.id, surviving.id))
         expect(stillThere?.status).toBe(surviving.status)
 
+        // Réapparition : le constat retiré parce que le texte avait changé est de nouveau produit (même
+        // empreinte) ; il redevient `candidate` et garde la trace de son retrait.
+        const survivingFp = await tx
+          .select({ fp: findingFingerprint.fingerprint })
+          .from(findingFingerprint)
+          .where(eq(findingFingerprint.findingId, surviving.id))
+        await tx.delete(findingFingerprint).where(eq(findingFingerprint.findingId, surviving.id))
+        await tx
+          .update(findingFingerprint)
+          .set({ fingerprint: survivingFp[0]?.fp as string })
+          .where(eq(findingFingerprint.findingId, 'sweep-test-same-candidate'))
+        await tx.delete(finding).where(eq(finding.id, surviving.id))
+        await upgraded()
+        const [back] = await tx.select().from(finding).where(eq(finding.id, 'sweep-test-same-candidate'))
+        expect(back?.status).toBe('candidate')
+        expect(back?.certificate).not.toHaveProperty('withdrawal')
+        expect(back?.certificate).toMatchObject({ withdrawal_history: [{ reason: 'source_change' }] })
+        const reinstated = await tx.select().from(event).where(eq(event.subject, 'sweep-test-same-candidate'))
+        expect(reinstated.map((e) => e.type)).toEqual(['finding.withdrawn', 'finding.candidate'])
+
         tx.rollback()
       })
     } catch (error) {

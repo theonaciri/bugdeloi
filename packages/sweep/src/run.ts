@@ -303,6 +303,29 @@ async function reconcileVersion(
       if (!present && !sameVersion) protectedMissing.push(`${row.id} (${row.status})`)
       continue
     }
+    if (row.status === 'withdrawn') {
+      // Un constat retiré par une machine (texte changé ou détecteur corrigé) que le balayage produit de
+      // nouveau redevient `candidate` sous le même identifiant (l'empreinte est unique). Le retrait reste
+      // consigné dans `withdrawal_history`. Un retrait par la reproduction indépendante n'est pas levé.
+      const withdrawal = row.certificate.withdrawal as { reason?: unknown } | undefined
+      if (!present || (withdrawal?.reason !== 'source_change' && withdrawal?.reason !== 'detector_fix'))
+        continue
+      const { withdrawal: _, ...rest } = row.certificate
+      const history = Array.isArray(row.certificate.withdrawal_history)
+        ? row.certificate.withdrawal_history
+        : []
+      await tx
+        .update(finding)
+        .set({
+          status: 'candidate',
+          detector: current,
+          updatedAt: at,
+          certificate: { ...rest, withdrawal_history: [...history, withdrawal] },
+        })
+        .where(eq(finding.id, row.id))
+      await tx.insert(event).values({ type: 'finding.candidate', actor: 'system:sweep', subject: row.id })
+      continue
+    }
     if (row.status !== 'candidate' && row.status !== 'reproduced') continue
     if (present) {
       if (!sameVersion) retained.push(row.id)

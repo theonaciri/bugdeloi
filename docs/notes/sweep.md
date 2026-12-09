@@ -34,6 +34,11 @@ de celle épinglée dans le certificat.
 en cause. La synchronisation nocturne relance ainsi chaque nuit les détecteurs de texte
 ([nightly-worker.md](nightly-worker.md)).
 
+Un finding retiré par une machine (`source_change` ou `detector_fix`) que le balayage produit de nouveau
+redevient `candidate` sous le même identifiant, car l'empreinte est unique. Le retrait passe dans
+`certificate.withdrawal_history` et un événement `finding.candidate` est ajouté au journal. Un retrait
+dû à la reproduction indépendante n'est jamais levé ainsi.
+
 **Retour arrière d'un détecteur.** La réconciliation ne retire que les findings écrits par une version
 antérieure ou égale du détecteur. Revenir à l'ancien code ne retire donc rien : les findings écrits par la version
 fautive restent actifs. On ne revient jamais en arrière. On publie une version corrigée de numéro supérieur
