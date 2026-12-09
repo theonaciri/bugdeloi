@@ -42,8 +42,8 @@
 - 2026-12-09: **Deux nouvelles familles de constats, et la force de l'indice affichée.**
   - `CADUC` : article en vigueur dont la période d'application est close, ou qui exprime un montant en
     francs (détecteur textuel `caduc`, balayage nocturne).
-  - `FALAISE`, sous-type `discontinuite_locale` : dans une traduction, 1 € de plus sur une entrée argent fait
-    varier une sortie argent de plus de 1 € (sonde ajoutée au harnais `catala-defauts@1.1.0`).
+  - `FALAISE`, sous-type `discontinuite_locale` : dans une traduction, la variation d'une sortie argent au
+    passage d'un euro diffère de plus de 1 € de sa variation à l'euro suivant, un saut et non une pente (sonde ajoutée au harnais `catala-defauts@1.1.0`).
   - Chaque constat peut porter `certificate.signal` (fort, moyen, faible). Un constat faible est publié avec
     son libellé, jamais écarté. Définitions : AGENTS.md §4.4.
 - 2026-12-09: **Les traductions écrivent chaque dérogation comme une `exception`** (#270), et le balayage

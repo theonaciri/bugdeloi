@@ -241,9 +241,10 @@ describe('catala-defauts : falaises locales', () => {
     input_before: 1_454_800,
     output_before: 30_000,
     output_after: 5_000,
+    output_after2: 5_000,
     input: { revenu: '14548.00' },
   }
-  test('une sortie qui varie de plus de 1 € pour 1 € donne un FALAISE avec la force de l’indice', () => {
+  test('un saut de plus de 1 € entre deux euros successifs donne un FALAISE avec la force de l’indice', () => {
     const r = scanFuzzRun(
       ctx,
       {
@@ -275,6 +276,7 @@ describe('catala-defauts : falaises locales', () => {
       'LEGIARTI000000000001',
     ])
     expect(c?.claim).toContain('passe de 14')
+    expect(c?.claim).toContain("l'euro suivant la fait varier de 0,00")
   })
   test('force de l’indice selon l’écart', () => {
     expect([cliffSignal(150), cliffSignal(-1_500), cliffSignal(10_000)]).toEqual(['faible', 'moyen', 'fort'])

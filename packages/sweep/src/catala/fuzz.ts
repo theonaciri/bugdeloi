@@ -34,6 +34,8 @@ export interface FuzzCliff {
   input_before: number
   output_before: number
   output_after: number
+  /** Sortie avec l'entrée augmentée de 2 €. */
+  output_after2: number
   input: Record<string, unknown>
 }
 

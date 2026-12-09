@@ -296,7 +296,7 @@ function buildCliffCandidate(
   const proof = {
     method: meta.method,
     reading:
-      "Après chaque appel réussi, une entrée argent tirée au sort est augmentée de 1 € et le champ d'application est recalculé. Une sortie argent qui varie de plus de 1 € est relevée ; l'exemple consigné est celui du plus grand écart. Indice fort à partir de 100 €, moyen à partir de 10 €, faible au-delà de 1 €. Le sens de l'écart pour le revenu disponible n'est pas établi.",
+      "Après chaque appel réussi, une entrée argent tirée au sort est augmentée de 1 €, puis de 2 €, et le champ d'application est recalculé. Une sortie argent est relevée quand la variation du premier euro et celle du second diffèrent de plus de 1 € : c'est un saut, et non une pente. L'exemple consigné est celui du plus grand saut. Indice fort à partir de 100 €, moyen à partir de 10 €, faible au-delà de 1 €. Le sens de l'écart pour le revenu disponible n'est pas établi.",
     projection_date: asOf,
     source: { ...versionRef(version), text_sha256: version.textSha256 },
     translation: { file: `corpus/${result.file}`, sha256: result.sha256, article_title: header.title, scope },
@@ -307,7 +307,9 @@ function buildCliffCandidate(
       input_after_cents: cliff.input_before + 100,
       output_before_cents: cliff.output_before,
       output_after_cents: cliff.output_after,
-      delta_cents: cliff.delta,
+      input_after2_cents: cliff.input_before + 200,
+      output_after2_cents: cliff.output_after2,
+      jump_cents: cliff.delta,
       occurrences: cliff.count,
       input: cliff.input,
     },
@@ -324,7 +326,7 @@ function buildCliffCandidate(
     subtype: 'discontinuite_locale',
     signal,
     fingerprintParts: ['catala-falaise', version.id, scope, cliff.input_field, cliff.output_field],
-    claim: `Dans la traduction Catala de l'article ${version.num ?? '(sans numéro)'} du ${version.code} (${version.id}, champ d'application ${scope}), quand l'entrée ${cliff.input_field} passe de ${euros(cliff.input_before)} à ${euros(cliff.input_before + 100)}, la sortie ${cliff.output_field} passe de ${euros(cliff.output_before)} à ${euros(cliff.output_after)}.`,
+    claim: `Dans la traduction Catala de l'article ${version.num ?? '(sans numéro)'} du ${version.code} (${version.id}, champ d'application ${scope}), quand l'entrée ${cliff.input_field} passe de ${euros(cliff.input_before)} à ${euros(cliff.input_before + 100)}, la sortie ${cliff.output_field} passe de ${euros(cliff.output_before)} à ${euros(cliff.output_after)}, puis à ${euros(cliff.output_after2)} pour ${euros(cliff.input_before + 200)} : l'euro suivant la fait varier de ${euros(cliff.output_after2 - cliff.output_after)}.`,
     legalUnits: [legalUnit(version)],
     sourceId: version.id,
     proof,

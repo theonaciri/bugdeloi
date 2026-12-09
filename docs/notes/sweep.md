@@ -81,9 +81,11 @@ dates ± 1 jour, durées en mois ou en années comme le veut `corpus/CATALA.md`)
   `|LEGIARTI…` précède la ligne fautive. L'empreinte retient l'article, le champ, l'erreur et les lignes de code
   en cause, pas leurs numéros : un décalage du fichier ne crée pas de nouveau finding.
 - **Falaises locales (1.1.0).** Après chaque appel réussi, une entrée argent (au premier niveau de
-  l'interface) tirée au sort est augmentée de 1 € et le champ est recalculé. Une sortie argent qui varie de
-  plus de 1 € donne un `FALAISE` de sous-type `discontinuite_locale`, un par couple entrée × sortie, avec
-  l'exemple du plus grand écart. Force de l'indice : fort à partir de 100 €, moyen à partir de 10 €, faible
+  l'interface) tirée au sort est augmentée de 1 €, puis de 2 €, et le champ est recalculé. Quand la variation
+  d'une sortie argent au premier euro diffère de plus de 1 € de sa variation au second, c'est un saut : un
+  `FALAISE` de sous-type `discontinuite_locale`, un par couple entrée × sortie, avec l'exemple du plus grand
+  saut. Une pente forte (montant multiplié par un taux ou un prorata) donne deux variations égales et n'est
+  pas relevée : une première version qui relevait toute variation de plus de 1 € en faisait des faux positifs. Force de l'indice : fort à partir de 100 €, moyen à partir de 10 €, faible
   au-delà de 1 €. Les entrées imbriquées dans une structure ne sont pas encore sondées.
 - **Notes.** Les autres erreurs Catala (division par zéro, date invalide…) et les fichiers non exécutés vont
   dans les notes du balayage, jamais en findings.

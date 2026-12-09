@@ -303,31 +303,36 @@ def money_outputs(res):
 
 
 def probe_cliff(fn, guard, in_cls, args, field, res, cliffs):
-    """Sonde de falaise locale : relance le calcul avec `field` augmenté de 1 € et relève toute sortie
-    argent qui varie de plus de 1 €. Une erreur ou une assertion violée à la sonde est ignorée : le
-    tirage principal la rencontre de toute façon."""
-    args2 = dict(args)
-    args2[field] = rt.Money(int(args[field]) + CLIFF_STEP)
-    value2 = in_cls(**args2)
-    try:
-        if guard is not None:
-            guard(value2)
-        res2 = fn(value2)
-    except Exception:
-        return
-    before, after = money_outputs(res), money_outputs(res2)
-    for out in sorted(before.keys() & after.keys()):
-        delta = after[out] - before[out]
-        if abs(delta) <= CLIFF_STEP:
+    """Sonde de falaise locale : recalcule avec `field` augmenté de 1 €, puis de 2 €. Une sortie argent
+    est relevée quand la variation du premier euro et celle du second diffèrent de plus de 1 € : c'est
+    un saut, pas une pente (une formule proportionnelle donne deux variations égales). Une erreur ou
+    une assertion violée à la sonde est ignorée : le tirage principal la rencontre de toute façon."""
+    outs = []
+    for step in (CLIFF_STEP, 2 * CLIFF_STEP):
+        args2 = dict(args)
+        args2[field] = rt.Money(int(args[field]) + step)
+        value2 = in_cls(**args2)
+        try:
+            if guard is not None:
+                guard(value2)
+            outs.append(money_outputs(fn(value2)))
+        except Exception:
+            return
+    before = money_outputs(res)
+    after, after2 = outs
+    for out in sorted(before.keys() & after.keys() & after2.keys()):
+        jump = (after[out] - before[out]) - (after2[out] - after[out])
+        if abs(jump) <= CLIFF_STEP:
             continue
         key = (field, out)
         cur = cliffs.get(key)
         if cur is None:
             cur = cliffs[key] = {'input_field': field, 'output_field': out, 'count': 0, 'delta': 0}
         cur['count'] += 1
-        if abs(delta) > abs(cur['delta']):
-            cur.update({'delta': delta, 'input_before': int(args[field]), 'output_before': before[out],
-                        'output_after': after[out], 'input': {k: to_jsonable(v) for k, v in args.items()}})
+        if abs(jump) > abs(cur['delta']):
+            cur.update({'delta': jump, 'input_before': int(args[field]), 'output_before': before[out],
+                        'output_after': after[out], 'output_after2': after2[out],
+                        'input': {k: to_jsonable(v) for k, v in args.items()}})
 
 
 def run_file(rel, idx):

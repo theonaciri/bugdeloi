@@ -173,9 +173,10 @@ Définitions précises :
   seulement : les renvois « dans sa rédaction antérieure » et les dispositions transitoires sont légitimes.
 - `FALAISE` : deux foyers ne différant que d'un revenu brut `r` et `r + δ` (δ ≤ 1 €, ou le plus petit
   pas significatif) tels que le revenu disponible **baisse**, ou taux marginal effectif > 100 %.
-  Candidat local (sous-type `discontinuite_locale`) : dans une seule traduction, une entrée monétaire
-  augmentée de 1 € fait varier une sortie monétaire de plus de 1 €. Le sens de la variation pour le
-  revenu disponible reste à établir en chaînant les articles.
+  Candidat local (sous-type `discontinuite_locale`) : dans une seule traduction, la variation d'une
+  sortie monétaire quand une entrée monétaire gagne 1 € diffère de plus de 1 € de sa variation à l'euro
+  suivant (un saut, et non une pente). Le sens de la variation pour le revenu disponible reste à établir
+  en chaînant les articles.
 - `ARRONDI` : deux placements d'arrondi compatibles avec le texte donnent un écart > 1 €.
 - `CONFLIT` / `VIDE` : erreur Catala de conflit d'exceptions / de cas non couvert, sur une entrée
   **réaliste** (respectant les contraintes de l'interface).
