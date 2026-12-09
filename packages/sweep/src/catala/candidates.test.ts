@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { selectTranslation } from '../detectors/catala-defauts.ts'
 import { ctxOf } from '../fixtures.ts'
 import { articleAt, articleHeaders, excerpt, scanFuzzRun } from './candidates.ts'
 import { type FileResult, parseHarnessOutput } from './fuzz.ts'
@@ -215,4 +216,11 @@ test("un champ non exécuté rend la traduction incomplète, et une empreinte en
   const { candidates } = scanFuzzRun(ctx, { results: [twice] }, meta)
   expect(candidates).toHaveLength(1)
   expect((candidates[0]?.proof as { error?: { input: unknown } } | undefined)?.error?.input).toEqual({ c: 1 })
+})
+
+test('--codes et le rejeu restreignent les traductions exécutées', () => {
+  expect(selectTranslation(ctx, {}, SOURCE)).toBe(true)
+  expect(selectTranslation(ctx, { codes: new Set(['CCH']) }, SOURCE)).toBe(false)
+  expect(selectTranslation(ctx, { only: new Set(['LEGIARTI000000000002']) }, SOURCE)).toBe(true)
+  expect(selectTranslation(ctx, { only: new Set(['LEGIARTI000000000099']) }, SOURCE)).toBe(false)
 })

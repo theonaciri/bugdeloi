@@ -8,7 +8,7 @@
  * demande (`--detectors catala-defauts`) ; le cache ne relance que les traductions nouvelles ou
  * modifiées. Les autres erreurs Catala sont listées dans les notes du balayage, pas en findings.
  */
-import { scanFuzzRun } from '../catala/candidates.ts'
+import { articleHeaders, scanFuzzRun } from '../catala/candidates.ts'
 import { type FuzzRun, fuzzCorpus } from '../catala/fuzz.ts'
 import type { Detector, ScanOptions, ScanResult, SweepContext } from '../types.ts'
 
@@ -17,13 +17,26 @@ export const VERSION = '1.0.0'
 export const SAMPLES = 1000
 export const SEED = 'bugdeloi-catala-defauts-1'
 
-async function prepare(_ctx: SweepContext, options: ScanOptions = {}): Promise<FuzzRun> {
-  const only = options.only
+/** Traduction à exécuter : elle cite une source demandée (`only`) ou un article des codes demandés. */
+export function selectTranslation(ctx: SweepContext, options: ScanOptions, source: string): boolean {
+  const ids = articleHeaders(source).map((h) => h.legiarti)
+  if (options.only && !ids.some((id) => options.only?.has(id))) return false
+  if (options.codes) {
+    const codes = options.codes
+    return ids.some((id) => {
+      const code = ctx.versions.get(id)?.code
+      return code !== undefined && codes.has(code)
+    })
+  }
+  return true
+}
+
+async function prepare(ctx: SweepContext, options: ScanOptions = {}): Promise<FuzzRun> {
   return fuzzCorpus({
     samples: SAMPLES,
     seed: SEED,
     fresh: options.fresh,
-    filter: only ? (_file, source) => [...only].some((id) => source.includes(`|${id}`)) : undefined,
+    filter: (_file, source) => selectTranslation(ctx, options, source),
     log: (m) => console.error(`[${NAME}] ${m}`),
   })
 }
