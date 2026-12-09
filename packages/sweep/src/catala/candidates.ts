@@ -281,16 +281,18 @@ export function cliffArticle(
   outputField: string,
 ): ArticleHeader | undefined {
   const target = plain(outputField)
-  const lines = source.split('\n')
-  const i = lines.findIndex((l) => {
+  const owners = new Set<ArticleHeader | undefined>()
+  source.split('\n').forEach((l, i) => {
     const m = /^\s*définition\s+([\p{L}\p{N}_.']+)/u.exec(l)
     const name = m?.[1]?.split('.').pop()
-    return name !== undefined && plain(name) === target
+    if (name === undefined || plain(name) !== target) return
+    let found: ArticleHeader | undefined
+    for (const h of headers) if (h.line <= i + 1) found = h
+    owners.add(found)
   })
-  if (i < 0) return undefined
-  let found: ArticleHeader | undefined
-  for (const h of headers) if (h.line <= i + 1) found = h
-  return found
+  // Des définitions homonymes sous plusieurs articles : le bon article n'est pas déterminé.
+  if (owners.size !== 1) return undefined
+  return [...owners][0]
 }
 
 export function scopeLine(source: string, scope: string): number {
