@@ -65,6 +65,7 @@ export function scanFuzzRun(
   options: ScanOptions = {},
 ): ScanResult {
   const candidates: Candidate[] = []
+  const seen = new Set<string>()
   const others: Array<Record<string, unknown>> = []
   const failures: Array<Record<string, unknown>> = []
   const unmapped: Array<Record<string, unknown>> = []
@@ -134,18 +135,22 @@ export function scanFuzzRun(
         }
         if (options.only && !options.only.has(version.id)) continue
         if (options.codes && !options.codes.has(version.code)) continue
-        candidates.push(
-          buildCandidate(
-            ctx,
-            result,
-            record.scope ?? '',
-            error,
-            header,
-            kind,
-            meta,
-            asOfByText.get(version.textId) ?? '',
-          ),
+        const candidate = buildCandidate(
+          ctx,
+          result,
+          record.scope ?? '',
+          error,
+          header,
+          kind,
+          meta,
+          asOfByText.get(version.textId) ?? '',
         )
+        // Deux erreurs aux positions différentes mais au même code donnent la même empreinte : on garde
+        // la première dans l'ordre déterministe (fichier, champ, erreurs triées par le harnais).
+        const key = candidate.fingerprintParts.join('\u0000')
+        if (seen.has(key)) continue
+        seen.add(key)
+        candidates.push(candidate)
       }
     }
   }
@@ -156,7 +161,12 @@ export function scanFuzzRun(
       ...new Set(
         run.results
           .filter(
-            (r) => !r.records.some((x) => x.status === 'fin') || r.records.some((x) => x.status === 'echec'),
+            (r) =>
+              !r.records.some((x) => x.status === 'fin') ||
+              r.records.some(
+                (x) =>
+                  x.status === 'echec' || x.status === 'scope_introuvable' || Boolean(x.stats?.generation),
+              ),
           )
           .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti)),
       ),

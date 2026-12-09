@@ -190,3 +190,29 @@ test('une traduction sans marqueur de fin est signalée comme incomplète', () =
     'LEGIARTI000000000002',
   ])
 })
+
+test("un champ non exécuté rend la traduction incomplète, et une empreinte en double n'est gardée qu'une fois", () => {
+  const generation = {
+    ...result([]),
+    records: [
+      {
+        file: 'cgi/a.catala_fr',
+        scope: 'A',
+        status: 'ok' as const,
+        stats: { appels: 0, generation: 'type' },
+        errors: [],
+      },
+      { file: 'cgi/a.catala_fr', status: 'fin' as const },
+    ],
+  }
+  expect(scanFuzzRun(ctx, { results: [generation] }, meta).incomplete).toContain('LEGIARTI000000000001')
+  const twice = {
+    ...result([
+      { kind: 'NoValue', positions: [pos(5, 6)], count: 1, input: { c: 1 } },
+      { kind: 'NoValue', positions: [{ ...pos(5, 6), column: 4 }], count: 1, input: { c: 2 } },
+    ]),
+  }
+  const { candidates } = scanFuzzRun(ctx, { results: [twice] }, meta)
+  expect(candidates).toHaveLength(1)
+  expect((candidates[0]?.proof as { error?: { input: unknown } } | undefined)?.error?.input).toEqual({ c: 1 })
+})
