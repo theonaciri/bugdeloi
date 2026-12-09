@@ -600,7 +600,9 @@ Les cas suivants demandent une décision explicite :
 **Qui décide (décision du 09/12/2026).** L'agent orchestrateur, un LLM qui opère depuis un compte de
 mainteneur, prend ces décisions lui-même, sans solliciter le mainteneur. Il fusionne une PR dès que ses
 contrôles sont verts (`coderabbit-gate` compris), y compris pour un changement de sécurité ou de ce
-fichier. Avant la fusion, il commente la PR avec sa décision, son motif et le SHA de tête autorisé, puis
+fichier. Il ne se fie pas au dernier statut de `coderabbit-gate` : juste avant la fusion, il relit sur GitHub
+que la dernière revue de CodeRabbit est `APPROVED` sur le SHA de tête et qu'aucun fil n'est ouvert. Il
+commente ensuite la PR avec sa décision, son motif et le SHA de tête autorisé, puis
 fusionne en imposant ce SHA (`gh pr merge <n> --squash --match-head-commit <sha>`). Après la fusion, il
 inscrit dans le journal de [`docs/STATUS.md`](docs/STATUS.md) le numéro de la PR et le SHA du commit
 fusionné. Si GitHub refuse la fusion, il le note en réponse au commentaire de décision. L'état de la PR
