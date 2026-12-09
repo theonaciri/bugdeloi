@@ -302,11 +302,13 @@ def money_outputs(res):
     return out
 
 
-def probe_cliff(fn, guard, in_cls, args, field, res, cliffs):
+def probe_cliff(fn, guard, in_cls, args, field, res, cliffs, stats):
     """Sonde de falaise locale : recalcule avec `field` augmenté de 1 €, puis de 2 €. Une sortie argent
     est relevée quand la variation du premier euro et celle du second diffèrent de plus de 1 € : c'est
-    un saut, pas une pente (une formule proportionnelle donne deux variations égales). Une erreur ou
-    une assertion violée à la sonde est ignorée : le tirage principal la rencontre de toute façon."""
+    un saut, pas une pente (une formule proportionnelle donne deux variations égales). Une erreur Catala
+    ou une assertion violée à la sonde est ignorée : l'entrée n'a pas de sortie comparable, et le tirage
+    principal rencontre ces erreurs de toute façon. Toute autre exception est comptée dans
+    `sonde_echecs` : la sonde n'a pas observé ce qu'elle devait, et le champ n'est pas couvert."""
     base = money_of(args[field])
     wrap = isinstance(args[field], rt.Option)
     outs = []
@@ -319,7 +321,11 @@ def probe_cliff(fn, guard, in_cls, args, field, res, cliffs):
             if guard is not None:
                 guard(value2)
             outs.append(money_outputs(fn(value2)))
-        except Exception:
+        except (rt.AssertionFailed, *RUNTIME_ERRORS):
+            return
+        except Exception as e:  # erreur du harnais ou du runtime : la sonde n'a rien observé
+            stats['sonde_echecs'] = stats.get('sonde_echecs', 0) + 1
+            stats.setdefault('sonde_exemple', repr(e)[:300])
             return
     before = money_outputs(res)
     after, after2 = outs
@@ -393,7 +399,7 @@ def run_file(rel, idx):
                     stats['sans_erreur'] += 1
                     present = [f for f in money_fields if money_of(args[f]) is not None]
                     if present:
-                        probe_cliff(fn, guard, in_cls, args, probe_rng.choice(present), res, cliffs)
+                        probe_cliff(fn, guard, in_cls, args, probe_rng.choice(present), res, cliffs, stats)
                 except rt.AssertionFailed:
                     stats['ecartees_assertion'] += 1
                 except RUNTIME_ERRORS as e:
