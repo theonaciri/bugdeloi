@@ -1,4 +1,4 @@
-import { lstatSync } from 'node:fs'
+import { lstatSync, readdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { sha256Hex } from '@bugdeloi/core/legi'
@@ -19,36 +19,83 @@ const postesOpenFisca = [
   'impot_revenu_restant_a_payer',
 ] as const
 
-// Un moteur de comparaison s'exécute avec les droits du balayage : on ne lance qu'une installation
-// dont chaque dossier, depuis la racine qui la contient, appartient à l'utilisateur courant ou à root,
-// n'est pas modifiable par les autres, et ne l'est par le groupe que s'il s'agit du groupe principal
-// de l'utilisateur.
+// Un moteur de comparaison s'exécute avec les droits du balayage. On ne lance qu'une installation dont
+// chaque entrée appartient à l'utilisateur courant ou à root, n'est pas modifiable par les autres, et ne
+// l'est par le groupe que s'il s'agit du groupe principal de l'utilisateur. La règle s'applique :
+// - au chemin lexical, depuis la racine qui contient l'installation ;
+// - à la cible résolue de chaque lien symbolique et à tous ses dossiers parents, jusqu'à `/` ;
+// - à toute l'arborescence chargée (le venv entier, dont `site-packages` et les fichiers `.pth`).
+type Identite = { uid: number; gid: number | undefined }
+
+function entreeFiable(p: string, { uid, gid }: Identite, parent = false) {
+  const stat = lstatSync(p, { throwIfNoEntry: false })
+  if (stat === undefined || (stat.uid !== uid && stat.uid !== 0)) return false
+  // Les droits d'un lien symbolique ne servent pas : son propriétaire compte, puis sa cible.
+  if (stat.isSymbolicLink()) return true
+  // Dossier parent à bit collant (comme /tmp) : les autres ne peuvent ni renommer ni supprimer nos entrées.
+  // Jamais dans l'installation elle-même, où ils pourraient ajouter un fichier (un `.pth`, par exemple).
+  if (parent && stat.isDirectory() && (stat.mode & 0o1000) !== 0) return true
+  return (stat.mode & 0o002) === 0 && ((stat.mode & 0o020) === 0 || stat.gid === gid)
+}
+
+function ancetres(p: string, jusqua = '/') {
+  const chemins: string[] = []
+  for (let q = p; ; q = dirname(q)) {
+    chemins.push(q)
+    if (q === jusqua || q === dirname(q)) return chemins
+  }
+}
+
+function cibleFiable(p: string, id: Identite) {
+  let cible: string
+  try {
+    cible = realpathSync(p)
+  } catch {
+    return false
+  }
+  return ancetres(cible).every((q, i) => entreeFiable(q, id, i > 0))
+}
+
+function arborescenceFiable(racine: string, id: Identite): boolean {
+  if (!entreeFiable(racine, id) || !cibleFiable(racine, id)) return false
+  const pile = [racine]
+  while (pile.length > 0) {
+    const dossier = pile.pop() as string
+    for (const entree of readdirSync(dossier, { withFileTypes: true })) {
+      const p = join(dossier, entree.name)
+      if (!entreeFiable(p, id)) return false
+      if (entree.isSymbolicLink()) {
+        if (!cibleFiable(p, id)) return false
+      } else if (entree.isDirectory()) pile.push(p)
+    }
+  }
+  return true
+}
+
 export function installationFiable(
   dir: string,
   path: string,
-  uid = process.getuid?.(),
-  gid = process.getgid?.(),
+  {
+    arbre,
+    uid = process.getuid?.(),
+    gid = process.getgid?.(),
+  }: { arbre?: string; uid?: number; gid?: number } = {},
 ) {
   if (uid === undefined || relative(dir, path).startsWith('..')) return false
-  const chemins: string[] = []
-  for (let p = path; ; p = dirname(p)) {
-    chemins.push(p)
-    if (p === dir || p === dirname(p)) break
-  }
-  return chemins.every((p) => {
-    const stat = lstatSync(p, { throwIfNoEntry: false })
-    if (stat === undefined || (stat.uid !== uid && stat.uid !== 0)) return false
-    // Les droits d'un lien symbolique ne servent pas : seul son propriétaire compte.
-    if (stat.isSymbolicLink()) return true
-    return (stat.mode & 0o002) === 0 && ((stat.mode & 0o020) === 0 || stat.gid === gid)
-  })
+  if (arbre !== undefined && relative(dir, arbre).startsWith('..')) return false
+  const id = { uid, gid }
+  return (
+    ancetres(path, dir).every((p) => entreeFiable(p, id)) &&
+    cibleFiable(path, id) &&
+    (arbre === undefined || arborescenceFiable(arbre, id))
+  )
 }
 
-async function disponible(chemin: string) {
+async function disponible(chemin: string, arbre: string) {
   for (const dir of [racine, clone]) {
     const path = resolve(dir, chemin)
     if (!(await Bun.file(path).exists())) continue
-    if (!installationFiable(dir, path))
+    if (!installationFiable(dir, path, { arbre: resolve(dir, arbre) }))
       throw new Error(`Installation non fiable (propriétaire ou droits d'écriture) : ${path}`)
     return path
   }
@@ -56,7 +103,10 @@ async function disponible(chemin: string) {
 }
 
 async function comparerOpenFisca(sorties: Sortie[]) {
-  const python = await disponible('replications/c0.8-openfisca/.venv/bin/python')
+  const python = await disponible(
+    'replications/c0.8-openfisca/.venv/bin/python',
+    'replications/c0.8-openfisca/.venv',
+  )
   if (!python) return { statut: 'indisponible', motif: 'Environnement Python C0.9 absent.' }
   const script = join(import.meta.dir, 'chaine_openfisca.py')
   const brut = trajectoires.map((t) => t.paies.map((p) => p.salaire_de_base))
@@ -119,7 +169,7 @@ async function comparerOpenFisca(sorties: Sortie[]) {
 }
 
 async function comparerMlang(sorties: Sortie[]) {
-  const binaire = await disponible('.compare/mlang/dgfip-m')
+  const binaire = await disponible('.compare/mlang/dgfip-m', '.compare/mlang')
   if (!binaire) return { statut: 'indisponible', motif: 'Binaire Mlang C0.10 absent.' }
   const scenarios = sorties.map((s, i) =>
     foyerIR(

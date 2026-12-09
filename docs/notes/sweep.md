@@ -172,9 +172,13 @@ le clone de `nightly-compare.sh` (`BUGDELOI_COMPARE_DIR`). OpenFisca repart des 
 les revenus nets imposables aux euros entiers selon le pont C0.10. Le certificat conserve les
 versions, les mesures et les écarts des comparateurs disponibles. Les résultats des comparateurs
 restent hors de l’empreinte du rejeu Catala. Un comparateur tourne avec les droits du balayage :
-il n’est lancé que si chaque dossier de son chemin appartient à l’utilisateur courant ou à root et
+il n’est lancé que si chaque entrée concernée appartient à l’utilisateur courant ou à root et
 n’est modifiable ni par les autres, ni par un groupe autre que le groupe principal de l’utilisateur.
-Sinon la comparaison est consignée en échec.
+Sont contrôlés le chemin depuis la racine du dépôt ou du clone, la cible résolue de chaque lien
+symbolique et tous ses dossiers parents, et toute l’installation chargée (le venv entier, dont
+`site-packages` et les fichiers `.pth` ; le dossier du binaire Mlang). Un dossier parent à bit
+collant, comme `/tmp`, est accepté ; jamais un dossier de l’installation. Sinon la comparaison est
+consignée en échec. Le contrôle du venv OpenFisca (≈ 10 500 entrées) prend environ 0,1 s.
 
 | Cas                   | Brut de décembre | RNI annuel fourni | Net annuel avant IR | IR recouvré par Catala | Net annuel après IR |
 | --------------------- | ---------------: | ----------------: | ------------------: | ---------------------: | ------------------: |

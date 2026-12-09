@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findingEvidence } from '@bugdeloi/core/finding-certificate'
@@ -118,18 +118,45 @@ test('un témoin à delta nul et une baisse faible produisent un seul certificat
 
 test('une installation de comparaison modifiable par un tiers n’est pas lancée', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chaine-'))
-  const bin = join(dir, 'venv/bin')
+  const venv = join(dir, 'venv')
+  const bin = join(venv, 'bin')
+  const site = join(venv, 'lib/site-packages')
   mkdirSync(bin, { recursive: true, mode: 0o755 })
+  mkdirSync(site, { recursive: true, mode: 0o755 })
   const python = join(bin, 'python')
   writeFileSync(python, '', { mode: 0o755 })
-  expect(installationFiable(dir, python)).toBe(true)
+  const pth = join(site, 'outil.pth')
+  writeFileSync(pth, '', { mode: 0o644 })
+  const fiable = (options = {}) => installationFiable(dir, python, { arbre: venv, ...options })
+  expect(fiable()).toBe(true)
+  // Dossier du chemin modifiable par les autres.
   chmodSync(bin, 0o777)
-  expect(installationFiable(dir, python)).toBe(false)
+  expect(fiable()).toBe(false)
+  // Groupe autorisé seulement s'il s'agit du groupe principal.
   chmodSync(bin, 0o775)
-  expect(installationFiable(dir, python)).toBe(true)
-  expect(installationFiable(dir, python, process.getuid?.(), 123_456)).toBe(false)
+  expect(fiable()).toBe(true)
+  expect(fiable({ gid: 123_456 })).toBe(false)
   chmodSync(bin, 0o755)
-  expect(installationFiable(dir, python, 123_456)).toBe(false)
+  expect(fiable({ uid: 123_456 })).toBe(false)
+  // Fichier .pth de site-packages modifiable par les autres.
+  chmodSync(pth, 0o666)
+  expect(fiable()).toBe(false)
+  chmodSync(pth, 0o644)
+  // Bit collant accepté pour un parent, jamais dans l'installation.
+  chmodSync(site, 0o1777)
+  expect(fiable()).toBe(false)
+  chmodSync(site, 0o755)
+  // Lien symbolique vers une cible modifiable par les autres.
+  const ouvert = join(dir, 'ouvert')
+  mkdirSync(ouvert, { mode: 0o755 })
+  chmodSync(ouvert, 0o777)
+  const cible = join(ouvert, 'python3')
+  writeFileSync(cible, '', { mode: 0o755 })
+  rmSync(python)
+  symlinkSync(cible, python)
+  expect(fiable()).toBe(false)
+  chmodSync(ouvert, 0o755)
+  expect(fiable()).toBe(true)
   expect(installationFiable(join(dir, 'venv'), join(dir, 'autre'))).toBe(false)
   rmSync(dir, { recursive: true })
 })
