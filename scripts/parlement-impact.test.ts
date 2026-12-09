@@ -67,10 +67,12 @@ describe('renvoisVers', () => {
     expect(renvois[0]?.chemin).toEqual([])
   })
 
-  test('les articles de même racine (197 bis, 197 A) ne sont pas confondus avec 197', () => {
+  test('les articles de même racine (197 bis, 197 A, 150-0 A) ne sont pas confondus', () => {
     expect(renvoisVers("l'article 197 bis prévoit", CGI_197, 'CGI')).toHaveLength(0)
     expect(renvoisVers("l'article 197 A prévoit", CGI_197, 'CGI')).toHaveLength(0)
     expect(renvoisVers("l'article 197 A prévoit", { num: '197 A', code: 'CGI' }, 'CGI')).toHaveLength(1)
+    expect(renvoisVers("l'article 150-0 A prévoit", { num: '150', code: 'CGI' }, 'CGI')).toHaveLength(0)
+    expect(renvoisVers("l'article 150-0 A prévoit", { num: '150-0 A', code: 'CGI' }, 'CGI')).toHaveLength(1)
   })
 
   test('une autre norme que le code de la cible n’est pas retenue', () => {
@@ -84,10 +86,13 @@ describe('renvoisVers', () => {
     expect(renvoisVers("l'article 197 prévoit", CGI_197, 'CGI')).toHaveLength(1)
   })
 
-  test('une rédaction antérieure est marquée historique', () => {
-    const texte = "Pour l'article 197 dans sa rédaction antérieure à la loi, le I s'applique."
-    const renvois = renvoisVers(texte, CGI_197, 'CGI')
-    expect(renvois[0]?.historique).toBe(true)
+  test('une rédaction ou version antérieure est marquée historique, pas « dans sa version en vigueur »', () => {
+    const ant = "Pour l'article 197 dans sa rédaction antérieure à la loi, le I s'applique."
+    expect(renvoisVers(ant, CGI_197, 'CGI')[0]?.historique).toBe(true)
+    const verAnt = "Pour l'article 197 dans sa version antérieure, le I s'applique."
+    expect(renvoisVers(verAnt, CGI_197, 'CGI')[0]?.historique).toBe(true)
+    const enVigueur = "L'article 197 dans sa version en vigueur s'applique."
+    expect(renvoisVers(enVigueur, CGI_197, 'CGI')[0]?.historique).toBe(false)
   })
 })
 
@@ -126,8 +131,9 @@ describe('evaluerCitant', () => {
 })
 
 describe('cleNumero', () => {
-  test('« 4 B » et « 4b » concordent', () => {
+  test('« 4 B » et « 4b », « 1er » et « 1 » concordent', () => {
     expect(cleNumero('4 B')).toBe(cleNumero('4b'))
+    expect(cleNumero('1er')).toBe('1')
     expect(cleNumero('197')).toBe('197')
   })
 })
@@ -179,6 +185,8 @@ describe('lireArguments', () => {
     expect(() => lireArguments(['--code', 'CGI', '--article', '197', '--action', 'inconnue'])).toThrow(
       UsageError,
     )
+    expect(() => lireArguments(['--code', 'CGI', '--article', '197', '--action'])).toThrow(UsageError)
+    expect(() => lireArguments(['--option-inconnue'])).toThrow(UsageError)
   })
 })
 

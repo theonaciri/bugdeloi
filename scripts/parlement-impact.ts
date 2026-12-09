@@ -103,7 +103,7 @@ const CHAINE_AVANT_ARTICLE = new RegExp(
 )
 const BORNES_DE_PHRASE = ['.', ';', ':', '«', '»', '"', '(', ')']
 const HISTORIQUE =
-  /rédaction (?:antérieure|précédente|initiale)|dans sa version|en vigueur avant|dispositions? transitoires?/iu
+  /rédaction (?:antérieure|précédente|initiale)|dans sa version (?:antérieure|précédente|initiale|applicable avant|en vigueur avant)|en vigueur avant|dispositions? transitoires?/iu
 const DEBUT_DESIGNATION = /^,?\s*(?:du\s+|des\s+|de\s+la\s+|de\s+l['’]\s*|de\s+)/u
 const PRESENT_CODE = /^,?\s*(?:du\s+|de\s+la\s+|de\s+l['’]\s*|de\s+)présent\s+code\b/iu
 const NOMS_DE_CODE: Record<string, RegExp> = {
@@ -176,7 +176,7 @@ export function renvoisVers(
 ): Renvoi[] {
   const forme = echapper(cible.num.trim()).replace(/\s+/gu, '\\s*')
   const motif = new RegExp(
-    `(?<![\\p{L}\\d])(?:[Aa]rticles?|art\\.)\\s+${forme}(?![\\p{L}\\d])(?!\\s*(?:${SUFFIXES}|[A-Z](?!\\p{L})))`,
+    `(?<![\\p{L}\\d])(?:[Aa]rticles?|art\\.)\\s+${forme}(?![\\p{L}\\d]|-\\d)(?!\\s*(?:${SUFFIXES}|[A-Z](?!\\p{L})))`,
     'gu',
   )
   const renvois: Renvoi[] = []
@@ -273,6 +273,20 @@ function liste(valeurs: string[]): SQL {
   )
 }
 
+/** Clé SQL identique à `cleNumero()` : minuscules sans accents, `1er` → `1`, préfixe L/D/R/A compacté, espaces retirés. */
+function sqlCleNumero(colonne: SQL): SQL {
+  return sql`regexp_replace(
+    regexp_replace(
+      regexp_replace(
+        lower(unaccent(coalesce(${colonne}, ''))),
+        '(^|[[:space:]])1er\\y', '\\11', 'g'
+      ),
+      '^([ldra])\\*?\\.?[[:space:]]*([0-9])', '\\1\\2'
+    ),
+    '[[:space:]]+', '', 'g'
+  )`
+}
+
 async function resoudreCible(
   tx: Tx,
   demande: Demande,
@@ -294,7 +308,7 @@ async function resoudreCible(
       : await lignes<Ligne>(
           tx,
           sql`${colonnes} where legal_text.short_title = ${demande.code}
-            and regexp_replace(lower(legal_article.num), '\\s', '', 'g') = ${cleNumero(demande.num)}
+            and ${sqlCleNumero(sql`legal_article.num`)} = ${cleNumero(demande.num)}
             and ${articleInForce()}`,
         )
   const [ligne] = trouvees
@@ -342,7 +356,7 @@ async function citantsDe(tx: Tx, cibles: Cible[], avecTexte: boolean): Promise<L
         )
         or (
           not exists (select 1 from legal_article y where y.id = l.target_id)
-          and concat(l.target_cid, '|', regexp_replace(lower(l.target_num), '\\s', '', 'g')) in (${liste(paires)})
+          and concat(l.target_cid, '|', ${sqlCleNumero(sql`l.target_num`)}) in (${liste(paires)})
         )
       )
     group by legal_article.id, legal_text.id`,
@@ -462,20 +476,41 @@ export type Options = {
 }
 
 export function lireArguments(argv: string[]): Options {
-  const { values } = parseArgs({
-    args: argv,
-    options: {
-      code: { type: 'string' },
-      article: { type: 'string' },
-      legiarti: { type: 'string' },
-      action: { type: 'string' },
-      'supprimer-subdivision': { type: 'string' },
-      profondeur: { type: 'string', default: '1' },
-      limite: { type: 'string', default: '20' },
-      json: { type: 'boolean', default: false },
-    },
-    strict: true,
-  })
+  let values: {
+    code?: string
+    article?: string
+    legiarti?: string
+    action?: string
+    'supprimer-subdivision'?: string
+    profondeur: string
+    limite: string
+    json: boolean
+  }
+  try {
+    values = parseArgs({
+      args: argv,
+      options: {
+        code: { type: 'string' },
+        article: { type: 'string' },
+        legiarti: { type: 'string' },
+        action: { type: 'string' },
+        'supprimer-subdivision': { type: 'string' },
+        profondeur: { type: 'string', default: '1' },
+        limite: { type: 'string', default: '20' },
+        json: { type: 'boolean', default: false },
+      },
+      strict: true,
+    }).values
+  } catch (erreur) {
+    if (
+      erreur instanceof Error &&
+      typeof (erreur as { code?: unknown }).code === 'string' &&
+      (erreur as { code: string }).code.startsWith('ERR_PARSE_ARGS_')
+    ) {
+      throw new UsageError(erreur.message)
+    }
+    throw erreur
+  }
   const surCible = values.legiarti !== undefined
   if (surCible && (values.code !== undefined || values.article !== undefined)) {
     throw new UsageError('Donnez --legiarti, ou --code et --article, pas les deux.')

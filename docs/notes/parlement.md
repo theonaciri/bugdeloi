@@ -145,14 +145,18 @@ bun scripts/parlement-impact.ts --legiarti LEGIARTI000053542636 --action modifie
   absente du stock est rattaché par code et numéro (`target_cid`, `target_num`), comme dans `ref-morte-liens`.
 - **Profondeur 2** : citants des citants directs, liens seuls, sans lecture de texte.
 - **Renvois** : « article N » et « art. N », avec une chaîne de subdivisions optionnelle (« le 4 du I de
-  l'article N », « au premier alinéa de l'article N »). Écartés : « N bis », « N A » (autre article), les
-  autres normes (« du code de la sécurité sociale », « de la loi »). Un renvoi « dans sa rédaction
-  antérieure » est marqué historique.
+  l'article N », « au premier alinéa de l'article N »). Écartés : « N bis », « N A », « N-0 A » (autre
+  article), les autres normes (« du code de la sécurité sociale », « de la loi »). Seuls les codes CGI,
+  CSS et CCH sont reconnus pour une désignation explicite de code : pour une cible hors de ces trois codes,
+  un renvoi nommant explicitement le code cible n'est pas reconnu et peut produire `lien_sans_renvoi_lisible`.
+  Un renvoi « dans sa rédaction antérieure » ou « dans sa version antérieure » est marqué historique.
 - **Verdicts** :
   - `casse` (abrogation) : renvoi vivant à l'article ;
   - `casse` (suppression de subdivision) : renvoi vivant dont la chaîne contient la subdivision ;
   - `historique` : seuls des renvois à une rédaction antérieure ;
-  - `lien_sans_renvoi_lisible` : lien sans numéro dans le texte (non compté, comme dans `ref-morte-liens`) ;
+  - `lien_sans_renvoi_lisible` : aucun renvoi vers la cible n'a été reconnu dans le texte (non compté,
+    comme dans `ref-morte-liens`) ; cela inclut les cibles figurant dans une liste (« articles 196 et 197 »),
+    dont seul le premier numéro est lu, et les codes non reconnus ;
   - `non_touche` : renvoi vivant, subdivision différente ;
   - `a_relire` : modification, rien n'est calculé.
 
