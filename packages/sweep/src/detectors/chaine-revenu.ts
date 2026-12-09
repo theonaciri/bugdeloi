@@ -1,31 +1,48 @@
-import { comparerChaine } from '../catala/chaine-comparaisons.ts'
+import { comparerChaine, simulerPaie } from '../catala/chaine-comparaisons.ts'
 import {
+  brutsDecembre,
+  chercherPaires,
   classement,
   legalUnits,
   moisDuPas,
-  paires,
   profil,
-  provenancePaie,
   rejouerChaine,
   sourceId,
-  trajectoires,
 } from '../catala/chaine-revenu.ts'
 import { hashOf, legalUnit, versionRef } from '../certificate.ts'
 import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext } from '../types.ts'
 
-type Rejeu = Awaited<ReturnType<typeof rejouerChaine>>
-type Comparaisons = Awaited<ReturnType<typeof comparerChaine>>
-
 async function prepare(_ctx: SweepContext, options: ScanOptions = {}) {
   if ((options.codes && !options.codes.has('CGI')) || (options.only && !options.only.has(sourceId))) return
-  const rejeu = await rejouerChaine()
-  const comparaisons = options.fresh ? undefined : await comparerChaine(rejeu.sorties)
-  return { ...rejeu, comparaisons }
+  const bruts = brutsDecembre.map((brut) => [...Array<number>(11).fill(200_000), brut * 100])
+  const simulation = await simulerPaie(bruts)
+  const trajectoires = simulation.lignes.map((ligne) => ligne.trajectoire)
+  const { provenancePaie } = simulation
+  const rejeu = await rejouerChaine(trajectoires)
+  const selection = chercherPaires(rejeu.sorties)
+  const indices = [...new Set(selection.paires.flatMap(({ a, b }) => [a, b]))]
+  const comparaisons =
+    options.fresh || indices.length === 0
+      ? undefined
+      : await comparerChaine(simulation, rejeu.sorties, indices)
+  return { ...rejeu, trajectoires, provenancePaie, selection, comparaisons }
 }
 
 function scan(ctx: SweepContext, _options: ScanOptions = {}, prepared?: unknown): ScanResult {
-  const rejeu = prepared as (Rejeu & { comparaisons?: Comparaisons }) | undefined
-  if (!rejeu) return { candidates: [], stats: { paires: 0 } }
+  const rejeu = prepared as Awaited<ReturnType<typeof prepare>>
+  if (!rejeu) return { candidates: [], stats: { paires: 0 }, covered: [] }
+  const { trajectoires, provenancePaie, selection } = rejeu
+  if (selection.echecs.length > 0) {
+    return {
+      candidates: [],
+      incomplete: [sourceId],
+      stats: { paires: 0, baisses: 0, echecs: selection.echecs.length },
+      notes: {
+        recherche: [selection.recherche],
+        echecs: selection.echecs.map((motif) => ({ motif })),
+      },
+    }
+  }
   const versions = legalUnits.map((unit) => {
     const version = ctx.versions.get(unit.split('@')[0] ?? '')
     if (!version || legalUnit(version) !== unit)
@@ -35,7 +52,7 @@ function scan(ctx: SweepContext, _options: ScanOptions = {}, prepared?: unknown)
   const source = versions.find((version) => version.id === sourceId)
   if (!source) throw new Error(`Article source absent de la chaîne : ${sourceId}`)
   const candidates: Candidate[] = []
-  const traces = paires.map(({ id, a, b }) => {
+  const traces = selection.paires.map(({ id, a, b }) => {
     const entreeA = trajectoires[a]
     const entreeB = trajectoires[b]
     const sortieA = rejeu.sorties[a]
@@ -79,8 +96,10 @@ function scan(ctx: SweepContext, _options: ScanOptions = {}, prepared?: unknown)
   })
   return {
     candidates,
+    covered: [sourceId],
     stats: { paires: traces.length, baisses: candidates.length },
     notes: {
+      recherche: [selection.recherche],
       trajectoires: traces,
       ...(rejeu.comparaisons ? { comparaisons: [rejeu.comparaisons] } : {}),
     },
@@ -89,7 +108,7 @@ function scan(ctx: SweepContext, _options: ScanOptions = {}, prepared?: unknown)
 
 export const detector: Detector = {
   name: 'chaine-revenu',
-  version: '1.0.0',
+  version: '1.1.0',
   family: 'chaine-revenu',
   types: ['FALAISE'],
   describe: 'Salaire annuel net après impôt après une hausse de 1 € sur une paie (sandbox, à la demande).',

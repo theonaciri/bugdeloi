@@ -7,7 +7,16 @@ import { buildCertificate, fingerprintOf } from '../certificate-builder.ts'
 import { detector } from '../detectors/chaine-revenu.ts'
 import { ctxOf, TEXT_B } from '../fixtures.ts'
 import { installationFiable } from './chaine-comparaisons.ts'
-import { classement, legalUnits, lireTrajectoire, moisDuPas, type Sortie, sourceId } from './chaine-revenu.ts'
+import {
+  brutsDecembre,
+  chercherPaires,
+  classement,
+  legalUnits,
+  lireTrajectoire,
+  moisDuPas,
+  type Sortie,
+  sourceId,
+} from './chaine-revenu.ts'
 
 function synthetique(brut: number) {
   return lireTrajectoire({
@@ -74,6 +83,62 @@ function sortieSynthetique(netApresIr: number, recouvrement: number): Sortie {
   }
 }
 
+function sortiesSynthetiques(premierBrutPositif?: number) {
+  return brutsDecembre.map((brut) =>
+    brut === premierBrutPositif ? sortieSynthetique(9_800, 6_100) : sortieSynthetique(10_000, 0),
+  )
+}
+
+test('la recherche retient le premier recouvrement positif, même isolé', () => {
+  const sorties = sortiesSynthetiques(2_161)
+  sorties[sorties.length - 1] = sortieSynthetique(9_800, 6_100)
+  const { paires, recherche, echecs } = chercherPaires(sorties)
+  expect(echecs).toEqual([])
+  expect(recherche).toMatchObject({ brutsTestes: 251, premierBrutPositifEuros: 2_161 })
+  expect(paires.map(({ id, a, b }) => [id, brutsDecembre[a], brutsDecembre[b]])).toEqual([
+    ['temoin', 2_147, 2_148],
+    ['recouvrement', 2_160, 2_161],
+  ])
+})
+
+test('la borne haute peut être le premier recouvrement positif', () => {
+  const { recherche, echecs } = chercherPaires(sortiesSynthetiques(2_250))
+  expect(recherche.premierBrutPositifEuros).toBe(2_250)
+  expect(echecs).toEqual([])
+})
+
+test('un recouvrement dès la borne basse rend la recherche incomplète', () => {
+  const { paires, echecs } = chercherPaires(sortiesSynthetiques(2_000))
+  expect(paires).toEqual([])
+  expect(echecs).toEqual(['Recouvrement positif dès la borne basse du balayage.'])
+})
+
+test('le balayage signale un recouvrement absent ou un témoin positif', () => {
+  for (const [brut, motif] of [
+    [undefined, 'Aucun recouvrement positif dans les bornes du balayage.'],
+    [2_148, 'Les deux paies témoins doivent donner un recouvrement nul.'],
+  ] as const) {
+    const selection = chercherPaires(sortiesSynthetiques(brut))
+    const result = detector.scan(ctxOf([]), {}, { selection })
+    expect(result).toEqual({
+      candidates: [],
+      incomplete: [sourceId],
+      stats: { paires: 0, baisses: 0, echecs: 1 },
+      notes: {
+        recherche: [
+          {
+            brutMinEuros: 2_000,
+            brutMaxEuros: 2_250,
+            brutsTestes: 251,
+            premierBrutPositifEuros: brut ?? null,
+          },
+        ],
+        echecs: [{ motif }],
+      },
+    })
+  }
+})
+
 test('un témoin à delta nul et une baisse faible produisent un seul certificat', () => {
   const ctx = ctxOf(
     legalUnits.map((unit, i) => ({
@@ -86,13 +151,17 @@ test('un témoin à delta nul et une baisse faible produisent un seul certificat
   )
   const pins = { catala_image: 'image@sha256:synthetique', harness_sha256: 'synthetique', corpus: [] }
   const comparaisons = { openfisca: { statut: 'indisponible' } }
+  const sorties = sortiesSynthetiques(2_161)
   const result = detector.scan(
     ctx,
     {},
     {
       pins,
       comparaisons,
-      sorties: [sortieSynthetique(10_000, 0), sortieSynthetique(10_000, 0), sortieSynthetique(9_800, 6_100)],
+      sorties,
+      trajectoires: brutsDecembre.map((brut) => synthetique(brut * 100)),
+      provenancePaie: { moteur: 'synthétique' },
+      selection: chercherPaires(sorties),
     },
   )
   expect(result.stats).toEqual({ paires: 2, baisses: 1 })

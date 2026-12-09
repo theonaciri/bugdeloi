@@ -81,6 +81,7 @@ try {
             `- ${o.detector} : ${o.candidates} candidats (${o.new} nouveaux, ${o.alreadyKnown} déjà connus), ${o.durationMs} ms`,
           )
           for (const [k, v] of Object.entries(o.bySubtype)) console.log(`    ${k} : ${v}`)
+          for (const { motif } of o.notes?.echecs?.items ?? []) console.log(`    Échec : ${motif}`)
         }
       }
       break

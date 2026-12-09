@@ -387,12 +387,21 @@ Le tirage change si le jeu de candidats change : figer les détecteurs avant de 
 
 ## Hausse d’une paie et salaire net après IR
 
-`chaine-revenu@1.0.0` s’exécute à la demande. Le cas porte sur un adulte célibataire sans enfant,
-salarié non cadre à temps plein en métropole, avec onze paies de 2 000 € brut et trois variantes pour
-décembre 2025. Le contrat de santé collectif est synthétique (40 € par mois, dont la moitié à la
-charge de l’employeur). OpenFisca-France 177.1.4 fournit les retenues, les nets mensuels et le
-revenu net imposable annuel de la [fixture](../../packages/sweep/fixtures/chaine-revenu.json).
-Les données sont converties en centimes à la sortie du simulateur.
+`chaine-revenu@1.1.0` s’exécute à la demande. Le cas porte sur un adulte célibataire sans enfant,
+salarié non cadre à temps plein en métropole, avec onze paies de 2 000 € brut en 2025. Le contrat de
+santé collectif est synthétique (40 € par mois, dont la moitié à la charge de l’employeur).
+L’adaptateur OpenFisca-France 177.1.4 produit les retenues, les nets mensuels et le revenu net
+imposable annuel à partir des bruts. Il convertit ses résultats en centimes.
+
+Le balayage teste tous les bruts de décembre de 2 000 € à 2 250 € inclus, par pas de 1 €. La borne
+basse prolonge le salaire des onze premiers mois et la borne haute élargit la recherche autour de
+l’ancienne paire calibrée à 2 148 € et 2 149 €. Ces bornes définissent le scénario de test.
+OpenFisca simule les 251 trajectoires en un lancement et Catala les évalue en une seule compilation.
+Parcourir chaque euro permet de retenir le premier recouvrement positif même si la suite des résultats
+n’est pas monotone. La paire de bascule combine ce brut et celui de l’euro précédent. Le témoin
+conserve les paies de décembre à 2 147 € et 2 148 €. Si le premier résultat positif est absent ou
+à la borne basse, si son prédécesseur ne vaut pas zéro, ou si un témoin ne vaut pas zéro, le
+balayage signale une couverture incomplète et ne produit aucun candidat pour ce profil.
 
 Le harnais compile le CGI 12 (`LEGIARTI000006302214@1979-07-01`) et le noyau IR dans la même
 sandbox Catala 1.3.2, en lecture seule et sans réseau. Il rattache les salaires fiscaux et le
@@ -408,26 +417,32 @@ entrées produites par OpenFisca.
 bun packages/sweep/src/cli.ts run --codes CGI --detectors chaine-revenu --dry-run --json
 ```
 
-Le JSON donne les deux paires dans `outcomes[0].notes.trajectoires.items` et les comparaisons dans
-`outcomes[0].notes.comparaisons.items`. L’exécution exige la projection LEGI locale et l’image Catala verrouillée.
+Le JSON donne la plage et le résultat de la recherche dans `outcomes[0].notes.recherche.items`,
+les paires dans `outcomes[0].notes.trajectoires.items` et les comparaisons dans
+`outcomes[0].notes.comparaisons.items`. Une recherche incomplète ajoute ses motifs à
+`outcomes[0].notes.echecs.items` et leur nombre à `outcomes[0].stats.echecs`.
+L’exécution exige la projection LEGI locale, l’image Catala verrouillée et le venv OpenFisca C0.9.
 Le détecteur contrôle l’écart de 1 € brut sur un seul mois et la présence de chaque retenue.
 Une baisse seule produit un candidat `FALAISE/chaine_revenu`. La force vaut `fort` à partir de
 100 € de baisse, `moyen` à partir de 10 € et `faible` au-delà de 1 €. Une baisse de 1 € ou moins
 reste un candidat sans libellé de force.
 
 Le certificat contient les paies et les sorties des deux trajectoires, les références LEGI
-datées et les empreintes des textes, des sources Catala, du harnais compilé et de l’image.
-`pinned.corpus_commit` indique la révision Git quand les sources Catala correspondent à cette
-révision. Le rejeu d’un certificat enregistré reprend les traces Catala
-(`bun packages/sweep/src/cli.ts replay <id> --json`, depuis la révision épinglée). L’exécution à
-blanc recalcule aussi les comparaisons si les outils sont présents dans le dépôt courant ou dans
-le clone de `nightly-compare.sh` (`BUGDELOI_COMPARE_DIR`). OpenFisca repart des bruts. Mlang reçoit
-les revenus nets imposables aux euros entiers selon le pont C0.10. Le certificat conserve les
-versions, les mesures et les écarts des comparateurs disponibles. Les résultats des comparateurs
-restent hors de l’empreinte du rejeu Catala. Un comparateur tourne avec les droits du balayage :
-il n’est lancé que si chaque entrée concernée appartient à l’utilisateur courant ou à root et
-n’est modifiable ni par les autres, ni par un groupe autre que le groupe principal de l’utilisateur.
-Sont contrôlés chaque composant du chemin lancé jusqu’à `/` (un lien intermédiaire comme le fichier
+datées et les empreintes des textes, des sources Catala, du harnais compilé, de l’image et de
+l’adaptateur OpenFisca. Il consigne les versions d’OpenFisca-France, OpenFisca-Core et NumPy
+utilisées pour la paie. `pinned.corpus_commit` indique la révision Git quand les sources Catala
+correspondent à cette révision. Le rejeu d’un certificat enregistré répète le balayage avec le venv
+épinglé (`bun packages/sweep/src/cli.ts replay <id> --json`, depuis la révision épinglée). Les
+certificats de la version 1.0.0 se rejouent avec leur révision et sa fixture.
+
+Les comparaisons portent sur les trajectoires retenues. OpenFisca réutilise les sorties IR des
+simulations de paie. Mlang reçoit les revenus nets imposables aux euros entiers selon le pont
+C0.10, si le binaire est présent. Les résultats des comparateurs restent hors de l’empreinte du
+rejeu Catala. Les installations sont recherchées dans le dépôt courant puis dans le clone de
+`nightly-compare.sh` (`BUGDELOI_COMPARE_DIR`). Ces moteurs tournent avec les droits du balayage.
+Seules les installations dont chaque entrée appartient à l’utilisateur courant ou à root et
+n’est modifiable ni par les autres, ni par un groupe autre que le groupe principal de l’utilisateur
+sont lancées. Sont contrôlés chaque composant du chemin lancé jusqu’à `/` (un lien intermédiaire comme le fichier
 final), chaque lien suivi pas à pas, y compris un lien qui pointe vers un autre lien (au plus 40),
 la cible résolue et tous ses dossiers parents, et toute l’installation
 chargée : le venv entier, dont `site-packages` et les fichiers `.pth`, avec le contenu des dossiers
@@ -442,8 +457,7 @@ l’ordre du noyau : chaque lien est remplacé sur place par sa cible et `..` re
 physique atteint, si bien qu’aucun dossier traversé n’échappe au contrôle.
 Seuls l’utilisateur, root et les membres du groupe principal de l’utilisateur peuvent donc modifier un
 composant entre le contrôle et le lancement ; ces derniers sont des tiers admis. Un dossier parent à bit
-collant, comme `/tmp`, est accepté ; jamais un dossier de l’installation. Sinon la comparaison est
-consignée en échec. Le contrôle du venv OpenFisca (≈ 10 500 entrées) prend environ 0,1 s.
+collant, comme `/tmp`, est accepté ; jamais un dossier de l’installation. Si le contrôle échoue, le balayage s’interrompt pour OpenFisca et consigne un échec de comparaison pour Mlang. Le contrôle du venv OpenFisca (≈ 10 500 entrées) prend environ 0,1 s.
 
 Un venv créé par `python3 -m venv` avec pip installe le `distutils-precedence.pth` de setuptools, qui
 contient une ligne `import` : il est refusé. Un venv doit aussi déclarer
@@ -464,15 +478,15 @@ mv replications/c0.8-openfisca/.venv.new replications/c0.8-openfisca/.venv
 Le dossier est déplacé après l'installation ; le comparateur lance `.venv/bin/python`, dont le lien vers
 l'interpréteur système et le `pyvenv.cfg` ne dépendent pas du nom du dossier.
 
-| Cas                   | Brut de décembre | RNI annuel fourni | Net annuel avant IR | IR recouvré par Catala | Net annuel après IR |
-| --------------------- | ---------------: | ----------------: | ------------------: | ---------------------: | ------------------: |
-| Témoin A              |          2 147 € |       17 591,40 € |         18 851,49 € |                    0 € |         18 851,49 € |
-| Témoin B et bascule A |          2 148 € |       17 592,22 € |         18 852,28 € |                    0 € |         18 852,28 € |
-| Bascule B             |          2 149 € |       17 593,04 € |         18 853,07 € |                   61 € |         18 792,07 € |
+| Cas       | Brut de décembre | RNI annuel fourni | Net annuel avant IR | IR recouvré par Catala | Net annuel après IR |
+| --------- | ---------------: | ----------------: | ------------------: | ---------------------: | ------------------: |
+| Témoin A  |          2 147 € |       17 591,40 € |         18 851,49 € |                    0 € |         18 851,49 € |
+| Témoin B  |          2 148 € |       17 592,22 € |         18 852,28 € |                    0 € |         18 852,28 € |
+| Bascule A |          2 152 € |       17 595,49 € |         18 855,43 € |                    0 € |         18 855,43 € |
+| Bascule B |          2 153 € |       17 596,31 € |         18 856,22 € |                   62 € |         18 794,22 € |
 
-Le témoin donne **+0,79 €**. Le rejeu Catala donne **−60,21 €** sur la seconde paire (indice moyen,
-CGI 1657, 1 bis, `LEGIARTI000051219510@2025-02-16`). OpenFisca retrouve les entrées de paie et le
-RNI de la fixture. Sur la dernière trajectoire, OpenFisca et Mlang affichent une décote de
-599 € et une cotisation de 60 €, contre 598,70 € et 61 € pour Catala. Les deux comparateurs
-aboutissent à 0 € recouvré et le constat reste candidat. Ce balayage couvre deux paires d’un
-seul profil. Implémentation de la famille OpenAI, modèle déclaré `gpt-6.2-sol`.
+Le témoin donne **+0,79 €**. Le balayage à blanc donne **−61,21 €** sur la paire de bascule (indice
+moyen, CGI 1657, 1 bis, `LEGIARTI000051219510@2025-02-16`). Mlang donne aussi 0 € puis 62 €
+recouvrés pour les deux trajectoires de bascule. OpenFisca donne 62 € sur chacune et un net qui
+augmente de 0,79 €. Le constat reste candidat. Ce balayage couvre un seul profil.
+Implémentation de la famille OpenAI, modèle déclaré `gpt-6.2-sol`.
