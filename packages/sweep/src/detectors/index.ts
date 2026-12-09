@@ -1,6 +1,7 @@
 import type { Detector } from '../types.ts'
 import { detector as caduc } from './caduc.ts'
 import { detector as catalaDefauts } from './catala-defauts.ts'
+import { detector as definitions } from './definitions.ts'
 import { detector as numerotation } from './numerotation.ts'
 import { detector as refMorteLiens } from './ref-morte-liens.ts'
 import { detector as refMorteTexte } from './ref-morte-texte.ts'
@@ -11,6 +12,7 @@ export const DETECTORS: readonly Detector[] = [
   refMorteLiens,
   refMorteTexte,
   numerotation,
+  definitions,
   syntaxe,
   caduc,
   catalaDefauts,
