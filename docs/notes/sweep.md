@@ -51,15 +51,18 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
    reproduit après un changement de la source. On rejoue donc chaque finding actif (`replay <id>`) :
    - `identique` (code de sortie 0) : le finding est reproduit ;
    - `différente` : l'empreinte est toujours produite, seule la preuve a changé (champ `differences`). Le
-     balayage conserve ce finding. On examine l'écart. Une preuve différente ne justifie ni retrait ni rejet ;
-     si le constat lui-même a changé, il fait l'objet d'un nouveau certificat (§4.4 d'AGENTS.md) ;
-   - `introuvable` : l'empreinte n'est plus produite. On vérifie d'abord que la traduction de l'article a
-     bien été exécutée : le fichier existe toujours et figure dans la sortie `run --json`. Sinon, le
-     finding a disparu faute de couverture, pas parce que le défaut a été corrigé. On rétablit la
-     traduction avant de conclure, et l'on ne demande aucun rejet `erreur_nôtre` sur cette base. Si la
-     traduction a bien été exécutée : pour `candidate` et `reproduced`, on publie une nouvelle version
-     supérieure et on relance `run`, qui retire le finding ; pour `qualified` et `published`, on passe à
-     l'étape 2 ;
+     balayage conserve ce finding et ne réécrit pas un certificat connu : la preuve et le signal restent ceux
+     du premier constat (pour une falaise, l'empreinte ne contient ni le saut ni le signal). L'écart n'est
+     visible qu'au rejeu ; on le consigne dans le compte rendu du retour arrière. Une preuve différente ne
+     justifie ni retrait ni rejet ;
+   - `introuvable` : l'empreinte n'est plus produite. Le détecteur exécute toutes les traductions du corpus
+     qui citent l'article, et une exécution en échec rend le rejeu `non_concluant`. Il reste donc un seul cas
+     ambigu : plus aucune traduction ne cite l'article. On le contrôle par
+     `grep -rl '|<LEGIARTI>' corpus --include='*.catala_fr'`. Si rien ne sort, le finding a disparu faute de
+     couverture, pas parce que le défaut a été corrigé : on rétablit la traduction avant de conclure, et l'on
+     ne demande aucun rejet `erreur_nôtre` sur cette base. Si une traduction cite l'article : pour
+     `candidate` et `reproduced`, on publie une nouvelle version supérieure et on relance `run`, qui retire
+     le finding ; pour `qualified` et `published`, on passe à l'étape 2 ;
    - `non_concluant` : le rejeu n'a pas pu conclure (source incomplète, outil absent). Ce n'est pas la preuve
      d'une erreur. On corrige d'abord la cause, puis on rejoue ; aucun verdict n'est rendu avant un rejeu
      concluant.
@@ -205,6 +208,8 @@ Le tirage change si le jeu de candidats change : figer les détecteurs avant de 
 
 ## Reste à faire
 
+- Rafraîchir le certificat d'un finding dont l'empreinte est toujours produite mais dont la preuve a changé
+  (saut d'une falaise, signal) : le balayage garde aujourd'hui la preuve du premier constat.
 - Détecter les renvois vers des **alinéas inexistants** (PLAN C0.2) : non couvert, il faut un modèle des subdivisions.
 - Plages : seules les bornes sont lues ; les articles intermédiaires d'une plage ne sont pas jugés.
 - Étendre la résolution aux codes cités mais non ingérés quand d'autres codes seront chargés.
