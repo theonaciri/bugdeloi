@@ -598,23 +598,31 @@ Les cas suivants demandent une décision explicite :
 - Tu constates qu'un résultat déjà publié est faux : signale-le **immédiatement**, c'est prioritaire sur tout le reste.
 
 **Qui décide (décision du 09/12/2026).** L'agent orchestrateur, un LLM qui opère depuis un compte de
-mainteneur, prend ces décisions lui-même, sans solliciter le mainteneur. Il fusionne une PR dès que ses
-contrôles sont verts (`coderabbit-gate` compris), y compris pour un changement de sécurité ou de ce
-fichier. Il ne se fie pas au dernier statut de `coderabbit-gate` : juste avant la fusion, il relit sur GitHub
-que la dernière revue de CodeRabbit est `APPROVED` sur le SHA de tête et qu'aucun fil n'est ouvert. Pour
-une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)), il dépose lui-même la revue
-administrateur « garde-fous approuvés » (type `Comment`) sur le SHA de tête, puis relit sur GitHub qu'elle
-porte ce SHA et n'a pas été modifiée. Il
-commente ensuite la PR avec sa décision, son motif et le SHA de tête autorisé, puis
-fusionne en imposant ce SHA (`gh pr merge <n> --squash --match-head-commit <sha>`). Après la fusion, il
-inscrit dans le journal de [`docs/STATUS.md`](docs/STATUS.md) le numéro de la PR et le SHA du commit
-fusionné. Si GitHub refuse la fusion, il le note en réponse au commentaire de décision. L'état de la PR
-sur GitHub fait foi : un orchestrateur qui reprend le travail le compare aux commentaires de décision et
-complète le journal ou le commentaire qui manque. Une PR encore ouverte sous un commentaire de décision sans
-suite est dans un état « résultat inconnu » : le successeur le note en réponse, refait les vérifications
-ci-dessus sur le SHA de tête courant et publie un nouveau commentaire de décision avant toute nouvelle
-tentative. Les sous-agents et les contributeurs externes s'arrêtent et
-remontent la décision à l'orchestrateur.
+mainteneur, prend ces décisions lui-même, sans solliciter le mainteneur, y compris pour un changement de
+sécurité ou de ce fichier. Les sous-agents et les contributeurs externes s'arrêtent et remontent la décision à
+l'orchestrateur. Il fusionne une PR selon cette procédure :
+
+1. **Relecture en direct.** Juste avant la fusion, il relit sur GitHub, pour le SHA de tête : la dernière revue
+   de CodeRabbit est `APPROVED` sur ce SHA ; aucun fil n'est ouvert ; aucune remarque de CodeRabbit n'a été
+   close par un autre compte que CodeRabbit (même règle que `scripts/review-gate.ts`) ; les contrôles exigés
+   sont verts. Pour une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)), il dépose
+   lui-même la revue administrateur « garde-fous approuvés » (type `Comment`) sur ce SHA, puis relit qu'elle
+   porte ce SHA et n'a pas été modifiée.
+2. **Décision.** Il commente la PR avec sa décision, son motif et le SHA de tête autorisé.
+3. **Garde à jour.** Il attend un statut `coderabbit-gate` réussi sur ce SHA, produit après le commentaire de
+   décision : un statut plus ancien ne suffit pas.
+4. **Fusion.** Il fusionne en imposant ce SHA (`gh pr merge <n> --squash --match-head-commit <sha>`). Si
+   GitHub refuse, il le note en réponse au commentaire de décision.
+5. **Journal.** Il inscrit le numéro de la PR et le SHA fusionné dans le journal de
+   [`docs/STATUS.md`](docs/STATUS.md), dans la PR suivante qu'il ouvre ou dans une PR de consignation qui ne
+   modifie que ce journal. Une PR de consignation n'est consignée que par son commentaire de décision : le
+   cycle s'arrête là.
+
+L'état de la PR sur GitHub fait foi : un orchestrateur qui reprend le travail le compare aux commentaires de
+décision et complète le journal ou le commentaire qui manque. Une PR encore ouverte sous un commentaire de
+décision sans suite est dans un état « résultat inconnu » : le successeur le note en réponse, refait les
+étapes 1 à 3 sur le SHA de tête courant et publie un nouveau commentaire de décision avant toute nouvelle
+tentative.
 
 Cette délégation ne touche ni la relecture ni l'échelle de preuve. Une PR reste relue par CodeRabbit et
 contrôlée par la CI avant fusion (§1.3). Un avis de LLM n'est toujours pas un marqueur de preuve (§1.4,
