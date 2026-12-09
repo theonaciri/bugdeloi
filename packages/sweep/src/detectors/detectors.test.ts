@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { ctxOf, link, TEXT_A, TEXT_B } from '../fixtures.ts'
+import { CODES_FIXTURE, ctxOf, link, TEXT_A, TEXT_B } from '../fixtures.ts'
 import type { Candidate } from '../types.ts'
 import { scan as scanCaduc } from './caduc.ts'
 import { scan as scanDefinitions } from './definitions.ts'
@@ -809,6 +809,77 @@ describe('definitions', () => {
       'LEGIARTI000000000202',
       'revenus activite',
     ])
+  })
+
+  describe('codes projetés à des dates différentes', () => {
+    // CSS (TEXT_A) projeté au 09/12, CGI (TEXT_B) au 25/11.
+    const codes = CODES_FIXTURE.map((c) => ({ ...c, asOf: c.code === 'CSS' ? '2026-12-09' : '2026-11-25' }))
+    const avec = "<p>Les revenus d'activité comprennent…</p>"
+    const sans = '<p>Sans rapport.</p>'
+
+    test('source projetée après la cible : la version citée est celle du jour de la source', () => {
+      const ids = ['LEGIARTI000000000301', 'LEGIARTI000000000302']
+      const ctx = ctxOf(
+        [
+          source(
+            "<p>Les revenus d'activité au sens de l'article 200 du code général des impôts sont déclarés.</p>",
+          ),
+          {
+            id: ids[0] as string,
+            num: '200',
+            etat: 'MODIFIE',
+            debut: '2020-01-01',
+            fin: '2026-12-01',
+            html: avec,
+            textId: TEXT_B,
+            versionIds: ids,
+          },
+          {
+            id: ids[1] as string,
+            num: '200',
+            etat: 'VIGUEUR',
+            debut: '2026-12-01',
+            html: sans,
+            textId: TEXT_B,
+            versionIds: ids,
+          },
+        ],
+        [],
+        [],
+        codes,
+      )
+      const [c, ...rest] = scanDefinitions(ctx).candidates
+      expect(rest).toHaveLength(0)
+      expect(c?.claim).toStartWith('Au 2026-12-09')
+      expect(c?.legalUnits[1]).toBe('LEGIARTI000000000302@2026-12-01')
+    })
+
+    test('source projetée avant la cible : la version close de la cible est chargée et jugée', () => {
+      const ids = ['LEGIARTI000000000401', 'LEGIARTI000000000402']
+      const ctx = ctxOf(
+        [
+          {
+            id: 'LEGIARTI000000000111',
+            num: '10',
+            etat: 'VIGUEUR',
+            debut: '2020-01-01',
+            html: "<p>Les revenus d'activité au sens de l'article L. 200-1 du code de la sécurité sociale sont imposés.</p>",
+            textId: TEXT_B,
+          },
+          { ...cible(ids[0] as string, sans, '2020-01-01', '2026-12-01', ids), etat: 'MODIFIE' },
+          cible(ids[1] as string, avec, '2026-12-01', null, ids),
+        ],
+        [],
+        [],
+        codes,
+      )
+      expect(ctx.versions.get(ids[0] as string)?.contentText).not.toBe('')
+      const [c, ...rest] = scanDefinitions(ctx).candidates
+      expect(rest).toHaveLength(0)
+      expect(c?.claim).toStartWith('Au 2026-11-25')
+      expect(c?.signal).toBe('moyen')
+      expect(c?.legalUnits[1]).toBe('LEGIARTI000000000401@2020-01-01')
+    })
   })
 
   test('une liste d’articles n’est pas jugée', () => {
