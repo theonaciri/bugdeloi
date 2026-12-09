@@ -72,17 +72,39 @@ champ d'application RésultatsActifsTransférésHorsFrance:
   définition forfait égal à
     (valeur_au_transfert + produits_acquis_ou_sommes_substitutives) * taux_39_1_3
 
-  définition résultat_forfaitaire_brut égal à
-    si article_applicable et non appréciation_respect_des_dispositions
-    alors Présent contenu forfait
-    sinon Absent
+  # CGI, article 238 bis-0 I, I, septième alinéa : somme forfaitaire à défaut de respect des dispositions.
+  définition résultat_forfaitaire_brut sous condition
+    non (article_applicable et non appréciation_respect_des_dispositions)
+    conséquence égal à Absent
 
-  # CGI, article 238 bis-0 I, I, premier et septième alinéas : résultat des actifs transférés ; à défaut de
-  # respect, somme forfaitaire, sauf preuve qu'elle excède le résultat effectivement réalisé.
-  définition résultat_à_inclure égal à
-    si non article_applicable alors Absent
-    sinon si appréciation_respect_des_dispositions alors Présent contenu résultat_distinct
-    sinon
+  définition résultat_forfaitaire_brut sous condition
+    article_applicable et non appréciation_respect_des_dispositions
+    conséquence égal à Présent contenu forfait
+
+  # CGI, article 238 bis-0 I, I, premier alinéa : hors du champ, aucun résultat à inclure.
+  définition résultat_à_inclure sous condition non article_applicable conséquence égal à Absent
+
+  # CGI, article 238 bis-0 I, I, premier alinéa : résultat tiré de la comptabilité distincte lorsque les
+  # dispositions sont respectées.
+  définition résultat_à_inclure sous condition
+    article_applicable et appréciation_respect_des_dispositions
+    conséquence égal à Présent contenu résultat_distinct
+
+  # CGI, article 238 bis-0 I, I, septième alinéa : à défaut de respect, somme forfaitaire.
+  étiquette somme_forfaitaire
+  définition résultat_à_inclure sous condition
+    article_applicable et non appréciation_respect_des_dispositions
+    conséquence égal à Présent contenu forfait
+
+  # CGI, article 238 bis-0 I, I, septième alinéa : « sauf preuve qu'elle excède le résultat effectivement
+  # réalisé » : le résultat effectif prouvé, s'il est inférieur, remplace la somme forfaitaire.
+  exception somme_forfaitaire
+  définition résultat_à_inclure sous condition
+    article_applicable et non appréciation_respect_des_dispositions
+    et (selon appréciation_preuve_du_résultat_effectif sous forme
+        -- Présent contenu preuve : vrai
+        -- Absent : faux)
+    conséquence égal à
       selon appréciation_preuve_du_résultat_effectif sous forme
       -- Présent contenu effectif : Présent contenu (Argent.min de effectif, forfait)
       -- Absent : Présent contenu forfait
@@ -91,23 +113,28 @@ champ d'application RésultatsActifsTransférésHorsFrance:
   # distincte ; aucun crédit n'est calculé quand la somme forfaitaire s'applique.
   # CGI, article 238 bis-0 I, I, sixième alinéa : impôt étranger comparable sur les mêmes résultats,
   # imputé sur l'impôt sur les sociétés dû à leur raison.
-  définition crédit_imputable égal à
-    si article_applicable
-      et appréciation_respect_des_dispositions
-      et appréciation_comparabilité_impôt_étranger
-    alors Présent contenu (Argent.min de impôt_étranger, impôt_francais_attribuable)
-    sinon Absent
+  définition crédit_imputable sous condition
+    non (article_applicable
+         et appréciation_respect_des_dispositions
+         et appréciation_comparabilité_impôt_étranger)
+    conséquence égal à Absent
+
+  définition crédit_imputable sous condition
+    article_applicable
+    et appréciation_respect_des_dispositions
+    et appréciation_comparabilité_impôt_étranger
+    conséquence égal à Présent contenu (Argent.min de impôt_étranger, impôt_francais_attribuable)
 
   # TODO juridique : la déclaration reprend le résultat de la comptabilité distincte dans les deux
   # branches ; quand le forfait ou la preuve apportée retiennent un autre montant, le texte ne dit pas
   # lequel déclarer.
   # CGI, article 238 bis-0 I, I, troisième à cinquième alinéas : état des actifs et déclaration des
   # résultats produits à l'appui de la déclaration.
-  définition pièces_de_déclaration égal à
-    si article_applicable
-    alors [ÉtatDesActifs contenu actifs_et_dépositaire;
-           DéclarationDesRésultats contenu résultat_distinct]
-    sinon []
+  définition pièces_de_déclaration sous condition non article_applicable conséquence égal à []
+
+  définition pièces_de_déclaration sous condition article_applicable
+    conséquence égal à [ÉtatDesActifs contenu actifs_et_dépositaire;
+                        DéclarationDesRésultats contenu résultat_distinct]
 
 #[test]
 déclaration champ d'application TestRésultatsActifsTransférésHorsFrance:
