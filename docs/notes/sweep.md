@@ -38,8 +38,14 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
    restent actifs. Pour `catala-defauts`, une falaise non rattachée (définitions homonymes) produit ce cas.
    On la repère dans la sortie `run --json` (ou dans `sweep_run.outcomes`), sous
    `notes.erreurs_sans_article`, avec `kind: 'falaise'` et le fichier. Après avoir levé l'homonymie dans la
-   traduction, on relance `run --codes <code> --detectors catala-defauts`. On vérifie ensuite avec
-   `list --type FALAISE --status candidate` qu'aucun finding erroné de ce fichier ne reste actif.
+   traduction, on publie une nouvelle version supérieure de `catala-defauts` : une relance au même numéro ne
+   retire rien, car la réconciliation ne traite que les findings d'une version antérieure. On relance alors
+   `run --codes <code> --detectors catala-defauts`. Pour finir, on contrôle tous les findings actifs, pour
+   chacun des deux statuts et sans la limite de 50 lignes :
+   `list --type FALAISE --status candidate --limit 100000 --json`, puis la même commande avec
+   `--status reproduced`. Un finding reproduit par la nouvelle version porte son numéro dans `detector`.
+   S'il en reste un avec un numéro antérieur, il n'a pas été réconcilié : le retour arrière n'est pas
+   terminé.
 2. **Findings protégés.** Un finding `qualified`, `published` ou `rejected` que la version corrigée ne
    reproduit plus bloque le balayage. L'erreur `Balayage bloqué` en donne la liste dans `sweep_run.error`, et
    rien n'est écrit. Aucune transition prise en charge ne lève aujourd'hui ce blocage, même pour un finding
