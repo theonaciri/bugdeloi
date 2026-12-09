@@ -11,7 +11,9 @@ import {
 } from '../../../../../../replications/c0.7/revenu-disponible.ts'
 import balayage from '../../../../../../replications/c0.7/summary.json'
 
-let revenuSaisi = $state(44461)
+// Point de départ : le revenu où le balayage relève l'entrée en recouvrement de l'impôt (CGI 1657, 1 bis).
+const seuilRecouvrement = balayage.effetsDeSeuil.find((e) => e.variations.impot < 0)?.revenuApresEuros
+let revenuSaisi = $state(seuilRecouvrement ?? balayage.effetsDeSeuil[0]?.revenuApresEuros ?? 0)
 let situation = $state<'couple' | 'seul'>('couple')
 let enfants = $state(2)
 let gardeAlternee = $state(false)
