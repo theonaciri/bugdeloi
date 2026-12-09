@@ -35,7 +35,10 @@ Déroulé d'un essai :
    fichier, des oracles et du scénario). La version modifiée est exécutée à chaque essai, sauf si elle est
    identique.
 7. Si l'appendice (oracles, scénario) ne compile plus avec la version modifiée, par exemple après le
-   renommage d'une entrée, l'essai recommence avec le seul fichier soumis et le signale.
+   renommage d'une entrée, l'essai recommence sans appendice **dans la limite du budget de deux exécutions
+   par requête**. À cache froid (version officielle non encore en mémoire : 1 exécution officielle + 1
+   exécution modifiée), aucune troisième exécution n'est lancée ; un second clic réutilise le résultat
+   officiel en cache et dispose alors du budget nécessaire pour la reprise sans appendice.
 
 Diagnostics distingués à partir du JSON de `clerk test` (Catala 1.3.2) : erreur de syntaxe, erreur de
 typage, **CONFLIT** (« conflict between multiple valid consequences »), **VIDE** (« no applicable rule
@@ -50,16 +53,17 @@ nouvelle dépendance.
 
 ## Limites de sécurité
 
-| Limite              | Valeur                                                                                                                                               | Où                        |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Sandbox             | Podman rootless, `--network=none`, `--read-only`, `--cap-drop=ALL`, `no-new-privileges`, utilisateur 65534, 128 processus, image épinglée par digest | `@bugdeloi/runner`        |
-| Délai par exécution | 10 s (conteneur tué au-delà, réponse `504`)                                                                                                          | `EDITOR_LIMITS.timeoutMs` |
-| Mémoire, CPU        | 512 Mio, 1 CPU                                                                                                                                       | `EDITOR_LIMITS`           |
-| Taille du fichier   | 64 Kio, ou taille officielle + 16 Kio pour les plus gros articles, plafond 256 Kio                                                                   | `maxSourceBytes`          |
-| Corps de requête    | 2 × plafond + 16 Kio                                                                                                                                 | `api/+server.ts`          |
-| Concurrence         | 2 essais simultanés sur l'hôte, sinon `503` et `Retry-After: 5`                                                                                      | `createSemaphore`         |
-| Débit               | 6 essais par IP et par minute (IP de `CF-Connecting-IP` en production), sinon `429`                                                                  | `createEditorRateLimiter` |
-| Stockage            | aucun : dossier `mkdtemp` supprimé dans un `finally`, rien en base ni dans les journaux                                                              | `executeOnce`             |
+| Limite              | Valeur                                                                                                                                               | Où                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Sandbox             | Podman rootless, `--network=none`, `--read-only`, `--cap-drop=ALL`, `no-new-privileges`, utilisateur 65534, 128 processus, image épinglée par digest | `@bugdeloi/runner`                |
+| Délai par exécution | 10 s (conteneur tué au-delà, réponse `504`)                                                                                                          | `EDITOR_LIMITS.timeoutMs`         |
+| Budget par requête  | Au plus 2 exécutions sandbox par `POST` (20 s au plus, reprise sans annexe comprise) ; sonde Podman asynchrone bornée à 2,5 s                        | `EDITOR_LIMITS.maxRunsPerRequest` |
+| Mémoire, CPU        | 512 Mio, 1 CPU                                                                                                                                       | `EDITOR_LIMITS`                   |
+| Taille du fichier   | 64 Kio, ou taille officielle + 16 Kio pour les plus gros articles, plafond 256 Kio                                                                   | `maxSourceBytes`                  |
+| Corps de requête    | 2 × plafond + 16 Kio, validé par schéma avant acquisition d'un créneau                                                                               | `api/+server.ts`                  |
+| Concurrence         | 2 essais simultanés sur l'hôte, sinon `503` et `Retry-After: 5`                                                                                      | `createSemaphore`                 |
+| Débit               | 6 essais par IP et par minute (IP de `CF-Connecting-IP` en production), sinon `429`                                                                  | `createEditorRateLimiter`         |
+| Stockage            | aucun : dossier parent privé `0700` contenant le sous-dossier monté `0755`, supprimé dans un `finally`, rien en base ni dans les journaux            | `executeOnce`                     |
 
 Liste blanche appliquée avant exécution (`checkEditorSource`) :
 
@@ -98,8 +102,9 @@ cassés), âge minimal à 16 ans (1 test cassé, scénario de « Inéligible » 
   `503 unavailable` sans rien exécuter, et la page reste servie. Activer les essais demande soit
   d'assouplir ce service, soit un petit service local dédié (même runner, socket Unix) appelé par le site.
   Ce changement touche `infra/` et la sécurité : il sort du périmètre de cette PR.
-- **AGENTS.md §9.3.** L'essai s'exécute pendant la requête HTTP (au plus deux exécutions de 10 s, bornées
-  par la sémaphore et le quota). La règle « aucune tâche longue dans une requête HTTP » vise les tâches
+- **AGENTS.md §9.3.** Chaque exécution sandbox est bornée à 10 s et chaque requête `POST` est plafonnée
+  à deux exécutions au total (20 s au plus, reprise sans annexe comprise), avec sémaphore, quota et sonde
+  Podman asynchrone bornée à 2,5 s. La règle « aucune tâche longue dans une requête HTTP » vise les tâches
   non bornées ; une file pg-boss avec réponse par SSE reste possible si la charge l'exige.
 - Les pages publiques sont cachées à l'edge ; seul `POST /editeur/api` touche l'origine.
 - `scripts/smoke-web.ts`, l'accueil, `/perspectives` et `docs/STATUS.md` ne mentionnent pas encore

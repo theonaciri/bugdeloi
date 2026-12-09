@@ -4,6 +4,7 @@ import {
   createEditorRateLimiter,
   createSemaphore,
   EDITOR_LIMITS,
+  parseEditorPayload,
   runEditor,
 } from '#lib/server/editor-sandbox.ts'
 import { CACHE } from '#lib/server/http.ts'
@@ -57,8 +58,8 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
   } catch {
     return reply({ ok: false, error: 'invalid', messages: ['JSON illisible.'] }, 400)
   }
-  if (!body || typeof body !== 'object' || Array.isArray(body))
-    return reply({ ok: false, error: 'invalid', messages: ['Objet JSON attendu.'] }, 400)
+  const parsed = parseEditorPayload(body)
+  if (!parsed.ok) return reply({ ok: false, error: 'invalid', messages: parsed.messages }, 400)
 
   const release = slots.tryAcquire()
   if (!release)
@@ -72,8 +73,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
       { 'retry-after': '5' },
     )
   try {
-    const { file, code, scenario } = body as Record<string, unknown>
-    const result = await runEditor({ file, code, scenario }, deps)
+    const result = await runEditor(parsed.value, deps)
     const status = result.ok
       ? 200
       : {

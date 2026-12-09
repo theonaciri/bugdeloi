@@ -221,9 +221,17 @@ describe('compareRuns', () => {
       ),
     )
     expect(result.outputs).toEqual([
-      { name: 'impôt', before: '66,00 €', after: '0,00 €', changed: true },
-      { name: 'parts', before: '1,0', after: '1,0', changed: false },
-      { name: 'nouvelle', before: null, after: 'vrai', changed: true },
+      { name: 'impôt', before: '66,00 €', after: '0,00 €', changed: true, status: 'modifiée' },
+      { name: 'parts', before: '1,0', after: '1,0', changed: false, status: 'identique' },
+      { name: 'nouvelle', before: null, after: 'vrai', changed: true, status: 'modifiée' },
+    ])
+  })
+
+  test('version qui ne compile pas : sorties marquées « non_calculée » et non « modifiée »', () => {
+    const broken = { ...run([]), compiled: false, scenario: null }
+    const result = compareRuns(run([], [['impôt', '66,00 €']]), broken)
+    expect(result.outputs).toEqual([
+      { name: 'impôt', before: '66,00 €', after: null, changed: false, status: 'non_calculée' },
     ])
   })
 })

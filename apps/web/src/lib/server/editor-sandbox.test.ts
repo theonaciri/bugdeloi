@@ -15,6 +15,7 @@ import {
   maxSourceBytes,
   officialText,
   oraclesFor,
+  parseEditorPayload,
   parseSandboxOutput,
   podmanRunner,
   readEditableFile,
@@ -64,6 +65,16 @@ describe('corpus', () => {
     ])
     expect(sections[0]?.paragraphs.join(' ')).toContain("le revenu imposable est pour le calcul de l'impôt")
     expect(sections.flatMap((s) => s.paragraphs).some((p) => p.includes('définition'))).toBe(false)
+  })
+
+  test('CGI 278 : sépare la citation LEGI des notes d’interface et de traduction', () => {
+    const sections = officialText(tvaSource)
+    expect(sections).toHaveLength(1)
+    expect(sections[0]?.paragraphs).toEqual([
+      'Le taux normal de la taxe sur la valeur ajoutée est fixé à 20 %.',
+    ])
+    expect(sections[0]?.notes).toHaveLength(2)
+    expect(sections[0]?.notes[0]).toContain('Interface `TauxNormalTva@v1`')
   })
 
   test('cas d’oracle indépendants rattachés au fichier', () => {
@@ -298,6 +309,18 @@ describe('runEditor (runner simulé)', () => {
     expect(
       await runEditor({ file: noyau.file, code: official, scenario: { revenu_net_imposable: 'abc' } }, deps),
     ).toMatchObject({ error: 'invalid' })
+    expect(parseEditorPayload({ file: noyau.file, code: official, scenario: 'vrai' })).toMatchObject({
+      ok: false,
+    })
+    expect(parseEditorPayload({ file: noyau.file, code: official, scenario: [] })).toMatchObject({
+      ok: false,
+    })
+    expect(parseEditorPayload({ file: noyau.file, code: official, scenario: null })).toMatchObject({
+      ok: true,
+    })
+    expect(await runEditor({ file: noyau.file, code: official, scenario: 'vrai' }, deps)).toMatchObject({
+      error: 'invalid',
+    })
     expect(calls).toHaveLength(0)
     expect(
       await runEditor({ file: noyau.file, code: official }, fakeDeps({ available: false }).deps),
@@ -334,6 +357,7 @@ test.skipIf(!podman)(
       before: '66,00 €',
       after: '0,00 €',
       changed: true,
+      status: 'modifiée',
     })
   },
   60_000,

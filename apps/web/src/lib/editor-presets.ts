@@ -355,11 +355,14 @@ export interface TestComparison {
   diagnostics: EditorDiagnostic[]
 }
 
+export type OutputStatus = 'identique' | 'modifiée' | 'non_calculée'
+
 export interface OutputComparison {
   name: string
   before: string | null
   after: string | null
   changed: boolean
+  status: OutputStatus
 }
 
 export interface EditorComparison {
@@ -414,16 +417,34 @@ export function compareRuns(official: EditorRun, modified: EditorRun): EditorCom
   tests.sort((x, y) => CHANGE_ORDER.indexOf(x.change) - CHANGE_ORDER.indexOf(y.change))
 
   const outputs: OutputComparison[] = []
+  const hasAfterScenario = modified.scenario !== null
   const afterOutputs = new Map((modified.scenario?.outputs ?? []).map((o) => [o.name, o.value]))
   const seen = new Set<string>()
   for (const output of official.scenario?.outputs ?? []) {
     seen.add(output.name)
-    const value = afterOutputs.get(output.name) ?? null
-    outputs.push({ name: output.name, before: output.value, after: value, changed: value !== output.value })
+    const value = hasAfterScenario ? (afterOutputs.get(output.name) ?? null) : null
+    const status: OutputStatus = !hasAfterScenario
+      ? 'non_calculée'
+      : value !== output.value
+        ? 'modifiée'
+        : 'identique'
+    outputs.push({
+      name: output.name,
+      before: output.value,
+      after: value,
+      changed: status === 'modifiée',
+      status,
+    })
   }
   for (const output of modified.scenario?.outputs ?? []) {
     if (seen.has(output.name)) continue
-    outputs.push({ name: output.name, before: null, after: output.value, changed: true })
+    outputs.push({
+      name: output.name,
+      before: null,
+      after: output.value,
+      changed: true,
+      status: 'modifiée',
+    })
   }
 
   const counts = Object.fromEntries(CHANGE_ORDER.map((c) => [c, 0])) as Record<TestChange, number>

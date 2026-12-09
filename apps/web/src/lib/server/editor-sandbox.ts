@@ -6,13 +6,13 @@
  * Le code soumis n'est jamais stocké : il est écrit dans un dossier temporaire supprimé dans un
  * `finally`, et seule la réponse JSON en garde la trace. Voir `docs/notes/editeur-en-ligne.md`.
  */
-import { createHash } from 'node:crypto'
+import { spawn } from 'node:child_process'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { isIP } from 'node:net'
-import { tmpdir } from 'node:os'
+import { arch, tmpdir, type } from 'node:os'
 import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import {
   extractScopeSchema,
   generateOracleCatalaFile,
@@ -46,6 +46,10 @@ export const EDITOR_LIMITS = {
   maxBytes: 256 * 1024,
   /** Délai d'une exécution dans la sandbox. */
   timeoutMs: 10_000,
+  /** Délai maximal de la sonde Podman / résolution d'image (asynchrone). */
+  probeTimeoutMs: 2_500,
+  /** Exécutions sandbox au plus par requête HTTP (reprise sans annexe comprise). */
+  maxRunsPerRequest: 2,
   memoryMb: 512,
   cpus: 1,
   /** Exécutions simultanées sur l'hôte (4 cœurs partagés). */
@@ -141,12 +145,21 @@ export interface OfficialSection {
   num: string
   legiarti: string
   paragraphs: string[]
+  notes: string[]
 }
 
-/** Texte des articles tel que cité sous chaque titre `#### Article N|LEGIARTI…`, hors blocs de code. */
+/** Frontière explicite du format du corpus entre la citation LEGI et les notes d'interface/traduction. */
+const INTERFACE_NOTE_BOUNDARY = /^Interface\s+`[^`]+`/u
+
+/**
+ * Texte des articles tel que cité sous chaque titre `#### Article N|LEGIARTI…`, hors blocs de code.
+ * Les paragraphes à partir de la ligne `Interface \`…\`` sont séparés dans `notes` et ne sont jamais
+ * présentés comme du texte officiel LEGI.
+ */
 export function officialText(source: string): OfficialSection[] {
   const sections: OfficialSection[] = []
   let current: OfficialSection | null = null
+  let inNotes = false
   let fenced = false
   for (const line of source.split('\n')) {
     if (/^\s*```/u.test(line)) {
@@ -156,15 +169,21 @@ export function officialText(source: string): OfficialSection[] {
     if (fenced) continue
     const heading = /^#{2,6}\s+(Article [^|\n]+?)\s*\|\s*(LEGIARTI\d{12})\s*$/u.exec(line)
     if (heading?.[1] && heading[2]) {
-      current = { num: heading[1].trim(), legiarti: heading[2], paragraphs: [] }
+      current = { num: heading[1].trim(), legiarti: heading[2], paragraphs: [], notes: [] }
+      inNotes = false
       sections.push(current)
       continue
     }
     if (/^#{1,6}\s/u.test(line)) {
       current = null
+      inNotes = false
       continue
     }
-    if (current && line.trim() && !line.startsWith('>')) current.paragraphs.push(line.trim())
+    const trimmed = line.trim()
+    if (!current || !trimmed || trimmed.startsWith('>')) continue
+    if (INTERFACE_NOTE_BOUNDARY.test(trimmed)) inNotes = true
+    if (inNotes) current.notes.push(trimmed)
+    else current.paragraphs.push(trimmed)
   }
   return sections
 }
@@ -551,35 +570,171 @@ export interface SandboxRunner {
   available(): Promise<boolean>
 }
 
+const OUTPUT_LIMIT_BYTES = 16 * 1024 * 1024
+const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/u
+
+function execAsync(
+  command: string,
+  args: string[],
+  timeoutMs: number,
+  onTimeout?: () => void,
+): Promise<SandboxRunResult> {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const started = performance.now()
+    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    let stdout = ''
+    let stderr = ''
+    let outBytes = 0
+    let errBytes = 0
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      child.kill('SIGKILL')
+      onTimeout?.()
+    }, timeoutMs)
+
+    child.stdout?.on('data', (chunk: Buffer) => {
+      const remaining = OUTPUT_LIMIT_BYTES - outBytes
+      if (remaining > 0) {
+        stdout += chunk.subarray(0, remaining).toString('utf8')
+        outBytes += Math.min(remaining, chunk.length)
+      }
+    })
+    child.stderr?.on('data', (chunk: Buffer) => {
+      const remaining = OUTPUT_LIMIT_BYTES - errBytes
+      if (remaining > 0) {
+        stderr += chunk.subarray(0, remaining).toString('utf8')
+        errBytes += Math.min(remaining, chunk.length)
+      }
+    })
+    child.on('error', (err) => {
+      clearTimeout(timer)
+      rejectPromise(err)
+    })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      resolvePromise({
+        exitCode: code ?? 1,
+        stdout,
+        stderr,
+        durationMs: Math.round(performance.now() - started),
+        timedOut,
+      })
+    })
+  })
+}
+
+async function resolveImageAsync(root: string, timeoutMs: number): Promise<string | null> {
+  const started = performance.now()
+  const lockPath = join(root, 'infra', 'catala', 'image.lock.json')
+  if (!existsSync(lockPath)) return null
+  const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as {
+    catala?: unknown
+    image?: unknown
+    digest?: unknown
+    arch?: unknown
+  }
+  if (
+    typeof lock.catala !== 'string' ||
+    !/^\d+\.\d+\.\d+$/u.test(lock.catala) ||
+    lock.image !== `localhost/bugdeloi-catala:${lock.catala}` ||
+    typeof lock.digest !== 'string' ||
+    !DIGEST_PATTERN.test(lock.digest) ||
+    (lock.arch !== 'arm64' && lock.arch !== 'amd64')
+  ) {
+    return null
+  }
+  const nativeArch = arch() === 'x64' ? 'amd64' : arch()
+  if (type() !== 'Linux' || lock.arch !== nativeArch) return null
+
+  const rem = () => Math.max(100, Math.round(timeoutMs - (performance.now() - started)))
+  const rootless = await execAsync(
+    'podman',
+    ['info', '--format', '{{.Host.Security.Rootless}}'],
+    rem(),
+  ).catch(() => null)
+  if (!rootless || rootless.timedOut || rootless.exitCode !== 0 || rootless.stdout.trim() !== 'true') {
+    return null
+  }
+  for (const reference of [`${lock.image.split(':')[0]}@${lock.digest}`, lock.image]) {
+    const remaining = timeoutMs - (performance.now() - started)
+    if (remaining <= 0) return null
+    const info = await execAsync(
+      'podman',
+      ['image', 'inspect', '--format', '{{.Digest}} {{.Id}} {{.Architecture}}', reference],
+      Math.max(100, Math.round(remaining)),
+    ).catch(() => null)
+    if (!info || info.timedOut || info.exitCode !== 0) continue
+    const [actualDigest, id, actualArch] = info.stdout.trim().split(' ')
+    if (actualDigest === lock.digest && actualArch === lock.arch && id && /^[a-f0-9]{64}$/u.test(id)) {
+      return id
+    }
+  }
+  return null
+}
+
 /**
- * Charge `@bugdeloi/runner` à l'exécution depuis la racine du dépôt plutôt que de l'embarquer dans
- * le build : le runner lit son verrou d'image relativement à son propre fichier.
+ * Exécute Podman rootless de façon strictement asynchrone (jamais `spawnSync` dans le processus web),
+ * avec délai borné couvrant à la fois la résolution de l'image épinglée et l'exécution du conteneur.
  */
 export function podmanRunner(root = repoRoot()): SandboxRunner {
-  type RunnerModule = {
-    runInSandbox(options: SandboxRunOptions): Promise<SandboxRunResult>
-    resolveSandboxImage(): Promise<string>
+  let cachedImage: { at: number; id: string | null } | null = null
+  const getImage = async (timeoutMs: number): Promise<string | null> => {
+    if (cachedImage && Date.now() - cachedImage.at < 60_000) return cachedImage.id
+    if (!root) return null
+    const id = await resolveImageAsync(root, timeoutMs)
+    cachedImage = { at: Date.now(), id }
+    return id
   }
-  let loaded: Promise<RunnerModule> | null = null
-  const load = () => {
-    if (!root) return Promise.reject(new Error('Dépôt introuvable.'))
-    const url = pathToFileURL(join(root, 'packages', 'runner', 'src', 'index.ts')).href
-    loaded ??= import(/* @vite-ignore */ url) as Promise<RunnerModule>
-    return loaded
-  }
-  let probe: { at: number; ok: boolean } | null = null
   return {
-    run: async (options) => (await load()).runInSandbox(options),
-    available: async () => {
-      if (probe && Date.now() - probe.at < 60_000) return probe.ok
-      const ok = await load()
-        .then((runner) => runner.resolveSandboxImage())
-        .then(
-          () => true,
-          () => false,
-        )
-      probe = { at: Date.now(), ok }
-      return ok
+    available: async () => (await getImage(EDITOR_LIMITS.probeTimeoutMs)) !== null,
+    run: async (options) => {
+      const started = performance.now()
+      const image = await getImage(Math.min(EDITOR_LIMITS.probeTimeoutMs, options.timeoutMs))
+      if (!image) throw new EditorFailure('Image Catala indisponible.')
+      const remainingMs = Math.max(100, Math.round(options.timeoutMs - (performance.now() - started)))
+      const source = await realpath(options.workdir)
+      if (/[\0,\r\n]/u.test(source) || !(await stat(source)).isDirectory()) {
+        throw new TypeError('Le dossier de travail est invalide.')
+      }
+      const name = `bugdeloi-catala-${randomUUID()}`
+      return execAsync(
+        'podman',
+        [
+          'run',
+          '--rm',
+          '--name',
+          name,
+          '--pull=never',
+          '--network=none',
+          '--read-only',
+          '--read-only-tmpfs=false',
+          '--security-opt=no-new-privileges',
+          '--cap-drop=ALL',
+          '--http-proxy=false',
+          '--log-driver=none',
+          '--ipc=private',
+          '--user=65534:65534',
+          '--tmpfs=/tmp:rw,nodev,nosuid,size=128m,mode=1777',
+          '--tmpfs=/build:rw,nodev,nosuid,exec,size=1g,mode=1777',
+          `--memory=${options.memoryMb}m`,
+          `--memory-swap=${options.memoryMb}m`,
+          `--cpus=${options.cpus}`,
+          '--pids-limit=128',
+          `--timeout=${Math.ceil(remainingMs / 1000) + 1}`,
+          '--env=CLERK_BUILD_DIR=/build',
+          '--env=CLERK_TARGET_DIR=/build/targets',
+          '--workdir=/work',
+          '--mount',
+          `type=bind,src=${source},dst=/work,ro,bind-nonrecursive`,
+          image,
+          ...options.command,
+        ],
+        remainingMs,
+        () => {
+          void execAsync('podman', ['rm', '--force', '--time=0', '--ignore', name], 3_000).catch(() => {})
+        },
+      )
     },
   }
 }
@@ -693,8 +848,13 @@ async function executeOnce(
   appendix: Appendix,
 ): Promise<ReturnType<typeof parseSandboxOutput> & { durationMs: number }> {
   const full = withAppendix(source, appendix)
-  const workdir = await mkdtemp(join(tmpdir(), 'bugdeloi-editeur-'))
+  const parent = await mkdtemp(join(tmpdir(), 'bugdeloi-editeur-'))
+  const workdir = join(parent, 'work')
   try {
+    // Dossier parent privé (0700) : aucun autre compte local de l'hôte ne peut traverser vers le code soumis,
+    // tout en laissant le sous-dossier monté en lecture seule lisible par l'utilisateur 65534 du conteneur.
+    await chmod(parent, 0o700)
+    await mkdir(workdir, { mode: 0o755 })
     await chmod(workdir, 0o755)
     await writeFile(join(workdir, fileName), full, { encoding: 'utf8', mode: 0o644 })
     const result = await runner.run({
@@ -715,23 +875,44 @@ async function executeOnce(
     })
     return { ...parsed, durationMs: result.durationMs }
   } finally {
-    await rm(workdir, { recursive: true, force: true })
+    await rm(parent, { recursive: true, force: true })
   }
 }
 
-/** Exécute avec oracles et scénario ; s'ils ne compilent plus, recommence sans eux. */
+/** Exécute avec oracles et scénario ; s'ils ne compilent plus, recommence sans eux dans la limite du budget. */
 async function execute(
   runner: SandboxRunner,
   fileName: string,
   source: string,
   appendix: Appendix,
+  budget: { remaining: number },
 ): Promise<EditorRun> {
   const userLines = source.split('\n').length
+  budget.remaining--
   const first = await executeOnce(runner, fileName, source, userLines, appendix)
   if (!first.appendedBroken || (!appendix.oracles && !appendix.scenario)) {
     const { appendedBroken: _, ...run } = first
     return { ...run, appendedSkipped: false, cached: false }
   }
+  if (budget.remaining <= 0) {
+    const { appendedBroken: _, ...run } = first
+    return {
+      ...run,
+      appendedSkipped: false,
+      cached: false,
+      compileErrors: [
+        ...run.compileErrors,
+        {
+          kind: 'autre',
+          message:
+            'Les cas d’oracle ou le scénario ne compilent plus avec votre modification et le budget de deux exécutions par requête est atteint. Relancez l’essai : la version officielle est désormais en cache.',
+          line: null,
+          excerpt: null,
+        },
+      ],
+    }
+  }
+  budget.remaining--
   const second = await executeOnce(runner, fileName, source, userLines, { oracles: null, scenario: null })
   const { appendedBroken: _, ...run } = second
   return { ...run, appendedSkipped: true, cached: false, durationMs: first.durationMs + second.durationMs }
@@ -813,23 +994,66 @@ export function createEditorDeps(): EditorDeps {
   return { runner: podmanRunner(root), root, officialCache: new Lru<EditorRun>(64) }
 }
 
+export interface ParsedEditorPayload {
+  file: string
+  code: string
+  scenario: Record<string, unknown> | null
+}
+
+/** Valide le schéma complet du corps JSON avant toute acquisition de créneau ou exécution. */
+export function parseEditorPayload(
+  body: unknown,
+): { ok: true; value: ParsedEditorPayload } | { ok: false; messages: string[] } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { ok: false, messages: ['Objet JSON attendu.'] }
+  }
+  const record = body as Record<string, unknown>
+  if (typeof record.file !== 'string' || !record.file.trim() || record.file.length > 300) {
+    return { ok: false, messages: ['Champ « file » invalide.'] }
+  }
+  if (typeof record.code !== 'string') {
+    return { ok: false, messages: ['Champ « code » invalide : texte attendu.'] }
+  }
+  let scenario: Record<string, unknown> | null = null
+  if (record.scenario !== undefined && record.scenario !== null) {
+    if (typeof record.scenario !== 'object' || Array.isArray(record.scenario)) {
+      return { ok: false, messages: ['Champ « scenario » invalide : objet ou null attendu.'] }
+    }
+    const entries = Object.entries(record.scenario as Record<string, unknown>)
+    if (entries.length > EDITOR_LIMITS.maxScenarioFields) {
+      return { ok: false, messages: ['Trop de champs dans « scenario ».'] }
+    }
+    for (const [k, v] of entries) {
+      if (v !== null && typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean') {
+        return { ok: false, messages: [`Champ de scénario « ${k} » invalide.`] }
+      }
+    }
+    scenario = record.scenario as Record<string, unknown>
+  }
+  return { ok: true, value: { file: record.file, code: record.code, scenario } }
+}
+
 /** Compare la version officielle et la version modifiée d'un fichier du corpus. */
 export async function runEditor(request: EditorRequest, deps: EditorDeps): Promise<EditorResponse> {
-  if (typeof request.file !== 'string' || request.file.length > 300)
-    return { ok: false, error: 'invalid', messages: ['Fichier inconnu.'] }
-  const official = readEditableFile(request.file, deps.root ?? undefined)
-  const fileName = request.file.split('/').at(-1) ?? ''
+  const parsedPayload = parseEditorPayload(request)
+  if (!parsedPayload.ok) {
+    const isCodeError = parsedPayload.messages.some((m) => m.includes('« code »'))
+    return { ok: false, error: isCodeError ? 'rejected' : 'invalid', messages: parsedPayload.messages }
+  }
+  const { file, code: rawCode, scenario: rawScenario } = parsedPayload.value
+  const official = readEditableFile(file, deps.root ?? undefined)
+  const fileName = file.split('/').at(-1) ?? ''
   if (official === null || !FILE_NAME.test(fileName))
     return { ok: false, error: 'invalid', messages: ['Fichier inconnu.'] }
-  const rejected = checkEditorSource(request.code, official)
+  const rejected = checkEditorSource(rawCode, official)
   if (rejected.length) return { ok: false, error: 'rejected', messages: rejected }
-  const code = (request.code as string).replace(/\r\n/gu, '\n')
+  const code = rawCode.replace(/\r\n/gu, '\n')
 
-  const form = scenarioForm(official, findPreset(request.file)?.scenarioScope ?? null)
+  const form = scenarioForm(official, findPreset(file)?.scenarioScope ?? null)
   let scenario: string | null = null
-  if (!form.unsupported && request.scenario && typeof request.scenario === 'object') {
+  if (!form.unsupported && rawScenario !== null) {
     try {
-      scenario = scenarioBlock(form, request.scenario as Record<string, unknown>)
+      scenario = scenarioBlock(form, rawScenario)
     } catch (error) {
       return { ok: false, error: 'invalid', messages: [(error as Error).message] }
     }
@@ -842,18 +1066,21 @@ export async function runEditor(request: EditorRequest, deps: EditorDeps): Promi
     }
 
   const appendix: Appendix = { oracles: oraclesFor(official, deps.root ?? undefined), scenario }
+  const budget = { remaining: EDITOR_LIMITS.maxRunsPerRequest }
   try {
     const key = createHash('sha256')
-      .update(JSON.stringify([request.file, official, appendix.oracles?.text ?? '', scenario ?? '']))
+      .update(JSON.stringify([file, official, appendix.oracles?.text ?? '', scenario ?? '']))
       .digest('hex')
     let officialRun = deps.officialCache.get(key)
     if (officialRun) officialRun = { ...officialRun, cached: true }
     else {
-      officialRun = await execute(deps.runner, fileName, official, appendix)
+      officialRun = await execute(deps.runner, fileName, official, appendix, budget)
       deps.officialCache.set(key, officialRun)
     }
     const identical = code === official
-    const modified = identical ? { ...officialRun } : await execute(deps.runner, fileName, code, appendix)
+    const modified = identical
+      ? { ...officialRun }
+      : await execute(deps.runner, fileName, code, appendix, budget)
     return {
       ok: true,
       official: officialRun,

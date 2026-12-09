@@ -32,8 +32,14 @@ let result = $derived.by((): EditorResponse | null => {
   void data.file.path
   return null
 })
+let resultKey = $derived.by((): string | null => {
+  void data.file.path
+  return null
+})
 let editor = $state<HTMLTextAreaElement | null>(null)
 
+const draftKey = $derived(JSON.stringify([data.file.path, code, values]))
+const activeResult = $derived(result && resultKey === draftKey ? result : null)
 const hunk = $derived(changedHunk(data.official, code))
 const modifiedLines = $derived(hunk ? Math.max(hunk.removed.length, hunk.added.length) : 0)
 
@@ -63,6 +69,7 @@ function applyEdit(edit: QuickEdit) {
   if (edit.scenario) Object.assign(values, edit.scenario)
   notice = `Modification appliquée : ${edit.description} À observer : ${edit.watch}`
   result = null
+  resultKey = null
 }
 
 function reset() {
@@ -70,6 +77,7 @@ function reset() {
   for (const field of data.scenario.fields) values[field.name] = field.value
   notice = 'Version officielle rétablie.'
   result = null
+  resultKey = null
 }
 
 function goToLine(line: number) {
@@ -87,28 +95,43 @@ function goToLine(line: number) {
 async function submit(event: SubmitEvent) {
   event.preventDefault()
   if (running) return
+  const sentKey = draftKey
+  const sentFile = data.file.path
+  const sentCode = code
+  const sentScenario = data.scenario.unsupported ? null : { ...values }
   running = true
   result = null
+  resultKey = null
   notice = 'Exécution de la version officielle et de votre version dans la sandbox Catala…'
   try {
     const response = await fetch('/editeur/api', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        file: data.file.path,
-        code,
-        scenario: data.scenario.unsupported ? null : values,
+        file: sentFile,
+        code: sentCode,
+        scenario: sentScenario,
       }),
     })
     const body = (await response.json().catch(() => null)) as EditorResponse | null
+    if (draftKey !== sentKey) {
+      notice = 'Le brouillon a changé pendant l’essai : relancez un essai pour voir des résultats à jour.'
+      return
+    }
     result = body ?? {
       ok: false,
       error: 'failed',
       messages: [`Réponse inattendue du serveur (${response.status}).`],
     }
+    resultKey = sentKey
     notice = result.ok ? 'Résultats prêts.' : 'L’essai n’a pas abouti.'
   } catch {
+    if (draftKey !== sentKey) {
+      notice = 'Le brouillon a changé pendant l’essai : relancez un essai pour voir des résultats à jour.'
+      return
+    }
     result = { ok: false, error: 'failed', messages: ['Le serveur est injoignable.'] }
+    resultKey = sentKey
     notice = 'L’essai n’a pas abouti.'
   } finally {
     running = false
@@ -123,7 +146,7 @@ function isDefect(diagnostic: EditorDiagnostic) {
   return diagnostic.kind === 'conflit' || diagnostic.kind === 'vide'
 }
 
-const modifiedRun = $derived(result?.ok ? result.modified : null)
+const modifiedRun = $derived(activeResult?.ok ? activeResult.modified : null)
 const defects = $derived(
   modifiedRun
     ? modifiedRun.tests.flatMap((test) =>
@@ -133,9 +156,11 @@ const defects = $derived(
 )
 const scenarioDefects = $derived(modifiedRun?.scenario?.diagnostics ?? [])
 const changedTests = $derived(
-  result?.ok ? result.comparison.tests.filter((t) => t.change !== 'inchangé') : [],
+  activeResult?.ok ? activeResult.comparison.tests.filter((t) => t.change !== 'inchangé') : [],
 )
-const stableTests = $derived(result?.ok ? result.comparison.tests.filter((t) => t.change === 'inchangé') : [])
+const stableTests = $derived(
+  activeResult?.ok ? activeResult.comparison.tests.filter((t) => t.change === 'inchangé') : [],
+)
 </script>
 
 <svelte:head>
@@ -252,6 +277,14 @@ const stableTests = $derived(result?.ok ? result.comparison.tests.filter((t) => 
               {#each section.paragraphs as paragraph, i (i)}
                 <p class="mt-2 font-law text-[1.0625rem] leading-relaxed text-ink">{paragraph}</p>
               {/each}
+              {#if section.notes.length}
+                <div class="mt-3 border-t border-line pt-3">
+                  <p class="text-xs font-semibold text-muted">Notes d’interface et de traduction (hors texte LEGI)</p>
+                  {#each section.notes as note, i (i)}
+                    <p class="mt-1.5 text-sm leading-relaxed text-muted">{note}</p>
+                  {/each}
+                </div>
+              {/if}
             </article>
           {:else}
             <p class="text-sm text-muted">Ce fichier ne contient pas de titre d’article reconnu.</p>
@@ -379,32 +412,32 @@ const stableTests = $derived(result?.ok ? result.comparison.tests.filter((t) => 
   </div>
 </form>
 
-{#if result}
+{#if activeResult}
   <section class="border-t border-line bg-surface" aria-labelledby="resultats-titre">
     <div class="container-wide py-10">
       <h2 id="resultats-titre" class="text-2xl text-ink">Résultats de l’essai</h2>
 
-      {#if !result.ok}
+      {#if !activeResult.ok}
         <div class="mt-5 max-w-[60ch] rounded-[var(--radius-lg)] border border-coral-line bg-coral-soft p-5 text-sm text-ink">
           <p class="font-semibold">
-            {result.error === 'rejected'
+            {activeResult.error === 'rejected'
               ? 'Version refusée avant exécution'
-              : result.error === 'unavailable'
+              : activeResult.error === 'unavailable'
                 ? 'Sandbox indisponible'
-                : result.error === 'timeout'
+                : activeResult.error === 'timeout'
                   ? 'Délai dépassé'
                   : 'Essai interrompu'}
           </p>
           <ul class="mt-2 list-disc space-y-1 pl-5">
-            {#each result.messages as message, i (i)}<li>{message}</li>{/each}
+            {#each activeResult.messages as message, i (i)}<li>{message}</li>{/each}
           </ul>
         </div>
       {:else}
-        {@const c = result.comparison.counts}
+        {@const c = activeResult.comparison.counts}
         <p class="mt-3 max-w-[60ch] text-sm text-muted">
-          Version officielle : {seconds(result.official.durationMs)}{result.official.cached ? ' (résultat déjà en mémoire)' : ''}.
-          Votre version : {result.identical ? 'identique à la version officielle' : seconds(result.modified.durationMs)}.
-          {#if result.modified.appendedSkipped}
+          Version officielle : {seconds(activeResult.official.durationMs)}{activeResult.official.cached ? ' (résultat déjà en mémoire)' : ''}.
+          Votre version : {activeResult.identical ? 'identique à la version officielle' : seconds(activeResult.modified.durationMs)}.
+          {#if activeResult.modified.appendedSkipped}
             Les cas d’oracle et le scénario ne compilent plus avec votre version : seuls les tests du fichier ont été exécutés.
           {/if}
         </p>
@@ -428,11 +461,11 @@ const stableTests = $derived(result?.ok ? result.comparison.tests.filter((t) => 
           </div>
         </dl>
 
-        {#if !result.modified.compiled}
+        {#if !activeResult.modified.compiled}
           <div class="mt-8">
             <h3 class="text-lg text-ink">Votre version ne compile pas</h3>
             <ul class="mt-3 space-y-3">
-              {#each result.modified.compileErrors as diagnostic, i (i)}
+              {#each activeResult.modified.compileErrors as diagnostic, i (i)}
                 <li class="rounded-[var(--radius)] border border-coral-line bg-surface p-4 text-sm">
                   <p class="font-semibold text-coral">{DIAGNOSTIC_LABELS[diagnostic.kind]}</p>
                   {#if diagnostic.line}
@@ -467,13 +500,13 @@ const stableTests = $derived(result?.ok ? result.comparison.tests.filter((t) => 
           </div>
         {/if}
 
-        {#if result.comparison.outputs.length || scenarioDefects.length}
+        {#if activeResult.comparison.outputs.length || scenarioDefects.length}
           <div class="mt-8">
             <h3 class="text-lg text-ink">Scénario chiffré : avant et après</h3>
             {#if scenarioDefects.length && !scenarioDefects.some(isDefect)}
               <p class="mt-2 text-sm text-coral">{scenarioDefects[0]?.message}</p>
             {/if}
-            {#if result.comparison.outputs.length}
+            {#if activeResult.comparison.outputs.length}
               <div class="mt-3 overflow-x-auto">
                 <table class="w-full min-w-[32rem] text-left text-sm">
                   <caption class="sr-only">Sorties du scénario, version officielle et version modifiée</caption>
@@ -486,12 +519,16 @@ const stableTests = $derived(result?.ok ? result.comparison.tests.filter((t) => 
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-line">
-                    {#each result.comparison.outputs as output (output.name)}
+                    {#each activeResult.comparison.outputs as output (output.name)}
                       <tr class={output.changed ? 'bg-amber-soft' : ''}>
                         <th scope="row" class="py-2 pr-4 font-mono text-xs font-normal text-ink wrap-anywhere">{output.name}</th>
-                        <td class="py-2 pr-4 text-right font-mono tabular">{output.before ?? '—'}</td>
-                        <td class="py-2 pr-4 text-right font-mono tabular">{output.after ?? '—'}</td>
-                        <td class="py-2 font-medium">{output.changed ? 'Modifiée' : 'Identique'}</td>
+                        <td class="py-2 pr-4 text-right font-mono tabular">{output.before ?? 'Sans valeur'}</td>
+                        <td class="py-2 pr-4 text-right font-mono tabular">
+                          {output.after ?? (output.status === 'non_calculée' ? 'Non calculée' : 'Sans valeur')}
+                        </td>
+                        <td class="py-2 font-medium">
+                          {output.status === 'non_calculée' ? 'Non calculée' : output.changed ? 'Modifiée' : 'Identique'}
+                        </td>
                       </tr>
                     {/each}
                   </tbody>
@@ -501,7 +538,7 @@ const stableTests = $derived(result?.ok ? result.comparison.tests.filter((t) => 
           </div>
         {/if}
 
-        {#if result.comparison.tests.length}
+        {#if activeResult.comparison.tests.length}
           <div class="mt-8">
             <h3 class="text-lg text-ink">Tests et cas d’oracle</h3>
             {#if changedTests.length}
@@ -552,8 +589,8 @@ const stableTests = $derived(result?.ok ? result.comparison.tests.filter((t) => 
               {/each}
             </th>
             <td class="py-2 pr-4">{test.origin === 'oracle' ? 'Oracle' : 'Article'}</td>
-            <td class="py-2 pr-4">{test.before === null ? '—' : test.before ? 'Réussi' : 'Échoué'}</td>
-            <td class="py-2 pr-4">{test.after === null ? '—' : test.after ? 'Réussi' : 'Échoué'}</td>
+            <td class="py-2 pr-4">{test.before === null ? 'Non exécuté' : test.before ? 'Réussi' : 'Échoué'}</td>
+            <td class="py-2 pr-4">{test.after === null ? 'Non exécuté' : test.after ? 'Réussi' : 'Échoué'}</td>
             <td class="py-2 font-medium {test.change === 'cassé' ? 'text-coral' : test.change === 'réparé' ? 'text-brand-strong' : 'text-ink'}">
               {CHANGE_LABELS[test.change]}
             </td>
