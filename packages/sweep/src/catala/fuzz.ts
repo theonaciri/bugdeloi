@@ -87,6 +87,11 @@ const HARNESS = fileURLToPath(new URL('./harness.py', import.meta.url))
 const defaultCacheDir = () =>
   join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'bugdeloi', 'catala-defauts')
 
+/** Une sonde de falaise a échoué hors erreur Catala : le parcours n'est pas réutilisable. */
+export function probeFailed(records: readonly FuzzRecord[]): boolean {
+  return records.some((r) => Number(r.stats?.sonde_echecs ?? 0) > 0)
+}
+
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
 
 async function walk(dir: string, root: string, out: string[]) {
@@ -204,10 +209,10 @@ export async function fuzzCorpus(options: FuzzOptions): Promise<FuzzRun> {
           log(`lot ${i / batchSize + 1} : sortie ${run.exitCode}${run.timedOut ? ' (délai dépassé)' : ''}`)
         for (const f of batch) {
           const own = records.filter((r) => r.file === f)
-          // Seul un parcours terminé (marqueur `fin`) et sans échec va en cache ; sinon le fichier est
-          // retenté au passage suivant, et les résultats partiels restent visibles dans les notes.
+          // Seul un parcours terminé (marqueur `fin`), sans échec ni échec de sonde, va en cache ; sinon le
+          // fichier est retenté au passage suivant, et les résultats partiels restent visibles dans les notes.
           const finished = own.some((r) => r.status === 'fin')
-          const complete = finished && !own.some((r) => r.status === 'echec')
+          const complete = finished && !own.some((r) => r.status === 'echec') && !probeFailed(own)
           const recs: FuzzRecord[] = finished
             ? own
             : [

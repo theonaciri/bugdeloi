@@ -80,6 +80,7 @@ export function scanFuzzRun(
     appels: 0,
     entrees_ecartees_par_assertion: 0,
     echecs: 0,
+    echecs_de_sonde: 0,
     erreurs_par_type: {} as Record<string, number>,
     falaises_par_signal: {} as Record<string, number>,
   }
@@ -116,6 +117,16 @@ export function scanFuzzRun(
           status: 'generation',
           error: record.stats.generation,
         })
+      // Échec inattendu de la sonde de falaise : compté et listé, la traduction est incomplète.
+      if (Number(record.stats?.sonde_echecs ?? 0) > 0) {
+        stats.echecs_de_sonde += Number(record.stats?.sonde_echecs)
+        failures.push({
+          file: result.file,
+          scope: record.scope,
+          status: 'sonde',
+          error: String(record.stats?.sonde_exemple ?? `${record.stats?.sonde_echecs} échec(s) de sonde`),
+        })
+      }
       for (const cliff of record.cliffs ?? []) {
         const header = cliffArticle(headers, result.source, cliff.output_field)
         const version = header ? ctx.versions.get(header.legiarti) : undefined

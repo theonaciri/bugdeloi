@@ -3,7 +3,7 @@ import { detector, selectTranslation } from '../detectors/catala-defauts.ts'
 import { ctxOf } from '../fixtures.ts'
 import { collectCandidates } from '../run.ts'
 import { articleAt, articleHeaders, cliffSignal, excerpt, scanFuzzRun } from './candidates.ts'
-import { type FileResult, parseHarnessOutput } from './fuzz.ts'
+import { type FileResult, parseHarnessOutput, probeFailed } from './fuzz.ts'
 
 const SOURCE = [
   '#### Article 1|LEGIARTI000000000001', // 1
@@ -380,4 +380,11 @@ test('un échec inattendu de la sonde de falaise rend la traduction incomplète'
   const scan = scanFuzzRun(ctx, { results: [sonde] }, meta)
   expect(scan.incomplete).toEqual(['LEGIARTI000000000001', 'LEGIARTI000000000002'])
   expect(scan.covered).toEqual([])
+  // Compté dans le bilan et listé dans les notes.
+  expect(scan.stats.echecs_de_sonde).toBe(1)
+  expect(scan.notes?.traductions_non_executees).toContainEqual(
+    expect.objectContaining({ file: 'cgi/a.catala_fr', scope: 'A', status: 'sonde' }),
+  )
+  expect(probeFailed(sonde.records)).toBe(true)
+  expect(probeFailed(result([]).records)).toBe(false)
 })
