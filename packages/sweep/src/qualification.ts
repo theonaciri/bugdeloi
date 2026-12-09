@@ -83,7 +83,8 @@ export function readCommittedVerdicts(filename: string, cwd = process.cwd()) {
     }
   }
   const commit = git(root, 'log', '-1', '--format=%H', head, '--', file).toString().trim()
-  return { file, commit, entries }
+  const committedAt = git(root, 'log', '-1', '--format=%cI', head, '--', file).toString().trim()
+  return { file, commit, committedAt, entries }
 }
 
 type VerdictBatch = ReturnType<typeof readCommittedVerdicts>
@@ -121,6 +122,22 @@ export async function qualifyFindings(db: Db, batch: VerdictBatch, dryRun = fals
         results.push({ id, status: row.status, changed: false })
         continue
       }
+      // Un constat remis en `candidate` après un retrait est une nouvelle détection : un verdict commité avant
+      // son nouveau certificat porte sur l'ancienne preuve et doit être réécrit après relecture.
+      const certificate = row.certificate as {
+        previous_certificate?: unknown
+        provenance?: { first_seen_at?: unknown }
+      }
+      const seen = certificate.provenance?.first_seen_at
+      if (
+        certificate.previous_certificate !== undefined &&
+        typeof seen === 'string' &&
+        batch.committedAt !== undefined &&
+        Date.parse(batch.committedAt) < Date.parse(seen)
+      )
+        throw new Error(
+          `${id} : constat détecté de nouveau le ${seen}, après le verdict ; relire la nouvelle preuve.`,
+        )
       if (row.status === 'candidate' && decision === 'qualified')
         throw new Error(`${id} : reproduire d'abord (statut candidate).`)
       // Un retrait motivé s’applique à tout constat public, même déjà mis en avant.

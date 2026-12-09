@@ -231,13 +231,17 @@ function lockFindings(tx: SweepTransaction) {
 async function lockProjection(tx: SweepTransaction, ctx: SweepContext) {
   const ids = ctx.codes.map((c) => c.textId)
   if (ids.length === 0) return
+  // `xmin` change à chaque écriture de la ligne : l'ingestion et la reprojection (classement en annexe
+  // compris) réécrivent `legi_state` dans leur transaction, même quand la date et le lot sont inchangés.
   const rows = await tx
-    .select({ textId: legiState.textId, asOf: legiState.asOf, archive: legiState.archive })
+    .select({ textId: legiState.textId, rowVersion: sql<string>`${legiState}.xmin::text` })
     .from(legiState)
     .where(inArray(legiState.textId, ids))
     .for('share')
-  const now = new Map(rows.map((r) => [r.textId, `${r.asOf}|${r.archive}`]))
-  const changed = ctx.codes.filter((c) => now.get(c.textId) !== `${c.asOf}|${c.archive}`).map((c) => c.code)
+  const now = new Map(rows.map((r) => [r.textId, r.rowVersion]))
+  const changed = ctx.codes
+    .filter((c) => c.rowVersion !== undefined && now.get(c.textId) !== c.rowVersion)
+    .map((c) => c.code)
   if (changed.length > 0)
     throw new Error(
       `Projection LEGI modifiée pendant le balayage (${changed.join(', ')}) : relancer le balayage.`,

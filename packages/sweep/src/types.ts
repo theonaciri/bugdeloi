@@ -64,6 +64,8 @@ export interface CodeState {
   asOf: string
   archive: string
   archiveSha256: string
+  /** `xmin` de la ligne `legi_state` au chargement : toute écriture ultérieure de l'ingestion le change. */
+  rowVersion?: string
 }
 
 export interface SweepContext {

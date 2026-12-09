@@ -317,8 +317,14 @@ describe('sweep sur bugdeloi_test', async () => {
 
         // Une ingestion entre le chargement du contexte et l'écriture : le balayage échoue sans rien écrire.
         const beforeRace = await snapshots()
+        // Une reprojection peut réécrire la ligne sans changer la date ni le lot (classement en annexe) :
+        // la version de ligne suffit à la repérer.
         const loaded = await loadContext(t)
-        await tx.update(legiState).set({ asOf: '2026-12-31' }).where(eq(legiState.textId, TEXT_ID))
+        const [state] = await tx.select().from(legiState).where(eq(legiState.textId, TEXT_ID))
+        await tx
+          .update(legiState)
+          .set({ asOf: state?.asOf as string })
+          .where(eq(legiState.textId, TEXT_ID))
         await expect(
           runSweep(t, { codes: [TEXT_ID], detectors: ['ref-morte-liens'], context: loaded }),
         ).rejects.toThrow('Projection LEGI modifiée')
