@@ -24,21 +24,30 @@ const COUNT_WORDS: Record<string, number> = {
 const COUNT_TOKEN = `(?:${Object.keys(COUNT_WORDS).join('|')}|\\d+)`
 
 const RELATIVE_ARTICLE_RE = new RegExp(
-  `(?<![\\p{L}\\d])(?:(?:(${COUNT_TOKEN})[ ]+)?(articles?)[ ](précédents?|suivants?))(?![\\p{L}\\d])`,
+  `(?<![\\p{L}\\d\\-\\u2010-\\u2015])(?:(?:(${COUNT_TOKEN})[ ]+)?(articles?)[ ](précédents?|suivants?))(?![\\p{L}\\d])`,
   'giu',
 )
+
+// Numéraux composés ou au-delà de dix immédiatement avant « articles précédents/suivants »
+// (ex. « les vingt-deux articles précédents ») : on ne retombe pas sur un pluriel sans nombre.
+const PRECEDING_COMPOUND_NUMERAL_RE =
+  /(?:(?:\b(?:vingt|trente|quarante|cinquante|soixante|quatre-vingts?|cent|mille|onze|douze|treize|quatorze|quinze|seize)(?:[\s\-\u2010-\u2015]+(?:et[\s\-\u2010-\u2015]+)?[\p{L}]+)*)|\d+)[ ]+$/iu
 
 const SECTION_SCOPE_RE =
   /(?<![\p{L}\d])(?:présente?)[ ]+(sous-section|section|chapitre|titre|livre|sous-paragraphe|paragraphe|partie)(?![\p{L}\d])/giu
 
+const NAMED_CODE_AFTER_RE =
+  /^(?:[ ]?\([^)]{0,30}\))?[ ,]*(?:du|dudit|de ce)[ ]+code[ ]+(général des impôts|de la sécurité sociale|de la construction(?: et de l['’]habitation)?|du travail|de l['’]action sociale et des familles)(?![\p{L}\d])/iu
+
 const OTHER_NORM_AFTER_RE =
-  /^(?:[ ]?\([^)]{0,30}\))?[ ,]*(?:(?:du|de la|de l'|des|dudit|de ce|de cette)[ ]+(?:loi|ordonnance|décret|règlement|directive|traité|convention|statut|tarif|code(?![ ]+(?:général des impôts|de la sécurité sociale|de la construction)))|précitée?s?|susvisée?s?|susmentionnée?s?|ci-dessus|ci-après)/iu
+  /^(?:[ ]?\([^)]{0,30}\))?[ ,]*(?:(?:du|de la|de l'|des|dudit|de ce|de cette)[ ]+(?:loi|ordonnance|décret|règlement|directive|traité|convention|statut|tarif|code)|précitée?s?|susvisée?s?|susmentionnée?s?|ci-dessus|ci-après)/iu
 
 export type RelativeArticleRef = {
   kind: 'relative_article'
   raw: string
   direction: 'prev' | 'next'
   count: number | null
+  namedCode?: string | null
   start: number
   end: number
   matchStart: number
@@ -48,6 +57,7 @@ export type SectionScopeRef = {
   kind: 'section_scope'
   raw: string
   targetKind: SectionKind
+  namedCode?: string | null
   start: number
   end: number
   matchStart: number
@@ -56,6 +66,7 @@ export type SectionScopeRef = {
 export type ImplicitRef = RelativeArticleRef | SectionScopeRef
 
 export type UnresolvedReason =
+  | 'autre_code'
   | 'hors_section'
   | 'ordre_ambigu'
   | 'premier_article_section'
@@ -104,15 +115,36 @@ function parseCount(token: string | undefined, word: string): number | null {
   return word.toLowerCase() === 'article' ? 1 : null
 }
 
-function isOtherNormAfter(text: string, end: number): boolean {
+function parseNamedCode(raw: string): string | null {
+  const lower = raw.toLowerCase().replace(/’/g, "'")
+  if (lower.startsWith('général des impôts')) return 'CGI'
+  if (lower.startsWith('de la sécurité sociale')) return 'CSS'
+  if (lower.startsWith('de la construction')) return 'CCH'
+  if (lower.startsWith('du travail')) return 'CT'
+  if (lower.startsWith("de l'action sociale et des familles")) return 'CASF'
+  return null
+}
+
+function classifyNormAfter(
+  text: string,
+  end: number,
+): { kind: 'none' } | { kind: 'other' } | { kind: 'code'; code: string } {
   const window = text.slice(end, end + 90)
-  return OTHER_NORM_AFTER_RE.test(window)
+  const codeMatch = NAMED_CODE_AFTER_RE.exec(window)
+  if (codeMatch?.[1]) {
+    const code = parseNamedCode(codeMatch[1])
+    if (code) return { kind: 'code', code }
+  }
+  if (OTHER_NORM_AFTER_RE.test(window)) return { kind: 'other' }
+  return { kind: 'none' }
 }
 
 /**
  * Extrait les renvois relatifs (« l'article précédent », « les deux articles suivants », …) d'un
- * paragraphe ou texte normalisé. Ignore les introductions de citation (« l'article suivant : ») et
- * les renvois explicites à une autre norme.
+ * paragraphe ou texte normalisé. Ignore les introductions de citation (« l'article suivant : »),
+ * les numéraux composés non reconnus (« vingt-deux articles précédents ») et les renvois explicites
+ * à une autre norme. Si un code connu est nommé après le renvoi, il est consigné dans `namedCode`
+ * (et confronté au code source lors de la résolution).
  */
 export function extractRelativeArticleRefs(text: string): RelativeArticleRef[] {
   const out: RelativeArticleRef[] = []
@@ -125,7 +157,13 @@ export function extractRelativeArticleRefs(text: string): RelativeArticleRef[] {
     const end = m.index + raw.length
     // « remplacé par l'article suivant : "..." » introduit un texte cité, pas l'article voisin.
     if (/^\s*:/.test(text.slice(end, end + 8))) continue
-    if (isOtherNormAfter(text, end)) continue
+    // Écarte la capture du suffixe ou du pluriel nu après un numéral composé (« vingt-deux articles précédents »).
+    if (!countToken && word.toLowerCase() === 'articles') {
+      const before = text.slice(Math.max(0, m.index - 40), m.index)
+      if (PRECEDING_COMPOUND_NUMERAL_RE.test(before)) continue
+    }
+    const normAfter = classifyNormAfter(text, end)
+    if (normAfter.kind === 'other') continue
     const direction: 'prev' | 'next' = dirWord.startsWith('précédent') ? 'prev' : 'next'
     const count = parseCount(countToken, word)
     // Singulier avec « précédents » ou pluriel sans adjectif numéral : cohérence minimale.
@@ -135,6 +173,7 @@ export function extractRelativeArticleRefs(text: string): RelativeArticleRef[] {
       raw,
       direction,
       count,
+      ...(normAfter.kind === 'code' ? { namedCode: normAfter.code } : {}),
       start: m.index,
       end,
       matchStart: m.index,
@@ -154,11 +193,13 @@ export function extractSectionScopeRefs(text: string): SectionScopeRef[] {
     const raw = m[0]
     const targetKind = (m[1] ?? '').toLowerCase() as SectionKind
     const end = m.index + raw.length
-    if (isOtherNormAfter(text, end)) continue
+    const normAfter = classifyNormAfter(text, end)
+    if (normAfter.kind === 'other') continue
     out.push({
       kind: 'section_scope',
       raw,
       targetKind,
+      ...(normAfter.kind === 'code' ? { namedCode: normAfter.code } : {}),
       start: m.index,
       end,
       matchStart: m.index,
@@ -173,6 +214,9 @@ export function resolveRelativeArticle(
   source: Version,
   ref: RelativeArticleRef,
 ): ResolvedRelativeArticle {
+  if (ref.namedCode && ref.namedCode !== source.code) {
+    return { status: 'non_resolu', ref, reason: 'autre_code', sectionId: null }
+  }
   const index = sectionIndexOf(ctx)
   if (!index) return { status: 'non_resolu', ref, reason: 'hors_section', sectionId: null }
   const loc = index.articleSection.get(source.id)
@@ -234,6 +278,9 @@ export function resolveSectionScope(
   source: Version,
   ref: SectionScopeRef,
 ): ResolvedSectionScope {
+  if (ref.namedCode && ref.namedCode !== source.code) {
+    return { status: 'non_resolu', ref, reason: 'autre_code', sectionId: null }
+  }
   const index = sectionIndexOf(ctx)
   if (!index) return { status: 'non_resolu', ref, reason: 'hors_section', sectionId: null }
   const loc = index.articleSection.get(source.id)

@@ -339,4 +339,75 @@ describe('implicit-refs', () => {
       (res.candidates[0]?.proof as { subdivision_cited: string[] } | undefined)?.subdivision_cited,
     ).toEqual(['II'])
   })
+
+  test('ne capture pas le suffixe d’un numéral composé (« vingt-deux » vs « deux »)', () => {
+    const simple = extractRelativeArticleRefs('Voir les deux articles précédents.')
+    expect(simple).toHaveLength(1)
+    expect(simple[0]).toMatchObject({ raw: 'deux articles précédents', direction: 'prev', count: 2 })
+
+    const compound = extractRelativeArticleRefs('Voir les vingt-deux articles précédents.')
+    expect(compound).toEqual([])
+  })
+
+  test('laisse non résolu un renvoi relatif visant un autre code, tout en résolvant le même code', () => {
+    const a1 = art({
+      id: 'LEGIARTI_CCH_1',
+      num: 'R100-1',
+      etat: 'VIGUEUR',
+      debut: '2020-01-01',
+      html: p('I.-Premier.'),
+    })
+    const a2 = art({
+      id: 'LEGIARTI_CCH_2',
+      num: 'R100-2',
+      etat: 'VIGUEUR',
+      debut: '2020-01-01',
+      html: p(
+        "Dans les conditions prévues au II de l'article précédent du code de la sécurité sociale.",
+        "Voir aussi l'article précédent du code de la construction et de l'habitation.",
+      ),
+    })
+    const ctx = buildContext({
+      codes: [
+        {
+          ...CODES_FIXTURE[0]!,
+          textId: 'LEGITEXT_CCH',
+          code: 'CCH',
+          title: 'Code de la construction et de l’habitation',
+          asOf: AS_OF,
+        },
+      ],
+      sections: [
+        {
+          id: 'SEC_CCH',
+          textId: 'LEGITEXT_CCH',
+          parentId: null,
+          path: 'LEGITEXT_CCH.SEC_CCH',
+          depth: 1,
+          position: 1,
+          title: 'Section 1 : CCH',
+        },
+      ],
+      articles: [
+        { ...a1.row, textId: 'LEGITEXT_CCH', sectionId: 'SEC_CCH', position: 1 },
+        { ...a2.row, textId: 'LEGITEXT_CCH', sectionId: 'SEC_CCH', position: 2 },
+      ],
+      contents: [a1.content, a2.content],
+      citations: [],
+      endOfLife: [],
+    })
+    const res = resolveImplicitRefs(ctx, ctx.versions.get('LEGIARTI_CCH_2')!)
+    expect(res.relativeArticles).toHaveLength(2)
+    expect(res.relativeArticles[0]).toMatchObject({
+      status: 'non_resolu',
+      reason: 'autre_code',
+      sectionId: null,
+    })
+    expect(res.relativeArticles[1]).toMatchObject({
+      status: 'resolu',
+      sectionId: 'SEC_CCH',
+    })
+    // renvoi-subdivision ne doit pas rattacher « au II de l'article précédent du code de la sécurité sociale » au voisin CCH.
+    expect(renvoiSubdivision.scan(ctx).candidates).toEqual([])
+  })
 })
