@@ -33,9 +33,36 @@ de celle épinglée dans le certificat.
   Contrôle à chaque chargement que `isInForce` (JS) et `articleInForce()` (SQL) retiennent les mêmes versions.
 - `detectors/*.ts` : un détecteur = un fichier, `scan(ctx, {only, codes}) → {candidates, stats, notes}` ; version dans
   `VERSION` (le certificat garde `nom@version` ; l'empreinte n'en dépend pas).
+- `catala/` : harnais Python et conversion de ses résultats pour `catala-defauts` (voir plus haut).
 - `run.ts` : exécution, insertion, numérotation `F-AAAA-NNNN` sous verrou consultatif (ordre déterministe : type,
   sous-type, version source, empreinte). `replay.ts` : relance le détecteur sur la seule version citante.
 - `citations.ts` : extraction des numéros d'articles écrits dans le texte (pure, la plus testée).
+
+## CONFLIT et VIDE dans les traductions (`catala-defauts`, à la demande)
+
+```sh
+bun packages/sweep/src/cli.ts run --detectors catala-defauts [--dry-run] [--json]
+```
+
+Le détecteur exécute les traductions du corpus, pas le texte LEGI. `catala/harness.py` tourne dans la sandbox
+de `@bugdeloi/runner` (image épinglée, réseau coupé, lecture seule). Pour chaque champ d'application hors
+`#[test]`, il génère 1 000 entrées depuis les types de l'interface et les constantes du code (seuils ± 1,
+dates ± 1 jour, durées en mois ou en années comme le veut `corpus/CATALA.md`), avec une graine fixe.
+
+- **Entrées réalistes.** Le code Python généré vérifie les assertions après le calcul. Une erreur peut donc
+  apparaître sur une entrée que l'assertion aurait refusée. Le harnais recopie les assertions qui ne lisent
+  que des entrées et les évalue avant l'appel ; l'entrée qui en viole une est écartée. Les assertions sur des
+  variables calculées restent vérifiées après coup (`assertions_sur_calculs` dans les statistiques).
+- **Findings.** `Conflict` donne un `CONFLIT`, `NoValue` un `VIDE`, rattachés à l'article dont le titre
+  `|LEGIARTI…` précède la ligne fautive. L'empreinte retient l'article, le champ, l'erreur et les lignes de code
+  en cause, pas leurs numéros : un décalage du fichier ne crée pas de nouveau finding.
+- **Notes.** Les autres erreurs Catala (division par zéro, date invalide…) et les fichiers non exécutés vont
+  dans les notes du balayage, jamais en findings.
+- **Cache.** `~/.cache/bugdeloi/catala-defauts/`, par empreinte du fichier, de ses modules `> Usage de`, du
+  harnais, de l'image et des paramètres : un balayage ne relance que les traductions nouvelles ou modifiées.
+  Le rejeu (`replay`) ignore le cache.
+- Hors du balayage par défaut (Podman requis). La première exécution du corpus entier (612 traductions) prend
+  environ 10 minutes sur l’hôte de production ; la comparaison nocturne (`nightly-worker.md`) la relance ensuite chaque nuit.
 
 ## Pièges LEGI rencontrés
 

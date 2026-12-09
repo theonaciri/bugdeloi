@@ -7,8 +7,15 @@ import { type Db, event, finding, findingFingerprint, sweepRun } from '@bugdeloi
 import { and, eq, inArray, like, ne, sql } from 'drizzle-orm'
 import { buildCertificate, fingerprintOf } from './certificate-builder.ts'
 import { loadContext } from './context.ts'
-import { DETECTORS } from './detectors/index.ts'
-import { type Candidate, type Detector, detectorId, type ScanResult, type SweepContext } from './types.ts'
+import { DEFAULT_DETECTORS, DETECTORS } from './detectors/index.ts'
+import {
+  type Candidate,
+  type Detector,
+  detectorId,
+  runDetector,
+  type ScanResult,
+  type SweepContext,
+} from './types.ts'
 
 export interface RunOptions {
   codes?: string[]
@@ -28,6 +35,20 @@ export interface DetectorOutcome {
   durationMs: number
   stats: ScanResult['stats']
   bySubtype: Record<string, number>
+  /** Diagnostics du détecteur (jamais des findings), plafonnés à `NOTE_LIMIT` entrées par liste. */
+  notes?: Record<string, { total: number; items: Array<Record<string, unknown>> }>
+}
+
+const NOTE_LIMIT = 200
+
+function capNotes(notes: ScanResult['notes']): DetectorOutcome['notes'] {
+  if (!notes) return undefined
+  return Object.fromEntries(
+    Object.entries(notes).map(([k, items]) => [
+      k,
+      { total: items.length, items: items.slice(0, NOTE_LIMIT) },
+    ]),
+  )
 }
 
 export interface RunSummary {
@@ -40,7 +61,7 @@ export interface RunSummary {
 }
 
 export function selectDetectors(names?: string[]): Detector[] {
-  if (!names || names.length === 0) return [...DETECTORS]
+  if (!names || names.length === 0) return [...DEFAULT_DETECTORS]
   return names.map((n) => {
     const d = DETECTORS.find((x) => x.name === n)
     if (!d)
@@ -60,6 +81,10 @@ export function collectCandidates(ctx: SweepContext, detectors: Detector[], code
   const out: Collected[] = []
   const results: Array<{ detector: Detector; result: ScanResult; durationMs: number }> = []
   for (const detector of detectors) {
+    if (detector.prepare)
+      throw new Error(
+        `${detector.name} exige une étape préalable asynchrone : utilisez runSweep ou runDetector.`,
+      )
     const t0 = performance.now()
     const result = detector.scan(ctx, { codes })
     results.push({ detector, result, durationMs: Math.round(performance.now() - t0) })
@@ -102,9 +127,10 @@ export async function runSweep(db: Db, options: RunOptions = {}): Promise<RunSum
     for (const v of ctx.inForce)
       if (codeSet.has(v.code)) articlesChecked[v.code] = (articlesChecked[v.code] ?? 0) + 1
 
-    const scans = detectors.map((detector) => {
+    const scans: Array<{ detector: Detector; result: ScanResult; outcome: DetectorOutcome }> = []
+    for (const detector of detectors) {
       const t0 = performance.now()
-      const result = detector.scan(ctx, { codes: codeSet })
+      const result = await runDetector(detector, ctx, { codes: codeSet })
       const durationMs = Math.round(performance.now() - t0)
       const bySubtype: Record<string, number> = {}
       for (const c of result.candidates) bySubtype[c.subtype] = (bySubtype[c.subtype] ?? 0) + 1
@@ -115,10 +141,11 @@ export async function runSweep(db: Db, options: RunOptions = {}): Promise<RunSum
         alreadyKnown: 0,
         durationMs,
         stats: result.stats,
+        notes: capNotes(result.notes),
         bySubtype,
       }
-      return { detector, result, outcome }
-    })
+      scans.push({ detector, result, outcome })
+    }
 
     const asOf = Object.fromEntries(ctx.codes.filter((c) => codeSet.has(c.code)).map((c) => [c.code, c.asOf]))
     const elapsed = () =>
@@ -131,7 +158,14 @@ export async function runSweep(db: Db, options: RunOptions = {}): Promise<RunSum
         await lockFindings(tx)
         for (const { detector, result, outcome } of scans) {
           const withFp = prepareCandidates(detector, result.candidates)
-          await reconcileVersion(tx, ctx, detector, new Set(withFp.map(({ fp }) => fp)), codeSet)
+          await reconcileVersion(
+            tx,
+            ctx,
+            detector,
+            new Set(withFp.map(({ fp }) => fp)),
+            codeSet,
+            new Set(result.incomplete ?? []),
+          )
           const persisted = await insertCandidates(tx, ctx, detector, withFp, id)
           outcome.new = persisted.added
           outcome.alreadyKnown = persisted.known
@@ -193,6 +227,8 @@ async function reconcileVersion(
   detector: Detector,
   produced: ReadonlySet<string>,
   codes: ReadonlySet<string>,
+  /** Sources que l'exécution n'a pas couvertes : leurs findings ne sont ni retirés ni bloquants. */
+  uncovered: ReadonlySet<string> = new Set(),
 ) {
   const current = detectorId(detector)
   const prefix = `${detector.name}@`
@@ -218,6 +254,7 @@ async function reconcileVersion(
     if (!code || !codes.has(code)) continue
 
     const present = produced.has(fp)
+    if (!present && typeof sourceId === 'string' && uncovered.has(sourceId)) continue
     if (row.status === 'qualified' || row.status === 'published' || row.status === 'rejected') {
       if (!present) protectedMissing.push(`${row.id} (${row.status})`)
       continue
