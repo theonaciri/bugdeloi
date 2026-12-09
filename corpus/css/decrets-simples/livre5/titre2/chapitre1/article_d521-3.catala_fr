@@ -1,0 +1,86 @@
+#### Article D521-3|LEGIARTI000044809227
+
+I.-Le plafond prévu au 1° du I des articles D. 521-1 et D. 521-2 est fixé à 55 950 euros. Il est majoré de 5 595 euros par enfant à charge. II.-Le plafond prévu au 2° du I des articles D. 521-1 et D. 521-2 est fixé à 78 300 euros. Il est majoré de 5 595 euros par enfant à charge. III.-Les montants des plafonds et de leur majoration respective fixés au présent article sont revalorisés au 1er janvier de chaque année, conformément à l'évolution en moyenne annuelle des prix à la consommation hors tabac de l'année civile de référence.
+
+Interface `PlafondsRessourcesAllocationsFamiliales@v1`. Version applicable à compter du 2022-01-01, sans date de fin connue.
+
+Les sorties « inscrit au texte » appliquent les montants des I et II. Les plafonds revalorisés du III se calculent à partir des montants publiés reçus en entrée ; sans eux, ils sont `Absent`. La traduction ne recalcule pas la revalorisation, le texte ne fixant ni l’indice publié ni l’arrondi.
+
+```catala
+déclaration structure PlafondsRessourcesAllocationsFamilialesRevalorisés:
+  donnée premier_plafond_hors_enfants contenu argent
+  donnée second_plafond_hors_enfants contenu argent
+  donnée majoration_par_enfant contenu argent
+
+déclaration champ d'application PlafondsRessourcesAllocationsFamiliales:
+  entrée date_d_application contenu date
+  entrée nombre_enfants_à_charge contenu entier
+  entrée montants_revalorisés contenu optionnel de PlafondsRessourcesAllocationsFamilialesRevalorisés
+  résultat premier_plafond_inscrit_au_texte contenu argent
+  résultat second_plafond_inscrit_au_texte contenu argent
+  résultat premier_plafond_revalorisé contenu optionnel de argent
+  résultat second_plafond_revalorisé contenu optionnel de argent
+
+champ d'application PlafondsRessourcesAllocationsFamiliales:
+  # LEGIARTI000044809227, début de validité de la version.
+  assertion date_d_application >= |2022-01-01|
+
+  # CSS, article D521-3, I : 55 950 euros, majoré de 5 595 euros par enfant à charge.
+  définition premier_plafond_inscrit_au_texte égal à
+    55 950 € + 5 595 € * (décimal de nombre_enfants_à_charge)
+
+  # CSS, article D521-3, II : 78 300 euros, majoré de 5 595 euros par enfant à charge.
+  définition second_plafond_inscrit_au_texte égal à
+    78 300 € + 5 595 € * (décimal de nombre_enfants_à_charge)
+
+  # CSS, article D521-3, III : montants et majoration revalorisés, reçus en entrée.
+  définition premier_plafond_revalorisé égal à
+    selon montants_revalorisés sous forme
+    -- Présent contenu montants :
+      Présent contenu (montants.premier_plafond_hors_enfants + montants.majoration_par_enfant * (décimal de nombre_enfants_à_charge))
+    -- Absent : Absent
+
+  # CSS, article D521-3, III : même règle pour le second plafond.
+  définition second_plafond_revalorisé égal à
+    selon montants_revalorisés sous forme
+    -- Présent contenu montants :
+      Présent contenu (montants.second_plafond_hors_enfants + montants.majoration_par_enfant * (décimal de nombre_enfants_à_charge))
+    -- Absent : Absent
+```
+
+Cas d’essai synthétiques.
+
+```catala
+#[test]
+déclaration champ d'application TestPlafondsRessourcesAllocationsFamiliales:
+  sans_enfant champ d'application PlafondsRessourcesAllocationsFamiliales
+  deux_enfants champ d'application PlafondsRessourcesAllocationsFamiliales
+  revalorisé champ d'application PlafondsRessourcesAllocationsFamiliales
+
+champ d'application TestPlafondsRessourcesAllocationsFamiliales:
+  # Cas d'essai synthétique : aucun montant publié reçu.
+  définition sans_enfant.date_d_application égal à |2022-01-01|
+  définition sans_enfant.nombre_enfants_à_charge égal à 0
+  définition sans_enfant.montants_revalorisés égal à Absent
+  définition deux_enfants.date_d_application égal à |2022-01-01|
+  définition deux_enfants.nombre_enfants_à_charge égal à 2
+  définition deux_enfants.montants_revalorisés égal à Absent
+  # Cas d'essai synthétique : montants publiés inventés pour le test, absents du texte.
+  définition revalorisé.date_d_application égal à |2023-01-01|
+  définition revalorisé.nombre_enfants_à_charge égal à 3
+  définition revalorisé.montants_revalorisés égal à
+    Présent contenu PlafondsRessourcesAllocationsFamilialesRevalorisés {
+      -- premier_plafond_hors_enfants: 60 000 €
+      -- second_plafond_hors_enfants: 80 000 €
+      -- majoration_par_enfant: 6 000 €
+    }
+  assertion sans_enfant.premier_plafond_inscrit_au_texte = 55 950 €
+  assertion sans_enfant.second_plafond_inscrit_au_texte = 78 300 €
+  assertion deux_enfants.premier_plafond_inscrit_au_texte = 67 140 €
+  assertion deux_enfants.second_plafond_inscrit_au_texte = 89 490 €
+  assertion deux_enfants.premier_plafond_revalorisé = Absent
+  assertion deux_enfants.second_plafond_revalorisé = Absent
+  assertion revalorisé.premier_plafond_revalorisé = Présent contenu 78 000 €
+  assertion revalorisé.second_plafond_revalorisé = Présent contenu 98 000 €
+  assertion revalorisé.premier_plafond_inscrit_au_texte = 72 735 €
+```

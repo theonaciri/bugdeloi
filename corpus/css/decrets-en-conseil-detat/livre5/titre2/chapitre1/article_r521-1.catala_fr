@@ -1,0 +1,188 @@
+#### Article R521-1|LEGIARTI000053603059
+
+L'âge mentionné au premier alinéa de l'article L. 521-3 à partir duquel les enfants ouvrent droit à la majoration des allocations familiales est fixé à 18 ans. Le nombre minimum d'enfants à charge, mentionné au deuxième alinéa de l'article L. 521-3 ouvrant droit à ladite majoration pour chaque enfant est fixé à trois.
+
+Interface `MajorationAgeAllocationsFamiliales@v1`. Version applicable à compter du 2026-03-01, sans date de fin connue.
+
+La note LEGI de la version dit : « Conformément à l’article 2 du décret n°2026-138 du 27 février 2026, ces dispositions, dans leur rédaction résultant dudit décret, s’appliquent aux enfants dont le quatorzième anniversaire intervient à compter du 1er mars 2026. » La version précédente (`LEGIARTI000018735853`) fixait l’âge à 14 ans ; elle reste la règle des autres enfants.
+
+La sortie `âge_d_ouverture_atteint` compare `date_d_application` à l’anniversaire correspondant. L’exclusion de l’aîné relève de l’article L. 521-3, hors de cet article.
+
+TODO juridique : le texte ne dit pas à quelle date un enfant né un 29 février fête son anniversaire une année non bissextile (candidat AMBIGUITE).
+
+```catala
+déclaration champ d'application MajorationAgeAllocationsFamiliales:
+  entrée date_d_application contenu date
+  entrée date_de_naissance_de_l_enfant contenu date
+  entrée nombre_enfants_à_charge contenu entier
+  entrée appréciation_anniversaire_du_29_février_reporté_au_1er_mars contenu optionnel de booléen
+  résultat âge_d_ouverture_de_la_majoration contenu optionnel de entier
+  résultat âge_d_ouverture_atteint contenu optionnel de booléen
+  résultat majoration_aussi_pour_l_aîné contenu booléen
+  interne âge_si_anniversaire_au_28_février contenu entier
+  interne âge_si_anniversaire_au_1er_mars contenu entier
+  interne atteint_si_anniversaire_au_28_février contenu booléen
+  interne atteint_si_anniversaire_au_1er_mars contenu booléen
+
+champ d'application MajorationAgeAllocationsFamiliales:
+  # LEGIARTI000053603059, début de validité de la version.
+  assertion date_d_application >= |2026-03-01|
+
+  # CSS, article R521-1, première phrase : âge d'ouverture fixé à 18 ans.
+  étiquette âge_de_droit_commun_au_28_février
+  définition âge_si_anniversaire_au_28_février égal à 18
+
+  # Article 2 du décret n° 2026-138 (note LEGI) et CSS, article R521-1 en vigueur avant le 2026-03-01
+  # (LEGIARTI000018735853) : 14 ans si le quatorzième anniversaire précède le 1er mars 2026.
+  exception âge_de_droit_commun_au_28_février
+  définition âge_si_anniversaire_au_28_février
+    # CSS, article R521-1 (note LEGI) : quatorzième anniversaire avant le 1er mars 2026.
+    sous condition (Date.ajout_arrondi_inférieur de date_de_naissance_de_l_enfant, 14 an) < |2026-03-01|
+    # CSS, article R521-1 antérieur : 14 ans.
+    conséquence égal à 14
+
+  # CSS, article R521-1, première phrase : âge d'ouverture fixé à 18 ans.
+  étiquette âge_de_droit_commun_au_1er_mars
+  définition âge_si_anniversaire_au_1er_mars égal à 18
+
+  # Article 2 du décret n° 2026-138 (note LEGI) : même exception, anniversaire reporté.
+  exception âge_de_droit_commun_au_1er_mars
+  définition âge_si_anniversaire_au_1er_mars
+    # CSS, article R521-1 (note LEGI) : quatorzième anniversaire avant le 1er mars 2026.
+    sous condition (Date.ajout_arrondi_supérieur de date_de_naissance_de_l_enfant, 14 an) < |2026-03-01|
+    # CSS, article R521-1 antérieur : 14 ans.
+    conséquence égal à 14
+
+  # CSS, article R521-1, première phrase : l'âge est atteint à l'anniversaire correspondant, arrondi bas.
+  définition atteint_si_anniversaire_au_28_février égal à
+    date_d_application >=
+      # CSS, article R521-1 : anniversaire des 14 ou des 18 ans.
+      (si âge_si_anniversaire_au_28_février = 14
+       # CSS, article R521-1 : 14 ans.
+       alors Date.ajout_arrondi_inférieur de date_de_naissance_de_l_enfant, 14 an
+       # CSS, article R521-1 : 18 ans.
+       sinon Date.ajout_arrondi_inférieur de date_de_naissance_de_l_enfant, 18 an)
+
+  # CSS, article R521-1, première phrase : même calcul avec l'anniversaire reporté.
+  définition atteint_si_anniversaire_au_1er_mars égal à
+    date_d_application >=
+      # CSS, article R521-1 : anniversaire des 14 ou des 18 ans.
+      (si âge_si_anniversaire_au_1er_mars = 14
+       # CSS, article R521-1 : 14 ans.
+       alors Date.ajout_arrondi_supérieur de date_de_naissance_de_l_enfant, 14 an
+       # CSS, article R521-1 : 18 ans.
+       sinon Date.ajout_arrondi_supérieur de date_de_naissance_de_l_enfant, 18 an)
+
+  # CSS, article R521-1 : la lecture reçue choisit ; sans elle, la valeur commune aux deux lectures.
+  définition âge_d_ouverture_de_la_majoration égal à
+    selon appréciation_anniversaire_du_29_février_reporté_au_1er_mars sous forme
+    -- Présent contenu reporté :
+      Présent contenu (si reporté alors âge_si_anniversaire_au_1er_mars sinon âge_si_anniversaire_au_28_février)
+    -- Absent :
+      si âge_si_anniversaire_au_28_février = âge_si_anniversaire_au_1er_mars
+      alors Présent contenu âge_si_anniversaire_au_28_février
+      sinon Absent
+
+  # CSS, article R521-1 : la lecture reçue choisit ; sans elle, la valeur commune aux deux lectures.
+  définition âge_d_ouverture_atteint égal à
+    selon appréciation_anniversaire_du_29_février_reporté_au_1er_mars sous forme
+    -- Présent contenu reporté :
+      Présent contenu (si reporté alors atteint_si_anniversaire_au_1er_mars sinon atteint_si_anniversaire_au_28_février)
+    -- Absent :
+      si atteint_si_anniversaire_au_28_février = atteint_si_anniversaire_au_1er_mars
+      alors Présent contenu atteint_si_anniversaire_au_28_février
+      sinon Absent
+
+  # CSS, article R521-1, seconde phrase : nombre minimum d'enfants à charge fixé à trois.
+  définition majoration_aussi_pour_l_aîné
+    sous condition nombre_enfants_à_charge >= 3
+    conséquence égal à vrai
+
+  # CSS, article R521-1, seconde phrase : en dessous de trois enfants.
+  définition majoration_aussi_pour_l_aîné
+    sous condition nombre_enfants_à_charge < 3
+    conséquence égal à faux
+```
+
+Cas d’essai synthétiques : dates de naissance choisies autour des bornes.
+
+```catala
+#[test]
+déclaration champ d'application TestMajorationAgeAllocationsFamilialesBornes:
+  né_le_1er_mars champ d'application MajorationAgeAllocationsFamiliales
+  dix_huit_ans champ d'application MajorationAgeAllocationsFamiliales
+  né_le_28_février champ d'application MajorationAgeAllocationsFamiliales
+  trois_enfants champ d'application MajorationAgeAllocationsFamiliales
+
+champ d'application TestMajorationAgeAllocationsFamilialesBornes:
+  # Cas d'essai synthétique : quatorzième anniversaire le 2026-03-01, la veille des 18 ans.
+  définition né_le_1er_mars.date_d_application égal à |2030-02-28|
+  définition né_le_1er_mars.date_de_naissance_de_l_enfant égal à |2012-03-01|
+  définition né_le_1er_mars.nombre_enfants_à_charge égal à 2
+  définition né_le_1er_mars.appréciation_anniversaire_du_29_février_reporté_au_1er_mars égal à Absent
+  définition dix_huit_ans.date_d_application égal à |2030-03-01|
+  définition dix_huit_ans.date_de_naissance_de_l_enfant égal à |2012-03-01|
+  définition dix_huit_ans.nombre_enfants_à_charge égal à 2
+  définition dix_huit_ans.appréciation_anniversaire_du_29_février_reporté_au_1er_mars égal à Absent
+  # Cas d'essai synthétique : quatorzième anniversaire le 2026-02-28, avant la date de l'exception.
+  définition né_le_28_février.date_d_application égal à |2026-03-01|
+  définition né_le_28_février.date_de_naissance_de_l_enfant égal à |2012-02-28|
+  définition né_le_28_février.nombre_enfants_à_charge égal à 2
+  définition né_le_28_février.appréciation_anniversaire_du_29_février_reporté_au_1er_mars égal à Absent
+  définition trois_enfants.date_d_application égal à |2026-03-01|
+  définition trois_enfants.date_de_naissance_de_l_enfant égal à |2020-06-15|
+  définition trois_enfants.nombre_enfants_à_charge égal à 3
+  définition trois_enfants.appréciation_anniversaire_du_29_février_reporté_au_1er_mars égal à Absent
+  assertion né_le_1er_mars.âge_d_ouverture_de_la_majoration = Présent contenu 18
+  assertion né_le_1er_mars.âge_d_ouverture_atteint = Présent contenu faux
+  assertion dix_huit_ans.âge_d_ouverture_atteint = Présent contenu vrai
+  assertion né_le_28_février.âge_d_ouverture_de_la_majoration = Présent contenu 14
+  assertion né_le_28_février.âge_d_ouverture_atteint = Présent contenu vrai
+  assertion non né_le_28_février.majoration_aussi_pour_l_aîné
+  assertion trois_enfants.majoration_aussi_pour_l_aîné
+  assertion trois_enfants.âge_d_ouverture_de_la_majoration = Présent contenu 18
+  assertion trois_enfants.âge_d_ouverture_atteint = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestMajorationAgeAllocationsFamiliales29Février:
+  sans_lecture champ d'application MajorationAgeAllocationsFamiliales
+  lecture_28 champ d'application MajorationAgeAllocationsFamiliales
+  lecture_1er_mars champ d'application MajorationAgeAllocationsFamiliales
+  lectures_concordantes champ d'application MajorationAgeAllocationsFamiliales
+  né_en_2008 champ d'application MajorationAgeAllocationsFamiliales
+
+champ d'application TestMajorationAgeAllocationsFamiliales29Février:
+  # Cas d'essai synthétique : exemple de la fiche, naissance le 2012-02-29.
+  définition sans_lecture.date_d_application égal à |2027-01-01|
+  définition sans_lecture.date_de_naissance_de_l_enfant égal à |2012-02-29|
+  définition sans_lecture.nombre_enfants_à_charge égal à 2
+  définition sans_lecture.appréciation_anniversaire_du_29_février_reporté_au_1er_mars égal à Absent
+  définition lecture_28.date_d_application égal à |2027-01-01|
+  définition lecture_28.date_de_naissance_de_l_enfant égal à |2012-02-29|
+  définition lecture_28.nombre_enfants_à_charge égal à 2
+  définition lecture_28.appréciation_anniversaire_du_29_février_reporté_au_1er_mars égal à Présent contenu faux
+  définition lecture_1er_mars.date_d_application égal à |2027-01-01|
+  définition lecture_1er_mars.date_de_naissance_de_l_enfant égal à |2012-02-29|
+  définition lecture_1er_mars.nombre_enfants_à_charge égal à 2
+  définition lecture_1er_mars.appréciation_anniversaire_du_29_février_reporté_au_1er_mars égal à Présent contenu vrai
+  # Cas d'essai synthétique : plus tard, les deux lectures donnent un âge atteint.
+  définition lectures_concordantes.date_d_application égal à |2031-01-01|
+  définition lectures_concordantes.date_de_naissance_de_l_enfant égal à |2012-02-29|
+  définition lectures_concordantes.nombre_enfants_à_charge égal à 2
+  définition lectures_concordantes.appréciation_anniversaire_du_29_février_reporté_au_1er_mars égal à Absent
+  # Cas d'essai synthétique : né le 2008-02-29, les deux lectures précèdent le 1er mars 2026.
+  définition né_en_2008.date_d_application égal à |2026-03-01|
+  définition né_en_2008.date_de_naissance_de_l_enfant égal à |2008-02-29|
+  définition né_en_2008.nombre_enfants_à_charge égal à 2
+  définition né_en_2008.appréciation_anniversaire_du_29_février_reporté_au_1er_mars égal à Absent
+  assertion sans_lecture.âge_d_ouverture_de_la_majoration = Absent
+  assertion sans_lecture.âge_d_ouverture_atteint = Absent
+  assertion lecture_28.âge_d_ouverture_de_la_majoration = Présent contenu 14
+  assertion lecture_28.âge_d_ouverture_atteint = Présent contenu vrai
+  assertion lecture_1er_mars.âge_d_ouverture_de_la_majoration = Présent contenu 18
+  assertion lecture_1er_mars.âge_d_ouverture_atteint = Présent contenu faux
+  assertion lectures_concordantes.âge_d_ouverture_de_la_majoration = Absent
+  assertion lectures_concordantes.âge_d_ouverture_atteint = Présent contenu vrai
+  assertion né_en_2008.âge_d_ouverture_de_la_majoration = Présent contenu 14
+  assertion né_en_2008.âge_d_ouverture_atteint = Présent contenu vrai
+```

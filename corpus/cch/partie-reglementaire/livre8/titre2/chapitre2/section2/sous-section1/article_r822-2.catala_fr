@@ -1,0 +1,160 @@
+#### Article R822-2|LEGIARTI000041419135
+
+Les ressources prises en compte pour le calcul de l'aide personnelle au logement sont celles dont bénéficient le demandeur ou l'allocataire, son conjoint et les personnes vivant habituellement au foyer. Sont considérées comme vivant habituellement au foyer les personnes y ayant résidé plus de six mois au cours de la période mentionnée au 1° de l'article R. 822-3 précédant la période de paiement prévue par l'article R. 823-6 et qui y résident encore au moment de la demande de l'aide ou du réexamen du droit à celle-ci.
+
+Interface `PriseEnCompteRessourcesAidesLogement@v1`. Version applicable à compter du 2021-01-01, sans date de fin connue.
+
+La période de référence est celle du 1° de l’article R. 822-3, calculée hors de cet article. Les durées de résidence sont mesurées sur cette période. Le demandeur, l’allocataire et le conjoint comptent sans condition de durée.
+
+TODO juridique : le texte ne dit pas si les six mois doivent être continus (candidat AMBIGUITE). La brochure ministérielle d’août 2022 écrit « au moins six mois » ; la traduction suit le texte, « plus de six mois ».
+
+```catala
+déclaration énumération PriseEnCompteRessourcesAidesLogementQualité:
+  -- DemandeurOuAllocataire
+  -- Conjoint
+  -- AutrePersonne
+
+déclaration champ d'application PriseEnCompteRessourcesAidesLogement:
+  entrée date_d_application contenu date
+  entrée qualité_de_la_personne contenu PriseEnCompteRessourcesAidesLogementQualité
+  entrée mois_de_résidence_cumulés_sur_la_période contenu décimal
+  entrée mois_de_résidence_consécutifs_sur_la_période contenu décimal
+  entrée appréciation_durée_continue_exigée contenu optionnel de booléen
+  entrée réside_au_foyer_à_la_demande_ou_au_réexamen contenu booléen
+  résultat vit_habituellement_au_foyer contenu optionnel de booléen
+  résultat ressources_prises_en_compte contenu optionnel de booléen
+  interne plus_de_six_mois_cumulés contenu booléen
+  interne plus_de_six_mois_consécutifs contenu booléen
+
+champ d'application PriseEnCompteRessourcesAidesLogement:
+  # LEGIARTI000041419135, début de validité de la version.
+  assertion date_d_application >= |2021-01-01|
+
+  # Cohérence des entrées (fiche) : la durée consécutive est incluse dans la durée cumulée.
+  assertion mois_de_résidence_consécutifs_sur_la_période <= mois_de_résidence_cumulés_sur_la_période
+
+  # CCH, article R822-2, seconde phrase : « plus de six mois », mois cumulés.
+  définition plus_de_six_mois_cumulés égal à mois_de_résidence_cumulés_sur_la_période > 6,0
+
+  # CCH, article R822-2, seconde phrase : « plus de six mois », mois continus.
+  définition plus_de_six_mois_consécutifs égal à mois_de_résidence_consécutifs_sur_la_période > 6,0
+
+  # CCH, article R822-2, seconde phrase : la lecture reçue choisit ; sans elle, la valeur commune.
+  étiquette durée_de_résidence
+  définition vit_habituellement_au_foyer égal à
+    selon appréciation_durée_continue_exigée sous forme
+    -- Présent contenu continue :
+      Présent contenu (si continue alors plus_de_six_mois_consécutifs sinon plus_de_six_mois_cumulés)
+    -- Absent :
+      si plus_de_six_mois_cumulés = plus_de_six_mois_consécutifs
+      alors Présent contenu plus_de_six_mois_cumulés
+      sinon Absent
+
+  # CCH, article R822-2, seconde phrase : « et qui y résident encore » au moment de la demande ou du réexamen.
+  exception durée_de_résidence
+  définition vit_habituellement_au_foyer
+    sous condition non réside_au_foyer_à_la_demande_ou_au_réexamen
+    conséquence égal à Présent contenu faux
+
+  # CCH, article R822-2, première phrase : les personnes vivant habituellement au foyer.
+  étiquette autres_personnes
+  définition ressources_prises_en_compte égal à vit_habituellement_au_foyer
+
+  # CCH, article R822-2, première phrase : le demandeur ou l'allocataire et son conjoint.
+  exception autres_personnes
+  définition ressources_prises_en_compte
+    sous condition qualité_de_la_personne sous forme DemandeurOuAllocataire
+      ou qualité_de_la_personne sous forme Conjoint
+    conséquence égal à Présent contenu vrai
+```
+
+Cas d’essai synthétiques : durées choisies autour du seuil.
+
+```catala
+#[test]
+déclaration champ d'application TestPriseEnCompteRessourcesAidesLogementSeuil:
+  six champ d'application PriseEnCompteRessourcesAidesLogement
+  plus_de_six champ d'application PriseEnCompteRessourcesAidesLogement
+  cinq champ d'application PriseEnCompteRessourcesAidesLogement
+  parti champ d'application PriseEnCompteRessourcesAidesLogement
+
+champ d'application TestPriseEnCompteRessourcesAidesLogementSeuil:
+  # Cas d'essai synthétique : exactement six mois, la condition « plus de six mois » n'est pas remplie.
+  définition six.date_d_application égal à |2021-01-01|
+  définition six.qualité_de_la_personne égal à AutrePersonne
+  définition six.mois_de_résidence_cumulés_sur_la_période égal à 6,0
+  définition six.mois_de_résidence_consécutifs_sur_la_période égal à 6,0
+  définition six.appréciation_durée_continue_exigée égal à Absent
+  définition six.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
+  définition plus_de_six.date_d_application égal à |2021-01-01|
+  définition plus_de_six.qualité_de_la_personne égal à AutrePersonne
+  définition plus_de_six.mois_de_résidence_cumulés_sur_la_période égal à 6,1
+  définition plus_de_six.mois_de_résidence_consécutifs_sur_la_période égal à 6,1
+  définition plus_de_six.appréciation_durée_continue_exigée égal à Absent
+  définition plus_de_six.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
+  définition cinq.date_d_application égal à |2021-01-01|
+  définition cinq.qualité_de_la_personne égal à AutrePersonne
+  définition cinq.mois_de_résidence_cumulés_sur_la_période égal à 5,9
+  définition cinq.mois_de_résidence_consécutifs_sur_la_période égal à 5,9
+  définition cinq.appréciation_durée_continue_exigée égal à Absent
+  définition cinq.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
+  # Cas d'essai synthétique : huit mois de résidence mais plus au foyer à la demande.
+  définition parti.date_d_application égal à |2021-01-01|
+  définition parti.qualité_de_la_personne égal à AutrePersonne
+  définition parti.mois_de_résidence_cumulés_sur_la_période égal à 8,0
+  définition parti.mois_de_résidence_consécutifs_sur_la_période égal à 8,0
+  définition parti.appréciation_durée_continue_exigée égal à Absent
+  définition parti.réside_au_foyer_à_la_demande_ou_au_réexamen égal à faux
+  assertion six.vit_habituellement_au_foyer = Présent contenu faux
+  assertion six.ressources_prises_en_compte = Présent contenu faux
+  assertion plus_de_six.ressources_prises_en_compte = Présent contenu vrai
+  assertion cinq.ressources_prises_en_compte = Présent contenu faux
+  assertion parti.ressources_prises_en_compte = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestPriseEnCompteRessourcesAidesLogementQualités:
+  demandeur champ d'application PriseEnCompteRessourcesAidesLogement
+  conjoint champ d'application PriseEnCompteRessourcesAidesLogement
+  interrompu champ d'application PriseEnCompteRessourcesAidesLogement
+  cumul champ d'application PriseEnCompteRessourcesAidesLogement
+  continu champ d'application PriseEnCompteRessourcesAidesLogement
+
+champ d'application TestPriseEnCompteRessourcesAidesLogementQualités:
+  # Cas d'essai synthétique : demandeur et conjoint comptent quelle que soit la durée.
+  définition demandeur.date_d_application égal à |2021-01-01|
+  définition demandeur.qualité_de_la_personne égal à DemandeurOuAllocataire
+  définition demandeur.mois_de_résidence_cumulés_sur_la_période égal à 0,0
+  définition demandeur.mois_de_résidence_consécutifs_sur_la_période égal à 0,0
+  définition demandeur.appréciation_durée_continue_exigée égal à Absent
+  définition demandeur.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
+  définition conjoint.date_d_application égal à |2021-01-01|
+  définition conjoint.qualité_de_la_personne égal à Conjoint
+  définition conjoint.mois_de_résidence_cumulés_sur_la_période égal à 1,0
+  définition conjoint.mois_de_résidence_consécutifs_sur_la_période égal à 1,0
+  définition conjoint.appréciation_durée_continue_exigée égal à Absent
+  définition conjoint.réside_au_foyer_à_la_demande_ou_au_réexamen égal à faux
+  # Cas d'essai synthétique : exemple de la fiche, huit mois cumulés et quatre consécutifs.
+  définition interrompu.date_d_application égal à |2026-01-01|
+  définition interrompu.qualité_de_la_personne égal à AutrePersonne
+  définition interrompu.mois_de_résidence_cumulés_sur_la_période égal à 8,0
+  définition interrompu.mois_de_résidence_consécutifs_sur_la_période égal à 4,0
+  définition interrompu.appréciation_durée_continue_exigée égal à Absent
+  définition interrompu.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
+  définition cumul.date_d_application égal à |2026-01-01|
+  définition cumul.qualité_de_la_personne égal à AutrePersonne
+  définition cumul.mois_de_résidence_cumulés_sur_la_période égal à 8,0
+  définition cumul.mois_de_résidence_consécutifs_sur_la_période égal à 4,0
+  définition cumul.appréciation_durée_continue_exigée égal à Présent contenu faux
+  définition cumul.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
+  définition continu.date_d_application égal à |2026-01-01|
+  définition continu.qualité_de_la_personne égal à AutrePersonne
+  définition continu.mois_de_résidence_cumulés_sur_la_période égal à 8,0
+  définition continu.mois_de_résidence_consécutifs_sur_la_période égal à 4,0
+  définition continu.appréciation_durée_continue_exigée égal à Présent contenu vrai
+  définition continu.réside_au_foyer_à_la_demande_ou_au_réexamen égal à vrai
+  assertion demandeur.ressources_prises_en_compte = Présent contenu vrai
+  assertion conjoint.ressources_prises_en_compte = Présent contenu vrai
+  assertion interrompu.ressources_prises_en_compte = Absent
+  assertion cumul.ressources_prises_en_compte = Présent contenu vrai
+  assertion continu.ressources_prises_en_compte = Présent contenu faux
+```

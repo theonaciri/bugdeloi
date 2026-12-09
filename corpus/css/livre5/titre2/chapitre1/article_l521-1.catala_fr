@@ -1,0 +1,224 @@
+#### Article L521-1|LEGIARTI000029963006
+
+Les allocations familiales sont dues à partir du deuxième enfant à charge. Une allocation forfaitaire par enfant d'un montant fixé par décret est versée pendant un an à la personne ou au ménage qui assume la charge d'un nombre minimum d'enfants également fixé par décret lorsque l'un ou plusieurs des enfants qui ouvraient droit aux allocations familiales atteignent l'âge limite mentionné au 2° de l'article L. 512-3. Cette allocation est versée à la condition que le ou les enfants répondent aux conditions autres que celles de l'âge pour l'ouverture du droit aux allocations familiales. Le montant des allocations mentionnées aux deux premiers alinéas du présent article, ainsi que celui des majorations mentionnées à l'article L. 521-3 varient en fonction des ressources du ménage ou de la personne qui a la charge des enfants, selon un barème défini par décret. Le montant des allocations familiales varie en fonction du nombre d'enfants à charge. Les niveaux des plafonds de ressources, qui varient en fonction du nombre d'enfants à charge, sont révisés conformément à l'évolution annuelle de l'indice des prix à la consommation, hors tabac. Un complément dégressif est versé lorsque les ressources du bénéficiaire dépassent l'un des plafonds, dans la limite de montants définis par décret. Les modalités de calcul de ces montants et celles du complément dégressif sont définies par décret.
+
+Interface `DroitAllocationsFamiliales@v1`. Version applicable à compter du 2015-07-01, sans date de fin connue.
+
+L’appelant fournit le nombre d’enfants encore à charge et la liste des enfants qui ouvraient droit aux allocations familiales et ont atteint l’âge limite, avec le jour où ils l’ont atteint. La sortie dit si les allocations familiales sont dues et combien d’allocations forfaitaires sont ouvertes à `date_d_application`. Les montants et les plafonds de ressources relèvent des articles D. 521-1 à D. 521-3.
+
+TODO juridique : la fenêtre « pendant un an » va du jour où l’âge limite est atteint (inclus) au même jour un an plus tard (exclu), arrondi vers le bas pour un 29 février. Le texte ne dit pas à partir de quel mois le versement commence.
+
+```catala
+déclaration structure DroitAllocationsFamilialesEnfantSorti:
+  donnée date_d_atteinte_de_l_âge_limite contenu date
+  donnée remplit_les_autres_conditions contenu booléen
+
+déclaration champ d'application DroitAllocationsFamiliales:
+  entrée date_d_application contenu date
+  entrée nombre_enfants_à_charge contenu entier
+  entrée enfants_atteignant_l_âge_limite contenu liste de DroitAllocationsFamilialesEnfantSorti
+  entrée nombre_minimum_d_enfants_pour_l_allocation_forfaitaire contenu entier
+  entrée appréciation_enfants_sortants_comptés_dans_le_minimum contenu optionnel de booléen
+  résultat allocations_familiales_dues contenu booléen
+  résultat nombre_d_allocations_forfaitaires contenu optionnel de entier
+  interne nombre_de_sortants_éligibles contenu entier
+
+champ d'application DroitAllocationsFamiliales:
+  # LEGIARTI000029963006, début de validité de la version.
+  assertion date_d_application >= |2015-07-01|
+
+  # CSS, article L521-1, premier alinéa : « dues à partir du deuxième enfant à charge ».
+  définition allocations_familiales_dues
+    sous condition nombre_enfants_à_charge >= 2
+    conséquence égal à vrai
+
+  # CSS, article L521-1, premier alinéa : en dessous de deux enfants, elles ne sont pas dues.
+  définition allocations_familiales_dues
+    sous condition nombre_enfants_à_charge < 2
+    conséquence égal à faux
+
+  # CSS, article L521-1, deuxième alinéa : un enfant sorti compte pendant un an à compter de l'âge limite, et s'il remplit
+  # les autres conditions (troisième alinéa).
+  définition nombre_de_sortants_éligibles égal à
+    nombre de (liste de enfant parmi enfants_atteignant_l_âge_limite tel que
+      enfant.remplit_les_autres_conditions
+      et date_d_application >= enfant.date_d_atteinte_de_l_âge_limite
+      # CSS, article L521-1, deuxième alinéa : « versée pendant un an ».
+      et date_d_application < (Date.ajout_arrondi_inférieur de enfant.date_d_atteinte_de_l_âge_limite, 1 an))
+
+  # CSS, article L521-1, deuxième alinéa : aucun enfant sorti, aucune allocation forfaitaire.
+  définition nombre_d_allocations_forfaitaires
+    sous condition nombre_de_sortants_éligibles = 0
+    # CSS, article L521-1, deuxième alinéa : une allocation forfaitaire par enfant sorti.
+    conséquence égal à Présent contenu 0
+
+  # CSS, article L521-1, deuxième alinéa : le minimum est atteint par les seuls enfants encore à charge.
+  définition nombre_d_allocations_forfaitaires
+    # CSS, article L521-1, deuxième alinéa : une allocation par enfant, quand le minimum est atteint.
+    sous condition nombre_de_sortants_éligibles > 0
+      et nombre_enfants_à_charge >= nombre_minimum_d_enfants_pour_l_allocation_forfaitaire
+    conséquence égal à Présent contenu nombre_de_sortants_éligibles
+
+  # CSS, article L521-1, deuxième alinéa : le minimum n'est atteint par aucune des deux lectures.
+  définition nombre_d_allocations_forfaitaires
+    # CSS, article L521-1, deuxième alinéa : « charge d'un nombre minimum d'enfants ».
+    sous condition nombre_de_sortants_éligibles > 0
+      et nombre_enfants_à_charge + nombre_de_sortants_éligibles < nombre_minimum_d_enfants_pour_l_allocation_forfaitaire
+    # CSS, article L521-1, deuxième alinéa : sous le minimum, aucune allocation forfaitaire.
+    conséquence égal à Présent contenu 0
+
+  # TODO juridique : le texte ne dit pas si les enfants sortants comptent dans le minimum (candidat AMBIGUITE).
+  # CSS, article L521-1, deuxième alinéa : seuil atteint par une lecture et pas par l'autre.
+  définition nombre_d_allocations_forfaitaires
+    sous condition nombre_de_sortants_éligibles > 0
+      et nombre_enfants_à_charge < nombre_minimum_d_enfants_pour_l_allocation_forfaitaire
+      et nombre_enfants_à_charge + nombre_de_sortants_éligibles >= nombre_minimum_d_enfants_pour_l_allocation_forfaitaire
+    conséquence égal à
+      selon appréciation_enfants_sortants_comptés_dans_le_minimum sous forme
+      # CSS, article L521-1, deuxième alinéa : lecture reçue.
+      -- Présent contenu comptés : Présent contenu (si comptés alors nombre_de_sortants_éligibles sinon 0)
+      -- Absent : Absent
+```
+
+Cas d’essai synthétiques : âges et dates choisis pour les tests, absents du texte.
+
+```catala
+#[test]
+déclaration champ d'application TestDroitAllocationsFamilialesUnEnfant:
+  un champ d'application DroitAllocationsFamiliales
+  deux champ d'application DroitAllocationsFamiliales
+
+champ d'application TestDroitAllocationsFamilialesUnEnfant:
+  # Cas d'essai synthétique : un seul enfant à charge ne donne pas droit ; deux enfants le donnent.
+  définition un.date_d_application égal à |2015-07-01|
+  définition un.nombre_enfants_à_charge égal à 1
+  définition un.enfants_atteignant_l_âge_limite égal à []
+  définition un.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 3
+  définition un.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Absent
+  définition deux.date_d_application égal à |2015-07-01|
+  définition deux.nombre_enfants_à_charge égal à 2
+  définition deux.enfants_atteignant_l_âge_limite égal à []
+  définition deux.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 3
+  définition deux.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Absent
+  assertion non un.allocations_familiales_dues
+  assertion deux.allocations_familiales_dues
+  assertion deux.nombre_d_allocations_forfaitaires = Présent contenu 0
+
+#[test]
+déclaration champ d'application TestDroitAllocationsFamilialesFenetre:
+  veille champ d'application DroitAllocationsFamiliales
+  premier_jour champ d'application DroitAllocationsFamiliales
+  dernier_jour champ d'application DroitAllocationsFamiliales
+  un_an champ d'application DroitAllocationsFamiliales
+
+champ d'application TestDroitAllocationsFamilialesFenetre:
+  # Cas d'essai synthétique : un enfant atteint l'âge limite le 2026-04-10, deux restent à charge, minimum de deux.
+  définition veille.date_d_application égal à |2026-04-09|
+  définition veille.nombre_enfants_à_charge égal à 2
+  définition veille.enfants_atteignant_l_âge_limite égal à
+    [ DroitAllocationsFamilialesEnfantSorti { -- date_d_atteinte_de_l_âge_limite: |2026-04-10| -- remplit_les_autres_conditions: vrai } ]
+  définition veille.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 2
+  définition veille.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Absent
+  définition premier_jour.date_d_application égal à |2026-04-10|
+  définition premier_jour.nombre_enfants_à_charge égal à 2
+  définition premier_jour.enfants_atteignant_l_âge_limite égal à
+    [ DroitAllocationsFamilialesEnfantSorti { -- date_d_atteinte_de_l_âge_limite: |2026-04-10| -- remplit_les_autres_conditions: vrai } ]
+  définition premier_jour.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 2
+  définition premier_jour.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Absent
+  définition dernier_jour.date_d_application égal à |2027-04-09|
+  définition dernier_jour.nombre_enfants_à_charge égal à 2
+  définition dernier_jour.enfants_atteignant_l_âge_limite égal à
+    [ DroitAllocationsFamilialesEnfantSorti { -- date_d_atteinte_de_l_âge_limite: |2026-04-10| -- remplit_les_autres_conditions: vrai } ]
+  définition dernier_jour.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 2
+  définition dernier_jour.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Absent
+  définition un_an.date_d_application égal à |2027-04-10|
+  définition un_an.nombre_enfants_à_charge égal à 2
+  définition un_an.enfants_atteignant_l_âge_limite égal à
+    [ DroitAllocationsFamilialesEnfantSorti { -- date_d_atteinte_de_l_âge_limite: |2026-04-10| -- remplit_les_autres_conditions: vrai } ]
+  définition un_an.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 2
+  définition un_an.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Absent
+  assertion veille.nombre_d_allocations_forfaitaires = Présent contenu 0
+  assertion premier_jour.nombre_d_allocations_forfaitaires = Présent contenu 1
+  assertion dernier_jour.nombre_d_allocations_forfaitaires = Présent contenu 1
+  assertion un_an.nombre_d_allocations_forfaitaires = Présent contenu 0
+
+#[test]
+déclaration champ d'application TestDroitAllocationsFamilialesMinimum:
+  inconnu champ d'application DroitAllocationsFamiliales
+  comptés champ d'application DroitAllocationsFamiliales
+  non_comptés champ d'application DroitAllocationsFamiliales
+  sous_le_minimum champ d'application DroitAllocationsFamiliales
+  autres_conditions champ d'application DroitAllocationsFamiliales
+  deux_sortants champ d'application DroitAllocationsFamiliales
+
+champ d'application TestDroitAllocationsFamilialesMinimum:
+  # Cas d'essai synthétique : exemple de la fiche, deux enfants à charge et un sorti, minimum de trois.
+  définition inconnu.date_d_application égal à |2026-05-01|
+  définition inconnu.nombre_enfants_à_charge égal à 2
+  définition inconnu.enfants_atteignant_l_âge_limite égal à
+    [ DroitAllocationsFamilialesEnfantSorti { -- date_d_atteinte_de_l_âge_limite: |2026-04-10| -- remplit_les_autres_conditions: vrai } ]
+  définition inconnu.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 3
+  définition inconnu.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Absent
+  définition comptés.date_d_application égal à |2026-05-01|
+  définition comptés.nombre_enfants_à_charge égal à 2
+  définition comptés.enfants_atteignant_l_âge_limite égal à
+    [ DroitAllocationsFamilialesEnfantSorti { -- date_d_atteinte_de_l_âge_limite: |2026-04-10| -- remplit_les_autres_conditions: vrai } ]
+  définition comptés.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 3
+  définition comptés.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Présent contenu vrai
+  définition non_comptés.date_d_application égal à |2026-05-01|
+  définition non_comptés.nombre_enfants_à_charge égal à 2
+  définition non_comptés.enfants_atteignant_l_âge_limite égal à
+    [ DroitAllocationsFamilialesEnfantSorti { -- date_d_atteinte_de_l_âge_limite: |2026-04-10| -- remplit_les_autres_conditions: vrai } ]
+  définition non_comptés.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 3
+  définition non_comptés.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Présent contenu faux
+  # Cas d'essai synthétique : un enfant à charge et un sorti, sous le minimum de trois dans les deux lectures.
+  définition sous_le_minimum.date_d_application égal à |2026-05-01|
+  définition sous_le_minimum.nombre_enfants_à_charge égal à 1
+  définition sous_le_minimum.enfants_atteignant_l_âge_limite égal à
+    [ DroitAllocationsFamilialesEnfantSorti { -- date_d_atteinte_de_l_âge_limite: |2026-04-10| -- remplit_les_autres_conditions: vrai } ]
+  définition sous_le_minimum.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 3
+  définition sous_le_minimum.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Absent
+  # Cas d'essai synthétique : l'enfant sorti ne remplit pas les autres conditions.
+  définition autres_conditions.date_d_application égal à |2026-05-01|
+  définition autres_conditions.nombre_enfants_à_charge égal à 3
+  définition autres_conditions.enfants_atteignant_l_âge_limite égal à
+    [ DroitAllocationsFamilialesEnfantSorti { -- date_d_atteinte_de_l_âge_limite: |2026-04-10| -- remplit_les_autres_conditions: faux } ]
+  définition autres_conditions.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 3
+  définition autres_conditions.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Absent
+  # Cas d'essai synthétique : deux enfants sortis dans l'année, trois encore à charge.
+  définition deux_sortants.date_d_application égal à |2026-05-01|
+  définition deux_sortants.nombre_enfants_à_charge égal à 3
+  définition deux_sortants.enfants_atteignant_l_âge_limite égal à
+    [ DroitAllocationsFamilialesEnfantSorti { -- date_d_atteinte_de_l_âge_limite: |2026-04-10| -- remplit_les_autres_conditions: vrai };
+      DroitAllocationsFamilialesEnfantSorti { -- date_d_atteinte_de_l_âge_limite: |2025-05-02| -- remplit_les_autres_conditions: vrai } ]
+  définition deux_sortants.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 3
+  définition deux_sortants.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Absent
+  assertion inconnu.nombre_d_allocations_forfaitaires = Absent
+  assertion comptés.nombre_d_allocations_forfaitaires = Présent contenu 1
+  assertion non_comptés.nombre_d_allocations_forfaitaires = Présent contenu 0
+  assertion sous_le_minimum.nombre_d_allocations_forfaitaires = Présent contenu 0
+  assertion autres_conditions.nombre_d_allocations_forfaitaires = Présent contenu 0
+  assertion deux_sortants.nombre_d_allocations_forfaitaires = Présent contenu 2
+
+#[test]
+déclaration champ d'application TestDroitAllocationsFamilialesAnnéeBissextile:
+  veille_de_la_fin champ d'application DroitAllocationsFamiliales
+  fin champ d'application DroitAllocationsFamiliales
+
+champ d'application TestDroitAllocationsFamilialesAnnéeBissextile:
+  # Cas d'essai synthétique : âge limite atteint un 29 février, fin de fenêtre arrondie au 28 février.
+  définition veille_de_la_fin.date_d_application égal à |2025-02-27|
+  définition veille_de_la_fin.nombre_enfants_à_charge égal à 3
+  définition veille_de_la_fin.enfants_atteignant_l_âge_limite égal à
+    [ DroitAllocationsFamilialesEnfantSorti { -- date_d_atteinte_de_l_âge_limite: |2024-02-29| -- remplit_les_autres_conditions: vrai } ]
+  définition veille_de_la_fin.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 3
+  définition veille_de_la_fin.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Absent
+  définition fin.date_d_application égal à |2025-02-28|
+  définition fin.nombre_enfants_à_charge égal à 3
+  définition fin.enfants_atteignant_l_âge_limite égal à
+    [ DroitAllocationsFamilialesEnfantSorti { -- date_d_atteinte_de_l_âge_limite: |2024-02-29| -- remplit_les_autres_conditions: vrai } ]
+  définition fin.nombre_minimum_d_enfants_pour_l_allocation_forfaitaire égal à 3
+  définition fin.appréciation_enfants_sortants_comptés_dans_le_minimum égal à Absent
+  assertion veille_de_la_fin.nombre_d_allocations_forfaitaires = Présent contenu 1
+  assertion fin.nombre_d_allocations_forfaitaires = Présent contenu 0
+```
