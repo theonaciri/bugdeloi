@@ -142,11 +142,6 @@ export function calculIR2026(entree: EntreeIR2026): ResultatIR2026 {
   return calculerIR(entree, arrondiEuro)
 }
 
-/** Convention de la réplication C0.7, dont la cotisation est arrondie en fin de calcul. */
-export function calculIR2026ArrondiFinal(entree: EntreeIR2026): ResultatIR2026 {
-  return calculerIR(entree, (montant) => montant)
-}
-
 function calculerIR(entree: EntreeIR2026, arrondir: (montant: bigint) => bigint): ResultatIR2026 {
   const { enfantsAChargeExclusiveOuPrincipale: enfants, revenuNetImposableCentimes: revenu } = entree
   const { dateDeCalcul } = entree

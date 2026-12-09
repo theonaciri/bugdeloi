@@ -49,10 +49,27 @@ const tauxMoyenPct = $derived(
 )
 const effetPlafondQf = $derived(Math.max(0, resultat.impotApresPlafondQf - resultat.impotBrutSansPlafond))
 
+// Exemple du seuil de recouvrement (CGI 1657, 1 bis), calculé et non recopié : premier revenu d'un
+// célibataire en métropole dont l'impôt est mis en recouvrement, et le revenu d'un euro inférieur.
+const celibataire: Foyer = {
+  situationFamiliale: 'Célibataire',
+  enfantsAChargeExclusiveOuPrincipale: 0,
+  appreciationVitSeul: false,
+  domicileFiscal: 'Métropole',
+}
+const irCelibataire = (revenu: number) =>
+  calculIR2026({ dateDeCalcul: '2026-07-01', revenuNetImposableCentimes: revenu * 100, ...celibataire })
+const exempleSeuil = (() => {
+  let revenu = 0
+  while (irCelibataire(revenu).impotMisEnRecouvrement === 0) revenu++
+  return { avant: irCelibataire(revenu - 1), apres: irCelibataire(revenu), revenuApres: revenu }
+})()
+
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 const intFmt = new Intl.NumberFormat('fr-FR')
 const pctFmt = (n: number) => `${n.toFixed(2).replace('.', ',')} %`
 const fmtCents = (c: number) => euros.format(c / 100)
+const fmtEurosEntiers = (c: number) => `${intFmt.format(c / 100)} €`
 
 // Courbe du taux marginal effectif recalculée en direct dans le navigateur pour le foyer choisi.
 const maxChartRevenue = 120_000
@@ -428,11 +445,15 @@ function applyPreset(p: (typeof presets)[number]) {
     </p>
     <div class="mt-5 grid gap-5 lg:grid-cols-2">
       <div class="rounded-xl border border-line bg-surface p-5">
-        <h3 class="text-lg text-ink">Franchissement du seuil avec 62 € recouvrés</h3>
+        <h3 class="text-lg text-ink">
+          Franchissement du seuil avec {fmtEurosEntiers(exempleSeuil.apres.impotMisEnRecouvrement)} recouvrés
+        </h3>
         <p class="mt-2 text-sm leading-relaxed text-muted">
           L’article 1657 1 bis du CGI prévoit qu’un impôt inférieur à 61 € n’est pas prélevé. Pour un célibataire,
-          un revenu de <strong>17 595 €</strong> donne 60 € d’impôt, donc <strong>0 € à payer</strong>. À
-          <strong>17 596 €</strong>, la cotisation atteint <strong>62 €</strong> et devient recouvrable.
+          un revenu de <strong>{intFmt.format(exempleSeuil.revenuApres - 1)} €</strong> donne
+          {fmtEurosEntiers(exempleSeuil.avant.impotArrondiEuro)} d’impôt, donc <strong>0 € à payer</strong>. À
+          <strong>{intFmt.format(exempleSeuil.revenuApres)} €</strong>, la cotisation atteint
+          <strong>{fmtEurosEntiers(exempleSeuil.apres.impotMisEnRecouvrement)}</strong> et devient recouvrable.
         </p>
       </div>
       <div class="rounded-xl border border-line bg-surface p-5">

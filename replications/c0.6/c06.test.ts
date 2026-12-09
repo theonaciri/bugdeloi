@@ -85,6 +85,25 @@ describe('CGI 1657 · arrondis de liquidation', () => {
       impotMisEnRecouvrement: recouvrement * 100,
     })
   })
+
+  // Cas d'essai synthétique : 16 429,50 € par part donnent 531,245 € par part, soit 1 062,49 € pour deux
+  // parts. CGI 1657, 1 n'arrondit qu'à l'euro : sans arrondi au centime par part, l'impôt vaut 60 €.
+  test('ne fait aucun arrondi au centime par part avant l’arrondi à l’euro', () => {
+    const resultat = calculIR2026({
+      dateDeCalcul: '2026-07-01',
+      revenuNetImposableCentimes: 32_859_00,
+      situationFamiliale: 'ImpositionCommune',
+      enfantsAChargeExclusiveOuPrincipale: 0,
+      appreciationVitSeul: false,
+      domicileFiscal: 'Métropole',
+    })
+    expect(resultat).toMatchObject({
+      impotBrutSansPlafond: 1062_49,
+      decote: 1002_00,
+      impotArrondiEuro: 60_00,
+      impotMisEnRecouvrement: 0,
+    })
+  })
 })
 
 describe('C0.6 · détecteur de coudes et falaises', () => {

@@ -58,8 +58,14 @@
   pour Catala, le simulateur et le code M. Les rapports historiques restent à rejouer : balayage,
   différentiel et mutation C0.6, puis comparaisons OpenFisca et code M C0.9/C0.10.
   Le comparateur échantillonne le nouveau seuil et la veille parlementaire garde les mêmes arrondis
-  dans ses deux scénarios. La réplication C0.7 garde sa convention d’arrondi final pour son calcul
-  et ses amendements d’exemple, en cohérence avec son rapport d’origine.
+  dans ses deux scénarios. La réplication C0.7 applique désormais les mêmes arrondis : le revenu
+  disponible et l'impôt sur le revenu donnent le même recouvrement pour un même foyer, et la loi en
+  vigueur et l'amendement d'un exemple passent par le même calcul. Son balayage est régénéré : pour un
+  couple avec deux enfants, l'impôt entre en recouvrement à 44 460 € au lieu de 44 461 €.
+  Le barème Catala ne fait plus d'arrondi au centime par part : le montant reste exact jusqu'à
+  l'arrondi à l'euro du CGI 1657, 1. Pour un couple sans enfant à 32 859 € de RNI, l'impôt vaut
+  1 062,49 €, arrondi à 1 062 €, soit 60 € après décote, non recouvrés (le calcul précédent donnait
+  61 €). Le rejeu N4 du noyau IR reste à refaire.
 
 - 2026-12-09: **Chaîne du revenu disponible : plan avant détection des falaises réelles.** La note
   [`notes/chaine-revenu-disponible.md`](notes/chaine-revenu-disponible.md) fixe le périmètre (salarié, foyers

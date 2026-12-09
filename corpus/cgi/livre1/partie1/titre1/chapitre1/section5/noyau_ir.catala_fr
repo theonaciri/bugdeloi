@@ -26,8 +26,10 @@ déclaration champ d'application NombreDeParts:
   résultat veuf_avec_enfants contenu booléen
 
 déclaration champ d'application BarèmeProgressif:
-  entrée revenu_par_part contenu argent
-  résultat cotisation_par_part contenu argent
+  entrée revenu_imposable contenu argent
+  entrée nombre_de_parts contenu décimal
+  interne revenu_par_part_euros contenu décimal
+  résultat cotisation_euros contenu décimal
 
 déclaration champ d'application CalculImpôtRevenu:
   entrée revenu_net_imposable contenu argent
@@ -39,7 +41,9 @@ déclaration champ d'application CalculImpôtRevenu:
   parts champ d'application NombreDeParts
   barème_foyer champ d'application BarèmeProgressif
   barème_référence champ d'application BarèmeProgressif
-  interne impôt_référence contenu argent
+  interne impôt_brut_euros contenu décimal
+  interne impôt_référence_euros contenu décimal
+  interne impôt_après_plafond_qf_euros contenu décimal
   interne plafond_avantage_qf contenu argent
   interne impôt_plafonné_arrondi contenu argent
   interne réfaction_théorique contenu argent
@@ -71,8 +75,11 @@ champ d'application CalculImpôtRevenu:
   définition parts.enfants_à_charge_exclusive_ou_principale égal à enfants_à_charge_exclusive_ou_principale
   définition parts.appréciation_vit_seul égal à appréciation_vit_seul
   définition nombre_de_parts égal à parts.nombre_de_parts
-  définition barème_foyer.revenu_par_part égal à revenu_imposable_arrondi / parts.nombre_de_parts
-  définition impôt_brut_sans_plafond égal à barème_foyer.cotisation_par_part * parts.nombre_de_parts
+  définition barème_foyer.revenu_imposable égal à revenu_imposable_arrondi
+  définition barème_foyer.nombre_de_parts égal à parts.nombre_de_parts
+  définition impôt_brut_euros égal à barème_foyer.cotisation_euros
+  # Montant affiché au centime ; l'arrondi à l'euro de l'article 1657 part du montant exact.
+  définition impôt_brut_sans_plafond égal à 1€ * impôt_brut_euros
 ```
 
 #### Article 194|LEGIARTI000033817781
@@ -134,40 +141,46 @@ I. - En ce qui concerne les contribuables visés à l'article 4 B, il est fait a
 ```catala
 # Article 197 (LEGIARTI000053542636), I.1 : barème progressif 2026.
 champ d'application BarèmeProgressif:
-  définition cotisation_par_part égal à
+  # Article 197 (LEGIARTI000053542636), I.1 : le tarif s'applique à « chaque part de revenu ». Le calcul reste
+  # exact (en euros, sans arrondi au centime par part) : seul l'article 1657, 1 fixe un arrondi, à l'euro.
+  définition revenu_par_part_euros égal à (revenu_imposable / 1€) / nombre_de_parts
+  # Article 197 (LEGIARTI000053542636), I.1 : cotisation d'une part multipliée par le nombre de parts.
+  définition cotisation_euros égal à
+    soit r égal à revenu_par_part_euros dans
     # Article 197 (LEGIARTI000053542636), I.1, tranche 1 : 11 % entre 11 600 € et 29 579 €.
     soit t1 égal à
-      si revenu_par_part <= 11 600€ alors 0€
-      sinon si revenu_par_part <= 29 579€ alors (revenu_par_part - 11 600€) * 11%
+      si r <= 11600,0 alors 0,0
+      sinon si r <= 29579,0 alors (r - 11600,0) * 11%
       # Article 197 (LEGIARTI000053542636), I.1, tranche 1 pleine.
-      sinon (29 579€ - 11 600€) * 11%
+      sinon (29579,0 - 11600,0) * 11%
     dans
     # Article 197 (LEGIARTI000053542636), I.1, tranche 2 : 30 % entre 29 579 € et 84 577 €.
     soit t2 égal à
-      si revenu_par_part <= 29 579€ alors 0€
-      sinon si revenu_par_part <= 84 577€ alors (revenu_par_part - 29 579€) * 30%
+      si r <= 29579,0 alors 0,0
+      sinon si r <= 84577,0 alors (r - 29579,0) * 30%
       # Article 197 (LEGIARTI000053542636), I.1, tranche 2 pleine.
-      sinon (84 577€ - 29 579€) * 30%
+      sinon (84577,0 - 29579,0) * 30%
     dans
     # Article 197 (LEGIARTI000053542636), I.1, tranche 3 : 41 % entre 84 577 € et 181 917 €.
     soit t3 égal à
-      si revenu_par_part <= 84 577€ alors 0€
-      sinon si revenu_par_part <= 181 917€ alors (revenu_par_part - 84 577€) * 41%
+      si r <= 84577,0 alors 0,0
+      sinon si r <= 181917,0 alors (r - 84577,0) * 41%
       # Article 197 (LEGIARTI000053542636), I.1, tranche 3 pleine.
-      sinon (181 917€ - 84 577€) * 41%
+      sinon (181917,0 - 84577,0) * 41%
     dans
     # Article 197 (LEGIARTI000053542636), I.1, tranche 4 : 45 % au-delà de 181 917 €.
     soit t4 égal à
-      si revenu_par_part <= 181 917€ alors 0€
-      sinon (revenu_par_part - 181 917€) * 45%
+      si r <= 181917,0 alors 0,0
+      sinon (r - 181917,0) * 45%
     dans
-    t1 + t2 + t3 + t4
+    (t1 + t2 + t3 + t4) * nombre_de_parts
 
 # Article 197 (LEGIARTI000053542636), I.2 (plafonnement QF), I.3 (outre-mer), I.4.a (décote).
 # Hors périmètre : demi-parts spéciales art. 195 et réductions art. 199 quater F à 200 (I.5).
 champ d'application CalculImpôtRevenu:
-  définition barème_référence.revenu_par_part égal à revenu_imposable_arrondi / parts.parts_de_référence
-  définition impôt_référence égal à barème_référence.cotisation_par_part * parts.parts_de_référence
+  définition barème_référence.revenu_imposable égal à revenu_imposable_arrondi
+  définition barème_référence.nombre_de_parts égal à parts.parts_de_référence
+  définition impôt_référence_euros égal à barème_référence.cotisation_euros
 
   # Article 197 (LEGIARTI000053542636), I.2, premier alinéa : 1 807 € par demi-part supplémentaire.
   # Règle générale, pour les contribuables qui ne sont pas veufs avec enfants à charge.
@@ -200,17 +213,21 @@ champ d'application CalculImpôtRevenu:
   # Article 197 (LEGIARTI000053542636), I.2 : la réduction est plafonnée ; l'impôt est l'impôt de référence
   # diminué du plafond, et ne peut être inférieur à l'impôt brut sans plafond (voir l'exception ci-dessous).
   étiquette impôt_plafonné
-  définition impôt_après_plafond_qf égal à
+  définition impôt_après_plafond_qf_euros égal à
     # Article 197 (LEGIARTI000053542636), I.2, premier alinéa : impôt de référence moins le plafond.
-    impôt_référence - plafond_avantage_qf
+    impôt_référence_euros - plafond_avantage_qf / 1€
 
   # Article 197 (LEGIARTI000053542636), I.2, premier alinéa : « La réduction d'impôt résultant de l'application
   # du quotient familial ne peut excéder » le plafond ; la réduction n'est donc limitée que si elle le dépasse.
   # Lorsque l'impôt de référence diminué du plafond est inférieur à l'impôt brut sans plafond, l'impôt reste
   # l'impôt brut sans plafond.
   exception impôt_plafonné
-  définition impôt_après_plafond_qf sous condition impôt_référence - plafond_avantage_qf < impôt_brut_sans_plafond conséquence égal à
-    impôt_brut_sans_plafond
+  # Article 197 (LEGIARTI000053542636), I.2 : comparaison en euros exacts (division par 1 €, sans arrondi).
+  définition impôt_après_plafond_qf_euros sous condition impôt_référence_euros - plafond_avantage_qf / 1€ < impôt_brut_euros conséquence égal à
+    impôt_brut_euros
+
+  # Montant affiché au centime ; l'arrondi à l'euro de l'article 1657 part du montant exact.
+  définition impôt_après_plafond_qf égal à 1€ * impôt_après_plafond_qf_euros
 
   définition réfaction_théorique égal à
     selon domicile_fiscal sous forme
@@ -265,7 +282,8 @@ champ d'application CalculImpôtRevenu:
   définition impôt_plafonné_arrondi égal à
     # Article 1657 (LEGIARTI000051219510), 1 : la cotisation brute est arrondie avant les corrections.
     # Les sorties du barème et du plafonnement donnent le calcul avant cet arrondi.
-    arrondi de impôt_après_plafond_qf
+    # Arrondi du montant exact en euros, sans arrondi intermédiaire au centime.
+    1€ * (arrondi de impôt_après_plafond_qf_euros)
 
   définition réfaction_outre_mer égal à
     # Article 1657 (LEGIARTI000051219510), 1 : la réduction est arrondie avant imputation.
@@ -595,6 +613,26 @@ champ d'application TestSeuilRecouvrementInclus:
   # CGI 1657, 1 bis : 1 063 € - 1 002 € = 61 €, mis en recouvrement.
   assertion c.impôt_arrondi_euro = 61€
   assertion c.impôt_mis_en_recouvrement = 61€
+
+# CGI 197 I.1 et I.4.a (LEGIARTI000053542636) et 1657, 1 et 1 bis (LEGIARTI000051219510).
+#[test]
+déclaration champ d'application TestBaremeSansArrondiParPart:
+  c champ d'application CalculImpôtRevenu
+
+champ d'application TestBaremeSansArrondiParPart:
+  # Cas d'essai synthétique : 16 429,50 € par part donnent 531,245 € exactement par part, soit 1 062,49 € pour
+  # deux parts ; arrondir chaque part au centime donnerait 1 062,50 €, puis 1 063 €.
+  définition c.revenu_net_imposable égal à 32 859€
+  définition c.situation_familiale égal à ImpositionCommune
+  définition c.enfants_à_charge_exclusive_ou_principale égal à 0
+  définition c.appréciation_vit_seul égal à faux
+  définition c.domicile_fiscal égal à Métropole
+  assertion c.impôt_brut_sans_plafond = 1 062,49€
+  # CGI 197 I.4.a et 1657, 1 : 1 062 € arrondis ; 1 483 € - 45,25 % × 1 062 € = 1 002,445 €, arrondis à 1 002 €.
+  assertion c.décote = 1 002€
+  # CGI 1657, 1 bis : 1 062 € - 1 002 € = 60 €, sous le seuil de 61 €.
+  assertion c.impôt_arrondi_euro = 60€
+  assertion c.impôt_mis_en_recouvrement = 0€
 
 # Les seuls paramètres variables des cas suivants sont le RNI et le domicile fiscal.
 déclaration champ d'application TestFoyerCelibataireSansEnfant:
