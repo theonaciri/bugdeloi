@@ -19,6 +19,7 @@ déclaration champ d'application ExclusionRevenusActionsConventionnees:
   entrée dates_souscription_et_libération contenu ExclusionRevenusActionsConventionneesDates
   entrée revenus_nets_actions_éligibles contenu argent
   interne actions_dans_les_délais contenu booléen
+  interne conditions_de_l_exclusion contenu booléen
   résultat montant_pouvant_être_exclu contenu optionnel de argent
 
 champ d'application ExclusionRevenusActionsConventionnees:
@@ -33,17 +34,30 @@ champ d'application ExclusionRevenusActionsConventionnees:
     # CGI, article 43 bis, deuxième phrase : « libérées postérieurement au 31 décembre 1965 ».
     et dates_souscription_et_libération.date_de_libération <= |1965-12-31|
 
-  # CGI, article 43 bis : première phrase (souscription, programme et renonciation), deuxième phrase
-  # (délais) et troisième phrase (sociétés constituées après la promulgation de la loi de 1963).
-  # CGI, article 43 bis, première phrase : seuls comptent les revenus nets des actions « figurant à leur
+  # CGI, article 43 bis, première phrase : souscription au capital initial, programme visé et renonciation
+  # dans le délai d'un an. Troisième phrase : une société constituée après la promulgation de la loi de 1963
+  # ne donne jamais droit à l'exclusion. Seuls comptent les revenus nets des actions « figurant à leur
   # actif » et rattachées aux programmes ; revenus_nets_actions_éligibles est déjà limité à ceux-ci.
-  définition montant_pouvant_être_exclu égal à
-    si souscription_et_programme_visés
-      et renonciation_dans_le_délai
-      et actions_dans_les_délais
-      et non société_constituée_après_promulgation_loi_1963
-    alors Présent contenu revenus_nets_actions_éligibles
-    sinon Absent
+  définition conditions_de_l_exclusion égal à
+    souscription_et_programme_visés
+    et renonciation_dans_le_délai
+    et non société_constituée_après_promulgation_loi_1963
+
+  # CGI, article 43 bis, première phrase : les revenus nets peuvent être exclus du bénéfice imposable.
+  étiquette exclusion_des_revenus
+  définition montant_pouvant_être_exclu sous condition conditions_de_l_exclusion
+  conséquence égal à Présent contenu revenus_nets_actions_éligibles
+
+  # CGI, article 43 bis, deuxième phrase, « Toutefois, … cesseront de trouver leur application » : les actions
+  # souscrites après le 30 juin 1964 ou libérées après le 31 décembre 1965 sont exclues de la règle.
+  exception exclusion_des_revenus
+  définition montant_pouvant_être_exclu sous condition
+    conditions_de_l_exclusion et non actions_dans_les_délais
+  conséquence égal à Absent
+
+  # CGI, article 43 bis : hors des conditions de la règle, aucune exclusion.
+  définition montant_pouvant_être_exclu sous condition non conditions_de_l_exclusion
+  conséquence égal à Absent
 
 #[test]
 déclaration champ d'application TestExclusionRevenusActionsConventionnees:
