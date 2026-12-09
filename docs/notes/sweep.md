@@ -57,15 +57,12 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
      recalculé (`recomputedSignal`) et, avec `--json`, la preuve recalculée complète (`recomputedProof`, sans
      limite de chemins) ; on les consigne dans le compte rendu du retour arrière. Une preuve différente ne
      justifie ni retrait ni rejet ;
-   - `introuvable` : l'empreinte n'est plus produite. Le détecteur exécute toutes les traductions du corpus
-     qui citent l'article. Une exécution en échec, ou une traduction sans champ hors `#[test]` (rien n'est
-     exécuté), rend le rejeu `non_concluant`. Il reste donc un seul cas
-     ambigu : plus aucune traduction ne cite l'article. On le contrôle par
-     `grep -rl '|<LEGIARTI>' corpus --include='*.catala_fr'`. Si rien ne sort, le finding a disparu faute de
-     couverture, pas parce que le défaut a été corrigé : on rétablit la traduction avant de conclure, et l'on
-     ne demande aucun rejet `erreur_nôtre` sur cette base. Si une traduction cite l'article : pour
-     `candidate` et `reproduced`, on publie une nouvelle version supérieure et on relance `run`, qui retire
-     le finding ; pour `qualified` et `published`, on passe à l'étape 2 ;
+   - `introuvable` : l'empreinte n'est plus produite par une exécution qui a couvert la source.
+     `catala-defauts` déclare les sources exécutées en entier (`covered`). Une source qu'aucune traduction
+     n'exécute plus (traduction supprimée, en-tête illisible), un échec, ou une traduction sans champ hors
+     `#[test]` ne sont donc jamais réconciliés : leurs findings restent actifs et le rejeu est `non_concluant`.
+     Pour `candidate` et `reproduced`, on publie une nouvelle version supérieure et on relance `run`, qui
+     retire le finding ; pour `qualified` et `published`, on passe à l'étape 2 ;
    - `non_concluant` : le rejeu n'a pas pu conclure (source incomplète, outil absent). Ce n'est pas la preuve
      d'une erreur. On corrige d'abord la cause, puis on rejoue ; aucun verdict n'est rendu avant un rejeu
      concluant.

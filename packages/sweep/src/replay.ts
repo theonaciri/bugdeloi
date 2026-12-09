@@ -100,7 +100,10 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
     stored: cert.pinned?.legi_state ?? null,
     current,
   }
-  if (!match && result.incomplete?.includes(cert.source_id)) {
+  const uncovered =
+    result.incomplete?.includes(cert.source_id) ||
+    (result.covered !== undefined && !result.covered.includes(cert.source_id))
+  if (!match && uncovered) {
     return {
       ...base,
       verdict: 'non_concluant',
@@ -110,7 +113,7 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
       changes: [],
       recomputedProof: null,
       recomputedSignal: null,
-      note: "L'exécution n'a pas couvert entièrement la traduction de cette source (échec ou interruption) : le rejeu ne conclut pas.",
+      note: "L'exécution n'a pas couvert entièrement cette source (échec, interruption ou plus aucune traduction) : le rejeu ne conclut pas.",
     }
   }
   if (!match) {

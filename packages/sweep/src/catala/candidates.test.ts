@@ -205,6 +205,20 @@ test('une traduction sans champ hors #[test] est incomplète : rien n’a été 
     'LEGIARTI000000000001',
     'LEGIARTI000000000002',
   ])
+  expect(scanFuzzRun(ctx, { results: [vide] }, meta).covered).toEqual([])
+})
+
+test('les sources couvertes sont celles des traductions exécutées en entier', () => {
+  const done = {
+    ...result([]),
+    records: [...result([]).records, { file: 'cgi/a.catala_fr', status: 'fin' as const }],
+  }
+  expect(scanFuzzRun(ctx, { results: [done] }, meta).covered).toEqual([
+    'LEGIARTI000000000001',
+    'LEGIARTI000000000002',
+  ])
+  // Plus aucune traduction : aucune source couverte, donc rien n'est retiré.
+  expect(scanFuzzRun(ctx, { results: [] }, meta).covered).toEqual([])
 })
 
 test("un champ non exécuté rend la traduction incomplète, et une empreinte en double n'est gardée qu'une fois", () => {

@@ -182,41 +182,47 @@ export function scanFuzzRun(
       }
     }
   }
+  const incomplete = [
+    ...new Set(
+      run.results
+        .filter(
+          (r) =>
+            !r.records.some((x) => x.status === 'fin') ||
+            r.records.some(
+              (x) =>
+                x.status === 'echec' ||
+                x.status === 'scope_introuvable' ||
+                // Aucun champ hors `#[test]` : rien n'a été exécuté, la source n'est pas couverte.
+                x.status === 'aucun_champ' ||
+                Boolean(x.stats?.generation),
+            ),
+        )
+        .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
+        // Une source absente de la base n'est jamais rattachée à un candidat : la réconciliation ne
+        // doit pas conclure à sa disparition.
+        .concat(
+          run.results
+            .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
+            .filter((id) => !ctx.versions.has(id)),
+        )
+        // Une falaise non rattachée (définitions homonymes) n'est pas une falaise disparue : les
+        // articles du fichier ne sont pas réconciliés, et leurs falaises déjà écrites restent actives.
+        .concat(
+          run.results
+            .filter((r) => unattributed.has(r.file))
+            .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti)),
+        ),
+    ),
+  ].sort()
+  // Sources effectivement exécutées en entier : seule leur disparition vaut correction.
+  const covered = [...new Set(run.results.flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti)))]
+    .filter((id) => !incomplete.includes(id))
+    .sort()
   return {
     candidates,
     stats,
-    incomplete: [
-      ...new Set(
-        run.results
-          .filter(
-            (r) =>
-              !r.records.some((x) => x.status === 'fin') ||
-              r.records.some(
-                (x) =>
-                  x.status === 'echec' ||
-                  x.status === 'scope_introuvable' ||
-                  // Aucun champ hors `#[test]` : rien n'a été exécuté, la source n'est pas couverte.
-                  x.status === 'aucun_champ' ||
-                  Boolean(x.stats?.generation),
-              ),
-          )
-          .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
-          // Une source absente de la base n'est jamais rattachée à un candidat : la réconciliation ne
-          // doit pas conclure à sa disparition.
-          .concat(
-            run.results
-              .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
-              .filter((id) => !ctx.versions.has(id)),
-          )
-          // Une falaise non rattachée (définitions homonymes) n'est pas une falaise disparue : les
-          // articles du fichier ne sont pas réconciliés, et leurs falaises déjà écrites restent actives.
-          .concat(
-            run.results
-              .filter((r) => unattributed.has(r.file))
-              .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti)),
-          ),
-      ),
-    ].sort(),
+    incomplete,
+    covered,
     notes: {
       erreurs_hors_conflit_vide: others,
       traductions_non_executees: failures,
