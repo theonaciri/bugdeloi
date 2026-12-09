@@ -235,7 +235,7 @@ test('collectCandidates refuse un détecteur qui exige une étape préalable', (
 describe('catala-defauts : falaises locales', () => {
   const cliff = {
     input_field: 'revenu',
-    output_field: 'aide',
+    output_field: 'y',
     count: 4,
     delta: -25_000,
     input_before: 1_454_800,
@@ -273,10 +273,39 @@ describe('catala-defauts : falaises locales', () => {
       'FALAISE',
       'discontinuite_locale',
       'fort',
-      'LEGIARTI000000000001',
+      'LEGIARTI000000000002',
     ])
     expect(c?.claim).toContain('passe de 14')
     expect(c?.claim).toContain("l'euro suivant la fait varier de 0,00")
+  })
+  test('la falaise est rattachée à l’article qui définit la sortie, jamais au premier par défaut', () => {
+    const source = ['```catala', 'déclaration champ d’application A:', '```', SOURCE].join('\n')
+    const run = (output_field: string) =>
+      scanFuzzRun(
+        ctx,
+        {
+          results: [
+            {
+              ...result([], { source }),
+              records: [
+                {
+                  file: 'cgi/a.catala_fr',
+                  scope: 'A',
+                  status: 'ok',
+                  stats: { appels: 1 },
+                  errors: [],
+                  cliffs: [{ ...cliff, output_field }],
+                },
+                { file: 'cgi/a.catala_fr', status: 'fin' },
+              ],
+            },
+          ],
+        },
+        meta,
+      )
+    expect(run('x').candidates.map((c) => c.sourceId)).toEqual(['LEGIARTI000000000001'])
+    expect(run('y').candidates.map((c) => c.sourceId)).toEqual(['LEGIARTI000000000002'])
+    expect(run('inconnue').candidates).toEqual([])
   })
   test('force de l’indice selon l’écart', () => {
     expect([cliffSignal(150), cliffSignal(-1_500), cliffSignal(10_000)]).toEqual(['faible', 'moyen', 'fort'])

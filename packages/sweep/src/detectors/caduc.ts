@@ -35,6 +35,8 @@ const YEARS = new RegExp(`(?<!\\d)${YEAR}(?!\\d)`, 'g')
 const FRANCS =
   /(?<![\p{L}\p{N}-])(?:\d+(?:[ .]\d{3})*(?:[,.]\d+)? +(?<symbol>f)(?![\p{L}\p{N}-])|francs?(?![\p{L}\p{N}-]| de port))/gu
 const ADJECTIVE = /(?:^|[^\p{L}])(?:jours?|d[ée]lais?|mois|entrep[ôo]ts?|ports?) $/u
+// « article 223 F » : le mot entier introduit un renvoi, pas un montant (le texte est en minuscules).
+const WORD_CITATION = /(?:^|[^\p{L}])articles? (?:[lrda]\.? ?)?$/u
 const ABBREVIATED_CITATION = /\bart\. ?(?:[lrda]\. ?)?(?:\d+(?:-\d+)*(?: [a-z]+)* à )?$/u
 const EUROS = /€|(?<!\p{L})euros?(?!\p{L})/u
 const TRANSITIONAL =
@@ -159,6 +161,7 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
         if (!match.groups?.symbol) return !ADJECTIVE.test(prefix)
         return (
           !ABBREVIATED_CITATION.test(prefix) &&
+          !WORD_CITATION.test(prefix) &&
           !citations.some(({ start, end }) => start <= match.index && end >= match.index + match[0].length)
         )
       })

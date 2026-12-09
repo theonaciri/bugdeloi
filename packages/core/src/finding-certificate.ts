@@ -53,6 +53,8 @@ export function findingEvidence(certificate: Record<string, unknown>) {
     ...[...occurrences, firstMention].flatMap(citationExcerpt),
     ...[
       ...locations.map((loc) => object(loc).excerpt),
+      // CADUC : un extrait par expression relevée.
+      ...array(proof.matches).map((m) => object(m).excerpt),
       object(proof.previous).text,
       object(proof.duplicate).text,
     ].flatMap((value) =>

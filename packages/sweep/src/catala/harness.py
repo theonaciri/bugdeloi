@@ -347,6 +347,8 @@ def run_file(rel, idx):
              if callable(f) and getattr(f, '__module__', '') == mod.__name__ and not isinstance(f, type)}
     for scope in scopes:
         rng = random.Random(f'{SEED}:{rel}:{scope}')
+        # Générateur distinct pour la sonde : les tirages de Gen restent ceux de la version 1.0.0.
+        probe_rng = random.Random(f'{SEED}:sonde:{rel}:{scope}')
         gen = Gen(mod, raw, pools, rng)
         fname = snake(scope)
         if fname not in funcs:
@@ -384,7 +386,7 @@ def run_file(rel, idx):
                     res = fn(value)
                     stats['sans_erreur'] += 1
                     if money_fields:
-                        probe_cliff(fn, guard, in_cls, args, rng.choice(money_fields), res, cliffs)
+                        probe_cliff(fn, guard, in_cls, args, probe_rng.choice(money_fields), res, cliffs)
                 except rt.AssertionFailed:
                     stats['ecartees_assertion'] += 1
                 except RUNTIME_ERRORS as e:
