@@ -1,13 +1,13 @@
 import { isInForce } from '@bugdeloi/core/legi'
 import { hintsAround, legalUnit, versionRef } from '../certificate.ts'
-import { citationsOf } from '../citations.ts'
-import { inForceWithNum, lineagesWithNum } from '../resolve.ts'
-import { excerptAround, paragraphsOutsideQuotes, quotedAt } from '../text.ts'
+import { citationsOf, normalizeNum } from '../citations.ts'
+import { lineagesWithNum } from '../resolve.ts'
+import { excerptAround, paragraphsWithQuoteState, quotedAt } from '../text.ts'
 import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'decret-attendu'
-const VERSION = '1.0.0'
+const VERSION = '1.0.1'
 const LEGISLATIVE = /^L[.* ]*\d/u
 const REGULATORY = /^[RDA][.* ]*\d/u
 const ACT =
@@ -41,37 +41,64 @@ function isLegislative(v: Version) {
   return v.code === 'CGI' ? !isRegulatory(v) && /^\d/u.test(num) : LEGISLATIVE.test(num)
 }
 
-/** Indexe les citations inverses avant de filtrer les sources du balayage ou du rejeu. */
-function regulatoryReferences(ctx: SweepContext, regulatory: Version[], date: string) {
+function uniqueLineageAt(ctx: SweepContext, textId: string, num: string, date: string) {
+  const normalized = normalizeNum(num)
+  const lineages = lineagesWithNum(ctx, textId, normalized).filter((lineage) =>
+    lineage.versions.some((v) => v.num && normalizeNum(v.num) === normalized && isInForce(v, date)),
+  )
+  return lineages.length === 1 ? lineages[0] : undefined
+}
+
+/** Examine les versions disponibles à la date du candidat, avant tout filtre de code ou de rejeu. */
+function regulatoryScanAt(ctx: SweepContext, regulatory: Version[], date: string) {
+  const byText = new Map(
+    ctx.codes.map((code) => [
+      code.textId,
+      {
+        code: code.code,
+        date: code.asOf,
+        articles_reglementaires: 0,
+        versions_non_examinees: 0,
+      },
+    ]),
+  )
   const cited = new Set<string>()
   for (const article of regulatory) {
     if (!isInForce(article, date)) continue
+    const coverage = byText.get(article.textId)
+    if (!coverage) continue
+    if (!article.inForce || !article.contentText) {
+      coverage.versions_non_examinees++
+      continue
+    }
+    coverage.articles_reglementaires++
     for (const link of ctx.citations.get(article.id) ?? []) {
       const byId = link.targetId ? ctx.lineageOf.get(link.targetId) : undefined
-      if (byId) cited.add(byId.id)
-      else if (link.targetCid && link.targetNum) {
-        for (const lineage of inForceWithNum(
-          lineagesWithNum(ctx, link.targetCid, link.targetNum),
-          link.targetNum,
-        )) {
-          cited.add(lineage.id)
-        }
-      }
+      const lineage =
+        byId ??
+        (link.targetCid && link.targetNum
+          ? uniqueLineageAt(ctx, link.targetCid, link.targetNum, date)
+          : undefined)
+      if (lineage) cited.add(lineage.id)
     }
     for (const citation of citationsOf(article)) {
       const textId = targetTextId(ctx, article, citation)
       if (!textId) continue
-      for (const lineage of inForceWithNum(lineagesWithNum(ctx, textId, citation.num), citation.num)) {
-        cited.add(lineage.id)
-      }
+      const lineage = uniqueLineageAt(ctx, textId, citation.num, date)
+      if (lineage) cited.add(lineage.id)
     }
   }
-  return cited
+  const coverage = [...byText.values()]
+  const partial = coverage.some((code) => code.date !== date || code.versions_non_examinees > 0)
+  return { cited, coverage, partial }
 }
 
+const NEGATED_PREFIX =
+  /(?<![\p{L}])(?:ne |n')(?:[\p{L}']+ ){1,4}(?:pas|plus|jamais|nullement|point)(?: [\p{L}']+){0,3} *,? *$/iu
+
 function delegations(source: Version) {
-  return paragraphsOutsideQuotes(source.paragraphsWithBreaks ?? source.paragraphs).flatMap((p, index) => {
-    if (p === null || /^[«"]/.test(p)) return []
+  const paragraphs = source.sentenceParagraphs ?? source.paragraphsWithBreaks ?? source.paragraphs
+  return paragraphsWithQuoteState(paragraphs).flatMap(({ text: p, initial }, index) => {
     const occurrences: Array<ReturnType<typeof excerptAround> & { paragraph: number; explicit: boolean }> = []
     for (const re of [ACTIVE, PASSIVE, GENERAL]) {
       for (const match of p.matchAll(re)) {
@@ -79,7 +106,8 @@ function delegations(source: Version) {
         const end = start + match[0].length
         // Une référence à un acte identifié ne constitue pas un appel à un acte indéterminé.
         if (
-          quotedAt(p, start) ||
+          quotedAt(p, start, initial) ||
+          NEGATED_PREFIX.test(p.slice(0, start)) ||
           DATED_ACT.test(p.slice(end)) ||
           occurrences.some((o) => start >= o.start && start < o.end)
         )
@@ -104,23 +132,11 @@ function delegations(source: Version) {
 function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
   const candidates: Candidate[] = []
   const incomplete = new Set<string>()
-  const regulatory = ctx.inForce.filter(isRegulatory)
-  const regulatoryContentMissing = regulatory.some((v) => !v.contentText)
+  const regulatory = [...ctx.versions.values()].filter(isRegulatory)
   const dates = new Map(ctx.codes.map((code) => [code.textId, code.asOf]))
-  const projectionDates = new Set(dates.values())
-  const citedByDate = new Map(
-    [...projectionDates].map((date) => [date, regulatoryReferences(ctx, regulatory, date)]),
+  const byDate = new Map(
+    [...new Set(dates.values())].map((date) => [date, regulatoryScanAt(ctx, regulatory, date)]),
   )
-  const coverage = ctx.codes.map((code) => ({
-    code: code.code,
-    date: code.asOf,
-    articles_reglementaires: 0,
-  }))
-  const byCode = new Map(coverage.map((entry) => [entry.code, entry]))
-  for (const article of regulatory) {
-    const entry = byCode.get(article.code)
-    if (entry) entry.articles_reglementaires++
-  }
   const signals = { fort: 0, moyen: 0, faible: 0 }
   let articles = 0
   let withDelegation = 0
@@ -137,11 +153,12 @@ function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
     withDelegation++
     const lineage = ctx.lineageOf.get(source.id)
     const date = dates.get(source.textId) ?? ''
-    if (lineage && citedByDate.get(date)?.has(lineage.id)) {
+    const regulation = byDate.get(date)
+    if (lineage && regulation?.cited.has(lineage.id)) {
       citedByRegulatory++
       continue
     }
-    const partial = regulatoryContentMissing || projectionDates.size !== 1 || !lineage
+    const partial = !regulation || regulation.partial || !lineage
     if (partial) incomplete.add(source.id)
     const signal = first.explicit && !partial ? 'moyen' : 'faible'
     signals[signal]++
@@ -166,7 +183,7 @@ function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
         source: { ...versionRef(source), text_sha256: source.textSha256 },
         delegation: first,
         occurrences,
-        codes_scanned: coverage,
+        codes_scanned: regulation?.coverage ?? [],
         regulatory_references_found: 0,
         reading: [
           'Formule de délégation lue dans un article législatif. Recherche inverse dans les textes et liens CITATION LEGI des articles réglementaires R., D., A. et des annexes du CGI présentes.',
@@ -188,7 +205,10 @@ function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
       articles_cites_par_reglement: citedByRegulatory,
       articles_incomplets: incomplete.size,
       articles_reglementaires_par_code: Object.fromEntries(
-        coverage.map((c) => [c.code, c.articles_reglementaires]),
+        ctx.codes.map(({ code, asOf }) => [
+          code,
+          byDate.get(asOf)?.coverage.find((c) => c.code === code)?.articles_reglementaires ?? 0,
+        ]),
       ),
       candidats_par_indice: signals,
     },

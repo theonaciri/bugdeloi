@@ -21,6 +21,14 @@ export function paragraphsOf(html: string, withAttributes = false): string[] {
     .filter((p) => p.length > 0)
 }
 
+/** Alinéas pour la recherche de phrases : les br internes à un p valent une espace. */
+export function sentenceParagraphsOf(html: string): string[] {
+  return paragraphsOf(
+    html.replace(/<p\b[^>]*>[\s\S]*?(?=<\/p>|<p\b|$)/gi, (p) => p.replace(/<br\b[^>]*>/gi, ' ')),
+    true,
+  )
+}
+
 /** Extrait de `text` autour de [start, end[ avec `radius` caractères de chaque côté, aligné sur des mots. */
 export function excerptAround(text: string, start: number, end: number, radius = 160) {
   let from = Math.max(0, start - radius)
@@ -45,30 +53,42 @@ export function excerptAround(text: string, start: number, end: number, radius =
   }
 }
 
-/** Position d'une occurrence à l'intérieur d'un alinéa qui commence hors citation. */
-export function quotedAt(text: string, position: number): boolean {
-  let french = 0
-  let straight = false
-  for (const [quote] of text.slice(0, position).matchAll(/[«»"]/g)) {
-    if (quote === '«') french++
-    else if (quote === '»') french = Math.max(0, french - 1)
-    else straight = !straight
+type QuoteState = { frenchDepth: number; straightOpen: boolean }
+
+function quoteStateAfter(text: string, initial: QuoteState): QuoteState {
+  let { frenchDepth, straightOpen } = initial
+  for (const { 0: quote, index } of text.matchAll(/[«»"]/g)) {
+    // Un guillemet ouvrant repris en tête d'alinéa continue la citation.
+    if (quote === '«' && (index !== 0 || frenchDepth === 0)) frenchDepth++
+    if (quote === '»' && frenchDepth > 0) frenchDepth--
+    if (quote === '"' && (index !== 0 || !straightOpen)) straightOpen = !straightOpen
   }
-  return french > 0 || straight
+  return { frenchDepth, straightOpen }
+}
+
+function insideQuote(state: QuoteState): boolean {
+  return state.frenchDepth > 0 || state.straightOpen
+}
+
+/** Position d'une occurrence à l'intérieur d'un alinéa, avec l'état hérité de l'alinéa précédent. */
+export function quotedAt(
+  text: string,
+  position: number,
+  initial = { frenchDepth: 0, straightOpen: false },
+): boolean {
+  return insideQuote(quoteStateAfter(text.slice(0, position), initial))
+}
+
+export function paragraphsWithQuoteState(paragraphs: readonly string[]) {
+  let state = { frenchDepth: 0, straightOpen: false }
+  return paragraphs.map((text) => {
+    const initial = state
+    state = quoteStateAfter(text, initial)
+    return { text, initial }
+  })
 }
 
 /** Conserve les positions des alinéas dont le début est hors citation. */
 export function paragraphsOutsideQuotes(paragraphs: readonly string[]): Array<string | null> {
-  let frenchDepth = 0
-  let straightOpen = false
-  return paragraphs.map((p) => {
-    const outsideQuote = frenchDepth === 0 && !straightOpen
-    for (const { 0: quote, index } of p.matchAll(/[«»"]/g)) {
-      // Un guillemet ouvrant repris en tête d'alinéa continue la citation.
-      if (quote === '«' && (index !== 0 || frenchDepth === 0)) frenchDepth++
-      if (quote === '»' && frenchDepth > 0) frenchDepth--
-      if (quote === '"' && (index !== 0 || !straightOpen)) straightOpen = !straightOpen
-    }
-    return outsideQuote ? p : null
-  })
+  return paragraphsWithQuoteState(paragraphs).map(({ text, initial }) => (insideQuote(initial) ? null : text))
 }

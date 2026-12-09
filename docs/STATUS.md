@@ -39,6 +39,10 @@
 
 ## Journal des décisions
 
+- 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage `1.0.1` (#281). La recherche
+  réglementaire compte les versions lues à la date du candidat et ignore les cibles ambiguës
+  comme preuve d’un renvoi. Après rejeu à blanc, 154 candidats de subdivision (146 sources
+  incomplètes) et 874 candidats réglementaires.
 - 2026-12-09 · GPT-6.2 Sol (OpenAI). Les détecteurs `renvoi-subdivision` et `decret-attendu` sont
   lancés à la demande. Les limites de lecture des subdivisions et l’absence des règlements hors
   codes dans la projection empêchent leur activation par défaut à ce stade. Voir

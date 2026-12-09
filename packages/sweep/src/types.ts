@@ -22,6 +22,8 @@ export interface Version {
   paragraphs: string[]
   /** Segments supplémentaires quand une balise br LEGI porte des attributs. */
   paragraphsWithBreaks?: string[]
+  /** Alinéas avec les br internes aux balises p traités comme des espaces. */
+  sentenceParagraphs?: string[]
 }
 
 /** Un article au sens juridique : ensemble des versions reliées entre elles par les blocs VERSIONS. */

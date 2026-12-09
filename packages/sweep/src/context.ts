@@ -18,7 +18,7 @@ import {
 } from '@bugdeloi/db'
 import { and, inArray, or, sql } from 'drizzle-orm'
 import { normalizeNum } from './citations.ts'
-import { paragraphsOf } from './text.ts'
+import { paragraphsOf, sentenceParagraphsOf } from './text.ts'
 import type { CodeState, Lineage, LinkRow, SweepContext, Version } from './types.ts'
 
 export interface ArticleRow {
@@ -122,6 +122,10 @@ export function buildContext(input: ContextInput): SweepContext {
       inForce,
       contentText: content?.contentText ?? '',
       paragraphs: content ? paragraphsOf(content.contentHtml) : [],
+      sentenceParagraphs:
+        content && /<p\b/i.test(content.contentHtml) && /<br\b/i.test(content.contentHtml)
+          ? sentenceParagraphsOf(content.contentHtml)
+          : undefined,
       paragraphsWithBreaks:
         content && /<br\s+[^\s/>]/i.test(content.contentHtml)
           ? paragraphsOf(content.contentHtml, true)

@@ -106,10 +106,11 @@ Le détecteur relève les formules actives et passives qui confient une mesure �
 arrêté dans les articles `L.` et les articles législatifs du CGI. Il conserve les articles qui
 contiennent seulement une habilitation. Avant de produire un candidat, il recherche une citation
 entrante dans les articles en vigueur `R.`, `D.`, `A.` et les annexes du CGI présentes, pour tous
-les codes chargés, par numéro écrit et par lien `CITATION` de sens `source`. Le candidat
-`DECRET_ATTENDU/sans_renvoi_reglementaire` regroupe les formules relevées dans une version source.
-Le certificat indique les codes, leurs dates de projection et le nombre d’articles réglementaires
-lus dans chacun.
+les codes chargés, par lien `CITATION` de sens `source` ou par numéro si une seule lignée
+correspond à la date du candidat. Le candidat `DECRET_ATTENDU/sans_renvoi_reglementaire` regroupe
+les formules relevées dans une version source. Le certificat donne les dates de projection par
+code, le nombre de versions réglementaires lues à la date du candidat et le nombre de versions
+connues qui étaient nécessaires mais indisponibles pour la lecture.
 
 La projection du 09/12/2026 contient le CCH, le CGI et le CSS. Elle ne contient ni textes autonomes
 ni annexes du CGI. Une délégation explicite donne au plus un indice **moyen**. Une formulation
@@ -117,13 +118,14 @@ indirecte, facultative ou transitoire reconnue, ou une couverture réglementaire
 un indice **faible**. Une couverture partielle dans les codes chargés rend aussi le rejeu de la
 source incomplet.
 
-Les mentions d’un acte daté ou identifié, les décrets-lois et les simples notifications reconnues
-sont écartés. Des formules visant des décisions individuelles peuvent encore ressortir, par
+Les sauts `br` au sein d’un `p` valent une espace. La détection reprend après la fermeture d’une
+citation. Les délégations niées, les mentions d’un acte daté ou identifié, les décrets-lois et les
+simples notifications reconnues sont écartés. Des formules visant des décisions individuelles peuvent encore ressortir, par
 exemple pour une nomination. Un texte d’application peut exister hors des codes ingérés, être en
 cours ou renvoyer à une autre disposition qui porte la même délégation. Un lien LEGI hérité peut
 également masquer un candidat, même en l’absence d’une citation écrite dans la version projetée.
 
-### Balayage à blanc du 09/12/2026
+### Premier balayage à blanc du 09/12/2026
 
 | Détecteur            | Fort | Moyen | Faible | Total |
 | -------------------- | ---: | ----: | -----: | ----: |
@@ -134,6 +136,11 @@ Les deux détecteurs restent à la demande. Le tri par ordre d’empreinte porte
 forts disponibles et dix faibles, ainsi que quinze délégations moyennes et dix faibles. La lecture
 par l’agent d’implémentation sert à repérer les erreurs du détecteur. Les candidats réglementaires
 restent limités à l’absence de citation dans la projection.
+
+Après les corrections de revue (`1.0.1`), le balayage sur la même projection compte toujours
+7 renvois forts, 55 moyens et 92 faibles. Il marque 146 sources comme incomplètes, dont les
+renvois dont le numéro n’a plus de version projetée. Le détecteur réglementaire compte 761
+candidats moyens et 113 faibles, soit 874 candidats.
 
 ## CONFLIT, VIDE et falaises locales dans les traductions (`catala-defauts`, à la demande)
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { ctxOf, link, TEXT_A, TEXT_B } from '../fixtures.ts'
+import { CODES_FIXTURE, ctxOf, link, TEXT_A, TEXT_B } from '../fixtures.ts'
 import type { Candidate } from '../types.ts'
 import { scan as scanCaduc } from './caduc.ts'
 import { detector as decretAttendu } from './decret-attendu.ts'
@@ -758,6 +758,37 @@ describe('renvoi-subdivision', () => {
     expect(incomplete).toEqual([source.id])
   })
 
+  test.each(['III. bis -', 'III bis.', 'III. bis.'])('conserve le suffixe dans « %s »', (heading) => {
+    const { candidates } = renvoiSubdivision.scan(
+      ctxOf([
+        {
+          ...source,
+          html: p("Voir le III bis de l'article L. 100-2.", "Voir le III de l'article L. 100-2."),
+        },
+        { ...target, html: p('I. Règle.', 'II. Règle.', `${heading} Règle.`) },
+      ]),
+    )
+    expect(candidates.map((c) => c.proof.subdivision_cited)).toEqual([['III']])
+    expect(candidates[0]?.proof.subdivisions_found).toContainEqual({ path: ['III bis'], paragraph: 3 })
+  })
+
+  test("marque la source incomplète quand l'ancien numéro ne désigne plus de version projetée", () => {
+    const expired = { ...target, fin: '2025-01-01' }
+    const current = {
+      ...target,
+      id: 'LEGIARTI000000000003',
+      num: 'L100-3',
+      debut: '2025-01-01',
+      versionIds: [expired.id, 'LEGIARTI000000000003'],
+    }
+    const { candidates, incomplete } = renvoiSubdivision.scan(
+      ctxOf([{ ...source, html: p("Voir le II de l'article L. 100-2.") }, expired, current]),
+      { only: new Set([source.id]) },
+    )
+    expect(candidates).toHaveLength(0)
+    expect(incomplete).toEqual([source.id])
+  })
+
   test('reconnaît les ruptures HTML avec attributs, les marqueurs composés et les subdivisions supprimées', () => {
     const { candidates } = renvoiSubdivision.scan(
       ctxOf([
@@ -833,6 +864,86 @@ describe('decret-attendu', () => {
     const current = { ...fiscal, versionIds: [previous.id, fiscal.id] }
     const ctx = ctxOf([current, previous, annex], [link(annex.id, previous.id, '197', { targetCid: TEXT_B })])
     expect(decretAttendu.scan(ctx).candidates).toHaveLength(0)
+  })
+
+  test('une citation ambiguë ne suffit pas à écarter un candidat législatif', () => {
+    const legislative = { ...fiscal, num: '10' }
+    const annex = { ...regulatory, textId: TEXT_B, num: '10', cgiAnnex: true, html: p("Voir l'article 10.") }
+    const ambiguous = link(annex.id, null, '10', { targetCid: TEXT_B })
+    expect(
+      decretAttendu.scan(ctxOf([legislative, annex], [ambiguous])).candidates.map((c) => c.sourceId),
+    ).toEqual([legislative.id])
+    const resolved = link(annex.id, legislative.id, '10', { targetCid: TEXT_B })
+    expect(decretAttendu.scan(ctxOf([legislative, annex], [resolved])).candidates).toHaveLength(0)
+  })
+
+  test('lit une délégation de part et d’autre d’un br à l’intérieur d’un p', () => {
+    const { candidates } = decretAttendu.scan(
+      ctxOf([
+        { ...law, html: '<p>Un décret<br clear="none"/>fixe les modalités.</p>' },
+        { ...fiscal, html: p('Un décret', 'fixe les modalités.') },
+      ]),
+    )
+    expect(candidates.map((c) => [c.sourceId, c.signal])).toEqual([[law.id, 'moyen']])
+    expect(candidates[0]?.proof.delegation).toMatchObject({ cited: 'Un décret fixe', paragraph: 1 })
+  })
+
+  test('lit les délégations après un guillemet fermant, même sur un autre alinéa', () => {
+    const { candidates } = decretAttendu.scan(
+      ctxOf([
+        {
+          ...law,
+          html: p(
+            '« Un décret fixe le taux. » Un arrêté fixe les délais.',
+            '« Un décret fixe les seuils.',
+            '« Un décret précise les exceptions. » Un arrêté définit les pièces.',
+          ),
+        },
+      ]),
+    )
+    expect(candidates[0]?.proof.occurrences).toEqual([
+      expect.objectContaining({ cited: 'Un arrêté fixe', paragraph: 1 }),
+      expect.objectContaining({ cited: 'Un arrêté définit', paragraph: 3 }),
+    ])
+  })
+
+  test.each(["n'est pas", 'ne peut pas être', "n'est plus"])(
+    'écarte la délégation niée (%s), y compris le motif indirect imbriqué',
+    (negative) => {
+      const { candidates } = decretAttendu.scan(
+        ctxOf([
+          { ...law, html: p(`La liste ${negative} fixée par décret.`) },
+          { ...fiscal, html: p('La liste est fixée par décret.') },
+        ]),
+      )
+      expect(candidates.map((c) => [c.sourceId, c.signal])).toEqual([[fiscal.id, 'moyen']])
+    },
+  )
+
+  test('compte seulement les versions réglementaires lues à la date du candidat', () => {
+    const expired = {
+      ...regulatory,
+      id: 'LEGIARTI000000000004',
+      fin: '2026-07-01',
+      html: p("Voir l'article 197 du code général des impôts."),
+    }
+    const later = { ...regulatory, debut: '2026-07-01', versionIds: [expired.id, regulatory.id] }
+    const unchanged = { ...regulatory, id: 'LEGIARTI000000000005', num: 'D100-2' }
+    const codes = CODES_FIXTURE.map((code) => ({
+      ...code,
+      asOf: code.textId === TEXT_A ? '2026-07-01' : '2026-06-01',
+    }))
+    const { candidates, incomplete } = decretAttendu.scan(
+      ctxOf([fiscal, expired, later, unchanged], [], [], codes),
+    )
+    expect(candidates[0]?.signal).toBe('faible')
+    expect(candidates[0]?.proof.codes_scanned).toContainEqual({
+      code: 'CSS',
+      date: '2026-07-01',
+      articles_reglementaires: 1,
+      versions_non_examinees: 1,
+    })
+    expect(incomplete).toEqual([fiscal.id])
   })
 
   test('les actes datés, les décrets-lois et les citations sont écartés, les délégations indirectes sont faibles', () => {

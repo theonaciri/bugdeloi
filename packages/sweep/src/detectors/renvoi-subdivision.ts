@@ -6,7 +6,7 @@ import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Versio
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'renvoi-subdivision'
-const VERSION = '1.0.0'
+const VERSION = '1.0.1'
 const ORDINALS = [
   'premier',
   'deuxième',
@@ -48,7 +48,7 @@ function pathOf(text: string): string[] {
 const ROMAN = '(?:X{0,3}(?:IX|IV|V?I{1,3}|V)|X{1,3})'
 const MARKERS = [
   new RegExp(
-    `^(${ROMAN})(?:\\.?(?: ${SUFFIX}))?(?:[.)](?=[ \\t-]|$)|-(?=\\S)| (?=\\((?:Abrogé|Supprimé|Sans objet)))`,
+    `^(${ROMAN})(?:\\.?(?: ${SUFFIX}))?(?:[.)](?=[ \\t-]|$)|(?= *-)| (?=\\((?:Abrogé|Supprimé|Sans objet)))`,
     'u',
   ),
   new RegExp(`^([A-Z])(?: ${SUFFIX})?[.)](?= |-|$)`, 'u'),
@@ -214,16 +214,15 @@ function referencesIn(
       if (citation.designation.kind === 'code') incomplete.add(source.id)
       continue
     }
-    const lineages = lineagesWithNum(ctx, textId, citation.num)
-    const targets = lineages
+    const targets = lineagesWithNum(ctx, textId, citation.num)
       .flatMap((l) => l.inForce)
       .filter((v) => v.num && normalizeNum(v.num) === citation.num)
-    if (!lineages.length || targets.length > 1 || dates.get(textId) !== projectionDate) {
+    const [target] = targets
+    if (!target || targets.length !== 1 || dates.get(textId) !== projectionDate) {
       incomplete.add(source.id)
       continue
     }
-    const target = targets[0]
-    if (target) references.push({ path: pathOf(path), start: prefix.index, end: citation.end, target })
+    references.push({ path: pathOf(path), start: prefix.index, end: citation.end, target })
   }
   for (const match of paragraph.matchAll(SELF)) {
     if (quotedAt(paragraph, match.index)) continue
