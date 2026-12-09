@@ -279,8 +279,10 @@ describe('catala-defauts : falaises locales', () => {
     expect(c?.claim).toContain("l'euro suivant la fait varier de 0,00")
   })
   test('la falaise est rattachée à l’article qui définit la sortie, jamais au premier par défaut', () => {
-    const source = ['```catala', 'déclaration champ d’application A:', '```', SOURCE].join('\n')
-    const run = (output_field: string) =>
+    const run = (
+      output_field: string,
+      source = ['```catala', 'déclaration champ d’application A:', '```', SOURCE].join('\n'),
+    ) =>
       scanFuzzRun(
         ctx,
         {
@@ -303,9 +305,19 @@ describe('catala-defauts : falaises locales', () => {
         },
         meta,
       )
-    expect(run('x').candidates.map((c) => c.sourceId)).toEqual(['LEGIARTI000000000001'])
+    const x = run('x').candidates
+    expect(x.map((c) => [c.sourceId, c.legalUnits[0]?.split('@')[0]])).toEqual([
+      ['LEGIARTI000000000001', 'LEGIARTI000000000001'],
+    ])
+    expect((x[0]?.proof as { cliff?: { output_field?: string } } | undefined)?.cliff?.output_field).toBe('x')
     expect(run('y').candidates.map((c) => c.sourceId)).toEqual(['LEGIARTI000000000002'])
     expect(run('inconnue').candidates).toEqual([])
+    // Définitions homonymes sous deux articles : la falaise reste non rattachée.
+    const homonymes = run('x', `${SOURCE}\n\`\`\`catala\n  définition x égal à 3\n\`\`\``)
+    expect(homonymes.candidates).toEqual([])
+    // Non rattachée n'est pas disparue : la réconciliation laisse les deux articles de côté.
+    expect(homonymes.incomplete).toEqual(['LEGIARTI000000000001', 'LEGIARTI000000000002'])
+    expect(run('x').incomplete).toEqual([])
   })
   test('force de l’indice selon l’écart', () => {
     expect([cliffSignal(150), cliffSignal(-1_500), cliffSignal(10_000)]).toEqual(['faible', 'moyen', 'fort'])

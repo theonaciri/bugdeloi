@@ -71,6 +71,8 @@ export function scanFuzzRun(
   const others: Array<Record<string, unknown>> = []
   const failures: Array<Record<string, unknown>> = []
   const unmapped: Array<Record<string, unknown>> = []
+  // Fichiers dont une falaise n'a pas pu être rattachée à un article.
+  const unattributed = new Set<string>()
   const stats = {
     traductions: 0,
     traductions_en_cache: 0,
@@ -119,6 +121,7 @@ export function scanFuzzRun(
         const version = header ? ctx.versions.get(header.legiarti) : undefined
         if (!header || !version) {
           unmapped.push({ file: result.file, scope: record.scope, kind: 'falaise', cliff })
+          unattributed.add(result.file)
           continue
         }
         if (options.only && !options.only.has(version.id)) continue
@@ -200,6 +203,13 @@ export function scanFuzzRun(
             run.results
               .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
               .filter((id) => !ctx.versions.has(id)),
+          )
+          // Une falaise non rattachée (définitions homonymes) n'est pas une falaise disparue : les
+          // articles du fichier ne sont pas réconciliés, et leurs falaises déjà écrites restent actives.
+          .concat(
+            run.results
+              .filter((r) => unattributed.has(r.file))
+              .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti)),
           ),
       ),
     ].sort(),
@@ -281,16 +291,18 @@ export function cliffArticle(
   outputField: string,
 ): ArticleHeader | undefined {
   const target = plain(outputField)
-  const lines = source.split('\n')
-  const i = lines.findIndex((l) => {
+  const owners = new Set<ArticleHeader | undefined>()
+  source.split('\n').forEach((l, i) => {
     const m = /^\s*définition\s+([\p{L}\p{N}_.']+)/u.exec(l)
     const name = m?.[1]?.split('.').pop()
-    return name !== undefined && plain(name) === target
+    if (name === undefined || plain(name) !== target) return
+    let found: ArticleHeader | undefined
+    for (const h of headers) if (h.line <= i + 1) found = h
+    owners.add(found)
   })
-  if (i < 0) return undefined
-  let found: ArticleHeader | undefined
-  for (const h of headers) if (h.line <= i + 1) found = h
-  return found
+  // Des définitions homonymes sous plusieurs articles : le bon article n'est pas déterminé.
+  if (owners.size !== 1) return undefined
+  return [...owners][0]
 }
 
 export function scopeLine(source: string, scope: string): number {

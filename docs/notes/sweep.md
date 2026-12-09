@@ -27,6 +27,24 @@ en base. La réconciliation couvre les sources identifiées dans les codes balay
 `sweep_run.error` et remonté par la commande de rapport. Le rejeu applique le détecteur courant à la version citante et indique si sa version diffère
 de celle épinglée dans le certificat.
 
+**Retour arrière d'un détecteur.** La réconciliation ne retire que les findings écrits par une version
+antérieure du détecteur. Revenir à l'ancien code ne retire donc rien : les findings écrits par la version
+fautive restent actifs. On ne revient jamais en arrière. On publie une version corrigée de numéro supérieur
+(au moins un correctif `x.y.z+1`), puis on relance `run` sur les codes concernés. Les empreintes absentes du
+nouveau balayage passent à `withdrawn` avec le motif `detector_fix`. Cette procédure revient à la personne
+qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les deux contrôles suivants.
+
+1. **Articles laissés de côté.** Un article listé dans `incomplete` n'est pas réconcilié : ses findings
+   restent actifs. Pour `catala-defauts`, une falaise non rattachée (définitions homonymes) produit ce cas.
+   On la repère dans la sortie `run --json` (ou dans `sweep_run.outcomes`), sous
+   `notes.erreurs_sans_article`, avec `kind: 'falaise'` et le fichier. Après avoir levé l'homonymie dans la
+   traduction, on relance `run --codes <code> --detectors catala-defauts`. On vérifie ensuite avec
+   `list --type FALAISE --status candidate` qu'aucun finding erroné de ce fichier ne reste actif.
+2. **Findings protégés.** Un finding `qualified`, `published` ou `rejected` que la version corrigée ne
+   reproduit plus bloque le balayage. L'erreur `Balayage bloqué` en donne la liste dans `sweep_run.error`, et
+   rien n'est écrit. Aucune transition prise en charge ne lève aujourd'hui ce blocage, même pour un finding
+   déjà `rejected` (voir « Reste à faire »). Le retour arrière s'arrête alors et passe au mainteneur.
+
 ## Structure du paquet
 
 - `context.ts` : charge la base une fois (`loadContext`, ≈ 3 s, ≈ 500 Mio) ; `buildContext` est pure (tests sans base).
@@ -161,12 +179,15 @@ dates ± 1 jour, durées en mois ou en années comme le veut `corpus/CATALA.md`)
   `|LEGIARTI…` précède la ligne fautive. L'empreinte retient l'article, le champ, l'erreur et les lignes de code
   en cause, pas leurs numéros : un décalage du fichier ne crée pas de nouveau finding.
 - **Falaises locales (1.1.0).** Après chaque appel réussi, une entrée argent (au premier niveau de
-  l'interface) tirée au sort est augmentée de 1 €, puis de 2 €, et le champ est recalculé. Quand la variation
+  l'interface, y compris une entrée `optionnel de argent` présente) tirée au sort est augmentée de 1 €, puis de 2 €, et le champ est recalculé. Quand la variation
   d'une sortie argent au premier euro diffère de plus de 1 € de sa variation au second, c'est un saut : un
   `FALAISE` de sous-type `discontinuite_locale`, un par couple entrée × sortie, avec l'exemple du plus grand
   saut. Une pente forte (montant multiplié par un taux ou un prorata) donne deux variations égales et n'est
   pas relevée : une première version qui relevait toute variation de plus de 1 € en faisait des faux positifs. Force de l'indice : fort à partir de 100 €, moyen à partir de 10 €, faible
-  au-delà de 1 €. Les entrées imbriquées dans une structure ne sont pas encore sondées.
+  au-delà de 1 €. Les entrées imbriquées dans une structure ne sont pas encore sondées. La falaise est
+  rattachée à l'article sous lequel la sortie est définie. Si plusieurs articles définissent une sortie du
+  même nom, elle reste non rattachée (notes), et les articles du fichier sont exclus de la réconciliation :
+  une falaise non rattachée n'est pas une falaise disparue.
 - **Notes.** Les autres erreurs Catala (division par zéro, date invalide…) et les fichiers non exécutés vont
   dans les notes du balayage, jamais en findings.
 - **Cache.** `~/.cache/bugdeloi/catala-defauts/`, par empreinte du fichier, de ses modules `> Usage de`, du
@@ -238,6 +259,9 @@ Le tirage change si le jeu de candidats change : figer les détecteurs avant de 
 
 ## Reste à faire
 
+- Transition prise en charge pour un finding protégé que la version corrigée d'un détecteur ne reproduit
+  plus. Aujourd'hui, même un verdict de rejet ne débloque pas le balayage, car `rejected` reste protégé par
+  la réconciliation.
 - Plages : seules les bornes sont lues ; les articles intermédiaires d'une plage ne sont pas jugés.
 - Étendre la résolution aux codes cités mais non ingérés quand d'autres codes seront chargés.
 - Rejeu en CI : `replay` sait comparer la preuve, pas encore passer un candidat à `reproduced`.
