@@ -605,15 +605,15 @@ l'orchestrateur. Il fusionne une PR selon cette procédure :
 1. **Relecture en direct.** Juste avant la fusion, il relit sur GitHub, pour le SHA de tête : la dernière revue
    de CodeRabbit est `APPROVED` sur ce SHA ; aucun fil n'est ouvert ; aucune remarque de CodeRabbit n'a été
    close par un autre compte que CodeRabbit (même règle que `scripts/review-gate.ts`) ; les contrôles exigés
-   sont verts. Pour une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)), il dépose
-   lui-même la revue administrateur « garde-fous approuvés » (type `Comment`) sur ce SHA, puis relit qu'elle
-   porte ce SHA et n'a pas été modifiée.
+   sont verts, `coderabbit-gate` compris, sur ce SHA. Cette relecture couvre ce qu'un statut de garde
+   ancien peut manquer. Pour une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)), il
+   dépose lui-même la revue administrateur « garde-fous approuvés » (type `Comment`) sur ce SHA, puis relit
+   qu'elle porte ce SHA et n'a pas été modifiée. Cette revue n'est admise que d'un compte qui a la
+   permission GitHub `admin` sur le dépôt : un compte `maintain` ne peut pas la produire, et la PR attend.
 2. **Décision.** Il commente la PR avec sa décision, son motif et le SHA de tête autorisé.
-3. **Garde à jour.** Il attend un statut `coderabbit-gate` réussi sur ce SHA, produit après le commentaire de
-   décision : un statut plus ancien ne suffit pas.
-4. **Fusion.** Il fusionne en imposant ce SHA (`gh pr merge <n> --squash --match-head-commit <sha>`). Si
+3. **Fusion.** Il fusionne en imposant ce SHA (`gh pr merge <n> --squash --match-head-commit <sha>`). Si
    GitHub refuse, il le note en réponse au commentaire de décision.
-5. **Journal.** Il inscrit le numéro de la PR et le SHA fusionné dans le journal de
+4. **Journal.** Il inscrit le numéro de la PR et le SHA fusionné dans le journal de
    [`docs/STATUS.md`](docs/STATUS.md), dans la PR suivante qu'il ouvre ou dans une PR de consignation qui ne
    modifie que ce journal. Une PR de consignation n'est consignée que par son commentaire de décision : le
    cycle s'arrête là.
@@ -621,7 +621,7 @@ l'orchestrateur. Il fusionne une PR selon cette procédure :
 L'état de la PR sur GitHub fait foi : un orchestrateur qui reprend le travail le compare aux commentaires de
 décision et complète le journal ou le commentaire qui manque. Une PR encore ouverte sous un commentaire de
 décision sans suite est dans un état « résultat inconnu » : le successeur le note en réponse, refait les
-étapes 1 à 3 sur le SHA de tête courant et publie un nouveau commentaire de décision avant toute nouvelle
+l'étape 1 sur le SHA de tête courant et publie un nouveau commentaire de décision avant toute nouvelle
 tentative.
 
 Cette délégation ne touche ni la relecture ni l'échelle de preuve. Une PR reste relue par CodeRabbit et
