@@ -118,7 +118,7 @@ porteur des deux sous-types peut être compté sous deux indices.
 
 <a name="renvois-vers-des-subdivisions"></a>
 
-## Renvois vers des subdivisions (`renvoi-subdivision@1.0.5`)
+## Renvois vers des subdivisions (`renvoi-subdivision@1.0.6`)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors renvoi-subdivision --dry-run --json
@@ -131,7 +131,8 @@ Les renvois à une autre norme identifiée et les citations enchâssées sont ho
 lecture reprend après la fermeture d’une citation, même ouverte dans un alinéa précédent. Une
 désignation de norme se transmet depuis la citation immédiatement coordonnée si celle-ci la porte.
 Le détecteur lit aussi le code nommé après une incise de rédaction antérieure, y compris si
-l’incise contient « art. » suivi d’un numéro ou se termine directement avant un sigle de code.
+l’incise contient « art. » suivi d’un numéro ou se termine directement avant un sigle de code. Un
+chiffre romain (« du II de la loi ») n’est pas pris pour un sigle : la lecture de l’incise continue.
 Le point des autres abréviations peut encore interrompre cette lecture et laisser le détecteur
 chercher la cible dans le code source. Il traite un saut `br` interne à un `p` comme une espace pour repérer les renvois et reconnaît
 qu’un guillemet ouvrant en tête de segment peut reprendre la citation en cours. Une cible
@@ -233,7 +234,8 @@ Le balayage à blanc avec `1.0.4` sur la même projection produit 155 candidats 
 d’indice faible, avec 897 sources incomplètes.
 
 Le balayage à blanc avec `1.0.5` sur la même projection donne les mêmes totaux pour ces deux
-détecteurs. `numerotation@1.1.1` ne produit aucun candidat sur cette projection.
+détecteurs. `numerotation@1.1.1` ne produit aucun candidat sur cette projection. `renvoi-subdivision@1.0.6`
+ne prend plus un chiffre romain pour un sigle de code après une incise historique.
 
 ## CONFLIT, VIDE et falaises locales dans les traductions (`catala-defauts`, à la demande)
 

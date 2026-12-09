@@ -803,6 +803,8 @@ describe('renvoi-subdivision', () => {
               "Voir le V de l'article L. 100-2, dans sa rédaction antérieure, du code de la construction et de l'habitation.",
               "Voir le VI de l'article L. 100-2 du code de la construction et de l'habitation dans sa rédaction antérieure.",
               "Voir le VII de l'article L. 100-2, dans sa rédaction issue de l'art. 3, du code de la construction et de l'habitation.",
+              // « du II » désigne une subdivision de la loi, pas un sigle de code : l'incise continue.
+              "Voir le VIII de l'article L. 100-2 dans sa rédaction issue du II de la loi du 20 juin 2000, du code de la construction et de l'habitation.",
             ),
           },
           target,
@@ -818,6 +820,7 @@ describe('renvoi-subdivision', () => {
       [['V'], expect.objectContaining({ id: otherTarget.id }), 'faible'],
       [['VI'], expect.objectContaining({ id: otherTarget.id }), 'faible'],
       [['VII'], expect.objectContaining({ id: otherTarget.id }), 'faible'],
+      [['VIII'], expect.objectContaining({ id: otherTarget.id }), 'faible'],
     ])
   })
 

@@ -6,7 +6,7 @@ import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Versio
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'renvoi-subdivision'
-const VERSION = '1.0.5'
+const VERSION = '1.0.6'
 const ORDINALS = [
   'premier',
   'deuxième',
@@ -209,7 +209,7 @@ function referencesIn(
     // Une rédaction antérieure est un indice temporel. Un code peut être nommé après l'incise.
     if (citation.designation.kind === 'none' || citation.designation.kind === 'other') {
       const historical =
-        /^,? dans (?:sa|leur|la) rédaction(?:(?! du (?:code\b|présent code\b|[A-Z]{2,}\b))(?:\bart\.(?= \d)|[^,;.]))*,?/u.exec(
+        /^,? dans (?:sa|leur|la) rédaction(?:(?! du (?:code\b|présent code\b|(?![IVXLCDM]+\b)[A-Z]{2,}\b))(?:\bart\.(?= \d)|[^,;.]))*,?/u.exec(
           tail,
         )
       if (historical) citation.designation = designationAfter(tail, historical[0].length)
