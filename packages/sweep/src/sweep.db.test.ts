@@ -271,6 +271,23 @@ describe('sweep sur bugdeloi_test', async () => {
         const reinstated = await tx.select().from(event).where(eq(event.subject, 'sweep-test-same-candidate'))
         expect(reinstated.map((e) => e.type)).toEqual(['finding.withdrawn', 'finding.candidate'])
 
+        // Même règle pour un retrait `detector_fix` : l'empreinte passe au constat retiré par la montée de
+        // version, qui redevient `candidate`.
+        await tx.delete(findingFingerprint).where(eq(findingFingerprint.findingId, 'sweep-test-reproduced'))
+        await tx
+          .update(findingFingerprint)
+          .set({ findingId: 'sweep-test-reproduced' })
+          .where(eq(findingFingerprint.findingId, 'sweep-test-same-candidate'))
+        await tx.delete(finding).where(eq(finding.id, 'sweep-test-same-candidate'))
+        await upgraded()
+        const [fixedBack] = await tx.select().from(finding).where(eq(finding.id, 'sweep-test-reproduced'))
+        expect(fixedBack?.status).toBe('candidate')
+        expect(fixedBack?.detector).toBe(current)
+        expect(fixedBack?.certificate).toMatchObject({
+          independent_reproduction: { result: 'test' },
+          withdrawal_history: [{ reason: 'detector_fix' }],
+        })
+
         tx.rollback()
       })
     } catch (error) {
