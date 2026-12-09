@@ -50,14 +50,21 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
    Le numéro dans `detector` ne suffit pas : un finding écrit par la nouvelle version peut ne plus être
    reproduit après un changement de la source. On rejoue donc chaque finding actif (`replay <id>`) :
    - `identique` (code de sortie 0) : le finding est reproduit ;
-   - `différente` ou `introuvable` : le finding n'est plus reproduit. Pour `candidate` et `reproduced`, on
-     publie une nouvelle version supérieure et on relance `run`, qui le retire. Pour `qualified` et
-     `published`, on passe à l'étape 2 ;
+   - `différente` : l'empreinte est toujours produite, seule la preuve a changé (champ `differences`). Le
+     balayage conserve ce finding. On examine l'écart. Une preuve différente ne justifie ni retrait ni rejet ;
+     si le constat lui-même a changé, il fait l'objet d'un nouveau certificat (§4.4 d'AGENTS.md) ;
+   - `introuvable` : l'empreinte n'est plus produite. On vérifie d'abord que la traduction de l'article a
+     bien été exécutée : le fichier existe toujours et figure dans la sortie `run --json`. Sinon, le
+     finding a disparu faute de couverture, pas parce que le défaut a été corrigé. On rétablit la
+     traduction avant de conclure, et l'on ne demande aucun rejet `erreur_nôtre` sur cette base. Si la
+     traduction a bien été exécutée : pour `candidate` et `reproduced`, on publie une nouvelle version
+     supérieure et on relance `run`, qui retire le finding ; pour `qualified` et `published`, on passe à
+     l'étape 2 ;
    - `non_concluant` : le rejeu n'a pas pu conclure (source incomplète, outil absent). Ce n'est pas la preuve
      d'une erreur. On corrige d'abord la cause, puis on rejoue ; aucun verdict n'est rendu avant un rejeu
      concluant.
 
-   Tant qu'un de ces cas subsiste, le retour arrière n'est pas terminé.
+   Tant qu'un finding reste `introuvable` ou `non_concluant`, le retour arrière n'est pas terminé.
 2. **Findings protégés.** Un finding `qualified` ou `published` que la version corrigée ne reproduit plus
    bloque le balayage. L'erreur `Balayage bloqué` en donne la liste dans `sweep_run.error`, et rien n'est
    écrit. Le mainteneur le rejette par un verdict (`erreur_nôtre`, voir §4.4 d'AGENTS.md), puis relance le
