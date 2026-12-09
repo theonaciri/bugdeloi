@@ -30,13 +30,12 @@ function version(value: unknown) {
 
 function citationExcerpt(value: unknown) {
   const data = object(value)
-  const text = string(data.excerpt)
+  const text = string(data.excerpt) ?? string(data.text)
   if (!text) return []
   const cited = string(data.cited)
+  const excerptOffset = data.excerpt_offset ?? data.offset
   const offset =
-    typeof data.start === 'number' && typeof data.excerpt_offset === 'number'
-      ? data.start - data.excerpt_offset
-      : -1
+    typeof data.start === 'number' && typeof excerptOffset === 'number' ? data.start - excerptOffset : -1
   if (cited && offset >= 0 && text.slice(offset, offset + cited.length) === cited) {
     return [{ before: text.slice(0, offset), marked: cited, after: text.slice(offset + cited.length) }]
   }
@@ -55,11 +54,17 @@ function matchExcerpt(value: unknown) {
 export function findingEvidence(certificate: Record<string, unknown>) {
   const proof = object(certificate.proof)
   const hints = object(proof.hints)
-  const occurrences = array(object(proof.citation).occurrences)
+  const citation = object(proof.citation)
+  const citations = array(citation.occurrences)
+  const delegations = array(proof.occurrences)
   const firstMention = object(proof.text_mentions).first
   const locations = array(object(proof.defect).locations)
   const excerpts = [
-    ...[...occurrences, firstMention].flatMap(citationExcerpt),
+    ...[
+      ...(citations.length ? citations : [citation]),
+      firstMention,
+      ...(delegations.length ? delegations : [proof.delegation]),
+    ].flatMap(citationExcerpt),
     ...[
       ...locations.map((loc) => object(loc).excerpt),
       object(proof.previous).text,

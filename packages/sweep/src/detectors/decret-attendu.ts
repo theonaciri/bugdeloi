@@ -7,10 +7,11 @@ import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Versio
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'decret-attendu'
-const VERSION = '1.0.2'
+const VERSION = '1.0.3'
 const LEGISLATIVE = /^L[.* ]*\d/u
 const REGULATORY = /^[RDA][.* ]*\d/u
-const MINISTER_QUALIFICATION = ' chargés? [^,;.]{1,120}?'
+const MINISTER_QUALIFICATION =
+  ' chargés? (?:(?! (?:en application de|en vertu de|conformément à) )[^,;.]){1,120}?'
 const act = (qualification = '') =>
   `(?:décrets?(?: en Conseil d'[ÉE]tat)?|arrêtés?(?: conjoints?)?(?: (?:du|des) ministres?${qualification})?)`
 const VERB =
@@ -39,6 +40,10 @@ const TRANSITION = /(?:transitoire|redaction_anterieure|en_vigueur_avant)/u
 function isRegulatory(v: Version) {
   const num = v.num ?? ''
   return v.cgiAnnex || REGULATORY.test(num) || (v.code === 'CGI' && /^annexe\b/iu.test(num))
+}
+
+function hasUnknownCgiPlacement(v: Version) {
+  return v.code === 'CGI' && v.cgiAnnex === null && /^\d/u.test(v.num ?? '')
 }
 
 function isLegislative(v: Version) {
@@ -72,7 +77,7 @@ function regulatoryScanAt(ctx: SweepContext, regulatory: Version[], date: string
     if (!isInForce(article, date)) continue
     const coverage = byText.get(article.textId)
     if (!coverage) continue
-    if (!article.inForce) {
+    if (!article.inForce || hasUnknownCgiPlacement(article)) {
       coverage.versions_non_examinees++
       continue
     }
@@ -106,6 +111,9 @@ function regulatoryScanAt(ctx: SweepContext, regulatory: Version[], date: string
 const NEGATED_PREFIX =
   /(?<![\p{L}])(?:ne |n')(?:[\p{L}']+ ){1,4}(?:pas|plus|jamais|nullement|point|en aucun cas)(?: [\p{L}']+){0,3} *,? *$/iu
 
+const FRONTED_NEGATION =
+  /(?<![\p{L}])en aucun cas,? [^,;:.!?]*?(?<![\p{L}])(?:ne |n')[\p{L}']+(?: [\p{L}']+){0,4} *$/iu
+
 function delegations(source: Version) {
   const paragraphs = source.sentenceParagraphs ?? source.paragraphsWithBreaks ?? source.paragraphs
   return paragraphsWithQuoteState(paragraphs).flatMap(({ text: p, initial }, index) => {
@@ -120,6 +128,7 @@ function delegations(source: Version) {
         if (
           quotedAt(p, start, initial) ||
           NEGATED_PREFIX.test(prefix) ||
+          FRONTED_NEGATION.test(prefix) ||
           DATED_ACT.test(suffix) ||
           (/ ministres?$/iu.test(match[0]) && DATED_QUALIFIED_ACT.test(suffix)) ||
           occurrences.some((o) => start >= o.start && start < o.end)
@@ -144,9 +153,7 @@ function delegations(source: Version) {
 function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
   const candidates: Candidate[] = []
   const incomplete = new Set<string>()
-  const regulatory = [...ctx.versions.values()].filter(
-    (v) => isRegulatory(v) || (!v.inForce && v.cgiAnnex === null && /^\d/u.test(v.num ?? '')),
-  )
+  const regulatory = [...ctx.versions.values()].filter((v) => isRegulatory(v) || hasUnknownCgiPlacement(v))
   const dates = new Map(ctx.codes.map((code) => [code.textId, code.asOf]))
   const byDate = new Map(
     [...new Set(dates.values())].map((date) => [date, regulatoryScanAt(ctx, regulatory, date)]),

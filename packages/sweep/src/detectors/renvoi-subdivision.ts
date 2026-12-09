@@ -6,7 +6,7 @@ import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Versio
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'renvoi-subdivision'
-const VERSION = '1.0.2'
+const VERSION = '1.0.3'
 const ORDINALS = [
   'premier',
   'deuxième',
@@ -209,10 +209,9 @@ function referencesIn(
     )
       citation.designation = coordinated.designation
     // Une rédaction antérieure est un indice temporel. Un code peut être nommé après l'incise.
-    if (citation.designation.kind === 'other') {
-      const rest = paragraph.slice(citation.end)
-      const historical = /^,? dans (?:sa|leur|la) rédaction(?:(?! du code)[^,;.])*,?/u.exec(rest)
-      if (historical) citation.designation = designationAfter(rest, historical[0].length)
+    if (citation.designation.kind === 'none' || citation.designation.kind === 'other') {
+      const historical = /^,? dans (?:sa|leur|la) rédaction(?:(?! du code)[^,;.])*,?/u.exec(tail)
+      if (historical) citation.designation = designationAfter(tail, historical[0].length)
     }
     const textId = targetTextId(ctx, source, citation)
     if (!textId) {
@@ -258,7 +257,7 @@ function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
     const date = dates.get(source.textId) ?? ''
     if (!source.paragraphs.length) incomplete.add(source.id)
     for (const [index, { text: paragraph, initial }] of paragraphsWithQuoteState(
-      source.paragraphsWithBreaks ?? source.paragraphs,
+      source.sentenceParagraphs ?? source.paragraphsWithBreaks ?? source.paragraphs,
     ).entries()) {
       for (const ref of referencesIn(ctx, source, paragraph, initial, date, dates, incomplete)) {
         const { target, path } = ref

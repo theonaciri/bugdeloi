@@ -28,7 +28,9 @@ const questions: Partial<Record<FindingType, string>> = {
     'La ponctuation signalée laisse-t-elle un signe sans pendant dans la version officielle, compte tenu de la structure des citations et des alinéas ?',
 }
 
-function dossierEntry(row: typeof finding.$inferSelect) {
+export function dossierEntry(
+  row: Pick<typeof finding.$inferSelect, 'id' | 'type' | 'claim' | 'status' | 'legalUnits' | 'certificate'>,
+) {
   const evidence = findingEvidence(row.certificate)
   const { source, target, excerpts, hints, reproduction } = evidence
   const versionLine = (ref: NonNullable<typeof source>) => {

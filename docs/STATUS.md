@@ -41,6 +41,13 @@
 
 ## Journal des décisions
 
+- 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage `1.0.3` (#281).
+  La recherche réglementaire compte les rattachements inconnus du CGI à la date de projection,
+  reconnaît « en aucun cas » en tête de phrase et distingue la date de l’arrêté de celle de la
+  loi citée. La lecture des renvois traverse les sauts de ligne internes et résout les codes
+  nommés après une incise historique. Les dossiers et fiches affichent les extraits de délégation
+  et de subdivision déjà consignés dans les certificats.
+
 - 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage `1.0.2` (#281). La recherche
   réglementaire comptabilise le rattachement indéterminé des versions numériques du CGI hors
   projection, lit les liens LEGI des articles sans texte et conserve les délégations facultatives
@@ -54,7 +61,7 @@
 - 2026-12-09 · GPT-6.2 Sol (OpenAI). Les détecteurs `renvoi-subdivision` et `decret-attendu` sont
   lancés à la demande. Les limites de lecture des subdivisions et l’absence des règlements hors
   codes dans la projection empêchent leur activation par défaut à ce stade. Voir
-  [le tri du balayage](notes/sweep.md#renvois-vers-des-subdivisions-renvoi-subdivision).
+  [le tri du balayage](notes/sweep.md#renvois-vers-des-subdivisions).
 - 2026-12-09 — **Arrondir la cotisation et la décote avant le seuil de recouvrement.**
   Le rejeu de `chaine-revenu@1.0.0` reproduit le passage de 0 € à 61 € recouvrés pour une
   paie brute de décembre passant de 2 148 € à 2 149 € (revenus 2025). À 2 149 €, Catala

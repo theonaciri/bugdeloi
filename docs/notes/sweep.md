@@ -112,7 +112,9 @@ Une borne échue peut encore régir des situations en cours, notamment des droit
 contentieux. Les statistiques distinguent les articles par sous-type et par indice. Un article
 porteur des deux sous-types peut être compté sous deux indices.
 
-## Renvois vers des subdivisions (`renvoi-subdivision@1.0.2`)
+<a name="renvois-vers-des-subdivisions"></a>
+
+## Renvois vers des subdivisions (`renvoi-subdivision@1.0.3`)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors renvoi-subdivision --dry-run --json
@@ -124,7 +126,8 @@ Chaque cible est résolue par code et numéro dans une version unique en vigueur
 Les renvois à une autre norme identifiée et les citations enchâssées sont hors périmètre. La
 lecture reprend après la fermeture d’une citation, même ouverte dans un alinéa précédent. Une
 désignation de norme se transmet depuis la citation immédiatement coordonnée si celle-ci la porte.
-Une cible absente ou ambiguë, une version sans texte ou une date de projection différente rend
+Le détecteur lit aussi le code nommé après une incise de rédaction antérieure. Il traite un saut
+`br` interne à un `p` comme une espace pour repérer les renvois dans la source. Une cible absente ou ambiguë, une version sans texte ou une date de projection différente rend
 la source incomplète pour le rejeu.
 
 Le détecteur construit les chemins des marqueurs romains, des nombres et des lettres en tête des
@@ -149,7 +152,7 @@ Le tri initial a conduit à lire les sauts de ligne avec attributs, des marqueur
 `II.-1)` et des lettres sans ponctuation comme dans l’article 80 ter du CGI. Un premier alinéa
 non numéroté suivi d’un `II` peut tenir lieu de `I` et donne un indice faible.
 
-## Décrets et arrêtés attendus (`decret-attendu@1.0.2`)
+## Décrets et arrêtés attendus (`decret-attendu@1.0.3`)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors decret-attendu --dry-run --json
@@ -164,8 +167,10 @@ correspond à la date du candidat. Le candidat `DECRET_ATTENDU/sans_renvoi_regle
 les formules relevées dans une version source. Le certificat donne les dates de projection par
 code, le nombre de versions réglementaires lues à la date du candidat et le nombre de versions
 connues qui étaient nécessaires mais indisponibles pour la lecture. Ce dernier nombre inclut les
-versions numériques du CGI applicables à la date examinée et hors projection dont le rattachement
-à une annexe est indéterminé. Les liens CITATION disponibles sont lus même si le texte manque.
+versions numériques du CGI applicables à la date examinée dont le rattachement à une annexe est
+indéterminé, y compris à leur date de projection. Ces versions ne fournissent aucune preuve
+réglementaire. Les liens CITATION des versions reconnues comme réglementaires sont lus même si
+leur texte manque.
 
 La projection du 09/12/2026 contient le CCH, le CGI et le CSS. Elle ne contient ni textes autonomes
 ni annexes du CGI. Une délégation explicite donne au plus un indice **moyen**. Une formulation
@@ -177,9 +182,10 @@ l’indice **moyen** quand la couverture n’est pas partielle.
 
 Les sauts `br` au sein d’un `p` valent une espace pour la lecture des délégations. Les sauts
 avec attributs séparent aussi les mots lors de la recherche des citations réglementaires.
-La détection reprend après la fermeture d’une citation. Les délégations niées, y compris par
-« en aucun cas », et les mentions d’un acte daté ou identifié, y compris après la qualification
-du ministre, sont écartées. Les décrets-lois et les simples notifications reconnues sont également
+La détection reprend après la fermeture d’une citation. Elle écarte les négations reconnues,
+dont « en aucun cas » avant ou après « ne » dans la même proposition, et les actes identifiés,
+y compris par une date qui suit la qualification du ministre. La date d’une loi citée dans le
+complément « en application de la loi » ne date pas l’arrêté. Les décrets-lois et les simples notifications reconnues sont également
 écartés. Des formules visant des décisions individuelles peuvent encore ressortir, par exemple
 pour une nomination. Un texte d’application peut exister hors des codes ingérés, être en
 cours ou renvoyer à une autre disposition qui porte la même délégation. Un lien LEGI hérité peut
@@ -205,6 +211,11 @@ candidats moyens et 113 faibles, soit 874 candidats.
 Le balayage à blanc avec `1.0.2`, sur les trois codes projetés au 09/12/2026, produit 157
 candidats de subdivision (7 forts, 55 moyens et 95 faibles, avec 144 sources incomplètes) et 873
 candidats réglementaires (756 moyens et 117 faibles).
+
+Le balayage à blanc avec `1.0.3` sur la même projection produit 156 candidats de subdivision
+(8 forts, 55 moyens et 93 faibles, avec 144 sources incomplètes) et 873 candidats réglementaires.
+Ces 873 candidats ont un indice faible, car la couverture tient désormais compte des versions
+numériques du CGI dont le rattachement est inconnu à la date de projection.
 
 ## CONFLIT, VIDE et falaises locales dans les traductions (`catala-defauts`, à la demande)
 

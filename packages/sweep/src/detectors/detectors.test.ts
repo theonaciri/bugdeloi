@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { CODES } from '@bugdeloi/core/legi'
 import { CODES_FIXTURE, ctxOf, link, TEXT_A, TEXT_B } from '../fixtures.ts'
 import type { Candidate } from '../types.ts'
 import { scan as scanCaduc } from './caduc.ts'
@@ -779,6 +780,59 @@ describe('renvoi-subdivision', () => {
     expect(candidates.map((c) => c.proof.subdivision_cited)).toEqual([['IV']])
   })
 
+  test('résout le code nommé avant ou après une incise historique', () => {
+    const codes = CODES_FIXTURE.map((code) =>
+      code.textId === TEXT_B
+        ? { ...code, textId: CODES.CCH.id, code: CODES.CCH.short, title: CODES.CCH.title }
+        : code,
+    )
+    const otherTarget = {
+      ...target,
+      id: 'LEGIARTI000000000003',
+      textId: CODES.CCH.id,
+      html: p('I. Règle.', 'II. Règle.', 'III. Règle.', 'IV. Règle.'),
+    }
+    const { candidates, incomplete } = renvoiSubdivision.scan(
+      ctxOf(
+        [
+          {
+            ...source,
+            html: p(
+              "Voir le IV de l'article L. 100-2, dans sa rédaction antérieure, du code de la construction et de l'habitation.",
+              "Voir le V de l'article L. 100-2, dans sa rédaction antérieure, du code de la construction et de l'habitation.",
+              "Voir le VI de l'article L. 100-2 du code de la construction et de l'habitation dans sa rédaction antérieure.",
+            ),
+          },
+          target,
+          otherTarget,
+        ],
+        [],
+        [],
+        codes,
+      ),
+    )
+    expect(incomplete).toEqual([])
+    expect(candidates.map((c) => [c.proof.subdivision_cited, c.proof.target, c.signal])).toEqual([
+      [['V'], expect.objectContaining({ id: otherTarget.id }), 'faible'],
+      [['VI'], expect.objectContaining({ id: otherTarget.id }), 'faible'],
+    ])
+  })
+
+  test('lit un renvoi de part et d’autre d’un br interne mais pas entre deux p', () => {
+    const { candidates } = renvoiSubdivision.scan(
+      ctxOf([
+        {
+          ...source,
+          html: `<p>Voir le IV de<br clear="none"/>l'article L. 100-2.</p>${p('Voir le V de', "l'article L. 100-2.")}`,
+        },
+        target,
+      ]),
+    )
+    expect(candidates.map((c) => c.proof.citation)).toEqual([
+      expect.objectContaining({ cited: "le IV de l'article L. 100-2", paragraph: 1 }),
+    ])
+  })
+
   test('lit les renvois après la fermeture d’une citation, y compris sur un autre alinéa', () => {
     const { candidates } = renvoiSubdivision.scan(
       ctxOf([
@@ -1005,6 +1059,17 @@ describe('decret-attendu', () => {
     },
   )
 
+  test('écarte une négation « en aucun cas » placée en tête de phrase', () => {
+    const { candidates } = decretAttendu.scan(
+      ctxOf([
+        { ...law, html: p("En aucun cas la liste n'est fixée par décret.") },
+        { ...fiscal, html: p("En aucun cas, la liste n'est fixée par décret. Le taux est fixé par arrêté.") },
+      ]),
+    )
+    expect(candidates.map((c) => c.sourceId)).toEqual([fiscal.id])
+    expect(candidates[0]?.proof.occurrences).toEqual([expect.objectContaining({ cited: 'fixé par arrêté' })])
+  })
+
   test('conserve à indice faible les délégations passives facultatives', () => {
     const { candidates } = decretAttendu.scan(
       ctxOf([
@@ -1063,6 +1128,45 @@ describe('decret-attendu', () => {
       versions_non_examinees: 1,
     })
     expect(incomplete).toEqual([law.id])
+  })
+
+  test('compte le rattachement inconnu à la date de projection sans lire ses citations', () => {
+    const unplaced = {
+      ...regulatory,
+      textId: TEXT_B,
+      num: '10',
+      cgiAnnex: null,
+      html: p("Voir l'article L. 100-1 du code de la sécurité sociale."),
+    }
+    const { candidates, incomplete } = decretAttendu.scan(
+      ctxOf([law, unplaced], [link(unplaced.id, law.id, law.num)]),
+    )
+    expect(candidates.map((c) => [c.sourceId, c.signal])).toEqual([[law.id, 'faible']])
+    expect(candidates[0]?.proof.codes_scanned).toContainEqual({
+      code: 'CGI',
+      date: CODES_FIXTURE[1]?.asOf,
+      articles_reglementaires: 0,
+      versions_non_examinees: 1,
+    })
+    expect(incomplete).toEqual([law.id])
+  })
+
+  test('une date qui précise la loi citée ne date pas l’arrêté', () => {
+    const { candidates } = decretAttendu.scan(
+      ctxOf([
+        {
+          ...law,
+          html: p(
+            'La liste est fixée par arrêté du ministre chargé des finances en application de la loi du 20 juin 2000.',
+          ),
+        },
+        {
+          ...fiscal,
+          html: p('La liste est fixée par arrêté du ministre chargé des finances du 20 juin 2000.'),
+        },
+      ]),
+    )
+    expect(candidates.map((c) => [c.sourceId, c.signal])).toEqual([[law.id, 'moyen']])
   })
 
   test('distingue un arrêté daté après la qualification du ministre d’une délégation', () => {
