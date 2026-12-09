@@ -17,6 +17,7 @@ const ROUTES = [
   '/taches?role=oracle',
   '/live',
   '/methode',
+  '/perspectives',
   '/anomalies',
   '/anomalies/arrondis',
   '/journal',
