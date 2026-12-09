@@ -230,10 +230,22 @@ export function coveredSource(
   sourceId: unknown,
   uncovered: ReadonlySet<string>,
   covered: ReadonlySet<string> | undefined,
+  scope?: unknown,
 ): boolean {
   if (typeof sourceId !== 'string') return covered === undefined
   if (uncovered.has(sourceId)) return false
-  return covered === undefined || covered.has(sourceId)
+  if (covered === undefined) return true
+  // Le champ consigné dans le certificat doit avoir été exécuté, pas seulement un autre champ de l'article.
+  return typeof scope === 'string' && scope !== ''
+    ? covered.has(`${sourceId}#${scope}`)
+    : covered.has(sourceId)
+}
+
+/** Champ d'application consigné dans le certificat d'un finding Catala, s'il y en a un. */
+export function certificateScope(certificate: unknown): string | undefined {
+  const scope = (certificate as { proof?: { translation?: { scope?: unknown } } } | null)?.proof?.translation
+    ?.scope
+  return typeof scope === 'string' ? scope : undefined
 }
 
 async function reconcileVersion(
@@ -271,7 +283,7 @@ async function reconcileVersion(
     if (!code || !codes.has(code)) continue
 
     const present = produced.has(fp)
-    if (!present && !coveredSource(sourceId, uncovered, covered)) continue
+    if (!present && !coveredSource(sourceId, uncovered, covered, certificateScope(row.certificate))) continue
     // Un finding `rejected` est déjà écarté par un verdict humain et présenté au cimetière : sa disparition
     // ne change rien et ne bloque pas le balayage. C'est la transition qui débloque un finding
     // `qualified` ou `published` disparu : le mainteneur le rejette, puis relance le balayage.

@@ -213,9 +213,12 @@ test('les sources couvertes sont celles des traductions exécutées en entier', 
     ...result([]),
     records: [...result([]).records, { file: 'cgi/a.catala_fr', status: 'fin' as const }],
   }
+  // Chaque article, et chaque champ exécuté de cet article.
   expect(scanFuzzRun(ctx, { results: [done] }, meta).covered).toEqual([
     'LEGIARTI000000000001',
+    'LEGIARTI000000000001#A',
     'LEGIARTI000000000002',
+    'LEGIARTI000000000002#A',
   ])
   // Plus aucune traduction : aucune source couverte, donc rien n'est retiré.
   expect(scanFuzzRun(ctx, { results: [] }, meta).covered).toEqual([])
@@ -358,4 +361,23 @@ describe('catala-defauts : falaises locales', () => {
     }
     expect(scanFuzzRun(ctx, { results: [done] }, meta).incomplete).toEqual(['LEGIARTI000000000099'])
   })
+})
+
+test('un échec inattendu de la sonde de falaise rend la traduction incomplète', () => {
+  const sonde = {
+    ...result([]),
+    records: [
+      {
+        file: 'cgi/a.catala_fr',
+        scope: 'A',
+        status: 'ok' as const,
+        stats: { appels: 10, sonde_echecs: 1 },
+        errors: [],
+      },
+      { file: 'cgi/a.catala_fr', status: 'fin' as const },
+    ],
+  }
+  const scan = scanFuzzRun(ctx, { results: [sonde] }, meta)
+  expect(scan.incomplete).toEqual(['LEGIARTI000000000001', 'LEGIARTI000000000002'])
+  expect(scan.covered).toEqual([])
 })

@@ -9,6 +9,7 @@ import { canonicalJson, hashOf } from './certificate.ts'
 import { fingerprintOf, pinnedStates } from './certificate-builder.ts'
 import { loadContext } from './context.ts'
 import { detectorByName } from './detectors/index.ts'
+import { certificateScope, coveredSource } from './run.ts'
 import { detectorId, runDetector } from './types.ts'
 
 export type ReplayVerdict = 'identique' | 'différente' | 'introuvable' | 'non_concluant'
@@ -115,9 +116,12 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
     stored: cert.pinned?.legi_state ?? null,
     current,
   }
-  const uncovered =
-    result.incomplete?.includes(cert.source_id) ||
-    (result.covered !== undefined && !result.covered.includes(cert.source_id))
+  const uncovered = !coveredSource(
+    cert.source_id,
+    new Set(result.incomplete ?? []),
+    result.covered ? new Set(result.covered) : undefined,
+    certificateScope(cert),
+  )
   if (!match && uncovered) {
     return {
       ...base,

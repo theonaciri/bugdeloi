@@ -194,7 +194,9 @@ export function scanFuzzRun(
                 x.status === 'scope_introuvable' ||
                 // Aucun champ hors `#[test]` : rien n'a été exécuté, la source n'est pas couverte.
                 x.status === 'aucun_champ' ||
-                Boolean(x.stats?.generation),
+                Boolean(x.stats?.generation) ||
+                // La sonde de falaise a échoué hors erreur Catala : une falaise existante a pu échapper.
+                Number(x.stats?.sonde_echecs ?? 0) > 0,
             ),
         )
         .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
@@ -215,8 +217,18 @@ export function scanFuzzRun(
     ),
   ].sort()
   // Sources effectivement exécutées en entier : seule leur disparition vaut correction.
-  const covered = [...new Set(run.results.flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti)))]
-    .filter((id) => !incomplete.includes(id))
+  // Chaque champ exécuté est aussi déclaré (`LEGIARTI#champ`) : un finding dont le champ n'est plus exécuté
+  // (devenu `#[test]`, renommé) n'est pas couvert, même si un autre champ de l'article l'est.
+  const covered = [
+    ...new Set(
+      run.results.flatMap((r) => {
+        const ids = articleHeaders(r.source).map((h) => h.legiarti)
+        const scopes = r.records.filter((x) => x.status === 'ok' && x.scope).map((x) => x.scope as string)
+        return [...ids, ...ids.flatMap((id) => scopes.map((s) => `${id}#${s}`))]
+      }),
+    ),
+  ]
+    .filter((key) => !incomplete.includes(key.split('#')[0] as string))
     .sort()
   return {
     candidates,

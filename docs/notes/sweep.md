@@ -58,9 +58,12 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
      limite de chemins) ; on les consigne dans le compte rendu du retour arrière. Une preuve différente ne
      justifie ni retrait ni rejet ;
    - `introuvable` : l'empreinte n'est plus produite par une exécution qui a couvert la source.
-     `catala-defauts` déclare les sources exécutées en entier (`covered`). Une source qu'aucune traduction
-     n'exécute plus (traduction supprimée, en-tête illisible), un échec, ou une traduction sans champ hors
-     `#[test]` ne sont donc jamais réconciliés : leurs findings restent actifs et le rejeu est `non_concluant`.
+     `catala-defauts` déclare les sources exécutées en entier et chacun de leurs champs exécutés (`covered`,
+     `LEGIARTI#champ`). Le champ consigné dans le certificat doit y figurer. Une source qu'aucune traduction
+     n'exécute plus (traduction supprimée, en-tête illisible), un champ qui ne s'exécute plus alors qu'un autre
+     champ de l'article tourne (devenu `#[test]`, renommé), un échec, un échec inattendu de la sonde de
+     falaise (`sonde_echecs`), ou une traduction sans champ hors `#[test]` ne sont donc jamais réconciliés :
+     leurs findings restent actifs et le rejeu est `non_concluant`.
      Pour `candidate` et `reproduced`, on publie une nouvelle version supérieure et on relance `run`, qui
      retire le finding ; pour `qualified` et `published`, on passe à l'étape 2 ;
    - `non_concluant` : le rejeu n'a pas pu conclure (source incomplète, outil absent). Ce n'est pas la preuve
