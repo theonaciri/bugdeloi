@@ -3,8 +3,7 @@
  *
  * Un article en vigueur emploie une notion « au sens de l'article N » (« une rémunération au sens de
  * l'article L. 242-1 »). On contrôle que la version de l'article N applicable à la même date emploie
- * encore cette notion. Sinon, le renvoi ne désigne plus l'article qui définit la notion : la définition
- * a été déplacée, renumérotée ou supprimée sans que le renvoi suive.
+ * cette notion. Son absence donne un candidat.
  *
  * Lecture :
  * - seule une citation isolée (« de l'article N », pas une liste ni une plage) est jugée, dans la même
@@ -21,13 +20,13 @@
  * citant a lui-même une version à venir qui commence au plus tard à cette date, la date n'est pas jugée
  * (le renvoi peut y être corrigé) et elle est comptée à part.
  *
- * Force de l'indice : `moyen` si une autre version connue de l'article cité (en vigueur ou à venir)
- * contient la notion — le texte l'a donc employée puis abandonnée ; `faible` sinon.
+ * Force de l'indice : `moyen` si une autre version effectivement comparée contient la notion,
+ * indépendamment de l'ordre des versions. L'indice est `faible` dans les autres cas.
  */
 import { isInForce, legifranceArticleUrl } from '@bugdeloi/core/legi'
 import { legalUnit, lineageRef, versionRef } from '../certificate.ts'
-import { citationsOf, type TextCitation } from '../citations.ts'
-import { inForceWithNum, lineagesWithNum } from '../resolve.ts'
+import { citationsOf, normalizeNum, type TextCitation } from '../citations.ts'
+import { lineagesWithNum } from '../resolve.ts'
 import { excerptAround } from '../text.ts'
 import type {
   Candidate,
@@ -41,7 +40,7 @@ import type {
 import { targetTextId } from './ref-morte-texte.ts'
 
 export const NAME = 'definitions'
-export const VERSION = '1.1.0'
+export const VERSION = '1.1.1'
 
 const AU_SENS =
   /(?:^|[\s(])([^\s,;:().«»]+(?:\s+[^\s,;:().«»]+){0,6})\s+au sens (?:du [^\s,;]+ |de l'alinéa [^\s,;]+ |des? [^\s,;]+ (?:alinéas? )?)?de l'$/u
@@ -77,19 +76,25 @@ export function mentions(text: string, words: string[]): boolean {
 
 const OPEN_END = (d: string | null) => !d || d === '2999-01-01'
 
-/** Versions de l'article cité à juger : en vigueur, puis à venir tant que la source est en vigueur. */
+const bearsNumber = (version: Version, num: string) =>
+  version.num !== null && normalizeNum(version.num) === num
+
+/** Versions portant le numéro cité à juger, tant que la source est en vigueur. */
 function datedTargets(
   lineage: Lineage,
   source: Version,
   asOf: string,
+  num: string,
 ): Array<{ date: string; version: Version }> {
   const out: Array<{ date: string; version: Version }> = []
   // Version applicable à la date de projection de la source (les codes peuvent être projetés à des
   // dates différentes) ; sans texte chargé, la date n'est pas jugée.
-  const current = lineage.versions.find((v) => isInForce(v, asOf) && v.contentText !== '')
+  const current = lineage.versions.find(
+    (v) => bearsNumber(v, num) && isInForce(v, asOf) && v.contentText !== '',
+  )
   if (current) out.push({ date: asOf, version: current })
   for (const v of lineage.versions) {
-    if (!v.dateDebut || v.dateDebut <= asOf || v.contentText === '') continue
+    if (!bearsNumber(v, num) || !v.dateDebut || v.dateDebut <= asOf || v.contentText === '') continue
     // Seule une version qui peut entrer en vigueur est une cible (pas un `MODIFIE` à fin ouverte…).
     if (!isInForce(v, v.dateDebut)) continue
     if (!OPEN_END(source.dateFin) && v.dateDebut >= (source.dateFin as string)) continue
@@ -126,11 +131,17 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
       stats.renvois_au_sens++
       const textId = targetTextId(ctx, source, c)
       if (!textId) continue
-      const lineage = inForceWithNum(lineagesWithNum(ctx, textId, c.num), c.num)[0]
+      const lineages = lineagesWithNum(ctx, textId, c.num)
+      const lineage =
+        lineages.find((l) => l.versions.some((v) => bearsNumber(v, c.num) && isInForce(v, asOf))) ??
+        lineages.find((l) =>
+          l.versions.some(
+            (v) => bearsNumber(v, c.num) && v.dateDebut && v.dateDebut > asOf && isInForce(v, v.dateDebut),
+          ),
+        )
       if (!lineage) continue
       stats.renvois_resolus++
-      const judged = datedTargets(lineage, source, asOf)
-      for (const { date, version } of judged) {
+      const judged = datedTargets(lineage, source, asOf, c.num).filter(({ date }) => {
         const sourceChanges =
           date > asOf &&
           (sourceLineage?.versions ?? []).some(
@@ -142,10 +153,10 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
               // Une version mort-née, annulée ou non entrée en vigueur ne remplace pas la source.
               isInForce(v, v.dateDebut),
           )
-        if (sourceChanges) {
-          stats.dates_source_modifiee++
-          continue
-        }
+        if (sourceChanges) stats.dates_source_modifiee++
+        return !sourceChanges
+      })
+      for (const { date, version } of judged) {
         stats.dates_jugees++
         if (mentions(version.contentText, notion.words)) {
           stats.notions_presentes++
@@ -223,6 +234,6 @@ export const detector: Detector = {
   family: 'texte',
   types: ['NUMEROTATION'],
   describe:
-    "Notions employées « au sens de l'article N » alors que la version de l'article N applicable à la même date n'emploie plus aucun de leurs mots.",
+    "Notions employées « au sens de l'article N » alors que la version de l'article N applicable à la même date n'emploie aucun de leurs mots.",
   scan,
 }

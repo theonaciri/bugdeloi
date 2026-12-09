@@ -35,8 +35,8 @@ export interface ContextInput {
   articles: ArticleRow[]
   contents: ContentRow[]
   /**
-   * Contenu des versions hors vigueur à la date de projection de leur code, mais à venir ou en vigueur à la
-   * date de projection d'un autre code : lu par les détecteurs qui jugent une autre date que celle du code.
+   * Contenu des versions hors vigueur à la projection de leur code, mais à venir ou en vigueur à partir
+   * d'une projection possible du code citant.
    */
   upcomingContents?: ContentRow[]
   citations: LinkRow[]
@@ -99,7 +99,7 @@ export function buildContext(input: ContextInput): SweepContext {
   const codeByText = new Map(input.codes.map((c) => [c.textId, c.code]))
   const contents = new Map(input.contents.map((c) => [c.id, c]))
   const upcomingContents = new Map((input.upcomingContents ?? []).map((c) => [c.id, c]))
-  const projections = [...new Set(input.codes.map((c) => c.asOf))]
+  const projections = [...new Set(asOfByText.values())]
 
   const versions = new Map<string, Version>()
   for (const a of input.articles) {
@@ -107,7 +107,9 @@ export function buildContext(input: ContextInput): SweepContext {
     const inForce = asOf ? isInForce(a, asOf) : false
     const content = inForce ? contents.get(a.id) : undefined
     const upcoming =
-      !inForce && asOf && ((a.dateDebut && a.dateDebut > asOf) || projections.some((d) => isInForce(a, d)))
+      !inForce &&
+      asOf &&
+      projections.some((date) => (a.dateDebut && a.dateDebut > date) || isInForce(a, date))
         ? upcomingContents.get(a.id)
         : undefined
     versions.set(a.id, {

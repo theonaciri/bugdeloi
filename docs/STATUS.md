@@ -36,7 +36,7 @@
 | C0.9 · Corpus IR et OpenFisca                                | codex/gpt-6.2-sol (medium)               | 1 794 foyers, 641 écarts par sortie, 2 candidats locaux                                                                                                                                                                                                                                                               | `packages/compare`, `replications/c0.9-compare/REPORT.md`                                                         |
 | C0.10 · Corpus IR et code M de la DGFiP                      | codex/gpt-6.2-sol + claude-opus-5-5      | Revenus 2025, 1 794 foyers, 508 écarts Catala–M, 170 écarts bruts OpenFisca–M, 3 candidats locaux (arrondis, jusqu’à 61 €)                                                                                                                                                                                            | `infra/mlang`, `packages/compare`, `replications/c0.10-dgfip/REPORT.md`                                           |
 | CADUC · Périodes échues et montants en francs                | openai / gpt-6.2-sol (medium)            | Balayage à blanc au 09/12/2026 sur 13 946 articles du CGI, du CSS et du CCH. 223 candidats pour période échue et 16 pour des mentions monétaires en francs.                                                                                                                                                           | `packages/sweep`, `docs/notes/sweep.md`                                                                           |
-| NUMEROTATION · Notion définie ailleurs (`definitions`)       | claude-opus-5-5                          | Balayage à blanc au 09/12/2026 : 431 renvois « au sens de l'article N » résolus, 9 candidats (4 moyens : l'« impayé » de R. 824-1 du CCH n'y est plus défini à compter du 01/01/2027).                                                                                                                                | `packages/sweep`, `docs/notes/sweep.md`                                                                           |
+| NUMEROTATION · Notion définie ailleurs (`definitions`)       | claude-opus-5-5 + openai / gpt-6.2-sol   | Balayage à blanc avec `1.1.0` au 09/12/2026, 431 renvois résolus et 9 candidats, dont 4 d'indice moyen. La version `1.1.1` corrige les contrôles des dates et du numéro cité.                                                                                                                                         | `packages/sweep`, `docs/notes/sweep.md`                                                                           |
 
 | Chaîne du revenu disponible (FALAISE réelles) | codex/gpt-6.2-sol + claude-opus-5-5 | Plan rédigé ([note](notes/chaine-revenu-disponible.md)) ; premier incrément (paie brute → net après IR, seuil du CGI 1657) en PR #282 | `docs/notes/chaine-revenu-disponible.md` |
 
@@ -46,7 +46,10 @@
   la version de l'article N applicable à la même date, aujourd'hui ou à l'entrée en vigueur d'une version à venir,
   emploie encore la notion. Les candidats sont classés NUMEROTATION, sous-type `renvoi_sans_definition`, sans
   nouveau type de constat. Le contexte du balayage charge pour cela le texte des versions à venir.
-  Voir [les règles du détecteur](notes/sweep.md#notions-définies-dans-un-autre-article-definitions).
+  La révision `1.1.1` (PR #285) résout la lignée à partir de la projection du code citant,
+  conserve les textes intermédiaires et contrôle le numéro à chaque date jugée. L'indice
+  `moyen` utilise les seules versions effectivement comparées. Famille OpenAI, modèle déclaré
+  `gpt-6.2-sol`. Voir [les règles du détecteur](notes/sweep.md#notions-définies-dans-un-autre-article-definitions).
 - 2026-12-09 — **Arrondir la cotisation et la décote avant le seuil de recouvrement.**
   Le rejeu de `chaine-revenu@1.0.0` reproduit le passage de 0 € à 61 € recouvrés pour une
   paie brute de décembre passant de 2 148 € à 2 149 € (revenus 2025). À 2 149 €, Catala
@@ -427,6 +430,8 @@
 
 ## Pièges connus
 
+- Définitions : une version citée peut commencer et finir entre les projections de deux codes.
+  Son texte reste nécessaire pour juger la date de son entrée en vigueur.
 - CADUC : « jours francs » et un numéro suivi d’un « F » dans un renvoi ne désignent pas la monnaie.
 - Constats : une détection ancienne peut exister dans `finding` sans événement individuel. Le flux
   Atom utilise alors la date de la fiche pour la détection ou le retrait, tandis que le journal

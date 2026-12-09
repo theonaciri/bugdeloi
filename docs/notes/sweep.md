@@ -151,8 +151,8 @@ dates ± 1 jour, durées en mois ou en années comme le veut `corpus/CATALA.md`)
 ## Notions définies dans un autre article (`definitions`)
 
 Un article en vigueur qui emploie une notion « au sens de l'article N » renvoie à la définition que
-donne l'article N. Le détecteur contrôle que la version de N applicable à la même date emploie encore
-la notion. Sinon, il produit un candidat NUMEROTATION de sous-type `renvoi_sans_definition`.
+donne l'article N. Le détecteur `definitions@1.1.1` cherche la notion dans la version de N applicable à
+la même date. Si elle est absente, il produit un candidat NUMEROTATION de sous-type `renvoi_sans_definition`.
 
 - Seule une citation isolée est jugée, avec la résolution de `ref-morte-texte` (même code, « du présent
   code » ou l'un des trois codes nommés). Les listes et les plages sont ignorées.
@@ -160,21 +160,22 @@ la notion. Sinon, il produit un candidat NUMEROTATION de sous-type `renvoi_sans_
   5 lettres hors liste d'arrêt. Elle est présente si le texte cité contient le préfixe de 6 lettres, sans
   accents, d'un de ces mots. Une forme voisine suffit (« domiciliés » / « domicile ») ; une famille de mots
   différente (« reçus » / « réception ») donne un faux positif, publié avec son indice faible.
-- Dates jugées : la date de projection, puis le début de chaque version à venir de l'article cité tant
-  que l'article citant reste en vigueur. Le contexte charge pour cela le texte des versions à venir.
-  La version jugée est celle applicable à la date de projection du code citant. Une version à venir
-  n'est retenue, côté cité comme côté citant, que si elle peut entrer en vigueur (`isInForce` à sa date de
-  début : ni mort-née, ni annulée, ni `MODIFIE` à fin ouverte).
+- Le détecteur cherche une lignée qui porte le numéro à la projection du code citant, puis, à défaut,
+  une lignée qui pourra le porter plus tard. Il juge la version applicable à cette projection et les
+  versions suivantes de cette lignée à leur date de début, tant que la version citante s'applique.
+  Chaque version jugée doit porter le numéro cité. Le contexte charge aussi le texte des versions
+  intermédiaires dont l'intervalle ne recouvre aucune projection. Côté cité comme côté citant, une
+  version à venir doit satisfaire `isInForce` à sa date de début.
 - L'empreinte désigne l'article citant, la version citée et la notion, sans la date de projection : une
   nouvelle projection ne recrée pas le même constat.
-- Indice `moyen` si une autre version connue de l'article cité contient la notion (le texte l'a
-  employée puis abandonnée) ; `faible` sinon.
+- L'indice est `moyen` si une autre version effectivement comparée contient la notion, indépendamment
+  de l'ordre des versions. Il est `faible` dans les autres cas.
 
-Premier passage (projection du 09/12/2026) : 431 renvois résolus, 9 candidats. Quatre renvois à
-l'« impayé » de l'article R. 824-1 du CCH (R843-6 et trois annexes de conventions types) perdent leur
-définition le 01/01/2027, date à laquelle la nouvelle version de R. 824-1 ne le définit plus. Deux renvois
-du CSS (L133-5-6, L311-3) à la « rémunération au sens de l'article L. 242-1 » visent une version qui
-emploie « revenus d'activité ».
+Le premier passage avec `definitions@1.1.0`, à la projection du 09/12/2026, a résolu 431 renvois et
+produit 9 candidats. Quatre renvois à l'« impayé » de l'article R. 824-1 du CCH (R843-6 et trois
+annexes de conventions types) visent une version qui ne contient aucun des préfixes cherchés à
+compter du 01/01/2027. Deux renvois du CSS (L133-5-6, L311-3) à la « rémunération au sens de
+l'article L. 242-1 » visent une version qui emploie « revenus d'activité ».
 
 ## Pièges LEGI rencontrés
 
