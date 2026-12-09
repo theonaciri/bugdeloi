@@ -31,9 +31,19 @@ de celle épinglée dans le certificat.
 antérieure du détecteur. Revenir à l'ancien code ne retire donc rien : les findings écrits par la version
 fautive restent actifs. On ne revient jamais en arrière. On publie une version corrigée de numéro supérieur
 (au moins un correctif `x.y.z+1`), puis on relance `run` sur les codes concernés. Les empreintes absentes du
-nouveau balayage passent à `withdrawn` avec le motif `detector_fix`. Les findings déjà `qualified` ou
-`published` bloquent le balayage et sont signalés au mainteneur, qui les écarte par un verdict. Cette
-procédure revient à la personne qui a déployé le détecteur.
+nouveau balayage passent à `withdrawn` avec le motif `detector_fix`. Cette procédure revient à la personne
+qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les deux contrôles suivants.
+
+1. **Articles laissés de côté.** Un article listé dans `incomplete` n'est pas réconcilié : ses findings
+   restent actifs. Pour `catala-defauts`, une falaise non rattachée (définitions homonymes) produit ce cas.
+   On la repère dans la sortie `run --json` (ou dans `sweep_run.outcomes`), sous
+   `notes.erreurs_sans_article`, avec `kind: 'falaise'` et le fichier. Après avoir levé l'homonymie dans la
+   traduction, on relance `run --codes <code> --detectors catala-defauts`. On vérifie ensuite avec
+   `list --type FALAISE --status candidate` qu'aucun finding erroné de ce fichier ne reste actif.
+2. **Findings protégés.** Un finding `qualified`, `published` ou `rejected` que la version corrigée ne
+   reproduit plus bloque le balayage. L'erreur `Balayage bloqué` en donne la liste dans `sweep_run.error`, et
+   rien n'est écrit. Aucune transition prise en charge ne lève aujourd'hui ce blocage, même pour un finding
+   déjà `rejected` (voir « Reste à faire »). Le retour arrière s'arrête alors et passe au mainteneur.
 
 ## Structure du paquet
 
@@ -169,6 +179,9 @@ Le tirage change si le jeu de candidats change : figer les détecteurs avant de 
 
 ## Reste à faire
 
+- Transition prise en charge pour un finding protégé que la version corrigée d'un détecteur ne reproduit
+  plus. Aujourd'hui, même un verdict de rejet ne débloque pas le balayage, car `rejected` reste protégé par
+  la réconciliation.
 - Détecter les renvois vers des **alinéas inexistants** (PLAN C0.2) : non couvert, il faut un modèle des subdivisions.
 - Plages : seules les bornes sont lues ; les articles intermédiaires d'une plage ne sont pas jugés.
 - Étendre la résolution aux codes cités mais non ingérés quand d'autres codes seront chargés.

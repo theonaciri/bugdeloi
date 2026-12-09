@@ -157,7 +157,7 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
 
     const mentions = [...text.matchAll(FRANCS)]
     const citations = mentions.some((match) => match.groups?.symbol)
-      ? extractCitations(original.replace(/(?<![\p{L}])Article(s?)(?![\p{L}])/gu, 'article$1'))
+      ? extractCitations(original.replace(/(?<![\p{L}])articles?(?![\p{L}])/giu, (mot) => mot.toLowerCase()))
       : []
     const currency = mentions
       .filter((match) => {

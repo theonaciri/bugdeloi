@@ -658,6 +658,7 @@ describe('caduc', () => {
             'Le montant est de 100 000 F et s’exprime en francs.',
             'La conversion en euros reste possible.',
             'Article 223 B et 223 F du code.',
+            'ARTICLE 223 B et 223 F du code.',
           ),
         },
         { ...other, html: p('Le montant est de 30.000 F.') },
