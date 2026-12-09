@@ -11,7 +11,7 @@ export interface SandboxOptions {
   network: false
 }
 
-interface SandboxResult {
+export interface SandboxResult {
   exitCode: number
   stdout: string
   stderr: string

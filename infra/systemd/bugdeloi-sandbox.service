@@ -1,0 +1,24 @@
+# BugDeLoi — service local d'exécution Catala (Podman rootless)
+# Unité utilisateur (installée dans ~/.config/systemd/user/ pour le compte ubuntu) :
+# permet à bugdeloi-web de conserver son durcissement systemd (NoNewPrivileges,
+# ProtectHome=read-only, MemoryMax=768M) tout en exécutant Catala dans un conteneur
+# Podman rootless isolé. Écoute strictement sur la boucle locale (127.0.0.1:19071).
+[Unit]
+Description=BugDeLoi - service local de sandbox Catala
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/bugdeloi/current
+Environment=PATH=%h/.bun/bin:/usr/local/bin:/usr/bin:/bin
+Environment=NODE_ENV=production
+Environment=BUGDELOI_SANDBOX_HOST=127.0.0.1
+Environment=BUGDELOI_SANDBOX_PORT=19071
+ExecStart=%h/.bun/bin/bun packages/runner/src/server.ts
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+Nice=5
+
+[Install]
+WantedBy=default.target
