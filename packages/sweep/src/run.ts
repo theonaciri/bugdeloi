@@ -81,6 +81,10 @@ export function collectCandidates(ctx: SweepContext, detectors: Detector[], code
   const out: Collected[] = []
   const results: Array<{ detector: Detector; result: ScanResult; durationMs: number }> = []
   for (const detector of detectors) {
+    if (detector.prepare)
+      throw new Error(
+        `${detector.name} exige une étape préalable asynchrone : utilisez runSweep ou runDetector.`,
+      )
     const t0 = performance.now()
     const result = detector.scan(ctx, { codes })
     results.push({ detector, result, durationMs: Math.round(performance.now() - t0) })

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { selectTranslation } from '../detectors/catala-defauts.ts'
+import { detector, selectTranslation } from '../detectors/catala-defauts.ts'
 import { ctxOf } from '../fixtures.ts'
+import { collectCandidates } from '../run.ts'
 import { articleAt, articleHeaders, excerpt, scanFuzzRun } from './candidates.ts'
 import { type FileResult, parseHarnessOutput } from './fuzz.ts'
 
@@ -221,6 +222,12 @@ test("un champ non exécuté rend la traduction incomplète, et une empreinte en
 test('--codes et le rejeu restreignent les traductions exécutées', () => {
   expect(selectTranslation(ctx, {}, SOURCE)).toBe(true)
   expect(selectTranslation(ctx, { codes: new Set(['CCH']) }, SOURCE)).toBe(false)
+  const unknown = SOURCE.replace('LEGIARTI000000000001', 'LEGIARTI000000000099')
+  expect(selectTranslation(ctx, { codes: new Set(['CCH']) }, unknown)).toBe(true)
   expect(selectTranslation(ctx, { only: new Set(['LEGIARTI000000000002']) }, SOURCE)).toBe(true)
   expect(selectTranslation(ctx, { only: new Set(['LEGIARTI000000000099']) }, SOURCE)).toBe(false)
+})
+
+test('collectCandidates refuse un détecteur qui exige une étape préalable', () => {
+  expect(() => collectCandidates(ctx, [detector])).toThrow()
 })

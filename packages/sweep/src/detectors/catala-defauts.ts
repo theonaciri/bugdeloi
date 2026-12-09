@@ -23,9 +23,11 @@ export function selectTranslation(ctx: SweepContext, options: ScanOptions, sourc
   if (options.only && !ids.some((id) => options.only?.has(id))) return false
   if (options.codes) {
     const codes = options.codes
+    // Un article absent de la base garde la traduction : son code est inconnu, et une source non
+    // exécutée ne doit pas être réconciliée comme si elle l'avait été.
     return ids.some((id) => {
       const code = ctx.versions.get(id)?.code
-      return code !== undefined && codes.has(code)
+      return code === undefined || codes.has(code)
     })
   }
   return true
