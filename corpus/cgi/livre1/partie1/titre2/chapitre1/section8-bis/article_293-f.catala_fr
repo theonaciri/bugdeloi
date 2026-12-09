@@ -26,6 +26,7 @@ déclaration champ d'application OptionPaiementTVAFranchise:
   entrée date_de_déclaration contenu optionnel de date
   entrée dénonciation_à_l_expiration contenu booléen
   entrée remboursement_271_pendant_ou_à_l_issue contenu booléen
+  interne période_ouverte contenu booléen
   résultat faculté contenu booléen
   résultat début_et_fin_de_période contenu OptionPaiementTVAFranchisePériode
   résultat renouvellement contenu OptionPaiementTVAFranchiseRenouvellement
@@ -63,15 +64,29 @@ champ d'application OptionPaiementTVAFranchise:
       sinon OptionPaiementTVAFranchisePériode { -- début: Absent -- fin: Absent }
     -- Absent : OptionPaiementTVAFranchisePériode { -- début: Absent -- fin: Absent }
 
-  # CGI, article 293 F, II, troisième alinéa : reconduction de plein droit après un remboursement ; sinon
-  # reconduction tacite, sauf dénonciation à l'expiration de la période.
-  définition renouvellement égal à
+  # CGI, article 293 F, II, première phrase : une période n'existe que si l'option a pris effet.
+  définition période_ouverte égal à
     selon début_et_fin_de_période.début sous forme
-    -- Absent : SansObjet
-    -- Présent contenu début_de_période :
-      si remboursement_271_pendant_ou_à_l_issue alors ReconductionDePleinDroit
-      sinon si dénonciation_à_l_expiration alors Dénonciation
-      sinon ReconductionTacite
+    -- Présent contenu début_de_période : vrai
+    -- Absent : faux
+
+  # CGI, article 293 F, II, deuxième alinéa : option renouvelable par tacite reconduction.
+  étiquette reconduction_tacite
+  définition renouvellement sous condition période_ouverte conséquence égal à ReconductionTacite
+
+  # CGI, article 293 F, II, deuxième alinéa, « sauf dénonciation à l'expiration de chaque période ».
+  étiquette dénonciation_à_l_expiration
+  exception reconduction_tacite
+  définition renouvellement sous condition période_ouverte et dénonciation_à_l_expiration conséquence égal à Dénonciation
+
+  # CGI, article 293 F, II, deuxième alinéa, « Toutefois, elle est reconduite de plein droit » après un
+  # remboursement de taxe prévu à l'article 271 : cette reconduction l'emporte sur la dénonciation.
+  exception dénonciation_à_l_expiration
+  définition renouvellement sous condition période_ouverte et remboursement_271_pendant_ou_à_l_issue
+    conséquence égal à ReconductionDePleinDroit
+
+  # CGI, article 293 F, II : pas de période, donc pas de renouvellement à qualifier.
+  définition renouvellement sous condition non période_ouverte conséquence égal à SansObjet
 
   # CGI, article 293 F, III : option et dénonciation déclarées au service des impôts.
   définition service_destinataire égal à ServiceDesImpôts
@@ -88,6 +103,8 @@ déclaration champ d'application TestOptionPaiementTVAFranchise:
   sans_déclaration champ d'application OptionPaiementTVAFranchise
   non_éligible champ d'application OptionPaiementTVAFranchise
   dernier_jour champ d'application OptionPaiementTVAFranchise
+  remboursement_sans_dénonciation champ d'application OptionPaiementTVAFranchise
+  remboursement_sans_déclaration champ d'application OptionPaiementTVAFranchise
 
 champ d'application TestOptionPaiementTVAFranchise:
   # LEGIARTI000006304492, date de début de la version : le cas s'applique dès le premier jour.
@@ -211,6 +228,26 @@ champ d'application TestOptionPaiementTVAFranchise:
   assertion déclaration_après_abrogation.début_et_fin_de_période.début = Absent
   assertion déclaration_après_abrogation.début_et_fin_de_période.fin = Absent
   assertion (selon déclaration_après_abrogation.renouvellement sous forme
+    -- SansObjet : vrai
+    -- n'importe quel : faux)
+  # LEGIARTI000006304492, date de début de la version : le cas s'applique dès le premier jour.
+  définition remboursement_sans_dénonciation.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remboursement obtenu sans dénonciation : la reconduction de plein droit n'est pas une dérogation à la tacite reconduction, elle est seulement confirmée.
+  définition remboursement_sans_dénonciation.appréciation_assujetti_éligible_293_b égal à vrai
+  définition remboursement_sans_dénonciation.date_de_déclaration égal à Présent contenu |2000-12-15|
+  définition remboursement_sans_dénonciation.dénonciation_à_l_expiration égal à faux
+  définition remboursement_sans_dénonciation.remboursement_271_pendant_ou_à_l_issue égal à vrai
+  assertion (selon remboursement_sans_dénonciation.renouvellement sous forme
+    -- ReconductionDePleinDroit : vrai
+    -- n'importe quel : faux)
+  # LEGIARTI000006304492, date de début de la version : le cas s'applique dès le premier jour.
+  définition remboursement_sans_déclaration.date_d_application égal à |1999-03-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remboursement sans option déclarée : aucune période, donc pas de reconduction.
+  définition remboursement_sans_déclaration.appréciation_assujetti_éligible_293_b égal à vrai
+  définition remboursement_sans_déclaration.date_de_déclaration égal à Absent
+  définition remboursement_sans_déclaration.dénonciation_à_l_expiration égal à faux
+  définition remboursement_sans_déclaration.remboursement_271_pendant_ou_à_l_issue égal à vrai
+  assertion (selon remboursement_sans_déclaration.renouvellement sous forme
     -- SansObjet : vrai
     -- n'importe quel : faux)
 ```
