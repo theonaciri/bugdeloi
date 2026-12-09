@@ -83,13 +83,13 @@ describe('C0.8 · génération des foyers', () => {
         .filter((s) => s.id.startsWith('ir-celibataire-') && !s.agesEnfants.length)
         .map((s) => s.revenuEuros),
     )
-    // 17 593 € : falaise de 61 € consignée dans replications/c0.6/REPORT.md.
-    for (const seuil of [11_600, 17_593, 29_579, 84_577, 181_917]) {
+    // 17 596 € : premier RNI recouvrable après les arrondis du CGI 1657.
+    for (const seuil of [11_600, 17_596, 29_579, 84_577, 181_917]) {
       for (const revenu of [seuil - 1, seuil, seuil + 1]) expect(revenus.has(revenu)).toBe(true)
     }
   })
 
-  test('trouve la bascule de 61 € au premier euro où l’impôt est recouvré', () => {
+  test('trouve le premier RNI dont la cotisation atteint le seuil de 61 €', () => {
     const celibataire = foyer({ domaine: 'ir', situationFamiliale: 'Célibataire', agesEnfants: [] })
     const seuils = seuilsIR({
       situationFamiliale: 'Célibataire',
@@ -97,9 +97,9 @@ describe('C0.8 · génération des foyers', () => {
       appreciationVitSeul: false,
       domicileFiscal: 'Métropole',
     })
-    expect(seuils).toContain(17_593)
-    expect(calculerIRLocal({ ...celibataire, revenuEuros: 17_592 }).impotRevenu).toBe(0)
-    expect(calculerIRLocal({ ...celibataire, revenuEuros: 17_593 }).impotRevenu).toBe(61)
+    expect(seuils).toContain(17_596)
+    expect(calculerIRLocal({ ...celibataire, revenuEuros: 17_595 }).impotRevenu).toBe(0)
+    expect(calculerIRLocal({ ...celibataire, revenuEuros: 17_596 }).impotRevenu).toBe(62)
   })
 
   test('encadre les plafonds d’un barème AF supplémentaire', () => {
@@ -140,15 +140,22 @@ describe('C0.8 · classement des écarts', () => {
     expect(classer(101_600)).toBe('divergence_simulateur')
   })
 
-  // Montants OpenFisca observés (177.1.4), figés ici pour tester le contrefactuel sans Python.
+  // Montants OpenFisca observés (177.1.4).
   test.each([
-    [17_593, 0, 61],
-    [29_578, 1976, 1975],
-  ])('IR : à %i €, l’écart suit l’ordre des arrondis mais reste une divergence', (revenu, autre, local) => {
+    [17_593, 0],
+    [29_578, 1976],
+  ])('IR : les arrondis concordent en métropole à %i €', (revenu, attendu) => {
     const s = celibataire(revenu)
-    expect(calculerIRLocal(s).impotRevenu).toBe(local)
-    expect(irAvecArrondisIntermediaires(s)).toBe(autre)
-    const verdict = classerEcartIR(s, impot(autre), local, PARAMETRES_IR_C06)
+    expect(calculerIRLocal(s).impotRevenu).toBe(attendu)
+    expect(irAvecArrondisIntermediaires(s)).toBe(attendu)
+  })
+
+  test('IR : à 20 760 € en Guadeloupe, OpenFisca calcule la réfaction sur le brut non arrondi', () => {
+    const s: Scenario = { ...celibataire(20_760), domicileFiscal: 'GuadeloupeMartiniqueRéunion' }
+    const local = calculerIRLocal(s).impotRevenu
+    expect(local).toBe(128)
+    expect(irAvecArrondisIntermediaires(s)).toBe(127)
+    const verdict = classerEcartIR(s, impot(127), local, PARAMETRES_IR_C06)
     expect(verdict.categorie).toBe('divergence_simulateur')
     expect(verdict.motif).toContain('ARRONDI')
   })

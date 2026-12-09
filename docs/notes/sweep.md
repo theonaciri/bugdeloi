@@ -52,11 +52,14 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
    - `identique` (code de sortie 0) : le finding est reproduit ;
    - `différente` : l'empreinte est toujours produite, seule la preuve a changé (champ `differences`). Le
      balayage conserve ce finding et ne réécrit pas un certificat connu : la preuve et le signal restent ceux
-     du premier constat (pour une falaise, l'empreinte ne contient ni le saut ni le signal). L'écart n'est
-     visible qu'au rejeu ; on le consigne dans le compte rendu du retour arrière. Une preuve différente ne
+     du premier constat (pour une falaise, l'empreinte ne contient ni le saut ni le signal). Le rejeu affiche,
+     pour chaque chemin modifié, la valeur stockée et la valeur recalculée (`changes`), ainsi que l'indice
+     recalculé (`recomputedSignal`) et, avec `--json`, la preuve recalculée complète (`recomputedProof`, sans
+     limite de chemins) ; on les consigne dans le compte rendu du retour arrière. Une preuve différente ne
      justifie ni retrait ni rejet ;
    - `introuvable` : l'empreinte n'est plus produite. Le détecteur exécute toutes les traductions du corpus
-     qui citent l'article, et une exécution en échec rend le rejeu `non_concluant`. Il reste donc un seul cas
+     qui citent l'article. Une exécution en échec, ou une traduction sans champ hors `#[test]` (rien n'est
+     exécuté), rend le rejeu `non_concluant`. Il reste donc un seul cas
      ambigu : plus aucune traduction ne cite l'article. On le contrôle par
      `grep -rl '|<LEGIARTI>' corpus --include='*.catala_fr'`. Si rien ne sort, le finding a disparu faute de
      couverture, pas parce que le défaut a été corrigé : on rétablit la traduction avant de conclure, et l'on
@@ -199,8 +202,8 @@ Après les corrections de revue (`1.0.1`), le balayage sur la même projection c
 renvois dont le numéro n’a plus de version projetée. Le détecteur réglementaire compte 761
 candidats moyens et 113 faibles, soit 874 candidats.
 
-Le balayage à blanc avec `1.0.2`, sur les trois codes projetés au 09/12/2026, produit 158
-candidats de subdivision (7 forts, 55 moyens et 96 faibles, avec 144 sources incomplètes) et 873
+Le balayage à blanc avec `1.0.2`, sur les trois codes projetés au 09/12/2026, produit 157
+candidats de subdivision (7 forts, 55 moyens et 95 faibles, avec 144 sources incomplètes) et 873
 candidats réglementaires (756 moyens et 117 faibles).
 
 ## CONFLIT, VIDE et falaises locales dans les traductions (`catala-defauts`, à la demande)

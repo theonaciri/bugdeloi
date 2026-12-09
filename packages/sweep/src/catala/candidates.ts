@@ -193,7 +193,11 @@ export function scanFuzzRun(
               !r.records.some((x) => x.status === 'fin') ||
               r.records.some(
                 (x) =>
-                  x.status === 'echec' || x.status === 'scope_introuvable' || Boolean(x.stats?.generation),
+                  x.status === 'echec' ||
+                  x.status === 'scope_introuvable' ||
+                  // Aucun champ hors `#[test]` : rien n'a été exécuté, la source n'est pas couverte.
+                  x.status === 'aucun_champ' ||
+                  Boolean(x.stats?.generation),
               ),
           )
           .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
