@@ -1,8 +1,8 @@
 import { join } from 'node:path'
 import {
-  aLEuroEnCentimes,
   auCentime,
   calculExact,
+  calculIR2026,
   type Foyer,
   nombreDeDemiParts,
   unitesParEuro,
@@ -149,9 +149,12 @@ export function analyzeHousehold(
   // Balayage pas de 1 € sur tout [0, maxRevenue] pour ne manquer aucun coude ni aucune falaise.
   for (let r = 1; r <= maxRevenue; r++) {
     const state = calculExact(BigInt(r), foyer)
-    const arrondiEuroCents = aLEuroEnCentimes(state.net)
-    const recouvrementCents = arrondiEuroCents < 6100 ? 0 : arrondiEuroCents
-    if (cliff1657 === null && recouvrementCents - prevRecouvrementCents > 100) {
+    const recouvrementCents = calculIR2026({
+      ...foyer,
+      dateDeCalcul: '2026-07-01',
+      revenuNetImposableCentimes: r * 100,
+    }).impotMisEnRecouvrement
+    if (cliff1657 === null && prevRecouvrementCents === 0 && recouvrementCents > 0) {
       const deltaImpot = (recouvrementCents - prevRecouvrementCents) / 100
       cliff1657 = {
         revenuAvantEuros: r - 1,
@@ -261,7 +264,7 @@ export function runDetection() {
     totalCliffs,
     totalCliffs1657,
     totalKinks,
-    note: 'Un compte, pas une probabilité. Balayage déterministe au pas de 1 € sur CGI 193-197 (0 falaise) et avec seuil de recouvrement art. 1657 1 bis (falaise de +61 € pour +1 € de revenu, TME 6 100 %).',
+    note: 'Un compte, pas une probabilité. Balayage déterministe au pas de 1 € sur CGI 193-197 (0 falaise) et avec seuil de recouvrement art. 1657 1 bis.',
     households: analyses,
   }
 }
@@ -273,7 +276,7 @@ function buildReport(summary: ReturnType<typeof runDetection>): string {
     'Balayage déterministe au pas de **1 €** de `0 €` à `200 000 €` de revenu net imposable sur le noyau CGI art. 193, 194, 197 (`LEGIARTI000053542636`) et art. 1657 1 bis (`LEGIARTI000051219510`). **Un compte, pas une probabilité.**',
     '',
     `- **Falaises sur le barème pur (CGI 193-197 seuls) :** ${summary.totalCliffs}.`,
-    `- **Falaises avec seuil de mise en recouvrement de 61 € (CGI 1657 1 bis) :** ${summary.totalCliffs1657} (une sur chaque foyer type : +61 € d’impôt pour +1 € de revenu, soit un taux marginal effectif de **6 100 %** et une baisse de **-60 €** de revenu disponible).`,
+    `- **Falaises avec seuil de mise en recouvrement de 61 € (CGI 1657 1 bis) :** ${summary.totalCliffs1657}.`,
     `- **Coudes de taux marginal détectés :** ${summary.totalKinks} sur 4 foyers types.`,
     '',
     '## Synthèse par foyer type',
@@ -289,7 +292,7 @@ function buildReport(summary: ReturnType<typeof runDetection>): string {
     const tme = h.tmeZoneDecotePct !== null ? `${h.tmeZoneDecotePct.toFixed(2).replace('.', ',')} %` : '0 %'
     const qf = h.seuilPlafondQfEuros ? `${h.seuilPlafondQfEuros.toLocaleString('fr-FR')} €` : 'Non atteint'
     const cliff = h.cliff1657
-      ? `${h.cliff1657.revenuAvantEuros.toLocaleString('fr-FR')} € → ${h.cliff1657.revenuApresEuros.toLocaleString('fr-FR')} € (0 € → 61 €)`
+      ? `${h.cliff1657.revenuAvantEuros.toLocaleString('fr-FR')} € → ${h.cliff1657.revenuApresEuros.toLocaleString('fr-FR')} € (${h.cliff1657.impotAvantEuros} € → ${h.cliff1657.impotApresEuros} €)`
       : 'Aucune'
     lines.push(
       `| ${h.label} | ${h.parts} | ${h.seuilEntreeEuros.toLocaleString('fr-FR')} € | ${cliff} | ${decote} | ${tme} | ${qf} |`,

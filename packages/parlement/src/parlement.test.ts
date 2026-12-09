@@ -190,13 +190,13 @@ describe('écart en euros', () => {
     const [indexation] = veille(echantillon)
     if (!indexation) throw new Error('Fixture absente')
     // Seuils : 11 832 €, 30 171 €, 86 269 €, 185 555 €.
-    // 25 000 € : (25 000 − 11 832) × 11 % = 1 448,48 ; décote 897 − 655,44 = 241,56 ; 1 206,92 -> 1 207.
-    // 17 592 € : 633,60 ; décote 897 − 286,70 = 610,30 ; 23,30 -> 23 < 61 -> 0.
+    // 25 000 € : 1 448,48 -> 1 448 ; décote = 897 − 655,22 -> 242 ; 1 448 − 242 = 1 206.
+    // 17 592 € : 633,60 -> 634 ; décote = 897 − 286,885 -> 610 ; 24 < 61 -> 0.
     // 55 000 € (2 parts) : 2 × (27 500 − 11 832) × 11 % = 3 446,96 ; décote nulle -> 3 447.
     // 90 000 € (3 parts) : 3 × (30 000 − 11 832) × 11 % = 5 995,44 ;
     //   référence 2 parts : 2 × (18 339 × 11 % + 14 829 × 30 %) = 12 931,98 ;
     //   plafond : 12 931,98 − 2 × 1 807 = 9 317,98 -> 9 318.
-    expect(ecarts(indexation).map((e) => e[1])).toEqual([1207, 0, 3447, 9318])
+    expect(ecarts(indexation).map((e) => e[1])).toEqual([1206, 0, 3447, 9318])
     for (const [avant = 0, apres = 0, ecart] of ecarts(indexation)) {
       expect(ecart).toBe(apres - avant)
       expect(ecart).toBeLessThanOrEqual(0)

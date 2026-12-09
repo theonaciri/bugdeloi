@@ -29,7 +29,7 @@ const impot = (revenu: number, foyer: FoyerEtendu) =>
 const parts = (foyer: FoyerEtendu) => nombreDeQuartsDeParts(foyer).quarts / 4
 
 describe('Quotient familial (CGI art. 194, 195 et 197)', () => {
-  test('retrouve le calcul c0.6 sans résidence alternée ni demi-part de l’article 195', () => {
+  test('retrouve le calcul c0.6 (arrondis de l’article 1657) sans résidence alternée ni demi-part de l’article 195', () => {
     let differences = 0
     for (const situationFamiliale of situations) {
       for (const domicileFiscal of domiciles) {
@@ -213,7 +213,7 @@ describe('C0.7 · Revenu disponible combiné', () => {
   const options = { logement: { zone: 2 as const, loyerMensuelEuros: 750 }, activite: {} }
 
   test('additionne exactement les composantes affichées', () => {
-    for (const revenu of [0, 12_000, 30_000, 44_461, 90_000]) {
+    for (const revenu of [0, 12_000, 30_000, 44_460, 90_000]) {
       const r = calculRevenuDisponible(revenu, coupleDeuxEnfants, options)
       expect(r.revenuDisponibleEuros).toBeCloseTo(
         revenu -
@@ -254,8 +254,8 @@ describe('C0.7 · Revenu disponible combiné', () => {
   })
 
   test('détecte la baisse du revenu disponible au franchissement du seuil de 61 €', () => {
-    const avant = calculRevenuDisponible(44_460, coupleDeuxEnfants)
-    const apres = calculRevenuDisponible(44_461, coupleDeuxEnfants)
+    const avant = calculRevenuDisponible(44_459, coupleDeuxEnfants)
+    const apres = calculRevenuDisponible(44_460, coupleDeuxEnfants)
     expect(avant.impotMisEnRecouvrementEuros).toBe(0)
     expect(apres.impotMisEnRecouvrementEuros).toBe(61)
     expect(apres.revenuDisponibleEuros).toBeLessThan(avant.revenuDisponibleEuros)
@@ -268,6 +268,31 @@ describe('C0.7 · Revenu disponible combiné', () => {
     expect(diff.apresAmendementEuros).toBeLessThan(diff.loiEnVigueurEuros)
     expect(diff.ecartEuros).toBeLessThan(0)
   })
+
+  test('applique les arrondis de l’article 1657 aux deux scénarios', () => {
+    const indexation = AMENDEMENTS_EXEMPLES.find((a) => a.indexationBaremePct === 2)
+    if (!indexation) throw new Error('Indexation de 2 % absente')
+    const celibataire = {
+      situationFamiliale: 'Célibataire' as const,
+      enfantsAChargeExclusiveOuPrincipale: 0,
+      appreciationVitSeul: false,
+      domicileFiscal: 'Métropole' as const,
+    }
+    // Cas d'essai synthétique : brut indexé 1 448,48 € arrondi à 1 448 €, décote 897 € - 45,25 % × 1 448 €
+    // = 241,78 € arrondie à 242 €, soit 1 206 € (CGI 197 I.4.a et 1657, 1).
+    expect(simulerAmendementIR(25_000, celibataire, indexation)).toEqual({
+      loiEnVigueurEuros: 1244,
+      apresAmendementEuros: 1206,
+      ecartEuros: -38,
+    })
+    // Cas d'essai synthétique : près du seuil de 61 € (CGI 1657, 1 bis), l'indexation fait passer
+    // l'impôt recouvré de 98 € à 0 €.
+    expect(simulerAmendementIR(17_825, celibataire, indexation)).toEqual({
+      loiEnVigueurEuros: 98,
+      apresAmendementEuros: 0,
+      ecartEuros: -98,
+    })
+  })
 })
 
 describe('Balayage des effets de seuil', () => {
@@ -279,6 +304,6 @@ describe('Balayage des effets de seuil', () => {
     const baisses = summary.effetsDeSeuil.filter((e) => e.variationRevenuDisponibleEuros < 0)
     expect(baisses.some((e) => e.variations.rsa < 0 && e.variations.aideLogement < 0)).toBe(true)
     expect(baisses.some((e) => e.variations.primeActivite < 0 && e.variations.rsa === 0)).toBe(true)
-    expect(baisses.some((e) => e.revenuApresEuros === 44_461 && e.variations.impot === -61)).toBe(true)
+    expect(baisses.some((e) => e.revenuApresEuros === 44_460 && e.variations.impot === -61)).toBe(true)
   })
 })

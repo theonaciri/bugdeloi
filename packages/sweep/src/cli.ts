@@ -97,7 +97,11 @@ try {
         console.log(
           `  base : ${r.legiState.same ? 'même date de projection et même lot DILA' : 'différente du certificat'}`,
         )
-        if (r.differences.length) console.log(`  différences : ${r.differences.join(', ')}`)
+        for (const c of r.changes)
+          console.log(`  ${c.path} : ${JSON.stringify(c.stored)} → ${JSON.stringify(c.recomputed)}`)
+        if (r.recomputedSignal) console.log(`  indice recalculé : ${r.recomputedSignal}`)
+        if (r.changes.length >= 25)
+          console.log('  (25 chemins au plus ; preuve complète : --json, `recomputedProof`)')
         console.log(`  ${r.note}`)
       }
       process.exitCode = r.verdict === 'identique' ? 0 : 1

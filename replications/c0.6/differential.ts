@@ -63,16 +63,19 @@ export function referenceIndependentIR2026(e: EntreeIR2026) {
   const maxReduction = addR(baseMaxReduction, isVeufEnfants ? rat(2011n) : rat(0n))
   const apresQf = maxR(brut, subR(refImpot, maxReduction))
 
+  // CGI 1657, 1 : cotisation puis réductions arrondies à l’euro.
+  const cotisation = rat(halfUpRat(apresQf))
   let refaction = rat(0n)
   if (e.domicileFiscal === 'GuadeloupeMartiniqueRéunion') {
-    refaction = minR(rat(2450n), mulR(apresQf, rat(30n, 100n)))
+    refaction = minR(rat(2450n), mulR(cotisation, rat(30n, 100n)))
   } else if (e.domicileFiscal === 'GuyaneMayotte') {
-    refaction = minR(rat(4050n), mulR(apresQf, rat(40n, 100n)))
+    refaction = minR(rat(4050n), mulR(cotisation, rat(40n, 100n)))
   }
 
-  const apresRef = subR(apresQf, refaction)
+  refaction = rat(halfUpRat(refaction))
+  const apresRef = subR(cotisation, refaction)
   const forfaitDecote = isCouple ? rat(1483n) : rat(897n)
-  const decote = minR(apresRef, maxR(rat(0n), subR(forfaitDecote, mulR(apresRef, rat(4525n, 10000n)))))
+  const decote = minR(apresRef, rat(halfUpRat(subR(forfaitDecote, mulR(apresRef, rat(4525n, 10000n))))))
   const net = subR(apresRef, decote)
   const arrondiEuro = Number(halfUpRat(net)) * 100
   const recouvrement = arrondiEuro < 6100 ? 0 : arrondiEuro
@@ -107,9 +110,9 @@ export function runDifferential(totalCases = 10_000) {
 
   // 1. Seuils légaux critiques ± 1 € (barème, entrée IR, falaise 61 €, sortie décote, plafond QF)
   const keyRevenues = [
-    0, 1, 11599, 11600, 11601, 17214, 17215, 17216, 17591, 17592, 17593, 17594, 29578, 29579, 29580, 29593,
-    29594, 29595, 29596, 32481, 32482, 32483, 32860, 32861, 41222, 44082, 45295, 52994, 52995, 52996, 64595,
-    71463, 71464, 71465, 84576, 84577, 84578, 181916, 181917, 181918, 250000,
+    0, 1, 11599, 11600, 11601, 17214, 17215, 17216, 17592, 17593, 17595, 17596, 17597, 19064, 29578, 29579,
+    29580, 29593, 29594, 29595, 29596, 32481, 32482, 32483, 32860, 32861, 41222, 44082, 45295, 52994, 52995,
+    52996, 64595, 71463, 71464, 71465, 84576, 84577, 84578, 181916, 181917, 181918, 250000,
   ]
   for (const r of keyRevenues) {
     for (const sit of situations) {
