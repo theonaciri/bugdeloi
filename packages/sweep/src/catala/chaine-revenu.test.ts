@@ -162,6 +162,13 @@ test('une installation de comparaison modifiable par un tiers n’est pas lancé
   writeFileSync(pth, `${join(dir, 'absent')}\n`, { mode: 0o644 })
   expect(fiable()).toBe(false)
   writeFileSync(pth, '', { mode: 0o644 })
+  // Un .pth symbolique est refusé : Python résout ses chemins depuis le dossier du lien, pas de la cible.
+  const ciblePth = join(extPth, 'ciblePth.pth')
+  writeFileSync(ciblePth, '', { mode: 0o644 })
+  symlinkSync(ciblePth, join(site, 'lien.pth'))
+  expect(fiable()).toBe(false)
+  rmSync(join(site, 'lien.pth'))
+  expect(fiable()).toBe(true)
   // Bit collant accepté pour un parent, jamais dans l'installation.
   chmodSync(site, 0o1777)
   expect(fiable()).toBe(false)

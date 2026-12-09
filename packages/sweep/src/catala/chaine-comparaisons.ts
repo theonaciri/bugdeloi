@@ -119,8 +119,12 @@ function arborescenceFiable(racine: string, id: Identite): boolean {
         const cible = realpathSync(p)
         if (lstatSync(cible).isDirectory()) pile.push(cible)
       } else if (entree.isDirectory()) pile.push(p)
-      if (entree.name.endsWith('.pth') && lstatSync(realpathSync(p)).isFile()) {
-        for (const ajoute of cheminsPth(realpathSync(p))) {
+      if (entree.name.endsWith('.pth')) {
+        // Python résout les chemins relatifs depuis le dossier qui contient le `.pth`, pas depuis la cible
+        // d'un lien : un `.pth` symbolique est refusé, plutôt que de deviner le dossier retenu par `site`.
+        if (entree.isSymbolicLink()) return false
+        if (!entree.isFile()) continue
+        for (const ajoute of cheminsPth(p)) {
           if (!cibleFiable(ajoute, id)) return false
           const cible = realpathSync(ajoute)
           if (lstatSync(cible).isDirectory()) pile.push(cible)
