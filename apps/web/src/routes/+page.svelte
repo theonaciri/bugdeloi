@@ -641,7 +641,7 @@ const c03Deltas = $derived(
   }
   .goal-kind {
     display: grid;
-    grid-template-columns: 9.5rem minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
     align-items: start;
     align-content: start;
@@ -651,7 +651,20 @@ const c03Deltas = $derived(
     text-decoration: none;
     transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
   }
+  /* Sur un écran étroit, le dessin passe au-dessus du texte ; à côté, dès que la largeur le permet. */
+  .goal-art {
+    display: block;
+    max-width: 9.5rem;
+  }
+  @media (min-width: 30rem) {
+    .goal-kind {
+      grid-template-columns: 9.5rem minmax(0, 1fr);
+    }
+  }
   @media (min-width: 64rem) {
+    .goal-art {
+      max-width: none;
+    }
     .goal-kind {
       grid-template-columns: minmax(0, 1fr);
       padding: 1.25rem 1rem 1.5rem;
