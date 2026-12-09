@@ -7,7 +7,7 @@
  * Un test de parité compare les deux calculs aux paramètres en vigueur.
  */
 import {
-  aLEuroEnCentimes,
+  arrondiEuro,
   calculExact,
   calculIR2026,
   type Foyer,
@@ -130,13 +130,14 @@ export function impotApresAmendement(
   }
   const brut = cotisation(demiParts)
   const limite = cotisation(demiPartsDeReference) - avantageMaximal
-  const apresPlafond = max(brut, limite)
+  // CGI 1657, 1, LEGIARTI000051219510@2025-02-16 : arrondi de la cotisation brute et de la décote.
+  const apresPlafond = arrondiEuro(max(brut, limite))
 
   const theorique =
     (commune ? decoteCouple : decoteCelibataire) * unitesParEuro - (apresPlafond * tauxDecote) / 10_000n
-  const decote = decoteSupprimee ? 0n : min(apresPlafond, max(0n, theorique))
-  // CGI 1657 1 et 1 bis : arrondi à l'euro, puis non-recouvrement sous 61 €.
-  const impot = aLEuroEnCentimes(apresPlafond - decote) / 100
+  const decote = decoteSupprimee ? 0n : min(apresPlafond, arrondiEuro(max(0n, theorique)))
+  // CGI 1657, 1 bis : non-recouvrement sous 61 €.
+  const impot = Number((apresPlafond - decote) / unitesParEuro)
   return !seuil61Supprime && impot < 61 ? 0 : impot
 }
 

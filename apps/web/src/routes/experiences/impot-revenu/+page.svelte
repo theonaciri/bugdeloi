@@ -1,8 +1,39 @@
+<script lang="ts" module>
+import {
+  calculExact,
+  calculIR2026,
+  type Foyer,
+  unitesParEuro,
+} from '../../../../../../replications/c0.6/ir2026.ts'
+
+// Exemple du seuil de recouvrement (CGI 1657, 1 bis), calculé et non recopié : premier revenu d'un
+// célibataire en métropole dont l'impôt est mis en recouvrement, et le revenu d'un euro inférieur.
+// Calculé une fois par chargement du module ; l'impôt croît avec le revenu, d'où une recherche par
+// dichotomie (une vingtaine de calculs).
+const celibataire: Foyer = {
+  situationFamiliale: 'Célibataire',
+  enfantsAChargeExclusiveOuPrincipale: 0,
+  appreciationVitSeul: false,
+  domicileFiscal: 'Métropole',
+}
+const irCelibataire = (revenu: number) =>
+  calculIR2026({ dateDeCalcul: '2026-07-01', revenuNetImposableCentimes: revenu * 100, ...celibataire })
+const exempleSeuil = (() => {
+  let bas = 0
+  let haut = 1_000_000
+  while (haut - bas > 1) {
+    const milieu = Math.floor((bas + haut) / 2)
+    if (irCelibataire(milieu).impotMisEnRecouvrement === 0) bas = milieu
+    else haut = milieu
+  }
+  return { avant: irCelibataire(haut - 1), apres: irCelibataire(haut), revenuApres: haut }
+})()
+</script>
+
 <script lang="ts">
 import { scaleLinear } from 'd3-scale'
 import { line } from 'd3-shape'
 import Term from '#lib/components/Term.svelte'
-import { calculExact, calculIR2026, type Foyer } from '../../../../../../replications/c0.6/ir2026.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
@@ -31,17 +62,14 @@ const resultat = $derived(
   }),
 )
 
-const resultatPlusUn = $derived(
-  calculIR2026({
-    dateDeCalcul: '2026-07-01',
-    revenuNetImposableCentimes: (Math.max(0, Math.round(revenuEuros)) + 1) * 100,
-    ...foyer,
-  }),
-)
+function tauxMarginalAvantArrondis(revenu: number, profil: Foyer) {
+  const revenuEntier = BigInt(Math.max(0, Math.round(revenu)))
+  const a = calculExact(revenuEntier, profil).net
+  const b = calculExact(revenuEntier + 1n, profil).net
+  return Math.round((Number(b - a) / Number(unitesParEuro)) * 10_000) / 100
+}
 
-const tmePct = $derived(
-  Math.round((resultatPlusUn.impotNetAvantCredits - resultat.impotNetAvantCredits) * 100) / 100,
-)
+const tmePct = $derived(tauxMarginalAvantArrondis(revenuEuros, foyer))
 const tauxMoyenPct = $derived(
   revenuEuros > 0 ? Math.round((resultat.impotNetAvantCredits / 100 / revenuEuros) * 10000) / 100 : 0,
 )
@@ -51,6 +79,7 @@ const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
 const intFmt = new Intl.NumberFormat('fr-FR')
 const pctFmt = (n: number) => `${n.toFixed(2).replace('.', ',')} %`
 const fmtCents = (c: number) => euros.format(c / 100)
+const fmtEurosEntiers = (c: number) => `${intFmt.format(c / 100)} €`
 
 // Courbe du taux marginal effectif recalculée en direct dans le navigateur pour le foyer choisi.
 const maxChartRevenue = 120_000
@@ -68,10 +97,7 @@ const curvePoints = $derived.by(() => {
   }
   const ordered = [...sample].sort((a, b) => a - b)
   for (const r of ordered) {
-    const a = calculExact(BigInt(r), foyer).net
-    const b = calculExact(BigInt(r + 1), foyer).net
-    const tme = Math.round((Number(b - a) / 200_000_000) * 10000) / 100
-    pts.push({ r, tme })
+    pts.push({ r, tme: tauxMarginalAvantArrondis(r, foyer) })
   }
   return pts
 })
@@ -95,15 +121,15 @@ const markerY = $derived(yScale(Math.min(50, Math.max(0, tmePct))))
 
 const presets = [
   {
-    label: 'Avant falaise 61 € (17 592 €)',
-    rev: 17592,
+    label: 'Sous le seuil (17 595 €)',
+    rev: 17595,
     sit: 'celibataire' as const,
     enf: 0,
     dom: 'Métropole' as const,
   },
   {
-    label: 'Falaise 61 € : +1 € = +61 € (17 593 €)',
-    rev: 17593,
+    label: 'Premier euro recouvrable (17 596 €)',
+    rev: 17596,
     sit: 'celibataire' as const,
     enf: 0,
     dom: 'Métropole' as const,
@@ -155,13 +181,13 @@ function applyPreset(p: (typeof presets)[number]) {
     </h1>
     <p class="mt-5 max-w-[54ch] text-lg leading-relaxed text-muted">
       Ce calculateur s’exécute localement dans votre navigateur à partir du texte en vigueur des articles 193, 194, 197
-      et 1657 du Code général des impôts (barème 2026). Il produit les mêmes montants, au centime près, que le programme
-      <Term id="catala">Catala</Term> exécuté en environnement isolé (14 tests réussis et 30 cas d’oracle concordants).
+      et 1657 du Code général des impôts (barème 2026). Le calcul suit l’ordre des arrondis du noyau
+      <Term id="catala">Catala</Term>.
     </p>
     <div class="mt-6 max-w-[54ch] rounded-xl border border-notice-line/50 bg-notice/60 px-5 py-3.5 text-sm text-notice-ink">
       <strong>Périmètre :</strong> ce noyau calcule le barème progressif, le quotient familial, son plafonnement,
-      la réfaction outre-mer et la décote. Il n’inclut pas les réductions ni les crédits d’impôt (dons, emploi à domicile)
-      ni le seuil de mise en recouvrement de 61 €. Ce n’est pas un simulateur officiel des impôts.
+      la réfaction outre-mer, la décote et le seuil de mise en recouvrement de 61 €. Les réductions pour dons et les crédits
+      d’impôt, dont l’emploi à domicile, sont hors périmètre.
     </div>
   </div>
 </section>
@@ -340,14 +366,14 @@ function applyPreset(p: (typeof presets)[number]) {
             <p class="mt-1 font-display text-3xl font-semibold tabular sm:text-4xl {tmePct > 42 ? 'text-ko' : tmePct > 15 && tmePct < 17 ? 'text-notice-ink' : 'text-brand-strong'}">
               {pctFmt(tmePct)}
             </p>
-            <p class="mt-1 text-xs text-muted">Taux marginal effectif</p>
+            <p class="mt-1 text-xs text-muted">Taux marginal avant arrondis et recouvrement</p>
           </div>
         </div>
 
         <div bind:clientWidth={chartWidth}>
           <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h3 class="text-sm text-ink">
-              Taux marginal effectif selon le revenu (de 0 € à 120 000 €)
+              Taux marginal avant arrondis et recouvrement (de 0 € à 120 000 €)
             </h3>
             <span class="text-xs text-muted">Le point marque votre revenu actuel</span>
           </div>
@@ -422,20 +448,22 @@ function applyPreset(p: (typeof presets)[number]) {
       Coudes et falaises repérés euro par euro
     </h2>
     <p class="mt-3 max-w-[54ch] text-base leading-relaxed text-muted">
-      En testant automatiquement chaque euro de revenu entre 0 € et 200 000 € sur quatre foyers types, le détecteur
-      relève <strong>{data.c06.totalKinks} changements brusques de taux marginal</strong> (des coudes),
+      Le balayage historique C0.6 a testé chaque euro de revenu entre 0 € et 200 000 € pour quatre foyers types. Il relève <strong>{data.c06.totalKinks} changements brusques de taux marginal</strong> (des coudes),
       <strong>{data.c06.totalCliffs} falaise</strong> sur le barème progressif seul, et
       <strong>{data.c06.totalCliffs1657} falaises</strong> dès que l’on applique le seuil de recouvrement de 61 €
       (CGI art. 1657 1 bis).
     </p>
     <div class="mt-5 grid gap-5 lg:grid-cols-2">
       <div class="rounded-xl border border-line bg-surface p-5">
-        <h3 class="text-lg text-ink">Une falaise à 61 € : taux marginal de 6 100 %</h3>
+        <h3 class="text-lg text-ink">
+          Franchissement du seuil avec {fmtEurosEntiers(exempleSeuil.apres.impotMisEnRecouvrement)} recouvrés
+        </h3>
         <p class="mt-2 text-sm leading-relaxed text-muted">
           L’article 1657 1 bis du CGI prévoit qu’un impôt inférieur à 61 € n’est pas prélevé. Pour un célibataire,
-          un revenu de <strong>17 592 €</strong> donne 60 € d’impôt, donc <strong>0 € à payer</strong>. Avec
-          <strong>1 € de plus</strong> (17 593 €), l’impôt passe à <strong>61 €</strong> : gagner 1 € fait perdre
-          <strong>60 € de revenu disponible</strong>.
+          un revenu de <strong>{intFmt.format(exempleSeuil.revenuApres - 1)} €</strong> donne
+          {fmtEurosEntiers(exempleSeuil.avant.impotArrondiEuro)} d’impôt, donc <strong>0 € à payer</strong>. À
+          <strong>{intFmt.format(exempleSeuil.revenuApres)} €</strong>, la cotisation atteint
+          <strong>{fmtEurosEntiers(exempleSeuil.apres.impotMisEnRecouvrement)}</strong> et devient recouvrable.
         </p>
       </div>
       <div class="rounded-xl border border-line bg-surface p-5">
@@ -455,7 +483,7 @@ function applyPreset(p: (typeof presets)[number]) {
           <tr class="border-b border-line-strong text-muted">
             <th scope="col" class="py-3 pr-4 font-semibold">Foyer type</th>
             <th scope="col" class="py-3 pr-4 font-semibold">Entrée dans l’impôt</th>
-            <th scope="col" class="py-3 pr-4 font-semibold">Falaise 61 € (art. 1657 1 bis)</th>
+            <th scope="col" class="py-3 pr-4 font-semibold">Recouvrement (balayage historique)</th>
             <th scope="col" class="py-3 pr-4 font-semibold">Zone de décote</th>
             <th scope="col" class="py-3 pr-4 font-semibold">Taux réel en décote</th>
             <th scope="col" class="py-3 font-semibold">Plafond quotient familial</th>
@@ -468,7 +496,7 @@ function applyPreset(p: (typeof presets)[number]) {
               <td class="py-3.5 pr-4 font-mono tabular">{intFmt.format(h.seuilEntreeEuros)} €</td>
               <td class="py-3.5 pr-4 font-mono font-semibold text-ko tabular">
                 {#if h.cliff1657}
-                  {intFmt.format(h.cliff1657.revenuAvantEuros)} € → {intFmt.format(h.cliff1657.revenuApresEuros)} € (0 → 61 €)
+                  {intFmt.format(h.cliff1657.revenuAvantEuros)} € → {intFmt.format(h.cliff1657.revenuApresEuros)} € ({h.cliff1657.impotAvantEuros} → {h.cliff1657.impotApresEuros} €)
                 {:else}
                   Aucune
                 {/if}

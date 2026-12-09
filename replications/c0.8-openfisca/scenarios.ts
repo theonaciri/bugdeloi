@@ -1,4 +1,4 @@
-import { calculExact, type Foyer, nombreDeDemiParts, unitesParEuro } from '../c0.6/ir2026.ts'
+import { calculExact, calculIR2026, type Foyer, nombreDeDemiParts } from '../c0.6/ir2026.ts'
 import { AF } from '../c0.7/parametres.ts'
 import type { BaremeAF } from './bridge.ts'
 
@@ -71,8 +71,12 @@ export function seuilsIR(foyer: Foyer): number[] {
   const bascules = [
     // Entrée dans l'impôt (impôt net strictement positif).
     premierRevenu((r) => exact(r).net > 0n),
-    // Mise en recouvrement : CGI 1657 1 bis (61 €, arrondi à l'euro : 60,50 € -> 61 €).
-    premierRevenu((r) => exact(r).net * 2n >= 121n * unitesParEuro),
+    // Mise en recouvrement : CGI 1657, 1 et 1 bis.
+    premierRevenu(
+      (r) =>
+        calculIR2026({ ...foyer, dateDeCalcul: '2026-07-01', revenuNetImposableCentimes: r * 100 })
+          .impotMisEnRecouvrement > 0,
+    ),
     // Sortie de la décote.
     premierRevenu((r) => exact(r).regimeDecote === 'nulle'),
     // Début du plafonnement du quotient familial.

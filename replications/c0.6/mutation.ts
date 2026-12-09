@@ -1,4 +1,5 @@
 import { join, resolve } from 'node:path'
+import { referenceIndependentIR2026 } from './differential.ts'
 import { calculIR2026, type EntreeIR2026, type ResultatIR2026 } from './ir2026.ts'
 
 interface Mutant {
@@ -36,9 +37,6 @@ async function loadTestSuite(): Promise<TestCase[]> {
       nombre_de_parts: number
       impôt_brut_sans_plafond: string
       impôt_après_plafond_qf: string
-      réfaction_outre_mer: string
-      décote: string
-      impôt_net_avant_crédits: string
     }
   }[]
 
@@ -51,7 +49,8 @@ async function loadTestSuite(): Promise<TestCase[]> {
       appreciationVitSeul: row.inputs.appréciation_vit_seul,
       domicileFiscal: row.inputs.domicile_fiscal,
     }
-    const base = calculIR2026(input)
+    // Les fixtures historiques contiennent les montants avant les arrondis de liquidation.
+    const base = referenceIndependentIR2026(input)
     return {
       id: row.id,
       input,
@@ -60,9 +59,6 @@ async function loadTestSuite(): Promise<TestCase[]> {
         nombreDeParts: row.expected.nombre_de_parts,
         impotBrutSansPlafond: parseEuroCents(row.expected.impôt_brut_sans_plafond),
         impotApresPlafondQf: parseEuroCents(row.expected.impôt_après_plafond_qf),
-        refactionOutreMer: parseEuroCents(row.expected.réfaction_outre_mer),
-        decote: parseEuroCents(row.expected.décote),
-        impotNetAvantCredits: parseEuroCents(row.expected.impôt_net_avant_crédits),
       },
     }
   })
@@ -70,10 +66,10 @@ async function loadTestSuite(): Promise<TestCase[]> {
   // Ajout des cas de borne art. 1657 1 bis (falaise 61 €) + demi-centime d'arrondi art. 193
   const extraInputs: [string, EntreeIR2026][] = [
     [
-      'art1657-avant-falaise-60',
+      'art1657-dernier-revenu-sous-le-seuil',
       {
         dateDeCalcul: '2026-07-01',
-        revenuNetImposableCentimes: 17592_00,
+        revenuNetImposableCentimes: 17595_00,
         situationFamiliale: 'Célibataire',
         enfantsAChargeExclusiveOuPrincipale: 0,
         appreciationVitSeul: false,
@@ -81,11 +77,22 @@ async function loadTestSuite(): Promise<TestCase[]> {
       },
     ],
     [
-      'art1657-apres-falaise-61',
+      'art1657-premier-revenu-recouvre',
       {
         dateDeCalcul: '2026-07-01',
-        revenuNetImposableCentimes: 17593_00,
+        revenuNetImposableCentimes: 17596_00,
         situationFamiliale: 'Célibataire',
+        enfantsAChargeExclusiveOuPrincipale: 0,
+        appreciationVitSeul: false,
+        domicileFiscal: 'Métropole',
+      },
+    ],
+    [
+      'art1657-cotisation-egale-a-61',
+      {
+        dateDeCalcul: '2026-07-01',
+        revenuNetImposableCentimes: 32_864_00,
+        situationFamiliale: 'ImpositionCommune',
         enfantsAChargeExclusiveOuPrincipale: 0,
         appreciationVitSeul: false,
         domicileFiscal: 'Métropole',
@@ -104,7 +111,7 @@ async function loadTestSuite(): Promise<TestCase[]> {
     ],
   ]
   for (const [id, input] of extraInputs) {
-    suite.push({ id, input, expected: calculIR2026(input) })
+    suite.push({ id, input, expected: referenceIndependentIR2026(input) })
   }
   return suite
 }
@@ -263,6 +270,10 @@ function resultsEqual(a: ResultatIR2026, b: ResultatIR2026): boolean {
 
 export async function runMutationTests() {
   const suite = await loadTestSuite()
+  for (const { id, input, expected } of suite) {
+    if (!resultsEqual(calculIR2026(input), expected))
+      throw new Error(`Résultat de référence différent pour ${id}.`)
+  }
   const details: { id: string; description: string; killed: boolean; killedBy: string | null }[] = []
 
   for (const mutant of mutants) {

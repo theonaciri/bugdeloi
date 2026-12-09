@@ -26,8 +26,10 @@ déclaration champ d'application NombreDeParts:
   résultat veuf_avec_enfants contenu booléen
 
 déclaration champ d'application BarèmeProgressif:
-  entrée revenu_par_part contenu argent
-  résultat cotisation_par_part contenu argent
+  entrée revenu_imposable contenu argent
+  entrée nombre_de_parts contenu décimal
+  interne revenu_par_part_euros contenu décimal
+  résultat cotisation_euros contenu décimal
 
 déclaration champ d'application CalculImpôtRevenu:
   entrée revenu_net_imposable contenu argent
@@ -39,10 +41,15 @@ déclaration champ d'application CalculImpôtRevenu:
   parts champ d'application NombreDeParts
   barème_foyer champ d'application BarèmeProgressif
   barème_référence champ d'application BarèmeProgressif
-  interne impôt_référence contenu argent
+  interne impôt_brut_euros contenu décimal
+  interne impôt_référence_euros contenu décimal
+  interne impôt_après_plafond_qf_euros contenu décimal
   interne plafond_avantage_qf contenu argent
+  interne impôt_plafonné_arrondi contenu argent
+  interne réfaction_théorique contenu argent
   interne impôt_après_réfaction contenu argent
-  interne décote_théorique contenu argent
+  interne décote_théorique_euros contenu décimal
+  interne décote_arrondie contenu argent
   résultat nombre_de_parts contenu décimal
   résultat impôt_brut_sans_plafond contenu argent
   résultat impôt_après_plafond_qf contenu argent
@@ -68,8 +75,11 @@ champ d'application CalculImpôtRevenu:
   définition parts.enfants_à_charge_exclusive_ou_principale égal à enfants_à_charge_exclusive_ou_principale
   définition parts.appréciation_vit_seul égal à appréciation_vit_seul
   définition nombre_de_parts égal à parts.nombre_de_parts
-  définition barème_foyer.revenu_par_part égal à revenu_imposable_arrondi / parts.nombre_de_parts
-  définition impôt_brut_sans_plafond égal à barème_foyer.cotisation_par_part * parts.nombre_de_parts
+  définition barème_foyer.revenu_imposable égal à revenu_imposable_arrondi
+  définition barème_foyer.nombre_de_parts égal à parts.nombre_de_parts
+  définition impôt_brut_euros égal à barème_foyer.cotisation_euros
+  # Montant affiché au centime ; l'arrondi à l'euro de l'article 1657 part du montant exact.
+  définition impôt_brut_sans_plafond égal à 1€ * impôt_brut_euros
 ```
 
 #### Article 194|LEGIARTI000033817781
@@ -131,40 +141,46 @@ I. - En ce qui concerne les contribuables visés à l'article 4 B, il est fait a
 ```catala
 # Article 197 (LEGIARTI000053542636), I.1 : barème progressif 2026.
 champ d'application BarèmeProgressif:
-  définition cotisation_par_part égal à
+  # Article 197 (LEGIARTI000053542636), I.1 : le tarif s'applique à « chaque part de revenu ». Le calcul reste
+  # exact (en euros, sans arrondi au centime par part) : seul l'article 1657, 1 fixe un arrondi, à l'euro.
+  définition revenu_par_part_euros égal à (revenu_imposable / 1€) / nombre_de_parts
+  # Article 197 (LEGIARTI000053542636), I.1 : cotisation d'une part multipliée par le nombre de parts.
+  définition cotisation_euros égal à
+    soit r égal à revenu_par_part_euros dans
     # Article 197 (LEGIARTI000053542636), I.1, tranche 1 : 11 % entre 11 600 € et 29 579 €.
     soit t1 égal à
-      si revenu_par_part <= 11 600€ alors 0€
-      sinon si revenu_par_part <= 29 579€ alors (revenu_par_part - 11 600€) * 11%
+      si r <= 11600,0 alors 0,0
+      sinon si r <= 29579,0 alors (r - 11600,0) * 11%
       # Article 197 (LEGIARTI000053542636), I.1, tranche 1 pleine.
-      sinon (29 579€ - 11 600€) * 11%
+      sinon (29579,0 - 11600,0) * 11%
     dans
     # Article 197 (LEGIARTI000053542636), I.1, tranche 2 : 30 % entre 29 579 € et 84 577 €.
     soit t2 égal à
-      si revenu_par_part <= 29 579€ alors 0€
-      sinon si revenu_par_part <= 84 577€ alors (revenu_par_part - 29 579€) * 30%
+      si r <= 29579,0 alors 0,0
+      sinon si r <= 84577,0 alors (r - 29579,0) * 30%
       # Article 197 (LEGIARTI000053542636), I.1, tranche 2 pleine.
-      sinon (84 577€ - 29 579€) * 30%
+      sinon (84577,0 - 29579,0) * 30%
     dans
     # Article 197 (LEGIARTI000053542636), I.1, tranche 3 : 41 % entre 84 577 € et 181 917 €.
     soit t3 égal à
-      si revenu_par_part <= 84 577€ alors 0€
-      sinon si revenu_par_part <= 181 917€ alors (revenu_par_part - 84 577€) * 41%
+      si r <= 84577,0 alors 0,0
+      sinon si r <= 181917,0 alors (r - 84577,0) * 41%
       # Article 197 (LEGIARTI000053542636), I.1, tranche 3 pleine.
-      sinon (181 917€ - 84 577€) * 41%
+      sinon (181917,0 - 84577,0) * 41%
     dans
     # Article 197 (LEGIARTI000053542636), I.1, tranche 4 : 45 % au-delà de 181 917 €.
     soit t4 égal à
-      si revenu_par_part <= 181 917€ alors 0€
-      sinon (revenu_par_part - 181 917€) * 45%
+      si r <= 181917,0 alors 0,0
+      sinon (r - 181917,0) * 45%
     dans
-    t1 + t2 + t3 + t4
+    (t1 + t2 + t3 + t4) * nombre_de_parts
 
 # Article 197 (LEGIARTI000053542636), I.2 (plafonnement QF), I.3 (outre-mer), I.4.a (décote).
 # Hors périmètre : demi-parts spéciales art. 195 et réductions art. 199 quater F à 200 (I.5).
 champ d'application CalculImpôtRevenu:
-  définition barème_référence.revenu_par_part égal à revenu_imposable_arrondi / parts.parts_de_référence
-  définition impôt_référence égal à barème_référence.cotisation_par_part * parts.parts_de_référence
+  définition barème_référence.revenu_imposable égal à revenu_imposable_arrondi
+  définition barème_référence.nombre_de_parts égal à parts.parts_de_référence
+  définition impôt_référence_euros égal à barème_référence.cotisation_euros
 
   # Article 197 (LEGIARTI000053542636), I.2, premier alinéa : 1 807 € par demi-part supplémentaire.
   # Règle générale, pour les contribuables qui ne sont pas veufs avec enfants à charge.
@@ -197,34 +213,38 @@ champ d'application CalculImpôtRevenu:
   # Article 197 (LEGIARTI000053542636), I.2 : la réduction est plafonnée ; l'impôt est l'impôt de référence
   # diminué du plafond, et ne peut être inférieur à l'impôt brut sans plafond (voir l'exception ci-dessous).
   étiquette impôt_plafonné
-  définition impôt_après_plafond_qf égal à
+  définition impôt_après_plafond_qf_euros égal à
     # Article 197 (LEGIARTI000053542636), I.2, premier alinéa : impôt de référence moins le plafond.
-    impôt_référence - plafond_avantage_qf
+    impôt_référence_euros - plafond_avantage_qf / 1€
 
   # Article 197 (LEGIARTI000053542636), I.2, premier alinéa : « La réduction d'impôt résultant de l'application
   # du quotient familial ne peut excéder » le plafond ; la réduction n'est donc limitée que si elle le dépasse.
   # Lorsque l'impôt de référence diminué du plafond est inférieur à l'impôt brut sans plafond, l'impôt reste
   # l'impôt brut sans plafond.
   exception impôt_plafonné
-  définition impôt_après_plafond_qf sous condition impôt_référence - plafond_avantage_qf < impôt_brut_sans_plafond conséquence égal à
-    impôt_brut_sans_plafond
+  # Article 197 (LEGIARTI000053542636), I.2 : comparaison en euros exacts (division par 1 €, sans arrondi).
+  définition impôt_après_plafond_qf_euros sous condition impôt_référence_euros - plafond_avantage_qf / 1€ < impôt_brut_euros conséquence égal à
+    impôt_brut_euros
 
-  définition réfaction_outre_mer égal à
+  # Montant affiché au centime ; l'arrondi à l'euro de l'article 1657 part du montant exact.
+  définition impôt_après_plafond_qf égal à 1€ * impôt_après_plafond_qf_euros
+
+  définition réfaction_théorique égal à
     selon domicile_fiscal sous forme
     # Article 197 (LEGIARTI000053542636), I.3 : 0 € métropole.
     -- Métropole : 0€
     -- GuadeloupeMartiniqueRéunion :
       # Article 197 (LEGIARTI000053542636), I.3 : 30 % dans la limite de 2 450 € (DOM).
-      soit r30 égal à impôt_après_plafond_qf * 30% dans
+      soit r30 égal à impôt_plafonné_arrondi * 30% dans
       si r30 > 2 450€ alors 2 450€ sinon r30
     -- GuyaneMayotte :
       # Article 197 (LEGIARTI000053542636), I.3 : 40 % dans la limite de 4 050 € (Guyane/Mayotte).
-      soit r40 égal à impôt_après_plafond_qf * 40% dans
+      soit r40 égal à impôt_plafonné_arrondi * 40% dans
       si r40 > 4 050€ alors 4 050€ sinon r40
 
-  définition impôt_après_réfaction égal à impôt_après_plafond_qf - réfaction_outre_mer
+  définition impôt_après_réfaction égal à impôt_plafonné_arrondi - réfaction_outre_mer
 
-  définition décote_théorique égal à
+  définition décote_théorique_euros égal à
     soit forfait égal à
       selon situation_familiale sous forme
       # Article 197 (LEGIARTI000053542636), I.4.a : forfait décote 1 483 € (couple) ou 897 € (seul).
@@ -235,18 +255,18 @@ champ d'application CalculImpôtRevenu:
       -- Veuf : 897€
     dans
     # Article 197 (LEGIARTI000053542636), I.4.a : taux de décote 45,25 %.
-    forfait - impôt_après_réfaction * 45,25%
+    (décimal de forfait) - (décimal de impôt_après_réfaction) * 45,25%
 
-  # Article 197 (LEGIARTI000053542636), I.4.a : pas de décote si la décote théorique n'est pas positive.
-  définition décote sous condition décote_théorique <= 0€ conséquence égal à 0€
+  # Article 197 (LEGIARTI000053542636), I.4.a : pas de décote si la décote arrondie n'est pas positive.
+  définition décote sous condition décote_arrondie <= 0€ conséquence égal à 0€
 
   # Article 197 (LEGIARTI000053542636), I.4.a : la décote ne peut excéder le montant de l'impôt.
-  définition décote sous condition décote_théorique > 0€ et décote_théorique >= impôt_après_réfaction
+  définition décote sous condition décote_arrondie > 0€ et décote_arrondie >= impôt_après_réfaction
     conséquence égal à impôt_après_réfaction
 
-  # Article 197 (LEGIARTI000053542636), I.4.a : décote théorique retenue, comprise entre 0 € et l'impôt.
-  définition décote sous condition décote_théorique > 0€ et décote_théorique < impôt_après_réfaction
-    conséquence égal à décote_théorique
+  # Article 197 (LEGIARTI000053542636), I.4.a : décote arrondie retenue, comprise entre 0 € et l'impôt.
+  définition décote sous condition décote_arrondie > 0€ et décote_arrondie < impôt_après_réfaction
+    conséquence égal à décote_arrondie
 
   définition impôt_net_avant_crédits égal à impôt_après_réfaction - décote
 ```
@@ -259,6 +279,21 @@ champ d'application CalculImpôtRevenu:
 # Article 1657 (LEGIARTI000051219510), 1 (arrondi à l'euro) et 1 bis (seuil de 61 €).
 # Hors périmètre : impositions directes locales et seuil général de 12 € (2).
 champ d'application CalculImpôtRevenu:
+  définition impôt_plafonné_arrondi égal à
+    # Article 1657 (LEGIARTI000051219510), 1 : la cotisation brute est arrondie avant les corrections.
+    # Les sorties du barème et du plafonnement donnent le calcul avant cet arrondi.
+    # Arrondi du montant exact en euros, sans arrondi intermédiaire au centime.
+    1€ * (arrondi de impôt_après_plafond_qf_euros)
+
+  définition réfaction_outre_mer égal à
+    # Article 1657 (LEGIARTI000051219510), 1 : la réduction est arrondie avant imputation.
+    arrondi de réfaction_théorique
+
+  définition décote_arrondie égal à
+    # Article 1657 (LEGIARTI000051219510), 1 : arrondi directement à l'euro.
+    # Convertir ensuite le nombre d'euros en argent évite un arrondi intermédiaire au centime.
+    1€ * (arrondi de décote_théorique_euros)
+
   définition impôt_arrondi_euro égal à
     # Article 1657 (LEGIARTI000051219510), 1 : cotisation arrondie à l'euro le plus proche (0,50 -> 1).
     arrondi de impôt_net_avant_crédits
@@ -314,10 +349,10 @@ champ d'application TestEntreeImpot:
   définition c.enfants_à_charge_exclusive_ou_principale égal à 0
   définition c.appréciation_vit_seul égal à faux
   définition c.domicile_fiscal égal à Métropole
-  # source : CGI article 197 I.4.a, 662,64 € - 597,16 € = 65,48 €.
+  # source : CGI article 197 I.4.a, 663 € - 597 € = 66 € après les arrondis prescrits au 1 de l’article 1657.
   assertion c.impôt_brut_sans_plafond = 662,64€
-  assertion c.décote = 597,16€
-  assertion c.impôt_net_avant_crédits = 65,48€
+  assertion c.décote = 597€
+  assertion c.impôt_net_avant_crédits = 66€
 
 # source : dérivation CGI article 197 I.4.a (LEGIARTI000053542636)
 #[test]
@@ -331,10 +366,10 @@ champ d'application TestZoneDecoteCelibataire:
   définition c.enfants_à_charge_exclusive_ou_principale égal à 0
   définition c.appréciation_vit_seul égal à faux
   définition c.domicile_fiscal égal à Métropole
-  # source : CGI article 197 I.4.a, 1 144,00 € - 379,34 € = 764,66 €.
+  # source : CGI article 197 I.4.a, 1 144 € - 379 € = 765 €.
   assertion c.impôt_brut_sans_plafond = 1 144,00€
-  assertion c.décote = 379,34€
-  assertion c.impôt_net_avant_crédits = 764,66€
+  assertion c.décote = 379€
+  assertion c.impôt_net_avant_crédits = 765€
 
 # source : dérivation CGI article 197 I.1 et I.4.a (LEGIARTI000053542636)
 #[test]
@@ -348,9 +383,9 @@ champ d'application TestSortieDecoteCelibataire:
   définition c.enfants_à_charge_exclusive_ou_principale égal à 0
   définition c.appréciation_vit_seul égal à faux
   définition c.domicile_fiscal égal à Métropole
-  # source : CGI article 197 I.4.a, décote nulle, impôt 2 103,99 €.
+  # source : CGI article 197 I.4.a, décote nulle, impôt arrondi de 2 104 € (article 1657, 1).
   assertion c.décote = 0€
-  assertion c.impôt_net_avant_crédits = 2 103,99€
+  assertion c.impôt_net_avant_crédits = 2 104€
 
 # source : dérivation CGI article 197 I.4.a (LEGIARTI000053542636)
 #[test]
@@ -364,9 +399,9 @@ champ d'application TestZoneDecoteCouple:
   définition c.enfants_à_charge_exclusive_ou_principale égal à 0
   définition c.appréciation_vit_seul égal à faux
   définition c.domicile_fiscal égal à Métropole
-  # source : CGI article 197 I.4.a, 1 848,00 € - 646,78 € = 1 201,22 €.
-  assertion c.décote = 646,78€
-  assertion c.impôt_net_avant_crédits = 1 201,22€
+  # source : CGI article 197 I.4.a, 1 848 € - 647 € = 1 201 €.
+  assertion c.décote = 647€
+  assertion c.impôt_net_avant_crédits = 1 201€
 
 # source : dérivation CGI article 194 I et 197 I.2 (LEGIARTI000053542636)
 #[test]
@@ -380,10 +415,10 @@ champ d'application TestCoupleSansPlafondQF:
   définition c.enfants_à_charge_exclusive_ou_principale égal à 2
   définition c.appréciation_vit_seul égal à faux
   définition c.domicile_fiscal égal à Métropole
-  # source : CGI article 197 I.4.a, 2 772,00 € - 228,67 € = 2 543,33 €.
+  # source : CGI article 197 I.4.a, 2 772 € - 229 € = 2 543 €.
   assertion c.nombre_de_parts = 3,0
-  assertion c.décote = 228,67€
-  assertion c.impôt_net_avant_crédits = 2 543,33€
+  assertion c.décote = 229€
+  assertion c.impôt_net_avant_crédits = 2 543€
 
 # source : dérivation CGI article 197 I.2 (LEGIARTI000053542636)
 #[test]
@@ -400,7 +435,7 @@ champ d'application TestCoupleAvecPlafondQF:
   # source : CGI article 197 I.2, impôt plafonné à 18 593,98 €.
   assertion c.impôt_brut_sans_plafond = 15 311,97€
   assertion c.impôt_après_plafond_qf = 18 593,98€
-  assertion c.impôt_net_avant_crédits = 18 593,98€
+  assertion c.impôt_net_avant_crédits = 18 594€
 
 # source : dérivation CGI article 194 II et 197 I.2 (LEGIARTI000053542636)
 #[test]
@@ -416,7 +451,7 @@ champ d'application TestParentIsolePlafonne:
   définition c.domicile_fiscal égal à Métropole
   # source : CGI article 197 I.2, impôt plafonné à 6 841,99 €.
   assertion c.nombre_de_parts = 2,0
-  assertion c.impôt_net_avant_crédits = 6 841,99€
+  assertion c.impôt_net_avant_crédits = 6 842€
 
 # source : dérivation CGI article 197 I.2 dernier alinéa (LEGIARTI000053542636)
 #[test]
@@ -432,7 +467,7 @@ champ d'application TestVeufAvecEnfantPlafonne:
   définition c.domicile_fiscal égal à Métropole
   # source : CGI article 197 I.2, impôt plafonné à 13 268,52 €.
   assertion c.nombre_de_parts = 2,5
-  assertion c.impôt_net_avant_crédits = 13 268,52€
+  assertion c.impôt_net_avant_crédits = 13 269€
 
 # source : dérivation CGI article 197 I.3 (LEGIARTI000053542636)
 #[test]
@@ -446,9 +481,9 @@ champ d'application TestRefactionDOM30:
   définition c.enfants_à_charge_exclusive_ou_principale égal à 0
   définition c.appréciation_vit_seul égal à faux
   définition c.domicile_fiscal égal à GuadeloupeMartiniqueRéunion
-  # source : CGI article 197 I.3, 8 103,99 € - 2 431,20 € = 5 672,79 €.
-  assertion c.réfaction_outre_mer = 2 431,20€
-  assertion c.impôt_net_avant_crédits = 5 672,79€
+  # source : CGI article 197 I.3, 8 104 € - 2 431 € = 5 673 € après arrondis (article 1657, 1).
+  assertion c.réfaction_outre_mer = 2 431€
+  assertion c.impôt_net_avant_crédits = 5 673€
 
 # source : dérivation CGI article 197 I.3 (LEGIARTI000053542636)
 #[test]
@@ -462,9 +497,9 @@ champ d'application TestRefactionGuyaneMayotte40:
   définition c.enfants_à_charge_exclusive_ou_principale égal à 0
   définition c.appréciation_vit_seul égal à faux
   définition c.domicile_fiscal égal à GuyaneMayotte
-  # source : CGI article 197 I.3, 17 103,99 € - 4 050,00 € = 13 053,99 €.
+  # source : CGI article 197 I.3, 17 104 € - 4 050 € = 13 054 € après arrondi (article 1657, 1).
   assertion c.réfaction_outre_mer = 4 050,00€
-  assertion c.impôt_net_avant_crédits = 13 053,99€
+  assertion c.impôt_net_avant_crédits = 13 054€
   # source : CGI article 1657, 1 et 1 bis : 13 054 € mis en recouvrement.
   assertion c.impôt_arrondi_euro = 13 054€
   assertion c.impôt_mis_en_recouvrement = 13 054€
@@ -500,35 +535,226 @@ champ d'application TestPlafondNeDepassePasAugmentation:
   # source : CGI article 197 I.2, impôt de référence 4 207,98 € - plafond 3 614 € = 593,98 € < impôt brut 2 772 € : l'impôt reste 2 772 €.
   assertion c.impôt_après_plafond_qf = 2 772,00€
 
-# source : dérivation CGI article 1657 1 bis (LEGIARTI000051219510), avant falaise 61 €.
+# CGI 193 (LEGIARTI000054373592), 197 I.1 et I.4.a (LEGIARTI000053542636)
+# et 1657, 1 et 1 bis (LEGIARTI000051219510). RNI pour 2 148 € et 2 149 € brut en décembre.
 #[test]
-déclaration champ d'application TestFalaise61Avant:
+déclaration champ d'application TestSousSeuilRecouvrement:
+  avant champ d'application CalculImpôtRevenu
+  après champ d'application CalculImpôtRevenu
+
+champ d'application TestSousSeuilRecouvrement:
+  définition avant.revenu_net_imposable égal à 17 592,22€
+  définition avant.situation_familiale égal à Célibataire
+  définition avant.enfants_à_charge_exclusive_ou_principale égal à 0
+  définition avant.appréciation_vit_seul égal à vrai
+  définition avant.domicile_fiscal égal à Métropole
+  définition après.revenu_net_imposable égal à 17 593,04€
+  définition après.situation_familiale égal à Célibataire
+  définition après.enfants_à_charge_exclusive_ou_principale égal à 0
+  définition après.appréciation_vit_seul égal à vrai
+  définition après.domicile_fiscal égal à Métropole
+  # CGI 197 I.1 et I.4.a et 1657, 1 : les bruts de 659,12 € et 659,23 € s'arrondissent à 659 €.
+  # La décote vaut 897 € - 45,25 % × 659 € = 598,8025 €, arrondis à 599 €.
+  assertion avant.impôt_brut_sans_plafond = 659,12€
+  assertion après.impôt_brut_sans_plafond = 659,23€
+  assertion avant.décote = 599€
+  assertion après.décote = 599€
+  # CGI 1657, 1 et 1 bis : 659 € - 599 € = 60 €, sous le seuil.
+  assertion avant.impôt_arrondi_euro = 60€
+  assertion après.impôt_arrondi_euro = 60€
+  assertion avant.impôt_mis_en_recouvrement = 0€
+  assertion après.impôt_mis_en_recouvrement = 0€
+
+# Cas d'essai synthétique : CGI 197 I.1 et I.4.a et 1657, 1 et 1 bis.
+#[test]
+déclaration champ d'application TestDernierRevenuSousSeuil:
   c champ d'application CalculImpôtRevenu
 
-champ d'application TestFalaise61Avant:
-  # source : CGI article 197 et 1657 1 bis, 17 592 € donne 60,37 € arrondi à 60 € (< 61 €).
-  définition c.revenu_net_imposable égal à 17 592€
+champ d'application TestDernierRevenuSousSeuil:
+  # Le barème donne 659,45 €, arrondis à 659 €. Après la décote de 599 €, il reste 60 €.
+  définition c.revenu_net_imposable égal à 17 595€
   définition c.situation_familiale égal à Célibataire
   définition c.enfants_à_charge_exclusive_ou_principale égal à 0
-  définition c.appréciation_vit_seul égal à faux
+  définition c.appréciation_vit_seul égal à vrai
   définition c.domicile_fiscal égal à Métropole
-  # source : CGI article 1657, 1 bis : cotisation de 60 € non mise en recouvrement (0 €).
   assertion c.impôt_arrondi_euro = 60€
   assertion c.impôt_mis_en_recouvrement = 0€
 
-# source : dérivation CGI article 1657 1 bis (LEGIARTI000051219510), franchissement falaise 61 €.
+# CGI 197 I.1 et I.4.a (LEGIARTI000053542636) et 1657, 1 et 1 bis (LEGIARTI000051219510).
 #[test]
-déclaration champ d'application TestFalaise61Apres:
+déclaration champ d'application TestFranchissementSeuilRecouvrement:
   c champ d'application CalculImpôtRevenu
 
-champ d'application TestFalaise61Apres:
-  # source : CGI article 197 et 1657 1 bis, +1 € (17 593 €) donne 60,53 € arrondi à 61 € (>= 61 €).
-  définition c.revenu_net_imposable égal à 17 593€
+champ d'application TestFranchissementSeuilRecouvrement:
+  # Premier RNI entier de ce profil avec une cotisation recouvrable (CGI 197 I.1 et 1657, 1).
+  définition c.revenu_net_imposable égal à 17 596€
   définition c.situation_familiale égal à Célibataire
+  définition c.enfants_à_charge_exclusive_ou_principale égal à 0
+  définition c.appréciation_vit_seul égal à vrai
+  définition c.domicile_fiscal égal à Métropole
+  # CGI 197 I.1 et I.4.a et 1657, 1 : 659,56 € arrondis à 660 €, décote arrondie à 598 €.
+  # CGI 1657, 1 bis : 660 € - 598 € = 62 €, mis en recouvrement.
+  assertion c.impôt_mis_en_recouvrement = 62€
+
+# CGI 197 I.1 et I.4.a (LEGIARTI000053542636) et 1657, 1 et 1 bis (LEGIARTI000051219510).
+#[test]
+déclaration champ d'application TestSeuilRecouvrementInclus:
+  c champ d'application CalculImpôtRevenu
+
+champ d'application TestSeuilRecouvrementInclus:
+  # Cas synthétique : ce RNI à deux parts donne un impôt brut arrondi de 1 063 € (CGI 193, 194 et 197 I.1).
+  définition c.revenu_net_imposable égal à 32 864€
+  définition c.situation_familiale égal à ImpositionCommune
   définition c.enfants_à_charge_exclusive_ou_principale égal à 0
   définition c.appréciation_vit_seul égal à faux
   définition c.domicile_fiscal égal à Métropole
-  # source : CGI article 1657, 1 bis : cotisation de 61 € mise en recouvrement (+61 € pour +1 € de revenu).
+  # CGI 197 I.4.a et 1657, 1 : 1 483 € - 45,25 % × 1 063 € donne 1 002 € après arrondi.
+  assertion c.décote = 1 002€
+  # CGI 1657, 1 bis : 1 063 € - 1 002 € = 61 €, mis en recouvrement.
   assertion c.impôt_arrondi_euro = 61€
   assertion c.impôt_mis_en_recouvrement = 61€
+
+# CGI 197 I.1 et I.4.a (LEGIARTI000053542636) et 1657, 1 et 1 bis (LEGIARTI000051219510).
+#[test]
+déclaration champ d'application TestBaremeSansArrondiParPart:
+  c champ d'application CalculImpôtRevenu
+
+champ d'application TestBaremeSansArrondiParPart:
+  # Cas d'essai synthétique : 16 429,50 € par part donnent 531,245 € exactement par part, soit 1 062,49 € pour
+  # deux parts ; arrondir chaque part au centime donnerait 1 062,50 €, puis 1 063 €.
+  définition c.revenu_net_imposable égal à 32 859€
+  définition c.situation_familiale égal à ImpositionCommune
+  définition c.enfants_à_charge_exclusive_ou_principale égal à 0
+  définition c.appréciation_vit_seul égal à faux
+  définition c.domicile_fiscal égal à Métropole
+  assertion c.impôt_brut_sans_plafond = 1 062,49€
+  # CGI 197 I.4.a et 1657, 1 : 1 062 € arrondis ; 1 483 € - 45,25 % × 1 062 € = 1 002,445 €, arrondis à 1 002 €.
+  assertion c.décote = 1 002€
+  # CGI 1657, 1 bis : 1 062 € - 1 002 € = 60 €, sous le seuil de 61 €.
+  assertion c.impôt_arrondi_euro = 60€
+  assertion c.impôt_mis_en_recouvrement = 0€
+
+# Les seuls paramètres variables des cas suivants sont le RNI et le domicile fiscal.
+déclaration champ d'application TestFoyerCelibataireSansEnfant:
+  entrée revenu contenu argent
+  entrée domicile contenu DomicileFiscal
+  résultat c champ d'application CalculImpôtRevenu
+
+champ d'application TestFoyerCelibataireSansEnfant:
+  définition c.revenu_net_imposable égal à revenu
+  définition c.situation_familiale égal à Célibataire
+  définition c.enfants_à_charge_exclusive_ou_principale égal à 0
+  définition c.appréciation_vit_seul égal à faux
+  définition c.domicile_fiscal égal à domicile
+
+# Cas d'essai synthétique : CGI 197 I.1 et 1657, 1 : les bruts 710,49 €, 709,50 € et 708,51 € donnent 710 €, 710 € et 709 €.
+#[test]
+déclaration champ d'application TestBornesCotisation:
+  premier champ d'application TestFoyerCelibataireSansEnfant
+  deuxième champ d'application TestFoyerCelibataireSansEnfant
+  troisième champ d'application TestFoyerCelibataireSansEnfant
+
+champ d'application TestBornesCotisation:
+  définition premier.revenu égal à 18 059€
+  définition premier.domicile égal à Métropole
+  assertion premier.c.impôt_brut_sans_plafond = 710,49€
+  assertion premier.c.décote = 576€
+  assertion premier.c.impôt_net_avant_crédits = 134€
+  définition deuxième.revenu égal à 18 050€
+  définition deuxième.domicile égal à Métropole
+  assertion deuxième.c.impôt_brut_sans_plafond = 709,50€
+  assertion deuxième.c.décote = 576€
+  assertion deuxième.c.impôt_net_avant_crédits = 134€
+  définition troisième.revenu égal à 18 041€
+  définition troisième.domicile égal à Métropole
+  assertion troisième.c.impôt_brut_sans_plafond = 708,51€
+  assertion troisième.c.décote = 576€
+  assertion troisième.c.impôt_net_avant_crédits = 133€
+
+# Cas d'essai synthétique : CGI 197 I.3 et 1657, 1 : 30 % de 1 008 €, 1 015 € et 1 012 € donnent 302,40 €, 304,50 € et 303,60 €.
+# À 8 169 € de cotisation brute, 2 450,70 € sont ramenés au plafond de 2 450 €.
+#[test]
+déclaration champ d'application TestBornesRefaction:
+  premier champ d'application TestFoyerCelibataireSansEnfant
+  deuxième champ d'application TestFoyerCelibataireSansEnfant
+  troisième champ d'application TestFoyerCelibataireSansEnfant
+  quatrième champ d'application TestFoyerCelibataireSansEnfant
+
+champ d'application TestBornesRefaction:
+  définition premier.revenu égal à 20 760€
+  définition premier.domicile égal à GuadeloupeMartiniqueRéunion
+  assertion premier.c.réfaction_outre_mer = 302€
+  assertion premier.c.décote = 578€
+  assertion premier.c.impôt_net_avant_crédits = 128€
+  définition deuxième.revenu égal à 20 823€
+  définition deuxième.domicile égal à GuadeloupeMartiniqueRéunion
+  assertion deuxième.c.réfaction_outre_mer = 305€
+  assertion deuxième.c.décote = 576€
+  assertion deuxième.c.impôt_net_avant_crédits = 134€
+  définition troisième.revenu égal à 20 796€
+  définition troisième.domicile égal à GuadeloupeMartiniqueRéunion
+  assertion troisième.c.réfaction_outre_mer = 304€
+  assertion troisième.c.décote = 577€
+  assertion troisième.c.impôt_net_avant_crédits = 131€
+  définition quatrième.revenu égal à 50 216€
+  définition quatrième.domicile égal à GuadeloupeMartiniqueRéunion
+  assertion quatrième.c.réfaction_outre_mer = 2 450€
+  assertion quatrième.c.décote = 0€
+  assertion quatrième.c.impôt_net_avant_crédits = 5 719€
+
+# Cas d'essai synthétique : CGI 197 I.4.a et 1657, 1 : la décote exacte est 525,4975 €, 444,50 € et 544,5025 €.
+# À 19 064 €, l’arrondi préalable au centime donnerait une décote de 526 €.
+#[test]
+déclaration champ d'application TestBornesDecote:
+  premier champ d'application TestFoyerCelibataireSansEnfant
+  deuxième champ d'application TestFoyerCelibataireSansEnfant
+  troisième champ d'application TestFoyerCelibataireSansEnfant
+
+champ d'application TestBornesDecote:
+  définition premier.revenu égal à 19 064€
+  définition premier.domicile égal à Métropole
+  assertion premier.c.impôt_brut_sans_plafond = 821,04€
+  assertion premier.c.décote = 525€
+  assertion premier.c.impôt_net_avant_crédits = 296€
+  définition deuxième.revenu égal à 20 691€
+  définition deuxième.domicile égal à Métropole
+  assertion deuxième.c.impôt_brut_sans_plafond = 1000,01€
+  assertion deuxième.c.décote = 445€
+  assertion deuxième.c.impôt_net_avant_crédits = 555€
+  définition troisième.revenu égal à 18 678€
+  définition troisième.domicile égal à Métropole
+  assertion troisième.c.impôt_brut_sans_plafond = 778,58€
+  assertion troisième.c.décote = 545€
+  assertion troisième.c.impôt_net_avant_crédits = 234€
+
+# Cas d'essai synthétique : CGI 197 I.4.a et 1657, 1 : cotisations brutes arrondies de 617 €, 618 €, 1 981 € et 1 982 €.
+# Au premier point, la décote est plafonnée à la cotisation de 617 €. À 1 982 €, 0,145 € s’arrondit à zéro.
+#[test]
+déclaration champ d'application TestBornesTransitionsDecote:
+  premier champ d'application TestFoyerCelibataireSansEnfant
+  deuxième champ d'application TestFoyerCelibataireSansEnfant
+  troisième champ d'application TestFoyerCelibataireSansEnfant
+  quatrième champ d'application TestFoyerCelibataireSansEnfant
+
+champ d'application TestBornesTransitionsDecote:
+  définition premier.revenu égal à 17 213€
+  définition premier.domicile égal à Métropole
+  assertion premier.c.impôt_brut_sans_plafond = 617,43€
+  assertion premier.c.décote = 617€
+  assertion premier.c.impôt_net_avant_crédits = 0€
+  définition deuxième.revenu égal à 17 214€
+  définition deuxième.domicile égal à Métropole
+  assertion deuxième.c.impôt_brut_sans_plafond = 617,54€
+  assertion deuxième.c.décote = 617€
+  assertion deuxième.c.impôt_net_avant_crédits = 1€
+  définition troisième.revenu égal à 29 591€
+  définition troisième.domicile égal à Métropole
+  assertion troisième.c.impôt_brut_sans_plafond = 1981,29€
+  assertion troisième.c.décote = 1€
+  assertion troisième.c.impôt_net_avant_crédits = 1 980€
+  définition quatrième.revenu égal à 29 592€
+  définition quatrième.domicile égal à Métropole
+  assertion quatrième.c.impôt_brut_sans_plafond = 1981,59€
+  assertion quatrième.c.décote = 0€
+  assertion quatrième.c.impôt_net_avant_crédits = 1 982€
 ```
