@@ -178,8 +178,9 @@ Sont contrôlés chaque composant du chemin lancé jusqu’à `/` (un lien inter
 final), chaque lien suivi pas à pas, y compris un lien qui pointe vers un autre lien (au plus 40),
 la cible résolue et tous ses dossiers parents, et toute l’installation
 chargée : le venv entier, dont `site-packages` et les fichiers `.pth`, avec le contenu des dossiers
-atteints par un lien (sans boucler sur un cycle), et le dossier du binaire Mlang. La cible résolue est
-contrôlée sous sa forme physique (`realpath`), car `..` après un lien remonte depuis la cible du lien.
+atteints par un lien (sans boucler sur un cycle), et le dossier du binaire Mlang. Le chemin est suivi dans
+l’ordre du noyau : chaque lien est remplacé sur place par sa cible et `..` remonte depuis le dossier
+physique atteint, si bien qu’aucun dossier traversé n’échappe au contrôle.
 Seuls l’utilisateur, root et les membres du groupe principal de l’utilisateur peuvent donc modifier un
 composant entre le contrôle et le lancement ; ces derniers sont des tiers admis. Un dossier parent à bit
 collant, comme `/tmp`, est accepté ; jamais un dossier de l’installation. Sinon la comparaison est

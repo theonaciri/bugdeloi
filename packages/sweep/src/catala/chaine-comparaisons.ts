@@ -46,22 +46,40 @@ function ancetres(p: string, jusqua = '/') {
   }
 }
 
-// Suit un chemin composant par composant, jusqu'à `/`. Chaque lien rencontré est suivi pas à pas
-// (`readlink`) : son chemin cible est contrôlé de la même façon, et ainsi de suite pour un lien qui
-// pointe vers un autre lien. Les composants de `dedans` appartiennent à l'installation et n'admettent
-// pas de bit collant. Au-delà de 40 liens, le chemin est refusé, comme le fait le noyau.
-function cheminFiable(p: string, id: Identite, dedans: ReadonlySet<string> = new Set(), liens = 0): boolean {
-  if (liens > 40) return false
-  return ancetres(p).every((q) => {
+// Suit le chemin dans l'ordre du noyau : depuis `/`, composant par composant. Chaque entrée traversée est
+// contrôlée. Un lien est remplacé sur place par sa cible (depuis `/` si elle est absolue), et `..` remonte
+// depuis le dossier physique atteint, pas depuis le chemin écrit. Aucun dossier traversé n'échappe donc
+// au contrôle, même après `..` sous un lien. Les composants de `dedans` appartiennent à l'installation et
+// n'admettent pas de bit collant. Au-delà de 40 liens, le chemin est refusé, comme le fait le noyau.
+function cheminFiable(p: string, id: Identite, dedans: ReadonlySet<string> = new Set()): boolean {
+  if (!entreeFiable('/', id, !dedans.has('/'))) return false
+  const reste = resolve(p).split('/').filter(Boolean)
+  let courant = '/'
+  let liens = 0
+  while (reste.length > 0) {
+    const composant = reste.shift() as string
+    if (composant === '.') continue
+    if (composant === '..') {
+      courant = dirname(courant)
+      continue
+    }
+    const q = join(courant, composant)
     if (!entreeFiable(q, id, !dedans.has(q))) return false
-    if (!lstatSync(q).isSymbolicLink()) return true
-    return cheminFiable(resolve(dirname(q), readlinkSync(q)), id, new Set(), liens + 1)
-  })
+    if (!lstatSync(q).isSymbolicLink()) {
+      courant = q
+      continue
+    }
+    if (++liens > 40) return false
+    const cible = readlinkSync(q)
+    reste.unshift(...cible.split('/').filter(Boolean))
+    if (cible.startsWith('/')) courant = '/'
+  }
+  return true
 }
 
-// Contrôle le chemin suivi pas à pas, puis la forme physique (`realpath`) de la cible et chacun de ses
-// dossiers parents jusqu'à `/` : `resolve` réduit `..` lexicalement, alors que le noyau suit d'abord
-// le lien. La cible elle-même n'admet pas de bit collant ; ses parents, si.
+// Contrôle le chemin suivi dans l'ordre du noyau, puis, par redondance, la forme physique (`realpath`)
+// de la cible et chacun de ses dossiers parents jusqu'à `/`. La cible elle-même n'admet pas de bit
+// collant ; ses parents, si.
 function cibleFiable(p: string, id: Identite) {
   let cible: string
   try {
