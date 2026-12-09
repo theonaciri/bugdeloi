@@ -23,7 +23,7 @@ certificat d'origine. Pour les statuts `candidate` et `reproduced`, seule la ver
 est actualisée. Si son empreinte disparaît du nouveau balayage, il passe à `withdrawn` avec
 `certificate.withdrawal = { reason: 'detector_fix', by, at, note }`. L'ancien certificat et l'empreinte restent
 en base. La réconciliation couvre les sources identifiées dans les codes balayés. La disparition d'un finding
-`qualified`, `published` ou `rejected` annule les écritures du balayage. Le détail est consigné dans
+`qualified` ou `published` annule les écritures du balayage ; celle d’un finding `rejected` ne change rien. Le détail est consigné dans
 `sweep_run.error` et remonté par la commande de rapport. Le rejeu applique le détecteur courant à la version citante et indique si sa version diffère
 de celle épinglée dans le certificat.
 
@@ -36,14 +36,29 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
 
 1. **Articles laissés de côté.** Un article listé dans `incomplete` n'est pas réconcilié : ses findings
    restent actifs. Pour `catala-defauts`, une falaise non rattachée (définitions homonymes) produit ce cas.
-   On la repère dans la sortie `run --json` (ou dans `sweep_run.outcomes`), sous
-   `notes.erreurs_sans_article`, avec `kind: 'falaise'` et le fichier. Après avoir levé l'homonymie dans la
-   traduction, on relance `run --codes <code> --detectors catala-defauts`. On vérifie ensuite avec
-   `list --type FALAISE --status candidate` qu'aucun finding erroné de ce fichier ne reste actif.
-2. **Findings protégés.** Un finding `qualified`, `published` ou `rejected` que la version corrigée ne
-   reproduit plus bloque le balayage. L'erreur `Balayage bloqué` en donne la liste dans `sweep_run.error`, et
-   rien n'est écrit. Aucune transition prise en charge ne lève aujourd'hui ce blocage, même pour un finding
-   déjà `rejected` (voir « Reste à faire »). Le retour arrière s'arrête alors et passe au mainteneur.
+   On la repère dans la sortie `run --json` (ou dans `sweep_run.stats.detectors`), sous
+   `notes.erreurs_sans_article`, avec `kind: 'falaise'` et le fichier. Ces notes servent d'indice : chaque
+   liste est tronquée à 200 éléments, toutes sortes confondues (`total` donne le nombre réel). Le contrôle final ci-dessous, lui, est
+   exhaustif. Après avoir levé l'homonymie dans la
+   traduction, on publie une nouvelle version supérieure de `catala-defauts` : une relance au même numéro ne
+   retire rien, car la réconciliation ne traite que les findings d'une version antérieure. On relance alors
+   `run --codes <code> --detectors catala-defauts`. Pour finir, on contrôle tous les findings actifs du
+   détecteur. Il faut les quatre statuts actifs (`candidate`, `reproduced`, `qualified`, `published`), aucun
+   filtre de type (l'exclusion d'un article touche aussi ses `CONFLIT` et `VIDE`) et aucune limite de
+   50 lignes : `list --status <statut> --limit 100000 --json`, en ne gardant que les lignes dont
+   `detector` commence par `catala-defauts@`.
+   - `candidate` et `reproduced` : un finding reproduit par la nouvelle version porte son numéro dans
+     `detector`. Un numéro antérieur signale un finding non réconcilié.
+   - `qualified` et `published` : la réconciliation ne met jamais ce numéro à jour. On rejoue donc chacun
+     (`replay <id>`, code de sortie 0 si la preuve est identique). Un rejeu qui échoue signale un finding à
+     porter au mainteneur (étape 2).
+
+   Tant qu'un de ces cas subsiste, le retour arrière n'est pas terminé.
+2. **Findings protégés.** Un finding `qualified` ou `published` que la version corrigée ne reproduit plus
+   bloque le balayage. L'erreur `Balayage bloqué` en donne la liste dans `sweep_run.error`, et rien n'est
+   écrit. Le mainteneur le rejette par un verdict (`erreur_nôtre`, voir §4.4 d'AGENTS.md), puis relance le
+   balayage. Un finding `rejected` est déjà au cimetière : sa disparition ne bloque rien et il reste tel
+   quel.
 
 ## Structure du paquet
 
@@ -259,9 +274,6 @@ Le tirage change si le jeu de candidats change : figer les détecteurs avant de 
 
 ## Reste à faire
 
-- Transition prise en charge pour un finding protégé que la version corrigée d'un détecteur ne reproduit
-  plus. Aujourd'hui, même un verdict de rejet ne débloque pas le balayage, car `rejected` reste protégé par
-  la réconciliation.
 - Plages : seules les bornes sont lues ; les articles intermédiaires d'une plage ne sont pas jugés.
 - Étendre la résolution aux codes cités mais non ingérés quand d'autres codes seront chargés.
 - Rejeu en CI : `replay` sait comparer la preuve, pas encore passer un candidat à `reproduced`.

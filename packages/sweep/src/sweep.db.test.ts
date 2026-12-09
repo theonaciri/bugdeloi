@@ -176,7 +176,7 @@ describe('sweep sur bugdeloi_test', async () => {
           tx.select().from(finding).where(like(finding.id, 'sweep-test-%')).orderBy(finding.id)
         const beforeUpgrade = await snapshots()
         await expect(upgraded()).rejects.toThrow(
-          'sweep-test-published (published), sweep-test-qualified (qualified), sweep-test-rejected (rejected)',
+          'sweep-test-published (published), sweep-test-qualified (qualified).',
         )
         expect(await snapshots()).toEqual(beforeUpgrade)
         const [failed] = await tx
@@ -185,7 +185,7 @@ describe('sweep sur bugdeloi_test', async () => {
           .where(eq(sweepRun.status, 'failed'))
           .orderBy(sweepRun.id)
         expect(failed?.error).toContain('Balayage bloqué')
-        for (const status of ['qualified', 'published', 'rejected']) {
+        for (const status of ['qualified', 'published']) {
           // Place les cas protégés dans la version courante pour tester le retrait des deux autres.
           await tx
             .update(finding)
@@ -198,6 +198,11 @@ describe('sweep sur bugdeloi_test', async () => {
         expect(retained?.detector).toBe(current)
         expect(retained?.certificate).toEqual(surviving.certificate)
         const afterUpgrade = await snapshots()
+        // Le finding rejeté que la nouvelle version ne reproduit pas reste tel quel, sans bloquer.
+        expect(afterUpgrade.find(({ id }) => id === 'sweep-test-rejected')).toMatchObject({
+          status: 'rejected',
+          detector: previous,
+        })
         for (const row of afterUpgrade.filter(({ id }) => /candidate|reproduced/.test(id))) {
           expect(row.status).toBe('withdrawn')
           expect(row.detector).toBe(previous)
