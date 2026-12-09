@@ -71,6 +71,8 @@ export function scanFuzzRun(
   const others: Array<Record<string, unknown>> = []
   const failures: Array<Record<string, unknown>> = []
   const unmapped: Array<Record<string, unknown>> = []
+  // Fichiers dont une falaise n'a pas pu être rattachée à un article.
+  const unattributed = new Set<string>()
   const stats = {
     traductions: 0,
     traductions_en_cache: 0,
@@ -119,6 +121,7 @@ export function scanFuzzRun(
         const version = header ? ctx.versions.get(header.legiarti) : undefined
         if (!header || !version) {
           unmapped.push({ file: result.file, scope: record.scope, kind: 'falaise', cliff })
+          unattributed.add(result.file)
           continue
         }
         if (options.only && !options.only.has(version.id)) continue
@@ -200,6 +203,13 @@ export function scanFuzzRun(
             run.results
               .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti))
               .filter((id) => !ctx.versions.has(id)),
+          )
+          // Une falaise non rattachée (définitions homonymes) n'est pas une falaise disparue : les
+          // articles du fichier ne sont pas réconciliés, et leurs falaises déjà écrites restent actives.
+          .concat(
+            run.results
+              .filter((r) => unattributed.has(r.file))
+              .flatMap((r) => articleHeaders(r.source).map((h) => h.legiarti)),
           ),
       ),
     ].sort(),

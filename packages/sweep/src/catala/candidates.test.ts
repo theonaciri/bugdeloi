@@ -313,7 +313,11 @@ describe('catala-defauts : falaises locales', () => {
     expect(run('y').candidates.map((c) => c.sourceId)).toEqual(['LEGIARTI000000000002'])
     expect(run('inconnue').candidates).toEqual([])
     // Définitions homonymes sous deux articles : la falaise reste non rattachée.
-    expect(run('x', `${SOURCE}\n\`\`\`catala\n  définition x égal à 3\n\`\`\``).candidates).toEqual([])
+    const homonymes = run('x', `${SOURCE}\n\`\`\`catala\n  définition x égal à 3\n\`\`\``)
+    expect(homonymes.candidates).toEqual([])
+    // Non rattachée n'est pas disparue : la réconciliation laisse les deux articles de côté.
+    expect(homonymes.incomplete).toEqual(['LEGIARTI000000000001', 'LEGIARTI000000000002'])
+    expect(run('x').incomplete).toEqual([])
   })
   test('force de l’indice selon l’écart', () => {
     expect([cliffSignal(150), cliffSignal(-1_500), cliffSignal(10_000)]).toEqual(['faible', 'moyen', 'fort'])

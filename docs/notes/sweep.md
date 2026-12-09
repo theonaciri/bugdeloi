@@ -94,7 +94,10 @@ dates ± 1 jour, durées en mois ou en années comme le veut `corpus/CATALA.md`)
   `FALAISE` de sous-type `discontinuite_locale`, un par couple entrée × sortie, avec l'exemple du plus grand
   saut. Une pente forte (montant multiplié par un taux ou un prorata) donne deux variations égales et n'est
   pas relevée : une première version qui relevait toute variation de plus de 1 € en faisait des faux positifs. Force de l'indice : fort à partir de 100 €, moyen à partir de 10 €, faible
-  au-delà de 1 €. Les entrées imbriquées dans une structure ne sont pas encore sondées.
+  au-delà de 1 €. Les entrées imbriquées dans une structure ne sont pas encore sondées. La falaise est
+  rattachée à l'article sous lequel la sortie est définie. Si plusieurs articles définissent une sortie du
+  même nom, elle reste non rattachée (notes), et les articles du fichier sont exclus de la réconciliation :
+  une falaise non rattachée n'est pas une falaise disparue.
 - **Notes.** Les autres erreurs Catala (division par zéro, date invalide…) et les fichiers non exécutés vont
   dans les notes du balayage, jamais en findings.
 - **Cache.** `~/.cache/bugdeloi/catala-defauts/`, par empreinte du fichier, de ses modules `> Usage de`, du
