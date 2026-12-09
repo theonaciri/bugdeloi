@@ -96,6 +96,10 @@ export interface Candidate {
   signal?: FindingSignal
   /** Tout ce qui est déterministe : recalculable depuis la base. Hachée pour le rejeu. */
   proof: Record<string, unknown>
+  certificateDetails?: {
+    pinned?: Record<string, unknown>
+    comparaisons?: Record<string, unknown>
+  }
 }
 
 export interface ScanOptions {

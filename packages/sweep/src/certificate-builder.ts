@@ -39,7 +39,9 @@ export function buildCertificate(
     detector: detectorId(detector),
     type: c.type,
     subtype: c.subtype,
+    legal_units: c.legalUnits,
     ...(c.signal ? { signal: c.signal } : {}),
+    ...(c.certificateDetails?.comparaisons ? { comparaisons: c.certificateDetails.comparaisons } : {}),
     fingerprint,
     source_id: c.sourceId,
     proof: c.proof,
@@ -48,11 +50,12 @@ export function buildCertificate(
       reading:
         "Dates de projection (« en vigueur à la date ») et lots DILA de l'état de la base au premier balayage qui a vu cette anomalie.",
       legi_state: pinnedStates(ctx),
+      ...c.certificateDetails?.pinned,
     },
     provenance: { sweep_run_id: runId, first_seen_at: new Date().toISOString() },
     replay: `bun packages/sweep/src/cli.ts replay ${findingId}`,
     status_note:
-      'Ce certificat documente le signalement automatique initial. La reproduction indépendante rend le constat public et permet de le mettre en avant (AGENTS.md §4.4).',
+      'Ce certificat documente le signalement automatique initial. Une reproduction indépendante peut être consignée ensuite (AGENTS.md §4.4).',
   }
 }
 

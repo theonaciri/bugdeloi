@@ -371,3 +371,95 @@ Le tirage change si le jeu de candidats change : figer les détecteurs avant de 
 - Plages : seules les bornes sont lues ; les articles intermédiaires d'une plage ne sont pas jugés.
 - Étendre la résolution aux codes cités mais non ingérés quand d'autres codes seront chargés.
 - Rejeu en CI : `replay` sait comparer la preuve, pas encore passer un candidat à `reproduced`.
+
+## Hausse d’une paie et salaire net après IR
+
+`chaine-revenu@1.0.0` s’exécute à la demande. Le cas porte sur un adulte célibataire sans enfant,
+salarié non cadre à temps plein en métropole, avec onze paies de 2 000 € brut et trois variantes pour
+décembre 2025. Le contrat de santé collectif est synthétique (40 € par mois, dont la moitié à la
+charge de l’employeur). OpenFisca-France 177.1.4 fournit les retenues, les nets mensuels et le
+revenu net imposable annuel de la [fixture](../../packages/sweep/fixtures/chaine-revenu.json).
+Les données sont converties en centimes à la sortie du simulateur.
+
+Le harnais compile le CGI 12 (`LEGIARTI000006302214@1979-07-01`) et le noyau IR dans la même
+sandbox Catala 1.3.2, en lecture seule et sans réseau. Il rattache les salaires fiscaux et le
+revenu net imposable annuel à 2025. Celui-ci est fourni après frais professionnels. Le noyau IR
+calcule les parts, le barème, le plafonnement, la réfaction, la décote, la cotisation arrondie et
+l’impôt mis en recouvrement (CGI 193, 194, 197 et 1657). Le harnais retranche ce dernier du cumul
+des salaires nets avant IR. Le contrôle porte sur l’impôt 2026 sur les revenus 2025. Il couvre un
+sous-total annuel sans prestations, autres revenus, réductions ou crédits d’impôt, ni calendrier
+des paiements. La construction de la paie et la déduction des frais professionnels restent des
+entrées produites par OpenFisca.
+
+```sh
+bun packages/sweep/src/cli.ts run --codes CGI --detectors chaine-revenu --dry-run --json
+```
+
+Le JSON donne les deux paires dans `outcomes[0].notes.trajectoires.items` et les comparaisons dans
+`outcomes[0].notes.comparaisons.items`. L’exécution exige la projection LEGI locale et l’image Catala verrouillée.
+Le détecteur contrôle l’écart de 1 € brut sur un seul mois et la présence de chaque retenue.
+Une baisse seule produit un candidat `FALAISE/chaine_revenu`. La force vaut `fort` à partir de
+100 € de baisse, `moyen` à partir de 10 € et `faible` au-delà de 1 €. Une baisse de 1 € ou moins
+reste un candidat sans libellé de force.
+
+Le certificat contient les paies et les sorties des deux trajectoires, les références LEGI
+datées et les empreintes des textes, des sources Catala, du harnais compilé et de l’image.
+`pinned.corpus_commit` indique la révision Git quand les sources Catala correspondent à cette
+révision. Le rejeu d’un certificat enregistré reprend les traces Catala
+(`bun packages/sweep/src/cli.ts replay <id> --json`, depuis la révision épinglée). L’exécution à
+blanc recalcule aussi les comparaisons si les outils sont présents dans le dépôt courant ou dans
+le clone de `nightly-compare.sh` (`BUGDELOI_COMPARE_DIR`). OpenFisca repart des bruts. Mlang reçoit
+les revenus nets imposables aux euros entiers selon le pont C0.10. Le certificat conserve les
+versions, les mesures et les écarts des comparateurs disponibles. Les résultats des comparateurs
+restent hors de l’empreinte du rejeu Catala. Un comparateur tourne avec les droits du balayage :
+il n’est lancé que si chaque entrée concernée appartient à l’utilisateur courant ou à root et
+n’est modifiable ni par les autres, ni par un groupe autre que le groupe principal de l’utilisateur.
+Sont contrôlés chaque composant du chemin lancé jusqu’à `/` (un lien intermédiaire comme le fichier
+final), chaque lien suivi pas à pas, y compris un lien qui pointe vers un autre lien (au plus 40),
+la cible résolue et tous ses dossiers parents, et toute l’installation
+chargée : le venv entier, dont `site-packages` et les fichiers `.pth`, avec le contenu des dossiers
+atteints par un lien (sans boucler sur un cycle), chaque chemin qu’un fichier `.pth` ajoute au
+`sys.path` avec son contenu (Python les lit même avec `-I` ; un chemin absent est refusé, car un tiers
+pourrait le créer après le contrôle ; un `.pth` symbolique aussi, car Python résout ses chemins depuis
+le dossier du lien ; un `.pth` qui contient une ligne `import`, que Python exécute au démarrage, ou un
+composant `..`, que Python normalise depuis le chemin lexical de `site-packages` ; les lignes sont
+découpées comme `str.splitlines()` de CPython 3.13, marque UTF-8 initiale retirée ; un venv dont
+`pyvenv.cfg` active `include-system-site-packages` est refusé), et le dossier du binaire Mlang. Le chemin est suivi dans
+l’ordre du noyau : chaque lien est remplacé sur place par sa cible et `..` remonte depuis le dossier
+physique atteint, si bien qu’aucun dossier traversé n’échappe au contrôle.
+Seuls l’utilisateur, root et les membres du groupe principal de l’utilisateur peuvent donc modifier un
+composant entre le contrôle et le lancement ; ces derniers sont des tiers admis. Un dossier parent à bit
+collant, comme `/tmp`, est accepté ; jamais un dossier de l’installation. Sinon la comparaison est
+consignée en échec. Le contrôle du venv OpenFisca (≈ 10 500 entrées) prend environ 0,1 s.
+
+Un venv créé par `python3 -m venv` avec pip installe le `distutils-precedence.pth` de setuptools, qui
+contient une ligne `import` : il est refusé. Un venv doit aussi déclarer
+`include-system-site-packages = false` dans le `pyvenv.cfg` que lit Python (`bin/pyvenv.cfg` s'il existe) ;
+sans cette clé, Python charge les paquets système. Recréer le venv local sans pip, avec le verrou C0.9,
+comme le fait la comparaison nocturne. Le nouveau venv est construit à côté et ne remplace l'ancien
+qu'une fois l'installation réussie :
+
+```sh
+python3 -m pip --version
+rm -rf replications/c0.8-openfisca/.venv.new
+python3 -m venv --without-pip replications/c0.8-openfisca/.venv.new
+python3 -m pip --python replications/c0.8-openfisca/.venv.new/bin/python install -r replications/c0.9-compare/requirements.lock.txt
+rm -rf replications/c0.8-openfisca/.venv
+mv replications/c0.8-openfisca/.venv.new replications/c0.8-openfisca/.venv
+```
+
+Le dossier est déplacé après l'installation ; le comparateur lance `.venv/bin/python`, dont le lien vers
+l'interpréteur système et le `pyvenv.cfg` ne dépendent pas du nom du dossier.
+
+| Cas                   | Brut de décembre | RNI annuel fourni | Net annuel avant IR | IR recouvré par Catala | Net annuel après IR |
+| --------------------- | ---------------: | ----------------: | ------------------: | ---------------------: | ------------------: |
+| Témoin A              |          2 147 € |       17 591,40 € |         18 851,49 € |                    0 € |         18 851,49 € |
+| Témoin B et bascule A |          2 148 € |       17 592,22 € |         18 852,28 € |                    0 € |         18 852,28 € |
+| Bascule B             |          2 149 € |       17 593,04 € |         18 853,07 € |                   61 € |         18 792,07 € |
+
+Le témoin donne **+0,79 €**. Le rejeu Catala donne **−60,21 €** sur la seconde paire (indice moyen,
+CGI 1657, 1 bis, `LEGIARTI000051219510@2025-02-16`). OpenFisca retrouve les entrées de paie et le
+RNI de la fixture. Sur la dernière trajectoire, OpenFisca et Mlang affichent une décote de
+599 € et une cotisation de 60 €, contre 598,70 € et 61 € pour Catala. Les deux comparateurs
+aboutissent à 0 € recouvré et le constat reste candidat. Ce balayage couvre deux paires d’un
+seul profil. Implémentation de la famille OpenAI, modèle déclaré `gpt-6.2-sol`.

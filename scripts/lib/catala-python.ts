@@ -3,6 +3,7 @@ export function buildPythonHarness(
   modName: string,
   hasDeclaredModule: boolean,
   sourceRoot = '/corpus',
+  additionalModules: ReadonlyArray<{ path: string; name: string }> = [],
 ): string {
   const fileName = `${modName}.catala_fr`
   return `
@@ -21,6 +22,10 @@ if 'Prologue_france' in raw:
         shutil.copy(p_src, '/tmp/work/prologue_france.catala_fr')
 
 modules = ['${modName}']
+for path, name in ${JSON.stringify(additionalModules.map(({ path, name }) => [`${sourceRoot}/${path}`, name]))}:
+    with open(path, encoding='utf-8') as source, open(f'/tmp/work/{name}.catala_fr', 'w', encoding='utf-8') as dest:
+        dest.write(f'> Module {name}\\n\\n' + source.read())
+    modules.append(name)
 if 'Prologue_france' in raw and os.path.exists('/tmp/work/prologue_france.catala_fr'):
     modules.insert(0, 'Prologue_france')
 

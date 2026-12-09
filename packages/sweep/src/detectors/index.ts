@@ -1,6 +1,7 @@
 import type { Detector } from '../types.ts'
 import { detector as caduc } from './caduc.ts'
 import { detector as catalaDefauts } from './catala-defauts.ts'
+import { detector as chaineRevenu } from './chaine-revenu.ts'
 import { detector as decretAttendu } from './decret-attendu.ts'
 import { detector as definitions } from './definitions.ts'
 import { detector as numerotation } from './numerotation.ts'
@@ -18,6 +19,7 @@ export const DETECTORS: readonly Detector[] = [
   syntaxe,
   caduc,
   catalaDefauts,
+  chaineRevenu,
   renvoiSubdivision,
   decretAttendu,
 ]
