@@ -1,0 +1,307 @@
+import { describe, expect, it } from 'bun:test'
+import {
+  buildExcerpt,
+  buildImpactExamples,
+  classifyCitingArticle,
+  extractArticleCitations,
+  extractCitedSubdivisions,
+  type ImpactCodeOption,
+  impactHref,
+  isHistoricalContext,
+  matchSubdivisionImpact,
+  normalizeArticleNum,
+  normalizeSubdivisionAtom,
+  parseImpactQuery,
+  parseSubdivisionPath,
+} from './impact.ts'
+
+const CODES: ImpactCodeOption[] = [
+  { id: 'LEGITEXT000006069577', shortTitle: 'CGI', title: 'Code général des impôts', asOf: '2026-12-09' },
+  {
+    id: 'LEGITEXT000006073189',
+    shortTitle: 'CSS',
+    title: 'Code de la sécurité sociale',
+    asOf: '2026-12-09',
+  },
+  {
+    id: 'LEGITEXT000006074096',
+    shortTitle: 'CCH',
+    title: "Code de la construction et de l'habitation",
+    asOf: '2026-12-09',
+  },
+]
+
+describe('normalizeArticleNum', () => {
+  it('normalise les formes usuelles (1er, 4 B, L. 521-1, préfixe article)', () => {
+    expect(normalizeArticleNum('1er')).toBe('1')
+    expect(normalizeArticleNum('4 B')).toBe('4 b')
+    expect(normalizeArticleNum('L. 521-1')).toBe('l521-1')
+    expect(normalizeArticleNum('L521-1')).toBe('l521-1')
+    expect(normalizeArticleNum('L 521-1')).toBe('l521-1')
+    expect(normalizeArticleNum('R* 111-9')).toBe('r111-9')
+    expect(normalizeArticleNum('article 197')).toBe('197')
+    expect(normalizeArticleNum('art. L. 521-1')).toBe('l521-1')
+    expect(normalizeArticleNum('150-0 A')).toBe('150-0 a')
+    expect(normalizeArticleNum('197 bis')).toBe('197 bis')
+  })
+})
+
+describe('subdivisions', () => {
+  it('normalise les atomes de subdivision (romain, arabe, ordinal, lettre, alinéa)', () => {
+    expect(normalizeSubdivisionAtom('I')).toEqual({ key: 'roman:I', label: 'I' })
+    expect(normalizeSubdivisionAtom('5')).toEqual({ key: 'num:5', label: '5' })
+    expect(normalizeSubdivisionAtom('2°')).toEqual({ key: 'deg:2°', label: '2°' })
+    expect(normalizeSubdivisionAtom('a')).toEqual({ key: 'let:a', label: 'a' })
+    expect(normalizeSubdivisionAtom('alinéa 1')).toEqual({ key: 'al:1', label: 'alinéa 1' })
+    expect(normalizeSubdivisionAtom('premier alinéa')).toEqual({ key: 'al:1', label: 'alinéa 1' })
+    expect(normalizeSubdivisionAtom('3e alinéa')).toEqual({ key: 'al:3', label: 'alinéa 3' })
+    expect(normalizeSubdivisionAtom('troisième alinéa')).toEqual({ key: 'al:3', label: 'alinéa 3' })
+    expect(normalizeSubdivisionAtom('dernier alinéa')).toEqual({
+      key: 'al:dernier',
+      label: 'dernier alinéa',
+    })
+  })
+
+  it('parse les chemins composés en ordre englobant → précis', () => {
+    expect(parseSubdivisionPath('2° du I')).toEqual([
+      { key: 'roman:I', label: 'I' },
+      { key: 'deg:2°', label: '2°' },
+    ])
+    expect(parseSubdivisionPath('I, 2°')).toEqual([
+      { key: 'roman:I', label: 'I' },
+      { key: 'deg:2°', label: '2°' },
+    ])
+  })
+
+  it('évalue la portée des subdivisions citées', () => {
+    const delI = parseSubdivisionPath('I')
+    const delI2 = parseSubdivisionPath('I, 2°')
+    expect(matchSubdivisionImpact([parseSubdivisionPath('I')], delI)).toBe('hit')
+    expect(matchSubdivisionImpact([parseSubdivisionPath('2° du I')], delI)).toBe('hit')
+    expect(matchSubdivisionImpact([parseSubdivisionPath('II')], delI)).toBe('miss')
+    expect(matchSubdivisionImpact([], delI)).toBe('whole')
+    expect(matchSubdivisionImpact([parseSubdivisionPath('1° du I')], delI2)).toBe('miss')
+    expect(matchSubdivisionImpact([parseSubdivisionPath('2° du I')], delI2)).toBe('hit')
+  })
+
+  it('extrait les subdivisions avant et après une citation', () => {
+    const t1 = "Les règles du 1 et du 2 du I de l'article 197 sont applicables."
+    const idx1 = t1.indexOf('article 197')
+    const sub1 = extractCitedSubdivisions(t1, idx1, idx1 + 'article 197'.length)
+    expect(sub1.map((p) => p.map((a) => a.label))).toEqual([
+      ['I', '1'],
+      ['I', '2'],
+    ])
+
+    const t2 = "Le plafond fixé à l'article 197, II s'applique."
+    const idx2 = t2.indexOf('article 197')
+    const sub2 = extractCitedSubdivisions(t2, idx2, idx2 + 'article 197'.length)
+    expect(sub2.map((p) => p.map((a) => a.label))).toEqual([['II']])
+  })
+})
+
+describe('extractArticleCitations — exclusion des faux positifs', () => {
+  it('distingue 197 de 197 bis et 197 A, et 150 de 150-0 A', () => {
+    const text =
+      "L'imposition établie à l'article 197 A et à l'article 197 bis, ainsi qu'à l'article 150-0 A."
+    const cits = extractArticleCitations(text, CODES)
+    const nums = cits.map((c) => c.num)
+    expect(nums).toContain('197 a')
+    expect(nums).toContain('197 bis')
+    expect(nums).toContain('150-0 a')
+    expect(nums).not.toContain('197')
+    expect(nums).not.toContain('150')
+  })
+
+  it('écarte les renvois vers un décret ou un autre code non suivi', () => {
+    const text =
+      'Dans les conditions définies aux articles 46, 47 et 197 du décret n° 2012-1246 du 7 novembre 2012.'
+    const cits = extractArticleCitations(text, CODES)
+    const c197 = cits.find((c) => c.num === '197')
+    expect(c197?.designation.kind).toBe('other')
+  })
+
+  it('reconnaît un code suivi cité par son nom complet', () => {
+    const text = "Le barème prévu au I de l'article 197 du code général des impôts est appliqué."
+    const cits = extractArticleCitations(text, CODES)
+    expect(cits).toHaveLength(1)
+    expect(cits[0]?.designation).toEqual({ kind: 'code', textId: 'LEGITEXT000006069577' })
+  })
+})
+
+describe('isHistoricalContext', () => {
+  it('détecte les renvois historiques (rédaction antérieure, dispositions transitoires)', () => {
+    const t1 = "Les montants prévus à l'article 197 dans sa rédaction antérieure à la loi de finances."
+    const i1 = t1.indexOf('article 197')
+    expect(isHistoricalContext(t1, i1, i1 + 11).historical).toBe(true)
+
+    const t2 = "À titre transitoire, les dispositions de l'article L. 521-1 demeurent applicables."
+    const i2 = t2.indexOf('article L. 521-1')
+    expect(isHistoricalContext(t2, i2, i2 + 16).historical).toBe(true)
+
+    const t3 = "L'article 197 dans sa rédaction en vigueur au 31 décembre 2018 reste applicable."
+    const i3 = t3.indexOf('article 197')
+    expect(isHistoricalContext(t3, i3, i3 + 11).historical).toBe(true)
+  })
+
+  it('ne confond PAS « dans sa version en vigueur » avec un renvoi historique', () => {
+    const t1 = "Le barème prévu à l'article 197 dans sa version en vigueur s'applique au foyer."
+    const i1 = t1.indexOf('article 197')
+    expect(isHistoricalContext(t1, i1, i1 + 11).historical).toBe(false)
+
+    const t2 = "L'article L. 521-1 dans sa rédaction en vigueur détermine le montant."
+    const i2 = t2.indexOf('article L. 521-1')
+    expect(isHistoricalContext(t2, i2, i2 + 16).historical).toBe(false)
+  })
+})
+
+describe('classifyCitingArticle', () => {
+  const baseCiter = {
+    id: 'LEGIARTI000037985917',
+    textId: 'LEGITEXT000006069577',
+    code: 'CGI',
+    codeTitle: 'Code général des impôts',
+    num: '197 A',
+    viaLink: true,
+  }
+  const target = { textId: 'LEGITEXT000006069577', normalizedNum: '197' }
+
+  it('classe un renvoi cassé lors de la suppression de la subdivision I', () => {
+    const res = classifyCitingArticle({
+      citer: {
+        ...baseCiter,
+        contentText: "Les règles du 1 et du 2 du I de l'article 197 sont applicables.",
+      },
+      target,
+      action: 'supprimer-subdivision',
+      deletedSubdivision: parseSubdivisionPath('I'),
+      knownCodes: CODES,
+    })
+    expect(res?.classification).toBe('casse')
+    expect(res?.subdivisionCited).toBe('I, 1 ; I, 2')
+  })
+
+  it('classe comme non touché un renvoi visant une autre subdivision (II au lieu de I)', () => {
+    const res = classifyCitingArticle({
+      citer: {
+        ...baseCiter,
+        contentText: "Le plafond mentionné au II de l'article 197 est revalorisé.",
+      },
+      target,
+      action: 'supprimer-subdivision',
+      deletedSubdivision: parseSubdivisionPath('I'),
+      knownCodes: CODES,
+    })
+    expect(res?.classification).toBe('non_touche')
+  })
+
+  it("classe comme à relire un renvoi à l'article entier lors de la suppression d'une subdivision", () => {
+    const res = classifyCitingArticle({
+      citer: {
+        ...baseCiter,
+        contentText: "Le calcul est effectué selon les modalités prévues à l'article 197.",
+      },
+      target,
+      action: 'supprimer-subdivision',
+      deletedSubdivision: parseSubdivisionPath('I'),
+      knownCodes: CODES,
+    })
+    expect(res?.classification).toBe('a_relire')
+  })
+
+  it('classe comme historique un renvoi en rédaction antérieure', () => {
+    const res = classifyCitingArticle({
+      citer: {
+        ...baseCiter,
+        contentText:
+          "Les conditions prévues à l'article 197 dans sa rédaction antérieure au 1er janvier 2020 restent valables.",
+      },
+      target,
+      action: 'abroger',
+      deletedSubdivision: [],
+      knownCodes: CODES,
+    })
+    expect(res?.classification).toBe('historique')
+    expect(res?.historicalPhrase).toBeTruthy()
+  })
+
+  it('classe comme lien_sans_renvoi un lien LEGI sans mention reconnue dans le texte', () => {
+    const res = classifyCitingArticle({
+      citer: {
+        ...baseCiter,
+        contentText: "Cet article renvoie uniquement à l'article 197 A et à l'article 200.",
+        viaLink: true,
+      },
+      target,
+      action: 'abroger',
+      deletedSubdivision: [],
+      knownCodes: CODES,
+    })
+    expect(res?.classification).toBe('lien_sans_renvoi')
+  })
+
+  it('ignore un faux positif textuel (sans lien LEGI) qui cite seulement 197 A', () => {
+    const res = classifyCitingArticle({
+      citer: {
+        ...baseCiter,
+        contentText: "Cet article renvoie uniquement à l'article 197 A.",
+        viaLink: false,
+      },
+      target,
+      action: 'abroger',
+      deletedSubdivision: [],
+      knownCodes: CODES,
+    })
+    expect(res).toBeNull()
+  })
+
+  it('classe comme à relire une modification sur un renvoi actif', () => {
+    const res = classifyCitingArticle({
+      citer: {
+        ...baseCiter,
+        contentText: "Le barème prévu à l'article 197 dans sa version en vigueur s'applique.",
+      },
+      target,
+      action: 'modifier',
+      deletedSubdivision: [],
+      knownCodes: CODES,
+    })
+    expect(res?.classification).toBe('a_relire')
+  })
+})
+
+describe('parseImpactQuery, impactHref, buildImpactExamples, buildExcerpt', () => {
+  it('parse et reconstruit une URL de simulation', () => {
+    const q = parseImpactQuery(
+      new URLSearchParams('code=CGI&article=197&action=supprimer-subdivision&subdivision=I&depth=2'),
+    )
+    expect(q).toEqual({
+      code: 'CGI',
+      article: '197',
+      action: 'supprimer-subdivision',
+      subdivision: 'I',
+      depth: 2,
+    })
+    if (!q) throw new Error('Expected parsed query')
+    expect(impactHref(q)).toBe(
+      '/impact?code=CGI&article=197&action=supprimer-subdivision&subdivision=I&depth=2',
+    )
+    expect(parseImpactQuery(new URLSearchParams())).toBeNull()
+  })
+
+  it('filtre les exemples selon les codes disponibles en base', () => {
+    expect(buildImpactExamples(CODES).length).toBe(4)
+    const cssOnly = CODES.filter((c) => c.shortTitle === 'CSS')
+    expect(buildImpactExamples(cssOnly).map((e) => e.code)).toEqual(['CSS'])
+  })
+
+  it('construit un extrait structuré sans HTML', () => {
+    const text =
+      "Pour le calcul de l'impôt selon les modalités prévues à l'article 197, le revenu est retenu."
+    const idx = text.indexOf('article 197')
+    const ex = buildExcerpt(text, idx, idx + 'article 197'.length, 15)
+    expect(ex.match).toBe('article 197')
+    expect(ex.before.startsWith('…')).toBe(true)
+    expect(ex.after.endsWith('…')).toBe(true)
+  })
+})
