@@ -654,6 +654,7 @@ describe('caduc', () => {
             'Un texte francophone mentionne les francs-maçons, trois jours francs et l’entrepôt franc.',
             'Se reporter à l’annexe IV art. 188 B à 188 F.',
             'Article 223 F du code général des impôts.',
+            'Le prix par article 100 000 F.',
             'Le montant est de 100 000 F et s’exprime en francs.',
             'La conversion en euros reste possible.',
           ),
@@ -670,7 +671,8 @@ describe('caduc', () => {
     ).matches
     expect(matches.map(({ paragraph, expression }) => [paragraph, expression])).toEqual([
       [5, '100 000 F'],
-      [5, 'francs'],
+      [6, '100 000 F'],
+      [6, 'francs'],
     ])
     expect(candidates[1]?.claim).toContain('30.000 F')
     expect(stats.articles_par_signal).toEqual({ fort: 0, moyen: 1, faible: 1 })
