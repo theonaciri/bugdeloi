@@ -88,6 +88,9 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
 - `run.ts` : exécution, insertion, numérotation `F-AAAA-NNNN` sous verrou consultatif (ordre déterministe : type,
   sous-type, version source, empreinte). `replay.ts` : relance le détecteur sur la seule version citante.
 - `citations.ts` : extraction des numéros d'articles écrits dans le texte (pure, la plus testée).
+- La lecture des citations distingue les guillemets français littéraux et encodés en HTML de
+  la ponctuation du texte qui les entoure. Elle sert aussi à `numerotation@1.1.1` pour exclure
+  les subdivisions citées. La normalisation canonique des empreintes LEGI reste identique.
 
 ## Périodes échues et montants en francs (`caduc`)
 
@@ -112,6 +115,127 @@ indique l’alinéa et l’extrait de chaque occurrence.
 Une borne échue peut encore régir des situations en cours, notamment des droits ouverts ou des
 contentieux. Les statistiques distinguent les articles par sous-type et par indice. Un article
 porteur des deux sous-types peut être compté sous deux indices.
+
+<a name="renvois-vers-des-subdivisions"></a>
+
+## Renvois vers des subdivisions (`renvoi-subdivision@1.0.6`)
+
+```sh
+bun packages/sweep/src/cli.ts run --detectors renvoi-subdivision --dry-run --json
+```
+
+Le détecteur part des renvois explicites à un article unique et des renvois internes. Il lit aussi
+les chaînes internes implicites comme « au b du 1 du I » dans un alinéa sans autre article cité.
+Chaque cible est résolue par code et numéro dans une version unique en vigueur à la date du balayage.
+Les renvois à une autre norme identifiée et les citations enchâssées sont hors périmètre. La
+lecture reprend après la fermeture d’une citation, même ouverte dans un alinéa précédent. Une
+désignation de norme se transmet depuis la citation immédiatement coordonnée si celle-ci la porte.
+Le détecteur lit aussi le code nommé après une incise de rédaction antérieure, y compris si
+l’incise contient « art. » suivi d’un numéro ou se termine directement avant un sigle de code. Un
+chiffre romain (« du II de la loi ») n’est pas pris pour un sigle : la lecture de l’incise continue.
+Le point des autres abréviations peut encore interrompre cette lecture et laisser le détecteur
+chercher la cible dans le code source. Il traite un saut `br` interne à un `p` comme une espace pour repérer les renvois et reconnaît
+qu’un guillemet ouvrant en tête de segment peut reprendre la citation en cours. Une cible
+absente ou ambiguë, une version sans texte ou une date de projection différente rend la source
+incomplète pour le rejeu.
+
+Le détecteur construit les chemins des marqueurs romains, des nombres et des lettres en tête des
+segments HTML `p` ou `br`, avec leurs parents. Il lit aussi les marqueurs composés et les subdivisions
+dont le marqueur figure encore devant « (Abrogé) », « (Supprimé) » ou « (Sans objet) », y compris
+sans ponctuation après un chiffre ou une lettre, comme dans « 1 (Abrogé) ». Le certificat conserve ce relevé,
+l’extrait citant et l’identifiant, les dates et l’empreinte de la version cible. Un candidat
+`NUMEROTATION/subdivision_inexistante` regroupe les renvois de la même version source vers le même
+chemin dans la même version cible. L’occurrence de plus fort indice illustre le certificat.
+Le dossier affiche l’identifiant, l’état et les dates de cette version cible projetée.
+
+- **Fort** si au moins deux autres subdivisions distinctes de même niveau sont lues dans la portée
+  attendue et si la lecture ne présente pas d’incertitude reconnue.
+- **Moyen** si le détecteur ne trouve pas assez de subdivisions de même niveau dans la portée.
+- **Faible** pour un décompte d’alinéas, un rattachement interne implicite, une rédaction antérieure
+  ou une disposition transitoire reconnue, une subdivision lue sous un autre parent ou un texte
+  difficile à découper.
+
+Une liste peut être mêlée au corps du texte, utiliser des marqueurs atypiques ou reprendre une
+numérotation à l’intérieur d’une autre. Le nombre de segments HTML peut différer du nombre d’alinéas
+juridiques. Les références coordonnées et les plages ne sont pas interprétées dans leur ensemble.
+Le tri initial a conduit à lire les sauts de ligne avec attributs, des marqueurs accolés comme
+`II.-1)` et des lettres sans ponctuation comme dans l’article 80 ter du CGI. Un premier alinéa
+non numéroté suivi d’un `II` peut tenir lieu de `I` et donne un indice faible.
+
+## Décrets et arrêtés attendus (`decret-attendu@1.0.5`)
+
+```sh
+bun packages/sweep/src/cli.ts run --detectors decret-attendu --dry-run --json
+```
+
+Le détecteur relève les formules actives et passives qui confient une mesure à un décret ou à un
+arrêté dans les articles `L.` et les articles législatifs du CGI. Il conserve les articles qui
+contiennent seulement une habilitation. Avant de produire un candidat, il recherche une citation
+entrante dans les articles en vigueur `R.`, `D.`, `A.` et les annexes du CGI présentes, pour tous
+les codes chargés, par lien `CITATION` de sens `source` ou par numéro si une seule lignée
+correspond à la date du candidat. Le candidat `DECRET_ATTENDU/sans_renvoi_reglementaire` regroupe
+les formules relevées dans une version source. Le certificat donne les dates de projection par
+code, le nombre de versions réglementaires lues à la date du candidat et le nombre de versions
+connues qui étaient nécessaires mais indisponibles pour la lecture. Ce dernier nombre inclut les
+versions numériques du CGI applicables à la date examinée dont le rattachement à une annexe est
+indéterminé, y compris à leur date de projection. Ces versions restent hors de la recherche
+des citations réglementaires et des sources législatives. Leur rejeu est incomplet. Les liens
+CITATION des versions reconnues comme réglementaires sont lus même si leur texte manque.
+
+La projection du 09/12/2026 contient le CCH, le CGI et le CSS. Elle ne contient ni textes autonomes
+ni annexes du CGI. Une délégation explicite donne au plus un indice **moyen**. Une formulation
+indirecte, facultative ou transitoire reconnue, ou une couverture réglementaire partielle, donne
+un indice **faible**. Une couverture partielle dans les codes chargés rend aussi le rejeu de la
+source incomplet. Le candidat regroupé prend l’indice de sa formule la plus forte : si la source contient
+une délégation explicite et une formulation indirecte, l’explicite prime, et le candidat reçoit
+l’indice **moyen** quand la couverture n’est pas partielle.
+
+Les sauts `br` au sein d’un `p` valent une espace pour la lecture des délégations. Les sauts
+avec attributs séparent aussi les mots lors de la recherche des citations réglementaires.
+La détection reprend après la fermeture d’une citation, y compris après une reprise de guillemets
+en tête de segment. Elle écarte les négations reconnues qui portent sur le verbe de délégation,
+dont « en aucun cas » avant ou après « ne », ainsi que les actes identifiés, y compris par une
+date qui suit la qualification du ministre, comme « ministre de l’intérieur ». La date d’une loi
+citée dans le complément « en application de la loi » ne date pas l’arrêté. Quand une formule
+passive est incluse dans une formule générale, seul l’extrait passif est consigné. Les
+décrets-lois et les simples notifications reconnues sont également écartés. Des formules visant
+des décisions individuelles peuvent encore ressortir, par exemple pour une nomination. Un texte d’application peut exister hors des codes ingérés, être en
+cours ou renvoyer à une autre disposition qui porte la même délégation. Un lien LEGI hérité peut
+également masquer un candidat, même en l’absence d’une citation écrite dans la version projetée.
+
+### Premier balayage à blanc du 09/12/2026
+
+| Détecteur            | Fort | Moyen | Faible | Total |
+| -------------------- | ---: | ----: | -----: | ----: |
+| `renvoi-subdivision` |    7 |    55 |     92 |   154 |
+| `decret-attendu`     |    0 |   761 |    114 |   875 |
+
+Les deux détecteurs restent à la demande. Le tri par ordre d’empreinte porte sur les sept renvois
+forts disponibles et dix faibles, ainsi que quinze délégations moyennes et dix faibles. La lecture
+par l’agent d’implémentation sert à repérer les erreurs du détecteur. Les candidats réglementaires
+restent limités à l’absence de citation dans la projection.
+
+Après les corrections de revue (`1.0.1`), le balayage sur la même projection compte toujours
+7 renvois forts, 55 moyens et 92 faibles. Il marque 146 sources comme incomplètes, dont les
+renvois dont le numéro n’a plus de version projetée. Le détecteur réglementaire compte 761
+candidats moyens et 113 faibles, soit 874 candidats.
+
+Le balayage à blanc avec `1.0.2`, sur les trois codes projetés au 09/12/2026, produit 157
+candidats de subdivision (7 forts, 55 moyens et 95 faibles, avec 144 sources incomplètes) et 873
+candidats réglementaires (756 moyens et 117 faibles).
+
+Le balayage à blanc avec `1.0.3` sur la même projection produit 156 candidats de subdivision
+(8 forts, 55 moyens et 93 faibles, avec 144 sources incomplètes) et 873 candidats réglementaires.
+Ces 873 candidats ont un indice faible, car la couverture tient désormais compte des versions
+numériques du CGI dont le rattachement est inconnu à la date de projection.
+
+Le balayage à blanc avec `1.0.4` sur la même projection produit 155 candidats de subdivision
+(7 forts, 55 moyens et 93 faibles, avec 144 sources incomplètes) et 865 candidats réglementaires
+d’indice faible, avec 897 sources incomplètes.
+
+Le balayage à blanc avec `1.0.5` sur la même projection donne les mêmes totaux pour ces deux
+détecteurs. `numerotation@1.1.1` ne produit aucun candidat sur cette projection. `renvoi-subdivision@1.0.6`
+ne prend plus un chiffre romain pour un sigle de code après une incise historique.
 
 ## CONFLIT, VIDE et falaises locales dans les traductions (`catala-defauts`, à la demande)
 
@@ -244,7 +368,6 @@ Le tirage change si le jeu de candidats change : figer les détecteurs avant de 
 
 - Rafraîchir le certificat d'un finding dont l'empreinte est toujours produite mais dont la preuve a changé
   (saut d'une falaise, signal) : le balayage garde aujourd'hui la preuve du premier constat.
-- Détecter les renvois vers des **alinéas inexistants** (PLAN C0.2) : non couvert, il faut un modèle des subdivisions.
 - Plages : seules les bornes sont lues ; les articles intermédiaires d'une plage ne sont pas jugés.
 - Étendre la résolution aux codes cités mais non ingérés quand d'autres codes seront chargés.
 - Rejeu en CI : `replay` sait comparer la preuve, pas encore passer un candidat à `reproduced`.

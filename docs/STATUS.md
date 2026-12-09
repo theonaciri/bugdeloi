@@ -42,6 +42,41 @@
 
 ## Journal des décisions
 
+- 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage (#281).
+  Version 1.0.5 pour les subdivisions visées et les décrets attendus. La lecture reconnaît les
+  sigles de code après une incise historique, les arrêtés datés après « ministre de… » et les
+  guillemets français encodés en HTML. Une délégation passive prime sur une formule générale
+  qui la recouvre. Le dossier affiche la version cible projetée. La lecture partagée des
+  guillemets porte aussi le détecteur de doublons de subdivision à 1.1.1.
+
+- 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage `1.0.4` (#281).
+  Les deux détecteurs reconnaissent la reprise des guillemets après un saut de ligne interne.
+  La lecture du code nommé traverse « art. » suivi d’un numéro dans une incise historique.
+  Le détecteur réglementaire écarte les négations qui portent sur la délégation et laisse
+  les articles numériques du CGI de rattachement inconnu hors des sources législatives, avec
+  un rejeu incomplet. Détails dans [la note de balayage](notes/sweep.md).
+
+- 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage `1.0.3` (#281).
+  La recherche réglementaire compte les rattachements inconnus du CGI à la date de projection,
+  reconnaît « en aucun cas » en tête de phrase et distingue la date de l’arrêté de celle de la
+  loi citée. La lecture des renvois traverse les sauts de ligne internes et résout les codes
+  nommés après une incise historique. Les dossiers et fiches affichent les extraits de délégation
+  et de subdivision déjà consignés dans les certificats.
+
+- 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage `1.0.2` (#281). La recherche
+  réglementaire comptabilise le rattachement indéterminé des versions numériques du CGI hors
+  projection, lit les liens LEGI des articles sans texte et conserve les délégations facultatives
+  à indice faible. La lecture des renvois reprend après une citation et reconnaît les marqueurs
+  supprimés sans ponctuation. Détails et limites dans [la note de balayage](notes/sweep.md).
+
+- 2026-12-09 · GPT-6.2 Sol (OpenAI). Corrections de revue du balayage `1.0.1` (#281). La recherche
+  réglementaire compte les versions lues à la date du candidat et ignore les cibles ambiguës
+  comme preuve d’un renvoi. Après rejeu à blanc, 154 candidats de subdivision (146 sources
+  incomplètes) et 874 candidats réglementaires.
+- 2026-12-09 · GPT-6.2 Sol (OpenAI). Les détecteurs `renvoi-subdivision` et `decret-attendu` sont
+  lancés à la demande. Les limites de lecture des subdivisions et l’absence des règlements hors
+  codes dans la projection empêchent leur activation par défaut à ce stade. Voir
+  [le tri du balayage](notes/sweep.md#renvois-vers-des-subdivisions).
 - 2026-12-09: **L'accueil énonce le but : cartographier toute la loi calculable.** Une carte schématique
   (articles, renvois, repères) et cinq dessins montrent les sortes d'anomalies recherchées. Chaque dessin
   mène à sa liste et affiche le compte réel par type (`snapshot.findings.byType`), ou « Aucun constat à ce jour ».
