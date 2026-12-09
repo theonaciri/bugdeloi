@@ -285,6 +285,13 @@ describe('C0.7 · Revenu disponible combiné', () => {
       apresAmendementEuros: 1206,
       ecartEuros: -38,
     })
+    // Cas d'essai synthétique : près du seuil de 61 € (CGI 1657, 1 bis), l'indexation fait passer
+    // l'impôt recouvré de 98 € à 0 €.
+    expect(simulerAmendementIR(17_825, celibataire, indexation)).toEqual({
+      loiEnVigueurEuros: 98,
+      apresAmendementEuros: 0,
+      ecartEuros: -98,
+    })
   })
 })
 
