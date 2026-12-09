@@ -1,0 +1,458 @@
+#### Article 154 quinquies|LEGIARTI000054336634
+
+I. - Pour la détermination des bases d'imposition à l'impôt sur le revenu, la contribution prévue à l'article L. 136-1 du code de la sécurité sociale au titre des revenus d'activité et de remplacement ou celle afférente aux revenus mentionnés au 4° du I de l'article L. 136-7 du code précité est, à hauteur de 6,8 points ou, pour les revenus mentionnés au II de l'article L. 136-8 du même code, à hauteur de 3,8 points lorsqu'elle est prélevée au taux de 3,8 % ou 6,2 %, à hauteur de 4,2 points lorsqu'elle est prélevée au taux de 6,6 % et à hauteur de 5,9 points lorsqu'elle est prélevée au taux de 8,3 %, admise en déduction du montant brut des sommes payées et des avantages en nature ou en argent accordés, ou du bénéfice imposable, au titre desquels la contribution a été acquittée.
+
+```catala
+champ d'application DéductionCsgImpôtRevenu:
+  # LEGIARTI000054336634, début de validité de la version.
+  assertion date_d_application >= |2026-06-27|
+
+  # CGI, article 154 quinquies, I : la contribution « au titre » des revenus d'activité et de
+  # remplacement (article L. 136-1 du code de la sécurité sociale) ou afférente aux revenus du 4° du I
+  # de l'article L. 136-7.
+  définition dans_le_champ_du_i égal à
+    catégorie_du_revenu sous forme RevenuActivitéOuRemplacementL136_1
+    ou catégorie_du_revenu sous forme RevenuL136_7_I_4
+
+  # CGI, article 154 quinquies, I : « au titre desquels la contribution a été acquittée » ; un taux de
+  # prélèvement nul signifie qu'aucune contribution n'a été acquittée (fiche, « Contribution non acquittée »).
+  définition contribution_acquittée égal à non (taux_de_prélèvement = 0,0)
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit de
+  # l'assiette et des points.
+  définition déduction_à_hauteur_de de points égal à Déduction contenu (assiette_de_la_contribution * points)
+
+  # CGI, article 154 quinquies, I, première phrase : « à hauteur de 6,8 points » pour un revenu qui
+  # n'est pas mentionné au II de l'article L. 136-8.
+  définition montant_déductible sous condition
+    dans_le_champ_du_i et contribution_acquittée et non revenu_mentionné_au_II_de_L136_8
+  # CGI, article 154 quinquies, I : 6,8 points.
+  conséquence égal à déduction_à_hauteur_de de 0,068
+
+  # CGI, article 154 quinquies, I, première phrase : « ou, pour les revenus mentionnés au II de
+  # l'article L. 136-8 », points selon le taux de prélèvement. Règle d'un champ disjoint de celle des
+  # 6,8 points : un autre taux n'est réglé par aucune phrase et reste un cas vide (fiche, candidat VIDE).
+  # TODO juridique : contribution prélevée en partie (article L. 136-1-2, II, 4°), cas vide signalé.
+  définition montant_déductible sous condition
+    dans_le_champ_du_i et contribution_acquittée et revenu_mentionné_au_II_de_L136_8
+    # CGI, article 154 quinquies, I : « au taux de 3,8 % ou 6,2 % ».
+    et (taux_de_prélèvement = 0,038 ou taux_de_prélèvement = 0,062)
+  # CGI, article 154 quinquies, I : « à hauteur de 3,8 points ».
+  conséquence égal à déduction_à_hauteur_de de 0,038
+  définition montant_déductible sous condition
+    dans_le_champ_du_i et contribution_acquittée et revenu_mentionné_au_II_de_L136_8
+    # CGI, article 154 quinquies, I : « au taux de 6,6 % ».
+    et taux_de_prélèvement = 0,066
+  # CGI, article 154 quinquies, I : « à hauteur de 4,2 points ».
+  conséquence égal à déduction_à_hauteur_de de 0,042
+  définition montant_déductible sous condition
+    dans_le_champ_du_i et contribution_acquittée et revenu_mentionné_au_II_de_L136_8
+    # CGI, article 154 quinquies, I : « au taux de 8,3 % ».
+    et taux_de_prélèvement = 0,083
+  # CGI, article 154 quinquies, I : « à hauteur de 5,9 points ».
+  conséquence égal à déduction_à_hauteur_de de 0,059
+
+  # CGI, article 154 quinquies, I, première phrase : déduction « du montant brut des sommes payées et
+  # des avantages […] au titre desquels la contribution a été acquittée ».
+  définition imputation sous condition dans_le_champ_du_i et contribution_acquittée
+  conséquence égal à MontantBrutAuTitreDuquelLaContributionEstAcquittée
+```
+
+La contribution due sur l'avantage mentionné au I de l'article 80 bis ainsi que sur l'avantage mentionné au I de l'article 80 quaterdecies lorsque ce dernier est imposé à l'impôt sur le revenu selon les règles de droit commun des traitements et salaires est admise en déduction du revenu imposable de l'année de son paiement.
+
+```catala
+champ d'application DéductionCsgImpôtRevenu:
+  # CGI, article 154 quinquies, I, deuxième phrase : la contribution sur l'avantage « est admise en
+  # déduction », sans reprise des points de la première phrase.
+  # TODO juridique : part déductible reçue en appréciation (fiche, candidat AMBIGUITE) ; lecture vraie,
+  # 6,8 points de la première phrase.
+  définition montant_déductible sous condition
+    catégorie_du_revenu sous forme AvantageArticle80BisOu80QuaterdeciesDroitCommun
+    et contribution_acquittée
+  conséquence égal à
+    selon appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I sous forme
+    # CGI, article 154 quinquies, I, première phrase : 6,8 points.
+    -- Présent contenu lecture_des_points : si lecture_des_points alors déduction_à_hauteur_de de 0,068
+      sinon déduction_à_hauteur_de de taux_de_prélèvement
+    -- Absent :
+      # CGI, article 154 quinquies, I : les deux lectures coïncident si le taux vaut 6,8 points.
+      si (assiette_de_la_contribution * 0,068) = (assiette_de_la_contribution * taux_de_prélèvement)
+      # CGI, article 154 quinquies, I, première phrase : 6,8 points.
+      alors déduction_à_hauteur_de de 0,068
+      sinon LectureÀQualifier
+
+  # CGI, article 154 quinquies, I, deuxième phrase : « en déduction du revenu imposable de l'année de
+  # son paiement ».
+  définition imputation sous condition
+    catégorie_du_revenu sous forme AvantageArticle80BisOu80QuaterdeciesDroitCommun
+    et contribution_acquittée
+  conséquence égal à RevenuImposableDeLAnnéeDuPaiement
+```
+
+II. - La contribution afférente aux revenus mentionnés aux a à e et f du I et au II de l'article L. 136-6 du code de la sécurité sociale ainsi qu'aux premier alinéa et 1° du I de l'article L. 136-7 du même code, imposés dans les conditions prévues à l'article 197 du présent code, est admise en déduction du revenu imposable de l'année de son paiement, à hauteur de 6,8 points.
+
+```catala
+champ d'application DéductionCsgImpôtRevenu:
+  # CGI, article 154 quinquies, II, premier alinéa : revenus du patrimoine et de placement visés,
+  # « imposés dans les conditions prévues à l'article 197 », 6,8 points. Les sommes du dernier alinéa
+  # relèvent de ce champ (« Par dérogation au premier alinéa »).
+  étiquette ii_premier_alinéa
+  définition montant_déductible sous condition
+    (catégorie_du_revenu sous forme RevenuPatrimoineOuPlacementImposéSelon197
+     ou catégorie_du_revenu sous forme SommeArticle1649QuaterOBBis)
+    et contribution_acquittée
+  # CGI, article 154 quinquies, II, premier alinéa : « à hauteur de 6,8 points ».
+  conséquence égal à déduction_à_hauteur_de de 0,068
+
+  # CGI, article 154 quinquies, II, premier alinéa : « en déduction du revenu imposable de l'année de
+  # son paiement ».
+  étiquette imputation_ii_premier_alinéa
+  définition imputation sous condition
+    (catégorie_du_revenu sous forme RevenuPatrimoineOuPlacementImposéSelon197
+     ou catégorie_du_revenu sous forme SommeArticle1649QuaterOBBis)
+    et contribution_acquittée
+  conséquence égal à RevenuImposableDeLAnnéeDuPaiement
+```
+
+La contribution est déductible, dans les conditions et pour la part définies au premier alinéa du présent II, à hauteur du rapport entre le montant du revenu soumis à l'impôt sur le revenu et le montant de ce même revenu soumis à la contribution pour : a) Les gains mentionnés à l'article 150-0 A qui bénéficient de l'abattement prévu au 1 quater de l'article 150-0 D ou de l'abattement fixe prévu au 1 du I de l'article 150-0 D ter ; b) Les avantages salariaux mentionnés au I de l'article 80 quaterdecies qui bénéficient des abattements prévus aux 1 ter ou 1 quater de l'article 150-0 D, dans sa rédaction antérieure au 1er janvier 2018, de l'abattement fixe prévu au 1 du I de l'article 150-0 D ter ou de l'abattement de 50 % prévu au 3 de l'article 200 A.
+
+```catala
+champ d'application DéductionCsgImpôtRevenu:
+  # CGI, article 154 quinquies, II, deuxième alinéa : part du premier alinéa « à hauteur du rapport entre
+  # le montant du revenu soumis à l'impôt sur le revenu et le montant de ce même revenu soumis à la
+  # contribution ». Assiette × 6,8 points × (montant soumis à l'impôt / assiette) = montant soumis à
+  # l'impôt × 6,8 points (fiche, R5).
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime.
+  définition montant_déductible sous condition
+    catégorie_du_revenu sous forme GainOuAvantageAvecAbattementII_a_ou_b et contribution_acquittée
+  conséquence égal à
+    selon montant_soumis_à_l_impôt_sur_le_revenu sous forme
+    # CGI, article 154 quinquies, II, premier alinéa : 6,8 points.
+    -- Présent contenu montant_soumis : Déduction contenu (montant_soumis * 0,068)
+    -- Absent : DonnéeManquante
+
+  # CGI, article 154 quinquies, II, deuxième alinéa : « dans les conditions […] définies au premier
+  # alinéa », revenu imposable de l'année du paiement.
+  définition imputation sous condition
+    catégorie_du_revenu sous forme GainOuAvantageAvecAbattementII_a_ou_b et contribution_acquittée
+  conséquence égal à RevenuImposableDeLAnnéeDuPaiement
+```
+
+Par dérogation au premier alinéa du présent II, la contribution afférente aux sommes mentionnées au a du II de l'article L. 136-6 du code de la sécurité sociale qui sont soumises à l'impôt sur le revenu en application de l'article 1649 quater-0 B bis du présent code n'est pas admise en déduction du revenu imposable.
+
+```catala
+champ d'application DéductionCsgImpôtRevenu:
+  # CGI, article 154 quinquies, II, dernier alinéa, « Par dérogation au premier alinéa » : la contribution
+  # sur ces sommes « n'est pas admise en déduction du revenu imposable ».
+  exception ii_premier_alinéa
+  définition montant_déductible sous condition
+    catégorie_du_revenu sous forme SommeArticle1649QuaterOBBis et contribution_acquittée
+  # CGI, article 154 quinquies, II, dernier alinéa : aucune part admise en déduction.
+  conséquence égal à Déduction contenu 0 €
+  exception imputation_ii_premier_alinéa
+  définition imputation sous condition
+    catégorie_du_revenu sous forme SommeArticle1649QuaterOBBis et contribution_acquittée
+  conséquence égal à SansObjet
+
+  # CGI, article 154 quinquies, I et II : hors des contributions visées, ou sans contribution acquittée,
+  # l'article ne s'applique pas.
+  définition montant_déductible sous condition
+    catégorie_du_revenu sous forme RevenuNonVisé ou non contribution_acquittée
+  conséquence égal à NonApplicable
+  définition imputation sous condition
+    catégorie_du_revenu sous forme RevenuNonVisé ou non contribution_acquittée
+  conséquence égal à SansObjet
+```
+
+Interface `DéductionCsgImpôtRevenu@v1`. Version applicable à compter du 2026-06-27, sans date de fin connue.
+
+L'appelant qualifie le revenu, fournit le taux auquel la contribution a été prélevée (article L. 136-8
+du code de la sécurité sociale) et son assiette. La sortie donne le montant admis en déduction et la
+base sur laquelle il s'impute. Un revenu mentionné au II de l'article L. 136-8 prélevé à un taux que
+le I ne nomme pas (contribution prélevée en partie, article L. 136-1-2, II, 4°) n'a aucune valeur :
+le calcul s'arrête sur une erreur de cas vide, candidat `VIDE` de la fiche d'analyse. La part
+déductible de la contribution sur les avantages des articles 80 bis et 80 quaterdecies est reçue en
+appréciation (candidat `AMBIGUITE`).
+
+```catala
+déclaration énumération DéductionCsgImpôtRevenuCatégorie:
+  -- RevenuActivitéOuRemplacementL136_1
+  -- RevenuL136_7_I_4
+  -- AvantageArticle80BisOu80QuaterdeciesDroitCommun
+  -- RevenuPatrimoineOuPlacementImposéSelon197
+  -- GainOuAvantageAvecAbattementII_a_ou_b
+  -- SommeArticle1649QuaterOBBis
+  -- RevenuNonVisé
+
+déclaration énumération DéductionCsgImpôtRevenuImputation:
+  -- MontantBrutAuTitreDuquelLaContributionEstAcquittée
+  -- RevenuImposableDeLAnnéeDuPaiement
+  -- SansObjet
+
+déclaration énumération DéductionCsgImpôtRevenuMontant:
+  -- Déduction contenu argent
+  -- NonApplicable
+  -- LectureÀQualifier
+  -- DonnéeManquante
+
+déclaration champ d'application DéductionCsgImpôtRevenu:
+  entrée date_d_application contenu date
+  entrée catégorie_du_revenu contenu DéductionCsgImpôtRevenuCatégorie
+  entrée revenu_mentionné_au_II_de_L136_8 contenu booléen
+  entrée taux_de_prélèvement contenu décimal
+  entrée assiette_de_la_contribution contenu argent
+  entrée montant_soumis_à_l_impôt_sur_le_revenu contenu optionnel de argent
+  entrée appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I contenu optionnel de booléen
+  interne contribution_acquittée contenu booléen
+  interne dans_le_champ_du_i contenu booléen
+  interne déduction_à_hauteur_de contenu DéductionCsgImpôtRevenuMontant dépend de points contenu décimal
+  résultat montant_déductible contenu DéductionCsgImpôtRevenuMontant
+  résultat imputation contenu DéductionCsgImpôtRevenuImputation
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDéductionCsgImpôtRevenu:
+  salaire champ d'application DéductionCsgImpôtRevenu
+  revenu_l136_7_i_4 champ d'application DéductionCsgImpôtRevenu
+  ii_taux_3_8 champ d'application DéductionCsgImpôtRevenu
+  ii_taux_6_2 champ d'application DéductionCsgImpôtRevenu
+  ii_taux_6_6 champ d'application DéductionCsgImpôtRevenu
+  ii_taux_8_3 champ d'application DéductionCsgImpôtRevenu
+  hors_ii_taux_6_2 champ d'application DéductionCsgImpôtRevenu
+  taux_nul champ d'application DéductionCsgImpôtRevenu
+  ii_taux_nul champ d'application DéductionCsgImpôtRevenu
+  revenu_non_vise champ d'application DéductionCsgImpôtRevenu
+  avantage_points champ d'application DéductionCsgImpôtRevenu
+  avantage_totalite champ d'application DéductionCsgImpôtRevenu
+  avantage_a_qualifier champ d'application DéductionCsgImpôtRevenu
+  avantage_lectures_confondues champ d'application DéductionCsgImpôtRevenu
+  patrimoine champ d'application DéductionCsgImpôtRevenu
+  patrimoine_taux_nul champ d'application DéductionCsgImpôtRevenu
+  gain_abattement champ d'application DéductionCsgImpôtRevenu
+  gain_abattement_sans_montant champ d'application DéductionCsgImpôtRevenu
+  somme_1649 champ d'application DéductionCsgImpôtRevenu
+  somme_1649_taux_nul champ d'application DéductionCsgImpôtRevenu
+
+champ d'application TestDéductionCsgImpôtRevenu:
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition salaire.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; salaire, assiette 2 947,50 €, 9,2 % : 2 947,50 € × 6,8 % = 200,43 €.
+  définition salaire.catégorie_du_revenu égal à RevenuActivitéOuRemplacementL136_1
+  définition salaire.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition salaire.taux_de_prélèvement égal à 0,092
+  définition salaire.assiette_de_la_contribution égal à 2 947,50 €
+  définition salaire.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition salaire.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion salaire.montant_déductible = Déduction contenu 200,43 €
+  assertion salaire.imputation = MontantBrutAuTitreDuquelLaContributionEstAcquittée
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition revenu_l136_7_i_4.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu du 4° du I de L. 136-7, 1 000 € à 9,2 % : 68 €.
+  définition revenu_l136_7_i_4.catégorie_du_revenu égal à RevenuL136_7_I_4
+  définition revenu_l136_7_i_4.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition revenu_l136_7_i_4.taux_de_prélèvement égal à 0,092
+  définition revenu_l136_7_i_4.assiette_de_la_contribution égal à 1 000 €
+  définition revenu_l136_7_i_4.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition revenu_l136_7_i_4.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion revenu_l136_7_i_4.montant_déductible = Déduction contenu 68 €
+  assertion revenu_l136_7_i_4.imputation = MontantBrutAuTitreDuquelLaContributionEstAcquittée
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition ii_taux_3_8.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu du II de L. 136-8 à 3,8 % : 38 €.
+  définition ii_taux_3_8.catégorie_du_revenu égal à RevenuActivitéOuRemplacementL136_1
+  définition ii_taux_3_8.revenu_mentionné_au_II_de_L136_8 égal à vrai
+  définition ii_taux_3_8.taux_de_prélèvement égal à 0,038
+  définition ii_taux_3_8.assiette_de_la_contribution égal à 1 000 €
+  définition ii_taux_3_8.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition ii_taux_3_8.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion ii_taux_3_8.montant_déductible = Déduction contenu 38 €
+  assertion ii_taux_3_8.imputation = MontantBrutAuTitreDuquelLaContributionEstAcquittée
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition ii_taux_6_2.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu du II de L. 136-8 à 6,2 %, assiette 1 965 € : 1 965 € × 3,8 % = 74,67 €.
+  définition ii_taux_6_2.catégorie_du_revenu égal à RevenuActivitéOuRemplacementL136_1
+  définition ii_taux_6_2.revenu_mentionné_au_II_de_L136_8 égal à vrai
+  définition ii_taux_6_2.taux_de_prélèvement égal à 0,062
+  définition ii_taux_6_2.assiette_de_la_contribution égal à 1 965 €
+  définition ii_taux_6_2.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition ii_taux_6_2.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion ii_taux_6_2.montant_déductible = Déduction contenu 74,67 €
+  assertion ii_taux_6_2.imputation = MontantBrutAuTitreDuquelLaContributionEstAcquittée
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition ii_taux_6_6.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu du II de L. 136-8 à 6,6 % : 42 €.
+  définition ii_taux_6_6.catégorie_du_revenu égal à RevenuActivitéOuRemplacementL136_1
+  définition ii_taux_6_6.revenu_mentionné_au_II_de_L136_8 égal à vrai
+  définition ii_taux_6_6.taux_de_prélèvement égal à 0,066
+  définition ii_taux_6_6.assiette_de_la_contribution égal à 1 000 €
+  définition ii_taux_6_6.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition ii_taux_6_6.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion ii_taux_6_6.montant_déductible = Déduction contenu 42 €
+  assertion ii_taux_6_6.imputation = MontantBrutAuTitreDuquelLaContributionEstAcquittée
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition ii_taux_8_3.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu du II de L. 136-8 à 8,3 % : 59 €.
+  définition ii_taux_8_3.catégorie_du_revenu égal à RevenuActivitéOuRemplacementL136_1
+  définition ii_taux_8_3.revenu_mentionné_au_II_de_L136_8 égal à vrai
+  définition ii_taux_8_3.taux_de_prélèvement égal à 0,083
+  définition ii_taux_8_3.assiette_de_la_contribution égal à 1 000 €
+  définition ii_taux_8_3.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition ii_taux_8_3.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion ii_taux_8_3.montant_déductible = Déduction contenu 59 €
+  assertion ii_taux_8_3.imputation = MontantBrutAuTitreDuquelLaContributionEstAcquittée
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition hors_ii_taux_6_2.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu hors du II de L. 136-8 prélevé à 6,2 % : 6,8 points, 68 €.
+  définition hors_ii_taux_6_2.catégorie_du_revenu égal à RevenuActivitéOuRemplacementL136_1
+  définition hors_ii_taux_6_2.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition hors_ii_taux_6_2.taux_de_prélèvement égal à 0,062
+  définition hors_ii_taux_6_2.assiette_de_la_contribution égal à 1 000 €
+  définition hors_ii_taux_6_2.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition hors_ii_taux_6_2.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion hors_ii_taux_6_2.montant_déductible = Déduction contenu 68 €
+  assertion hors_ii_taux_6_2.imputation = MontantBrutAuTitreDuquelLaContributionEstAcquittée
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition taux_nul.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contribution non acquittée : non applicable.
+  définition taux_nul.catégorie_du_revenu égal à RevenuActivitéOuRemplacementL136_1
+  définition taux_nul.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition taux_nul.taux_de_prélèvement égal à 0,0
+  définition taux_nul.assiette_de_la_contribution égal à 1 000 €
+  définition taux_nul.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition taux_nul.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion taux_nul.montant_déductible = NonApplicable
+  assertion taux_nul.imputation = SansObjet
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition ii_taux_nul.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu du II de L. 136-8 sans contribution acquittée : non applicable.
+  définition ii_taux_nul.catégorie_du_revenu égal à RevenuActivitéOuRemplacementL136_1
+  définition ii_taux_nul.revenu_mentionné_au_II_de_L136_8 égal à vrai
+  définition ii_taux_nul.taux_de_prélèvement égal à 0,0
+  définition ii_taux_nul.assiette_de_la_contribution égal à 1 000 €
+  définition ii_taux_nul.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition ii_taux_nul.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion ii_taux_nul.montant_déductible = NonApplicable
+  assertion ii_taux_nul.imputation = SansObjet
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition revenu_non_vise.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu non visé : non applicable.
+  définition revenu_non_vise.catégorie_du_revenu égal à RevenuNonVisé
+  définition revenu_non_vise.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition revenu_non_vise.taux_de_prélèvement égal à 0,092
+  définition revenu_non_vise.assiette_de_la_contribution égal à 1 000 €
+  définition revenu_non_vise.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition revenu_non_vise.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion revenu_non_vise.montant_déductible = NonApplicable
+  assertion revenu_non_vise.imputation = SansObjet
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition avantage_points.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantage 80 bis, 10 000 € à 9,2 %, lecture des 6,8 points : 680 €.
+  définition avantage_points.catégorie_du_revenu égal à AvantageArticle80BisOu80QuaterdeciesDroitCommun
+  définition avantage_points.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition avantage_points.taux_de_prélèvement égal à 0,092
+  définition avantage_points.assiette_de_la_contribution égal à 10 000 €
+  définition avantage_points.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition avantage_points.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Présent contenu vrai
+  assertion avantage_points.montant_déductible = Déduction contenu 680 €
+  assertion avantage_points.imputation = RevenuImposableDeLAnnéeDuPaiement
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition avantage_totalite.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantage 80 bis, 10 000 € à 9,2 %, lecture de la contribution entière : 920 €.
+  définition avantage_totalite.catégorie_du_revenu égal à AvantageArticle80BisOu80QuaterdeciesDroitCommun
+  définition avantage_totalite.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition avantage_totalite.taux_de_prélèvement égal à 0,092
+  définition avantage_totalite.assiette_de_la_contribution égal à 10 000 €
+  définition avantage_totalite.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition avantage_totalite.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Présent contenu faux
+  assertion avantage_totalite.montant_déductible = Déduction contenu 920 €
+  assertion avantage_totalite.imputation = RevenuImposableDeLAnnéeDuPaiement
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition avantage_a_qualifier.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantage 80 bis, 10 000 € à 9,2 %, appréciation absente : à qualifier.
+  définition avantage_a_qualifier.catégorie_du_revenu égal à AvantageArticle80BisOu80QuaterdeciesDroitCommun
+  définition avantage_a_qualifier.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition avantage_a_qualifier.taux_de_prélèvement égal à 0,092
+  définition avantage_a_qualifier.assiette_de_la_contribution égal à 10 000 €
+  définition avantage_a_qualifier.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition avantage_a_qualifier.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion avantage_a_qualifier.montant_déductible = LectureÀQualifier
+  assertion avantage_a_qualifier.imputation = RevenuImposableDeLAnnéeDuPaiement
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition avantage_lectures_confondues.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantage 80 bis à 6,8 %, appréciation absente : les deux lectures donnent 680 €.
+  définition avantage_lectures_confondues.catégorie_du_revenu égal à AvantageArticle80BisOu80QuaterdeciesDroitCommun
+  définition avantage_lectures_confondues.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition avantage_lectures_confondues.taux_de_prélèvement égal à 0,068
+  définition avantage_lectures_confondues.assiette_de_la_contribution égal à 10 000 €
+  définition avantage_lectures_confondues.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition avantage_lectures_confondues.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion avantage_lectures_confondues.montant_déductible = Déduction contenu 680 €
+  assertion avantage_lectures_confondues.imputation = RevenuImposableDeLAnnéeDuPaiement
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition patrimoine.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu du patrimoine imposé selon 197, 1 000 € à 10,6 % : 68 €.
+  définition patrimoine.catégorie_du_revenu égal à RevenuPatrimoineOuPlacementImposéSelon197
+  définition patrimoine.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition patrimoine.taux_de_prélèvement égal à 0,106
+  définition patrimoine.assiette_de_la_contribution égal à 1 000 €
+  définition patrimoine.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition patrimoine.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion patrimoine.montant_déductible = Déduction contenu 68 €
+  assertion patrimoine.imputation = RevenuImposableDeLAnnéeDuPaiement
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition patrimoine_taux_nul.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu du patrimoine sans contribution acquittée : non applicable.
+  définition patrimoine_taux_nul.catégorie_du_revenu égal à RevenuPatrimoineOuPlacementImposéSelon197
+  définition patrimoine_taux_nul.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition patrimoine_taux_nul.taux_de_prélèvement égal à 0,0
+  définition patrimoine_taux_nul.assiette_de_la_contribution égal à 1 000 €
+  définition patrimoine_taux_nul.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition patrimoine_taux_nul.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion patrimoine_taux_nul.montant_déductible = NonApplicable
+  assertion patrimoine_taux_nul.imputation = SansObjet
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition gain_abattement.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; gain avec abattement, 10 000 € soumis à la contribution, 5 000 € à l'impôt : 5 000 € × 6,8 % = 340 €.
+  définition gain_abattement.catégorie_du_revenu égal à GainOuAvantageAvecAbattementII_a_ou_b
+  définition gain_abattement.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition gain_abattement.taux_de_prélèvement égal à 0,092
+  définition gain_abattement.assiette_de_la_contribution égal à 10 000 €
+  définition gain_abattement.montant_soumis_à_l_impôt_sur_le_revenu égal à Présent contenu 5 000 €
+  définition gain_abattement.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion gain_abattement.montant_déductible = Déduction contenu 340 €
+  assertion gain_abattement.imputation = RevenuImposableDeLAnnéeDuPaiement
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition gain_abattement_sans_montant.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; gain avec abattement, montant soumis à l'impôt absent : donnée manquante.
+  définition gain_abattement_sans_montant.catégorie_du_revenu égal à GainOuAvantageAvecAbattementII_a_ou_b
+  définition gain_abattement_sans_montant.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition gain_abattement_sans_montant.taux_de_prélèvement égal à 0,092
+  définition gain_abattement_sans_montant.assiette_de_la_contribution égal à 10 000 €
+  définition gain_abattement_sans_montant.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition gain_abattement_sans_montant.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion gain_abattement_sans_montant.montant_déductible = DonnéeManquante
+  assertion gain_abattement_sans_montant.imputation = RevenuImposableDeLAnnéeDuPaiement
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition somme_1649.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; somme soumise à l'impôt en application de 1649 quater-0 B bis, 1 000 € à 25 % : aucune déduction.
+  définition somme_1649.catégorie_du_revenu égal à SommeArticle1649QuaterOBBis
+  définition somme_1649.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition somme_1649.taux_de_prélèvement égal à 0,25
+  définition somme_1649.assiette_de_la_contribution égal à 1 000 €
+  définition somme_1649.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition somme_1649.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion somme_1649.montant_déductible = Déduction contenu 0 €
+  assertion somme_1649.imputation = SansObjet
+  # LEGIARTI000054336634, date de début de la version : le cas s'applique dès le premier jour.
+  définition somme_1649_taux_nul.date_d_application égal à |2026-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; somme 1649 quater-0 B bis sans contribution acquittée : non applicable.
+  définition somme_1649_taux_nul.catégorie_du_revenu égal à SommeArticle1649QuaterOBBis
+  définition somme_1649_taux_nul.revenu_mentionné_au_II_de_L136_8 égal à faux
+  définition somme_1649_taux_nul.taux_de_prélèvement égal à 0,0
+  définition somme_1649_taux_nul.assiette_de_la_contribution égal à 1 000 €
+  définition somme_1649_taux_nul.montant_soumis_à_l_impôt_sur_le_revenu égal à Absent
+  définition somme_1649_taux_nul.appréciation_avantage_80_bis_déduit_à_hauteur_des_points_du_I égal à Absent
+  assertion somme_1649_taux_nul.montant_déductible = NonApplicable
+  assertion somme_1649_taux_nul.imputation = SansObjet
+```

@@ -1,0 +1,140 @@
+#### Article D843-2|LEGIARTI000053741714
+
+Pour chaque travailleur au sein du foyer, la bonification mentionnée à l'article L. 842-3 est nulle lorsque ses revenus professionnels mensuels sont inférieurs ou égaux à 59 fois le montant du salaire minimum interprofessionnel de croissance mentionné à l'article L. 3231-2 du code du travail.
+
+```catala
+champ d'application BonificationPrimeActivité:
+  # LEGIARTI000053741714, début de validité de la version.
+  assertion date_d_application >= |2026-04-01|
+
+  # CSS, article D. 843-2, première phrase : « 59 fois le montant du salaire minimum ».
+  définition seuil_de_nullité égal à montant_du_salaire_minimum_de_croissance * 59,0
+
+  # CSS, article D. 843-2, première phrase : bonification nulle pour des revenus « inférieurs ou égaux »
+  # au seuil.
+  définition bonification sous condition revenus_professionnels_mensuels <= seuil_de_nullité
+  conséquence égal à 0 €
+```
+
+Au-delà, elle croît linéairement avec leur augmentation jusqu'à ce que ces revenus atteignent 138 fois le montant du salaire minimum interprofessionnel de croissance. Elle atteint alors un montant maximum qui reste constant avec l'augmentation des revenus professionnels.
+
+```catala
+champ d'application BonificationPrimeActivité:
+  # CSS, article D. 843-2, deuxième phrase : « 138 fois le montant du salaire minimum ».
+  définition seuil_du_montant_maximal égal à montant_du_salaire_minimum_de_croissance * 138,0
+
+  # CSS, article D. 843-2, deuxième phrase : au-delà du premier seuil, croissance linéaire, de zéro au
+  # premier seuil jusqu'au montant maximal au second.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit le produit au centime.
+  définition bonification sous condition
+    revenus_professionnels_mensuels > seuil_de_nullité
+    et revenus_professionnels_mensuels < seuil_du_montant_maximal
+  conséquence égal à
+    montant_maximal_de_la_bonification
+      * ((revenus_professionnels_mensuels - seuil_de_nullité)
+         / (seuil_du_montant_maximal - seuil_de_nullité))
+
+  # CSS, article D. 843-2, troisième phrase : le montant maximum « reste constant » une fois le second
+  # seuil atteint.
+  définition bonification sous condition revenus_professionnels_mensuels >= seuil_du_montant_maximal
+  conséquence égal à montant_maximal_de_la_bonification
+```
+
+Le montant maximal de la bonification s'élève à 37,7 % du montant forfaitaire mentionné au 1° de l'article L. 842-3 applicable à un foyer composé d'une seule personne.
+
+```catala
+champ d'application BonificationPrimeActivité:
+  # CSS, article D. 843-2, quatrième phrase : 37,7 % du montant forfaitaire d'un foyer d'une personne.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit le produit au centime.
+  définition montant_maximal_de_la_bonification égal à montant_forfaitaire_foyer_d_une_personne * 0,377
+```
+
+Interface `BonificationPrimeActivité@v1`. Version applicable à compter du 2026-04-01, sans date de fin connue.
+
+Le champ d'application porte sur un travailleur du foyer. L'appelant fournit ses revenus professionnels
+mensuels, le taux horaire du salaire minimum interprofessionnel de croissance et le montant forfaitaire
+d'un foyer d'une seule personne, applicables au mois considéré. La bonification est nulle jusqu'à
+59 fois le salaire minimum, croît linéairement jusqu'au maximum atteint à 138 fois, puis reste égale à
+ce maximum.
+
+```catala
+déclaration champ d'application BonificationPrimeActivité:
+  entrée date_d_application contenu date
+  entrée revenus_professionnels_mensuels contenu argent
+  entrée montant_du_salaire_minimum_de_croissance contenu argent
+  entrée montant_forfaitaire_foyer_d_une_personne contenu argent
+  interne seuil_de_nullité contenu argent
+  interne seuil_du_montant_maximal contenu argent
+  résultat montant_maximal_de_la_bonification contenu argent
+  résultat bonification contenu argent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestBonificationPrimeActivité:
+  sous_le_premier_seuil champ d'application BonificationPrimeActivité
+  au_premier_seuil champ d'application BonificationPrimeActivité
+  premier_seuil_plus_1 champ d'application BonificationPrimeActivité
+  milieu champ d'application BonificationPrimeActivité
+  second_seuil_moins_1 champ d'application BonificationPrimeActivité
+  au_second_seuil champ d'application BonificationPrimeActivité
+  second_seuil_plus_1 champ d'application BonificationPrimeActivité
+
+champ d'application TestBonificationPrimeActivité:
+  # LEGIARTI000053741714, date de début de la version : le cas s'applique dès le premier jour.
+  définition sous_le_premier_seuil.date_d_application égal à |2026-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte (salaire minimum de 10 €, montant forfaitaire de 1 000 €, maximum de 377 €) ; revenus de 589 € sous 59 × 10 € = 590 € : bonification nulle.
+  définition sous_le_premier_seuil.revenus_professionnels_mensuels égal à 589 €
+  définition sous_le_premier_seuil.montant_du_salaire_minimum_de_croissance égal à 10 €
+  définition sous_le_premier_seuil.montant_forfaitaire_foyer_d_une_personne égal à 1 000 €
+  assertion sous_le_premier_seuil.montant_maximal_de_la_bonification = 377 €
+  assertion sous_le_premier_seuil.bonification = 0 €
+  # LEGIARTI000053741714, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_premier_seuil.date_d_application égal à |2026-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte (salaire minimum de 10 €, montant forfaitaire de 1 000 €, maximum de 377 €) ; revenus de 590 € égaux au premier seuil : bonification nulle.
+  définition au_premier_seuil.revenus_professionnels_mensuels égal à 590 €
+  définition au_premier_seuil.montant_du_salaire_minimum_de_croissance égal à 10 €
+  définition au_premier_seuil.montant_forfaitaire_foyer_d_une_personne égal à 1 000 €
+  assertion au_premier_seuil.montant_maximal_de_la_bonification = 377 €
+  assertion au_premier_seuil.bonification = 0 €
+  # LEGIARTI000053741714, date de début de la version : le cas s'applique dès le premier jour.
+  définition premier_seuil_plus_1.date_d_application égal à |2026-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte (salaire minimum de 10 €, montant forfaitaire de 1 000 €, maximum de 377 €) ; revenus de 591 € : 377 € × 1 / 790 = 0,477… €, soit 0,48 €.
+  définition premier_seuil_plus_1.revenus_professionnels_mensuels égal à 591 €
+  définition premier_seuil_plus_1.montant_du_salaire_minimum_de_croissance égal à 10 €
+  définition premier_seuil_plus_1.montant_forfaitaire_foyer_d_une_personne égal à 1 000 €
+  assertion premier_seuil_plus_1.montant_maximal_de_la_bonification = 377 €
+  assertion premier_seuil_plus_1.bonification = 0,48 €
+  # LEGIARTI000053741714, date de début de la version : le cas s'applique dès le premier jour.
+  définition milieu.date_d_application égal à |2026-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte (salaire minimum de 10 €, montant forfaitaire de 1 000 €, maximum de 377 €) ; revenus de 985 € : 377 € × 395 / 790 = 188,50 €.
+  définition milieu.revenus_professionnels_mensuels égal à 985 €
+  définition milieu.montant_du_salaire_minimum_de_croissance égal à 10 €
+  définition milieu.montant_forfaitaire_foyer_d_une_personne égal à 1 000 €
+  assertion milieu.montant_maximal_de_la_bonification = 377 €
+  assertion milieu.bonification = 188,50 €
+  # LEGIARTI000053741714, date de début de la version : le cas s'applique dès le premier jour.
+  définition second_seuil_moins_1.date_d_application égal à |2026-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte (salaire minimum de 10 €, montant forfaitaire de 1 000 €, maximum de 377 €) ; revenus de 1 379 € : 377 € × 789 / 790 = 376,52 €.
+  définition second_seuil_moins_1.revenus_professionnels_mensuels égal à 1 379 €
+  définition second_seuil_moins_1.montant_du_salaire_minimum_de_croissance égal à 10 €
+  définition second_seuil_moins_1.montant_forfaitaire_foyer_d_une_personne égal à 1 000 €
+  assertion second_seuil_moins_1.montant_maximal_de_la_bonification = 377 €
+  assertion second_seuil_moins_1.bonification = 376,52 €
+  # LEGIARTI000053741714, date de début de la version : le cas s'applique dès le premier jour.
+  définition au_second_seuil.date_d_application égal à |2026-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte (salaire minimum de 10 €, montant forfaitaire de 1 000 €, maximum de 377 €) ; revenus de 1 380 € = 138 × 10 € : maximum de 377 €.
+  définition au_second_seuil.revenus_professionnels_mensuels égal à 1 380 €
+  définition au_second_seuil.montant_du_salaire_minimum_de_croissance égal à 10 €
+  définition au_second_seuil.montant_forfaitaire_foyer_d_une_personne égal à 1 000 €
+  assertion au_second_seuil.montant_maximal_de_la_bonification = 377 €
+  assertion au_second_seuil.bonification = 377 €
+  # LEGIARTI000053741714, date de début de la version : le cas s'applique dès le premier jour.
+  définition second_seuil_plus_1.date_d_application égal à |2026-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte (salaire minimum de 10 €, montant forfaitaire de 1 000 €, maximum de 377 €) ; revenus de 1 381 € : maximum de 377 €.
+  définition second_seuil_plus_1.revenus_professionnels_mensuels égal à 1 381 €
+  définition second_seuil_plus_1.montant_du_salaire_minimum_de_croissance égal à 10 €
+  définition second_seuil_plus_1.montant_forfaitaire_foyer_d_une_personne égal à 1 000 €
+  assertion second_seuil_plus_1.montant_maximal_de_la_bonification = 377 €
+  assertion second_seuil_plus_1.bonification = 377 €
+```
