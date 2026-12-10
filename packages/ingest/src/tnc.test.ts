@@ -7,7 +7,7 @@ import { pipeline } from 'node:stream/promises'
 import { createGzip } from 'node:zlib'
 import { CODES } from '@bugdeloi/core'
 import { schema } from '@bugdeloi/db'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, sql } from 'drizzle-orm'
 import { pack } from 'tar-stream'
 import { archiveFromName } from './archive.ts'
 import {
@@ -509,6 +509,15 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
         throw new Error(`Base de test bugdeloi_test attendue, reçu : ${dbCheck[0]?.name ?? 'inconnue'}`)
       }
 
+      const [maxRunRow] = await db.execute<{ maxId: string | null }>(
+        sql`select max(id) as "maxId" from ingest_run`,
+      )
+      const [maxEventRow] = await db.execute<{ maxId: string | null }>(
+        sql`select max(id) as "maxId" from event`,
+      )
+      const maxRunId = Number(maxRunRow?.maxId ?? 0)
+      const maxEventId = Number(maxEventRow?.maxId ?? 0)
+
       // Nettoyage préalable éventuel
       await db.delete(schema.legalArticle).where(eq(schema.legalArticle.textId, TNC_CORPUS_TEXT_ID))
       await db.delete(schema.legiState).where(eq(schema.legiState.textId, TNC_CORPUS_TEXT_ID))
@@ -710,6 +719,22 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
         await db
           .delete(schema.legalText)
           .where(inArray(schema.legalText.id, [TNC_CORPUS_TEXT_ID, CID_DECRET]))
+        const insertedRuns = await db
+          .select({ id: schema.ingestRun.id })
+          .from(schema.ingestRun)
+          .where(
+            and(
+              gt(schema.ingestRun.id, maxRunId),
+              sql`${schema.ingestRun.scope} @> ARRAY[${TNC_CORPUS_TEXT_ID}]::text[]`,
+            ),
+          )
+        const runIds = insertedRuns.map((r) => r.id)
+        if (runIds.length > 0) {
+          await db
+            .delete(schema.event)
+            .where(and(gt(schema.event.id, maxEventId), inArray(schema.event.subject, runIds.map(String))))
+          await db.delete(schema.ingestRun).where(inArray(schema.ingestRun.id, runIds))
+        }
       }
     }, url)
   } finally {
