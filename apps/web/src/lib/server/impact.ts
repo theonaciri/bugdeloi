@@ -706,8 +706,13 @@ const HISTORICAL_PATTERNS: RegExp[] = [
 
 const OTHER_ARTICLE_RE = /(?<![\p{L}\d])[Aa]rticles?\s+/gu
 
-const COORD_ARTICLE_SEGMENT_RE =
-  /^(?:[LRDA]\*?\.?\s*)?\d+(?:er)?(?:-\d+)*(?:\s+(?:bis|ter|quater|quinquies|sexies|septies|octies|nonies|novies|decies|undecies|duodecies|terdecies|quaterdecies|quindecies|sexdecies|septdecies|octodecies|novodecies|vicies|[A-Z]{1,3}))*(?:\s+du\s+(?:présent\s+code|code\s+[\p{L}'’ -]{3,55}?))?\s*(?:,|\s+(?:et|ou|ainsi\s+que)\s+)(?:(?:de|à|au|aux|des|du|par|selon|pour|dans|conformément\s+à|en\s+application\s+de|en\s+vertu\s+de|visés?\s+à|mentionnés?\s+à)\s+)*(?:l['’]|les?\s+|la\s+)?$/iu
+const COORD_CODE_NAME =
+  "(?:présent\\s+code|CGI|CSS|CCH|CT|CASF|code\\s+(?:général\\s+des\\s+impôts|de\\s+la\\s+sécurité\\s+sociale|de\\s+la\\s+construction\\s+et\\s+de\\s+l['’]habitation|du\\s+travail|de\\s+l['’]action\\s+sociale\\s+et\\s+des\\s+familles|civil|de\\s+commerce|pénal|monétaire\\s+et\\s+financier|général\\s+des\\s+collectivités\\s+territoriales|rural\\s+et\\s+de\\s+la\\s+pêche\\s+maritime|de\\s+l['’]environnement|de\\s+la\\s+santé\\s+publique|de\\s+l['’]éducation|de\\s+la\\s+consommation|des\\s+assurances))"
+
+const COORD_ARTICLE_SEGMENT_RE = new RegExp(
+  `^(?:[LRDA]\\*?\\.?\\s*)?\\d+(?:er)?(?:-\\d+)*(?:\\s+(?:bis|ter|quater|quinquies|sexies|septies|octies|nonies|novies|decies|undecies|duodecies|terdecies|quaterdecies|quindecies|sexdecies|septdecies|octodecies|novodecies|vicies|[A-Z]{1,3}))*(?:\\s+du\\s+${COORD_CODE_NAME})?\\s*(?:,|\\s+(?:et|ou|ainsi\\s+que)\\s+)(?:(?:de|à|au|aux|des|du|par|selon|pour|dans|conformément\\s+à|en\\s+application\\s+de|en\\s+vertu\\s+de|visés?\\s+à|mentionnés?\\s+à)\\s+)*(?:l['’]|les?\\s+|la\\s+)?$`,
+  'iu',
+)
 
 /**
  * Vérifie si la citation située en `[start, end]` relève d'un renvoi historique

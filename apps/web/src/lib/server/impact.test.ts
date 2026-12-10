@@ -204,6 +204,14 @@ describe('isHistoricalContext', () => {
     const n200 = t5.indexOf('article 200')
     expect(isHistoricalContext(t5, n197, n197 + 11).historical).toBe(true)
     expect(isHistoricalContext(t5, n200, n200 + 11).historical).toBe(false)
+
+    // Désignation explicite du code suivie d'une proposition verbale (« restent applicables ») : 200 n'est pas historique.
+    const t6 =
+      "Les dispositions transitoires de l'article 197 du code général des impôts restent applicables et l'article 200 fixe le taux courant."
+    const p197 = t6.indexOf('article 197')
+    const p200 = t6.indexOf('article 200')
+    expect(isHistoricalContext(t6, p197, p197 + 11).historical).toBe(true)
+    expect(isHistoricalContext(t6, p200, p200 + 11).historical).toBe(false)
   })
 })
 
