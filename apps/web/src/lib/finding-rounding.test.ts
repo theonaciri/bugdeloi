@@ -165,5 +165,23 @@ describe('isRoundingFinding', () => {
         },
       }),
     ).toBe(false)
+
+    // Cotisations toutes deux au-dessus du seuil de 61 € malgré un écart de 1 € : pas une bascule de seuil.
+    expect(
+      isRoundingFinding({
+        type: 'DIVERGENCE_SIMULATEUR',
+        certificate: {
+          cause: 'cotisation_arrondie',
+          engine: 'openfisca',
+          evidence: {
+            outputs_a: {
+              parts: { catala: 1, openfisca: 1 },
+              cotisation_arrondie: { catala: 500, openfisca: 501 },
+              recouvrement: { catala: 500, openfisca: 0 },
+            },
+          },
+        },
+      }),
+    ).toBe(false)
   })
 })

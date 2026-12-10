@@ -12,6 +12,8 @@ export interface RoundingFindingInput {
 
 const ONE_EURO_CENTS = 100
 const FLOAT_EPSILON = 1e-6
+/** Seuil de mise en recouvrement de l'IR (CGI, art. 1657, 1 bis). */
+const COLLECTION_THRESHOLD_EUR = 61
 
 /** Étapes finales sensibles à un seuil (ex. recouvrement à 61 €) pouvant basculer sur ≤ 1 € d'arrondi. */
 const THRESHOLD_SENSITIVE_STEPS = new Set(['recouvrement'])
@@ -114,14 +116,23 @@ function isHistoricalSimulatorRounding(cert: Record<string, unknown>): boolean {
 
     if (THRESHOLD_SENSITIVE_STEPS.has(step)) {
       if (withinOneEuro(catala, other)) continue
-      // Bascule du seuil de recouvrement provoquée par ≤ 1 € d'écart sur la cotisation arrondie.
-      const thresholdFlip =
+      // Bascule du seuil de recouvrement (61 €) provoquée par ≤ 1 € d'écart sur la cotisation arrondie :
+      // les cotisations doivent réellement encadrer le seuil et les montants recouvrés correspondre à son application.
+      const bracketsThreshold =
         cotisationPair !== null &&
-        cotisationPair[0] !== cotisationPair[1] &&
         withinOneEuro(cotisationPair[0], cotisationPair[1]) &&
-        ((catala === 0 && Math.abs(other - cotisationPair[1]) <= 1) ||
-          (other === 0 && Math.abs(catala - cotisationPair[0]) <= 1))
-      if (!thresholdFlip) return false
+        Math.min(cotisationPair[0], cotisationPair[1]) < COLLECTION_THRESHOLD_EUR &&
+        Math.max(cotisationPair[0], cotisationPair[1]) >= COLLECTION_THRESHOLD_EUR
+      const matchesThresholdRule =
+        bracketsThreshold &&
+        cotisationPair !== null &&
+        ((cotisationPair[0] < COLLECTION_THRESHOLD_EUR &&
+          catala === 0 &&
+          Math.abs(other - cotisationPair[1]) <= 1) ||
+          (cotisationPair[1] < COLLECTION_THRESHOLD_EUR &&
+            other === 0 &&
+            Math.abs(catala - cotisationPair[0]) <= 1))
+      if (!matchesThresholdRule) return false
       continue
     }
 

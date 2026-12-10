@@ -115,7 +115,8 @@ function readableClaim(claim: string) {
               ? '1 écart d’arrondi masqué par défaut'
               : `${formatInt(data.roundingCount)} écarts d’arrondi masqués par défaut`}
           </strong>
-          pour mettre en avant les défauts structurels.
+          pour mettre en avant les défauts structurels
+          (<a href="/methode#compteur-arrondis" class="underline hover:text-ink">méthode de ce décompte</a>).
         </p>
         <a href={listHref(data.type ?? null, 1, true)} class="btn btn-secondary text-small">
           {data.roundingCount === 1
@@ -130,8 +131,9 @@ function readableClaim(claim: string) {
       >
         <p class="text-small text-muted">
           {data.roundingCount === 1
-            ? '1 écart d’arrondi est affiché dans cette liste avec le libellé « Écart d’arrondi ».'
-            : `${formatInt(data.roundingCount)} écarts d’arrondi sont affichés dans cette liste avec le libellé « Écart d’arrondi ».`}
+            ? '1 écart d’arrondi est affiché dans cette liste avec le libellé « Écart d’arrondi »'
+            : `${formatInt(data.roundingCount)} écarts d’arrondi sont affichés dans cette liste avec le libellé « Écart d’arrondi »`}
+          (<a href="/methode#compteur-arrondis" class="underline hover:text-ink">méthode de ce décompte</a>).
         </p>
         <a href={listHref(data.type ?? null, 1, false)} class="btn btn-secondary text-small">
           Masquer les écarts d’arrondi

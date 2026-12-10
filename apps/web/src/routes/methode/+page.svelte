@@ -386,6 +386,17 @@ const verdicts = [
           Le compteur inclut les anomalies détectées, reproduites, assorties d’un verdict favorable ou mises en avant. Les retraits automatiques et les constats écartés sont comptés au cimetière.
         </dd>
       </div>
+      <div id="compteur-arrondis" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Écarts d’arrondi (filtre d’affichage)</dt>
+        <dd class="leading-relaxed text-muted">
+          Sur la liste des anomalies, un bandeau indique le nombre de constats actifs de la vue courante qui portent sur un
+          écart d’arrondi : les constats de type <code>ARRONDI</code>, les constats portant <code>divergence_kind = arrondi</code>
+          dans leur certificat, et les divergences de simulateur historiques dont les sorties ne diffèrent que d’au plus 1 €
+          (y compris lorsqu’un tel écart fait franchir le seuil de recouvrement de 61 €). Ce décompte est calculé sur la même
+          requête filtrée que la liste (statut actif, catégorie et type sélectionnés) ; les compteurs globaux du registre restent
+          inchangés.
+        </dd>
+      </div>
       <div id="compteur-renvois" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
         <dt class="font-display text-lg font-bold text-ink">Renvois vers des textes abrogés</dt>
         <dd class="leading-relaxed text-muted">
