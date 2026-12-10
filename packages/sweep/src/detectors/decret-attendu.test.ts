@@ -249,6 +249,31 @@ describe('decret-attendu avec TNC réglementaires', () => {
       { textId: TEXT_A, num: 'l100-1' },
     ])
     expect(decretAttendu.scan(ctxSameCode).candidates).toHaveLength(0)
+
+    // Les autres codes du travail (Mayotte, maritime) ne doivent pas être attribués au CT national.
+    const codesWithCt = [
+      ...CODES_WITH_TNC,
+      {
+        code: 'CT',
+        textId: 'LEGITEXT000006072050',
+        title: 'Code du travail',
+        asOf: AS_OF,
+        archive: 'global.tar.gz',
+        archiveSha256: '0'.repeat(64),
+      },
+    ]
+    const ctxCt = ctxOf([oldLaw], [], [], codesWithCt)
+    expect(
+      extractVisaCitations(
+        ctxCt,
+        p(
+          'Vu le code du travail de Mayotte, notamment son article L. 121-1 ; Vu le code du travail maritime, notamment son article L. 122-1 ;',
+        ),
+      ),
+    ).toEqual([])
+    expect(
+      extractVisaCitations(ctxCt, p('Vu le code du travail, notamment son article L. 1234-9 ;')),
+    ).toEqual([{ textId: 'LEGITEXT000006072050', num: 'l1234-9' }])
   })
 
   test('une condition en début de paragraphe (« Si nécessaire, ... ») plafonne l’indice à moyen', () => {

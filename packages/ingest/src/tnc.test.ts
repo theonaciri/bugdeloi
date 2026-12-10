@@ -525,6 +525,16 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
       await db.delete(schema.legalText).where(inArray(schema.legalText.id, [TNC_CORPUS_TEXT_ID, CID_DECRET]))
 
       try {
+        // Corpus sans périmètre codes refusé en écriture
+        await expect(
+          applyTnc(
+            db,
+            { ...globalData, codes: [] },
+            { archive: archiveFromName(globalName), sha256: 'a'.repeat(64), asOf: '2026-11-25' },
+            1,
+          ),
+        ).rejects.toThrow(/Périmètre TNC absent/)
+
         // Corpus partiel refusé en écriture
         const partialData = await readTncArchive(globalPath, {
           codes: ['CGI'],
@@ -599,6 +609,103 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
         )
         expect(replay.skipped).toBe(true)
 
+        // Deux lectures successives dans le même stageDir utilisent des fichiers de staging distincts.
+        const secondRead = await readTncArchive(globalPath, {
+          codes: ALL_CODES,
+          asOf: '2026-11-25',
+          stageDir: dir,
+        })
+        expect(secondRead.articleFile).toBeDefined()
+        expect(secondRead.articleFile).not.toBe(globalData.articleFile)
+
+        // Suppression d'une ancienne version texte/version ne retire pas le visa d'une version plus récente,
+        // tandis que la suppression de la version active retire le visa.
+        const delOldVerPath = join(dir, 'LEGI_20261109-120000.tar.gz')
+        await writeArchive(delOldVerPath, [
+          [
+            'liste_suppression_legi.dat',
+            `${tncPath(CID_DECRET, `texte/version/${LEGITEXT_DECRET_OLD}.xml`)}\n`,
+          ],
+        ])
+        const delOldVerData = await readTncArchive(delOldVerPath, {
+          codes: ALL_CODES,
+          asOf: '2026-11-25',
+        })
+        expect(delOldVerData.deletedTextVersions?.get(CID_DECRET)?.has(LEGITEXT_DECRET_OLD)).toBe(true)
+        const appliedDelOld = await applyTnc(
+          db,
+          delOldVerData,
+          {
+            archive: archiveFromName('LEGI_20261109-120000.tar.gz'),
+            sha256: '1'.repeat(64),
+            asOf: '2026-11-25',
+          },
+          21,
+        )
+        expect(appliedDelOld.articlesRemoved).toBe(0)
+
+        const delActiveVerPath = join(dir, 'LEGI_20261109-130000.tar.gz')
+        await writeArchive(delActiveVerPath, [
+          [
+            'liste_suppression_legi.dat',
+            `${tncPath(CID_DECRET, `texte/version/${LEGITEXT_DECRET_NEW}.xml`)}\n`,
+          ],
+        ])
+        const delActiveVerData = await readTncArchive(delActiveVerPath, {
+          codes: ALL_CODES,
+          asOf: '2026-11-25',
+        })
+        const appliedDelActive = await applyTnc(
+          db,
+          delActiveVerData,
+          {
+            archive: archiveFromName('LEGI_20261109-130000.tar.gz'),
+            sha256: '2'.repeat(64),
+            asOf: '2026-11-25',
+          },
+          22,
+        )
+        expect(appliedDelActive.articlesRemoved).toBe(1)
+
+        // Un incrément ne contenant qu'un article (y compris avec nature='DECRET' en apostrophes)
+        // préserve les métadonnées existantes du décret dans legal_text.
+        const artOnlyPath = join(dir, 'LEGI_20261109-140000.tar.gz')
+        await writeArchive(artOnlyPath, [
+          [
+            tncPath(CID_DECRET, artRel(ART_DECRET_1)),
+            makeArticleXml({
+              id: ART_DECRET_1,
+              cid: CID_DECRET,
+              nature: 'DECRET',
+              num: '1',
+              debut: '2025-06-01',
+              html: '<p>Article mis à jour visant le code de la sécurité sociale.</p>',
+            }).replace('nature="DECRET"', "nature = 'DECRET'"),
+          ],
+        ])
+        const artOnlyData = await readTncArchive(artOnlyPath, {
+          codes: ALL_CODES,
+          asOf: '2026-11-25',
+          keepInMemory: true,
+        })
+        expect(artOnlyData.articleIds.has(ART_DECRET_1)).toBe(true)
+        await applyTnc(
+          db,
+          artOnlyData,
+          {
+            archive: archiveFromName('LEGI_20261109-140000.tar.gz'),
+            sha256: '3'.repeat(64),
+            asOf: '2026-11-25',
+          },
+          23,
+        )
+        const [preservedText] = await db
+          .select({ title: schema.legalText.title, dateDebut: schema.legalText.dateDebut })
+          .from(schema.legalText)
+          .where(eq(schema.legalText.id, CID_DECRET))
+        expect(preservedText?.title).toBe('Décret test global')
+        expect(preservedText?.dateDebut).toBe('2020-01-01')
+
         // Incrément 1 : suppression du dossier CID_DECRET avec remplacement du seul ART_DECRET_1
         const incData = await readTncArchive(incPath, {
           codes: ALL_CODES,
@@ -613,8 +720,8 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
           { archive: archiveFromName(incrementName), sha256: 'b'.repeat(64), asOf: '2026-11-25' },
           3,
         )
-        // ART_DECRET_2 et CID_DECRET:VISAS supprimés, ART_DECRET_1 conservé et mis à jour
-        expect(appliedInc.articlesRemoved).toBe(2)
+        // ART_DECRET_2 supprimé (CID_DECRET:VISAS déjà retiré par la suppression de sa version active), ART_DECRET_1 conservé et mis à jour
+        expect(appliedInc.articlesRemoved).toBe(1)
 
         const afterInc1 = await db
           .select({ id: schema.legalArticle.id, contentText: schema.legalArticle.contentText })

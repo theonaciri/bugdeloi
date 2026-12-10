@@ -5,7 +5,7 @@
  * Exemples :
  *   nice bun scripts/ingest-tnc.ts --dry-run
  *   nice bun scripts/ingest-tnc.ts --archive ~/.cache/bugdeloi/dila/Freemium_legi_global_20261108-140000.tar.gz --dry-run --json
- *   nice bun scripts/ingest-tnc.ts --codes CGI,CSS,CCH --date 2026-12-09
+ *   nice bun scripts/ingest-tnc.ts --date 2026-12-09
  */
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'

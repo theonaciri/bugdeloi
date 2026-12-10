@@ -15,6 +15,7 @@
  *   (`text_id = 'TNC_REGLEMENTAIRE'`, `section_id = 'JORFTEXT…'`, `article_key = 'JORFTEXT…:<num>'`)
  *   avec leurs liens filtrés dans `legal_link`.
  */
+import { randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, mkdtemp, open, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -50,7 +51,7 @@ const CODE_TEXT_PATTERNS: Record<Code, RegExp> = {
   CGI: /code\s+g[ée]n[ée]ral\s+des\s+imp[ôo]ts/iu,
   CSS: /code\s+de\s+la\s+s[ée]curit[ée]\s+sociale/iu,
   CCH: /code\s+de\s+la\s+construction\s+et\s+de\s+l['’]habitation/iu,
-  CT: /code\s+du\s+travail/iu,
+  CT: /(?<![\p{L}])code\s+du\s+travail(?![\p{L}])(?!\s+(?:maritime|d['’]outre-mer|de\s+Mayotte)\b)/iu,
   CASF: /code\s+de\s+l['’]action\s+sociale\s+et\s+des\s+familles/iu,
 }
 
@@ -287,7 +288,7 @@ const TNC_DELETION_PATH_RE =
   /(?:^|\/)TNC_en_vigueur\/JORF\/TEXT\/(?:\d{2}\/){5}(JORFTEXT\d{12})(?:\/([^\s]*))?$/
 
 const FAST_TEXT_NATURE_RE = /<NATURE>(DECRET|ARRETE)<\/NATURE>/
-const FAST_ARTICLE_NATURE_RE = /<TEXTE\b[^>]*\bnature="(DECRET|ARRETE)"/
+const FAST_ARTICLE_NATURE_RE = /<TEXTE\b[^>]*\bnature\s*=\s*(?:"(DECRET|ARRETE)"|'(DECRET|ARRETE)')/i
 
 export type TncStagedEntry = ArticleDocument & { sectionId: string }
 
@@ -333,13 +334,17 @@ export type TncScanStats = {
 }
 
 export type TncArchiveData = {
-  codes?: Code[]
+  codes: Code[]
   texts: Map<string, TextDocument>
+  /** CIDs dont les métadonnées proviennent d'un fichier texte/version (et non d'un repli article). */
+  authoritativeTextIds?: Set<string>
   articleIds: Set<string>
   articleFile?: string
   inMemoryEntries?: TncStagedEntry[]
   deletedArticleIds: Set<string>
   deletedTextCids: Set<string>
+  /** Versions `texte/version/LEGITEXT….xml` supprimées par CID dans un incrément. */
+  deletedTextVersions?: Map<string, Set<string>>
   /** Documents présents dans un incrément mais ne satisfaisant plus les critères TNC (à retirer s'ils étaient stockés). */
   obsoleteArticleIds?: Set<string>
   stats: TncScanStats
@@ -359,6 +364,7 @@ function readTncDeletions(
   directory: boolean,
   deletedArticleIds: Set<string>,
   deletedTextCids: Set<string>,
+  deletedTextVersions: Map<string, Set<string>>,
 ) {
   for (const line of source.split(/\r?\n/)) {
     const trimmed = line.trim().replace(/\s+D$/, '').replace(/\/$/, '')
@@ -370,7 +376,19 @@ function readTncDeletions(
       deletedTextCids.add(cid)
     } else {
       const art = /^article\/LEGI\/ARTI\/(?:\d{2}\/){5}(LEGIARTI\d{12})$/.exec(rel)
-      if (art?.[1]) deletedArticleIds.add(art[1])
+      if (art?.[1]) {
+        deletedArticleIds.add(art[1])
+        continue
+      }
+      const ver = /^texte\/version\/(LEGITEXT\d{12})$/.exec(rel)
+      if (ver?.[1]) {
+        let versions = deletedTextVersions.get(cid)
+        if (!versions) {
+          versions = new Set()
+          deletedTextVersions.set(cid, versions)
+        }
+        versions.add(ver[1])
+      }
     }
   }
 }
@@ -389,7 +407,7 @@ function buildVisaEntry(doc: TncTextDocument, links: Link[]): TncStagedEntry {
     contentText: doc.visasText,
     textSha256: legalTextHash(doc.visasHtml),
     notaHtml: null,
-    versionIds: [],
+    versionIds: [doc.legiTextId],
   }
   return { article, links, sectionId: doc.cid }
 }
@@ -404,18 +422,22 @@ export async function readTncArchive(path: string, options: ReadTncOptions): Pro
   const targetCodeList = [...targetCodeIds]
 
   const texts = new Map<string, TextDocument>()
+  const authoritativeTextIds = new Set<string>()
   // Pour un même JORFTEXT, plusieurs versions LEGITEXT peuvent coexister : on retient la plus récente en vigueur.
   const bestTextDoc = new Map<string, { doc: TncTextDocument; links: Link[] }>()
   const articleIds = new Set<string>()
   const deletedArticleIds = new Set<string>()
   const deletedTextCids = new Set<string>()
+  const deletedTextVersions = new Map<string, Set<string>>()
   const trackUnmatched = options.trackUnmatched ?? !basename(path).startsWith('Freemium_legi_global_')
   const seenTextCids = trackUnmatched ? new Set<string>() : undefined
   const seenArticleIds = trackUnmatched ? new Set<string>() : undefined
   const obsoleteArticleIds = new Set<string>()
   const inMemoryEntries: TncStagedEntry[] | undefined = options.keepInMemory ? [] : undefined
 
-  const articleFile = options.stageDir ? join(options.stageDir, `${TNC_CORPUS_TEXT_ID}.jsonl`) : undefined
+  const articleFile = options.stageDir
+    ? join(options.stageDir, `${TNC_CORPUS_TEXT_ID}-${randomUUID()}.jsonl`)
+    : undefined
   const stager = articleFile ? stageTncEntries(articleFile) : undefined
 
   const stats: TncScanStats = {
@@ -478,7 +500,7 @@ export async function readTncArchive(path: string, options: ReadTncOptions): Pro
         const xml = utf8.decode(data)
 
         if (deletion) {
-          readTncDeletions(xml, Boolean(deletion[1]), deletedArticleIds, deletedTextCids)
+          readTncDeletions(xml, Boolean(deletion[1]), deletedArticleIds, deletedTextCids, deletedTextVersions)
           continue
         }
         if (!match) continue
@@ -505,6 +527,7 @@ export async function readTncArchive(path: string, options: ReadTncOptions): Pro
           if (replace) {
             bestTextDoc.set(doc.cid, { doc, links })
             texts.set(doc.cid, doc.text)
+            authoritativeTextIds.add(doc.cid)
           }
         } else if (articleId) {
           stats.tncArticleFiles++
@@ -581,11 +604,13 @@ export async function readTncArchive(path: string, options: ReadTncOptions): Pro
     return {
       codes: [...options.codes],
       texts,
+      authoritativeTextIds,
       articleIds,
       articleFile: articleIds.size > 0 ? articleFile : undefined,
       inMemoryEntries,
       deletedArticleIds,
       deletedTextCids,
+      deletedTextVersions,
       obsoleteArticleIds,
       stats,
     }
@@ -733,13 +758,14 @@ export type TncApplySummary = {
 }
 
 function validateTncArchiveData(data: TncArchiveData) {
-  if (data.codes) {
-    const missing = ALL_CODES.filter((c) => !data.codes?.includes(c))
-    if (missing.length > 0) {
-      throw new Error(
-        `Corpus TNC partiel refusé en écriture (codes manquants : ${missing.join(', ')}) ; utilisez --dry-run pour un sous-ensemble.`,
-      )
-    }
+  if (!Array.isArray(data.codes) || data.codes.length === 0) {
+    throw new Error('Périmètre TNC absent (champ codes requis) : impossible de valider la complétude du lot.')
+  }
+  const missing = ALL_CODES.filter((c) => !data.codes.includes(c))
+  if (missing.length > 0) {
+    throw new Error(
+      `Corpus TNC partiel refusé en écriture (codes manquants : ${missing.join(', ')}) ; utilisez --dry-run pour un sous-ensemble.`,
+    )
   }
   if (data.articleIds.size > 0) {
     if (!data.articleFile && !data.inMemoryEntries) {
@@ -814,7 +840,16 @@ async function applyTncInTx(
     })
 
   let textsUpserted = 0
-  for (const batch of batches(data.texts.values(), 250)) {
+  const authoritativeTexts: TextDocument[] = []
+  const fallbackTexts: TextDocument[] = []
+  for (const text of data.texts.values()) {
+    if (!data.authoritativeTextIds || data.authoritativeTextIds.has(text.id)) {
+      authoritativeTexts.push(text)
+    } else {
+      fallbackTexts.push(text)
+    }
+  }
+  for (const batch of batches(authoritativeTexts, 250)) {
     await tx
       .insert(legalText)
       .values(batch)
@@ -825,6 +860,10 @@ async function applyTncInTx(
           updatedAt: new Date(),
         },
       })
+    textsUpserted += batch.length
+  }
+  for (const batch of batches(fallbackTexts, 250)) {
+    await tx.insert(legalText).values(batch).onConflictDoNothing({ target: legalText.id })
     textsUpserted += batch.length
   }
 
@@ -851,6 +890,36 @@ async function applyTncInTx(
         .where(and(eq(legalArticle.textId, TNC_CORPUS_TEXT_ID), inArray(legalArticle.id, batch)))
         .returning({ id: legalArticle.id })
       articlesRemoved += deleted.length
+    }
+    if (data.deletedTextVersions && data.deletedTextVersions.size > 0) {
+      const candidateVisaIds: string[] = []
+      for (const cid of data.deletedTextVersions.keys()) {
+        const visaId = `${cid}:VISAS`
+        if (!data.articleIds.has(visaId)) candidateVisaIds.push(visaId)
+      }
+      for (const batch of batches(candidateVisaIds, 250)) {
+        const storedVisas = await tx
+          .select({
+            id: legalArticle.id,
+            sectionId: legalArticle.sectionId,
+            versionIds: legalArticle.versionIds,
+          })
+          .from(legalArticle)
+          .where(and(eq(legalArticle.textId, TNC_CORPUS_TEXT_ID), inArray(legalArticle.id, batch)))
+        const toDelete = storedVisas
+          .filter((row) => {
+            const deletedForCid = row.sectionId ? data.deletedTextVersions?.get(row.sectionId) : undefined
+            return Boolean(deletedForCid && row.versionIds.some((v) => deletedForCid.has(v)))
+          })
+          .map((row) => row.id)
+        for (const delBatch of batches(toDelete, 250)) {
+          const deleted = await tx
+            .delete(legalArticle)
+            .where(and(eq(legalArticle.textId, TNC_CORPUS_TEXT_ID), inArray(legalArticle.id, delBatch)))
+            .returning({ id: legalArticle.id })
+          articlesRemoved += deleted.length
+        }
+      }
     }
     if (data.deletedTextCids.size > 0) {
       const cids = [...data.deletedTextCids]

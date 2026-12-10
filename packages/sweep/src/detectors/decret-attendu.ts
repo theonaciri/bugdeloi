@@ -64,7 +64,10 @@ const VISA_CODE_PATTERNS: Array<{ code: VisaCode; re: RegExp }> = [
   { code: 'CGI', re: /code\s+g[ée]n[ée]ral\s+des\s+imp[ôo]ts/giu },
   { code: 'CSS', re: /code\s+de\s+la\s+s[ée]curit[ée]\s+sociale/giu },
   { code: 'CCH', re: /code\s+de\s+la\s+construction\s+et\s+de\s+l['’]habitation/giu },
-  { code: 'CT', re: /code\s+du\s+travail/giu },
+  {
+    code: 'CT',
+    re: /(?<![\p{L}])code\s+du\s+travail(?![\p{L}])(?!\s+(?:maritime|d['’]outre-mer|de\s+Mayotte)\b)/giu,
+  },
   { code: 'CASF', re: /code\s+de\s+l['’]action\s+sociale\s+et\s+des\s+familles/giu },
 ]
 const OTHER_CODE_MENTION_RE =
