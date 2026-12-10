@@ -17,7 +17,7 @@
  */
 import { createReadStream } from 'node:fs'
 import { open } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { createGunzip } from 'node:zlib'
 import { CODES, isInForce, LEGIARTI_RE, legalTextHash, normalizeLegalText } from '@bugdeloi/core'
@@ -35,6 +35,7 @@ const { articleStatus, event, ingestRun, legalArticle, legalLink, legalText, leg
 
 export const TNC_CORPUS_TEXT_ID = 'TNC_REGLEMENTAIRE'
 export const TNC_CORPUS_TITLE = 'Décrets et arrêtés non codifiés (LEGI TNC)'
+const ALL_CODES = Object.keys(CODES) as Code[]
 export const TNC_REGULATORY_NATURES = new Set(['DECRET', 'ARRETE'] as const)
 export const TNC_RELEVANT_LINK_TYPES = new Set([
   'CITATION',
@@ -329,12 +330,15 @@ export type TncScanStats = {
 }
 
 export type TncArchiveData = {
+  codes?: Code[]
   texts: Map<string, TextDocument>
   articleIds: Set<string>
   articleFile?: string
   inMemoryEntries?: TncStagedEntry[]
   deletedArticleIds: Set<string>
   deletedTextCids: Set<string>
+  /** Documents présents dans un incrément mais ne satisfaisant plus les critères TNC (à retirer s'ils étaient stockés). */
+  obsoleteArticleIds?: Set<string>
   stats: TncScanStats
 }
 
@@ -343,6 +347,7 @@ export type ReadTncOptions = {
   asOf: string
   stageDir?: string
   keepInMemory?: boolean
+  trackUnmatched?: boolean
   progress?: (message: string) => void
 }
 
@@ -401,6 +406,10 @@ export async function readTncArchive(path: string, options: ReadTncOptions): Pro
   const articleIds = new Set<string>()
   const deletedArticleIds = new Set<string>()
   const deletedTextCids = new Set<string>()
+  const trackUnmatched = options.trackUnmatched ?? !basename(path).startsWith('Freemium_legi_global_')
+  const seenTextCids = trackUnmatched ? new Set<string>() : undefined
+  const seenArticleIds = trackUnmatched ? new Set<string>() : undefined
+  const obsoleteArticleIds = new Set<string>()
   const inMemoryEntries: TncStagedEntry[] | undefined = options.keepInMemory ? [] : undefined
 
   const articleFile = options.stageDir ? join(options.stageDir, `${TNC_CORPUS_TEXT_ID}.jsonl`) : undefined
@@ -426,8 +435,14 @@ export async function readTncArchive(path: string, options: ReadTncOptions): Pro
   void done.catch(() => {})
   let parsed = 0
 
-  const hasFastTarget = (xml: string) =>
-    targetCodeList.some((id) => xml.includes(id)) || mentionsTargetCode(xml, options.codes)
+  const hasFastTarget = (xml: string) => {
+    if (targetCodeList.some((id) => xml.includes(id)) || mentionsTargetCode(xml, options.codes)) return true
+    const start = xml.indexOf('<CONTENU')
+    if (start === -1) return false
+    const end = xml.lastIndexOf('</CONTENU>')
+    if (end <= start) return false
+    return mentionsTargetCode(normalizeLegalText(xml.slice(start, end)), options.codes)
+  }
 
   try {
     for await (const entry of tar) {
@@ -466,8 +481,10 @@ export async function readTncArchive(path: string, options: ReadTncOptions): Pro
 
         if (legiTextId) {
           stats.tncTextFiles++
+          seenTextCids?.add(cid)
           if (!FAST_TEXT_NATURE_RE.test(xml) || !hasFastTarget(xml)) continue
           const doc = parseTncText(xml, legiTextId, cid)
+          seenTextCids?.add(doc.cid)
           if (!isRegulatoryNature(doc.text.nature) || !isInForce(doc.text, options.asOf)) continue
           const links = filterRelevantLinks(doc.links, targetCodeIds)
           const mentions = mentionsTargetCode(doc.visasText, options.codes)
@@ -485,6 +502,7 @@ export async function readTncArchive(path: string, options: ReadTncOptions): Pro
           }
         } else if (articleId) {
           stats.tncArticleFiles++
+          seenArticleIds?.add(articleId)
           if (!FAST_ARTICLE_NATURE_RE.test(xml) || !hasFastTarget(xml)) continue
           const parsedArt = parseTncArticle(xml, articleId, cid)
           if (!isRegulatoryNature(parsedArt.nature) || !isInForce(parsedArt.document.article, options.asOf)) {
@@ -534,6 +552,17 @@ export async function readTncArchive(path: string, options: ReadTncOptions): Pro
 
     await stager?.finish()
 
+    if (seenTextCids) {
+      for (const cid of seenTextCids) {
+        if (!bestTextDoc.has(cid)) obsoleteArticleIds.add(`${cid}:VISAS`)
+      }
+    }
+    if (seenArticleIds) {
+      for (const id of seenArticleIds) {
+        if (!articleIds.has(id)) obsoleteArticleIds.add(id)
+      }
+    }
+
     stats.textsMatched = texts.size
     for (const text of texts.values()) {
       const nat = text.nature ?? 'INCONNU'
@@ -544,12 +573,14 @@ export async function readTncArchive(path: string, options: ReadTncOptions): Pro
     stats.durationMs = Math.round(performance.now() - t0)
 
     return {
+      codes: [...options.codes],
       texts,
       articleIds,
       articleFile: articleIds.size > 0 ? articleFile : undefined,
       inMemoryEntries,
       deletedArticleIds,
       deletedTextCids,
+      obsoleteArticleIds,
       stats,
     }
   } catch (error) {
@@ -598,7 +629,8 @@ function excluded<T extends Record<string, AnyPgColumn>>(columns: T, keys: (keyo
 const articleColumns = getTableColumns(legalArticle)
 const textColumns = getTableColumns(legalText)
 
-export type TncApplyInput = { archive: Archive; sha256: string; asOf: string }
+export type TncApplyInput = { archive: Archive; sha256: string; asOf: string; rebuild?: boolean }
+export type TncDbTransaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 export async function withTncDatabase<T>(run: (db: Db) => Promise<T>, url?: string): Promise<T> {
   const client = createSql(url, { max: 1, idle_timeout: 0, max_lifetime: 0 })
@@ -617,7 +649,8 @@ export async function journalTncArchive<T>(
   run: (
     runId: number,
     recordHash: (sha256: string) => Promise<void>,
-  ) => Promise<{ stats: Record<string, number>; result: T }>,
+    finalizeSuccessInTx: (tx: TncDbTransaction, stats: Record<string, number>) => Promise<void>,
+  ) => Promise<{ stats: Record<string, number>; result: T; finalizedInTx?: boolean }>,
 ): Promise<T> {
   const [row] = await db
     .insert(ingestRun)
@@ -631,40 +664,56 @@ export async function journalTncArchive<T>(
   if (!row) throw new Error('Création du run LEGI_TNC impossible')
   const { id } = row
   let archiveSha256: string | null = null
-  let status = 'success'
-  let problem: string | null = null
   let stats: Record<string, number> = {}
-  try {
-    const outcome = await run(id, async (sha256) => {
-      archiveSha256 = sha256
-      await db.update(ingestRun).set({ archiveSha256 }).where(eq(ingestRun.id, id))
+  const writeCompletion = async (
+    tx: TncDbTransaction,
+    status: 'success' | 'failed',
+    problem: string | null,
+    runStats: Record<string, number>,
+  ) => {
+    await tx
+      .update(ingestRun)
+      .set({ status, error: problem, stats: runStats, finishedAt: new Date() })
+      .where(eq(ingestRun.id, id))
+    await tx.insert(event).values({
+      type: status === 'success' ? 'ingest.finished' : 'ingest.failed',
+      actor: 'system:ingest-tnc',
+      subject: String(id),
+      payload: {
+        source: 'LEGI_TNC',
+        archive: input.archive.name,
+        archiveSha256,
+        scope: input.scope,
+        asOf: input.asOf,
+        stats: runStats,
+      },
     })
+  }
+  try {
+    const outcome = await run(
+      id,
+      async (sha256) => {
+        archiveSha256 = sha256
+        await db.update(ingestRun).set({ archiveSha256 }).where(eq(ingestRun.id, id))
+      },
+      async (tx, runStats) => {
+        stats = runStats
+        await writeCompletion(tx, 'success', null, runStats)
+      },
+    )
     stats = outcome.stats
+    if (!outcome.finalizedInTx) {
+      await db.transaction((tx) => writeCompletion(tx, 'success', null, stats))
+    }
     return outcome.result
   } catch (error) {
-    status = 'failed'
-    problem = describeError(error)
+    const problem = describeError(error)
+    try {
+      await db.transaction((tx) => writeCompletion(tx, 'failed', problem, stats))
+    } catch {
+      // Conserver l'erreur initiale si la journalisation de l'échec échoue.
+    }
     throw error
-  } finally {
-    await db.transaction(async (tx) => {
-      await tx
-        .update(ingestRun)
-        .set({ status, error: problem, stats, finishedAt: new Date() })
-        .where(eq(ingestRun.id, id))
-      await tx.insert(event).values({
-        type: status === 'success' ? 'ingest.finished' : 'ingest.failed',
-        actor: 'system:ingest-tnc',
-        subject: String(id),
-        payload: {
-          source: 'LEGI_TNC',
-          archive: input.archive.name,
-          archiveSha256,
-          scope: input.scope,
-          asOf: input.asOf,
-          stats,
-        },
-      })
-    })
   }
 }
 
@@ -687,25 +736,51 @@ export async function applyTnc(
   data: TncArchiveData,
   input: TncApplyInput,
   runId: number,
+  finalizeInTx?: (tx: TncDbTransaction, summary: TncApplySummary) => Promise<void>,
 ): Promise<TncApplySummary> {
+  if (data.codes) {
+    const missing = ALL_CODES.filter((c) => !data.codes?.includes(c))
+    if (missing.length > 0) {
+      throw new Error(
+        `Corpus TNC partiel refusé en écriture (codes manquants : ${missing.join(', ')}) ; utilisez --dry-run pour un sous-ensemble.`,
+      )
+    }
+  }
   return db.transaction(async (tx) => {
     const [state] = await tx.select().from(legiState).where(eq(legiState.textId, TNC_CORPUS_TEXT_ID))
     if (state && state.archive === input.archive.name && state.archiveSha256 !== input.sha256) {
       throw new Error(`Archive TNC déjà appliquée avec une autre empreinte : ${input.archive.name}`)
     }
-    const alreadyApplied = state && archiveFromName(state.archive).stamp >= input.archive.stamp
-    if (alreadyApplied && state.asOf === input.asOf) {
-      return {
-        textsUpserted: 0,
-        articlesUpserted: 0,
-        linksInserted: 0,
-        articlesRemoved: 0,
-        asOf: input.asOf,
-        skipped: true,
+    const isGlobal = input.archive.kind === 'global'
+    const stateStamp = state ? archiveFromName(state.archive).stamp : null
+    if (state && stateStamp !== null) {
+      if (stateStamp > input.archive.stamp) {
+        if (!input.rebuild || !isGlobal) {
+          throw new Error(
+            `Lot TNC antérieur au lot déjà appliqué (${input.archive.name} < ${state.archive}) : impossible de faire reculer l’état.`,
+          )
+        }
+      } else if (stateStamp === input.archive.stamp) {
+        if (state.asOf === input.asOf) {
+          const skippedSummary: TncApplySummary = {
+            textsUpserted: 0,
+            articlesUpserted: 0,
+            linksInserted: 0,
+            articlesRemoved: 0,
+            asOf: input.asOf,
+            skipped: true,
+          }
+          if (finalizeInTx) await finalizeInTx(tx, skippedSummary)
+          return skippedSummary
+        }
+        if (!isGlobal) {
+          throw new Error(
+            `Pour changer la date de projection TNC (${state.asOf} -> ${input.asOf}), rejouez le stock global et les incréments nécessaires.`,
+          )
+        }
       }
     }
 
-    const isGlobal = input.archive.kind === 'global'
     if (!isGlobal && !state) {
       throw new Error('Aucun stock LEGI TNC initial : appliquez d’abord une archive globale.')
     }
@@ -753,7 +828,9 @@ export async function applyTnc(
         articlesRemoved += batch.length
       }
     } else {
-      const removedIds = [...data.deletedArticleIds].filter((id) => !data.articleIds.has(id))
+      const removedIds = [...new Set([...data.deletedArticleIds, ...(data.obsoleteArticleIds ?? [])])].filter(
+        (id) => !data.articleIds.has(id),
+      )
       for (const batch of batches(removedIds, 250)) {
         const deleted = await tx
           .delete(legalArticle)
@@ -762,13 +839,20 @@ export async function applyTnc(
         articlesRemoved += deleted.length
       }
       if (data.deletedTextCids.size > 0) {
-        const cids = [...data.deletedTextCids].filter((cid) => !data.texts.has(cid))
+        const cids = [...data.deletedTextCids]
         for (const batch of batches(cids, 250)) {
-          const deleted = await tx
-            .delete(legalArticle)
+          const existingInCids = await tx
+            .select({ id: legalArticle.id })
+            .from(legalArticle)
             .where(and(eq(legalArticle.textId, TNC_CORPUS_TEXT_ID), inArray(legalArticle.sectionId, batch)))
-            .returning({ id: legalArticle.id })
-          articlesRemoved += deleted.length
+          const toDelete = existingInCids.map((r) => r.id).filter((id) => !data.articleIds.has(id))
+          for (const delBatch of batches(toDelete, 250)) {
+            const deleted = await tx
+              .delete(legalArticle)
+              .where(and(eq(legalArticle.textId, TNC_CORPUS_TEXT_ID), inArray(legalArticle.id, delBatch)))
+              .returning({ id: legalArticle.id })
+            articlesRemoved += deleted.length
+          }
         }
       }
     }
@@ -828,7 +912,7 @@ export async function applyTnc(
       .values({ textId: TNC_CORPUS_TEXT_ID, ...next })
       .onConflictDoUpdate({ target: legiState.textId, set: next })
 
-    return {
+    const summary: TncApplySummary = {
       textsUpserted,
       articlesUpserted,
       linksInserted,
@@ -836,5 +920,7 @@ export async function applyTnc(
       asOf: input.asOf,
       skipped: false,
     }
+    if (finalizeInTx) await finalizeInTx(tx, summary)
+    return summary
   })
 }

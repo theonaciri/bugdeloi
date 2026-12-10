@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { CODES, legalTextHash, normalizeLegalText } from '@bugdeloi/core'
 import { createSql, schema } from '@bugdeloi/db'
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { loadContext } from '../context.ts'
 import { CODES_FIXTURE, ctxOf, link, TEXT_A, TEXT_B } from '../fixtures.ts'
@@ -140,6 +140,78 @@ describe('decret-attendu avec TNC réglementaires', () => {
     expect(decretAttendu.scan(ctxVisa).candidates).toHaveLength(0)
   })
 
+  test('extractVisaCitations borne chaque citation au code qui la précède dans une même clause', () => {
+    const cchId = 'LEGITEXT000006074096'
+    const codesWithCch: CodeState[] = [
+      ...CODES_WITH_TNC,
+      {
+        textId: cchId,
+        code: 'CCH',
+        title: "Code de la construction et de l'habitation",
+        asOf: AS_OF,
+        archive: 'Freemium_legi_global_20261108-140000.tar.gz',
+        archiveSha256: 'cch-sha',
+      },
+    ]
+    const cssL1002 = {
+      id: 'LEGIARTI000000000199',
+      textId: TEXT_A,
+      num: 'L100-2',
+      etat: 'VIGUEUR',
+      debut: '2020-01-01',
+      html: p("Un décret en Conseil d'État fixe les conditions d'application du présent article."),
+    }
+    const multiCodeVisa = {
+      ...tncUnrelated,
+      id: 'JORFTEXT000000000002:VISAS',
+      num: 'VISAS',
+      html: p(
+        "Vu le code de la sécurité sociale, notamment son article L. 100-1, et le code de la construction et de l'habitation, notamment son article L. 100-2 ;",
+      ),
+    }
+    const ctxMulti = ctxOf([oldLaw, cssL1002, multiCodeVisa], [], [], codesWithCch)
+    expect(extractVisaCitations(ctxMulti, multiCodeVisa.html)).toEqual([
+      { textId: TEXT_A, num: 'l100-1' },
+      { textId: cchId, num: 'l100-2' },
+    ])
+    // L. 100-2 du CSS ne doit PAS être écarté par le renvoi visant le CCH.
+    const res = decretAttendu.scan(ctxMulti)
+    expect(res.candidates.map((c) => c.sourceId)).toEqual([cssL1002.id])
+
+    // Un autre code non ingéré (code du travail) arrête aussi la portée du CSS.
+    const otherCodeVisa =
+      'Vu le code de la sécurité sociale, notamment son article L. 100-1, et le code du travail, notamment son article L. 100-2 ;'
+    expect(extractVisaCitations(ctxMulti, otherCodeVisa)).toEqual([{ textId: TEXT_A, num: 'l100-1' }])
+  })
+
+  test('une condition en début de paragraphe (« Si nécessaire, ... ») plafonne l’indice à moyen', () => {
+    const leadingConditional = {
+      id: 'LEGIARTI000000000105',
+      textId: TEXT_A,
+      num: 'L100-5',
+      etat: 'VIGUEUR',
+      debut: '2018-01-01',
+      html: p('Si nécessaire, un décret fixe les conditions.'),
+    }
+    const ctx = ctxOf([oldLaw, leadingConditional, tncUnrelated], [], [], CODES_WITH_TNC)
+    const { candidates } = decretAttendu.scan(ctx)
+    const byId = new Map(candidates.map((c) => [c.sourceId, c]))
+    expect(byId.get(oldLaw.id)?.signal).toBe('fort')
+    expect(byId.get(leadingConditional.id)?.signal).toBe('moyen')
+  })
+
+  test('prepare propage une erreur SQL au lieu de masquer une préparation incomplète', async () => {
+    const prevUrl = process.env.DATABASE_URL
+    process.env.DATABASE_URL = 'postgres://invalid@127.0.0.1:1/nonexistent'
+    try {
+      const ctx = ctxOf([oldLaw, tncUnrelated], [], [], CODES_WITH_TNC)
+      await expect(runDetector(decretAttendu, ctx)).rejects.toThrow()
+    } finally {
+      if (prevUrl === undefined) delete process.env.DATABASE_URL
+      else process.env.DATABASE_URL = prevUrl
+    }
+  })
+
   test('un décret TNC abrogé ou expiré n’écarte pas le candidat', () => {
     const expiredTnc = {
       ...tncUnrelated,
@@ -220,6 +292,10 @@ describe('decret-attendu avec TNC réglementaires', () => {
     const tncHtml = '<p>Dispositions générales.</p>'
 
     try {
+      const dbCheck = await db.execute<{ name: string }>(sql`select current_database() as name`)
+      if (dbCheck[0]?.name !== 'bugdeloi_test') {
+        throw new Error(`Base de test bugdeloi_test attendue, reçu : ${dbCheck[0]?.name ?? 'inconnue'}`)
+      }
       await db.delete(schema.legalArticle).where(inArray(schema.legalArticle.id, [lawId, tncArtId]))
       await db.delete(schema.legiState).where(inArray(schema.legiState.textId, [cssId, TNC_TEXT_ID]))
       await db.delete(schema.legalText).where(inArray(schema.legalText.id, [cssId, TNC_TEXT_ID, tncCid]))

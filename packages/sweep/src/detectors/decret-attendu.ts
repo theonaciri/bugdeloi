@@ -56,13 +56,15 @@ const DATED_QUALIFIED_ACT = new RegExp(
 )
 const TRANSITION = /(?:transitoire|redaction_anterieure|en_vigueur_avant)/u
 const CONDITIONAL_PHRASE =
-  /(?:,? en tant que de besoin|,? le cas échéant|,? s['’]il y a lieu|,? si nécessaire|,? au besoin)/iu
+  /(?<![\p{L}])(?:en tant que de besoin|le cas échéant|s['’]il y a lieu|si nécessaire|au besoin)(?![\p{L}])/iu
 
 const VISA_CODE_PATTERNS: Array<{ code: 'CGI' | 'CSS' | 'CCH'; re: RegExp }> = [
-  { code: 'CGI', re: /code\s+g[ée]n[ée]ral\s+des\s+imp[ôo]ts/iu },
-  { code: 'CSS', re: /code\s+de\s+la\s+s[ée]curit[ée]\s+sociale/iu },
-  { code: 'CCH', re: /code\s+de\s+la\s+construction\s+et\s+de\s+l['’]habitation/iu },
+  { code: 'CGI', re: /code\s+g[ée]n[ée]ral\s+des\s+imp[ôo]ts/giu },
+  { code: 'CSS', re: /code\s+de\s+la\s+s[ée]curit[ée]\s+sociale/giu },
+  { code: 'CCH', re: /code\s+de\s+la\s+construction\s+et\s+de\s+l['’]habitation/giu },
 ]
+const OTHER_CODE_MENTION_RE =
+  /\b(?:le|du|au)\s+code\s+(?:de\b|du\b|des\b|d['’]|g[ée]n[ée]ral\b|civil\b|p[ée]nal\b|rural\b|mon[ée]taire\b|forestier\b|minier\b|électoral\b)/giu
 const PREFIXED_NUM = /^[ldra]\d/u
 
 export type DecretAttenduPrepared = {
@@ -114,23 +116,37 @@ export function extractVisaCitations(
   const found: Array<{ textId: string; num: string }> = []
   const codeTextIds = new Map(ctx.codes.map((c) => [c.code, c.textId]))
   for (const clause of text.split(/[;\n]+/)) {
-    let matchedCode: { code: 'CGI' | 'CSS' | 'CCH'; end: number } | undefined
+    const mentions: Array<{ code: 'CGI' | 'CSS' | 'CCH' | null; start: number; end: number }> = []
     for (const pattern of VISA_CODE_PATTERNS) {
-      const m = pattern.re.exec(clause)
-      if (m && (!matchedCode || m.index < matchedCode.end)) {
-        matchedCode = { code: pattern.code, end: m.index + m[0].length }
+      for (const m of clause.matchAll(pattern.re)) {
+        if (m.index !== undefined) {
+          mentions.push({ code: pattern.code, start: m.index, end: m.index + m[0].length })
+        }
       }
     }
-    if (!matchedCode) continue
-    const targetId = codeTextIds.get(matchedCode.code)
-    if (!targetId) continue
-    const tail = clause.slice(matchedCode.end)
-    for (const citation of extractCitations(tail)) {
-      if (citation.designation.kind !== 'none') continue
-      if (citation.num === '1') continue
-      const prefixed = PREFIXED_NUM.test(citation.num)
-      if (matchedCode.code === 'CGI' ? prefixed : !prefixed) continue
-      found.push({ textId: targetId, num: citation.num })
+    if (mentions.length === 0) continue
+    for (const m of clause.matchAll(OTHER_CODE_MENTION_RE)) {
+      if (m.index === undefined) continue
+      const start = m.index
+      const end = start + m[0].length
+      if (mentions.some((known) => start < known.end && end > known.start)) continue
+      mentions.push({ code: null, start, end })
+    }
+    mentions.sort((a, b) => a.start - b.start)
+    for (let i = 0; i < mentions.length; i++) {
+      const mention = mentions[i]
+      if (!mention?.code) continue
+      const targetId = codeTextIds.get(mention.code)
+      if (!targetId) continue
+      const segmentEnd = mentions[i + 1]?.start ?? clause.length
+      const tail = clause.slice(mention.end, segmentEnd)
+      for (const citation of extractCitations(tail)) {
+        if (citation.designation.kind !== 'none') continue
+        if (citation.num === '1') continue
+        const prefixed = PREFIXED_NUM.test(citation.num)
+        if (mention.code === 'CGI' ? prefixed : !prefixed) continue
+        found.push({ textId: targetId, num: citation.num })
+      }
     }
   }
   return found
@@ -298,8 +314,9 @@ function delegations(source: Version) {
         const optional =
           /\b(?:peut|peuvent)$/iu.test(match[0]) ||
           (re === PASSIVE && /\b(?:peut|peuvent) être $/iu.test(prefix))
+        const prefixTail = prefix.length <= 40 ? prefix : prefix.slice(-40).replace(/^\p{L}+/u, '')
         const conditional =
-          CONDITIONAL_PHRASE.test(prefix.slice(-40)) || CONDITIONAL_PHRASE.test(suffix.slice(0, 40))
+          CONDITIONAL_PHRASE.test(prefixTail) || CONDITIONAL_PHRASE.test(suffix.slice(0, 40))
         const explicit = re !== GENERAL && !historical && !optional
         const imperative = explicit && !conditional
         occurrences.push({ ...excerptAround(p, start, end), paragraph: index + 1, explicit, imperative })
@@ -340,8 +357,6 @@ async function prepare(ctx: SweepContext): Promise<DecretAttenduPrepared | undef
       if (list) list.push(row)
       else extraLinks.set(row.articleId, [row])
     }
-  } catch {
-    // Hors base Postgres (tests unitaires) : `scan` fonctionne avec `ctx.citations` seul.
   } finally {
     await client.end().catch(() => {})
   }

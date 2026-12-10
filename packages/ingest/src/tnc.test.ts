@@ -7,13 +7,14 @@ import { pipeline } from 'node:stream/promises'
 import { createGzip } from 'node:zlib'
 import { CODES } from '@bugdeloi/core'
 import { schema } from '@bugdeloi/db'
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { pack } from 'tar-stream'
 import { archiveFromName } from './archive.ts'
 import {
   applyTnc,
   filterRelevantLinks,
   isRegulatoryNature,
+  journalTncArchive,
   mentionsTargetCode,
   parseTncArticle,
   parseTncText,
@@ -35,9 +36,12 @@ const ART_DECRET_1 = 'LEGIARTI999990000101'
 const ART_DECRET_OLD = 'LEGIARTI999990000102'
 const ART_ARRETE_1 = 'LEGIARTI999990000103'
 const ART_LOI_1 = 'LEGIARTI999990000104'
+const ART_DECRET_2 = 'LEGIARTI999990000105'
 
 const globalName = 'Freemium_legi_global_20261108-140000.tar.gz'
 const incrementName = 'LEGI_20261109-210000.tar.gz'
+const increment2Name = 'LEGI_20261110-210000.tar.gz'
+const increment3Name = 'LEGI_20261111-210000.tar.gz'
 
 async function writeArchive(path: string, members: [string, string][]) {
   const tar = pack()
@@ -324,7 +328,60 @@ test('readTncArchive : filtre les décrets/arrêtés en vigueur liés aux codes 
   }
 })
 
-test('applyTnc (bugdeloi_test) : stock global, reprise idempotente et incrément avec suppression', async () => {
+test('readTncArchive : un visa ou article balisé (<em>) produit la même entrée normalisée que sans balise', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'bugdeloi-tnc-tags-'))
+  try {
+    const taggedPath = join(dir, 'tagged.tar.gz')
+    const plainPath = join(dir, 'plain.tar.gz')
+    await writeArchive(taggedPath, [
+      [
+        tncPath(CID_DECRET, `texte/version/${LEGITEXT_DECRET_NEW}.xml`),
+        makeTextXml({
+          id: LEGITEXT_DECRET_NEW,
+          cid: CID_DECRET,
+          nature: 'DECRET',
+          title: 'Décret balisé',
+          visas: '<p>Vu le code <em>de la sécurité sociale</em>, notamment son article L. 521-1 ;</p>',
+        }),
+      ],
+    ])
+    await writeArchive(plainPath, [
+      [
+        tncPath(CID_DECRET, `texte/version/${LEGITEXT_DECRET_NEW}.xml`),
+        makeTextXml({
+          id: LEGITEXT_DECRET_NEW,
+          cid: CID_DECRET,
+          nature: 'DECRET',
+          title: 'Décret balisé',
+          visas: '<p>Vu le code de la sécurité sociale, notamment son article L. 521-1 ;</p>',
+        }),
+      ],
+    ])
+    const tagged = await readTncArchive(taggedPath, {
+      codes: ['CGI', 'CSS', 'CCH'],
+      asOf: '2026-11-25',
+      keepInMemory: true,
+    })
+    const plain = await readTncArchive(plainPath, {
+      codes: ['CGI', 'CSS', 'CCH'],
+      asOf: '2026-11-25',
+      keepInMemory: true,
+    })
+    expect(tagged.stats.visasMatched).toBe(1)
+    expect(plain.stats.visasMatched).toBe(1)
+    expect(tagged.inMemoryEntries?.[0]?.article.id).toBe(plain.inMemoryEntries?.[0]?.article.id)
+    expect(tagged.inMemoryEntries?.[0]?.article.contentText).toBe(
+      plain.inMemoryEntries?.[0]?.article.contentText,
+    )
+    expect(tagged.inMemoryEntries?.[0]?.article.textSha256).toBe(
+      plain.inMemoryEntries?.[0]?.article.textSha256,
+    )
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, dossiers remplacés et journalisation atomique', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'bugdeloi-tnc-db-'))
   const url =
     process.env.TEST_DATABASE_URL ?? 'postgres://ubuntu@localhost:5432/bugdeloi_test?host=/var/run/postgresql'
@@ -354,13 +411,66 @@ test('applyTnc (bugdeloi_test) : stock global, reprise idempotente et incrément
           liens: `<LIEN cidtexte="${CODES.CSS.id}" id="LEGIARTI000029963006" naturetexte="CODE" num="L521-1" sens="source" typelien="APPLICATION">CSS L521-1</LIEN>`,
         }),
       ],
+      [
+        tncPath(CID_DECRET, artRel(ART_DECRET_2)),
+        makeArticleXml({
+          id: ART_DECRET_2,
+          cid: CID_DECRET,
+          nature: 'DECRET',
+          num: '2',
+          html: '<p>Article 2 lié au code de la sécurité sociale.</p>',
+          liens: `<LIEN cidtexte="${CODES.CSS.id}" id="LEGIARTI000029963006" naturetexte="CODE" num="L521-1" sens="source" typelien="CITATION">CSS L521-1</LIEN>`,
+        }),
+      ],
     ])
 
+    // Incrément 1 : suppression explicite du dossier CID_DECRET avec remplacement du seul ART_DECRET_1 (ART_DECRET_2 et VISAS doivent disparaître).
     const incPath = join(dir, incrementName)
     await writeArchive(incPath, [
       [
-        '20261109-210000/liste_suppression_legi.dat',
-        `${tncPath(CID_DECRET, artRel(ART_DECRET_1)).replace(/\.xml$/, '')}\n`,
+        '20261109-210000/liste_suppression_legi_dossier.dat',
+        `${tncPath(CID_DECRET, '').replace(/\/$/, '')}\n`,
+      ],
+      [
+        tncPath(CID_DECRET, artRel(ART_DECRET_1)),
+        makeArticleXml({
+          id: ART_DECRET_1,
+          cid: CID_DECRET,
+          nature: 'DECRET',
+          num: '1',
+          html: '<p>Version remplacée citant le code de la sécurité sociale.</p>',
+          liens: `<LIEN cidtexte="${CODES.CSS.id}" id="LEGIARTI000029963006" naturetexte="CODE" num="L521-1" sens="source" typelien="APPLICATION">CSS L521-1</LIEN>`,
+        }),
+      ],
+    ])
+
+    // Incrément 2 : ART_DECRET_1 est fourni mais perd son dernier renvoi vers les codes ciblés -> doit être retiré.
+    const inc2Path = join(dir, increment2Name)
+    await writeArchive(inc2Path, [
+      [
+        tncPath(CID_DECRET, artRel(ART_DECRET_1)),
+        makeArticleXml({
+          id: ART_DECRET_1,
+          cid: CID_DECRET,
+          nature: 'DECRET',
+          num: '1',
+          html: '<p>Article désormais relatif au seul code de la route.</p>',
+        }),
+      ],
+    ])
+
+    // Incrément 3 : ré-ajoute VISAS puis un test vérifie le refus d'un corpus partiel.
+    const inc3Path = join(dir, increment3Name)
+    await writeArchive(inc3Path, [
+      [
+        tncPath(CID_DECRET, `texte/version/${LEGITEXT_DECRET_NEW}.xml`),
+        makeTextXml({
+          id: LEGITEXT_DECRET_NEW,
+          cid: CID_DECRET,
+          nature: 'DECRET',
+          title: 'Décret sans lien',
+          visas: '<p>Vu le code de la route ;</p>',
+        }),
       ],
     ])
 
@@ -371,21 +481,56 @@ test('applyTnc (bugdeloi_test) : stock global, reprise idempotente et incrément
     })
 
     await withTncDatabase(async (db) => {
+      const dbCheck = await db.execute<{ name: string }>(sql`select current_database() as name`)
+      if (dbCheck[0]?.name !== 'bugdeloi_test') {
+        throw new Error(`Base de test bugdeloi_test attendue, reçu : ${dbCheck[0]?.name ?? 'inconnue'}`)
+      }
+
       // Nettoyage préalable éventuel
       await db.delete(schema.legalArticle).where(eq(schema.legalArticle.textId, TNC_CORPUS_TEXT_ID))
       await db.delete(schema.legiState).where(eq(schema.legiState.textId, TNC_CORPUS_TEXT_ID))
       await db.delete(schema.legalText).where(inArray(schema.legalText.id, [TNC_CORPUS_TEXT_ID, CID_DECRET]))
 
       try {
-        const first = await applyTnc(
+        // Corpus partiel refusé en écriture
+        const partialData = await readTncArchive(globalPath, {
+          codes: ['CGI'],
+          asOf: '2026-11-25',
+        })
+        await expect(
+          applyTnc(
+            db,
+            partialData,
+            { archive: archiveFromName(globalName), sha256: 'a'.repeat(64), asOf: '2026-11-25' },
+            1,
+          ),
+        ).rejects.toThrow(/Corpus TNC partiel/)
+
+        // Stock global journalisé atomiquement
+        const first = await journalTncArchive(
           db,
-          globalData,
-          { archive: archiveFromName(globalName), sha256: 'a'.repeat(64), asOf: '2026-11-25' },
-          1,
+          { archive: archiveFromName(globalName), asOf: '2026-11-25', scope: [TNC_CORPUS_TEXT_ID] },
+          async (runId, recordHash, finalizeSuccessInTx) => {
+            await recordHash('a'.repeat(64))
+            const summary = await applyTnc(
+              db,
+              globalData,
+              { archive: archiveFromName(globalName), sha256: 'a'.repeat(64), asOf: '2026-11-25' },
+              runId,
+              async (tx, applied) => {
+                await finalizeSuccessInTx(tx, { articlesUpserted: applied.articlesUpserted })
+              },
+            )
+            return {
+              stats: { articlesUpserted: summary.articlesUpserted },
+              result: summary,
+              finalizedInTx: true,
+            }
+          },
         )
         expect(first.skipped).toBe(false)
-        expect(first.articlesUpserted).toBe(2)
-        expect(first.linksInserted).toBe(2)
+        expect(first.articlesUpserted).toBe(3)
+        expect(first.linksInserted).toBe(3)
 
         // Reprise idempotente
         const replay = await applyTnc(
@@ -396,12 +541,13 @@ test('applyTnc (bugdeloi_test) : stock global, reprise idempotente et incrément
         )
         expect(replay.skipped).toBe(true)
 
-        // Incrément avec suppression d'un article TNC
+        // Incrément 1 : suppression du dossier CID_DECRET avec remplacement du seul ART_DECRET_1
         const incData = await readTncArchive(incPath, {
           codes: ['CGI', 'CSS', 'CCH'],
           asOf: '2026-11-25',
+          keepInMemory: true,
         })
-        expect(incData.deletedArticleIds.has(ART_DECRET_1)).toBe(true)
+        expect(incData.deletedTextCids.has(CID_DECRET)).toBe(true)
 
         const appliedInc = await applyTnc(
           db,
@@ -409,13 +555,59 @@ test('applyTnc (bugdeloi_test) : stock global, reprise idempotente et incrément
           { archive: archiveFromName(incrementName), sha256: 'b'.repeat(64), asOf: '2026-11-25' },
           3,
         )
-        expect(appliedInc.articlesRemoved).toBe(1)
+        // ART_DECRET_2 et CID_DECRET:VISAS supprimés, ART_DECRET_1 conservé et mis à jour
+        expect(appliedInc.articlesRemoved).toBe(2)
 
-        const remaining = await db
+        const afterInc1 = await db
+          .select({ id: schema.legalArticle.id, contentText: schema.legalArticle.contentText })
+          .from(schema.legalArticle)
+          .where(eq(schema.legalArticle.textId, TNC_CORPUS_TEXT_ID))
+        expect(afterInc1.map((r) => r.id)).toEqual([ART_DECRET_1])
+        expect(afterInc1[0]?.contentText).toContain('Version remplacée')
+
+        // Garde contre le recul de lot malgré un changement de date de projection
+        await expect(
+          applyTnc(
+            db,
+            globalData,
+            { archive: archiveFromName(globalName), sha256: 'a'.repeat(64), asOf: '2026-11-26' },
+            4,
+          ),
+        ).rejects.toThrow(/antérieur au lot déjà appliqué/)
+
+        // Incrément 2 : ART_DECRET_1 perd son dernier renvoi -> retiré ainsi que ses liens
+        const inc2Data = await readTncArchive(inc2Path, {
+          codes: ['CGI', 'CSS', 'CCH'],
+          asOf: '2026-11-25',
+        })
+        expect(inc2Data.obsoleteArticleIds?.has(ART_DECRET_1)).toBe(true)
+        const appliedInc2 = await applyTnc(
+          db,
+          inc2Data,
+          { archive: archiveFromName(increment2Name), sha256: 'c'.repeat(64), asOf: '2026-11-25' },
+          5,
+        )
+        expect(appliedInc2.articlesRemoved).toBe(1)
+
+        const afterInc2 = await db
           .select({ id: schema.legalArticle.id })
           .from(schema.legalArticle)
           .where(eq(schema.legalArticle.textId, TNC_CORPUS_TEXT_ID))
-        expect(remaining.map((r) => r.id)).toEqual([`${CID_DECRET}:VISAS`])
+        expect(afterInc2).toEqual([])
+
+        // Incrément 3 : VISAS fourni sans lien est marqué obsolète sans planter s'il n'est plus en base
+        const inc3Data = await readTncArchive(inc3Path, {
+          codes: ['CGI', 'CSS', 'CCH'],
+          asOf: '2026-11-25',
+        })
+        expect(inc3Data.obsoleteArticleIds?.has(`${CID_DECRET}:VISAS`)).toBe(true)
+        const appliedInc3 = await applyTnc(
+          db,
+          inc3Data,
+          { archive: archiveFromName(increment3Name), sha256: 'd'.repeat(64), asOf: '2026-11-25' },
+          6,
+        )
+        expect(appliedInc3.articlesRemoved).toBe(0)
       } finally {
         await db.delete(schema.legalArticle).where(eq(schema.legalArticle.textId, TNC_CORPUS_TEXT_ID))
         await db.delete(schema.legiState).where(eq(schema.legiState.textId, TNC_CORPUS_TEXT_ID))

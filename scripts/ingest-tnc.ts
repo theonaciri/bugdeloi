@@ -11,6 +11,8 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { schema } from '@bugdeloi/db'
+import { eq } from 'drizzle-orm'
 import { CODES } from '../packages/core/src/legi.ts'
 import {
   type Archive,
@@ -67,7 +69,8 @@ async function cachedArchives(): Promise<Archive[]> {
   for (const name of names) {
     if (!name.endsWith('.tar.gz')) continue
     try {
-      archives.push({ ...archiveFromName(name), path: join(CACHE_DIR, name) })
+      // Ne pas renseigner `path` : openArchive résout le cache et vérifie le fichier .sha256.
+      archives.push(archiveFromName(name))
     } catch {
       // Ignore les autres fichiers du cache.
     }
@@ -79,15 +82,19 @@ async function resolvePlan(archiveArg: string | undefined, incremental: boolean)
   if (archiveArg) {
     const base = { ...archiveFromName(archiveArg), path: archiveArg }
     if (!incremental || base.kind === 'increment') return [base]
-    const cached = await cachedArchives()
-    const incs = cached.filter((a) => a.kind === 'increment' && a.stamp > base.stamp)
-    return [base, ...incs]
+    const available = await listArchives()
+    const newest = [...available].reverse().find((a) => a.kind === 'global')
+    if (newest && base.stamp < newest.stamp) {
+      throw new Error(
+        `Les incréments de ce stock ont quitté le catalogue DILA ; stock disponible : ${newest.name}`,
+      )
+    }
+    return [base, ...available.filter((a) => a.kind === 'increment' && a.stamp > base.stamp)]
   }
-  const cached = await cachedArchives()
-  const latestGlobal = [...cached].reverse().find((a) => a.kind === 'global')
-  if (latestGlobal) {
-    if (!incremental) return [latestGlobal]
-    return [latestGlobal, ...cached.filter((a) => a.kind === 'increment' && a.stamp > latestGlobal.stamp)]
+  if (!incremental) {
+    const cached = await cachedArchives()
+    const latestGlobal = [...cached].reverse().find((a) => a.kind === 'global')
+    if (latestGlobal) return [latestGlobal]
   }
   const remote = await listArchives()
   const remoteGlobal = [...remote].reverse().find((a) => a.kind === 'global')
@@ -121,6 +128,11 @@ async function main() {
   const asOf = values.date ? (parseDate(values.date) ?? '') : new Date().toISOString().slice(0, 10)
   const dryRun = Boolean(values['dry-run'])
   const jsonOut = Boolean(values.json)
+  if (!dryRun && ALL_CODES.some((c) => !codes.includes(c))) {
+    throw new Error(
+      `L’écriture en base TNC exige tous les codes (${ALL_CODES.join(',')}) ; utilisez --dry-run pour un sous-ensemble.`,
+    )
+  }
   const log = (msg: string) => {
     if (!jsonOut) process.stderr.write(`${msg}\n`)
   }
@@ -152,28 +164,70 @@ async function main() {
   } else {
     const scope = [TNC_CORPUS_TEXT_ID, ...codes.map((c) => CODES[c].id)]
     await withTncDatabase(async (db) => {
-      for (const archive of plan) {
+      const [state] = await db
+        .select()
+        .from(schema.legiState)
+        .where(eq(schema.legiState.textId, TNC_CORPUS_TEXT_ID))
+      let effectivePlan = plan
+      let rebuild = false
+      if (state) {
+        const stateStamp = archiveFromName(state.archive).stamp
+        const maxPlan = plan.at(-1)
+        if (maxPlan && maxPlan.stamp < stateStamp) {
+          throw new Error(
+            `Plan TNC antérieur au lot déjà appliqué (${maxPlan.name} < ${state.archive}) : impossible de faire reculer l’état.`,
+          )
+        }
+        if (state.asOf !== asOf) {
+          if (plan[0]?.kind !== 'global') {
+            throw new Error(
+              `Pour changer la date de projection TNC (${state.asOf} -> ${asOf}), rejouez le stock global et les incréments nécessaires.`,
+            )
+          }
+          rebuild = true
+        } else if (plan.length > 1) {
+          const pending = plan.filter((a) => a.stamp > stateStamp)
+          effectivePlan = pending.length > 0 ? pending : maxPlan ? [maxPlan] : plan
+        }
+      }
+
+      for (const [index, archive] of effectivePlan.entries()) {
         const stageDir = await mkdtemp(join(tmpdir(), 'bugdeloi-tnc-stage-'))
         try {
-          const outcome = await journalTncArchive(db, { archive, asOf, scope }, async (runId, recordHash) => {
-            log(`Lecture de ${archive.name}…`)
-            const { path, sha256 } = await openArchive(archive)
-            await recordHash(sha256)
-            const data = await readTncArchive(path, { codes, asOf, stageDir, progress: log })
-            const summary = await applyTnc(db, data, { archive, sha256, asOf }, runId)
-            return {
-              stats: {
-                textsMatched: data.stats.textsMatched,
-                visasMatched: data.stats.visasMatched,
-                articlesMatched: data.stats.articlesMatched,
-                linksMatched: data.stats.linksMatched,
-                articlesUpserted: summary.articlesUpserted,
-                articlesRemoved: summary.articlesRemoved,
-                durationMs: data.stats.durationMs,
-              },
-              result: { sha256, scan: data.stats, apply: summary },
-            }
-          })
+          const outcome = await journalTncArchive(
+            db,
+            { archive, asOf, scope },
+            async (runId, recordHash, finalizeSuccessInTx) => {
+              log(`Lecture de ${archive.name}…`)
+              const { path, sha256 } = await openArchive(archive)
+              await recordHash(sha256)
+              const data = await readTncArchive(path, { codes, asOf, stageDir, progress: log })
+              let runStats: Record<string, number> = {}
+              const summary = await applyTnc(
+                db,
+                data,
+                { archive, sha256, asOf, rebuild: rebuild && index === 0 },
+                runId,
+                async (tx, applied) => {
+                  runStats = {
+                    textsMatched: data.stats.textsMatched,
+                    visasMatched: data.stats.visasMatched,
+                    articlesMatched: data.stats.articlesMatched,
+                    linksMatched: data.stats.linksMatched,
+                    articlesUpserted: applied.articlesUpserted,
+                    articlesRemoved: applied.articlesRemoved,
+                    durationMs: data.stats.durationMs,
+                  }
+                  await finalizeSuccessInTx(tx, runStats)
+                },
+              )
+              return {
+                stats: runStats,
+                result: { sha256, scan: data.stats, apply: summary },
+                finalizedInTx: true,
+              }
+            },
+          )
           reports.push({
             archive: archive.name,
             kind: archive.kind,
