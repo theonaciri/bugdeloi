@@ -128,10 +128,10 @@ function isHistoricalSimulatorRounding(cert: Record<string, unknown>): boolean {
         cotisationPair !== null &&
         ((cotisationPair[0] < COLLECTION_THRESHOLD_EUR &&
           catala === 0 &&
-          Math.abs(other - cotisationPair[1]) <= 1) ||
+          Math.abs(other - cotisationPair[1]) <= FLOAT_EPSILON) ||
           (cotisationPair[1] < COLLECTION_THRESHOLD_EUR &&
             other === 0 &&
-            Math.abs(catala - cotisationPair[0]) <= 1))
+            Math.abs(catala - cotisationPair[0]) <= FLOAT_EPSILON))
       if (!matchesThresholdRule) return false
       continue
     }

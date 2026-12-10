@@ -183,5 +183,23 @@ describe('isRoundingFinding', () => {
         },
       }),
     ).toBe(false)
+
+    // Cotisations encadrant 61 € (60/61), mais recouvrement non conforme à la règle du seuil (0/60 au lieu de 0/61).
+    expect(
+      isRoundingFinding({
+        type: 'DIVERGENCE_SIMULATEUR',
+        certificate: {
+          cause: 'cotisation_arrondie',
+          engine: 'openfisca',
+          evidence: {
+            outputs_a: {
+              parts: { catala: 1, openfisca: 1 },
+              cotisation_arrondie: { catala: 60, openfisca: 61 },
+              recouvrement: { catala: 0, openfisca: 60 },
+            },
+          },
+        },
+      }),
+    ).toBe(false)
   })
 })
