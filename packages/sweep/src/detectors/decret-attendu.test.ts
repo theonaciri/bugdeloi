@@ -182,6 +182,30 @@ describe('decret-attendu avec TNC réglementaires', () => {
     const otherCodeVisa =
       'Vu le code de la sécurité sociale, notamment son article L. 100-1, et le code du travail, notamment son article L. 100-2 ;'
     expect(extractVisaCitations(ctxMulti, otherCodeVisa)).toEqual([{ textId: TEXT_A, num: 'l100-1' }])
+
+    // Une désignation explicite placée après l'article (« l'article L. 100-2 du code de la construction et de l'habitation »)
+    // est préservée sur la clause complète et n'est pas réattribuée au code précédent (CSS).
+    const cchL1002 = {
+      id: 'LEGIARTI000000000299',
+      textId: cchId,
+      num: 'L100-2',
+      etat: 'VIGUEUR',
+      debut: '2020-01-01',
+      html: p("Un décret en Conseil d'État fixe les conditions d'application du présent article."),
+    }
+    const explicitAfterCodeVisa = {
+      ...tncUnrelated,
+      id: 'JORFTEXT000000000003:VISAS',
+      num: 'VISAS',
+      html: p(
+        "Vu le code de la sécurité sociale et l'article L. 100-2 du code de la construction et de l'habitation ;",
+      ),
+    }
+    const ctxExplicit = ctxOf([cssL1002, cchL1002, explicitAfterCodeVisa], [], [], codesWithCch)
+    expect(extractVisaCitations(ctxExplicit, explicitAfterCodeVisa.html)).toEqual([])
+    const resExplicit = decretAttendu.scan(ctxExplicit)
+    // CCH L. 100-2 est couvert par sa désignation explicite, mais CSS L. 100-2 reste candidat.
+    expect(resExplicit.candidates.map((c) => c.sourceId)).toEqual([cssL1002.id])
   })
 
   test('une condition en début de paragraphe (« Si nécessaire, ... ») plafonne l’indice à moyen', () => {
@@ -291,11 +315,13 @@ describe('decret-attendu avec TNC réglementaires', () => {
     const lawHtml = "<p>Un décret en Conseil d'État fixe les conditions d'application.</p>"
     const tncHtml = '<p>Dispositions générales.</p>'
 
+    let dbValidated = false
     try {
       const dbCheck = await db.execute<{ name: string }>(sql`select current_database() as name`)
       if (dbCheck[0]?.name !== 'bugdeloi_test') {
         throw new Error(`Base de test bugdeloi_test attendue, reçu : ${dbCheck[0]?.name ?? 'inconnue'}`)
       }
+      dbValidated = true
       await db.delete(schema.legalArticle).where(inArray(schema.legalArticle.id, [lawId, tncArtId]))
       await db.delete(schema.legiState).where(inArray(schema.legiState.textId, [cssId, TNC_TEXT_ID]))
       await db.delete(schema.legalText).where(inArray(schema.legalText.id, [cssId, TNC_TEXT_ID, tncCid]))
@@ -361,13 +387,18 @@ describe('decret-attendu avec TNC réglementaires', () => {
       expect(res.candidates).toHaveLength(0)
       expect(res.stats.articles_cites_par_reglement).toBe(1)
     } finally {
-      await db.delete(schema.legalArticle).where(inArray(schema.legalArticle.id, [lawId, tncArtId]))
-      await db.delete(schema.legiState).where(eq(schema.legiState.textId, TNC_TEXT_ID))
-      await db.delete(schema.legiState).where(eq(schema.legiState.textId, cssId))
-      await db.delete(schema.legalText).where(inArray(schema.legalText.id, [cssId, TNC_TEXT_ID, tncCid]))
-      await client.end()
-      if (prevUrl === undefined) delete process.env.DATABASE_URL
-      else process.env.DATABASE_URL = prevUrl
+      try {
+        if (dbValidated) {
+          await db.delete(schema.legalArticle).where(inArray(schema.legalArticle.id, [lawId, tncArtId]))
+          await db.delete(schema.legiState).where(eq(schema.legiState.textId, TNC_TEXT_ID))
+          await db.delete(schema.legiState).where(eq(schema.legiState.textId, cssId))
+          await db.delete(schema.legalText).where(inArray(schema.legalText.id, [cssId, TNC_TEXT_ID, tncCid]))
+        }
+      } finally {
+        await client.end()
+        if (prevUrl === undefined) delete process.env.DATABASE_URL
+        else process.env.DATABASE_URL = prevUrl
+      }
     }
   })
 })

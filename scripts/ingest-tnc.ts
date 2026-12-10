@@ -7,8 +7,8 @@
  *   nice bun scripts/ingest-tnc.ts --archive ~/.cache/bugdeloi/dila/Freemium_legi_global_20261108-140000.tar.gz --dry-run --json
  *   nice bun scripts/ingest-tnc.ts --codes CGI,CSS,CCH --date 2026-12-09
  */
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
+import { readdir } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { schema } from '@bugdeloi/db'
@@ -22,9 +22,8 @@ import {
   openArchive,
 } from '../packages/ingest/src/archive.ts'
 import {
-  applyTnc,
-  journalTncArchive,
   readTncArchive,
+  runTncPlan,
   TNC_CORPUS_TEXT_ID,
   withTncDatabase,
 } from '../packages/ingest/src/tnc.ts'
@@ -191,57 +190,29 @@ async function main() {
         }
       }
 
-      for (const [index, archive] of effectivePlan.entries()) {
-        const stageDir = await mkdtemp(join(tmpdir(), 'bugdeloi-tnc-stage-'))
-        try {
-          const outcome = await journalTncArchive(
-            db,
-            { archive, asOf, scope },
-            async (runId, recordHash, finalizeSuccessInTx) => {
-              log(`Lecture de ${archive.name}…`)
-              const { path, sha256 } = await openArchive(archive)
-              await recordHash(sha256)
-              const data = await readTncArchive(path, { codes, asOf, stageDir, progress: log })
-              let runStats: Record<string, number> = {}
-              const summary = await applyTnc(
-                db,
-                data,
-                { archive, sha256, asOf, rebuild: rebuild && index === 0 },
-                runId,
-                async (tx, applied) => {
-                  runStats = {
-                    textsMatched: data.stats.textsMatched,
-                    visasMatched: data.stats.visasMatched,
-                    articlesMatched: data.stats.articlesMatched,
-                    linksMatched: data.stats.linksMatched,
-                    articlesUpserted: applied.articlesUpserted,
-                    articlesRemoved: applied.articlesRemoved,
-                    durationMs: data.stats.durationMs,
-                  }
-                  await finalizeSuccessInTx(tx, runStats)
-                },
-              )
-              return {
-                stats: runStats,
-                result: { sha256, scan: data.stats, apply: summary },
-                finalizedInTx: true,
-              }
-            },
-          )
-          reports.push({
-            archive: archive.name,
-            kind: archive.kind,
-            asOf,
-            codes,
-            dryRun: false,
-            ...outcome,
-          })
-          log(
-            `  ✔ ${archive.name} : ${outcome.apply.skipped ? 'déjà appliqué' : `${outcome.apply.articlesUpserted} articles, ${outcome.apply.linksInserted} liens`}`,
-          )
-        } finally {
-          await rm(stageDir, { recursive: true, force: true })
-        }
+      const outcomes = await runTncPlan(db, effectivePlan, {
+        codes,
+        asOf,
+        scope,
+        rebuild,
+        open: openArchive,
+        progress: log,
+        onArchiveStart: (archive) => log(`Lecture de ${archive.name}…`),
+      })
+      for (const outcome of outcomes) {
+        reports.push({
+          archive: outcome.archive.name,
+          kind: outcome.archive.kind,
+          asOf,
+          codes,
+          dryRun: false,
+          sha256: outcome.sha256,
+          scan: outcome.scan,
+          apply: outcome.apply,
+        })
+        log(
+          `  ✔ ${outcome.archive.name} : ${outcome.apply.skipped ? 'déjà appliqué' : `${outcome.apply.articlesUpserted} articles, ${outcome.apply.linksInserted} liens`}`,
+        )
       }
     })
   }

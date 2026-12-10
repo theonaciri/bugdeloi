@@ -19,6 +19,7 @@ import {
   parseTncArticle,
   parseTncText,
   readTncArchive,
+  runTncPlan,
   TNC_CORPUS_TEXT_ID,
   withTncDatabase,
 } from './tnc.ts'
@@ -376,6 +377,28 @@ test('readTncArchive : un visa ou article balisé (<em>) produit la même entré
     expect(tagged.inMemoryEntries?.[0]?.article.textSha256).toBe(
       plain.inMemoryEntries?.[0]?.article.textSha256,
     )
+
+    // Régression : la balise fermante XML </CONTENU ...> avec espaces blancs reste reconnue par le préfiltre.
+    const spacedClosePath = join(dir, 'spaced-close.tar.gz')
+    const spacedXml = makeTextXml({
+      id: LEGITEXT_DECRET_NEW,
+      cid: CID_DECRET,
+      nature: 'DECRET',
+      title: 'Décret balisé fermeture espacée',
+      visas: '<p>Vu le code <em>de la sécurité sociale</em>, notamment son article L. 521-1 ;</p>',
+    }).replace('</CONTENU>', '</CONTENU \n\t >')
+    await writeArchive(spacedClosePath, [
+      [tncPath(CID_DECRET, `texte/version/${LEGITEXT_DECRET_NEW}.xml`), spacedXml],
+    ])
+    const spaced = await readTncArchive(spacedClosePath, {
+      codes: ['CGI', 'CSS', 'CCH'],
+      asOf: '2026-11-25',
+      keepInMemory: true,
+    })
+    expect(spaced.stats.visasMatched).toBe(1)
+    expect(spaced.inMemoryEntries?.[0]?.article.contentText).toBe(
+      plain.inMemoryEntries?.[0]?.article.contentText,
+    )
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -506,6 +529,31 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
           ),
         ).rejects.toThrow(/Corpus TNC partiel/)
 
+        // Lot lu en mode simulation (sans stageDir ni keepInMemory) refusé s'il annonce des articleIds
+        const dryRunData = await readTncArchive(globalPath, {
+          codes: ['CGI', 'CSS', 'CCH'],
+          asOf: '2026-11-25',
+        })
+        expect(dryRunData.articleIds.size).toBe(3)
+        await expect(
+          applyTnc(
+            db,
+            dryRunData,
+            { archive: archiveFromName(globalName), sha256: 'a'.repeat(64), asOf: '2026-11-25' },
+            1,
+          ),
+        ).rejects.toThrow(/Lot TNC sans entrées à écrire/)
+
+        // Lot avec inMemoryEntries incomplet refusé
+        await expect(
+          applyTnc(
+            db,
+            { ...dryRunData, inMemoryEntries: [] },
+            { archive: archiveFromName(globalName), sha256: 'a'.repeat(64), asOf: '2026-11-25' },
+            1,
+          ),
+        ).rejects.toThrow(/Lot TNC incomplet/)
+
         // Stock global journalisé atomiquement
         const first = await journalTncArchive(
           db,
@@ -608,6 +656,54 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
           6,
         )
         expect(appliedInc3.articlesRemoved).toBe(0)
+
+        // Reconstruction multi-lots [G1, I2] : si l'ouverture de I2 échoue après G1,
+        // legi_state ne doit jamais publier G1 à la nouvelle date asOf.
+        const globalArchive = archiveFromName(globalName)
+        const incArchive = archiveFromName(incrementName)
+        await expect(
+          runTncPlan(db, [globalArchive, incArchive], {
+            codes: ['CGI', 'CSS', 'CCH'],
+            asOf: '2026-12-09',
+            scope: [TNC_CORPUS_TEXT_ID],
+            rebuild: true,
+            open: async (archive) => {
+              if (archive.name === globalName) return { path: globalPath, sha256: 'a'.repeat(64) }
+              throw new Error('Échec réseau simulé sur I2')
+            },
+          }),
+        ).rejects.toThrow(/Échec réseau simulé sur I2/)
+
+        const [stateAfterFailedRebuild] = await db
+          .select()
+          .from(schema.legiState)
+          .where(eq(schema.legiState.textId, TNC_CORPUS_TEXT_ID))
+        expect(stateAfterFailedRebuild?.archive).toBe(increment3Name)
+        expect(stateAfterFailedRebuild?.asOf).toBe('2026-11-25')
+
+        // Lorsque tous les lots [G1, I2] réussissent, legi_state est publié atomiquement à I2 @ 2026-12-09.
+        const rebuilt = await runTncPlan(db, [globalArchive, incArchive], {
+          codes: ['CGI', 'CSS', 'CCH'],
+          asOf: '2026-12-09',
+          scope: [TNC_CORPUS_TEXT_ID],
+          rebuild: true,
+          open: async (archive) =>
+            archive.name === globalName
+              ? { path: globalPath, sha256: 'a'.repeat(64) }
+              : { path: incPath, sha256: 'b'.repeat(64) },
+        })
+        expect(rebuilt).toHaveLength(2)
+        const [stateAfterRebuild] = await db
+          .select()
+          .from(schema.legiState)
+          .where(eq(schema.legiState.textId, TNC_CORPUS_TEXT_ID))
+        expect(stateAfterRebuild?.archive).toBe(incrementName)
+        expect(stateAfterRebuild?.asOf).toBe('2026-12-09')
+        const articlesAfterRebuild = await db
+          .select({ id: schema.legalArticle.id })
+          .from(schema.legalArticle)
+          .where(eq(schema.legalArticle.textId, TNC_CORPUS_TEXT_ID))
+        expect(articlesAfterRebuild.map((r) => r.id)).toEqual([ART_DECRET_1])
       } finally {
         await db.delete(schema.legalArticle).where(eq(schema.legalArticle.textId, TNC_CORPUS_TEXT_ID))
         await db.delete(schema.legiState).where(eq(schema.legiState.textId, TNC_CORPUS_TEXT_ID))

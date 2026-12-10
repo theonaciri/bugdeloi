@@ -133,14 +133,17 @@ export function extractVisaCitations(
       mentions.push({ code: null, start, end })
     }
     mentions.sort((a, b) => a.start - b.start)
+    // Appeler extractCitations sur la clause complète afin de préserver les désignations explicites
+    // situées après le numéro d'article (ex. « ... et l'article L. 100-2 du code de la construction... »).
+    const citations = extractCitations(clause)
     for (let i = 0; i < mentions.length; i++) {
       const mention = mentions[i]
       if (!mention?.code) continue
       const targetId = codeTextIds.get(mention.code)
       if (!targetId) continue
       const segmentEnd = mentions[i + 1]?.start ?? clause.length
-      const tail = clause.slice(mention.end, segmentEnd)
-      for (const citation of extractCitations(tail)) {
+      for (const citation of citations) {
+        if (citation.matchStart < mention.end || citation.end > segmentEnd) continue
         if (citation.designation.kind !== 'none') continue
         if (citation.num === '1') continue
         const prefixed = PREFIXED_NUM.test(citation.num)
