@@ -21,7 +21,7 @@ def reference(application, annee, micro, reserve):
         return HORS_VERSION
     if micro or reserve:
         return False
-    return annee in range(1999, application.year + 1)
+    return annee >= 1999
 
 
 def catala(mod, rt, application, annee, micro, reserve):
@@ -41,16 +41,15 @@ def run_differential(mod, rt):
     boundary_cases = [
         (d, annee, micro, reserve)
         for d, annee, (micro, reserve) in product(
-            (*versions, date(2000, 12, 31)), (1998, 1999, 2000), situations
+            (*versions, date(2000, 12, 31)), (1998, 1999, 2000, 2001), situations
         )
-        if annee <= d.year
     ]
     rng = Random(SEED)
     # Tirage sans remise de dates applicables au-delà des trois jours de borne.
     horizon = (date(2026, 12, 10) - VERSION_START).days
     dates = [VERSION_START + offset * DAY for offset in rng.sample(range(2, horizon + 1), 3_334)]
     generated_cases = [
-        (d, rng.randint(1998, d.year), micro, reserve)
+        (d, rng.randint(1998, d.year + 2), micro, reserve)
         for d, (micro, reserve) in product(dates, situations)
     ]
 
@@ -74,7 +73,7 @@ def run_differential(mod, rt):
         "thresholdCasesIncluded": len(boundary_cases),
         "thresholdsTested": [
             "1999-03-31 : veille, jour et lendemain du début de la version.",
-            'Résultats 1998, 1999 et 2000 : avant, pendant et après la première année visée.',
+            'Résultats 1998, 1999, 2000 et 2001 (y compris année > application.year) : avant, pendant et après la première année visée.',
             'Régime 50-0 ou réserve 302 septies A bis exercés séparément.',
         ],
         "divergences": divergences,
