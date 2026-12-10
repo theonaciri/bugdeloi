@@ -18,6 +18,7 @@ const ROUTES = [
   '/live',
   '/methode',
   '/perspectives',
+  '/controle',
   '/anomalies',
   '/anomalies/arrondis',
   '/journal',
