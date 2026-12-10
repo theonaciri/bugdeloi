@@ -58,8 +58,10 @@ running_sandbox_dir() {
 
 healthy_sandbox() {
   if release_has_sandbox "$1"; then
-    [[ "$(running_sandbox_dir 2>/dev/null)" == "$1" ]] &&
-      curl -fsS --max-time 2 "$SANDBOX_HEALTH_URL" >/dev/null 2>&1
+    local body
+    [[ "$(running_sandbox_dir 2>/dev/null)" == "$1" ]] || return 1
+    body="$(curl -fsS --max-time 7 "$SANDBOX_HEALTH_URL" 2>/dev/null)" || return 1
+    "$BUN" -e 'const d = JSON.parse(process.argv[1]); if (d?.ok !== true || d?.podman !== true) process.exit(1)' "$body" >/dev/null 2>&1
   else
     ! systemctl --user is-active --quiet "$SANDBOX_SERVICE.service" 2>/dev/null
   fi

@@ -450,8 +450,12 @@ function createSandboxLifecycle(): SandboxLifecycle {
       const dirs = [...activeTempDirs]
       await Promise.all(
         dirs.map(async (dir) => {
-          await rm(dir, { recursive: true, force: true }).catch(() => {})
-          activeTempDirs.delete(dir)
+          try {
+            await rm(dir, { recursive: true, force: true })
+            activeTempDirs.delete(dir)
+          } catch (error) {
+            console.error('[bugdeloi-sandbox] nettoyage du dossier temporaire impossible:', dir, error)
+          }
         }),
       )
     },
@@ -598,8 +602,12 @@ function createSandboxHandlerInternal(deps: SandboxServerDeps = {}, lifecycle?: 
         } finally {
           release()
           if (tempRoot) {
-            await rm(tempRoot, { recursive: true, force: true }).catch(() => {})
-            lifecycle?.untrackTempDir(tempRoot)
+            try {
+              await rm(tempRoot, { recursive: true, force: true })
+              lifecycle?.untrackTempDir(tempRoot)
+            } catch (error) {
+              console.error('[bugdeloi-sandbox] nettoyage du dossier temporaire impossible:', tempRoot, error)
+            }
           }
         }
       })()

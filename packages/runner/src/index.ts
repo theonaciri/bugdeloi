@@ -23,7 +23,10 @@ export interface SandboxResult {
 const lockFile = new URL('../../../infra/catala/image.lock.json', import.meta.url)
 const digestPattern = /^sha256:[a-f0-9]{64}$/
 const outputLimit = 16 * 1024 * 1024
-const defaultPodmanCheckTimeoutMs = 5_000
+/** Budget global (ms) pour la préparation Podman (`podman info` + `podman image inspect`). */
+export const SANDBOX_PREP_BUDGET_MS = 5_000
+/** Délai maximal (ms) accordé à `podman rm --force` lors du nettoyage après timeout ou annulation. */
+export const SANDBOX_CLEANUP_TIMEOUT_MS = 3_000
 
 async function runPodmanCommand(
   args: string[],
@@ -102,10 +105,18 @@ export async function readImageLock() {
 export async function resolveSandboxImage(
   options: { timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<string> {
-  const timeoutMs =
+  const budgetMs =
     typeof options.timeoutMs === 'number' && Number.isSafeInteger(options.timeoutMs) && options.timeoutMs > 0
       ? options.timeoutMs
-      : defaultPodmanCheckTimeoutMs
+      : SANDBOX_PREP_BUDGET_MS
+  const deadline = performance.now() + budgetMs
+  const remainingMs = (stage: string) => {
+    const remaining = Math.floor(deadline - performance.now())
+    if (remaining <= 0) {
+      throw new Error(`Podman rootless indisponible (délai dépassé${stage}).`)
+    }
+    return remaining
+  }
   const { image, digest, arch: architecture } = await readImageLock()
   const nativeArch = arch() === 'x64' ? 'amd64' : arch()
   if (type() !== 'Linux' || architecture !== nativeArch) {
@@ -113,7 +124,7 @@ export async function resolveSandboxImage(
   }
   const rootless = await runPodmanCommand(
     ['info', '--format', '{{.Host.Security.Rootless}}'],
-    timeoutMs,
+    remainingMs(''),
     options.signal,
   )
   if (rootless.aborted) {
@@ -131,7 +142,7 @@ export async function resolveSandboxImage(
   for (const reference of [`${image.split(':')[0]}@${digest}`, image]) {
     const info = await runPodmanCommand(
       ['image', 'inspect', '--format', inspectFormat, reference],
-      timeoutMs,
+      remainingMs(' lors de l’inspection de l’image'),
       options.signal,
     )
     if (info.aborted) {
@@ -265,13 +276,15 @@ export async function runInSandbox(options: SandboxOptions): Promise<SandboxResu
     clearTimeout(timer)
     options.signal?.removeEventListener('abort', onAbort)
     if (timedOut || aborted) {
-      const cleanup = Bun.spawn(['podman', 'rm', '--force', '--time=0', '--ignore', name], {
-        stdout: 'ignore',
-        stderr: 'pipe',
-      })
-      const [code, stderr] = await Promise.all([cleanup.exited, new Response(cleanup.stderr).text()])
-      if (code !== 0) {
-        throw new Error(`Nettoyage de la sandbox impossible. ${stderr.trim()}`)
+      const cleanup = await runPodmanCommand(
+        ['rm', '--force', '--time=0', '--ignore', name],
+        SANDBOX_CLEANUP_TIMEOUT_MS,
+      )
+      if (cleanup.timedOut) {
+        throw new Error('Nettoyage de la sandbox impossible (délai dépassé).')
+      }
+      if (cleanup.exitCode !== 0) {
+        throw new Error(`Nettoyage de la sandbox impossible. ${cleanup.stderr.trim()}`)
       }
     }
     return exitCode

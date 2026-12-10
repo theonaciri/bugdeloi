@@ -1,4 +1,4 @@
-import type { SandboxResult } from './index.ts'
+import { SANDBOX_PREP_BUDGET_MS, type SandboxResult } from './index.ts'
 import { SANDBOX_DEFAULTS, type SandboxHealthResponse, type SandboxRunPayload } from './server.ts'
 
 export type { SandboxHealthResponse, SandboxResult, SandboxRunPayload }
@@ -30,10 +30,21 @@ export class SandboxServiceError extends Error {
 }
 
 export interface SandboxClientOptions {
-  /** Délai réseau maximal côté client (ms). Par défaut : `timeoutMs + 5000` (ou 5000 ms pour `/health`). */
+  /** Délai réseau maximal côté client (ms). Par défaut : `timeoutMs + SANDBOX_PREP_BUDGET_MS + 2000` (ou `SANDBOX_PREP_BUDGET_MS + 2000` ms pour `/health`). */
   networkTimeoutMs?: number
   /** Fonction `fetch` injectable pour les tests. */
   fetch?: typeof fetch
+}
+
+const HTTP_MARGIN_MS = 2_000
+const MAX_TIMEOUT_MS = 2_147_483_647
+
+function resolveNetworkTimeoutMs(value: number | undefined, fallback: number): number {
+  if (value === undefined) return fallback
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value > MAX_TIMEOUT_MS) {
+    throw new SandboxServiceError('Délai réseau invalide pour bugdeloi-sandbox.', { code: 'invalid' })
+  }
+  return Math.ceil(value)
 }
 
 function buildEndpointUrl(baseUrl: string, pathname: '/run' | '/health'): string {
@@ -94,7 +105,10 @@ export async function runViaSandboxService(
     typeof payload.timeoutMs === 'number' && Number.isFinite(payload.timeoutMs) && payload.timeoutMs > 0
       ? Math.min(payload.timeoutMs, SANDBOX_DEFAULTS.maxTimeoutMs)
       : SANDBOX_DEFAULTS.defaultTimeoutMs
-  const networkTimeoutMs = options.networkTimeoutMs ?? requestedTimeout + 5_000
+  const networkTimeoutMs = resolveNetworkTimeoutMs(
+    options.networkTimeoutMs,
+    requestedTimeout + SANDBOX_PREP_BUDGET_MS + HTTP_MARGIN_MS,
+  )
   const fetchFn = options.fetch ?? globalThis.fetch
 
   const signal = AbortSignal.timeout(networkTimeoutMs)
@@ -198,7 +212,10 @@ export async function checkSandboxServiceHealth(
   options: SandboxClientOptions = {},
 ): Promise<SandboxHealthResponse> {
   const endpoint = buildEndpointUrl(url, '/health')
-  const networkTimeoutMs = options.networkTimeoutMs ?? 5_000
+  const networkTimeoutMs = resolveNetworkTimeoutMs(
+    options.networkTimeoutMs,
+    SANDBOX_PREP_BUDGET_MS + HTTP_MARGIN_MS,
+  )
   const fetchFn = options.fetch ?? globalThis.fetch
 
   const signal = AbortSignal.timeout(networkTimeoutMs)

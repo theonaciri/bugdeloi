@@ -552,19 +552,44 @@ describe('serveur HTTP et client bugdeloi-sandbox', () => {
       files: { 'a.catala_fr': VALID_CATALA },
       entryFile: 'a.catala_fr',
     })
+    const runOutcome = runPromise.then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error }),
+    )
 
-    const deadline = Date.now() + 2_000
-    while (!entered && Date.now() < deadline) {
-      await Bun.sleep(5)
+    try {
+      const deadline = Date.now() + 2_000
+      while (!entered && Date.now() < deadline) {
+        await Bun.sleep(5)
+      }
+      expect(entered).toBe(true)
+      expect(existsSync(capturedParentDir)).toBe(true)
+
+      await server.shutdown({ drainTimeoutMs: 50, cleanupTimeoutMs: 500 })
+      const outcome = await runOutcome
+      expect(outcome.ok).toBe(false)
+      if (!outcome.ok) {
+        expect(outcome.error).toBeInstanceOf(SandboxServiceError)
+        expect((outcome.error as SandboxServiceError).code).toBe('unavailable')
+      }
+      expect(aborted).toBe(true)
+      expect(existsSync(capturedParentDir)).toBe(false)
+    } finally {
+      gate.unblock?.()
     }
-    expect(entered).toBe(true)
-    expect(existsSync(capturedParentDir)).toBe(true)
+  })
 
-    await server.shutdown({ drainTimeoutMs: 50, cleanupTimeoutMs: 500 })
-    await Promise.allSettled([runPromise])
-    gate.unblock?.()
+  test('client : rejette un networkTimeoutMs hors plage avec SandboxServiceError(invalid)', async () => {
+    await expect(
+      runViaSandboxService(
+        'http://127.0.0.1:19071',
+        { files: { 'a.catala_fr': VALID_CATALA }, entryFile: 'a.catala_fr' },
+        { networkTimeoutMs: -1 },
+      ),
+    ).rejects.toMatchObject({ name: 'SandboxServiceError', code: 'invalid' })
 
-    expect(aborted).toBe(true)
-    expect(existsSync(capturedParentDir)).toBe(false)
+    await expect(
+      checkSandboxServiceHealth('http://127.0.0.1:19071', { networkTimeoutMs: 0 }),
+    ).rejects.toMatchObject({ name: 'SandboxServiceError', code: 'invalid' })
   })
 })
