@@ -136,7 +136,7 @@ async function copyShareUrl() {
           <label for="impact-code">Code</label>
           <select id="impact-code" name="code" bind:value={selectedCode} required>
             {#each data.codes as c (c.id)}
-              <option value={c.shortTitle}>{c.shortTitle} — {c.title}</option>
+              <option value={c.shortTitle}>{c.shortTitle} : {c.title}</option>
             {/each}
           </select>
         </div>
@@ -188,7 +188,7 @@ async function copyShareUrl() {
       </div>
 
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary">
+        <button type="submit" class="btn btn-primary" disabled={data.codesUnavailable || data.codes.length === 0}>
           <Search class="size-4" aria-hidden="true" />
           Simuler l’impact
         </button>
@@ -224,7 +224,22 @@ async function copyShareUrl() {
   </div>
 </header>
 
-{#if result && result.status !== 'ok'}
+{#if data.codesUnavailable}
+  <section class="border-t border-line bg-surface" aria-live="polite">
+    <div class="container-wide py-10">
+      <div class="notice-box" role="status">
+        <h2 class="text-title font-display font-bold text-ink">Liste des codes momentanément indisponible</h2>
+        <p class="mt-2 text-body text-ink">
+          Impossible de charger les codes suivis dans la base publique pour le moment. La simulation est temporairement
+          désactivée.
+        </p>
+        <p class="mt-3">
+          <a class="btn btn-secondary" href="/impact">Recharger la page</a>
+        </p>
+      </div>
+    </div>
+  </section>
+{:else if result && result.status !== 'ok'}
   <section class="border-t border-line bg-surface" aria-live="polite">
     <div class="container-wide py-10">
       <div class="notice-box" role="status">
@@ -336,9 +351,16 @@ async function copyShareUrl() {
 
       {#if okResult.directTruncated || okResult.directLimits.textUnavailable}
         <p class="notice-inline text-small text-muted" role="status">
-          Recherche bornée — le total ci-dessus correspond aux articles trouvés dans le périmètre examiné et peut ne pas
+          Recherche bornée : le total ci-dessus correspond aux articles trouvés dans le périmètre examiné et peut ne pas
           être exhaustif
           ({#if okResult.directLimits.linksTruncated}plafond de 500 liens LEGI atteint{/if}{#if okResult.directLimits.linksTruncated && (okResult.directLimits.textTruncated || okResult.directLimits.textUnavailable)} ; {/if}{#if okResult.directLimits.textTruncated}plafond de 400 candidats plein texte atteint{/if}{#if okResult.directLimits.textTruncated && okResult.directLimits.textUnavailable} ; {/if}{#if okResult.directLimits.textUnavailable}complément plein texte indisponible dans le délai imparti{/if}).
+        </p>
+      {/if}
+
+      {#if !okResult.textSearchUsed && !okResult.directLimits.textUnavailable}
+        <p class="notice-inline text-small text-muted" role="status">
+          Recherche sur les liens LEGI seuls : pour ce numéro d’article court ou trop fréquent dans le texte, le
+          complément plein texte n’est pas exécuté.
         </p>
       {/if}
 

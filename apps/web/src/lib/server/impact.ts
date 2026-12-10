@@ -18,6 +18,13 @@ export class SimulationAbortedError extends Error {
   }
 }
 
+class StepTimeoutError extends Error {
+  constructor(message = 'Étape facultative interrompue après expiration de son délai.') {
+    super(message)
+    this.name = 'StepTimeoutError'
+  }
+}
+
 export interface SimulationOptions {
   deadlineMs?: number
   signal?: AbortSignal
@@ -719,17 +726,38 @@ export function isHistoricalContext(
   const lastStop = Math.max(leftText.lastIndexOf(';'), leftText.lastIndexOf('. '))
   let clauseLeft = lastStop >= 0 ? leftText.slice(lastStop + 1) : leftText
 
-  // Si un autre renvoi d'article précède dans la même phrase, ne pas récupérer son contexte postérieur
-  // (ex. « l'article 197 dans sa rédaction antérieure s'applique, et l'article 200 reste applicable »).
+  // Si un autre renvoi d'article précède dans la même phrase, distinguer :
+  // - des renvois coordonnés partageant la même introduction (ex. « À titre transitoire, les dispositions
+  //   de l'article 197 et de l'article 200 restent applicables ») → conserver l'introduction commune ;
+  // - des propositions distinctes ou un renvoi précédent qualifié séparément (ex. « l'article 197 dans
+  //   sa rédaction antérieure s'applique, et l'article 200 reste applicable ») → couper avant le renvoi courant.
   const prevArticles = [...clauseLeft.matchAll(OTHER_ARTICLE_RE)]
   const lastPrev = prevArticles.at(-1)
   if (lastPrev?.index !== undefined) {
+    const firstPrev = prevArticles[0]
+    const firstIdx = firstPrev?.index ?? lastPrev.index
+    const beforeFirstPrev = clauseLeft.slice(0, firstIdx)
+    const fromFirstPrev = clauseLeft.slice(firstIdx)
     const afterPrev = clauseLeft.slice(lastPrev.index + lastPrev[0].length)
-    let lastSepEnd = -1
-    for (const sm of afterPrev.matchAll(/(?:,|\s+(?:et|ou)\s+)/giu)) {
-      if (sm.index !== undefined) lastSepEnd = sm.index + sm[0].length
+    const hasClauseVerb =
+      /\b(?:est|sont|reste|restent|demeure|demeurent|s['’]applique|s['’]appliquent|cesse|cessent|produit|produisent)\b/iu.test(
+        fromFirstPrev,
+      )
+    const prevHasOwnHistorical = HISTORICAL_PATTERNS.some((re) => re.test(fromFirstPrev))
+    const endsWithCoordination =
+      /(?:,|\s+(?:et|ou|ainsi\s+que)\s+)(?:(?:de|à|au|aux|des|du|par|selon|pour|dans|conformément\s+à|en\s+application\s+de|en\s+vertu\s+de|visés?\s+à|mentionnés?\s+à)\s+)*(?:l['’]|les?\s+|la\s+)?$/iu.test(
+        afterPrev,
+      )
+
+    if (!hasClauseVerb && !prevHasOwnHistorical && endsWithCoordination) {
+      clauseLeft = beforeFirstPrev
+    } else {
+      let lastSepEnd = -1
+      for (const sm of afterPrev.matchAll(/(?:,|\s+(?:et|ou)\s+)/giu)) {
+        if (sm.index !== undefined) lastSepEnd = sm.index + sm[0].length
+      }
+      clauseLeft = lastSepEnd >= 0 ? afterPrev.slice(lastSepEnd) : ''
     }
-    clauseLeft = lastSepEnd >= 0 ? afterPrev.slice(lastSepEnd) : ''
   }
 
   // Arrête le contexte droit avant un autre renvoi d'article voisin dans la même phrase.
@@ -995,8 +1023,8 @@ function remainingBudgetMs(deadlineAt: number, signal?: AbortSignal, capMs?: num
 
 /**
  * Exécute une lecture dans une transaction en lecture seule bornée par `SET LOCAL statement_timeout`
- * et interrompue si l'échéance globale ou `signal` expire. Aucune nouvelle requête n'est lancée après
- * expiration et toute lecture active est annulée côté Postgres à l'échéance.
+ * et interrompue dès l'expiration de l'échéance d'étape (`capMs`), de l'échéance globale ou de `signal`
+ * (y compris pendant l'attente d'une connexion dans le pool).
  */
 async function withDeadline<T>(
   deadlineAt: number,
@@ -1004,7 +1032,15 @@ async function withDeadline<T>(
   fn: (tx: DbExecutor) => Promise<T>,
   capMs?: number,
 ): Promise<T> {
-  const initialRem = remainingBudgetMs(deadlineAt, signal, capMs)
+  const now = Date.now()
+  if (signal?.aborted || now >= deadlineAt) throw new SimulationAbortedError()
+  const stepDeadlineAt = capMs !== undefined ? Math.min(deadlineAt, now + capMs) : deadlineAt
+  const isStepCapped = capMs !== undefined && stepDeadlineAt < deadlineAt
+  const initialRem = Math.floor(stepDeadlineAt - now)
+  if (initialRem <= 0) {
+    throw isStepCapped ? new StepTimeoutError() : new SimulationAbortedError()
+  }
+
   let onAbort: (() => void) | undefined
   const abortPromise = signal
     ? new Promise<never>((_, reject) => {
@@ -1017,20 +1053,47 @@ async function withDeadline<T>(
       })
     : null
 
+  let stepTimer: ReturnType<typeof setTimeout> | undefined
+  const stepTimeoutPromise = new Promise<never>((_, reject) => {
+    stepTimer = setTimeout(() => {
+      reject(isStepCapped ? new StepTimeoutError() : new SimulationAbortedError())
+    }, initialRem)
+  })
+
   const work = db().transaction(async (tx) => {
-    const rem = remainingBudgetMs(deadlineAt, signal, capMs)
-    const timeoutMs = Math.max(50, Math.min(initialRem, rem))
+    const remGlobal = Math.floor(deadlineAt - Date.now())
+    if (signal?.aborted || remGlobal <= 0) throw new SimulationAbortedError()
+    const remStep = Math.floor(stepDeadlineAt - Date.now())
+    if (remStep <= 0) throw isStepCapped ? new StepTimeoutError() : new SimulationAbortedError()
+    const timeoutMs = Math.max(50, Math.min(initialRem, remStep))
+    await tx.execute(sql.raw('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY'))
     await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${timeoutMs}`))
     return fn(tx)
   })
 
+  const racers: Array<Promise<T>> = [work, stepTimeoutPromise]
+  if (abortPromise) racers.push(abortPromise)
+
   try {
-    return abortPromise ? await Promise.race([work, abortPromise]) : await work
+    return await Promise.race(racers)
   } finally {
+    if (stepTimer) clearTimeout(stepTimer)
     if (signal && onAbort) signal.removeEventListener('abort', onAbort)
-    // Absorbe un rejet tardif de `work` si `abortPromise` a gagné la course.
+    // Absorbe un rejet tardif de `work` si un délai ou `abortPromise` a gagné la course.
     void work.catch(() => {})
   }
+}
+
+async function readProjectionFingerprint(tx: DbExecutor): Promise<string> {
+  const rows = await tx
+    .select({
+      textId: legiState.textId,
+      asOf: legiState.asOf,
+      archiveSha256: legiState.archiveSha256,
+    })
+    .from(legiState)
+    .orderBy(asc(legiState.textId))
+  return rows.map((r) => `${r.textId}:${r.asOf}:${r.archiveSha256}`).join('|')
 }
 
 async function resolveTargetArticle(tx: DbExecutor, code: ImpactCodeOption, rawArticle: string) {
@@ -1142,7 +1205,13 @@ export async function simulateAmendmentImpact(
     }
   }
 
-  const target = await withDeadline(deadlineAt, signal, (tx) => resolveTargetArticle(tx, code, query.article))
+  const { target, projectionBefore } = await withDeadline(deadlineAt, signal, async (tx) => {
+    const [projectionBefore, target] = await Promise.all([
+      readProjectionFingerprint(tx),
+      resolveTargetArticle(tx, code, query.article),
+    ])
+    return { target, projectionBefore }
+  })
   if (!target?.num) {
     return {
       status: 'not_found',
@@ -1262,6 +1331,10 @@ export async function simulateAmendmentImpact(
         unavailable: false,
       }
     } catch (e: unknown) {
+      if (e instanceof StepTimeoutError) {
+        console.error('[impact] complément plein texte expiré (délai d’étape)')
+        return { rows: null, truncated: false, unavailable: true }
+      }
       if (signal?.aborted || Date.now() >= deadlineAt) {
         throw e instanceof SimulationAbortedError ? e : new SimulationAbortedError()
       }
@@ -1352,12 +1425,28 @@ export async function simulateAmendmentImpact(
         indirect = hop2.items
         indirectTruncated = hop2.truncated
       } catch (e: unknown) {
-        if (signal?.aborted || Date.now() >= deadlineAt) {
+        if (e instanceof StepTimeoutError) {
+          console.error('[impact] second saut expiré (délai d’étape)')
+          indirectUnavailable = true
+        } else if (signal?.aborted || Date.now() >= deadlineAt) {
           throw e instanceof SimulationAbortedError ? e : new SimulationAbortedError()
+        } else {
+          console.error('[impact] second saut indisponible', e)
+          indirectUnavailable = true
         }
-        console.error('[impact] second saut indisponible', e)
-        indirectUnavailable = true
       }
+    }
+  }
+
+  // Vérifie que la projection LEGI n'a pas changé entre la lecture de la cible et celle des citants.
+  const projectionAfter = await withDeadline(deadlineAt, signal, readProjectionFingerprint)
+  if (projectionAfter !== projectionBefore) {
+    return {
+      status: 'unavailable',
+      query,
+      message:
+        'La base LEGI vient d’être actualisée pendant le calcul ; relancez la simulation pour obtenir une vue cohérente.',
+      durationMs: Math.round(performance.now() - t0),
     }
   }
 
@@ -1429,17 +1518,22 @@ async function fetchHop2Indirect(
   const parentIds = parents.map((p) => p.id)
   const parentMeta = new Map(parents.map((p) => [p.id, { id: p.id, code: p.code, num: p.num }]))
   const hop2DeadlineAt = Math.min(deadlineAt, Date.now() + SUB_STEP_CAP_MS)
+  const hop2Remaining = () => {
+    const rem = Math.floor(hop2DeadlineAt - Date.now())
+    if (rem <= 0) throw new StepTimeoutError()
+    return rem
+  }
 
   // Récupère les version_ids de chaque parent pour suivre les liens vers leurs versions antérieures.
   const parentRows = await withDeadline(
-    hop2DeadlineAt,
+    deadlineAt,
     signal,
     (tx) =>
       tx
         .select({ id: legalArticle.id, versionIds: legalArticle.versionIds })
         .from(legalArticle)
         .where(inArray(legalArticle.id, parentIds)),
-    SUB_STEP_CAP_MS,
+    hop2Remaining(),
   )
 
   const versionToParent = new Map<string, string>()
@@ -1453,10 +1547,11 @@ async function fetchHop2Indirect(
   }
   if (allParentVersions.length === 0) return { items: [], truncated: false }
 
+  const linksCapMs = hop2Remaining()
   // Filtre `articleInForce()` avant la limite afin que les versions échues ne saturent pas le plafond.
   const [srcLinks, cibleLinks] = await Promise.all([
     withDeadline(
-      hop2DeadlineAt,
+      deadlineAt,
       signal,
       (tx) =>
         tx
@@ -1477,10 +1572,10 @@ async function fetchHop2Indirect(
             ),
           )
           .limit(MAX_HOP2_RAW_LINKS + 1),
-      SUB_STEP_CAP_MS,
+      linksCapMs,
     ),
     withDeadline(
-      hop2DeadlineAt,
+      deadlineAt,
       signal,
       (tx) =>
         tx
@@ -1501,7 +1596,7 @@ async function fetchHop2Indirect(
             ),
           )
           .limit(MAX_HOP2_RAW_LINKS + 1),
-      SUB_STEP_CAP_MS,
+      linksCapMs,
     ),
   ])
 

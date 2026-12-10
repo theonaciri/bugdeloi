@@ -436,11 +436,15 @@ const verdicts = [
           <code class="wrap-anywhere">articleInForce()</code> à la date de projection LEGI de chaque code), jamais des
           occurrences individuelles. Au premier saut, les candidats proviennent en parallèle des liens LEGI
           <code class="wrap-anywhere">CITATION</code> (plafonnés à 500 par sens et 500 articles en vigueur) et d’un
-          complément plein texte Postgres (plafonné à 400 candidats, borné à 2,5 s). Chaque article retenu est classé
-          mécaniquement dans une seule catégorie (renvoi cassé candidat, à relire, historique, non touché ou lien LEGI
-          sans renvoi reconnu). Au second saut (profondeur 2), seuls les liens LEGI <code class="wrap-anywhere">CITATION</code>
-          en vigueur sont suivis depuis au plus 40 articles directs touchés (2 000 liens par sens et 200 citants
-          indirects). Lorsque l’un de ces plafonds est atteint ou qu’une étape expire, la page le signale explicitement.
+          complément plein texte Postgres (plafonné à 400 candidats, borné à 2,5 s ; volontairement omis pour les
+          numéros à un seul chiffre comme « 1er », pour lesquels seuls les liens LEGI sont interrogés). Chaque article
+          retenu est classé mécaniquement dans une seule catégorie (renvoi cassé candidat, à relire, historique, non
+          touché ou lien LEGI sans renvoi reconnu). Au second saut (profondeur 2), la simulation suit les liens LEGI
+          <code class="wrap-anywhere">CITATION</code> depuis au plus 40 articles directs touchés (2 000 liens par sens et
+          200 citants indirects) : le filtre de validité <code class="wrap-anywhere">articleInForce()</code> porte sur
+          les <strong class="text-ink">articles citants indirects</strong>, et les liens suivis peuvent viser des
+          versions antérieures des articles intermédiaires. Lorsque l’un de ces plafonds est atteint, qu’une étape
+          expire ou que le plein texte est omis, la page le signale explicitement.
           Règles : <code class="wrap-anywhere">apps/web/src/lib/server/impact.ts</code>.
         </dd>
       </div>

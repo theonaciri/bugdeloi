@@ -188,6 +188,14 @@ describe('isHistoricalContext', () => {
     const t3 = 'Les dispositions des articles 197 et 200 dans leur rédaction antérieure demeurent.'
     const kStart = t3.indexOf('articles 197')
     expect(isHistoricalContext(t3, kStart, kStart + 'articles 197'.length).historical).toBe(true)
+
+    // Renvois coordonnés partageant la même introduction transitoire : tous deux historiques.
+    const t4 =
+      'À titre transitoire, les dispositions de l’article 197 et de l’article 200 restent applicables.'
+    const m197 = t4.indexOf('article 197')
+    const m200 = t4.indexOf('article 200')
+    expect(isHistoricalContext(t4, m197, m197 + 11).historical).toBe(true)
+    expect(isHistoricalContext(t4, m200, m200 + 11).historical).toBe(true)
   })
 })
 
