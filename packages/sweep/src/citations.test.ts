@@ -91,4 +91,51 @@ describe('désignation de la norme visée', () => {
     expect(kind("mentionnées au I de l'article L. 862-4 et au 2° de")).toBe('none')
     expect(kind("de l'article 4 B, il est fait application")).toBe('none')
   })
+  test('reconnaît le Code du travail (CT) et le CASF sans confondre les autres codes du travail', () => {
+    expect(extractCitations("prévue à l'article L. 1234-9 du code du travail")[0]).toMatchObject({
+      raw: 'L. 1234-9',
+      num: 'l1234-9',
+      designation: { kind: 'code', code: 'CT' },
+    })
+    expect(extractCitations("prévue à l'article R. 3252-2 du code du travail")[0]).toMatchObject({
+      num: 'r3252-2',
+      designation: { kind: 'code', code: 'CT' },
+    })
+    expect(extractCitations("mentionné à l'article L. 1er du code du travail")[0]).toMatchObject({
+      raw: 'L. 1er',
+      num: 'l1',
+      designation: { kind: 'code', code: 'CT' },
+    })
+    expect(
+      extractCitations("mentionné à l'article L. 262-2 du code de l'action sociale et des familles")[0],
+    ).toMatchObject({
+      raw: 'L. 262-2',
+      num: 'l262-2',
+      designation: { kind: 'code', code: 'CASF' },
+    })
+    expect(
+      extractCitations("prévue à l'article D. 262-1 du code de l’action sociale et des familles")[0],
+    ).toMatchObject({
+      raw: 'D. 262-1',
+      num: 'd262-1',
+      designation: { kind: 'code', code: 'CASF' },
+    })
+    // Codes du travail distincts non suivis : doivent rester « other ».
+    expect(kind("prévue à l'article L. 5541-1 du code du travail maritime")).toBe('other')
+    expect(kind("prévue à l'article L. 121-1 du code du travail d'outre-mer")).toBe('other')
+    expect(kind("prévue à l'article L. 121-1 du code du travail de Mayotte")).toBe('other')
+    // Désignations intercodes différées (incise > 30 caractères) : doivent rester « other » et non « none ».
+    expect(
+      kind(
+        "l'article L. 262-2 (dans sa rédaction en vigueur au 1er janvier 2020) du code de l'action sociale et des familles",
+      ),
+    ).toBe('other')
+    expect(
+      kind("l'article L. 1234-9 (dans sa rédaction en vigueur au 1er janvier 2020) du code du travail"),
+    ).toBe('other')
+    // Désignation différée du présent code : reste « none » (même code).
+    expect(
+      kind("l'article L. 521-1 (dans sa rédaction en vigueur au 1er janvier 2020) du présent code"),
+    ).toBe('none')
+  })
 })
