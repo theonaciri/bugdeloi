@@ -151,3 +151,22 @@ Les trois candidats C10 portent sur le placement des arrondis :
 
 L’article 1657 du CGI prévoit l’arrondi à l’euro des bases et de la liquidation. Un écart ne dit
 pas lequel des moteurs suit le texte. Le placement des arrondis reste à instruire.
+
+### Labellisation des écarts d’arrondi (`divergence_kind`) et extension N3+
+
+Chaque certificat `bugdeloi/comparateur-certificate@1` conserve `cause` (identifiant de la première
+sortie divergente dans la chaîne de calcul, pour la compatibilité descendante du rejeu et de
+`describeCandidate`) et consigne en plus `divergence_kind` (`'arrondi' | 'fond'`), calculé de façon
+déterministe par `classifyDivergenceKind` :
+
+- **`arrondi`** : toutes les sorties divergentes (`divergence_simulateur`) sont exprimées en euros et
+  chacune présente soit un écart `≤ 1 €`, soit une bascule de seuil en aval (un côté à `0`, l’autre
+  égal à sa sortie amont, par exemple le seuil de recouvrement à `61 €`) provoquée par un écart
+  `≤ 1 €` sur la sortie amont ;
+- **`fond`** : toute autre divergence (écart `> 1 €` hors bascule d’arrondi, unité autre que `EUR`
+  comme le nombre de parts, ou bascule directe sans écart amont `≤ 1 €`).
+
+Pour préparer la couverture des nouveaux articles N3+, les correspondances versionnées
+(`packages/compare/mappings/<LEGIARTI>.vN.json`, découvertes par `listMappings()` et exécutables via
+`run --all`) acceptent un domaine (`ir`, `prestations`, `autre`), des libellés de sortie (`label`) et
+les unités `EUR`, `part`, `bool`, `ratio` et `jour`.

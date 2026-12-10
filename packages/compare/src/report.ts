@@ -42,9 +42,10 @@ export function summarize(
       return row?.dgfip_m === undefined ? [] : [{ id, field, ...row }]
     }),
     counts,
-    candidates: found.map(({ id, cause, evidence }) => ({
+    candidates: found.map(({ id, cause, divergence_kind, evidence }) => ({
       id,
       cause,
+      divergenceKind: divergence_kind,
       inputA: evidence.inputs_a.id,
       inputB: evidence.inputs_b.id,
     })),
@@ -137,7 +138,7 @@ ${witnessTable(s.witnesses)}`
 
 ### Candidats
 
-${s.candidates.length ? s.candidates.map((c) => `- \`${c.id}\` · \`${c.cause}\` · \`${c.inputA}\` / \`${c.inputB}\``).join('\n') : 'Aucun candidat sur ces foyers.'}
+${s.candidates.length ? s.candidates.map((c) => `- \`${c.id}\` · \`${c.cause}\` · \`${c.divergenceKind}\` · \`${c.inputA}\` / \`${c.inputB}\``).join('\n') : 'Aucun candidat sur ces foyers.'}
 `,
   )
   .join('\n')}
