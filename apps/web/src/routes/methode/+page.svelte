@@ -448,6 +448,25 @@ const verdicts = [
           donne accès à ses fiches. Pour les constats, le journal consigne les événements de la détection au retrait éventuel.
         </dd>
       </div>
+      <div id="compteur-impact" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Simulation d’impact d’un amendement (/impact)</dt>
+        <dd class="leading-relaxed text-muted">
+          Chaque compteur dénombre des <strong class="text-ink">articles distincts en vigueur</strong> (prédicat
+          <code class="wrap-anywhere">articleInForce()</code> à la date de projection LEGI de chaque code), jamais des
+          occurrences individuelles. Au premier saut, les candidats proviennent en parallèle des liens LEGI
+          <code class="wrap-anywhere">CITATION</code> (plafonnés à 500 par sens et 500 articles en vigueur) et d’un
+          complément plein texte Postgres (plafonné à 400 candidats, borné à 2,5 s ; volontairement omis pour les
+          numéros à un seul chiffre comme « 1er », pour lesquels seuls les liens LEGI sont interrogés). Chaque article
+          retenu est classé mécaniquement dans une seule catégorie (renvoi cassé candidat, à relire, historique, non
+          touché ou lien LEGI sans renvoi reconnu). Au second saut (profondeur 2), la simulation suit les liens LEGI
+          <code class="wrap-anywhere">CITATION</code> depuis au plus 40 articles directs touchés (2 000 liens par sens et
+          200 citants indirects) : le filtre de validité <code class="wrap-anywhere">articleInForce()</code> porte sur
+          les <strong class="text-ink">articles citants indirects</strong>, et les liens suivis peuvent viser des
+          versions antérieures des articles intermédiaires. Lorsque l’un de ces plafonds est atteint, qu’une étape
+          expire ou que le plein texte est omis, la page le signale explicitement.
+          Règles : <code class="wrap-anywhere">apps/web/src/lib/server/impact.ts</code>.
+        </dd>
+      </div>
     </dl>
     <p class="text-sm text-muted">
       Les règles de calcul des compteurs figurent dans le code du site (<code class="wrap-anywhere">apps/web/src/lib/server/queries.ts</code>).
