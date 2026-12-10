@@ -11,6 +11,16 @@ Contrat de préqualification des entrées :
 - Année des revenus et paramètres revalorisés (3°, alinéas 2 et 3) : sous le régime forfaitaire (`non option_frais_réels`), lorsque `plafond_déduction_forfaitaire_revalorisé` ou `plancher_déduction_forfaitaire_revalorisé` vaut `Absent`, les montants inscrits dans le texte (`14 555 €` et `509 €`) ne s'appliquent que pour `année_des_revenus = 2025`. Pour toute autre année de revenus en régime forfaitaire, l'appelant doit fournir les montants revalorisés ; à défaut, l'évaluation laisse volontairement un cas vide (`NoValue`). Lorsque `option_frais_réels = vrai`, ces paramètres forfaitaires ne sont pas évalués et peuvent rester `Absent` quelle que soit l'année.
 
 ```catala
+déclaration énumération LectureBornePlancher83:
+  -- HorsSantéPatronale
+  -- AvecSantéPatronale
+
+déclaration énumération QualificationBornePlancher83:
+  -- NonApplicable
+  -- Qualifiée contenu LectureBornePlancher83
+  -- ÀQualifier
+  -- Inconnue
+
 déclaration champ d'application RevenuNetTraitementsSalaires83:
   entrée date_d_application contenu date
   entrée année_des_revenus contenu entier
@@ -29,11 +39,13 @@ déclaration champ d'application RevenuNetTraitementsSalaires83:
   entrée frais_réels_justifiés contenu argent
   entrée plafond_déduction_forfaitaire_revalorisé contenu optionnel de argent
   entrée plancher_déduction_forfaitaire_revalorisé contenu optionnel de argent
+  entrée appréciation_lecture_borne_plancher contenu optionnel de LectureBornePlancher83
   résultat rémunération_brute_imposable contenu argent
   résultat total_cotisations_déductibles contenu argent
   résultat revenu_brut_après_cotisations contenu argent
   résultat déduction_frais_professionnels contenu argent
   résultat revenu_net_imposable contenu argent
+  résultat qualification_borne_plancher contenu QualificationBornePlancher83
   interne plafond_1_quater contenu argent
   interne total_prévoyance_1_quater contenu argent
   interne excédent_1_quater contenu argent
@@ -44,6 +56,8 @@ déclaration champ d'application RevenuNetTraitementsSalaires83:
   interne plafond_forfaitaire_applicable contenu argent
   interne plancher_forfaitaire_applicable contenu argent
   interne déduction_10_pour_cent_brute contenu argent
+  interne déduction_10_pour_cent_hors_santé contenu argent
+  interne déduction_10_pour_cent_avec_santé contenu argent
   interne déduction_10_pour_cent_bornée contenu argent
 
 champ d'application RevenuNetTraitementsSalaires83:
@@ -190,9 +204,9 @@ champ d'application RevenuNetTraitementsSalaires83:
     sous condition revenu_brut_après_cotisations <= 0 €
     conséquence égal à 0 €
 
-  # TODO juridique : le 3°, alinéa 3 borne le forfait au « montant brut des traitements et salaires » ; la traduction borne à `revenu_brut` hors contributions patronales santé du 1° quater (voir Candidat AMBIGUITE dans corpus/analyses/LEGIARTI000054373766.md : pour 300 € bruts + 300 € santé patronale, net 300 € contre 91 € si la borne inclut la santé patronale).
-  # CGI, article 83, 3°, alinéas 2 et 3 : plancher de 509 €, plafond de 14 555 €, sans excéder le montant brut des traitements et salaires.
-  définition déduction_10_pour_cent_bornée
+  # TODO juridique : le 3°, alinéa 3 borne le forfait au « montant brut des traitements et salaires » ; l'interface expose le choix explicite entre lecture A (`HorsSantéPatronale`, repli par défaut) et lecture B (`AvecSantéPatronale`) et signale `ÀQualifier` lorsque les deux lectures divergent sans choix fourni (voir Candidat AMBIGUITE dans corpus/analyses/LEGIARTI000054373766.md).
+  # CGI, article 83, 3°, alinéas 2 et 3 : lecture A (borne sur `revenu_brut` hors contributions patronales santé).
+  définition déduction_10_pour_cent_hors_santé
     sous condition non option_frais_réels
     conséquence égal à
       Argent.min de
@@ -201,10 +215,57 @@ champ d'application RevenuNetTraitementsSalaires83:
           plafond_forfaitaire_applicable,
           (Argent.max de plancher_forfaitaire_applicable, déduction_10_pour_cent_brute))
 
+  # CGI, article 83, 3°, alinéa 5 : sous le régime des frais réels, la déduction forfaitaire hors santé n'est pas appliquée.
+  définition déduction_10_pour_cent_hors_santé
+    sous condition option_frais_réels
+    conséquence égal à 0 €
+
+  # CGI, article 83, 3°, alinéas 2 et 3 : lecture B (borne incluant `cotisations_prévoyance_1_quater_patronales_santé`).
+  définition déduction_10_pour_cent_avec_santé
+    sous condition non option_frais_réels
+    conséquence égal à
+      Argent.min de
+        (revenu_brut + cotisations_prévoyance_1_quater_patronales_santé),
+        (Argent.min de
+          plafond_forfaitaire_applicable,
+          (Argent.max de plancher_forfaitaire_applicable, déduction_10_pour_cent_brute))
+
+  # CGI, article 83, 3°, alinéa 5 : sous le régime des frais réels, la déduction forfaitaire avec santé n'est pas appliquée.
+  définition déduction_10_pour_cent_avec_santé
+    sous condition option_frais_réels
+    conséquence égal à 0 €
+
+  # CGI, article 83, 3°, alinéas 2 et 3 : sélection de la lecture (repli sur la lecture A si non qualifiée).
+  définition déduction_10_pour_cent_bornée
+    sous condition non option_frais_réels
+    conséquence égal à
+      selon appréciation_lecture_borne_plancher sous forme
+      -- Présent contenu lecture :
+        (selon lecture sous forme
+         -- HorsSantéPatronale : déduction_10_pour_cent_hors_santé
+         -- AvecSantéPatronale : déduction_10_pour_cent_avec_santé)
+      -- Absent : déduction_10_pour_cent_hors_santé
+
   # CGI, article 83, 3°, alinéa 5 : sous le régime des frais réels, la déduction forfaitaire de 10 % n'est pas appliquée.
   définition déduction_10_pour_cent_bornée
     sous condition option_frais_réels
     conséquence égal à 0 €
+
+  # CGI, article 83, 3°, alinéa 3 : statut de qualification de la borne (distingue NonApplicable, Qualifiée, ÀQualifier et Inconnue).
+  définition qualification_borne_plancher
+    sous condition
+      option_frais_réels
+      ou (déduction_10_pour_cent_hors_santé = déduction_10_pour_cent_avec_santé)
+    conséquence égal à NonApplicable
+
+  définition qualification_borne_plancher
+    sous condition
+      (non option_frais_réels)
+      et (déduction_10_pour_cent_hors_santé != déduction_10_pour_cent_avec_santé)
+    conséquence égal à
+      selon appréciation_lecture_borne_plancher sous forme
+      -- Présent contenu lecture : Qualifiée contenu lecture
+      -- Absent : ÀQualifier
 
   # CGI, article 83, 3°, alinéas 2 et 3 : déduction forfaitaire de 10 % par défaut.
   étiquette frais_professionnels
@@ -246,6 +307,7 @@ champ d'application TestCgi83Deduction10PourCentStandard:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.revenu_brut_après_cotisations = 32 000 €
   assertion cas.déduction_frais_professionnels = 3 200 €
   assertion cas.revenu_net_imposable = 28 800 €
@@ -273,6 +335,7 @@ champ d'application TestCgi83Plancher509:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 509 €
   assertion cas.revenu_net_imposable = 2 491 €
 
@@ -299,6 +362,7 @@ champ d'application TestCgi83PlancherBorneParBrut:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 300 €
   assertion cas.revenu_net_imposable = 0 €
 
@@ -325,6 +389,7 @@ champ d'application TestCgi83Plafond14555:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 14 555 €
   assertion cas.revenu_net_imposable = 185 445 €
 
@@ -351,6 +416,7 @@ champ d'application TestCgi83OptionFraisReels:
   définition cas.frais_réels_justifiés égal à 6 500 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 6 500 €
   assertion cas.revenu_net_imposable = 33 500 €
 
@@ -383,6 +449,7 @@ champ d'application TestCgi83ExcedentPrevoyanceEtRetraite:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.rémunération_brute_imposable = 52 500 €
   assertion cas.total_cotisations_déductibles = 3 000 €
   assertion cas.revenu_brut_après_cotisations = 49 500 €
@@ -413,6 +480,7 @@ champ d'application TestCgi83DateLendemainEtCotisationsDistinctes:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.rémunération_brute_imposable = 40 000 €
   assertion cas.total_cotisations_déductibles = 2 000 €
   assertion cas.revenu_brut_après_cotisations = 38 000 €
@@ -442,6 +510,7 @@ champ d'application TestCgi83SantePatronaleHorsPlafond:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.rémunération_brute_imposable = 53 500 €
   assertion cas.total_cotisations_déductibles = 0 €
   assertion cas.revenu_brut_après_cotisations = 53 500 €
@@ -471,6 +540,7 @@ champ d'application TestCgi83PlafondRevalorisePresent:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Présent contenu 15 000 €
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Présent contenu 550 €
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 15 000 €
   assertion cas.revenu_net_imposable = 185 000 €
 
@@ -497,6 +567,7 @@ champ d'application TestCgi83PlancherRevalorisePresent:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Présent contenu 15 000 €
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Présent contenu 550 €
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 550 €
   assertion cas.revenu_net_imposable = 2 450 €
 
@@ -525,6 +596,7 @@ champ d'application TestCgi83Plafonds8PassPrevoyanceEtRetraite:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.rémunération_brute_imposable = 401 000 €
   assertion cas.revenu_brut_après_cotisations = 401 000 €
   assertion cas.déduction_frais_professionnels = 14 555 €
@@ -553,6 +625,7 @@ champ d'application TestCgi83EpuisementPlafondRetraitePer:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.rémunération_brute_imposable = 51 500 €
   assertion cas.total_cotisations_déductibles = 1 000 €
   assertion cas.revenu_brut_après_cotisations = 50 500 €
@@ -582,6 +655,7 @@ champ d'application TestCgi83BaseForfaitaireNulle:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.revenu_brut_après_cotisations = 0 €
   assertion cas.déduction_frais_professionnels = 509 €
   assertion cas.revenu_net_imposable = -509 €
@@ -609,6 +683,7 @@ champ d'application TestCgi83BornesPlafondsCotisationsJusteDessous:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.rémunération_brute_imposable = 40 000 €
   assertion cas.total_cotisations_déductibles = 2 799 €
 
@@ -635,6 +710,7 @@ champ d'application TestCgi83BornesPlafondsCotisationsEgal:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.rémunération_brute_imposable = 40 000 €
   assertion cas.total_cotisations_déductibles = 2 800 €
 
@@ -661,6 +737,7 @@ champ d'application TestCgi83BornesPlafondsCotisationsJusteDessus:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.rémunération_brute_imposable = 40 002 €
   assertion cas.total_cotisations_déductibles = 2 801 €
 
@@ -687,6 +764,7 @@ champ d'application TestCgi83BorneBrut508:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 508 €
   assertion cas.revenu_net_imposable = 0 €
 
@@ -713,6 +791,7 @@ champ d'application TestCgi83BorneBrut509:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 509 €
   assertion cas.revenu_net_imposable = 0 €
 
@@ -739,6 +818,7 @@ champ d'application TestCgi83BorneBrut510:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 509 €
   assertion cas.revenu_net_imposable = 1 €
 
@@ -765,6 +845,7 @@ champ d'application TestCgi83BorneBase5089:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 509 €
   assertion cas.revenu_net_imposable = 4 580 €
 
@@ -791,6 +872,7 @@ champ d'application TestCgi83BorneBase5090:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 509 €
   assertion cas.revenu_net_imposable = 4 581 €
 
@@ -817,6 +899,7 @@ champ d'application TestCgi83BorneBase5091:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 509,10 €
   assertion cas.revenu_net_imposable = 4 581,90 €
 
@@ -843,6 +926,7 @@ champ d'application TestCgi83BorneBase145549:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 14 554,90 €
   assertion cas.revenu_net_imposable = 130 994,10 €
 
@@ -869,6 +953,7 @@ champ d'application TestCgi83BorneBase145550:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 14 555 €
   assertion cas.revenu_net_imposable = 130 995 €
 
@@ -895,6 +980,7 @@ champ d'application TestCgi83BorneBase145551:
   définition cas.frais_réels_justifiés égal à 0 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 14 555 €
   assertion cas.revenu_net_imposable = 130 996 €
 
@@ -921,6 +1007,91 @@ champ d'application TestCgi83FraisReels2026SansParametresForfaitaires:
   définition cas.frais_réels_justifiés égal à 6 500 €
   définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
   définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
   assertion cas.déduction_frais_professionnels = 6 500 €
   assertion cas.revenu_net_imposable = 33 500 €
+  assertion cas.qualification_borne_plancher = NonApplicable
+
+#[test]
+déclaration champ d'application TestCgi83BornePlancherAQualifier:
+  cas champ d'application RevenuNetTraitementsSalaires83
+
+champ d'application TestCgi83BornePlancherAQualifier:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  # 300 € brut + 300 € santé patronale : sans choix fourni, statut ÀQualifier et repli lecture A (300 €).
+  définition cas.revenu_brut égal à 300 €
+  définition cas.cotisations_sociales_1 égal à 0 €
+  définition cas.cotisations_prévoyance_1_quater_salariales égal à 0 €
+  définition cas.cotisations_prévoyance_1_quater_patronales_hors_santé égal à 0 €
+  définition cas.cotisations_prévoyance_1_quater_patronales_santé égal à 300 €
+  définition cas.cotisations_retraite_2_salariales égal à 0 €
+  définition cas.cotisations_retraite_2_patronales égal à 0 €
+  définition cas.versements_per_exonérés_81_18 égal à 0 €
+  définition cas.contribution_137_11_1_admissible égal à 0 €
+  définition cas.contribution_chômage_2_bis égal à 0 €
+  définition cas.plafond_annuel_sécurité_sociale égal à 47 100 €
+  définition cas.option_frais_réels égal à faux
+  définition cas.frais_réels_justifiés égal à 0 €
+  définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Absent
+  assertion cas.qualification_borne_plancher = ÀQualifier
+  assertion cas.déduction_frais_professionnels = 300 €
+  assertion cas.revenu_net_imposable = 300 €
+
+#[test]
+déclaration champ d'application TestCgi83BornePlancherLectureA:
+  cas champ d'application RevenuNetTraitementsSalaires83
+
+champ d'application TestCgi83BornePlancherLectureA:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.revenu_brut égal à 300 €
+  définition cas.cotisations_sociales_1 égal à 0 €
+  définition cas.cotisations_prévoyance_1_quater_salariales égal à 0 €
+  définition cas.cotisations_prévoyance_1_quater_patronales_hors_santé égal à 0 €
+  définition cas.cotisations_prévoyance_1_quater_patronales_santé égal à 300 €
+  définition cas.cotisations_retraite_2_salariales égal à 0 €
+  définition cas.cotisations_retraite_2_patronales égal à 0 €
+  définition cas.versements_per_exonérés_81_18 égal à 0 €
+  définition cas.contribution_137_11_1_admissible égal à 0 €
+  définition cas.contribution_chômage_2_bis égal à 0 €
+  définition cas.plafond_annuel_sécurité_sociale égal à 47 100 €
+  définition cas.option_frais_réels égal à faux
+  définition cas.frais_réels_justifiés égal à 0 €
+  définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Présent contenu HorsSantéPatronale
+  assertion cas.qualification_borne_plancher = Qualifiée contenu HorsSantéPatronale
+  assertion cas.déduction_frais_professionnels = 300 €
+  assertion cas.revenu_net_imposable = 300 €
+
+#[test]
+déclaration champ d'application TestCgi83BornePlancherLectureB:
+  cas champ d'application RevenuNetTraitementsSalaires83
+
+champ d'application TestCgi83BornePlancherLectureB:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  # 300 € brut + 300 € santé patronale : lecture B porte la borne à 600 €, plancher 509 € -> net 91 €.
+  définition cas.revenu_brut égal à 300 €
+  définition cas.cotisations_sociales_1 égal à 0 €
+  définition cas.cotisations_prévoyance_1_quater_salariales égal à 0 €
+  définition cas.cotisations_prévoyance_1_quater_patronales_hors_santé égal à 0 €
+  définition cas.cotisations_prévoyance_1_quater_patronales_santé égal à 300 €
+  définition cas.cotisations_retraite_2_salariales égal à 0 €
+  définition cas.cotisations_retraite_2_patronales égal à 0 €
+  définition cas.versements_per_exonérés_81_18 égal à 0 €
+  définition cas.contribution_137_11_1_admissible égal à 0 €
+  définition cas.contribution_chômage_2_bis égal à 0 €
+  définition cas.plafond_annuel_sécurité_sociale égal à 47 100 €
+  définition cas.option_frais_réels égal à faux
+  définition cas.frais_réels_justifiés égal à 0 €
+  définition cas.plafond_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.plancher_déduction_forfaitaire_revalorisé égal à Absent
+  définition cas.appréciation_lecture_borne_plancher égal à Présent contenu AvecSantéPatronale
+  assertion cas.qualification_borne_plancher = Qualifiée contenu AvecSantéPatronale
+  assertion cas.déduction_frais_professionnels = 509 €
+  assertion cas.revenu_net_imposable = 91 €
 ```
