@@ -233,6 +233,11 @@ describe('isHistoricalContext', () => {
     const t9 = "Les dispositions transitoires figurent à l'annexe A. L'article 197 s'applique."
     const q197 = t9.indexOf('article 197')
     expect(isHistoricalContext(t9, q197, q197 + 11, CODES).historical).toBe(false)
+
+    // Abréviation non numérique (« cf. annexe ») : ne coupe pas la phrase avant le renvoi.
+    const t10 = "À titre transitoire (cf. annexe), l'article 197 reste applicable."
+    const q197b = t10.indexOf('article 197')
+    expect(isHistoricalContext(t10, q197b, q197b + 11, CODES).historical).toBe(true)
   })
 })
 
