@@ -418,6 +418,7 @@ export function compareRuns(official: EditorRun, modified: EditorRun): EditorCom
 
   const outputs: OutputComparison[] = []
   const hasAfterScenario = modified.scenario !== null && modified.scenario.diagnostics.length === 0
+  const officialFailed = official.scenario === null || official.scenario.diagnostics.length > 0
   const afterOutputs = new Map((modified.scenario?.outputs ?? []).map((o) => [o.name, o.value]))
   const seen = new Set<string>()
   for (const output of official.scenario?.outputs ?? []) {
@@ -442,8 +443,8 @@ export function compareRuns(official: EditorRun, modified: EditorRun): EditorCom
       name: output.name,
       before: null,
       after: output.value,
-      changed: true,
-      status: 'modifiée',
+      changed: !officialFailed,
+      status: officialFailed ? 'non_calculée' : 'modifiée',
     })
   }
 

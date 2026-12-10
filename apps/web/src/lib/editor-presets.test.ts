@@ -255,4 +255,12 @@ describe('compareRuns', () => {
       { name: 'impôt', before: '66,00 €', after: null, changed: false, status: 'non_calculée' },
     ])
   })
+
+  test('scénario officiel en échec : sorties marquées « non_calculée » et non « modifiée »', () => {
+    const officialBroken: EditorRun = { ...run([]), scenario: null }
+    const result = compareRuns(officialBroken, run([], [['impôt', '66,00 €']]))
+    expect(result.outputs).toEqual([
+      { name: 'impôt', before: null, after: '66,00 €', changed: false, status: 'non_calculée' },
+    ])
+  })
 })
