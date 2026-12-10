@@ -61,9 +61,16 @@ Requête :
 {
   "files": { "essai.catala_fr": "…" },
   "entryFile": "essai.catala_fr",
-  "timeoutMs": 10000
+  "timeoutMs": 10000,
+  "mode": "test",
+  "scenarioScope": null
 }
 ```
+
+Le champ optionnel `mode` vaut `'test'` par défaut (`clerk test --color=never`) ou `'editor'`
+(`clerk test --json --color=never --backend=interpret`, marqueur `@@BDL-RUN@@`, puis `clerk run -s`
+lorsque `scenarioScope` est un identifiant Catala valide). Le serveur conserve des commandes fixes :
+le client ne choisit jamais d'options shell arbitraires.
 
 Réponse (`200 OK`) :
 
@@ -92,8 +99,20 @@ const result = await runViaSandboxService('http://127.0.0.1:19071', {
 })
 ```
 
-En cas d'indisponibilité, saturation ou délai réseau dépassé, le client lève `SandboxServiceError`
-avec un `code` typé (`'unavailable' | 'timeout' | 'busy' | 'invalid' | 'failed'`).
+En cas d'indisponibilité, saturation, annulation (`AbortSignal`) ou délai réseau dépassé, le client
+lève `SandboxServiceError` avec un `code` typé (`'unavailable' | 'timeout' | 'aborted' | 'busy' | 'invalid' | 'failed'`).
+Le client refuse toute URL hors boucle locale (`127.0.0.1`, `::1`, `localhost`) ou portant des identifiants.
+
+### Branchement de `/editeur`
+
+Dans `apps/web/src/lib/server/editor-sandbox.ts`, `createEditorDeps()` lit `BUGDELOI_SANDBOX_URL` :
+
+- **Production** (`infra/systemd/bugdeloi-web.service`) : `BUGDELOI_SANDBOX_URL=http://127.0.0.1:19071`.
+  `sandboxServiceRunner` délègue `available()` (`GET /health`, exige `ok === true && podman === true`)
+  et l'exécution (`POST /run` en mode `'editor'`) à `bugdeloi-sandbox` sans jamais appeler Podman dans
+  `bugdeloi-web`.
+- **Développement local** (`BUGDELOI_SANDBOX_URL` absent ou vide) : le runner Podman local
+  (`podmanRunner`) reste utilisé directement.
 
 ## Installation et exploitation (systemd utilisateur)
 

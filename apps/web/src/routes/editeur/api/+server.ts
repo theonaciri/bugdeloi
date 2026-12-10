@@ -80,7 +80,7 @@ export function _createEditorHandlers(
     const parsed = parseEditorPayload(body)
     if (!parsed.ok) return reply({ ok: false, error: 'invalid', messages: parsed.messages }, 400)
 
-    const prepared = await prepareEditorRun(parsed.value, deps)
+    const prepared = await prepareEditorRun(parsed.value, deps, { signal: request.signal })
     if (!prepared.ok) return reply(prepared.response, statusForResult(prepared.response))
 
     const release = slots.tryAcquire()

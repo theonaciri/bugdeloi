@@ -1,5 +1,7 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, test } from 'bun:test'
 import { existsSync, readdirSync } from 'node:fs'
+import { SandboxServiceError } from '@bugdeloi/runner/client'
+import { type SandboxServerHandle, startSandboxServer } from '@bugdeloi/runner/server'
 import { applyQuickEdit, EDITOR_PRESETS } from '#lib/editor-presets.ts'
 import { _createEditorHandlers } from '../../routes/editeur/api/+server.ts'
 import {
@@ -10,6 +12,7 @@ import {
   createSemaphore,
   EDITOR_LIMITS,
   type EditorDeps,
+  executePreparedEditorRun,
   formValueToLiteral,
   JOB_ID_PATTERN,
   listEditableFiles,
@@ -24,10 +27,12 @@ import {
   readEditableFile,
   removeTimedOutContainer,
   repoRoot,
+  resolveSandboxServiceUrl,
   runEditor,
   type SandboxRunOptions,
   type SandboxRunResult,
   SCENARIO_SCOPE,
+  sandboxServiceRunner,
   scenarioBlock,
   scenarioForm,
 } from './editor-sandbox.ts'
@@ -592,6 +597,286 @@ describe('runEditor (runner simulé)', () => {
       expect(result.official.appendedSkipped).toBe(true)
       expect(result.modified.compiled).toBe(false)
       expect(result.modified.compileErrors[0]?.message).toContain('budget de deux exécutions')
+    }
+  })
+})
+
+describe('service local bugdeloi-sandbox (HTTP réel en mémoire)', () => {
+  const servers: SandboxServerHandle[] = []
+
+  afterEach(async () => {
+    while (servers.length > 0) {
+      const server = servers.pop()
+      if (server) await server.stop(true)
+    }
+  })
+
+  function startFakeSandbox(options: Parameters<typeof startSandboxServer>[0] = {}) {
+    const server = startSandboxServer({
+      host: '127.0.0.1',
+      port: 0,
+      readCatalaVersion: async () => '1.3.2',
+      checkPodman: async () => true,
+      ...options,
+    })
+    servers.push(server)
+    return server
+  }
+
+  test('validation de BUGDELOI_SANDBOX_URL : boucle locale uniquement', () => {
+    expect(resolveSandboxServiceUrl(undefined)).toBeNull()
+    expect(resolveSandboxServiceUrl('')).toBeNull()
+    expect(resolveSandboxServiceUrl('   ')).toBeNull()
+    expect(resolveSandboxServiceUrl('http://127.0.0.1:19071/')).toBe('http://127.0.0.1:19071')
+    expect(resolveSandboxServiceUrl('http://localhost:19071')).toBe('http://localhost:19071')
+    expect(resolveSandboxServiceUrl('http://[::1]:19071')).toBe('http://[::1]:19071')
+
+    for (const invalid of [
+      'http://0.0.0.0:19071',
+      'http://example.com:19071',
+      'https://192.168.1.10:19071',
+      'http://user:pass@127.0.0.1:19071',
+      'ftp://127.0.0.1:19071',
+      'pas-une-url',
+    ]) {
+      expect(() => resolveSandboxServiceUrl(invalid)).toThrow(SandboxServiceError)
+      expect(() => sandboxServiceRunner(invalid)).toThrow(SandboxServiceError)
+    }
+  })
+
+  test('succès complet via HTTP : /health + POST /run en mode editor avec scénario et cache officiel', async () => {
+    const commands: string[][] = []
+    const okStdout = `${JSON.stringify({
+      'test-results': [{ tests: { scopes: [{ scope_name: 'TestUn', success: true, errors: [] }] } }],
+    })}\n\n@@BDL-RUN@@\n┌─[RESULT]─ ${SCENARIO_SCOPE} ─\n│ calcul =\n│   X {\n│     -- impôt_mis_en_recouvrement: 66,00 €\n│   }\n└─\n`
+    const modifiedStdout = `${JSON.stringify({
+      'test-results': [
+        {
+          tests: {
+            scopes: [
+              {
+                scope_name: 'TestUn',
+                success: false,
+                errors: [{ message: 'Assertion failed: 0,00 € ≠ 66,00 €' }],
+              },
+            ],
+          },
+        },
+      ],
+    })}\n\n@@BDL-RUN@@\n┌─[RESULT]─ ${SCENARIO_SCOPE} ─\n│ calcul =\n│   X {\n│     -- impôt_mis_en_recouvrement: 0,00 €\n│   }\n└─\n`
+
+    const server = startFakeSandbox({
+      runInSandbox: async (opts) => {
+        commands.push(opts.command)
+        return {
+          exitCode: 0,
+          stdout: commands.length === 1 ? okStdout : modifiedStdout,
+          stderr: '',
+          durationMs: 12,
+          timedOut: false,
+        }
+      },
+    })
+
+    const deps = createEditorDeps({ sandboxUrl: server.url.toString(), root })
+    const firstEdit = noyau.edits[0]
+    if (!firstEdit) throw new Error('modification absente')
+    const code = applyQuickEdit(official, firstEdit) ?? ''
+
+    const res = await runEditor({ file: noyau.file, code, scenario: noyau.scenario }, deps)
+    expect(res.ok).toBe(true)
+    if (res.ok) {
+      expect(res.official.compiled).toBe(true)
+      expect(res.modified.compiled).toBe(true)
+      expect(res.comparison.tests).toHaveLength(1)
+      expect(res.comparison.tests[0]?.change).toBe('cassé')
+      expect(res.comparison.outputs).toEqual([
+        {
+          name: 'impôt_mis_en_recouvrement',
+          before: '66,00 €',
+          after: '0,00 €',
+          changed: true,
+          status: 'modifiée',
+        },
+      ])
+    }
+    expect(commands).toHaveLength(2)
+    expect(commands[0]?.slice(0, 2)).toEqual(['sh', '-c'])
+    expect(commands[0]?.at(-2)).toBe(noyauFileName)
+    expect(commands[0]?.at(-1)).toBe(SCENARIO_SCOPE)
+
+    // Second appel : version officielle servie depuis le cache (1 seul POST /run)
+    const second = await runEditor({ file: noyau.file, code, scenario: noyau.scenario }, deps)
+    expect(second.ok && second.official.cached).toBe(true)
+    expect(commands).toHaveLength(3)
+  })
+
+  test('erreur de compilation renvoyée par la sandbox HTTP', async () => {
+    const compileErrStdout = `${JSON.stringify({
+      'test-results': [
+        {
+          tests: {
+            scopes: [
+              {
+                scope_name: 'compilation',
+                success: false,
+                errors: [
+                  {
+                    location: {
+                      file: `/work/${noyauFileName}`,
+                      range: { start: { line: 4, character: 0 } },
+                    },
+                    message: 'Syntax error: unexpected token',
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    })}\n\n@@BDL-RUN@@\n`
+
+    const server = startFakeSandbox({
+      runInSandbox: async () => ({
+        exitCode: 1,
+        stdout: compileErrStdout,
+        stderr: '',
+        durationMs: 8,
+        timedOut: false,
+      }),
+    })
+
+    const deps = createEditorDeps({ sandboxUrl: server.url.toString(), root })
+    const res = await runEditor({ file: noyau.file, code: official, scenario: null }, deps)
+    expect(res.ok).toBe(true)
+    if (res.ok) {
+      expect(res.modified.compiled).toBe(false)
+      expect(res.modified.compileErrors).toHaveLength(1)
+      expect(res.modified.compileErrors[0]).toMatchObject({ kind: 'syntaxe', line: 5 })
+    }
+  })
+
+  test('timeout conteneur, timeout réseau et annulation AbortSignal', async () => {
+    // 1. Timeout signalé par le runner dans le conteneur
+    const timedOutServer = startFakeSandbox({
+      runInSandbox: async () => ({
+        exitCode: 137,
+        stdout: '',
+        stderr: '',
+        durationMs: EDITOR_LIMITS.timeoutMs,
+        timedOut: true,
+      }),
+    })
+    const timedOutDeps = createEditorDeps({ sandboxUrl: timedOutServer.url.toString(), root })
+    const timedOutRes = await runEditor({ file: noyau.file, code: official, scenario: null }, timedOutDeps)
+    expect(timedOutRes).toMatchObject({ ok: false, error: 'timeout' })
+
+    // 2. Annulation par AbortSignal en cours d'exécution HTTP
+    const started = Promise.withResolvers<void>()
+    let unblock: (() => void) | undefined
+    const slowServer = startFakeSandbox({
+      runInSandbox: async (opts) => {
+        started.resolve()
+        await new Promise<void>((resolve) => {
+          unblock = resolve
+          opts.signal?.addEventListener('abort', () => resolve(), { once: true })
+        })
+        return { exitCode: 0, stdout: '', stderr: '', durationMs: 50, timedOut: false }
+      },
+    })
+
+    const controller = new AbortController()
+    const abortDeps = createEditorDeps({ sandboxUrl: slowServer.url.toString(), root })
+    const runPromise = runEditor({ file: noyau.file, code: official, scenario: null }, abortDeps, {
+      signal: controller.signal,
+    })
+    await started.promise
+    controller.abort()
+    const abortRes = await runPromise
+    unblock?.()
+    expect(abortRes).toMatchObject({ ok: false, error: 'timeout' })
+    if (!abortRes.ok) {
+      expect(abortRes.messages[0]).toContain('annulée')
+    }
+
+    // 3. Timeout réseau côté client HTTP
+    let unblockNet: (() => void) | undefined
+    const netSlowServer = startFakeSandbox({
+      runInSandbox: async (opts) => {
+        await new Promise<void>((resolve) => {
+          unblockNet = resolve
+          opts.signal?.addEventListener('abort', () => resolve(), { once: true })
+        })
+        return { exitCode: 0, stdout: '', stderr: '', durationMs: 50, timedOut: false }
+      },
+    })
+    const netDeps: EditorDeps = {
+      root,
+      officialCache: createEditorDeps({ root, sandboxUrl: null }).officialCache,
+      runner: sandboxServiceRunner(netSlowServer.url.toString(), { networkTimeoutMs: 50 }),
+    }
+    const netRes = await runEditor({ file: noyau.file, code: official, scenario: null }, netDeps)
+    unblockNet?.()
+    expect(netRes).toMatchObject({ ok: false, error: 'timeout' })
+  })
+
+  test('indisponibilité du service (podman: false, serveur arrêté, erreur 500 sans fuite interne)', async () => {
+    // 1. /health répond podman: false -> unavailable avant tout /run
+    let runCalled = false
+    const noPodmanServer = startFakeSandbox({
+      checkPodman: async () => false,
+      runInSandbox: async () => {
+        runCalled = true
+        return { exitCode: 0, stdout: '', stderr: '', durationMs: 1, timedOut: false }
+      },
+    })
+    const noPodmanDeps = createEditorDeps({ sandboxUrl: noPodmanServer.url.toString(), root })
+    const noPodmanRes = await runEditor({ file: noyau.file, code: official, scenario: null }, noPodmanDeps)
+    expect(noPodmanRes).toMatchObject({ ok: false, error: 'unavailable' })
+    expect(runCalled).toBe(false)
+
+    // 2. Serveur arrêté -> available() === false et executePreparedEditorRun mappe en unavailable sans fuite d'URL
+    const stoppedUrl = noPodmanServer.url.toString()
+    await noPodmanServer.stop(true)
+    const stoppedDeps = createEditorDeps({ sandboxUrl: stoppedUrl, root })
+    expect(await stoppedDeps.runner.available()).toBe(false)
+    const stoppedRun = await executePreparedEditorRun(
+      { file: noyau.file, fileName: noyauFileName, official, code: official, scenario: null },
+      stoppedDeps,
+    )
+    expect(stoppedRun).toMatchObject({ ok: false, error: 'unavailable' })
+    if (!stoppedRun.ok) {
+      expect(stoppedRun.messages[0]).not.toContain('127.0.0.1')
+      expect(stoppedRun.messages[0]).not.toContain('http://')
+    }
+
+    // 3. Erreur interne 500 -> failed avec message générique en français sans fuite
+    const failingServer = startFakeSandbox({
+      runInSandbox: async () => {
+        throw new Error('SECRET_INTERNAL_STACK_TRACE')
+      },
+    })
+    const failingDeps = createEditorDeps({ sandboxUrl: failingServer.url.toString(), root })
+    const failingRes = await runEditor({ file: noyau.file, code: official, scenario: null }, failingDeps)
+    expect(failingRes).toMatchObject({ ok: false, error: 'failed' })
+    if (!failingRes.ok) {
+      expect(failingRes.messages[0]).not.toContain('SECRET_INTERNAL_STACK_TRACE')
+      expect(failingRes.messages[0]).not.toContain('HTTP 500')
+    }
+  })
+
+  test('createEditorDeps({ sandboxUrl: null }) désactive le service HTTP même si BUGDELOI_SANDBOX_URL est défini', () => {
+    const prev = process.env.BUGDELOI_SANDBOX_URL
+    process.env.BUGDELOI_SANDBOX_URL = 'http://127.0.0.1:19071'
+    try {
+      const envDeps = createEditorDeps({ root })
+      expect(typeof envDeps.runner.runEditor).toBe('function')
+
+      const disabledDeps = createEditorDeps({ sandboxUrl: null, root })
+      expect(disabledDeps.runner.runEditor).toBeUndefined()
+    } finally {
+      if (prev === undefined) delete process.env.BUGDELOI_SANDBOX_URL
+      else process.env.BUGDELOI_SANDBOX_URL = prev
     }
   })
 })

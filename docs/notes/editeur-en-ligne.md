@@ -46,10 +46,14 @@ to define »), assertion non satisfaite (valeur calculée et valeur attendue), a
 est classé : cassé, nouveau, réparé, retiré, échec inchangé, inchangé. Les numéros de ligne renvoient au
 fichier soumis et sélectionnent la ligne dans l'éditeur.
 
-Le runner (`podmanRunner`, dans `apps/web/src/lib/server/editor-sandbox.ts`) résout directement
+En production (`BUGDELOI_SANDBOX_URL=http://127.0.0.1:19071`, défini dans
+`infra/systemd/bugdeloi-web.service`), `apps/web/src/lib/server/editor-sandbox.ts` utilise
+`sandboxServiceRunner` via `@bugdeloi/runner/client` pour déléguer `GET /health` et `POST /run`
+(mode `'editor'`) au service utilisateur local `bugdeloi-sandbox`, sans appel Podman dans
+`bugdeloi-web` (voir [`docs/notes/sandbox-service.md`](./sandbox-service.md)). En développement local,
+lorsque `BUGDELOI_SANDBOX_URL` n'est pas défini, `podmanRunner` résout directement
 `infra/catala/image.lock.json` depuis la racine du dépôt et lance Podman rootless de manière
-strictement asynchrone (`spawn`, jamais `spawnSync`). `apps/web` ne déclare donc pas de dépendance
-supplémentaire sur `@bugdeloi/runner`.
+strictement asynchrone (`spawn`, jamais `spawnSync`).
 
 ## Limites de sécurité
 
@@ -97,12 +101,11 @@ cassés), âge minimal à 16 ans (1 test cassé, scénario de « Inéligible » 
 
 ## Points ouverts (décision de l'orchestrateur)
 
-- **Production.** Le service `bugdeloi-web` est durci (`NoNewPrivileges=true`, `ProtectHome=read-only`,
-  `PrivateTmp=true`, `MemoryMax=768M`). Podman rootless a besoin de `newuidmap` (setuid) et d'écrire dans
-  `~/.local/share/containers` : il est probablement indisponible dans ce service. L'API répond alors
-  `503 unavailable` sans rien exécuter, et la page reste servie. Activer les essais demande soit
-  d'assouplir ce service, soit un petit service local dédié (même runner, socket Unix) appelé par le site.
-  Ce changement touche `infra/` et la sécurité : il sort du périmètre de cette PR.
+- **Production.** Le service `bugdeloi-web` conserve son durcissement (`NoNewPrivileges=true`,
+  `ProtectHome=read-only`, `PrivateTmp=true`, `MemoryMax=768M`) et délègue l'exécution Catala au
+  service utilisateur local `bugdeloi-sandbox` sur `http://127.0.0.1:19071` (`BUGDELOI_SANDBOX_URL`).
+  Si le service local est arrêté ou si Podman y est indisponible, l'API répond `503 unavailable`
+  sans rien exécuter et la page reste servie.
 - **AGENTS.md §9.3.** Aucune exécution sandbox ne tourne dans la requête HTTP : `POST /editeur/api`
   valide la requête, la liste blanche §8, le quota, le sémaphore et `runner.available()`, puis met
   l'essai en file en mémoire (`202 Accepted` + `jobId` opaque, TTL 5 min, file bornée) et libère le

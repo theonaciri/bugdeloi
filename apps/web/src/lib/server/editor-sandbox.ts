@@ -23,6 +23,13 @@ import {
   validateOracleCases,
 } from '@bugdeloi/core/oracles'
 import {
+  checkSandboxServiceHealth,
+  EDITOR_RUN_MARKER,
+  runViaSandboxService,
+  SandboxServiceError,
+  validateSandboxServiceUrl,
+} from '@bugdeloi/runner/client'
+import {
   classifyCatalaMessage,
   compareRuns,
   type EditorDiagnostic,
@@ -583,6 +590,15 @@ export interface SandboxRunOptions {
   memoryMb: number
   cpus: number
   network: false
+  signal?: AbortSignal
+}
+
+export interface SandboxEditorRunOptions {
+  files: Record<string, string>
+  entryFile: string
+  scenarioScope: string | null
+  timeoutMs: number
+  signal?: AbortSignal
 }
 
 export interface SandboxRunResult {
@@ -598,7 +614,9 @@ export interface SandboxRunResult {
 
 export interface SandboxRunner {
   run(options: SandboxRunOptions): Promise<SandboxRunResult>
-  available(): Promise<boolean>
+  /** Exécution directe en mémoire pour le service HTTP `bugdeloi-sandbox` (sans dossier temporaire côté web). */
+  runEditor?(options: SandboxEditorRunOptions): Promise<SandboxRunResult>
+  available(signal?: AbortSignal): Promise<boolean>
 }
 
 const OUTPUT_LIMIT_BYTES = 16 * 1024 * 1024
@@ -609,8 +627,13 @@ function execAsync(
   args: string[],
   timeoutMs: number,
   onTimeout?: () => Promise<string | null>,
+  signal?: AbortSignal,
 ): Promise<SandboxRunResult> {
   return new Promise((resolvePromise, rejectPromise) => {
+    if (signal?.aborted) {
+      rejectPromise(new EditorTimeout('L’exécution dans la sandbox a été annulée.'))
+      return
+    }
     const started = performance.now()
     const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
@@ -622,11 +645,10 @@ function execAsync(
     const outDecoder = new TextDecoder('utf-8')
     const errDecoder = new TextDecoder('utf-8')
     let timedOut = false
+    let aborted = false
     let cleanupPromise: Promise<string | null> | null = null
-    const timer = setTimeout(() => {
-      timedOut = true
-      child.kill('SIGKILL')
-      if (onTimeout) {
+    const triggerCleanup = () => {
+      if (onTimeout && !cleanupPromise) {
         cleanupPromise = Promise.resolve()
           .then(() => onTimeout())
           .then((err) => err ?? null)
@@ -636,6 +658,17 @@ function execAsync(
               : 'échec du nettoyage du conteneur',
           )
       }
+    }
+    const onAbort = () => {
+      aborted = true
+      child.kill('SIGKILL')
+      triggerCleanup()
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+    const timer = setTimeout(() => {
+      timedOut = true
+      child.kill('SIGKILL')
+      triggerCleanup()
     }, timeoutMs)
 
     child.stdout?.on('data', (chunk: Buffer) => {
@@ -662,13 +695,28 @@ function execAsync(
     })
     child.on('error', (err) => {
       clearTimeout(timer)
+      signal?.removeEventListener('abort', onAbort)
       rejectPromise(err)
     })
     child.on('close', (code) => {
       clearTimeout(timer)
+      signal?.removeEventListener('abort', onAbort)
       stdout += outDecoder.decode()
       stderr += errDecoder.decode()
       const finish = (cleanupError: string | null) => {
+        if (aborted && !timedOut) {
+          if (cleanupError) {
+            console.error('[editeur] suppression de conteneur non confirmée :', cleanupError)
+            rejectPromise(
+              new EditorFailure(
+                `L’exécution a été annulée et la suppression du conteneur n’a pas pu être confirmée (${cleanupError}).`,
+              ),
+            )
+            return
+          }
+          rejectPromise(new EditorTimeout('L’exécution dans la sandbox a été annulée.'))
+          return
+        }
         resolvePromise({
           exitCode: code ?? 1,
           stdout,
@@ -827,15 +875,135 @@ export function podmanRunner(root = repoRoot()): SandboxRunner {
         ],
         remainingMs,
         () => removeTimedOutContainer(name),
+        options.signal,
       )
     },
+  }
+}
+
+/** Valide `BUGDELOI_SANDBOX_URL` (boucle locale uniquement). Retourne `null` si la variable est absente ou vide. */
+export function resolveSandboxServiceUrl(
+  raw: string | undefined = process.env.BUGDELOI_SANDBOX_URL,
+): string | null {
+  if (!raw || raw.trim() === '') return null
+  return validateSandboxServiceUrl(raw.trim())
+}
+
+/**
+ * Runner HTTP qui délègue l'exécution et la disponibilité au service local `bugdeloi-sandbox`
+ * (`@bugdeloi/runner/client`), sans jamais appeler Podman dans le processus web.
+ */
+export function sandboxServiceRunner(
+  url: string,
+  options: { fetch?: typeof fetch; probeTimeoutMs?: number; networkTimeoutMs?: number } = {},
+): SandboxRunner {
+  const baseUrl = validateSandboxServiceUrl(url)
+  const probeTimeoutMs = options.probeTimeoutMs ?? EDITOR_LIMITS.probeTimeoutMs
+
+  const runEditor = async (runOptions: SandboxEditorRunOptions): Promise<SandboxRunResult> => {
+    const result = await runViaSandboxService(
+      baseUrl,
+      {
+        files: runOptions.files,
+        entryFile: runOptions.entryFile,
+        mode: 'editor',
+        scenarioScope: runOptions.scenarioScope,
+        timeoutMs: runOptions.timeoutMs,
+      },
+      {
+        signal: runOptions.signal,
+        fetch: options.fetch,
+        ...(options.networkTimeoutMs !== undefined ? { networkTimeoutMs: options.networkTimeoutMs } : {}),
+      },
+    )
+    return {
+      exitCode: result.exitCode,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      durationMs: result.durationMs,
+      timedOut: result.timedOut,
+    }
+  }
+
+  return {
+    available: async (signal?: AbortSignal) => {
+      try {
+        const health = await checkSandboxServiceHealth(baseUrl, {
+          networkTimeoutMs: probeTimeoutMs,
+          signal,
+          fetch: options.fetch,
+        })
+        return health.ok === true && health.podman === true
+      } catch {
+        return false
+      }
+    },
+    runEditor,
+    run: async (runOptions) => {
+      const files: Record<string, string> = {}
+      for (const entry of readdirSync(runOptions.workdir, { encoding: 'utf8' })) {
+        if (!FILE_NAME.test(entry)) continue
+        files[entry] = readFileSync(join(runOptions.workdir, entry), 'utf8')
+      }
+      const commandEntry = runOptions.command[4]
+      const entryFile =
+        commandEntry && Object.hasOwn(files, commandEntry) ? commandEntry : (Object.keys(files)[0] ?? '')
+      const rawScope = runOptions.command[5]
+      const scenarioScope = rawScope && rawScope !== '-' ? rawScope : null
+      return runEditor({
+        files,
+        entryFile,
+        scenarioScope,
+        timeoutMs: runOptions.timeoutMs,
+        signal: runOptions.signal,
+      })
+    },
+  }
+}
+
+function mapSandboxServiceError(error: SandboxServiceError): Extract<EditorResponse, { ok: false }> {
+  switch (error.code) {
+    case 'timeout':
+      return {
+        ok: false,
+        error: 'timeout',
+        messages: ['Le délai d’exécution dans la sandbox a été dépassé.'],
+      }
+    case 'aborted':
+      return { ok: false, error: 'timeout', messages: ['L’exécution dans la sandbox a été annulée.'] }
+    case 'busy':
+      return {
+        ok: false,
+        error: 'busy',
+        messages: ['La sandbox est momentanément saturée. Réessayez dans quelques secondes.'],
+      }
+    case 'unavailable':
+      console.error('[editeur] service sandbox indisponible :', error)
+      return {
+        ok: false,
+        error: 'unavailable',
+        messages: ['La sandbox Catala est momentanément indisponible. Réessayez dans un instant.'],
+      }
+    case 'invalid':
+      return {
+        ok: false,
+        error: 'rejected',
+        messages: ['Le code soumis a été refusé par la sandbox.'],
+      }
+    case 'failed':
+      console.error('[editeur] échec du service sandbox :', error)
+      return {
+        ok: false,
+        error: 'failed',
+        messages: ['L’exécution dans la sandbox a échoué.'],
+      }
   }
 }
 
 export class EditorTimeout extends Error {}
 export class EditorFailure extends Error {}
 
-const MARKER = '@@BDL-RUN@@'
+const MARKER = EDITOR_RUN_MARKER
 /** Script constant : le nom de fichier et le champ d'application passent en arguments positionnels. */
 const SCRIPT = [
   'f="$1"; s="$2"',
@@ -939,46 +1107,59 @@ async function executeOnce(
   source: string,
   userLines: number,
   appendix: Appendix,
+  signal?: AbortSignal,
 ): Promise<ReturnType<typeof parseSandboxOutput> & { durationMs: number }> {
   const full = withAppendix(source, appendix)
-  const parent = await mkdtemp(join(tmpdir(), 'bugdeloi-editeur-'))
-  const workdir = join(parent, 'work')
-  try {
-    // Dossier parent privé (0700) : aucun autre compte local de l'hôte ne peut traverser vers le code soumis,
-    // tout en laissant le sous-dossier monté en lecture seule lisible par l'utilisateur 65534 du conteneur.
-    await chmod(parent, 0o700)
-    await mkdir(workdir, { mode: 0o755 })
-    await chmod(workdir, 0o755)
-    await writeFile(join(workdir, fileName), full, { encoding: 'utf8', mode: 0o644 })
-    const result = await runner.run({
-      workdir,
-      command: ['sh', '-c', SCRIPT, 'editeur', fileName, appendix.scenario ? SCENARIO_SCOPE : '-'],
+  let result: SandboxRunResult
+  if (runner.runEditor) {
+    result = await runner.runEditor({
+      files: { [fileName]: full },
+      entryFile: fileName,
+      scenarioScope: appendix.scenario ? SCENARIO_SCOPE : null,
       timeoutMs: EDITOR_LIMITS.timeoutMs,
-      memoryMb: EDITOR_LIMITS.memoryMb,
-      cpus: EDITOR_LIMITS.cpus,
-      network: false,
+      signal,
     })
-    if (result.timedOut) {
-      if (result.cleanupError) {
-        console.error('[editeur] suppression de conteneur non confirmée :', result.cleanupError)
-        throw new EditorFailure(
-          `L’exécution a dépassé ${EDITOR_LIMITS.timeoutMs / 1000} s et la suppression du conteneur n’a pas pu être confirmée (${result.cleanupError}).`,
-        )
-      }
-      throw new EditorTimeout(`L’exécution a dépassé ${EDITOR_LIMITS.timeoutMs / 1000} s et a été arrêtée.`)
+  } else {
+    const parent = await mkdtemp(join(tmpdir(), 'bugdeloi-editeur-'))
+    const workdir = join(parent, 'work')
+    try {
+      // Dossier parent privé (0700) : aucun autre compte local de l'hôte ne peut traverser vers le code soumis,
+      // tout en laissant le sous-dossier monté en lecture seule lisible par l'utilisateur 65534 du conteneur.
+      await chmod(parent, 0o700)
+      await mkdir(workdir, { mode: 0o755 })
+      await chmod(workdir, 0o755)
+      await writeFile(join(workdir, fileName), full, { encoding: 'utf8', mode: 0o644 })
+      result = await runner.run({
+        workdir,
+        command: ['sh', '-c', SCRIPT, 'editeur', fileName, appendix.scenario ? SCENARIO_SCOPE : '-'],
+        timeoutMs: EDITOR_LIMITS.timeoutMs,
+        memoryMb: EDITOR_LIMITS.memoryMb,
+        cpus: EDITOR_LIMITS.cpus,
+        network: false,
+        signal,
+      })
+    } finally {
+      await rm(parent, { recursive: true, force: true })
     }
-    if (result.truncated)
-      throw new EditorFailure('La sortie du bac à sable a dépassé la limite autorisée et a été tronquée.')
-    const parsed = parseSandboxOutput(result.stdout, {
-      fileName,
-      lines: full.split('\n'),
-      userLines,
-      oracleNames: new Set(appendix.oracles?.names ?? []),
-    })
-    return { ...parsed, durationMs: result.durationMs }
-  } finally {
-    await rm(parent, { recursive: true, force: true })
   }
+  if (result.timedOut) {
+    if (result.cleanupError) {
+      console.error('[editeur] suppression de conteneur non confirmée :', result.cleanupError)
+      throw new EditorFailure(
+        `L’exécution a dépassé ${EDITOR_LIMITS.timeoutMs / 1000} s et la suppression du conteneur n’a pas pu être confirmée (${result.cleanupError}).`,
+      )
+    }
+    throw new EditorTimeout(`L’exécution a dépassé ${EDITOR_LIMITS.timeoutMs / 1000} s et a été arrêtée.`)
+  }
+  if (result.truncated)
+    throw new EditorFailure('La sortie du bac à sable a dépassé la limite autorisée et a été tronquée.')
+  const parsed = parseSandboxOutput(result.stdout, {
+    fileName,
+    lines: full.split('\n'),
+    userLines,
+    oracleNames: new Set(appendix.oracles?.names ?? []),
+  })
+  return { ...parsed, durationMs: result.durationMs }
 }
 
 /** Exécute avec oracles et scénario ; s'ils ne compilent plus, recommence sans eux dans la limite du budget. */
@@ -988,6 +1169,7 @@ async function execute(
   source: string,
   appendix: Appendix,
   budget: { remaining: number },
+  signal?: AbortSignal,
 ): Promise<EditorRun> {
   if (budget.remaining <= 0) {
     return {
@@ -1010,7 +1192,7 @@ async function execute(
   }
   const userLines = source.split('\n').length
   budget.remaining--
-  const first = await executeOnce(runner, fileName, source, userLines, appendix)
+  const first = await executeOnce(runner, fileName, source, userLines, appendix, signal)
   if (!first.appendedBroken || (!appendix.oracles && !appendix.scenario)) {
     const { appendedBroken: _, ...run } = first
     return { ...run, appendedSkipped: false, cached: false }
@@ -1034,7 +1216,14 @@ async function execute(
     }
   }
   budget.remaining--
-  const second = await executeOnce(runner, fileName, source, userLines, { oracles: null, scenario: null })
+  const second = await executeOnce(
+    runner,
+    fileName,
+    source,
+    userLines,
+    { oracles: null, scenario: null },
+    signal,
+  )
   const { appendedBroken: _, ...run } = second
   return { ...run, appendedSkipped: true, cached: false, durationMs: first.durationMs + second.durationMs }
 }
@@ -1110,9 +1299,18 @@ export interface EditorDeps {
   officialCache: Lru<EditorRun>
 }
 
-export function createEditorDeps(): EditorDeps {
-  const root = repoRoot()
-  return { runner: podmanRunner(root), root, officialCache: new Lru<EditorRun>(64) }
+export function createEditorDeps(
+  options: { sandboxUrl?: string | null; root?: string | null } = {},
+): EditorDeps {
+  const root = options.root !== undefined ? options.root : repoRoot()
+  const sandboxUrl =
+    options.sandboxUrl === null
+      ? null
+      : resolveSandboxServiceUrl(
+          options.sandboxUrl !== undefined ? options.sandboxUrl : process.env.BUGDELOI_SANDBOX_URL,
+        )
+  const runner = sandboxUrl ? sandboxServiceRunner(sandboxUrl) : podmanRunner(root)
+  return { runner, root, officialCache: new Lru<EditorRun>(64) }
 }
 
 export interface ParsedEditorPayload {
@@ -1242,6 +1440,7 @@ export interface PreparedEditorRun {
 export async function prepareEditorRun(
   request: EditorRequest,
   deps: EditorDeps,
+  options: { signal?: AbortSignal } = {},
 ): Promise<
   { ok: true; prepared: PreparedEditorRun } | { ok: false; response: Extract<EditorResponse, { ok: false }> }
 > {
@@ -1271,7 +1470,7 @@ export async function prepareEditorRun(
       return { ok: false, response: { ok: false, error: 'invalid', messages: [(error as Error).message] } }
     }
   }
-  if (!(await deps.runner.available()))
+  if (!(await deps.runner.available(options.signal)))
     return {
       ok: false,
       response: {
@@ -1288,6 +1487,7 @@ export async function prepareEditorRun(
 export async function executePreparedEditorRun(
   prepared: PreparedEditorRun,
   deps: EditorDeps,
+  options: { signal?: AbortSignal } = {},
 ): Promise<EditorResponse> {
   const { file, fileName, official, code, scenario } = prepared
   const appendix: Appendix = { oracles: oraclesFor(official, deps.root ?? undefined), scenario }
@@ -1299,13 +1499,13 @@ export async function executePreparedEditorRun(
     let officialRun = deps.officialCache.get(key)
     if (officialRun) officialRun = { ...officialRun, cached: true }
     else {
-      officialRun = await execute(deps.runner, fileName, official, appendix, budget)
+      officialRun = await execute(deps.runner, fileName, official, appendix, budget, options.signal)
       deps.officialCache.set(key, officialRun)
     }
     const identical = code === official
     const modified = identical
       ? { ...officialRun }
-      : await execute(deps.runner, fileName, code, appendix, budget)
+      : await execute(deps.runner, fileName, code, appendix, budget, options.signal)
     return {
       ok: true,
       official: officialRun,
@@ -1314,6 +1514,7 @@ export async function executePreparedEditorRun(
       identical,
     }
   } catch (error) {
+    if (error instanceof SandboxServiceError) return mapSandboxServiceError(error)
     if (error instanceof EditorTimeout) return { ok: false, error: 'timeout', messages: [error.message] }
     if (error instanceof EditorFailure) return { ok: false, error: 'failed', messages: [error.message] }
     console.error('[editeur]', error)
@@ -1322,8 +1523,12 @@ export async function executePreparedEditorRun(
 }
 
 /** Compare la version officielle et la version modifiée d'un fichier du corpus. */
-export async function runEditor(request: EditorRequest, deps: EditorDeps): Promise<EditorResponse> {
-  const prepared = await prepareEditorRun(request, deps)
+export async function runEditor(
+  request: EditorRequest,
+  deps: EditorDeps,
+  options: { signal?: AbortSignal } = {},
+): Promise<EditorResponse> {
+  const prepared = await prepareEditorRun(request, deps, options)
   if (!prepared.ok) return prepared.response
-  return executePreparedEditorRun(prepared.prepared, deps)
+  return executePreparedEditorRun(prepared.prepared, deps, options)
 }
