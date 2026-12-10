@@ -706,6 +706,9 @@ const HISTORICAL_PATTERNS: RegExp[] = [
 
 const OTHER_ARTICLE_RE = /(?<![\p{L}\d])[Aa]rticles?\s+/gu
 
+const COORD_ARTICLE_SEGMENT_RE =
+  /^(?:[LRDA]\*?\.?\s*)?\d+(?:er)?(?:-\d+)*(?:\s+(?:bis|ter|quater|quinquies|sexies|septies|octies|nonies|novies|decies|undecies|duodecies|terdecies|quaterdecies|quindecies|sexdecies|septdecies|octodecies|novodecies|vicies|[A-Z]{1,3}))*(?:\s+du\s+(?:présent\s+code|code\s+[\p{L}'’ -]{3,55}?))?\s*(?:,|\s+(?:et|ou|ainsi\s+que)\s+)(?:(?:de|à|au|aux|des|du|par|selon|pour|dans|conformément\s+à|en\s+application\s+de|en\s+vertu\s+de|visés?\s+à|mentionnés?\s+à)\s+)*(?:l['’]|les?\s+|la\s+)?$/iu
+
 /**
  * Vérifie si la citation située en `[start, end]` relève d'un renvoi historique
  * (rédaction antérieure, dispositions transitoires, version en vigueur avant une date).
@@ -727,31 +730,32 @@ export function isHistoricalContext(
   let clauseLeft = lastStop >= 0 ? leftText.slice(lastStop + 1) : leftText
 
   // Si un autre renvoi d'article précède dans la même phrase, distinguer :
-  // - des renvois coordonnés partageant la même introduction (ex. « À titre transitoire, les dispositions
-  //   de l'article 197 et de l'article 200 restent applicables ») → conserver l'introduction commune ;
-  // - des propositions distinctes ou un renvoi précédent qualifié séparément (ex. « l'article 197 dans
-  //   sa rédaction antérieure s'applique, et l'article 200 reste applicable ») → couper avant le renvoi courant.
+  // - des renvois purement coordonnés sans proposition intermédiaire (ex. « À titre transitoire,
+  //   les dispositions de l'article 197 et de l'article 200 restent applicables ») → conserver l'introduction ;
+  // - toute autre formulation (proposition verbale ou qualification propre) → couper avant le renvoi courant.
   const prevArticles = [...clauseLeft.matchAll(OTHER_ARTICLE_RE)]
   const lastPrev = prevArticles.at(-1)
   if (lastPrev?.index !== undefined) {
-    const firstPrev = prevArticles[0]
-    const firstIdx = firstPrev?.index ?? lastPrev.index
-    const beforeFirstPrev = clauseLeft.slice(0, firstIdx)
-    const fromFirstPrev = clauseLeft.slice(firstIdx)
-    const afterPrev = clauseLeft.slice(lastPrev.index + lastPrev[0].length)
-    const hasClauseVerb =
-      /\b(?:est|sont|reste|restent|demeure|demeurent|s['’]applique|s['’]appliquent|cesse|cessent|produit|produisent)\b/iu.test(
-        fromFirstPrev,
-      )
-    const prevHasOwnHistorical = HISTORICAL_PATTERNS.some((re) => re.test(fromFirstPrev))
-    const endsWithCoordination =
-      /(?:,|\s+(?:et|ou|ainsi\s+que)\s+)(?:(?:de|à|au|aux|des|du|par|selon|pour|dans|conformément\s+à|en\s+application\s+de|en\s+vertu\s+de|visés?\s+à|mentionnés?\s+à)\s+)*(?:l['’]|les?\s+|la\s+)?$/iu.test(
-        afterPrev,
-      )
+    let allCoordinated = true
+    for (let i = 0; i < prevArticles.length; i++) {
+      const cur = prevArticles[i]
+      if (cur?.index === undefined) {
+        allCoordinated = false
+        break
+      }
+      const segStart = cur.index + cur[0].length
+      const segEnd =
+        i + 1 < prevArticles.length ? (prevArticles[i + 1]?.index ?? clauseLeft.length) : clauseLeft.length
+      if (!COORD_ARTICLE_SEGMENT_RE.test(clauseLeft.slice(segStart, segEnd))) {
+        allCoordinated = false
+        break
+      }
+    }
 
-    if (!hasClauseVerb && !prevHasOwnHistorical && endsWithCoordination) {
-      clauseLeft = beforeFirstPrev
+    if (allCoordinated) {
+      clauseLeft = clauseLeft.slice(0, prevArticles[0]?.index ?? 0)
     } else {
+      const afterPrev = clauseLeft.slice(lastPrev.index + lastPrev[0].length)
       let lastSepEnd = -1
       for (const sm of afterPrev.matchAll(/(?:,|\s+(?:et|ou)\s+)/giu)) {
         if (sm.index !== undefined) lastSepEnd = sm.index + sm[0].length

@@ -196,6 +196,14 @@ describe('isHistoricalContext', () => {
     const m200 = t4.indexOf('article 200')
     expect(isHistoricalContext(t4, m197, m197 + 11).historical).toBe(true)
     expect(isHistoricalContext(t4, m200, m200 + 11).historical).toBe(true)
+
+    // Propositions distinctes séparées par un verbe quelconque (« concernent ») : 200 n'est pas historique.
+    const t5 =
+      "Les dispositions transitoires de l'article 197 concernent les revenus de 2020, et l'article 200 fixe le taux courant."
+    const n197 = t5.indexOf('article 197')
+    const n200 = t5.indexOf('article 200')
+    expect(isHistoricalContext(t5, n197, n197 + 11).historical).toBe(true)
+    expect(isHistoricalContext(t5, n200, n200 + 11).historical).toBe(false)
   })
 })
 
