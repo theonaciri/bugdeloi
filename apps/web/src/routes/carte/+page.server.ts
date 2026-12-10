@@ -5,7 +5,7 @@ import { CODE_KEYS, type CodeKey, isCodeKey, mapData, sectionCode } from '#lib/s
 import type { PageServerLoad } from './$types'
 
 /**
- * /carte?code=CGI[&s=LEGISCTA…] — la fenêtre de la carte est calculée côté serveur ;
+ * /carte?code=CGI[&s=LEGISCTA…] : la fenêtre de la carte est calculée côté serveur ;
  * la disposition (treemap) est refaite côté navigateur à la largeur de l'écran.
  */
 export const load: PageServerLoad = async ({ url, setHeaders }) => {

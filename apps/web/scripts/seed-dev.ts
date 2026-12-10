@@ -1,5 +1,5 @@
 /**
- * Données FICTIVES de développement pour le site web — base `bugdeloi_webdev` uniquement.
+ * Données FICTIVES de développement pour le site web : base `bugdeloi_webdev` uniquement.
  *
  * Usage : bun run --filter @bugdeloi/web seed:dev   (ou : cd apps/web && bun scripts/seed-dev.ts)
  *
@@ -183,7 +183,7 @@ function fictionalHtml(num: string, code: string): string {
   const amount = Math.round(rand() * 90 + 10) * 100
   const rate = Math.round(rand() * 40 + 5)
   return [
-    `<p>[Texte fictif de démonstration — ne décrit pas la loi.] Article ${num} du ${code}.</p>`,
+    `<p>[Texte fictif de démonstration, ne décrit pas la loi.] Article ${num} du ${code}.</p>`,
     `<p>I. – Le montant mentionné au présent article est fixé à ${amount.toLocaleString('fr-FR')} € pour l’année de référence.</p>`,
     `<p>II. – Ce montant est réduit de ${rate} % lorsque les conditions prévues au I sont remplies.<br/>Les modalités d’application sont précisées par décret.</p>`,
     rand() < 0.15

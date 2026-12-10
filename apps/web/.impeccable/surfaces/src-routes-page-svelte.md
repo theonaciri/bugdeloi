@@ -6,7 +6,7 @@ primary_target: "src/routes/+page.svelte"
 related_targets: ["src/routes/taches/+page.svelte","src/routes/live/+page.svelte"]
 ---
 
-# Accueil, /taches, /taches/[id], /live — surface brief
+# Accueil, /taches, /taches/[id], /live : surface brief
 
 Scope: home (Persuade/Read), /taches and /live (Operate), /taches/[id] (Read). Audience and truth: PRODUCT.md.
 Job: in one viewport, show how much of the law is formalised and how an article advances; let anyone follow one task.
@@ -23,6 +23,6 @@ STORY: The visitor sees 13,946 seats and the thin formalised edge, understands t
 FIRST VIEWPORT: Full-width hemicycle of every in-force article. The headline and the formalised count sit at the speaker's position, inside the arc. The tally row (one button per level) sits under the arc. The primary action, "Suivre le parcours d'un article", sits under the headline. "Participer" stays in the header.
 
 FORM: Grounded candidate 7 of 7 (hémicycle / scrutin / procédure). seed:3c3f8acc325c6e46.
-Raises: absence printed as ghost (sticker album) — empty levels and empty board cells say what would fill them. Count changes are visible events (nixie). Task history is one continuous ruled section with pinned timestamps (daylight section). Board lanes deploy from summary to detail (Miura). One imperative idea per section (WPA).
+Raises: absence printed as ghost (sticker album): empty levels and empty board cells say what would fill them. Count changes are visible events (nixie). Task history is one continuous ruled section with pinned timestamps (daylight section). Board lanes deploy from summary to detail (Miura). One imperative idea per section (WPA).
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

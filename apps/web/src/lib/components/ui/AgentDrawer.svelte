@@ -45,7 +45,7 @@ const serverTools = [
     name: 'search_articles',
     label: 'Chercher « D755-5 »',
     args: { query: 'D755-5', limit: 5 },
-    desc: 'Recherche plein texte et par numéro dans les trois codes.',
+    desc: 'Recherche plein texte et par numéro dans les codes suivis.',
   },
 ]
 

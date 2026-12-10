@@ -115,6 +115,14 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
           ceux qui reprennent sa définition, ceux dont un seuil dépend de lui.
         </p>
         <p class="vision-lead">Un renvoi cassé ou un seuil déplacé se voit avant l’adoption, pas après.</p>
+        <p class="vision-lead">
+          Une première partie est en ligne : la page recense les articles en vigueur qui citent le texte modifié.
+        </p>
+        <p>
+          <a class="inline-flex items-center gap-1 font-semibold" href="/impact">
+            Simuler un amendement <ArrowRight class="size-4" aria-hidden="true" />
+          </a>
+        </p>
       </div>
       <figure class="vision-figure">
         <VisionFigure kind="onde" labelledby="fig-onde" />
@@ -131,6 +139,14 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
         <p class="vision-lead">
           Quand les règles sont formalisées, on peut calculer la règle actuelle et la règle proposée sur les mêmes foyers.
           L’écart se lit pour chaque niveau de revenu, avant que le texte s’applique.
+        </p>
+        <p class="vision-lead">
+          Aujourd’hui, le bac à sable compare deux versions d’une traduction sur un scénario à la fois.
+        </p>
+        <p>
+          <a class="inline-flex items-center gap-1 font-semibold" href="/editeur">
+            Ouvrir le bac à sable <ArrowRight class="size-4" aria-hidden="true" />
+          </a>
         </p>
       </div>
       <figure class="vision-figure">
@@ -160,6 +176,11 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
         <p class="vision-lead">
           Un écart devient un constat daté, avec l’alinéa en cause. Un simulateur peut aussi citer l’alinéa qui fixe chaque
           montant : chacun voit d’où vient le chiffre et peut faire valoir ses droits.
+        </p>
+        <p>
+          <a class="inline-flex items-center gap-1 font-semibold" href="/api/v1/reference" data-sveltekit-reload>
+            Ouvrir l’API de référence (JSON) <ArrowRight class="size-4" aria-hidden="true" />
+          </a>
         </p>
       </div>
       <figure class="vision-figure">
@@ -279,6 +300,24 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
     {:else}
       <p class="vision-lead">Les comptes sont indisponibles pour le moment. Réessayez dans quelques minutes.</p>
     {/if}
+    <div class="space-y-3">
+      <h3 class="text-title font-display font-bold text-ink">Les jalons en ligne</h3>
+      <ul class="milestones">
+        {#if state}
+          <li>Extension à {formatInt(state.codes)} codes : {state.codeShorts.join(', ')}.</li>
+        {/if}
+        <li>
+          <a href="/editeur">Bac à sable Catala</a>, exécuté par un service local isolé (<code>bugdeloi-sandbox</code>).
+        </li>
+        <li><a href="/controle">Contrôle d’un projet de texte</a>, pour les codes CGI, CSS et CCH.</li>
+        <li><a href="/impact">Simulation d’impact d’un amendement</a> sur les renvois.</li>
+        <li>
+          <a href="/api/v1/reference" data-sveltekit-reload>API de référence</a> des constantes, seuils, taux et dates
+          (N2 à N4).
+        </li>
+      </ul>
+    </div>
+
     <div class="flex flex-wrap gap-x-6 gap-y-3 font-semibold">
       <a class="inline-flex items-center gap-1" href="/carte">Explorer la carte <ArrowRight class="size-4" aria-hidden="true" /></a>
       <a class="inline-flex items-center gap-1" href="/taches">Prendre une tâche <ArrowRight class="size-4" aria-hidden="true" /></a>
@@ -288,6 +327,14 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
 </section>
 
 <style>
+  .milestones {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 68ch;
+    list-style: disc;
+    padding-left: 1.25rem;
+    color: var(--ink-muted);
+  }
   .vision-row {
     display: grid;
     gap: 2rem;

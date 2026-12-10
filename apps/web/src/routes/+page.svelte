@@ -47,6 +47,37 @@ const levels = $derived.by(() => {
   return counts
 })
 const totalArticles = $derived((snap?.codes ?? []).reduce((sum, c) => sum + c.inForce, 0))
+const followedCodes = $derived((snap?.codes ?? []).filter((c) => c.ingested))
+// Même somme que /methode#compteur-formalisations : N2 à N4, sans ★.
+const translated = $derived(levels.N2 + levels.N3 + levels.N4)
+const spotlight = $derived(data.spotlight)
+
+const TOOLS = [
+  {
+    href: '/editeur',
+    title: 'Bac à sable Catala',
+    line: 'Modifiez un taux, un seuil ou une règle d’une traduction, puis comparez votre version à la version officielle.',
+    action: 'Modifier un article',
+  },
+  {
+    href: '/controle',
+    title: 'Contrôle d’un brouillon législatif',
+    line: 'Collez un projet de loi, de décret ou un amendement pour relever des indices à examiner.',
+    action: 'Contrôler un texte',
+  },
+  {
+    href: '/impact',
+    title: 'Impact d’un amendement',
+    line: 'Choisissez un article et une opération pour recenser les articles en vigueur qui le citent.',
+    action: 'Simuler un amendement',
+  },
+  {
+    href: '/api/v1/reference',
+    title: 'API de référence',
+    line: 'Montants, taux, seuils et dates des articles traduits (niveaux N2 à N4), en JSON.',
+    action: 'Ouvrir la réponse JSON',
+  },
+]
 
 const joinUrl = $derived(`${data.origin}/join.txt`)
 const mcpCommand = $derived(`claude mcp add --transport http bugdeloi ${data.origin}/api/mcp`)
@@ -111,6 +142,8 @@ const CODE_TAGLINES: Record<string, string> = {
   CGI: 'Impôt sur le revenu, TVA, décote et crédits d’impôt.',
   CSS: 'Allocations familiales, assurance maladie, cotisations et retraite.',
   CCH: 'Aides au logement (APL), bail et plafonds de ressources.',
+  CT: 'Contrat de travail, durée du travail, salaire et chômage.',
+  CASF: 'RSA, aide sociale, handicap et protection de l’enfance.',
 }
 
 const CODE_TONE = (short: string): 'CGI' | 'CSS' | 'CCH' | 'INK' => {
@@ -197,6 +230,48 @@ const c03Deltas = $derived(
         />
       {/if}
     </div>
+  </div>
+</section>
+
+<!-- OUTILS PUBLICS : ce que chacun peut essayer sans contribuer -->
+<section id="outils" class="scroll-mt-20 border-t border-line bg-surface py-14 sm:py-20" aria-labelledby="outils-title">
+  <div class="container-wide space-y-8">
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
+      <h2 id="outils-title" class="text-display text-ink max-w-[20ch]">Essayer les outils publics</h2>
+      <p class="max-w-[44ch] text-body text-muted">
+        Ces outils s’utilisent sans compte. Leurs résultats sont des indices et des calculs à relire, pas un conseil
+        juridique.
+      </p>
+    </div>
+
+    <ul class="tool-list">
+      {#each TOOLS as t (t.href)}
+        <li>
+          <h3 class="text-title font-display font-bold text-ink">{t.title}</h3>
+          <p class="text-small text-muted">{t.line}</p>
+          <a
+            class="inline-flex items-center gap-1 text-small font-bold"
+            href={t.href}
+            data-sveltekit-reload={t.href.startsWith('/api/') ? '' : undefined}
+          >
+            {t.action} <ArrowRight class="size-4" aria-hidden="true" />
+          </a>
+        </li>
+      {/each}
+    </ul>
+
+    {#if snap}
+      <p class="max-w-[68ch] text-small text-muted">
+        Aujourd’hui :
+        <a href="/methode#compteur-articles" class="tabular">{formatInt(totalArticles)} articles en vigueur</a>
+        dans <span class="tabular">{formatInt(followedCodes.length)}</span> codes suivis,
+        <a href="/methode#compteur-formalisations" class="tabular">
+          {formatInt(translated)} traduits en programme (N2 à N4)</a>,
+        <a href={findingListHref('anomalies')} class="tabular">{formatInt(snap.findings.anomalies)} anomalies au registre</a>
+        et
+        <a href={findingListHref('renvois')} class="tabular">{formatInt(snap.findings.renvois)} renvois vers des textes abrogés</a>.
+      </p>
+    {/if}
   </div>
 </section>
 
@@ -324,6 +399,31 @@ const c03Deltas = $derived(
     </div>
 
     <div class="space-y-10">
+      {#if spotlight}
+        {#snippet spotlightSummary()}
+          <p>
+            Constat relevé par un programme sur une chaîne de calcul qui va de la paie à l’impôt. La fiche donne les
+            entrées comparées, les articles utilisés et les limites du calcul.
+          </p>
+        {/snippet}
+
+        <FactCard
+          id="fil-constat"
+          railLabel={spotlight.id}
+          claim={spotlight.claim}
+          code="CORPUS"
+          codeLabel="Paie et impôt"
+          verdict={spotlight.signalLabel ? `${spotlight.statusLabel} · ${spotlight.signalLabel}` : spotlight.statusLabel}
+          verdictTone="watch"
+          authorInstitution="sweep"
+          shareTitle={`BugDeLoi · Constat ${spotlight.id}`}
+          shareText={spotlight.claim}
+          sharePath={`/anomalies/${spotlight.id}`}
+          contextLinks={[{ label: `Fiche du constat ${spotlight.id}`, href: `/anomalies/${spotlight.id}` }]}
+          summary={spotlightSummary}
+        />
+      {/if}
+
       {#if feedFilter === 'all' || feedFilter === 'social'}
         {#snippet allocSummary()}
           <p>
@@ -457,7 +557,7 @@ const c03Deltas = $derived(
           railLabel="C0.2"
           claim="Les résultats des contrôles automatiques"
           code="CORPUS"
-          codeLabel="Trois grands codes"
+          codeLabel="Codes suivis"
           verdict="Détection automatique"
           verdictTone="live"
           authorInstitution="sweep"
@@ -507,18 +607,18 @@ const c03Deltas = $derived(
   </div>
 </section>
 
-<!-- 5. LES TROIS GRANDS CODES : photographies publiques en duotone par code -->
+<!-- 5. LES CODES SUIVIS : photographies publiques en duotone par code -->
 {#if snap}
   <section class="border-b border-line bg-surface py-16 sm:py-20" aria-labelledby="codes-title">
     <div class="container-wide space-y-10">
       <div class="flex flex-wrap items-end justify-between gap-6">
         <div class="max-w-[52ch] space-y-2">
           <h2 id="codes-title" class="text-display text-ink">
-            Les trois codes suivis
+            {formatInt(followedCodes.length)} codes suivis
           </h2>
           <p class="text-body text-muted">
-            Chaque couleur identifie un code dans tout le site : or pour les impôts, ciel pour le social, corail pour le
-            logement.
+            Dans tout le site, l’or désigne les impôts, le ciel la sécurité sociale et le corail le logement. Les autres
+            codes restent en teinte neutre.
           </p>
         </div>
         <a href="/carte" class="btn btn-secondary text-small">
@@ -527,14 +627,14 @@ const c03Deltas = $derived(
         </a>
       </div>
 
-      <div class="grid gap-8 md:grid-cols-3">
+      <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
         {#each snap.codes as c (c.id)}
           {@const photo = codePhoto(c.short)}
           <article class="flex min-w-0 flex-col gap-4">
             <DuotonePhoto {photo} tone={CODE_TONE(c.short)} height="md" />
             <div class="flex flex-1 flex-col justify-between gap-4">
               <div class="space-y-2">
-                <div class="flex items-baseline justify-between gap-2">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
                   <h3 class="text-title text-ink">{c.title}</h3>
                   <a href="/methode#compteur-articles" class="text-small font-bold text-muted tabular no-underline hover:underline">
                     {formatInt(c.inForce)} articles en vigueur
@@ -685,6 +785,22 @@ const c03Deltas = $derived(
 </section>
 
 <style>
+  .tool-list {
+    display: grid;
+    border-top: 1px solid var(--line-strong);
+  }
+  .tool-list li {
+    display: grid;
+    gap: 0.5rem 2rem;
+    align-items: baseline;
+    padding: 1.1rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  @media (min-width: 64rem) {
+    .tool-list li {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(0, 3fr);
+    }
+  }
   .goal-kinds {
     display: grid;
     border-top: 1px solid var(--line-strong);

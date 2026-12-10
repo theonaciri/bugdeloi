@@ -42,6 +42,12 @@
 
 ## Journal des décisions
 
+- 2026-12-10 : **Mettre en avant les outils publics sur le site.** Accueil, navigation, pied de page et
+  `/perspectives` mènent à `/editeur`, `/controle`, `/impact` et `/api/v1/reference`. Le filtre de
+  `/taches` couvre les cinq codes. L’accueil lit le constat `F-2026-2404` en base. `/controle` et
+  `/editeur` restent limités au CGI, au CSS et au CCH. Famille Anthropic, modèle déclaré
+  `claude-sonnet-5-5`.
+
 - 2026-12-09 — **Rechercher le franchissement du recouvrement sur les bruts de décembre.**
   `chaine-revenu@1.1.0` simule les paies de décembre de 2 000 € à 2 250 € avec OpenFisca
   puis retient le premier recouvrement positif de Catala. Le balayage à blanc trouve une baisse

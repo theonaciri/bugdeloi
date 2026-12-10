@@ -19,6 +19,9 @@ const ROUTES = [
   '/methode',
   '/perspectives',
   '/controle',
+  '/editeur',
+  '/impact',
+  '/api/v1/reference',
   '/anomalies',
   '/anomalies/arrondis',
   '/journal',
@@ -44,6 +47,17 @@ async function waitForServer(baseUrl: string, timeoutMs = 15_000): Promise<void>
     await Bun.sleep(200)
   }
   throw new Error(`Le serveur ${baseUrl} n'a pas répondu dans les ${timeoutMs} ms.`)
+}
+
+/** L’index de référence se construit au premier appel : il répond 503 le temps de ce préchauffage. */
+async function fetchRoute(url: string, timeoutMs = 60_000): Promise<Response> {
+  const deadline = Date.now() + timeoutMs
+  let res = await fetch(url)
+  while (res.status === 503 && url.endsWith('/api/v1/reference') && Date.now() < deadline) {
+    await Bun.sleep(1_000)
+    res = await fetch(url)
+  }
+  return res
 }
 
 async function main() {
@@ -76,7 +90,7 @@ async function main() {
     await waitForServer(baseUrl)
     const failures: string[] = []
     for (const route of ROUTES) {
-      const res = await fetch(`${baseUrl}${route}`)
+      const res = await fetchRoute(`${baseUrl}${route}`)
       if (res.status !== 200) {
         failures.push(`${route} -> HTTP ${res.status}`)
       }

@@ -7,7 +7,7 @@ import { countUp, observeVisibility, prefersReducedMotion } from '#lib/motion.ts
 import { goto } from '$app/navigation'
 
 /**
- * Le mur des cases : chaque article en vigueur des trois codes est UNE case, colorée selon son
+ * Le mur des cases : chaque article en vigueur des codes suivis est UNE case, colorée selon son
  * niveau de preuve (comptes réels de l'instantané, aucun chiffre en dur). Les cases s'allument en
  * vague à l'entrée dans l'écran ; la légende filtre un niveau ; le survol nomme le code et le
  * niveau de la case. Les cases grises attendent un contributeur.
@@ -76,6 +76,8 @@ function compute(width: number): typeof layout {
   if (!codes.length || total === 0) return null
   const stacked = width < 640
   const gap = stacked ? 18 : 22
+  // Largeur minimale d’un bloc sur grand écran : son titre (« CASF 0 000 articles ») doit y tenir.
+  const minWidth = 140
   const targetH = stacked ? 360 : 300
   const usable = stacked ? width : width - gap * (codes.length - 1)
   const pitch = Math.max(3, Math.min(6, Math.floor(Math.sqrt((usable * targetH) / total))))
@@ -89,7 +91,10 @@ function compute(width: number): typeof layout {
     for (const l of ORDER) for (let i = 0; i < (code.byLevel[l] ?? 0); i++) cells.push(l)
     let cols: number
     if (stacked) cols = Math.max(1, Math.floor(width / pitch))
-    else cols = Math.max(1, Math.floor((usable * code.inForce) / total / pitch))
+    else {
+      const spread = Math.max(0, usable - minWidth * codes.length)
+      cols = Math.max(1, Math.floor((minWidth + (spread * code.inForce) / total) / pitch))
+    }
     const rows = Math.ceil(cells.length / cols)
     blocks.push({ code, x, y: y + label, cols, rows, cells })
     if (stacked) y += label + rows * pitch + gap
