@@ -22,10 +22,26 @@ export const SANDBOX_DEFAULTS = {
   maxConcurrency: 2,
 } as const
 
+export type SandboxRunMode = 'test' | 'editor'
+
+export const EDITOR_RUN_MARKER = '@@BDL-RUN@@'
+
+/** Script constant du mode `editor` : le fichier d'entrée et le champ d'application passent en arguments positionnels. */
+const EDITOR_RUN_SCRIPT = [
+  'f="$1"; s="$2"',
+  'clerk test --json --color=never --backend=interpret --build-dir=/build/b --target-dir=/build/t "$f"',
+  `printf '\\n${EDITOR_RUN_MARKER}\\n'`,
+  'if [ "$s" != "-" ]; then clerk run --color=never --build-dir=/build/b --target-dir=/build/t -s "$s" "$f" 2>&1; fi',
+].join('\n')
+
 export interface SandboxRunPayload {
   files: Record<string, string>
   entryFile: string
   timeoutMs?: number
+  /** Mode d'exécution : `'test'` (défaut, `clerk test`) ou `'editor'` (`clerk test --json` + `clerk run` optionnel). */
+  mode?: SandboxRunMode
+  /** Champ d'application du scénario (mode `'editor'` uniquement). */
+  scenarioScope?: string | null
 }
 
 export interface SandboxHealthResponse {
@@ -49,6 +65,7 @@ export interface SandboxServerOptions extends SandboxServerDeps {
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost'])
 const ALLOWED_EXTENSIONS = ['.catala_fr', '.catala_en', '.catala_pl'] as const
 const SEGMENT_PATTERN = /^[\p{L}\p{N}_.-]+$/u
+const SCOPE_NAME_PATTERN = /^\p{L}[\p{L}\p{N}_]{0,127}$/u
 const ALLOWED_FENCES = new Set(['catala', 'catala-metadata'])
 const INCLUSION_DIRECTIVE = /^\s*>\s*(?:Inclusion|Include)\s*:\s*(.+)$/iu
 const EXTERNAL_KEYWORD = /\b(externe|external)\b/iu
@@ -188,11 +205,13 @@ export type ValidationResult =
         files: Record<string, string>
         entryFile: string
         timeoutMs: number
+        mode: SandboxRunMode
+        scenarioScope: string | null
       }
     }
   | { ok: false; messages: string[] }
 
-const ALLOWED_TOP_KEYS = new Set(['files', 'entryFile', 'timeoutMs'])
+const ALLOWED_TOP_KEYS = new Set(['files', 'entryFile', 'timeoutMs', 'mode', 'scenarioScope'])
 
 /** Valide la charge utile JSON de `POST /run`. */
 export function validateRunPayload(raw: unknown): ValidationResult {
@@ -206,7 +225,7 @@ export function validateRunPayload(raw: unknown): ValidationResult {
     }
   }
 
-  const { files, entryFile, timeoutMs } = obj
+  const { files, entryFile, timeoutMs, mode, scenarioScope } = obj
   if (!files || typeof files !== 'object' || Array.isArray(files)) {
     return { ok: false, messages: ['Le champ « files » doit être un objet de fichiers.'] }
   }
@@ -275,6 +294,26 @@ export function validateRunPayload(raw: unknown): ValidationResult {
     }
   }
 
+  let effectiveMode: SandboxRunMode = 'test'
+  if (mode !== undefined) {
+    if (mode !== 'test' && mode !== 'editor') {
+      errors.push('Le champ « mode » doit valoir « test » ou « editor ».')
+    } else {
+      effectiveMode = mode
+    }
+  }
+
+  let effectiveScenarioScope: string | null = null
+  if (scenarioScope !== undefined && scenarioScope !== null) {
+    if (effectiveMode !== 'editor') {
+      errors.push('Le champ « scenarioScope » n’est autorisé qu’en mode « editor ».')
+    } else if (typeof scenarioScope !== 'string' || !SCOPE_NAME_PATTERN.test(scenarioScope)) {
+      errors.push('Le champ « scenarioScope » doit être un identifiant Catala valide.')
+    } else {
+      effectiveScenarioScope = scenarioScope
+    }
+  }
+
   if (errors.length > 0) {
     return { ok: false, messages: errors.slice(0, 20) }
   }
@@ -297,6 +336,8 @@ export function validateRunPayload(raw: unknown): ValidationResult {
       files: validatedFiles,
       entryFile: entryFile as string,
       timeoutMs: effectiveTimeout,
+      mode: effectiveMode,
+      scenarioScope: effectiveScenarioScope,
     },
   }
 }
@@ -564,14 +605,32 @@ function createSandboxHandlerInternal(deps: SandboxServerDeps = {}, lifecycle?: 
             await writeFile(dest, content, { encoding: 'utf8', mode: 0o644 })
           }
 
+          const command =
+            validation.value.mode === 'editor'
+              ? [
+                  'sh',
+                  '-c',
+                  EDITOR_RUN_SCRIPT,
+                  'editeur',
+                  validation.value.entryFile,
+                  validation.value.scenarioScope ?? '-',
+                ]
+              : ['clerk', 'test', '--color=never', validation.value.entryFile]
+
+          const signals: AbortSignal[] = []
+          if (lifecycle?.signal) signals.push(lifecycle.signal)
+          if (request.signal) signals.push(request.signal)
+          const runSignal =
+            signals.length === 0 ? undefined : signals.length === 1 ? signals[0] : AbortSignal.any(signals)
+
           const result = await runner({
             workdir: resolvedWorkDir,
-            command: ['clerk', 'test', '--color=never', validation.value.entryFile],
+            command,
             timeoutMs: validation.value.timeoutMs,
             memoryMb: SANDBOX_DEFAULTS.memoryMb,
             cpus: SANDBOX_DEFAULTS.cpus,
             network: false,
-            signal: lifecycle?.signal,
+            signal: runSignal,
           })
 
           return jsonResponse(

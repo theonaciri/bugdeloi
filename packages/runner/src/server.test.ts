@@ -592,4 +592,82 @@ describe('serveur HTTP et client bugdeloi-sandbox', () => {
       checkSandboxServiceHealth('http://127.0.0.1:19071', { networkTimeoutMs: 0 }),
     ).rejects.toMatchObject({ name: 'SandboxServiceError', code: 'invalid' })
   })
+
+  test('client : refuse les URL hors boucle locale ou avec identifiants', async () => {
+    for (const badUrl of [
+      'http://example.com:19071',
+      'http://0.0.0.0:19071',
+      'https://192.168.1.5:19071',
+      'http://user:pass@127.0.0.1:19071',
+      'ftp://127.0.0.1:19071',
+    ]) {
+      await expect(
+        runViaSandboxService(badUrl, { files: { 'a.catala_fr': VALID_CATALA }, entryFile: 'a.catala_fr' }),
+      ).rejects.toMatchObject({ name: 'SandboxServiceError', code: 'invalid' })
+      await expect(checkSandboxServiceHealth(badUrl)).rejects.toMatchObject({
+        name: 'SandboxServiceError',
+        code: 'invalid',
+      })
+    }
+  })
+
+  test('mode editor : valide scenarioScope et exécute clerk test --json + clerk run', async () => {
+    let capturedCommand: string[] | undefined
+    const server = startTestServer({
+      runInSandbox: async (options) => {
+        capturedCommand = options.command
+        return {
+          exitCode: 0,
+          stdout: '{"test-results":[]}\n@@BDL-RUN@@\n',
+          stderr: '',
+          durationMs: 5,
+          timedOut: false,
+        }
+      },
+    })
+
+    const res = await runViaSandboxService(server.url.toString(), {
+      files: { 'a.catala_fr': VALID_CATALA },
+      entryFile: 'a.catala_fr',
+      mode: 'editor',
+      scenarioScope: 'ScénarioÉditeurBugDeLoi',
+    })
+    expect(res.exitCode).toBe(0)
+    expect(capturedCommand?.slice(0, 2)).toEqual(['sh', '-c'])
+    expect(capturedCommand?.slice(3)).toEqual(['editeur', 'a.catala_fr', 'ScénarioÉditeurBugDeLoi'])
+
+    // scenarioScope invalide ou hors mode editor -> 400
+    await expect(
+      runViaSandboxService(server.url.toString(), {
+        files: { 'a.catala_fr': VALID_CATALA },
+        entryFile: 'a.catala_fr',
+        mode: 'editor',
+        scenarioScope: 'Bad;rm -rf /',
+      }),
+    ).rejects.toMatchObject({ code: 'invalid', status: 400 })
+
+    await expect(
+      runViaSandboxService(server.url.toString(), {
+        files: { 'a.catala_fr': VALID_CATALA },
+        entryFile: 'a.catala_fr',
+        scenarioScope: 'MonScope',
+      }),
+    ).rejects.toMatchObject({ code: 'invalid', status: 400 })
+  })
+
+  test('client : propage AbortSignal et classe l’annulation en aborted', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    await expect(
+      runViaSandboxService(
+        'http://127.0.0.1:19071',
+        { files: { 'a.catala_fr': VALID_CATALA }, entryFile: 'a.catala_fr' },
+        { signal: controller.signal },
+      ),
+    ).rejects.toMatchObject({ name: 'SandboxServiceError', code: 'aborted' })
+
+    await expect(
+      checkSandboxServiceHealth('http://127.0.0.1:19071', { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'SandboxServiceError', code: 'aborted' })
+  })
 })
