@@ -212,6 +212,22 @@ describe('isHistoricalContext', () => {
     const p200 = t6.indexOf('article 200')
     expect(isHistoricalContext(t6, p197, p197 + 11).historical).toBe(true)
     expect(isHistoricalContext(t6, p200, p200 + 11).historical).toBe(false)
+
+    // Coordination avec un autre code dynamique passé via knownCodes (ex. code des transports ou code de procédure civile).
+    const dynamicCodes = [
+      ...CODES,
+      { id: 'LEGITEXT_TEST', shortTitle: 'CTRANSP', title: 'Code des transports', asOf: '2026-11-25' },
+    ]
+    const t7 =
+      "À titre transitoire, les dispositions de l'article 1 du code des transports et de l'article 2 du présent code restent applicables."
+    const q2 = t7.indexOf('article 2')
+    expect(isHistoricalContext(t7, q2, q2 + 9, dynamicCodes).historical).toBe(true)
+
+    // Renvois coordonnés avec préfixe à point (« L. 521-1 ») : le point de L. ne doit pas couper la phrase.
+    const t8 =
+      'À titre transitoire, les dispositions de l’article L. 521-1 et de l’article L. 521-2 restent applicables.'
+    const q5212 = t8.indexOf('article L. 521-2')
+    expect(isHistoricalContext(t8, q5212, q5212 + 16, CODES).historical).toBe(true)
   })
 })
 
@@ -364,6 +380,19 @@ describe('parseImpactQuery, impactHref, buildImpactExamples, buildExcerpt', () =
     if (badDepth.status === 'invalid') {
       expect(badDepth.reason).toBe('invalid_depth')
     }
+
+    // Paramètre présent mais vide ou blanc : rejeté (la valeur par défaut est réservée à l'absence de paramètre).
+    const emptyAction = parseImpactQuery(new URLSearchParams('code=CGI&article=197&action='))
+    expect(emptyAction.status).toBe('invalid')
+    if (emptyAction.status === 'invalid') expect(emptyAction.reason).toBe('invalid_action')
+
+    const blankAction = parseImpactQuery(new URLSearchParams('code=CGI&article=197&action=%20%20'))
+    expect(blankAction.status).toBe('invalid')
+    if (blankAction.status === 'invalid') expect(blankAction.reason).toBe('invalid_action')
+
+    const emptyDepth = parseImpactQuery(new URLSearchParams('code=CGI&article=197&action=abroger&depth='))
+    expect(emptyDepth.status).toBe('invalid')
+    if (emptyDepth.status === 'invalid') expect(emptyDepth.reason).toBe('invalid_depth')
 
     // Sans paramètre action, la valeur par défaut reste 'abroger'.
     const defaultAction = parseImpactQuery(new URLSearchParams('code=CGI&article=197'))

@@ -201,58 +201,78 @@ export function normalizeArticleNum(raw: string): string {
     .trim()
 }
 
+const IMPACT_DEPTHS = ['1', '2'] as const
+
+const impactQuerySchema = {
+  code: (raw: string | null) => (raw ?? '').trim().slice(0, 64),
+  article: (raw: string | null) => (raw ?? '').trim().slice(0, 64),
+  subdivision: (raw: string | null) => (raw ?? '').trim().slice(0, 80),
+  action: (raw: string | null): ImpactAction | null => {
+    if (raw === null) return 'abroger'
+    const trimmed = raw.trim()
+    return IMPACT_ACTIONS.find((a) => a === trimmed) ?? null
+  },
+  depth: (raw: string | null): (1 | 2) | null => {
+    if (raw === null) return 1
+    const trimmed = raw.trim()
+    const matched = IMPACT_DEPTHS.find((d) => d === trimmed)
+    return matched ? (matched === '2' ? 2 : 1) : null
+  },
+} as const
+
 export function isImpactAction(value: string | null | undefined): value is ImpactAction {
   return value === 'abroger' || value === 'supprimer-subdivision' || value === 'modifier'
 }
 
 export function parseImpactQuery(params: URLSearchParams): ParsedImpactQuery {
-  const code = (params.get('code') ?? '').trim().slice(0, 64)
-  const article = (params.get('article') ?? '').trim().slice(0, 64)
-  const rawAction = params.get('action')?.trim() ?? ''
-  const subdivision = (params.get('subdivision') ?? '').trim().slice(0, 80)
-  const rawDepth = params.get('depth')?.trim() ?? ''
+  const code = impactQuerySchema.code(params.get('code'))
+  const article = impactQuerySchema.article(params.get('article'))
+  const rawAction = params.get('action')
+  const subdivision = impactQuerySchema.subdivision(params.get('subdivision'))
+  const rawDepth = params.get('depth')
 
-  if (!code && !article && !rawAction && !subdivision && !rawDepth) {
+  if (!code && !article && rawAction === null && !subdivision && rawDepth === null) {
     return { status: 'empty' }
   }
 
-  let action: ImpactAction = 'abroger'
-  if (rawAction) {
-    if (!isImpactAction(rawAction)) {
-      return {
-        status: 'invalid',
-        reason: 'invalid_action',
-        message: `L’opération « ${rawAction.slice(0, 40)} » n’est pas reconnue. Utilisez « abroger », « supprimer-subdivision » ou « modifier ».`,
-        query: {
-          code,
-          article,
-          action: 'abroger',
-          subdivision,
-          depth: rawDepth === '2' ? 2 : 1,
-        },
-      }
+  const parsedAction = impactQuerySchema.action(rawAction)
+  if (parsedAction === null) {
+    const label = (rawAction ?? '').trim().slice(0, 40)
+    const fallbackDepth = impactQuerySchema.depth(rawDepth) ?? 1
+    return {
+      status: 'invalid',
+      reason: 'invalid_action',
+      message: label
+        ? `L’opération « ${label} » n’est pas reconnue. Utilisez « abroger », « supprimer-subdivision » ou « modifier ».`
+        : 'L’opération ne peut pas être vide. Utilisez « abroger », « supprimer-subdivision » ou « modifier ».',
+      query: {
+        code,
+        article,
+        action: 'abroger',
+        subdivision,
+        depth: fallbackDepth,
+      },
     }
-    action = rawAction
   }
 
-  let depth: 1 | 2 = 1
-  if (rawDepth) {
-    if (rawDepth !== '1' && rawDepth !== '2') {
-      return {
-        status: 'invalid',
-        reason: 'invalid_depth',
-        message: `La profondeur « ${rawDepth.slice(0, 20)} » n’est pas reconnue. Utilisez 1 ou 2.`,
-        query: { code, article, action, subdivision, depth: 1 },
-      }
+  const parsedDepth = impactQuerySchema.depth(rawDepth)
+  if (parsedDepth === null) {
+    const label = (rawDepth ?? '').trim().slice(0, 20)
+    return {
+      status: 'invalid',
+      reason: 'invalid_depth',
+      message: label
+        ? `La profondeur « ${label} » n’est pas reconnue. Utilisez 1 ou 2.`
+        : 'La profondeur ne peut pas être vide. Utilisez 1 ou 2.',
+      query: { code, article, action: parsedAction, subdivision, depth: 1 },
     }
-    depth = rawDepth === '2' ? 2 : 1
   }
 
   if (!code && !article) {
     return { status: 'empty' }
   }
 
-  return { status: 'ok', query: { code, article, action, subdivision, depth } }
+  return { status: 'ok', query: { code, article, action: parsedAction, subdivision, depth: parsedDepth } }
 }
 
 const ORDINAL_WORDS: Record<string, number> = {
@@ -706,13 +726,87 @@ const HISTORICAL_PATTERNS: RegExp[] = [
 
 const OTHER_ARTICLE_RE = /(?<![\p{L}\d])[Aa]rticles?\s+/gu
 
-const COORD_CODE_NAME =
-  "(?:présent\\s+code|CGI|CSS|CCH|CT|CASF|code\\s+(?:général\\s+des\\s+impôts|de\\s+la\\s+sécurité\\s+sociale|de\\s+la\\s+construction\\s+et\\s+de\\s+l['’]habitation|du\\s+travail|de\\s+l['’]action\\s+sociale\\s+et\\s+des\\s+familles|civil|de\\s+commerce|pénal|monétaire\\s+et\\s+financier|général\\s+des\\s+collectivités\\s+territoriales|rural\\s+et\\s+de\\s+la\\s+pêche\\s+maritime|de\\s+l['’]environnement|de\\s+la\\s+santé\\s+publique|de\\s+l['’]éducation|de\\s+la\\s+consommation|des\\s+assurances))"
+const BASE_COORD_CODE_NAMES = [
+  'présent code',
+  'CGI',
+  'CSS',
+  'CCH',
+  'CT',
+  'CASF',
+  'code général des impôts',
+  'code de la sécurité sociale',
+  "code de la construction et de l'habitation",
+  'code du travail',
+  "code de l'action sociale et des familles",
+  'code civil',
+  'code de procédure civile',
+  'code de commerce',
+  'code pénal',
+  'code de procédure pénale',
+  'code monétaire et financier',
+  'code général des collectivités territoriales',
+  'code rural et de la pêche maritime',
+  "code de l'environnement",
+  'code de la santé publique',
+  "code de l'éducation",
+  'code de la consommation',
+  'code des assurances',
+]
 
-const COORD_ARTICLE_SEGMENT_RE = new RegExp(
-  `^(?:[LRDA]\\*?\\.?\\s*)?\\d+(?:er)?(?:-\\d+)*(?:\\s+(?:bis|ter|quater|quinquies|sexies|septies|octies|nonies|novies|decies|undecies|duodecies|terdecies|quaterdecies|quindecies|sexdecies|septdecies|octodecies|novodecies|vicies|[A-Z]{1,3}))*(?:\\s+du\\s+${COORD_CODE_NAME})?\\s*(?:,|\\s+(?:et|ou|ainsi\\s+que)\\s+)(?:(?:de|à|au|aux|des|du|par|selon|pour|dans|conformément\\s+à|en\\s+application\\s+de|en\\s+vertu\\s+de|visés?\\s+à|mentionnés?\\s+à)\\s+)*(?:l['’]|les?\\s+|la\\s+)?$`,
-  'iu',
-)
+function escapeCodeNamePattern(name: string): string {
+  return name
+    .trim()
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/['’]/g, "['’]")
+    .replace(/\s+/g, '\\s+')
+}
+
+function buildCoordSegmentRegex(knownCodes?: ReadonlyArray<ImpactCodeOption>): RegExp {
+  const names = new Set<string>(BASE_COORD_CODE_NAMES)
+  if (knownCodes) {
+    for (const c of knownCodes) {
+      if (c.title.trim()) names.add(c.title.trim())
+      if (c.shortTitle.trim()) names.add(c.shortTitle.trim())
+    }
+  }
+  const codeAlternatives = [...names]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeCodeNamePattern)
+    .join('|')
+  return new RegExp(
+    `^(?:[LRDA]\\*?\\.?\\s*)?\\d+(?:er)?(?:-\\d+)*(?:\\s+(?:bis|ter|quater|quinquies|sexies|septies|octies|nonies|novies|decies|undecies|duodecies|terdecies|quaterdecies|quindecies|sexdecies|septdecies|octodecies|novodecies|vicies|[A-Z]{1,3}))*(?:\\s+du\\s+(?:${codeAlternatives}))?\\s*(?:,|\\s+(?:et|ou|ainsi\\s+que)\\s+)(?:(?:de|à|au|aux|des|du|par|selon|pour|dans|conformément\\s+à|en\\s+application\\s+de|en\\s+vertu\\s+de|visés?\\s+à|mentionnés?\\s+à)\\s+)*(?:l['’]|les?\\s+|la\\s+)?$`,
+    'iu',
+  )
+}
+
+const DEFAULT_COORD_SEGMENT_RE = buildCoordSegmentRegex()
+const coordRegexCache = new WeakMap<ReadonlyArray<ImpactCodeOption>, RegExp>()
+
+function coordSegmentRegexFor(knownCodes?: ReadonlyArray<ImpactCodeOption>): RegExp {
+  if (!knownCodes || knownCodes.length === 0) return DEFAULT_COORD_SEGMENT_RE
+  let cached = coordRegexCache.get(knownCodes)
+  if (!cached) {
+    cached = buildCoordSegmentRegex(knownCodes)
+    coordRegexCache.set(knownCodes, cached)
+  }
+  return cached
+}
+
+const ABBREV_DOT_BEFORE_RE = /(?:^|[\s'’(-])(?:[LRDA]\*?|LO|art|al|cf|n°|etc)$/iu
+
+function lastSentenceStop(text: string): number {
+  let stop = text.lastIndexOf(';')
+  let idx = text.lastIndexOf('. ')
+  while (idx >= 0) {
+    const before = text.slice(Math.max(0, idx - 12), idx)
+    if (!ABBREV_DOT_BEFORE_RE.test(before)) {
+      if (idx > stop) stop = idx
+      break
+    }
+    idx = text.lastIndexOf('. ', idx - 1)
+  }
+  return stop
+}
 
 /**
  * Vérifie si la citation située en `[start, end]` relève d'un renvoi historique
@@ -724,6 +818,7 @@ export function isHistoricalContext(
   text: string,
   start: number,
   end: number,
+  knownCodes?: ReadonlyArray<ImpactCodeOption>,
 ): { historical: boolean; phrase: string | null } {
   // Restreint la fenêtre à la phrase / proposition courante autour de la citation.
   const leftBound = Math.max(0, start - 150)
@@ -731,7 +826,7 @@ export function isHistoricalContext(
   const leftText = text.slice(leftBound, start)
   const rightText = text.slice(end, rightBound)
 
-  const lastStop = Math.max(leftText.lastIndexOf(';'), leftText.lastIndexOf('. '))
+  const lastStop = lastSentenceStop(leftText)
   let clauseLeft = lastStop >= 0 ? leftText.slice(lastStop + 1) : leftText
 
   // Si un autre renvoi d'article précède dans la même phrase, distinguer :
@@ -741,6 +836,7 @@ export function isHistoricalContext(
   const prevArticles = [...clauseLeft.matchAll(OTHER_ARTICLE_RE)]
   const lastPrev = prevArticles.at(-1)
   if (lastPrev?.index !== undefined) {
+    const coordRe = coordSegmentRegexFor(knownCodes)
     let allCoordinated = true
     for (let i = 0; i < prevArticles.length; i++) {
       const cur = prevArticles[i]
@@ -751,7 +847,7 @@ export function isHistoricalContext(
       const segStart = cur.index + cur[0].length
       const segEnd =
         i + 1 < prevArticles.length ? (prevArticles[i + 1]?.index ?? clauseLeft.length) : clauseLeft.length
-      if (!COORD_ARTICLE_SEGMENT_RE.test(clauseLeft.slice(segStart, segEnd))) {
+      if (!coordRe.test(clauseLeft.slice(segStart, segEnd))) {
         allCoordinated = false
         break
       }
@@ -869,7 +965,7 @@ export function classifyCitingArticle(params: ClassifyParams): ImpactCitingArtic
   }
 
   const analyzed: AnalyzedOcc[] = citations.map((cit) => {
-    const hist = isHistoricalContext(citer.contentText, cit.matchStart, cit.end)
+    const hist = isHistoricalContext(citer.contentText, cit.matchStart, cit.end, knownCodes)
     const subdivMatch =
       action === 'supprimer-subdivision'
         ? matchSubdivisionImpact(cit.subdivisions, deletedSubdivision)
