@@ -864,6 +864,21 @@ describe('service local bugdeloi-sandbox (HTTP réel en mémoire)', () => {
       expect(failingRes.messages[0]).not.toContain('HTTP 500')
     }
   })
+
+  test('createEditorDeps({ sandboxUrl: null }) désactive le service HTTP même si BUGDELOI_SANDBOX_URL est défini', () => {
+    const prev = process.env.BUGDELOI_SANDBOX_URL
+    process.env.BUGDELOI_SANDBOX_URL = 'http://127.0.0.1:19071'
+    try {
+      const envDeps = createEditorDeps({ root })
+      expect(typeof envDeps.runner.runEditor).toBe('function')
+
+      const disabledDeps = createEditorDeps({ sandboxUrl: null, root })
+      expect(disabledDeps.runner.runEditor).toBeUndefined()
+    } finally {
+      if (prev === undefined) delete process.env.BUGDELOI_SANDBOX_URL
+      else process.env.BUGDELOI_SANDBOX_URL = prev
+    }
+  })
 })
 
 const podman = await podmanRunner(root).available()

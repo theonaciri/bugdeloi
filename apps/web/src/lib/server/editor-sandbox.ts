@@ -705,6 +705,15 @@ function execAsync(
       stderr += errDecoder.decode()
       const finish = (cleanupError: string | null) => {
         if (aborted && !timedOut) {
+          if (cleanupError) {
+            console.error('[editeur] suppression de conteneur non confirmée :', cleanupError)
+            rejectPromise(
+              new EditorFailure(
+                `L’exécution a été annulée et la suppression du conteneur n’a pas pu être confirmée (${cleanupError}).`,
+              ),
+            )
+            return
+          }
           rejectPromise(new EditorTimeout('L’exécution dans la sandbox a été annulée.'))
           return
         }
@@ -1294,9 +1303,12 @@ export function createEditorDeps(
   options: { sandboxUrl?: string | null; root?: string | null } = {},
 ): EditorDeps {
   const root = options.root !== undefined ? options.root : repoRoot()
-  const rawUrl =
-    options.sandboxUrl !== undefined ? (options.sandboxUrl ?? undefined) : process.env.BUGDELOI_SANDBOX_URL
-  const sandboxUrl = resolveSandboxServiceUrl(rawUrl)
+  const sandboxUrl =
+    options.sandboxUrl === null
+      ? null
+      : resolveSandboxServiceUrl(
+          options.sandboxUrl !== undefined ? options.sandboxUrl : process.env.BUGDELOI_SANDBOX_URL,
+        )
   const runner = sandboxUrl ? sandboxServiceRunner(sandboxUrl) : podmanRunner(root)
   return { runner, root, officialCache: new Lru<EditorRun>(64) }
 }
