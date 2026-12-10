@@ -1,4 +1,4 @@
-import { SANDBOX_PREP_BUDGET_MS, type SandboxResult } from './index.ts'
+import { SANDBOX_CLEANUP_TIMEOUT_MS, SANDBOX_PREP_BUDGET_MS, type SandboxResult } from './index.ts'
 import { SANDBOX_DEFAULTS, type SandboxHealthResponse, type SandboxRunPayload } from './server.ts'
 
 export type { SandboxHealthResponse, SandboxResult, SandboxRunPayload }
@@ -30,7 +30,7 @@ export class SandboxServiceError extends Error {
 }
 
 export interface SandboxClientOptions {
-  /** Délai réseau maximal côté client (ms). Par défaut : `timeoutMs + SANDBOX_PREP_BUDGET_MS + 2000` (ou `SANDBOX_PREP_BUDGET_MS + 2000` ms pour `/health`). */
+  /** Délai réseau maximal côté client (ms). Par défaut : `timeoutMs + SANDBOX_PREP_BUDGET_MS + SANDBOX_CLEANUP_TIMEOUT_MS + 2000` (ou `SANDBOX_PREP_BUDGET_MS + 2000` ms pour `/health`). */
   networkTimeoutMs?: number
   /** Fonction `fetch` injectable pour les tests. */
   fetch?: typeof fetch
@@ -107,7 +107,7 @@ export async function runViaSandboxService(
       : SANDBOX_DEFAULTS.defaultTimeoutMs
   const networkTimeoutMs = resolveNetworkTimeoutMs(
     options.networkTimeoutMs,
-    requestedTimeout + SANDBOX_PREP_BUDGET_MS + HTTP_MARGIN_MS,
+    requestedTimeout + SANDBOX_PREP_BUDGET_MS + SANDBOX_CLEANUP_TIMEOUT_MS + HTTP_MARGIN_MS,
   )
   const fetchFn = options.fetch ?? globalThis.fetch
 
