@@ -222,6 +222,18 @@ describe('decret-attendu avec TNC réglementaires', () => {
       { textId: TEXT_A, num: 'l100-1' },
     ])
     expect(decretAttendu.scan(ctxTrailing).candidates).toHaveLength(0)
+
+    // Une désignation différée après « et suivants » (« les articles L. 100-1 et suivants du code du travail »)
+    // qualifie l'article comme appartenant à l'autre code et ne doit pas l'attribuer au CSS.
+    const etSuivantsOtherCodeVisa = {
+      ...tncUnrelated,
+      id: 'JORFTEXT000000000005:VISAS',
+      num: 'VISAS',
+      html: p('Vu le code de la sécurité sociale et les articles L. 100-1 et suivants du code du travail ;'),
+    }
+    const ctxEtSuivants = ctxOf([oldLaw, etSuivantsOtherCodeVisa], [], [], codesWithCch)
+    expect(extractVisaCitations(ctxEtSuivants, etSuivantsOtherCodeVisa.html)).toEqual([])
+    expect(decretAttendu.scan(ctxEtSuivants).candidates.map((c) => c.sourceId)).toEqual([oldLaw.id])
   })
 
   test('une condition en début de paragraphe (« Si nécessaire, ... ») plafonne l’indice à moyen', () => {

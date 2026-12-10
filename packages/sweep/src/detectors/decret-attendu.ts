@@ -66,7 +66,7 @@ const VISA_CODE_PATTERNS: Array<{ code: 'CGI' | 'CSS' | 'CCH'; re: RegExp }> = [
 const OTHER_CODE_MENTION_RE =
   /\b(?:le|du|au)\s+code\s+(?:de\b|du\b|des\b|d['’]|g[ée]n[ée]ral\b|civil\b|p[ée]nal\b|rural\b|mon[ée]taire\b|forestier\b|minier\b|électoral\b)/giu
 const IMMEDIATE_CODE_DESIGNATION_RE =
-  /^(?:[ ]?\([^)]{0,30}\))?(?:,?[ ](?:[\p{L}]+[ ])?alinéas?,?|[ ]modifiée?s?)?[ ,]*du[ ]+code\b/iu
+  /^(?:[ ]?\([^)]{0,30}\))?(?:[ ]+et[ ]+suivante?s?)?(?:,?[ ](?:[\p{L}]+[ ])?alinéas?,?|[ ]modifiée?s?)?[ ,]*du[ ]+code\b/iu
 const PREFIXED_NUM = /^[ldra]\d/u
 
 export type DecretAttenduPrepared = {
