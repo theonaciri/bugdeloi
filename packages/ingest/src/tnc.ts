@@ -773,25 +773,24 @@ async function applyTncInTx(
           `Lot TNC antérieur au lot déjà appliqué (${input.archive.name} < ${state.archive}) : impossible de faire reculer l’état.`,
         )
       }
-    } else if (stateStamp === input.archive.stamp) {
-      if (state.asOf === input.asOf) {
-        const skippedSummary: TncApplySummary = {
-          textsUpserted: 0,
-          articlesUpserted: 0,
-          linksInserted: 0,
-          articlesRemoved: 0,
-          asOf: input.asOf,
-          skipped: true,
-        }
-        if (finalizeInTx) await finalizeInTx(tx, skippedSummary)
-        return skippedSummary
+    } else if (stateStamp === input.archive.stamp && state.asOf === input.asOf) {
+      const skippedSummary: TncApplySummary = {
+        textsUpserted: 0,
+        articlesUpserted: 0,
+        linksInserted: 0,
+        articlesRemoved: 0,
+        asOf: input.asOf,
+        skipped: true,
       }
-      if (!isGlobal) {
-        throw new Error(
-          `Pour changer la date de projection TNC (${state.asOf} -> ${input.asOf}), rejouez le stock global et les incréments nécessaires.`,
-        )
-      }
+      if (finalizeInTx) await finalizeInTx(tx, skippedSummary)
+      return skippedSummary
     }
+  }
+
+  if (!isGlobal && state && state.asOf !== input.asOf) {
+    throw new Error(
+      `Pour changer la date de projection TNC (${state.asOf} -> ${input.asOf}), rejouez le stock global et les incréments nécessaires.`,
+    )
   }
 
   if (!isGlobal && !state) {
@@ -979,6 +978,24 @@ export async function applyTncPlan(
   if (steps.length === 0) return []
   for (const step of steps) validateTncArchiveData(step.data)
   return db.transaction(async (tx) => {
+    const [initialState] = await tx.select().from(legiState).where(eq(legiState.textId, TNC_CORPUS_TEXT_ID))
+    if (initialState) {
+      const initialStamp = archiveFromName(initialState.archive).stamp
+      const lastStep = steps[steps.length - 1]
+      if (lastStep && lastStep.archive.stamp < initialStamp) {
+        throw new Error(
+          `Plan TNC antérieur au lot déjà appliqué (${lastStep.archive.name} < ${initialState.archive}) : impossible de faire reculer l’état.`,
+        )
+      }
+      const mismatchedStep = steps.find(
+        (step) => step.archive.name === initialState.archive && step.sha256 !== initialState.archiveSha256,
+      )
+      if (mismatchedStep) {
+        throw new Error(
+          `Archive TNC déjà appliquée avec une autre empreinte : ${mismatchedStep.archive.name}`,
+        )
+      }
+    }
     const summaries: TncApplySummary[] = []
     for (const [index, step] of steps.entries()) {
       summaries.push(
@@ -1162,6 +1179,12 @@ export async function runTncPlan(db: Db, plan: Archive[], options: TncPlanOption
     }
     throw error
   } finally {
-    await rm(stageRoot, { recursive: true, force: true })
+    try {
+      await rm(stageRoot, { recursive: true, force: true })
+    } catch (cleanupError) {
+      console.error(
+        `Nettoyage impossible du répertoire temporaire TNC (${stageRoot}) : ${describeError(cleanupError)}`,
+      )
+    }
   }
 }

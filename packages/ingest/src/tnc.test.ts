@@ -666,12 +666,31 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
         )
         expect(appliedInc3.articlesRemoved).toBe(0)
 
-        // Reconstruction multi-lots [G1, I2] : si l'ouverture de I2 échoue après G1,
+        // Un incrément plus récent ne peut pas non plus changer la date de projection asOf sans rejouer le global.
+        const inc4Archive = archiveFromName('LEGI_20261112-210000.tar.gz')
+        await expect(
+          applyTnc(db, inc3Data, { archive: inc4Archive, sha256: 'e'.repeat(64), asOf: '2026-11-26' }, 7),
+        ).rejects.toThrow(/Pour changer la date de projection TNC/)
+
+        // Reconstruction multi-lots : si l'ouverture d'un incrément échoue après G1,
         // legi_state ne doit jamais publier G1 à la nouvelle date asOf.
         const globalArchive = archiveFromName(globalName)
         const incArchive = archiveFromName(incrementName)
+        const inc2Archive = archiveFromName(increment2Name)
+        const inc3Archive = archiveFromName(increment3Name)
+        const openKnown = async (archive: { name: string }, shaOverride?: Record<string, string>) => {
+          const map: Record<string, { path: string; sha256: string }> = {
+            [globalName]: { path: globalPath, sha256: 'a'.repeat(64) },
+            [incrementName]: { path: incPath, sha256: 'b'.repeat(64) },
+            [increment2Name]: { path: inc2Path, sha256: 'c'.repeat(64) },
+            [increment3Name]: { path: inc3Path, sha256: 'd'.repeat(64) },
+          }
+          const entry = map[archive.name]
+          if (!entry) throw new Error(`Archive inattendue : ${archive.name}`)
+          return { path: entry.path, sha256: shaOverride?.[archive.name] ?? entry.sha256 }
+        }
         await expect(
-          runTncPlan(db, [globalArchive, incArchive], {
+          runTncPlan(db, [globalArchive, incArchive, inc2Archive, inc3Archive], {
             codes: ['CGI', 'CSS', 'CCH'],
             asOf: '2026-12-09',
             scope: [TNC_CORPUS_TEXT_ID],
@@ -690,29 +709,56 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
         expect(stateAfterFailedRebuild?.archive).toBe(increment3Name)
         expect(stateAfterFailedRebuild?.asOf).toBe('2026-11-25')
 
-        // Lorsque tous les lots [G1, I2] réussissent, legi_state est publié atomiquement à I2 @ 2026-12-09.
-        const rebuilt = await runTncPlan(db, [globalArchive, incArchive], {
+        // Un plan de reconstruction [G1, I2] qui s'arrête avant le dernier lot publié (I3) est refusé.
+        await expect(
+          runTncPlan(db, [globalArchive, inc2Archive], {
+            codes: ['CGI', 'CSS', 'CCH'],
+            asOf: '2026-12-09',
+            scope: [TNC_CORPUS_TEXT_ID],
+            rebuild: true,
+            open: (archive) => openKnown(archive),
+          }),
+        ).rejects.toThrow(/Plan TNC antérieur au lot déjà appliqué/)
+
+        // Un plan qui rejoue le lot déjà publié (I3) avec une empreinte différente est refusé avant toute écriture.
+        await expect(
+          runTncPlan(db, [globalArchive, incArchive, inc2Archive, inc3Archive], {
+            codes: ['CGI', 'CSS', 'CCH'],
+            asOf: '2026-12-09',
+            scope: [TNC_CORPUS_TEXT_ID],
+            rebuild: true,
+            open: (archive) => openKnown(archive, { [increment3Name]: 'f'.repeat(64) }),
+          }),
+        ).rejects.toThrow(/autre empreinte/)
+
+        const [stateAfterRejectedPlans] = await db
+          .select()
+          .from(schema.legiState)
+          .where(eq(schema.legiState.textId, TNC_CORPUS_TEXT_ID))
+        expect(stateAfterRejectedPlans?.archive).toBe(increment3Name)
+        expect(stateAfterRejectedPlans?.asOf).toBe('2026-11-25')
+
+        // Lorsque tous les lots [G1, I1, I2, I3] réussissent avec l'empreinte attendue,
+        // legi_state est publié atomiquement à I3 @ 2026-12-09.
+        const rebuilt = await runTncPlan(db, [globalArchive, incArchive, inc2Archive, inc3Archive], {
           codes: ['CGI', 'CSS', 'CCH'],
           asOf: '2026-12-09',
           scope: [TNC_CORPUS_TEXT_ID],
           rebuild: true,
-          open: async (archive) =>
-            archive.name === globalName
-              ? { path: globalPath, sha256: 'a'.repeat(64) }
-              : { path: incPath, sha256: 'b'.repeat(64) },
+          open: (archive) => openKnown(archive),
         })
-        expect(rebuilt).toHaveLength(2)
+        expect(rebuilt).toHaveLength(4)
         const [stateAfterRebuild] = await db
           .select()
           .from(schema.legiState)
           .where(eq(schema.legiState.textId, TNC_CORPUS_TEXT_ID))
-        expect(stateAfterRebuild?.archive).toBe(incrementName)
+        expect(stateAfterRebuild?.archive).toBe(increment3Name)
         expect(stateAfterRebuild?.asOf).toBe('2026-12-09')
         const articlesAfterRebuild = await db
           .select({ id: schema.legalArticle.id })
           .from(schema.legalArticle)
           .where(eq(schema.legalArticle.textId, TNC_CORPUS_TEXT_ID))
-        expect(articlesAfterRebuild.map((r) => r.id)).toEqual([ART_DECRET_1])
+        expect(articlesAfterRebuild).toEqual([])
       } finally {
         await db.delete(schema.legalArticle).where(eq(schema.legalArticle.textId, TNC_CORPUS_TEXT_ID))
         await db.delete(schema.legiState).where(eq(schema.legiState.textId, TNC_CORPUS_TEXT_ID))

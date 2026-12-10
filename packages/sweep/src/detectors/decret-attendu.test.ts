@@ -206,6 +206,22 @@ describe('decret-attendu avec TNC réglementaires', () => {
     const resExplicit = decretAttendu.scan(ctxExplicit)
     // CCH L. 100-2 est couvert par sa désignation explicite, mais CSS L. 100-2 reste candidat.
     expect(resExplicit.candidates.map((c) => c.sourceId)).toEqual([cssL1002.id])
+
+    // Une mention d'autre code plus loin dans la clause (« ..., ainsi que les dispositions du code du travail ; »)
+    // ne doit pas masquer la citation CSS qui la précède via laterDesignation.
+    const trailingOtherCodeVisa = {
+      ...tncUnrelated,
+      id: 'JORFTEXT000000000004:VISAS',
+      num: 'VISAS',
+      html: p(
+        'Vu le code de la sécurité sociale, notamment son article L. 100-1, ainsi que les dispositions du code du travail ;',
+      ),
+    }
+    const ctxTrailing = ctxOf([oldLaw, trailingOtherCodeVisa], [], [], codesWithCch)
+    expect(extractVisaCitations(ctxTrailing, trailingOtherCodeVisa.html)).toEqual([
+      { textId: TEXT_A, num: 'l100-1' },
+    ])
+    expect(decretAttendu.scan(ctxTrailing).candidates).toHaveLength(0)
   })
 
   test('une condition en début de paragraphe (« Si nécessaire, ... ») plafonne l’indice à moyen', () => {

@@ -65,6 +65,8 @@ const VISA_CODE_PATTERNS: Array<{ code: 'CGI' | 'CSS' | 'CCH'; re: RegExp }> = [
 ]
 const OTHER_CODE_MENTION_RE =
   /\b(?:le|du|au)\s+code\s+(?:de\b|du\b|des\b|d['’]|g[ée]n[ée]ral\b|civil\b|p[ée]nal\b|rural\b|mon[ée]taire\b|forestier\b|minier\b|électoral\b)/giu
+const IMMEDIATE_CODE_DESIGNATION_RE =
+  /^(?:[ ]?\([^)]{0,30}\))?(?:,?[ ](?:[\p{L}]+[ ])?alinéas?,?|[ ]modifiée?s?)?[ ,]*du[ ]+code\b/iu
 const PREFIXED_NUM = /^[ldra]\d/u
 
 export type DecretAttenduPrepared = {
@@ -133,18 +135,29 @@ export function extractVisaCitations(
       mentions.push({ code: null, start, end })
     }
     mentions.sort((a, b) => a.start - b.start)
-    // Appeler extractCitations sur la clause complète afin de préserver les désignations explicites
-    // situées après le numéro d'article (ex. « ... et l'article L. 100-2 du code de la construction... »).
-    const citations = extractCitations(clause)
     for (let i = 0; i < mentions.length; i++) {
       const mention = mentions[i]
       if (!mention?.code) continue
       const targetId = codeTextIds.get(mention.code)
       if (!targetId) continue
-      const segmentEnd = mentions[i + 1]?.start ?? clause.length
+      const nextMention = mentions[i + 1]
+      const segmentEnd = nextMention?.start ?? clause.length
+      // Borner extractCitations au segment de ce code afin qu'une mention d'autre code plus loin
+      // dans la clause (« ..., ainsi que les dispositions du code du travail ») ne déclenche pas
+      // laterDesignation ; vérifier séparément si la liste est immédiatement suivie par « du code … ».
+      const citations = extractCitations(clause.slice(mention.end, segmentEnd))
+      const listEndByMatch = new Map<number, number>()
       for (const citation of citations) {
-        if (citation.matchStart < mention.end || citation.end > segmentEnd) continue
+        const prev = listEndByMatch.get(citation.matchStart) ?? 0
+        if (citation.end > prev) listEndByMatch.set(citation.matchStart, citation.end)
+      }
+      for (const citation of citations) {
         if (citation.designation.kind !== 'none') continue
+        if (nextMention) {
+          const listEnd = listEndByMatch.get(citation.matchStart) ?? citation.end
+          const afterList = clause.slice(mention.end + listEnd, nextMention.end)
+          if (IMMEDIATE_CODE_DESIGNATION_RE.test(afterList)) continue
+        }
         if (citation.num === '1') continue
         const prefixed = PREFIXED_NUM.test(citation.num)
         if (mention.code === 'CGI' ? prefixed : !prefixed) continue
