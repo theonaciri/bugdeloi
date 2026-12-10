@@ -10,7 +10,20 @@ import { articleInForce } from '@bugdeloi/db/predicates'
 import { articleStatus, legalArticle, legalLink, legalText, legiState } from '@bugdeloi/db/schema'
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { db } from './db.ts'
-import { optional } from './optional.ts'
+
+export class SimulationAbortedError extends Error {
+  constructor(message = 'Simulation interrompue après expiration du délai.') {
+    super(message)
+    this.name = 'SimulationAbortedError'
+  }
+}
+
+export interface SimulationOptions {
+  deadlineMs?: number
+  signal?: AbortSignal
+}
+
+type DbExecutor = Parameters<Parameters<ReturnType<typeof db>['transaction']>[0]>[0]
 
 export const IMPACT_ACTIONS = ['abroger', 'supprimer-subdivision', 'modifier'] as const
 export type ImpactAction = (typeof IMPACT_ACTIONS)[number]
@@ -86,8 +99,14 @@ export interface ImpactSummary {
   historique: number
   non_touche: number
   lien_sans_renvoi: number
-  indirect: number
+  indirect: number | null
   byCode: Array<{ code: string; count: number }>
+}
+
+export interface ImpactDirectLimits {
+  linksTruncated: boolean
+  textTruncated: boolean
+  textUnavailable: boolean
 }
 
 export type ImpactResult =
@@ -98,9 +117,12 @@ export type ImpactResult =
       normalizedSubdivision: string | null
       summary: ImpactSummary
       direct: ImpactCitingArticle[]
+      directLimits: ImpactDirectLimits
+      directTruncated: boolean
       indirect: ImpactIndirectArticle[]
       indirectTruncated: boolean
       indirectParentsCapped: boolean
+      indirectUnavailable: boolean
       textSearchUsed: boolean
       durationMs: number
     }
@@ -110,6 +132,29 @@ export type ImpactResult =
       reason: 'unknown_code' | 'article_not_found' | 'missing_subdivision'
       message: string
       durationMs: number
+    }
+  | {
+      status: 'invalid'
+      query: ImpactQuery
+      reason: 'invalid_action' | 'invalid_depth'
+      message: string
+      durationMs: number
+    }
+  | {
+      status: 'unavailable'
+      query: ImpactQuery
+      message: string
+      durationMs: number
+    }
+
+export type ParsedImpactQuery =
+  | { status: 'empty' }
+  | { status: 'ok'; query: ImpactQuery }
+  | {
+      status: 'invalid'
+      reason: 'invalid_action' | 'invalid_depth'
+      message: string
+      query: ImpactQuery
     }
 
 export interface ImpactExample {
@@ -126,7 +171,10 @@ export interface ImpactExample {
 const MAX_LINK_CANDIDATES = 500
 const MAX_TEXT_CANDIDATES = 400
 const MAX_HOP2_PARENTS = 40
+const MAX_HOP2_RAW_LINKS = 2000
 const MAX_HOP2_RESULTS = 200
+const DEFAULT_DEADLINE_MS = 5000
+const SUB_STEP_CAP_MS = 2500
 
 // ---------------------------------------------------------------------------
 // Normalisation des numéros d'articles et des subdivisions (fonctions pures)
@@ -150,15 +198,54 @@ export function isImpactAction(value: string | null | undefined): value is Impac
   return value === 'abroger' || value === 'supprimer-subdivision' || value === 'modifier'
 }
 
-export function parseImpactQuery(params: URLSearchParams): ImpactQuery | null {
+export function parseImpactQuery(params: URLSearchParams): ParsedImpactQuery {
   const code = (params.get('code') ?? '').trim().slice(0, 64)
   const article = (params.get('article') ?? '').trim().slice(0, 64)
-  if (!code && !article) return null
-  const rawAction = params.get('action') ?? 'abroger'
-  const action: ImpactAction = isImpactAction(rawAction) ? rawAction : 'abroger'
+  const rawAction = params.get('action')?.trim() ?? ''
   const subdivision = (params.get('subdivision') ?? '').trim().slice(0, 80)
-  const depth: 1 | 2 = params.get('depth') === '2' ? 2 : 1
-  return { code, article, action, subdivision, depth }
+  const rawDepth = params.get('depth')?.trim() ?? ''
+
+  if (!code && !article && !rawAction && !subdivision && !rawDepth) {
+    return { status: 'empty' }
+  }
+
+  let action: ImpactAction = 'abroger'
+  if (rawAction) {
+    if (!isImpactAction(rawAction)) {
+      return {
+        status: 'invalid',
+        reason: 'invalid_action',
+        message: `L’opération « ${rawAction.slice(0, 40)} » n’est pas reconnue. Utilisez « abroger », « supprimer-subdivision » ou « modifier ».`,
+        query: {
+          code,
+          article,
+          action: 'abroger',
+          subdivision,
+          depth: rawDepth === '2' ? 2 : 1,
+        },
+      }
+    }
+    action = rawAction
+  }
+
+  let depth: 1 | 2 = 1
+  if (rawDepth) {
+    if (rawDepth !== '1' && rawDepth !== '2') {
+      return {
+        status: 'invalid',
+        reason: 'invalid_depth',
+        message: `La profondeur « ${rawDepth.slice(0, 20)} » n’est pas reconnue. Utilisez 1 ou 2.`,
+        query: { code, article, action, subdivision, depth: 1 },
+      }
+    }
+    depth = rawDepth === '2' ? 2 : 1
+  }
+
+  if (!code && !article) {
+    return { status: 'empty' }
+  }
+
+  return { status: 'ok', query: { code, article, action, subdivision, depth } }
 }
 
 const ORDINAL_WORDS: Record<string, number> = {
@@ -331,16 +418,10 @@ export function matchSubdivisionImpact(
   if (deletedPath.length === 0) return 'whole'
 
   for (const cited of citedPaths) {
-    if (cited.length === 0) continue
-    // Vérifie si `deletedPath` est un sous-chemin ordonné de `cited` (ex. deleted=[I] dans cited=[I, 2°])
-    // ou si `cited` est un préfixe exact de `deletedPath` (ex. cited=[I] et deleted=[I, 2°] : on modifie I,
-    // mais seul un renvoi égal ou descendant est cassé ; un renvoi au parent I est traité séparément).
-    let idx = 0
-    for (const atom of cited) {
-      if (atom.key === deletedPath[idx]?.key) idx++
-    }
-    if (idx === deletedPath.length) {
-      // Vérifie que l'atome final de deletedPath apparaît bien à sa place (pas de collision de niveau).
+    if (cited.length < deletedPath.length) continue
+    // Préfixe exact sans saut de niveau : [I, 2°, a] est touché par la suppression de [I, 2°],
+    // mais [I, A, 2°] ne l'est pas.
+    if (deletedPath.every((atom, i) => cited[i]?.key === atom.key)) {
       return 'hit'
     }
   }
@@ -403,7 +484,7 @@ const SEP = `(?:[ ]sauf[ ][^,;.:]{1,25})?(?:[ ]?,[ ]?|[ ]et[ ]|[ ]ou[ ]|[ ]à[ ]
 const ITEM_Y = new RegExp(ITEM, 'uy')
 const SEP_Y = new RegExp(SEP, 'uy')
 const LIST = `${ITEM}(?:${SEP}${ITEM})*`
-const CITATION_RE = new RegExp(`(?<![\\p{L}\\d])(articles?)[ ](${LIST})(?![\\p{L}\\d-])`, 'gu')
+const CITATION_RE = new RegExp(`(?<![\\p{L}\\d])([Aa]rticles?)[ ](${LIST})(?![\\p{L}\\d-])`, 'gu')
 
 export type CodeDesignation =
   | { kind: 'self' }
@@ -478,7 +559,7 @@ function laterDesignation(
   knownCodes: ReadonlyArray<ImpactCodeOption>,
 ): CodeDesignation {
   let window = text.slice(end, end + 160)
-  const cut = window.search(/;|\.[ ][A-Z0-9]|\barticles?\b/u)
+  const cut = window.search(/;|\.[ ][A-Z0-9]|\b[Aa]rticles?\b/u)
   if (cut >= 0) window = window.slice(0, cut)
   const m = OTHER_NORM.exec(window)
   if (!m) return { kind: 'none' }
@@ -616,11 +697,13 @@ const HISTORICAL_PATTERNS: RegExp[] = [
   /\btelles?\s+(?:qu'elles?\s+)?(?:résultait|résultaient|ressortaient|étaient\s+rédigées?)\b[^.;]{0,45}/iu,
 ]
 
+const OTHER_ARTICLE_RE = /(?<![\p{L}\d])[Aa]rticles?\s+/gu
+
 /**
  * Vérifie si la citation située en `[start, end]` relève d'un renvoi historique
  * (rédaction antérieure, dispositions transitoires, version en vigueur avant une date).
  * Ne classe JAMAIS « dans sa version en vigueur » ou « dans sa rédaction en vigueur » (sans date passée)
- * comme historique.
+ * comme historique, et délimite le contexte au renvoi courant pour éviter qu'un renvoi voisin ne déborde.
  */
 export function isHistoricalContext(
   text: string,
@@ -634,8 +717,23 @@ export function isHistoricalContext(
   const rightText = text.slice(end, rightBound)
 
   const lastStop = Math.max(leftText.lastIndexOf(';'), leftText.lastIndexOf('. '))
-  const clauseLeft = lastStop >= 0 ? leftText.slice(lastStop + 1) : leftText
-  const nextStop = rightText.search(/;|\.\s+[A-ZÉÈÊÀÂÎÔÙ]/u)
+  let clauseLeft = lastStop >= 0 ? leftText.slice(lastStop + 1) : leftText
+
+  // Si un autre renvoi d'article précède dans la même phrase, ne pas récupérer son contexte postérieur
+  // (ex. « l'article 197 dans sa rédaction antérieure s'applique, et l'article 200 reste applicable »).
+  const prevArticles = [...clauseLeft.matchAll(OTHER_ARTICLE_RE)]
+  const lastPrev = prevArticles.at(-1)
+  if (lastPrev?.index !== undefined) {
+    const afterPrev = clauseLeft.slice(lastPrev.index + lastPrev[0].length)
+    let lastSepEnd = -1
+    for (const sm of afterPrev.matchAll(/(?:,|\s+(?:et|ou)\s+)/giu)) {
+      if (sm.index !== undefined) lastSepEnd = sm.index + sm[0].length
+    }
+    clauseLeft = lastSepEnd >= 0 ? afterPrev.slice(lastSepEnd) : ''
+  }
+
+  // Arrête le contexte droit avant un autre renvoi d'article voisin dans la même phrase.
+  const nextStop = rightText.search(/;|\.\s+[A-ZÉÈÊÀÂÎÔÙ]|(?<![\p{L}\d])[Aa]rticles?\s+/u)
   const clauseRight = nextStop >= 0 ? rightText.slice(0, nextStop) : rightText
   const clause = `${clauseLeft}${text.slice(start, end)}${clauseRight}`
 
@@ -888,12 +986,59 @@ function buildTsQueryTerm(rawNum: string): string | null {
   return `article ${norm}`
 }
 
-async function resolveTargetArticle(code: ImpactCodeOption, rawArticle: string) {
+function remainingBudgetMs(deadlineAt: number, signal?: AbortSignal, capMs?: number): number {
+  if (signal?.aborted) throw new SimulationAbortedError()
+  const rem = Math.floor(deadlineAt - Date.now())
+  if (rem <= 0) throw new SimulationAbortedError()
+  return capMs !== undefined ? Math.min(rem, capMs) : rem
+}
+
+/**
+ * Exécute une lecture dans une transaction en lecture seule bornée par `SET LOCAL statement_timeout`
+ * et interrompue si l'échéance globale ou `signal` expire. Aucune nouvelle requête n'est lancée après
+ * expiration et toute lecture active est annulée côté Postgres à l'échéance.
+ */
+async function withDeadline<T>(
+  deadlineAt: number,
+  signal: AbortSignal | undefined,
+  fn: (tx: DbExecutor) => Promise<T>,
+  capMs?: number,
+): Promise<T> {
+  const initialRem = remainingBudgetMs(deadlineAt, signal, capMs)
+  let onAbort: (() => void) | undefined
+  const abortPromise = signal
+    ? new Promise<never>((_, reject) => {
+        if (signal.aborted) {
+          reject(new SimulationAbortedError())
+          return
+        }
+        onAbort = () => reject(new SimulationAbortedError())
+        signal.addEventListener('abort', onAbort, { once: true })
+      })
+    : null
+
+  const work = db().transaction(async (tx) => {
+    const rem = remainingBudgetMs(deadlineAt, signal, capMs)
+    const timeoutMs = Math.max(50, Math.min(initialRem, rem))
+    await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${timeoutMs}`))
+    return fn(tx)
+  })
+
+  try {
+    return abortPromise ? await Promise.race([work, abortPromise]) : await work
+  } finally {
+    if (signal && onAbort) signal.removeEventListener('abort', onAbort)
+    // Absorbe un rejet tardif de `work` si `abortPromise` a gagné la course.
+    void work.catch(() => {})
+  }
+}
+
+async function resolveTargetArticle(tx: DbExecutor, code: ImpactCodeOption, rawArticle: string) {
   const targetNorm = normalizeArticleNum(rawArticle)
   if (!targetNorm) return null
   const candidates = candidateDbNums(rawArticle)
 
-  const fastRows = await db()
+  const fastRows = await tx
     .select({
       id: legalArticle.id,
       textId: legalArticle.textId,
@@ -903,9 +1048,11 @@ async function resolveTargetArticle(code: ImpactCodeOption, rawArticle: string) 
       contentText: legalArticle.contentText,
       versionIds: legalArticle.versionIds,
       level: articleStatus.level,
+      asOf: legiState.asOf,
     })
     .from(legalArticle)
     .leftJoin(articleStatus, eq(articleStatus.articleId, legalArticle.id))
+    .leftJoin(legiState, eq(legiState.textId, legalArticle.textId))
     .where(and(eq(legalArticle.textId, code.id), articleInForce(), inArray(legalArticle.num, candidates)))
     .limit(20)
 
@@ -913,7 +1060,7 @@ async function resolveTargetArticle(code: ImpactCodeOption, rawArticle: string) 
   if (exact) return exact
 
   // Repli insensible à la casse/ponctuation dans ce code uniquement (en vigueur).
-  const fallbackRows = await db()
+  const fallbackRows = await tx
     .select({
       id: legalArticle.id,
       textId: legalArticle.textId,
@@ -923,9 +1070,11 @@ async function resolveTargetArticle(code: ImpactCodeOption, rawArticle: string) 
       contentText: legalArticle.contentText,
       versionIds: legalArticle.versionIds,
       level: articleStatus.level,
+      asOf: legiState.asOf,
     })
     .from(legalArticle)
     .leftJoin(articleStatus, eq(articleStatus.articleId, legalArticle.id))
+    .leftJoin(legiState, eq(legiState.textId, legalArticle.textId))
     .where(
       and(
         eq(legalArticle.textId, code.id),
@@ -954,8 +1103,14 @@ function compareArticleNum(a: string, b: string): number {
 export async function simulateAmendmentImpact(
   query: ImpactQuery,
   preloadedCodes?: ImpactCodeOption[],
+  options?: SimulationOptions,
 ): Promise<ImpactResult> {
   const t0 = performance.now()
+  const deadlineMs = options?.deadlineMs ?? DEFAULT_DEADLINE_MS
+  const deadlineAt = Date.now() + deadlineMs
+  const signal = options?.signal
+
+  remainingBudgetMs(deadlineAt, signal)
   const codes = preloadedCodes ?? (await listImpactCodes())
   const codeById = new Map(codes.map((c) => [c.id, c]))
 
@@ -987,7 +1142,7 @@ export async function simulateAmendmentImpact(
     }
   }
 
-  const target = await resolveTargetArticle(code, query.article)
+  const target = await withDeadline(deadlineAt, signal, (tx) => resolveTargetArticle(tx, code, query.article))
   if (!target?.num) {
     return {
       status: 'not_found',
@@ -998,87 +1153,131 @@ export async function simulateAmendmentImpact(
     }
   }
 
+  remainingBudgetMs(deadlineAt, signal)
+
   const targetVersions = Array.from(new Set([target.id, ...(target.versionIds ?? [])]))
   const targetNormNum = normalizeArticleNum(target.num)
   const tsTerm = buildTsQueryTerm(target.num)
 
   // Saut 1 : liens LEGI (source & cible) + complément plein texte borné, en parallèle.
-  const linkQuery = async () => {
+  const linkQuery = async (): Promise<{
+    rows: Array<{ id: string; textId: string; num: string | null; contentText: string }>
+    truncated: boolean
+  }> => {
     const [fromSource, fromTarget] = await Promise.all([
-      db()
-        .selectDistinct({ id: legalLink.articleId })
-        .from(legalLink)
-        .where(
-          and(
-            eq(legalLink.typeLien, 'CITATION'),
-            eq(legalLink.sens, 'source'),
-            inArray(legalLink.targetId, targetVersions),
-          ),
-        )
-        .limit(MAX_LINK_CANDIDATES),
-      db()
-        .selectDistinct({ id: legalLink.targetId })
-        .from(legalLink)
-        .where(
-          and(
-            eq(legalLink.typeLien, 'CITATION'),
-            eq(legalLink.sens, 'cible'),
-            inArray(legalLink.articleId, targetVersions),
-          ),
-        )
-        .limit(MAX_LINK_CANDIDATES),
+      withDeadline(deadlineAt, signal, (tx) =>
+        tx
+          .selectDistinct({ id: legalLink.articleId })
+          .from(legalLink)
+          .where(
+            and(
+              eq(legalLink.typeLien, 'CITATION'),
+              eq(legalLink.sens, 'source'),
+              inArray(legalLink.targetId, targetVersions),
+            ),
+          )
+          .limit(MAX_LINK_CANDIDATES + 1),
+      ),
+      withDeadline(deadlineAt, signal, (tx) =>
+        tx
+          .selectDistinct({ id: legalLink.targetId })
+          .from(legalLink)
+          .where(
+            and(
+              eq(legalLink.typeLien, 'CITATION'),
+              eq(legalLink.sens, 'cible'),
+              inArray(legalLink.articleId, targetVersions),
+            ),
+          )
+          .limit(MAX_LINK_CANDIDATES + 1),
+      ),
     ])
+
+    const sourceTruncated = fromSource.length > MAX_LINK_CANDIDATES
+    const targetTruncated = fromTarget.length > MAX_LINK_CANDIDATES
 
     const ids = Array.from(
       new Set([
-        ...fromSource.map((r) => r.id),
-        ...fromTarget.map((r) => r.id).filter((id): id is string => Boolean(id)),
+        ...fromSource.slice(0, MAX_LINK_CANDIDATES).map((r) => r.id),
+        ...fromTarget
+          .slice(0, MAX_LINK_CANDIDATES)
+          .map((r) => r.id)
+          .filter((id): id is string => Boolean(id)),
       ]),
     ).filter((id) => id !== target.id)
 
-    if (ids.length === 0) return []
-    return db()
-      .select({
-        id: legalArticle.id,
-        textId: legalArticle.textId,
-        num: legalArticle.num,
-        contentText: legalArticle.contentText,
-      })
-      .from(legalArticle)
-      .where(and(inArray(legalArticle.id, ids), articleInForce()))
-      .limit(MAX_LINK_CANDIDATES)
+    if (ids.length === 0) return { rows: [], truncated: sourceTruncated || targetTruncated }
+
+    const fetched = await withDeadline(deadlineAt, signal, (tx) =>
+      tx
+        .select({
+          id: legalArticle.id,
+          textId: legalArticle.textId,
+          num: legalArticle.num,
+          contentText: legalArticle.contentText,
+        })
+        .from(legalArticle)
+        .where(and(inArray(legalArticle.id, ids), articleInForce()))
+        .limit(MAX_LINK_CANDIDATES + 1),
+    )
+
+    return {
+      rows: fetched.slice(0, MAX_LINK_CANDIDATES),
+      truncated: sourceTruncated || targetTruncated || fetched.length > MAX_LINK_CANDIDATES,
+    }
   }
 
-  const textQuery = async () => {
-    if (!tsTerm) return null
-    return db()
-      .select({
-        id: legalArticle.id,
-        textId: legalArticle.textId,
-        num: legalArticle.num,
-        contentText: legalArticle.contentText,
-      })
-      .from(legalArticle)
-      .where(
-        and(
-          ne(legalArticle.id, target.id),
-          articleInForce(),
-          sql`${legalArticle.search} @@ plainto_tsquery('french', ${tsTerm})`,
-        ),
+  const textQuery = async (): Promise<{
+    rows: Array<{ id: string; textId: string; num: string | null; contentText: string }> | null
+    truncated: boolean
+    unavailable: boolean
+  }> => {
+    if (!tsTerm) return { rows: null, truncated: false, unavailable: false }
+    try {
+      const fetched = await withDeadline(
+        deadlineAt,
+        signal,
+        (tx) =>
+          tx
+            .select({
+              id: legalArticle.id,
+              textId: legalArticle.textId,
+              num: legalArticle.num,
+              contentText: legalArticle.contentText,
+            })
+            .from(legalArticle)
+            .where(
+              and(
+                ne(legalArticle.id, target.id),
+                articleInForce(),
+                sql`${legalArticle.search} @@ plainto_tsquery('french', ${tsTerm})`,
+              ),
+            )
+            .limit(MAX_TEXT_CANDIDATES + 1),
+        SUB_STEP_CAP_MS,
       )
-      .limit(MAX_TEXT_CANDIDATES)
+      return {
+        rows: fetched.slice(0, MAX_TEXT_CANDIDATES),
+        truncated: fetched.length > MAX_TEXT_CANDIDATES,
+        unavailable: false,
+      }
+    } catch (e: unknown) {
+      if (signal?.aborted || Date.now() >= deadlineAt) {
+        throw e instanceof SimulationAbortedError ? e : new SimulationAbortedError()
+      }
+      console.error('[impact] complément plein texte indisponible', e)
+      return { rows: null, truncated: false, unavailable: true }
+    }
   }
 
-  const [linkRows, textRows] = await Promise.all([
-    linkQuery(),
-    optional(textQuery(), null, 'impact-text-search', 2500),
-  ])
+  const [linkRes, textRes] = await Promise.all([linkQuery(), textQuery()])
+  remainingBudgetMs(deadlineAt, signal)
 
   const merged = new Map<
     string,
     { id: string; textId: string; num: string; contentText: string; viaLink: boolean }
   >()
-  for (const row of linkRows) {
+  for (const row of linkRes.rows) {
     if (!row.num) continue
     merged.set(row.id, {
       id: row.id,
@@ -1088,7 +1287,7 @@ export async function simulateAmendmentImpact(
       viaLink: true,
     })
   }
-  for (const row of textRows ?? []) {
+  for (const row of textRes.rows ?? []) {
     if (!row.num || merged.has(row.id)) continue
     merged.set(row.id, {
       id: row.id,
@@ -1131,6 +1330,7 @@ export async function simulateAmendmentImpact(
   let indirect: ImpactIndirectArticle[] = []
   let indirectTruncated = false
   let indirectParentsCapped = false
+  let indirectUnavailable = false
 
   if (query.depth === 2) {
     const impactedDirect = direct.filter(
@@ -1139,14 +1339,25 @@ export async function simulateAmendmentImpact(
     indirectParentsCapped = impactedDirect.length > MAX_HOP2_PARENTS
     const parents = impactedDirect.slice(0, MAX_HOP2_PARENTS)
     if (parents.length > 0) {
-      const hop2 = await optional(
-        fetchHop2Indirect(target.id, new Set(direct.map((d) => d.id)), parents, codeById),
-        { items: [], truncated: false },
-        'impact-hop2',
-        2500,
-      )
-      indirect = hop2.items
-      indirectTruncated = hop2.truncated
+      remainingBudgetMs(deadlineAt, signal)
+      try {
+        const hop2 = await fetchHop2Indirect(
+          target.id,
+          new Set(direct.map((d) => d.id)),
+          parents,
+          codeById,
+          deadlineAt,
+          signal,
+        )
+        indirect = hop2.items
+        indirectTruncated = hop2.truncated
+      } catch (e: unknown) {
+        if (signal?.aborted || Date.now() >= deadlineAt) {
+          throw e instanceof SimulationAbortedError ? e : new SimulationAbortedError()
+        }
+        console.error('[impact] second saut indisponible', e)
+        indirectUnavailable = true
+      }
     }
   }
 
@@ -1158,7 +1369,7 @@ export async function simulateAmendmentImpact(
     historique: 0,
     non_touche: 0,
     lien_sans_renvoi: 0,
-    indirect: indirect.length,
+    indirect: indirectUnavailable ? null : indirect.length,
     byCode: [],
   }
   for (const item of direct) {
@@ -1172,6 +1383,12 @@ export async function simulateAmendmentImpact(
   const targetExcerpt =
     target.contentText.length > 320 ? `${target.contentText.slice(0, 320).trimEnd()}…` : target.contentText
 
+  const directLimits: ImpactDirectLimits = {
+    linksTruncated: linkRes.truncated,
+    textTruncated: textRes.truncated,
+    textUnavailable: textRes.unavailable,
+  }
+
   return {
     status: 'ok',
     query,
@@ -1183,17 +1400,20 @@ export async function simulateAmendmentImpact(
       num: target.num,
       dateDebut: target.dateDebut,
       dateFin: target.dateFin,
-      asOf: code.asOf,
+      asOf: target.asOf ?? code.asOf,
       level: target.level ?? 'N0',
       excerpt: targetExcerpt,
     },
     normalizedSubdivision: deletedSubdivision.length > 0 ? formatSubdivisionPath(deletedSubdivision) : null,
     summary,
     direct,
+    directLimits,
+    directTruncated: directLimits.linksTruncated || directLimits.textTruncated,
     indirect,
     indirectTruncated,
     indirectParentsCapped,
-    textSearchUsed: textRows !== null,
+    indirectUnavailable,
+    textSearchUsed: textRes.rows !== null,
     durationMs: Math.round(performance.now() - t0),
   }
 }
@@ -1203,15 +1423,24 @@ async function fetchHop2Indirect(
   directIds: Set<string>,
   parents: ImpactCitingArticle[],
   codeById: Map<string, ImpactCodeOption>,
+  deadlineAt: number,
+  signal?: AbortSignal,
 ): Promise<{ items: ImpactIndirectArticle[]; truncated: boolean }> {
   const parentIds = parents.map((p) => p.id)
   const parentMeta = new Map(parents.map((p) => [p.id, { id: p.id, code: p.code, num: p.num }]))
+  const hop2DeadlineAt = Math.min(deadlineAt, Date.now() + SUB_STEP_CAP_MS)
 
   // Récupère les version_ids de chaque parent pour suivre les liens vers leurs versions antérieures.
-  const parentRows = await db()
-    .select({ id: legalArticle.id, versionIds: legalArticle.versionIds })
-    .from(legalArticle)
-    .where(inArray(legalArticle.id, parentIds))
+  const parentRows = await withDeadline(
+    hop2DeadlineAt,
+    signal,
+    (tx) =>
+      tx
+        .select({ id: legalArticle.id, versionIds: legalArticle.versionIds })
+        .from(legalArticle)
+        .where(inArray(legalArticle.id, parentIds)),
+    SUB_STEP_CAP_MS,
+  )
 
   const versionToParent = new Map<string, string>()
   const allParentVersions: string[] = []
@@ -1224,73 +1453,94 @@ async function fetchHop2Indirect(
   }
   if (allParentVersions.length === 0) return { items: [], truncated: false }
 
+  // Filtre `articleInForce()` avant la limite afin que les versions échues ne saturent pas le plafond.
   const [srcLinks, cibleLinks] = await Promise.all([
-    db()
-      .select({ citerId: legalLink.articleId, targetId: legalLink.targetId })
-      .from(legalLink)
-      .where(
-        and(
-          eq(legalLink.typeLien, 'CITATION'),
-          eq(legalLink.sens, 'source'),
-          inArray(legalLink.targetId, allParentVersions),
-        ),
-      )
-      .limit(2000),
-    db()
-      .select({ citerId: legalLink.targetId, targetId: legalLink.articleId })
-      .from(legalLink)
-      .where(
-        and(
-          eq(legalLink.typeLien, 'CITATION'),
-          eq(legalLink.sens, 'cible'),
-          inArray(legalLink.articleId, allParentVersions),
-        ),
-      )
-      .limit(2000),
+    withDeadline(
+      hop2DeadlineAt,
+      signal,
+      (tx) =>
+        tx
+          .select({
+            citerId: legalArticle.id,
+            textId: legalArticle.textId,
+            num: legalArticle.num,
+            targetId: legalLink.targetId,
+          })
+          .from(legalLink)
+          .innerJoin(legalArticle, eq(legalArticle.id, legalLink.articleId))
+          .where(
+            and(
+              eq(legalLink.typeLien, 'CITATION'),
+              eq(legalLink.sens, 'source'),
+              inArray(legalLink.targetId, allParentVersions),
+              articleInForce(),
+            ),
+          )
+          .limit(MAX_HOP2_RAW_LINKS + 1),
+      SUB_STEP_CAP_MS,
+    ),
+    withDeadline(
+      hop2DeadlineAt,
+      signal,
+      (tx) =>
+        tx
+          .select({
+            citerId: legalArticle.id,
+            textId: legalArticle.textId,
+            num: legalArticle.num,
+            targetId: legalLink.articleId,
+          })
+          .from(legalLink)
+          .innerJoin(legalArticle, eq(legalArticle.id, legalLink.targetId))
+          .where(
+            and(
+              eq(legalLink.typeLien, 'CITATION'),
+              eq(legalLink.sens, 'cible'),
+              inArray(legalLink.articleId, allParentVersions),
+              articleInForce(),
+            ),
+          )
+          .limit(MAX_HOP2_RAW_LINKS + 1),
+      SUB_STEP_CAP_MS,
+    ),
   ])
 
+  const srcCapped = srcLinks.length > MAX_HOP2_RAW_LINKS
+  const cibleCapped = cibleLinks.length > MAX_HOP2_RAW_LINKS
+
   const viaByCiter = new Map<string, Set<string>>()
-  for (const link of [...srcLinks, ...cibleLinks]) {
-    if (!link.citerId || !link.targetId) continue
+  const citerMeta = new Map<string, { textId: string; num: string }>()
+  for (const link of [...srcLinks.slice(0, MAX_HOP2_RAW_LINKS), ...cibleLinks.slice(0, MAX_HOP2_RAW_LINKS)]) {
+    if (!link.citerId || !link.targetId || !link.num) continue
     if (link.citerId === targetId || directIds.has(link.citerId)) continue
     const parentId = versionToParent.get(link.targetId)
     if (!parentId) continue
     const set = viaByCiter.get(link.citerId) ?? new Set<string>()
     set.add(parentId)
     viaByCiter.set(link.citerId, set)
+    if (!citerMeta.has(link.citerId)) {
+      citerMeta.set(link.citerId, { textId: link.textId, num: link.num })
+    }
   }
 
-  const candidateIds = [...viaByCiter.keys()]
-  if (candidateIds.length === 0) return { items: [], truncated: false }
-
-  const inForceRows = await db()
-    .select({
-      id: legalArticle.id,
-      textId: legalArticle.textId,
-      num: legalArticle.num,
-    })
-    .from(legalArticle)
-    .where(and(inArray(legalArticle.id, candidateIds), articleInForce()))
-    .limit(MAX_HOP2_RESULTS + 1)
-
-  const truncated = inForceRows.length > MAX_HOP2_RESULTS
-  const sliced = inForceRows.slice(0, MAX_HOP2_RESULTS)
-
   const items: ImpactIndirectArticle[] = []
-  for (const row of sliced) {
-    if (!row.num) continue
-    const c = codeById.get(row.textId)
+  for (const [citerId, meta] of citerMeta.entries()) {
+    const c = codeById.get(meta.textId)
     if (!c) continue
-    const viaIds = [...(viaByCiter.get(row.id) ?? [])]
+    const viaIds = [...(viaByCiter.get(citerId) ?? [])]
     const via = viaIds
       .map((pid) => parentMeta.get(pid))
       .filter((v): v is { id: string; code: string; num: string } => Boolean(v))
       .sort((a, b) => a.code.localeCompare(b.code, 'fr') || compareArticleNum(a.num, b.num))
-    items.push({ id: row.id, code: c.shortTitle, num: row.num, via })
+    items.push({ id: citerId, code: c.shortTitle, num: meta.num, via })
   }
 
   items.sort((a, b) => a.code.localeCompare(b.code, 'fr') || compareArticleNum(a.num, b.num))
-  return { items, truncated }
+  const resultsCapped = items.length > MAX_HOP2_RESULTS
+  return {
+    items: items.slice(0, MAX_HOP2_RESULTS),
+    truncated: srcCapped || cibleCapped || resultsCapped,
+  }
 }
 
 /** Exemples proposés en un clic, filtrés dynamiquement selon les codes présents en base. */

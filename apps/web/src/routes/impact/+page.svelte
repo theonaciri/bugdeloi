@@ -1,21 +1,34 @@
 <script lang="ts">
 import { ArrowRight, Check, Copy, ExternalLink, Search } from '@lucide/svelte'
+import { untrack } from 'svelte'
 import { formatInt, formatLegiDate, formatPeriod, plural } from '#lib/format.ts'
 import type { ImpactAction, ImpactClassification } from '#lib/server/impact.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
 
-let selectedCode = $state('')
-let articleInput = $state('')
-let selectedAction = $state<ImpactAction>('abroger')
-let subdivisionInput = $state('')
-let selectedDepth = $state<'1' | '2'>('1')
+function resolveSelectedCode(d: typeof data): string {
+  if (d.result?.status === 'ok') return d.result.target.code
+  const raw = d.query?.code?.trim()
+  if (raw) {
+    const matched = d.codes.find(
+      (c) => c.shortTitle.toLowerCase() === raw.toLowerCase() || c.id.toLowerCase() === raw.toLowerCase(),
+    )
+    if (matched) return matched.shortTitle
+  }
+  return d.codes[0]?.shortTitle ?? ''
+}
+
+let selectedCode = $state(untrack(() => resolveSelectedCode(data)))
+let articleInput = $state(untrack(() => data.query?.article ?? ''))
+let selectedAction = $state<ImpactAction>(untrack(() => data.query?.action ?? 'abroger'))
+let subdivisionInput = $state(untrack(() => data.query?.subdivision ?? ''))
+let selectedDepth = $state<'1' | '2'>(untrack(() => (data.query?.depth === 2 ? '2' : '1')))
 let activeFilter = $state<'all' | ImpactClassification>('all')
 let copied = $state(false)
 
 $effect(() => {
-  selectedCode = data.query?.code || data.codes[0]?.shortTitle || ''
+  selectedCode = resolveSelectedCode(data)
   articleInput = data.query?.article ?? ''
   selectedAction = data.query?.action ?? 'abroger'
   subdivisionInput = data.query?.subdivision ?? ''
@@ -211,15 +224,25 @@ async function copyShareUrl() {
   </div>
 </header>
 
-{#if result && result.status === 'not_found'}
+{#if result && result.status !== 'ok'}
   <section class="border-t border-line bg-surface" aria-live="polite">
     <div class="container-wide py-10">
       <div class="notice-box" role="status">
-        <h2 class="text-title font-display font-bold text-ink">Article ou paramètre introuvable</h2>
+        <h2 class="text-title font-display font-bold text-ink">
+          {#if result.status === 'invalid'}
+            Paramètre de simulation non reconnu
+          {:else if result.status === 'unavailable'}
+            Simulation momentanément indisponible
+          {:else}
+            Article ou paramètre introuvable
+          {/if}
+        </h2>
         <p class="mt-2 text-body text-ink">{result.message}</p>
-        <p class="mt-2 text-small text-muted">
-          Vérifiez le code sélectionné ou essayez l’un des exemples ci-dessus.
-        </p>
+        {#if result.status !== 'unavailable'}
+          <p class="mt-2 text-small text-muted">
+            Vérifiez les paramètres sélectionnés ou essayez l’un des exemples ci-dessus.
+          </p>
+        {/if}
       </div>
     </div>
   </section>
@@ -264,7 +287,11 @@ async function copyShareUrl() {
       <dl class="tally" aria-label="Synthèse chiffrée de l’impact">
         <div>
           <dt>
-            Articles en vigueur citant cet article
+            {#if okResult.directTruncated || okResult.directLimits.textUnavailable}
+              Articles en vigueur trouvés citant cet article (recherche bornée)
+            {:else}
+              Articles en vigueur trouvés citant cet article
+            {/if}
             {#if okResult.summary.byCode.length > 0}
               <span class="text-small text-muted">
                 ({okResult.summary.byCode.map((b) => `${b.code} : ${formatInt(b.count)}`).join(' · ')})
@@ -274,15 +301,15 @@ async function copyShareUrl() {
           <dd class="tabular">{formatInt(okResult.summary.total)}</dd>
         </div>
         <div>
-          <dt>Renvois cassés (candidats)</dt>
+          <dt>Articles avec renvoi cassé (candidats)</dt>
           <dd class="tabular tally-coral">{formatInt(okResult.summary.casse)}</dd>
         </div>
         <div>
-          <dt>Renvois à relire</dt>
+          <dt>Articles avec renvoi à relire</dt>
           <dd class="tabular tally-amber">{formatInt(okResult.summary.a_relire)}</dd>
         </div>
         <div>
-          <dt>Renvois historiques (rédaction antérieure ou transitoire)</dt>
+          <dt>Articles avec renvoi historique (rédaction antérieure ou transitoire)</dt>
           <dd class="tabular">{formatInt(okResult.summary.historique)}</dd>
         </div>
         {#if okResult.query.action === 'supprimer-subdivision'}
@@ -292,16 +319,35 @@ async function copyShareUrl() {
           </div>
         {/if}
         <div>
-          <dt>Liens LEGI sans renvoi reconnu dans le texte</dt>
+          <dt>Articles liés dans LEGI sans renvoi reconnu dans le texte</dt>
           <dd class="tabular">{formatInt(okResult.summary.lien_sans_renvoi)}</dd>
         </div>
         {#if okResult.query.depth === 2}
           <div>
-            <dt>Citants indirects à 2 sauts (liens LEGI seuls)</dt>
-            <dd class="tabular">{formatInt(okResult.summary.indirect)}</dd>
+            <dt>Articles citants indirects à 2 sauts (liens LEGI seuls)</dt>
+            {#if okResult.indirectUnavailable}
+              <dd class="tally-unavailable">Indisponible</dd>
+            {:else}
+              <dd class="tabular">{formatInt(okResult.summary.indirect ?? 0)}</dd>
+            {/if}
           </div>
         {/if}
       </dl>
+
+      {#if okResult.directTruncated || okResult.directLimits.textUnavailable}
+        <p class="notice-inline text-small text-muted" role="status">
+          Recherche bornée — le total ci-dessus correspond aux articles trouvés dans le périmètre examiné et peut ne pas
+          être exhaustif
+          ({#if okResult.directLimits.linksTruncated}plafond de 500 liens LEGI atteint{/if}{#if okResult.directLimits.linksTruncated && (okResult.directLimits.textTruncated || okResult.directLimits.textUnavailable)} ; {/if}{#if okResult.directLimits.textTruncated}plafond de 400 candidats plein texte atteint{/if}{#if okResult.directLimits.textTruncated && okResult.directLimits.textUnavailable} ; {/if}{#if okResult.directLimits.textUnavailable}complément plein texte indisponible dans le délai imparti{/if}).
+        </p>
+      {/if}
+
+      <p class="text-small text-muted">
+        Chaque compteur dénombre des articles distincts en vigueur.
+        <a class="inline-flex items-center gap-1 font-semibold" href="/methode#compteur-impact">
+          Méthode de calcul de ces compteurs <ArrowRight class="size-3.5" aria-hidden="true" />
+        </a>
+      </p>
     </div>
   </section>
 
@@ -402,14 +448,20 @@ async function copyShareUrl() {
             Articles en vigueur qui citent au moins un article directement touché (cassé ou à relire), relevés par les
             liens LEGI <code class="mono">CITATION</code> sans relecture textuelle.
           </p>
-          {#if okResult.indirectParentsCapped || okResult.indirectTruncated}
+          {#if !okResult.indirectUnavailable && (okResult.indirectParentsCapped || okResult.indirectTruncated)}
             <p class="text-small text-muted">
-              Affichage borné pour préserver le temps de réponse (au plus 40 articles intermédiaires et 200 citants indirects).
+              Affichage borné pour préserver le temps de réponse (au plus 40 articles intermédiaires, 2 000 liens par
+              sens et 200 citants indirects).
             </p>
           {/if}
         </div>
 
-        {#if okResult.indirect.length === 0}
+        {#if okResult.indirectUnavailable}
+          <p class="text-body text-muted" role="status">
+            La recherche des citants indirects n’a pas pu aboutir dans le délai imparti. Les résultats directs ci-dessus
+            restent disponibles.
+          </p>
+        {:else if okResult.indirect.length === 0}
           <p class="text-body text-muted">Aucun citant indirect en vigueur trouvé par les liens LEGI.</p>
         {:else}
           <ul class="indirect-list">
@@ -454,8 +506,8 @@ async function copyShareUrl() {
       </li>
     </ul>
     <p class="text-small">
-      <a class="inline-flex items-center gap-1 font-semibold" href="/methode">
-        Consulter la méthode complète <ArrowRight class="size-3.5" aria-hidden="true" />
+      <a class="inline-flex items-center gap-1 font-semibold" href="/methode#compteur-impact">
+        Consulter la méthode complète de la simulation <ArrowRight class="size-3.5" aria-hidden="true" />
       </a>
     </p>
   </div>
@@ -498,7 +550,7 @@ async function copyShareUrl() {
     width: 100%;
     padding: 0.62rem 0.85rem;
     border-radius: var(--radius-sm);
-    border: 1.5px solid var(--line-strong);
+    border: 1.5px solid var(--ink-subtle);
     background: var(--surface);
     color: var(--ink);
     font-size: var(--fs-small);
@@ -624,6 +676,22 @@ async function copyShareUrl() {
 
   .tally-emerald {
     color: var(--brand-strong);
+  }
+
+  .tally .tally-unavailable {
+    font-family: var(--font-sans);
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+
+  .notice-inline {
+    max-width: 50rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--amber-line);
+    background: var(--amber-soft);
+    color: var(--ink);
   }
 
   .impact-list {

@@ -82,6 +82,10 @@ describe('subdivisions', () => {
     expect(matchSubdivisionImpact([], delI)).toBe('whole')
     expect(matchSubdivisionImpact([parseSubdivisionPath('1° du I')], delI2)).toBe('miss')
     expect(matchSubdivisionImpact([parseSubdivisionPath('2° du I')], delI2)).toBe('hit')
+    // Préfixe exact sans saut de niveau : [I, 2°, a] est touché par [I, 2°], mais pas [I, A, 2°].
+    expect(matchSubdivisionImpact([parseSubdivisionPath('I, 2°, a')], delI2)).toBe('hit')
+    expect(matchSubdivisionImpact([parseSubdivisionPath('I, A, 2°')], delI2)).toBe('miss')
+    expect(matchSubdivisionImpact([parseSubdivisionPath('2° du A du I')], delI2)).toBe('miss')
   })
 
   it('extrait les subdivisions avant et après une citation', () => {
@@ -127,6 +131,19 @@ describe('extractArticleCitations — exclusion des faux positifs', () => {
     expect(cits).toHaveLength(1)
     expect(cits[0]?.designation).toEqual({ kind: 'code', textId: 'LEGITEXT000006069577' })
   })
+
+  it('reconnaît « Article » en début de phrase sans rendre les suffixes insensibles à la casse', () => {
+    const text = 'Article 197 du code général des impôts.'
+    const cits = extractArticleCitations(text, CODES)
+    expect(cits).toHaveLength(1)
+    expect(cits[0]?.num).toBe('197')
+    expect(cits[0]?.designation).toEqual({ kind: 'code', textId: 'LEGITEXT000006069577' })
+
+    const lowerSuffix = "L'article 197 a été modifié par la loi."
+    const lowerCits = extractArticleCitations(lowerSuffix, CODES)
+    expect(lowerCits).toHaveLength(1)
+    expect(lowerCits[0]?.num).toBe('197')
+  })
 })
 
 describe('isHistoricalContext', () => {
@@ -152,6 +169,25 @@ describe('isHistoricalContext', () => {
     const t2 = "L'article L. 521-1 dans sa rédaction en vigueur détermine le montant."
     const i2 = t2.indexOf('article L. 521-1')
     expect(isHistoricalContext(t2, i2, i2 + 16).historical).toBe(false)
+  })
+
+  it('rattache la rédaction antérieure au seul renvoi concerné sans déborder sur un renvoi voisin', () => {
+    const t1 =
+      "L'article 197 dans sa version en vigueur s'applique, et l'article 200 dans sa rédaction antérieure reste applicable."
+    const i197 = t1.indexOf('article 197')
+    const i200 = t1.indexOf('article 200')
+    expect(isHistoricalContext(t1, i197, i197 + 11).historical).toBe(false)
+    expect(isHistoricalContext(t1, i200, i200 + 11).historical).toBe(true)
+
+    const t2 = "L'article 197 dans sa rédaction antérieure s'applique, et l'article 200 reste applicable."
+    const j197 = t2.indexOf('article 197')
+    const j200 = t2.indexOf('article 200')
+    expect(isHistoricalContext(t2, j197, j197 + 11).historical).toBe(true)
+    expect(isHistoricalContext(t2, j200, j200 + 11).historical).toBe(false)
+
+    const t3 = 'Les dispositions des articles 197 et 200 dans leur rédaction antérieure demeurent.'
+    const kStart = t3.indexOf('articles 197')
+    expect(isHistoricalContext(t3, kStart, kStart + 'articles 197'.length).historical).toBe(true)
   })
 })
 
@@ -272,21 +308,45 @@ describe('classifyCitingArticle', () => {
 
 describe('parseImpactQuery, impactHref, buildImpactExamples, buildExcerpt', () => {
   it('parse et reconstruit une URL de simulation', () => {
-    const q = parseImpactQuery(
+    const parsed = parseImpactQuery(
       new URLSearchParams('code=CGI&article=197&action=supprimer-subdivision&subdivision=I&depth=2'),
     )
-    expect(q).toEqual({
-      code: 'CGI',
-      article: '197',
-      action: 'supprimer-subdivision',
-      subdivision: 'I',
-      depth: 2,
+    expect(parsed).toEqual({
+      status: 'ok',
+      query: {
+        code: 'CGI',
+        article: '197',
+        action: 'supprimer-subdivision',
+        subdivision: 'I',
+        depth: 2,
+      },
     })
-    if (!q) throw new Error('Expected parsed query')
-    expect(impactHref(q)).toBe(
+    if (parsed.status !== 'ok') throw new Error('Expected valid parsed query')
+    expect(impactHref(parsed.query)).toBe(
       '/impact?code=CGI&article=197&action=supprimer-subdivision&subdivision=I&depth=2',
     )
-    expect(parseImpactQuery(new URLSearchParams())).toBeNull()
+    expect(parseImpactQuery(new URLSearchParams())).toEqual({ status: 'empty' })
+  })
+
+  it('rejette une opération ou une profondeur invalide au lieu de simuler une abrogation', () => {
+    const badAction = parseImpactQuery(new URLSearchParams('code=CGI&article=197&action=modifer'))
+    expect(badAction.status).toBe('invalid')
+    if (badAction.status === 'invalid') {
+      expect(badAction.reason).toBe('invalid_action')
+    }
+
+    const badDepth = parseImpactQuery(new URLSearchParams('code=CGI&article=197&action=abroger&depth=3'))
+    expect(badDepth.status).toBe('invalid')
+    if (badDepth.status === 'invalid') {
+      expect(badDepth.reason).toBe('invalid_depth')
+    }
+
+    // Sans paramètre action, la valeur par défaut reste 'abroger'.
+    const defaultAction = parseImpactQuery(new URLSearchParams('code=CGI&article=197'))
+    expect(defaultAction).toEqual({
+      status: 'ok',
+      query: { code: 'CGI', article: '197', action: 'abroger', subdivision: '', depth: 1 },
+    })
   })
 
   it('filtre les exemples selon les codes disponibles en base', () => {

@@ -37,17 +37,17 @@ L’URL est entièrement partageable et cachable en `GET` (`Cache-Control: publi
 
 Mesures sur 3 exécutions consécutives (1re à froid, 2e et 3e à chaud) via `simulateAmendmentImpact` :
 
-| Scénario | Opération | Profondeur | Temps (ms) | Directs | Détail | Indirects (2 sauts) |
-| --- | --- | :---: | --- | ---: | --- | ---: |
-| CGI art. 197 — subdivision `I` | `supprimer-subdivision` | 1 | 92 / 34 / 32 | 24 | 16 cassés, 8 à relire (CGI 23, CSS 1) | — |
-| CGI art. 197 | `abroger` | 2 | 174 / 133 / 181 | 24 | 24 cassés (CGI 23, CSS 1) | 71 |
-| CSS art. L. 521-1 | `abroger` | 1 | 72 / 50 / 19 | 7 | 7 cassés (CSS 7) | — |
-| CGI art. 4 B | `modifier` | 1 | 194 / 140 / 130 | 58 | 56 à relire, 2 liens sans renvoi (CGI 53, CSS 5) | — |
-| CCH art. L. 302-5 | `abroger` | 1 | 36 / 26 / 44 | 45 | 43 cassés, 2 liens sans renvoi (CCH 38, CGI 7) | — |
+| Scénario                       | Opération               | Profondeur | Temps (ms)      | Directs | Détail                                           | Indirects (2 sauts) |
+| ------------------------------ | ----------------------- | :--------: | --------------- | ------: | ------------------------------------------------ | ------------------: |
+| CGI art. 197 — subdivision `I` | `supprimer-subdivision` |     1      | 92 / 34 / 32    |      24 | 16 cassés, 8 à relire (CGI 23, CSS 1)            |                   — |
+| CGI art. 197                   | `abroger`               |     2      | 174 / 133 / 181 |      24 | 24 cassés (CGI 23, CSS 1)                        |                  71 |
+| CSS art. L. 521-1              | `abroger`               |     1      | 72 / 50 / 19    |       7 | 7 cassés (CSS 7)                                 |                   — |
+| CGI art. 4 B                   | `modifier`              |     1      | 194 / 140 / 130 |      58 | 56 à relire, 2 liens sans renvoi (CGI 53, CSS 5) |                   — |
+| CCH art. L. 302-5              | `abroger`               |     1      | 36 / 26 / 44    |      45 | 43 cassés, 2 liens sans renvoi (CCH 38, CGI 7)   |                   — |
 
 ## Contrôles exécutés
 
-- `nice bun run verify` : vert (`check` / `svelte-check --fail-on-warnings`, `biome check .`, `impeccable`, `bun test` — 573 tests passés dont 20 dans `impact.test.ts`).
+- `nice bun run verify` : vert (`check` / `svelte-check --fail-on-warnings`, `biome check .`, `impeccable`, `bun test` — dont 23 tests dans `impact.test.ts`).
 - `bunx impeccable detect --json` sur les fichiers de `/impact` : `[]` (0 constat).
 - `TMPDIR=~/impeccable-tmp nice bun run impeccable:pages --build` : 33 pages analysées, **0 constat à corriger, 0 consultatif**, 19/19 routes publiques en HTTP 200.
 
