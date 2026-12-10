@@ -1,14 +1,17 @@
 import { describe, expect, test } from 'bun:test'
 import { existsSync, readdirSync } from 'node:fs'
 import { applyQuickEdit, EDITOR_PRESETS } from '#lib/editor-presets.ts'
+import { _createEditorHandlers } from '../../routes/editeur/api/+server.ts'
 import {
   checkEditorSource,
   createEditorDeps,
+  createEditorJobQueue,
   createEditorRateLimiter,
   createSemaphore,
   EDITOR_LIMITS,
   type EditorDeps,
   formValueToLiteral,
+  JOB_ID_PATTERN,
   listEditableFiles,
   literalToFormValue,
   mainScope,
@@ -19,6 +22,7 @@ import {
   parseSandboxOutput,
   podmanRunner,
   readEditableFile,
+  removeTimedOutContainer,
   repoRoot,
   runEditor,
   type SandboxRunOptions,
@@ -245,7 +249,7 @@ describe('débit et concurrence', () => {
 })
 
 describe('runEditor (runner simulé)', () => {
-  function fakeDeps(options: { available?: boolean; timedOut?: boolean } = {}) {
+  function fakeDeps(options: { available?: boolean; timedOut?: boolean; cleanupError?: string } = {}) {
     const calls: SandboxRunOptions[] = []
     const workdirs: string[] = []
     const stdout = `${JSON.stringify({ 'test-results': [{ tests: { scopes: [{ scope_name: 'T', success: true, errors: [] }] } }] })}\n\n@@BDL-RUN@@\n`
@@ -258,7 +262,14 @@ describe('runEditor (runner simulé)', () => {
           calls.push(run)
           workdirs.push(run.workdir)
           expect(readdirSync(run.workdir)).toEqual([noyauFileName])
-          return { exitCode: 0, stdout, stderr: '', durationMs: 5, timedOut: options.timedOut ?? false }
+          return {
+            exitCode: 0,
+            stdout,
+            stderr: '',
+            durationMs: 5,
+            timedOut: options.timedOut ?? false,
+            ...(options.cleanupError ? { cleanupError: options.cleanupError } : {}),
+          }
         },
       },
     }
@@ -330,6 +341,186 @@ describe('runEditor (runner simulé)', () => {
       error: 'timeout',
     })
     for (const dir of slow.workdirs) expect(existsSync(dir)).toBe(false)
+
+    const unconfirmed = fakeDeps({
+      timedOut: true,
+      cleanupError: 'podman rm a échoué (code 125)',
+    })
+    const unconfirmedRes = await runEditor({ file: noyau.file, code: official }, unconfirmed.deps)
+    expect(unconfirmedRes).toMatchObject({ ok: false, error: 'failed' })
+    if (!unconfirmedRes.ok) {
+      expect(unconfirmedRes.messages[0]).toContain('suppression du conteneur')
+      expect(unconfirmedRes.messages[0]).toContain('code 125')
+    }
+  })
+
+  test('nettoyage Podman après timeout : confirmation, code d’erreur, délai dépassé et exception', async () => {
+    const calls: { command: string; args: string[]; timeoutMs: number }[] = []
+    const ok = await removeTimedOutContainer(
+      'bugdeloi-catala-test',
+      async (command, args, timeoutMs) => {
+        calls.push({ command, args, timeoutMs })
+        return { exitCode: 0, stdout: '', stderr: '', durationMs: 2, timedOut: false }
+      },
+      3_000,
+    )
+    expect(ok).toBeNull()
+    expect(calls).toEqual([
+      {
+        command: 'podman',
+        args: ['rm', '--force', '--time=0', '--ignore', 'bugdeloi-catala-test'],
+        timeoutMs: 3_000,
+      },
+    ])
+
+    const nonZero = await removeTimedOutContainer(
+      'bugdeloi-catala-test',
+      async () => ({
+        exitCode: 125,
+        stdout: '',
+        stderr: 'permission denied',
+        durationMs: 2,
+        timedOut: false,
+      }),
+      3_000,
+    )
+    expect(nonZero).toContain('code 125')
+    expect(nonZero).toContain('permission denied')
+
+    const timedOut = await removeTimedOutContainer(
+      'bugdeloi-catala-test',
+      async () => ({ exitCode: 1, stdout: '', stderr: '', durationMs: 3_000, timedOut: true }),
+      3_000,
+    )
+    expect(timedOut).toContain('3 s')
+
+    const rejected = await removeTimedOutContainer(
+      'bugdeloi-catala-test',
+      async () => {
+        throw new Error('ENOENT')
+      },
+      3_000,
+    )
+    expect(rejected).toContain('ENOENT')
+  })
+
+  test('file asynchrone : TTL, borne mémoire et libération différée du créneau', async () => {
+    let clock = 1_000
+    const queue = createEditorJobQueue({ ttlMs: 5_000, maxJobs: 2, now: () => clock })
+    const deferred = Promise.withResolvers<Awaited<ReturnType<typeof runEditor>>>()
+    let settled = false
+
+    const jobId = queue.submit(
+      () => deferred.promise,
+      () => {
+        settled = true
+      },
+    )
+    expect(JOB_ID_PATTERN.test(jobId)).toBe(true)
+    expect(queue.get(jobId)?.status).toBe('pending')
+    expect(settled).toBe(false)
+
+    deferred.resolve({ ok: false, error: 'timeout', messages: ['délai'] })
+    await Bun.sleep(10)
+    expect(settled).toBe(true)
+    expect(queue.get(jobId)).toMatchObject({ status: 'done', result: { ok: false, error: 'timeout' } })
+
+    clock += 1_000
+    const job2 = queue.submit(async () => ({ ok: false, error: 'failed', messages: ['e2'] }))
+    const job3 = queue.submit(async () => ({ ok: false, error: 'failed', messages: ['e3'] }))
+    await Bun.sleep(10)
+    expect(queue.size).toBeLessThanOrEqual(2)
+    expect(queue.get(jobId)).toBeNull()
+    expect(queue.get(job2)).not.toBeNull()
+    expect(queue.get(job3)).not.toBeNull()
+
+    clock += 6_000
+    expect(queue.get(job2)).toBeNull()
+    expect(queue.get(job3)).toBeNull()
+  })
+
+  test('API /editeur/api : POST 202 + GET ?job=…, 400/404, 503 unavailable/busy et libération après exécution', async () => {
+    const stdout = `${JSON.stringify({ 'test-results': [{ tests: { scopes: [{ scope_name: 'T', success: true, errors: [] }] } }] })}\n\n@@BDL-RUN@@\n`
+    const runStarted = Promise.withResolvers<void>()
+    const finishRun = Promise.withResolvers<void>()
+    const deps: EditorDeps = {
+      root,
+      officialCache: createEditorDeps().officialCache,
+      runner: {
+        available: async () => true,
+        run: async (): Promise<SandboxRunResult> => {
+          runStarted.resolve()
+          await finishRun.promise
+          return { exitCode: 0, stdout, stderr: '', durationMs: 5, timedOut: false }
+        },
+      },
+    }
+    const { POST, GET, slots } = _createEditorHandlers(deps, { concurrency: 1, perMinute: 10 })
+    const makePost = (payload: unknown) =>
+      POST({
+        request: new Request('http://localhost/editeur/api', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
+        getClientAddress: () => '127.0.0.1',
+      } as Parameters<typeof POST>[0])
+    const makeGet = (query: string) =>
+      GET({
+        url: new URL(`http://localhost/editeur/api${query}`),
+      } as Parameters<typeof GET>[0])
+
+    const res = await makePost({ file: noyau.file, code: official, scenario: null })
+    expect(res.status).toBe(202)
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    const accepted = (await res.json()) as { ok: true; status: 'pending'; jobId: string }
+    expect(accepted.ok).toBe(true)
+    expect(accepted.status).toBe('pending')
+    expect(JOB_ID_PATTERN.test(accepted.jobId)).toBe(true)
+    expect(slots.active).toBe(1)
+
+    const busyRes = await makePost({ file: noyau.file, code: official, scenario: null })
+    expect(busyRes.status).toBe(503)
+    expect(busyRes.headers.get('retry-after')).toBe('5')
+    expect(await busyRes.json()).toMatchObject({ ok: false, error: 'busy' })
+
+    const pendingRes = await makeGet(`?job=${accepted.jobId}`)
+    expect(pendingRes.status).toBe(200)
+    expect(pendingRes.headers.get('cache-control')).toBe('no-store')
+    expect(await pendingRes.json()).toEqual({ ok: true, status: 'pending' })
+
+    const invalidIdRes = await makeGet('?job=not-a-valid-id')
+    expect(invalidIdRes.status).toBe(400)
+    expect(invalidIdRes.headers.get('cache-control')).toBe('no-store')
+
+    const unknownIdRes = await makeGet(`?job=${'a'.repeat(32)}`)
+    expect(unknownIdRes.status).toBe(404)
+    expect(unknownIdRes.headers.get('cache-control')).toBe('no-store')
+
+    await runStarted.promise
+    finishRun.resolve()
+    for (let i = 0; i < 50 && slots.active > 0; i++) await Bun.sleep(10)
+    expect(slots.active).toBe(0)
+
+    const doneRes = await makeGet(`?job=${accepted.jobId}`)
+    expect(doneRes.status).toBe(200)
+    expect(doneRes.headers.get('cache-control')).toBe('no-store')
+    expect(await doneRes.json()).toMatchObject({ ok: true, identical: true })
+
+    // Sandbox indisponible : 503 unavailable sans lancer de job ni prendre de créneau
+    const unavailableHandlers = _createEditorHandlers(fakeDeps({ available: false }).deps, { concurrency: 1 })
+    const unavailRes = await unavailableHandlers.POST({
+      request: new Request('http://localhost/editeur/api', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ file: noyau.file, code: official, scenario: null }),
+      }),
+      getClientAddress: () => '127.0.0.1',
+    } as Parameters<typeof POST>[0])
+    expect(unavailRes.status).toBe(503)
+    expect(await unavailRes.json()).toMatchObject({ ok: false, error: 'unavailable' })
+    expect(unavailableHandlers.slots.active).toBe(0)
+    expect(unavailableHandlers.jobs.size).toBe(0)
   })
 
   test('commentaires HTML éditoriaux exclus de la citation LEGI (y compris multi-lignes)', () => {

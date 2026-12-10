@@ -478,7 +478,7 @@ export function parseRunOutputs(text: string): ScenarioOutput[] {
   return outputs
 }
 
-/** Réponse de l'API `/editeur/api`. */
+/** Réponse de l'API `/editeur/api` une fois l'essai terminé ou refusé. */
 export type EditorResponse =
   | {
       ok: true
@@ -492,3 +492,13 @@ export type EditorResponse =
       error: 'rejected' | 'invalid' | 'unavailable' | 'busy' | 'rate_limited' | 'timeout' | 'failed'
       messages: string[]
     }
+
+/** Réponse intermédiaire tant que l'essai tourne hors de la requête HTTP (`202` ou `GET ?job=…`). */
+export interface EditorPendingResponse {
+  ok: true
+  status: 'pending'
+  jobId?: string
+}
+
+/** Réponse renvoyée par `POST /editeur/api` et `GET /editeur/api?job=…`. */
+export type EditorApiResponse = EditorPendingResponse | EditorResponse

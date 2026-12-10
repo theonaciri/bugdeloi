@@ -1,10 +1,13 @@
 <script lang="ts">
+import { onDestroy } from 'svelte'
 import Term from '#lib/components/Term.svelte'
 import {
   applyQuickEdit,
   changedHunk,
   DIAGNOSTIC_LABELS,
+  type EditorApiResponse,
   type EditorDiagnostic,
+  type EditorPendingResponse,
   type EditorResponse,
   type QuickEdit,
   type TestChange,
@@ -40,8 +43,54 @@ let editor = $state<HTMLTextAreaElement | null>(null)
 
 const draftKey = $derived(JSON.stringify([data.file.path, code, values]))
 const activeResult = $derived(result && resultKey === draftKey ? result : null)
+const statusNotice = $derived(
+  running
+    ? 'Exécution de la version officielle et de votre version dans la sandbox Catala…'
+    : activeResult
+      ? activeResult.ok
+        ? 'Résultats prêts.'
+        : 'L’essai n’a pas abouti.'
+      : notice,
+)
 const hunk = $derived(changedHunk(data.official, code))
 const modifiedLines = $derived(hunk ? Math.max(hunk.removed.length, hunk.added.length) : 0)
+
+const POLL_INTERVAL_MS = 300
+const MAX_POLL_ATTEMPTS = 200
+let activeRun: { key: string; controller: AbortController } | null = null
+
+$effect(() => {
+  const currentKey = draftKey
+  if (activeRun && activeRun.key !== currentKey) {
+    activeRun.controller.abort()
+  }
+})
+
+onDestroy(() => {
+  activeRun?.controller.abort()
+})
+
+function isPendingResponse(body: EditorApiResponse | null): body is EditorPendingResponse {
+  return Boolean(body?.ok && 'status' in body && body.status === 'pending')
+}
+
+function waitMs(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'))
+      return
+    }
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(new DOMException('Aborted', 'AbortError'))
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
 
 const CHANGE_LABELS: Record<TestChange, string> = {
   cassé: 'Cassé',
@@ -65,6 +114,7 @@ function applyEdit(edit: QuickEdit) {
     notice = `« ${edit.label} » ne s’applique pas : l’extrait visé a déjà été modifié. Rétablissez la version officielle puis réessayez.`
     return
   }
+  activeRun?.controller.abort()
   code = next
   if (edit.scenario) Object.assign(values, edit.scenario)
   notice = `Modification appliquée : ${edit.description} À observer : ${edit.watch}`
@@ -73,6 +123,7 @@ function applyEdit(edit: QuickEdit) {
 }
 
 function reset() {
+  activeRun?.controller.abort()
   code = data.official
   for (const field of data.scenario.fields) values[field.name] = field.value
   notice = 'Version officielle rétablie.'
@@ -99,42 +150,81 @@ async function submit(event: SubmitEvent) {
   const sentFile = data.file.path
   const sentCode = code
   const sentScenario = data.scenario.unsupported ? null : { ...values }
+  const controller = new AbortController()
+  activeRun = { key: sentKey, controller }
   running = true
   result = null
   resultKey = null
-  notice = 'Exécution de la version officielle et de votre version dans la sandbox Catala…'
+  notice = ''
   try {
     const response = await fetch('/editeur/api', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
+      signal: controller.signal,
       body: JSON.stringify({
         file: sentFile,
         code: sentCode,
         scenario: sentScenario,
       }),
     })
-    const body = (await response.json().catch(() => null)) as EditorResponse | null
-    if (draftKey !== sentKey) {
-      notice = 'Le brouillon a changé pendant l’essai : relancez un essai pour voir des résultats à jour.'
+    const initialBody = (await response.json().catch(() => null)) as EditorApiResponse | null
+    let finalStatus = response.status
+    let finalBody: EditorResponse | null = null
+
+    if (isPendingResponse(initialBody) && initialBody.jobId) {
+      const jobId = initialBody.jobId
+      let stillPending = true
+      for (let attempt = 0; attempt < MAX_POLL_ATTEMPTS; attempt++) {
+        await waitMs(POLL_INTERVAL_MS, controller.signal)
+        const pollResponse = await fetch(`/editeur/api?job=${encodeURIComponent(jobId)}`, {
+          signal: controller.signal,
+        })
+        finalStatus = pollResponse.status
+        const pollBody = (await pollResponse.json().catch(() => null)) as EditorApiResponse | null
+        if (isPendingResponse(pollBody)) continue
+        stillPending = false
+        finalBody = pollBody
+        break
+      }
+      if (stillPending) {
+        finalBody = {
+          ok: false,
+          error: 'timeout',
+          messages: ['Le suivi de l’essai a expiré. Relancez l’essai.'],
+        }
+      }
+    } else if (!isPendingResponse(initialBody)) {
+      finalBody = initialBody
+    }
+
+    if (controller.signal.aborted || draftKey !== sentKey) {
+      if (!notice && draftKey !== sentKey) {
+        notice = 'Le brouillon a changé pendant l’essai : relancez un essai pour voir des résultats à jour.'
+      }
       return
     }
-    result = body ?? {
+    result = finalBody ?? {
       ok: false,
       error: 'failed',
-      messages: [`Réponse inattendue du serveur (${response.status}).`],
+      messages: [`Réponse inattendue du serveur (${finalStatus}).`],
     }
     resultKey = sentKey
-    notice = result.ok ? 'Résultats prêts.' : 'L’essai n’a pas abouti.'
+    notice = ''
   } catch {
-    if (draftKey !== sentKey) {
-      notice = 'Le brouillon a changé pendant l’essai : relancez un essai pour voir des résultats à jour.'
+    if (controller.signal.aborted || draftKey !== sentKey) {
+      if (!notice && draftKey !== sentKey) {
+        notice = 'Le brouillon a changé pendant l’essai : relancez un essai pour voir des résultats à jour.'
+      }
       return
     }
     result = { ok: false, error: 'failed', messages: ['Le serveur est injoignable.'] }
     resultKey = sentKey
-    notice = 'L’essai n’a pas abouti.'
+    notice = ''
   } finally {
-    running = false
+    if (activeRun?.controller === controller) {
+      activeRun = null
+      running = false
+    }
   }
 }
 
@@ -408,7 +498,7 @@ const stableTests = $derived(
           : 'Aucun cas d’oracle indépendant pour ce fichier : seuls ses tests sont exécutés.'}
       </p>
     </div>
-    <p class="mt-3 max-w-[54ch] text-sm text-ink" role="status" aria-live="polite">{notice}</p>
+    <p class="mt-3 max-w-[54ch] text-sm text-ink" role="status" aria-live="polite">{statusNotice}</p>
   </div>
 </form>
 

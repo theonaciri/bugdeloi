@@ -9,12 +9,12 @@ Famille Anthropic, modèle déclaré `claude-opus-5-5` (09/12/2026).
 
 ## Architecture
 
-| Élément          | Fichier                                                       | Rôle                                                                                                              |
-| ---------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Page             | `apps/web/src/routes/editeur/+page.server.ts`, `+page.svelte` | Liste des fichiers, texte cité, éditeur, scénario, résultats. Page sans base de données, cachable (`CACHE.data`). |
-| API              | `apps/web/src/routes/editeur/api/+server.ts`                  | `POST` JSON `{ file, code, scenario }`. Quota par IP, sémaphore, `Cache-Control: no-store`.                       |
-| Logique serveur  | `apps/web/src/lib/server/editor-sandbox.ts`                   | Corpus, liste blanche, scénario typé, oracles, exécution et lecture des sorties de Clerk.                         |
-| Logique partagée | `apps/web/src/lib/editor-presets.ts`                          | Préréglages, modifications rapides, écart textuel, classement des messages Catala, comparaison avant / après.     |
+| Élément          | Fichier                                                       | Rôle                                                                                                                                                                                                               |
+| ---------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Page             | `apps/web/src/routes/editeur/+page.server.ts`, `+page.svelte` | Liste des fichiers, texte cité, éditeur, scénario, résultats. Page sans base de données, cachable (`CACHE.data`).                                                                                                  |
+| API              | `apps/web/src/routes/editeur/api/+server.ts`                  | `POST` JSON `{ file, code, scenario }` → `202 Accepted` `{ ok: true, status: 'pending', jobId }`, puis `GET ?job=<jobId>`. Quota par IP, sémaphore, file en mémoire bornée (TTL 5 min), `Cache-Control: no-store`. |
+| Logique serveur  | `apps/web/src/lib/server/editor-sandbox.ts`                   | Corpus, liste blanche, scénario typé, oracles, exécution et lecture des sorties de Clerk.                                                                                                                          |
+| Logique partagée | `apps/web/src/lib/editor-presets.ts`                          | Préréglages, modifications rapides, écart textuel, classement des messages Catala, comparaison avant / après.                                                                                                      |
 
 Déroulé d'un essai :
 
@@ -46,24 +46,25 @@ to define »), assertion non satisfaite (valeur calculée et valeur attendue), a
 est classé : cassé, nouveau, réparé, retiré, échec inchangé, inchangé. Les numéros de ligne renvoient au
 fichier soumis et sélectionnent la ligne dans l'éditeur.
 
-Le runner est chargé à l'exécution par `import()` depuis `packages/runner/src/index.ts` (racine du dépôt
-trouvée depuis `process.cwd()`), sans être embarqué dans le build : `readImageLock` lit
-`infra/catala/image.lock.json` relativement à son propre fichier. `apps/web` ne déclare donc pas de
-nouvelle dépendance.
+Le runner (`podmanRunner`, dans `apps/web/src/lib/server/editor-sandbox.ts`) résout directement
+`infra/catala/image.lock.json` depuis la racine du dépôt et lance Podman rootless de manière
+strictement asynchrone (`spawn`, jamais `spawnSync`). `apps/web` ne déclare donc pas de dépendance
+supplémentaire sur `@bugdeloi/runner`.
 
 ## Limites de sécurité
 
-| Limite              | Valeur                                                                                                                                               | Où                                |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Sandbox             | Podman rootless, `--network=none`, `--read-only`, `--cap-drop=ALL`, `no-new-privileges`, utilisateur 65534, 128 processus, image épinglée par digest | `@bugdeloi/runner`                |
-| Délai par exécution | 10 s (conteneur tué au-delà, réponse `504`)                                                                                                          | `EDITOR_LIMITS.timeoutMs`         |
-| Budget par requête  | Au plus 2 exécutions sandbox par `POST` (20 s au plus, reprise sans annexe comprise) ; sonde Podman asynchrone bornée à 2,5 s                        | `EDITOR_LIMITS.maxRunsPerRequest` |
-| Mémoire, CPU        | 512 Mio, 1 CPU                                                                                                                                       | `EDITOR_LIMITS`                   |
-| Taille du fichier   | 64 Kio, ou taille officielle + 16 Kio pour les plus gros articles, plafond 256 Kio                                                                   | `maxSourceBytes`                  |
-| Corps de requête    | 2 × plafond + 16 Kio, validé par schéma avant acquisition d'un créneau                                                                               | `api/+server.ts`                  |
-| Concurrence         | 2 essais simultanés sur l'hôte, sinon `503` et `Retry-After: 5`                                                                                      | `createSemaphore`                 |
-| Débit               | 6 essais par IP et par minute (IP de `CF-Connecting-IP` en production), sinon `429`                                                                  | `createEditorRateLimiter`         |
-| Stockage            | aucun : dossier parent privé `0700` contenant le sous-dossier monté `0755`, supprimé dans un `finally`, rien en base ni dans les journaux            | `executeOnce`                     |
+| Limite               | Valeur                                                                                                                                                                                                        | Où                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Sandbox              | Podman rootless, `--network=none`, `--read-only`, `--cap-drop=ALL`, `no-new-privileges`, utilisateur 65534, 128 processus, image épinglée par digest                                                          | `podmanRunner`, `apps/web/src/lib/server/editor-sandbox.ts` |
+| Délai par exécution  | 10 s (conteneur tué par `podman rm --force` attendu 3 s au plus avant libération du créneau ; `504` si confirmé, `500` explicite sinon)                                                                       | `EDITOR_LIMITS.timeoutMs`, `cleanupTimeoutMs`               |
+| Exécution asynchrone | `POST` valide la requête, la liste blanche §8 et `runner.available()`, met l'essai en file en mémoire (TTL 5 min, 128 entrées max) et répond `202` ; suivi par `GET ?job=<jobId>` (`Cache-Control: no-store`) | `api/+server.ts`, `createEditorJobQueue`                    |
+| Budget par essai     | Au plus 2 exécutions sandbox par essai (20 s au plus, reprise sans annexe comprise) ; sonde Podman asynchrone bornée à 2,5 s                                                                                  | `EDITOR_LIMITS.maxRunsPerRequest`                           |
+| Mémoire, CPU         | 512 Mio, 1 CPU                                                                                                                                                                                                | `EDITOR_LIMITS`                                             |
+| Taille du fichier    | 64 Kio, ou taille officielle + 16 Kio pour les plus gros articles, plafond 256 Kio                                                                                                                            | `maxSourceBytes`                                            |
+| Corps de requête     | 2 × plafond + 16 Kio, validé par schéma avant acquisition d'un créneau                                                                                                                                        | `api/+server.ts`                                            |
+| Concurrence          | 2 essais simultanés sur l'hôte, sinon `503` et `Retry-After: 5`                                                                                                                                               | `createSemaphore`                                           |
+| Débit                | 6 essais par IP et par minute (IP de `CF-Connecting-IP` en production), sinon `429`                                                                                                                           | `createEditorRateLimiter`                                   |
+| Stockage             | aucun : dossier parent privé `0700` contenant le sous-dossier monté `0755`, supprimé dans un `finally`, rien en base ni dans les journaux                                                                     | `executeOnce`                                               |
 
 Liste blanche appliquée avant exécution (`checkEditorSource`) :
 
@@ -102,11 +103,13 @@ cassés), âge minimal à 16 ans (1 test cassé, scénario de « Inéligible » 
   `503 unavailable` sans rien exécuter, et la page reste servie. Activer les essais demande soit
   d'assouplir ce service, soit un petit service local dédié (même runner, socket Unix) appelé par le site.
   Ce changement touche `infra/` et la sécurité : il sort du périmètre de cette PR.
-- **AGENTS.md §9.3.** Chaque exécution sandbox est bornée à 10 s et chaque requête `POST` est plafonnée
-  à deux exécutions au total (20 s au plus, reprise sans annexe comprise), avec sémaphore, quota et sonde
-  Podman asynchrone bornée à 2,5 s. La règle « aucune tâche longue dans une requête HTTP » vise les tâches
-  non bornées ; une file pg-boss avec réponse par SSE reste possible si la charge l'exige.
-- Les pages publiques sont cachées à l'edge ; seul `POST /editeur/api` touche l'origine.
+- **AGENTS.md §9.3.** Aucune exécution sandbox ne tourne dans la requête HTTP : `POST /editeur/api`
+  valide la requête, la liste blanche §8, le quota, le sémaphore et `runner.available()`, puis met
+  l'essai en file en mémoire (`202 Accepted` + `jobId` opaque, TTL 5 min, file bornée) et libère le
+  créneau uniquement après la fin de l'exécution et du nettoyage `podman rm`. La page suit l'avancement
+  par `GET /editeur/api?job=<jobId>` (~300 ms, annulé dès que l'utilisateur édite ou quitte la page).
+  Une file pg-boss avec SSE reste possible si la charge l'exige.
+- Les pages publiques sont cachées à l'edge ; seuls `POST` et `GET /editeur/api` touchent l'origine.
 - `scripts/smoke-web.ts`, l'accueil, `/perspectives` et `docs/STATUS.md` ne mentionnent pas encore
   `/editeur` (mis à jour après fusion).
 

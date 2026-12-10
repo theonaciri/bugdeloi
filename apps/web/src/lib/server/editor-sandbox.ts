@@ -1,13 +1,13 @@
 /**
  * Éditeur de loi en ligne (`/editeur`) : lecture des traductions du corpus, liste blanche (AGENTS.md §8),
  * scénario typé, cas d'oracle et exécution bornée de `clerk test` / `clerk run` dans la sandbox Catala
- * (`@bugdeloi/runner` : Podman rootless, `--network=none --read-only`, image épinglée par digest).
+ * (`podmanRunner` : Podman rootless, `--network=none --read-only`, image épinglée par digest).
  *
  * Le code soumis n'est jamais stocké : il est écrit dans un dossier temporaire supprimé dans un
  * `finally`, et seule la réponse JSON en garde la trace. Voir `docs/notes/editeur-en-ligne.md`.
  */
 import { spawn } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { isIP } from 'node:net'
@@ -46,9 +46,15 @@ export const EDITOR_LIMITS = {
   maxBytes: 256 * 1024,
   /** Délai d'une exécution dans la sandbox. */
   timeoutMs: 10_000,
+  /** Délai maximal pour confirmer `podman rm --force` après un dépassement de délai. */
+  cleanupTimeoutMs: 3_000,
   /** Délai maximal de la sonde Podman / résolution d'image (asynchrone). */
   probeTimeoutMs: 2_500,
-  /** Exécutions sandbox au plus par requête HTTP (reprise sans annexe comprise). */
+  /** Durée de conservation en mémoire d'un résultat d'essai avant expiration (5 min). */
+  jobTtlMs: 5 * 60_000,
+  /** Nombre maximal d'essais conservés simultanément en mémoire. */
+  maxJobs: 128,
+  /** Exécutions sandbox au plus par essai (reprise sans annexe comprise). */
   maxRunsPerRequest: 2,
   memoryMb: 512,
   cpus: 1,
@@ -586,6 +592,8 @@ export interface SandboxRunResult {
   durationMs: number
   timedOut: boolean
   truncated?: boolean
+  /** Renseigné si le nettoyage du conteneur après timeout n'a pas pu être confirmé. */
+  cleanupError?: string
 }
 
 export interface SandboxRunner {
@@ -600,7 +608,7 @@ function execAsync(
   command: string,
   args: string[],
   timeoutMs: number,
-  onTimeout?: () => void,
+  onTimeout?: () => Promise<string | null>,
 ): Promise<SandboxRunResult> {
   return new Promise((resolvePromise, rejectPromise) => {
     const started = performance.now()
@@ -614,10 +622,20 @@ function execAsync(
     const outDecoder = new TextDecoder('utf-8')
     const errDecoder = new TextDecoder('utf-8')
     let timedOut = false
+    let cleanupPromise: Promise<string | null> | null = null
     const timer = setTimeout(() => {
       timedOut = true
       child.kill('SIGKILL')
-      onTimeout?.()
+      if (onTimeout) {
+        cleanupPromise = Promise.resolve()
+          .then(() => onTimeout())
+          .then((err) => err ?? null)
+          .catch((error: unknown) =>
+            error instanceof Error && error.message
+              ? `échec du nettoyage (${error.message.slice(0, 200)})`
+              : 'échec du nettoyage du conteneur',
+          )
+      }
     }, timeoutMs)
 
     child.stdout?.on('data', (chunk: Buffer) => {
@@ -650,16 +668,48 @@ function execAsync(
       clearTimeout(timer)
       stdout += outDecoder.decode()
       stderr += errDecoder.decode()
-      resolvePromise({
-        exitCode: code ?? 1,
-        stdout,
-        stderr,
-        durationMs: Math.round(performance.now() - started),
-        timedOut,
-        truncated: outTruncated || errTruncated,
-      })
+      const finish = (cleanupError: string | null) => {
+        resolvePromise({
+          exitCode: code ?? 1,
+          stdout,
+          stderr,
+          durationMs: Math.round(performance.now() - started),
+          timedOut,
+          truncated: outTruncated || errTruncated,
+          ...(cleanupError ? { cleanupError } : {}),
+        })
+      }
+      if (cleanupPromise) void cleanupPromise.then(finish)
+      else finish(null)
     })
   })
+}
+
+/**
+ * Supprime un conteneur Podman après dépassement de délai et attend la confirmation (délai borné).
+ * Retourne `null` lorsque la suppression est confirmée, ou un message explicite en cas d'échec.
+ */
+export async function removeTimedOutContainer(
+  name: string,
+  exec: (command: string, args: string[], timeoutMs: number) => Promise<SandboxRunResult> = execAsync,
+  timeoutMs: number = EDITOR_LIMITS.cleanupTimeoutMs,
+): Promise<string | null> {
+  try {
+    const res = await exec('podman', ['rm', '--force', '--time=0', '--ignore', name], timeoutMs)
+    if (res.timedOut) {
+      return `la suppression forcée du conteneur a dépassé ${timeoutMs / 1000} s`
+    }
+    if (res.exitCode !== 0) {
+      const detail = cleanMessage(res.stderr || res.stdout).slice(0, 200)
+      return detail
+        ? `podman rm a échoué (code ${res.exitCode} : ${detail})`
+        : `podman rm a échoué (code ${res.exitCode})`
+    }
+    return null
+  } catch (error) {
+    const detail = error instanceof Error ? error.message.slice(0, 200) : ''
+    return detail ? `échec de podman rm (${detail})` : 'échec de podman rm'
+  }
 }
 
 async function resolveImageAsync(root: string, timeoutMs: number): Promise<string | null> {
@@ -776,9 +826,7 @@ export function podmanRunner(root = repoRoot()): SandboxRunner {
           ...options.command,
         ],
         remainingMs,
-        () => {
-          void execAsync('podman', ['rm', '--force', '--time=0', '--ignore', name], 3_000).catch(() => {})
-        },
+        () => removeTimedOutContainer(name),
       )
     },
   }
@@ -910,8 +958,15 @@ async function executeOnce(
       cpus: EDITOR_LIMITS.cpus,
       network: false,
     })
-    if (result.timedOut)
+    if (result.timedOut) {
+      if (result.cleanupError) {
+        console.error('[editeur] suppression de conteneur non confirmée :', result.cleanupError)
+        throw new EditorFailure(
+          `L’exécution a dépassé ${EDITOR_LIMITS.timeoutMs / 1000} s et la suppression du conteneur n’a pas pu être confirmée (${result.cleanupError}).`,
+        )
+      }
       throw new EditorTimeout(`L’exécution a dépassé ${EDITOR_LIMITS.timeoutMs / 1000} s et a été arrêtée.`)
+    }
     if (result.truncated)
       throw new EditorFailure('La sortie du bac à sable a dépassé la limite autorisée et a été tronquée.')
     const parsed = parseSandboxOutput(result.stdout, {
@@ -1099,20 +1154,112 @@ export function parseEditorPayload(
   return { ok: true, value: { file: record.file, code: record.code, scenario } }
 }
 
-/** Compare la version officielle et la version modifiée d'un fichier du corpus. */
-export async function runEditor(request: EditorRequest, deps: EditorDeps): Promise<EditorResponse> {
+/** File en mémoire bornée des essais asynchrones (`POST` -> `202`, suivi par `GET ?job=…`). */
+export const JOB_ID_PATTERN = /^[a-f0-9]{32}$/u
+
+export type EditorJobEntry =
+  | { status: 'pending'; createdAt: number; updatedAt: number }
+  | { status: 'done'; createdAt: number; updatedAt: number; result: EditorResponse }
+
+export function createEditorJobQueue(options: { ttlMs?: number; maxJobs?: number; now?: () => number } = {}) {
+  const ttlMs = options.ttlMs ?? EDITOR_LIMITS.jobTtlMs
+  const maxJobs = options.maxJobs ?? EDITOR_LIMITS.maxJobs
+  const nowFn = options.now ?? (() => Date.now())
+  const jobs = new Map<string, EditorJobEntry>()
+
+  const prune = (now = nowFn()) => {
+    for (const [id, entry] of jobs) {
+      if (now - entry.updatedAt > ttlMs) jobs.delete(id)
+    }
+    if (jobs.size > maxJobs) {
+      for (const [id, entry] of jobs) {
+        if (jobs.size <= maxJobs) break
+        if (entry.status === 'done') jobs.delete(id)
+      }
+      for (const id of jobs.keys()) {
+        if (jobs.size <= maxJobs) break
+        jobs.delete(id)
+      }
+    }
+  }
+
+  return {
+    submit(run: () => Promise<EditorResponse>, onSettled?: () => void): string {
+      const started = nowFn()
+      prune(started)
+      const jobId = randomBytes(16).toString('hex')
+      jobs.set(jobId, { status: 'pending', createdAt: started, updatedAt: started })
+      prune(started)
+      void (async () => {
+        try {
+          const result = await run()
+          jobs.set(jobId, { status: 'done', createdAt: started, updatedAt: nowFn(), result })
+        } catch (error) {
+          console.error('[editeur] essai asynchrone en échec :', error)
+          jobs.set(jobId, {
+            status: 'done',
+            createdAt: started,
+            updatedAt: nowFn(),
+            result: { ok: false, error: 'failed', messages: ['L’exécution a échoué côté serveur.'] },
+          })
+        } finally {
+          onSettled?.()
+          prune(nowFn())
+        }
+      })()
+      return jobId
+    },
+    get(jobId: string): EditorJobEntry | null {
+      const now = nowFn()
+      prune(now)
+      if (!JOB_ID_PATTERN.test(jobId)) return null
+      const entry = jobs.get(jobId)
+      if (!entry) return null
+      if (now - entry.updatedAt > ttlMs) {
+        jobs.delete(jobId)
+        return null
+      }
+      return entry
+    },
+    get size() {
+      return jobs.size
+    },
+  }
+}
+
+export interface PreparedEditorRun {
+  file: string
+  fileName: string
+  official: string
+  code: string
+  scenario: string | null
+}
+
+/**
+ * Valide une requête d'essai (schéma, fichier du corpus, liste blanche §8, scénario, disponibilité
+ * de la sandbox) sans lancer d'exécution longue.
+ */
+export async function prepareEditorRun(
+  request: EditorRequest,
+  deps: EditorDeps,
+): Promise<
+  { ok: true; prepared: PreparedEditorRun } | { ok: false; response: Extract<EditorResponse, { ok: false }> }
+> {
   const parsedPayload = parseEditorPayload(request)
   if (!parsedPayload.ok) {
     const isCodeError = parsedPayload.messages.some((m) => m.includes('« code »'))
-    return { ok: false, error: isCodeError ? 'rejected' : 'invalid', messages: parsedPayload.messages }
+    return {
+      ok: false,
+      response: { ok: false, error: isCodeError ? 'rejected' : 'invalid', messages: parsedPayload.messages },
+    }
   }
   const { file, code: rawCode, scenario: rawScenario } = parsedPayload.value
   const official = readEditableFile(file, deps.root ?? undefined)
   const fileName = file.split('/').at(-1) ?? ''
   if (official === null || !FILE_NAME.test(fileName))
-    return { ok: false, error: 'invalid', messages: ['Fichier inconnu.'] }
+    return { ok: false, response: { ok: false, error: 'invalid', messages: ['Fichier inconnu.'] } }
   const rejected = checkEditorSource(rawCode, official)
-  if (rejected.length) return { ok: false, error: 'rejected', messages: rejected }
+  if (rejected.length) return { ok: false, response: { ok: false, error: 'rejected', messages: rejected } }
   const code = rawCode.replace(/\r\n/gu, '\n')
 
   const form = scenarioForm(official, findPreset(file)?.scenarioScope ?? null)
@@ -1121,16 +1268,28 @@ export async function runEditor(request: EditorRequest, deps: EditorDeps): Promi
     try {
       scenario = scenarioBlock(form, rawScenario)
     } catch (error) {
-      return { ok: false, error: 'invalid', messages: [(error as Error).message] }
+      return { ok: false, response: { ok: false, error: 'invalid', messages: [(error as Error).message] } }
     }
   }
   if (!(await deps.runner.available()))
     return {
       ok: false,
-      error: 'unavailable',
-      messages: ['La sandbox Catala n’est pas disponible sur cette instance. Aucun code n’a été exécuté.'],
+      response: {
+        ok: false,
+        error: 'unavailable',
+        messages: ['La sandbox Catala n’est pas disponible sur cette instance. Aucun code n’a été exécuté.'],
+      },
     }
 
+  return { ok: true, prepared: { file, fileName, official, code, scenario } }
+}
+
+/** Exécute dans la sandbox un essai déjà validé par `prepareEditorRun`. */
+export async function executePreparedEditorRun(
+  prepared: PreparedEditorRun,
+  deps: EditorDeps,
+): Promise<EditorResponse> {
+  const { file, fileName, official, code, scenario } = prepared
   const appendix: Appendix = { oracles: oraclesFor(official, deps.root ?? undefined), scenario }
   const budget = { remaining: EDITOR_LIMITS.maxRunsPerRequest }
   try {
@@ -1160,4 +1319,11 @@ export async function runEditor(request: EditorRequest, deps: EditorDeps): Promi
     console.error('[editeur]', error)
     return { ok: false, error: 'failed', messages: ['L’exécution a échoué côté serveur.'] }
   }
+}
+
+/** Compare la version officielle et la version modifiée d'un fichier du corpus. */
+export async function runEditor(request: EditorRequest, deps: EditorDeps): Promise<EditorResponse> {
+  const prepared = await prepareEditorRun(request, deps)
+  if (!prepared.ok) return prepared.response
+  return executePreparedEditorRun(prepared.prepared, deps)
 }
