@@ -27,12 +27,24 @@ const ORDINALS = [
 ]
 const PARAGRAPH = `(?:${ORDINALS.join('|')}|second|dernier|avant-dernier|\\d+(?:er|e|ème)) alinéa`
 const SUFFIX = '(?:bis|ter|quater|quinquies|sexies|septies|octies|nonies|decies)'
-const LABEL = `(?:${PARAGRAPH}|(?:[IVXLCDM]+|[A-Z]|\\d+°?|[a-z])(?: ${SUFFIX})?)`
+const LABEL = `(?:${PARAGRAPH}|(?:[IVXLCDM]+|[A-BE-HJKN-UWYZ]|\\d+°?|[a-z])(?: ${SUFFIX})?)(?![\\p{L}\\d°\\x27])`
 const CONNECTOR = " (?:du |de la |de l')"
 const INTRO = "(?:à la |à l'|au |du |de la |de l'|le |la |l'|son )"
-const CHAIN = `(?<![\\p{L}\\d’\\x27])${INTRO}(?<path>${LABEL}(?:${CONNECTOR}${LABEL})*)`
-const EXPLICIT = new RegExp(`${CHAIN + CONNECTOR}$`, 'u')
-const SELF = new RegExp(`${CHAIN}(?: du présent article|(?![ \\p{L}\\d°-]|\\s*[\\x27"»]))`, 'gu')
+const CHAIN = new RegExp(`(?<![\\p{L}\\d’\\x27])${INTRO}(?<path>${LABEL}(?:${CONNECTOR}${LABEL})*)`, 'gu')
+const CONNECTOR_AT_END = new RegExp(`${CONNECTOR}$`, 'u')
+const SELF_TAIL = /^(?: du présent article|(?![ \p{L}\d°-]|\s*[\x27"»]))/u
+
+function matchExplicitPrefix(prefix: string): { index: number; path: string } | null {
+  const trailing = CONNECTOR_AT_END.exec(prefix)
+  if (!trailing) return null
+  const body = prefix.slice(0, trailing.index)
+  for (const match of body.matchAll(CHAIN)) {
+    if (match.index + match[0].length === body.length && match.groups?.path) {
+      return { index: match.index, path: match.groups.path }
+    }
+  }
+  return null
+}
 const HISTORICAL = new Set([
   'redaction_anterieure',
   'en_vigueur_avant',
@@ -196,8 +208,8 @@ function referencesIn(
   const citations = extractCitations(paragraph).filter((citation) => !isQuoted(citation.matchStart))
   for (const [index, citation] of citations.entries()) {
     if (citation.listSize !== 1) continue
-    const prefix = EXPLICIT.exec(paragraph.slice(0, citation.matchStart))
-    const rawPath = prefix?.groups?.path
+    const prefix = matchExplicitPrefix(paragraph.slice(0, citation.matchStart))
+    const rawPath = prefix?.path
     const alineaRange =
       prefix &&
       /(?:premier|deuxième|troisième|\d+e) à dernier alinéas? ?$/u.test(
@@ -245,8 +257,8 @@ function referencesIn(
   }
   for (const rel of extractRelativeArticleRefs(paragraph)) {
     if (isQuoted(rel.matchStart) || rel.count !== 1) continue
-    const prefix = EXPLICIT.exec(paragraph.slice(0, rel.matchStart))
-    const rawPath = prefix?.groups?.path
+    const prefix = matchExplicitPrefix(paragraph.slice(0, rel.matchStart))
+    const rawPath = prefix?.path
     const alineaRange =
       prefix &&
       /(?:premier|deuxième|troisième|\d+e) à dernier alinéas? ?$/u.test(
@@ -267,11 +279,14 @@ function referencesIn(
       implicitRelative: rel.raw,
     })
   }
-  for (const match of paragraph.matchAll(SELF)) {
+  for (const match of paragraph.matchAll(CHAIN)) {
     if (isQuoted(match.index)) continue
+    const chainEnd = match.index + match[0].length
+    const tailMatch = SELF_TAIL.exec(paragraph.slice(chainEnd))
+    if (!tailMatch) continue
     const path = pathOf(match.groups?.path ?? '')
-    const explicit = match[0].endsWith(' du présent article')
-    const end = match.index + match[0].length
+    const explicit = tailMatch[0] === ' du présent article'
+    const end = chainEnd + tailMatch[0].length
     // Sans désignation explicite, seule une chaîne imbriquée sans autre article cité est retenue.
     const tail = paragraph.slice(end)
     if (!explicit && (path.length < 2 || citations.length || /^ *(?:,? (?:de|du|des)|[°\d])/u.test(tail)))
