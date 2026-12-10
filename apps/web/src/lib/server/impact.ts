@@ -794,7 +794,7 @@ function coordSegmentRegexFor(knownCodes?: ReadonlyArray<ImpactCodeOption>): Reg
 
 const ARTICLE_PREFIX_DOT_RE = /(?:^|[\s'’(-])(?:[LRDA]\*?|LO)$/iu
 const ABBREV_NUM_DOT_RE = /(?:^|[\s'’(-])(?:art|al|n°)$/iu
-const ABBREV_FREE_DOT_RE = /(?:^|[\s'’(-])(?:cf|etc)$/iu
+const ABBREV_FREE_DOT_RE = /(?:^|[\s'’(-])cf$/iu
 const AFTER_PREFIX_DIGIT_RE = /^\s*\d/
 const AFTER_ART_REF_RE = /^\s*(?:[LRDA]\*?\.?\s*)?\d/iu
 

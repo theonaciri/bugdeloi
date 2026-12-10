@@ -238,6 +238,11 @@ describe('isHistoricalContext', () => {
     const t10 = "À titre transitoire (cf. annexe), l'article 197 reste applicable."
     const q197b = t10.indexOf('article 197')
     expect(isHistoricalContext(t10, q197b, q197b + 11, CODES).historical).toBe(true)
+
+    // Fin de phrase après « etc. » : coupe bien la phrase avant la suivante.
+    const t11 = "Les dispositions transitoires sont fixées par décret, etc. L'article 197 s'applique."
+    const q197c = t11.indexOf('article 197')
+    expect(isHistoricalContext(t11, q197c, q197c + 11, CODES).historical).toBe(false)
   })
 })
 
