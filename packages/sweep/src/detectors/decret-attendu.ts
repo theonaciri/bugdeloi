@@ -153,7 +153,7 @@ export function extractVisaCitations(
       }
       for (const citation of citations) {
         if (citation.designation.kind !== 'none') continue
-        if (nextMention) {
+        if (nextMention && nextMention.code !== mention.code) {
           const listEnd = listEndByMatch.get(citation.matchStart) ?? citation.end
           const afterList = clause.slice(mention.end + listEnd, nextMention.end)
           if (IMMEDIATE_CODE_DESIGNATION_RE.test(afterList)) continue
@@ -369,6 +369,7 @@ async function prepare(ctx: SweepContext): Promise<DecretAttenduPrepared | undef
         ),
       )
     for (const row of rows) {
+      if (row.typeLien === 'TXT_SOURCE' && row.sens !== 'source') continue
       const list = extraLinks.get(row.articleId)
       if (list) list.push(row)
       else extraLinks.set(row.articleId, [row])

@@ -234,6 +234,21 @@ describe('decret-attendu avec TNC réglementaires', () => {
     const ctxEtSuivants = ctxOf([oldLaw, etSuivantsOtherCodeVisa], [], [], codesWithCch)
     expect(extractVisaCitations(ctxEtSuivants, etSuivantsOtherCodeVisa.html)).toEqual([])
     expect(decretAttendu.scan(ctxEtSuivants).candidates.map((c) => c.sourceId)).toEqual([oldLaw.id])
+
+    // En revanche, si la désignation après « et suivants » répète le même code, le renvoi est conservé.
+    const etSuivantsSameCodeVisa = {
+      ...tncUnrelated,
+      id: 'JORFTEXT000000000006:VISAS',
+      num: 'VISAS',
+      html: p(
+        'Vu le code de la sécurité sociale, notamment ses articles L. 100-1 et suivants du code de la sécurité sociale ;',
+      ),
+    }
+    const ctxSameCode = ctxOf([oldLaw, etSuivantsSameCodeVisa], [], [], codesWithCch)
+    expect(extractVisaCitations(ctxSameCode, etSuivantsSameCodeVisa.html)).toEqual([
+      { textId: TEXT_A, num: 'l100-1' },
+    ])
+    expect(decretAttendu.scan(ctxSameCode).candidates).toHaveLength(0)
   })
 
   test('une condition en début de paragraphe (« Si nécessaire, ... ») plafonne l’indice à moyen', () => {
@@ -414,6 +429,25 @@ describe('decret-attendu avec TNC réglementaires', () => {
       const res = await runDetector(decretAttendu, ctx, { only: new Set([lawId]), codes: new Set(['CSS']) })
       expect(res.candidates).toHaveLength(0)
       expect(res.stats.articles_cites_par_reglement).toBe(1)
+
+      // Un lien TXT_SOURCE de sens cible ne compte pas comme renvoi du décret vers la loi.
+      await db.delete(schema.legalLink).where(eq(schema.legalLink.articleId, tncArtId))
+      await db.insert(schema.legalLink).values({
+        articleId: tncArtId,
+        typeLien: 'TXT_SOURCE',
+        sens: 'cible',
+        targetId: lawId,
+        targetCid: cssId,
+        targetNum: 'L999-1',
+        targetNature: 'CODE',
+        label: 'CSS L999-1',
+      })
+      const resCible = await runDetector(decretAttendu, ctx, {
+        only: new Set([lawId]),
+        codes: new Set(['CSS']),
+      })
+      expect(resCible.candidates).toHaveLength(1)
+      expect(resCible.stats.articles_cites_par_reglement).toBe(0)
     } finally {
       try {
         if (dbValidated) {
