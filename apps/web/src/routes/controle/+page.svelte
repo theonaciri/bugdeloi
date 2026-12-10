@@ -33,8 +33,9 @@ const CODES = [
 const SOURCES = 'https://github.com/theonaciri/bugdeloi/blob/main/packages/sweep/src'
 
 // Valeur initiale seulement : ensuite la zone de saisie appartient à la personne.
-let draft = $state(untrack(() => form?.text || data.example?.text || ''))
-let code = $state<string>(untrack(() => form?.code ?? data.example?.code ?? ''))
+let selectedExample = $state(untrack(() => data.example))
+let draft = $state(untrack(() => (form ? form.text : (data.example?.text ?? ''))))
+let code = $state<string>(untrack(() => (form ? (form.code ?? '') : (data.example?.code ?? ''))))
 let pending = $state(false)
 let field = $state<HTMLTextAreaElement>()
 let results = $state<HTMLElement>()
@@ -45,6 +46,7 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
 
 function fill(example: (typeof data.examples)[number], event: MouseEvent) {
   event.preventDefault()
+  selectedExample = example
   draft = example.text
   code = example.code
   field?.focus()
@@ -85,17 +87,17 @@ const excerptsHidden = (finding: DraftFinding) => finding.occurrences - finding.
           </li>
         {/each}
       </ul>
-      {#if data.example}
+      {#if selectedExample}
         <p class="text-small text-muted">
-          Extrait recopié de l’article {data.example.article}, version du {formatLegiDate(data.example.versionStart)}
-          (<a href="/article/{data.example.legiarti}" class="mono">{data.example.legiarti}</a>).
+          Extrait recopié de l’article {selectedExample.article}, version du {formatLegiDate(selectedExample.versionStart)}
+          (<a href="/article/{selectedExample.legiarti}" class="mono">{selectedExample.legiarti}</a>).
         </p>
       {/if}
     </div>
 
     <form
       method="POST"
-      action="/controle{data.example ? `?exemple=${data.example.id}` : ''}#resultats"
+      action="/controle{selectedExample ? `?exemple=${selectedExample.id}` : ''}#resultats"
       enctype="multipart/form-data"
       class="space-y-4"
       use:enhance={() => {

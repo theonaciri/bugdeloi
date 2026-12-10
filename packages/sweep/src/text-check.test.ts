@@ -129,6 +129,19 @@ describe('checkDraft', () => {
     expect(kinds('Le taux est réduit jusqu’au 31 décembre 2030.')).toEqual([])
   })
 
+  test('occurrences monétaires identiques : chaque alinéa et chaque position sont conservés', () => {
+    const across = only('Le seuil est de 100 francs.\nLe seuil est de 100 francs.', 'montant_en_francs')
+    expect(across.excerpts.map((e) => e.paragraph)).toEqual([1, 2])
+    const sameLine = only('Le seuil est de 100 francs puis de 200 francs.', 'montant_en_francs')
+    expect(sameLine.excerpts).toHaveLength(2)
+    expect(sameLine.excerpts[0]?.before).toBe('Le seuil est de 100 ')
+    expect(sameLine.excerpts[1]?.before).toBe('Le seuil est de 100 francs puis de 200 ')
+  })
+
+  test('un code choisi absent des états chargés est refusé', () => {
+    expect(() => check('Voir l’article L. 999-9.', 'CCH')).toThrow()
+  })
+
   test('un extrait reste dans son alinéa, avec ses guillemets', () => {
     const text = [
       'Premier alinéa « cité » sans renvoi.',
@@ -288,6 +301,8 @@ describe('createDraftChecker sur bugdeloi_test', async () => {
         const named = await checker(text, null)
         expect(named.ok && named.report.findings).toEqual([])
         expect(await checker('', null)).toEqual({ ok: false, error: 'empty' })
+        // Un code non chargé dans legi_state est refusé comme indisponible.
+        expect(await checker("Voir l'article L. 999-9.", 'CCH')).toEqual({ ok: false, error: 'unavailable' })
         tx.rollback()
       })
     } catch (error) {

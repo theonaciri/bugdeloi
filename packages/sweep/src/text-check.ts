@@ -306,21 +306,46 @@ function fromDuplicate(c: Candidate): Mapped {
   }
 }
 
+function paragraphBounds(paragraphs: string[], paragraph: number): { start: number; end: number } | null {
+  if (paragraph < 1 || paragraph > paragraphs.length) return null
+  let start = 0
+  for (let i = 0; i < paragraph - 1; i++) start += (paragraphs[i] as string).length + 1
+  return { start, end: start + (paragraphs[paragraph - 1] as string).length }
+}
+
+function findCaducExcerpt(
+  draft: Draft,
+  match: Proof['matches'][number],
+  cursors: Map<number, number>,
+): Excerpt {
+  const bounds = paragraphBounds(draft.paragraphs, match.paragraph)
+  if (!bounds) return around(match.excerpt, match.expression, match.paragraph)
+  let searchFrom = Math.max(bounds.start, cursors.get(match.paragraph) ?? bounds.start)
+  while (searchFrom + match.expression.length <= bounds.end) {
+    const pos = draft.contentText.indexOf(match.expression, searchFrom)
+    if (pos < 0 || pos + match.expression.length > bounds.end) break
+    const minExcerptStart = Math.max(0, pos + match.expression.length - match.excerpt.length)
+    const excerptAt = draft.contentText.indexOf(match.excerpt, minExcerptStart)
+    if (excerptAt >= 0 && excerptAt <= pos) {
+      cursors.set(match.paragraph, pos + match.expression.length)
+      return inParagraph(draft.paragraphs, pos, pos + match.expression.length)
+    }
+    searchFrom = pos + 1
+  }
+  return around(match.excerpt, match.expression, match.paragraph)
+}
+
 function fromCaduc(c: Candidate, draft: Draft): Mapped {
   const p = proofOf(c)
+  const cursors = new Map<number, number>()
   return {
     kind: c.subtype === 'periode_echue' ? 'periode_echue' : 'montant_en_francs',
     signal: c.signal ?? 'moyen',
     explanation: p.latest_expiry
       ? `Le texte mentionne une période terminée le ${frenchDate(p.latest_expiry)}, avant la date de lecture (${frenchDate(draft.asOf)}). Une période close peut encore régir des situations en cours.`
       : 'Le texte mentionne le franc comme unité monétaire.',
-    // Le détecteur consigne l'extrait sans position : on le retrouve pour le couper à son alinéa.
-    excerpts: p.matches.slice(0, MAX_EXCERPTS).map((m) => {
-      const at = draft.contentText.indexOf(m.excerpt)
-      const inside = m.excerpt.indexOf(m.expression)
-      if (at < 0 || inside < 0) return around(m.excerpt, m.expression, m.paragraph)
-      return inParagraph(draft.paragraphs, at + inside, at + inside + m.expression.length)
-    }),
+    // Le détecteur consigne l'extrait sans position : on le retrouve dans son alinéa avec un curseur.
+    excerpts: p.matches.slice(0, MAX_EXCERPTS).map((m) => findCaducExcerpt(draft, m, cursors)),
     occurrences: p.matches.length,
     target: null,
   }
@@ -414,7 +439,10 @@ export interface DraftData {
 const RANK: Record<FindingSignal, number> = { fort: 0, moyen: 1, faible: 2 }
 
 export function checkDraft(text: string, code: DraftCode | null, data: DraftData): DraftReport {
-  const state = data.codes.find((c) => c.code === code)
+  const state = code === null ? undefined : data.codes.find((c) => c.code === code)
+  if (code !== null && !state) {
+    throw new Error(`Code non chargé : ${code}`)
+  }
   const asOf =
     state?.asOf ??
     data.codes
@@ -566,6 +594,8 @@ async function loadDraftData(db: Db, index: NumberIndex, numbers: string[]): Pro
   }
 }
 
+const MAX_PROJECTION_ATTEMPTS = 3
+
 /**
  * Contrôle adossé à la base (lecture seule). L'index des numéros est construit au premier appel et
  * reconstruit après une mise à jour LEGI ; les appels simultanés attendent la même construction.
@@ -589,9 +619,19 @@ export function createDraftChecker(db: () => Db) {
   return async function check(text: string, code: DraftCode | null): Promise<DraftResult> {
     const read = readDraft(text)
     if ('error' in read) return { ok: false, error: read.error }
-    const index = await numberIndex()
-    if (!index) return { ok: false, error: 'unavailable' }
-    const data = await loadDraftData(db(), index, read.numbers)
-    return { ok: true, report: checkDraft(text, code, data) }
+    for (let attempt = 0; attempt < MAX_PROJECTION_ATTEMPTS; attempt++) {
+      const index = await numberIndex()
+      if (!index) return { ok: false, error: 'unavailable' }
+      if (code !== null && !index.codes.some((c) => c.code === code)) {
+        return { ok: false, error: 'unavailable' }
+      }
+      const data = await loadDraftData(db(), index, read.numbers)
+      const after = await codeStates(db())
+      if (after.key === index.key) {
+        return { ok: true, report: checkDraft(text, code, data) }
+      }
+      if (cached?.key === index.key) cached = undefined
+    }
+    return { ok: false, error: 'unavailable' }
   }
 }
