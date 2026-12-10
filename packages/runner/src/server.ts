@@ -1,6 +1,6 @@
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve, sep } from 'node:path'
+import { dirname, join, posix, resolve, sep } from 'node:path'
 import {
   readImageLock,
   resolveSandboxImage,
@@ -92,6 +92,14 @@ export function isValidRelativePath(filePath: string): boolean {
   return ALLOWED_EXTENSIONS.some((ext) => filePath.endsWith(ext))
 }
 
+/** Résout une cible d'inclusion relativement au dossier du fichier incluant, tout en conservant le confinement. */
+function resolveInclusionTarget(includingFile: string, target: string): string | null {
+  if (!isValidRelativePath(target)) return null
+  const baseDir = posix.dirname(includingFile)
+  const resolved = baseDir === '.' ? target : posix.join(baseDir, target)
+  return isValidRelativePath(resolved) ? resolved : null
+}
+
 /**
  * Applique la liste blanche Catala (AGENTS.md §8) sur un fichier :
  * - encodage UTF-8 strict (aucun caractère isolé ni caractère de contrôle) ;
@@ -146,7 +154,8 @@ export function checkCatalaWhitelist(
         const inclusion = INCLUSION_DIRECTIVE.exec(line)
         if (inclusion?.[1]) {
           const target = inclusion[1].trim()
-          if (!isValidRelativePath(target) || !allFiles.has(target)) {
+          const resolvedTarget = resolveInclusionTarget(fileName, target)
+          if (!resolvedTarget || !allFiles.has(resolvedTarget)) {
             errors.push(`${at} : inclusion « ${target.slice(0, 80)} » hors des fichiers fournis.`)
           }
         }
@@ -229,6 +238,20 @@ export function validateRunPayload(raw: unknown): ValidationResult {
     totalBytes += Buffer.byteLength(content, 'utf8')
     fileNames.add(name)
     validatedFiles[name] = content
+  }
+
+  const reportedCollisions = new Set<string>()
+  for (const name of fileNames) {
+    const segments = name.split('/')
+    for (let i = 1; i < segments.length; i++) {
+      const prefix = segments.slice(0, i).join('/')
+      if (fileNames.has(prefix) && !reportedCollisions.has(prefix)) {
+        reportedCollisions.add(prefix)
+        errors.push(
+          `Conflit de chemin : « ${prefix} » est utilisé à la fois comme fichier et comme répertoire.`,
+        )
+      }
+    }
   }
 
   if (totalBytes > SANDBOX_DEFAULTS.maxTotalBytes) {
@@ -367,8 +390,75 @@ function isUnavailableError(error: unknown): boolean {
   )
 }
 
-/** Crée le gestionnaire HTTP (`fetch`) du service `bugdeloi-sandbox`. */
-export function createSandboxHandler(deps: SandboxServerDeps = {}) {
+interface SandboxLifecycle {
+  isShuttingDown(): boolean
+  beginShutdown(): void
+  abortActiveRuns(): void
+  readonly signal: AbortSignal
+  trackRun(promise: Promise<void>): void
+  trackTempDir(dir: string): void
+  untrackTempDir(dir: string): void
+  waitForActiveRuns(timeoutMs: number): Promise<boolean>
+  cleanupRemainingTempDirs(): Promise<void>
+}
+
+function createSandboxLifecycle(): SandboxLifecycle {
+  let shuttingDown = false
+  const controller = new AbortController()
+  const activeRuns = new Set<Promise<void>>()
+  const activeTempDirs = new Set<string>()
+
+  return {
+    isShuttingDown: () => shuttingDown,
+    beginShutdown() {
+      shuttingDown = true
+    },
+    abortActiveRuns() {
+      if (!controller.signal.aborted) {
+        controller.abort()
+      }
+    },
+    get signal() {
+      return controller.signal
+    },
+    trackRun(promise: Promise<void>) {
+      activeRuns.add(promise)
+      void promise.finally(() => {
+        activeRuns.delete(promise)
+      })
+    },
+    trackTempDir(dir: string) {
+      activeTempDirs.add(dir)
+    },
+    untrackTempDir(dir: string) {
+      activeTempDirs.delete(dir)
+    },
+    async waitForActiveRuns(timeoutMs: number): Promise<boolean> {
+      if (activeRuns.size === 0) return true
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        const drained = Promise.allSettled([...activeRuns]).then(() => true)
+        const timedOut = new Promise<boolean>((resolvePromise) => {
+          timer = setTimeout(() => resolvePromise(false), timeoutMs)
+        })
+        return await Promise.race([drained, timedOut])
+      } finally {
+        if (timer) clearTimeout(timer)
+      }
+    },
+    async cleanupRemainingTempDirs(): Promise<void> {
+      const dirs = [...activeTempDirs]
+      await Promise.all(
+        dirs.map(async (dir) => {
+          await rm(dir, { recursive: true, force: true }).catch(() => {})
+          activeTempDirs.delete(dir)
+        }),
+      )
+    },
+  }
+}
+
+function createSandboxHandlerInternal(deps: SandboxServerDeps = {}, lifecycle?: SandboxLifecycle) {
   const runner = deps.runInSandbox ?? runInSandbox
   const checkPodman =
     deps.checkPodman ??
@@ -399,6 +489,12 @@ export function createSandboxHandler(deps: SandboxServerDeps = {}) {
       if (request.method !== 'POST') {
         return jsonResponse({ error: 'method_not_allowed' }, 405, { allow: 'POST' })
       }
+      if (lifecycle?.isShuttingDown()) {
+        return jsonResponse(
+          { error: 'unavailable', messages: ['Service bugdeloi-sandbox en cours d’arrêt.'] },
+          503,
+        )
+      }
 
       let rawBody: unknown
       try {
@@ -418,6 +514,13 @@ export function createSandboxHandler(deps: SandboxServerDeps = {}) {
         return jsonResponse({ error: 'invalid_request', messages: validation.messages }, 400)
       }
 
+      if (lifecycle?.isShuttingDown()) {
+        return jsonResponse(
+          { error: 'unavailable', messages: ['Service bugdeloi-sandbox en cours d’arrêt.'] },
+          503,
+        )
+      }
+
       const release = semaphore.tryAcquire()
       if (!release) {
         return jsonResponse(
@@ -431,68 +534,105 @@ export function createSandboxHandler(deps: SandboxServerDeps = {}) {
       }
 
       let tempRoot: string | null = null
-      try {
-        tempRoot = await mkdtemp(join(tmpdir(), 'bugdeloi-sandbox-'))
-        await chmod(tempRoot, 0o755)
+      const runPromise = (async (): Promise<Response> => {
+        try {
+          tempRoot = await mkdtemp(join(tmpdir(), 'bugdeloi-sandbox-'))
+          lifecycle?.trackTempDir(tempRoot)
+          await chmod(tempRoot, 0o700)
 
-        const resolvedRoot = resolve(tempRoot)
-        for (const [relPath, content] of Object.entries(validation.value.files)) {
-          const dest = resolve(resolvedRoot, relPath)
-          if (!dest.startsWith(`${resolvedRoot}${sep}`)) {
+          const workDir = join(tempRoot, 'work')
+          await mkdir(workDir, { mode: 0o755 })
+          await chmod(workDir, 0o755)
+
+          const resolvedWorkDir = resolve(workDir)
+          for (const [relPath, content] of Object.entries(validation.value.files)) {
+            const dest = resolve(resolvedWorkDir, relPath)
+            if (!dest.startsWith(`${resolvedWorkDir}${sep}`)) {
+              return jsonResponse(
+                { error: 'invalid_request', messages: ['Chemin hors du dossier temporaire.'] },
+                400,
+              )
+            }
+            const parent = dirname(dest)
+            if (parent !== resolvedWorkDir) {
+              await mkdir(parent, { recursive: true, mode: 0o755 })
+            }
+            await writeFile(dest, content, { encoding: 'utf8', mode: 0o644 })
+          }
+
+          const result = await runner({
+            workdir: resolvedWorkDir,
+            command: ['clerk', 'test', '--color=never', validation.value.entryFile],
+            timeoutMs: validation.value.timeoutMs,
+            memoryMb: SANDBOX_DEFAULTS.memoryMb,
+            cpus: SANDBOX_DEFAULTS.cpus,
+            network: false,
+            signal: lifecycle?.signal,
+          })
+
+          return jsonResponse(
+            {
+              exitCode: result.exitCode,
+              stdout: result.stdout,
+              stderr: result.stderr,
+              durationMs: result.durationMs,
+              timedOut: result.timedOut,
+            },
+            200,
+          )
+        } catch (error) {
+          if (error instanceof Error && error.name === 'AbortError') {
             return jsonResponse(
-              { error: 'invalid_request', messages: ['Chemin hors du dossier temporaire.'] },
-              400,
+              { error: 'unavailable', messages: ['Exécution interrompue par l’arrêt du service.'] },
+              503,
             )
           }
-          const parent = dirname(dest)
-          if (parent !== resolvedRoot) {
-            await mkdir(parent, { recursive: true, mode: 0o755 })
+          if (isUnavailableError(error)) {
+            return jsonResponse(
+              { error: 'unavailable', messages: ['Sandbox Catala / Podman indisponible.'] },
+              503,
+            )
           }
-          await writeFile(dest, content, { encoding: 'utf8', mode: 0o644 })
+          console.error('[bugdeloi-sandbox]', error)
+          return jsonResponse({ error: 'execution_failed', messages: ['L’exécution Catala a échoué.'] }, 500)
+        } finally {
+          release()
+          if (tempRoot) {
+            await rm(tempRoot, { recursive: true, force: true }).catch(() => {})
+            lifecycle?.untrackTempDir(tempRoot)
+          }
         }
+      })()
 
-        const result = await runner({
-          workdir: resolvedRoot,
-          command: ['clerk', 'test', '--color=never', validation.value.entryFile],
-          timeoutMs: validation.value.timeoutMs,
-          memoryMb: SANDBOX_DEFAULTS.memoryMb,
-          cpus: SANDBOX_DEFAULTS.cpus,
-          network: false,
-        })
-
-        return jsonResponse(
-          {
-            exitCode: result.exitCode,
-            stdout: result.stdout,
-            stderr: result.stderr,
-            durationMs: result.durationMs,
-            timedOut: result.timedOut,
-          },
-          200,
-        )
-      } catch (error) {
-        if (isUnavailableError(error)) {
-          return jsonResponse(
-            { error: 'unavailable', messages: ['Sandbox Catala / Podman indisponible.'] },
-            503,
-          )
-        }
-        console.error('[bugdeloi-sandbox]', error)
-        return jsonResponse({ error: 'execution_failed', messages: ['L’exécution Catala a échoué.'] }, 500)
-      } finally {
-        release()
-        if (tempRoot) {
-          await rm(tempRoot, { recursive: true, force: true }).catch(() => {})
-        }
-      }
+      lifecycle?.trackRun(
+        runPromise.then(
+          () => undefined,
+          () => undefined,
+        ),
+      )
+      return await runPromise
     }
 
     return jsonResponse({ error: 'not_found' }, 404)
   }
 }
 
+/** Crée le gestionnaire HTTP (`fetch`) du service `bugdeloi-sandbox`. */
+export function createSandboxHandler(deps: SandboxServerDeps = {}) {
+  return createSandboxHandlerInternal(deps)
+}
+
+export interface SandboxServerHandle {
+  readonly server: ReturnType<typeof Bun.serve>
+  readonly url: URL
+  readonly hostname: string | undefined
+  readonly port: number | undefined
+  stop(closeActiveConnections?: boolean): Promise<void>
+  shutdown(options?: { drainTimeoutMs?: number; cleanupTimeoutMs?: number }): Promise<void>
+}
+
 /** Démarre le serveur HTTP local `bugdeloi-sandbox` (boucle locale uniquement). */
-export function startSandboxServer(options: SandboxServerOptions = {}) {
+export function startSandboxServer(options: SandboxServerOptions = {}): SandboxServerHandle {
   const host = options.host ?? SANDBOX_DEFAULTS.host
   if (!isLoopbackHost(host)) {
     throw new Error(
@@ -504,13 +644,53 @@ export function startSandboxServer(options: SandboxServerOptions = {}) {
     throw new Error(`Port d’écoute invalide : ${String(port)}.`)
   }
 
-  const fetch = createSandboxHandler(options)
-  return Bun.serve({
+  const lifecycle = createSandboxLifecycle()
+  const fetch = createSandboxHandlerInternal(options, lifecycle)
+  const server = Bun.serve({
     hostname: host,
     port,
     fetch,
     idleTimeout: 30,
   })
+
+  let shutdownPromise: Promise<void> | null = null
+  const shutdown = (shutdownOptions: { drainTimeoutMs?: number; cleanupTimeoutMs?: number } = {}) => {
+    if (shutdownPromise) return shutdownPromise
+    const drainTimeoutMs = shutdownOptions.drainTimeoutMs ?? 11_000
+    const cleanupTimeoutMs = shutdownOptions.cleanupTimeoutMs ?? 2_000
+
+    shutdownPromise = (async () => {
+      lifecycle.beginShutdown()
+      const gracefulStop = server.stop(false)
+      const drained = await lifecycle.waitForActiveRuns(drainTimeoutMs)
+      if (!drained) {
+        lifecycle.abortActiveRuns()
+        await lifecycle.waitForActiveRuns(cleanupTimeoutMs)
+      }
+      await lifecycle.cleanupRemainingTempDirs()
+      await Promise.race([
+        gracefulStop,
+        new Promise<void>((resolvePromise) => setTimeout(resolvePromise, 500)),
+      ])
+      await server.stop(true)
+    })()
+    return shutdownPromise
+  }
+
+  return {
+    server,
+    get url() {
+      return server.url
+    },
+    get hostname() {
+      return server.hostname
+    },
+    get port() {
+      return server.port
+    },
+    stop: (closeActiveConnections?: boolean) => server.stop(closeActiveConnections),
+    shutdown,
+  }
 }
 
 function parsePortEnv(raw: string | undefined): number {
@@ -529,7 +709,7 @@ if (import.meta.main) {
   console.info(`[bugdeloi-sandbox] écoute sur http://${server.hostname}:${server.port}`)
 
   const shutdown = () => {
-    void server.stop(true).finally(() => process.exit(0))
+    void server.shutdown({ drainTimeoutMs: 11_000, cleanupTimeoutMs: 2_000 }).finally(() => process.exit(0))
   }
   process.on('SIGINT', shutdown)
   process.on('SIGTERM', shutdown)

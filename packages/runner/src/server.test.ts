@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readFile, stat } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { checkSandboxServiceHealth, runViaSandboxService, SandboxServiceError } from './client.ts'
 import type { SandboxOptions, SandboxResult } from './index.ts'
 import {
@@ -122,6 +122,55 @@ describe('validation de la charge utile et liste blanche §8', () => {
     expect(checkCatalaWhitelist('a.catala_fr', okInclude, new Set(['a.catala_fr', 'lib.catala_fr']))).toEqual(
       [],
     )
+
+    // Inclusion relative depuis un sous-dossier
+    const subInclude = '> Inclusion: b.catala_fr\n'
+    expect(
+      checkCatalaWhitelist('cgi/a.catala_fr', subInclude, new Set(['cgi/a.catala_fr', 'cgi/b.catala_fr'])),
+    ).toEqual([])
+    expect(
+      checkCatalaWhitelist('cgi/a.catala_fr', subInclude, new Set(['cgi/a.catala_fr', 'b.catala_fr'])),
+    ).not.toEqual([])
+    expect(
+      checkCatalaWhitelist(
+        'cgi/a.catala_fr',
+        '> Inclusion: ../b.catala_fr\n',
+        new Set(['cgi/a.catala_fr', 'b.catala_fr']),
+      ),
+    ).not.toEqual([])
+  })
+
+  test('refuse les collisions entre fichiers et répertoires quel que soit leur ordre', () => {
+    expect(
+      validateRunPayload({
+        files: {
+          'a.catala_fr': VALID_CATALA,
+          'a.catala_fr/b.catala_fr': VALID_CATALA,
+        },
+        entryFile: 'a.catala_fr',
+      }).ok,
+    ).toBe(false)
+
+    expect(
+      validateRunPayload({
+        files: {
+          'a.catala_fr/b.catala_fr': VALID_CATALA,
+          'a.catala_fr': VALID_CATALA,
+        },
+        entryFile: 'a.catala_fr',
+      }).ok,
+    ).toBe(false)
+
+    // Plusieurs fichiers dans un même répertoire restent acceptés
+    expect(
+      validateRunPayload({
+        files: {
+          'cgi/a.catala_fr': VALID_CATALA,
+          'cgi/b.catala_fr': VALID_CATALA,
+        },
+        entryFile: 'cgi/a.catala_fr',
+      }).ok,
+    ).toBe(true)
   })
 
   test('refuse UTF-8 mal formé et caractères de contrôle', () => {
@@ -180,16 +229,26 @@ describe('serveur HTTP et client bugdeloi-sandbox', () => {
     expect(wrongMethod.status).toBe(405)
   })
 
-  test('POST /run écrit dans un dossier temporaire, appelle le runner et nettoie ensuite', async () => {
-    const captured: { options?: SandboxOptions; content: string; workdir: string } = {
+  test('POST /run écrit dans un dossier temporaire isolé (0700), appelle le runner et nettoie ensuite', async () => {
+    const captured: {
+      options?: SandboxOptions
+      content: string
+      workdir: string
+      parentDir: string
+      parentMode: number
+    } = {
       content: '',
       workdir: '',
+      parentDir: '',
+      parentMode: 0,
     }
 
     const server = startTestServer({
       runInSandbox: async (options) => {
         captured.options = options
         captured.workdir = options.workdir
+        captured.parentDir = dirname(options.workdir)
+        captured.parentMode = (await stat(captured.parentDir)).mode & 0o777
         captured.content = await readFile(join(options.workdir, 'cgi/essai.catala_fr'), 'utf8')
         return {
           exitCode: 0,
@@ -215,14 +274,16 @@ describe('serveur HTTP et client bugdeloi-sandbox', () => {
       timedOut: false,
     })
     expect(captured.content).toBe(VALID_CATALA)
+    expect(captured.parentMode).toBe(0o700)
     expect(captured.options).toBeDefined()
     expect(captured.options?.command).toEqual(['clerk', 'test', '--color=never', 'cgi/essai.catala_fr'])
     expect(captured.options?.timeoutMs).toBe(10_000)
     expect(captured.options?.memoryMb).toBe(512)
     expect(captured.options?.cpus).toBe(1)
     expect(captured.options?.network).toBe(false)
-    // Le dossier temporaire doit avoir été supprimé dans le finally.
+    // Le dossier parent et le sous-dossier de travail doivent avoir été supprimés dans le finally.
     expect(existsSync(captured.workdir)).toBe(false)
+    expect(existsSync(captured.parentDir)).toBe(false)
   })
 
   test('POST /run rejette traversée de chemin, externe, taille excessive et UTF-8 invalide', async () => {
@@ -271,14 +332,20 @@ describe('serveur HTTP et client bugdeloi-sandbox', () => {
   test('limite de concurrence : rejette la 3e exécution simultanée avec 429', async () => {
     const blockers: Array<() => void> = []
     let started = 0
+    let allowMore = false
 
     const server = startTestServer({
       maxConcurrency: 2,
       runInSandbox: async (): Promise<SandboxResult> => {
         started += 1
-        await new Promise<void>((resolve) => {
-          blockers.push(resolve)
-        })
+        if (!allowMore) {
+          if (started > 2) {
+            throw new Error('Une 3e exécution simultanée ne devrait pas entrer dans le runner.')
+          }
+          await new Promise<void>((resolve) => {
+            blockers.push(resolve)
+          })
+        }
         return { exitCode: 0, stdout: 'ok', stderr: '', durationMs: 10, timedOut: false }
       },
     })
@@ -287,28 +354,40 @@ describe('serveur HTTP et client bugdeloi-sandbox', () => {
     const req1 = runViaSandboxService(server.url.toString(), payload)
     const req2 = runViaSandboxService(server.url.toString(), payload)
 
-    // Attendre que les deux premières exécutions soient entrées dans le runner.
-    while (started < 2) {
-      await Bun.sleep(5)
-    }
-
-    // La 3e requête doit être rejetée en 429 (code 'busy').
-    let busyError: unknown = null
     try {
-      await runViaSandboxService(server.url.toString(), payload)
-    } catch (error) {
-      busyError = error
-    }
-    expect(busyError).toBeInstanceOf(SandboxServiceError)
-    expect((busyError as SandboxServiceError).code).toBe('busy')
-    expect((busyError as SandboxServiceError).status).toBe(429)
-    expect((busyError as SandboxServiceError).retryAfterSec).toBe(2)
+      // Attendre (de façon bornée) que les deux premières exécutions soient entrées dans le runner.
+      const deadline = Date.now() + 2_000
+      while (started < 2 && Date.now() < deadline) {
+        await Bun.sleep(5)
+      }
+      expect(started).toBe(2)
 
-    // Libérer les deux exécutions en cours, puis vérifier qu'une nouvelle passe.
-    for (const unblock of blockers) unblock()
+      // La 3e requête doit être rejetée en 429 (code 'busy').
+      let busyError: unknown = null
+      try {
+        await runViaSandboxService(server.url.toString(), payload)
+      } catch (error) {
+        busyError = error
+      }
+      expect(busyError).toBeInstanceOf(SandboxServiceError)
+      expect((busyError as SandboxServiceError).code).toBe('busy')
+      expect((busyError as SandboxServiceError).status).toBe(429)
+      expect((busyError as SandboxServiceError).retryAfterSec).toBe(2)
+    } finally {
+      allowMore = true
+      while (blockers.length > 0) {
+        blockers.pop()?.()
+      }
+      await Promise.allSettled([req1, req2])
+    }
+
     const [r1, r2] = await Promise.all([req1, req2])
     expect(r1.exitCode).toBe(0)
     expect(r2.exitCode).toBe(0)
+
+    // Après libération, le serveur doit de nouveau accepter une exécution.
+    const r3 = await runViaSandboxService(server.url.toString(), payload)
+    expect(r3.exitCode).toBe(0)
   })
 
   test('renvoie 503 / unavailable quand Podman ou le service est indisponible', async () => {
@@ -358,5 +437,134 @@ describe('serveur HTTP et client bugdeloi-sandbox', () => {
     } finally {
       gate.unblock?.()
     }
+  })
+
+  test('client : conserve le classement HTTP pour un corps d’erreur non JSON', async () => {
+    const fetch429 = (async () =>
+      new Response('Too Many Requests', {
+        status: 429,
+        headers: { 'retry-after': '2', 'content-type': 'text/plain' },
+      })) as unknown as typeof fetch
+
+    await expect(
+      runViaSandboxService(
+        'http://127.0.0.1:19071',
+        { files: { 'a.catala_fr': VALID_CATALA }, entryFile: 'a.catala_fr' },
+        { fetch: fetch429 },
+      ),
+    ).rejects.toMatchObject({ code: 'busy', status: 429, retryAfterSec: 2 })
+
+    const fetch413 = (async () =>
+      new Response('Payload Too Large', {
+        status: 413,
+        headers: { 'content-type': 'text/plain' },
+      })) as unknown as typeof fetch
+
+    await expect(
+      runViaSandboxService(
+        'http://127.0.0.1:19071',
+        { files: { 'a.catala_fr': VALID_CATALA }, entryFile: 'a.catala_fr' },
+        { fetch: fetch413 },
+      ),
+    ).rejects.toMatchObject({ code: 'invalid', status: 413 })
+  })
+
+  test('client : classe un délai dépassé pendant la lecture du corps (/run et /health) en timeout', async () => {
+    const stallingFetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          init?.signal?.addEventListener(
+            'abort',
+            () => {
+              controller.error(init.signal?.reason ?? new DOMException('Timed out', 'TimeoutError'))
+            },
+            { once: true },
+          )
+        },
+      })
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }) as unknown as typeof fetch
+
+    await expect(
+      runViaSandboxService(
+        'http://127.0.0.1:19071',
+        { files: { 'a.catala_fr': VALID_CATALA }, entryFile: 'a.catala_fr' },
+        { fetch: stallingFetch, networkTimeoutMs: 40 },
+      ),
+    ).rejects.toMatchObject({ code: 'timeout' })
+
+    await expect(
+      checkSandboxServiceHealth('http://127.0.0.1:19071', {
+        fetch: stallingFetch,
+        networkTimeoutMs: 40,
+      }),
+    ).rejects.toMatchObject({ code: 'timeout' })
+
+    // Un corps 200 complet mais JSON invalide reste classé en 'failed'.
+    const badJsonFetch = (async () =>
+      new Response('not-json', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })) as unknown as typeof fetch
+
+    await expect(
+      runViaSandboxService(
+        'http://127.0.0.1:19071',
+        { files: { 'a.catala_fr': VALID_CATALA }, entryFile: 'a.catala_fr' },
+        { fetch: badJsonFetch },
+      ),
+    ).rejects.toMatchObject({ code: 'failed', status: 200 })
+
+    await expect(
+      checkSandboxServiceHealth('http://127.0.0.1:19071', { fetch: badJsonFetch }),
+    ).rejects.toMatchObject({ code: 'failed', status: 200 })
+  })
+
+  test('arrêt gracieux : attend le nettoyage des exécutions actives et supprime le dossier temporaire', async () => {
+    let entered = false
+    let capturedParentDir = ''
+    let aborted = false
+    const gate: { unblock?: () => void } = {}
+
+    const server = startTestServer({
+      runInSandbox: async (options) => {
+        entered = true
+        capturedParentDir = dirname(options.workdir)
+        await new Promise<void>((resolve, reject) => {
+          gate.unblock = resolve
+          options.signal?.addEventListener(
+            'abort',
+            () => {
+              aborted = true
+              reject(new DOMException('Annulé', 'AbortError'))
+            },
+            { once: true },
+          )
+        })
+        return { exitCode: 0, stdout: '', stderr: '', durationMs: 10, timedOut: false }
+      },
+    })
+
+    const runPromise = runViaSandboxService(server.url.toString(), {
+      files: { 'a.catala_fr': VALID_CATALA },
+      entryFile: 'a.catala_fr',
+    })
+
+    const deadline = Date.now() + 2_000
+    while (!entered && Date.now() < deadline) {
+      await Bun.sleep(5)
+    }
+    expect(entered).toBe(true)
+    expect(existsSync(capturedParentDir)).toBe(true)
+
+    await server.shutdown({ drainTimeoutMs: 50, cleanupTimeoutMs: 500 })
+    await Promise.allSettled([runPromise])
+    gate.unblock?.()
+
+    expect(aborted).toBe(true)
+    expect(existsSync(capturedParentDir)).toBe(false)
   })
 })

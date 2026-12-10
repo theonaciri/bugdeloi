@@ -9,6 +9,7 @@ export interface SandboxOptions {
   memoryMb: number
   cpus: number
   network: false
+  signal?: AbortSignal
 }
 
 export interface SandboxResult {
@@ -22,6 +23,59 @@ export interface SandboxResult {
 const lockFile = new URL('../../../infra/catala/image.lock.json', import.meta.url)
 const digestPattern = /^sha256:[a-f0-9]{64}$/
 const outputLimit = 16 * 1024 * 1024
+const defaultPodmanCheckTimeoutMs = 5_000
+
+async function runPodmanCommand(
+  args: string[],
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<{ exitCode: number; stdout: string; stderr: string; timedOut: boolean; aborted: boolean }> {
+  if (signal?.aborted) {
+    return { exitCode: -1, stdout: '', stderr: '', timedOut: false, aborted: true }
+  }
+  let child: ReturnType<typeof Bun.spawn>
+  try {
+    child = Bun.spawn(['podman', ...args], {
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'pipe',
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    return { exitCode: -1, stdout: '', stderr: message, timedOut: false, aborted: false }
+  }
+
+  let timedOut = false
+  let aborted = false
+  const killChild = () => {
+    try {
+      child.kill('SIGKILL')
+    } catch {
+      // Le processus peut déjà être terminé.
+    }
+  }
+  const onAbort = () => {
+    aborted = true
+    killChild()
+  }
+  signal?.addEventListener('abort', onAbort, { once: true })
+  const timer = setTimeout(() => {
+    timedOut = true
+    killChild()
+  }, timeoutMs)
+
+  try {
+    const [exitCode, stdout, stderr] = await Promise.all([
+      child.exited,
+      child.stdout instanceof ReadableStream ? new Response(child.stdout).text() : Promise.resolve(''),
+      child.stderr instanceof ReadableStream ? new Response(child.stderr).text() : Promise.resolve(''),
+    ])
+    return { exitCode, stdout, stderr, timedOut, aborted }
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
+  }
+}
 
 export async function readImageLock() {
   const value = await Bun.file(lockFile).json()
@@ -45,22 +99,48 @@ export async function readImageLock() {
   }
 }
 
-export async function resolveSandboxImage(): Promise<string> {
+export async function resolveSandboxImage(
+  options: { timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<string> {
+  const timeoutMs =
+    typeof options.timeoutMs === 'number' && Number.isSafeInteger(options.timeoutMs) && options.timeoutMs > 0
+      ? options.timeoutMs
+      : defaultPodmanCheckTimeoutMs
   const { image, digest, arch: architecture } = await readImageLock()
   const nativeArch = arch() === 'x64' ? 'amd64' : arch()
   if (type() !== 'Linux' || architecture !== nativeArch) {
     throw new Error(`L’image verrouillée requiert Linux ${architecture}.`)
   }
-  const rootless = Bun.spawnSync(['podman', 'info', '--format', '{{.Host.Security.Rootless}}'])
-  if (rootless.exitCode !== 0 || rootless.stdout.toString().trim() !== 'true') {
-    throw new Error(`Podman rootless indisponible. ${rootless.stderr.toString().trim()}`)
+  const rootless = await runPodmanCommand(
+    ['info', '--format', '{{.Host.Security.Rootless}}'],
+    timeoutMs,
+    options.signal,
+  )
+  if (rootless.aborted) {
+    throw new DOMException('Vérification Podman annulée.', 'AbortError')
+  }
+  if (rootless.timedOut) {
+    throw new Error('Podman rootless indisponible (délai dépassé).')
+  }
+  if (rootless.exitCode !== 0 || rootless.stdout.trim() !== 'true') {
+    throw new Error(`Podman rootless indisponible. ${rootless.stderr.trim()}`)
   }
   const inspectFormat = '{{.Digest}} {{.Id}} {{.Architecture}}'
   // Podman peut indexer une image locale construite par tag seulement. Dans ce
   // cas, comparer le digest du manifeste puis exécuter par ID immuable.
   for (const reference of [`${image.split(':')[0]}@${digest}`, image]) {
-    const info = Bun.spawnSync(['podman', 'image', 'inspect', '--format', inspectFormat, reference])
-    const [actualDigest, id, actualArch] = info.stdout.toString().trim().split(' ')
+    const info = await runPodmanCommand(
+      ['image', 'inspect', '--format', inspectFormat, reference],
+      timeoutMs,
+      options.signal,
+    )
+    if (info.aborted) {
+      throw new DOMException('Inspection de l’image Podman annulée.', 'AbortError')
+    }
+    if (info.timedOut) {
+      throw new Error('Podman rootless indisponible (délai dépassé lors de l’inspection de l’image).')
+    }
+    const [actualDigest, id, actualArch] = info.stdout.trim().split(' ')
     if (
       info.exitCode === 0 &&
       actualDigest === digest &&
@@ -117,7 +197,13 @@ export async function runInSandbox(options: SandboxOptions): Promise<SandboxResu
   if (/[\0,\r\n]/.test(source) || !(await stat(source)).isDirectory()) {
     throw new TypeError('Le dossier de travail est invalide.')
   }
-  const image = await resolveSandboxImage()
+  if (options.signal?.aborted) {
+    throw new DOMException('Exécution annulée.', 'AbortError')
+  }
+  const image = await resolveSandboxImage({ signal: options.signal })
+  if (options.signal?.aborted) {
+    throw new DOMException('Exécution annulée.', 'AbortError')
+  }
   const name = `bugdeloi-catala-${randomUUID()}`
   const started = performance.now()
   const child = Bun.spawn(
@@ -155,13 +241,30 @@ export async function runInSandbox(options: SandboxOptions): Promise<SandboxResu
     { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' },
   )
   let timedOut = false
+  let aborted = false
+  const killChild = () => {
+    try {
+      child.kill('SIGKILL')
+    } catch {
+      // Le processus peut déjà être terminé.
+    }
+  }
+  const onAbort = () => {
+    aborted = true
+    killChild()
+  }
+  options.signal?.addEventListener('abort', onAbort, { once: true })
+  if (options.signal?.aborted) {
+    onAbort()
+  }
   const timer = setTimeout(() => {
     timedOut = true
-    child.kill('SIGKILL')
+    killChild()
   }, timeoutMs)
   const stopped = child.exited.then(async (exitCode) => {
     clearTimeout(timer)
-    if (timedOut) {
+    options.signal?.removeEventListener('abort', onAbort)
+    if (timedOut || aborted) {
       const cleanup = Bun.spawn(['podman', 'rm', '--force', '--time=0', '--ignore', name], {
         stdout: 'ignore',
         stderr: 'pipe',
@@ -178,5 +281,8 @@ export async function runInSandbox(options: SandboxOptions): Promise<SandboxResu
     readOutput(child.stdout),
     readOutput(child.stderr),
   ])
+  if (aborted && !timedOut) {
+    throw new DOMException('Exécution annulée.', 'AbortError')
+  }
   return { exitCode, stdout, stderr, durationMs: Math.round(performance.now() - started), timedOut }
 }

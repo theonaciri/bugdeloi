@@ -105,6 +105,11 @@ systemctl --user daemon-reload
 systemctl --user enable --now bugdeloi-sandbox.service
 ```
 
+Lors des déploiements et retours arrière suivants, `scripts/deploy.sh` met à jour et redémarre
+automatiquement `bugdeloi-sandbox.service` lorsque la version cible fournit l'unité (et l'arrête
+lors d'un retour arrière vers une version antérieure sans sandbox), puis vérifie la santé de la
+version active avant d'élaguer les anciennes révisions.
+
 Pour que l'unité utilisateur reste active sans session SSH ouverte, vérifier que le _linger_ est
 activé pour `ubuntu` :
 
@@ -117,5 +122,10 @@ Vérification et suivi :
 ```bash
 systemctl --user status bugdeloi-sandbox.service
 journalctl --user -u bugdeloi-sandbox.service -n 50 --no-pager
-curl -sS http://127.0.0.1:19071/health
+curl -fsS http://127.0.0.1:19071/health
 ```
+
+Une réponse HTTP `200` ne suffit pas pour valider la sandbox : le champ JSON `"podman"` doit valoir
+`true` (`{"ok":true,"catala":"1.3.2","podman":true}`), sinon toute requête `POST /run` échoue avec
+`503`. Si `"podman"` vaut `false`, se reporter à [`docs/notes/catala.md`](./catala.md) pour vérifier
+la présence, le digest et l'architecture de l'image verrouillée dans le stockage Podman d'`ubuntu`.

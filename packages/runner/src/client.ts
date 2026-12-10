@@ -97,16 +97,17 @@ export async function runViaSandboxService(
   const networkTimeoutMs = options.networkTimeoutMs ?? requestedTimeout + 5_000
   const fetchFn = options.fetch ?? globalThis.fetch
 
+  const signal = AbortSignal.timeout(networkTimeoutMs)
   let response: Response
   try {
     response = await fetchFn(endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json; charset=utf-8' },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(networkTimeoutMs),
+      signal,
     })
   } catch (error) {
-    if (isAbortOrTimeout(error)) {
+    if (signal.aborted || isAbortOrTimeout(error)) {
       throw new SandboxServiceError('Délai réseau dépassé lors de l’appel à bugdeloi-sandbox.', {
         code: 'timeout',
         cause: error,
@@ -118,18 +119,23 @@ export async function runViaSandboxService(
     })
   }
 
-  let body: unknown
-  try {
-    body = await response.json()
-  } catch (error) {
-    throw new SandboxServiceError(`Réponse JSON invalide de bugdeloi-sandbox (HTTP ${response.status}).`, {
-      code: response.status === 503 ? 'unavailable' : 'failed',
-      status: response.status,
-      cause: error,
-    })
-  }
-
   if (response.ok) {
+    let body: unknown
+    try {
+      body = await response.json()
+    } catch (error) {
+      if (signal.aborted || isAbortOrTimeout(error)) {
+        throw new SandboxServiceError('Délai réseau dépassé lors de la lecture de bugdeloi-sandbox.', {
+          code: 'timeout',
+          cause: error,
+        })
+      }
+      throw new SandboxServiceError(`Réponse JSON invalide de bugdeloi-sandbox (HTTP ${response.status}).`, {
+        code: 'failed',
+        status: response.status,
+        cause: error,
+      })
+    }
     if (!isSandboxResult(body)) {
       throw new SandboxServiceError('Format de résultat inattendu de bugdeloi-sandbox.', {
         code: 'failed',
@@ -137,6 +143,18 @@ export async function runViaSandboxService(
       })
     }
     return body
+  }
+
+  let body: unknown = null
+  try {
+    body = await response.json()
+  } catch (error) {
+    if (signal.aborted || isAbortOrTimeout(error)) {
+      throw new SandboxServiceError('Délai réseau dépassé lors de la lecture de bugdeloi-sandbox.', {
+        code: 'timeout',
+        cause: error,
+      })
+    }
   }
 
   const messages = parseMessages(body)
@@ -183,14 +201,15 @@ export async function checkSandboxServiceHealth(
   const networkTimeoutMs = options.networkTimeoutMs ?? 5_000
   const fetchFn = options.fetch ?? globalThis.fetch
 
+  const signal = AbortSignal.timeout(networkTimeoutMs)
   let response: Response
   try {
     response = await fetchFn(endpoint, {
       method: 'GET',
-      signal: AbortSignal.timeout(networkTimeoutMs),
+      signal,
     })
   } catch (error) {
-    if (isAbortOrTimeout(error)) {
+    if (signal.aborted || isAbortOrTimeout(error)) {
       throw new SandboxServiceError('Délai dépassé lors du contrôle de santé de bugdeloi-sandbox.', {
         code: 'timeout',
         cause: error,
@@ -213,6 +232,12 @@ export async function checkSandboxServiceHealth(
   try {
     body = await response.json()
   } catch (error) {
+    if (signal.aborted || isAbortOrTimeout(error)) {
+      throw new SandboxServiceError('Délai dépassé lors du contrôle de santé de bugdeloi-sandbox.', {
+        code: 'timeout',
+        cause: error,
+      })
+    }
     throw new SandboxServiceError('Réponse /health invalide.', {
       code: 'failed',
       status: response.status,
