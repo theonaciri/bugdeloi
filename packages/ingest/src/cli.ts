@@ -27,9 +27,8 @@ import {
 import { projectTree, type Summary, summarize } from './project.ts'
 import { parseDate } from './xml.ts'
 
-const usage =
-  'bun packages/ingest/src/cli.ts legi [--codes CGI,CSS,CCH] [--date YYYY-MM-DD] [--archive <chemin>] [--incremental] [--dry-run] [--reproject]'
 const codeNames = Object.keys(CODES) as Code[]
+const usage = `bun packages/ingest/src/cli.ts legi [--codes ${codeNames.join(',')}] [--date YYYY-MM-DD] [--archive <chemin>] [--incremental] [--dry-run] [--reproject]`
 
 function argumentsFrom(args: string[]) {
   const { values, positionals } = parseArgs({
@@ -48,7 +47,8 @@ function argumentsFrom(args: string[]) {
   if (values.help) return null
   if (positionals.length !== 1 || positionals[0] !== 'legi') throw new Error(usage)
   const codes = values.codes === undefined ? codeNames : [...new Set(values.codes.split(','))]
-  if (codes.some((code) => !Object.hasOwn(CODES, code))) throw new Error('Codes admis : CGI,CSS,CCH')
+  if (codes.some((code) => !Object.hasOwn(CODES, code)))
+    throw new Error(`Codes admis : ${codeNames.join(',')}`)
   const asOf = parseDate(values.date ?? new Date().toISOString().slice(0, 10))
   if (!asOf) throw new Error('Date de projection attendue')
   const archive = values.archive
