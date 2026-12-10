@@ -1,0 +1,158 @@
+#### Article L842-3|LEGIARTI000037994814
+
+La prime d'activité est égale à la différence entre : 1° Un montant forfaitaire dont le niveau varie en fonction de la composition du foyer et du nombre d'enfants à charge, augmenté d'une fraction des revenus professionnels des membres du foyer, et qui peut faire l'objet d'une ou de plusieurs bonifications ; 2° Les ressources du foyer, qui sont réputées être au moins égales au montant forfaitaire mentionné au 1°. Les bonifications mentionnées au 1° sont établies pour chaque travailleur, membre du foyer, compte tenu de ses revenus professionnels. Le montant forfaitaire, la fraction des revenus professionnels des membres du foyer, les modalités de calcul et le montant maximal des bonifications sont fixés par décret. Le montant forfaitaire et le montant maximal de la bonification principale sont revalorisés le 1er avril de chaque année par application du coefficient mentionné à l'article L. 161-25. Un décret détermine le montant minimal de la prime d'activité en dessous duquel celle-ci n'est pas versée.
+
+Interface `MontantPrimeActivité@v1`. Version applicable à compter du 2019-01-01, sans date de fin connue.
+
+L'appelant fournit les éléments que l'article renvoie au décret, déjà calculés pour le mois considéré : montant forfaitaire applicable au foyer, fraction des revenus professionnels (exprimée en proportion), revenus professionnels des membres du foyer, bonification de chaque travailleur et ressources du foyer. Les sorties donnent le montant du 1°, les ressources retenues et la différence entre le 1° et le 2° (en conservant son signe).
+
+```catala
+déclaration champ d'application MontantPrimeActivité:
+  entrée date_d_application contenu date
+  entrée montant_forfaitaire_du_foyer contenu argent
+  entrée fraction_des_revenus_professionnels contenu décimal
+  entrée revenus_professionnels_des_membres_du_foyer contenu argent
+  entrée bonifications_des_travailleurs contenu liste de argent
+  entrée ressources_du_foyer contenu argent
+  résultat montant_du_1 contenu argent
+  résultat ressources_retenues contenu argent
+  résultat différence contenu argent
+
+champ d'application MontantPrimeActivité:
+  # LEGIARTI000037994814, début de validité de la version.
+  assertion date_d_application >= |2019-01-01|
+
+  # CSS, article L. 842-3, premier alinéa, 1° et deuxième alinéa : montant forfaitaire augmenté
+  # d'une fraction des revenus professionnels et des bonifications des travailleurs.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit le produit au centime.
+  définition montant_du_1 égal à
+    montant_forfaitaire_du_foyer
+    + (revenus_professionnels_des_membres_du_foyer * fraction_des_revenus_professionnels)
+    + (Argent.somme de bonifications_des_travailleurs)
+
+  # CSS, article L. 842-3, premier alinéa, 2° : ressources réputées au moins égales au montant forfaitaire.
+  définition ressources_retenues égal à
+    Argent.max de ressources_du_foyer, montant_forfaitaire_du_foyer
+
+  # CSS, article L. 842-3, premier alinéa, phrase d'introduction : différence entre le 1° et le 2°.
+  définition différence égal à montant_du_1 - ressources_retenues
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMontantPrimeActivité:
+  ressources_supérieures_au_forfait champ d'application MontantPrimeActivité
+  ressources_inférieures_au_forfait champ d'application MontantPrimeActivité
+  ressources_égales_au_forfait champ d'application MontantPrimeActivité
+  sans_bonification_ni_revenu champ d'application MontantPrimeActivité
+  différence_négative champ d'application MontantPrimeActivité
+  arrondi_fraction champ d'application MontantPrimeActivité
+  ressources_juste_sous_le_forfait champ d'application MontantPrimeActivité
+  ressources_juste_au_dessus_du_forfait champ d'application MontantPrimeActivité
+
+champ d'application TestMontantPrimeActivité:
+  # LEGIARTI000037994814, date de début de la version : le cas s'applique dès le premier jour.
+  définition ressources_supérieures_au_forfait.date_d_application égal à |2019-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # montant_du_1 = 600 € + (1 200 € * 0,61) + (150 € + 50 €) = 1 532 € ; différence = 1 532 € - 1 100 € = 432 €.
+  définition ressources_supérieures_au_forfait.montant_forfaitaire_du_foyer égal à 600 €
+  définition ressources_supérieures_au_forfait.fraction_des_revenus_professionnels égal à 0,61
+  définition ressources_supérieures_au_forfait.revenus_professionnels_des_membres_du_foyer égal à 1 200 €
+  définition ressources_supérieures_au_forfait.bonifications_des_travailleurs égal à [150 €; 50 €]
+  définition ressources_supérieures_au_forfait.ressources_du_foyer égal à 1 100 €
+  assertion ressources_supérieures_au_forfait.montant_du_1 = 1 532 €
+  assertion ressources_supérieures_au_forfait.ressources_retenues = 1 100 €
+  assertion ressources_supérieures_au_forfait.différence = 432 €
+
+  # LEGIARTI000037994814, date de début de la version : le cas s'applique dès le premier jour.
+  définition ressources_inférieures_au_forfait.date_d_application égal à |2019-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # ressources (200 €) < forfait (600 €) donc ressources_retenues = 600 € ;
+  # montant_du_1 = 600 € + (500 € * 0,61) + 40 € = 945 € ; différence = 945 € - 600 € = 345 €.
+  définition ressources_inférieures_au_forfait.montant_forfaitaire_du_foyer égal à 600 €
+  définition ressources_inférieures_au_forfait.fraction_des_revenus_professionnels égal à 0,61
+  définition ressources_inférieures_au_forfait.revenus_professionnels_des_membres_du_foyer égal à 500 €
+  définition ressources_inférieures_au_forfait.bonifications_des_travailleurs égal à [40 €]
+  définition ressources_inférieures_au_forfait.ressources_du_foyer égal à 200 €
+  assertion ressources_inférieures_au_forfait.montant_du_1 = 945 €
+  assertion ressources_inférieures_au_forfait.ressources_retenues = 600 €
+  assertion ressources_inférieures_au_forfait.différence = 345 €
+
+  # LEGIARTI000037994814, date de début de la version : le cas s'applique dès le premier jour.
+  définition ressources_égales_au_forfait.date_d_application égal à |2019-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # ressources (600 €) = forfait (600 €) ; montant_du_1 = 600 € + 305 € = 905 € ; différence = 305 €.
+  définition ressources_égales_au_forfait.montant_forfaitaire_du_foyer égal à 600 €
+  définition ressources_égales_au_forfait.fraction_des_revenus_professionnels égal à 0,61
+  définition ressources_égales_au_forfait.revenus_professionnels_des_membres_du_foyer égal à 500 €
+  définition ressources_égales_au_forfait.bonifications_des_travailleurs égal à []
+  définition ressources_égales_au_forfait.ressources_du_foyer égal à 600 €
+  assertion ressources_égales_au_forfait.montant_du_1 = 905 €
+  assertion ressources_égales_au_forfait.ressources_retenues = 600 €
+  assertion ressources_égales_au_forfait.différence = 305 €
+
+  # LEGIARTI000037994814, date de début de la version : le cas s'applique dès le premier jour.
+  définition sans_bonification_ni_revenu.date_d_application égal à |2019-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # liste de bonifications vide et revenus nuls : montant_du_1 = 600 € ; ressources_retenues = 600 € ; différence = 0 €.
+  définition sans_bonification_ni_revenu.montant_forfaitaire_du_foyer égal à 600 €
+  définition sans_bonification_ni_revenu.fraction_des_revenus_professionnels égal à 0,61
+  définition sans_bonification_ni_revenu.revenus_professionnels_des_membres_du_foyer égal à 0 €
+  définition sans_bonification_ni_revenu.bonifications_des_travailleurs égal à []
+  définition sans_bonification_ni_revenu.ressources_du_foyer égal à 0 €
+  assertion sans_bonification_ni_revenu.montant_du_1 = 600 €
+  assertion sans_bonification_ni_revenu.ressources_retenues = 600 €
+  assertion sans_bonification_ni_revenu.différence = 0 €
+
+  # LEGIARTI000037994814, date de début de la version : le cas s'applique dès le premier jour.
+  définition différence_négative.date_d_application égal à |2019-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # montant_du_1 = 638,28 € + (2 000 € * 0,5) = 1 638,28 € ; différence = 1 638,28 € - 3 000 € = -1 361,72 €.
+  définition différence_négative.montant_forfaitaire_du_foyer égal à 638,28 €
+  définition différence_négative.fraction_des_revenus_professionnels égal à 0,5
+  définition différence_négative.revenus_professionnels_des_membres_du_foyer égal à 2 000 €
+  définition différence_négative.bonifications_des_travailleurs égal à []
+  définition différence_négative.ressources_du_foyer égal à 3 000 €
+  assertion différence_négative.montant_du_1 = 1 638,28 €
+  assertion différence_négative.ressources_retenues = 3 000 €
+  assertion différence_négative.différence = -1 361,72 €
+
+  # LEGIARTI000037994814, date de début de la version : le cas s'applique dès le premier jour.
+  définition arrondi_fraction.date_d_application égal à |2019-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 1 001 € * 0,615 = 615,615 € arrondi au centime à 615,62 € ; montant_du_1 = 600 € + 615,62 € = 1 215,62 €.
+  définition arrondi_fraction.montant_forfaitaire_du_foyer égal à 600 €
+  définition arrondi_fraction.fraction_des_revenus_professionnels égal à 0,615
+  définition arrondi_fraction.revenus_professionnels_des_membres_du_foyer égal à 1 001 €
+  définition arrondi_fraction.bonifications_des_travailleurs égal à []
+  définition arrondi_fraction.ressources_du_foyer égal à 800 €
+  assertion arrondi_fraction.montant_du_1 = 1 215,62 €
+  assertion arrondi_fraction.ressources_retenues = 800 €
+  assertion arrondi_fraction.différence = 415,62 €
+
+  # LEGIARTI000037994814, date de début de la version : le cas s'applique dès le premier jour.
+  définition ressources_juste_sous_le_forfait.date_d_application égal à |2019-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # seuil bas (599,99 € < 600 €) : ressources_retenues = 600 € ; montant_du_1 = 905 € ; différence = 305 €.
+  définition ressources_juste_sous_le_forfait.montant_forfaitaire_du_foyer égal à 600 €
+  définition ressources_juste_sous_le_forfait.fraction_des_revenus_professionnels égal à 0,61
+  définition ressources_juste_sous_le_forfait.revenus_professionnels_des_membres_du_foyer égal à 500 €
+  définition ressources_juste_sous_le_forfait.bonifications_des_travailleurs égal à []
+  définition ressources_juste_sous_le_forfait.ressources_du_foyer égal à 599,99 €
+  assertion ressources_juste_sous_le_forfait.montant_du_1 = 905 €
+  assertion ressources_juste_sous_le_forfait.ressources_retenues = 600 €
+  assertion ressources_juste_sous_le_forfait.différence = 305 €
+
+  # LEGIARTI000037994814, date de début de la version : le cas s'applique dès le premier jour.
+  définition ressources_juste_au_dessus_du_forfait.date_d_application égal à |2019-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # seuil haut (600,01 € > 600 €) : ressources_retenues = 600,01 € ; montant_du_1 = 905 € ; différence = 304,99 €.
+  définition ressources_juste_au_dessus_du_forfait.montant_forfaitaire_du_foyer égal à 600 €
+  définition ressources_juste_au_dessus_du_forfait.fraction_des_revenus_professionnels égal à 0,61
+  définition ressources_juste_au_dessus_du_forfait.revenus_professionnels_des_membres_du_foyer égal à 500 €
+  définition ressources_juste_au_dessus_du_forfait.bonifications_des_travailleurs égal à []
+  définition ressources_juste_au_dessus_du_forfait.ressources_du_foyer égal à 600,01 €
+  assertion ressources_juste_au_dessus_du_forfait.montant_du_1 = 905 €
+  assertion ressources_juste_au_dessus_du_forfait.ressources_retenues = 600,01 €
+  assertion ressources_juste_au_dessus_du_forfait.différence = 304,99 €
+```

@@ -1,0 +1,501 @@
+#### Article D843-1|LEGIARTI000031673885
+
+Le montant forfaitaire mentionné au 1° de l'article L. 842-3 applicable à un foyer composé d'une seule personne est majoré de 50 % lorsque le foyer comporte deux personnes. Ce montant est ensuite majoré de 30 % pour chaque personne supplémentaire présente au foyer et à la charge de l'intéressé. Toutefois, lorsque le foyer comporte plus de deux enfants ou personnes de moins de vingt-cinq ans à charge, à l'exception du conjoint, du partenaire lié par un pacte civil de solidarité ou du concubin de l'intéressé, la majoration à laquelle ouvre droit chacun de ces enfants ou personnes est portée à 40 % à partir de la troisième personne. Pour les personnes isolées au sens de l'article L. 842-7, le montant majoré est égal à 128,412 % du montant forfaitaire mentionné au 1° de l'article L. 842-3 applicable à un foyer composé d'une seule personne. S'y ajoute, pour chaque enfant à charge, un supplément égal à 42,804 % du montant forfaitaire applicable à un foyer composé d'une seule personne, mentionné au 1° de l'article L. 842-3. Le même supplément s'applique lorsque le foyer comporte d'autres personnes à charge que des enfants.
+
+Interface `MontantForfaitairePrimeActivité@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant fournit le montant forfaitaire d'un foyer d'une seule personne (1° de l'article L. 842-3), la composition du foyer, la qualité de personne isolée au sens de l'article L. 842-7 et, le cas échéant, les deux appréciations levant les ambiguïtés du texte sur l'assiette des majorations de 30 % et 40 % et sur le rang d'application de la majoration de 40 %. La sortie donne le montant forfaitaire majoré, ou `LectureÀQualifier` lorsque deux lectures admises divergent en l'absence d'appréciation ou lorsque la lecture B ne fixe pas l'ordre entre enfants et autres personnes à charge.
+
+```catala
+déclaration énumération MontantForfaitairePrimeActivitéRangDuQuarante:
+  -- TroisièmeEnfantOuPersonneDeMoinsDe25AnsÀCharge
+  -- TroisièmePersonneDuFoyer
+
+déclaration énumération MontantForfaitairePrimeActivitéRésultat:
+  -- Montant contenu argent
+  -- LectureÀQualifier
+
+déclaration champ d'application MontantForfaitairePrimeActivité:
+  entrée date_d_application contenu date
+  entrée montant_forfaitaire_foyer_d_une_personne contenu argent
+  entrée présence_d_un_conjoint_partenaire_ou_concubin contenu booléen
+  entrée nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge contenu entier
+  entrée nombre_d_autres_personnes_à_charge contenu entier
+  entrée personne_isolée_au_sens_de_L842_7 contenu booléen
+  entrée appréciation_rang_de_la_majoration_de_40_pourcent contenu optionnel de MontantForfaitairePrimeActivitéRangDuQuarante
+  entrée appréciation_majorations_exprimées_en_part_du_montant_d_une_personne contenu optionnel de booléen
+  interne nombre_de_personnes_du_foyer contenu entier
+  interne nombre_de_personnes_supplémentaires contenu entier
+  interne nombre_de_majorations_à_40_pourcent contenu entier
+  interne nombre_de_majorations_à_30_pourcent contenu entier
+  interne coefficient_de_majoration_30_et_40 contenu décimal
+  interne lecture_b_sans_conjoint_et_autres_à_charge contenu booléen
+  résultat montant_forfaitaire_majoré contenu MontantForfaitairePrimeActivitéRésultat
+
+champ d'application MontantForfaitairePrimeActivité:
+  # LEGIARTI000031673885, début de validité de la version.
+  assertion date_d_application >= |2016-01-01|
+
+  # CSS, article D. 843-1, première à troisième phrases : l'intéressé, son conjoint éventuel et les personnes à charge.
+  définition nombre_de_personnes_du_foyer égal à
+    1
+    + (si présence_d_un_conjoint_partenaire_ou_concubin alors 1 sinon 0)
+    + nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge
+    + nombre_d_autres_personnes_à_charge
+
+  # CSS, article D. 843-1, deuxième phrase : « chaque personne supplémentaire » au-delà de deux personnes.
+  définition nombre_de_personnes_supplémentaires égal à
+    nombre_de_personnes_du_foyer - 2
+
+  # CSS, article D. 843-1, troisième phrase : en lecture B sans conjoint, l'ordre entre enfants et
+  # autres personnes à charge n'est pas fixé pour déterminer la deuxième personne du foyer.
+  définition lecture_b_sans_conjoint_et_autres_à_charge égal à
+    (non présence_d_un_conjoint_partenaire_ou_concubin)
+    # CSS, article D. 843-1, troisième phrase : « plus de deux enfants ou personnes de moins de vingt-cinq ans à charge ».
+    et nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge > 2
+    # CSS, article D. 843-1, troisième phrase : présence d'au moins une autre personne à charge.
+    et nombre_d_autres_personnes_à_charge >= 1
+    et (selon appréciation_rang_de_la_majoration_de_40_pourcent sous forme
+        -- Présent contenu rang :
+           (selon rang sous forme
+            -- TroisièmePersonneDuFoyer : vrai
+            -- TroisièmeEnfantOuPersonneDeMoinsDe25AnsÀCharge : faux)
+        -- Absent : faux)
+
+  # CSS, article D. 843-1, deuxième phrase : par défaut, aucune majoration n'est portée à 40 %.
+  étiquette majoration_40_base
+  définition nombre_de_majorations_à_40_pourcent
+  sous condition nombre_de_personnes_du_foyer >= 3
+  # CSS, article D. 843-1, deuxième phrase : aucune majoration à 40 % par défaut.
+  conséquence égal à 0
+
+  # CSS, article D. 843-1, troisième phrase : « Toutefois, lorsque le foyer comporte plus de deux enfants
+  # ou personnes de moins de vingt-cinq ans à charge [...] la majoration [...] est portée à 40 % à partir
+  # de la troisième personne. »
+  exception majoration_40_base
+  définition nombre_de_majorations_à_40_pourcent
+  sous condition
+    # CSS, article D. 843-1, deuxième et troisième phrases : foyer d'au moins 3 personnes et plus de 2 enfants à charge.
+    nombre_de_personnes_du_foyer >= 3
+    et nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge > 2
+    et (non lecture_b_sans_conjoint_et_autres_à_charge)
+    et (selon appréciation_rang_de_la_majoration_de_40_pourcent sous forme
+         -- Présent contenu rang : vrai
+         -- Absent : faux)
+  conséquence égal à
+    selon appréciation_rang_de_la_majoration_de_40_pourcent sous forme
+    -- Présent contenu rang :
+       (selon rang sous forme
+        # CSS, article D. 843-1, troisième phrase (lecture A) : à partir du troisième enfant ou personne de moins de 25 ans.
+        -- TroisièmeEnfantOuPersonneDeMoinsDe25AnsÀCharge :
+           nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge - 2
+        # CSS, article D. 843-1, troisième phrase (lecture B) : à partir de la troisième personne du foyer.
+        -- TroisièmePersonneDuFoyer :
+           si présence_d_un_conjoint_partenaire_ou_concubin
+           alors nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge
+           # CSS, article D. 843-1, première et troisième phrases : sans conjoint, le premier enfant complète le foyer à 2.
+           sinon nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge - 1)
+    # CSS, article D. 843-1, deuxième phrase : repli non atteint sous la condition.
+    -- Absent : 0
+
+  # CSS, article D. 843-1, deuxième et troisième phrases : les personnes supplémentaires restantes sont majorées à 30 %.
+  définition nombre_de_majorations_à_30_pourcent
+  sous condition nombre_de_personnes_du_foyer >= 3
+  conséquence égal à
+    nombre_de_personnes_supplémentaires - nombre_de_majorations_à_40_pourcent
+
+  # CSS, article D. 843-1, deuxième et troisième phrases : taux de majoration de 30 % et 40 %.
+  définition coefficient_de_majoration_30_et_40
+  sous condition nombre_de_personnes_du_foyer >= 3
+  conséquence égal à
+    # CSS, article D. 843-1, deuxième phrase : majoration de 30 % par personne supplémentaire.
+    (décimal de nombre_de_majorations_à_30_pourcent) * 0,3
+    # CSS, article D. 843-1, troisième phrase : majoration portée à 40 %.
+    + (décimal de nombre_de_majorations_à_40_pourcent) * 0,4
+
+  # CSS, article D. 843-1, première phrase : foyer composé d'une seule personne (non isolée).
+  étiquette règle_foyer_non_isolé
+  définition montant_forfaitaire_majoré
+  sous condition
+    (non personne_isolée_au_sens_de_L842_7)
+    # CSS, article D. 843-1, première phrase : foyer d'une seule personne.
+    et nombre_de_personnes_du_foyer = 1
+  conséquence égal à Montant contenu montant_forfaitaire_foyer_d_une_personne
+
+  # CSS, article D. 843-1, première phrase : majoration de 50 % lorsque le foyer comporte deux personnes.
+  définition montant_forfaitaire_majoré
+  sous condition
+    (non personne_isolée_au_sens_de_L842_7)
+    # CSS, article D. 843-1, première phrase : foyer de deux personnes.
+    et nombre_de_personnes_du_foyer = 2
+  # CSS, article D. 843-1, première phrase : majoré de 50 %.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit le produit au centime.
+  conséquence égal à Montant contenu (montant_forfaitaire_foyer_d_une_personne * 1,5)
+
+  # CSS, article D. 843-1, deuxième et troisième phrases : foyer d'au moins trois personnes, ambiguïté non levée.
+  définition montant_forfaitaire_majoré
+  sous condition
+    (non personne_isolée_au_sens_de_L842_7)
+    # CSS, article D. 843-1, deuxième phrase : au moins une personne supplémentaire au-delà de deux.
+    et nombre_de_personnes_du_foyer >= 3
+    et (
+      (selon appréciation_majorations_exprimées_en_part_du_montant_d_une_personne sous forme
+       -- Présent contenu valeur : faux
+       -- Absent : vrai)
+      ou (
+        # CSS, article D. 843-1, troisième phrase : « plus de deux enfants ou personnes de moins de vingt-cinq ans à charge ».
+        nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge > 2
+        et (selon appréciation_rang_de_la_majoration_de_40_pourcent sous forme
+            -- Présent contenu rang : faux
+            -- Absent : vrai))
+      ou lecture_b_sans_conjoint_et_autres_à_charge)
+  conséquence égal à LectureÀQualifier
+
+  # CSS, article D. 843-1, deuxième et troisième phrases : foyer d'au moins trois personnes, lectures qualifiées.
+  définition montant_forfaitaire_majoré
+  sous condition
+    (non personne_isolée_au_sens_de_L842_7)
+    # CSS, article D. 843-1, deuxième phrase : au moins une personne supplémentaire au-delà de deux.
+    et nombre_de_personnes_du_foyer >= 3
+    et (selon appréciation_majorations_exprimées_en_part_du_montant_d_une_personne sous forme
+        -- Présent contenu valeur : vrai
+        -- Absent : faux)
+    et (
+      # CSS, article D. 843-1, troisième phrase : la dérogation ne s'applique qu'au-delà de deux enfants.
+      nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge <= 2
+      ou (
+        (selon appréciation_rang_de_la_majoration_de_40_pourcent sous forme
+         -- Présent contenu rang : vrai
+         -- Absent : faux)
+        et (non lecture_b_sans_conjoint_et_autres_à_charge)))
+  conséquence égal à
+    selon appréciation_majorations_exprimées_en_part_du_montant_d_une_personne sous forme
+    -- Présent contenu en_part_d_une_personne :
+       # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit le produit total au centime.
+       Montant contenu (
+         si en_part_d_une_personne
+         # CSS, article D. 843-1, première et deuxième phrases (lecture 1) : 50 % puis majorations en part du montant d'une personne.
+         alors montant_forfaitaire_foyer_d_une_personne * (1,5 + coefficient_de_majoration_30_et_40)
+         # CSS, article D. 843-1, première et deuxième phrases (lecture 2) : majorations en part du montant majoré de 50 %.
+         sinon montant_forfaitaire_foyer_d_une_personne * (1,5 * (1,0 + coefficient_de_majoration_30_et_40)))
+    -- Absent : LectureÀQualifier
+
+  # CSS, article D. 843-1, quatrième à sixième phrases : personnes isolées au sens de L. 842-7.
+  # Remplace les règles des trois premières phrases.
+  exception règle_foyer_non_isolé
+  définition montant_forfaitaire_majoré
+  sous condition personne_isolée_au_sens_de_L842_7
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit le produit total au centime.
+  conséquence égal à
+    Montant contenu (
+      montant_forfaitaire_foyer_d_une_personne
+      # CSS, article D. 843-1, quatrième phrase : 128,412 % du montant d'une seule personne.
+      * (1,28412
+         # CSS, article D. 843-1, cinquième et sixième phrases : 42,804 % par enfant et autre personne à charge.
+         + (décimal de (nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge + nombre_d_autres_personnes_à_charge))
+           * 0,42804))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMontantForfaitairePrimeActivité:
+  foyer_une_personne champ d'application MontantForfaitairePrimeActivité
+  couple_sans_enfant champ d'application MontantForfaitairePrimeActivité
+  parent_non_isolé_un_enfant champ d'application MontantForfaitairePrimeActivité
+  couple_un_enfant_lecture_1 champ d'application MontantForfaitairePrimeActivité
+  couple_un_enfant_lecture_2 champ d'application MontantForfaitairePrimeActivité
+  couple_un_enfant_sans_appréciation champ d'application MontantForfaitairePrimeActivité
+  couple_deux_enfants champ d'application MontantForfaitairePrimeActivité
+  couple_trois_enfants_lecture_a champ d'application MontantForfaitairePrimeActivité
+  couple_trois_enfants_lecture_b champ d'application MontantForfaitairePrimeActivité
+  couple_trois_enfants_sans_rang champ d'application MontantForfaitairePrimeActivité
+  parent_seul_non_isolé_trois_enfants_lecture_a champ d'application MontantForfaitairePrimeActivité
+  parent_seul_non_isolé_trois_enfants_lecture_b champ d'application MontantForfaitairePrimeActivité
+  parent_seul_non_isolé_trois_enfants_et_autre_lecture_b champ d'application MontantForfaitairePrimeActivité
+  couple_trois_enfants_et_autre_lecture_b champ d'application MontantForfaitairePrimeActivité
+  personne_isolée_sans_enfant champ d'application MontantForfaitairePrimeActivité
+  personne_isolée_deux_enfants_un_autre champ d'application MontantForfaitairePrimeActivité
+  parent_seul_non_isolé_un_enfant_et_autre_lecture_b champ d'application MontantForfaitairePrimeActivité
+  parent_seul_non_isolé_deux_enfants_et_autre_lecture_b champ d'application MontantForfaitairePrimeActivité
+  parent_seul_non_isolé_trois_enfants_et_autre_lecture_a champ d'application MontantForfaitairePrimeActivité
+  personne_isolée_un_enfant champ d'application MontantForfaitairePrimeActivité
+  personne_isolée_un_autre_à_charge champ d'application MontantForfaitairePrimeActivité
+
+champ d'application TestMontantForfaitairePrimeActivité:
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition foyer_une_personne.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; foyer d'une seule personne = 638,28 €.
+  définition foyer_une_personne.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition foyer_une_personne.présence_d_un_conjoint_partenaire_ou_concubin égal à faux
+  définition foyer_une_personne.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 0
+  définition foyer_une_personne.nombre_d_autres_personnes_à_charge égal à 0
+  définition foyer_une_personne.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition foyer_une_personne.appréciation_rang_de_la_majoration_de_40_pourcent égal à Absent
+  définition foyer_une_personne.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Absent
+  assertion foyer_une_personne.montant_forfaitaire_majoré = Montant contenu 638,28 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition couple_sans_enfant.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 638,28 € * 1,5 = 957,42 €.
+  définition couple_sans_enfant.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition couple_sans_enfant.présence_d_un_conjoint_partenaire_ou_concubin égal à vrai
+  définition couple_sans_enfant.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 0
+  définition couple_sans_enfant.nombre_d_autres_personnes_à_charge égal à 0
+  définition couple_sans_enfant.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition couple_sans_enfant.appréciation_rang_de_la_majoration_de_40_pourcent égal à Absent
+  définition couple_sans_enfant.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Absent
+  assertion couple_sans_enfant.montant_forfaitaire_majoré = Montant contenu 957,42 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition parent_non_isolé_un_enfant.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; foyer de deux personnes = 957,42 €.
+  définition parent_non_isolé_un_enfant.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition parent_non_isolé_un_enfant.présence_d_un_conjoint_partenaire_ou_concubin égal à faux
+  définition parent_non_isolé_un_enfant.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 1
+  définition parent_non_isolé_un_enfant.nombre_d_autres_personnes_à_charge égal à 0
+  définition parent_non_isolé_un_enfant.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition parent_non_isolé_un_enfant.appréciation_rang_de_la_majoration_de_40_pourcent égal à Absent
+  définition parent_non_isolé_un_enfant.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Absent
+  assertion parent_non_isolé_un_enfant.montant_forfaitaire_majoré = Montant contenu 957,42 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition couple_un_enfant_lecture_1.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # lecture 1 : 638,28 € * (1,5 + 0,3) = 1 148,904 €, arrondi à 1 148,90 €.
+  définition couple_un_enfant_lecture_1.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition couple_un_enfant_lecture_1.présence_d_un_conjoint_partenaire_ou_concubin égal à vrai
+  définition couple_un_enfant_lecture_1.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 1
+  définition couple_un_enfant_lecture_1.nombre_d_autres_personnes_à_charge égal à 0
+  définition couple_un_enfant_lecture_1.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition couple_un_enfant_lecture_1.appréciation_rang_de_la_majoration_de_40_pourcent égal à Absent
+  définition couple_un_enfant_lecture_1.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion couple_un_enfant_lecture_1.montant_forfaitaire_majoré = Montant contenu 1 148,90 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition couple_un_enfant_lecture_2.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # lecture 2 : 638,28 € * 1,5 * (1 + 0,3) = 1 244,646 €, arrondi à 1 244,65 €.
+  définition couple_un_enfant_lecture_2.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition couple_un_enfant_lecture_2.présence_d_un_conjoint_partenaire_ou_concubin égal à vrai
+  définition couple_un_enfant_lecture_2.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 1
+  définition couple_un_enfant_lecture_2.nombre_d_autres_personnes_à_charge égal à 0
+  définition couple_un_enfant_lecture_2.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition couple_un_enfant_lecture_2.appréciation_rang_de_la_majoration_de_40_pourcent égal à Absent
+  définition couple_un_enfant_lecture_2.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu faux
+  assertion couple_un_enfant_lecture_2.montant_forfaitaire_majoré = Montant contenu 1 244,65 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition couple_un_enfant_sans_appréciation.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appréciation de base absente -> LectureÀQualifier.
+  définition couple_un_enfant_sans_appréciation.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition couple_un_enfant_sans_appréciation.présence_d_un_conjoint_partenaire_ou_concubin égal à vrai
+  définition couple_un_enfant_sans_appréciation.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 1
+  définition couple_un_enfant_sans_appréciation.nombre_d_autres_personnes_à_charge égal à 0
+  définition couple_un_enfant_sans_appréciation.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition couple_un_enfant_sans_appréciation.appréciation_rang_de_la_majoration_de_40_pourcent égal à Absent
+  définition couple_un_enfant_sans_appréciation.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Absent
+  assertion couple_un_enfant_sans_appréciation.montant_forfaitaire_majoré = LectureÀQualifier
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition couple_deux_enfants.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # seuil de 2 enfants (pas de 40 %) : 638,28 € * (1,5 + 0,3 + 0,3) = 1 340,388 €, arrondi à 1 340,39 €.
+  définition couple_deux_enfants.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition couple_deux_enfants.présence_d_un_conjoint_partenaire_ou_concubin égal à vrai
+  définition couple_deux_enfants.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 2
+  définition couple_deux_enfants.nombre_d_autres_personnes_à_charge égal à 0
+  définition couple_deux_enfants.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition couple_deux_enfants.appréciation_rang_de_la_majoration_de_40_pourcent égal à Absent
+  définition couple_deux_enfants.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion couple_deux_enfants.montant_forfaitaire_majoré = Montant contenu 1 340,39 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition couple_trois_enfants_lecture_a.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # lecture 1 + lecture A : 638,28 € * (1,5 + 0,3 + 0,3 + 0,4) = 1 595,70 €.
+  définition couple_trois_enfants_lecture_a.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition couple_trois_enfants_lecture_a.présence_d_un_conjoint_partenaire_ou_concubin égal à vrai
+  définition couple_trois_enfants_lecture_a.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 3
+  définition couple_trois_enfants_lecture_a.nombre_d_autres_personnes_à_charge égal à 0
+  définition couple_trois_enfants_lecture_a.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition couple_trois_enfants_lecture_a.appréciation_rang_de_la_majoration_de_40_pourcent égal à
+    Présent contenu TroisièmeEnfantOuPersonneDeMoinsDe25AnsÀCharge
+  définition couple_trois_enfants_lecture_a.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion couple_trois_enfants_lecture_a.montant_forfaitaire_majoré = Montant contenu 1 595,70 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition couple_trois_enfants_lecture_b.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # lecture 1 + lecture B : 638,28 € * (1,5 + 0,4 * 3) = 1 723,356 €, arrondi à 1 723,36 €.
+  définition couple_trois_enfants_lecture_b.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition couple_trois_enfants_lecture_b.présence_d_un_conjoint_partenaire_ou_concubin égal à vrai
+  définition couple_trois_enfants_lecture_b.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 3
+  définition couple_trois_enfants_lecture_b.nombre_d_autres_personnes_à_charge égal à 0
+  définition couple_trois_enfants_lecture_b.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition couple_trois_enfants_lecture_b.appréciation_rang_de_la_majoration_de_40_pourcent égal à
+    Présent contenu TroisièmePersonneDuFoyer
+  définition couple_trois_enfants_lecture_b.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion couple_trois_enfants_lecture_b.montant_forfaitaire_majoré = Montant contenu 1 723,36 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition couple_trois_enfants_sans_rang.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appréciation de rang absente -> LectureÀQualifier.
+  définition couple_trois_enfants_sans_rang.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition couple_trois_enfants_sans_rang.présence_d_un_conjoint_partenaire_ou_concubin égal à vrai
+  définition couple_trois_enfants_sans_rang.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 3
+  définition couple_trois_enfants_sans_rang.nombre_d_autres_personnes_à_charge égal à 0
+  définition couple_trois_enfants_sans_rang.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition couple_trois_enfants_sans_rang.appréciation_rang_de_la_majoration_de_40_pourcent égal à Absent
+  définition couple_trois_enfants_sans_rang.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion couple_trois_enfants_sans_rang.montant_forfaitaire_majoré = LectureÀQualifier
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition parent_seul_non_isolé_trois_enfants_lecture_a.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # lecture 1 + lecture A : 638,28 € * (1,5 + 0,3 + 0,4) = 1 404,216 €, arrondi à 1 404,22 €.
+  définition parent_seul_non_isolé_trois_enfants_lecture_a.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition parent_seul_non_isolé_trois_enfants_lecture_a.présence_d_un_conjoint_partenaire_ou_concubin égal à faux
+  définition parent_seul_non_isolé_trois_enfants_lecture_a.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 3
+  définition parent_seul_non_isolé_trois_enfants_lecture_a.nombre_d_autres_personnes_à_charge égal à 0
+  définition parent_seul_non_isolé_trois_enfants_lecture_a.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition parent_seul_non_isolé_trois_enfants_lecture_a.appréciation_rang_de_la_majoration_de_40_pourcent égal à
+    Présent contenu TroisièmeEnfantOuPersonneDeMoinsDe25AnsÀCharge
+  définition parent_seul_non_isolé_trois_enfants_lecture_a.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion parent_seul_non_isolé_trois_enfants_lecture_a.montant_forfaitaire_majoré = Montant contenu 1 404,22 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition parent_seul_non_isolé_trois_enfants_lecture_b.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # lecture 1 + lecture B : 638,28 € * (1,5 + 0,4 + 0,4) = 1 468,044 €, arrondi à 1 468,04 €.
+  définition parent_seul_non_isolé_trois_enfants_lecture_b.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition parent_seul_non_isolé_trois_enfants_lecture_b.présence_d_un_conjoint_partenaire_ou_concubin égal à faux
+  définition parent_seul_non_isolé_trois_enfants_lecture_b.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 3
+  définition parent_seul_non_isolé_trois_enfants_lecture_b.nombre_d_autres_personnes_à_charge égal à 0
+  définition parent_seul_non_isolé_trois_enfants_lecture_b.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition parent_seul_non_isolé_trois_enfants_lecture_b.appréciation_rang_de_la_majoration_de_40_pourcent égal à
+    Présent contenu TroisièmePersonneDuFoyer
+  définition parent_seul_non_isolé_trois_enfants_lecture_b.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion parent_seul_non_isolé_trois_enfants_lecture_b.montant_forfaitaire_majoré = Montant contenu 1 468,04 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_b.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # sans conjoint avec une autre personne à charge en lecture B -> LectureÀQualifier.
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_b.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_b.présence_d_un_conjoint_partenaire_ou_concubin égal à faux
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_b.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 3
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_b.nombre_d_autres_personnes_à_charge égal à 1
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_b.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_b.appréciation_rang_de_la_majoration_de_40_pourcent égal à
+    Présent contenu TroisièmePersonneDuFoyer
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_b.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion parent_seul_non_isolé_trois_enfants_et_autre_lecture_b.montant_forfaitaire_majoré = LectureÀQualifier
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition couple_trois_enfants_et_autre_lecture_b.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # couple + 3 enfants + 1 autre en lecture B : 638,28 € * (1,5 + 0,3 + 0,4 * 3) = 1 914,84 €.
+  définition couple_trois_enfants_et_autre_lecture_b.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition couple_trois_enfants_et_autre_lecture_b.présence_d_un_conjoint_partenaire_ou_concubin égal à vrai
+  définition couple_trois_enfants_et_autre_lecture_b.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 3
+  définition couple_trois_enfants_et_autre_lecture_b.nombre_d_autres_personnes_à_charge égal à 1
+  définition couple_trois_enfants_et_autre_lecture_b.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition couple_trois_enfants_et_autre_lecture_b.appréciation_rang_de_la_majoration_de_40_pourcent égal à
+    Présent contenu TroisièmePersonneDuFoyer
+  définition couple_trois_enfants_et_autre_lecture_b.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion couple_trois_enfants_et_autre_lecture_b.montant_forfaitaire_majoré = Montant contenu 1 914,84 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne_isolée_sans_enfant.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # personne isolée sans enfant : 638,28 € * 1,28412 = 819,6281136 €, arrondi à 819,63 €.
+  définition personne_isolée_sans_enfant.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition personne_isolée_sans_enfant.présence_d_un_conjoint_partenaire_ou_concubin égal à faux
+  définition personne_isolée_sans_enfant.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 0
+  définition personne_isolée_sans_enfant.nombre_d_autres_personnes_à_charge égal à 0
+  définition personne_isolée_sans_enfant.personne_isolée_au_sens_de_L842_7 égal à vrai
+  définition personne_isolée_sans_enfant.appréciation_rang_de_la_majoration_de_40_pourcent égal à Absent
+  définition personne_isolée_sans_enfant.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Absent
+  assertion personne_isolée_sans_enfant.montant_forfaitaire_majoré = Montant contenu 819,63 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne_isolée_deux_enfants_un_autre.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # personne isolée + 2 enfants + 1 autre : 638,28 € * (1,28412 + 3 * 0,42804) = 1 639,2562272 €, arrondi à 1 639,26 €.
+  définition personne_isolée_deux_enfants_un_autre.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition personne_isolée_deux_enfants_un_autre.présence_d_un_conjoint_partenaire_ou_concubin égal à faux
+  définition personne_isolée_deux_enfants_un_autre.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 2
+  définition personne_isolée_deux_enfants_un_autre.nombre_d_autres_personnes_à_charge égal à 1
+  définition personne_isolée_deux_enfants_un_autre.personne_isolée_au_sens_de_L842_7 égal à vrai
+  définition personne_isolée_deux_enfants_un_autre.appréciation_rang_de_la_majoration_de_40_pourcent égal à Absent
+  définition personne_isolée_deux_enfants_un_autre.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Absent
+  assertion personne_isolée_deux_enfants_un_autre.montant_forfaitaire_majoré = Montant contenu 1 639,26 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition parent_seul_non_isolé_un_enfant_et_autre_lecture_b.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # sans conjoint, non isolé, 1 enfant + 1 autre en lecture B (<= 2 enfants) : 638,28 € * (1,5 + 0,3) = 1 148,904 €, arrondi à 1 148,90 €.
+  définition parent_seul_non_isolé_un_enfant_et_autre_lecture_b.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition parent_seul_non_isolé_un_enfant_et_autre_lecture_b.présence_d_un_conjoint_partenaire_ou_concubin égal à faux
+  définition parent_seul_non_isolé_un_enfant_et_autre_lecture_b.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 1
+  définition parent_seul_non_isolé_un_enfant_et_autre_lecture_b.nombre_d_autres_personnes_à_charge égal à 1
+  définition parent_seul_non_isolé_un_enfant_et_autre_lecture_b.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition parent_seul_non_isolé_un_enfant_et_autre_lecture_b.appréciation_rang_de_la_majoration_de_40_pourcent égal à
+    Présent contenu TroisièmePersonneDuFoyer
+  définition parent_seul_non_isolé_un_enfant_et_autre_lecture_b.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion parent_seul_non_isolé_un_enfant_et_autre_lecture_b.montant_forfaitaire_majoré = Montant contenu 1 148,90 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition parent_seul_non_isolé_deux_enfants_et_autre_lecture_b.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # sans conjoint, non isolé, 2 enfants + 1 autre en lecture B (<= 2 enfants) : 638,28 € * (1,5 + 0,3 + 0,3) = 1 340,388 €, arrondi à 1 340,39 €.
+  définition parent_seul_non_isolé_deux_enfants_et_autre_lecture_b.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition parent_seul_non_isolé_deux_enfants_et_autre_lecture_b.présence_d_un_conjoint_partenaire_ou_concubin égal à faux
+  définition parent_seul_non_isolé_deux_enfants_et_autre_lecture_b.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 2
+  définition parent_seul_non_isolé_deux_enfants_et_autre_lecture_b.nombre_d_autres_personnes_à_charge égal à 1
+  définition parent_seul_non_isolé_deux_enfants_et_autre_lecture_b.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition parent_seul_non_isolé_deux_enfants_et_autre_lecture_b.appréciation_rang_de_la_majoration_de_40_pourcent égal à
+    Présent contenu TroisièmePersonneDuFoyer
+  définition parent_seul_non_isolé_deux_enfants_et_autre_lecture_b.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion parent_seul_non_isolé_deux_enfants_et_autre_lecture_b.montant_forfaitaire_majoré = Montant contenu 1 340,39 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_a.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # sans conjoint, non isolé, 3 enfants + 1 autre en lecture A : 638,28 € * (1,5 + 0,3 + 0,3 + 0,4) = 1 595,70 €.
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_a.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_a.présence_d_un_conjoint_partenaire_ou_concubin égal à faux
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_a.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 3
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_a.nombre_d_autres_personnes_à_charge égal à 1
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_a.personne_isolée_au_sens_de_L842_7 égal à faux
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_a.appréciation_rang_de_la_majoration_de_40_pourcent égal à
+    Présent contenu TroisièmeEnfantOuPersonneDeMoinsDe25AnsÀCharge
+  définition parent_seul_non_isolé_trois_enfants_et_autre_lecture_a.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion parent_seul_non_isolé_trois_enfants_et_autre_lecture_a.montant_forfaitaire_majoré = Montant contenu 1 595,70 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne_isolée_un_enfant.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # personne isolée + 1 enfant seul : 638,28 € * (1,28412 + 0,42804) = 1 092,8374848 €, arrondi à 1 092,84 €.
+  définition personne_isolée_un_enfant.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition personne_isolée_un_enfant.présence_d_un_conjoint_partenaire_ou_concubin égal à faux
+  définition personne_isolée_un_enfant.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 1
+  définition personne_isolée_un_enfant.nombre_d_autres_personnes_à_charge égal à 0
+  définition personne_isolée_un_enfant.personne_isolée_au_sens_de_L842_7 égal à vrai
+  définition personne_isolée_un_enfant.appréciation_rang_de_la_majoration_de_40_pourcent égal à Absent
+  définition personne_isolée_un_enfant.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion personne_isolée_un_enfant.montant_forfaitaire_majoré = Montant contenu 1 092,84 €
+
+  # LEGIARTI000031673885, date de début de la version : le cas s'applique dès le premier jour.
+  définition personne_isolée_un_autre_à_charge.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # personne isolée + 1 autre à charge seul : 638,28 € * (1,28412 + 0,42804) = 1 092,8374848 €, arrondi à 1 092,84 €.
+  définition personne_isolée_un_autre_à_charge.montant_forfaitaire_foyer_d_une_personne égal à 638,28 €
+  définition personne_isolée_un_autre_à_charge.présence_d_un_conjoint_partenaire_ou_concubin égal à faux
+  définition personne_isolée_un_autre_à_charge.nombre_d_enfants_ou_personnes_de_moins_de_25_ans_à_charge égal à 0
+  définition personne_isolée_un_autre_à_charge.nombre_d_autres_personnes_à_charge égal à 1
+  définition personne_isolée_un_autre_à_charge.personne_isolée_au_sens_de_L842_7 égal à vrai
+  définition personne_isolée_un_autre_à_charge.appréciation_rang_de_la_majoration_de_40_pourcent égal à Absent
+  définition personne_isolée_un_autre_à_charge.appréciation_majorations_exprimées_en_part_du_montant_d_une_personne égal à Présent contenu vrai
+  assertion personne_isolée_un_autre_à_charge.montant_forfaitaire_majoré = Montant contenu 1 092,84 €
+```
