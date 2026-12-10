@@ -280,10 +280,10 @@ function referencesIn(
     })
   }
   for (const match of paragraph.matchAll(CHAIN)) {
-    if (isQuoted(match.index)) continue
     const chainEnd = match.index + match[0].length
     const tailMatch = SELF_TAIL.exec(paragraph.slice(chainEnd))
     if (!tailMatch) continue
+    if (isQuoted(match.index)) continue
     const path = pathOf(match.groups?.path ?? '')
     const explicit = tailMatch[0] === ' du présent article'
     const end = chainEnd + tailMatch[0].length
