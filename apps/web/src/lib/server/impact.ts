@@ -795,8 +795,10 @@ function coordSegmentRegexFor(knownCodes?: ReadonlyArray<ImpactCodeOption>): Reg
 const ARTICLE_PREFIX_DOT_RE = /(?:^|[\s'’(-])(?:[LRDA]\*?|LO)$/iu
 const ABBREV_NUM_DOT_RE = /(?:^|[\s'’(-])(?:art|al|n°)$/iu
 const ABBREV_FREE_DOT_RE = /(?:^|[\s'’(-])cf$/iu
+const ETC_DOT_RE = /(?:^|[\s'’(-])etc$/iu
 const AFTER_PREFIX_DIGIT_RE = /^\s*\d/
 const AFTER_ART_REF_RE = /^\s*(?:[LRDA]\*?\.?\s*)?\d/iu
+const AFTER_LOWER_RE = /^\s*\p{Ll}/u
 
 function lastSentenceStop(text: string): number {
   let stop = text.lastIndexOf(';')
@@ -807,7 +809,8 @@ function lastSentenceStop(text: string): number {
     const isArticlePrefix = ARTICLE_PREFIX_DOT_RE.test(before) && AFTER_PREFIX_DIGIT_RE.test(after)
     const isAbbrevRef = ABBREV_NUM_DOT_RE.test(before) && AFTER_ART_REF_RE.test(after)
     const isFreeAbbrev = ABBREV_FREE_DOT_RE.test(before)
-    if (!isArticlePrefix && !isAbbrevRef && !isFreeAbbrev) {
+    const isMidSentenceEtc = ETC_DOT_RE.test(before) && AFTER_LOWER_RE.test(after)
+    if (!isArticlePrefix && !isAbbrevRef && !isFreeAbbrev && !isMidSentenceEtc) {
       if (idx > stop) stop = idx
       break
     }

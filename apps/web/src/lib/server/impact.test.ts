@@ -243,6 +243,12 @@ describe('isHistoricalContext', () => {
     const t11 = "Les dispositions transitoires sont fixées par décret, etc. L'article 197 s'applique."
     const q197c = t11.indexOf('article 197')
     expect(isHistoricalContext(t11, q197c, q197c + 11, CODES).historical).toBe(false)
+
+    // « etc. » en milieu de phrase (suivi d'une minuscule) : ne coupe pas la phrase.
+    const t12 =
+      "À titre transitoire, les revenus, gains, etc. mentionnés à l'article 197 restent applicables."
+    const q197d = t12.indexOf('article 197')
+    expect(isHistoricalContext(t12, q197d, q197d + 11, CODES).historical).toBe(true)
   })
 })
 
