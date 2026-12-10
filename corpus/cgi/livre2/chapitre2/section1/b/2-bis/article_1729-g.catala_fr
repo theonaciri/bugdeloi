@@ -4,7 +4,7 @@
 
 Interface `MajorationRetard1729G@v1`. Version applicable à compter du 2019-01-01, sans date de fin connue.
 
-L'appelant fournit la nature du retard (acompte 204 A, complément de retenue à la source 204 H IV, ou modulation à la baisse 204 J), les montants dus, acquittés ou prélevés, ainsi que les appréciations sur la bonne foi, la lecture du « premier montant » du 2 et celle du « complément acquitté » du 1. Le champ d'application renvoie le taux, le montant de la majoration et un indicateur signalant si une lecture reste à qualifier.
+L'appelant fournit la nature du retard (acompte 204 A, complément de retenue à la source 204 H IV, ou modulation à la baisse 204 J), les montants dus, acquittés ou prélevés, ainsi que les appréciations sur la bonne foi, la lecture du « premier montant » du 2 et celle du « complément acquitté » du 1. Pour la non-cumulabilité du 3, `montant_déjà_majoré_au_titre_du_1` représente uniquement la part déjà majorée au titre du 1 qui chevauche l'assiette brute du 2 (par exemple, si 50 € ont été majorés au titre du 1 mais que seuls 10 € sont inclus dans l'assiette brute du 2, l'appelant fournit 10 €). Le champ d'application renvoie le taux, le montant de la majoration et un indicateur signalant si une lecture reste à qualifier.
 
 ```catala
 déclaration énumération MajorationRetard1729GNatureDuRetard:
@@ -85,8 +85,8 @@ champ d'application MajorationRetard1729G:
     nature_du_retard = ComplementRetenueSourceArticle204H
     et a_somme_non_acquittée
     et a_somme_due_positive
-    # CGI, article 1729 G, 1, deuxième phrase : inférieur de plus de 30 % (soit < 70 % du dû).
-    et somme_acquittée_dans_les_délais < somme_due * (1,0 - 0,30)
+    # CGI, article 1729 G, 1, deuxième phrase : inférieur de plus de 30 % (soit < 70 % du dû), comparé en décimal exact.
+    et (somme_acquittée_dans_les_délais / 1 €) < (somme_due / 1 €) * (1,0 - 0,30)
   conséquence égal à
     TauxDéterminé contenu (
       # CGI, article 1729 G, 1, deuxième phrase : moitié de la différence rapportée au montant dû.
@@ -120,8 +120,8 @@ champ d'application MajorationRetard1729G:
     nature_du_retard = ComplementRetenueSourceArticle204H
     et a_somme_non_acquittée
     et a_somme_due_positive
-    # CGI, article 1729 G, 1, deuxième phrase : inférieur de plus de 30 % (soit < 70 % du dû).
-    et somme_totale_acquittée < somme_due * (1,0 - 0,30)
+    # CGI, article 1729 G, 1, deuxième phrase : inférieur de plus de 30 % (soit < 70 % du dû), comparé en décimal exact.
+    et (somme_totale_acquittée / 1 €) < (somme_due / 1 €) * (1,0 - 0,30)
   conséquence égal à
     TauxDéterminé contenu (
       # CGI, article 1729 G, 1, deuxième phrase : moitié de la différence rapportée au montant dû.
@@ -141,10 +141,10 @@ champ d'application MajorationRetard1729G:
     -- MajorationRetard1729GTaux.Indéterminé : MajorationRetard1729GMontant.Indéterminé
 
   # --- 2 et 3, modulation à la baisse ---
-  # CGI, article 1729 G, 2, premier alinéa : dernier prélèvement estimé inférieur de plus de 10 % au prélèvement qui aurait été effectué.
+  # CGI, article 1729 G, 2, premier alinéa : dernier prélèvement estimé inférieur de plus de 10 % au prélèvement qui aurait été effectué, comparé en décimal exact.
   définition modulation_en_infraction égal à
     prélèvement_qui_aurait_été_effectué > 0 €
-    et prélèvement_estimé_majoré < prélèvement_qui_aurait_été_effectué * (1,0 - 0,10)
+    et (prélèvement_estimé_majoré / 1 €) < (prélèvement_qui_aurait_été_effectué / 1 €) * (1,0 - 0,10)
 
   # CGI, article 1729 G, 2, deuxième alinéa et 3, seconde phrase : assiette positive diminuée des sommes déjà majorées au titre du 1.
   définition assiette_nette_du_2 égal à
@@ -181,8 +181,8 @@ champ d'application MajorationRetard1729G:
     et modulation_en_infraction
     et a_assiette_nette_du_2
     et a_premier_montant_du_2_positif
-    # CGI, article 1729 G, 2, troisième alinéa : inférieur de plus de 30 % (soit < 70 % du premier montant).
-    et prélèvement_effectué < premier_montant_du_2 * (1,0 - 0,30)
+    # CGI, article 1729 G, 2, troisième alinéa : inférieur de plus de 30 % (soit < 70 % du premier montant), comparé en décimal exact.
+    et (prélèvement_effectué / 1 €) < (premier_montant_du_2 / 1 €) * (1,0 - 0,30)
   conséquence égal à
     TauxDéterminé contenu (
       # CGI, article 1729 G, 2, troisième alinéa : moitié de la différence rapportée au premier montant.
@@ -260,6 +260,7 @@ champ d'application MajorationRetard1729G:
   conséquence égal à taux_du_2
 
   # CGI, article 1729 G, 1, première phrase : 10 % des sommes non acquittées dans les délais (acompte 204 A).
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit le produit au centime.
   définition montant_de_la_majoration sous condition
     nature_du_retard = AcompteArticle204A
   conséquence égal à
@@ -305,6 +306,31 @@ déclaration champ d'application TestMajorationRetard1729G:
   modulation_bonne_foi champ d'application MajorationRetard1729G
   modulation_chevauchement_partiel champ d'application MajorationRetard1729G
   modulation_chevauchement_total champ d'application MajorationRetard1729G
+  complément_délais_sous_seuil_30 champ d'application MajorationRetard1729G
+  complément_délais_dessus_seuil_30 champ d'application MajorationRetard1729G
+  complément_total_sous_seuil_30 champ d'application MajorationRetard1729G
+  complément_total_seuil_30_exact champ d'application MajorationRetard1729G
+  complément_total_dessus_seuil_30 champ d'application MajorationRetard1729G
+  complément_à_l_heure champ d'application MajorationRetard1729G
+  complément_délais_seuil_30_fractionnaire champ d'application MajorationRetard1729G
+  complément_total_seuil_30_fractionnaire champ d'application MajorationRetard1729G
+  modulation_10_pct_sous_seuil champ d'application MajorationRetard1729G
+  modulation_10_pct_dessus_seuil champ d'application MajorationRetard1729G
+  modulation_10_pct_fractionnaire champ d'application MajorationRetard1729G
+  modulation_30_plafonné_sous_seuil champ d'application MajorationRetard1729G
+  modulation_30_plafonné_seuil_exact champ d'application MajorationRetard1729G
+  modulation_30_plafonné_dessus_seuil champ d'application MajorationRetard1729G
+  modulation_30_non_plafonné_sous_seuil champ d'application MajorationRetard1729G
+  modulation_30_non_plafonné_seuil_exact champ d'application MajorationRetard1729G
+  modulation_30_non_plafonné_dessus_seuil champ d'application MajorationRetard1729G
+  modulation_30_pct_fractionnaire champ d'application MajorationRetard1729G
+  modulation_assiette_un_centime champ d'application MajorationRetard1729G
+  modulation_assiette_nulle champ d'application MajorationRetard1729G
+  modulation_assiette_negative champ d'application MajorationRetard1729G
+  modulation_sans_bonne_foi champ d'application MajorationRetard1729G
+  modulation_chevauchement_nul champ d'application MajorationRetard1729G
+  modulation_chevauchement_quasi_total champ d'application MajorationRetard1729G
+  modulation_chevauchement_total_50 champ d'application MajorationRetard1729G
 
 champ d'application TestMajorationRetard1729G:
   # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acompte 204 A dû 1 000 €, payé 400 € dans les délais -> 10 % sur 600 € = 60 €.
@@ -551,4 +577,429 @@ champ d'application TestMajorationRetard1729G:
   définition modulation_chevauchement_total.appréciation_premier_montant_du_2_est_plafonné égal à faux
   assertion modulation_chevauchement_total.taux_de_majoration = MajorationRetard1729GTaux.AucuneMajoration
   assertion modulation_chevauchement_total.montant_de_la_majoration = MajorationRetard1729GMontant.AucuneMajoration
+
+  # Cas d'essai synthétique : complément 204 H, lecture « dans les délais », juste sous le seuil de 30 % (69,99 € sur 100 €) -> taux 0,5 * 30,01 / 100 = 0,15005, montant 4,50 €.
+  définition complément_délais_sous_seuil_30.date_d_application égal à |2019-01-01|
+  définition complément_délais_sous_seuil_30.nature_du_retard égal à ComplementRetenueSourceArticle204H
+  définition complément_délais_sous_seuil_30.somme_due égal à 100 €
+  définition complément_délais_sous_seuil_30.somme_acquittée_dans_les_délais égal à 69,99 €
+  définition complément_délais_sous_seuil_30.somme_totale_acquittée égal à 69,99 €
+  définition complément_délais_sous_seuil_30.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Présent contenu vrai
+  définition complément_délais_sous_seuil_30.prélèvement_estimé_majoré égal à 0 €
+  définition complément_délais_sous_seuil_30.prélèvement_qui_aurait_été_effectué égal à 0 €
+  définition complément_délais_sous_seuil_30.prélèvement_qui_aurait_été_effectué_plafonné égal à 0 €
+  définition complément_délais_sous_seuil_30.prélèvement_effectué égal à 0 €
+  définition complément_délais_sous_seuil_30.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition complément_délais_sous_seuil_30.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition complément_délais_sous_seuil_30.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion complément_délais_sous_seuil_30.taux_de_majoration = TauxDéterminé contenu 0,15005
+  assertion complément_délais_sous_seuil_30.montant_de_la_majoration = MontantDéterminé contenu 4,50 €
+
+  # Cas d'essai synthétique : complément 204 H, lecture « dans les délais », juste au-dessus du seuil de 30 % (70,01 € sur 100 €) -> taux 0,10, montant 3,00 €.
+  définition complément_délais_dessus_seuil_30.date_d_application égal à |2019-01-01|
+  définition complément_délais_dessus_seuil_30.nature_du_retard égal à ComplementRetenueSourceArticle204H
+  définition complément_délais_dessus_seuil_30.somme_due égal à 100 €
+  définition complément_délais_dessus_seuil_30.somme_acquittée_dans_les_délais égal à 70,01 €
+  définition complément_délais_dessus_seuil_30.somme_totale_acquittée égal à 70,01 €
+  définition complément_délais_dessus_seuil_30.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Présent contenu vrai
+  définition complément_délais_dessus_seuil_30.prélèvement_estimé_majoré égal à 0 €
+  définition complément_délais_dessus_seuil_30.prélèvement_qui_aurait_été_effectué égal à 0 €
+  définition complément_délais_dessus_seuil_30.prélèvement_qui_aurait_été_effectué_plafonné égal à 0 €
+  définition complément_délais_dessus_seuil_30.prélèvement_effectué égal à 0 €
+  définition complément_délais_dessus_seuil_30.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition complément_délais_dessus_seuil_30.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition complément_délais_dessus_seuil_30.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion complément_délais_dessus_seuil_30.taux_de_majoration = TauxDéterminé contenu 0,10
+  assertion complément_délais_dessus_seuil_30.montant_de_la_majoration = MontantDéterminé contenu 3 €
+
+  # Cas d'essai synthétique : complément 204 H, lecture « total payé », juste sous le seuil de 30 % (69,99 € sur 100 €, 0 € dans les délais) -> taux 0,15005, montant 15,01 €.
+  définition complément_total_sous_seuil_30.date_d_application égal à |2019-01-01|
+  définition complément_total_sous_seuil_30.nature_du_retard égal à ComplementRetenueSourceArticle204H
+  définition complément_total_sous_seuil_30.somme_due égal à 100 €
+  définition complément_total_sous_seuil_30.somme_acquittée_dans_les_délais égal à 0 €
+  définition complément_total_sous_seuil_30.somme_totale_acquittée égal à 69,99 €
+  définition complément_total_sous_seuil_30.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Présent contenu faux
+  définition complément_total_sous_seuil_30.prélèvement_estimé_majoré égal à 0 €
+  définition complément_total_sous_seuil_30.prélèvement_qui_aurait_été_effectué égal à 0 €
+  définition complément_total_sous_seuil_30.prélèvement_qui_aurait_été_effectué_plafonné égal à 0 €
+  définition complément_total_sous_seuil_30.prélèvement_effectué égal à 0 €
+  définition complément_total_sous_seuil_30.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition complément_total_sous_seuil_30.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition complément_total_sous_seuil_30.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion complément_total_sous_seuil_30.taux_de_majoration = TauxDéterminé contenu 0,15005
+  assertion complément_total_sous_seuil_30.montant_de_la_majoration = MontantDéterminé contenu 15,01 €
+
+  # Cas d'essai synthétique : complément 204 H, lecture « total payé », au seuil exact de 30 % (70 € sur 100 €, 0 € dans les délais) -> taux 0,10, montant 10 €.
+  définition complément_total_seuil_30_exact.date_d_application égal à |2019-01-01|
+  définition complément_total_seuil_30_exact.nature_du_retard égal à ComplementRetenueSourceArticle204H
+  définition complément_total_seuil_30_exact.somme_due égal à 100 €
+  définition complément_total_seuil_30_exact.somme_acquittée_dans_les_délais égal à 0 €
+  définition complément_total_seuil_30_exact.somme_totale_acquittée égal à 70 €
+  définition complément_total_seuil_30_exact.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Présent contenu faux
+  définition complément_total_seuil_30_exact.prélèvement_estimé_majoré égal à 0 €
+  définition complément_total_seuil_30_exact.prélèvement_qui_aurait_été_effectué égal à 0 €
+  définition complément_total_seuil_30_exact.prélèvement_qui_aurait_été_effectué_plafonné égal à 0 €
+  définition complément_total_seuil_30_exact.prélèvement_effectué égal à 0 €
+  définition complément_total_seuil_30_exact.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition complément_total_seuil_30_exact.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition complément_total_seuil_30_exact.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion complément_total_seuil_30_exact.taux_de_majoration = TauxDéterminé contenu 0,10
+  assertion complément_total_seuil_30_exact.montant_de_la_majoration = MontantDéterminé contenu 10 €
+
+  # Cas d'essai synthétique : complément 204 H, lecture « total payé », juste au-dessus du seuil de 30 % (70,01 € sur 100 €, 0 € dans les délais) -> taux 0,10, montant 10 €.
+  définition complément_total_dessus_seuil_30.date_d_application égal à |2019-01-01|
+  définition complément_total_dessus_seuil_30.nature_du_retard égal à ComplementRetenueSourceArticle204H
+  définition complément_total_dessus_seuil_30.somme_due égal à 100 €
+  définition complément_total_dessus_seuil_30.somme_acquittée_dans_les_délais égal à 0 €
+  définition complément_total_dessus_seuil_30.somme_totale_acquittée égal à 70,01 €
+  définition complément_total_dessus_seuil_30.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Présent contenu faux
+  définition complément_total_dessus_seuil_30.prélèvement_estimé_majoré égal à 0 €
+  définition complément_total_dessus_seuil_30.prélèvement_qui_aurait_été_effectué égal à 0 €
+  définition complément_total_dessus_seuil_30.prélèvement_qui_aurait_été_effectué_plafonné égal à 0 €
+  définition complément_total_dessus_seuil_30.prélèvement_effectué égal à 0 €
+  définition complément_total_dessus_seuil_30.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition complément_total_dessus_seuil_30.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition complément_total_dessus_seuil_30.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion complément_total_dessus_seuil_30.taux_de_majoration = TauxDéterminé contenu 0,10
+  assertion complément_total_dessus_seuil_30.montant_de_la_majoration = MontantDéterminé contenu 10 €
+
+  # Cas d'essai synthétique : complément 204 H payé intégralement dans les délais (100 € dus et acquittés) -> AucuneMajoration.
+  définition complément_à_l_heure.date_d_application égal à |2019-01-01|
+  définition complément_à_l_heure.nature_du_retard égal à ComplementRetenueSourceArticle204H
+  définition complément_à_l_heure.somme_due égal à 100 €
+  définition complément_à_l_heure.somme_acquittée_dans_les_délais égal à 100 €
+  définition complément_à_l_heure.somme_totale_acquittée égal à 100 €
+  définition complément_à_l_heure.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition complément_à_l_heure.prélèvement_estimé_majoré égal à 0 €
+  définition complément_à_l_heure.prélèvement_qui_aurait_été_effectué égal à 0 €
+  définition complément_à_l_heure.prélèvement_qui_aurait_été_effectué_plafonné égal à 0 €
+  définition complément_à_l_heure.prélèvement_effectué égal à 0 €
+  définition complément_à_l_heure.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition complément_à_l_heure.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition complément_à_l_heure.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion complément_à_l_heure.taux_de_majoration = MajorationRetard1729GTaux.AucuneMajoration
+  assertion complément_à_l_heure.montant_de_la_majoration = MajorationRetard1729GMontant.AucuneMajoration
+
+  # Cas d'essai synthétique : complément 204 H, seuil fractionnaire (1 000,02 € dus, 700,01 € dans les délais < 700,014 €) -> dérogation déclenchée, montant 45,00 €.
+  définition complément_délais_seuil_30_fractionnaire.date_d_application égal à |2019-01-01|
+  définition complément_délais_seuil_30_fractionnaire.nature_du_retard égal à ComplementRetenueSourceArticle204H
+  définition complément_délais_seuil_30_fractionnaire.somme_due égal à 1 000,02 €
+  définition complément_délais_seuil_30_fractionnaire.somme_acquittée_dans_les_délais égal à 700,01 €
+  définition complément_délais_seuil_30_fractionnaire.somme_totale_acquittée égal à 700,01 €
+  définition complément_délais_seuil_30_fractionnaire.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Présent contenu vrai
+  définition complément_délais_seuil_30_fractionnaire.prélèvement_estimé_majoré égal à 0 €
+  définition complément_délais_seuil_30_fractionnaire.prélèvement_qui_aurait_été_effectué égal à 0 €
+  définition complément_délais_seuil_30_fractionnaire.prélèvement_qui_aurait_été_effectué_plafonné égal à 0 €
+  définition complément_délais_seuil_30_fractionnaire.prélèvement_effectué égal à 0 €
+  définition complément_délais_seuil_30_fractionnaire.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition complément_délais_seuil_30_fractionnaire.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition complément_délais_seuil_30_fractionnaire.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion complément_délais_seuil_30_fractionnaire.taux_de_majoration = TauxDéterminé contenu (0,5 * (300,01 / 1000,02))
+  assertion complément_délais_seuil_30_fractionnaire.montant_de_la_majoration = MontantDéterminé contenu 45,00 €
+
+  # Cas d'essai synthétique : complément 204 H, seuil fractionnaire en lecture « total payé » (1 000,02 € dus, 0 € dans les délais, 700,01 € total < 700,014 €) -> dérogation déclenchée, montant 150,01 €.
+  définition complément_total_seuil_30_fractionnaire.date_d_application égal à |2019-01-01|
+  définition complément_total_seuil_30_fractionnaire.nature_du_retard égal à ComplementRetenueSourceArticle204H
+  définition complément_total_seuil_30_fractionnaire.somme_due égal à 1 000,02 €
+  définition complément_total_seuil_30_fractionnaire.somme_acquittée_dans_les_délais égal à 0 €
+  définition complément_total_seuil_30_fractionnaire.somme_totale_acquittée égal à 700,01 €
+  définition complément_total_seuil_30_fractionnaire.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Présent contenu faux
+  définition complément_total_seuil_30_fractionnaire.prélèvement_estimé_majoré égal à 0 €
+  définition complément_total_seuil_30_fractionnaire.prélèvement_qui_aurait_été_effectué égal à 0 €
+  définition complément_total_seuil_30_fractionnaire.prélèvement_qui_aurait_été_effectué_plafonné égal à 0 €
+  définition complément_total_seuil_30_fractionnaire.prélèvement_effectué égal à 0 €
+  définition complément_total_seuil_30_fractionnaire.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition complément_total_seuil_30_fractionnaire.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition complément_total_seuil_30_fractionnaire.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion complément_total_seuil_30_fractionnaire.taux_de_majoration = TauxDéterminé contenu (0,5 * (300,01 / 1000,02))
+  assertion complément_total_seuil_30_fractionnaire.montant_de_la_majoration = MontantDéterminé contenu 150,01 €
+
+  # Cas d'essai synthétique : modulation à la baisse juste sous le seuil de 10 % (estimé 89,99 € vs dû 100 €, effectué 80 €) -> taux 0,10, montant 2 €.
+  définition modulation_10_pct_sous_seuil.date_d_application égal à |2019-01-01|
+  définition modulation_10_pct_sous_seuil.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_10_pct_sous_seuil.somme_due égal à 0 €
+  définition modulation_10_pct_sous_seuil.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_10_pct_sous_seuil.somme_totale_acquittée égal à 0 €
+  définition modulation_10_pct_sous_seuil.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_10_pct_sous_seuil.prélèvement_estimé_majoré égal à 89,99 €
+  définition modulation_10_pct_sous_seuil.prélèvement_qui_aurait_été_effectué égal à 100 €
+  définition modulation_10_pct_sous_seuil.prélèvement_qui_aurait_été_effectué_plafonné égal à 100 €
+  définition modulation_10_pct_sous_seuil.prélèvement_effectué égal à 80 €
+  définition modulation_10_pct_sous_seuil.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_10_pct_sous_seuil.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_10_pct_sous_seuil.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion modulation_10_pct_sous_seuil.taux_de_majoration = TauxDéterminé contenu 0,10
+  assertion modulation_10_pct_sous_seuil.montant_de_la_majoration = MontantDéterminé contenu 2 €
+
+  # Cas d'essai synthétique : modulation à la baisse juste au-dessus du seuil de 10 % (estimé 90,01 € vs dû 100 €, effectué 80 €) -> AucuneMajoration.
+  définition modulation_10_pct_dessus_seuil.date_d_application égal à |2019-01-01|
+  définition modulation_10_pct_dessus_seuil.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_10_pct_dessus_seuil.somme_due égal à 0 €
+  définition modulation_10_pct_dessus_seuil.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_10_pct_dessus_seuil.somme_totale_acquittée égal à 0 €
+  définition modulation_10_pct_dessus_seuil.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_10_pct_dessus_seuil.prélèvement_estimé_majoré égal à 90,01 €
+  définition modulation_10_pct_dessus_seuil.prélèvement_qui_aurait_été_effectué égal à 100 €
+  définition modulation_10_pct_dessus_seuil.prélèvement_qui_aurait_été_effectué_plafonné égal à 100 €
+  définition modulation_10_pct_dessus_seuil.prélèvement_effectué égal à 80 €
+  définition modulation_10_pct_dessus_seuil.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_10_pct_dessus_seuil.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_10_pct_dessus_seuil.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion modulation_10_pct_dessus_seuil.taux_de_majoration = MajorationRetard1729GTaux.AucuneMajoration
+  assertion modulation_10_pct_dessus_seuil.montant_de_la_majoration = MajorationRetard1729GMontant.AucuneMajoration
+
+  # Cas d'essai synthétique : modulation à la baisse, seuil de 10 % fractionnaire (estimé 900,05 € < 900,054 € sur 1 000,06 €) -> taux 0,10, montant 10 €.
+  définition modulation_10_pct_fractionnaire.date_d_application égal à |2019-01-01|
+  définition modulation_10_pct_fractionnaire.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_10_pct_fractionnaire.somme_due égal à 0 €
+  définition modulation_10_pct_fractionnaire.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_10_pct_fractionnaire.somme_totale_acquittée égal à 0 €
+  définition modulation_10_pct_fractionnaire.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_10_pct_fractionnaire.prélèvement_estimé_majoré égal à 900,05 €
+  définition modulation_10_pct_fractionnaire.prélèvement_qui_aurait_été_effectué égal à 1 000,06 €
+  définition modulation_10_pct_fractionnaire.prélèvement_qui_aurait_été_effectué_plafonné égal à 1 000,06 €
+  définition modulation_10_pct_fractionnaire.prélèvement_effectué égal à 900,05 €
+  définition modulation_10_pct_fractionnaire.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_10_pct_fractionnaire.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_10_pct_fractionnaire.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion modulation_10_pct_fractionnaire.taux_de_majoration = TauxDéterminé contenu 0,10
+  assertion modulation_10_pct_fractionnaire.montant_de_la_majoration = MontantDéterminé contenu 10 €
+
+  # Cas d'essai synthétique : 204 J, seuil de 30 % en lecture plafonnée (80 €), effectué 55,99 € (< 56 €) -> taux 0,1500625, assiette 24,01 €, montant 3,60 €.
+  définition modulation_30_plafonné_sous_seuil.date_d_application égal à |2019-01-01|
+  définition modulation_30_plafonné_sous_seuil.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_30_plafonné_sous_seuil.somme_due égal à 0 €
+  définition modulation_30_plafonné_sous_seuil.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_30_plafonné_sous_seuil.somme_totale_acquittée égal à 0 €
+  définition modulation_30_plafonné_sous_seuil.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_30_plafonné_sous_seuil.prélèvement_estimé_majoré égal à 80 €
+  définition modulation_30_plafonné_sous_seuil.prélèvement_qui_aurait_été_effectué égal à 100 €
+  définition modulation_30_plafonné_sous_seuil.prélèvement_qui_aurait_été_effectué_plafonné égal à 80 €
+  définition modulation_30_plafonné_sous_seuil.prélèvement_effectué égal à 55,99 €
+  définition modulation_30_plafonné_sous_seuil.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_30_plafonné_sous_seuil.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_30_plafonné_sous_seuil.appréciation_premier_montant_du_2_est_plafonné égal à vrai
+  assertion modulation_30_plafonné_sous_seuil.taux_de_majoration = TauxDéterminé contenu 0,1500625
+  assertion modulation_30_plafonné_sous_seuil.montant_de_la_majoration = MontantDéterminé contenu 3,60 €
+
+  # Cas d'essai synthétique : 204 J, seuil de 30 % en lecture plafonnée (80 €), effectué 56 € (= 70 %) -> taux 0,10, assiette 24 €, montant 2,40 €.
+  définition modulation_30_plafonné_seuil_exact.date_d_application égal à |2019-01-01|
+  définition modulation_30_plafonné_seuil_exact.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_30_plafonné_seuil_exact.somme_due égal à 0 €
+  définition modulation_30_plafonné_seuil_exact.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_30_plafonné_seuil_exact.somme_totale_acquittée égal à 0 €
+  définition modulation_30_plafonné_seuil_exact.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_30_plafonné_seuil_exact.prélèvement_estimé_majoré égal à 80 €
+  définition modulation_30_plafonné_seuil_exact.prélèvement_qui_aurait_été_effectué égal à 100 €
+  définition modulation_30_plafonné_seuil_exact.prélèvement_qui_aurait_été_effectué_plafonné égal à 80 €
+  définition modulation_30_plafonné_seuil_exact.prélèvement_effectué égal à 56 €
+  définition modulation_30_plafonné_seuil_exact.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_30_plafonné_seuil_exact.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_30_plafonné_seuil_exact.appréciation_premier_montant_du_2_est_plafonné égal à vrai
+  assertion modulation_30_plafonné_seuil_exact.taux_de_majoration = TauxDéterminé contenu 0,10
+  assertion modulation_30_plafonné_seuil_exact.montant_de_la_majoration = MontantDéterminé contenu 2,40 €
+
+  # Cas d'essai synthétique : 204 J, seuil de 30 % en lecture plafonnée (80 €), effectué 56,01 € (> 56 €) -> taux 0,10, assiette 23,99 €, montant 2,40 €.
+  définition modulation_30_plafonné_dessus_seuil.date_d_application égal à |2019-01-01|
+  définition modulation_30_plafonné_dessus_seuil.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_30_plafonné_dessus_seuil.somme_due égal à 0 €
+  définition modulation_30_plafonné_dessus_seuil.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_30_plafonné_dessus_seuil.somme_totale_acquittée égal à 0 €
+  définition modulation_30_plafonné_dessus_seuil.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_30_plafonné_dessus_seuil.prélèvement_estimé_majoré égal à 80 €
+  définition modulation_30_plafonné_dessus_seuil.prélèvement_qui_aurait_été_effectué égal à 100 €
+  définition modulation_30_plafonné_dessus_seuil.prélèvement_qui_aurait_été_effectué_plafonné égal à 80 €
+  définition modulation_30_plafonné_dessus_seuil.prélèvement_effectué égal à 56,01 €
+  définition modulation_30_plafonné_dessus_seuil.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_30_plafonné_dessus_seuil.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_30_plafonné_dessus_seuil.appréciation_premier_montant_du_2_est_plafonné égal à vrai
+  assertion modulation_30_plafonné_dessus_seuil.taux_de_majoration = TauxDéterminé contenu 0,10
+  assertion modulation_30_plafonné_dessus_seuil.montant_de_la_majoration = MontantDéterminé contenu 2,40 €
+
+  # Cas d'essai synthétique : 204 J, seuil de 30 % en lecture non plafonnée (100 €), effectué 69,99 € (< 70 €) -> taux 0,15005, assiette 10,01 €, montant 1,50 €.
+  définition modulation_30_non_plafonné_sous_seuil.date_d_application égal à |2019-01-01|
+  définition modulation_30_non_plafonné_sous_seuil.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_30_non_plafonné_sous_seuil.somme_due égal à 0 €
+  définition modulation_30_non_plafonné_sous_seuil.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_30_non_plafonné_sous_seuil.somme_totale_acquittée égal à 0 €
+  définition modulation_30_non_plafonné_sous_seuil.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_30_non_plafonné_sous_seuil.prélèvement_estimé_majoré égal à 80 €
+  définition modulation_30_non_plafonné_sous_seuil.prélèvement_qui_aurait_été_effectué égal à 100 €
+  définition modulation_30_non_plafonné_sous_seuil.prélèvement_qui_aurait_été_effectué_plafonné égal à 80 €
+  définition modulation_30_non_plafonné_sous_seuil.prélèvement_effectué égal à 69,99 €
+  définition modulation_30_non_plafonné_sous_seuil.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_30_non_plafonné_sous_seuil.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_30_non_plafonné_sous_seuil.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion modulation_30_non_plafonné_sous_seuil.taux_de_majoration = TauxDéterminé contenu 0,15005
+  assertion modulation_30_non_plafonné_sous_seuil.montant_de_la_majoration = MontantDéterminé contenu 1,50 €
+
+  # Cas d'essai synthétique : 204 J, seuil de 30 % en lecture non plafonnée (100 €), effectué 70 € (= 70 %) -> taux 0,10, assiette 10 €, montant 1 €.
+  définition modulation_30_non_plafonné_seuil_exact.date_d_application égal à |2019-01-01|
+  définition modulation_30_non_plafonné_seuil_exact.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_30_non_plafonné_seuil_exact.somme_due égal à 0 €
+  définition modulation_30_non_plafonné_seuil_exact.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_30_non_plafonné_seuil_exact.somme_totale_acquittée égal à 0 €
+  définition modulation_30_non_plafonné_seuil_exact.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_30_non_plafonné_seuil_exact.prélèvement_estimé_majoré égal à 80 €
+  définition modulation_30_non_plafonné_seuil_exact.prélèvement_qui_aurait_été_effectué égal à 100 €
+  définition modulation_30_non_plafonné_seuil_exact.prélèvement_qui_aurait_été_effectué_plafonné égal à 80 €
+  définition modulation_30_non_plafonné_seuil_exact.prélèvement_effectué égal à 70 €
+  définition modulation_30_non_plafonné_seuil_exact.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_30_non_plafonné_seuil_exact.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_30_non_plafonné_seuil_exact.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion modulation_30_non_plafonné_seuil_exact.taux_de_majoration = TauxDéterminé contenu 0,10
+  assertion modulation_30_non_plafonné_seuil_exact.montant_de_la_majoration = MontantDéterminé contenu 1 €
+
+  # Cas d'essai synthétique : 204 J, seuil de 30 % en lecture non plafonnée (100 €), effectué 70,01 € (> 70 %) -> taux 0,10, assiette 9,99 €, montant 1 €.
+  définition modulation_30_non_plafonné_dessus_seuil.date_d_application égal à |2019-01-01|
+  définition modulation_30_non_plafonné_dessus_seuil.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_30_non_plafonné_dessus_seuil.somme_due égal à 0 €
+  définition modulation_30_non_plafonné_dessus_seuil.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_30_non_plafonné_dessus_seuil.somme_totale_acquittée égal à 0 €
+  définition modulation_30_non_plafonné_dessus_seuil.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_30_non_plafonné_dessus_seuil.prélèvement_estimé_majoré égal à 80 €
+  définition modulation_30_non_plafonné_dessus_seuil.prélèvement_qui_aurait_été_effectué égal à 100 €
+  définition modulation_30_non_plafonné_dessus_seuil.prélèvement_qui_aurait_été_effectué_plafonné égal à 80 €
+  définition modulation_30_non_plafonné_dessus_seuil.prélèvement_effectué égal à 70,01 €
+  définition modulation_30_non_plafonné_dessus_seuil.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_30_non_plafonné_dessus_seuil.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_30_non_plafonné_dessus_seuil.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion modulation_30_non_plafonné_dessus_seuil.taux_de_majoration = TauxDéterminé contenu 0,10
+  assertion modulation_30_non_plafonné_dessus_seuil.montant_de_la_majoration = MontantDéterminé contenu 1 €
+
+  # Cas d'essai synthétique : 204 J, seuil de 30 % fractionnaire (1 000,02 €, effectué 700,01 € < 700,014 €) -> dérogation déclenchée, montant 45,00 €.
+  définition modulation_30_pct_fractionnaire.date_d_application égal à |2019-01-01|
+  définition modulation_30_pct_fractionnaire.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_30_pct_fractionnaire.somme_due égal à 0 €
+  définition modulation_30_pct_fractionnaire.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_30_pct_fractionnaire.somme_totale_acquittée égal à 0 €
+  définition modulation_30_pct_fractionnaire.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_30_pct_fractionnaire.prélèvement_estimé_majoré égal à 800 €
+  définition modulation_30_pct_fractionnaire.prélèvement_qui_aurait_été_effectué égal à 1 000,02 €
+  définition modulation_30_pct_fractionnaire.prélèvement_qui_aurait_été_effectué_plafonné égal à 1 000,02 €
+  définition modulation_30_pct_fractionnaire.prélèvement_effectué égal à 700,01 €
+  définition modulation_30_pct_fractionnaire.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_30_pct_fractionnaire.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_30_pct_fractionnaire.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion modulation_30_pct_fractionnaire.taux_de_majoration = TauxDéterminé contenu (0,5 * (300,01 / 1000,02))
+  assertion modulation_30_pct_fractionnaire.montant_de_la_majoration = MontantDéterminé contenu 45,00 €
+
+  # Cas d'essai synthétique : 204 J, assiette positive à 0,01 € (plafonné 80 €, effectué 79,99 €) -> MontantDéterminé contenu 0 €.
+  définition modulation_assiette_un_centime.date_d_application égal à |2019-01-01|
+  définition modulation_assiette_un_centime.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_assiette_un_centime.somme_due égal à 0 €
+  définition modulation_assiette_un_centime.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_assiette_un_centime.somme_totale_acquittée égal à 0 €
+  définition modulation_assiette_un_centime.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_assiette_un_centime.prélèvement_estimé_majoré égal à 80 €
+  définition modulation_assiette_un_centime.prélèvement_qui_aurait_été_effectué égal à 100 €
+  définition modulation_assiette_un_centime.prélèvement_qui_aurait_été_effectué_plafonné égal à 80 €
+  définition modulation_assiette_un_centime.prélèvement_effectué égal à 79,99 €
+  définition modulation_assiette_un_centime.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_assiette_un_centime.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_assiette_un_centime.appréciation_premier_montant_du_2_est_plafonné égal à vrai
+  assertion modulation_assiette_un_centime.taux_de_majoration = TauxDéterminé contenu 0,10
+  assertion modulation_assiette_un_centime.montant_de_la_majoration = MontantDéterminé contenu 0 €
+
+  # Cas d'essai synthétique : 204 J, assiette nulle (plafonné 80 €, effectué 80 €) -> AucuneMajoration.
+  définition modulation_assiette_nulle.date_d_application égal à |2019-01-01|
+  définition modulation_assiette_nulle.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_assiette_nulle.somme_due égal à 0 €
+  définition modulation_assiette_nulle.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_assiette_nulle.somme_totale_acquittée égal à 0 €
+  définition modulation_assiette_nulle.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_assiette_nulle.prélèvement_estimé_majoré égal à 80 €
+  définition modulation_assiette_nulle.prélèvement_qui_aurait_été_effectué égal à 100 €
+  définition modulation_assiette_nulle.prélèvement_qui_aurait_été_effectué_plafonné égal à 80 €
+  définition modulation_assiette_nulle.prélèvement_effectué égal à 80 €
+  définition modulation_assiette_nulle.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_assiette_nulle.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_assiette_nulle.appréciation_premier_montant_du_2_est_plafonné égal à vrai
+  assertion modulation_assiette_nulle.taux_de_majoration = MajorationRetard1729GTaux.AucuneMajoration
+  assertion modulation_assiette_nulle.montant_de_la_majoration = MajorationRetard1729GMontant.AucuneMajoration
+
+  # Cas d'essai synthétique : 204 J, prélèvement effectué supérieur au montant plafonné (80,01 € > 80 €) -> AucuneMajoration.
+  définition modulation_assiette_negative.date_d_application égal à |2019-01-01|
+  définition modulation_assiette_negative.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_assiette_negative.somme_due égal à 0 €
+  définition modulation_assiette_negative.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_assiette_negative.somme_totale_acquittée égal à 0 €
+  définition modulation_assiette_negative.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_assiette_negative.prélèvement_estimé_majoré égal à 80 €
+  définition modulation_assiette_negative.prélèvement_qui_aurait_été_effectué égal à 100 €
+  définition modulation_assiette_negative.prélèvement_qui_aurait_été_effectué_plafonné égal à 80 €
+  définition modulation_assiette_negative.prélèvement_effectué égal à 80,01 €
+  définition modulation_assiette_negative.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_assiette_negative.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_assiette_negative.appréciation_premier_montant_du_2_est_plafonné égal à vrai
+  assertion modulation_assiette_negative.taux_de_majoration = MajorationRetard1729GTaux.AucuneMajoration
+  assertion modulation_assiette_negative.montant_de_la_majoration = MajorationRetard1729GMontant.AucuneMajoration
+
+  # Cas d'essai synthétique : mêmes montants que modulation_bonne_foi, sans bonne foi -> 10 % sur 20 € = 2 €.
+  définition modulation_sans_bonne_foi.date_d_application égal à |2019-01-01|
+  définition modulation_sans_bonne_foi.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_sans_bonne_foi.somme_due égal à 0 €
+  définition modulation_sans_bonne_foi.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_sans_bonne_foi.somme_totale_acquittée égal à 0 €
+  définition modulation_sans_bonne_foi.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_sans_bonne_foi.prélèvement_estimé_majoré égal à 80 €
+  définition modulation_sans_bonne_foi.prélèvement_qui_aurait_été_effectué égal à 100 €
+  définition modulation_sans_bonne_foi.prélèvement_qui_aurait_été_effectué_plafonné égal à 100 €
+  définition modulation_sans_bonne_foi.prélèvement_effectué égal à 80 €
+  définition modulation_sans_bonne_foi.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_sans_bonne_foi.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_sans_bonne_foi.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion modulation_sans_bonne_foi.taux_de_majoration = TauxDéterminé contenu 0,10
+  assertion modulation_sans_bonne_foi.montant_de_la_majoration = MontantDéterminé contenu 2 €
+
+  # Cas d'essai synthétique : assiette brute 50 € sans chevauchement (0 €) -> 10 % sur 50 € = 5 €.
+  définition modulation_chevauchement_nul.date_d_application égal à |2019-01-01|
+  définition modulation_chevauchement_nul.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_chevauchement_nul.somme_due égal à 0 €
+  définition modulation_chevauchement_nul.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_chevauchement_nul.somme_totale_acquittée égal à 0 €
+  définition modulation_chevauchement_nul.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_chevauchement_nul.prélèvement_estimé_majoré égal à 170 €
+  définition modulation_chevauchement_nul.prélèvement_qui_aurait_été_effectué égal à 200 €
+  définition modulation_chevauchement_nul.prélèvement_qui_aurait_été_effectué_plafonné égal à 200 €
+  définition modulation_chevauchement_nul.prélèvement_effectué égal à 150 €
+  définition modulation_chevauchement_nul.montant_déjà_majoré_au_titre_du_1 égal à 0 €
+  définition modulation_chevauchement_nul.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_chevauchement_nul.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion modulation_chevauchement_nul.taux_de_majoration = TauxDéterminé contenu 0,10
+  assertion modulation_chevauchement_nul.montant_de_la_majoration = MontantDéterminé contenu 5 €
+
+  # Cas d'essai synthétique : assiette brute 50 €, chevauchement 49,99 € (assiette nette 0,01 €) -> MontantDéterminé contenu 0 €.
+  définition modulation_chevauchement_quasi_total.date_d_application égal à |2019-01-01|
+  définition modulation_chevauchement_quasi_total.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_chevauchement_quasi_total.somme_due égal à 0 €
+  définition modulation_chevauchement_quasi_total.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_chevauchement_quasi_total.somme_totale_acquittée égal à 0 €
+  définition modulation_chevauchement_quasi_total.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_chevauchement_quasi_total.prélèvement_estimé_majoré égal à 170 €
+  définition modulation_chevauchement_quasi_total.prélèvement_qui_aurait_été_effectué égal à 200 €
+  définition modulation_chevauchement_quasi_total.prélèvement_qui_aurait_été_effectué_plafonné égal à 200 €
+  définition modulation_chevauchement_quasi_total.prélèvement_effectué égal à 150 €
+  définition modulation_chevauchement_quasi_total.montant_déjà_majoré_au_titre_du_1 égal à 49,99 €
+  définition modulation_chevauchement_quasi_total.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_chevauchement_quasi_total.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion modulation_chevauchement_quasi_total.taux_de_majoration = TauxDéterminé contenu 0,10
+  assertion modulation_chevauchement_quasi_total.montant_de_la_majoration = MontantDéterminé contenu 0 €
+
+  # Cas d'essai synthétique : assiette brute 50 €, chevauchement total 50 € -> AucuneMajoration.
+  définition modulation_chevauchement_total_50.date_d_application égal à |2019-01-01|
+  définition modulation_chevauchement_total_50.nature_du_retard égal à ModulationBaisseArticle204J
+  définition modulation_chevauchement_total_50.somme_due égal à 0 €
+  définition modulation_chevauchement_total_50.somme_acquittée_dans_les_délais égal à 0 €
+  définition modulation_chevauchement_total_50.somme_totale_acquittée égal à 0 €
+  définition modulation_chevauchement_total_50.appréciation_complément_acquitté_désigne_le_montant_dans_les_délais égal à Absent
+  définition modulation_chevauchement_total_50.prélèvement_estimé_majoré égal à 170 €
+  définition modulation_chevauchement_total_50.prélèvement_qui_aurait_été_effectué égal à 200 €
+  définition modulation_chevauchement_total_50.prélèvement_qui_aurait_été_effectué_plafonné égal à 200 €
+  définition modulation_chevauchement_total_50.prélèvement_effectué égal à 150 €
+  définition modulation_chevauchement_total_50.montant_déjà_majoré_au_titre_du_1 égal à 50 €
+  définition modulation_chevauchement_total_50.appréciation_bonne_foi_ou_éléments_imprévisibles égal à faux
+  définition modulation_chevauchement_total_50.appréciation_premier_montant_du_2_est_plafonné égal à faux
+  assertion modulation_chevauchement_total_50.taux_de_majoration = MajorationRetard1729GTaux.AucuneMajoration
+  assertion modulation_chevauchement_total_50.montant_de_la_majoration = MajorationRetard1729GMontant.AucuneMajoration
 ```
