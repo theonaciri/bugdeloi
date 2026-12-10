@@ -3,6 +3,7 @@ import { isRemovedFindingStage, VERDICT_LABEL } from '@bugdeloi/core/findings'
 import { AuthorChip, Disclosure, ShareBar } from '#lib/components/editorial/index.ts'
 import FlowDiagram from '#lib/components/FlowDiagram.svelte'
 import { findingListHref } from '#lib/finding-links.ts'
+import { isRoundingFinding } from '#lib/finding-rounding.ts'
 import { etatLabel, formatDateTime, formatLegiDate } from '#lib/format.ts'
 import type { PageProps } from './$types'
 
@@ -17,6 +18,9 @@ const STATUS_PILLS: Record<string, string> = {
 
 let { data }: PageProps = $props()
 const item = $derived(data.finding)
+const isRounding = $derived(
+  isRoundingFinding({ type: item.type, certificate: item.certificate, claim: item.claim }),
+)
 const removed = $derived(isRemovedFindingStage(item.status))
 const registryHref = $derived(findingListHref(item.category, removed ? 'removed' : undefined))
 const title = $derived(item.type === 'SYNTAXE' ? 'Défaut typographique' : item.typeLabel)
@@ -53,6 +57,9 @@ function articleLabel(ref: typeof item.source, fallback: string) {
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <code class="text-sm text-muted">{item.id}</code>
         <span class="pill {statusPill}">{item.statusLabel}</span>
+        {#if isRounding}
+          <span class="pill pill-neutral">Écart d’arrondi</span>
+        {/if}
         {#if item.signalLabel}
           <span class="text-sm text-muted">{item.signalLabel}</span>
         {/if}
@@ -87,6 +94,13 @@ function articleLabel(ref: typeof item.source, fallback: string) {
           </Disclosure>
         {:else}
           <p class="leading-relaxed">{item.claim}</p>
+          {#if isRounding}
+            <p class="rounded-[var(--radius-lg)] border border-line bg-surface p-4 text-sm leading-relaxed text-muted">
+              <strong class="text-ink">Écart d’arrondi :</strong> ce constat porte sur un écart de placement d’arrondi
+              inférieur ou égal à 1 € (ou sur le franchissement d’un seuil provoqué par cet écart). Il est distingué
+              des défauts structurels dans le registre des anomalies.
+            </p>
+          {/if}
         {/if}
       </section>
 
