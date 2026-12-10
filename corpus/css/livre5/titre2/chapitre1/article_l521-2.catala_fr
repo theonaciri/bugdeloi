@@ -83,8 +83,15 @@ champ d'application AllocataireAllocationsFamiliales:
 
   définition droit_ouvert égal à non (titulaire_du_droit = AllocataireAllocationsFamilialesTitulaire.Aucun)
 
-  # CSS, article L. 521-2, cinquième alinéa : évaluation des allocations en tenant compte de l'enfant présent ou confié à l'ASE.
-  définition pris_en_compte_pour_évaluation égal à droit_ouvert
+  # CSS, article L. 521-2, cinquième alinéa : l'enfant confié à l'ASE reste pris en compte pour l'évaluation.
+  définition pris_en_compte_pour_évaluation
+    sous condition enfant_confié_ase
+    conséquence égal à vrai
+
+  # Hors enfant confié à l'ASE, le décompte suit l'ouverture du droit.
+  définition pris_en_compte_pour_évaluation
+    sous condition non enfant_confié_ase
+    conséquence égal à droit_ouvert
 
   # CSS, article L. 521-2, premier alinéa : versement à l'allocataire unique assumant la charge entière.
   étiquette destinataire_base
@@ -133,7 +140,6 @@ champ d'application AllocataireAllocationsFamiliales:
     sous condition
       droit_ouvert
       et appréciation_résidence_alternée_effective
-      et non enfant_confié_ase
       et (
         choix_parents_résidence_alternée = DemandeConjointePartage
         ou choix_parents_résidence_alternée = DésaccordDésignation
@@ -298,4 +304,141 @@ champ d'application TestAllocataireEnfantAseMaintienJuge:
   définition cas.décision_juge_maintien_versement_famille égal à vrai
   assertion cas.destinataire_versement = FamilleMaintenueParJuge
   assertion cas.pris_en_compte_pour_évaluation = vrai
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAllocataireSansConditionsTitreI:
+  cas champ d'application AllocataireAllocationsFamiliales
+
+champ d'application TestAllocataireSansConditionsTitreI:
+  définition cas.date_d_application égal à |2021-09-30|
+  # Cas d'essai synthétique : charge effective et permanente remplie, mais aucune condition du titre I remplie.
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.personne_remplit_conditions_titre_i égal à faux
+  définition cas.père_remplit_conditions_titre_i égal à faux
+  définition cas.mère_remplit_conditions_titre_i égal à faux
+  définition cas.appréciation_résidence_alternée_effective égal à faux
+  définition cas.choix_parents_résidence_alternée égal à AllocataireDésigné
+  définition cas.enfant_confié_ase égal à faux
+  définition cas.décision_juge_maintien_versement_famille égal à faux
+  assertion cas.droit_ouvert = faux
+  assertion cas.titulaire_du_droit = AllocataireAllocationsFamilialesTitulaire.Aucun
+  assertion cas.destinataire_versement = AllocataireAllocationsFamilialesDestinataire.Aucun
+  assertion cas.part_charge_enfant = 0,0
+  assertion cas.pris_en_compte_pour_évaluation = faux
+
+#[test]
+déclaration champ d'application TestAllocataireResidenceAlterneeDesigne:
+  cas champ d'application AllocataireAllocationsFamiliales
+
+champ d'application TestAllocataireResidenceAlterneeDesigne:
+  définition cas.date_d_application égal à |2021-09-30|
+  # Cas d'essai synthétique : résidence alternée effective avec allocataire unique désigné.
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.personne_remplit_conditions_titre_i égal à vrai
+  définition cas.père_remplit_conditions_titre_i égal à faux
+  définition cas.mère_remplit_conditions_titre_i égal à faux
+  définition cas.appréciation_résidence_alternée_effective égal à vrai
+  définition cas.choix_parents_résidence_alternée égal à AllocataireDésigné
+  définition cas.enfant_confié_ase égal à faux
+  définition cas.décision_juge_maintien_versement_famille égal à faux
+  assertion cas.droit_ouvert = vrai
+  assertion cas.destinataire_versement = AllocataireUnique
+  assertion cas.part_charge_enfant = 1,0
+
+#[test]
+déclaration champ d'application TestAllocataireSansChargeIsole:
+  cas champ d'application AllocataireAllocationsFamiliales
+
+champ d'application TestAllocataireSansChargeIsole:
+  définition cas.date_d_application égal à |2021-09-30|
+  # Cas d'essai synthétique : exclusion isolée sur l'absence de charge (autres entrées identiques au test standard).
+  définition cas.appréciation_charge_effective_et_permanente égal à faux
+  définition cas.personne_remplit_conditions_titre_i égal à vrai
+  définition cas.père_remplit_conditions_titre_i égal à faux
+  définition cas.mère_remplit_conditions_titre_i égal à faux
+  définition cas.appréciation_résidence_alternée_effective égal à faux
+  définition cas.choix_parents_résidence_alternée égal à AllocataireDésigné
+  définition cas.enfant_confié_ase égal à faux
+  définition cas.décision_juge_maintien_versement_famille égal à faux
+  assertion cas.droit_ouvert = faux
+  assertion cas.titulaire_du_droit = AllocataireAllocationsFamilialesTitulaire.Aucun
+  assertion cas.destinataire_versement = AllocataireAllocationsFamilialesDestinataire.Aucun
+  assertion cas.part_charge_enfant = 0,0
+  assertion cas.pris_en_compte_pour_évaluation = faux
+
+#[test]
+déclaration champ d'application TestAllocatairePrioritePersonneEnCharge:
+  cas champ d'application AllocataireAllocationsFamiliales
+
+champ d'application TestAllocatairePrioritePersonneEnCharge:
+  définition cas.date_d_application égal à |2021-09-30|
+  # Cas d'essai synthétique : personne en charge, père et mère tous éligibles -> priorité à PersonneEnCharge.
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.personne_remplit_conditions_titre_i égal à vrai
+  définition cas.père_remplit_conditions_titre_i égal à vrai
+  définition cas.mère_remplit_conditions_titre_i égal à vrai
+  définition cas.appréciation_résidence_alternée_effective égal à faux
+  définition cas.choix_parents_résidence_alternée égal à AllocataireDésigné
+  définition cas.enfant_confié_ase égal à faux
+  définition cas.décision_juge_maintien_versement_famille égal à faux
+  assertion cas.droit_ouvert = vrai
+  assertion cas.titulaire_du_droit = PersonneEnCharge
+
+#[test]
+déclaration champ d'application TestAllocataireDecisionJugeSansAse:
+  cas champ d'application AllocataireAllocationsFamiliales
+
+champ d'application TestAllocataireDecisionJugeSansAse:
+  définition cas.date_d_application égal à |2021-09-30|
+  # Cas d'essai synthétique : décision judiciaire de maintien vraie sans placement à l'ASE -> AllocataireUnique.
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.personne_remplit_conditions_titre_i égal à vrai
+  définition cas.père_remplit_conditions_titre_i égal à faux
+  définition cas.mère_remplit_conditions_titre_i égal à faux
+  définition cas.appréciation_résidence_alternée_effective égal à faux
+  définition cas.choix_parents_résidence_alternée égal à AllocataireDésigné
+  définition cas.enfant_confié_ase égal à faux
+  définition cas.décision_juge_maintien_versement_famille égal à vrai
+  assertion cas.destinataire_versement = AllocataireUnique
+
+#[test]
+déclaration champ d'application TestAllocataireEnfantAseSansCharge:
+  cas champ d'application AllocataireAllocationsFamiliales
+
+champ d'application TestAllocataireEnfantAseSansCharge:
+  définition cas.date_d_application égal à |2021-09-30|
+  # Cas d'essai synthétique : enfant confié à l'ASE sans charge effective et permanente -> décompte maintenu.
+  définition cas.appréciation_charge_effective_et_permanente égal à faux
+  définition cas.personne_remplit_conditions_titre_i égal à vrai
+  définition cas.père_remplit_conditions_titre_i égal à faux
+  définition cas.mère_remplit_conditions_titre_i égal à faux
+  définition cas.appréciation_résidence_alternée_effective égal à faux
+  définition cas.choix_parents_résidence_alternée égal à AllocataireDésigné
+  définition cas.enfant_confié_ase égal à vrai
+  définition cas.décision_juge_maintien_versement_famille égal à faux
+  assertion cas.droit_ouvert = faux
+  assertion cas.titulaire_du_droit = AllocataireAllocationsFamilialesTitulaire.Aucun
+  assertion cas.destinataire_versement = AllocataireAllocationsFamilialesDestinataire.Aucun
+  assertion cas.part_charge_enfant = 0,0
+  assertion cas.pris_en_compte_pour_évaluation = vrai
+
+#[test]
+déclaration champ d'application TestAllocataireLendemainDebutValidite:
+  cas champ d'application AllocataireAllocationsFamiliales
+
+champ d'application TestAllocataireLendemainDebutValidite:
+  # LEGIARTI000039099826, lendemain de la date de début de la version (2021-10-01).
+  définition cas.date_d_application égal à |2021-10-01|
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.personne_remplit_conditions_titre_i égal à vrai
+  définition cas.père_remplit_conditions_titre_i égal à faux
+  définition cas.mère_remplit_conditions_titre_i égal à faux
+  définition cas.appréciation_résidence_alternée_effective égal à faux
+  définition cas.choix_parents_résidence_alternée égal à AllocataireDésigné
+  définition cas.enfant_confié_ase égal à faux
+  définition cas.décision_juge_maintien_versement_famille égal à faux
+  assertion cas.droit_ouvert = vrai
+  assertion cas.destinataire_versement = AllocataireUnique
 ```
