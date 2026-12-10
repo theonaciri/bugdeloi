@@ -124,5 +124,18 @@ describe('désignation de la norme visée', () => {
     expect(kind("prévue à l'article L. 5541-1 du code du travail maritime")).toBe('other')
     expect(kind("prévue à l'article L. 121-1 du code du travail d'outre-mer")).toBe('other')
     expect(kind("prévue à l'article L. 121-1 du code du travail de Mayotte")).toBe('other')
+    // Désignations intercodes différées (incise > 30 caractères) : doivent rester « other » et non « none ».
+    expect(
+      kind(
+        "l'article L. 262-2 (dans sa rédaction en vigueur au 1er janvier 2020) du code de l'action sociale et des familles",
+      ),
+    ).toBe('other')
+    expect(
+      kind("l'article L. 1234-9 (dans sa rédaction en vigueur au 1er janvier 2020) du code du travail"),
+    ).toBe('other')
+    // Désignation différée du présent code : reste « none » (même code).
+    expect(
+      kind("l'article L. 521-1 (dans sa rédaction en vigueur au 1er janvier 2020) du présent code"),
+    ).toBe('none')
   })
 })

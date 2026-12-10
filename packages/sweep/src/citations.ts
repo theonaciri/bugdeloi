@@ -125,15 +125,14 @@ export function designationAfter(text: string, end: number): Designation {
 /** Norme désignée un peu plus loin dans la même proposition (avant la citation suivante) : jamais la nôtre. */
 const OTHER_NORM =
   /\b(?:du|de la|de l'|des|au|aux)[ ]+(?:code|loi|ordonnance|décret|règlement|directive|traité|livre|convention)(?![\p{L}])/u
-const OUR_CODES =
-  /^(?:du présent code|du code général des impôts|du code de la sécurité sociale|du code de la construction et de l['’]habitation|du code du travail(?![\p{L}])(?!\s+(?:maritime|d['’]outre-mer|de Mayotte)\b)|du code de l['’]action sociale et des familles(?![\p{L}]))/iu
+const SELF_CODE = /^du présent code(?![\p{L}])/iu
 function laterDesignation(text: string, end: number): Designation {
   let window = text.slice(end, end + 160)
   const cut = window.search(/;|\.[ ][A-Z0-9]|\barticles?\b/u)
   if (cut >= 0) window = window.slice(0, cut)
   const m = OTHER_NORM.exec(window)
   if (!m) return { kind: 'none' }
-  if (OUR_CODES.test(window.slice(m.index))) return { kind: 'none' }
+  if (SELF_CODE.test(window.slice(m.index))) return { kind: 'none' }
   return { kind: 'other', via: window.slice(m.index, m.index + 50) }
 }
 
