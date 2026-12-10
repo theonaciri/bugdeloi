@@ -5,6 +5,7 @@
 import { describe, expect, test } from 'bun:test'
 import { CODES, normalizeLegalText } from '@bugdeloi/core/legi'
 import { createSql, type Db, legalArticle, legalText, legiState, schema } from '@bugdeloi/db'
+import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { type ArtSpec, AS_OF, art, CODES_FIXTURE, TEXT_B } from './fixtures.ts'
 import {
@@ -157,6 +158,14 @@ describe('checkDraft', () => {
     }
   })
 
+  test('montant en francs : ignore une occurrence adjectivale exclue par le détecteur', () => {
+    const found = only('Jours francs et 100 francs.', 'montant_en_francs')
+    expect(found.excerpts).toHaveLength(1)
+    expect(found.excerpts[0]?.before).toBe('Jours francs et 100 ')
+    expect(found.excerpts[0]?.cited).toBe('francs')
+    expect(found.excerpts[0]?.after).toBe('.')
+  })
+
   test('parenthèse et guillemets : la force suit le signe', () => {
     expect(only('Le montant (hors taxes est fixé.', 'syntaxe').signal).toBe('fort')
     const french = only('Les mots : « hors taxes sont supprimés.', 'syntaxe')
@@ -267,6 +276,7 @@ describe('createDraftChecker sur bugdeloi_test', async () => {
           .insert(legiState)
           .values({ textId, archive: 'test.tar.gz', archiveSha256: 'c'.repeat(64), asOf: AS_OF })
           .onConflictDoNothing()
+        await tx.delete(legiState).where(eq(legiState.textId, CODES.CCH.id))
         const row = (id: string, num: string, etat: string, fin: string, versionIds: string[]) => ({
           id,
           textId,

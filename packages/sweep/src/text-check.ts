@@ -11,7 +11,7 @@ import type { FindingSignal } from '@bugdeloi/core/findings'
 import { CODES } from '@bugdeloi/core/legi'
 import { articleInForce, type Db, legalArticle, legalText, legiState } from '@bugdeloi/db'
 import { eq, inArray, sql } from 'drizzle-orm'
-import { citationsOf, normalizeNum, type TextCitation } from './citations.ts'
+import { citationsOf, extractCitations, normalizeNum, type TextCitation } from './citations.ts'
 import { type ArticleRow, buildContext, type ContentRow } from './context.ts'
 import { detector as caduc } from './detectors/caduc.ts'
 import { detector as decretAttendu } from './detectors/decret-attendu.ts'
@@ -306,6 +306,33 @@ function fromDuplicate(c: Candidate): Mapped {
   }
 }
 
+const CADUC_FRANCS =
+  /(?<![\p{L}\p{N}-])(?:\d+(?:[ .]\d{3})*(?:[,.]\d+)? +(?<symbol>f)(?![\p{L}\p{N}-])|francs?(?![\p{L}\p{N}-]| de port))/gu
+const CADUC_ADJECTIVE = /(?:^|[^\p{L}])(?:jours?|d[ée]lais?|mois|entrep[ôo]ts?|ports?) $/u
+const CADUC_WORD_CITATION = /(?:^|[^\p{L}])articles? (?:[lrda]\.? ?)?$/u
+const CADUC_ARTICLE_NUMBER = /^\d+ +f$/u
+const CADUC_ABBREVIATED_CITATION = /\bart\. ?(?:[lrda]\. ?)?(?:\d+(?:-\d+)*(?: [a-z]+)* à )?$/u
+
+function francMatchRanges(original: string): Array<{ start: number; end: number }> {
+  const lower = original.toLowerCase()
+  const text = lower.length === original.length ? lower : original.replaceAll('İ', 'i').toLowerCase()
+  const mentions = [...text.matchAll(CADUC_FRANCS)]
+  const citations = mentions.some((match) => match.groups?.symbol)
+    ? extractCitations(original.replace(/(?<![\p{L}])articles?(?![\p{L}])/giu, (mot) => mot.toLowerCase()))
+    : []
+  return mentions
+    .filter((match) => {
+      const prefix = text.slice(Math.max(0, match.index - 80), match.index)
+      if (!match.groups?.symbol) return !CADUC_ADJECTIVE.test(prefix)
+      return (
+        !CADUC_ABBREVIATED_CITATION.test(prefix) &&
+        !(CADUC_WORD_CITATION.test(prefix) && CADUC_ARTICLE_NUMBER.test(match[0])) &&
+        !citations.some(({ start, end }) => start <= match.index && end >= match.index + match[0].length)
+      )
+    })
+    .map((match) => ({ start: match.index, end: match.index + match[0].length }))
+}
+
 function paragraphBounds(paragraphs: string[], paragraph: number): { start: number; end: number } | null {
   if (paragraph < 1 || paragraph > paragraphs.length) return null
   let start = 0
@@ -317,10 +344,21 @@ function findCaducExcerpt(
   draft: Draft,
   match: Proof['matches'][number],
   cursors: Map<number, number>,
+  francRanges?: Array<{ start: number; end: number }>,
 ): Excerpt {
   const bounds = paragraphBounds(draft.paragraphs, match.paragraph)
   if (!bounds) return around(match.excerpt, match.expression, match.paragraph)
   let searchFrom = Math.max(bounds.start, cursors.get(match.paragraph) ?? bounds.start)
+  if (francRanges) {
+    const found = francRanges.find(
+      ({ start, end }) =>
+        start >= searchFrom && end <= bounds.end && draft.contentText.slice(start, end) === match.expression,
+    )
+    if (found) {
+      cursors.set(match.paragraph, found.end)
+      return inParagraph(draft.paragraphs, found.start, found.end)
+    }
+  }
   while (searchFrom + match.expression.length <= bounds.end) {
     const pos = draft.contentText.indexOf(match.expression, searchFrom)
     if (pos < 0 || pos + match.expression.length > bounds.end) break
@@ -338,6 +376,7 @@ function findCaducExcerpt(
 function fromCaduc(c: Candidate, draft: Draft): Mapped {
   const p = proofOf(c)
   const cursors = new Map<number, number>()
+  const francRanges = c.subtype === 'montant_en_francs' ? francMatchRanges(draft.contentText) : undefined
   return {
     kind: c.subtype === 'periode_echue' ? 'periode_echue' : 'montant_en_francs',
     signal: c.signal ?? 'moyen',
@@ -345,7 +384,7 @@ function fromCaduc(c: Candidate, draft: Draft): Mapped {
       ? `Le texte mentionne une période terminée le ${frenchDate(p.latest_expiry)}, avant la date de lecture (${frenchDate(draft.asOf)}). Une période close peut encore régir des situations en cours.`
       : 'Le texte mentionne le franc comme unité monétaire.',
     // Le détecteur consigne l'extrait sans position : on le retrouve dans son alinéa avec un curseur.
-    excerpts: p.matches.slice(0, MAX_EXCERPTS).map((m) => findCaducExcerpt(draft, m, cursors)),
+    excerpts: p.matches.slice(0, MAX_EXCERPTS).map((m) => findCaducExcerpt(draft, m, cursors, francRanges)),
     occurrences: p.matches.length,
     target: null,
   }
