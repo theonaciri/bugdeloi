@@ -340,13 +340,23 @@ describe('implicit-refs', () => {
     ).toEqual(['II'])
   })
 
-  test('ne capture pas le suffixe d’un numéral composé (« vingt-deux » vs « deux »)', () => {
+  test('ne capture pas le suffixe d’un numéral composé (« vingt-deux » vs « deux ») sans exclure un pluriel nu précédé d’un nombre plus loin', () => {
     const simple = extractRelativeArticleRefs('Voir les deux articles précédents.')
     expect(simple).toHaveLength(1)
     expect(simple[0]).toMatchObject({ raw: 'deux articles précédents', direction: 'prev', count: 2 })
 
     const compound = extractRelativeArticleRefs('Voir les vingt-deux articles précédents.')
     expect(compound).toEqual([])
+
+    const plainPluralAfterNumber = extractRelativeArticleRefs(
+      'Pendant les vingt jours mentionnés dans les articles précédents.',
+    )
+    expect(plainPluralAfterNumber).toHaveLength(1)
+    expect(plainPluralAfterNumber[0]).toMatchObject({
+      raw: 'articles précédents',
+      direction: 'prev',
+      count: null,
+    })
   })
 
   test('laisse non résolu un renvoi relatif visant un autre code, tout en résolvant le même code', () => {

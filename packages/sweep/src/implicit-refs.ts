@@ -29,9 +29,15 @@ const RELATIVE_ARTICLE_RE = new RegExp(
 )
 
 // Numéraux composés ou au-delà de dix immédiatement avant « articles précédents/suivants »
-// (ex. « les vingt-deux articles précédents ») : on ne retombe pas sur un pluriel sans nombre.
-const PRECEDING_COMPOUND_NUMERAL_RE =
-  /(?:(?:\b(?:vingt|trente|quarante|cinquante|soixante|quatre-vingts?|cent|mille|onze|douze|treize|quatorze|quinze|seize)(?:[\s\-\u2010-\u2015]+(?:et[\s\-\u2010-\u2015]+)?[\p{L}]+)*)|\d+)[ ]+$/iu
+// (ex. « les vingt-deux articles précédents ») : limité aux composants numériques pour ne pas
+// écarter un pluriel sans nombre après une expression contenant un nombre (« pendant les vingt
+// jours mentionnés dans les articles précédents »).
+const NUMERAL_PART =
+  '(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingts?|trente|quarante|cinquante|soixante|cents?|milles?)'
+const PRECEDING_COMPOUND_NUMERAL_RE = new RegExp(
+  `(?:(?:\\b(?:vingt|trente|quarante|cinquante|soixante|quatre-vingts?|cent|mille|onze|douze|treize|quatorze|quinze|seize)(?:[\\s\\-\\u2010-\\u2015]+(?:et[\\s\\-\\u2010-\\u2015]+)?${NUMERAL_PART})*)|\\d+)[ ]+$`,
+  'iu',
+)
 
 const SECTION_SCOPE_RE =
   /(?<![\p{L}\d])(?:présente?)[ ]+(sous-section|section|chapitre|titre|livre|sous-paragraphe|paragraphe|partie)(?![\p{L}\d])/giu
