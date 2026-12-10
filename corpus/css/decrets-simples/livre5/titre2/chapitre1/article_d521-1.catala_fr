@@ -1,0 +1,361 @@
+#### Article D521-1|LEGIARTI000030680318
+
+I.-Pour l'application de l'article L. 521-1, le montant des allocations familiales et de la majoration pour âge prévue à l'article L. 521-3 est défini selon le barème suivant : 1° Lorsque le ménage ou la personne a disposé d'un montant de ressources inférieur ou égal au plafond défini au I de l'article D. 521-3, les taux servant au calcul des allocations familiales sont fixés, en pourcentage de la base mensuelle prévue à l'article L. 551-1, à : a) 32 % pour le deuxième enfant à charge ; b) 41 % pour le troisième enfant à charge et chacun des suivants. La majoration pour âge est fixée à 16 % de la base mensuelle de calcul des prestations familiales ; 2° Lorsque le ménage ou la personne a disposé d'un montant de ressources supérieur au plafond défini au I de l'article D. 521-3 et inférieur ou égal à celui défini au II du même article, les taux servant au calcul des allocations familiales sont fixés, en pourcentage de la base mensuelle prévue à l'article L. 551-1, à : a) 16 % pour le deuxième enfant à charge ; b) 20,5 % pour le troisième enfant à charge et chacun des suivants. La majoration pour âge est fixée à 8 % de la base mensuelle de calcul des prestations familiales ; 3° Lorsque le ménage ou la personne a disposé d'un montant de ressources supérieur au plafond défini au II de l'article D. 521-3, les taux servant au calcul des allocations familiales sont fixés, en pourcentage de la base mensuelle prévue à l'article L. 551-1, à : a) 8 % pour le deuxième enfant à charge ; b) 10,25 % pour le troisième enfant à charge et chacun des suivants. La majoration pour âge est fixée à 4 % de la base mensuelle de calcul des prestations familiales. II.-En application du sixième alinéa de l'article L. 521-1, le montant mensuel des allocations familiales et, le cas échéant, de la majoration pour âge est majoré d'un complément dégressif, lorsque les ressources annuelles du ménage ou de la personne dépassent l'un des plafonds défini au I ou au II de l'article D. 521-3 d'une somme inférieure à douze fois le montant mensuel des allocations familiales augmenté, le cas échéant, de la ou des majorations pour âge. Ce complément dégressif est égal, pour chaque mois, au douzième de la différence entre, d'une part, ce plafond de ressources majoré de la somme définie à l'alinéa précédent et, d'autre part, le montant des ressources.
+
+Interface `MontantAllocationsFamiliales@v1`. Version applicable à compter du 2015-07-01, sans date de fin connue.
+
+L’appelant fournit la base mensuelle de calcul (L. 551-1), le nombre d’enfants à charge, le nombre d’enfants ouvrant droit à la majoration pour âge (L. 521-3), les ressources annuelles et les deux plafonds de l’article D. 521-3 pour le ménage. Les montants rendus sont mensuels et avant prélèvements sociaux.
+
+TODO juridique : le texte ne fixe pas d’arrondi. Les allocations et les majorations sont arrondies au centime séparément.
+
+```catala
+déclaration énumération MontantAllocationsFamilialesTranche:
+  -- PremièreTranche
+  -- DeuxièmeTranche
+  -- TroisièmeTranche
+
+déclaration champ d'application MontantAllocationsFamiliales:
+  entrée date_d_application contenu date
+  entrée base_mensuelle_de_calcul contenu argent
+  entrée nombre_enfants_à_charge contenu entier
+  entrée nombre_de_majorations_pour_âge contenu entier
+  entrée ressources_du_ménage contenu argent
+  entrée premier_plafond contenu argent
+  entrée second_plafond contenu argent
+  résultat tranche contenu MontantAllocationsFamilialesTranche
+  résultat montant_des_allocations_familiales contenu argent
+  résultat montant_des_majorations_pour_âge contenu argent
+  résultat complément_dégressif contenu argent
+  résultat montant_mensuel_total contenu argent
+  interne taux_du_deuxième_enfant contenu décimal
+  interne taux_des_enfants_suivants contenu décimal
+  interne taux_de_la_majoration contenu décimal
+  interne nombre_d_enfants_à_partir_du_troisième contenu entier
+  interne montant_avant_complément contenu argent
+
+champ d'application MontantAllocationsFamiliales:
+  # LEGIARTI000030680318, début de validité de la version.
+  assertion date_d_application >= |2015-07-01|
+
+  # Cohérence des entrées (fiche) : les enfants ouvrant droit à majoration sont des enfants à charge.
+  assertion nombre_de_majorations_pour_âge <= nombre_enfants_à_charge
+
+  # CSS, article D521-1, I, 1° : ressources inférieures ou égales au plafond du I de l'article D521-3.
+  définition tranche
+    sous condition ressources_du_ménage <= premier_plafond
+    conséquence égal à PremièreTranche
+
+  # CSS, article D521-1, I, 2° : supérieures au premier plafond et inférieures ou égales au second.
+  définition tranche
+    sous condition ressources_du_ménage > premier_plafond et ressources_du_ménage <= second_plafond
+    conséquence égal à DeuxièmeTranche
+
+  # CSS, article D521-1, I, 3° : supérieures au second plafond.
+  définition tranche
+    sous condition ressources_du_ménage > second_plafond
+    conséquence égal à TroisièmeTranche
+
+  # CSS, article D521-1, I, 1°, a) : 32 % pour le deuxième enfant.
+  définition taux_du_deuxième_enfant
+    sous condition tranche sous forme PremièreTranche
+    conséquence égal à 32%
+
+  # CSS, article D521-1, I, 1°, b) : 41 % pour le troisième enfant et chacun des suivants.
+  définition taux_des_enfants_suivants
+    sous condition tranche sous forme PremièreTranche
+    conséquence égal à 41%
+
+  # CSS, article D521-1, I, 1° : majoration pour âge de 16 %.
+  définition taux_de_la_majoration
+    sous condition tranche sous forme PremièreTranche
+    conséquence égal à 16%
+
+  # CSS, article D521-1, I, 2°, a) : 16 % pour le deuxième enfant.
+  définition taux_du_deuxième_enfant
+    sous condition tranche sous forme DeuxièmeTranche
+    conséquence égal à 16%
+
+  # CSS, article D521-1, I, 2°, b) : 20,5 % pour le troisième enfant et chacun des suivants.
+  définition taux_des_enfants_suivants
+    sous condition tranche sous forme DeuxièmeTranche
+    conséquence égal à 20,5%
+
+  # CSS, article D521-1, I, 2° : majoration pour âge de 8 %.
+  définition taux_de_la_majoration
+    sous condition tranche sous forme DeuxièmeTranche
+    conséquence égal à 8%
+
+  # CSS, article D521-1, I, 3°, a) : 8 % pour le deuxième enfant.
+  définition taux_du_deuxième_enfant
+    sous condition tranche sous forme TroisièmeTranche
+    conséquence égal à 8%
+
+  # CSS, article D521-1, I, 3°, b) : 10,25 % pour le troisième enfant et chacun des suivants.
+  définition taux_des_enfants_suivants
+    sous condition tranche sous forme TroisièmeTranche
+    conséquence égal à 10,25%
+
+  # CSS, article D521-1, I, 3° : majoration pour âge de 4 %.
+  définition taux_de_la_majoration
+    sous condition tranche sous forme TroisièmeTranche
+    conséquence égal à 4%
+
+  # CSS, article D521-1, I, b) : à partir du troisième enfant à charge, chacun des suivants.
+  définition nombre_d_enfants_à_partir_du_troisième
+    sous condition nombre_enfants_à_charge >= 3
+    # CSS, article D521-1, I, b) : les deux premiers enfants sont exclus de ce décompte.
+    conséquence égal à nombre_enfants_à_charge - 2
+
+  # CSS, article D521-1, I, b) : avant le troisième enfant, aucun enfant à ce taux.
+  définition nombre_d_enfants_à_partir_du_troisième
+    sous condition nombre_enfants_à_charge < 3
+    # CSS, article D521-1, I, b) : le taux ne vaut qu'à partir du troisième enfant.
+    conséquence égal à 0
+
+  # CSS, article D521-1, I, a) et b) : le barème commence au deuxième enfant à charge.
+  définition montant_des_allocations_familiales
+    sous condition nombre_enfants_à_charge >= 2
+    # CSS, article D521-1, I : taux en pourcentage de la base mensuelle.
+    conséquence égal à
+      base_mensuelle_de_calcul
+        * (taux_du_deuxième_enfant + taux_des_enfants_suivants * (décimal de nombre_d_enfants_à_partir_du_troisième))
+
+  # CSS, article D521-1, I, a) : sans deuxième enfant, aucun taux ne s'applique.
+  définition montant_des_allocations_familiales
+    sous condition nombre_enfants_à_charge < 2
+    # CSS, article D521-1, I : montant nul.
+    conséquence égal à 0 €
+
+  # CSS, article D521-1, I : majoration pour âge, pour chaque enfant qui y ouvre droit.
+  définition montant_des_majorations_pour_âge égal à
+    base_mensuelle_de_calcul * (taux_de_la_majoration * (décimal de nombre_de_majorations_pour_âge))
+
+  définition montant_avant_complément égal à
+    montant_des_allocations_familiales + montant_des_majorations_pour_âge
+
+  # CSS, article D521-1, II : sous le premier plafond, aucun plafond n'est dépassé.
+  définition complément_dégressif
+    sous condition tranche sous forme PremièreTranche
+    # CSS, article D521-1, II : pas de complément.
+    conséquence égal à 0 €
+
+  # CSS, article D521-1, II : dépassement du premier plafond d'une somme inférieure à douze fois le montant mensuel.
+  définition complément_dégressif
+    sous condition tranche sous forme DeuxièmeTranche
+      # CSS, article D521-1, II : « douze fois le montant mensuel ».
+      et ressources_du_ménage - premier_plafond < montant_avant_complément * 12,0
+    # CSS, article D521-1, II : douzième de la différence entre le plafond majoré et les ressources.
+    conséquence égal à (premier_plafond + montant_avant_complément * 12,0 - ressources_du_ménage) / 12,0
+
+  # CSS, article D521-1, II : dépassement d'au moins douze fois le montant mensuel.
+  définition complément_dégressif
+    sous condition tranche sous forme DeuxièmeTranche
+      # CSS, article D521-1, II : « douze fois le montant mensuel ».
+      et ressources_du_ménage - premier_plafond >= montant_avant_complément * 12,0
+    # CSS, article D521-1, II : pas de complément.
+    conséquence égal à 0 €
+
+  # CSS, article D521-1, II : même règle au-delà du second plafond.
+  définition complément_dégressif
+    sous condition tranche sous forme TroisièmeTranche
+      # CSS, article D521-1, II : « douze fois le montant mensuel ».
+      et ressources_du_ménage - second_plafond < montant_avant_complément * 12,0
+    # CSS, article D521-1, II : douzième de la différence entre le plafond majoré et les ressources.
+    conséquence égal à (second_plafond + montant_avant_complément * 12,0 - ressources_du_ménage) / 12,0
+
+  # CSS, article D521-1, II : dépassement d'au moins douze fois le montant mensuel.
+  définition complément_dégressif
+    sous condition tranche sous forme TroisièmeTranche
+      # CSS, article D521-1, II : « douze fois le montant mensuel ».
+      et ressources_du_ménage - second_plafond >= montant_avant_complément * 12,0
+    # CSS, article D521-1, II : pas de complément.
+    conséquence égal à 0 €
+
+  définition montant_mensuel_total égal à montant_avant_complément + complément_dégressif
+```
+
+Cas d’essai synthétiques : base mensuelle de 400 €, plafonds de 60 000 € et 80 000 €, valeurs choisies pour le test.
+
+```catala
+#[test]
+déclaration champ d'application TestMontantAllocationsFamilialesPlafonds:
+  juste_sous champ d'application MontantAllocationsFamiliales
+  au_premier champ d'application MontantAllocationsFamiliales
+  au_dessus champ d'application MontantAllocationsFamiliales
+  avant_fin_premier champ d'application MontantAllocationsFamiliales
+  fin_du_complément champ d'application MontantAllocationsFamiliales
+  après_fin_premier champ d'application MontantAllocationsFamiliales
+  juste_sous_second champ d'application MontantAllocationsFamiliales
+  au_second champ d'application MontantAllocationsFamiliales
+  au_dessus_du_second champ d'application MontantAllocationsFamiliales
+  avant_fin_second champ d'application MontantAllocationsFamiliales
+  fin_du_second_complément champ d'application MontantAllocationsFamiliales
+  après_fin_second champ d'application MontantAllocationsFamiliales
+
+champ d'application TestMontantAllocationsFamilialesPlafonds:
+  # Cas d'essai synthétique : deux enfants, une majoration ; chaque borne à 1 € près.
+  définition juste_sous.date_d_application égal à |2015-07-01|
+  définition juste_sous.base_mensuelle_de_calcul égal à 400 €
+  définition juste_sous.nombre_enfants_à_charge égal à 2
+  définition juste_sous.nombre_de_majorations_pour_âge égal à 1
+  définition juste_sous.ressources_du_ménage égal à 59 999 €
+  définition juste_sous.premier_plafond égal à 60 000 €
+  définition juste_sous.second_plafond égal à 80 000 €
+  définition au_premier.date_d_application égal à |2015-07-01|
+  définition au_premier.base_mensuelle_de_calcul égal à 400 €
+  définition au_premier.nombre_enfants_à_charge égal à 2
+  définition au_premier.nombre_de_majorations_pour_âge égal à 1
+  définition au_premier.ressources_du_ménage égal à 60 000 €
+  définition au_premier.premier_plafond égal à 60 000 €
+  définition au_premier.second_plafond égal à 80 000 €
+  définition au_dessus.date_d_application égal à |2015-07-01|
+  définition au_dessus.base_mensuelle_de_calcul égal à 400 €
+  définition au_dessus.nombre_enfants_à_charge égal à 2
+  définition au_dessus.nombre_de_majorations_pour_âge égal à 1
+  définition au_dessus.ressources_du_ménage égal à 60 001 €
+  définition au_dessus.premier_plafond égal à 60 000 €
+  définition au_dessus.second_plafond égal à 80 000 €
+  # Cas d'essai synthétique : bornes autour de la fin du premier complément (61 151 €, 61 152 €, 61 153 €).
+  définition avant_fin_premier.date_d_application égal à |2015-07-01|
+  définition avant_fin_premier.base_mensuelle_de_calcul égal à 400 €
+  définition avant_fin_premier.nombre_enfants_à_charge égal à 2
+  définition avant_fin_premier.nombre_de_majorations_pour_âge égal à 1
+  définition avant_fin_premier.ressources_du_ménage égal à 61 151 €
+  définition avant_fin_premier.premier_plafond égal à 60 000 €
+  définition avant_fin_premier.second_plafond égal à 80 000 €
+  définition fin_du_complément.date_d_application égal à |2015-07-01|
+  définition fin_du_complément.base_mensuelle_de_calcul égal à 400 €
+  définition fin_du_complément.nombre_enfants_à_charge égal à 2
+  définition fin_du_complément.nombre_de_majorations_pour_âge égal à 1
+  définition fin_du_complément.ressources_du_ménage égal à 61 152 €
+  définition fin_du_complément.premier_plafond égal à 60 000 €
+  définition fin_du_complément.second_plafond égal à 80 000 €
+  définition après_fin_premier.date_d_application égal à |2015-07-01|
+  définition après_fin_premier.base_mensuelle_de_calcul égal à 400 €
+  définition après_fin_premier.nombre_enfants_à_charge égal à 2
+  définition après_fin_premier.nombre_de_majorations_pour_âge égal à 1
+  définition après_fin_premier.ressources_du_ménage égal à 61 153 €
+  définition après_fin_premier.premier_plafond égal à 60 000 €
+  définition après_fin_premier.second_plafond égal à 80 000 €
+  # Cas d'essai synthétique : juste sous le second plafond (79 999 €).
+  définition juste_sous_second.date_d_application égal à |2015-07-01|
+  définition juste_sous_second.base_mensuelle_de_calcul égal à 400 €
+  définition juste_sous_second.nombre_enfants_à_charge égal à 2
+  définition juste_sous_second.nombre_de_majorations_pour_âge égal à 1
+  définition juste_sous_second.ressources_du_ménage égal à 79 999 €
+  définition juste_sous_second.premier_plafond égal à 60 000 €
+  définition juste_sous_second.second_plafond égal à 80 000 €
+  définition au_second.date_d_application égal à |2015-07-01|
+  définition au_second.base_mensuelle_de_calcul égal à 400 €
+  définition au_second.nombre_enfants_à_charge égal à 2
+  définition au_second.nombre_de_majorations_pour_âge égal à 1
+  définition au_second.ressources_du_ménage égal à 80 000 €
+  définition au_second.premier_plafond égal à 60 000 €
+  définition au_second.second_plafond égal à 80 000 €
+  définition au_dessus_du_second.date_d_application égal à |2015-07-01|
+  définition au_dessus_du_second.base_mensuelle_de_calcul égal à 400 €
+  définition au_dessus_du_second.nombre_enfants_à_charge égal à 2
+  définition au_dessus_du_second.nombre_de_majorations_pour_âge égal à 1
+  définition au_dessus_du_second.ressources_du_ménage égal à 80 001 €
+  définition au_dessus_du_second.premier_plafond égal à 60 000 €
+  définition au_dessus_du_second.second_plafond égal à 80 000 €
+  # Cas d'essai synthétique : bornes autour de la fin du second complément (80 575 €, 80 576 €, 80 577 €).
+  définition avant_fin_second.date_d_application égal à |2015-07-01|
+  définition avant_fin_second.base_mensuelle_de_calcul égal à 400 €
+  définition avant_fin_second.nombre_enfants_à_charge égal à 2
+  définition avant_fin_second.nombre_de_majorations_pour_âge égal à 1
+  définition avant_fin_second.ressources_du_ménage égal à 80 575 €
+  définition avant_fin_second.premier_plafond égal à 60 000 €
+  définition avant_fin_second.second_plafond égal à 80 000 €
+  définition fin_du_second_complément.date_d_application égal à |2015-07-01|
+  définition fin_du_second_complément.base_mensuelle_de_calcul égal à 400 €
+  définition fin_du_second_complément.nombre_enfants_à_charge égal à 2
+  définition fin_du_second_complément.nombre_de_majorations_pour_âge égal à 1
+  définition fin_du_second_complément.ressources_du_ménage égal à 80 576 €
+  définition fin_du_second_complément.premier_plafond égal à 60 000 €
+  définition fin_du_second_complément.second_plafond égal à 80 000 €
+  définition après_fin_second.date_d_application égal à |2015-07-01|
+  définition après_fin_second.base_mensuelle_de_calcul égal à 400 €
+  définition après_fin_second.nombre_enfants_à_charge égal à 2
+  définition après_fin_second.nombre_de_majorations_pour_âge égal à 1
+  définition après_fin_second.ressources_du_ménage égal à 80 577 €
+  définition après_fin_second.premier_plafond égal à 60 000 €
+  définition après_fin_second.second_plafond égal à 80 000 €
+  assertion juste_sous.montant_mensuel_total = 192 €
+  assertion au_premier.montant_mensuel_total = 192 €
+  assertion au_premier.complément_dégressif = 0 €
+  assertion au_dessus.montant_des_allocations_familiales = 64 €
+  assertion au_dessus.montant_des_majorations_pour_âge = 32 €
+  assertion au_dessus.complément_dégressif = 95,92 €
+  assertion au_dessus.montant_mensuel_total = 191,92 €
+  assertion avant_fin_premier.complément_dégressif = 0,08 €
+  assertion avant_fin_premier.montant_mensuel_total = 96,08 €
+  assertion fin_du_complément.complément_dégressif = 0 €
+  assertion fin_du_complément.montant_mensuel_total = 96 €
+  assertion après_fin_premier.complément_dégressif = 0 €
+  assertion après_fin_premier.montant_mensuel_total = 96 €
+  assertion juste_sous_second.complément_dégressif = 0 €
+  assertion juste_sous_second.montant_mensuel_total = 96 €
+  assertion au_second.montant_mensuel_total = 96 €
+  assertion au_dessus_du_second.montant_des_allocations_familiales = 32 €
+  assertion au_dessus_du_second.montant_des_majorations_pour_âge = 16 €
+  assertion au_dessus_du_second.complément_dégressif = 47,92 €
+  assertion au_dessus_du_second.montant_mensuel_total = 95,92 €
+  assertion avant_fin_second.complément_dégressif = 0,08 €
+  assertion avant_fin_second.montant_mensuel_total = 48,08 €
+  assertion fin_du_second_complément.complément_dégressif = 0 €
+  assertion fin_du_second_complément.montant_mensuel_total = 48 €
+  assertion après_fin_second.complément_dégressif = 0 €
+  assertion après_fin_second.montant_mensuel_total = 48 €
+
+#[test]
+déclaration champ d'application TestMontantAllocationsFamilialesRangs:
+  un champ d'application MontantAllocationsFamiliales
+  trois champ d'application MontantAllocationsFamiliales
+  quatre champ d'application MontantAllocationsFamiliales
+  trois_médiane champ d'application MontantAllocationsFamiliales
+  trois_haute champ d'application MontantAllocationsFamiliales
+
+champ d'application TestMontantAllocationsFamilialesRangs:
+  # Cas d'essai synthétique : rangs un, trois et quatre dans les trois tranches.
+  définition un.date_d_application égal à |2015-07-01|
+  définition un.base_mensuelle_de_calcul égal à 400 €
+  définition un.nombre_enfants_à_charge égal à 1
+  définition un.nombre_de_majorations_pour_âge égal à 0
+  définition un.ressources_du_ménage égal à 30 000 €
+  définition un.premier_plafond égal à 60 000 €
+  définition un.second_plafond égal à 80 000 €
+  définition trois.date_d_application égal à |2015-07-01|
+  définition trois.base_mensuelle_de_calcul égal à 400 €
+  définition trois.nombre_enfants_à_charge égal à 3
+  définition trois.nombre_de_majorations_pour_âge égal à 0
+  définition trois.ressources_du_ménage égal à 30 000 €
+  définition trois.premier_plafond égal à 60 000 €
+  définition trois.second_plafond égal à 80 000 €
+  définition quatre.date_d_application égal à |2015-07-01|
+  définition quatre.base_mensuelle_de_calcul égal à 400 €
+  définition quatre.nombre_enfants_à_charge égal à 4
+  définition quatre.nombre_de_majorations_pour_âge égal à 0
+  définition quatre.ressources_du_ménage égal à 30 000 €
+  définition quatre.premier_plafond égal à 60 000 €
+  définition quatre.second_plafond égal à 80 000 €
+  définition trois_médiane.date_d_application égal à |2015-07-01|
+  définition trois_médiane.base_mensuelle_de_calcul égal à 400 €
+  définition trois_médiane.nombre_enfants_à_charge égal à 3
+  définition trois_médiane.nombre_de_majorations_pour_âge égal à 0
+  définition trois_médiane.ressources_du_ménage égal à 70 000 €
+  définition trois_médiane.premier_plafond égal à 60 000 €
+  définition trois_médiane.second_plafond égal à 80 000 €
+  définition trois_haute.date_d_application égal à |2015-07-01|
+  définition trois_haute.base_mensuelle_de_calcul égal à 400 €
+  définition trois_haute.nombre_enfants_à_charge égal à 3
+  définition trois_haute.nombre_de_majorations_pour_âge égal à 0
+  définition trois_haute.ressources_du_ménage égal à 90 000 €
+  définition trois_haute.premier_plafond égal à 60 000 €
+  définition trois_haute.second_plafond égal à 80 000 €
+  assertion un.montant_mensuel_total = 0 €
+  assertion trois.montant_mensuel_total = 292 €
+  assertion quatre.montant_mensuel_total = 456 €
+  assertion trois_médiane.montant_mensuel_total = 146 €
+  assertion trois_haute.montant_mensuel_total = 73 €
+```

@@ -1,0 +1,406 @@
+#### Article D823-16|LEGIARTI000038878905
+
+Pour les ménages mentionnés au 1° de l'article D. 823-9, le montant mensuel de l'aide est calculé selon la formule suivante : " Af = L + C-Pp " où : 1° " Af " est l'aide mensuelle résultant de la formule de calcul ; 2° " L " est le loyer éligible, correspondant au loyer principal pris en compte dans la limite d'un plafond fixé par arrêté en fonction de la zone géographique et, sauf dans le cas où le logement occupé est une chambre, de la composition familiale ; 3° " C " est le montant forfaitaire au titre des charges, fixé par arrêté en fonction de la composition familiale ; 4° " Pp " est la participation personnelle du ménage calculée selon les dispositions de l'article D. 823-17. Le montant ainsi calculé est diminué lorsque le loyer principal dépasse un plafond de dégressivité. Il décroît proportionnellement au dépassement de ce plafond, de telle sorte qu'il soit nul lorsqu'il atteint un plafond de suppression. Le montant de ces plafonds est obtenu par l'application de coefficients multiplicateurs, fixés par arrêté en fonction de la zone géographique, au montant du plafond de loyer mentionné au 2°. Le plafond de dégressivité ne peut être inférieur à ce plafond de loyer multiplié par 2,5. Toutefois, cette diminution ne s'applique pas lorsque le demandeur ou son conjoint est bénéficiaire de l'allocation aux adultes handicapés prévue à l'article L. 821-1 du code de la sécurité sociale ou de l'allocation d'éducation de l'enfant handicapé prévue à l'article L. 541-1 du même code. Le résultat ainsi obtenu est minoré d'un montant fixé forfaitairement par arrêté. Le montant qui en résulte est diminué d'un montant représentatif des contributions sociales qui s'y appliquent, arrondi à l'euro inférieur, puis majoré de ce montant représentatif. Pour les locataires qui bénéficient de la réduction de loyer de solidarité en application de l'article L. 442-2-1, ce résultat est réduit d'un montant égal à 98 % de la réduction de loyer de solidarité. Lorsque ce dernier résultat, calculé selon les dispositions précédentes, est inférieur à un montant fixé par arrêté, selon celle des trois aides dont le ménage bénéficie, il n'est pas procédé à son versement.
+
+Interface `AideLogementSecteurLocatif@v1`. Version applicable à compter du 2019-09-01, sans date de fin connue.
+
+La participation personnelle est calculée par l’article D. 823-17. Le plafond de loyer, les charges, les coefficients, la minoration forfaitaire et le seuil de versement viennent de l’arrêté. Le montant des contributions sociales est reçu. `montant_versé` précède le prélèvement de ces contributions.
+
+TODO juridique : le texte ne fixe pas d’arrondi pour les plafonds de dégressivité, la réduction proportionnelle et les 98 % ; Catala arrondit au centime.
+
+```catala
+déclaration champ d'application AideLogementSecteurLocatif:
+  entrée date_d_application contenu date
+  entrée loyer_principal contenu argent
+  entrée plafond_de_loyer contenu argent
+  entrée charges_forfaitaires contenu argent
+  entrée participation_personnelle contenu argent
+  entrée coefficient_de_dégressivité contenu décimal
+  entrée coefficient_de_suppression contenu décimal
+  entrée demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh contenu booléen
+  entrée montant_de_minoration_forfaitaire contenu argent
+  entrée montant_représentatif_des_contributions_sociales contenu argent
+  entrée réduction_de_loyer_de_solidarité contenu optionnel de argent
+  entrée seuil_de_versement contenu argent
+  résultat loyer_éligible contenu argent
+  résultat aide_selon_la_formule contenu argent
+  résultat aide_après_dégressivité contenu argent
+  résultat aide_après_minoration contenu argent
+  résultat aide_après_arrondi_des_contributions contenu argent
+  résultat aide_après_réduction_de_loyer contenu argent
+  résultat montant_versé contenu argent
+  interne plafond_de_dégressivité contenu argent
+  interne plafond_de_suppression contenu argent
+  interne bénéficie_de_la_réduction_de_loyer contenu booléen
+  interne montant_de_la_réduction_de_loyer contenu argent
+
+champ d'application AideLogementSecteurLocatif:
+  # LEGIARTI000038878905, début de validité de la version.
+  assertion date_d_application >= |2019-09-01|
+
+  # CCH, article D823-16 : « Le plafond de dégressivité ne peut être inférieur à ce plafond de loyer multiplié par 2,5. »
+  assertion coefficient_de_dégressivité >= 2,5
+
+  # CCH, article D823-16, 2° : loyer principal pris en compte dans la limite du plafond.
+  définition loyer_éligible
+    sous condition loyer_principal <= plafond_de_loyer
+    conséquence égal à loyer_principal
+
+  # CCH, article D823-16, 2° : au-delà, le plafond.
+  définition loyer_éligible
+    sous condition loyer_principal > plafond_de_loyer
+    conséquence égal à plafond_de_loyer
+
+  # CCH, article D823-16 : « Af = L + C-Pp ».
+  définition aide_selon_la_formule égal à
+    loyer_éligible + charges_forfaitaires - participation_personnelle
+
+  # CCH, article D823-16 : coefficients appliqués au plafond de loyer du 2°.
+  définition plafond_de_dégressivité égal à plafond_de_loyer * coefficient_de_dégressivité
+
+  définition plafond_de_suppression égal à plafond_de_loyer * coefficient_de_suppression
+
+  # CCH, article D823-16 : le loyer ne dépasse pas le plafond de dégressivité.
+  étiquette règle_de_dégressivité
+  définition aide_après_dégressivité
+    sous condition loyer_principal <= plafond_de_dégressivité
+    conséquence égal à aide_selon_la_formule
+
+  # CCH, article D823-16 : l'aide décroît proportionnellement au dépassement et s'annule à la suppression.
+  étiquette règle_de_dégressivité
+  définition aide_après_dégressivité
+    sous condition loyer_principal > plafond_de_dégressivité et loyer_principal < plafond_de_suppression
+    conséquence égal à
+      aide_selon_la_formule
+        * ((plafond_de_suppression - loyer_principal) / (plafond_de_suppression - plafond_de_dégressivité))
+
+  # CCH, article D823-16 : « nul lorsqu'il atteint un plafond de suppression ».
+  étiquette règle_de_dégressivité
+  définition aide_après_dégressivité
+    sous condition loyer_principal >= plafond_de_suppression
+    # CCH, article D823-16 : montant nul.
+    conséquence égal à 0 €
+
+  # CCH, article D823-16 : « Toutefois, cette diminution ne s'applique pas » au bénéficiaire de l'AAH ou de l'AEEH.
+  exception règle_de_dégressivité
+  définition aide_après_dégressivité
+    sous condition demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh
+    conséquence égal à aide_selon_la_formule
+
+  # CCH, article D823-16 : minoration d'un montant forfaitaire.
+  définition aide_après_minoration égal à
+    aide_après_dégressivité - montant_de_minoration_forfaitaire
+
+  # CCH, article D823-16 : diminué des contributions, arrondi à l'euro inférieur, puis majoré de ce montant.
+  définition aide_après_arrondi_des_contributions égal à
+    (Argent.arrondi_par_défaut de (aide_après_minoration - montant_représentatif_des_contributions_sociales))
+      + montant_représentatif_des_contributions_sociales
+
+  définition bénéficie_de_la_réduction_de_loyer égal à
+    selon réduction_de_loyer_de_solidarité sous forme
+    -- Présent contenu montant : vrai
+    -- Absent : faux
+
+  définition montant_de_la_réduction_de_loyer égal à
+    selon réduction_de_loyer_de_solidarité sous forme
+    -- Présent contenu montant : montant
+    # CCH, article D823-16 : sans réduction de loyer de solidarité, rien à retrancher.
+    -- Absent : 0 €
+
+  # CCH, article D823-16 : sans réduction de loyer de solidarité.
+  étiquette sans_réduction_de_loyer
+  définition aide_après_réduction_de_loyer égal à aide_après_arrondi_des_contributions
+
+  # CCH, article D823-16 : « réduit d'un montant égal à 98 % de la réduction de loyer de solidarité ».
+  exception sans_réduction_de_loyer
+  définition aide_après_réduction_de_loyer
+    sous condition bénéficie_de_la_réduction_de_loyer
+    # CCH, article D823-16 : 98 %.
+    conséquence égal à aide_après_arrondi_des_contributions - montant_de_la_réduction_de_loyer * 98%
+
+  # CCH, article D823-16 : le résultat est versé.
+  étiquette versement
+  définition montant_versé égal à aide_après_réduction_de_loyer
+
+  # CCH, article D823-16 : « inférieur à un montant fixé par arrêté […] il n'est pas procédé à son versement ».
+  exception versement
+  définition montant_versé
+    sous condition aide_après_réduction_de_loyer < seuil_de_versement
+    # CCH, article D823-16 : aucun versement.
+    conséquence égal à 0 €
+```
+
+Cas d’essai synthétiques : plafond de 400 €, charges de 60 €, participation de 100 €, coefficients 2,5 et 3,1.
+
+```catala
+#[test]
+déclaration champ d'application TestAideLogementSecteurLocatifDégressivité:
+  courant champ d'application AideLogementSecteurLocatif
+  avant_dégressivité champ d'application AideLogementSecteurLocatif
+  au_seuil champ d'application AideLogementSecteurLocatif
+  juste_au_dessus champ d'application AideLogementSecteurLocatif
+  milieu champ d'application AideLogementSecteurLocatif
+  avant_suppression champ d'application AideLogementSecteurLocatif
+  à_la_suppression champ d'application AideLogementSecteurLocatif
+  après_suppression champ d'application AideLogementSecteurLocatif
+  bénéficiaire_aah champ d'application AideLogementSecteurLocatif
+
+champ d'application TestAideLogementSecteurLocatifDégressivité:
+  # Cas d'essai synthétique : dégressivité à 1 000 €, suppression à 1 240 €.
+  définition courant.date_d_application égal à |2019-09-01|
+  définition courant.loyer_principal égal à 500 €
+  définition courant.plafond_de_loyer égal à 400 €
+  définition courant.charges_forfaitaires égal à 60 €
+  définition courant.participation_personnelle égal à 100 €
+  définition courant.coefficient_de_dégressivité égal à 2,5
+  définition courant.coefficient_de_suppression égal à 3,1
+  définition courant.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition courant.montant_de_minoration_forfaitaire égal à 5 €
+  définition courant.montant_représentatif_des_contributions_sociales égal à 1,78 €
+  définition courant.réduction_de_loyer_de_solidarité égal à Absent
+  définition courant.seuil_de_versement égal à 10 €
+  # Cas d'essai synthétique : 999 €, juste sous le plafond de dégressivité (1 000 €).
+  définition avant_dégressivité.date_d_application égal à |2019-09-01|
+  définition avant_dégressivité.loyer_principal égal à 999 €
+  définition avant_dégressivité.plafond_de_loyer égal à 400 €
+  définition avant_dégressivité.charges_forfaitaires égal à 60 €
+  définition avant_dégressivité.participation_personnelle égal à 100 €
+  définition avant_dégressivité.coefficient_de_dégressivité égal à 2,5
+  définition avant_dégressivité.coefficient_de_suppression égal à 3,1
+  définition avant_dégressivité.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition avant_dégressivité.montant_de_minoration_forfaitaire égal à 5 €
+  définition avant_dégressivité.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition avant_dégressivité.réduction_de_loyer_de_solidarité égal à Absent
+  définition avant_dégressivité.seuil_de_versement égal à 10 €
+  définition au_seuil.date_d_application égal à |2019-09-01|
+  définition au_seuil.loyer_principal égal à 1 000 €
+  définition au_seuil.plafond_de_loyer égal à 400 €
+  définition au_seuil.charges_forfaitaires égal à 60 €
+  définition au_seuil.participation_personnelle égal à 100 €
+  définition au_seuil.coefficient_de_dégressivité égal à 2,5
+  définition au_seuil.coefficient_de_suppression égal à 3,1
+  définition au_seuil.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition au_seuil.montant_de_minoration_forfaitaire égal à 5 €
+  définition au_seuil.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition au_seuil.réduction_de_loyer_de_solidarité égal à Absent
+  définition au_seuil.seuil_de_versement égal à 10 €
+  définition juste_au_dessus.date_d_application égal à |2019-09-01|
+  définition juste_au_dessus.loyer_principal égal à 1 001 €
+  définition juste_au_dessus.plafond_de_loyer égal à 400 €
+  définition juste_au_dessus.charges_forfaitaires égal à 60 €
+  définition juste_au_dessus.participation_personnelle égal à 100 €
+  définition juste_au_dessus.coefficient_de_dégressivité égal à 2,5
+  définition juste_au_dessus.coefficient_de_suppression égal à 3,1
+  définition juste_au_dessus.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition juste_au_dessus.montant_de_minoration_forfaitaire égal à 5 €
+  définition juste_au_dessus.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition juste_au_dessus.réduction_de_loyer_de_solidarité égal à Absent
+  définition juste_au_dessus.seuil_de_versement égal à 10 €
+  définition milieu.date_d_application égal à |2019-09-01|
+  définition milieu.loyer_principal égal à 1 120 €
+  définition milieu.plafond_de_loyer égal à 400 €
+  définition milieu.charges_forfaitaires égal à 60 €
+  définition milieu.participation_personnelle égal à 100 €
+  définition milieu.coefficient_de_dégressivité égal à 2,5
+  définition milieu.coefficient_de_suppression égal à 3,1
+  définition milieu.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition milieu.montant_de_minoration_forfaitaire égal à 5 €
+  définition milieu.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition milieu.réduction_de_loyer_de_solidarité égal à Absent
+  définition milieu.seuil_de_versement égal à 10 €
+  # Cas d'essai synthétique : 1 239 €, juste sous le plafond de suppression (1 240 €).
+  définition avant_suppression.date_d_application égal à |2019-09-01|
+  définition avant_suppression.loyer_principal égal à 1 239 €
+  définition avant_suppression.plafond_de_loyer égal à 400 €
+  définition avant_suppression.charges_forfaitaires égal à 60 €
+  définition avant_suppression.participation_personnelle égal à 100 €
+  définition avant_suppression.coefficient_de_dégressivité égal à 2,5
+  définition avant_suppression.coefficient_de_suppression égal à 3,1
+  définition avant_suppression.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition avant_suppression.montant_de_minoration_forfaitaire égal à 5 €
+  définition avant_suppression.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition avant_suppression.réduction_de_loyer_de_solidarité égal à Absent
+  définition avant_suppression.seuil_de_versement égal à 0 €
+  définition à_la_suppression.date_d_application égal à |2019-09-01|
+  définition à_la_suppression.loyer_principal égal à 1 240 €
+  définition à_la_suppression.plafond_de_loyer égal à 400 €
+  définition à_la_suppression.charges_forfaitaires égal à 60 €
+  définition à_la_suppression.participation_personnelle égal à 100 €
+  définition à_la_suppression.coefficient_de_dégressivité égal à 2,5
+  définition à_la_suppression.coefficient_de_suppression égal à 3,1
+  définition à_la_suppression.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition à_la_suppression.montant_de_minoration_forfaitaire égal à 5 €
+  définition à_la_suppression.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition à_la_suppression.réduction_de_loyer_de_solidarité égal à Absent
+  définition à_la_suppression.seuil_de_versement égal à 0 €
+  # Cas d'essai synthétique : 1 241 €, juste au-dessus du plafond de suppression (1 240 €).
+  définition après_suppression.date_d_application égal à |2019-09-01|
+  définition après_suppression.loyer_principal égal à 1 241 €
+  définition après_suppression.plafond_de_loyer égal à 400 €
+  définition après_suppression.charges_forfaitaires égal à 60 €
+  définition après_suppression.participation_personnelle égal à 100 €
+  définition après_suppression.coefficient_de_dégressivité égal à 2,5
+  définition après_suppression.coefficient_de_suppression égal à 3,1
+  définition après_suppression.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition après_suppression.montant_de_minoration_forfaitaire égal à 5 €
+  définition après_suppression.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition après_suppression.réduction_de_loyer_de_solidarité égal à Absent
+  définition après_suppression.seuil_de_versement égal à 0 €
+  # Cas d'essai synthétique : même loyer, bénéficiaire de l'AAH ou de l'AEEH.
+  définition bénéficiaire_aah.date_d_application égal à |2019-09-01|
+  définition bénéficiaire_aah.loyer_principal égal à 1 240 €
+  définition bénéficiaire_aah.plafond_de_loyer égal à 400 €
+  définition bénéficiaire_aah.charges_forfaitaires égal à 60 €
+  définition bénéficiaire_aah.participation_personnelle égal à 100 €
+  définition bénéficiaire_aah.coefficient_de_dégressivité égal à 2,5
+  définition bénéficiaire_aah.coefficient_de_suppression égal à 3,1
+  définition bénéficiaire_aah.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à vrai
+  définition bénéficiaire_aah.montant_de_minoration_forfaitaire égal à 5 €
+  définition bénéficiaire_aah.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition bénéficiaire_aah.réduction_de_loyer_de_solidarité égal à Absent
+  définition bénéficiaire_aah.seuil_de_versement égal à 10 €
+  assertion courant.loyer_éligible = 400 €
+  assertion courant.aide_selon_la_formule = 360 €
+  assertion courant.aide_après_minoration = 355 €
+  assertion courant.aide_après_arrondi_des_contributions = 354,78 €
+  assertion courant.montant_versé = 354,78 €
+  assertion avant_dégressivité.aide_après_dégressivité = 360 €
+  assertion au_seuil.aide_après_dégressivité = 360 €
+  assertion juste_au_dessus.aide_après_dégressivité = 358,50 €
+  assertion juste_au_dessus.aide_après_arrondi_des_contributions = 353 €
+  assertion milieu.aide_après_dégressivité = 180 €
+  assertion avant_suppression.aide_après_dégressivité = 1,50 €
+  assertion à_la_suppression.aide_après_dégressivité = 0 €
+  assertion à_la_suppression.montant_versé = 0 €
+  assertion après_suppression.aide_après_dégressivité = 0 €
+  assertion après_suppression.montant_versé = 0 €
+  assertion bénéficiaire_aah.aide_après_dégressivité = 360 €
+
+#[test]
+déclaration champ d'application TestAideLogementSecteurLocatifVersement:
+  sous_le_plafond champ d'application AideLogementSecteurLocatif
+  juste_sous_plafond champ d'application AideLogementSecteurLocatif
+  juste_au_dessus_plafond champ d'application AideLogementSecteurLocatif
+  avec_rls champ d'application AideLogementSecteurLocatif
+  sous_le_seuil champ d'application AideLogementSecteurLocatif
+  juste_sous_seuil champ d'application AideLogementSecteurLocatif
+  au_seuil champ d'application AideLogementSecteurLocatif
+  juste_au_dessus_seuil champ d'application AideLogementSecteurLocatif
+
+champ d'application TestAideLogementSecteurLocatifVersement:
+  # Cas d'essai synthétique : loyer inférieur au plafond.
+  définition sous_le_plafond.date_d_application égal à |2019-09-01|
+  définition sous_le_plafond.loyer_principal égal à 300 €
+  définition sous_le_plafond.plafond_de_loyer égal à 400 €
+  définition sous_le_plafond.charges_forfaitaires égal à 60 €
+  définition sous_le_plafond.participation_personnelle égal à 100 €
+  définition sous_le_plafond.coefficient_de_dégressivité égal à 2,5
+  définition sous_le_plafond.coefficient_de_suppression égal à 3,1
+  définition sous_le_plafond.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition sous_le_plafond.montant_de_minoration_forfaitaire égal à 5 €
+  définition sous_le_plafond.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition sous_le_plafond.réduction_de_loyer_de_solidarité égal à Absent
+  définition sous_le_plafond.seuil_de_versement égal à 10 €
+  # Cas d'essai synthétique : loyers de 399 € et 401 € autour du plafond de 400 €.
+  définition juste_sous_plafond.date_d_application égal à |2019-09-01|
+  définition juste_sous_plafond.loyer_principal égal à 399 €
+  définition juste_sous_plafond.plafond_de_loyer égal à 400 €
+  définition juste_sous_plafond.charges_forfaitaires égal à 60 €
+  définition juste_sous_plafond.participation_personnelle égal à 100 €
+  définition juste_sous_plafond.coefficient_de_dégressivité égal à 2,5
+  définition juste_sous_plafond.coefficient_de_suppression égal à 3,1
+  définition juste_sous_plafond.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition juste_sous_plafond.montant_de_minoration_forfaitaire égal à 5 €
+  définition juste_sous_plafond.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition juste_sous_plafond.réduction_de_loyer_de_solidarité égal à Absent
+  définition juste_sous_plafond.seuil_de_versement égal à 10 €
+  définition juste_au_dessus_plafond.date_d_application égal à |2019-09-01|
+  définition juste_au_dessus_plafond.loyer_principal égal à 401 €
+  définition juste_au_dessus_plafond.plafond_de_loyer égal à 400 €
+  définition juste_au_dessus_plafond.charges_forfaitaires égal à 60 €
+  définition juste_au_dessus_plafond.participation_personnelle égal à 100 €
+  définition juste_au_dessus_plafond.coefficient_de_dégressivité égal à 2,5
+  définition juste_au_dessus_plafond.coefficient_de_suppression égal à 3,1
+  définition juste_au_dessus_plafond.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition juste_au_dessus_plafond.montant_de_minoration_forfaitaire égal à 5 €
+  définition juste_au_dessus_plafond.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition juste_au_dessus_plafond.réduction_de_loyer_de_solidarité égal à Absent
+  définition juste_au_dessus_plafond.seuil_de_versement égal à 10 €
+  # Cas d'essai synthétique : réduction de loyer de solidarité de 50 €, soit 49 € retranchés.
+  définition avec_rls.date_d_application égal à |2019-09-01|
+  définition avec_rls.loyer_principal égal à 500 €
+  définition avec_rls.plafond_de_loyer égal à 400 €
+  définition avec_rls.charges_forfaitaires égal à 60 €
+  définition avec_rls.participation_personnelle égal à 100 €
+  définition avec_rls.coefficient_de_dégressivité égal à 2,5
+  définition avec_rls.coefficient_de_suppression égal à 3,1
+  définition avec_rls.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition avec_rls.montant_de_minoration_forfaitaire égal à 5 €
+  définition avec_rls.montant_représentatif_des_contributions_sociales égal à 1,78 €
+  définition avec_rls.réduction_de_loyer_de_solidarité égal à Présent contenu 50 €
+  définition avec_rls.seuil_de_versement égal à 0 €
+  # Cas d'essai synthétique : 5 €, 9 €, 10 € et 11 € après réduction autour du seuil de 10 €.
+  définition sous_le_seuil.date_d_application égal à |2019-09-01|
+  définition sous_le_seuil.loyer_principal égal à 400 €
+  définition sous_le_seuil.plafond_de_loyer égal à 400 €
+  définition sous_le_seuil.charges_forfaitaires égal à 60 €
+  définition sous_le_seuil.participation_personnelle égal à 450 €
+  définition sous_le_seuil.coefficient_de_dégressivité égal à 2,5
+  définition sous_le_seuil.coefficient_de_suppression égal à 3,1
+  définition sous_le_seuil.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition sous_le_seuil.montant_de_minoration_forfaitaire égal à 5 €
+  définition sous_le_seuil.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition sous_le_seuil.réduction_de_loyer_de_solidarité égal à Absent
+  définition sous_le_seuil.seuil_de_versement égal à 10 €
+  définition juste_sous_seuil.date_d_application égal à |2019-09-01|
+  définition juste_sous_seuil.loyer_principal égal à 400 €
+  définition juste_sous_seuil.plafond_de_loyer égal à 400 €
+  définition juste_sous_seuil.charges_forfaitaires égal à 60 €
+  définition juste_sous_seuil.participation_personnelle égal à 446 €
+  définition juste_sous_seuil.coefficient_de_dégressivité égal à 2,5
+  définition juste_sous_seuil.coefficient_de_suppression égal à 3,1
+  définition juste_sous_seuil.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition juste_sous_seuil.montant_de_minoration_forfaitaire égal à 5 €
+  définition juste_sous_seuil.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition juste_sous_seuil.réduction_de_loyer_de_solidarité égal à Absent
+  définition juste_sous_seuil.seuil_de_versement égal à 10 €
+  définition au_seuil.date_d_application égal à |2019-09-01|
+  définition au_seuil.loyer_principal égal à 400 €
+  définition au_seuil.plafond_de_loyer égal à 400 €
+  définition au_seuil.charges_forfaitaires égal à 60 €
+  définition au_seuil.participation_personnelle égal à 445 €
+  définition au_seuil.coefficient_de_dégressivité égal à 2,5
+  définition au_seuil.coefficient_de_suppression égal à 3,1
+  définition au_seuil.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition au_seuil.montant_de_minoration_forfaitaire égal à 5 €
+  définition au_seuil.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition au_seuil.réduction_de_loyer_de_solidarité égal à Absent
+  définition au_seuil.seuil_de_versement égal à 10 €
+  définition juste_au_dessus_seuil.date_d_application égal à |2019-09-01|
+  définition juste_au_dessus_seuil.loyer_principal égal à 400 €
+  définition juste_au_dessus_seuil.plafond_de_loyer égal à 400 €
+  définition juste_au_dessus_seuil.charges_forfaitaires égal à 60 €
+  définition juste_au_dessus_seuil.participation_personnelle égal à 444 €
+  définition juste_au_dessus_seuil.coefficient_de_dégressivité égal à 2,5
+  définition juste_au_dessus_seuil.coefficient_de_suppression égal à 3,1
+  définition juste_au_dessus_seuil.demandeur_ou_conjoint_bénéficiaire_de_l_aah_ou_de_l_aeeh égal à faux
+  définition juste_au_dessus_seuil.montant_de_minoration_forfaitaire égal à 5 €
+  définition juste_au_dessus_seuil.montant_représentatif_des_contributions_sociales égal à 0 €
+  définition juste_au_dessus_seuil.réduction_de_loyer_de_solidarité égal à Absent
+  définition juste_au_dessus_seuil.seuil_de_versement égal à 10 €
+  assertion sous_le_plafond.loyer_éligible = 300 €
+  assertion sous_le_plafond.montant_versé = 255 €
+  assertion juste_sous_plafond.loyer_éligible = 399 €
+  assertion juste_sous_plafond.montant_versé = 354 €
+  assertion juste_au_dessus_plafond.loyer_éligible = 400 €
+  assertion juste_au_dessus_plafond.montant_versé = 355 €
+  assertion avec_rls.aide_après_réduction_de_loyer = 305,78 €
+  assertion avec_rls.montant_versé = 305,78 €
+  assertion sous_le_seuil.montant_versé = 0 €
+  assertion juste_sous_seuil.aide_après_réduction_de_loyer = 9 €
+  assertion juste_sous_seuil.montant_versé = 0 €
+  assertion au_seuil.aide_après_réduction_de_loyer = 10 €
+  assertion au_seuil.montant_versé = 10 €
+  assertion juste_au_dessus_seuil.aide_après_réduction_de_loyer = 11 €
+  assertion juste_au_dessus_seuil.montant_versé = 11 €
+```
