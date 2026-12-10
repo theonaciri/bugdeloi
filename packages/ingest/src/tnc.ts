@@ -4,7 +4,7 @@
  * Ne charge pas les centaines de milliers d'actes réglementaires sans rapport avec les codes ingérés :
  * ne retient que les décrets et arrêtés en vigueur (`isInForce`) portant un lien structuré
  * (`CITATION`, `APPLICATION`, `VIST`, `TXT_SOURCE`, `SPEC_APPLI`) ou une mention textuelle vers les
- * codes ciblés (CGI, CSS, CCH).
+ * codes ciblés (CGI, CSS, CCH, CT, CASF).
  *
  * Modèle de stockage sans migration de schéma :
  * - Une ligne sentinelle `legal_text` (`id = 'TNC_REGLEMENTAIRE'`, `short_title = 'TNC'`) et une seule
@@ -50,6 +50,8 @@ const CODE_TEXT_PATTERNS: Record<Code, RegExp> = {
   CGI: /code\s+g[ée]n[ée]ral\s+des\s+imp[ôo]ts/iu,
   CSS: /code\s+de\s+la\s+s[ée]curit[ée]\s+sociale/iu,
   CCH: /code\s+de\s+la\s+construction\s+et\s+de\s+l['’]habitation/iu,
+  CT: /code\s+du\s+travail/iu,
+  CASF: /code\s+de\s+l['’]action\s+sociale\s+et\s+des\s+familles/iu,
 }
 
 const MAX_ENTRY_BYTES = 64 * 1024 * 1024

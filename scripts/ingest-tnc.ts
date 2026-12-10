@@ -35,7 +35,7 @@ const ALL_CODES = Object.keys(CODES) as Code[]
 const USAGE = `Usage : bun scripts/ingest-tnc.ts [options]
 
 Ingère les décrets et arrêtés non codifiés (TNC_en_vigueur) en vigueur qui citent ou
-appliquent les codes ingérés (CGI, CSS, CCH).
+appliquent les codes ingérés (CGI, CSS, CCH, CT, CASF).
 
 Options :
   --archive <chemin>   Archive LEGI locale (.tar.gz). Par défaut : dernier stock global en cache, sinon catalogue DILA.

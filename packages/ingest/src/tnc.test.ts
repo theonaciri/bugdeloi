@@ -9,7 +9,7 @@ import { CODES } from '@bugdeloi/core'
 import { schema } from '@bugdeloi/db'
 import { and, eq, gt, inArray, sql } from 'drizzle-orm'
 import { pack } from 'tar-stream'
-import { archiveFromName } from './archive.ts'
+import { archiveFromName, type Code } from './archive.ts'
 import {
   applyTnc,
   filterRelevantLinks,
@@ -24,6 +24,7 @@ import {
   withTncDatabase,
 } from './tnc.ts'
 
+const ALL_CODES = Object.keys(CODES) as Code[]
 const CID_DECRET = 'JORFTEXT999990000001'
 const CID_ARRETE = 'JORFTEXT999990000002'
 const CID_LOI = 'JORFTEXT999990000003'
@@ -498,7 +499,7 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
     ])
 
     const globalData = await readTncArchive(globalPath, {
-      codes: ['CGI', 'CSS', 'CCH'],
+      codes: ALL_CODES,
       asOf: '2026-11-25',
       stageDir: dir,
     })
@@ -540,7 +541,7 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
 
         // Lot lu en mode simulation (sans stageDir ni keepInMemory) refusé s'il annonce des articleIds
         const dryRunData = await readTncArchive(globalPath, {
-          codes: ['CGI', 'CSS', 'CCH'],
+          codes: ALL_CODES,
           asOf: '2026-11-25',
         })
         expect(dryRunData.articleIds.size).toBe(3)
@@ -600,7 +601,7 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
 
         // Incrément 1 : suppression du dossier CID_DECRET avec remplacement du seul ART_DECRET_1
         const incData = await readTncArchive(incPath, {
-          codes: ['CGI', 'CSS', 'CCH'],
+          codes: ALL_CODES,
           asOf: '2026-11-25',
           keepInMemory: true,
         })
@@ -634,7 +635,7 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
 
         // Incrément 2 : ART_DECRET_1 perd son dernier renvoi -> retiré ainsi que ses liens
         const inc2Data = await readTncArchive(inc2Path, {
-          codes: ['CGI', 'CSS', 'CCH'],
+          codes: ALL_CODES,
           asOf: '2026-11-25',
         })
         expect(inc2Data.obsoleteArticleIds?.has(ART_DECRET_1)).toBe(true)
@@ -654,7 +655,7 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
 
         // Incrément 3 : VISAS fourni sans lien est marqué obsolète sans planter s'il n'est plus en base
         const inc3Data = await readTncArchive(inc3Path, {
-          codes: ['CGI', 'CSS', 'CCH'],
+          codes: ALL_CODES,
           asOf: '2026-11-25',
         })
         expect(inc3Data.obsoleteArticleIds?.has(`${CID_DECRET}:VISAS`)).toBe(true)
@@ -691,7 +692,7 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
         }
         await expect(
           runTncPlan(db, [globalArchive, incArchive, inc2Archive, inc3Archive], {
-            codes: ['CGI', 'CSS', 'CCH'],
+            codes: ALL_CODES,
             asOf: '2026-12-09',
             scope: [TNC_CORPUS_TEXT_ID],
             rebuild: true,
@@ -712,7 +713,7 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
         // Un plan de reconstruction [G1, I2] qui s'arrête avant le dernier lot publié (I3) est refusé.
         await expect(
           runTncPlan(db, [globalArchive, inc2Archive], {
-            codes: ['CGI', 'CSS', 'CCH'],
+            codes: ALL_CODES,
             asOf: '2026-12-09',
             scope: [TNC_CORPUS_TEXT_ID],
             rebuild: true,
@@ -723,7 +724,7 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
         // Un plan qui rejoue le lot déjà publié (I3) avec une empreinte différente est refusé avant toute écriture.
         await expect(
           runTncPlan(db, [globalArchive, incArchive, inc2Archive, inc3Archive], {
-            codes: ['CGI', 'CSS', 'CCH'],
+            codes: ALL_CODES,
             asOf: '2026-12-09',
             scope: [TNC_CORPUS_TEXT_ID],
             rebuild: true,
@@ -741,7 +742,7 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
         // Lorsque tous les lots [G1, I1, I2, I3] réussissent avec l'empreinte attendue,
         // legi_state est publié atomiquement à I3 @ 2026-12-09.
         const rebuilt = await runTncPlan(db, [globalArchive, incArchive, inc2Archive, inc3Archive], {
-          codes: ['CGI', 'CSS', 'CCH'],
+          codes: ALL_CODES,
           asOf: '2026-12-09',
           scope: [TNC_CORPUS_TEXT_ID],
           rebuild: true,

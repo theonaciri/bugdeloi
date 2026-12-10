@@ -58,10 +58,14 @@ const TRANSITION = /(?:transitoire|redaction_anterieure|en_vigueur_avant)/u
 const CONDITIONAL_PHRASE =
   /(?<![\p{L}])(?:en tant que de besoin|le cas échéant|s['’]il y a lieu|si nécessaire|au besoin)(?![\p{L}])/iu
 
-const VISA_CODE_PATTERNS: Array<{ code: 'CGI' | 'CSS' | 'CCH'; re: RegExp }> = [
+type VisaCode = 'CGI' | 'CSS' | 'CCH' | 'CT' | 'CASF'
+
+const VISA_CODE_PATTERNS: Array<{ code: VisaCode; re: RegExp }> = [
   { code: 'CGI', re: /code\s+g[ée]n[ée]ral\s+des\s+imp[ôo]ts/giu },
   { code: 'CSS', re: /code\s+de\s+la\s+s[ée]curit[ée]\s+sociale/giu },
   { code: 'CCH', re: /code\s+de\s+la\s+construction\s+et\s+de\s+l['’]habitation/giu },
+  { code: 'CT', re: /code\s+du\s+travail/giu },
+  { code: 'CASF', re: /code\s+de\s+l['’]action\s+sociale\s+et\s+des\s+familles/giu },
 ]
 const OTHER_CODE_MENTION_RE =
   /\b(?:le|du|au)\s+code\s+(?:de\b|du\b|des\b|d['’]|g[ée]n[ée]ral\b|civil\b|p[ée]nal\b|rural\b|mon[ée]taire\b|forestier\b|minier\b|électoral\b)/giu
@@ -118,7 +122,7 @@ export function extractVisaCitations(
   const found: Array<{ textId: string; num: string }> = []
   const codeTextIds = new Map(ctx.codes.map((c) => [c.code, c.textId]))
   for (const clause of text.split(/[;\n]+/)) {
-    const mentions: Array<{ code: 'CGI' | 'CSS' | 'CCH' | null; start: number; end: number }> = []
+    const mentions: Array<{ code: VisaCode | null; start: number; end: number }> = []
     for (const pattern of VISA_CODE_PATTERNS) {
       for (const m of clause.matchAll(pattern.re)) {
         if (m.index !== undefined) {
