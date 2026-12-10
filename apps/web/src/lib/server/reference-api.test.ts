@@ -5,11 +5,13 @@ import { join, resolve } from 'node:path'
 import {
   buildReferenceIndex,
   clearReferenceIndexCache,
+  getPublishedReferenceIndex,
   getReferenceIndex,
   isValidCodeFilter,
   isValidLegiarti,
   isValidProofLevelFilter,
   parseCatalaArticleConstants,
+  refreshReferenceIndexInBackground,
 } from './reference-api.ts'
 
 const tempDirs: string[] = []
@@ -227,5 +229,27 @@ champ d'application TauxNormalTva:
       buildReferenceIndex({ corpusRoot: dir, fetchMetadata, now, useWorker: false }),
     ])
     expect(viaWorker.articles).toEqual(direct.articles)
+  })
+
+  test('relance rapidement le préchauffage en arrière-plan après un échec initial', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bdl-ref-retry-'))
+    tempDirs.push(dir)
+    let calls = 0
+    const fetchMetadata = async () => {
+      calls += 1
+      if (calls === 1) throw new Error('db_temporarily_down')
+      return []
+    }
+    const first = await refreshReferenceIndexInBackground({
+      corpusRoot: dir,
+      fetchMetadata,
+      retryDelayMs: 25,
+      useWorker: false,
+    })
+    expect(first).toBeNull()
+    expect(getPublishedReferenceIndex()).toBeNull()
+    await new Promise((r) => setTimeout(r, 90))
+    expect(calls).toBeGreaterThanOrEqual(2)
+    expect(getPublishedReferenceIndex()).not.toBeNull()
   })
 })

@@ -47,6 +47,7 @@ export interface ArticleDbMetadata {
 export interface ReferenceIndexOptions {
   corpusRoot?: string
   ttlMs?: number
+  retryDelayMs?: number
   now?: () => number
   forceRefresh?: boolean
   useWorker?: boolean
@@ -54,6 +55,7 @@ export interface ReferenceIndexOptions {
 }
 
 const DEFAULT_TTL_MS = 5 * 60 * 1000
+const RETRY_DELAY_MS = 5_000
 export const REFERENCE_LIMIT_DEFAULT = 50
 export const REFERENCE_LIMIT_MAX = 200
 export const REFERENCE_OFFSET_MAX = 100_000
@@ -513,11 +515,26 @@ const g = globalThis as typeof globalThis & {
   __bugdeloiReferencePending?: Promise<Awaited<ReturnType<typeof buildReferenceIndex>> | null>
   __bugdeloiReferenceWarmupStarted?: boolean
   __bugdeloiReferenceTimer?: ReturnType<typeof setInterval>
+  __bugdeloiReferenceRetryTimer?: ReturnType<typeof setTimeout>
+}
+
+function scheduleWarmupRetry(options: ReferenceIndexOptions) {
+  if (g.__bugdeloiReferenceIndex || g.__bugdeloiReferenceRetryTimer) return
+  const delayMs = options.retryDelayMs ?? RETRY_DELAY_MS
+  const timer = setTimeout(() => {
+    g.__bugdeloiReferenceRetryTimer = undefined
+    if (!g.__bugdeloiReferenceIndex) {
+      void refreshReferenceIndexInBackground(options)
+    }
+  }, delayMs)
+  timer.unref?.()
+  g.__bugdeloiReferenceRetryTimer = timer
 }
 
 /**
  * Lance ou rejoint une construction asynchrone de l'index en arrière-plan (dans un worker dédié),
  * indépendamment des requêtes HTTP. À la fin, publie le résultat dans le cache mémoire.
+ * En cas d'échec alors qu'aucun index n'est encore publié, planifie une reprise rapide hors requête.
  */
 export function refreshReferenceIndexInBackground(
   options: ReferenceIndexOptions = {},
@@ -526,10 +543,17 @@ export function refreshReferenceIndexInBackground(
   const ttlMs = options.ttlMs ?? DEFAULT_TTL_MS
   g.__bugdeloiReferencePending = buildReferenceIndex(options)
     .then((data) => {
+      if (g.__bugdeloiReferenceRetryTimer) {
+        clearTimeout(g.__bugdeloiReferenceRetryTimer)
+        g.__bugdeloiReferenceRetryTimer = undefined
+      }
       g.__bugdeloiReferenceIndex = { data, expiresAt: (options.now ?? Date.now)() + ttlMs }
       return data
     })
-    .catch(() => null)
+    .catch(() => {
+      scheduleWarmupRetry(options)
+      return null
+    })
     .finally(() => {
       g.__bugdeloiReferencePending = undefined
     })
@@ -565,6 +589,10 @@ export function clearReferenceIndexCache() {
   if (g.__bugdeloiReferenceTimer) {
     clearInterval(g.__bugdeloiReferenceTimer)
     g.__bugdeloiReferenceTimer = undefined
+  }
+  if (g.__bugdeloiReferenceRetryTimer) {
+    clearTimeout(g.__bugdeloiReferenceRetryTimer)
+    g.__bugdeloiReferenceRetryTimer = undefined
   }
   g.__bugdeloiReferenceIndex = undefined
   g.__bugdeloiReferencePending = undefined
