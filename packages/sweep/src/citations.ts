@@ -56,8 +56,8 @@ const ADVERB = `(?:${[...ADVERBS].sort((a, b) => b.length - a.length).join('|')}
 const LETTERS = '(?!(?:II|III|IV|VI|VII|VIII|IX|XI|XII)(?![\\p{L}\\d]))\\p{Lu}{1,3}(?![\\p{L}\\d])'
 /** Numéro de type CGI : 199 undecies B, 150-0 A, 1649 quater B bis, 223 VU sexies, 1er. */
 const CGI_NUM = `\\d+(?:er)?(?:-\\d+)*(?:[ ](?:${ADVERB}|${LETTERS}))*`
-/** Numéro de type CSS/CCH : L. 521-1, R. 111-9, D. 331-53-1, R*111-9 (la lettre peut être suivie d'un point). */
-const CODE_NUM = `[LRDA]\\*?\\.?[ ]?\\d+(?:-\\d+)*(?:[ ](?:${LETTERS}|${ADVERB}))?`
+/** Numéro de type CSS/CCH/CT/CASF : L. 521-1, R. 111-9, D. 331-53-1, R*111-9, L. 1er (la lettre peut être suivie d'un point). */
+const CODE_NUM = `[LRDA]\\*?\\.?[ ]?\\d+(?:er)?(?:-\\d+)*(?:[ ](?:${LETTERS}|${ADVERB}))?`
 const ITEM = `(?:${CODE_NUM}|${CGI_NUM})`
 
 const SEP = `(?:[ ]sauf[ ][^,;.:]{1,25})?(?:[ ]?,[ ]?|[ ]et[ ]|[ ]ou[ ]|[ ]à[ ]|[ ]ainsi[ ]que[ ])`
@@ -70,15 +70,17 @@ const CITATION_RE = new RegExp(`(?<![\\p{L}\\d])(articles?)[ ](${LIST})(?![\\p{L
 /** Un code désigné explicitement par le texte après la liste. */
 export type Designation =
   | { kind: 'self'; via: string } // « du présent code », ou nom du code du texte lui-même
-  | { kind: 'code'; code: 'CGI' | 'CSS' | 'CCH'; via: string }
+  | { kind: 'code'; code: 'CGI' | 'CSS' | 'CCH' | 'CT' | 'CASF'; via: string }
   | { kind: 'other'; via: string } // autre code, loi, décret, directive, annexe, sigle…
   | { kind: 'none' } // rien dans la fenêtre d'observation
 
-const NAMED_CODES: Array<{ re: RegExp; code: 'CGI' | 'CSS' | 'CCH' }> = [
+const NAMED_CODES: Array<{ re: RegExp; code: 'CGI' | 'CSS' | 'CCH' | 'CT' | 'CASF' }> = [
   { re: /^code général des impôts/i, code: 'CGI' },
   { re: /^CGI\b/, code: 'CGI' },
   { re: /^code de la sécurité sociale/i, code: 'CSS' },
   { re: /^code de la construction et de l'habitation/i, code: 'CCH' },
+  { re: /^code du travail(?![\p{L}])(?!\s+(?:maritime|d['’]outre-mer|de Mayotte)\b)/iu, code: 'CT' },
+  { re: /^code de l['’]action sociale et des familles(?![\p{L}])/iu, code: 'CASF' },
 ]
 
 /**
@@ -123,15 +125,14 @@ export function designationAfter(text: string, end: number): Designation {
 /** Norme désignée un peu plus loin dans la même proposition (avant la citation suivante) : jamais la nôtre. */
 const OTHER_NORM =
   /\b(?:du|de la|de l'|des|au|aux)[ ]+(?:code|loi|ordonnance|décret|règlement|directive|traité|livre|convention)(?![\p{L}])/u
-const OUR_CODES =
-  /^(?:du présent code|du code général des impôts|du code de la sécurité sociale|du code de la construction et de l'habitation)/u
+const SELF_CODE = /^du présent code(?![\p{L}])/iu
 function laterDesignation(text: string, end: number): Designation {
   let window = text.slice(end, end + 160)
   const cut = window.search(/;|\.[ ][A-Z0-9]|\barticles?\b/u)
   if (cut >= 0) window = window.slice(0, cut)
   const m = OTHER_NORM.exec(window)
   if (!m) return { kind: 'none' }
-  if (OUR_CODES.test(window.slice(m.index))) return { kind: 'none' }
+  if (SELF_CODE.test(window.slice(m.index))) return { kind: 'none' }
   return { kind: 'other', via: window.slice(m.index, m.index + 50) }
 }
 
@@ -141,8 +142,8 @@ export function normalizeNum(raw: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/\p{M}/gu, '') // diacritiques parasites (« İ » de certains textes LEGI)
-    .replace(/(^|[ ])1er\b/g, '$11')
     .replace(/^([ldra])\*?\.?\s*(?=\d)/, '$1')
+    .replace(/(^|[ ]|^[ldra])1er\b/g, '$11')
     .replace(/\s+/g, ' ')
     .trim()
 }

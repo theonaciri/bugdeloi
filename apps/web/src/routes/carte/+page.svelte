@@ -23,7 +23,7 @@ const breakdown = $derived(
 
 <svelte:head>
   <title>{map.focus.isRoot ? `Carte du ${map.codeTitle}` : map.focus.title} · Carte · BugDeLoi</title>
-  <meta name="description" content="Explorez les articles en vigueur par chapitre et consultez leur niveau de preuve dans le Code général des impôts, le Code de la sécurité sociale et le Code de la construction et de l’habitation." />
+  <meta name="description" content="Explorez les articles en vigueur du {map.codeTitle} par chapitre et consultez leur niveau de preuve." />
 </svelte:head>
 
 <header class="band-wash">

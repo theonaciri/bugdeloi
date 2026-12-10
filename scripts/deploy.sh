@@ -20,6 +20,10 @@ FAILED="$ROOT/failed-revision"
 ROLLBACK="$ROOT/rollback-pending"
 SERVICE="bugdeloi-web"
 HEALTH_URL="http://127.0.0.1:19069/api/status.json"
+SANDBOX_SERVICE="bugdeloi-sandbox"
+SANDBOX_UNIT_FILE="infra/systemd/$SANDBOX_SERVICE.service"
+SANDBOX_UNIT_DEST="$HOME/.config/systemd/user/$SANDBOX_SERVICE.service"
+SANDBOX_HEALTH_URL="http://127.0.0.1:19071/health"
 BUN="${BUN:-$HOME/.bun/bin/bun}"
 
 log() { printf '\033[1m[deploy]\033[0m %s\n' "$*"; }
@@ -41,9 +45,32 @@ running_web_dir() {
   readlink -e "/proc/$pid/cwd"
 }
 
+release_has_sandbox() {
+  [[ -f "$1/$SANDBOX_UNIT_FILE" ]]
+}
+
+running_sandbox_dir() {
+  local pid
+  pid="$(systemctl --user show "$SANDBOX_SERVICE.service" --property=MainPID --value 2>/dev/null)" || return 1
+  [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
+  readlink -e "/proc/$pid/cwd"
+}
+
+healthy_sandbox() {
+  if release_has_sandbox "$1"; then
+    local body
+    [[ "$(running_sandbox_dir 2>/dev/null)" == "$1" ]] || return 1
+    body="$(curl -fsS --max-time 7 "$SANDBOX_HEALTH_URL" 2>/dev/null)" || return 1
+    "$BUN" -e 'const d = JSON.parse(process.argv[1]); if (d?.ok !== true || d?.podman !== true) process.exit(1)' "$body" >/dev/null 2>&1
+  else
+    ! systemctl --user is-active --quiet "$SANDBOX_SERVICE.service" 2>/dev/null
+  fi
+}
+
 healthy_release() {
   [[ "$(running_web_dir 2>/dev/null)" == "$1/apps/web" ]] &&
-    curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1
+    curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1 &&
+    healthy_sandbox "$1"
 }
 
 remember_healthy_release() {
@@ -66,9 +93,21 @@ select_release() {
   mv -Tf "$CURRENT.next" "$CURRENT"
 }
 
+sync_sandbox_unit() {
+  local release="$1"
+  if release_has_sandbox "$release"; then
+    install -D -m 0644 "$release/$SANDBOX_UNIT_FILE" "$SANDBOX_UNIT_DEST" || return 1
+    systemctl --user daemon-reload || return 1
+    systemctl --user restart "$SANDBOX_SERVICE.service" || return 1
+  elif [[ -f "$SANDBOX_UNIT_DEST" ]] || systemctl --user is-active --quiet "$SANDBOX_SERVICE.service" 2>/dev/null; then
+    systemctl --user stop "$SANDBOX_SERVICE.service" || return 1
+  fi
+}
+
 restart_healthy_release() {
   local release="$1" attempt
   sudo systemctl restart "$SERVICE" || return 1
+  sync_sandbox_unit "$release" || return 1
   for ((attempt = 0; attempt < 20; attempt++)); do
     if healthy_release "$release"; then return 0; fi
     sleep 1
@@ -185,6 +224,9 @@ if ! { if [[ "$FOLLOW_MAIN" == 0 ]]; then install_units "$DEST"; fi; } ||
   ! select_release "$DEST" || ! restart_healthy_release "$DEST"; then
   log "ÉCHEC de l’activation de $SHORT ($HEALTH_URL)"
   journalctl -u "$SERVICE" -n 30 --no-pager || true
+  if release_has_sandbox "$DEST"; then
+    journalctl --user -u "$SANDBOX_SERVICE.service" -n 30 --no-pager || true
+  fi
   if [[ -n "$PREVIOUS" && "$PREVIOUS" != "$DEST" ]]; then
     if [[ "$FOLLOW_MAIN" == 1 ]]; then
       printf '%s %s\n' "$SHA" "${PREVIOUS##*/}" > "$ROLLBACK.tmp"
@@ -214,6 +256,9 @@ rm -f -- "$FAILED"
 rm -f -- "$ROLLBACK"
 if [[ "$FOLLOW_MAIN" == 0 ]]; then
   sudo systemctl enable "$SERVICE" >/dev/null 2>&1 || true
+  if release_has_sandbox "$DEST"; then
+    systemctl --user enable "$SANDBOX_SERVICE.service" >/dev/null 2>&1 || true
+  fi
   sudo systemctl enable --now --no-block bugdeloi-nightly.timer >/dev/null 2>&1 || log "avertissement : activation du timer nocturne impossible"
   if systemctl is-enabled --quiet bugdeloi-desk.timer; then
     sudo systemctl disable --now bugdeloi-desk.timer >/dev/null
@@ -232,6 +277,9 @@ case "$(systemctl show bugdeloi-nightly.service --property=ActiveState --value)"
   inactive|failed) ;;
   *) exit 0 ;;
 esac
+
+# Vérifier la santé de la version active avant d'élaguer les anciennes versions.
+healthy_release "$DEST" || exit 0
 
 # Garder les cinq révisions les plus récentes, ainsi que les versions en service et de retour.
 ls -1dt "$RELEASES"/*/ 2>/dev/null | tail -n +6 | while read -r old; do

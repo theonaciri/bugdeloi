@@ -1,10 +1,18 @@
 import { expect, test } from 'bun:test'
 import { hashOf } from '@bugdeloi/sweep'
 import { foyerIR, PROFILS_IR } from '../../../replications/c0.8-openfisca/scenarios.ts'
-import { candidates, compare, describeCandidate, finalOutputs, type Pins, replay } from './compare.ts'
+import {
+  candidates,
+  classifyDivergenceKind,
+  compare,
+  describeCandidate,
+  finalOutputs,
+  type Pins,
+  replay,
+} from './compare.ts'
 import { dgfipInputs, dgfipMapping } from './dgfip.ts'
 import type { Engines } from './engines.ts'
-import { loadMapping, parseMapping } from './mapping.ts'
+import { listMappings, loadMapping, parseMapping } from './mapping.ts'
 import { report, summarize } from './report.ts'
 import { candidateRow } from './storage.ts'
 
@@ -237,4 +245,77 @@ test('décrit le foyer, l’étape divergente et le montant dû en euros', async
     },
   }
   expect(describeCandidate(mapping, negativeZero)).toEndWith('et de 0\u00a0€ selon OpenFisca.')
+})
+
+test('labellise de façon déterministe les écarts d’arrondi et de fond sur les certificats réels et synthétiques', async () => {
+  const c09 = await Bun.file(
+    new URL('../../../replications/c0.9-compare/certificates/C09-3e22e5b0f8ef.json', import.meta.url),
+  ).json()
+  expect(
+    classifyDivergenceKind(mapping, c09.evidence.outputs_a, c09.evidence.differences_a, 'openfisca'),
+  ).toBe('arrondi')
+
+  const c10 = await Bun.file(
+    new URL('../../../replications/c0.10-dgfip/certificates/C10-a69680bd0afd.json', import.meta.url),
+  ).json()
+  expect(classifyDivergenceKind(mapping, c10.evidence.outputs_a, c10.evidence.differences_a, 'dgfip_m')).toBe(
+    'arrondi',
+  )
+
+  // Écart de fond : divergence sur le nombre de parts (hors unité EUR).
+  expect(
+    classifyDivergenceKind(
+      mapping,
+      { ...c09.evidence.outputs_a, parts: { catala: 1.5, openfisca: 2 } },
+      [{ output: 'parts', category: 'divergence_simulateur', reason: 'test', cause: 'parts' }],
+      'openfisca',
+    ),
+  ).toBe('fond')
+
+  // Écart de fond : écart > 1 € sur la décote.
+  expect(
+    classifyDivergenceKind(
+      mapping,
+      { ...c09.evidence.outputs_a, decote: { catala: 595, openfisca: 599 } },
+      [{ output: 'decote', category: 'divergence_simulateur', reason: 'test', cause: 'decote' }],
+      'openfisca',
+    ),
+  ).toBe('fond')
+
+  // Écart de fond : bascule de recouvrement sans écart d'arrondi en amont (cause directe).
+  expect(
+    classifyDivergenceKind(
+      mapping,
+      {
+        ...c09.evidence.outputs_a,
+        cotisation_arrondie: { catala: 61, openfisca: 61 },
+        recouvrement: { catala: 61, openfisca: 0 },
+      },
+      [{ output: 'recouvrement', category: 'divergence_simulateur', reason: 'test', cause: 'recouvrement' }],
+      'openfisca',
+    ),
+  ).toBe('fond')
+})
+
+test('liste les correspondances versionnées et accepte des sorties génériques pour les nouveaux articles N3+', () => {
+  expect(listMappings()).toContain('LEGIARTI000053542636.v1')
+  expect(listMappings().every((id) => !id.includes('dgfip-m'))).toBe(true)
+
+  const extended = parseMapping({
+    ...rawMapping,
+    domain: 'prestations',
+    outputs: [
+      {
+        id: 'eligible',
+        label: 'l’éligibilité au complément',
+        catala: 'eligible',
+        openfisca: 'eligible_of',
+        conversion: 'bool',
+        unit: 'bool',
+        tolerance: 0,
+      },
+    ],
+  })
+  expect(extended.domain).toBe('prestations')
+  expect(extended.outputs[0]?.label).toBe('l’éligibilité au complément')
 })

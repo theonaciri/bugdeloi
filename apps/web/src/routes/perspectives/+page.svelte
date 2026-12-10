@@ -188,6 +188,11 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
           Le même outil peut produire la version consolidée et suivre, d’une version à l’autre, le nombre de renvois et
           d’exceptions que le texte accumule.
         </p>
+        <p>
+          <a class="inline-flex items-center gap-1 font-semibold" href="/controle">
+            Contrôler un projet de texte <ArrowRight class="size-4" aria-hidden="true" />
+          </a>
+        </p>
       </div>
       <figure class="vision-figure">
         <VisionFigure kind="redaction" labelledby="fig-redaction" />

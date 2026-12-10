@@ -39,13 +39,19 @@ Incréments jusqu'au
 
 Sous `<horodatage>/legi/global/code_et_TNC_en_vigueur/code_en_vigueur/LEGI/TEXT/`, le chemin
 comporte cinq répertoires de deux chiffres puis le CID du code. Les titres dans
-`texte/version/<LEGITEXT>.xml` confirment les trois identifiants de `CODES`.
+`texte/version/<LEGITEXT>.xml` confirment les identifiants de `CODES`. Relevé du 09/12/2026 sur le
+stock du 08/11 pour le CT et le CASF.
 
 | Code | LEGITEXT               | Titre DILA                                 |
 | ---- | ---------------------- | ------------------------------------------ |
 | CGI  | `LEGITEXT000006069577` | Code général des impôts                    |
 | CSS  | `LEGITEXT000006073189` | Code de la sécurité sociale                |
 | CCH  | `LEGITEXT000006074096` | Code de la construction et de l'habitation |
+| CT   | `LEGITEXT000006072050` | Code du travail                            |
+| CASF | `LEGITEXT000006074069` | Code de l'action sociale et des familles   |
+
+Le sigle `CT` suit l'usage français (« art. L. 1221-1 CT ») et reste court comme les autres sigles.
+Le « Code du travail maritime » (`LEGITEXT000006072051`) est un autre texte, non suivi.
 
 - La racine est `texte/struct/<LEGITEXT>.xml` (`TEXTELR/STRUCT`). Une section se trouve sous
   `section_ta/LEGI/SCTA/…` (`SECTION_TA/STRUCTURE_TA`) et un article sous `article/LEGI/ARTI/…`.
@@ -69,6 +75,96 @@ comporte cinq répertoires de deux chiffres puis le CID du code. Les titres dans
   positions nécessaires pour conserver le HTML sans le resérialiser. Les versions sont épinglées.
   La CLI écrit seulement les articles ciblés dans des fichiers temporaires et les charge par lots.
   Les autres entrées sont consommées en flux puis écartées.
+
+## Ajout du Code du travail et du CASF
+
+Mesures du 09/12/2026, ARM64 4 cœurs, `nice`, machine partagée et chargée (charge entre 3 et 10). Les
+durées en dépendent. Commande :
+
+```sh
+nice bun packages/ingest/src/cli.ts legi --codes CT,CASF \
+  --archive ~/.cache/bugdeloi/dila/Freemium_legi_global_20261108-140000.tar.gz --incremental --dry-run
+```
+
+Stock du 08/11 et incréments jusqu'au 08/12. La simulation garde tout en mémoire : son pic dépasse
+celui d'une ingestion en écriture, qui passe par des fichiers intermédiaires.
+
+| Simulation      | En vigueur au 09/12 | Versions | Sections | Profondeur |     Liens |      Durée |  Pic RSS |
+| --------------- | ------------------: | -------: | -------: | ---------: | --------: | ---------: | -------: |
+| CT              |              11 602 |   42 327 |    5 245 |          9 |   432 983 | 2 min 18 s | 1,20 Gio |
+| CASF            |               3 692 |   10 298 |    1 191 |          9 |   153 868 | 2 min 55 s | 0,66 Gio |
+| CT et CASF      |              15 294 |   52 625 |    6 436 |          9 |   586 851 | 3 min 29 s | 1,34 Gio |
+| CGI, CSS et CCH |              13 946 |   71 894 |    5 050 |         10 | 1 225 382 | 4 min 07 s | 2,36 Gio |
+
+Un article en vigueur du CT est hors arbre. Aucun code n'a de référence active sans XML.
+
+**Écriture (estimation, non mesurée).** L'ingestion des trois premiers codes (71 884 versions,
+1,21 million de liens) a pris 7 min 09 s. Pour le CT et le CASF, compter 5 à 10 minutes, environ
+300 Mio de fichiers intermédiaires dans `/tmp` et quelques centaines de Mio de plus en base
+(911 Mio le 09/12).
+
+**Carte.** `/carte` ne lit qu'un code à la fois. La page du CSS (7 419 articles) répondait en 0,16 s
+le 09/12.
+
+### Balayage sur cinq codes
+
+Reconstitution en mémoire du CT et du CASF à partir des archives, ajoutée aux trois codes lus en
+base sans écriture. Les nombres sont donc des ordres de grandeur. Détecteurs du passage nocturne,
+sous un cgroup `MemoryMax=2G` comme le service : 10 s et 751 Mio de pic avec trois codes, 16 s et
+1,1 Gio avec cinq.
+
+| Détecteur            | Trois codes | Cinq codes | dont CT et CASF |
+| -------------------- | ----------: | ---------: | --------------: |
+| `ref-morte-liens`    |         441 |        761 |             312 |
+| `ref-morte-texte`    |         670 |      1 159 |             489 |
+| `numerotation`       |           0 |          5 |               5 |
+| `definitions`        |           9 |         12 |               3 |
+| `syntaxe`            |           8 |         14 |               6 |
+| `caduc`              |         239 |        258 |              19 |
+| `renvoi-subdivision` |         155 |        202 |              47 |
+| `decret-attendu`     |         865 |      1 340 |             488 |
+
+Environ 1 370 candidats du CT et du CASF deviendront publics au premier balayage. Les codes déjà
+suivis changent aussi : 8 renvois de plus dans le CSS (`ref-morte-liens`), et 13 candidats
+`decret-attendu` de moins (CGI 7, CSS 5, CCH 1), qui seront retirés avec le motif `source_change`.
+`packages/sweep/src/citations.ts` ne reconnaît pas encore « code du travail » ni « code de l'action
+sociale et des familles » comme codes suivis : les renvois ainsi désignés sont ignorés.
+
+### Activation
+
+Ajouter un code à `CODES` suffit à l'activer : la synchronisation nocturne ingère tous les codes.
+Ordre recommandé après la fusion :
+
+1. Corriger les textes du site qui annoncent encore trois codes (accueil, pied de page, filtre des
+   tâches).
+2. Ingérer à la main depuis la révision déployée, avant le passage de 03 h 30, hors de la limite
+   mémoire du service :
+
+   ```sh
+   cd ~/.local/share/bugdeloi/current
+   flock ~/.local/share/bugdeloi/deploy.lock \
+     nice bun packages/ingest/src/cli.ts legi --codes CT,CASF --incremental
+   ```
+
+3. Laisser le balayage nocturne produire les candidats, puis contrôler
+   `journalctl -u bugdeloi-nightly` (échec et pic mémoire).
+
+### CGCT et CRPM : évaluation, non activés
+
+Même simulation, sur le stock du 08/11 et les incréments jusqu'au 09/12.
+
+| Code | LEGITEXT               | En vigueur | Versions | Sections |   Liens |
+| ---- | ---------------------- | ---------: | -------: | -------: | ------: |
+| CGCT | `LEGITEXT000006070633` |      6 610 |   18 670 |    2 954 | 166 432 |
+| CRPM | `LEGITEXT000006071367` |      9 826 |   33 733 |    3 045 | 242 556 |
+
+Les deux ensemble : 3 min 05 s et 1,24 Gio de pic. Les ajouter porterait la base à environ
+177 000 versions, soit un balayage de l'ordre de 1,5 Gio (extrapolation) sous la limite de 2 Go :
+à remesurer après le CT et le CASF.
+
+Le CRPM ne s'ingère pas en l'état. Son dossier contient aussi l'ancien « Code rural (nouveau) »
+(`LEGITEXT000022197698`), et la lecture s'arrête sur « Identifiant du document texte inattendu ».
+La mesure ci-dessus ignore ce document par une retouche locale non conservée.
 
 ## État chargé dans Postgres
 

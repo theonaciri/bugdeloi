@@ -12,6 +12,13 @@ import type { PageData } from './$types'
 
 let { data }: { data: PageData } = $props()
 
+// « : le Code …, le Code … et le Code … », tiré des codes chargés en base.
+const codeSuffix = $derived(
+  data.codeTitles.length > 0
+    ? ` : ${new Intl.ListFormat('fr', { type: 'conjunction' }).format(data.codeTitles.map((title) => `le ${title}`))}`
+    : '',
+)
+
 const levelDescriptions: Record<Level, string> = {
   N0: 'Le texte officiel est importé depuis LEGI avec son identifiant, ses dates de version et son empreinte numérique.',
   N1: 'La fiche classe chaque alinéa (calculable, entrée d’appréciation ou hors périmètre), confirme l’empreinte LEGI et propose une interface pour la traduction.',
@@ -338,9 +345,8 @@ const verdicts = [
       <div id="compteur-articles" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
         <dt class="font-display text-lg font-bold text-ink">Articles en vigueur recensés</dt>
         <dd class="leading-relaxed text-muted">
-          Ce compteur recense les versions applicables à la date de mise à jour de chaque code suivi : le Code général des
-          impôts, le Code de la sécurité sociale et le Code de la construction et de l’habitation. La DILA fournit les
-          dates de validité et l’état de chaque version, identifiée par un numéro unique LEGIARTI. Une version dont
+          Ce compteur recense les versions applicables à la date de mise à jour de chaque code suivi{codeSuffix}. La DILA
+          fournit les dates de validité et l’état de chaque version, identifiée par un numéro unique LEGIARTI. Une version dont
           l’abrogation est différée reste comptée jusqu’à la date d’effet de cette abrogation. Les versions antérieures
           restent accessibles en base pour consultation.
         </dd>
@@ -384,6 +390,19 @@ const verdicts = [
         <dt class="font-display text-lg font-bold text-ink">Anomalies</dt>
         <dd class="leading-relaxed text-muted">
           Le compteur inclut les anomalies détectées, reproduites, assorties d’un verdict favorable ou mises en avant. Les retraits automatiques et les constats écartés sont comptés au cimetière.
+        </dd>
+      </div>
+      <div id="compteur-arrondis" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">
+        <dt class="font-display text-lg font-bold text-ink">Écarts d’arrondi (filtre d’affichage)</dt>
+        <dd class="leading-relaxed text-muted">
+          Sur la liste des anomalies et sur celle du cimetière, un bandeau indique le nombre de constats de la vue courante qui
+          portent sur un écart d’arrondi : les constats de type <code>ARRONDI</code>, les constats portant
+          <code>divergence_kind = arrondi</code> dans leur certificat, et les divergences de simulateur historiques dont le
+          nombre de parts coïncide exactement et dont les montants ne diffèrent que d’au plus 1 € (un recouvrement de 61 €
+          contre 0 € pouvant être retenu lorsque cet écart fait franchir le seuil de 61 €). Ce décompte est calculé par
+          <code>findingList</code> sur la même requête filtrée que la vue affichée : constats actifs dans la liste des anomalies,
+          constats retirés ou écartés dans le cimetière, selon la catégorie et le type sélectionnés ; les compteurs globaux du
+          registre restent inchangés.
         </dd>
       </div>
       <div id="compteur-renvois" class="method-definition scroll-mt-28 space-y-2 rounded-[var(--radius-xl)] border border-line bg-surface p-5 shadow-xs">

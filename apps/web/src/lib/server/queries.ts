@@ -101,6 +101,21 @@ export function isCodeKey(value: string | null): value is CodeKey {
   return value !== null && Object.hasOwn(CODES, value)
 }
 
+/** Titres des codes suivis dont le texte est chargé en base, dans l'ordre de `CODES`. */
+export async function ingestedCodeTitles(database = db()): Promise<string[]> {
+  const rows = await database
+    .select({ id: legalText.id })
+    .from(legalText)
+    .where(
+      inArray(
+        legalText.id,
+        CODE_KEYS.map((key) => CODES[key].id),
+      ),
+    )
+  const loaded = new Set(rows.map((row) => row.id))
+  return CODE_KEYS.filter((key) => loaded.has(CODES[key].id)).map((key) => CODES[key].title)
+}
+
 const ISO = (d: Date | string | null | undefined): string | null =>
   d == null ? null : d instanceof Date ? d.toISOString() : new Date(d).toISOString()
 
@@ -450,7 +465,8 @@ function field(record: unknown, key: string): unknown {
 // ---------------------------------------------------------------------------
 
 /**
- * Avancement par code du périmètre (CGI, CSS, CCH) :
+ * Avancement par code du périmètre (`CODES`). Un code suivi mais pas encore chargé n'est pas listé,
+ * sauf si aucun ne l'est (base vide) :
  * - `versions` : nombre de lignes `legal_article` du code (chaque LEGIARTI est une version datée) ;
  * - `inForce` : versions en vigueur à la date de projection (`articleInForce()`) ;
  * - `byLevel` : articles en vigueur groupés par `article_status.level` (absent = N0) ;
@@ -479,7 +495,7 @@ export async function codeProgress(): Promise<CodeProgress[]> {
       .from(legalText)
       .where(inArray(legalText.id, ids)),
   ])
-  return CODE_KEYS.map((key) => {
+  const progress = CODE_KEYS.map((key) => {
     const code = CODES[key]
     const byLevel = emptyLevelCounts()
     for (const r of levels) if (r.textId === code.id) byLevel[asLevel(r.level)] += Number(r.n)
@@ -496,6 +512,7 @@ export async function codeProgress(): Promise<CodeProgress[]> {
       atLeastN2: countAtLeast(byLevel, 'N2'),
     }
   })
+  return progress.some((c) => c.ingested) ? progress.filter((c) => c.ingested) : progress
 }
 
 export async function publicFindingCounts(database = db()) {

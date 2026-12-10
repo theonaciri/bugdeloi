@@ -8,11 +8,17 @@ export const LEGIARTI_RE = /^LEGIARTI\d{12}$/
 export const LEGITEXT_RE = /^LEGITEXT\d{12}$/
 export const LEGISCTA_RE = /^LEGISCTA\d{12}$/
 
-/** Codes du périmètre initial. Identifiants à confirmer par l'ingestion (titre lu dans LEGI). */
+/**
+ * Codes suivis. Identifiants et titres relevés dans `texte/version/<LEGITEXT>.xml` du stock LEGI
+ * (voir docs/notes/legi.md). Ajouter un code active son ingestion à la prochaine synchronisation
+ * nocturne : mesurer d'abord son volume avec `--dry-run`.
+ */
 export const CODES = {
   CGI: { id: 'LEGITEXT000006069577', short: 'CGI', title: 'Code général des impôts' },
   CSS: { id: 'LEGITEXT000006073189', short: 'CSS', title: 'Code de la sécurité sociale' },
   CCH: { id: 'LEGITEXT000006074096', short: 'CCH', title: 'Code de la construction et de l’habitation' },
+  CT: { id: 'LEGITEXT000006072050', short: 'CT', title: 'Code du travail' },
+  CASF: { id: 'LEGITEXT000006074069', short: 'CASF', title: 'Code de l’action sociale et des familles' },
 } as const
 
 /**

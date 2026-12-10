@@ -7,6 +7,7 @@ import type { Mapping } from './mapping.ts'
 export const detector = 'comparateur-catala-openfisca@1.0.0'
 export const dgfipDetector = 'comparateur-catala-dgfip-m@1.0.0'
 export type Simulator = 'openfisca' | 'dgfip_m'
+export type DivergenceKind = 'arrondi' | 'fond'
 export const findingType = 'DIVERGENCE_SIMULATEUR'
 
 export interface Measurement {
@@ -200,9 +201,75 @@ const outputLabels: Record<string, string> = {
 const numberFr = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
 
 function quantity(value: number, unit: Mapping['outputs'][number]['unit']) {
+  if (unit === 'bool') return value !== 0 ? 'vrai' : 'faux'
   // -0 (signe inversé d’un solde nul) s’afficherait « -0 ».
   const n = numberFr.format(value + 0).replace(/\s/g, '\u00a0')
-  return unit === 'EUR' ? `${n}\u00a0€` : `${n}\u00a0part${Math.abs(value) >= 2 ? 's' : ''}`
+  if (unit === 'EUR') return `${n}\u00a0€`
+  if (unit === 'part') return `${n}\u00a0part${Math.abs(value) >= 2 ? 's' : ''}`
+  if (unit === 'jour') return `${n}\u00a0jour${Math.abs(value) >= 2 ? 's' : ''}`
+  return n
+}
+
+const ROUNDING_EPSILON = 1e-9
+
+/**
+ * Classe de manière déterministe une divergence `DIVERGENCE_SIMULATEUR` en `'arrondi'` ou `'fond'`.
+ * Une divergence est `'arrondi'` si toutes les sorties divergentes sont en euros et que chacune :
+ * - présente un écart ≤ 1 € ; ou
+ * - est une bascule de seuil en aval (ex. seuil de recouvrement à 61 €) où un moteur vaut 0 et l’autre
+ *   reproduit son montant amont, tandis que ce montant amont ne diffère entre les moteurs que de ≤ 1 €.
+ */
+export function classifyDivergenceKind(
+  mapping: Mapping,
+  outputs: Record<string, Measurement>,
+  differences: Difference[],
+  engine: Simulator = 'openfisca',
+): DivergenceKind {
+  const simDiffs = differences.filter((d) => d.category === 'divergence_simulateur')
+  if (!simDiffs.length) return 'fond'
+  const byId = new Map(mapping.outputs.map((o) => [o.id, o]))
+  const simValue = (id: string) => {
+    const m = outputs[id]
+    return m ? (engine === 'dgfip_m' ? m.dgfip_m : m.openfisca) : undefined
+  }
+  const deltaOf = (id: string): number | undefined => {
+    const m = outputs[id]
+    const other = simValue(id)
+    return m && other !== undefined ? Math.abs(m.catala - other) : undefined
+  }
+
+  for (const d of simDiffs) {
+    const out = byId.get(d.output)
+    if (out?.unit !== 'EUR') return 'fond'
+    const delta = deltaOf(d.output)
+    if (delta === undefined) return 'fond'
+    if (delta <= 1 + ROUNDING_EPSILON) continue
+
+    // Écart > 1 € : admissible comme arrondi uniquement s’il s’agit d’une bascule de seuil en aval
+    // (un côté à 0, l’autre égal à sa sortie amont, et l’amont ne diffère que de ≤ 1 €).
+    if (d.cause === d.output || !out.upstream.length) return 'fond'
+    const m = outputs[d.output]
+    const other = simValue(d.output)
+    if (!m || other === undefined) return 'fond'
+    const catalaZero = Math.abs(m.catala) <= ROUNDING_EPSILON
+    const otherZero = Math.abs(other) <= ROUNDING_EPSILON
+    if (catalaZero === otherZero) return 'fond'
+
+    const upstreamFlip = out.upstream.some((parentId) => {
+      const parentOut = byId.get(parentId)
+      const parentMeas = outputs[parentId]
+      const parentOther = simValue(parentId)
+      const parentDelta = deltaOf(parentId)
+      if (parentOut?.unit !== 'EUR' || !parentMeas || parentOther === undefined) return false
+      if (parentDelta === undefined || parentDelta > 1 + ROUNDING_EPSILON) return false
+      const nonZeroMatchesParent = catalaZero
+        ? Math.abs(other - parentOther) <= 1 + ROUNDING_EPSILON
+        : Math.abs(m.catala - parentMeas.catala) <= 1 + ROUNDING_EPSILON
+      return nonZeroMatchesParent
+    })
+    if (!upstreamFlip) return 'fond'
+  }
+  return 'arrondi'
 }
 
 /**
@@ -235,7 +302,7 @@ export function describeCandidate(
     const catala = outputs[id]?.catala
     if (!output || value === undefined || catala === undefined)
       throw new Error(`Mesure absente du certificat : ${id}.`)
-    const label = outputLabels[id] ?? `la sortie ${id}`
+    const label = output.label ?? outputLabels[id] ?? `la sortie ${id}`
     const subject = start ? label : label.charAt(0).toUpperCase() + label.slice(1)
     return `${subject} est de ${quantity(catala, output.unit)} selon le corpus Catala et de ${quantity(value, output.unit)} selon ${engineNames[engine]}.`
   }
@@ -339,6 +406,7 @@ export function candidates(
       })
       const id = `${engine === 'dgfip_m' ? 'C10' : 'C09'}-${fingerprint.slice(0, 12)}`
       const claim = describeCandidate(mapping, { engine, cause, evidence })
+      const divergenceKind = classifyDivergenceKind(mapping, pair.a.outputs, pair.a.differences, engine)
       return {
         schema: 'bugdeloi/comparateur-certificate@1',
         id,
@@ -352,6 +420,7 @@ export function candidates(
         mapping: mapping.id,
         interface: mapping.interface,
         cause,
+        divergence_kind: divergenceKind,
         pinned: pins,
         evidence,
         proof_sha256: hashOf(evidence),

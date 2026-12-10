@@ -1,12 +1,13 @@
 import { hintsAround, legalUnit, versionRef } from '../certificate.ts'
 import { designationAfter, extractCitations, normalizeNum } from '../citations.ts'
+import { extractRelativeArticleRefs, resolveRelativeArticle } from '../implicit-refs.ts'
 import { lineagesWithNum } from '../resolve.ts'
 import { excerptAround, paragraphsOutsideQuotes, paragraphsWithQuoteState } from '../text.ts'
 import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'renvoi-subdivision'
-const VERSION = '1.0.6'
+const VERSION = '1.0.7'
 const ORDINALS = [
   'premier',
   'deuxième',
@@ -26,12 +27,24 @@ const ORDINALS = [
 ]
 const PARAGRAPH = `(?:${ORDINALS.join('|')}|second|dernier|avant-dernier|\\d+(?:er|e|ème)) alinéa`
 const SUFFIX = '(?:bis|ter|quater|quinquies|sexies|septies|octies|nonies|decies)'
-const LABEL = `(?:${PARAGRAPH}|(?:[IVXLCDM]+|[A-Z]|\\d+°?|[a-z])(?: ${SUFFIX})?)`
+const LABEL = `(?:${PARAGRAPH}|(?:[IVXLCDM]+|[A-BE-HJKN-UWYZ]|\\d+°?|[a-z])(?: ${SUFFIX})?)(?![\\p{L}\\d°\\x27])`
 const CONNECTOR = " (?:du |de la |de l')"
 const INTRO = "(?:à la |à l'|au |du |de la |de l'|le |la |l'|son )"
-const CHAIN = `(?<![\\p{L}\\d’\\x27])${INTRO}(?<path>${LABEL}(?:${CONNECTOR}${LABEL})*)`
-const EXPLICIT = new RegExp(`${CHAIN + CONNECTOR}$`, 'u')
-const SELF = new RegExp(`${CHAIN}(?: du présent article|(?![ \\p{L}\\d°-]|\\s*[\\x27"»]))`, 'gu')
+const CHAIN = new RegExp(`(?<![\\p{L}\\d’\\x27])${INTRO}(?<path>${LABEL}(?:${CONNECTOR}${LABEL})*)`, 'gu')
+const CONNECTOR_AT_END = new RegExp(`${CONNECTOR}$`, 'u')
+const SELF_TAIL = /^(?: du présent article|(?![ \p{L}\d°-]|\s*[\x27"»]))/u
+
+function matchExplicitPrefix(prefix: string): { index: number; path: string } | null {
+  const trailing = CONNECTOR_AT_END.exec(prefix)
+  if (!trailing) return null
+  const body = prefix.slice(0, trailing.index)
+  for (const match of body.matchAll(CHAIN)) {
+    if (match.index + match[0].length === body.length && match.groups?.path) {
+      return { index: match.index, path: match.groups.path }
+    }
+  }
+  return null
+}
 const HISTORICAL = new Set([
   'redaction_anterieure',
   'en_vigueur_avant',
@@ -173,7 +186,14 @@ function readPath(structure: ReturnType<typeof readStructure>, path: string[]) {
   return { present, signal } as const
 }
 
-type Reference = { path: string[]; start: number; end: number; target: Version; implicit?: boolean }
+type Reference = {
+  path: string[]
+  start: number
+  end: number
+  target: Version
+  implicit?: boolean
+  implicitRelative?: string
+}
 
 function referencesIn(
   ctx: SweepContext,
@@ -188,8 +208,8 @@ function referencesIn(
   const citations = extractCitations(paragraph).filter((citation) => !isQuoted(citation.matchStart))
   for (const [index, citation] of citations.entries()) {
     if (citation.listSize !== 1) continue
-    const prefix = EXPLICIT.exec(paragraph.slice(0, citation.matchStart))
-    const rawPath = prefix?.groups?.path
+    const prefix = matchExplicitPrefix(paragraph.slice(0, citation.matchStart))
+    const rawPath = prefix?.path
     const alineaRange =
       prefix &&
       /(?:premier|deuxième|troisième|\d+e) à dernier alinéas? ?$/u.test(
@@ -235,11 +255,38 @@ function referencesIn(
     }
     references.push({ path: pathOf(path), start: prefix.index, end: citation.end, target })
   }
-  for (const match of paragraph.matchAll(SELF)) {
+  for (const rel of extractRelativeArticleRefs(paragraph)) {
+    if (isQuoted(rel.matchStart) || rel.count !== 1) continue
+    const prefix = matchExplicitPrefix(paragraph.slice(0, rel.matchStart))
+    const rawPath = prefix?.path
+    const alineaRange =
+      prefix &&
+      /(?:premier|deuxième|troisième|\d+e) à dernier alinéas? ?$/u.test(
+        paragraph.slice(Math.max(0, prefix.index - 50), prefix.index),
+      )
+    const path = rawPath && (alineaRange ? `deuxième alinéa du ${rawPath}` : rawPath)
+    if (!prefix || !path || isQuoted(prefix.index)) continue
+    const resolved = resolveRelativeArticle(ctx, source, rel)
+    if (resolved.status !== 'resolu' || resolved.targets.length !== 1) {
+      incomplete.add(source.id)
+      continue
+    }
+    references.push({
+      path: pathOf(path),
+      start: prefix.index,
+      end: rel.end,
+      target: resolved.targets[0] as Version,
+      implicitRelative: rel.raw,
+    })
+  }
+  for (const match of paragraph.matchAll(CHAIN)) {
+    const chainEnd = match.index + match[0].length
+    const tailMatch = SELF_TAIL.exec(paragraph.slice(chainEnd))
+    if (!tailMatch) continue
     if (isQuoted(match.index)) continue
     const path = pathOf(match.groups?.path ?? '')
-    const explicit = match[0].endsWith(' du présent article')
-    const end = match.index + match[0].length
+    const explicit = tailMatch[0] === ' du présent article'
+    const end = chainEnd + tailMatch[0].length
     // Sans désignation explicite, seule une chaîne imbriquée sans autre article cité est retenue.
     const tail = paragraph.slice(end)
     if (!explicit && (path.length < 2 || citations.length || /^ *(?:,? (?:de|du|des)|[°\d])/u.test(tail)))
@@ -279,6 +326,9 @@ function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
         const citation = excerptAround(paragraph, ref.start, ref.end)
         const hints = hintsAround(paragraph, ref.start, ref.end).filter((h) => HISTORICAL.has(h.id))
         const self = ref.implicit ? "Le rattachement à l'article citant est implicite." : ''
+        const relative = ref.implicitRelative
+          ? `La cible a été résolue par position dans la section (« ${ref.implicitRelative} »).`
+          : ''
         const history = hints.length
           ? 'La rédaction citée peut être antérieure ou relever d’une disposition transitoire.'
           : ''
@@ -326,6 +376,7 @@ function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
               'Indice fort si au moins deux subdivisions du même niveau sont lues dans la portée sans difficulté reconnue. Les renvois ordinaux, les marqueurs incertains et les subdivisions retrouvées sous un autre parent donnent un indice faible.',
               history,
               self,
+              relative,
             ]
               .filter(Boolean)
               .join(' '),

@@ -1,0 +1,116 @@
+# Cas d'oracle pour CSS L. 521-1 (droit aux allocations familiales).
+# Source non-LLM : tests de l'implémentation Inria des allocations familiales (catala-examples, commit
+# 9e251b932288cf5f4a74af072d203144a057494b, licence Apache-2.0), résultat catégoriel : un enfant ne
+# donne aucune allocation (Test5), deux enfants en donnent (Test6). Le code Inria n'a pas été consulté.
+# Les entrées sans objet pour le droit (liste d'enfants sortis vide, minimum de trois, CSS D. 521-2)
+# complètent l'interface.
+# Cas transcrits par claude-sonnet-5-5 (anthropic), également auteur de la traduction.
+
+- id: inria-af-test5-un-enfant
+  interface: DroitAllocationsFamiliales@v1
+  source:
+    kind: inria_test
+    ref: "catala-examples, tests_allocations_familiales.catala_fr, Test5 : un enfant à charge en métropole, 2020-05-01 : montant versé 0,00 €"
+    url: "https://github.com/CatalaLang/catala-examples/blob/9e251b932288cf5f4a74af072d203144a057494b/allocations_familiales/tests/tests_allocations_familiales.catala_fr"
+    retrieved: 2026-12-09
+    legal_units:
+      - LEGIARTI000029963006@2015-07-01
+  author: { handle: theonaciri, role: translate, family: anthropic, model_declared: "claude-sonnet-5-5" }
+  blind_to: []
+  inputs:
+    date_d_application: "2020-05-01"
+    nombre_enfants_à_charge: 1
+    enfants_atteignant_l_âge_limite: []
+    nombre_minimum_d_enfants_pour_l_allocation_forfaitaire: 3
+    appréciation_enfants_sortants_comptés_dans_le_minimum: Absent
+  expected:
+    allocations_familiales_dues: false
+
+- id: inria-af-test6-deux-enfants
+  interface: DroitAllocationsFamiliales@v1
+  source:
+    kind: inria_test
+    ref: "catala-examples, tests_allocations_familiales.catala_fr, Test6 : deux enfants à charge, 2020-05-01 : montant versé 66,30 €"
+    url: "https://github.com/CatalaLang/catala-examples/blob/9e251b932288cf5f4a74af072d203144a057494b/allocations_familiales/tests/tests_allocations_familiales.catala_fr"
+    retrieved: 2026-12-09
+    legal_units:
+      - LEGIARTI000029963006@2015-07-01
+  author: { handle: theonaciri, role: translate, family: anthropic, model_declared: "claude-sonnet-5-5" }
+  blind_to: []
+  inputs:
+    date_d_application: "2020-05-01"
+    nombre_enfants_à_charge: 2
+    enfants_atteignant_l_âge_limite: []
+    nombre_minimum_d_enfants_pour_l_allocation_forfaitaire: 3
+    appréciation_enfants_sortants_comptés_dans_le_minimum: Absent
+  expected:
+    allocations_familiales_dues: true
+
+- id: blind-css-l521-1-allocation-forfaitaire-veille-anniversaire
+  interface: DroitAllocationsFamiliales@v1
+  source:
+    kind: llm_blind
+    ref: "CSS art. L. 521-1, 2e et 3e alinéas : enfant ayant atteint l'âge limite le 2025-04-10, demande au 2026-04-09 (veille de l'anniversaire d'un an), 3 enfants à charge -> 1 allocation forfaitaire due"
+    url: "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000029963006"
+    retrieved: 2026-12-10
+    legal_units:
+      - LEGIARTI000029963006@2015-07-01
+  author: { handle: theonaciri, role: oracle, family: google, model_declared: gemini-4-hydrogen }
+  blind_to: ["css/livre5/titre2/chapitre1/article_l521-1.catala_fr"]
+  inputs:
+    date_d_application: "2026-04-09"
+    nombre_enfants_à_charge: 3
+    enfants_atteignant_l_âge_limite:
+      - date_d_atteinte_de_l_âge_limite: "2025-04-10"
+        remplit_les_autres_conditions: true
+    nombre_minimum_d_enfants_pour_l_allocation_forfaitaire: 3
+    appréciation_enfants_sortants_comptés_dans_le_minimum: Absent
+  expected:
+    allocations_familiales_dues: true
+    nombre_d_allocations_forfaitaires: 1
+
+- id: blind-css-l521-1-allocation-forfaitaire-anniversaire-expire
+  interface: DroitAllocationsFamiliales@v1
+  source:
+    kind: llm_blind
+    ref: "CSS art. L. 521-1, 2e alinéa : « versée pendant un an » -> au 2026-04-10 pour une atteinte le 2025-04-10, durée d'un an expirée -> 0 allocation forfaitaire"
+    url: "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000029963006"
+    retrieved: 2026-12-10
+    legal_units:
+      - LEGIARTI000029963006@2015-07-01
+  author: { handle: theonaciri, role: oracle, family: google, model_declared: gemini-4-hydrogen }
+  blind_to: ["css/livre5/titre2/chapitre1/article_l521-1.catala_fr"]
+  inputs:
+    date_d_application: "2026-04-10"
+    nombre_enfants_à_charge: 3
+    enfants_atteignant_l_âge_limite:
+      - date_d_atteinte_de_l_âge_limite: "2025-04-10"
+        remplit_les_autres_conditions: true
+    nombre_minimum_d_enfants_pour_l_allocation_forfaitaire: 3
+    appréciation_enfants_sortants_comptés_dans_le_minimum: Absent
+  expected:
+    allocations_familiales_dues: true
+    nombre_d_allocations_forfaitaires: 0
+
+- id: blind-css-l521-1-ambiguite-minimum-enfants-sortants
+  interface: DroitAllocationsFamiliales@v1
+  source:
+    kind: llm_blind
+    ref: "CSS art. L. 521-1, 2e alinéa : 2 enfants à charge + 1 enfant sortant, minimum de 3, avec appréciation incluant les sortants dans le minimum -> 1 allocation forfaitaire"
+    url: "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000029963006"
+    retrieved: 2026-12-10
+    legal_units:
+      - LEGIARTI000029963006@2015-07-01
+  author: { handle: theonaciri, role: oracle, family: google, model_declared: gemini-4-hydrogen }
+  blind_to: ["css/livre5/titre2/chapitre1/article_l521-1.catala_fr"]
+  inputs:
+    date_d_application: "2026-05-01"
+    nombre_enfants_à_charge: 2
+    enfants_atteignant_l_âge_limite:
+      - date_d_atteinte_de_l_âge_limite: "2026-04-10"
+        remplit_les_autres_conditions: true
+    nombre_minimum_d_enfants_pour_l_allocation_forfaitaire: 3
+    appréciation_enfants_sortants_comptés_dans_le_minimum: { Présent: true }
+  expected:
+    allocations_familiales_dues: true
+    nombre_d_allocations_forfaitaires: 1

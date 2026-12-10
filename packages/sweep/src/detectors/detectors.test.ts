@@ -967,6 +967,40 @@ describe('renvoi-subdivision', () => {
     expect(candidates[0]?.proof.subdivisions_found).toContainEqual({ path: ['I', '1'], paragraph: 2 })
     expect(candidates[0]?.proof.subdivisions_found).toContainEqual({ path: ['I', '2', 'a'], paragraph: 4 })
   })
+
+  test('reste linéaire sur une longue chaîne répétée et reconnaît les chiffres romains courts ou longs', () => {
+    const deepChain = `au I${' du I'.repeat(60)}`
+    const ctx = ctxOf([
+      {
+        ...source,
+        html: p(
+          `Voir ${deepChain} de la loi.`,
+          `Voir ${deepChain} sans suite de l'article L. 100-2.`,
+          "Voir au a du 1° du I de l'article L. 100-2.",
+          "Voir au V de l'article L. 100-2.",
+          "Voir au X de l'article L. 100-2.",
+          "Voir au XII de l'article L. 100-2.",
+          "Voir au B du IV de l'article L. 100-2.",
+        ),
+      },
+      {
+        ...target,
+        html: p(
+          'I. - 1° Règle.',
+          'a) Détail.',
+          'II. - Règle.',
+          'III. - Règle.',
+          'IV. - A. Règle.',
+          'X. - Règle.',
+        ),
+      },
+    ])
+    const start = performance.now()
+    const { candidates } = renvoiSubdivision.scan(ctx)
+    const elapsedMs = performance.now() - start
+    expect(elapsedMs).toBeLessThan(500)
+    expect(candidates.map((c) => c.proof.subdivision_cited)).toEqual([['V'], ['XII'], ['IV', 'B']])
+  })
 })
 
 describe('decret-attendu', () => {
