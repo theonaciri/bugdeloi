@@ -64,9 +64,11 @@ déclaration champ d'application AmendeFacturation1737:
   entrée nombre_de_mises_en_demeure_infructueuses contenu entier
   entrée persistance_constatée contenu booléen
   entrée première_infraction_sur_quatre_années contenu booléen
-  entrée réparée_spontanément_ou_dans_trente_jours contenu booléen
+  entrée infraction_du_I_réparée_spontanément_ou_dans_trente_jours contenu booléen
+  entrée manquement_réparé_spontanément_ou_dans_trente_jours contenu booléen
   interne exclu_particulier_au_I contenu booléen
-  interne exonéré_par_V contenu booléen
+  interne exonéré_I_3_par_V contenu booléen
+  interne exonéré_manquement_par_V contenu booléen
   interne défaut_document_I_3 contenu booléen
   interne amende_I_50_pct_non_plafonnée contenu argent
   interne amende_I_50_pct_plafonnée contenu argent
@@ -97,10 +99,15 @@ champ d'application AmendeFacturation1737:
     et client_particulier
     et non prestation_soumise_à_note_290_quinquies
 
-  # CGI, article 1737, V : première infraction sur l'année civile en cours et les trois années précédentes, réparée spontanément ou dans les 30 jours.
-  définition exonéré_par_V égal à
+  # CGI, article 1737, V : première infraction sur l'année civile en cours et les trois années précédentes, réparée spontanément ou dans les 30 jours (pour le 3 du I).
+  définition exonéré_I_3_par_V égal à
     première_infraction_sur_quatre_années
-    et réparée_spontanément_ou_dans_trente_jours
+    et infraction_du_I_réparée_spontanément_ou_dans_trente_jours
+
+  # CGI, article 1737, V : première infraction sur l'année civile en cours et les trois années précédentes, réparée spontanément ou dans les 30 jours (pour les manquements II, III, IV).
+  définition exonéré_manquement_par_V égal à
+    première_infraction_sur_quatre_années
+    et manquement_réparé_spontanément_ou_dans_trente_jours
 
   # CGI, article 1737, I, 3 : défaut de délivrance de facture (ou de note 290 quinquies selon l'appréciation).
   # TODO juridique : le texte ne dit pas si la délivrance de la note 290 quinquies tient lieu de facture au 3 du I.
@@ -208,7 +215,7 @@ champ d'application AmendeFacturation1737:
     et fait_du_I = TransactionNonFacturée
     et défaut_document_I_3
     et transaction_comptabilisée
-    et exonéré_par_V
+    et exonéré_I_3_par_V
   conséquence égal à Nulle
 
   # CGI, article 1737, V : première infraction réparée spontanément ou dans les 30 jours (couvre le 3 du I).
@@ -218,7 +225,7 @@ champ d'application AmendeFacturation1737:
     et fait_du_I = TransactionNonFacturée
     et défaut_document_I_3
     et non transaction_comptabilisée
-    et exonéré_par_V
+    et exonéré_I_3_par_V
   conséquence égal à Nulle
 
   # CGI, article 1737, I, 3 : document requis délivré -> Nulle.
@@ -277,7 +284,7 @@ champ d'application AmendeFacturation1737:
     manquement = OmissionOuInexactitudeFacture
     # CGI, article 1737, II : au moins une omission ou inexactitude constatée.
     et nombre_d_omissions_sur_la_facture > 0
-    et exonéré_par_V
+    et exonéré_manquement_par_V
   conséquence égal à Nulle
 
   # CGI, article 1737, II : aucune omission ou inexactitude constatée.
@@ -308,7 +315,7 @@ champ d'application AmendeFacturation1737:
     manquement = FactureNonÉlectronique
     # CGI, article 1737, III : au moins une facture concernée.
     et nombre_de_factures_concernées > 0
-    et exonéré_par_V
+    et exonéré_manquement_par_V
   conséquence égal à Nulle
 
   # CGI, article 1737, III : aucune facture concernée.
@@ -339,7 +346,7 @@ champ d'application AmendeFacturation1737:
     manquement = PlateformeDéfaillante
     # CGI, article 1737, IV : au moins une facture concernée.
     et nombre_de_factures_concernées > 0
-    et exonéré_par_V
+    et exonéré_manquement_par_V
   conséquence égal à Nulle
 
   # CGI, article 1737, IV : aucune facture concernée.
@@ -516,12 +523,18 @@ déclaration champ d'application TestAmendeFacturation1737:
   v_n_ecarte_pas_i_2 champ d'application AmendeFacturation1737
   ii_zero_omission champ d'application AmendeFacturation1737
   ii_une_omission champ d'application AmendeFacturation1737
+  ii_plafond_quart_59_96 champ d'application AmendeFacturation1737
+  ii_plafond_quart_60_00 champ d'application AmendeFacturation1737
+  ii_plafond_quart_60_04 champ d'application AmendeFacturation1737
   iii_zero_facture champ d'application AmendeFacturation1737
   iii_une_facture champ d'application AmendeFacturation1737
   iv_zero_facture champ d'application AmendeFacturation1737
   iv_une_facture champ d'application AmendeFacturation1737
   v_i3_premiere_seule champ d'application AmendeFacturation1737
   v_i3_reparee_seule champ d'application AmendeFacturation1737
+  v_i3_5_pct_premiere_seule champ d'application AmendeFacturation1737
+  v_i3_5_pct_reparee_seule champ d'application AmendeFacturation1737
+  v_i3_repare_ii_non_repare champ d'application AmendeFacturation1737
   v_ii_premiere_seule champ d'application AmendeFacturation1737
   v_ii_reparee_seule champ d'application AmendeFacturation1737
   v_iii_deux_criteres champ d'application AmendeFacturation1737
@@ -539,11 +552,17 @@ déclaration champ d'application TestAmendeFacturation1737:
   plafond_37_5k_absent_coincident champ d'application AmendeFacturation1737
   plafond_37_5k_voisinage_sous champ d'application AmendeFacturation1737
   plafond_37_5k_voisinage_exact champ d'application AmendeFacturation1737
+  plafond_15k_iii_sous champ d'application AmendeFacturation1737
   plafond_15k_iii_atteint champ d'application AmendeFacturation1737
+  plafond_15k_iii_plafonne champ d'application AmendeFacturation1737
   plafond_15k_iii_epuise champ d'application AmendeFacturation1737
+  plafond_15k_iii_depasse champ d'application AmendeFacturation1737
+  plafond_45k_iv_sous champ d'application AmendeFacturation1737
   plafond_45k_iv_atteint champ d'application AmendeFacturation1737
+  plafond_45k_iv_juste_plafonne champ d'application AmendeFacturation1737
   plafond_45k_iv_plafonne champ d'application AmendeFacturation1737
   plafond_45k_iv_epuise champ d'application AmendeFacturation1737
+  plafond_45k_iv_depasse champ d'application AmendeFacturation1737
   iv_bis_une_med_persistante champ d'application AmendeFacturation1737
   iv_bis_une_med_non_persistante champ d'application AmendeFacturation1737
   iv_bis_trois_med_persistante champ d'application AmendeFacturation1737
@@ -586,7 +605,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_1_dissimulation_sans_plafond.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_1_dissimulation_sans_plafond.persistance_constatée égal à faux
   définition i_1_dissimulation_sans_plafond.première_infraction_sur_quatre_années égal à faux
-  définition i_1_dissimulation_sans_plafond.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_1_dissimulation_sans_plafond.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_1_dissimulation_sans_plafond.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_1_dissimulation_sans_plafond.amende_au_titre_du_I = Déterminée contenu 500 000 €
   assertion i_1_dissimulation_sans_plafond.amende_au_titre_du_manquement = Nulle
   assertion non i_1_dissimulation_sans_plafond.lecture_à_qualifier
@@ -620,7 +640,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_1_dissimulation_avec_plafond.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_1_dissimulation_avec_plafond.persistance_constatée égal à faux
   définition i_1_dissimulation_avec_plafond.première_infraction_sur_quatre_années égal à faux
-  définition i_1_dissimulation_avec_plafond.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_1_dissimulation_avec_plafond.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_1_dissimulation_avec_plafond.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_1_dissimulation_avec_plafond.amende_au_titre_du_I = Déterminée contenu 375 000 €
 
   # Cas d'essai synthétique : I, 1 prête-nom sans connaissance de la fiction -> Nulle.
@@ -652,7 +673,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_1_prête_nom_sans_connaissance.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_1_prête_nom_sans_connaissance.persistance_constatée égal à faux
   définition i_1_prête_nom_sans_connaissance.première_infraction_sur_quatre_années égal à faux
-  définition i_1_prête_nom_sans_connaissance.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_1_prête_nom_sans_connaissance.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_1_prête_nom_sans_connaissance.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_1_prête_nom_sans_connaissance.amende_au_titre_du_I = Nulle
 
   # Cas d'essai synthétique : I, 3 lecture conjonctive sur transaction comptabilisée -> Nulle.
@@ -684,7 +706,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_3_conjonctive_comptabilisée.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_3_conjonctive_comptabilisée.persistance_constatée égal à faux
   définition i_3_conjonctive_comptabilisée.première_infraction_sur_quatre_années égal à faux
-  définition i_3_conjonctive_comptabilisée.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_conjonctive_comptabilisée.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_conjonctive_comptabilisée.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_3_conjonctive_comptabilisée.amende_au_titre_du_I = Nulle
 
   # Cas d'essai synthétique : I, 3 lecture découpée sur transaction comptabilisée de 10 000 € -> 5 % = 500 €.
@@ -716,7 +739,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_3_découpée_comptabilisée.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_3_découpée_comptabilisée.persistance_constatée égal à faux
   définition i_3_découpée_comptabilisée.première_infraction_sur_quatre_années égal à faux
-  définition i_3_découpée_comptabilisée.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_découpée_comptabilisée.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_découpée_comptabilisée.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_3_découpée_comptabilisée.amende_au_titre_du_I = Déterminée contenu 500 €
 
   # Cas d'essai synthétique : plafond réduit avec appréciation absente et compteurs divergents (37 500 € toutes vs 0 € réduites) -> Indéterminée, candidats [0 €, 50 €].
@@ -748,7 +772,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_3_plafond_réduit_absent_divergent.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_3_plafond_réduit_absent_divergent.persistance_constatée égal à faux
   définition i_3_plafond_réduit_absent_divergent.première_infraction_sur_quatre_années égal à faux
-  définition i_3_plafond_réduit_absent_divergent.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_plafond_réduit_absent_divergent.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_plafond_réduit_absent_divergent.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_3_plafond_réduit_absent_divergent.amende_au_titre_du_I = Indéterminée
   assertion i_3_plafond_réduit_absent_divergent.etats_candidats_au_titre_du_I = [Déterminée contenu 0 €; Déterminée contenu 50 €]
   assertion i_3_plafond_réduit_absent_divergent.lecture_à_qualifier
@@ -782,7 +807,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_3_particulier_exclu.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_3_particulier_exclu.persistance_constatée égal à faux
   définition i_3_particulier_exclu.première_infraction_sur_quatre_années égal à faux
-  définition i_3_particulier_exclu.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_particulier_exclu.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_particulier_exclu.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_3_particulier_exclu.amende_au_titre_du_I = Nulle
 
   # Cas d'essai synthétique : prestation 290 quinquies à un particulier, note délivrée et remplace la facture -> Nulle.
@@ -814,7 +840,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_3_particulier_note_290_quinquies.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_3_particulier_note_290_quinquies.persistance_constatée égal à faux
   définition i_3_particulier_note_290_quinquies.première_infraction_sur_quatre_années égal à faux
-  définition i_3_particulier_note_290_quinquies.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_particulier_note_290_quinquies.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_particulier_note_290_quinquies.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_3_particulier_note_290_quinquies.amende_au_titre_du_I = Nulle
 
   # Cas d'essai synthétique : II, 5 omissions (75 €) sur facture de 200 € (quart = 50 €) -> 50 €.
@@ -846,7 +873,8 @@ champ d'application TestAmendeFacturation1737:
   définition ii_omissions_plafonnées_au_quart.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition ii_omissions_plafonnées_au_quart.persistance_constatée égal à faux
   définition ii_omissions_plafonnées_au_quart.première_infraction_sur_quatre_années égal à faux
-  définition ii_omissions_plafonnées_au_quart.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition ii_omissions_plafonnées_au_quart.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition ii_omissions_plafonnées_au_quart.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion ii_omissions_plafonnées_au_quart.amende_au_titre_du_manquement = Déterminée contenu 50 €
 
   # Cas d'essai synthétique : II, facture sans montant mentionné ni dû avec 1 omission -> Déterminée (0 €) (VIDE 5).
@@ -878,7 +906,8 @@ champ d'application TestAmendeFacturation1737:
   définition ii_facture_montant_nul_vide_5.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition ii_facture_montant_nul_vide_5.persistance_constatée égal à faux
   définition ii_facture_montant_nul_vide_5.première_infraction_sur_quatre_années égal à faux
-  définition ii_facture_montant_nul_vide_5.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition ii_facture_montant_nul_vide_5.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition ii_facture_montant_nul_vide_5.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion ii_facture_montant_nul_vide_5.amende_au_titre_du_manquement = Déterminée contenu 0 €
 
   # Cas d'essai synthétique : II, première infraction réparée dans les 30 jours (V) -> Nulle.
@@ -910,11 +939,12 @@ champ d'application TestAmendeFacturation1737:
   définition ii_première_infraction_réparée.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition ii_première_infraction_réparée.persistance_constatée égal à faux
   définition ii_première_infraction_réparée.première_infraction_sur_quatre_années égal à vrai
-  définition ii_première_infraction_réparée.réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition ii_première_infraction_réparée.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition ii_première_infraction_réparée.manquement_réparé_spontanément_ou_dans_trente_jours égal à vrai
   assertion ii_première_infraction_réparée.amende_au_titre_du_manquement = Nulle
 
   # Cas d'essai synthétique : III, 10 factures non électroniques, déjà 14 700 € appliqués dans l'année -> plafonnée à 300 €.
-  définition iii_facture_non_électronique.date_d_application égal à |2026-02-21|
+  définition iii_facture_non_électronique.date_d_application égal à |2026-09-01|
   définition iii_facture_non_électronique.fait_du_I égal à AucunFaitDuI
   définition iii_facture_non_électronique.manquement égal à FactureNonÉlectronique
   définition iii_facture_non_électronique.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -942,7 +972,8 @@ champ d'application TestAmendeFacturation1737:
   définition iii_facture_non_électronique.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition iii_facture_non_électronique.persistance_constatée égal à faux
   définition iii_facture_non_électronique.première_infraction_sur_quatre_années égal à faux
-  définition iii_facture_non_électronique.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iii_facture_non_électronique.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iii_facture_non_électronique.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion iii_facture_non_électronique.amende_au_titre_du_manquement = Déterminée contenu 300 €
 
   # Cas d'essai synthétique : IV, plateforme défaillante sur 10 factures -> 500 €.
@@ -974,11 +1005,12 @@ champ d'application TestAmendeFacturation1737:
   définition iv_plateforme_défaillante.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition iv_plateforme_défaillante.persistance_constatée égal à faux
   définition iv_plateforme_défaillante.première_infraction_sur_quatre_années égal à faux
-  définition iv_plateforme_défaillante.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_plateforme_défaillante.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_plateforme_défaillante.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion iv_plateforme_défaillante.amende_au_titre_du_manquement = Déterminée contenu 500 €
 
   # Cas d'essai synthétique : IV bis sans mise en demeure préalable -> Nulle (VIDE 6).
-  définition iv_bis_sans_mise_en_demeure.date_d_application égal à |2026-02-21|
+  définition iv_bis_sans_mise_en_demeure.date_d_application égal à |2026-12-15|
   définition iv_bis_sans_mise_en_demeure.fait_du_I égal à AucunFaitDuI
   définition iv_bis_sans_mise_en_demeure.manquement égal à NonRecoursPlateforme
   définition iv_bis_sans_mise_en_demeure.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -1006,11 +1038,12 @@ champ d'application TestAmendeFacturation1737:
   définition iv_bis_sans_mise_en_demeure.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition iv_bis_sans_mise_en_demeure.persistance_constatée égal à vrai
   définition iv_bis_sans_mise_en_demeure.première_infraction_sur_quatre_années égal à faux
-  définition iv_bis_sans_mise_en_demeure.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_bis_sans_mise_en_demeure.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_bis_sans_mise_en_demeure.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion iv_bis_sans_mise_en_demeure.amende_au_titre_du_manquement = Nulle
 
   # Cas d'essai synthétique : IV bis après 2 mises en demeure infructueuses -> 1 000 € (non écarté par V).
-  définition iv_bis_première_et_deuxième_amende.date_d_application égal à |2026-02-21|
+  définition iv_bis_première_et_deuxième_amende.date_d_application égal à |2026-12-15|
   définition iv_bis_première_et_deuxième_amende.fait_du_I égal à AucunFaitDuI
   définition iv_bis_première_et_deuxième_amende.manquement égal à NonRecoursPlateforme
   définition iv_bis_première_et_deuxième_amende.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -1038,7 +1071,8 @@ champ d'application TestAmendeFacturation1737:
   définition iv_bis_première_et_deuxième_amende.nombre_de_mises_en_demeure_infructueuses égal à 2
   définition iv_bis_première_et_deuxième_amende.persistance_constatée égal à vrai
   définition iv_bis_première_et_deuxième_amende.première_infraction_sur_quatre_années égal à faux
-  définition iv_bis_première_et_deuxième_amende.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_bis_première_et_deuxième_amende.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_bis_première_et_deuxième_amende.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion iv_bis_première_et_deuxième_amende.amende_au_titre_du_manquement = Déterminée contenu 1 000 €
 
   # Cas d'essai synthétique : cumul I, 2 (500 €) et II (15 €) non tranché -> 2 Indéterminées, 3 issues candidates.
@@ -1070,7 +1104,8 @@ champ d'application TestAmendeFacturation1737:
   définition cumul_i_et_ii_non_tranché.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition cumul_i_et_ii_non_tranché.persistance_constatée égal à faux
   définition cumul_i_et_ii_non_tranché.première_infraction_sur_quatre_années égal à faux
-  définition cumul_i_et_ii_non_tranché.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_i_et_ii_non_tranché.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_i_et_ii_non_tranché.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion cumul_i_et_ii_non_tranché.amende_au_titre_du_I = Indéterminée
   assertion cumul_i_et_ii_non_tranché.amende_au_titre_du_manquement = Indéterminée
   assertion cumul_i_et_ii_non_tranché.etats_candidats_au_titre_du_I = [Déterminée contenu 500 €; Nulle]
@@ -1083,7 +1118,7 @@ champ d'application TestAmendeFacturation1737:
   assertion cumul_i_et_ii_non_tranché.lecture_à_qualifier
 
   # Cas d'essai synthétique : non-cumul III (50 €) et IV bis (500 €) -> Indéterminée, candidats [50 €, Nulle].
-  définition cumul_iii_et_iv_bis_non_cumul.date_d_application égal à |2026-02-21|
+  définition cumul_iii_et_iv_bis_non_cumul.date_d_application égal à |2026-12-15|
   définition cumul_iii_et_iv_bis_non_cumul.fait_du_I égal à AucunFaitDuI
   définition cumul_iii_et_iv_bis_non_cumul.manquement égal à FactureNonÉlectronique
   définition cumul_iii_et_iv_bis_non_cumul.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -1111,7 +1146,8 @@ champ d'application TestAmendeFacturation1737:
   définition cumul_iii_et_iv_bis_non_cumul.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition cumul_iii_et_iv_bis_non_cumul.persistance_constatée égal à faux
   définition cumul_iii_et_iv_bis_non_cumul.première_infraction_sur_quatre_années égal à faux
-  définition cumul_iii_et_iv_bis_non_cumul.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_iii_et_iv_bis_non_cumul.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_iii_et_iv_bis_non_cumul.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion cumul_iii_et_iv_bis_non_cumul.amende_au_titre_du_I = Nulle
   assertion cumul_iii_et_iv_bis_non_cumul.amende_au_titre_du_manquement = Indéterminée
   assertion cumul_iii_et_iv_bis_non_cumul.etats_candidats_au_titre_du_manquement = [Déterminée contenu 50 €; Nulle]
@@ -1150,7 +1186,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_1_prête_nom_connu.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_1_prête_nom_connu.persistance_constatée égal à faux
   définition i_1_prête_nom_connu.première_infraction_sur_quatre_années égal à faux
-  définition i_1_prête_nom_connu.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_1_prête_nom_connu.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_1_prête_nom_connu.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_1_prête_nom_connu.amende_au_titre_du_I = Déterminée contenu 500 €
 
   # Cas d'essai synthétique : I.2 facture fictive seule -> 500 €.
@@ -1182,7 +1219,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_2_facture_fictive_seule.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_2_facture_fictive_seule.persistance_constatée égal à faux
   définition i_2_facture_fictive_seule.première_infraction_sur_quatre_années égal à faux
-  définition i_2_facture_fictive_seule.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_2_facture_fictive_seule.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_2_facture_fictive_seule.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_2_facture_fictive_seule.amende_au_titre_du_I = Déterminée contenu 500 €
 
   # Cas d'essai synthétique : I.3 taux 50 % sans document ni comptabilisation -> 500 €.
@@ -1214,7 +1252,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_3_sans_doc_ni_compta.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_3_sans_doc_ni_compta.persistance_constatée égal à faux
   définition i_3_sans_doc_ni_compta.première_infraction_sur_quatre_années égal à faux
-  définition i_3_sans_doc_ni_compta.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_sans_doc_ni_compta.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_sans_doc_ni_compta.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_3_sans_doc_ni_compta.amende_au_titre_du_I = Déterminée contenu 500 €
 
   # Cas d'essai synthétique : I.3 avec facture délivrée -> Nulle.
@@ -1246,7 +1285,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_3_facture_délivrée.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_3_facture_délivrée.persistance_constatée égal à faux
   définition i_3_facture_délivrée.première_infraction_sur_quatre_années égal à faux
-  définition i_3_facture_délivrée.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_facture_délivrée.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_facture_délivrée.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_3_facture_délivrée.amende_au_titre_du_I = Nulle
 
   # Cas d'essai synthétique : I.3 note 290 quinquies délivrée et remplace la facture -> Nulle.
@@ -1256,7 +1296,7 @@ champ d'application TestAmendeFacturation1737:
   définition i_3_note_290_remplace_vrai.montant_des_sommes_ou_de_la_facture égal à 1 000 €
   définition i_3_note_290_remplace_vrai.transaction_comptabilisée égal à faux
   définition i_3_note_290_remplace_vrai.vente_au_détail_ou_prestation_de_services égal à faux
-  définition i_3_note_290_remplace_vrai.client_particulier égal à faux
+  définition i_3_note_290_remplace_vrai.client_particulier égal à vrai
   définition i_3_note_290_remplace_vrai.prestation_soumise_à_note_290_quinquies égal à vrai
   définition i_3_note_290_remplace_vrai.facture_délivrée égal à faux
   définition i_3_note_290_remplace_vrai.note_290_quinquies_délivrée égal à vrai
@@ -1278,7 +1318,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_3_note_290_remplace_vrai.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_3_note_290_remplace_vrai.persistance_constatée égal à faux
   définition i_3_note_290_remplace_vrai.première_infraction_sur_quatre_années égal à faux
-  définition i_3_note_290_remplace_vrai.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_note_290_remplace_vrai.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_note_290_remplace_vrai.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_3_note_290_remplace_vrai.amende_au_titre_du_I = Nulle
 
   # Cas d'essai synthétique : I.3 note 290 quinquies délivrée mais ne remplace pas la facture -> 500 €.
@@ -1288,7 +1329,7 @@ champ d'application TestAmendeFacturation1737:
   définition i_3_note_290_remplace_faux.montant_des_sommes_ou_de_la_facture égal à 1 000 €
   définition i_3_note_290_remplace_faux.transaction_comptabilisée égal à faux
   définition i_3_note_290_remplace_faux.vente_au_détail_ou_prestation_de_services égal à faux
-  définition i_3_note_290_remplace_faux.client_particulier égal à faux
+  définition i_3_note_290_remplace_faux.client_particulier égal à vrai
   définition i_3_note_290_remplace_faux.prestation_soumise_à_note_290_quinquies égal à vrai
   définition i_3_note_290_remplace_faux.facture_délivrée égal à faux
   définition i_3_note_290_remplace_faux.note_290_quinquies_délivrée égal à vrai
@@ -1310,7 +1351,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_3_note_290_remplace_faux.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_3_note_290_remplace_faux.persistance_constatée égal à faux
   définition i_3_note_290_remplace_faux.première_infraction_sur_quatre_années égal à faux
-  définition i_3_note_290_remplace_faux.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_note_290_remplace_faux.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_note_290_remplace_faux.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_3_note_290_remplace_faux.amende_au_titre_du_I = Déterminée contenu 500 €
 
   # Cas d'essai synthétique : I.3 prestation 290 quinquies sans note ni facture -> 500 €.
@@ -1320,11 +1362,11 @@ champ d'application TestAmendeFacturation1737:
   définition i_3_note_290_absente.montant_des_sommes_ou_de_la_facture égal à 1 000 €
   définition i_3_note_290_absente.transaction_comptabilisée égal à faux
   définition i_3_note_290_absente.vente_au_détail_ou_prestation_de_services égal à faux
-  définition i_3_note_290_absente.client_particulier égal à faux
+  définition i_3_note_290_absente.client_particulier égal à vrai
   définition i_3_note_290_absente.prestation_soumise_à_note_290_quinquies égal à vrai
   définition i_3_note_290_absente.facture_délivrée égal à faux
   définition i_3_note_290_absente.note_290_quinquies_délivrée égal à faux
-  définition i_3_note_290_absente.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à faux
+  définition i_3_note_290_absente.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à vrai
   définition i_3_note_290_absente.appréciation_connaissance_de_la_fiction égal à faux
   définition i_3_note_290_absente.appréciation_infraction_du_3_conjonctive égal à vrai
   définition i_3_note_290_absente.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
@@ -1342,7 +1384,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_3_note_290_absente.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_3_note_290_absente.persistance_constatée égal à faux
   définition i_3_note_290_absente.première_infraction_sur_quatre_années égal à faux
-  définition i_3_note_290_absente.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_note_290_absente.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_3_note_290_absente.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_3_note_290_absente.amende_au_titre_du_I = Déterminée contenu 500 €
 
   # Cas d'essai synthétique : exclusion particuliers : vente au détail à un professionnel -> 500 €.
@@ -1374,7 +1417,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_particulier_critere_vente_seul.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_particulier_critere_vente_seul.persistance_constatée égal à faux
   définition i_particulier_critere_vente_seul.première_infraction_sur_quatre_années égal à faux
-  définition i_particulier_critere_vente_seul.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_particulier_critere_vente_seul.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_particulier_critere_vente_seul.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_particulier_critere_vente_seul.amende_au_titre_du_I = Déterminée contenu 500 €
 
   # Cas d'essai synthétique : exclusion particuliers : client particulier hors vente au détail -> 500 €.
@@ -1406,7 +1450,8 @@ champ d'application TestAmendeFacturation1737:
   définition i_particulier_critere_client_seul.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition i_particulier_critere_client_seul.persistance_constatée égal à faux
   définition i_particulier_critere_client_seul.première_infraction_sur_quatre_années égal à faux
-  définition i_particulier_critere_client_seul.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_particulier_critere_client_seul.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition i_particulier_critere_client_seul.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion i_particulier_critere_client_seul.amende_au_titre_du_I = Déterminée contenu 500 €
 
   # Cas d'essai synthétique : V écarte le I.3 à 50 % -> Nulle.
@@ -1438,7 +1483,8 @@ champ d'application TestAmendeFacturation1737:
   définition v_ecarte_i_3_50_pct.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_ecarte_i_3_50_pct.persistance_constatée égal à faux
   définition v_ecarte_i_3_50_pct.première_infraction_sur_quatre_années égal à vrai
-  définition v_ecarte_i_3_50_pct.réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_ecarte_i_3_50_pct.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_ecarte_i_3_50_pct.manquement_réparé_spontanément_ou_dans_trente_jours égal à vrai
   assertion v_ecarte_i_3_50_pct.amende_au_titre_du_I = Nulle
 
   # Cas d'essai synthétique : V écarte le I.3 à 5 % (comptabilisée) -> Nulle.
@@ -1470,7 +1516,8 @@ champ d'application TestAmendeFacturation1737:
   définition v_ecarte_i_3_5_pct.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_ecarte_i_3_5_pct.persistance_constatée égal à faux
   définition v_ecarte_i_3_5_pct.première_infraction_sur_quatre_années égal à vrai
-  définition v_ecarte_i_3_5_pct.réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_ecarte_i_3_5_pct.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_ecarte_i_3_5_pct.manquement_réparé_spontanément_ou_dans_trente_jours égal à vrai
   assertion v_ecarte_i_3_5_pct.amende_au_titre_du_I = Nulle
 
   # Cas d'essai synthétique : V n'écarte pas I.1 (dissimulation) -> 500 €.
@@ -1502,7 +1549,8 @@ champ d'application TestAmendeFacturation1737:
   définition v_n_ecarte_pas_i_1.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_n_ecarte_pas_i_1.persistance_constatée égal à faux
   définition v_n_ecarte_pas_i_1.première_infraction_sur_quatre_années égal à vrai
-  définition v_n_ecarte_pas_i_1.réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_n_ecarte_pas_i_1.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_n_ecarte_pas_i_1.manquement_réparé_spontanément_ou_dans_trente_jours égal à vrai
   assertion v_n_ecarte_pas_i_1.amende_au_titre_du_I = Déterminée contenu 500 €
 
   # Cas d'essai synthétique : V n'écarte pas I.2 (facture fictive) -> 500 €.
@@ -1534,7 +1582,8 @@ champ d'application TestAmendeFacturation1737:
   définition v_n_ecarte_pas_i_2.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_n_ecarte_pas_i_2.persistance_constatée égal à faux
   définition v_n_ecarte_pas_i_2.première_infraction_sur_quatre_années égal à vrai
-  définition v_n_ecarte_pas_i_2.réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_n_ecarte_pas_i_2.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_n_ecarte_pas_i_2.manquement_réparé_spontanément_ou_dans_trente_jours égal à vrai
   assertion v_n_ecarte_pas_i_2.amende_au_titre_du_I = Déterminée contenu 500 €
 
   # Cas d'essai synthétique : II avec zéro omission -> Nulle.
@@ -1566,7 +1615,8 @@ champ d'application TestAmendeFacturation1737:
   définition ii_zero_omission.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition ii_zero_omission.persistance_constatée égal à faux
   définition ii_zero_omission.première_infraction_sur_quatre_années égal à faux
-  définition ii_zero_omission.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition ii_zero_omission.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition ii_zero_omission.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion ii_zero_omission.amende_au_titre_du_manquement = Nulle
 
   # Cas d'essai synthétique : II avec une omission -> 15 €.
@@ -1598,11 +1648,111 @@ champ d'application TestAmendeFacturation1737:
   définition ii_une_omission.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition ii_une_omission.persistance_constatée égal à faux
   définition ii_une_omission.première_infraction_sur_quatre_années égal à faux
-  définition ii_une_omission.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition ii_une_omission.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition ii_une_omission.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion ii_une_omission.amende_au_titre_du_manquement = Déterminée contenu 15 €
 
+  # Cas d'essai synthétique : II plafond du quart : facture de 59,96 € avec 1 omission -> 14,99 €.
+  définition ii_plafond_quart_59_96.date_d_application égal à |2026-02-21|
+  définition ii_plafond_quart_59_96.fait_du_I égal à AucunFaitDuI
+  définition ii_plafond_quart_59_96.manquement égal à OmissionOuInexactitudeFacture
+  définition ii_plafond_quart_59_96.montant_des_sommes_ou_de_la_facture égal à 0 €
+  définition ii_plafond_quart_59_96.transaction_comptabilisée égal à faux
+  définition ii_plafond_quart_59_96.vente_au_détail_ou_prestation_de_services égal à faux
+  définition ii_plafond_quart_59_96.client_particulier égal à faux
+  définition ii_plafond_quart_59_96.prestation_soumise_à_note_290_quinquies égal à faux
+  définition ii_plafond_quart_59_96.facture_délivrée égal à vrai
+  définition ii_plafond_quart_59_96.note_290_quinquies_délivrée égal à faux
+  définition ii_plafond_quart_59_96.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à faux
+  définition ii_plafond_quart_59_96.appréciation_connaissance_de_la_fiction égal à faux
+  définition ii_plafond_quart_59_96.appréciation_infraction_du_3_conjonctive égal à vrai
+  définition ii_plafond_quart_59_96.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
+  définition ii_plafond_quart_59_96.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition ii_plafond_quart_59_96.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition ii_plafond_quart_59_96.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition ii_plafond_quart_59_96.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Absent
+  définition ii_plafond_quart_59_96.appréciation_cumul_fait_du_I_et_manquement égal à Absent
+  définition ii_plafond_quart_59_96.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
+  définition ii_plafond_quart_59_96.autre_manquement_en_jeu égal à AucunAutre
+  définition ii_plafond_quart_59_96.amendes_déjà_appliquées_dans_l_année_civile égal à 0 €
+  définition ii_plafond_quart_59_96.nombre_de_factures_concernées égal à 0
+  définition ii_plafond_quart_59_96.nombre_d_omissions_sur_la_facture égal à 1
+  définition ii_plafond_quart_59_96.montant_mentionné_ou_dû_sur_la_facture égal à 59,96 €
+  définition ii_plafond_quart_59_96.nombre_de_mises_en_demeure_infructueuses égal à 0
+  définition ii_plafond_quart_59_96.persistance_constatée égal à faux
+  définition ii_plafond_quart_59_96.première_infraction_sur_quatre_années égal à faux
+  définition ii_plafond_quart_59_96.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition ii_plafond_quart_59_96.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
+  assertion ii_plafond_quart_59_96.amende_au_titre_du_manquement = Déterminée contenu 14,99 €
+
+  # Cas d'essai synthétique : II plafond du quart : facture de 60 € avec 1 omission -> 15 €.
+  définition ii_plafond_quart_60_00.date_d_application égal à |2026-02-21|
+  définition ii_plafond_quart_60_00.fait_du_I égal à AucunFaitDuI
+  définition ii_plafond_quart_60_00.manquement égal à OmissionOuInexactitudeFacture
+  définition ii_plafond_quart_60_00.montant_des_sommes_ou_de_la_facture égal à 0 €
+  définition ii_plafond_quart_60_00.transaction_comptabilisée égal à faux
+  définition ii_plafond_quart_60_00.vente_au_détail_ou_prestation_de_services égal à faux
+  définition ii_plafond_quart_60_00.client_particulier égal à faux
+  définition ii_plafond_quart_60_00.prestation_soumise_à_note_290_quinquies égal à faux
+  définition ii_plafond_quart_60_00.facture_délivrée égal à vrai
+  définition ii_plafond_quart_60_00.note_290_quinquies_délivrée égal à faux
+  définition ii_plafond_quart_60_00.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à faux
+  définition ii_plafond_quart_60_00.appréciation_connaissance_de_la_fiction égal à faux
+  définition ii_plafond_quart_60_00.appréciation_infraction_du_3_conjonctive égal à vrai
+  définition ii_plafond_quart_60_00.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
+  définition ii_plafond_quart_60_00.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition ii_plafond_quart_60_00.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition ii_plafond_quart_60_00.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition ii_plafond_quart_60_00.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Absent
+  définition ii_plafond_quart_60_00.appréciation_cumul_fait_du_I_et_manquement égal à Absent
+  définition ii_plafond_quart_60_00.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
+  définition ii_plafond_quart_60_00.autre_manquement_en_jeu égal à AucunAutre
+  définition ii_plafond_quart_60_00.amendes_déjà_appliquées_dans_l_année_civile égal à 0 €
+  définition ii_plafond_quart_60_00.nombre_de_factures_concernées égal à 0
+  définition ii_plafond_quart_60_00.nombre_d_omissions_sur_la_facture égal à 1
+  définition ii_plafond_quart_60_00.montant_mentionné_ou_dû_sur_la_facture égal à 60 €
+  définition ii_plafond_quart_60_00.nombre_de_mises_en_demeure_infructueuses égal à 0
+  définition ii_plafond_quart_60_00.persistance_constatée égal à faux
+  définition ii_plafond_quart_60_00.première_infraction_sur_quatre_années égal à faux
+  définition ii_plafond_quart_60_00.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition ii_plafond_quart_60_00.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
+  assertion ii_plafond_quart_60_00.amende_au_titre_du_manquement = Déterminée contenu 15 €
+
+  # Cas d'essai synthétique : II plafond du quart : facture de 60,04 € avec 1 omission -> 15 €.
+  définition ii_plafond_quart_60_04.date_d_application égal à |2026-02-21|
+  définition ii_plafond_quart_60_04.fait_du_I égal à AucunFaitDuI
+  définition ii_plafond_quart_60_04.manquement égal à OmissionOuInexactitudeFacture
+  définition ii_plafond_quart_60_04.montant_des_sommes_ou_de_la_facture égal à 0 €
+  définition ii_plafond_quart_60_04.transaction_comptabilisée égal à faux
+  définition ii_plafond_quart_60_04.vente_au_détail_ou_prestation_de_services égal à faux
+  définition ii_plafond_quart_60_04.client_particulier égal à faux
+  définition ii_plafond_quart_60_04.prestation_soumise_à_note_290_quinquies égal à faux
+  définition ii_plafond_quart_60_04.facture_délivrée égal à vrai
+  définition ii_plafond_quart_60_04.note_290_quinquies_délivrée égal à faux
+  définition ii_plafond_quart_60_04.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à faux
+  définition ii_plafond_quart_60_04.appréciation_connaissance_de_la_fiction égal à faux
+  définition ii_plafond_quart_60_04.appréciation_infraction_du_3_conjonctive égal à vrai
+  définition ii_plafond_quart_60_04.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
+  définition ii_plafond_quart_60_04.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition ii_plafond_quart_60_04.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition ii_plafond_quart_60_04.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition ii_plafond_quart_60_04.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Absent
+  définition ii_plafond_quart_60_04.appréciation_cumul_fait_du_I_et_manquement égal à Absent
+  définition ii_plafond_quart_60_04.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
+  définition ii_plafond_quart_60_04.autre_manquement_en_jeu égal à AucunAutre
+  définition ii_plafond_quart_60_04.amendes_déjà_appliquées_dans_l_année_civile égal à 0 €
+  définition ii_plafond_quart_60_04.nombre_de_factures_concernées égal à 0
+  définition ii_plafond_quart_60_04.nombre_d_omissions_sur_la_facture égal à 1
+  définition ii_plafond_quart_60_04.montant_mentionné_ou_dû_sur_la_facture égal à 60,04 €
+  définition ii_plafond_quart_60_04.nombre_de_mises_en_demeure_infructueuses égal à 0
+  définition ii_plafond_quart_60_04.persistance_constatée égal à faux
+  définition ii_plafond_quart_60_04.première_infraction_sur_quatre_années égal à faux
+  définition ii_plafond_quart_60_04.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition ii_plafond_quart_60_04.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
+  assertion ii_plafond_quart_60_04.amende_au_titre_du_manquement = Déterminée contenu 15 €
+
   # Cas d'essai synthétique : III avec zéro facture -> Nulle.
-  définition iii_zero_facture.date_d_application égal à |2026-02-21|
+  définition iii_zero_facture.date_d_application égal à |2026-09-01|
   définition iii_zero_facture.fait_du_I égal à AucunFaitDuI
   définition iii_zero_facture.manquement égal à FactureNonÉlectronique
   définition iii_zero_facture.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -1630,11 +1780,12 @@ champ d'application TestAmendeFacturation1737:
   définition iii_zero_facture.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition iii_zero_facture.persistance_constatée égal à faux
   définition iii_zero_facture.première_infraction_sur_quatre_années égal à faux
-  définition iii_zero_facture.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iii_zero_facture.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iii_zero_facture.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion iii_zero_facture.amende_au_titre_du_manquement = Nulle
 
   # Cas d'essai synthétique : III avec une facture -> 50 €.
-  définition iii_une_facture.date_d_application égal à |2026-02-21|
+  définition iii_une_facture.date_d_application égal à |2026-09-01|
   définition iii_une_facture.fait_du_I égal à AucunFaitDuI
   définition iii_une_facture.manquement égal à FactureNonÉlectronique
   définition iii_une_facture.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -1662,7 +1813,8 @@ champ d'application TestAmendeFacturation1737:
   définition iii_une_facture.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition iii_une_facture.persistance_constatée égal à faux
   définition iii_une_facture.première_infraction_sur_quatre_années égal à faux
-  définition iii_une_facture.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iii_une_facture.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iii_une_facture.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion iii_une_facture.amende_au_titre_du_manquement = Déterminée contenu 50 €
 
   # Cas d'essai synthétique : IV avec zéro facture -> Nulle.
@@ -1694,7 +1846,8 @@ champ d'application TestAmendeFacturation1737:
   définition iv_zero_facture.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition iv_zero_facture.persistance_constatée égal à faux
   définition iv_zero_facture.première_infraction_sur_quatre_années égal à faux
-  définition iv_zero_facture.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_zero_facture.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_zero_facture.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion iv_zero_facture.amende_au_titre_du_manquement = Nulle
 
   # Cas d'essai synthétique : IV avec une facture -> 50 €.
@@ -1726,7 +1879,8 @@ champ d'application TestAmendeFacturation1737:
   définition iv_une_facture.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition iv_une_facture.persistance_constatée égal à faux
   définition iv_une_facture.première_infraction_sur_quatre_années égal à faux
-  définition iv_une_facture.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_une_facture.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_une_facture.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion iv_une_facture.amende_au_titre_du_manquement = Déterminée contenu 50 €
 
   # Cas d'essai synthétique : V sur I.3 : première infraction seule sans réparation -> 500 €.
@@ -1758,7 +1912,8 @@ champ d'application TestAmendeFacturation1737:
   définition v_i3_premiere_seule.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_i3_premiere_seule.persistance_constatée égal à faux
   définition v_i3_premiere_seule.première_infraction_sur_quatre_années égal à vrai
-  définition v_i3_premiere_seule.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition v_i3_premiere_seule.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition v_i3_premiere_seule.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion v_i3_premiere_seule.amende_au_titre_du_I = Déterminée contenu 500 €
 
   # Cas d'essai synthétique : V sur I.3 : réparée seule sans première infraction -> 500 €.
@@ -1790,8 +1945,110 @@ champ d'application TestAmendeFacturation1737:
   définition v_i3_reparee_seule.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_i3_reparee_seule.persistance_constatée égal à faux
   définition v_i3_reparee_seule.première_infraction_sur_quatre_années égal à faux
-  définition v_i3_reparee_seule.réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_i3_reparee_seule.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_i3_reparee_seule.manquement_réparé_spontanément_ou_dans_trente_jours égal à vrai
   assertion v_i3_reparee_seule.amende_au_titre_du_I = Déterminée contenu 500 €
+
+  # Cas d'essai synthétique : V sur I.3 à 5 % (comptabilisée) : première infraction seule sans réparation -> 50 €.
+  définition v_i3_5_pct_premiere_seule.date_d_application égal à |2026-02-21|
+  définition v_i3_5_pct_premiere_seule.fait_du_I égal à TransactionNonFacturée
+  définition v_i3_5_pct_premiere_seule.manquement égal à AucunManquement
+  définition v_i3_5_pct_premiere_seule.montant_des_sommes_ou_de_la_facture égal à 1 000 €
+  définition v_i3_5_pct_premiere_seule.transaction_comptabilisée égal à vrai
+  définition v_i3_5_pct_premiere_seule.vente_au_détail_ou_prestation_de_services égal à faux
+  définition v_i3_5_pct_premiere_seule.client_particulier égal à faux
+  définition v_i3_5_pct_premiere_seule.prestation_soumise_à_note_290_quinquies égal à faux
+  définition v_i3_5_pct_premiere_seule.facture_délivrée égal à faux
+  définition v_i3_5_pct_premiere_seule.note_290_quinquies_délivrée égal à faux
+  définition v_i3_5_pct_premiere_seule.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à faux
+  définition v_i3_5_pct_premiere_seule.appréciation_connaissance_de_la_fiction égal à faux
+  définition v_i3_5_pct_premiere_seule.appréciation_infraction_du_3_conjonctive égal à faux
+  définition v_i3_5_pct_premiere_seule.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
+  définition v_i3_5_pct_premiere_seule.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition v_i3_5_pct_premiere_seule.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition v_i3_5_pct_premiere_seule.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition v_i3_5_pct_premiere_seule.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Absent
+  définition v_i3_5_pct_premiere_seule.appréciation_cumul_fait_du_I_et_manquement égal à Absent
+  définition v_i3_5_pct_premiere_seule.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
+  définition v_i3_5_pct_premiere_seule.autre_manquement_en_jeu égal à AucunAutre
+  définition v_i3_5_pct_premiere_seule.amendes_déjà_appliquées_dans_l_année_civile égal à 0 €
+  définition v_i3_5_pct_premiere_seule.nombre_de_factures_concernées égal à 0
+  définition v_i3_5_pct_premiere_seule.nombre_d_omissions_sur_la_facture égal à 0
+  définition v_i3_5_pct_premiere_seule.montant_mentionné_ou_dû_sur_la_facture égal à 0 €
+  définition v_i3_5_pct_premiere_seule.nombre_de_mises_en_demeure_infructueuses égal à 0
+  définition v_i3_5_pct_premiere_seule.persistance_constatée égal à faux
+  définition v_i3_5_pct_premiere_seule.première_infraction_sur_quatre_années égal à vrai
+  définition v_i3_5_pct_premiere_seule.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition v_i3_5_pct_premiere_seule.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
+  assertion v_i3_5_pct_premiere_seule.amende_au_titre_du_I = Déterminée contenu 50 €
+
+  # Cas d'essai synthétique : V sur I.3 à 5 % (comptabilisée) : réparée seule sans première infraction -> 50 €.
+  définition v_i3_5_pct_reparee_seule.date_d_application égal à |2026-02-21|
+  définition v_i3_5_pct_reparee_seule.fait_du_I égal à TransactionNonFacturée
+  définition v_i3_5_pct_reparee_seule.manquement égal à AucunManquement
+  définition v_i3_5_pct_reparee_seule.montant_des_sommes_ou_de_la_facture égal à 1 000 €
+  définition v_i3_5_pct_reparee_seule.transaction_comptabilisée égal à vrai
+  définition v_i3_5_pct_reparee_seule.vente_au_détail_ou_prestation_de_services égal à faux
+  définition v_i3_5_pct_reparee_seule.client_particulier égal à faux
+  définition v_i3_5_pct_reparee_seule.prestation_soumise_à_note_290_quinquies égal à faux
+  définition v_i3_5_pct_reparee_seule.facture_délivrée égal à faux
+  définition v_i3_5_pct_reparee_seule.note_290_quinquies_délivrée égal à faux
+  définition v_i3_5_pct_reparee_seule.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à faux
+  définition v_i3_5_pct_reparee_seule.appréciation_connaissance_de_la_fiction égal à faux
+  définition v_i3_5_pct_reparee_seule.appréciation_infraction_du_3_conjonctive égal à faux
+  définition v_i3_5_pct_reparee_seule.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
+  définition v_i3_5_pct_reparee_seule.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition v_i3_5_pct_reparee_seule.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition v_i3_5_pct_reparee_seule.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition v_i3_5_pct_reparee_seule.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Absent
+  définition v_i3_5_pct_reparee_seule.appréciation_cumul_fait_du_I_et_manquement égal à Absent
+  définition v_i3_5_pct_reparee_seule.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
+  définition v_i3_5_pct_reparee_seule.autre_manquement_en_jeu égal à AucunAutre
+  définition v_i3_5_pct_reparee_seule.amendes_déjà_appliquées_dans_l_année_civile égal à 0 €
+  définition v_i3_5_pct_reparee_seule.nombre_de_factures_concernées égal à 0
+  définition v_i3_5_pct_reparee_seule.nombre_d_omissions_sur_la_facture égal à 0
+  définition v_i3_5_pct_reparee_seule.montant_mentionné_ou_dû_sur_la_facture égal à 0 €
+  définition v_i3_5_pct_reparee_seule.nombre_de_mises_en_demeure_infructueuses égal à 0
+  définition v_i3_5_pct_reparee_seule.persistance_constatée égal à faux
+  définition v_i3_5_pct_reparee_seule.première_infraction_sur_quatre_années égal à faux
+  définition v_i3_5_pct_reparee_seule.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_i3_5_pct_reparee_seule.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
+  assertion v_i3_5_pct_reparee_seule.amende_au_titre_du_I = Déterminée contenu 50 €
+
+  # Cas d'essai synthétique : transaction comptabilisée de 1 000 € avec I.3 régularisé (Nulle) et une omission du II non réparée (15 €).
+  définition v_i3_repare_ii_non_repare.date_d_application égal à |2026-02-21|
+  définition v_i3_repare_ii_non_repare.fait_du_I égal à TransactionNonFacturée
+  définition v_i3_repare_ii_non_repare.manquement égal à OmissionOuInexactitudeFacture
+  définition v_i3_repare_ii_non_repare.montant_des_sommes_ou_de_la_facture égal à 1 000 €
+  définition v_i3_repare_ii_non_repare.transaction_comptabilisée égal à vrai
+  définition v_i3_repare_ii_non_repare.vente_au_détail_ou_prestation_de_services égal à faux
+  définition v_i3_repare_ii_non_repare.client_particulier égal à faux
+  définition v_i3_repare_ii_non_repare.prestation_soumise_à_note_290_quinquies égal à faux
+  définition v_i3_repare_ii_non_repare.facture_délivrée égal à faux
+  définition v_i3_repare_ii_non_repare.note_290_quinquies_délivrée égal à faux
+  définition v_i3_repare_ii_non_repare.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à faux
+  définition v_i3_repare_ii_non_repare.appréciation_connaissance_de_la_fiction égal à faux
+  définition v_i3_repare_ii_non_repare.appréciation_infraction_du_3_conjonctive égal à faux
+  définition v_i3_repare_ii_non_repare.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
+  définition v_i3_repare_ii_non_repare.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition v_i3_repare_ii_non_repare.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition v_i3_repare_ii_non_repare.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition v_i3_repare_ii_non_repare.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Absent
+  définition v_i3_repare_ii_non_repare.appréciation_cumul_fait_du_I_et_manquement égal à Absent
+  définition v_i3_repare_ii_non_repare.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
+  définition v_i3_repare_ii_non_repare.autre_manquement_en_jeu égal à AucunAutre
+  définition v_i3_repare_ii_non_repare.amendes_déjà_appliquées_dans_l_année_civile égal à 0 €
+  définition v_i3_repare_ii_non_repare.nombre_de_factures_concernées égal à 0
+  définition v_i3_repare_ii_non_repare.nombre_d_omissions_sur_la_facture égal à 1
+  définition v_i3_repare_ii_non_repare.montant_mentionné_ou_dû_sur_la_facture égal à 1 000 €
+  définition v_i3_repare_ii_non_repare.nombre_de_mises_en_demeure_infructueuses égal à 0
+  définition v_i3_repare_ii_non_repare.persistance_constatée égal à faux
+  définition v_i3_repare_ii_non_repare.première_infraction_sur_quatre_années égal à vrai
+  définition v_i3_repare_ii_non_repare.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_i3_repare_ii_non_repare.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
+  assertion v_i3_repare_ii_non_repare.amende_au_titre_du_I = Nulle
+  assertion v_i3_repare_ii_non_repare.amende_au_titre_du_manquement = Déterminée contenu 15 €
+  assertion v_i3_repare_ii_non_repare.lecture_à_qualifier = faux
 
   # Cas d'essai synthétique : V sur II : première infraction seule sans réparation -> 30 €.
   définition v_ii_premiere_seule.date_d_application égal à |2026-02-21|
@@ -1822,7 +2079,8 @@ champ d'application TestAmendeFacturation1737:
   définition v_ii_premiere_seule.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_ii_premiere_seule.persistance_constatée égal à faux
   définition v_ii_premiere_seule.première_infraction_sur_quatre_années égal à vrai
-  définition v_ii_premiere_seule.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition v_ii_premiere_seule.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition v_ii_premiere_seule.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion v_ii_premiere_seule.amende_au_titre_du_manquement = Déterminée contenu 30 €
 
   # Cas d'essai synthétique : V sur II : réparée seule sans première infraction -> 30 €.
@@ -1854,11 +2112,12 @@ champ d'application TestAmendeFacturation1737:
   définition v_ii_reparee_seule.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_ii_reparee_seule.persistance_constatée égal à faux
   définition v_ii_reparee_seule.première_infraction_sur_quatre_années égal à faux
-  définition v_ii_reparee_seule.réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_ii_reparee_seule.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_ii_reparee_seule.manquement_réparé_spontanément_ou_dans_trente_jours égal à vrai
   assertion v_ii_reparee_seule.amende_au_titre_du_manquement = Déterminée contenu 30 €
 
   # Cas d'essai synthétique : V sur III : deux critères vrais -> Nulle.
-  définition v_iii_deux_criteres.date_d_application égal à |2026-02-21|
+  définition v_iii_deux_criteres.date_d_application égal à |2026-09-01|
   définition v_iii_deux_criteres.fait_du_I égal à AucunFaitDuI
   définition v_iii_deux_criteres.manquement égal à FactureNonÉlectronique
   définition v_iii_deux_criteres.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -1886,11 +2145,12 @@ champ d'application TestAmendeFacturation1737:
   définition v_iii_deux_criteres.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_iii_deux_criteres.persistance_constatée égal à faux
   définition v_iii_deux_criteres.première_infraction_sur_quatre_années égal à vrai
-  définition v_iii_deux_criteres.réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_iii_deux_criteres.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_iii_deux_criteres.manquement_réparé_spontanément_ou_dans_trente_jours égal à vrai
   assertion v_iii_deux_criteres.amende_au_titre_du_manquement = Nulle
 
   # Cas d'essai synthétique : V sur III : première infraction seule -> 50 €.
-  définition v_iii_premiere_seule.date_d_application égal à |2026-02-21|
+  définition v_iii_premiere_seule.date_d_application égal à |2026-09-01|
   définition v_iii_premiere_seule.fait_du_I égal à AucunFaitDuI
   définition v_iii_premiere_seule.manquement égal à FactureNonÉlectronique
   définition v_iii_premiere_seule.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -1918,11 +2178,12 @@ champ d'application TestAmendeFacturation1737:
   définition v_iii_premiere_seule.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_iii_premiere_seule.persistance_constatée égal à faux
   définition v_iii_premiere_seule.première_infraction_sur_quatre_années égal à vrai
-  définition v_iii_premiere_seule.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition v_iii_premiere_seule.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition v_iii_premiere_seule.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion v_iii_premiere_seule.amende_au_titre_du_manquement = Déterminée contenu 50 €
 
   # Cas d'essai synthétique : V sur III : réparée seule -> 50 €.
-  définition v_iii_reparee_seule.date_d_application égal à |2026-02-21|
+  définition v_iii_reparee_seule.date_d_application égal à |2026-09-01|
   définition v_iii_reparee_seule.fait_du_I égal à AucunFaitDuI
   définition v_iii_reparee_seule.manquement égal à FactureNonÉlectronique
   définition v_iii_reparee_seule.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -1950,7 +2211,8 @@ champ d'application TestAmendeFacturation1737:
   définition v_iii_reparee_seule.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_iii_reparee_seule.persistance_constatée égal à faux
   définition v_iii_reparee_seule.première_infraction_sur_quatre_années égal à faux
-  définition v_iii_reparee_seule.réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_iii_reparee_seule.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_iii_reparee_seule.manquement_réparé_spontanément_ou_dans_trente_jours égal à vrai
   assertion v_iii_reparee_seule.amende_au_titre_du_manquement = Déterminée contenu 50 €
 
   # Cas d'essai synthétique : V sur IV : deux critères vrais -> Nulle.
@@ -1982,7 +2244,8 @@ champ d'application TestAmendeFacturation1737:
   définition v_iv_deux_criteres.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_iv_deux_criteres.persistance_constatée égal à faux
   définition v_iv_deux_criteres.première_infraction_sur_quatre_années égal à vrai
-  définition v_iv_deux_criteres.réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_iv_deux_criteres.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_iv_deux_criteres.manquement_réparé_spontanément_ou_dans_trente_jours égal à vrai
   assertion v_iv_deux_criteres.amende_au_titre_du_manquement = Nulle
 
   # Cas d'essai synthétique : V sur IV : première infraction seule -> 50 €.
@@ -2014,7 +2277,8 @@ champ d'application TestAmendeFacturation1737:
   définition v_iv_premiere_seule.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_iv_premiere_seule.persistance_constatée égal à faux
   définition v_iv_premiere_seule.première_infraction_sur_quatre_années égal à vrai
-  définition v_iv_premiere_seule.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition v_iv_premiere_seule.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition v_iv_premiere_seule.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion v_iv_premiere_seule.amende_au_titre_du_manquement = Déterminée contenu 50 €
 
   # Cas d'essai synthétique : V sur IV : réparée seule -> 50 €.
@@ -2046,7 +2310,8 @@ champ d'application TestAmendeFacturation1737:
   définition v_iv_reparee_seule.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition v_iv_reparee_seule.persistance_constatée égal à faux
   définition v_iv_reparee_seule.première_infraction_sur_quatre_années égal à faux
-  définition v_iv_reparee_seule.réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_iv_reparee_seule.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à vrai
+  définition v_iv_reparee_seule.manquement_réparé_spontanément_ou_dans_trente_jours égal à vrai
   assertion v_iv_reparee_seule.amende_au_titre_du_manquement = Déterminée contenu 50 €
 
   # Cas d'essai synthétique : plafond 375 000 € sur I.3 : juste sous le plafond (374 999 €) -> 374 999 €.
@@ -2078,7 +2343,8 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_375k_i3_sous.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_375k_i3_sous.persistance_constatée égal à faux
   définition plafond_375k_i3_sous.première_infraction_sur_quatre_années égal à faux
-  définition plafond_375k_i3_sous.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_375k_i3_sous.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_375k_i3_sous.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_375k_i3_sous.amende_au_titre_du_I = Déterminée contenu 374 999 €
 
   # Cas d'essai synthétique : plafond 375 000 € sur I.3 : exactement au plafond (750 000 €) -> 375 000 €.
@@ -2110,7 +2376,8 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_375k_i3_exact.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_375k_i3_exact.persistance_constatée égal à faux
   définition plafond_375k_i3_exact.première_infraction_sur_quatre_années égal à faux
-  définition plafond_375k_i3_exact.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_375k_i3_exact.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_375k_i3_exact.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_375k_i3_exact.amende_au_titre_du_I = Déterminée contenu 375 000 €
 
   # Cas d'essai synthétique : plafond 375 000 € sur I.3 : au-dessus du plafond (750 002 €) -> 375 000 €.
@@ -2142,7 +2409,8 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_375k_i3_depasse.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_375k_i3_depasse.persistance_constatée égal à faux
   définition plafond_375k_i3_depasse.première_infraction_sur_quatre_années égal à faux
-  définition plafond_375k_i3_depasse.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_375k_i3_depasse.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_375k_i3_depasse.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_375k_i3_depasse.amende_au_titre_du_I = Déterminée contenu 375 000 €
 
   # Cas d'essai synthétique : plafond 375 000 € sur I.3 : déjà 375 000 € appliqués -> 0 €.
@@ -2162,7 +2430,7 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_375k_i3_epuise.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
   définition plafond_375k_i3_epuise.amendes_déjà_appliquées_dans_l_exercice égal à 375 000 €
   définition plafond_375k_i3_epuise.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 0 €
-  définition plafond_375k_i3_epuise.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_375k_i3_epuise.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 375 000 €
   définition plafond_375k_i3_epuise.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Absent
   définition plafond_375k_i3_epuise.appréciation_cumul_fait_du_I_et_manquement égal à Absent
   définition plafond_375k_i3_epuise.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
@@ -2174,7 +2442,8 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_375k_i3_epuise.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_375k_i3_epuise.persistance_constatée égal à faux
   définition plafond_375k_i3_epuise.première_infraction_sur_quatre_années égal à faux
-  définition plafond_375k_i3_epuise.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_375k_i3_epuise.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_375k_i3_epuise.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_375k_i3_epuise.amende_au_titre_du_I = Déterminée contenu 0 €
 
   # Cas d'essai synthétique : plafond réduit 37 500 € : compteur toutes amendes du I -> 0 €.
@@ -2206,7 +2475,8 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_37_5k_toutes_vrai.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_37_5k_toutes_vrai.persistance_constatée égal à faux
   définition plafond_37_5k_toutes_vrai.première_infraction_sur_quatre_années égal à faux
-  définition plafond_37_5k_toutes_vrai.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_37_5k_toutes_vrai.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_37_5k_toutes_vrai.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_37_5k_toutes_vrai.amende_au_titre_du_I = Déterminée contenu 0 €
 
   # Cas d'essai synthétique : plafond réduit 37 500 € : compteur amendes réduites seules -> 50 €.
@@ -2238,7 +2508,8 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_37_5k_toutes_faux.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_37_5k_toutes_faux.persistance_constatée égal à faux
   définition plafond_37_5k_toutes_faux.première_infraction_sur_quatre_années égal à faux
-  définition plafond_37_5k_toutes_faux.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_37_5k_toutes_faux.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_37_5k_toutes_faux.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_37_5k_toutes_faux.amende_au_titre_du_I = Déterminée contenu 50 €
 
   # Cas d'essai synthétique : plafond réduit 37 500 € : absent avec compteurs coïncidents -> 50 €.
@@ -2270,7 +2541,8 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_37_5k_absent_coincident.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_37_5k_absent_coincident.persistance_constatée égal à faux
   définition plafond_37_5k_absent_coincident.première_infraction_sur_quatre_années égal à faux
-  définition plafond_37_5k_absent_coincident.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_37_5k_absent_coincident.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_37_5k_absent_coincident.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_37_5k_absent_coincident.amende_au_titre_du_I = Déterminée contenu 50 €
 
   # Cas d'essai synthétique : plafond réduit 37 500 € : déjà 37 499 € -> 1 €.
@@ -2290,7 +2562,7 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_37_5k_voisinage_sous.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
   définition plafond_37_5k_voisinage_sous.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
   définition plafond_37_5k_voisinage_sous.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 37 499 €
-  définition plafond_37_5k_voisinage_sous.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_37_5k_voisinage_sous.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 37 499 €
   définition plafond_37_5k_voisinage_sous.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Présent contenu faux
   définition plafond_37_5k_voisinage_sous.appréciation_cumul_fait_du_I_et_manquement égal à Absent
   définition plafond_37_5k_voisinage_sous.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
@@ -2302,7 +2574,8 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_37_5k_voisinage_sous.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_37_5k_voisinage_sous.persistance_constatée égal à faux
   définition plafond_37_5k_voisinage_sous.première_infraction_sur_quatre_années égal à faux
-  définition plafond_37_5k_voisinage_sous.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_37_5k_voisinage_sous.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_37_5k_voisinage_sous.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_37_5k_voisinage_sous.amende_au_titre_du_I = Déterminée contenu 1 €
 
   # Cas d'essai synthétique : plafond réduit 37 500 € : déjà 37 500 € -> 0 €.
@@ -2322,7 +2595,7 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_37_5k_voisinage_exact.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
   définition plafond_37_5k_voisinage_exact.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
   définition plafond_37_5k_voisinage_exact.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 37 500 €
-  définition plafond_37_5k_voisinage_exact.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_37_5k_voisinage_exact.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 37 500 €
   définition plafond_37_5k_voisinage_exact.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Présent contenu faux
   définition plafond_37_5k_voisinage_exact.appréciation_cumul_fait_du_I_et_manquement égal à Absent
   définition plafond_37_5k_voisinage_exact.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
@@ -2334,11 +2607,45 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_37_5k_voisinage_exact.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_37_5k_voisinage_exact.persistance_constatée égal à faux
   définition plafond_37_5k_voisinage_exact.première_infraction_sur_quatre_années égal à faux
-  définition plafond_37_5k_voisinage_exact.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_37_5k_voisinage_exact.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_37_5k_voisinage_exact.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_37_5k_voisinage_exact.amende_au_titre_du_I = Déterminée contenu 0 €
 
+  # Cas d'essai synthétique : III plafond 15 000 € juste sous le seuil (14 949 € + 50 €) -> 50 €.
+  définition plafond_15k_iii_sous.date_d_application égal à |2026-09-01|
+  définition plafond_15k_iii_sous.fait_du_I égal à AucunFaitDuI
+  définition plafond_15k_iii_sous.manquement égal à FactureNonÉlectronique
+  définition plafond_15k_iii_sous.montant_des_sommes_ou_de_la_facture égal à 0 €
+  définition plafond_15k_iii_sous.transaction_comptabilisée égal à faux
+  définition plafond_15k_iii_sous.vente_au_détail_ou_prestation_de_services égal à faux
+  définition plafond_15k_iii_sous.client_particulier égal à faux
+  définition plafond_15k_iii_sous.prestation_soumise_à_note_290_quinquies égal à faux
+  définition plafond_15k_iii_sous.facture_délivrée égal à vrai
+  définition plafond_15k_iii_sous.note_290_quinquies_délivrée égal à faux
+  définition plafond_15k_iii_sous.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à faux
+  définition plafond_15k_iii_sous.appréciation_connaissance_de_la_fiction égal à faux
+  définition plafond_15k_iii_sous.appréciation_infraction_du_3_conjonctive égal à vrai
+  définition plafond_15k_iii_sous.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
+  définition plafond_15k_iii_sous.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_15k_iii_sous.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_15k_iii_sous.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_15k_iii_sous.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Absent
+  définition plafond_15k_iii_sous.appréciation_cumul_fait_du_I_et_manquement égal à Absent
+  définition plafond_15k_iii_sous.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
+  définition plafond_15k_iii_sous.autre_manquement_en_jeu égal à AucunAutre
+  définition plafond_15k_iii_sous.amendes_déjà_appliquées_dans_l_année_civile égal à 14 949 €
+  définition plafond_15k_iii_sous.nombre_de_factures_concernées égal à 1
+  définition plafond_15k_iii_sous.nombre_d_omissions_sur_la_facture égal à 0
+  définition plafond_15k_iii_sous.montant_mentionné_ou_dû_sur_la_facture égal à 0 €
+  définition plafond_15k_iii_sous.nombre_de_mises_en_demeure_infructueuses égal à 0
+  définition plafond_15k_iii_sous.persistance_constatée égal à faux
+  définition plafond_15k_iii_sous.première_infraction_sur_quatre_années égal à faux
+  définition plafond_15k_iii_sous.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_15k_iii_sous.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
+  assertion plafond_15k_iii_sous.amende_au_titre_du_manquement = Déterminée contenu 50 €
+
   # Cas d'essai synthétique : III plafond 15 000 € atteint (14 950 € + 50 €) -> 50 €.
-  définition plafond_15k_iii_atteint.date_d_application égal à |2026-02-21|
+  définition plafond_15k_iii_atteint.date_d_application égal à |2026-09-01|
   définition plafond_15k_iii_atteint.fait_du_I égal à AucunFaitDuI
   définition plafond_15k_iii_atteint.manquement égal à FactureNonÉlectronique
   définition plafond_15k_iii_atteint.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -2366,11 +2673,45 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_15k_iii_atteint.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_15k_iii_atteint.persistance_constatée égal à faux
   définition plafond_15k_iii_atteint.première_infraction_sur_quatre_années égal à faux
-  définition plafond_15k_iii_atteint.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_15k_iii_atteint.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_15k_iii_atteint.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_15k_iii_atteint.amende_au_titre_du_manquement = Déterminée contenu 50 €
 
+  # Cas d'essai synthétique : III plafond 15 000 € juste au-dessus du seuil (14 951 € + 50 €) -> plafonnée à 49 €.
+  définition plafond_15k_iii_plafonne.date_d_application égal à |2026-09-01|
+  définition plafond_15k_iii_plafonne.fait_du_I égal à AucunFaitDuI
+  définition plafond_15k_iii_plafonne.manquement égal à FactureNonÉlectronique
+  définition plafond_15k_iii_plafonne.montant_des_sommes_ou_de_la_facture égal à 0 €
+  définition plafond_15k_iii_plafonne.transaction_comptabilisée égal à faux
+  définition plafond_15k_iii_plafonne.vente_au_détail_ou_prestation_de_services égal à faux
+  définition plafond_15k_iii_plafonne.client_particulier égal à faux
+  définition plafond_15k_iii_plafonne.prestation_soumise_à_note_290_quinquies égal à faux
+  définition plafond_15k_iii_plafonne.facture_délivrée égal à vrai
+  définition plafond_15k_iii_plafonne.note_290_quinquies_délivrée égal à faux
+  définition plafond_15k_iii_plafonne.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à faux
+  définition plafond_15k_iii_plafonne.appréciation_connaissance_de_la_fiction égal à faux
+  définition plafond_15k_iii_plafonne.appréciation_infraction_du_3_conjonctive égal à vrai
+  définition plafond_15k_iii_plafonne.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
+  définition plafond_15k_iii_plafonne.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_15k_iii_plafonne.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_15k_iii_plafonne.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_15k_iii_plafonne.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Absent
+  définition plafond_15k_iii_plafonne.appréciation_cumul_fait_du_I_et_manquement égal à Absent
+  définition plafond_15k_iii_plafonne.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
+  définition plafond_15k_iii_plafonne.autre_manquement_en_jeu égal à AucunAutre
+  définition plafond_15k_iii_plafonne.amendes_déjà_appliquées_dans_l_année_civile égal à 14 951 €
+  définition plafond_15k_iii_plafonne.nombre_de_factures_concernées égal à 1
+  définition plafond_15k_iii_plafonne.nombre_d_omissions_sur_la_facture égal à 0
+  définition plafond_15k_iii_plafonne.montant_mentionné_ou_dû_sur_la_facture égal à 0 €
+  définition plafond_15k_iii_plafonne.nombre_de_mises_en_demeure_infructueuses égal à 0
+  définition plafond_15k_iii_plafonne.persistance_constatée égal à faux
+  définition plafond_15k_iii_plafonne.première_infraction_sur_quatre_années égal à faux
+  définition plafond_15k_iii_plafonne.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_15k_iii_plafonne.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
+  assertion plafond_15k_iii_plafonne.amende_au_titre_du_manquement = Déterminée contenu 49 €
+
   # Cas d'essai synthétique : III plafond 15 000 € épuisé (15 000 €) -> 0 €.
-  définition plafond_15k_iii_epuise.date_d_application égal à |2026-02-21|
+  définition plafond_15k_iii_epuise.date_d_application égal à |2026-09-01|
   définition plafond_15k_iii_epuise.fait_du_I égal à AucunFaitDuI
   définition plafond_15k_iii_epuise.manquement égal à FactureNonÉlectronique
   définition plafond_15k_iii_epuise.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -2398,8 +2739,75 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_15k_iii_epuise.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_15k_iii_epuise.persistance_constatée égal à faux
   définition plafond_15k_iii_epuise.première_infraction_sur_quatre_années égal à faux
-  définition plafond_15k_iii_epuise.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_15k_iii_epuise.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_15k_iii_epuise.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_15k_iii_epuise.amende_au_titre_du_manquement = Déterminée contenu 0 €
+
+  # Cas d'essai synthétique : III plafond 15 000 € dépassé (15 001 €) -> 0 €.
+  définition plafond_15k_iii_depasse.date_d_application égal à |2026-09-01|
+  définition plafond_15k_iii_depasse.fait_du_I égal à AucunFaitDuI
+  définition plafond_15k_iii_depasse.manquement égal à FactureNonÉlectronique
+  définition plafond_15k_iii_depasse.montant_des_sommes_ou_de_la_facture égal à 0 €
+  définition plafond_15k_iii_depasse.transaction_comptabilisée égal à faux
+  définition plafond_15k_iii_depasse.vente_au_détail_ou_prestation_de_services égal à faux
+  définition plafond_15k_iii_depasse.client_particulier égal à faux
+  définition plafond_15k_iii_depasse.prestation_soumise_à_note_290_quinquies égal à faux
+  définition plafond_15k_iii_depasse.facture_délivrée égal à vrai
+  définition plafond_15k_iii_depasse.note_290_quinquies_délivrée égal à faux
+  définition plafond_15k_iii_depasse.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à faux
+  définition plafond_15k_iii_depasse.appréciation_connaissance_de_la_fiction égal à faux
+  définition plafond_15k_iii_depasse.appréciation_infraction_du_3_conjonctive égal à vrai
+  définition plafond_15k_iii_depasse.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
+  définition plafond_15k_iii_depasse.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_15k_iii_depasse.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_15k_iii_depasse.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_15k_iii_depasse.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Absent
+  définition plafond_15k_iii_depasse.appréciation_cumul_fait_du_I_et_manquement égal à Absent
+  définition plafond_15k_iii_depasse.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
+  définition plafond_15k_iii_depasse.autre_manquement_en_jeu égal à AucunAutre
+  définition plafond_15k_iii_depasse.amendes_déjà_appliquées_dans_l_année_civile égal à 15 001 €
+  définition plafond_15k_iii_depasse.nombre_de_factures_concernées égal à 1
+  définition plafond_15k_iii_depasse.nombre_d_omissions_sur_la_facture égal à 0
+  définition plafond_15k_iii_depasse.montant_mentionné_ou_dû_sur_la_facture égal à 0 €
+  définition plafond_15k_iii_depasse.nombre_de_mises_en_demeure_infructueuses égal à 0
+  définition plafond_15k_iii_depasse.persistance_constatée égal à faux
+  définition plafond_15k_iii_depasse.première_infraction_sur_quatre_années égal à faux
+  définition plafond_15k_iii_depasse.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_15k_iii_depasse.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
+  assertion plafond_15k_iii_depasse.amende_au_titre_du_manquement = Déterminée contenu 0 €
+
+  # Cas d'essai synthétique : IV plafond 45 000 € juste sous le seuil (44 949 € + 50 €) -> 50 €.
+  définition plafond_45k_iv_sous.date_d_application égal à |2026-02-21|
+  définition plafond_45k_iv_sous.fait_du_I égal à AucunFaitDuI
+  définition plafond_45k_iv_sous.manquement égal à PlateformeDéfaillante
+  définition plafond_45k_iv_sous.montant_des_sommes_ou_de_la_facture égal à 0 €
+  définition plafond_45k_iv_sous.transaction_comptabilisée égal à faux
+  définition plafond_45k_iv_sous.vente_au_détail_ou_prestation_de_services égal à faux
+  définition plafond_45k_iv_sous.client_particulier égal à faux
+  définition plafond_45k_iv_sous.prestation_soumise_à_note_290_quinquies égal à faux
+  définition plafond_45k_iv_sous.facture_délivrée égal à vrai
+  définition plafond_45k_iv_sous.note_290_quinquies_délivrée égal à faux
+  définition plafond_45k_iv_sous.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à faux
+  définition plafond_45k_iv_sous.appréciation_connaissance_de_la_fiction égal à faux
+  définition plafond_45k_iv_sous.appréciation_infraction_du_3_conjonctive égal à vrai
+  définition plafond_45k_iv_sous.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
+  définition plafond_45k_iv_sous.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_45k_iv_sous.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_45k_iv_sous.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_45k_iv_sous.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Absent
+  définition plafond_45k_iv_sous.appréciation_cumul_fait_du_I_et_manquement égal à Absent
+  définition plafond_45k_iv_sous.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
+  définition plafond_45k_iv_sous.autre_manquement_en_jeu égal à AucunAutre
+  définition plafond_45k_iv_sous.amendes_déjà_appliquées_dans_l_année_civile égal à 44 949 €
+  définition plafond_45k_iv_sous.nombre_de_factures_concernées égal à 1
+  définition plafond_45k_iv_sous.nombre_d_omissions_sur_la_facture égal à 0
+  définition plafond_45k_iv_sous.montant_mentionné_ou_dû_sur_la_facture égal à 0 €
+  définition plafond_45k_iv_sous.nombre_de_mises_en_demeure_infructueuses égal à 0
+  définition plafond_45k_iv_sous.persistance_constatée égal à faux
+  définition plafond_45k_iv_sous.première_infraction_sur_quatre_années égal à faux
+  définition plafond_45k_iv_sous.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_45k_iv_sous.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
+  assertion plafond_45k_iv_sous.amende_au_titre_du_manquement = Déterminée contenu 50 €
 
   # Cas d'essai synthétique : IV plafond 45 000 € atteint (44 950 € + 50 €) -> 50 €.
   définition plafond_45k_iv_atteint.date_d_application égal à |2026-02-21|
@@ -2430,8 +2838,42 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_45k_iv_atteint.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_45k_iv_atteint.persistance_constatée égal à faux
   définition plafond_45k_iv_atteint.première_infraction_sur_quatre_années égal à faux
-  définition plafond_45k_iv_atteint.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_45k_iv_atteint.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_45k_iv_atteint.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_45k_iv_atteint.amende_au_titre_du_manquement = Déterminée contenu 50 €
+
+  # Cas d'essai synthétique : IV plafond 45 000 € juste au-dessus du seuil (44 951 € + 50 €) -> plafonnée à 49 €.
+  définition plafond_45k_iv_juste_plafonne.date_d_application égal à |2026-02-21|
+  définition plafond_45k_iv_juste_plafonne.fait_du_I égal à AucunFaitDuI
+  définition plafond_45k_iv_juste_plafonne.manquement égal à PlateformeDéfaillante
+  définition plafond_45k_iv_juste_plafonne.montant_des_sommes_ou_de_la_facture égal à 0 €
+  définition plafond_45k_iv_juste_plafonne.transaction_comptabilisée égal à faux
+  définition plafond_45k_iv_juste_plafonne.vente_au_détail_ou_prestation_de_services égal à faux
+  définition plafond_45k_iv_juste_plafonne.client_particulier égal à faux
+  définition plafond_45k_iv_juste_plafonne.prestation_soumise_à_note_290_quinquies égal à faux
+  définition plafond_45k_iv_juste_plafonne.facture_délivrée égal à vrai
+  définition plafond_45k_iv_juste_plafonne.note_290_quinquies_délivrée égal à faux
+  définition plafond_45k_iv_juste_plafonne.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à faux
+  définition plafond_45k_iv_juste_plafonne.appréciation_connaissance_de_la_fiction égal à faux
+  définition plafond_45k_iv_juste_plafonne.appréciation_infraction_du_3_conjonctive égal à vrai
+  définition plafond_45k_iv_juste_plafonne.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
+  définition plafond_45k_iv_juste_plafonne.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_45k_iv_juste_plafonne.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_45k_iv_juste_plafonne.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_45k_iv_juste_plafonne.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Absent
+  définition plafond_45k_iv_juste_plafonne.appréciation_cumul_fait_du_I_et_manquement égal à Absent
+  définition plafond_45k_iv_juste_plafonne.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
+  définition plafond_45k_iv_juste_plafonne.autre_manquement_en_jeu égal à AucunAutre
+  définition plafond_45k_iv_juste_plafonne.amendes_déjà_appliquées_dans_l_année_civile égal à 44 951 €
+  définition plafond_45k_iv_juste_plafonne.nombre_de_factures_concernées égal à 1
+  définition plafond_45k_iv_juste_plafonne.nombre_d_omissions_sur_la_facture égal à 0
+  définition plafond_45k_iv_juste_plafonne.montant_mentionné_ou_dû_sur_la_facture égal à 0 €
+  définition plafond_45k_iv_juste_plafonne.nombre_de_mises_en_demeure_infructueuses égal à 0
+  définition plafond_45k_iv_juste_plafonne.persistance_constatée égal à faux
+  définition plafond_45k_iv_juste_plafonne.première_infraction_sur_quatre_années égal à faux
+  définition plafond_45k_iv_juste_plafonne.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_45k_iv_juste_plafonne.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
+  assertion plafond_45k_iv_juste_plafonne.amende_au_titre_du_manquement = Déterminée contenu 49 €
 
   # Cas d'essai synthétique : IV effectivement plafonné à 45 000 € (44 700 € + 500 €) -> 300 €.
   définition plafond_45k_iv_plafonne.date_d_application égal à |2026-02-21|
@@ -2462,7 +2904,8 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_45k_iv_plafonne.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_45k_iv_plafonne.persistance_constatée égal à faux
   définition plafond_45k_iv_plafonne.première_infraction_sur_quatre_années égal à faux
-  définition plafond_45k_iv_plafonne.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_45k_iv_plafonne.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_45k_iv_plafonne.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_45k_iv_plafonne.amende_au_titre_du_manquement = Déterminée contenu 300 €
 
   # Cas d'essai synthétique : IV plafond 45 000 € épuisé (45 000 €) -> 0 €.
@@ -2494,11 +2937,45 @@ champ d'application TestAmendeFacturation1737:
   définition plafond_45k_iv_epuise.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition plafond_45k_iv_epuise.persistance_constatée égal à faux
   définition plafond_45k_iv_epuise.première_infraction_sur_quatre_années égal à faux
-  définition plafond_45k_iv_epuise.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_45k_iv_epuise.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_45k_iv_epuise.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion plafond_45k_iv_epuise.amende_au_titre_du_manquement = Déterminée contenu 0 €
 
+  # Cas d'essai synthétique : IV plafond 45 000 € dépassé (45 001 €) -> 0 €.
+  définition plafond_45k_iv_depasse.date_d_application égal à |2026-02-21|
+  définition plafond_45k_iv_depasse.fait_du_I égal à AucunFaitDuI
+  définition plafond_45k_iv_depasse.manquement égal à PlateformeDéfaillante
+  définition plafond_45k_iv_depasse.montant_des_sommes_ou_de_la_facture égal à 0 €
+  définition plafond_45k_iv_depasse.transaction_comptabilisée égal à faux
+  définition plafond_45k_iv_depasse.vente_au_détail_ou_prestation_de_services égal à faux
+  définition plafond_45k_iv_depasse.client_particulier égal à faux
+  définition plafond_45k_iv_depasse.prestation_soumise_à_note_290_quinquies égal à faux
+  définition plafond_45k_iv_depasse.facture_délivrée égal à vrai
+  définition plafond_45k_iv_depasse.note_290_quinquies_délivrée égal à faux
+  définition plafond_45k_iv_depasse.appréciation_la_note_remplace_la_facture_pour_290_quinquies égal à faux
+  définition plafond_45k_iv_depasse.appréciation_connaissance_de_la_fiction égal à faux
+  définition plafond_45k_iv_depasse.appréciation_infraction_du_3_conjonctive égal à vrai
+  définition plafond_45k_iv_depasse.appréciation_plafond_375_000_couvre_I_1_à_I_3 égal à faux
+  définition plafond_45k_iv_depasse.amendes_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_45k_iv_depasse.amendes_réduites_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_45k_iv_depasse.amendes_du_I_déjà_appliquées_dans_l_exercice égal à 0 €
+  définition plafond_45k_iv_depasse.appréciation_plafond_réduit_compte_toutes_les_amendes_du_I égal à Absent
+  définition plafond_45k_iv_depasse.appréciation_cumul_fait_du_I_et_manquement égal à Absent
+  définition plafond_45k_iv_depasse.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
+  définition plafond_45k_iv_depasse.autre_manquement_en_jeu égal à AucunAutre
+  définition plafond_45k_iv_depasse.amendes_déjà_appliquées_dans_l_année_civile égal à 45 001 €
+  définition plafond_45k_iv_depasse.nombre_de_factures_concernées égal à 1
+  définition plafond_45k_iv_depasse.nombre_d_omissions_sur_la_facture égal à 0
+  définition plafond_45k_iv_depasse.montant_mentionné_ou_dû_sur_la_facture égal à 0 €
+  définition plafond_45k_iv_depasse.nombre_de_mises_en_demeure_infructueuses égal à 0
+  définition plafond_45k_iv_depasse.persistance_constatée égal à faux
+  définition plafond_45k_iv_depasse.première_infraction_sur_quatre_années égal à faux
+  définition plafond_45k_iv_depasse.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition plafond_45k_iv_depasse.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
+  assertion plafond_45k_iv_depasse.amende_au_titre_du_manquement = Déterminée contenu 0 €
+
   # Cas d'essai synthétique : IV bis : 1 mise en demeure infructueuse avec persistance -> 500 €.
-  définition iv_bis_une_med_persistante.date_d_application égal à |2026-02-21|
+  définition iv_bis_une_med_persistante.date_d_application égal à |2026-12-15|
   définition iv_bis_une_med_persistante.fait_du_I égal à AucunFaitDuI
   définition iv_bis_une_med_persistante.manquement égal à NonRecoursPlateforme
   définition iv_bis_une_med_persistante.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -2526,11 +3003,12 @@ champ d'application TestAmendeFacturation1737:
   définition iv_bis_une_med_persistante.nombre_de_mises_en_demeure_infructueuses égal à 1
   définition iv_bis_une_med_persistante.persistance_constatée égal à vrai
   définition iv_bis_une_med_persistante.première_infraction_sur_quatre_années égal à faux
-  définition iv_bis_une_med_persistante.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_bis_une_med_persistante.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_bis_une_med_persistante.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion iv_bis_une_med_persistante.amende_au_titre_du_manquement = Déterminée contenu 500 €
 
   # Cas d'essai synthétique : IV bis : 1 mise en demeure infructueuse sans persistance -> Nulle.
-  définition iv_bis_une_med_non_persistante.date_d_application égal à |2026-02-21|
+  définition iv_bis_une_med_non_persistante.date_d_application égal à |2026-12-15|
   définition iv_bis_une_med_non_persistante.fait_du_I égal à AucunFaitDuI
   définition iv_bis_une_med_non_persistante.manquement égal à NonRecoursPlateforme
   définition iv_bis_une_med_non_persistante.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -2558,11 +3036,12 @@ champ d'application TestAmendeFacturation1737:
   définition iv_bis_une_med_non_persistante.nombre_de_mises_en_demeure_infructueuses égal à 1
   définition iv_bis_une_med_non_persistante.persistance_constatée égal à faux
   définition iv_bis_une_med_non_persistante.première_infraction_sur_quatre_années égal à faux
-  définition iv_bis_une_med_non_persistante.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_bis_une_med_non_persistante.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_bis_une_med_non_persistante.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion iv_bis_une_med_non_persistante.amende_au_titre_du_manquement = Nulle
 
-  # Cas d'essai synthétique : IV bis : 3 mises en demeure infructueuses avec persistance -> 1 000 €.
-  définition iv_bis_trois_med_persistante.date_d_application égal à |2026-02-21|
+  # Cas d'essai synthétique : IV bis : 3 mises en demeure infructueuses avec persistance (dernier jour de la version 2026) -> 1 000 €.
+  définition iv_bis_trois_med_persistante.date_d_application égal à |2026-12-31|
   définition iv_bis_trois_med_persistante.fait_du_I égal à AucunFaitDuI
   définition iv_bis_trois_med_persistante.manquement égal à NonRecoursPlateforme
   définition iv_bis_trois_med_persistante.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -2590,7 +3069,8 @@ champ d'application TestAmendeFacturation1737:
   définition iv_bis_trois_med_persistante.nombre_de_mises_en_demeure_infructueuses égal à 3
   définition iv_bis_trois_med_persistante.persistance_constatée égal à vrai
   définition iv_bis_trois_med_persistante.première_infraction_sur_quatre_années égal à faux
-  définition iv_bis_trois_med_persistante.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_bis_trois_med_persistante.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition iv_bis_trois_med_persistante.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion iv_bis_trois_med_persistante.amende_au_titre_du_manquement = Déterminée contenu 1 000 €
 
   # Cas d'essai synthétique : cumul I, 2 (500 €) et II (15 €) autorisé (Présent vrai) -> 500 € et 15 €, listes vides.
@@ -2622,7 +3102,8 @@ champ d'application TestAmendeFacturation1737:
   définition cumul_i_ii_autorise.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition cumul_i_ii_autorise.persistance_constatée égal à faux
   définition cumul_i_ii_autorise.première_infraction_sur_quatre_années égal à faux
-  définition cumul_i_ii_autorise.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_i_ii_autorise.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_i_ii_autorise.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion cumul_i_ii_autorise.amende_au_titre_du_I = Déterminée contenu 500 €
   assertion cumul_i_ii_autorise.amende_au_titre_du_manquement = Déterminée contenu 15 €
   assertion cumul_i_ii_autorise.issues_candidates_du_I_et_du_manquement = []
@@ -2656,7 +3137,8 @@ champ d'application TestAmendeFacturation1737:
   définition cumul_i_ii_refuse.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition cumul_i_ii_refuse.persistance_constatée égal à faux
   définition cumul_i_ii_refuse.première_infraction_sur_quatre_années égal à faux
-  définition cumul_i_ii_refuse.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_i_ii_refuse.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_i_ii_refuse.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion cumul_i_ii_refuse.amende_au_titre_du_I = Indéterminée
   assertion cumul_i_ii_refuse.amende_au_titre_du_manquement = Indéterminée
   assertion cumul_i_ii_refuse.issues_candidates_du_I_et_du_manquement = [
@@ -2665,7 +3147,7 @@ champ d'application TestAmendeFacturation1737:
   ]
 
   # Cas d'essai synthétique : cumul III (50 €) et IV bis (500 €) autorisé (Présent vrai) -> 50 €, listes vides.
-  définition cumul_manquements_autorise.date_d_application égal à |2026-02-21|
+  définition cumul_manquements_autorise.date_d_application égal à |2026-12-15|
   définition cumul_manquements_autorise.fait_du_I égal à AucunFaitDuI
   définition cumul_manquements_autorise.manquement égal à FactureNonÉlectronique
   définition cumul_manquements_autorise.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -2693,12 +3175,13 @@ champ d'application TestAmendeFacturation1737:
   définition cumul_manquements_autorise.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition cumul_manquements_autorise.persistance_constatée égal à faux
   définition cumul_manquements_autorise.première_infraction_sur_quatre_années égal à faux
-  définition cumul_manquements_autorise.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_manquements_autorise.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_manquements_autorise.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion cumul_manquements_autorise.amende_au_titre_du_manquement = Déterminée contenu 50 €
   assertion cumul_manquements_autorise.issues_candidates_du_I_et_du_manquement = []
 
   # Cas d'essai synthétique : cumul III (50 €) et IV bis absent (Absent) -> Indéterminée, 2 issues.
-  définition cumul_manquements_absent.date_d_application égal à |2026-02-21|
+  définition cumul_manquements_absent.date_d_application égal à |2026-12-15|
   définition cumul_manquements_absent.fait_du_I égal à AucunFaitDuI
   définition cumul_manquements_absent.manquement égal à FactureNonÉlectronique
   définition cumul_manquements_absent.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -2726,7 +3209,8 @@ champ d'application TestAmendeFacturation1737:
   définition cumul_manquements_absent.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition cumul_manquements_absent.persistance_constatée égal à faux
   définition cumul_manquements_absent.première_infraction_sur_quatre_années égal à faux
-  définition cumul_manquements_absent.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_manquements_absent.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_manquements_absent.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion cumul_manquements_absent.amende_au_titre_du_manquement = Indéterminée
   assertion cumul_manquements_absent.issues_candidates_du_I_et_du_manquement = [
     AmendeFacturation1737Issue { -- au_titre_du_I: Nulle -- au_titre_du_manquement: Déterminée contenu 50 € };
@@ -2734,7 +3218,7 @@ champ d'application TestAmendeFacturation1737:
   ]
 
   # Cas d'essai synthétique : I indéterminé ([0 €, 50 €]) + cumul I/III autorisé + cumul III/IV bis refusé -> 4 issues candidates.
-  définition cumul_i_indet_et_manquements.date_d_application égal à |2026-02-21|
+  définition cumul_i_indet_et_manquements.date_d_application égal à |2026-12-15|
   définition cumul_i_indet_et_manquements.fait_du_I égal à TransactionNonFacturée
   définition cumul_i_indet_et_manquements.manquement égal à FactureNonÉlectronique
   définition cumul_i_indet_et_manquements.montant_des_sommes_ou_de_la_facture égal à 1 000 €
@@ -2762,7 +3246,8 @@ champ d'application TestAmendeFacturation1737:
   définition cumul_i_indet_et_manquements.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition cumul_i_indet_et_manquements.persistance_constatée égal à faux
   définition cumul_i_indet_et_manquements.première_infraction_sur_quatre_années égal à faux
-  définition cumul_i_indet_et_manquements.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_i_indet_et_manquements.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_i_indet_et_manquements.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion cumul_i_indet_et_manquements.amende_au_titre_du_I = Indéterminée
   assertion cumul_i_indet_et_manquements.amende_au_titre_du_manquement = Indéterminée
   assertion cumul_i_indet_et_manquements.etats_candidats_au_titre_du_I = [Déterminée contenu 0 €; Déterminée contenu 50 €]
@@ -2775,7 +3260,7 @@ champ d'application TestAmendeFacturation1737:
   ]
 
   # Cas d'essai synthétique : deux manquements du même type (MêmeTypeDeManquement) -> pas de cumul, 50 €.
-  définition cumul_meme_type_manquement.date_d_application égal à |2026-02-21|
+  définition cumul_meme_type_manquement.date_d_application égal à |2026-09-01|
   définition cumul_meme_type_manquement.fait_du_I égal à AucunFaitDuI
   définition cumul_meme_type_manquement.manquement égal à FactureNonÉlectronique
   définition cumul_meme_type_manquement.montant_des_sommes_ou_de_la_facture égal à 0 €
@@ -2803,14 +3288,15 @@ champ d'application TestAmendeFacturation1737:
   définition cumul_meme_type_manquement.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition cumul_meme_type_manquement.persistance_constatée égal à faux
   définition cumul_meme_type_manquement.première_infraction_sur_quatre_années égal à faux
-  définition cumul_meme_type_manquement.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_meme_type_manquement.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition cumul_meme_type_manquement.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion cumul_meme_type_manquement.amende_au_titre_du_manquement = Déterminée contenu 50 €
   assertion cumul_meme_type_manquement.issues_candidates_du_I_et_du_manquement = []
 
-  # Cas d'essai synthétique : lendemain d'entrée en vigueur (2026-02-22) -> 50 €.
+  # Cas d'essai synthétique : lendemain d'entrée en vigueur (2026-02-22), manquement II -> 15 €.
   définition validite_2026_02_22.date_d_application égal à |2026-02-22|
   définition validite_2026_02_22.fait_du_I égal à AucunFaitDuI
-  définition validite_2026_02_22.manquement égal à FactureNonÉlectronique
+  définition validite_2026_02_22.manquement égal à OmissionOuInexactitudeFacture
   définition validite_2026_02_22.montant_des_sommes_ou_de_la_facture égal à 0 €
   définition validite_2026_02_22.transaction_comptabilisée égal à faux
   définition validite_2026_02_22.vente_au_détail_ou_prestation_de_services égal à faux
@@ -2830,14 +3316,15 @@ champ d'application TestAmendeFacturation1737:
   définition validite_2026_02_22.appréciation_cumul_des_manquements_II_III_IV_bis égal à Absent
   définition validite_2026_02_22.autre_manquement_en_jeu égal à AucunAutre
   définition validite_2026_02_22.amendes_déjà_appliquées_dans_l_année_civile égal à 0 €
-  définition validite_2026_02_22.nombre_de_factures_concernées égal à 1
-  définition validite_2026_02_22.nombre_d_omissions_sur_la_facture égal à 0
-  définition validite_2026_02_22.montant_mentionné_ou_dû_sur_la_facture égal à 0 €
+  définition validite_2026_02_22.nombre_de_factures_concernées égal à 0
+  définition validite_2026_02_22.nombre_d_omissions_sur_la_facture égal à 1
+  définition validite_2026_02_22.montant_mentionné_ou_dû_sur_la_facture égal à 200 €
   définition validite_2026_02_22.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition validite_2026_02_22.persistance_constatée égal à faux
   définition validite_2026_02_22.première_infraction_sur_quatre_années égal à faux
-  définition validite_2026_02_22.réparée_spontanément_ou_dans_trente_jours égal à faux
-  assertion validite_2026_02_22.amende_au_titre_du_manquement = Déterminée contenu 50 €
+  définition validite_2026_02_22.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition validite_2026_02_22.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
+  assertion validite_2026_02_22.amende_au_titre_du_manquement = Déterminée contenu 15 €
 
   # Cas d'essai synthétique : dernier jour valide (2026-12-31) -> 50 €.
   définition validite_2026_12_31.date_d_application égal à |2026-12-31|
@@ -2868,6 +3355,7 @@ champ d'application TestAmendeFacturation1737:
   définition validite_2026_12_31.nombre_de_mises_en_demeure_infructueuses égal à 0
   définition validite_2026_12_31.persistance_constatée égal à faux
   définition validite_2026_12_31.première_infraction_sur_quatre_années égal à faux
-  définition validite_2026_12_31.réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition validite_2026_12_31.infraction_du_I_réparée_spontanément_ou_dans_trente_jours égal à faux
+  définition validite_2026_12_31.manquement_réparé_spontanément_ou_dans_trente_jours égal à faux
   assertion validite_2026_12_31.amende_au_titre_du_manquement = Déterminée contenu 50 €
 ```
