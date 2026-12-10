@@ -792,14 +792,20 @@ function coordSegmentRegexFor(knownCodes?: ReadonlyArray<ImpactCodeOption>): Reg
   return cached
 }
 
-const ABBREV_DOT_BEFORE_RE = /(?:^|[\s'’(-])(?:[LRDA]\*?|LO|art|al|cf|n°|etc)$/iu
+const ARTICLE_PREFIX_DOT_RE = /(?:^|[\s'’(-])(?:[LRDA]\*?|LO)$/iu
+const ABBREV_NUM_DOT_RE = /(?:^|[\s'’(-])(?:art|al|cf|n°)$/iu
+const AFTER_PREFIX_DIGIT_RE = /^\s*\d/
+const AFTER_ART_REF_RE = /^\s*(?:[LRDA]\*?\.?\s*)?\d/iu
 
 function lastSentenceStop(text: string): number {
   let stop = text.lastIndexOf(';')
   let idx = text.lastIndexOf('. ')
   while (idx >= 0) {
     const before = text.slice(Math.max(0, idx - 12), idx)
-    if (!ABBREV_DOT_BEFORE_RE.test(before)) {
+    const after = text.slice(idx + 2, idx + 16)
+    const isArticlePrefix = ARTICLE_PREFIX_DOT_RE.test(before) && AFTER_PREFIX_DIGIT_RE.test(after)
+    const isAbbrevRef = ABBREV_NUM_DOT_RE.test(before) && AFTER_ART_REF_RE.test(after)
+    if (!isArticlePrefix && !isAbbrevRef) {
       if (idx > stop) stop = idx
       break
     }

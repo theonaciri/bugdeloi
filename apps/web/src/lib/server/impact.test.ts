@@ -228,6 +228,11 @@ describe('isHistoricalContext', () => {
       'À titre transitoire, les dispositions de l’article L. 521-1 et de l’article L. 521-2 restent applicables.'
     const q5212 = t8.indexOf('article L. 521-2')
     expect(isHistoricalContext(t8, q5212, q5212 + 16, CODES).historical).toBe(true)
+
+    // Fin de phrase après une lettre de subdivision (« annexe A. L'article 197 ») : coupe bien la phrase.
+    const t9 = "Les dispositions transitoires figurent à l'annexe A. L'article 197 s'applique."
+    const q197 = t9.indexOf('article 197')
+    expect(isHistoricalContext(t9, q197, q197 + 11, CODES).historical).toBe(false)
   })
 })
 
