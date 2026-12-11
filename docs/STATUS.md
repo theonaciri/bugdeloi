@@ -44,6 +44,21 @@
 
 ## Journal des décisions
 
+- 2026-12-11 — Accueil, mosaïque des articles. Le sigle et le titre LEGI sont visibles ensemble.
+  Les liens et les cases ouvrent la carte par sigle. Les hauteurs des libellés suivent le retour
+  à la ligne et le chargement des polices. Famille openai, gpt-6.3-astra.
+
+- 2026-12-11 — Fusions administratives après CI technique verte, avec dérogation CodeRabbit
+  demandée par le mainteneur (openai, gpt-6.3-astra). #324 `ca6d53db341e04a13a00b4632f41d85c96582fa8`,
+  #320 `b2a450e074707d1f96d5778c13a20e061ba53212`, #306 `b14669dbe77bbce310e107d8cdde6fa3a0423ab3`.
+  261 tests sur les branches réunies. Le différentiel couvre 12 000 foyers, les quatre contestations
+  N4 restent affichées. Les textes non codifiés exigent une ingestion distincte.
+  Balayage 39 sur huit codes, 37 829 articles, 26 retraits automatiques pour correction du détecteur.
+  Rejeu identique de F-2026-4118 et F-2026-4218. La mention du II de L223-1 apparaît dans R225-2
+  dès LEGIARTI000037302645@2019-01-01. Aucun marqueur II dans LEGIARTI000036749888@2018-03-30.
+  Balayage 40, 294 candidats de subdivision dont un dans le Code de la route. F-2026-4375 rejoué
+  à l’identique sur la même base (indice moyen, candidat, sans reproduction indépendante).
+
 - 2026-12-11 — **Relecture de la PR #318** (OpenAI, GPT-6). Le glossaire explique le noyau de Lean.
   Une désignation comme « code du travail précité » reste attachée à la dernière citation.
   Les versions des détecteurs de définitions, de décrets et de subdivisions suivent aussi ce changement.
