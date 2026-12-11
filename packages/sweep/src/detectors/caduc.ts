@@ -2,29 +2,13 @@ import type { FindingSignal } from '@bugdeloi/core/findings'
 import { legifranceArticleUrl } from '@bugdeloi/core/legi'
 import { legalUnit, versionRef } from '../certificate.ts'
 import { extractCitations } from '../citations.ts'
+import { DATE, dateOf, daysBetween, END, lowerKeepingOffsets, YEAR } from '../dates.ts'
 import { excerptAround } from '../text.ts'
 import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
 
 export const NAME = 'caduc'
-export const VERSION = '1.0.0'
+export const VERSION = '1.1.0'
 
-const MONTHS = [
-  'janvier',
-  'f[ée]vrier',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'ao[ûu]t',
-  'septembre',
-  'octobre',
-  'novembre',
-  'd[ée]cembre',
-]
-const YEAR = '[1-9]\\d{3}'
-const DATE = `(?<day>1er|\\d{1,2}) (?<month>${MONTHS.join('|')}) (?<year>${YEAR})`
-const END = '(?![\\p{L}\\p{N}])'
 const EXPIRIES = new RegExp(
   `(?<![\\p{L}])(?:(?:jusqu'(?:au|à(?: la date du)?)|(?<before>avant le)) ${DATE}|(?:jusqu'en|jusqu'à l'imposition des revenus de|au titre des ann[ée]es ${YEAR} [àa]) (?<lastYear>${YEAR}))${END}`,
   'gu',
@@ -43,8 +27,6 @@ const ABBREVIATED_CITATION = /\bart\. ?(?:[lrda]\. ?)?(?:\d+(?:-\d+)*(?: [a-z]+)
 const EUROS = /€|(?<!\p{L})euros?(?!\p{L})/u
 const TRANSITIONAL =
   /(?:\ben vigueur[, ]+|\b(?:plans?|comptes?) d'[ée]pargne(?:[- ]logement)?(?: (?:mentionn[ée]s?|vis[ée]s?) [^;]{1,100})? ouverts? |\bemprunts? contract[ée]s? |\bavances? remboursables? [ée]mises? |\bprimes? vers[ée]es? )$/u
-const MONTH_PATTERNS = MONTHS.map((month) => new RegExp(`^${month}$`, 'u'))
-
 type Subtype = 'periode_echue' | 'montant_en_francs'
 
 interface Match {
@@ -57,18 +39,6 @@ interface Expiry extends Match {
   expiry: string
   before: boolean
   transitional_context: boolean
-}
-
-function dateOf(groups: Record<string, string | undefined>): string | undefined {
-  // Une année seule est échue une fois l'année civile terminée.
-  if (groups.lastYear) return `${groups.lastYear}-12-31`
-  if (!groups.year || !groups.month || !groups.day) return undefined
-
-  const month = MONTH_PATTERNS.findIndex((pattern) => pattern.test(groups.month ?? '')) + 1
-  const day = groups.day.replace('er', '').padStart(2, '0')
-  const date = `${groups.year}-${String(month).padStart(2, '0')}-${day}`
-  const parsed = new Date(`${date}T00:00:00Z`)
-  if (Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(date)) return date
 }
 
 const READINGS: Record<Subtype, string> = {
@@ -102,9 +72,7 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
       return start
     })
     const original = source.contentText
-    // « İ » devient deux caractères en minuscules. Garder les offsets du texte d'origine.
-    const lower = original.toLowerCase()
-    const text = lower.length === original.length ? lower : original.replaceAll('İ', 'i').toLowerCase()
+    const text = lowerKeepingOffsets(original)
     const locate = (match: RegExpExecArray): Match => {
       const start = match.index
       const end = start + match[0].length
@@ -219,6 +187,7 @@ function buildCandidate(
       matches,
       latest_expiry: latest?.expiry ?? null,
       later_years: laterYears,
+      ...(latest ? { expired_since: latest.expiry, expired_days: daysBetween(latest.expiry, asOf) } : {}),
       urls: { source: legifranceArticleUrl(source.id) },
     },
   }

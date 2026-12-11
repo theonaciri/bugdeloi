@@ -82,6 +82,12 @@ export interface SectionIndex {
 }
 
 const sectionIndexes = new WeakMap<SweepContext, SectionIndex>()
+const contextDbs = new WeakMap<SweepContext, Db>()
+
+/** Base dont le contexte a été chargé : pour les détecteurs qui lisent l'historique des versions. */
+export function dbOf(ctx: SweepContext): Db | undefined {
+  return contextDbs.get(ctx)
+}
 
 /** Index des sections LEGI associé au contexte, si les sections ont été chargées. */
 export function sectionIndexOf(ctx: SweepContext): SectionIndex | undefined {
@@ -537,6 +543,7 @@ export async function loadContext(db: Db): Promise<SweepContext> {
     endOfLife: endRows.map(strip),
   })
 
+  contextDbs.set(ctx, db)
   const sqlInForce = new Set(contents.map((c) => c.id))
   const jsInForce = new Set(ctx.inForce.map((v) => v.id))
   const diff =
