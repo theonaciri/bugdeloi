@@ -1,0 +1,52 @@
+import { expect, test } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { n4ContestFlags, runN4Checks } from './check-n4.ts'
+
+test('une objection ouverte écarte les quatre articles du noyau IR de la promotion', () => {
+  const result = runN4Checks('corpus', new Date('2026-12-11T00:00:00Z'), 'redteam/noyau_ir.yaml')
+  expect(result.errors).toEqual([])
+  expect(result.eligibleN4).toEqual([])
+  expect(result.pendingN4).toEqual([])
+  expect(result.contestedN4.map(({ legiarti }) => legiarti)).toEqual([
+    'LEGIARTI000054373592',
+    'LEGIARTI000033817781',
+    'LEGIARTI000053542636',
+    'LEGIARTI000051219510',
+  ])
+})
+
+test('retirer l’objection ne rend pas le différentiel interne éligible au N4', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bdl-test-n4-'))
+  try {
+    writeFileSync(
+      join(dir, 'noyau_ir.yaml'),
+      `id: noyau
+module: Noyau_ir
+legal_units: [LEGIARTI000053542636]
+differential_report: replications/c0.6/differential-summary.json
+mutation_report: replications/c0.6/mutation-summary.json
+redteam_opened_at: "2026-11-26T02:12:00Z"
+`,
+    )
+    const result = runN4Checks(dir, new Date('2026-12-11T00:00:00Z'), 'noyau_ir.yaml')
+    expect(result.errors).toEqual([
+      'noyau_ir.yaml : differential_report indique une comparaison sans implémentation indépendante.',
+    ])
+    expect(result.eligibleN4).toEqual([])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('la clôture ne retire que le drapeau posé par le dossier N4', () => {
+  const added = n4ContestFlags(['refuted'], false, true)
+  expect(added).toEqual({ flags: ['refuted', 'contested'], addedByN4: true })
+  expect(n4ContestFlags(added.flags, added.addedByN4, true)).toEqual(added)
+  expect(n4ContestFlags(added.flags, added.addedByN4, false).flags).toEqual(['refuted'])
+
+  const preexisting = n4ContestFlags(['contested'], false, true)
+  expect(preexisting.addedByN4).toBe(false)
+  expect(n4ContestFlags(preexisting.flags, preexisting.addedByN4, false).flags).toEqual(['contested'])
+})

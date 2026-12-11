@@ -22,3 +22,16 @@ Balayage déterministe au pas de **1 €** de `0 €` à `200 000 €` de revenu
 - **29 594 €** : 43,58 % → 30,00 % (Sortie de la décote (retour au taux du barème))
 - **84 577 €** : 30,00 % → 41,00 % (Changement de tranche du barème (30 % → 41 %))
 - **181 917 €** : 41,00 % → 45,00 % (Changement de tranche du barème (41 % → 45 %))
+
+## Rejeu du Catala actuel
+
+- `bun replications/c0.6/differential.ts` compare le Catala compilé à une lecture rationnelle interne
+  sur 10 000 foyers, dont 516 cas de revenu ciblés. Il relève 0 écart sur les huit sorties.
+- `bun replications/c0.6/mutation.ts` modifie les règles Catala et lance `clerk typecheck` puis
+  `clerk test` pour chaque mutant. Les 23 tests détectent 14 mutants sur 16 (87,50 %).
+
+Les deux rapports épinglent la révision, le contenu de la source et l’image Catala. Le calcul
+rationnel interne et le calcul TypeScript ont évolué avec la traduction. Le différentiel
+indépendant avec le code M couvre 1 794 foyers. Le [dossier N4 du noyau IR](../../corpus/redteam/noyau_ir.yaml)
+reste contesté. Les chiffres ci-dessus décrivent des échantillons. Le tableau historique du
+balayage en tête de page correspond aux règles d’arrondi antérieures à la correction #283.

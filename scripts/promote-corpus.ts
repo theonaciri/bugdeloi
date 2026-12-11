@@ -21,7 +21,7 @@ import {
   legalText,
 } from '../packages/db/src/index.ts'
 import { runInSandbox } from '../packages/runner/src/index.ts'
-import { runN4Checks } from './check-n4.ts'
+import { n4ContestFlags, runN4Checks } from './check-n4.ts'
 import { runOracleChecks } from './check-oracles.ts'
 import { stagedPath, withStagedCorpus } from './stage-corpus.ts'
 
@@ -166,7 +166,7 @@ try {
 
   if (checkOnly) {
     console.log(
-      `\n[OK --check-only] ${promoted.length} articles vérifiés (N1 anti-doublon + verbatim LEGI + N2 clerk test), ${oracleRes.eligibleN3.length} articles éligibles N3 (${oracleRes.executedCases} cas d'oracle), ${n4Res.eligibleN4.length} éligibles N4 (${n4Res.pendingN4.length} en red team 7 j).`,
+      `\n[OK --check-only] ${promoted.length} articles vérifiés (N1 anti-doublon + verbatim LEGI + N2 clerk test), ${oracleRes.eligibleN3.length} articles éligibles N3 (${oracleRes.executedCases} cas d'oracle), ${n4Res.eligibleN4.length} éligibles N4 (${n4Res.pendingN4.length} en red team 7 j, ${n4Res.contestedN4.length} contestés).`,
     )
     process.exit(0)
   }
@@ -175,6 +175,7 @@ try {
   const HIGHER_THAN_N3 = new Set(['N4', 'REF'])
   const eligibleN3ById = new Map(oracleRes.eligibleN3.map((e) => [e.legiarti, e]))
   const n4ById = new Map([...n4Res.eligibleN4, ...n4Res.pendingN4].map((e) => [e.legiarti, e]))
+  const contestedN4ById = new Map(n4Res.contestedN4.map((e) => [e.legiarti, e]))
   const promotedN2: typeof promoted = []
   const promotedN3: { id: string; code: string; num: string; cases: number; sources: string[] }[] = []
   const promotedN4: { id: string; code: string; num: string; mutationPct: number; diffCases: number }[] = []
@@ -187,6 +188,7 @@ try {
       .select({
         articleId: articleStatus.articleId,
         level: articleStatus.level,
+        flags: articleStatus.flags,
         evidence: articleStatus.evidence,
       })
       .from(articleStatus)
@@ -205,19 +207,28 @@ try {
           : {}
       const n3Info = eligibleN3ById.get(art.id)
       const n4Info = n4ById.get(art.id)
+      const contestation = contestedN4ById.get(art.id)
+      const { flags, addedByN4 } = n4ContestFlags(
+        current?.flags ?? [],
+        prevEvidence.n4_contest_flag_added === true,
+        !!contestation,
+      )
       const nextLevel =
-        n3Info && n4Info?.eligible
-          ? current && current.level === 'REF'
-            ? current.level
-            : 'N4'
-          : n3Info
-            ? current && HIGHER_THAN_N3.has(current.level)
+        current && flags.includes('contested')
+          ? current.level
+          : n3Info && n4Info?.eligible
+            ? current && current.level === 'REF'
               ? current.level
-              : 'N3'
-            : current && HIGHER_THAN_N2.has(current.level)
-              ? current.level
-              : 'N2'
-      if (!current || current.level === 'N0' || current.level === 'N1') promotedN2.push(art)
+              : 'N4'
+            : n3Info
+              ? current && HIGHER_THAN_N3.has(current.level)
+                ? current.level
+                : 'N3'
+              : current && HIGHER_THAN_N2.has(current.level)
+                ? current.level
+                : 'N2'
+      if ((!current || current.level === 'N0' || current.level === 'N1') && nextLevel !== current?.level)
+        promotedN2.push(art)
 
       const evidence: Record<string, unknown> = {
         ...prevEvidence,
@@ -247,6 +258,17 @@ try {
           })
         }
       }
+      if (contestation) {
+        evidence.n4 = {
+          manifest_id: contestation.manifestId,
+          eligible: false,
+          objection: contestation.objection,
+        }
+        evidence.n4_contest_flag_added = addedByN4
+      } else {
+        delete evidence.n4_contest_flag_added
+        if (prevEvidence.n4_contest_flag_added !== undefined) delete evidence.n4
+      }
       if (n4Info) {
         evidence.n4 = {
           manifest_id: n4Info.manifestId,
@@ -274,7 +296,7 @@ try {
         .values({
           articleId: art.id,
           level: nextLevel,
-          contested: false,
+          flags,
           evidence,
           updatedAt: now,
         })
@@ -282,6 +304,7 @@ try {
           target: articleStatus.articleId,
           set: {
             level: nextLevel,
+            flags,
             evidence,
             updatedAt: now,
           },
@@ -348,6 +371,7 @@ try {
         .select({
           articleId: articleStatus.articleId,
           level: articleStatus.level,
+          flags: articleStatus.flags,
           evidence: articleStatus.evidence,
         })
         .from(articleStatus)
@@ -361,7 +385,7 @@ try {
 
       for (const row of inForceAnalyses) {
         const current = statusById.get(row.id)
-        if (current && current.level !== 'N0') continue
+        if (current && (current.level !== 'N0' || current.flags.includes('contested'))) continue
         const prevEvidence =
           current?.evidence && typeof current.evidence === 'object'
             ? (current.evidence as Record<string, unknown>)
