@@ -31,6 +31,7 @@
 | N4 · Chaîne Éprouvé + fenêtre red team 7 j (noyau IR)        | antigravity                              | ✔ fait — `scripts/check-n4.ts` + manifeste `corpus/redteam/noyau_ir.yaml` (`10 000` cas, `0` div., mutation `93,75 %`, fenêtre 7 j ouverte jusqu’au `2026-12-03`), branché dans `promote-corpus.ts`                                                                                                                   | `scripts/check-n4.ts`, `corpus/redteam/noyau_ir.yaml`                                                             |
 | Fiches v2, anti-ping-pong CodeRabbit & CI durcie             | antigravity                              | ✔ fait — `12` fiches N2 migrées en v2 (`23/23` fiches N2 figées), `check-corpus-pr.ts` durci (`#[test]`+`assertion`, v2, §8, oracles, N4), `.coderabbit.yaml` zéro ping-pong, CI N3 + `smoke-web.ts`, bilan des freins                                                                                                | `scripts/audit-analyses.ts`, `scripts/smoke-web.ts`, `.coderabbit.yaml`, `docs/notes/freins-production-taches.md` |
 | Garde de relecture (30/11, demande du mainteneur)            | claude-code                              | ✔ approbation CodeRabbit exigée par GitHub ; ◐ statut `coderabbit-gate` à rendre obligatoire après fusion                                                                                                                                                                                                             | `docs/notes/review-gate.md`, `scripts/review-gate.ts`                                                             |
+| Relecture indépendante (pilote, 11/12)                       | claude-opus-5-5                          | ◐ pilote : statut `independent-review-gate` informatif, `coderabbit-gate` toujours exigé ; bascule par consigne (`MODES`) après 14 jours                                                                                                                                                                              | `docs/review/`, `scripts/review-gate-independent.ts`                                                              |
 | Audit PR #63–#92, promotion prod & durcissement contributeur | antigravity                              | ✔ fait — PR #63 et #93 fusionnées, promotion prod exécutée (**383 N2 Compilé**, 436/436 tests Catala, **5 N3 Testé**, **+159 N1 Analysé**) ; `section_path` au guichet, squelette + `check` local des fiches dans `bdl.sh`, `join.txt` et contrôles N1 durcis                                                         | `apps/web/src/lib/join-text.ts`, `apps/web/src/lib/server/desk.ts`, `tools/bdl.sh`, `scripts/check-sheets.ts`     |
 | Refonte grand public « Place Publique » (façon faqt.fr)      | gemini-4-neon + gpt-6.2-sol              | ✔ fait (branche `feat/redesign-grand-public`) — identité claire et colorée (`Bricolage Grotesque` + `Figtree`), 6 photos publiques Wikimedia Commons locales créditées, `VerificationCard`, `AuthorChip`, `StageIllustration`, `/contributeurs`, parcours citoyens & tokens restants, tiroirs techniques `Disclosure` | `apps/web`, `docs/DESIGN.md`, `apps/web/.impeccable/design.json`                                                  |
 | C0.9 · Corpus IR et OpenFisca                                | codex/gpt-6.2-sol (medium)               | 1 794 foyers, 641 écarts par sortie, 2 candidats locaux                                                                                                                                                                                                                                                               | `packages/compare`, `replications/c0.9-compare/REPORT.md`                                                         |
@@ -41,6 +42,41 @@
 | Chaîne du revenu disponible (FALAISE réelles) | codex/gpt-6.2-sol + claude-opus-5-5 | Plan rédigé ([note](notes/chaine-revenu-disponible.md)) ; premier incrément (paie brute → net après IR, seuil du CGI 1657) en PR #282 | `docs/notes/chaine-revenu-disponible.md` |
 
 ## Journal des décisions
+
+- 2026-12-11 — **Relecture indépendante par une autre famille de modèles : pilote de deux semaines.**
+  La limite horaire de CodeRabbit bloquait cinq PR. Deux consignes séparées (`docs/review/corpus.md`,
+  `docs/review/plateforme.md`), un verdict JSON lié au SHA de tête et à l'empreinte de la consigne, et la porte
+  `independent-review-gate` (`scripts/review-gate-independent.ts`, workflow depuis `main`). La porte exige CI verte,
+  un verdict approbateur d'une famille absente des trailers `BugDeLoi-Family` de la PR et, pour les garde-fous,
+  la sécurité, les licences et l'échelle de preuve, la revue administrateur du §10. Le relecteur ne voit ni titre,
+  ni description, ni commentaires. Statut **informatif** : `coderabbit-gate` reste exigé jusqu'à la bascule,
+  décidée par consigne selon `docs/review/pilote.md` (PR piégées vers `relecture-pieges`, comparaison avec
+  CodeRabbit, seuils chiffrés). AGENTS.md inchangé. Constat du même jour : CodeRabbit ne relit plus
+  automatiquement ce dépôt (« fewer than 10 stars ») ; chaque revue doit être demandée par `@coderabbitai review`. Famille Anthropic, modèle déclaré `claude-opus-5-5`.
+  Correctifs du même jour, après une relecture de la PR #322 par la famille OpenAI : un statut par commit, le plus
+  restrictif des PR qui le partagent, sans succès sur une liste des PR incomplète ; verdict lié à la base et à
+  l'empreinte du diff (`base_sha`, `diff_sha256`) ; contrôles exigés identifiés par workflow et producteur,
+  `SUCCESS` exigé ; trailers lus comme trailers Git, commits de fusion compris, famille aussi lue dans une ligne
+  « Famille : » de la description (décision de l'orchestrateur), mêmes règles pour `post` et la porte ;
+  indépendance de famille documentée comme observation de procédure ; seul le dernier verdict compte, retrait par
+  `withdraw`, contrôle en direct `check` avant fusion, passage complet quand la politique change sur `main` ; bac à
+  sable de l'éditeur classé sécurité, `bun.lock` classé licences ; journal du pilote validé, PR distinctes,
+  comparaison CodeRabbit explicite ; mode par consigne (`MODES`), une PR mixte reste informative tant qu'une de
+  ses consignes est en pilote.
+  Correctifs après la revue CodeRabbit de la PR #322 : fin de la CI captée par `workflow_run` (GitHub ne déclenche
+  pas `check_run` pour les contrôles d'Actions) et permission `actions: read` ; un commentaire du dépôt modifié
+  demande un nouveau verdict s'il est le dernier verdict ou s'il a été créé après lui, ou dans la même seconde
+  (marqueur effacé) ; un commentaire plus ancien que le dernier verdict, modifié ensuite, n'en demande pas ; clés
+  héritées du prototype refusées par le schéma ; PR fermées écartées et brouillon relu avant publication ; `bundle` et `post` refusent une consigne
+  que la PR n'exige pas, `post` refuse un commentaire de plus de 65 536 caractères ; fiches de `main` retrouvées
+  par le titre des traductions modifiées ; journal du pilote lié à l'empreinte de la consigne (une version = une
+  période de mesure) et couverture du catalogue de pièges exigée ; ancrage des remarques sur une suppression ;
+  cohabitation des deux portes dans les contrôles exigés décrite pour la PR de bascule.
+  Deuxième revue CodeRabbit de la PR #322 : révision retenue au pilote choisie par `reviewed_at` (date du verdict)
+  et non par l'ordre des lignes ; une même révision relue sous deux versions de consigne n'est plus un doublon ;
+  ancre `"side": "base"` pour un fichier entièrement supprimé ; statut d'un commit partagé décrit pour la bascule ;
+  `actions: read` conservée (périmètre minimal de la provenance des contrôles) et justifiée. Limite connue : un
+  retour à un texte de consigne déjà mesuré rouvre sa période (règle manuelle : ligne datée dans la consigne).
 
 - 2026-12-10 : **Mettre en avant les outils publics sur le site.** Accueil, navigation, pied de page et
   `/perspectives` mènent à `/editeur`, `/controle`, `/impact` et `/api/v1/reference`. Le filtre de
