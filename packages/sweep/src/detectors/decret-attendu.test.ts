@@ -324,7 +324,7 @@ describe('decret-attendu avec TNC réglementaires', () => {
     expect(byId.get(abbrevConditional.id)?.signal).toBe('moyen')
   })
 
-  test('loadContext charge les liens TNC depuis la connexion fournie (indépendamment de DATABASE_URL)', async () => {
+  test('runDetector fonctionne sur un contexte synthétique indépendamment de DATABASE_URL', async () => {
     const prevUrl = process.env.DATABASE_URL
     process.env.DATABASE_URL = 'postgres://invalid@127.0.0.1:1/nonexistent'
     try {
