@@ -42,6 +42,12 @@
 
 ## Journal des décisions
 
+- 2026-12-11 — Relecture et guidage (openai, gpt-6.3-astra). CodeRabbit est réservé au
+  système de vérification et à ses consignes. Frontend et contributions ordinaires passent par une
+  revue indépendante sans CodeRabbit. La [procédure](notes/review-gate.md)
+  décrit la file GitHub et la minuterie de conseils. Première passe sur les assertions N3 (#162, #193),
+  les champs obligatoires (#306, #320) et le formatage (#303, #321). Installation locale après fusion.
+
 - 2026-12-10 : **Mettre en avant les outils publics sur le site.** Accueil, navigation, pied de page et
   `/perspectives` mènent à `/editeur`, `/controle`, `/impact` et `/api/v1/reference`. Le filtre de
   `/taches` couvre les cinq codes. L’accueil lit le constat `F-2026-2404` en base. `/controle` et
@@ -512,6 +518,10 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- Relecture du 11/12 — Compter les PR distinctes, pas les relances. Une même erreur TypeScript de
+  #306 revient dans six exécutions. Après fusion, actualiser la copie locale de la garde pour éviter
+  de relancer CodeRabbit hors du système de vérification.
 
 - Définitions : une version citée peut commencer et finir entre les projections de deux codes.
   Son texte reste nécessaire pour juger la date de son entrée en vigueur.
