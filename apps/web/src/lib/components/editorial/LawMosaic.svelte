@@ -74,10 +74,12 @@ function colors(): Record<Level, string> {
 
 function compute(width: number): typeof layout {
   if (!codes.length || total === 0) return null
-  const stacked = width < 640
-  const gap = stacked ? 18 : 22
   // Largeur minimale d’un bloc sur grand écran : son titre (« CASF 0 000 articles ») doit y tenir.
   const minWidth = 140
+  const rowGap = 22
+  const minRowWidth = minWidth * codes.length + rowGap * Math.max(0, codes.length - 1)
+  const stacked = width < Math.max(640, minRowWidth)
+  const gap = stacked ? 18 : rowGap
   const targetH = stacked ? 360 : 300
   const usable = stacked ? width : width - gap * (codes.length - 1)
   const pitch = Math.max(3, Math.min(6, Math.floor(Math.sqrt((usable * targetH) / total))))

@@ -304,7 +304,9 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
       <h3 class="text-title font-display font-bold text-ink">Les jalons en ligne</h3>
       <ul class="milestones">
         {#if state}
-          <li>Extension à {formatInt(state.codes)} codes : {state.codeShorts.join(', ')}.</li>
+          <li>
+            Extension à {formatInt(state.codes)} {plural(state.codes, 'code', 'codes')} : {state.codeShorts.join(', ')}.
+          </li>
         {/if}
         <li>
           <a href="/editeur">Bac à sable Catala</a>, exécuté par un service local isolé (<code>bugdeloi-sandbox</code>).

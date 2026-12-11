@@ -138,6 +138,16 @@ const specimen = parseSpecimen(Object.values(specimenFiles)[0])
 /** Constat mis en avant sur l’accueil. Son énoncé, son étape et sa force viennent de la base. */
 const SPOTLIGHT_FINDING_ID = 'F-2026-2404'
 
+function isExpectedSpotlight(
+  preview: Awaited<ReturnType<typeof findingPreviewById>>,
+): preview is NonNullable<Awaited<ReturnType<typeof findingPreviewById>>> {
+  return Boolean(
+    preview &&
+      preview.type === 'FALAISE' &&
+      (preview.detector === 'chaine-revenu' || preview.detector.startsWith('chaine-revenu@')),
+  )
+}
+
 async function specimenLevel(legiarti: string) {
   const [row] = await db()
     .select({ level: articleStatus.level })
@@ -172,7 +182,7 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
     setHeaders({ 'cache-control': CACHE.live })
     return {
       snapshot: snap,
-      spotlight,
+      spotlight: isExpectedSpotlight(spotlight) ? spotlight : null,
       c03,
       contributors: contributors ?? [],
       contributorsAvailable: contributors !== null,

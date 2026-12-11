@@ -47,7 +47,7 @@ const levels = $derived.by(() => {
   return counts
 })
 const totalArticles = $derived((snap?.codes ?? []).reduce((sum, c) => sum + c.inForce, 0))
-const followedCodes = $derived((snap?.codes ?? []).filter((c) => c.ingested))
+const followedCodes = $derived(snap?.codes ?? [])
 // Même somme que /methode#compteur-formalisations : N2 à N4, sans ★.
 const translated = $derived(levels.N2 + levels.N3 + levels.N4)
 const spotlight = $derived(data.spotlight)
