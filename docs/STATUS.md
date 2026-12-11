@@ -42,6 +42,12 @@
 
 ## Journal des décisions
 
+- 2026-12-11 : **Corriger 16 renvois probablement faux et situer le projet sur l'accueil.** L'étalonnage face à
+  Lexifina a relevé, chez nous, un article d'un règlement européen lu comme un article du CGI et un tableau de
+  concordance lu comme des renvois. `ref-morte-texte@1.1.2` les écarte ; le prochain balayage les retire. L'accueil
+  compare sur trois extraits sourcés (Lexifina, chiLEAN) ; les extraits externes sont épinglés à un commit, nos comptes
+  viennent de la base. Famille Anthropic, modèle déclaré `claude-sonnet-5-5`.
+
 - 2026-12-09 — **Rechercher le franchissement du recouvrement sur les bruts de décembre.**
   `chaine-revenu@1.1.0` simule les paies de décembre de 2 000 € à 2 250 € avec OpenFisca
   puis retient le premier recouvrement positif de Catala. Le balayage à blanc trouve une baisse
