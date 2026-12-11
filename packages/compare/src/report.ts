@@ -114,7 +114,8 @@ Mlang \`${s.pins.oracle_versions.mlang_commit}\`.
 
 [L’audit N4](AUDIT-N4.md) reprend les 508 écarts historiques sur les mêmes foyers avant et après
 la correction. Les niveaux ci-dessous sont ceux enregistrés en base au moment de ce relevé.
-La comparaison sur cet échantillon ne constitue pas un dossier N4.`
+La comparaison sur cet échantillon ne constitue pas un dossier N4.
+Le [différentiel élargi](DIFFERENTIAL-10K.md) porte sur un autre échantillon de 12 000 foyers.`
         : ''
     }
 

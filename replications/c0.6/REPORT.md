@@ -33,6 +33,10 @@ Balayage déterministe historique au pas de **1 €** de `0 €` à `200 000 €
   `clerk test` pour chaque mutant. Les 23 tests détectent 15 mutants sur 18 (83,33 %).
 
 Les deux rapports épinglent la révision, le contenu de la source et l’image Catala. Le calcul
-rationnel interne et le calcul TypeScript ont évolué avec la traduction. Le différentiel
-indépendant avec le code M couvre 1 794 foyers. Le [dossier N4 du noyau IR](../../corpus/redteam/noyau_ir.yaml)
-reste contesté. Les chiffres ci-dessus décrivent des échantillons.
+rationnel interne et le calcul TypeScript ont évolué avec la traduction.
+
+[L’audit C0.10](../c0.10-dgfip/AUDIT-N4.md) reprend 1 794 foyers historiques. Le
+[différentiel élargi](../c0.10-dgfip/DIFFERENTIAL-10K.md) compare Catala au code M sur
+12 000 foyers. Sa suite de mutations distincte détecte 14 mutants sur 16 (87,5 %).
+Ces échantillons et ces scores ne se cumulent pas.
+Le [dossier N4 du noyau IR](../../corpus/redteam/noyau_ir.yaml) reste contesté.

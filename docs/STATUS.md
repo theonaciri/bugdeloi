@@ -28,7 +28,7 @@
 | Refonte pédagogique · tâches, Kanban, Hémicycle              | claude-opus-5-5 (orchestrateur)          | ✔ fait — `/taches` liste unique, `/taches/[id]` parcours, `/live` Kanban, accueil et `/methode` refaits, événements `desk.*`                                                                                                                                                                                          | `apps/web`, `PRODUCT.md`, `docs/DESIGN.md`                                                                        |
 | J6 · Doctrine BOFiP côte à côte                              | claude-sonnet-5-5 (high) + gemini-4-neon | ✔ fait — index BOFiP (`18` articles, `29` références) affiché séparément sur `/article/[legiarti]`                                                                                                                                                                                                                    | `corpus/doctrine/`, `apps/web`                                                                                    |
 | N3 · Chaîne d’oracles YAML → Catala + rôle `oracle`          | antigravity                              | ✔ fait — validateur + générateur `#[test]` (`> Module` et `> Inclusion:`), rôle `oracle` ouvert au guichet (`/desk/next`, `/taches`), **5 articles N3 Testé** (CGI 193, 194, 197, 1657 via OpenFisca `177.1.4`, CGI 278 via BOFiP)                                                                                    | `packages/core/src/oracles.ts`, `scripts/check-oracles.ts`, `corpus/oracles/`                                     |
-| N4 · Noyau IR 2026                                           | openai / gpt-6.2-sol                     | 🟠 Contesté. C0.6 : 10 000 cas sur Catala compilé face à une lecture interne, 0 écart, 15/18 mutations détectées. C0.10 : 1 794 foyers indépendants, sous le minimum de 10 000.                                                                                                                                       | `corpus/redteam/noyau_ir.yaml`, `replications/c0.10-dgfip/AUDIT-N4.md`                                            |
+| N4 · Noyau IR 2026                                           | openai / gpt-6.2-sol                     | 🟠 Contesté. C0.6 : 10 000 cas sur Catala compilé face à une lecture interne, 0 écart, 15/18 mutations détectées. C0.10 élargi : 12 000 foyers face au code M, 0 écart hors tolérance, 14/16 mutations détectées.                                                                                                     | `corpus/redteam/noyau_ir.yaml`, `replications/c0.10-dgfip/AUDIT-N4.md`                                            |
 | Fiches v2, anti-ping-pong CodeRabbit & CI durcie             | antigravity                              | ✔ fait — `12` fiches N2 migrées en v2 (`23/23` fiches N2 figées), `check-corpus-pr.ts` durci (`#[test]`+`assertion`, v2, §8, oracles, N4), `.coderabbit.yaml` zéro ping-pong, CI N3 + `smoke-web.ts`, bilan des freins                                                                                                | `scripts/audit-analyses.ts`, `scripts/smoke-web.ts`, `.coderabbit.yaml`, `docs/notes/freins-production-taches.md` |
 | Garde de relecture (30/11, demande du mainteneur)            | claude-code                              | ✔ approbation CodeRabbit exigée par GitHub ; ◐ statut `coderabbit-gate` à rendre obligatoire après fusion                                                                                                                                                                                                             | `docs/notes/review-gate.md`, `scripts/review-gate.ts`                                                             |
 | Audit PR #63–#92, promotion prod & durcissement contributeur | antigravity                              | ✔ fait — PR #63 et #93 fusionnées, promotion prod exécutée (**383 N2 Compilé**, 436/436 tests Catala, **5 N3 Testé**, **+159 N1 Analysé**) ; `section_path` au guichet, squelette + `check` local des fiches dans `bdl.sh`, `join.txt` et contrôles N1 durcis                                                         | `apps/web/src/lib/join-text.ts`, `apps/web/src/lib/server/desk.ts`, `tools/bdl.sh`, `scripts/check-sheets.ts`     |
@@ -103,6 +103,13 @@
   revue indépendante sans CodeRabbit. La [procédure](notes/review-gate.md)
   décrit la file GitHub et la minuterie de conseils. Première passe sur les assertions N3 (#162, #193),
   les champs obligatoires (#306, #320) et le formatage (#303, #321). Installation locale après fusion.
+
+- 2026-12-11. **PR #320 après #321 (`6006cd41`) et #317 (`5a55d5b7`).** Maintien de
+  l’objection sur les quatre articles. La fenêtre du 26/11 précède la correction #283.
+  Les entrées du différentiel élargi sont choisies avec le calcul TypeScript interne,
+  en euros entiers. La couverture de tous les seuils et l’indépendance de la chaîne
+  restent à établir. Le simulateur conserve les chiffres C0.6 (15/18 mutants).
+  La suite C0.10 élargie mesure 14/16 sur d’autres mutations. Famille OpenAI, GPT-6.
 
 - 2026-12-10 : **Mettre en avant les outils publics sur le site.** Accueil, navigation, pied de page et
   `/perspectives` mènent à `/editeur`, `/controle`, `/impact` et `/api/v1/reference`. Le filtre de
@@ -534,6 +541,25 @@
 - 2026-11-26 — `syntaxe@1.1.0` reconnaît les marqueurs comme `l2°)` en tête d’alinéa. Le balayage CSS
   n° 10 a retiré F-2026-1128 (`withdrawn`) et conservé les deux autres constats SYNTAXE du code.
   Le lien Légifrance de la fiche s’ouvre dans un nouvel onglet.
+
+- 2026-12-11 — **PR #320, suivi de relecture** (OpenAI, GPT-6). Le résultat local inclut
+  l’image exécutée, sans modifier la réponse HTTP ni attribuer une image à une panne de lancement.
+  Le contrôle des assertions accepte les déclarations multilignes et traite les attributs répétés
+  sans reparcourir leur suffixe. Les 120 cas à revenu nul étaient inclus à tort dans les 4 860 cas
+  annoncés aux seuils. Cette correction de comptage ne lève pas la contestation de #317.
+
+- 2026-12-11 — **Preuves du noyau IR rejouées et garde-fous soumis à des mutants.** Sur le noyau
+  actuel : 12 000 foyers contre le code M (revenus 2025), dont 4 740 aux seuils à ± 1 € et 120 à revenu nul, 0 écart
+  au-delà des tolérances de C0.10 ; 14 mutants détectés sur 16
+  ([différentiel](../replications/c0.10-dgfip/DIFFERENTIAL-10K.md)). Le
+  [balayage euro par euro](../replications/c0.6/exhaustive-cliff-report.json) de 0 € à 1 M€ compte
+  599, 1 003 et 1 003 baisses du revenu net (célibataire, couple, couple avec deux enfants), dont une
+  par profil au seuil de 61 € ; les autres valent 1 € et viennent des arrondis du CGI 1657, 1. Ce sont
+  des comptes, pas des probabilités. Les mutants ont trouvé deux trous dans `check-corpus-pr.ts`
+  (assertion retirée d'un seul `#[test]`, texte modifié dans une traduction sans fiche), corrigés ;
+  `bun scripts/test-safeguards.ts` rejoue les mutants. La fenêtre de red team du noyau garde sa date du
+  26/11 alors que #283 a changé ses arrondis depuis : à trancher par l'orchestrateur. Famille
+  Anthropic, modèle déclaré `claude-sonnet-5-5`.
 
 | Date       | Décision                                                                                                                                                     | Raison                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |

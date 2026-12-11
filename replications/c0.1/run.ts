@@ -2,7 +2,7 @@
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { createDb, event, replicationRun } from '@bugdeloi/db'
-import { readImageLock, runInSandbox } from '@bugdeloi/runner'
+import { readImageLock, runInSandbox, type SandboxResult } from '@bugdeloi/runner'
 import { buildErrors, firstDiagnostic, parseClerkReport } from './report.ts'
 import { source, sourceCommit, sourceUrl, withSource, writeJson } from './source.ts'
 
@@ -34,7 +34,7 @@ async function replay(workdir: string, folder: string, raw: string) {
     folder,
   ]
   const startedAt = new Date()
-  let run: Awaited<ReturnType<typeof runInSandbox>>
+  let run: SandboxResult
   try {
     run = await runInSandbox({ workdir, command, ...limits })
   } catch (error) {

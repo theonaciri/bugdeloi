@@ -17,6 +17,7 @@ Mlang `66f6b37308c0dfeb3bb24c8af7952a522452a1af`.
 [L’audit N4](AUDIT-N4.md) reprend les 508 écarts historiques sur les mêmes foyers avant et après
 la correction. Les niveaux ci-dessous sont ceux enregistrés en base au moment de ce relevé.
 La comparaison sur cet échantillon ne constitue pas un dossier N4.
+Le [différentiel élargi](DIFFERENTIAL-10K.md) porte sur un autre échantillon de 12 000 foyers.
 
 - `LEGIARTI000054373592@2026-07-01` (N4)
 - `LEGIARTI000033817781@2018-01-01` (N4)
