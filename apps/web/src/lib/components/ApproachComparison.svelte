@@ -2,6 +2,7 @@
 // Les citations de loi sont des extraits LEGI et les signalements viennent de fichiers publics épinglés :
 // un extrait n'est modifié qu'après relecture de sa source. Les comptes BugDeLoi viennent de la base.
 import { ArrowRight } from '@lucide/svelte'
+import Term from '#lib/components/Term.svelte'
 import { findingListHref } from '#lib/finding-links.ts'
 import { formatInt } from '#lib/format.ts'
 
@@ -128,7 +129,7 @@ const CHILEAN = 'https://github.com/maria-rcks/chiLEAN/blob/5199d14b962422229d26
           <mark class="misread">seis años</mark> ».
         </p>
         <p>
-          Dans chiLEAN, le noyau de Lean confirme que ces mots figurent dans le texte, et que 4 diffère de 6. Il ne dit
+          Dans chiLEAN, le <Term id="noyau-lean">noyau de Lean</Term> confirme que ces mots figurent dans le texte, et que 4 diffère de 6. Il ne dit
           pas que deux règles s’appliquent à la même personne.
         </p>
         <p>

@@ -42,11 +42,21 @@
 
 ## Journal des décisions
 
+- 2026-12-11 — **Relecture de la PR #318** (OpenAI, GPT-6). Le glossaire explique le noyau de Lean.
+  Une désignation comme « code du travail précité » reste attachée à la dernière citation.
+  Les versions des détecteurs de définitions, de décrets et de subdivisions suivent aussi ce changement.
+
 - 2026-12-11 : **Corriger 16 renvois probablement faux et situer le projet sur l'accueil.** L'étalonnage face à
   Lexifina a relevé, chez nous, un article d'un règlement européen lu comme un article du CGI et un tableau de
   concordance lu comme des renvois. `ref-morte-texte@1.1.2` les écarte ; le prochain balayage les retire. L'accueil
   compare sur trois extraits sourcés (Lexifina, chiLEAN) ; les extraits externes sont épinglés à un commit, nos comptes
   viennent de la base. Famille Anthropic, modèle déclaré `claude-sonnet-5-5`.
+
+- 2026-12-11 — Relecture et guidage (openai, gpt-6.3-astra). CodeRabbit est réservé au
+  système de vérification et à ses consignes. Frontend et contributions ordinaires passent par une
+  revue indépendante sans CodeRabbit. La [procédure](notes/review-gate.md)
+  décrit la file GitHub et la minuterie de conseils. Première passe sur les assertions N3 (#162, #193),
+  les champs obligatoires (#306, #320) et le formatage (#303, #321). Installation locale après fusion.
 
 - 2026-12-10 : **Mettre en avant les outils publics sur le site.** Accueil, navigation, pied de page et
   `/perspectives` mènent à `/editeur`, `/controle`, `/impact` et `/api/v1/reference`. Le filtre de
@@ -518,6 +528,10 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- Relecture du 11/12 — Compter les PR distinctes, pas les relances. Une même erreur TypeScript de
+  #306 revient dans six exécutions. Après fusion, actualiser la copie locale de la garde pour éviter
+  de relancer CodeRabbit hors du système de vérification.
 
 - Définitions : une version citée peut commencer et finir entre les projections de deux codes.
   Son texte reste nécessaire pour juger la date de son entrée en vigueur.

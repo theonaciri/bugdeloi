@@ -1422,6 +1422,14 @@ describe('definitions', () => {
   })
   const renvoi = "<p>Les revenus d'activité au sens de l'article L. 200-1 sont déclarés.</p>"
 
+  test('une définition dans un règlement ne se cherche pas dans le code source', () => {
+    const text = "Les travailleurs au sens de l'article L. 200-1 et au 2 de l'article L. 200-3"
+    const target = cible('LEGIARTI000000000201', '<p>Les cotisations sont dues.</p>')
+    const scan = (suffix: string) => scanDefinitions(ctxOf([source(p(text + suffix)), target]))
+    expect(scan(' du règlement (UE).').candidates).toHaveLength(0)
+    expect(scan(' du présent code.').candidates).toHaveLength(1)
+  })
+
   test('une notion présente dans l’article cité ne donne rien', () => {
     const ctx = ctxOf([
       source(renvoi),

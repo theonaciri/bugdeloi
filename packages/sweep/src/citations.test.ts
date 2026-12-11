@@ -170,6 +170,18 @@ describe('désignation partagée entre citations coordonnées', () => {
       ['516', 'other'],
     ])
   })
+  test('un code nommé ne remonte que sans marqueur anaphorique', () => {
+    const text = "à l'article L. 200-1 et au 2 de l'article L. 200-3 du code du travail"
+    expect(extractCitations(text)[0]?.designation).toMatchObject({ kind: 'code', code: 'CT' })
+    const long = text.replace('code du travail', "code de la construction et de l'habitation")
+    expect(kinds(`${long} susmentionné`)[0]).toEqual(['l200-1', 'none'])
+    for (const suffix of ['précité', 'susvisé', 'ci-dessus']) {
+      expect(kinds(`${text} ${suffix}`)).toEqual([
+        ['l200-1', 'none'],
+        ['l200-3', 'code'],
+      ])
+    }
+  })
   test('pas de propagation hors coordination, sans subdivision, ni pour « précité » ou « même code »', () => {
     expect(kinds("à l'article 77 ou aux articles 78 à 79 du code civil")[0]).toEqual(['77', 'none'])
     expect(kinds("à l'article 77 et au 2° de l'article 79 du même code")).toEqual([

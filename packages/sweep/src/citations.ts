@@ -105,8 +105,7 @@ export function designationAfter(text: string, end: number): Designation {
   const other = { kind: 'other' as const, via: head.slice(0, 50) }
   if (m[2] === 'du' && /^présent code\b/i.test(rest)) return { kind: 'self', via: 'présent code' }
   if (m[2] === 'du') {
-    for (const c of NAMED_CODES)
-      if (c.re.test(rest)) return { kind: 'code', code: c.code, via: rest.slice(0, 50) }
+    for (const c of NAMED_CODES) if (c.re.test(rest)) return { kind: 'code', code: c.code, via: rest }
     if (
       /^(même|dit|code|livre|titre|chapitre|section|règlement|traité|décret|statut|tarif)(?![\p{L}])/iu.test(
         rest,
@@ -166,7 +165,7 @@ function shareDesignation(text: string, groups: Array<{ listEnd: number; citatio
     const next = groups[i + 1]?.citations[0]
     if (!group || !next || group.citations[0]?.designation.kind !== 'none') continue
     const d = next.designation
-    if (d.kind !== 'code' && (d.kind !== 'other' || ANAPHORIC.test(d.via))) continue
+    if ((d.kind !== 'code' && d.kind !== 'other') || ANAPHORIC.test(d.via)) continue
     if (!COORDINATION.test(text.slice(group.listEnd, next.matchStart))) continue
     for (const c of group.citations) c.designation = d
   }

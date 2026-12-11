@@ -15,8 +15,10 @@ import {
   needsReview,
   type PullState,
   pages,
+  requiresCodeRabbit,
   strictest,
   UNREADABLE_REASON,
+  VERIFICATION_PATHS,
   type Verdict,
 } from './review-gate.ts'
 
@@ -54,9 +56,12 @@ const comment = (author: string, ...bodies: string[]) => ({
   createdAt: '2026-11-30T09:30:00Z',
 })
 
+const verification = (over: Partial<PullState> = {}) =>
+  pull({ files: [{ path: 'scripts/check-oracles.ts', status: 'modified' }], ...over })
+
 describe('statut exigé pour fusionner', () => {
   test('admet une PR que CodeRabbit approuve sur le commit courant', () => {
-    expect(evaluate(pull()).state).toBe('success')
+    expect(evaluate(verification()).state).toBe('success')
   })
 
   test.each([
@@ -73,7 +78,7 @@ describe('statut exigé pour fusionner', () => {
     ['approbation retirée', { reviews: [{ ...approved, state: 'DISMISSED' }] }],
     ['brouillon', { isDraft: true }],
   ])('attend : %s', (_, over) => {
-    expect(evaluate(pull(over)).state).toBe('pending')
+    expect(evaluate(verification(over)).state).toBe('pending')
   })
 
   test.each([
@@ -88,11 +93,11 @@ describe('statut exigé pour fusionner', () => {
     ['liste incomplète', { truncated: true }],
     ['fichiers manquants', { changedFiles: 2 }],
   ])('refuse : %s', (_, over) => {
-    expect(evaluate(pull(over)).state).toBe('failure')
+    expect(evaluate(verification(over)).state).toBe('failure')
   })
 
   test('n’est pas trompé par une remarque close par CodeRabbit ni par la demande de revue', () => {
-    const state = pull({
+    const state = verification({
       threads: [{ openedBy: 'coderabbitai', resolved: true, resolvedBy: 'coderabbitai[bot]' }],
       comments: [
         comment('auteur', '@coderabbitai review'),
@@ -108,16 +113,18 @@ describe('statut exigé pour fusionner', () => {
   test('exige la validation d’un administrateur sur ce commit quand les règles de relecture changent', () => {
     for (const path of ['.coderabbit.yaml', '.github/workflows/x.yml', 'scripts/review-gate.ts']) {
       const files = [{ path, status: 'modified' }]
-      expect(evaluate(pull({ files })).state).toBe('pending')
+      expect(evaluate(verification({ files })).state).toBe('pending')
       for (const refused of [
         { ...validation, admin: false },
         { ...validation, commit: 'b'.repeat(40) },
         { ...validation, edited: true },
       ])
-        expect(evaluate(pull({ files, guardApprovals: [refused] })).state).toBe('pending')
-      expect(evaluate(pull({ files, guardApprovals: [validation] })).state).toBe('success')
+        expect(evaluate(verification({ files, guardApprovals: [refused] })).state).toBe('pending')
+      expect(evaluate(verification({ files, guardApprovals: [validation] })).state).toBe('success')
       // La validation ne remplace jamais l'approbation.
-      expect(evaluate(pull({ files, guardApprovals: [validation], reviews: [] })).state).toBe('pending')
+      expect(evaluate(verification({ files, guardApprovals: [validation], reviews: [] })).state).toBe(
+        'pending',
+      )
     }
   })
 
@@ -126,7 +133,7 @@ describe('statut exigé pour fusionner', () => {
       { path: 'disabled/verify.yml', previousPath: '.github/workflows/verify.yml', status: 'renamed' },
       { path: '.github/workflows/new.yml', previousPath: 'docs/new.yml', status: 'renamed' },
     ])
-      expect(evaluate(pull({ files: [file] })).state).toBe('pending')
+      expect(evaluate(verification({ files: [file] })).state).toBe('pending')
   })
 })
 
@@ -135,34 +142,40 @@ describe('revue à redemander', () => {
   const unreviewed = { reviews: [], check: { status: 'completed', title: 'Review rate limited' } }
 
   test('après une limite atteinte, une pause ou sans contrôle', () => {
-    expect(needsReview(pull(unreviewed), now)).toBe(true)
+    expect(needsReview(verification(unreviewed), now)).toBe(true)
     expect(
-      needsReview(pull({ reviews: [], check: { status: 'completed', title: 'Review paused' } }), now),
+      needsReview(verification({ reviews: [], check: { status: 'completed', title: 'Review paused' } }), now),
     ).toBe(true)
-    expect(needsReview(pull({ reviews: [], check: null }), now)).toBe(true)
+    expect(needsReview(verification({ reviews: [], check: null }), now)).toBe(true)
   })
 
   test('pas quand le commit est relu, en cours de relecture, récent ou en brouillon', () => {
-    expect(needsReview(pull(), now)).toBe(false)
-    expect(needsReview(pull({ reviews: [], check: { status: 'in_progress', title: '' } }), now)).toBe(false)
-    expect(needsReview(pull({ ...unreviewed, headDate: '2026-11-30T11:55:00Z' }), now)).toBe(false)
-    expect(needsReview(pull({ ...unreviewed, isDraft: true }), now)).toBe(false)
+    expect(needsReview(verification(), now)).toBe(false)
+    expect(needsReview(verification({ reviews: [], check: { status: 'in_progress', title: '' } }), now)).toBe(
+      false,
+    )
+    expect(needsReview(verification({ ...unreviewed, headDate: '2026-11-30T11:55:00Z' }), now)).toBe(false)
+    expect(needsReview(verification({ ...unreviewed, isDraft: true }), now)).toBe(false)
   })
 
   test('pas quand des remarques attendent l’auteur ou qu’une demande est récente', () => {
     const open = [{ openedBy: 'coderabbitai', resolved: false, resolvedBy: null }]
-    expect(needsReview(pull({ reviews: [], threads: open }), now)).toBe(false)
-    expect(needsReview(pull({ reviews: [] }), now)).toBe(true)
+    expect(needsReview(verification({ reviews: [], threads: open }), now)).toBe(false)
+    expect(needsReview(verification({ reviews: [] }), now)).toBe(true)
     const asked = (createdAt: string) => ({
       author: 'mainteneur',
       bodies: ['@coderabbitai review'],
       createdAt,
     })
-    expect(needsReview(pull({ ...unreviewed, comments: [asked('2026-11-30T11:50:00Z')] }), now)).toBe(false)
-    expect(needsReview(pull({ ...unreviewed, comments: [asked('2026-11-30T11:30:00Z')] }), now)).toBe(true)
+    expect(needsReview(verification({ ...unreviewed, comments: [asked('2026-11-30T11:50:00Z')] }), now)).toBe(
+      false,
+    )
+    expect(needsReview(verification({ ...unreviewed, comments: [asked('2026-11-30T11:30:00Z')] }), now)).toBe(
+      true,
+    )
     // Un robot n'est pas entendu : sa demande ne retarde rien.
     const byBot = { ...asked('2026-11-30T11:50:00Z'), author: 'github-actions' }
-    expect(needsReview(pull({ ...unreviewed, comments: [byBot] }), now)).toBe(true)
+    expect(needsReview(verification({ ...unreviewed, comments: [byBot] }), now)).toBe(true)
   })
 })
 
@@ -318,7 +331,7 @@ describe('fusion sans humain', () => {
     await apply([judged()], {
       disarm: async () => {},
       disarmIfStillRobotOwned: async () => {},
-      publish: async (sha, verdict) => void failed.push(`publish ${verdict.state}`),
+      publish: async (_sha, verdict) => void failed.push(`publish ${verdict.state}`),
       arm: async (state) => void failed.push(`arm ${state.id}`),
       report: () => failed.push('erreur'),
       openHeads: async () => {
@@ -714,4 +727,122 @@ test('une liste relue incomplète retient les succès sans toucher aux refus', (
   holdSuccesses(judged)
   expect(judged.map((j) => j.verdict.state)).toEqual(['pending', 'failure'])
   expect(mergeAction({ autoMergeBy: 'github-actions', pull: null }, held.verdict)).toBe('disarm')
+})
+
+describe('Relecture indépendante hors vérification', () => {
+  const review = { ...approved, author: 'theonaciri', bot: false, peerFamily: 'google' }
+  const task = (over: Partial<PullState> = {}) =>
+    pull({
+      contribution: { author: 'alice', messages: ['titre\n\nBugDeLoi-Family: openai'] },
+      reviews: [review],
+      ...over,
+    })
+  test('un pair habilité remplace CodeRabbit pour un ajout externe, sans relance', () => {
+    expect(evaluate(task()).state).toBe('success')
+    expect(needsReview(task(), Date.now())).toBe(false)
+    expect(
+      evaluate(
+        task({
+          files: [{ status: 'added', path: 'corpus/analyses/LEGIARTI000006304211.v2.md' }],
+          reviews: [{ ...review, peerFamily: 'humain' }],
+        }),
+      ).state,
+    ).toBe('success')
+  })
+  test('indépendance, SHA, historique complet et fils clos', () => {
+    for (const over of [
+      { contribution: undefined },
+      { contribution: { author: 'theonaciri', messages: ['BugDeLoi-Family: openai'] } },
+      { contribution: { author: 'alice', messages: null } },
+      { contribution: { author: 'alice', messages: ['sans famille'] } },
+      { reviews: [{ ...review, peerFamily: 'openai' }] },
+      { reviews: [{ ...review, author: 'bob' }] },
+      { reviews: [{ ...review, peerFamily: undefined }] },
+      { reviews: [{ ...review, commit: 'ancien' }] },
+      { reviews: [review, { ...review, state: 'DISMISSED' }] },
+      { reviews: [review, { ...review, state: 'CHANGES_REQUESTED' }] },
+      { threads: [{ openedBy: 'bob', resolved: false, resolvedBy: null }] },
+    ])
+      expect(evaluate(task(over)).state).not.toBe('success')
+  })
+  test('une modification système, mixte ou renommée exige toujours CodeRabbit', () => {
+    for (const path of [
+      'AGENTS.md',
+      'apps/web/src/lib/join-text.ts',
+      'corpus/interfaces/article_x.catala_fr',
+      'scripts/check-corpus-pr.ts',
+      'corpus/README.md',
+      '.github/workflows/verify.yml',
+    ]) {
+      const pr = task({ changedFiles: 2, files: [...task().files, { status: 'added', path }] })
+      expect(evaluate(pr).state).not.toBe('success')
+      expect(needsReview(pr, Date.now())).toBe(true)
+    }
+  })
+  test('le frontend, les données du corpus et les documents ordinaires ne déclenchent jamais CodeRabbit', () => {
+    for (const path of [
+      'apps/web/src/routes/+page.svelte',
+      'apps/web/src/routes/+layout.svelte',
+      'apps/web/src/lib/components/Foo.svelte',
+      'apps/web/src/lib/format.ts',
+      'apps/web/static/images/og-bugdeloi.png',
+      'apps/web/src/app.css',
+      'scripts/og-image/generate.ts',
+      'README.md',
+      'docs/STATUS.md',
+      'corpus/oracles/cgi/1.yaml',
+      'corpus/cgi/article_1.catala_fr',
+      'corpus/analyses/LEGIARTI000006304211.md',
+    ]) {
+      const pr = task({ files: [{ path, status: 'modified' }] })
+      expect(requiresCodeRabbit(pr)).toBe(false)
+      expect(needsReview({ ...pr, reviews: [] }, Date.now())).toBe(false)
+      expect(evaluate(pr).state).toBe('success')
+      expect(evaluate({ ...pr, reviews: [approved] }).state).toBe('pending')
+    }
+  })
+  test('une revue locale indépendante est consignée sur le SHA du mainteneur', () => {
+    const pr = task({
+      files: [{ path: 'apps/web/src/routes/+page.svelte', status: 'modified' }],
+      contribution: {
+        author: 'theonaciri',
+        messages: ['BugDeLoi-Family: openai', 'BugDeLoi-Family: google'],
+      },
+    })
+    const local = { ...review, peerFamily: undefined, state: 'COMMENTED', localFamily: 'anthropic' }
+    expect(evaluate({ ...pr, reviews: [local] }).state).toBe('success')
+    for (const r of [
+      { ...local, commit: 'autre' },
+      { ...local, localFamily: 'humain' },
+      { ...local, localFamily: 'google' },
+      { ...local, localFamily: 'openai' },
+      { ...local, author: 'alice' },
+      { ...local, bot: true },
+    ]) {
+      expect(evaluate({ ...pr, reviews: [r] }).state).toBe('pending')
+    }
+    const mixed = {
+      ...pr,
+      files: [...pr.files, { path: 'packages/runner/src/index.ts', status: 'modified' }],
+      changedFiles: 2,
+    }
+    expect(evaluate({ ...mixed, reviews: [local] }).state).toBe('pending')
+    expect(evaluate({ ...mixed, reviews: [approved] }).state).toBe('success')
+  })
+  test('classe aussi le chemin avant renommage et refuse les données incomplètes', () => {
+    const path = 'apps/web/static/test.png'
+    const pr = task({ files: [{ path, status: 'renamed', previousPath: 'scripts/check-n4.ts' }] })
+    expect(needsReview(pr, Date.now())).toBe(true)
+    expect(evaluate(pr).state).toBe('pending')
+    expect(evaluate(task({ files: [{ path, status: 'renamed' }] })).state).toBe('failure')
+    expect(needsReview({ ...pr, truncated: true }, Date.now())).toBe(false)
+  })
+  test('la configuration CodeRabbit limite aussi le diff des PR mixtes', async () => {
+    const config = Bun.YAML.parse(await Bun.file(new URL('../.coderabbit.yaml', import.meta.url)).text()) as {
+      reviews: { path_filters: string[]; auto_review: { enabled: boolean; auto_incremental_review: boolean } }
+    }
+    expect(config.reviews.path_filters).toEqual(VERIFICATION_PATHS)
+    expect(config.reviews.auto_review.enabled).toBe(false)
+    expect(config.reviews.auto_review.auto_incremental_review).toBe(false)
+  })
 })
