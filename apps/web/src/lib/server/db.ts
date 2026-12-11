@@ -1,5 +1,5 @@
 /**
- * Connexion du serveur web à Postgres — **en lecture seule** (`default_transaction_read_only`) :
+ * Connexion du serveur web à Postgres : **en lecture seule** (`default_transaction_read_only`) :
  * seules les transactions du desk demandent explicitement l'écriture. Le LISTEN reste autorisé.
  * Une seule instance par process (survit au rechargement à chaud en dev via globalThis).
  */

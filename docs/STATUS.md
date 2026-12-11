@@ -42,6 +42,12 @@
 
 ## Journal des décisions
 
+- 2026-12-10 : **Mettre en avant les outils publics sur le site.** Accueil, navigation, pied de page et
+  `/perspectives` mènent à `/editeur`, `/controle`, `/impact` et `/api/v1/reference`. Le filtre de
+  `/taches` couvre les cinq codes. L’accueil lit le constat `F-2026-2404` en base. `/controle` et
+  `/editeur` restent limités au CGI, au CSS et au CCH. Famille Anthropic, modèle déclaré
+  `claude-sonnet-5-5`.
+
 - 2026-12-10 — **Dix articles éligibles N3 et dix dossiers red team ouverts.**
   Dix oracles de source externe portent le total local de 45 à 55 articles éligibles N3
   dans Catala 1.3.2. Les ajouts couvrent les articles CSS L. 136-1, L. 136-8, L. 521-1,

@@ -42,6 +42,13 @@ $effect(() => {
   })
 })
 
+const tools = [
+  { href: '/editeur', label: 'Bac à sable Catala' },
+  { href: '/controle', label: 'Contrôle d’un brouillon' },
+  { href: '/impact', label: 'Impact d’un amendement' },
+  { href: '/api/v1/reference', label: 'API de référence (JSON)' },
+]
+
 const nav = [
   { href: '/methode', label: 'Comprendre' },
   {
@@ -49,6 +56,7 @@ const nav = [
     label: 'Explorer',
     alsoMatch: ['/experiences', '/anomalies', '/travail', '/article', '/references'],
   },
+  { href: '/#outils', label: 'Outils', alsoMatch: ['/editeur', '/controle', '/impact'] },
   { href: '/live', label: 'En direct', alsoMatch: ['/taches'] },
   { href: '/contributeurs', label: 'Contributeurs', alsoMatch: ['/a'] },
 ]
@@ -192,6 +200,19 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
             </a>
           </li>
         {/each}
+        {#each tools as tool (tool.href)}
+          <li>
+            <a
+              href={tool.href}
+              onclick={() => (mobileNavOpen = false)}
+              aria-current={isPage(tool) ? 'page' : undefined}
+              data-sveltekit-reload={tool.href.startsWith('/api/') ? '' : undefined}
+              class="block rounded-[var(--radius)] py-2 pl-7 pr-3.5 text-small font-semibold text-muted hover:bg-surface-2 hover:text-ink"
+            >
+              {tool.label}
+            </a>
+          </li>
+        {/each}
         <li class="pt-3 flex gap-2">
           <Button href="/join" variant="primary" size="sm" class="flex-1" onclick={() => (mobileNavOpen = false)}>
             Participer
@@ -233,7 +254,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
 
 <!-- La barre mobile fixe ne doit jamais recouvrir le pied de page : l'espace est réservé après lui. -->
 <footer class={cn('border-t border-line bg-surface', !hideMobileBar && 'pb-20 sm:pb-0')}>
-  <div class="container-wide grid gap-10 py-14 text-small text-muted md:grid-cols-3">
+  <div class="container-wide grid gap-10 py-14 text-small text-muted sm:grid-cols-2 lg:grid-cols-4">
     <div class="space-y-3">
       <a href="/" class="flex items-center gap-2 text-ink">
         <img src={icon} alt="" width="24" height="24" />
@@ -251,10 +272,21 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
       </p>
     </div>
 
+    <nav aria-label="Outils publics">
+      <h2 class="mb-3 font-display text-small font-bold text-ink">Outils publics</h2>
+      <ul class="space-y-2">
+        {#each tools as tool (tool.href)}
+          <li>
+            <a href={tool.href} data-sveltekit-reload={tool.href.startsWith('/api/') ? '' : undefined}>{tool.label}</a>
+          </li>
+        {/each}
+      </ul>
+    </nav>
+
     <nav aria-label="Explorer">
       <h2 class="mb-3 font-display text-small font-bold text-ink">Explorer</h2>
       <ul class="space-y-2">
-        <li><a href="/carte">Carte des trois codes (CGI, CSS, CCH)</a></li>
+        <li><a href="/carte">Carte des codes suivis</a></li>
         <li><a href="/experiences">Simulateurs (impôt, allocations, RSA)</a></li>
         <li><a href="/taches">Tâches à prendre</a> · <a href="/live">Activité en direct</a></li>
         <li><a href="/anomalies">Constats et certificats</a></li>
