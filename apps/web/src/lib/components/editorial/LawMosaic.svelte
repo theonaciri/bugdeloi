@@ -72,9 +72,9 @@ function colors(): Record<Level, string> {
   return out
 }
 
-function compute(width: number): typeof layout {
+function compute(width: number, labels: HTMLElement[]): typeof layout {
   if (!codes.length || total === 0) return null
-  // Largeur minimale d’un bloc sur grand écran : son titre (« CCONS 0 000 articles ») doit y tenir.
+  // Les titres longs passent sur plusieurs lignes dans les colonnes étroites.
   const minWidth = 156
   const rowGap = 22
   const minRowWidth = minWidth * codes.length + rowGap * Math.max(0, codes.length - 1)
@@ -87,7 +87,6 @@ function compute(width: number): typeof layout {
   const blocks: Block[] = []
   let x = 0
   let y = 0
-  const label = 22
   for (const code of codes) {
     const cells: Level[] = []
     for (const l of ORDER) for (let i = 0; i < (code.byLevel[l] ?? 0); i++) cells.push(l)
@@ -98,11 +97,28 @@ function compute(width: number): typeof layout {
       cols = Math.max(1, Math.floor((minWidth + (spread * code.inForce) / total) / pitch))
     }
     const rows = Math.ceil(cells.length / cols)
-    blocks.push({ code, x, y: y + label, cols, rows, cells })
-    if (stacked) y += label + rows * pitch + gap
+    blocks.push({ code, x, y, cols, rows, cells })
+    if (stacked) y += rows * pitch + gap
     else x += cols * pitch + gap
   }
-  const height = stacked ? y - gap : label + Math.max(...blocks.map((b) => b.rows)) * pitch
+  // Écrire toutes les largeurs avant de mesurer les titres, y compris après chargement des polices.
+  labels.forEach((label, i) => {
+    const b = blocks[i]
+    if (b) label.style.width = `${b.cols * pitch}px`
+  })
+  const heights = labels.map((label) => label.offsetHeight + 6)
+  let offset = stacked ? 0 : Math.max(0, ...heights)
+  blocks.forEach((b, i) => {
+    const label = labels[i]
+    if (!label) return
+    const h = heights[i] ?? 0
+    if (stacked) offset += h
+    b.y += offset
+    label.style.left = `${b.x}px`
+    label.style.top = `${b.y - h}px`
+    label.style.position = 'absolute'
+  })
+  const height = offset + (stacked ? y - gap : Math.max(...blocks.map((b) => b.rows)) * pitch)
   return { pitch, size, blocks, width, height }
 }
 
@@ -121,18 +137,7 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, width, height)
   const col = colors()
-  const cs = getComputedStyle(document.documentElement)
-  const ink = cs.getPropertyValue('--ink').trim() || '#111'
-  const muted = cs.getPropertyValue('--ink-muted').trim() || '#555'
   for (const b of blocks) {
-    ctx.font = '700 13px Figtree, system-ui, sans-serif'
-    ctx.fillStyle = ink
-    ctx.textBaseline = 'alphabetic'
-    ctx.fillText(b.code.short, b.x, b.y - 8)
-    const w = ctx.measureText(b.code.short).width
-    ctx.font = '500 12px Figtree, system-ui, sans-serif'
-    ctx.fillStyle = muted
-    ctx.fillText(`${formatInt(b.code.inForce)} articles`, b.x + w + 6, b.y - 8)
     const diag = b.cols + b.rows
     for (let i = 0; i < b.cells.length; i++) {
       const lv = b.cells[i] as Level
@@ -152,7 +157,7 @@ function draw() {
 
 function relayout() {
   if (!wrap) return
-  layout = compute(wrap.clientWidth)
+  layout = compute(wrap.clientWidth, Array.from(wrap.querySelectorAll<HTMLElement>('.mosaic-label')))
   draw()
 }
 
@@ -192,6 +197,7 @@ $effect(() => {
   })
   const ro = new ResizeObserver(() => relayout())
   ro.observe(el)
+  for (const label of el.querySelectorAll('.mosaic-label')) ro.observe(label)
   // Sans IntersectionObserver, le rappel est synchrone : on l'isole aussi pour ne suivre que `wrap` et `codes`.
   const stop = untrack(() => observeVisibility(el, (v) => v && play(), { threshold: 0.3 }))
   return () => {
@@ -235,7 +241,7 @@ function hit(ev: PointerEvent) {
 
 function click(ev: MouseEvent) {
   const b = hit(ev as PointerEvent)
-  if (b) void goto(`/carte?code=${encodeURIComponent(b.code.id)}`)
+  if (b) void goto(`/carte?code=${encodeURIComponent(b.code.short)}`)
 }
 
 const levelWord = (l: Level) => (l === 'N0' ? 'en attente' : LEVEL_INFO[l].label.toLowerCase())
@@ -261,6 +267,12 @@ const levelWord = (l: Level) => (l === 'N0' ? 'en attente' : LEVEL_INFO[l].label
       Mur de {formatInt(total)} cases, une par article en vigueur : {formatInt(engaged)} engagées au niveau N1 ou
       au-delà (ou marquées Référence), {formatInt(waiting)} encore au niveau N0 Brut.
     </p>
+    {#each codes as code (code.id)}
+      <a class="mosaic-label" href={`/carte?code=${encodeURIComponent(code.short)}`}>
+        <span><strong>{code.short}</strong> · {code.title}</span>
+        <span class="text-muted tabular">{formatInt(code.inForce)} articles</span>
+      </a>
+    {/each}
     <canvas
       bind:this={canvas}
       aria-hidden="true"
@@ -328,6 +340,20 @@ const levelWord = (l: Level) => (l === 'N0' ? 'en attente' : LEVEL_INFO[l].label
   .mosaic-canvas {
     position: relative;
     min-width: 0;
+  }
+  .mosaic-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.125rem 0.75rem;
+    color: var(--ink);
+    font-size: 0.875rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .mosaic-label:hover,
+  .mosaic-label:focus-visible {
+    text-decoration: underline;
   }
   .mosaic-canvas canvas {
     display: block;

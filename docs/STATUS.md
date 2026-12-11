@@ -44,6 +44,10 @@
 
 ## Journal des décisions
 
+- 2026-12-11 — Accueil, mosaïque des articles. Le sigle et le titre LEGI sont visibles ensemble.
+  Les liens et les cases ouvrent la carte par sigle. Les hauteurs des libellés suivent le retour
+  à la ligne et le chargement des polices. Famille openai, gpt-6.3-astra.
+
 - 2026-12-11 — Fusions administratives après CI technique verte, avec dérogation CodeRabbit
   demandée par le mainteneur (openai, gpt-6.3-astra). #324 `ca6d53db341e04a13a00b4632f41d85c96582fa8`,
   #320 `b2a450e074707d1f96d5778c13a20e061ba53212`, #306 `b14669dbe77bbce310e107d8cdde6fa3a0423ab3`.
