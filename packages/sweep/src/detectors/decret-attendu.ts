@@ -70,7 +70,8 @@ const OTHER_CODE_MENTION_RE =
   /\b(?:le|du|au)\s+code\s+(?:de\b|du\b|des\b|d['’]|g[ée]n[ée]ral\b|civil\b|p[ée]nal\b|rural\b|mon[ée]taire\b|forestier\b|minier\b|électoral\b)/giu
 const IMMEDIATE_CODE_DESIGNATION_RE =
   /^(?:[ ]?\([^)]{0,30}\))?(?:[ ]+et[ ]+suivante?s?)?(?:,?[ ](?:[\p{L}]+[ ])?alinéas?,?|[ ]modifiée?s?)?[ ,]*du[ ]+code\b/iu
-const PREFIXED_NUM = /^[ldra]\d/u
+const SELF_CODE_VISA_RE = /^(?:de ce|dudit|du même)\s+code(?![\p{L}])/iu
+const ABBREV_DOT_RE = /(?:^|[\s'’(-])(?:[LRDA]|LO|M{1,2}|Mme|Mlle|Dr|Pr|art|al|cf)$/iu
 
 export type DecretAttenduPrepared = {
   /** Liens réglementaires hors CITATION (APPLICATION, VIST, TXT_SOURCE, SPEC_APPLI) par articleId TNC. */
@@ -154,8 +155,11 @@ export function extractVisaCitations(
         const prev = listEndByMatch.get(citation.matchStart) ?? 0
         if (citation.end > prev) listEndByMatch.set(citation.matchStart, citation.end)
       }
+      const PREFIXED_NUM = /^[ldra]\d/u
       for (const citation of citations) {
-        if (citation.designation.kind !== 'none') continue
+        const isSelfCodeVisa =
+          citation.designation.kind === 'other' && SELF_CODE_VISA_RE.test(citation.designation.via)
+        if (citation.designation.kind !== 'none' && !isSelfCodeVisa) continue
         if (nextMention && nextMention.code !== mention.code) {
           const listEnd = listEndByMatch.get(citation.matchStart) ?? citation.end
           const afterList = clause.slice(mention.end + listEnd, nextMention.end)
@@ -335,11 +339,19 @@ function delegations(source: Version) {
           (re === PASSIVE && /\b(?:peut|peuvent) être $/iu.test(prefix))
         let sentenceStart = 0
         for (const sep of prefix.matchAll(/(?:[;?!]|\.(?=\s+\p{Lu}|\s*$))\s+/gu)) {
-          sentenceStart = (sep.index ?? 0) + sep[0].length
+          const idx = sep.index ?? 0
+          if (prefix[idx] === '.' && ABBREV_DOT_RE.test(prefix.slice(0, idx))) continue
+          sentenceStart = idx + sep[0].length
         }
-        const sentenceEndMatch = /(?:[;?!]|\.(?=\s+\p{Lu}|$))/u.exec(suffix)
+        let sentenceEnd = suffix.length
+        for (const sep of suffix.matchAll(/(?:[;?!]|\.(?=\s+\p{Lu}|$))/gu)) {
+          const idx = sep.index ?? 0
+          if (suffix[idx] === '.' && ABBREV_DOT_RE.test(suffix.slice(0, idx))) continue
+          sentenceEnd = idx
+          break
+        }
         const sentencePrefix = prefix.slice(sentenceStart)
-        const sentenceSuffix = sentenceEndMatch ? suffix.slice(0, sentenceEndMatch.index) : suffix
+        const sentenceSuffix = suffix.slice(0, sentenceEnd)
         const conditional = CONDITIONAL_PHRASE.test(sentencePrefix) || CONDITIONAL_PHRASE.test(sentenceSuffix)
         const explicit = re !== GENERAL && !historical && !optional
         const imperative = explicit && !conditional

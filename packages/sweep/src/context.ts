@@ -394,6 +394,14 @@ const TNC_CORPUS_TEXT_ID = 'TNC_REGLEMENTAIRE'
 export async function loadContext(db: Db): Promise<SweepContext> {
   return db.transaction(
     async (tx) => {
+      const [iso] = await tx.execute<{ level: string }>(
+        sql`select current_setting('transaction_isolation') as level`,
+      )
+      if (iso?.level !== 'repeatable read' && iso?.level !== 'serializable') {
+        throw new Error(
+          `loadContext exige un instantané REPEATABLE READ (isolation active : ${iso?.level ?? 'inconnue'}).`,
+        )
+      }
       const stateRows = await tx
         .select({
           textId: legiState.textId,

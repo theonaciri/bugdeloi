@@ -274,6 +274,13 @@ describe('decret-attendu avec TNC réglementaires', () => {
     expect(
       extractVisaCitations(ctxCt, p('Vu le code du travail, notamment son article L. 1234-9 ;')),
     ).toEqual([{ textId: 'LEGITEXT000006072050', num: 'l1234-9' }])
+    // « de ce code » dans la clause d'un visa renvoie au code nommé en tête de clause.
+    expect(
+      extractVisaCitations(
+        ctxSameCode,
+        p('Vu le code de la sécurité sociale, notamment son article L. 100-1 de ce code ;'),
+      ),
+    ).toEqual([{ textId: TEXT_A, num: 'l100-1' }])
   })
 
   test('une condition dans la même phrase (même séparée par un complément) plafonne l’indice à moyen sans déborder de la phrase précédente', () => {
@@ -295,8 +302,16 @@ describe('decret-attendu avec TNC réglementaires', () => {
       debut: '2018-01-01',
       html: p('Si nécessaire, le comité est consulté. Un décret fixe les conditions.'),
     }
+    const abbrevConditional = {
+      id: 'LEGIARTI000000000107',
+      textId: TEXT_A,
+      num: 'L100-7',
+      etat: 'VIGUEUR',
+      debut: '2018-01-01',
+      html: p('Si nécessaire, après avis de M. Dupont, un décret fixe les modalités.'),
+    }
     const ctx = ctxOf(
-      [oldLaw, leadingConditional, previousSentenceConditional, tncUnrelated],
+      [oldLaw, leadingConditional, previousSentenceConditional, abbrevConditional, tncUnrelated],
       [],
       [],
       CODES_WITH_TNC,
@@ -306,6 +321,7 @@ describe('decret-attendu avec TNC réglementaires', () => {
     expect(byId.get(oldLaw.id)?.signal).toBe('fort')
     expect(byId.get(leadingConditional.id)?.signal).toBe('moyen')
     expect(byId.get(previousSentenceConditional.id)?.signal).toBe('fort')
+    expect(byId.get(abbrevConditional.id)?.signal).toBe('moyen')
   })
 
   test('loadContext charge les liens TNC depuis la connexion fournie (indépendamment de DATABASE_URL)', async () => {
@@ -467,10 +483,17 @@ describe('decret-attendu avec TNC réglementaires', () => {
         label: 'CSS L999-1',
       })
 
-      const ctx = await loadContext(db)
-      const res = await runDetector(decretAttendu, ctx, { only: new Set([lawId]), codes: new Set(['CSS']) })
-      expect(res.candidates).toHaveLength(0)
-      expect(res.stats.articles_cites_par_reglement).toBe(1)
+      const prevUrl = process.env.DATABASE_URL
+      process.env.DATABASE_URL = 'postgres://invalid@127.0.0.1:1/nonexistent'
+      try {
+        const ctx = await loadContext(db)
+        const res = await runDetector(decretAttendu, ctx, { only: new Set([lawId]), codes: new Set(['CSS']) })
+        expect(res.candidates).toHaveLength(0)
+        expect(res.stats.articles_cites_par_reglement).toBe(1)
+      } finally {
+        if (prevUrl === undefined) delete process.env.DATABASE_URL
+        else process.env.DATABASE_URL = prevUrl
+      }
 
       // Un lien TXT_SOURCE de sens cible ne compte pas comme renvoi du décret vers la loi.
       await db.delete(schema.legalLink).where(eq(schema.legalLink.articleId, tncArtId))
