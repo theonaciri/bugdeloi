@@ -1,0 +1,403 @@
+#### Article R822-3|LEGIARTI000041419142
+
+Les ressources et les charges prises en compte pour le calcul de l'aide personnelle au logement sont appréciées, tous les trois mois, sous réserve des dispositions prévues à l'article R. 823-6-1, selon les périodes de référence suivantes : 1° Pour les ressources mentionnées à l'article R. 822-4 prises en compte par la déclaration sociale nominative définie à l' article L. 133-5-3 du code de la sécurité sociale et les revenus d'activité perçus hors de France ou versés par une organisation internationale, sur une période de référence courant du treizième au deuxième mois précédant la date d'ouverture ou de réexamen du droit à l'aide personnelle au logement ; 2° Pour les pensions alimentaires versées ou perçues, les frais de tutelle, les frais professionnels exposés, lorsque ceux-ci excèdent la déduction forfaitaire mentionnée au 3° de l'article 83 du code général des impôts , et pour l'assujettissement à l'impôt sur la fortune immobilière mentionné à l'article 964 du même code, sur une période de référence correspondant à l'année civile qui précède la date d'ouverture ou de réexamen du droit à l'aide personnelle au logement. A défaut de déclaration par le bénéficiaire des ressources mentionnées au 2°, sont pris en compte à titre provisoire lors du réexamen de ses droits : a) Pour les pensions alimentaires versées et les frais de tutelle exposés, un montant nul ; b) Pour les pensions alimentaires reçues, les dernières ressources connues deux ans avant la date d'ouverture ou de réexamen du droit ; c) Pour la déduction des frais professionnels, la déduction forfaitaire mentionnée au 3° de l'article 83 du code général des impôts . Ces montants provisoires donnent lieu, le cas échéant, à régularisation, au vu des données de l'année civile antérieure à la période de référence transmises par l'administration fiscale ; 3° Pour les autres revenus imposables, sous réserve pour les travailleurs indépendants des dispositions de l'article R. 822-5, sur une période de référence correspondant à l'avant-dernière année précédant la date d'ouverture ou de réexamen du droit à l'aide personnelle au logement.
+
+Interface `PériodesRéférenceApl@v1`. Version applicable à compter du 2021-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'ouverture ou de réexamen, la nature de l'acte (réexamen ou ouverture), l'existence d'une déclaration des ressources du 2°, et les montants de repli éventuels (pensions reçues N - 2 et déduction forfaitaire CGI 83 3°).
+
+```catala
+déclaration champ d'application PériodesRéférenceApl:
+  entrée date_d_application contenu date
+  entrée date_ouverture_ou_réexamen contenu date
+  entrée est_réexamen contenu booléen
+  entrée déclaration_2_fournie contenu booléen
+  entrée pensions_alimentaires_reçues_n_moins_2 contenu optionnel de argent
+  entrée déduction_forfaitaire_cgi_83_3 contenu optionnel de argent
+  résultat périodicité_appréciation_mois contenu entier
+  résultat période_dsn_et_revenus_étrangers contenu Période.Période
+  résultat période_année_précédente contenu Période.Période
+  résultat période_avant_dernière_année contenu Période.Période
+  résultat montant_provisoire_pensions_versées_et_tutelle contenu optionnel de argent
+  résultat montant_provisoire_pensions_reçues contenu optionnel de argent
+  résultat montant_provisoire_frais_professionnels contenu optionnel de argent
+  résultat régularisation_ultérieure contenu booléen
+  interne année_réexamen contenu entier
+  interne mois_réexamen contenu entier
+  interne année_début_dsn contenu entier
+  interne mois_début_dsn contenu entier
+  interne année_fin_dsn contenu entier
+  interne mois_fin_dsn contenu entier
+  interne provisoire_applicable contenu booléen
+
+champ d'application PériodesRéférenceApl:
+  # CCH, article R. 822-3, LEGIARTI000041419142 : version applicable à compter du 2021-01-01.
+  assertion date_d_application >= |2021-01-01|
+
+  # CCH, article R. 822-3, premier alinéa : appréciation tous les trois mois.
+  définition périodicité_appréciation_mois égal à 3
+
+  définition année_réexamen égal à Date.accès_année de date_ouverture_ou_réexamen
+  définition mois_réexamen égal à Date.accès_mois de date_ouverture_ou_réexamen
+
+  # CCH, article R. 822-3, 1° : treizième mois précédant (janvier = mois 1 -> décembre N - 2).
+  définition année_début_dsn
+    sous condition mois_réexamen = 1
+    conséquence égal à année_réexamen - 2
+
+  # CCH, article R. 822-3, 1° : mois de décembre (12) lorsque le réexamen a lieu en janvier (1).
+  définition mois_début_dsn
+    sous condition mois_réexamen = 1
+    conséquence égal à 12
+
+  définition année_début_dsn
+    # CCH, article R. 822-3, 1° : à partir de février (mois >= 2), le treizième mois précédant est en N - 1.
+    sous condition mois_réexamen >= 2
+    conséquence égal à année_réexamen - 1
+
+  définition mois_début_dsn
+    # CCH, article R. 822-3, 1° : à partir de février (mois >= 2), mois (m - 1) de l'année précédente.
+    sous condition mois_réexamen >= 2
+    conséquence égal à mois_réexamen - 1
+
+  # CCH, article R. 822-3, 1° : deuxième mois précédant.
+  définition année_fin_dsn
+    # CCH, article R. 822-3, 1° : en janvier ou février (mois <= 2), le deuxième mois précédant est en N - 1.
+    sous condition mois_réexamen <= 2
+    conséquence égal à année_réexamen - 1
+
+  # CCH, article R. 822-3, 1° : deuxième mois précédant janvier (1) est novembre (11).
+  définition mois_fin_dsn
+    sous condition mois_réexamen = 1
+    conséquence égal à 11
+
+  définition mois_fin_dsn
+    # CCH, article R. 822-3, 1° : deuxième mois précédant février est décembre (12).
+    sous condition mois_réexamen = 2
+    conséquence égal à 12
+
+  définition année_fin_dsn
+    # CCH, article R. 822-3, 1° : à partir de mars (mois >= 3), le deuxième mois précédant est dans la même année.
+    sous condition mois_réexamen >= 3
+    conséquence égal à année_réexamen
+
+  définition mois_fin_dsn
+    # CCH, article R. 822-3, 1° : à partir de mars (mois >= 3), mois (m - 2).
+    sous condition mois_réexamen >= 3
+    conséquence égal à mois_réexamen - 2
+
+  # CCH, article R. 822-3, 1° : période courant du treizième au deuxième mois précédant la date d'ouverture ou de réexamen.
+  définition période_dsn_et_revenus_étrangers égal à
+    Période.Période {
+      # CCH, article R. 822-3, 1° : premier jour du treizième mois précédant.
+      -- début: Date.depuis_année_mois_jour de année_début_dsn, mois_début_dsn, 1
+      # CCH, article R. 822-3, 1° : dernier jour du deuxième mois précédant.
+      -- fin: Date.dernier_jour_du_mois de (Date.depuis_année_mois_jour de année_fin_dsn, mois_fin_dsn, 1)
+    }
+
+  # CCH, article R. 822-3, 2° : année civile qui précède la date d'ouverture ou de réexamen.
+  définition période_année_précédente égal à
+    Période.depuis_année de (année_réexamen - 1)
+
+  # CCH, article R. 822-3, 3° : avant-dernière année précédant la date d'ouverture ou de réexamen.
+  définition période_avant_dernière_année égal à
+    Période.depuis_année de (année_réexamen - 2)
+
+  # CCH, article R. 822-3, 2°, alinéa 2 : prise en compte provisoire lors du réexamen à défaut de déclaration.
+  définition provisoire_applicable égal à est_réexamen et non déclaration_2_fournie
+  définition régularisation_ultérieure égal à provisoire_applicable
+
+  # CCH, article R. 822-3, 2°, a : pensions alimentaires versées et frais de tutelle exposés, montant nul à titre provisoire.
+  définition montant_provisoire_pensions_versées_et_tutelle
+    sous condition provisoire_applicable
+    conséquence égal à Présent contenu 0 €
+
+  définition montant_provisoire_pensions_versées_et_tutelle
+    sous condition non provisoire_applicable
+    conséquence égal à Absent
+
+  # CCH, article R. 822-3, 2°, b : pensions alimentaires reçues, dernières ressources connues deux ans avant.
+  définition montant_provisoire_pensions_reçues
+    sous condition provisoire_applicable
+    conséquence égal à pensions_alimentaires_reçues_n_moins_2
+
+  définition montant_provisoire_pensions_reçues
+    sous condition non provisoire_applicable
+    conséquence égal à Absent
+
+  # CCH, article R. 822-3, 2°, c : déduction forfaitaire mentionnée au 3° de l'article 83 du CGI.
+  définition montant_provisoire_frais_professionnels
+    sous condition provisoire_applicable
+    conséquence égal à déduction_forfaitaire_cgi_83_3
+
+  définition montant_provisoire_frais_professionnels
+    sous condition non provisoire_applicable
+    conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestPeriodesAplJanvier:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplJanvier:
+  # LEGIARTI000041419142, date de début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : ouverture le 1er janvier 2021 -> 13e mois = déc. 2019, 2e mois = nov. 2020.
+  définition cas.date_ouverture_ou_réexamen égal à |2021-01-01|
+  définition cas.est_réexamen égal à faux
+  définition cas.déclaration_2_fournie égal à vrai
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
+  assertion cas.périodicité_appréciation_mois = 3
+  assertion cas.période_dsn_et_revenus_étrangers.début = |2019-12-01|
+  assertion cas.période_dsn_et_revenus_étrangers.fin = |2020-11-30|
+  assertion cas.période_année_précédente = Période.depuis_année de 2020
+  assertion cas.période_avant_dernière_année = Période.depuis_année de 2019
+  assertion cas.régularisation_ultérieure = faux
+  assertion cas.montant_provisoire_pensions_versées_et_tutelle = Absent
+
+#[test]
+déclaration champ d'application TestPeriodesAplFevrier:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplFevrier:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : ouverture le 1er février 2026 -> 13e mois = janv. 2025, 2e mois = déc. 2025.
+  définition cas.date_ouverture_ou_réexamen égal à |2026-02-01|
+  définition cas.est_réexamen égal à faux
+  définition cas.déclaration_2_fournie égal à vrai
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
+  assertion cas.période_dsn_et_revenus_étrangers.début = |2025-01-01|
+  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-12-31|
+
+#[test]
+déclaration champ d'application TestPeriodesAplAnneeBissextile:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplAnneeBissextile:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : réexamen le 10 avril 2024 (bissextile) -> 2e mois = février 2024 (fin 29/02).
+  définition cas.date_ouverture_ou_réexamen égal à |2024-04-10|
+  définition cas.est_réexamen égal à vrai
+  définition cas.déclaration_2_fournie égal à vrai
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
+  assertion cas.période_dsn_et_revenus_étrangers.début = |2023-03-01|
+  assertion cas.période_dsn_et_revenus_étrangers.fin = |2024-02-29|
+  assertion cas.régularisation_ultérieure = faux
+
+#[test]
+déclaration champ d'application TestPeriodesAplReexamenSansDeclaration:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplReexamenSansDeclaration:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : réexamen sans déclaration des ressources du 2° -> montants provisoires et régularisation.
+  définition cas.date_ouverture_ou_réexamen égal à |2025-04-10|
+  définition cas.est_réexamen égal à vrai
+  définition cas.déclaration_2_fournie égal à faux
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Présent contenu 2 400 €
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Présent contenu 1 800 €
+  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-03-01|
+  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-02-28|
+  assertion cas.régularisation_ultérieure = vrai
+  assertion cas.montant_provisoire_pensions_versées_et_tutelle = Présent contenu 0 €
+  assertion cas.montant_provisoire_pensions_reçues = Présent contenu 2 400 €
+  assertion cas.montant_provisoire_frais_professionnels = Présent contenu 1 800 €
+
+#[test]
+déclaration champ d'application TestPeriodesAplOuvertureSansDeclaration:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplOuvertureSansDeclaration:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : ouverture initiale (non réexamen) sans déclaration du 2° -> pas de provisoire.
+  définition cas.date_ouverture_ou_réexamen égal à |2026-03-15|
+  définition cas.est_réexamen égal à faux
+  définition cas.déclaration_2_fournie égal à faux
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Présent contenu 2 400 €
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Présent contenu 1 800 €
+  assertion cas.période_dsn_et_revenus_étrangers.début = |2025-02-01|
+  assertion cas.période_dsn_et_revenus_étrangers.fin = |2026-01-31|
+  assertion cas.régularisation_ultérieure = faux
+  assertion cas.montant_provisoire_pensions_versées_et_tutelle = Absent
+  assertion cas.montant_provisoire_pensions_reçues = Absent
+  assertion cas.montant_provisoire_frais_professionnels = Absent
+
+#[test]
+déclaration champ d'application TestPeriodesAplReexamenAvecDeclaration:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplReexamenAvecDeclaration:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : réexamen avec déclaration fournie et replis présents -> aucun montant provisoire.
+  définition cas.date_ouverture_ou_réexamen égal à |2025-04-10|
+  définition cas.est_réexamen égal à vrai
+  définition cas.déclaration_2_fournie égal à vrai
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Présent contenu 2 400 €
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Présent contenu 1 800 €
+  assertion cas.régularisation_ultérieure = faux
+  assertion cas.montant_provisoire_pensions_versées_et_tutelle = Absent
+  assertion cas.montant_provisoire_pensions_reçues = Absent
+  assertion cas.montant_provisoire_frais_professionnels = Absent
+
+#[test]
+déclaration champ d'application TestPeriodesAplReexamenSansDeclarationPensionsAbsent:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplReexamenSansDeclarationPensionsAbsent:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : réexamen sans déclaration, pensions reçues N-2 absentes, frais pro présents.
+  définition cas.date_ouverture_ou_réexamen égal à |2025-04-10|
+  définition cas.est_réexamen égal à vrai
+  définition cas.déclaration_2_fournie égal à faux
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Présent contenu 1 800 €
+  assertion cas.régularisation_ultérieure = vrai
+  assertion cas.montant_provisoire_pensions_versées_et_tutelle = Présent contenu 0 €
+  assertion cas.montant_provisoire_pensions_reçues = Absent
+  assertion cas.montant_provisoire_frais_professionnels = Présent contenu 1 800 €
+
+#[test]
+déclaration champ d'application TestPeriodesAplReexamenSansDeclarationFraisAbsent:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplReexamenSansDeclarationFraisAbsent:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : réexamen sans déclaration, pensions reçues N-2 présentes, frais pro absents.
+  définition cas.date_ouverture_ou_réexamen égal à |2025-04-10|
+  définition cas.est_réexamen égal à vrai
+  définition cas.déclaration_2_fournie égal à faux
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Présent contenu 2 400 €
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
+  assertion cas.régularisation_ultérieure = vrai
+  assertion cas.montant_provisoire_pensions_versées_et_tutelle = Présent contenu 0 €
+  assertion cas.montant_provisoire_pensions_reçues = Présent contenu 2 400 €
+  assertion cas.montant_provisoire_frais_professionnels = Absent
+
+#[test]
+déclaration champ d'application TestPeriodesAplBorne31Decembre:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplBorne31Decembre:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Borne changement d'année : 31 décembre 2025.
+  définition cas.date_ouverture_ou_réexamen égal à |2025-12-31|
+  définition cas.est_réexamen égal à faux
+  définition cas.déclaration_2_fournie égal à vrai
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
+  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-11-01|
+  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-10-31|
+  assertion cas.période_année_précédente = Période.depuis_année de 2024
+  assertion cas.période_avant_dernière_année = Période.depuis_année de 2023
+
+#[test]
+déclaration champ d'application TestPeriodesAplBorne1erJanvier:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplBorne1erJanvier:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Borne changement d'année : 1er janvier 2026 (mois = 1 -> début déc. N-2, fin nov. N-1).
+  définition cas.date_ouverture_ou_réexamen égal à |2026-01-01|
+  définition cas.est_réexamen égal à faux
+  définition cas.déclaration_2_fournie égal à vrai
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
+  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-12-01|
+  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-11-30|
+  assertion cas.période_année_précédente = Période.depuis_année de 2025
+  assertion cas.période_avant_dernière_année = Période.depuis_année de 2024
+
+#[test]
+déclaration champ d'application TestPeriodesAplBorne2Janvier:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplBorne2Janvier:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Borne changement d'année : 2 janvier 2026.
+  définition cas.date_ouverture_ou_réexamen égal à |2026-01-02|
+  définition cas.est_réexamen égal à faux
+  définition cas.déclaration_2_fournie égal à vrai
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
+  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-12-01|
+  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-11-30|
+  assertion cas.période_année_précédente = Période.depuis_année de 2025
+  assertion cas.période_avant_dernière_année = Période.depuis_année de 2024
+
+#[test]
+déclaration champ d'application TestPeriodesAplBorne31Janvier:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplBorne31Janvier:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Borne janvier/février : 31 janvier 2026.
+  définition cas.date_ouverture_ou_réexamen égal à |2026-01-31|
+  définition cas.est_réexamen égal à faux
+  définition cas.déclaration_2_fournie égal à vrai
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
+  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-12-01|
+  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-11-30|
+
+#[test]
+déclaration champ d'application TestPeriodesAplBorne2Fevrier:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplBorne2Fevrier:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Borne janvier/février : 2 février 2026 (1er février déjà couvert par TestPeriodesAplFevrier).
+  définition cas.date_ouverture_ou_réexamen égal à |2026-02-02|
+  définition cas.est_réexamen égal à faux
+  définition cas.déclaration_2_fournie égal à vrai
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
+  assertion cas.période_dsn_et_revenus_étrangers.début = |2025-01-01|
+  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-12-31|
+
+#[test]
+déclaration champ d'application TestPeriodesAplBorneFinFevrier:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplBorneFinFevrier:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Borne février/mars : dernier jour de février 2025 (28 février).
+  définition cas.date_ouverture_ou_réexamen égal à |2025-02-28|
+  définition cas.est_réexamen égal à faux
+  définition cas.déclaration_2_fournie égal à vrai
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
+  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-01-01|
+  assertion cas.période_dsn_et_revenus_étrangers.fin = |2024-12-31|
+
+#[test]
+déclaration champ d'application TestPeriodesAplBorne1erMars:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplBorne1erMars:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Borne février/mars : 1er mars 2025 (mois >= 3 -> fin janvier même année).
+  définition cas.date_ouverture_ou_réexamen égal à |2025-03-01|
+  définition cas.est_réexamen égal à faux
+  définition cas.déclaration_2_fournie égal à vrai
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
+  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-02-01|
+  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-01-31|
+
+#[test]
+déclaration champ d'application TestPeriodesAplBorne2Mars:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestPeriodesAplBorne2Mars:
+  définition cas.date_d_application égal à |2021-01-01|
+  # Borne février/mars : 2 mars 2025.
+  définition cas.date_ouverture_ou_réexamen égal à |2025-03-02|
+  définition cas.est_réexamen égal à faux
+  définition cas.déclaration_2_fournie égal à vrai
+  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
+  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
+  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-02-01|
+  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-01-31|
+```
