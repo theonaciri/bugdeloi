@@ -144,7 +144,7 @@ porteur des deux sous-types peut être compté sous deux indices.
 
 <a name="renvois-vers-des-subdivisions"></a>
 
-## Renvois vers des subdivisions (`renvoi-subdivision@1.0.6`)
+## Renvois vers des subdivisions (`renvoi-subdivision@1.0.8`)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors renvoi-subdivision --dry-run --json
@@ -188,7 +188,7 @@ Le tri initial a conduit à lire les sauts de ligne avec attributs, des marqueur
 `II.-1)` et des lettres sans ponctuation comme dans l’article 80 ter du CGI. Un premier alinéa
 non numéroté suivi d’un `II` peut tenir lieu de `I` et donne un indice faible.
 
-## Décrets et arrêtés attendus (`decret-attendu@1.0.5`)
+## Décrets et arrêtés attendus (`decret-attendu@1.0.6`)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors decret-attendu --dry-run --json
@@ -303,7 +303,7 @@ dates ± 1 jour, durées en mois ou en années comme le veut `corpus/CATALA.md`)
 ## Notions définies dans un autre article (`definitions`)
 
 Un article en vigueur qui emploie une notion « au sens de l'article N » renvoie à la définition que
-donne l'article N. Le détecteur `definitions@1.1.1` cherche la notion dans la version de N applicable à
+donne l'article N. Le détecteur `definitions@1.1.2` cherche la notion dans la version de N applicable à
 la même date. Si elle est absente, il produit un candidat NUMEROTATION de sous-type `renvoi_sans_definition`.
 
 - Seule une citation isolée est jugée, avec la résolution de `ref-morte-texte` (même code, « du présent
@@ -373,6 +373,21 @@ l'article L. 242-1 » visent une version qui emploie « revenus d'activité ».
   sans désignation écarté (presque toujours l'article 1er d'une loi).
 - Un numéro absent de la base n'est jamais jugé ; la part des occurrences jugées est publiée dans le rapport (couverture).
 - Les indices (`hints`) ne filtrent rien : ils signalent « dans sa rédaction… », « en vigueur avant le… », etc.
+
+## Désignations coordonnées et tableaux de concordance (`ref-morte-texte@1.1.2`)
+
+- « du 3 de l'article 77 ou des 3 et 4 de l'article 79 du règlement (UE) … » : la désignation de la seconde
+  citation vaut pour la première quand la seconde vise une subdivision. Sans subdivision (« à l'article X et à
+  l'article Y du code civil »), rien n'est propagé. « précité », « du même code » et les autres renvois à une
+  désignation antérieure ne sont jamais propagés, même après un code reconnu. Cette règle de résolution
+  concerne aussi `ref-morte-liens@1.2.1`, `definitions@1.1.2`, `decret-attendu@1.0.6` et `renvoi-subdivision@1.0.8`.
+- Un article qui met en regard deux colonnes « Numérotation modifiée » et « Nouvelle numérotation » (ou
+  « Ancienne numérotation », « Anciennes références ») n'est pas jugé. Il est compté dans
+  `articles_concordance_ecartes`.
+- Balayage à blanc sur la projection du 10/12/2026 : 1 312 candidats en `1.1.1`, 1 287 en `1.1.2`. 26
+  empreintes disparaissent (les 15 renvois du tableau de concordance du code du travail, le renvoi au
+  règlement européen du CGI 293 A et 10 renvois vers un code non suivi ou mal attribué) et 1 apparaît (le
+  même renvoi du CSS R. 412-5-1, rattaché au code du travail qu'il désigne).
 
 ## Portée des subdivisions
 

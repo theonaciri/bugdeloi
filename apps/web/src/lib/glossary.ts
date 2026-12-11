@@ -161,6 +161,13 @@ const entries: GlossaryEntry[] = [
   },
   // Les contrôles
   {
+    id: 'noyau-lean',
+    term: 'Noyau de Lean',
+    group: 'preuve',
+    short: 'La partie du logiciel Lean qui contrôle qu’une démonstration respecte les règles de la logique.',
+    more: 'Ce contrôle porte sur l’énoncé écrit dans Lean. Il ne garantit pas que cet énoncé traduit fidèlement le texte de loi.',
+  },
+  {
     id: 'niveau',
     term: 'Niveau de preuve',
     group: 'preuve',

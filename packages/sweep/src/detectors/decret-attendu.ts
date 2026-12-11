@@ -7,7 +7,7 @@ import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Versio
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'decret-attendu'
-const VERSION = '1.0.5'
+const VERSION = '1.0.6'
 const LEGISLATIVE = /^L[.* ]*\d/u
 const REGULATORY = /^[RDA][.* ]*\d/u
 const MINISTER_TITLE = '(?:(?! (?:en application de|en vertu de|conformément à) )[^,;.]){1,120}?'

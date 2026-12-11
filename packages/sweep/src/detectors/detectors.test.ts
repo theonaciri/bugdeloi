@@ -299,6 +299,48 @@ describe('ref-morte-texte', () => {
     }
   })
 
+  test('coordination vers un règlement : rien ; le renvoi mort voisin reste détecté', () => {
+    const ctx = ctxOf([
+      src(
+        "En application du 3 de l'article L. 200-1 ou des 3 et 4 de l'article L. 200-3 du règlement (UE) n° 952/2013.",
+      ),
+      dead,
+      live,
+    ])
+    expect(scanTexte(ctx).candidates).toHaveLength(0)
+
+    const voisin = ctxOf([
+      src("Sous réserve de l'article L. 200-1 et à l'article L. 6 du code civil."),
+      dead,
+      live,
+    ])
+    expect(scanTexte(voisin).candidates).toHaveLength(1)
+  })
+
+  test('tableau de concordance : article non jugé', () => {
+    const table = (a: string, b: string) =>
+      `<table><tr><td><p>${a}</p></td><td><p>${b}</p></td></tr><tr><td><p>article L. 200-1</p></td><td><p>article L. 200-2</p></td></tr></table>`
+    for (const [a, b] of [
+      ['Numérotation modifiée', 'Nouvelle numérotation'],
+      ['Ancienne numérotation', 'Nouvelle numérotation'],
+    ] as const) {
+      const ctx = ctxOf([{ ...src(''), html: table(a, b) }, dead, live])
+      const { candidates, stats } = scanTexte(ctx)
+      expect(candidates).toHaveLength(0)
+      expect(stats.articles_concordance_ecartes).toBe(1)
+    }
+  })
+
+  test('mots de renumérotation hors tableau de concordance : le renvoi mort reste détecté', () => {
+    for (const html of [
+      p("La nouvelle numérotation s'applique à l'article L. 200-1."),
+      `${p("La nouvelle numérotation s'applique à l'article L. 200-1.")}<table><tr><td><p>Montant</p></td></tr></table>`,
+    ]) {
+      const ctx = ctxOf([{ ...src(''), html }, dead, live])
+      expect(scanTexte(ctx).candidates).toHaveLength(1)
+    }
+  })
+
   test("un numéro absent de la base n'est pas jugé", () => {
     const ctx = ctxOf([src("l'article L. 999-1"), live])
     const { candidates, stats } = scanTexte(ctx)
@@ -1379,6 +1421,14 @@ describe('definitions', () => {
     ...extra,
   })
   const renvoi = "<p>Les revenus d'activité au sens de l'article L. 200-1 sont déclarés.</p>"
+
+  test('une définition dans un règlement ne se cherche pas dans le code source', () => {
+    const text = "Les travailleurs au sens de l'article L. 200-1 et au 2 de l'article L. 200-3"
+    const target = cible('LEGIARTI000000000201', '<p>Les cotisations sont dues.</p>')
+    const scan = (suffix: string) => scanDefinitions(ctxOf([source(p(text + suffix)), target]))
+    expect(scan(' du règlement (UE).').candidates).toHaveLength(0)
+    expect(scan(' du présent code.').candidates).toHaveLength(1)
+  })
 
   test('une notion présente dans l’article cité ne donne rien', () => {
     const ctx = ctxOf([

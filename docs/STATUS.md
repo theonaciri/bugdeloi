@@ -43,6 +43,16 @@
 
 ## Journal des décisions
 
+- 2026-12-11 — **Relecture de la PR #318** (OpenAI, GPT-6). Le glossaire explique le noyau de Lean.
+  Une désignation comme « code du travail précité » reste attachée à la dernière citation.
+  Les versions des détecteurs de définitions, de décrets et de subdivisions suivent aussi ce changement.
+
+- 2026-12-11 : **Corriger 16 renvois probablement faux et situer le projet sur l'accueil.** L'étalonnage face à
+  Lexifina a relevé, chez nous, un article d'un règlement européen lu comme un article du CGI et un tableau de
+  concordance lu comme des renvois. `ref-morte-texte@1.1.2` les écarte ; le prochain balayage les retire. L'accueil
+  compare sur trois extraits sourcés (Lexifina, chiLEAN) ; les extraits externes sont épinglés à un commit, nos comptes
+  viennent de la base. Famille Anthropic, modèle déclaré `claude-sonnet-5-5`.
+
 - 2026-12-11. **Dossier N4 du noyau IR contesté.** Les rapports de novembre portaient sur une
   version antérieure. Rejeu du Catala actuel (`cba91f51bb0c`), 10 000 cas face au calcul rationnel
   interne (0 écart) et 15/18 mutations détectées par les 23 tests Catala (83,33 %). Le code M est

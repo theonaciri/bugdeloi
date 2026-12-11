@@ -160,3 +160,78 @@ describe('désignation de la norme visée', () => {
     })
   })
 })
+
+describe('désignation partagée entre citations coordonnées', () => {
+  const kinds = (text: string) => extractCitations(text).map((c) => [c.num, c.designation.kind])
+
+  test('règlement européen après « des 3 et 4 de l’article » (CGI 293 A)', () => {
+    const text =
+      "déterminé en application du 3 de l'article 77 ou des 3 et 4 de l'article 79 du règlement (UE) n° 952/2013 du Parlement européen"
+    expect(kinds(text)).toEqual([
+      ['77', 'other'],
+      ['79', 'other'],
+    ])
+  })
+  test('directive, loi, autre code, chaîne de trois citations', () => {
+    expect(
+      kinds("au sens du 1 de l'article 2 et du premier alinéa de l'article 3 de la directive 2006/112/CE"),
+    ).toEqual([
+      ['2', 'other'],
+      ['3', 'other'],
+    ])
+    expect(
+      kinds("à l'article 8 et au 2° de l'article 9 ainsi qu'au I de l'article 10 de la loi n° 78-17"),
+    ).toEqual([
+      ['8', 'other'],
+      ['9', 'other'],
+      ['10', 'other'],
+    ])
+    expect(kinds("au I de l'article 515 et du II de l'article 516 du code civil")).toEqual([
+      ['515', 'other'],
+      ['516', 'other'],
+    ])
+  })
+  test('un code nommé ne remonte que sans marqueur anaphorique', () => {
+    const text = "à l'article L. 200-1 et au 2 de l'article L. 200-3 du code du travail"
+    expect(extractCitations(text)[0]?.designation).toMatchObject({ kind: 'code', code: 'CT' })
+    const long = text.replace('code du travail', "code de la construction et de l'habitation")
+    expect(kinds(`${long} susmentionné`)[0]).toEqual(['l200-1', 'none'])
+    for (const suffix of ['précité', 'susvisé', 'ci-dessus']) {
+      expect(kinds(`${text} ${suffix}`)).toEqual([
+        ['l200-1', 'none'],
+        ['l200-3', 'code'],
+      ])
+    }
+  })
+  test('pas de propagation hors coordination, sans subdivision, ni pour « précité » ou « même code »', () => {
+    expect(kinds("à l'article 77 ou aux articles 78 à 79 du code civil")[0]).toEqual(['77', 'none'])
+    expect(kinds("à l'article 77 et au 2° de l'article 79 du même code")).toEqual([
+      ['77', 'none'],
+      ['79', 'other'],
+    ])
+    expect(kinds("à l'article 77 et à l'article 79 du code civil")).toEqual([
+      ['77', 'none'],
+      ['79', 'other'],
+    ])
+    expect(kinds("à l'article 77 est applicable à la taxe de l'article 79 du règlement (UE) n° 1")).toEqual([
+      ['77', 'none'],
+      ['79', 'other'],
+    ])
+    expect(kinds("à l'article 77. Au 2 de l'article 79 du code civil")).toEqual([
+      ['77', 'none'],
+      ['79', 'other'],
+    ])
+    expect(kinds("à l'article 77 et au 2 de l'article 79 précité")).toEqual([
+      ['77', 'none'],
+      ['79', 'other'],
+    ])
+    expect(kinds("à l'article L. 200-1 et au 2 de l'article L. 200-3 du code précité")).toEqual([
+      ['l200-1', 'none'],
+      ['l200-3', 'other'],
+    ])
+    expect(kinds("à l'article 77 du présent code et au 2 de l'article 79 du code civil")).toEqual([
+      ['77', 'self'],
+      ['79', 'other'],
+    ])
+  })
+})

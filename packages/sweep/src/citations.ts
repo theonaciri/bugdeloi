@@ -97,7 +97,7 @@ export function designationAfter(text: string, end: number): Designation {
   const window = text.slice(end, end + 90)
   // Renvois à une désignation donnée plus haut : on ne sait pas de quelle norme il s'agit.
   if (/^(?:[ ]?\([^)]{0,30}\))?[ ,]*(?:précité|susvisé|susmentionné|ci-dessus|ci-après)/iu.test(window)) {
-    return { kind: 'other', via: 'renvoi à une désignation antérieure' }
+    return { kind: 'other', via: EARLIER_DESIGNATION }
   }
   // Incises « (1) », « (abrogé) » sautées pour lire la suite immédiate seulement.
   const m =
@@ -111,8 +111,7 @@ export function designationAfter(text: string, end: number): Designation {
   const other = { kind: 'other' as const, via: head.slice(0, 50) }
   if (m[2] === 'du' && /^présent code\b/i.test(rest)) return { kind: 'self', via: 'présent code' }
   if (m[2] === 'du') {
-    for (const c of NAMED_CODES)
-      if (c.re.test(rest)) return { kind: 'code', code: c.code, via: rest.slice(0, 50) }
+    for (const c of NAMED_CODES) if (c.re.test(rest)) return { kind: 'code', code: c.code, via: rest }
     if (
       /^(même|dit|code|livre|titre|chapitre|section|règlement|traité|décret|statut|tarif)(?![\p{L}])/iu.test(
         rest,
@@ -140,6 +139,42 @@ function laterDesignation(text: string, end: number): Designation {
   if (!m) return { kind: 'none' }
   if (SELF_CODE.test(window.slice(m.index))) return { kind: 'none' }
   return { kind: 'other', via: window.slice(m.index, m.index + 50) }
+}
+
+/** Subdivision d'article : « 3 », « 2° », « II », « b », « premier alinéa ». */
+const SUBDIVISION = `(?:\\d+(?:er)?°?|[IVXL]+|[a-z]|premier|second|deuxième|troisième|quatrième|cinquième|sixième|dernier|avant-dernier)(?![\\p{L}\\d])(?:[ ](?:bis|ter|quater)(?![\\p{L}]))?(?:[ ](?:alinéas?|phrases?))?`
+const SUBDIVISIONS = `${SUBDIVISION}(?:(?:,[ ]|[ ]et[ ]|[ ]ou[ ]|[ ]à[ ])${SUBDIVISION})*`
+/**
+ * Ce qui sépare deux citations coordonnées, jusqu'au mot « article(s) » de la seconde, quand celle-ci vise une
+ * subdivision : « ou des 3 et 4 de l' », « et du premier alinéa de l' ». Sans subdivision (« à l'article X et à
+ * l'article Y du code civil »), la désignation reste à la seule citation qui la porte.
+ */
+const COORDINATION = new RegExp(
+  `^(?:[ ]\\([^)]{0,30}\\))?(?:[ ]?,)?[ ](?:et/ou|et|ou|ainsi[ ]qu(?:e[ ]|'))[ ]?(?:(?:(?:du|des|au|aux|à la|de la|le|les|la)[ ]|à l'|de l')${SUBDIVISIONS}[ ])+(?:à l'|de l'|aux[ ]|des[ ]|l'|les[ ])?$`,
+  'u',
+)
+const EARLIER_DESIGNATION = 'renvoi à une désignation antérieure'
+/** Désignations qui renvoient plus haut (« du même code », « du code précité ») : jamais propagées. */
+const ANAPHORIC = new RegExp(
+  `^(?:${EARLIER_DESIGNATION}|(?:du|de la|de l') ?(?:même|dit)|dudit|de ce)|(?<![\\p{L}\\p{N}_])(?:précitée?s?|susvisée?s?|susmentionnée?s?|ci-dessus|ci-après)(?![\\p{L}\\p{N}_])`,
+  'iu',
+)
+
+/**
+ * « du 3 de l'article 77 ou des 3 et 4 de l'article 79 du règlement (UE) … » : la désignation écrite après
+ * la seconde citation vaut aussi pour la première quand celle-ci n'en porte aucune. « précité » et
+ * les formes voisines ne se propagent pas : elles peuvent ne viser que le dernier article.
+ */
+function shareDesignation(text: string, groups: Array<{ listEnd: number; citations: TextCitation[] }>): void {
+  for (let i = groups.length - 2; i >= 0; i--) {
+    const group = groups[i]
+    const next = groups[i + 1]?.citations[0]
+    if (!group || !next || group.citations[0]?.designation.kind !== 'none') continue
+    const d = next.designation
+    if ((d.kind !== 'code' && d.kind !== 'other') || ANAPHORIC.test(d.via)) continue
+    if (!COORDINATION.test(text.slice(group.listEnd, next.matchStart))) continue
+    for (const c of group.citations) c.designation = d
+  }
 }
 
 /** Normalise un numéro d'article pour la comparaison : minuscules, sans points, espaces réduits. */
@@ -176,7 +211,7 @@ export type TextCitation = {
  * sont toutes deux retournées (rangeRole) ; les articles intermédiaires ne sont pas cités.
  */
 export function extractCitations(text: string): TextCitation[] {
-  const out: TextCitation[] = []
+  const groups: Array<{ listEnd: number; citations: TextCitation[] }> = []
   for (const m of text.matchAll(CITATION_RE)) {
     const list = m[2]
     if (!list || m.index === undefined) continue
@@ -197,10 +232,10 @@ export function extractCitations(text: string): TextCitation[] {
       pos += sm[0].length
     }
     const designation = designationAfter(text, m.index + m[0].length)
-    items.forEach((it, i) => {
+    const citations = items.map((it, i): TextCitation => {
       const isStart = items[i + 1]?.sepBefore.trim() === 'à'
       const isEnd = it.sepBefore.trim() === 'à'
-      out.push({
+      return {
         raw: it.raw,
         num: normalizeNum(it.raw),
         start: it.start,
@@ -209,10 +244,12 @@ export function extractCitations(text: string): TextCitation[] {
         rangeRole: isStart ? 'start' : isEnd ? 'end' : null,
         listSize: items.length,
         designation,
-      })
+      }
     })
+    groups.push({ listEnd: m.index + m[0].length, citations })
   }
-  return out
+  shareDesignation(text, groups)
+  return groups.flatMap((g) => g.citations)
 }
 
 const memo = new WeakMap<object, TextCitation[]>()
