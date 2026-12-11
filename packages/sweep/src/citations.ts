@@ -149,8 +149,11 @@ const COORDINATION = new RegExp(
   'u',
 )
 const EARLIER_DESIGNATION = 'renvoi à une désignation antérieure'
-/** Désignations qui renvoient plus haut (« du même code », « précité ») : jamais propagées. */
-const ANAPHORIC = new RegExp(`^(?:${EARLIER_DESIGNATION}|(?:du|de la|de l') ?(?:même|dit)|dudit|de ce)`, 'iu')
+/** Désignations qui renvoient plus haut (« du même code », « du code précité ») : jamais propagées. */
+const ANAPHORIC = new RegExp(
+  `^(?:${EARLIER_DESIGNATION}|(?:du|de la|de l') ?(?:même|dit)|dudit|de ce)|(?<![\\p{L}\\p{N}_])(?:précitée?s?|susvisée?s?|susmentionnée?s?|ci-dessus|ci-après)(?![\\p{L}\\p{N}_])`,
+  'iu',
+)
 
 /**
  * « du 3 de l'article 77 ou des 3 et 4 de l'article 79 du règlement (UE) … » : la désignation écrite après

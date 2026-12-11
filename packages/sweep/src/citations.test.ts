@@ -192,6 +192,10 @@ describe('désignation partagée entre citations coordonnées', () => {
       ['77', 'none'],
       ['79', 'other'],
     ])
+    expect(kinds("à l'article L. 200-1 et au 2 de l'article L. 200-3 du code précité")).toEqual([
+      ['l200-1', 'none'],
+      ['l200-3', 'other'],
+    ])
     expect(kinds("à l'article 77 du présent code et au 2 de l'article 79 du code civil")).toEqual([
       ['77', 'self'],
       ['79', 'other'],

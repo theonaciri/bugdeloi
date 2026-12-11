@@ -29,6 +29,7 @@ type ExampleId = (typeof EXAMPLES)[number]['id']
 let active = $state<ExampleId>('renvois')
 
 function onKey(event: KeyboardEvent, index: number) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
   const last = EXAMPLES.length - 1
   const next =
     event.key === 'ArrowRight'
@@ -188,7 +189,7 @@ const CHILEAN = 'https://github.com/maria-rcks/chiLEAN/blob/5199d14b962422229d26
             {#each codes as code (code.id)}
               <li>
                 {code.title} :
-                <span class="tabular">{formatInt(code.inForce)}</span> articles en vigueur lus
+                <span class="tabular">{formatInt(code.inForce)}</span> articles en vigueur recensés
               </li>
             {/each}
           </ul>
