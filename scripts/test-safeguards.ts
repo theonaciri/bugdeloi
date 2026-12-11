@@ -1,0 +1,251 @@
+#!/usr/bin/env bun
+/**
+ * Mutation des garde-fous du corpus : chaque mutant altère une copie temporaire de `corpus/`, puis
+ * le contrôle réel (`check-corpus-pr.ts`, ou `check-oracles.ts` pour une valeur d'oracle) doit la
+ * rejeter. Le dépôt n'est jamais modifié. Un compte, pas une probabilité.
+ *
+ * Rejeu : `bun scripts/test-safeguards.ts`.
+ */
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join, resolve } from 'node:path'
+import { runOracleChecks } from './check-oracles.ts'
+
+const root = resolve(import.meta.dir, '..')
+
+export type Family = 'citation' | 'constante' | 'assertion' | 'oracle'
+
+export interface Mutant {
+  id: string
+  family: Family
+  file: string
+  /** Fichier muté, ou `null` si le fichier ne se prête pas à cette altération. */
+  mutate: (raw: string) => string | null
+  check: 'corpus' | 'oracles'
+  /** Motif attendu dans le message de rejet : un rejet pour une autre cause ne compte pas. */
+  expect: RegExp
+}
+
+/** Un caractère changé dans le texte officiel de l'article, hors code et titres. */
+export function alterCitation(raw: string): string | null {
+  let inCode = false
+  let underArticle = false
+  const lines = raw.split('\n')
+  for (const [i, line] of lines.entries()) {
+    if (line.startsWith('```')) inCode = !inCode
+    else if (!inCode && /^#{1,6}\s.*\|LEGIARTI\d+\s*$/.test(line)) underArticle = true
+    else if (!inCode && underArticle && /^[^#>\s]/.test(line) && line.length > 40) {
+      const at = line.slice(20).search(/[a-z]/) + 20
+      if (at < 20) continue
+      lines[i] = `${line.slice(0, at)}${line[at] === 'x' ? 'y' : 'x'}${line.slice(at + 1)}`
+      return lines.join('\n')
+    }
+  }
+  return null
+}
+
+/** Retire les commentaires de citation des trois lignes qui couvrent la première constante. */
+export function removeCitation(raw: string): string | null {
+  const lines = raw.split('\n')
+  let inCode = false
+  let inTest = false
+  for (const [i, line] of lines.entries()) {
+    if (line.startsWith('```')) inCode = line.startsWith('```catala')
+    else if (/^#\[test\]/.test(line)) inTest = true
+    else if (inCode && /^(déclaration\s+)?champ d'application\s+(?!Test)/.test(line)) inTest = false
+    if (!inCode || inTest) continue
+    const code = line.replace(/#.*/, '')
+    if (!/(?<![\p{L}\p{N}_])\d/u.test(code) || /^\s*(entrée|résultat|interne|contexte|donnée)\b/.test(code))
+      continue
+    for (let j = Math.max(0, i - 3); j <= i; j++) {
+      lines[j] = (lines[j] ?? '').replace(/#(?!\[).*/, '')
+    }
+    return lines.join('\n')
+  }
+  return null
+}
+
+/** Retire les assertions d'un seul champ d'application `#[test]` ; les autres gardent les leurs. */
+export function removeAssertions(raw: string): string | null {
+  const name = /#\[test\]\s*\ndéclaration champ d'application\s+([^\s:]+)\s*:/.exec(raw)?.[1]
+  if (!name) return null
+  const lines = raw.split('\n')
+  let inside = false
+  let skipping = -1
+  let removed = 0
+  const kept = lines.filter((line) => {
+    if (line.startsWith("champ d'application ")) inside = line.slice(20).split(/[\s:]/)[0] === name
+    else if (/^(```|déclaration\s|#\[)/.test(line)) inside = false
+    const indent = line.search(/\S/)
+    // Une assertion peut se poursuivre sur des lignes plus indentées.
+    if (skipping >= 0 && indent > skipping) return false
+    skipping = -1
+    if (!inside || !/^\s*assertion\b/.test(line)) return true
+    skipping = indent
+    removed++
+    return false
+  })
+  return removed ? kept.join('\n') : null
+}
+
+const WITH_SHEET = ['cgi/livre1/partie1/titre1/chapitre1/section1/ii/article_11.catala_fr']
+const NO_SHEET = [
+  'cgi/livre1/partie1/titre1/chapitre1/section5/noyau_ir.catala_fr',
+  'cgi/livre1/partie1/titre2/chapitre1/section5/i/a/article_278.catala_fr',
+  'css/decrets-simples/livre8/titre4/chapitre6/article_d846-1.catala_fr',
+]
+
+function corpusMutants(corpus: string): Mutant[] {
+  const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: corpus }))
+    .filter((f) => !f.startsWith('interfaces/'))
+    .sort()
+  const read = (f: string) => readFileSync(join(corpus, f), 'utf8')
+  // Échantillon déterministe réparti sur le corpus, plus des fichiers nommés (avec et sans fiche).
+  const sample = (count: number, mutate: (raw: string) => string | null) => {
+    const usable = files.filter((f) => mutate(read(f)) !== null)
+    return Array.from({ length: count }, (_, i) => usable[Math.floor((i * usable.length) / count)] as string)
+  }
+  const family = (
+    name: Family,
+    mutate: (raw: string) => string | null,
+    named: string[],
+    expect: RegExp,
+  ): Mutant[] =>
+    [...new Set([...named, ...sample(8, mutate)])].map((file) => ({
+      id: `${name}:${file}`,
+      family: name,
+      file,
+      mutate,
+      check: 'corpus',
+      expect,
+    }))
+  return [
+    ...family('citation', alterCitation, [...WITH_SHEET, ...NO_SHEET], /N2 ECHEC\].*(texte|diffère)/s),
+    ...family('constante', removeCitation, NO_SHEET.slice(0, 1), /constante sans citation/),
+    ...family('assertion', removeAssertions, NO_SHEET.slice(0, 1), /assertion/),
+  ]
+}
+
+const oracleSuite = 'oracles/noyau_ir/openfisca_ir_2026.yaml'
+
+function oracleMutants(): Mutant[] {
+  const replace = (from: RegExp, to: (m: string) => string) => (raw: string) =>
+    from.test(raw) ? raw.replace(from, to) : null
+  return [
+    {
+      id: 'oracle:valeur-attendue',
+      family: 'oracle',
+      file: oracleSuite,
+      // Premier montant attendu non nul, augmenté de 1 €.
+      mutate: (raw) => {
+        const found = /(impôt_mis_en_recouvrement: ")([1-9][\d ]*)( €")/.exec(raw)
+        if (!found?.[2]) return null
+        const value = Number(found[2].replace(/\s/g, '')) + 1
+        return raw.replace(found[0], `${found[1]}${value}${found[3]}`)
+      },
+      check: 'oracles',
+      expect: /clerk test sur les oracles a échoué/,
+    },
+    {
+      id: 'oracle:nom-de-sortie',
+      family: 'oracle',
+      file: oracleSuite,
+      mutate: replace(/impôt_mis_en_recouvrement:/, () => 'impôt_recouvre:'),
+      check: 'corpus',
+      expect: /N3 ORACLE/,
+    },
+    {
+      id: 'oracle:interface',
+      family: 'oracle',
+      file: oracleSuite,
+      mutate: replace(/interface: \S+/, () => 'interface: CalculImpotRevenu@v9'),
+      check: 'corpus',
+      expect: /N3 ORACLE/,
+    },
+    {
+      id: 'oracle:source-retiree',
+      family: 'oracle',
+      file: oracleSuite,
+      mutate: replace(/\n {4}kind: \S+/, () => ''),
+      check: 'corpus',
+      expect: /N3 ORACLE/,
+    },
+  ]
+}
+
+/** Copie de travail : le corpus et les rapports que les dossiers N4 référencent. */
+function copyTree(target: string) {
+  cpSync(join(root, 'corpus'), join(target, 'corpus'), { recursive: true })
+  mkdirSync(join(target, 'replications'))
+  for (const dir of ['c0.6', 'c0.10-dgfip', 'n4']) {
+    cpSync(join(root, 'replications', dir), join(target, 'replications', dir), {
+      recursive: true,
+      filter: (source) => !['node_modules', '__pycache__'].includes(basename(source)),
+    })
+  }
+}
+
+async function runCheck(check: Mutant['check'], tree: string) {
+  if (check === 'oracles') {
+    const result = await runOracleChecks(join(tree, 'corpus'))
+    return { rejected: !result.ok, output: result.errors.join('\n') }
+  }
+  const run = Bun.spawnSync([process.execPath, join(root, 'scripts/check-corpus-pr.ts')], {
+    cwd: tree,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  return { rejected: run.exitCode !== 0, output: `${run.stdout}${run.stderr}` }
+}
+
+/** `withSandbox: false` écarte les mutants qui exigent l'image Catala (CI sans Podman ARM64). */
+export async function testSafeguards({ withSandbox }: { withSandbox: boolean }) {
+  const tree = mkdtempSync(join(tmpdir(), 'bdl-safeguards-'))
+  try {
+    copyTree(tree)
+    const control = await runCheck('corpus', tree)
+    if (control.rejected) throw new Error(`Témoin rejeté sans mutation :\n${control.output}`)
+    if (withSandbox) {
+      const oracles = await runCheck('oracles', tree)
+      if (oracles.rejected) throw new Error(`Témoin d'oracle rejeté sans mutation :\n${oracles.output}`)
+    }
+    const all = [...corpusMutants(join(tree, 'corpus')), ...oracleMutants()]
+    const mutants = all.filter((m) => withSandbox || m.check === 'corpus')
+    const survivors: string[] = []
+    for (const mutant of mutants) {
+      const path = join(tree, 'corpus', mutant.file)
+      const original = readFileSync(path, 'utf8')
+      const altered = mutant.mutate(original)
+      if (altered === null || altered === original) throw new Error(`Mutant sans effet : ${mutant.id}.`)
+      writeFileSync(path, altered)
+      try {
+        const { rejected, output } = await runCheck(mutant.check, tree)
+        if (!rejected || !mutant.expect.test(output)) survivors.push(mutant.id)
+      } finally {
+        writeFileSync(path, original)
+      }
+    }
+    return {
+      total: mutants.length,
+      rejected: mutants.length - survivors.length,
+      skipped: all.length - mutants.length,
+      survivors,
+    }
+  } finally {
+    rmSync(tree, { recursive: true, force: true })
+  }
+}
+
+if (import.meta.main) {
+  const { resolveSandboxImage } = await import('../packages/runner/src/index.ts')
+  const withSandbox = await resolveSandboxImage().then(
+    () => true,
+    () => false,
+  )
+  const result = await testSafeguards({ withSandbox })
+  console.log(
+    `${result.rejected}/${result.total} mutants rejetés${result.skipped ? `, ${result.skipped} non exécuté(s) (image Catala absente)` : ''}.`,
+  )
+  for (const id of result.survivors) console.log(`  survivant : ${id}`)
+  if (result.survivors.length) process.exitCode = 1
+}

@@ -105,21 +105,69 @@ function frozenAnalysis(path: string): {
 }
 
 // Traductions antérieures aux fiches d'analyse. Liste fermée : une nouvelle traduction exige une fiche.
-const WITHOUT_SHEET = new Set([
-  'cgi/livre1/partie1/titre1/chapitre1/section5/noyau_ir.catala_fr',
-  'cgi/livre1/partie1/titre2/chapitre1/section5/i/a/article_278.catala_fr',
-  'cgi/livre1/partie1/titre2/chapitre1/section5/i/article_278-0.catala_fr',
-  'cgi/livre1/partie1/titre4/chapitre1/section2/vi/a/6/article_757-c.catala_fr',
-  'cgi/livre1/partie1/titre4/chapitre1/section2/vi/b/2/b/3/article_775.catala_fr',
-  'css/decrets-en-conseil-detat/livre1/titre6/chapitre-preliminaire/section3/sous-section1/article_r160-19.catala_fr',
-  'css/decrets-en-conseil-detat/livre1/titre6/chapitre-preliminaire/section3/sous-section1/article_r160-20.catala_fr',
-  'css/decrets-en-conseil-detat/livre1/titre6/chapitre1/section1/sous-section3/article_r161-9.catala_fr',
-  'css/decrets-simples/livre8/titre4/chapitre6/article_d846-1.catala_fr',
-  'css/decrets-simples/livre8/titre4/chapitre6/article_d846-2.catala_fr',
-  'css/decrets-simples/livre8/titre4/chapitre6/article_d846-3.catala_fr',
+// Faute de fiche, l'empreinte épingle tout le texte hors blocs Catala (normalisé), relevé le 2026-12-11
+// après comparaison de chaque article cité à la projection LEGI. La changer exige de recomparer à LEGI.
+const WITHOUT_SHEET = new Map([
+  [
+    'cgi/livre1/partie1/titre1/chapitre1/section5/noyau_ir.catala_fr',
+    '2e80bd298cab18ccda83c6c13723e43e2da47515339948298e943ebf0d379128',
+  ],
+  [
+    'cgi/livre1/partie1/titre2/chapitre1/section5/i/a/article_278.catala_fr',
+    'ec6570e3db29c75bfaa3bab4b15c6b9aeb19a651fe274713fea1b7bbddfcf074',
+  ],
+  [
+    'cgi/livre1/partie1/titre2/chapitre1/section5/i/article_278-0.catala_fr',
+    '7b9665c40501279eb5e83a34ba6a9b8508f80489ea3dd9511562e62edd7499dc',
+  ],
+  [
+    'cgi/livre1/partie1/titre4/chapitre1/section2/vi/a/6/article_757-c.catala_fr',
+    'c7c2a659c10fc0ff12e98750a7fc595d6e49d1baf706360b2f33a37112c09f27',
+  ],
+  [
+    'cgi/livre1/partie1/titre4/chapitre1/section2/vi/b/2/b/3/article_775.catala_fr',
+    'c30518ec325e00cef4a792ebfd0199ae7883c717cf4a7bc0659f5dff3517a809',
+  ],
+  [
+    'css/decrets-en-conseil-detat/livre1/titre6/chapitre-preliminaire/section3/sous-section1/article_r160-19.catala_fr',
+    '07fe5ba3efb1f0b131e109838ab98be21704aff3dfcb0e91f16901d82483f387',
+  ],
+  [
+    'css/decrets-en-conseil-detat/livre1/titre6/chapitre-preliminaire/section3/sous-section1/article_r160-20.catala_fr',
+    '3397b912fd86bd9ef14ba13f4362c5c5f093b7d794caccaa0431639b7af4c03e',
+  ],
+  [
+    'css/decrets-en-conseil-detat/livre1/titre6/chapitre1/section1/sous-section3/article_r161-9.catala_fr',
+    '6b50b7ccfbef0c537ccf9382fe9624409897171a570ad6aca0498828e949c5f0',
+  ],
+  [
+    'css/decrets-simples/livre8/titre4/chapitre6/article_d846-1.catala_fr',
+    'e6e919136533fc290d0759bb7ad21d550b8699b10cac979d59b20cee9f57dd9a',
+  ],
+  [
+    'css/decrets-simples/livre8/titre4/chapitre6/article_d846-2.catala_fr',
+    'b68c768a10301a51afa070f2bc46853aaa47d82c5fb19faf3de62cbe50a7e028',
+  ],
+  [
+    'css/decrets-simples/livre8/titre4/chapitre6/article_d846-3.catala_fr',
+    '462fdb69d4a698473bc68096440bf2f74d10dc9bec2fb028a9b1e98dce4f09f2',
+  ],
 ])
 
 const workdir = 'corpus'
+/** Noms des champs d'application `#[test]` dont aucune définition ne contient d'assertion. */
+function testsWithoutAssertion(code: string): string[] {
+  const asserted = new Set<string>()
+  for (const chunk of code.split(/^(?=champ d'application\s|déclaration\s|#\[)/m)) {
+    const name = /^champ d'application\s+([^\s:]+)/.exec(chunk)?.[1]
+    if (name && /^\s*assertion\s/m.test(chunk)) asserted.add(name)
+  }
+  const declared = code.matchAll(
+    /^#\[test\].*\n(?:\s*(?:#.*)?\n)*\s*déclaration\s+champ d'application\s+([^\s:]+)\s*:/gm,
+  )
+  return [...declared].map((m) => m[1] as string).filter((name) => !asserted.has(name))
+}
+
 const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: workdir })).sort()
 
 if (files.length === 0) {
@@ -201,6 +249,17 @@ for (const file of files) {
     }
   }
 
+  // Chaque champ d'application #[test] porte sa propre assertion : sans elle, il réussit toujours.
+  if (!isInterface) {
+    const empty = testsWithoutAssertion(codeBlocks.join('\n'))
+    if (empty.length) {
+      console.error(
+        `[N2 ECHEC] ${file} : champ d'application #[test] sans « assertion » : ${empty.join(', ')} (AGENTS.md §8).`,
+      )
+      process.exit(1)
+    }
+  }
+
   const uncited = uncitedConstants(raw)
   if (!isInterface && uncited.length) {
     console.error(
@@ -234,6 +293,13 @@ for (const file of files) {
   }
 
   const prose = normalizeLegalText(raw.replace(/```catala[\s\S]*?```/g, ' '))
+  const pinned = WITHOUT_SHEET.get(file)
+  if (pinned && new Bun.CryptoHasher('sha256').update(prose).digest('hex') !== pinned) {
+    console.error(
+      `[N2 ECHEC] ${file} : le texte hors blocs Catala diffère de l'empreinte épinglée (traduction sans fiche).`,
+    )
+    process.exit(1)
+  }
   const declaredScopes = new Set(
     codeBlocks.flatMap((b) =>
       [...b.matchAll(/^\s*déclaration\s+champ d'application\s+([^\s:]+)\s*:/gm)].map((m) => m[1]),

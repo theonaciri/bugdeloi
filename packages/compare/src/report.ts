@@ -106,7 +106,9 @@ Correspondance \`${s.mapping}\`, revenus ${s.period}, OpenFisca-France ${s.pins.
         ? `
 
 Code M \`${s.pins.oracle_versions.dgfip_m_commit}\`, revenus ${s.pins.oracle_versions.dgfip_m_period}.
-Mlang \`${s.pins.oracle_versions.mlang_commit}\`.`
+Mlang \`${s.pins.oracle_versions.mlang_commit}\`.
+
+Le noyau IR a aussi un rejeu sur un échantillon plus large : [différentiel élargi](DIFFERENTIAL-10K.md).`
         : ''
     }
 

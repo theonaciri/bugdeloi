@@ -14,6 +14,8 @@ Correspondance `LEGIARTI000053542636.v1`, revenus 2025, OpenFisca-France 177.1.4
 Code M `adc9c5a191e236e35c67941e17e87bc6dc5e611d`, revenus 2025.
 Mlang `66f6b37308c0dfeb3bb24c8af7952a522452a1af`.
 
+Le noyau IR a aussi un rejeu sur un échantillon plus large : [différentiel élargi](DIFFERENTIAL-10K.md).
+
 - `LEGIARTI000054373592@2026-07-01` (N4)
 - `LEGIARTI000033817781@2018-01-01` (N4)
 - `LEGIARTI000053542636@2026-02-21` (N4)

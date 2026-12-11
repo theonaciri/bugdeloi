@@ -467,6 +467,19 @@
   n° 10 a retiré F-2026-1128 (`withdrawn`) et conservé les deux autres constats SYNTAXE du code.
   Le lien Légifrance de la fiche s’ouvre dans un nouvel onglet.
 
+- 2026-12-11 — **Preuves du noyau IR rejouées et garde-fous soumis à des mutants.** Sur le noyau
+  actuel : 12 000 foyers contre le code M (revenus 2025), dont 4 500 aux seuils à ± 1 €, 0 écart
+  au-delà des tolérances de C0.10 ; 14 mutants détectés sur 16
+  ([différentiel](../replications/c0.10-dgfip/DIFFERENTIAL-10K.md)). Le
+  [balayage euro par euro](../replications/c0.6/exhaustive-cliff-report.json) de 0 € à 1 M€ compte
+  599, 1 003 et 1 003 baisses du revenu net (célibataire, couple, couple avec deux enfants), dont une
+  par profil au seuil de 61 € ; les autres valent 1 € et viennent des arrondis du CGI 1657, 1. Ce sont
+  des comptes, pas des probabilités. Les mutants ont trouvé deux trous dans `check-corpus-pr.ts`
+  (assertion retirée d'un seul `#[test]`, texte modifié dans une traduction sans fiche), corrigés ;
+  `bun scripts/test-safeguards.ts` rejoue les mutants. La fenêtre de red team du noyau garde sa date du
+  26/11 alors que #283 a changé ses arrondis depuis : à trancher par l'orchestrateur. Famille
+  Anthropic, modèle déclaré `claude-sonnet-5-5`.
+
 | Date       | Décision                                                                                                                                                     | Raison                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-11-25 | Nom public **BugDeLoi**, dépôt `theonaciri/bugdeloi` (GitHub personnel)                                                                                      | Choix du mainteneur                                                                                                                          |
