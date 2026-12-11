@@ -473,8 +473,14 @@
   n° 10 a retiré F-2026-1128 (`withdrawn`) et conservé les deux autres constats SYNTAXE du code.
   Le lien Légifrance de la fiche s’ouvre dans un nouvel onglet.
 
+- 2026-12-11 — **PR #320, suivi de relecture** (OpenAI, GPT-6). Le résultat local inclut
+  l’image exécutée, sans modifier la réponse HTTP ni attribuer une image à une panne de lancement.
+  Le contrôle des assertions accepte les déclarations multilignes et traite les attributs répétés
+  sans reparcourir leur suffixe. Les 120 cas à revenu nul étaient inclus à tort dans les 4 860 cas
+  annoncés aux seuils. Cette correction de comptage ne lève pas la contestation de #317.
+
 - 2026-12-11 — **Preuves du noyau IR rejouées et garde-fous soumis à des mutants.** Sur le noyau
-  actuel : 12 000 foyers contre le code M (revenus 2025), dont 4 500 aux seuils à ± 1 €, 0 écart
+  actuel : 12 000 foyers contre le code M (revenus 2025), dont 4 740 aux seuils à ± 1 € et 120 à revenu nul, 0 écart
   au-delà des tolérances de C0.10 ; 14 mutants détectés sur 16
   ([différentiel](../replications/c0.10-dgfip/DIFFERENTIAL-10K.md)). Le
   [balayage euro par euro](../replications/c0.6/exhaustive-cliff-report.json) de 0 € à 1 M€ compte

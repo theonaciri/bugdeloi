@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { checkSandboxServiceHealth, runViaSandboxService, SandboxServiceError } from './client.ts'
-import type { SandboxOptions, SandboxResult } from './index.ts'
+import type { SandboxExecution, SandboxOptions } from './index.ts'
 import {
   checkCatalaWhitelist,
   isLoopbackHost,
@@ -13,6 +13,7 @@ import {
   validateRunPayload,
 } from './server.ts'
 
+const TEST_IMAGE = `localhost/test@sha256:${'a'.repeat(64)}`
 const VALID_CATALA = [
   '#### Article 1|LEGIARTI000000000001',
   '',
@@ -251,6 +252,7 @@ describe('serveur HTTP et client bugdeloi-sandbox', () => {
         captured.parentMode = (await stat(captured.parentDir)).mode & 0o777
         captured.content = await readFile(join(options.workdir, 'cgi/essai.catala_fr'), 'utf8')
         return {
+          imageRef: TEST_IMAGE,
           exitCode: 0,
           stdout: '1 test passed\n',
           stderr: '',
@@ -336,7 +338,7 @@ describe('serveur HTTP et client bugdeloi-sandbox', () => {
 
     const server = startTestServer({
       maxConcurrency: 2,
-      runInSandbox: async (): Promise<SandboxResult> => {
+      runInSandbox: async (): Promise<SandboxExecution> => {
         started += 1
         if (!allowMore) {
           if (started > 2) {
@@ -346,7 +348,14 @@ describe('serveur HTTP et client bugdeloi-sandbox', () => {
             blockers.push(resolve)
           })
         }
-        return { exitCode: 0, stdout: 'ok', stderr: '', durationMs: 10, timedOut: false }
+        return {
+          imageRef: TEST_IMAGE,
+          exitCode: 0,
+          stdout: 'ok',
+          stderr: '',
+          durationMs: 10,
+          timedOut: false,
+        }
       },
     })
 
@@ -422,7 +431,7 @@ describe('serveur HTTP et client bugdeloi-sandbox', () => {
         await new Promise<void>((resolve) => {
           gate.unblock = resolve
         })
-        return { exitCode: 0, stdout: '', stderr: '', durationMs: 500, timedOut: false }
+        return { imageRef: TEST_IMAGE, exitCode: 0, stdout: '', stderr: '', durationMs: 500, timedOut: false }
       },
     })
 
@@ -544,7 +553,7 @@ describe('serveur HTTP et client bugdeloi-sandbox', () => {
             { once: true },
           )
         })
-        return { exitCode: 0, stdout: '', stderr: '', durationMs: 10, timedOut: false }
+        return { imageRef: TEST_IMAGE, exitCode: 0, stdout: '', stderr: '', durationMs: 10, timedOut: false }
       },
     })
 
@@ -617,6 +626,7 @@ describe('serveur HTTP et client bugdeloi-sandbox', () => {
       runInSandbox: async (options) => {
         capturedCommand = options.command
         return {
+          imageRef: TEST_IMAGE,
           exitCode: 0,
           stdout: '{"test-results":[]}\n@@BDL-RUN@@\n',
           stderr: '',

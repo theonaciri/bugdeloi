@@ -28,6 +28,7 @@ import {
   type ScopeSchema,
   validateOracleCases,
 } from '../packages/core/src/oracles.ts'
+import { testsWithoutAssertion } from './catala-test-assertions.ts'
 import { runN4Checks } from './check-n4.ts'
 import { boundsVersion, citedText, RESERVED, sheetVersion } from './corpus-sheet.ts'
 
@@ -155,25 +156,6 @@ const WITHOUT_SHEET = new Map([
 ])
 
 const workdir = 'corpus'
-/** Noms des champs d'application `#[test]` dont aucune définition ne contient d'assertion. */
-function testsWithoutAssertion(code: string): string[] {
-  const asserted = new Set<string>()
-  for (const chunk of code.split(/^(?=[ \t]*(?:champ d'application\s|déclaration\s|#\[))/m)) {
-    const name = /^[ \t]*champ d'application\s+([^\s:]+)/.exec(chunk)?.[1]
-    if (name && /^\s*assertion\s/m.test(chunk)) asserted.add(name)
-  }
-  const declared: string[] = []
-  const lines = code.split('\n')
-  for (let i = 0; i < lines.length; i++) {
-    if (!/^[ \t]*#\[test\]/.test(lines[i] ?? '')) continue
-    let j = i + 1
-    while (j < lines.length && /^[ \t]*(?:#.*)?$/.test(lines[j] ?? '')) j++
-    const match = /^[ \t]*déclaration\s+champ d'application\s+([^\s:]+)\s*:/.exec(lines[j] ?? '')
-    if (match?.[1]) declared.push(match[1])
-  }
-  return declared.filter((name) => !asserted.has(name))
-}
-
 const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: workdir })).sort()
 
 if (files.length === 0) {

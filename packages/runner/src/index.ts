@@ -18,6 +18,10 @@ export interface SandboxResult {
   stderr: string
   durationMs: number
   timedOut: boolean
+}
+
+/** Seule une exécution locale fournit la référence résolue par Podman. */
+export interface SandboxExecution extends SandboxResult {
   imageRef: string
 }
 
@@ -190,7 +194,7 @@ async function readOutput(stream: ReadableStream<Uint8Array>) {
   return text + decoder.decode() + (truncated ? '\n[Sortie tronquée à 16 Mio]\n' : '')
 }
 
-export async function runInSandbox(options: SandboxOptions): Promise<SandboxResult> {
+export async function runInSandbox(options: SandboxOptions): Promise<SandboxExecution> {
   const { workdir, command, timeoutMs, memoryMb, cpus, network } = options
   if (
     typeof workdir !== 'string' ||

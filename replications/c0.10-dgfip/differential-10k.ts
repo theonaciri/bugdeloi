@@ -183,18 +183,19 @@ export function generate() {
       thresholdCounts[id] = (thresholdCounts[id] ?? 0) + seen.size - before
     }
   }
-  const thresholdCases = seen.size
+  const thresholdCases = Object.values(thresholdCounts).reduce((total, count) => total + count, 0)
+  const zeroIncomeCases = seen.size - thresholdCases
   const random = mulberry32(seed)
   while (seen.size < totalMinimum) {
     const f = profiles[Math.floor(random() * profiles.length)] as Foyer
     add(f, Math.floor(random() * randomRevenueMax))
   }
-  return { scenarios: [...seen.values()], thresholdCases, thresholdCounts }
+  return { scenarios: [...seen.values()], thresholdCases, zeroIncomeCases, thresholdCounts }
 }
 
 if (import.meta.main) {
   await assertPythonLock()
-  const { scenarios, thresholdCases, thresholdCounts } = generate()
+  const { scenarios, thresholdCases, zeroIncomeCases, thresholdCounts } = generate()
   const mapping = await loadMapping('LEGIARTI000053542636.v1')
   const corpusCommit = corpusHead()
   const outcome = await compare(
@@ -245,7 +246,8 @@ if (import.meta.main) {
     seed,
     totalCases: outcome.households.length,
     thresholdCasesIncluded: thresholdCases,
-    randomCases: outcome.households.length - thresholdCases,
+    zeroIncomeCases,
+    randomCases: outcome.households.length - thresholdCases - zeroIncomeCases,
     profiles: profiles.length,
     thresholdsTested: [
       'CGI 197 I.1 : 11 600 €, 29 579 €, 84 577 € et 181 917 € par part (parts du foyer et de référence), ± 1 €',
@@ -302,7 +304,7 @@ Corpus \`${corpusCommit}\`, Catala \`${report.catalaImage}\`.
 Code M \`${outcome.versions.dgfip_m_commit}\` (revenus ${outcome.versions.dgfip_m_period}), Mlang \`${outcome.versions.mlang_commit}\`,
 binaire SHA-256 \`${outcome.versions.dgfip_m_binary_sha256}\`.
 
-${report.totalCases} foyers sur ${profiles.length} profils : ${thresholdCases} aux seuils (± 1 €) et ${report.randomCases} tirés avec la graine ${seed}.
+${report.totalCases} foyers sur ${profiles.length} profils : ${thresholdCases} aux seuils (± 1 €), ${zeroIncomeCases} à revenu nul et ${report.randomCases} tirés avec la graine ${seed}.
 
 ${table}
 
@@ -335,6 +337,7 @@ d’empreinte différente du verrou ; ce rejeu utilise le binaire conforme au ve
     JSON.stringify({
       total: report.totalCases,
       thresholdCases,
+      zeroIncomeCases,
       thresholdCounts,
       outputs,
       divergences: differences.length,

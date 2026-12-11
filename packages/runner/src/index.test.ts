@@ -55,7 +55,9 @@ test.skipIf(!available)('exécute Catala et garde les sources en lecture seule',
       ],
     })
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain((await readImageLock()).catala)
+    const lock = await readImageLock()
+    expect(result.imageRef).toBe(`${lock.image.split(':')[0]}@${lock.digest}`)
+    expect(result.stdout).toContain(lock.catala)
     expect(result.stdout).toContain('"scope_name":"Smoke","success":true')
     expect(result.stderr).toContain('Read-only file system')
     expect(result.timedOut).toBe(false)

@@ -7,7 +7,7 @@ Corpus `36f2984a2e586596390bbe3324381ced3a87a8a2`, Catala `localhost/bugdeloi-ca
 Code M `adc9c5a191e236e35c67941e17e87bc6dc5e611d` (revenus 2025), Mlang `66f6b37308c0dfeb3bb24c8af7952a522452a1af`,
 binaire SHA-256 `65457ecd5fe82a5ac6fd5f83d2a717f87e5de3252b7f37cb6cd1203502d74a7b`.
 
-12000 foyers sur 120 profils : 4860 aux seuils (± 1 €) et 7140 tirés avec la graine 20261211.
+12000 foyers sur 120 profils : 4740 aux seuils (± 1 €), 120 à revenu nul et 7140 tirés avec la graine 20261211.
 
 | Sortie                      | Tolérance | Écarts non nuls | Au-delà de la tolérance | Écart maximal | Différents après arrondi à l’euro |
 | --------------------------- | --------: | --------------: | ----------------------: | ------------: | --------------------------------: |
