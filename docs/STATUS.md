@@ -43,6 +43,12 @@
 
 ## Journal des décisions
 
+- 2026-12-11 — #323 fusionnée par dérogation administrative en `5a8405633068ab548aae429d1710d1f51670aef9`
+  après succès de la CI sans attendre CodeRabbit. Les administrateurs sont exemptés des protections
+  de main. Pour les autres comptes, approbation native, conversations résolues, verify, corpus-check
+  et coderabbit-gate restent exigés. Minuteries installées et premier passage sans proposition.
+  Intégration de main dans #321 (openai, gpt-6.3-astra).
+
 - 2026-12-11 : **Suivre le Code de la route, le Code de la consommation et le Code monétaire et financier.**
   `CODES` gagne `CR` (`LEGITEXT000006074228`), `CCONS` (`LEGITEXT000006069565`) et `CMF`
   (`LEGITEXT000006072026`), identifiants relevés dans `texte/version/` du stock DILA du 08/11. Au 11/12 :
@@ -54,6 +60,12 @@
   Cartographie du Code de la route : [note](notes/cartographie-code-de-la-route.md), liée depuis l'accueil et
   `/perspectives`. Détails et ordre d'activation : [note LEGI](notes/legi.md). Famille Anthropic, modèles
   déclarés `claude-opus-5-5` (orchestrateur) et `claude-sonnet-5-5` (site, cartographie).
+
+- 2026-12-11 — Relecture et guidage (openai, gpt-6.3-astra). CodeRabbit est réservé au
+  système de vérification et à ses consignes. Frontend et contributions ordinaires passent par une
+  revue indépendante sans CodeRabbit. La [procédure](notes/review-gate.md)
+  décrit la file GitHub et la minuterie de conseils. Première passe sur les assertions N3 (#162, #193),
+  les champs obligatoires (#306, #320) et le formatage (#303, #321). Installation locale après fusion.
 
 - 2026-12-10 : **Mettre en avant les outils publics sur le site.** Accueil, navigation, pied de page et
   `/perspectives` mènent à `/editeur`, `/controle`, `/impact` et `/api/v1/reference`. Le filtre de
@@ -525,6 +537,10 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- Relecture du 11/12 — Compter les PR distinctes, pas les relances. Une même erreur TypeScript de
+  #306 revient dans six exécutions. Après fusion, actualiser la copie locale de la garde pour éviter
+  de relancer CodeRabbit hors du système de vérification.
 
 - Définitions : une version citée peut commencer et finir entre les projections de deux codes.
   Son texte reste nécessaire pour juger la date de son entrée en vigueur.
