@@ -262,7 +262,10 @@ try {
         evidence.n4 = {
           manifest_id: contestation.manifestId,
           eligible: false,
-          objection: contestation.objection,
+          ...(contestation.objection ? { objection: contestation.objection } : {}),
+          ...(contestation.acceptedCounterexamples > 0
+            ? { accepted_counterexamples: contestation.acceptedCounterexamples }
+            : {}),
         }
         evidence.n4_contest_flag_added = addedByN4
       } else {

@@ -22,6 +22,9 @@ export async function replayCatala<T>(script: string, input: unknown = null) {
     await Bun.write(join(workdir, sourceFile), source.stdout)
     await Bun.write(join(workdir, 'run.py'), script)
     await Bun.write(join(workdir, 'input.json'), JSON.stringify(input))
+    for (const file of [sourceFile, 'run.py', 'input.json']) {
+      await chmod(join(workdir, file), 0o644)
+    }
     const result = await runInSandbox({
       workdir,
       command: ['nice', 'python3', '/work/run.py'],
@@ -30,7 +33,13 @@ export async function replayCatala<T>(script: string, input: unknown = null) {
       cpus: 1,
       network: false,
     })
-    if (result.exitCode !== 0 || result.timedOut) throw new Error(`${result.stderr}\n${result.stdout}`)
+    if (result.timedOut) {
+      const details = `${result.stderr}\n${result.stdout}`.trim()
+      throw new Error(
+        details ? `Délai dépassé lors du rejeu Catala.\n${details}` : 'Délai dépassé lors du rejeu Catala.',
+      )
+    }
+    if (result.exitCode !== 0) throw new Error(`${result.stderr}\n${result.stdout}`)
     return { ...pins, ...(JSON.parse(result.stdout) as T) }
   } finally {
     await rm(workdir, { recursive: true, force: true })

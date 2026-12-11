@@ -49,7 +49,12 @@ export interface N4CheckResult {
   errors: string[]
   eligibleN4: N4ArticleStatus[]
   pendingN4: N4ArticleStatus[]
-  contestedN4: { legiarti: string; manifestId: string; objection: N4Objection }[]
+  contestedN4: {
+    legiarti: string
+    manifestId: string
+    objection?: N4Objection
+    acceptedCounterexamples: number
+  }[]
 }
 
 export function n4ContestFlags(currentFlags: string[], hadN4ContestFlag: boolean, contested: boolean) {
@@ -127,6 +132,10 @@ export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: stri
     }
     for (const id of m.legal_units) assigned.add(id)
 
+    const acceptedCounterexamples = Array.isArray(m.accepted_counterexamples)
+      ? m.accepted_counterexamples.length
+      : 0
+
     if (m.objection !== undefined) {
       const o = m.objection
       if (
@@ -139,7 +148,9 @@ export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: stri
         errors.push(`${rel} : objection incomplète.`)
         continue
       }
-      for (const legiarti of m.legal_units) contestedN4.push({ legiarti, manifestId: m.id, objection: o })
+      for (const legiarti of m.legal_units) {
+        contestedN4.push({ legiarti, manifestId: m.id, objection: o, acceptedCounterexamples })
+      }
       continue
     }
 
@@ -213,9 +224,6 @@ export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: stri
     const differentialCases = diff.totalCases
     const unexplainedDivergences = diff.unexplainedDivergences
     const mutationScorePct = mut.killScorePct
-    const acceptedCounterexamples = Array.isArray(m.accepted_counterexamples)
-      ? m.accepted_counterexamples.length
-      : 0
 
     const elapsedDays = Math.max(0, (now.getTime() - openedMs) / (1000 * 60 * 60 * 24))
     const eligibleAt = new Date(openedMs + MIN_REDTEAM_DAYS * 24 * 60 * 60 * 1000).toISOString()
@@ -241,8 +249,13 @@ export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: stri
         acceptedCounterexamples,
         eligible,
       }
-      if (eligible) eligibleN4.push(entry)
-      else if (meetsMechanical) pendingN4.push(entry)
+      if (acceptedCounterexamples > 0) {
+        contestedN4.push({ legiarti, manifestId: m.id, acceptedCounterexamples })
+      } else if (eligible) {
+        eligibleN4.push(entry)
+      } else if (meetsMechanical) {
+        pendingN4.push(entry)
+      }
     }
   }
 

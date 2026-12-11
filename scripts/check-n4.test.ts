@@ -50,3 +50,42 @@ test('la clôture ne retire que le drapeau posé par le dossier N4', () => {
   expect(preexisting.addedByN4).toBe(false)
   expect(n4ContestFlags(preexisting.flags, preexisting.addedByN4, false).flags).toEqual(['contested'])
 })
+
+test('un contre-exemple accepté maintient la contestation même sans objection', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bdl-test-n4-ce-'))
+  try {
+    writeFileSync(
+      join(dir, 'diff.json'),
+      JSON.stringify({
+        independent: true,
+        totalCases: 10000,
+        thresholdCasesIncluded: 10,
+        unexplainedDivergences: 0,
+      }),
+    )
+    writeFileSync(join(dir, 'mut.json'), JSON.stringify({ killScorePct: 90 }))
+    writeFileSync(
+      join(dir, 'dossier.yaml'),
+      `id: dossier-ce
+module: TestMod
+legal_units: [LEGIARTI000053542636]
+differential_report: ${join(dir, 'diff.json')}
+mutation_report: ${join(dir, 'mut.json')}
+redteam_opened_at: "2026-11-26T02:12:00Z"
+accepted_counterexamples:
+  - id: ce-1
+`,
+    )
+    const result = runN4Checks(dir, new Date('2026-12-11T00:00:00Z'), 'dossier.yaml')
+    expect(result.errors).toEqual([])
+    expect(result.eligibleN4).toEqual([])
+    expect(result.pendingN4).toEqual([])
+    expect(result.contestedN4).toEqual([
+      { legiarti: 'LEGIARTI000053542636', manifestId: 'dossier-ce', acceptedCounterexamples: 1 },
+    ])
+    const kept = n4ContestFlags(['contested'], true, result.contestedN4.length > 0)
+    expect(kept).toEqual({ flags: ['contested'], addedByN4: true })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

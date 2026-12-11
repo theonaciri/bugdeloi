@@ -101,6 +101,15 @@ const recovered61 = findings.filter(
 const exampleRows = ['ir-gmr-celibataire-29578', 'ir-celibataire-17593'].flatMap((id) =>
   findings.filter((row) => row.input.id === id),
 )
+const plafRows = findings.filter((row) => row.output === 'plafonnement_et_refaction')
+const plafExactAtEuro = plafRows.filter(
+  (row) =>
+    row.dgfip !== undefined && comparableCatala('plafonnement_et_refaction', row.newCatala) === row.dgfip,
+).length
+const plafComparisonSentence =
+  plafExactAtEuro === plafRows.length
+    ? `Leur comparaison à l’euro est exacte dans ces ${plafRows.length} cas.`
+    : `Leur comparaison à l’euro coïncide dans ${plafExactAtEuro} cas sur ${plafRows.length} (${plafRows.length - plafExactAtEuro} écart(s) subsistent après arrondi à l’euro).`
 const n = before.households.length
 const md = `# Audit des écarts historiques C0.10 pour le N4
 
@@ -128,7 +137,7 @@ Les sorties intermédiaires Catala du barème et du plafonnement après réfacti
 centime, tandis que les variables M comparées sont en euros entiers. Pour les neuf écarts
 historiques du plafonnement après réfaction, l’ancienne valeur divergeait encore une fois ramenée
 à l’euro. La nouvelle valeur au centime peut différer de celle du code M sur les mêmes foyers.
-Leur comparaison à l’euro est exacte dans ces neuf cas. Cette différence de périmètre des mesures
+${plafComparisonSentence} Cette différence de périmètre des mesures
 concerne la précision de la sortie intermédiaire et n’expliquait pas à elle seule l’écart d’origine.
 
 | Foyer | Sortie (EUR) | Catala avant | Catala après | Code M |
