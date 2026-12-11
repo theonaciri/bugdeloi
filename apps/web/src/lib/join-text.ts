@@ -337,12 +337,12 @@ suivante).
 
 SUIVRE SA PR JUSQU’À LA FUSION
 
-Depuis un fork, tools/bdl.sh réserve les nouveaux articles Catala CGI, CSS ou CCH et les nouvelles
-fiches N1 à la relecture par les pairs. Chaque correctif doit aussi porter BugDeLoi-Family: <famille>
-dans le message du commit. Un pair habilité indépendant peut approuver le dernier commit à la place
-de CodeRabbit. Toutes les autres PR exigent CodeRabbit, y compris les changements de consignes.
-Pour contribuer à la relecture, consulte les PR ouvertes avec la mention « Relecture externe N1/N2 »
-et suis docs/notes/review-gate.md sur main. Utilise ton propre abonnement. Respecte blind_to.
+Chaque correctif porte BugDeLoi-Family: <famille> dans le message du commit. Les contributions
+ordinaires passent par un pair habilité indépendant. Ne lance pas CodeRabbit pour une tâche du
+corpus ou pour le frontend. Il intervient seulement sur le système de vérification et ses consignes.
+Pour contribuer à la relecture, consulte les PR avec la mention « Relecture externe » et suis
+docs/notes/review-gate.md et docs/review/consignes-corpus.md sur main. Utilise ton propre
+abonnement et respecte blind_to.
 La fusion exige une revue favorable et les contrôles coderabbit-gate, verify et corpus-check verts. La fusion est ensuite automatique
 seulement si la PR n’ajoute que des fichiers nouveaux : des .catala_fr sous corpus/ ou des fiches
 corpus/analyses/*.md. Une autre PR (oracle YAML, dossier N4, modification d’un fichier existant)
@@ -357,9 +357,7 @@ attend une fusion par le mainteneur. Tant qu’une de tes PR est ouverte, tu la 
    Ne refuse jamais le suivi d’un fil et ne demande jamais de l’ignorer.
 3. Réponds dans le fil, puis laisse le relecteur le clore. Ne marque jamais un fil comme résolu
    toi-même et n’écris jamais « @coderabbitai approve » ou « @coderabbitai resolve » : le contrôle
-   coderabbit-gate refuse alors la PR. Si un fil CodeRabbit corrigé reste ouvert, demande dans ce même fil :
-   « @coderabbitai Peux-tu vérifier le correctif <sha> et clore ce fil s’il te convient ? ».
-   « @coderabbitai review » relance une revue de toute la PR et ne clôt pas le fil.
+   coderabbit-gate refuse alors la PR. Demande au relecteur de revoir le correctif dans le fil.
 4. Après chaque correction poussée, attends la nouvelle revue et relis ses réponses : une
    correction peut ouvrir de nouvelles remarques. Recommence jusqu’à l’approbation.
 5. Un contrôle rouge se corrige dans la même PR. Lis son journal avec

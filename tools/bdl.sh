@@ -1049,12 +1049,7 @@ open_pr() {
     return
   fi
   target=$(github_slug upstream) && fork=$(github_slug origin) || return 1
-  # La garde recalcule ce périmètre sur les SHA GitHub, indépendamment du corps de PR.
-  local changes
-  changes=$(git diff --name-status "$base...HEAD") || return 1
-  if [[ -n $changes ]] && ! grep -qvE $'^A\tcorpus/(analyses/LEGIARTI[0-9]{12}(\.v[1-9][0-9]*)?\.md|(cgi|css|cch)/([a-z0-9_-]+/)*article_[a-z0-9_-]+\.catala_fr)$' <<<"$changes"; then
-    body+=$'\n\nRelecture externe N1/N2\n\n@coderabbitai ignore'
-  fi
+  body+=$'\n\nRelecture externe du corpus'
   gh api "repos/$target/pulls" --method POST \
     -f "head=${fork%%/*}:$branch" -f "base=${base#upstream/}" -f "title=$title" -f "body=$body" --jq .html_url
 }

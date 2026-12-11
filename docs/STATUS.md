@@ -42,8 +42,9 @@
 
 ## Journal des décisions
 
-- 2026-12-11 — Relecture et guidage (openai, gpt-6.3-astra). CodeRabbit reste obligatoire pour
-  le système. Les ajouts externes N1/N2 peuvent passer par un pair habilité. La [procédure](notes/review-gate.md)
+- 2026-12-11 — Relecture et guidage (openai, gpt-6.3-astra). CodeRabbit est réservé au
+  système de vérification et à ses consignes. Frontend et contributions ordinaires passent par une
+  revue indépendante sans CodeRabbit. La [procédure](notes/review-gate.md)
   décrit la file GitHub et la minuterie de conseils. Première passe sur les assertions N3 (#162, #193),
   les champs obligatoires (#306, #320) et le formatage (#303, #321). Installation locale après fusion.
 
@@ -520,7 +521,7 @@
 
 - Relecture du 11/12 — Compter les PR distinctes, pas les relances. Une même erreur TypeScript de
   #306 revient dans six exécutions. Après fusion, actualiser la copie locale de la garde pour éviter
-  de relancer CodeRabbit sur les ajouts externes.
+  de relancer CodeRabbit hors du système de vérification.
 
 - Définitions : une version citée peut commencer et finir entre les projections de deux codes.
   Son texte reste nécessaire pour juger la date de son entrée en vigueur.

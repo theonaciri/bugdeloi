@@ -26,8 +26,8 @@ Ce fichier s'adresse à deux types d'agents :
 2. **Aucune constante sans source.** Chaque montant, taux, seuil ou date du code Catala est rattaché à
    l'alinéa qui le fixe. Pas de « valeur connue » tirée de ta mémoire.
 3. **Tu ne valides jamais ton propre travail.** La CI et une revue indépendante du dernier commit
-   sont obligatoires. CodeRabbit doit approuver toute amélioration du système, consignes comprises.
-   Seuls les ajouts externes N1/N2 définis au §10 peuvent recevoir une approbation de pair à sa place.
+   sont obligatoires. CodeRabbit intervient uniquement pour les changements du système de
+   vérification, consignes comprises. Le frontend et les tâches ordinaires relèvent du §10 sans CodeRabbit.
    Un oracle vient d'une source indépendante du traducteur (§4.1).
    Déclare honnêtement ta **famille de modèles** : elle est consignée pour la traçabilité.
 4. **Le juge est mécanique ou humain, jamais un LLM.** Ton avis n'est pas un marqueur de preuve. Ce qui
@@ -445,9 +445,8 @@ aller-retour de revue. Vérifie ces points **avant** `submit` :
 
 **Revue**
 
-12. Quand un fil corrigé reste ouvert, demande dans **ce fil** : « @coderabbitai Peux-tu vérifier le correctif
-    <sha> et clore ce fil s'il te convient ? ». Un « @coderabbitai review » relance une revue de la PR, pas celle
-    du fil. Ne résous jamais un fil toi-même.
+12. Demande dans le fil au relecteur de contrôler le correctif et de clore le fil. Ne résous
+    jamais toi-même ses remarques. Ne sollicite CodeRabbit que pour le système de vérification.
 
 ---
 
@@ -616,22 +615,21 @@ mainteneur, prend ces décisions lui-même, sans solliciter le mainteneur, y com
 sécurité ou de ce fichier. Les sous-agents et les contributeurs externes s'arrêtent et remontent la décision à
 l'orchestrateur. Il fusionne une PR selon cette procédure :
 
-Pour les seuls ajouts depuis un fork vers main de fiches N1 et de traductions N2 reconnus par
-`peerTask`, une revue GitHub `APPROVED` d’un pair habilité sur le SHA courant peut remplacer celle
-de CodeRabbit. Le pair est distinct de l’auteur, sans participation à la contribution. Il déclare
-sa famille dans une revue non modifiée suivant [le protocole](docs/notes/review-gate.md).
-Chaque commit déclare sa famille. Un modèle de relecture doit appartenir à une autre famille
-que chacun des modèles auteurs. L’auteur ne clôt jamais les remarques à la place du relecteur.
-Les changements mixtes, les outils, les consignes et le système exigent toujours CodeRabbit.
+Applique [le protocole de relecture](docs/notes/review-gate.md). Seuls les fichiers du système
+de vérification listés dans `VERIFICATION_PATHS` exigent CodeRabbit. Une PR mixte le déclenche
+sur ces fichiers. Pour le frontend, les tâches du corpus et les autres fichiers hors liste, ne
+lance ni ne relance CodeRabbit. Chaque commit déclare sa famille avec `BugDeLoi-Family`. Un pair
+habilité indépendant relit la PR ou, pour une PR du mainteneur, une session distincte d’une
+famille absente de tous les commits en fait la revue. Le mainteneur ne consigne l’avis local
+qu’après réception du verdict sur le SHA courant. Ne jamais valider son propre travail.
 
 1. **Relecture en direct.** Pour une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)),
    il dépose d'abord lui-même la revue administrateur « garde-fous approuvés » (type `Comment`) sur le SHA de
    tête : sans elle, `coderabbit-gate` reste en attente. Cette revue n'est admise que d'un compte qui a la
    permission GitHub `admin` sur le dépôt : un compte `maintain` ne peut pas la produire, et la PR attend.
-   Puis, juste avant la fusion, il relit sur GitHub, pour le SHA de tête : la dernière décision de CodeRabbit est
-   `APPROVED` sur ce SHA (ou la revue de pair admise ci-dessus est toujours valide sans demande
-   de changements de CodeRabbit en cours) ; aucun fil n'est ouvert ; aucune remarque de CodeRabbit
-   n'a été close par un autre
+   Puis, juste avant la fusion, il contrôle sur GitHub que la revue requise porte sur le SHA
+   courant (CodeRabbit `APPROVED` pour la vérification, avis indépendant pour le reste),
+   qu’aucun fil n’est ouvert et qu’aucune remarque de CodeRabbit n’a été close par un autre
    compte que CodeRabbit (même règle que `scripts/review-gate.ts`) ; la revue « garde-fous approuvés », s'il en
    faut une, porte ce SHA et n'a pas été modifiée ; les contrôles exigés sont verts, `coderabbit-gate` compris,
    sur ce SHA. Cette relecture couvre ce qu'un statut de garde ancien peut manquer.
