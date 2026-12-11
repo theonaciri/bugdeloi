@@ -56,7 +56,7 @@ const ADVERB = `(?:${[...ADVERBS].sort((a, b) => b.length - a.length).join('|')}
 const LETTERS = '(?!(?:II|III|IV|VI|VII|VIII|IX|XI|XII)(?![\\p{L}\\d]))\\p{Lu}{1,3}(?![\\p{L}\\d])'
 /** Numéro de type CGI : 199 undecies B, 150-0 A, 1649 quater B bis, 223 VU sexies, 1er. */
 const CGI_NUM = `\\d+(?:er)?(?:-\\d+)*(?:[ ](?:${ADVERB}|${LETTERS}))*`
-/** Numéro de type CSS/CCH/CT/CASF : L. 521-1, R. 111-9, D. 331-53-1, R*111-9, L. 1er (la lettre peut être suivie d'un point). */
+/** Numéro de type CSS/CCH/CT/CASF/CR/CCONS/CMF : L. 521-1, R. 111-9, D. 331-53-1, R*111-9, L. 1er (la lettre peut être suivie d'un point). */
 const CODE_NUM = `[LRDA]\\*?\\.?[ ]?\\d+(?:er)?(?:-\\d+)*(?:[ ](?:${LETTERS}|${ADVERB}))?`
 const ITEM = `(?:${CODE_NUM}|${CGI_NUM})`
 
@@ -70,17 +70,23 @@ const CITATION_RE = new RegExp(`(?<![\\p{L}\\d])(articles?)[ ](${LIST})(?![\\p{L
 /** Un code désigné explicitement par le texte après la liste. */
 export type Designation =
   | { kind: 'self'; via: string } // « du présent code », ou nom du code du texte lui-même
-  | { kind: 'code'; code: 'CGI' | 'CSS' | 'CCH' | 'CT' | 'CASF'; via: string }
+  | { kind: 'code'; code: NamedCode; via: string }
   | { kind: 'other'; via: string } // autre code, loi, décret, directive, annexe, sigle…
   | { kind: 'none' } // rien dans la fenêtre d'observation
 
-const NAMED_CODES: Array<{ re: RegExp; code: 'CGI' | 'CSS' | 'CCH' | 'CT' | 'CASF' }> = [
+/** Sigles des codes suivis que le texte peut désigner par leur nom (voir `CODES`). */
+export type NamedCode = 'CGI' | 'CSS' | 'CCH' | 'CT' | 'CASF' | 'CR' | 'CCONS' | 'CMF'
+
+const NAMED_CODES: Array<{ re: RegExp; code: NamedCode }> = [
   { re: /^code général des impôts/i, code: 'CGI' },
   { re: /^CGI\b/, code: 'CGI' },
   { re: /^code de la sécurité sociale/i, code: 'CSS' },
   { re: /^code de la construction et de l'habitation/i, code: 'CCH' },
   { re: /^code du travail(?![\p{L}])(?!\s+(?:maritime|d['’]outre-mer|de Mayotte)\b)/iu, code: 'CT' },
   { re: /^code de l['’]action sociale et des familles(?![\p{L}])/iu, code: 'CASF' },
+  { re: /^code de la route(?![\p{L}])/iu, code: 'CR' },
+  { re: /^code de la consommation(?![\p{L}])/iu, code: 'CCONS' },
+  { re: /^code monétaire et financier(?![\p{L}])/iu, code: 'CMF' },
 ]
 
 /**

@@ -23,8 +23,8 @@ const levelDescriptions: Record<Level, string> = {
   N0: 'Le texte officiel est importé depuis LEGI avec son identifiant, ses dates de version et son empreinte numérique.',
   N1: 'La fiche classe chaque alinéa (calculable, entrée d’appréciation ou hors périmètre), confirme l’empreinte LEGI et propose une interface pour la traduction.',
   N2: 'Le fichier cite le texte LEGI à l’identique. Ses tests réussissent avec la version du compilateur fixée par le projet. Chaque constante cite le passage qui la fixe.',
-  N3: 'Le programme réussit tous les cas d’oracle, sans conflit ni cas vide. Au moins un cas doit venir d’une source indépendante d’une IA, comme un test Inria, un exemple officiel ou un calcul écrit par un humain.',
-  N4: 'Une comparaison indépendante porte sur au moins 10 000 cas, dont chaque seuil à ± 1 €, sans écart inexpliqué. Les tests détectent au moins 80 % des erreurs introduites volontairement. Sept jours d’examen ouvert s’écoulent sans contre-exemple retenu.',
+  N3: 'Le programme réussit tous les cas d’oracle, sans conflit ni cas vide. Au moins un cas vient d’une source indépendante de la traduction et produite sans modèle de langage, par exemple un test Inria, un exemple officiel ou un calcul écrit par un humain.',
+  N4: 'Une comparaison avec une implémentation indépendante porte sur au moins 10 000 entrées générées, dont chaque seuil à ± 1 €, sans écart inexpliqué. Les tests détectent au moins 80 % des modifications de règles introduites pour mesurer leur couverture. Sept jours d’examen ouvert s’écoulent sans contre-exemple retenu.',
   REF: 'La recherche publique ou une administration a formalisé la version en vigueur. La dernière exécution de sa propre suite a réussi dans notre environnement épinglé, avec au moins un test.',
 }
 
@@ -80,6 +80,11 @@ const verdicts = [
     <p class="max-w-[54ch] leading-relaxed text-muted">
       Les niveaux N0 à N4 correspondent aux étapes du parcours de BugDeLoi. Chacun s’ajoute aux précédents.
       L’étoile ★ distingue les travaux de référence réalisés par la recherche publique ou une administration.
+    </p>
+    <p class="max-w-[54ch] leading-relaxed text-muted">
+      Les cas d’oracle de N3 et les entrées générées de N4 forment des échantillons ciblés, notamment aux bornes.
+      Les résultats portent uniquement sur les entrées et les mutations essayées. Une démonstration universelle
+      devrait couvrir toutes les entrées possibles. Chaque résultat est un compte, pas une probabilité.
     </p>
     <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {#each LEVELS as level (level)}

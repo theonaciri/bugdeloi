@@ -138,6 +138,27 @@ describe('désignation de la norme visée', () => {
       kind("l'article L. 521-1 (dans sa rédaction en vigueur au 1er janvier 2020) du présent code"),
     ).toBe('none')
   })
+  test('reconnaît le Code de la route (CR), le Code de la consommation (CCONS) et le Code monétaire et financier (CMF)', () => {
+    expect(extractCitations("prévue à l'article L. 223-2 du code de la route")[0]).toMatchObject({
+      raw: 'L. 223-2',
+      num: 'l223-2',
+      designation: { kind: 'code', code: 'CR' },
+    })
+    expect(extractCitations("mentionnés à l'article R. 413-14 du code de la route")[0]).toMatchObject({
+      num: 'r413-14',
+      designation: { kind: 'code', code: 'CR' },
+    })
+    expect(extractCitations("prévue à l'article L. 312-1 du code de la consommation")[0]).toMatchObject({
+      num: 'l312-1',
+      designation: { kind: 'code', code: 'CCONS' },
+    })
+    expect(
+      extractCitations("mentionné à l'article L. 221-5 du code monétaire et financier")[0],
+    ).toMatchObject({
+      num: 'l221-5',
+      designation: { kind: 'code', code: 'CMF' },
+    })
+  })
 })
 
 describe('désignation partagée entre citations coordonnées', () => {
