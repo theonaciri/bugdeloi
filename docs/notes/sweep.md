@@ -374,6 +374,20 @@ l'article L. 242-1 » visent une version qui emploie « revenus d'activité ».
 - Un numéro absent de la base n'est jamais jugé ; la part des occurrences jugées est publiée dans le rapport (couverture).
 - Les indices (`hints`) ne filtrent rien : ils signalent « dans sa rédaction… », « en vigueur avant le… », etc.
 
+## Désignations coordonnées et tableaux de concordance (`ref-morte-texte@1.1.2`)
+
+- « du 3 de l'article 77 ou des 3 et 4 de l'article 79 du règlement (UE) … » : la désignation de la seconde
+  citation vaut pour la première quand la seconde vise une subdivision. Sans subdivision (« à l'article X et à
+  l'article Y du code civil »), rien n'est propagé. « précité », « du même code » et les autres renvois à une
+  désignation antérieure ne sont jamais propagés.
+- Un article qui met en regard deux colonnes « Numérotation modifiée » et « Nouvelle numérotation » (ou
+  « Ancienne numérotation », « Anciennes références ») n'est pas jugé. Il est compté dans
+  `articles_concordance_ecartes`.
+- Balayage à blanc sur la projection du 10/12/2026 : 1 312 candidats en `1.1.1`, 1 287 en `1.1.2`. 26
+  empreintes disparaissent (les 15 renvois du tableau de concordance du code du travail, le renvoi au
+  règlement européen du CGI 293 A et 10 renvois vers un code non suivi ou mal attribué) et 1 apparaît (le
+  même renvoi du CSS R. 412-5-1, rattaché au code du travail qu'il désigne).
+
 ## Portée des subdivisions
 
 - Les marqueurs à l'intérieur d'une citation entre guillemets français ou droits sont écartés.
