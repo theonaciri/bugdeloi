@@ -39,8 +39,27 @@
 | NUMEROTATION · Notion définie ailleurs (`definitions`)       | claude-opus-5-5 + openai / gpt-6.2-sol   | Balayage à blanc avec `1.1.0` au 09/12/2026, 431 renvois résolus et 9 candidats, dont 4 d'indice moyen. La version `1.1.1` corrige les contrôles des dates et du numéro cité.                                                                                                                                         | `packages/sweep`, `docs/notes/sweep.md`                                                                           |
 
 | Chaîne du revenu disponible (FALAISE réelles) | codex/gpt-6.2-sol + claude-opus-5-5 | Plan rédigé ([note](notes/chaine-revenu-disponible.md)) ; premier incrément (paie brute → net après IR, seuil du CGI 1657) en PR #282 | `docs/notes/chaine-revenu-disponible.md` |
+| Codes CR, CCONS, CMF + cartographie du Code de la route | claude-opus-5-5 + claude-sonnet-5-5 | Codes suivis (`CODES`), simulation et ingestion mesurées dans une base isolée, balayage à blanc sur huit codes (719 candidats des nouveaux codes), cartographie du CR, site à huit teintes. Ingestion en production après fusion ([activation](notes/legi.md#activation-1)) | `packages/core`, `packages/sweep`, `apps/web`, `docs/notes/cartographie-code-de-la-route.md` |
 
 ## Journal des décisions
+
+- 2026-12-11 — #323 fusionnée par dérogation administrative en `5a8405633068ab548aae429d1710d1f51670aef9`
+  après succès de la CI sans attendre CodeRabbit. Les administrateurs sont exemptés des protections
+  de main. Pour les autres comptes, approbation native, conversations résolues, verify, corpus-check
+  et coderabbit-gate restent exigés. Minuteries installées et premier passage sans proposition.
+  Intégration de main dans #321 (openai, gpt-6.3-astra).
+
+- 2026-12-11 : **Suivre le Code de la route, le Code de la consommation et le Code monétaire et financier.**
+  `CODES` gagne `CR` (`LEGITEXT000006074228`), `CCONS` (`LEGITEXT000006069565`) et `CMF`
+  (`LEGITEXT000006072026`), identifiants relevés dans `texte/version/` du stock DILA du 08/11. Au 11/12 :
+  1 174, 2 092 et 5 323 articles en vigueur, 27 955 versions. Le balayage reconnaît les trois codes nommés
+  dans le texte. Mesures dans une base locale isolée (la production n'est pas touchée avant la fusion, car le
+  balayage nocturne lit tous les codes en base) : 719 candidats à blanc pour les trois codes, CGI −7 et CSS +2,
+  pic de 1,57 Gio sur huit codes sous `MemoryMax=2G` (1,1 Gio sur cinq). Le site dérive ses listes de codes
+  de `CODES` et des codes chargés ; chaque code a sa teinte, et aucune vignette n'est plus fondue sur l'encre.
+  Cartographie du Code de la route : [note](notes/cartographie-code-de-la-route.md), liée depuis l'accueil et
+  `/perspectives`. Détails et ordre d'activation : [note LEGI](notes/legi.md). Famille Anthropic, modèles
+  déclarés `claude-opus-5-5` (orchestrateur) et `claude-sonnet-5-5` (site, cartographie).
 
 - 2026-12-11 — Relecture et guidage (openai, gpt-6.3-astra). CodeRabbit est réservé au
   système de vérification et à ses consignes. Frontend et contributions ordinaires passent par une

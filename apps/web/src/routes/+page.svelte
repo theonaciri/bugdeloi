@@ -33,7 +33,7 @@ import { findingListHref } from '#lib/finding-links.ts'
 import { formatInt } from '#lib/format.ts'
 import { addCounts, emptyLevelCounts } from '#lib/levels.ts'
 import { countUp } from '#lib/motion.ts'
-import { codePhoto } from '#lib/photos.ts'
+import { type CodeTone, codePhoto, isCodeTone } from '#lib/photos.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
@@ -144,12 +144,17 @@ const CODE_TAGLINES: Record<string, string> = {
   CCH: 'Aides au logement (APL), bail et plafonds de ressources.',
   CT: 'Contrat de travail, durée du travail, salaire et chômage.',
   CASF: 'RSA, aide sociale, handicap et protection de l’enfance.',
+  CR: 'Permis à points, vitesses, alcoolémie, amendes et contrôle technique.',
+  CCONS: 'Crédit à la consommation, information du consommateur, surendettement.',
+  CMF: 'Épargne réglementée, moyens de paiement, marchés financiers.',
 }
 
-const CODE_TONE = (short: string): 'CGI' | 'CSS' | 'CCH' | 'INK' => {
+const CR_MAP_URL =
+  'https://github.com/theonaciri/bugdeloi/blob/main/docs/notes/cartographie-code-de-la-route.md'
+
+const CODE_TONE = (short: string): CodeTone => {
   const up = short.toUpperCase()
-  if (up === 'CGI' || up === 'CSS' || up === 'CCH') return up
-  return 'INK'
+  return isCodeTone(up) ? up : 'INK'
 }
 
 const c03Deltas = $derived(
@@ -607,7 +612,7 @@ const c03Deltas = $derived(
   </div>
 </section>
 
-<!-- 5. LES CODES SUIVIS : photographies publiques en duotone par code -->
+<!-- 5. LES CODES SUIVIS : photographies publiques en duotone, une teinte par code chargé -->
 {#if snap}
   <section class="border-b border-line bg-surface py-16 sm:py-20" aria-labelledby="codes-title">
     <div class="container-wide space-y-10">
@@ -617,8 +622,7 @@ const c03Deltas = $derived(
             {formatInt(followedCodes.length)} codes suivis
           </h2>
           <p class="text-body text-muted">
-            Dans tout le site, l’or désigne les impôts, le ciel la sécurité sociale et le corail le logement. Les autres
-            codes restent en teinte neutre.
+            Chaque code chargé depuis la base officielle LEGI a sa couleur dans tout le site.
           </p>
         </div>
         <a href="/carte" class="btn btn-secondary text-small">
@@ -627,7 +631,7 @@ const c03Deltas = $derived(
         </a>
       </div>
 
-      <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-x-8 gap-y-10">
         {#each snap.codes as c (c.id)}
           {@const photo = codePhoto(c.short)}
           <article class="flex min-w-0 flex-col gap-4">
@@ -648,12 +652,22 @@ const c03Deltas = $derived(
               <div class="space-y-3">
                 <LevelProgressBar counts={c.byLevel} showLegend={false} />
                 <a
-                  href={`/carte?code=${encodeURIComponent(c.id)}`}
+                  href={`/carte?code=${encodeURIComponent(c.short)}`}
                   class="inline-flex items-center gap-1.5 text-small font-bold text-brand-strong no-underline hover:underline"
                 >
                   <span>Explorer {c.short}</span>
                   <ArrowRight class="size-4" aria-hidden="true" />
                 </a>
+                {#if c.short === 'CR'}
+                  <a
+                    href={CR_MAP_URL}
+                    rel="external noopener"
+                    target="_blank"
+                    class="block text-small font-bold text-brand-strong no-underline hover:underline"
+                  >
+                    Lire la cartographie du Code de la route
+                  </a>
+                {/if}
               </div>
             </div>
           </article>
