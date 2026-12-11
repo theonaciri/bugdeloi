@@ -7,7 +7,7 @@ import { dev } from '$app/env'
 
 /**
  * Arrêt propre en production (adapter-node) : flux SSE fermés dès le signal, puis connexions
- * Postgres (dont le LISTEN) fermées quand le serveur HTTP a fini — sinon le process ne s'arrête
+ * Postgres (dont le LISTEN) fermées quand le serveur HTTP a fini : sinon le process ne s'arrête
  * jamais et systemd doit le tuer. Pas en dev : Vite gère ses propres signaux.
  */
 if (!dev) {

@@ -104,7 +104,7 @@ describe('subdivisions', () => {
   })
 })
 
-describe('extractArticleCitations — exclusion des faux positifs', () => {
+describe('extractArticleCitations : exclusion des faux positifs', () => {
   it('distingue 197 de 197 bis et 197 A, et 150 de 150-0 A', () => {
     const text =
       "L'imposition établie à l'article 197 A et à l'article 197 bis, ainsi qu'à l'article 150-0 A."
