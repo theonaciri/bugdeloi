@@ -63,6 +63,14 @@
   sable de l'éditeur classé sécurité, `bun.lock` classé licences ; journal du pilote validé, PR distinctes,
   comparaison CodeRabbit explicite ; mode par consigne (`MODES`), une PR mixte reste informative tant qu'une de
   ses consignes est en pilote.
+  Correctifs après la revue CodeRabbit de la PR #322 : fin de la CI captée par `workflow_run` (GitHub ne déclenche
+  pas `check_run` pour les contrôles d'Actions) et permission `actions: read` ; un commentaire du dépôt modifié
+  après le dernier verdict demande un nouveau verdict (marqueur effacé) ; clés héritées du prototype refusées par
+  le schéma ; PR fermées écartées et brouillon relu avant publication ; `bundle` et `post` refusent une consigne
+  que la PR n'exige pas, `post` refuse un commentaire de plus de 65 536 caractères ; fiches de `main` retrouvées
+  par le titre des traductions modifiées ; journal du pilote lié à l'empreinte de la consigne (une version = une
+  période de mesure) et couverture du catalogue de pièges exigée ; ancrage des remarques sur une suppression ;
+  cohabitation des deux portes dans les contrôles exigés décrite pour la PR de bascule.
 
 - 2026-12-10 : **Mettre en avant les outils publics sur le site.** Accueil, navigation, pied de page et
   `/perspectives` mènent à `/editeur`, `/controle`, `/impact` et `/api/v1/reference`. Le filtre de

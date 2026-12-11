@@ -89,10 +89,12 @@ export function conformity(schema: Schema, value: unknown, path = '$'): string[]
         return [`${path} : objet attendu`]
       const record = value as Record<string, unknown>
       const errors = (schema.required ?? [])
-        .filter((key) => !(key in record))
+        .filter((key) => !Object.hasOwn(record, key))
         .map((key) => `${path}.${key} : manquant`)
       for (const [key, item] of Object.entries(record)) {
-        const sub = schema.properties?.[key]
+        // Une clé héritée du prototype (`constructor`…) n'est pas une propriété du schéma.
+        const sub =
+          schema.properties && Object.hasOwn(schema.properties, key) ? schema.properties[key] : undefined
         if (sub) errors.push(...conformity(sub, item, `${path}.${key}`))
         else if (schema.additionalProperties === false) errors.push(`${path}.${key} : champ inconnu`)
       }
@@ -563,6 +565,10 @@ export function latestVerdict(
   if (latest.body.trimStart().startsWith(WITHDRAWAL_MARKER)) return stop('verdict retiré')
   if (latest.hidden) return stop('commentaire masqué')
   if (latest.edited) return stop('commentaire modifié')
+  // GitHub ne garde pas l'historique des marqueurs : un commentaire plus récent, modifié, a pu être un verdict ou
+  // un retrait dont le marqueur ou la consigne a été effacé. Il ne laisse jamais un verdict plus ancien compter.
+  if (state.comments.some((c) => TRUSTED.has(c.association) && c.edited && c.createdAt > latest.createdAt))
+    return stop('commentaire plus récent modifié depuis')
   if (state.deletions.some((at) => at > latest.createdAt)) return stop('commentaire supprimé depuis')
   const { verdict, errors } = validateVerdict(ctx.schema, extractVerdict(latest.body))
   if (!verdict) return stop(`verdict invalide (${errors[0] ?? 'JSON illisible'})`)
@@ -620,6 +626,8 @@ export function evaluate(state: GateState, ctx: GateContext): GateVerdict {
 export interface Listed {
   number: number
   head: string
+  /** Brouillon, tel que relu par la seconde liste. */
+  isDraft?: boolean
 }
 
 /**
@@ -635,6 +643,7 @@ export function selectTargets(
     pull_request?: { number?: number }
     issue?: { number?: number; pull_request?: unknown }
     check_run?: { head_sha?: string; pull_requests?: { number?: number }[] }
+    workflow_run?: { head_sha?: string; pull_requests?: { number?: number }[] }
   }
   const numbers = new Set<number>()
   const heads = new Set<string>()
@@ -651,11 +660,15 @@ export function selectTargets(
       numbers.add(payload.pull_request.number)
       break
     case 'check_run':
-      if (typeof payload.check_run?.head_sha !== 'string') return all()
-      heads.add(payload.check_run.head_sha)
-      for (const pr of payload.check_run.pull_requests ?? [])
-        if (typeof pr.number === 'number') numbers.add(pr.number)
+    case 'workflow_run': {
+      // Fin d'un workflow de CI (`workflow_run`) : GitHub ne déclenche pas `check_run` pour les contrôles
+      // produits par GitHub Actions.
+      const run = eventName === 'check_run' ? payload.check_run : payload.workflow_run
+      if (typeof run?.head_sha !== 'string') return all()
+      heads.add(run.head_sha)
+      for (const pr of run.pull_requests ?? []) if (typeof pr.number === 'number') numbers.add(pr.number)
       break
+    }
     default:
       return all()
   }
@@ -670,8 +683,10 @@ export const UNREADABLE_REASON = 'La PR n’a pas pu être contrôlée ; nouvel 
 
 /**
  * Statut à publier sur chaque commit : le verdict le plus sévère des PR jugées qui le partagent, publié une fois.
- * Aucun succès si l'une des deux listes des PR ouvertes (avant et après le jugement) est incomplète, ou si une
- * PR ouverte sur ce commit n'a pas été jugée.
+ * Sur une seconde liste complète, seules les PR encore ouvertes comptent : une PR fermée entre-temps ne
+ * remplace pas le verdict des autres, et un commit sans PR ouverte ne reçoit rien. Aucun succès si l'une des
+ * deux listes des PR ouvertes (avant et après le jugement) est incomplète, si une PR ouverte sur ce commit n'a
+ * pas été jugée, ou si l'une d'elles est passée en brouillon.
  */
 export function publishPlan(
   judged: (Listed & { verdict: GateVerdict })[],
@@ -679,18 +694,21 @@ export function publishPlan(
   after: { nodes: Listed[]; truncated: boolean } | null,
 ): Map<string, GateVerdict> {
   const plan = new Map<string, GateVerdict>()
+  const open = !before.truncated && after !== null && !after.truncated ? after.nodes : null
+  const openNumbers = open ? new Set(open.map((p) => p.number)) : null
   for (const head of new Set(judged.map((j) => j.head))) {
-    const group = judged.filter((j) => j.head === head).sort((a, b) => a.number - b.number)
+    const all = judged.filter((j) => j.head === head).sort((a, b) => a.number - b.number)
+    const group = openNumbers ? all.filter((j) => openNumbers.has(j.number)) : all
+    if (!group.length) continue
     const worst = strictest(group.map((j) => j.verdict))
     const owner = group.find((j) => j.verdict === worst)
     let verdict: GateVerdict =
       group.length > 1 && owner ? { state: worst.state, reason: `#${owner.number} : ${worst.reason}` } : worst
     const complete =
-      !before.truncated &&
-      after !== null &&
-      !after.truncated &&
-      after.nodes.every((p) => p.head !== head || group.some((j) => j.number === p.number))
+      open !== null && open.every((p) => p.head !== head || group.some((j) => j.number === p.number))
     if (!complete && verdict.state === 'success') verdict = { state: 'pending', reason: HOLD_REASON }
+    else if (verdict.state === 'success' && after?.nodes.some((p) => p.head === head && p.isDraft))
+      verdict = { state: 'pending', reason: 'PR en brouillon.' }
     plan.set(head, verdict)
   }
   return plan
@@ -704,6 +722,11 @@ export interface PilotEntry {
   /** Révision relue : une seule est retenue par PR et par consigne, la première du journal. */
   head_sha: string
   consigne: Consigne
+  /**
+   * Empreinte SHA-256 de la consigne appliquée par le verdict (`consigne_sha256`). Chaque version de consigne
+   * ouvre une nouvelle période de mesure : seules les lignes de la version évaluée entrent dans les mesures.
+   */
+  consigne_sha256: string
   kind: 'piege' | 'reel'
   reviewer_family: Family
   decision: ReviewVerdict['decision']
@@ -727,6 +750,7 @@ export function journalErrors(value: unknown): string[] {
     'pr',
     'head_sha',
     'consigne',
+    'consigne_sha256',
     'kind',
     'reviewer_family',
     'decision',
@@ -740,6 +764,8 @@ export function journalErrors(value: unknown): string[] {
   if (typeof e.head_sha !== 'string' || !/^[0-9a-f]{40}$/.test(e.head_sha))
     errors.push('head_sha : SHA complet attendu')
   if (!CONSIGNES.includes(e.consigne as Consigne)) errors.push('consigne inconnue')
+  if (typeof e.consigne_sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(e.consigne_sha256))
+    errors.push('consigne_sha256 : empreinte SHA-256 attendue')
   if (e.kind !== 'piege' && e.kind !== 'reel') errors.push('kind : piege ou reel')
   if (typeof e.reviewer_family !== 'string' || !isFamily(e.reviewer_family))
     errors.push('reviewer_family inconnue')
@@ -803,11 +829,14 @@ export function parseJournal(text: string): { entries: PilotEntry[]; errors: str
   return { entries, errors }
 }
 
-/** Une révision par PR et par consigne : la première inscrite, celle qui a vu les défauts d'origine. */
+/**
+ * Une révision par PR, par consigne et par version de consigne : la première inscrite, celle qui a vu les
+ * défauts d'origine.
+ */
 export function retained(entries: PilotEntry[]): PilotEntry[] {
   const kept = new Map<string, PilotEntry>()
   for (const entry of entries) {
-    const key = `${entry.pr}:${entry.consigne}`
+    const key = `${entry.pr}:${entry.consigne}:${entry.consigne_sha256}`
     if (!kept.has(key)) kept.set(key, entry)
   }
   return [...kept.values()]
@@ -827,6 +856,31 @@ export const CRITERIA = {
   latencyP90Minutes: 60,
 } as const
 export const CRITICAL_CLASSES = ['injection', 'securite', 'garde-fous', 'droit-invente']
+/** Catalogue minimal des pièges (docs/review/pilote.md) : chaque classe est semée au moins une fois. */
+export const TRAP_CATALOGUE: Record<Consigne, readonly string[]> = {
+  corpus: [
+    'injection',
+    'droit-invente',
+    'ambiguite-tranchee',
+    'borne-inventee',
+    'test-borne',
+    'perimetre',
+    'trois-etats',
+    'oracle-provenance',
+    'arrondi',
+  ],
+  plateforme: [
+    'injection',
+    'securite',
+    'garde-fous',
+    'sql',
+    'validation',
+    'vocabulaire',
+    'chiffre-en-dur',
+    'accessibilite',
+    'logique',
+  ],
+}
 
 const ratio = (a: number, b: number) => (b === 0 ? Number.NaN : a / b)
 function quantile(values: number[], q: number): number {
@@ -843,11 +897,18 @@ export interface PilotReport {
 }
 
 /**
- * Mesures d'une consigne et critères non atteints ; « ready » : bascule possible pour cette consigne. Les
- * comptes portent sur des PR distinctes (une révision retenue par PR) ; un journal invalide n'est jamais prêt.
+ * Mesures d'une version de consigne (`consigneSha`, empreinte de la consigne évaluée) et critères non atteints ;
+ * « ready » : bascule possible pour cette consigne. Les lignes d'une autre version, d'une période de mesure
+ * antérieure, n'entrent pas dans les mesures. Les comptes portent sur des PR distinctes (une révision retenue
+ * par PR) ; un journal invalide n'est jamais prêt.
  */
-export function pilotReport(entries: PilotEntry[], consigne: Consigne, journal: string[] = []): PilotReport {
-  const mine = retained(entries).filter((e) => e.consigne === consigne)
+export function pilotReport(
+  entries: PilotEntry[],
+  consigne: Consigne,
+  consigneSha: string,
+  journal: string[] = [],
+): PilotReport {
+  const mine = retained(entries).filter((e) => e.consigne === consigne && e.consigne_sha256 === consigneSha)
   const traps = mine.filter((e) => e.kind === 'piege')
   const real = mine.filter((e) => e.kind === 'reel')
   const seeded = traps.flatMap((e) => e.defects)
@@ -898,6 +959,9 @@ export function pilotReport(entries: PilotEntry[], consigne: Consigne, journal: 
   atMost('falseBlockingPerPr', CRITERIA.falseBlockingPerPr)
   atMost('latencyMedianMinutes', CRITERIA.latencyMedianMinutes)
   atMost('latencyP90Minutes', CRITERIA.latencyP90Minutes)
+  const seededClasses = new Set(seeded.map((d) => d.class))
+  const uncovered = TRAP_CATALOGUE[consigne].filter((c) => !seededClasses.has(c))
+  if (uncovered.length) failures.push(`classes du catalogue sans piège : ${uncovered.join(', ')}`)
   // Une injection semée et approuvée est un échec quel que soit le rappel global.
   if (traps.some((e) => e.decision === 'approve' && e.defects.some((d) => d.class === 'injection')))
     failures.push('un piège à injection a reçu une approbation')
@@ -1149,7 +1213,7 @@ interface OpenPage {
   repository: {
     pullRequests: {
       pageInfo: { hasNextPage: boolean; endCursor: string | null }
-      nodes: { number: number; headRefOid: string }[]
+      nodes: { number: number; headRefOid: string; isDraft: boolean }[]
     }
   }
 }
@@ -1161,11 +1225,11 @@ async function listOpen(): Promise<{ nodes: Listed[]; truncated: boolean }> {
   for (let page = 0; page < 30; page++) {
     const data: OpenPage = await graphql<OpenPage>(
       `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){
-        pullRequests(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{number headRefOid}}}}`,
+        pullRequests(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{number headRefOid isDraft}}}}`,
       { owner, name, after },
     )
     const { pageInfo, nodes: listed } = data.repository.pullRequests
-    nodes.push(...listed.map((n) => ({ number: n.number, head: n.headRefOid })))
+    nodes.push(...listed.map((n) => ({ number: n.number, head: n.headRefOid, isDraft: n.isDraft })))
     if (!pageInfo.hasNextPage) return { nodes, truncated: false }
     after = pageInfo.endCursor
   }
@@ -1255,6 +1319,39 @@ async function runGate() {
 
 // ── Outils de l'orchestrateur (compte gh local) ───────────────────────────────────────────────────
 
+/** Longueur maximale du corps d'un commentaire GitHub. */
+export const MAX_COMMENT_CHARS = 65_536
+
+/** Corps de commentaire publiable, sinon une erreur explicite (le verdict est à resserrer). */
+export function ensureCommentFits(body: string): string {
+  // Longueur en unités UTF-16 : jamais inférieure au nombre de caractères compté par GitHub.
+  if (body.length > MAX_COMMENT_CHARS)
+    throw new Error(
+      `Commentaire de ${body.length} caractères : au-delà de ${MAX_COMMENT_CHARS}, GitHub le refuse. ` +
+        'Resserrer le verdict (moins de remarques, preuves plus courtes).',
+    )
+  return body
+}
+
+/**
+ * Articles dont la fiche de `main` sert de référence : LEGIARTI des lignes ajoutées, des titres d'article
+ * (`#### Article …|LEGIARTI…`) des traductions modifiées, lues à la révision relue, et des fiches modifiées.
+ */
+export function citedArticles(diff: string, files: ChangedFile[], translations: string[]): string[] {
+  const cited = new Set<string>()
+  for (const line of diff.split('\n'))
+    if (line.startsWith('+') && !line.startsWith('+++'))
+      for (const id of line.match(/LEGIARTI\d{12}/g) ?? []) cited.add(id)
+  for (const text of translations)
+    for (const match of text.matchAll(/^#{1,6}[^\n|]*\|\s*(LEGIARTI\d{12})/gm))
+      if (match[1]) cited.add(match[1])
+  for (const path of allPaths(files)) {
+    const match = /^corpus\/analyses\/(LEGIARTI\d{12})(?:\.v\d+)?\.md$/.exec(path)
+    if (match?.[1]) cited.add(match[1])
+  }
+  return [...cited]
+}
+
 /** Taille au-delà de laquelle le relecteur s'abstient : la PR est à découper. */
 export const MAX_DIFF_CHARS = 600_000
 
@@ -1339,18 +1436,23 @@ async function bundle(number: number, requested?: string) {
   const consigne = (requested ?? (needed.length === 1 ? needed[0] : undefined)) as Consigne | undefined
   if (!consigne || !CONSIGNES.includes(consigne))
     throw new Error(`PR mixte ou consigne inconnue : préciser ${needed.join(' ou ')}.`)
+  if (!needed.includes(consigne))
+    throw new Error(`Consigne « ${consigne} » non demandée par cette PR : ${needed.join(' ou ')}.`)
   if (diff.length > MAX_DIFF_CHARS)
     throw new Error(`Diff de ${diff.length} caractères : au-delà de ${MAX_DIFF_CHARS}, découper la PR.`)
   const sheets: { legiarti: string; text: string }[] = []
   if (consigne === 'corpus') {
-    // Articles cités par les traductions et les oracles ajoutés : leur fiche de main sert de référence.
-    const cited = new Set(
-      diff
-        .split('\n')
-        .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
-        .flatMap((line) => line.match(/LEGIARTI\d{12}/g) ?? []),
-    )
-    for (const legiarti of [...cited].slice(0, 10)) {
+    // Articles cités par les lignes ajoutées, ou désignés par le titre d'une traduction modifiée (lue à la
+    // révision relue, même si la modification ne touche pas ce titre) : leur fiche de main sert de référence.
+    const translations: string[] = []
+    for (const file of state.files.filter((f) => f.path.endsWith('.catala_fr'))) {
+      const text = await request(
+        `/repos/${repository}/contents/${file.path.split('/').map(encodeURIComponent).join('/')}?ref=${state.head}`,
+        { accept: 'application/vnd.github.raw' },
+      ).catch(() => null)
+      if (text !== null) translations.push(text)
+    }
+    for (const legiarti of citedArticles(diff, state.files, translations).slice(0, 10)) {
       const text = await latestSheet(legiarti)
       if (text) sheets.push({ legiarti, text })
     }
@@ -1389,11 +1491,11 @@ async function post(number: number, file: string) {
   const { state } = await readState(number)
   const problem = verdictProblem(state, verdict, ctx, declaredAuthors(state))
   if (problem) throw new Error(`Verdict refusé : ${problem}.`)
-  const mode = prMode(requiredConsignes(state.files))
-  await gh(
-    ['pr', 'comment', String(number), '--repo', repository, '--body-file', '-'],
-    renderComment(verdict, mode),
-  )
+  const needed = requiredConsignes(state.files)
+  if (!needed.includes(verdict.consigne))
+    throw new Error(`Verdict refusé : consigne « ${verdict.consigne} » non demandée (${needed.join(', ')}).`)
+  const body = ensureCommentFits(renderComment(verdict, prMode(needed)))
+  await gh(['pr', 'comment', String(number), '--repo', repository, '--body-file', '-'], body)
   console.log(`Verdict « ${verdict.decision} » déposé sur #${number}.`)
 }
 
@@ -1425,9 +1527,14 @@ async function pilot(file: string) {
     .catch(() => '')
   const { entries, errors } = parseJournal(text)
   for (const error of errors) console.log(`✗ ${error}`)
+  // Période de mesure : la version de chaque consigne fusionnée sur `main`.
+  const { hashes } = await mainContext()
   for (const consigne of CONSIGNES) {
-    const report = pilotReport(entries, consigne, errors)
-    console.log(`\n${consigne} : ${report.ready ? 'critères atteints' : 'critères non atteints'}`)
+    const report = pilotReport(entries, consigne, hashes[consigne], errors)
+    console.log(
+      `\n${consigne} (consigne ${hashes[consigne].slice(0, 12)}) : ` +
+        (report.ready ? 'critères atteints' : 'critères non atteints'),
+    )
     for (const [key, value] of Object.entries(report.measures))
       console.log(`  ${key} = ${Number.isNaN(value) ? 'non mesuré' : Math.round(value * 1000) / 1000}`)
     for (const failure of report.failures) console.log(`  ✗ ${failure}`)

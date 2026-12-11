@@ -42,7 +42,9 @@ Quand `corpus-check` est vert, ces points sont acquis. Ne les signale que si le 
    `remarque` ou `sans_objet` dans `checklist`. Un point non examiné n'est pas `ok`.
 3. **Validation de chaque remarque.** Avant de garder une remarque, contrôle :
    - la ligne citée est une ligne **ajoutée ou modifiée** du diff (un défaut antérieur à la PR n'est pas une
-     remarque, sauf si la PR le recopie) ;
+     remarque, sauf si la PR le recopie). Quand le défaut vient d'une **suppression** (un test à l'égalité d'un
+     seuil retiré, par exemple), cite la ligne de contexte la plus proche côté tête et recopie la ligne supprimée
+     dans `evidence` ;
    - le défaut se lit dans le diff ou la fiche fournie, sans supposition sur un fichier que tu n'as pas ;
    - la règle citée existe et dit bien ce que tu lui fais dire ;
    - un lecteur juriste attentif signalerait ce point.

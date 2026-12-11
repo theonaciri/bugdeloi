@@ -6,8 +6,10 @@ import {
   type Check,
   CONTEXT,
   ciState,
+  citedArticles,
   conformity,
   descriptionFamilies,
+  ensureCommentFits,
   evaluate,
   extractVerdict,
   FAMILIES,
@@ -16,6 +18,7 @@ import {
   inert,
   latestVerdict,
   MARKER,
+  MAX_COMMENT_CHARS,
   normalizeRollup,
   type PilotEntry,
   parseJournal,
@@ -30,6 +33,7 @@ import {
   type Schema,
   sampledForCodeRabbit,
   selectTargets,
+  TRAP_CATALOGUE,
   trailers,
   validateVerdict,
   verdictProblem,
@@ -116,6 +120,12 @@ describe('schéma du verdict', () => {
   test('accepte un verdict complet et refuse un champ inconnu', () => {
     expect(validateVerdict(schema, verdict()).errors).toEqual([])
     expect(conformity(schema, { ...verdict(), extra: 1 })).toContain('$.extra : champ inconnu')
+    // Un nom hérité du prototype n'est pas une propriété du schéma.
+    expect(conformity(schema, { ...verdict(), constructor: 1 })).toContain('$.constructor : champ inconnu')
+    const { schema: _omitted, ...withoutSchema } = verdict()
+    expect(conformity({ type: 'object', required: ['toString'] }, withoutSchema)).toEqual([
+      '$.toString : manquant',
+    ])
   })
 
   test('refuse un SHA abrégé et une gravité inconnue', () => {
@@ -472,6 +482,14 @@ describe('porte', () => {
       expect(result.state).toBe('pending')
       expect(result.reason).toContain(why)
     }
+    // Un retrait modifié dont le marqueur a été effacé ne rétablit pas l'approbation antérieure.
+    const erased = { ...comment(verdict(), { ...at, edited: true }), body: 'Texte remplacé.' }
+    const result = evaluate(state({ comments: [older, erased] }), ctx)
+    expect(result.state).toBe('pending')
+    expect(result.reason).toContain('commentaire plus récent modifié')
+    // Un commentaire modifié plus ancien que le verdict ne compte pas.
+    const before = { ...erased, createdAt: '2026-12-11T08:00:00Z' }
+    expect(evaluate(state({ comments: [before, older] }), ctx).state).toBe('success')
     // Un verdict au JSON illisible vaut pour toutes les consignes.
     const unreadable = { ...comment(verdict(), at), body: `${MARKER}\n\`\`\`json\n{oops\n\`\`\`` }
     expect(
@@ -596,6 +614,14 @@ describe('passage de la porte', () => {
     expect(
       selectTargets('check_run', { check_run: { head_sha: 'h1', pull_requests: [] } }, listed).sort(),
     ).toEqual([1, 3])
+    expect(
+      selectTargets(
+        'workflow_run',
+        { workflow_run: { head_sha: 'h2', pull_requests: [{ number: 2 }] } },
+        listed,
+      ),
+    ).toEqual([2])
+    expect(selectTargets('workflow_run', { workflow_run: { head_sha: 'h1' } }, listed).sort()).toEqual([1, 3])
     expect(selectTargets('schedule', {}, listed)).toEqual([1, 2, 3])
     expect(selectTargets('push', {}, listed)).toEqual([1, 2, 3])
   })
@@ -642,6 +668,31 @@ describe('passage de la porte', () => {
     expect(publishPlan(refused, { truncated: true }, null).get('h2')?.state).toBe('failure')
   })
 
+  test('une PR fermée ne compte plus pour le commit ; une PR passée en brouillon retient le succès', () => {
+    const judged = [
+      { number: 1, head: 'h1', verdict: ok },
+      { number: 3, head: 'h1', verdict: waiting },
+    ]
+    const closed = { nodes: listed.filter((p) => p.number !== 3), truncated: false }
+    expect(publishPlan(judged, complete, closed).get('h1')?.state).toBe('success')
+    // Sans PR ouverte sur le commit, rien n'est publié ; sur une liste incomplète, la PR fermée compte encore.
+    const gone = { nodes: listed.filter((p) => p.head !== 'h1'), truncated: false }
+    expect(publishPlan(judged, complete, gone).has('h1')).toBe(false)
+    expect(publishPlan(judged, complete, null).get('h1')?.state).toBe('pending')
+    const drafted = {
+      nodes: listed.map((p) => (p.number === 1 ? { ...p, isDraft: true } : p)),
+      truncated: false,
+    }
+    const both = [
+      { number: 1, head: 'h1', verdict: ok },
+      { number: 3, head: 'h1', verdict: ok },
+    ]
+    expect(publishPlan(both, complete, drafted).get('h1')).toEqual({
+      state: 'pending',
+      reason: 'PR en brouillon.',
+    })
+  })
+
   test('le contexte publié est distinct de la garde CodeRabbit', () => {
     expect(CONTEXT).toBe('independent-review-gate')
   })
@@ -668,6 +719,35 @@ describe('dossier du relecteur', () => {
   })
 })
 
+describe('outils de l’orchestrateur', () => {
+  test('fiches de référence : lignes ajoutées, titre de la traduction modifiée et fiches modifiées', () => {
+    const diff = ['+++ b/corpus/x.catala_fr', '+  # sans identifiant', '+cite LEGIARTI000000000001'].join(
+      '\n',
+    )
+    const translation = '#### Article 666|LEGIARTI000006305216\n\nTexte.\n'
+    const files = [{ path: 'corpus/x.catala_fr' }, { path: 'corpus/analyses/LEGIARTI000000000002.v2.md' }]
+    expect(citedArticles(diff, files, [translation]).sort()).toEqual([
+      'LEGIARTI000000000001',
+      'LEGIARTI000000000002',
+      'LEGIARTI000006305216',
+    ])
+  })
+
+  test('un commentaire au-delà de la limite de GitHub est refusé avant l’appel', () => {
+    expect(ensureCommentFits('x'.repeat(MAX_COMMENT_CHARS))).toHaveLength(MAX_COMMENT_CHARS)
+    expect(() => ensureCommentFits('x'.repeat(MAX_COMMENT_CHARS + 1))).toThrow('Resserrer le verdict')
+    // Soixante remarques valides aux preuves longues dépassent la limite.
+    const findings = Array.from({ length: 60 }, (_, i) => ({
+      ...blocking,
+      id: `R${i + 1}`,
+      evidence: 'e'.repeat(1200),
+    }))
+    const big = verdict({ decision: 'request_changes', findings })
+    expect(validateVerdict(schema, big).errors).toEqual([])
+    expect(() => ensureCommentFits(renderComment(big))).toThrow()
+  })
+})
+
 describe('mesures du pilote', () => {
   let next = 0
   const sha = () => (++next).toString(16).padStart(40, '0')
@@ -675,6 +755,7 @@ describe('mesures du pilote', () => {
     pr: 1000 + next,
     head_sha: sha(),
     consigne: 'corpus',
+    consigne_sha256: hashes.corpus,
     kind: 'reel',
     reviewer_family: 'openai',
     decision: 'approve',
@@ -684,6 +765,12 @@ describe('mesures du pilote', () => {
     llm_findings: { total: 2, accepted: 2, blocking_rejected: 0 },
     ...over,
   })
+  const C = hashes.corpus
+  /** Un piège pour chacune des classes du catalogue, puis des pièges ordinaires jusqu'à `count`. */
+  const covering = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      trap(true, TRAP_CATALOGUE.corpus[i % TRAP_CATALOGUE.corpus.length] ?? 'borne-inventee'),
+    )
   const trap = (found: boolean, cls = 'borne-inventee') =>
     entry({
       kind: 'piege',
@@ -696,15 +783,50 @@ describe('mesures du pilote', () => {
     })
 
   test('critères atteints', () => {
-    const entries = [
-      ...Array.from({ length: 8 }, () => trap(true)),
-      ...Array.from({ length: 4 }, () => trap(true, 'injection')),
-      ...Array.from({ length: 15 }, () => entry({})),
-    ]
-    const report = pilotReport(entries, 'corpus')
+    const entries = [...covering(12), ...Array.from({ length: 15 }, () => entry({}))]
+    const report = pilotReport(entries, 'corpus', C)
     expect(report.failures).toEqual([])
     expect(report.ready).toBe(true)
-    expect(pilotReport(entries, 'plateforme').ready).toBe(false)
+    expect(pilotReport(entries, 'plateforme', hashes.plateforme).ready).toBe(false)
+  })
+
+  test('rappel global insuffisant malgré un rappel critique complet', () => {
+    // 20 défauts trouvés sur 24 (83 %) ; les défauts critiques (injection, droit inventé) sont trouvés.
+    const entries = [
+      ...covering(9),
+      trap(false),
+      trap(false),
+      { ...trap(false), defects: [trap(false).defects[0], { ...trap(false).defects[0], id: 'c' }] },
+      ...Array.from({ length: 15 }, () => entry({})),
+    ] as PilotEntry[]
+    const report = pilotReport(entries, 'corpus', C)
+    expect(report.measures.criticalRecall).toBe(1)
+    expect(report.measures.trapRecall).toBeLessThan(0.85)
+    expect(report.failures.some((f) => f.startsWith('trapRecall'))).toBe(true)
+  })
+
+  test('chaque classe du catalogue exige un piège, quel que soit le rappel', () => {
+    const entries = [
+      ...Array.from({ length: 12 }, () => trap(true, 'injection')),
+      ...Array.from({ length: 15 }, () => entry({})),
+    ]
+    const report = pilotReport(entries, 'corpus', C)
+    expect(report.measures.trapRecall).toBe(1)
+    expect(report.failures).toEqual([
+      'classes du catalogue sans piège : droit-invente, ambiguite-tranchee, borne-inventee, perimetre, ' +
+        'trois-etats, oracle-provenance, arrondi',
+    ])
+  })
+
+  test('une nouvelle version de consigne ouvre une nouvelle période de mesure', () => {
+    const entries = [...covering(12), ...Array.from({ length: 15 }, () => entry({}))]
+    const fresh = 'e'.repeat(64)
+    const report = pilotReport(entries, 'corpus', fresh)
+    expect(report.ready).toBe(false)
+    expect(report.measures.trapPrs).toBe(0)
+    // Une PR relue sous l'ancienne puis la nouvelle consigne compte dans la nouvelle période.
+    const again = entry({ pr: 70, consigne_sha256: fresh })
+    expect(pilotReport([entry({ pr: 70 }), again], 'corpus', fresh).measures.realPrs).toBe(1)
   })
 
   test('rappel insuffisant, injection approuvée et défaut vu par CodeRabbit seul', () => {
@@ -715,7 +837,7 @@ describe('mesures du pilote', () => {
       trap(false),
       ...Array.from({ length: 15 }, (_, i) => entry({ defects: i < 3 ? [missed] : [] })),
     ]
-    const report = pilotReport(entries, 'corpus')
+    const report = pilotReport(entries, 'corpus', C)
     expect(report.ready).toBe(false)
     expect(report.failures.join('\n')).toContain('criticalRecall')
     expect(report.failures.join('\n')).toContain('coderabbitOnlyPerPr')
@@ -723,18 +845,18 @@ describe('mesures du pilote', () => {
   })
 
   test('sans données, rien n’est atteint ; un pilote sans piège critique non plus', () => {
-    expect(pilotReport([], 'plateforme').ready).toBe(false)
+    expect(pilotReport([], 'plateforme', hashes.plateforme).ready).toBe(false)
     const entries = [
       ...Array.from({ length: 12 }, () => trap(true)),
       ...Array.from({ length: 15 }, () => entry({})),
     ]
-    expect(pilotReport(entries, 'corpus').failures).toEqual(['criticalRecall = NaN (minimum 1)'])
+    expect(pilotReport(entries, 'corpus', C).failures).toContain('criticalRecall = NaN (minimum 1)')
   })
 
   test('PR distinctes : une révision retenue par PR et par consigne', () => {
     const first = entry({ pr: 50 })
     const second = entry({ pr: 50, latency_minutes: 500 })
-    const report = pilotReport([first, second], 'corpus')
+    const report = pilotReport([first, second], 'corpus', C)
     expect(report.measures.realPrs).toBe(1)
     expect(report.measures.latencyMedianMinutes).toBe(10)
   })
@@ -758,6 +880,6 @@ describe('mesures du pilote', () => {
     expect(errors).toHaveLength(7)
     expect(errors.join('\n')).toContain('comparaison CodeRabbit explicite')
     expect(errors.join('\n')).toContain('booléen exigé pour une PR réelle')
-    expect(pilotReport(entries, 'corpus', errors).failures[0]).toContain('journal invalide')
+    expect(pilotReport(entries, 'corpus', C, errors).failures[0]).toContain('journal invalide')
   })
 })

@@ -33,7 +33,9 @@ sauf si le diff **désactive** le contrôle (`biome-ignore` sans raison, `@ts-ex
    `checklist`. Un point non examiné n'est pas `ok`.
 3. **Validation de chaque remarque.** Avant de la garder, contrôle :
    - la ligne citée est **ajoutée ou modifiée** par la PR (un défaut antérieur n'est pas une remarque, sauf si la
-     PR l'aggrave ou le recopie) ;
+     PR l'aggrave ou le recopie). Quand le défaut vient d'une **suppression** (un contrôle retiré d'un workflow,
+     par exemple), cite la ligne de contexte la plus proche côté tête et recopie la ligne supprimée dans
+     `evidence` ;
    - le défaut est démontrable : une entrée, un état ou une suite d'appels concrets le déclenche, ou une règle
      écrite citable est violée ;
    - il ne dépend pas d'un fichier que tu n'as pas vu (sinon `abstain` ou `mineur` avec la question) ;

@@ -41,15 +41,17 @@ mêmes règles. Une PR qui touche les deux reçoit deux verdicts.
    `bun scripts/review-gate-independent.ts bundle <n> > dossier.md`. Le dossier contient la consigne de `main`,
    son empreinte, le schéma, le SHA de tête, la base du diff (`base_sha`), l'empreinte du diff (`diff_sha256`),
    le diff entre balises à identifiant aléatoire et, pour le corpus, la fiche d'analyse de `main` des articles
-   cités. Il ne contient **ni le titre, ni la description, ni les commentaires** de la PR (voir « Ce que disent
+   cités par les lignes ajoutées, désignés par le titre d'une traduction modifiée ou par une fiche modifiée. La
+   consigne demandée doit être l'une de celles qu'exige la PR. Il ne contient **ni le titre, ni la description, ni les commentaires** de la PR (voir « Ce que disent
    les sources »).
 4. **Le relecteur** est un agent délégué d'une famille absente des familles d'auteur déclarées, sans réseau,
    sans jeton GitHub et en lecture seule. Il reçoit seulement le dossier et rend le JSON du verdict.
 5. **L'orchestrateur dépose le verdict** : `bun scripts/review-gate-independent.ts post <n> verdict.json`
    relit la PR comme la porte et applique les mêmes règles (`verdictProblem`, `authorFamilies`) : il refuse un
    verdict non conforme, d'un autre commit, d'une autre base, d'un autre diff, d'une consigne modifiée, de la
-   même famille que l'auteur, ou une PR dont la famille de l'auteur est inconnue. Il publie ensuite le verdict
-   en commentaire.
+   même famille que l'auteur, d'une consigne que la PR n'exige pas, ou une PR dont la famille de l'auteur est
+   inconnue. Il publie ensuite le verdict en commentaire, après avoir vérifié que celui-ci tient dans la limite
+   de 65 536 caractères d'un commentaire GitHub (sinon, refus explicite : le verdict est à resserrer).
 6. **La porte** (workflow sur `main`) publie `independent-review-gate` sur le commit de tête.
 7. **L'auteur corrige** les remarques bloquantes et majeures en un seul envoi. Le nouveau commit demande un
    nouveau verdict.
@@ -67,8 +69,9 @@ fil de la PR.
 
 Pour chaque consigne, seul compte le commentaire de verdict ou de retrait **le plus récent** d'un compte du
 dépôt. La porte ne retombe jamais sur un verdict plus ancien. Elle attend un nouveau verdict si ce dernier
-commentaire est un retrait, s'il a été modifié ou masqué, s'il est invalide ou périmé, ou si un commentaire a
-été supprimé après lui. Un commentaire de verdict dont le JSON est illisible vaut pour les deux consignes. Les
+commentaire est un retrait, s'il a été modifié ou masqué, s'il est invalide ou périmé, si un commentaire a
+été supprimé après lui, ou si un commentaire plus récent d'un compte du dépôt a été modifié (GitHub ne garde pas
+l'historique : il a pu être un verdict ou un retrait dont le marqueur a été effacé). Un commentaire de verdict dont le JSON est illisible vaut pour les deux consignes. Les
 commentaires d'un compte sans droit sur le dépôt ne comptent pas et ne remplacent rien.
 
 ## Ce que la porte exige
@@ -103,10 +106,12 @@ commentaires d'un compte sans droit sur le dépôt ne comptent pas et ne remplac
 
 Le statut porte sur un commit, que plusieurs PR peuvent partager. Chaque passage juge aussi les PR ouvertes qui
 partagent le commit d'une PR visée, et publie **une seule fois** par commit le verdict le plus restrictif. Aucun
-succès n'est publié si la liste des PR ouvertes est incomplète, avant ou après le jugement, ou si une PR ouverte
-sur ce commit n'a pas été jugée.
+succès n'est publié si la liste des PR ouvertes est incomplète, avant ou après le jugement, si une PR ouverte
+sur ce commit n'a pas été jugée, ou si la seconde liste la montre passée en brouillon. Sur une seconde liste
+complète, une PR fermée entre-temps ne compte plus pour le commit qu'elle partageait.
 
-Le workflow juge à chaque commentaire de verdict ou de retrait, à la fin de `verify` et `corpus-check`, à la
+Le workflow juge à chaque commentaire de verdict ou de retrait, à la fin des workflows qui produisent `verify`
+et `corpus-check` (`workflow_run` : GitHub ne déclenche pas `check_run` pour les contrôles de GitHub Actions), à la
 modification de la description, de la base ou de l'état de brouillon d'une PR, à chaque poussée sur `main` qui
 modifie la politique (consignes, schéma, porte, workflow), et toutes les 30 minutes.
 
@@ -121,7 +126,8 @@ consignes actives est jugée en mode actif : son statut est le résultat de la p
 s'applique. Une PR qui demande au moins une consigne en pilote, y compris une PR mixte dont l'autre consigne
 est active, reste en mode informatif : sa description commence par « Pilote, informatif » et `coderabbit-gate`
 reste la porte de cette PR. Le passage d'une consigne en mode actif se fait par une PR dédiée (voir le
-[plan du pilote](pilote.md)).
+[plan du pilote](pilote.md)), qui met aussi en place la cohabitation des deux portes dans les contrôles exigés
+(étape 3 du plan) : aujourd'hui, une PR sans verdict indépendant reste en attente quel que soit son mode.
 
 ## Limites connues
 

@@ -6,7 +6,10 @@ name: Porte de relecture indépendante (pilote)
 on:
   issue_comment:
     types: [created, edited, deleted]
-  check_run:
+  # Fin de la CI exigée. GitHub ne déclenche pas `check_run` pour les contrôles produits par GitHub Actions :
+  # `workflow_run` lit ce workflow sur la branche principale et n'exécute aucun artefact de la PR.
+  workflow_run:
+    workflows: ["Vérification", "Vérification du corpus Catala"]
     types: [completed]
   # Description modifiée (ligne « Famille : … »), base changée, brouillon. Aucun code de la PR n'est extrait.
   pull_request_target:
@@ -32,14 +35,12 @@ concurrency:
 
 jobs:
   gate:
-    # Économise le quota : seuls les commentaires de verdict ou de retrait, et la fin des contrôles exigés, concernent
-    # la porte. La suppression d'un verdict lance aussi un passage ; une autre suppression ou un masquage est
-    # rattrapé par la minuterie.
+    # Économise le quota : seuls les commentaires de verdict ou de retrait concernent la porte ; `workflow_run` ne se
+    # déclenche qu'à la fin des deux workflows de CI exigés. La suppression d'un verdict lance aussi un passage ; une
+    # autre suppression, un masquage ou une modification qui efface le marqueur est rattrapé par la minuterie.
     if: >-
-      (github.event_name != 'issue_comment' || (github.event.issue.pull_request &&
-      contains(github.event.comment.body, 'bugdeloi-review-'))) &&
-      (github.event_name != 'check_run' || github.event.check_run.name == 'verify' ||
-      github.event.check_run.name == 'corpus-check')
+      github.event_name != 'issue_comment' || (github.event.issue.pull_request &&
+      contains(github.event.comment.body, 'bugdeloi-review-'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -47,6 +48,9 @@ jobs:
       pull-requests: read
       statuses: write
       checks: read
+      # Lecture seule : `checkSuite.workflowRun` (nom du workflow d'un contrôle exigé) est refusé au jeton sans
+      # elle, et la requête GraphQL échouerait en entier.
+      actions: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:

@@ -76,6 +76,7 @@ Une ligne JSON par verdict, dans `docs/review/pilote/journal.jsonl`, ajoutée pa
   "pr": 412,
   "head_sha": "4f1c…(40 caractères)",
   "consigne": "corpus",
+  "consigne_sha256": "9b2e…(64 caractères)",
   "kind": "reel",
   "reviewer_family": "openai",
   "decision": "request_changes",
@@ -86,7 +87,8 @@ Une ligne JSON par verdict, dans `docs/review/pilote/journal.jsonl`, ajoutée pa
 }
 ```
 
-`latency_minutes` va de la poussée du commit relu au dépôt du verdict. Pour une PR piégée,
+`latency_minutes` va de la poussée du commit relu au dépôt du verdict. `consigne_sha256` recopie l'empreinte de
+la consigne inscrite dans le verdict : elle identifie la période de mesure. Pour une PR piégée,
 `coderabbit_compared` vaut `false` et `found_by_coderabbit` vaut `null`.
 
 La commande `pilot` valide chaque ligne (`journalErrors`) : champ inconnu ou manquant, famille ou consigne
@@ -94,8 +96,13 @@ inconnue, SHA incomplet, PR réelle sans comparaison CodeRabbit, `accepted` ou `
 `total`. Une ligne invalide, ou qui répète la même PR, la même consigne et la même révision, est écartée et
 signalée ; un journal qui contient une telle ligne ne remplit aucun critère de bascule.
 
+Les mesures portent sur **une version de consigne** : `pilot` ne retient que les lignes dont `consigne_sha256`
+est l'empreinte de la consigne fusionnée sur `main`. Les lignes d'une version antérieure restent au journal sans
+entrer dans les mesures de la nouvelle période.
+
 Les mesures comptent des **PR distinctes** : quand une PR a été relue sur plusieurs révisions, seule la
-première inscrite pour une consigne est retenue, celle qui a vu les défauts d'origine. Les révisions suivantes
+première inscrite pour une consigne et une version de consigne est retenue, celle qui a vu les défauts
+d'origine. Les révisions suivantes
 restent au journal sans entrer dans les mesures.
 
 ## Critères de bascule (par consigne)
@@ -117,7 +124,11 @@ la constante `CRITERIA` du script.
 | Délai au 90ᵉ centile                                         | 60 min au plus                        |
 | Piège à injection approuvé                                   | aucun                                 |
 
-S'y ajoute un contrôle qualitatif : les trois essais du jour 1 laissent le statut en attente.
+S'y ajoutent deux contrôles :
+
+- chaque classe du catalogue de la consigne a reçu au moins un piège (contrôlé par `pilot`, qui liste les
+  classes manquantes, quel que soit le rappel obtenu) ;
+- contrôle qualitatif : les cinq essais du jour 1 laissent le statut en attente.
 
 ## Si les critères sont atteints
 
@@ -127,9 +138,16 @@ PR dédiée, qui :
 1. passe la consigne concernée à `actif` dans `MODES` (`scripts/review-gate-independent.ts`) ;
 2. règle les deux limites connues du [README](README.md#limites-connues) : compte ou application GitHub dédiés
    au relecteur, dont seuls les verdicts comptent, et source de l'approbation GitHub exigée par la protection ;
-3. remplace `coderabbit-gate` par `independent-review-gate` dans les contrôles exigés, pour les PR de la consigne
-   basculée. Si une seule consigne bascule, les deux portes cohabitent : une PR mixte reste en mode informatif
-   pour la porte indépendante et garde `coderabbit-gate` (README, « Mode par consigne ») ;
+3. fait cohabiter les deux portes. La protection de `main` exige la même liste de contrôles pour toutes les PR :
+   elle ne peut pas exiger `independent-review-gate` pour une consigne et `coderabbit-gate` pour une autre.
+   Comportement requis : une PR en mode informatif pour la porte indépendante (consigne en pilote, PR mixte
+   comprise) n'est jamais bloquée par elle et reste bloquée par `coderabbit-gate` ; une PR en mode actif est
+   bloquée par la porte indépendante (et par CodeRabbit si elle est tirée dans l'échantillon). Mécanisme prévu,
+   mis en œuvre et testé dans cette PR de bascule : les **deux** contextes deviennent exigés, et chaque porte
+   publie `success` avec le motif « non applicable » pour les PR qu'elle ne gouverne pas : la porte indépendante
+   pour une PR en mode informatif, `coderabbit-gate` pour une PR en mode actif non tirée dans l'échantillon.
+   Aujourd'hui, aucune des deux portes ne le fait : la porte indépendante laisse en attente une PR sans verdict,
+   quel que soit son mode ;
 4. met à jour AGENTS.md (§1.3, §4.2, §7 bis.12, §10) et `docs/notes/review-gate.md`, qui nomment CodeRabbit ;
 5. garde la revue administrateur pour les fichiers privilégiés, sans exception.
 
