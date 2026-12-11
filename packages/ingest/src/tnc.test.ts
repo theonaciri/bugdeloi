@@ -618,6 +618,40 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
         expect(secondRead.articleFile).toBeDefined()
         expect(secondRead.articleFile).not.toBe(globalData.articleFile)
 
+        // Un incrément contenant uniquement une version historique hors vigueur du CID
+        // ne doit PAS retirer le visa en vigueur déjà stocké.
+        const histOnlyPath = join(dir, 'LEGI_20261109-110000.tar.gz')
+        await writeArchive(histOnlyPath, [
+          [
+            tncPath(CID_DECRET, `texte/version/${LEGITEXT_DECRET_OLD}.xml`),
+            makeTextXml({
+              id: LEGITEXT_DECRET_OLD,
+              cid: CID_DECRET,
+              nature: 'DECRET',
+              title: 'Décret historique',
+              etat: 'MODIFIE',
+              debut: '2015-01-01',
+              fin: '2019-12-31',
+              visas: '<p>Vu le code de la sécurité sociale ;</p>',
+            }),
+          ],
+        ])
+        const histOnlyData = await readTncArchive(histOnlyPath, {
+          codes: ALL_CODES,
+          asOf: '2026-11-25',
+        })
+        const appliedHistOnly = await applyTnc(
+          db,
+          histOnlyData,
+          {
+            archive: archiveFromName('LEGI_20261109-110000.tar.gz'),
+            sha256: '0'.repeat(64),
+            asOf: '2026-11-25',
+          },
+          20,
+        )
+        expect(appliedHistOnly.articlesRemoved).toBe(0)
+
         // Suppression d'une ancienne version texte/version ne retire pas le visa d'une version plus récente,
         // tandis que la suppression de la version active retire le visa.
         const delOldVerPath = join(dir, 'LEGI_20261109-120000.tar.gz')
@@ -689,7 +723,7 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
           keepInMemory: true,
         })
         expect(artOnlyData.articleIds.has(ART_DECRET_1)).toBe(true)
-        await applyTnc(
+        const appliedArtOnly = await applyTnc(
           db,
           artOnlyData,
           {
@@ -699,6 +733,7 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
           },
           23,
         )
+        expect(appliedArtOnly.textsUpserted).toBe(0)
         const [preservedText] = await db
           .select({ title: schema.legalText.title, dateDebut: schema.legalText.dateDebut })
           .from(schema.legalText)
@@ -760,12 +795,12 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
           .where(eq(schema.legalArticle.textId, TNC_CORPUS_TEXT_ID))
         expect(afterInc2).toEqual([])
 
-        // Incrément 3 : VISAS fourni sans lien est marqué obsolète sans planter s'il n'est plus en base
+        // Incrément 3 : VISAS fourni sans lien est marqué dans deletedTextVersions sans planter s'il n'est plus en base
         const inc3Data = await readTncArchive(inc3Path, {
           codes: ALL_CODES,
           asOf: '2026-11-25',
         })
-        expect(inc3Data.obsoleteArticleIds?.has(`${CID_DECRET}:VISAS`)).toBe(true)
+        expect(inc3Data.deletedTextVersions?.get(CID_DECRET)?.has(LEGITEXT_DECRET_NEW)).toBe(true)
         const appliedInc3 = await applyTnc(
           db,
           inc3Data,

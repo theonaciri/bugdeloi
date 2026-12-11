@@ -81,6 +81,8 @@ export interface SweepContext {
   citations: Map<string, LinkRow[]>
   /** Liens de fin de vie (ABROGE, TRANSFERE, DEPLACE, PERIME, DISJOINT, …) par version. */
   endOfLife: Map<string, LinkRow[]>
+  /** Liens réglementaires TNC hors CITATION (APPLICATION, VIST, TXT_SOURCE, SPEC_APPLI), chargés dans le même instantané. */
+  tncRegulatoryLinks?: Map<string, LinkRow[]>
 }
 
 /** Un candidat produit par un détecteur, avant insertion. */

@@ -430,7 +430,7 @@ export async function readTncArchive(path: string, options: ReadTncOptions): Pro
   const deletedTextCids = new Set<string>()
   const deletedTextVersions = new Map<string, Set<string>>()
   const trackUnmatched = options.trackUnmatched ?? !basename(path).startsWith('Freemium_legi_global_')
-  const seenTextCids = trackUnmatched ? new Set<string>() : undefined
+  const seenTextVersions = trackUnmatched ? new Map<string, Set<string>>() : undefined
   const seenArticleIds = trackUnmatched ? new Set<string>() : undefined
   const obsoleteArticleIds = new Set<string>()
   const inMemoryEntries: TncStagedEntry[] | undefined = options.keepInMemory ? [] : undefined
@@ -509,10 +509,24 @@ export async function readTncArchive(path: string, options: ReadTncOptions): Pro
 
         if (legiTextId) {
           stats.tncTextFiles++
-          seenTextCids?.add(cid)
+          if (seenTextVersions) {
+            let versions = seenTextVersions.get(cid)
+            if (!versions) {
+              versions = new Set()
+              seenTextVersions.set(cid, versions)
+            }
+            versions.add(legiTextId)
+          }
           if (!FAST_TEXT_NATURE_RE.test(xml) || !hasFastTarget(xml)) continue
           const doc = parseTncText(xml, legiTextId, cid)
-          seenTextCids?.add(doc.cid)
+          if (seenTextVersions && doc.cid !== cid) {
+            let versions = seenTextVersions.get(doc.cid)
+            if (!versions) {
+              versions = new Set()
+              seenTextVersions.set(doc.cid, versions)
+            }
+            versions.add(legiTextId)
+          }
           if (!isRegulatoryNature(doc.text.nature) || !isInForce(doc.text, options.asOf)) continue
           const links = filterRelevantLinks(doc.links, targetCodeIds)
           const mentions = mentionsTargetCode(doc.visasText, options.codes)
@@ -581,9 +595,15 @@ export async function readTncArchive(path: string, options: ReadTncOptions): Pro
 
     await stager?.finish()
 
-    if (seenTextCids) {
-      for (const cid of seenTextCids) {
-        if (!bestTextDoc.has(cid)) obsoleteArticleIds.add(`${cid}:VISAS`)
+    if (seenTextVersions) {
+      for (const [cid, versions] of seenTextVersions) {
+        if (bestTextDoc.has(cid)) continue
+        let target = deletedTextVersions.get(cid)
+        if (!target) {
+          target = new Set()
+          deletedTextVersions.set(cid, target)
+        }
+        for (const v of versions) target.add(v)
       }
     }
     if (seenArticleIds) {
@@ -863,8 +883,12 @@ async function applyTncInTx(
     textsUpserted += batch.length
   }
   for (const batch of batches(fallbackTexts, 250)) {
-    await tx.insert(legalText).values(batch).onConflictDoNothing({ target: legalText.id })
-    textsUpserted += batch.length
+    const inserted = await tx
+      .insert(legalText)
+      .values(batch)
+      .onConflictDoNothing({ target: legalText.id })
+      .returning({ id: legalText.id })
+    textsUpserted += inserted.length
   }
 
   let articlesRemoved = 0

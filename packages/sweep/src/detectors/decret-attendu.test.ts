@@ -276,28 +276,45 @@ describe('decret-attendu avec TNC réglementaires', () => {
     ).toEqual([{ textId: 'LEGITEXT000006072050', num: 'l1234-9' }])
   })
 
-  test('une condition en début de paragraphe (« Si nécessaire, ... ») plafonne l’indice à moyen', () => {
+  test('une condition dans la même phrase (même séparée par un complément) plafonne l’indice à moyen sans déborder de la phrase précédente', () => {
     const leadingConditional = {
       id: 'LEGIARTI000000000105',
       textId: TEXT_A,
       num: 'L100-5',
       etat: 'VIGUEUR',
       debut: '2018-01-01',
-      html: p('Si nécessaire, un décret fixe les conditions.'),
+      html: p(
+        'Si nécessaire, pour assurer la continuité de l’accompagnement des bénéficiaires, un décret fixe les conditions.',
+      ),
     }
-    const ctx = ctxOf([oldLaw, leadingConditional, tncUnrelated], [], [], CODES_WITH_TNC)
+    const previousSentenceConditional = {
+      id: 'LEGIARTI000000000106',
+      textId: TEXT_A,
+      num: 'L100-6',
+      etat: 'VIGUEUR',
+      debut: '2018-01-01',
+      html: p('Si nécessaire, le comité est consulté. Un décret fixe les conditions.'),
+    }
+    const ctx = ctxOf(
+      [oldLaw, leadingConditional, previousSentenceConditional, tncUnrelated],
+      [],
+      [],
+      CODES_WITH_TNC,
+    )
     const { candidates } = decretAttendu.scan(ctx)
     const byId = new Map(candidates.map((c) => [c.sourceId, c]))
     expect(byId.get(oldLaw.id)?.signal).toBe('fort')
     expect(byId.get(leadingConditional.id)?.signal).toBe('moyen')
+    expect(byId.get(previousSentenceConditional.id)?.signal).toBe('fort')
   })
 
-  test('prepare propage une erreur SQL au lieu de masquer une préparation incomplète', async () => {
+  test('loadContext charge les liens TNC depuis la connexion fournie (indépendamment de DATABASE_URL)', async () => {
     const prevUrl = process.env.DATABASE_URL
     process.env.DATABASE_URL = 'postgres://invalid@127.0.0.1:1/nonexistent'
     try {
       const ctx = ctxOf([oldLaw, tncUnrelated], [], [], CODES_WITH_TNC)
-      await expect(runDetector(decretAttendu, ctx)).rejects.toThrow()
+      const res = await runDetector(decretAttendu, ctx)
+      expect(res.candidates).toHaveLength(1)
     } finally {
       if (prevUrl === undefined) delete process.env.DATABASE_URL
       else process.env.DATABASE_URL = prevUrl
@@ -467,7 +484,8 @@ describe('decret-attendu avec TNC réglementaires', () => {
         targetNature: 'CODE',
         label: 'CSS L999-1',
       })
-      const resCible = await runDetector(decretAttendu, ctx, {
+      const ctxCible = await loadContext(db)
+      const resCible = await runDetector(decretAttendu, ctxCible, {
         only: new Set([lawId]),
         codes: new Set(['CSS']),
       })

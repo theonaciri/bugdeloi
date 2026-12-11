@@ -1,7 +1,4 @@
 import { isInForce } from '@bugdeloi/core/legi'
-import { createSql, legalArticle, legalLink } from '@bugdeloi/db'
-import { and, eq, inArray } from 'drizzle-orm'
-import { drizzle } from 'drizzle-orm/postgres-js'
 import { hintsAround, legalUnit, versionRef } from '../certificate.ts'
 import { citationsOf, extractCitations, normalizeNum } from '../citations.ts'
 import { lineagesWithNum } from '../resolve.ts'
@@ -21,7 +18,6 @@ import { targetTextId } from './ref-morte-texte.ts'
 const NAME = 'decret-attendu'
 const VERSION = '1.1.0'
 const TNC_CORPUS_TEXT_ID = 'TNC_REGLEMENTAIRE'
-const EXTRA_REGULATORY_LINK_TYPES = ['APPLICATION', 'VIST', 'TXT_SOURCE', 'SPEC_APPLI'] as const
 /** Âge minimal (en années calendaires) d'une version législative pour l'indice fort quand les TNC sont couverts. */
 const STRONG_SIGNAL_MIN_AGE_YEARS = 3
 
@@ -337,9 +333,14 @@ function delegations(source: Version) {
         const optional =
           /\b(?:peut|peuvent)$/iu.test(match[0]) ||
           (re === PASSIVE && /\b(?:peut|peuvent) être $/iu.test(prefix))
-        const prefixTail = prefix.length <= 40 ? prefix : prefix.slice(-40).replace(/^\p{L}+/u, '')
-        const conditional =
-          CONDITIONAL_PHRASE.test(prefixTail) || CONDITIONAL_PHRASE.test(suffix.slice(0, 40))
+        let sentenceStart = 0
+        for (const sep of prefix.matchAll(/(?:[;?!]|\.(?=\s+\p{Lu}|\s*$))\s+/gu)) {
+          sentenceStart = (sep.index ?? 0) + sep[0].length
+        }
+        const sentenceEndMatch = /(?:[;?!]|\.(?=\s+\p{Lu}|$))/u.exec(suffix)
+        const sentencePrefix = prefix.slice(sentenceStart)
+        const sentenceSuffix = sentenceEndMatch ? suffix.slice(0, sentenceEndMatch.index) : suffix
+        const conditional = CONDITIONAL_PHRASE.test(sentencePrefix) || CONDITIONAL_PHRASE.test(sentenceSuffix)
         const explicit = re !== GENERAL && !historical && !optional
         const imperative = explicit && !conditional
         occurrences.push({ ...excerptAround(p, start, end), paragraph: index + 1, explicit, imperative })
@@ -349,46 +350,9 @@ function delegations(source: Version) {
   })
 }
 
-async function prepare(ctx: SweepContext): Promise<DecretAttenduPrepared | undefined> {
-  const tncTextIds = ctx.codes.filter(isTncRegulatoryCode).map((c) => c.textId)
-  if (tncTextIds.length === 0) return undefined
-  const extraLinks = new Map<string, LinkRow[]>()
-  const client = createSql(undefined, { max: 1, connect_timeout: 5, idle_timeout: 5 })
-  try {
-    const db = drizzle(client)
-    const rows = await db
-      .select({
-        articleId: legalLink.articleId,
-        typeLien: legalLink.typeLien,
-        sens: legalLink.sens,
-        targetId: legalLink.targetId,
-        targetCid: legalLink.targetCid,
-        targetNum: legalLink.targetNum,
-        targetNature: legalLink.targetNature,
-        label: legalLink.label,
-      })
-      .from(legalLink)
-      .innerJoin(legalArticle, eq(legalArticle.id, legalLink.articleId))
-      .where(
-        and(
-          inArray(legalArticle.textId, tncTextIds),
-          inArray(legalLink.typeLien, [...EXTRA_REGULATORY_LINK_TYPES]),
-        ),
-      )
-    for (const row of rows) {
-      if (row.typeLien === 'TXT_SOURCE' && row.sens !== 'source') continue
-      const list = extraLinks.get(row.articleId)
-      if (list) list.push(row)
-      else extraLinks.set(row.articleId, [row])
-    }
-  } finally {
-    await client.end().catch(() => {})
-  }
-  return { extraLinks }
-}
-
 function scan(ctx: SweepContext, options: ScanOptions = {}, prepared?: unknown): ScanResult {
   const prep = prepared as DecretAttenduPrepared | undefined
+  const extraLinks = prep?.extraLinks ?? ctx.tncRegulatoryLinks
   const tncTextIds = new Set(ctx.codes.filter(isTncRegulatoryCode).map((c) => c.textId))
   const hasTnc = tncTextIds.size > 0
   const candidates: Candidate[] = []
@@ -401,7 +365,7 @@ function scan(ctx: SweepContext, options: ScanOptions = {}, prepared?: unknown):
   const byDate = new Map(
     [...new Set(dates.values())].map((date) => [
       date,
-      regulatoryScanAt(ctx, regulatory, tncTextIds, date, prep?.extraLinks),
+      regulatoryScanAt(ctx, regulatory, tncTextIds, date, extraLinks),
     ]),
   )
   const signals = { fort: 0, moyen: 0, faible: 0 }
@@ -528,7 +492,6 @@ export const detector: Detector = {
   family: NAME,
   types: ['DECRET_ATTENDU'],
   onDemand: true,
-  prepare,
   describe:
     'Délégations législatives sans renvoi réglementaire retrouvé dans les codes et textes non codifiés (TNC) ingérés.',
   scan,
