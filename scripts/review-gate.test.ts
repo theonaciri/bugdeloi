@@ -318,7 +318,7 @@ describe('fusion sans humain', () => {
     await apply([judged()], {
       disarm: async () => {},
       disarmIfStillRobotOwned: async () => {},
-      publish: async (sha, verdict) => void failed.push(`publish ${verdict.state}`),
+      publish: async (_sha, verdict) => void failed.push(`publish ${verdict.state}`),
       arm: async (state) => void failed.push(`arm ${state.id}`),
       report: () => failed.push('erreur'),
       openHeads: async () => {
@@ -714,4 +714,60 @@ test('une liste relue incomplète retient les succès sans toucher aux refus', (
   holdSuccesses(judged)
   expect(judged.map((j) => j.verdict.state)).toEqual(['pending', 'failure'])
   expect(mergeAction({ autoMergeBy: 'github-actions', pull: null }, held.verdict)).toBe('disarm')
+})
+
+describe('Relecture des ajouts externes', () => {
+  const review = { ...approved, author: 'theonaciri', bot: false, peerFamily: 'google' }
+  const task = (over: Partial<PullState> = {}) =>
+    pull({
+      external: { author: 'alice', messages: ['titre\n\nBugDeLoi-Family: openai'] },
+      reviews: [review],
+      ...over,
+    })
+  test('un pair habilité remplace CodeRabbit pour un ajout externe, sans relance', () => {
+    expect(evaluate(task()).state).toBe('success')
+    expect(needsReview(task(), Date.now())).toBe(false)
+    expect(
+      evaluate(
+        task({
+          files: [{ status: 'added', path: 'corpus/analyses/LEGIARTI000006304211.v2.md' }],
+          reviews: [{ ...review, peerFamily: 'humain' }],
+        }),
+      ).state,
+    ).toBe('success')
+  })
+  test('indépendance, SHA, historique complet et fils clos', () => {
+    for (const over of [
+      { external: undefined },
+      { external: { author: 'theonaciri', messages: ['BugDeLoi-Family: openai'] } },
+      { external: { author: 'alice', messages: null } },
+      { external: { author: 'alice', messages: ['sans famille'] } },
+      { reviews: [{ ...review, peerFamily: 'openai' }] },
+      { reviews: [{ ...review, author: 'bob' }] },
+      { reviews: [{ ...review, peerFamily: undefined }] },
+      { reviews: [{ ...review, commit: 'ancien' }] },
+      { reviews: [review, { ...review, state: 'DISMISSED' }] },
+      { reviews: [review, { ...approved, state: 'CHANGES_REQUESTED' }] },
+      { threads: [{ openedBy: 'bob', resolved: false, resolvedBy: null }] },
+    ])
+      expect(evaluate(task(over)).state).not.toBe('success')
+  })
+  test('une modification système, mixte ou renommée exige toujours CodeRabbit', () => {
+    for (const path of [
+      'AGENTS.md',
+      'apps/web/src/lib/join-text.ts',
+      'corpus/interfaces/article_x.catala_fr',
+      'scripts/check-corpus-pr.ts',
+      'corpus/analyses/README.md',
+      '.github/workflows/verify.yml',
+    ]) {
+      const pr = task({ changedFiles: 2, files: [...task().files, { status: 'added', path }] })
+      expect(evaluate(pr).state).not.toBe('success')
+      expect(needsReview(pr, Date.now())).toBe(true)
+    }
+    for (const status of ['modified', 'removed', 'renamed'])
+      expect(evaluate(task({ files: [{ status, path: 'corpus/cgi/article_1.catala_fr' }] })).state).not.toBe(
+        'success',
+      )
+  })
 })

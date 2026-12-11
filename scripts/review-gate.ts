@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Garde de relecture : aucune fusion sans l'approbation de CodeRabbit sur le commit courant.
+ * Garde de relecture : CodeRabbit pour le système, revue habilitée possible pour les ajouts externes N1/N2.
  *
  *   bun scripts/review-gate.ts
  *
@@ -45,7 +45,15 @@ export interface PullState {
   /** Fichiers de la PR ; « previousPath » est l'ancien chemin d'un fichier renommé. */
   files: { path: string; previousPath?: string; status: string }[]
   changedFiles: number
-  reviews: { author: string; bot: boolean; state: string; commit: string | null; submittedAt: string }[]
+  external?: { author: string; messages: string[] | null }
+  reviews: {
+    peerFamily?: string
+    author: string
+    bot: boolean
+    state: string
+    commit: string | null
+    submittedAt: string
+  }[]
   threads: { openedBy: string; resolved: boolean; resolvedBy: string | null }[]
   /** Commentaires et corps de revue, avec leurs versions antérieures. */
   comments: { author: string; bodies: string[]; createdAt: string }[]
@@ -72,6 +80,57 @@ export function isGuardFile(path: string): boolean {
     path === '.coderabbit.yml' ||
     path.startsWith('.github/') ||
     path.startsWith('scripts/review-gate')
+  )
+}
+
+// Liste versionnée sur main. Ajouter un relecteur exige la revue des garde-fous.
+// GitHub exige également une approbation avec droit d’écriture.
+const TRUSTED = new Set(['theonaciri'])
+const FAMILY = /^(anthropic|openai|google|mistral|meta|deepseek|qwen|local-autre|humain)$/
+
+export function peerTask(pull: PullState): boolean {
+  return (
+    !!pull.external?.author &&
+    pull.base === PROTECTED_BRANCH &&
+    !pull.truncated &&
+    autoMergeable(pull) &&
+    pull.files.every(
+      (f) =>
+        !f.previousPath &&
+        (/^corpus\/analyses\/LEGIARTI\d{12}(?:\.v[1-9]\d*)?\.md$/.test(f.path) ||
+          /^corpus\/(?:cgi|css|cch)\/(?:[a-z0-9_-]+\/)*article_[a-z0-9_-]+\.catala_fr$/.test(f.path)),
+    )
+  )
+}
+
+function peerApproved(pull: PullState): boolean {
+  const external = pull.external
+  if (!external || !peerTask(pull) || !external.messages?.length || pull.threads.some((t) => !t.resolved))
+    return false
+  const families = new Set<string>()
+  for (const message of external.messages) {
+    const lines = message.split(/\r?\n/).filter((line) => /^BugDeLoi-Family:/i.test(line))
+    const family = lines[0]?.slice('BugDeLoi-Family:'.length).trim()
+    if (lines.length !== 1 || !family || !FAMILY.test(family)) return false
+    families.add(family)
+  }
+  const decisions = pull.reviews.filter(
+    (r) =>
+      !r.bot &&
+      TRUSTED.has(r.author.toLowerCase()) &&
+      r.author.toLowerCase() !== external.author.toLowerCase() &&
+      r.commit === pull.head &&
+      ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state),
+  )
+  return decisions.some(
+    (r) =>
+      r.state === 'APPROVED' &&
+      r.peerFamily &&
+      FAMILY.test(r.peerFamily) &&
+      (r.peerFamily === 'humain' || !families.has(r.peerFamily)) &&
+      !decisions.some(
+        (other) => other !== r && other.author === r.author && other.submittedAt >= r.submittedAt,
+      ),
   )
 }
 
@@ -103,12 +162,16 @@ export function evaluate(pull: PullState): Verdict {
   if (decision?.state === 'APPROVED' && decision.commit === pull.head)
     return { state: 'success', reason: 'Approuvé par CodeRabbit sur ce commit.' }
   if (decision?.state === 'CHANGES_REQUESTED') return wait('CodeRabbit demande des changements.')
+  if (peerApproved(pull))
+    return { state: 'success', reason: 'Ajout externe N1/N2 approuvé par un pair habilité sur ce commit.' }
+  if (peerTask(pull))
+    return wait('Revue indépendante attendue (BugDeLoi-Review et famille sur ce commit, ou CodeRabbit).')
   return wait("En attente de l'approbation de CodeRabbit sur ce commit.")
 }
 
 /** Vrai si la revue du commit courant manque et qu'il est temps de la redemander. */
 export function needsReview(pull: PullState, now: number): boolean {
-  if (pull.isDraft) return false
+  if (pull.isDraft || peerTask(pull)) return false
   if (
     pull.reviews.some(
       (r) => r.bot && isReviewer(r.author) && r.commit === pull.head && r.state !== 'COMMENTED',
@@ -452,13 +515,18 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
         baseRefName: string
         changedFiles: number
         autoMergeRequest: { enabledBy: { login: string } | null } | null
-        commits: { nodes: { commit: { committedDate: string } }[] }
+        author: Actor
+        isCrossRepository: boolean
+        commits: {
+          pageInfo: { hasPreviousPage: boolean }
+          nodes: { commit: { committedDate: string; message: string } }[]
+        }
       }
     }
   }>(
     `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
       id isDraft headRefOid baseRefOid baseRefName changedFiles autoMergeRequest{enabledBy{login}}
-      commits(last:1){nodes{commit{committedDate}}}}}}`,
+      author{login} isCrossRepository commits(last:100){pageInfo{hasPreviousPage} nodes{commit{committedDate message}}}}}}`,
     { owner, name, number },
   )
   const pr = data.repository.pullRequest
@@ -532,7 +600,16 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     head: pr.headRefOid,
     base: pr.baseRefName,
     corpusPassed: corpus?.conclusion === 'success',
-    headDate: pr.commits.nodes[0]?.commit.committedDate ?? new Date().toISOString(),
+    external:
+      pr.isCrossRepository && pr.author
+        ? {
+            author: pr.author.login,
+            messages: pr.commits.pageInfo.hasPreviousPage
+              ? null
+              : pr.commits.nodes.map((n) => n.commit.message),
+          }
+        : undefined,
+    headDate: pr.commits.nodes.at(-1)?.commit.committedDate ?? new Date().toISOString(),
     autoMergeBy,
     files: (compared.files ?? []).map((f) => ({
       path: f.filename,
@@ -541,6 +618,10 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     })),
     changedFiles: pr.changedFiles,
     reviews: reviews.nodes.map((r) => ({
+      peerFamily:
+        r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0
+          ? /^BugDeLoi-Review: ([a-z-]+)$/.exec(r.body.trim())?.[1]
+          : undefined,
       author: r.author?.login ?? '',
       bot: r.author?.__typename === 'Bot',
       state: r.state,
@@ -695,14 +776,15 @@ async function openHeads() {
   const heads = new Map<string, string>()
   let after: string | null = null
   for (let page = 0; page < 30; page++) {
-    const { repository: repo } = await graphql<{
+    type HeadsPage = {
       repository: {
         pullRequests: {
           pageInfo: { hasNextPage: boolean; endCursor: string | null }
           nodes: { id: string; headRefOid: string }[]
         }
       }
-    }>(
+    }
+    const { repository: repo }: HeadsPage = await graphql<HeadsPage>(
       `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){
         pullRequests(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{id headRefOid}}}}`,
       { owner, name, after },

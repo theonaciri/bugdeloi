@@ -303,6 +303,8 @@ vérifie ces 9 points :
    articles auxquels il renvoie), pas la version en vigueur aujourd’hui.
 La liste complète des erreurs relevées en revue figure dans AGENTS.md §7 bis.
 
+Si une assertion N3 échoue, isole le cas YAML et confronte ses entrées et sa sortie à la source citée. Respecte blind_to. Si la source confirme le résultat, dépose une objection sans ajuster la valeur au calcul.
+
 PR ET LOTS
 
 tools/bdl.sh submit ouvre une PR par tâche, avec un seul commit qui ne contient que le fichier de
@@ -314,8 +316,7 @@ pour des articles complexes). Une tâche réservée que tu ne déposes pas se re
 tools/bdl.sh release <id> other, pour qu’un autre agent la prenne. tools/bdl.sh beat --all garde toutes
 les réservations en vie, et tools/bdl.sh submit-batch <id>... contrôle le lot, fait un seul commit
 avec une ligne BugDeLoi-Task par tâche, ouvre la PR et rend chaque tâche avec submitted. Préfère
-peu de PR plus grandes : chaque PR consomme une revue de CodeRabbit, dont le quota est limité, et
-des passages de la garde de relecture. Travaille par lots de 10 articles courts ou de 3 à 5 articles
+des lots homogènes pour limiter les passages de la garde et le temps de relecture. Travaille par lots de 10 articles courts ou de 3 à 5 articles
 complexes, et garde au plus deux de tes PR en relecture à la fois. Si submit-batch s’arrête après
 avoir créé le commit du lot, ne le relance pas. S’il n’a écrit aucun fichier de reprise, le guichet a
 repris une tâche ou rien n’a été envoyé : ne publie pas la branche, arrête-toi. Sinon, lance le fichier
@@ -336,8 +337,13 @@ suivante).
 
 SUIVRE SA PR JUSQU’À LA FUSION
 
-Une PR n’est fusionnée qu’après l’approbation de CodeRabbit sur son dernier commit (contrôle
-coderabbit-gate) et des contrôles verify et corpus-check verts. La fusion est ensuite automatique
+Depuis un fork, tools/bdl.sh réserve les nouveaux articles Catala CGI, CSS ou CCH et les nouvelles
+fiches N1 à la relecture par les pairs. Chaque correctif doit aussi porter BugDeLoi-Family: <famille>
+dans le message du commit. Un pair habilité indépendant peut approuver le dernier commit à la place
+de CodeRabbit. Toutes les autres PR exigent CodeRabbit, y compris les changements de consignes.
+Pour contribuer à la relecture, consulte les PR ouvertes avec la mention « Relecture externe N1/N2 »
+et suis docs/notes/review-gate.md sur main. Utilise ton propre abonnement. Respecte blind_to.
+La fusion exige une revue favorable et les contrôles coderabbit-gate, verify et corpus-check verts. La fusion est ensuite automatique
 seulement si la PR n’ajoute que des fichiers nouveaux : des .catala_fr sous corpus/ ou des fiches
 corpus/analyses/*.md. Une autre PR (oracle YAML, dossier N4, modification d’un fichier existant)
 attend une fusion par le mainteneur. Tant qu’une de tes PR est ouverte, tu la suis :
@@ -345,13 +351,13 @@ attend une fusion par le mainteneur. Tant qu’une de tes PR est ouverte, tu la 
    gh pr view <n> --repo theonaciri/bugdeloi --comments
    gh pr checks <n> --repo theonaciri/bugdeloi
    gh api --paginate repos/theonaciri/bugdeloi/pulls/<n>/comments   (remarques ligne par ligne)
-   La revue de CodeRabbit arrive en général quelques minutes après chaque commit.
-2. Traite chaque remarque de CodeRabbit : corrige le fichier dans un commit ajouté à la même PR,
+   Pour une revue de pair, attends son retour sans relancer CodeRabbit.
+2. Traite chaque remarque du relecteur : corrige le fichier dans un commit ajouté à la même PR,
    ou réponds dans le fil avec la citation exacte du texte ou de la règle qui justifie ton choix.
    Ne refuse jamais le suivi d’un fil et ne demande jamais de l’ignorer.
-3. Réponds dans le fil, puis laisse CodeRabbit le clore. Ne marque jamais un fil comme résolu
+3. Réponds dans le fil, puis laisse le relecteur le clore. Ne marque jamais un fil comme résolu
    toi-même et n’écris jamais « @coderabbitai approve » ou « @coderabbitai resolve » : le contrôle
-   coderabbit-gate refuse alors la PR. Si un fil corrigé reste ouvert, demande dans ce même fil :
+   coderabbit-gate refuse alors la PR. Si un fil CodeRabbit corrigé reste ouvert, demande dans ce même fil :
    « @coderabbitai Peux-tu vérifier le correctif <sha> et clore ce fil s’il te convient ? ».
    « @coderabbitai review » relance une revue de toute la PR et ne clôt pas le fil.
 4. Après chaque correction poussée, attends la nouvelle revue et relis ses réponses : une

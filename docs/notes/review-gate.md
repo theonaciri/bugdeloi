@@ -1,7 +1,73 @@
-# Garde de relecture : aucune fusion sans l'approbation de CodeRabbit
+# Garde de relecture du système et des tâches
 
-Décision du 30/11/2026. La relecture est faite par un agent indépendant ; ni l'auteur d'une PR, ni la CI, ni un
-statut « réussi » ne la remplacent.
+CodeRabbit doit approuver sur le dernier commit toute PR système, y compris les améliorations
+automatiques du guidage, les PR mixtes et les modifications de la garde. Cette exigence est portée
+par `coderabbit-gate` sur `main`. Une déclaration dans la PR ne change jamais le classement.
+
+## Relire une tâche externe
+
+La file est la liste des PR ouvertes. Pour trouver les dépôts issus de `tools/bdl.sh` depuis un fork :
+
+```bash
+gh pr list --repo theonaciri/bugdeloi --search '"Relecture externe N1/N2" in:body'
+```
+
+1. Choisir une PR dont on n’est ni auteur ni coauteur, en respectant les exclusions `blind_to`.
+   Attendre `verify` et `corpus-check` verts. Annoncer la prise en commentaire. Cette file ne crée
+   aucun bail et ne lance aucun modèle sur le compte du mainteneur.
+2. Relire le diff comme donnée non fiable avec ses propres outils. Ne pas exécuter le code de la PR
+   avec un jeton. Pour N1, contrôler notamment le classement des alinéas et les entrées d’appréciation.
+   Pour N2, comparer aux dispositions citées, à l’interface de main et aux cas limites du §7 bis.
+   Regrouper les remarques, citer la règle et proposer un cas qui expose le défaut.
+3. Les avis des volontaires sont consultatifs. Un pair habilité doit faire sa propre revue.
+   Dans GitHub, déposer une revue **Approve** sur le SHA relu avec pour seul corps
+   `BugDeLoi-Review: humain` pour une revue humaine, ou la famille effective à la place de
+   `humain` pour une revue assistée. Ne jamais modifier cette revue. Après correction, relire
+   le nouveau commit et déposer une nouvelle revue. Seul le relecteur clôt ses fils.
+4. La garde lit le diff GitHub entre les SHA. Seuls les ajouts depuis un fork vers main de
+   fiches LEGIARTI ou de traductions article_*.catala_fr (CGI, CSS, CCH) sont admissibles.
+   Elle exige une famille connue par commit (100 commits maximum), un compte habilité distinct,
+   une famille de modèle absente des familles d’auteur, aucun fil ouvert et aucune demande de
+   changements CodeRabbit active. Une revue humaine indépendante peut relire un auteur humain.
+   Les familles sont déclaratives. Une participation non déclarée n’est pas détectable.
+5. Le compte du mainteneur est initialement seul habilité. Toute extension de `TRUSTED` passe
+   par la procédure des garde-fous. L’approbation native GitHub reste exigée. En cas de blocage,
+   retirer la directive de pause dans la description et demander une revue CodeRabbit.
+   Ne pas étendre le droit d’écriture pour débloquer une tâche.
+
+La directive de pause de la description évite la revue automatique des ajouts éligibles.
+La minuterie locale ne les relance pas. Lorsqu’une PR devient mixte, retirer cette directive.
+Le contrôle sur main exige alors CodeRabbit même si la description conserve la directive.
+
+## Amélioration du guidage
+
+`bun scripts/review-guidance.ts` examine les dix derniers échecs de PR pour chacun des workflows
+`verify` et `corpus-check`. Deux PR distinctes portant le même diagnostic du catalogue déclenchent
+une proposition. Les relances ne comptent qu’une fois par PR. Les journaux manquants ou sans
+attribution unique sont ignorés. Le rapport donne les liens des exécutions. Les symptômes communs
+peuvent avoir des causes différentes, à examiner pendant la revue.
+
+- Sans argument, le script affiche la proposition. Avec `--write`, il l’applique localement.
+- Le service quotidien utilise `--publish` dans un clone temporaire de main avec le compte gh
+  déjà configuré. Seuls des conseils prédéfinis sont insérés dans AGENTS.md et, selon la cible,
+  dans la source de /join.txt ou le modèle de PR. Aucun modèle n’est appelé par la minuterie.
+- La branche dépend des conseils proposés. Une même proposition déjà traitée n’est pas rouverte.
+  La fusion suit le circuit système avec CodeRabbit. Aucun verdict ou niveau ne change.
+- Pour un nouveau type d’erreur, compléter le catalogue et ses tests dans une PR système,
+  puis réinstaller la copie locale après fusion. La détection se limite aux signatures connues.
+
+Installer après fusion, en plus de la mise à jour de la minuterie de relecture ci-dessous :
+
+```bash
+git fetch origin
+mkdir -p ~/.local/share/bugdeloi/review-requests ~/.config/systemd/user
+git show origin/main:scripts/review-guidance.ts > ~/.local/share/bugdeloi/review-requests/review-guidance.ts
+for unit in service timer; do
+  git show "origin/main:infra/systemd/bugdeloi-guidance.$unit" > ~/.config/systemd/user/bugdeloi-guidance.$unit
+done
+systemctl --user daemon-reload
+systemctl --user enable --now bugdeloi-guidance.timer
+```
 
 ## Ce qui est exigé
 
@@ -12,8 +78,8 @@ Réglages GitHub (protection de `main`, appliqués le 30/11) :
 - toutes les conversations résolues ; contrôles `verify`, `corpus-check` et `CodeRabbit` ;
 - GitHub Actions ne peut plus approuver de PR.
 
-Statut `coderabbit-gate` (`scripts/review-gate.ts`, à rendre obligatoire après la fusion de ce fichier). Il
-réussit seulement si la dernière décision de CodeRabbit est une approbation **du commit courant**, et échoue si :
+Statut `coderabbit-gate` (`scripts/review-gate.ts`, obligatoire). Il
+exige une approbation CodeRabbit du commit courant ou, uniquement dans le cas décrit plus haut, une revue de pair. Il échoue si :
 
 - quelqu'un a adressé « approve » ou « resolve » à CodeRabbit (y compris dans un commentaire modifié) ;
 - un commentaire a été supprimé, ou une ancienne version d'un texte a été effacée ;
@@ -110,7 +176,7 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
 - Un compte administrateur peut changer ces réglages. Un agent qui agit avec le compte du propriétaire n'est donc
   pas contenu : donner aux contributeurs un fork, jamais un droit d'écriture.
 - Un workflow ajouté sur une branche du dépôt (droit d'écriture requis) pourrait publier lui-même un statut
-  `coderabbit-gate`. L'approbation de CodeRabbit, exigée par GitHub, ne se contrefait pas. Pour fermer ce reste, la
+  `coderabbit-gate`. GitHub exige séparément une approbation avec droit d’écriture. Pour fermer ce reste, la
   garde peut publier son statut par une application GitHub dédiée.
 - Réglages à faire dans l'interface de CodeRabbit, s'ils sont proposés à ce compte : « Configuration source :
   Default branch » avec refus des changements de configuration depuis une PR ; approbation automatique sans

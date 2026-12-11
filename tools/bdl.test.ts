@@ -1609,6 +1609,7 @@ describe('tools/bdl.sh', () => {
       expect(await requests()).toContain(
         `gh api repos/theonaciri/bugdeloi/pulls --method POST -f head=fork-user:corpus/lot-${ids[0]} -f base=main -f title=`,
       )
+      expect(await requests()).toContain('@coderabbitai ignore')
       expect(await readdir(leases)).toEqual([])
     } finally {
       await rm(remote, { recursive: true, force: true })
