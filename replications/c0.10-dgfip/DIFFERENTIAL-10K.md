@@ -3,17 +3,17 @@
 _Fichier généré par `bun replications/c0.10-dgfip/differential-10k.ts`._
 Détail rejouable : [differential-10k.json](differential-10k.json). **Un compte, pas une probabilité.**
 
-Corpus `21bc2da6770de9146349583964ed1332a8e169b4`, Catala `localhost/bugdeloi-catala@sha256:d62905c562db64c7ad8d7aebc0ae7032e035e0f41594b8b05be107fd8c63e26b`.
+Corpus `36f2984a2e586596390bbe3324381ced3a87a8a2`, Catala `localhost/bugdeloi-catala@sha256:d62905c562db64c7ad8d7aebc0ae7032e035e0f41594b8b05be107fd8c63e26b`.
 Code M `adc9c5a191e236e35c67941e17e87bc6dc5e611d` (revenus 2025), Mlang `66f6b37308c0dfeb3bb24c8af7952a522452a1af`,
 binaire SHA-256 `65457ecd5fe82a5ac6fd5f83d2a717f87e5de3252b7f37cb6cd1203502d74a7b`.
 
-12000 foyers sur 120 profils : 4500 aux seuils (± 1 €) et 7500 tirés avec la graine 20261211.
+12000 foyers sur 120 profils : 4860 aux seuils (± 1 €) et 7140 tirés avec la graine 20261211.
 
 | Sortie                      | Tolérance | Écarts non nuls | Au-delà de la tolérance | Écart maximal | Différents après arrondi à l’euro |
 | --------------------------- | --------: | --------------: | ----------------------: | ------------: | --------------------------------: |
 | `parts`                     |  0.000001 |               0 |                       0 |             0 |                                 — |
-| `bareme`                    |       0.5 |            9748 |                       0 |           0.5 |                                 0 |
-| `plafonnement_et_refaction` |       0.5 |            9750 |                       0 |           0.5 |                                 0 |
+| `bareme`                    |       0.5 |            9814 |                       0 |           0.5 |                                 0 |
+| `plafonnement_et_refaction` |       0.5 |            9817 |                       0 |           0.5 |                                 0 |
 | `decote`                    |      0.02 |               0 |                       0 |             0 |                                 0 |
 | `cotisation_arrondie`       |     0.005 |               0 |                       0 |             0 |                                 0 |
 | `recouvrement`              |     0.005 |               0 |                       0 |             0 |                                 0 |
@@ -32,7 +32,8 @@ binaire SHA-256 `65457ecd5fe82a5ac6fd5f83d2a717f87e5de3252b7f37cb6cd1203502d74a7
 
 - CGI 197 I.1 : 11 600 €, 29 579 €, 84 577 € et 181 917 € par part (parts du foyer et de référence), ± 1 €
 - CGI 197 I.4.a : premier impôt net positif, ± 1 € autour de chaque bascule de revenu du profil
-- CGI 197 I.4.a : décote nulle, ± 1 € autour de chaque bascule de revenu du profil
+- CGI 197 I.4.a : décote nulle (calcul exact), ± 1 € autour de chaque bascule de revenu du profil
+- CGI 197 I.4.a : décote nulle après liquidation et arrondi, ± 1 € autour de chaque bascule de revenu du profil
 - CGI 1657, 1 bis : impôt mis en recouvrement à partir de 61 €, ± 1 € autour de chaque bascule de revenu du profil
 - CGI 197 I.2 : plafonnement du quotient familial, ± 1 € autour de chaque bascule de revenu du profil
 - CGI 197 I.3 : plafond de la réfaction (2 450 € ou 4 050 €), ± 1 € autour de chaque bascule de revenu du profil

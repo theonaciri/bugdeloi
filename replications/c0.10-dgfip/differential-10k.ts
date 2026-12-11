@@ -65,8 +65,16 @@ const indicators: { id: string; source: string; on: (r: number, f: Foyer) => boo
   },
   {
     id: 'sortie-decote',
-    source: 'CGI 197 I.4.a : décote nulle',
+    source: 'CGI 197 I.4.a : décote nulle (calcul exact)',
     on: (r, f) => exact(r, f).regimeDecote === 'nulle',
+  },
+  {
+    id: 'sortie-decote-liquidee',
+    source: 'CGI 197 I.4.a : décote nulle après liquidation et arrondi',
+    on: (r, f) => {
+      const res = liquidated(r, f)
+      return res.impotApresPlafondQf > 0 && res.decote === 0
+    },
   },
   {
     id: 'recouvrement-61',

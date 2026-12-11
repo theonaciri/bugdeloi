@@ -18,6 +18,7 @@ export interface SandboxResult {
   stderr: string
   durationMs: number
   timedOut: boolean
+  imageRef: string
 }
 
 const lockFile = new URL('../../../infra/catala/image.lock.json', import.meta.url)
@@ -102,9 +103,9 @@ export async function readImageLock() {
   }
 }
 
-export async function resolveSandboxImage(
+async function resolveSandboxImageInfo(
   options: { timeoutMs?: number; signal?: AbortSignal } = {},
-): Promise<string> {
+): Promise<{ id: string; imageRef: string }> {
   const budgetMs =
     typeof options.timeoutMs === 'number' && Number.isSafeInteger(options.timeoutMs) && options.timeoutMs > 0
       ? options.timeoutMs
@@ -139,7 +140,8 @@ export async function resolveSandboxImage(
   const inspectFormat = '{{.Digest}} {{.Id}} {{.Architecture}}'
   // Podman peut indexer une image locale construite par tag seulement. Dans ce
   // cas, comparer le digest du manifeste puis exécuter par ID immuable.
-  for (const reference of [`${image.split(':')[0]}@${digest}`, image]) {
+  const imageRef = `${image.split(':')[0]}@${digest}`
+  for (const reference of [imageRef, image]) {
     const info = await runPodmanCommand(
       ['image', 'inspect', '--format', inspectFormat, reference],
       remainingMs(' lors de l’inspection de l’image'),
@@ -159,10 +161,16 @@ export async function resolveSandboxImage(
       id &&
       /^[a-f0-9]{64}$/.test(id)
     ) {
-      return id
+      return { id, imageRef }
     }
   }
   throw new Error(`Image locale Catala introuvable pour le digest ${digest}.`)
+}
+
+export async function resolveSandboxImage(
+  options: { timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<string> {
+  return (await resolveSandboxImageInfo(options)).id
 }
 
 async function readOutput(stream: ReadableStream<Uint8Array>) {
@@ -211,7 +219,7 @@ export async function runInSandbox(options: SandboxOptions): Promise<SandboxResu
   if (options.signal?.aborted) {
     throw new DOMException('Exécution annulée.', 'AbortError')
   }
-  const image = await resolveSandboxImage({ signal: options.signal })
+  const { id: image, imageRef } = await resolveSandboxImageInfo({ signal: options.signal })
   if (options.signal?.aborted) {
     throw new DOMException('Exécution annulée.', 'AbortError')
   }
@@ -297,5 +305,5 @@ export async function runInSandbox(options: SandboxOptions): Promise<SandboxResu
   if (aborted && !timedOut) {
     throw new DOMException('Exécution annulée.', 'AbortError')
   }
-  return { exitCode, stdout, stderr, durationMs: Math.round(performance.now() - started), timedOut }
+  return { exitCode, stdout, stderr, durationMs: Math.round(performance.now() - started), timedOut, imageRef }
 }

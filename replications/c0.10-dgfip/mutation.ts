@@ -7,17 +7,19 @@
 import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { readImageLock, runInSandbox } from '../../packages/runner/src/index.ts'
+import { runInSandbox } from '../../packages/runner/src/index.ts'
 
 const root = resolve(import.meta.dir, '../..')
 const sourcePath = 'corpus/cgi/livre1/partie1/titre1/chapitre1/section5/noyau_ir.catala_fr'
 const source = await Bun.file(join(root, sourcePath)).text()
-const lock = await readImageLock()
 const workdir = await mkdtemp(join(tmpdir(), 'bdl-mutation-'))
 try {
   await chmod(workdir, 0o755)
   await Bun.write(join(workdir, 'noyau_ir.catala_fr'), source)
   await Bun.write(join(workdir, 'run.py'), await Bun.file(join(import.meta.dir, 'mutation.py')).text())
+  for (const file of ['noyau_ir.catala_fr', 'run.py']) {
+    await chmod(join(workdir, file), 0o644)
+  }
   const run = await runInSandbox({
     workdir,
     command: ['nice', 'python3', '/work/run.py'],
@@ -28,7 +30,7 @@ try {
   })
   if (run.exitCode !== 0 || run.timedOut) throw new Error(`${run.stderr}\n${run.stdout}`)
   const result = {
-    catalaImage: `${lock.image.split(':')[0]}@${lock.digest}`,
+    catalaImage: run.imageRef,
     catalaSource: sourcePath,
     catalaSourceSha256: new Bun.CryptoHasher('sha256').update(source).digest('hex'),
     ...(JSON.parse(run.stdout) as { killScorePct: number; meetsN4Threshold: boolean }),
