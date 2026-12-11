@@ -82,7 +82,7 @@ async function main() {
             contentText: legalArticle.contentText,
           })
           .from(legalArticle)
-          .where(and(articleInForce(), query`${legalArticle.contentText} ilike '%jusqu%'`)),
+          .where(and(articleInForce(from), query`${legalArticle.contentText} ilike '%jusqu%'`)),
       { accessMode: 'read only' },
     )
     const deadlines = upcomingDeadlines(articles, from, days)

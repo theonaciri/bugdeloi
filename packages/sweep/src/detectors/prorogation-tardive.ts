@@ -51,12 +51,18 @@ const FROM = new RegExp(`(?:[àa] compter du|[àa] partir du) ${DATE}${END}`, 'g
 /** Indice d'application rétroactive dans le texte ou le nota de la nouvelle version, ou `null`. */
 function retroactivity(next: HistoryContent, start: string, expiry: string): string | null {
   const nota = next.nota ? lowerKeepingOffsets(next.nota) : ''
-  if (RETROACTIVE.test(nota) || RETROACTIVE.test(lowerKeepingOffsets(next.contentText)))
-    return 'mention de rétroactivité'
-  // Un nota qui fait remonter l'application au lendemain de l'ancienne échéance, ou avant.
-  for (const match of nota.matchAll(FROM)) {
-    const from = dateOf(match.groups ?? {})
-    if (from && from < start && from <= addDays(expiry, 1)) return `nota : application à compter du ${from}`
+  const text = lowerKeepingOffsets(next.contentText)
+  if (RETROACTIVE.test(nota) || RETROACTIVE.test(text)) return 'mention de rétroactivité'
+  // Un nota ou un texte qui fait remonter l'application au lendemain de l'ancienne échéance, ou avant.
+  for (const [source, content] of [
+    ['nota', nota],
+    ['texte', text],
+  ] as const) {
+    for (const match of content.matchAll(FROM)) {
+      const from = dateOf(match.groups ?? {})
+      if (from && from < start && from <= addDays(expiry, 1))
+        return `${source} : application à compter du ${from}`
+    }
   }
   return null
 }

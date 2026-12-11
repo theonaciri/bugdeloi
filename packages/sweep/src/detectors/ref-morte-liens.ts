@@ -224,7 +224,14 @@ function buildCandidate(
     })),
     target_lineage: lineageRef(lineage),
     target_versions_in_force: 0,
-    ...brokenSince([lineage.last.dateFin], source.dateDebut, asOf),
+    ...brokenSince(
+      [
+        lineage.last.dateFin,
+        ...links.flatMap(({ res }) => (res.alternates ?? []).map((l) => l.last.dateFin)),
+      ],
+      source.dateDebut,
+      asOf,
+    ),
     outcome: {
       subtype,
       last_version_etat: lineage.last.etat,
