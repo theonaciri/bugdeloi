@@ -15,6 +15,10 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
   const requested = url.searchParams.get('code')?.toUpperCase() ?? null
   const loaded = await ingestedCodeKeys()
   const fallback: CodeKey = loaded[0] ?? 'CGI'
+  const unavailableRequested =
+    !s && isCodeKey(requested) && !loaded.includes(requested)
+      ? { key: requested, title: CODES[requested].title }
+      : null
   let code: CodeKey = isCodeKey(requested) && loaded.includes(requested) ? requested : fallback
   if (s) {
     const owner = await sectionCode(s)
@@ -26,6 +30,7 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
   setHeaders({ 'cache-control': CACHE.data })
   return {
     map,
+    unavailableRequested,
     codes: (loaded.length > 0 ? loaded : [fallback]).map((key) => ({ key, title: CODES[key].title })),
   }
 }

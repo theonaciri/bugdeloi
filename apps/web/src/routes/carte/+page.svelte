@@ -76,6 +76,12 @@ const breakdown = $derived(
 
 <section class="border-t border-line" aria-labelledby="carte-titre">
   <div class="container-wide space-y-6 py-10 sm:py-14">
+    {#if data.unavailableRequested}
+      <p role="status" class="max-w-3xl rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm text-ink">
+        Le {data.unavailableRequested.title} ({data.unavailableRequested.key}) n’est pas encore chargé en base. La carte
+        ci-dessous affiche le {map.codeTitle}.
+      </p>
+    {/if}
     <div class="max-w-3xl space-y-2">
       <h2 id="carte-titre" class="text-2xl sm:text-3xl">{map.focus.title}</h2>
       {#if map.ingested}
