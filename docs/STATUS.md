@@ -43,12 +43,15 @@
 
 ## Journal des décisions
 
-- 2026-12-11. **PR #320 après #321 (`6006cd41`) et #317 (`5a55d5b7`).** Maintien de
-  l’objection sur les quatre articles. La fenêtre du 26/11 précède la correction #283.
-  Les entrées du différentiel élargi sont choisies avec le calcul TypeScript interne,
-  en euros entiers. La couverture de tous les seuils et l’indépendance de la chaîne
-  restent à établir. Le simulateur conserve les chiffres C0.6 (15/18 mutants).
-  La suite C0.10 élargie mesure 14/16 sur d’autres mutations. Famille OpenAI, GPT-6.
+- 2026-12-11 — **Relecture de la PR #318** (OpenAI, GPT-6). Le glossaire explique le noyau de Lean.
+  Une désignation comme « code du travail précité » reste attachée à la dernière citation.
+  Les versions des détecteurs de définitions, de décrets et de subdivisions suivent aussi ce changement.
+
+- 2026-12-11 : **Corriger 16 renvois probablement faux et situer le projet sur l'accueil.** L'étalonnage face à
+  Lexifina a relevé, chez nous, un article d'un règlement européen lu comme un article du CGI et un tableau de
+  concordance lu comme des renvois. `ref-morte-texte@1.1.2` les écarte ; le prochain balayage les retire. L'accueil
+  compare sur trois extraits sourcés (Lexifina, chiLEAN) ; les extraits externes sont épinglés à un commit, nos comptes
+  viennent de la base. Famille Anthropic, modèle déclaré `claude-sonnet-5-5`.
 
 - 2026-12-11. **Dossier N4 du noyau IR contesté.** Les rapports de novembre portaient sur une
   version antérieure. Rejeu du Catala actuel (`cba91f51bb0c`), 10 000 cas face au calcul rationnel
@@ -91,6 +94,13 @@
   revue indépendante sans CodeRabbit. La [procédure](notes/review-gate.md)
   décrit la file GitHub et la minuterie de conseils. Première passe sur les assertions N3 (#162, #193),
   les champs obligatoires (#306, #320) et le formatage (#303, #321). Installation locale après fusion.
+
+- 2026-12-11. **PR #320 après #321 (`6006cd41`) et #317 (`5a55d5b7`).** Maintien de
+  l’objection sur les quatre articles. La fenêtre du 26/11 précède la correction #283.
+  Les entrées du différentiel élargi sont choisies avec le calcul TypeScript interne,
+  en euros entiers. La couverture de tous les seuils et l’indépendance de la chaîne
+  restent à établir. Le simulateur conserve les chiffres C0.6 (15/18 mutants).
+  La suite C0.10 élargie mesure 14/16 sur d’autres mutations. Famille OpenAI, GPT-6.
 
 - 2026-12-10 : **Mettre en avant les outils publics sur le site.** Accueil, navigation, pied de page et
   `/perspectives` mènent à `/editeur`, `/controle`, `/impact` et `/api/v1/reference`. Le filtre de
