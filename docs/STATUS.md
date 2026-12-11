@@ -49,11 +49,22 @@
   classés `erreur_traduction` corrigée par #283. Neuf mesures intermédiaires coïncident à l’euro
   après correction, avec des sorties au centime dans Catala. L’objection gèle le niveau affiché de
   chaque article et le script de promotion transmet le drapeau Contesté.
+  Reprise #317 (openai, GPT-6). Un contre-exemple accepté maintient aussi le gel après
+  retrait de l’objection, même si le différentiel est interne. La CLI affiche alors le nombre
+  de contre-exemples acceptés. Une liste mal formée bloque le contrôle.
+  La carte et la fiche du simulateur IR lisent les rapports C0.6 et distinguent les
+  516 cas de revenu ciblés d’une couverture exhaustive des seuils.
   Les cas d’oracle N3 et les entrées N4 (10 000 minimum et chaque seuil à ± 1 €) forment des
   échantillons ciblés aux bornes. Le score de mutation N4 (80 % minimum) porte sur les
   modifications essayées. Une démonstration universelle couvrirait toutes les entrées possibles.
   Chaque résultat de test est un compte, pas une probabilité.
   Famille OpenAI, modèle déclaré `gpt-6.2-sol`.
+
+- 2026-12-11 — Relecture et guidage (openai, gpt-6.3-astra). CodeRabbit est réservé au
+  système de vérification et à ses consignes. Frontend et contributions ordinaires passent par une
+  revue indépendante sans CodeRabbit. La [procédure](notes/review-gate.md)
+  décrit la file GitHub et la minuterie de conseils. Première passe sur les assertions N3 (#162, #193),
+  les champs obligatoires (#306, #320) et le formatage (#303, #321). Installation locale après fusion.
 
 - 2026-12-10 : **Mettre en avant les outils publics sur le site.** Accueil, navigation, pied de page et
   `/perspectives` mènent à `/editeur`, `/controle`, `/impact` et `/api/v1/reference`. Le filtre de
@@ -525,6 +536,10 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- Relecture du 11/12 — Compter les PR distinctes, pas les relances. Une même erreur TypeScript de
+  #306 revient dans six exécutions. Après fusion, actualiser la copie locale de la garde pour éviter
+  de relancer CodeRabbit hors du système de vérification.
 
 - Définitions : une version citée peut commencer et finir entre les projections de deux codes.
   Son texte reste nécessaire pour juger la date de son entrée en vigueur.

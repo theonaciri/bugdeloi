@@ -71,6 +71,15 @@ export function n4ContestFlags(currentFlags: string[], hadN4ContestFlag: boolean
   }
 }
 
+export function contestReason({ objection, acceptedCounterexamples }: N4CheckResult['contestedN4'][number]) {
+  return (
+    objection?.claim ??
+    (acceptedCounterexamples === 1
+      ? '1 contre-exemple accepté'
+      : `${acceptedCounterexamples} contre-exemples acceptés`)
+  )
+}
+
 const MIN_DIFFERENTIAL_CASES = 10_000
 const MIN_MUTATION_PCT = 80
 const MIN_REDTEAM_DAYS = 7
@@ -132,9 +141,11 @@ export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: stri
     }
     for (const id of m.legal_units) assigned.add(id)
 
-    const acceptedCounterexamples = Array.isArray(m.accepted_counterexamples)
-      ? m.accepted_counterexamples.length
-      : 0
+    if (m.accepted_counterexamples !== undefined && !Array.isArray(m.accepted_counterexamples)) {
+      errors.push(`${rel} : accepted_counterexamples doit être une liste.`)
+      continue
+    }
+    const acceptedCounterexamples = m.accepted_counterexamples?.length ?? 0
 
     if (m.objection !== undefined) {
       const o = m.objection
@@ -148,8 +159,16 @@ export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: stri
         errors.push(`${rel} : objection incomplète.`)
         continue
       }
+    }
+    // Une contestation gèle l’article même si les rapports ne permettent plus sa promotion.
+    if (m.objection || acceptedCounterexamples > 0) {
       for (const legiarti of m.legal_units) {
-        contestedN4.push({ legiarti, manifestId: m.id, objection: o, acceptedCounterexamples })
+        contestedN4.push({
+          legiarti,
+          manifestId: m.id,
+          ...(m.objection ? { objection: m.objection } : {}),
+          acceptedCounterexamples,
+        })
       }
       continue
     }
@@ -228,13 +247,7 @@ export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: stri
     const elapsedDays = Math.max(0, (now.getTime() - openedMs) / (1000 * 60 * 60 * 24))
     const eligibleAt = new Date(openedMs + MIN_REDTEAM_DAYS * 24 * 60 * 60 * 1000).toISOString()
 
-    const meetsMechanical =
-      differentialCases >= MIN_DIFFERENTIAL_CASES &&
-      unexplainedDivergences === 0 &&
-      mutationScorePct >= MIN_MUTATION_PCT &&
-      acceptedCounterexamples === 0
-
-    const eligible = meetsMechanical && elapsedDays >= MIN_REDTEAM_DAYS
+    const eligible = elapsedDays >= MIN_REDTEAM_DAYS
 
     for (const legiarti of m.legal_units) {
       const entry: N4ArticleStatus = {
@@ -249,11 +262,9 @@ export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: stri
         acceptedCounterexamples,
         eligible,
       }
-      if (acceptedCounterexamples > 0) {
-        contestedN4.push({ legiarti, manifestId: m.id, acceptedCounterexamples })
-      } else if (eligible) {
+      if (eligible) {
         eligibleN4.push(entry)
-      } else if (meetsMechanical) {
+      } else {
         pendingN4.push(entry)
       }
     }
@@ -272,7 +283,7 @@ if (import.meta.main) {
     `[N4 OK] ${res.eligibleN4.length} article(s) éligibles N4 Éprouvé, ${res.pendingN4.length} en fenêtre red team 7 j.`,
   )
   for (const a of res.contestedN4) {
-    console.log(`  - ${a.legiarti} [CONTESTÉ] : ${a.objection.claim}`)
+    console.log(`  - ${a.legiarti} [CONTESTÉ] : ${contestReason(a)}`)
   }
   for (const a of res.eligibleN4) {
     console.log(

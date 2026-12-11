@@ -2,13 +2,14 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { n4ContestFlags, runN4Checks } from './check-n4.ts'
+import { contestReason, n4ContestFlags, runN4Checks } from './check-n4.ts'
 
 test('une objection ouverte écarte les quatre articles du noyau IR de la promotion', () => {
   const result = runN4Checks('corpus', new Date('2026-12-11T00:00:00Z'), 'redteam/noyau_ir.yaml')
   expect(result.errors).toEqual([])
   expect(result.eligibleN4).toEqual([])
   expect(result.pendingN4).toEqual([])
+  for (const entry of result.contestedN4) expect(contestReason(entry)).toBe(entry.objection?.claim)
   expect(result.contestedN4.map(({ legiarti }) => legiarti)).toEqual([
     'LEGIARTI000054373592',
     'LEGIARTI000033817781',
@@ -64,18 +65,14 @@ test('un contre-exemple accepté maintient la contestation même sans objection'
       }),
     )
     writeFileSync(join(dir, 'mut.json'), JSON.stringify({ killScorePct: 90 }))
-    writeFileSync(
-      join(dir, 'dossier.yaml'),
-      `id: dossier-ce
+    const dossier = `id: dossier-ce
 module: TestMod
 legal_units: [LEGIARTI000053542636]
 differential_report: ${join(dir, 'diff.json')}
 mutation_report: ${join(dir, 'mut.json')}
 redteam_opened_at: "2026-11-26T02:12:00Z"
-accepted_counterexamples:
-  - id: ce-1
-`,
-    )
+accepted_counterexamples:`
+    writeFileSync(join(dir, 'dossier.yaml'), `${dossier} [{id: ce-1}]`)
     const result = runN4Checks(dir, new Date('2026-12-11T00:00:00Z'), 'dossier.yaml')
     expect(result.errors).toEqual([])
     expect(result.eligibleN4).toEqual([])
@@ -83,8 +80,20 @@ accepted_counterexamples:
     expect(result.contestedN4).toEqual([
       { legiarti: 'LEGIARTI000053542636', manifestId: 'dossier-ce', acceptedCounterexamples: 1 },
     ])
+    expect(result.contestedN4.map(contestReason)).toEqual(['1 contre-exemple accepté'])
+    writeFileSync(join(dir, 'diff.json'), JSON.stringify({ independent: false }))
+    expect(runN4Checks(dir, new Date(), 'dossier.yaml').contestedN4).toEqual(result.contestedN4)
     const kept = n4ContestFlags(['contested'], true, result.contestedN4.length > 0)
     expect(kept).toEqual({ flags: ['contested'], addedByN4: true })
+
+    writeFileSync(join(dir, 'dossier.yaml'), `${dossier} [{id: ce-1}, {id: ce-2}]`)
+    expect(runN4Checks(dir, new Date(), 'dossier.yaml').contestedN4.map(contestReason)).toEqual([
+      '2 contre-exemples acceptés',
+    ])
+    writeFileSync(join(dir, 'dossier.yaml'), `${dossier} {id: ce-1}`)
+    expect(runN4Checks(dir, new Date(), 'dossier.yaml').errors).toEqual([
+      'dossier.yaml : accepted_counterexamples doit être une liste.',
+    ])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
