@@ -149,6 +149,17 @@ const artRel = (id: string) => {
   return `article/LEGI/ARTI/${folders}/${id}.xml`
 }
 
+test('la CLI TNC démarre depuis le dépôt et annonce les codes suivis', async () => {
+  const cli = join(import.meta.dir, '../../../scripts/ingest-tnc.ts')
+  const result = Bun.spawnSync([process.execPath, cli, '--help'])
+  expect(result.exitCode).toBe(0)
+  expect(result.stdout.toString()).toContain(ALL_CODES.join(','))
+})
+
+test('les titres de tous les codes ingérés sont reconnus dans les TNC', () => {
+  for (const code of ALL_CODES) expect(mentionsTargetCode(CODES[code].title, [code])).toBe(true)
+})
+
 test('parseTncText et parseTncArticle : extraction visas, liens et métadonnées', () => {
   const textXml = makeTextXml({
     id: LEGITEXT_DECRET_NEW,
@@ -478,7 +489,7 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
           cid: CID_DECRET,
           nature: 'DECRET',
           num: '1',
-          html: '<p>Article désormais relatif au seul code de la route.</p>',
+          html: '<p>Article désormais relatif au seul code forestier.</p>',
         }),
       ],
     ])
@@ -493,7 +504,7 @@ test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, d
           cid: CID_DECRET,
           nature: 'DECRET',
           title: 'Décret sans lien',
-          visas: '<p>Vu le code de la route ;</p>',
+          visas: '<p>Vu le code forestier ;</p>',
         }),
       ],
     ])

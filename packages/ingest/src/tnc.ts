@@ -4,7 +4,7 @@
  * Ne charge pas les centaines de milliers d'actes réglementaires sans rapport avec les codes ingérés :
  * ne retient que les décrets et arrêtés en vigueur (`isInForce`) portant un lien structuré
  * (`CITATION`, `APPLICATION`, `VIST`, `TXT_SOURCE`, `SPEC_APPLI`) ou une mention textuelle vers les
- * codes ciblés (CGI, CSS, CCH, CT, CASF).
+ * codes ciblés (CGI, CSS, CCH, CT, CASF, CR, CCONS, CMF).
  *
  * Modèle de stockage sans migration de schéma :
  * - Une ligne sentinelle `legal_text` (`id = 'TNC_REGLEMENTAIRE'`, `short_title = 'TNC'`) et une seule
@@ -22,7 +22,14 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { createGunzip } from 'node:zlib'
-import { CODES, isInForce, LEGIARTI_RE, legalTextHash, normalizeLegalText } from '@bugdeloi/core'
+import {
+  CODES,
+  isInForce,
+  LEGIARTI_RE,
+  legalTextHash,
+  normalizeLegalText,
+  TNC_CODE_PATTERNS,
+} from '@bugdeloi/core'
 import { createSql, type Db, schema } from '@bugdeloi/db'
 import { and, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
@@ -46,14 +53,6 @@ export const TNC_RELEVANT_LINK_TYPES = new Set([
   'TXT_SOURCE',
   'SPEC_APPLI',
 ] as const)
-
-const CODE_TEXT_PATTERNS: Record<Code, RegExp> = {
-  CGI: /code\s+g[ée]n[ée]ral\s+des\s+imp[ôo]ts/iu,
-  CSS: /code\s+de\s+la\s+s[ée]curit[ée]\s+sociale/iu,
-  CCH: /code\s+de\s+la\s+construction\s+et\s+de\s+l['’]habitation/iu,
-  CT: /(?<![\p{L}])code\s+du\s+travail(?![\p{L}])(?!\s+(?:maritime|d['’]outre-mer|de\s+Mayotte)\b)/iu,
-  CASF: /code\s+de\s+l['’]action\s+sociale\s+et\s+des\s+familles/iu,
-}
 
 const MAX_ENTRY_BYTES = 64 * 1024 * 1024
 const utf8 = new TextDecoder('utf-8', { fatal: true })
@@ -278,7 +277,7 @@ export function filterRelevantLinks(links: Link[], targetCodeIds: ReadonlySet<st
 }
 
 export function mentionsTargetCode(text: string, codes: Code[]): boolean {
-  return codes.some((code) => CODE_TEXT_PATTERNS[code].test(text))
+  return codes.some((code) => TNC_CODE_PATTERNS[code].test(text))
 }
 
 const TNC_ENTRY_RE =
@@ -683,6 +682,11 @@ const textColumns = getTableColumns(legalText)
 export type TncApplyInput = { archive: Archive; sha256: string; asOf: string; rebuild?: boolean }
 export type TncDbTransaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 
+export async function readTncState(db: Db | TncDbTransaction) {
+  const [state] = await db.select().from(legiState).where(eq(legiState.textId, TNC_CORPUS_TEXT_ID))
+  return state
+}
+
 export async function withTncDatabase<T>(run: (db: Db) => Promise<T>, url?: string): Promise<T> {
   const client = createSql(url, { max: 1, idle_timeout: 0, max_lifetime: 0 })
   const db = drizzle(client, { schema })
@@ -808,7 +812,7 @@ async function applyTncInTx(
   runId: number,
   finalizeInTx?: (tx: TncDbTransaction, summary: TncApplySummary) => Promise<void>,
 ): Promise<TncApplySummary> {
-  const [state] = await tx.select().from(legiState).where(eq(legiState.textId, TNC_CORPUS_TEXT_ID))
+  const state = await readTncState(tx)
   if (state && state.archive === input.archive.name && state.archiveSha256 !== input.sha256) {
     throw new Error(`Archive TNC déjà appliquée avec une autre empreinte : ${input.archive.name}`)
   }

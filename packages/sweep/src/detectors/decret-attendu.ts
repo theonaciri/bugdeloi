@@ -1,11 +1,11 @@
-import { isInForce } from '@bugdeloi/core/legi'
+import { isInForce, TNC_CODE_PATTERNS } from '@bugdeloi/core/legi'
 import { hintsAround, legalUnit, versionRef } from '../certificate.ts'
 import { citationsOf, extractCitations, normalizeNum } from '../citations.ts'
+import { isTncRegulatoryCode } from '../context.ts'
 import { lineagesWithNum } from '../resolve.ts'
 import { excerptAround, paragraphsWithQuoteState } from '../text.ts'
 import type {
   Candidate,
-  CodeState,
   Detector,
   LinkRow,
   ScanOptions,
@@ -17,7 +17,6 @@ import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'decret-attendu'
 const VERSION = '1.1.0'
-const TNC_CORPUS_TEXT_ID = 'TNC_REGLEMENTAIRE'
 /** Âge minimal (en années calendaires) d'une version législative pour l'indice fort quand les TNC sont couverts. */
 const STRONG_SIGNAL_MIN_AGE_YEARS = 3
 
@@ -54,37 +53,21 @@ const TRANSITION = /(?:transitoire|redaction_anterieure|en_vigueur_avant)/u
 const CONDITIONAL_PHRASE =
   /(?<![\p{L}])(?:en tant que de besoin|le cas échéant|s['’]il y a lieu|si nécessaire|au besoin)(?![\p{L}])/iu
 
-type VisaCode = 'CGI' | 'CSS' | 'CCH' | 'CT' | 'CASF'
-
-const VISA_CODE_PATTERNS: Array<{ code: VisaCode; re: RegExp }> = [
-  { code: 'CGI', re: /code\s+g[ée]n[ée]ral\s+des\s+imp[ôo]ts/giu },
-  { code: 'CSS', re: /code\s+de\s+la\s+s[ée]curit[ée]\s+sociale/giu },
-  { code: 'CCH', re: /code\s+de\s+la\s+construction\s+et\s+de\s+l['’]habitation/giu },
-  {
-    code: 'CT',
-    re: /(?<![\p{L}])code\s+du\s+travail(?![\p{L}])(?!\s+(?:maritime|d['’]outre-mer|de\s+Mayotte)\b)/giu,
-  },
-  { code: 'CASF', re: /code\s+de\s+l['’]action\s+sociale\s+et\s+des\s+familles/giu },
-]
+type VisaCode = keyof typeof TNC_CODE_PATTERNS
+const VISA_CODE_PATTERNS = (Object.keys(TNC_CODE_PATTERNS) as VisaCode[]).map((code) => ({
+  code,
+  re: new RegExp(TNC_CODE_PATTERNS[code], 'giu'),
+}))
 const OTHER_CODE_MENTION_RE =
   /\b(?:le|du|au)\s+code\s+(?:de\b|du\b|des\b|d['’]|g[ée]n[ée]ral\b|civil\b|p[ée]nal\b|rural\b|mon[ée]taire\b|forestier\b|minier\b|électoral\b)/giu
 const IMMEDIATE_CODE_DESIGNATION_RE =
   /^(?:[ ]?\([^)]{0,30}\))?(?:[ ]+et[ ]+suivante?s?)?(?:,?[ ](?:[\p{L}]+[ ])?alinéas?,?|[ ]modifiée?s?)?[ ,]*du[ ]+code\b/iu
 const SELF_CODE_VISA_RE = /^(?:de ce|dudit|du même)\s+code(?![\p{L}])/iu
-const ABBREV_DOT_RE = /(?:^|[\s'’(-])(?:[LRDA]|LO|M{1,2}|Mme|Mlle|Dr|Pr|art|al|cf)$/iu
+const ABBREV_DOT_RE = /(?:^|[\s'’(-])(?:M{1,2}|Mme|Mlle|Dr|Pr|art|al|cf)$/iu
 
 export type DecretAttenduPrepared = {
   /** Liens réglementaires hors CITATION (APPLICATION, VIST, TXT_SOURCE, SPEC_APPLI) par articleId TNC. */
   extraLinks: Map<string, LinkRow[]>
-}
-
-export function isTncRegulatoryCode(code: CodeState): boolean {
-  return (
-    code.textId === TNC_CORPUS_TEXT_ID ||
-    code.textId.startsWith('JORFTEXT') ||
-    code.code === 'TNC' ||
-    /^(?:décret|arrêté)\b/iu.test(code.title)
-  )
 }
 
 function isRegulatory(v: Version, tncTextIds: ReadonlySet<string>) {
@@ -192,6 +175,7 @@ function isAtLeastYearsOld(dateDebut: string | null, asOf: string, minYears: num
 function recordLinks(ctx: SweepContext, links: LinkRow[] | undefined, date: string, cited: Set<string>) {
   if (!links) return
   for (const link of links) {
+    if (link.sens !== 'source') continue
     const byId = link.targetId ? ctx.lineageOf.get(link.targetId) : undefined
     const lineage =
       byId ??
@@ -282,7 +266,10 @@ function regulatoryScanAt(
   const coverage = [...byText.values()]
   const codePartial = coverage.some((code) => code.date !== date || code.versions_non_examinees > 0)
   const tncCompleteAtDate =
-    tncStats.present && tncStats.dates.every((d) => d === date) && tncStats.versions_non_examinees === 0
+    tncStats.present &&
+    tncStats.articles_tnc > 0 &&
+    tncStats.dates.every((d) => d === date) &&
+    tncStats.versions_non_examinees === 0
   const partial = codePartial || (tncStats.present && !tncCompleteAtDate)
   return { cited, coverage, tncStats, codePartial, tncCompleteAtDate, partial }
 }
@@ -302,11 +289,11 @@ const NEGATED_PREDICATE = new RegExp(
   'iu',
 )
 
-function delegations(source: Version) {
+function delegations(source: Version, hasTnc: boolean) {
   const paragraphs = source.sentenceParagraphs ?? source.paragraphsWithBreaks ?? source.paragraphs
   return paragraphsWithQuoteState(paragraphs).flatMap(({ text: p, isQuoted }, index) => {
     const occurrences: Array<
-      ReturnType<typeof excerptAround> & { paragraph: number; explicit: boolean; imperative: boolean }
+      ReturnType<typeof excerptAround> & { paragraph: number; explicit: boolean; imperative?: boolean }
     > = []
     // Le motif général « par décret » peut faire partie d'un passif nié.
     const negatedPassiveEnds = new Set<number>()
@@ -337,6 +324,14 @@ function delegations(source: Version) {
         const optional =
           /\b(?:peut|peuvent)$/iu.test(match[0]) ||
           (re === PASSIVE && /\b(?:peut|peuvent) être $/iu.test(prefix))
+        const explicit = re !== GENERAL && !historical && !optional
+        const occurrence = { ...excerptAround(p, start, end), paragraph: index + 1, explicit }
+        if (!hasTnc) {
+          occurrences.push(occurrence)
+          continue
+        }
+        // Un point suivi d'un numéro (L. 123) ne coupe déjà pas la phrase.
+        // Devant une majuscule, « annexe A. » marque bien une fin de phrase.
         let sentenceStart = 0
         for (const sep of prefix.matchAll(/(?:[;?!]|\.(?=\s+\p{Lu}|\s*$))\s+/gu)) {
           const idx = sep.index ?? 0
@@ -353,9 +348,7 @@ function delegations(source: Version) {
         const sentencePrefix = prefix.slice(sentenceStart)
         const sentenceSuffix = suffix.slice(0, sentenceEnd)
         const conditional = CONDITIONAL_PHRASE.test(sentencePrefix) || CONDITIONAL_PHRASE.test(sentenceSuffix)
-        const explicit = re !== GENERAL && !historical && !optional
-        const imperative = explicit && !conditional
-        occurrences.push({ ...excerptAround(p, start, end), paragraph: index + 1, explicit, imperative })
+        occurrences.push({ ...occurrence, imperative: explicit && !conditional })
       }
     }
     return occurrences.sort((a, b) => a.start - b.start)
@@ -395,7 +388,7 @@ function scan(ctx: SweepContext, options: ScanOptions = {}, prepared?: unknown):
     if (!isLegislative(source, tncTextIds)) continue
     articles++
     if (!source.contentText) incomplete.add(source.id)
-    const occurrences = delegations(source)
+    const occurrences = delegations(source, hasTnc)
     const first =
       occurrences.find((o) => o.imperative) ?? occurrences.find((o) => o.explicit) ?? occurrences[0]
     if (!first) continue

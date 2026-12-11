@@ -30,12 +30,12 @@ Points notables observés sur les XML réels :
 
 ## 2. Mesures sur l'archive globale locale (`--dry-run`)
 
-Mesure réalisée le 09/12/2026 avec :
+Mesure historique du 09/12/2026 sur les trois codes CGI, CSS et CCH. Pour reproduire ce périmètre, préciser les codes.
 
 ```sh
 nice bun scripts/ingest-tnc.ts \
   --archive ~/.cache/bugdeloi/dila/Freemium_legi_global_20261108-140000.tar.gz \
-  --date 2026-12-09 --dry-run --json
+  --date 2026-12-09 --codes CGI,CSS,CCH --dry-run --json
 ```
 
 | Indicateur                                          |                                                             Valeur mesurée |
@@ -66,7 +66,7 @@ Un document TNC est retenu si et seulement si :
    circulaires sont écartés).
 2. Il est en vigueur à la date de projection `asOf` selon `isInForce` (`@bugdeloi/core`).
 3. Il contient au moins un lien structuré (`CITATION`, `APPLICATION`, `VIST`, `TXT_SOURCE` ou
-   `SPEC_APPLI`) ciblant l'un des codes ingérés (`CGI`, `CSS`, `CCH`), **ou** une mention textuelle
+   `SPEC_APPLI`) ciblant l'un des codes ingérés (`CGI`, `CSS`, `CCH`, `CT`, `CASF`, `CR`, `CCONS`, `CMF`), **ou** une mention textuelle
    explicite du nom complet d'un de ces codes dans ses visas (`<VISAS>`) ou son contenu (`<BLOC_TEXTUEL>`).
 
 ### Modèle dans Postgres (tables existantes)
@@ -91,14 +91,16 @@ Aucune migration de schéma n'est requise :
 # Mesure à blanc sur le dernier stock global en cache (aucune écriture Postgres)
 nice bun scripts/ingest-tnc.ts --dry-run
 
-# Ingestion complète (stock global + incréments en cache)
+# Ingestion complète des huit codes (stock global et incréments du catalogue DILA)
 nice bun scripts/ingest-tnc.ts --incremental --date 2026-12-09
 ```
 
-> **Note d'exploitation.** Lorsque `TNC_REGLEMENTAIRE` est présent dans `legi_state`, lancer le balayage
-> des codes avec `--codes CGI,CSS,CCH` (par exemple `bun packages/sweep/src/cli.ts run --codes CGI,CSS,CCH --detectors decret-attendu`)
-> afin de restreindre les sources balayées aux trois codes tout en incluant `TNC_REGLEMENTAIRE` dans la
-> recherche inverse des décrets et arrêtés.
+> **Exploitation.** Le déploiement et la synchronisation nocturne ne lancent aucune ingestion TNC.
+> Sans ligne `TNC_REGLEMENTAIRE` dans `legi_state`, le balayage garde les critères des codes seuls.
+> L’écriture TNC exige tous les codes suivis. Une sélection partielle est possible avec `--dry-run`.
+> Après ingestion, limiter les sources des autres détecteurs aux codes avec
+> `--codes CGI,CSS,CCH,CT,CASF,CR,CCONS,CMF`. Le détecteur `decret-attendu` exclut lui-même les TNC
+> des sources législatives et les inclut dans sa recherche inverse.
 
 ## 4. Règles exactes du détecteur `decret-attendu@1.1.0`
 
@@ -112,20 +114,23 @@ Pour chaque article législatif en vigueur portant une formule de délégation v
 2. Les articles et visas TNC (`TNC_REGLEMENTAIRE`, ou tout texte réglementaire `JORFTEXT…` / `Décret` /
    `Arrêté` chargé dans le contexte) :
    - liens `CITATION` chargés dans `ctx.citations` ;
-   - liens `APPLICATION`, `VIST`, `TXT_SOURCE` et `SPEC_APPLI` chargés par l'étape préalable `prepare(ctx)` ;
+   - liens `APPLICATION`, `VIST`, `TXT_SOURCE` et `SPEC_APPLI` chargés dans le même instantané par `loadContext` ;
    - citations textuelles classiques (« l'article L. 100-1 du code de la sécurité sociale ») ;
    - citations de visas où le nom du code précède le numéro (« Vu le code de la sécurité sociale,
      notamment son article L. 100-1 ; »).
 
+Seuls les liens de sens `source` vont du texte réglementaire vers l’article visé. Les liens de sens
+`cible` ne comptent pour aucun des cinq types.
+
 Si au moins un renvoi réglementaire en vigueur vers la lignée de l'article législatif est trouvé, aucun
-candidat n'est émis (et un candidat existant est retiré automatiquement au prochain balayage).
+candidat n'est émis pour cette version. Le retrait des constats existants suit les règles de réconciliation du balayage.
 
 ### Force de l'indice (`certificate.signal`)
 
 | Situation                                          | Indice              | Conditions exactes                                                                                                                                                                                                                                                                                                                                                                                  |
 | -------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Sans TNC ingérés**                               | `moyen` ou `faible` | Comportement historique inchangé : `moyen` si délégation explicite et couverture complète des codes ; `faible` sinon (plafonné à `moyen`).                                                                                                                                                                                                                                                          |
-| **TNC ingérés · formule faible ou TNC incomplets** | `faible`            | Formule indirecte (`par décret` sans verbe de délégation), facultative (`peut` / `peuvent`), transitoire/historique, ou date de projection TNC différente de la date du code.                                                                                                                                                                                                                       |
+| **TNC ingérés · formule faible ou TNC incomplets** | `faible`            | Formule indirecte (`par décret` sans verbe de délégation), facultative (`peut` / `peuvent`), transitoire/historique, corpus TNC vide ou date de projection TNC différente de la date du code.                                                                                                                                                                                                                       |
 | **TNC ingérés · habilitation impérative couverte** | `moyen`             | Délégation explicite (`ACTIVE` ou `PASSIVE`, non facultative, non transitoire), TNC couverts à la même date, mais au moins une des conditions suivantes manque : loi récente (< 3 ans), incise conditionnelle (`si nécessaire`, `s'il y a lieu`, `au besoin`, `le cas échéant`, `en tant que de besoin`), ou couverture codifiée partielle (ex. rattachement inconnu d'articles numériques du CGI). |
 | **TNC ingérés · habilitation impérative ancienne** | **`fort`**          | Délégation impérative sans condition facultative (ex. « Un décret en Conseil d'État fixe… »), couverture complète des codes et des TNC à la date de projection, et version législative en vigueur depuis **au moins 3 années calendaires** (`date_debut` ≤ `as_of` − 3 ans).                                                                                                                        |
 

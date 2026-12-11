@@ -396,6 +396,15 @@ const shortOf = (textId: string) => Object.values(CODES).find((c) => c.id === te
 const TNC_EXTRA_REGULATORY_LINK_TYPES = ['APPLICATION', 'VIST', 'TXT_SOURCE', 'SPEC_APPLI'] as const
 const TNC_CORPUS_TEXT_ID = 'TNC_REGLEMENTAIRE'
 
+export function isTncRegulatoryCode(code: CodeState): boolean {
+  return (
+    code.textId === TNC_CORPUS_TEXT_ID ||
+    code.textId.startsWith('JORFTEXT') ||
+    code.code === 'TNC' ||
+    /^(?:décret|arrêté)(?![\p{L}])/iu.test(code.title)
+  )
+}
+
 /** Charge le contexte depuis Postgres dans un seul instantané REPEATABLE READ. */
 export async function loadContext(db: Db): Promise<SweepContext> {
   return db.transaction(
@@ -547,15 +556,7 @@ export async function loadContext(db: Db): Promise<SweepContext> {
         .where(or(inArray(legalLink.typeLien, [...END_OF_LIFE_LINKS])))
         .orderBy(legalLink.id)
 
-      const tncTextIds = codes
-        .filter(
-          (c) =>
-            c.textId === TNC_CORPUS_TEXT_ID ||
-            c.textId.startsWith('JORFTEXT') ||
-            c.code === 'TNC' ||
-            /^(?:décret|arrêté)\b/iu.test(c.title),
-        )
-        .map((c) => c.textId)
+      const tncTextIds = codes.filter(isTncRegulatoryCode).map((c) => c.textId)
       const tncRegulatoryLinks = new Map<string, LinkRow[]>()
       if (tncTextIds.length > 0) {
         const extraRows = await tx
@@ -574,12 +575,12 @@ export async function loadContext(db: Db): Promise<SweepContext> {
           .where(
             and(
               inArray(legalArticle.textId, tncTextIds),
+              sql`${legalLink.sens} = 'source'`,
               inArray(legalLink.typeLien, [...TNC_EXTRA_REGULATORY_LINK_TYPES]),
             ),
           )
           .orderBy(legalLink.id)
         for (const row of extraRows) {
-          if (row.typeLien === 'TXT_SOURCE' && row.sens !== 'source') continue
           const list = tncRegulatoryLinks.get(row.articleId)
           if (list) list.push(row)
           else tncRegulatoryLinks.set(row.articleId, [row])

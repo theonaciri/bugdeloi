@@ -24,6 +24,18 @@ export const CODES = {
   CMF: { id: 'LEGITEXT000006072026', short: 'CMF', title: 'Code monétaire et financier' },
 } as const
 
+/** Noms des codes recherchés dans les TNC à l’ingestion et à la lecture des visas. */
+export const TNC_CODE_PATTERNS: Record<keyof typeof CODES, RegExp> = {
+  CGI: /code\s+g[ée]n[ée]ral\s+des\s+imp[ôo]ts/iu,
+  CSS: /code\s+de\s+la\s+s[ée]curit[ée]\s+sociale/iu,
+  CCH: /code\s+de\s+la\s+construction\s+et\s+de\s+l['’]habitation/iu,
+  CT: /(?<![\p{L}])code\s+du\s+travail(?![\p{L}])(?!\s+(?:maritime|d['’]outre-mer|de\s+Mayotte)\b)/iu,
+  CASF: /code\s+de\s+l['’]action\s+sociale\s+et\s+des\s+familles/iu,
+  CR: /code\s+de\s+la\s+route(?![\p{L}])/iu,
+  CCONS: /code\s+de\s+la\s+consommation(?![\p{L}])/iu,
+  CMF: /code\s+mon[ée]taire\s+et\s+financier(?![\p{L}])/iu,
+}
+
 /**
  * Normalisation canonique d'un texte d'article avant hachage.
  * Doit rester stable : changer cette fonction invalide toutes les empreintes N1.

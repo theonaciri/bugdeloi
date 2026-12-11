@@ -11,8 +11,6 @@ import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { schema } from '@bugdeloi/db'
-import { eq } from 'drizzle-orm'
 import { CODES } from '../packages/core/src/legi.ts'
 import {
   type Archive,
@@ -23,6 +21,7 @@ import {
 } from '../packages/ingest/src/archive.ts'
 import {
   readTncArchive,
+  readTncState,
   runTncPlan,
   TNC_CORPUS_TEXT_ID,
   withTncDatabase,
@@ -35,7 +34,7 @@ const ALL_CODES = Object.keys(CODES) as Code[]
 const USAGE = `Usage : bun scripts/ingest-tnc.ts [options]
 
 Ingère les décrets et arrêtés non codifiés (TNC_en_vigueur) en vigueur qui citent ou
-appliquent les codes ingérés (CGI, CSS, CCH, CT, CASF).
+appliquent les codes ingérés (${ALL_CODES.join(', ')}).
 
 Options :
   --archive <chemin>   Archive LEGI locale (.tar.gz). Par défaut : dernier stock global en cache, sinon catalogue DILA.
@@ -163,10 +162,7 @@ async function main() {
   } else {
     const scope = [TNC_CORPUS_TEXT_ID, ...codes.map((c) => CODES[c].id)]
     await withTncDatabase(async (db) => {
-      const [state] = await db
-        .select()
-        .from(schema.legiState)
-        .where(eq(schema.legiState.textId, TNC_CORPUS_TEXT_ID))
+      const state = await readTncState(db)
       let effectivePlan = plan
       let rebuild = false
       if (state) {

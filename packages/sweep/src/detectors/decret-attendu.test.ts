@@ -71,6 +71,37 @@ describe('decret-attendu avec TNC réglementaires', () => {
     html: p('Un arrêté fixe les modalités de gestion interne du présent décret.'),
   }
 
+  test('les visas nomment chacun des codes de la projection', () => {
+    const codes = Object.values(CODES).map(({ id, short, title }) => ({
+      textId: id,
+      code: short,
+      title,
+      asOf: AS_OF,
+      archive: 'test',
+      archiveSha256: 'a'.repeat(64),
+    }))
+    const ctx = ctxOf([], [], [], codes)
+    for (const { textId, code, title } of codes) {
+      const num = code === 'CGI' ? '197' : 'L. 100-1'
+      expect(extractVisaCitations(ctx, `Vu le ${title}, notamment son article ${num} ;`)).toEqual([
+        { textId, num: code === 'CGI' ? '197' : 'l100-1' },
+      ])
+    }
+  })
+
+  test('sans TNC, la première délégation explicite reste la citation du certificat', () => {
+    const law = {
+      ...oldLaw,
+      html: p('Si nécessaire, un décret fixe les conditions.', 'Un décret fixe les modalités.'),
+    }
+    const result = decretAttendu.scan(ctxOf([law]))
+    const candidate = result.candidates[0]
+    expect(candidate?.signal).toBe('moyen')
+    expect(candidate?.proof.delegation).toMatchObject({ paragraph: 1 })
+    expect(candidate?.proof.delegation).not.toHaveProperty('imperative')
+    expect(candidate?.proof).not.toHaveProperty('tnc_scanned')
+  })
+
   test('un décret TNC avec lien CITATION entrant écarte le candidat', () => {
     const tncDecret = {
       ...tncUnrelated,
@@ -283,6 +314,23 @@ describe('decret-attendu avec TNC réglementaires', () => {
     ).toEqual([{ textId: TEXT_A, num: 'l100-1' }])
   })
 
+  test('la lettre finale d’une annexe sépare les phrases dans les deux sens', () => {
+    for (const sentence of [
+      'Si nécessaire, la commission consulte l’annexe A. Un décret fixe les conditions.',
+      'Un décret fixe le contenu de l’annexe D. Si nécessaire, la commission intervient.',
+    ]) {
+      const ctx = ctxOf([{ ...oldLaw, html: p(sentence) }, tncUnrelated], [], [], CODES_WITH_TNC)
+      expect(decretAttendu.scan(ctx).candidates[0]?.signal).toBe('fort')
+    }
+    const law = {
+      ...oldLaw,
+      html: p('Si nécessaire, selon l’article L. 123, un décret fixe les conditions.'),
+    }
+    expect(decretAttendu.scan(ctxOf([law, tncUnrelated], [], [], CODES_WITH_TNC)).candidates[0]?.signal).toBe(
+      'moyen',
+    )
+  })
+
   test('une condition dans la même phrase (même séparée par un complément) plafonne l’indice à moyen sans déborder de la phrase précédente', () => {
     const leadingConditional = {
       id: 'LEGIARTI000000000105',
@@ -390,6 +438,12 @@ describe('decret-attendu avec TNC réglementaires', () => {
     expect(incomplete).toContain(oldLaw.id)
   })
 
+  test('un état TNC sans article ni visa en vigueur ne suffit pas pour un indice fort', () => {
+    const { candidates, incomplete } = decretAttendu.scan(ctxOf([oldLaw], [], [], CODES_WITH_TNC))
+    expect(candidates[0]?.signal).toBe('faible')
+    expect(incomplete).toContain(oldLaw.id)
+  })
+
   test('date de projection TNC décalée : indice faible et source incomplète', () => {
     const mismatched = CODES_WITH_TNC.map((c) =>
       c.textId === TNC_TEXT_ID ? { ...c, asOf: '2026-11-20' } : c,
@@ -401,7 +455,7 @@ describe('decret-attendu avec TNC réglementaires', () => {
     expect(incomplete).toContain(oldLaw.id)
   })
 
-  test('intégration Postgres (bugdeloi_test) : loadContext + prepare lisent les liens APPLICATION TNC', async () => {
+  test('intégration Postgres (bugdeloi_test) : loadContext ne lit que les liens TNC sortants', async () => {
     const url =
       process.env.TEST_DATABASE_URL ??
       'postgres://ubuntu@localhost:5432/bugdeloi_test?host=/var/run/postgresql'
@@ -495,19 +549,21 @@ describe('decret-attendu avec TNC réglementaires', () => {
         else process.env.DATABASE_URL = prevUrl
       }
 
-      // Un lien TXT_SOURCE de sens cible ne compte pas comme renvoi du décret vers la loi.
       await db.delete(schema.legalLink).where(eq(schema.legalLink.articleId, tncArtId))
-      await db.insert(schema.legalLink).values({
-        articleId: tncArtId,
-        typeLien: 'TXT_SOURCE',
-        sens: 'cible',
-        targetId: lawId,
-        targetCid: cssId,
-        targetNum: 'L999-1',
-        targetNature: 'CODE',
-        label: 'CSS L999-1',
-      })
+      await db.insert(schema.legalLink).values(
+        ['APPLICATION', 'VIST', 'SPEC_APPLI', 'TXT_SOURCE'].map((typeLien) => ({
+          articleId: tncArtId,
+          typeLien,
+          sens: 'cible',
+          targetId: lawId,
+          targetCid: cssId,
+          targetNum: 'L999-1',
+          targetNature: 'CODE',
+          label: 'CSS L999-1',
+        })),
+      )
       const ctxCible = await loadContext(db)
+      expect(ctxCible.tncRegulatoryLinks?.has(tncArtId)).toBe(false)
       const resCible = await runDetector(decretAttendu, ctxCible, {
         only: new Set([lawId]),
         codes: new Set(['CSS']),
