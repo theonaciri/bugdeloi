@@ -19,6 +19,9 @@ export const CODES = {
   CCH: { id: 'LEGITEXT000006074096', short: 'CCH', title: 'Code de la construction et de l’habitation' },
   CT: { id: 'LEGITEXT000006072050', short: 'CT', title: 'Code du travail' },
   CASF: { id: 'LEGITEXT000006074069', short: 'CASF', title: 'Code de l’action sociale et des familles' },
+  CR: { id: 'LEGITEXT000006074228', short: 'CR', title: 'Code de la route' },
+  CCONS: { id: 'LEGITEXT000006069565', short: 'CCONS', title: 'Code de la consommation' },
+  CMF: { id: 'LEGITEXT000006072026', short: 'CMF', title: 'Code monétaire et financier' },
 } as const
 
 /**

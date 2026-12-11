@@ -14,22 +14,24 @@ Correspondance `LEGIARTI000053542636.v1`, revenus 2025, OpenFisca-France 177.1.4
 Code M `adc9c5a191e236e35c67941e17e87bc6dc5e611d`, revenus 2025.
 Mlang `66f6b37308c0dfeb3bb24c8af7952a522452a1af`.
 
-Le noyau IR a aussi un rejeu sur un échantillon plus large : [différentiel élargi](DIFFERENTIAL-10K.md).
+[L’audit N4](AUDIT-N4.md) reprend les 508 écarts historiques sur les mêmes foyers avant et après
+la correction. Les niveaux ci-dessous sont ceux enregistrés en base au moment de ce relevé.
+La comparaison sur cet échantillon ne constitue pas un dossier N4.
+Le [différentiel élargi](DIFFERENTIAL-10K.md) porte sur un autre échantillon de 12 000 foyers.
 
 - `LEGIARTI000054373592@2026-07-01` (N4)
 - `LEGIARTI000033817781@2018-01-01` (N4)
 - `LEGIARTI000053542636@2026-02-21` (N4)
 - `LEGIARTI000051219510@2025-02-16` (N4)
 
-Corpus `2e60fb210f23c6944b92f42d64ccfa9830e62107`. Image Catala `localhost/bugdeloi-catala@sha256:d62905c562db64c7ad8d7aebc0ae7032e035e0f41594b8b05be107fd8c63e26b`.
+Corpus `cba91f51bb0ce5066833f37d4ed621cbd2573a4b`. Image Catala `localhost/bugdeloi-catala@sha256:d62905c562db64c7ad8d7aebc0ae7032e035e0f41594b8b05be107fd8c63e26b`.
 
-1794 foyers, 6 sorties par foyer, 3 candidat(s).
+1794 foyers, 6 sorties par foyer, 0 candidat(s).
 
-| Catégorie                 | Écarts |
-| ------------------------- | -----: |
-| `difference_de_millesime` |      0 |
-| `difference_de_perimetre` |      0 |
-| `divergence_simulateur`   |    508 |
+| Catégorie                        | Écarts |
+| -------------------------------- | -----: |
+| `différence_de_périmètre`        |      0 |
+| Écarts inexpliqués au sens du N4 |      0 |
 
 Tolérances appliquées par sortie
 
@@ -42,14 +44,14 @@ Tolérances appliquées par sortie
 
 ### OpenFisca ↔ code M
 
-170 écarts par sortie au-delà des mêmes tolérances, toutes causes confondues.
+181 écarts par sortie au-delà des mêmes tolérances, toutes causes confondues.
 
 - `parts` · 0
 - `bareme` · 0
-- `plafonnement_et_refaction` · 9
-- `decote` · 5
-- `cotisation_arrondie` · 13
-- `recouvrement` · 143
+- `plafonnement_et_refaction` · 11
+- `decote` · 8
+- `cotisation_arrondie` · 15
+- `recouvrement` · 147
 
 ### Paires C0.9
 
@@ -60,13 +62,11 @@ Tolérances appliquées par sortie
 | ir-celibataire-1-enfant-84577 | cotisation_arrondie       |    16670 |      16670 |  16670 |
 | ir-celibataire-1-enfant-84578 | cotisation_arrondie       |    16671 |      16670 |  16671 |
 | ir-celibataire-1-enfant-17400 | decote                    |        0 |          0 |      0 |
-| ir-celibataire-1-enfant-17401 | decote                    |     0.11 |          0 |      0 |
+| ir-celibataire-1-enfant-17401 | decote                    |        0 |          0 |      0 |
 
 ### Candidats
 
-- `C10-68d2cfda5188` · `cotisation_arrondie` · `ir-famille-1-1-59159` / `ir-famille-1-1-59158`
-- `C10-a69680bd0afd` · `decote` · `ir-celibataire-1-enfant-23393` / `ir-celibataire-1-enfant-23392`
-- `C10-f283a2e6bd44` · `plafonnement_et_refaction` · `ir-gmr-celibataire-29579` / `ir-gmr-celibataire-29580`
+Aucun candidat sur ces foyers.
 
 ## Limites
 

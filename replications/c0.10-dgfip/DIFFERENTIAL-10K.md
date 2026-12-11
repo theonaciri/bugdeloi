@@ -7,7 +7,7 @@ Corpus `36f2984a2e586596390bbe3324381ced3a87a8a2`, Catala `localhost/bugdeloi-ca
 Code M `adc9c5a191e236e35c67941e17e87bc6dc5e611d` (revenus 2025), Mlang `66f6b37308c0dfeb3bb24c8af7952a522452a1af`,
 binaire SHA-256 `65457ecd5fe82a5ac6fd5f83d2a717f87e5de3252b7f37cb6cd1203502d74a7b`.
 
-12000 foyers sur 120 profils : 4740 aux seuils (± 1 €), 120 à revenu nul et 7140 tirés avec la graine 20261211.
+12000 foyers sur 120 profils : 4740 aux seuils ciblés (± 1 €), 120 à revenu nul et 7140 tirés avec la graine 20261211.
 
 | Sortie                      | Tolérance | Écarts non nuls | Au-delà de la tolérance | Écart maximal | Différents après arrondi à l’euro |
 | --------------------------- | --------: | --------------: | ----------------------: | ------------: | --------------------------------: |
@@ -28,7 +28,7 @@ binaire SHA-256 `65457ecd5fe82a5ac6fd5f83d2a717f87e5de3252b7f37cb6cd1203502d74a7
   [méthode](../../docs/notes/comparateur.md)). La colonne « après arrondi » compte les foyers où
   l’arrondi de la valeur Catala diffère encore de celle du code M.
 
-## Seuils couverts
+## Seuils ciblés
 
 - CGI 197 I.1 : 11 600 €, 29 579 €, 84 577 € et 181 917 € par part (parts du foyer et de référence), ± 1 €
 - CGI 197 I.4.a : premier impôt net positif, ± 1 € autour de chaque bascule de revenu du profil
@@ -39,6 +39,18 @@ binaire SHA-256 `65457ecd5fe82a5ac6fd5f83d2a717f87e5de3252b7f37cb6cd1203502d74a7
 - CGI 197 I.3 : plafond de la réfaction (2 450 € ou 4 050 €), ± 1 € autour de chaque bascule de revenu du profil
 
 ## Limites
+
+Le [dossier N4](../../corpus/redteam/noyau_ir.yaml) reste contesté. Le code M fournit
+les sorties de référence. L’indépendance de la chaîne complète et la couverture de
+chaque seuil restent à établir. Pour les bornes par part, le générateur prend la partie
+entière du revenu du foyer avant de tester les deux euros voisins. Pour les autres
+bascules, il cherche les changements dans une fenêtre de 100 € de chaque côté du
+point trouvé par dichotomie. La fenêtre de red team du 26 novembre précède la
+correction des arrondis de #283.
+
+La [suite de mutations C0.10](mutation-summary.json) détecte 14 mutants sur 16 (87,5 %).
+La [suite C0.6](../c0.6/REPORT.md) en détecte 15 sur 18 (83,33 %). Chaque score porte
+sur son propre jeu de mutations.
 
 Revenus nets imposables en euros entiers (l’arrondi des centimes du CGI 193 n’est pas comparé),
 enfants mineurs (six au plus), métropole et deux régimes d’outre-mer. Hors champ : résidence

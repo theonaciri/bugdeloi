@@ -54,16 +54,20 @@ export function summarize(
 
 export type Summary = ReturnType<typeof summarize>
 
-function countsTable(counts: Summary['counts']) {
-  const values = Object.entries(counts)
-  const labelWidth = Math.max(...values.map(([category]) => category.length + 2))
+function countsTable(counts: Summary['counts'], dgfip: boolean) {
+  const values: [string, number][] = dgfip
+    ? [
+        ['`différence_de_périmètre`', counts.difference_de_perimetre],
+        ['Écarts inexpliqués au sens du N4', counts.divergence_simulateur + counts.difference_de_millesime],
+      ]
+    : Object.entries(counts).map(([category, count]) => [`\`${category}\``, count])
+  const labelWidth = Math.max(...values.map(([label]) => label.length))
   const countWidth = Math.max('Écarts'.length, ...values.map(([, count]) => String(count).length))
   return [
     `| ${'Catégorie'.padEnd(labelWidth)} | ${'Écarts'.padStart(countWidth)} |`,
     `| ${'-'.repeat(labelWidth)} | ${'-'.repeat(countWidth - 1)}: |`,
     ...values.map(
-      ([category, count]) =>
-        `| ${(`\`${category}\``).padEnd(labelWidth)} | ${String(count).padStart(countWidth)} |`,
+      ([label, count]) => `| ${label.padEnd(labelWidth)} | ${String(count).padStart(countWidth)} |`,
     ),
   ].join('\n')
 }
@@ -108,7 +112,10 @@ Correspondance \`${s.mapping}\`, revenus ${s.period}, OpenFisca-France ${s.pins.
 Code M \`${s.pins.oracle_versions.dgfip_m_commit}\`, revenus ${s.pins.oracle_versions.dgfip_m_period}.
 Mlang \`${s.pins.oracle_versions.mlang_commit}\`.
 
-Le noyau IR a aussi un rejeu sur un échantillon plus large : [différentiel élargi](DIFFERENTIAL-10K.md).`
+[L’audit N4](AUDIT-N4.md) reprend les 508 écarts historiques sur les mêmes foyers avant et après
+la correction. Les niveaux ci-dessous sont ceux enregistrés en base au moment de ce relevé.
+La comparaison sur cet échantillon ne constitue pas un dossier N4.
+Le [différentiel élargi](DIFFERENTIAL-10K.md) porte sur un autre échantillon de 12 000 foyers.`
         : ''
     }
 
@@ -118,7 +125,7 @@ Corpus \`${s.pins.corpus_commit}\`. Image Catala \`${s.pins.catala_image}\`.
 
 ${s.households} foyers, ${s.outputs} sorties par foyer, ${s.candidates.length} candidat(s).
 
-${countsTable(s.counts)}
+${countsTable(s.counts, dgfip)}
 
 Tolérances appliquées par sortie
 

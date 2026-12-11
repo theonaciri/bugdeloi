@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Différentiel du noyau IR (Catala) contre le code M de la DGFiP (Mlang) sur au moins 10 000 foyers :
- * chaque seuil du CGI 197 et 1657 à ± 1 €, puis un tirage à graine fixe. Un compte, pas une probabilité.
+ * seuils ciblés du CGI 197 et 1657 à ± 1 €, puis un tirage à graine fixe. Un compte, pas une probabilité.
  *
  * Prérequis : `infra/mlang/build.sh`, venv C0.9 (docs/notes/comparateur.md), image Catala épinglée.
  * Rejeu : `nice bun replications/c0.10-dgfip/differential-10k.ts`.
@@ -304,7 +304,7 @@ Corpus \`${corpusCommit}\`, Catala \`${report.catalaImage}\`.
 Code M \`${outcome.versions.dgfip_m_commit}\` (revenus ${outcome.versions.dgfip_m_period}), Mlang \`${outcome.versions.mlang_commit}\`,
 binaire SHA-256 \`${outcome.versions.dgfip_m_binary_sha256}\`.
 
-${report.totalCases} foyers sur ${profiles.length} profils : ${thresholdCases} aux seuils (± 1 €), ${zeroIncomeCases} à revenu nul et ${report.randomCases} tirés avec la graine ${seed}.
+${report.totalCases} foyers sur ${profiles.length} profils : ${thresholdCases} aux seuils ciblés (± 1 €), ${zeroIncomeCases} à revenu nul et ${report.randomCases} tirés avec la graine ${seed}.
 
 ${table}
 
@@ -318,11 +318,23 @@ ${table}
   [méthode](../../docs/notes/comparateur.md)). La colonne « après arrondi » compte les foyers où
   l’arrondi de la valeur Catala diffère encore de celle du code M.
 
-## Seuils couverts
+## Seuils ciblés
 
 ${report.thresholdsTested.map((t) => `- ${t}`).join('\n')}
 
 ## Limites
+
+Le [dossier N4](../../corpus/redteam/noyau_ir.yaml) reste contesté. Le code M fournit
+les sorties de référence. L’indépendance de la chaîne complète et la couverture de
+chaque seuil restent à établir. Pour les bornes par part, le générateur prend la partie
+entière du revenu du foyer avant de tester les deux euros voisins. Pour les autres
+bascules, il cherche les changements dans une fenêtre de 100 € de chaque côté du
+point trouvé par dichotomie. La fenêtre de red team du 26 novembre précède la
+correction des arrondis de #283.
+
+La [suite de mutations C0.10](mutation-summary.json) détecte 14 mutants sur 16 (87,5 %).
+La [suite C0.6](../c0.6/REPORT.md) en détecte 15 sur 18 (83,33 %). Chaque score porte
+sur son propre jeu de mutations.
 
 Revenus nets imposables en euros entiers (l’arrondi des centimes du CGI 193 n’est pas comparé),
 enfants mineurs (six au plus), métropole et deux régimes d’outre-mer. Hors champ : résidence
