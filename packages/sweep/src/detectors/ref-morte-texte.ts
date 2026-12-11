@@ -15,6 +15,7 @@
 import { legifranceArticleUrl } from '@bugdeloi/core/legi'
 import { hintsAround, legalUnit, lineageRef, versionRef } from '../certificate.ts'
 import { citationsOf, type TextCitation } from '../citations.ts'
+import { brokenSince } from '../dates.ts'
 import { resolveImplicitRefs } from '../implicit-refs.ts'
 import { deadSubtype, inForceWithNum, lineagesWithNum, statusOf } from '../resolve.ts'
 import { excerptAround } from '../text.ts'
@@ -214,6 +215,11 @@ function buildCandidate(
     target_lineage: lineageRef(lineage),
     other_lineages_with_same_num: alternates.map((l) => l.id),
     target_versions_in_force: 0,
+    ...brokenSince(
+      [lineage, ...alternates].map((l) => l.last.dateFin),
+      source.dateDebut,
+      asOf,
+    ),
     outcome: { subtype, last_version_etat: lineage.last.etat, last_version_end: lineage.last.dateFin },
     end_of_life_links_of_last_version: (ctx.endOfLife.get(lineage.last.id) ?? []).map((l) => ({
       type_lien: l.typeLien,

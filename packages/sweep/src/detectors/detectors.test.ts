@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { CODES } from '@bugdeloi/core/legi'
+import { brokenSince } from '../dates.ts'
 import { CODES_FIXTURE, ctxOf, link, TEXT_A, TEXT_B } from '../fixtures.ts'
 import type { Candidate } from '../types.ts'
 import { scan as scanCaduc } from './caduc.ts'
@@ -1691,5 +1692,55 @@ describe('definitions', () => {
       cible('LEGIARTI000000000201', '<p>Sans rapport.</p>'),
     ])
     expect(scanDefinitions(ctx).stats.renvois_au_sens).toBe(0)
+  })
+})
+
+describe('datation des renvois morts et des périodes échues', () => {
+  const source = (debut: string) => ({
+    id: 'LEGIARTI000000000001',
+    num: 'L100-1',
+    etat: 'VIGUEUR',
+    debut,
+    html: p("Les conditions de l'article L. 200-1 du présent code sont applicables."),
+  })
+  const dead = (fin: string | null) => ({
+    id: 'LEGIARTI000000000020',
+    num: 'L200-1',
+    etat: 'ABROGE',
+    debut: '2000-01-01',
+    fin,
+  })
+  const links = [link('LEGIARTI000000000001', 'LEGIARTI000000000020', 'L200-1')]
+
+  test.each([
+    // [début de la version citante, fin de la cible, date de rupture, jours au 25/11/2026]
+    ['2010-01-01', '2026-11-15', '2026-11-15', 10],
+    ['2026-11-20', '2018-01-01', '2026-11-20', 5],
+    ['2026-11-25', '2018-01-01', '2026-11-25', 0],
+  ])('version citante du %s, cible finie le %s', (debut, fin, since, days) => {
+    const ctx = ctxOf([source(debut), dead(fin)], links)
+    for (const { candidates } of [scanLiens(ctx), scanTexte(ctx)])
+      expect(candidates[0]?.proof).toMatchObject({ broken_since: since, broken_days: days })
+  })
+
+  test.each([null, '2999-01-01', '2026-11-26'])(
+    'une fin inconnue ou postérieure à la projection (%s) laisse la date de la version citante',
+    (fin) => {
+      expect(brokenSince([fin], '2026-11-20', '2026-11-25')).toEqual({
+        broken_since: '2026-11-20',
+        broken_days: 5,
+      })
+      expect(brokenSince([fin], null, '2026-11-25')).toEqual({ broken_since: null, broken_days: null })
+    },
+  )
+
+  test('une période échue est datée, un montant en francs ne l’est pas', () => {
+    const { candidates } = scanCaduc(
+      ctxOf([{ ...source('2020-01-01'), html: p('Applicable jusqu’au 15 novembre 2026, pour 100 francs.') }]),
+    )
+    expect(candidates.map((c) => [c.subtype, c.proof.expired_since, c.proof.expired_days])).toEqual([
+      ['periode_echue', '2026-11-15', 10],
+      ['montant_en_francs', undefined, undefined],
+    ])
   })
 })

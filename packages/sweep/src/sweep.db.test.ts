@@ -160,7 +160,7 @@ describe('sweep sur bugdeloi_test', async () => {
         const surviving = mine.find((r) => r.detector.startsWith('ref-morte-liens'))
         if (!surviving) throw new Error('Finding de test absent.')
         const previous = 'ref-morte-liens@1.0.0'
-        const current = 'ref-morte-liens@1.1.0'
+        const current = 'ref-morte-liens@1.2.1'
         await tx.update(finding).set({ detector: previous }).where(eq(finding.id, surviving.id))
         const ghosts = ['candidate', 'reproduced', 'qualified', 'published', 'rejected'].map((status) => ({
           id: `sweep-test-${status}`,
