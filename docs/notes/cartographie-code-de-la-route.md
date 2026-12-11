@@ -498,6 +498,7 @@ Articles en vigueur :
   4. `R223-1` V : durée réduite à deux ans ou, « s'il n'est pas achevé alors que la durée de deux ans est dépassée, prend fin lors de l'obtention de la catégorie B » : point de départ et catégorie « quelle qu'en soit la catégorie » ; un cas daté par lecture à produire à l'analyse.
   5. `L223-2` II (« au plus égal à la moitié ») et `R223-2` (« huit points ») : le plafond de cumul vaut deux tiers de douze, soit huit, mais le texte ne dit pas ce qui prévaut si le « nombre maximal » est autre que 12.
   6. Date d'effet d'une réalité d'infraction (`L223-1` : paiement, titre exécutoire, composition, condamnation) : quatre événements possibles, dates distinctes pour une même infraction.
+  7. Conflit possible entre le plafond de cumul de huit points (`L223-2` III / `R223-2`, repris dans `RetraitPointsCumul@v1`) et le retrait dérogatoire des trois quarts du nombre maximal (`L235-1` IV, soit neuf points sur douze pour stupéfiants avec alcool) en cas d'infraction simultanée : l'effet de cette dérogation à `L223-2` sur le plafond de cumul reste à déterminer, sans trancher dans l'interface candidate.
 
 ### 4.2 Contraventions, amendes forfaitaires, minorées et majorées
 

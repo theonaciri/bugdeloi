@@ -78,8 +78,12 @@ const breakdown = $derived(
   <div class="container-wide space-y-6 py-10 sm:py-14">
     {#if data.unavailableRequested}
       <p role="status" class="max-w-3xl rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm text-ink">
-        Le {data.unavailableRequested.title} ({data.unavailableRequested.key}) n’est pas encore chargé en base. La carte
-        ci-dessous affiche le {map.codeTitle}.
+        Le {data.unavailableRequested.title} ({data.unavailableRequested.key}) n’est pas encore chargé en base.
+        {#if map.ingested}
+          La carte ci-dessous affiche le {map.codeTitle}.
+        {:else}
+          Aucune carte n’est disponible pour le moment.
+        {/if}
       </p>
     {/if}
     <div class="max-w-3xl space-y-2">
