@@ -101,8 +101,8 @@ export function isCodeKey(value: string | null): value is CodeKey {
   return value !== null && Object.hasOwn(CODES, value)
 }
 
-/** Titres des codes suivis dont le texte est chargé en base, dans l'ordre de `CODES`. */
-export async function ingestedCodeTitles(database = db()): Promise<string[]> {
+/** Clés des codes suivis dont le texte est chargé en base, dans l'ordre de `CODES`. */
+export async function ingestedCodeKeys(database = db()): Promise<CodeKey[]> {
   const rows = await database
     .select({ id: legalText.id })
     .from(legalText)
@@ -113,7 +113,12 @@ export async function ingestedCodeTitles(database = db()): Promise<string[]> {
       ),
     )
   const loaded = new Set(rows.map((row) => row.id))
-  return CODE_KEYS.filter((key) => loaded.has(CODES[key].id)).map((key) => CODES[key].title)
+  return CODE_KEYS.filter((key) => loaded.has(CODES[key].id))
+}
+
+/** Titres des codes suivis dont le texte est chargé en base, dans l'ordre de `CODES`. */
+export async function ingestedCodeTitles(database = db()): Promise<string[]> {
+  return (await ingestedCodeKeys(database)).map((key) => CODES[key].title)
 }
 
 const ISO = (d: Date | string | null | undefined): string | null =>
@@ -142,6 +147,9 @@ const SWEEP_CODE_LABEL: Record<CodeKey, string> = {
   CCH: 'Logement',
   CT: 'Travail',
   CASF: 'Action sociale et familles',
+  CR: 'Route',
+  CCONS: 'Consommation',
+  CMF: 'Monétaire et financier',
 }
 
 function formatEventCopy(r: typeof event.$inferSelect): { headline: string; detail: string } {

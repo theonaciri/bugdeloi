@@ -1049,6 +1049,7 @@ open_pr() {
     return
   fi
   target=$(github_slug upstream) && fork=$(github_slug origin) || return 1
+  body+=$'\n\nRelecture externe du corpus'
   gh api "repos/$target/pulls" --method POST \
     -f "head=${fork%%/*}:$branch" -f "base=${base#upstream/}" -f "title=$title" -f "body=$body" --jq .html_url
 }

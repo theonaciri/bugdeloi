@@ -121,12 +121,12 @@ let { data }: PageProps = $props()
           <span class="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold bg-brand-soft text-brand-strong">Simulateur interactif</span>
           <p class="mt-4 text-base leading-relaxed text-muted">
             Formalisation en <Term id="catala">Catala</Term> des articles 193, 194, 197 et 1657 en vigueur en 2026, accompagnée d’un simulateur
-            dans le navigateur et d’un balayage au pas de 1 € sur quatre foyers types. Le détecteur retrouve le taux
-            marginal de {data.c06.decoteTme.toFixed(2).replace('.', ',')} % dans la décote, un pic à 43,58 % entre
-            29 579 € et 29 594 €, et la falaise de 61 € (+6 100 %) due à l’article 1657 1 bis.
+            dans le navigateur. Le balayage historique au pas de 1 € sur quatre foyers types a repéré
+            {data.c06.totalCliffs1657} falaises avant la correction des arrondis.
           </p>
           <p class="mt-3 text-sm font-medium text-brand-strong">
-            14/14 tests du programme · 10 000 foyers en différentiel (0 divergence) · 93,75 % mutation · {data.c06.totalCliffs1657} falaises 61 €
+            Comparaison {data.c06.independent ? 'indépendante' : 'interne'} sur {data.c06.totalCases.toLocaleString('fr-FR')} cas ·
+            {data.c06.divergences} divergence{data.c06.divergences > 1 ? 's' : ''} · {data.c06.mutationScore.toLocaleString('fr-FR')} % des mutations détectées
           </p>
         </div>
         <a href="/experiences/impot-revenu" class="btn btn-primary mt-auto">

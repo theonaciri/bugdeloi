@@ -448,7 +448,7 @@ function applyPreset(p: (typeof presets)[number]) {
       Coudes et falaises repérés euro par euro
     </h2>
     <p class="mt-3 max-w-[54ch] text-base leading-relaxed text-muted">
-      Le balayage historique C0.6 a testé chaque euro de revenu entre 0 € et 200 000 € pour quatre foyers types. Il relève <strong>{data.c06.totalKinks} changements brusques de taux marginal</strong> (des coudes),
+      Avant la correction des arrondis, le balayage C0.6 a testé chaque euro de revenu entre 0 € et 200 000 € pour quatre foyers types. Il relève <strong>{data.c06.totalKinks} changements brusques de taux marginal</strong> (des coudes),
       <strong>{data.c06.totalCliffs} falaise</strong> sur le barème progressif seul, et
       <strong>{data.c06.totalCliffs1657} falaises</strong> dès que l’on applique le seuil de recouvrement de 61 €
       (CGI art. 1657 1 bis).
@@ -523,12 +523,12 @@ function applyPreset(p: (typeof presets)[number]) {
 
     <div class="mt-10 grid gap-6 border-t border-line pt-8 sm:grid-cols-3">
       <div>
-        <p class="text-xs font-medium text-muted">Différentiel indépendant</p>
+        <p class="text-xs font-medium text-muted">Différentiel {data.differential.independent ? 'indépendant' : 'interne'}</p>
         <p class="mt-1 font-display text-2xl font-semibold text-ink tabular">
-          {intFmt.format(data.differential.totalCases)} foyers · {data.differential.divergences} divergence
+          {intFmt.format(data.differential.totalCases)} cas · {data.differential.divergences} divergence{data.differential.divergences > 1 ? 's' : ''}
         </p>
         <p class="mt-1 text-xs text-muted">
-          Dont {intFmt.format(data.differential.thresholdCasesIncluded)} cas de seuils légaux (± 1 €).
+          Dont {intFmt.format(data.differential.thresholdCasesIncluded)} cas de revenu ciblés.
         </p>
       </div>
       <div>
@@ -541,9 +541,9 @@ function applyPreset(p: (typeof presets)[number]) {
         </p>
       </div>
       <div>
-        <p class="text-xs font-medium text-muted">Programme de référence</p>
-        <p class="mt-1 font-display text-2xl font-semibold text-brand-strong tabular">14/14 tests réussis</p>
-        <p class="mt-1 text-xs text-muted">4 empreintes LEGI concordantes et rétro-traduction publiée.</p>
+        <p class="text-xs font-medium text-muted">Périmètre du programme</p>
+        <p class="mt-1 font-display text-2xl font-semibold text-brand-strong tabular">{data.articles.length} articles du CGI</p>
+        <p class="mt-1 text-xs text-muted">Le code et sa rétro-traduction sont consultables ci-dessous.</p>
       </div>
     </div>
   </div>

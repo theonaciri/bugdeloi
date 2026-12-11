@@ -74,8 +74,8 @@ function colors(): Record<Level, string> {
 
 function compute(width: number): typeof layout {
   if (!codes.length || total === 0) return null
-  // Largeur minimale d’un bloc sur grand écran : son titre (« CASF 0 000 articles ») doit y tenir.
-  const minWidth = 140
+  // Largeur minimale d’un bloc sur grand écran : son titre (« CCONS 0 000 articles ») doit y tenir.
+  const minWidth = 156
   const rowGap = 22
   const minRowWidth = minWidth * codes.length + rowGap * Math.max(0, codes.length - 1)
   const stacked = width < Math.max(640, minRowWidth)

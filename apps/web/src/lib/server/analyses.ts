@@ -77,6 +77,10 @@ function detectCodeKey(title: string): CodeKey | null {
   }
   if (lower.includes('code du travail')) return 'CT'
   if (lower.includes('action sociale et des familles')) return 'CASF'
+  if (lower.includes('code de la route')) return 'CR'
+  if (lower.includes('code de la consommation')) return 'CCONS'
+  if (lower.includes('code monétaire et financier') || lower.includes('code monetaire et financier'))
+    return 'CMF'
   return null
 }
 

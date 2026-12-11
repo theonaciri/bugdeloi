@@ -91,7 +91,9 @@ const stationMeta = $derived.by(() => {
             </span>
           </div>
           <p class="max-w-[54ch] text-body text-muted">
-            {#if a.level === 'N0'}
+            {#if a.flags.includes('contested')}
+              <strong class="text-contested">Contesté.</strong> Le niveau reste gelé tant que l’objection est ouverte.
+            {:else if a.level === 'N0'}
               Seul le texte officiel est importé. Aucune analyse ni traduction n’est encore intégrée.
             {:else}
               {LEVEL_INFO[a.level].meaning}
