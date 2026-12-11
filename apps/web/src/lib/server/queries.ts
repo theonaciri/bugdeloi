@@ -136,6 +136,14 @@ const publicEventFilter: SQL = sql`(${event.type} NOT LIKE 'finding.%' OR ${inAr
 
 const frInt = new Intl.NumberFormat('fr-FR')
 
+const SWEEP_CODE_LABEL: Record<CodeKey, string> = {
+  CGI: 'Impôts',
+  CSS: 'Sécurité sociale',
+  CCH: 'Logement',
+  CT: 'Travail',
+  CASF: 'Action sociale et familles',
+}
+
 function formatEventCopy(r: typeof event.$inferSelect): { headline: string; detail: string } {
   const p = r.payload
   const num = (k: string): number | null => (typeof p[k] === 'number' ? p[k] : null)
@@ -190,16 +198,13 @@ function formatEventCopy(r: typeof event.$inferSelect): { headline: string; deta
     const checked = p.articlesChecked
     if (checked && typeof checked === 'object' && !Array.isArray(checked)) {
       const rec = checked as Record<string, unknown>
-      const cgi = typeof rec.CGI === 'number' ? rec.CGI : null
-      const css = typeof rec.CSS === 'number' ? rec.CSS : null
-      const cch = typeof rec.CCH === 'number' ? rec.CCH : null
-      const total = [cgi, css, cch].reduce<number>((sum, v) => sum + (v ?? 0), 0)
+      const counted = CODE_KEYS.flatMap((key) => {
+        const value = rec[key]
+        return typeof value === 'number' ? [{ key, value }] : []
+      })
+      const total = counted.reduce((sum, c) => sum + c.value, 0)
       if (total > 0) {
-        const parts = [
-          cgi !== null ? `Impôts (${frInt.format(cgi)})` : null,
-          css !== null ? `Sécurité sociale (${frInt.format(css)})` : null,
-          cch !== null ? `Logement (${frInt.format(cch)})` : null,
-        ].filter(Boolean)
+        const parts = counted.map((c) => `${SWEEP_CODE_LABEL[c.key]} (${frInt.format(c.value)})`)
         return {
           headline: `${frInt.format(total)} articles en vigueur contrôlés automatiquement`,
           detail: `Contrôle déterministe des renvois abrogés et de la typographie : ${parts.join(', ')}.`,
@@ -1506,6 +1511,14 @@ function signalLabel(value: unknown): string | null {
 function findingCodeFilter(code: CodeKey | undefined) {
   if (!code) return undefined
   return or(eq(legalArticle.textId, CODES[code].id), eq(previewSourceCode, code))
+}
+
+/** Un constat actif par son identifiant ; `null` s’il est absent, retiré ou écarté. */
+export async function findingPreviewById(id: string, database = db()): Promise<FindingPreview | null> {
+  const rows = await findingPreviewQuery(database)
+    .where(and(eq(finding.id, id), inArray(finding.status, [...PUBLIC_FINDING_STATUSES])))
+    .limit(1)
+  return rows[0] ? findingPreview(rows[0]) : null
 }
 
 async function reproducedPreviews(): Promise<FindingPreview[]> {

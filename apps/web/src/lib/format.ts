@@ -26,14 +26,14 @@ export function formatShare(part: number, total: number): string | null {
 
 /** Date LEGI (AAAA-MM-JJ). 2999-01-01 = « sans date de fin » (convention DILA). */
 export function formatLegiDate(d: string | null | undefined): string {
-  if (!d) return '—'
+  if (!d) return 'date inconnue'
   if (d.startsWith('2999')) return 'sans date de fin'
   const parsed = new Date(`${d}T12:00:00Z`)
   return Number.isNaN(parsed.getTime()) ? d : dateFmt.format(parsed)
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return '—'
+  if (!iso) return 'date inconnue'
   const parsed = new Date(iso)
   return Number.isNaN(parsed.getTime()) ? iso : dateTimeFmt.format(parsed)
 }
@@ -108,7 +108,7 @@ export function formatPeriod(debut: string | null | undefined, fin: string | nul
     : `du ${formatLegiDate(debut)} au ${formatLegiDate(fin)}`
 }
 
-/** « il y a 5 min » — durée écoulée depuis une date ISO, arrondie à l'unité lisible. */
+/** « il y a 5 min » : durée écoulée depuis une date ISO, arrondie à l'unité lisible. */
 export function relativeTime(iso: string, now = Date.now()): string {
   const diffSec = Math.max(0, Math.round((now - Date.parse(iso)) / 1000))
   if (diffSec < 60) return `il y a ${diffSec} s`

@@ -5,6 +5,7 @@ import { detector as chaineRevenu } from './chaine-revenu.ts'
 import { detector as decretAttendu } from './decret-attendu.ts'
 import { detector as definitions } from './definitions.ts'
 import { detector as numerotation } from './numerotation.ts'
+import { detector as prorogationTardive } from './prorogation-tardive.ts'
 import { detector as refMorteLiens } from './ref-morte-liens.ts'
 import { detector as refMorteTexte } from './ref-morte-texte.ts'
 import { detector as renvoiSubdivision } from './renvoi-subdivision.ts'
@@ -22,6 +23,7 @@ export const DETECTORS: readonly Detector[] = [
   chaineRevenu,
   renvoiSubdivision,
   decretAttendu,
+  prorogationTardive,
 ]
 
 export const DEFAULT_DETECTORS: readonly Detector[] = DETECTORS.filter((d) => !d.onDemand)

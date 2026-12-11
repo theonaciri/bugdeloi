@@ -20,6 +20,7 @@
 import { legifranceArticleUrl } from '@bugdeloi/core/legi'
 import { hintsAround, legalUnit, lineageRef, versionRef } from '../certificate.ts'
 import { citationsOf, normalizeNum } from '../citations.ts'
+import { brokenSince } from '../dates.ts'
 import { deadSubtype, inForceWithNum, lineagesWithNum, statusOf } from '../resolve.ts'
 import { excerptAround } from '../text.ts'
 import type {
@@ -34,7 +35,7 @@ import type {
 } from '../types.ts'
 
 export const NAME = 'ref-morte-liens'
-export const VERSION = '1.1.0'
+export const VERSION = '1.2.0'
 
 export type LinkClass =
   | 'vivante'
@@ -223,6 +224,14 @@ function buildCandidate(
     })),
     target_lineage: lineageRef(lineage),
     target_versions_in_force: 0,
+    ...brokenSince(
+      [
+        lineage.last.dateFin,
+        ...links.flatMap(({ res }) => (res.alternates ?? []).map((l) => l.last.dateFin)),
+      ],
+      source.dateDebut,
+      asOf,
+    ),
     outcome: {
       subtype,
       last_version_etat: lineage.last.etat,

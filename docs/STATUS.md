@@ -42,6 +42,21 @@
 
 ## Journal des décisions
 
+- 2026-12-10 : **Mettre en avant les outils publics sur le site.** Accueil, navigation, pied de page et
+  `/perspectives` mènent à `/editeur`, `/controle`, `/impact` et `/api/v1/reference`. Le filtre de
+  `/taches` couvre les cinq codes. L’accueil lit le constat `F-2026-2404` en base. `/controle` et
+  `/editeur` restent limités au CGI, au CSS et au CCH. Famille Anthropic, modèle déclaré
+  `claude-sonnet-5-5`.
+
+- 2026-12-10 — **Dix articles éligibles N3 et dix dossiers red team ouverts.**
+  Dix oracles de source externe portent le total local de 45 à 55 articles éligibles N3
+  dans Catala 1.3.2. Les ajouts couvrent les articles CSS L. 136-1, L. 136-8, L. 521-1,
+  D. 521-1, D. 521-3, R. 521-1 et D. 843-2, CCH D. 823-16 et R. 822-2, et CGI 154 quinquies.
+  Le lot N4 couvre les articles CGI 39 B, 39 D, 39 quinquies, 39 octies C, 39 quindecies A,
+  45, 53 A, 54 octies, 69 C et 95. Les dix rejeux totalisent 100 180 comparaisons,
+  zéro divergence et 42 mutants détectés sur 42. Chaque dossier ouvre sa fenêtre red team
+  de sept jours. Famille OpenAI, modèle déclaré `gpt-6.2-sol`.
+
 - 2026-12-09 — **Rechercher le franchissement du recouvrement sur les bruts de décembre.**
   `chaine-revenu@1.1.0` simule les paies de décembre de 2 000 € à 2 250 € avec OpenFisca
   puis retient le premier recouvrement positif de Catala. Le balayage à blanc trouve une baisse

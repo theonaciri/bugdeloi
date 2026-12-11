@@ -14,13 +14,6 @@ const ROLES = [
   { key: 'oracle', stage: 'oracles' },
 ] as const
 
-const CODE_OPTIONS = [
-  { key: '', label: 'Les trois codes' },
-  { key: 'CGI', label: 'Impôts (CGI)' },
-  { key: 'CSS', label: 'Sécurité sociale (CSS)' },
-  { key: 'CCH', label: 'Construction et habitation (CCH)' },
-] as const
-
 const stage = $derived(
   data.role === 'translate'
     ? STAGE_INFO.traduction
@@ -86,7 +79,7 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
           <span>Code</span>
           <span class="select-wrap">
             <select name="code" value={data.code ?? ''}>
-              {#each CODE_OPTIONS as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
+              {#each data.codeOptions as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
             </select>
             <ChevronDown class="pointer-events-none absolute right-3 size-4 text-muted" aria-hidden="true" />
           </span>
@@ -119,7 +112,7 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
             : data.total > 1
               ? 'analyses'
               : 'analyse'}
-        à prendre{#if filtered}<span class="font-normal text-muted"> pour ce filtre</span>{/if}
+        à prendre{#if filtered}{' '}<span class="font-normal text-muted">pour ce filtre</span>{/if}
       </h2>
       <a href="/methode#compteur-tableau" class="text-small font-semibold">Comment c’est compté</a>
       <a href="/join" class="inline-flex items-center gap-1.5 text-small font-bold text-brand-strong no-underline hover:underline">
@@ -263,6 +256,7 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
   }
   .select-wrap select {
     appearance: none;
+    max-width: 100%;
     padding-right: 2.2rem;
   }
 
