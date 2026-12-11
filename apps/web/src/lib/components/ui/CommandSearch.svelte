@@ -41,7 +41,7 @@ const quickLinks = [
   {
     href: '/carte',
     label: 'Carte interactive des codes',
-    desc: 'CGI, CSS et CCH : articles en vigueur par chapitre',
+    desc: 'Codes suivis : articles en vigueur par chapitre',
     icon: MapIcon,
   },
   {

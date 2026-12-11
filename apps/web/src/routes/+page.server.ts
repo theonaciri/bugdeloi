@@ -16,6 +16,7 @@ import {
   cachedSnapshot,
   contributorsSummary,
   contributorTotals,
+  findingPreviewById,
   primaryTranslator,
 } from '#lib/server/queries.ts'
 import summary from '../../../../replications/c0.3/summary.json'
@@ -134,6 +135,19 @@ function parseSpecimen(raw: string | undefined) {
 
 const specimen = parseSpecimen(Object.values(specimenFiles)[0])
 
+/** Constat mis en avant sur l’accueil. Son énoncé, son étape et sa force viennent de la base. */
+const SPOTLIGHT_FINDING_ID = 'F-2026-2404'
+
+function isExpectedSpotlight(
+  preview: Awaited<ReturnType<typeof findingPreviewById>>,
+): preview is NonNullable<Awaited<ReturnType<typeof findingPreviewById>>> {
+  return Boolean(
+    preview &&
+      preview.type === 'FALAISE' &&
+      (preview.detector === 'chaine-revenu' || preview.detector.startsWith('chaine-revenu@')),
+  )
+}
+
 async function specimenLevel(legiarti: string) {
   const [row] = await db()
     .select({ level: articleStatus.level })
@@ -148,7 +162,7 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
   try {
     // L'instantané est indispensable ; l'attribution ne l'est pas : son échec ou sa lenteur vide
     // seulement sa partie (null = indisponible, distinct d'une liste vide mesurée).
-    const [snap, level, contributors, totals, specimenAuthors] = await Promise.all([
+    const [snap, level, contributors, totals, specimenAuthors, spotlight] = await Promise.all([
       cachedSnapshot(),
       specimen
         ? optional(specimenLevel(specimen.legiarti), null, 'niveau du spécimen')
@@ -162,11 +176,13 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
             'attribution du spécimen',
           )
         : Promise.resolve([]),
+      optional(findingPreviewById(SPOTLIGHT_FINDING_ID), null, 'constat mis en avant'),
     ])
     const primaryAuthor = primaryTranslator(specimenAuthors)
     setHeaders({ 'cache-control': CACHE.live })
     return {
       snapshot: snap,
+      spotlight: isExpectedSpotlight(spotlight) ? spotlight : null,
       c03,
       contributors: contributors ?? [],
       contributorsAvailable: contributors !== null,
@@ -187,6 +203,7 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
     setHeaders({ 'cache-control': 'no-store' })
     return {
       snapshot: null,
+      spotlight: null,
       c03,
       contributors: [],
       contributorsAvailable: false,

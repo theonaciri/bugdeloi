@@ -13,7 +13,7 @@ import type { RequestHandler } from './$types'
 const ALLOWED_PARAMS = new Set(['legiarti', 'code', 'level', 'limit', 'offset'])
 const CORS_HEADERS = { 'access-control-allow-origin': '*' } as const
 
-/** API publique versionnée v1 — Référence commune des constantes, seuils, taux et dates (N2–N4). */
+/** API publique versionnée v1 : Référence commune des constantes, seuils, taux et dates (N2–N4). */
 export const GET: RequestHandler = async ({ url }) => {
   const params = url.searchParams
   const legiarti = params.get('legiarti')
