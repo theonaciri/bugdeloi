@@ -3,12 +3,13 @@ import { AlertTriangle, Check, ChevronDown, FileText, Radio, ShieldAlert } from 
 import { type Snippet, untrack } from 'svelte'
 import { familyMeta, INSTITUTIONAL_ACTORS } from '#lib/authors.ts'
 import type { Level } from '#lib/levels.ts'
+import type { CodeTone } from '#lib/photos.ts'
 import { tabKeys } from '#lib/tabs.ts'
 import ProofGauge from './ProofGauge.svelte'
 import ShareButton from './ShareButton.svelte'
 
 export type FactVerdictTone = 'ok' | 'watch' | 'ko' | 'live'
-export type FactCode = 'CGI' | 'CSS' | 'CCH' | 'CORPUS'
+export type FactCode = Exclude<CodeTone, 'INK'> | 'CORPUS'
 
 export interface FactTab {
   id: string
@@ -102,15 +103,7 @@ const provenanceKind = $derived(
           : null),
 )
 
-const codeTagClass = $derived(
-  code === 'CGI'
-    ? 'code-tag-cgi'
-    : code === 'CSS'
-      ? 'code-tag-css'
-      : code === 'CCH'
-        ? 'code-tag-cch'
-        : 'code-tag-neutral',
-)
+const codeTagClass = $derived(code === 'CORPUS' ? 'code-tag-neutral' : `code-tag-${code.toLowerCase()}`)
 const activeTabObj = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0] ?? null)
 </script>
 
