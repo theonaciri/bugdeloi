@@ -132,8 +132,8 @@ const hidden = new Set([gapNode])
   >
     <title id="atlas-title">Schéma de la carte du droit calculable</title>
     <desc id="atlas-desc">
-      Trois grappes de points représentent les articles du Code général des impôts, du Code de la sécurité sociale et
-      du Code de la construction. Des traits relient les articles qui se citent. Cinq repères signalent les sortes
+      Schéma limité à trois des codes suivis : des grappes de points représentent les articles du Code général des
+      impôts, du Code de la sécurité sociale et du Code de la construction. Des traits relient les articles qui se citent. Cinq repères signalent les sortes
       d'anomalies recherchées : un renvoi vers un texte abrogé, une période échue, un effet de seuil, deux règles
       contradictoires et un cas sans règle.
     </desc>

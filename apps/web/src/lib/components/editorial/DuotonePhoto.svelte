@@ -67,8 +67,9 @@ const activeTone = $derived((tone ?? photo.code).toLowerCase())
   .duo-frame[data-tone='cch'] {
     background: var(--code-cch);
   }
+  /* Teinte neutre assez claire pour que la photo reste lisible en mode « multiply ». */
   .duo-frame[data-tone='ink'] {
-    background: var(--ink);
+    background: var(--ink-subtle);
   }
   .duo-frame img {
     display: block;

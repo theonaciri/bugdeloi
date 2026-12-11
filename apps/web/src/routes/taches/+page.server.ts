@@ -7,6 +7,19 @@ import type { PageServerLoad } from './$types'
 const PAGE_SIZE = 40
 type CodeKey = keyof typeof CODES
 
+/** Libellés courts du filtre ; le type impose une entrée par code suivi. */
+const CODE_FILTER_LABEL: Record<CodeKey, string> = {
+  CGI: 'Impôts',
+  CSS: 'Sécurité sociale',
+  CCH: 'Construction et habitation',
+  CT: 'Travail',
+  CASF: 'Action sociale et familles',
+}
+const CODE_OPTIONS = [
+  { key: '', label: 'Tous les codes' },
+  ...(Object.keys(CODES) as CodeKey[]).map((key) => ({ key, label: `${CODE_FILTER_LABEL[key]} (${key})` })),
+]
+
 function parseRole(raw: string | null): DeskRole {
   if (raw === 'translate') return 'translate'
   if (raw === 'oracle') return 'oracle'
@@ -39,6 +52,7 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
   return {
     role,
     code,
+    codeOptions: CODE_OPTIONS,
     q,
     page,
     pageSize: PAGE_SIZE,

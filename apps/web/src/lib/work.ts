@@ -1,5 +1,5 @@
 /**
- * Le parcours d'un article et le tableau du travail — vocabulaire et types partagés
+ * Le parcours d'un article et le tableau du travail : vocabulaire et types partagés
  * serveur/navigateur. Aucun nombre ici : les comptes viennent de `lib/server/work.ts`.
  *
  * Deux notions, à ne pas confondre :

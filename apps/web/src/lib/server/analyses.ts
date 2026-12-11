@@ -75,6 +75,8 @@ function detectCodeKey(title: string): CodeKey | null {
   ) {
     return 'CCH'
   }
+  if (lower.includes('code du travail')) return 'CT'
+  if (lower.includes('action sociale et des familles')) return 'CASF'
   return null
 }
 

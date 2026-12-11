@@ -370,7 +370,7 @@ export function normalizeSubdivisionAtom(raw: string): SubdivisionAtom | null {
     return { key: `deg:${label}`, label }
   }
 
-  // Chiffre romain (ex. « I », « II », « IV bis ») — testé sur la casse d'origine ou tout-majuscules
+  // Chiffre romain (ex. « I », « II », « IV bis ») : testé sur la casse d'origine ou tout-majuscules
   const parts = cleaned.split(' ')
   const head = parts[0] ?? ''
   const tail = parts[1]?.toLowerCase()
