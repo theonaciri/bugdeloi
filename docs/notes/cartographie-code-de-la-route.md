@@ -706,6 +706,45 @@ Les articles des chapitres « outre-mer » (`R342-*`, `R343-*`, `R344-*`) citent
 
 Aucun candidat `numerotation` n'a été produit. La structure du I de `L224-2` (§4.8) n'est pas détectée par ce détecteur, qui ne cherche que les numéros répétés : elle reste à relire à l'analyse.
 
+### Contre-lecture de trois renvois à des subdivisions
+
+Sur la projection du 11/12/2026 décrite au §1, la comparaison des chemins avant et après correction
+de la lecture HTML conserve un candidat du Code de la route. Le tableau du premier balayage
+ci-dessus reste le relevé historique.
+
+- **L143-1** (`LEGIARTI000051877182@2025-12-31`). Le II commence dans un paragraphe après
+  un tableau. L’ancien découpage rattachait ce marqueur au texte de la dernière cellule.
+- **R121-6** (`LEGIARTI000053184475@2025-12-29`) vers **R417-10**
+  (`LEGIARTI000045025551@2022-01-16`). Le 9° du II apparaît dans le HTML. Un guillemet droit
+  non apparié plus haut masque la fin de la liste. La seconde lecture rend le contrôle incomplet.
+  Le signalement syntaxique distinct reste à examiner.
+- **R225-2** (`LEGIARTI000041910370@2020-05-22`) vers **L223-1**
+  (`LEGIARTI000036749888@2018-03-30`). Le renvoi au II est présent. La cible compte cinq
+  paragraphes et aucune occurrence autonome du chiffre romain II. Le deuxième alinéa est une
+  piste de lecture. Le programme ne peut pas décider quelle subdivision était visée.
+
+Rejeu en lecture seule sur la projection LEGI. La ligne attendue est
+`R225-2 | L223-1 | t | 5 | 0`. Zéro ligne indique que les versions ou empreintes attendues
+ne sont pas disponibles. Cette requête contrôle la forme du renvoi sans trancher son interprétation.
+
+```sql
+WITH s AS (
+  SELECT * FROM legal_article WHERE id = 'LEGIARTI000041910370'
+    AND date_debut = DATE '2020-05-22'
+    AND text_sha256 = '602e6be2d0d3f7cd6d8df9b437608fdc59d0602b729943c2fa4625233d69f5c2'
+), t AS (
+  SELECT * FROM legal_article WHERE id = 'LEGIARTI000036749888'
+    AND date_debut = DATE '2018-03-30'
+    AND text_sha256 = 'edecf17e243aeeea771638a65d5406246823fb98ea52677e7ba5a9acb6386d66'
+)
+SELECT s.num AS source, t.num AS cible,
+       position('du II de l''article L. 223-1' IN s.content_text) > 0 AS renvoi,
+       regexp_count(t.content_html, '<p[ >]') AS paragraphes,
+       regexp_count(t.content_text, '\mII\M') AS marques_ii
+FROM s JOIN t ON s.text_id = t.text_id
+WHERE t.text_id = 'LEGITEXT000006074228';
+```
+
 ## 8. Limites
 
 - Textes **hors base** : code pénal (classes de contraventions et montants, peines complémentaires), code de procédure pénale (amende forfaitaire, minorée, majorée, composition pénale), code des transports, code de la santé publique, code de la voirie routière, arrêtés non repris dans la « Partie arrêtés » du CR (marge technique des cinémomètres, seuils de stupéfiants, homologations, arrêtés de contrôle technique).

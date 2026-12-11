@@ -25,6 +25,8 @@ export interface Version {
   paragraphs: string[]
   /** Segments supplémentaires quand une balise br LEGI porte des attributs. */
   paragraphsWithBreaks?: string[]
+  /** Lecture complémentaire des marqueurs immédiatement après un tableau LEGI. */
+  paragraphsAfterTables?: string[]
   /** Alinéas pour la lecture des phrases, avec les segments br internes à un p regroupés. */
   sentenceParagraphs?: Array<string | string[]>
 }

@@ -5,9 +5,10 @@ import { lineagesWithNum } from '../resolve.ts'
 import { excerptAround, paragraphsOutsideQuotes, paragraphsWithQuoteState } from '../text.ts'
 import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
 import { targetTextId } from './ref-morte-texte.ts'
+import { checkBalance } from './syntaxe.ts'
 
 const NAME = 'renvoi-subdivision'
-const VERSION = '1.0.8'
+const VERSION = '1.0.9'
 const ORDINALS = [
   'premier',
   'deuxième',
@@ -86,13 +87,13 @@ function readMarkers(paragraph: string) {
   return { values, remainder }
 }
 
-function readStructure(target: Version) {
+function readStructure(segments: string[]) {
   const subdivisions: Subdivision[] = []
   const active: Subdivision[] = []
   let uncertain = false
   let quoted = false
   let previousEndsWithColon = false
-  const paragraphs = paragraphsOutsideQuotes(target.paragraphsWithBreaks ?? target.paragraphs)
+  const paragraphs = paragraphsOutsideQuotes(segments)
   for (const [index, paragraph] of paragraphs.entries()) {
     if (paragraph === null || /^[«"]/.test(paragraph)) {
       quoted = true
@@ -296,11 +297,35 @@ function referencesIn(
   return references
 }
 
+// Un tableau sans paragraphe final peut masquer le marqueur du paragraphe suivant.
+// Cette lecture ne sert jamais à compter des alinéas ordinaux.
+function inspectTarget(target: Version) {
+  const segments = target.paragraphsWithBreaks ?? target.paragraphs
+  const structure = readStructure(segments)
+  const afterTables = target.paragraphsAfterTables ? readStructure(target.paragraphsAfterTables) : null
+  // Une citation non fermée peut cacher une liste entière (CR R417-10).
+  // N’utiliser l’hypothèse sans ce guillemet que pour déclarer le contrôle incomplet.
+  const unpaired =
+    structure.quoted &&
+    checkBalance(segments).imbalances.find((i) => i.subtype === 'guillemet_droit_non_apparie')?.locations[0]
+  let alternative = null
+  if (unpaired) {
+    const corrected = segments.slice()
+    const index = unpaired.paragraph - 1
+    const text = corrected[index]
+    if (text?.[unpaired.offset] === '"') {
+      corrected[index] = text.slice(0, unpaired.offset) + text.slice(unpaired.offset + 1)
+      alternative = readStructure(corrected)
+    }
+  }
+  return { structure, afterTables, alternative }
+}
+
 function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
   const candidates = new Map<string, Candidate>()
   const incomplete = new Set<string>()
   const dates = new Map(ctx.codes.map((code) => [code.textId, code.asOf]))
-  const structures = new Map<string, ReturnType<typeof readStructure>>()
+  const structures = new Map<string, ReturnType<typeof inspectTarget>>()
   const signals = { fort: 0, moyen: 0, faible: 0 }
   const signalRanks = ['faible', 'moyen', 'fort']
   let articles = 0
@@ -319,10 +344,21 @@ function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
           incomplete.add(source.id)
           continue
         }
-        const structure = structures.get(target.id) ?? readStructure(target)
-        structures.set(target.id, structure)
+        const inspected = structures.get(target.id) ?? inspectTarget(target)
+        structures.set(target.id, inspected)
+        const { structure, afterTables, alternative } = inspected
         const result = readPath(structure, path)
         if (result.present) continue
+        if (
+          afterTables &&
+          !path.some((part) => part.endsWith(' alinéa')) &&
+          readPath(afterTables, path).present
+        )
+          continue
+        if (alternative && readPath(alternative, path).present) {
+          incomplete.add(source.id)
+          continue
+        }
         const citation = excerptAround(paragraph, ref.start, ref.end)
         const hints = hintsAround(paragraph, ref.start, ref.end).filter((h) => HISTORICAL.has(h.id))
         const self = ref.implicit ? "Le rattachement à l'article citant est implicite." : ''
