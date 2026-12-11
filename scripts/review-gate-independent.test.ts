@@ -487,6 +487,11 @@ describe('porte', () => {
     const result = evaluate(state({ comments: [older, erased] }), ctx)
     expect(result.state).toBe('pending')
     expect(result.reason).toContain('commentaire plus récent modifié')
+    // Un retrait de la même seconde que le verdict, modifié pour effacer son marqueur, ne le rétablit pas non plus.
+    const sameSecond = { ...erased, createdAt: older.createdAt }
+    expect(evaluate(state({ comments: [older, sameSecond] }), ctx).reason).toContain(
+      'commentaire plus récent modifié',
+    )
     // Un commentaire modifié plus ancien que le verdict ne compte pas.
     const before = { ...erased, createdAt: '2026-12-11T08:00:00Z' }
     expect(evaluate(state({ comments: [before, older] }), ctx).state).toBe('success')
@@ -760,6 +765,7 @@ describe('mesures du pilote', () => {
     reviewer_family: 'openai',
     decision: 'approve',
     latency_minutes: 10,
+    reviewed_at: '2026-12-11T10:00:00Z',
     coderabbit_compared: true,
     defects: [],
     llm_findings: { total: 2, accepted: 2, blocking_rejected: 0 },
@@ -859,6 +865,20 @@ describe('mesures du pilote', () => {
     const report = pilotReport([first, second], 'corpus', C)
     expect(report.measures.realPrs).toBe(1)
     expect(report.measures.latencyMedianMinutes).toBe(10)
+    // La révision initiale est retenue même si sa ligne a été consignée après celle de la révision corrigée.
+    const corrected = entry({ pr: 51, latency_minutes: 500, reviewed_at: '2026-12-12T10:00:00Z' })
+    const initial = entry({ pr: 51 })
+    expect(pilotReport([corrected, initial], 'corpus', C).measures.latencyMedianMinutes).toBe(10)
+  })
+
+  test('une même révision relue sous deux versions de consigne n’est pas un doublon', () => {
+    const first = entry({ pr: 52 })
+    const second = { ...first, consigne_sha256: 'e'.repeat(64) }
+    const { entries, errors } = parseJournal([first, second].map((e) => JSON.stringify(e)).join('\n'))
+    expect(errors).toEqual([])
+    expect(entries).toHaveLength(2)
+    const bad = { ...entry({ pr: 53 }), reviewed_at: '11/12/2026' }
+    expect(parseJournal(JSON.stringify(bad)).errors.join('\n')).toContain('reviewed_at')
   })
 
   test('journal validé : comparaison CodeRabbit explicite, lignes invalides et doublons écartés', () => {

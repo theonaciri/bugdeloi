@@ -44,7 +44,9 @@ Quand `corpus-check` est vert, ces points sont acquis. Ne les signale que si le 
    - la ligne citée est une ligne **ajoutée ou modifiée** du diff (un défaut antérieur à la PR n'est pas une
      remarque, sauf si la PR le recopie). Quand le défaut vient d'une **suppression** (un test à l'égalité d'un
      seuil retiré, par exemple), cite la ligne de contexte la plus proche côté tête et recopie la ligne supprimée
-     dans `evidence` ;
+     dans `evidence`. Si le fichier est **entièrement supprimé**, il
+     n'a plus de ligne côté tête : cite la ligne supprimée dans la version de base avec `"side": "base"`, et
+     recopie-la dans `evidence` ;
    - le défaut se lit dans le diff ou la fiche fournie, sans supposition sur un fichier que tu n'as pas ;
    - la règle citée existe et dit bien ce que tu lui fais dire ;
    - un lecteur juriste attentif signalerait ce point.
@@ -164,7 +166,8 @@ Recopie du dossier `repository`, `pr`, `head_sha`, `base_sha`, `diff_sha256`, `c
 `consigne_sha256`.
 
 - `decision` vaut `approve` seulement s'il n'y a ni remarque `bloquant` ou `majeur`, ni entrée dans `injection`.
-- Chaque remarque donne `file` et `line` (ligne de la version de tête), `claim` (une phrase factuelle, sans
+- Chaque remarque donne `file` et `line` (ligne de la version de tête ; de la base avec `"side": "base"` pour un fichier
+  entièrement supprimé), `claim` (une phrase factuelle, sans
   adjectif), `evidence`, `fix` (le correctif concret : texte de remplacement, test à ajouter, entrée à créer).
 - `summary` : trois phrases au plus, ce que fait la PR et ce qui bloque.
 - Vocabulaire : « candidat », « niveau N2 », « reproduit », et aucun terme de la liste interdite d'AGENTS.md

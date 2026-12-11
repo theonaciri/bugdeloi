@@ -145,8 +145,19 @@ reste la porte de cette PR. Le passage d'une consigne en mode actif se fait par 
   les fiches de `main`. Un défaut qui n'apparaît qu'avec un autre fichier échappe à la relecture ; la consigne
   demande alors `abstain` ou une remarque `mineur` avec la question.
 - **Suppressions de commentaires.** GitHub ne dit pas quel commentaire a été supprimé. Toute suppression d'un
-  commentaire d'un compte autre qu'un robot, après le dernier verdict, demande un nouveau verdict. Un
-  commentaire masqué ne lance aucun passage : la minuterie le rattrape.
+  commentaire d'un compte autre qu'un robot, après le dernier verdict ou dans la même seconde, demande un nouveau
+  verdict. Un commentaire masqué ne lance aucun passage : la minuterie le rattrape.
+- **Commentaires modifiés.** Un commentaire du dépôt modifié demande un nouveau verdict s'il est le dernier
+  verdict, ou s'il a été créé après lui ou dans la même seconde (GitHub date à la seconde et ne garde pas
+  l'historique des marqueurs). Un commentaire créé avant le dernier verdict, modifié ensuite, ne change rien : il
+  ne peut pas devenir le dernier verdict, puisque sa date de création ne change pas.
+- **Périodes de mesure du pilote.** Une période est identifiée par l'empreinte de la consigne : revenir à un texte
+  déjà mesuré rouvre sa période et ses anciennes lignes. Pour repartir de zéro, ajouter une ligne datée à la
+  consigne (voir [pilote](pilote.md#journal)). Sans effet sur les statuts, la porte étant informative.
+- **Permission `actions: read`.** Le job lit `checkSuite.workflowRun` pour vérifier que chaque contrôle exigé vient
+  du bon workflow de GitHub Actions, et pas d'un job homonyme ajouté par une PR. GitHub refuse ce champ sans
+  `actions: read`. La permission est en lecture seule ; la retirer obligerait à abandonner ce contrôle de
+  provenance.
 - **Coût en appels.** Chaque passage coûte deux listes des PR ouvertes, puis, par PR jugée, une requête GraphQL
   et deux comparaisons (fichiers, diff), plus un appel par revue « garde-fous approuvés ». Le statut n'est écrit
   que s'il change. Le jeton Actions est partagé avec la garde CodeRabbit (1 000 appels par heure).

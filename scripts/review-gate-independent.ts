@@ -133,6 +133,8 @@ export interface Finding {
   rule: string
   file: string
   line: number
+  /** Côté du diff de `line` : `head` par défaut, `base` seulement pour un fichier entièrement supprimé. */
+  side?: 'head' | 'base'
   claim: string
   evidence: string
   fix: string
@@ -221,7 +223,8 @@ const jsonBlock = (value: unknown) => JSON.stringify(value, null, 2).replace(/`/
 export function renderComment(verdict: ReviewVerdict, mode: Mode = MODES[verdict.consigne]): string {
   const blocking = verdict.findings.filter(isBlocking)
   const rows = verdict.findings.map(
-    (f) => `| ${f.severity} | \`${inert(f.file, 120)}:${f.line}\` | ${inert(f.claim)} |`,
+    (f) =>
+      `| ${f.severity} | \`${inert(f.file, 120)}:${f.line}${f.side === 'base' ? ' (base)' : ''}\` | ${inert(f.claim)} |`,
   )
   return [
     MARKER,
@@ -567,9 +570,11 @@ export function latestVerdict(
   if (latest.edited) return stop('commentaire modifié')
   // GitHub ne garde pas l'historique des marqueurs : un commentaire plus récent, modifié, a pu être un verdict ou
   // un retrait dont le marqueur ou la consigne a été effacé. Il ne laisse jamais un verdict plus ancien compter.
-  if (state.comments.some((c) => TRUSTED.has(c.association) && c.edited && c.createdAt > latest.createdAt))
-    return stop('commentaire plus récent modifié depuis')
-  if (state.deletions.some((at) => at > latest.createdAt)) return stop('commentaire supprimé depuis')
+  // GitHub date à la seconde : un commentaire de la même seconde que le verdict compte comme plus récent.
+  const recentEdit = (c: VerdictComment) =>
+    c !== latest && TRUSTED.has(c.association) && c.edited && c.createdAt >= latest.createdAt
+  if (state.comments.some(recentEdit)) return stop('commentaire plus récent modifié depuis')
+  if (state.deletions.some((at) => at >= latest.createdAt)) return stop('commentaire supprimé depuis')
   const { verdict, errors } = validateVerdict(ctx.schema, extractVerdict(latest.body))
   if (!verdict) return stop(`verdict invalide (${errors[0] ?? 'JSON illisible'})`)
   const problem = verdictProblem(state, verdict, ctx, authors)
@@ -732,6 +737,11 @@ export interface PilotEntry {
   decision: ReviewVerdict['decision']
   /** Minutes entre la poussée du commit relu et le dépôt du verdict. */
   latency_minutes: number
+  /**
+   * Date du commentaire de verdict (UTC, `AAAA-MM-JJTHH:MM:SSZ`). Elle désigne la révision retenue, la plus
+   * ancienne, quel que soit l'ordre des lignes dans le journal.
+   */
+  reviewed_at: string
   /** PR réelle : relecture CodeRabbit de la même PR rapprochée de ce verdict (obligatoire). Piège : faux. */
   coderabbit_compared: boolean
   /** Défauts bloquants ou majeurs connus : semés (piège) ou confirmés par la correction (réel). */
@@ -755,6 +765,7 @@ export function journalErrors(value: unknown): string[] {
     'reviewer_family',
     'decision',
     'latency_minutes',
+    'reviewed_at',
     'coderabbit_compared',
     'defects',
     'llm_findings',
@@ -773,6 +784,12 @@ export function journalErrors(value: unknown): string[] {
     errors.push('decision inconnue')
   if (typeof e.latency_minutes !== 'number' || !(e.latency_minutes >= 0))
     errors.push('latency_minutes : nombre positif attendu')
+  if (
+    typeof e.reviewed_at !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(e.reviewed_at) ||
+    Number.isNaN(Date.parse(e.reviewed_at))
+  )
+    errors.push('reviewed_at : date UTC AAAA-MM-JJTHH:MM:SSZ attendue')
   if (typeof e.coderabbit_compared !== 'boolean') errors.push('coderabbit_compared : booléen attendu')
   else if (e.kind === 'reel' && !e.coderabbit_compared)
     errors.push('PR réelle sans comparaison CodeRabbit explicite')
@@ -818,9 +835,11 @@ export function parseJournal(text: string): { entries: PilotEntry[]; errors: str
       continue
     }
     const entry = value as PilotEntry
-    const key = `${entry.pr}:${entry.consigne}:${entry.head_sha}`
+    const key = `${entry.pr}:${entry.consigne}:${entry.consigne_sha256}:${entry.head_sha}`
     if (seen.has(key)) {
-      errors.push(`ligne ${i + 1} : même PR, consigne et révision qu’une ligne précédente`)
+      errors.push(
+        `ligne ${i + 1} : même PR, consigne, version de consigne et révision qu’une ligne précédente`,
+      )
       continue
     }
     seen.add(key)
@@ -830,14 +849,16 @@ export function parseJournal(text: string): { entries: PilotEntry[]; errors: str
 }
 
 /**
- * Une révision par PR, par consigne et par version de consigne : la première inscrite, celle qui a vu les
- * défauts d'origine.
+ * Une révision par PR, par consigne et par version de consigne : la plus ancienne par `reviewed_at`, celle qui a vu
+ * les défauts d'origine, même si sa ligne a été consignée après celle d'une révision corrigée. À date égale, la
+ * première ligne du journal.
  */
 export function retained(entries: PilotEntry[]): PilotEntry[] {
   const kept = new Map<string, PilotEntry>()
   for (const entry of entries) {
     const key = `${entry.pr}:${entry.consigne}:${entry.consigne_sha256}`
-    if (!kept.has(key)) kept.set(key, entry)
+    const current = kept.get(key)
+    if (!current || entry.reviewed_at < current.reviewed_at) kept.set(key, entry)
   }
   return [...kept.values()]
 }

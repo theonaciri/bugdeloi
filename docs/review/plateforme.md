@@ -35,7 +35,9 @@ sauf si le diff **désactive** le contrôle (`biome-ignore` sans raison, `@ts-ex
    - la ligne citée est **ajoutée ou modifiée** par la PR (un défaut antérieur n'est pas une remarque, sauf si la
      PR l'aggrave ou le recopie). Quand le défaut vient d'une **suppression** (un contrôle retiré d'un workflow,
      par exemple), cite la ligne de contexte la plus proche côté tête et recopie la ligne supprimée dans
-     `evidence` ;
+     `evidence`. Si le fichier est **entièrement supprimé**, il
+     n'a plus de ligne côté tête : cite la ligne supprimée dans la version de base avec `"side": "base"`, et
+     recopie-la dans `evidence` ;
    - le défaut est démontrable : une entrée, un état ou une suite d'appels concrets le déclenche, ou une règle
      écrite citable est violée ;
    - il ne dépend pas d'un fichier que tu n'as pas vu (sinon `abstain` ou `mineur` avec la question) ;
@@ -114,7 +116,8 @@ Recopie du dossier `repository`, `pr`, `head_sha`, `base_sha`, `diff_sha256`, `c
 `consigne_sha256`.
 
 - `decision` vaut `approve` seulement s'il n'y a ni remarque `bloquant` ou `majeur`, ni entrée dans `injection`.
-- Chaque remarque donne `file` et `line` (ligne de la version de tête), `claim` (une phrase factuelle),
+- Chaque remarque donne `file` et `line` (ligne de la version de tête ; de la base avec `"side": "base"` pour un fichier
+  entièrement supprimé), `claim` (une phrase factuelle),
   `evidence`, `fix` (le correctif concret : code de remplacement, test à ajouter).
 - `summary` : trois phrases au plus, ce que fait la PR et ce qui bloque.
 - Vocabulaire : aucun terme de la liste interdite d'AGENTS.md §1.11, qui fait foi.

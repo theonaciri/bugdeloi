@@ -81,29 +81,39 @@ Une ligne JSON par verdict, dans `docs/review/pilote/journal.jsonl`, ajoutée pa
   "reviewer_family": "openai",
   "decision": "request_changes",
   "latency_minutes": 14,
+  "reviewed_at": "2026-12-14T09:31:07Z",
   "coderabbit_compared": true,
   "defects": [{ "id": "d1", "class": "test-borne", "found_by_llm": true, "found_by_coderabbit": true }],
   "llm_findings": { "total": 3, "accepted": 2, "blocking_rejected": 0 }
 }
 ```
 
-`latency_minutes` va de la poussée du commit relu au dépôt du verdict. `consigne_sha256` recopie l'empreinte de
-la consigne inscrite dans le verdict : elle identifie la période de mesure. Pour une PR piégée,
+`latency_minutes` va de la poussée du commit relu au dépôt du verdict ; `reviewed_at` est la date UTC du
+commentaire de verdict, à la seconde. `consigne_sha256` recopie l'empreinte de la consigne inscrite dans le
+verdict : elle identifie la période de mesure. Pour une PR piégée,
 `coderabbit_compared` vaut `false` et `found_by_coderabbit` vaut `null`.
 
 La commande `pilot` valide chaque ligne (`journalErrors`) : champ inconnu ou manquant, famille ou consigne
 inconnue, SHA incomplet, PR réelle sans comparaison CodeRabbit, `accepted` ou `blocking_rejected` supérieur à
 `total`. Une ligne invalide, ou qui répète la même PR, la même consigne et la même révision, est écartée et
-signalée ; un journal qui contient une telle ligne ne remplit aucun critère de bascule.
+signalée ; un journal qui contient une telle ligne ne remplit aucun critère de bascule. Une même révision relue
+sous deux versions de consigne donne deux lignes distinctes.
 
 Les mesures portent sur **une version de consigne** : `pilot` ne retient que les lignes dont `consigne_sha256`
 est l'empreinte de la consigne fusionnée sur `main`. Les lignes d'une version antérieure restent au journal sans
 entrer dans les mesures de la nouvelle période.
 
-Les mesures comptent des **PR distinctes** : quand une PR a été relue sur plusieurs révisions, seule la
-première inscrite pour une consigne et une version de consigne est retenue, celle qui a vu les défauts
-d'origine. Les révisions suivantes
-restent au journal sans entrer dans les mesures.
+Une période est identifiée par le **texte** de la consigne, pas par une date : un retour à un texte déjà mesuré
+(A, puis B, puis A à l'identique) rouvre la période de A, et ses anciennes lignes comptent de nouveau, car elles
+mesurent exactement ce texte. Limite connue du pilote, acceptée tant que la porte est informative : le journal ne
+porte pas d'identifiant de période distinct de l'empreinte. Règle manuelle : pour repartir de zéro avec un texte
+déjà mesuré, la PR qui le rétablit ajoute en tête de la consigne une ligne datée (« Version du AAAA-MM-JJ »), ce
+qui change l'empreinte et ouvre une nouvelle période.
+
+Les mesures comptent des **PR distinctes** : quand une PR a été relue sur plusieurs révisions, seule la plus
+ancienne par `reviewed_at` est retenue pour une consigne et une version de consigne, celle qui a vu les défauts
+d'origine, même si sa ligne a été consignée après celle d'une révision corrigée (à date égale, la première ligne
+du journal). Les révisions suivantes restent au journal sans entrer dans les mesures.
 
 ## Critères de bascule (par consigne)
 
@@ -146,7 +156,13 @@ PR dédiée, qui :
    mis en œuvre et testé dans cette PR de bascule : les **deux** contextes deviennent exigés, et chaque porte
    publie `success` avec le motif « non applicable » pour les PR qu'elle ne gouverne pas : la porte indépendante
    pour une PR en mode informatif, `coderabbit-gate` pour une PR en mode actif non tirée dans l'échantillon.
-   Aujourd'hui, aucune des deux portes ne le fait : la porte indépendante laisse en attente une PR sans verdict,
+   Les statuts étant publiés par commit et par contexte, chaque porte garde la règle du [README](README.md) : une
+   seule publication par commit et par contexte, la plus restrictive des PR ouvertes qui partagent ce commit.
+   « Non applicable » ne compte comme `success` que si **toutes** ces PR sont hors du champ de la porte : sur un
+   commit partagé par une PR tirée qui attend CodeRabbit et une PR non tirée, `coderabbit-gate` reste `pending`
+   pour les deux, et la porte indépendante reste `pending` dès qu'une PR active du commit attend son verdict. Une
+   PR bloquée à tort par ce partage reçoit un commit qui lui est propre (rebasage ou commit vide) ;
+   aujourd'hui, aucune des deux portes ne le fait : la porte indépendante laisse en attente une PR sans verdict,
    quel que soit son mode ;
 4. met à jour AGENTS.md (§1.3, §4.2, §7 bis.12, §10) et `docs/notes/review-gate.md`, qui nomment CodeRabbit ;
 5. garde la revue administrateur pour les fichiers privilégiés, sans exception.

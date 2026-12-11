@@ -65,12 +65,18 @@
   ses consignes est en pilote.
   Correctifs après la revue CodeRabbit de la PR #322 : fin de la CI captée par `workflow_run` (GitHub ne déclenche
   pas `check_run` pour les contrôles d'Actions) et permission `actions: read` ; un commentaire du dépôt modifié
-  après le dernier verdict demande un nouveau verdict (marqueur effacé) ; clés héritées du prototype refusées par
-  le schéma ; PR fermées écartées et brouillon relu avant publication ; `bundle` et `post` refusent une consigne
+  demande un nouveau verdict s'il est le dernier verdict ou s'il a été créé après lui, ou dans la même seconde
+  (marqueur effacé) ; un commentaire plus ancien que le dernier verdict, modifié ensuite, n'en demande pas ; clés
+  héritées du prototype refusées par le schéma ; PR fermées écartées et brouillon relu avant publication ; `bundle` et `post` refusent une consigne
   que la PR n'exige pas, `post` refuse un commentaire de plus de 65 536 caractères ; fiches de `main` retrouvées
   par le titre des traductions modifiées ; journal du pilote lié à l'empreinte de la consigne (une version = une
   période de mesure) et couverture du catalogue de pièges exigée ; ancrage des remarques sur une suppression ;
   cohabitation des deux portes dans les contrôles exigés décrite pour la PR de bascule.
+  Deuxième revue CodeRabbit de la PR #322 : révision retenue au pilote choisie par `reviewed_at` (date du verdict)
+  et non par l'ordre des lignes ; une même révision relue sous deux versions de consigne n'est plus un doublon ;
+  ancre `"side": "base"` pour un fichier entièrement supprimé ; statut d'un commit partagé décrit pour la bascule ;
+  `actions: read` conservée (périmètre minimal de la provenance des contrôles) et justifiée. Limite connue : un
+  retour à un texte de consigne déjà mesuré rouvre sa période (règle manuelle : ligne datée dans la consigne).
 
 - 2026-12-10 : **Mettre en avant les outils publics sur le site.** Accueil, navigation, pied de page et
   `/perspectives` mènent à `/editeur`, `/controle`, `/impact` et `/api/v1/reference`. Le filtre de
