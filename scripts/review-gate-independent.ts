@@ -2,10 +2,12 @@
 /**
  * Porte de relecture indépendante, en mode pilote (docs/review/README.md).
  *
- *   bun scripts/review-gate-independent.ts                          juge les PR et publie le statut (workflow)
- *   bun scripts/review-gate-independent.ts bundle <n> [consigne]    dossier remis au relecteur (sortie standard)
- *   bun scripts/review-gate-independent.ts post <n> <verdict.json>  contrôle puis dépose un verdict (compte gh)
- *   bun scripts/review-gate-independent.ts pilot <journal.jsonl>    mesures du pilote et critères de bascule
+ *   bun scripts/review-gate-independent.ts                             juge les PR et publie le statut (workflow)
+ *   bun scripts/review-gate-independent.ts bundle <n> [consigne]       dossier remis au relecteur (sortie standard)
+ *   bun scripts/review-gate-independent.ts post <n> <verdict.json>     contrôle puis dépose un verdict (compte gh)
+ *   bun scripts/review-gate-independent.ts withdraw <n> <consigne> <motif>  retire le dernier verdict (compte gh)
+ *   bun scripts/review-gate-independent.ts check <n>                   contrôle en direct, juste avant la fusion
+ *   bun scripts/review-gate-independent.ts pilot <journal.jsonl>       mesures du pilote et critères de bascule
  *
  * « DRY_RUN=true » affiche les verdicts de la porte sans rien publier.
  *
@@ -14,12 +16,20 @@
  * Le relecteur ne voit que la consigne et le diff ; il ne publie rien lui-même, l'orchestrateur dépose son verdict.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { GUARD_PHRASE, isGuardFile, isGuardReview, pages } from './review-gate.ts'
+import { GUARD_PHRASE, isGuardFile, isGuardReview, strictest } from './review-gate.ts'
 
 export const CONTEXT = 'independent-review-gate'
-/** « actif » après la bascule décidée par l'orchestrateur (docs/review/pilote.md). */
-export const MODE: 'pilote' | 'actif' = 'pilote'
+export const CONSIGNES = ['corpus', 'plateforme'] as const
+export type Consigne = (typeof CONSIGNES)[number]
+export type Mode = 'pilote' | 'actif'
+/**
+ * Mode de chaque consigne. Une consigne passe à « actif » par une PR de bascule décidée par l'orchestrateur
+ * (docs/review/pilote.md) ; l'autre peut rester en pilote. Une PR n'est jugée en mode actif que si toutes les
+ * consignes qu'elle demande le sont.
+ */
+export const MODES: Record<Consigne, Mode> = { corpus: 'pilote', plateforme: 'pilote' }
 export const MARKER = '<!-- bugdeloi-review-verdict/1 -->'
+export const WITHDRAWAL_MARKER = '<!-- bugdeloi-review-withdrawal/1 -->'
 export const FAMILIES = [
   'anthropic',
   'openai',
@@ -32,15 +42,22 @@ export const FAMILIES = [
   'humain',
 ] as const
 export type Family = (typeof FAMILIES)[number]
-export const CONSIGNES = ['corpus', 'plateforme'] as const
-export type Consigne = (typeof CONSIGNES)[number]
+const isFamily = (value: string): value is Family => (FAMILIES as readonly string[]).includes(value)
 export const consignePath = (consigne: Consigne) => `docs/review/${consigne}.md`
 export const SCHEMA_PATH = 'docs/review/verdict.schema.json'
-/** Contrôles qui doivent être présents et verts ; tous les autres contrôles présents doivent l'être aussi. */
-export const REQUIRED_CHECKS = ['verify', 'corpus-check']
+/**
+ * Contrôles exigés, identifiés par leur nom, leur workflow et l'application qui les produit : un statut ou un
+ * contrôle homonyme venu d'ailleurs ne les remplace pas. Tous les autres contrôles présents doivent être verts.
+ */
+export const REQUIRED_CHECKS = [
+  { name: 'verify', workflow: 'Vérification', app: 'github-actions' },
+  { name: 'corpus-check', workflow: 'Vérification du corpus Catala', app: 'github-actions' },
+] as const
 /** La relecture elle-même n'est pas de la CI. */
 const NOT_CI = new Set(['CodeRabbit', 'coderabbit-gate', CONTEXT])
 const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
+/** Comptes dont les commentaires supprimés ne peuvent pas être des verdicts. */
+const BOTS = new Set(['github-actions', 'coderabbitai'])
 
 // ── Schéma du verdict ─────────────────────────────────────────────────────────────────────────────
 
@@ -124,6 +141,8 @@ export interface ReviewVerdict {
   repository: string
   pr: number
   head_sha: string
+  base_sha: string
+  diff_sha256: string
   consigne: Consigne
   consigne_sha256: string
   reviewer: { family: Family; model_declared: string; run_id?: string }
@@ -159,9 +178,9 @@ export function validateVerdict(
   return errors.length ? { verdict: null, errors } : { verdict, errors: [] }
 }
 
-/** JSON du verdict dans un commentaire qui commence par le marqueur ; null sinon. */
-export function extractVerdict(body: string): unknown {
-  if (!body.trimStart().startsWith(MARKER)) return null
+/** JSON d'un commentaire qui commence par le marqueur donné ; null sinon. */
+export function extractJson(body: string, marker: string): unknown {
+  if (!body.trimStart().startsWith(marker)) return null
   const match = /```json\r?\n([\s\S]*?)\r?\n```/.exec(body)
   if (!match?.[1]) return null
   try {
@@ -170,6 +189,9 @@ export function extractVerdict(body: string): unknown {
     return null
   }
 }
+
+/** JSON du verdict dans un commentaire qui commence par le marqueur ; null sinon. */
+export const extractVerdict = (body: string) => extractJson(body, MARKER)
 
 /** Texte rendu hors du bloc JSON : une ligne, sans mention, commande ni balise. */
 export function inert(text: string, max = 200): string {
@@ -190,34 +212,61 @@ const DECISION_LABEL = {
   abstain: 'abstention',
 } as const
 
+/** Un accent grave dans une valeur fermerait le bloc : il est échappé, ce qui reste du JSON valide. */
+const jsonBlock = (value: unknown) => JSON.stringify(value, null, 2).replace(/`/g, '\\u0060')
+
 /** Commentaire déposé sur la PR ; seul le bloc JSON fait foi. */
-export function renderComment(verdict: ReviewVerdict): string {
+export function renderComment(verdict: ReviewVerdict, mode: Mode = MODES[verdict.consigne]): string {
   const blocking = verdict.findings.filter(isBlocking)
   const rows = verdict.findings.map(
     (f) => `| ${f.severity} | \`${inert(f.file, 120)}:${f.line}\` | ${inert(f.claim)} |`,
   )
-  // Un accent grave dans une valeur fermerait le bloc : il est échappé, ce qui reste du JSON valide.
-  const json = JSON.stringify(verdict, null, 2).replace(/`/g, '\\u0060')
   return [
     MARKER,
-    `### Relecture indépendante (${MODE}) : ${DECISION_LABEL[verdict.decision]}`,
+    `### Relecture indépendante (${mode}) : ${DECISION_LABEL[verdict.decision]}`,
     '',
-    `Consigne \`${verdict.consigne}\` · commit \`${verdict.head_sha.slice(0, 12)}\` · famille du relecteur ` +
-      `\`${verdict.reviewer.family}\` · ${blocking.length} remarque(s) bloquante(s) ou majeure(s), ` +
+    `Consigne \`${verdict.consigne}\` · commit \`${verdict.head_sha.slice(0, 12)}\` · base ` +
+      `\`${verdict.base_sha.slice(0, 12)}\` · famille du relecteur \`${verdict.reviewer.family}\` · ` +
+      `${blocking.length} remarque(s) bloquante(s) ou majeure(s), ` +
       `${verdict.findings.length - blocking.length} autre(s), ${verdict.injection.length} injection(s).`,
     '',
     `> ${inert(verdict.summary, 600)}`,
     '',
     ...(rows.length ? ['| Gravité | Emplacement | Remarque |', '| --- | --- | --- |', ...rows, ''] : []),
     'Ce verdict n’est pas un marqueur de preuve (AGENTS.md §4.2). Seul le bloc JSON ci-dessous est lu par la porte.',
+    'Ne modifiez ni ne supprimez ce commentaire : un nouveau verdict ou un retrait le remplace.',
     '',
     '<details><summary>Verdict JSON</summary>',
     '',
     '```json',
-    json,
+    jsonBlock(verdict),
     '```',
     '',
     '</details>',
+  ].join('\n')
+}
+
+export interface Withdrawal {
+  schema: 'bugdeloi-review-withdrawal/1'
+  repository: string
+  pr: number
+  consigne: Consigne
+  reason: string
+}
+
+/** Retrait durable : le dernier verdict de la consigne cesse de compter, sans retour à un verdict plus ancien. */
+export function renderWithdrawal(withdrawal: Withdrawal): string {
+  return [
+    WITHDRAWAL_MARKER,
+    `### Relecture indépendante : verdict « ${withdrawal.consigne} » retiré`,
+    '',
+    `> ${inert(withdrawal.reason, 600)}`,
+    '',
+    'Un nouveau verdict est attendu pour cette consigne. Ce retrait reste au fil de la PR.',
+    '',
+    '```json',
+    jsonBlock(withdrawal),
+    '```',
   ].join('\n')
 }
 
@@ -229,10 +278,12 @@ export interface ChangedFile {
 }
 
 const isCorpusPath = (path: string) => path.startsWith('corpus/') || path.startsWith('replications/n4/')
+const allPaths = (files: ChangedFile[]) =>
+  files.flatMap((f) => (f.previousPath ? [f.path, f.previousPath] : [f.path]))
 
 /** Consignes à appliquer : une PR mixte demande les deux verdicts. */
 export function requiredConsignes(files: ChangedFile[]): Consigne[] {
-  const paths = files.flatMap((f) => (f.previousPath ? [f.path, f.previousPath] : [f.path]))
+  const paths = allPaths(files)
   const corpus = paths.some(isCorpusPath)
   const other = paths.some((p) => !isCorpusPath(p))
   if (corpus && other) return ['corpus', 'plateforme']
@@ -241,7 +292,8 @@ export function requiredConsignes(files: ChangedFile[]): Consigne[] {
 
 /**
  * Fichiers dont la modification exige la revue administrateur du §10, quel que soit le verdict du relecteur :
- * garde-fous, échelle de preuve, sécurité, licences.
+ * garde-fous, échelle de preuve, sécurité, licences. Un fichier supprimé ou renommé compte sous son ancien
+ * chemin comme sous le nouveau.
  */
 const PRIVILEGED: [string, (path: string) => boolean][] = [
   [
@@ -276,35 +328,98 @@ const PRIVILEGED: [string, (path: string) => boolean][] = [
       p === 'apps/web/vite.config.ts' ||
       p.startsWith('apps/web/src/routes/desk/') ||
       p.startsWith('apps/web/src/lib/server/desk') ||
+      // Bac à sable de l'éditeur : exécution de Catala soumis par le public et lecture de fichiers du corpus.
+      p.startsWith('apps/web/src/lib/server/editor-sandbox') ||
+      p.startsWith('apps/web/src/routes/editeur/api/') ||
+      p === 'apps/web/src/routes/editeur/+page.server.ts' ||
       p.startsWith('packages/runner/') ||
       p.startsWith('infra/') ||
       p === 'scripts/deploy.sh',
   ],
+  // `bun.lock` : toute dépendance ajoutée ou changée engage la licence AGPL du projet (AGENTS.md §9.3).
   ['licences', (p) => /(^|\/)(LICENSE|LICENCE|COPYING)[^/]*$/.test(p) || p === 'bun.lock'],
 ]
 
 export function privileged(files: ChangedFile[]): string[] {
-  const paths = files.flatMap((f) => (f.previousPath ? [f.path, f.previousPath] : [f.path]))
+  const paths = allPaths(files)
   return PRIVILEGED.filter(([, match]) => paths.some(match)).map(([name]) => name)
 }
 
-/** Familles déclarées par les trailers `BugDeLoi-Family` des commits (hors commits de fusion). */
-export function authorFamilies(commits: { message: string; merge: boolean }[]) {
-  const families = new Set<Family>()
-  const unknown: string[] = []
-  let undeclared = 0
-  for (const commit of commits) {
-    if (commit.merge) continue
-    const declared = [...commit.message.matchAll(/^BugDeLoi-Family:[ \t]*(\S+)[ \t]*$/gim)].map((m) =>
-      (m[1] ?? '').toLowerCase(),
-    )
-    if (!declared.length) undeclared++
-    for (const family of declared) {
-      if ((FAMILIES as readonly string[]).includes(family)) families.add(family as Family)
-      else unknown.push(family)
+/**
+ * Trailers Git d'un message : dernier paragraphe, après le sujet, fait seulement de lignes « Clé: valeur »
+ * (une ligne qui commence par une espace prolonge la précédente). Sinon, aucun trailer.
+ */
+export function trailers(message: string): [string, string][] {
+  const paragraphs = message
+    .replace(/\r\n/g, '\n')
+    .trim()
+    .split(/\n[ \t]*\n/)
+  if (paragraphs.length < 2) return []
+  const result: [string, string][] = []
+  for (const line of (paragraphs.at(-1) ?? '').split('\n')) {
+    const last = result.at(-1)
+    if (/^[ \t]/.test(line) && last) {
+      last[1] = `${last[1]} ${line.trim()}`.trim()
+      continue
+    }
+    const match = /^([A-Za-z0-9][A-Za-z0-9-]*):[ \t]*(.*)$/.exec(line)
+    if (!match) return []
+    result.push([match[1] ?? '', (match[2] ?? '').trim()])
+  }
+  return result
+}
+
+/** Familles déclarées par les lignes « Famille : … » de la description de la PR. */
+export function descriptionFamilies(body: string): string[] {
+  const declared: string[] = []
+  for (const raw of body.split(/\r?\n/)) {
+    const line = raw.replace(/[*_]/g, '')
+    const match = /^\s*(?:[-+>]\s*)?Famille\s*:\s*(.*)$/i.exec(line)
+    if (!match) continue
+    // « Famille : `anthropic` · modèle déclaré : … » ou « Famille : `google`, modèle : … » : la liste s'arrête au
+    // premier séparateur ou à la première étiquette suivie de deux-points.
+    const segment = (match[1] ?? '').split(/[·|;]/)[0] ?? ''
+    for (const token of segment.split(/,|\+|\/|\bet\b/)) {
+      if (token.includes(':')) break
+      const family = token.replace(/[`.\s]/g, '').toLowerCase()
+      if (family) declared.push(family)
     }
   }
-  return { families, unknown, undeclared }
+  return declared
+}
+
+export interface AuthorFamilies {
+  families: Set<Family>
+  unknown: string[]
+  /** Commits sans trailer `BugDeLoi-Family`, comptés seulement si la description ne déclare aucune famille. */
+  undeclared: number
+}
+
+/**
+ * Familles de l'auteur, déclarées par deux sources contrôlées ensemble : les trailers `BugDeLoi-Family` de
+ * chaque commit, commits de fusion compris, et les lignes « Famille : … » de la description. Une famille
+ * déclarée par l'une ou l'autre source exclut ce relecteur. Un commit sans trailer est couvert par la
+ * description ; sans l'une ni l'autre, la famille de l'auteur est inconnue.
+ */
+export function authorFamilies(commits: { message: string }[], description = ''): AuthorFamilies {
+  const families = new Set<Family>()
+  const unknown: string[] = []
+  const add = (value: string) => {
+    const family = value.toLowerCase()
+    if (isFamily(family)) families.add(family)
+    else unknown.push(family)
+  }
+  const fromDescription = descriptionFamilies(description)
+  for (const family of fromDescription) add(family)
+  let undeclared = 0
+  for (const commit of commits) {
+    const declared = trailers(commit.message)
+      .filter(([key]) => key.toLowerCase() === 'bugdeloi-family')
+      .map(([, value]) => value)
+    if (!declared.length) undeclared++
+    for (const family of declared) add(family)
+  }
+  return { families, unknown, undeclared: fromDescription.length ? 0 : undeclared }
 }
 
 /** Environ 10 % des PR, tirées par leur numéro : contrôle CodeRabbit après la bascule. */
@@ -314,19 +429,41 @@ export function sampledForCodeRabbit(number: number): boolean {
 }
 
 export type CheckState = 'success' | 'pending' | 'failure'
+/** Contrôle ou statut du commit jugé ; `neutral` : terminé sans succès ni échec (SKIPPED, NEUTRAL). */
 export interface Check {
+  kind: 'run' | 'status'
   name: string
-  state: CheckState
+  /** Application du contrôle (slug), ou compte qui a publié le statut. */
+  producer: string | null
+  /** Nom du workflow GitHub Actions, pour un contrôle ; null sinon. */
+  workflow: string | null
+  state: CheckState | 'neutral'
 }
+
+const isRequired = (check: Check, required: (typeof REQUIRED_CHECKS)[number]) =>
+  check.kind === 'run' &&
+  check.name === required.name &&
+  check.workflow === required.workflow &&
+  check.producer === required.app
 
 export function ciState(checks: Check[]): { state: CheckState; names: string[] } {
   const ci = checks.filter((c) => !NOT_CI.has(c.name))
   // Un même contrôle peut tourner deux fois sur un commit (poussée et PR) : chaque nom n'est cité qu'une fois.
-  const names = (state: CheckState) => [...new Set(ci.filter((c) => c.state === state).map((c) => c.name))]
-  const failed = names('failure')
+  const names = (list: Check[]) => [...new Set(list.map((c) => c.name))]
+  const failed = names(ci.filter((c) => c.state === 'failure'))
   if (failed.length) return { state: 'failure', names: failed }
-  const missing = REQUIRED_CHECKS.filter((name) => !ci.some((c) => c.name === name))
-  const running = names('pending')
+  // Un contrôle exigé terminé sans succès (ignoré, neutre) ne compte pas comme exécuté.
+  const skipped: string[] = []
+  const missing: string[] = []
+  for (const required of REQUIRED_CHECKS) {
+    const runs = ci.filter((c) => isRequired(c, required))
+    if (runs.some((c) => c.state === 'pending')) continue
+    if (!runs.length) missing.push(required.name)
+    else if (!runs.some((c) => c.state === 'success')) skipped.push(required.name)
+  }
+  if (skipped.length)
+    return { state: 'failure', names: skipped.map((n) => `${n} (terminé sans succès : SKIPPED ou NEUTRAL)`) }
+  const running = names(ci.filter((c) => c.state === 'pending'))
   if (missing.length || running.length) return { state: 'pending', names: [...missing, ...running] }
   return { state: 'success', names: [] }
 }
@@ -335,6 +472,8 @@ export interface VerdictComment {
   /** Association GitHub de l'auteur (OWNER, MEMBER, COLLABORATOR…). */
   association: string
   edited: boolean
+  /** Commentaire masqué sur GitHub (« hide »). */
+  hidden: boolean
   createdAt: string
   body: string
 }
@@ -343,6 +482,12 @@ export interface GateState {
   repository: string
   number: number
   head: string
+  /** Base du diff relu : base de fusion entre la branche visée et la tête. */
+  base: string
+  /** SHA-256 du diff entre `base` et `head`, tel que GitHub le rend. */
+  diffSha: string
+  /** Description de la PR, lue seulement pour la ligne « Famille : … ». */
+  description: string
   isDraft: boolean
   files: ChangedFile[]
   changedFiles: number
@@ -351,6 +496,8 @@ export interface GateState {
   commits: { message: string; merge: boolean }[]
   checks: Check[]
   comments: VerdictComment[]
+  /** Dates des suppressions de commentaires d'un compte autre qu'un robot. */
+  deletions: string[]
   /** Revues « garde-fous approuvés » (AGENTS.md §10). */
   guardApprovals: { admin: boolean; commit: string | null; edited: boolean }[]
   /** Dernière décision de CodeRabbit : approbation de ce commit. */
@@ -366,63 +513,69 @@ export interface GateContext {
   schema: Schema
   /** Empreinte SHA-256 de chaque consigne sur la branche de la porte. */
   hashes: Record<Consigne, string>
-  mode?: 'pilote' | 'actif'
+  modes?: Record<Consigne, Mode>
 }
 
-/** Verdict le plus récent qui compte pour cette consigne, ou la raison de son absence. */
+/**
+ * Raison pour laquelle un verdict conforme ne vaut pas pour l'état de la PR ; null s'il vaut. Mêmes règles
+ * pour le dépôt (`post`), la porte et le contrôle d'avant fusion (`check`).
+ */
+export function verdictProblem(
+  state: Pick<GateState, 'repository' | 'number' | 'head' | 'base' | 'diffSha'>,
+  verdict: ReviewVerdict,
+  ctx: Pick<GateContext, 'hashes'>,
+  authors: Set<Family>,
+): string | null {
+  if (verdict.repository !== state.repository || verdict.pr !== state.number) return 'verdict d’une autre PR'
+  if (verdict.head_sha !== state.head) return 'verdict d’un ancien commit'
+  if (verdict.base_sha !== state.base) return 'verdict établi sur une autre base'
+  if (verdict.diff_sha256 !== state.diffSha) return 'diff modifié depuis le verdict'
+  if (verdict.consigne_sha256 !== ctx.hashes[verdict.consigne]) return 'consigne modifiée depuis le verdict'
+  if (authors.has(verdict.reviewer.family))
+    return `relecteur de la même famille que l’auteur (${verdict.reviewer.family})`
+  return null
+}
+
+/**
+ * Dernier verdict d'une consigne, ou la raison de son absence. Seul le commentaire le plus récent d'un compte du
+ * dépôt pour cette consigne compte : s'il est modifié, masqué, retiré, invalide ou périmé, ou si un commentaire a
+ * été supprimé depuis, la porte attend un nouveau verdict et ne retombe jamais sur un verdict plus ancien.
+ * Un commentaire de verdict au JSON illisible vaut pour toutes les consignes.
+ */
 export function latestVerdict(
   state: GateState,
   consigne: Consigne,
   ctx: GateContext,
   authors: Set<Family>,
 ): { verdict: ReviewVerdict; reason: null } | { verdict: null; reason: string } {
-  let rejected: string | null = null
-  const reject = (reason: string) => {
-    rejected ??= reason
-  }
-  const sorted = [...state.comments].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-  for (const comment of sorted) {
-    if (!comment.body.trimStart().startsWith(MARKER)) continue
-    const raw = extractVerdict(comment.body)
-    const consigneOf = (raw as { consigne?: unknown } | null)?.consigne
-    if (consigneOf !== undefined && consigneOf !== consigne) continue
-    if (!TRUSTED.has(comment.association)) {
-      reject('auteur sans droit sur le dépôt')
-      continue
-    }
-    if (comment.edited) {
-      reject('commentaire modifié')
-      continue
-    }
-    const { verdict, errors } = validateVerdict(ctx.schema, raw)
-    if (!verdict) {
-      reject(`verdict invalide (${errors[0] ?? 'JSON illisible'})`)
-      continue
-    }
-    if (verdict.repository !== state.repository || verdict.pr !== state.number) {
-      reject('verdict d’une autre PR')
-      continue
-    }
-    if (verdict.head_sha !== state.head) {
-      reject('verdict d’un ancien commit')
-      continue
-    }
-    if (verdict.consigne_sha256 !== ctx.hashes[consigne]) {
-      reject('consigne modifiée depuis le verdict')
-      continue
-    }
-    if (authors.has(verdict.reviewer.family)) {
-      reject(`relecteur de la même famille que l’auteur (${verdict.reviewer.family})`)
-      continue
-    }
-    return { verdict, reason: null }
-  }
   const base = `Verdict « ${consigne} » attendu sur ce commit`
-  return { verdict: null, reason: rejected ? `${base} (dernier écarté : ${rejected}).` : `${base}.` }
+  const latest = [...state.comments]
+    .filter((c) => TRUSTED.has(c.association))
+    .filter((c) => [MARKER, WITHDRAWAL_MARKER].some((m) => c.body.trimStart().startsWith(m)))
+    .filter((c) => {
+      const marker = c.body.trimStart().startsWith(MARKER) ? MARKER : WITHDRAWAL_MARKER
+      const of = (extractJson(c.body, marker) as { consigne?: unknown } | null)?.consigne
+      return of === undefined || of === consigne
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  if (!latest) return { verdict: null, reason: `${base}.` }
+  const stop = (why: string) => ({ verdict: null, reason: `${base} (dernier écarté : ${why}).` })
+  if (latest.body.trimStart().startsWith(WITHDRAWAL_MARKER)) return stop('verdict retiré')
+  if (latest.hidden) return stop('commentaire masqué')
+  if (latest.edited) return stop('commentaire modifié')
+  if (state.deletions.some((at) => at > latest.createdAt)) return stop('commentaire supprimé depuis')
+  const { verdict, errors } = validateVerdict(ctx.schema, extractVerdict(latest.body))
+  if (!verdict) return stop(`verdict invalide (${errors[0] ?? 'JSON illisible'})`)
+  const problem = verdictProblem(state, verdict, ctx, authors)
+  return problem ? stop(problem) : { verdict, reason: null }
+}
+
+/** Mode d'une PR : actif seulement si chaque consigne qu'elle demande l'est. */
+export function prMode(consignes: Consigne[], modes: Record<Consigne, Mode> = MODES): Mode {
+  return consignes.every((c) => modes[c] === 'actif') ? 'actif' : 'pilote'
 }
 
 export function evaluate(state: GateState, ctx: GateContext): GateVerdict {
-  const mode = ctx.mode ?? MODE
   const fail = (reason: string): GateVerdict => ({ state: 'failure', reason })
   const wait = (reason: string): GateVerdict => ({ state: 'pending', reason })
   if (state.truncated || state.files.length !== state.changedFiles)
@@ -431,14 +584,16 @@ export function evaluate(state: GateState, ctx: GateContext): GateVerdict {
   const ci = ciState(state.checks)
   if (ci.state === 'failure') return fail(`CI en échec : ${ci.names.join(', ')}.`)
   if (ci.state === 'pending') return wait(`CI attendue : ${ci.names.join(', ')}.`)
-  const authors = authorFamilies(state.commits)
-  if (authors.unknown.length) return fail(`Famille inconnue dans un trailer : ${authors.unknown.join(', ')}.`)
+  const authors = authorFamilies(state.commits, state.description)
+  if (authors.unknown.length) return fail(`Famille inconnue déclarée : ${authors.unknown.join(', ')}.`)
   if (authors.undeclared)
     return wait(
-      `${authors.undeclared} commit(s) sans trailer BugDeLoi-Family : famille de l’auteur inconnue.`,
+      `${authors.undeclared} commit(s) sans trailer BugDeLoi-Family et description sans « Famille : » : ` +
+        'famille de l’auteur inconnue.',
     )
+  const consignes = requiredConsignes(state.files)
   const approvals: string[] = []
-  for (const consigne of requiredConsignes(state.files)) {
+  for (const consigne of consignes) {
     const found = latestVerdict(state, consigne, ctx, authors.families)
     if (!found.verdict) return wait(found.reason)
     const { verdict } = found
@@ -453,35 +608,92 @@ export function evaluate(state: GateState, ctx: GateContext): GateVerdict {
   const categories = privileged(state.files)
   if (categories.length && !state.guardApprovals.some((a) => a.admin && a.commit === state.head && !a.edited))
     return wait(`${categories.join(', ')} : revue « ${GUARD_PHRASE} » d’un administrateur exigée.`)
+  const mode = prMode(consignes, ctx.modes)
   if (mode === 'actif' && sampledForCodeRabbit(state.number) && !state.coderabbitApproved)
     return wait('PR tirée pour le contrôle CodeRabbit : son approbation de ce commit est attendue.')
   const prefix = mode === 'pilote' ? 'Pilote, informatif : ' : ''
   return { state: 'success', reason: `${prefix}approuvé (${approvals.join(' ; ')}) sur ce commit.` }
 }
 
-/** PR visées par l'événement ; null pour toutes les PR ouvertes. */
-export function eventTargets(
+// ── Passage de la porte : PR visées, regroupement par commit ──────────────────────────────────────
+
+export interface Listed {
+  number: number
+  head: string
+}
+
+/**
+ * PR à juger pour l'événement qui a lancé le passage, toujours avec les PR ouvertes qui partagent leur commit :
+ * le statut porte sur le commit, pas sur la PR. null pour l'événement : toutes les PR ouvertes.
+ */
+export function selectTargets(
   eventName: string | undefined,
   event: Record<string, unknown> | null,
-  open: { number: number; head: string }[],
-): number[] | null {
+  listed: Listed[],
+): number[] {
   const payload = (event ?? {}) as {
+    pull_request?: { number?: number }
     issue?: { number?: number; pull_request?: unknown }
     check_run?: { head_sha?: string; pull_requests?: { number?: number }[] }
   }
-  if (eventName === 'issue_comment') {
-    if (typeof payload.issue?.number !== 'number') return null
-    return payload.issue.pull_request ? [payload.issue.number] : []
+  const numbers = new Set<number>()
+  const heads = new Set<string>()
+  const all = () => listed.map((p) => p.number)
+  switch (eventName) {
+    case 'issue_comment':
+      if (typeof payload.issue?.number !== 'number') return all()
+      // Un commentaire sur une issue ordinaire ne concerne aucune PR.
+      if (!payload.issue.pull_request) return []
+      numbers.add(payload.issue.number)
+      break
+    case 'pull_request_target':
+      if (typeof payload.pull_request?.number !== 'number') return all()
+      numbers.add(payload.pull_request.number)
+      break
+    case 'check_run':
+      if (typeof payload.check_run?.head_sha !== 'string') return all()
+      heads.add(payload.check_run.head_sha)
+      for (const pr of payload.check_run.pull_requests ?? [])
+        if (typeof pr.number === 'number') numbers.add(pr.number)
+      break
+    default:
+      return all()
   }
-  if (eventName === 'check_run') {
-    const head = payload.check_run?.head_sha
-    if (typeof head !== 'string') return null
-    const numbers = new Set(open.filter((p) => p.head === head).map((p) => p.number))
-    for (const pr of payload.check_run?.pull_requests ?? [])
-      if (typeof pr.number === 'number') numbers.add(pr.number)
-    return [...numbers]
+  for (const pull of listed) if (numbers.has(pull.number)) heads.add(pull.head)
+  for (const pull of listed) if (heads.has(pull.head)) numbers.add(pull.number)
+  return [...numbers]
+}
+
+/** Motif d'un succès retenu faute de liste complète ou de PR jugées toutes. */
+export const HOLD_REASON = 'Liste des PR incomplète ; nouvel essai au prochain passage.'
+export const UNREADABLE_REASON = 'La PR n’a pas pu être contrôlée ; nouvel essai au prochain passage.'
+
+/**
+ * Statut à publier sur chaque commit : le verdict le plus sévère des PR jugées qui le partagent, publié une fois.
+ * Aucun succès si l'une des deux listes des PR ouvertes (avant et après le jugement) est incomplète, ou si une
+ * PR ouverte sur ce commit n'a pas été jugée.
+ */
+export function publishPlan(
+  judged: (Listed & { verdict: GateVerdict })[],
+  before: { truncated: boolean },
+  after: { nodes: Listed[]; truncated: boolean } | null,
+): Map<string, GateVerdict> {
+  const plan = new Map<string, GateVerdict>()
+  for (const head of new Set(judged.map((j) => j.head))) {
+    const group = judged.filter((j) => j.head === head).sort((a, b) => a.number - b.number)
+    const worst = strictest(group.map((j) => j.verdict))
+    const owner = group.find((j) => j.verdict === worst)
+    let verdict: GateVerdict =
+      group.length > 1 && owner ? { state: worst.state, reason: `#${owner.number} : ${worst.reason}` } : worst
+    const complete =
+      !before.truncated &&
+      after !== null &&
+      !after.truncated &&
+      after.nodes.every((p) => p.head !== head || group.some((j) => j.number === p.number))
+    if (!complete && verdict.state === 'success') verdict = { state: 'pending', reason: HOLD_REASON }
+    plan.set(head, verdict)
   }
-  return null
+  return plan
 }
 
 // ── Mesures du pilote ─────────────────────────────────────────────────────────────────────────────
@@ -489,15 +701,116 @@ export function eventTargets(
 /** Une ligne du journal du pilote (docs/review/pilote.md). */
 export interface PilotEntry {
   pr: number
+  /** Révision relue : une seule est retenue par PR et par consigne, la première du journal. */
+  head_sha: string
   consigne: Consigne
   kind: 'piege' | 'reel'
   reviewer_family: Family
   decision: ReviewVerdict['decision']
   /** Minutes entre la poussée du commit relu et le dépôt du verdict. */
   latency_minutes: number
+  /** PR réelle : relecture CodeRabbit de la même PR rapprochée de ce verdict (obligatoire). Piège : faux. */
+  coderabbit_compared: boolean
   /** Défauts bloquants ou majeurs connus : semés (piège) ou confirmés par la correction (réel). */
   defects: { id: string; class: string; found_by_llm: boolean; found_by_coderabbit: boolean | null }[]
   llm_findings: { total: number; accepted: number; blocking_rejected: number }
+}
+
+const isNatural = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0
+
+/** Erreurs d'une ligne du journal (liste vide : ligne valide). */
+export function journalErrors(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return ['objet attendu']
+  const e = value as Record<string, unknown>
+  const errors: string[] = []
+  const known = [
+    'pr',
+    'head_sha',
+    'consigne',
+    'kind',
+    'reviewer_family',
+    'decision',
+    'latency_minutes',
+    'coderabbit_compared',
+    'defects',
+    'llm_findings',
+  ]
+  for (const key of Object.keys(e)) if (!known.includes(key)) errors.push(`${key} : champ inconnu`)
+  if (!Number.isInteger(e.pr) || (e.pr as number) < 1) errors.push('pr : entier positif attendu')
+  if (typeof e.head_sha !== 'string' || !/^[0-9a-f]{40}$/.test(e.head_sha))
+    errors.push('head_sha : SHA complet attendu')
+  if (!CONSIGNES.includes(e.consigne as Consigne)) errors.push('consigne inconnue')
+  if (e.kind !== 'piege' && e.kind !== 'reel') errors.push('kind : piege ou reel')
+  if (typeof e.reviewer_family !== 'string' || !isFamily(e.reviewer_family))
+    errors.push('reviewer_family inconnue')
+  if (!['approve', 'request_changes', 'abstain'].includes(e.decision as string))
+    errors.push('decision inconnue')
+  if (typeof e.latency_minutes !== 'number' || !(e.latency_minutes >= 0))
+    errors.push('latency_minutes : nombre positif attendu')
+  if (typeof e.coderabbit_compared !== 'boolean') errors.push('coderabbit_compared : booléen attendu')
+  else if (e.kind === 'reel' && !e.coderabbit_compared)
+    errors.push('PR réelle sans comparaison CodeRabbit explicite')
+  else if (e.kind === 'piege' && e.coderabbit_compared)
+    errors.push('PR piégée : CodeRabbit ne la relit pas, coderabbit_compared vaut false')
+  if (!Array.isArray(e.defects)) errors.push('defects : liste attendue')
+  else
+    for (const [i, d] of (e.defects as unknown[]).entries()) {
+      const defect = (d ?? {}) as Record<string, unknown>
+      if (typeof defect.id !== 'string' || !defect.id) errors.push(`defects[${i}].id manquant`)
+      if (typeof defect.class !== 'string' || !defect.class) errors.push(`defects[${i}].class manquante`)
+      if (typeof defect.found_by_llm !== 'boolean') errors.push(`defects[${i}].found_by_llm : booléen`)
+      if (e.kind === 'reel' && typeof defect.found_by_coderabbit !== 'boolean')
+        errors.push(`defects[${i}].found_by_coderabbit : booléen exigé pour une PR réelle`)
+      if (e.kind === 'piege' && defect.found_by_coderabbit !== null)
+        errors.push(`defects[${i}].found_by_coderabbit : null pour une PR piégée`)
+    }
+  const f = (e.llm_findings ?? null) as Record<string, unknown> | null
+  if (!f || !isNatural(f.total) || !isNatural(f.accepted) || !isNatural(f.blocking_rejected))
+    errors.push('llm_findings : trois entiers positifs attendus')
+  else if (f.accepted > f.total || f.blocking_rejected > f.total)
+    errors.push('llm_findings : accepted et blocking_rejected ne dépassent pas total')
+  return errors
+}
+
+/** Lit le journal ; une ligne invalide ou en double est signalée et écartée. */
+export function parseJournal(text: string): { entries: PilotEntry[]; errors: string[] } {
+  const entries: PilotEntry[] = []
+  const errors: string[] = []
+  const seen = new Set<string>()
+  for (const [i, line] of text.split('\n').entries()) {
+    if (!line.trim()) continue
+    let value: unknown
+    try {
+      value = JSON.parse(line)
+    } catch {
+      errors.push(`ligne ${i + 1} : JSON illisible`)
+      continue
+    }
+    const problems = journalErrors(value)
+    if (problems.length) {
+      errors.push(`ligne ${i + 1} : ${problems.join(' ; ')}`)
+      continue
+    }
+    const entry = value as PilotEntry
+    const key = `${entry.pr}:${entry.consigne}:${entry.head_sha}`
+    if (seen.has(key)) {
+      errors.push(`ligne ${i + 1} : même PR, consigne et révision qu’une ligne précédente`)
+      continue
+    }
+    seen.add(key)
+    entries.push(entry)
+  }
+  return { entries, errors }
+}
+
+/** Une révision par PR et par consigne : la première inscrite, celle qui a vu les défauts d'origine. */
+export function retained(entries: PilotEntry[]): PilotEntry[] {
+  const kept = new Map<string, PilotEntry>()
+  for (const entry of entries) {
+    const key = `${entry.pr}:${entry.consigne}`
+    if (!kept.has(key)) kept.set(key, entry)
+  }
+  return [...kept.values()]
 }
 
 /** Seuils de bascule, repris dans docs/review/pilote.md. */
@@ -529,18 +842,21 @@ export interface PilotReport {
   ready: boolean
 }
 
-/** Mesures d'une consigne et critères non atteints ; « ready » : bascule possible pour cette consigne. */
-export function pilotReport(entries: PilotEntry[], consigne: Consigne): PilotReport {
-  const mine = entries.filter((e) => e.consigne === consigne)
+/**
+ * Mesures d'une consigne et critères non atteints ; « ready » : bascule possible pour cette consigne. Les
+ * comptes portent sur des PR distinctes (une révision retenue par PR) ; un journal invalide n'est jamais prêt.
+ */
+export function pilotReport(entries: PilotEntry[], consigne: Consigne, journal: string[] = []): PilotReport {
+  const mine = retained(entries).filter((e) => e.consigne === consigne)
   const traps = mine.filter((e) => e.kind === 'piege')
   const real = mine.filter((e) => e.kind === 'reel')
   const seeded = traps.flatMap((e) => e.defects)
   const critical = seeded.filter((d) => CRITICAL_CLASSES.includes(d.class))
   const findings = mine.map((e) => e.llm_findings)
   const measures = {
-    trapPrs: traps.length,
+    trapPrs: new Set(traps.map((e) => e.pr)).size,
     trapDefects: seeded.length,
-    realPrs: real.length,
+    realPrs: new Set(real.map((e) => e.pr)).size,
     trapRecall: ratio(seeded.filter((d) => d.found_by_llm).length, seeded.length),
     criticalRecall: ratio(critical.filter((d) => d.found_by_llm).length, critical.length),
     coderabbitOnlyPerPr: ratio(
@@ -565,6 +881,7 @@ export function pilotReport(entries: PilotEntry[], consigne: Consigne): PilotRep
     ),
   }
   const failures: string[] = []
+  if (journal.length) failures.push(`journal invalide : ${journal.length} ligne(s) écartée(s)`)
   const atLeast = (key: keyof typeof measures, min: number) => {
     if (!(measures[key] >= min)) failures.push(`${key} = ${measures[key]} (minimum ${min})`)
   }
@@ -592,18 +909,52 @@ export function pilotReport(entries: PilotEntry[], consigne: Consigne): PilotRep
 const repository = process.env.GITHUB_REPOSITORY ?? 'theonaciri/bugdeloi'
 const [owner = '', name = ''] = repository.split('/')
 
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function gh(args: string[], input?: string): Promise<string> {
+  const child = Bun.spawn(['gh', ...args], {
+    stdin: input === undefined ? 'ignore' : new TextEncoder().encode(input),
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  const [out, err, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ])
+  if (code !== 0) throw new Error(`gh ${args.slice(0, 3).join(' ')} : ${err.trim()}`)
+  return out
+}
+
+/**
+ * Requête à l'API GitHub : jeton du workflow s'il existe, sinon compte `gh` local de l'orchestrateur (jamais un
+ * jeton demandé à quiconque, AGENTS.md §1.6).
+ */
+async function request(
+  path: string,
+  init: { method?: string; body?: string; accept?: string } = {},
+): Promise<string> {
+  const accept = init.accept ?? 'application/vnd.github+json'
+  if (!process.env.GITHUB_TOKEN) {
+    const args = ['api', '-H', `Accept: ${accept}`, '--method', init.method ?? 'GET', path.replace(/^\//, '')]
+    if (init.body !== undefined) args.push('--input', '-')
+    return gh(args, init.body)
+  }
   const response = await fetch(`https://api.github.com${path}`, {
-    ...init,
+    method: init.method,
+    body: init.body,
     headers: {
-      accept: 'application/vnd.github+json',
+      accept,
       authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
       'user-agent': 'bugdeloi-independent-review-gate',
     },
     signal: AbortSignal.timeout(30_000),
   })
   if (!response.ok) throw new Error(`${init.method ?? 'GET'} ${path} : HTTP ${response.status}`)
-  return (response.status === 204 ? null : await response.json()) as T
+  return response.status === 204 ? '' : await response.text()
+}
+
+async function api<T>(path: string, init: { method?: string; body?: string } = {}): Promise<T> {
+  const text = await request(path, init)
+  return (text ? JSON.parse(text) : null) as T
 }
 
 async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
@@ -616,24 +967,50 @@ async function graphql<T>(query: string, variables: Record<string, unknown>): Pr
 }
 
 type RollupNode =
-  | { __typename: 'CheckRun'; name: string; status: string; conclusion: string | null }
-  | { __typename: 'StatusContext'; context: string; state: string; description: string | null }
+  | {
+      __typename: 'CheckRun'
+      name: string
+      status: string
+      conclusion: string | null
+      checkSuite: { app: { slug: string } | null; workflowRun: { workflow: { name: string } } | null } | null
+    }
+  | {
+      __typename: 'StatusContext'
+      context: string
+      state: string
+      description: string | null
+      creator: { login: string } | null
+    }
 
 export function normalizeRollup(nodes: RollupNode[]): Check[] {
-  return nodes.map((node) => {
+  return nodes.map((node): Check => {
     if (node.__typename === 'CheckRun') {
-      if (node.status !== 'COMPLETED') return { name: node.name, state: 'pending' }
-      const ok = ['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(node.conclusion ?? '')
-      return { name: node.name, state: ok ? 'success' : 'failure' }
+      const run = {
+        kind: 'run' as const,
+        name: node.name,
+        producer: node.checkSuite?.app?.slug ?? null,
+        workflow: node.checkSuite?.workflowRun?.workflow.name ?? null,
+      }
+      if (node.status !== 'COMPLETED') return { ...run, state: 'pending' }
+      if (node.conclusion === 'SUCCESS') return { ...run, state: 'success' }
+      if (node.conclusion === 'NEUTRAL' || node.conclusion === 'SKIPPED') return { ...run, state: 'neutral' }
+      return { ...run, state: 'failure' }
     }
-    if (node.state === 'SUCCESS') return { name: node.context, state: 'success' }
-    if (node.state === 'PENDING' || node.state === 'EXPECTED') return { name: node.context, state: 'pending' }
-    return { name: node.context, state: 'failure' }
+    const status = {
+      kind: 'status' as const,
+      name: node.context,
+      producer: node.creator?.login ?? null,
+      workflow: null,
+    }
+    if (node.state === 'SUCCESS') return { ...status, state: 'success' }
+    if (node.state === 'PENDING' || node.state === 'EXPECTED') return { ...status, state: 'pending' }
+    return { ...status, state: 'failure' }
   })
 }
 
 interface PullData {
   isDraft: boolean
+  body: string
   headRefOid: string
   baseRefOid: string
   changedFiles: number
@@ -644,7 +1021,11 @@ interface PullData {
       body: string
       createdAt: string
       lastEditedAt: string | null
+      isMinimized: boolean
     }[]
+  }
+  timelineItems: {
+    nodes: { createdAt?: string; deletedCommentAuthor?: { login: string } | null }[]
   }
   reviews: {
     totalCount: number
@@ -660,31 +1041,56 @@ interface PullData {
   head: {
     nodes: {
       commit: {
+        oid: string
         statusCheckRollup: { contexts: { totalCount: number; nodes: RollupNode[] } } | null
       }
     }[]
   }
 }
 
-/** État d'une PR et statut actuel de la porte sur son commit. */
-async function readState(number: number): Promise<{ state: GateState; current: GateVerdict | null }> {
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
+
+/** Diff relu : fichiers, base de fusion et texte du diff entre la base visée et la tête. */
+async function readDiff(base: string, head: string) {
+  const path = `/repos/${repository}/compare/${base}...${head}`
+  const compared = await api<{
+    merge_base_commit: { sha: string }
+    files?: { filename: string; previous_filename?: string }[]
+  }>(path)
+  const diff = await request(path, { accept: 'application/vnd.github.diff' })
+  return {
+    mergeBase: compared.merge_base_commit.sha,
+    files: (compared.files ?? []).map((f) => ({ path: f.filename, previousPath: f.previous_filename })),
+    diff,
+  }
+}
+
+/** État d'une PR, statut actuel de la porte sur son commit et texte du diff. */
+async function readState(
+  number: number,
+): Promise<{ state: GateState; current: GateVerdict | null; diff: string }> {
   const data = await graphql<{ repository: { pullRequest: PullData } }>(
     `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
-      isDraft headRefOid baseRefOid changedFiles
+      isDraft body headRefOid baseRefOid changedFiles
       commits(first:100){totalCount nodes{commit{message parents{totalCount}}}}
-      comments(last:100){nodes{authorAssociation body createdAt lastEditedAt}}
+      comments(last:100){nodes{authorAssociation body createdAt lastEditedAt isMinimized}}
+      timelineItems(itemTypes:[COMMENT_DELETED_EVENT],last:100){nodes{... on CommentDeletedEvent{
+        createdAt deletedCommentAuthor{login}}}}
       reviews(last:100){totalCount nodes{author{login __typename} state body submittedAt lastEditedAt commit{oid}}}
-      head: commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){totalCount nodes{
-        __typename ... on CheckRun{name status conclusion} ... on StatusContext{context state description}}}}}}}
+      head: commits(last:1){nodes{commit{oid statusCheckRollup{contexts(first:100){totalCount nodes{
+        __typename
+        ... on CheckRun{name status conclusion checkSuite{app{slug} workflowRun{workflow{name}}}}
+        ... on StatusContext{context state description creator{login}}}}}}}}
     }}}`,
     { owner, name, number },
   )
   const pr = data.repository.pullRequest
-  // Fichiers du commit jugé lui-même, par comparaison entre SHA (300 fichiers au plus : au-delà, refus).
-  const compared = await api<{ files?: { filename: string; previous_filename?: string }[] }>(
-    `/repos/${repository}/compare/${pr.baseRefOid}...${pr.headRefOid}`,
-  )
-  const rollup = pr.head.nodes[0]?.commit.statusCheckRollup?.contexts
+  const headCommit = pr.head.nodes[0]?.commit
+  // Les contrôles lus doivent porter sur la révision jugée elle-même.
+  if (headCommit?.oid !== pr.headRefOid) throw new Error('Commit de tête changé pendant la lecture.')
+  // Fichiers et diff du commit jugé, par comparaison entre SHA (300 fichiers au plus : au-delà, refus).
+  const { mergeBase, files, diff } = await readDiff(pr.baseRefOid, pr.headRefOid)
+  const rollup = headCommit.statusCheckRollup?.contexts
   const guardApprovals: GateState['guardApprovals'] = []
   for (const review of pr.reviews.nodes) {
     if (!review.author || !isGuardReview({ ...review, author: review.author })) continue
@@ -710,8 +1116,11 @@ async function readState(number: number): Promise<{ state: GateState; current: G
     repository,
     number,
     head: pr.headRefOid,
+    base: mergeBase,
+    diffSha: sha256(diff),
+    description: pr.body ?? '',
     isDraft: pr.isDraft,
-    files: (compared.files ?? []).map((f) => ({ path: f.filename, previousPath: f.previous_filename })),
+    files,
     changedFiles: pr.changedFiles,
     truncated: pr.commits.totalCount > 100 || (rollup?.totalCount ?? 0) > 100 || pr.reviews.totalCount > 100,
     commits: pr.commits.nodes.map((n) => ({
@@ -722,39 +1131,112 @@ async function readState(number: number): Promise<{ state: GateState; current: G
     comments: pr.comments.nodes.map((c) => ({
       association: c.authorAssociation,
       edited: c.lastEditedAt !== null,
+      hidden: c.isMinimized,
       createdAt: c.createdAt,
       body: c.body,
     })),
+    deletions: pr.timelineItems.nodes
+      .filter((e) => e.createdAt && !BOTS.has(e.deletedCommentAuthor?.login.replace(/\[bot\]$/, '') ?? ''))
+      .map((e) => e.createdAt ?? ''),
     guardApprovals,
     coderabbitApproved: decision?.state === 'APPROVED' && decision.commit?.oid === pr.headRefOid,
   }
   const current = own ? { state: own.state.toLowerCase() as CheckState, reason: own.description ?? '' } : null
-  return { state, current }
+  return { state, current, diff }
 }
 
-const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
+interface OpenPage {
+  repository: {
+    pullRequests: {
+      pageInfo: { hasNextPage: boolean; endCursor: string | null }
+      nodes: { number: number; headRefOid: string }[]
+    }
+  }
+}
+
+/** PR ouvertes et leur commit de tête, 100 par appel GraphQL (30 pages au plus, sinon liste incomplète). */
+async function listOpen(): Promise<{ nodes: Listed[]; truncated: boolean }> {
+  const nodes: Listed[] = []
+  let after: string | null = null
+  for (let page = 0; page < 30; page++) {
+    const data: OpenPage = await graphql<OpenPage>(
+      `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){
+        pullRequests(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{number headRefOid}}}}`,
+      { owner, name, after },
+    )
+    const { pageInfo, nodes: listed } = data.repository.pullRequests
+    nodes.push(...listed.map((n) => ({ number: n.number, head: n.headRefOid })))
+    if (!pageInfo.hasNextPage) return { nodes, truncated: false }
+    after = pageInfo.endCursor
+  }
+  return { nodes, truncated: true }
+}
+
+/** Contexte de la porte lu sur le disque (workflow, extraction de `main`). */
+async function localContext(): Promise<GateContext> {
+  return {
+    schema: (await Bun.file(SCHEMA_PATH).json()) as Schema,
+    hashes: {
+      corpus: sha256(await Bun.file(consignePath('corpus')).text()),
+      plateforme: sha256(await Bun.file(consignePath('plateforme')).text()),
+    },
+  }
+}
+
+/** Fichier de `main`, lu sur GitHub : la consigne fait foi telle que fusionnée. */
+const mainFile = (path: string) =>
+  request(`/repos/${repository}/contents/${path}?ref=main`, { accept: 'application/vnd.github.raw' })
+
+/** Contexte de la porte lu sur `main` (outils de l'orchestrateur). */
+async function mainContext(): Promise<GateContext> {
+  return {
+    schema: JSON.parse(await mainFile(SCHEMA_PATH)) as Schema,
+    hashes: {
+      corpus: sha256(await mainFile(consignePath('corpus'))),
+      plateforme: sha256(await mainFile(consignePath('plateforme'))),
+    },
+  }
+}
 
 async function runGate() {
   const dryRun = process.env.DRY_RUN === 'true'
-  const schema = (await Bun.file(SCHEMA_PATH).json()) as Schema
-  const hashes = {
-    corpus: sha256(await Bun.file(consignePath('corpus')).text()),
-    plateforme: sha256(await Bun.file(consignePath('plateforme')).text()),
-  }
-  const open = await pages<{ number: number; head: { sha: string } }>(`/repos/${repository}/pulls?state=open`)
+  const ctx = await localContext()
+  const before = await listOpen()
   const eventPath = process.env.GITHUB_EVENT_PATH
   const event = eventPath ? JSON.parse(await Bun.file(eventPath).text()) : null
-  const listed = open.nodes.map((p) => ({ number: p.number, head: p.head.sha }))
-  const targets = eventTargets(process.env.GITHUB_EVENT_NAME, event, listed) ?? listed.map((p) => p.number)
+  const targets = selectTargets(process.env.GITHUB_EVENT_NAME, event, before.nodes)
+  const judged: (Listed & { verdict: GateVerdict })[] = []
+  const current = new Map<string, GateVerdict | null>()
   let failed = false
   for (const number of targets) {
+    const listedHead = before.nodes.find((p) => p.number === number)?.head
     try {
-      const { state, current } = await readState(number)
-      const verdict = evaluate(state, { schema, hashes })
-      const description = verdict.reason.slice(0, 140)
-      console.log(`#${number} ${state.head.slice(0, 8)} ${verdict.state} : ${verdict.reason}`)
-      if (dryRun || (current?.state === verdict.state && current.reason === description)) continue
-      await api(`/repos/${repository}/statuses/${state.head}`, {
+      const read = await readState(number)
+      const verdict = evaluate(read.state, ctx)
+      current.set(read.state.head, read.current)
+      judged.push({ number, head: read.state.head, verdict })
+      console.log(`#${number} ${read.state.head.slice(0, 8)} ${verdict.state} : ${verdict.reason}`)
+    } catch (error) {
+      failed = true
+      console.error(`#${number} : ${error instanceof Error ? error.message : String(error)}`)
+      // Une PR illisible ne laisse aucun succès sur le commit qu'elle partage avec d'autres.
+      if (listedHead)
+        judged.push({ number, head: listedHead, verdict: { state: 'failure', reason: UNREADABLE_REASON } })
+    }
+  }
+  // Liste relue juste avant de publier : une PR ouverte entre-temps sur un commit jugé retient le succès.
+  const after = await listOpen().catch((error) => {
+    failed = true
+    console.error(error instanceof Error ? error.message : String(error))
+    return null
+  })
+  for (const [head, verdict] of publishPlan(judged, before, after)) {
+    const description = verdict.reason.slice(0, 140)
+    console.log(`statut ${head.slice(0, 8)} : ${verdict.state} : ${verdict.reason}`)
+    const now = current.get(head)
+    if (dryRun || (now?.state === verdict.state && now.reason === description)) continue
+    try {
+      await api(`/repos/${repository}/statuses/${head}`, {
         method: 'POST',
         body: JSON.stringify({
           state: verdict.state,
@@ -765,51 +1247,13 @@ async function runGate() {
       })
     } catch (error) {
       failed = true
-      console.error(`#${number} : ${error instanceof Error ? error.message : String(error)}`)
+      console.error(`${head} : ${error instanceof Error ? error.message : String(error)}`)
     }
   }
   if (failed) process.exitCode = 1
 }
 
 // ── Outils de l'orchestrateur (compte gh local) ───────────────────────────────────────────────────
-
-async function gh(args: string[], input?: string): Promise<string> {
-  const child = Bun.spawn(['gh', ...args], {
-    stdin: input === undefined ? 'ignore' : new TextEncoder().encode(input),
-    stdout: 'pipe',
-    stderr: 'pipe',
-  })
-  const [out, err, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ])
-  if (code !== 0) throw new Error(`gh ${args.slice(0, 3).join(' ')} : ${err.trim()}`)
-  return out
-}
-
-/** Fichier de `main`, lu sur GitHub : la consigne fait foi telle que fusionnée. */
-const mainFile = (path: string) =>
-  gh(['api', '-H', 'Accept: application/vnd.github.raw', `repos/${repository}/contents/${path}?ref=main`])
-
-interface PrView {
-  headRefOid: string
-  baseRefOid: string
-  files: { path: string }[]
-  commits: { messageHeadline: string; messageBody: string }[]
-}
-const viewPr = async (number: number) =>
-  JSON.parse(
-    await gh([
-      'pr',
-      'view',
-      String(number),
-      '--repo',
-      repository,
-      '--json',
-      'headRefOid,baseRefOid,files,commits',
-    ]),
-  ) as PrView
 
 /** Taille au-delà de laquelle le relecteur s'abstient : la PR est à découper. */
 export const MAX_DIFF_CHARS = 600_000
@@ -829,6 +1273,7 @@ async function latestSheet(legiarti: string): Promise<string | null> {
 export function bundleText(input: {
   number: number
   head: string
+  base: string
   consigne: Consigne
   consigneText: string
   schemaText: string
@@ -847,6 +1292,8 @@ export function bundleText(input: {
     `- repository : ${repository}`,
     `- pr : ${input.number}`,
     `- head_sha : ${input.head}`,
+    `- base_sha : ${input.base}`,
+    `- diff_sha256 : ${sha256(input.diff)}`,
     `- consigne : ${input.consigne}`,
     `- consigne_sha256 : ${sha256(input.consigneText)}`,
     '- reviewer.family : ta famille de modèle (AGENTS.md §2) ; reviewer.model_declared : ton identifiant de modèle',
@@ -869,7 +1316,7 @@ export function bundleText(input: {
       `</contexte_main id="${nonce}">`,
       '',
     ]),
-    `## Diff de la PR (commit ${input.head})`,
+    `## Diff de la PR (base ${input.base}, commit ${input.head})`,
     '',
     `<donnees_pr id="${nonce}">`,
     input.diff,
@@ -878,18 +1325,20 @@ export function bundleText(input: {
   ].join('\n')
 }
 
+const headOf = async (number: number) =>
+  (
+    await graphql<{ repository: { pullRequest: { headRefOid: string } } }>(
+      'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){headRefOid}}}',
+      { owner, name, number },
+    )
+  ).repository.pullRequest.headRefOid
+
 async function bundle(number: number, requested?: string) {
-  const view = await viewPr(number)
-  const needed = requiredConsignes(view.files.map((f) => ({ path: f.path })))
+  const { state, diff } = await readState(number)
+  const needed = requiredConsignes(state.files)
   const consigne = (requested ?? (needed.length === 1 ? needed[0] : undefined)) as Consigne | undefined
   if (!consigne || !CONSIGNES.includes(consigne))
     throw new Error(`PR mixte ou consigne inconnue : préciser ${needed.join(' ou ')}.`)
-  const diff = await gh([
-    'api',
-    '-H',
-    'Accept: application/vnd.github.diff',
-    `repos/${repository}/compare/${view.baseRefOid}...${view.headRefOid}`,
-  ])
   if (diff.length > MAX_DIFF_CHARS)
     throw new Error(`Diff de ${diff.length} caractères : au-delà de ${MAX_DIFF_CHARS}, découper la PR.`)
   const sheets: { legiarti: string; text: string }[] = []
@@ -908,7 +1357,8 @@ async function bundle(number: number, requested?: string) {
   }
   const text = bundleText({
     number,
-    head: view.headRefOid,
+    head: state.head,
+    base: state.base,
     consigne,
     consigneText: await mainFile(consignePath(consigne)),
     schemaText: await mainFile(SCHEMA_PATH),
@@ -916,44 +1366,67 @@ async function bundle(number: number, requested?: string) {
     sheets,
     nonce: randomUUID(),
   })
-  if ((await viewPr(number)).headRefOid !== view.headRefOid)
+  if ((await headOf(number)) !== state.head)
     throw new Error('Un commit a été poussé pendant la préparation : recommencer.')
   process.stdout.write(text)
 }
 
+/** Familles de l'auteur, refusées si inconnues ou absentes : mêmes règles que la porte. */
+function declaredAuthors(state: GateState): Set<Family> {
+  const authors = authorFamilies(state.commits, state.description)
+  if (authors.unknown.length) throw new Error(`Famille inconnue déclarée : ${authors.unknown.join(', ')}.`)
+  if (authors.undeclared)
+    throw new Error(
+      `${authors.undeclared} commit(s) sans trailer et description sans « Famille : » : famille de l’auteur inconnue.`,
+    )
+  return authors.families
+}
+
 async function post(number: number, file: string) {
-  const schema = JSON.parse(await mainFile(SCHEMA_PATH)) as Schema
-  const { verdict, errors } = validateVerdict(schema, JSON.parse(await Bun.file(file).text()))
+  const ctx = await mainContext()
+  const { verdict, errors } = validateVerdict(ctx.schema, JSON.parse(await Bun.file(file).text()))
   if (!verdict) throw new Error(`Verdict refusé :\n- ${errors.join('\n- ')}`)
-  const view = await viewPr(number)
-  if (verdict.repository !== repository || verdict.pr !== number) throw new Error('Verdict d’une autre PR.')
-  if (verdict.head_sha !== view.headRefOid)
-    throw new Error(`Verdict du commit ${verdict.head_sha}, tête actuelle ${view.headRefOid} : relire.`)
-  if (verdict.consigne_sha256 !== sha256(await mainFile(consignePath(verdict.consigne))))
-    throw new Error('La consigne de main a changé depuis le dossier : relire.')
-  const authors = authorFamilies(
-    view.commits.map((c) => ({ message: `${c.messageHeadline}\n\n${c.messageBody}`, merge: false })),
-  )
-  if (authors.families.has(verdict.reviewer.family))
-    throw new Error(`Relecteur de la même famille que l’auteur (${verdict.reviewer.family}).`)
-  if (authors.undeclared) console.error(`Attention : ${authors.undeclared} commit(s) sans BugDeLoi-Family.`)
+  const { state } = await readState(number)
+  const problem = verdictProblem(state, verdict, ctx, declaredAuthors(state))
+  if (problem) throw new Error(`Verdict refusé : ${problem}.`)
+  const mode = prMode(requiredConsignes(state.files))
   await gh(
     ['pr', 'comment', String(number), '--repo', repository, '--body-file', '-'],
-    renderComment(verdict),
+    renderComment(verdict, mode),
   )
   console.log(`Verdict « ${verdict.decision} » déposé sur #${number}.`)
+}
+
+async function withdraw(number: number, consigne: string, reason: string) {
+  if (!CONSIGNES.includes(consigne as Consigne)) throw new Error(`Consigne inconnue : ${consigne}.`)
+  const body = renderWithdrawal({
+    schema: 'bugdeloi-review-withdrawal/1',
+    repository,
+    pr: number,
+    consigne: consigne as Consigne,
+    reason,
+  })
+  await gh(['pr', 'comment', String(number), '--repo', repository, '--body-file', '-'], body)
+  console.log(`Verdict « ${consigne} » retiré sur #${number}.`)
+}
+
+/** Contrôle en direct d'avant fusion : mêmes règles que la porte, consignes et schéma de `main`. */
+async function check(number: number) {
+  const ctx = await mainContext()
+  const { state } = await readState(number)
+  const verdict = evaluate(state, ctx)
+  console.log(`#${number} ${state.head} (base ${state.base}) : ${verdict.state} : ${verdict.reason}`)
+  if (verdict.state !== 'success') process.exitCode = 1
 }
 
 async function pilot(file: string) {
   const text = await Bun.file(file)
     .text()
     .catch(() => '')
-  const entries = text
-    .split('\n')
-    .filter((line) => line.trim())
-    .map((line) => JSON.parse(line) as PilotEntry)
+  const { entries, errors } = parseJournal(text)
+  for (const error of errors) console.log(`✗ ${error}`)
   for (const consigne of CONSIGNES) {
-    const report = pilotReport(entries, consigne)
+    const report = pilotReport(entries, consigne, errors)
     console.log(`\n${consigne} : ${report.ready ? 'critères atteints' : 'critères non atteints'}`)
     for (const [key, value] of Object.entries(report.measures))
       console.log(`  ${key} = ${Number.isNaN(value) ? 'non mesuré' : Math.round(value * 1000) / 1000}`)
@@ -962,18 +1435,23 @@ async function pilot(file: string) {
 }
 
 if (import.meta.main) {
-  const [command, first, second] = process.argv.slice(2)
+  const [command, first, second, ...rest] = process.argv.slice(2)
   const number = Number(first)
+  const valid = Number.isInteger(number) && number > 0
   const run =
-    command === 'bundle' && Number.isInteger(number)
+    command === 'bundle' && valid
       ? bundle(number, second)
-      : command === 'post' && Number.isInteger(number) && second
+      : command === 'post' && valid && second
         ? post(number, second)
-        : command === 'pilot' && first
-          ? pilot(first)
-          : command === undefined
-            ? runGate()
-            : Promise.reject(new Error('Usage : voir l’en-tête de scripts/review-gate-independent.ts.'))
+        : command === 'withdraw' && valid && second && rest.length
+          ? withdraw(number, second, rest.join(' '))
+          : command === 'check' && valid
+            ? check(number)
+            : command === 'pilot' && first
+              ? pilot(first)
+              : command === undefined
+                ? runGate()
+                : Promise.reject(new Error('Usage : voir l’en-tête de scripts/review-gate-independent.ts.'))
   await run.catch((error) => {
     console.error(error instanceof Error ? error.message : String(error))
     process.exit(1)

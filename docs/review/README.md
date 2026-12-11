@@ -21,9 +21,9 @@ verdict de relecture n'est jamais un marqueur de preuve (§1.4, §4.2).
 | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | [`corpus.md`](corpus.md)                                                                               | Consigne des PR de corpus : fiches N1, traductions N2, oracles, dossiers N4  |
 | [`plateforme.md`](plateforme.md)                                                                       | Consigne des PR de site et d'outillage                                       |
-| [`verdict.schema.json`](verdict.schema.json)                                                           | Format du verdict, lié au SHA de tête et à l'empreinte de la consigne        |
+| [`verdict.schema.json`](verdict.schema.json)                                                           | Format du verdict, lié au commit, à la base, au diff et à la consigne        |
 | [`pilote.md`](pilote.md)                                                                               | Plan de deux semaines, PR piégées, échantillon CodeRabbit, critères chiffrés |
-| [`scripts/review-gate-independent.ts`](../../scripts/review-gate-independent.ts)                       | Porte, dossier du relecteur, dépôt du verdict, mesures du pilote             |
+| [`scripts/review-gate-independent.ts`](../../scripts/review-gate-independent.ts)                       | Porte, dossier, dépôt, retrait, contrôle d'avant fusion, mesures du pilote   |
 | [`.github/workflows/independent-review-gate.yml`](../../.github/workflows/independent-review-gate.yml) | Publication du statut depuis `main`                                          |
 
 Les deux consignes sont séparées : une PR de corpus et une PR de plateforme n'ont ni les mêmes risques ni les
@@ -31,68 +31,119 @@ mêmes règles. Une PR qui touche les deux reçoit deux verdicts.
 
 ## Circuit d'une PR
 
-1. **L'auteur** pousse **chaque** commit, correctifs de relecture compris, avec le trailer `BugDeLoi-Family: <famille>` (AGENTS.md §6). Un commit sans
-   trailer laisse la porte en attente : la famille de l'auteur est inconnue.
+1. **L'auteur** déclare sa famille (AGENTS.md §2) de l'une de deux façons, contrôlées ensemble : le trailer
+   `BugDeLoi-Family: <famille>` dans le dernier paragraphe du message de chaque commit (AGENTS.md §6), ou une
+   ligne `Famille : <famille>` dans la description de la PR, qui couvre alors les commits sans trailer. Les
+   commits de fusion comptent comme les autres. Sans l'une ni l'autre, la porte reste en attente.
 2. **La CI** (`verify`, `corpus-check`) passe au vert. Elle tranche compilation, empreintes LEGI, oracles,
    typage, lint, Impeccable et tests.
 3. **L'orchestrateur prépare le dossier** depuis son compte `gh` :
    `bun scripts/review-gate-independent.ts bundle <n> > dossier.md`. Le dossier contient la consigne de `main`,
-   son empreinte, le schéma, le SHA de tête, le diff entre balises à identifiant aléatoire et, pour le corpus,
-   la fiche d'analyse de `main` des articles cités. Il ne contient **ni le titre, ni la description, ni les
-   commentaires** de la PR (voir « Ce que disent les sources »).
-4. **Le relecteur** est un agent délégué d'une famille absente des trailers de la PR, sans réseau, sans jeton
-   GitHub et en lecture seule. Il reçoit seulement le dossier et rend le JSON du verdict.
+   son empreinte, le schéma, le SHA de tête, la base du diff (`base_sha`), l'empreinte du diff (`diff_sha256`),
+   le diff entre balises à identifiant aléatoire et, pour le corpus, la fiche d'analyse de `main` des articles
+   cités. Il ne contient **ni le titre, ni la description, ni les commentaires** de la PR (voir « Ce que disent
+   les sources »).
+4. **Le relecteur** est un agent délégué d'une famille absente des familles d'auteur déclarées, sans réseau,
+   sans jeton GitHub et en lecture seule. Il reçoit seulement le dossier et rend le JSON du verdict.
 5. **L'orchestrateur dépose le verdict** : `bun scripts/review-gate-independent.ts post <n> verdict.json`
-   refuse un verdict non conforme, d'un ancien commit, d'une consigne modifiée ou de la même famille que
-   l'auteur, puis le publie en commentaire.
+   relit la PR comme la porte et applique les mêmes règles (`verdictProblem`, `authorFamilies`) : il refuse un
+   verdict non conforme, d'un autre commit, d'une autre base, d'un autre diff, d'une consigne modifiée, de la
+   même famille que l'auteur, ou une PR dont la famille de l'auteur est inconnue. Il publie ensuite le verdict
+   en commentaire.
 6. **La porte** (workflow sur `main`) publie `independent-review-gate` sur le commit de tête.
 7. **L'auteur corrige** les remarques bloquantes et majeures en un seul envoi. Le nouveau commit demande un
    nouveau verdict.
-8. **La fusion** suit AGENTS.md §10. Pendant le pilote, `coderabbit-gate` reste exigé.
+8. **La fusion** suit AGENTS.md §10. Pendant le pilote, `coderabbit-gate` reste exigé. Juste avant
+   `gh pr merge --match-head-commit`, l'orchestrateur relance le contrôle en direct :
+   `bun scripts/review-gate-independent.ts check <n>`. Il relit la PR, les consignes et le schéma de `main` et
+   applique `evaluate`, sans attendre le prochain passage du workflow.
+
+### Remplacer ou retirer un verdict
+
+Un verdict ne se modifie pas et ne se supprime pas. Pour le remplacer, l'orchestrateur dépose un nouveau verdict
+(`post`). Pour le retirer, il dépose un retrait :
+`bun scripts/review-gate-independent.ts withdraw <n> <consigne> <motif>`. Remplacements et retraits restent au
+fil de la PR.
+
+Pour chaque consigne, seul compte le commentaire de verdict ou de retrait **le plus récent** d'un compte du
+dépôt. La porte ne retombe jamais sur un verdict plus ancien. Elle attend un nouveau verdict si ce dernier
+commentaire est un retrait, s'il a été modifié ou masqué, s'il est invalide ou périmé, ou si un commentaire a
+été supprimé après lui. Un commentaire de verdict dont le JSON est illisible vaut pour les deux consignes. Les
+commentaires d'un compte sans droit sur le dépôt ne comptent pas et ne remplacent rien.
 
 ## Ce que la porte exige
 
 `independent-review-gate` réussit seulement si toutes ces conditions tiennent pour le commit de tête :
 
 - PR lisible en entier (300 fichiers, 100 commits, 100 revues au plus), hors brouillon ;
-- tous les contrôles de CI présents sont verts, et `verify` et `corpus-check` sont présents ;
-- chaque commit, hors fusion, déclare une famille connue par `BugDeLoi-Family` ;
-- pour chaque consigne requise, le verdict le plus récent qui compte vaut `approve`. Un verdict compte s'il
-  est déposé par un compte `OWNER`, `MEMBER` ou `COLLABORATOR`, sans modification, conforme au schéma, pour ce
-  dépôt, cette PR et ce commit, avec l'empreinte de la consigne actuelle de `main`, et d'une famille différente
-  de **chaque** famille déclarée par les commits ;
-- si la PR touche un fichier **privilégié**, une revue administrateur « garde-fous approuvés » porte en plus
-  sur ce commit (AGENTS.md §10). Un verdict LLM seul ne suffit jamais pour ces fichiers :
+- les contrôles exigés `verify` (workflow « Vérification ») et `corpus-check` (workflow « Vérification du
+  corpus Catala ») sont présents sur ce commit, produits par GitHub Actions, et au moins une exécution de chacun
+  se conclut par `SUCCESS`. Un statut ou un contrôle homonyme venu d'un autre workflow ou d'une autre application
+  ne les remplace pas. Une exécution exigée conclue `SKIPPED` ou `NEUTRAL`, sans autre exécution réussie, met
+  la porte en échec. Tous les autres contrôles présents sont verts ou neutres ;
+- la famille de l'auteur est déclarée (trailers ou description, voir le circuit) et chaque famille déclarée est
+  connue ;
+- pour chaque consigne requise, le dernier verdict vaut `approve` et compte : déposé par un compte `OWNER`,
+  `MEMBER` ou `COLLABORATOR`, ni modifié ni masqué, conforme au schéma, pour ce dépôt, cette PR, ce commit,
+  cette base et ce diff (`base_sha`, `diff_sha256`), avec l'empreinte de la consigne actuelle de `main`, et
+  d'une famille différente de **chaque** famille d'auteur déclarée ;
+- si la PR touche un fichier **privilégié** (modifié, supprimé ou renommé, sous l'ancien chemin comme sous le
+  nouveau), une revue administrateur « garde-fous approuvés » porte en plus sur ce commit (AGENTS.md §10). Un
+  verdict LLM seul ne suffit jamais pour ces fichiers :
   - garde-fous : `.github/**`, `.coderabbit.yaml`, `scripts/review-gate*`, `AGENTS.md`, `docs/review/**`,
     `docs/notes/review-gate.md`, minuterie de redemande de revue ;
   - échelle de preuve : `packages/core/src/{levels,findings,finding-certificate,oracles}.ts`,
     `apps/web/src/lib/work.ts`, `scripts/check-*`, `scripts/{promote,stage}-corpus.ts`, `scripts/run-n4.ts`,
     `replications/c0.1/promote.ts`, `corpus/clerk.toml` ;
   - sécurité : `apps/web/src/hooks.server.ts`, `apps/web/vite.config.ts` (CSP), guichet (`routes/desk`,
-    `lib/server/desk*`), `packages/runner/**`, `infra/**`, `scripts/deploy.sh` ;
-  - licences : fichiers `LICENSE`, `LICENCE`, `COPYING`, et `bun.lock` (toute dépendance ajoutée).
+    `lib/server/desk*`), bac à sable de l'éditeur (`lib/server/editor-sandbox*`, `routes/editeur/api/**`,
+    `routes/editeur/+page.server.ts`), `packages/runner/**`, `infra/**`, `scripts/deploy.sh` ;
+  - licences : fichiers `LICENSE`, `LICENCE`, `COPYING`, et `bun.lock` (toute dépendance ajoutée ou changée).
 - en mode actif seulement, une PR tirée dans l'échantillon de 10 % attend aussi l'approbation de CodeRabbit.
+
+Le statut porte sur un commit, que plusieurs PR peuvent partager. Chaque passage juge aussi les PR ouvertes qui
+partagent le commit d'une PR visée, et publie **une seule fois** par commit le verdict le plus restrictif. Aucun
+succès n'est publié si la liste des PR ouvertes est incomplète, avant ou après le jugement, ou si une PR ouverte
+sur ce commit n'a pas été jugée.
+
+Le workflow juge à chaque commentaire de verdict ou de retrait, à la fin de `verify` et `corpus-check`, à la
+modification de la description, de la base ou de l'état de brouillon d'une PR, à chaque poussée sur `main` qui
+modifie la politique (consignes, schéma, porte, workflow), et toutes les 30 minutes.
 
 Le relecteur n'a pas le droit de fusionner : il n'a aucun outil d'écriture, et seule la porte, exécutée depuis
 `main`, lit son verdict. Les verdicts `request_changes` et `abstain` laissent la porte en attente ; une
 abstention renvoie la PR à CodeRabbit ou à un humain.
 
+### Mode par consigne
+
+Chaque consigne a son mode (`MODES` dans le script) : `pilote` ou `actif`. Une PR qui ne demande que des
+consignes actives est jugée en mode actif : son statut est le résultat de la porte et l'échantillon CodeRabbit
+s'applique. Une PR qui demande au moins une consigne en pilote, y compris une PR mixte dont l'autre consigne
+est active, reste en mode informatif : sa description commence par « Pilote, informatif » et `coderabbit-gate`
+reste la porte de cette PR. Le passage d'une consigne en mode actif se fait par une PR dédiée (voir le
+[plan du pilote](pilote.md)).
+
 ## Limites connues
 
-- **La famille est déclarée, pas constatée.** Trailers et champ `reviewer.family` sont des déclarations. Pendant
-  le pilote, l'orchestrateur dépose les verdicts depuis le compte du mainteneur, qui est aussi celui des PR. La
-  garantie tient à la procédure (agent délégué d'une autre famille), aux PR piégées et à l'échantillon
-  CodeRabbit. Pour la fermer, il faut un compte ou une application GitHub dédiés au relecteur, dont la porte
-  n'accepterait que les verdicts (décision à prendre avant la bascule, voir [pilote](pilote.md)).
+- **L'indépendance de famille est une observation de procédure, pas une garantie.** Trailers, ligne
+  « Famille : » et champ `reviewer.family` sont des déclarations. Pendant le pilote, l'orchestrateur dépose les
+  verdicts depuis le compte du mainteneur, qui est aussi celui des PR. La porte contrôle la cohérence des
+  déclarations, pas leur véracité. La garantie tient à la procédure (agent délégué d'une autre famille), aux PR
+  piégées et à l'échantillon CodeRabbit. Pour la fermer, il faut un compte ou une application GitHub dédiés au
+  relecteur, dont la porte n'accepterait que les verdicts (décision à prendre avant la bascule, voir
+  [pilote](pilote.md)).
 - **La protection actuelle exige une approbation GitHub** d'un autre que le dernier auteur, que CodeRabbit
   donne aujourd'hui. Sans CodeRabbit sur le chemin bloquant, il faut une autre source pour cette approbation :
   le même compte dédié au relecteur, ou le retrait de cette règle. Décision à prendre avant la bascule.
 - **Un relecteur ne voit pas tout le dépôt.** Le dossier ne contient que le diff, la consigne et, pour le corpus,
   les fiches de `main`. Un défaut qui n'apparaît qu'avec un autre fichier échappe à la relecture ; la consigne
   demande alors `abstain` ou une remarque `mineur` avec la question.
-- **Coût en appels.** Chaque passage coûte une requête GraphQL et une comparaison par PR, plus un appel par
-  revue « garde-fous approuvés ». Le statut n'est écrit que s'il change. Le jeton Actions est partagé avec la
-  garde CodeRabbit (1 000 appels par heure).
+- **Suppressions de commentaires.** GitHub ne dit pas quel commentaire a été supprimé. Toute suppression d'un
+  commentaire d'un compte autre qu'un robot, après le dernier verdict, demande un nouveau verdict. Un
+  commentaire masqué ne lance aucun passage : la minuterie le rattrape.
+- **Coût en appels.** Chaque passage coûte deux listes des PR ouvertes, puis, par PR jugée, une requête GraphQL
+  et deux comparaisons (fichiers, diff), plus un appel par revue « garde-fous approuvés ». Le statut n'est écrit
+  que s'il change. Le jeton Actions est partagé avec la garde CodeRabbit (1 000 appels par heure).
 
 ## Ce que disent les sources
 

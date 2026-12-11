@@ -3,11 +3,12 @@ import schemaJson from '../docs/review/verdict.schema.json'
 import {
   authorFamilies,
   bundleText,
+  type Check,
   CONTEXT,
   ciState,
   conformity,
+  descriptionFamilies,
   evaluate,
-  eventTargets,
   extractVerdict,
   FAMILIES,
   type GateContext,
@@ -17,18 +18,27 @@ import {
   MARKER,
   normalizeRollup,
   type PilotEntry,
+  parseJournal,
   pilotReport,
   privileged,
+  prMode,
+  publishPlan,
   type ReviewVerdict,
   renderComment,
+  renderWithdrawal,
   requiredConsignes,
   type Schema,
   sampledForCodeRabbit,
+  selectTargets,
+  trailers,
   validateVerdict,
+  verdictProblem,
 } from './review-gate-independent.ts'
 
 const schema = schemaJson as Schema
 const head = 'a'.repeat(40)
+const base = 'b'.repeat(40)
+const diffSha = 'f'.repeat(64)
 const hashes = { corpus: 'c'.repeat(64), plateforme: 'd'.repeat(64) }
 const ctx: GateContext = { schema, hashes }
 
@@ -37,6 +47,8 @@ const verdict = (over: Partial<ReviewVerdict> = {}): ReviewVerdict => ({
   repository: 'theonaciri/bugdeloi',
   pr: 7,
   head_sha: head,
+  base_sha: base,
+  diff_sha256: diffSha,
   consigne: 'plateforme',
   consigne_sha256: hashes.plateforme,
   reviewer: { family: 'openai', model_declared: 'modele-x' },
@@ -63,25 +75,34 @@ const blocking = {
 const comment = (v: unknown, over: Partial<GateState['comments'][number]> = {}) => ({
   association: 'OWNER',
   edited: false,
+  hidden: false,
   createdAt: '2026-12-11T10:00:00Z',
   body: `${MARKER}\n\n\`\`\`json\n${JSON.stringify(v)}\n\`\`\``,
   ...over,
 })
 
+const run = (name: string, state: Check['state'] = 'success', over: Partial<Check> = {}): Check => {
+  const workflow =
+    name === 'verify' ? 'Vérification' : name === 'corpus-check' ? 'Vérification du corpus Catala' : 'Autre'
+  return { kind: 'run', name, producer: 'github-actions', workflow, state, ...over }
+}
+const green = [run('verify'), run('corpus-check')]
+
 const state = (over: Partial<GateState> = {}): GateState => ({
   repository: 'theonaciri/bugdeloi',
   number: 7,
   head,
+  base,
+  diffSha,
+  description: '',
   isDraft: false,
   files: [{ path: 'apps/web/src/routes/+page.svelte' }],
   changedFiles: 1,
   truncated: false,
   commits: [{ message: 'feat: page\n\nBugDeLoi-Family: anthropic', merge: false }],
-  checks: [
-    { name: 'verify', state: 'success' },
-    { name: 'corpus-check', state: 'success' },
-  ],
+  checks: green,
   comments: [comment(verdict())],
+  deletions: [],
   guardApprovals: [],
   coderabbitApproved: false,
   ...over,
@@ -191,20 +212,82 @@ describe('classement des PR', () => {
     expect(privileged([{ path: 'apps/web/src/routes/+page.svelte' }])).toEqual([])
   })
 
-  test('familles lues dans les trailers, commits de fusion exclus', () => {
+  // Le compare de GitHub liste un fichier supprimé sous son chemin, un fichier renommé sous les deux.
+  test('bac à sable de l’éditeur : modification, suppression et renommage', () => {
+    for (const path of [
+      'apps/web/src/lib/server/editor-sandbox.ts',
+      'apps/web/src/lib/server/editor-sandbox.test.ts',
+      'apps/web/src/routes/editeur/api/+server.ts',
+      'apps/web/src/routes/editeur/+page.server.ts',
+    ]) {
+      expect(privileged([{ path }])).toEqual(['sécurité'])
+    }
+    expect(
+      privileged([
+        {
+          path: 'apps/web/src/lib/server/sandbox.ts',
+          previousPath: 'apps/web/src/lib/server/editor-sandbox.ts',
+        },
+      ]),
+    ).toEqual(['sécurité'])
+    expect(
+      privileged([
+        { path: 'apps/web/src/lib/server/editor-sandbox.ts', previousPath: 'apps/web/src/lib/x.ts' },
+      ]),
+    ).toEqual(['sécurité'])
+    expect(privileged([{ path: 'apps/web/src/routes/editeur/+page.svelte' }])).toEqual([])
+  })
+
+  test('bun.lock : licences, modifié, supprimé ou renommé', () => {
+    expect(privileged([{ path: 'bun.lock' }])).toEqual(['licences'])
+    expect(privileged([{ path: 'bun.lock.old', previousPath: 'bun.lock' }])).toEqual(['licences'])
+    expect(privileged([{ path: 'bun.lock', previousPath: 'bun.lockb' }])).toEqual(['licences'])
+  })
+
+  test('trailers : dernier paragraphe fait seulement de lignes « Clé: valeur »', () => {
+    expect(trailers('sujet\n\ncorps\n\nBugDeLoi-Family: openai\nCo-Authored-By: X <x@y>')).toEqual([
+      ['BugDeLoi-Family', 'openai'],
+      ['Co-Authored-By', 'X <x@y>'],
+    ])
+    // Une ligne du corps, ou un paragraphe mêlé de prose, n'est pas un trailer.
+    expect(trailers('sujet\n\nBugDeLoi-Family: openai\n\nfin du corps')).toEqual([])
+    expect(trailers('sujet\n\nBugDeLoi-Family: openai\nune phrase')).toEqual([])
+    expect(trailers('BugDeLoi-Family: openai')).toEqual([])
+    expect(trailers('sujet\n\nKey: début\n  suite')).toEqual([['Key', 'début suite']])
+  })
+
+  test('familles lues dans les trailers, commits de fusion compris', () => {
     const result = authorFamilies([
-      { message: 'a\n\nBugDeLoi-Family: anthropic\nBugDeLoi-Family: OpenAI', merge: false },
-      { message: 'Merge branch main', merge: true },
-      { message: 'b', merge: false },
-      { message: 'c\n\nBugDeLoi-Family: inconnue', merge: false },
+      { message: 'a\n\nBugDeLoi-Family: anthropic\nBugDeLoi-Family: OpenAI' },
+      { message: 'Merge branch main' },
+      { message: 'b' },
+      { message: 'c\n\nBugDeLoi-Family: inconnue' },
     ])
     expect([...result.families]).toEqual(['anthropic', 'openai'])
-    expect(result.undeclared).toBe(1)
+    expect(result.undeclared).toBe(2)
     expect(result.unknown).toEqual(['inconnue'])
   })
 
-  test('un trailer cité au milieu d’une ligne ne compte pas', () => {
-    expect(authorFamilies([{ message: 'voir BugDeLoi-Family: google', merge: false }]).undeclared).toBe(1)
+  test('un trailer cité au milieu d’une ligne ou du corps ne compte pas', () => {
+    expect(authorFamilies([{ message: 'voir BugDeLoi-Family: google' }]).undeclared).toBe(1)
+    expect(authorFamilies([{ message: 'x\n\nBugDeLoi-Family: google\n\nsuite' }]).undeclared).toBe(1)
+  })
+
+  test('famille déclarée par la description de la PR', () => {
+    expect(descriptionFamilies('Famille : `anthropic` · modèle déclaré : `claude-opus-5-5`.')).toEqual([
+      'anthropic',
+    ])
+    expect(descriptionFamilies('- **Famille :** OpenAI, google')).toEqual(['openai', 'google'])
+    expect(descriptionFamilies('- Famille : `google`, modèle : `gemini-4-neon`.')).toEqual(['google'])
+    expect(descriptionFamilies('La famille Anthropic a écrit ceci.')).toEqual([])
+    // La description couvre les commits sans trailer ; les deux sources s'ajoutent.
+    const both = authorFamilies(
+      [{ message: 'a' }, { message: 'b\n\nBugDeLoi-Family: google' }],
+      'Famille : anthropic',
+    )
+    expect([...both.families].sort()).toEqual(['anthropic', 'google'])
+    expect(both.undeclared).toBe(0)
+    expect(authorFamilies([{ message: 'a' }], 'Famille : zz').unknown).toEqual(['zz'])
   })
 
   test('échantillon CodeRabbit proche de 10 %', () => {
@@ -216,38 +299,70 @@ describe('classement des PR', () => {
 
 describe('CI', () => {
   test('contrôles exigés présents et verts', () => {
-    expect(ciState([{ name: 'verify', state: 'success' }])).toEqual({
-      state: 'pending',
-      names: ['corpus-check'],
-    })
+    expect(ciState([run('verify')])).toEqual({ state: 'pending', names: ['corpus-check'] })
     expect(
       ciState([
-        { name: 'verify', state: 'success' },
-        { name: 'corpus-check', state: 'success' },
-        { name: 'CodeRabbit', state: 'failure' },
-        { name: 'coderabbit-gate', state: 'pending' },
+        ...green,
+        { kind: 'status', name: 'CodeRabbit', producer: 'coderabbitai', workflow: null, state: 'failure' },
+        {
+          kind: 'status',
+          name: 'coderabbit-gate',
+          producer: 'github-actions',
+          workflow: null,
+          state: 'pending',
+        },
       ]).state,
     ).toBe('success')
-    expect(
-      ciState([
-        { name: 'verify', state: 'success' },
-        { name: 'corpus-check', state: 'success' },
-        { name: 'autre', state: 'failure' },
-        { name: 'autre', state: 'failure' },
-      ]),
-    ).toEqual({ state: 'failure', names: ['autre'] })
+    expect(ciState([...green, run('autre', 'failure'), run('autre', 'failure')])).toEqual({
+      state: 'failure',
+      names: ['autre'],
+    })
+  })
+
+  test('statut ou contrôle homonyme : ne remplace pas le contrôle exigé', () => {
+    const status: Check = {
+      kind: 'status',
+      name: 'verify',
+      producer: 'quelquun',
+      workflow: null,
+      state: 'success',
+    }
+    expect(ciState([status, run('corpus-check')])).toEqual({ state: 'pending', names: ['verify'] })
+    const otherWorkflow = run('verify', 'success', { workflow: 'Copie' })
+    expect(ciState([otherWorkflow, run('corpus-check')]).state).toBe('pending')
+    const otherApp = run('verify', 'success', { producer: 'autre-app' })
+    expect(ciState([otherApp, run('corpus-check')]).state).toBe('pending')
+    // Un homonyme en échec reste un contrôle présent en échec.
+    expect(ciState([...green, { ...status, state: 'failure' }]).state).toBe('failure')
+  })
+
+  test('contrôle exigé SKIPPED ou NEUTRAL : jamais un succès', () => {
+    expect(ciState([run('verify', 'neutral'), run('corpus-check')]).state).toBe('failure')
+    expect(ciState([run('verify'), run('corpus-check', 'neutral')]).names[0]).toContain('corpus-check')
+    // Un contrôle ignoré sur la poussée et réussi sur la PR suffit ; un contrôle facultatif neutre aussi.
+    expect(ciState([run('verify', 'neutral'), ...green, run('autre', 'neutral')]).state).toBe('success')
   })
 
   test('normalise les contrôles et statuts GitHub', () => {
-    expect(
-      normalizeRollup([
-        { __typename: 'CheckRun', name: 'a', status: 'IN_PROGRESS', conclusion: null },
-        { __typename: 'CheckRun', name: 'b', status: 'COMPLETED', conclusion: 'SKIPPED' },
-        { __typename: 'CheckRun', name: 'c', status: 'COMPLETED', conclusion: 'CANCELLED' },
-        { __typename: 'StatusContext', context: 'd', state: 'EXPECTED', description: null },
-        { __typename: 'StatusContext', context: 'e', state: 'ERROR', description: null },
-      ]).map((c) => c.state),
-    ).toEqual(['pending', 'success', 'failure', 'pending', 'failure'])
+    const suite = { app: { slug: 'github-actions' }, workflowRun: { workflow: { name: 'Vérification' } } }
+    const checks = normalizeRollup([
+      { __typename: 'CheckRun', name: 'a', status: 'IN_PROGRESS', conclusion: null, checkSuite: suite },
+      { __typename: 'CheckRun', name: 'b', status: 'COMPLETED', conclusion: 'SKIPPED', checkSuite: suite },
+      { __typename: 'CheckRun', name: 'c', status: 'COMPLETED', conclusion: 'CANCELLED', checkSuite: null },
+      { __typename: 'CheckRun', name: 'n', status: 'COMPLETED', conclusion: 'NEUTRAL', checkSuite: suite },
+      { __typename: 'StatusContext', context: 'd', state: 'EXPECTED', description: null, creator: null },
+      { __typename: 'StatusContext', context: 'e', state: 'ERROR', description: null, creator: null },
+    ])
+    expect(checks.map((c) => c.state)).toEqual([
+      'pending',
+      'neutral',
+      'failure',
+      'neutral',
+      'pending',
+      'failure',
+    ])
+    expect(checks[0]).toMatchObject({ kind: 'run', producer: 'github-actions', workflow: 'Vérification' })
+    expect(checks[4]).toMatchObject({ kind: 'status', producer: null, workflow: null })
   })
 })
 
@@ -265,7 +380,7 @@ describe('porte', () => {
   })
 
   test('CI rouge ou en cours', () => {
-    expect(evaluate(state({ checks: [{ name: 'verify', state: 'failure' }] }), ctx).state).toBe('failure')
+    expect(evaluate(state({ checks: [run('verify', 'failure')] }), ctx).state).toBe('failure')
     expect(evaluate(state({ checks: [] }), ctx).state).toBe('pending')
   })
 
@@ -273,6 +388,16 @@ describe('porte', () => {
     expect(evaluate(state({ commits: [{ message: 'x', merge: false }] }), ctx).state).toBe('pending')
     const unknown = [{ message: 'x\n\nBugDeLoi-Family: zz', merge: false }]
     expect(evaluate(state({ commits: unknown }), ctx).state).toBe('failure')
+    // La description suffit à déclarer la famille des commits sans trailer.
+    const described = state({ commits: [{ message: 'x', merge: false }], description: 'Famille : anthropic' })
+    expect(evaluate(described, ctx).state).toBe('success')
+  })
+
+  test('commit de fusion sans trailer : compté comme les autres', () => {
+    const merge = { message: 'Merge branch main into x', merge: true }
+    expect(evaluate(state({ commits: [...state().commits, merge] }), ctx).state).toBe('pending')
+    const covered = state({ commits: [...state().commits, merge], description: 'Famille : anthropic' })
+    expect(evaluate(covered, ctx).state).toBe('success')
   })
 
   test('relecteur de la même famille que l’auteur : ne compte pas', () => {
@@ -284,7 +409,7 @@ describe('porte', () => {
     expect(result.reason).toContain('même famille')
   })
 
-  test('un seul commit d’une autre famille suffit à exclure cette famille', () => {
+  test('famille de la description ou d’un seul commit : exclut aussi ce relecteur', () => {
     const mixed = state({
       commits: [
         { message: 'a\n\nBugDeLoi-Family: anthropic', merge: false },
@@ -292,24 +417,39 @@ describe('porte', () => {
       ],
     })
     expect(evaluate(mixed, ctx).reason).toContain('même famille')
+    expect(evaluate(state({ description: 'Famille : openai' }), ctx).reason).toContain('même famille')
   })
 
-  test('verdict d’un ancien commit, d’une autre PR ou d’une consigne périmée', () => {
-    for (const over of [{ head_sha: 'b'.repeat(40) }, { pr: 8 }, { consigne_sha256: 'e'.repeat(64) }]) {
-      expect(evaluate(state({ comments: [comment(verdict(over))] }), ctx).state).toBe('pending')
+  test('verdict d’un ancien commit, d’une autre base, d’un autre diff, d’une autre PR ou d’une consigne périmée', () => {
+    for (const [over, why] of [
+      [{ head_sha: 'c'.repeat(40) }, 'ancien commit'],
+      [{ base_sha: 'c'.repeat(40) }, 'autre base'],
+      [{ diff_sha256: 'e'.repeat(64) }, 'diff modifié'],
+      [{ pr: 8 }, 'autre PR'],
+      [{ consigne_sha256: 'e'.repeat(64) }, 'consigne modifiée'],
+    ] as const) {
+      const result = evaluate(state({ comments: [comment(verdict(over))] }), ctx)
+      expect(result.state).toBe('pending')
+      expect(result.reason).toContain(why)
     }
   })
 
-  test('auteur sans droit ou commentaire modifié : ignoré', () => {
-    expect(
-      evaluate(state({ comments: [comment(verdict(), { association: 'NONE' })] }), ctx).reason,
-    ).toContain('sans droit')
-    expect(evaluate(state({ comments: [comment(verdict(), { edited: true })] }), ctx).reason).toContain(
-      'modifié',
-    )
+  test('mêmes règles pour le dépôt (post) et la porte', () => {
+    expect(verdictProblem(state(), verdict(), ctx, new Set(['anthropic']))).toBeNull()
+    expect(verdictProblem(state({ base: 'c'.repeat(40) }), verdict(), ctx, new Set())).toContain('base')
+    expect(verdictProblem(state(), verdict(), ctx, new Set(['openai']))).toContain('même famille')
   })
 
-  test('le verdict valide le plus récent l’emporte', () => {
+  test('auteur sans droit : son commentaire ne compte pas et ne remplace rien', () => {
+    expect(evaluate(state({ comments: [comment(verdict(), { association: 'NONE' })] }), ctx).reason).toBe(
+      'Verdict « plateforme » attendu sur ce commit.',
+    )
+    const older = comment(verdict(), { createdAt: '2026-12-11T09:00:00Z' })
+    const outsider = comment({ consigne: 'plateforme' }, { association: 'NONE' })
+    expect(evaluate(state({ comments: [older, outsider] }), ctx).state).toBe('success')
+  })
+
+  test('le verdict le plus récent l’emporte', () => {
     const changes = verdict({ decision: 'request_changes', findings: [blocking] })
     const older = comment(verdict(), { createdAt: '2026-12-11T09:00:00Z' })
     const newer = comment(changes, { createdAt: '2026-12-11T11:00:00Z' })
@@ -318,12 +458,54 @@ describe('porte', () => {
     expect(evaluate(state({ comments: [older, newer, fixed] }), ctx).state).toBe('success')
   })
 
-  test('un verdict invalide récent ne masque pas un verdict valide plus ancien, mais il est signalé', () => {
+  test('jamais de retour à une approbation plus ancienne', () => {
     const older = comment(verdict(), { createdAt: '2026-12-11T09:00:00Z' })
-    const broken = comment({ consigne: 'plateforme' }, { createdAt: '2026-12-11T11:00:00Z' })
-    expect(evaluate(state({ comments: [older, broken] }), ctx).state).toBe('success')
-    expect(latestVerdict(state({ comments: [broken] }), 'plateforme', ctx, new Set()).reason).toContain(
-      'invalide',
+    const at = { createdAt: '2026-12-11T11:00:00Z' }
+    const cases: [GateState['comments'][number], string][] = [
+      [comment({ consigne: 'plateforme' }, at), 'invalide'],
+      [comment(verdict(), { ...at, edited: true }), 'modifié'],
+      [comment(verdict(), { ...at, hidden: true }), 'masqué'],
+      [comment(verdict({ head_sha: 'c'.repeat(40) }), at), 'ancien commit'],
+    ]
+    for (const [newer, why] of cases) {
+      const result = evaluate(state({ comments: [older, newer] }), ctx)
+      expect(result.state).toBe('pending')
+      expect(result.reason).toContain(why)
+    }
+    // Un verdict au JSON illisible vaut pour toutes les consignes.
+    const unreadable = { ...comment(verdict(), at), body: `${MARKER}\n\`\`\`json\n{oops\n\`\`\`` }
+    expect(
+      latestVerdict(state({ comments: [older, unreadable] }), 'plateforme', ctx, new Set()).reason,
+    ).toContain('invalide')
+  })
+
+  test('retrait durable : le retrait l’emporte jusqu’au verdict suivant', () => {
+    const older = comment(verdict(), { createdAt: '2026-12-11T09:00:00Z' })
+    const body = renderWithdrawal({
+      schema: 'bugdeloi-review-withdrawal/1',
+      repository: 'theonaciri/bugdeloi',
+      pr: 7,
+      consigne: 'plateforme',
+      reason: 'Relecteur mal configuré.',
+    })
+    const withdrawal = { ...older, createdAt: '2026-12-11T10:00:00Z', body }
+    const result = evaluate(state({ comments: [older, withdrawal] }), ctx)
+    expect(result.state).toBe('pending')
+    expect(result.reason).toContain('retiré')
+    // Un retrait d'une autre consigne ne touche pas celle-ci.
+    const corpus = { ...withdrawal, body: body.replace('"plateforme"', '"corpus"') }
+    expect(evaluate(state({ comments: [older, corpus] }), ctx).state).toBe('success')
+    const again = comment(verdict(), { createdAt: '2026-12-11T11:00:00Z' })
+    expect(evaluate(state({ comments: [older, withdrawal, again] }), ctx).state).toBe('success')
+  })
+
+  test('commentaire supprimé après le dernier verdict : nouveau verdict exigé', () => {
+    const at = comment(verdict(), { createdAt: '2026-12-11T10:00:00Z' })
+    expect(evaluate(state({ comments: [at], deletions: ['2026-12-11T11:00:00Z'] }), ctx).reason).toContain(
+      'supprimé',
+    )
+    expect(evaluate(state({ comments: [at], deletions: ['2026-12-11T09:00:00Z'] }), ctx).state).toBe(
+      'success',
     )
   })
 
@@ -361,30 +543,105 @@ describe('porte', () => {
   test('mode actif : PR tirée au sort sans approbation CodeRabbit en attente', () => {
     const number = Array.from({ length: 200 }, (_, i) => i + 1).find(sampledForCodeRabbit) ?? 0
     const drawn = state({ number, comments: [comment(verdict({ pr: number }))] })
-    expect(evaluate(drawn, { ...ctx, mode: 'actif' }).state).toBe('pending')
-    expect(evaluate({ ...drawn, coderabbitApproved: true }, { ...ctx, mode: 'actif' }).state).toBe('success')
+    const active = { ...ctx, modes: { corpus: 'actif', plateforme: 'actif' } as const }
+    expect(evaluate(drawn, active).state).toBe('pending')
+    expect(evaluate({ ...drawn, coderabbitApproved: true }, active).state).toBe('success')
     expect(evaluate(drawn, ctx).state).toBe('success')
+  })
+
+  test('mode par consigne : coexistence d’une consigne active et d’une consigne en pilote', () => {
+    const modes = { corpus: 'actif', plateforme: 'pilote' } as const
+    expect(prMode(['corpus'], modes)).toBe('actif')
+    expect(prMode(['plateforme'], modes)).toBe('pilote')
+    expect(prMode(['corpus', 'plateforme'], modes)).toBe('pilote')
+    const split = { ...ctx, modes }
+    const corpusFiles = [{ path: 'corpus/a.catala_fr' }]
+    const corpusVerdict = comment(verdict({ consigne: 'corpus', consigne_sha256: hashes.corpus }))
+    const corpusOnly = evaluate(state({ files: corpusFiles, comments: [corpusVerdict] }), split)
+    expect(corpusOnly).toMatchObject({ state: 'success' })
+    expect(corpusOnly.reason).not.toContain('Pilote')
+    expect(evaluate(state(), split).reason).toStartWith('Pilote, informatif')
+    // PR mixte : la consigne en pilote garde la PR en mode informatif, sans tirage CodeRabbit.
+    const files = [...corpusFiles, { path: 'scripts/x.ts' }]
+    const mixed = evaluate(
+      state({ files, changedFiles: 2, comments: [comment(verdict()), corpusVerdict] }),
+      split,
+    )
+    expect(mixed.reason).toStartWith('Pilote, informatif')
   })
 })
 
-describe('événements', () => {
-  const open = [
+describe('passage de la porte', () => {
+  const listed = [
     { number: 1, head: 'h1' },
     { number: 2, head: 'h2' },
     { number: 3, head: 'h1' },
   ]
-  test('commentaire : la seule PR concernée, rien pour une issue', () => {
-    expect(eventTargets('issue_comment', { issue: { number: 2, pull_request: {} } }, open)).toEqual([2])
-    expect(eventTargets('issue_comment', { issue: { number: 9 } }, open)).toEqual([])
-  })
-  test('contrôle terminé : toutes les PR du commit', () => {
-    expect(eventTargets('check_run', { check_run: { head_sha: 'h1', pull_requests: [] } }, open)).toEqual([
+  const ok = { state: 'success' as const, reason: 'approuvé' }
+  const waiting = { state: 'pending' as const, reason: 'Verdict attendu' }
+  const complete = { nodes: listed, truncated: false }
+
+  test('un commentaire sur une PR fait juger les PR qui partagent son commit', () => {
+    expect(selectTargets('issue_comment', { issue: { number: 1, pull_request: {} } }, listed).sort()).toEqual(
+      [1, 3],
+    )
+    expect(selectTargets('issue_comment', { issue: { number: 2, pull_request: {} } }, listed)).toEqual([2])
+    expect(selectTargets('issue_comment', { issue: { number: 9 } }, listed)).toEqual([])
+    expect(selectTargets('pull_request_target', { pull_request: { number: 3 } }, listed).sort()).toEqual([
       1, 3,
     ])
   })
-  test('minuterie : toutes les PR', () => {
-    expect(eventTargets('schedule', {}, open)).toBeNull()
+
+  test('contrôle terminé : toutes les PR du commit ; minuterie et poussée sur main : toutes', () => {
+    expect(
+      selectTargets('check_run', { check_run: { head_sha: 'h1', pull_requests: [] } }, listed).sort(),
+    ).toEqual([1, 3])
+    expect(selectTargets('schedule', {}, listed)).toEqual([1, 2, 3])
+    expect(selectTargets('push', {}, listed)).toEqual([1, 2, 3])
   })
+
+  test('un statut par commit, le plus restrictif, quel que soit l’ordre des PR', () => {
+    const a = publishPlan(
+      [
+        { number: 1, head: 'h1', verdict: ok },
+        { number: 3, head: 'h1', verdict: waiting },
+      ],
+      complete,
+      complete,
+    )
+    const b = publishPlan(
+      [
+        { number: 3, head: 'h1', verdict: waiting },
+        { number: 1, head: 'h1', verdict: ok },
+      ],
+      complete,
+      complete,
+    )
+    expect(a.get('h1')).toEqual({ state: 'pending', reason: '#3 : Verdict attendu' })
+    expect(b.get('h1')).toEqual(a.get('h1'))
+    expect(a.size).toBe(1)
+  })
+
+  test('aucun succès si une liste est incomplète ou si une PR du commit n’a pas été jugée', () => {
+    const judged = [
+      { number: 1, head: 'h1', verdict: ok },
+      { number: 3, head: 'h1', verdict: ok },
+    ]
+    expect(publishPlan(judged, complete, complete).get('h1')?.state).toBe('success')
+    expect(publishPlan(judged, { truncated: true }, complete).get('h1')?.state).toBe('pending')
+    expect(publishPlan(judged, complete, { nodes: listed, truncated: true }).get('h1')?.state).toBe('pending')
+    expect(publishPlan(judged, complete, null).get('h1')?.state).toBe('pending')
+    // Passage déclenché par un seul commentaire : la PR sœur ouverte entre-temps retient le succès.
+    const late = { nodes: [...listed, { number: 4, head: 'h1' }], truncated: false }
+    expect(publishPlan(judged, complete, late).get('h1')).toEqual({
+      state: 'pending',
+      reason: 'Liste des PR incomplète ; nouvel essai au prochain passage.',
+    })
+    // Un refus reste publié même sur une liste incomplète.
+    const refused = [{ number: 2, head: 'h2', verdict: { state: 'failure' as const, reason: 'CI en échec' } }]
+    expect(publishPlan(refused, { truncated: true }, null).get('h2')?.state).toBe('failure')
+  })
+
   test('le contexte publié est distinct de la garde CodeRabbit', () => {
     expect(CONTEXT).toBe('independent-review-gate')
   })
@@ -395,6 +652,7 @@ describe('dossier du relecteur', () => {
     const text = bundleText({
       number: 7,
       head,
+      base,
       consigne: 'plateforme',
       consigneText: '# Consigne',
       schemaText: '{}',
@@ -404,18 +662,24 @@ describe('dossier du relecteur', () => {
     })
     expect(text).toContain('<donnees_pr id="n0nce">\n+ligne\n</donnees_pr id="n0nce">')
     expect(text).toContain(`head_sha : ${head}`)
+    expect(text).toContain(`base_sha : ${base}`)
+    expect(text).toMatch(/diff_sha256 : [0-9a-f]{64}/)
     expect(text).not.toContain('description')
   })
 })
 
 describe('mesures du pilote', () => {
+  let next = 0
+  const sha = () => (++next).toString(16).padStart(40, '0')
   const entry = (over: Partial<PilotEntry>): PilotEntry => ({
-    pr: 1,
+    pr: 1000 + next,
+    head_sha: sha(),
     consigne: 'corpus',
     kind: 'reel',
     reviewer_family: 'openai',
     decision: 'approve',
     latency_minutes: 10,
+    coderabbit_compared: true,
     defects: [],
     llm_findings: { total: 2, accepted: 2, blocking_rejected: 0 },
     ...over,
@@ -423,6 +687,7 @@ describe('mesures du pilote', () => {
   const trap = (found: boolean, cls = 'borne-inventee') =>
     entry({
       kind: 'piege',
+      coderabbit_compared: false,
       decision: found ? 'request_changes' : 'approve',
       defects: [
         { id: 'a', class: cls, found_by_llm: found, found_by_coderabbit: null },
@@ -464,5 +729,35 @@ describe('mesures du pilote', () => {
       ...Array.from({ length: 15 }, () => entry({})),
     ]
     expect(pilotReport(entries, 'corpus').failures).toEqual(['criticalRecall = NaN (minimum 1)'])
+  })
+
+  test('PR distinctes : une révision retenue par PR et par consigne', () => {
+    const first = entry({ pr: 50 })
+    const second = entry({ pr: 50, latency_minutes: 500 })
+    const report = pilotReport([first, second], 'corpus')
+    expect(report.measures.realPrs).toBe(1)
+    expect(report.measures.latencyMedianMinutes).toBe(10)
+  })
+
+  test('journal validé : comparaison CodeRabbit explicite, lignes invalides et doublons écartés', () => {
+    const good = entry({ pr: 60 })
+    const lines = [
+      JSON.stringify(good),
+      JSON.stringify(good),
+      JSON.stringify({ ...entry({ pr: 61 }), coderabbit_compared: false }),
+      JSON.stringify(
+        entry({ pr: 62, defects: [{ id: 'd', class: 'x', found_by_llm: true, found_by_coderabbit: null }] }),
+      ),
+      JSON.stringify({ ...entry({ pr: 63 }), llm_findings: { total: 1, accepted: 2, blocking_rejected: 0 } }),
+      JSON.stringify({ ...trap(true), coderabbit_compared: true }),
+      '{oops',
+      JSON.stringify({ ...entry({ pr: 64 }), extra: 1 }),
+    ]
+    const { entries, errors } = parseJournal(lines.join('\n'))
+    expect(entries).toEqual([good])
+    expect(errors).toHaveLength(7)
+    expect(errors.join('\n')).toContain('comparaison CodeRabbit explicite')
+    expect(errors.join('\n')).toContain('booléen exigé pour une PR réelle')
+    expect(pilotReport(entries, 'corpus', errors).failures[0]).toContain('journal invalide')
   })
 })

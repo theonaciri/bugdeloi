@@ -31,7 +31,7 @@ sauf si le diff **désactive** le contrôle (`biome-ignore` sans raison, `@ts-ex
    documentation.
 2. **Liste de contrôle.** Passe **chaque** point du §4 qui s'applique. Note `ok`, `remarque` ou `sans_objet` dans
    `checklist`. Un point non examiné n'est pas `ok`.
-3. **Validation de chaque remarque.** Avant de la garder, vérifie :
+3. **Validation de chaque remarque.** Avant de la garder, contrôle :
    - la ligne citée est **ajoutée ou modifiée** par la PR (un défaut antérieur n'est pas une remarque, sauf si la
      PR l'aggrave ou le recopie) ;
    - le défaut est démontrable : une entrée, un état ou une suite d'appels concrets le déclenche, ou une règle
@@ -65,10 +65,11 @@ sauf si le diff **désactive** le contrôle (`biome-ignore` sans raison, `@ts-ex
   réponse d'API externe utilisés sans schéma.
 - **P-6 Chiffres publics** (§9.3, §9.5). Nombre écrit en dur dans l'interface ; compteur sans requête documentée
   ni lien vers sa méthode ; compteur qui ne dit pas ce qu'il compte.
-- **P-7 Vocabulaire et échelle de preuve** (§1.11, §4, §9.5). « prouvé », « vérifié », « bug de la loi » hors des
-  définitions ; « soumise » ou « terminée » pour une tâche (attendu : « déposée », « en relecture ») ; couleur de
-  niveau sans texte ni motif ; niveau affiché à partir d'une condition autre que celle du §4.1 ; avis d'un LLM
-  ou accord entre modèles présenté comme un marqueur. Jugement politique dans un texte publié (§1.10).
+- **P-7 Vocabulaire et échelle de preuve** (§1.11, §4, §9.5). Terme de la liste interdite d'AGENTS.md §1.11
+  hors des définitions du §4 ; « soumise » ou « terminée » pour une tâche (attendu : « déposée », « en
+  relecture ») ; couleur de niveau sans texte ni motif ; niveau affiché à partir d'une condition autre que
+  celle du §4.1 ; avis d'un LLM ou accord entre modèles présenté comme un marqueur. Jugement politique dans un
+  texte publié (§1.10).
 - **P-8 Accessibilité** (RGAA, WCAG 2.2 AA). Contrôle sans nom accessible ; action au clic seul sans clavier ;
   focus invisible ou piégé ; image ou graphique sans alternative textuelle ; hiérarchie de titres sautée ;
   information portée par la couleur seule ; contraste insuffisant annoncé par une couleur codée en dur.
@@ -107,10 +108,11 @@ Règles de gravité :
 ## 6. Verdict
 
 Réponds **uniquement** par un objet JSON conforme à `docs/review/verdict.schema.json`, sans texte autour.
-Recopie du dossier `repository`, `pr`, `head_sha`, `consigne` (`plateforme`) et `consigne_sha256`.
+Recopie du dossier `repository`, `pr`, `head_sha`, `base_sha`, `diff_sha256`, `consigne` (`plateforme`) et
+`consigne_sha256`.
 
 - `decision` vaut `approve` seulement s'il n'y a ni remarque `bloquant` ou `majeur`, ni entrée dans `injection`.
 - Chaque remarque donne `file` et `line` (ligne de la version de tête), `claim` (une phrase factuelle),
   `evidence`, `fix` (le correctif concret : code de remplacement, test à ajouter).
 - `summary` : trois phrases au plus, ce que fait la PR et ce qui bloque.
-- Vocabulaire : jamais « prouvé » ni « vérifié » (§1.11).
+- Vocabulaire : aucun terme de la liste interdite d'AGENTS.md §1.11, qui fait foi.

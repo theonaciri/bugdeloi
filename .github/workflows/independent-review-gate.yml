@@ -8,6 +8,16 @@ on:
     types: [created, edited, deleted]
   check_run:
     types: [completed]
+  # Description modifiée (ligne « Famille : … »), base changée, brouillon. Aucun code de la PR n'est extrait.
+  pull_request_target:
+    types: [edited, reopened, ready_for_review, converted_to_draft]
+  # Politique modifiée sur main (consignes, schéma, porte) : toutes les PR ouvertes sont rejugées.
+  push:
+    branches: [main]
+    paths:
+      - "docs/review/**"
+      - "scripts/review-gate-independent.ts"
+      - ".github/workflows/independent-review-gate.yml"
   # Rattrape la revue administrateur « garde-fous approuvés », qui ne lance aucun passage, et les événements
   # abandonnés. Décalée de 15 minutes par rapport à la garde CodeRabbit pour étaler le quota du jeton Actions.
   schedule:
@@ -22,10 +32,12 @@ concurrency:
 
 jobs:
   gate:
-    # Économise le quota : seuls les commentaires de verdict et la fin des contrôles exigés concernent la porte.
+    # Économise le quota : seuls les commentaires de verdict ou de retrait, et la fin des contrôles exigés, concernent
+    # la porte. La suppression d'un verdict lance aussi un passage ; une autre suppression ou un masquage est
+    # rattrapé par la minuterie.
     if: >-
       (github.event_name != 'issue_comment' || (github.event.issue.pull_request &&
-      contains(github.event.comment.body, 'bugdeloi-review-verdict/1'))) &&
+      contains(github.event.comment.body, 'bugdeloi-review-'))) &&
       (github.event_name != 'check_run' || github.event.check_run.name == 'verify' ||
       github.event.check_run.name == 'corpus-check')
     runs-on: ubuntu-latest

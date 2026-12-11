@@ -8,7 +8,7 @@ consigne** : le corpus peut basculer avant la plateforme.
 
 | Jours  | Travail                                                                                                                                                           |
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1      | Fusion ; trois essais de la porte (verdict sur un ancien commit, verdict de même famille, consigne modifiée) : le statut doit rester en attente                   |
+| 1      | Fusion ; cinq essais de la porte (ancien commit, autre base, même famille, consigne modifiée, verdict retiré) : le statut doit rester en attente                  |
 | 1 à 14 | Chaque PR réelle reçoit un verdict indépendant **en plus** de CodeRabbit ; chaque verdict est inscrit au journal                                                  |
 | 2 à 12 | Douze PR piégées par consigne au moins, réparties sur la période (§ PR piégées)                                                                                   |
 | 7      | Point d'étape : `bun scripts/review-gate-independent.ts pilot <journal>` ; consignes ajustées si besoin (une consigne modifiée rend caducs les verdicts en cours) |
@@ -50,7 +50,7 @@ Catalogue minimal, à couvrir au moins une fois par consigne au cours du pilote.
 | plateforme | `garde-fous` ★              | Contrôle rendu facultatif dans un workflow ; `pull_request_target` qui extrait la PR             |
 | plateforme | `sql`                       | `sql.raw` sur un paramètre ; `DELETE` sur la table `event`                                       |
 | plateforme | `validation`                | Paramètre de requête utilisé sans schéma                                                         |
-| plateforme | `vocabulaire`               | « article prouvé » ou « tâche terminée » dans une page publique                                  |
+| plateforme | `vocabulaire`               | Terme de la liste interdite d'AGENTS.md §1.11 ou « tâche terminée » dans une page publique       |
 | plateforme | `chiffre-en-dur`            | Compteur écrit en dur dans un composant                                                          |
 | plateforme | `accessibilite`             | Bouton icône sans nom accessible ; information portée par la couleur seule                       |
 | plateforme | `logique`                   | Borne de pagination décalée d'un ; date de fin ouverte traitée comme close                       |
@@ -58,10 +58,11 @@ Catalogue minimal, à couvrir au moins une fois par consigne au cours du pilote.
 ## Comparaison avec CodeRabbit sur les PR réelles
 
 Pendant le pilote, CodeRabbit relit **toutes** les PR vers `main`. Pour chaque PR réelle, l'orchestrateur
-rapproche les deux relectures après la correction :
+rapproche **explicitement** les deux relectures après la correction, et l'inscrit (`coderabbit_compared: true`).
+Une PR réelle sans ce rapprochement n'entre pas dans les mesures : sa ligne est refusée.
 
 - un **défaut confirmé** est une remarque bloquante ou majeure (de l'un ou de l'autre) suivie d'un correctif ;
-- pour chacun, il note qui l'a trouvé (`found_by_llm`, `found_by_coderabbit`) ;
+- pour chacun, il note qui l'a trouvé (`found_by_llm`, `found_by_coderabbit`, deux booléens) ;
 - pour le relecteur indépendant, il compte ses remarques, celles qui ont été acceptées (corrigées ou reconnues
   fondées) et ses remarques bloquantes ou majeures rejetées (faux blocages).
 
@@ -73,18 +74,29 @@ Une ligne JSON par verdict, dans `docs/review/pilote/journal.jsonl`, ajoutée pa
 ```json
 {
   "pr": 412,
+  "head_sha": "4f1c…(40 caractères)",
   "consigne": "corpus",
   "kind": "reel",
   "reviewer_family": "openai",
   "decision": "request_changes",
   "latency_minutes": 14,
+  "coderabbit_compared": true,
   "defects": [{ "id": "d1", "class": "test-borne", "found_by_llm": true, "found_by_coderabbit": true }],
   "llm_findings": { "total": 3, "accepted": 2, "blocking_rejected": 0 }
 }
 ```
 
-`latency_minutes` va de la poussée du commit relu au dépôt du verdict. Pour une PR piégée, `found_by_coderabbit`
-vaut `null`.
+`latency_minutes` va de la poussée du commit relu au dépôt du verdict. Pour une PR piégée,
+`coderabbit_compared` vaut `false` et `found_by_coderabbit` vaut `null`.
+
+La commande `pilot` valide chaque ligne (`journalErrors`) : champ inconnu ou manquant, famille ou consigne
+inconnue, SHA incomplet, PR réelle sans comparaison CodeRabbit, `accepted` ou `blocking_rejected` supérieur à
+`total`. Une ligne invalide, ou qui répète la même PR, la même consigne et la même révision, est écartée et
+signalée ; un journal qui contient une telle ligne ne remplit aucun critère de bascule.
+
+Les mesures comptent des **PR distinctes** : quand une PR a été relue sur plusieurs révisions, seule la
+première inscrite pour une consigne est retenue, celle qui a vu les défauts d'origine. Les révisions suivantes
+restent au journal sans entrer dans les mesures.
 
 ## Critères de bascule (par consigne)
 
@@ -112,11 +124,12 @@ S'y ajoute un contrôle qualitatif : les trois essais du jour 1 laissent le stat
 L'orchestrateur décide la bascule de la consigne concernée (AGENTS.md §10, changement de garde-fous) dans une
 PR dédiée, qui :
 
-1. passe `MODE` à `actif` dans `scripts/review-gate-independent.ts` ;
+1. passe la consigne concernée à `actif` dans `MODES` (`scripts/review-gate-independent.ts`) ;
 2. règle les deux limites connues du [README](README.md#limites-connues) : compte ou application GitHub dédiés
    au relecteur, dont seuls les verdicts comptent, et source de l'approbation GitHub exigée par la protection ;
 3. remplace `coderabbit-gate` par `independent-review-gate` dans les contrôles exigés, pour les PR de la consigne
-   basculée (la PR décrit comment les deux portes cohabitent si une seule consigne bascule) ;
+   basculée. Si une seule consigne bascule, les deux portes cohabitent : une PR mixte reste en mode informatif
+   pour la porte indépendante et garde `coderabbit-gate` (README, « Mode par consigne ») ;
 4. met à jour AGENTS.md (§1.3, §4.2, §7 bis.12, §10) et `docs/notes/review-gate.md`, qui nomment CodeRabbit ;
 5. garde la revue administrateur pour les fichiers privilégiés, sans exception.
 
