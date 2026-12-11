@@ -744,6 +744,61 @@ describe('renvoi-subdivision', () => {
     ),
   }
 
+  test('lit le marqueur après un tableau sans déplacer les alinéas ordinaux', () => {
+    const result = renvoiSubdivision.scan(
+      ctxOf([
+        {
+          ...source,
+          html: p(
+            "Voir le II de l'article L. 100-2.",
+            "Voir le III de l'article L. 100-2.",
+            "Voir le troisième alinéa de l'article L. 100-2.",
+          ),
+        },
+        {
+          ...target,
+          html: p('I.-Début.') + '<table><tr><td>Résultat</td></tr></table></div><div>' + p('II.-Suite.'),
+        },
+      ]),
+    )
+    expect(result.candidates.map((c) => c.proof.subdivision_cited)).toEqual([['III'], ['troisième alinéa']])
+  })
+  test('un texte inline après un tableau ne crée pas de subdivision', () => {
+    const result = renvoiSubdivision.scan(
+      ctxOf([
+        { ...source, html: p("Voir le II de l'article L. 100-2.") },
+        { ...target, html: p('I.-Début.') + '<table><tr><td>Résultat</td></tr></table>II.-Suite.' },
+      ]),
+    )
+    expect(result.candidates).toHaveLength(1)
+  })
+  test('une liste masquée par un guillemet droit non fermé rend le contrôle incomplet', () => {
+    const check = (intro: string) =>
+      renvoiSubdivision.scan(
+        ctxOf([
+          {
+            ...source,
+            html: p("Voir le 9° du II de l'article L. 100-2.", "Voir le 10° du II de l'article L. 100-2."),
+          },
+          { ...target, html: p('II.-Liste.', intro, '9° Suite.') },
+        ]),
+      )
+    const result = check('2° Le label " exemple " ou " autre.')
+    expect(result.incomplete).toEqual([source.id])
+    expect(result.candidates.map((c) => c.proof.subdivision_cited)).toEqual([['II', '10°']])
+    expect(check('2° Le label " exemple ".').incomplete).toEqual([])
+  })
+  test('une citation fermée reste exclue de la structure', () => {
+    const result = renvoiSubdivision.scan(
+      ctxOf([
+        { ...source, html: p("Voir le 9° du II de l'article L. 100-2.") },
+        { ...target, html: p('II.-Liste.', '2° Exemple : " texte', '9° Suite. Fin ".') },
+      ]),
+    )
+    expect(result.incomplete).toEqual([])
+    expect(result.candidates).toHaveLength(1)
+  })
+
   test('compare les chemins imbriqués dans la version projetée et dédoublonne les renvois', () => {
     const { candidates } = renvoiSubdivision.scan(
       ctxOf([

@@ -223,6 +223,13 @@ export function buildContext(input: ContextInput): SweepContext {
       citationText: hasAttributedBreak
         ? normalizeLegalText(content.contentHtml.replace(/<br\b[^>]*>/gi, ' '))
         : undefined,
+      paragraphsAfterTables:
+        content && /<\/table>/i.test(content.contentHtml)
+          ? paragraphsOf(
+              content.contentHtml.replace(/<\/table>(?=\s*(?:<\/?div\b[^>]*>\s*)*<p\b)/gi, '</table></p>'),
+              true,
+            )
+          : undefined,
       paragraphsWithBreaks: hasAttributedBreak ? paragraphsOf(content.contentHtml, true) : undefined,
     })
   }

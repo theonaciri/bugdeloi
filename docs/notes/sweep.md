@@ -144,7 +144,7 @@ porteur des deux sous-types peut être compté sous deux indices.
 
 <a name="renvois-vers-des-subdivisions"></a>
 
-## Renvois vers des subdivisions (`renvoi-subdivision@1.0.8`)
+## Renvois vers des subdivisions (`renvoi-subdivision@1.0.9`)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors renvoi-subdivision --dry-run --json
@@ -164,6 +164,12 @@ chercher la cible dans le code source. Il traite un saut `br` interne à un `p` 
 qu’un guillemet ouvrant en tête de segment peut reprendre la citation en cours. Une cible
 absente ou ambiguë, une version sans texte ou une date de projection différente rend la source
 incomplète pour le rejeu.
+
+Une deuxième lecture distingue un paragraphe après un tableau sans déplacer les alinéas
+ordinaux de la lecture initiale. Lorsqu’un guillemet droit non apparié masque une subdivision,
+la lecture alternative sans ce guillemet sert uniquement à déclarer la source incomplète.
+La version LEGI, son empreinte et les autres détecteurs restent inchangés. Voir le
+[rejeu des trois cas du Code de la route](cartographie-code-de-la-route.md#contre-lecture-de-trois-renvois-à-des-subdivisions).
 
 Le détecteur construit les chemins des marqueurs romains, des nombres et des lettres en tête des
 segments HTML `p` ou `br`, avec leurs parents. Il lit aussi les marqueurs composés et les subdivisions

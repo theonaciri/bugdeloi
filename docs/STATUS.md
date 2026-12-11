@@ -53,6 +53,15 @@
   compare sur trois extraits sourcés (Lexifina, chiLEAN) ; les extraits externes sont épinglés à un commit, nos comptes
   viennent de la base. Famille Anthropic, modèle déclaré `claude-sonnet-5-5`.
 
+- 2026-12-11 — #321 fusionnée en `6006cd419d43a929fd0f7f05de441580a3663444` et #317 en
+  `5a55d5b7cc208d9bdd5f243b5bb51db1a9685411` avec dérogation CodeRabbit, CI verte.
+  #318 fusionnée en `87824845601824de11948b672d6ec5f7807c10f2` avec la même dérogation.
+  Avec les deux corrections, 294 candidats et 250 contrôles incomplets, dont un seul candidat routier.
+  Sur la projection isolée à huit codes du 11/12 (37 829 articles), correction des subdivisions
+  testée sur la base de #317, de 303 à 296 candidats. Six chemins retrouvés après un tableau et
+  un contrôle incomplet de plus. [Rejeu CR](notes/cartographie-code-de-la-route.md#contre-lecture-de-trois-renvois-à-des-subdivisions).
+  Famille openai, gpt-6.3-astra.
+
 - 2026-12-11. **Dossier N4 du noyau IR contesté.** Les rapports de novembre portaient sur une
   version antérieure. Rejeu du Catala actuel (`cba91f51bb0c`), 10 000 cas face au calcul rationnel
   interne (0 écart) et 15/18 mutations détectées par les 23 tests Catala (83,33 %). Le code M est
