@@ -400,51 +400,73 @@ function buildSectionIndex(
 
 const shortOf = (textId: string) => Object.values(CODES).find((c) => c.id === textId)?.short ?? textId
 
-/** Charge le contexte depuis Postgres. Ne lit jamais plus que ce qu'il faut du contenu. */
-export async function loadContext(db: Db): Promise<SweepContext> {
-  const stateRows = await db
-    .select({
-      textId: legiState.textId,
-      title: legalText.title,
-      asOf: legiState.asOf,
-      archive: legiState.archive,
-      archiveSha256: legiState.archiveSha256,
-      rowVersion: sql<string>`${legiState}.xmin::text`,
-    })
-    .from(legiState)
-    .innerJoin(legalText, sql`${legalText.id} = ${legiState.textId}`)
-  const codes: CodeState[] = stateRows
-    .map((r) => ({
-      textId: r.textId,
-      code: shortOf(r.textId),
-      title: r.title,
-      asOf: r.asOf,
-      archive: r.archive,
-      archiveSha256: r.archiveSha256,
-      rowVersion: r.rowVersion,
-    }))
-    .sort((a, b) => a.code.localeCompare(b.code))
-  if (codes.length === 0) throw new Error('Aucun code ingéré (table legi_state vide).')
+const TNC_EXTRA_REGULATORY_LINK_TYPES = ['APPLICATION', 'VIST', 'TXT_SOURCE', 'SPEC_APPLI'] as const
+const TNC_CORPUS_TEXT_ID = 'TNC_REGLEMENTAIRE'
 
-  const cgiAnnexSections = db
-    .select({ path: legalSection.path })
-    .from(legalSection)
-    .where(
-      and(
-        sql`${legalSection.textId} = ${CODES.CGI.id}`,
-        sql`${legalSection.title} ~* '^annexe (i{1,3}|iv)([^[:alpha:]]|$)'`,
-      ),
-    )
-    .as('cgi_annex')
-  const articles: ArticleRow[] = await db
-    .select({
-      id: legalArticle.id,
-      textId: legalArticle.textId,
-      num: legalArticle.num,
-      sectionId: legalArticle.sectionId,
-      position: legalArticle.position,
-      // Le placement de la projection ne renseigne pas les anciennes versions sans section.
-      cgiAnnex: sql<boolean | null>`case
+export function isTncRegulatoryCode(code: CodeState): boolean {
+  return (
+    code.textId === TNC_CORPUS_TEXT_ID ||
+    code.textId.startsWith('JORFTEXT') ||
+    code.code === 'TNC' ||
+    /^(?:décret|arrêté)(?![\p{L}])/iu.test(code.title)
+  )
+}
+
+/** Charge le contexte depuis Postgres dans un seul instantané REPEATABLE READ. */
+export async function loadContext(db: Db): Promise<SweepContext> {
+  return db.transaction(
+    async (tx) => {
+      const [iso] = await tx.execute<{ level: string }>(
+        sql`select current_setting('transaction_isolation') as level`,
+      )
+      if (iso?.level !== 'repeatable read' && iso?.level !== 'serializable') {
+        throw new Error(
+          `loadContext exige un instantané REPEATABLE READ (isolation active : ${iso?.level ?? 'inconnue'}).`,
+        )
+      }
+      const stateRows = await tx
+        .select({
+          textId: legiState.textId,
+          title: legalText.title,
+          asOf: legiState.asOf,
+          archive: legiState.archive,
+          archiveSha256: legiState.archiveSha256,
+          rowVersion: sql<string>`${legiState}.xmin::text`,
+        })
+        .from(legiState)
+        .innerJoin(legalText, sql`${legalText.id} = ${legiState.textId}`)
+      const codes: CodeState[] = stateRows
+        .map((r) => ({
+          textId: r.textId,
+          code: shortOf(r.textId),
+          title: r.title,
+          asOf: r.asOf,
+          archive: r.archive,
+          archiveSha256: r.archiveSha256,
+          rowVersion: r.rowVersion,
+        }))
+        .sort((a, b) => a.code.localeCompare(b.code))
+      if (codes.length === 0) throw new Error('Aucun code ingéré (table legi_state vide).')
+
+      const cgiAnnexSections = tx
+        .select({ path: legalSection.path })
+        .from(legalSection)
+        .where(
+          and(
+            sql`${legalSection.textId} = ${CODES.CGI.id}`,
+            sql`${legalSection.title} ~* '^annexe (i{1,3}|iv)([^[:alpha:]]|$)'`,
+          ),
+        )
+        .as('cgi_annex')
+      const articles: ArticleRow[] = await tx
+        .select({
+          id: legalArticle.id,
+          textId: legalArticle.textId,
+          num: legalArticle.num,
+          sectionId: legalArticle.sectionId,
+          position: legalArticle.position,
+          // Le placement de la projection ne renseigne pas les anciennes versions sans section.
+          cgiAnnex: sql<boolean | null>`case
         when legal_article.text_id = ${CODES.CGI.id} and legal_article.section_id is null then null
         else exists (
           select 1 from ${legalSection} join ${cgiAnnexSections}
@@ -452,114 +474,151 @@ export async function loadContext(db: Db): Promise<SweepContext> {
           where legal_section.id = legal_article.section_id
         )
       end`,
-      etat: legalArticle.etat,
-      dateDebut: legalArticle.dateDebut,
-      dateFin: legalArticle.dateFin,
-      versionIds: legalArticle.versionIds,
-      textSha256: legalArticle.textSha256,
-    })
-    .from(legalArticle)
+          etat: legalArticle.etat,
+          dateDebut: legalArticle.dateDebut,
+          dateFin: legalArticle.dateFin,
+          versionIds: legalArticle.versionIds,
+          textSha256: legalArticle.textSha256,
+        })
+        .from(legalArticle)
 
-  const sections: SectionRow[] = await db
-    .select({
-      id: legalSection.id,
-      textId: legalSection.textId,
-      parentId: legalSection.parentId,
-      path: sql<string>`${legalSection.path}::text`,
-      depth: legalSection.depth,
-      position: legalSection.position,
-      title: legalSection.title,
-      etat: legalSection.etat,
-      dateDebut: legalSection.dateDebut,
-      dateFin: legalSection.dateFin,
-    })
-    .from(legalSection)
+      const sections: SectionRow[] = await tx
+        .select({
+          id: legalSection.id,
+          textId: legalSection.textId,
+          parentId: legalSection.parentId,
+          path: sql<string>`${legalSection.path}::text`,
+          depth: legalSection.depth,
+          position: legalSection.position,
+          title: legalSection.title,
+          etat: legalSection.etat,
+          dateDebut: legalSection.dateDebut,
+          dateFin: legalSection.dateFin,
+        })
+        .from(legalSection)
 
-  // Contenu : uniquement les versions en vigueur selon le prédicat SQL commun.
-  const contents: ContentRow[] = await db
-    .select({
-      id: legalArticle.id,
-      contentText: legalArticle.contentText,
-      contentHtml: legalArticle.contentHtml,
-    })
-    .from(legalArticle)
-    .where(articleInForce())
-  // Versions à venir, et versions closes en vigueur à la date de projection d'un autre code (elles finissent
-  // entre la première et la dernière date de projection) : filtrées ensuite par `buildContext`.
-  const dates = codes.map((c) => c.asOf).sort()
-  const earliest = dates[0] as string
-  const latest = dates.at(-1) as string
-  const upcomingContents: ContentRow[] = await db
-    .select({
-      id: legalArticle.id,
-      contentText: legalArticle.contentText,
-      contentHtml: legalArticle.contentHtml,
-    })
-    .from(legalArticle)
-    .where(
-      and(
-        or(
-          sql`${legalArticle.dateDebut} > ${earliest}`,
-          and(sql`${legalArticle.dateFin} > ${earliest}`, sql`${legalArticle.dateFin} <= ${latest}`),
-        ),
-        // Un état absent (NULL) est gardé, comme dans `isInForce` : `NULL NOT IN (…)` ne vaut pas vrai.
-        or(isNull(legalArticle.etat), notInArray(legalArticle.etat, [...NEVER_IN_FORCE_ETATS])),
-      ),
-    )
+      // Contenu : uniquement les versions en vigueur selon le prédicat SQL commun.
+      const contents: ContentRow[] = await tx
+        .select({
+          id: legalArticle.id,
+          contentText: legalArticle.contentText,
+          contentHtml: legalArticle.contentHtml,
+        })
+        .from(legalArticle)
+        .where(articleInForce())
+      // Versions à venir, et versions closes en vigueur à la date de projection d'un autre code (elles finissent
+      // entre la première et la dernière date de projection) : filtrées ensuite par `buildContext`.
+      const dates = codes.map((c) => c.asOf).sort()
+      const earliest = dates[0] as string
+      const latest = dates.at(-1) as string
+      const upcomingContents: ContentRow[] = await tx
+        .select({
+          id: legalArticle.id,
+          contentText: legalArticle.contentText,
+          contentHtml: legalArticle.contentHtml,
+        })
+        .from(legalArticle)
+        .where(
+          and(
+            or(
+              sql`${legalArticle.dateDebut} > ${earliest}`,
+              and(sql`${legalArticle.dateFin} > ${earliest}`, sql`${legalArticle.dateFin} <= ${latest}`),
+            ),
+            // Un état absent (NULL) est gardé, comme dans `isInForce` : `NULL NOT IN (…)` ne vaut pas vrai.
+            or(isNull(legalArticle.etat), notInArray(legalArticle.etat, [...NEVER_IN_FORCE_ETATS])),
+          ),
+        )
 
-  const citationRows = await db
-    .select({
-      articleId: legalLink.articleId,
-      typeLien: legalLink.typeLien,
-      sens: legalLink.sens,
-      targetId: legalLink.targetId,
-      targetCid: legalLink.targetCid,
-      targetNum: legalLink.targetNum,
-      targetNature: legalLink.targetNature,
-      label: legalLink.label,
-      id: legalLink.id,
-    })
-    .from(legalLink)
-    .innerJoin(legalArticle, sql`${legalArticle.id} = ${legalLink.articleId}`)
-    .where(and(sql`${legalLink.typeLien} = 'CITATION'`, sql`${legalLink.sens} = 'source'`, articleInForce()))
-    .orderBy(legalLink.id)
-  const endRows = await db
-    .select({
-      articleId: legalLink.articleId,
-      typeLien: legalLink.typeLien,
-      sens: legalLink.sens,
-      targetId: legalLink.targetId,
-      targetCid: legalLink.targetCid,
-      targetNum: legalLink.targetNum,
-      targetNature: legalLink.targetNature,
-      label: legalLink.label,
-      id: legalLink.id,
-    })
-    .from(legalLink)
-    .where(or(inArray(legalLink.typeLien, [...END_OF_LIFE_LINKS])))
-    .orderBy(legalLink.id)
+      const citationRows = await tx
+        .select({
+          articleId: legalLink.articleId,
+          typeLien: legalLink.typeLien,
+          sens: legalLink.sens,
+          targetId: legalLink.targetId,
+          targetCid: legalLink.targetCid,
+          targetNum: legalLink.targetNum,
+          targetNature: legalLink.targetNature,
+          label: legalLink.label,
+          id: legalLink.id,
+        })
+        .from(legalLink)
+        .innerJoin(legalArticle, sql`${legalArticle.id} = ${legalLink.articleId}`)
+        .where(
+          and(sql`${legalLink.typeLien} = 'CITATION'`, sql`${legalLink.sens} = 'source'`, articleInForce()),
+        )
+        .orderBy(legalLink.id)
+      const endRows = await tx
+        .select({
+          articleId: legalLink.articleId,
+          typeLien: legalLink.typeLien,
+          sens: legalLink.sens,
+          targetId: legalLink.targetId,
+          targetCid: legalLink.targetCid,
+          targetNum: legalLink.targetNum,
+          targetNature: legalLink.targetNature,
+          label: legalLink.label,
+          id: legalLink.id,
+        })
+        .from(legalLink)
+        .where(or(inArray(legalLink.typeLien, [...END_OF_LIFE_LINKS])))
+        .orderBy(legalLink.id)
 
-  const strip = ({ id: _id, ...row }: (typeof citationRows)[number]): LinkRow => row
-  const ctx = buildContext({
-    codes,
-    articles,
-    contents,
-    upcomingContents,
-    sections,
-    citations: citationRows.map(strip),
-    endOfLife: endRows.map(strip),
-  })
+      const tncTextIds = codes.filter(isTncRegulatoryCode).map((c) => c.textId)
+      const tncRegulatoryLinks = new Map<string, LinkRow[]>()
+      if (tncTextIds.length > 0) {
+        const extraRows = await tx
+          .select({
+            articleId: legalLink.articleId,
+            typeLien: legalLink.typeLien,
+            sens: legalLink.sens,
+            targetId: legalLink.targetId,
+            targetCid: legalLink.targetCid,
+            targetNum: legalLink.targetNum,
+            targetNature: legalLink.targetNature,
+            label: legalLink.label,
+          })
+          .from(legalLink)
+          .innerJoin(legalArticle, sql`${legalArticle.id} = ${legalLink.articleId}`)
+          .where(
+            and(
+              inArray(legalArticle.textId, tncTextIds),
+              sql`${legalLink.sens} = 'source'`,
+              inArray(legalLink.typeLien, [...TNC_EXTRA_REGULATORY_LINK_TYPES]),
+            ),
+          )
+          .orderBy(legalLink.id)
+        for (const row of extraRows) {
+          const list = tncRegulatoryLinks.get(row.articleId)
+          if (list) list.push(row)
+          else tncRegulatoryLinks.set(row.articleId, [row])
+        }
+      }
 
-  contextDbs.set(ctx, db)
-  const sqlInForce = new Set(contents.map((c) => c.id))
-  const jsInForce = new Set(ctx.inForce.map((v) => v.id))
-  const diff =
-    [...sqlInForce].filter((id) => !jsInForce.has(id)).length +
-    [...jsInForce].filter((id) => !sqlInForce.has(id)).length
-  if (diff !== 0) {
-    throw new Error(
-      `La règle « en vigueur » diverge : SQL ${sqlInForce.size} versions, JS ${jsInForce.size} (${diff} différences). Balayage interrompu.`,
-    )
-  }
-  return ctx
+      const strip = ({ id: _id, ...row }: (typeof citationRows)[number]): LinkRow => row
+      const ctx = buildContext({
+        codes,
+        articles,
+        contents,
+        upcomingContents,
+        sections,
+        citations: citationRows.map(strip),
+        endOfLife: endRows.map(strip),
+      })
+      if (tncTextIds.length > 0) ctx.tncRegulatoryLinks = tncRegulatoryLinks
+      contextDbs.set(ctx, db)
+
+      const sqlInForce = new Set(contents.map((c) => c.id))
+      const jsInForce = new Set(ctx.inForce.map((v) => v.id))
+      const diff =
+        [...sqlInForce].filter((id) => !jsInForce.has(id)).length +
+        [...jsInForce].filter((id) => !sqlInForce.has(id)).length
+      if (diff !== 0) {
+        throw new Error(
+          `La règle « en vigueur » diverge : SQL ${sqlInForce.size} versions, JS ${jsInForce.size} (${diff} différences). Balayage interrompu.`,
+        )
+      }
+      return ctx
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
+  )
 }

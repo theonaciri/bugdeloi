@@ -54,6 +54,7 @@ describe('sweep sur bugdeloi_test', async () => {
     const db = drizzle(client, { schema })
     try {
       await db.transaction(async (tx) => {
+        await tx.setTransaction({ isolationLevel: 'repeatable read' })
         const t = tx as unknown as Db
         await tx.insert(legalText).values({ id: TEXT_ID, title: 'Texte de test (fictif)' })
         await tx

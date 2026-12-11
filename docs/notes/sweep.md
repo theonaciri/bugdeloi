@@ -194,7 +194,7 @@ Le tri initial a conduit à lire les sauts de ligne avec attributs, des marqueur
 `II.-1)` et des lettres sans ponctuation comme dans l’article 80 ter du CGI. Un premier alinéa
 non numéroté suivi d’un `II` peut tenir lieu de `I` et donne un indice faible.
 
-## Décrets et arrêtés attendus (`decret-attendu@1.0.6`)
+## Décrets et arrêtés attendus (`decret-attendu@1.1.0`)
 
 ```sh
 bun packages/sweep/src/cli.ts run --detectors decret-attendu --dry-run --json
@@ -213,6 +213,9 @@ versions numériques du CGI applicables à la date examinée dont le rattachemen
 indéterminé, y compris à leur date de projection. Ces versions restent hors de la recherche
 des citations réglementaires et des sources législatives. Leur rejeu est incomplet. Les liens
 CITATION des versions reconnues comme réglementaires sont lus même si leur texte manque.
+
+Les [décrets et arrêtés non codifiés](decrets-non-codifies.md) complètent la recherche inverse
+lorsqu’ils sont ingérés séparément. Sans eux, les règles d’indice ci-dessous restent applicables.
 
 La projection du 09/12/2026 contient le CCH, le CGI et le CSS. Elle ne contient ni textes autonomes
 ni annexes du CGI. Une délégation explicite donne au plus un indice **moyen**. Une formulation

@@ -40,6 +40,7 @@
 
 | Chaîne du revenu disponible (FALAISE réelles) | codex/gpt-6.2-sol + claude-opus-5-5 | Plan rédigé ([note](notes/chaine-revenu-disponible.md)) ; premier incrément (paie brute → net après IR, seuil du CGI 1657) en PR #282 | `docs/notes/chaine-revenu-disponible.md` |
 | Codes CR, CCONS, CMF + cartographie du Code de la route | claude-opus-5-5 + claude-sonnet-5-5 | Codes suivis (`CODES`), simulation et ingestion mesurées dans une base isolée, balayage à blanc sur huit codes (719 candidats des nouveaux codes), cartographie du CR, site à huit teintes. Ingestion en production après fusion ([activation](notes/legi.md#activation-1)) | `packages/core`, `packages/sweep`, `apps/web`, `docs/notes/cartographie-code-de-la-route.md` |
+| Décrets et arrêtés non codifiés | OpenAI, GPT-6 | Ingestion séparée et recherche inverse sur les huit codes. Aucun chargement en production. | [Note TNC](notes/decrets-non-codifies.md) |
 
 ## Journal des décisions
 
@@ -79,6 +80,10 @@
   modifications essayées. Une démonstration universelle couvrirait toutes les entrées possibles.
   Chaque résultat de test est un compte, pas une probabilité.
   Famille OpenAI, modèle déclaré `gpt-6.2-sol`.
+
+- 2026-12-11. **PR #306, décrets et arrêtés non codifiés.** `decret-attendu@1.1.0` lit les liens
+  sortants et les visas dans le même instantané. Sans projection TNC, il garde la première délégation
+  explicite et plafonne l’indice à moyen. Une projection TNC vide rend la couverture incomplète.
 
 - 2026-12-11 — #323 fusionnée par dérogation administrative en `5a8405633068ab548aae429d1710d1f51670aef9`
   après succès de la CI sans attendre CodeRabbit. Les administrateurs sont exemptés des protections
@@ -600,6 +605,9 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- TNC. Le point de « L. 123 » précède un numéro. Celui de « annexe A. Un décret… » sépare deux
+  phrases. Les conditions de la première ne modifient pas l’indice de la seconde.
 
 - Relecture du 11/12 — Compter les PR distinctes, pas les relances. Une même erreur TypeScript de
   #306 revient dans six exécutions. Après fusion, actualiser la copie locale de la garde pour éviter
