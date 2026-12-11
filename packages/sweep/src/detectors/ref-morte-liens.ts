@@ -35,7 +35,7 @@ import type {
 } from '../types.ts'
 
 export const NAME = 'ref-morte-liens'
-export const VERSION = '1.2.0'
+export const VERSION = '1.2.1'
 
 export type LinkClass =
   | 'vivante'

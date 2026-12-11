@@ -10,6 +10,7 @@ import {
   Wallet,
 } from '@lucide/svelte'
 import { C03_BREAKDOWNS } from '#lib/c03-breakdowns.ts'
+import ApproachComparison from '#lib/components/ApproachComparison.svelte'
 import {
   AgentReplay,
   ArticleVoyage,
@@ -575,6 +576,25 @@ const c03Deltas = $derived(
         <p class="text-small"><a href="/methode#compteur-anomalies">Consulter la méthode de comptage</a></p>
       {/if}
     </div>
+  </div>
+</section>
+
+<!-- 3 bis. AUTRES APPROCHES : le même cas lu par un balayage textuel ou une preuve sur les mots, et par BugDeLoi -->
+<section id="comparaison" class="border-b border-line bg-bg py-16 sm:py-24" aria-labelledby="comparaison-title">
+  <div class="container-wide space-y-8">
+    <div class="max-w-[60ch] space-y-3">
+      <h2 id="comparaison-title" class="text-display text-ink">Ce que nous contrôlons de plus, en trois exemples</h2>
+      <p class="text-body text-muted">
+        D’autres projets publics balaient ou formalisent la loi : Lexifina et chiLEAN. Voici, sur des extraits réels, où
+        notre contrôle diffère.
+      </p>
+    </div>
+    <ApproachComparison
+      renvois={snap?.findings.renvois ?? null}
+      codes={snap?.codes ?? []}
+      testedArticles={snap ? levels.N3 + levels.N4 : null}
+      specimen={sp}
+    />
   </div>
 </section>
 

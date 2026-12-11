@@ -7,7 +7,7 @@ import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Versio
 import { targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'renvoi-subdivision'
-const VERSION = '1.0.7'
+const VERSION = '1.0.8'
 const ORDINALS = [
   'premier',
   'deuxième',

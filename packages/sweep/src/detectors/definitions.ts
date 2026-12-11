@@ -40,7 +40,7 @@ import type {
 import { targetTextId } from './ref-morte-texte.ts'
 
 export const NAME = 'definitions'
-export const VERSION = '1.1.1'
+export const VERSION = '1.1.2'
 
 const AU_SENS =
   /(?:^|[\s(])([^\s,;:().«»]+(?:\s+[^\s,;:().«»]+){0,6})\s+au sens (?:du [^\s,;]+ |de l'alinéa [^\s,;]+ |des? [^\s,;]+ (?:alinéas? )?)?de l'$/u
