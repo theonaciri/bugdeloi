@@ -1,0 +1,115 @@
+#### Article R211-2|LEGIARTI000029685236
+
+I. - Tout conducteur de cyclomoteur ou de quadricycle léger à moteur doit être âgé d'au moins quatorze ans. II.-Tout conducteur de cyclomoteur ou de quadricycle léger à moteur, né après le 31 décembre 1987 doit être titulaire soit du permis de conduire, soit du brevet de sécurité routière ou d'un titre reconnu équivalent délivré par un Etat membre de l'Union européenne ou un autre Etat partie à l'accord sur l'Espace économique européen dont la liste est fixée par arrêté du ministre chargé de la sécurité routière. III.-Le fait de contrevenir aux dispositions des deux alinéas précédents est puni de l'amende prévue pour les contraventions de la 2e classe. IV.-L'immobilisation du véhicule peut être prescrite dans les conditions prévues aux articles L. 325-1 à L. 325-3.
+
+Interface `RouteR211_2@v1`.
+
+```catala
+déclaration champ d'application RouteR211_2:
+  entrée date_d_application contenu date
+  entrée conduit_cyclomoteur_ou_quadricycle contenu booléen
+  entrée age contenu entier
+  entrée date_naissance contenu date
+  entrée titre_conduite_valide contenu booléen
+  entrée appréciation_immobilisation contenu booléen
+  résultat contravention_R211_2 contenu booléen
+  résultat sanction_amende_2e_classe contenu booléen
+  résultat immobilisation_prescrite contenu booléen
+
+champ d'application RouteR211_2:
+  # Début de version LEGI 2014-11-02 · LEGIARTI000029685236
+  assertion date_d_application >= |2014-11-02|
+  # Article R211-2 | LEGIARTI000029685236@2014-11-02 — Al. I : conducteur de cyclomoteur ou de quadricycle leger a moteur, age minimum 14 ans (seuil fixe par cet alinea). Al. II : conducteur ne du 31 decembre 1987 (date litterale |1987-12-31|) ou apres, doit etre titulaire du permis, du brevet ou d'un titre equivalent d'un Etat de l'UE ou de l'EEE (entree titre_conduite_valide). Al. III : infraction punie de l'amende de 2e classe, sanction retenue comme sortie booleenne. Al. IV : immobilisation possible selon L.325-1 a L.325-3 : facultative, entree appreciation_immobilisation. La liste des Etats equivalents est fixee par arrete, non reproduite. Aucune autre constante.
+  définition contravention_R211_2 égal à conduit_cyclomoteur_ou_quadricycle et ((age < 14) ou (date_naissance > |1987-12-31| et non (titre_conduite_valide)))
+  définition sanction_amende_2e_classe égal à contravention_R211_2
+  définition immobilisation_prescrite égal à contravention_R211_2 et appréciation_immobilisation
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR211_2:
+  cas_titre_absent champ d'application RouteR211_2
+  cas_titre_present champ d'application RouteR211_2
+  cas_moins_14_ans champ d'application RouteR211_2
+  cas_14_ans_pile champ d'application RouteR211_2
+  cas_ne_veille_borne champ d'application RouteR211_2
+  cas_ne_lendemain_borne champ d'application RouteR211_2
+  cas_non_conducteur champ d'application RouteR211_2
+  cas_immobilisation_prescrite champ d'application RouteR211_2
+  cas_immobilisation_non_prescrite champ d'application RouteR211_2
+
+champ d'application TestRouteR211_2:
+  # Né après le 31 décembre 1987, sans permis ni brevet : contravention.
+  définition cas_titre_absent.date_d_application égal à |2025-01-01|
+  définition cas_titre_absent.conduit_cyclomoteur_ou_quadricycle égal à vrai
+  définition cas_titre_absent.age égal à 17
+  définition cas_titre_absent.date_naissance égal à |2008-03-01|
+  définition cas_titre_absent.titre_conduite_valide égal à faux
+  définition cas_titre_absent.appréciation_immobilisation égal à faux
+  assertion cas_titre_absent.contravention_R211_2
+  assertion cas_titre_absent.sanction_amende_2e_classe
+  # Seule la détention du titre change : pas de contravention.
+  définition cas_titre_present.date_d_application égal à |2025-01-01|
+  définition cas_titre_present.conduit_cyclomoteur_ou_quadricycle égal à vrai
+  définition cas_titre_present.age égal à 17
+  définition cas_titre_present.date_naissance égal à |2008-03-01|
+  définition cas_titre_present.titre_conduite_valide égal à vrai
+  définition cas_titre_present.appréciation_immobilisation égal à faux
+  assertion non cas_titre_present.contravention_R211_2
+  # Cas d'essai synthétique : conducteur de 13 ans (moins de quatorze ans) titulaire d'un titre.
+  définition cas_moins_14_ans.date_d_application égal à |2025-01-01|
+  définition cas_moins_14_ans.conduit_cyclomoteur_ou_quadricycle égal à vrai
+  définition cas_moins_14_ans.age égal à 13
+  définition cas_moins_14_ans.date_naissance égal à |2011-06-01|
+  définition cas_moins_14_ans.titre_conduite_valide égal à vrai
+  définition cas_moins_14_ans.appréciation_immobilisation égal à faux
+  assertion cas_moins_14_ans.contravention_R211_2
+  # Borne : exactement quatorze ans, titre présent : pas de contravention.
+  définition cas_14_ans_pile.date_d_application égal à |2025-01-01|
+  définition cas_14_ans_pile.conduit_cyclomoteur_ou_quadricycle égal à vrai
+  définition cas_14_ans_pile.age égal à 14
+  définition cas_14_ans_pile.date_naissance égal à |2010-06-01|
+  définition cas_14_ans_pile.titre_conduite_valide égal à vrai
+  définition cas_14_ans_pile.appréciation_immobilisation égal à faux
+  assertion non cas_14_ans_pile.contravention_R211_2
+  # Borne : né le 31 décembre 1987, sans titre : la règle du II ne s'applique pas.
+  définition cas_ne_veille_borne.date_d_application égal à |2025-01-01|
+  définition cas_ne_veille_borne.conduit_cyclomoteur_ou_quadricycle égal à vrai
+  définition cas_ne_veille_borne.age égal à 37
+  définition cas_ne_veille_borne.date_naissance égal à |1987-12-31|
+  définition cas_ne_veille_borne.titre_conduite_valide égal à faux
+  définition cas_ne_veille_borne.appréciation_immobilisation égal à faux
+  assertion non cas_ne_veille_borne.contravention_R211_2
+  # Borne : né le 1er janvier 1988, sans titre : contravention.
+  définition cas_ne_lendemain_borne.date_d_application égal à |2025-01-01|
+  définition cas_ne_lendemain_borne.conduit_cyclomoteur_ou_quadricycle égal à vrai
+  définition cas_ne_lendemain_borne.age égal à 36
+  définition cas_ne_lendemain_borne.date_naissance égal à |1988-01-01|
+  définition cas_ne_lendemain_borne.titre_conduite_valide égal à faux
+  définition cas_ne_lendemain_borne.appréciation_immobilisation égal à faux
+  assertion cas_ne_lendemain_borne.contravention_R211_2
+  # Seule la conduite change : pas de contravention.
+  définition cas_non_conducteur.date_d_application égal à |2025-01-01|
+  définition cas_non_conducteur.conduit_cyclomoteur_ou_quadricycle égal à faux
+  définition cas_non_conducteur.age égal à 13
+  définition cas_non_conducteur.date_naissance égal à |2011-06-01|
+  définition cas_non_conducteur.titre_conduite_valide égal à faux
+  définition cas_non_conducteur.appréciation_immobilisation égal à faux
+  assertion non cas_non_conducteur.contravention_R211_2
+  # IV : immobilisation possible, appréciation favorable : prescrite.
+  définition cas_immobilisation_prescrite.date_d_application égal à |2025-01-01|
+  définition cas_immobilisation_prescrite.conduit_cyclomoteur_ou_quadricycle égal à vrai
+  définition cas_immobilisation_prescrite.age égal à 17
+  définition cas_immobilisation_prescrite.date_naissance égal à |2008-03-01|
+  définition cas_immobilisation_prescrite.titre_conduite_valide égal à faux
+  définition cas_immobilisation_prescrite.appréciation_immobilisation égal à vrai
+  assertion cas_immobilisation_prescrite.immobilisation_prescrite
+  # Seule l'appréciation d'immobilisation change : non prescrite.
+  définition cas_immobilisation_non_prescrite.date_d_application égal à |2025-01-01|
+  définition cas_immobilisation_non_prescrite.conduit_cyclomoteur_ou_quadricycle égal à vrai
+  définition cas_immobilisation_non_prescrite.age égal à 17
+  définition cas_immobilisation_non_prescrite.date_naissance égal à |2008-03-01|
+  définition cas_immobilisation_non_prescrite.titre_conduite_valide égal à faux
+  définition cas_immobilisation_non_prescrite.appréciation_immobilisation égal à faux
+  assertion non cas_immobilisation_non_prescrite.immobilisation_prescrite
+```
