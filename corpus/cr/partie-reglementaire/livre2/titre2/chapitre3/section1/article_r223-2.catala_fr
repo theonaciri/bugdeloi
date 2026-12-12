@@ -1,0 +1,57 @@
+#### Article R223-2|LEGIARTI000006841413
+
+Dans le cas où plusieurs infractions entraînant retrait de points sont commises simultanément, les retraits de points se cumulent dans la limite de huit points.
+
+Interface `RouteR223_2@v1`.
+
+```catala
+déclaration champ d'application RouteR223_2:
+  entrée date_d_application contenu date
+  entrée retraits_simultanes contenu liste de entier
+  résultat retrait_retenu_points contenu entier
+  résultat plafond_huit_points_applique contenu booléen
+
+champ d'application RouteR223_2:
+  # Début de version LEGI 2003-07-12 · LEGIARTI000006841413
+  assertion date_d_application >= |2003-07-12|
+  # Article R223-2 | LEGIARTI000006841413@2003-07-12 — Article d'un seul alinéa. Lorsque plusieurs infractions ayant entraîné un retrait sont commises simultanément, les retraits se cumulent dans la limite de huit points (constante huit points). La liste retraits_simultanes contient un retrait par infraction. Lecture retenue : le plafond ne s'applique qu'à partir de deux retraits dans la liste ; pour un seul retrait, l'article ne plafonne rien (il ne règle pas ce cas). Sorties : retrait_retenu_points (somme plafonnée à huit points dans le cas de plusieurs infractions) et plafond_huit_points_applique. TODO juridique : le texte ne précise pas le sens de « commises simultanément » ; la liste est supposée contenir les seules infractions retenues pour ce cumul.
+  définition retrait_retenu_points égal à si ((nombre de retraits_simultanes) >= 2) alors (si ((Entier.somme de retraits_simultanes) > 8) alors 8 sinon (Entier.somme de retraits_simultanes)) sinon (Entier.somme de retraits_simultanes)
+  définition plafond_huit_points_applique égal à ((nombre de retraits_simultanes) >= 2) et ((Entier.somme de retraits_simultanes) > 8)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR223_2:
+  deux_retraits_sous_plafond champ d'application RouteR223_2
+  deux_retraits_egal_plafond champ d'application RouteR223_2
+  deux_retraits_au_dessus champ d'application RouteR223_2
+  trois_retraits_au_dessus champ d'application RouteR223_2
+  une_infraction champ d'application RouteR223_2
+
+champ d'application TestRouteR223_2:
+  # Deux infractions, 2 + 3 points : cumul sans plafond.
+  définition deux_retraits_sous_plafond.date_d_application égal à |2003-07-12|
+  définition deux_retraits_sous_plafond.retraits_simultanes égal à [2; 3]
+  assertion deux_retraits_sous_plafond.retrait_retenu_points = 5
+  assertion non deux_retraits_sous_plafond.plafond_huit_points_applique
+  # Deux infractions, 4 + 4 points : cumul égal à huit, plafond non dépassé.
+  définition deux_retraits_egal_plafond.date_d_application égal à |2003-07-12|
+  définition deux_retraits_egal_plafond.retraits_simultanes égal à [4; 4]
+  assertion deux_retraits_egal_plafond.retrait_retenu_points = 8
+  assertion non deux_retraits_egal_plafond.plafond_huit_points_applique
+  # Deux infractions, 4 + 5 points : cumul de neuf, ramené à huit.
+  définition deux_retraits_au_dessus.date_d_application égal à |2003-07-12|
+  définition deux_retraits_au_dessus.retraits_simultanes égal à [4; 5]
+  assertion deux_retraits_au_dessus.retrait_retenu_points = 8
+  assertion deux_retraits_au_dessus.plafond_huit_points_applique
+  # Trois infractions, 3 + 3 + 3 points : cumul de neuf, ramené à huit.
+  définition trois_retraits_au_dessus.date_d_application égal à |2003-07-12|
+  définition trois_retraits_au_dessus.retraits_simultanes égal à [3; 3; 3]
+  assertion trois_retraits_au_dessus.retrait_retenu_points = 8
+  assertion trois_retraits_au_dessus.plafond_huit_points_applique
+  # Une seule infraction de six points : pas de cumul à plafonner.
+  définition une_infraction.date_d_application égal à |2003-07-12|
+  définition une_infraction.retraits_simultanes égal à [6]
+  assertion une_infraction.retrait_retenu_points = 6
+  assertion non une_infraction.plafond_huit_points_applique
+```

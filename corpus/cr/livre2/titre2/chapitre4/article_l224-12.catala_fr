@@ -1,0 +1,66 @@
+#### Article L224-12|LEGIARTI000006840996
+
+Lorsqu'un conducteur a fait l'objet d'une condamnation susceptible de motiver le prononcé des peines complémentaires de suspension ou d'annulation du permis de conduire et qu'il n'est pas titulaire de celui-ci, ces peines sont remplacées à son égard, pour la même durée, par la peine d'interdiction d'obtenir la délivrance du permis de conduire.
+
+Interface `RouteL224_12@v1`.
+
+```catala
+déclaration champ d'application RouteL224_12:
+  entrée date_d_application contenu date
+  entrée non_titulaire_permis contenu booléen
+  entrée condamnation_suspension_annulation contenu booléen
+  entrée longueur_peine_mois contenu entier
+  résultat interdiction_obtention_remplace contenu booléen
+  résultat longueur_interdiction_obtention_mois contenu entier
+
+champ d'application RouteL224_12:
+  # Début de version LEGI 2001-06-01 · LEGIARTI000006840996
+  assertion date_d_application >= |2001-06-01|
+  # Article L224-12 | LEGIARTI000006840996@2001-06-01 — Un conducteur non titulaire du permis, condamné à une peine susceptible de motiver suspension ou annulation, se voit infliger à la place l'interdiction d'obtenir le permis, pour la même durée (sorties interdiction_obtention_remplace et longueur_interdiction_obtention_mois, égale à la longueur de la peine). Aucune constante fixe ; la durée est celle de la peine prononcée. La durée n'est pas fixée par le texte : elle reprend celle de la peine prononcée. Le zéro est une valeur hors champ.
+  définition interdiction_obtention_remplace égal à non_titulaire_permis et condamnation_suspension_annulation
+  définition longueur_interdiction_obtention_mois égal à si (non_titulaire_permis et condamnation_suspension_annulation) alors longueur_peine_mois sinon 0
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL224_12:
+  cas_non_titulaire_condamne champ d'application RouteL224_12
+  cas_duree_minimale champ d'application RouteL224_12
+  cas_duree_longue champ d'application RouteL224_12
+  cas_titulaire champ d'application RouteL224_12
+  cas_sans_condamnation champ d'application RouteL224_12
+
+champ d'application TestRouteL224_12:
+  # Cas d'essai synthétique : conducteur non titulaire, condamné à une peine de suspension de 12 mois (durée d'essai) : interdiction d'obtenir le permis pour la même durée.
+  définition cas_non_titulaire_condamne.date_d_application égal à |2001-06-01|
+  définition cas_non_titulaire_condamne.non_titulaire_permis égal à vrai
+  définition cas_non_titulaire_condamne.condamnation_suspension_annulation égal à vrai
+  définition cas_non_titulaire_condamne.longueur_peine_mois égal à 12
+  assertion cas_non_titulaire_condamne.interdiction_obtention_remplace
+  assertion (cas_non_titulaire_condamne.longueur_interdiction_obtention_mois = 12)
+  # Cas d'essai synthétique : peine d'un mois, plus petite durée : même durée pour l'interdiction.
+  définition cas_duree_minimale.date_d_application égal à |2001-06-01|
+  définition cas_duree_minimale.non_titulaire_permis égal à vrai
+  définition cas_duree_minimale.condamnation_suspension_annulation égal à vrai
+  définition cas_duree_minimale.longueur_peine_mois égal à 1
+  assertion (cas_duree_minimale.longueur_interdiction_obtention_mois = 1)
+  # Cas d'essai synthétique : peine de 36 mois : même durée pour l'interdiction.
+  définition cas_duree_longue.date_d_application égal à |2001-06-01|
+  définition cas_duree_longue.non_titulaire_permis égal à vrai
+  définition cas_duree_longue.condamnation_suspension_annulation égal à vrai
+  définition cas_duree_longue.longueur_peine_mois égal à 36
+  assertion (cas_duree_longue.longueur_interdiction_obtention_mois = 36)
+  # Cas d'essai synthétique : conducteur titulaire du permis : la peine reste la suspension ou l'annulation, non remplacée.
+  définition cas_titulaire.date_d_application égal à |2001-06-01|
+  définition cas_titulaire.non_titulaire_permis égal à faux
+  définition cas_titulaire.condamnation_suspension_annulation égal à vrai
+  définition cas_titulaire.longueur_peine_mois égal à 12
+  assertion non cas_titulaire.interdiction_obtention_remplace
+  assertion (cas_titulaire.longueur_interdiction_obtention_mois = 0)
+  # Cas d'essai synthétique : non titulaire sans condamnation susceptible de motiver suspension ou annulation.
+  définition cas_sans_condamnation.date_d_application égal à |2001-06-01|
+  définition cas_sans_condamnation.non_titulaire_permis égal à vrai
+  définition cas_sans_condamnation.condamnation_suspension_annulation égal à faux
+  définition cas_sans_condamnation.longueur_peine_mois égal à 12
+  assertion non cas_sans_condamnation.interdiction_obtention_remplace
+```

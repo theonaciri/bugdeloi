@@ -1,0 +1,304 @@
+#### Article L225-2|LEGIARTI000006841012
+
+I.-Sans préjudice de l'application des lois d'amnistie, les informations relatives aux condamnations judiciaires, aux compositions pénales, aux amendes forfaitaires et aux mesures administratives affectant le permis de conduire doivent être effacées lorsque s'est écoulé un délai de dix ans sans que soit à nouveau intervenue une décision judiciaire, une mesure administrative mentionnée au 2° du I de l'article L. 225-1 ou une mesure établissant la réalité d'une infraction dans les conditions prévues à l'article L. 223-1. II.-Le délai prévu au I du présent article court : 1° Pour les condamnations judiciaires, à compter du jour où la dernière condamnation est devenue définitive ; pour les compositions pénales, à compter du jour où la mesure est exécutée ; 2° Pour les amendes forfaitaires, à compter du jour du paiement de la dernière amende ou de l'émission du titre exécutoire de cette amende ; 3° Pour les mesures administratives, à compter du jour de la dernière décision. III.-Au cas où une mesure administrative est annulée, l'effacement des informations relatives à cette mesure est effectué au jour de la décision judiciaire ou administrative prononçant cette annulation. IV.-En cas d'interdiction définitive de solliciter un nouveau permis de conduire, les informations mentionnées au I sont effacées lorsque la personne atteint sa quatre-vingtième année. V.-Le délai est réduit à trois ans à compter du jour où la dernière condamnation est devenue définitive, du jour du paiement de la dernière amende ou de l'émission du titre exécutoire de cette amende pour les informations mentionnées au 7° du I de l'article L. 225-1. VI.-Le délai est réduit à deux ans à compter du jour de l'enregistrement pour les informations relatives aux permis de conduire dont la délivrance est sollicitée.
+
+Interface `RouteL225_2@v1`.
+
+```catala
+déclaration champ d'application RouteL225_2:
+  entrée date_d_application contenu date
+  entrée nouvelle_decision_avant_evaluation contenu booléen
+  entrée condamnation_ou_composition contenu booléen
+  entrée amende_forfaitaire contenu booléen
+  entrée mesure_administrative contenu booléen
+  entrée info_7_points contenu booléen
+  entrée permis_sollicite_non_delivre contenu booléen
+  entrée interdiction_definitive contenu booléen
+  entrée mesure_administrative_annulee contenu booléen
+  entrée date_depart_condamnation_ou_composition contenu date
+  entrée date_depart_amende contenu date
+  entrée date_depart_mesure_administrative contenu date
+  entrée date_depart_info_7 contenu date
+  entrée date_enregistrement_demande contenu date
+  entrée date_annulation contenu date
+  entrée date_naissance contenu date
+  entrée date_evaluation contenu date
+  résultat effacement_a_echeance contenu booléen
+  résultat effacement_annulation contenu booléen
+  résultat effacement_80_ans contenu booléen
+
+champ d'application RouteL225_2:
+  # Début de version LEGI 2003-06-13 · LEGIARTI000006841012
+  assertion date_d_application >= |2003-06-13|
+  # Article L225-2 | LEGIARTI000006841012@2003-06-13 — I : les informations relatives aux condamnations, compositions pénales, amendes forfaitaires et mesures administratives affectant le permis sont effacées après dix ans sans nouvelle décision judiciaire, nouvelle mesure administrative du 2° du I de L225-1 ou mesure établissant une infraction (L223-1). Entrée nouvelle_decision_avant_evaluation : une telle décision est intervenue avant date_evaluation. Points de départ, un par catégorie (II) : 1° condamnation devenue définitive ou composition pénale exécutée : date_depart_condamnation_ou_composition ; 2° amende forfaitaire : date_depart_amende (paiement de la dernière amende ou émission du titre exécutoire) ; 3° mesure administrative : date_depart_mesure_administrative (dernière décision). V : pour les informations du 7° du I de L225-1 (modifications de points), le délai est de trois ans à compter du point de départ de II qui correspond à leur origine : date_depart_info_7, fournie par l'appelant. VI : pour une demande de permis non délivrée, deux ans à compter de l'enregistrement : date_enregistrement_demande. III : effacement le jour de la décision d'annulation d'une mesure administrative : date_annulation. IV : en cas d'interdiction définitive de solliciter un permis, effacement à la quatre-vingtième année : date_naissance + 80 ans. Constantes : dix ans (I), trois ans (V), deux ans (VI), quatre-vingts ans (IV). Ordre de priorité : demande de permis, puis 7°, puis amende, puis mesure administrative, puis condamnation ; une même information ne relève que d'une catégorie. TODO juridique : le texte réserve les lois d'amnistie, non modélisées. Le décompte de la date d'arrondi (année bissextile, 29 février) suit ajout_arrondi_inférieur : choix à confirmer. Date de naissance : donnée personnelle, passée en entrée seulement.
+  définition effacement_a_echeance égal à (non nouvelle_decision_avant_evaluation) et (si permis_sollicite_non_delivre alors (date_evaluation >= Date.ajout_arrondi_inférieur de date_enregistrement_demande, 2 an) sinon (si info_7_points alors (date_evaluation >= Date.ajout_arrondi_inférieur de date_depart_info_7, 3 an) sinon (si amende_forfaitaire alors (date_evaluation >= Date.ajout_arrondi_inférieur de date_depart_amende, 10 an) sinon (si mesure_administrative alors (date_evaluation >= Date.ajout_arrondi_inférieur de date_depart_mesure_administrative, 10 an) sinon (date_evaluation >= Date.ajout_arrondi_inférieur de date_depart_condamnation_ou_composition, 10 an)))))
+  définition effacement_annulation égal à (mesure_administrative_annulee) et (date_evaluation >= date_annulation)
+  définition effacement_80_ans égal à (interdiction_definitive) et (date_evaluation >= Date.ajout_arrondi_inférieur de date_naissance, 80 an)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL225_2:
+  cas_dix_ans_exacts champ d'application RouteL225_2
+  cas_dix_ans_veille champ d'application RouteL225_2
+  cas_nouvelle_decision champ d'application RouteL225_2
+  cas_amende_dix_ans_veille champ d'application RouteL225_2
+  cas_amende_dix_ans_exacts champ d'application RouteL225_2
+  cas_info_7_trois_ans_exacts champ d'application RouteL225_2
+  cas_info_7_trois_ans_veille champ d'application RouteL225_2
+  cas_permis_sollicite_deux_ans_exacts champ d'application RouteL225_2
+  cas_permis_sollicite_deux_ans_veille champ d'application RouteL225_2
+  cas_annulation_mesure_jour_meme champ d'application RouteL225_2
+  cas_annulation_veille champ d'application RouteL225_2
+  cas_quatre_vingts_ans_exacts champ d'application RouteL225_2
+  cas_quatre_vingts_ans_veille champ d'application RouteL225_2
+
+champ d'application TestRouteL225_2:
+  # I : condamnation devenue définitive il y a dix ans exactement, sans nouvelle décision.
+  définition cas_dix_ans_exacts.date_d_application égal à |2003-06-13|
+  définition cas_dix_ans_exacts.nouvelle_decision_avant_evaluation égal à faux
+  définition cas_dix_ans_exacts.condamnation_ou_composition égal à vrai
+  définition cas_dix_ans_exacts.amende_forfaitaire égal à faux
+  définition cas_dix_ans_exacts.mesure_administrative égal à faux
+  définition cas_dix_ans_exacts.info_7_points égal à faux
+  définition cas_dix_ans_exacts.permis_sollicite_non_delivre égal à faux
+  définition cas_dix_ans_exacts.interdiction_definitive égal à faux
+  définition cas_dix_ans_exacts.mesure_administrative_annulee égal à faux
+  définition cas_dix_ans_exacts.date_depart_condamnation_ou_composition égal à |2015-03-10|
+  définition cas_dix_ans_exacts.date_depart_amende égal à |2016-01-01|
+  définition cas_dix_ans_exacts.date_depart_mesure_administrative égal à |2017-01-01|
+  définition cas_dix_ans_exacts.date_depart_info_7 égal à |2018-01-01|
+  définition cas_dix_ans_exacts.date_enregistrement_demande égal à |2019-01-01|
+  définition cas_dix_ans_exacts.date_annulation égal à |2025-03-10|
+  définition cas_dix_ans_exacts.date_naissance égal à |1960-06-01|
+  définition cas_dix_ans_exacts.date_evaluation égal à |2025-03-10|
+  assertion cas_dix_ans_exacts.effacement_a_echeance
+  # I : un jour avant l'expiration des dix ans.
+  définition cas_dix_ans_veille.date_d_application égal à |2003-06-13|
+  définition cas_dix_ans_veille.nouvelle_decision_avant_evaluation égal à faux
+  définition cas_dix_ans_veille.condamnation_ou_composition égal à vrai
+  définition cas_dix_ans_veille.amende_forfaitaire égal à faux
+  définition cas_dix_ans_veille.mesure_administrative égal à faux
+  définition cas_dix_ans_veille.info_7_points égal à faux
+  définition cas_dix_ans_veille.permis_sollicite_non_delivre égal à faux
+  définition cas_dix_ans_veille.interdiction_definitive égal à faux
+  définition cas_dix_ans_veille.mesure_administrative_annulee égal à faux
+  définition cas_dix_ans_veille.date_depart_condamnation_ou_composition égal à |2015-03-10|
+  définition cas_dix_ans_veille.date_depart_amende égal à |2016-01-01|
+  définition cas_dix_ans_veille.date_depart_mesure_administrative égal à |2017-01-01|
+  définition cas_dix_ans_veille.date_depart_info_7 égal à |2018-01-01|
+  définition cas_dix_ans_veille.date_enregistrement_demande égal à |2019-01-01|
+  définition cas_dix_ans_veille.date_annulation égal à |2025-03-10|
+  définition cas_dix_ans_veille.date_naissance égal à |1960-06-01|
+  définition cas_dix_ans_veille.date_evaluation égal à |2025-03-09|
+  assertion non cas_dix_ans_veille.effacement_a_echeance
+  # I : nouvelle décision judiciaire avant l'évaluation : pas d'effacement à échéance.
+  définition cas_nouvelle_decision.date_d_application égal à |2003-06-13|
+  définition cas_nouvelle_decision.nouvelle_decision_avant_evaluation égal à vrai
+  définition cas_nouvelle_decision.condamnation_ou_composition égal à vrai
+  définition cas_nouvelle_decision.amende_forfaitaire égal à faux
+  définition cas_nouvelle_decision.mesure_administrative égal à faux
+  définition cas_nouvelle_decision.info_7_points égal à faux
+  définition cas_nouvelle_decision.permis_sollicite_non_delivre égal à faux
+  définition cas_nouvelle_decision.interdiction_definitive égal à faux
+  définition cas_nouvelle_decision.mesure_administrative_annulee égal à faux
+  définition cas_nouvelle_decision.date_depart_condamnation_ou_composition égal à |2015-03-10|
+  définition cas_nouvelle_decision.date_depart_amende égal à |2016-01-01|
+  définition cas_nouvelle_decision.date_depart_mesure_administrative égal à |2017-01-01|
+  définition cas_nouvelle_decision.date_depart_info_7 égal à |2018-01-01|
+  définition cas_nouvelle_decision.date_enregistrement_demande égal à |2019-01-01|
+  définition cas_nouvelle_decision.date_annulation égal à |2025-03-10|
+  définition cas_nouvelle_decision.date_naissance égal à |1960-06-01|
+  définition cas_nouvelle_decision.date_evaluation égal à |2025-03-10|
+  assertion non cas_nouvelle_decision.effacement_a_echeance
+  # II, 2° : amende forfaitaire payée le 1er janvier 2016, un jour avant dix ans.
+  définition cas_amende_dix_ans_veille.date_d_application égal à |2003-06-13|
+  définition cas_amende_dix_ans_veille.nouvelle_decision_avant_evaluation égal à faux
+  définition cas_amende_dix_ans_veille.condamnation_ou_composition égal à faux
+  définition cas_amende_dix_ans_veille.amende_forfaitaire égal à vrai
+  définition cas_amende_dix_ans_veille.mesure_administrative égal à faux
+  définition cas_amende_dix_ans_veille.info_7_points égal à faux
+  définition cas_amende_dix_ans_veille.permis_sollicite_non_delivre égal à faux
+  définition cas_amende_dix_ans_veille.interdiction_definitive égal à faux
+  définition cas_amende_dix_ans_veille.mesure_administrative_annulee égal à faux
+  définition cas_amende_dix_ans_veille.date_depart_condamnation_ou_composition égal à |2015-03-10|
+  définition cas_amende_dix_ans_veille.date_depart_amende égal à |2016-01-01|
+  définition cas_amende_dix_ans_veille.date_depart_mesure_administrative égal à |2017-01-01|
+  définition cas_amende_dix_ans_veille.date_depart_info_7 égal à |2018-01-01|
+  définition cas_amende_dix_ans_veille.date_enregistrement_demande égal à |2019-01-01|
+  définition cas_amende_dix_ans_veille.date_annulation égal à |2025-03-10|
+  définition cas_amende_dix_ans_veille.date_naissance égal à |1960-06-01|
+  définition cas_amende_dix_ans_veille.date_evaluation égal à |2025-12-31|
+  assertion non cas_amende_dix_ans_veille.effacement_a_echeance
+  # II, 2° : amende forfaitaire payée le 1er janvier 2016, dix ans exacts.
+  définition cas_amende_dix_ans_exacts.date_d_application égal à |2003-06-13|
+  définition cas_amende_dix_ans_exacts.nouvelle_decision_avant_evaluation égal à faux
+  définition cas_amende_dix_ans_exacts.condamnation_ou_composition égal à faux
+  définition cas_amende_dix_ans_exacts.amende_forfaitaire égal à vrai
+  définition cas_amende_dix_ans_exacts.mesure_administrative égal à faux
+  définition cas_amende_dix_ans_exacts.info_7_points égal à faux
+  définition cas_amende_dix_ans_exacts.permis_sollicite_non_delivre égal à faux
+  définition cas_amende_dix_ans_exacts.interdiction_definitive égal à faux
+  définition cas_amende_dix_ans_exacts.mesure_administrative_annulee égal à faux
+  définition cas_amende_dix_ans_exacts.date_depart_condamnation_ou_composition égal à |2015-03-10|
+  définition cas_amende_dix_ans_exacts.date_depart_amende égal à |2016-01-01|
+  définition cas_amende_dix_ans_exacts.date_depart_mesure_administrative égal à |2017-01-01|
+  définition cas_amende_dix_ans_exacts.date_depart_info_7 égal à |2018-01-01|
+  définition cas_amende_dix_ans_exacts.date_enregistrement_demande égal à |2019-01-01|
+  définition cas_amende_dix_ans_exacts.date_annulation égal à |2025-03-10|
+  définition cas_amende_dix_ans_exacts.date_naissance égal à |1960-06-01|
+  définition cas_amende_dix_ans_exacts.date_evaluation égal à |2026-01-01|
+  assertion cas_amende_dix_ans_exacts.effacement_a_echeance
+  # V : informations relatives aux points (7°), trois ans exacts après leur point de départ.
+  définition cas_info_7_trois_ans_exacts.date_d_application égal à |2003-06-13|
+  définition cas_info_7_trois_ans_exacts.nouvelle_decision_avant_evaluation égal à faux
+  définition cas_info_7_trois_ans_exacts.condamnation_ou_composition égal à vrai
+  définition cas_info_7_trois_ans_exacts.amende_forfaitaire égal à faux
+  définition cas_info_7_trois_ans_exacts.mesure_administrative égal à faux
+  définition cas_info_7_trois_ans_exacts.info_7_points égal à vrai
+  définition cas_info_7_trois_ans_exacts.permis_sollicite_non_delivre égal à faux
+  définition cas_info_7_trois_ans_exacts.interdiction_definitive égal à faux
+  définition cas_info_7_trois_ans_exacts.mesure_administrative_annulee égal à faux
+  définition cas_info_7_trois_ans_exacts.date_depart_condamnation_ou_composition égal à |2015-03-10|
+  définition cas_info_7_trois_ans_exacts.date_depart_amende égal à |2016-01-01|
+  définition cas_info_7_trois_ans_exacts.date_depart_mesure_administrative égal à |2017-01-01|
+  définition cas_info_7_trois_ans_exacts.date_depart_info_7 égal à |2018-01-01|
+  définition cas_info_7_trois_ans_exacts.date_enregistrement_demande égal à |2019-01-01|
+  définition cas_info_7_trois_ans_exacts.date_annulation égal à |2025-03-10|
+  définition cas_info_7_trois_ans_exacts.date_naissance égal à |1960-06-01|
+  définition cas_info_7_trois_ans_exacts.date_evaluation égal à |2021-01-01|
+  assertion cas_info_7_trois_ans_exacts.effacement_a_echeance
+  # V : informations relatives aux points, un jour avant trois ans.
+  définition cas_info_7_trois_ans_veille.date_d_application égal à |2003-06-13|
+  définition cas_info_7_trois_ans_veille.nouvelle_decision_avant_evaluation égal à faux
+  définition cas_info_7_trois_ans_veille.condamnation_ou_composition égal à vrai
+  définition cas_info_7_trois_ans_veille.amende_forfaitaire égal à faux
+  définition cas_info_7_trois_ans_veille.mesure_administrative égal à faux
+  définition cas_info_7_trois_ans_veille.info_7_points égal à vrai
+  définition cas_info_7_trois_ans_veille.permis_sollicite_non_delivre égal à faux
+  définition cas_info_7_trois_ans_veille.interdiction_definitive égal à faux
+  définition cas_info_7_trois_ans_veille.mesure_administrative_annulee égal à faux
+  définition cas_info_7_trois_ans_veille.date_depart_condamnation_ou_composition égal à |2015-03-10|
+  définition cas_info_7_trois_ans_veille.date_depart_amende égal à |2016-01-01|
+  définition cas_info_7_trois_ans_veille.date_depart_mesure_administrative égal à |2017-01-01|
+  définition cas_info_7_trois_ans_veille.date_depart_info_7 égal à |2018-01-01|
+  définition cas_info_7_trois_ans_veille.date_enregistrement_demande égal à |2019-01-01|
+  définition cas_info_7_trois_ans_veille.date_annulation égal à |2025-03-10|
+  définition cas_info_7_trois_ans_veille.date_naissance égal à |1960-06-01|
+  définition cas_info_7_trois_ans_veille.date_evaluation égal à |2020-12-31|
+  assertion non cas_info_7_trois_ans_veille.effacement_a_echeance
+  # VI : permis dont la délivrance est sollicitée non délivré, deux ans exacts après l'enregistrement.
+  définition cas_permis_sollicite_deux_ans_exacts.date_d_application égal à |2003-06-13|
+  définition cas_permis_sollicite_deux_ans_exacts.nouvelle_decision_avant_evaluation égal à faux
+  définition cas_permis_sollicite_deux_ans_exacts.condamnation_ou_composition égal à vrai
+  définition cas_permis_sollicite_deux_ans_exacts.amende_forfaitaire égal à faux
+  définition cas_permis_sollicite_deux_ans_exacts.mesure_administrative égal à faux
+  définition cas_permis_sollicite_deux_ans_exacts.info_7_points égal à faux
+  définition cas_permis_sollicite_deux_ans_exacts.permis_sollicite_non_delivre égal à vrai
+  définition cas_permis_sollicite_deux_ans_exacts.interdiction_definitive égal à faux
+  définition cas_permis_sollicite_deux_ans_exacts.mesure_administrative_annulee égal à faux
+  définition cas_permis_sollicite_deux_ans_exacts.date_depart_condamnation_ou_composition égal à |2015-03-10|
+  définition cas_permis_sollicite_deux_ans_exacts.date_depart_amende égal à |2016-01-01|
+  définition cas_permis_sollicite_deux_ans_exacts.date_depart_mesure_administrative égal à |2017-01-01|
+  définition cas_permis_sollicite_deux_ans_exacts.date_depart_info_7 égal à |2018-01-01|
+  définition cas_permis_sollicite_deux_ans_exacts.date_enregistrement_demande égal à |2019-01-01|
+  définition cas_permis_sollicite_deux_ans_exacts.date_annulation égal à |2025-03-10|
+  définition cas_permis_sollicite_deux_ans_exacts.date_naissance égal à |1960-06-01|
+  définition cas_permis_sollicite_deux_ans_exacts.date_evaluation égal à |2021-01-01|
+  assertion cas_permis_sollicite_deux_ans_exacts.effacement_a_echeance
+  # VI : un jour avant deux ans après l'enregistrement de la demande.
+  définition cas_permis_sollicite_deux_ans_veille.date_d_application égal à |2003-06-13|
+  définition cas_permis_sollicite_deux_ans_veille.nouvelle_decision_avant_evaluation égal à faux
+  définition cas_permis_sollicite_deux_ans_veille.condamnation_ou_composition égal à vrai
+  définition cas_permis_sollicite_deux_ans_veille.amende_forfaitaire égal à faux
+  définition cas_permis_sollicite_deux_ans_veille.mesure_administrative égal à faux
+  définition cas_permis_sollicite_deux_ans_veille.info_7_points égal à faux
+  définition cas_permis_sollicite_deux_ans_veille.permis_sollicite_non_delivre égal à vrai
+  définition cas_permis_sollicite_deux_ans_veille.interdiction_definitive égal à faux
+  définition cas_permis_sollicite_deux_ans_veille.mesure_administrative_annulee égal à faux
+  définition cas_permis_sollicite_deux_ans_veille.date_depart_condamnation_ou_composition égal à |2015-03-10|
+  définition cas_permis_sollicite_deux_ans_veille.date_depart_amende égal à |2016-01-01|
+  définition cas_permis_sollicite_deux_ans_veille.date_depart_mesure_administrative égal à |2017-01-01|
+  définition cas_permis_sollicite_deux_ans_veille.date_depart_info_7 égal à |2018-01-01|
+  définition cas_permis_sollicite_deux_ans_veille.date_enregistrement_demande égal à |2019-01-01|
+  définition cas_permis_sollicite_deux_ans_veille.date_annulation égal à |2025-03-10|
+  définition cas_permis_sollicite_deux_ans_veille.date_naissance égal à |1960-06-01|
+  définition cas_permis_sollicite_deux_ans_veille.date_evaluation égal à |2020-12-31|
+  assertion non cas_permis_sollicite_deux_ans_veille.effacement_a_echeance
+  # III : mesure administrative annulée, effacement le jour de la décision d'annulation.
+  définition cas_annulation_mesure_jour_meme.date_d_application égal à |2003-06-13|
+  définition cas_annulation_mesure_jour_meme.nouvelle_decision_avant_evaluation égal à faux
+  définition cas_annulation_mesure_jour_meme.condamnation_ou_composition égal à vrai
+  définition cas_annulation_mesure_jour_meme.amende_forfaitaire égal à faux
+  définition cas_annulation_mesure_jour_meme.mesure_administrative égal à faux
+  définition cas_annulation_mesure_jour_meme.info_7_points égal à faux
+  définition cas_annulation_mesure_jour_meme.permis_sollicite_non_delivre égal à faux
+  définition cas_annulation_mesure_jour_meme.interdiction_definitive égal à faux
+  définition cas_annulation_mesure_jour_meme.mesure_administrative_annulee égal à vrai
+  définition cas_annulation_mesure_jour_meme.date_depart_condamnation_ou_composition égal à |2015-03-10|
+  définition cas_annulation_mesure_jour_meme.date_depart_amende égal à |2016-01-01|
+  définition cas_annulation_mesure_jour_meme.date_depart_mesure_administrative égal à |2017-01-01|
+  définition cas_annulation_mesure_jour_meme.date_depart_info_7 égal à |2018-01-01|
+  définition cas_annulation_mesure_jour_meme.date_enregistrement_demande égal à |2019-01-01|
+  définition cas_annulation_mesure_jour_meme.date_annulation égal à |2025-03-10|
+  définition cas_annulation_mesure_jour_meme.date_naissance égal à |1960-06-01|
+  définition cas_annulation_mesure_jour_meme.date_evaluation égal à |2025-03-10|
+  assertion cas_annulation_mesure_jour_meme.effacement_annulation
+  # III : un jour avant la décision d'annulation.
+  définition cas_annulation_veille.date_d_application égal à |2003-06-13|
+  définition cas_annulation_veille.nouvelle_decision_avant_evaluation égal à faux
+  définition cas_annulation_veille.condamnation_ou_composition égal à vrai
+  définition cas_annulation_veille.amende_forfaitaire égal à faux
+  définition cas_annulation_veille.mesure_administrative égal à faux
+  définition cas_annulation_veille.info_7_points égal à faux
+  définition cas_annulation_veille.permis_sollicite_non_delivre égal à faux
+  définition cas_annulation_veille.interdiction_definitive égal à faux
+  définition cas_annulation_veille.mesure_administrative_annulee égal à vrai
+  définition cas_annulation_veille.date_depart_condamnation_ou_composition égal à |2015-03-10|
+  définition cas_annulation_veille.date_depart_amende égal à |2016-01-01|
+  définition cas_annulation_veille.date_depart_mesure_administrative égal à |2017-01-01|
+  définition cas_annulation_veille.date_depart_info_7 égal à |2018-01-01|
+  définition cas_annulation_veille.date_enregistrement_demande égal à |2019-01-01|
+  définition cas_annulation_veille.date_annulation égal à |2025-03-10|
+  définition cas_annulation_veille.date_naissance égal à |1960-06-01|
+  définition cas_annulation_veille.date_evaluation égal à |2025-03-09|
+  assertion non cas_annulation_veille.effacement_annulation
+  # IV : interdiction définitive de solliciter un permis, quatre-vingts ans exacts (né le 1er juin 1945).
+  définition cas_quatre_vingts_ans_exacts.date_d_application égal à |2003-06-13|
+  définition cas_quatre_vingts_ans_exacts.nouvelle_decision_avant_evaluation égal à faux
+  définition cas_quatre_vingts_ans_exacts.condamnation_ou_composition égal à vrai
+  définition cas_quatre_vingts_ans_exacts.amende_forfaitaire égal à faux
+  définition cas_quatre_vingts_ans_exacts.mesure_administrative égal à faux
+  définition cas_quatre_vingts_ans_exacts.info_7_points égal à faux
+  définition cas_quatre_vingts_ans_exacts.permis_sollicite_non_delivre égal à faux
+  définition cas_quatre_vingts_ans_exacts.interdiction_definitive égal à vrai
+  définition cas_quatre_vingts_ans_exacts.mesure_administrative_annulee égal à faux
+  définition cas_quatre_vingts_ans_exacts.date_depart_condamnation_ou_composition égal à |2015-03-10|
+  définition cas_quatre_vingts_ans_exacts.date_depart_amende égal à |2016-01-01|
+  définition cas_quatre_vingts_ans_exacts.date_depart_mesure_administrative égal à |2017-01-01|
+  définition cas_quatre_vingts_ans_exacts.date_depart_info_7 égal à |2018-01-01|
+  définition cas_quatre_vingts_ans_exacts.date_enregistrement_demande égal à |2019-01-01|
+  définition cas_quatre_vingts_ans_exacts.date_annulation égal à |2025-03-10|
+  définition cas_quatre_vingts_ans_exacts.date_naissance égal à |1945-06-01|
+  définition cas_quatre_vingts_ans_exacts.date_evaluation égal à |2025-06-01|
+  assertion cas_quatre_vingts_ans_exacts.effacement_80_ans
+  # IV : un jour avant la quatre-vingtième année.
+  définition cas_quatre_vingts_ans_veille.date_d_application égal à |2003-06-13|
+  définition cas_quatre_vingts_ans_veille.nouvelle_decision_avant_evaluation égal à faux
+  définition cas_quatre_vingts_ans_veille.condamnation_ou_composition égal à vrai
+  définition cas_quatre_vingts_ans_veille.amende_forfaitaire égal à faux
+  définition cas_quatre_vingts_ans_veille.mesure_administrative égal à faux
+  définition cas_quatre_vingts_ans_veille.info_7_points égal à faux
+  définition cas_quatre_vingts_ans_veille.permis_sollicite_non_delivre égal à faux
+  définition cas_quatre_vingts_ans_veille.interdiction_definitive égal à vrai
+  définition cas_quatre_vingts_ans_veille.mesure_administrative_annulee égal à faux
+  définition cas_quatre_vingts_ans_veille.date_depart_condamnation_ou_composition égal à |2015-03-10|
+  définition cas_quatre_vingts_ans_veille.date_depart_amende égal à |2016-01-01|
+  définition cas_quatre_vingts_ans_veille.date_depart_mesure_administrative égal à |2017-01-01|
+  définition cas_quatre_vingts_ans_veille.date_depart_info_7 égal à |2018-01-01|
+  définition cas_quatre_vingts_ans_veille.date_enregistrement_demande égal à |2019-01-01|
+  définition cas_quatre_vingts_ans_veille.date_annulation égal à |2025-03-10|
+  définition cas_quatre_vingts_ans_veille.date_naissance égal à |1945-06-01|
+  définition cas_quatre_vingts_ans_veille.date_evaluation égal à |2025-05-31|
+  assertion non cas_quatre_vingts_ans_veille.effacement_80_ans
+```

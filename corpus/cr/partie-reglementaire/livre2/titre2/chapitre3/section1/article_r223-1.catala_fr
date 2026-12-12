@@ -1,0 +1,384 @@
+#### Article R223-1|LEGIARTI000037302633
+
+I.-Le permis de conduire est affecté d'un nombre maximal de douze points. II.-A la date d'obtention du permis de conduire, celui-ci est affecté d'un nombre initial de six points. Au terme de chaque année du délai probatoire défini à l'article L. 223-1, si aucune infraction ayant donné lieu à retrait de points n'a été commise depuis le début de la période probatoire, ce permis de conduire est majoré de deux points. Cette majoration est portée à trois points si le titulaire du permis a suivi un apprentissage anticipé de la conduite. Si le titulaire d'un premier permis de conduire a suivi la formation complémentaire prévue à l'article L. 223-1, le délai probatoire est réduit d'une année et le permis de conduire est majoré de deux points au terme de la première année du délai probatoire. Si le titulaire du permis de conduire a bénéficié de l'apprentissage anticipé de la conduite défini à l'article L. 211-3 et a suivi la formation complémentaire, le délai probatoire de deux ans est réduit de six mois et le permis de conduire est majoré de trois points au terme de la première année du délai probatoire ainsi réduit. Au terme du délai probatoire réduit, le nombre de points affectés au permis est égal au nombre maximal de points prévu au I. III.-Pendant le délai probatoire, le permis de conduire ne peut être affecté d'un nombre de points supérieur à six. Ce nombre est augmenté de la majoration résultant de l'application du II du présent article. IV.-A l'issue de ce délai probatoire, si aucune infraction ayant donné lieu à retrait de points n'a été commise, le permis de conduire est affecté du nombre maximal de douze points. En cas de commission d'infraction ayant donné lieu à retrait de points au cours du délai probatoire, l'affectation du nombre maximal de points intervient dans les conditions définies à l'article L. 223-6. V.-Le délai probatoire de trois ans court à compter de la date d'obtention du permis de conduire, quelle qu'en soit la catégorie. Ce délai est réduit à deux ans ou, s'il n'est pas achevé alors que la durée de deux ans est dépassée, prend fin lors de l'obtention de la catégorie B du permis de conduire dans le cadre de l'apprentissage anticipé de la conduite.
+
+Interface `RouteR223_1@v1`.
+
+```catala
+déclaration champ d'application RouteR223_1:
+  entrée date_d_application contenu date
+  entrée points_a_obtention contenu entier
+  entrée points_actuels contenu entier
+  entrée majoration_acquise contenu entier
+  entrée mois_depuis_obtention contenu entier
+  entrée apprentissage_anticipe contenu booléen
+  entrée mois_obtention_b_connu contenu booléen
+  entrée mois_obtention_b contenu entier
+  entrée formation_complementaire contenu booléen
+  entrée premier_permis contenu booléen
+  entrée infraction_retrait_probatoire contenu booléen
+  résultat duree_probatoire_mois contenu entier
+  résultat majoration_fin_annee_points contenu entier
+  résultat points_admis_pendant_probation contenu booléen
+  résultat fin_probation_12_points contenu booléen
+  résultat points_initiaux_conformes contenu booléen
+  résultat maximum_12_points_respecte contenu booléen
+
+champ d'application RouteR223_1:
+  # Début de version LEGI 2019-01-01 · LEGIARTI000037302633
+  assertion date_d_application >= |2019-01-01|
+  # Article R223-1 | LEGIARTI000037302633@2019-01-01 — Alinéas I à V. I : maximum de douze points (constante 12, I). II : à l'obtention, six points (contrôle points_initiaux_conformes). Chaque fin d'année probatoire sans infraction avec retrait depuis le début : majoration de deux points, de trois pour l'apprentissage anticipé (majoration_fin_annee_points). Premier permis après formation complémentaire (4e phrase du II) : délai réduit d'une année, soit vingt-quatre mois, et majoration de deux points à la fin de la première année (duree_probatoire_mois). Apprentissage anticipé et formation complémentaire (5e phrase du II) : délai de deux ans réduit de six mois, soit dix-huit mois, et majoration de trois points à la fin de la première année du délai réduit (duree_probatoire_mois). Au terme du délai réduit, les points sont ramenés au maximum du I (fin_probation_12_points, condition d'absence d'infraction posée par le IV). TODO juridique : les majorations propres à la formation complémentaire (deux ou trois points à la première année) ne sont pas additionnées à la majoration annuelle ; leur cumul n'est pas tranché par le texte, majoration_fin_annee_points donne la majoration annuelle seule. III : pendant le délai probatoire, les points ne dépassent pas six, augmentés de la majoration acquise (points_admis_pendant_probation). IV : à l'issue du délai sans infraction avec retrait, douze points ; en cas d'infraction avec retrait, l'affectation relève de L. 223-6 (article ingéré dans ce corpus). V : délai de trois ans à compter de l'obtention, quelle que soit la catégorie. Pour l'apprentissage anticipé, ce délai est réduit à deux ans ou, s'il n'est pas achevé alors que deux ans sont dépassés, prend fin lors de l'obtention de la catégorie B (entrée mois_obtention_b, avec son indicateur mois_obtention_b_connu). Lecture retenue : si la catégorie B est obtenue au plus tard au vingt-quatrième mois, le délai est de deux ans ; si elle est obtenue entre le vingt-quatrième et le trente-sixième mois, il prend fin à cette obtention ; sinon, il dure trois ans. TODO juridique : le texte ne dit pas quelle durée s'applique lorsque la catégorie B n'est pas obtenue ou l'est après trente-six mois ; lecture retenue : trois ans.
+  définition duree_probatoire_mois égal à si (apprentissage_anticipe et formation_complementaire) alors 18 sinon si (premier_permis et formation_complementaire) alors 24 sinon si (apprentissage_anticipe et mois_obtention_b_connu et (mois_obtention_b <= 24)) alors 24 sinon si (apprentissage_anticipe et mois_obtention_b_connu) alors (si (mois_obtention_b <= 36) alors mois_obtention_b sinon 36) sinon 36
+  définition majoration_fin_annee_points égal à si apprentissage_anticipe alors 3 sinon 2
+  définition points_admis_pendant_probation égal à points_actuels <= (6 + majoration_acquise)
+  définition fin_probation_12_points égal à (mois_depuis_obtention >= duree_probatoire_mois) et (non infraction_retrait_probatoire)
+  # Source : article R223-1 (LEGIARTI000037302633), voir le détail par alinéa ci-dessus.
+  définition points_initiaux_conformes égal à points_a_obtention = 6
+  définition maximum_12_points_respecte égal à points_actuels <= 12
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR223_1:
+  duree_par_defaut_trois_ans champ d'application RouteR223_1
+  premier_permis_formation_complementaire champ d'application RouteR223_1
+  formation_sans_premier_permis champ d'application RouteR223_1
+  apprentissage_et_formation champ d'application RouteR223_1
+  apprentissage_b_24_mois champ d'application RouteR223_1
+  apprentissage_b_25_mois champ d'application RouteR223_1
+  apprentissage_b_36_mois champ d'application RouteR223_1
+  apprentissage_b_37_mois champ d'application RouteR223_1
+  apprentissage_b_inconnue champ d'application RouteR223_1
+  majoration_apprentissage champ d'application RouteR223_1
+  points_pendant_probation_six champ d'application RouteR223_1
+  points_pendant_probation_sept champ d'application RouteR223_1
+  points_pendant_probation_avec_majoration champ d'application RouteR223_1
+  points_pendant_probation_neuf_sans_apprentissage champ d'application RouteR223_1
+  points_pendant_probation_apprentissage champ d'application RouteR223_1
+  fin_delai_sans_infraction champ d'application RouteR223_1
+  fin_delai_veille champ d'application RouteR223_1
+  fin_delai_avec_infraction champ d'application RouteR223_1
+  fin_delai_formation_24 champ d'application RouteR223_1
+  fin_delai_formation_23 champ d'application RouteR223_1
+  points_obtention_six champ d'application RouteR223_1
+  points_obtention_cinq champ d'application RouteR223_1
+  maximum_douze_points champ d'application RouteR223_1
+  treize_points champ d'application RouteR223_1
+
+champ d'application TestRouteR223_1:
+  # V : délai probatoire de trois ans par défaut (36 mois).
+  définition duree_par_defaut_trois_ans.date_d_application égal à |2019-01-01|
+  définition duree_par_defaut_trois_ans.points_a_obtention égal à 6
+  définition duree_par_defaut_trois_ans.points_actuels égal à 6
+  définition duree_par_defaut_trois_ans.majoration_acquise égal à 0
+  définition duree_par_defaut_trois_ans.mois_depuis_obtention égal à 0
+  définition duree_par_defaut_trois_ans.apprentissage_anticipe égal à faux
+  définition duree_par_defaut_trois_ans.mois_obtention_b_connu égal à faux
+  définition duree_par_defaut_trois_ans.mois_obtention_b égal à 0
+  définition duree_par_defaut_trois_ans.formation_complementaire égal à faux
+  définition duree_par_defaut_trois_ans.premier_permis égal à vrai
+  définition duree_par_defaut_trois_ans.infraction_retrait_probatoire égal à faux
+  assertion duree_par_defaut_trois_ans.duree_probatoire_mois = 36
+  assertion duree_par_defaut_trois_ans.majoration_fin_annee_points = 2
+  # II : premier permis avec formation complémentaire, délai réduit d’une année (24 mois).
+  définition premier_permis_formation_complementaire.date_d_application égal à |2019-01-01|
+  définition premier_permis_formation_complementaire.points_a_obtention égal à 6
+  définition premier_permis_formation_complementaire.points_actuels égal à 6
+  définition premier_permis_formation_complementaire.majoration_acquise égal à 0
+  définition premier_permis_formation_complementaire.mois_depuis_obtention égal à 0
+  définition premier_permis_formation_complementaire.apprentissage_anticipe égal à faux
+  définition premier_permis_formation_complementaire.mois_obtention_b_connu égal à faux
+  définition premier_permis_formation_complementaire.mois_obtention_b égal à 0
+  définition premier_permis_formation_complementaire.formation_complementaire égal à vrai
+  définition premier_permis_formation_complementaire.premier_permis égal à vrai
+  définition premier_permis_formation_complementaire.infraction_retrait_probatoire égal à faux
+  assertion premier_permis_formation_complementaire.duree_probatoire_mois = 24
+  # II : formation complémentaire sans premier permis : réduction non prévue (seule condition changée).
+  définition formation_sans_premier_permis.date_d_application égal à |2019-01-01|
+  définition formation_sans_premier_permis.points_a_obtention égal à 6
+  définition formation_sans_premier_permis.points_actuels égal à 6
+  définition formation_sans_premier_permis.majoration_acquise égal à 0
+  définition formation_sans_premier_permis.mois_depuis_obtention égal à 0
+  définition formation_sans_premier_permis.apprentissage_anticipe égal à faux
+  définition formation_sans_premier_permis.mois_obtention_b_connu égal à faux
+  définition formation_sans_premier_permis.mois_obtention_b égal à 0
+  définition formation_sans_premier_permis.formation_complementaire égal à vrai
+  définition formation_sans_premier_permis.premier_permis égal à faux
+  définition formation_sans_premier_permis.infraction_retrait_probatoire égal à faux
+  assertion formation_sans_premier_permis.duree_probatoire_mois = 36
+  # II : apprentissage anticipé et formation complémentaire, délai de deux ans réduit de six mois (18 mois).
+  définition apprentissage_et_formation.date_d_application égal à |2019-01-01|
+  définition apprentissage_et_formation.points_a_obtention égal à 6
+  définition apprentissage_et_formation.points_actuels égal à 6
+  définition apprentissage_et_formation.majoration_acquise égal à 0
+  définition apprentissage_et_formation.mois_depuis_obtention égal à 0
+  définition apprentissage_et_formation.apprentissage_anticipe égal à vrai
+  définition apprentissage_et_formation.mois_obtention_b_connu égal à faux
+  définition apprentissage_et_formation.mois_obtention_b égal à 0
+  définition apprentissage_et_formation.formation_complementaire égal à vrai
+  définition apprentissage_et_formation.premier_permis égal à vrai
+  définition apprentissage_et_formation.infraction_retrait_probatoire égal à faux
+  assertion apprentissage_et_formation.duree_probatoire_mois = 18
+  assertion apprentissage_et_formation.majoration_fin_annee_points = 3
+  # V : catégorie B obtenue au vingt-quatrième mois, délai réduit à deux ans (24 mois).
+  définition apprentissage_b_24_mois.date_d_application égal à |2019-01-01|
+  définition apprentissage_b_24_mois.points_a_obtention égal à 6
+  définition apprentissage_b_24_mois.points_actuels égal à 6
+  définition apprentissage_b_24_mois.majoration_acquise égal à 0
+  définition apprentissage_b_24_mois.mois_depuis_obtention égal à 0
+  définition apprentissage_b_24_mois.apprentissage_anticipe égal à vrai
+  définition apprentissage_b_24_mois.mois_obtention_b_connu égal à vrai
+  définition apprentissage_b_24_mois.mois_obtention_b égal à 24
+  définition apprentissage_b_24_mois.formation_complementaire égal à faux
+  définition apprentissage_b_24_mois.premier_permis égal à vrai
+  définition apprentissage_b_24_mois.infraction_retrait_probatoire égal à faux
+  assertion apprentissage_b_24_mois.duree_probatoire_mois = 24
+  assertion apprentissage_b_24_mois.majoration_fin_annee_points = 3
+  # V : catégorie B obtenue au vingt-cinquième mois, délai prend fin à cette obtention (25 mois).
+  définition apprentissage_b_25_mois.date_d_application égal à |2019-01-01|
+  définition apprentissage_b_25_mois.points_a_obtention égal à 6
+  définition apprentissage_b_25_mois.points_actuels égal à 6
+  définition apprentissage_b_25_mois.majoration_acquise égal à 0
+  définition apprentissage_b_25_mois.mois_depuis_obtention égal à 0
+  définition apprentissage_b_25_mois.apprentissage_anticipe égal à vrai
+  définition apprentissage_b_25_mois.mois_obtention_b_connu égal à vrai
+  définition apprentissage_b_25_mois.mois_obtention_b égal à 25
+  définition apprentissage_b_25_mois.formation_complementaire égal à faux
+  définition apprentissage_b_25_mois.premier_permis égal à vrai
+  définition apprentissage_b_25_mois.infraction_retrait_probatoire égal à faux
+  assertion apprentissage_b_25_mois.duree_probatoire_mois = 25
+  # V : catégorie B obtenue au trente-sixième mois (borne atteinte).
+  définition apprentissage_b_36_mois.date_d_application égal à |2019-01-01|
+  définition apprentissage_b_36_mois.points_a_obtention égal à 6
+  définition apprentissage_b_36_mois.points_actuels égal à 6
+  définition apprentissage_b_36_mois.majoration_acquise égal à 0
+  définition apprentissage_b_36_mois.mois_depuis_obtention égal à 0
+  définition apprentissage_b_36_mois.apprentissage_anticipe égal à vrai
+  définition apprentissage_b_36_mois.mois_obtention_b_connu égal à vrai
+  définition apprentissage_b_36_mois.mois_obtention_b égal à 36
+  définition apprentissage_b_36_mois.formation_complementaire égal à faux
+  définition apprentissage_b_36_mois.premier_permis égal à vrai
+  définition apprentissage_b_36_mois.infraction_retrait_probatoire égal à faux
+  assertion apprentissage_b_36_mois.duree_probatoire_mois = 36
+  # V : catégorie B obtenue au trente-septième mois, au-delà du délai de trois ans (seul mois changé).
+  définition apprentissage_b_37_mois.date_d_application égal à |2019-01-01|
+  définition apprentissage_b_37_mois.points_a_obtention égal à 6
+  définition apprentissage_b_37_mois.points_actuels égal à 6
+  définition apprentissage_b_37_mois.majoration_acquise égal à 0
+  définition apprentissage_b_37_mois.mois_depuis_obtention égal à 0
+  définition apprentissage_b_37_mois.apprentissage_anticipe égal à vrai
+  définition apprentissage_b_37_mois.mois_obtention_b_connu égal à vrai
+  définition apprentissage_b_37_mois.mois_obtention_b égal à 37
+  définition apprentissage_b_37_mois.formation_complementaire égal à faux
+  définition apprentissage_b_37_mois.premier_permis égal à vrai
+  définition apprentissage_b_37_mois.infraction_retrait_probatoire égal à faux
+  assertion apprentissage_b_37_mois.duree_probatoire_mois = 36
+  # V : apprentissage anticipé, date d’obtention de B non connue : lecture retenue, trois ans.
+  définition apprentissage_b_inconnue.date_d_application égal à |2019-01-01|
+  définition apprentissage_b_inconnue.points_a_obtention égal à 6
+  définition apprentissage_b_inconnue.points_actuels égal à 6
+  définition apprentissage_b_inconnue.majoration_acquise égal à 0
+  définition apprentissage_b_inconnue.mois_depuis_obtention égal à 0
+  définition apprentissage_b_inconnue.apprentissage_anticipe égal à vrai
+  définition apprentissage_b_inconnue.mois_obtention_b_connu égal à faux
+  définition apprentissage_b_inconnue.mois_obtention_b égal à 0
+  définition apprentissage_b_inconnue.formation_complementaire égal à faux
+  définition apprentissage_b_inconnue.premier_permis égal à vrai
+  définition apprentissage_b_inconnue.infraction_retrait_probatoire égal à faux
+  assertion apprentissage_b_inconnue.duree_probatoire_mois = 36
+  # II : majoration portée à trois points avec apprentissage anticipé.
+  définition majoration_apprentissage.date_d_application égal à |2019-01-01|
+  définition majoration_apprentissage.points_a_obtention égal à 6
+  définition majoration_apprentissage.points_actuels égal à 6
+  définition majoration_apprentissage.majoration_acquise égal à 0
+  définition majoration_apprentissage.mois_depuis_obtention égal à 0
+  définition majoration_apprentissage.apprentissage_anticipe égal à vrai
+  définition majoration_apprentissage.mois_obtention_b_connu égal à faux
+  définition majoration_apprentissage.mois_obtention_b égal à 0
+  définition majoration_apprentissage.formation_complementaire égal à faux
+  définition majoration_apprentissage.premier_permis égal à vrai
+  définition majoration_apprentissage.infraction_retrait_probatoire égal à faux
+  assertion majoration_apprentissage.majoration_fin_annee_points = 3
+  # III : six points pendant le délai probatoire, majoration nulle (borne atteinte).
+  définition points_pendant_probation_six.date_d_application égal à |2019-01-01|
+  définition points_pendant_probation_six.points_a_obtention égal à 6
+  définition points_pendant_probation_six.points_actuels égal à 6
+  définition points_pendant_probation_six.majoration_acquise égal à 0
+  définition points_pendant_probation_six.mois_depuis_obtention égal à 0
+  définition points_pendant_probation_six.apprentissage_anticipe égal à faux
+  définition points_pendant_probation_six.mois_obtention_b_connu égal à faux
+  définition points_pendant_probation_six.mois_obtention_b égal à 0
+  définition points_pendant_probation_six.formation_complementaire égal à faux
+  définition points_pendant_probation_six.premier_permis égal à vrai
+  définition points_pendant_probation_six.infraction_retrait_probatoire égal à faux
+  assertion points_pendant_probation_six.points_admis_pendant_probation
+  # III : sept points sans majoration acquise (seul nombre changé).
+  définition points_pendant_probation_sept.date_d_application égal à |2019-01-01|
+  définition points_pendant_probation_sept.points_a_obtention égal à 6
+  définition points_pendant_probation_sept.points_actuels égal à 7
+  définition points_pendant_probation_sept.majoration_acquise égal à 0
+  définition points_pendant_probation_sept.mois_depuis_obtention égal à 0
+  définition points_pendant_probation_sept.apprentissage_anticipe égal à faux
+  définition points_pendant_probation_sept.mois_obtention_b_connu égal à faux
+  définition points_pendant_probation_sept.mois_obtention_b égal à 0
+  définition points_pendant_probation_sept.formation_complementaire égal à faux
+  définition points_pendant_probation_sept.premier_permis égal à vrai
+  définition points_pendant_probation_sept.infraction_retrait_probatoire égal à faux
+  assertion non points_pendant_probation_sept.points_admis_pendant_probation
+  # III : huit points avec une majoration de deux points acquise (borne atteinte).
+  définition points_pendant_probation_avec_majoration.date_d_application égal à |2019-01-01|
+  définition points_pendant_probation_avec_majoration.points_a_obtention égal à 6
+  définition points_pendant_probation_avec_majoration.points_actuels égal à 8
+  définition points_pendant_probation_avec_majoration.majoration_acquise égal à 2
+  définition points_pendant_probation_avec_majoration.mois_depuis_obtention égal à 0
+  définition points_pendant_probation_avec_majoration.apprentissage_anticipe égal à faux
+  définition points_pendant_probation_avec_majoration.mois_obtention_b_connu égal à faux
+  définition points_pendant_probation_avec_majoration.mois_obtention_b égal à 0
+  définition points_pendant_probation_avec_majoration.formation_complementaire égal à faux
+  définition points_pendant_probation_avec_majoration.premier_permis égal à vrai
+  définition points_pendant_probation_avec_majoration.infraction_retrait_probatoire égal à faux
+  assertion points_pendant_probation_avec_majoration.points_admis_pendant_probation
+  # III : neuf points avec deux points de majoration (seul nombre changé).
+  définition points_pendant_probation_neuf_sans_apprentissage.date_d_application égal à |2019-01-01|
+  définition points_pendant_probation_neuf_sans_apprentissage.points_a_obtention égal à 6
+  définition points_pendant_probation_neuf_sans_apprentissage.points_actuels égal à 9
+  définition points_pendant_probation_neuf_sans_apprentissage.majoration_acquise égal à 2
+  définition points_pendant_probation_neuf_sans_apprentissage.mois_depuis_obtention égal à 0
+  définition points_pendant_probation_neuf_sans_apprentissage.apprentissage_anticipe égal à faux
+  définition points_pendant_probation_neuf_sans_apprentissage.mois_obtention_b_connu égal à faux
+  définition points_pendant_probation_neuf_sans_apprentissage.mois_obtention_b égal à 0
+  définition points_pendant_probation_neuf_sans_apprentissage.formation_complementaire égal à faux
+  définition points_pendant_probation_neuf_sans_apprentissage.premier_permis égal à vrai
+  définition points_pendant_probation_neuf_sans_apprentissage.infraction_retrait_probatoire égal à faux
+  assertion non points_pendant_probation_neuf_sans_apprentissage.points_admis_pendant_probation
+  # III : neuf points avec trois points de majoration (apprentissage anticipé).
+  définition points_pendant_probation_apprentissage.date_d_application égal à |2019-01-01|
+  définition points_pendant_probation_apprentissage.points_a_obtention égal à 6
+  définition points_pendant_probation_apprentissage.points_actuels égal à 9
+  définition points_pendant_probation_apprentissage.majoration_acquise égal à 3
+  définition points_pendant_probation_apprentissage.mois_depuis_obtention égal à 0
+  définition points_pendant_probation_apprentissage.apprentissage_anticipe égal à faux
+  définition points_pendant_probation_apprentissage.mois_obtention_b_connu égal à faux
+  définition points_pendant_probation_apprentissage.mois_obtention_b égal à 0
+  définition points_pendant_probation_apprentissage.formation_complementaire égal à faux
+  définition points_pendant_probation_apprentissage.premier_permis égal à vrai
+  définition points_pendant_probation_apprentissage.infraction_retrait_probatoire égal à faux
+  assertion points_pendant_probation_apprentissage.points_admis_pendant_probation
+  # IV : délai de trois ans achevé sans infraction avec retrait (borne atteinte).
+  définition fin_delai_sans_infraction.date_d_application égal à |2019-01-01|
+  définition fin_delai_sans_infraction.points_a_obtention égal à 6
+  définition fin_delai_sans_infraction.points_actuels égal à 6
+  définition fin_delai_sans_infraction.majoration_acquise égal à 0
+  définition fin_delai_sans_infraction.mois_depuis_obtention égal à 36
+  définition fin_delai_sans_infraction.apprentissage_anticipe égal à faux
+  définition fin_delai_sans_infraction.mois_obtention_b_connu égal à faux
+  définition fin_delai_sans_infraction.mois_obtention_b égal à 0
+  définition fin_delai_sans_infraction.formation_complementaire égal à faux
+  définition fin_delai_sans_infraction.premier_permis égal à vrai
+  définition fin_delai_sans_infraction.infraction_retrait_probatoire égal à faux
+  assertion fin_delai_sans_infraction.fin_probation_12_points
+  # IV : trente-cinq mois écoulés, délai non achevé (seul mois changé).
+  définition fin_delai_veille.date_d_application égal à |2019-01-01|
+  définition fin_delai_veille.points_a_obtention égal à 6
+  définition fin_delai_veille.points_actuels égal à 6
+  définition fin_delai_veille.majoration_acquise égal à 0
+  définition fin_delai_veille.mois_depuis_obtention égal à 35
+  définition fin_delai_veille.apprentissage_anticipe égal à faux
+  définition fin_delai_veille.mois_obtention_b_connu égal à faux
+  définition fin_delai_veille.mois_obtention_b égal à 0
+  définition fin_delai_veille.formation_complementaire égal à faux
+  définition fin_delai_veille.premier_permis égal à vrai
+  définition fin_delai_veille.infraction_retrait_probatoire égal à faux
+  assertion non fin_delai_veille.fin_probation_12_points
+  # IV : délai achevé mais infraction avec retrait pendant le délai (seule condition changée).
+  définition fin_delai_avec_infraction.date_d_application égal à |2019-01-01|
+  définition fin_delai_avec_infraction.points_a_obtention égal à 6
+  définition fin_delai_avec_infraction.points_actuels égal à 6
+  définition fin_delai_avec_infraction.majoration_acquise égal à 0
+  définition fin_delai_avec_infraction.mois_depuis_obtention égal à 36
+  définition fin_delai_avec_infraction.apprentissage_anticipe égal à faux
+  définition fin_delai_avec_infraction.mois_obtention_b_connu égal à faux
+  définition fin_delai_avec_infraction.mois_obtention_b égal à 0
+  définition fin_delai_avec_infraction.formation_complementaire égal à faux
+  définition fin_delai_avec_infraction.premier_permis égal à vrai
+  définition fin_delai_avec_infraction.infraction_retrait_probatoire égal à vrai
+  assertion non fin_delai_avec_infraction.fin_probation_12_points
+  # IV : premier permis avec formation complémentaire, vingt-quatre mois écoulés (borne atteinte).
+  définition fin_delai_formation_24.date_d_application égal à |2019-01-01|
+  définition fin_delai_formation_24.points_a_obtention égal à 6
+  définition fin_delai_formation_24.points_actuels égal à 6
+  définition fin_delai_formation_24.majoration_acquise égal à 0
+  définition fin_delai_formation_24.mois_depuis_obtention égal à 24
+  définition fin_delai_formation_24.apprentissage_anticipe égal à faux
+  définition fin_delai_formation_24.mois_obtention_b_connu égal à faux
+  définition fin_delai_formation_24.mois_obtention_b égal à 0
+  définition fin_delai_formation_24.formation_complementaire égal à vrai
+  définition fin_delai_formation_24.premier_permis égal à vrai
+  définition fin_delai_formation_24.infraction_retrait_probatoire égal à faux
+  assertion fin_delai_formation_24.fin_probation_12_points
+  # IV : vingt-trois mois écoulés avec formation complémentaire (seul mois changé).
+  définition fin_delai_formation_23.date_d_application égal à |2019-01-01|
+  définition fin_delai_formation_23.points_a_obtention égal à 6
+  définition fin_delai_formation_23.points_actuels égal à 6
+  définition fin_delai_formation_23.majoration_acquise égal à 0
+  définition fin_delai_formation_23.mois_depuis_obtention égal à 23
+  définition fin_delai_formation_23.apprentissage_anticipe égal à faux
+  définition fin_delai_formation_23.mois_obtention_b_connu égal à faux
+  définition fin_delai_formation_23.mois_obtention_b égal à 0
+  définition fin_delai_formation_23.formation_complementaire égal à vrai
+  définition fin_delai_formation_23.premier_permis égal à vrai
+  définition fin_delai_formation_23.infraction_retrait_probatoire égal à faux
+  assertion non fin_delai_formation_23.fin_probation_12_points
+  # II : six points à l’obtention du permis (borne atteinte).
+  définition points_obtention_six.date_d_application égal à |2019-01-01|
+  définition points_obtention_six.points_a_obtention égal à 6
+  définition points_obtention_six.points_actuels égal à 6
+  définition points_obtention_six.majoration_acquise égal à 0
+  définition points_obtention_six.mois_depuis_obtention égal à 0
+  définition points_obtention_six.apprentissage_anticipe égal à faux
+  définition points_obtention_six.mois_obtention_b_connu égal à faux
+  définition points_obtention_six.mois_obtention_b égal à 0
+  définition points_obtention_six.formation_complementaire égal à faux
+  définition points_obtention_six.premier_permis égal à vrai
+  définition points_obtention_six.infraction_retrait_probatoire égal à faux
+  assertion points_obtention_six.points_initiaux_conformes
+  # II : cinq points à l’obtention (seul nombre changé).
+  définition points_obtention_cinq.date_d_application égal à |2019-01-01|
+  définition points_obtention_cinq.points_a_obtention égal à 5
+  définition points_obtention_cinq.points_actuels égal à 6
+  définition points_obtention_cinq.majoration_acquise égal à 0
+  définition points_obtention_cinq.mois_depuis_obtention égal à 0
+  définition points_obtention_cinq.apprentissage_anticipe égal à faux
+  définition points_obtention_cinq.mois_obtention_b_connu égal à faux
+  définition points_obtention_cinq.mois_obtention_b égal à 0
+  définition points_obtention_cinq.formation_complementaire égal à faux
+  définition points_obtention_cinq.premier_permis égal à vrai
+  définition points_obtention_cinq.infraction_retrait_probatoire égal à faux
+  assertion non points_obtention_cinq.points_initiaux_conformes
+  # I : douze points, maximum atteint.
+  définition maximum_douze_points.date_d_application égal à |2019-01-01|
+  définition maximum_douze_points.points_a_obtention égal à 6
+  définition maximum_douze_points.points_actuels égal à 12
+  définition maximum_douze_points.majoration_acquise égal à 0
+  définition maximum_douze_points.mois_depuis_obtention égal à 0
+  définition maximum_douze_points.apprentissage_anticipe égal à faux
+  définition maximum_douze_points.mois_obtention_b_connu égal à faux
+  définition maximum_douze_points.mois_obtention_b égal à 0
+  définition maximum_douze_points.formation_complementaire égal à faux
+  définition maximum_douze_points.premier_permis égal à vrai
+  définition maximum_douze_points.infraction_retrait_probatoire égal à faux
+  assertion maximum_douze_points.maximum_12_points_respecte
+  # I : treize points, au-dessus du maximum (seul nombre changé).
+  définition treize_points.date_d_application égal à |2019-01-01|
+  définition treize_points.points_a_obtention égal à 6
+  définition treize_points.points_actuels égal à 13
+  définition treize_points.majoration_acquise égal à 0
+  définition treize_points.mois_depuis_obtention égal à 0
+  définition treize_points.apprentissage_anticipe égal à faux
+  définition treize_points.mois_obtention_b_connu égal à faux
+  définition treize_points.mois_obtention_b égal à 0
+  définition treize_points.formation_complementaire égal à faux
+  définition treize_points.premier_permis égal à vrai
+  définition treize_points.infraction_retrait_probatoire égal à faux
+  assertion non treize_points.maximum_12_points_respecte
+```

@@ -1,0 +1,322 @@
+#### Article L223-1|LEGIARTI000036749888
+
+Le permis de conduire est affecté d'un nombre de points. Celui-ci est réduit de plein droit si le titulaire du permis a commis une infraction pour laquelle cette réduction est prévue. A la date d'obtention du permis de conduire, celui-ci est affecté de la moitié du nombre maximal de points. Il est fixé un délai probatoire de trois ans. Au terme de chaque année de ce délai probatoire, le permis est majoré d'un sixième du nombre maximal de points si aucune infraction ayant donné lieu à un retrait de points n'a été commise depuis le début de la période probatoire. Lorsque le titulaire du permis de conduire a suivi l'apprentissage anticipé de la conduite défini à l'article L. 211-3, ce délai probatoire est réduit à deux ans et cette majoration est portée au quart du nombre maximal de points. Le délai probatoire est en outre réduit pour le titulaire d'un premier permis de conduire qui se soumet à une formation complémentaire et ne commet durant ce délai aucune infraction ayant donné lieu à retrait de points ou ayant entraîné une mesure de restriction ou de suspension du droit de conduire. Lorsque le nombre de points est nul, le permis perd sa validité. La réalité d'une infraction entraînant retrait de points est établie par le paiement d'une amende forfaitaire ou l'émission du titre exécutoire de l'amende forfaitaire majorée, l'exécution d'une composition pénale ou par une condamnation définitive. Le premier alinéa de l'article L. 223-6 n'est pas applicable pendant le délai probatoire mentionné au deuxième alinéa du présent article.
+
+Interface `RouteL223_1@v1`.
+
+```catala
+déclaration champ d'application RouteL223_1:
+  entrée date_d_application contenu date
+  entrée points_maximum contenu décimal
+  entrée points_restants contenu décimal
+  entrée apprentissage_anticipe_suivi contenu booléen
+  entrée annee_probatoire_ecoulee contenu booléen
+  entrée infraction_retrait_depuis_debut contenu booléen
+  entrée dans_delai_probatoire contenu booléen
+  entrée amende_forfaitaire_payee contenu booléen
+  entrée titre_executoire_majoree contenu booléen
+  entrée composition_penale_executee contenu booléen
+  entrée condamnation_definitive contenu booléen
+  entrée premier_permis contenu booléen
+  entrée formation_complementaire_suivie contenu booléen
+  entrée infraction_ou_mesure_durant_delai contenu booléen
+  résultat points_a_obtention contenu décimal
+  résultat delai_probatoire_annees contenu entier
+  résultat majoration_annuelle_points contenu décimal
+  résultat permis_perd_validite contenu booléen
+  résultat infraction_retrait_etablie contenu booléen
+  résultat alinea_223_6_inapplicable contenu booléen
+  résultat reduction_delai_formation_applicable contenu booléen
+
+champ d'application RouteL223_1:
+  # Début de version LEGI 2018-03-30 · LEGIARTI000036749888
+  assertion date_d_application >= |2018-03-30|
+  # Article L223-1 | LEGIARTI000036749888@2018-03-30 — Alinéas. 1er : affectation d'un nombre de points ; la réduction de plein droit n'est pas calculée (le texte ne fixe ni son montant ni sa condition précise). 2e : à l'obtention, moitié du nombre maximal (points_a_obtention, constante moitié) ; délai probatoire de trois ans, réduit à deux ans pour l'apprentissage anticipé (delai_probatoire_annees, constantes trois ans et deux ans) ; à chaque année probatoire écoulée sans infraction avec retrait depuis le début de la période, majoration d'un sixième du maximum, ou d'un quart pour l'apprentissage anticipé (majoration_annuelle_points, constantes sixième et quart). 3e : réduction du délai pour le premier permis qui suit une formation complémentaire, sans infraction avec retrait ni mesure de restriction ou de suspension durant ce délai : la condition est calculée (reduction_delai_formation_applicable), la durée de réduction n'est pas chiffrée par le texte. 4e : le permis perd sa validité lorsque le nombre de points est nul (permis_perd_validite). 5e : la réalité d'une infraction avec retrait est établie par le paiement de l'amende forfaitaire, le titre exécutoire de l'amende forfaitaire majorée, l'exécution d'une composition pénale ou la condamnation définitive (infraction_retrait_etablie). 6e : renvoi : le premier alinéa de L. 223-6 ne s'applique pas pendant le délai probatoire (alinea_223_6_inapplicable). Le nombre maximal de points n'est pas fixé par ce texte : entrée points_maximum, valeur non déduite. Rang de l'année : le rang (1re, 2e, 3e) n'est pas porté. Le texte attache à chaque année écoulée sans infraction une majoration d'un montant identique (un sixième, ou un quart pour l'apprentissage anticipé) : le rang n'entre donc pas dans le calcul. Hors fin d'année probatoire, ou en présence d'une infraction avec retrait depuis le début, majoration_annuelle_points vaut zéro (aucune majoration) ; l'entrée annee_probatoire_ecoulee vaut vrai seulement au terme de chaque année. La sortie donne la majoration d'une seule année : le cumul des majorations successives est à la charge de l'appelant, sans plafond fixé ici. TODO juridique : le texte ne fixe pas l'arrondi d'un sixième, d'un quart ou d'une moitié non entière ; les valeurs gardent la fraction exacte. TODO juridique : « nul » est lu comme égal à zéro ; le texte ne prévoit pas de points négatifs.
+  définition points_a_obtention égal à points_maximum * 0,5
+  définition delai_probatoire_annees égal à si apprentissage_anticipe_suivi alors 2 sinon 3
+  définition majoration_annuelle_points égal à si (annee_probatoire_ecoulee et (non infraction_retrait_depuis_debut)) alors (si apprentissage_anticipe_suivi alors (points_maximum / 4,0) sinon (points_maximum / 6,0)) sinon 0,0
+  # Source : article L223-1 (LEGIARTI000036749888), voir le détail par alinéa ci-dessus.
+  définition permis_perd_validite égal à points_restants = 0,0
+  définition infraction_retrait_etablie égal à amende_forfaitaire_payee ou titre_executoire_majoree ou composition_penale_executee ou condamnation_definitive
+  définition alinea_223_6_inapplicable égal à dans_delai_probatoire
+  définition reduction_delai_formation_applicable égal à premier_permis et formation_complementaire_suivie et (non infraction_ou_mesure_durant_delai)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL223_1:
+  cas_obtention champ d'application RouteL223_1
+  cas_delai_trois_ans champ d'application RouteL223_1
+  cas_delai_apprentissage champ d'application RouteL223_1
+  cas_majoration_sixieme champ d'application RouteL223_1
+  cas_majoration_quart_apprentissage champ d'application RouteL223_1
+  cas_majoration_annee_avec_infraction champ d'application RouteL223_1
+  cas_majoration_hors_fin_annee champ d'application RouteL223_1
+  cas_points_nuls champ d'application RouteL223_1
+  cas_un_point champ d'application RouteL223_1
+  cas_retrait_etabli_amende champ d'application RouteL223_1
+  cas_retrait_non_etabli champ d'application RouteL223_1
+  cas_retrait_condamnation champ d'application RouteL223_1
+  cas_reduction_formation champ d'application RouteL223_1
+  cas_reduction_avec_infraction champ d'application RouteL223_1
+  cas_reduction_non_premier_permis champ d'application RouteL223_1
+  cas_renvoi_223_6_dans_delai champ d'application RouteL223_1
+
+champ d'application TestRouteL223_1:
+  # Al. 2 : à l'obtention du permis, affectation de la moitié du nombre maximal (maximum de 12 points, absent du texte ; moitié = 6).
+  définition cas_obtention.date_d_application égal à |2018-03-30|
+  définition cas_obtention.points_maximum égal à 12,0
+  définition cas_obtention.points_restants égal à 6,0
+  définition cas_obtention.apprentissage_anticipe_suivi égal à faux
+  définition cas_obtention.annee_probatoire_ecoulee égal à faux
+  définition cas_obtention.infraction_retrait_depuis_debut égal à faux
+  définition cas_obtention.dans_delai_probatoire égal à faux
+  définition cas_obtention.amende_forfaitaire_payee égal à faux
+  définition cas_obtention.titre_executoire_majoree égal à faux
+  définition cas_obtention.composition_penale_executee égal à faux
+  définition cas_obtention.condamnation_definitive égal à faux
+  définition cas_obtention.premier_permis égal à faux
+  définition cas_obtention.formation_complementaire_suivie égal à faux
+  définition cas_obtention.infraction_ou_mesure_durant_delai égal à faux
+  assertion (cas_obtention.points_a_obtention = 6,0)
+  # Al. 2 : délai probatoire de trois ans, sans apprentissage anticipé.
+  définition cas_delai_trois_ans.date_d_application égal à |2018-03-30|
+  définition cas_delai_trois_ans.points_maximum égal à 12,0
+  définition cas_delai_trois_ans.points_restants égal à 6,0
+  définition cas_delai_trois_ans.apprentissage_anticipe_suivi égal à faux
+  définition cas_delai_trois_ans.annee_probatoire_ecoulee égal à faux
+  définition cas_delai_trois_ans.infraction_retrait_depuis_debut égal à faux
+  définition cas_delai_trois_ans.dans_delai_probatoire égal à faux
+  définition cas_delai_trois_ans.amende_forfaitaire_payee égal à faux
+  définition cas_delai_trois_ans.titre_executoire_majoree égal à faux
+  définition cas_delai_trois_ans.composition_penale_executee égal à faux
+  définition cas_delai_trois_ans.condamnation_definitive égal à faux
+  définition cas_delai_trois_ans.premier_permis égal à faux
+  définition cas_delai_trois_ans.formation_complementaire_suivie égal à faux
+  définition cas_delai_trois_ans.infraction_ou_mesure_durant_delai égal à faux
+  assertion (cas_delai_trois_ans.delai_probatoire_annees = 3)
+  # Al. 2 : apprentissage anticipé suivi, délai probatoire réduit à deux ans.
+  définition cas_delai_apprentissage.date_d_application égal à |2018-03-30|
+  définition cas_delai_apprentissage.points_maximum égal à 12,0
+  définition cas_delai_apprentissage.points_restants égal à 6,0
+  définition cas_delai_apprentissage.apprentissage_anticipe_suivi égal à vrai
+  définition cas_delai_apprentissage.annee_probatoire_ecoulee égal à faux
+  définition cas_delai_apprentissage.infraction_retrait_depuis_debut égal à faux
+  définition cas_delai_apprentissage.dans_delai_probatoire égal à faux
+  définition cas_delai_apprentissage.amende_forfaitaire_payee égal à faux
+  définition cas_delai_apprentissage.titre_executoire_majoree égal à faux
+  définition cas_delai_apprentissage.composition_penale_executee égal à faux
+  définition cas_delai_apprentissage.condamnation_definitive égal à faux
+  définition cas_delai_apprentissage.premier_permis égal à faux
+  définition cas_delai_apprentissage.formation_complementaire_suivie égal à faux
+  définition cas_delai_apprentissage.infraction_ou_mesure_durant_delai égal à faux
+  assertion (cas_delai_apprentissage.delai_probatoire_annees = 2)
+  # Al. 2 : au terme d'une année sans infraction avec retrait depuis le début : un sixième du maximum (12 / 6 = 2).
+  définition cas_majoration_sixieme.date_d_application égal à |2018-03-30|
+  définition cas_majoration_sixieme.points_maximum égal à 12,0
+  définition cas_majoration_sixieme.points_restants égal à 6,0
+  définition cas_majoration_sixieme.apprentissage_anticipe_suivi égal à faux
+  définition cas_majoration_sixieme.annee_probatoire_ecoulee égal à vrai
+  définition cas_majoration_sixieme.infraction_retrait_depuis_debut égal à faux
+  définition cas_majoration_sixieme.dans_delai_probatoire égal à faux
+  définition cas_majoration_sixieme.amende_forfaitaire_payee égal à faux
+  définition cas_majoration_sixieme.titre_executoire_majoree égal à faux
+  définition cas_majoration_sixieme.composition_penale_executee égal à faux
+  définition cas_majoration_sixieme.condamnation_definitive égal à faux
+  définition cas_majoration_sixieme.premier_permis égal à faux
+  définition cas_majoration_sixieme.formation_complementaire_suivie égal à faux
+  définition cas_majoration_sixieme.infraction_ou_mesure_durant_delai égal à faux
+  assertion (cas_majoration_sixieme.majoration_annuelle_points = 2,0)
+  # Al. 2 : apprentissage anticipé, au terme d'une année sans infraction : un quart du maximum (12 / 4 = 3).
+  définition cas_majoration_quart_apprentissage.date_d_application égal à |2018-03-30|
+  définition cas_majoration_quart_apprentissage.points_maximum égal à 12,0
+  définition cas_majoration_quart_apprentissage.points_restants égal à 6,0
+  définition cas_majoration_quart_apprentissage.apprentissage_anticipe_suivi égal à vrai
+  définition cas_majoration_quart_apprentissage.annee_probatoire_ecoulee égal à vrai
+  définition cas_majoration_quart_apprentissage.infraction_retrait_depuis_debut égal à faux
+  définition cas_majoration_quart_apprentissage.dans_delai_probatoire égal à faux
+  définition cas_majoration_quart_apprentissage.amende_forfaitaire_payee égal à faux
+  définition cas_majoration_quart_apprentissage.titre_executoire_majoree égal à faux
+  définition cas_majoration_quart_apprentissage.composition_penale_executee égal à faux
+  définition cas_majoration_quart_apprentissage.condamnation_definitive égal à faux
+  définition cas_majoration_quart_apprentissage.premier_permis égal à faux
+  définition cas_majoration_quart_apprentissage.formation_complementaire_suivie égal à faux
+  définition cas_majoration_quart_apprentissage.infraction_ou_mesure_durant_delai égal à faux
+  assertion (cas_majoration_quart_apprentissage.majoration_annuelle_points = 3,0)
+  # Al. 2 : au terme d'une année, mais une infraction avec retrait depuis le début : aucune majoration.
+  définition cas_majoration_annee_avec_infraction.date_d_application égal à |2018-03-30|
+  définition cas_majoration_annee_avec_infraction.points_maximum égal à 12,0
+  définition cas_majoration_annee_avec_infraction.points_restants égal à 6,0
+  définition cas_majoration_annee_avec_infraction.apprentissage_anticipe_suivi égal à faux
+  définition cas_majoration_annee_avec_infraction.annee_probatoire_ecoulee égal à vrai
+  définition cas_majoration_annee_avec_infraction.infraction_retrait_depuis_debut égal à vrai
+  définition cas_majoration_annee_avec_infraction.dans_delai_probatoire égal à faux
+  définition cas_majoration_annee_avec_infraction.amende_forfaitaire_payee égal à faux
+  définition cas_majoration_annee_avec_infraction.titre_executoire_majoree égal à faux
+  définition cas_majoration_annee_avec_infraction.composition_penale_executee égal à faux
+  définition cas_majoration_annee_avec_infraction.condamnation_definitive égal à faux
+  définition cas_majoration_annee_avec_infraction.premier_permis égal à faux
+  définition cas_majoration_annee_avec_infraction.formation_complementaire_suivie égal à faux
+  définition cas_majoration_annee_avec_infraction.infraction_ou_mesure_durant_delai égal à faux
+  assertion (cas_majoration_annee_avec_infraction.majoration_annuelle_points = 0,0)
+  # Al. 2 : en cours d'année probatoire, sans fin d'année : aucune majoration.
+  définition cas_majoration_hors_fin_annee.date_d_application égal à |2018-03-30|
+  définition cas_majoration_hors_fin_annee.points_maximum égal à 12,0
+  définition cas_majoration_hors_fin_annee.points_restants égal à 6,0
+  définition cas_majoration_hors_fin_annee.apprentissage_anticipe_suivi égal à faux
+  définition cas_majoration_hors_fin_annee.annee_probatoire_ecoulee égal à faux
+  définition cas_majoration_hors_fin_annee.infraction_retrait_depuis_debut égal à faux
+  définition cas_majoration_hors_fin_annee.dans_delai_probatoire égal à faux
+  définition cas_majoration_hors_fin_annee.amende_forfaitaire_payee égal à faux
+  définition cas_majoration_hors_fin_annee.titre_executoire_majoree égal à faux
+  définition cas_majoration_hors_fin_annee.composition_penale_executee égal à faux
+  définition cas_majoration_hors_fin_annee.condamnation_definitive égal à faux
+  définition cas_majoration_hors_fin_annee.premier_permis égal à faux
+  définition cas_majoration_hors_fin_annee.formation_complementaire_suivie égal à faux
+  définition cas_majoration_hors_fin_annee.infraction_ou_mesure_durant_delai égal à faux
+  assertion (cas_majoration_hors_fin_annee.majoration_annuelle_points = 0,0)
+  # Al. 4 : nombre de points nul, le permis perd sa validité.
+  définition cas_points_nuls.date_d_application égal à |2018-03-30|
+  définition cas_points_nuls.points_maximum égal à 12,0
+  définition cas_points_nuls.points_restants égal à 0,0
+  définition cas_points_nuls.apprentissage_anticipe_suivi égal à faux
+  définition cas_points_nuls.annee_probatoire_ecoulee égal à faux
+  définition cas_points_nuls.infraction_retrait_depuis_debut égal à faux
+  définition cas_points_nuls.dans_delai_probatoire égal à faux
+  définition cas_points_nuls.amende_forfaitaire_payee égal à faux
+  définition cas_points_nuls.titre_executoire_majoree égal à faux
+  définition cas_points_nuls.composition_penale_executee égal à faux
+  définition cas_points_nuls.condamnation_definitive égal à faux
+  définition cas_points_nuls.premier_permis égal à faux
+  définition cas_points_nuls.formation_complementaire_suivie égal à faux
+  définition cas_points_nuls.infraction_ou_mesure_durant_delai égal à faux
+  assertion cas_points_nuls.permis_perd_validite
+  # Al. 4 : un point restant, le permis garde sa validité (plus petite unité de points).
+  définition cas_un_point.date_d_application égal à |2018-03-30|
+  définition cas_un_point.points_maximum égal à 12,0
+  définition cas_un_point.points_restants égal à 1,0
+  définition cas_un_point.apprentissage_anticipe_suivi égal à faux
+  définition cas_un_point.annee_probatoire_ecoulee égal à faux
+  définition cas_un_point.infraction_retrait_depuis_debut égal à faux
+  définition cas_un_point.dans_delai_probatoire égal à faux
+  définition cas_un_point.amende_forfaitaire_payee égal à faux
+  définition cas_un_point.titre_executoire_majoree égal à faux
+  définition cas_un_point.composition_penale_executee égal à faux
+  définition cas_un_point.condamnation_definitive égal à faux
+  définition cas_un_point.premier_permis égal à faux
+  définition cas_un_point.formation_complementaire_suivie égal à faux
+  définition cas_un_point.infraction_ou_mesure_durant_delai égal à faux
+  assertion non cas_un_point.permis_perd_validite
+  # Al. 5 : infraction avec retrait établie par le paiement de l'amende forfaitaire.
+  définition cas_retrait_etabli_amende.date_d_application égal à |2018-03-30|
+  définition cas_retrait_etabli_amende.points_maximum égal à 12,0
+  définition cas_retrait_etabli_amende.points_restants égal à 6,0
+  définition cas_retrait_etabli_amende.apprentissage_anticipe_suivi égal à faux
+  définition cas_retrait_etabli_amende.annee_probatoire_ecoulee égal à faux
+  définition cas_retrait_etabli_amende.infraction_retrait_depuis_debut égal à faux
+  définition cas_retrait_etabli_amende.dans_delai_probatoire égal à faux
+  définition cas_retrait_etabli_amende.amende_forfaitaire_payee égal à vrai
+  définition cas_retrait_etabli_amende.titre_executoire_majoree égal à faux
+  définition cas_retrait_etabli_amende.composition_penale_executee égal à faux
+  définition cas_retrait_etabli_amende.condamnation_definitive égal à faux
+  définition cas_retrait_etabli_amende.premier_permis égal à faux
+  définition cas_retrait_etabli_amende.formation_complementaire_suivie égal à faux
+  définition cas_retrait_etabli_amende.infraction_ou_mesure_durant_delai égal à faux
+  assertion cas_retrait_etabli_amende.infraction_retrait_etablie
+  # Al. 5 : aucun des quatre modes d'établissement de l'infraction.
+  définition cas_retrait_non_etabli.date_d_application égal à |2018-03-30|
+  définition cas_retrait_non_etabli.points_maximum égal à 12,0
+  définition cas_retrait_non_etabli.points_restants égal à 6,0
+  définition cas_retrait_non_etabli.apprentissage_anticipe_suivi égal à faux
+  définition cas_retrait_non_etabli.annee_probatoire_ecoulee égal à faux
+  définition cas_retrait_non_etabli.infraction_retrait_depuis_debut égal à faux
+  définition cas_retrait_non_etabli.dans_delai_probatoire égal à faux
+  définition cas_retrait_non_etabli.amende_forfaitaire_payee égal à faux
+  définition cas_retrait_non_etabli.titre_executoire_majoree égal à faux
+  définition cas_retrait_non_etabli.composition_penale_executee égal à faux
+  définition cas_retrait_non_etabli.condamnation_definitive égal à faux
+  définition cas_retrait_non_etabli.premier_permis égal à faux
+  définition cas_retrait_non_etabli.formation_complementaire_suivie égal à faux
+  définition cas_retrait_non_etabli.infraction_ou_mesure_durant_delai égal à faux
+  assertion non cas_retrait_non_etabli.infraction_retrait_etablie
+  # Al. 5 : infraction établie par une condamnation définitive.
+  définition cas_retrait_condamnation.date_d_application égal à |2018-03-30|
+  définition cas_retrait_condamnation.points_maximum égal à 12,0
+  définition cas_retrait_condamnation.points_restants égal à 6,0
+  définition cas_retrait_condamnation.apprentissage_anticipe_suivi égal à faux
+  définition cas_retrait_condamnation.annee_probatoire_ecoulee égal à faux
+  définition cas_retrait_condamnation.infraction_retrait_depuis_debut égal à faux
+  définition cas_retrait_condamnation.dans_delai_probatoire égal à faux
+  définition cas_retrait_condamnation.amende_forfaitaire_payee égal à faux
+  définition cas_retrait_condamnation.titre_executoire_majoree égal à faux
+  définition cas_retrait_condamnation.composition_penale_executee égal à faux
+  définition cas_retrait_condamnation.condamnation_definitive égal à vrai
+  définition cas_retrait_condamnation.premier_permis égal à faux
+  définition cas_retrait_condamnation.formation_complementaire_suivie égal à faux
+  définition cas_retrait_condamnation.infraction_ou_mesure_durant_delai égal à faux
+  assertion cas_retrait_condamnation.infraction_retrait_etablie
+  # Al. 3 : premier permis, formation complémentaire suivie, aucune infraction avec retrait ni mesure durant le délai.
+  définition cas_reduction_formation.date_d_application égal à |2018-03-30|
+  définition cas_reduction_formation.points_maximum égal à 12,0
+  définition cas_reduction_formation.points_restants égal à 6,0
+  définition cas_reduction_formation.apprentissage_anticipe_suivi égal à faux
+  définition cas_reduction_formation.annee_probatoire_ecoulee égal à faux
+  définition cas_reduction_formation.infraction_retrait_depuis_debut égal à faux
+  définition cas_reduction_formation.dans_delai_probatoire égal à faux
+  définition cas_reduction_formation.amende_forfaitaire_payee égal à faux
+  définition cas_reduction_formation.titre_executoire_majoree égal à faux
+  définition cas_reduction_formation.composition_penale_executee égal à faux
+  définition cas_reduction_formation.condamnation_definitive égal à faux
+  définition cas_reduction_formation.premier_permis égal à vrai
+  définition cas_reduction_formation.formation_complementaire_suivie égal à vrai
+  définition cas_reduction_formation.infraction_ou_mesure_durant_delai égal à faux
+  assertion cas_reduction_formation.reduction_delai_formation_applicable
+  # Al. 3 : formation suivie mais une infraction avec retrait ou mesure durant le délai.
+  définition cas_reduction_avec_infraction.date_d_application égal à |2018-03-30|
+  définition cas_reduction_avec_infraction.points_maximum égal à 12,0
+  définition cas_reduction_avec_infraction.points_restants égal à 6,0
+  définition cas_reduction_avec_infraction.apprentissage_anticipe_suivi égal à faux
+  définition cas_reduction_avec_infraction.annee_probatoire_ecoulee égal à faux
+  définition cas_reduction_avec_infraction.infraction_retrait_depuis_debut égal à faux
+  définition cas_reduction_avec_infraction.dans_delai_probatoire égal à faux
+  définition cas_reduction_avec_infraction.amende_forfaitaire_payee égal à faux
+  définition cas_reduction_avec_infraction.titre_executoire_majoree égal à faux
+  définition cas_reduction_avec_infraction.composition_penale_executee égal à faux
+  définition cas_reduction_avec_infraction.condamnation_definitive égal à faux
+  définition cas_reduction_avec_infraction.premier_permis égal à vrai
+  définition cas_reduction_avec_infraction.formation_complementaire_suivie égal à vrai
+  définition cas_reduction_avec_infraction.infraction_ou_mesure_durant_delai égal à vrai
+  assertion non cas_reduction_avec_infraction.reduction_delai_formation_applicable
+  # Al. 3 : formation complémentaire suivie mais permis qui n'est pas le premier.
+  définition cas_reduction_non_premier_permis.date_d_application égal à |2018-03-30|
+  définition cas_reduction_non_premier_permis.points_maximum égal à 12,0
+  définition cas_reduction_non_premier_permis.points_restants égal à 6,0
+  définition cas_reduction_non_premier_permis.apprentissage_anticipe_suivi égal à faux
+  définition cas_reduction_non_premier_permis.annee_probatoire_ecoulee égal à faux
+  définition cas_reduction_non_premier_permis.infraction_retrait_depuis_debut égal à faux
+  définition cas_reduction_non_premier_permis.dans_delai_probatoire égal à faux
+  définition cas_reduction_non_premier_permis.amende_forfaitaire_payee égal à faux
+  définition cas_reduction_non_premier_permis.titre_executoire_majoree égal à faux
+  définition cas_reduction_non_premier_permis.composition_penale_executee égal à faux
+  définition cas_reduction_non_premier_permis.condamnation_definitive égal à faux
+  définition cas_reduction_non_premier_permis.premier_permis égal à faux
+  définition cas_reduction_non_premier_permis.formation_complementaire_suivie égal à vrai
+  définition cas_reduction_non_premier_permis.infraction_ou_mesure_durant_delai égal à faux
+  assertion non cas_reduction_non_premier_permis.reduction_delai_formation_applicable
+  # Dernier alinéa : pendant le délai probatoire, le premier alinéa de L. 223-6 n'est pas applicable.
+  définition cas_renvoi_223_6_dans_delai.date_d_application égal à |2018-03-30|
+  définition cas_renvoi_223_6_dans_delai.points_maximum égal à 12,0
+  définition cas_renvoi_223_6_dans_delai.points_restants égal à 6,0
+  définition cas_renvoi_223_6_dans_delai.apprentissage_anticipe_suivi égal à faux
+  définition cas_renvoi_223_6_dans_delai.annee_probatoire_ecoulee égal à faux
+  définition cas_renvoi_223_6_dans_delai.infraction_retrait_depuis_debut égal à faux
+  définition cas_renvoi_223_6_dans_delai.dans_delai_probatoire égal à vrai
+  définition cas_renvoi_223_6_dans_delai.amende_forfaitaire_payee égal à faux
+  définition cas_renvoi_223_6_dans_delai.titre_executoire_majoree égal à faux
+  définition cas_renvoi_223_6_dans_delai.composition_penale_executee égal à faux
+  définition cas_renvoi_223_6_dans_delai.condamnation_definitive égal à faux
+  définition cas_renvoi_223_6_dans_delai.premier_permis égal à faux
+  définition cas_renvoi_223_6_dans_delai.formation_complementaire_suivie égal à faux
+  définition cas_renvoi_223_6_dans_delai.infraction_ou_mesure_durant_delai égal à faux
+  assertion cas_renvoi_223_6_dans_delai.alinea_223_6_inapplicable
+```

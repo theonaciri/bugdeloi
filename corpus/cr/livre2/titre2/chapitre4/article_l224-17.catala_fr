@@ -1,0 +1,84 @@
+#### Article L224-17|LEGIARTI000039099740
+
+I.-Le fait, pour toute personne ayant reçu la notification d'une décision prononçant à son encontre la suspension ou l'annulation du permis de conduire, de refuser de restituer le permis suspendu ou annulé à l'agent de l'autorité chargé de l'exécution de cette décision est puni de deux ans d'emprisonnement et de 4 500 euros d'amende. II.-Le fait pour toute personne, pendant la période pour laquelle une décision de rétention du permis de conduire lui a été notifiée en application de l'article L. 224-1, de refuser de restituer le permis de conduire est puni de deux ans d'emprisonnement et de 4 500 euros d'amende. III.-Toute personne coupable de l'un des délits prévus au présent article encourt également les peines complémentaires suivantes : 1° La peine de travail d'intérêt général selon des modalités prévues à l'article 131-8 du code pénal et selon les conditions prévues aux articles 131-22 à 131-24 du même code et à l'article L. 122-1 du code de la justice pénale des mineurs ; 2° La peine de jours-amende dans les conditions fixées aux articles 131-5 et 131-25 du code pénal. IV.-Toute personne coupable de l'un des délits prévus au présent article, dans les cas où il a été commis à la suite d'une décision de suspension ou de rétention du permis de conduire, encourt également les peines complémentaires suivantes : 1° La suspension, pour une durée de trois ans, du permis de conduire, cette suspension pouvant être limitée à la conduite en dehors de l'activité professionnelle ; 2° L'annulation du permis, avec interdiction de solliciter la délivrance d'un nouveau permis pendant trois ans au plus. V.-Les délits prévus au présent article, dans les cas où ils ont été commis à la suite d'une décision de suspension ou de rétention du permis de conduire, donnent lieu de plein droit à la réduction de la moitié du nombre maximal de points du permis de conduire.
+
+Interface `RouteL224_17@v1`.
+
+```catala
+déclaration champ d'application RouteL224_17:
+  entrée date_d_application contenu date
+  entrée refus_restitution_suspension_annulation contenu booléen
+  entrée refus_restitution_retention contenu booléen
+  entrée suite_suspension_ou_retention contenu booléen
+  résultat infraction contenu booléen
+  résultat emprisonnement_en_mois contenu entier
+  résultat amende contenu argent
+  résultat peines_complementaires_eligibles contenu booléen
+  résultat suspension_et_annulation_3_ans contenu booléen
+  résultat reduction_moitie_points contenu booléen
+
+champ d'application RouteL224_17:
+  # Début de version LEGI 2021-09-30 · LEGIARTI000039099740
+  assertion date_d_application >= |2021-09-30|
+  # Article L224-17 | LEGIARTI000039099740@2021-09-30 — I : refuser de restituer le permis suspendu ou annulé, après notification, est puni de deux ans d'emprisonnement (24 mois) et de 4 500 € d'amende (sorties infraction, emprisonnement_en_mois, amende). II : même peine pour le refus de restituer pendant une rétention de L224-1. III : peines complémentaires de travail d'intérêt général et jours-amende (éligibilité). IV : si commis à la suite d'une suspension ou rétention, suspension de trois ans et annulation avec interdiction de solliciter un permis pendant trois ans au plus (sortie suspension_et_annulation_3_ans). V : réduction de moitié du maximum de points de plein droit (sortie reduction_moitie_points). Constantes : deux ans, 4 500 €, trois ans, moitié. Source : L224-17 I et II (deux ans, 4 500 €), IV 2° (trois ans), V (moitié). TODO juridique : la portée de « à la suite de » est lue comme en L224-16 ; entrée de fait.
+  définition infraction égal à refus_restitution_suspension_annulation ou refus_restitution_retention
+  définition emprisonnement_en_mois égal à si (refus_restitution_suspension_annulation ou refus_restitution_retention) alors 24 sinon 0
+  définition amende égal à si (refus_restitution_suspension_annulation ou refus_restitution_retention) alors 4 500 € sinon 0 €
+  définition peines_complementaires_eligibles égal à refus_restitution_suspension_annulation ou refus_restitution_retention
+  définition suspension_et_annulation_3_ans égal à (refus_restitution_suspension_annulation ou refus_restitution_retention) et suite_suspension_ou_retention
+  définition reduction_moitie_points égal à (refus_restitution_suspension_annulation ou refus_restitution_retention) et suite_suspension_ou_retention
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL224_17:
+  cas_refus_suspension_annulation champ d'application RouteL224_17
+  cas_refus_retention champ d'application RouteL224_17
+  cas_refus_apres_suspension champ d'application RouteL224_17
+  cas_aucun_refus champ d'application RouteL224_17
+  cas_suite_sans_refus champ d'application RouteL224_17
+
+champ d'application TestRouteL224_17:
+  # I : refus de restituer le permis suspendu ou annulé après notification : deux ans et 4 500 €.
+  définition cas_refus_suspension_annulation.date_d_application égal à |2021-09-30|
+  définition cas_refus_suspension_annulation.refus_restitution_suspension_annulation égal à vrai
+  définition cas_refus_suspension_annulation.refus_restitution_retention égal à faux
+  définition cas_refus_suspension_annulation.suite_suspension_ou_retention égal à faux
+  assertion cas_refus_suspension_annulation.infraction
+  assertion (cas_refus_suspension_annulation.emprisonnement_en_mois = 24)
+  assertion (cas_refus_suspension_annulation.amende = 4 500 €)
+  assertion cas_refus_suspension_annulation.peines_complementaires_eligibles
+  assertion non cas_refus_suspension_annulation.suspension_et_annulation_3_ans
+  assertion non cas_refus_suspension_annulation.reduction_moitie_points
+  # II : refus de restituer le permis pendant la rétention notifiée en application de L. 224-1 : mêmes peines.
+  définition cas_refus_retention.date_d_application égal à |2021-09-30|
+  définition cas_refus_retention.refus_restitution_suspension_annulation égal à faux
+  définition cas_refus_retention.refus_restitution_retention égal à vrai
+  définition cas_refus_retention.suite_suspension_ou_retention égal à faux
+  assertion cas_refus_retention.infraction
+  assertion (cas_refus_retention.amende = 4 500 €)
+  # IV, V : délit commis à la suite d'une suspension ou rétention : suspension et annulation de trois ans au plus, réduction de moitié des points.
+  définition cas_refus_apres_suspension.date_d_application égal à |2021-09-30|
+  définition cas_refus_apres_suspension.refus_restitution_suspension_annulation égal à vrai
+  définition cas_refus_apres_suspension.refus_restitution_retention égal à faux
+  définition cas_refus_apres_suspension.suite_suspension_ou_retention égal à vrai
+  assertion cas_refus_apres_suspension.suspension_et_annulation_3_ans
+  assertion cas_refus_apres_suspension.reduction_moitie_points
+  # Cas d'essai synthétique : aucun refus de restitution, aucune suite de suspension.
+  définition cas_aucun_refus.date_d_application égal à |2021-09-30|
+  définition cas_aucun_refus.refus_restitution_suspension_annulation égal à faux
+  définition cas_aucun_refus.refus_restitution_retention égal à faux
+  définition cas_aucun_refus.suite_suspension_ou_retention égal à faux
+  assertion non cas_aucun_refus.infraction
+  assertion (cas_aucun_refus.emprisonnement_en_mois = 0)
+  assertion (cas_aucun_refus.amende = 0 €)
+  assertion non cas_aucun_refus.peines_complementaires_eligibles
+  # Cas d'essai synthétique : suite de suspension ou rétention sans refus de restitution : aucun délit.
+  définition cas_suite_sans_refus.date_d_application égal à |2021-09-30|
+  définition cas_suite_sans_refus.refus_restitution_suspension_annulation égal à faux
+  définition cas_suite_sans_refus.refus_restitution_retention égal à faux
+  définition cas_suite_sans_refus.suite_suspension_ou_retention égal à vrai
+  assertion non cas_suite_sans_refus.infraction
+  assertion non cas_suite_sans_refus.suspension_et_annulation_3_ans
+  assertion non cas_suite_sans_refus.reduction_moitie_points
+```
