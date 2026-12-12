@@ -44,6 +44,11 @@
 
 ## Journal des décisions
 
+- 2026-12-12 — anthropic. N3 et N4 deviennent deux contrôles indépendants au-dessus de N2 (décision du
+  mainteneur, pour qu’aucun article ne reste bloqué faute de source). Sans cas d’oracle, N4 exige une
+  référence d’une autre famille de modèles que la traduction. Aucun niveau acquis ne change.
+- 2026-12-12 — anthropic. #355 `0ee2951ca78f4814f65155e3b1643f04eaeb7398` fusionnée par dérogation
+  administrateur.
 - 2026-12-12 — anthropic. #352 `279e5f97f7c065756c7f42ff48acc9d3a2576a23`, #353
   `c049ff8f7a162565b2c54df7646a126bc37ed34d` et #354 `c661b1ab06bab3a85228314c9f640d35b7505f7e` fusionnées
   par dérogation administrateur (relecture automatique CodeRabbit désactivée).

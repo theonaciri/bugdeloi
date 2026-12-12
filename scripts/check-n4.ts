@@ -27,6 +27,9 @@ export interface N4Manifest {
   redteam_opened_at: string
   accepted_counterexamples: unknown[]
   objection?: N4Objection
+  /** Famille de modèles de la traduction et de l’implémentation de référence. */
+  translation_family?: string
+  reference_family?: string
 }
 
 export interface N4ArticleStatus {
@@ -37,6 +40,8 @@ export interface N4ArticleStatus {
   mutationScorePct: number
   redteamOpenedAt: string
   acceptedCounterexamples: number
+  /** Référence d’une autre famille que la traduction : ouvre N4 sans oracle N3 (AGENTS.md §4.1). */
+  crossFamily: boolean
 }
 
 export interface N4CheckResult {
@@ -74,6 +79,17 @@ export function contestReason({ objection, acceptedCounterexamples }: N4CheckRes
   )
 }
 
+const FAMILIES = new Set([
+  'anthropic',
+  'openai',
+  'google',
+  'mistral',
+  'meta',
+  'deepseek',
+  'qwen',
+  'local-autre',
+  'humain',
+])
 const MIN_DIFFERENTIAL_CASES = 10_000
 const MIN_MUTATION_PCT = 80
 
@@ -138,6 +154,13 @@ export function runN4Checks(workdir = 'corpus', onlyRel?: string): N4CheckResult
       continue
     }
     const acceptedCounterexamples = m.accepted_counterexamples?.length ?? 0
+
+    const families = [m.translation_family, m.reference_family]
+    if (families.some((f) => f !== undefined && !FAMILIES.has(f))) {
+      errors.push(`${rel} : translation_family et reference_family doivent être des familles du §2.`)
+      continue
+    }
+    const crossFamily = families.every((f) => f !== undefined) && families[0] !== families[1]
 
     if (m.objection !== undefined) {
       const o = m.objection
@@ -245,6 +268,7 @@ export function runN4Checks(workdir = 'corpus', onlyRel?: string): N4CheckResult
         mutationScorePct,
         redteamOpenedAt: new Date(openedMs).toISOString(),
         acceptedCounterexamples,
+        crossFamily,
       })
     }
   }

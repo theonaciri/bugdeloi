@@ -18,7 +18,8 @@ export function newDeskTaskFilter(role: 'analyst' | 'translate' | 'oracle') {
       articleInForce(),
       inArray(legalArticle.id, compiled),
       sql`exists (select 1 from ${articleStatus} where ${articleStatus.articleId} = ${legalArticle.id}
-        and ${articleStatus.level} = 'N2')`,
+        and (${articleStatus.level} = 'N2'
+          or (${articleStatus.level} = 'N4' and not coalesce(${articleStatus.evidence} ? 'oracles', false))))`,
       sql`not exists (select 1 from ${deskTask}
         where ${deskTask.role} = 'oracle' and ${deskTask.payload}->>'node' = ${legalArticle.id})`,
     )

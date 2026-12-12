@@ -216,7 +216,7 @@ try {
       const nextLevel =
         current && flags.includes('contested')
           ? current.level
-          : n3Info && n4Info
+          : n4Info && (n3Info || n4Info.crossFamily)
             ? current && current.level === 'REF'
               ? current.level
               : 'N4'
