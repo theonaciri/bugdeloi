@@ -3,6 +3,8 @@
  * Ouvre les dossiers N4 d'un lot d'articles à partir de fonctions de référence.
  *
  * Usage : bun scripts/n4-lot.ts <dossier contenant work.json et ref_*.py> [parallélisme]
+ * Dans work.json, déclarer ensemble translation_family, reference_family et reference_model.
+ * Leur absence ne permet pas de déduire une indépendance entre familles.
  *
  * Pour chaque fonction `r_<article>` : écrit replications/n4/<legiarti>.py, lance le différentiel,
  * ajoute à l'article les cas témoins dérivés de la référence, puis appelle run-n4.ts. Un article en
@@ -11,13 +13,22 @@
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { buildPythonHarness } from './lib/catala-python.ts'
+import { provenanceYaml } from './n4-provenance.ts'
 
 const IMAGE = process.env.BDL_CATALA_IMAGE ?? 'localhost/bugdeloi-catala:1.3.2'
 const dossier = process.argv[2]
 const parallele = Number(process.argv[3] ?? 3)
 if (!dossier) throw new Error('Usage : bun scripts/n4-lot.ts <dossier> [parallélisme]')
 
-type Article = { num: string; id: string; file: string; scope: string }
+type Article = {
+  num: string
+  id: string
+  file: string
+  scope: string
+  translation_family?: string
+  reference_family?: string
+  reference_model?: string
+}
 type Resultat = { num: string; etat: 'ok' | 'ecart' | 'mutation' | 'erreur'; detail?: unknown }
 
 const work = JSON.parse(readFileSync(join(dossier, 'work.json'), 'utf8')) as Record<string, Article>
@@ -37,7 +48,14 @@ function fonctions(): Map<string, { code: string; imports: string; modele: strin
       let j = i + 1
       while (j < lignes.length && (/^\s/.test(lignes[j] ?? '') || (lignes[j] ?? '') === '')) j++
       const code = lignes.slice(i, j).join('\n').trimEnd()
-      out.set(m[1], { code, imports, modele: 'claude-haiku-5-5' })
+      const a = work[m[1]]
+      if (!a) throw new Error(`Référence hors lot : ${m[1]}`)
+      if (out.has(m[1])) throw new Error(`Référence en double : ${m[1]}`)
+      provenanceYaml(a.translation_family, a.reference_family)
+      if (a.reference_family && !a.reference_model) throw new Error('Modèle de référence manquant')
+      if (a.reference_model && (!a.reference_family || !/^[a-zA-Z0-9._-]+$/.test(a.reference_model)))
+        throw new Error('Provenance du modèle incorrecte')
+      out.set(m[1], { code, imports, modele: a.reference_model ?? 'non déclaré' })
       i = j - 1
     }
   }
@@ -64,7 +82,7 @@ async function traiter(nom: string, a: Article, f: { code: string; imports: stri
   const bas = a.id.toLowerCase()
   const spec = `replications/n4/${bas}.py`
   const fichier = `corpus/${a.file}`
-  if (existsSync(`corpus/redteam/${bas}.yaml`)) return null
+  if (existsSync(`corpus/redteam/${bas}.yaml`) || existsSync(spec)) return null
   // Une seconde référence remplace une première qui divergeait : le dossier le dit.
   const mention = /n4b\/?$/.test(dossier as string)
     ? '\nSeconde référence : la première, écrite sans les conventions de l’interface, divergeait de la traduction.\nCelle-ci a aussi reçu la description en prose de l’interface (fiche d’analyse, sans code).'
@@ -73,7 +91,7 @@ async function traiter(nom: string, a: Article, f: { code: string; imports: stri
   writeFileSync(
     spec,
     `"""Référence de l'article ${a.num} (${a.id}), écrite depuis le texte et l'interface seuls
-par un modèle de la famille anthropic (${f.modele}), sans lire la traduction.${mention}"""
+par un modèle de la famille ${a.reference_family ?? 'non déclarée'} (${f.modele}), sans lire la traduction.${mention}"""
 ${[...imports].filter(Boolean).join('\n')}
 import sys
 
@@ -81,6 +99,7 @@ sys.path.insert(0, '/n4lib')
 import commun  # noqa: E402
 
 REL = ${JSON.stringify(a.file)}
+${a.reference_family ? `TRANSLATION_FAMILY = ${JSON.stringify(a.translation_family)}\nREFERENCE_FAMILY = ${JSON.stringify(a.reference_family)}` : ''}
 
 
 ${f.code.replace(`def ${nom}(i):`, 'def ref(i):')}

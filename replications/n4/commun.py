@@ -403,7 +403,13 @@ def bloc_de_test(src, entrees, sorties, cas, fichier_ref):
                 lignes += defs + attendus
     if not noms:
         return ''
-    nom = 'TestTemoinsN4_' + scope
+    # Conserver les témoins des lectures antérieures lors d'un second différentiel.
+    base = 'TestTemoinsN4_' + scope
+    nom = base
+    index = 1
+    while f"déclaration champ d'application {nom}:" in src:
+        index += 1
+        nom = f'{base}_{index}'
     return (
         '\n```catala\n#[test]\ndéclaration champ d\'application ' + nom + ':\n' + '\n'.join(noms)
         + '\n\nchamp d\'application ' + nom + ':\n'

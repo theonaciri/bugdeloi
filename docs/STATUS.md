@@ -44,6 +44,11 @@
 
 ## Journal des décisions
 
+- 2026-12-12 — openai. Fusion de #356 `5f5ccaa6c90cc5539a333d309cbde09a8de00699`.
+  Préparation de la seconde lecture du Code de la route par gpt-6.2-sol low.
+  Les paquets utilisent le texte LEGI et la déclaration de la fiche, sans règle ni test.
+  Les familles déclarées doivent rester associées au dossier lors du rejeu.
+
 - 2026-12-12 — anthropic. N3 et N4 deviennent deux contrôles indépendants au-dessus de N2 (décision du
   mainteneur, pour qu’aucun article ne reste bloqué faute de source). Sans cas d’oracle, N4 exige une
   référence d’une autre famille de modèles que la traduction. Aucun niveau acquis ne change.
