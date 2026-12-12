@@ -42,7 +42,9 @@ ignore les tests d’intégration. Si `TEST_DATABASE_URL` est définie, une base
 ## Rejouer un dossier N4
 
 `bun scripts/run-n4.ts replay <LEGIARTI>` relance le différentiel et les mutations d’un dossier publié avec
-l’image de l’hôte, puis compare les compteurs aux rapports déposés. La commande n’écrit rien dans `corpus/`.
+l’image de l’hôte, applique les critères de `run` et échoue si les mesures diffèrent des rapports déposés. La
+commande n’écrit rien dans `corpus/`. Après une amélioration du mutateur, `--update` remplace les deux rapports
+si les critères tiennent toujours. Le dossier et sa date d’ouverture ne changent pas.
 
 ## Rejouer C0.1 et relever la couverture
 

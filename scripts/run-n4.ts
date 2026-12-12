@@ -19,6 +19,10 @@
  *       - `corpus/redteam/reports/<legiarti>.mutation.json`
  *       - `corpus/redteam/<legiarti>.yaml`
  *     Puis contrôle le dossier avec `runN4Checks('corpus')`.
+ *
+ *   bun scripts/run-n4.ts replay <LEGIARTI> [spec.py] [--update]
+ *     Refait les mêmes contrôles pour un dossier déjà publié et échoue si les mesures diffèrent des rapports.
+ *     N'écrit rien, sauf avec --update : les deux rapports, si les critères tiennent.
  */
 import {
   closeSync,
@@ -152,6 +156,59 @@ print(json.dumps(info, indent=2, ensure_ascii=False))
   const rulePart = testIdx >= 0 ? article.source.slice(0, testIdx) : article.source
   console.log('\n--- Bloc de règles Catala (hors #[test]) ---')
   console.log(rulePart.trim())
+}
+
+/** Critères mécaniques d'un dossier N4 (AGENTS.md §4.1), communs à `run` et à `replay`. */
+export function criteriaFailures(
+  article: Pick<ArticleMatch, 'source'>,
+  diff: DifferentialReport,
+  mut: MutationReport,
+): string[] {
+  const failures: string[] = []
+  if (diff.totalCases < 10_000 || diff.unexplainedDivergences !== 0) {
+    failures.push(
+      `Différentiel insuffisant : ${diff.totalCases} cas, ${diff.unexplainedDivergences} divergence(s) non expliquée(s).`,
+    )
+  }
+  if (diff.thresholdCasesIncluded <= 0 || diff.thresholdsTested.length === 0) {
+    failures.push(
+      'Le rapport différentiel doit inclure des cas aux seuils/bornes (thresholdCasesIncluded > 0 et thresholdsTested non vide).',
+    )
+  }
+  const joined = diff.thresholdsTested
+    .join(' | ')
+    .replace(/(?<=\d)[ \u00A0\u202F]+(?=\d)/g, '')
+    .replace(/\s+/g, ' ')
+  const hasToken = (n: number) => new RegExp(`(?<![\\d,.\\-−])${n}(?![\\d,.])`).test(joined)
+  for (const threshold of extractEuroThresholds(article.source)) {
+    const hasPm = new RegExp(
+      `(?<![\\d,.\\-−])${threshold}(?![\\d,.])[\\s€]*(?:±|\\+/-)\\s*1(?![\\d,.])`,
+    ).test(joined)
+    if (!hasToken(threshold) || !(hasToken(threshold - 1) || hasPm) || !(hasToken(threshold + 1) || hasPm)) {
+      failures.push(
+        `Seuil monétaire ${threshold} € de l'article non couvert à −1 €, exact et +1 € dans thresholdsTested.`,
+      )
+    }
+  }
+  if (mut.killScorePct < 80) {
+    failures.push(
+      `Score de mutation insuffisant : ${mut.killedMutants}/${mut.totalMutants} (${mut.killScorePct} % < 80 %).`,
+    )
+  }
+  return failures
+}
+
+/** Ce qu'un rejeu doit retrouver : compteurs, seuils essayés et sort de chaque mutant. */
+export function measured(diff: DifferentialReport, mut: MutationReport): string {
+  return JSON.stringify([
+    diff.totalCases,
+    diff.thresholdCasesIncluded,
+    diff.thresholdsTested,
+    diff.unexplainedDivergences,
+    mut.totalMutants,
+    mut.killedMutants,
+    (mut.details ?? []).map(({ id, description, killed }) => [id, description, killed]),
+  ])
 }
 
 /** Lance le différentiel puis les mutations dans le conteneur. N'écrit rien dans le dépôt. */
@@ -322,44 +379,9 @@ async function runN4(article: ArticleMatch, specPath: string, customSlug?: strin
   }
   const { provenance, ...parsed } = await measure(article, specPath)
 
-  if (parsed.diff.totalCases < 10_000 || parsed.diff.unexplainedDivergences !== 0) {
-    console.error(
-      `[N4 ECHEC] Différentiel insuffisant : ${parsed.diff.totalCases} cas, ${parsed.diff.unexplainedDivergences} divergence(s) non expliquée(s).`,
-    )
-    process.exit(1)
-  }
-  if (parsed.diff.thresholdCasesIncluded <= 0 || parsed.diff.thresholdsTested.length === 0) {
-    console.error(
-      '[N4 ECHEC] Le rapport différentiel doit inclure des cas aux seuils/bornes (thresholdCasesIncluded > 0 et thresholdsTested non vide).',
-    )
-    process.exit(1)
-  }
-  const euroThresholds = extractEuroThresholds(article.source)
-  if (euroThresholds.length > 0) {
-    const joined = parsed.diff.thresholdsTested
-      .join(' | ')
-      .replace(/(?<=\d)[ \u00A0\u202F]+(?=\d)/g, '')
-      .replace(/\s+/g, ' ')
-    const hasToken = (n: number) => new RegExp(`(?<![\\d,.\\-−])${n}(?![\\d,.])`).test(joined)
-    for (const threshold of euroThresholds) {
-      const hasExact = hasToken(threshold)
-      const hasPm = new RegExp(
-        `(?<![\\d,.\\-−])${threshold}(?![\\d,.])[\\s€]*(?:±|\\+/-)\\s*1(?![\\d,.])`,
-      ).test(joined)
-      const hasMinus1 = hasToken(threshold - 1) || hasPm
-      const hasPlus1 = hasToken(threshold + 1) || hasPm
-      if (!hasExact || !hasMinus1 || !hasPlus1) {
-        console.error(
-          `[N4 ECHEC] Seuil monétaire ${threshold} € de l'article non couvert à −1 €, exact et +1 € dans thresholdsTested.`,
-        )
-        process.exit(1)
-      }
-    }
-  }
-  if (parsed.mut.killScorePct < 80) {
-    console.error(
-      `[N4 ECHEC] Score de mutation insuffisant : ${parsed.mut.killedMutants}/${parsed.mut.totalMutants} (${parsed.mut.killScorePct} % < 80 %).`,
-    )
+  const failures = criteriaFailures(article, parsed.diff, parsed.mut)
+  if (failures.length > 0) {
+    for (const failure of failures) console.error(`[N4 ECHEC] ${failure}`)
     process.exit(1)
   }
 
@@ -446,37 +468,45 @@ const readReport = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) a
 
 /**
  * Rejoue un dossier N4 publié avec l'image de l'architecture et compare les compteurs aux rapports déposés.
- * Lecture seule : le dossier, ses contre-exemples et sa date d'ouverture restent tels quels.
+ * Le dossier, ses contre-exemples et sa date d'ouverture restent tels quels. `update` remplace les seuls
+ * rapports, si les mesures ont changé (mutateur amélioré) et si les critères tiennent toujours. Rend `false` si
+ * un critère ne tient plus, ou si les mesures diffèrent des rapports et qu'ils n'ont pas été mis à jour.
  */
-async function replayN4(article: ArticleMatch, specPath: string): Promise<boolean> {
+async function replayN4(article: ArticleMatch, specPath: string, update: boolean): Promise<boolean> {
   const base = `corpus/redteam/reports/${article.legiarti.toLowerCase()}`
   const before = {
     diff: readReport<DifferentialReport>(`${base}.differential.json`),
     mut: readReport<MutationReport>(`${base}.mutation.json`),
   }
   const { diff, mut } = await measure(article, specPath)
-  const holds = diff.totalCases >= 10_000 && diff.unexplainedDivergences === 0 && mut.killScorePct >= 80
-  const same =
-    diff.totalCases === before.diff.totalCases &&
-    diff.unexplainedDivergences === before.diff.unexplainedDivergences &&
-    mut.totalMutants === before.mut.totalMutants &&
-    mut.killedMutants === before.mut.killedMutants
+  const failures = criteriaFailures(article, diff, mut)
+  const holds = failures.length === 0
+  const same = measured(diff, mut) === measured(before.diff, before.mut)
   const line = (d: DifferentialReport, m: MutationReport) =>
     `${d.totalCases} cas, ${d.unexplainedDivergences} div., mutation ${m.killedMutants}/${m.totalMutants} (${m.killScorePct} %)`
   console.log(
-    `[N4 REJEU ${!holds ? 'SOUS LES SEUILS' : same ? 'IDENTIQUE' : 'SEUILS TENUS, COMPTEURS DIFFÉRENTS'}] ${article.legiarti} (art. ${article.articleNumber})`,
+    `[N4 REJEU ${!holds ? 'CRITÈRES NON TENUS' : same ? 'IDENTIQUE' : 'CRITÈRES TENUS, MESURES DIFFÉRENTES'}] ${article.legiarti} (art. ${article.articleNumber})`,
   )
   console.log(`  déposé : ${line(before.diff, before.mut)}`)
   console.log(`  rejoué : ${line(diff, mut)}`)
+  for (const failure of failures) console.log(`  ${failure}`)
   for (const m of mut.details ?? []) if (!m.killed) console.log(`  survivant : ${m.id} ${m.description}`)
-  return holds
+  if (update && holds && !same) {
+    writeFileSync(`${base}.differential.json`, `${JSON.stringify(diff, null, 2)}\n`)
+    writeFileSync(`${base}.mutation.json`, `${JSON.stringify(mut, null, 2)}\n`)
+    const check = runN4Checks('corpus', `redteam/${article.legiarti.toLowerCase()}.yaml`)
+    if (!check.ok) throw new Error(`Dossier refusé après mise à jour :\n${check.errors.join('\n')}`)
+    console.log('  rapports mis à jour')
+    return true
+  }
+  return holds && same
 }
 
 if (import.meta.main) {
   const [cmd, legiarti, specPath, ...rest] = process.argv.slice(2)
   if (!cmd || !legiarti || !LEGIARTI_RE.test(legiarti)) {
     console.error(
-      'Usage:\n  bun scripts/run-n4.ts inspect <LEGIARTI>\n  bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <id>]\n  bun scripts/run-n4.ts replay <LEGIARTI> [spec.py]',
+      'Usage:\n  bun scripts/run-n4.ts inspect <LEGIARTI>\n  bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <id>]\n  bun scripts/run-n4.ts replay <LEGIARTI> [spec.py] [--update]',
     )
     process.exit(2)
   }
@@ -492,8 +522,10 @@ if (import.meta.main) {
     const customSlug = slugIdx >= 0 ? rest[slugIdx + 1] : undefined
     await runN4(article, specPath, customSlug)
   } else if (cmd === 'replay') {
-    const spec = specPath ?? `replications/n4/${legiarti.toLowerCase()}.py`
-    if (!(await replayN4(article, spec))) process.exit(1)
+    const options = [specPath, ...rest].filter((value) => value !== undefined)
+    const spec = options.find((value) => !value.startsWith('--'))
+    const path = spec ?? `replications/n4/${legiarti.toLowerCase()}.py`
+    if (!(await replayN4(article, path, options.includes('--update')))) process.exit(1)
   } else {
     console.error(`Commande inconnue : ${cmd} (attendu : inspect | run | replay)`)
     process.exit(2)
