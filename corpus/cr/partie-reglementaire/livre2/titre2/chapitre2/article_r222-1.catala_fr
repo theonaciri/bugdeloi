@@ -12,6 +12,7 @@ déclaration champ d'application RouteR222_1:
   entrée echange_pays_tiers_sans_reciprocite contenu booléen
   entrée date_residence_normale contenu date
   entrée date_du_jour contenu date
+  interne dans_le_delai_d_un_an contenu booléen
   résultat reconnu_ue_eee contenu booléen
   résultat reconnu_echange_sans_reciprocite contenu booléen
 
@@ -19,8 +20,11 @@ champ d'application RouteR222_1:
   # Début de version LEGI 2021-08-12 · LEGIARTI000043927934
   assertion date_d_application >= |2021-08-12|
   # Article R222-1 | LEGIARTI000043927934@2021-08-12 — Reconnaissance de permis étrangers. Alinéa 1 : tout permis national régulièrement délivré par un État membre de l'UE ou de l'EEE (ou État membre à la date de délivrance) est reconnu s'il est en cours de validité. Alinéa 2 : si le permis a été délivré en échange d'un permis d'un État tiers sans accord de réciprocité, il n'est reconnu qu'un an après l'acquisition de la résidence normale en France (constante : un an). Alinéa 3 : enregistrement auprès du préfet selon arrêté (non ingéré, procédure non modélisée). Les deux régimes sont séparés en deux sorties ; la date d'acquisition de la résidence et la date du jour sont des entrées.
-  définition reconnu_ue_eee égal à permis_valide et delivre_par_etat_ue_eee
-  définition reconnu_echange_sans_reciprocite égal à permis_valide et echange_pays_tiers_sans_reciprocite et (date_du_jour < Date.ajout_arrondi_inférieur de date_residence_normale, 1 an)
+  # Article R222-1, al. 2 : « ce permis » est celui de l'alinéa 1, délivré par un État de l'UE ou de l'EEE. Délai d'un an après l'acquisition de la résidence normale.
+  # TODO juridique : le texte ne dit pas si le jour anniversaire est compris dans le délai d'un an ; lecture retenue : non (résidence au 2020-06-01, dernier jour de reconnaissance le 2021-05-31 ; l'autre lecture donne le 2021-06-01).
+  définition dans_le_delai_d_un_an égal à date_du_jour < Date.ajout_arrondi_inférieur de date_residence_normale, 1 an
+  définition reconnu_ue_eee égal à permis_valide et delivre_par_etat_ue_eee et ((non echange_pays_tiers_sans_reciprocite) ou dans_le_delai_d_un_an)
+  définition reconnu_echange_sans_reciprocite égal à permis_valide et delivre_par_etat_ue_eee et echange_pays_tiers_sans_reciprocite et dans_le_delai_d_un_an
 ```
 
 ```catala
@@ -33,6 +37,8 @@ déclaration champ d'application TestRouteR222_1:
   echange_sans_reciprocite_un_an champ d'application RouteR222_1
   echange_sans_reciprocite_permis_expire champ d'application RouteR222_1
   sans_echange champ d'application RouteR222_1
+  echange_hors_ue champ d'application RouteR222_1
+  ue_sans_echange_apres_un_an champ d'application RouteR222_1
 
 champ d'application TestRouteR222_1:
   # Permis délivré par un État membre de l’UE, en cours de validité.
@@ -62,23 +68,25 @@ champ d'application TestRouteR222_1:
   # Échange sans réciprocité, veille du premier anniversaire de la résidence.
   définition echange_sans_reciprocite_veille.date_d_application égal à |2021-08-12|
   définition echange_sans_reciprocite_veille.permis_valide égal à vrai
-  définition echange_sans_reciprocite_veille.delivre_par_etat_ue_eee égal à faux
+  définition echange_sans_reciprocite_veille.delivre_par_etat_ue_eee égal à vrai
   définition echange_sans_reciprocite_veille.echange_pays_tiers_sans_reciprocite égal à vrai
   définition echange_sans_reciprocite_veille.date_residence_normale égal à |2020-06-01|
   définition echange_sans_reciprocite_veille.date_du_jour égal à |2021-05-31|
   assertion echange_sans_reciprocite_veille.reconnu_echange_sans_reciprocite
+  assertion echange_sans_reciprocite_veille.reconnu_ue_eee
   # Échange sans réciprocité, un an après la résidence : délai échu (seule date changée).
   définition echange_sans_reciprocite_un_an.date_d_application égal à |2021-08-12|
   définition echange_sans_reciprocite_un_an.permis_valide égal à vrai
-  définition echange_sans_reciprocite_un_an.delivre_par_etat_ue_eee égal à faux
+  définition echange_sans_reciprocite_un_an.delivre_par_etat_ue_eee égal à vrai
   définition echange_sans_reciprocite_un_an.echange_pays_tiers_sans_reciprocite égal à vrai
   définition echange_sans_reciprocite_un_an.date_residence_normale égal à |2020-06-01|
   définition echange_sans_reciprocite_un_an.date_du_jour égal à |2021-06-01|
   assertion non echange_sans_reciprocite_un_an.reconnu_echange_sans_reciprocite
+  assertion non echange_sans_reciprocite_un_an.reconnu_ue_eee
   # Échange sans réciprocité, permis expiré (seule validité changée).
   définition echange_sans_reciprocite_permis_expire.date_d_application égal à |2021-08-12|
   définition echange_sans_reciprocite_permis_expire.permis_valide égal à faux
-  définition echange_sans_reciprocite_permis_expire.delivre_par_etat_ue_eee égal à faux
+  définition echange_sans_reciprocite_permis_expire.delivre_par_etat_ue_eee égal à vrai
   définition echange_sans_reciprocite_permis_expire.echange_pays_tiers_sans_reciprocite égal à vrai
   définition echange_sans_reciprocite_permis_expire.date_residence_normale égal à |2020-01-01|
   définition echange_sans_reciprocite_permis_expire.date_du_jour égal à |2020-06-01|
@@ -86,9 +94,26 @@ champ d'application TestRouteR222_1:
   # Permis sans échange sans réciprocité : ce paragraphe ne s’applique pas (seul régime changé).
   définition sans_echange.date_d_application égal à |2021-08-12|
   définition sans_echange.permis_valide égal à vrai
-  définition sans_echange.delivre_par_etat_ue_eee égal à faux
+  définition sans_echange.delivre_par_etat_ue_eee égal à vrai
   définition sans_echange.echange_pays_tiers_sans_reciprocite égal à faux
   définition sans_echange.date_residence_normale égal à |2020-01-01|
   définition sans_echange.date_du_jour égal à |2020-06-01|
   assertion non sans_echange.reconnu_echange_sans_reciprocite
+  # Al. 2 : permis issu d'un échange, mais délivré par un État hors UE et EEE (seule origine changée par rapport à la veille).
+  définition echange_hors_ue.date_d_application égal à |2021-08-12|
+  définition echange_hors_ue.permis_valide égal à vrai
+  définition echange_hors_ue.delivre_par_etat_ue_eee égal à faux
+  définition echange_hors_ue.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition echange_hors_ue.date_residence_normale égal à |2020-06-01|
+  définition echange_hors_ue.date_du_jour égal à |2021-05-31|
+  assertion non echange_hors_ue.reconnu_echange_sans_reciprocite
+  assertion non echange_hors_ue.reconnu_ue_eee
+  # Al. 1 : sans échange, la limite d'un an ne s'applique pas (seul l'échange change par rapport au cas d'un an).
+  définition ue_sans_echange_apres_un_an.date_d_application égal à |2021-08-12|
+  définition ue_sans_echange_apres_un_an.permis_valide égal à vrai
+  définition ue_sans_echange_apres_un_an.delivre_par_etat_ue_eee égal à vrai
+  définition ue_sans_echange_apres_un_an.echange_pays_tiers_sans_reciprocite égal à faux
+  définition ue_sans_echange_apres_un_an.date_residence_normale égal à |2020-06-01|
+  définition ue_sans_echange_apres_un_an.date_du_jour égal à |2021-06-01|
+  assertion ue_sans_echange_apres_un_an.reconnu_ue_eee
 ```

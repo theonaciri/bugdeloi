@@ -14,6 +14,8 @@ déclaration champ d'application RouteL121_6:
   entrée immatricule_a_son_nom_justifie contenu booléen
   entrée jours_depuis_avis contenu entier
   entrée infraction_est_delit contenu booléen
+  interne personne_visee contenu booléen
+  interne manquement contenu booléen
   résultat obligation_indication_respectee contenu booléen
   résultat obligation_reputee_satisfaite contenu booléen
   résultat classe_contravention_sanction contenu entier
@@ -23,15 +25,22 @@ champ d'application RouteL121_6:
   assertion date_d_application >= |2025-12-31|
   # Article L121-6 | LEGIARTI000051877187@2025-12-31 — Personne morale titulaire ou détentrice : le représentant légal doit indiquer, dans 45 jours à compter de l'envoi ou de la remise de l'avis, l'identité et l'adresse du conducteur, sauf vol, usurpation de plaque ou force majeure (constante du texte, calculée). Personne physique ayant immatriculé le véhicule comme personne morale : obligation réputée satisfaite si elle justifie que le véhicule est immatriculé à son nom, dans le même délai (calculé). Sanction : contravention de quatrième classe, ou cinquième classe si l'infraction du premier alinéa est un délit (calculé). Modalités d'envoi fixées par arrêté : non calculées.
   assertion jours_depuis_avis >= 0
-  définition obligation_indication_respectee égal à personne_morale_concernee et (jours_depuis_avis <= 45) et (identite_conducteur_fournie ou vol_usurpation_ou_force_majeure)
+  définition personne_visee égal à personne_morale_concernee ou personne_physique_immatriculant_pour_pm
+  # Article L121-6, al. 1 (étendu par l'al. 2) : identité indiquée dans les quarante-cinq jours, à moins d'établir un vol, une usurpation de plaque ou un événement de force majeure.
+  # TODO juridique : le texte ne dit pas si cette preuve doit aussi être apportée dans les quarante-cinq jours ; lecture retenue : non (vol établi au 46e jour : pas de sanction ; l'autre lecture donne une contravention).
+  définition obligation_indication_respectee égal à personne_visee et (((jours_depuis_avis <= 45) et identite_conducteur_fournie) ou vol_usurpation_ou_force_majeure)
+  # Article L121-6, al. 2 : justificatif d'immatriculation à son nom « dans le même délai » de quarante-cinq jours.
   définition obligation_reputee_satisfaite égal à personne_physique_immatriculant_pour_pm et (jours_depuis_avis <= 45) et immatricule_a_son_nom_justifie
-  # Source : article L121-6 (LEGIARTI000051877187), voir le détail par alinéa ci-dessus.
-  définition classe_contravention_sanction égal à si infraction_est_delit alors 5 sinon 4
+  # Article L121-6, al. 1 et 3 : « contrevenir » suppose une personne visée et un délai de quarante-cinq jours expiré sans indication ni justificatif.
+  définition manquement égal à personne_visee et (jours_depuis_avis > 45) et (non obligation_indication_respectee) et (non obligation_reputee_satisfaite)
+  # Article L121-6, al. 3 : quatrième classe, cinquième classe si l'infraction de l'alinéa 1 est un délit ; 0 par convention sans manquement.
+  définition classe_contravention_sanction égal à si manquement alors (si infraction_est_delit alors 5 sinon 4) sinon 0
 ```
 
 ```catala
 #[test]
 déclaration champ d'application TestRouteL121_6:
+  personne_morale_identite_jour_zero champ d'application RouteL121_6
   personne_morale_identite_45_jours champ d'application RouteL121_6
   personne_morale_identite_46_jours champ d'application RouteL121_6
   personne_morale_vol champ d'application RouteL121_6
@@ -40,8 +49,23 @@ déclaration champ d'application TestRouteL121_6:
   immatricule_son_nom_46_jours champ d'application RouteL121_6
   sanction_contravention champ d'application RouteL121_6
   sanction_delit champ d'application RouteL121_6
+  sans_indication_45_jours champ d'application RouteL121_6
+  personne_non_visee champ d'application RouteL121_6
+  personne_morale_vol_46_jours champ d'application RouteL121_6
+  personne_physique_identite_45_jours champ d'application RouteL121_6
 
 champ d'application TestRouteL121_6:
+  # Alinéa 1 : identité du conducteur fournie le jour même de l'avis.
+  définition personne_morale_identite_jour_zero.date_d_application égal à |2025-12-31|
+  définition personne_morale_identite_jour_zero.personne_morale_concernee égal à vrai
+  définition personne_morale_identite_jour_zero.identite_conducteur_fournie égal à vrai
+  définition personne_morale_identite_jour_zero.vol_usurpation_ou_force_majeure égal à faux
+  définition personne_morale_identite_jour_zero.personne_physique_immatriculant_pour_pm égal à faux
+  définition personne_morale_identite_jour_zero.immatricule_a_son_nom_justifie égal à faux
+  définition personne_morale_identite_jour_zero.jours_depuis_avis égal à 0
+  définition personne_morale_identite_jour_zero.infraction_est_delit égal à faux
+  assertion personne_morale_identite_jour_zero.obligation_indication_respectee
+  assertion personne_morale_identite_jour_zero.classe_contravention_sanction = 0
   # Alinéa 1 : identité du conducteur fournie le quarante-cinquième jour (délai du texte).
   définition personne_morale_identite_45_jours.date_d_application égal à |2025-12-31|
   définition personne_morale_identite_45_jours.personne_morale_concernee égal à vrai
@@ -52,6 +76,7 @@ champ d'application TestRouteL121_6:
   définition personne_morale_identite_45_jours.jours_depuis_avis égal à 45
   définition personne_morale_identite_45_jours.infraction_est_delit égal à faux
   assertion personne_morale_identite_45_jours.obligation_indication_respectee
+  assertion personne_morale_identite_45_jours.classe_contravention_sanction = 0
   # Alinéa 1 : quarante-six jours, au-delà du délai de quarante-cinq jours.
   définition personne_morale_identite_46_jours.date_d_application égal à |2025-12-31|
   définition personne_morale_identite_46_jours.personne_morale_concernee égal à vrai
@@ -62,6 +87,7 @@ champ d'application TestRouteL121_6:
   définition personne_morale_identite_46_jours.jours_depuis_avis égal à 46
   définition personne_morale_identite_46_jours.infraction_est_delit égal à faux
   assertion non personne_morale_identite_46_jours.obligation_indication_respectee
+  assertion personne_morale_identite_46_jours.classe_contravention_sanction = 4
   # Alinéa 1 : vol, usurpation de plaque ou force majeure établi, en remplacement de l'identité.
   définition personne_morale_vol.date_d_application égal à |2025-12-31|
   définition personne_morale_vol.personne_morale_concernee égal à vrai
@@ -82,6 +108,7 @@ champ d'application TestRouteL121_6:
   définition personne_morale_rien_indique.jours_depuis_avis égal à 10
   définition personne_morale_rien_indique.infraction_est_delit égal à faux
   assertion non personne_morale_rien_indique.obligation_indication_respectee
+  assertion personne_morale_rien_indique.classe_contravention_sanction = 0
   # Alinéa 2 : personne physique immatriculant comme personne morale, justificatif fourni au quarante-cinquième jour.
   définition immatricule_son_nom_45_jours.date_d_application égal à |2025-12-31|
   définition immatricule_son_nom_45_jours.personne_morale_concernee égal à faux
@@ -92,6 +119,7 @@ champ d'application TestRouteL121_6:
   définition immatricule_son_nom_45_jours.jours_depuis_avis égal à 45
   définition immatricule_son_nom_45_jours.infraction_est_delit égal à faux
   assertion immatricule_son_nom_45_jours.obligation_reputee_satisfaite
+  assertion immatricule_son_nom_45_jours.classe_contravention_sanction = 0
   # Alinéa 2 : justificatif au quarante-sixième jour, hors délai.
   définition immatricule_son_nom_46_jours.date_d_application égal à |2025-12-31|
   définition immatricule_son_nom_46_jours.personne_morale_concernee égal à faux
@@ -102,24 +130,67 @@ champ d'application TestRouteL121_6:
   définition immatricule_son_nom_46_jours.jours_depuis_avis égal à 46
   définition immatricule_son_nom_46_jours.infraction_est_delit égal à faux
   assertion non immatricule_son_nom_46_jours.obligation_reputee_satisfaite
-  # Alinéa 3 : infraction qui n'est pas un délit : quatrième classe.
+  assertion immatricule_son_nom_46_jours.classe_contravention_sanction = 4
+  # Alinéa 3 : rien n'est indiqué au quarante-sixième jour, infraction qui n'est pas un délit : quatrième classe.
   définition sanction_contravention.date_d_application égal à |2025-12-31|
-  définition sanction_contravention.personne_morale_concernee égal à faux
+  définition sanction_contravention.personne_morale_concernee égal à vrai
   définition sanction_contravention.identite_conducteur_fournie égal à faux
   définition sanction_contravention.vol_usurpation_ou_force_majeure égal à faux
   définition sanction_contravention.personne_physique_immatriculant_pour_pm égal à faux
   définition sanction_contravention.immatricule_a_son_nom_justifie égal à faux
-  définition sanction_contravention.jours_depuis_avis égal à 0
+  définition sanction_contravention.jours_depuis_avis égal à 46
   définition sanction_contravention.infraction_est_delit égal à faux
   assertion sanction_contravention.classe_contravention_sanction = 4
   # Alinéa 3 : infraction qui est un délit : cinquième classe, seule la nature change.
   définition sanction_delit.date_d_application égal à |2025-12-31|
-  définition sanction_delit.personne_morale_concernee égal à faux
+  définition sanction_delit.personne_morale_concernee égal à vrai
   définition sanction_delit.identite_conducteur_fournie égal à faux
   définition sanction_delit.vol_usurpation_ou_force_majeure égal à faux
   définition sanction_delit.personne_physique_immatriculant_pour_pm égal à faux
   définition sanction_delit.immatricule_a_son_nom_justifie égal à faux
-  définition sanction_delit.jours_depuis_avis égal à 0
+  définition sanction_delit.jours_depuis_avis égal à 46
   définition sanction_delit.infraction_est_delit égal à vrai
   assertion sanction_delit.classe_contravention_sanction = 5
+  # Alinéas 1 et 3 : rien d'indiqué au quarante-cinquième jour, le délai court encore.
+  définition sans_indication_45_jours.date_d_application égal à |2025-12-31|
+  définition sans_indication_45_jours.personne_morale_concernee égal à vrai
+  définition sans_indication_45_jours.identite_conducteur_fournie égal à faux
+  définition sans_indication_45_jours.vol_usurpation_ou_force_majeure égal à faux
+  définition sans_indication_45_jours.personne_physique_immatriculant_pour_pm égal à faux
+  définition sans_indication_45_jours.immatricule_a_son_nom_justifie égal à faux
+  définition sans_indication_45_jours.jours_depuis_avis égal à 45
+  définition sans_indication_45_jours.infraction_est_delit égal à faux
+  assertion sans_indication_45_jours.classe_contravention_sanction = 0
+  # Alinéas 1 à 3 : ni personne morale, ni personne physique ayant immatriculé en tant que personne morale : article sans objet.
+  définition personne_non_visee.date_d_application égal à |2025-12-31|
+  définition personne_non_visee.personne_morale_concernee égal à faux
+  définition personne_non_visee.identite_conducteur_fournie égal à faux
+  définition personne_non_visee.vol_usurpation_ou_force_majeure égal à faux
+  définition personne_non_visee.personne_physique_immatriculant_pour_pm égal à faux
+  définition personne_non_visee.immatricule_a_son_nom_justifie égal à faux
+  définition personne_non_visee.jours_depuis_avis égal à 46
+  définition personne_non_visee.infraction_est_delit égal à faux
+  assertion personne_non_visee.classe_contravention_sanction = 0
+  # Alinéa 1 : vol établi au quarante-sixième jour (lecture retenue, voir le TODO juridique).
+  définition personne_morale_vol_46_jours.date_d_application égal à |2025-12-31|
+  définition personne_morale_vol_46_jours.personne_morale_concernee égal à vrai
+  définition personne_morale_vol_46_jours.identite_conducteur_fournie égal à faux
+  définition personne_morale_vol_46_jours.vol_usurpation_ou_force_majeure égal à vrai
+  définition personne_morale_vol_46_jours.personne_physique_immatriculant_pour_pm égal à faux
+  définition personne_morale_vol_46_jours.immatricule_a_son_nom_justifie égal à faux
+  définition personne_morale_vol_46_jours.jours_depuis_avis égal à 46
+  définition personne_morale_vol_46_jours.infraction_est_delit égal à faux
+  assertion personne_morale_vol_46_jours.obligation_indication_respectee
+  assertion personne_morale_vol_46_jours.classe_contravention_sanction = 0
+  # Alinéa 2 : l'alinéa 1 s'applique à la personne physique ; identité du conducteur indiquée dans le délai.
+  définition personne_physique_identite_45_jours.date_d_application égal à |2025-12-31|
+  définition personne_physique_identite_45_jours.personne_morale_concernee égal à faux
+  définition personne_physique_identite_45_jours.identite_conducteur_fournie égal à vrai
+  définition personne_physique_identite_45_jours.vol_usurpation_ou_force_majeure égal à faux
+  définition personne_physique_identite_45_jours.personne_physique_immatriculant_pour_pm égal à vrai
+  définition personne_physique_identite_45_jours.immatricule_a_son_nom_justifie égal à faux
+  définition personne_physique_identite_45_jours.jours_depuis_avis égal à 45
+  définition personne_physique_identite_45_jours.infraction_est_delit égal à faux
+  assertion personne_physique_identite_45_jours.obligation_indication_respectee
+  assertion personne_physique_identite_45_jours.classe_contravention_sanction = 0
 ```
