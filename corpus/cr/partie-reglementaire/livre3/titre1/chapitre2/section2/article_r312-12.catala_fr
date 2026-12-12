@@ -1,0 +1,86 @@
+#### Article R312-12|LEGIARTI000006841597
+
+I. - Sauf dans les cas et conditions où des saillies excédant le gabarit sont explicitement autorisées par arrêté du ministre chargé des transports, les trains routiers doivent satisfaire aux conditions suivantes : 1° La distance mesurée parallèlement à l'axe longitudinal du train routier entre les points extérieurs situés le plus à l'avant de la zone de chargement derrière la cabine et le plus à l'arrière de la remorque de l'ensemble, diminuée de la distance comprise entre l'arrière du véhicule à moteur et l'avant de la remorque, ne doit pas excéder 15,65 mètres ; 2° La distance mesurée parallèlement à l'axe longitudinal du train routier entre les points extérieurs situés le plus à l'avant de la zone de chargement derrière la cabine et le plus à l'arrière de la remorque de l'ensemble ne doit pas excéder 16,40 mètres. II. - Les distances fixées au présent article sont mesurées, toutes saillies comprises dans une section longitudinale quelconque, en comprenant les superstructures amovibles et les pièces de cargaison normalisées telles que les conteneurs et caisses mobiles. III. - Le ministre chargé des transports fixe par arrêté les modalités d'application du présent article. IV. - Le fait de contrevenir aux dispositions du présent article ou à celles prises pour son application est puni de l'amende prévue pour les contraventions de la quatrième classe. V. - Toutefois, lorsque les dépassements excèdent les limites réglementaires de plus de 20 %, l'amende encourue est celle prévue pour les contraventions de la cinquième classe. VI. - Dans ce cas, la récidive de cette contravention est réprimée conformément à l'article 132-11 du code pénal.
+
+Interface `RouteR312_12@v1`.
+
+```catala
+déclaration champ d'application RouteR312_12:
+  entrée date_d_application contenu date
+  entrée train_routier contenu booléen
+  entrée distance_brute_mètres contenu décimal
+  entrée distance_entre_moteur_et_remorque_mètres contenu décimal
+  résultat respect_limite_1_conforme contenu booléen
+  résultat respect_limite_2_conforme contenu booléen
+  résultat amende_cinquième_classe contenu booléen
+
+champ d'application RouteR312_12:
+  # Début de version LEGI 2001-06-01 · LEGIARTI000006841597
+  assertion date_d_application >= |2001-06-01|
+  # Article R312-12 | LEGIARTI000006841597@2001-06-01 — Trains routiers (I), sauf saillies autorisées par arrêté. 1° distance entre l'avant de la zone de chargement derrière la cabine et l'arrière de la remorque, diminuée de la distance entre l'arrière du véhicule moteur et l'avant de la remorque : au plus 15,65 m. 2° même distance sans soustraction : au plus 16,40 m. Traduit : les deux distances sont des grandeurs mesurées (entrées), et chaque limite est une condition distincte. Mesure toutes saillies et superstructures comprises (II). Sanctions : contravention de 4e classe (IV) ; 5e classe si les dépassements excèdent les limites de plus de 20 % (V), soit au-delà de 1,20 fois la limite. Lecture retenue : le seuil de 20 % s'applique à chacune des deux limites ; ambiguïté à qualifier (candidat AMBIGUITE : la lecture alternative ne retiendrait que la limite la plus dépassée). Arrêté d'application (III) et récidive (VI) non calculés.
+  assertion distance_entre_moteur_et_remorque_mètres >= 0,0
+  définition respect_limite_1_conforme égal à non train_routier ou ((distance_brute_mètres -. distance_entre_moteur_et_remorque_mètres) <= 15,65)
+  définition respect_limite_2_conforme égal à non train_routier ou (distance_brute_mètres <= 16,40)
+  # Source : article R312-12 (LEGIARTI000006841597), voir le détail par alinéa ci-dessus.
+  définition amende_cinquième_classe égal à train_routier et (((distance_brute_mètres -. distance_entre_moteur_et_remorque_mètres) > (15,65 *. 1,20)) ou (distance_brute_mètres > (16,40 *. 1,20)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR312_12:
+  limites_bornes champ d'application RouteR312_12
+  limite_1_depassee champ d'application RouteR312_12
+  limite_2_depassee champ d'application RouteR312_12
+  plus_20_pct champ d'application RouteR312_12
+  vingt_pct_borne champ d'application RouteR312_12
+  pas_train_routier champ d'application RouteR312_12
+
+champ d'application TestRouteR312_12:
+  # Texte R312-12 I 1° et 2°, IV (quatrième classe), V (cinquième classe si dépassement de plus de 20 %) ; mesures de saillies et arrêté d'application non formalisés.
+  # Texte I 1° et 2° : distance de 15,65 m après soustraction (borne égale) et 16,40 m brut (borne égale) : conforme.
+  définition limites_bornes.date_d_application égal à |2001-06-01|
+  définition limites_bornes.train_routier égal à vrai
+  définition limites_bornes.distance_brute_mètres égal à 16,40
+  définition limites_bornes.distance_entre_moteur_et_remorque_mètres égal à 0,75
+  assertion limites_bornes.respect_limite_1_conforme
+  assertion limites_bornes.respect_limite_2_conforme
+  assertion non limites_bornes.amende_cinquième_classe
+  # Texte I 1° : distance de 15,66 m après soustraction, juste au-dessus de 15,65 m (cas synthétique ; seule la distance entre moteur et remorque change).
+  définition limite_1_depassee.date_d_application égal à |2001-06-01|
+  définition limite_1_depassee.train_routier égal à vrai
+  définition limite_1_depassee.distance_brute_mètres égal à 16,40
+  définition limite_1_depassee.distance_entre_moteur_et_remorque_mètres égal à 0,74
+  assertion non limite_1_depassee.respect_limite_1_conforme
+  assertion limite_1_depassee.respect_limite_2_conforme
+  assertion non limite_1_depassee.amende_cinquième_classe
+  # Texte I 2° : distance brute de 16,41 m, juste au-dessus de 16,40 m (cas synthétique ; la soustraction ne suffit pas à rendre la limite 1 fausse).
+  définition limite_2_depassee.date_d_application égal à |2001-06-01|
+  définition limite_2_depassee.train_routier égal à vrai
+  définition limite_2_depassee.distance_brute_mètres égal à 16,41
+  définition limite_2_depassee.distance_entre_moteur_et_remorque_mètres égal à 0,76
+  assertion limite_2_depassee.respect_limite_1_conforme
+  assertion non limite_2_depassee.respect_limite_2_conforme
+  assertion non limite_2_depassee.amende_cinquième_classe
+  # Texte V : limite 1 dépassée de plus de 20 % (18,79 m après soustraction, au-dessus de 15,65 × 1,20 = 18,78 m) : cinquième classe.
+  définition plus_20_pct.date_d_application égal à |2001-06-01|
+  définition plus_20_pct.train_routier égal à vrai
+  définition plus_20_pct.distance_brute_mètres égal à 19,55
+  définition plus_20_pct.distance_entre_moteur_et_remorque_mètres égal à 0,76
+  assertion non plus_20_pct.respect_limite_1_conforme
+  assertion plus_20_pct.amende_cinquième_classe
+  # Texte V : dépassement de exactement 20 % (18,78 m après soustraction) : pas de cinquième classe (borne égale).
+  définition vingt_pct_borne.date_d_application égal à |2001-06-01|
+  définition vingt_pct_borne.train_routier égal à vrai
+  définition vingt_pct_borne.distance_brute_mètres égal à 19,54
+  définition vingt_pct_borne.distance_entre_moteur_et_remorque_mètres égal à 0,76
+  assertion non vingt_pct_borne.respect_limite_1_conforme
+  assertion non vingt_pct_borne.amende_cinquième_classe
+  # Cas d'essai synthétique : véhicule qui n'est pas un train routier ; seule cette condition change.
+  définition pas_train_routier.date_d_application égal à |2001-06-01|
+  définition pas_train_routier.train_routier égal à faux
+  définition pas_train_routier.distance_brute_mètres égal à 25,00
+  définition pas_train_routier.distance_entre_moteur_et_remorque_mètres égal à 0,75
+  assertion pas_train_routier.respect_limite_1_conforme
+  assertion pas_train_routier.respect_limite_2_conforme
+  assertion non pas_train_routier.amende_cinquième_classe
+```
