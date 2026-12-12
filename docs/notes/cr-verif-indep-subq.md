@@ -216,7 +216,7 @@ choix touche l'exigence du niveau N4 : il n'est pas fait ici.
 spécification (les 4 autres, plus anciens, n'en ont pas) :
 
 - tous gardent 0 écart au différentiel et un score d'au moins 80 %. Aucun niveau acquis n'est remis en cause ;
-- 114 dossiers ont un jeu de mutants différent, jamais plus petit. Au total, 2 066 mutants détectés sur 2 092, contre
+- 120 dossiers ont un jeu de mutants différent, jamais plus petit. Au total, 2 066 mutants détectés sur 2 092, contre
   1 584 sur 1 606 ;
 - les rapports de ces dossiers sont remplacés par `replay --update`. Les dossiers, leurs contre-exemples et leur
   date d'ouverture ne changent pas.
