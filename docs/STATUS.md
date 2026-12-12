@@ -44,6 +44,12 @@
 
 ## Journal des décisions
 
+- 2026-12-12 — openai. Fusions administratives après contrôles techniques, sans avis CodeRabbit.
+  #357 `fda33eee637a8ca0772ed878ecff752365c853c5`
+  #358 `37daee7befd6e9ccb3d29c189f0b67761b7b428c`
+  R322-7 II, écart repéré par la référence aveugle gpt-6.2-sol et examiné par DeepSeek
+  V4.1 Flash via OpenCode. Ajout du cas sans changement à déclarer. Aucun niveau attribué.
+
 - 2026-12-12 — openai. Fusion de #356 `5f5ccaa6c90cc5539a333d309cbde09a8de00699`.
   Préparation de la seconde lecture du Code de la route par gpt-6.2-sol low.
   Les paquets utilisent le texte LEGI et la déclaration de la fiche, sans règle ni test.
