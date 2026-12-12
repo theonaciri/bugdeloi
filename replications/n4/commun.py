@@ -246,76 +246,83 @@ def differentiel(mod, rt, ref, rel, graine=20261212, cas=CAS):
 
 
 def compilables(trouves):
-    """Écarte les modifications que le compilateur refuse (un « et » changé en « ou » sans parenthèses)."""
+    """Garde, pour chaque modification, la première écriture que le compilateur accepte."""
     travail = [f for f in glob.glob('/tmp/work/*.catala_fr') if 'prologue' not in f]
     if not travail:
-        raise RuntimeError('compilables : aucun fichier de travail dans /tmp/work ; le filtre de compilation est obligatoire')
+        raise RuntimeError('Aucun fichier dans /tmp/work : les mutants ne peuvent pas être compilés.')
     fichier = travail[0]
     contenu = open(fichier, encoding='utf-8').read()
+    commande = ['clerk', 'typecheck', '--color=never', os.path.basename(fichier)]
     gardes = []
-    for m in trouves:
-        open(fichier, 'w', encoding='utf-8').write(contenu.replace(m[1], m[2], 1))
-        commande = ['clerk', 'typecheck', '--color=never', os.path.basename(fichier)]
-        if subprocess.run(commande, cwd='/tmp/work', capture_output=True).returncode == 0:
-            gardes.append(m)
-    open(fichier, 'w', encoding='utf-8').write(contenu)
+    try:
+        for description, *ecritures in trouves:
+            for ancien, nouveau in ecritures:
+                open(fichier, 'w', encoding='utf-8').write(contenu.replace(ancien, nouveau, 1))
+                if subprocess.run(commande, cwd='/tmp/work', capture_output=True).returncode == 0:
+                    gardes.append((description, ancien, nouveau))
+                    break
+    finally:
+        open(fichier, 'w', encoding='utf-8').write(contenu)
     return gardes
 
 
-def _operande_gauche(code, fin):
-    """Début de l'opérande qui se termine juste avant `fin` (atome ou groupe parenthésé)."""
-    i = fin - 1
-    while i >= 0 and code[i] == ' ':
-        i -= 1
-    if i < 0:
-        return None
-    if code[i] in ')]':
-        ouvrant, fermant = ('(', ')') if code[i] == ')' else ('[', ']')
-        profondeur = 0
-        while i >= 0:
-            if code[i] == fermant:
-                profondeur += 1
-            elif code[i] == ouvrant:
-                profondeur -= 1
-                if profondeur == 0:
-                    return i
-            i -= 1
-        return None
-    while i >= 0 and (code[i].isalnum() or code[i] in "_àâäéèêëîïôöùûüçÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ.'"):
-        i -= 1
-    return i + 1
+# Ce qui borne l'opérande d'un « et » ou d'un « ou » au même niveau de parenthèses. Les comparaisons et
+# « non » lient plus fort que ces connecteurs : ils restent dans l'opérande.
+JETON = re.compile(
+    r'[()\[\]{}]|;|:|--|\bégal à\b|\b(?:et|ou|si|alors|sinon|assertion|condition|conséquence|contenu|'
+    r'définition|règle|exception|étiquette|dans|avec|que)\b')
 
 
-def _operande_droite(code, debut):
-    """Fin de l'opérande qui commence juste après `debut` (atome ou groupe parenthésé)."""
-    i = debut
-    while i < len(code) and code[i] == ' ':
-        i += 1
-    if i >= len(code):
-        return None
-    if code[i] in '([':
-        ouvrant, fermant = (code[i], ')' if code[i] == '(' else ']')
-        profondeur = 0
-        while i < len(code):
-            if code[i] == ouvrant:
-                profondeur += 1
-            elif code[i] == fermant:
-                profondeur -= 1
-                if profondeur == 0:
-                    return i + 1
-            i += 1
-        return None
-    while i < len(code) and (code[i].isalnum() or code[i] in "_àâäéèêëîïôöùûüçÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ.'"):
-        i += 1
-    return i
+def sans_commentaires(bloc):
+    """Remplace chaque commentaire par des espaces, sans déplacer le reste."""
+    return re.sub(r'#[^\n]*', lambda m: ' ' * len(m.group(0)), bloc)
 
 
-def mutants(rel, maximum=MAX_MUTANTS):
-    """Une modification par mutant, appliquée à une ligne entière de règle."""
-    src = regles(source(rel))
+def operandes(code, debut, fin):
+    """Bornes des deux opérandes du connecteur `code[debut:fin]`, même s'ils courent sur plusieurs lignes."""
+    gauche, profondeur = 0, 0
+    for j in reversed(list(JETON.finditer(code, 0, debut))):
+        t = j.group(0)
+        if t in ')]}':
+            profondeur += 1
+        elif profondeur == 0:
+            gauche = j.end()
+            break
+        elif t in '([{':
+            profondeur -= 1
+    droite, profondeur = len(code), 0
+    for j in JETON.finditer(code, fin):
+        t = j.group(0)
+        if t in '([{':
+            profondeur += 1
+        elif profondeur == 0 and t != 'que':  # « tel que » ouvre la suite d'un opérande droit
+            droite = j.start()
+            break
+        elif t in ')]}':
+            profondeur -= 1
+    g = debut - len(code[gauche:debut].lstrip())
+    d = fin + len(code[fin:droite].rstrip())
+    return (g, d) if code[g:debut].strip() and code[fin:d].strip() else None
+
+
+def encadrer(bloc, debut, fin, remplacement):
+    """Change un connecteur et met ses deux opérandes entre parenthèses : (anciennes lignes, nouvelles)."""
+    bornes = operandes(sans_commentaires(bloc), debut, fin)
+    if bornes is None:
+        return None
+    g, d = bornes
+    haut = bloc.rfind('\n', 0, g) + 1
+    bas = bloc.find('\n', d)
+    bas = len(bloc) if bas < 0 else bas
+    return bloc[haut:bas], (bloc[haut:g] + '(' + bloc[g:debut] + remplacement + bloc[fin:d] + ')' + bloc[d:bas])
+
+
+def candidats(src):
+    """Une modification par candidat : sa description, puis ses écritures possibles (anciennes lignes, nouvelles)."""
     lignes = []
     for bloc in blocs(src):
         dans_declaration = False
+        position = 0
         for ligne in bloc.split('\n'):
             s = ligne.strip()
             if s.startswith('déclaration '):
@@ -323,37 +330,38 @@ def mutants(rel, maximum=MAX_MUTANTS):
             elif s.startswith('champ d\'application '):
                 dans_declaration = False
             if not dans_declaration and s and not s.startswith(('#', 'assertion date_d_application', 'champ d')):
-                lignes.append(ligne)
+                lignes.append((bloc, position, ligne))
+            position += len(ligne) + 1
+    connecteurs = [(r'(?<= )et(?= )', 'ou'), (r'(?<= )ou(?= )', 'et')]
     echanges = [
         (r'>=', '>'), (r'<=', '<'), (r'(?<![<>=-])>(?![=.])(?= )', '>='), (r'(?<![<>=])<(?![=-])(?= )', '<='),
-        (r'(?<= )et(?= )', 'ou'), (r'(?<= )ou(?= )', 'et'), (r'\bvrai\b', 'faux'), (r'\bfaux\b', 'vrai'),
-        (r'\bnon (?=[\w(])', ''),
+        *connecteurs, (r'\bvrai\b', 'faux'), (r'\bfaux\b', 'vrai'), (r'\bnon (?=[\w(])', ''),
     ]
     trouves = []
-    for ligne in lignes:
+    for bloc, position, ligne in lignes:
         if src.count(ligne) != 1:
             continue
         code = ligne.split('#')[0]
         for motif, remplacement in echanges:
             for m in re.finditer(motif, code):
-                neuf = ligne[:m.start()] + remplacement + ligne[m.end():]
-                if motif in (r'(?<= )et(?= )', r'(?<= )ou(?= )'):
-                    # Catala refuse de mélanger « et » et « ou » sans parenthèses : encadre les
-                    # deux opérandes immédiats du connecteur muté plutôt que de perdre le mutant.
-                    g = _operande_gauche(ligne, m.start())
-                    d = _operande_droite(ligne, m.end())
-                    if g is None or d is None:
-                        continue
-                    neuf = (ligne[:g] + '(' + ligne[g:m.start()] + remplacement
-                            + ligne[m.end():d] + ')' + ligne[d:])
-                trouves.append((f'{m.group(0).strip()} → {remplacement or "(retiré)"}', ligne, neuf))
+                ecritures = [(ligne, ligne[:m.start()] + remplacement + ligne[m.end():])]
+                if (motif, remplacement) in connecteurs:
+                    # Catala refuse « et » et « ou » mêlés sans parenthèses : seconde écriture, encadrée.
+                    encadre = encadrer(bloc, position + m.start(), position + m.end(), remplacement)
+                    if encadre and src.count(encadre[0]) == 1:
+                        ecritures.append(encadre)
+                trouves.append((f'{m.group(0).strip()} → {remplacement or "(retiré)"}', *ecritures))
         for m in re.finditer(r'(?<![\w,.|-])(\d[\d ]*\d|\d)(?![\w-]|,\d)', code):
             if re.match(r'\s*\.', code[m.end():]) or '|' in code[max(0, m.start() - 9):m.start()]:
                 continue
             n = int(m.group(1).replace(' ', ''))
-            neuf = ligne[:m.start()] + str(n + 1) + ligne[m.end():]
-            trouves.append((f'{n} → {n + 1}', ligne, neuf))
-    trouves = compilables(trouves)
+            trouves.append((f'{n} → {n + 1}', (ligne, ligne[:m.start()] + str(n + 1) + ligne[m.end():])))
+    return trouves
+
+
+def mutants(rel, maximum=MAX_MUTANTS):
+    """Une modification par mutant, que le compilateur accepte."""
+    trouves = compilables(candidats(regles(source(rel))))
     if len(trouves) > maximum:
         pas = len(trouves) / maximum
         trouves = [trouves[int(k * pas)] for k in range(maximum)]

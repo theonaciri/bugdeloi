@@ -63,10 +63,11 @@
   égale. 100 correctifs `confirmed_clean` restent à traiter ; R414-17 écarté (erreur de critère, pas seulement
   de sanction). Arbitrage des 6 conflits `verif-04` (5 tests d'auteur à réécrire), des 22 réfutés et des 26
   candidats P3 (3 retenus, 2 faux positifs probables) : avis non qualifiés.
-  Mutateur N4 : patch appliqué, filtre `compilables()` rendu strict (plus de passage silencieux sans
-  `/tmp/work`), tests unitaires ajoutés. Sur 10 articles `mutation_non_compilable` : 0 → mutants compilables
-  sur 9 ; 2 n'ont aucun candidat. Sur 8 articles déjà compilables, aucune perte. Les scores N4 existants
-  doivent être recalculés (jeu de mutants modifié). `check-oracles.ts` non exécuté ici (image arm64).
+  Reprise par claude-opus-5-5 : R415-3 et R416-6 gardent 1 103 et 86 écarts sur 10 000 avec la référence Sol
+  (entrées contradictoires, deux ambiguïtés du texte), sans rapport avec la correction. R413-19 et R414-7 : 0.
+  Mutateur N4 réécrit : le correctif SubQ perdait des mutants. 50 des 58 articles `mutation_non_compilable`
+  en produisent. Les 234 dossiers N4 rejoués tiennent les critères (2 066 mutants détectés sur 2 092, contre
+  1 584 sur 1 606) ; les rapports des dossiers dont le jeu a changé sont remplacés. `check-oracles.ts` réussit.
   Les 105 fichiers `patches/<article>.md` ne figurent pas dans le bundle `wip/cr-subq-audit`.
 
 - 2026-12-12 — openai. Fusions administratives après contrôles techniques, sans avis CodeRabbit.
