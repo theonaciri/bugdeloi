@@ -1,0 +1,74 @@
+#### Article R224-3|LEGIARTI000006841447
+
+Pendant les douze heures qui suivent la fin de la période de rétention, le permis de conduire est tenu à la disposition du conducteur ou de l'accompagnateur de l'élève conducteur dans les bureaux du service désigné dans l'avis de rétention. Toutefois, si la période de rétention expire entre dix-huit et vingt-deux heures, le délai de mise à disposition est prorogé jusqu'à midi le jour suivant.
+
+Interface `RouteR224_3@v1`.
+
+```catala
+déclaration champ d'application RouteR224_3:
+  entrée date_d_application contenu date
+  entrée heure_fin_retention contenu entier
+  entrée heures_ecoulees_depuis_fin contenu entier
+  résultat mise_a_disposition_a_temps contenu booléen
+
+champ d'application RouteR224_3:
+  # Début de version LEGI 2003-07-12 · LEGIARTI000006841447
+  assertion date_d_application >= |2003-07-12|
+  # Article R224-3 | LEGIARTI000006841447@2003-07-12 — Pendant les douze heures suivant la fin de la rétention, le permis est tenu à disposition dans les bureaux du service désigné. Si la rétention expire entre dix-huit heures et vingt-deux heures (bornes incluses, lecture retenue), le délai est prorogé jusqu'à midi le lendemain. Constantes : 12 heures, 18 h, 22 h, midi. Calcul en heures entières, sans minutes ; l'appelant fournit l'heure de fin (0 à 23) et les heures écoulées. Règle : deux régimes selon l'heure de fin.
+  définition mise_a_disposition_a_temps égal à si ((heure_fin_retention >= 18) et (heure_fin_retention <= 22)) alors (heures_ecoulees_depuis_fin <= ((24 - heure_fin_retention) + 12)) sinon (heures_ecoulees_depuis_fin <= 12)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR224_3:
+  douze_heures_borne champ d'application RouteR224_3
+  treize_heures champ d'application RouteR224_3
+  expiration_17_h_pas_de_prorogation champ d'application RouteR224_3
+  expiration_18_h_prorogee champ d'application RouteR224_3
+  expiration_18_h_au_dela champ d'application RouteR224_3
+  expiration_22_h_prorogee champ d'application RouteR224_3
+  expiration_22_h_au_dela champ d'application RouteR224_3
+  expiration_23_h_sans_prorogation champ d'application RouteR224_3
+
+champ d'application TestRouteR224_3:
+  # Expiration à 15 h, mise à disposition après douze heures (borne atteinte).
+  définition douze_heures_borne.date_d_application égal à |2003-07-12|
+  définition douze_heures_borne.heure_fin_retention égal à 15
+  définition douze_heures_borne.heures_ecoulees_depuis_fin égal à 12
+  assertion douze_heures_borne.mise_a_disposition_a_temps
+  # Expiration à 15 h, mise à disposition après treize heures (seul délai changé).
+  définition treize_heures.date_d_application égal à |2003-07-12|
+  définition treize_heures.heure_fin_retention égal à 15
+  définition treize_heures.heures_ecoulees_depuis_fin égal à 13
+  assertion non treize_heures.mise_a_disposition_a_temps
+  # Expiration à 17 h, hors de la plage 18 h–22 h : pas de prorogation (treize heures).
+  définition expiration_17_h_pas_de_prorogation.date_d_application égal à |2003-07-12|
+  définition expiration_17_h_pas_de_prorogation.heure_fin_retention égal à 17
+  définition expiration_17_h_pas_de_prorogation.heures_ecoulees_depuis_fin égal à 13
+  assertion non expiration_17_h_pas_de_prorogation.mise_a_disposition_a_temps
+  # Expiration à 18 h : prorogation jusqu’à midi, soit dix-huit heures (borne atteinte).
+  définition expiration_18_h_prorogee.date_d_application égal à |2003-07-12|
+  définition expiration_18_h_prorogee.heure_fin_retention égal à 18
+  définition expiration_18_h_prorogee.heures_ecoulees_depuis_fin égal à 18
+  assertion expiration_18_h_prorogee.mise_a_disposition_a_temps
+  # Expiration à 18 h : dix-neuf heures écoulées, au-delà de midi (seul délai changé).
+  définition expiration_18_h_au_dela.date_d_application égal à |2003-07-12|
+  définition expiration_18_h_au_dela.heure_fin_retention égal à 18
+  définition expiration_18_h_au_dela.heures_ecoulees_depuis_fin égal à 19
+  assertion non expiration_18_h_au_dela.mise_a_disposition_a_temps
+  # Expiration à 22 h : prorogation jusqu’à midi, soit quatorze heures (borne atteinte).
+  définition expiration_22_h_prorogee.date_d_application égal à |2003-07-12|
+  définition expiration_22_h_prorogee.heure_fin_retention égal à 22
+  définition expiration_22_h_prorogee.heures_ecoulees_depuis_fin égal à 14
+  assertion expiration_22_h_prorogee.mise_a_disposition_a_temps
+  # Expiration à 22 h : quinze heures écoulées, au-delà de midi (seul délai changé).
+  définition expiration_22_h_au_dela.date_d_application égal à |2003-07-12|
+  définition expiration_22_h_au_dela.heure_fin_retention égal à 22
+  définition expiration_22_h_au_dela.heures_ecoulees_depuis_fin égal à 15
+  assertion non expiration_22_h_au_dela.mise_a_disposition_a_temps
+  # Expiration à 23 h, hors de la plage : douze heures restent la règle.
+  définition expiration_23_h_sans_prorogation.date_d_application égal à |2003-07-12|
+  définition expiration_23_h_sans_prorogation.heure_fin_retention égal à 23
+  définition expiration_23_h_sans_prorogation.heures_ecoulees_depuis_fin égal à 12
+  assertion expiration_23_h_sans_prorogation.mise_a_disposition_a_temps
+```

@@ -1,0 +1,94 @@
+#### Article R222-1|LEGIARTI000043927934
+
+Tout permis de conduire national régulièrement délivré par un Etat membre de l'Union européenne ou partie à l'accord sur l'Espace économique européen ou par un Etat qui était membre de l'Union européenne ou partie à l'accord sur l'Espace économique européen à la date de sa délivrance, est reconnu en France sous réserve d'être en cours de validité. Dans le cas où ce permis a été délivré en échange d'un permis de conduire d'un Etat n'appartenant pas à l'Union européenne ou à l'Espace économique européen et avec lequel la France n'a pas conclu d'accord de réciprocité en ce domaine, il n'est reconnu que pendant un délai d'un an après l'acquisition de la résidence normale en France de son titulaire. Tout titulaire d'un des permis de conduire considérés aux deux alinéas précédents, qui établit sa résidence normale en France, peut le faire enregistrer par le préfet du département de sa résidence selon les modalités définies par arrêté du ministre chargé de la sécurité routière, après avis du ministre chargé des affaires étrangères.
+
+Interface `RouteR222_1@v1`.
+
+```catala
+déclaration champ d'application RouteR222_1:
+  entrée date_d_application contenu date
+  entrée permis_valide contenu booléen
+  entrée delivre_par_etat_ue_eee contenu booléen
+  entrée echange_pays_tiers_sans_reciprocite contenu booléen
+  entrée date_residence_normale contenu date
+  entrée date_du_jour contenu date
+  résultat reconnu_ue_eee contenu booléen
+  résultat reconnu_echange_sans_reciprocite contenu booléen
+
+champ d'application RouteR222_1:
+  # Début de version LEGI 2021-08-12 · LEGIARTI000043927934
+  assertion date_d_application >= |2021-08-12|
+  # Article R222-1 | LEGIARTI000043927934@2021-08-12 — Reconnaissance de permis étrangers. Alinéa 1 : tout permis national régulièrement délivré par un État membre de l'UE ou de l'EEE (ou État membre à la date de délivrance) est reconnu s'il est en cours de validité. Alinéa 2 : si le permis a été délivré en échange d'un permis d'un État tiers sans accord de réciprocité, il n'est reconnu qu'un an après l'acquisition de la résidence normale en France (constante : un an). Alinéa 3 : enregistrement auprès du préfet selon arrêté (non ingéré, procédure non modélisée). Les deux régimes sont séparés en deux sorties ; la date d'acquisition de la résidence et la date du jour sont des entrées.
+  définition reconnu_ue_eee égal à permis_valide et delivre_par_etat_ue_eee
+  définition reconnu_echange_sans_reciprocite égal à permis_valide et echange_pays_tiers_sans_reciprocite et (date_du_jour < Date.ajout_arrondi_inférieur de date_residence_normale, 1 an)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR222_1:
+  ue_valide champ d'application RouteR222_1
+  ue_expire champ d'application RouteR222_1
+  hors_ue_non_reconnu_au_titre_ue champ d'application RouteR222_1
+  echange_sans_reciprocite_veille champ d'application RouteR222_1
+  echange_sans_reciprocite_un_an champ d'application RouteR222_1
+  echange_sans_reciprocite_permis_expire champ d'application RouteR222_1
+  sans_echange champ d'application RouteR222_1
+
+champ d'application TestRouteR222_1:
+  # Permis délivré par un État membre de l’UE, en cours de validité.
+  définition ue_valide.date_d_application égal à |2021-08-12|
+  définition ue_valide.permis_valide égal à vrai
+  définition ue_valide.delivre_par_etat_ue_eee égal à vrai
+  définition ue_valide.echange_pays_tiers_sans_reciprocite égal à faux
+  définition ue_valide.date_residence_normale égal à |2020-01-01|
+  définition ue_valide.date_du_jour égal à |2020-06-01|
+  assertion ue_valide.reconnu_ue_eee
+  # Permis délivré par un État membre de l’UE, plus en cours de validité (seule validité changée).
+  définition ue_expire.date_d_application égal à |2021-08-12|
+  définition ue_expire.permis_valide égal à faux
+  définition ue_expire.delivre_par_etat_ue_eee égal à vrai
+  définition ue_expire.echange_pays_tiers_sans_reciprocite égal à faux
+  définition ue_expire.date_residence_normale égal à |2020-01-01|
+  définition ue_expire.date_du_jour égal à |2020-06-01|
+  assertion non ue_expire.reconnu_ue_eee
+  # Permis d’un État hors UE/EEE : ce paragraphe ne le reconnaît pas (seule origine changée).
+  définition hors_ue_non_reconnu_au_titre_ue.date_d_application égal à |2021-08-12|
+  définition hors_ue_non_reconnu_au_titre_ue.permis_valide égal à vrai
+  définition hors_ue_non_reconnu_au_titre_ue.delivre_par_etat_ue_eee égal à faux
+  définition hors_ue_non_reconnu_au_titre_ue.echange_pays_tiers_sans_reciprocite égal à faux
+  définition hors_ue_non_reconnu_au_titre_ue.date_residence_normale égal à |2020-01-01|
+  définition hors_ue_non_reconnu_au_titre_ue.date_du_jour égal à |2020-06-01|
+  assertion non hors_ue_non_reconnu_au_titre_ue.reconnu_ue_eee
+  # Échange sans réciprocité, veille du premier anniversaire de la résidence.
+  définition echange_sans_reciprocite_veille.date_d_application égal à |2021-08-12|
+  définition echange_sans_reciprocite_veille.permis_valide égal à vrai
+  définition echange_sans_reciprocite_veille.delivre_par_etat_ue_eee égal à faux
+  définition echange_sans_reciprocite_veille.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition echange_sans_reciprocite_veille.date_residence_normale égal à |2020-06-01|
+  définition echange_sans_reciprocite_veille.date_du_jour égal à |2021-05-31|
+  assertion echange_sans_reciprocite_veille.reconnu_echange_sans_reciprocite
+  # Échange sans réciprocité, un an après la résidence : délai échu (seule date changée).
+  définition echange_sans_reciprocite_un_an.date_d_application égal à |2021-08-12|
+  définition echange_sans_reciprocite_un_an.permis_valide égal à vrai
+  définition echange_sans_reciprocite_un_an.delivre_par_etat_ue_eee égal à faux
+  définition echange_sans_reciprocite_un_an.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition echange_sans_reciprocite_un_an.date_residence_normale égal à |2020-06-01|
+  définition echange_sans_reciprocite_un_an.date_du_jour égal à |2021-06-01|
+  assertion non echange_sans_reciprocite_un_an.reconnu_echange_sans_reciprocite
+  # Échange sans réciprocité, permis expiré (seule validité changée).
+  définition echange_sans_reciprocite_permis_expire.date_d_application égal à |2021-08-12|
+  définition echange_sans_reciprocite_permis_expire.permis_valide égal à faux
+  définition echange_sans_reciprocite_permis_expire.delivre_par_etat_ue_eee égal à faux
+  définition echange_sans_reciprocite_permis_expire.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition echange_sans_reciprocite_permis_expire.date_residence_normale égal à |2020-01-01|
+  définition echange_sans_reciprocite_permis_expire.date_du_jour égal à |2020-06-01|
+  assertion non echange_sans_reciprocite_permis_expire.reconnu_echange_sans_reciprocite
+  # Permis sans échange sans réciprocité : ce paragraphe ne s’applique pas (seul régime changé).
+  définition sans_echange.date_d_application égal à |2021-08-12|
+  définition sans_echange.permis_valide égal à vrai
+  définition sans_echange.delivre_par_etat_ue_eee égal à faux
+  définition sans_echange.echange_pays_tiers_sans_reciprocite égal à faux
+  définition sans_echange.date_residence_normale égal à |2020-01-01|
+  définition sans_echange.date_du_jour égal à |2020-06-01|
+  assertion non sans_echange.reconnu_echange_sans_reciprocite
+```
