@@ -6,7 +6,8 @@ sans connexion, avec l’image Catala préparée. Le destinataire peut compiler 
 
 ```sh
 git archive HEAD replications/c0.3/task replications/c0.3/check.ts \
-  packages/runner/src/index.ts infra/catala/image.lock.json | tar -x -C "$C03_EXPORT"
+  packages/runner/src/index.ts packages/runner/src/image-lock.ts \
+  infra/catala/image.lock.json infra/catala/image.lock.amd64.json | tar -x -C "$C03_EXPORT"
 ```
 
 ## Génération et rejeu côté évaluation

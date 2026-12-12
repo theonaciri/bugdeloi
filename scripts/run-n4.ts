@@ -56,6 +56,7 @@ interface DifferentialReport {
   totalCases: number
   thresholdCasesIncluded: number
   thresholdsTested: string[]
+  divergences: number
   unexplainedDivergences: number
   seed: number
   samples: unknown[]
@@ -206,6 +207,7 @@ export function measured(diff: DifferentialReport, mut: MutationReport): string 
     diff.totalCases,
     diff.thresholdCasesIncluded,
     diff.thresholdsTested,
+    diff.divergences,
     diff.unexplainedDivergences,
     diff.seed,
     diff.samples,
@@ -471,6 +473,38 @@ accepted_counterexamples: []
 const readReport = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T
 
 /**
+ * Refuse un rejeu dont les familles ne sont pas celles du dossier : ses mesures passeraient pour celles d'une
+ * autre référence, et le dossier pourrait garder à tort sa condition « autre famille » (AGENTS.md §4.1).
+ */
+export function assertSameProvenance(manifest: string, provenance: string): void {
+  const { translation_family, reference_family } = Bun.YAML.parse(manifest) as Record<string, unknown>
+  if (provenanceYaml(translation_family, reference_family) !== provenance) {
+    throw new Error(
+      'Les familles déclarées par la spécification diffèrent de celles du dossier. Rejeu refusé.',
+    )
+  }
+}
+
+/** Remplace des fichiers puis les contrôle. Si une écriture ou le contrôle échoue, remet les contenus d'origine. */
+export function replaceTogether(files: [path: string, content: string][], check: () => void): void {
+  const originals = files.map(([path]) => [path, readFileSync(path, 'utf8')] as const)
+  let started = 0
+  try {
+    for (const [path, content] of files) {
+      started += 1
+      writeFileSync(path, content)
+    }
+    check()
+  } catch (cause) {
+    // Un fichier protégé en écriture est resté intact : seuls ceux qui ont changé sont réécrits.
+    for (const [path, content] of originals.slice(0, started)) {
+      if (readFileSync(path, 'utf8') !== content) writeFileSync(path, content)
+    }
+    throw cause
+  }
+}
+
+/**
  * Rejoue un dossier N4 publié avec l'image de l'architecture et compare les compteurs aux rapports déposés.
  * Le dossier, ses contre-exemples et sa date d'ouverture restent tels quels. `update` remplace les seuls
  * rapports, si les mesures ont changé (mutateur amélioré) et si les critères tiennent toujours. Rend `false` si
@@ -482,7 +516,9 @@ async function replayN4(article: ArticleMatch, specPath: string, update: boolean
     diff: readReport<DifferentialReport>(`${base}.differential.json`),
     mut: readReport<MutationReport>(`${base}.mutation.json`),
   }
-  const { diff, mut } = await measure(article, specPath)
+  const manifest = `redteam/${article.legiarti.toLowerCase()}.yaml`
+  const { diff, mut, provenance } = await measure(article, specPath)
+  assertSameProvenance(readFileSync(`corpus/${manifest}`, 'utf8'), provenance)
   const failures = criteriaFailures(article, diff, mut)
   const holds = failures.length === 0
   const same = measured(diff, mut) === measured(before.diff, before.mut)
@@ -496,16 +532,14 @@ async function replayN4(article: ArticleMatch, specPath: string, update: boolean
   for (const failure of failures) console.log(`  ${failure}`)
   for (const m of mut.details ?? []) if (!m.killed) console.log(`  survivant : ${m.id} ${m.description}`)
   if (update && holds && !same) {
-    const paths = [`${base}.differential.json`, `${base}.mutation.json`]
-    const published = paths.map((path) => readFileSync(path, 'utf8'))
-    for (const [i, report] of [diff, mut].entries()) {
-      writeFileSync(paths[i] as string, `${JSON.stringify(report, null, 2)}\n`)
-    }
-    const check = runN4Checks('corpus', `redteam/${article.legiarti.toLowerCase()}.yaml`)
-    if (!check.ok) {
-      for (const [i, path] of paths.entries()) writeFileSync(path, published[i] as string)
-      throw new Error(`Dossier refusé, rapports publiés remis en place :\n${check.errors.join('\n')}`)
-    }
+    const reports: [string, string][] = [
+      [`${base}.differential.json`, `${JSON.stringify(diff, null, 2)}\n`],
+      [`${base}.mutation.json`, `${JSON.stringify(mut, null, 2)}\n`],
+    ]
+    replaceTogether(reports, () => {
+      const check = runN4Checks('corpus', manifest)
+      if (!check.ok) throw new Error(`Dossier refusé, rapports remis en place :\n${check.errors.join('\n')}`)
+    })
     console.log('  rapports mis à jour')
     return true
   }
