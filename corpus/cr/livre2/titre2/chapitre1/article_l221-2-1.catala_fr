@@ -1,0 +1,86 @@
+#### Article L221-2-1|LEGIARTI000039099776
+
+I.-Le fait de conduire un véhicule sans être titulaire du permis de conduire correspondant à la catégorie du véhicule considéré tout en faisant usage d'un permis de conduire faux ou falsifié est puni de cinq ans d'emprisonnement et de 75 000 € d'amende. II.-Toute personne coupable de l'infraction prévue au présent article encourt également, à titre de peine complémentaire : 1° La confiscation obligatoire du véhicule dont elle s'est servie pour commettre l'infraction, si elle en est le propriétaire. La juridiction peut toutefois ne pas prononcer cette peine, par une décision spécialement motivée ; 2° La peine de travail d'intérêt général, selon des modalités prévues à l'article 131-8 du code pénal et dans les conditions prévues aux articles 131-22 à 131-24 du même code et à l'article L. 122-1 du code de la justice pénale des mineurs ; 3° La peine de jours-amende, dans les conditions prévues aux articles 131-5 et 131-25 du code pénal ; 4° L'interdiction de conduire certains véhicules terrestres à moteur, y compris ceux pour la conduite desquels le permis de conduire n'est pas exigé, pour une durée de cinq ans au plus ; 5° L'obligation d'accomplir, à ses frais, un stage de sensibilisation à la sécurité routière. Sont également encourues les peines complémentaires prévues en matière de faux aux articles 441-10 et 441-11 du code pénal. III.-L'immobilisation du véhicule peut être prescrite, dans les conditions prévues aux articles L. 325-1 à L. 325-3 du présent code.
+
+Interface `RouteL221_2_1@v1`.
+
+```catala
+déclaration champ d'application RouteL221_2_1:
+  entrée date_d_application contenu date
+  entrée conduit_sans_permis_correspondant contenu booléen
+  entrée usage_permis_faux_ou_falsifie contenu booléen
+  entrée vehicule_du_condamne contenu booléen
+  entrée dispense_motivee contenu booléen
+  résultat infraction contenu booléen
+  résultat emprisonnement_en_mois contenu entier
+  résultat amende contenu argent
+  résultat confiscation_obligatoire contenu booléen
+  résultat peines_complementaires_eligibles contenu booléen
+
+champ d'application RouteL221_2_1:
+  # Début de version LEGI 2021-09-30 · LEGIARTI000039099776
+  assertion date_d_application >= |2021-09-30|
+  # Article L221-2-1 | LEGIARTI000039099776@2021-09-30 — I : conduire sans être titulaire du permis de la catégorie tout en faisant usage d'un permis faux ou falsifié est puni de cinq ans d'emprisonnement (60 mois) et de 75 000 € d'amende (sorties infraction, emprisonnement_en_mois, amende). II : confiscation obligatoire du véhicule si le condamné en est propriétaire, sauf décision spécialement motivée de ne pas la prononcer (entrée dispense_motivee) ; autres peines complémentaires et peines de faux (441-10 et 441-11) : éligibilité seulement. III : immobilisation renvoyée à L325-1 à L325-3, hors calcul. Source : L221-2-1 I, cinq ans (60 mois) et 75 000 € ; cinq ans est une durée d'emprisonnement de ce texte. Le cas hors infraction vaut zéro par convention de calcul.
+  définition infraction égal à conduit_sans_permis_correspondant et usage_permis_faux_ou_falsifie
+  définition emprisonnement_en_mois égal à si (conduit_sans_permis_correspondant et usage_permis_faux_ou_falsifie) alors 60 sinon 0
+  définition amende égal à si (conduit_sans_permis_correspondant et usage_permis_faux_ou_falsifie) alors 75 000 € sinon 0 €
+  définition confiscation_obligatoire égal à (conduit_sans_permis_correspondant et usage_permis_faux_ou_falsifie) et vehicule_du_condamne et (non dispense_motivee)
+  définition peines_complementaires_eligibles égal à conduit_sans_permis_correspondant et usage_permis_faux_ou_falsifie
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL221_2_1:
+  cas_faux_permis champ d'application RouteL221_2_1
+  cas_sans_faux_permis champ d'application RouteL221_2_1
+  cas_permis_correspondant_detenu champ d'application RouteL221_2_1
+  cas_confiscation_dispense_motivee champ d'application RouteL221_2_1
+  cas_vehicule_non_propriete champ d'application RouteL221_2_1
+
+champ d'application TestRouteL221_2_1:
+  # I : conduite sans permis de la catégorie avec usage d'un permis faux ou falsifié ; propriétaire du véhicule ; II, 1° : confiscation obligatoire.
+  définition cas_faux_permis.date_d_application égal à |2021-09-30|
+  définition cas_faux_permis.conduit_sans_permis_correspondant égal à vrai
+  définition cas_faux_permis.usage_permis_faux_ou_falsifie égal à vrai
+  définition cas_faux_permis.vehicule_du_condamne égal à vrai
+  définition cas_faux_permis.dispense_motivee égal à faux
+  assertion cas_faux_permis.infraction
+  assertion (cas_faux_permis.emprisonnement_en_mois = 60)
+  assertion (cas_faux_permis.amende = 75 000 €)
+  assertion cas_faux_permis.confiscation_obligatoire
+  assertion cas_faux_permis.peines_complementaires_eligibles
+  # I : conduite sans permis de la catégorie, sans usage de permis faux ou falsifié.
+  définition cas_sans_faux_permis.date_d_application égal à |2021-09-30|
+  définition cas_sans_faux_permis.conduit_sans_permis_correspondant égal à vrai
+  définition cas_sans_faux_permis.usage_permis_faux_ou_falsifie égal à faux
+  définition cas_sans_faux_permis.vehicule_du_condamne égal à vrai
+  définition cas_sans_faux_permis.dispense_motivee égal à faux
+  assertion non cas_sans_faux_permis.infraction
+  assertion (cas_sans_faux_permis.emprisonnement_en_mois = 0)
+  assertion (cas_sans_faux_permis.amende = 0 €)
+  assertion non cas_sans_faux_permis.peines_complementaires_eligibles
+  # I : titulaire du permis correspondant à la catégorie, usage d'un permis faux : pas la conduite visée.
+  définition cas_permis_correspondant_detenu.date_d_application égal à |2021-09-30|
+  définition cas_permis_correspondant_detenu.conduit_sans_permis_correspondant égal à faux
+  définition cas_permis_correspondant_detenu.usage_permis_faux_ou_falsifie égal à vrai
+  définition cas_permis_correspondant_detenu.vehicule_du_condamne égal à vrai
+  définition cas_permis_correspondant_detenu.dispense_motivee égal à faux
+  assertion non cas_permis_correspondant_detenu.infraction
+  # II, 1° : confiscation non prononcée par décision spécialement motivée ; infraction maintenue.
+  définition cas_confiscation_dispense_motivee.date_d_application égal à |2021-09-30|
+  définition cas_confiscation_dispense_motivee.conduit_sans_permis_correspondant égal à vrai
+  définition cas_confiscation_dispense_motivee.usage_permis_faux_ou_falsifie égal à vrai
+  définition cas_confiscation_dispense_motivee.vehicule_du_condamne égal à vrai
+  définition cas_confiscation_dispense_motivee.dispense_motivee égal à vrai
+  assertion cas_confiscation_dispense_motivee.infraction
+  assertion non cas_confiscation_dispense_motivee.confiscation_obligatoire
+  # II, 1° : confiscation réservée au véhicule dont le condamné est propriétaire.
+  définition cas_vehicule_non_propriete.date_d_application égal à |2021-09-30|
+  définition cas_vehicule_non_propriete.conduit_sans_permis_correspondant égal à vrai
+  définition cas_vehicule_non_propriete.usage_permis_faux_ou_falsifie égal à vrai
+  définition cas_vehicule_non_propriete.vehicule_du_condamne égal à faux
+  définition cas_vehicule_non_propriete.dispense_motivee égal à faux
+  assertion cas_vehicule_non_propriete.infraction
+  assertion non cas_vehicule_non_propriete.confiscation_obligatoire
+  assertion cas_vehicule_non_propriete.peines_complementaires_eligibles
+```

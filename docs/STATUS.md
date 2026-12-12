@@ -44,6 +44,21 @@
 
 ## Journal des décisions
 
+- 2026-12-12 — Code de la route. Les 1 174 fiches correspondent à la projection du 12 décembre.
+  PR N1 fusionnées par dérogation administrateur après CI technique verte. Pas de relecture
+  exhaustive de fidélité des 1 158 fiches suivant le pilote. Commits de fusion
+  #332 `1f52af4ba7a669543ccb25d58dfecad3094f3a5d`
+  #331 `4a8520b1e3ff82f2a931258c5749ec991bc7bd24`
+  #330 `0df6f6173fcfc9f6c18b3ca75f8cd6c5bbae5a9c`
+  #329 `b4a819e0fb8de87e0b0d7e5b7fa52e113d672dc5`
+  #328 `7d10953b35c548e8a2b287b55eeb55a16ded54a1`
+  #327 `b3a1f4f40fba53fea446dfc590e7dfd0a704e39b`
+  #326 `314e340cdd736ef03d3a22b57edda0f69ece09d9`
+  Le dossier cr est ajouté à Clerk. Les traductions et tests synthétiques du premier lot sont issus
+  de la campagne Anthropic Haiku 5.5, intégration OpenAI gpt-6.3-astra. Les tests de L221-2
+  et L232-4 ont trouvé des écarts. Ces deux articles restent à N1. Aucune valeur d’oracle
+  n’est déduite des sorties de ces règles.
+
 - 2026-12-11 — Accueil, mosaïque des articles. Le sigle et le titre LEGI sont visibles ensemble.
   Les liens et les cases ouvrent la carte par sigle. Les hauteurs des libellés suivent le retour
   à la ligne et le chargement des polices. Famille openai, gpt-6.3-astra.
