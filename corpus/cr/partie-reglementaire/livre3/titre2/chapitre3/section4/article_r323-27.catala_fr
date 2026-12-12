@@ -1,0 +1,192 @@
+#### Article R323-27|LEGIARTI000048245860
+
+A compter du 1er janvier 2023, les véhicules motorisés à deux ou trois roues et les quadricycles à moteur font l'objet : 1° D'un contrôle technique dans les six mois précédant l'expiration d'un délai de cinq ans à compter de la date de leur première mise en circulation ; 2° Postérieurement à ce contrôle, d'un contrôle technique périodique, renouvelé tous les trois ans ; 3° Avant toute mutation intervenant au-delà du délai de cinq ans prévu au 1° ci-dessus, d'un contrôle technique, dont sont toutefois dispensés les véhicules ayant subi un contrôle technique dans les six mois précédant la date de demande d'établissement du nouveau certificat d'immatriculation ; 4° Pour les véhicules de collection, le délai entre deux contrôles techniques est porté à cinq ans à l'exception des cas de mutation.
+
+```catala
+déclaration champ d'application RouteR323_27:
+  entrée date_d_application contenu date
+  entrée jour_premiere_mise_en_circulation contenu date
+  entrée jour_controle contenu date
+  entrée jour_dernier_controle contenu date
+  entrée jour_prochain_controle contenu date
+  entrée vehicule_de_collection contenu booléen
+  entrée mutation_au_dela_cinq_ans contenu booléen
+  entrée controle_dans_six_mois_avant_demande contenu booléen
+  résultat controle_initial_dans_fenetre contenu booléen
+  résultat controle_periodique_dans_delai contenu booléen
+  résultat controle_exige_avant_mutation contenu booléen
+
+champ d'application RouteR323_27:
+  # Début de version LEGI 2023-10-25
+  assertion date_d_application >= |2023-10-25|
+  # Article R323-27 | LEGIARTI000048245860@2023-10-25 — Mêmes règles que R. 323-22 pour les deux et trois roues et quadricycles à moteur (L1e à L7e), à compter du 1er janvier 2023, avec des délais différents. 1° Premier contrôle dans les six mois précédant l'expiration de cinq ans après la première mise en circulation : fenêtre (cinq ans moins six mois, cinq ans], soit 54 mois puis 5 ans. 2° Contrôle périodique tous les trois ans. 3° Avant mutation au-delà de cinq ans, contrôle, sauf contrôle dans les six mois précédant la demande de certificat. 4° Collection : délai de cinq ans entre deux contrôles, sauf mutation. Les durées de 54 mois, 3 ans et 5 ans sont fixées par cet article ; TODO juridique : même question que R. 323-22 4° sur la mutation.
+  assertion jour_prochain_controle >= jour_dernier_controle
+  # TODO juridique : borne de début de fenêtre lue comme incluse, comme pour R. 323-22.
+  définition controle_initial_dans_fenetre égal à (jour_controle >= (Date.ajout_arrondi_inférieur de jour_premiere_mise_en_circulation, 54 mois)) et (jour_controle <= (Date.ajout_arrondi_inférieur de jour_premiere_mise_en_circulation, 5 an))
+  définition controle_periodique_dans_delai égal à (non vehicule_de_collection et jour_prochain_controle <= (Date.ajout_arrondi_inférieur de jour_dernier_controle, 3 an)) ou (vehicule_de_collection et jour_prochain_controle <= (Date.ajout_arrondi_inférieur de jour_dernier_controle, 5 an))
+  définition controle_exige_avant_mutation égal à mutation_au_dela_cinq_ans et non controle_dans_six_mois_avant_demande
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR323_27:
+  cas1 champ d'application RouteR323_27
+  cas2 champ d'application RouteR323_27
+  cas3 champ d'application RouteR323_27
+  cas4 champ d'application RouteR323_27
+  cas5 champ d'application RouteR323_27
+  cas6 champ d'application RouteR323_27
+  cas7 champ d'application RouteR323_27
+  cas8 champ d'application RouteR323_27
+  cas9 champ d'application RouteR323_27
+  cas10 champ d'application RouteR323_27
+  cas11 champ d'application RouteR323_27
+  cas12 champ d'application RouteR323_27
+
+champ d'application TestRouteR323_27:
+  # R323-27 · 1° à 3°, contrôle initial et renouvellement · LEGIARTI000048245860@2023-10-25
+  # Cas d'essai synthétique : R323-27, 1° à 3°, contrôle initial et renouvellement (cas 1).
+  définition cas1.date_d_application égal à |2023-10-25|
+  définition cas1.jour_premiere_mise_en_circulation égal à |2021-01-10|
+  définition cas1.jour_controle égal à |2025-07-09|
+  définition cas1.jour_dernier_controle égal à |2026-01-10|
+  définition cas1.jour_prochain_controle égal à |2029-01-09|
+  définition cas1.vehicule_de_collection égal à faux
+  définition cas1.mutation_au_dela_cinq_ans égal à vrai
+  définition cas1.controle_dans_six_mois_avant_demande égal à faux
+  assertion cas1.controle_initial_dans_fenetre = faux
+  assertion cas1.controle_periodique_dans_delai = vrai
+  assertion cas1.controle_exige_avant_mutation = vrai
+  # Cas d'essai synthétique : R323-27, 1° à 3°, contrôle initial et renouvellement (cas 2).
+  définition cas2.date_d_application égal à |2023-10-25|
+  définition cas2.jour_premiere_mise_en_circulation égal à |2021-01-10|
+  définition cas2.jour_controle égal à |2026-01-09|
+  définition cas2.jour_dernier_controle égal à |2026-01-10|
+  définition cas2.jour_prochain_controle égal à |2029-01-09|
+  définition cas2.vehicule_de_collection égal à faux
+  définition cas2.mutation_au_dela_cinq_ans égal à vrai
+  définition cas2.controle_dans_six_mois_avant_demande égal à faux
+  assertion cas2.controle_initial_dans_fenetre = vrai
+  assertion cas2.controle_periodique_dans_delai = vrai
+  assertion cas2.controle_exige_avant_mutation = vrai
+  # Cas d'essai synthétique : R323-27, 1° à 3°, contrôle initial et renouvellement (cas 3).
+  définition cas3.date_d_application égal à |2023-10-25|
+  définition cas3.jour_premiere_mise_en_circulation égal à |2021-01-10|
+  définition cas3.jour_controle égal à |2025-07-09|
+  définition cas3.jour_dernier_controle égal à |2026-01-10|
+  définition cas3.jour_prochain_controle égal à |2031-01-09|
+  définition cas3.vehicule_de_collection égal à vrai
+  définition cas3.mutation_au_dela_cinq_ans égal à vrai
+  définition cas3.controle_dans_six_mois_avant_demande égal à faux
+  assertion cas3.controle_initial_dans_fenetre = faux
+  assertion cas3.controle_periodique_dans_delai = vrai
+  assertion cas3.controle_exige_avant_mutation = vrai
+  # Cas d'essai synthétique : R323-27, 1° à 3°, contrôle initial et renouvellement (cas 4).
+  définition cas4.date_d_application égal à |2023-10-25|
+  définition cas4.jour_premiere_mise_en_circulation égal à |2021-01-10|
+  définition cas4.jour_controle égal à |2026-01-09|
+  définition cas4.jour_dernier_controle égal à |2026-01-10|
+  définition cas4.jour_prochain_controle égal à |2031-01-09|
+  définition cas4.vehicule_de_collection égal à vrai
+  définition cas4.mutation_au_dela_cinq_ans égal à vrai
+  définition cas4.controle_dans_six_mois_avant_demande égal à faux
+  assertion cas4.controle_initial_dans_fenetre = vrai
+  assertion cas4.controle_periodique_dans_delai = vrai
+  assertion cas4.controle_exige_avant_mutation = vrai
+  # Cas d'essai synthétique : R323-27, 1° à 3°, contrôle initial et renouvellement (cas 5).
+  définition cas5.date_d_application égal à |2023-10-25|
+  définition cas5.jour_premiere_mise_en_circulation égal à |2021-01-10|
+  définition cas5.jour_controle égal à |2025-07-10|
+  définition cas5.jour_dernier_controle égal à |2026-01-10|
+  définition cas5.jour_prochain_controle égal à |2029-01-10|
+  définition cas5.vehicule_de_collection égal à faux
+  définition cas5.mutation_au_dela_cinq_ans égal à vrai
+  définition cas5.controle_dans_six_mois_avant_demande égal à faux
+  assertion cas5.controle_initial_dans_fenetre = vrai
+  assertion cas5.controle_periodique_dans_delai = vrai
+  assertion cas5.controle_exige_avant_mutation = vrai
+  # Cas d'essai synthétique : R323-27, 1° à 3°, contrôle initial et renouvellement (cas 6).
+  définition cas6.date_d_application égal à |2023-10-25|
+  définition cas6.jour_premiere_mise_en_circulation égal à |2021-01-10|
+  définition cas6.jour_controle égal à |2026-01-10|
+  définition cas6.jour_dernier_controle égal à |2026-01-10|
+  définition cas6.jour_prochain_controle égal à |2029-01-10|
+  définition cas6.vehicule_de_collection égal à faux
+  définition cas6.mutation_au_dela_cinq_ans égal à vrai
+  définition cas6.controle_dans_six_mois_avant_demande égal à faux
+  assertion cas6.controle_initial_dans_fenetre = vrai
+  assertion cas6.controle_periodique_dans_delai = vrai
+  assertion cas6.controle_exige_avant_mutation = vrai
+  # Cas d'essai synthétique : R323-27, 1° à 3°, contrôle initial et renouvellement (cas 7).
+  définition cas7.date_d_application égal à |2023-10-25|
+  définition cas7.jour_premiere_mise_en_circulation égal à |2021-01-10|
+  définition cas7.jour_controle égal à |2025-07-10|
+  définition cas7.jour_dernier_controle égal à |2026-01-10|
+  définition cas7.jour_prochain_controle égal à |2031-01-10|
+  définition cas7.vehicule_de_collection égal à vrai
+  définition cas7.mutation_au_dela_cinq_ans égal à vrai
+  définition cas7.controle_dans_six_mois_avant_demande égal à faux
+  assertion cas7.controle_initial_dans_fenetre = vrai
+  assertion cas7.controle_periodique_dans_delai = vrai
+  assertion cas7.controle_exige_avant_mutation = vrai
+  # Cas d'essai synthétique : R323-27, 1° à 3°, contrôle initial et renouvellement (cas 8).
+  définition cas8.date_d_application égal à |2023-10-25|
+  définition cas8.jour_premiere_mise_en_circulation égal à |2021-01-10|
+  définition cas8.jour_controle égal à |2026-01-10|
+  définition cas8.jour_dernier_controle égal à |2026-01-10|
+  définition cas8.jour_prochain_controle égal à |2031-01-10|
+  définition cas8.vehicule_de_collection égal à vrai
+  définition cas8.mutation_au_dela_cinq_ans égal à vrai
+  définition cas8.controle_dans_six_mois_avant_demande égal à faux
+  assertion cas8.controle_initial_dans_fenetre = vrai
+  assertion cas8.controle_periodique_dans_delai = vrai
+  assertion cas8.controle_exige_avant_mutation = vrai
+  # Cas d'essai synthétique : R323-27, 1° à 3°, contrôle initial et renouvellement (cas 9).
+  définition cas9.date_d_application égal à |2023-10-25|
+  définition cas9.jour_premiere_mise_en_circulation égal à |2021-01-10|
+  définition cas9.jour_controle égal à |2025-07-11|
+  définition cas9.jour_dernier_controle égal à |2026-01-10|
+  définition cas9.jour_prochain_controle égal à |2029-01-11|
+  définition cas9.vehicule_de_collection égal à faux
+  définition cas9.mutation_au_dela_cinq_ans égal à vrai
+  définition cas9.controle_dans_six_mois_avant_demande égal à vrai
+  assertion cas9.controle_initial_dans_fenetre = vrai
+  assertion cas9.controle_periodique_dans_delai = faux
+  assertion cas9.controle_exige_avant_mutation = faux
+  # Cas d'essai synthétique : R323-27, 1° à 3°, contrôle initial et renouvellement (cas 10).
+  définition cas10.date_d_application égal à |2023-10-25|
+  définition cas10.jour_premiere_mise_en_circulation égal à |2021-01-10|
+  définition cas10.jour_controle égal à |2026-01-11|
+  définition cas10.jour_dernier_controle égal à |2026-01-10|
+  définition cas10.jour_prochain_controle égal à |2029-01-11|
+  définition cas10.vehicule_de_collection égal à faux
+  définition cas10.mutation_au_dela_cinq_ans égal à vrai
+  définition cas10.controle_dans_six_mois_avant_demande égal à vrai
+  assertion cas10.controle_initial_dans_fenetre = faux
+  assertion cas10.controle_periodique_dans_delai = faux
+  assertion cas10.controle_exige_avant_mutation = faux
+  # Cas d'essai synthétique : R323-27, 1° à 3°, contrôle initial et renouvellement (cas 11).
+  définition cas11.date_d_application égal à |2023-10-25|
+  définition cas11.jour_premiere_mise_en_circulation égal à |2021-01-10|
+  définition cas11.jour_controle égal à |2025-07-11|
+  définition cas11.jour_dernier_controle égal à |2026-01-10|
+  définition cas11.jour_prochain_controle égal à |2031-01-11|
+  définition cas11.vehicule_de_collection égal à vrai
+  définition cas11.mutation_au_dela_cinq_ans égal à vrai
+  définition cas11.controle_dans_six_mois_avant_demande égal à vrai
+  assertion cas11.controle_initial_dans_fenetre = vrai
+  assertion cas11.controle_periodique_dans_delai = faux
+  assertion cas11.controle_exige_avant_mutation = faux
+  # Cas d'essai synthétique : R323-27, 1° à 3°, contrôle initial et renouvellement (cas 12).
+  définition cas12.date_d_application égal à |2023-10-25|
+  définition cas12.jour_premiere_mise_en_circulation égal à |2021-01-10|
+  définition cas12.jour_controle égal à |2026-01-11|
+  définition cas12.jour_dernier_controle égal à |2026-01-10|
+  définition cas12.jour_prochain_controle égal à |2031-01-11|
+  définition cas12.vehicule_de_collection égal à vrai
+  définition cas12.mutation_au_dela_cinq_ans égal à vrai
+  définition cas12.controle_dans_six_mois_avant_demande égal à vrai
+  assertion cas12.controle_initial_dans_fenetre = faux
+  assertion cas12.controle_periodique_dans_delai = faux
+  assertion cas12.controle_exige_avant_mutation = faux
+```
