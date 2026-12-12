@@ -79,7 +79,7 @@ export function contestReason({ objection, acceptedCounterexamples }: N4CheckRes
   )
 }
 
-const FAMILIES = new Set([
+export const FAMILIES = new Set([
   'anthropic',
   'openai',
   'google',

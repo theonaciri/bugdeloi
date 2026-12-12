@@ -34,6 +34,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { runN4Checks } from './check-n4.ts'
 import { buildPythonHarness } from './lib/catala-python.ts'
+import { provenanceYaml } from './n4-provenance.ts'
 
 const LEGIARTI_RE = /^LEGIARTI\d{12}$/
 const IMAGES = ['localhost/bugdeloi-catala:1.3.2', 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2']
@@ -222,7 +223,7 @@ for m in list(getattr(n4_spec, "MUTANTS", [])):
     else:
         a, b, c, d = m
         mutants.append([str(a), str(b), str(c), str(d)])
-print(json.dumps({"diff": diff_report, "mutants": mutants}, indent=2, ensure_ascii=False))
+print(json.dumps({"diff": diff_report, "mutants": mutants, "translation": getattr(n4_spec, "TRANSLATION_FAMILY", None), "reference": getattr(n4_spec, "REFERENCE_FAMILY", None)}, indent=2, ensure_ascii=False))
 `
 
   const diffProc = Bun.spawnSync(
@@ -259,9 +260,12 @@ print(json.dumps({"diff": diff_report, "mutants": mutants}, indent=2, ensure_asc
       thresholdsTested: string[]
       unexplainedDivergences: number
     }
+    translation: unknown
+    reference: unknown
     mutants: [string, string, string, string][]
   }
 
+  const provenance = provenanceYaml(diffOut.translation, diffOut.reference)
   // Exécution isolée des tests témoins et des mutations (sans importer spec.py dans ce processus)
   const mutScript = `${buildPythonHarness(article.relPath, modName, article.declaredModule !== null)}
 target_file = '${modName}.catala_fr'
@@ -401,7 +405,7 @@ print(json.dumps(mut_report, indent=2, ensure_ascii=False))
 # Red team ouverte sans échéance depuis le ${openedIso}.
 id: ${manifestId}
 module: ${article.scopeName}
-legal_units:
+${provenance}legal_units:
   - ${article.legiarti}
 differential_report: ${dPath}
 mutation_report: ${mPath}
