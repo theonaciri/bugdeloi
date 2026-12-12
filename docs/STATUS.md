@@ -46,11 +46,13 @@
 
 - 2026-12-12 — anthropic, claude-opus-5-5. Six traductions du Code de la route corrigées avec leurs tests, après les
   conflits signalés par la campagne SubQ : R211-5-3 (sanction avant la fin des dix jours francs), R222-1 (limite d'un
-  an ignorée), L121-6 (sanction sans manquement), R222-2 (résidence en France ignorée), R223-8 et L325-12 (interfaces
-  v2 : délai non applicable distinct de délai respecté ; initiative du maître des lieux). Différentiel de 10 000
-  entrées par article contre la référence Sol : 0 écart inexpliqué. Quatre lectures restent ouvertes, marquées
-  `# TODO juridique` dans R222-1, L121-6, R222-2 et R223-8. Revue openai (gpt-6-sol) : quatre articles approuvés,
-  dates d'essai de R222-1 et délai d'un mois de R223-8 corrigés ensuite. Aucun de ces articles n'avait de niveau N3 ou N4. Aucun niveau promu.
+  an ignorée), L121-6, R222-2 (résidence en France ignorée), R223-8 et L325-12. Trois interfaces passent en v2 :
+  L121-6 (renvoi à L. 130-9, jour de chaque démarche distinct du jour d'évaluation), R223-8 (délai sans objet, en cours,
+  respecté ou dépassé ; rejet de la demande) et L325-12 (initiative du maître des lieux). Différentiel de 10 000 entrées
+  par article : 0 écart avec la référence Sol pour R211-5-3 et R222-2, 0 écart avec une référence adaptée ou réécrite par
+  l'auteur du correctif pour les quatre autres. Quatre lectures restent ouvertes, marquées `# TODO juridique` dans R222-1,
+  L121-6, R222-2 et R223-8. R211-5-3, L121-6 et R222-2 ont un cas d'oracle NATINF, rejoué ; celui de L121-6 reprend les
+  entrées de la v2, sa valeur attendue ne change pas. Aucun dossier N4, aucun niveau promu.
 
 - 2026-12-12 — anthropic, claude-opus-5-5. Le projet fonctionne sur x86_64 comme sur arm64. Un verrou par
   architecture pour l’image Catala et le moteur DGFiP (`image.lock.json` arm64, inchangé ;

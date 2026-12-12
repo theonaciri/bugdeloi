@@ -5,49 +5,127 @@ I.-Le titulaire de l'agrément prévu au II de l'article R. 213-2 délivre une a
 Interface `RouteR223_8@v2`.
 
 ```catala
+déclaration énumération EtatDelaiR223_8:
+  -- SansObjet
+  -- NonOuvert
+  -- EnCours
+  -- Respecte
+  -- Depasse
+
 déclaration champ d'application RouteR223_8:
   entrée date_d_application contenu date
-  entrée jours_depuis_fin_stage contenu entier
+  entrée date_constat contenu date
   entrée assiduite_respectee contenu booléen
+  entrée date_fin_stage contenu date
+  entrée date_transmission_attestation contenu optionnel de date
   entrée stage_art_L223_6 contenu booléen
   entrée points_actuels contenu entier
   entrée plafond_points contenu entier
   entrée date_reception_attestation contenu optionnel de date
-  entrée date_reconstitution_ou_constat contenu date
+  entrée date_reconstitution contenu optionnel de date
   entrée cas_art_R223_4 contenu booléen
   entrée jours_ouvrables_depuis_reference contenu entier
+  entrée jour_ouvrable_transmission_pieces contenu optionnel de entier
   entrée pieces_complementaires_demandees contenu booléen
-  entrée jours_ouvrables_completion contenu entier
+  entrée jours_ouvrables_depuis_sollicitation contenu entier
+  entrée jour_ouvrable_completion contenu optionnel de entier
+  interne echeance_transmission contenu date
+  interne droit_a_recuperation contenu booléen
   résultat attestation_due contenu booléen
-  résultat transmission_attestation_a_temps contenu optionnel de booléen
+  résultat etat_transmission_attestation contenu EtatDelaiR223_8
   résultat points_apres_recuperation contenu entier
-  résultat reconstitution_a_temps contenu optionnel de booléen
-  résultat transmission_pieces_a_temps contenu optionnel de booléen
-  résultat completion_pieces_a_temps contenu optionnel de booléen
+  résultat etat_reconstitution contenu EtatDelaiR223_8
+  résultat date_effet_reconstitution contenu optionnel de date
+  résultat etat_transmission_pieces contenu EtatDelaiR223_8
+  résultat etat_completion_pieces contenu EtatDelaiR223_8
+  résultat demande_rejetee contenu booléen
 
 champ d'application RouteR223_8:
   # Début de version LEGI 2026-01-02 · LEGIARTI000053304270
   assertion date_d_application >= |2026-01-02|
-  # Article R223-8 | LEGIARTI000053304270@2026-01-02 — I : le titulaire de l'agrément (II de R. 213-2, non ingéré) délivre une attestation de stage à toute personne ayant respecté les conditions d'assiduité fixées par arrêté, et la transmet au préfet dans les quinze jours suivant la fin du stage (constante du I). II : l'attestation d'un stage ordonné en application du quatrième alinéa de L. 223-6 ouvre droit à la récupération de quatre points, dans la limite du plafond du permis (constante : 4 points). III : le préfet reconstitue les points dans un mois à compter de la réception (constante : un mois), effet le lendemain de la dernière journée de stage ; notification par lettre simple. IV : pour le cas de R. 223-4, transmission au comptable public sous quinze jours ouvrables à compter de la fin du stage ou de la délivrance de l'attestation si celle-ci est postérieure (le déclarant fournit la date de référence la plus tardive), puis trente jours ouvrables pour compléter sur demande ; à défaut, rejet. V : pièces fixées par arrêté conjoint (non ingéré). Les faits sont les délais, l'assiduité et l'ordonnance de stage.
-  # « Absent » signifie que le délai ne s'applique pas. Il ne veut dire ni « respecté » ni « dépassé ».
+  # `date_constat` est le jour où l'on évalue la situation. Chaque acte garde sa propre date, `Absent` tant qu'il n'est pas accompli. SansObjet : le délai ne s'applique pas. NonOuvert : il ne court pas encore. EnCours : il court et l'acte reste à faire. Respecte : acte accompli à temps. Depasse : acte tardif, ou absent après l'échéance.
+  # Concordance des entrées : le stage est terminé et un acte accompli l'a été au plus tard le jour du constat ; la reconstitution suit la réception de l'attestation.
+  assertion date_fin_stage <= date_constat
+  assertion selon date_transmission_attestation sous forme
+    -- Présent contenu date_de_l_acte : date_de_l_acte <= date_constat
+    -- Absent : vrai
+  assertion selon date_reception_attestation sous forme
+    -- Présent contenu date_de_l_acte : date_de_l_acte <= date_constat
+    -- Absent : vrai
+  assertion selon date_reconstitution sous forme
+    -- Présent contenu date_de_l_acte : date_de_l_acte <= date_constat
+    -- Absent : vrai
+  assertion selon date_reconstitution sous forme
+    -- Présent contenu date_de_l_acte : (
+      selon date_reception_attestation sous forme
+      -- Présent contenu date_reception : date_reception <= date_de_l_acte
+      -- Absent : faux
+    )
+    -- Absent : vrai
+  assertion selon jour_ouvrable_transmission_pieces sous forme
+    -- Présent contenu jour_de_l_acte : jour_de_l_acte <= jours_ouvrables_depuis_reference
+    -- Absent : vrai
+  assertion selon jour_ouvrable_completion sous forme
+    -- Présent contenu jour_de_l_acte : jour_de_l_acte <= jours_ouvrables_depuis_sollicitation
+    -- Absent : vrai
   # Article R223-8, I : attestation délivrée à toute personne qui a respecté les conditions d'assiduité et de participation.
   définition attestation_due égal à assiduite_respectee
-  # Article R223-8, I : transmission au préfet dans les quinze jours à compter de la fin du stage.
-  définition transmission_attestation_a_temps égal à si attestation_due alors Présent contenu (jours_depuis_fin_stage <= 15) sinon Absent
-  # Article R223-8, II : c'est l'attestation du stage du quatrième alinéa de L. 223-6 qui ouvre droit aux quatre points, dans la limite du plafond.
-  définition points_apres_recuperation égal à si attestation_due et stage_art_L223_6 alors (si (points_actuels + 4) > plafond_points alors plafond_points sinon (points_actuels + 4)) sinon points_actuels
+  # Article R223-8, I : transmission au préfet « dans un délai de quinze jours à compter de la fin » du stage.
+  définition echeance_transmission égal à date_fin_stage + 15 jour
+  définition etat_transmission_attestation égal à
+    si non attestation_due alors SansObjet
+    sinon (
+      selon date_transmission_attestation sous forme
+      -- Présent contenu date_de_l_acte : (si date_de_l_acte <= echeance_transmission alors Respecte sinon Depasse)
+      -- Absent : (si date_constat <= echeance_transmission alors EnCours sinon Depasse)
+    )
+  # Article R223-8, II : l'attestation du stage du quatrième alinéa de L. 223-6 ouvre droit à la récupération de points.
+  définition droit_a_recuperation égal à attestation_due et stage_art_L223_6
+  # Article R223-8, II : « quatre points dans la limite du plafond affecté au permis ».
+  définition points_apres_recuperation égal à si droit_a_recuperation alors (si (points_actuels + 4) > plafond_points alors plafond_points sinon (points_actuels + 4)) sinon points_actuels
   # Article R223-8, III : reconstitution dans un mois à compter de la réception de l'attestation qui ouvre droit aux points. Le délai ne court pas tant que le préfet n'a rien reçu.
   # TODO juridique : le texte ne dit ni si le jour anniversaire est compris, ni quel jour retenir quand il n'existe pas le mois suivant ; lecture retenue : jour compris, ramené au dernier jour du mois (réception le 31 janvier 2026, échéance le 28 février 2026).
-  définition reconstitution_a_temps égal à si attestation_due et stage_art_L223_6 alors (
-    selon date_reception_attestation sous forme
-    # Article R223-8, III : « dans un délai d'un mois à compter de la réception de l'attestation ».
-    -- Présent contenu date_reception : Présent contenu (date_reconstitution_ou_constat <= (Date.ajout_arrondi_inférieur de date_reception, 1 mois))
-    -- Absent : Absent
-  ) sinon Absent
-  # Article R223-8, IV : dans le cas de l'article R. 223-4, attestation et pièces transmises dans les quinze jours ouvrables.
-  définition transmission_pieces_a_temps égal à si attestation_due et cas_art_R223_4 alors Présent contenu (jours_ouvrables_depuis_reference <= 15) sinon Absent
-  # Article R223-8, IV : trente jours ouvrables pour compléter la demande, si le comptable sollicite une pièce complémentaire.
-  définition completion_pieces_a_temps égal à si attestation_due et cas_art_R223_4 et pieces_complementaires_demandees alors Présent contenu (jours_ouvrables_completion <= 30) sinon Absent
+  définition etat_reconstitution égal à
+    si non droit_a_recuperation alors SansObjet
+    sinon (
+      selon date_reception_attestation sous forme
+      -- Présent contenu date_reception : (
+        # Article R223-8, III : « dans un délai d'un mois à compter de la réception de l'attestation ».
+        soit echeance égal à (Date.ajout_arrondi_inférieur de date_reception, 1 mois) dans
+        (selon date_reconstitution sous forme
+        -- Présent contenu date_de_l_acte : (si date_de_l_acte <= echeance alors Respecte sinon Depasse)
+        -- Absent : (si date_constat <= echeance alors EnCours sinon Depasse))
+      )
+      -- Absent : NonOuvert
+    )
+  # Article R223-8, III : la reconstitution « prend effet le lendemain de la dernière journée de stage », quelle que soit sa date. `Absent` tant qu'elle n'est pas faite, ou sans droit à récupération.
+  définition date_effet_reconstitution égal à
+    si droit_a_recuperation alors (
+      selon date_reconstitution sous forme
+      # « le lendemain », Article R223-8, III.
+      -- Présent contenu date_de_l_acte : Présent contenu (date_fin_stage + 1 jour)
+      -- Absent : Absent
+    ) sinon Absent
+  # Article R223-8, IV : dans le cas de l'article R. 223-4, attestation et pièces transmises « dans un délai de quinze jours ouvrables ».
+  définition etat_transmission_pieces égal à
+    si non (attestation_due et cas_art_R223_4) alors SansObjet
+    sinon (
+      selon jour_ouvrable_transmission_pieces sous forme
+      # « quinze jours ouvrables », Article R223-8, IV.
+      -- Présent contenu jour_de_l_acte : (si jour_de_l_acte <= 15 alors Respecte sinon Depasse)
+      -- Absent : (si jours_ouvrables_depuis_reference <= 15 alors EnCours sinon Depasse)
+    )
+  # Article R223-8, IV : « délai de trente jours ouvrables pour compléter sa demande », si le comptable sollicite une pièce complémentaire.
+  définition etat_completion_pieces égal à
+    si non (attestation_due et cas_art_R223_4 et pieces_complementaires_demandees) alors SansObjet
+    sinon (
+      selon jour_ouvrable_completion sous forme
+      # « trente jours ouvrables », Article R223-8, IV.
+      -- Présent contenu jour_de_l_acte : (si jour_de_l_acte <= 30 alors Respecte sinon Depasse)
+      -- Absent : (si jours_ouvrables_depuis_sollicitation <= 30 alors EnCours sinon Depasse)
+    )
+  # Article R223-8, IV : « A défaut de transmission des pièces dans les délais impartis, la demande est rejetée. »
+  définition demande_rejetee égal à (etat_transmission_pieces = Depasse) ou (etat_completion_pieces = Depasse)
 ```
 
 ```catala
@@ -55,6 +133,8 @@ champ d'application RouteR223_8:
 déclaration champ d'application TestRouteR223_8:
   attestation_quinze_jours champ d'application RouteR223_8
   attestation_seize_jours champ d'application RouteR223_8
+  attestation_non_transmise_quinze_jours champ d'application RouteR223_8
+  attestation_non_transmise_seize_jours champ d'application RouteR223_8
   non_assidu_sans_obligation champ d'application RouteR223_8
   recuperation_quatre_points champ d'application RouteR223_8
   recuperation_plafonnee_huit_points champ d'application RouteR223_8
@@ -62,277 +142,600 @@ déclaration champ d'application TestRouteR223_8:
   sans_stage_L223_6 champ d'application RouteR223_8
   reconstitution_un_mois champ d'application RouteR223_8
   reconstitution_lendemain_echeance champ d'application RouteR223_8
+  reconstitution_attendue_jour_echeance champ d'application RouteR223_8
+  reconstitution_absente_lendemain_echeance champ d'application RouteR223_8
   pieces_quinze_jours_ouvrables champ d'application RouteR223_8
   pieces_seize_jours_ouvrables champ d'application RouteR223_8
+  pieces_attendues_quinze_jours_ouvrables champ d'application RouteR223_8
+  pieces_absentes_seize_jours_ouvrables champ d'application RouteR223_8
   completion_trente_jours_ouvrables champ d'application RouteR223_8
   completion_trente_et_un_jours_ouvrables champ d'application RouteR223_8
+  completion_attendue_trente_jours_ouvrables champ d'application RouteR223_8
+  completion_absente_trente_et_un_jours_ouvrables champ d'application RouteR223_8
   pieces_non_assidu champ d'application RouteR223_8
+  pieces_hors_R223_4 champ d'application RouteR223_8
   reconstitution_veille_echeance champ d'application RouteR223_8
   reconstitution_fin_de_mois champ d'application RouteR223_8
   reconstitution_fin_de_mois_depassee champ d'application RouteR223_8
   reconstitution_attestation_non_recue champ d'application RouteR223_8
+  reconstitution_jour_de_reception champ d'application RouteR223_8
+  constat_jour_de_fin_de_stage champ d'application RouteR223_8
+  completion_evaluee_le_jour_meme champ d'application RouteR223_8
 
 champ d'application TestRouteR223_8:
-  # I : attestation transmise le quinzième jour après la fin du stage (borne atteinte).
+  # I : stage fini le 10 janvier, attestation transmise le 25, quinzième jour (borne atteinte), constat en avril.
   définition attestation_quinze_jours.date_d_application égal à |2026-01-02|
-  définition attestation_quinze_jours.jours_depuis_fin_stage égal à 15
+  définition attestation_quinze_jours.date_constat égal à |2026-04-01|
   définition attestation_quinze_jours.assiduite_respectee égal à vrai
+  définition attestation_quinze_jours.date_fin_stage égal à |2026-01-10|
+  définition attestation_quinze_jours.date_transmission_attestation égal à Présent contenu |2026-01-25|
   définition attestation_quinze_jours.stage_art_L223_6 égal à vrai
   définition attestation_quinze_jours.points_actuels égal à 6
   définition attestation_quinze_jours.plafond_points égal à 12
   définition attestation_quinze_jours.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition attestation_quinze_jours.date_reconstitution_ou_constat égal à |2026-02-01|
+  définition attestation_quinze_jours.date_reconstitution égal à Présent contenu |2026-02-10|
   définition attestation_quinze_jours.cas_art_R223_4 égal à faux
   définition attestation_quinze_jours.jours_ouvrables_depuis_reference égal à 0
+  définition attestation_quinze_jours.jour_ouvrable_transmission_pieces égal à Absent
   définition attestation_quinze_jours.pieces_complementaires_demandees égal à faux
-  définition attestation_quinze_jours.jours_ouvrables_completion égal à 0
+  définition attestation_quinze_jours.jours_ouvrables_depuis_sollicitation égal à 0
+  définition attestation_quinze_jours.jour_ouvrable_completion égal à Absent
   assertion attestation_quinze_jours.attestation_due
-  assertion attestation_quinze_jours.transmission_attestation_a_temps = Présent contenu vrai
-  assertion attestation_quinze_jours.transmission_pieces_a_temps = Absent
-  assertion attestation_quinze_jours.completion_pieces_a_temps = Absent
-  # I : attestation transmise le seizième jour (seul délai changé).
+  assertion attestation_quinze_jours.etat_transmission_attestation = Respecte
+  assertion attestation_quinze_jours.etat_transmission_pieces = SansObjet
+  assertion attestation_quinze_jours.etat_completion_pieces = SansObjet
+  assertion non attestation_quinze_jours.demande_rejetee
+  # I : attestation transmise le seizième jour (seule date changée).
   définition attestation_seize_jours.date_d_application égal à |2026-01-02|
-  définition attestation_seize_jours.jours_depuis_fin_stage égal à 16
+  définition attestation_seize_jours.date_constat égal à |2026-04-01|
   définition attestation_seize_jours.assiduite_respectee égal à vrai
+  définition attestation_seize_jours.date_fin_stage égal à |2026-01-10|
+  définition attestation_seize_jours.date_transmission_attestation égal à Présent contenu |2026-01-26|
   définition attestation_seize_jours.stage_art_L223_6 égal à vrai
   définition attestation_seize_jours.points_actuels égal à 6
   définition attestation_seize_jours.plafond_points égal à 12
   définition attestation_seize_jours.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition attestation_seize_jours.date_reconstitution_ou_constat égal à |2026-02-01|
+  définition attestation_seize_jours.date_reconstitution égal à Présent contenu |2026-02-10|
   définition attestation_seize_jours.cas_art_R223_4 égal à faux
   définition attestation_seize_jours.jours_ouvrables_depuis_reference égal à 0
+  définition attestation_seize_jours.jour_ouvrable_transmission_pieces égal à Absent
   définition attestation_seize_jours.pieces_complementaires_demandees égal à faux
-  définition attestation_seize_jours.jours_ouvrables_completion égal à 0
-  assertion attestation_seize_jours.transmission_attestation_a_temps = Présent contenu faux
-  # I : stage suivi sans respecter l’assiduité : pas d’attestation due (seule condition changée).
+  définition attestation_seize_jours.jours_ouvrables_depuis_sollicitation égal à 0
+  définition attestation_seize_jours.jour_ouvrable_completion égal à Absent
+  assertion attestation_seize_jours.etat_transmission_attestation = Depasse
+  # I : attestation pas encore transmise le quinzième jour : le délai court.
+  définition attestation_non_transmise_quinze_jours.date_d_application égal à |2026-01-02|
+  définition attestation_non_transmise_quinze_jours.date_constat égal à |2026-01-25|
+  définition attestation_non_transmise_quinze_jours.assiduite_respectee égal à vrai
+  définition attestation_non_transmise_quinze_jours.date_fin_stage égal à |2026-01-10|
+  définition attestation_non_transmise_quinze_jours.date_transmission_attestation égal à Absent
+  définition attestation_non_transmise_quinze_jours.stage_art_L223_6 égal à vrai
+  définition attestation_non_transmise_quinze_jours.points_actuels égal à 6
+  définition attestation_non_transmise_quinze_jours.plafond_points égal à 12
+  définition attestation_non_transmise_quinze_jours.date_reception_attestation égal à Absent
+  définition attestation_non_transmise_quinze_jours.date_reconstitution égal à Absent
+  définition attestation_non_transmise_quinze_jours.cas_art_R223_4 égal à faux
+  définition attestation_non_transmise_quinze_jours.jours_ouvrables_depuis_reference égal à 0
+  définition attestation_non_transmise_quinze_jours.jour_ouvrable_transmission_pieces égal à Absent
+  définition attestation_non_transmise_quinze_jours.pieces_complementaires_demandees égal à faux
+  définition attestation_non_transmise_quinze_jours.jours_ouvrables_depuis_sollicitation égal à 0
+  définition attestation_non_transmise_quinze_jours.jour_ouvrable_completion égal à Absent
+  assertion attestation_non_transmise_quinze_jours.etat_transmission_attestation = EnCours
+  # I : attestation toujours pas transmise le seizième jour (seule date de constat changée).
+  définition attestation_non_transmise_seize_jours.date_d_application égal à |2026-01-02|
+  définition attestation_non_transmise_seize_jours.date_constat égal à |2026-01-26|
+  définition attestation_non_transmise_seize_jours.assiduite_respectee égal à vrai
+  définition attestation_non_transmise_seize_jours.date_fin_stage égal à |2026-01-10|
+  définition attestation_non_transmise_seize_jours.date_transmission_attestation égal à Absent
+  définition attestation_non_transmise_seize_jours.stage_art_L223_6 égal à vrai
+  définition attestation_non_transmise_seize_jours.points_actuels égal à 6
+  définition attestation_non_transmise_seize_jours.plafond_points égal à 12
+  définition attestation_non_transmise_seize_jours.date_reception_attestation égal à Absent
+  définition attestation_non_transmise_seize_jours.date_reconstitution égal à Absent
+  définition attestation_non_transmise_seize_jours.cas_art_R223_4 égal à faux
+  définition attestation_non_transmise_seize_jours.jours_ouvrables_depuis_reference égal à 0
+  définition attestation_non_transmise_seize_jours.jour_ouvrable_transmission_pieces égal à Absent
+  définition attestation_non_transmise_seize_jours.pieces_complementaires_demandees égal à faux
+  définition attestation_non_transmise_seize_jours.jours_ouvrables_depuis_sollicitation égal à 0
+  définition attestation_non_transmise_seize_jours.jour_ouvrable_completion égal à Absent
+  assertion attestation_non_transmise_seize_jours.etat_transmission_attestation = Depasse
+  # I : stage suivi sans respecter l'assiduité : pas d'attestation due (seule condition changée).
   définition non_assidu_sans_obligation.date_d_application égal à |2026-01-02|
-  définition non_assidu_sans_obligation.jours_depuis_fin_stage égal à 30
+  définition non_assidu_sans_obligation.date_constat égal à |2026-04-01|
   définition non_assidu_sans_obligation.assiduite_respectee égal à faux
+  définition non_assidu_sans_obligation.date_fin_stage égal à |2026-01-10|
+  définition non_assidu_sans_obligation.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition non_assidu_sans_obligation.stage_art_L223_6 égal à vrai
   définition non_assidu_sans_obligation.points_actuels égal à 6
   définition non_assidu_sans_obligation.plafond_points égal à 12
   définition non_assidu_sans_obligation.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition non_assidu_sans_obligation.date_reconstitution_ou_constat égal à |2026-02-01|
+  définition non_assidu_sans_obligation.date_reconstitution égal à Présent contenu |2026-02-10|
   définition non_assidu_sans_obligation.cas_art_R223_4 égal à faux
   définition non_assidu_sans_obligation.jours_ouvrables_depuis_reference égal à 0
+  définition non_assidu_sans_obligation.jour_ouvrable_transmission_pieces égal à Absent
   définition non_assidu_sans_obligation.pieces_complementaires_demandees égal à faux
-  définition non_assidu_sans_obligation.jours_ouvrables_completion égal à 0
+  définition non_assidu_sans_obligation.jours_ouvrables_depuis_sollicitation égal à 0
+  définition non_assidu_sans_obligation.jour_ouvrable_completion égal à Absent
   assertion non non_assidu_sans_obligation.attestation_due
-  assertion non_assidu_sans_obligation.transmission_attestation_a_temps = Absent
+  assertion non_assidu_sans_obligation.etat_transmission_attestation = SansObjet
   assertion non_assidu_sans_obligation.points_apres_recuperation = 6
-  assertion non_assidu_sans_obligation.reconstitution_a_temps = Absent
-  # II : six points, récupération de quatre points (seuil du plafond non atteint).
+  assertion non_assidu_sans_obligation.etat_reconstitution = SansObjet
+  assertion non_assidu_sans_obligation.date_effet_reconstitution = Absent
+  # II et III : six points, récupération de quatre points ; effet le lendemain de la fin du stage.
   définition recuperation_quatre_points.date_d_application égal à |2026-01-02|
-  définition recuperation_quatre_points.jours_depuis_fin_stage égal à 0
+  définition recuperation_quatre_points.date_constat égal à |2026-04-01|
   définition recuperation_quatre_points.assiduite_respectee égal à vrai
+  définition recuperation_quatre_points.date_fin_stage égal à |2026-01-10|
+  définition recuperation_quatre_points.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition recuperation_quatre_points.stage_art_L223_6 égal à vrai
   définition recuperation_quatre_points.points_actuels égal à 6
   définition recuperation_quatre_points.plafond_points égal à 12
   définition recuperation_quatre_points.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition recuperation_quatre_points.date_reconstitution_ou_constat égal à |2026-02-01|
+  définition recuperation_quatre_points.date_reconstitution égal à Présent contenu |2026-02-10|
   définition recuperation_quatre_points.cas_art_R223_4 égal à faux
   définition recuperation_quatre_points.jours_ouvrables_depuis_reference égal à 0
+  définition recuperation_quatre_points.jour_ouvrable_transmission_pieces égal à Absent
   définition recuperation_quatre_points.pieces_complementaires_demandees égal à faux
-  définition recuperation_quatre_points.jours_ouvrables_completion égal à 0
+  définition recuperation_quatre_points.jours_ouvrables_depuis_sollicitation égal à 0
+  définition recuperation_quatre_points.jour_ouvrable_completion égal à Absent
   assertion recuperation_quatre_points.points_apres_recuperation = 10
+  assertion recuperation_quatre_points.etat_reconstitution = Respecte
+  assertion recuperation_quatre_points.date_effet_reconstitution = Présent contenu |2026-01-11|
   # II : huit points, plus quatre donne douze, borne du plafond atteinte.
   définition recuperation_plafonnee_huit_points.date_d_application égal à |2026-01-02|
-  définition recuperation_plafonnee_huit_points.jours_depuis_fin_stage égal à 0
+  définition recuperation_plafonnee_huit_points.date_constat égal à |2026-04-01|
   définition recuperation_plafonnee_huit_points.assiduite_respectee égal à vrai
+  définition recuperation_plafonnee_huit_points.date_fin_stage égal à |2026-01-10|
+  définition recuperation_plafonnee_huit_points.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition recuperation_plafonnee_huit_points.stage_art_L223_6 égal à vrai
   définition recuperation_plafonnee_huit_points.points_actuels égal à 8
   définition recuperation_plafonnee_huit_points.plafond_points égal à 12
   définition recuperation_plafonnee_huit_points.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition recuperation_plafonnee_huit_points.date_reconstitution_ou_constat égal à |2026-02-01|
+  définition recuperation_plafonnee_huit_points.date_reconstitution égal à Présent contenu |2026-02-10|
   définition recuperation_plafonnee_huit_points.cas_art_R223_4 égal à faux
   définition recuperation_plafonnee_huit_points.jours_ouvrables_depuis_reference égal à 0
+  définition recuperation_plafonnee_huit_points.jour_ouvrable_transmission_pieces égal à Absent
   définition recuperation_plafonnee_huit_points.pieces_complementaires_demandees égal à faux
-  définition recuperation_plafonnee_huit_points.jours_ouvrables_completion égal à 0
+  définition recuperation_plafonnee_huit_points.jours_ouvrables_depuis_sollicitation égal à 0
+  définition recuperation_plafonnee_huit_points.jour_ouvrable_completion égal à Absent
   assertion recuperation_plafonnee_huit_points.points_apres_recuperation = 12
-  # II : neuf points : le plafond de douze points s’applique (seul nombre changé).
+  # II : neuf points : le plafond de douze points s'applique (seul nombre changé).
   définition recuperation_plafonnee_neuf_points.date_d_application égal à |2026-01-02|
-  définition recuperation_plafonnee_neuf_points.jours_depuis_fin_stage égal à 0
+  définition recuperation_plafonnee_neuf_points.date_constat égal à |2026-04-01|
   définition recuperation_plafonnee_neuf_points.assiduite_respectee égal à vrai
+  définition recuperation_plafonnee_neuf_points.date_fin_stage égal à |2026-01-10|
+  définition recuperation_plafonnee_neuf_points.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition recuperation_plafonnee_neuf_points.stage_art_L223_6 égal à vrai
   définition recuperation_plafonnee_neuf_points.points_actuels égal à 9
   définition recuperation_plafonnee_neuf_points.plafond_points égal à 12
   définition recuperation_plafonnee_neuf_points.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition recuperation_plafonnee_neuf_points.date_reconstitution_ou_constat égal à |2026-02-01|
+  définition recuperation_plafonnee_neuf_points.date_reconstitution égal à Présent contenu |2026-02-10|
   définition recuperation_plafonnee_neuf_points.cas_art_R223_4 égal à faux
   définition recuperation_plafonnee_neuf_points.jours_ouvrables_depuis_reference égal à 0
+  définition recuperation_plafonnee_neuf_points.jour_ouvrable_transmission_pieces égal à Absent
   définition recuperation_plafonnee_neuf_points.pieces_complementaires_demandees égal à faux
-  définition recuperation_plafonnee_neuf_points.jours_ouvrables_completion égal à 0
+  définition recuperation_plafonnee_neuf_points.jours_ouvrables_depuis_sollicitation égal à 0
+  définition recuperation_plafonnee_neuf_points.jour_ouvrable_completion égal à Absent
   assertion recuperation_plafonnee_neuf_points.points_apres_recuperation = 12
-  # II : stage non ordonné en application de L. 223-6 : aucune récupération (seule condition changée).
+  # II : stage qui ne relève pas de L. 223-6 : aucune récupération (seule condition changée).
   définition sans_stage_L223_6.date_d_application égal à |2026-01-02|
-  définition sans_stage_L223_6.jours_depuis_fin_stage égal à 0
+  définition sans_stage_L223_6.date_constat égal à |2026-04-01|
   définition sans_stage_L223_6.assiduite_respectee égal à vrai
+  définition sans_stage_L223_6.date_fin_stage égal à |2026-01-10|
+  définition sans_stage_L223_6.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition sans_stage_L223_6.stage_art_L223_6 égal à faux
   définition sans_stage_L223_6.points_actuels égal à 6
   définition sans_stage_L223_6.plafond_points égal à 12
   définition sans_stage_L223_6.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition sans_stage_L223_6.date_reconstitution_ou_constat égal à |2026-02-01|
+  définition sans_stage_L223_6.date_reconstitution égal à Présent contenu |2026-02-10|
   définition sans_stage_L223_6.cas_art_R223_4 égal à faux
   définition sans_stage_L223_6.jours_ouvrables_depuis_reference égal à 0
+  définition sans_stage_L223_6.jour_ouvrable_transmission_pieces égal à Absent
   définition sans_stage_L223_6.pieces_complementaires_demandees égal à faux
-  définition sans_stage_L223_6.jours_ouvrables_completion égal à 0
+  définition sans_stage_L223_6.jours_ouvrables_depuis_sollicitation égal à 0
+  définition sans_stage_L223_6.jour_ouvrable_completion égal à Absent
   assertion sans_stage_L223_6.points_apres_recuperation = 6
-  assertion sans_stage_L223_6.reconstitution_a_temps = Absent
+  assertion sans_stage_L223_6.etat_reconstitution = SansObjet
+  assertion sans_stage_L223_6.date_effet_reconstitution = Absent
   # III : attestation reçue le 1er février, reconstitution le 1er mars (borne atteinte).
   définition reconstitution_un_mois.date_d_application égal à |2026-01-02|
-  définition reconstitution_un_mois.jours_depuis_fin_stage égal à 0
+  définition reconstitution_un_mois.date_constat égal à |2026-04-01|
   définition reconstitution_un_mois.assiduite_respectee égal à vrai
+  définition reconstitution_un_mois.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_un_mois.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_un_mois.stage_art_L223_6 égal à vrai
   définition reconstitution_un_mois.points_actuels égal à 6
   définition reconstitution_un_mois.plafond_points égal à 12
   définition reconstitution_un_mois.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition reconstitution_un_mois.date_reconstitution_ou_constat égal à |2026-03-01|
+  définition reconstitution_un_mois.date_reconstitution égal à Présent contenu |2026-03-01|
   définition reconstitution_un_mois.cas_art_R223_4 égal à faux
   définition reconstitution_un_mois.jours_ouvrables_depuis_reference égal à 0
+  définition reconstitution_un_mois.jour_ouvrable_transmission_pieces égal à Absent
   définition reconstitution_un_mois.pieces_complementaires_demandees égal à faux
-  définition reconstitution_un_mois.jours_ouvrables_completion égal à 0
-  assertion reconstitution_un_mois.reconstitution_a_temps = Présent contenu vrai
-  # III : reconstitution le lendemain de l'échéance (seule date de reconstitution changée).
+  définition reconstitution_un_mois.jours_ouvrables_depuis_sollicitation égal à 0
+  définition reconstitution_un_mois.jour_ouvrable_completion égal à Absent
+  assertion reconstitution_un_mois.etat_reconstitution = Respecte
+  # III : reconstitution le lendemain de l'échéance (seule date changée) ; la date d'effet ne change pas.
   définition reconstitution_lendemain_echeance.date_d_application égal à |2026-01-02|
-  définition reconstitution_lendemain_echeance.jours_depuis_fin_stage égal à 0
+  définition reconstitution_lendemain_echeance.date_constat égal à |2026-04-01|
   définition reconstitution_lendemain_echeance.assiduite_respectee égal à vrai
+  définition reconstitution_lendemain_echeance.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_lendemain_echeance.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_lendemain_echeance.stage_art_L223_6 égal à vrai
   définition reconstitution_lendemain_echeance.points_actuels égal à 6
   définition reconstitution_lendemain_echeance.plafond_points égal à 12
   définition reconstitution_lendemain_echeance.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition reconstitution_lendemain_echeance.date_reconstitution_ou_constat égal à |2026-03-02|
+  définition reconstitution_lendemain_echeance.date_reconstitution égal à Présent contenu |2026-03-02|
   définition reconstitution_lendemain_echeance.cas_art_R223_4 égal à faux
   définition reconstitution_lendemain_echeance.jours_ouvrables_depuis_reference égal à 0
+  définition reconstitution_lendemain_echeance.jour_ouvrable_transmission_pieces égal à Absent
   définition reconstitution_lendemain_echeance.pieces_complementaires_demandees égal à faux
-  définition reconstitution_lendemain_echeance.jours_ouvrables_completion égal à 0
-  assertion reconstitution_lendemain_echeance.reconstitution_a_temps = Présent contenu faux
-  # IV : pièces transmises au quinzième jour ouvrable (borne atteinte).
+  définition reconstitution_lendemain_echeance.jours_ouvrables_depuis_sollicitation égal à 0
+  définition reconstitution_lendemain_echeance.jour_ouvrable_completion égal à Absent
+  assertion reconstitution_lendemain_echeance.etat_reconstitution = Depasse
+  assertion reconstitution_lendemain_echeance.date_effet_reconstitution = Présent contenu |2026-01-11|
+  # III : reconstitution pas encore faite le jour de l'échéance : le délai court.
+  définition reconstitution_attendue_jour_echeance.date_d_application égal à |2026-01-02|
+  définition reconstitution_attendue_jour_echeance.date_constat égal à |2026-03-01|
+  définition reconstitution_attendue_jour_echeance.assiduite_respectee égal à vrai
+  définition reconstitution_attendue_jour_echeance.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_attendue_jour_echeance.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition reconstitution_attendue_jour_echeance.stage_art_L223_6 égal à vrai
+  définition reconstitution_attendue_jour_echeance.points_actuels égal à 6
+  définition reconstitution_attendue_jour_echeance.plafond_points égal à 12
+  définition reconstitution_attendue_jour_echeance.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition reconstitution_attendue_jour_echeance.date_reconstitution égal à Absent
+  définition reconstitution_attendue_jour_echeance.cas_art_R223_4 égal à faux
+  définition reconstitution_attendue_jour_echeance.jours_ouvrables_depuis_reference égal à 0
+  définition reconstitution_attendue_jour_echeance.jour_ouvrable_transmission_pieces égal à Absent
+  définition reconstitution_attendue_jour_echeance.pieces_complementaires_demandees égal à faux
+  définition reconstitution_attendue_jour_echeance.jours_ouvrables_depuis_sollicitation égal à 0
+  définition reconstitution_attendue_jour_echeance.jour_ouvrable_completion égal à Absent
+  assertion reconstitution_attendue_jour_echeance.etat_reconstitution = EnCours
+  assertion reconstitution_attendue_jour_echeance.date_effet_reconstitution = Absent
+  # III : reconstitution toujours pas faite le lendemain (seule date de constat changée).
+  définition reconstitution_absente_lendemain_echeance.date_d_application égal à |2026-01-02|
+  définition reconstitution_absente_lendemain_echeance.date_constat égal à |2026-03-02|
+  définition reconstitution_absente_lendemain_echeance.assiduite_respectee égal à vrai
+  définition reconstitution_absente_lendemain_echeance.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_absente_lendemain_echeance.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition reconstitution_absente_lendemain_echeance.stage_art_L223_6 égal à vrai
+  définition reconstitution_absente_lendemain_echeance.points_actuels égal à 6
+  définition reconstitution_absente_lendemain_echeance.plafond_points égal à 12
+  définition reconstitution_absente_lendemain_echeance.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition reconstitution_absente_lendemain_echeance.date_reconstitution égal à Absent
+  définition reconstitution_absente_lendemain_echeance.cas_art_R223_4 égal à faux
+  définition reconstitution_absente_lendemain_echeance.jours_ouvrables_depuis_reference égal à 0
+  définition reconstitution_absente_lendemain_echeance.jour_ouvrable_transmission_pieces égal à Absent
+  définition reconstitution_absente_lendemain_echeance.pieces_complementaires_demandees égal à faux
+  définition reconstitution_absente_lendemain_echeance.jours_ouvrables_depuis_sollicitation égal à 0
+  définition reconstitution_absente_lendemain_echeance.jour_ouvrable_completion égal à Absent
+  assertion reconstitution_absente_lendemain_echeance.etat_reconstitution = Depasse
+  assertion reconstitution_absente_lendemain_echeance.date_effet_reconstitution = Absent
+  # IV : pièces transmises au quinzième jour ouvrable (borne atteinte), constat au quarantième ; aucune pièce complémentaire demandée.
   définition pieces_quinze_jours_ouvrables.date_d_application égal à |2026-01-02|
-  définition pieces_quinze_jours_ouvrables.jours_depuis_fin_stage égal à 0
+  définition pieces_quinze_jours_ouvrables.date_constat égal à |2026-04-01|
   définition pieces_quinze_jours_ouvrables.assiduite_respectee égal à vrai
+  définition pieces_quinze_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition pieces_quinze_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition pieces_quinze_jours_ouvrables.stage_art_L223_6 égal à vrai
   définition pieces_quinze_jours_ouvrables.points_actuels égal à 6
   définition pieces_quinze_jours_ouvrables.plafond_points égal à 12
   définition pieces_quinze_jours_ouvrables.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition pieces_quinze_jours_ouvrables.date_reconstitution_ou_constat égal à |2026-02-01|
+  définition pieces_quinze_jours_ouvrables.date_reconstitution égal à Présent contenu |2026-02-10|
   définition pieces_quinze_jours_ouvrables.cas_art_R223_4 égal à vrai
-  définition pieces_quinze_jours_ouvrables.jours_ouvrables_depuis_reference égal à 15
+  définition pieces_quinze_jours_ouvrables.jours_ouvrables_depuis_reference égal à 40
+  définition pieces_quinze_jours_ouvrables.jour_ouvrable_transmission_pieces égal à Présent contenu 15
   définition pieces_quinze_jours_ouvrables.pieces_complementaires_demandees égal à faux
-  définition pieces_quinze_jours_ouvrables.jours_ouvrables_completion égal à 0
-  assertion pieces_quinze_jours_ouvrables.transmission_pieces_a_temps = Présent contenu vrai
-  # Aucune pièce complémentaire demandée : le délai de trente jours ne s'applique pas.
-  assertion pieces_quinze_jours_ouvrables.completion_pieces_a_temps = Absent
-  # IV : pièces transmises au seizième jour ouvrable (seul délai changé).
+  définition pieces_quinze_jours_ouvrables.jours_ouvrables_depuis_sollicitation égal à 0
+  définition pieces_quinze_jours_ouvrables.jour_ouvrable_completion égal à Absent
+  assertion pieces_quinze_jours_ouvrables.etat_transmission_pieces = Respecte
+  assertion pieces_quinze_jours_ouvrables.etat_completion_pieces = SansObjet
+  assertion non pieces_quinze_jours_ouvrables.demande_rejetee
+  # IV : pièces transmises au seizième jour ouvrable (seul jour changé) : demande rejetée.
   définition pieces_seize_jours_ouvrables.date_d_application égal à |2026-01-02|
-  définition pieces_seize_jours_ouvrables.jours_depuis_fin_stage égal à 0
+  définition pieces_seize_jours_ouvrables.date_constat égal à |2026-04-01|
   définition pieces_seize_jours_ouvrables.assiduite_respectee égal à vrai
+  définition pieces_seize_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition pieces_seize_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition pieces_seize_jours_ouvrables.stage_art_L223_6 égal à vrai
   définition pieces_seize_jours_ouvrables.points_actuels égal à 6
   définition pieces_seize_jours_ouvrables.plafond_points égal à 12
   définition pieces_seize_jours_ouvrables.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition pieces_seize_jours_ouvrables.date_reconstitution_ou_constat égal à |2026-02-01|
+  définition pieces_seize_jours_ouvrables.date_reconstitution égal à Présent contenu |2026-02-10|
   définition pieces_seize_jours_ouvrables.cas_art_R223_4 égal à vrai
-  définition pieces_seize_jours_ouvrables.jours_ouvrables_depuis_reference égal à 16
+  définition pieces_seize_jours_ouvrables.jours_ouvrables_depuis_reference égal à 40
+  définition pieces_seize_jours_ouvrables.jour_ouvrable_transmission_pieces égal à Présent contenu 16
   définition pieces_seize_jours_ouvrables.pieces_complementaires_demandees égal à faux
-  définition pieces_seize_jours_ouvrables.jours_ouvrables_completion égal à 0
-  assertion pieces_seize_jours_ouvrables.transmission_pieces_a_temps = Présent contenu faux
-  # IV : pièces complétées au trentième jour ouvrable (borne atteinte).
+  définition pieces_seize_jours_ouvrables.jours_ouvrables_depuis_sollicitation égal à 0
+  définition pieces_seize_jours_ouvrables.jour_ouvrable_completion égal à Absent
+  assertion pieces_seize_jours_ouvrables.etat_transmission_pieces = Depasse
+  assertion pieces_seize_jours_ouvrables.demande_rejetee
+  # IV : pièces pas encore transmises au quinzième jour ouvrable : le délai court.
+  définition pieces_attendues_quinze_jours_ouvrables.date_d_application égal à |2026-01-02|
+  définition pieces_attendues_quinze_jours_ouvrables.date_constat égal à |2026-04-01|
+  définition pieces_attendues_quinze_jours_ouvrables.assiduite_respectee égal à vrai
+  définition pieces_attendues_quinze_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition pieces_attendues_quinze_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition pieces_attendues_quinze_jours_ouvrables.stage_art_L223_6 égal à vrai
+  définition pieces_attendues_quinze_jours_ouvrables.points_actuels égal à 6
+  définition pieces_attendues_quinze_jours_ouvrables.plafond_points égal à 12
+  définition pieces_attendues_quinze_jours_ouvrables.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition pieces_attendues_quinze_jours_ouvrables.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition pieces_attendues_quinze_jours_ouvrables.cas_art_R223_4 égal à vrai
+  définition pieces_attendues_quinze_jours_ouvrables.jours_ouvrables_depuis_reference égal à 15
+  définition pieces_attendues_quinze_jours_ouvrables.jour_ouvrable_transmission_pieces égal à Absent
+  définition pieces_attendues_quinze_jours_ouvrables.pieces_complementaires_demandees égal à faux
+  définition pieces_attendues_quinze_jours_ouvrables.jours_ouvrables_depuis_sollicitation égal à 0
+  définition pieces_attendues_quinze_jours_ouvrables.jour_ouvrable_completion égal à Absent
+  assertion pieces_attendues_quinze_jours_ouvrables.etat_transmission_pieces = EnCours
+  assertion non pieces_attendues_quinze_jours_ouvrables.demande_rejetee
+  # IV : pièces toujours pas transmises au seizième jour ouvrable : demande rejetée.
+  définition pieces_absentes_seize_jours_ouvrables.date_d_application égal à |2026-01-02|
+  définition pieces_absentes_seize_jours_ouvrables.date_constat égal à |2026-04-01|
+  définition pieces_absentes_seize_jours_ouvrables.assiduite_respectee égal à vrai
+  définition pieces_absentes_seize_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition pieces_absentes_seize_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition pieces_absentes_seize_jours_ouvrables.stage_art_L223_6 égal à vrai
+  définition pieces_absentes_seize_jours_ouvrables.points_actuels égal à 6
+  définition pieces_absentes_seize_jours_ouvrables.plafond_points égal à 12
+  définition pieces_absentes_seize_jours_ouvrables.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition pieces_absentes_seize_jours_ouvrables.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition pieces_absentes_seize_jours_ouvrables.cas_art_R223_4 égal à vrai
+  définition pieces_absentes_seize_jours_ouvrables.jours_ouvrables_depuis_reference égal à 16
+  définition pieces_absentes_seize_jours_ouvrables.jour_ouvrable_transmission_pieces égal à Absent
+  définition pieces_absentes_seize_jours_ouvrables.pieces_complementaires_demandees égal à faux
+  définition pieces_absentes_seize_jours_ouvrables.jours_ouvrables_depuis_sollicitation égal à 0
+  définition pieces_absentes_seize_jours_ouvrables.jour_ouvrable_completion égal à Absent
+  assertion pieces_absentes_seize_jours_ouvrables.etat_transmission_pieces = Depasse
+  assertion pieces_absentes_seize_jours_ouvrables.demande_rejetee
+  # IV : demande complétée au trentième jour ouvrable (borne atteinte).
   définition completion_trente_jours_ouvrables.date_d_application égal à |2026-01-02|
-  définition completion_trente_jours_ouvrables.jours_depuis_fin_stage égal à 0
+  définition completion_trente_jours_ouvrables.date_constat égal à |2026-04-01|
   définition completion_trente_jours_ouvrables.assiduite_respectee égal à vrai
+  définition completion_trente_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition completion_trente_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition completion_trente_jours_ouvrables.stage_art_L223_6 égal à vrai
   définition completion_trente_jours_ouvrables.points_actuels égal à 6
   définition completion_trente_jours_ouvrables.plafond_points égal à 12
   définition completion_trente_jours_ouvrables.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition completion_trente_jours_ouvrables.date_reconstitution_ou_constat égal à |2026-02-01|
+  définition completion_trente_jours_ouvrables.date_reconstitution égal à Présent contenu |2026-02-10|
   définition completion_trente_jours_ouvrables.cas_art_R223_4 égal à vrai
-  définition completion_trente_jours_ouvrables.jours_ouvrables_depuis_reference égal à 0
+  définition completion_trente_jours_ouvrables.jours_ouvrables_depuis_reference égal à 40
+  définition completion_trente_jours_ouvrables.jour_ouvrable_transmission_pieces égal à Présent contenu 10
   définition completion_trente_jours_ouvrables.pieces_complementaires_demandees égal à vrai
-  définition completion_trente_jours_ouvrables.jours_ouvrables_completion égal à 30
-  assertion completion_trente_jours_ouvrables.completion_pieces_a_temps = Présent contenu vrai
-  # IV : pièces complétées au trente et unième jour ouvrable (seul délai changé).
+  définition completion_trente_jours_ouvrables.jours_ouvrables_depuis_sollicitation égal à 35
+  définition completion_trente_jours_ouvrables.jour_ouvrable_completion égal à Présent contenu 30
+  assertion completion_trente_jours_ouvrables.etat_transmission_pieces = Respecte
+  assertion completion_trente_jours_ouvrables.etat_completion_pieces = Respecte
+  assertion non completion_trente_jours_ouvrables.demande_rejetee
+  # IV : demande complétée au trente et unième jour ouvrable (seul jour changé) : demande rejetée.
   définition completion_trente_et_un_jours_ouvrables.date_d_application égal à |2026-01-02|
-  définition completion_trente_et_un_jours_ouvrables.jours_depuis_fin_stage égal à 0
+  définition completion_trente_et_un_jours_ouvrables.date_constat égal à |2026-04-01|
   définition completion_trente_et_un_jours_ouvrables.assiduite_respectee égal à vrai
+  définition completion_trente_et_un_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition completion_trente_et_un_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition completion_trente_et_un_jours_ouvrables.stage_art_L223_6 égal à vrai
   définition completion_trente_et_un_jours_ouvrables.points_actuels égal à 6
   définition completion_trente_et_un_jours_ouvrables.plafond_points égal à 12
   définition completion_trente_et_un_jours_ouvrables.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition completion_trente_et_un_jours_ouvrables.date_reconstitution_ou_constat égal à |2026-02-01|
+  définition completion_trente_et_un_jours_ouvrables.date_reconstitution égal à Présent contenu |2026-02-10|
   définition completion_trente_et_un_jours_ouvrables.cas_art_R223_4 égal à vrai
-  définition completion_trente_et_un_jours_ouvrables.jours_ouvrables_depuis_reference égal à 0
+  définition completion_trente_et_un_jours_ouvrables.jours_ouvrables_depuis_reference égal à 40
+  définition completion_trente_et_un_jours_ouvrables.jour_ouvrable_transmission_pieces égal à Présent contenu 10
   définition completion_trente_et_un_jours_ouvrables.pieces_complementaires_demandees égal à vrai
-  définition completion_trente_et_un_jours_ouvrables.jours_ouvrables_completion égal à 31
-  assertion completion_trente_et_un_jours_ouvrables.completion_pieces_a_temps = Présent contenu faux
-  # IV : sans assiduité, pas d'attestation à transmettre au comptable.
+  définition completion_trente_et_un_jours_ouvrables.jours_ouvrables_depuis_sollicitation égal à 35
+  définition completion_trente_et_un_jours_ouvrables.jour_ouvrable_completion égal à Présent contenu 31
+  assertion completion_trente_et_un_jours_ouvrables.etat_transmission_pieces = Respecte
+  assertion completion_trente_et_un_jours_ouvrables.etat_completion_pieces = Depasse
+  assertion completion_trente_et_un_jours_ouvrables.demande_rejetee
+  # IV : complément pas encore fourni au trentième jour ouvrable : le délai court.
+  définition completion_attendue_trente_jours_ouvrables.date_d_application égal à |2026-01-02|
+  définition completion_attendue_trente_jours_ouvrables.date_constat égal à |2026-04-01|
+  définition completion_attendue_trente_jours_ouvrables.assiduite_respectee égal à vrai
+  définition completion_attendue_trente_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition completion_attendue_trente_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition completion_attendue_trente_jours_ouvrables.stage_art_L223_6 égal à vrai
+  définition completion_attendue_trente_jours_ouvrables.points_actuels égal à 6
+  définition completion_attendue_trente_jours_ouvrables.plafond_points égal à 12
+  définition completion_attendue_trente_jours_ouvrables.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition completion_attendue_trente_jours_ouvrables.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition completion_attendue_trente_jours_ouvrables.cas_art_R223_4 égal à vrai
+  définition completion_attendue_trente_jours_ouvrables.jours_ouvrables_depuis_reference égal à 40
+  définition completion_attendue_trente_jours_ouvrables.jour_ouvrable_transmission_pieces égal à Présent contenu 10
+  définition completion_attendue_trente_jours_ouvrables.pieces_complementaires_demandees égal à vrai
+  définition completion_attendue_trente_jours_ouvrables.jours_ouvrables_depuis_sollicitation égal à 30
+  définition completion_attendue_trente_jours_ouvrables.jour_ouvrable_completion égal à Absent
+  assertion completion_attendue_trente_jours_ouvrables.etat_completion_pieces = EnCours
+  assertion non completion_attendue_trente_jours_ouvrables.demande_rejetee
+  # IV : complément toujours pas fourni au trente et unième jour ouvrable : demande rejetée.
+  définition completion_absente_trente_et_un_jours_ouvrables.date_d_application égal à |2026-01-02|
+  définition completion_absente_trente_et_un_jours_ouvrables.date_constat égal à |2026-04-01|
+  définition completion_absente_trente_et_un_jours_ouvrables.assiduite_respectee égal à vrai
+  définition completion_absente_trente_et_un_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition completion_absente_trente_et_un_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition completion_absente_trente_et_un_jours_ouvrables.stage_art_L223_6 égal à vrai
+  définition completion_absente_trente_et_un_jours_ouvrables.points_actuels égal à 6
+  définition completion_absente_trente_et_un_jours_ouvrables.plafond_points égal à 12
+  définition completion_absente_trente_et_un_jours_ouvrables.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition completion_absente_trente_et_un_jours_ouvrables.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition completion_absente_trente_et_un_jours_ouvrables.cas_art_R223_4 égal à vrai
+  définition completion_absente_trente_et_un_jours_ouvrables.jours_ouvrables_depuis_reference égal à 40
+  définition completion_absente_trente_et_un_jours_ouvrables.jour_ouvrable_transmission_pieces égal à Présent contenu 10
+  définition completion_absente_trente_et_un_jours_ouvrables.pieces_complementaires_demandees égal à vrai
+  définition completion_absente_trente_et_un_jours_ouvrables.jours_ouvrables_depuis_sollicitation égal à 31
+  définition completion_absente_trente_et_un_jours_ouvrables.jour_ouvrable_completion égal à Absent
+  assertion completion_absente_trente_et_un_jours_ouvrables.etat_completion_pieces = Depasse
+  assertion completion_absente_trente_et_un_jours_ouvrables.demande_rejetee
+  # IV : sans assiduité, pas d'attestation à transmettre au comptable, même hors délai.
   définition pieces_non_assidu.date_d_application égal à |2026-01-02|
-  définition pieces_non_assidu.jours_depuis_fin_stage égal à 0
+  définition pieces_non_assidu.date_constat égal à |2026-04-01|
   définition pieces_non_assidu.assiduite_respectee égal à faux
+  définition pieces_non_assidu.date_fin_stage égal à |2026-01-10|
+  définition pieces_non_assidu.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition pieces_non_assidu.stage_art_L223_6 égal à vrai
   définition pieces_non_assidu.points_actuels égal à 6
   définition pieces_non_assidu.plafond_points égal à 12
   définition pieces_non_assidu.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition pieces_non_assidu.date_reconstitution_ou_constat égal à |2026-02-01|
+  définition pieces_non_assidu.date_reconstitution égal à Présent contenu |2026-02-10|
   définition pieces_non_assidu.cas_art_R223_4 égal à vrai
-  définition pieces_non_assidu.jours_ouvrables_depuis_reference égal à 15
+  définition pieces_non_assidu.jours_ouvrables_depuis_reference égal à 40
+  définition pieces_non_assidu.jour_ouvrable_transmission_pieces égal à Présent contenu 16
   définition pieces_non_assidu.pieces_complementaires_demandees égal à vrai
-  définition pieces_non_assidu.jours_ouvrables_completion égal à 30
-  assertion pieces_non_assidu.transmission_pieces_a_temps = Absent
-  assertion pieces_non_assidu.completion_pieces_a_temps = Absent
+  définition pieces_non_assidu.jours_ouvrables_depuis_sollicitation égal à 35
+  définition pieces_non_assidu.jour_ouvrable_completion égal à Présent contenu 31
+  assertion pieces_non_assidu.etat_transmission_pieces = SansObjet
+  assertion pieces_non_assidu.etat_completion_pieces = SansObjet
+  assertion non pieces_non_assidu.demande_rejetee
+  # IV : hors du cas de l'article R. 223-4, aucun délai devant le comptable.
+  définition pieces_hors_R223_4.date_d_application égal à |2026-01-02|
+  définition pieces_hors_R223_4.date_constat égal à |2026-04-01|
+  définition pieces_hors_R223_4.assiduite_respectee égal à vrai
+  définition pieces_hors_R223_4.date_fin_stage égal à |2026-01-10|
+  définition pieces_hors_R223_4.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition pieces_hors_R223_4.stage_art_L223_6 égal à vrai
+  définition pieces_hors_R223_4.points_actuels égal à 6
+  définition pieces_hors_R223_4.plafond_points égal à 12
+  définition pieces_hors_R223_4.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition pieces_hors_R223_4.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition pieces_hors_R223_4.cas_art_R223_4 égal à faux
+  définition pieces_hors_R223_4.jours_ouvrables_depuis_reference égal à 40
+  définition pieces_hors_R223_4.jour_ouvrable_transmission_pieces égal à Présent contenu 16
+  définition pieces_hors_R223_4.pieces_complementaires_demandees égal à vrai
+  définition pieces_hors_R223_4.jours_ouvrables_depuis_sollicitation égal à 35
+  définition pieces_hors_R223_4.jour_ouvrable_completion égal à Présent contenu 31
+  assertion pieces_hors_R223_4.etat_transmission_pieces = SansObjet
+  assertion pieces_hors_R223_4.etat_completion_pieces = SansObjet
+  assertion non pieces_hors_R223_4.demande_rejetee
   # III : reconstitution la veille de l'échéance.
   définition reconstitution_veille_echeance.date_d_application égal à |2026-01-02|
-  définition reconstitution_veille_echeance.jours_depuis_fin_stage égal à 0
+  définition reconstitution_veille_echeance.date_constat égal à |2026-04-01|
   définition reconstitution_veille_echeance.assiduite_respectee égal à vrai
+  définition reconstitution_veille_echeance.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_veille_echeance.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_veille_echeance.stage_art_L223_6 égal à vrai
   définition reconstitution_veille_echeance.points_actuels égal à 6
   définition reconstitution_veille_echeance.plafond_points égal à 12
   définition reconstitution_veille_echeance.date_reception_attestation égal à Présent contenu |2026-02-01|
-  définition reconstitution_veille_echeance.date_reconstitution_ou_constat égal à |2026-02-28|
+  définition reconstitution_veille_echeance.date_reconstitution égal à Présent contenu |2026-02-28|
   définition reconstitution_veille_echeance.cas_art_R223_4 égal à faux
   définition reconstitution_veille_echeance.jours_ouvrables_depuis_reference égal à 0
+  définition reconstitution_veille_echeance.jour_ouvrable_transmission_pieces égal à Absent
   définition reconstitution_veille_echeance.pieces_complementaires_demandees égal à faux
-  définition reconstitution_veille_echeance.jours_ouvrables_completion égal à 0
-  assertion reconstitution_veille_echeance.reconstitution_a_temps = Présent contenu vrai
+  définition reconstitution_veille_echeance.jours_ouvrables_depuis_sollicitation égal à 0
+  définition reconstitution_veille_echeance.jour_ouvrable_completion égal à Absent
+  assertion reconstitution_veille_echeance.etat_reconstitution = Respecte
   # III : réception le 31 janvier, reconstitution le 28 février (lecture retenue, voir le TODO juridique).
   définition reconstitution_fin_de_mois.date_d_application égal à |2026-01-02|
-  définition reconstitution_fin_de_mois.jours_depuis_fin_stage égal à 0
+  définition reconstitution_fin_de_mois.date_constat égal à |2026-04-01|
   définition reconstitution_fin_de_mois.assiduite_respectee égal à vrai
+  définition reconstitution_fin_de_mois.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_fin_de_mois.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_fin_de_mois.stage_art_L223_6 égal à vrai
   définition reconstitution_fin_de_mois.points_actuels égal à 6
   définition reconstitution_fin_de_mois.plafond_points égal à 12
   définition reconstitution_fin_de_mois.date_reception_attestation égal à Présent contenu |2026-01-31|
-  définition reconstitution_fin_de_mois.date_reconstitution_ou_constat égal à |2026-02-28|
+  définition reconstitution_fin_de_mois.date_reconstitution égal à Présent contenu |2026-02-28|
   définition reconstitution_fin_de_mois.cas_art_R223_4 égal à faux
   définition reconstitution_fin_de_mois.jours_ouvrables_depuis_reference égal à 0
+  définition reconstitution_fin_de_mois.jour_ouvrable_transmission_pieces égal à Absent
   définition reconstitution_fin_de_mois.pieces_complementaires_demandees égal à faux
-  définition reconstitution_fin_de_mois.jours_ouvrables_completion égal à 0
-  assertion reconstitution_fin_de_mois.reconstitution_a_temps = Présent contenu vrai
+  définition reconstitution_fin_de_mois.jours_ouvrables_depuis_sollicitation égal à 0
+  définition reconstitution_fin_de_mois.jour_ouvrable_completion égal à Absent
+  assertion reconstitution_fin_de_mois.etat_reconstitution = Respecte
   # III : réception le 31 janvier, reconstitution le 1er mars (seule date de reconstitution changée).
   définition reconstitution_fin_de_mois_depassee.date_d_application égal à |2026-01-02|
-  définition reconstitution_fin_de_mois_depassee.jours_depuis_fin_stage égal à 0
+  définition reconstitution_fin_de_mois_depassee.date_constat égal à |2026-04-01|
   définition reconstitution_fin_de_mois_depassee.assiduite_respectee égal à vrai
+  définition reconstitution_fin_de_mois_depassee.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_fin_de_mois_depassee.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_fin_de_mois_depassee.stage_art_L223_6 égal à vrai
   définition reconstitution_fin_de_mois_depassee.points_actuels égal à 6
   définition reconstitution_fin_de_mois_depassee.plafond_points égal à 12
   définition reconstitution_fin_de_mois_depassee.date_reception_attestation égal à Présent contenu |2026-01-31|
-  définition reconstitution_fin_de_mois_depassee.date_reconstitution_ou_constat égal à |2026-03-01|
+  définition reconstitution_fin_de_mois_depassee.date_reconstitution égal à Présent contenu |2026-03-01|
   définition reconstitution_fin_de_mois_depassee.cas_art_R223_4 égal à faux
   définition reconstitution_fin_de_mois_depassee.jours_ouvrables_depuis_reference égal à 0
+  définition reconstitution_fin_de_mois_depassee.jour_ouvrable_transmission_pieces égal à Absent
   définition reconstitution_fin_de_mois_depassee.pieces_complementaires_demandees égal à faux
-  définition reconstitution_fin_de_mois_depassee.jours_ouvrables_completion égal à 0
-  assertion reconstitution_fin_de_mois_depassee.reconstitution_a_temps = Présent contenu faux
+  définition reconstitution_fin_de_mois_depassee.jours_ouvrables_depuis_sollicitation égal à 0
+  définition reconstitution_fin_de_mois_depassee.jour_ouvrable_completion égal à Absent
+  assertion reconstitution_fin_de_mois_depassee.etat_reconstitution = Depasse
   # III : attestation pas encore reçue par le préfet, le délai d'un mois ne court pas.
   définition reconstitution_attestation_non_recue.date_d_application égal à |2026-01-02|
-  définition reconstitution_attestation_non_recue.jours_depuis_fin_stage égal à 0
+  définition reconstitution_attestation_non_recue.date_constat égal à |2026-04-01|
   définition reconstitution_attestation_non_recue.assiduite_respectee égal à vrai
+  définition reconstitution_attestation_non_recue.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_attestation_non_recue.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_attestation_non_recue.stage_art_L223_6 égal à vrai
   définition reconstitution_attestation_non_recue.points_actuels égal à 6
   définition reconstitution_attestation_non_recue.plafond_points égal à 12
   définition reconstitution_attestation_non_recue.date_reception_attestation égal à Absent
-  définition reconstitution_attestation_non_recue.date_reconstitution_ou_constat égal à |2026-04-01|
+  définition reconstitution_attestation_non_recue.date_reconstitution égal à Absent
   définition reconstitution_attestation_non_recue.cas_art_R223_4 égal à faux
   définition reconstitution_attestation_non_recue.jours_ouvrables_depuis_reference égal à 0
+  définition reconstitution_attestation_non_recue.jour_ouvrable_transmission_pieces égal à Absent
   définition reconstitution_attestation_non_recue.pieces_complementaires_demandees égal à faux
-  définition reconstitution_attestation_non_recue.jours_ouvrables_completion égal à 0
-  assertion reconstitution_attestation_non_recue.reconstitution_a_temps = Absent
+  définition reconstitution_attestation_non_recue.jours_ouvrables_depuis_sollicitation égal à 0
+  définition reconstitution_attestation_non_recue.jour_ouvrable_completion égal à Absent
+  assertion reconstitution_attestation_non_recue.etat_reconstitution = NonOuvert
+  assertion reconstitution_attestation_non_recue.date_effet_reconstitution = Absent
+  # III : attestation reçue et points reconstitués le même jour.
+  définition reconstitution_jour_de_reception.date_d_application égal à |2026-01-02|
+  définition reconstitution_jour_de_reception.date_constat égal à |2026-04-01|
+  définition reconstitution_jour_de_reception.assiduite_respectee égal à vrai
+  définition reconstitution_jour_de_reception.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_jour_de_reception.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition reconstitution_jour_de_reception.stage_art_L223_6 égal à vrai
+  définition reconstitution_jour_de_reception.points_actuels égal à 6
+  définition reconstitution_jour_de_reception.plafond_points égal à 12
+  définition reconstitution_jour_de_reception.date_reception_attestation égal à Présent contenu |2026-02-10|
+  définition reconstitution_jour_de_reception.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition reconstitution_jour_de_reception.cas_art_R223_4 égal à faux
+  définition reconstitution_jour_de_reception.jours_ouvrables_depuis_reference égal à 0
+  définition reconstitution_jour_de_reception.jour_ouvrable_transmission_pieces égal à Absent
+  définition reconstitution_jour_de_reception.pieces_complementaires_demandees égal à faux
+  définition reconstitution_jour_de_reception.jours_ouvrables_depuis_sollicitation égal à 0
+  définition reconstitution_jour_de_reception.jour_ouvrable_completion égal à Absent
+  assertion reconstitution_jour_de_reception.etat_reconstitution = Respecte
+  assertion reconstitution_jour_de_reception.date_effet_reconstitution = Présent contenu |2026-01-11|
+  # I : situation évaluée le dernier jour du stage, aucun acte accompli.
+  définition constat_jour_de_fin_de_stage.date_d_application égal à |2026-01-02|
+  définition constat_jour_de_fin_de_stage.date_constat égal à |2026-01-10|
+  définition constat_jour_de_fin_de_stage.assiduite_respectee égal à vrai
+  définition constat_jour_de_fin_de_stage.date_fin_stage égal à |2026-01-10|
+  définition constat_jour_de_fin_de_stage.date_transmission_attestation égal à Absent
+  définition constat_jour_de_fin_de_stage.stage_art_L223_6 égal à vrai
+  définition constat_jour_de_fin_de_stage.points_actuels égal à 6
+  définition constat_jour_de_fin_de_stage.plafond_points égal à 12
+  définition constat_jour_de_fin_de_stage.date_reception_attestation égal à Absent
+  définition constat_jour_de_fin_de_stage.date_reconstitution égal à Absent
+  définition constat_jour_de_fin_de_stage.cas_art_R223_4 égal à faux
+  définition constat_jour_de_fin_de_stage.jours_ouvrables_depuis_reference égal à 0
+  définition constat_jour_de_fin_de_stage.jour_ouvrable_transmission_pieces égal à Absent
+  définition constat_jour_de_fin_de_stage.pieces_complementaires_demandees égal à faux
+  définition constat_jour_de_fin_de_stage.jours_ouvrables_depuis_sollicitation égal à 0
+  définition constat_jour_de_fin_de_stage.jour_ouvrable_completion égal à Absent
+  assertion constat_jour_de_fin_de_stage.etat_transmission_attestation = EnCours
+  assertion constat_jour_de_fin_de_stage.etat_reconstitution = NonOuvert
+  assertion constat_jour_de_fin_de_stage.points_apres_recuperation = 10
+  # IV : demande complétée au trentième jour ouvrable, évaluée ce même jour.
+  définition completion_evaluee_le_jour_meme.date_d_application égal à |2026-01-02|
+  définition completion_evaluee_le_jour_meme.date_constat égal à |2026-04-01|
+  définition completion_evaluee_le_jour_meme.assiduite_respectee égal à vrai
+  définition completion_evaluee_le_jour_meme.date_fin_stage égal à |2026-01-10|
+  définition completion_evaluee_le_jour_meme.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition completion_evaluee_le_jour_meme.stage_art_L223_6 égal à vrai
+  définition completion_evaluee_le_jour_meme.points_actuels égal à 6
+  définition completion_evaluee_le_jour_meme.plafond_points égal à 12
+  définition completion_evaluee_le_jour_meme.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition completion_evaluee_le_jour_meme.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition completion_evaluee_le_jour_meme.cas_art_R223_4 égal à vrai
+  définition completion_evaluee_le_jour_meme.jours_ouvrables_depuis_reference égal à 40
+  définition completion_evaluee_le_jour_meme.jour_ouvrable_transmission_pieces égal à Présent contenu 10
+  définition completion_evaluee_le_jour_meme.pieces_complementaires_demandees égal à vrai
+  définition completion_evaluee_le_jour_meme.jours_ouvrables_depuis_sollicitation égal à 30
+  définition completion_evaluee_le_jour_meme.jour_ouvrable_completion égal à Présent contenu 30
+  assertion completion_evaluee_le_jour_meme.etat_completion_pieces = Respecte
+  assertion non completion_evaluee_le_jour_meme.demande_rejetee
 ```
