@@ -48,7 +48,7 @@
   conflits signalés par la campagne SubQ : R211-5-3 (sanction avant la fin des dix jours francs), R222-1 (limite d'un
   an ignorée), L121-6, R222-2 (résidence en France ignorée), R223-8 et L325-12. Trois interfaces passent en v2 :
   L121-6 (renvoi à L. 130-9, jour de chaque démarche distinct du jour d'évaluation), R223-8 (délai sans objet, en cours,
-  respecté ou dépassé ; rejet de la demande) et L325-12 (initiative du maître des lieux). Différentiel de 10 000 entrées
+  respecté, dépassé ou à qualifier ; rejet de la demande) et L325-12 (initiative du maître des lieux). Différentiel de 10 000 entrées
   par article : 0 écart avec la référence Sol pour R211-5-3 et R222-2, 0 écart avec une référence adaptée ou réécrite par
   l'auteur du correctif pour les quatre autres. Quatre lectures restent ouvertes, marquées `# TODO juridique` dans R222-1,
   L121-6, R222-2 et R223-8. R211-5-3, L121-6 et R222-2 ont un cas d'oracle NATINF, rejoué ; celui de L121-6 reprend les
