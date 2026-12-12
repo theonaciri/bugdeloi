@@ -236,6 +236,9 @@ print(json.dumps({"diff": diff_report, "mutants": mutants}, indent=2, ensure_asc
       `${resolve('corpus')}:/corpus:ro`,
       '-v',
       `${resolve(specPath)}:/spec.py:ro`,
+      // Modules communs aux spécifications (replications/n4/commun.py).
+      '-v',
+      `${resolve(specPath, '..')}:/n4lib:ro`,
       '-w',
       '/tmp',
       image,
