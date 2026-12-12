@@ -44,6 +44,12 @@
 
 ## Journal des décisions
 
+- 2026-12-12 — anthropic. #352 `279e5f97f7c065756c7f42ff48acc9d3a2576a23`, #353
+  `c049ff8f7a162565b2c54df7646a126bc37ed34d` et #354 `c661b1ab06bab3a85228314c9f640d35b7505f7e` fusionnées
+  par dérogation administrateur (relecture automatique CodeRabbit désactivée).
+- 2026-12-12 — anthropic. Arbitrage des écarts du Code de la route : 138 articles examinés par des agents
+  Haiku, 46 traductions corrigées, dont 23 obtiennent un dossier N4. Avis de LLM, sans relecture
+  indépendante : [note](notes/cr-arbitrage-ecarts.md).
 - 2026-12-12 — anthropic. Décision du mainteneur : la fenêtre de 7 jours de red team est supprimée.
   N4 exige le différentiel, la mutation et aucune contestation. La red team reste ouverte sans échéance.
   Les dossiers déjà conformes deviennent éligibles dès la promotion suivante.
