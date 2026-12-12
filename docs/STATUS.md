@@ -55,6 +55,20 @@
   `TEST_DATABASE_URL`, une base injoignable fait échouer les tests au lieu de les ignorer. Le workflow de
   l’image ne se déclenche plus que si la recette change : il aurait republié le tag `1.3.2` avec un autre digest.
 
+- 2026-12-12 — anthropic, claude-haiku-5-5. Relecture de la campagne SubQ (Code de la route) sur la branche
+  `feat/cr-verif-indep-subq`, depuis `origin/main` (`665e56e`). Avis de LLM, sans seconde famille : aucun
+  niveau promu, aucun verdict écrit. Note : [cr-verif-indep-subq](notes/cr-verif-indep-subq.md).
+  Corpus : 4 articles corrigés et testés (R413-19, R415-3, R416-6, R414-7) : sanction conditionnée à
+  l'infraction, 0 hors infraction, cas de régression qui échouent sur l'ancienne définition, référence Sol
+  égale. 100 correctifs `confirmed_clean` restent à traiter ; R414-17 écarté (erreur de critère, pas seulement
+  de sanction). Arbitrage des 6 conflits `verif-04` (5 tests d'auteur à réécrire), des 22 réfutés et des 26
+  candidats P3 (3 retenus, 2 faux positifs probables) : avis non qualifiés.
+  Mutateur N4 : patch appliqué, filtre `compilables()` rendu strict (plus de passage silencieux sans
+  `/tmp/work`), tests unitaires ajoutés. Sur 10 articles `mutation_non_compilable` : 0 → mutants compilables
+  sur 9 ; 2 n'ont aucun candidat. Sur 8 articles déjà compilables, aucune perte. Les scores N4 existants
+  doivent être recalculés (jeu de mutants modifié). `check-oracles.ts` non exécuté ici (image arm64).
+  Les 105 fichiers `patches/<article>.md` ne figurent pas dans le bundle `wip/cr-subq-audit`.
+
 - 2026-12-12 — openai. Fusions administratives après contrôles techniques, sans avis CodeRabbit.
   #357 `fda33eee637a8ca0772ed878ecff752365c853c5`
   #358 `37daee7befd6e9ccb3d29c189f0b67761b7b428c`

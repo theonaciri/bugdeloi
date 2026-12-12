@@ -249,7 +249,7 @@ def compilables(trouves):
     """Écarte les modifications que le compilateur refuse (un « et » changé en « ou » sans parenthèses)."""
     travail = [f for f in glob.glob('/tmp/work/*.catala_fr') if 'prologue' not in f]
     if not travail:
-        return trouves
+        raise RuntimeError('compilables : aucun fichier de travail dans /tmp/work ; le filtre de compilation est obligatoire')
     fichier = travail[0]
     contenu = open(fichier, encoding='utf-8').read()
     gardes = []
@@ -260,6 +260,54 @@ def compilables(trouves):
             gardes.append(m)
     open(fichier, 'w', encoding='utf-8').write(contenu)
     return gardes
+
+
+def _operande_gauche(code, fin):
+    """Début de l'opérande qui se termine juste avant `fin` (atome ou groupe parenthésé)."""
+    i = fin - 1
+    while i >= 0 and code[i] == ' ':
+        i -= 1
+    if i < 0:
+        return None
+    if code[i] in ')]':
+        ouvrant, fermant = ('(', ')') if code[i] == ')' else ('[', ']')
+        profondeur = 0
+        while i >= 0:
+            if code[i] == fermant:
+                profondeur += 1
+            elif code[i] == ouvrant:
+                profondeur -= 1
+                if profondeur == 0:
+                    return i
+            i -= 1
+        return None
+    while i >= 0 and (code[i].isalnum() or code[i] in "_àâäéèêëîïôöùûüçÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ.'"):
+        i -= 1
+    return i + 1
+
+
+def _operande_droite(code, debut):
+    """Fin de l'opérande qui commence juste après `debut` (atome ou groupe parenthésé)."""
+    i = debut
+    while i < len(code) and code[i] == ' ':
+        i += 1
+    if i >= len(code):
+        return None
+    if code[i] in '([':
+        ouvrant, fermant = (code[i], ')' if code[i] == '(' else ']')
+        profondeur = 0
+        while i < len(code):
+            if code[i] == ouvrant:
+                profondeur += 1
+            elif code[i] == fermant:
+                profondeur -= 1
+                if profondeur == 0:
+                    return i + 1
+            i += 1
+        return None
+    while i < len(code) and (code[i].isalnum() or code[i] in "_àâäéèêëîïôöùûüçÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ.'"):
+        i += 1
+    return i
 
 
 def mutants(rel, maximum=MAX_MUTANTS):
@@ -289,6 +337,15 @@ def mutants(rel, maximum=MAX_MUTANTS):
         for motif, remplacement in echanges:
             for m in re.finditer(motif, code):
                 neuf = ligne[:m.start()] + remplacement + ligne[m.end():]
+                if motif in (r'(?<= )et(?= )', r'(?<= )ou(?= )'):
+                    # Catala refuse de mélanger « et » et « ou » sans parenthèses : encadre les
+                    # deux opérandes immédiats du connecteur muté plutôt que de perdre le mutant.
+                    g = _operande_gauche(ligne, m.start())
+                    d = _operande_droite(ligne, m.end())
+                    if g is None or d is None:
+                        continue
+                    neuf = (ligne[:g] + '(' + ligne[g:m.start()] + remplacement
+                            + ligne[m.end():d] + ')' + ligne[d:])
                 trouves.append((f'{m.group(0).strip()} → {remplacement or "(retiré)"}', ligne, neuf))
         for m in re.finditer(r'(?<![\w,.|-])(\d[\d ]*\d|\d)(?![\w-]|,\d)', code):
             if re.match(r'\s*\.', code[m.end():]) or '|' in code[max(0, m.start() - 9):m.start()]:
