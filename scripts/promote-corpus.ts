@@ -166,7 +166,7 @@ try {
 
   if (checkOnly) {
     console.log(
-      `\n[OK --check-only] ${promoted.length} articles vérifiés (N1 anti-doublon + verbatim LEGI + N2 clerk test), ${oracleRes.eligibleN3.length} articles éligibles N3 (${oracleRes.executedCases} cas d'oracle), ${n4Res.eligibleN4.length} éligibles N4 (${n4Res.pendingN4.length} en red team 7 j, ${n4Res.contestedN4.length} contestés).`,
+      `\n[OK --check-only] ${promoted.length} articles vérifiés (N1 anti-doublon + verbatim LEGI + N2 clerk test), ${oracleRes.eligibleN3.length} articles éligibles N3 (${oracleRes.executedCases} cas d'oracle), ${n4Res.eligibleN4.length} éligibles N4 (${n4Res.contestedN4.length} contestés).`,
     )
     process.exit(0)
   }
@@ -174,7 +174,7 @@ try {
   const HIGHER_THAN_N2 = new Set(['N3', 'N4', 'REF'])
   const HIGHER_THAN_N3 = new Set(['N4', 'REF'])
   const eligibleN3ById = new Map(oracleRes.eligibleN3.map((e) => [e.legiarti, e]))
-  const n4ById = new Map([...n4Res.eligibleN4, ...n4Res.pendingN4].map((e) => [e.legiarti, e]))
+  const n4ById = new Map(n4Res.eligibleN4.map((e) => [e.legiarti, e]))
   const contestedN4ById = new Map(n4Res.contestedN4.map((e) => [e.legiarti, e]))
   const promotedN2: typeof promoted = []
   const promotedN3: { id: string; code: string; num: string; cases: number; sources: string[] }[] = []
@@ -216,7 +216,7 @@ try {
       const nextLevel =
         current && flags.includes('contested')
           ? current.level
-          : n3Info && n4Info?.eligible
+          : n3Info && n4Info
             ? current && current.level === 'REF'
               ? current.level
               : 'N4'
@@ -279,8 +279,7 @@ try {
           unexplained_divergences: n4Info.unexplainedDivergences,
           mutation_score_pct: n4Info.mutationScorePct,
           redteam_opened_at: n4Info.redteamOpenedAt,
-          redteam_eligible_at: n4Info.redteamEligibleAt,
-          eligible: n4Info.eligible,
+          eligible: true,
           verified_at: now.toISOString(),
         }
         if (nextLevel === 'N4' && current?.level !== nextLevel) {

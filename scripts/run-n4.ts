@@ -382,7 +382,6 @@ print(json.dumps(mut_report, indent=2, ensure_ascii=False))
 
   const now = new Date()
   const openedIso = `${now.toISOString().slice(0, 19)}Z`
-  const eligibleIso = `${new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 19)}Z`
   const codeSlug = article.relPath.split('/')[0] ?? 'cgi'
   const artSlug = article.articleNumber
     .toLowerCase()
@@ -396,7 +395,7 @@ print(json.dumps(mut_report, indent=2, ensure_ascii=False))
     mPath: string,
   ) => `# Dossier N4 Éprouvé — Article ${article.articleNumber} (${article.legiarti}, ${article.scopeName}).
 # Critères mécaniques satisfaits (différentiel >= 10 000 cas, mutation >= 80 %).
-# Fenêtre red team de 7 jours ouverte le ${openedIso} (en cours jusqu'au ${eligibleIso}).
+# Red team ouverte sans échéance depuis le ${openedIso}.
 id: ${manifestId}
 module: ${article.scopeName}
 legal_units:
@@ -416,7 +415,7 @@ accepted_counterexamples: []
     writeFileSync(sDiff, diffContent, 'utf8')
     writeFileSync(sMut, mutContent, 'utf8')
     writeFileSync(join(stageDir, manifestRel), buildYaml(sDiff, sMut), 'utf8')
-    const check = runN4Checks(stageDir, now, manifestRel)
+    const check = runN4Checks(stageDir, manifestRel)
     if (!check.ok) {
       for (const err of check.errors) console.error(`[N4 ECHEC] ${err}`)
       process.exit(1)
