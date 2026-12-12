@@ -60,7 +60,7 @@
   niveau promu, aucun verdict écrit. Note : [cr-verif-indep-subq](notes/cr-verif-indep-subq.md).
   Corpus : 4 articles corrigés et testés (R413-19, R415-3, R416-6, R414-7) : sanction conditionnée à
   l'infraction, 0 hors infraction, cas de régression qui échouent sur l'ancienne définition. 100 correctifs `confirmed_clean` restent à traiter ; R414-17 écarté (erreur de critère, pas seulement
-  de sanction). Arbitrage des 6 conflits `verif-04` (défauts encore sur `main`), des 22 réfutés et des 26
+  de sanction). Arbitrage des 6 conflits `verif-04` (défauts corrigés dans la PR #362), des 22 réfutés et des 26
   candidats P3 (3 retenus, 2 faux positifs probables) : avis non qualifiés.
   Reprise par claude-opus-5-5 : R415-3 et R416-6 gardent 1 103 et 86 écarts sur 10 000 avec la référence Sol
   (entrées contradictoires, deux ambiguïtés du texte), sans rapport avec la correction. R413-19 et R414-7 : 0.

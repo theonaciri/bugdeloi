@@ -111,7 +111,7 @@ notes SubQ et sur les passages qu'elles citent : **ces textes n'ont pas été re
 
 Conséquence : la règle de non-affaiblissement (brief) interdit de modifier ces tests dans cette branche. Pour
 R211-5-3, R222-1, L121-6, R222-2 et R223-8, la règle et le test d'auteur sont à reprendre ensemble, sous revue ;
-**aucun n'est modifié ici**. Ces cinq défauts sont donc encore sur `main`, comme celui de L325-12.
+**aucun n'est modifié ici**. Ces cinq défauts et celui de L325-12 sont corrigés, avec leurs tests, dans la PR #362.
 
 ### 3.2 Les 22 correctifs réfutés
 
@@ -226,7 +226,7 @@ spécification (les 4 autres, plus anciens, n'en ont pas) :
 1. Relire et appliquer les 100 `confirmed_clean` non traités, un par un, avec le différentiel complet de 10 000
    entrées et non la seule entrée du contre-exemple.
 2. Corriger R414-17 à part (critère de poids).
-3. Corriger les six articles du §3.1 (règle, test ou interface) et trancher les candidats du §3.3.
+3. Trancher les candidats du §3.3. Les six articles du §3.1 sont corrigés dans la PR #362.
 4. Ouvrir un candidat `AMBIGUITE` pour R416-6 et prévoir une assertion d'exclusion pour R415-3 (§2.1).
 5. Décider si un opérateur de négation est admis pour les huit articles sans mutant (§4).
 
