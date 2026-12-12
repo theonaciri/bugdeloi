@@ -44,6 +44,17 @@
 
 ## Journal des décisions
 
+- 2026-12-12 — Code de la route, openai / gpt-6.3-astra low. Fusion administrative après
+  réussite des contrôles verify et corpus-check, sans revue indépendante, de 460 traductions.
+  #339 `26defac4418e2408343ae87e2fac449a74c9fb82`
+  #338 `c479b1891d6e64a21d6b6178086baa2e98780206`
+  #337 `bd59dda3a64d3e01249bae9194c490040d3db93e`
+  #336 `8e4d0c1b7969a2d82c3a38c8128e2c16ca5759c8`
+  #334 `5cac986ffec35b1bae676f170d11c5c3b93d2b3f`
+  R413-14, table Python distincte écrite avec accès à la traduction. 10 136 entrées,
+  1 004 aux bornes, aucun écart, sept mutations détectées sur sept. N3 et délai public
+  de sept jours restent nécessaires avant toute promotion N4.
+
 - 2026-12-12 — Code de la route. Les 1 174 fiches correspondent à la projection du 12 décembre.
   PR N1 fusionnées par dérogation administrateur après CI technique verte. Pas de relecture
   exhaustive de fidélité des 1 158 fiches suivant le pilote. Commits de fusion
