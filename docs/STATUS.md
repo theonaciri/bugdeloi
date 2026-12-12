@@ -51,7 +51,7 @@
   N4 qui ont une spécification redonnent les mêmes compteurs (`run-n4.ts replay`, nouvelle commande qui échoue
   si les mesures diffèrent des rapports) ; le binaire DGFiP est identique sur deux compilations ; les certificats C0.9 et C0.10 du dépôt
   redonnent les mêmes mesures ; les suites Inria (C0.1) donnent les mêmes résultats par dossier. `replay` transpose l’image et le binaire épinglés, rien d’autre.
-  `bun run verify:db` lance la vérification avec une base Postgres jetable : 821 tests réussis. Avec
+  `bun run verify:db` lance la vérification avec une base Postgres jetable : 824 tests réussis. Avec
   `TEST_DATABASE_URL`, une base injoignable fait échouer les tests au lieu de les ignorer. Le workflow de
   l’image ne se déclenche plus que si la recette change : il aurait republié le tag `1.3.2` avec un autre digest.
 

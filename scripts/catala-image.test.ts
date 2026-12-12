@@ -1,6 +1,15 @@
-import { expect, test } from 'bun:test'
+import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { type ImageLock, imageRef } from '../packages/runner/src/index.ts'
 import { detectEngineAndImage } from './lib/catala-image.ts'
+
+// Le moteur imposé par l'environnement du poste ne doit pas changer le résultat.
+const forcedEngine = process.env.BDL_CONTAINER_ENGINE
+beforeAll(() => {
+  delete process.env.BDL_CONTAINER_ENGINE
+})
+afterAll(() => {
+  if (forcedEngine !== undefined) process.env.BDL_CONTAINER_ENGINE = forcedEngine
+})
 
 const digest = `sha256:${'a'.repeat(64)}`
 const lock: ImageLock = {

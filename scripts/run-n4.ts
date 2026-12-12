@@ -20,7 +20,7 @@
  *       - `corpus/redteam/<legiarti>.yaml`
  *     Puis contrôle le dossier avec `runN4Checks('corpus')`.
  *
- *   bun scripts/run-n4.ts replay <LEGIARTI> [spec.py] [--update]
+ *   bun scripts/run-n4.ts replay <LEGIARTI> [spec.py | --update]
  *     Refait les mêmes contrôles pour un dossier déjà publié et échoue si les mesures diffèrent des rapports.
  *     N'écrit rien, sauf avec --update : les deux rapports, si les critères tiennent.
  */
@@ -57,6 +57,8 @@ interface DifferentialReport {
   thresholdCasesIncluded: number
   thresholdsTested: string[]
   unexplainedDivergences: number
+  seed: number
+  samples: unknown[]
 }
 
 interface MutationReport {
@@ -198,13 +200,15 @@ export function criteriaFailures(
   return failures
 }
 
-/** Ce qu'un rejeu doit retrouver : compteurs, seuils essayés et sort de chaque mutant. */
+/** Ce qu'un rejeu doit retrouver : graine, compteurs, seuils essayés, échantillons et sort de chaque mutant. */
 export function measured(diff: DifferentialReport, mut: MutationReport): string {
   return JSON.stringify([
     diff.totalCases,
     diff.thresholdCasesIncluded,
     diff.thresholdsTested,
     diff.unexplainedDivergences,
+    diff.seed,
+    diff.samples,
     mut.totalMutants,
     mut.killedMutants,
     (mut.details ?? []).map(({ id, description, killed }) => [id, description, killed]),
@@ -492,10 +496,16 @@ async function replayN4(article: ArticleMatch, specPath: string, update: boolean
   for (const failure of failures) console.log(`  ${failure}`)
   for (const m of mut.details ?? []) if (!m.killed) console.log(`  survivant : ${m.id} ${m.description}`)
   if (update && holds && !same) {
-    writeFileSync(`${base}.differential.json`, `${JSON.stringify(diff, null, 2)}\n`)
-    writeFileSync(`${base}.mutation.json`, `${JSON.stringify(mut, null, 2)}\n`)
+    const paths = [`${base}.differential.json`, `${base}.mutation.json`]
+    const published = paths.map((path) => readFileSync(path, 'utf8'))
+    for (const [i, report] of [diff, mut].entries()) {
+      writeFileSync(paths[i] as string, `${JSON.stringify(report, null, 2)}\n`)
+    }
     const check = runN4Checks('corpus', `redteam/${article.legiarti.toLowerCase()}.yaml`)
-    if (!check.ok) throw new Error(`Dossier refusé après mise à jour :\n${check.errors.join('\n')}`)
+    if (!check.ok) {
+      for (const [i, path] of paths.entries()) writeFileSync(path, published[i] as string)
+      throw new Error(`Dossier refusé, rapports publiés remis en place :\n${check.errors.join('\n')}`)
+    }
     console.log('  rapports mis à jour')
     return true
   }
@@ -506,7 +516,7 @@ if (import.meta.main) {
   const [cmd, legiarti, specPath, ...rest] = process.argv.slice(2)
   if (!cmd || !legiarti || !LEGIARTI_RE.test(legiarti)) {
     console.error(
-      'Usage:\n  bun scripts/run-n4.ts inspect <LEGIARTI>\n  bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <id>]\n  bun scripts/run-n4.ts replay <LEGIARTI> [spec.py] [--update]',
+      'Usage:\n  bun scripts/run-n4.ts inspect <LEGIARTI>\n  bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <id>]\n  bun scripts/run-n4.ts replay <LEGIARTI> [spec.py | --update]',
     )
     process.exit(2)
   }
@@ -524,8 +534,13 @@ if (import.meta.main) {
   } else if (cmd === 'replay') {
     const options = [specPath, ...rest].filter((value) => value !== undefined)
     const spec = options.find((value) => !value.startsWith('--'))
+    const update = options.includes('--update')
+    if (spec && update) {
+      console.error('--update remplace les rapports publiés : il n’accepte que la spécification du dossier.')
+      process.exit(2)
+    }
     const path = spec ?? `replications/n4/${legiarti.toLowerCase()}.py`
-    if (!(await replayN4(article, path, options.includes('--update')))) process.exit(1)
+    if (!(await replayN4(article, path, update))) process.exit(1)
   } else {
     console.error(`Commande inconnue : ${cmd} (attendu : inspect | run | replay)`)
     process.exit(2)
