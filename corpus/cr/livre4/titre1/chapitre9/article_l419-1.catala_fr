@@ -1,0 +1,64 @@
+#### Article L419-1|LEGIARTI000039741724
+
+I.-Le fait pour tout conducteur d'éluder de manière habituelle le paiement du péage sur une autoroute ou un ouvrage routier ouvert à la circulation publique est puni de 7 500 € d'amende. II.-Au sens et pour l'application du I, le conducteur qui élude de manière habituelle le paiement du péage est celui qui a fait l'objet, sur une période inférieure ou égale à douze mois, de plus de cinq contraventions pour avoir circulé sur une autoroute ou un ouvrage routier sans s'acquitter de l'intégralité du montant du péage. Pour l'application du premier alinéa du présent II, une contravention ayant donné lieu à une transaction en application de l'article 529-6 du code de procédure pénale n'est pas prise en compte dans le calcul du nombre de contraventions.
+
+Interface `RouteL419_1@v1`.
+
+```catala
+déclaration champ d'application RouteL419_1:
+  entrée date_d_application contenu date
+  entrée conducteur_de_véhicule contenu booléen
+  entrée contraventions_péage_sur_période_12_mois contenu entier
+  entrée dont_transigées_529_6 contenu entier
+  résultat élusion_habituelle_constatée contenu booléen
+  résultat amende_élusion_péage contenu argent
+
+champ d'application RouteL419_1:
+  # Début de version LEGI 2019-12-27 · LEGIARTI000039741724
+  assertion date_d_application >= |2019-12-27|
+  # Fin de version LEGI, borne exclue · LEGIARTI000039741724
+  assertion date_d_application < |2029-01-01|
+  # Article L419-1 | LEGIARTI000039741724@2019-12-27 — I : le conducteur qui élude de manière habituelle le paiement du péage sur autoroute ou ouvrage routier ouvert à la circulation publique est puni de 7 500 € d'amende. II : est habituel le conducteur ayant fait l'objet, sur une période d'au plus douze mois, de plus de cinq contraventions pour avoir circulé sans acquitter l'intégralité du péage. Les contraventions transigées (CPP 529-6) ne comptent pas. Entrées : nombre de contraventions sur la période, dont transigées. Pas de sortie chiffrée au-delà de l'amende, qui est fixe.
+  assertion dont_transigées_529_6 <= contraventions_péage_sur_période_12_mois
+  assertion date_d_application < |2029-01-01|
+  définition élusion_habituelle_constatée égal à conducteur_de_véhicule et ((contraventions_péage_sur_période_12_mois - dont_transigées_529_6) > 5)
+  # Source : article L419-1 (LEGIARTI000039741724), voir le détail par alinéa ci-dessus.
+  définition amende_élusion_péage égal à si (conducteur_de_véhicule et ((contraventions_péage_sur_période_12_mois - dont_transigées_529_6) > 5)) alors 7 500 € sinon 0 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL419_1:
+  plus_de_cinq_contraventions champ d'application RouteL419_1
+  cinq_contraventions champ d'application RouteL419_1
+  transigees_non_comptees champ d'application RouteL419_1
+  fin_de_version champ d'application RouteL419_1
+
+champ d'application TestRouteL419_1:
+  # Six contraventions sur douze mois, aucune transigée : élusion habituelle, 7 500 € (I et II).
+  définition plus_de_cinq_contraventions.date_d_application égal à |2019-12-27|
+  définition plus_de_cinq_contraventions.conducteur_de_véhicule égal à vrai
+  définition plus_de_cinq_contraventions.contraventions_péage_sur_période_12_mois égal à 6
+  définition plus_de_cinq_contraventions.dont_transigées_529_6 égal à 0
+  assertion plus_de_cinq_contraventions.élusion_habituelle_constatée
+  assertion plus_de_cinq_contraventions.amende_élusion_péage = 7 500 €
+  # Cinq contraventions : le texte exige « plus de cinq » ; valeur égale au seuil non atteinte : seul ce nombre change.
+  définition cinq_contraventions.date_d_application égal à |2019-12-27|
+  définition cinq_contraventions.conducteur_de_véhicule égal à vrai
+  définition cinq_contraventions.contraventions_péage_sur_période_12_mois égal à 5
+  définition cinq_contraventions.dont_transigées_529_6 égal à 0
+  assertion non cinq_contraventions.élusion_habituelle_constatée
+  assertion cinq_contraventions.amende_élusion_péage = 0 €
+  # Six contraventions dont une transigée au sens de l'article 529-6 du CPP : ne comptent pas, cinq restent (II, second alinéa).
+  définition transigees_non_comptees.date_d_application égal à |2019-12-27|
+  définition transigees_non_comptees.conducteur_de_véhicule égal à vrai
+  définition transigees_non_comptees.contraventions_péage_sur_période_12_mois égal à 6
+  définition transigees_non_comptees.dont_transigées_529_6 égal à 1
+  assertion non transigees_non_comptees.élusion_habituelle_constatée
+  # Plus de cinq contraventions au dernier jour de la version (2028-12-31) : seule la date change.
+  définition fin_de_version.date_d_application égal à |2028-12-31|
+  définition fin_de_version.conducteur_de_véhicule égal à vrai
+  définition fin_de_version.contraventions_péage_sur_période_12_mois égal à 6
+  définition fin_de_version.dont_transigées_529_6 égal à 0
+  assertion fin_de_version.élusion_habituelle_constatée
+```

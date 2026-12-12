@@ -1,0 +1,86 @@
+#### Article L344-2|LEGIARTI000022175517
+
+Lorsqu'une amende forfaitaire majorée a été émise et que le comptable public compétent constate que le contrevenant n'habite plus à l'adresse enregistrée au fichier territorial des immatriculations, il peut faire opposition au service d'immatriculation territorialement compétent à tout transfert du certificat d'immatriculation. Il en informe le procureur de la République. Cette opposition suspend la prescription de la peine. Elle est levée par le paiement de l'amende forfaitaire majorée. En outre, lorsque l'intéressé a formé une réclamation, selon les modalités et dans les délais prévus par les articles 529-10 et 530 du code de procédure pénale à peine d'irrecevabilité et qu'il justifie avoir déclaré sa nouvelle adresse au service d'immatriculation des véhicules de la Nouvelle-Calédonie, le procureur de la République lève l'opposition.
+
+Interface `RouteL344_2@v1`.
+
+```catala
+déclaration champ d'application RouteL344_2:
+  entrée date_d_application contenu date
+  entrée amende_forfaitaire_majorée_émise contenu booléen
+  entrée contrevenant_n_habite_plus_à_l_adresse contenu booléen
+  entrée comptable_fait_opposition contenu booléen
+  entrée amende_payée contenu booléen
+  entrée réclamation_formée_dans_délais contenu booléen
+  entrée nouvelle_adresse_déclarée_en_nc contenu booléen
+  résultat opposition_au_transfert_possible contenu booléen
+  résultat prescription_de_peine_suspendue contenu booléen
+
+champ d'application RouteL344_2:
+  # Début de version LEGI 2010-05-01 · LEGIARTI000022175517
+  assertion date_d_application >= |2010-05-01|
+  # Fin de version LEGI, borne exclue · LEGIARTI000022175517
+  assertion date_d_application < |2029-01-01|
+  # Article L344-2 | LEGIARTI000022175517@2010-05-01 — Nouvelle-Calédonie. Si une amende forfaitaire majorée a été émise et que le comptable public constate que le contrevenant n'habite plus à l'adresse du fichier, il peut faire opposition à tout transfert du certificat d'immatriculation et en informe le procureur. Cette opposition suspend la prescription de la peine ; elle est levée par le paiement, ou par le procureur si une réclamation a été formée dans les délais (art. 529-10 et 530 CPP, à peine d'irrecevabilité) et que l'intéressé a déclaré sa nouvelle adresse au service d'immatriculation de la Nouvelle-Calédonie. Faits distincts : émission, défaut d'adresse, opposition faite, paiement, réclamation dans les délais, adresse déclarée. Le délai de réclamation est renvoyé au CPP (hors lot) et n'est pas chiffré ici. Date de fin 2029-01-01.
+  assertion date_d_application < |2029-01-01|
+  définition opposition_au_transfert_possible égal à amende_forfaitaire_majorée_émise et contrevenant_n_habite_plus_à_l_adresse
+  définition prescription_de_peine_suspendue égal à comptable_fait_opposition et non (amende_payée ou (réclamation_formée_dans_délais et nouvelle_adresse_déclarée_en_nc))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL344_2:
+  opposition_sans_paiement champ d'application RouteL344_2
+  paye_leve_opposition champ d'application RouteL344_2
+  reclamation_avec_adresse champ d'application RouteL344_2
+  reclamation_sans_adresse champ d'application RouteL344_2
+  sans_opposition_du_comptable champ d'application RouteL344_2
+
+champ d'application TestRouteL344_2:
+  # Cas d'essai synthétique : amende forfaitaire majorée émise, contrevenant absent de son adresse, opposition du comptable, amende non payée.
+  définition opposition_sans_paiement.date_d_application égal à |2010-05-01|
+  définition opposition_sans_paiement.amende_forfaitaire_majorée_émise égal à vrai
+  définition opposition_sans_paiement.contrevenant_n_habite_plus_à_l_adresse égal à vrai
+  définition opposition_sans_paiement.comptable_fait_opposition égal à vrai
+  définition opposition_sans_paiement.amende_payée égal à faux
+  définition opposition_sans_paiement.réclamation_formée_dans_délais égal à faux
+  définition opposition_sans_paiement.nouvelle_adresse_déclarée_en_nc égal à faux
+  assertion opposition_sans_paiement.opposition_au_transfert_possible
+  assertion opposition_sans_paiement.prescription_de_peine_suspendue
+  # Exclusion : même opposition, amende payée, seul ce fait change : l'opposition est levée.
+  définition paye_leve_opposition.date_d_application égal à |2010-05-01|
+  définition paye_leve_opposition.amende_forfaitaire_majorée_émise égal à vrai
+  définition paye_leve_opposition.contrevenant_n_habite_plus_à_l_adresse égal à vrai
+  définition paye_leve_opposition.comptable_fait_opposition égal à vrai
+  définition paye_leve_opposition.amende_payée égal à vrai
+  définition paye_leve_opposition.réclamation_formée_dans_délais égal à faux
+  définition paye_leve_opposition.nouvelle_adresse_déclarée_en_nc égal à faux
+  assertion non paye_leve_opposition.prescription_de_peine_suspendue
+  # Cas d'essai synthétique : réclamation dans les délais et nouvelle adresse déclarée en Nouvelle-Calédonie, amende non payée.
+  définition reclamation_avec_adresse.date_d_application égal à |2010-05-01|
+  définition reclamation_avec_adresse.amende_forfaitaire_majorée_émise égal à vrai
+  définition reclamation_avec_adresse.contrevenant_n_habite_plus_à_l_adresse égal à vrai
+  définition reclamation_avec_adresse.comptable_fait_opposition égal à vrai
+  définition reclamation_avec_adresse.amende_payée égal à faux
+  définition reclamation_avec_adresse.réclamation_formée_dans_délais égal à vrai
+  définition reclamation_avec_adresse.nouvelle_adresse_déclarée_en_nc égal à vrai
+  assertion non reclamation_avec_adresse.prescription_de_peine_suspendue
+  # Exclusion : même réclamation dans les délais, nouvelle adresse non déclarée, seul ce fait change.
+  définition reclamation_sans_adresse.date_d_application égal à |2010-05-01|
+  définition reclamation_sans_adresse.amende_forfaitaire_majorée_émise égal à vrai
+  définition reclamation_sans_adresse.contrevenant_n_habite_plus_à_l_adresse égal à vrai
+  définition reclamation_sans_adresse.comptable_fait_opposition égal à vrai
+  définition reclamation_sans_adresse.amende_payée égal à faux
+  définition reclamation_sans_adresse.réclamation_formée_dans_délais égal à vrai
+  définition reclamation_sans_adresse.nouvelle_adresse_déclarée_en_nc égal à faux
+  assertion reclamation_sans_adresse.prescription_de_peine_suspendue
+  # Exclusion : aucune opposition du comptable, seul ce fait change.
+  définition sans_opposition_du_comptable.date_d_application égal à |2010-05-01|
+  définition sans_opposition_du_comptable.amende_forfaitaire_majorée_émise égal à vrai
+  définition sans_opposition_du_comptable.contrevenant_n_habite_plus_à_l_adresse égal à vrai
+  définition sans_opposition_du_comptable.comptable_fait_opposition égal à faux
+  définition sans_opposition_du_comptable.amende_payée égal à faux
+  définition sans_opposition_du_comptable.réclamation_formée_dans_délais égal à faux
+  définition sans_opposition_du_comptable.nouvelle_adresse_déclarée_en_nc égal à faux
+  assertion non sans_opposition_du_comptable.prescription_de_peine_suspendue
+```
