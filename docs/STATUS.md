@@ -68,6 +68,21 @@
   Les 154 fiches hors périmètre restent à N1. Les 18 cas du barème Service Public
   F31551 sur sept articles passent en isolation. Attendre la promotion avant de compter N3.
 
+- 2026-12-12 — Code de la route, openai / gpt-6.3-astra low. Dernières séries et oracles
+  fusionnés par dérogation administrateur après réussite de verify et corpus-check, sans
+  revue indépendante des PR. Les 988 traductions intégrées incluent des périmètres partiels.
+  Le programme de promotion détermine les niveaux après déploiement. Les 18 cas de sept
+  articles ne couvrent pas toutes les sorties. Appliquer Biome aux oracles YAML et aux
+  rapports JSON avant dépôt, même pour les fichiers produits par les générateurs.
+  Dossier de contestation R413-14 fusionné avec la même dérogation après réussite
+  des deux contrôles techniques. La fusion seule ne confère pas N4.
+  #347 `2f0a4e13a470ea90a3f6291f7c3cd38b638fe233`
+  #346 `fdee0181a2f130f4311671de6ccf91d35abb6fc2`
+  #341 `0b296ad7a2f4e98907f8e620f5f317e77b7db38a`
+  #343 `a46262c9ad20e9be48f8b5b68173a0e7816efb0e`
+  #335 `e03396842341ff9adc608a1bd54e190aad4983fc`
+  #345 `37ba164501edfea6cc82830f64daa95eef1713bd`
+
 - 2026-12-12 — Code de la route. Les 1 174 fiches correspondent à la projection du 12 décembre.
   PR N1 fusionnées par dérogation administrateur après CI technique verte. Pas de relecture
   exhaustive de fidélité des 1 158 fiches suivant le pilote. Commits de fusion
