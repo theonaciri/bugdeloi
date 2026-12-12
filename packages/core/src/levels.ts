@@ -57,7 +57,7 @@ export const LEVEL_INFO: Record<Level, LevelInfo> = {
     level: 'N4',
     label: 'Éprouvé',
     meaning:
-      'Au moins 10 000 entrées générées (dont chaque seuil à ± 1 €) sont comparées à une implémentation indépendante sans divergence inexpliquée. Au moins 80 % des mutations sont détectées, et 7 jours d’examen contradictoire se déroulent sans contre-exemple retenu.',
+      'Au moins 10 000 entrées générées (dont chaque seuil à ± 1 €) sont comparées à une implémentation indépendante sans divergence inexpliquée. Au moins 80 % des mutations sont détectées, et aucun contre-exemple n’est retenu. La recherche reste ouverte sans échéance.',
     colorToken: '--level-n4',
     pattern: 'solid',
   },

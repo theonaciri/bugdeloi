@@ -260,7 +260,7 @@ TÂCHE N4 ÉPROUVÉ (redteam, N3 → N4)
 
 Pour un article déjà compilé et doté d’oracles N3, le passage en N4 Éprouvé s’exécute via
 scripts/run-n4.ts (différentiel ≥ 10 000 cas contre une implémentation indépendante, score de mutation
-≥ 80 % sur les règles Catala via clerk test, ouverture de la fenêtre red team de 7 jours) :
+≥ 80 % sur les règles Catala via clerk test ; la red team reste ensuite ouverte) :
 1. bun scripts/run-n4.ts inspect <LEGIARTI> affiche l’interface Python générée par Catala 1.3.2 et le
    bloc de règles Catala.
 2. Écris un script rejouable replications/n4/<legiarti>.py (hors corpus/ pour respecter §8, conservé dans

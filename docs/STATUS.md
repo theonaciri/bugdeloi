@@ -44,6 +44,12 @@
 
 ## Journal des décisions
 
+- 2026-12-12 — anthropic. Décision du mainteneur : la fenêtre de 7 jours de red team est supprimée.
+  N4 exige le différentiel, la mutation et aucune contestation. La red team reste ouverte sans échéance.
+  Les dossiers déjà conformes deviennent éligibles dès la promotion suivante.
+- 2026-12-12 — anthropic. #350 `ead5718ee40dbe915d30c541abde3f3119989e21` et #351
+  `bfde8ad97bdb5bba9d604a5ff0158de11b58509e` fusionnées par dérogation administrateur (oracles N3 du
+  Code de la route, sans relecture indépendante).
 - 2026-12-12 — anthropic. N3 du Code de la route : la liste NATINF (ministère de la Justice, Licence
   Ouverte 2.0, octobre 2026) donne la classe de contravention de centaines d'articles. 176 oracles
   ajoutés : scénario rédigé par Haiku sans voir le code, valeur attendue posée par script depuis NATINF.
