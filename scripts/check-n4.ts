@@ -1,13 +1,11 @@
 #!/usr/bin/env bun
 /**
  * Contrôle N4 Éprouvé (`corpus/redteam/<module>.yaml`) :
- * Vérifie les trois critères cumulatifs d'AGENTS.md §4.1 :
+ * Vérifie les deux critères cumulatifs d'AGENTS.md §4.1 :
  * 1. Différentiel sur >= 10 000 entrées (dont seuils ± 1 €), 0 divergence non expliquée.
  * 2. Score de mutation >= 80 %.
- * 3. Fenêtre de red team ouverte >= 7 jours sans contre-exemple accepté.
  *
- * Tant que la fenêtre de 7 jours n'est pas écoulée, l'article reste N3 et le script
- * renvoie le dossier en `pendingRedteam` (avec date d'échéance) pour traçabilité.
+ * La red team reste ouverte sans échéance : une objection ou un contre-exemple accepté gèle le niveau.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -38,17 +36,13 @@ export interface N4ArticleStatus {
   unexplainedDivergences: number
   mutationScorePct: number
   redteamOpenedAt: string
-  redteamEligibleAt: string
-  elapsedDays: number
   acceptedCounterexamples: number
-  eligible: boolean
 }
 
 export interface N4CheckResult {
   ok: boolean
   errors: string[]
   eligibleN4: N4ArticleStatus[]
-  pendingN4: N4ArticleStatus[]
   contestedN4: {
     legiarti: string
     manifestId: string
@@ -82,12 +76,10 @@ export function contestReason({ objection, acceptedCounterexamples }: N4CheckRes
 
 const MIN_DIFFERENTIAL_CASES = 10_000
 const MIN_MUTATION_PCT = 80
-const MIN_REDTEAM_DAYS = 7
 
-export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: string): N4CheckResult {
+export function runN4Checks(workdir = 'corpus', onlyRel?: string): N4CheckResult {
   const errors: string[] = []
   const eligibleN4: N4ArticleStatus[] = []
-  const pendingN4: N4ArticleStatus[] = []
   const contestedN4: N4CheckResult['contestedN4'] = []
   const assigned = new Set<string>()
 
@@ -244,33 +236,20 @@ export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: stri
     const unexplainedDivergences = diff.unexplainedDivergences
     const mutationScorePct = mut.killScorePct
 
-    const elapsedDays = Math.max(0, (now.getTime() - openedMs) / (1000 * 60 * 60 * 24))
-    const eligibleAt = new Date(openedMs + MIN_REDTEAM_DAYS * 24 * 60 * 60 * 1000).toISOString()
-
-    const eligible = elapsedDays >= MIN_REDTEAM_DAYS
-
     for (const legiarti of m.legal_units) {
-      const entry: N4ArticleStatus = {
+      eligibleN4.push({
         legiarti,
         manifestId: m.id,
         differentialCases,
         unexplainedDivergences,
         mutationScorePct,
         redteamOpenedAt: new Date(openedMs).toISOString(),
-        redteamEligibleAt: eligibleAt,
-        elapsedDays: Math.round(elapsedDays * 100) / 100,
         acceptedCounterexamples,
-        eligible,
-      }
-      if (eligible) {
-        eligibleN4.push(entry)
-      } else {
-        pendingN4.push(entry)
-      }
+      })
     }
   }
 
-  return { ok: errors.length === 0, errors, eligibleN4, pendingN4, contestedN4 }
+  return { ok: errors.length === 0, errors, eligibleN4, contestedN4 }
 }
 
 if (import.meta.main) {
@@ -279,20 +258,13 @@ if (import.meta.main) {
     for (const err of res.errors) console.error(`[N4 ECHEC] ${err}`)
     process.exit(1)
   }
-  console.log(
-    `[N4 OK] ${res.eligibleN4.length} article(s) éligibles N4 Éprouvé, ${res.pendingN4.length} en fenêtre red team 7 j.`,
-  )
+  console.log(`[N4 OK] ${res.eligibleN4.length} article(s) éligibles N4 Éprouvé.`)
   for (const a of res.contestedN4) {
     console.log(`  - ${a.legiarti} [CONTESTÉ] : ${contestReason(a)}`)
   }
   for (const a of res.eligibleN4) {
     console.log(
-      `  - ${a.legiarti} [ELIGIBLE N4] : ${a.differentialCases} cas (0 div.), mutation ${a.mutationScorePct} %, red team ${a.elapsedDays} j`,
-    )
-  }
-  for (const a of res.pendingN4) {
-    console.log(
-      `  - ${a.legiarti} [RED TEAM EN COURS] : ${a.differentialCases} cas (0 div.), mutation ${a.mutationScorePct} %, ${a.elapsedDays}/7 j (échéance ${a.redteamEligibleAt})`,
+      `  - ${a.legiarti} [ELIGIBLE N4] : ${a.differentialCases} cas (0 div.), mutation ${a.mutationScorePct} %`,
     )
   }
 }

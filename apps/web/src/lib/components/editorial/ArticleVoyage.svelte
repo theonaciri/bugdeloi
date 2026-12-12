@@ -53,7 +53,7 @@ const STEPS: { level: Level; verb: string; line: string; who: Who[] }[] = [
   {
     level: 'N4',
     verb: 'Éprouver',
-    line: '10 000 foyers fictifs comparés à un autre calculateur, puis 7 jours ouverts à qui veut trouver une faille.',
+    line: '10 000 foyers fictifs comparés à un autre calculateur, puis une red team toujours ouverte à qui veut trouver une faille.',
     who: ['machine', 'tous'],
   },
 ]

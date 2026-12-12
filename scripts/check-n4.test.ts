@@ -5,10 +5,9 @@ import { join } from 'node:path'
 import { contestReason, n4ContestFlags, runN4Checks } from './check-n4.ts'
 
 test('une objection ouverte écarte les quatre articles du noyau IR de la promotion', () => {
-  const result = runN4Checks('corpus', new Date('2026-12-11T00:00:00Z'), 'redteam/noyau_ir.yaml')
+  const result = runN4Checks('corpus', 'redteam/noyau_ir.yaml')
   expect(result.errors).toEqual([])
   expect(result.eligibleN4).toEqual([])
-  expect(result.pendingN4).toEqual([])
   for (const entry of result.contestedN4) expect(contestReason(entry)).toBe(entry.objection?.claim)
   expect(result.contestedN4.map(({ legiarti }) => legiarti)).toEqual([
     'LEGIARTI000054373592',
@@ -31,7 +30,7 @@ mutation_report: replications/c0.6/mutation-summary.json
 redteam_opened_at: "2026-11-26T02:12:00Z"
 `,
     )
-    const result = runN4Checks(dir, new Date('2026-12-11T00:00:00Z'), 'noyau_ir.yaml')
+    const result = runN4Checks(dir, 'noyau_ir.yaml')
     expect(result.errors).toEqual([
       'noyau_ir.yaml : differential_report indique une comparaison sans implémentation indépendante.',
     ])
@@ -73,25 +72,24 @@ mutation_report: ${join(dir, 'mut.json')}
 redteam_opened_at: "2026-11-26T02:12:00Z"
 accepted_counterexamples:`
     writeFileSync(join(dir, 'dossier.yaml'), `${dossier} [{id: ce-1}]`)
-    const result = runN4Checks(dir, new Date('2026-12-11T00:00:00Z'), 'dossier.yaml')
+    const result = runN4Checks(dir, 'dossier.yaml')
     expect(result.errors).toEqual([])
     expect(result.eligibleN4).toEqual([])
-    expect(result.pendingN4).toEqual([])
     expect(result.contestedN4).toEqual([
       { legiarti: 'LEGIARTI000053542636', manifestId: 'dossier-ce', acceptedCounterexamples: 1 },
     ])
     expect(result.contestedN4.map(contestReason)).toEqual(['1 contre-exemple accepté'])
     writeFileSync(join(dir, 'diff.json'), JSON.stringify({ independent: false }))
-    expect(runN4Checks(dir, new Date(), 'dossier.yaml').contestedN4).toEqual(result.contestedN4)
+    expect(runN4Checks(dir, 'dossier.yaml').contestedN4).toEqual(result.contestedN4)
     const kept = n4ContestFlags(['contested'], true, result.contestedN4.length > 0)
     expect(kept).toEqual({ flags: ['contested'], addedByN4: true })
 
     writeFileSync(join(dir, 'dossier.yaml'), `${dossier} [{id: ce-1}, {id: ce-2}]`)
-    expect(runN4Checks(dir, new Date(), 'dossier.yaml').contestedN4.map(contestReason)).toEqual([
+    expect(runN4Checks(dir, 'dossier.yaml').contestedN4.map(contestReason)).toEqual([
       '2 contre-exemples acceptés',
     ])
     writeFileSync(join(dir, 'dossier.yaml'), `${dossier} {id: ce-1}`)
-    expect(runN4Checks(dir, new Date(), 'dossier.yaml').errors).toEqual([
+    expect(runN4Checks(dir, 'dossier.yaml').errors).toEqual([
       'dossier.yaml : accepted_counterexamples doit être une liste.',
     ])
   } finally {

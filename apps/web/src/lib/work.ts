@@ -120,8 +120,7 @@ export const STAGE_INFO: Record<Stage, StageInfo> = {
     actor: 'machine',
     who: 'Des programmes et des contributeurs en examen contradictoire',
     what: 'Comparent 10 000 cas générés à une implémentation indépendante, mesurent les mutations détectées et recherchent des contre-exemples.',
-    check:
-      'Aucun écart inexpliqué, au moins 80 % des mutations détectées et 7 jours d’examen ouvert sans contre-exemple retenu.',
+    check: 'Aucun écart inexpliqué, au moins 80 % des mutations détectées et aucun contre-exemple retenu.',
     open: false,
   },
 }

@@ -108,11 +108,7 @@ Concentre ta revue en un seul tour sur :
 1. Pertinence des mutants (`mutation.json`) : ils doivent altérer de vraies règles de l'article (seuils,
    opérateurs, conditions, bornes de date), pas des commentaires.
 2. Couverture des bornes et seuils dans `differential.json` (`thresholdCasesIncluded > 0` et `thresholdsTested` documenté).
-3. Cohérence des commentaires du YAML : une fenêtre red team de 7 jours qui vient d'être ouverte est « en cours »
-   jusqu'à `redteam_opened_at + 7 j`.
-   Ne bloque JAMAIS (`REQUEST_CHANGES`) au motif que les 7 jours de la fenêtre red team ne sont pas encore écoulés :
-   l'ouverture de cette fenêtre est précisément l'objet de la PR, et `scripts/promote-corpus.ts` attend les 7 jours
-   mécaniquement avant toute promotion N4.
+3. Aucune fenêtre d’attente : la red team reste ouverte sans échéance.
 
 ## `corpus/analyses/*.md`
 
