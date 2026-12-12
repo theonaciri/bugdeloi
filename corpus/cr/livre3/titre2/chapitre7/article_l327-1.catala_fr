@@ -1,0 +1,72 @@
+#### Article L327-1|LEGIARTI000006841186
+
+Les entreprises d'assurances tenues à un titre quelconque à indemniser les dommages à un véhicule dont un rapport d'expertise fait apparaître que le montant des réparations est supérieur à la valeur de la chose assurée au moment du sinistre doivent dans les quinze jours suivant la remise du rapport d'expertise proposer une indemnisation en perte totale avec cession du véhicule à l'assureur. Le propriétaire du véhicule dispose de trente jours pour donner sa réponse.
+
+Interface `RouteL327_1@v1`.
+
+```catala
+déclaration champ d'application RouteL327_1:
+  entrée date_d_application contenu date
+  entrée assureur_tenu_indemniser contenu booléen
+  entrée reparations_superieures_valeur contenu booléen
+  entrée jours_avant_proposition contenu entier
+  résultat proposition_obligatoire contenu booléen
+  résultat manquement_delai_proposition contenu booléen
+  résultat delai_reponse_proprietaire_jours contenu entier
+
+champ d'application RouteL327_1:
+  # Début de version LEGI 2003-06-13 · LEGIARTI000006841186
+  assertion date_d_application >= |2003-06-13|
+  # Article L327-1 | LEGIARTI000006841186@2003-06-13 — Les assureurs tenus d'indemniser les dommages à un véhicule dont le rapport d'expertise montre que les réparations dépassent la valeur de la chose assurée au moment du sinistre doivent, dans les quinze jours suivant la remise du rapport, proposer une indemnisation en perte totale avec cession du véhicule (constante 15 jours ; sortie proposition_obligatoire ; sortie manquement_delai_proposition si la proposition est tardive). Le propriétaire dispose de trente jours pour répondre (constante 30 jours ; sortie delai_reponse_proprietaire_jours). Le texte ne dit pas la conséquence d'un défaut de réponse : elle est traitée en L327-3. La valeur de la chose est fixée par arrêté, non ingéré. Aucune sanction ici.
+  assertion jours_avant_proposition >= 0
+  définition proposition_obligatoire égal à (assureur_tenu_indemniser) et (reparations_superieures_valeur)
+  définition manquement_delai_proposition égal à (assureur_tenu_indemniser) et (reparations_superieures_valeur) et (jours_avant_proposition > 15)
+  # Source : article L327-1 (LEGIARTI000006841186), voir le détail par alinéa ci-dessus.
+  définition delai_reponse_proprietaire_jours égal à 30
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL327_1:
+  proposition_dans_les_delais champ d'application RouteL327_1
+  quinze_jours_borne champ d'application RouteL327_1
+  seize_jours champ d'application RouteL327_1
+  reparations_inferieures champ d'application RouteL327_1
+  non_tenu_indemniser champ d'application RouteL327_1
+
+champ d'application TestRouteL327_1:
+  # L327-1 : rapport d'expertise établissant des réparations supérieures à la valeur, proposition faite dix jours après (dans les quinze jours). Cas d'essai synthétique.
+  définition proposition_dans_les_delais.date_d_application égal à |2003-06-13|
+  définition proposition_dans_les_delais.assureur_tenu_indemniser égal à vrai
+  définition proposition_dans_les_delais.reparations_superieures_valeur égal à vrai
+  définition proposition_dans_les_delais.jours_avant_proposition égal à 10
+  assertion proposition_dans_les_delais.proposition_obligatoire
+  assertion non proposition_dans_les_delais.manquement_delai_proposition
+  assertion (proposition_dans_les_delais.delai_reponse_proprietaire_jours = 30)
+  # L327-1 : proposition à quinze jours exactement, borne du délai : pas de manquement.
+  définition quinze_jours_borne.date_d_application égal à |2003-06-13|
+  définition quinze_jours_borne.assureur_tenu_indemniser égal à vrai
+  définition quinze_jours_borne.reparations_superieures_valeur égal à vrai
+  définition quinze_jours_borne.jours_avant_proposition égal à 15
+  assertion non quinze_jours_borne.manquement_delai_proposition
+  # L327-1 : proposition à seize jours, au-delà du délai de quinze jours (seule la durée change).
+  définition seize_jours.date_d_application égal à |2003-06-13|
+  définition seize_jours.assureur_tenu_indemniser égal à vrai
+  définition seize_jours.reparations_superieures_valeur égal à vrai
+  définition seize_jours.jours_avant_proposition égal à 16
+  assertion seize_jours.manquement_delai_proposition
+  # L327-1 : réparations non supérieures à la valeur de la chose assurée (seule condition changée, délai dépassé). Cas d'essai synthétique.
+  définition reparations_inferieures.date_d_application égal à |2003-06-13|
+  définition reparations_inferieures.assureur_tenu_indemniser égal à vrai
+  définition reparations_inferieures.reparations_superieures_valeur égal à faux
+  définition reparations_inferieures.jours_avant_proposition égal à 20
+  assertion non reparations_inferieures.proposition_obligatoire
+  assertion non reparations_inferieures.manquement_delai_proposition
+  # L327-1 : assureur non tenu d'indemniser (seule condition changée, délai dépassé). Cas d'essai synthétique.
+  définition non_tenu_indemniser.date_d_application égal à |2003-06-13|
+  définition non_tenu_indemniser.assureur_tenu_indemniser égal à faux
+  définition non_tenu_indemniser.reparations_superieures_valeur égal à vrai
+  définition non_tenu_indemniser.jours_avant_proposition égal à 20
+  assertion non non_tenu_indemniser.proposition_obligatoire
+  assertion non non_tenu_indemniser.manquement_delai_proposition
+```

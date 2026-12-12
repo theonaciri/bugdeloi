@@ -1,0 +1,65 @@
+#### Article L322-1-1|LEGIARTI000033436970
+
+Lorsque qu'une personne physique propriétaire d'un véhicule effectue une demande de certificat d'immatriculation, ce certificat est établi à son nom si cette personne est titulaire d'un permis de conduire correspondant à la catégorie du véhicule considéré. Si la personne physique propriétaire du véhicule n'est pas titulaire d'un permis de conduire correspondant à la catégorie du véhicule considéré, le certificat d'immatriculation est établi au nom d'une personne titulaire du permis de conduire requis, désignée par le propriétaire ou, si celui-ci est mineur, par son représentant légal. Dans ce cas, la personne désignée est inscrite en tant que titulaire du certificat d'immatriculation au sens des articles L. 121-2 et L. 121-3. Le propriétaire est également inscrit sur le certificat d'immatriculation. Les conditions d'application du présent article sont fixées par décret en Conseil d'Etat.
+
+Interface `RouteL322_1_1@v1`.
+
+```catala
+déclaration champ d'application RouteL322_1_1:
+  entrée date_d_application contenu date
+  entrée proprietaire_personne_physique contenu booléen
+  entrée titulaire_permis_categorie contenu booléen
+  entrée designation_faite contenu booléen
+  résultat certificat_au_nom_proprietaire contenu booléen
+  résultat certificat_au_nom_designe contenu booléen
+  résultat proprietaire_inscrit_en_plus contenu booléen
+
+champ d'application RouteL322_1_1:
+  # Début de version LEGI 2016-11-20 · LEGIARTI000033436970
+  assertion date_d_application >= |2016-11-20|
+  # Article L322-1-1 | LEGIARTI000033436970@2016-11-20 — Propriétaire personne physique : le certificat est établi à son nom s'il est titulaire du permis de la catégorie du véhicule (sortie certificat_au_nom_proprietaire). Sinon, le certificat est établi au nom d'un titulaire du permis requis, désigné par le propriétaire ou, s'il est mineur, par son représentant légal (entrée designation_faite) ; le propriétaire reste inscrit (sortie certificat_au_nom_designe, avec propriétaire inscrit en plus). TODO juridique : le texte ne dit pas au nom de qui le certificat est établi si aucune désignation n'est faite : cas VIDE à signaler, la sortie est alors fausse et non donnée. Conditions d'application renvoyées à un décret en Conseil d'État, non modélisées. Renvoi aux articles L121-2 et L121-3 (titulaire du certificat), non ingérés ici.
+  définition certificat_au_nom_proprietaire égal à (proprietaire_personne_physique) et (titulaire_permis_categorie)
+  définition certificat_au_nom_designe égal à (proprietaire_personne_physique) et (non (titulaire_permis_categorie)) et (designation_faite)
+  définition proprietaire_inscrit_en_plus égal à (proprietaire_personne_physique) et (non (titulaire_permis_categorie))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL322_1_1:
+  proprietaire_titulaire champ d'application RouteL322_1_1
+  designation_sans_permis champ d'application RouteL322_1_1
+  sans_permis_sans_designation champ d'application RouteL322_1_1
+  hors_personne_physique champ d'application RouteL322_1_1
+
+champ d'application TestRouteL322_1_1:
+  # L322-1-1 al. 1 : propriétaire personne physique titulaire du permis de la catégorie du véhicule : certificat à son nom. Cas d'essai synthétique.
+  définition proprietaire_titulaire.date_d_application égal à |2016-11-20|
+  définition proprietaire_titulaire.proprietaire_personne_physique égal à vrai
+  définition proprietaire_titulaire.titulaire_permis_categorie égal à vrai
+  définition proprietaire_titulaire.designation_faite égal à faux
+  assertion proprietaire_titulaire.certificat_au_nom_proprietaire
+  assertion non proprietaire_titulaire.certificat_au_nom_designe
+  # L322-1-1 al. 2 : propriétaire sans permis de la catégorie, désignation d'un titulaire du permis : certificat au nom du désigné. Cas d'essai synthétique.
+  définition designation_sans_permis.date_d_application égal à |2016-11-20|
+  définition designation_sans_permis.proprietaire_personne_physique égal à vrai
+  définition designation_sans_permis.titulaire_permis_categorie égal à faux
+  définition designation_sans_permis.designation_faite égal à vrai
+  assertion designation_sans_permis.certificat_au_nom_designe
+  assertion non designation_sans_permis.certificat_au_nom_proprietaire
+  assertion designation_sans_permis.proprietaire_inscrit_en_plus
+  # L322-1-1 al. 2 : propriétaire sans permis et sans désignation (seule condition désignation vraie/fausse changée) : le certificat n'est ni au nom du propriétaire ni au nom du désigné. Le texte ne prévoit pas le cas sans désignation : seuls les deux cas établis sont testés.
+  définition sans_permis_sans_designation.date_d_application égal à |2016-11-20|
+  définition sans_permis_sans_designation.proprietaire_personne_physique égal à vrai
+  définition sans_permis_sans_designation.titulaire_permis_categorie égal à faux
+  définition sans_permis_sans_designation.designation_faite égal à faux
+  assertion non sans_permis_sans_designation.certificat_au_nom_proprietaire
+  assertion non sans_permis_sans_designation.certificat_au_nom_designe
+  # L322-1-1 : propriétaire qui n'est pas une personne physique (seule condition changée) : l'article ne s'applique pas.
+  définition hors_personne_physique.date_d_application égal à |2016-11-20|
+  définition hors_personne_physique.proprietaire_personne_physique égal à faux
+  définition hors_personne_physique.titulaire_permis_categorie égal à faux
+  définition hors_personne_physique.designation_faite égal à vrai
+  assertion non hors_personne_physique.certificat_au_nom_proprietaire
+  assertion non hors_personne_physique.certificat_au_nom_designe
+  assertion non hors_personne_physique.proprietaire_inscrit_en_plus
+```

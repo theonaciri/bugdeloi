@@ -1,0 +1,77 @@
+#### Article L322-2|LEGIARTI000020241987
+
+Préalablement à la vente d'un véhicule d'occasion, le propriétaire est tenu de remettre à l'acquéreur un certificat établi depuis moins de quinze jours par l'autorité administrative compétente et attestant qu'il n'a pas été fait opposition au transfert du certificat d'immatriculation dudit véhicule en application des dispositions législatives en vigueur.
+
+Interface `RouteL322_2@v1`.
+
+```catala
+déclaration champ d'application RouteL322_2:
+  entrée date_d_application contenu date
+  entrée vente_occasion contenu booléen
+  entrée certificat_remis contenu booléen
+  entrée jours_depuis_certificat contenu entier
+  entrée aucune_opposition contenu booléen
+  résultat manquement_remise_certificat contenu booléen
+
+champ d'application RouteL322_2:
+  # Début de version LEGI 2009-04-15 · LEGIARTI000020241987
+  assertion date_d_application >= |2009-04-15|
+  # Article L322-2 | LEGIARTI000020241987@2009-04-15 — Vente d'un véhicule d'occasion : le vendeur remet à l'acquéreur, avant la vente, un certificat établi depuis moins de quinze jours (constante 15 jours, ce texte) attestant qu'il n'y a pas d'opposition au transfert du certificat d'immatriculation. Entrées certificat_remis, jours_depuis_certificat, aucune_opposition. Sortie manquement_remise_certificat : manquement si le certificat manque, a plus de quinze jours, ou atteste une opposition. Pas de sanction dans ce texte.
+  assertion jours_depuis_certificat >= 0
+  définition manquement_remise_certificat égal à (vente_occasion) et (non ((certificat_remis) et (jours_depuis_certificat < 15) et (aucune_opposition)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL322_2:
+  certificat_14_jours champ d'application RouteL322_2
+  certificat_15_jours champ d'application RouteL322_2
+  certificat_jour_meme champ d'application RouteL322_2
+  certificat_non_remis champ d'application RouteL322_2
+  opposition_attestee champ d'application RouteL322_2
+  hors_vente_occasion champ d'application RouteL322_2
+
+champ d'application TestRouteL322_2:
+  # L322-2 : certificat établi depuis moins de quinze jours, sans opposition : remise conforme. Cas d'essai synthétique : 14 jours.
+  définition certificat_14_jours.date_d_application égal à |2009-04-15|
+  définition certificat_14_jours.vente_occasion égal à vrai
+  définition certificat_14_jours.certificat_remis égal à vrai
+  définition certificat_14_jours.jours_depuis_certificat égal à 14
+  définition certificat_14_jours.aucune_opposition égal à vrai
+  assertion non certificat_14_jours.manquement_remise_certificat
+  # L322-2 : « depuis moins de quinze jours » : à 15 jours, le certificat n'est plus conforme (seule la durée change).
+  définition certificat_15_jours.date_d_application égal à |2009-04-15|
+  définition certificat_15_jours.vente_occasion égal à vrai
+  définition certificat_15_jours.certificat_remis égal à vrai
+  définition certificat_15_jours.jours_depuis_certificat égal à 15
+  définition certificat_15_jours.aucune_opposition égal à vrai
+  assertion certificat_15_jours.manquement_remise_certificat
+  # L322-2 : certificat établi le jour même de la vente, sans opposition. Cas d'essai synthétique.
+  définition certificat_jour_meme.date_d_application égal à |2009-04-15|
+  définition certificat_jour_meme.vente_occasion égal à vrai
+  définition certificat_jour_meme.certificat_remis égal à vrai
+  définition certificat_jour_meme.jours_depuis_certificat égal à 0
+  définition certificat_jour_meme.aucune_opposition égal à vrai
+  assertion non certificat_jour_meme.manquement_remise_certificat
+  # L322-2 : certificat non remis à l'acquéreur (seule condition changée). Cas d'essai synthétique.
+  définition certificat_non_remis.date_d_application égal à |2009-04-15|
+  définition certificat_non_remis.vente_occasion égal à vrai
+  définition certificat_non_remis.certificat_remis égal à faux
+  définition certificat_non_remis.jours_depuis_certificat égal à 1
+  définition certificat_non_remis.aucune_opposition égal à vrai
+  assertion certificat_non_remis.manquement_remise_certificat
+  # L322-2 : certificat attestant une opposition au transfert (seule condition changée). Cas d'essai synthétique.
+  définition opposition_attestee.date_d_application égal à |2009-04-15|
+  définition opposition_attestee.vente_occasion égal à vrai
+  définition opposition_attestee.certificat_remis égal à vrai
+  définition opposition_attestee.jours_depuis_certificat égal à 1
+  définition opposition_attestee.aucune_opposition égal à faux
+  assertion opposition_attestee.manquement_remise_certificat
+  # L322-2 : vente d'un véhicule neuf, hors champ du texte (seule condition changée). Cas d'essai synthétique.
+  définition hors_vente_occasion.date_d_application égal à |2009-04-15|
+  définition hors_vente_occasion.vente_occasion égal à faux
+  définition hors_vente_occasion.certificat_remis égal à faux
+  définition hors_vente_occasion.jours_depuis_certificat égal à 1
+  définition hors_vente_occasion.aucune_opposition égal à vrai
+  assertion non hors_vente_occasion.manquement_remise_certificat
+```

@@ -1,0 +1,76 @@
+#### Article L317-2|LEGIARTI000006841101
+
+I. - Le fait de faire usage d'une plaque ou d'une inscription, exigée par les règlements en vigueur et apposée sur un véhicule à moteur ou une remorque, portant un numéro, un nom ou un domicile faux ou supposé est puni de cinq ans d'emprisonnement et de 3 750 euros d'amende. II. - Toute personne coupable de cette infraction encourt également les peines complémentaires suivantes : 1° La suspension, pour une durée de trois ans au plus, du permis de conduire, cette suspension pouvant être limitée à la conduite en dehors de l'activité professionnelle ; 2° La confiscation du véhicule. III. - Ce délit donne lieu de plein droit à la réduction de la moitié du nombre maximal de points du permis de conduire.
+
+Interface `RouteL317_2@v1`.
+
+```catala
+déclaration champ d'application RouteL317_2:
+  entrée date_d_application contenu date
+  entrée plaque_exigee_apposee contenu booléen
+  entrée plaque_fausse_ou_supposee contenu booléen
+  entrée limitation_suspension_hors_pro contenu booléen
+  résultat delit contenu booléen
+  résultat emprisonnement_ans contenu entier
+  résultat amende contenu argent
+  résultat suspension_plafond_ans contenu entier
+  résultat suspension_limitee_hors_pro contenu booléen
+  résultat confiscation_encourue contenu booléen
+  résultat reduction_points_moitie contenu booléen
+
+champ d'application RouteL317_2:
+  # Début de version LEGI 2003-06-13 · LEGIARTI000006841101
+  assertion date_d_application >= |2003-06-13|
+  # Article L317-2 | LEGIARTI000006841101@2003-06-13 — I : faire usage d'une plaque ou inscription exigée par les règlements, apposée sur un véhicule ou une remorque, portant un numéro, un nom ou un domicile faux ou supposé : cinq ans d'emprisonnement et 3 750 € d'amende (chiffres du I). II : peines complémentaires encourues : suspension du permis pour trois ans au plus, limitable hors activité professionnelle (entrée) ; confiscation du véhicule. III : réduction de moitié du nombre maximal de points, de plein droit. Les plafonds sont des caps.
+  définition delit égal à plaque_exigee_apposee et plaque_fausse_ou_supposee
+  définition emprisonnement_ans égal à si (plaque_exigee_apposee et plaque_fausse_ou_supposee) alors 5 sinon 0
+  définition amende égal à si (plaque_exigee_apposee et plaque_fausse_ou_supposee) alors 3 750 € sinon 0 €
+  # Source : article L317-2 (LEGIARTI000006841101), voir le détail par alinéa ci-dessus.
+  définition suspension_plafond_ans égal à si (plaque_exigee_apposee et plaque_fausse_ou_supposee) alors 3 sinon 0
+  définition suspension_limitee_hors_pro égal à (plaque_exigee_apposee et plaque_fausse_ou_supposee) et limitation_suspension_hors_pro
+  définition confiscation_encourue égal à (plaque_exigee_apposee et plaque_fausse_ou_supposee)
+  définition reduction_points_moitie égal à (plaque_exigee_apposee et plaque_fausse_ou_supposee)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL317_2:
+  cas_complet champ d'application RouteL317_2
+  cas_plaque_non_fausse champ d'application RouteL317_2
+  cas_plaque_non_exigee champ d'application RouteL317_2
+  cas_hors_limitation champ d'application RouteL317_2
+
+champ d'application TestRouteL317_2:
+  # Cas d'essai synthétique : plaque exigée, apposée, portant un numéro faux ou supposé ; 5 ans et 3 750 € (I), suspension de 3 ans au plus limitable hors activité professionnelle et confiscation (II), réduction de moitié des points (III).
+  définition cas_complet.date_d_application égal à |2003-06-13|
+  définition cas_complet.plaque_exigee_apposee égal à vrai
+  définition cas_complet.plaque_fausse_ou_supposee égal à vrai
+  définition cas_complet.limitation_suspension_hors_pro égal à vrai
+  assertion cas_complet.delit
+  assertion cas_complet.emprisonnement_ans = 5
+  assertion cas_complet.amende = 3 750 €
+  assertion cas_complet.suspension_plafond_ans = 3
+  assertion cas_complet.suspension_limitee_hors_pro
+  assertion cas_complet.confiscation_encourue
+  assertion cas_complet.reduction_points_moitie
+  # Cas d'essai synthétique : plaque exigée et apposée, mais portant un numéro exact ; aucune infraction de cet article.
+  définition cas_plaque_non_fausse.date_d_application égal à |2003-06-13|
+  définition cas_plaque_non_fausse.plaque_exigee_apposee égal à vrai
+  définition cas_plaque_non_fausse.plaque_fausse_ou_supposee égal à faux
+  définition cas_plaque_non_fausse.limitation_suspension_hors_pro égal à vrai
+  assertion non cas_plaque_non_fausse.delit
+  assertion cas_plaque_non_fausse.emprisonnement_ans = 0
+  # Cas d'essai synthétique : plaque fausse, mais non exigée par les règlements ; le premier alinéa du I ne vise pas cette inscription.
+  définition cas_plaque_non_exigee.date_d_application égal à |2003-06-13|
+  définition cas_plaque_non_exigee.plaque_exigee_apposee égal à faux
+  définition cas_plaque_non_exigee.plaque_fausse_ou_supposee égal à vrai
+  définition cas_plaque_non_exigee.limitation_suspension_hors_pro égal à vrai
+  assertion non cas_plaque_non_exigee.delit
+  # Cas d'essai synthétique : délit de plaque fausse, suspension non limitée à la conduite hors activité professionnelle.
+  définition cas_hors_limitation.date_d_application égal à |2003-06-13|
+  définition cas_hors_limitation.plaque_exigee_apposee égal à vrai
+  définition cas_hors_limitation.plaque_fausse_ou_supposee égal à vrai
+  définition cas_hors_limitation.limitation_suspension_hors_pro égal à faux
+  assertion cas_hors_limitation.delit
+  assertion non cas_hors_limitation.suspension_limitee_hors_pro
+```
