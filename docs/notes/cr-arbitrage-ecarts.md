@@ -2,8 +2,8 @@
 
 138 articles dont la traduction et la référence différaient ont été examinés par des agents `claude-haiku-5-5`. Ce sont des avis de LLM : aucun n'est un marqueur de preuve ni un constat qualifié.
 
-- Traduction corrigée : 46 articles.
-- Correction proposée mais non retenue : 7.
+- Traduction corrigée : 47 articles.
+- Correction proposée mais non retenue : 6.
 - Ambiguïté signalée : 15.
 - Erreur de la référence : 5.
 - Convention (le texte ne fixe pas la valeur) : 65.
@@ -28,7 +28,6 @@
 
 ## Corrections non retenues (à relire)
 
-- **R222-2** : « Un tel permis » désigne le permis UE ou EEE : la traduction rend l'échange obligatoire pour un titulaire d'un permis non européen, ce que le texte exclut. Le correctif ajoute seulement cette condition aux deux règles concernées. Texte : « L'échange d'un tel permis de conduire contre le permis français est obligatoire lorsque son titulaire a commis, sur le territoire français, une infraction au présent code ayant entraîné une mesure de restriction, de suspension, de retrait du droit de conduire ou de retrait de points. »
 - **R312-3** : La majoration sortie par la traduction (0,8 × excédent / 32) n'est pas plafonnée : elle vaut 9,37 et 3,82 dans les exemples, au-delà de 1,5 quelle que soit la lecture du plafond. La majoration est plafonnée à 0,2, lecture déjà retenue dans la traduction pour le coefficient ; le coefficient reste inchangé. Texte : « sans pouvoir être supérieur à 1,5 »
 - **R313-22** : La sanction ne suppose pas que le projecteur soit installé, alors que « faire usage de ces appareils » le suppose ; la permission était en outre liée à l'installation au lieu d'exclure l'usage sanctionné, comme l'annonce l'en-tête (« faculté sans sanction »). Les deux définitions sont corrigées. Texte : « Le fait pour tout conducteur de faire usage de ces appareils sur les voies ouvertes à la circulation publique dans des conditions autres que le travail de nuit est puni »
 - **R317-8** : La traduction soumet les remorques et semi-remorques à l'obligation de deux plaques, et étend aux remorques les exceptions prévues pour les véhicules à moteur ; le I ne vise que les véhicules à moteur, et le II prévoit une seule plaque arrière pour les remorques. Les deux définitions sont restreintes aux véhicules à moteur ; le reste des écarts relève de la présentation (les sorties manquement et exception ne reprennent pas les points III et VI). Texte : « Tout véhicule à moteur, à l'exception des matériels de travaux publics doit être muni de deux plaques d'immatriculation »
