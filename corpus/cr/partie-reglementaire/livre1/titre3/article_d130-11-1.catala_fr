@@ -1,0 +1,126 @@
+#### Article D130-11-1|LEGIARTI000051908215
+
+I.-La demande d'avis préalable à l'installation d'un appareil de contrôle automatique ayant fait l'objet d'une homologation, prévue au cinquième alinéa de l'article L. 130-9, est déposée par le gestionnaire de voirie auprès du préfet du département du lieu d'installation de l'appareil ou à Paris, du préfet de police. La demande est accompagnée : 1° D'un rapport de présentation dans lequel sont exposées les finalités du projet d'installation au regard des objectifs de contrôle des règles de sécurité routière ; 2° D'une étude d'accidentalité dressant un état des lieux de l'accidentalité sur la voie où l'installation de l'appareil est envisagée, ainsi que sur l'ensemble du réseau routier relevant de la compétence du demandeur. L'autorité mentionnée au premier alinéa rend son avis après consultation de la commission départementale de la sécurité routière. II.-L'autorité mentionnée au premier alinéa du I dispose d'un délai de trois mois pour rendre son avis à compter de la réception du dossier de demande d'avis. En l'absence d'avis exprimé au terme de ce délai, son avis est réputé défavorable. Lorsque l'autorité mentionnée au premier alinéa du I constate que le dossier de demande d'avis n'est pas complet ou ne comporte pas les éléments suffisants pour en poursuivre l'examen, elle dispose d'un délai de deux mois à compter de la réception du dossier pour inviter le demandeur à le compléter. Le délai de trois mois mentionné au premier alinéa du présent II est suspendu jusqu'à la réception de la totalité des pièces et informations demandées.
+
+Interface `RouteD130_11_1@v1`.
+
+```catala
+déclaration champ d'application RouteD130_11_1:
+  entrée date_d_application contenu date
+  entrée rapport_presente contenu booléen
+  entrée etude_accidentalite contenu booléen
+  entrée avis_exprime contenu booléen
+  entrée completion_demandee contenu booléen
+  entrée mois_depuis_reception contenu entier
+  entrée mois_suspendus contenu entier
+  résultat dossier_recevable_pour_examen contenu booléen
+  résultat avis_reputé_defavorable contenu booléen
+  résultat completion_demandee_a_temps contenu booléen
+
+champ d'application RouteD130_11_1:
+  # Début de version LEGI 2025-07-17 · LEGIARTI000051908215
+  assertion date_d_application >= |2025-07-17|
+  # Article D130-11-1 | LEGIARTI000051908215@2025-07-17 — I : la demande d'avis préalable à l'installation d'un appareil de contrôle automatique homologué (L. 130-9) est déposée par le gestionnaire de voirie et comporte 1° un rapport de présentation et 2° une étude d'accidentalité : ces deux pièces sont calculées. L'avis est rendu après consultation de la commission départementale : son contenu (favorable ou non) n'est pas calculable, il est une entrée. II : délai de trois mois à compter de la réception, constante du texte ; à défaut d'avis, avis réputé défavorable (calculé, délai suspendu jusqu'à réception des pièces, entrée mois_suspendus). Demande de compléter le dossier dans deux mois à compter de la réception (constante du texte, calculée). Reste non modélisé : la distinction entre dossier complet et insuffisant, et la consultation de la commission (non calculables).
+  assertion mois_depuis_reception >= 0 et mois_suspendus >= 0
+  définition dossier_recevable_pour_examen égal à rapport_presente et etude_accidentalite
+  définition avis_reputé_defavorable égal à non avis_exprime et (mois_depuis_reception - mois_suspendus) >= 3
+  # Source : article D130-11-1 (LEGIARTI000051908215), voir le détail par alinéa ci-dessus.
+  définition completion_demandee_a_temps égal à completion_demandee et mois_depuis_reception <= 2
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteD130_11_1:
+  cas_defavorable_a_3_mois champ d'application RouteD130_11_1
+  cas_pas_encore_2_mois champ d'application RouteD130_11_1
+  cas_suspendu_4_mois champ d'application RouteD130_11_1
+  cas_sans_suspension_4_mois champ d'application RouteD130_11_1
+  cas_avis_exprime_5_mois champ d'application RouteD130_11_1
+  cas_completion_a_2_mois champ d'application RouteD130_11_1
+  cas_completion_a_3_mois champ d'application RouteD130_11_1
+  cas_dossier_complet_pieces champ d'application RouteD130_11_1
+  cas_sans_etude champ d'application RouteD130_11_1
+
+champ d'application TestRouteD130_11_1:
+  # II : absence d'avis au terme des trois mois (constante du texte), délai non suspendu.
+  définition cas_defavorable_a_3_mois.date_d_application égal à |2025-07-17|
+  définition cas_defavorable_a_3_mois.rapport_presente égal à faux
+  définition cas_defavorable_a_3_mois.etude_accidentalite égal à faux
+  définition cas_defavorable_a_3_mois.avis_exprime égal à faux
+  définition cas_defavorable_a_3_mois.completion_demandee égal à faux
+  définition cas_defavorable_a_3_mois.mois_depuis_reception égal à 3
+  définition cas_defavorable_a_3_mois.mois_suspendus égal à 0
+  assertion cas_defavorable_a_3_mois.avis_reputé_defavorable
+  # II : deux mois, avant le terme des trois mois.
+  définition cas_pas_encore_2_mois.date_d_application égal à |2025-07-17|
+  définition cas_pas_encore_2_mois.rapport_presente égal à faux
+  définition cas_pas_encore_2_mois.etude_accidentalite égal à faux
+  définition cas_pas_encore_2_mois.avis_exprime égal à faux
+  définition cas_pas_encore_2_mois.completion_demandee égal à faux
+  définition cas_pas_encore_2_mois.mois_depuis_reception égal à 2
+  définition cas_pas_encore_2_mois.mois_suspendus égal à 0
+  assertion non cas_pas_encore_2_mois.avis_reputé_defavorable
+  # II : deux mois de suspension ; seuls trois mois après suspension comptent : pas encore au terme.
+  définition cas_suspendu_4_mois.date_d_application égal à |2025-07-17|
+  définition cas_suspendu_4_mois.rapport_presente égal à faux
+  définition cas_suspendu_4_mois.etude_accidentalite égal à faux
+  définition cas_suspendu_4_mois.avis_exprime égal à faux
+  définition cas_suspendu_4_mois.completion_demandee égal à faux
+  définition cas_suspendu_4_mois.mois_depuis_reception égal à 4
+  définition cas_suspendu_4_mois.mois_suspendus égal à 2
+  assertion non cas_suspendu_4_mois.avis_reputé_defavorable
+  # II : même délai sans suspension, seule la suspension change par rapport au cas précédent.
+  définition cas_sans_suspension_4_mois.date_d_application égal à |2025-07-17|
+  définition cas_sans_suspension_4_mois.rapport_presente égal à faux
+  définition cas_sans_suspension_4_mois.etude_accidentalite égal à faux
+  définition cas_sans_suspension_4_mois.avis_exprime égal à faux
+  définition cas_sans_suspension_4_mois.completion_demandee égal à faux
+  définition cas_sans_suspension_4_mois.mois_depuis_reception égal à 4
+  définition cas_sans_suspension_4_mois.mois_suspendus égal à 0
+  assertion cas_sans_suspension_4_mois.avis_reputé_defavorable
+  # II : un avis exprimé exclut l'avis réputé défavorable.
+  définition cas_avis_exprime_5_mois.date_d_application égal à |2025-07-17|
+  définition cas_avis_exprime_5_mois.rapport_presente égal à faux
+  définition cas_avis_exprime_5_mois.etude_accidentalite égal à faux
+  définition cas_avis_exprime_5_mois.avis_exprime égal à vrai
+  définition cas_avis_exprime_5_mois.completion_demandee égal à faux
+  définition cas_avis_exprime_5_mois.mois_depuis_reception égal à 5
+  définition cas_avis_exprime_5_mois.mois_suspendus égal à 0
+  assertion non cas_avis_exprime_5_mois.avis_reputé_defavorable
+  # II : demande de compléter le dossier dans deux mois à compter de la réception.
+  définition cas_completion_a_2_mois.date_d_application égal à |2025-07-17|
+  définition cas_completion_a_2_mois.rapport_presente égal à faux
+  définition cas_completion_a_2_mois.etude_accidentalite égal à faux
+  définition cas_completion_a_2_mois.avis_exprime égal à faux
+  définition cas_completion_a_2_mois.completion_demandee égal à vrai
+  définition cas_completion_a_2_mois.mois_depuis_reception égal à 2
+  définition cas_completion_a_2_mois.mois_suspendus égal à 0
+  assertion cas_completion_a_2_mois.completion_demandee_a_temps
+  # II : trois mois, au-delà du délai de deux mois.
+  définition cas_completion_a_3_mois.date_d_application égal à |2025-07-17|
+  définition cas_completion_a_3_mois.rapport_presente égal à faux
+  définition cas_completion_a_3_mois.etude_accidentalite égal à faux
+  définition cas_completion_a_3_mois.avis_exprime égal à faux
+  définition cas_completion_a_3_mois.completion_demandee égal à vrai
+  définition cas_completion_a_3_mois.mois_depuis_reception égal à 3
+  définition cas_completion_a_3_mois.mois_suspendus égal à 0
+  assertion non cas_completion_a_3_mois.completion_demandee_a_temps
+  # I : rapport de présentation (1°) et étude d'accidentalité (2°) joints.
+  définition cas_dossier_complet_pieces.date_d_application égal à |2025-07-17|
+  définition cas_dossier_complet_pieces.rapport_presente égal à vrai
+  définition cas_dossier_complet_pieces.etude_accidentalite égal à vrai
+  définition cas_dossier_complet_pieces.avis_exprime égal à faux
+  définition cas_dossier_complet_pieces.completion_demandee égal à faux
+  définition cas_dossier_complet_pieces.mois_depuis_reception égal à 0
+  définition cas_dossier_complet_pieces.mois_suspendus égal à 0
+  assertion cas_dossier_complet_pieces.dossier_recevable_pour_examen
+  # I : étude d'accidentalité absente, seule la pièce change.
+  définition cas_sans_etude.date_d_application égal à |2025-07-17|
+  définition cas_sans_etude.rapport_presente égal à vrai
+  définition cas_sans_etude.etude_accidentalite égal à faux
+  définition cas_sans_etude.avis_exprime égal à faux
+  définition cas_sans_etude.completion_demandee égal à faux
+  définition cas_sans_etude.mois_depuis_reception égal à 0
+  définition cas_sans_etude.mois_suspendus égal à 0
+  assertion non cas_sans_etude.dossier_recevable_pour_examen
+```

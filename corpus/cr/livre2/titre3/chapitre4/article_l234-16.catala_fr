@@ -1,0 +1,82 @@
+#### Article L234-16|LEGIARTI000039099674
+
+I. - Le fait de contrevenir à l'interdiction prononcée sur le fondement du 7° de l'article L. 234-2, du 8° du II de l'article L. 234-8 ou de l'article L. 234-13 est puni de deux ans d'emprisonnement et de 4 500 € d'amende. II. - Toute personne coupable de l'infraction prévue au I encourt également les peines complémentaires suivantes : 1° L'interdiction de conduire certains véhicules terrestres à moteur, y compris ceux pour la conduite desquels le permis de conduire n'est pas exigé, pendant une durée de cinq ans au plus ; 2° L'annulation du permis de conduire avec interdiction de solliciter la délivrance d'un nouveau permis pendant trois ans au plus ; 3° La peine de travail d'intérêt général selon les modalités prévues à l'article 131-8 du code pénal et selon les conditions prévues aux articles 131-22 à 131-24 du même code et à l'article L. 122-1 du code de la justice pénale des mineurs. III. - Toute personne coupable, en état de récidive au sens de l'article 132-10 du code pénal, de l'infraction prévue au I du présent article encourt également la confiscation obligatoire du véhicule dont elle s'est servie pour commettre l'infraction, si elle en est le propriétaire. La juridiction peut toutefois ne pas prononcer cette peine, par une décision spécialement motivée.
+
+Interface `RouteL234_16@v1`.
+
+```catala
+déclaration champ d'application RouteL234_16:
+  entrée date_d_application contenu date
+  entrée contrevient_interdiction contenu booléen
+  entrée est_recidiviste contenu booléen
+  entrée est_proprietaire_vehicule contenu booléen
+  entrée decision_motivee_ne_pas_confisquer contenu booléen
+  résultat delit contenu booléen
+  résultat emprisonnement_ans contenu entier
+  résultat amende contenu argent
+  résultat interdiction_vehicules_plafond_ans contenu entier
+  résultat annulation_permis_plafond_ans contenu entier
+  résultat tig_encourue contenu booléen
+  résultat confiscation_obligatoire contenu booléen
+
+champ d'application RouteL234_16:
+  # Début de version LEGI 2021-09-30 · LEGIARTI000039099674
+  assertion date_d_application >= |2021-09-30|
+  # Article L234-16 | LEGIARTI000039099674@2021-09-30 — I : contravention à l'interdiction prononcée sur le fondement du 7° de L. 234-2, du 8° du II de L. 234-8 ou de L. 234-13 : deux ans d'emprisonnement et 4 500 euros d'amende (chiffres fixés par le I). II : peines complémentaires encourues : interdiction de conduire certains véhicules pour cinq ans au plus, annulation du permis avec interdiction de nouveau permis pour trois ans au plus, travail d'intérêt général (renvoi au code pénal 131-8, 131-22 à 131-24 et au CJPM L. 122-1, non calculé). III : en récidive, confiscation obligatoire si le condamné est propriétaire, que la juridiction peut écarter par décision spécialement motivée (entrée decision_motivee_ne_pas_confisquer). Les plafonds sont des caps ; la durée réelle relève de la juridiction.
+  définition delit égal à contrevient_interdiction
+  définition emprisonnement_ans égal à si (contrevient_interdiction) alors 2 sinon 0
+  définition amende égal à si (contrevient_interdiction) alors 4 500 € sinon 0 €
+  # Source : article L234-16 (LEGIARTI000039099674), voir le détail par alinéa ci-dessus.
+  définition interdiction_vehicules_plafond_ans égal à si (contrevient_interdiction) alors 5 sinon 0
+  définition annulation_permis_plafond_ans égal à si (contrevient_interdiction) alors 3 sinon 0
+  définition tig_encourue égal à (contrevient_interdiction)
+  définition confiscation_obligatoire égal à (contrevient_interdiction) et est_recidiviste et est_proprietaire_vehicule et non (decision_motivee_ne_pas_confisquer)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL234_16:
+  cas_contravention champ d'application RouteL234_16
+  cas_recidive_proprietaire champ d'application RouteL234_16
+  cas_decision_motivee champ d'application RouteL234_16
+  cas_non_contravention champ d'application RouteL234_16
+
+champ d'application TestRouteL234_16:
+  # Cas d'essai synthétique : contravention à l'interdiction (I) ; 2 ans et 4 500 €, plafonds de 5 ans (II 1°) et 3 ans (II 2°), TIG encourue (II 3°).
+  définition cas_contravention.date_d_application égal à |2021-09-30|
+  définition cas_contravention.contrevient_interdiction égal à vrai
+  définition cas_contravention.est_recidiviste égal à faux
+  définition cas_contravention.est_proprietaire_vehicule égal à faux
+  définition cas_contravention.decision_motivee_ne_pas_confisquer égal à faux
+  assertion cas_contravention.delit
+  assertion cas_contravention.emprisonnement_ans = 2
+  assertion cas_contravention.amende = 4 500 €
+  assertion cas_contravention.interdiction_vehicules_plafond_ans = 5
+  assertion cas_contravention.annulation_permis_plafond_ans = 3
+  assertion cas_contravention.tig_encourue
+  assertion non cas_contravention.confiscation_obligatoire
+  # Cas d'essai synthétique : contravention en état de récidive, propriétaire du véhicule ; confiscation obligatoire (III).
+  définition cas_recidive_proprietaire.date_d_application égal à |2021-09-30|
+  définition cas_recidive_proprietaire.contrevient_interdiction égal à vrai
+  définition cas_recidive_proprietaire.est_recidiviste égal à vrai
+  définition cas_recidive_proprietaire.est_proprietaire_vehicule égal à vrai
+  définition cas_recidive_proprietaire.decision_motivee_ne_pas_confisquer égal à faux
+  assertion cas_recidive_proprietaire.confiscation_obligatoire
+  # Cas d'essai synthétique : même cas, décision spécialement motivée écartant la confiscation (III).
+  définition cas_decision_motivee.date_d_application égal à |2021-09-30|
+  définition cas_decision_motivee.contrevient_interdiction égal à vrai
+  définition cas_decision_motivee.est_recidiviste égal à vrai
+  définition cas_decision_motivee.est_proprietaire_vehicule égal à vrai
+  définition cas_decision_motivee.decision_motivee_ne_pas_confisquer égal à vrai
+  assertion non cas_decision_motivee.confiscation_obligatoire
+  # Cas d'essai synthétique : absence de contravention à l'interdiction ; aucune peine de ce article.
+  définition cas_non_contravention.date_d_application égal à |2021-09-30|
+  définition cas_non_contravention.contrevient_interdiction égal à faux
+  définition cas_non_contravention.est_recidiviste égal à vrai
+  définition cas_non_contravention.est_proprietaire_vehicule égal à vrai
+  définition cas_non_contravention.decision_motivee_ne_pas_confisquer égal à faux
+  assertion non cas_non_contravention.delit
+  assertion cas_non_contravention.emprisonnement_ans = 0
+  assertion cas_non_contravention.amende = 0 €
+  assertion non cas_non_contravention.confiscation_obligatoire
+```

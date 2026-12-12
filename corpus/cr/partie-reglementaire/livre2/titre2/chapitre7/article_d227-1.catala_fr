@@ -1,0 +1,150 @@
+#### Article D227-1|LEGIARTI000050469351
+
+Toute personne ayant sa résidence normale en France, titulaire d'un permis de conduire national français, monégasque, suisse ou délivré au nom d'un Etat partie à l'accord sur l'Espace économique européen, également partie à la convention sur la circulation routière signée à Vienne le 8 novembre 1968, peut demander la délivrance d'un permis de conduire international. Le permis de conduire international autorise la conduite des mêmes catégories de véhicules que celles du permis national. Le permis de conduire international est valable trois ans, à compter de la date de sa délivrance, uniquement en dehors du territoire national et à condition d'être accompagné du permis de conduire national en cours de validité. Le contenu du dossier de demande et le modèle du permis de conduire international sont fixés par arrêté du ministre chargé de la sécurité routière. L'édition et l'acheminement du permis de conduire international peuvent être assurés pour le compte de l'Etat par un prestataire qu'il désigne. Les frais correspondant à l'édition et à l'acheminement du permis sont mis à la charge du demandeur et perçus directement par le prestataire. Un arrêté du ministre chargé de la sécurité routière fixe le montant de ces frais, ainsi que les modalités de leur actualisation.
+
+Interface `RouteD227_1@v1`.
+
+```catala
+déclaration champ d'application RouteD227_1:
+  entrée date_d_application contenu date
+  entrée residence_normale_france contenu booléen
+  entrée permis_francais_monegasque_suisse contenu booléen
+  entrée permis_etat_eee contenu booléen
+  entrée etat_partie_convention_vienne contenu booléen
+  entrée date_delivrance contenu date
+  entrée date_controle contenu date
+  entrée en_dehors_du_territoire contenu booléen
+  entrée permis_national_en_cours_validite contenu booléen
+  résultat peut_demander contenu booléen
+  résultat valide_a_la_date contenu booléen
+  résultat utilisable_a_l_etranger contenu booléen
+
+champ d'application RouteD227_1:
+  # Début de version LEGI 2025-01-01 · LEGIARTI000050469351
+  assertion date_d_application >= |2025-01-01|
+  # Article D227-1 | LEGIARTI000050469351@2025-01-01 — Éligibilité au permis de conduire international : résidence normale en France et permis national français, monégasque, suisse, ou délivré au nom d'un État partie à l'EEE également partie à la convention de Vienne (1968). Validité de trois ans à compter de la délivrance (constante du texte), uniquement hors du territoire national et avec le permis national en cours de validité. Frais et dossier fixés par arrêté : entrées non calculées, non chiffrées ici.
+  assertion date_controle >= date_delivrance
+  définition peut_demander égal à residence_normale_france et (permis_francais_monegasque_suisse ou (permis_etat_eee et etat_partie_convention_vienne))
+  définition valide_a_la_date égal à (date_controle >= date_delivrance) et (date_controle < (Date.ajout_arrondi_inférieur de date_delivrance, 3 an))
+  # Source : article D227-1 (LEGIARTI000050469351), voir le détail par alinéa ci-dessus.
+  définition utilisable_a_l_etranger égal à en_dehors_du_territoire et permis_national_en_cours_validite et (date_controle >= date_delivrance) et (date_controle < (Date.ajout_arrondi_inférieur de date_delivrance, 3 an))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteD227_1:
+  francais_residence_normale champ d'application RouteD227_1
+  eee_sans_convention_vienne champ d'application RouteD227_1
+  eee_avec_convention_vienne champ d'application RouteD227_1
+  hors_residence_normale champ d'application RouteD227_1
+  validite_veille_expiration champ d'application RouteD227_1
+  validite_lendemain_expiration champ d'application RouteD227_1
+  jour_de_delivrance champ d'application RouteD227_1
+  utilisable_sur_territoire champ d'application RouteD227_1
+  permis_national_expire champ d'application RouteD227_1
+
+champ d'application TestRouteD227_1:
+  # Résidence normale en France, permis français ; utilisable hors du territoire seulement, ici non.
+  définition francais_residence_normale.date_d_application égal à |2025-01-01|
+  définition francais_residence_normale.residence_normale_france égal à vrai
+  définition francais_residence_normale.permis_francais_monegasque_suisse égal à vrai
+  définition francais_residence_normale.permis_etat_eee égal à faux
+  définition francais_residence_normale.etat_partie_convention_vienne égal à faux
+  définition francais_residence_normale.date_delivrance égal à |2026-03-01|
+  définition francais_residence_normale.date_controle égal à |2026-03-01|
+  définition francais_residence_normale.en_dehors_du_territoire égal à faux
+  définition francais_residence_normale.permis_national_en_cours_validite égal à faux
+  assertion francais_residence_normale.peut_demander
+  assertion non francais_residence_normale.utilisable_a_l_etranger
+  # Permis d'un État de l'EEE non partie à la convention de Vienne.
+  définition eee_sans_convention_vienne.date_d_application égal à |2025-01-01|
+  définition eee_sans_convention_vienne.residence_normale_france égal à vrai
+  définition eee_sans_convention_vienne.permis_francais_monegasque_suisse égal à faux
+  définition eee_sans_convention_vienne.permis_etat_eee égal à vrai
+  définition eee_sans_convention_vienne.etat_partie_convention_vienne égal à faux
+  définition eee_sans_convention_vienne.date_delivrance égal à |2022-01-01|
+  définition eee_sans_convention_vienne.date_controle égal à |2022-01-01|
+  définition eee_sans_convention_vienne.en_dehors_du_territoire égal à faux
+  définition eee_sans_convention_vienne.permis_national_en_cours_validite égal à faux
+  assertion non eee_sans_convention_vienne.peut_demander
+  # Permis d'un État de l'EEE également partie à la convention de Vienne.
+  définition eee_avec_convention_vienne.date_d_application égal à |2025-01-01|
+  définition eee_avec_convention_vienne.residence_normale_france égal à vrai
+  définition eee_avec_convention_vienne.permis_francais_monegasque_suisse égal à faux
+  définition eee_avec_convention_vienne.permis_etat_eee égal à vrai
+  définition eee_avec_convention_vienne.etat_partie_convention_vienne égal à vrai
+  définition eee_avec_convention_vienne.date_delivrance égal à |2022-01-01|
+  définition eee_avec_convention_vienne.date_controle égal à |2022-01-01|
+  définition eee_avec_convention_vienne.en_dehors_du_territoire égal à faux
+  définition eee_avec_convention_vienne.permis_national_en_cours_validite égal à faux
+  assertion eee_avec_convention_vienne.peut_demander
+  # Résidence normale hors de France : seule la résidence change.
+  définition hors_residence_normale.date_d_application égal à |2025-01-01|
+  définition hors_residence_normale.residence_normale_france égal à faux
+  définition hors_residence_normale.permis_francais_monegasque_suisse égal à vrai
+  définition hors_residence_normale.permis_etat_eee égal à faux
+  définition hors_residence_normale.etat_partie_convention_vienne égal à faux
+  définition hors_residence_normale.date_delivrance égal à |2022-01-01|
+  définition hors_residence_normale.date_controle égal à |2022-01-01|
+  définition hors_residence_normale.en_dehors_du_territoire égal à faux
+  définition hors_residence_normale.permis_national_en_cours_validite égal à faux
+  assertion non hors_residence_normale.peut_demander
+  # Trois ans à compter de la délivrance : contrôle la veille du terme.
+  définition validite_veille_expiration.date_d_application égal à |2025-01-01|
+  définition validite_veille_expiration.residence_normale_france égal à faux
+  définition validite_veille_expiration.permis_francais_monegasque_suisse égal à faux
+  définition validite_veille_expiration.permis_etat_eee égal à faux
+  définition validite_veille_expiration.etat_partie_convention_vienne égal à faux
+  définition validite_veille_expiration.date_delivrance égal à |2026-03-01|
+  définition validite_veille_expiration.date_controle égal à |2029-02-28|
+  définition validite_veille_expiration.en_dehors_du_territoire égal à vrai
+  définition validite_veille_expiration.permis_national_en_cours_validite égal à vrai
+  assertion validite_veille_expiration.valide_a_la_date
+  assertion validite_veille_expiration.utilisable_a_l_etranger
+  # Contrôle le lendemain du terme des trois ans : non valable.
+  définition validite_lendemain_expiration.date_d_application égal à |2025-01-01|
+  définition validite_lendemain_expiration.residence_normale_france égal à faux
+  définition validite_lendemain_expiration.permis_francais_monegasque_suisse égal à faux
+  définition validite_lendemain_expiration.permis_etat_eee égal à faux
+  définition validite_lendemain_expiration.etat_partie_convention_vienne égal à faux
+  définition validite_lendemain_expiration.date_delivrance égal à |2026-03-01|
+  définition validite_lendemain_expiration.date_controle égal à |2029-03-02|
+  définition validite_lendemain_expiration.en_dehors_du_territoire égal à vrai
+  définition validite_lendemain_expiration.permis_national_en_cours_validite égal à vrai
+  assertion non validite_lendemain_expiration.valide_a_la_date
+  assertion non validite_lendemain_expiration.utilisable_a_l_etranger
+  # Contrôle le jour même de la délivrance.
+  définition jour_de_delivrance.date_d_application égal à |2025-01-01|
+  définition jour_de_delivrance.residence_normale_france égal à faux
+  définition jour_de_delivrance.permis_francais_monegasque_suisse égal à faux
+  définition jour_de_delivrance.permis_etat_eee égal à faux
+  définition jour_de_delivrance.etat_partie_convention_vienne égal à faux
+  définition jour_de_delivrance.date_delivrance égal à |2026-03-01|
+  définition jour_de_delivrance.date_controle égal à |2026-03-01|
+  définition jour_de_delivrance.en_dehors_du_territoire égal à faux
+  définition jour_de_delivrance.permis_national_en_cours_validite égal à faux
+  assertion jour_de_delivrance.valide_a_la_date
+  # Permis valable mais contrôle sur le territoire national : non utilisable à l'étranger.
+  définition utilisable_sur_territoire.date_d_application égal à |2025-01-01|
+  définition utilisable_sur_territoire.residence_normale_france égal à faux
+  définition utilisable_sur_territoire.permis_francais_monegasque_suisse égal à faux
+  définition utilisable_sur_territoire.permis_etat_eee égal à faux
+  définition utilisable_sur_territoire.etat_partie_convention_vienne égal à faux
+  définition utilisable_sur_territoire.date_delivrance égal à |2026-03-01|
+  définition utilisable_sur_territoire.date_controle égal à |2026-06-01|
+  définition utilisable_sur_territoire.en_dehors_du_territoire égal à faux
+  définition utilisable_sur_territoire.permis_national_en_cours_validite égal à vrai
+  assertion non utilisable_sur_territoire.utilisable_a_l_etranger
+  assertion utilisable_sur_territoire.valide_a_la_date
+  # Permis national non en cours de validité : accompagnement requis absent.
+  définition permis_national_expire.date_d_application égal à |2025-01-01|
+  définition permis_national_expire.residence_normale_france égal à faux
+  définition permis_national_expire.permis_francais_monegasque_suisse égal à faux
+  définition permis_national_expire.permis_etat_eee égal à faux
+  définition permis_national_expire.etat_partie_convention_vienne égal à faux
+  définition permis_national_expire.date_delivrance égal à |2026-03-01|
+  définition permis_national_expire.date_controle égal à |2026-06-01|
+  définition permis_national_expire.en_dehors_du_territoire égal à vrai
+  définition permis_national_expire.permis_national_en_cours_validite égal à faux
+  assertion non permis_national_expire.utilisable_a_l_etranger
+```
