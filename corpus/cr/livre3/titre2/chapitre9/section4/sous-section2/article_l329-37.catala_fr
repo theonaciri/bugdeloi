@@ -1,0 +1,119 @@
+#### Article L329-37|LEGIARTI000041984360
+
+Lorsqu'est constatée une non-conformité telle que le produit présente un danger grave ou immédiat pour la santé, la sécurité ou l'environnement, l'autorité chargée de la surveillance du marché des véhicules et des moteurs peut prononcer, à titre conservatoire, une suspension provisoire de mise sur le marché, un rappel ou un retrait des produits non conformes, aux frais de l'opérateur économique. La durée de ces mesures conservatoires ne peut excéder quinze jours, renouvelables une fois. La procédure contradictoire préalable au prononcé d'une mesure prévue à l'article L. 329-35 est engagée dès la notification de la mesure conservatoire.
+
+Interface `RouteL329_37@v1`.
+
+```catala
+déclaration champ d'application RouteL329_37:
+  entrée date_d_application contenu date
+  entrée non_conformite_constatee contenu booléen
+  entrée appréciation_danger_grave_immediat contenu booléen
+  entrée mesure_conservatoire_prononcee contenu booléen
+  entrée procedure_contradictoire_engagee contenu booléen
+  entrée duree_jours_periode contenu entier
+  entrée nombre_renouvellements contenu entier
+  résultat mesure_conservatoire_possible contenu booléen
+  résultat duree_conservatoire_valide contenu booléen
+  résultat manquement_procedure_conservatoire contenu booléen
+
+champ d'application RouteL329_37:
+  # Début de version LEGI 2020-06-12 · LEGIARTI000041984360
+  assertion date_d_application >= |2020-06-12|
+  # Article L329-37 | LEGIARTI000041984360@2020-06-12 — Non-conformité présentant un danger grave ou immédiat pour la santé, la sécurité ou l'environnement (appréciation_danger_grave_immediat) : mesures conservatoires possibles (suspension provisoire, rappel ou retrait), aux frais de l'opérateur (sortie mesure_conservatoire_possible). Durée : quinze jours au plus, renouvelables une fois (constante 15 jours, 1 renouvellement ; sortie duree_conservatoire_valide). TODO juridique : le texte ne dit pas si les quinze jours s'entendent pour chaque période ou pour la durée totale ; la sortie retient chaque période. Candidat AMBIGUITE : lecture a, 15 jours par période, soit jusqu'à 30 jours ; lecture b, 15 jours au total. Procédure contradictoire engagée dès la notification (sortie manquement_procedure_conservatoire).
+  assertion duree_jours_periode >= 0
+  assertion nombre_renouvellements >= 0
+  définition mesure_conservatoire_possible égal à (non_conformite_constatee) et (appréciation_danger_grave_immediat)
+  # Source : article L329-37 (LEGIARTI000041984360), voir le détail par alinéa ci-dessus.
+  définition duree_conservatoire_valide égal à (duree_jours_periode <= 15) et (nombre_renouvellements <= 1)
+  définition manquement_procedure_conservatoire égal à (mesure_conservatoire_prononcee) et (non (procedure_contradictoire_engagee))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL329_37:
+  conservatoire_quinze_jours champ d'application RouteL329_37
+  quatorze_jours champ d'application RouteL329_37
+  seize_jours champ d'application RouteL329_37
+  deux_renouvellements champ d'application RouteL329_37
+  pas_de_danger_grave champ d'application RouteL329_37
+  non_conformite_absente champ d'application RouteL329_37
+  procedure_non_engagee champ d'application RouteL329_37
+  pas_de_mesure champ d'application RouteL329_37
+
+champ d'application TestRouteL329_37:
+  # L329-37 : non-conformité présentant un danger grave ou immédiat ; mesure conservatoire de quinze jours, renouvelée une fois, procédure engagée. Cas d'essai synthétique.
+  définition conservatoire_quinze_jours.date_d_application égal à |2020-06-12|
+  définition conservatoire_quinze_jours.non_conformite_constatee égal à vrai
+  définition conservatoire_quinze_jours.appréciation_danger_grave_immediat égal à vrai
+  définition conservatoire_quinze_jours.mesure_conservatoire_prononcee égal à vrai
+  définition conservatoire_quinze_jours.procedure_contradictoire_engagee égal à vrai
+  définition conservatoire_quinze_jours.duree_jours_periode égal à 15
+  définition conservatoire_quinze_jours.nombre_renouvellements égal à 1
+  assertion conservatoire_quinze_jours.mesure_conservatoire_possible
+  assertion conservatoire_quinze_jours.duree_conservatoire_valide
+  assertion non conservatoire_quinze_jours.manquement_procedure_conservatoire
+  # L329-37 : mesure conservatoire de quatorze jours (borne juste en dessous de quinze jours). Cas d'essai synthétique.
+  définition quatorze_jours.date_d_application égal à |2020-06-12|
+  définition quatorze_jours.non_conformite_constatee égal à vrai
+  définition quatorze_jours.appréciation_danger_grave_immediat égal à vrai
+  définition quatorze_jours.mesure_conservatoire_prononcee égal à vrai
+  définition quatorze_jours.procedure_contradictoire_engagee égal à vrai
+  définition quatorze_jours.duree_jours_periode égal à 14
+  définition quatorze_jours.nombre_renouvellements égal à 1
+  assertion quatorze_jours.duree_conservatoire_valide
+  # L329-37 : mesure conservatoire de seize jours, au-delà de quinze jours (seule la durée change).
+  définition seize_jours.date_d_application égal à |2020-06-12|
+  définition seize_jours.non_conformite_constatee égal à vrai
+  définition seize_jours.appréciation_danger_grave_immediat égal à vrai
+  définition seize_jours.mesure_conservatoire_prononcee égal à vrai
+  définition seize_jours.procedure_contradictoire_engagee égal à vrai
+  définition seize_jours.duree_jours_periode égal à 16
+  définition seize_jours.nombre_renouvellements égal à 1
+  assertion non seize_jours.duree_conservatoire_valide
+  # L329-37 : deux renouvellements, au-delà d'un seul (seule la durée de renouvellement change). Cas d'essai synthétique.
+  définition deux_renouvellements.date_d_application égal à |2020-06-12|
+  définition deux_renouvellements.non_conformite_constatee égal à vrai
+  définition deux_renouvellements.appréciation_danger_grave_immediat égal à vrai
+  définition deux_renouvellements.mesure_conservatoire_prononcee égal à vrai
+  définition deux_renouvellements.procedure_contradictoire_engagee égal à vrai
+  définition deux_renouvellements.duree_jours_periode égal à 15
+  définition deux_renouvellements.nombre_renouvellements égal à 2
+  assertion non deux_renouvellements.duree_conservatoire_valide
+  # L329-37 : non-conformité sans danger grave ou immédiat (seule condition changée). Cas d'essai synthétique.
+  définition pas_de_danger_grave.date_d_application égal à |2020-06-12|
+  définition pas_de_danger_grave.non_conformite_constatee égal à vrai
+  définition pas_de_danger_grave.appréciation_danger_grave_immediat égal à faux
+  définition pas_de_danger_grave.mesure_conservatoire_prononcee égal à vrai
+  définition pas_de_danger_grave.procedure_contradictoire_engagee égal à vrai
+  définition pas_de_danger_grave.duree_jours_periode égal à 15
+  définition pas_de_danger_grave.nombre_renouvellements égal à 1
+  assertion non pas_de_danger_grave.mesure_conservatoire_possible
+  # L329-37 : aucune non-conformité constatée (seule condition changée). Cas d'essai synthétique.
+  définition non_conformite_absente.date_d_application égal à |2020-06-12|
+  définition non_conformite_absente.non_conformite_constatee égal à faux
+  définition non_conformite_absente.appréciation_danger_grave_immediat égal à vrai
+  définition non_conformite_absente.mesure_conservatoire_prononcee égal à vrai
+  définition non_conformite_absente.procedure_contradictoire_engagee égal à vrai
+  définition non_conformite_absente.duree_jours_periode égal à 15
+  définition non_conformite_absente.nombre_renouvellements égal à 1
+  assertion non non_conformite_absente.mesure_conservatoire_possible
+  # L329-37 : mesure conservatoire notifiée sans procédure contradictoire engagée (seule condition changée). Cas d'essai synthétique.
+  définition procedure_non_engagee.date_d_application égal à |2020-06-12|
+  définition procedure_non_engagee.non_conformite_constatee égal à vrai
+  définition procedure_non_engagee.appréciation_danger_grave_immediat égal à vrai
+  définition procedure_non_engagee.mesure_conservatoire_prononcee égal à vrai
+  définition procedure_non_engagee.procedure_contradictoire_engagee égal à faux
+  définition procedure_non_engagee.duree_jours_periode égal à 15
+  définition procedure_non_engagee.nombre_renouvellements égal à 1
+  assertion procedure_non_engagee.manquement_procedure_conservatoire
+  # L329-37 : aucune mesure conservatoire prononcée, pas de procédure engagée (seule condition changée). Cas d'essai synthétique.
+  définition pas_de_mesure.date_d_application égal à |2020-06-12|
+  définition pas_de_mesure.non_conformite_constatee égal à vrai
+  définition pas_de_mesure.appréciation_danger_grave_immediat égal à vrai
+  définition pas_de_mesure.mesure_conservatoire_prononcee égal à faux
+  définition pas_de_mesure.procedure_contradictoire_engagee égal à faux
+  définition pas_de_mesure.duree_jours_periode égal à 15
+  définition pas_de_mesure.nombre_renouvellements égal à 1
+  assertion non pas_de_mesure.manquement_procedure_conservatoire
+```

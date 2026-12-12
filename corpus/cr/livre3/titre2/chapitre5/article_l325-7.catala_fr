@@ -1,0 +1,212 @@
+#### Article L325-7|LEGIARTI000045072423
+
+Sont réputés abandonnés les véhicules laissés en fourrière à l'expiration d'un délai de quinze jours à compter de la mise en demeure faite au propriétaire d'avoir à retirer son véhicule. La notification est valablement faite à l'adresse indiquée par le traitement automatisé mis en œuvre pour l'immatriculation ou l'identification des véhicules. Dans le cas où le véhicule fait l'objet d'un gage régulièrement inscrit, cette notification est également faite au créancier gagiste. Si le propriétaire ne peut être identifié, le délai précité court du jour où cette impossibilité a été constatée. Le délai prévu au premier alinéa est réduit à dix jours en ce qui concerne les véhicules estimés d'une valeur marchande insuffisante, compte tenu de leurs caractéristiques techniques, de leur date de première mise en circulation et, le cas échéant, des motifs de leur mise en fourrière s'il s'agit de ceux mentionnés au deuxième alinéa de l'article L. 325-1 et au troisième alinéa de l'article L. 325-12, dans les conditions fixées par arrêté conjoint du ministre chargé de la sécurité routière et du ministre chargé du domaine. Les véhicules visés à l'alinéa précédent sont, à l'expiration du délai de dix jours, livrés à la destruction. Le délai prévu au premier alinéa du présent article est réduit à sept jours pour les véhicules ayant servi à commettre l'infraction prévue à l'article L. 236-1. Ces véhicules sont, à l'expiration de ce délai de sept jours, livrés à la destruction. Les véhicules ayant servi à commettre ladite infraction pour lesquels les obligations relatives à l'immatriculation ou à l'identification n'ont pas été satisfaites au moment de leur mise en fourrière sont, en l'absence de réclamation du propriétaire dont le titre est connu ou de revendication de cette qualité au cours de la procédure, considérés comme abandonnés dès leur entrée en fourrière et livrés à la destruction.
+
+Interface `RouteL325_7@v1`.
+
+```catala
+déclaration champ d'application RouteL325_7:
+  entrée date_d_application contenu date
+  entrée en_fourriere contenu booléen
+  entrée proprietaire_identifie contenu booléen
+  entrée mise_en_demeure_faite contenu booléen
+  entrée jours_depuis_mise_en_demeure contenu entier
+  entrée jours_depuis_constat_impossibilite contenu entier
+  entrée valeur_marchande_insuffisante contenu booléen
+  entrée infraction_l236_1 contenu booléen
+  entrée immatriculation_non_satisfaite contenu booléen
+  entrée reclamation_ou_revendication contenu booléen
+  résultat delai_abandon_jours contenu entier
+  résultat abandonne contenu booléen
+  résultat abandon_des_entree contenu booléen
+
+champ d'application RouteL325_7:
+  # Début de version LEGI 2022-04-01 · LEGIARTI000045072423
+  assertion date_d_application >= |2022-04-01|
+  # Article L325-7 | LEGIARTI000045072423@2022-04-01 — Véhicules en fourrière : abandonnés si non retirés à l'expiration d'un délai de quinze jours à compter de la mise en demeure (constante quinze jours, alinéa 1). Réduit à dix jours pour les véhicules de valeur marchande insuffisante, critères fixés par arrêté non ingéré (entrée valeur_marchande_insuffisante, alinéa 2). Réduit à sept jours pour les véhicules ayant servi à l'infraction de L236-1 (entrée infraction_l236_1, alinéa 4). Chevauchement : si les deux réductions s'appliquent, la valeur retenue est sept jours, plus courte que dix jours ; le texte ne règle pas ce cumul. TODO juridique : signaler que le texte ne précise pas quelle réduction l'emporte. Propriétaire non identifié : le délai court du jour où l'impossibilité d'identification a été constatée (entrée jours_depuis_constat_impossibilite) et non de la mise en demeure ; sans propriétaire identifié, la mise en demeure n'est pas requise. Propriétaire identifié : la mise en demeure doit avoir été faite (mise_en_demeure_faite). Abandon dès l'entrée (alinéa 5) : véhicules ayant servi à L236-1, sans immatriculation ou identification régulière, sans réclamation ou revendication du propriétaire dont le titre est connu. Décompte : le texte ne dit pas si le jour de la mise en demeure compte ; le seuil est atteint lorsque les jours écoulés sont au moins égaux au délai (>=). Notification au gagiste et adresse du traitement automatisé : non modélisées. Destruction : aval, non modélisé.
+  assertion jours_depuis_mise_en_demeure >= 0
+  assertion jours_depuis_constat_impossibilite >= 0
+  définition delai_abandon_jours égal à si infraction_l236_1 alors 7 sinon (si valeur_marchande_insuffisante alors 10 sinon 15)
+  # Source : article L325-7 (LEGIARTI000045072423), voir le détail par alinéa ci-dessus.
+  définition abandonne égal à (en_fourriere) et (si proprietaire_identifie alors ((mise_en_demeure_faite) et (jours_depuis_mise_en_demeure >= (si infraction_l236_1 alors 7 sinon (si valeur_marchande_insuffisante alors 10 sinon 15)))) sinon (jours_depuis_constat_impossibilite >= (si infraction_l236_1 alors 7 sinon (si valeur_marchande_insuffisante alors 10 sinon 15))))
+  définition abandon_des_entree égal à (en_fourriere) et (infraction_l236_1) et (immatriculation_non_satisfaite) et (non (reclamation_ou_revendication))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL325_7:
+  delai_quinze_jours_non_atteint champ d'application RouteL325_7
+  abandon_quinze_jours_depasses champ d'application RouteL325_7
+  valeur_insuffisante_neuf_jours champ d'application RouteL325_7
+  valeur_insuffisante_onze_jours champ d'application RouteL325_7
+  infraction_l236_1_six_jours champ d'application RouteL325_7
+  infraction_l236_1_huit_jours champ d'application RouteL325_7
+  proprietaire_non_identifie champ d'application RouteL325_7
+  proprietaire_non_identifie_non_echu champ d'application RouteL325_7
+  mise_en_demeure_absente champ d'application RouteL325_7
+  hors_fourriere champ d'application RouteL325_7
+  abandon_des_entree_cas champ d'application RouteL325_7
+  abandon_entree_reclamation champ d'application RouteL325_7
+  abandon_entree_sans_infraction champ d'application RouteL325_7
+
+champ d'application TestRouteL325_7:
+  # L325-7 al. 1 : quatorze jours après la mise en demeure, délai de quinze jours non échu. Cas d'essai synthétique.
+  définition delai_quinze_jours_non_atteint.date_d_application égal à |2022-04-01|
+  définition delai_quinze_jours_non_atteint.en_fourriere égal à vrai
+  définition delai_quinze_jours_non_atteint.proprietaire_identifie égal à vrai
+  définition delai_quinze_jours_non_atteint.mise_en_demeure_faite égal à vrai
+  définition delai_quinze_jours_non_atteint.jours_depuis_mise_en_demeure égal à 14
+  définition delai_quinze_jours_non_atteint.jours_depuis_constat_impossibilite égal à 0
+  définition delai_quinze_jours_non_atteint.valeur_marchande_insuffisante égal à faux
+  définition delai_quinze_jours_non_atteint.infraction_l236_1 égal à faux
+  définition delai_quinze_jours_non_atteint.immatriculation_non_satisfaite égal à faux
+  définition delai_quinze_jours_non_atteint.reclamation_ou_revendication égal à faux
+  assertion non delai_quinze_jours_non_atteint.abandonne
+  assertion (delai_quinze_jours_non_atteint.delai_abandon_jours = 15)
+  # L325-7 al. 1 : seize jours après la mise en demeure, délai de quinze jours dépassé (seule la durée change).
+  définition abandon_quinze_jours_depasses.date_d_application égal à |2022-04-01|
+  définition abandon_quinze_jours_depasses.en_fourriere égal à vrai
+  définition abandon_quinze_jours_depasses.proprietaire_identifie égal à vrai
+  définition abandon_quinze_jours_depasses.mise_en_demeure_faite égal à vrai
+  définition abandon_quinze_jours_depasses.jours_depuis_mise_en_demeure égal à 16
+  définition abandon_quinze_jours_depasses.jours_depuis_constat_impossibilite égal à 0
+  définition abandon_quinze_jours_depasses.valeur_marchande_insuffisante égal à faux
+  définition abandon_quinze_jours_depasses.infraction_l236_1 égal à faux
+  définition abandon_quinze_jours_depasses.immatriculation_non_satisfaite égal à faux
+  définition abandon_quinze_jours_depasses.reclamation_ou_revendication égal à faux
+  assertion abandon_quinze_jours_depasses.abandonne
+  # L325-7 al. 2 : valeur marchande insuffisante, délai réduit à dix jours : neuf jours, non atteint (borne juste en dessous). Cas d'essai synthétique.
+  définition valeur_insuffisante_neuf_jours.date_d_application égal à |2022-04-01|
+  définition valeur_insuffisante_neuf_jours.en_fourriere égal à vrai
+  définition valeur_insuffisante_neuf_jours.proprietaire_identifie égal à vrai
+  définition valeur_insuffisante_neuf_jours.mise_en_demeure_faite égal à vrai
+  définition valeur_insuffisante_neuf_jours.jours_depuis_mise_en_demeure égal à 9
+  définition valeur_insuffisante_neuf_jours.jours_depuis_constat_impossibilite égal à 0
+  définition valeur_insuffisante_neuf_jours.valeur_marchande_insuffisante égal à vrai
+  définition valeur_insuffisante_neuf_jours.infraction_l236_1 égal à faux
+  définition valeur_insuffisante_neuf_jours.immatriculation_non_satisfaite égal à faux
+  définition valeur_insuffisante_neuf_jours.reclamation_ou_revendication égal à faux
+  assertion non valeur_insuffisante_neuf_jours.abandonne
+  assertion (valeur_insuffisante_neuf_jours.delai_abandon_jours = 10)
+  # L325-7 al. 2 : valeur marchande insuffisante, onze jours (au-delà de dix jours, seule la durée change).
+  définition valeur_insuffisante_onze_jours.date_d_application égal à |2022-04-01|
+  définition valeur_insuffisante_onze_jours.en_fourriere égal à vrai
+  définition valeur_insuffisante_onze_jours.proprietaire_identifie égal à vrai
+  définition valeur_insuffisante_onze_jours.mise_en_demeure_faite égal à vrai
+  définition valeur_insuffisante_onze_jours.jours_depuis_mise_en_demeure égal à 11
+  définition valeur_insuffisante_onze_jours.jours_depuis_constat_impossibilite égal à 0
+  définition valeur_insuffisante_onze_jours.valeur_marchande_insuffisante égal à vrai
+  définition valeur_insuffisante_onze_jours.infraction_l236_1 égal à faux
+  définition valeur_insuffisante_onze_jours.immatriculation_non_satisfaite égal à faux
+  définition valeur_insuffisante_onze_jours.reclamation_ou_revendication égal à faux
+  assertion valeur_insuffisante_onze_jours.abandonne
+  # L325-7 al. 4 : véhicule ayant servi à l'infraction de L236-1, délai réduit à sept jours : six jours, non atteint. Cas d'essai synthétique.
+  définition infraction_l236_1_six_jours.date_d_application égal à |2022-04-01|
+  définition infraction_l236_1_six_jours.en_fourriere égal à vrai
+  définition infraction_l236_1_six_jours.proprietaire_identifie égal à vrai
+  définition infraction_l236_1_six_jours.mise_en_demeure_faite égal à vrai
+  définition infraction_l236_1_six_jours.jours_depuis_mise_en_demeure égal à 6
+  définition infraction_l236_1_six_jours.jours_depuis_constat_impossibilite égal à 0
+  définition infraction_l236_1_six_jours.valeur_marchande_insuffisante égal à faux
+  définition infraction_l236_1_six_jours.infraction_l236_1 égal à vrai
+  définition infraction_l236_1_six_jours.immatriculation_non_satisfaite égal à faux
+  définition infraction_l236_1_six_jours.reclamation_ou_revendication égal à faux
+  assertion non infraction_l236_1_six_jours.abandonne
+  assertion (infraction_l236_1_six_jours.delai_abandon_jours = 7)
+  # L325-7 al. 4 : véhicule ayant servi à l'infraction de L236-1, huit jours (au-delà de sept jours, seule la durée change).
+  définition infraction_l236_1_huit_jours.date_d_application égal à |2022-04-01|
+  définition infraction_l236_1_huit_jours.en_fourriere égal à vrai
+  définition infraction_l236_1_huit_jours.proprietaire_identifie égal à vrai
+  définition infraction_l236_1_huit_jours.mise_en_demeure_faite égal à vrai
+  définition infraction_l236_1_huit_jours.jours_depuis_mise_en_demeure égal à 8
+  définition infraction_l236_1_huit_jours.jours_depuis_constat_impossibilite égal à 0
+  définition infraction_l236_1_huit_jours.valeur_marchande_insuffisante égal à faux
+  définition infraction_l236_1_huit_jours.infraction_l236_1 égal à vrai
+  définition infraction_l236_1_huit_jours.immatriculation_non_satisfaite égal à faux
+  définition infraction_l236_1_huit_jours.reclamation_ou_revendication égal à faux
+  assertion infraction_l236_1_huit_jours.abandonne
+  # L325-7 al. 3 : propriétaire non identifié : le délai court du jour du constat d'impossibilité ; seize jours depuis ce constat. Cas d'essai synthétique.
+  définition proprietaire_non_identifie.date_d_application égal à |2022-04-01|
+  définition proprietaire_non_identifie.en_fourriere égal à vrai
+  définition proprietaire_non_identifie.proprietaire_identifie égal à faux
+  définition proprietaire_non_identifie.mise_en_demeure_faite égal à faux
+  définition proprietaire_non_identifie.jours_depuis_mise_en_demeure égal à 0
+  définition proprietaire_non_identifie.jours_depuis_constat_impossibilite égal à 16
+  définition proprietaire_non_identifie.valeur_marchande_insuffisante égal à faux
+  définition proprietaire_non_identifie.infraction_l236_1 égal à faux
+  définition proprietaire_non_identifie.immatriculation_non_satisfaite égal à faux
+  définition proprietaire_non_identifie.reclamation_ou_revendication égal à faux
+  assertion proprietaire_non_identifie.abandonne
+  # L325-7 al. 3 : propriétaire non identifié, quatorze jours depuis le constat (seule la durée change).
+  définition proprietaire_non_identifie_non_echu.date_d_application égal à |2022-04-01|
+  définition proprietaire_non_identifie_non_echu.en_fourriere égal à vrai
+  définition proprietaire_non_identifie_non_echu.proprietaire_identifie égal à faux
+  définition proprietaire_non_identifie_non_echu.mise_en_demeure_faite égal à faux
+  définition proprietaire_non_identifie_non_echu.jours_depuis_mise_en_demeure égal à 0
+  définition proprietaire_non_identifie_non_echu.jours_depuis_constat_impossibilite égal à 14
+  définition proprietaire_non_identifie_non_echu.valeur_marchande_insuffisante égal à faux
+  définition proprietaire_non_identifie_non_echu.infraction_l236_1 égal à faux
+  définition proprietaire_non_identifie_non_echu.immatriculation_non_satisfaite égal à faux
+  définition proprietaire_non_identifie_non_echu.reclamation_ou_revendication égal à faux
+  assertion non proprietaire_non_identifie_non_echu.abandonne
+  # L325-7 al. 1 : propriétaire identifié sans mise en demeure faite (seule condition changée par rapport au cas quinze jours dépassés).
+  définition mise_en_demeure_absente.date_d_application égal à |2022-04-01|
+  définition mise_en_demeure_absente.en_fourriere égal à vrai
+  définition mise_en_demeure_absente.proprietaire_identifie égal à vrai
+  définition mise_en_demeure_absente.mise_en_demeure_faite égal à faux
+  définition mise_en_demeure_absente.jours_depuis_mise_en_demeure égal à 16
+  définition mise_en_demeure_absente.jours_depuis_constat_impossibilite égal à 0
+  définition mise_en_demeure_absente.valeur_marchande_insuffisante égal à faux
+  définition mise_en_demeure_absente.infraction_l236_1 égal à faux
+  définition mise_en_demeure_absente.immatriculation_non_satisfaite égal à faux
+  définition mise_en_demeure_absente.reclamation_ou_revendication égal à faux
+  assertion non mise_en_demeure_absente.abandonne
+  # L325-7 al. 1 : véhicule non laissé en fourrière (seule condition changée).
+  définition hors_fourriere.date_d_application égal à |2022-04-01|
+  définition hors_fourriere.en_fourriere égal à faux
+  définition hors_fourriere.proprietaire_identifie égal à vrai
+  définition hors_fourriere.mise_en_demeure_faite égal à vrai
+  définition hors_fourriere.jours_depuis_mise_en_demeure égal à 16
+  définition hors_fourriere.jours_depuis_constat_impossibilite égal à 0
+  définition hors_fourriere.valeur_marchande_insuffisante égal à faux
+  définition hors_fourriere.infraction_l236_1 égal à faux
+  définition hors_fourriere.immatriculation_non_satisfaite égal à faux
+  définition hors_fourriere.reclamation_ou_revendication égal à faux
+  assertion non hors_fourriere.abandonne
+  # L325-7 al. 5 : véhicule ayant servi à l'infraction de L236-1, immatriculation non satisfaite, sans réclamation du propriétaire : abandon dès l'entrée en fourrière. Cas d'essai synthétique.
+  définition abandon_des_entree_cas.date_d_application égal à |2022-04-01|
+  définition abandon_des_entree_cas.en_fourriere égal à vrai
+  définition abandon_des_entree_cas.proprietaire_identifie égal à vrai
+  définition abandon_des_entree_cas.mise_en_demeure_faite égal à vrai
+  définition abandon_des_entree_cas.jours_depuis_mise_en_demeure égal à 0
+  définition abandon_des_entree_cas.jours_depuis_constat_impossibilite égal à 0
+  définition abandon_des_entree_cas.valeur_marchande_insuffisante égal à faux
+  définition abandon_des_entree_cas.infraction_l236_1 égal à vrai
+  définition abandon_des_entree_cas.immatriculation_non_satisfaite égal à vrai
+  définition abandon_des_entree_cas.reclamation_ou_revendication égal à faux
+  assertion abandon_des_entree_cas.abandon_des_entree
+  # L325-7 al. 5 : réclamation du propriétaire dont le titre est connu (seule condition changée).
+  définition abandon_entree_reclamation.date_d_application égal à |2022-04-01|
+  définition abandon_entree_reclamation.en_fourriere égal à vrai
+  définition abandon_entree_reclamation.proprietaire_identifie égal à vrai
+  définition abandon_entree_reclamation.mise_en_demeure_faite égal à vrai
+  définition abandon_entree_reclamation.jours_depuis_mise_en_demeure égal à 0
+  définition abandon_entree_reclamation.jours_depuis_constat_impossibilite égal à 0
+  définition abandon_entree_reclamation.valeur_marchande_insuffisante égal à faux
+  définition abandon_entree_reclamation.infraction_l236_1 égal à vrai
+  définition abandon_entree_reclamation.immatriculation_non_satisfaite égal à vrai
+  définition abandon_entree_reclamation.reclamation_ou_revendication égal à vrai
+  assertion non abandon_entree_reclamation.abandon_des_entree
+  # L325-7 al. 5 : véhicule n'ayant pas servi à l'infraction de L236-1 (seule condition changée).
+  définition abandon_entree_sans_infraction.date_d_application égal à |2022-04-01|
+  définition abandon_entree_sans_infraction.en_fourriere égal à vrai
+  définition abandon_entree_sans_infraction.proprietaire_identifie égal à vrai
+  définition abandon_entree_sans_infraction.mise_en_demeure_faite égal à vrai
+  définition abandon_entree_sans_infraction.jours_depuis_mise_en_demeure égal à 0
+  définition abandon_entree_sans_infraction.jours_depuis_constat_impossibilite égal à 0
+  définition abandon_entree_sans_infraction.valeur_marchande_insuffisante égal à faux
+  définition abandon_entree_sans_infraction.infraction_l236_1 égal à faux
+  définition abandon_entree_sans_infraction.immatriculation_non_satisfaite égal à vrai
+  définition abandon_entree_sans_infraction.reclamation_ou_revendication égal à faux
+  assertion non abandon_entree_sans_infraction.abandon_des_entree
+```

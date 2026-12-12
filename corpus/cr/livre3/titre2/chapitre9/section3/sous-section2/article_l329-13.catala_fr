@@ -1,0 +1,56 @@
+#### Article L329-13|LEGIARTI000041984298
+
+Lorsque l'autorité chargée de la surveillance du marché des véhicules et des moteurs sollicite des documents ou des explications, l'opérateur économique les lui transmet dans le délai raisonnable qu'elle fixe et qui ne peut excéder deux mois.
+
+Interface `RouteL329_13@v1`.
+
+```catala
+déclaration champ d'application RouteL329_13:
+  entrée date_d_application contenu date
+  entrée date_demande contenu date
+  entrée date_limite_fixee contenu date
+  entrée appréciation_delai_raisonnable contenu booléen
+  résultat delai_fixe_valide contenu booléen
+
+champ d'application RouteL329_13:
+  # Début de version LEGI 2020-06-12 · LEGIARTI000041984298
+  assertion date_d_application >= |2020-06-12|
+  # Article L329-13 | LEGIARTI000041984298@2020-06-12 — L'opérateur économique transmet les documents ou explications demandés par l'autorité de surveillance du marché dans le délai raisonnable qu'elle fixe, qui ne peut excéder deux mois (constante 2 mois). Le caractère raisonnable du délai est une appréciation : entrée appréciation_delai_raisonnable (non calculée, à l'intérieur du plafond). Sortie delai_fixe_valide : le plafond de deux mois est calculé avec les dates de la demande et de la limite fixée. La date de départ est la date de la demande (entrée date_demande). Unité : deux mois calendaires, calcul par la bibliothèque de dates.
+  assertion date_limite_fixee >= date_demande
+  définition delai_fixe_valide égal à (date_limite_fixee <= (Date.ajout_arrondi_inférieur de date_demande, 2 mois)) et (appréciation_delai_raisonnable)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL329_13:
+  delai_deux_mois_borne champ d'application RouteL329_13
+  delai_un_jour_en_dessous champ d'application RouteL329_13
+  delai_un_jour_au_dessus champ d'application RouteL329_13
+  delai_non_raisonnable champ d'application RouteL329_13
+
+champ d'application TestRouteL329_13:
+  # L329-13 : délai fixé égal à deux mois après la demande (borne haute). Cas d'essai synthétique : demande du 15 mars 2021.
+  définition delai_deux_mois_borne.date_d_application égal à |2020-06-12|
+  définition delai_deux_mois_borne.date_demande égal à |2021-03-15|
+  définition delai_deux_mois_borne.date_limite_fixee égal à |2021-05-15|
+  définition delai_deux_mois_borne.appréciation_delai_raisonnable égal à vrai
+  assertion delai_deux_mois_borne.delai_fixe_valide
+  # L329-13 : délai fixé un jour plus court que deux mois (borne juste en dessous). Cas d'essai synthétique.
+  définition delai_un_jour_en_dessous.date_d_application égal à |2020-06-12|
+  définition delai_un_jour_en_dessous.date_demande égal à |2021-03-15|
+  définition delai_un_jour_en_dessous.date_limite_fixee égal à |2021-05-14|
+  définition delai_un_jour_en_dessous.appréciation_delai_raisonnable égal à vrai
+  assertion delai_un_jour_en_dessous.delai_fixe_valide
+  # L329-13 : délai fixé un jour plus long que deux mois (borne juste au-dessus). Cas d'essai synthétique.
+  définition delai_un_jour_au_dessus.date_d_application égal à |2020-06-12|
+  définition delai_un_jour_au_dessus.date_demande égal à |2021-03-15|
+  définition delai_un_jour_au_dessus.date_limite_fixee égal à |2021-05-16|
+  définition delai_un_jour_au_dessus.appréciation_delai_raisonnable égal à vrai
+  assertion non delai_un_jour_au_dessus.delai_fixe_valide
+  # L329-13 : délai dans la limite de deux mois mais non raisonnable (appréciation, seule condition changée). Cas d'essai synthétique.
+  définition delai_non_raisonnable.date_d_application égal à |2020-06-12|
+  définition delai_non_raisonnable.date_demande égal à |2021-03-15|
+  définition delai_non_raisonnable.date_limite_fixee égal à |2021-05-15|
+  définition delai_non_raisonnable.appréciation_delai_raisonnable égal à faux
+  assertion non delai_non_raisonnable.delai_fixe_valide
+```

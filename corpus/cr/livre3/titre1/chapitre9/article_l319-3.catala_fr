@@ -1,0 +1,127 @@
+#### Article L319-3|LEGIARTI000043371914
+
+I.-La décision d'activer un système de conduite automatisé est prise par le conducteur, préalablement informé par le système que ce dernier est en capacité d'exercer le contrôle dynamique du véhicule conformément à ses conditions d'utilisation. II.-Lorsque son état de fonctionnement ne lui permet plus d'exercer le contrôle dynamique du véhicule ou dès lors que les conditions d'utilisation ne sont plus remplies ou qu'il anticipe que ses conditions d'utilisation ne seront vraisemblablement plus remplies pendant l'exécution de la manœuvre, le système de conduite automatisé doit : 1° Alerter le conducteur ; 2° Effectuer une demande de reprise en main ; 3° Engager et exécuter une manœuvre à risque minimal à défaut de reprise en main à l'issue de la période de transition ou en cas de défaillance grave.
+
+Interface `RouteL319_3@v1`.
+
+```catala
+déclaration champ d'application RouteL319_3:
+  entrée date_d_application contenu date
+  entrée conducteur_informe_capacite_controle contenu booléen
+  entrée decision_activation_conducteur contenu booléen
+  entrée etat_fonctionnement_insuffisant contenu booléen
+  entrée conditions_utilisation_plus_remplies contenu booléen
+  entrée anticipe_conditions_non_remplies contenu booléen
+  entrée reprise_en_main_effectuee contenu booléen
+  entrée fin_periode_transition contenu booléen
+  entrée defaillance_grave contenu booléen
+  résultat activation_autorisee contenu booléen
+  résultat perte_controle_declenchee contenu booléen
+  résultat alerte_conducteur_requise contenu booléen
+  résultat demande_reprise_en_main_requise contenu booléen
+  résultat manoeuvre_risque_minimal_requise contenu booléen
+
+champ d'application RouteL319_3:
+  # Début de version LEGI 2021-04-16 · LEGIARTI000043371914
+  assertion date_d_application >= |2021-04-16|
+  # Article L319-3 | LEGIARTI000043371914@2021-04-16 — I : le conducteur décide d'activer le système, après que le système l'a informé qu'il peut exercer le contrôle dynamique selon les conditions d'utilisation (entrées). II : si le système ne peut plus exercer ce contrôle, si les conditions d'utilisation ne sont plus remplies, ou si elles ne le seront vraisemblablement plus pendant la manœuvre, il doit : 1° alerter le conducteur ; 2° demander une reprise en main ; 3° exécuter une manœuvre à risque minimal si la reprise n'a pas eu lieu à l'issue de la période de transition, ou en cas de défaillance grave. La durée de la période de transition n'est pas dans cet article (renvoi au décret de L. 319-4) : entrée booléenne de fin, sans chiffre. Pas de délai calculé.
+  définition activation_autorisee égal à decision_activation_conducteur et conducteur_informe_capacite_controle
+  définition perte_controle_declenchee égal à etat_fonctionnement_insuffisant ou conditions_utilisation_plus_remplies ou anticipe_conditions_non_remplies
+  définition alerte_conducteur_requise égal à (etat_fonctionnement_insuffisant ou conditions_utilisation_plus_remplies ou anticipe_conditions_non_remplies)
+  définition demande_reprise_en_main_requise égal à (etat_fonctionnement_insuffisant ou conditions_utilisation_plus_remplies ou anticipe_conditions_non_remplies)
+  définition manoeuvre_risque_minimal_requise égal à ((etat_fonctionnement_insuffisant ou conditions_utilisation_plus_remplies ou anticipe_conditions_non_remplies) et non (reprise_en_main_effectuee) et fin_periode_transition) ou defaillance_grave
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL319_3:
+  cas_activation_informee champ d'application RouteL319_3
+  cas_activation_non_informee champ d'application RouteL319_3
+  cas_fonctionnement_normal champ d'application RouteL319_3
+  cas_alerte_transition champ d'application RouteL319_3
+  cas_transition_sans_reprise champ d'application RouteL319_3
+  cas_reprise_effectuee champ d'application RouteL319_3
+  cas_defaillance_grave champ d'application RouteL319_3
+
+champ d'application TestRouteL319_3:
+  # Cas d'essai synthétique : conducteur qui active le système après en avoir été informé (I) ; activation autorisée.
+  définition cas_activation_informee.date_d_application égal à |2021-04-16|
+  définition cas_activation_informee.conducteur_informe_capacite_controle égal à vrai
+  définition cas_activation_informee.decision_activation_conducteur égal à vrai
+  définition cas_activation_informee.etat_fonctionnement_insuffisant égal à faux
+  définition cas_activation_informee.conditions_utilisation_plus_remplies égal à faux
+  définition cas_activation_informee.anticipe_conditions_non_remplies égal à faux
+  définition cas_activation_informee.reprise_en_main_effectuee égal à faux
+  définition cas_activation_informee.fin_periode_transition égal à faux
+  définition cas_activation_informee.defaillance_grave égal à faux
+  assertion cas_activation_informee.activation_autorisee
+  assertion non cas_activation_informee.alerte_conducteur_requise
+  # Cas d'essai synthétique : même décision du conducteur, sans information préalable du système (I) ; l'activation n'est pas autorisée.
+  définition cas_activation_non_informee.date_d_application égal à |2021-04-16|
+  définition cas_activation_non_informee.conducteur_informe_capacite_controle égal à faux
+  définition cas_activation_non_informee.decision_activation_conducteur égal à vrai
+  définition cas_activation_non_informee.etat_fonctionnement_insuffisant égal à faux
+  définition cas_activation_non_informee.conditions_utilisation_plus_remplies égal à faux
+  définition cas_activation_non_informee.anticipe_conditions_non_remplies égal à faux
+  définition cas_activation_non_informee.reprise_en_main_effectuee égal à faux
+  définition cas_activation_non_informee.fin_periode_transition égal à faux
+  définition cas_activation_non_informee.defaillance_grave égal à faux
+  assertion non cas_activation_non_informee.activation_autorisee
+  # Cas d'essai synthétique : aucune perte de contrôle dynamique ; aucune alerte, aucune demande de reprise, aucune manœuvre.
+  définition cas_fonctionnement_normal.date_d_application égal à |2021-04-16|
+  définition cas_fonctionnement_normal.conducteur_informe_capacite_controle égal à vrai
+  définition cas_fonctionnement_normal.decision_activation_conducteur égal à vrai
+  définition cas_fonctionnement_normal.etat_fonctionnement_insuffisant égal à faux
+  définition cas_fonctionnement_normal.conditions_utilisation_plus_remplies égal à faux
+  définition cas_fonctionnement_normal.anticipe_conditions_non_remplies égal à faux
+  définition cas_fonctionnement_normal.reprise_en_main_effectuee égal à faux
+  définition cas_fonctionnement_normal.fin_periode_transition égal à faux
+  définition cas_fonctionnement_normal.defaillance_grave égal à faux
+  assertion non cas_fonctionnement_normal.perte_controle_declenchee
+  # Cas d'essai synthétique : état de fonctionnement insuffisant ; alerte et demande de reprise en main (II 1° et 2°), période de transition non écoulée, donc pas de manœuvre à risque minimal.
+  définition cas_alerte_transition.date_d_application égal à |2021-04-16|
+  définition cas_alerte_transition.conducteur_informe_capacite_controle égal à vrai
+  définition cas_alerte_transition.decision_activation_conducteur égal à vrai
+  définition cas_alerte_transition.etat_fonctionnement_insuffisant égal à vrai
+  définition cas_alerte_transition.conditions_utilisation_plus_remplies égal à faux
+  définition cas_alerte_transition.anticipe_conditions_non_remplies égal à faux
+  définition cas_alerte_transition.reprise_en_main_effectuee égal à faux
+  définition cas_alerte_transition.fin_periode_transition égal à faux
+  définition cas_alerte_transition.defaillance_grave égal à faux
+  assertion cas_alerte_transition.alerte_conducteur_requise
+  assertion cas_alerte_transition.demande_reprise_en_main_requise
+  assertion non cas_alerte_transition.manoeuvre_risque_minimal_requise
+  # Cas d'essai synthétique : conditions d'utilisation plus remplies, pas de reprise en main à l'issue de la période de transition ; manœuvre à risque minimal (II 3°).
+  définition cas_transition_sans_reprise.date_d_application égal à |2021-04-16|
+  définition cas_transition_sans_reprise.conducteur_informe_capacite_controle égal à vrai
+  définition cas_transition_sans_reprise.decision_activation_conducteur égal à vrai
+  définition cas_transition_sans_reprise.etat_fonctionnement_insuffisant égal à faux
+  définition cas_transition_sans_reprise.conditions_utilisation_plus_remplies égal à vrai
+  définition cas_transition_sans_reprise.anticipe_conditions_non_remplies égal à faux
+  définition cas_transition_sans_reprise.reprise_en_main_effectuee égal à faux
+  définition cas_transition_sans_reprise.fin_periode_transition égal à vrai
+  définition cas_transition_sans_reprise.defaillance_grave égal à faux
+  assertion cas_transition_sans_reprise.manoeuvre_risque_minimal_requise
+  # Cas d'essai synthétique : même perte de contrôle, reprise en main effectuée à l'issue de la période de transition ; pas de manœuvre à risque minimal.
+  définition cas_reprise_effectuee.date_d_application égal à |2021-04-16|
+  définition cas_reprise_effectuee.conducteur_informe_capacite_controle égal à vrai
+  définition cas_reprise_effectuee.decision_activation_conducteur égal à vrai
+  définition cas_reprise_effectuee.etat_fonctionnement_insuffisant égal à faux
+  définition cas_reprise_effectuee.conditions_utilisation_plus_remplies égal à vrai
+  définition cas_reprise_effectuee.anticipe_conditions_non_remplies égal à faux
+  définition cas_reprise_effectuee.reprise_en_main_effectuee égal à vrai
+  définition cas_reprise_effectuee.fin_periode_transition égal à vrai
+  définition cas_reprise_effectuee.defaillance_grave égal à faux
+  assertion non cas_reprise_effectuee.manoeuvre_risque_minimal_requise
+  # Cas d'essai synthétique : défaillance grave, sans attendre la fin de la période de transition ; manœuvre à risque minimal (II 3°).
+  définition cas_defaillance_grave.date_d_application égal à |2021-04-16|
+  définition cas_defaillance_grave.conducteur_informe_capacite_controle égal à vrai
+  définition cas_defaillance_grave.decision_activation_conducteur égal à vrai
+  définition cas_defaillance_grave.etat_fonctionnement_insuffisant égal à faux
+  définition cas_defaillance_grave.conditions_utilisation_plus_remplies égal à faux
+  définition cas_defaillance_grave.anticipe_conditions_non_remplies égal à faux
+  définition cas_defaillance_grave.reprise_en_main_effectuee égal à faux
+  définition cas_defaillance_grave.fin_periode_transition égal à faux
+  définition cas_defaillance_grave.defaillance_grave égal à vrai
+  assertion cas_defaillance_grave.manoeuvre_risque_minimal_requise
+```

@@ -1,0 +1,318 @@
+#### Article L321-1-1|LEGIARTI000045072429
+
+Le fait de circuler sur les voies ouvertes à la circulation publique ou les lieux ouverts à la circulation publique ou au public avec un cyclomoteur, une motocyclette, un tricycle à moteur ou un quadricycle à moteur non soumis à réception est puni d'une contravention de la cinquième classe. Les véhicules mentionnés au premier alinéa dont la vitesse peut excéder, par construction, vingt-cinq kilomètres par heure sont vendus, cédés ou loués par des professionnels dans des conditions définies par décret. Lorsqu'un de ces véhicules est loué, le contrat de location comporte le numéro d'identification du véhicule mentionné à l'article L. 321-1-2 et le numéro d'immatriculation du véhicule servant à le transporter. Les véhicules mentionnés au deuxième alinéa ne peuvent pas être vendus, cédés ou faire l'objet d'une location-vente à un mineur. Ils ne peuvent pas être loués à un mineur de quatorze ans ou mis à sa disposition. Toutefois, la mise à disposition de ces véhicules aux mineurs de quatorze ans dans le cadre d'une association sportive agréée est autorisée. Le fait de vendre, céder, louer ou mettre à disposition un de ces véhicules en violation de ces dispositions est puni d'une contravention de la cinquième classe. Les véhicules mentionnés au deuxième alinéa ne peuvent être utilisés que sur des terrains adaptés à leur pratique dans des conditions définies par décret. Toutefois, un décret détermine les conditions dans lesquelles ces véhicules peuvent être utilisés sur des terrains privés à des fins professionnelles. Les mineurs de quatorze ans ne peuvent les utiliser sur des terrains adaptés que dans le cadre d'une association sportive agréée. Est puni d'une contravention de la cinquième classe le fait d'utiliser ou de favoriser l'utilisation de ces véhicules en violation de ces dispositions. La confiscation, l'immobilisation ou la mise en fourrière peuvent être prescrites dans les conditions prévues aux articles L. 325-1 à L. 325-9. La récidive des contraventions prévues aux alinéas précédents est punie conformément aux articles 132-11 et 132-15 du code pénal. La confiscation du véhicule utilisé pour commettre l'infraction est de plein droit, sauf décision spécialement motivée de la juridiction.
+
+Interface `RouteL321_1_1@v1`.
+
+```catala
+déclaration champ d'application RouteL321_1_1:
+  entrée date_d_application contenu date
+  entrée engin_vise contenu booléen
+  entrée soumis_reception contenu booléen
+  entrée voie_publique contenu booléen
+  entrée vitesse_construction contenu décimal
+  entrée acquereur_mineur contenu booléen
+  entrée est_location contenu booléen
+  entrée age_beneficiaire contenu entier
+  entrée en_association_sportive_agreee contenu booléen
+  entrée utilise contenu booléen
+  entrée age_utilisateur contenu entier
+  entrée terrain_adapte contenu booléen
+  entrée derogation_decret_terrain_prive contenu booléen
+  résultat infraction_circulation contenu booléen
+  résultat regime_vente_professionnel contenu booléen
+  résultat infraction_vente_location contenu booléen
+  résultat infraction_usage contenu booléen
+
+champ d'application RouteL321_1_1:
+  # Début de version LEGI 2022-04-01 · LEGIARTI000045072429
+  assertion date_d_application >= |2022-04-01|
+  # Article L321-1-1 | LEGIARTI000045072429@2022-04-01 — Al. 1 : circuler sur voie ou lieu ouvert au public avec un engin visé (cyclomoteur, moto, tricycle ou quadricycle à moteur) non soumis à réception est une contravention de 5e classe (sortie infraction_circulation). Al. 2 : véhicule visé dont la vitesse par construction peut excéder 25 km/h : seuil 25 km/h fixé par le texte ; ces véhicules sont vendus par des professionnels dans des conditions de décret (regime_vente_professionnel, décret non modélisé). Al. 3 à 5 : vente à un mineur interdite ; location ou mise à disposition à un mineur de 14 ans interdite (seuil 14 ans), sauf mise à disposition dans une association sportive agréée ; violation punie d'une contravention de 5e classe (infraction_vente_location). Al. 6 à 8 : usage seulement sur terrains adaptés, dérogation par décret pour terrains privés à usage professionnel (entrée derogation_decret_terrain_prive, non calculée) ; mineur de 14 ans sur terrain adapté seulement dans une association agréée ; usage ou favorisation sanctionnés (infraction_usage). Renvois non modélisés : saisie et fourrière (L325-1 à L325-9), récidive (CP 132-11 et 132-15). Confiscation de plein droit sauf décision motivée : décision juridictionnelle, non modélisée.
+  assertion age_beneficiaire >= 0
+  assertion age_utilisateur >= 0
+  définition infraction_circulation égal à (engin_vise) et (non (soumis_reception)) et (voie_publique)
+  # Source : article L321-1-1 (LEGIARTI000045072429), voir le détail par alinéa ci-dessus.
+  définition regime_vente_professionnel égal à (engin_vise) et (vitesse_construction > 25,0)
+  définition infraction_vente_location égal à (engin_vise) et (vitesse_construction > 25,0) et ((acquereur_mineur) ou ((age_beneficiaire < 14) et ((est_location) ou (non (en_association_sportive_agreee)))))
+  définition infraction_usage égal à (engin_vise) et (vitesse_construction > 25,0) et (utilise) et (((non (terrain_adapte)) et (non (derogation_decret_terrain_prive))) ou ((age_utilisateur < 14) et (terrain_adapte) et (non (en_association_sportive_agreee))))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL321_1_1:
+  circ_ok champ d'application RouteL321_1_1
+  circ_soumis champ d'application RouteL321_1_1
+  circ_hors_voie champ d'application RouteL321_1_1
+  vitesse_egale champ d'application RouteL321_1_1
+  vitesse_au_dessus champ d'application RouteL321_1_1
+  vente_mineur champ d'application RouteL321_1_1
+  vente_mineur_lent champ d'application RouteL321_1_1
+  location_13 champ d'application RouteL321_1_1
+  location_14 champ d'application RouteL321_1_1
+  mise_disposition_assoc champ d'application RouteL321_1_1
+  location_assoc_interdite champ d'application RouteL321_1_1
+  usage_terrain_non_adapte champ d'application RouteL321_1_1
+  usage_derogation champ d'application RouteL321_1_1
+  usage_terrain_adapte champ d'application RouteL321_1_1
+  usage_mineur_13_hors_assoc champ d'application RouteL321_1_1
+  usage_mineur_13_assoc champ d'application RouteL321_1_1
+  usage_mineur_14 champ d'application RouteL321_1_1
+
+champ d'application TestRouteL321_1_1:
+  # Cas d'essai synthétique : cyclomoteur non soumis à réception, voie publique, vitesse 20 km/h (sous le seuil de l'al. 2, 25 km/h).
+  définition circ_ok.date_d_application égal à |2022-04-01|
+  définition circ_ok.engin_vise égal à vrai
+  définition circ_ok.soumis_reception égal à faux
+  définition circ_ok.voie_publique égal à vrai
+  définition circ_ok.vitesse_construction égal à 20,0
+  définition circ_ok.acquereur_mineur égal à faux
+  définition circ_ok.est_location égal à faux
+  définition circ_ok.age_beneficiaire égal à 30
+  définition circ_ok.en_association_sportive_agreee égal à faux
+  définition circ_ok.utilise égal à faux
+  définition circ_ok.age_utilisateur égal à 30
+  définition circ_ok.terrain_adapte égal à faux
+  définition circ_ok.derogation_decret_terrain_prive égal à faux
+  assertion circ_ok.infraction_circulation
+  assertion non circ_ok.regime_vente_professionnel
+  # Cas d'essai synthétique : même cas, véhicule soumis à réception (exclusion seule).
+  définition circ_soumis.date_d_application égal à |2022-04-01|
+  définition circ_soumis.engin_vise égal à vrai
+  définition circ_soumis.soumis_reception égal à vrai
+  définition circ_soumis.voie_publique égal à vrai
+  définition circ_soumis.vitesse_construction égal à 20,0
+  définition circ_soumis.acquereur_mineur égal à faux
+  définition circ_soumis.est_location égal à faux
+  définition circ_soumis.age_beneficiaire égal à 30
+  définition circ_soumis.en_association_sportive_agreee égal à faux
+  définition circ_soumis.utilise égal à faux
+  définition circ_soumis.age_utilisateur égal à 30
+  définition circ_soumis.terrain_adapte égal à faux
+  définition circ_soumis.derogation_decret_terrain_prive égal à faux
+  assertion non circ_soumis.infraction_circulation
+  # Cas d'essai synthétique : même cas, lieu non ouvert à la circulation publique (seule condition changée).
+  définition circ_hors_voie.date_d_application égal à |2022-04-01|
+  définition circ_hors_voie.engin_vise égal à vrai
+  définition circ_hors_voie.soumis_reception égal à faux
+  définition circ_hors_voie.voie_publique égal à faux
+  définition circ_hors_voie.vitesse_construction égal à 20,0
+  définition circ_hors_voie.acquereur_mineur égal à faux
+  définition circ_hors_voie.est_location égal à faux
+  définition circ_hors_voie.age_beneficiaire égal à 30
+  définition circ_hors_voie.en_association_sportive_agreee égal à faux
+  définition circ_hors_voie.utilise égal à faux
+  définition circ_hors_voie.age_utilisateur égal à 30
+  définition circ_hors_voie.terrain_adapte égal à faux
+  définition circ_hors_voie.derogation_decret_terrain_prive égal à faux
+  assertion non circ_hors_voie.infraction_circulation
+  # L321-1-1 al. 2 : vitesse « excéder vingt-cinq kilomètres par heure ». Cas à la borne 25,0 km/h, non excédée.
+  définition vitesse_egale.date_d_application égal à |2022-04-01|
+  définition vitesse_egale.engin_vise égal à vrai
+  définition vitesse_egale.soumis_reception égal à faux
+  définition vitesse_egale.voie_publique égal à vrai
+  définition vitesse_egale.vitesse_construction égal à 25,0
+  définition vitesse_egale.acquereur_mineur égal à faux
+  définition vitesse_egale.est_location égal à faux
+  définition vitesse_egale.age_beneficiaire égal à 30
+  définition vitesse_egale.en_association_sportive_agreee égal à faux
+  définition vitesse_egale.utilise égal à faux
+  définition vitesse_egale.age_utilisateur égal à 30
+  définition vitesse_egale.terrain_adapte égal à faux
+  définition vitesse_egale.derogation_decret_terrain_prive égal à faux
+  assertion non vitesse_egale.regime_vente_professionnel
+  # L321-1-1 al. 2 : juste au-dessus de 25 km/h (25,1 km/h).
+  définition vitesse_au_dessus.date_d_application égal à |2022-04-01|
+  définition vitesse_au_dessus.engin_vise égal à vrai
+  définition vitesse_au_dessus.soumis_reception égal à faux
+  définition vitesse_au_dessus.voie_publique égal à vrai
+  définition vitesse_au_dessus.vitesse_construction égal à 25,1
+  définition vitesse_au_dessus.acquereur_mineur égal à faux
+  définition vitesse_au_dessus.est_location égal à faux
+  définition vitesse_au_dessus.age_beneficiaire égal à 30
+  définition vitesse_au_dessus.en_association_sportive_agreee égal à faux
+  définition vitesse_au_dessus.utilise égal à faux
+  définition vitesse_au_dessus.age_utilisateur égal à 30
+  définition vitesse_au_dessus.terrain_adapte égal à faux
+  définition vitesse_au_dessus.derogation_decret_terrain_prive égal à faux
+  assertion vitesse_au_dessus.regime_vente_professionnel
+  # L321-1-1 al. 3 : vente à un mineur, véhicule au-dessus de 25 km/h. Cas d'essai synthétique : acquéreur mineur.
+  définition vente_mineur.date_d_application égal à |2022-04-01|
+  définition vente_mineur.engin_vise égal à vrai
+  définition vente_mineur.soumis_reception égal à faux
+  définition vente_mineur.voie_publique égal à vrai
+  définition vente_mineur.vitesse_construction égal à 30,0
+  définition vente_mineur.acquereur_mineur égal à vrai
+  définition vente_mineur.est_location égal à faux
+  définition vente_mineur.age_beneficiaire égal à 30
+  définition vente_mineur.en_association_sportive_agreee égal à faux
+  définition vente_mineur.utilise égal à faux
+  définition vente_mineur.age_utilisateur égal à 30
+  définition vente_mineur.terrain_adapte égal à faux
+  définition vente_mineur.derogation_decret_terrain_prive égal à faux
+  assertion vente_mineur.infraction_vente_location
+  # L321-1-1 al. 2 : même vente à un mineur, véhicule sous 25 km/h (seul le seuil change).
+  définition vente_mineur_lent.date_d_application égal à |2022-04-01|
+  définition vente_mineur_lent.engin_vise égal à vrai
+  définition vente_mineur_lent.soumis_reception égal à faux
+  définition vente_mineur_lent.voie_publique égal à vrai
+  définition vente_mineur_lent.vitesse_construction égal à 20,0
+  définition vente_mineur_lent.acquereur_mineur égal à vrai
+  définition vente_mineur_lent.est_location égal à faux
+  définition vente_mineur_lent.age_beneficiaire égal à 30
+  définition vente_mineur_lent.en_association_sportive_agreee égal à faux
+  définition vente_mineur_lent.utilise égal à faux
+  définition vente_mineur_lent.age_utilisateur égal à 30
+  définition vente_mineur_lent.terrain_adapte égal à faux
+  définition vente_mineur_lent.derogation_decret_terrain_prive égal à faux
+  assertion non vente_mineur_lent.infraction_vente_location
+  # L321-1-1 al. 3 : location à un mineur de quatorze ans, véhicule au-dessus de 25 km/h. Cas d'essai synthétique : locataire de 13 ans.
+  définition location_13.date_d_application égal à |2022-04-01|
+  définition location_13.engin_vise égal à vrai
+  définition location_13.soumis_reception égal à faux
+  définition location_13.voie_publique égal à vrai
+  définition location_13.vitesse_construction égal à 30,0
+  définition location_13.acquereur_mineur égal à faux
+  définition location_13.est_location égal à vrai
+  définition location_13.age_beneficiaire égal à 13
+  définition location_13.en_association_sportive_agreee égal à faux
+  définition location_13.utilise égal à faux
+  définition location_13.age_utilisateur égal à 30
+  définition location_13.terrain_adapte égal à faux
+  définition location_13.derogation_decret_terrain_prive égal à faux
+  assertion location_13.infraction_vente_location
+  # L321-1-1 al. 3 : borne d'âge, « mineur de quatorze ans » : 14 ans n'est pas en dessous du seuil (seul l'âge change).
+  définition location_14.date_d_application égal à |2022-04-01|
+  définition location_14.engin_vise égal à vrai
+  définition location_14.soumis_reception égal à faux
+  définition location_14.voie_publique égal à vrai
+  définition location_14.vitesse_construction égal à 30,0
+  définition location_14.acquereur_mineur égal à faux
+  définition location_14.est_location égal à vrai
+  définition location_14.age_beneficiaire égal à 14
+  définition location_14.en_association_sportive_agreee égal à faux
+  définition location_14.utilise égal à faux
+  définition location_14.age_utilisateur égal à 30
+  définition location_14.terrain_adapte égal à faux
+  définition location_14.derogation_decret_terrain_prive égal à faux
+  assertion non location_14.infraction_vente_location
+  # L321-1-1 al. 3 : mise à disposition à un mineur de 13 ans dans une association sportive agréée, autorisée. Cas d'essai synthétique.
+  définition mise_disposition_assoc.date_d_application égal à |2022-04-01|
+  définition mise_disposition_assoc.engin_vise égal à vrai
+  définition mise_disposition_assoc.soumis_reception égal à faux
+  définition mise_disposition_assoc.voie_publique égal à vrai
+  définition mise_disposition_assoc.vitesse_construction égal à 30,0
+  définition mise_disposition_assoc.acquereur_mineur égal à faux
+  définition mise_disposition_assoc.est_location égal à faux
+  définition mise_disposition_assoc.age_beneficiaire égal à 13
+  définition mise_disposition_assoc.en_association_sportive_agreee égal à vrai
+  définition mise_disposition_assoc.utilise égal à faux
+  définition mise_disposition_assoc.age_utilisateur égal à 30
+  définition mise_disposition_assoc.terrain_adapte égal à faux
+  définition mise_disposition_assoc.derogation_decret_terrain_prive égal à faux
+  assertion non mise_disposition_assoc.infraction_vente_location
+  # L321-1-1 al. 3 : « toutefois » ne vise que la mise à disposition ; la location à un mineur de 13 ans reste interdite même en association.
+  définition location_assoc_interdite.date_d_application égal à |2022-04-01|
+  définition location_assoc_interdite.engin_vise égal à vrai
+  définition location_assoc_interdite.soumis_reception égal à faux
+  définition location_assoc_interdite.voie_publique égal à vrai
+  définition location_assoc_interdite.vitesse_construction égal à 30,0
+  définition location_assoc_interdite.acquereur_mineur égal à faux
+  définition location_assoc_interdite.est_location égal à vrai
+  définition location_assoc_interdite.age_beneficiaire égal à 13
+  définition location_assoc_interdite.en_association_sportive_agreee égal à vrai
+  définition location_assoc_interdite.utilise égal à faux
+  définition location_assoc_interdite.age_utilisateur égal à 30
+  définition location_assoc_interdite.terrain_adapte égal à faux
+  définition location_assoc_interdite.derogation_decret_terrain_prive égal à faux
+  assertion location_assoc_interdite.infraction_vente_location
+  # L321-1-1 al. 6 : usage hors terrains adaptés, véhicule au-dessus de 25 km/h, sans dérogation. Cas d'essai synthétique : usage par un adulte.
+  définition usage_terrain_non_adapte.date_d_application égal à |2022-04-01|
+  définition usage_terrain_non_adapte.engin_vise égal à vrai
+  définition usage_terrain_non_adapte.soumis_reception égal à faux
+  définition usage_terrain_non_adapte.voie_publique égal à vrai
+  définition usage_terrain_non_adapte.vitesse_construction égal à 30,0
+  définition usage_terrain_non_adapte.acquereur_mineur égal à faux
+  définition usage_terrain_non_adapte.est_location égal à faux
+  définition usage_terrain_non_adapte.age_beneficiaire égal à 30
+  définition usage_terrain_non_adapte.en_association_sportive_agreee égal à faux
+  définition usage_terrain_non_adapte.utilise égal à vrai
+  définition usage_terrain_non_adapte.age_utilisateur égal à 30
+  définition usage_terrain_non_adapte.terrain_adapte égal à faux
+  définition usage_terrain_non_adapte.derogation_decret_terrain_prive égal à faux
+  assertion usage_terrain_non_adapte.infraction_usage
+  # L321-1-1 al. 6 « toutefois » : dérogation par décret pour terrains privés à usage professionnel (seule condition changée).
+  définition usage_derogation.date_d_application égal à |2022-04-01|
+  définition usage_derogation.engin_vise égal à vrai
+  définition usage_derogation.soumis_reception égal à faux
+  définition usage_derogation.voie_publique égal à vrai
+  définition usage_derogation.vitesse_construction égal à 30,0
+  définition usage_derogation.acquereur_mineur égal à faux
+  définition usage_derogation.est_location égal à faux
+  définition usage_derogation.age_beneficiaire égal à 30
+  définition usage_derogation.en_association_sportive_agreee égal à faux
+  définition usage_derogation.utilise égal à vrai
+  définition usage_derogation.age_utilisateur égal à 30
+  définition usage_derogation.terrain_adapte égal à faux
+  définition usage_derogation.derogation_decret_terrain_prive égal à vrai
+  assertion non usage_derogation.infraction_usage
+  # L321-1-1 al. 6 : usage sur terrain adapté par un adulte (seule condition changée).
+  définition usage_terrain_adapte.date_d_application égal à |2022-04-01|
+  définition usage_terrain_adapte.engin_vise égal à vrai
+  définition usage_terrain_adapte.soumis_reception égal à faux
+  définition usage_terrain_adapte.voie_publique égal à vrai
+  définition usage_terrain_adapte.vitesse_construction égal à 30,0
+  définition usage_terrain_adapte.acquereur_mineur égal à faux
+  définition usage_terrain_adapte.est_location égal à faux
+  définition usage_terrain_adapte.age_beneficiaire égal à 30
+  définition usage_terrain_adapte.en_association_sportive_agreee égal à faux
+  définition usage_terrain_adapte.utilise égal à vrai
+  définition usage_terrain_adapte.age_utilisateur égal à 30
+  définition usage_terrain_adapte.terrain_adapte égal à vrai
+  définition usage_terrain_adapte.derogation_decret_terrain_prive égal à faux
+  assertion non usage_terrain_adapte.infraction_usage
+  # L321-1-1 al. 7 : mineur de quatorze ans sur terrain adapté hors association agréée. Cas d'essai synthétique : utilisateur de 13 ans.
+  définition usage_mineur_13_hors_assoc.date_d_application égal à |2022-04-01|
+  définition usage_mineur_13_hors_assoc.engin_vise égal à vrai
+  définition usage_mineur_13_hors_assoc.soumis_reception égal à faux
+  définition usage_mineur_13_hors_assoc.voie_publique égal à vrai
+  définition usage_mineur_13_hors_assoc.vitesse_construction égal à 30,0
+  définition usage_mineur_13_hors_assoc.acquereur_mineur égal à faux
+  définition usage_mineur_13_hors_assoc.est_location égal à faux
+  définition usage_mineur_13_hors_assoc.age_beneficiaire égal à 30
+  définition usage_mineur_13_hors_assoc.en_association_sportive_agreee égal à faux
+  définition usage_mineur_13_hors_assoc.utilise égal à vrai
+  définition usage_mineur_13_hors_assoc.age_utilisateur égal à 13
+  définition usage_mineur_13_hors_assoc.terrain_adapte égal à vrai
+  définition usage_mineur_13_hors_assoc.derogation_decret_terrain_prive égal à faux
+  assertion usage_mineur_13_hors_assoc.infraction_usage
+  # L321-1-1 al. 7 : même usage dans une association agréée (seule condition changée).
+  définition usage_mineur_13_assoc.date_d_application égal à |2022-04-01|
+  définition usage_mineur_13_assoc.engin_vise égal à vrai
+  définition usage_mineur_13_assoc.soumis_reception égal à faux
+  définition usage_mineur_13_assoc.voie_publique égal à vrai
+  définition usage_mineur_13_assoc.vitesse_construction égal à 30,0
+  définition usage_mineur_13_assoc.acquereur_mineur égal à faux
+  définition usage_mineur_13_assoc.est_location égal à faux
+  définition usage_mineur_13_assoc.age_beneficiaire égal à 30
+  définition usage_mineur_13_assoc.en_association_sportive_agreee égal à vrai
+  définition usage_mineur_13_assoc.utilise égal à vrai
+  définition usage_mineur_13_assoc.age_utilisateur égal à 13
+  définition usage_mineur_13_assoc.terrain_adapte égal à vrai
+  définition usage_mineur_13_assoc.derogation_decret_terrain_prive égal à faux
+  assertion non usage_mineur_13_assoc.infraction_usage
+  # L321-1-1 al. 7 : borne d'âge, usage à 14 ans hors association (seul l'âge change).
+  définition usage_mineur_14.date_d_application égal à |2022-04-01|
+  définition usage_mineur_14.engin_vise égal à vrai
+  définition usage_mineur_14.soumis_reception égal à faux
+  définition usage_mineur_14.voie_publique égal à vrai
+  définition usage_mineur_14.vitesse_construction égal à 30,0
+  définition usage_mineur_14.acquereur_mineur égal à faux
+  définition usage_mineur_14.est_location égal à faux
+  définition usage_mineur_14.age_beneficiaire égal à 30
+  définition usage_mineur_14.en_association_sportive_agreee égal à faux
+  définition usage_mineur_14.utilise égal à vrai
+  définition usage_mineur_14.age_utilisateur égal à 14
+  définition usage_mineur_14.terrain_adapte égal à vrai
+  définition usage_mineur_14.derogation_decret_terrain_prive égal à faux
+  assertion non usage_mineur_14.infraction_usage
+```
