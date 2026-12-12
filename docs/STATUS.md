@@ -44,6 +44,11 @@
 
 ## Journal des décisions
 
+- 2026-12-12 — anthropic. N3 du Code de la route : la liste NATINF (ministère de la Justice, Licence
+  Ouverte 2.0, octobre 2026) donne la classe de contravention de centaines d'articles. 176 oracles
+  ajoutés : scénario rédigé par Haiku sans voir le code, valeur attendue posée par script depuis NATINF.
+  Une sortie qui compte des amendes n'est pas une classe : le script l'avait d'abord confondue.
+  Restent à examiner : R223-4 (classe absente sur le scénario NATINF 22766).
 - 2026-12-12 — anthropic. #349 `2202d1e30371de37fdfcd980ad73ba542b03a860` fusionnée par dérogation
   administrateur (32 derniers articles calculables du Code de la route à N2, sans relecture d'une autre
   famille). Oracles N3 suivants écrits par Haiku d'après des pages Service Public ; un cas R415-4 mal
