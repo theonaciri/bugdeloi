@@ -1,0 +1,94 @@
+#### Article L223-10|LEGIARTI000033460330
+
+I.-Tout conducteur titulaire d'un permis de conduire délivré par une autorité étrangère circulant sur le territoire national se voit affecter un nombre de points. Ce nombre de points est réduit de plein droit si ce conducteur a commis sur le territoire national une infraction pour laquelle cette réduction est prévue. II.-La réalité d'une infraction entraînant un retrait de points, conformément au I du présent article, est établie dans les conditions prévues à l'avant-dernier alinéa de l'article L. 223-1. Le retrait de points est réalisé dans les conditions prévues à l'article L. 223-2 et aux deux premiers alinéas de l'article L. 223-3. Il est porté à la connaissance de l'intéressé dans les conditions prévues au dernier alinéa du même article L. 223-3. En cas de retrait de la totalité des points affectés au conducteur mentionné au I du présent article, l'intéressé se voit notifier par l'autorité administrative l'interdiction de circuler sur le territoire national pendant une durée d'un an. Au terme de cette durée, l'intéressé se voit affecter un nombre de points dans les conditions prévues au même I. III.-Le fait de conduire un véhicule sur le territoire national malgré la notification de l'interdiction prévue au dernier alinéa du II du présent article est puni des peines prévues aux III et IV de l'article L. 223-5. L'immobilisation du véhicule peut être prescrite dans les conditions prévues aux articles L. 325-1 à L. 325-3. IV.-Le conducteur mentionné au I du présent article peut se voir affecter le nombre maximal de points ou réattribuer des points dans les conditions prévues aux premier à troisième et dernier alinéas de l'article L. 223-6. Il peut obtenir une récupération de points s'il suit un stage de sensibilisation à la sécurité routière dans les conditions prévues à la première phrase de l'avant-dernier alinéa de l'article L. 223-6. V.-Les informations relatives au nombre de points dont dispose le conducteur mentionné au I du présent article ne peuvent être collectées que dans les conditions prévues à l'article L. 223-7. VI.-Un décret en Conseil d'Etat fixe les modalités d'application du présent article.
+
+Interface `RouteL223_10@v1`.
+
+```catala
+déclaration champ d'application RouteL223_10:
+  entrée date_d_application contenu date
+  entrée points_restants contenu décimal
+  entrée infraction_retrait_etablie contenu booléen
+  entrée conduit_sur_territoire contenu booléen
+  entrée interdiction_notifiee contenu booléen
+  entrée interdiction_expiree contenu booléen
+  résultat interdiction_circulation_notifiee contenu booléen
+  résultat infraction_conduite_interdite contenu booléen
+
+champ d'application RouteL223_10:
+  # Début de version LEGI 2017-11-18 · LEGIARTI000033460330
+  assertion date_d_application >= |2017-11-18|
+  # Article L223-10 | LEGIARTI000033460330@2017-11-18 — I : tout titulaire d'un permis étranger circulant en France se voit affecter des points, réduits de plein droit en cas d'infraction prévue. II : retrait établi comme en L223-1 ; si la totalité des points est retirée, interdiction notifiée de circuler sur le territoire pendant un an (sortie interdiction_circulation_notifiee). III : conduire malgré cette interdiction est puni des peines de L223-5 III et IV, immobilisation renvoyée à L325-1 à L325-3 (sortie infraction_conduite_interdite). IV : réattribution et récupération par stage, renvoyées à L223-6, non calculées. V : collecte renvoyée à L223-7. VI : décret. Constante : un an (12 mois, non utilisée ici). Source : L223-10 II, interdiction d'un an. TODO juridique : le texte ne dit pas le nombre de points réaffectés au terme de l'interdiction (renvoi au I) ; non modélisé. Les peines du III renvoient à L223-5, traitées séparément.
+  définition interdiction_circulation_notifiee égal à (points_restants <= 0,0) et infraction_retrait_etablie
+  définition infraction_conduite_interdite égal à conduit_sur_territoire et interdiction_notifiee et (non interdiction_expiree)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL223_10:
+  cas_retrait_total champ d'application RouteL223_10
+  cas_retrait_partiel champ d'application RouteL223_10
+  cas_points_nuls_sans_infraction_etablie champ d'application RouteL223_10
+  cas_conduite_pendant_interdiction champ d'application RouteL223_10
+  cas_interdiction_expiree champ d'application RouteL223_10
+  cas_conduite_sans_notification champ d'application RouteL223_10
+  cas_hors_territoire champ d'application RouteL223_10
+
+champ d'application TestRouteL223_10:
+  # II, al. 2 : retrait de la totalité des points (zéro point restant) à la suite d'une infraction établie : interdiction de circuler notifiée.
+  définition cas_retrait_total.date_d_application égal à |2017-11-18|
+  définition cas_retrait_total.points_restants égal à 0,0
+  définition cas_retrait_total.infraction_retrait_etablie égal à vrai
+  définition cas_retrait_total.conduit_sur_territoire égal à faux
+  définition cas_retrait_total.interdiction_notifiee égal à faux
+  définition cas_retrait_total.interdiction_expiree égal à faux
+  assertion cas_retrait_total.interdiction_circulation_notifiee
+  # II, al. 2 : un point restant, retrait non total : pas d'interdiction notifiée.
+  définition cas_retrait_partiel.date_d_application égal à |2017-11-18|
+  définition cas_retrait_partiel.points_restants égal à 1,0
+  définition cas_retrait_partiel.infraction_retrait_etablie égal à vrai
+  définition cas_retrait_partiel.conduit_sur_territoire égal à faux
+  définition cas_retrait_partiel.interdiction_notifiee égal à faux
+  définition cas_retrait_partiel.interdiction_expiree égal à faux
+  assertion non cas_retrait_partiel.interdiction_circulation_notifiee
+  # II : zéro point restant sans infraction avec retrait établie : pas d'interdiction notifiée.
+  définition cas_points_nuls_sans_infraction_etablie.date_d_application égal à |2017-11-18|
+  définition cas_points_nuls_sans_infraction_etablie.points_restants égal à 0,0
+  définition cas_points_nuls_sans_infraction_etablie.infraction_retrait_etablie égal à faux
+  définition cas_points_nuls_sans_infraction_etablie.conduit_sur_territoire égal à faux
+  définition cas_points_nuls_sans_infraction_etablie.interdiction_notifiee égal à faux
+  définition cas_points_nuls_sans_infraction_etablie.interdiction_expiree égal à faux
+  assertion non cas_points_nuls_sans_infraction_etablie.interdiction_circulation_notifiee
+  # III : conduite sur le territoire malgré la notification de l'interdiction d'un an, non expirée.
+  définition cas_conduite_pendant_interdiction.date_d_application égal à |2017-11-18|
+  définition cas_conduite_pendant_interdiction.points_restants égal à 6,0
+  définition cas_conduite_pendant_interdiction.infraction_retrait_etablie égal à vrai
+  définition cas_conduite_pendant_interdiction.conduit_sur_territoire égal à vrai
+  définition cas_conduite_pendant_interdiction.interdiction_notifiee égal à vrai
+  définition cas_conduite_pendant_interdiction.interdiction_expiree égal à faux
+  assertion cas_conduite_pendant_interdiction.infraction_conduite_interdite
+  # III : conduite après l'expiration de l'interdiction d'un an.
+  définition cas_interdiction_expiree.date_d_application égal à |2017-11-18|
+  définition cas_interdiction_expiree.points_restants égal à 6,0
+  définition cas_interdiction_expiree.infraction_retrait_etablie égal à vrai
+  définition cas_interdiction_expiree.conduit_sur_territoire égal à vrai
+  définition cas_interdiction_expiree.interdiction_notifiee égal à vrai
+  définition cas_interdiction_expiree.interdiction_expiree égal à vrai
+  assertion non cas_interdiction_expiree.infraction_conduite_interdite
+  # III : conduite sur le territoire sans notification de l'interdiction.
+  définition cas_conduite_sans_notification.date_d_application égal à |2017-11-18|
+  définition cas_conduite_sans_notification.points_restants égal à 6,0
+  définition cas_conduite_sans_notification.infraction_retrait_etablie égal à vrai
+  définition cas_conduite_sans_notification.conduit_sur_territoire égal à vrai
+  définition cas_conduite_sans_notification.interdiction_notifiee égal à faux
+  définition cas_conduite_sans_notification.interdiction_expiree égal à faux
+  assertion non cas_conduite_sans_notification.infraction_conduite_interdite
+  # III : interdiction notifiée mais aucune conduite sur le territoire national.
+  définition cas_hors_territoire.date_d_application égal à |2017-11-18|
+  définition cas_hors_territoire.points_restants égal à 6,0
+  définition cas_hors_territoire.infraction_retrait_etablie égal à vrai
+  définition cas_hors_territoire.conduit_sur_territoire égal à faux
+  définition cas_hors_territoire.interdiction_notifiee égal à vrai
+  définition cas_hors_territoire.interdiction_expiree égal à faux
+  assertion non cas_hors_territoire.infraction_conduite_interdite
+```

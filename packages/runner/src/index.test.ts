@@ -1,8 +1,11 @@
-import { expect, test } from 'bun:test'
+import { expect, setDefaultTimeout, test } from 'bun:test'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readImageLock, resolveSandboxImage, runInSandbox } from './index.ts'
+import { imageRef, readImageLock, resolveSandboxImage, runInSandbox } from './index.ts'
+
+// Le premier lancement d'une image qui n'est pas en cache dépasse le délai de 5 s de Bun.
+setDefaultTimeout(60_000)
 
 const options = {
   workdir: import.meta.dir,
@@ -55,7 +58,9 @@ test.skipIf(!available)('exécute Catala et garde les sources en lecture seule',
       ],
     })
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain((await readImageLock()).catala)
+    const lock = await readImageLock()
+    expect(result.imageRef).toBe(imageRef(lock))
+    expect(result.stdout).toContain(lock.catala)
     expect(result.stdout).toContain('"scope_name":"Smoke","success":true')
     expect(result.stderr).toContain('Read-only file system')
     expect(result.timedOut).toBe(false)

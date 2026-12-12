@@ -1,7 +1,7 @@
 import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { readImageLock, runInSandbox } from '@bugdeloi/runner'
+import { imageRef, readImageLock, runInSandbox } from '@bugdeloi/runner'
 import { hashOf } from '@bugdeloi/sweep'
 import { appelerPont } from '../../../replications/c0.8-openfisca/run.ts'
 import { foyerIR, PROFILS_IR, type Scenario } from '../../../replications/c0.8-openfisca/scenarios.ts'
@@ -40,10 +40,7 @@ export function corpusHead() {
   return cmd.stdout.toString().trim()
 }
 
-export const catalaImage = async () => {
-  const lock = await readImageLock()
-  return `${lock.image.split(':')[0]}@${lock.digest}`
-}
+export const catalaImage = async () => imageRef(await readImageLock())
 
 export const pythonLock = async () => hashOf(await Bun.file(requirements).text())
 

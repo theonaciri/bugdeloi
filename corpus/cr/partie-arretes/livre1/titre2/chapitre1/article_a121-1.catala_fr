@@ -1,0 +1,63 @@
+#### Article A121-1|LEGIARTI000044233114
+
+Les informations que le représentant légal d'une personne morale propriétaire ou détentrice d'un véhicule, pour lequel une infraction donnant lieu à retrait de points du permis de conduire a été constatée selon les modalités prévues à l'article L. 130-9, est tenu d'adresser, en application du premier alinéa de l'article L. 121-6, dans un délai de quarante-cinq jours à compter de l'envoi ou de la remise de l'avis de contravention, doivent préciser : 1° Soit l'identité et l'adresse de la personne physique qui conduisait ce véhicule ; 2° Soit les éléments permettant d'établir l'existence d'un vol, d'une usurpation de plaque d'immatriculation ou de tout autre évènement de force majeure.
+
+Interface `RouteA121_1@v1`.
+
+```catala
+déclaration champ d'application RouteA121_1:
+  entrée date_d_application contenu date
+  entrée identite_conducteur_fournie contenu booléen
+  entrée elements_vol_usurpation_force_majeure contenu booléen
+  entrée jours_depuis_avis contenu entier
+  résultat informations_conformes contenu booléen
+
+champ d'application RouteA121_1:
+  # Début de version LEGI 2022-01-01 · LEGIARTI000044233114
+  assertion date_d_application >= |2022-01-01|
+  # Article A121-1 | LEGIARTI000044233114@2022-01-01 — Al. unique. Le représentant légal d'une personne morale doit, dans 45 jours à compter de l'envoi ou de la remise de l'avis de contravention, préciser soit l'identité et l'adresse du conducteur (1°), soit les éléments établissant un vol, une usurpation de plaque ou un autre cas de force majeure (2°). Constante 45 jours : texte de l'article, « quarante-cinq jours ». Le délai se compte en jours depuis l'avis (entrée). Le contenu est une alternative : au moins l'un des deux.
+  assertion jours_depuis_avis >= 0
+  définition informations_conformes égal à ((identite_conducteur_fournie ou elements_vol_usurpation_force_majeure) et (jours_depuis_avis <= 45))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteA121_1:
+  cas_identite_jour_limite champ d'application RouteA121_1
+  cas_identite_jour_depasse champ d'application RouteA121_1
+  cas_vol_jour_zero champ d'application RouteA121_1
+  cas_vol_jour_44 champ d'application RouteA121_1
+  cas_aucun_element champ d'application RouteA121_1
+
+champ d'application TestRouteA121_1:
+  # Délai de quarante-cinq jours (alinéa unique, constante du texte) ; alternative 1° / 2°.
+  définition cas_identite_jour_limite.date_d_application égal à |2022-01-01|
+  définition cas_identite_jour_limite.identite_conducteur_fournie égal à vrai
+  définition cas_identite_jour_limite.elements_vol_usurpation_force_majeure égal à faux
+  définition cas_identite_jour_limite.jours_depuis_avis égal à 45
+  assertion cas_identite_jour_limite.informations_conformes
+  # 46 jours : au-delà du délai de quarante-cinq jours.
+  définition cas_identite_jour_depasse.date_d_application égal à |2022-01-01|
+  définition cas_identite_jour_depasse.identite_conducteur_fournie égal à vrai
+  définition cas_identite_jour_depasse.elements_vol_usurpation_force_majeure égal à faux
+  définition cas_identite_jour_depasse.jours_depuis_avis égal à 46
+  assertion non cas_identite_jour_depasse.informations_conformes
+  # Alternative : le 2° seul suffit, jour zéro.
+  définition cas_vol_jour_zero.date_d_application égal à |2022-01-01|
+  définition cas_vol_jour_zero.identite_conducteur_fournie égal à faux
+  définition cas_vol_jour_zero.elements_vol_usurpation_force_majeure égal à vrai
+  définition cas_vol_jour_zero.jours_depuis_avis égal à 0
+  assertion cas_vol_jour_zero.informations_conformes
+  # Cas d'essai synthétique : 44 jours, juste en dessous de la limite, élément de vol seul.
+  définition cas_vol_jour_44.date_d_application égal à |2022-01-01|
+  définition cas_vol_jour_44.identite_conducteur_fournie égal à faux
+  définition cas_vol_jour_44.elements_vol_usurpation_force_majeure égal à vrai
+  définition cas_vol_jour_44.jours_depuis_avis égal à 44
+  assertion cas_vol_jour_44.informations_conformes
+  # Ni identité ni éléments de vol : les informations ne sont pas conformes.
+  définition cas_aucun_element.date_d_application égal à |2022-01-01|
+  définition cas_aucun_element.identite_conducteur_fournie égal à faux
+  définition cas_aucun_element.elements_vol_usurpation_force_majeure égal à faux
+  définition cas_aucun_element.jours_depuis_avis égal à 10
+  assertion non cas_aucun_element.informations_conformes
+```

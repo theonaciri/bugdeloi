@@ -24,6 +24,12 @@ Règle bundle : 1 tâche = 1 PR par défaut ; lots jusqu'à 100 articles homogè
 - [ ] **Test des deux cas aux mêmes entrées** vérifié sur les articles complexes (unité de calcul, ordre des décisions, règles dans le temps et état antérieur)
 - [ ] Séparation loi / doctrine (BOFiP) respectée ; questions d'interprétation ouvertes et fiches à relire avant traduction signalées ci-dessous
 
+## Plateforme (si concernée)
+
+- [ ] Après ajout d’un champ obligatoire, actualise aussi les doublures de test et les tables exhaustives des autres paquets. Lance bun run check à la racine.
+
+- [ ] Après une correction, lance bun run lint depuis la racine et applique le formatage Biome aux seuls fichiers modifiés.
+
 ## Provenance déclarée
 
 - Famille : <!-- anthropic | openai | google | mistral | meta | deepseek | qwen | local-autre | humain -->

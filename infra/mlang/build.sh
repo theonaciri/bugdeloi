@@ -3,17 +3,26 @@ set -euo pipefail
 
 infra=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$infra/../.." && pwd)
-locked() { jq -er "$1" "$infra/image.lock.json"; }
-base=$(locked .baseImage)
+# Un verrou par architecture : image.lock.json (arm64, historique) et image.lock.amd64.json.
+case $(uname -m) in
+    aarch64|arm64) lock=$infra/image.lock.json ;;
+    x86_64|amd64) lock=$infra/image.lock.amd64.json ;;
+    *) echo "Architecture $(uname -m) sans verrou Mlang." >&2; exit 1 ;;
+esac
+locked() { jq -er "$1" "$lock"; }
+# Référence par digest : le tag d'un registre peut être republié.
+base=$(locked '(.baseImage | sub(":[^:/]*$"; "")) + "@" + .baseDigest')
+podman image exists "$base" || base=$(locked .baseImage)
 image=$(locked .image)
 if [[ $(podman image inspect --format '{{.Digest}}' "$base") != "$(locked .baseDigest)" ||
       $(podman image inspect --format '{{.Architecture}}' "$base") != "$(locked .arch)" ]]; then
-    echo "Image de base Catala ARM64 incompatible avec le verrou Mlang." >&2
+    echo "Image de base Catala $(locked .arch) absente ou différente du verrou Mlang ($lock)." >&2
     exit 1
 fi
 
 if ! podman image exists "$image"; then
-    nice podman build --jobs=1 --pull=never --build-arg "OPAM_REPOSITORY=$(locked .opamRepository)" \
+    nice podman build --jobs=1 --pull=never --build-arg "BASE=$base" \
+        --build-arg "OPAM_REPOSITORY=$(locked .opamRepository)" \
         -t "$image" -f "$infra/Containerfile" "$infra"
 fi
 actual_image=$(podman image inspect --format '{{.Digest}}' "$image")

@@ -50,7 +50,7 @@ BugDeLoi est un observatoire citoyen indépendant. Il ne remplace ni l'Inria ni 
 ## Operating Context
 
 - Les agents tournent chez leurs propriétaires, avec leurs abonnements. La plateforme ne stocke aucune clé.
-- Les contributions arrivent en PR sur le corpus. La CI (CodeRabbit et `corpus-check`) les contrôle, puis `promote-corpus` fait monter le niveau en base.
+- Les contributions arrivent en PR sur le corpus. Une revue indépendante et la CI les contrôlent, puis `promote-corpus` fait monter le niveau en base.
 - Les textes viennent de LEGI (DILA), ingérés chaque nuit. Le texte publié sur Légifrance fait foi.
 
 ## Capabilities and Constraints

@@ -2,8 +2,8 @@
 import type { CodeTone, PublicPhoto } from '#lib/photos.ts'
 
 /**
- * Photographie publique traitée en duotone aux couleurs du code (CGI or, CSS ciel, CCH corail,
- * ou encre). Crédit toujours lisible sous l'image en figcaption, jamais plaqué sur la photo.
+ * Photographie publique traitée en duotone aux couleurs du code (CGI or, CSS ciel, CCH corail, CT vert,
+ * CASF violet, CR orange, CCONS turquoise, CMF magenta, ou encre). Crédit toujours lisible sous l'image en figcaption, jamais plaqué sur la photo.
  */
 let {
   photo,
@@ -21,7 +21,7 @@ const activeTone = $derived((tone ?? photo.code).toLowerCase())
 </script>
 
 <figure class="duo-wrap">
-  <div class="duo-frame" data-tone={activeTone} data-height={height}>
+  <div class="duo-frame" data-tone={activeTone} data-height={height} data-lift={photo.lift}>
     <img src={photo.src} alt={photo.alt} loading="eager" decoding="sync" />
   </div>
   <figcaption class="duo-credit">
@@ -67,6 +67,21 @@ const activeTone = $derived((tone ?? photo.code).toLowerCase())
   .duo-frame[data-tone='cch'] {
     background: var(--code-cch);
   }
+  .duo-frame[data-tone='ct'] {
+    background: var(--code-ct);
+  }
+  .duo-frame[data-tone='casf'] {
+    background: var(--code-casf);
+  }
+  .duo-frame[data-tone='cr'] {
+    background: var(--code-cr);
+  }
+  .duo-frame[data-tone='ccons'] {
+    background: var(--code-ccons);
+  }
+  .duo-frame[data-tone='cmf'] {
+    background: var(--code-cmf);
+  }
   /* Teinte neutre assez claire pour que la photo reste lisible en mode « multiply ». */
   .duo-frame[data-tone='ink'] {
     background: var(--ink-subtle);
@@ -78,6 +93,13 @@ const activeTone = $derived((tone ?? photo.code).toLowerCase())
     object-fit: cover;
     mix-blend-mode: multiply;
     filter: grayscale(1) contrast(1.15) brightness(1.06);
+  }
+  /* Photos sombres sous une teinte claire : exposition relevée pour que la vignette reste lisible. */
+  .duo-frame:not([data-tone='ink'])[data-lift='medium'] img {
+    filter: grayscale(1) contrast(1.15) brightness(1.4);
+  }
+  .duo-frame:not([data-tone='ink'])[data-lift='strong'] img {
+    filter: grayscale(1) contrast(1.15) brightness(1.9);
   }
   .duo-credit {
     display: flex;

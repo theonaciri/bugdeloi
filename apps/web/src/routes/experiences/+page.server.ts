@@ -1,4 +1,6 @@
 import c04Summary from '../../../../../replications/c0.4/summary.json'
+import differentialSummary from '../../../../../replications/c0.6/differential-summary.json'
+import mutationSummary from '../../../../../replications/c0.6/mutation-summary.json'
 import c06Summary from '../../../../../replications/c0.6/summary.json'
 import c07Summary from '../../../../../replications/c0.7/summary.json'
 import c08Summary from '../../../../../replications/c0.8-openfisca/summary.json'
@@ -17,10 +19,11 @@ export const load: PageServerLoad = () => ({
     blindObservations: blindRun?.observations ?? 0,
   },
   c06: {
-    totalKinks: c06Summary.totalKinks,
-    totalCliffs: c06Summary.totalCliffs,
+    independent: differentialSummary.independent,
+    totalCases: differentialSummary.totalCases,
+    divergences: differentialSummary.divergences,
+    mutationScore: mutationSummary.killScorePct,
     totalCliffs1657: c06Summary.totalCliffs1657,
-    decoteTme: c06Summary.households[0]?.tmeZoneDecotePct ?? 15.98,
   },
   c07: {
     effetsDeSeuil: c07Summary.resume.effetsDeSeuil,

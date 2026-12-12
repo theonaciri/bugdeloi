@@ -1,8 +1,10 @@
 import { join } from 'node:path'
-import { calculIR2026, domiciles, type EntreeIR2026, situations } from './ir2026.ts'
+import { buildPythonHarness } from '../../scripts/lib/catala-python.ts'
+import { replayCatala, sourceFile } from './catala-replay.ts'
+import { calculIR2026, domiciles, type EntreeIR2026, type ResultatIR2026, situations } from './ir2026.ts'
 
 /**
- * Implémentation indépendante en arithmétique rationnelle exacte (numérateur / dénominateur),
+ * Implémentation de contrôle en arithmétique rationnelle exacte (numérateur / dénominateur),
  * suivant littéralement l'ordre de la loi : division par le nombre de parts (art. 193),
  * application du barème à une part (art. 197 I.1), puis multiplication par le nombre de parts.
  */
@@ -38,7 +40,7 @@ function baremeParPart(revenuParPart: Rat): Rat {
   return c
 }
 
-export function referenceIndependentIR2026(e: EntreeIR2026) {
+function calculRationnelIR2026(e: EntreeIR2026) {
   const rev = rat(halfUpRat(rat(BigInt(e.revenuNetImposableCentimes), 100n)))
   const isCouple = e.situationFamiliale === 'ImpositionCommune'
   const refParts = isCouple ? rat(2n) : rat(1n)
@@ -104,7 +106,7 @@ function mulberry32(seed: number) {
   }
 }
 
-export function runDifferential(totalCases = 10_000) {
+function generateCases(totalCases: number) {
   const rand = mulberry32(20260701)
   const cases: EntreeIR2026[] = []
 
@@ -147,38 +149,55 @@ export function runDifferential(totalCases = 10_000) {
     })
   }
 
-  let divergences = 0
-  const samples: { input: EntreeIR2026; field: string; bigintVal: number; refVal: number }[] = []
-
-  for (const input of cases.slice(0, totalCases)) {
-    const a = calculIR2026(input)
-    const b = referenceIndependentIR2026(input)
-    for (const key of Object.keys(a) as (keyof typeof a)[]) {
-      if (a[key] !== b[key]) {
-        divergences++
-        if (samples.length < 10) {
-          samples.push({ input, field: key, bigintVal: a[key], refVal: b[key] })
-        }
-      }
-    }
-  }
-
   return {
-    totalCases,
-    thresholdCasesIncluded: Math.min(cases.length, keyRevenues.length * situations.length * domiciles.length),
-    divergences,
-    unexplainedDivergences: divergences,
-    samples,
-    seed: 20260701,
-    note: 'Un compte, pas une probabilité. Différentiel entre le moteur BigInt (aligné Catala) et une implémentation par part indépendante.',
+    inputs: cases.slice(0, totalCases),
+    thresholdCasesIncluded: Math.min(totalCases, keyRevenues.length * situations.length * domiciles.length),
   }
 }
 
+function compareResults(inputCases: EntreeIR2026[], results: ResultatIR2026[]) {
+  if (results.length !== inputCases.length) throw new Error('Nombre de sorties incohérent.')
+  let divergences = 0
+  const samples: { input: EntreeIR2026; field: string; observed: number; expected: number }[] = []
+  for (const [index, input] of inputCases.entries()) {
+    const actual = results[index]
+    if (!actual) throw new Error(`Résultat manquant pour le cas ${index}.`)
+    const expected = calculRationnelIR2026(input)
+    for (const field of Object.keys(expected) as (keyof ResultatIR2026)[]) {
+      if (actual[field] === expected[field]) continue
+      divergences++
+      if (samples.length < 10)
+        samples.push({ input, field, observed: actual[field], expected: expected[field] })
+    }
+  }
+  return { divergences, samples }
+}
+
+export function runDifferential(totalCases = 10_000) {
+  const { inputs } = generateCases(totalCases)
+  return compareResults(inputs, inputs.map(calculIR2026))
+}
+
 if (import.meta.main) {
-  const result = runDifferential(10_000)
-  await Bun.write(join(import.meta.dir, 'differential-summary.json'), `${JSON.stringify(result, null, 2)}\n`)
-  console.log(
-    `Différentiel C0.6 : ${result.totalCases} foyers contrôlés (${result.thresholdCasesIncluded} cas de seuils), ${result.divergences} divergence(s).`,
+  const { inputs, thresholdCasesIncluded } = generateCases(10_000)
+  const harness = buildPythonHarness(sourceFile, 'Noyau_ir', true, '/work')
+  const adapter = await Bun.file(join(import.meta.dir, 'differential.py')).text()
+  const { results, ...pins } = await replayCatala<{ results: ResultatIR2026[] }>(
+    `${harness}\n${adapter}`,
+    inputs,
   )
-  if (result.divergences > 0) process.exit(1)
+  const diff = compareResults(inputs, results)
+  const result = {
+    ...pins,
+    totalCases: inputs.length,
+    thresholdCasesIncluded,
+    independent: false,
+    ...diff,
+    unexplainedDivergences: diff.divergences,
+    seed: 20260701,
+    note: 'Un compte, pas une probabilité. Catala compilé face à la lecture rationnelle interne de C0.6. Source insuffisamment indépendante pour le N4. Sélection de bornes de revenu, couverture non exhaustive des seuils par profil.',
+  }
+  await Bun.write(join(import.meta.dir, 'differential-summary.json'), `${JSON.stringify(result, null, 2)}\n`)
+  console.log(`Différentiel C0.6 : ${result.totalCases} foyers, ${result.divergences} divergence(s).`)
+  if (result.divergences > 0) process.exitCode = 1
 }

@@ -8,6 +8,7 @@
  *   sur un port éphémère, vérifie chaque route, puis arrête le serveur proprement.
  */
 import { existsSync } from 'node:fs'
+import { CODES } from '../packages/core/src/legi.ts'
 
 const ROUTES = [
   '/',
@@ -33,6 +34,8 @@ const ROUTES = [
   '/join',
   '/join.txt',
   '/api/status.json',
+  // Un code suivi mais pas encore chargé doit donner une page propre, jamais une erreur.
+  ...Object.keys(CODES).flatMap((key) => [`/taches?code=${key}`, `/carte?code=${key}`]),
 ]
 
 async function waitForServer(baseUrl: string, timeoutMs = 15_000): Promise<void> {

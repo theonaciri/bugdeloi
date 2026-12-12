@@ -1,0 +1,78 @@
+#### Article L329-40|LEGIARTI000041984366
+
+Lorsque l'opérateur économique n'a pas exécuté dans le délai qui lui a été imparti la ou les mesures qui ont été prononcées en application du I de l'article L. 329-35, l'autorité chargée de la surveillance du marché des véhicules et des moteurs peut : 1° Lui infliger une amende d'un montant maximal de 100 000 €, qui peut être assortie d'une astreinte journalière d'un montant maximal de 10 000 € ; 2° S'il y a lieu exiger du prestataire de services de la société de l'information qu'il restreigne l'accès à l'interface en ligne concernée, y compris en demandant à des tiers concernés d'appliquer de telles mesures.
+
+Interface `RouteL329_40@v1`.
+
+```catala
+déclaration champ d'application RouteL329_40:
+  entrée date_d_application contenu date
+  entrée mesure_non_exécutée contenu booléen
+  entrée appréciation_montant_de_l_amende contenu argent
+  entrée appréciation_astreinte_journalière contenu argent
+  entrée appréciation_restriction_accès contenu booléen
+  résultat sanction_possible contenu booléen
+  résultat amende_retenue contenu argent
+  résultat astreinte_retenue_par_jour contenu argent
+  résultat restriction_accès_ordonnée contenu booléen
+
+champ d'application RouteL329_40:
+  # Début de version LEGI 2020-06-12 · LEGIARTI000041984366
+  assertion date_d_application >= |2020-06-12|
+  # Article L329-40 | LEGIARTI000041984366@2020-06-12 — Al. unique 1° : si l'opérateur n'a pas exécuté dans le délai les mesures du I de l'article L. 329-35, l'autorité peut infliger une amende d'un montant maximal de 100 000 € (plafond fixé par le texte, montant effectif choisi par l'autorité : entrée appréciation_montant_de_l_amende), assortie d'une astreinte journalière d'un montant maximal de 10 000 € (entrée appréciation_astreinte_journalière). Les plafonds ne s'appliquent que si l'inexécution est établie. 2° S'il y a lieu, exigence de restriction d'accès à l'interface : choix de l'autorité, entrée appréciation_restriction_accès. Renvoi au I de L. 329-35 (hors lot) : la condition d'inexécution est un fait distinct, entrée mesure_non_exécutée.
+  assertion appréciation_montant_de_l_amende <= 100 000 €
+  assertion appréciation_astreinte_journalière <= 10 000 €
+  définition sanction_possible égal à mesure_non_exécutée
+  # Source : article L329-40 (LEGIARTI000041984366), voir le détail par alinéa ci-dessus.
+  définition amende_retenue égal à si mesure_non_exécutée alors appréciation_montant_de_l_amende sinon 0 €
+  définition astreinte_retenue_par_jour égal à si mesure_non_exécutée alors appréciation_astreinte_journalière sinon 0 €
+  définition restriction_accès_ordonnée égal à mesure_non_exécutée et appréciation_restriction_accès
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL329_40:
+  cas_inexecution champ d'application RouteL329_40
+  cas_plafonds champ d'application RouteL329_40
+  cas_juste_sous_plafond champ d'application RouteL329_40
+  cas_sans_inexecution champ d'application RouteL329_40
+
+champ d'application TestRouteL329_40:
+  # Cas d'essai synthétique : montant et astreinte choisis sous les plafonds du 1°, inexécution établie.
+  définition cas_inexecution.date_d_application égal à |2020-06-12|
+  définition cas_inexecution.mesure_non_exécutée égal à vrai
+  définition cas_inexecution.appréciation_montant_de_l_amende égal à 50 000 €
+  définition cas_inexecution.appréciation_astreinte_journalière égal à 5 000 €
+  définition cas_inexecution.appréciation_restriction_accès égal à vrai
+  assertion cas_inexecution.sanction_possible
+  assertion cas_inexecution.amende_retenue = 50 000 €
+  assertion cas_inexecution.astreinte_retenue_par_jour = 5 000 €
+  assertion cas_inexecution.restriction_accès_ordonnée
+  # 1° : montant maximal de 100 000 € et astreinte maximale de 10 000 € (valeurs égales au plafond).
+  définition cas_plafonds.date_d_application égal à |2020-06-12|
+  définition cas_plafonds.mesure_non_exécutée égal à vrai
+  définition cas_plafonds.appréciation_montant_de_l_amende égal à 100 000 €
+  définition cas_plafonds.appréciation_astreinte_journalière égal à 10 000 €
+  définition cas_plafonds.appréciation_restriction_accès égal à faux
+  assertion cas_plafonds.amende_retenue = 100 000 €
+  assertion cas_plafonds.astreinte_retenue_par_jour = 10 000 €
+  assertion non cas_plafonds.restriction_accès_ordonnée
+  # 1° : juste en dessous du plafond de l'amende (99 999,99 €).
+  définition cas_juste_sous_plafond.date_d_application égal à |2020-06-12|
+  définition cas_juste_sous_plafond.mesure_non_exécutée égal à vrai
+  définition cas_juste_sous_plafond.appréciation_montant_de_l_amende égal à 99 999,99 €
+  définition cas_juste_sous_plafond.appréciation_astreinte_journalière égal à 0 €
+  définition cas_juste_sous_plafond.appréciation_restriction_accès égal à faux
+  assertion cas_juste_sous_plafond.amende_retenue = 99 999,99 €
+  assertion cas_juste_sous_plafond.astreinte_retenue_par_jour = 0 €
+  # Exclusion : sans inexécution établie, aucune sanction ni restriction, seul ce fait change.
+  définition cas_sans_inexecution.date_d_application égal à |2020-06-12|
+  définition cas_sans_inexecution.mesure_non_exécutée égal à faux
+  définition cas_sans_inexecution.appréciation_montant_de_l_amende égal à 50 000 €
+  définition cas_sans_inexecution.appréciation_astreinte_journalière égal à 5 000 €
+  définition cas_sans_inexecution.appréciation_restriction_accès égal à vrai
+  assertion non cas_sans_inexecution.sanction_possible
+  assertion cas_sans_inexecution.amende_retenue = 0 €
+  assertion cas_sans_inexecution.astreinte_retenue_par_jour = 0 €
+  assertion non cas_sans_inexecution.restriction_accès_ordonnée
+```

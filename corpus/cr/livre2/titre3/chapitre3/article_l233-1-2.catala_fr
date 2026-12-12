@@ -1,0 +1,115 @@
+#### Article L233-1-2|LEGIARTI000045071427
+
+I.-Toute personne coupable, en état de récidive au sens de l'article 132-10 du code pénal, de l'infraction prévue à l'article L. 233-1 du présent code encourt également la peine complémentaire de confiscation obligatoire du véhicule ayant servi à commettre l'infraction, si le condamné en est le propriétaire ou, sous réserve des droits du propriétaire de bonne foi, s'il en a la libre disposition, à la condition, dans ce second cas, que le propriétaire dont le titre est connu ou qui a réclamé cette qualité au cours de la procédure ait été mis en mesure de présenter ses observations sur la mesure de confiscation envisagée par la juridiction de jugement aux fins, notamment, de faire valoir le droit qu'il revendique et sa bonne foi. La juridiction peut, toutefois, ne pas prononcer cette peine, par une décision spécialement motivée. II.-Toute condamnation pour le délit prévu à l'article L. 233-1 du présent code commis en état de récidive, au sens de l'article 132-10 du code pénal, donne lieu, de plein droit, à l'annulation du permis de conduire avec interdiction de solliciter la délivrance d'un nouveau permis pendant une durée ne pouvant excéder trois ans. III.-Toute condamnation pour les délits prévus au I de l'article L. 233-1-1 du présent code commis en état de récidive, au sens de l'article 132-10 du code pénal, donne lieu, de plein droit, à l'annulation du permis de conduire, avec interdiction de solliciter la délivrance d'un nouveau permis pendant une durée ne pouvant excéder dix ans.
+
+Interface `RouteL233_1_2@v1`.
+
+```catala
+déclaration champ d'application RouteL233_1_2:
+  entrée date_d_application contenu date
+  entrée recidive contenu booléen
+  entrée condamne_proprietaire contenu booléen
+  entrée condamne_libre_disposition contenu booléen
+  entrée proprietaire_tiers_mis_en_mesure contenu booléen
+  entrée proprietaire_tiers_de_bonne_foi contenu booléen
+  entrée decision_motivee_ne_pas_prononcer contenu booléen
+  entrée delit_l233_1 contenu booléen
+  entrée delit_l233_1_1_i contenu booléen
+  résultat confiscation_obligatoire contenu booléen
+  résultat annulation_permis contenu booléen
+  résultat plafond_interdiction_ans contenu entier
+
+champ d'application RouteL233_1_2:
+  # Début de version LEGI 2022-01-26 · LEGIARTI000045071427
+  assertion date_d_application >= |2022-01-26|
+  # Article L233-1-2 | LEGIARTI000045071427@2022-01-26 — I : confiscation obligatoire du véhicule en cas de récidive (art. 132-10 du code pénal) pour le délit de l'article L. 233-1, si le condamné est propriétaire, ou, s'il a la libre disposition du véhicule, si le propriétaire de bonne foi dont le titre est connu ou qui a réclamé cette qualité a été mis en mesure de présenter ses observations. La juridiction peut ne pas la prononcer par décision spécialement motivée (entrée décision_motivee_ne_pas_prononcer). II : annulation de plein droit du permis, avec interdiction de solliciter un nouveau permis pendant trois ans au plus (chiffre 3 fixé par le II du présent article). III : même régime pour les délits du I de L. 233-1-1, avec plafond de dix ans. Calcul : la récidive et le délit sont des faits du dossier, donc entrées ; les plafonds sont des caps, la durée exacte reste à la juridiction. Lecture retenue : la bonne foi du propriétaire tiers écarte la confiscation sur libre disposition (même lecture qu'en L. 236-3).
+  définition confiscation_obligatoire égal à recidive et delit_l233_1 et (condamne_proprietaire ou (condamne_libre_disposition et proprietaire_tiers_mis_en_mesure et non (proprietaire_tiers_de_bonne_foi))) et non (decision_motivee_ne_pas_prononcer)
+  définition annulation_permis égal à recidive et (delit_l233_1 ou delit_l233_1_1_i)
+  définition plafond_interdiction_ans égal à si recidive et delit_l233_1 alors 3 sinon (si recidive et delit_l233_1_1_i alors 10 sinon 0)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL233_1_2:
+  cas_confiscation champ d'application RouteL233_1_2
+  cas_decision_motivee champ d'application RouteL233_1_2
+  cas_bonne_foi champ d'application RouteL233_1_2
+  cas_libre_disposition champ d'application RouteL233_1_2
+  cas_pas_recidive champ d'application RouteL233_1_2
+  cas_1_1_i champ d'application RouteL233_1_2
+
+champ d'application TestRouteL233_1_2:
+  # Cas d'essai synthétique : propriétaire condamné en récidive pour le délit de L. 233-1 ; confiscation et annulation de plein droit, plafond de 3 ans (II).
+  définition cas_confiscation.date_d_application égal à |2022-01-26|
+  définition cas_confiscation.recidive égal à vrai
+  définition cas_confiscation.condamne_proprietaire égal à vrai
+  définition cas_confiscation.condamne_libre_disposition égal à faux
+  définition cas_confiscation.proprietaire_tiers_mis_en_mesure égal à faux
+  définition cas_confiscation.proprietaire_tiers_de_bonne_foi égal à faux
+  définition cas_confiscation.decision_motivee_ne_pas_prononcer égal à faux
+  définition cas_confiscation.delit_l233_1 égal à vrai
+  définition cas_confiscation.delit_l233_1_1_i égal à faux
+  assertion cas_confiscation.confiscation_obligatoire
+  assertion cas_confiscation.annulation_permis
+  assertion cas_confiscation.plafond_interdiction_ans = 3
+  # Cas d'essai synthétique : même cas, mais la juridiction motive la non-prononciation de la confiscation (I, dernière phrase).
+  définition cas_decision_motivee.date_d_application égal à |2022-01-26|
+  définition cas_decision_motivee.recidive égal à vrai
+  définition cas_decision_motivee.condamne_proprietaire égal à vrai
+  définition cas_decision_motivee.condamne_libre_disposition égal à faux
+  définition cas_decision_motivee.proprietaire_tiers_mis_en_mesure égal à faux
+  définition cas_decision_motivee.proprietaire_tiers_de_bonne_foi égal à faux
+  définition cas_decision_motivee.decision_motivee_ne_pas_prononcer égal à vrai
+  définition cas_decision_motivee.delit_l233_1 égal à vrai
+  définition cas_decision_motivee.delit_l233_1_1_i égal à faux
+  assertion non cas_decision_motivee.confiscation_obligatoire
+  assertion cas_decision_motivee.annulation_permis
+  # Cas d'essai synthétique : libre disposition, propriétaire de bonne foi dont les droits sont réservés (I) ; confiscation écartée selon la lecture retenue par la fiche.
+  définition cas_bonne_foi.date_d_application égal à |2022-01-26|
+  définition cas_bonne_foi.recidive égal à vrai
+  définition cas_bonne_foi.condamne_proprietaire égal à faux
+  définition cas_bonne_foi.condamne_libre_disposition égal à vrai
+  définition cas_bonne_foi.proprietaire_tiers_mis_en_mesure égal à vrai
+  définition cas_bonne_foi.proprietaire_tiers_de_bonne_foi égal à vrai
+  définition cas_bonne_foi.decision_motivee_ne_pas_prononcer égal à faux
+  définition cas_bonne_foi.delit_l233_1 égal à vrai
+  définition cas_bonne_foi.delit_l233_1_1_i égal à faux
+  assertion non cas_bonne_foi.confiscation_obligatoire
+  # Cas d'essai synthétique : libre disposition, tiers de bonne foi mis en mesure de présenter ses observations, sans bonne foi établie (I).
+  définition cas_libre_disposition.date_d_application égal à |2022-01-26|
+  définition cas_libre_disposition.recidive égal à vrai
+  définition cas_libre_disposition.condamne_proprietaire égal à faux
+  définition cas_libre_disposition.condamne_libre_disposition égal à vrai
+  définition cas_libre_disposition.proprietaire_tiers_mis_en_mesure égal à vrai
+  définition cas_libre_disposition.proprietaire_tiers_de_bonne_foi égal à faux
+  définition cas_libre_disposition.decision_motivee_ne_pas_prononcer égal à faux
+  définition cas_libre_disposition.delit_l233_1 égal à vrai
+  définition cas_libre_disposition.delit_l233_1_1_i égal à faux
+  assertion cas_libre_disposition.confiscation_obligatoire
+  # Cas d'essai synthétique : absence de récidive, toutes autres conditions réunies ; aucune peine complémentaire ni annulation, plafond nul.
+  définition cas_pas_recidive.date_d_application égal à |2022-01-26|
+  définition cas_pas_recidive.recidive égal à faux
+  définition cas_pas_recidive.condamne_proprietaire égal à vrai
+  définition cas_pas_recidive.condamne_libre_disposition égal à faux
+  définition cas_pas_recidive.proprietaire_tiers_mis_en_mesure égal à faux
+  définition cas_pas_recidive.proprietaire_tiers_de_bonne_foi égal à faux
+  définition cas_pas_recidive.decision_motivee_ne_pas_prononcer égal à faux
+  définition cas_pas_recidive.delit_l233_1 égal à vrai
+  définition cas_pas_recidive.delit_l233_1_1_i égal à faux
+  assertion non cas_pas_recidive.confiscation_obligatoire
+  assertion non cas_pas_recidive.annulation_permis
+  assertion cas_pas_recidive.plafond_interdiction_ans = 0
+  # Cas d'essai synthétique : récidive pour le délit du I de L. 233-1-1 ; annulation de plein droit, plafond de 10 ans (III).
+  définition cas_1_1_i.date_d_application égal à |2022-01-26|
+  définition cas_1_1_i.recidive égal à vrai
+  définition cas_1_1_i.condamne_proprietaire égal à vrai
+  définition cas_1_1_i.condamne_libre_disposition égal à faux
+  définition cas_1_1_i.proprietaire_tiers_mis_en_mesure égal à faux
+  définition cas_1_1_i.proprietaire_tiers_de_bonne_foi égal à faux
+  définition cas_1_1_i.decision_motivee_ne_pas_prononcer égal à faux
+  définition cas_1_1_i.delit_l233_1 égal à faux
+  définition cas_1_1_i.delit_l233_1_1_i égal à vrai
+  assertion cas_1_1_i.annulation_permis
+  assertion cas_1_1_i.plafond_interdiction_ans = 10
+  assertion non cas_1_1_i.confiscation_obligatoire
+```

@@ -1,0 +1,526 @@
+#### Article R413-14|LEGIARTI000048533039
+
+I. - Le fait, pour tout conducteur d'un véhicule à moteur, de dépasser de moins de 50 km/h la vitesse maximale autorisée fixée par le présent code ou édictée par l'autorité investie du pouvoir de police est puni de l'amende prévue pour les contraventions de la quatrième classe. Toutefois, lorsque le dépassement est inférieur à 20 km/h et que la vitesse maximale autorisée est supérieure à 50 km/h, l'amende encourue est celle prévue pour les contraventions de la troisième classe. II. - Toute personne coupable de l'infraction de dépassement de la vitesse maximale autorisée de 30 km/h ou plus encourt également les peines complémentaires suivantes : 1° La suspension, pour une durée de trois ans au plus, du permis de conduire, cette suspension pouvant être limitée à la conduite en dehors de l'activité professionnelle ; 2° L'interdiction de conduire certains véhicules terrestres à moteur, y compris ceux pour la conduite desquels le permis de conduire n'est pas exigé, pour une durée de trois ans au plus ; 3° L'obligation d'accomplir, à ses frais, un stage de sensibilisation à la sécurité routière. III. - Toute contravention prévue au présent article donne lieu, de plein droit à une réduction du nombre de points du permis de conduire dans les conditions suivantes : 1° En cas de dépassement de la vitesse maximale autorisée compris entre 40 km/h et moins de 50 km/h, réduction de quatre points ; 2° En cas de dépassement de la vitesse maximale autorisée compris entre 30 km/h et moins de 40 km/h, réduction de trois points ; 3° En cas de dépassement de la vitesse maximale autorisée compris entre 20 km/h et moins de 30 km/h, réduction de deux points ; 4° En cas de dépassement de la vitesse maximale autorisée compris entre 5 km/h et moins de 20 km/h, réduction d'un point.
+
+Interface `RouteR413_14@v1`.
+
+```catala
+déclaration champ d'application RouteR413_14:
+  entrée date_d_application contenu date
+  entrée véhicule_à_moteur contenu booléen
+  entrée vitesse_relevée_km_h contenu entier
+  entrée vitesse_maximale_autorisée_km_h contenu entier
+  résultat dépassement_km_h contenu entier
+  résultat infraction contenu booléen
+  résultat classe_de_contravention contenu optionnel de entier
+  résultat peines_complementaires_encourues contenu booléen
+  résultat stage_sensibilisation_obligatoire contenu booléen
+  résultat suspension_permis_maximale_années contenu optionnel de entier
+  résultat interdiction_conduite_maximale_années contenu optionnel de entier
+  résultat réduction_de_points contenu optionnel de entier
+
+champ d'application RouteR413_14:
+  # Début de version LEGI 2024-01-01 · LEGIARTI000048533039
+  assertion date_d_application >= |2024-01-01|
+  # Article R413-14 | LEGIARTI000048533039@2024-01-01 — Alinéas I, II (1° à 3°) et III (1° à 4°). I : dépassement, de plus de zéro et de moins de 50 km/h, de la vitesse maximale autorisée, pour un véhicule à moteur : contravention de la quatrième classe, ou de la troisième classe si le dépassement est inférieur à 20 km/h et la vitesse maximale supérieure à 50 km/h (constantes 50, 20 et 50 km/h, I ; sortie classe_de_contravention). Le dépassement est la vitesse relevée moins la vitesse maximale applicable. II : dépassement de 30 km/h ou plus : peines complémentaires de suspension du permis de trois ans au plus (1°, sortie suspension_permis_maximale_années), d'interdiction de conduire certains véhicules à moteur de trois ans au plus (2°, sortie interdiction_conduite_maximale_années) et d'obligation d'un stage de sensibilisation à ses frais (3°, sortie stage_sensibilisation_obligatoire). III : réduction de points de plein droit, par intervalle de dépassement : quatre points pour un dépassement de 40 km/h inclus à 50 km/h exclu ; trois points de 30 inclus à 40 exclu ; deux points de 20 inclus à 30 exclu ; un point de 5 inclus à 20 exclu (sortie réduction_de_points). Pour un dépassement strictement positif et inférieur à 5 km/h, le III ne fixe aucun point : la sortie est absente, à qualifier (TODO juridique). La vitesse maximale est celle fixée par le code ou édictée par l'autorité de police : sa source n'est pas traitée ici.
+  définition dépassement_km_h égal à vitesse_relevée_km_h - vitesse_maximale_autorisée_km_h
+  définition infraction égal à véhicule_à_moteur et (dépassement_km_h > 0) et (dépassement_km_h < 50)
+  définition classe_de_contravention égal à si infraction alors (si ((dépassement_km_h < 20) et (vitesse_maximale_autorisée_km_h > 50)) alors Présent contenu 3 sinon Présent contenu 4) sinon Absent
+  # Source : article R413-14 (LEGIARTI000048533039), voir le détail par alinéa ci-dessus.
+  définition peines_complementaires_encourues égal à infraction et (dépassement_km_h >= 30)
+  définition stage_sensibilisation_obligatoire égal à infraction et (dépassement_km_h >= 30)
+  définition suspension_permis_maximale_années égal à si (infraction et (dépassement_km_h >= 30)) alors Présent contenu 3 sinon Absent
+  # Source : article R413-14 (LEGIARTI000048533039), voir le détail par alinéa ci-dessus.
+  définition interdiction_conduite_maximale_années égal à si (infraction et (dépassement_km_h >= 30)) alors Présent contenu 3 sinon Absent
+  définition réduction_de_points égal à si infraction alors (si (dépassement_km_h >= 40) alors Présent contenu 4 sinon (si (dépassement_km_h >= 30) alors Présent contenu 3 sinon (si (dépassement_km_h >= 20) alors Présent contenu 2 sinon (si (dépassement_km_h >= 5) alors Présent contenu 1 sinon Absent)))) sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR413_14:
+  cas_1 champ d'application RouteR413_14
+  cas_2 champ d'application RouteR413_14
+  cas_3 champ d'application RouteR413_14
+  cas_4 champ d'application RouteR413_14
+  cas_5 champ d'application RouteR413_14
+  cas_6 champ d'application RouteR413_14
+  cas_7 champ d'application RouteR413_14
+  cas_8 champ d'application RouteR413_14
+  cas_9 champ d'application RouteR413_14
+  cas_10 champ d'application RouteR413_14
+  cas_11 champ d'application RouteR413_14
+  cas_12 champ d'application RouteR413_14
+  cas_13 champ d'application RouteR413_14
+  cas_14 champ d'application RouteR413_14
+  cas_15 champ d'application RouteR413_14
+  cas_16 champ d'application RouteR413_14
+  cas_17 champ d'application RouteR413_14
+  cas_18 champ d'application RouteR413_14
+  cas_19 champ d'application RouteR413_14
+  cas_20 champ d'application RouteR413_14
+  cas_21 champ d'application RouteR413_14
+  cas_22 champ d'application RouteR413_14
+  cas_23 champ d'application RouteR413_14
+
+champ d'application TestRouteR413_14:
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 1, version du 2024-01-01.
+  définition cas_1.date_d_application égal à |2024-01-01|
+  définition cas_1.véhicule_à_moteur égal à vrai
+  définition cas_1.vitesse_relevée_km_h égal à 49
+  définition cas_1.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_1.dépassement_km_h = (-1)
+  assertion cas_1.infraction = faux
+  assertion (selon cas_1.classe_de_contravention sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion cas_1.peines_complementaires_encourues = faux
+  assertion (selon cas_1.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_1.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_1.réduction_de_points sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 2, version du 2024-01-01.
+  définition cas_2.date_d_application égal à |2024-01-01|
+  définition cas_2.véhicule_à_moteur égal à vrai
+  définition cas_2.vitesse_relevée_km_h égal à 50
+  définition cas_2.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_2.dépassement_km_h = 0
+  assertion cas_2.infraction = faux
+  assertion (selon cas_2.classe_de_contravention sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion cas_2.peines_complementaires_encourues = faux
+  assertion (selon cas_2.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_2.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_2.réduction_de_points sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 3, version du 2024-01-01.
+  définition cas_3.date_d_application égal à |2024-01-01|
+  définition cas_3.véhicule_à_moteur égal à vrai
+  définition cas_3.vitesse_relevée_km_h égal à 51
+  définition cas_3.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_3.dépassement_km_h = 1
+  assertion cas_3.infraction = vrai
+  assertion (selon cas_3.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_3.peines_complementaires_encourues = faux
+  assertion (selon cas_3.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_3.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_3.réduction_de_points sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 4, version du 2024-01-01.
+  définition cas_4.date_d_application égal à |2024-01-01|
+  définition cas_4.véhicule_à_moteur égal à vrai
+  définition cas_4.vitesse_relevée_km_h égal à 54
+  définition cas_4.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_4.dépassement_km_h = 4
+  assertion cas_4.infraction = vrai
+  assertion (selon cas_4.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_4.peines_complementaires_encourues = faux
+  assertion (selon cas_4.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_4.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_4.réduction_de_points sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 5, version du 2024-01-01.
+  définition cas_5.date_d_application égal à |2024-01-01|
+  définition cas_5.véhicule_à_moteur égal à vrai
+  définition cas_5.vitesse_relevée_km_h égal à 55
+  définition cas_5.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_5.dépassement_km_h = 5
+  assertion cas_5.infraction = vrai
+  assertion (selon cas_5.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_5.peines_complementaires_encourues = faux
+  assertion (selon cas_5.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_5.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_5.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 1
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 6, version du 2024-01-01.
+  définition cas_6.date_d_application égal à |2024-01-01|
+  définition cas_6.véhicule_à_moteur égal à vrai
+  définition cas_6.vitesse_relevée_km_h égal à 56
+  définition cas_6.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_6.dépassement_km_h = 6
+  assertion cas_6.infraction = vrai
+  assertion (selon cas_6.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_6.peines_complementaires_encourues = faux
+  assertion (selon cas_6.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_6.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_6.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 1
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 7, version du 2024-01-01.
+  définition cas_7.date_d_application égal à |2024-01-01|
+  définition cas_7.véhicule_à_moteur égal à vrai
+  définition cas_7.vitesse_relevée_km_h égal à 69
+  définition cas_7.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_7.dépassement_km_h = 19
+  assertion cas_7.infraction = vrai
+  assertion (selon cas_7.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_7.peines_complementaires_encourues = faux
+  assertion (selon cas_7.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_7.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_7.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 1
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 8, version du 2024-01-01.
+  définition cas_8.date_d_application égal à |2024-01-01|
+  définition cas_8.véhicule_à_moteur égal à vrai
+  définition cas_8.vitesse_relevée_km_h égal à 70
+  définition cas_8.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_8.dépassement_km_h = 20
+  assertion cas_8.infraction = vrai
+  assertion (selon cas_8.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_8.peines_complementaires_encourues = faux
+  assertion (selon cas_8.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_8.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_8.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 2
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 9, version du 2024-01-01.
+  définition cas_9.date_d_application égal à |2024-01-01|
+  définition cas_9.véhicule_à_moteur égal à vrai
+  définition cas_9.vitesse_relevée_km_h égal à 71
+  définition cas_9.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_9.dépassement_km_h = 21
+  assertion cas_9.infraction = vrai
+  assertion (selon cas_9.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_9.peines_complementaires_encourues = faux
+  assertion (selon cas_9.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_9.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_9.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 2
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 10, version du 2024-01-01.
+  définition cas_10.date_d_application égal à |2024-01-01|
+  définition cas_10.véhicule_à_moteur égal à vrai
+  définition cas_10.vitesse_relevée_km_h égal à 79
+  définition cas_10.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_10.dépassement_km_h = 29
+  assertion cas_10.infraction = vrai
+  assertion (selon cas_10.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_10.peines_complementaires_encourues = faux
+  assertion (selon cas_10.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_10.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_10.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 2
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 11, version du 2024-01-01.
+  définition cas_11.date_d_application égal à |2024-01-01|
+  définition cas_11.véhicule_à_moteur égal à vrai
+  définition cas_11.vitesse_relevée_km_h égal à 80
+  définition cas_11.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_11.dépassement_km_h = 30
+  assertion cas_11.infraction = vrai
+  assertion (selon cas_11.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_11.peines_complementaires_encourues = vrai
+  assertion (selon cas_11.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion (selon cas_11.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion (selon cas_11.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 12, version du 2024-01-01.
+  définition cas_12.date_d_application égal à |2024-01-01|
+  définition cas_12.véhicule_à_moteur égal à vrai
+  définition cas_12.vitesse_relevée_km_h égal à 81
+  définition cas_12.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_12.dépassement_km_h = 31
+  assertion cas_12.infraction = vrai
+  assertion (selon cas_12.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_12.peines_complementaires_encourues = vrai
+  assertion (selon cas_12.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion (selon cas_12.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion (selon cas_12.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 13, version du 2024-01-01.
+  définition cas_13.date_d_application égal à |2024-01-01|
+  définition cas_13.véhicule_à_moteur égal à vrai
+  définition cas_13.vitesse_relevée_km_h égal à 89
+  définition cas_13.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_13.dépassement_km_h = 39
+  assertion cas_13.infraction = vrai
+  assertion (selon cas_13.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_13.peines_complementaires_encourues = vrai
+  assertion (selon cas_13.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion (selon cas_13.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion (selon cas_13.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 14, version du 2024-01-01.
+  définition cas_14.date_d_application égal à |2024-01-01|
+  définition cas_14.véhicule_à_moteur égal à vrai
+  définition cas_14.vitesse_relevée_km_h égal à 90
+  définition cas_14.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_14.dépassement_km_h = 40
+  assertion cas_14.infraction = vrai
+  assertion (selon cas_14.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_14.peines_complementaires_encourues = vrai
+  assertion (selon cas_14.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion (selon cas_14.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion (selon cas_14.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 15, version du 2024-01-01.
+  définition cas_15.date_d_application égal à |2024-01-01|
+  définition cas_15.véhicule_à_moteur égal à vrai
+  définition cas_15.vitesse_relevée_km_h égal à 91
+  définition cas_15.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_15.dépassement_km_h = 41
+  assertion cas_15.infraction = vrai
+  assertion (selon cas_15.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_15.peines_complementaires_encourues = vrai
+  assertion (selon cas_15.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion (selon cas_15.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion (selon cas_15.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 16, version du 2024-01-01.
+  définition cas_16.date_d_application égal à |2024-01-01|
+  définition cas_16.véhicule_à_moteur égal à vrai
+  définition cas_16.vitesse_relevée_km_h égal à 99
+  définition cas_16.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_16.dépassement_km_h = 49
+  assertion cas_16.infraction = vrai
+  assertion (selon cas_16.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_16.peines_complementaires_encourues = vrai
+  assertion (selon cas_16.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion (selon cas_16.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion (selon cas_16.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 17, version du 2024-01-01.
+  définition cas_17.date_d_application égal à |2024-01-01|
+  définition cas_17.véhicule_à_moteur égal à vrai
+  définition cas_17.vitesse_relevée_km_h égal à 100
+  définition cas_17.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_17.dépassement_km_h = 50
+  assertion cas_17.infraction = faux
+  assertion (selon cas_17.classe_de_contravention sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion cas_17.peines_complementaires_encourues = faux
+  assertion (selon cas_17.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_17.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_17.réduction_de_points sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 18, version du 2024-01-01.
+  définition cas_18.date_d_application égal à |2024-01-01|
+  définition cas_18.véhicule_à_moteur égal à vrai
+  définition cas_18.vitesse_relevée_km_h égal à 101
+  définition cas_18.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_18.dépassement_km_h = 51
+  assertion cas_18.infraction = faux
+  assertion (selon cas_18.classe_de_contravention sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion cas_18.peines_complementaires_encourues = faux
+  assertion (selon cas_18.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_18.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_18.réduction_de_points sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 19, version du 2024-01-01.
+  définition cas_19.date_d_application égal à |2024-01-01|
+  définition cas_19.véhicule_à_moteur égal à vrai
+  définition cas_19.vitesse_relevée_km_h égal à 59
+  définition cas_19.vitesse_maximale_autorisée_km_h égal à 49
+  assertion cas_19.dépassement_km_h = 10
+  assertion cas_19.infraction = vrai
+  assertion (selon cas_19.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_19.peines_complementaires_encourues = faux
+  assertion (selon cas_19.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_19.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_19.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 1
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 20, version du 2024-01-01.
+  définition cas_20.date_d_application égal à |2024-01-01|
+  définition cas_20.véhicule_à_moteur égal à vrai
+  définition cas_20.vitesse_relevée_km_h égal à 61
+  définition cas_20.vitesse_maximale_autorisée_km_h égal à 51
+  assertion cas_20.dépassement_km_h = 10
+  assertion cas_20.infraction = vrai
+  assertion (selon cas_20.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion cas_20.peines_complementaires_encourues = faux
+  assertion (selon cas_20.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_20.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_20.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 1
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 21, version du 2024-01-01.
+  définition cas_21.date_d_application égal à |2024-01-01|
+  définition cas_21.véhicule_à_moteur égal à vrai
+  définition cas_21.vitesse_relevée_km_h égal à 99
+  définition cas_21.vitesse_maximale_autorisée_km_h égal à 80
+  assertion cas_21.dépassement_km_h = 19
+  assertion cas_21.infraction = vrai
+  assertion (selon cas_21.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 3
+    -- Absent : faux)
+  assertion cas_21.peines_complementaires_encourues = faux
+  assertion (selon cas_21.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_21.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_21.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 1
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 22, version du 2024-01-01.
+  définition cas_22.date_d_application égal à |2024-01-01|
+  définition cas_22.véhicule_à_moteur égal à vrai
+  définition cas_22.vitesse_relevée_km_h égal à 100
+  définition cas_22.vitesse_maximale_autorisée_km_h égal à 80
+  assertion cas_22.dépassement_km_h = 20
+  assertion cas_22.infraction = vrai
+  assertion (selon cas_22.classe_de_contravention sous forme
+    -- Présent contenu valeur : valeur = 4
+    -- Absent : faux)
+  assertion cas_22.peines_complementaires_encourues = faux
+  assertion (selon cas_22.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_22.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_22.réduction_de_points sous forme
+    -- Présent contenu valeur : valeur = 2
+    -- Absent : faux)
+  # Cas d'essai synthétique : article R413-14 (LEGIARTI000048533039), scénario 23, version du 2024-01-01.
+  définition cas_23.date_d_application égal à |2024-01-01|
+  définition cas_23.véhicule_à_moteur égal à faux
+  définition cas_23.vitesse_relevée_km_h égal à 55
+  définition cas_23.vitesse_maximale_autorisée_km_h égal à 50
+  assertion cas_23.dépassement_km_h = 5
+  assertion cas_23.infraction = faux
+  assertion (selon cas_23.classe_de_contravention sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion cas_23.peines_complementaires_encourues = faux
+  assertion (selon cas_23.suspension_permis_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_23.interdiction_conduite_maximale_années sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+  assertion (selon cas_23.réduction_de_points sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai)
+```

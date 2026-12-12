@@ -25,6 +25,8 @@ export interface Version {
   paragraphs: string[]
   /** Segments supplémentaires quand une balise br LEGI porte des attributs. */
   paragraphsWithBreaks?: string[]
+  /** Lecture complémentaire des marqueurs immédiatement après un tableau LEGI. */
+  paragraphsAfterTables?: string[]
   /** Alinéas pour la lecture des phrases, avec les segments br internes à un p regroupés. */
   sentenceParagraphs?: Array<string | string[]>
 }
@@ -81,6 +83,8 @@ export interface SweepContext {
   citations: Map<string, LinkRow[]>
   /** Liens de fin de vie (ABROGE, TRANSFERE, DEPLACE, PERIME, DISJOINT, …) par version. */
   endOfLife: Map<string, LinkRow[]>
+  /** Liens réglementaires TNC hors CITATION (APPLICATION, VIST, TXT_SOURCE, SPEC_APPLI), chargés dans le même instantané. */
+  tncRegulatoryLinks?: Map<string, LinkRow[]>
 }
 
 /** Un candidat produit par un détecteur, avant insertion. */

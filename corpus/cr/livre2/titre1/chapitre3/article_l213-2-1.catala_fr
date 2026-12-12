@@ -1,0 +1,73 @@
+#### Article L213-2-1|LEGIARTI000039785602
+
+Sont passibles d'une amende administrative, dont le montant ne peut excéder 3 000 € pour une personne physique et 15 000 € pour une personne morale, les manquements aux quatre premiers alinéas de l'article L. 213-2 du présent code. Ces manquements sont recherchés et constatés par les agents mentionnés aux articles L. 511-3 et L. 511-21 du code de la consommation, dans les conditions prévues à l'article L. 511-7 du même code. L'autorité administrative chargée de la concurrence et de la consommation est l'autorité compétente pour prononcer, dans les conditions prévues au chapitre II du titre II du livre V du code de la consommation, ces amendes administratives.
+
+Interface `RouteL213_2_1@v1`.
+
+```catala
+déclaration champ d'application RouteL213_2_1:
+  entrée date_d_application contenu date
+  entrée manquement_premiers_alineas_213_2 contenu booléen
+  entrée personne_morale contenu booléen
+  entrée montant_amende contenu argent
+  résultat plafond_amende contenu argent
+  résultat amende_legale contenu booléen
+
+champ d'application RouteL213_2_1:
+  # Début de version LEGI 2019-12-27 · LEGIARTI000039785602
+  assertion date_d_application >= |2019-12-27|
+  # Article L213-2-1 | LEGIARTI000039785602@2019-12-27 — Amende administrative pour les manquements aux quatre premiers alinéas de L213-2 : plafond de 3 000 € pour une personne physique et de 15 000 € pour une personne morale (constantes du texte, alinéa 1). Recherche et constat par les agents de la consommation et procédure renvoyés aux articles du code de la consommation ; autorité compétente désignée : hors périmètre. Sortie amende_legale : manquement constaté et montant dans le plafond. Source : L213-2-1 al. 1, plafonds 3 000 € personne physique et 15 000 € personne morale. Renvois au code de la consommation, hors périmètre.
+  définition plafond_amende égal à si personne_morale alors 15 000 € sinon 3 000 €
+  définition amende_legale égal à manquement_premiers_alineas_213_2 et (montant_amende <= (si personne_morale alors 15 000 € sinon 3 000 €))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL213_2_1:
+  cas_personne_physique_plafond champ d'application RouteL213_2_1
+  cas_personne_physique_depassement champ d'application RouteL213_2_1
+  cas_personne_morale_plafond champ d'application RouteL213_2_1
+  cas_personne_morale_depassement champ d'application RouteL213_2_1
+  cas_personne_morale_entre_plafonds champ d'application RouteL213_2_1
+  cas_hors_quatre_premiers_alineas champ d'application RouteL213_2_1
+
+champ d'application TestRouteL213_2_1:
+  # Al. 1 : personne physique, amende égale au plafond de 3 000 €.
+  définition cas_personne_physique_plafond.date_d_application égal à |2019-12-27|
+  définition cas_personne_physique_plafond.manquement_premiers_alineas_213_2 égal à vrai
+  définition cas_personne_physique_plafond.personne_morale égal à faux
+  définition cas_personne_physique_plafond.montant_amende égal à 3 000 €
+  assertion cas_personne_physique_plafond.amende_legale
+  assertion (cas_personne_physique_plafond.plafond_amende = 3 000 €)
+  # Al. 1 : personne physique, amende d'un centime au-dessus de 3 000 €.
+  définition cas_personne_physique_depassement.date_d_application égal à |2019-12-27|
+  définition cas_personne_physique_depassement.manquement_premiers_alineas_213_2 égal à vrai
+  définition cas_personne_physique_depassement.personne_morale égal à faux
+  définition cas_personne_physique_depassement.montant_amende égal à 3 000,01 €
+  assertion non cas_personne_physique_depassement.amende_legale
+  # Al. 1 : personne morale, amende égale au plafond de 15 000 €.
+  définition cas_personne_morale_plafond.date_d_application égal à |2019-12-27|
+  définition cas_personne_morale_plafond.manquement_premiers_alineas_213_2 égal à vrai
+  définition cas_personne_morale_plafond.personne_morale égal à vrai
+  définition cas_personne_morale_plafond.montant_amende égal à 15 000 €
+  assertion cas_personne_morale_plafond.amende_legale
+  assertion (cas_personne_morale_plafond.plafond_amende = 15 000 €)
+  # Al. 1 : personne morale, amende au-dessus de 15 000 €.
+  définition cas_personne_morale_depassement.date_d_application égal à |2019-12-27|
+  définition cas_personne_morale_depassement.manquement_premiers_alineas_213_2 égal à vrai
+  définition cas_personne_morale_depassement.personne_morale égal à vrai
+  définition cas_personne_morale_depassement.montant_amende égal à 15 000,01 €
+  assertion non cas_personne_morale_depassement.amende_legale
+  # Al. 1 : personne morale, amende de 3 001 € : au-delà du plafond des personnes physiques, sous celui des personnes morales.
+  définition cas_personne_morale_entre_plafonds.date_d_application égal à |2019-12-27|
+  définition cas_personne_morale_entre_plafonds.manquement_premiers_alineas_213_2 égal à vrai
+  définition cas_personne_morale_entre_plafonds.personne_morale égal à vrai
+  définition cas_personne_morale_entre_plafonds.montant_amende égal à 3 001 €
+  assertion cas_personne_morale_entre_plafonds.amende_legale
+  # Cas d'essai synthétique : manquement qui ne vise pas les quatre premiers alinéas de L. 213-2.
+  définition cas_hors_quatre_premiers_alineas.date_d_application égal à |2019-12-27|
+  définition cas_hors_quatre_premiers_alineas.manquement_premiers_alineas_213_2 égal à faux
+  définition cas_hors_quatre_premiers_alineas.personne_morale égal à faux
+  définition cas_hors_quatre_premiers_alineas.montant_amende égal à 100 €
+  assertion non cas_hors_quatre_premiers_alineas.amende_legale
+```

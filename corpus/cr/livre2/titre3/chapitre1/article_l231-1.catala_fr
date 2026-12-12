@@ -1,0 +1,118 @@
+#### Article L231-1|LEGIARTI000051877424
+
+Les dispositions relatives au délit de fuite commis par le conducteur d'un véhicule sont fixées par les articles 434-10 et 434-45 du code pénal ci-après reproduits : " Art. 434-10-Le fait, pour tout conducteur d'un véhicule ou engin terrestre, fluvial ou maritime, sachant qu'il vient de causer ou d'occasionner un accident, de ne pas s'arrêter et de tenter ainsi d'échapper à la responsabilité pénale ou civile qu'il peut avoir encourue, est puni de trois ans d'emprisonnement et de 75 000 € d'amende. Lorsqu'il y a lieu à l'application des articles 221-6 et 222-19, les peines prévues par ces articles sont portées au double hors les cas prévus par les articles 221-6-1,221-18,221-19,221-20,222-19-1 et 222-20-1. " " Art. 434-45-Les personnes physiques coupables du délit prévu par l'article 434-10 encourent également la suspension, pour une durée de cinq ans au plus, du permis de conduire, cette suspension ne pouvant pas être limitée à la conduite en dehors de l'activité professionnelle. "
+
+Interface `RouteL231_1@v1`.
+
+```catala
+déclaration champ d'application RouteL231_1:
+  entrée date_d_application contenu date
+  entrée conducteur_vehicule contenu booléen
+  entrée sachant_accident_cause contenu booléen
+  entrée arret_omis_pour_echapper contenu booléen
+  entrée accident_mort_ou_lesions_221_6_222_19 contenu booléen
+  entrée cas_exclus_221_6_1_a_222_20_1 contenu booléen
+  entrée personne_physique contenu booléen
+  résultat delit_fuite contenu booléen
+  résultat emprisonnement_en_mois contenu entier
+  résultat amende contenu argent
+  résultat peines_221_6_222_19_doublees contenu booléen
+  résultat suspension_permis_eligible contenu booléen
+
+champ d'application RouteL231_1:
+  # Début de version LEGI 2025-07-11 · LEGIARTI000051877424
+  assertion date_d_application >= |2025-07-11|
+  # Article L231-1 | LEGIARTI000051877424@2025-07-11 — Ce texte reproduit les articles 434-10 et 434-45 du code pénal. Délit de fuite : conducteur qui, sachant avoir causé un accident, ne s'arrête pas pour échapper à sa responsabilité, est puni de trois ans (36 mois) et de 75 000 € d'amende (sorties delit_fuite, emprisonnement_en_mois, amende). Lorsque 221-6 et 222-19 s'appliquent, leurs peines sont doublées, hors les cas listés (sortie peines_221_6_222_19_doublees). Personne physique : suspension du permis pour cinq ans au plus, non limitable à l'activité professionnelle (sortie suspension_permis_eligible). Constantes : trois ans, 75 000 €, double, cinq ans. Source : texte reproduit de 434-10 (trois ans, 75 000 €, double) et 434-45 (cinq ans). TODO juridique : le doublement porte sur les peines de 221-6 et 222-19 et non sur celles de 434-10 ; la liste d'exclusion est une entrée de fait.
+  définition delit_fuite égal à conducteur_vehicule et sachant_accident_cause et arret_omis_pour_echapper
+  définition emprisonnement_en_mois égal à si (conducteur_vehicule et sachant_accident_cause et arret_omis_pour_echapper) alors 36 sinon 0
+  définition amende égal à si (conducteur_vehicule et sachant_accident_cause et arret_omis_pour_echapper) alors 75 000 € sinon 0 €
+  définition peines_221_6_222_19_doublees égal à accident_mort_ou_lesions_221_6_222_19 et (non cas_exclus_221_6_1_a_222_20_1)
+  définition suspension_permis_eligible égal à (conducteur_vehicule et sachant_accident_cause et arret_omis_pour_echapper) et personne_physique
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL231_1:
+  cas_delit_fuite champ d'application RouteL231_1
+  cas_non_conducteur champ d'application RouteL231_1
+  cas_non_sachant champ d'application RouteL231_1
+  cas_arret_effectue champ d'application RouteL231_1
+  cas_doublement_exclu champ d'application RouteL231_1
+  cas_sans_mort_ni_lesions champ d'application RouteL231_1
+  cas_personne_morale champ d'application RouteL231_1
+
+champ d'application TestRouteL231_1:
+  # Art. 434-10 CP (texte reproduit) : conducteur sachant avoir causé un accident, ne s'arrête pas pour échapper à sa responsabilité : trois ans et 75 000 €.
+  définition cas_delit_fuite.date_d_application égal à |2025-07-11|
+  définition cas_delit_fuite.conducteur_vehicule égal à vrai
+  définition cas_delit_fuite.sachant_accident_cause égal à vrai
+  définition cas_delit_fuite.arret_omis_pour_echapper égal à vrai
+  définition cas_delit_fuite.accident_mort_ou_lesions_221_6_222_19 égal à vrai
+  définition cas_delit_fuite.cas_exclus_221_6_1_a_222_20_1 égal à faux
+  définition cas_delit_fuite.personne_physique égal à vrai
+  assertion cas_delit_fuite.delit_fuite
+  assertion (cas_delit_fuite.emprisonnement_en_mois = 36)
+  assertion (cas_delit_fuite.amende = 75 000 €)
+  assertion cas_delit_fuite.peines_221_6_222_19_doublees
+  assertion cas_delit_fuite.suspension_permis_eligible
+  # Art. 434-10 CP : la personne n'est pas conducteur de véhicule ou engin.
+  définition cas_non_conducteur.date_d_application égal à |2025-07-11|
+  définition cas_non_conducteur.conducteur_vehicule égal à faux
+  définition cas_non_conducteur.sachant_accident_cause égal à vrai
+  définition cas_non_conducteur.arret_omis_pour_echapper égal à vrai
+  définition cas_non_conducteur.accident_mort_ou_lesions_221_6_222_19 égal à vrai
+  définition cas_non_conducteur.cas_exclus_221_6_1_a_222_20_1 égal à faux
+  définition cas_non_conducteur.personne_physique égal à vrai
+  assertion non cas_non_conducteur.delit_fuite
+  assertion (cas_non_conducteur.emprisonnement_en_mois = 0)
+  assertion (cas_non_conducteur.amende = 0 €)
+  assertion non cas_non_conducteur.suspension_permis_eligible
+  # Art. 434-10 CP : le conducteur ne sait pas avoir causé l'accident.
+  définition cas_non_sachant.date_d_application égal à |2025-07-11|
+  définition cas_non_sachant.conducteur_vehicule égal à vrai
+  définition cas_non_sachant.sachant_accident_cause égal à faux
+  définition cas_non_sachant.arret_omis_pour_echapper égal à vrai
+  définition cas_non_sachant.accident_mort_ou_lesions_221_6_222_19 égal à vrai
+  définition cas_non_sachant.cas_exclus_221_6_1_a_222_20_1 égal à faux
+  définition cas_non_sachant.personne_physique égal à vrai
+  assertion non cas_non_sachant.delit_fuite
+  # Art. 434-10 CP : le conducteur s'est arrêté, il n'a pas tenté d'échapper à sa responsabilité.
+  définition cas_arret_effectue.date_d_application égal à |2025-07-11|
+  définition cas_arret_effectue.conducteur_vehicule égal à vrai
+  définition cas_arret_effectue.sachant_accident_cause égal à vrai
+  définition cas_arret_effectue.arret_omis_pour_echapper égal à faux
+  définition cas_arret_effectue.accident_mort_ou_lesions_221_6_222_19 égal à vrai
+  définition cas_arret_effectue.cas_exclus_221_6_1_a_222_20_1 égal à faux
+  définition cas_arret_effectue.personne_physique égal à vrai
+  assertion non cas_arret_effectue.delit_fuite
+  # Art. 434-10 CP, 2e phrase : cas exclus de l'article 221-6-1, 221-18, 221-19, 221-20, 222-19-1 ou 222-20-1 : peines non doublées, délit maintenu.
+  définition cas_doublement_exclu.date_d_application égal à |2025-07-11|
+  définition cas_doublement_exclu.conducteur_vehicule égal à vrai
+  définition cas_doublement_exclu.sachant_accident_cause égal à vrai
+  définition cas_doublement_exclu.arret_omis_pour_echapper égal à vrai
+  définition cas_doublement_exclu.accident_mort_ou_lesions_221_6_222_19 égal à vrai
+  définition cas_doublement_exclu.cas_exclus_221_6_1_a_222_20_1 égal à vrai
+  définition cas_doublement_exclu.personne_physique égal à vrai
+  assertion cas_doublement_exclu.delit_fuite
+  assertion non cas_doublement_exclu.peines_221_6_222_19_doublees
+  # Art. 434-10 CP, 2e phrase : aucun accident ayant entraîné la mort ou des lésions : rien à doubler.
+  définition cas_sans_mort_ni_lesions.date_d_application égal à |2025-07-11|
+  définition cas_sans_mort_ni_lesions.conducteur_vehicule égal à vrai
+  définition cas_sans_mort_ni_lesions.sachant_accident_cause égal à vrai
+  définition cas_sans_mort_ni_lesions.arret_omis_pour_echapper égal à vrai
+  définition cas_sans_mort_ni_lesions.accident_mort_ou_lesions_221_6_222_19 égal à faux
+  définition cas_sans_mort_ni_lesions.cas_exclus_221_6_1_a_222_20_1 égal à faux
+  définition cas_sans_mort_ni_lesions.personne_physique égal à vrai
+  assertion cas_sans_mort_ni_lesions.delit_fuite
+  assertion non cas_sans_mort_ni_lesions.peines_221_6_222_19_doublees
+  # Art. 434-45 CP : la suspension du permis ne vise que les personnes physiques.
+  définition cas_personne_morale.date_d_application égal à |2025-07-11|
+  définition cas_personne_morale.conducteur_vehicule égal à vrai
+  définition cas_personne_morale.sachant_accident_cause égal à vrai
+  définition cas_personne_morale.arret_omis_pour_echapper égal à vrai
+  définition cas_personne_morale.accident_mort_ou_lesions_221_6_222_19 égal à vrai
+  définition cas_personne_morale.cas_exclus_221_6_1_a_222_20_1 égal à faux
+  définition cas_personne_morale.personne_physique égal à faux
+  assertion cas_personne_morale.delit_fuite
+  assertion non cas_personne_morale.suspension_permis_eligible
+```

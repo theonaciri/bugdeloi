@@ -14,6 +14,9 @@ const CODE_FILTER_LABEL: Record<CodeKey, string> = {
   CCH: 'Construction et habitation',
   CT: 'Travail',
   CASF: 'Action sociale et familles',
+  CR: 'Route',
+  CCONS: 'Consommation',
+  CMF: 'Monétaire et financier',
 }
 const CODE_OPTIONS = [
   { key: '', label: 'Tous les codes' },

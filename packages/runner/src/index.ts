@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
-import { arch, type } from 'node:os'
+import { type } from 'node:os'
+import { type ImageArch, imageRef as immutableRef, installHint, loadImageLock } from './image-lock.ts'
+
+export { IMAGE_ARCHS, type ImageArch, type ImageLock, imageArch, imageRef } from './image-lock.ts'
 
 export interface SandboxOptions {
   workdir: string
@@ -20,8 +23,12 @@ export interface SandboxResult {
   timedOut: boolean
 }
 
-const lockFile = new URL('../../../infra/catala/image.lock.json', import.meta.url)
-const digestPattern = /^sha256:[a-f0-9]{64}$/
+/** Seule une exécution locale fournit la référence résolue par Podman. */
+export interface SandboxExecution extends SandboxResult {
+  imageRef: string
+}
+
+const lockDirectory = new URL('../../../infra/catala/', import.meta.url)
 const outputLimit = 16 * 1024 * 1024
 /** Budget global (ms) pour la préparation Podman (`podman info` + `podman image inspect`). */
 export const SANDBOX_PREP_BUDGET_MS = 5_000
@@ -80,31 +87,14 @@ async function runPodmanCommand(
   }
 }
 
-export async function readImageLock() {
-  const value = await Bun.file(lockFile).json()
-  if (
-    !value ||
-    typeof value.catala !== 'string' ||
-    !/^\d+\.\d+\.\d+$/.test(value.catala) ||
-    value.image !== `localhost/bugdeloi-catala:${value.catala}` ||
-    typeof value.digest !== 'string' ||
-    !digestPattern.test(value.digest) ||
-    !['arm64', 'amd64'].includes(value.arch)
-  ) {
-    throw new Error('Verrou de l’image Catala invalide.')
-  }
-  const { catala, image, digest, arch: architecture } = value
-  return { catala, image, digest, arch: architecture } as {
-    catala: string
-    image: string
-    digest: string
-    arch: 'arm64' | 'amd64'
-  }
+/** Verrou de l'image Catala pour l'architecture de l'hôte, ou pour celle demandée. */
+export async function readImageLock(arch?: ImageArch) {
+  return loadImageLock(lockDirectory, arch)
 }
 
-export async function resolveSandboxImage(
+async function resolveSandboxImageInfo(
   options: { timeoutMs?: number; signal?: AbortSignal } = {},
-): Promise<string> {
+): Promise<{ id: string; imageRef: string }> {
   const budgetMs =
     typeof options.timeoutMs === 'number' && Number.isSafeInteger(options.timeoutMs) && options.timeoutMs > 0
       ? options.timeoutMs
@@ -117,11 +107,9 @@ export async function resolveSandboxImage(
     }
     return remaining
   }
-  const { image, digest, arch: architecture } = await readImageLock()
-  const nativeArch = arch() === 'x64' ? 'amd64' : arch()
-  if (type() !== 'Linux' || architecture !== nativeArch) {
-    throw new Error(`L’image verrouillée requiert Linux ${architecture}.`)
-  }
+  if (type() !== 'Linux') throw new Error('La sandbox Catala requiert Linux.')
+  const lock = await readImageLock()
+  const { image, digest, arch: architecture } = lock
   const rootless = await runPodmanCommand(
     ['info', '--format', '{{.Host.Security.Rootless}}'],
     remainingMs(''),
@@ -139,7 +127,8 @@ export async function resolveSandboxImage(
   const inspectFormat = '{{.Digest}} {{.Id}} {{.Architecture}}'
   // Podman peut indexer une image locale construite par tag seulement. Dans ce
   // cas, comparer le digest du manifeste puis exécuter par ID immuable.
-  for (const reference of [`${image.split(':')[0]}@${digest}`, image]) {
+  const imageRef = immutableRef(lock)
+  for (const reference of [imageRef, image]) {
     const info = await runPodmanCommand(
       ['image', 'inspect', '--format', inspectFormat, reference],
       remainingMs(' lors de l’inspection de l’image'),
@@ -159,10 +148,18 @@ export async function resolveSandboxImage(
       id &&
       /^[a-f0-9]{64}$/.test(id)
     ) {
-      return id
+      return { id, imageRef }
     }
   }
-  throw new Error(`Image locale Catala introuvable pour le digest ${digest}.`)
+  throw new Error(
+    `Image locale Catala introuvable pour le digest ${digest}. Installation : ${installHint(lock)}`,
+  )
+}
+
+export async function resolveSandboxImage(
+  options: { timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<string> {
+  return (await resolveSandboxImageInfo(options)).id
 }
 
 async function readOutput(stream: ReadableStream<Uint8Array>) {
@@ -182,7 +179,7 @@ async function readOutput(stream: ReadableStream<Uint8Array>) {
   return text + decoder.decode() + (truncated ? '\n[Sortie tronquée à 16 Mio]\n' : '')
 }
 
-export async function runInSandbox(options: SandboxOptions): Promise<SandboxResult> {
+export async function runInSandbox(options: SandboxOptions): Promise<SandboxExecution> {
   const { workdir, command, timeoutMs, memoryMb, cpus, network } = options
   if (
     typeof workdir !== 'string' ||
@@ -211,7 +208,7 @@ export async function runInSandbox(options: SandboxOptions): Promise<SandboxResu
   if (options.signal?.aborted) {
     throw new DOMException('Exécution annulée.', 'AbortError')
   }
-  const image = await resolveSandboxImage({ signal: options.signal })
+  const { id: image, imageRef } = await resolveSandboxImageInfo({ signal: options.signal })
   if (options.signal?.aborted) {
     throw new DOMException('Exécution annulée.', 'AbortError')
   }
@@ -297,5 +294,5 @@ export async function runInSandbox(options: SandboxOptions): Promise<SandboxResu
   if (aborted && !timedOut) {
     throw new DOMException('Exécution annulée.', 'AbortError')
   }
-  return { exitCode, stdout, stderr, durationMs: Math.round(performance.now() - started), timedOut }
+  return { exitCode, stdout, stderr, durationMs: Math.round(performance.now() - started), timedOut, imageRef }
 }

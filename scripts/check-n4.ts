@@ -1,16 +1,22 @@
 #!/usr/bin/env bun
 /**
  * Contrôle N4 Éprouvé (`corpus/redteam/<module>.yaml`) :
- * Vérifie les trois critères cumulatifs d'AGENTS.md §4.1 :
+ * Vérifie les deux critères cumulatifs d'AGENTS.md §4.1 :
  * 1. Différentiel sur >= 10 000 entrées (dont seuils ± 1 €), 0 divergence non expliquée.
  * 2. Score de mutation >= 80 %.
- * 3. Fenêtre de red team ouverte >= 7 jours sans contre-exemple accepté.
  *
- * Tant que la fenêtre de 7 jours n'est pas écoulée, l'article reste N3 et le script
- * renvoie le dossier en `pendingRedteam` (avec date d'échéance) pour traçabilité.
+ * La red team reste ouverte sans échéance : une objection ou un contre-exemple accepté gèle le niveau.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+
+interface N4Objection {
+  target: string
+  claim: string
+  cites: string
+  failing_input: Record<string, unknown>
+  proposed_fix: string
+}
 
 export interface N4Manifest {
   id: string
@@ -20,6 +26,10 @@ export interface N4Manifest {
   mutation_report: string
   redteam_opened_at: string
   accepted_counterexamples: unknown[]
+  objection?: N4Objection
+  /** Famille de modèles de la traduction et de l’implémentation de référence. */
+  translation_family?: string
+  reference_family?: string
 }
 
 export interface N4ArticleStatus {
@@ -29,27 +39,65 @@ export interface N4ArticleStatus {
   unexplainedDivergences: number
   mutationScorePct: number
   redteamOpenedAt: string
-  redteamEligibleAt: string
-  elapsedDays: number
   acceptedCounterexamples: number
-  eligible: boolean
+  /** Référence d’une autre famille que la traduction : ouvre N4 sans oracle N3 (AGENTS.md §4.1). */
+  crossFamily: boolean
 }
 
 export interface N4CheckResult {
   ok: boolean
   errors: string[]
   eligibleN4: N4ArticleStatus[]
-  pendingN4: N4ArticleStatus[]
+  contestedN4: {
+    legiarti: string
+    manifestId: string
+    objection?: N4Objection
+    acceptedCounterexamples: number
+  }[]
 }
 
+export function n4ContestFlags(currentFlags: string[], hadN4ContestFlag: boolean, contested: boolean) {
+  const hasContestFlag = currentFlags.includes('contested')
+  if (contested) {
+    return {
+      flags: hasContestFlag ? currentFlags : [...currentFlags, 'contested'],
+      addedByN4: hadN4ContestFlag || !hasContestFlag,
+    }
+  }
+  return {
+    flags: hadN4ContestFlag ? currentFlags.filter((flag) => flag !== 'contested') : currentFlags,
+    addedByN4: false,
+  }
+}
+
+export function contestReason({ objection, acceptedCounterexamples }: N4CheckResult['contestedN4'][number]) {
+  return (
+    objection?.claim ??
+    (acceptedCounterexamples === 1
+      ? '1 contre-exemple accepté'
+      : `${acceptedCounterexamples} contre-exemples acceptés`)
+  )
+}
+
+export const FAMILIES = new Set([
+  'anthropic',
+  'openai',
+  'google',
+  'mistral',
+  'meta',
+  'deepseek',
+  'qwen',
+  'local-autre',
+  'humain',
+])
 const MIN_DIFFERENTIAL_CASES = 10_000
 const MIN_MUTATION_PCT = 80
-const MIN_REDTEAM_DAYS = 7
 
-export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: string): N4CheckResult {
+export function runN4Checks(workdir = 'corpus', onlyRel?: string): N4CheckResult {
   const errors: string[] = []
   const eligibleN4: N4ArticleStatus[] = []
-  const pendingN4: N4ArticleStatus[] = []
+  const contestedN4: N4CheckResult['contestedN4'] = []
+  const assigned = new Set<string>()
 
   const manifests = onlyRel
     ? [onlyRel]
@@ -68,7 +116,13 @@ export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: stri
       continue
     }
     const m = raw as Partial<N4Manifest>
-    if (!m.id || !m.module || !Array.isArray(m.legal_units) || m.legal_units.length === 0) {
+    if (
+      !m.id ||
+      !m.module ||
+      !Array.isArray(m.legal_units) ||
+      m.legal_units.length === 0 ||
+      !m.legal_units.every((id) => typeof id === 'string' && /^LEGIARTI\d{12}$/.test(id))
+    ) {
       errors.push(`${rel} : champs id, module et legal_units obligatoires.`)
       continue
     }
@@ -86,7 +140,56 @@ export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: stri
       continue
     }
 
+    if (
+      new Set(m.legal_units).size !== m.legal_units.length ||
+      m.legal_units.some((id) => assigned.has(id))
+    ) {
+      errors.push(`${rel} : un article ne peut figurer que dans un seul dossier N4.`)
+      continue
+    }
+    for (const id of m.legal_units) assigned.add(id)
+
+    if (m.accepted_counterexamples !== undefined && !Array.isArray(m.accepted_counterexamples)) {
+      errors.push(`${rel} : accepted_counterexamples doit être une liste.`)
+      continue
+    }
+    const acceptedCounterexamples = m.accepted_counterexamples?.length ?? 0
+
+    const families = [m.translation_family, m.reference_family]
+    if (families.some((f) => f !== undefined && !FAMILIES.has(f))) {
+      errors.push(`${rel} : translation_family et reference_family doivent être des familles du §2.`)
+      continue
+    }
+    const crossFamily = families.every((f) => f !== undefined) && families[0] !== families[1]
+
+    if (m.objection !== undefined) {
+      const o = m.objection
+      if (
+        !o ||
+        ![o.target, o.claim, o.cites, o.proposed_fix].every((v) => typeof v === 'string' && v.trim()) ||
+        !o.failing_input ||
+        typeof o.failing_input !== 'object' ||
+        Array.isArray(o.failing_input)
+      ) {
+        errors.push(`${rel} : objection incomplète.`)
+        continue
+      }
+    }
+    // Une contestation gèle l’article même si les rapports ne permettent plus sa promotion.
+    if (m.objection || acceptedCounterexamples > 0) {
+      for (const legiarti of m.legal_units) {
+        contestedN4.push({
+          legiarti,
+          manifestId: m.id,
+          ...(m.objection ? { objection: m.objection } : {}),
+          acceptedCounterexamples,
+        })
+      }
+      continue
+    }
+
     const diff = JSON.parse(readFileSync(m.differential_report, 'utf8')) as {
+      independent?: unknown
       totalCases?: unknown
       thresholdCasesIncluded?: unknown
       thresholdsTested?: unknown
@@ -96,6 +199,10 @@ export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: stri
       killScorePct?: unknown
     }
 
+    if (diff.independent === false) {
+      errors.push(`${rel} : differential_report indique une comparaison sans implémentation indépendante.`)
+      continue
+    }
     if (
       typeof diff.totalCases !== 'number' ||
       !Number.isInteger(diff.totalCases) ||
@@ -151,40 +258,22 @@ export function runN4Checks(workdir = 'corpus', now = new Date(), onlyRel?: stri
     const differentialCases = diff.totalCases
     const unexplainedDivergences = diff.unexplainedDivergences
     const mutationScorePct = mut.killScorePct
-    const acceptedCounterexamples = Array.isArray(m.accepted_counterexamples)
-      ? m.accepted_counterexamples.length
-      : 0
-
-    const elapsedDays = Math.max(0, (now.getTime() - openedMs) / (1000 * 60 * 60 * 24))
-    const eligibleAt = new Date(openedMs + MIN_REDTEAM_DAYS * 24 * 60 * 60 * 1000).toISOString()
-
-    const meetsMechanical =
-      differentialCases >= MIN_DIFFERENTIAL_CASES &&
-      unexplainedDivergences === 0 &&
-      mutationScorePct >= MIN_MUTATION_PCT &&
-      acceptedCounterexamples === 0
-
-    const eligible = meetsMechanical && elapsedDays >= MIN_REDTEAM_DAYS
 
     for (const legiarti of m.legal_units) {
-      const entry: N4ArticleStatus = {
+      eligibleN4.push({
         legiarti,
         manifestId: m.id,
         differentialCases,
         unexplainedDivergences,
         mutationScorePct,
         redteamOpenedAt: new Date(openedMs).toISOString(),
-        redteamEligibleAt: eligibleAt,
-        elapsedDays: Math.round(elapsedDays * 100) / 100,
         acceptedCounterexamples,
-        eligible,
-      }
-      if (eligible) eligibleN4.push(entry)
-      else if (meetsMechanical) pendingN4.push(entry)
+        crossFamily,
+      })
     }
   }
 
-  return { ok: errors.length === 0, errors, eligibleN4, pendingN4 }
+  return { ok: errors.length === 0, errors, eligibleN4, contestedN4 }
 }
 
 if (import.meta.main) {
@@ -193,17 +282,13 @@ if (import.meta.main) {
     for (const err of res.errors) console.error(`[N4 ECHEC] ${err}`)
     process.exit(1)
   }
-  console.log(
-    `[N4 OK] ${res.eligibleN4.length} article(s) éligibles N4 Éprouvé, ${res.pendingN4.length} en fenêtre red team 7 j.`,
-  )
+  console.log(`[N4 OK] ${res.eligibleN4.length} article(s) éligibles N4 Éprouvé.`)
+  for (const a of res.contestedN4) {
+    console.log(`  - ${a.legiarti} [CONTESTÉ] : ${contestReason(a)}`)
+  }
   for (const a of res.eligibleN4) {
     console.log(
-      `  - ${a.legiarti} [ELIGIBLE N4] : ${a.differentialCases} cas (0 div.), mutation ${a.mutationScorePct} %, red team ${a.elapsedDays} j`,
-    )
-  }
-  for (const a of res.pendingN4) {
-    console.log(
-      `  - ${a.legiarti} [RED TEAM EN COURS] : ${a.differentialCases} cas (0 div.), mutation ${a.mutationScorePct} %, ${a.elapsedDays}/7 j (échéance ${a.redteamEligibleAt})`,
+      `  - ${a.legiarti} [ELIGIBLE N4] : ${a.differentialCases} cas (0 div.), mutation ${a.mutationScorePct} %`,
     )
   }
 }

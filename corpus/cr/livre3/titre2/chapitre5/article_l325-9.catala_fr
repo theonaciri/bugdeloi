@@ -1,0 +1,73 @@
+#### Article L325-9|LEGIARTI000042035312
+
+Les frais d'enlèvement, de garde en fourrière et de mise en vente ou de destruction du véhicule sont à la charge du propriétaire. Le produit de la vente, sous déduction des frais énumérés à l'alinéa précédent, est tenu à la disposition du propriétaire ou de ses ayants droit ou, le cas échéant, du créancier gagiste pouvant justifier de ses droits, pendant un délai de deux ans. A l'expiration de ce délai, ce produit est acquis à l'Etat. Lorsque le produit de la vente est inférieur au montant des frais visés ci-dessus, le propriétaire ou ses ayants droit restent débiteurs de la différence. Celle-ci est recouvrée dans les conditions fixées par décret. Le montant des redevances pour frais de fourrière est fixé par arrêté et tient compte des difficultés de mise en oeuvre des opérations d'enlèvement et de garde liées à l'importance des communes dans lesquelles ces opérations sont effectuées et à l'existence des problèmes de circulation et de stationnement que connaissent ces communes.
+
+Interface `RouteL325_9@v1`.
+
+```catala
+déclaration champ d'application RouteL325_9:
+  entrée date_d_application contenu date
+  entrée frais_totaux contenu argent
+  entrée produit_vente contenu argent
+  entrée delai_ans_depuis_vente contenu entier
+  résultat reste_du_proprietaire contenu argent
+  résultat produit_acquis_etat contenu booléen
+
+champ d'application RouteL325_9:
+  # Début de version LEGI 2021-04-01 · LEGIARTI000042035312
+  assertion date_d_application >= |2021-04-01|
+  # Article L325-9 | LEGIARTI000042035312@2021-04-01 — Frais d'enlèvement, de garde, de mise en vente ou de destruction à la charge du propriétaire. Le produit de la vente, déduction faite de ces frais, est tenu à disposition du propriétaire, ayants droit ou créancier gagiste pendant deux ans (constante 2 ans) ; ensuite acquis à l'Etat (sortie produit_acquis_etat). Si le produit est inférieur aux frais, le propriétaire reste débiteur de la différence (sortie reste_du_proprietaire), recouvrée selon décret. Les redevances de fourrière sont fixées par arrêté, non ingéré, non chiffré. Les frais sont des entrées (frais_totaux, produit_vente) ; leur calcul n'est pas dans le texte.
+  assertion delai_ans_depuis_vente >= 0
+  définition reste_du_proprietaire égal à si (produit_vente < frais_totaux) alors (frais_totaux -€ produit_vente) sinon 0 €
+  définition produit_acquis_etat égal à (delai_ans_depuis_vente >= 2)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL325_9:
+  produit_superieur_aux_frais champ d'application RouteL325_9
+  produit_inferieur champ d'application RouteL325_9
+  produit_egal_aux_frais champ d'application RouteL325_9
+  produit_un_centime_sous_frais champ d'application RouteL325_9
+  delai_un_an champ d'application RouteL325_9
+  delai_deux_ans champ d'application RouteL325_9
+
+champ d'application TestRouteL325_9:
+  # L325-9 al. 2 : produit de la vente supérieur aux frais : le propriétaire ne reste débiteur de rien. Cas d'essai synthétique.
+  définition produit_superieur_aux_frais.date_d_application égal à |2021-04-01|
+  définition produit_superieur_aux_frais.frais_totaux égal à 500 €
+  définition produit_superieur_aux_frais.produit_vente égal à 800 €
+  définition produit_superieur_aux_frais.delai_ans_depuis_vente égal à 0
+  assertion (produit_superieur_aux_frais.reste_du_proprietaire = 0 €)
+  assertion non produit_superieur_aux_frais.produit_acquis_etat
+  # L325-9 al. 3 : produit inférieur aux frais : le propriétaire reste débiteur de la différence (500 € − 300 € = 200 €). Cas d'essai synthétique.
+  définition produit_inferieur.date_d_application égal à |2021-04-01|
+  définition produit_inferieur.frais_totaux égal à 500 €
+  définition produit_inferieur.produit_vente égal à 300 €
+  définition produit_inferieur.delai_ans_depuis_vente égal à 0
+  assertion (produit_inferieur.reste_du_proprietaire = 200 €)
+  # L325-9 al. 3 : produit égal aux frais, non inférieur : aucune différence (borne).
+  définition produit_egal_aux_frais.date_d_application égal à |2021-04-01|
+  définition produit_egal_aux_frais.frais_totaux égal à 500 €
+  définition produit_egal_aux_frais.produit_vente égal à 500 €
+  définition produit_egal_aux_frais.delai_ans_depuis_vente égal à 0
+  assertion (produit_egal_aux_frais.reste_du_proprietaire = 0 €)
+  # L325-9 al. 3 : produit inférieur d'un centime aux frais (borne juste en dessous) : la différence est de 0,01 €. Cas d'essai synthétique.
+  définition produit_un_centime_sous_frais.date_d_application égal à |2021-04-01|
+  définition produit_un_centime_sous_frais.frais_totaux égal à 500 €
+  définition produit_un_centime_sous_frais.produit_vente égal à 499,99 €
+  définition produit_un_centime_sous_frais.delai_ans_depuis_vente égal à 0
+  assertion (produit_un_centime_sous_frais.reste_du_proprietaire = 0,01 €)
+  # L325-9 al. 2 : un an après la vente, le produit n'est pas encore acquis à l'État. Cas d'essai synthétique.
+  définition delai_un_an.date_d_application égal à |2021-04-01|
+  définition delai_un_an.frais_totaux égal à 500 €
+  définition delai_un_an.produit_vente égal à 800 €
+  définition delai_un_an.delai_ans_depuis_vente égal à 1
+  assertion non delai_un_an.produit_acquis_etat
+  # L325-9 al. 2 : à l'expiration du délai de deux ans, le produit est acquis à l'État (borne).
+  définition delai_deux_ans.date_d_application égal à |2021-04-01|
+  définition delai_deux_ans.frais_totaux égal à 500 €
+  définition delai_deux_ans.produit_vente égal à 800 €
+  définition delai_deux_ans.delai_ans_depuis_vente égal à 2
+  assertion delai_deux_ans.produit_acquis_etat
+```

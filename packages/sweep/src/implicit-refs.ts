@@ -43,7 +43,7 @@ const SECTION_SCOPE_RE =
   /(?<![\p{L}\d])(?:présente?)[ ]+(sous-section|section|chapitre|titre|livre|sous-paragraphe|paragraphe|partie)(?![\p{L}\d])/giu
 
 const NAMED_CODE_AFTER_RE =
-  /^(?:[ ]?\([^)]{0,30}\))?[ ,]*(?:du|dudit|de ce)[ ]+code[ ]+(général des impôts|de la sécurité sociale|de la construction(?: et de l['’]habitation)?|du travail|de l['’]action sociale et des familles)(?![\p{L}\d])/iu
+  /^(?:[ ]?\([^)]{0,30}\))?[ ,]*(?:du|dudit|de ce)[ ]+code[ ]+(général des impôts|de la sécurité sociale|de la construction(?: et de l['’]habitation)?|du travail|de l['’]action sociale et des familles|de la route|de la consommation|monétaire et financier)(?![\p{L}\d])/iu
 
 const OTHER_NORM_AFTER_RE =
   /^(?:[ ]?\([^)]{0,30}\))?[ ,]*(?:(?:du|de la|de l'|des|dudit|de ce|de cette)[ ]+(?:loi|ordonnance|décret|règlement|directive|traité|convention|statut|tarif|code)|précitée?s?|susvisée?s?|susmentionnée?s?|ci-dessus|ci-après)/iu
@@ -128,6 +128,9 @@ function parseNamedCode(raw: string): string | null {
   if (lower.startsWith('de la construction')) return 'CCH'
   if (lower.startsWith('du travail')) return 'CT'
   if (lower.startsWith("de l'action sociale et des familles")) return 'CASF'
+  if (lower.startsWith('de la route')) return 'CR'
+  if (lower.startsWith('de la consommation')) return 'CCONS'
+  if (lower.startsWith('monétaire et financier')) return 'CMF'
   return null
 }
 

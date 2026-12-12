@@ -1,0 +1,98 @@
+#### Article R221-3-8|LEGIARTI000053304043
+
+L'organisateur agréé assure, dans les conditions prévues au présent article, l'accès des candidats à des sites d'examen sur le territoire de chaque département métropolitain et de chacune des collectivités suivantes : Guadeloupe, Guyane, Martinique, La Réunion, Mayotte et Saint-Pierre-et-Miquelon. L'arrêté prévu à l'article D. 221-3-6 peut, pour chacun des territoires mentionnés au premier alinéa et en fonction du nombre d'examens qui y sont passés, de sa population et de sa superficie, préciser le nombre minimal de places à proposer et imposer la présence de sites dans certaines zones qui, sans cela, risqueraient de ne pas être desservies. Pour les territoires où la demande est faible, cet arrêté peut prévoir que les obligations de couverture peuvent être remplies conjointement par plusieurs des organisateurs agréés. Dans un délai d'un an à compter de la date de son agrément, l'organisateur agréé est tenu d'assurer l'accès aux prestations précisées à l'article D. 221-3-6, dans les conditions prévues au présent article et par l'arrêté mentionné au quatrième alinéa. En cas de modification des obligations d'accès prévues par cet arrêté, ce dernier fixe un délai, qui ne peut pas être inférieur à six mois, pour leur prise en compte par les organisateurs déjà agréés. Cet arrêté peut fixer des obligations de couverture intermédiaires pendant ces périodes transitoires.
+
+Interface `RouteR221_3_8@v1`.
+
+```catala
+déclaration champ d'application RouteR221_3_8:
+  entrée date_d_application contenu date
+  entrée territoires_sans_acces contenu entier
+  entrée territoires_sous_minimum_places contenu entier
+  entrée mois_depuis_agrement contenu entier
+  entrée acces_prestations_assure contenu booléen
+  entrée delai_mise_en_conformite_mois contenu entier
+  résultat couverture_conforme contenu booléen
+  résultat prestations_acces_conformes contenu booléen
+  résultat delai_transitoire_conforme contenu booléen
+
+champ d'application RouteR221_3_8:
+  # Début de version LEGI 2026-05-01 · LEGIARTI000053304043
+  assertion date_d_application >= |2026-05-01|
+  # Article R221-3-8 | LEGIARTI000053304043@2026-05-01 — Obligation de couverture : l'organisateur assure l'accès des candidats à des sites sur le territoire de chaque département métropolitain et de six collectivités (Guadeloupe, Guyane, Martinique, La Réunion, Mayotte, Saint-Pierre-et-Miquelon). Le nombre minimal de places par territoire est fixé par l'arrêté D. 221-3-6, non ingéré : entrée places_minimales_territoire. Obligation conjointe possible pour les territoires à faible demande : non modélisée, le décompte reste par territoire. Délai d'un an à compter de l'agrément pour l'accès aux prestations (constante : 12 mois, un an). Délai minimal de six mois pour se conformer après modification (constante du texte : au moins 6 mois). Renvoi D. 221-3-6 non ingéré.
+  définition couverture_conforme égal à (territoires_sans_acces = 0) et (territoires_sous_minimum_places = 0)
+  définition prestations_acces_conformes égal à acces_prestations_assure ou (mois_depuis_agrement < 12)
+  définition delai_transitoire_conforme égal à delai_mise_en_conformite_mois >= 6
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR221_3_8:
+  couverture_complete champ d'application RouteR221_3_8
+  territoire_sans_acces champ d'application RouteR221_3_8
+  territoire_sous_minimum champ d'application RouteR221_3_8
+  prestations_premiere_annee champ d'application RouteR221_3_8
+  prestations_douze_mois_non_assurees champ d'application RouteR221_3_8
+  delai_six_mois champ d'application RouteR221_3_8
+  delai_cinq_mois champ d'application RouteR221_3_8
+
+champ d'application TestRouteR221_3_8:
+  # Tous les territoires ont un accès et le minimum de places.
+  définition couverture_complete.date_d_application égal à |2026-05-01|
+  définition couverture_complete.territoires_sans_acces égal à 0
+  définition couverture_complete.territoires_sous_minimum_places égal à 0
+  définition couverture_complete.mois_depuis_agrement égal à 24
+  définition couverture_complete.acces_prestations_assure égal à vrai
+  définition couverture_complete.delai_mise_en_conformite_mois égal à 6
+  assertion couverture_complete.couverture_conforme
+  assertion couverture_complete.prestations_acces_conformes
+  assertion couverture_complete.delai_transitoire_conforme
+  # Un territoire sans site d’examen (seul compte changé).
+  définition territoire_sans_acces.date_d_application égal à |2026-05-01|
+  définition territoire_sans_acces.territoires_sans_acces égal à 1
+  définition territoire_sans_acces.territoires_sous_minimum_places égal à 0
+  définition territoire_sans_acces.mois_depuis_agrement égal à 24
+  définition territoire_sans_acces.acces_prestations_assure égal à vrai
+  définition territoire_sans_acces.delai_mise_en_conformite_mois égal à 6
+  assertion non territoire_sans_acces.couverture_conforme
+  # Un territoire sous le nombre minimal de places (seul compte changé).
+  définition territoire_sous_minimum.date_d_application égal à |2026-05-01|
+  définition territoire_sous_minimum.territoires_sans_acces égal à 0
+  définition territoire_sous_minimum.territoires_sous_minimum_places égal à 1
+  définition territoire_sous_minimum.mois_depuis_agrement égal à 24
+  définition territoire_sous_minimum.acces_prestations_assure égal à vrai
+  définition territoire_sous_minimum.delai_mise_en_conformite_mois égal à 6
+  assertion non territoire_sous_minimum.couverture_conforme
+  # Onze mois après l’agrément, prestations non encore assurées : pas encore exigibles.
+  définition prestations_premiere_annee.date_d_application égal à |2026-05-01|
+  définition prestations_premiere_annee.territoires_sans_acces égal à 0
+  définition prestations_premiere_annee.territoires_sous_minimum_places égal à 0
+  définition prestations_premiere_annee.mois_depuis_agrement égal à 11
+  définition prestations_premiere_annee.acces_prestations_assure égal à faux
+  définition prestations_premiere_annee.delai_mise_en_conformite_mois égal à 6
+  assertion prestations_premiere_annee.prestations_acces_conformes
+  # Douze mois après l’agrément, prestations non assurées (borne atteinte).
+  définition prestations_douze_mois_non_assurees.date_d_application égal à |2026-05-01|
+  définition prestations_douze_mois_non_assurees.territoires_sans_acces égal à 0
+  définition prestations_douze_mois_non_assurees.territoires_sous_minimum_places égal à 0
+  définition prestations_douze_mois_non_assurees.mois_depuis_agrement égal à 12
+  définition prestations_douze_mois_non_assurees.acces_prestations_assure égal à faux
+  définition prestations_douze_mois_non_assurees.delai_mise_en_conformite_mois égal à 6
+  assertion non prestations_douze_mois_non_assurees.prestations_acces_conformes
+  # Délai de mise en conformité de six mois (minimum atteint).
+  définition delai_six_mois.date_d_application égal à |2026-05-01|
+  définition delai_six_mois.territoires_sans_acces égal à 0
+  définition delai_six_mois.territoires_sous_minimum_places égal à 0
+  définition delai_six_mois.mois_depuis_agrement égal à 24
+  définition delai_six_mois.acces_prestations_assure égal à vrai
+  définition delai_six_mois.delai_mise_en_conformite_mois égal à 6
+  assertion delai_six_mois.delai_transitoire_conforme
+  # Délai de mise en conformité de cinq mois, sous le minimum (seul délai changé).
+  définition delai_cinq_mois.date_d_application égal à |2026-05-01|
+  définition delai_cinq_mois.territoires_sans_acces égal à 0
+  définition delai_cinq_mois.territoires_sous_minimum_places égal à 0
+  définition delai_cinq_mois.mois_depuis_agrement égal à 24
+  définition delai_cinq_mois.acces_prestations_assure égal à vrai
+  définition delai_cinq_mois.delai_mise_en_conformite_mois égal à 5
+  assertion non delai_cinq_mois.delai_transitoire_conforme
+```

@@ -1,6 +1,15 @@
+/**
+ * Parité entre le moteur du simulateur web (`ir2026.ts`) et le noyau Catala.
+ * Rejeu : `nice bun replications/c0.6/verify-parity.ts` (image Catala épinglée requise).
+ */
+import { chmod, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { readImageLock, runInSandbox } from '../../packages/runner/src/index.ts'
-import { auCentime, calculExact, type EntreeIR2026 } from './ir2026.ts'
+import { buildPythonHarness } from '../../scripts/lib/catala-python.ts'
+import { generate } from '../c0.10-dgfip/differential-10k.ts'
+import cliffs from './exhaustive-cliff-report.json'
+import { auCentime, calculExact, calculIR2026, type EntreeIR2026, type ResultatIR2026 } from './ir2026.ts'
 
 const repoRoot = resolve(import.meta.dir, '../..')
 const corpusDir = join(repoRoot, 'corpus')
@@ -32,6 +41,79 @@ interface OracleCase {
     décote: string
     impôt_net_avant_crédits: string
   }
+}
+
+/**
+ * Foyers comparés : les 12 000 du différentiel C0.10 (seuils ± 1 € et tirage à graine fixe), les deux
+ * côtés de chaque baisse du balayage exhaustif et, en centimes, l'arrondi du CGI 193.
+ */
+export function parityCases(): EntreeIR2026[] {
+  const entry = (
+    revenuNetImposableCentimes: number,
+    foyer: Omit<EntreeIR2026, 'dateDeCalcul' | 'revenuNetImposableCentimes'>,
+  ): EntreeIR2026 => ({ ...foyer, dateDeCalcul: '2026-07-01', revenuNetImposableCentimes })
+  const households = generate().scenarios.map((s, i) =>
+    // Un foyer sur dix reçoit 49, 50 ou 51 centimes.
+    entry(s.revenuEuros * 100 + (i % 10 === 0 ? 49 + (i % 3) : 0), {
+      situationFamiliale: s.situationFamiliale,
+      enfantsAChargeExclusiveOuPrincipale: s.agesEnfants.length,
+      appreciationVitSeul: s.appreciationVitSeul,
+      domicileFiscal: s.domicileFiscal,
+    }),
+  )
+  const transitions = cliffs.profiles.flatMap((p) =>
+    p.transitions.flatMap((t) =>
+      [t.revenuAvant, t.revenuApres].map((revenu) =>
+        entry(revenu * 100, {
+          situationFamiliale: p.situationFamiliale as EntreeIR2026['situationFamiliale'],
+          enfantsAChargeExclusiveOuPrincipale: p.enfants,
+          appreciationVitSeul: p.appreciationVitSeul,
+          domicileFiscal: p.domicileFiscal as EntreeIR2026['domicileFiscal'],
+        }),
+      ),
+    ),
+  )
+  return [...households, ...transitions]
+}
+
+async function compareWithCatala() {
+  const cases = parityCases()
+  const dir = await mkdtemp(join(tmpdir(), 'bdl-parity-'))
+  let compiled: ResultatIR2026[]
+  try {
+    await chmod(dir, 0o755)
+    await Bun.write(join(dir, 'noyau_ir.catala_fr'), await Bun.file(join(corpusDir, catalaFile)).text())
+    await Bun.write(
+      join(dir, 'run.py'),
+      `${buildPythonHarness('noyau_ir.catala_fr', 'Noyau_ir', true, '/work')}\n${await Bun.file(join(import.meta.dir, 'verify-parity.py')).text()}`,
+    )
+    await Bun.write(join(dir, 'input.json'), JSON.stringify(cases))
+    const run = await runInSandbox({
+      workdir: dir,
+      command: ['nice', 'python3', '/work/run.py'],
+      timeoutMs: 300_000,
+      memoryMb: 768,
+      cpus: 1,
+      network: false,
+    })
+    if (run.exitCode !== 0 || run.timedOut) throw new Error(`${run.stderr}\n${run.stdout}`)
+    compiled = JSON.parse(run.stdout) as ResultatIR2026[]
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+  if (compiled.length !== cases.length) throw new Error('Nombre de sorties Catala incohérent.')
+  for (const [i, input] of cases.entries()) {
+    const web = calculIR2026(input)
+    const catala = compiled[i] as ResultatIR2026
+    for (const field of Object.keys(web) as (keyof ResultatIR2026)[]) {
+      if (web[field] !== catala[field]) {
+        throw new Error(
+          `Écart de parité : ${JSON.stringify(input)} ${field}, web ${web[field]}, Catala ${catala[field]}.`,
+        )
+      }
+    }
+  }
+  return cases.length
 }
 
 export async function verifyParity() {
@@ -79,7 +161,10 @@ export async function verifyParity() {
     checked++
   }
 
+  const comparedCases = await compareWithCatala()
+
   return {
+    comparedCases,
     catalaVersion: lock.catala,
     catalaDigest: lock.digest,
     catalaTestsPassed: true,

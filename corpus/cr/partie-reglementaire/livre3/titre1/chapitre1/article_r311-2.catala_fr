@@ -1,0 +1,50 @@
+#### Article R311-2|LEGIARTI000006841580
+
+La masse des batteries de propulsion des motocyclettes, des quadricycles et tricycles à moteur et des cyclomoteurs électriques n'est pas prise en compte pour la détermination des poids visés au présent titre.
+
+Interface `RouteR311_2@v1`.
+
+```catala
+déclaration champ d'application RouteR311_2:
+  entrée date_d_application contenu date
+  entrée véhicule_deux_ou_trois_roues_ou_quadricycle_électrique contenu booléen
+  entrée masse_batteries_tonnes contenu décimal
+  entrée poids_avec_batteries_tonnes contenu décimal
+  résultat poids_retenu_tonnes contenu décimal
+
+champ d'application RouteR311_2:
+  # Début de version LEGI 2001-06-01 · LEGIARTI000006841580
+  assertion date_d_application >= |2001-06-01|
+  # Article R311-2 | LEGIARTI000006841580@2001-06-01 — Pour la détermination des poids visés au titre, la masse des batteries de propulsion n'est pas prise en compte pour les motocyclettes, quadricycles, tricycles à moteur et cyclomoteurs électriques. Traduit : poids retenu = poids avec batteries moins masse des batteries pour ces véhicules, poids inchangé pour les autres. La masse des batteries est une entrée factuelle en tonnes.
+  assertion masse_batteries_tonnes <= poids_avec_batteries_tonnes
+  définition poids_retenu_tonnes égal à si véhicule_deux_ou_trois_roues_ou_quadricycle_électrique alors poids_avec_batteries_tonnes -. masse_batteries_tonnes sinon poids_avec_batteries_tonnes
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR311_2:
+  cyclo_electrique champ d'application RouteR311_2
+  batteries_egales_poids champ d'application RouteR311_2
+  autre_vehicule champ d'application RouteR311_2
+
+champ d'application TestRouteR311_2:
+  # Texte R311-2 : masse des batteries de propulsion exclue des poids pour les véhicules à deux ou trois roues et quadricycles électriques.
+  # Texte : masse des batteries de propulsion non prise en compte pour un cyclomoteur électrique (cas synthétique : 0,30 t avec batteries, 0,05 t de batteries).
+  définition cyclo_electrique.date_d_application égal à |2001-06-01|
+  définition cyclo_electrique.véhicule_deux_ou_trois_roues_ou_quadricycle_électrique égal à vrai
+  définition cyclo_electrique.masse_batteries_tonnes égal à 0,05
+  définition cyclo_electrique.poids_avec_batteries_tonnes égal à 0,30
+  assertion cyclo_electrique.poids_retenu_tonnes = 0,25
+  # Cas d'essai synthétique : batteries égales au poids total (borne égale) : poids retenu nul.
+  définition batteries_egales_poids.date_d_application égal à |2001-06-01|
+  définition batteries_egales_poids.véhicule_deux_ou_trois_roues_ou_quadricycle_électrique égal à vrai
+  définition batteries_egales_poids.masse_batteries_tonnes égal à 0,30
+  définition batteries_egales_poids.poids_avec_batteries_tonnes égal à 0,30
+  assertion batteries_egales_poids.poids_retenu_tonnes = 0,00
+  # Texte : autre véhicule, batteries non déduites (cas synthétique ; seule la catégorie change par rapport au cas précédent).
+  définition autre_vehicule.date_d_application égal à |2001-06-01|
+  définition autre_vehicule.véhicule_deux_ou_trois_roues_ou_quadricycle_électrique égal à faux
+  définition autre_vehicule.masse_batteries_tonnes égal à 0,05
+  définition autre_vehicule.poids_avec_batteries_tonnes égal à 3,00
+  assertion autre_vehicule.poids_retenu_tonnes = 3,00
+```

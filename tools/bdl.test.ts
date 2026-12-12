@@ -1,7 +1,10 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+// Chaque cas lance des dizaines de processus (git, jq, curl) : le délai de 5 s de Bun dépend de la machine.
+setDefaultTimeout(30_000)
 
 const script = join(import.meta.dir, 'bdl.sh')
 const task = 'translate-LEGIARTI000000000001'
@@ -1609,6 +1612,7 @@ describe('tools/bdl.sh', () => {
       expect(await requests()).toContain(
         `gh api repos/theonaciri/bugdeloi/pulls --method POST -f head=fork-user:corpus/lot-${ids[0]} -f base=main -f title=`,
       )
+      expect(await requests()).toContain('Relecture externe du corpus')
       expect(await readdir(leases)).toEqual([])
     } finally {
       await rm(remote, { recursive: true, force: true })

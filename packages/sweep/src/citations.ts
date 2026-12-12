@@ -56,7 +56,7 @@ const ADVERB = `(?:${[...ADVERBS].sort((a, b) => b.length - a.length).join('|')}
 const LETTERS = '(?!(?:II|III|IV|VI|VII|VIII|IX|XI|XII)(?![\\p{L}\\d]))\\p{Lu}{1,3}(?![\\p{L}\\d])'
 /** Numéro de type CGI : 199 undecies B, 150-0 A, 1649 quater B bis, 223 VU sexies, 1er. */
 const CGI_NUM = `\\d+(?:er)?(?:-\\d+)*(?:[ ](?:${ADVERB}|${LETTERS}))*`
-/** Numéro de type CSS/CCH/CT/CASF : L. 521-1, R. 111-9, D. 331-53-1, R*111-9, L. 1er (la lettre peut être suivie d'un point). */
+/** Numéro de type CSS/CCH/CT/CASF/CR/CCONS/CMF : L. 521-1, R. 111-9, D. 331-53-1, R*111-9, L. 1er (la lettre peut être suivie d'un point). */
 const CODE_NUM = `[LRDA]\\*?\\.?[ ]?\\d+(?:er)?(?:-\\d+)*(?:[ ](?:${LETTERS}|${ADVERB}))?`
 const ITEM = `(?:${CODE_NUM}|${CGI_NUM})`
 
@@ -70,17 +70,23 @@ const CITATION_RE = new RegExp(`(?<![\\p{L}\\d])(articles?)[ ](${LIST})(?![\\p{L
 /** Un code désigné explicitement par le texte après la liste. */
 export type Designation =
   | { kind: 'self'; via: string } // « du présent code », ou nom du code du texte lui-même
-  | { kind: 'code'; code: 'CGI' | 'CSS' | 'CCH' | 'CT' | 'CASF'; via: string }
+  | { kind: 'code'; code: NamedCode; via: string }
   | { kind: 'other'; via: string } // autre code, loi, décret, directive, annexe, sigle…
   | { kind: 'none' } // rien dans la fenêtre d'observation
 
-const NAMED_CODES: Array<{ re: RegExp; code: 'CGI' | 'CSS' | 'CCH' | 'CT' | 'CASF' }> = [
+/** Sigles des codes suivis que le texte peut désigner par leur nom (voir `CODES`). */
+export type NamedCode = 'CGI' | 'CSS' | 'CCH' | 'CT' | 'CASF' | 'CR' | 'CCONS' | 'CMF'
+
+const NAMED_CODES: Array<{ re: RegExp; code: NamedCode }> = [
   { re: /^code général des impôts/i, code: 'CGI' },
   { re: /^CGI\b/, code: 'CGI' },
   { re: /^code de la sécurité sociale/i, code: 'CSS' },
   { re: /^code de la construction et de l'habitation/i, code: 'CCH' },
   { re: /^code du travail(?![\p{L}])(?!\s+(?:maritime|d['’]outre-mer|de Mayotte)\b)/iu, code: 'CT' },
   { re: /^code de l['’]action sociale et des familles(?![\p{L}])/iu, code: 'CASF' },
+  { re: /^code de la route(?![\p{L}])/iu, code: 'CR' },
+  { re: /^code de la consommation(?![\p{L}])/iu, code: 'CCONS' },
+  { re: /^code monétaire et financier(?![\p{L}])/iu, code: 'CMF' },
 ]
 
 /**
@@ -91,7 +97,7 @@ export function designationAfter(text: string, end: number): Designation {
   const window = text.slice(end, end + 90)
   // Renvois à une désignation donnée plus haut : on ne sait pas de quelle norme il s'agit.
   if (/^(?:[ ]?\([^)]{0,30}\))?[ ,]*(?:précité|susvisé|susmentionné|ci-dessus|ci-après)/iu.test(window)) {
-    return { kind: 'other', via: 'renvoi à une désignation antérieure' }
+    return { kind: 'other', via: EARLIER_DESIGNATION }
   }
   // Incises « (1) », « (abrogé) » sautées pour lire la suite immédiate seulement.
   const m =
@@ -105,8 +111,7 @@ export function designationAfter(text: string, end: number): Designation {
   const other = { kind: 'other' as const, via: head.slice(0, 50) }
   if (m[2] === 'du' && /^présent code\b/i.test(rest)) return { kind: 'self', via: 'présent code' }
   if (m[2] === 'du') {
-    for (const c of NAMED_CODES)
-      if (c.re.test(rest)) return { kind: 'code', code: c.code, via: rest.slice(0, 50) }
+    for (const c of NAMED_CODES) if (c.re.test(rest)) return { kind: 'code', code: c.code, via: rest }
     if (
       /^(même|dit|code|livre|titre|chapitre|section|règlement|traité|décret|statut|tarif)(?![\p{L}])/iu.test(
         rest,
@@ -134,6 +139,42 @@ function laterDesignation(text: string, end: number): Designation {
   if (!m) return { kind: 'none' }
   if (SELF_CODE.test(window.slice(m.index))) return { kind: 'none' }
   return { kind: 'other', via: window.slice(m.index, m.index + 50) }
+}
+
+/** Subdivision d'article : « 3 », « 2° », « II », « b », « premier alinéa ». */
+const SUBDIVISION = `(?:\\d+(?:er)?°?|[IVXL]+|[a-z]|premier|second|deuxième|troisième|quatrième|cinquième|sixième|dernier|avant-dernier)(?![\\p{L}\\d])(?:[ ](?:bis|ter|quater)(?![\\p{L}]))?(?:[ ](?:alinéas?|phrases?))?`
+const SUBDIVISIONS = `${SUBDIVISION}(?:(?:,[ ]|[ ]et[ ]|[ ]ou[ ]|[ ]à[ ])${SUBDIVISION})*`
+/**
+ * Ce qui sépare deux citations coordonnées, jusqu'au mot « article(s) » de la seconde, quand celle-ci vise une
+ * subdivision : « ou des 3 et 4 de l' », « et du premier alinéa de l' ». Sans subdivision (« à l'article X et à
+ * l'article Y du code civil »), la désignation reste à la seule citation qui la porte.
+ */
+const COORDINATION = new RegExp(
+  `^(?:[ ]\\([^)]{0,30}\\))?(?:[ ]?,)?[ ](?:et/ou|et|ou|ainsi[ ]qu(?:e[ ]|'))[ ]?(?:(?:(?:du|des|au|aux|à la|de la|le|les|la)[ ]|à l'|de l')${SUBDIVISIONS}[ ])+(?:à l'|de l'|aux[ ]|des[ ]|l'|les[ ])?$`,
+  'u',
+)
+const EARLIER_DESIGNATION = 'renvoi à une désignation antérieure'
+/** Désignations qui renvoient plus haut (« du même code », « du code précité ») : jamais propagées. */
+const ANAPHORIC = new RegExp(
+  `^(?:${EARLIER_DESIGNATION}|(?:du|de la|de l') ?(?:même|dit)|dudit|de ce)|(?<![\\p{L}\\p{N}_])(?:précitée?s?|susvisée?s?|susmentionnée?s?|ci-dessus|ci-après)(?![\\p{L}\\p{N}_])`,
+  'iu',
+)
+
+/**
+ * « du 3 de l'article 77 ou des 3 et 4 de l'article 79 du règlement (UE) … » : la désignation écrite après
+ * la seconde citation vaut aussi pour la première quand celle-ci n'en porte aucune. « précité » et
+ * les formes voisines ne se propagent pas : elles peuvent ne viser que le dernier article.
+ */
+function shareDesignation(text: string, groups: Array<{ listEnd: number; citations: TextCitation[] }>): void {
+  for (let i = groups.length - 2; i >= 0; i--) {
+    const group = groups[i]
+    const next = groups[i + 1]?.citations[0]
+    if (!group || !next || group.citations[0]?.designation.kind !== 'none') continue
+    const d = next.designation
+    if ((d.kind !== 'code' && d.kind !== 'other') || ANAPHORIC.test(d.via)) continue
+    if (!COORDINATION.test(text.slice(group.listEnd, next.matchStart))) continue
+    for (const c of group.citations) c.designation = d
+  }
 }
 
 /** Normalise un numéro d'article pour la comparaison : minuscules, sans points, espaces réduits. */
@@ -170,7 +211,7 @@ export type TextCitation = {
  * sont toutes deux retournées (rangeRole) ; les articles intermédiaires ne sont pas cités.
  */
 export function extractCitations(text: string): TextCitation[] {
-  const out: TextCitation[] = []
+  const groups: Array<{ listEnd: number; citations: TextCitation[] }> = []
   for (const m of text.matchAll(CITATION_RE)) {
     const list = m[2]
     if (!list || m.index === undefined) continue
@@ -191,10 +232,10 @@ export function extractCitations(text: string): TextCitation[] {
       pos += sm[0].length
     }
     const designation = designationAfter(text, m.index + m[0].length)
-    items.forEach((it, i) => {
+    const citations = items.map((it, i): TextCitation => {
       const isStart = items[i + 1]?.sepBefore.trim() === 'à'
       const isEnd = it.sepBefore.trim() === 'à'
-      out.push({
+      return {
         raw: it.raw,
         num: normalizeNum(it.raw),
         start: it.start,
@@ -203,10 +244,12 @@ export function extractCitations(text: string): TextCitation[] {
         rangeRole: isStart ? 'start' : isEnd ? 'end' : null,
         listSize: items.length,
         designation,
-      })
+      }
     })
+    groups.push({ listEnd: m.index + m[0].length, citations })
   }
-  return out
+  shareDesignation(text, groups)
+  return groups.flatMap((g) => g.citations)
 }
 
 const memo = new WeakMap<object, TextCitation[]>()

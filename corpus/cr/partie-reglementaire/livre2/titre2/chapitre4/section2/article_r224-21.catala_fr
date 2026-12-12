@@ -1,0 +1,74 @@
+#### Article R224-21|LEGIARTI000031911039
+
+Tout conducteur dont le permis de conduire a été annulé, invalidé ou suspendu pour une durée égale ou supérieure à six mois doit, pour être admis à se présenter aux épreuves exigées pour la délivrance d'un nouveau permis ou solliciter la restitution de son permis suspendu, produire à l'appui de sa demande un avis médical délivré par un médecin agréé consultant hors commission médicale ou par la commission médicale attestant qu'il n'est atteint d'aucune affection médicale incompatible avec la délivrance du permis de conduire ou sa restitution. L'avis médical ne peut être émis qu'après que l'intéressé a satisfait à un examen psychotechnique.
+
+Interface `RouteR224_21@v1`.
+
+```catala
+déclaration champ d'application RouteR224_21:
+  entrée date_d_application contenu date
+  entrée annule_ou_invalide contenu booléen
+  entrée duree_suspension_mois contenu entier
+  entrée avis_medical_produit contenu booléen
+  entrée avis_par_medecin_agree_ou_commission contenu booléen
+  entrée examen_psychotechnique_avant_avis contenu booléen
+  résultat dossier_medical_conforme contenu booléen
+
+champ d'application RouteR224_21:
+  # Début de version LEGI 2016-01-25 · LEGIARTI000031911039
+  assertion date_d_application >= |2016-01-25|
+  # Article R224-21 | LEGIARTI000031911039@2016-01-25 — Conducteur dont le permis a été annulé, invalidé ou suspendu pour au moins six mois (constante : 6 mois) doit, pour se présenter aux épreuves ou demander la restitution, produire un avis médical attestant l'absence d'affection incompatible avec le permis. L'avis émane d'un médecin agréé consultant hors commission ou de la commission médicale, et ne peut être émis qu'après un examen psychotechnique. Règle : dossier conforme si la mesure est inférieure à ce seuil, ou si l'avis est produit, émis par l'instance agréée, et précédé de l'examen psychotechnique.
+  définition dossier_medical_conforme égal à (non (annule_ou_invalide ou (duree_suspension_mois >= 6))) ou (avis_medical_produit et avis_par_medecin_agree_ou_commission et examen_psychotechnique_avant_avis)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR224_21:
+  suspension_cinq_mois_sans_avis champ d'application RouteR224_21
+  suspension_six_mois_sans_avis champ d'application RouteR224_21
+  suspension_six_mois_avis_complet champ d'application RouteR224_21
+  avis_sans_examen_prealable champ d'application RouteR224_21
+  avis_hors_instance_agreee champ d'application RouteR224_21
+
+champ d'application TestRouteR224_21:
+  # Suspension de cinq mois, sous le seuil : aucun avis médical requis.
+  définition suspension_cinq_mois_sans_avis.date_d_application égal à |2016-01-25|
+  définition suspension_cinq_mois_sans_avis.annule_ou_invalide égal à faux
+  définition suspension_cinq_mois_sans_avis.duree_suspension_mois égal à 5
+  définition suspension_cinq_mois_sans_avis.avis_medical_produit égal à faux
+  définition suspension_cinq_mois_sans_avis.avis_par_medecin_agree_ou_commission égal à faux
+  définition suspension_cinq_mois_sans_avis.examen_psychotechnique_avant_avis égal à faux
+  assertion suspension_cinq_mois_sans_avis.dossier_medical_conforme
+  # Suspension de six mois (borne atteinte), sans avis médical.
+  définition suspension_six_mois_sans_avis.date_d_application égal à |2016-01-25|
+  définition suspension_six_mois_sans_avis.annule_ou_invalide égal à faux
+  définition suspension_six_mois_sans_avis.duree_suspension_mois égal à 6
+  définition suspension_six_mois_sans_avis.avis_medical_produit égal à faux
+  définition suspension_six_mois_sans_avis.avis_par_medecin_agree_ou_commission égal à faux
+  définition suspension_six_mois_sans_avis.examen_psychotechnique_avant_avis égal à faux
+  assertion non suspension_six_mois_sans_avis.dossier_medical_conforme
+  # Suspension de six mois, avis d’un médecin agréé après examen psychotechnique.
+  définition suspension_six_mois_avis_complet.date_d_application égal à |2016-01-25|
+  définition suspension_six_mois_avis_complet.annule_ou_invalide égal à faux
+  définition suspension_six_mois_avis_complet.duree_suspension_mois égal à 6
+  définition suspension_six_mois_avis_complet.avis_medical_produit égal à vrai
+  définition suspension_six_mois_avis_complet.avis_par_medecin_agree_ou_commission égal à vrai
+  définition suspension_six_mois_avis_complet.examen_psychotechnique_avant_avis égal à vrai
+  assertion suspension_six_mois_avis_complet.dossier_medical_conforme
+  # Suspension de six mois, avis sans examen psychotechnique préalable (seule condition changée).
+  définition avis_sans_examen_prealable.date_d_application égal à |2016-01-25|
+  définition avis_sans_examen_prealable.annule_ou_invalide égal à faux
+  définition avis_sans_examen_prealable.duree_suspension_mois égal à 6
+  définition avis_sans_examen_prealable.avis_medical_produit égal à vrai
+  définition avis_sans_examen_prealable.avis_par_medecin_agree_ou_commission égal à vrai
+  définition avis_sans_examen_prealable.examen_psychotechnique_avant_avis égal à faux
+  assertion non avis_sans_examen_prealable.dossier_medical_conforme
+  # Suspension de six mois, avis émis hors médecin agréé ou commission (seule condition changée).
+  définition avis_hors_instance_agreee.date_d_application égal à |2016-01-25|
+  définition avis_hors_instance_agreee.annule_ou_invalide égal à faux
+  définition avis_hors_instance_agreee.duree_suspension_mois égal à 6
+  définition avis_hors_instance_agreee.avis_medical_produit égal à vrai
+  définition avis_hors_instance_agreee.avis_par_medecin_agree_ou_commission égal à faux
+  définition avis_hors_instance_agreee.examen_psychotechnique_avant_avis égal à vrai
+  assertion non avis_hors_instance_agreee.dossier_medical_conforme
+```

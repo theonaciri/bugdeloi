@@ -2,6 +2,7 @@
 import { ArrowRight, Check, Copy, ExternalLink, Search } from '@lucide/svelte'
 import { untrack } from 'svelte'
 import { formatInt, formatLegiDate, formatPeriod, plural } from '#lib/format.ts'
+import { isCodeTone } from '#lib/photos.ts'
 import type { ImpactAction, ImpactClassification } from '#lib/server/impact.ts'
 import type { PageProps } from './$types'
 
@@ -81,9 +82,7 @@ const CLASS_META: Record<ImpactClassification, { label: string; shortLabel: stri
 
 function codeTagClass(code: string): string {
   const up = code.toUpperCase()
-  if (up === 'CGI') return 'code-tag code-tag-cgi'
-  if (up === 'CSS') return 'code-tag code-tag-css'
-  if (up === 'CCH') return 'code-tag code-tag-cch'
+  if (isCodeTone(up)) return `code-tag code-tag-${up.toLowerCase()}`
   return 'code-tag code-tag-neutral'
 }
 

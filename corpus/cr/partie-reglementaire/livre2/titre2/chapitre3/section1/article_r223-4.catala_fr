@@ -1,0 +1,150 @@
+#### Article R223-4|LEGIARTI000031823467
+
+I.-Lorsque le conducteur titulaire du permis de conduire a commis, pendant le délai probatoire défini à l'article L. 223-1, une infraction ayant donné lieu au retrait d'au moins trois points, la notification du retrait de points lui est adressée par lettre recommandée avec demande d'avis de réception. Cette lettre l'informe de l'obligation de se soumettre à la formation spécifique mentionnée au quatrième alinéa de l'article L. 223-6 dans un délai de quatre mois. II.-Le fait de ne pas se soumettre à la formation spécifique mentionnée au I dans le délai de quatre mois est puni de l'amende prévue pour les contraventions de la 4e classe. III.-Toute personne coupable de cette infraction encourt également la peine complémentaire de suspension, pour une durée de trois ans au plus, du permis de conduire, cette suspension pouvant être limitée à la conduite en dehors de l'activité professionnelle.
+
+Interface `RouteR223_4@v1`.
+
+```catala
+déclaration champ d'application RouteR223_4:
+  entrée date_d_application contenu date
+  entrée infraction_probatoire_retrait contenu booléen
+  entrée points_retires contenu entier
+  entrée formation_suivie contenu booléen
+  entrée date_notification contenu optionnel de date
+  entrée date_evaluation contenu optionnel de date
+  résultat lrar_formation_obligatoire contenu booléen
+  résultat delai_formation_indetermine contenu booléen
+  résultat non_formation_sanctionnee contenu booléen
+  résultat suspension_maximale_mois contenu optionnel de entier
+  résultat amende_classe contenu optionnel de entier
+
+champ d'application RouteR223_4:
+  # Début de version LEGI 2016-10-31 · LEGIARTI000031823467
+  assertion date_d_application >= |2016-10-31|
+  # Article R223-4 | LEGIARTI000031823467@2016-10-31 — Alinéas I à III. I : infraction commise pendant le délai probatoire ayant entraîné le retrait d'au moins trois points : notification par lettre recommandée avec demande d'avis de réception, avec obligation de formation spécifique dans un délai de quatre mois (constantes trois points et quatre mois, I ; entrée infraction_probatoire_retrait). II : le fait de ne pas se soumettre à la formation dans ce délai est puni de l'amende de la quatrième classe (sortie amende_classe, le montant n'est pas dans l'article). III : peine complémentaire de suspension du permis de trois ans au plus, soit trente-six mois (sortie suspension_maximale_mois), pouvant être limitée à la conduite hors activité professionnelle (faculté non modélisée). Les dates de notification et d'évaluation sont des entrées optionnelles (optionnel de date). Si l'une manque alors que la formation n'est pas suivie, le cas est indéterminé (sortie delai_formation_indetermine, vrai) : aucune sanction n'est alors affirmée, et l'indéterminé n'est jamais une sanction. La sanction est une sortie distincte (non_formation_sanctionnee) : elle vaut vrai seulement si les deux dates sont connues et si la date d'évaluation est postérieure au terme des quatre mois. TODO juridique : le point de départ du délai de quatre mois (envoi, réception ou notification de la lettre) n'est pas précisé ; la date de notification est retenue. TODO juridique : le II est lu comme « plus de quatre mois » sans formation : la sanction ne s'applique qu'après le quatrième mois (date d'évaluation strictement postérieure au terme). Les faits infraction probatoire, retrait d'au moins trois points, formation suivie et délai écoulé sont distincts.
+  définition lrar_formation_obligatoire égal à infraction_probatoire_retrait et (points_retires >= 3)
+  définition delai_formation_indetermine égal à lrar_formation_obligatoire et (non formation_suivie) et ((selon date_notification sous forme -- Absent : vrai -- Présent contenu notification : faux) ou (selon date_evaluation sous forme -- Absent : vrai -- Présent contenu evaluation : faux))
+  définition non_formation_sanctionnee égal à lrar_formation_obligatoire et (non formation_suivie) et (selon date_notification sous forme -- Absent : faux -- Présent contenu notification : (selon date_evaluation sous forme -- Absent : faux -- Présent contenu evaluation : (evaluation > Date.ajout_arrondi_inférieur de notification, 4 mois)))
+  # Source : article R223-4 (LEGIARTI000031823467), voir le détail par alinéa ci-dessus.
+  définition suspension_maximale_mois égal à si non_formation_sanctionnee alors Présent contenu 36 sinon Absent
+  définition amende_classe égal à si non_formation_sanctionnee alors Présent contenu 4 sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR223_4:
+  lrar_trois_points champ d'application RouteR223_4
+  deux_points_sans_lrar champ d'application RouteR223_4
+  hors_probatoire champ d'application RouteR223_4
+  formation_suivie_apres_quatre_mois champ d'application RouteR223_4
+  sanction_un_jour_apres_quatre_mois champ d'application RouteR223_4
+  pas_de_sanction_au_quatrieme_mois champ d'application RouteR223_4
+  indetermine_sans_evaluation champ d'application RouteR223_4
+  indetermine_sans_notification champ d'application RouteR223_4
+  formation_suivie_dates_inconnues champ d'application RouteR223_4
+  suspension_trente_six_mois champ d'application RouteR223_4
+
+champ d'application TestRouteR223_4:
+  # I : infraction probatoire ayant retiré trois points (borne atteinte) : lettre recommandée.
+  définition lrar_trois_points.date_d_application égal à |2016-10-31|
+  définition lrar_trois_points.infraction_probatoire_retrait égal à vrai
+  définition lrar_trois_points.points_retires égal à 3
+  définition lrar_trois_points.formation_suivie égal à faux
+  définition lrar_trois_points.date_notification égal à Présent contenu |2024-01-10|
+  définition lrar_trois_points.date_evaluation égal à Présent contenu |2024-03-01|
+  assertion lrar_trois_points.lrar_formation_obligatoire
+  assertion non lrar_trois_points.non_formation_sanctionnee
+  assertion non lrar_trois_points.delai_formation_indetermine
+  # I : retrait de deux points seulement (seul nombre changé).
+  définition deux_points_sans_lrar.date_d_application égal à |2016-10-31|
+  définition deux_points_sans_lrar.infraction_probatoire_retrait égal à vrai
+  définition deux_points_sans_lrar.points_retires égal à 2
+  définition deux_points_sans_lrar.formation_suivie égal à faux
+  définition deux_points_sans_lrar.date_notification égal à Présent contenu |2024-01-10|
+  définition deux_points_sans_lrar.date_evaluation égal à Présent contenu |2024-03-01|
+  assertion non deux_points_sans_lrar.lrar_formation_obligatoire
+  # I : infraction commise hors du délai probatoire (seule condition changée).
+  définition hors_probatoire.date_d_application égal à |2016-10-31|
+  définition hors_probatoire.infraction_probatoire_retrait égal à faux
+  définition hors_probatoire.points_retires égal à 3
+  définition hors_probatoire.formation_suivie égal à faux
+  définition hors_probatoire.date_notification égal à Présent contenu |2024-01-10|
+  définition hors_probatoire.date_evaluation égal à Présent contenu |2024-03-01|
+  assertion non hors_probatoire.lrar_formation_obligatoire
+  # II : formation suivie, même après quatre mois : pas de sanction.
+  définition formation_suivie_apres_quatre_mois.date_d_application égal à |2016-10-31|
+  définition formation_suivie_apres_quatre_mois.infraction_probatoire_retrait égal à vrai
+  définition formation_suivie_apres_quatre_mois.points_retires égal à 3
+  définition formation_suivie_apres_quatre_mois.formation_suivie égal à vrai
+  définition formation_suivie_apres_quatre_mois.date_notification égal à Présent contenu |2024-01-10|
+  définition formation_suivie_apres_quatre_mois.date_evaluation égal à Présent contenu |2024-09-01|
+  assertion non formation_suivie_apres_quatre_mois.non_formation_sanctionnee
+  assertion selon formation_suivie_apres_quatre_mois.suspension_maximale_mois sous forme
+  -- Présent contenu y : faux
+  -- Absent : vrai
+  assertion selon formation_suivie_apres_quatre_mois.amende_classe sous forme
+  -- Présent contenu y : faux
+  -- Absent : vrai
+  # II : formation non suivie, évaluation le lendemain du quatrième mois.
+  définition sanction_un_jour_apres_quatre_mois.date_d_application égal à |2016-10-31|
+  définition sanction_un_jour_apres_quatre_mois.infraction_probatoire_retrait égal à vrai
+  définition sanction_un_jour_apres_quatre_mois.points_retires égal à 3
+  définition sanction_un_jour_apres_quatre_mois.formation_suivie égal à faux
+  définition sanction_un_jour_apres_quatre_mois.date_notification égal à Présent contenu |2024-01-10|
+  définition sanction_un_jour_apres_quatre_mois.date_evaluation égal à Présent contenu |2024-05-11|
+  assertion sanction_un_jour_apres_quatre_mois.non_formation_sanctionnee
+  assertion selon sanction_un_jour_apres_quatre_mois.suspension_maximale_mois sous forme
+  -- Présent contenu y : y = 36
+  -- Absent : faux
+  assertion selon sanction_un_jour_apres_quatre_mois.amende_classe sous forme
+  -- Présent contenu y : y = 4
+  -- Absent : faux
+  # II : évaluation le quatrième mois (délai non dépassé).
+  définition pas_de_sanction_au_quatrieme_mois.date_d_application égal à |2016-10-31|
+  définition pas_de_sanction_au_quatrieme_mois.infraction_probatoire_retrait égal à vrai
+  définition pas_de_sanction_au_quatrieme_mois.points_retires égal à 3
+  définition pas_de_sanction_au_quatrieme_mois.formation_suivie égal à faux
+  définition pas_de_sanction_au_quatrieme_mois.date_notification égal à Présent contenu |2024-01-10|
+  définition pas_de_sanction_au_quatrieme_mois.date_evaluation égal à Présent contenu |2024-05-10|
+  assertion non pas_de_sanction_au_quatrieme_mois.non_formation_sanctionnee
+  assertion selon pas_de_sanction_au_quatrieme_mois.suspension_maximale_mois sous forme
+  -- Présent contenu y : faux
+  -- Absent : vrai
+  # Date d’évaluation inconnue, formation non suivie : cas indéterminé, aucune sanction affirmée.
+  définition indetermine_sans_evaluation.date_d_application égal à |2016-10-31|
+  définition indetermine_sans_evaluation.infraction_probatoire_retrait égal à vrai
+  définition indetermine_sans_evaluation.points_retires égal à 3
+  définition indetermine_sans_evaluation.formation_suivie égal à faux
+  définition indetermine_sans_evaluation.date_notification égal à Présent contenu |2024-01-10|
+  définition indetermine_sans_evaluation.date_evaluation égal à Absent
+  assertion indetermine_sans_evaluation.delai_formation_indetermine
+  assertion non indetermine_sans_evaluation.non_formation_sanctionnee
+  # Date de notification inconnue, formation non suivie : cas indéterminé.
+  définition indetermine_sans_notification.date_d_application égal à |2016-10-31|
+  définition indetermine_sans_notification.infraction_probatoire_retrait égal à vrai
+  définition indetermine_sans_notification.points_retires égal à 3
+  définition indetermine_sans_notification.formation_suivie égal à faux
+  définition indetermine_sans_notification.date_notification égal à Absent
+  définition indetermine_sans_notification.date_evaluation égal à Présent contenu |2024-03-01|
+  assertion indetermine_sans_notification.delai_formation_indetermine
+  assertion non indetermine_sans_notification.non_formation_sanctionnee
+  # Formation suivie et dates inconnues : ni indéterminé ni sanction.
+  définition formation_suivie_dates_inconnues.date_d_application égal à |2016-10-31|
+  définition formation_suivie_dates_inconnues.infraction_probatoire_retrait égal à vrai
+  définition formation_suivie_dates_inconnues.points_retires égal à 3
+  définition formation_suivie_dates_inconnues.formation_suivie égal à vrai
+  définition formation_suivie_dates_inconnues.date_notification égal à Absent
+  définition formation_suivie_dates_inconnues.date_evaluation égal à Absent
+  assertion non formation_suivie_dates_inconnues.delai_formation_indetermine
+  assertion non formation_suivie_dates_inconnues.non_formation_sanctionnee
+  # III : suspension de trois ans au plus, soit 36 mois (borne atteinte, cas sanctionné).
+  définition suspension_trente_six_mois.date_d_application égal à |2016-10-31|
+  définition suspension_trente_six_mois.infraction_probatoire_retrait égal à vrai
+  définition suspension_trente_six_mois.points_retires égal à 3
+  définition suspension_trente_six_mois.formation_suivie égal à faux
+  définition suspension_trente_six_mois.date_notification égal à Présent contenu |2024-01-10|
+  définition suspension_trente_six_mois.date_evaluation égal à Présent contenu |2024-12-01|
+  assertion selon suspension_trente_six_mois.suspension_maximale_mois sous forme
+  -- Présent contenu y : y = 36
+  -- Absent : faux
+```

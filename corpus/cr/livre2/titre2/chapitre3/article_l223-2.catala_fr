@@ -1,0 +1,78 @@
+#### Article L223-2|LEGIARTI000006840957
+
+I. - Pour les délits, le retrait de points est égal à la moitié du nombre maximal de points. II. - Pour les contraventions, le retrait de points est, au plus, égal à la moitié du nombre maximal de points. III. - Dans le cas où plusieurs infractions entraînant retrait de points sont commises simultanément, les retraits de points se cumulent dans la limite des deux tiers du nombre maximal de points.
+
+Interface `RouteL223_2@v1`.
+
+```catala
+déclaration champ d'application RouteL223_2:
+  entrée date_d_application contenu date
+  entrée points_maximum contenu entier
+  entrée infraction_est_delit contenu booléen
+  entrée retrait_points_applique contenu entier
+  entrée retraits_simultanes contenu liste de entier
+  résultat retrait_conforme contenu booléen
+  résultat cumul_depasse_deux_tiers contenu booléen
+
+champ d'application RouteL223_2:
+  # Début de version LEGI 2003-06-13 · LEGIARTI000006840957
+  assertion date_d_application >= |2003-06-13|
+  # Article L223-2 | LEGIARTI000006840957@2003-06-13 — Alinéas I, II et III. I : pour un délit, le retrait est égal à la moitié du nombre maximal de points (constante moitié, I). II : pour une contravention, le retrait est au plus égal à cette moitié (II). III : lorsque des infractions entraînant retrait sont commises simultanément, les retraits se cumulent dans la limite des deux tiers du nombre maximal (constante deux tiers, III). Le cumul vise le cas de plusieurs infractions commises simultanément : le plafond des deux tiers ne joue qu'avec au moins deux retraits dans retraits_simultanes (condition exprimée dans cumul_depasse_deux_tiers). Le nombre maximal n'est pas fixé par le texte : entrée points_maximum, valeur non déduite. Calcul en nombres entiers : le double du retrait est comparé au maximum (retrait_conforme), le triple du cumul au double du maximum (cumul_depasse_deux_tiers). TODO juridique : si le maximum est impair, aucun retrait entier n'est égal à sa moitié ; pour un délit, retrait_conforme vaut alors faux (lecture à qualifier). TODO juridique : le texte ne dit pas si des retraits délictuels et contraventionnels simultanés entrent dans le même cumul ; la liste les traite de la même façon. La valeur numérique du cumul plafonné n'est pas calculée : le texte ne fixe pas son arrondi lorsque les deux tiers ne sont pas entiers.
+  définition retrait_conforme égal à si infraction_est_delit alors ((retrait_points_applique *! 2) = points_maximum) sinon ((retrait_points_applique *! 2) <= points_maximum)
+  définition cumul_depasse_deux_tiers égal à ((nombre de retraits_simultanes) >= 2) et (((Entier.somme de retraits_simultanes) *! 3) > (points_maximum *! 2))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL223_2:
+  cas_delit_moitie champ d'application RouteL223_2
+  cas_delit_sous_moitie champ d'application RouteL223_2
+  cas_contravention_borne champ d'application RouteL223_2
+  cas_contravention_au_dessus champ d'application RouteL223_2
+  cumul_au_plafond champ d'application RouteL223_2
+  cumul_sous_plafond champ d'application RouteL223_2
+
+champ d'application TestRouteL223_2:
+  # Cas d'essai synthétique : maximum de 12 points, absent du texte ; I, délit, retrait égal à la moitié (6).
+  définition cas_delit_moitie.date_d_application égal à |2003-06-13|
+  définition cas_delit_moitie.points_maximum égal à 12
+  définition cas_delit_moitie.infraction_est_delit égal à vrai
+  définition cas_delit_moitie.retrait_points_applique égal à 6
+  définition cas_delit_moitie.retraits_simultanes égal à [6]
+  assertion cas_delit_moitie.retrait_conforme
+  # I : un retrait de délit inférieur à la moitié n'est pas conforme.
+  définition cas_delit_sous_moitie.date_d_application égal à |2003-06-13|
+  définition cas_delit_sous_moitie.points_maximum égal à 12
+  définition cas_delit_sous_moitie.infraction_est_delit égal à vrai
+  définition cas_delit_sous_moitie.retrait_points_applique égal à 5
+  définition cas_delit_sous_moitie.retraits_simultanes égal à [5]
+  assertion non cas_delit_sous_moitie.retrait_conforme
+  # II : contravention, retrait égal à la moitié, borne atteinte.
+  définition cas_contravention_borne.date_d_application égal à |2003-06-13|
+  définition cas_contravention_borne.points_maximum égal à 12
+  définition cas_contravention_borne.infraction_est_delit égal à faux
+  définition cas_contravention_borne.retrait_points_applique égal à 6
+  définition cas_contravention_borne.retraits_simultanes égal à [6]
+  assertion cas_contravention_borne.retrait_conforme
+  # II : contravention, retrait au-dessus de la moitié.
+  définition cas_contravention_au_dessus.date_d_application égal à |2003-06-13|
+  définition cas_contravention_au_dessus.points_maximum égal à 12
+  définition cas_contravention_au_dessus.infraction_est_delit égal à faux
+  définition cas_contravention_au_dessus.retrait_points_applique égal à 7
+  définition cas_contravention_au_dessus.retraits_simultanes égal à [7]
+  assertion non cas_contravention_au_dessus.retrait_conforme
+  # III : deux retraits dont le cumul (9) dépasse les deux tiers de 12 (8).
+  définition cumul_au_plafond.date_d_application égal à |2003-06-13|
+  définition cumul_au_plafond.points_maximum égal à 12
+  définition cumul_au_plafond.infraction_est_delit égal à faux
+  définition cumul_au_plafond.retrait_points_applique égal à 4
+  définition cumul_au_plafond.retraits_simultanes égal à [4; 5]
+  assertion cumul_au_plafond.cumul_depasse_deux_tiers
+  # III : cumul égal aux deux tiers (8), plafond non dépassé.
+  définition cumul_sous_plafond.date_d_application égal à |2003-06-13|
+  définition cumul_sous_plafond.points_maximum égal à 12
+  définition cumul_sous_plafond.infraction_est_delit égal à faux
+  définition cumul_sous_plafond.retrait_points_applique égal à 4
+  définition cumul_sous_plafond.retraits_simultanes égal à [4; 4]
+  assertion non cumul_sous_plafond.cumul_depasse_deux_tiers
+```

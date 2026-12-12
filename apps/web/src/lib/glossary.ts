@@ -161,11 +161,18 @@ const entries: GlossaryEntry[] = [
   },
   // Les contrôles
   {
+    id: 'noyau-lean',
+    term: 'Noyau de Lean',
+    group: 'preuve',
+    short: 'La partie du logiciel Lean qui contrôle qu’une démonstration respecte les règles de la logique.',
+    more: 'Ce contrôle porte sur l’énoncé écrit dans Lean. Il ne garantit pas que cet énoncé traduit fidèlement le texte de loi.',
+  },
+  {
     id: 'niveau',
     term: 'Niveau de preuve',
     group: 'preuve',
     short:
-      'Dernier contrôle validé pour un article, sur une échelle cumulative allant de N0 (texte importé) à N4 (différentiel, mutations et examen contradictoire).',
+      'Dernier contrôle validé pour un article, sur une échelle allant de N0 (texte importé) à N4 (différentiel et mutations). N3 (cas d’une source extérieure) et N4 sont deux contrôles indépendants.',
     more: 'Chaque passage de niveau repose sur un programme déterministe. L’avis d’une IA ne constitue jamais une preuve.',
   },
   {

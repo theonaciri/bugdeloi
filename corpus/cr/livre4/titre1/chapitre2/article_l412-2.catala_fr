@@ -1,0 +1,69 @@
+#### Article L412-2|LEGIARTI000006841236
+
+Est puni de six mois d'emprisonnement et de 3 750 Euros d'amende tout conducteur d'un véhicule à moteur qui, dans un tunnel, ne respecte pas la distance de sécurité suffisante entre deux véhicules ou la distance de 50 mètres pour les véhicules de plus de 3,5 tonnes, et qui commet la même infraction dans un délai d'un an à compter de la date à laquelle cette condamnation est devenue définitive. Tout conducteur coupable de ce délit encourt également la peine complémentaire de suspension, pour une durée de trois ans au plus, du permis de conduire, cette suspension pouvant être limitée à la conduite en dehors de l'activité professionnelle. L'immobilisation et la mise en fourrière peuvent être prescrites dans les conditions prévues aux articles L. 325-1 à L. 325-3. Ce délit donne lieu de plein droit à la réduction de la moitié du nombre de points initial du permis de conduire.
+
+Interface `RouteL412_2@v1`.
+
+```catala
+déclaration champ d'application RouteL412_2:
+  entrée date_d_application contenu date
+  entrée infraction_de_distance_dans_tunnel_commise contenu booléen
+  entrée condamnation_définitive_pour_même_infraction contenu booléen
+  entrée date_de_l_infraction contenu date
+  entrée date_de_condamnation_définitive contenu date
+  résultat délit_tunnel_constitué contenu booléen
+  résultat emprisonnement_tunnel_mois contenu entier
+  résultat amende_tunnel contenu argent
+
+champ d'application RouteL412_2:
+  # Début de version LEGI 2002-01-04 · LEGIARTI000006841236
+  assertion date_d_application >= |2002-01-04|
+  # Article L412-2 | LEGIARTI000006841236@2002-01-04 — Tunnel : conducteur de véhicule à moteur qui ne respecte pas la distance suffisante entre véhicules, ou la distance de 50 m pour les plus de 3,5 t, et qui commet la même infraction dans l'année suivant le caractère définitif d'une condamnation pour la même infraction (délit de récidive dans le texte). Peine : six mois et 3 750 €. Suspension du permis jusqu'à trois ans au plus (limitable), immobilisation possible (renvoi L. 325-1 à 325-3), réduction de moitié des points. TODO juridique : la notion de « distance suffisante » n'est pas chiffrée au-delà de 50 m ; traduite par une entrée factuelle. Partiel : la notion de distance suffisante reste un fait constaté. Entrées de date pour le délai d'un an.
+  définition délit_tunnel_constitué égal à infraction_de_distance_dans_tunnel_commise et condamnation_définitive_pour_même_infraction et (date_de_l_infraction > date_de_condamnation_définitive) et (date_de_l_infraction <= (Date.ajout_arrondi_inférieur de date_de_condamnation_définitive, 1 an))
+  définition emprisonnement_tunnel_mois égal à si délit_tunnel_constitué alors 6 sinon 0
+  définition amende_tunnel égal à si délit_tunnel_constitué alors 3 750 € sinon 0 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL412_2:
+  dans_le_delai_d_un_an champ d'application RouteL412_2
+  deux_ans_apres champ d'application RouteL412_2
+  avant_la_condamnation champ d'application RouteL412_2
+  sans_condamnation champ d'application RouteL412_2
+
+champ d'application TestRouteL412_2:
+  # Même infraction de distance dans un tunnel six mois après la condamnation devenue définitive : six mois et 3 750 € (L. 412-2, alinéa unique).
+  définition dans_le_delai_d_un_an.date_d_application égal à |2010-09-01|
+  définition dans_le_delai_d_un_an.infraction_de_distance_dans_tunnel_commise égal à vrai
+  définition dans_le_delai_d_un_an.condamnation_définitive_pour_même_infraction égal à vrai
+  définition dans_le_delai_d_un_an.date_de_l_infraction égal à |2010-09-01|
+  définition dans_le_delai_d_un_an.date_de_condamnation_définitive égal à |2010-03-01|
+  assertion dans_le_delai_d_un_an.délit_tunnel_constitué
+  assertion dans_le_delai_d_un_an.emprisonnement_tunnel_mois = 6
+  assertion dans_le_delai_d_un_an.amende_tunnel = 3 750 €
+  # Même infraction deux ans après la condamnation définitive, hors du délai d'un an : seule la date de l'infraction change. Le texte ne prévoit la peine du délit que dans le délai.
+  définition deux_ans_apres.date_d_application égal à |2012-03-01|
+  définition deux_ans_apres.infraction_de_distance_dans_tunnel_commise égal à vrai
+  définition deux_ans_apres.condamnation_définitive_pour_même_infraction égal à vrai
+  définition deux_ans_apres.date_de_l_infraction égal à |2012-03-01|
+  définition deux_ans_apres.date_de_condamnation_définitive égal à |2010-03-01|
+  assertion non deux_ans_apres.délit_tunnel_constitué
+  assertion deux_ans_apres.emprisonnement_tunnel_mois = 0
+  assertion deux_ans_apres.amende_tunnel = 0 €
+  # Infraction commise la veille du jour où la condamnation est devenue définitive : la condition de récidive n'est pas remplie.
+  définition avant_la_condamnation.date_d_application égal à |2010-02-28|
+  définition avant_la_condamnation.infraction_de_distance_dans_tunnel_commise égal à vrai
+  définition avant_la_condamnation.condamnation_définitive_pour_même_infraction égal à vrai
+  définition avant_la_condamnation.date_de_l_infraction égal à |2010-02-28|
+  définition avant_la_condamnation.date_de_condamnation_définitive égal à |2010-03-01|
+  assertion non avant_la_condamnation.délit_tunnel_constitué
+  # Infraction dans le délai d'un an mais aucune condamnation définitive pour la même infraction : seul ce fait change.
+  définition sans_condamnation.date_d_application égal à |2010-09-01|
+  définition sans_condamnation.infraction_de_distance_dans_tunnel_commise égal à vrai
+  définition sans_condamnation.condamnation_définitive_pour_même_infraction égal à faux
+  définition sans_condamnation.date_de_l_infraction égal à |2010-09-01|
+  définition sans_condamnation.date_de_condamnation_définitive égal à |2010-03-01|
+  assertion non sans_condamnation.délit_tunnel_constitué
+  assertion sans_condamnation.emprisonnement_tunnel_mois = 0
+```

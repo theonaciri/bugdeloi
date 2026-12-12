@@ -1,0 +1,93 @@
+#### Article L325-3-1|LEGIARTI000039099605
+
+I.-Le fait, pour tout conducteur d'un véhicule, de faire obstacle à l'immobilisation de celui-ci ou à un ordre d'envoi en fourrière est puni de trois mois d'emprisonnement et de 3 750 EUR d'amende. II.-Toute personne physique coupable de ce délit encourt également les peines complémentaires suivantes : 1° La suspension, pour une durée de trois ans au plus, du permis de conduire, cette suspension pouvant être limitée à la conduite en dehors de l'activité professionnelle ; 2° La peine de travail d'intérêt général selon les modalités prévues à l'article 131-8 du code pénal et selon les conditions prévues aux articles 131-22 à 131-24 du même code et à l'article L. 122-1 du code de la justice pénale des mineurs ; 3° La peine de jours-amende dans les conditions fixées aux articles 131-5 et 131-25 du code pénal. III.-Ce délit donne lieu de plein droit à la réduction de la moitié du nombre maximal de points du permis de conduire.
+
+Interface `RouteL325_3_1@v1`.
+
+```catala
+déclaration champ d'application RouteL325_3_1:
+  entrée date_d_application contenu date
+  entrée fait_obstacle_immobilisation contenu booléen
+  entrée conducteur_du_vehicule contenu booléen
+  entrée personne_physique contenu booléen
+  entrée suspension_ans contenu entier
+  résultat delit_obstacle_fourriere contenu booléen
+  résultat peines_complementaires_valides contenu booléen
+  résultat reduction_points_permis contenu booléen
+  résultat plafond_emprisonnement_mois contenu entier
+  résultat plafond_amende contenu argent
+
+champ d'application RouteL325_3_1:
+  # Début de version LEGI 2021-09-30 · LEGIARTI000039099605
+  assertion date_d_application >= |2021-09-30|
+  # Article L325-3-1 | LEGIARTI000039099605@2021-09-30 — I. Pour tout conducteur, faire obstacle à l'immobilisation ou à un ordre d'envoi en fourrière : délit puni de trois mois d'emprisonnement et 3 750 € d'amende (constantes 3 mois et 3 750 €, I ; sorties plafond_emprisonnement_mois et plafond_amende). II. Peines complémentaires pour une personne physique : 1° suspension du permis trois ans au plus (constante 3 ans, sortie peines_complementaires_valides), pouvant être limitée à la conduite hors activité professionnelle (non modélisé) ; 2° et 3° travail d'intérêt général et jours-amende : renvois au Code pénal et au code de la justice pénale des mineurs, non modélisés. III. Réduction de moitié du nombre maximal de points du permis, de plein droit (sortie reduction_points_permis) ; le nombre maximal de points n'est pas dans le texte et n'est pas chiffré ici.
+  assertion suspension_ans >= 0
+  définition delit_obstacle_fourriere égal à (conducteur_du_vehicule) et (fait_obstacle_immobilisation)
+  définition peines_complementaires_valides égal à (delit_obstacle_fourriere) et (personne_physique) et (suspension_ans <= 3)
+  définition reduction_points_permis égal à (delit_obstacle_fourriere)
+  # Source : article L325-3-1 (LEGIARTI000039099605), voir le détail par alinéa ci-dessus.
+  définition plafond_emprisonnement_mois égal à 3
+  définition plafond_amende égal à 3 750 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL325_3_1:
+  delit_obstacle champ d'application RouteL325_3_1
+  sans_obstacle champ d'application RouteL325_3_1
+  non_conducteur champ d'application RouteL325_3_1
+  suspension_borne_3_ans champ d'application RouteL325_3_1
+  suspension_4_ans champ d'application RouteL325_3_1
+  personne_morale champ d'application RouteL325_3_1
+
+champ d'application TestRouteL325_3_1:
+  # L325-3-1 I : conducteur faisant obstacle à l'immobilisation : délit puni de trois mois d'emprisonnement et 3 750 € (I). Cas d'essai synthétique.
+  définition delit_obstacle.date_d_application égal à |2021-09-30|
+  définition delit_obstacle.fait_obstacle_immobilisation égal à vrai
+  définition delit_obstacle.conducteur_du_vehicule égal à vrai
+  définition delit_obstacle.personne_physique égal à vrai
+  définition delit_obstacle.suspension_ans égal à 3
+  assertion delit_obstacle.delit_obstacle_fourriere
+  assertion delit_obstacle.peines_complementaires_valides
+  assertion delit_obstacle.reduction_points_permis
+  assertion (delit_obstacle.plafond_emprisonnement_mois = 3)
+  assertion (delit_obstacle.plafond_amende = 3 750 €)
+  # L325-3-1 I : aucun obstacle à l'immobilisation (seule condition changée). Cas d'essai synthétique.
+  définition sans_obstacle.date_d_application égal à |2021-09-30|
+  définition sans_obstacle.fait_obstacle_immobilisation égal à faux
+  définition sans_obstacle.conducteur_du_vehicule égal à vrai
+  définition sans_obstacle.personne_physique égal à vrai
+  définition sans_obstacle.suspension_ans égal à 3
+  assertion non sans_obstacle.delit_obstacle_fourriere
+  assertion non sans_obstacle.reduction_points_permis
+  # L325-3-1 I : « pour tout conducteur » : la personne n'est pas conducteur du véhicule (seule condition changée). Cas d'essai synthétique.
+  définition non_conducteur.date_d_application égal à |2021-09-30|
+  définition non_conducteur.fait_obstacle_immobilisation égal à vrai
+  définition non_conducteur.conducteur_du_vehicule égal à faux
+  définition non_conducteur.personne_physique égal à vrai
+  définition non_conducteur.suspension_ans égal à 3
+  assertion non non_conducteur.delit_obstacle_fourriere
+  # L325-3-1 II 1° : suspension du permis pour trois ans au plus : cas à la borne (3 ans).
+  définition suspension_borne_3_ans.date_d_application égal à |2021-09-30|
+  définition suspension_borne_3_ans.fait_obstacle_immobilisation égal à vrai
+  définition suspension_borne_3_ans.conducteur_du_vehicule égal à vrai
+  définition suspension_borne_3_ans.personne_physique égal à vrai
+  définition suspension_borne_3_ans.suspension_ans égal à 3
+  assertion suspension_borne_3_ans.peines_complementaires_valides
+  # L325-3-1 II 1° : suspension de quatre ans, au-delà de trois ans (seule la durée change). Cas d'essai synthétique.
+  définition suspension_4_ans.date_d_application égal à |2021-09-30|
+  définition suspension_4_ans.fait_obstacle_immobilisation égal à vrai
+  définition suspension_4_ans.conducteur_du_vehicule égal à vrai
+  définition suspension_4_ans.personne_physique égal à vrai
+  définition suspension_4_ans.suspension_ans égal à 4
+  assertion suspension_4_ans.delit_obstacle_fourriere
+  assertion non suspension_4_ans.peines_complementaires_valides
+  # L325-3-1 II : peines complémentaires réservées aux personnes physiques (seule condition changée). Cas d'essai synthétique.
+  définition personne_morale.date_d_application égal à |2021-09-30|
+  définition personne_morale.fait_obstacle_immobilisation égal à vrai
+  définition personne_morale.conducteur_du_vehicule égal à vrai
+  définition personne_morale.personne_physique égal à faux
+  définition personne_morale.suspension_ans égal à 3
+  assertion personne_morale.delit_obstacle_fourriere
+  assertion non personne_morale.peines_complementaires_valides
+```

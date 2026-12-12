@@ -1,0 +1,118 @@
+#### Article L121-4-1|LEGIARTI000033460167
+
+Lorsqu'un avis d'amende forfaitaire majorée concernant une infraction mentionnée à l'article L. 121-3 a été adressé par lettre recommandée au titulaire du certificat d'immatriculation ne pouvant justifier d'un domicile sur le territoire français et qu'il n'a pas été procédé, dans le délai de quatre mois à compter de sa date d'envoi, au paiement de l'amende ou à la réclamation prévue par l'article 530 du code de procédure pénale, le véhicule ayant servi à commettre l'infraction peut, en cas d'interception du véhicule conduit par ce titulaire, être retenu jusqu'à ce que celui-ci verse le montant de l'amende due aux agents mentionnés à l'article L. 121-4. Il en est de même si le véhicule est conduit par un préposé du titulaire du certificat d'immatriculation ou par le représentant de ce titulaire s'il s'agit d'une personne morale. Le véhicule peut être mis en fourrière si ce versement n'est pas fait par l'intéressé et les frais en résultant sont mis à la charge de celui-ci. La personne est informée qu'elle peut demander que le procureur de la République du lieu de l'interception soit avisé de l'application du présent article. Pour l'application du présent article, est considérée comme le titulaire du certificat d'immatriculation la personne dont l'identité figure sur un document équivalent délivré par les autorités étrangères compétentes.
+
+Interface `RouteL121_4_1@v1`.
+
+```catala
+déclaration champ d'application RouteL121_4_1:
+  entrée date_d_application contenu date
+  entrée avis_majore_envoye_lrar contenu booléen
+  entrée titulaire_sans_domicile_france contenu booléen
+  entrée paiement_ou_reclamation contenu booléen
+  entrée mois_depuis_envoi contenu entier
+  entrée conducteur_titulaire_prepose_ou_representant contenu booléen
+  entrée paiement_avant_retention contenu booléen
+  résultat retention_possible contenu booléen
+  résultat mise_en_fourriere_possible contenu booléen
+
+champ d'application RouteL121_4_1:
+  # Début de version LEGI 2016-11-20 · LEGIARTI000033460167
+  assertion date_d_application >= |2016-11-20|
+  # Fin de version LEGI, borne exclue · LEGIARTI000033460167
+  assertion date_d_application < |2029-01-01|
+  # Article L121-4-1 | LEGIARTI000033460167@2016-11-20 — Avis d'amende forfaitaire majorée envoyé par lettre recommandée au titulaire sans domicile en France : si, dans les quatre mois de l'envoi (constante du texte), ni paiement ni réclamation (article 530 CPP) n'ont été faits, le véhicule peut être retenu à l'interception du véhicule conduit par le titulaire, un préposé ou le représentant. Lecture retenue : le délai de quatre mois est écoulé quand la rétention est possible. Mise en fourrière si le versement n'est pas fait. Les titulaires étrangers se déterminent par un document équivalent. Texte valable jusqu'au 1er janvier 2029 (date de fin de version).
+  assertion mois_depuis_envoi >= 0
+  assertion date_d_application < |2029-01-01|
+  définition retention_possible égal à avis_majore_envoye_lrar et titulaire_sans_domicile_france et non paiement_ou_reclamation et (mois_depuis_envoi >= 4) et conducteur_titulaire_prepose_ou_representant
+  # Source : article L121-4-1 (LEGIARTI000033460167), voir le détail par alinéa ci-dessus.
+  définition mise_en_fourriere_possible égal à avis_majore_envoye_lrar et titulaire_sans_domicile_france et non paiement_ou_reclamation et (mois_depuis_envoi >= 4) et conducteur_titulaire_prepose_ou_representant et non paiement_avant_retention
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL121_4_1:
+  retenue_a_4_mois champ d'application RouteL121_4_1
+  retenue_a_3_mois champ d'application RouteL121_4_1
+  retenue_fin_de_version champ d'application RouteL121_4_1
+  domicile_en_france champ d'application RouteL121_4_1
+  paiement_ou_reclamation champ d'application RouteL121_4_1
+  conducteur_non_vise champ d'application RouteL121_4_1
+  versement_avant_retenue champ d'application RouteL121_4_1
+  avis_non_lrar champ d'application RouteL121_4_1
+
+champ d'application TestRouteL121_4_1:
+  # Alinéa 1 : avis majoré envoyé par lettre recommandée, titulaire sans domicile en France, interception avec le titulaire, quatre mois écoulés sans paiement ni réclamation.
+  définition retenue_a_4_mois.date_d_application égal à |2016-11-20|
+  définition retenue_a_4_mois.avis_majore_envoye_lrar égal à vrai
+  définition retenue_a_4_mois.titulaire_sans_domicile_france égal à vrai
+  définition retenue_a_4_mois.paiement_ou_reclamation égal à faux
+  définition retenue_a_4_mois.mois_depuis_envoi égal à 4
+  définition retenue_a_4_mois.conducteur_titulaire_prepose_ou_representant égal à vrai
+  définition retenue_a_4_mois.paiement_avant_retention égal à faux
+  assertion retenue_a_4_mois.retention_possible
+  assertion retenue_a_4_mois.mise_en_fourriere_possible
+  # Trois mois : le délai de quatre mois n'est pas écoulé ; seule la durée change.
+  définition retenue_a_3_mois.date_d_application égal à |2016-11-20|
+  définition retenue_a_3_mois.avis_majore_envoye_lrar égal à vrai
+  définition retenue_a_3_mois.titulaire_sans_domicile_france égal à vrai
+  définition retenue_a_3_mois.paiement_ou_reclamation égal à faux
+  définition retenue_a_3_mois.mois_depuis_envoi égal à 3
+  définition retenue_a_3_mois.conducteur_titulaire_prepose_ou_representant égal à vrai
+  définition retenue_a_3_mois.paiement_avant_retention égal à faux
+  assertion non retenue_a_3_mois.retention_possible
+  # Cas d'essai synthétique : date du 28 décembre 2028, dernier jour avant la fin de version.
+  définition retenue_fin_de_version.date_d_application égal à |2028-12-31|
+  définition retenue_fin_de_version.avis_majore_envoye_lrar égal à vrai
+  définition retenue_fin_de_version.titulaire_sans_domicile_france égal à vrai
+  définition retenue_fin_de_version.paiement_ou_reclamation égal à faux
+  définition retenue_fin_de_version.mois_depuis_envoi égal à 5
+  définition retenue_fin_de_version.conducteur_titulaire_prepose_ou_representant égal à vrai
+  définition retenue_fin_de_version.paiement_avant_retention égal à faux
+  assertion retenue_fin_de_version.retention_possible
+  # Titulaire justifiant d'un domicile en France : condition du texte non remplie.
+  définition domicile_en_france.date_d_application égal à |2016-11-20|
+  définition domicile_en_france.avis_majore_envoye_lrar égal à vrai
+  définition domicile_en_france.titulaire_sans_domicile_france égal à faux
+  définition domicile_en_france.paiement_ou_reclamation égal à faux
+  définition domicile_en_france.mois_depuis_envoi égal à 4
+  définition domicile_en_france.conducteur_titulaire_prepose_ou_representant égal à vrai
+  définition domicile_en_france.paiement_avant_retention égal à faux
+  assertion non domicile_en_france.retention_possible
+  # Paiement de l'amende ou réclamation de l'article 530 du code de procédure pénale.
+  définition paiement_ou_reclamation.date_d_application égal à |2016-11-20|
+  définition paiement_ou_reclamation.avis_majore_envoye_lrar égal à vrai
+  définition paiement_ou_reclamation.titulaire_sans_domicile_france égal à vrai
+  définition paiement_ou_reclamation.paiement_ou_reclamation égal à vrai
+  définition paiement_ou_reclamation.mois_depuis_envoi égal à 4
+  définition paiement_ou_reclamation.conducteur_titulaire_prepose_ou_representant égal à vrai
+  définition paiement_ou_reclamation.paiement_avant_retention égal à faux
+  assertion non paiement_ou_reclamation.retention_possible
+  # Véhicule conduit par une personne autre que le titulaire, son préposé ou son représentant.
+  définition conducteur_non_vise.date_d_application égal à |2016-11-20|
+  définition conducteur_non_vise.avis_majore_envoye_lrar égal à vrai
+  définition conducteur_non_vise.titulaire_sans_domicile_france égal à vrai
+  définition conducteur_non_vise.paiement_ou_reclamation égal à faux
+  définition conducteur_non_vise.mois_depuis_envoi égal à 4
+  définition conducteur_non_vise.conducteur_titulaire_prepose_ou_representant égal à faux
+  définition conducteur_non_vise.paiement_avant_retention égal à faux
+  assertion non conducteur_non_vise.retention_possible
+  # Versement effectué avant la retenue : la mise en fourrière n'est pas possible (seule cette condition change).
+  définition versement_avant_retenue.date_d_application égal à |2016-11-20|
+  définition versement_avant_retenue.avis_majore_envoye_lrar égal à vrai
+  définition versement_avant_retenue.titulaire_sans_domicile_france égal à vrai
+  définition versement_avant_retenue.paiement_ou_reclamation égal à faux
+  définition versement_avant_retenue.mois_depuis_envoi égal à 4
+  définition versement_avant_retenue.conducteur_titulaire_prepose_ou_representant égal à vrai
+  définition versement_avant_retenue.paiement_avant_retention égal à vrai
+  assertion non versement_avant_retenue.mise_en_fourriere_possible
+  # Avis non adressé par lettre recommandée.
+  définition avis_non_lrar.date_d_application égal à |2016-11-20|
+  définition avis_non_lrar.avis_majore_envoye_lrar égal à faux
+  définition avis_non_lrar.titulaire_sans_domicile_france égal à vrai
+  définition avis_non_lrar.paiement_ou_reclamation égal à faux
+  définition avis_non_lrar.mois_depuis_envoi égal à 4
+  définition avis_non_lrar.conducteur_titulaire_prepose_ou_representant égal à vrai
+  définition avis_non_lrar.paiement_avant_retention égal à faux
+  assertion non avis_non_lrar.retention_possible
+```

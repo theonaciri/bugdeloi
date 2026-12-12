@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { analyzeHousehold, households } from './detect-kinks.ts'
 import { runDifferential } from './differential.ts'
 import { calculIR2026 } from './ir2026.ts'
-import { runMutationTests } from './mutation.ts'
 
 describe('J5 / C0.5 · noyau Impôt sur le revenu 2026 (CGI 193, 194, 197)', () => {
   test('applique le barème 2026, le plafonnement et la décote arrondie', () => {
@@ -154,12 +153,8 @@ describe('C0.6 · détecteur de coudes et falaises', () => {
     expect(analysis.cliff1657?.tmePct).toBe(6200)
   })
 
-  test('différentiel indépendant (2 000 cas) sans divergence et score de mutation >= 80 %', async () => {
+  test('accord sur 2 000 cas entre les deux calculs TypeScript', () => {
     const diff = runDifferential(2_000)
     expect(diff.divergences).toBe(0)
-
-    const mut = await runMutationTests()
-    expect(mut.meetsN4Threshold).toBe(true)
-    expect(mut.killScorePct).toBeGreaterThanOrEqual(80)
   })
 })

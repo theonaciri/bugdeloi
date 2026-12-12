@@ -1,0 +1,93 @@
+#### Article L121-4|LEGIARTI000022175523
+
+Sauf cas de versement immédiat d'une amende forfaitaire ou d'une amende forfaitaire minorée, lorsqu'elles sont respectivement applicables, lorsque l'auteur d'une infraction se trouve hors d'état de justifier d'un domicile ou d'un emploi sur le territoire français ou d'une caution agréée par l'administration habilitée à percevoir les amendes garantissant le paiement éventuel des condamnations pécuniaires encourues, le véhicule ayant servi à commettre l'infraction pourra être retenu jusqu'à ce qu'ait été versée au comptable public compétent ou à un agent mentionné à l'article L. 130-4 porteur d'un carnet de quittances à souches une consignation dont le montant est fixé par arrêté. La décision imposant le paiement d'une consignation est prise par le procureur de la République, qui est tenu de statuer dans le délai maximum de vingt-quatre heures après la constatation de l'infraction. Le véhicule peut être mis en fourrière si aucune de ces garanties n'est fournie par l'auteur de l'infraction et les frais en résultant sont mis à la charge de celui-ci.
+
+Interface `RouteL121_4@v1`.
+
+```catala
+déclaration champ d'application RouteL121_4:
+  entrée date_d_application contenu date
+  entrée versement_immediat_amende contenu booléen
+  entrée domicile_ou_emploi_france contenu booléen
+  entrée caution_agreee contenu booléen
+  entrée consignation_versee contenu booléen
+  entrée delai_decision_heures contenu entier
+  résultat retention_possible contenu booléen
+  résultat mise_en_fourriere_possible contenu booléen
+  résultat decision_procureur_dans_delai contenu booléen
+
+champ d'application RouteL121_4:
+  # Début de version LEGI 2010-05-01 · LEGIARTI000022175523
+  assertion date_d_application >= |2010-05-01|
+  # Article L121-4 | LEGIARTI000022175523@2010-05-01 — Hors versement immédiat d'une amende forfaitaire ou minorée : si l'auteur ne justifie ni d'un domicile ni d'un emploi en France, ni d'une caution agréée, le véhicule peut être retenu jusqu'au versement d'une consignation dont le montant est fixé par arrêté (entrée, non chiffrée). Le procureur décide dans un délai maximum de 24 heures après la constatation (constante du texte). Mise en fourrière possible si aucune garantie n'est fournie, frais à la charge de l'auteur. Pas de constante autre que les 24 heures.
+  assertion delai_decision_heures >= 0
+  définition retention_possible égal à non versement_immediat_amende et non domicile_ou_emploi_france et non caution_agreee
+  définition mise_en_fourriere_possible égal à non versement_immediat_amende et non domicile_ou_emploi_france et non caution_agreee et non consignation_versee
+  # Source : article L121-4 (LEGIARTI000022175523), voir le détail par alinéa ci-dessus.
+  définition decision_procureur_dans_delai égal à delai_decision_heures <= 24
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL121_4:
+  sans_garantie_24h champ d'application RouteL121_4
+  domicile_en_france champ d'application RouteL121_4
+  versement_immediat champ d'application RouteL121_4
+  caution_agreee champ d'application RouteL121_4
+  consignation_versee champ d'application RouteL121_4
+  decision_25_heures champ d'application RouteL121_4
+
+champ d'application TestRouteL121_4:
+  # Aucun domicile, emploi ni caution ; décision du procureur à 24 heures, délai maximal du texte.
+  définition sans_garantie_24h.date_d_application égal à |2010-05-01|
+  définition sans_garantie_24h.versement_immediat_amende égal à faux
+  définition sans_garantie_24h.domicile_ou_emploi_france égal à faux
+  définition sans_garantie_24h.caution_agreee égal à faux
+  définition sans_garantie_24h.consignation_versee égal à faux
+  définition sans_garantie_24h.delai_decision_heures égal à 24
+  assertion sans_garantie_24h.retention_possible
+  assertion sans_garantie_24h.mise_en_fourriere_possible
+  assertion sans_garantie_24h.decision_procureur_dans_delai
+  # Auteur justifiant d'un domicile ou d'un emploi en France : seule cette garantie change.
+  définition domicile_en_france.date_d_application égal à |2010-05-01|
+  définition domicile_en_france.versement_immediat_amende égal à faux
+  définition domicile_en_france.domicile_ou_emploi_france égal à vrai
+  définition domicile_en_france.caution_agreee égal à faux
+  définition domicile_en_france.consignation_versee égal à faux
+  définition domicile_en_france.delai_decision_heures égal à 24
+  assertion non domicile_en_france.retention_possible
+  assertion non domicile_en_france.mise_en_fourriere_possible
+  # Versement immédiat d'une amende forfaitaire : exception à la retenue.
+  définition versement_immediat.date_d_application égal à |2010-05-01|
+  définition versement_immediat.versement_immediat_amende égal à vrai
+  définition versement_immediat.domicile_ou_emploi_france égal à faux
+  définition versement_immediat.caution_agreee égal à faux
+  définition versement_immediat.consignation_versee égal à faux
+  définition versement_immediat.delai_decision_heures égal à 24
+  assertion non versement_immediat.retention_possible
+  # Caution agréée fournie : exception à la retenue.
+  définition caution_agreee.date_d_application égal à |2010-05-01|
+  définition caution_agreee.versement_immediat_amende égal à faux
+  définition caution_agreee.domicile_ou_emploi_france égal à faux
+  définition caution_agreee.caution_agreee égal à vrai
+  définition caution_agreee.consignation_versee égal à faux
+  définition caution_agreee.delai_decision_heures égal à 24
+  assertion non caution_agreee.retention_possible
+  assertion non caution_agreee.mise_en_fourriere_possible
+  # Consignation versée : la mise en fourrière n'est plus possible ; seule la consignation change.
+  définition consignation_versee.date_d_application égal à |2010-05-01|
+  définition consignation_versee.versement_immediat_amende égal à faux
+  définition consignation_versee.domicile_ou_emploi_france égal à faux
+  définition consignation_versee.caution_agreee égal à faux
+  définition consignation_versee.consignation_versee égal à vrai
+  définition consignation_versee.delai_decision_heures égal à 24
+  assertion non consignation_versee.mise_en_fourriere_possible
+  # Vingt-cinq heures : au-delà du délai maximal de vingt-quatre heures.
+  définition decision_25_heures.date_d_application égal à |2010-05-01|
+  définition decision_25_heures.versement_immediat_amende égal à faux
+  définition decision_25_heures.domicile_ou_emploi_france égal à faux
+  définition decision_25_heures.caution_agreee égal à faux
+  définition decision_25_heures.consignation_versee égal à faux
+  définition decision_25_heures.delai_decision_heures égal à 25
+  assertion non decision_25_heures.decision_procureur_dans_delai
+```

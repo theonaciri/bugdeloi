@@ -1,0 +1,93 @@
+#### Article L329-49|LEGIARTI000041984388
+
+Le fait d'importer, de mettre sur le marché ou de maintenir sur le marché des véhicules, remorques, systèmes, composants, entités techniques distinctes, pièces et équipements destinés aux véhicules est puni de trois ans d'emprisonnement et d'un million d'euros d'amende lorsqu'ils ne sont pas conformes aux prescriptions techniques suivantes : 1° Prescriptions applicables à la réception des véhicules, des systèmes, composants et entités techniques distinctes prévues par l'annexe II du règlement (UE) 2018/858, les annexes II et VI du règlement (UE) n° 168/2013, l'annexe I du règlement (UE) n° 167/2013 et les annexes IV et XI de la directive 2007/46/ CE ; 2° Prescriptions résultant de la réglementation du présent code relative aux dispositifs spéciaux d'éclairage et de signalisation des véhicules. Le montant de l'amende peut être porté, de manière proportionnée aux avantages tirés de la non-conformité, à 10 % du chiffre d'affaires moyen annuel, calculé sur les trois derniers chiffres d'affaires annuels connus à la date des faits, lorsque les produits concernés ont constitué un danger pour la santé, la sécurité ou l'environnement.
+
+Interface `RouteL329_49@v1`.
+
+```catala
+déclaration champ d'application RouteL329_49:
+  entrée date_d_application contenu date
+  entrée activité_d_importation_ou_mise_sur_marché contenu booléen
+  entrée non_conformité_réception contenu booléen
+  entrée non_conformité_éclairage_signalisation contenu booléen
+  entrée produits_dangereux contenu booléen
+  entrée chiffre_d_affaires_moyen_trois_ans contenu argent
+  entrée appréciation_amende contenu argent
+  résultat délit_mise_sur_marché_constitué contenu booléen
+  résultat emprisonnement_mise_sur_marché_mois contenu entier
+  résultat amende_plafond_mise_sur_marché contenu argent
+  résultat plafond_amende_danger contenu argent
+
+champ d'application RouteL329_49:
+  # Début de version LEGI 2020-06-12 · LEGIARTI000041984388
+  assertion date_d_application >= |2020-06-12|
+  # Article L329-49 | LEGIARTI000041984388@2020-06-12 — Al. 1 : importer, mettre sur le marché ou maintenir sur le marché des véhicules, systèmes ou pièces non conformes aux prescriptions 1° (réception, renvois hors lot aux annexes de règlements UE) ou 2° (dispositifs spéciaux d'éclairage et de signalisation) : trois ans d'emprisonnement (36 mois) et un million d'euros d'amende. Al. 2 : si les produits ont constitué un danger, l'amende peut être portée, de manière proportionnée aux avantages tirés, à 10 % du chiffre d'affaires moyen annuel des trois derniers chiffres connus à la date des faits (entrée chiffre_d_affaires_moyen_trois_ans). TODO juridique : « portée à » lu comme plafond relevé ; le montant effectif est une appréciation (entrée appréciation_amende), contrôlée par l'assertion. Les deux prescriptions sont des faits distincts.
+  assertion chiffre_d_affaires_moyen_trois_ans >= 0 €
+  assertion appréciation_amende >= 0 €
+  définition délit_mise_sur_marché_constitué égal à activité_d_importation_ou_mise_sur_marché et (non_conformité_réception ou non_conformité_éclairage_signalisation)
+  # Source : article L329-49 (LEGIARTI000041984388), voir le détail par alinéa ci-dessus.
+  définition emprisonnement_mise_sur_marché_mois égal à si délit_mise_sur_marché_constitué alors 36 sinon 0
+  définition amende_plafond_mise_sur_marché égal à si délit_mise_sur_marché_constitué alors 1 000 000 € sinon 0 €
+  définition plafond_amende_danger égal à si (délit_mise_sur_marché_constitué et produits_dangereux) alors (chiffre_d_affaires_moyen_trois_ans * 10%) sinon 0 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL329_49:
+  reception_sans_danger champ d'application RouteL329_49
+  danger_chiffre_d_affaires champ d'application RouteL329_49
+  eclairage_seul champ d'application RouteL329_49
+  sans_non_conformite champ d'application RouteL329_49
+  sans_activite champ d'application RouteL329_49
+
+champ d'application TestRouteL329_49:
+  # Cas d'essai synthétique : mise sur le marché non conforme à la réception, sans danger.
+  définition reception_sans_danger.date_d_application égal à |2020-06-12|
+  définition reception_sans_danger.activité_d_importation_ou_mise_sur_marché égal à vrai
+  définition reception_sans_danger.non_conformité_réception égal à vrai
+  définition reception_sans_danger.non_conformité_éclairage_signalisation égal à faux
+  définition reception_sans_danger.produits_dangereux égal à faux
+  définition reception_sans_danger.chiffre_d_affaires_moyen_trois_ans égal à 2 000 000 €
+  définition reception_sans_danger.appréciation_amende égal à 1 000 000 €
+  assertion reception_sans_danger.délit_mise_sur_marché_constitué
+  assertion reception_sans_danger.emprisonnement_mise_sur_marché_mois = 36
+  assertion reception_sans_danger.amende_plafond_mise_sur_marché = 1 000 000 €
+  assertion reception_sans_danger.plafond_amende_danger = 0 €
+  # Cas d'essai synthétique : produits dangereux, chiffre d'affaires moyen de 2 000 000 €, plafond de 10 % (200 000 €).
+  définition danger_chiffre_d_affaires.date_d_application égal à |2020-06-12|
+  définition danger_chiffre_d_affaires.activité_d_importation_ou_mise_sur_marché égal à vrai
+  définition danger_chiffre_d_affaires.non_conformité_réception égal à vrai
+  définition danger_chiffre_d_affaires.non_conformité_éclairage_signalisation égal à faux
+  définition danger_chiffre_d_affaires.produits_dangereux égal à vrai
+  définition danger_chiffre_d_affaires.chiffre_d_affaires_moyen_trois_ans égal à 2 000 000 €
+  définition danger_chiffre_d_affaires.appréciation_amende égal à 200 000 €
+  assertion danger_chiffre_d_affaires.plafond_amende_danger = 200 000 €
+  # Cas d'essai synthétique : non-conformité aux prescriptions 2° seules (éclairage et signalisation).
+  définition eclairage_seul.date_d_application égal à |2020-06-12|
+  définition eclairage_seul.activité_d_importation_ou_mise_sur_marché égal à vrai
+  définition eclairage_seul.non_conformité_réception égal à faux
+  définition eclairage_seul.non_conformité_éclairage_signalisation égal à vrai
+  définition eclairage_seul.produits_dangereux égal à faux
+  définition eclairage_seul.chiffre_d_affaires_moyen_trois_ans égal à 0 €
+  définition eclairage_seul.appréciation_amende égal à 0 €
+  assertion eclairage_seul.délit_mise_sur_marché_constitué
+  # Exclusion : aucune non-conformité aux prescriptions 1° ni 2°, seul ce fait change.
+  définition sans_non_conformite.date_d_application égal à |2020-06-12|
+  définition sans_non_conformite.activité_d_importation_ou_mise_sur_marché égal à vrai
+  définition sans_non_conformite.non_conformité_réception égal à faux
+  définition sans_non_conformite.non_conformité_éclairage_signalisation égal à faux
+  définition sans_non_conformite.produits_dangereux égal à faux
+  définition sans_non_conformite.chiffre_d_affaires_moyen_trois_ans égal à 0 €
+  définition sans_non_conformite.appréciation_amende égal à 0 €
+  assertion non sans_non_conformite.délit_mise_sur_marché_constitué
+  assertion sans_non_conformite.amende_plafond_mise_sur_marché = 0 €
+  # Exclusion : non-conformité sans importation, mise ou maintien sur le marché, seul ce fait change.
+  définition sans_activite.date_d_application égal à |2020-06-12|
+  définition sans_activite.activité_d_importation_ou_mise_sur_marché égal à faux
+  définition sans_activite.non_conformité_réception égal à vrai
+  définition sans_activite.non_conformité_éclairage_signalisation égal à faux
+  définition sans_activite.produits_dangereux égal à faux
+  définition sans_activite.chiffre_d_affaires_moyen_trois_ans égal à 0 €
+  définition sans_activite.appréciation_amende égal à 0 €
+  assertion non sans_activite.délit_mise_sur_marché_constitué
+```

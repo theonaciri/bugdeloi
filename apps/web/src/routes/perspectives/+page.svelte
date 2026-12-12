@@ -314,6 +314,13 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
         <li><a href="/controle">Contrôle d’un projet de texte</a>, pour les codes CGI, CSS et CCH.</li>
         <li><a href="/impact">Simulation d’impact d’un amendement</a> sur les renvois.</li>
         <li>
+          <a
+            href="https://github.com/theonaciri/bugdeloi/blob/main/docs/notes/cartographie-code-de-la-route.md"
+            rel="external noopener"
+            target="_blank">Cartographie du Code de la route</a
+          > : structure, règles calculables, sources de référence et plan de traduction.
+        </li>
+        <li>
           <a href="/api/v1/reference" data-sveltekit-reload>API de référence</a> des constantes, seuils, taux et dates
           (N2 à N4).
         </li>

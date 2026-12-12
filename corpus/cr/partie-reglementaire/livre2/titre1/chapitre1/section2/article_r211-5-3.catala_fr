@@ -1,0 +1,79 @@
+#### Article R211-5-3|LEGIARTI000021500569
+
+Lorsqu'une interdiction temporaire de délivrance du permis de conduire est prononcée par le préfet ou l'autorité judiciaire en application du présent code, la validité du formulaire de demande du permis de conduire ou du récépissé est suspendue jusqu'à l'expiration de cette interdiction. Le préfet notifie à l'élève conducteur cette interdiction et l'obligation de restituer à la préfecture, dans un délai de dix jours francs à compter de la notification, son formulaire de demande de permis validée ou son récépissé. L'élève conducteur qui ne défère pas à cette obligation est passible de l'amende prévue pour les contraventions de la cinquième classe.
+
+Interface `RouteR211_5_3@v1`.
+
+```catala
+déclaration champ d'application RouteR211_5_3:
+  entrée date_d_application contenu date
+  entrée interdiction_temporaire_en_cours contenu booléen
+  entrée notifie contenu booléen
+  entrée formulaire_restitue contenu booléen
+  entrée jours_francs_avant_restitution contenu entier
+  résultat formulaire_suspendu contenu booléen
+  résultat passible_amende_5e_classe contenu booléen
+
+champ d'application RouteR211_5_3:
+  # Début de version LEGI 2009-12-21 · LEGIARTI000021500569
+  assertion date_d_application >= |2009-12-21|
+  # Article R211-5-3 | LEGIARTI000021500569@2009-12-21 — Interdiction temporaire de delivrance du permis prononcee par le prefet ou l'autorite judiciaire : la validite du formulaire de demande ou du recepisse est suspendue jusqu'a la fin de l'interdiction (entree interdiction_temporaire_en_cours). Apres notification, restitution du formulaire ou du recepisse a la prefecture dans un delai de dix jours francs : le jour de notification et le dernier jour ne comptent pas. Entree jours_francs_avant_restitution : nombre de jours francs ecoules entre la notification et la restitution (ou le constat). Sanction : amende de 5e classe (sortie booleenne), a defaut de restitution dans ce delai.
+  définition formulaire_suspendu égal à interdiction_temporaire_en_cours
+  définition passible_amende_5e_classe égal à notifie et (non (formulaire_restitue) ou (jours_francs_avant_restitution > 10))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR211_5_3:
+  cas_interdiction champ d'application RouteR211_5_3
+  cas_sans_interdiction champ d'application RouteR211_5_3
+  cas_dixieme_jour champ d'application RouteR211_5_3
+  cas_onzieme_jour champ d'application RouteR211_5_3
+  cas_non_restitue champ d'application RouteR211_5_3
+  cas_non_notifie champ d'application RouteR211_5_3
+
+champ d'application TestRouteR211_5_3:
+  # Interdiction temporaire en cours : formulaire suspendu.
+  définition cas_interdiction.date_d_application égal à |2009-12-21|
+  définition cas_interdiction.interdiction_temporaire_en_cours égal à vrai
+  définition cas_interdiction.notifie égal à vrai
+  définition cas_interdiction.formulaire_restitue égal à vrai
+  définition cas_interdiction.jours_francs_avant_restitution égal à 3
+  assertion cas_interdiction.formulaire_suspendu
+  assertion non cas_interdiction.passible_amende_5e_classe
+  # Seule l'interdiction change : formulaire non suspendu.
+  définition cas_sans_interdiction.date_d_application égal à |2009-12-21|
+  définition cas_sans_interdiction.interdiction_temporaire_en_cours égal à faux
+  définition cas_sans_interdiction.notifie égal à vrai
+  définition cas_sans_interdiction.formulaire_restitue égal à vrai
+  définition cas_sans_interdiction.jours_francs_avant_restitution égal à 3
+  assertion non cas_sans_interdiction.formulaire_suspendu
+  # Borne : restitution au dixième jour franc, dans le délai.
+  définition cas_dixieme_jour.date_d_application égal à |2009-12-21|
+  définition cas_dixieme_jour.interdiction_temporaire_en_cours égal à vrai
+  définition cas_dixieme_jour.notifie égal à vrai
+  définition cas_dixieme_jour.formulaire_restitue égal à vrai
+  définition cas_dixieme_jour.jours_francs_avant_restitution égal à 10
+  assertion non cas_dixieme_jour.passible_amende_5e_classe
+  # Borne : restitution au onzième jour franc, hors délai.
+  définition cas_onzieme_jour.date_d_application égal à |2009-12-21|
+  définition cas_onzieme_jour.interdiction_temporaire_en_cours égal à vrai
+  définition cas_onzieme_jour.notifie égal à vrai
+  définition cas_onzieme_jour.formulaire_restitue égal à vrai
+  définition cas_onzieme_jour.jours_francs_avant_restitution égal à 11
+  assertion cas_onzieme_jour.passible_amende_5e_classe
+  # Formulaire non restitué, seul changement.
+  définition cas_non_restitue.date_d_application égal à |2009-12-21|
+  définition cas_non_restitue.interdiction_temporaire_en_cours égal à vrai
+  définition cas_non_restitue.notifie égal à vrai
+  définition cas_non_restitue.formulaire_restitue égal à faux
+  définition cas_non_restitue.jours_francs_avant_restitution égal à 0
+  assertion cas_non_restitue.passible_amende_5e_classe
+  # Cas d'essai synthétique : interdiction non notifiée à l'élève, formulaire non restitué.
+  définition cas_non_notifie.date_d_application égal à |2009-12-21|
+  définition cas_non_notifie.interdiction_temporaire_en_cours égal à vrai
+  définition cas_non_notifie.notifie égal à faux
+  définition cas_non_notifie.formulaire_restitue égal à faux
+  définition cas_non_notifie.jours_francs_avant_restitution égal à 0
+  assertion non cas_non_notifie.passible_amende_5e_classe
+```

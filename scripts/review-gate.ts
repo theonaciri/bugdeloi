@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Garde de relecture : aucune fusion sans l'approbation de CodeRabbit sur le commit courant.
+ * Garde de relecture : CodeRabbit pour les contrôles, revue indépendante pour le reste.
  *
  *   bun scripts/review-gate.ts
  *
@@ -45,7 +45,16 @@ export interface PullState {
   /** Fichiers de la PR ; « previousPath » est l'ancien chemin d'un fichier renommé. */
   files: { path: string; previousPath?: string; status: string }[]
   changedFiles: number
-  reviews: { author: string; bot: boolean; state: string; commit: string | null; submittedAt: string }[]
+  contribution?: { author: string; messages: string[] | null }
+  reviews: {
+    localFamily?: string
+    peerFamily?: string
+    author: string
+    bot: boolean
+    state: string
+    commit: string | null
+    submittedAt: string
+  }[]
   threads: { openedBy: string; resolved: boolean; resolvedBy: string | null }[]
   /** Commentaires et corps de revue, avec leurs versions antérieures. */
   comments: { author: string; bodies: string[]; createdAt: string }[]
@@ -75,13 +84,127 @@ export function isGuardFile(path: string): boolean {
   )
 }
 
+// La minuterie utilise une copie autonome. Un test impose la même liste dans .coderabbit.yaml.
+export const VERIFICATION_PATHS = [
+  '.coderabbit.yaml',
+  '.coderabbit.yml',
+  '.github/**',
+  'AGENTS.md',
+  'docs/notes/review-gate.md',
+  'docs/review/**',
+  'apps/web/src/lib/join-text.ts',
+  'apps/web/src/routes/join.txt/**',
+  'apps/web/src/lib/server/text-check*.ts',
+  'apps/web/src/lib/server/interfaces*.ts',
+  'apps/web/src/lib/server/c03-verifications*.ts',
+  'scripts/review-*',
+  'scripts/check-*',
+  'scripts/audit-*',
+  'scripts/corpus-sheet.ts',
+  'scripts/*-corpus.ts',
+  'scripts/run-n4.ts',
+  'scripts/lib/**',
+  'scripts/impeccable-*',
+  'scripts/smoke-web.ts',
+  'tools/bdl.*',
+  'tools/stage-corpus.sh',
+  'packages/core/**',
+  'packages/runner/**',
+  'packages/compare/**',
+  'packages/sweep/**',
+  'replications/**',
+  'infra/catala/**',
+  'infra/mlang/**',
+  'infra/systemd/bugdeloi-review-*',
+  'infra/systemd/bugdeloi-guidance.*',
+  'corpus/README.md',
+  'corpus/CATALA.md',
+  'corpus/clerk.toml',
+  'corpus/interfaces/**',
+  'package.json',
+  'bun.lock',
+  'biome.json',
+  'tsconfig.base.json',
+]
+const checks = VERIFICATION_PATHS.map((pattern) => new Bun.Glob(pattern))
+
+export function requiresCodeRabbit(pull: PullState): boolean {
+  const matches = (path: string) => isGuardFile(path) || checks.some((glob) => glob.match(path))
+  return pull.files.some((file) => matches(file.path) || (!!file.previousPath && matches(file.previousPath)))
+}
+
+// Ajouter un relecteur exige la revue des garde-fous sur main.
+const TRUSTED = new Set(['theonaciri'])
+const FAMILY = /^(anthropic|openai|google|mistral|meta|deepseek|qwen|local-autre|humain)$/
+
+function peerApproved(pull: PullState): boolean {
+  const info = pull.contribution
+  if (!info?.author || !info.messages?.length || pull.threads.some((t) => !t.resolved)) return false
+  const families = new Set<string>()
+  for (const message of info.messages) {
+    const lines = message.split(/\r?\n/).filter((line) => /^BugDeLoi-Family:/i.test(line))
+    const family = lines[0]?.slice('BugDeLoi-Family:'.length).trim()
+    if (lines.length !== 1 || !family || !FAMILY.test(family)) return false
+    families.add(family)
+  }
+  const decisions = pull.reviews.filter(
+    (r) =>
+      !r.bot &&
+      TRUSTED.has(r.author.toLowerCase()) &&
+      r.commit === pull.head &&
+      (['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state) ||
+        (r.state === 'COMMENTED' && r.localFamily)),
+  )
+  if (
+    decisions.some(
+      (r) =>
+        r.state === 'CHANGES_REQUESTED' &&
+        !decisions.some(
+          (later) =>
+            later.author === r.author && later.state === 'APPROVED' && later.submittedAt > r.submittedAt,
+        ),
+    )
+  )
+    return false
+  return decisions.some((r) => {
+    if (
+      decisions.some(
+        (other) => other !== r && other.author === r.author && other.submittedAt >= r.submittedAt,
+      )
+    )
+      return false
+    // Le mainteneur peut consigner la revue d’un autre modèle depuis son propre compte.
+    // Une simple approbation par l’auteur ou une déclaration de revue humaine ne suffit jamais ici.
+    if (r.author.toLowerCase() === info.author.toLowerCase()) {
+      return (
+        r.state === 'COMMENTED' &&
+        !!r.localFamily &&
+        r.localFamily !== 'humain' &&
+        FAMILY.test(r.localFamily) &&
+        !families.has(r.localFamily)
+      )
+    }
+    return (
+      r.state === 'APPROVED' &&
+      !!r.peerFamily &&
+      FAMILY.test(r.peerFamily) &&
+      (r.peerFamily === 'humain' || !families.has(r.peerFamily))
+    )
+  })
+}
+
 /** Commande qui obtient une approbation ou clôt des remarques sans que la revue le décide. */
 const OVERRIDE = /^\s*@coderabbit(?:ai)?\s+(?:approve|resolve)\b/im
 
 export function evaluate(pull: PullState): Verdict {
   const fail = (reason: string): Verdict => ({ state: 'failure', reason })
   const wait = (reason: string): Verdict => ({ state: 'pending', reason })
-  if (pull.truncated || pull.files.length !== pull.changedFiles)
+  if (
+    pull.truncated ||
+    !pull.files.length ||
+    pull.files.some((f) => f.status === 'renamed' && !f.previousPath) ||
+    pull.files.length !== pull.changedFiles
+  )
     return fail('PR trop grande pour être contrôlée en entier.')
   if (pull.comments.some((c) => !isReviewer(c.author) && c.bodies.some((body) => OVERRIDE.test(body))))
     return fail('Commande « approve » ou « resolve » adressée à CodeRabbit : ouvrir une nouvelle PR.')
@@ -95,6 +218,12 @@ export function evaluate(pull: PullState): Verdict {
   if (guarded && !pull.guardApprovals.some((a) => a.admin && a.commit === pull.head && !a.edited))
     return wait(`Garde-fous modifiés : revue « ${GUARD_PHRASE} » d'un administrateur sur ce commit.`)
   if (pull.isDraft) return wait('PR en brouillon.')
+  if (!requiresCodeRabbit(pull)) {
+    if (pull.base !== PROTECTED_BRANCH) return wait('La revue indépendante vise main.')
+    return peerApproved(pull)
+      ? { state: 'success', reason: 'Revue indépendante consignée sur ce commit.' }
+      : wait('Revue indépendante attendue sur ce commit. Voir docs/notes/review-gate.md.')
+  }
   const decision = pull.reviews
     .filter((r) => r.bot && isReviewer(r.author))
     .filter((r) => ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state))
@@ -108,7 +237,8 @@ export function evaluate(pull: PullState): Verdict {
 
 /** Vrai si la revue du commit courant manque et qu'il est temps de la redemander. */
 export function needsReview(pull: PullState, now: number): boolean {
-  if (pull.isDraft) return false
+  if (pull.isDraft || pull.truncated || pull.files.length !== pull.changedFiles || !requiresCodeRabbit(pull))
+    return false
   if (
     pull.reviews.some(
       (r) => r.bot && isReviewer(r.author) && r.commit === pull.head && r.state !== 'COMMENTED',
@@ -452,13 +582,17 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
         baseRefName: string
         changedFiles: number
         autoMergeRequest: { enabledBy: { login: string } | null } | null
-        commits: { nodes: { commit: { committedDate: string } }[] }
+        author: Actor
+        commits: {
+          pageInfo: { hasPreviousPage: boolean }
+          nodes: { commit: { committedDate: string; message: string } }[]
+        }
       }
     }
   }>(
     `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
       id isDraft headRefOid baseRefOid baseRefName changedFiles autoMergeRequest{enabledBy{login}}
-      commits(last:1){nodes{commit{committedDate}}}}}}`,
+      author{login} commits(last:100){pageInfo{hasPreviousPage} nodes{commit{committedDate message}}}}}}`,
     { owner, name, number },
   )
   const pr = data.repository.pullRequest
@@ -532,7 +666,15 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     head: pr.headRefOid,
     base: pr.baseRefName,
     corpusPassed: corpus?.conclusion === 'success',
-    headDate: pr.commits.nodes[0]?.commit.committedDate ?? new Date().toISOString(),
+    contribution: pr.author
+      ? {
+          author: pr.author.login,
+          messages: pr.commits.pageInfo.hasPreviousPage
+            ? null
+            : pr.commits.nodes.map((n) => n.commit.message),
+        }
+      : undefined,
+    headDate: pr.commits.nodes.at(-1)?.commit.committedDate ?? new Date().toISOString(),
     autoMergeBy,
     files: (compared.files ?? []).map((f) => ({
       path: f.filename,
@@ -541,6 +683,14 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     })),
     changedFiles: pr.changedFiles,
     reviews: reviews.nodes.map((r) => ({
+      localFamily:
+        r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0
+          ? /^BugDeLoi-Local-Review: ([a-z-]+)$/.exec(r.body.trim())?.[1]
+          : undefined,
+      peerFamily:
+        r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0
+          ? /^BugDeLoi-Review: ([a-z-]+)$/.exec(r.body.trim())?.[1]
+          : undefined,
       author: r.author?.login ?? '',
       bot: r.author?.__typename === 'Bot',
       state: r.state,
@@ -695,14 +845,15 @@ async function openHeads() {
   const heads = new Map<string, string>()
   let after: string | null = null
   for (let page = 0; page < 30; page++) {
-    const { repository: repo } = await graphql<{
+    type HeadsPage = {
       repository: {
         pullRequests: {
           pageInfo: { hasNextPage: boolean; endCursor: string | null }
           nodes: { id: string; headRefOid: string }[]
         }
       }
-    }>(
+    }
+    const { repository: repo }: HeadsPage = await graphql<HeadsPage>(
       `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){
         pullRequests(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{id headRefOid}}}}`,
       { owner, name, after },

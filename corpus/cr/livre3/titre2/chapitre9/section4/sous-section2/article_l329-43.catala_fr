@@ -1,0 +1,56 @@
+#### Article L329-43|LEGIARTI000041984372
+
+Les amendes et astreintes prévues par les articles L. 329-35 et L. 329-40 ne peuvent porter sur des faits remontant à plus de dix ans s'il n'a été accompli dans ce délai aucun acte tendant à leur recherche, leur constatation ou leur sanction.
+
+Interface `RouteL329_43@v1`.
+
+```catala
+déclaration champ d'application RouteL329_43:
+  entrée date_d_application contenu date
+  entrée date_du_fait contenu date
+  entrée date_de_référence contenu date
+  entrée acte_accompli_dans_le_délai contenu booléen
+  résultat poursuite_irrecevable contenu booléen
+
+champ d'application RouteL329_43:
+  # Début de version LEGI 2020-06-12 · LEGIARTI000041984372
+  assertion date_d_application >= |2020-06-12|
+  # Article L329-43 | LEGIARTI000041984372@2020-06-12 — Al. unique : les amendes et astreintes des articles L. 329-35 et L. 329-40 ne peuvent porter sur des faits remontant à plus de dix ans, sauf si un acte tendant à leur recherche, leur constatation ou leur sanction a été accompli dans ce délai. Délai : dix ans à compter du fait ; la date de référence (date de la poursuite ou de la décision) n'est pas fixée par le texte, d'où l'entrée date_de_référence. TODO juridique : point de départ et date de référence. La règle de l'acte interruptif reste une entrée factuelle acte_accompli_dans_le_délai.
+  assertion date_de_référence >= date_du_fait
+  définition poursuite_irrecevable égal à (date_de_référence > (Date.ajout_arrondi_inférieur de date_du_fait, 10 an)) et non acte_accompli_dans_le_délai
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL329_43:
+  borne_dix_ans champ d'application RouteL329_43
+  un_jour_au_dela champ d'application RouteL329_43
+  acte_interruptif champ d'application RouteL329_43
+  juste_en_deçà champ d'application RouteL329_43
+
+champ d'application TestRouteL329_43:
+  # Cas d'essai synthétique : fait du 12 juin 2010, poursuite à la date exacte de dix ans, aucun acte accompli.
+  définition borne_dix_ans.date_d_application égal à |2020-06-12|
+  définition borne_dix_ans.date_du_fait égal à |2010-06-12|
+  définition borne_dix_ans.date_de_référence égal à |2020-06-12|
+  définition borne_dix_ans.acte_accompli_dans_le_délai égal à faux
+  assertion non borne_dix_ans.poursuite_irrecevable
+  # Cas d'essai synthétique : même fait, poursuite un jour au-delà de dix ans, aucun acte accompli.
+  définition un_jour_au_dela.date_d_application égal à |2020-06-12|
+  définition un_jour_au_dela.date_du_fait égal à |2010-06-12|
+  définition un_jour_au_dela.date_de_référence égal à |2020-06-13|
+  définition un_jour_au_dela.acte_accompli_dans_le_délai égal à faux
+  assertion un_jour_au_dela.poursuite_irrecevable
+  # Exclusion : même date au-delà de dix ans, seul l'acte accompli dans le délai change.
+  définition acte_interruptif.date_d_application égal à |2020-06-12|
+  définition acte_interruptif.date_du_fait égal à |2010-06-12|
+  définition acte_interruptif.date_de_référence égal à |2020-06-13|
+  définition acte_interruptif.acte_accompli_dans_le_délai égal à vrai
+  assertion non acte_interruptif.poursuite_irrecevable
+  # Cas d'essai synthétique : poursuite un jour avant dix ans.
+  définition juste_en_deçà.date_d_application égal à |2020-06-12|
+  définition juste_en_deçà.date_du_fait égal à |2010-06-12|
+  définition juste_en_deçà.date_de_référence égal à |2020-06-11|
+  définition juste_en_deçà.acte_accompli_dans_le_délai égal à faux
+  assertion non juste_en_deçà.poursuite_irrecevable
+```

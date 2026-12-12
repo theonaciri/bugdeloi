@@ -1,0 +1,161 @@
+#### Article L323-1|LEGIARTI000039785360
+
+I.-Lorsqu'en application du présent code, des véhicules sont astreints à un contrôle technique, celui-ci est effectué par les services de l'Etat ou par des contrôleurs agréés par l'Etat dans des installations agréées. Ces agréments peuvent être délivrés soit à des contrôleurs et installations indépendants, soit à des contrôleurs et installations organisés en réseaux d'importance nationale, sous réserve que les contrôleurs et les personnes physiques assurant l'exploitation de l'installation n'aient fait l'objet d'aucune condamnation inscrite au bulletin n° 2 de leur casier judiciaire. Les fonctions de contrôleur ainsi que les autres fonctions exercées dans ces réseaux et installations sont exclusives de toute autre activité exercée dans la réparation ou le commerce automobile. Les frais de contrôle sont à la charge du propriétaire du véhicule. Un décret en Conseil d'Etat fixe les modalités de fonctionnement du système de contrôle et en particulier les conditions d'agrément des contrôleurs, des installations nécessaires au contrôle et des réseaux mentionnés au deuxième alinéa. II.-Par dérogation au I, tout ressortissant d'un Etat membre de l'Union européenne ou d'un autre Etat partie à l'Espace économique européen, légalement établi, pour l'exercice de la profession de contrôleur technique de véhicules, dans un de ces Etats, peut exercer cette activité de façon temporaire et occasionnelle en France. Toutefois, lorsque cette activité ou la formation y conduisant n'est pas réglementée dans l'Etat d'établissement, le prestataire doit avoir exercé cette activité dans un ou plusieurs Etats membres pendant une année, à temps plein ou à temps partiel pendant une durée totale équivalente, au cours des dix années qui précèdent la prestation. Lorsque le prestataire fournit pour la première fois des services en France, il en informe au préalable l'autorité compétente par une déclaration écrite, dans les conditions fixées par décret en Conseil d'Etat.
+
+Interface `RouteL323_1@v1`.
+
+```catala
+déclaration champ d'application RouteL323_1:
+  entrée date_d_application contenu date
+  entrée vehicule_soumis_controle_technique contenu booléen
+  entrée controleur_ou_installation_agree contenu booléen
+  entrée condamnation_bulletin_2 contenu booléen
+  entrée prestataire_ue_eee_etabli contenu booléen
+  entrée profession_reglementee_origine contenu booléen
+  entrée annees_exercice_10_dernieres contenu entier
+  entrée premiere_prestation_france contenu booléen
+  résultat controle_conforme_agrement contenu booléen
+  résultat prestation_temporaire_admise contenu booléen
+  résultat declaration_prealable_requise contenu booléen
+
+champ d'application RouteL323_1:
+  # Début de version LEGI 2021-12-26 · LEGIARTI000039785360
+  assertion date_d_application >= |2021-12-26|
+  # Article L323-1 | LEGIARTI000039785360@2021-12-26 — I. Contrôle technique effectué par l'Etat ou des contrôleurs agréés dans des installations agréées (sortie controle_conforme_agrement) ; un agrément est refusé si le contrôleur ou l'exploitant a une condamnation inscrite au bulletin n° 2 (entrée condamnation_bulletin_2). Frais à la charge du propriétaire, non chiffrés ici. Modalités, agréments et réseaux renvoyés à un décret en Conseil d'Etat, non modélisés. II. Dérogation pour un prestataire UE ou EEE légalement établi : si l'activité n'est pas réglementée dans l'Etat d'origine, une année d'exercice au cours des dix dernières années est requise (constantes 1 an et 10 ans, II ; entrée annees_exercice_10_dernieres) (sortie prestation_temporaire_admise). Déclaration écrite préalable à la première prestation en France (sortie declaration_prealable_requise), forme renvoyée au décret. TODO juridique : le texte ne dit pas si l'exigence d'un an s'applique à un prestataire établi dans un Etat où la profession est réglementée ; la sortie retient la lecture de l'alinéa, à confirmer.
+  assertion annees_exercice_10_dernieres >= 0
+  assertion annees_exercice_10_dernieres <= 10
+  définition controle_conforme_agrement égal à (vehicule_soumis_controle_technique) et (controleur_ou_installation_agree) et (non (condamnation_bulletin_2))
+  # Source : article L323-1 (LEGIARTI000039785360), voir le détail par alinéa ci-dessus.
+  définition prestation_temporaire_admise égal à (prestataire_ue_eee_etabli) et ((profession_reglementee_origine) ou (annees_exercice_10_dernieres >= 1))
+  définition declaration_prealable_requise égal à (prestataire_ue_eee_etabli) et (premiere_prestation_france)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL323_1:
+  controle_conforme champ d'application RouteL323_1
+  condamnation_bulletin_2 champ d'application RouteL323_1
+  non_soumis champ d'application RouteL323_1
+  non_agree champ d'application RouteL323_1
+  prestataire_reglemente champ d'application RouteL323_1
+  non_reglemente_zero_an champ d'application RouteL323_1
+  non_reglemente_une_annee champ d'application RouteL323_1
+  non_reglemente_dix_annees champ d'application RouteL323_1
+  premiere_prestation_sans_declaration champ d'application RouteL323_1
+  prestation_non_premiere champ d'application RouteL323_1
+  hors_prestataire champ d'application RouteL323_1
+
+champ d'application TestRouteL323_1:
+  # L323-1 I : véhicule soumis au contrôle technique, contrôleur et installation agréés, aucune condamnation au bulletin n° 2. Cas d'essai synthétique.
+  définition controle_conforme.date_d_application égal à |2021-12-26|
+  définition controle_conforme.vehicule_soumis_controle_technique égal à vrai
+  définition controle_conforme.controleur_ou_installation_agree égal à vrai
+  définition controle_conforme.condamnation_bulletin_2 égal à faux
+  définition controle_conforme.prestataire_ue_eee_etabli égal à faux
+  définition controle_conforme.profession_reglementee_origine égal à faux
+  définition controle_conforme.annees_exercice_10_dernieres égal à 0
+  définition controle_conforme.premiere_prestation_france égal à faux
+  assertion controle_conforme.controle_conforme_agrement
+  # L323-1 I : condamnation inscrite au bulletin n° 2 d'un contrôleur ou de l'exploitant (seule condition changée). Cas d'essai synthétique.
+  définition condamnation_bulletin_2.date_d_application égal à |2021-12-26|
+  définition condamnation_bulletin_2.vehicule_soumis_controle_technique égal à vrai
+  définition condamnation_bulletin_2.controleur_ou_installation_agree égal à vrai
+  définition condamnation_bulletin_2.condamnation_bulletin_2 égal à vrai
+  définition condamnation_bulletin_2.prestataire_ue_eee_etabli égal à faux
+  définition condamnation_bulletin_2.profession_reglementee_origine égal à faux
+  définition condamnation_bulletin_2.annees_exercice_10_dernieres égal à 0
+  définition condamnation_bulletin_2.premiere_prestation_france égal à faux
+  assertion non condamnation_bulletin_2.controle_conforme_agrement
+  # L323-1 I : véhicule non astreint au contrôle technique (seule condition changée). Cas d'essai synthétique.
+  définition non_soumis.date_d_application égal à |2021-12-26|
+  définition non_soumis.vehicule_soumis_controle_technique égal à faux
+  définition non_soumis.controleur_ou_installation_agree égal à vrai
+  définition non_soumis.condamnation_bulletin_2 égal à faux
+  définition non_soumis.prestataire_ue_eee_etabli égal à faux
+  définition non_soumis.profession_reglementee_origine égal à faux
+  définition non_soumis.annees_exercice_10_dernieres égal à 0
+  définition non_soumis.premiere_prestation_france égal à faux
+  assertion non non_soumis.controle_conforme_agrement
+  # L323-1 I : contrôleur ou installation non agréés (seule condition changée). Cas d'essai synthétique.
+  définition non_agree.date_d_application égal à |2021-12-26|
+  définition non_agree.vehicule_soumis_controle_technique égal à vrai
+  définition non_agree.controleur_ou_installation_agree égal à faux
+  définition non_agree.condamnation_bulletin_2 égal à faux
+  définition non_agree.prestataire_ue_eee_etabli égal à faux
+  définition non_agree.profession_reglementee_origine égal à faux
+  définition non_agree.annees_exercice_10_dernieres égal à 0
+  définition non_agree.premiere_prestation_france égal à faux
+  assertion non non_agree.controle_conforme_agrement
+  # L323-1 II : prestataire UE/EEE établi, profession réglementée dans l'État d'origine, première prestation en France. Cas d'essai synthétique : zéro année d'exercice.
+  définition prestataire_reglemente.date_d_application égal à |2021-12-26|
+  définition prestataire_reglemente.vehicule_soumis_controle_technique égal à vrai
+  définition prestataire_reglemente.controleur_ou_installation_agree égal à vrai
+  définition prestataire_reglemente.condamnation_bulletin_2 égal à faux
+  définition prestataire_reglemente.prestataire_ue_eee_etabli égal à vrai
+  définition prestataire_reglemente.profession_reglementee_origine égal à vrai
+  définition prestataire_reglemente.annees_exercice_10_dernieres égal à 0
+  définition prestataire_reglemente.premiere_prestation_france égal à vrai
+  assertion prestataire_reglemente.prestation_temporaire_admise
+  assertion prestataire_reglemente.declaration_prealable_requise
+  # L323-1 II : profession non réglementée dans l'État d'origine, aucune année d'exercice : l'exigence d'une année n'est pas remplie. Cas d'essai synthétique.
+  définition non_reglemente_zero_an.date_d_application égal à |2021-12-26|
+  définition non_reglemente_zero_an.vehicule_soumis_controle_technique égal à vrai
+  définition non_reglemente_zero_an.controleur_ou_installation_agree égal à vrai
+  définition non_reglemente_zero_an.condamnation_bulletin_2 égal à faux
+  définition non_reglemente_zero_an.prestataire_ue_eee_etabli égal à vrai
+  définition non_reglemente_zero_an.profession_reglementee_origine égal à faux
+  définition non_reglemente_zero_an.annees_exercice_10_dernieres égal à 0
+  définition non_reglemente_zero_an.premiere_prestation_france égal à faux
+  assertion non non_reglemente_zero_an.prestation_temporaire_admise
+  # L323-1 II : « une année » d'exercice au cours des dix années qui précèdent (borne basse : 1 an). Cas d'essai synthétique.
+  définition non_reglemente_une_annee.date_d_application égal à |2021-12-26|
+  définition non_reglemente_une_annee.vehicule_soumis_controle_technique égal à vrai
+  définition non_reglemente_une_annee.controleur_ou_installation_agree égal à vrai
+  définition non_reglemente_une_annee.condamnation_bulletin_2 égal à faux
+  définition non_reglemente_une_annee.prestataire_ue_eee_etabli égal à vrai
+  définition non_reglemente_une_annee.profession_reglementee_origine égal à faux
+  définition non_reglemente_une_annee.annees_exercice_10_dernieres égal à 1
+  définition non_reglemente_une_annee.premiere_prestation_france égal à faux
+  assertion non_reglemente_une_annee.prestation_temporaire_admise
+  # L323-1 II : exercice au cours des dix années (borne haute : 10 ans sur la fenêtre). Cas d'essai synthétique.
+  définition non_reglemente_dix_annees.date_d_application égal à |2021-12-26|
+  définition non_reglemente_dix_annees.vehicule_soumis_controle_technique égal à vrai
+  définition non_reglemente_dix_annees.controleur_ou_installation_agree égal à vrai
+  définition non_reglemente_dix_annees.condamnation_bulletin_2 égal à faux
+  définition non_reglemente_dix_annees.prestataire_ue_eee_etabli égal à vrai
+  définition non_reglemente_dix_annees.profession_reglementee_origine égal à faux
+  définition non_reglemente_dix_annees.annees_exercice_10_dernieres égal à 10
+  définition non_reglemente_dix_annees.premiere_prestation_france égal à faux
+  assertion non_reglemente_dix_annees.prestation_temporaire_admise
+  # L323-1 II : première prestation en France sans information préalable (la déclaration écrite porte sur la première prestation). Cas d'essai synthétique : première prestation.
+  définition premiere_prestation_sans_declaration.date_d_application égal à |2021-12-26|
+  définition premiere_prestation_sans_declaration.vehicule_soumis_controle_technique égal à vrai
+  définition premiere_prestation_sans_declaration.controleur_ou_installation_agree égal à vrai
+  définition premiere_prestation_sans_declaration.condamnation_bulletin_2 égal à faux
+  définition premiere_prestation_sans_declaration.prestataire_ue_eee_etabli égal à vrai
+  définition premiere_prestation_sans_declaration.profession_reglementee_origine égal à vrai
+  définition premiere_prestation_sans_declaration.annees_exercice_10_dernieres égal à 0
+  définition premiere_prestation_sans_declaration.premiere_prestation_france égal à vrai
+  assertion premiere_prestation_sans_declaration.declaration_prealable_requise
+  # L323-1 II : prestataire ayant déjà fourni des services en France (seule condition changée).
+  définition prestation_non_premiere.date_d_application égal à |2021-12-26|
+  définition prestation_non_premiere.vehicule_soumis_controle_technique égal à vrai
+  définition prestation_non_premiere.controleur_ou_installation_agree égal à vrai
+  définition prestation_non_premiere.condamnation_bulletin_2 égal à faux
+  définition prestation_non_premiere.prestataire_ue_eee_etabli égal à vrai
+  définition prestation_non_premiere.profession_reglementee_origine égal à vrai
+  définition prestation_non_premiere.annees_exercice_10_dernieres égal à 0
+  définition prestation_non_premiere.premiere_prestation_france égal à faux
+  assertion non prestation_non_premiere.declaration_prealable_requise
+  # L323-1 II : contrôleur non établi dans un État UE/EEE (seule condition changée). Cas d'essai synthétique.
+  définition hors_prestataire.date_d_application égal à |2021-12-26|
+  définition hors_prestataire.vehicule_soumis_controle_technique égal à vrai
+  définition hors_prestataire.controleur_ou_installation_agree égal à vrai
+  définition hors_prestataire.condamnation_bulletin_2 égal à faux
+  définition hors_prestataire.prestataire_ue_eee_etabli égal à faux
+  définition hors_prestataire.profession_reglementee_origine égal à faux
+  définition hors_prestataire.annees_exercice_10_dernieres égal à 0
+  définition hors_prestataire.premiere_prestation_france égal à vrai
+  assertion non hors_prestataire.declaration_prealable_requise
+  assertion non hors_prestataire.prestation_temporaire_admise
+```

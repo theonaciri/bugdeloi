@@ -1,0 +1,121 @@
+#### Article L413-1|LEGIARTI000051877176
+
+I.-Le fait, pour tout conducteur d'un véhicule à moteur, de dépasser de 50 kilomètres à l'heure ou plus la vitesse maximale autorisée est puni de trois mois d'emprisonnement et de 3 750 euros d'amende. II.-Tout conducteur coupable de ce délit encourt également les peines complémentaires suivantes : 1° La confiscation du véhicule dont il s'est servi pour commettre l'infraction, s'il en est le propriétaire. La confiscation est obligatoire en cas de récidive ; la juridiction peut toutefois ne pas prononcer cette peine, par une décision spécialement motivée ; 2° La suspension, pour une durée de trois ans au plus, du permis de conduire, cette suspension ne pouvant pas être limitée à la conduite en dehors de l'activité professionnelle ; 3° L'interdiction de conduire certains véhicules terrestres à moteur, pour une durée de cinq ans au plus ; 4° L'obligation d'accomplir, à ses frais, un stage de sensibilisation à la sécurité routière ; 5° L'annulation du permis de conduire, avec l'interdiction de solliciter la délivrance d'un nouveau permis pendant trois ans au plus. III.-Ce délit donne lieu de plein droit à la réduction de la moitié du nombre maximal de points du permis de conduire. IV.-Dans les conditions prévues aux articles 495-17 à 495-25 du code de procédure pénale, l'action publique peut être éteinte, y compris en cas de récidive, par le versement d'une amende forfaitaire d'un montant de 300 euros. Le montant de l'amende forfaitaire minorée est de 250 euros et le montant de l'amende forfaitaire majorée est de 600 euros.
+
+Interface `RouteL413_1@v1`.
+
+```catala
+déclaration champ d'application RouteL413_1:
+  entrée date_d_application contenu date
+  entrée conducteur_de_véhicule_à_moteur contenu booléen
+  entrée dépassement_de_vitesse_km_h contenu entier
+  entrée propriétaire_du_véhicule contenu booléen
+  entrée récidive contenu booléen
+  entrée décision_motivée_de_ne_pas_confisquer contenu booléen
+  entrée paiement_dans_le_délai_minoré contenu booléen
+  entrée majoration_émise contenu booléen
+  résultat délit_excès_de_vitesse_constitué contenu booléen
+  résultat emprisonnement_excès_mois contenu entier
+  résultat amende_excès_de_vitesse contenu argent
+  résultat confiscation_obligatoire contenu booléen
+  résultat montant_amende_forfaitaire_vitesse contenu argent
+
+champ d'application RouteL413_1:
+  # Début de version LEGI 2025-12-31 · LEGIARTI000051877176
+  assertion date_d_application >= |2025-12-31|
+  # Article L413-1 | LEGIARTI000051877176@2025-12-31 — I : conducteur qui dépasse de 50 km/h ou plus la vitesse maximale autorisée : trois mois d'emprisonnement et 3 750 € d'amende. Entrée : dépassement en km/h (n). II : peines complémentaires encourues : 1° confiscation du véhicule si le conducteur en est propriétaire, obligatoire en récidive sauf décision spécialement motivée (entrées propriétaire, récidive, décision motivée) ; 2° suspension du permis jusqu'à trois ans (non limitable) ; 3° interdiction de conduire certains véhicules jusqu'à cinq ans ; 4° stage de sensibilisation à ses frais ; 5° annulation du permis avec interdiction de solliciter un nouveau permis jusqu'à trois ans. III : réduction de moitié des points de plein droit. IV : amende forfaitaire de 300 €, minorée 250 €, majorée 600 € (montants de l'alinéa IV). Non chiffré dans le texte : le maximum de points et le coût du stage. TODO juridique : la notion de vitesse maximale autorisée est renvoyée à la réglementation.
+  assertion dépassement_de_vitesse_km_h >= 0
+  définition délit_excès_de_vitesse_constitué égal à conducteur_de_véhicule_à_moteur et dépassement_de_vitesse_km_h >= 50
+  définition emprisonnement_excès_mois égal à si (conducteur_de_véhicule_à_moteur et dépassement_de_vitesse_km_h >= 50) alors 3 sinon 0
+  # Source : article L413-1 (LEGIARTI000051877176), voir le détail par alinéa ci-dessus.
+  définition amende_excès_de_vitesse égal à si (conducteur_de_véhicule_à_moteur et dépassement_de_vitesse_km_h >= 50) alors 3 750 € sinon 0 €
+  définition confiscation_obligatoire égal à (conducteur_de_véhicule_à_moteur et dépassement_de_vitesse_km_h >= 50) et propriétaire_du_véhicule et récidive et non décision_motivée_de_ne_pas_confisquer
+  définition montant_amende_forfaitaire_vitesse égal à si paiement_dans_le_délai_minoré alors 250 € sinon (si majoration_émise alors 600 € sinon 300 €)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL413_1:
+  depassement_50_km_h champ d'application RouteL413_1
+  depassement_49_km_h champ d'application RouteL413_1
+  confiscation_obligatoire champ d'application RouteL413_1
+  confiscation_non_obligatoire_motivee champ d'application RouteL413_1
+  amende_forfaitaire_minoree champ d'application RouteL413_1
+  amende_forfaitaire_majoree champ d'application RouteL413_1
+  amende_forfaitaire_base champ d'application RouteL413_1
+
+champ d'application TestRouteL413_1:
+  # Dépassement de 50 km/h de la vitesse maximale autorisée (valeur égale au seuil « 50 km/h ou plus ») : trois mois et 3 750 € (L. 413-1, I).
+  définition depassement_50_km_h.date_d_application égal à |2025-12-31|
+  définition depassement_50_km_h.conducteur_de_véhicule_à_moteur égal à vrai
+  définition depassement_50_km_h.dépassement_de_vitesse_km_h égal à 50
+  définition depassement_50_km_h.propriétaire_du_véhicule égal à faux
+  définition depassement_50_km_h.récidive égal à faux
+  définition depassement_50_km_h.décision_motivée_de_ne_pas_confisquer égal à faux
+  définition depassement_50_km_h.paiement_dans_le_délai_minoré égal à faux
+  définition depassement_50_km_h.majoration_émise égal à faux
+  assertion depassement_50_km_h.délit_excès_de_vitesse_constitué
+  assertion depassement_50_km_h.emprisonnement_excès_mois = 3
+  assertion depassement_50_km_h.amende_excès_de_vitesse = 3 750 €
+  # Dépassement de 49 km/h, juste en dessous du seuil : seul ce fait change.
+  définition depassement_49_km_h.date_d_application égal à |2025-12-31|
+  définition depassement_49_km_h.conducteur_de_véhicule_à_moteur égal à vrai
+  définition depassement_49_km_h.dépassement_de_vitesse_km_h égal à 49
+  définition depassement_49_km_h.propriétaire_du_véhicule égal à faux
+  définition depassement_49_km_h.récidive égal à faux
+  définition depassement_49_km_h.décision_motivée_de_ne_pas_confisquer égal à faux
+  définition depassement_49_km_h.paiement_dans_le_délai_minoré égal à faux
+  définition depassement_49_km_h.majoration_émise égal à faux
+  assertion non depassement_49_km_h.délit_excès_de_vitesse_constitué
+  assertion depassement_49_km_h.amende_excès_de_vitesse = 0 €
+  # Dépassement de 50 km/h, propriétaire du véhicule, récidive, sans décision motivée de ne pas confisquer : confiscation obligatoire (II, 1°).
+  définition confiscation_obligatoire.date_d_application égal à |2025-12-31|
+  définition confiscation_obligatoire.conducteur_de_véhicule_à_moteur égal à vrai
+  définition confiscation_obligatoire.dépassement_de_vitesse_km_h égal à 50
+  définition confiscation_obligatoire.propriétaire_du_véhicule égal à vrai
+  définition confiscation_obligatoire.récidive égal à vrai
+  définition confiscation_obligatoire.décision_motivée_de_ne_pas_confisquer égal à faux
+  définition confiscation_obligatoire.paiement_dans_le_délai_minoré égal à faux
+  définition confiscation_obligatoire.majoration_émise égal à faux
+  assertion confiscation_obligatoire.confiscation_obligatoire
+  # Même cas avec décision spécialement motivée de ne pas confisquer : seul ce fait change.
+  définition confiscation_non_obligatoire_motivee.date_d_application égal à |2025-12-31|
+  définition confiscation_non_obligatoire_motivee.conducteur_de_véhicule_à_moteur égal à vrai
+  définition confiscation_non_obligatoire_motivee.dépassement_de_vitesse_km_h égal à 50
+  définition confiscation_non_obligatoire_motivee.propriétaire_du_véhicule égal à vrai
+  définition confiscation_non_obligatoire_motivee.récidive égal à vrai
+  définition confiscation_non_obligatoire_motivee.décision_motivée_de_ne_pas_confisquer égal à vrai
+  définition confiscation_non_obligatoire_motivee.paiement_dans_le_délai_minoré égal à faux
+  définition confiscation_non_obligatoire_motivee.majoration_émise égal à faux
+  assertion non confiscation_non_obligatoire_motivee.confiscation_obligatoire
+  # Paiement dans le délai minoré : 250 € (IV). Sans paiement ni majoration : base 300 € (IV).
+  définition amende_forfaitaire_minoree.date_d_application égal à |2025-12-31|
+  définition amende_forfaitaire_minoree.conducteur_de_véhicule_à_moteur égal à faux
+  définition amende_forfaitaire_minoree.dépassement_de_vitesse_km_h égal à 0
+  définition amende_forfaitaire_minoree.propriétaire_du_véhicule égal à faux
+  définition amende_forfaitaire_minoree.récidive égal à faux
+  définition amende_forfaitaire_minoree.décision_motivée_de_ne_pas_confisquer égal à faux
+  définition amende_forfaitaire_minoree.paiement_dans_le_délai_minoré égal à vrai
+  définition amende_forfaitaire_minoree.majoration_émise égal à faux
+  assertion amende_forfaitaire_minoree.montant_amende_forfaitaire_vitesse = 250 €
+  # Majoration émise : amende forfaitaire majorée de 600 € (IV).
+  définition amende_forfaitaire_majoree.date_d_application égal à |2025-12-31|
+  définition amende_forfaitaire_majoree.conducteur_de_véhicule_à_moteur égal à faux
+  définition amende_forfaitaire_majoree.dépassement_de_vitesse_km_h égal à 0
+  définition amende_forfaitaire_majoree.propriétaire_du_véhicule égal à faux
+  définition amende_forfaitaire_majoree.récidive égal à faux
+  définition amende_forfaitaire_majoree.décision_motivée_de_ne_pas_confisquer égal à faux
+  définition amende_forfaitaire_majoree.paiement_dans_le_délai_minoré égal à faux
+  définition amende_forfaitaire_majoree.majoration_émise égal à vrai
+  assertion amende_forfaitaire_majoree.montant_amende_forfaitaire_vitesse = 600 €
+  # Ni paiement minoré ni majoration : montant de base de 300 € (IV).
+  définition amende_forfaitaire_base.date_d_application égal à |2025-12-31|
+  définition amende_forfaitaire_base.conducteur_de_véhicule_à_moteur égal à faux
+  définition amende_forfaitaire_base.dépassement_de_vitesse_km_h égal à 0
+  définition amende_forfaitaire_base.propriétaire_du_véhicule égal à faux
+  définition amende_forfaitaire_base.récidive égal à faux
+  définition amende_forfaitaire_base.décision_motivée_de_ne_pas_confisquer égal à faux
+  définition amende_forfaitaire_base.paiement_dans_le_délai_minoré égal à faux
+  définition amende_forfaitaire_base.majoration_émise égal à faux
+  assertion amende_forfaitaire_base.montant_amende_forfaitaire_vitesse = 300 €
+```

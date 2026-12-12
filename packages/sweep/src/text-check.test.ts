@@ -5,6 +5,7 @@
 import { describe, expect, test } from 'bun:test'
 import { CODES, normalizeLegalText } from '@bugdeloi/core/legi'
 import { createSql, type Db, legalArticle, legalText, legiState, schema } from '@bugdeloi/db'
+import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { type ArtSpec, AS_OF, art, CODES_FIXTURE, TEXT_B } from './fixtures.ts'
@@ -244,25 +245,10 @@ describe('readDraft : bornes', () => {
   })
 })
 
-const TEST_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://ubuntu@localhost:5432/bugdeloi_test?host=/var/run/postgresql'
-
-async function reachable(): Promise<boolean> {
-  const probe = createSql(TEST_URL, { max: 1, connect_timeout: 2 })
-  try {
-    await probe`select 1`
-    return true
-  } catch {
-    return false
-  } finally {
-    await probe.end()
-  }
-}
-
 describe('createDraftChecker sur bugdeloi_test', async () => {
-  const ok = await reachable()
+  const ok = await testDatabaseReachable()
   test.skipIf(!ok)('charge les seuls articles cités et suit leur renumérotation', async () => {
-    const client = createSql(TEST_URL, { max: 1 })
+    const client = createSql(TEST_DATABASE_URL, { max: 1 })
     const db = drizzle(client, { schema })
     const textId = CODES.CSS.id
     try {

@@ -4,7 +4,20 @@
  * et garantir zéro traceur tiers. Chaque photo conserve son crédit, son auteur et sa licence.
  */
 
-export type CodeTone = 'CGI' | 'CSS' | 'CCH' | 'INK'
+/** Teinte duotone d'un code suivi (clé de `CODES`) ; `INK` est le fond neutre des photos sans code. */
+export const CODE_TONES = ['CGI', 'CSS', 'CCH', 'CT', 'CASF', 'CR', 'CCONS', 'CMF'] as const
+export type CodeTone = (typeof CODE_TONES)[number] | 'INK'
+
+/** Vrai si `short` est un code qui a sa teinte (jetons `--code-<clé>` de `tokens.css`). */
+export function isCodeTone(short: string): short is Exclude<CodeTone, 'INK'> {
+  return (CODE_TONES as readonly string[]).includes(short)
+}
+
+/**
+ * Exposition de la photo sous une teinte claire : les photos prises de nuit ou en intérieur
+ * deviendraient presque noires une fois multipliées par la teinte, on les éclaircit donc.
+ */
+export type PhotoLift = 'medium' | 'strong'
 
 export interface PublicPhoto {
   id: string
@@ -16,6 +29,7 @@ export interface PublicPhoto {
   license: string
   sourceUrl: string
   code: CodeTone
+  lift?: PhotoLift
 }
 
 export const PUBLIC_PHOTOS = {
@@ -30,6 +44,7 @@ export const PUBLIC_PHOTOS = {
     sourceUrl:
       'https://commons.wikimedia.org/wiki/File:Palacio_Borb%C3%B3n,_Par%C3%ADs,_Francia,_2026-04-04,_DD_82-84_HDR.jpg',
     code: 'INK',
+    lift: 'strong',
   },
   hemicycle: {
     id: 'hemicycle',
@@ -41,6 +56,7 @@ export const PUBLIC_PHOTOS = {
     license: 'CC BY-SA 3.0',
     sourceUrl: 'https://commons.wikimedia.org/wiki/File:Assembl%C3%A9e_Nationale_-_H%C3%A9micycle.JPG',
     code: 'INK',
+    lift: 'strong',
   },
   bercyFinances: {
     id: 'bercyFinances',
@@ -88,6 +104,7 @@ export const PUBLIC_PHOTOS = {
     sourceUrl:
       'https://commons.wikimedia.org/wiki/File:La_biblioth%C3%A8que_de_Assembl%C3%A9e_nationale_002.jpg',
     code: 'INK',
+    lift: 'medium',
   },
 } as const satisfies Record<string, PublicPhoto>
 
@@ -100,5 +117,10 @@ export function codePhoto(codeShort: string): PublicPhoto {
   if (c === 'CGI') return PUBLIC_PHOTOS.bercyFinances
   if (c === 'CSS') return PUBLIC_PHOTOS.palaisRoyal
   if (c === 'CCH') return PUBLIC_PHOTOS.parisLogements
+  if (c === 'CT') return PUBLIC_PHOTOS.hemicycle
+  if (c === 'CASF') return PUBLIC_PHOTOS.palaisRoyal
+  if (c === 'CR') return PUBLIC_PHOTOS.palaisBourbon
+  if (c === 'CCONS') return PUBLIC_PHOTOS.bibliothequeLois
+  if (c === 'CMF') return PUBLIC_PHOTOS.bercyFinances
   return PUBLIC_PHOTOS.bibliothequeLois
 }

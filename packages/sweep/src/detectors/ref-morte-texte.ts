@@ -8,6 +8,8 @@
  * presque toujours l'article 1er d'une loi). Un numéro sans préfixe L/R/D n'est jamais cherché dans le CSS ou
  * le CCH, et un numéro à préfixe jamais dans le CGI sans désignation explicite : le préfixe suffit à
  * trancher la norme et évite les faux positifs d'un numéro cité d'un autre code.
+ * La désignation écrite après la dernière de deux citations coordonnées vaut pour les deux. Les tableaux de
+ * concordance de renumérotation ne sont pas jugés.
  * Un numéro absent de la base n'est pas jugé (il peut s'agir d'une version antérieure à LEGI).
  */
 import { legifranceArticleUrl } from '@bugdeloi/core/legi'
@@ -28,10 +30,23 @@ import type {
 } from '../types.ts'
 
 export const NAME = 'ref-morte-texte'
-export const VERSION = '1.1.1'
+export const VERSION = '1.1.2'
 
 const PREFIXED = /^[ldra]\d/
 const MAX_OCCURRENCES = 8
+
+/** En-têtes d'un tableau de concordance de renumérotation : deux cellules voisines, chacune réduite à son titre. */
+const OLD_COLUMN = /^(?:numérotation modifiée|anciennes? numérotations?|anciennes références)$/iu
+const NEW_COLUMN = /^(?:nouvelles? numérotations?|nouvelles références)$/iu
+
+/**
+ * Tableau de concordance : l'article met en regard d'anciens et de nouveaux numéros, citer un numéro qui n'a
+ * plus de version en vigueur y est attendu. Les mêmes mots dans une phrase ordinaire ne suffisent pas.
+ */
+export function isConcordanceTable(paragraphs: readonly string[]): boolean {
+  if (/^tableau de concordance$/iu.test(paragraphs[0] ?? '')) return true
+  return paragraphs.some((p, i) => OLD_COLUMN.test(p) && NEW_COLUMN.test(paragraphs[i + 1] ?? ''))
+}
 
 export function targetTextId(ctx: SweepContext, source: Version, c: TextCitation): string | null {
   const d = c.designation
@@ -55,6 +70,7 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
   // Compteurs d'occurrences (citations_*) et de couples (article citant, numéro cité) distincts (couples_*).
   const stats = {
     articles_controles: 0,
+    articles_concordance_ecartes: 0,
     citations_extraites: 0,
     ecartees_autre_norme: 0,
     ecartees_prefixe: 0,
@@ -76,6 +92,10 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
     if (options.only && !options.only.has(source.id)) continue
     if (options.codes && !options.codes.has(source.code)) continue
     stats.articles_controles++
+    if (isConcordanceTable(source.paragraphs)) {
+      stats.articles_concordance_ecartes++
+      continue
+    }
     const implicit = resolveImplicitRefs(ctx, source)
     for (const rel of implicit.relativeArticles) {
       stats.renvois_implicites_extraits++

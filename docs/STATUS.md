@@ -23,25 +23,129 @@
 | Design System (`@ui-sdk/svelte`), Site complet, MCP/WebMCP   | gemini-4-neon + gpt-6.2-sol              | ✔ fait — identité éditoriale déployée sur l’accueil, `/design-system` et les 16 pages secondaires ; textes pédagogiques sans jargon ; serveur `/api/mcp` + WebMCP                                                                                                                                                     | `apps/web`, `docs/DESIGN.md`                                                                                      |
 | J3 · CLI `bdl`, `corpus/`, CI et `/desk` en ligne            | gemini-4-neon + gpt-6.2-sol + sonnet-5-5 | ✔ fait — CLI `bdl`, `corpus/` Apache-2.0, CI `corpus-check.yml`, 3 tâches amorcées en base et `DESK_ENABLED=1` en production                                                                                                                                                                                          | `packages/cli`, `corpus/`, `.github/workflows/corpus-check.yml`, `infra/systemd/`                                 |
 | C0.4 · Rappel des ambiguïtés connues (Inria/DGFiP)           | gemini-4-neon + gpt-6.2-sol              | ✔ fait — 113 annotations extraites (`catala-examples@9e251b93`), 44 sur 25 articles en base ; témoin mécanique `2/44` (4,55 %), analyste aveugle Gemini 4 Neon **`16/44` (36,36 %)**                                                                                                                                  | `replications/c0.4/`                                                                                              |
-| J5 · Noyau IR 2026 (C0.5), falaises (C0.6) & simulateur      | gemini-4-neon + gpt-6.2-sol              | ✔ fait — CGI art. 193, 194, 197 + 1657 1 bis en Catala 1.3.2 (`14/14` tests verts, `4/4` empreintes LEGI), différentiel `10 000` foyers (`0` divergence), mutation `15/16` (`93,75 %`), rétro-traduction, **4 falaises 61 € (+6 100 %)** et simulateur `/experiences/impot-revenu`                                    | `corpus/cgi/.../noyau_ir.catala_fr`, `replications/c0.6/`, `apps/web`                                             |
+| J5 · Noyau IR 2026 (C0.5), falaises (C0.6) & simulateur      | gemini-4-neon + gpt-6.2-sol              | CGI art. 193, 194, 197 et 1657 1 bis en Catala 1.3.2. Rétro-traduction et simulateur `/experiences/impot-revenu`. Le balayage historique C0.6 porte sur les arrondis antérieurs à #283.                                                                                                                               | `corpus/cgi/.../noyau_ir.catala_fr`, `replications/c0.6/`, `apps/web`                                             |
 | Worker nocturne LEGI + balayage C0.2 (systemd timer)         | claude-sonnet-5-5 (medium)               | ✔ fait — `nightly-sync.sh` avec verrou `flock`, `bugdeloi-nightly.service/.timer` (03 h 30 Paris), installé automatiquement par `deploy.sh`                                                                                                                                                                           | `scripts/nightly-sync.sh`, `infra/systemd/`, `docs/notes/nightly-worker.md`                                       |
 | Refonte pédagogique · tâches, Kanban, Hémicycle              | claude-opus-5-5 (orchestrateur)          | ✔ fait — `/taches` liste unique, `/taches/[id]` parcours, `/live` Kanban, accueil et `/methode` refaits, événements `desk.*`                                                                                                                                                                                          | `apps/web`, `PRODUCT.md`, `docs/DESIGN.md`                                                                        |
 | J6 · Doctrine BOFiP côte à côte                              | claude-sonnet-5-5 (high) + gemini-4-neon | ✔ fait — index BOFiP (`18` articles, `29` références) affiché séparément sur `/article/[legiarti]`                                                                                                                                                                                                                    | `corpus/doctrine/`, `apps/web`                                                                                    |
 | N3 · Chaîne d’oracles YAML → Catala + rôle `oracle`          | antigravity                              | ✔ fait — validateur + générateur `#[test]` (`> Module` et `> Inclusion:`), rôle `oracle` ouvert au guichet (`/desk/next`, `/taches`), **5 articles N3 Testé** (CGI 193, 194, 197, 1657 via OpenFisca `177.1.4`, CGI 278 via BOFiP)                                                                                    | `packages/core/src/oracles.ts`, `scripts/check-oracles.ts`, `corpus/oracles/`                                     |
-| N4 · Chaîne Éprouvé + fenêtre red team 7 j (noyau IR)        | antigravity                              | ✔ fait — `scripts/check-n4.ts` + manifeste `corpus/redteam/noyau_ir.yaml` (`10 000` cas, `0` div., mutation `93,75 %`, fenêtre 7 j ouverte jusqu’au `2026-12-03`), branché dans `promote-corpus.ts`                                                                                                                   | `scripts/check-n4.ts`, `corpus/redteam/noyau_ir.yaml`                                                             |
+| N4 · Noyau IR 2026                                           | openai / gpt-6.2-sol                     | 🟠 Contesté. C0.6 : 10 000 cas sur Catala compilé face à une lecture interne, 0 écart, 15/18 mutations détectées. C0.10 élargi : 12 000 foyers face au code M, 0 écart hors tolérance, 14/16 mutations détectées.                                                                                                     | `corpus/redteam/noyau_ir.yaml`, `replications/c0.10-dgfip/AUDIT-N4.md`                                            |
 | Fiches v2, anti-ping-pong CodeRabbit & CI durcie             | antigravity                              | ✔ fait — `12` fiches N2 migrées en v2 (`23/23` fiches N2 figées), `check-corpus-pr.ts` durci (`#[test]`+`assertion`, v2, §8, oracles, N4), `.coderabbit.yaml` zéro ping-pong, CI N3 + `smoke-web.ts`, bilan des freins                                                                                                | `scripts/audit-analyses.ts`, `scripts/smoke-web.ts`, `.coderabbit.yaml`, `docs/notes/freins-production-taches.md` |
 | Garde de relecture (30/11, demande du mainteneur)            | claude-code                              | ✔ approbation CodeRabbit exigée par GitHub ; ◐ statut `coderabbit-gate` à rendre obligatoire après fusion                                                                                                                                                                                                             | `docs/notes/review-gate.md`, `scripts/review-gate.ts`                                                             |
 | Relecture indépendante (pilote, 11/12)                       | claude-opus-5-5                          | ◐ pilote : statut `independent-review-gate` informatif, `coderabbit-gate` toujours exigé ; bascule par consigne (`MODES`) après 14 jours                                                                                                                                                                              | `docs/review/`, `scripts/review-gate-independent.ts`                                                              |
 | Audit PR #63–#92, promotion prod & durcissement contributeur | antigravity                              | ✔ fait — PR #63 et #93 fusionnées, promotion prod exécutée (**383 N2 Compilé**, 436/436 tests Catala, **5 N3 Testé**, **+159 N1 Analysé**) ; `section_path` au guichet, squelette + `check` local des fiches dans `bdl.sh`, `join.txt` et contrôles N1 durcis                                                         | `apps/web/src/lib/join-text.ts`, `apps/web/src/lib/server/desk.ts`, `tools/bdl.sh`, `scripts/check-sheets.ts`     |
 | Refonte grand public « Place Publique » (façon faqt.fr)      | gemini-4-neon + gpt-6.2-sol              | ✔ fait (branche `feat/redesign-grand-public`) — identité claire et colorée (`Bricolage Grotesque` + `Figtree`), 6 photos publiques Wikimedia Commons locales créditées, `VerificationCard`, `AuthorChip`, `StageIllustration`, `/contributeurs`, parcours citoyens & tokens restants, tiroirs techniques `Disclosure` | `apps/web`, `docs/DESIGN.md`, `apps/web/.impeccable/design.json`                                                  |
 | C0.9 · Corpus IR et OpenFisca                                | codex/gpt-6.2-sol (medium)               | 1 794 foyers, 641 écarts par sortie, 2 candidats locaux                                                                                                                                                                                                                                                               | `packages/compare`, `replications/c0.9-compare/REPORT.md`                                                         |
-| C0.10 · Corpus IR et code M de la DGFiP                      | codex/gpt-6.2-sol + claude-opus-5-5      | Revenus 2025, 1 794 foyers, 508 écarts Catala–M, 170 écarts bruts OpenFisca–M, 3 candidats locaux (arrondis, jusqu’à 61 €)                                                                                                                                                                                            | `infra/mlang`, `packages/compare`, `replications/c0.10-dgfip/REPORT.md`                                           |
+| C0.10 · Corpus IR et code M de la DGFiP                      | codex/gpt-6.2-sol + claude-opus-5-5      | Revenus 2025, 1 794 foyers. Les 508 écarts historiques ont été corrigés par #283 sur ces mêmes foyers.                                                                                                                                                                                                                | `infra/mlang`, `packages/compare`, `replications/c0.10-dgfip/`                                                    |
 | CADUC · Périodes échues et montants en francs                | openai / gpt-6.2-sol (medium)            | Balayage à blanc au 09/12/2026 sur 13 946 articles du CGI, du CSS et du CCH. 223 candidats pour période échue et 16 pour des mentions monétaires en francs.                                                                                                                                                           | `packages/sweep`, `docs/notes/sweep.md`                                                                           |
 | NUMEROTATION · Notion définie ailleurs (`definitions`)       | claude-opus-5-5 + openai / gpt-6.2-sol   | Balayage à blanc avec `1.1.0` au 09/12/2026, 431 renvois résolus et 9 candidats, dont 4 d'indice moyen. La version `1.1.1` corrige les contrôles des dates et du numéro cité.                                                                                                                                         | `packages/sweep`, `docs/notes/sweep.md`                                                                           |
 
 | Chaîne du revenu disponible (FALAISE réelles) | codex/gpt-6.2-sol + claude-opus-5-5 | Plan rédigé ([note](notes/chaine-revenu-disponible.md)) ; premier incrément (paie brute → net après IR, seuil du CGI 1657) en PR #282 | `docs/notes/chaine-revenu-disponible.md` |
+| Codes CR, CCONS, CMF + cartographie du Code de la route | claude-opus-5-5 + claude-sonnet-5-5 | Codes suivis (`CODES`), simulation et ingestion mesurées dans une base isolée, balayage à blanc sur huit codes (719 candidats des nouveaux codes), cartographie du CR, site à huit teintes. Ingestion en production après fusion ([activation](notes/legi.md#activation-1)) | `packages/core`, `packages/sweep`, `apps/web`, `docs/notes/cartographie-code-de-la-route.md` |
+| Décrets et arrêtés non codifiés | OpenAI, GPT-6 | Ingestion séparée et recherche inverse sur les huit codes. Aucun chargement en production. | [Note TNC](notes/decrets-non-codifies.md) |
 
 ## Journal des décisions
+
+- 2026-12-12 — anthropic, claude-opus-5-5. Le projet fonctionne sur x86_64 comme sur arm64. Un verrou par
+  architecture pour l’image Catala et le moteur DGFiP (`image.lock.json` arm64, inchangé ;
+  `image.lock.amd64.json`, image GHCR déjà utilisée par la CI). Le runner, l’éditeur, les scripts N4 et le
+  comparateur choisissent celui de l’hôte. Contrôles sur x86_64 : `check-oracles.ts` réussit ; les 234 dossiers
+  N4 qui ont une spécification redonnent les mêmes compteurs (`run-n4.ts replay`, nouvelle commande qui échoue
+  si les mesures diffèrent des rapports) ; le binaire DGFiP est identique sur deux compilations ; les certificats C0.9 et C0.10 du dépôt
+  redonnent les mêmes mesures ; les suites Inria (C0.1) donnent les mêmes résultats par dossier. `replay` transpose l’image et le binaire épinglés, rien d’autre.
+  `bun run verify:db` lance la vérification avec une base Postgres jetable : 824 tests réussis. Avec
+  `TEST_DATABASE_URL`, une base injoignable fait échouer les tests au lieu de les ignorer. Le workflow de
+  l’image ne se déclenche plus que si la recette change : il aurait republié le tag `1.3.2` avec un autre digest.
+
+- 2026-12-12 — openai. Fusions administratives après contrôles techniques, sans avis CodeRabbit.
+  #357 `fda33eee637a8ca0772ed878ecff752365c853c5`
+  #358 `37daee7befd6e9ccb3d29c189f0b67761b7b428c`
+  R322-7 II, écart repéré par la référence aveugle gpt-6.2-sol et examiné par DeepSeek
+  V4.1 Flash via OpenCode. Ajout du cas sans changement à déclarer. Aucun niveau attribué.
+
+- 2026-12-12 — openai. Fusion de #356 `5f5ccaa6c90cc5539a333d309cbde09a8de00699`.
+  Préparation de la seconde lecture du Code de la route par gpt-6.2-sol low.
+  Les paquets utilisent le texte LEGI et la déclaration de la fiche, sans règle ni test.
+  Les familles déclarées doivent rester associées au dossier lors du rejeu.
+
+- 2026-12-12 — anthropic. N3 et N4 deviennent deux contrôles indépendants au-dessus de N2 (décision du
+  mainteneur, pour qu’aucun article ne reste bloqué faute de source). Sans cas d’oracle, N4 exige une
+  référence d’une autre famille de modèles que la traduction. Aucun niveau acquis ne change.
+- 2026-12-12 — anthropic. #355 `0ee2951ca78f4814f65155e3b1643f04eaeb7398` fusionnée par dérogation
+  administrateur.
+- 2026-12-12 — anthropic. #352 `279e5f97f7c065756c7f42ff48acc9d3a2576a23`, #353
+  `c049ff8f7a162565b2c54df7646a126bc37ed34d` et #354 `c661b1ab06bab3a85228314c9f640d35b7505f7e` fusionnées
+  par dérogation administrateur (relecture automatique CodeRabbit désactivée).
+- 2026-12-12 — anthropic. Arbitrage des écarts du Code de la route : 138 articles examinés par des agents
+  Haiku, 47 traductions corrigées, dont 23 obtiennent un dossier N4. Avis de LLM, sans relecture
+  indépendante : [note](notes/cr-arbitrage-ecarts.md).
+- 2026-12-12 — anthropic. Décision du mainteneur : la fenêtre de 7 jours de red team est supprimée.
+  N4 exige le différentiel, la mutation et aucune contestation. La red team reste ouverte sans échéance.
+  Les dossiers déjà conformes deviennent éligibles dès la promotion suivante.
+- 2026-12-12 — anthropic. #350 `ead5718ee40dbe915d30c541abde3f3119989e21` et #351
+  `bfde8ad97bdb5bba9d604a5ff0158de11b58509e` fusionnées par dérogation administrateur (oracles N3 du
+  Code de la route, sans relecture indépendante).
+- 2026-12-12 — anthropic. N3 du Code de la route : la liste NATINF (ministère de la Justice, Licence
+  Ouverte 2.0, octobre 2026) donne la classe de contravention de centaines d'articles. 176 oracles
+  ajoutés : scénario rédigé par Haiku sans voir le code, valeur attendue posée par script depuis NATINF.
+  Une sortie qui compte des amendes n'est pas une classe : le script l'avait d'abord confondue.
+  Restent à examiner : R223-4 (classe absente sur le scénario NATINF 22766).
+- 2026-12-12 — anthropic. #349 `2202d1e30371de37fdfcd980ad73ba542b03a860` fusionnée par dérogation
+  administrateur (32 derniers articles calculables du Code de la route à N2, sans relecture d'une autre
+  famille). Oracles N3 suivants écrits par Haiku d'après des pages Service Public ; un cas R415-4 mal
+  rattaché à son article a été écarté.
+- 2026-12-12 — Code de la route, openai / gpt-6.3-astra low. Fusion administrative après
+  réussite des contrôles verify et corpus-check, sans revue indépendante, de 644 traductions.
+  #342 `17fc588da485469cf2d56b86cd8b551005c6f569`
+  #340 `85c501e74f19d2d8acd194c90afb9eaf7ffb40d1`
+  #339 `26defac4418e2408343ae87e2fac449a74c9fb82`
+  #338 `c479b1891d6e64a21d6b6178086baa2e98780206`
+  #337 `bd59dda3a64d3e01249bae9194c490040d3db93e`
+  #336 `8e4d0c1b7969a2d82c3a38c8128e2c16ca5759c8`
+  #334 `5cac986ffec35b1bae676f170d11c5c3b93d2b3f`
+  R413-14, table Python distincte écrite avec accès à la traduction. 10 136 entrées,
+  1 004 aux bornes, aucun écart, sept mutations détectées sur sept. N3 et délai public
+  de sept jours restent nécessaires avant toute promotion N4.
+
+- 2026-12-12 — Code de la route, openai / gpt-6.3-astra low. Fusion administrative de
+  #333 `5e413a1f8a38ab12849cc8f9524d038afe9a9346` après réussite de verify et corpus-check,
+  sans avis CodeRabbit. Carte publique après promotion, 74 articles N2 et 1 100 N1.
+  Les dix séries #334 à #343 proposent 911 traductions supplémentaires. Le rejeu groupé
+  de développement (2 929 tests, corpus existant et deux essais écartés inclus) ne vaut
+  ni revue de fidélité ni oracle. Les cas synthétiques ont notamment révélé une omission
+  de la cession de passage dans le brouillon R415-8 et des effectifs de feux incorrects
+  dans R313-2 et R313-3. Ces trois articles sont exclus des dix séries.
+  Les 154 fiches hors périmètre restent à N1. Les 18 cas du barème Service Public
+  F31551 sur sept articles passent en isolation. Attendre la promotion avant de compter N3.
+
+- 2026-12-12 — Code de la route, openai / gpt-6.3-astra low. Dernières séries et oracles
+  fusionnés par dérogation administrateur après réussite de verify et corpus-check, sans
+  revue indépendante des PR. Les 988 traductions intégrées incluent des périmètres partiels.
+  Le programme de promotion détermine les niveaux après déploiement. Les 18 cas de sept
+  articles ne couvrent pas toutes les sorties. Appliquer Biome aux oracles YAML et aux
+  rapports JSON avant dépôt, même pour les fichiers produits par les générateurs.
+  Dossier de contestation R413-14 fusionné avec la même dérogation après réussite
+  des deux contrôles techniques. La fusion seule ne confère pas N4.
+  #347 `2f0a4e13a470ea90a3f6291f7c3cd38b638fe233`
+  #346 `fdee0181a2f130f4311671de6ccf91d35abb6fc2`
+  #341 `0b296ad7a2f4e98907f8e620f5f317e77b7db38a`
+  #343 `a46262c9ad20e9be48f8b5b68173a0e7816efb0e`
+  #335 `e03396842341ff9adc608a1bd54e190aad4983fc`
+  #345 `37ba164501edfea6cc82830f64daa95eef1713bd`
+
+- 2026-12-12 — Code de la route. Les 1 174 fiches correspondent à la projection du 12 décembre.
+  PR N1 fusionnées par dérogation administrateur après CI technique verte. Pas de relecture
+  exhaustive de fidélité des 1 158 fiches suivant le pilote. Commits de fusion
+  #332 `1f52af4ba7a669543ccb25d58dfecad3094f3a5d`
+  #331 `4a8520b1e3ff82f2a931258c5749ec991bc7bd24`
+  #330 `0df6f6173fcfc9f6c18b3ca75f8cd6c5bbae5a9c`
+  #329 `b4a819e0fb8de87e0b0d7e5b7fa52e113d672dc5`
+  #328 `7d10953b35c548e8a2b287b55eeb55a16ded54a1`
+  #327 `b3a1f4f40fba53fea446dfc590e7dfd0a704e39b`
+  #326 `314e340cdd736ef03d3a22b57edda0f69ece09d9`
+  Le dossier cr est ajouté à Clerk. Les traductions et tests synthétiques du premier lot sont issus
+  de la campagne Anthropic Haiku 5.5, intégration OpenAI gpt-6.3-astra. Les tests de L221-2
+  et L232-4 ont trouvé des écarts. Ces deux articles restent à N1. Aucune valeur d’oracle
+  n’est déduite des sorties de ces règles.
 
 - 2026-12-11 — **Relecture indépendante par une autre famille de modèles : pilote de deux semaines.**
   La limite horaire de CodeRabbit bloquait cinq PR. Deux consignes séparées (`docs/review/corpus.md`,
@@ -77,6 +181,93 @@
   ancre `"side": "base"` pour un fichier entièrement supprimé ; statut d'un commit partagé décrit pour la bascule ;
   `actions: read` conservée (périmètre minimal de la provenance des contrôles) et justifiée. Limite connue : un
   retour à un texte de consigne déjà mesuré rouvre sa période (règle manuelle : ligne datée dans la consigne).
+
+- 2026-12-11 — Accueil, mosaïque des articles. Le sigle et le titre LEGI sont visibles ensemble.
+  Les liens et les cases ouvrent la carte par sigle. Les hauteurs des libellés suivent le retour
+  à la ligne et le chargement des polices. Famille openai, gpt-6.3-astra.
+
+- 2026-12-11 — Fusions administratives après CI technique verte, avec dérogation CodeRabbit
+  demandée par le mainteneur (openai, gpt-6.3-astra). #324 `ca6d53db341e04a13a00b4632f41d85c96582fa8`,
+  #320 `b2a450e074707d1f96d5778c13a20e061ba53212`, #306 `b14669dbe77bbce310e107d8cdde6fa3a0423ab3`.
+  261 tests sur les branches réunies. Le différentiel couvre 12 000 foyers, les quatre contestations
+  N4 restent affichées. Les textes non codifiés exigent une ingestion distincte.
+  Balayage 39 sur huit codes, 37 829 articles, 26 retraits automatiques pour correction du détecteur.
+  Rejeu identique de F-2026-4118 et F-2026-4218. La mention du II de L223-1 apparaît dans R225-2
+  dès LEGIARTI000037302645@2019-01-01. Aucun marqueur II dans LEGIARTI000036749888@2018-03-30.
+  Balayage 40, 294 candidats de subdivision dont un dans le Code de la route. F-2026-4375 rejoué
+  à l’identique sur la même base (indice moyen, candidat, sans reproduction indépendante).
+
+- 2026-12-11 — **Relecture de la PR #318** (OpenAI, GPT-6). Le glossaire explique le noyau de Lean.
+  Une désignation comme « code du travail précité » reste attachée à la dernière citation.
+  Les versions des détecteurs de définitions, de décrets et de subdivisions suivent aussi ce changement.
+
+- 2026-12-11 : **Corriger 16 renvois probablement faux et situer le projet sur l'accueil.** L'étalonnage face à
+  Lexifina a relevé, chez nous, un article d'un règlement européen lu comme un article du CGI et un tableau de
+  concordance lu comme des renvois. `ref-morte-texte@1.1.2` les écarte ; le prochain balayage les retire. L'accueil
+  compare sur trois extraits sourcés (Lexifina, chiLEAN) ; les extraits externes sont épinglés à un commit, nos comptes
+  viennent de la base. Famille Anthropic, modèle déclaré `claude-sonnet-5-5`.
+
+- 2026-12-11 — #321 fusionnée en `6006cd419d43a929fd0f7f05de441580a3663444` et #317 en
+  `5a55d5b7cc208d9bdd5f243b5bb51db1a9685411` avec dérogation CodeRabbit, CI verte.
+  #318 fusionnée en `87824845601824de11948b672d6ec5f7807c10f2` avec la même dérogation.
+  Avec les deux corrections, 294 candidats et 250 contrôles incomplets, dont un seul candidat routier.
+  Sur la projection isolée à huit codes du 11/12 (37 829 articles), correction des subdivisions
+  testée sur la base de #317, de 303 à 296 candidats. Six chemins retrouvés après un tableau et
+  un contrôle incomplet de plus. [Rejeu CR](notes/cartographie-code-de-la-route.md#contre-lecture-de-trois-renvois-à-des-subdivisions).
+  Famille openai, gpt-6.3-astra.
+
+- 2026-12-11. **Dossier N4 du noyau IR contesté.** Les rapports de novembre portaient sur une
+  version antérieure. Rejeu du Catala actuel (`cba91f51bb0c`), 10 000 cas face au calcul rationnel
+  interne (0 écart) et 15/18 mutations détectées par les 23 tests Catala (83,33 %). Le code M est
+  indépendant, mais le rejeu C0.10 compte 1 794 foyers. Sur les foyers historiques, 508 écarts sont
+  classés `erreur_traduction` corrigée par #283. Neuf mesures intermédiaires coïncident à l’euro
+  après correction, avec des sorties au centime dans Catala. L’objection gèle le niveau affiché de
+  chaque article et le script de promotion transmet le drapeau Contesté.
+  Reprise #317 (openai, GPT-6). Un contre-exemple accepté maintient aussi le gel après
+  retrait de l’objection, même si le différentiel est interne. La CLI affiche alors le nombre
+  de contre-exemples acceptés. Une liste mal formée bloque le contrôle.
+  La carte et la fiche du simulateur IR lisent les rapports C0.6 et distinguent les
+  516 cas de revenu ciblés d’une couverture exhaustive des seuils.
+  Les cas d’oracle N3 et les entrées N4 (10 000 minimum et chaque seuil à ± 1 €) forment des
+  échantillons ciblés aux bornes. Le score de mutation N4 (80 % minimum) porte sur les
+  modifications essayées. Une démonstration universelle couvrirait toutes les entrées possibles.
+  Chaque résultat de test est un compte, pas une probabilité.
+  Famille OpenAI, modèle déclaré `gpt-6.2-sol`.
+
+- 2026-12-11. **PR #306, décrets et arrêtés non codifiés.** `decret-attendu@1.1.0` lit les liens
+  sortants et les visas dans le même instantané. Sans projection TNC, il garde la première délégation
+  explicite et plafonne l’indice à moyen. Une projection TNC vide rend la couverture incomplète.
+
+- 2026-12-11 — #323 fusionnée par dérogation administrative en `5a8405633068ab548aae429d1710d1f51670aef9`
+  après succès de la CI sans attendre CodeRabbit. Les administrateurs sont exemptés des protections
+  de main. Pour les autres comptes, approbation native, conversations résolues, verify, corpus-check
+  et coderabbit-gate restent exigés. Minuteries installées et premier passage sans proposition.
+  Intégration de main dans #321 (openai, gpt-6.3-astra).
+
+- 2026-12-11 : **Suivre le Code de la route, le Code de la consommation et le Code monétaire et financier.**
+  `CODES` gagne `CR` (`LEGITEXT000006074228`), `CCONS` (`LEGITEXT000006069565`) et `CMF`
+  (`LEGITEXT000006072026`), identifiants relevés dans `texte/version/` du stock DILA du 08/11. Au 11/12 :
+  1 174, 2 092 et 5 323 articles en vigueur, 27 955 versions. Le balayage reconnaît les trois codes nommés
+  dans le texte. Mesures dans une base locale isolée (la production n'est pas touchée avant la fusion, car le
+  balayage nocturne lit tous les codes en base) : 719 candidats à blanc pour les trois codes, CGI −7 et CSS +2,
+  pic de 1,57 Gio sur huit codes sous `MemoryMax=2G` (1,1 Gio sur cinq). Le site dérive ses listes de codes
+  de `CODES` et des codes chargés ; chaque code a sa teinte, et aucune vignette n'est plus fondue sur l'encre.
+  Cartographie du Code de la route : [note](notes/cartographie-code-de-la-route.md), liée depuis l'accueil et
+  `/perspectives`. Détails et ordre d'activation : [note LEGI](notes/legi.md). Famille Anthropic, modèles
+  déclarés `claude-opus-5-5` (orchestrateur) et `claude-sonnet-5-5` (site, cartographie).
+
+- 2026-12-11 — Relecture et guidage (openai, gpt-6.3-astra). CodeRabbit est réservé au
+  système de vérification et à ses consignes. Frontend et contributions ordinaires passent par une
+  revue indépendante sans CodeRabbit. La [procédure](notes/review-gate.md)
+  décrit la file GitHub et la minuterie de conseils. Première passe sur les assertions N3 (#162, #193),
+  les champs obligatoires (#306, #320) et le formatage (#303, #321). Installation locale après fusion.
+
+- 2026-12-11. **PR #320 après #321 (`6006cd41`) et #317 (`5a55d5b7`).** Maintien de
+  l’objection sur les quatre articles. La fenêtre du 26/11 précède la correction #283.
+  Les entrées du différentiel élargi sont choisies avec le calcul TypeScript interne,
+  en euros entiers. La couverture de tous les seuils et l’indépendance de la chaîne
+  restent à établir. Le simulateur conserve les chiffres C0.6 (15/18 mutants).
+  La suite C0.10 élargie mesure 14/16 sur d’autres mutations. Famille OpenAI, GPT-6.
 
 - 2026-12-10 : **Mettre en avant les outils publics sur le site.** Accueil, navigation, pied de page et
   `/perspectives` mènent à `/editeur`, `/controle`, `/impact` et `/api/v1/reference`. Le filtre de
@@ -509,6 +700,25 @@
   n° 10 a retiré F-2026-1128 (`withdrawn`) et conservé les deux autres constats SYNTAXE du code.
   Le lien Légifrance de la fiche s’ouvre dans un nouvel onglet.
 
+- 2026-12-11 — **PR #320, suivi de relecture** (OpenAI, GPT-6). Le résultat local inclut
+  l’image exécutée, sans modifier la réponse HTTP ni attribuer une image à une panne de lancement.
+  Le contrôle des assertions accepte les déclarations multilignes et traite les attributs répétés
+  sans reparcourir leur suffixe. Les 120 cas à revenu nul étaient inclus à tort dans les 4 860 cas
+  annoncés aux seuils. Cette correction de comptage ne lève pas la contestation de #317.
+
+- 2026-12-11 — **Preuves du noyau IR rejouées et garde-fous soumis à des mutants.** Sur le noyau
+  actuel : 12 000 foyers contre le code M (revenus 2025), dont 4 740 aux seuils à ± 1 € et 120 à revenu nul, 0 écart
+  au-delà des tolérances de C0.10 ; 14 mutants détectés sur 16
+  ([différentiel](../replications/c0.10-dgfip/DIFFERENTIAL-10K.md)). Le
+  [balayage euro par euro](../replications/c0.6/exhaustive-cliff-report.json) de 0 € à 1 M€ compte
+  599, 1 003 et 1 003 baisses du revenu net (célibataire, couple, couple avec deux enfants), dont une
+  par profil au seuil de 61 € ; les autres valent 1 € et viennent des arrondis du CGI 1657, 1. Ce sont
+  des comptes, pas des probabilités. Les mutants ont trouvé deux trous dans `check-corpus-pr.ts`
+  (assertion retirée d'un seul `#[test]`, texte modifié dans une traduction sans fiche), corrigés ;
+  `bun scripts/test-safeguards.ts` rejoue les mutants. La fenêtre de red team du noyau garde sa date du
+  26/11 alors que #283 a changé ses arrondis depuis : à trancher par l'orchestrateur. Famille
+  Anthropic, modèle déclaré `claude-sonnet-5-5`.
+
 | Date       | Décision                                                                                                                                                     | Raison                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-11-25 | Nom public **BugDeLoi**, dépôt `theonaciri/bugdeloi` (GitHub personnel)                                                                                      | Choix du mainteneur                                                                                                                          |
@@ -548,6 +758,13 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- TNC. Le point de « L. 123 » précède un numéro. Celui de « annexe A. Un décret… » sépare deux
+  phrases. Les conditions de la première ne modifient pas l’indice de la seconde.
+
+- Relecture du 11/12 — Compter les PR distinctes, pas les relances. Une même erreur TypeScript de
+  #306 revient dans six exécutions. Après fusion, actualiser la copie locale de la garde pour éviter
+  de relancer CodeRabbit hors du système de vérification.
 
 - Définitions : une version citée peut commencer et finir entre les projections de deux codes.
   Son texte reste nécessaire pour juger la date de son entrée en vigueur.

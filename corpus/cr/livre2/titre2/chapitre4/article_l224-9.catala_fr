@@ -1,0 +1,138 @@
+#### Article L224-9|LEGIARTI000006840993
+
+Quelle que soit sa durée, la suspension du permis de conduire ou l'interdiction de sa délivrance ordonnée par le représentant de l'Etat dans le département en application des articles L. 224-2 et L. 224-7 cesse d'avoir effet lorsque est exécutoire une décision judiciaire prononçant une mesure restrictive du droit de conduire prévue au présent titre. Les mesures administratives prévues aux articles L. 224-1 à L. 224-3 et L. 224-7 sont considérées comme non avenues en cas d'ordonnance de non-lieu ou de jugement de relaxe ou si la juridiction ne prononce pas effectivement de mesure restrictive du droit de conduire. Les modalités d'application des deux alinéas précédents sont fixées par décret en Conseil d'Etat. La durée des mesures administratives s'impute, le cas échéant, sur celle des mesures du même ordre prononcées par le tribunal.
+
+Interface `RouteL224_9@v1`.
+
+```catala
+déclaration champ d'application RouteL224_9:
+  entrée date_d_application contenu date
+  entrée mesure_administrative_en_cours contenu booléen
+  entrée mesure_judiciaire_restrictive_executoire contenu booléen
+  entrée non_lieu_ou_relaxe contenu booléen
+  entrée juridiction_prononce_mesure contenu booléen
+  entrée meme_ordre contenu booléen
+  entrée longueur_administrative_mois contenu entier
+  entrée longueur_judiciaire_mois contenu entier
+  résultat mesure_administrative_cesse contenu booléen
+  résultat mesure_administrative_non_avenue contenu booléen
+  résultat longueur_judiciaire_restante_mois contenu entier
+
+champ d'application RouteL224_9:
+  # Début de version LEGI 2001-06-01 · LEGIARTI000006840993
+  assertion date_d_application >= |2001-06-01|
+  # Article L224-9 | LEGIARTI000006840993@2001-06-01 — Une suspension ou interdiction ordonnée par le préfet (L224-2, L224-7) cesse d'avoir effet dès qu'une décision judiciaire restrictive est exécutoire (sortie mesure_administrative_cesse). Les mesures administratives de L224-1 à L224-3 et L224-7 sont non avenues en cas de non-lieu, de relaxe, ou si la juridiction ne prononce aucune mesure restrictive (sortie mesure_administrative_non_avenue). La durée administrative s'impute sur la durée judiciaire de même ordre (sortie longueur_judiciaire_restante_mois, avec zéro si l'imputation couvre la durée). Constantes : aucune, ce sont des durées saisies. TODO juridique : la notion de « même ordre » n'est pas définie dans le texte ; entrée saisie. Le zéro signifie que la mesure judiciaire est entièrement imputée, non une absence de mesure.
+  définition mesure_administrative_cesse égal à mesure_administrative_en_cours et mesure_judiciaire_restrictive_executoire
+  définition mesure_administrative_non_avenue égal à mesure_administrative_en_cours et (non_lieu_ou_relaxe ou (non juridiction_prononce_mesure))
+  définition longueur_judiciaire_restante_mois égal à si (meme_ordre et (longueur_administrative_mois >= longueur_judiciaire_mois)) alors 0 sinon (longueur_judiciaire_mois - (si meme_ordre alors longueur_administrative_mois sinon 0))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL224_9:
+  cas_sans_decision_judiciaire champ d'application RouteL224_9
+  cas_decision_judiciaire_executoire champ d'application RouteL224_9
+  cas_non_lieu champ d'application RouteL224_9
+  cas_aucune_mesure_restrictive champ d'application RouteL224_9
+  cas_imputation_egale champ d'application RouteL224_9
+  cas_imputation_depassement champ d'application RouteL224_9
+  cas_imputation_un_mois_restant champ d'application RouteL224_9
+  cas_autre_ordre champ d'application RouteL224_9
+  cas_mesure_administrative_terminee champ d'application RouteL224_9
+
+champ d'application TestRouteL224_9:
+  # Cas d'essai synthétique : mesure administrative de trois mois, décision judiciaire de six mois du même ordre non encore exécutoire : aucune cessation.
+  définition cas_sans_decision_judiciaire.date_d_application égal à |2001-06-01|
+  définition cas_sans_decision_judiciaire.mesure_administrative_en_cours égal à vrai
+  définition cas_sans_decision_judiciaire.mesure_judiciaire_restrictive_executoire égal à faux
+  définition cas_sans_decision_judiciaire.non_lieu_ou_relaxe égal à faux
+  définition cas_sans_decision_judiciaire.juridiction_prononce_mesure égal à vrai
+  définition cas_sans_decision_judiciaire.meme_ordre égal à vrai
+  définition cas_sans_decision_judiciaire.longueur_administrative_mois égal à 3
+  définition cas_sans_decision_judiciaire.longueur_judiciaire_mois égal à 6
+  assertion non cas_sans_decision_judiciaire.mesure_administrative_cesse
+  assertion non cas_sans_decision_judiciaire.mesure_administrative_non_avenue
+  assertion (cas_sans_decision_judiciaire.longueur_judiciaire_restante_mois = 3)
+  # Al. 1 : décision judiciaire restrictive exécutoire : la mesure administrative cesse d'avoir effet.
+  définition cas_decision_judiciaire_executoire.date_d_application égal à |2001-06-01|
+  définition cas_decision_judiciaire_executoire.mesure_administrative_en_cours égal à vrai
+  définition cas_decision_judiciaire_executoire.mesure_judiciaire_restrictive_executoire égal à vrai
+  définition cas_decision_judiciaire_executoire.non_lieu_ou_relaxe égal à faux
+  définition cas_decision_judiciaire_executoire.juridiction_prononce_mesure égal à vrai
+  définition cas_decision_judiciaire_executoire.meme_ordre égal à vrai
+  définition cas_decision_judiciaire_executoire.longueur_administrative_mois égal à 3
+  définition cas_decision_judiciaire_executoire.longueur_judiciaire_mois égal à 6
+  assertion cas_decision_judiciaire_executoire.mesure_administrative_cesse
+  assertion non cas_decision_judiciaire_executoire.mesure_administrative_non_avenue
+  # Al. 2 : ordonnance de non-lieu : mesure administrative non avenue.
+  définition cas_non_lieu.date_d_application égal à |2001-06-01|
+  définition cas_non_lieu.mesure_administrative_en_cours égal à vrai
+  définition cas_non_lieu.mesure_judiciaire_restrictive_executoire égal à faux
+  définition cas_non_lieu.non_lieu_ou_relaxe égal à vrai
+  définition cas_non_lieu.juridiction_prononce_mesure égal à vrai
+  définition cas_non_lieu.meme_ordre égal à vrai
+  définition cas_non_lieu.longueur_administrative_mois égal à 3
+  définition cas_non_lieu.longueur_judiciaire_mois égal à 6
+  assertion cas_non_lieu.mesure_administrative_non_avenue
+  # Al. 2 : la juridiction ne prononce pas effectivement de mesure restrictive : mesure non avenue.
+  définition cas_aucune_mesure_restrictive.date_d_application égal à |2001-06-01|
+  définition cas_aucune_mesure_restrictive.mesure_administrative_en_cours égal à vrai
+  définition cas_aucune_mesure_restrictive.mesure_judiciaire_restrictive_executoire égal à faux
+  définition cas_aucune_mesure_restrictive.non_lieu_ou_relaxe égal à faux
+  définition cas_aucune_mesure_restrictive.juridiction_prononce_mesure égal à faux
+  définition cas_aucune_mesure_restrictive.meme_ordre égal à vrai
+  définition cas_aucune_mesure_restrictive.longueur_administrative_mois égal à 3
+  définition cas_aucune_mesure_restrictive.longueur_judiciaire_mois égal à 6
+  assertion cas_aucune_mesure_restrictive.mesure_administrative_non_avenue
+  # Dernier alinéa : durée administrative égale à la durée judiciaire du même ordre : entièrement imputée.
+  définition cas_imputation_egale.date_d_application égal à |2001-06-01|
+  définition cas_imputation_egale.mesure_administrative_en_cours égal à vrai
+  définition cas_imputation_egale.mesure_judiciaire_restrictive_executoire égal à faux
+  définition cas_imputation_egale.non_lieu_ou_relaxe égal à faux
+  définition cas_imputation_egale.juridiction_prononce_mesure égal à vrai
+  définition cas_imputation_egale.meme_ordre égal à vrai
+  définition cas_imputation_egale.longueur_administrative_mois égal à 6
+  définition cas_imputation_egale.longueur_judiciaire_mois égal à 6
+  assertion (cas_imputation_egale.longueur_judiciaire_restante_mois = 0)
+  # Dernier alinéa : durée administrative supérieure à la durée judiciaire du même ordre : rien ne reste imputable.
+  définition cas_imputation_depassement.date_d_application égal à |2001-06-01|
+  définition cas_imputation_depassement.mesure_administrative_en_cours égal à vrai
+  définition cas_imputation_depassement.mesure_judiciaire_restrictive_executoire égal à faux
+  définition cas_imputation_depassement.non_lieu_ou_relaxe égal à faux
+  définition cas_imputation_depassement.juridiction_prononce_mesure égal à vrai
+  définition cas_imputation_depassement.meme_ordre égal à vrai
+  définition cas_imputation_depassement.longueur_administrative_mois égal à 8
+  définition cas_imputation_depassement.longueur_judiciaire_mois égal à 6
+  assertion (cas_imputation_depassement.longueur_judiciaire_restante_mois = 0)
+  # Dernier alinéa : cinq mois imputés sur six, un mois restant.
+  définition cas_imputation_un_mois_restant.date_d_application égal à |2001-06-01|
+  définition cas_imputation_un_mois_restant.mesure_administrative_en_cours égal à vrai
+  définition cas_imputation_un_mois_restant.mesure_judiciaire_restrictive_executoire égal à faux
+  définition cas_imputation_un_mois_restant.non_lieu_ou_relaxe égal à faux
+  définition cas_imputation_un_mois_restant.juridiction_prononce_mesure égal à vrai
+  définition cas_imputation_un_mois_restant.meme_ordre égal à vrai
+  définition cas_imputation_un_mois_restant.longueur_administrative_mois égal à 5
+  définition cas_imputation_un_mois_restant.longueur_judiciaire_mois égal à 6
+  assertion (cas_imputation_un_mois_restant.longueur_judiciaire_restante_mois = 1)
+  # Dernier alinéa : mesure judiciaire d'un autre ordre : aucune imputation.
+  définition cas_autre_ordre.date_d_application égal à |2001-06-01|
+  définition cas_autre_ordre.mesure_administrative_en_cours égal à vrai
+  définition cas_autre_ordre.mesure_judiciaire_restrictive_executoire égal à faux
+  définition cas_autre_ordre.non_lieu_ou_relaxe égal à faux
+  définition cas_autre_ordre.juridiction_prononce_mesure égal à vrai
+  définition cas_autre_ordre.meme_ordre égal à faux
+  définition cas_autre_ordre.longueur_administrative_mois égal à 3
+  définition cas_autre_ordre.longueur_judiciaire_mois égal à 6
+  assertion (cas_autre_ordre.longueur_judiciaire_restante_mois = 6)
+  # Cas d'essai synthétique : aucune mesure administrative en cours : rien à faire cesser ni déclarer non avenu.
+  définition cas_mesure_administrative_terminee.date_d_application égal à |2001-06-01|
+  définition cas_mesure_administrative_terminee.mesure_administrative_en_cours égal à faux
+  définition cas_mesure_administrative_terminee.mesure_judiciaire_restrictive_executoire égal à vrai
+  définition cas_mesure_administrative_terminee.non_lieu_ou_relaxe égal à faux
+  définition cas_mesure_administrative_terminee.juridiction_prononce_mesure égal à vrai
+  définition cas_mesure_administrative_terminee.meme_ordre égal à vrai
+  définition cas_mesure_administrative_terminee.longueur_administrative_mois égal à 3
+  définition cas_mesure_administrative_terminee.longueur_judiciaire_mois égal à 6
+  assertion non cas_mesure_administrative_terminee.mesure_administrative_cesse
+  assertion non cas_mesure_administrative_terminee.mesure_administrative_non_avenue
+```

@@ -40,15 +40,18 @@ Incréments jusqu'au
 Sous `<horodatage>/legi/global/code_et_TNC_en_vigueur/code_en_vigueur/LEGI/TEXT/`, le chemin
 comporte cinq répertoires de deux chiffres puis le CID du code. Les titres dans
 `texte/version/<LEGITEXT>.xml` confirment les identifiants de `CODES`. Relevé du 09/12/2026 sur le
-stock du 08/11 pour le CT et le CASF.
+stock du 08/11 pour le CT et le CASF, et du 11/12/2026 pour le CR, le CCONS et le CMF.
 
-| Code | LEGITEXT               | Titre DILA                                 |
-| ---- | ---------------------- | ------------------------------------------ |
-| CGI  | `LEGITEXT000006069577` | Code général des impôts                    |
-| CSS  | `LEGITEXT000006073189` | Code de la sécurité sociale                |
-| CCH  | `LEGITEXT000006074096` | Code de la construction et de l'habitation |
-| CT   | `LEGITEXT000006072050` | Code du travail                            |
-| CASF | `LEGITEXT000006074069` | Code de l'action sociale et des familles   |
+| Code  | LEGITEXT               | Titre DILA                                 |
+| ----- | ---------------------- | ------------------------------------------ |
+| CGI   | `LEGITEXT000006069577` | Code général des impôts                    |
+| CSS   | `LEGITEXT000006073189` | Code de la sécurité sociale                |
+| CCH   | `LEGITEXT000006074096` | Code de la construction et de l'habitation |
+| CT    | `LEGITEXT000006072050` | Code du travail                            |
+| CASF  | `LEGITEXT000006074069` | Code de l'action sociale et des familles   |
+| CR    | `LEGITEXT000006074228` | Code de la route                           |
+| CCONS | `LEGITEXT000006069565` | Code de la consommation                    |
+| CMF   | `LEGITEXT000006072026` | Code monétaire et financier                |
 
 Le sigle `CT` suit l'usage français (« art. L. 1221-1 CT ») et reste court comme les autres sigles.
 Le « Code du travail maritime » (`LEGITEXT000006072051`) est un autre texte, non suivi.
@@ -165,6 +168,89 @@ Les deux ensemble : 3 min 05 s et 1,24 Gio de pic. Les ajouter porterait la base
 Le CRPM ne s'ingère pas en l'état. Son dossier contient aussi l'ancien « Code rural (nouveau) »
 (`LEGITEXT000022197698`), et la lecture s'arrête sur « Identifiant du document texte inattendu ».
 La mesure ci-dessus ignore ce document par une retouche locale non conservée.
+
+## Ajout du Code de la route, du Code de la consommation et du CMF
+
+Relevé et mesures du 11/12/2026, ARM64 4 cœurs, `nice -n 19`, machine partagée (charge entre 0,7 et 3,4).
+Les trois titres viennent de `texte/version/<LEGITEXT>.xml` du stock du 08/11 : le dossier de chaque code
+ne contient qu'un document texte (pas de second LEGITEXT comme pour le CRPM). Le « Code des instruments
+monétaires et des médailles » (`LEGITEXT000006070666`) est un autre texte, non suivi.
+
+```sh
+nice -n 19 bun packages/ingest/src/cli.ts legi --codes CR,CCONS,CMF \
+  --archive ~/.cache/bugdeloi/dila/Freemium_legi_global_20261108-140000.tar.gz --incremental --dry-run --date 2026-12-11
+```
+
+Stock du 08/11 et incréments jusqu'au `LEGI_20261210-221953.tar.gz`, projection au 11/12/2026.
+
+| Code  | En vigueur au 11/12 | Hors arbre | Versions | Sections | Profondeur |   Liens |
+| ----- | ------------------: | ---------: | -------: | -------: | ---------: | ------: |
+| CR    |               1 174 |          0 |    3 155 |      315 |          6 |  51 830 |
+| CCONS |               2 092 |          9 |    6 371 |      865 |          8 |  54 322 |
+| CMF   |               5 323 |          0 |   18 429 |    2 582 |          8 | 261 457 |
+
+Aucune référence active sans XML ni placement répété. Les trois codes ensemble : simulation en 2 min 09 s
+avec un pic RSS de 0,93 Gio ; ingestion en écriture dans une base locale isolée en 3 min 56 s avec un pic
+RSS de 428 Mio. Ensemble, les trois codes ajoutent 27 955 versions et 367 609 liens, soit moins que
+le seul Code du travail.
+
+**Pourquoi ces trois codes.** Chacun contient des règles chiffrées et datées directement calculables :
+permis à points, seuils d'alcoolémie et de vitesse, poids et dimensions, périodicité du contrôle technique
+(CR, voir [la cartographie du Code de la route](cartographie-code-de-la-route.md)) ; crédit à la
+consommation et surendettement (CCONS) ; épargne réglementée et moyens de paiement (CMF).
+
+### Balayage sur huit codes
+
+Base locale isolée `bugdeloi_codes_eval` : les trois codes ingérés depuis le stock, plus les cinq codes de
+production copiés en lecture seule. Balayage à blanc, branche de ce changement (citations des trois codes
+reconnues), sous un cgroup `MemoryMax=2G` comme le service nocturne :
+
+| Passage nocturne                 | Durée |  Pic RSS |
+| -------------------------------- | ----: | -------: |
+| détecteurs par défaut            |  13 s | 1,57 Gio |
+| `--detectors renvoi-subdivision` |  10 s | 1,27 Gio |
+| `--detectors decret-attendu`     |   9 s | 1,18 Gio |
+
+Avec cinq codes, le passage par défaut culminait à 1,1 Gio : la marge sous la limite de 2 Go tombe à
+environ 440 Mio. Un neuvième code de la taille du CMF demandera de remesurer, voire de relever la limite.
+
+| Détecteur            |  CR | CCONS | CMF | Total |
+| -------------------- | --: | ----: | --: | ----: |
+| `ref-morte-liens`    |   7 |     6 |  40 |    53 |
+| `ref-morte-texte`    |  21 |     9 |  68 |    98 |
+| `numerotation`       |   0 |     1 |   0 |     1 |
+| `definitions`        |   0 |     1 |   2 |     3 |
+| `syntaxe`            |   5 |     0 |  21 |    26 |
+| `caduc`              |   6 |    11 |  83 |   100 |
+| `renvoi-subdivision` |   3 |    11 |  81 |    95 |
+| `decret-attendu`     |  36 |    72 | 235 |   343 |
+| **Total**            |  78 |   111 | 530 |   719 |
+
+Environ 720 candidats des trois codes deviendront publics au premier balayage après l'ingestion. Les codes
+déjà suivis changent peu, du fait des renvois désormais résolus vers les trois codes : CGI −7 (9 candidats
+`decret-attendu` de moins, qui seront retirés avec le motif `source_change`, et 2 candidats `REF_MORTE` de
+plus : l'article 244 bis A cite l'article L. 214-82 du CMF, abrogé le 14/03/2025) ; CSS +2 (`renvoi-subdivision`
++3 sur des renvois vers le CMF et le CCONS, `decret-attendu` −1). CCH, CT et CASF sont inchangés.
+`packages/sweep/src/citations.ts` et `implicit-refs.ts` reconnaissent désormais « code de la route »,
+« code de la consommation » et « code monétaire et financier ».
+
+### Activation
+
+Même ordre que pour le CT et le CASF. Ne pas ingérer en production avant la fusion : le balayage nocturne lit
+tous les codes présents en base, et la révision en ligne ne connaît pas encore les sigles des trois codes (ses
+constats les désigneraient par leur LEGITEXT).
+
+1. Après la fusion et le déploiement, ingérer à la main depuis la révision déployée, avant le passage de
+   la nuit, hors de la limite mémoire du service :
+
+   ```sh
+   cd ~/.local/share/bugdeloi/current
+   flock ~/.local/share/bugdeloi/deploy.lock \
+     nice bun packages/ingest/src/cli.ts legi --codes CR,CCONS,CMF --incremental
+   ```
+
+2. Laisser le balayage nocturne produire les candidats, puis contrôler `journalctl -u bugdeloi-nightly`
+   (échec et pic mémoire).
 
 ## État chargé dans Postgres
 

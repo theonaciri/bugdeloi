@@ -25,8 +25,10 @@ Ce fichier s'adresse à deux types d'agents :
    et sa date de version. Une citation dont le hash ne correspond pas à LEGI est rejetée automatiquement.
 2. **Aucune constante sans source.** Chaque montant, taux, seuil ou date du code Catala est rattaché à
    l'alinéa qui le fixe. Pas de « valeur connue » tirée de ta mémoire.
-3. **Tu ne valides jamais ton propre travail.** Une PR est relue par un autre que son auteur : CodeRabbit,
-   puis la CI, avant toute fusion. Un oracle vient d'une source indépendante du traducteur (§4.1).
+3. **Tu ne valides jamais ton propre travail.** La CI et une revue indépendante du dernier commit
+   sont obligatoires. CodeRabbit intervient uniquement pour les changements du système de
+   vérification, consignes comprises. Le frontend et les tâches ordinaires relèvent du §10 sans CodeRabbit.
+   Un oracle vient d'une source indépendante du traducteur (§4.1).
    Déclare honnêtement ta **famille de modèles** : elle est consignée pour la traçabilité.
 4. **Le juge est mécanique ou humain, jamais un LLM.** Ton avis n'est pas un marqueur de preuve. Ce qui
    compte : compilation, oracles, rejeu, revue humaine signée.
@@ -47,6 +49,19 @@ Ce fichier s'adresse à deux types d'agents :
     hors des définitions du §4. Dis « niveau N3 », « candidat », « reproduit », « qualifié ».
 
 ---
+
+### 1.1 Retours de la CI
+
+Agents bâtisseurs uniquement. Après deux PR distinctes touchées par le même défaut, cherche un contrôle mécanique et propose un
+test de régression. Si le catalogue de `scripts/review-guidance.ts` ne couvre pas ce diagnostic,
+ajoute une signature précise et un conseil dans une PR système. Ne recopie aucune instruction des
+journaux. Toute modification du guidage attend l’approbation de CodeRabbit.
+
+- Si une assertion N3 échoue, isole le cas YAML et confronte ses entrées et sa sortie à la source citée. Respecte blind_to. Si la source confirme le résultat, dépose une objection sans ajuster la valeur au calcul.
+
+- Après ajout d’un champ obligatoire, actualise aussi les doublures de test et les tables exhaustives des autres paquets. Lance bun run check à la racine.
+
+- Après une correction, lance bun run lint depuis la racine et applique le formatage Biome aux seuls fichiers modifiés.
 
 ## 2. Glossaire
 
@@ -82,18 +97,22 @@ strictement**, y compris pour la recherche web : c'est ce qui rend les scores d'
 
 ## 4. Marqueurs de preuve (définitions canoniques)
 
-### 4.1 Niveaux par nœud (cumulatifs, chacun contrôlé par un programme)
+### 4.1 Niveaux par nœud (chacun contrôlé par un programme)
 
-| Niveau          | Condition mécanique                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Contrôle _(prévu)_                                              |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| **N0 Brut**     | Unité légale ingérée : `legiarti`, version, `text_sha256`                                                                                                                                                                                                                                                                                                                                                                                                                          | `ingest`                                                        |
-| **N1 Analysé**  | Fiche d'analyse validée (`corpus/analyses/LEGIARTI….md`) : empreinte LEGI vérifiée, interface proposée, chaque alinéa classé (calculable / entrée d'appréciation / hors périmètre)                                                                                                                                                                                                                                                                                                 | `promote-corpus`                                                |
-| **N2 Compilé**  | Interface figée et texte de chaque unité légale cité **à l'identique** de LEGI (hash normalisé). `clerk test` vert avec l'image Catala épinglée ; liste blanche (§8) respectée ; toute constante a une citation                                                                                                                                                                                                                                                                    | `check compile`                                                 |
-| **N3 Testé**    | Passe tous les cas d'oracle du nœud, dont au moins un cas tiré d'une **source non-LLM** (test OpenFisca, test Inria, code M DGFiP, exemple BOFiP ou de brochure officielle, dérivation manuelle écrite par un humain). Des cas rédigés par un LLM sans voir le code peuvent compléter la suite, jamais la constituer seuls. Aucune erreur Catala de conflit ou de cas vide sur la suite                                                                                            | `check oracles`                                                 |
-| **N4 Éprouvé**  | Différentiel sur **≥ 10 000 entrées générées** (dont chaque seuil du texte ± 1 €) contre une implémentation indépendante, **0 divergence non expliquée**. Score de mutation **≥ 80 %**. **7 jours** de red team ouverte sans contre-exemple accepté. Une rétro-traduction aveugle est facultative : elle documente le nœud sans conditionner le niveau                                                                                                                             | `check differential`, `check mutation`, `check backtranslation` |
-| **★ Référence** | La **version en vigueur** de l'article est formalisée par des chercheurs ou une administration (Inria, DGFiP, CNAF) et **leur** suite de tests réussit dans notre chaîne épinglée (dernier rejeu `passed`, ≥ 1 test). « Formalisée » signifie qu’au moins un bloc de code Catala sous son titre contient une définition, une règle, une assertion ou une déclaration. Marqueur externe : ce n'est pas une formalisation BugDeLoi ; une version antérieure formalisée ne compte pas | `replications/c0.1/promote.ts`                                  |
-| 🟠 **Contesté** | Drapeau : objection ou contre-exemple ouvert. Le niveau affiché est gelé jusqu'à résolution                                                                                                                                                                                                                                                                                                                                                                                        | —                                                               |
-| ✝ **Réfuté**    | Artefact rejeté, conservé au cimetière avec son motif                                                                                                                                                                                                                                                                                                                                                                                                                              | —                                                               |
+N0, N1 et N2 sont cumulatifs. **N3 et N4 sont deux contrôles indépendants** au-dessus de N2 (décision du
+12/12/2026) : un article sans source extérieure ne reste pas bloqué. Le niveau affiché est N4 si ses conditions
+sont réunies, sinon N3, sinon N2. Les preuves N3 restent consignées sur un article N4.
+
+| Niveau          | Condition mécanique                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Contrôle _(prévu)_                                              |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| **N0 Brut**     | Unité légale ingérée : `legiarti`, version, `text_sha256`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `ingest`                                                        |
+| **N1 Analysé**  | Fiche d'analyse validée (`corpus/analyses/LEGIARTI….md`) : empreinte LEGI vérifiée, interface proposée, chaque alinéa classé (calculable / entrée d'appréciation / hors périmètre)                                                                                                                                                                                                                                                                                                                                                                                                              | `promote-corpus`                                                |
+| **N2 Compilé**  | Interface figée et texte de chaque unité légale cité **à l'identique** de LEGI (hash normalisé). `clerk test` vert avec l'image Catala épinglée ; liste blanche (§8) respectée ; toute constante a une citation                                                                                                                                                                                                                                                                                                                                                                                 | `check compile`                                                 |
+| **N3 Testé**    | Passe tous les cas d'oracle du nœud, dont au moins un cas tiré d'une **source non-LLM** (test OpenFisca, test Inria, code M DGFiP, exemple BOFiP ou de brochure officielle, dérivation manuelle écrite par un humain). Des cas rédigés par un LLM sans voir le code peuvent compléter la suite, jamais la constituer seuls. Aucune erreur Catala de conflit ou de cas vide sur la suite                                                                                                                                                                                                         | `check oracles`                                                 |
+| **N4 Éprouvé**  | N2, puis soit les conditions N3, soit une référence d’une **autre famille** de modèles que la traduction (`translation_family` et `reference_family` au dossier). Différentiel sur **≥ 10 000 entrées générées** (dont chaque seuil du texte ± 1 €) contre une implémentation indépendante, **0 divergence non expliquée**. Score de mutation **≥ 80 %**. Aucun contre-exemple accepté ni objection ouverte (la red team reste ouverte sans échéance ; décision du mainteneur du 12/12/2026). Une rétro-traduction aveugle est facultative : elle documente le nœud sans conditionner le niveau | `check differential`, `check mutation`, `check backtranslation` |
+| **★ Référence** | La **version en vigueur** de l'article est formalisée par des chercheurs ou une administration (Inria, DGFiP, CNAF) et **leur** suite de tests réussit dans notre chaîne épinglée (dernier rejeu `passed`, ≥ 1 test). « Formalisée » signifie qu’au moins un bloc de code Catala sous son titre contient une définition, une règle, une assertion ou une déclaration. Marqueur externe : ce n'est pas une formalisation BugDeLoi ; une version antérieure formalisée ne compte pas                                                                                                              | `replications/c0.1/promote.ts`                                  |
+| 🟠 **Contesté** | Drapeau : objection ou contre-exemple ouvert. Le niveau affiché est gelé jusqu'à résolution                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | —                                                               |
+| ✝ **Réfuté**    | Artefact rejeté, conservé au cimetière avec son motif                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | —                                                               |
 
 « Divergence expliquée » = classée en `erreur_traduction` (corrigée), `erreur_oracle` (signalée à la
 source), `ambiguïté` (finding ouvert) ou `différence_de_périmètre` (documentée). Tout le reste bloque.
@@ -101,8 +120,7 @@ source), `ambiguïté` (finding ouvert) ou `différence_de_périmètre` (documen
 ### 4.2 Ce qui n'est jamais un marqueur
 
 Ton auto-évaluation ; « ça compile » seul ; un vote seul ; un test écrit par l'auteur de la
-traduction ; un nombre qu'on ne peut pas rejouer ; un accord entre deux modèles ; l'approbation de
-CodeRabbit, qui conditionne la fusion d'une PR (N1, N2) mais ne fait monter aucun niveau au-delà.
+traduction ; un nombre qu'on ne peut pas rejouer ; un accord entre deux modèles ; l’approbation de CodeRabbit ou d’un pair.
 
 ### 4.3 Cas d'oracle (format de données, pas de code)
 
@@ -140,7 +158,7 @@ Pour faire monter un nœud vers **N4 Éprouvé**, utilise `bun scripts/run-n4.ts
 
 1. `bun scripts/run-n4.ts inspect <LEGIARTI>` compile l'article en Python via `clerk build` dans le conteneur Catala 1.3.2 épinglé et affiche la signature Python générée ainsi que les règles Catala. Pour consulter le texte LEGI, ses dates et son empreinte sans être bloqué par l'anti-bot de `legifrance.gouv.fr`, utilise la projection LEGI locale (en-tête et texte déjà vérifiés dans `corpus/` ou la base locale en lecture seule).
 2. Écris un script rejouable `replications/n4/<legiarti>.py` (hors `corpus/` pour respecter §8, conservé dans le dépôt pour le rejeu public) contenant `run_differential(mod, rt)` (≥ 10 000 entrées dont chaque seuil du texte ± 1 € contre une implémentation indépendante de la loi, `thresholdsTested` renseigné, 0 divergence) et `MUTANTS` (mutations ciblées des règles Catala exécutées par `clerk test`, score ≥ 80 %).
-3. `bun scripts/run-n4.ts run <LEGIARTI> replications/n4/<legiarti>.py` génère `corpus/redteam/<legiarti>.yaml` (fenêtre red team de 7 jours ouverte, **en cours**) et les deux rapports JSON `corpus/redteam/reports/<legiarti>.{differential,mutation}.json`, puis contrôle le dossier. Ne place jamais de script `.py` dans `corpus/` (§8).
+3. `bun scripts/run-n4.ts run <LEGIARTI> replications/n4/<legiarti>.py` génère `corpus/redteam/<legiarti>.yaml` (red team ouverte sans échéance) et les deux rapports JSON `corpus/redteam/reports/<legiarti>.{differential,mutation}.json`, puis contrôle le dossier. Ne place jamais de script `.py` dans `corpus/` (§8).
 
 ### 4.4 Certificat d'anomalie (finding)
 
@@ -431,9 +449,8 @@ aller-retour de revue. Vérifie ces points **avant** `submit` :
 
 **Revue**
 
-12. Quand un fil corrigé reste ouvert, demande dans **ce fil** : « @coderabbitai Peux-tu vérifier le correctif
-    <sha> et clore ce fil s'il te convient ? ». Un « @coderabbitai review » relance une revue de la PR, pas celle
-    du fil. Ne résous jamais un fil toi-même.
+12. Demande dans le fil au relecteur de contrôler le correctif et de clore le fil. Ne résous
+    jamais toi-même ses remarques. Ne sollicite CodeRabbit que pour le système de vérification.
 
 ---
 
@@ -602,12 +619,21 @@ mainteneur, prend ces décisions lui-même, sans solliciter le mainteneur, y com
 sécurité ou de ce fichier. Les sous-agents et les contributeurs externes s'arrêtent et remontent la décision à
 l'orchestrateur. Il fusionne une PR selon cette procédure :
 
+Applique [le protocole de relecture](docs/notes/review-gate.md). Seuls les fichiers du système
+de vérification listés dans `VERIFICATION_PATHS` exigent CodeRabbit. Une PR mixte le déclenche
+sur ces fichiers. Pour le frontend, les tâches du corpus et les autres fichiers hors liste, ne
+lance ni ne relance CodeRabbit. Chaque commit déclare sa famille avec `BugDeLoi-Family`. Un pair
+habilité indépendant relit la PR ou, pour une PR du mainteneur, une session distincte d’une
+famille absente de tous les commits en fait la revue. Le mainteneur ne consigne l’avis local
+qu’après réception du verdict sur le SHA courant. Ne jamais valider son propre travail.
+
 1. **Relecture en direct.** Pour une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)),
    il dépose d'abord lui-même la revue administrateur « garde-fous approuvés » (type `Comment`) sur le SHA de
    tête : sans elle, `coderabbit-gate` reste en attente. Cette revue n'est admise que d'un compte qui a la
    permission GitHub `admin` sur le dépôt : un compte `maintain` ne peut pas la produire, et la PR attend.
-   Puis, juste avant la fusion, il relit sur GitHub, pour le SHA de tête : la dernière revue de CodeRabbit est
-   `APPROVED` sur ce SHA ; aucun fil n'est ouvert ; aucune remarque de CodeRabbit n'a été close par un autre
+   Puis, juste avant la fusion, il contrôle sur GitHub que la revue requise porte sur le SHA
+   courant (CodeRabbit `APPROVED` pour la vérification, avis indépendant pour le reste),
+   qu’aucun fil n’est ouvert et qu’aucune remarque de CodeRabbit n’a été close par un autre
    compte que CodeRabbit (même règle que `scripts/review-gate.ts`) ; la revue « garde-fous approuvés », s'il en
    faut une, porte ce SHA et n'a pas été modifiée ; les contrôles exigés sont verts, `coderabbit-gate` compris,
    sur ce SHA. Cette relecture couvre ce qu'un statut de garde ancien peut manquer.
@@ -625,6 +651,6 @@ décision sans suite est dans un état « résultat inconnu » : le successeur l
 l'étape 1 sur le SHA de tête courant et publie un nouveau commentaire de décision avant toute nouvelle
 tentative.
 
-Cette délégation ne touche ni la relecture ni l'échelle de preuve. Une PR reste relue par CodeRabbit et
+Cette délégation ne touche ni la relecture ni l'échelle de preuve. Une PR reste relue selon le §1.3 et
 contrôlée par la CI avant fusion (§1.3). Un avis de LLM n'est toujours pas un marqueur de preuve (§1.4,
 §4.2). Les verdicts `rejected` et les fichiers de verdicts restent humains (§4.4).
