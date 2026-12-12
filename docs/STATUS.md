@@ -44,6 +44,10 @@
 
 ## Journal des décisions
 
+- 2026-12-12 — anthropic. #349 `2202d1e30371de37fdfcd980ad73ba542b03a860` fusionnée par dérogation
+  administrateur (32 derniers articles calculables du Code de la route à N2, sans relecture d'une autre
+  famille). Oracles N3 suivants écrits par Haiku d'après des pages Service Public ; un cas R415-4 mal
+  rattaché à son article a été écarté.
 - 2026-12-12 — Code de la route, openai / gpt-6.3-astra low. Fusion administrative après
   réussite des contrôles verify et corpus-check, sans revue indépendante, de 644 traductions.
   #342 `17fc588da485469cf2d56b86cd8b551005c6f569`
