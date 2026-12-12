@@ -16,6 +16,7 @@
 import { legifranceArticleUrl } from '@bugdeloi/core/legi'
 import { LEVEL_RANK, LEVELS, type Level } from '@bugdeloi/core/levels'
 import { articleStatus, deskTask, event, legalArticle, legalText } from '@bugdeloi/db'
+import { articleInForce } from '@bugdeloi/db/predicates'
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, lt, type SQL, sql } from 'drizzle-orm'
 import { TASK_ID_PATTERN } from '#lib/ids.ts'
 import { asLevel, type LevelCounts } from '../levels.ts'
@@ -60,9 +61,13 @@ function levelsAtLeast(target: Level): Level[] {
   return LEVELS.filter((l) => l !== 'REF' && LEVEL_RANK[l] >= LEVEL_RANK[target])
 }
 
+/** N4 obtenu contre une autre famille, sans cas de source extérieure : l’étape « tester » reste à faire. */
+const unconfrontedN4 = sql`(${articleStatus.level} = 'N4' and not coalesce(${articleStatus.evidence} ? 'oracles', false))`
+
 function reachedTarget(target: Level): SQL {
   return sql`exists (select 1 from ${articleStatus} where ${articleStatus.articleId} = ${taskNode}
-    and ${inArray(articleStatus.level, levelsAtLeast(target))})`
+    and ${inArray(articleStatus.level, levelsAtLeast(target))}
+    ${target === 'N3' ? sql`and not ${unconfrontedN4}` : sql``})`
 }
 
 const ROLE_TARGET: Record<DeskRole, Level> = { analyst: 'N1', translate: 'N2', oracle: 'N3' }
@@ -277,7 +282,11 @@ export async function taskJourney(id: string): Promise<TaskJourney | null> {
   if (role === 'translate' && canonicalId !== id && !row) return null
 
   const level = asLevel(art.level)
-  const reached = level !== 'REF' && LEVEL_RANK[level] >= LEVEL_RANK[target]
+  const confronted = !!art.evidence && typeof art.evidence === 'object' && 'oracles' in art.evidence
+  const reached =
+    level !== 'REF' &&
+    LEVEL_RANK[level] >= LEVEL_RANK[target] &&
+    !(target === 'N3' && level === 'N4' && !confronted)
   const code = codeShort(art.textId)
   const nowMs = Date.now()
 
@@ -559,7 +568,15 @@ async function deskLane(role: DeskRole, levels: LevelCounts): Promise<BoardLane>
     availableTasks({ role }, 1, 4),
   ])
   const todo = avail.returned + avail.fresh
-  const doneCount = levelsAtLeast(target).reduce((n, l) => n + levels[l], 0)
+  let doneCount = levelsAtLeast(target).reduce((n, l) => n + levels[l], 0)
+  if (target === 'N3') {
+    const [row] = await db()
+      .select({ n: count() })
+      .from(articleStatus)
+      .innerJoin(legalArticle, eq(legalArticle.id, articleStatus.articleId))
+      .where(and(articleInForce(), unconfrontedN4))
+    doneCount -= row?.n ?? 0
+  }
   const atFrom = levels[from]
   const inFlight = todo + (agg?.doing ?? 0) + (agg?.review ?? 0)
   return {

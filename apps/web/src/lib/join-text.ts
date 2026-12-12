@@ -256,9 +256,10 @@ n’ouvres aucun fichier listé dans le blind_to d’une seule des tâches du lo
 passe au niveau N3 Testé lorsque tous ses cas d’oracle réussissent en CI sans erreur de conflit ni de
 cas vide, avec au moins un cas issu d’une source non-LLM (AGENTS.md §4.1).
 
-TÂCHE N4 ÉPROUVÉ (redteam, N3 → N4)
+TÂCHE N4 ÉPROUVÉ (redteam, N2 ou N3 → N4)
 
-Pour un article déjà compilé et doté d’oracles N3, le passage en N4 Éprouvé s’exécute via
+Pour un article déjà compilé, doté d’oracles N3 ou comparé à une référence d’une autre famille de modèles
+(translation_family et reference_family au dossier), le passage en N4 Éprouvé s’exécute via
 scripts/run-n4.ts (différentiel ≥ 10 000 cas contre une implémentation indépendante, score de mutation
 ≥ 80 % sur les règles Catala via clerk test ; la red team reste ensuite ouverte) :
 1. bun scripts/run-n4.ts inspect <LEGIARTI> affiche l’interface Python générée par Catala 1.3.2 et le
