@@ -17,6 +17,7 @@ déclaration champ d'application RouteR223_8:
   entrée date_constat contenu date
   entrée assiduite_respectee contenu booléen
   entrée date_fin_stage contenu date
+  entrée date_delivrance_attestation contenu optionnel de date
   entrée date_transmission_attestation contenu optionnel de date
   entrée stage_art_L223_6 contenu booléen
   entrée points_actuels contenu entier
@@ -30,12 +31,13 @@ déclaration champ d'application RouteR223_8:
   entrée jours_ouvrables_depuis_sollicitation contenu entier
   entrée jour_ouvrable_completion contenu optionnel de entier
   interne echeance_transmission contenu date
-  interne droit_a_recuperation contenu booléen
+  interne stage_ouvrant_droit contenu booléen
   résultat attestation_due contenu booléen
   résultat etat_transmission_attestation contenu EtatDelaiR223_8
   résultat points_apres_recuperation contenu entier
   résultat etat_reconstitution contenu EtatDelaiR223_8
   résultat date_effet_reconstitution contenu optionnel de date
+  résultat date_depart_delai_pieces contenu optionnel de date
   résultat etat_transmission_pieces contenu EtatDelaiR223_8
   résultat etat_completion_pieces contenu EtatDelaiR223_8
   résultat demande_rejetee contenu booléen
@@ -44,8 +46,11 @@ champ d'application RouteR223_8:
   # Début de version LEGI 2026-01-02 · LEGIARTI000053304270
   assertion date_d_application >= |2026-01-02|
   # `date_constat` est le jour où l'on évalue la situation. Chaque acte garde sa propre date, `Absent` tant qu'il n'est pas accompli. SansObjet : le délai ne s'applique pas. NonOuvert : il ne court pas encore. EnCours : il court et l'acte reste à faire. Respecte : acte accompli à temps. Depasse : acte tardif, ou absent après l'échéance.
-  # Concordance des entrées : le stage est terminé et un acte accompli l'a été au plus tard le jour du constat ; la reconstitution suit la réception de l'attestation.
+  # Concordance des entrées : le stage est terminé et un acte accompli l'a été au plus tard le jour du constat ; l'attestation est délivrée avant d'être transmise, reçue ou jointe aux pièces ; la reconstitution suit sa réception.
   assertion date_fin_stage <= date_constat
+  assertion selon date_delivrance_attestation sous forme
+    -- Présent contenu date_de_l_acte : date_de_l_acte <= date_constat
+    -- Absent : vrai
   assertion selon date_transmission_attestation sous forme
     -- Présent contenu date_de_l_acte : date_de_l_acte <= date_constat
     -- Absent : vrai
@@ -55,6 +60,20 @@ champ d'application RouteR223_8:
   assertion selon date_reconstitution sous forme
     -- Présent contenu date_de_l_acte : date_de_l_acte <= date_constat
     -- Absent : vrai
+  assertion selon date_transmission_attestation sous forme
+    -- Présent contenu date_de_l_acte : (
+      selon date_delivrance_attestation sous forme
+      -- Présent contenu date_delivrance : date_delivrance <= date_de_l_acte
+      -- Absent : faux
+    )
+    -- Absent : vrai
+  assertion selon date_reception_attestation sous forme
+    -- Présent contenu date_de_l_acte : (
+      selon date_delivrance_attestation sous forme
+      -- Présent contenu date_delivrance : date_delivrance <= date_de_l_acte
+      -- Absent : faux
+    )
+    -- Absent : vrai
   assertion selon date_reconstitution sous forme
     -- Présent contenu date_de_l_acte : (
       selon date_reception_attestation sous forme
@@ -63,7 +82,7 @@ champ d'application RouteR223_8:
     )
     -- Absent : vrai
   assertion selon jour_ouvrable_transmission_pieces sous forme
-    -- Présent contenu jour_de_l_acte : jour_de_l_acte <= jours_ouvrables_depuis_reference
+    -- Présent contenu jour_de_l_acte : date_delivrance_attestation != Absent et jour_de_l_acte <= jours_ouvrables_depuis_reference
     -- Absent : vrai
   assertion selon jour_ouvrable_completion sous forme
     -- Présent contenu jour_de_l_acte : jour_de_l_acte <= jours_ouvrables_depuis_sollicitation
@@ -80,13 +99,13 @@ champ d'application RouteR223_8:
       -- Absent : (si date_constat <= echeance_transmission alors EnCours sinon Depasse)
     )
   # Article R223-8, II : l'attestation du stage du quatrième alinéa de L. 223-6 ouvre droit à la récupération de points.
-  définition droit_a_recuperation égal à attestation_due et stage_art_L223_6
-  # Article R223-8, II : « quatre points dans la limite du plafond affecté au permis ».
-  définition points_apres_recuperation égal à si droit_a_recuperation alors (si (points_actuels + 4) > plafond_points alors plafond_points sinon (points_actuels + 4)) sinon points_actuels
+  définition stage_ouvrant_droit égal à attestation_due et stage_art_L223_6
+  # Article R223-8, II : « quatre points dans la limite du plafond affecté au permis ». C'est « l'attestation délivrée » qui y donne droit.
+  définition points_apres_recuperation égal à si stage_ouvrant_droit et date_delivrance_attestation != Absent alors (si (points_actuels + 4) > plafond_points alors plafond_points sinon (points_actuels + 4)) sinon points_actuels
   # Article R223-8, III : reconstitution dans un mois à compter de la réception de l'attestation qui ouvre droit aux points. Le délai ne court pas tant que le préfet n'a rien reçu.
   # TODO juridique : le texte ne dit ni si le jour anniversaire est compris, ni quel jour retenir quand il n'existe pas le mois suivant ; lecture retenue : jour compris, ramené au dernier jour du mois (réception le 31 janvier 2026, échéance le 28 février 2026).
   définition etat_reconstitution égal à
-    si non droit_a_recuperation alors SansObjet
+    si non stage_ouvrant_droit alors SansObjet
     sinon (
       selon date_reception_attestation sous forme
       -- Présent contenu date_reception : (
@@ -100,15 +119,23 @@ champ d'application RouteR223_8:
     )
   # Article R223-8, III : la reconstitution « prend effet le lendemain de la dernière journée de stage », quelle que soit sa date. `Absent` tant qu'elle n'est pas faite, ou sans droit à récupération.
   définition date_effet_reconstitution égal à
-    si droit_a_recuperation alors (
+    si stage_ouvrant_droit alors (
       selon date_reconstitution sous forme
       # « le lendemain », Article R223-8, III.
       -- Présent contenu date_de_l_acte : Présent contenu (date_fin_stage + 1 jour)
       -- Absent : Absent
     ) sinon Absent
+  # Article R223-8, IV : le délai part de la fin du stage, « ou de la date de délivrance de l'attestation de stage, si celle-ci est postérieure ». Sans attestation délivrée, il n'a pas encore de point de départ. `jours_ouvrables_depuis_reference` se compte depuis cette date.
+  définition date_depart_delai_pieces égal à
+    si attestation_due et cas_art_R223_4 alors (
+      selon date_delivrance_attestation sous forme
+      -- Présent contenu date_delivrance : Présent contenu (si date_delivrance > date_fin_stage alors date_delivrance sinon date_fin_stage)
+      -- Absent : Absent
+    ) sinon Absent
   # Article R223-8, IV : dans le cas de l'article R. 223-4, attestation et pièces transmises « dans un délai de quinze jours ouvrables ».
   définition etat_transmission_pieces égal à
     si non (attestation_due et cas_art_R223_4) alors SansObjet
+    sinon si date_delivrance_attestation = Absent alors NonOuvert
     sinon (
       selon jour_ouvrable_transmission_pieces sous forme
       # « quinze jours ouvrables », Article R223-8, IV.
@@ -160,6 +187,11 @@ déclaration champ d'application TestRouteR223_8:
   reconstitution_attestation_non_recue champ d'application RouteR223_8
   reconstitution_jour_de_reception champ d'application RouteR223_8
   constat_jour_de_fin_de_stage champ d'application RouteR223_8
+  pieces_attestation_non_delivree champ d'application RouteR223_8
+  pieces_attestation_delivree_apres_stage champ d'application RouteR223_8
+  pieces_attestation_delivree_avant_fin_stage champ d'application RouteR223_8
+  pieces_evaluees_le_jour_meme champ d'application RouteR223_8
+  attestation_transmise_jour_de_delivrance champ d'application RouteR223_8
   completion_evaluee_le_jour_meme champ d'application RouteR223_8
 
 champ d'application TestRouteR223_8:
@@ -168,6 +200,7 @@ champ d'application TestRouteR223_8:
   définition attestation_quinze_jours.date_constat égal à |2026-04-01|
   définition attestation_quinze_jours.assiduite_respectee égal à vrai
   définition attestation_quinze_jours.date_fin_stage égal à |2026-01-10|
+  définition attestation_quinze_jours.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition attestation_quinze_jours.date_transmission_attestation égal à Présent contenu |2026-01-25|
   définition attestation_quinze_jours.stage_art_L223_6 égal à vrai
   définition attestation_quinze_jours.points_actuels égal à 6
@@ -190,6 +223,7 @@ champ d'application TestRouteR223_8:
   définition attestation_seize_jours.date_constat égal à |2026-04-01|
   définition attestation_seize_jours.assiduite_respectee égal à vrai
   définition attestation_seize_jours.date_fin_stage égal à |2026-01-10|
+  définition attestation_seize_jours.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition attestation_seize_jours.date_transmission_attestation égal à Présent contenu |2026-01-26|
   définition attestation_seize_jours.stage_art_L223_6 égal à vrai
   définition attestation_seize_jours.points_actuels égal à 6
@@ -208,6 +242,7 @@ champ d'application TestRouteR223_8:
   définition attestation_non_transmise_quinze_jours.date_constat égal à |2026-01-25|
   définition attestation_non_transmise_quinze_jours.assiduite_respectee égal à vrai
   définition attestation_non_transmise_quinze_jours.date_fin_stage égal à |2026-01-10|
+  définition attestation_non_transmise_quinze_jours.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition attestation_non_transmise_quinze_jours.date_transmission_attestation égal à Absent
   définition attestation_non_transmise_quinze_jours.stage_art_L223_6 égal à vrai
   définition attestation_non_transmise_quinze_jours.points_actuels égal à 6
@@ -226,6 +261,7 @@ champ d'application TestRouteR223_8:
   définition attestation_non_transmise_seize_jours.date_constat égal à |2026-01-26|
   définition attestation_non_transmise_seize_jours.assiduite_respectee égal à vrai
   définition attestation_non_transmise_seize_jours.date_fin_stage égal à |2026-01-10|
+  définition attestation_non_transmise_seize_jours.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition attestation_non_transmise_seize_jours.date_transmission_attestation égal à Absent
   définition attestation_non_transmise_seize_jours.stage_art_L223_6 égal à vrai
   définition attestation_non_transmise_seize_jours.points_actuels égal à 6
@@ -244,6 +280,7 @@ champ d'application TestRouteR223_8:
   définition non_assidu_sans_obligation.date_constat égal à |2026-04-01|
   définition non_assidu_sans_obligation.assiduite_respectee égal à faux
   définition non_assidu_sans_obligation.date_fin_stage égal à |2026-01-10|
+  définition non_assidu_sans_obligation.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition non_assidu_sans_obligation.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition non_assidu_sans_obligation.stage_art_L223_6 égal à vrai
   définition non_assidu_sans_obligation.points_actuels égal à 6
@@ -266,6 +303,7 @@ champ d'application TestRouteR223_8:
   définition recuperation_quatre_points.date_constat égal à |2026-04-01|
   définition recuperation_quatre_points.assiduite_respectee égal à vrai
   définition recuperation_quatre_points.date_fin_stage égal à |2026-01-10|
+  définition recuperation_quatre_points.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition recuperation_quatre_points.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition recuperation_quatre_points.stage_art_L223_6 égal à vrai
   définition recuperation_quatre_points.points_actuels égal à 6
@@ -286,6 +324,7 @@ champ d'application TestRouteR223_8:
   définition recuperation_plafonnee_huit_points.date_constat égal à |2026-04-01|
   définition recuperation_plafonnee_huit_points.assiduite_respectee égal à vrai
   définition recuperation_plafonnee_huit_points.date_fin_stage égal à |2026-01-10|
+  définition recuperation_plafonnee_huit_points.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition recuperation_plafonnee_huit_points.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition recuperation_plafonnee_huit_points.stage_art_L223_6 égal à vrai
   définition recuperation_plafonnee_huit_points.points_actuels égal à 8
@@ -304,6 +343,7 @@ champ d'application TestRouteR223_8:
   définition recuperation_plafonnee_neuf_points.date_constat égal à |2026-04-01|
   définition recuperation_plafonnee_neuf_points.assiduite_respectee égal à vrai
   définition recuperation_plafonnee_neuf_points.date_fin_stage égal à |2026-01-10|
+  définition recuperation_plafonnee_neuf_points.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition recuperation_plafonnee_neuf_points.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition recuperation_plafonnee_neuf_points.stage_art_L223_6 égal à vrai
   définition recuperation_plafonnee_neuf_points.points_actuels égal à 9
@@ -322,6 +362,7 @@ champ d'application TestRouteR223_8:
   définition sans_stage_L223_6.date_constat égal à |2026-04-01|
   définition sans_stage_L223_6.assiduite_respectee égal à vrai
   définition sans_stage_L223_6.date_fin_stage égal à |2026-01-10|
+  définition sans_stage_L223_6.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition sans_stage_L223_6.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition sans_stage_L223_6.stage_art_L223_6 égal à faux
   définition sans_stage_L223_6.points_actuels égal à 6
@@ -342,6 +383,7 @@ champ d'application TestRouteR223_8:
   définition reconstitution_un_mois.date_constat égal à |2026-04-01|
   définition reconstitution_un_mois.assiduite_respectee égal à vrai
   définition reconstitution_un_mois.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_un_mois.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition reconstitution_un_mois.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_un_mois.stage_art_L223_6 égal à vrai
   définition reconstitution_un_mois.points_actuels égal à 6
@@ -360,6 +402,7 @@ champ d'application TestRouteR223_8:
   définition reconstitution_lendemain_echeance.date_constat égal à |2026-04-01|
   définition reconstitution_lendemain_echeance.assiduite_respectee égal à vrai
   définition reconstitution_lendemain_echeance.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_lendemain_echeance.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition reconstitution_lendemain_echeance.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_lendemain_echeance.stage_art_L223_6 égal à vrai
   définition reconstitution_lendemain_echeance.points_actuels égal à 6
@@ -379,6 +422,7 @@ champ d'application TestRouteR223_8:
   définition reconstitution_attendue_jour_echeance.date_constat égal à |2026-03-01|
   définition reconstitution_attendue_jour_echeance.assiduite_respectee égal à vrai
   définition reconstitution_attendue_jour_echeance.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_attendue_jour_echeance.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition reconstitution_attendue_jour_echeance.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_attendue_jour_echeance.stage_art_L223_6 égal à vrai
   définition reconstitution_attendue_jour_echeance.points_actuels égal à 6
@@ -398,6 +442,7 @@ champ d'application TestRouteR223_8:
   définition reconstitution_absente_lendemain_echeance.date_constat égal à |2026-03-02|
   définition reconstitution_absente_lendemain_echeance.assiduite_respectee égal à vrai
   définition reconstitution_absente_lendemain_echeance.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_absente_lendemain_echeance.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition reconstitution_absente_lendemain_echeance.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_absente_lendemain_echeance.stage_art_L223_6 égal à vrai
   définition reconstitution_absente_lendemain_echeance.points_actuels égal à 6
@@ -417,6 +462,7 @@ champ d'application TestRouteR223_8:
   définition pieces_quinze_jours_ouvrables.date_constat égal à |2026-04-01|
   définition pieces_quinze_jours_ouvrables.assiduite_respectee égal à vrai
   définition pieces_quinze_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition pieces_quinze_jours_ouvrables.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition pieces_quinze_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition pieces_quinze_jours_ouvrables.stage_art_L223_6 égal à vrai
   définition pieces_quinze_jours_ouvrables.points_actuels égal à 6
@@ -437,6 +483,7 @@ champ d'application TestRouteR223_8:
   définition pieces_seize_jours_ouvrables.date_constat égal à |2026-04-01|
   définition pieces_seize_jours_ouvrables.assiduite_respectee égal à vrai
   définition pieces_seize_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition pieces_seize_jours_ouvrables.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition pieces_seize_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition pieces_seize_jours_ouvrables.stage_art_L223_6 égal à vrai
   définition pieces_seize_jours_ouvrables.points_actuels égal à 6
@@ -456,6 +503,7 @@ champ d'application TestRouteR223_8:
   définition pieces_attendues_quinze_jours_ouvrables.date_constat égal à |2026-04-01|
   définition pieces_attendues_quinze_jours_ouvrables.assiduite_respectee égal à vrai
   définition pieces_attendues_quinze_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition pieces_attendues_quinze_jours_ouvrables.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition pieces_attendues_quinze_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition pieces_attendues_quinze_jours_ouvrables.stage_art_L223_6 égal à vrai
   définition pieces_attendues_quinze_jours_ouvrables.points_actuels égal à 6
@@ -475,6 +523,7 @@ champ d'application TestRouteR223_8:
   définition pieces_absentes_seize_jours_ouvrables.date_constat égal à |2026-04-01|
   définition pieces_absentes_seize_jours_ouvrables.assiduite_respectee égal à vrai
   définition pieces_absentes_seize_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition pieces_absentes_seize_jours_ouvrables.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition pieces_absentes_seize_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition pieces_absentes_seize_jours_ouvrables.stage_art_L223_6 égal à vrai
   définition pieces_absentes_seize_jours_ouvrables.points_actuels égal à 6
@@ -494,6 +543,7 @@ champ d'application TestRouteR223_8:
   définition completion_trente_jours_ouvrables.date_constat égal à |2026-04-01|
   définition completion_trente_jours_ouvrables.assiduite_respectee égal à vrai
   définition completion_trente_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition completion_trente_jours_ouvrables.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition completion_trente_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition completion_trente_jours_ouvrables.stage_art_L223_6 égal à vrai
   définition completion_trente_jours_ouvrables.points_actuels égal à 6
@@ -514,6 +564,7 @@ champ d'application TestRouteR223_8:
   définition completion_trente_et_un_jours_ouvrables.date_constat égal à |2026-04-01|
   définition completion_trente_et_un_jours_ouvrables.assiduite_respectee égal à vrai
   définition completion_trente_et_un_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition completion_trente_et_un_jours_ouvrables.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition completion_trente_et_un_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition completion_trente_et_un_jours_ouvrables.stage_art_L223_6 égal à vrai
   définition completion_trente_et_un_jours_ouvrables.points_actuels égal à 6
@@ -534,6 +585,7 @@ champ d'application TestRouteR223_8:
   définition completion_attendue_trente_jours_ouvrables.date_constat égal à |2026-04-01|
   définition completion_attendue_trente_jours_ouvrables.assiduite_respectee égal à vrai
   définition completion_attendue_trente_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition completion_attendue_trente_jours_ouvrables.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition completion_attendue_trente_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition completion_attendue_trente_jours_ouvrables.stage_art_L223_6 égal à vrai
   définition completion_attendue_trente_jours_ouvrables.points_actuels égal à 6
@@ -553,6 +605,7 @@ champ d'application TestRouteR223_8:
   définition completion_absente_trente_et_un_jours_ouvrables.date_constat égal à |2026-04-01|
   définition completion_absente_trente_et_un_jours_ouvrables.assiduite_respectee égal à vrai
   définition completion_absente_trente_et_un_jours_ouvrables.date_fin_stage égal à |2026-01-10|
+  définition completion_absente_trente_et_un_jours_ouvrables.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition completion_absente_trente_et_un_jours_ouvrables.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition completion_absente_trente_et_un_jours_ouvrables.stage_art_L223_6 égal à vrai
   définition completion_absente_trente_et_un_jours_ouvrables.points_actuels égal à 6
@@ -572,6 +625,7 @@ champ d'application TestRouteR223_8:
   définition pieces_non_assidu.date_constat égal à |2026-04-01|
   définition pieces_non_assidu.assiduite_respectee égal à faux
   définition pieces_non_assidu.date_fin_stage égal à |2026-01-10|
+  définition pieces_non_assidu.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition pieces_non_assidu.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition pieces_non_assidu.stage_art_L223_6 égal à vrai
   définition pieces_non_assidu.points_actuels égal à 6
@@ -592,6 +646,7 @@ champ d'application TestRouteR223_8:
   définition pieces_hors_R223_4.date_constat égal à |2026-04-01|
   définition pieces_hors_R223_4.assiduite_respectee égal à vrai
   définition pieces_hors_R223_4.date_fin_stage égal à |2026-01-10|
+  définition pieces_hors_R223_4.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition pieces_hors_R223_4.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition pieces_hors_R223_4.stage_art_L223_6 égal à vrai
   définition pieces_hors_R223_4.points_actuels égal à 6
@@ -612,6 +667,7 @@ champ d'application TestRouteR223_8:
   définition reconstitution_veille_echeance.date_constat égal à |2026-04-01|
   définition reconstitution_veille_echeance.assiduite_respectee égal à vrai
   définition reconstitution_veille_echeance.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_veille_echeance.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition reconstitution_veille_echeance.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_veille_echeance.stage_art_L223_6 égal à vrai
   définition reconstitution_veille_echeance.points_actuels égal à 6
@@ -630,6 +686,7 @@ champ d'application TestRouteR223_8:
   définition reconstitution_fin_de_mois.date_constat égal à |2026-04-01|
   définition reconstitution_fin_de_mois.assiduite_respectee égal à vrai
   définition reconstitution_fin_de_mois.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_fin_de_mois.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition reconstitution_fin_de_mois.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_fin_de_mois.stage_art_L223_6 égal à vrai
   définition reconstitution_fin_de_mois.points_actuels égal à 6
@@ -648,6 +705,7 @@ champ d'application TestRouteR223_8:
   définition reconstitution_fin_de_mois_depassee.date_constat égal à |2026-04-01|
   définition reconstitution_fin_de_mois_depassee.assiduite_respectee égal à vrai
   définition reconstitution_fin_de_mois_depassee.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_fin_de_mois_depassee.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition reconstitution_fin_de_mois_depassee.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_fin_de_mois_depassee.stage_art_L223_6 égal à vrai
   définition reconstitution_fin_de_mois_depassee.points_actuels égal à 6
@@ -666,6 +724,7 @@ champ d'application TestRouteR223_8:
   définition reconstitution_attestation_non_recue.date_constat égal à |2026-04-01|
   définition reconstitution_attestation_non_recue.assiduite_respectee égal à vrai
   définition reconstitution_attestation_non_recue.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_attestation_non_recue.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition reconstitution_attestation_non_recue.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_attestation_non_recue.stage_art_L223_6 égal à vrai
   définition reconstitution_attestation_non_recue.points_actuels égal à 6
@@ -685,6 +744,7 @@ champ d'application TestRouteR223_8:
   définition reconstitution_jour_de_reception.date_constat égal à |2026-04-01|
   définition reconstitution_jour_de_reception.assiduite_respectee égal à vrai
   définition reconstitution_jour_de_reception.date_fin_stage égal à |2026-01-10|
+  définition reconstitution_jour_de_reception.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition reconstitution_jour_de_reception.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition reconstitution_jour_de_reception.stage_art_L223_6 égal à vrai
   définition reconstitution_jour_de_reception.points_actuels égal à 6
@@ -704,6 +764,7 @@ champ d'application TestRouteR223_8:
   définition constat_jour_de_fin_de_stage.date_constat égal à |2026-01-10|
   définition constat_jour_de_fin_de_stage.assiduite_respectee égal à vrai
   définition constat_jour_de_fin_de_stage.date_fin_stage égal à |2026-01-10|
+  définition constat_jour_de_fin_de_stage.date_delivrance_attestation égal à Absent
   définition constat_jour_de_fin_de_stage.date_transmission_attestation égal à Absent
   définition constat_jour_de_fin_de_stage.stage_art_L223_6 égal à vrai
   définition constat_jour_de_fin_de_stage.points_actuels égal à 6
@@ -718,12 +779,118 @@ champ d'application TestRouteR223_8:
   définition constat_jour_de_fin_de_stage.jour_ouvrable_completion égal à Absent
   assertion constat_jour_de_fin_de_stage.etat_transmission_attestation = EnCours
   assertion constat_jour_de_fin_de_stage.etat_reconstitution = NonOuvert
-  assertion constat_jour_de_fin_de_stage.points_apres_recuperation = 10
+  assertion constat_jour_de_fin_de_stage.points_apres_recuperation = 6
+  # IV : stage terminé, attestation pas encore délivrée : le délai n'a pas de point de départ, la demande n'est pas rejetée.
+  définition pieces_attestation_non_delivree.date_d_application égal à |2026-01-02|
+  définition pieces_attestation_non_delivree.date_constat égal à |2026-02-20|
+  définition pieces_attestation_non_delivree.assiduite_respectee égal à vrai
+  définition pieces_attestation_non_delivree.date_fin_stage égal à |2026-01-10|
+  définition pieces_attestation_non_delivree.date_delivrance_attestation égal à Absent
+  définition pieces_attestation_non_delivree.date_transmission_attestation égal à Absent
+  définition pieces_attestation_non_delivree.stage_art_L223_6 égal à vrai
+  définition pieces_attestation_non_delivree.points_actuels égal à 6
+  définition pieces_attestation_non_delivree.plafond_points égal à 12
+  définition pieces_attestation_non_delivree.date_reception_attestation égal à Absent
+  définition pieces_attestation_non_delivree.date_reconstitution égal à Absent
+  définition pieces_attestation_non_delivree.cas_art_R223_4 égal à vrai
+  définition pieces_attestation_non_delivree.jours_ouvrables_depuis_reference égal à 16
+  définition pieces_attestation_non_delivree.jour_ouvrable_transmission_pieces égal à Absent
+  définition pieces_attestation_non_delivree.pieces_complementaires_demandees égal à faux
+  définition pieces_attestation_non_delivree.jours_ouvrables_depuis_sollicitation égal à 0
+  définition pieces_attestation_non_delivree.jour_ouvrable_completion égal à Absent
+  assertion pieces_attestation_non_delivree.etat_transmission_pieces = NonOuvert
+  assertion pieces_attestation_non_delivree.date_depart_delai_pieces = Absent
+  assertion non pieces_attestation_non_delivree.demande_rejetee
+  assertion pieces_attestation_non_delivree.etat_reconstitution = NonOuvert
+  assertion pieces_attestation_non_delivree.points_apres_recuperation = 6
+  # IV : attestation délivrée cinq jours après la fin du stage : le délai part de la délivrance.
+  définition pieces_attestation_delivree_apres_stage.date_d_application égal à |2026-01-02|
+  définition pieces_attestation_delivree_apres_stage.date_constat égal à |2026-04-01|
+  définition pieces_attestation_delivree_apres_stage.assiduite_respectee égal à vrai
+  définition pieces_attestation_delivree_apres_stage.date_fin_stage égal à |2026-01-10|
+  définition pieces_attestation_delivree_apres_stage.date_delivrance_attestation égal à Présent contenu |2026-01-15|
+  définition pieces_attestation_delivree_apres_stage.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition pieces_attestation_delivree_apres_stage.stage_art_L223_6 égal à vrai
+  définition pieces_attestation_delivree_apres_stage.points_actuels égal à 6
+  définition pieces_attestation_delivree_apres_stage.plafond_points égal à 12
+  définition pieces_attestation_delivree_apres_stage.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition pieces_attestation_delivree_apres_stage.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition pieces_attestation_delivree_apres_stage.cas_art_R223_4 égal à vrai
+  définition pieces_attestation_delivree_apres_stage.jours_ouvrables_depuis_reference égal à 40
+  définition pieces_attestation_delivree_apres_stage.jour_ouvrable_transmission_pieces égal à Présent contenu 10
+  définition pieces_attestation_delivree_apres_stage.pieces_complementaires_demandees égal à faux
+  définition pieces_attestation_delivree_apres_stage.jours_ouvrables_depuis_sollicitation égal à 0
+  définition pieces_attestation_delivree_apres_stage.jour_ouvrable_completion égal à Absent
+  assertion pieces_attestation_delivree_apres_stage.date_depart_delai_pieces = Présent contenu |2026-01-15|
+  assertion pieces_attestation_delivree_apres_stage.etat_transmission_pieces = Respecte
+  assertion pieces_attestation_delivree_apres_stage.points_apres_recuperation = 10
+  # IV : attestation délivrée la veille de la fin du stage : le délai part de la fin du stage.
+  définition pieces_attestation_delivree_avant_fin_stage.date_d_application égal à |2026-01-02|
+  définition pieces_attestation_delivree_avant_fin_stage.date_constat égal à |2026-04-01|
+  définition pieces_attestation_delivree_avant_fin_stage.assiduite_respectee égal à vrai
+  définition pieces_attestation_delivree_avant_fin_stage.date_fin_stage égal à |2026-01-10|
+  définition pieces_attestation_delivree_avant_fin_stage.date_delivrance_attestation égal à Présent contenu |2026-01-09|
+  définition pieces_attestation_delivree_avant_fin_stage.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition pieces_attestation_delivree_avant_fin_stage.stage_art_L223_6 égal à vrai
+  définition pieces_attestation_delivree_avant_fin_stage.points_actuels égal à 6
+  définition pieces_attestation_delivree_avant_fin_stage.plafond_points égal à 12
+  définition pieces_attestation_delivree_avant_fin_stage.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition pieces_attestation_delivree_avant_fin_stage.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition pieces_attestation_delivree_avant_fin_stage.cas_art_R223_4 égal à vrai
+  définition pieces_attestation_delivree_avant_fin_stage.jours_ouvrables_depuis_reference égal à 40
+  définition pieces_attestation_delivree_avant_fin_stage.jour_ouvrable_transmission_pieces égal à Présent contenu 10
+  définition pieces_attestation_delivree_avant_fin_stage.pieces_complementaires_demandees égal à faux
+  définition pieces_attestation_delivree_avant_fin_stage.jours_ouvrables_depuis_sollicitation égal à 0
+  définition pieces_attestation_delivree_avant_fin_stage.jour_ouvrable_completion égal à Absent
+  assertion pieces_attestation_delivree_avant_fin_stage.date_depart_delai_pieces = Présent contenu |2026-01-10|
+  assertion pieces_attestation_delivree_avant_fin_stage.etat_transmission_pieces = Respecte
+  # IV : pièces transmises au quinzième jour ouvrable, évaluées ce même jour.
+  définition pieces_evaluees_le_jour_meme.date_d_application égal à |2026-01-02|
+  définition pieces_evaluees_le_jour_meme.date_constat égal à |2026-04-01|
+  définition pieces_evaluees_le_jour_meme.assiduite_respectee égal à vrai
+  définition pieces_evaluees_le_jour_meme.date_fin_stage égal à |2026-01-10|
+  définition pieces_evaluees_le_jour_meme.date_delivrance_attestation égal à Présent contenu |2026-01-10|
+  définition pieces_evaluees_le_jour_meme.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition pieces_evaluees_le_jour_meme.stage_art_L223_6 égal à vrai
+  définition pieces_evaluees_le_jour_meme.points_actuels égal à 6
+  définition pieces_evaluees_le_jour_meme.plafond_points égal à 12
+  définition pieces_evaluees_le_jour_meme.date_reception_attestation égal à Présent contenu |2026-02-01|
+  définition pieces_evaluees_le_jour_meme.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition pieces_evaluees_le_jour_meme.cas_art_R223_4 égal à vrai
+  définition pieces_evaluees_le_jour_meme.jours_ouvrables_depuis_reference égal à 15
+  définition pieces_evaluees_le_jour_meme.jour_ouvrable_transmission_pieces égal à Présent contenu 15
+  définition pieces_evaluees_le_jour_meme.pieces_complementaires_demandees égal à faux
+  définition pieces_evaluees_le_jour_meme.jours_ouvrables_depuis_sollicitation égal à 0
+  définition pieces_evaluees_le_jour_meme.jour_ouvrable_completion égal à Absent
+  assertion pieces_evaluees_le_jour_meme.etat_transmission_pieces = Respecte
+  assertion non pieces_evaluees_le_jour_meme.demande_rejetee
+  # I et III : attestation délivrée, transmise et reçue le même jour.
+  définition attestation_transmise_jour_de_delivrance.date_d_application égal à |2026-01-02|
+  définition attestation_transmise_jour_de_delivrance.date_constat égal à |2026-04-01|
+  définition attestation_transmise_jour_de_delivrance.assiduite_respectee égal à vrai
+  définition attestation_transmise_jour_de_delivrance.date_fin_stage égal à |2026-01-10|
+  définition attestation_transmise_jour_de_delivrance.date_delivrance_attestation égal à Présent contenu |2026-01-20|
+  définition attestation_transmise_jour_de_delivrance.date_transmission_attestation égal à Présent contenu |2026-01-20|
+  définition attestation_transmise_jour_de_delivrance.stage_art_L223_6 égal à vrai
+  définition attestation_transmise_jour_de_delivrance.points_actuels égal à 6
+  définition attestation_transmise_jour_de_delivrance.plafond_points égal à 12
+  définition attestation_transmise_jour_de_delivrance.date_reception_attestation égal à Présent contenu |2026-01-20|
+  définition attestation_transmise_jour_de_delivrance.date_reconstitution égal à Présent contenu |2026-02-10|
+  définition attestation_transmise_jour_de_delivrance.cas_art_R223_4 égal à faux
+  définition attestation_transmise_jour_de_delivrance.jours_ouvrables_depuis_reference égal à 0
+  définition attestation_transmise_jour_de_delivrance.jour_ouvrable_transmission_pieces égal à Absent
+  définition attestation_transmise_jour_de_delivrance.pieces_complementaires_demandees égal à faux
+  définition attestation_transmise_jour_de_delivrance.jours_ouvrables_depuis_sollicitation égal à 0
+  définition attestation_transmise_jour_de_delivrance.jour_ouvrable_completion égal à Absent
+  assertion attestation_transmise_jour_de_delivrance.etat_transmission_attestation = Respecte
+  assertion attestation_transmise_jour_de_delivrance.etat_reconstitution = Respecte
+  assertion attestation_transmise_jour_de_delivrance.date_depart_delai_pieces = Absent
   # IV : demande complétée au trentième jour ouvrable, évaluée ce même jour.
   définition completion_evaluee_le_jour_meme.date_d_application égal à |2026-01-02|
   définition completion_evaluee_le_jour_meme.date_constat égal à |2026-04-01|
   définition completion_evaluee_le_jour_meme.assiduite_respectee égal à vrai
   définition completion_evaluee_le_jour_meme.date_fin_stage égal à |2026-01-10|
+  définition completion_evaluee_le_jour_meme.date_delivrance_attestation égal à Présent contenu |2026-01-10|
   définition completion_evaluee_le_jour_meme.date_transmission_attestation égal à Présent contenu |2026-01-20|
   définition completion_evaluee_le_jour_meme.stage_art_L223_6 égal à vrai
   définition completion_evaluee_le_jour_meme.points_actuels égal à 6
