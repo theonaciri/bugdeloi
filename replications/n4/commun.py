@@ -6,9 +6,12 @@ None (optionnel absent), list (liste). Une clé de sortie manquante est une erre
 quand l'entrée n'est pas réaliste.
 """
 import datetime
+import glob
 import inspect
+import os
 import random
 import re
+import subprocess
 from fractions import Fraction
 
 CAS = 10_000
@@ -242,6 +245,23 @@ def differentiel(mod, rt, ref, rel, graine=20261212, cas=CAS):
     }
 
 
+def compilables(trouves):
+    """Écarte les modifications que le compilateur refuse (un « et » changé en « ou » sans parenthèses)."""
+    travail = [f for f in glob.glob('/tmp/work/*.catala_fr') if 'prologue' not in f]
+    if not travail:
+        return trouves
+    fichier = travail[0]
+    contenu = open(fichier, encoding='utf-8').read()
+    gardes = []
+    for m in trouves:
+        open(fichier, 'w', encoding='utf-8').write(contenu.replace(m[1], m[2], 1))
+        commande = ['clerk', 'typecheck', '--color=never', os.path.basename(fichier)]
+        if subprocess.run(commande, cwd='/tmp/work', capture_output=True).returncode == 0:
+            gardes.append(m)
+    open(fichier, 'w', encoding='utf-8').write(contenu)
+    return gardes
+
+
 def mutants(rel, maximum=MAX_MUTANTS):
     """Une modification par mutant, appliquée à une ligne entière de règle."""
     src = regles(source(rel))
@@ -276,6 +296,7 @@ def mutants(rel, maximum=MAX_MUTANTS):
             n = int(m.group(1).replace(' ', ''))
             neuf = ligne[:m.start()] + str(n + 1) + ligne[m.end():]
             trouves.append((f'{n} → {n + 1}', ligne, neuf))
+    trouves = compilables(trouves)
     if len(trouves) > maximum:
         pas = len(trouves) / maximum
         trouves = [trouves[int(k * pas)] for k in range(maximum)]

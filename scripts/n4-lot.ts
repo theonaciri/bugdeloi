@@ -65,11 +65,15 @@ async function traiter(nom: string, a: Article, f: { code: string; imports: stri
   const spec = `replications/n4/${bas}.py`
   const fichier = `corpus/${a.file}`
   if (existsSync(`corpus/redteam/${bas}.yaml`)) return null
+  // Une seconde référence remplace une première qui divergeait : le dossier le dit.
+  const mention = /n4b\/?$/.test(dossier as string)
+    ? '\nSeconde référence : la première, écrite sans les conventions de l’interface, divergeait de la traduction.\nCelle-ci a aussi reçu la description en prose de l’interface (fiche d’analyse, sans code).'
+    : ''
   const imports = new Set(['import datetime', 'from fractions import Fraction', ...f.imports.split('\n')])
   writeFileSync(
     spec,
     `"""Référence de l'article ${a.num} (${a.id}), écrite depuis le texte et l'interface seuls
-par un modèle de la famille anthropic (${f.modele}), sans lire la traduction."""
+par un modèle de la famille anthropic (${f.modele}), sans lire la traduction.${mention}"""
 ${[...imports].filter(Boolean).join('\n')}
 import sys
 
