@@ -2,12 +2,12 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { runInSandbox } from '@bugdeloi/runner'
-import lock from '../../../infra/mlang/image.lock.json'
 import type { Scenario } from '../../../replications/c0.8-openfisca/scenarios.ts'
 import { hashOf } from '../../sweep/src/certificate.ts'
 import irMapping from '../mappings/LEGIARTI000053542636.v1.dgfip-m.v1.json'
 import type { SimulatorResult } from './engines.ts'
 import type { Mapping } from './mapping.ts'
+import { hostArch, mlangLocks } from './platform.ts'
 
 type Output = { variable: string; tolerance: number; excludeComponent?: string }
 export type DgfipMapping = Omit<typeof irMapping, 'outputs'> & { outputs: Record<string, Output> }
@@ -73,7 +73,7 @@ async function runM(inputs: Record<string, number>[], outputs: string[], executa
   if (!(await binary.exists())) throw new Error('Construire le moteur DGFiP avec infra/mlang/build.sh.')
   const executable = await binary.bytes()
   const digest = new Bun.CryptoHasher('sha256').update(executable).digest('hex')
-  if (digest !== lock.binarySha256) throw new Error('Binaire DGFiP différent du verrou.')
+  if (digest !== mlangLocks[hostArch()].binarySha256) throw new Error('Binaire DGFiP différent du verrou.')
   const workdir = await mkdtemp(join(tmpdir(), 'bdl-dgfip-'))
   let stdout: string
   try {
@@ -154,6 +154,7 @@ export const dgfipEngine: DgfipEngine = {
         }
       }
     }
+    const lock = mlangLocks[hostArch()]
     const versions = {
       dgfip_m_commit: lock.dgfip.commit,
       dgfip_m_tree: lock.dgfip.tree2025,

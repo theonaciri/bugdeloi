@@ -2,7 +2,7 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sha256Hex } from '@bugdeloi/core/legi'
-import { readImageLock, runInSandbox } from '@bugdeloi/runner'
+import { imageRef, readImageLock, runInSandbox } from '@bugdeloi/runner'
 import { buildPythonHarness } from '../../../../scripts/lib/catala-python.ts'
 import mapping from '../../../compare/mappings/LEGIARTI000053542636.v1.json'
 import { articleHeaders } from './candidates.ts'
@@ -137,7 +137,7 @@ export async function rejouerChaine(trajectoires: Trajectoire[]) {
   const ids = sources.flatMap(({ articles }) => articles)
   if (legalUnits.some((unit) => !ids.includes(unit.split('@')[0] ?? '')))
     throw new Error('Une unité légale attendue est absente des sources Catala.')
-  const { image, digest } = await readImageLock()
+  const image = imageRef(await readImageLock())
   const compilation = buildPythonHarness(mapping.catala.file, mapping.catala.module, true, '/work', [
     { path: article12, name: 'Rattachement_chain' },
   ])
@@ -194,7 +194,7 @@ export async function rejouerChaine(trajectoires: Trajectoire[]) {
         : undefined
     return {
       pins: {
-        catala_image: `${image.split(':')[0]}@${digest}`,
+        catala_image: image,
         harness_sha256: sha256Hex(script),
         corpus: sources.map(({ path, sha256 }) => ({ path, sha256 })),
       },

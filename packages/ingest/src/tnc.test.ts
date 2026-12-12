@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises'
 import { createGzip } from 'node:zlib'
 import { CODES } from '@bugdeloi/core'
 import { schema } from '@bugdeloi/db'
+import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { and, eq, gt, inArray, sql } from 'drizzle-orm'
 import { pack } from 'tar-stream'
 import { archiveFromName, type Code } from './archive.ts'
@@ -416,10 +417,12 @@ test('readTncArchive : un visa ou article balisé (<em>) produit la même entré
   }
 })
 
-test('applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, dossiers remplacés et journalisation atomique', async () => {
+const reachable = await testDatabaseReachable()
+const applyTitle =
+  'applyTnc (bugdeloi_test) : garde-fous, reprise idempotente, incréments, dossiers remplacés et journalisation atomique'
+test.skipIf(!reachable)(applyTitle, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'bugdeloi-tnc-db-'))
-  const url =
-    process.env.TEST_DATABASE_URL ?? 'postgres://ubuntu@localhost:5432/bugdeloi_test?host=/var/run/postgresql'
+  const url = TEST_DATABASE_URL
   try {
     const globalPath = join(dir, globalName)
     await writeArchive(globalPath, [

@@ -73,10 +73,13 @@ Le script récupère les deux dépôts aux commits épinglés. Les sources et le
 [Licence du millésime 2025](https://gitlab.adullact.net/dgfip/impots-nationaux-revenu-patrimoine-particuliers/calculette-ir/-/blob/adc9c5a191e236e35c67941e17e87bc6dc5e611d/sources2025m_3_11/LICENCE) ·
 [Licence Mlang](https://github.com/MLanguage/mlang/blob/66f6b37308c0dfeb3bb24c8af7952a522452a1af/LICENSE.txt)
 
-Sur Linux ARM64, installer le venv C0.9, l’image locale Catala épinglée, Podman rootless et `jq`.
+Sur Linux arm64 ou x86_64, installer le venv C0.9, l’image locale Catala épinglée, Podman rootless et `jq`.
 L’image de construction Mlang dérive de l’image Catala. Le verrou de Mlang consigne aussi le dépôt
 opam, la version de GCC et le SHA-256 du binaire. Une reconstruction de l’image peut changer le
-digest du manifeste. Le script exige alors les mêmes versions d’outils et le même binaire. La
+digest du manifeste. Le script exige alors les mêmes versions d’outils et le même binaire. Chaque
+architecture a son verrou (`infra/mlang/image.lock.json` pour arm64, `image.lock.amd64.json` pour x86_64),
+avec les mêmes sources et les mêmes outils. `replay` transpose les certificats d’une architecture à l’autre :
+seuls changent l’image Catala et le binaire DGFiP, et les mesures doivent être identiques. La
 compilation est séquentielle. Le comparateur lance le binaire dans la sandbox Catala hors réseau.
 
 ```bash

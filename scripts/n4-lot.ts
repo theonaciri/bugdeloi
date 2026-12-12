@@ -12,10 +12,11 @@
  */
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { detectEngineAndImage } from './lib/catala-image.ts'
 import { buildPythonHarness } from './lib/catala-python.ts'
 import { provenanceYaml } from './n4-provenance.ts'
 
-const IMAGE = process.env.BDL_CATALA_IMAGE ?? 'localhost/bugdeloi-catala:1.3.2'
+const { engine, image } = await detectEngineAndImage()
 const dossier = process.argv[2]
 const parallele = Number(process.argv[3] ?? 3)
 if (!dossier) throw new Error('Usage : bun scripts/n4-lot.ts <dossier> [parallélisme]')
@@ -134,7 +135,7 @@ print(json.dumps({'diff': diff, 'bloc': bloc, 'mutants': len(spec.MUTANTS)}, ens
 `
   const prep = await lancer(
     [
-      'podman',
+      engine,
       'run',
       '-i',
       '--rm',
@@ -150,7 +151,7 @@ print(json.dumps({'diff': diff, 'bloc': bloc, 'mutants': len(spec.MUTANTS)}, ens
       'PYTHONDONTWRITEBYTECODE=1',
       '-w',
       '/tmp',
-      IMAGE,
+      image,
       'python3',
       '-',
     ],

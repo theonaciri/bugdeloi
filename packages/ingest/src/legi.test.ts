@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises'
 import { createGzip } from 'node:zlib'
 import { CODES, legalTextHash } from '@bugdeloi/core'
 import { schema } from '@bugdeloi/db'
+import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { and, eq, inArray } from 'drizzle-orm'
 import { pack } from 'tar-stream'
 import {
@@ -181,8 +182,7 @@ test('tar en flux : périmètre, sections imbriquées et suppressions DILA', asy
 })
 
 const { legalArticle, legalLink, legalSection, articleStatus, legiState, legiStructure, legalText } = schema
-const TEST_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://ubuntu@localhost:5432/bugdeloi_test?host=/var/run/postgresql'
+const reachable = await testDatabaseReachable()
 const testTextId = 'LEGITEXT999990000001'
 
 async function rekey(files: CodeFiles, articleFile: string): Promise<CodeFiles> {
@@ -200,72 +200,77 @@ async function rekey(files: CodeFiles, articleFile: string): Promise<CodeFiles> 
   return { ...files, articleFile }
 }
 
-test('Postgres : reprise idempotente, projection historique et incrément avec retrait', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'bugdeloi-legi-db-test-'))
-  try {
-    const path = join(dir, globalName)
-    await globalFixture(path)
-    const [global] = (await readArchive(path, ['CGI'], () => {}, dir)).values()
-    if (!global) throw new Error('Stock attendu')
-    const files = await rekey(global, join(dir, 'global.jsonl'))
-    const deltaPath = join(dir, incrementName)
-    const stageDelta = await mkdtemp(join(dir, 'delta-'))
-    await incrementFixture(deltaPath)
-    const [increment] = (await readArchive(deltaPath, ['CGI'], () => {}, stageDelta)).values()
-    if (!increment) throw new Error('Incrément attendu')
-    const delta = await rekey(increment, join(dir, 'increment.jsonl'))
+const title = 'Postgres : reprise idempotente, projection historique et incrément avec retrait'
+test.skipIf(!reachable)(
+  title,
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bugdeloi-legi-db-test-'))
+    try {
+      const path = join(dir, globalName)
+      await globalFixture(path)
+      const [global] = (await readArchive(path, ['CGI'], () => {}, dir)).values()
+      if (!global) throw new Error('Stock attendu')
+      const files = await rekey(global, join(dir, 'global.jsonl'))
+      const deltaPath = join(dir, incrementName)
+      const stageDelta = await mkdtemp(join(dir, 'delta-'))
+      await incrementFixture(deltaPath)
+      const [increment] = (await readArchive(deltaPath, ['CGI'], () => {}, stageDelta)).values()
+      if (!increment) throw new Error('Incrément attendu')
+      const delta = await rekey(increment, join(dir, 'increment.jsonl'))
 
-    await withIngestDatabase(async (db) => {
-      const input = { archive: archiveFromName(globalName), asOf: '2024-01-01', sha256: 'fixture-stock' }
-      const existing = await db.select().from(legalText).where(eq(legalText.id, testTextId))
-      if (existing.length) throw new Error('Identifiant LEGI de test déjà occupé')
-      const levels = () =>
-        db
-          .select()
-          .from(articleStatus)
-          .where(inArray(articleStatus.articleId, [previous, current, rootArticle]))
-      const links = () =>
-        db
-          .select()
-          .from(legalLink)
-          .where(inArray(legalLink.articleId, [previous, current, rootArticle]))
-      try {
-        const initial = await applyCode(db, testTextId, files, input, 4100)
-        expect(initial).toMatchObject({ versions: 3, active: 2, sections: 2, depth: 2, rootArticles: 1 })
-        expect((await levels()).map(({ level }) => level)).toEqual(['N0', 'N0', 'N0'])
-        const originalLinks = await links()
-        expect(originalLinks).toHaveLength(6)
-        await db.update(articleStatus).set({ level: 'N3' }).where(eq(articleStatus.articleId, current))
-        expect(await applyCode(db, testTextId, files, input, 4101)).toEqual(initial)
-        expect(await links()).toEqual(originalLinks)
-        await applyCode(db, testTextId, files, { ...input, asOf: '2023-12-31' }, 4102)
-        const [oldPlacement] = await db.select().from(legalArticle).where(eq(legalArticle.id, previous))
-        expect(oldPlacement).toMatchObject({ sectionId: parent, position: 1 })
-        const [newPlacement] = await db.select().from(legalArticle).where(eq(legalArticle.id, current))
-        expect(newPlacement).toMatchObject({ sectionId: null, position: 0 })
+      await withIngestDatabase(async (db) => {
+        const input = { archive: archiveFromName(globalName), asOf: '2024-01-01', sha256: 'fixture-stock' }
+        const existing = await db.select().from(legalText).where(eq(legalText.id, testTextId))
+        if (existing.length) throw new Error('Identifiant LEGI de test déjà occupé')
+        const levels = () =>
+          db
+            .select()
+            .from(articleStatus)
+            .where(inArray(articleStatus.articleId, [previous, current, rootArticle]))
+        const links = () =>
+          db
+            .select()
+            .from(legalLink)
+            .where(inArray(legalLink.articleId, [previous, current, rootArticle]))
+        try {
+          const initial = await applyCode(db, testTextId, files, input, 4100)
+          expect(initial).toMatchObject({ versions: 3, active: 2, sections: 2, depth: 2, rootArticles: 1 })
+          expect((await levels()).map(({ level }) => level)).toEqual(['N0', 'N0', 'N0'])
+          const originalLinks = await links()
+          expect(originalLinks).toHaveLength(6)
+          await db.update(articleStatus).set({ level: 'N3' }).where(eq(articleStatus.articleId, current))
+          expect(await applyCode(db, testTextId, files, input, 4101)).toEqual(initial)
+          expect(await links()).toEqual(originalLinks)
+          await applyCode(db, testTextId, files, { ...input, asOf: '2023-12-31' }, 4102)
+          const [oldPlacement] = await db.select().from(legalArticle).where(eq(legalArticle.id, previous))
+          expect(oldPlacement).toMatchObject({ sectionId: parent, position: 1 })
+          const [newPlacement] = await db.select().from(legalArticle).where(eq(legalArticle.id, current))
+          expect(newPlacement).toMatchObject({ sectionId: null, position: 0 })
 
-        const next = { ...input, archive: archiveFromName(incrementName), sha256: 'fixture-increment' }
-        await applyCode(db, testTextId, delta, next, 4103)
-        expect(await links()).toHaveLength(2)
-        expect(await db.select().from(legalSection).where(eq(legalSection.textId, testTextId))).toEqual([])
-        const [state] = await db.select().from(legiState).where(eq(legiState.textId, testTextId))
-        expect(state).toMatchObject({ archive: incrementName, asOf: input.asOf })
-        expect((await levels()).find(({ articleId }) => articleId === current)?.level).toBe('N3')
-        expect((await levels()).some(({ articleId }) => articleId === rootArticle)).toBe(false)
-        const [updated] = await db
-          .select()
-          .from(legalArticle)
-          .where(and(eq(legalArticle.textId, testTextId), eq(legalArticle.id, current)))
-        expect(updated).toMatchObject({ sectionId: null, lastRunId: 4103 })
-      } finally {
-        await db.delete(legalSection).where(eq(legalSection.textId, testTextId))
-        await db.delete(legalArticle).where(eq(legalArticle.textId, testTextId))
-        await db.delete(legiStructure).where(eq(legiStructure.textId, testTextId))
-        await db.delete(legiState).where(eq(legiState.textId, testTextId))
-        await db.delete(legalText).where(eq(legalText.id, testTextId))
-      }
-    }, TEST_URL)
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
-}, 15_000)
+          const next = { ...input, archive: archiveFromName(incrementName), sha256: 'fixture-increment' }
+          await applyCode(db, testTextId, delta, next, 4103)
+          expect(await links()).toHaveLength(2)
+          expect(await db.select().from(legalSection).where(eq(legalSection.textId, testTextId))).toEqual([])
+          const [state] = await db.select().from(legiState).where(eq(legiState.textId, testTextId))
+          expect(state).toMatchObject({ archive: incrementName, asOf: input.asOf })
+          expect((await levels()).find(({ articleId }) => articleId === current)?.level).toBe('N3')
+          expect((await levels()).some(({ articleId }) => articleId === rootArticle)).toBe(false)
+          const [updated] = await db
+            .select()
+            .from(legalArticle)
+            .where(and(eq(legalArticle.textId, testTextId), eq(legalArticle.id, current)))
+          expect(updated).toMatchObject({ sectionId: null, lastRunId: 4103 })
+        } finally {
+          await db.delete(legalSection).where(eq(legalSection.textId, testTextId))
+          await db.delete(legalArticle).where(eq(legalArticle.textId, testTextId))
+          await db.delete(legiStructure).where(eq(legiStructure.textId, testTextId))
+          await db.delete(legiState).where(eq(legiState.textId, testTextId))
+          await db.delete(legalText).where(eq(legalText.id, testTextId))
+        }
+      }, TEST_DATABASE_URL)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+  15_000,
+)

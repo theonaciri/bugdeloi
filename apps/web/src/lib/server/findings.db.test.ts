@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { createSql, type Db, event, finding, schema } from '@bugdeloi/db'
+import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import {
   eventDetail,
@@ -10,12 +11,8 @@ import {
   workingFindings,
 } from './queries.ts'
 
-const url =
-  process.env.TEST_DATABASE_URL ?? 'postgres://ubuntu@localhost:5432/bugdeloi_test?host=/var/run/postgresql'
-const sql = createSql(url, { max: 1, connect_timeout: 2 })
-const reachable = await sql`select current_database() as name`.catch(() => null)
-await sql.end()
-if (reachable && reachable[0]?.name !== 'bugdeloi_test') throw new Error('bugdeloi_test attendue.')
+const url = TEST_DATABASE_URL
+const reachable = await testDatabaseReachable()
 
 test.skipIf(!reachable)('requêtes publiques et cimetière sur bugdeloi_test', async () => {
   const client = createSql(url, { max: 1 })
