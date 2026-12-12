@@ -44,6 +44,17 @@
 
 ## Journal des décisions
 
+- 2026-12-12 — Code de la route, openai / gpt-6.3-astra low. Fusion administrative de
+  #333 `5e413a1f8a38ab12849cc8f9524d038afe9a9346` après réussite de verify et corpus-check,
+  sans avis CodeRabbit. Carte publique après promotion, 74 articles N2 et 1 100 N1.
+  Les dix séries #334 à #343 proposent 911 traductions supplémentaires. Le rejeu groupé
+  de développement (2 929 tests, corpus existant et deux essais écartés inclus) ne vaut
+  ni revue de fidélité ni oracle. Les cas synthétiques ont notamment révélé une omission
+  de la cession de passage dans le brouillon R415-8 et des effectifs de feux incorrects
+  dans R313-2 et R313-3. Ces trois articles sont exclus des dix séries.
+  Les 154 fiches hors périmètre restent à N1. Les 18 cas du barème Service Public
+  F31551 sur sept articles passent en isolation. Attendre la promotion avant de compter N3.
+
 - 2026-12-12 — Code de la route. Les 1 174 fiches correspondent à la projection du 12 décembre.
   PR N1 fusionnées par dérogation administrateur après CI technique verte. Pas de relecture
   exhaustive de fidélité des 1 158 fiches suivant le pilote. Commits de fusion
