@@ -1,0 +1,66 @@
+#### Article R222-3|LEGIARTI000035977232
+
+Tout permis de conduire national, en cours de validité, délivré par un Etat ni membre de l'Union européenne, ni partie à l'accord sur l'Espace économique européen, peut être reconnu en France jusqu'à l'expiration d'un délai d'un an après l'acquisition de la résidence normale de son titulaire. Pendant ce délai, il peut être échangé contre le permis français, sans que son titulaire soit tenu de subir les examens prévus au premier alinéa de l'article D. 221-3 Les conditions de cette reconnaissance et de cet échange sont définies par arrêté du ministre chargé de la sécurité routière, après avis du ministre de la justice et du ministre chargé des affaires étrangères. Au terme de ce délai, ce permis n'est plus reconnu et son titulaire perd tout droit de conduire un véhicule pour la conduite duquel le permis de conduire est exigé.
+
+Interface `RouteR222_3@v1`.
+
+```catala
+déclaration champ d'application RouteR222_3:
+  entrée date_d_application contenu date
+  entrée permis_hors_ue_eee_valide contenu booléen
+  entrée date_residence_normale contenu date
+  entrée date_du_jour contenu date
+  résultat reconnu_pays_tiers contenu booléen
+  résultat perte_droit_conduire_pays_tiers contenu booléen
+  résultat echange_pays_tiers_possible contenu booléen
+
+champ d'application RouteR222_3:
+  # Début de version LEGI 2017-11-05 · LEGIARTI000035977232
+  assertion date_d_application >= |2017-11-05|
+  # Article R222-3 | LEGIARTI000035977232@2017-11-05 — Permis d'un État ni membre de l'UE ni partie à l'EEE, en cours de validité : reconnu jusqu'à l'expiration d'un délai d'un an après l'acquisition de la résidence normale (constante : un an). Pendant ce délai, échange possible sans examen selon arrêté (conditions non ingérées). Au terme du délai, le permis n'est plus reconnu et le titulaire perd tout droit de conduire les véhicules exigeant ce permis. Une seule date de résidence, comparée à la date du jour, fonde les deux sorties.
+  définition reconnu_pays_tiers égal à permis_hors_ue_eee_valide et (date_du_jour < Date.ajout_arrondi_inférieur de date_residence_normale, 1 an)
+  définition perte_droit_conduire_pays_tiers égal à permis_hors_ue_eee_valide et (date_du_jour >= Date.ajout_arrondi_inférieur de date_residence_normale, 1 an)
+  définition echange_pays_tiers_possible égal à permis_hors_ue_eee_valide et (date_du_jour < Date.ajout_arrondi_inférieur de date_residence_normale, 1 an)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR222_3:
+  dans_le_delai champ d'application RouteR222_3
+  veille_fin_delai champ d'application RouteR222_3
+  fin_delai champ d'application RouteR222_3
+  permis_non_valide champ d'application RouteR222_3
+
+champ d'application TestRouteR222_3:
+  # Permis valide, résidence acquise le 1er janvier 2020, jour du 1er juin 2020.
+  définition dans_le_delai.date_d_application égal à |2017-11-05|
+  définition dans_le_delai.permis_hors_ue_eee_valide égal à vrai
+  définition dans_le_delai.date_residence_normale égal à |2020-01-01|
+  définition dans_le_delai.date_du_jour égal à |2020-06-01|
+  assertion dans_le_delai.reconnu_pays_tiers
+  assertion dans_le_delai.echange_pays_tiers_possible
+  assertion non dans_le_delai.perte_droit_conduire_pays_tiers
+  # Permis valide, veille du premier anniversaire de la résidence.
+  définition veille_fin_delai.date_d_application égal à |2017-11-05|
+  définition veille_fin_delai.permis_hors_ue_eee_valide égal à vrai
+  définition veille_fin_delai.date_residence_normale égal à |2020-06-01|
+  définition veille_fin_delai.date_du_jour égal à |2021-05-31|
+  assertion veille_fin_delai.reconnu_pays_tiers
+  assertion veille_fin_delai.echange_pays_tiers_possible
+  assertion non veille_fin_delai.perte_droit_conduire_pays_tiers
+  # Permis valide, premier anniversaire de la résidence atteint : plus reconnu.
+  définition fin_delai.date_d_application égal à |2017-11-05|
+  définition fin_delai.permis_hors_ue_eee_valide égal à vrai
+  définition fin_delai.date_residence_normale égal à |2020-06-01|
+  définition fin_delai.date_du_jour égal à |2021-06-01|
+  assertion non fin_delai.reconnu_pays_tiers
+  assertion non fin_delai.echange_pays_tiers_possible
+  assertion fin_delai.perte_droit_conduire_pays_tiers
+  # Permis plus en cours de validité (seule validité changée).
+  définition permis_non_valide.date_d_application égal à |2017-11-05|
+  définition permis_non_valide.permis_hors_ue_eee_valide égal à faux
+  définition permis_non_valide.date_residence_normale égal à |2020-01-01|
+  définition permis_non_valide.date_du_jour égal à |2020-06-01|
+  assertion non permis_non_valide.reconnu_pays_tiers
+  assertion non permis_non_valide.echange_pays_tiers_possible
+```

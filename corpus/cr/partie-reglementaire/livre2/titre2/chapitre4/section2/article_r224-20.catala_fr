@@ -1,0 +1,88 @@
+#### Article R224-20|LEGIARTI000024777482
+
+Tout conducteur dont le permis de conduire a perdu sa validité en application de l'article L. 223-1 ou a été annulé à la suite d'une condamnation pour une infraction prévue par le présent code ou par les articles 221-6-1,222-19-1 ou 222-20-1 du code pénal, et qui sollicite un nouveau permis doit répondre à nouveau aux conditions fixées à l'article D. 221-3. Toutefois, pour les conducteurs titulaires du permis de conduire depuis trois ans ou plus à la date de la perte de validité du permis ou à la date de son annulation, et auxquels il est interdit de solliciter un nouveau permis pendant une durée inférieure à un an, l'épreuve pratique ou la formation prévue à l'article D. 221-3 est supprimée sous réserve qu'ils sollicitent un nouveau permis moins de neuf mois après la date à laquelle ils sont autorisés à le faire.
+
+Interface `RouteR224_20@v1`.
+
+```catala
+déclaration champ d'application RouteR224_20:
+  entrée date_d_application contenu date
+  entrée perte_validite_L223_1 contenu booléen
+  entrée annulation_apres_condamnation contenu booléen
+  entrée annees_detention_permis contenu entier
+  entrée interdiction_inferieure_1_an contenu booléen
+  entrée mois_depuis_autorisation_sollicitation contenu entier
+  résultat conditions_D221_3_requises contenu booléen
+  résultat epreuve_pratique_ou_formation_requise contenu booléen
+
+champ d'application RouteR224_20:
+  # Début de version LEGI 2013-01-19 · LEGIARTI000024777482
+  assertion date_d_application >= |2013-01-19|
+  # Article R224-20 | LEGIARTI000024777482@2013-01-19 — Conducteur dont le permis a perdu sa validité (L. 223-1) ou a été annulé après condamnation (infractions du code ou des articles 221-6-1, 222-19-1, 222-20-1 du code pénal) : nouvelle demande soumise aux conditions de D. 221-3 (renvoi, non repris). Exception : si titulaire depuis au moins trois ans à la date de perte ou d'annulation (constante : 3 ans), et interdit de solliciter un permis pendant moins d'un an (constante : 1 an), l'épreuve pratique ou la formation est supprimée si la demande intervient moins de neuf mois après l'autorisation (constante : 9 mois, strictement inférieure). Les constantes sont reprises de l'alinéa. Les faits décrivent la perte, la durée de détention, la durée d'interdiction et le délai de demande.
+  définition conditions_D221_3_requises égal à perte_validite_L223_1 ou annulation_apres_condamnation
+  définition epreuve_pratique_ou_formation_requise égal à (perte_validite_L223_1 ou annulation_apres_condamnation) et (non (annees_detention_permis >= 3 et interdiction_inferieure_1_an et (mois_depuis_autorisation_sollicitation < 9)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR224_20:
+  exception_appliquee champ d'application RouteR224_20
+  detention_deux_ans champ d'application RouteR224_20
+  interdiction_un_an_ou_plus champ d'application RouteR224_20
+  demande_neuf_mois champ d'application RouteR224_20
+  annulation_apres_condamnation champ d'application RouteR224_20
+  ni_perte_ni_annulation champ d'application RouteR224_20
+
+champ d'application TestRouteR224_20:
+  # Trois ans de détention, interdiction de moins d’un an, demande à huit mois : épreuve supprimée.
+  définition exception_appliquee.date_d_application égal à |2013-01-19|
+  définition exception_appliquee.perte_validite_L223_1 égal à vrai
+  définition exception_appliquee.annulation_apres_condamnation égal à faux
+  définition exception_appliquee.annees_detention_permis égal à 3
+  définition exception_appliquee.interdiction_inferieure_1_an égal à vrai
+  définition exception_appliquee.mois_depuis_autorisation_sollicitation égal à 8
+  assertion exception_appliquee.conditions_D221_3_requises
+  assertion non exception_appliquee.epreuve_pratique_ou_formation_requise
+  # Deux ans de détention : exception non applicable (seul nombre changé).
+  définition detention_deux_ans.date_d_application égal à |2013-01-19|
+  définition detention_deux_ans.perte_validite_L223_1 égal à vrai
+  définition detention_deux_ans.annulation_apres_condamnation égal à faux
+  définition detention_deux_ans.annees_detention_permis égal à 2
+  définition detention_deux_ans.interdiction_inferieure_1_an égal à vrai
+  définition detention_deux_ans.mois_depuis_autorisation_sollicitation égal à 8
+  assertion detention_deux_ans.epreuve_pratique_ou_formation_requise
+  # Interdiction d’un an ou plus : exception non applicable (seule condition changée).
+  définition interdiction_un_an_ou_plus.date_d_application égal à |2013-01-19|
+  définition interdiction_un_an_ou_plus.perte_validite_L223_1 égal à vrai
+  définition interdiction_un_an_ou_plus.annulation_apres_condamnation égal à faux
+  définition interdiction_un_an_ou_plus.annees_detention_permis égal à 3
+  définition interdiction_un_an_ou_plus.interdiction_inferieure_1_an égal à faux
+  définition interdiction_un_an_ou_plus.mois_depuis_autorisation_sollicitation égal à 8
+  assertion interdiction_un_an_ou_plus.epreuve_pratique_ou_formation_requise
+  # Demande à neuf mois après l’autorisation : non moins de neuf mois, exception non applicable.
+  définition demande_neuf_mois.date_d_application égal à |2013-01-19|
+  définition demande_neuf_mois.perte_validite_L223_1 égal à vrai
+  définition demande_neuf_mois.annulation_apres_condamnation égal à faux
+  définition demande_neuf_mois.annees_detention_permis égal à 3
+  définition demande_neuf_mois.interdiction_inferieure_1_an égal à vrai
+  définition demande_neuf_mois.mois_depuis_autorisation_sollicitation égal à 9
+  assertion demande_neuf_mois.epreuve_pratique_ou_formation_requise
+  # Permis annulé après condamnation, sans exception applicable.
+  définition annulation_apres_condamnation.date_d_application égal à |2013-01-19|
+  définition annulation_apres_condamnation.perte_validite_L223_1 égal à faux
+  définition annulation_apres_condamnation.annulation_apres_condamnation égal à vrai
+  définition annulation_apres_condamnation.annees_detention_permis égal à 2
+  définition annulation_apres_condamnation.interdiction_inferieure_1_an égal à faux
+  définition annulation_apres_condamnation.mois_depuis_autorisation_sollicitation égal à 12
+  assertion annulation_apres_condamnation.conditions_D221_3_requises
+  assertion annulation_apres_condamnation.epreuve_pratique_ou_formation_requise
+  # Ni perte de validité ni annulation : les conditions de D. 221-3 ne s’appliquent pas.
+  définition ni_perte_ni_annulation.date_d_application égal à |2013-01-19|
+  définition ni_perte_ni_annulation.perte_validite_L223_1 égal à faux
+  définition ni_perte_ni_annulation.annulation_apres_condamnation égal à faux
+  définition ni_perte_ni_annulation.annees_detention_permis égal à 3
+  définition ni_perte_ni_annulation.interdiction_inferieure_1_an égal à vrai
+  définition ni_perte_ni_annulation.mois_depuis_autorisation_sollicitation égal à 8
+  assertion non ni_perte_ni_annulation.conditions_D221_3_requises
+  assertion non ni_perte_ni_annulation.epreuve_pratique_ou_formation_requise
+```

@@ -1,0 +1,78 @@
+#### Article R213-1|LEGIARTI000053304228
+
+Les agréments visés à l'article L. 213-1 sont délivrés par le préfet du lieu d'implantation de l'établissement dans les conditions fixées par arrêté du ministre chargé de la sécurité routière et pour une durée fixée par le même arrêté dans une limite de huit ans. Les agréments, ainsi que toutes les mesures affectant leur validité, sont inscrits dans un registre national qui est élaboré et tenu à jour dans les conditions prévues par la loi n° 78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés. Lorsqu'un exploitant décède ou est dans l'incapacité d'exploiter l'établissement, suite à une incapacité physique ou une mise sous tutelle ou curatelle, le préfet qui a délivré l'agrément peut maintenir ce dernier, sans qu'il soit justifié de la qualification d'une autre personne, pendant une période maximale de deux ans à compter du jour du décès ou de l'incapacité.
+
+Interface `RouteR213_1@v1`.
+
+```catala
+déclaration champ d'application RouteR213_1:
+  entrée date_d_application contenu date
+  entrée duree_agrement_ans contenu entier
+  entrée deces_ou_incapacite_exploitant contenu booléen
+  entrée maintien_depuis_moins_de_2_ans contenu booléen
+  entrée decision_maintien_prefet contenu booléen
+  résultat duree_agrement_conforme contenu booléen
+  résultat maintien_agrement contenu booléen
+
+champ d'application RouteR213_1:
+  # Début de version LEGI 2026-01-02 · LEGIARTI000053304228
+  assertion date_d_application >= |2026-01-02|
+  # Article R213-1 | LEGIARTI000053304228@2026-01-02 — Agrements d'etablissement, delivres par le prefet du lieu d'implantation, conditions et duree fixees par arrete, duree maximale 8 ans (entree duree_agrement_ans, sortie de conformite). Registre national : hors calcul. Deces ou incapacite de l'exploitant : le prefet peut maintenir l'agrement, sans qualification d'un autre exploitant, pendant deux ans au plus a compter du deces ou de l'incapacite. Le delai de deux ans est lu par l'entree maintien_depuis_moins_de_2_ans, calculee hors Catala a partir des dates. Decision de maintien du prefet : entree decision_maintien_prefet (choix discretionnaire). Constantes 8 ans et 2 ans fixees par le texte.
+  définition duree_agrement_conforme égal à duree_agrement_ans <= 8
+  définition maintien_agrement égal à deces_ou_incapacite_exploitant et maintien_depuis_moins_de_2_ans et decision_maintien_prefet
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR213_1:
+  cas_duree_huit_ans champ d'application RouteR213_1
+  cas_duree_neuf_ans champ d'application RouteR213_1
+  cas_maintien champ d'application RouteR213_1
+  cas_maintien_refuse champ d'application RouteR213_1
+  cas_maintien_apres_deux_ans champ d'application RouteR213_1
+  cas_sans_deces champ d'application RouteR213_1
+
+champ d'application TestRouteR213_1:
+  # Borne : agrément de huit ans, durée maximale.
+  définition cas_duree_huit_ans.date_d_application égal à |2026-01-02|
+  définition cas_duree_huit_ans.duree_agrement_ans égal à 8
+  définition cas_duree_huit_ans.deces_ou_incapacite_exploitant égal à vrai
+  définition cas_duree_huit_ans.maintien_depuis_moins_de_2_ans égal à vrai
+  définition cas_duree_huit_ans.decision_maintien_prefet égal à vrai
+  assertion cas_duree_huit_ans.duree_agrement_conforme
+  # Seule la durée passe à neuf ans, au-delà de la limite.
+  définition cas_duree_neuf_ans.date_d_application égal à |2026-01-02|
+  définition cas_duree_neuf_ans.duree_agrement_ans égal à 9
+  définition cas_duree_neuf_ans.deces_ou_incapacite_exploitant égal à vrai
+  définition cas_duree_neuf_ans.maintien_depuis_moins_de_2_ans égal à vrai
+  définition cas_duree_neuf_ans.decision_maintien_prefet égal à vrai
+  assertion non cas_duree_neuf_ans.duree_agrement_conforme
+  # Décès de l'exploitant, maintien par le préfet dans les deux ans.
+  définition cas_maintien.date_d_application égal à |2026-01-02|
+  définition cas_maintien.duree_agrement_ans égal à 8
+  définition cas_maintien.deces_ou_incapacite_exploitant égal à vrai
+  définition cas_maintien.maintien_depuis_moins_de_2_ans égal à vrai
+  définition cas_maintien.decision_maintien_prefet égal à vrai
+  assertion cas_maintien.maintien_agrement
+  # Seule la décision du préfet change : pas de maintien.
+  définition cas_maintien_refuse.date_d_application égal à |2026-01-02|
+  définition cas_maintien_refuse.duree_agrement_ans égal à 8
+  définition cas_maintien_refuse.deces_ou_incapacite_exploitant égal à vrai
+  définition cas_maintien_refuse.maintien_depuis_moins_de_2_ans égal à vrai
+  définition cas_maintien_refuse.decision_maintien_prefet égal à faux
+  assertion non cas_maintien_refuse.maintien_agrement
+  # Cas d'essai synthétique : maintien demandé au-delà de deux ans après le décès.
+  définition cas_maintien_apres_deux_ans.date_d_application égal à |2026-01-02|
+  définition cas_maintien_apres_deux_ans.duree_agrement_ans égal à 8
+  définition cas_maintien_apres_deux_ans.deces_ou_incapacite_exploitant égal à vrai
+  définition cas_maintien_apres_deux_ans.maintien_depuis_moins_de_2_ans égal à faux
+  définition cas_maintien_apres_deux_ans.decision_maintien_prefet égal à vrai
+  assertion non cas_maintien_apres_deux_ans.maintien_agrement
+  # Cas d'essai synthétique : exploitant en exercice, aucune incapacité.
+  définition cas_sans_deces.date_d_application égal à |2026-01-02|
+  définition cas_sans_deces.duree_agrement_ans égal à 8
+  définition cas_sans_deces.deces_ou_incapacite_exploitant égal à faux
+  définition cas_sans_deces.maintien_depuis_moins_de_2_ans égal à vrai
+  définition cas_sans_deces.decision_maintien_prefet égal à vrai
+  assertion non cas_sans_deces.maintien_agrement
+```

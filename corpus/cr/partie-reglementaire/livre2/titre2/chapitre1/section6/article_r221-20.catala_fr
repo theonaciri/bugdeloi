@@ -1,0 +1,108 @@
+#### Article R221-20|LEGIARTI000032468138
+
+I.-Les dispositions du présent chapitre ne sont pas applicables aux conducteurs des véhicules et appareils agricoles ou forestiers, attachés à une exploitation agricole ou forestière, à une entreprise de travaux agricoles ou à une coopérative d'utilisation de matériel agricole. II.-Tout conducteur d'un véhicule ou appareil agricole appartenant à une exploitation agricole, à une entreprise de travaux agricoles ou à une coopérative d'utilisation de matériel agricole doit être âgé d'au moins seize ans. III.-Tout conducteur de machine agricole automotrice ou d'ensemble comprenant un matériel remorqué, lorsque la largeur de ceux-ci excède 2,50 mètres, d'ensemble comprenant un véhicule tracteur et plusieurs remorques ou matériels remorqués, d'ensemble comprenant une remorque transportant du personnel et appartenant à une exploitation agricole, à une entreprise de travaux agricoles ou à une coopérative d'utilisation de matériel agricole, doit être âgé d'au moins dix-huit ans. IV.-Les conditions d'application aux départements d'outre-mer du présent article sont déterminées par arrêté du ministre chargé de l'outre-mer, pris sur avis du ministre chargé des transports et du ministre chargé de l'agriculture. V.-Le fait de conduire un véhicule ou un ensemble de véhicules mentionnés au présent article sans respecter les conditions d'âge prévues aux II et III est puni de l'amende prévue pour les contraventions de la quatrième classe. VI.-L'immobilisation peut être prescrite dans les conditions prévues aux articles L. 325-1 à L. 325-3.
+
+Interface `RouteR221_20@v1`.
+
+```catala
+déclaration champ d'application RouteR221_20:
+  entrée date_d_application contenu date
+  entrée conducteur_attache_exploitation contenu booléen
+  entrée vehicule_appartient_exploitation contenu booléen
+  entrée age contenu entier
+  entrée machine_automotrice_large_ou_remorque_large contenu booléen
+  entrée tracteur_plusieurs_remorques contenu booléen
+  entrée remorque_transportant_personnel contenu booléen
+  résultat chapitre_permis_inapplicable contenu booléen
+  résultat age_minimale_ans contenu entier
+  résultat infraction_age_agricole contenu booléen
+
+champ d'application RouteR221_20:
+  # Début de version LEGI 2016-04-29 · LEGIARTI000032468138
+  assertion date_d_application >= |2016-04-29|
+  # Article R221-20 | LEGIARTI000032468138@2016-04-29 — I : le chapitre ne s'applique pas aux conducteurs de vehicules ou appareils agricoles ou forestiers attaches a une exploitation (entree conducteur_attache_exploitation). II : tout conducteur d'un vehicule agricole appartenant a une exploitation doit avoir au moins 16 ans (entree vehicule_appartient_exploitation). III : 18 ans au moins pour une machine automotrice ou un ensemble a materiel remorque de plus de 2,50 m de large, un ensemble tracteur et plusieurs remorques, ou un ensemble avec une remorque transportant du personnel appartenant a l'exploitation (entrees machine_automotrice_large_ou_remorque_large, tracteur_plusieurs_remorques, remorque_transportant_personnel). TODO juridique : la clause d'appartenance n'est mise que sur la remorque transportant du personnel dans le texte, ici appliquee a tous les cas de III : lecture a qualifier. V : infraction d'age punie de l'amende de 4e classe (sortie infraction_age_agricole). VI : immobilisation facultative, non modelisee. Outre-mer : arrete, hors calcul. Constantes 16, 18 ans et 2,50 m (fixees par le texte).
+  définition chapitre_permis_inapplicable égal à conducteur_attache_exploitation
+  définition age_minimale_ans égal à si (machine_automotrice_large_ou_remorque_large ou tracteur_plusieurs_remorques ou remorque_transportant_personnel) alors 18 sinon 16
+  définition infraction_age_agricole égal à vehicule_appartient_exploitation et (age < (si (machine_automotrice_large_ou_remorque_large ou tracteur_plusieurs_remorques ou remorque_transportant_personnel) alors 18 sinon 16))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteR221_20:
+  cas_attache champ d'application RouteR221_20
+  cas_non_attache champ d'application RouteR221_20
+  cas_agricole_16_ans champ d'application RouteR221_20
+  cas_agricole_15_ans champ d'application RouteR221_20
+  cas_non_appartenant champ d'application RouteR221_20
+  cas_machine_large_17_ans champ d'application RouteR221_20
+  cas_machine_large_18_ans champ d'application RouteR221_20
+
+champ d'application TestRouteR221_20:
+  # I : conducteur attaché à une exploitation agricole : le chapitre ne s'applique pas.
+  définition cas_attache.date_d_application égal à |2016-04-29|
+  définition cas_attache.conducteur_attache_exploitation égal à vrai
+  définition cas_attache.vehicule_appartient_exploitation égal à vrai
+  définition cas_attache.age égal à 17
+  définition cas_attache.machine_automotrice_large_ou_remorque_large égal à faux
+  définition cas_attache.tracteur_plusieurs_remorques égal à faux
+  définition cas_attache.remorque_transportant_personnel égal à faux
+  assertion cas_attache.chapitre_permis_inapplicable
+  # Seule l'attache à une exploitation change.
+  définition cas_non_attache.date_d_application égal à |2016-04-29|
+  définition cas_non_attache.conducteur_attache_exploitation égal à faux
+  définition cas_non_attache.vehicule_appartient_exploitation égal à vrai
+  définition cas_non_attache.age égal à 17
+  définition cas_non_attache.machine_automotrice_large_ou_remorque_large égal à faux
+  définition cas_non_attache.tracteur_plusieurs_remorques égal à faux
+  définition cas_non_attache.remorque_transportant_personnel égal à faux
+  assertion non cas_non_attache.chapitre_permis_inapplicable
+  # II : véhicule agricole appartenant à une exploitation, seize ans : âge minimal de seize ans.
+  définition cas_agricole_16_ans.date_d_application égal à |2016-04-29|
+  définition cas_agricole_16_ans.conducteur_attache_exploitation égal à faux
+  définition cas_agricole_16_ans.vehicule_appartient_exploitation égal à vrai
+  définition cas_agricole_16_ans.age égal à 16
+  définition cas_agricole_16_ans.machine_automotrice_large_ou_remorque_large égal à faux
+  définition cas_agricole_16_ans.tracteur_plusieurs_remorques égal à faux
+  définition cas_agricole_16_ans.remorque_transportant_personnel égal à faux
+  assertion cas_agricole_16_ans.age_minimale_ans = 16
+  assertion non cas_agricole_16_ans.infraction_age_agricole
+  # II : quinze ans, en dessous de seize ans.
+  définition cas_agricole_15_ans.date_d_application égal à |2016-04-29|
+  définition cas_agricole_15_ans.conducteur_attache_exploitation égal à faux
+  définition cas_agricole_15_ans.vehicule_appartient_exploitation égal à vrai
+  définition cas_agricole_15_ans.age égal à 15
+  définition cas_agricole_15_ans.machine_automotrice_large_ou_remorque_large égal à faux
+  définition cas_agricole_15_ans.tracteur_plusieurs_remorques égal à faux
+  définition cas_agricole_15_ans.remorque_transportant_personnel égal à faux
+  assertion cas_agricole_15_ans.age_minimale_ans = 16
+  assertion cas_agricole_15_ans.infraction_age_agricole
+  # Véhicule n'appartenant pas à l'exploitation, quinze ans, seul changement.
+  définition cas_non_appartenant.date_d_application égal à |2016-04-29|
+  définition cas_non_appartenant.conducteur_attache_exploitation égal à faux
+  définition cas_non_appartenant.vehicule_appartient_exploitation égal à faux
+  définition cas_non_appartenant.age égal à 15
+  définition cas_non_appartenant.machine_automotrice_large_ou_remorque_large égal à faux
+  définition cas_non_appartenant.tracteur_plusieurs_remorques égal à faux
+  définition cas_non_appartenant.remorque_transportant_personnel égal à faux
+  assertion non cas_non_appartenant.infraction_age_agricole
+  # III : machine automotrice large appartenant à l'exploitation, dix-sept ans : dix-huit ans requis.
+  définition cas_machine_large_17_ans.date_d_application égal à |2016-04-29|
+  définition cas_machine_large_17_ans.conducteur_attache_exploitation égal à faux
+  définition cas_machine_large_17_ans.vehicule_appartient_exploitation égal à vrai
+  définition cas_machine_large_17_ans.age égal à 17
+  définition cas_machine_large_17_ans.machine_automotrice_large_ou_remorque_large égal à vrai
+  définition cas_machine_large_17_ans.tracteur_plusieurs_remorques égal à faux
+  définition cas_machine_large_17_ans.remorque_transportant_personnel égal à faux
+  assertion cas_machine_large_17_ans.age_minimale_ans = 18
+  assertion cas_machine_large_17_ans.infraction_age_agricole
+  # III : même machine, dix-huit ans atteints (borne).
+  définition cas_machine_large_18_ans.date_d_application égal à |2016-04-29|
+  définition cas_machine_large_18_ans.conducteur_attache_exploitation égal à faux
+  définition cas_machine_large_18_ans.vehicule_appartient_exploitation égal à vrai
+  définition cas_machine_large_18_ans.age égal à 18
+  définition cas_machine_large_18_ans.machine_automotrice_large_ou_remorque_large égal à vrai
+  définition cas_machine_large_18_ans.tracteur_plusieurs_remorques égal à faux
+  définition cas_machine_large_18_ans.remorque_transportant_personnel égal à faux
+  assertion cas_machine_large_18_ans.age_minimale_ans = 18
+  assertion non cas_machine_large_18_ans.infraction_age_agricole
+```
