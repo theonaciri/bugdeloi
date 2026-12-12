@@ -39,6 +39,10 @@ concordent entre eux et avec la CI.
 `bun scripts/with-test-db.ts <commande>` fait de même pour une autre commande. Sans base, `bun run verify`
 ignore les tests d’intégration. Si `TEST_DATABASE_URL` est définie, une base injoignable les fait échouer.
 
+`bun scripts/with-test-db.ts bun run impeccable:pages --build --fixtures` contrôle les pages rendues avec la même
+base. Le détecteur cherche un Chrome installé. Pour en utiliser un autre (Chromium de la distribution, par
+exemple), indiquez son chemin dans `PUPPETEER_EXECUTABLE_PATH`.
+
 ## Rejouer un dossier N4
 
 `bun scripts/run-n4.ts replay <LEGIARTI>` relance le différentiel et les mutations d’un dossier publié avec
