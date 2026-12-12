@@ -403,7 +403,7 @@ def bloc_de_test(src, entrees, sorties, cas, fichier_ref):
                 lignes += defs + attendus
     if not noms:
         return ''
-    nom = 'TemoinsN4_' + scope
+    nom = 'TestTemoinsN4_' + scope
     return (
         '\n```catala\n#[test]\ndéclaration champ d\'application ' + nom + ':\n' + '\n'.join(noms)
         + '\n\nchamp d\'application ' + nom + ':\n'
