@@ -1,14 +1,18 @@
 # Relecture indépendante de la campagne SubQ (Code de la route)
 
 > Avis d'un agent du droit : famille `anthropic`, modèle `claude-haiku-5-5`. Ce n'est pas une relecture
-> indépendante au sens du §1.3 d'AGENTS.md : aucune seconde famille n'a relu ce travail. Aucun niveau
+> indépendante au sens du §1.3 d'AGENTS.md. Aucun niveau
 > n'est promu, aucun fichier `qualifications/verdicts/` n'est écrit, aucun statut `reproduced` ou
 > `qualified` n'est attribué. Les résultats SubQ (`opencode/subq-savant-1.4-free`) restent des avis de
 > LLM non qualifiés.
 >
 > Reprise le même jour par `claude-opus-5-5` (même famille) sur un hôte x86_64 : contrôles N3, N4 et
-> différentiels lancés pour de bon, mutateur réécrit. Trois affirmations de la première version étaient fausses.
-> Elles sont corrigées ici et listées au §6.
+> différentiels lancés pour de bon, mutateur réécrit. Les affirmations fausses des versions précédentes sont
+> corrigées ici et listées au §6.
+>
+> Une autre famille (`deepseek`, modèle `deepseek-v4.1-flash-free`) a ensuite relu les quatre corrections, le
+> mutateur, cette note et les six conflits du §3.1. Elle n'a pas relu les §3.2 et §3.3. Ses constats sont
+> intégrés ; les modifications qui en découlent n'ont pas été relues à leur tour.
 
 Branche : `feat/cr-verif-indep-subq`, depuis `origin/main` (`665e56e`). Le bundle
 `replications/cr-subq-audit/` (commit `origin/wip/cr-subq-audit`) est lu hors dépôt dans `/tmp` et n'est
@@ -52,6 +56,7 @@ Contrôles mécaniques (sur ces 4 fichiers) :
 | Contrôle                                                                                 | Résultat                                                                                |
 | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `clerk test` sur la branche (4 fichiers, conteneur `--network=none`)                     | 4/4 réussis                                                                             |
+| Même lot, toutes les sanctions mises à 0                                                 | 4/4 échecs : la sanction due en cas d'infraction est testée aussi                       |
 | Même lot sur `origin/main` + les nouveaux cas, anciennes définitions réinjectées         | 4/4 échecs, aux écarts attendus : `2 ≠ 0`, `4 ≠ 0`, `3 ≠ 0`                             |
 | `bun scripts/check-corpus-pr.ts` sur la branche                                          | OK, 1 652 fichiers                                                                      |
 | Différentiel contre la référence Sol (`commun.differentiel`, 10 000 entrées par article) | R413-19 et R414-7 : 0 écart. R415-3 : 1 103 écarts. R416-6 : 86 écarts. Voir ci-dessous |
@@ -90,22 +95,23 @@ et R414-17.
 
 ## 3. Mission 2 : arbitrage des cas sensibles
 
-Les classements ci-dessous reposent sur les notes SubQ et sur les passages de texte qu'elles citent. **Je n'ai
-pas relu chaque texte LEGI en entier** ; les niveaux de confiance le signalent.
+Les six conflits du §3.1 ont été confrontés au texte LEGI entier. Les classements des §3.2 et §3.3 reposent sur les
+notes SubQ et sur les passages qu'elles citent : **ces textes n'ont pas été relus en entier**.
 
 ### 3.1 Six conflits `verif-04` (témoins d'auteur cassés)
 
-| Article  | Verdict                                                                  | Motif                                                                                                                                                                                                                                                                                    | Confiance                                    |
-| -------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| R211-5-3 | **Erreur du test d'auteur**                                              | Le texte donne dix jours francs pour restituer le formulaire ; le test `cas_non_restitue` attend une sanction au jour 0, ce que le texte exclut. Borne `> 10` retenue.                                                                                                                   | Haute                                        |
-| R222-1   | **Erreur du test d'auteur** (sur (b)) ; **erreur de traduction** sur (a) | L'alinéa 2 limite la reconnaissance à un an pour un permis échangé sans réciprocité : (a) est un vrai défaut. Le test `echange_sans_reciprocite_veille` lit « ce permis » comme un permis non UE, contraire au renvoi à l'alinéa 1. Borne d'un an à `<` ou `<=` : **ambiguïté** à noter. | Haute sur (b), moyenne sur la borne          |
-| L121-6   | **Erreur du test d'auteur**                                              | La sanction suppose un manquement ; les deux tests posent toutes les obligations à faux à 0 jour et attendent 4. Le correctif « effectivement testé » retire le délai de l'excuse : à ne pas retenir sans revoir la règle.                                                               | Haute sur les tests, faible sur le correctif |
-| L325-12  | **Erreur du correctif SubQ (forme)** ; défaut de fond réel               | L'initiative du maître des lieux est omise (erreur de traduction). Le correctif réunit la demande et l'initiative dans une seule entrée, ce qui modifie aussi l'alinéa 1. Il faut une entrée distincte `initiative_maitre_des_lieux` (interface v2).                                     | Haute                                        |
-| R222-2   | **Erreur du test d'auteur** (obligation née de l'infraction)             | L'alinéa 2 rattache l'obligation à la commission de l'infraction, pas au défaut d'échange. Le nom `echange_obligatoire` reste à revoir.                                                                                                                                                  | Moyenne-haute                                |
-| R223-8   | **Erreur du test d'auteur**                                              | Le test `non_assidu_sans_obligation` attend une transmission à temps quand l'assiduité n'est pas respectée, ce que son propre commentaire contredit.                                                                                                                                     | Haute                                        |
+| Article  | Verdict                                                         | Motif                                                                                                                                                                                                                                                                                                                                                                                                                         | Confiance                           |
+| -------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| R211-5-3 | **Erreur de traduction et du test d'auteur**                    | Le texte laisse dix jours francs pour restituer le formulaire. La règle `notifie et (non formulaire_restitue ou jours > 10)` sanctionne dès le jour 0 tant que le formulaire n'est pas rendu, et `cas_non_restitue` encode cette erreur. Lecture conforme : `notifie et jours > 10`, le compteur allant jusqu'à la restitution ou au constat.                                                                                 | Haute                               |
+| R222-1   | **Erreur de traduction** (deux points) et **du test d'auteur**  | L'alinéa 2 limite à un an la reconnaissance d'un permis échangé sans réciprocité : `reconnu_ue_eee` l'ignore. « Ce permis » renvoie au permis UE ou EEE de l'alinéa 1 : `reconnu_echange_sans_reciprocite` devrait exiger `delivre_par_etat_ue_eee`, et `echange_sans_reciprocite_veille` le met à faux. Borne d'un an à `<` ou `<=` : **ambiguïté** à exposer.                                                               | Haute, moyenne sur la borne         |
+| L121-6   | **Erreur de traduction et du test d'auteur**                    | Le texte punit « le fait de contrevenir ». `classe_contravention_sanction` vaut 4 ou 5 sans regarder aucun manquement, et les deux tests l'exigent à 0 jour pour une personne que l'article ne vise pas. Il faut conditionner la sanction au manquement constitué après 45 jours. Le correctif SubQ « effectivement testé » retire le délai de l'excuse : à ne pas retenir.                                                   | Haute, faible sur le correctif SubQ |
+| L325-12  | **Erreur du correctif SubQ (forme)** ; défaut de fond réel      | L'initiative du maître des lieux est omise (erreur de traduction). Le correctif réunit la demande et l'initiative dans une seule entrée, ce qui modifie aussi l'alinéa 1. Il faut une entrée distincte `initiative_maitre_des_lieux` (interface v2).                                                                                                                                                                          | Haute                               |
+| R222-2   | **Erreur du test d'auteur** ; condition de résidence à trancher | L'alinéa 2 rattache l'obligation à la commission de l'infraction, pas au défaut d'échange ; le nom `echange_obligatoire` reste à revoir. Les deux sorties d'obligation ignorent `residence_normale_france` : un titulaire qui ne réside pas en France serait sanctionné. L'alinéa 1 vise les seuls résidents ; « un tel permis » reprend sans doute cette condition, sans le dire. `sans_residence` ne teste pas ces sorties. | Moyenne                             |
+| R223-8   | **Défaut d'interface**, encodé par le test d'auteur             | Sans assiduité, aucune attestation n'est due. La règle et le test `non_assidu_sans_obligation` rendent alors « transmise à temps » : « non applicable » est confondu avec « respecté » (AGENTS.md §7 bis, point 2). Il faut une sortie distincte, par exemple `attestation_due` (interface v2).                                                                                                                               | Haute                               |
 
-Conséquence : la règle de non-affaiblissement (brief) interdit de modifier ces tests dans cette branche. Les
-cinq tests d'auteur concernés sont à réécrire par leur auteur, sous revue ; **aucun n'est modifié ici**.
+Conséquence : la règle de non-affaiblissement (brief) interdit de modifier ces tests dans cette branche. Pour
+R211-5-3, R222-1, L121-6, R222-2 et R223-8, la règle et le test d'auteur sont à reprendre ensemble, sous revue ;
+**aucun n'est modifié ici**. Ces cinq défauts sont donc encore sur `main`, comme celui de L325-12.
 
 ### 3.2 Les 22 correctifs réfutés
 
@@ -183,13 +189,14 @@ cette note concluait à l'absence de perte, sur huit articles où le cas ne se p
 Version retenue :
 
 - chaque connecteur a deux écritures, essayées dans l'ordre : la substitution simple de `main`, puis la
-  substitution encadrée. Tout mutant de `main` est donc conservé ;
+  substitution encadrée. Chaque mutant compilable de `main` reste donc candidat ;
 - l'opérande encadré va jusqu'au connecteur ou au mot clé voisin, au même niveau de parenthèses : une comparaison,
   un `non` ou un groupe reste entier, y compris sur plusieurs lignes ;
 - `compilables()` échoue si `/tmp/work` est vide au lieu de rendre tous les mutants sans les compiler ;
 - `replications/n4/test_commun.py` contient 10 tests, lancés par `bun test` (`commun.test.ts`) et donc par la CI.
 
-Mutants compilables, sans plafond d'échantillonnage :
+Mutants compilables, comptés avant échantillonnage. Un dossier en retient au plus 24 (`MAX_MUTANTS`), répartis sur
+la liste : au-delà, l'échantillon peut différer de celui de `main`.
 
 | Articles                                                   | `main` | Correctif SubQ | Version retenue |
 | ---------------------------------------------------------- | ------ | -------------- | --------------- |
@@ -219,7 +226,7 @@ spécification (les 4 autres, plus anciens, n'en ont pas) :
 1. Relire et appliquer les 100 `confirmed_clean` non traités, un par un, avec le différentiel complet de 10 000
    entrées et non la seule entrée du contre-exemple.
 2. Corriger R414-17 à part (critère de poids).
-3. Trancher les cinq tests d'auteur du §3.1 et les candidats du §3.3.
+3. Corriger les six articles du §3.1 (règle, test ou interface) et trancher les candidats du §3.3.
 4. Ouvrir un candidat `AMBIGUITE` pour R416-6 et prévoir une assertion d'exclusion pour R415-3 (§2.1).
 5. Décider si un opérateur de négation est admis pour les huit articles sans mutant (§4).
 
@@ -229,6 +236,10 @@ spécification (les 4 autres, plus anciens, n'en ont pas) :
   10 000 entrées, R415-3 et R416-6 gardent des écarts (§2.1).
 - « Neuf articles sur dix » produisent des mutants : le tableau en montrait huit, pour 60 mutants.
 - « Aucun mutant perdu » avec le correctif SubQ : faux sur 3 des 20 dossiers tirés au sort (§4).
+- Conflits `verif-04` : R211-5-3, L121-6, R222-2 et R223-8 étaient classés « erreur du test d'auteur » seule. La
+  règle ou l'interface est en cause aussi (§3.1).
+- Tests des quatre corrections : ils n'affirmaient la sanction que hors infraction. Des sanctions toujours nulles
+  les auraient fait réussir (§2.1).
 
 ## Fichiers touchés
 
