@@ -45,7 +45,9 @@
 ## Journal des décisions
 
 - 2026-12-12 — Code de la route, openai / gpt-6.3-astra low. Fusion administrative après
-  réussite des contrôles verify et corpus-check, sans revue indépendante, de 460 traductions.
+  réussite des contrôles verify et corpus-check, sans revue indépendante, de 644 traductions.
+  #342 `17fc588da485469cf2d56b86cd8b551005c6f569`
+  #340 `85c501e74f19d2d8acd194c90afb9eaf7ffb40d1`
   #339 `26defac4418e2408343ae87e2fac449a74c9fb82`
   #338 `c479b1891d6e64a21d6b6178086baa2e98780206`
   #337 `bd59dda3a64d3e01249bae9194c490040d3db93e`
@@ -54,6 +56,17 @@
   R413-14, table Python distincte écrite avec accès à la traduction. 10 136 entrées,
   1 004 aux bornes, aucun écart, sept mutations détectées sur sept. N3 et délai public
   de sept jours restent nécessaires avant toute promotion N4.
+
+- 2026-12-12 — Code de la route, openai / gpt-6.3-astra low. Fusion administrative de
+  #333 `5e413a1f8a38ab12849cc8f9524d038afe9a9346` après réussite de verify et corpus-check,
+  sans avis CodeRabbit. Carte publique après promotion, 74 articles N2 et 1 100 N1.
+  Les dix séries #334 à #343 proposent 911 traductions supplémentaires. Le rejeu groupé
+  de développement (2 929 tests, corpus existant et deux essais écartés inclus) ne vaut
+  ni revue de fidélité ni oracle. Les cas synthétiques ont notamment révélé une omission
+  de la cession de passage dans le brouillon R415-8 et des effectifs de feux incorrects
+  dans R313-2 et R313-3. Ces trois articles sont exclus des dix séries.
+  Les 154 fiches hors périmètre restent à N1. Les 18 cas du barème Service Public
+  F31551 sur sept articles passent en isolation. Attendre la promotion avant de compter N3.
 
 - 2026-12-12 — Code de la route. Les 1 174 fiches correspondent à la projection du 12 décembre.
   PR N1 fusionnées par dérogation administrateur après CI technique verte. Pas de relecture
