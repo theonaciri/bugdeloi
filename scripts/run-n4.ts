@@ -56,10 +56,7 @@ interface DifferentialReport {
   totalCases: number
   thresholdCasesIncluded: number
   thresholdsTested: string[]
-  divergences: number
   unexplainedDivergences: number
-  seed: number
-  samples: unknown[]
 }
 
 interface MutationReport {
@@ -199,22 +196,6 @@ export function criteriaFailures(
     )
   }
   return failures
-}
-
-/** Ce qu'un rejeu doit retrouver : graine, compteurs, seuils essayés, échantillons et sort de chaque mutant. */
-export function measured(diff: DifferentialReport, mut: MutationReport): string {
-  return JSON.stringify([
-    diff.totalCases,
-    diff.thresholdCasesIncluded,
-    diff.thresholdsTested,
-    diff.divergences,
-    diff.unexplainedDivergences,
-    diff.seed,
-    diff.samples,
-    mut.totalMutants,
-    mut.killedMutants,
-    (mut.details ?? []).map(({ id, description, killed }) => [id, description, killed]),
-  ])
 }
 
 /** Lance le différentiel puis les mutations dans le conteneur. N'écrit rien dans le dépôt. */
@@ -485,7 +466,11 @@ export function assertSameProvenance(manifest: string, provenance: string): void
   }
 }
 
-/** Remplace des fichiers puis les contrôle. Si une écriture ou le contrôle échoue, remet les contenus d'origine. */
+/**
+ * Remplace des fichiers puis les contrôle. Si une écriture ou le contrôle échoue, remet les contenus d'origine.
+ * Le remplacement n'est pas atomique : un processus tué entre deux écritures laisse une paire dépareillée, que
+ * `git diff` montre et que `git restore` annule.
+ */
 export function replaceTogether(files: [path: string, content: string][], check: () => void): void {
   const originals = files.map(([path]) => [path, readFileSync(path, 'utf8')] as const)
   let started = 0
@@ -505,7 +490,7 @@ export function replaceTogether(files: [path: string, content: string][], check:
 }
 
 /**
- * Rejoue un dossier N4 publié avec l'image de l'architecture et compare les compteurs aux rapports déposés.
+ * Rejoue un dossier N4 publié avec l'image de l'architecture et compare les rapports produits aux rapports déposés.
  * Le dossier, ses contre-exemples et sa date d'ouverture restent tels quels. `update` remplace les seuls
  * rapports, si les mesures ont changé (mutateur amélioré) et si les critères tiennent toujours. Rend `false` si
  * un critère ne tient plus, ou si les mesures diffèrent des rapports et qu'ils n'ont pas été mis à jour.
@@ -521,7 +506,8 @@ async function replayN4(article: ArticleMatch, specPath: string, update: boolean
   assertSameProvenance(readFileSync(`corpus/${manifest}`, 'utf8'), provenance)
   const failures = criteriaFailures(article, diff, mut)
   const holds = failures.length === 0
-  const same = measured(diff, mut) === measured(before.diff, before.mut)
+  // Rapports entiers : un champ publié qui change sans les compteurs (score, note, graine) compte aussi.
+  const same = Bun.deepEquals(diff, before.diff) && Bun.deepEquals(mut, before.mut)
   const line = (d: DifferentialReport, m: MutationReport) =>
     `${d.totalCases} cas, ${d.unexplainedDivergences} div., mutation ${m.killedMutants}/${m.totalMutants} (${m.killScorePct} %)`
   console.log(
