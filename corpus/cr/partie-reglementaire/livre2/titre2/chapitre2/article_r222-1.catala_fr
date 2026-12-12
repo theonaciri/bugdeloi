@@ -2,7 +2,7 @@
 
 Tout permis de conduire national régulièrement délivré par un Etat membre de l'Union européenne ou partie à l'accord sur l'Espace économique européen ou par un Etat qui était membre de l'Union européenne ou partie à l'accord sur l'Espace économique européen à la date de sa délivrance, est reconnu en France sous réserve d'être en cours de validité. Dans le cas où ce permis a été délivré en échange d'un permis de conduire d'un Etat n'appartenant pas à l'Union européenne ou à l'Espace économique européen et avec lequel la France n'a pas conclu d'accord de réciprocité en ce domaine, il n'est reconnu que pendant un délai d'un an après l'acquisition de la résidence normale en France de son titulaire. Tout titulaire d'un des permis de conduire considérés aux deux alinéas précédents, qui établit sa résidence normale en France, peut le faire enregistrer par le préfet du département de sa résidence selon les modalités définies par arrêté du ministre chargé de la sécurité routière, après avis du ministre chargé des affaires étrangères.
 
-Interface `RouteR222_1@v1`.
+Interface `RouteR222_1@v2`.
 
 ```catala
 déclaration champ d'application RouteR222_1:
@@ -10,21 +10,46 @@ déclaration champ d'application RouteR222_1:
   entrée permis_valide contenu booléen
   entrée delivre_par_etat_ue_eee contenu booléen
   entrée echange_pays_tiers_sans_reciprocite contenu booléen
-  entrée date_residence_normale contenu date
+  entrée date_residence_normale contenu optionnel de date
   entrée date_du_jour contenu date
-  interne dans_le_delai_d_un_an contenu booléen
-  résultat reconnu_ue_eee contenu booléen
-  résultat reconnu_echange_sans_reciprocite contenu booléen
+  entrée appréciation_jour_anniversaire_compris contenu optionnel de booléen
+  entrée appréciation_report_au_jour_suivant contenu optionnel de booléen
+  entrée appréciation_reconnu_avant_residence contenu optionnel de booléen
+  interne dans_le_delai_d_un_an contenu optionnel de booléen
+  résultat reconnu_ue_eee contenu optionnel de booléen
+  résultat reconnu_echange_sans_reciprocite contenu optionnel de booléen
 
 champ d'application RouteR222_1:
   # Début de version LEGI 2021-08-12 · LEGIARTI000043927934
   assertion date_d_application >= |2021-08-12|
-  # Article R222-1 | LEGIARTI000043927934@2021-08-12 — Reconnaissance de permis étrangers. Alinéa 1 : tout permis national régulièrement délivré par un État membre de l'UE ou de l'EEE (ou État membre à la date de délivrance) est reconnu s'il est en cours de validité. Alinéa 2 : si le permis a été délivré en échange d'un permis d'un État tiers sans accord de réciprocité, il n'est reconnu qu'un an après l'acquisition de la résidence normale en France (constante : un an). Alinéa 3 : enregistrement auprès du préfet selon arrêté (non ingéré, procédure non modélisée). Les deux régimes sont séparés en deux sorties ; la date d'acquisition de la résidence et la date du jour sont des entrées.
-  # Article R222-1, al. 2 : « ce permis » est celui de l'alinéa 1, délivré par un État de l'UE ou de l'EEE. Délai d'un an après l'acquisition de la résidence normale.
-  # TODO juridique : le texte ne dit pas si le jour anniversaire est compris dans le délai d'un an ; lecture retenue : non (résidence au 2021-09-01, dernier jour de reconnaissance le 2022-08-31 ; l'autre lecture donne le 2022-09-01).
-  définition dans_le_delai_d_un_an égal à date_du_jour < Date.ajout_arrondi_inférieur de date_residence_normale, 1 an
-  définition reconnu_ue_eee égal à permis_valide et delivre_par_etat_ue_eee et ((non echange_pays_tiers_sans_reciprocite) ou dans_le_delai_d_un_an)
-  définition reconnu_echange_sans_reciprocite égal à permis_valide et delivre_par_etat_ue_eee et echange_pays_tiers_sans_reciprocite et dans_le_delai_d_un_an
+  # Pour les deux résultats, `Absent` a un seul sens : les lectures du texte divergent et aucune n'a été retenue en entrée.
+  # Article R222-1, al. 2 : « ce permis » est celui de l'alinéa 1, délivré par un État de l'UE ou de l'EEE. Il n'est reconnu « que pendant un délai d'un an après l'acquisition de la résidence normale en France ».
+  # TODO juridique : le texte ne dit ni si le jour anniversaire est compris, ni quel jour retenir après une résidence acquise un 29 février, ni si le permis est reconnu avant l'acquisition de la résidence. Trois entrées d'appréciation portent ces choix ; sans elles, le résultat est donné si toutes les lectures concordent.
+  définition dans_le_delai_d_un_an égal à
+    selon date_residence_normale sous forme
+    -- Présent contenu date_residence : (
+      si date_du_jour < date_residence alors appréciation_reconnu_avant_residence
+      sinon (
+        # « un an après l'acquisition », Article R222-1, al. 2. Anniversaire le plus précoce parmi les lectures admises.
+        soit anniversaire_tot égal à (si appréciation_report_au_jour_suivant = Présent contenu vrai alors (Date.ajout_arrondi_supérieur de date_residence, 1 an) sinon (Date.ajout_arrondi_inférieur de date_residence, 1 an)) dans
+        # « un an après l'acquisition », Article R222-1, al. 2. Anniversaire le plus tardif.
+        soit anniversaire_tard égal à (si appréciation_report_au_jour_suivant = Présent contenu faux alors (Date.ajout_arrondi_inférieur de date_residence, 1 an) sinon (Date.ajout_arrondi_supérieur de date_residence, 1 an)) dans
+        # Dernier jour de reconnaissance dans la lecture la plus courte, puis dans la plus longue (Article R222-1, al. 2 : « un an »).
+        soit dernier_jour_tot égal à (si appréciation_jour_anniversaire_compris = Présent contenu vrai alors anniversaire_tot sinon anniversaire_tot - 1 jour) dans
+        soit dernier_jour_tard égal à (si appréciation_jour_anniversaire_compris = Présent contenu faux alors anniversaire_tard - 1 jour sinon anniversaire_tard) dans
+        (si date_du_jour <= dernier_jour_tot alors Présent contenu vrai sinon si date_du_jour > dernier_jour_tard alors Présent contenu faux sinon Absent)
+      )
+    )
+    -- Absent : appréciation_reconnu_avant_residence
+  # Article R222-1, al. 1 : permis délivré par un État de l'UE ou de l'EEE, en cours de validité ; l'alinéa 2 limite celui qui vient d'un échange.
+  définition reconnu_ue_eee égal à
+    si non (permis_valide et delivre_par_etat_ue_eee) alors Présent contenu faux
+    sinon si echange_pays_tiers_sans_reciprocite alors dans_le_delai_d_un_an
+    sinon Présent contenu vrai
+  # Article R222-1, al. 2 : reconnaissance au titre de l'échange.
+  définition reconnu_echange_sans_reciprocite égal à
+    si permis_valide et delivre_par_etat_ue_eee et echange_pays_tiers_sans_reciprocite alors dans_le_delai_d_un_an
+    sinon Présent contenu faux
 ```
 
 ```catala
@@ -35,85 +60,294 @@ déclaration champ d'application TestRouteR222_1:
   hors_ue_non_reconnu_au_titre_ue champ d'application RouteR222_1
   echange_sans_reciprocite_veille champ d'application RouteR222_1
   echange_sans_reciprocite_un_an champ d'application RouteR222_1
+  echange_sans_reciprocite_un_an_compris champ d'application RouteR222_1
+  echange_sans_reciprocite_un_an_a_qualifier champ d'application RouteR222_1
+  echange_sans_reciprocite_lendemain champ d'application RouteR222_1
   echange_sans_reciprocite_permis_expire champ d'application RouteR222_1
   sans_echange champ d'application RouteR222_1
   echange_hors_ue champ d'application RouteR222_1
   ue_sans_echange_apres_un_an champ d'application RouteR222_1
+  residence_29_fevrier_fin_de_mois champ d'application RouteR222_1
+  residence_29_fevrier_depassee champ d'application RouteR222_1
+  residence_29_fevrier_reportee champ d'application RouteR222_1
+  residence_29_fevrier_reportee_depassee champ d'application RouteR222_1
+  residence_29_fevrier_a_qualifier champ d'application RouteR222_1
+  residence_jour_meme champ d'application RouteR222_1
+  avant_residence_reconnu champ d'application RouteR222_1
+  avant_residence_non_reconnu champ d'application RouteR222_1
+  avant_residence_a_qualifier champ d'application RouteR222_1
+  sans_residence_a_qualifier champ d'application RouteR222_1
+  sans_residence_sans_echange champ d'application RouteR222_1
 
 champ d'application TestRouteR222_1:
-  # Permis délivré par un État membre de l’UE, en cours de validité.
+  # Permis délivré par un État membre de l'UE, en cours de validité.
   définition ue_valide.date_d_application égal à |2021-08-12|
   définition ue_valide.permis_valide égal à vrai
   définition ue_valide.delivre_par_etat_ue_eee égal à vrai
   définition ue_valide.echange_pays_tiers_sans_reciprocite égal à faux
-  définition ue_valide.date_residence_normale égal à |2021-09-01|
+  définition ue_valide.date_residence_normale égal à Présent contenu |2021-09-01|
   définition ue_valide.date_du_jour égal à |2022-03-01|
-  assertion ue_valide.reconnu_ue_eee
-  # Permis délivré par un État membre de l’UE, plus en cours de validité (seule validité changée).
+  définition ue_valide.appréciation_jour_anniversaire_compris égal à Absent
+  définition ue_valide.appréciation_report_au_jour_suivant égal à Absent
+  définition ue_valide.appréciation_reconnu_avant_residence égal à Absent
+  assertion ue_valide.reconnu_ue_eee = Présent contenu vrai
+  # Permis délivré par un État membre de l'UE, plus en cours de validité (seule validité changée).
   définition ue_expire.date_d_application égal à |2021-08-12|
   définition ue_expire.permis_valide égal à faux
   définition ue_expire.delivre_par_etat_ue_eee égal à vrai
   définition ue_expire.echange_pays_tiers_sans_reciprocite égal à faux
-  définition ue_expire.date_residence_normale égal à |2021-09-01|
+  définition ue_expire.date_residence_normale égal à Présent contenu |2021-09-01|
   définition ue_expire.date_du_jour égal à |2022-03-01|
-  assertion non ue_expire.reconnu_ue_eee
-  # Permis d’un État hors UE/EEE : ce paragraphe ne le reconnaît pas (seule origine changée).
+  définition ue_expire.appréciation_jour_anniversaire_compris égal à Absent
+  définition ue_expire.appréciation_report_au_jour_suivant égal à Absent
+  définition ue_expire.appréciation_reconnu_avant_residence égal à Absent
+  assertion ue_expire.reconnu_ue_eee = Présent contenu faux
+  # Permis d'un État hors UE et EEE : l'article ne le reconnaît pas (seule origine changée).
   définition hors_ue_non_reconnu_au_titre_ue.date_d_application égal à |2021-08-12|
   définition hors_ue_non_reconnu_au_titre_ue.permis_valide égal à vrai
   définition hors_ue_non_reconnu_au_titre_ue.delivre_par_etat_ue_eee égal à faux
   définition hors_ue_non_reconnu_au_titre_ue.echange_pays_tiers_sans_reciprocite égal à faux
-  définition hors_ue_non_reconnu_au_titre_ue.date_residence_normale égal à |2021-09-01|
+  définition hors_ue_non_reconnu_au_titre_ue.date_residence_normale égal à Présent contenu |2021-09-01|
   définition hors_ue_non_reconnu_au_titre_ue.date_du_jour égal à |2022-03-01|
-  assertion non hors_ue_non_reconnu_au_titre_ue.reconnu_ue_eee
-  # Échange sans réciprocité, veille du premier anniversaire de la résidence.
+  définition hors_ue_non_reconnu_au_titre_ue.appréciation_jour_anniversaire_compris égal à Absent
+  définition hors_ue_non_reconnu_au_titre_ue.appréciation_report_au_jour_suivant égal à Absent
+  définition hors_ue_non_reconnu_au_titre_ue.appréciation_reconnu_avant_residence égal à Absent
+  assertion hors_ue_non_reconnu_au_titre_ue.reconnu_ue_eee = Présent contenu faux
+  # Échange sans réciprocité, veille du premier anniversaire de la résidence : toutes les lectures concordent.
   définition echange_sans_reciprocite_veille.date_d_application égal à |2021-08-12|
   définition echange_sans_reciprocite_veille.permis_valide égal à vrai
   définition echange_sans_reciprocite_veille.delivre_par_etat_ue_eee égal à vrai
   définition echange_sans_reciprocite_veille.echange_pays_tiers_sans_reciprocite égal à vrai
-  définition echange_sans_reciprocite_veille.date_residence_normale égal à |2021-09-01|
+  définition echange_sans_reciprocite_veille.date_residence_normale égal à Présent contenu |2021-09-01|
   définition echange_sans_reciprocite_veille.date_du_jour égal à |2022-08-31|
-  assertion echange_sans_reciprocite_veille.reconnu_echange_sans_reciprocite
-  assertion echange_sans_reciprocite_veille.reconnu_ue_eee
-  # Échange sans réciprocité, un an après la résidence : délai échu (seule date changée).
+  définition echange_sans_reciprocite_veille.appréciation_jour_anniversaire_compris égal à Absent
+  définition echange_sans_reciprocite_veille.appréciation_report_au_jour_suivant égal à Absent
+  définition echange_sans_reciprocite_veille.appréciation_reconnu_avant_residence égal à Absent
+  assertion echange_sans_reciprocite_veille.reconnu_echange_sans_reciprocite = Présent contenu vrai
+  assertion echange_sans_reciprocite_veille.reconnu_ue_eee = Présent contenu vrai
+  # Échange sans réciprocité, jour anniversaire, exclu du délai (seule date changée, lecture retenue en entrée).
   définition echange_sans_reciprocite_un_an.date_d_application égal à |2021-08-12|
   définition echange_sans_reciprocite_un_an.permis_valide égal à vrai
   définition echange_sans_reciprocite_un_an.delivre_par_etat_ue_eee égal à vrai
   définition echange_sans_reciprocite_un_an.echange_pays_tiers_sans_reciprocite égal à vrai
-  définition echange_sans_reciprocite_un_an.date_residence_normale égal à |2021-09-01|
+  définition echange_sans_reciprocite_un_an.date_residence_normale égal à Présent contenu |2021-09-01|
   définition echange_sans_reciprocite_un_an.date_du_jour égal à |2022-09-01|
-  assertion non echange_sans_reciprocite_un_an.reconnu_echange_sans_reciprocite
-  assertion non echange_sans_reciprocite_un_an.reconnu_ue_eee
+  définition echange_sans_reciprocite_un_an.appréciation_jour_anniversaire_compris égal à Présent contenu faux
+  définition echange_sans_reciprocite_un_an.appréciation_report_au_jour_suivant égal à Absent
+  définition echange_sans_reciprocite_un_an.appréciation_reconnu_avant_residence égal à Absent
+  assertion echange_sans_reciprocite_un_an.reconnu_echange_sans_reciprocite = Présent contenu faux
+  assertion echange_sans_reciprocite_un_an.reconnu_ue_eee = Présent contenu faux
+  # Même jour anniversaire, compris dans le délai (seule lecture changée).
+  définition echange_sans_reciprocite_un_an_compris.date_d_application égal à |2021-08-12|
+  définition echange_sans_reciprocite_un_an_compris.permis_valide égal à vrai
+  définition echange_sans_reciprocite_un_an_compris.delivre_par_etat_ue_eee égal à vrai
+  définition echange_sans_reciprocite_un_an_compris.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition echange_sans_reciprocite_un_an_compris.date_residence_normale égal à Présent contenu |2021-09-01|
+  définition echange_sans_reciprocite_un_an_compris.date_du_jour égal à |2022-09-01|
+  définition echange_sans_reciprocite_un_an_compris.appréciation_jour_anniversaire_compris égal à Présent contenu vrai
+  définition echange_sans_reciprocite_un_an_compris.appréciation_report_au_jour_suivant égal à Absent
+  définition echange_sans_reciprocite_un_an_compris.appréciation_reconnu_avant_residence égal à Absent
+  assertion echange_sans_reciprocite_un_an_compris.reconnu_echange_sans_reciprocite = Présent contenu vrai
+  assertion echange_sans_reciprocite_un_an_compris.reconnu_ue_eee = Présent contenu vrai
+  # Même jour anniversaire, aucune lecture retenue.
+  définition echange_sans_reciprocite_un_an_a_qualifier.date_d_application égal à |2021-08-12|
+  définition echange_sans_reciprocite_un_an_a_qualifier.permis_valide égal à vrai
+  définition echange_sans_reciprocite_un_an_a_qualifier.delivre_par_etat_ue_eee égal à vrai
+  définition echange_sans_reciprocite_un_an_a_qualifier.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition echange_sans_reciprocite_un_an_a_qualifier.date_residence_normale égal à Présent contenu |2021-09-01|
+  définition echange_sans_reciprocite_un_an_a_qualifier.date_du_jour égal à |2022-09-01|
+  définition echange_sans_reciprocite_un_an_a_qualifier.appréciation_jour_anniversaire_compris égal à Absent
+  définition echange_sans_reciprocite_un_an_a_qualifier.appréciation_report_au_jour_suivant égal à Absent
+  définition echange_sans_reciprocite_un_an_a_qualifier.appréciation_reconnu_avant_residence égal à Absent
+  assertion echange_sans_reciprocite_un_an_a_qualifier.reconnu_echange_sans_reciprocite = Absent
+  assertion echange_sans_reciprocite_un_an_a_qualifier.reconnu_ue_eee = Absent
+  # Lendemain du jour anniversaire : délai échu dans toutes les lectures.
+  définition echange_sans_reciprocite_lendemain.date_d_application égal à |2021-08-12|
+  définition echange_sans_reciprocite_lendemain.permis_valide égal à vrai
+  définition echange_sans_reciprocite_lendemain.delivre_par_etat_ue_eee égal à vrai
+  définition echange_sans_reciprocite_lendemain.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition echange_sans_reciprocite_lendemain.date_residence_normale égal à Présent contenu |2021-09-01|
+  définition echange_sans_reciprocite_lendemain.date_du_jour égal à |2022-09-02|
+  définition echange_sans_reciprocite_lendemain.appréciation_jour_anniversaire_compris égal à Absent
+  définition echange_sans_reciprocite_lendemain.appréciation_report_au_jour_suivant égal à Absent
+  définition echange_sans_reciprocite_lendemain.appréciation_reconnu_avant_residence égal à Absent
+  assertion echange_sans_reciprocite_lendemain.reconnu_echange_sans_reciprocite = Présent contenu faux
+  assertion echange_sans_reciprocite_lendemain.reconnu_ue_eee = Présent contenu faux
   # Échange sans réciprocité, permis expiré (seule validité changée).
   définition echange_sans_reciprocite_permis_expire.date_d_application égal à |2021-08-12|
   définition echange_sans_reciprocite_permis_expire.permis_valide égal à faux
   définition echange_sans_reciprocite_permis_expire.delivre_par_etat_ue_eee égal à vrai
   définition echange_sans_reciprocite_permis_expire.echange_pays_tiers_sans_reciprocite égal à vrai
-  définition echange_sans_reciprocite_permis_expire.date_residence_normale égal à |2021-09-01|
+  définition echange_sans_reciprocite_permis_expire.date_residence_normale égal à Présent contenu |2021-09-01|
   définition echange_sans_reciprocite_permis_expire.date_du_jour égal à |2022-03-01|
-  assertion non echange_sans_reciprocite_permis_expire.reconnu_echange_sans_reciprocite
-  # Permis sans échange sans réciprocité : ce paragraphe ne s’applique pas (seul régime changé).
+  définition echange_sans_reciprocite_permis_expire.appréciation_jour_anniversaire_compris égal à Absent
+  définition echange_sans_reciprocite_permis_expire.appréciation_report_au_jour_suivant égal à Absent
+  définition echange_sans_reciprocite_permis_expire.appréciation_reconnu_avant_residence égal à Absent
+  assertion echange_sans_reciprocite_permis_expire.reconnu_echange_sans_reciprocite = Présent contenu faux
+  assertion echange_sans_reciprocite_permis_expire.reconnu_ue_eee = Présent contenu faux
+  # Permis sans échange : l'alinéa 2 ne s'applique pas (seul régime changé).
   définition sans_echange.date_d_application égal à |2021-08-12|
   définition sans_echange.permis_valide égal à vrai
   définition sans_echange.delivre_par_etat_ue_eee égal à vrai
   définition sans_echange.echange_pays_tiers_sans_reciprocite égal à faux
-  définition sans_echange.date_residence_normale égal à |2021-09-01|
+  définition sans_echange.date_residence_normale égal à Présent contenu |2021-09-01|
   définition sans_echange.date_du_jour égal à |2022-03-01|
-  assertion non sans_echange.reconnu_echange_sans_reciprocite
+  définition sans_echange.appréciation_jour_anniversaire_compris égal à Absent
+  définition sans_echange.appréciation_report_au_jour_suivant égal à Absent
+  définition sans_echange.appréciation_reconnu_avant_residence égal à Absent
+  assertion sans_echange.reconnu_echange_sans_reciprocite = Présent contenu faux
   # Al. 2 : permis issu d'un échange, mais délivré par un État hors UE et EEE (seule origine changée par rapport à la veille).
   définition echange_hors_ue.date_d_application égal à |2021-08-12|
   définition echange_hors_ue.permis_valide égal à vrai
   définition echange_hors_ue.delivre_par_etat_ue_eee égal à faux
   définition echange_hors_ue.echange_pays_tiers_sans_reciprocite égal à vrai
-  définition echange_hors_ue.date_residence_normale égal à |2021-09-01|
+  définition echange_hors_ue.date_residence_normale égal à Présent contenu |2021-09-01|
   définition echange_hors_ue.date_du_jour égal à |2022-08-31|
-  assertion non echange_hors_ue.reconnu_echange_sans_reciprocite
-  assertion non echange_hors_ue.reconnu_ue_eee
-  # Al. 1 : sans échange, la limite d'un an ne s'applique pas (seul l'échange change par rapport au cas d'un an).
+  définition echange_hors_ue.appréciation_jour_anniversaire_compris égal à Absent
+  définition echange_hors_ue.appréciation_report_au_jour_suivant égal à Absent
+  définition echange_hors_ue.appréciation_reconnu_avant_residence égal à Absent
+  assertion echange_hors_ue.reconnu_echange_sans_reciprocite = Présent contenu faux
+  assertion echange_hors_ue.reconnu_ue_eee = Présent contenu faux
+  # Al. 1 : sans échange, la limite d'un an ne s'applique pas.
   définition ue_sans_echange_apres_un_an.date_d_application égal à |2021-08-12|
   définition ue_sans_echange_apres_un_an.permis_valide égal à vrai
   définition ue_sans_echange_apres_un_an.delivre_par_etat_ue_eee égal à vrai
   définition ue_sans_echange_apres_un_an.echange_pays_tiers_sans_reciprocite égal à faux
-  définition ue_sans_echange_apres_un_an.date_residence_normale égal à |2021-09-01|
+  définition ue_sans_echange_apres_un_an.date_residence_normale égal à Présent contenu |2021-09-01|
   définition ue_sans_echange_apres_un_an.date_du_jour égal à |2022-09-01|
-  assertion ue_sans_echange_apres_un_an.reconnu_ue_eee
+  définition ue_sans_echange_apres_un_an.appréciation_jour_anniversaire_compris égal à Absent
+  définition ue_sans_echange_apres_un_an.appréciation_report_au_jour_suivant égal à Absent
+  définition ue_sans_echange_apres_un_an.appréciation_reconnu_avant_residence égal à Absent
+  assertion ue_sans_echange_apres_un_an.reconnu_ue_eee = Présent contenu vrai
+  # Résidence acquise le 29 février 2024, 28 février 2025 retenu comme anniversaire et compris.
+  définition residence_29_fevrier_fin_de_mois.date_d_application égal à |2021-08-12|
+  définition residence_29_fevrier_fin_de_mois.permis_valide égal à vrai
+  définition residence_29_fevrier_fin_de_mois.delivre_par_etat_ue_eee égal à vrai
+  définition residence_29_fevrier_fin_de_mois.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition residence_29_fevrier_fin_de_mois.date_residence_normale égal à Présent contenu |2024-02-29|
+  définition residence_29_fevrier_fin_de_mois.date_du_jour égal à |2025-02-28|
+  définition residence_29_fevrier_fin_de_mois.appréciation_jour_anniversaire_compris égal à Présent contenu vrai
+  définition residence_29_fevrier_fin_de_mois.appréciation_report_au_jour_suivant égal à Présent contenu faux
+  définition residence_29_fevrier_fin_de_mois.appréciation_reconnu_avant_residence égal à Absent
+  assertion residence_29_fevrier_fin_de_mois.reconnu_echange_sans_reciprocite = Présent contenu vrai
+  assertion residence_29_fevrier_fin_de_mois.reconnu_ue_eee = Présent contenu vrai
+  # Même résidence, 1er mars 2025, anniversaire ramené au 28 février : délai échu.
+  définition residence_29_fevrier_depassee.date_d_application égal à |2021-08-12|
+  définition residence_29_fevrier_depassee.permis_valide égal à vrai
+  définition residence_29_fevrier_depassee.delivre_par_etat_ue_eee égal à vrai
+  définition residence_29_fevrier_depassee.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition residence_29_fevrier_depassee.date_residence_normale égal à Présent contenu |2024-02-29|
+  définition residence_29_fevrier_depassee.date_du_jour égal à |2025-03-01|
+  définition residence_29_fevrier_depassee.appréciation_jour_anniversaire_compris égal à Absent
+  définition residence_29_fevrier_depassee.appréciation_report_au_jour_suivant égal à Présent contenu faux
+  définition residence_29_fevrier_depassee.appréciation_reconnu_avant_residence égal à Absent
+  assertion residence_29_fevrier_depassee.reconnu_echange_sans_reciprocite = Présent contenu faux
+  assertion residence_29_fevrier_depassee.reconnu_ue_eee = Présent contenu faux
+  # Même résidence, 1er mars 2025 retenu comme anniversaire et compris.
+  définition residence_29_fevrier_reportee.date_d_application égal à |2021-08-12|
+  définition residence_29_fevrier_reportee.permis_valide égal à vrai
+  définition residence_29_fevrier_reportee.delivre_par_etat_ue_eee égal à vrai
+  définition residence_29_fevrier_reportee.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition residence_29_fevrier_reportee.date_residence_normale égal à Présent contenu |2024-02-29|
+  définition residence_29_fevrier_reportee.date_du_jour égal à |2025-03-01|
+  définition residence_29_fevrier_reportee.appréciation_jour_anniversaire_compris égal à Présent contenu vrai
+  définition residence_29_fevrier_reportee.appréciation_report_au_jour_suivant égal à Présent contenu vrai
+  définition residence_29_fevrier_reportee.appréciation_reconnu_avant_residence égal à Absent
+  assertion residence_29_fevrier_reportee.reconnu_echange_sans_reciprocite = Présent contenu vrai
+  assertion residence_29_fevrier_reportee.reconnu_ue_eee = Présent contenu vrai
+  # Même lecture, 2 mars 2025 : délai échu.
+  définition residence_29_fevrier_reportee_depassee.date_d_application égal à |2021-08-12|
+  définition residence_29_fevrier_reportee_depassee.permis_valide égal à vrai
+  définition residence_29_fevrier_reportee_depassee.delivre_par_etat_ue_eee égal à vrai
+  définition residence_29_fevrier_reportee_depassee.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition residence_29_fevrier_reportee_depassee.date_residence_normale égal à Présent contenu |2024-02-29|
+  définition residence_29_fevrier_reportee_depassee.date_du_jour égal à |2025-03-02|
+  définition residence_29_fevrier_reportee_depassee.appréciation_jour_anniversaire_compris égal à Présent contenu vrai
+  définition residence_29_fevrier_reportee_depassee.appréciation_report_au_jour_suivant égal à Présent contenu vrai
+  définition residence_29_fevrier_reportee_depassee.appréciation_reconnu_avant_residence égal à Absent
+  assertion residence_29_fevrier_reportee_depassee.reconnu_echange_sans_reciprocite = Présent contenu faux
+  assertion residence_29_fevrier_reportee_depassee.reconnu_ue_eee = Présent contenu faux
+  # Même résidence, 28 février 2025, jour anniversaire exclu, report non qualifié.
+  définition residence_29_fevrier_a_qualifier.date_d_application égal à |2021-08-12|
+  définition residence_29_fevrier_a_qualifier.permis_valide égal à vrai
+  définition residence_29_fevrier_a_qualifier.delivre_par_etat_ue_eee égal à vrai
+  définition residence_29_fevrier_a_qualifier.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition residence_29_fevrier_a_qualifier.date_residence_normale égal à Présent contenu |2024-02-29|
+  définition residence_29_fevrier_a_qualifier.date_du_jour égal à |2025-02-28|
+  définition residence_29_fevrier_a_qualifier.appréciation_jour_anniversaire_compris égal à Présent contenu faux
+  définition residence_29_fevrier_a_qualifier.appréciation_report_au_jour_suivant égal à Absent
+  définition residence_29_fevrier_a_qualifier.appréciation_reconnu_avant_residence égal à Absent
+  assertion residence_29_fevrier_a_qualifier.reconnu_echange_sans_reciprocite = Absent
+  assertion residence_29_fevrier_a_qualifier.reconnu_ue_eee = Absent
+  # Échange sans réciprocité, jour de l'acquisition de la résidence.
+  définition residence_jour_meme.date_d_application égal à |2021-08-12|
+  définition residence_jour_meme.permis_valide égal à vrai
+  définition residence_jour_meme.delivre_par_etat_ue_eee égal à vrai
+  définition residence_jour_meme.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition residence_jour_meme.date_residence_normale égal à Présent contenu |2021-09-01|
+  définition residence_jour_meme.date_du_jour égal à |2021-09-01|
+  définition residence_jour_meme.appréciation_jour_anniversaire_compris égal à Absent
+  définition residence_jour_meme.appréciation_report_au_jour_suivant égal à Absent
+  définition residence_jour_meme.appréciation_reconnu_avant_residence égal à Absent
+  assertion residence_jour_meme.reconnu_echange_sans_reciprocite = Présent contenu vrai
+  assertion residence_jour_meme.reconnu_ue_eee = Présent contenu vrai
+  # Veille de l'acquisition de la résidence, permis reconnu avant elle (première lecture).
+  définition avant_residence_reconnu.date_d_application égal à |2021-08-12|
+  définition avant_residence_reconnu.permis_valide égal à vrai
+  définition avant_residence_reconnu.delivre_par_etat_ue_eee égal à vrai
+  définition avant_residence_reconnu.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition avant_residence_reconnu.date_residence_normale égal à Présent contenu |2021-09-01|
+  définition avant_residence_reconnu.date_du_jour égal à |2021-08-31|
+  définition avant_residence_reconnu.appréciation_jour_anniversaire_compris égal à Absent
+  définition avant_residence_reconnu.appréciation_report_au_jour_suivant égal à Absent
+  définition avant_residence_reconnu.appréciation_reconnu_avant_residence égal à Présent contenu vrai
+  assertion avant_residence_reconnu.reconnu_echange_sans_reciprocite = Présent contenu vrai
+  assertion avant_residence_reconnu.reconnu_ue_eee = Présent contenu vrai
+  # Même date, permis reconnu seulement pendant l'année qui suit la résidence (seconde lecture).
+  définition avant_residence_non_reconnu.date_d_application égal à |2021-08-12|
+  définition avant_residence_non_reconnu.permis_valide égal à vrai
+  définition avant_residence_non_reconnu.delivre_par_etat_ue_eee égal à vrai
+  définition avant_residence_non_reconnu.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition avant_residence_non_reconnu.date_residence_normale égal à Présent contenu |2021-09-01|
+  définition avant_residence_non_reconnu.date_du_jour égal à |2021-08-31|
+  définition avant_residence_non_reconnu.appréciation_jour_anniversaire_compris égal à Absent
+  définition avant_residence_non_reconnu.appréciation_report_au_jour_suivant égal à Absent
+  définition avant_residence_non_reconnu.appréciation_reconnu_avant_residence égal à Présent contenu faux
+  assertion avant_residence_non_reconnu.reconnu_echange_sans_reciprocite = Présent contenu faux
+  assertion avant_residence_non_reconnu.reconnu_ue_eee = Présent contenu faux
+  # Même date, aucune lecture retenue.
+  définition avant_residence_a_qualifier.date_d_application égal à |2021-08-12|
+  définition avant_residence_a_qualifier.permis_valide égal à vrai
+  définition avant_residence_a_qualifier.delivre_par_etat_ue_eee égal à vrai
+  définition avant_residence_a_qualifier.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition avant_residence_a_qualifier.date_residence_normale égal à Présent contenu |2021-09-01|
+  définition avant_residence_a_qualifier.date_du_jour égal à |2021-08-31|
+  définition avant_residence_a_qualifier.appréciation_jour_anniversaire_compris égal à Absent
+  définition avant_residence_a_qualifier.appréciation_report_au_jour_suivant égal à Absent
+  définition avant_residence_a_qualifier.appréciation_reconnu_avant_residence égal à Absent
+  assertion avant_residence_a_qualifier.reconnu_echange_sans_reciprocite = Absent
+  assertion avant_residence_a_qualifier.reconnu_ue_eee = Absent
+  # Aucune résidence normale en France, aucune lecture retenue.
+  définition sans_residence_a_qualifier.date_d_application égal à |2021-08-12|
+  définition sans_residence_a_qualifier.permis_valide égal à vrai
+  définition sans_residence_a_qualifier.delivre_par_etat_ue_eee égal à vrai
+  définition sans_residence_a_qualifier.echange_pays_tiers_sans_reciprocite égal à vrai
+  définition sans_residence_a_qualifier.date_residence_normale égal à Absent
+  définition sans_residence_a_qualifier.date_du_jour égal à |2022-03-01|
+  définition sans_residence_a_qualifier.appréciation_jour_anniversaire_compris égal à Absent
+  définition sans_residence_a_qualifier.appréciation_report_au_jour_suivant égal à Absent
+  définition sans_residence_a_qualifier.appréciation_reconnu_avant_residence égal à Absent
+  assertion sans_residence_a_qualifier.reconnu_echange_sans_reciprocite = Absent
+  assertion sans_residence_a_qualifier.reconnu_ue_eee = Absent
+  # Aucune résidence normale en France, permis sans échange : l'alinéa 1 suffit.
+  définition sans_residence_sans_echange.date_d_application égal à |2021-08-12|
+  définition sans_residence_sans_echange.permis_valide égal à vrai
+  définition sans_residence_sans_echange.delivre_par_etat_ue_eee égal à vrai
+  définition sans_residence_sans_echange.echange_pays_tiers_sans_reciprocite égal à faux
+  définition sans_residence_sans_echange.date_residence_normale égal à Absent
+  définition sans_residence_sans_echange.date_du_jour égal à |2022-03-01|
+  définition sans_residence_sans_echange.appréciation_jour_anniversaire_compris égal à Absent
+  définition sans_residence_sans_echange.appréciation_report_au_jour_suivant égal à Absent
+  définition sans_residence_sans_echange.appréciation_reconnu_avant_residence égal à Absent
+  assertion sans_residence_sans_echange.reconnu_ue_eee = Présent contenu vrai
 ```

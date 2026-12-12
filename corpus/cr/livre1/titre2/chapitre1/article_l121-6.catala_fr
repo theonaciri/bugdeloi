@@ -10,6 +10,7 @@ déclaration énumération EtatObligationL121_6:
   -- EnCours
   -- Satisfaite
   -- NonSatisfaite
+  -- AQualifier
 
 déclaration champ d'application RouteL121_6:
   entrée date_d_application contenu date
@@ -18,14 +19,15 @@ déclaration champ d'application RouteL121_6:
   entrée personne_physique_immatriculant_pour_pm contenu booléen
   entrée jours_depuis_avis contenu entier
   entrée jour_indication_identite contenu optionnel de entier
-  entrée vol_usurpation_ou_force_majeure contenu booléen
+  entrée jour_preuve_exoneration contenu optionnel de entier
+  entrée appréciation_preuve_soumise_au_delai contenu optionnel de booléen
   entrée jour_justification_immatriculation contenu optionnel de entier
   entrée infraction_est_delit contenu booléen
   interne personne_visee contenu booléen
   interne identite_indiquee_a_temps contenu booléen
   résultat etat_obligation contenu EtatObligationL121_6
   résultat obligation_reputee_satisfaite contenu booléen
-  résultat classe_contravention_sanction contenu entier
+  résultat classe_contravention_sanction contenu optionnel de entier
 
 champ d'application RouteL121_6:
   # Début de version LEGI 2025-12-31 · LEGIARTI000051877187
@@ -36,6 +38,9 @@ champ d'application RouteL121_6:
     -- Présent contenu jour_demarche : jour_demarche <= jours_depuis_avis
     -- Absent : vrai
   assertion selon jour_justification_immatriculation sous forme
+    -- Présent contenu jour_demarche : jour_demarche <= jours_depuis_avis
+    -- Absent : vrai
+  assertion selon jour_preuve_exoneration sous forme
     -- Présent contenu jour_demarche : jour_demarche <= jours_depuis_avis
     -- Absent : vrai
   # Article L121-6, al. 1 et 2 : infraction constatée selon les modalités de l'article L. 130-9, véhicule d'une personne morale, ou d'une personne physique l'ayant immatriculé en tant que personne morale.
@@ -54,16 +59,32 @@ champ d'application RouteL121_6:
     -- Absent : faux
   )
   # Article L121-6, al. 1 : l'obligation cesse aussi si un vol, une usurpation de plaque ou un événement de force majeure est établi.
-  # TODO juridique : le texte ne dit pas si cette preuve doit aussi être apportée dans les quarante-cinq jours ; lecture retenue : non (vol établi au 46e jour : pas de sanction ; l'autre lecture donne une contravention).
+  # TODO juridique : le texte ne dit pas si cette preuve doit aussi être apportée dans les quarante-cinq jours. L'entrée `appréciation_preuve_soumise_au_delai` porte ce choix ; sans elle, une preuve postérieure au quarante-cinquième jour laisse l'état AQualifier.
   # L'obligation n'est méconnue qu'après le quarante-cinquième jour (Article L121-6, al. 1) ; avant, elle est en cours.
   définition etat_obligation égal à
     si non personne_visee alors SansObjet
-    sinon si identite_indiquee_a_temps ou vol_usurpation_ou_force_majeure ou obligation_reputee_satisfaite alors Satisfaite
-    # « quarante-cinq jours », Article L121-6, al. 1.
-    sinon si jours_depuis_avis <= 45 alors EnCours
-    sinon NonSatisfaite
-  # Article L121-6, al. 3 : contravention de la quatrième classe, de la cinquième si l'infraction de l'alinéa 1 est un délit ; 0 par convention sans manquement.
-  définition classe_contravention_sanction égal à si etat_obligation = NonSatisfaite alors (si infraction_est_delit alors 5 sinon 4) sinon 0
+    sinon si identite_indiquee_a_temps ou obligation_reputee_satisfaite alors Satisfaite
+    sinon (
+      selon jour_preuve_exoneration sous forme
+      -- Présent contenu jour_preuve : (
+        # « quarante-cinq jours », Article L121-6, al. 1.
+        si jour_preuve <= 45 alors Satisfaite
+        sinon (
+          selon appréciation_preuve_soumise_au_delai sous forme
+          -- Présent contenu soumise_au_delai : (si soumise_au_delai alors NonSatisfaite sinon Satisfaite)
+          -- Absent : AQualifier
+        )
+      )
+      # « quarante-cinq jours », Article L121-6, al. 1.
+      -- Absent : (si jours_depuis_avis <= 45 alors EnCours sinon NonSatisfaite)
+    )
+  # Article L121-6, al. 3 : contravention de la quatrième classe, de la cinquième si l'infraction de l'alinéa 1 est un délit ; 0 par convention sans manquement. `Absent` signifie que la sanction reste à qualifier.
+  définition classe_contravention_sanction égal à
+    selon etat_obligation sous forme
+    -- AQualifier : Absent
+    # « quatrième classe », « cinquième classe », Article L121-6, al. 3.
+    -- NonSatisfaite : Présent contenu (si infraction_est_delit alors 5 sinon 4)
+    -- n'importe quel : Présent contenu 0
 ```
 
 ```catala
@@ -84,7 +105,10 @@ déclaration champ d'application TestRouteL121_6:
   personne_non_visee champ d'application RouteL121_6
   infraction_hors_L130_9 champ d'application RouteL121_6
   justificatif_hors_L130_9 champ d'application RouteL121_6
+  personne_morale_vol_45_jours champ d'application RouteL121_6
   personne_morale_vol_46_jours champ d'application RouteL121_6
+  personne_morale_vol_46_jours_soumis champ d'application RouteL121_6
+  personne_morale_vol_46_jours_a_qualifier champ d'application RouteL121_6
   personne_physique_identite_45_jours champ d'application RouteL121_6
   justificatif_personne_morale champ d'application RouteL121_6
 
@@ -96,11 +120,12 @@ champ d'application TestRouteL121_6:
   définition personne_morale_identite_jour_zero.personne_physique_immatriculant_pour_pm égal à faux
   définition personne_morale_identite_jour_zero.jours_depuis_avis égal à 0
   définition personne_morale_identite_jour_zero.jour_indication_identite égal à Présent contenu 0
-  définition personne_morale_identite_jour_zero.vol_usurpation_ou_force_majeure égal à faux
+  définition personne_morale_identite_jour_zero.jour_preuve_exoneration égal à Absent
+  définition personne_morale_identite_jour_zero.appréciation_preuve_soumise_au_delai égal à Absent
   définition personne_morale_identite_jour_zero.jour_justification_immatriculation égal à Absent
   définition personne_morale_identite_jour_zero.infraction_est_delit égal à faux
   assertion personne_morale_identite_jour_zero.etat_obligation = Satisfaite
-  assertion personne_morale_identite_jour_zero.classe_contravention_sanction = 0
+  assertion personne_morale_identite_jour_zero.classe_contravention_sanction = Présent contenu 0
   # Alinéa 1 : identité indiquée le quarante-cinquième jour (délai du texte).
   définition personne_morale_identite_45_jours.date_d_application égal à |2025-12-31|
   définition personne_morale_identite_45_jours.infraction_constatee_art_L130_9 égal à vrai
@@ -108,11 +133,12 @@ champ d'application TestRouteL121_6:
   définition personne_morale_identite_45_jours.personne_physique_immatriculant_pour_pm égal à faux
   définition personne_morale_identite_45_jours.jours_depuis_avis égal à 45
   définition personne_morale_identite_45_jours.jour_indication_identite égal à Présent contenu 45
-  définition personne_morale_identite_45_jours.vol_usurpation_ou_force_majeure égal à faux
+  définition personne_morale_identite_45_jours.jour_preuve_exoneration égal à Absent
+  définition personne_morale_identite_45_jours.appréciation_preuve_soumise_au_delai égal à Absent
   définition personne_morale_identite_45_jours.jour_justification_immatriculation égal à Absent
   définition personne_morale_identite_45_jours.infraction_est_delit égal à faux
   assertion personne_morale_identite_45_jours.etat_obligation = Satisfaite
-  assertion personne_morale_identite_45_jours.classe_contravention_sanction = 0
+  assertion personne_morale_identite_45_jours.classe_contravention_sanction = Présent contenu 0
   # Alinéa 1 : identité indiquée le quarante-sixième jour, hors délai.
   définition personne_morale_identite_46_jours.date_d_application égal à |2025-12-31|
   définition personne_morale_identite_46_jours.infraction_constatee_art_L130_9 égal à vrai
@@ -120,11 +146,12 @@ champ d'application TestRouteL121_6:
   définition personne_morale_identite_46_jours.personne_physique_immatriculant_pour_pm égal à faux
   définition personne_morale_identite_46_jours.jours_depuis_avis égal à 46
   définition personne_morale_identite_46_jours.jour_indication_identite égal à Présent contenu 46
-  définition personne_morale_identite_46_jours.vol_usurpation_ou_force_majeure égal à faux
+  définition personne_morale_identite_46_jours.jour_preuve_exoneration égal à Absent
+  définition personne_morale_identite_46_jours.appréciation_preuve_soumise_au_delai égal à Absent
   définition personne_morale_identite_46_jours.jour_justification_immatriculation égal à Absent
   définition personne_morale_identite_46_jours.infraction_est_delit égal à faux
   assertion personne_morale_identite_46_jours.etat_obligation = NonSatisfaite
-  assertion personne_morale_identite_46_jours.classe_contravention_sanction = 4
+  assertion personne_morale_identite_46_jours.classe_contravention_sanction = Présent contenu 4
   # Alinéa 1 : identité indiquée le trentième jour, situation évaluée au quarante-sixième : la démarche reste faite à temps.
   définition identite_a_temps_evaluee_apres_delai.date_d_application égal à |2025-12-31|
   définition identite_a_temps_evaluee_apres_delai.infraction_constatee_art_L130_9 égal à vrai
@@ -132,23 +159,25 @@ champ d'application TestRouteL121_6:
   définition identite_a_temps_evaluee_apres_delai.personne_physique_immatriculant_pour_pm égal à faux
   définition identite_a_temps_evaluee_apres_delai.jours_depuis_avis égal à 46
   définition identite_a_temps_evaluee_apres_delai.jour_indication_identite égal à Présent contenu 30
-  définition identite_a_temps_evaluee_apres_delai.vol_usurpation_ou_force_majeure égal à faux
+  définition identite_a_temps_evaluee_apres_delai.jour_preuve_exoneration égal à Absent
+  définition identite_a_temps_evaluee_apres_delai.appréciation_preuve_soumise_au_delai égal à Absent
   définition identite_a_temps_evaluee_apres_delai.jour_justification_immatriculation égal à Absent
   définition identite_a_temps_evaluee_apres_delai.infraction_est_delit égal à faux
   assertion identite_a_temps_evaluee_apres_delai.etat_obligation = Satisfaite
-  assertion identite_a_temps_evaluee_apres_delai.classe_contravention_sanction = 0
-  # Alinéa 1 : vol, usurpation de plaque ou force majeure établi, en remplacement de l'identité.
+  assertion identite_a_temps_evaluee_apres_delai.classe_contravention_sanction = Présent contenu 0
+  # Alinéa 1 : vol, usurpation de plaque ou force majeure établi le dixième jour, en remplacement de l'identité.
   définition personne_morale_vol.date_d_application égal à |2025-12-31|
   définition personne_morale_vol.infraction_constatee_art_L130_9 égal à vrai
   définition personne_morale_vol.personne_morale_concernee égal à vrai
   définition personne_morale_vol.personne_physique_immatriculant_pour_pm égal à faux
   définition personne_morale_vol.jours_depuis_avis égal à 10
   définition personne_morale_vol.jour_indication_identite égal à Absent
-  définition personne_morale_vol.vol_usurpation_ou_force_majeure égal à vrai
+  définition personne_morale_vol.jour_preuve_exoneration égal à Présent contenu 10
+  définition personne_morale_vol.appréciation_preuve_soumise_au_delai égal à Absent
   définition personne_morale_vol.jour_justification_immatriculation égal à Absent
   définition personne_morale_vol.infraction_est_delit égal à faux
   assertion personne_morale_vol.etat_obligation = Satisfaite
-  assertion personne_morale_vol.classe_contravention_sanction = 0
+  assertion personne_morale_vol.classe_contravention_sanction = Présent contenu 0
   # Alinéa 1 : ni identité ni exonération au dixième jour : l'obligation est en cours.
   définition personne_morale_rien_indique.date_d_application égal à |2025-12-31|
   définition personne_morale_rien_indique.infraction_constatee_art_L130_9 égal à vrai
@@ -156,11 +185,12 @@ champ d'application TestRouteL121_6:
   définition personne_morale_rien_indique.personne_physique_immatriculant_pour_pm égal à faux
   définition personne_morale_rien_indique.jours_depuis_avis égal à 10
   définition personne_morale_rien_indique.jour_indication_identite égal à Absent
-  définition personne_morale_rien_indique.vol_usurpation_ou_force_majeure égal à faux
+  définition personne_morale_rien_indique.jour_preuve_exoneration égal à Absent
+  définition personne_morale_rien_indique.appréciation_preuve_soumise_au_delai égal à Absent
   définition personne_morale_rien_indique.jour_justification_immatriculation égal à Absent
   définition personne_morale_rien_indique.infraction_est_delit égal à faux
   assertion personne_morale_rien_indique.etat_obligation = EnCours
-  assertion personne_morale_rien_indique.classe_contravention_sanction = 0
+  assertion personne_morale_rien_indique.classe_contravention_sanction = Présent contenu 0
   # Alinéa 2 : personne physique immatriculant comme personne morale, justificatif fourni au quarante-cinquième jour.
   définition immatricule_son_nom_45_jours.date_d_application égal à |2025-12-31|
   définition immatricule_son_nom_45_jours.infraction_constatee_art_L130_9 égal à vrai
@@ -168,12 +198,13 @@ champ d'application TestRouteL121_6:
   définition immatricule_son_nom_45_jours.personne_physique_immatriculant_pour_pm égal à vrai
   définition immatricule_son_nom_45_jours.jours_depuis_avis égal à 45
   définition immatricule_son_nom_45_jours.jour_indication_identite égal à Absent
-  définition immatricule_son_nom_45_jours.vol_usurpation_ou_force_majeure égal à faux
+  définition immatricule_son_nom_45_jours.jour_preuve_exoneration égal à Absent
+  définition immatricule_son_nom_45_jours.appréciation_preuve_soumise_au_delai égal à Absent
   définition immatricule_son_nom_45_jours.jour_justification_immatriculation égal à Présent contenu 45
   définition immatricule_son_nom_45_jours.infraction_est_delit égal à faux
   assertion immatricule_son_nom_45_jours.obligation_reputee_satisfaite
   assertion immatricule_son_nom_45_jours.etat_obligation = Satisfaite
-  assertion immatricule_son_nom_45_jours.classe_contravention_sanction = 0
+  assertion immatricule_son_nom_45_jours.classe_contravention_sanction = Présent contenu 0
   # Alinéa 2 : justificatif au quarante-sixième jour, hors délai.
   définition immatricule_son_nom_46_jours.date_d_application égal à |2025-12-31|
   définition immatricule_son_nom_46_jours.infraction_constatee_art_L130_9 égal à vrai
@@ -181,12 +212,13 @@ champ d'application TestRouteL121_6:
   définition immatricule_son_nom_46_jours.personne_physique_immatriculant_pour_pm égal à vrai
   définition immatricule_son_nom_46_jours.jours_depuis_avis égal à 46
   définition immatricule_son_nom_46_jours.jour_indication_identite égal à Absent
-  définition immatricule_son_nom_46_jours.vol_usurpation_ou_force_majeure égal à faux
+  définition immatricule_son_nom_46_jours.jour_preuve_exoneration égal à Absent
+  définition immatricule_son_nom_46_jours.appréciation_preuve_soumise_au_delai égal à Absent
   définition immatricule_son_nom_46_jours.jour_justification_immatriculation égal à Présent contenu 46
   définition immatricule_son_nom_46_jours.infraction_est_delit égal à faux
   assertion non immatricule_son_nom_46_jours.obligation_reputee_satisfaite
   assertion immatricule_son_nom_46_jours.etat_obligation = NonSatisfaite
-  assertion immatricule_son_nom_46_jours.classe_contravention_sanction = 4
+  assertion immatricule_son_nom_46_jours.classe_contravention_sanction = Présent contenu 4
   # Alinéa 2 : justificatif fourni le trentième jour, situation évaluée au quarante-sixième.
   définition justificatif_a_temps_evalue_apres_delai.date_d_application égal à |2025-12-31|
   définition justificatif_a_temps_evalue_apres_delai.infraction_constatee_art_L130_9 égal à vrai
@@ -194,12 +226,13 @@ champ d'application TestRouteL121_6:
   définition justificatif_a_temps_evalue_apres_delai.personne_physique_immatriculant_pour_pm égal à vrai
   définition justificatif_a_temps_evalue_apres_delai.jours_depuis_avis égal à 46
   définition justificatif_a_temps_evalue_apres_delai.jour_indication_identite égal à Absent
-  définition justificatif_a_temps_evalue_apres_delai.vol_usurpation_ou_force_majeure égal à faux
+  définition justificatif_a_temps_evalue_apres_delai.jour_preuve_exoneration égal à Absent
+  définition justificatif_a_temps_evalue_apres_delai.appréciation_preuve_soumise_au_delai égal à Absent
   définition justificatif_a_temps_evalue_apres_delai.jour_justification_immatriculation égal à Présent contenu 30
   définition justificatif_a_temps_evalue_apres_delai.infraction_est_delit égal à faux
   assertion justificatif_a_temps_evalue_apres_delai.obligation_reputee_satisfaite
   assertion justificatif_a_temps_evalue_apres_delai.etat_obligation = Satisfaite
-  assertion justificatif_a_temps_evalue_apres_delai.classe_contravention_sanction = 0
+  assertion justificatif_a_temps_evalue_apres_delai.classe_contravention_sanction = Présent contenu 0
   # Alinéa 3 : rien n'est indiqué au quarante-sixième jour, infraction qui n'est pas un délit : quatrième classe.
   définition sanction_contravention.date_d_application égal à |2025-12-31|
   définition sanction_contravention.infraction_constatee_art_L130_9 égal à vrai
@@ -207,11 +240,12 @@ champ d'application TestRouteL121_6:
   définition sanction_contravention.personne_physique_immatriculant_pour_pm égal à faux
   définition sanction_contravention.jours_depuis_avis égal à 46
   définition sanction_contravention.jour_indication_identite égal à Absent
-  définition sanction_contravention.vol_usurpation_ou_force_majeure égal à faux
+  définition sanction_contravention.jour_preuve_exoneration égal à Absent
+  définition sanction_contravention.appréciation_preuve_soumise_au_delai égal à Absent
   définition sanction_contravention.jour_justification_immatriculation égal à Absent
   définition sanction_contravention.infraction_est_delit égal à faux
   assertion sanction_contravention.etat_obligation = NonSatisfaite
-  assertion sanction_contravention.classe_contravention_sanction = 4
+  assertion sanction_contravention.classe_contravention_sanction = Présent contenu 4
   # Alinéa 3 : infraction qui est un délit : cinquième classe, seule la nature change.
   définition sanction_delit.date_d_application égal à |2025-12-31|
   définition sanction_delit.infraction_constatee_art_L130_9 égal à vrai
@@ -219,10 +253,11 @@ champ d'application TestRouteL121_6:
   définition sanction_delit.personne_physique_immatriculant_pour_pm égal à faux
   définition sanction_delit.jours_depuis_avis égal à 46
   définition sanction_delit.jour_indication_identite égal à Absent
-  définition sanction_delit.vol_usurpation_ou_force_majeure égal à faux
+  définition sanction_delit.jour_preuve_exoneration égal à Absent
+  définition sanction_delit.appréciation_preuve_soumise_au_delai égal à Absent
   définition sanction_delit.jour_justification_immatriculation égal à Absent
   définition sanction_delit.infraction_est_delit égal à vrai
-  assertion sanction_delit.classe_contravention_sanction = 5
+  assertion sanction_delit.classe_contravention_sanction = Présent contenu 5
   # Alinéas 1 et 3 : rien d'indiqué au quarante-cinquième jour, le délai court encore.
   définition sans_indication_45_jours.date_d_application égal à |2025-12-31|
   définition sans_indication_45_jours.infraction_constatee_art_L130_9 égal à vrai
@@ -230,11 +265,12 @@ champ d'application TestRouteL121_6:
   définition sans_indication_45_jours.personne_physique_immatriculant_pour_pm égal à faux
   définition sans_indication_45_jours.jours_depuis_avis égal à 45
   définition sans_indication_45_jours.jour_indication_identite égal à Absent
-  définition sans_indication_45_jours.vol_usurpation_ou_force_majeure égal à faux
+  définition sans_indication_45_jours.jour_preuve_exoneration égal à Absent
+  définition sans_indication_45_jours.appréciation_preuve_soumise_au_delai égal à Absent
   définition sans_indication_45_jours.jour_justification_immatriculation égal à Absent
   définition sans_indication_45_jours.infraction_est_delit égal à faux
   assertion sans_indication_45_jours.etat_obligation = EnCours
-  assertion sans_indication_45_jours.classe_contravention_sanction = 0
+  assertion sans_indication_45_jours.classe_contravention_sanction = Présent contenu 0
   # Alinéas 1 à 3 : ni personne morale, ni personne physique ayant immatriculé en tant que personne morale.
   définition personne_non_visee.date_d_application égal à |2025-12-31|
   définition personne_non_visee.infraction_constatee_art_L130_9 égal à vrai
@@ -242,11 +278,12 @@ champ d'application TestRouteL121_6:
   définition personne_non_visee.personne_physique_immatriculant_pour_pm égal à faux
   définition personne_non_visee.jours_depuis_avis égal à 46
   définition personne_non_visee.jour_indication_identite égal à Absent
-  définition personne_non_visee.vol_usurpation_ou_force_majeure égal à faux
+  définition personne_non_visee.jour_preuve_exoneration égal à Absent
+  définition personne_non_visee.appréciation_preuve_soumise_au_delai égal à Absent
   définition personne_non_visee.jour_justification_immatriculation égal à Absent
   définition personne_non_visee.infraction_est_delit égal à faux
   assertion personne_non_visee.etat_obligation = SansObjet
-  assertion personne_non_visee.classe_contravention_sanction = 0
+  assertion personne_non_visee.classe_contravention_sanction = Présent contenu 0
   # Alinéa 1 : infraction qui n'est pas constatée selon les modalités de l'article L. 130-9 (seule condition changée).
   définition infraction_hors_L130_9.date_d_application égal à |2025-12-31|
   définition infraction_hors_L130_9.infraction_constatee_art_L130_9 égal à faux
@@ -254,11 +291,12 @@ champ d'application TestRouteL121_6:
   définition infraction_hors_L130_9.personne_physique_immatriculant_pour_pm égal à faux
   définition infraction_hors_L130_9.jours_depuis_avis égal à 46
   définition infraction_hors_L130_9.jour_indication_identite égal à Absent
-  définition infraction_hors_L130_9.vol_usurpation_ou_force_majeure égal à faux
+  définition infraction_hors_L130_9.jour_preuve_exoneration égal à Absent
+  définition infraction_hors_L130_9.appréciation_preuve_soumise_au_delai égal à Absent
   définition infraction_hors_L130_9.jour_justification_immatriculation égal à Absent
   définition infraction_hors_L130_9.infraction_est_delit égal à faux
   assertion infraction_hors_L130_9.etat_obligation = SansObjet
-  assertion infraction_hors_L130_9.classe_contravention_sanction = 0
+  assertion infraction_hors_L130_9.classe_contravention_sanction = Présent contenu 0
   # Alinéa 2 : même exclusion pour la personne physique, malgré un justificatif fourni.
   définition justificatif_hors_L130_9.date_d_application égal à |2025-12-31|
   définition justificatif_hors_L130_9.infraction_constatee_art_L130_9 égal à faux
@@ -266,24 +304,65 @@ champ d'application TestRouteL121_6:
   définition justificatif_hors_L130_9.personne_physique_immatriculant_pour_pm égal à vrai
   définition justificatif_hors_L130_9.jours_depuis_avis égal à 46
   définition justificatif_hors_L130_9.jour_indication_identite égal à Absent
-  définition justificatif_hors_L130_9.vol_usurpation_ou_force_majeure égal à faux
+  définition justificatif_hors_L130_9.jour_preuve_exoneration égal à Absent
+  définition justificatif_hors_L130_9.appréciation_preuve_soumise_au_delai égal à Absent
   définition justificatif_hors_L130_9.jour_justification_immatriculation égal à Présent contenu 30
   définition justificatif_hors_L130_9.infraction_est_delit égal à faux
   assertion non justificatif_hors_L130_9.obligation_reputee_satisfaite
   assertion justificatif_hors_L130_9.etat_obligation = SansObjet
-  assertion justificatif_hors_L130_9.classe_contravention_sanction = 0
-  # Alinéa 1 : vol établi au quarante-sixième jour (lecture retenue, voir le TODO juridique).
+  assertion justificatif_hors_L130_9.classe_contravention_sanction = Présent contenu 0
+  # Alinéa 1 : vol établi le quarante-cinquième jour, évalué le lendemain : les deux lectures concordent.
+  définition personne_morale_vol_45_jours.date_d_application égal à |2025-12-31|
+  définition personne_morale_vol_45_jours.infraction_constatee_art_L130_9 égal à vrai
+  définition personne_morale_vol_45_jours.personne_morale_concernee égal à vrai
+  définition personne_morale_vol_45_jours.personne_physique_immatriculant_pour_pm égal à faux
+  définition personne_morale_vol_45_jours.jours_depuis_avis égal à 46
+  définition personne_morale_vol_45_jours.jour_indication_identite égal à Absent
+  définition personne_morale_vol_45_jours.jour_preuve_exoneration égal à Présent contenu 45
+  définition personne_morale_vol_45_jours.appréciation_preuve_soumise_au_delai égal à Absent
+  définition personne_morale_vol_45_jours.jour_justification_immatriculation égal à Absent
+  définition personne_morale_vol_45_jours.infraction_est_delit égal à faux
+  assertion personne_morale_vol_45_jours.etat_obligation = Satisfaite
+  assertion personne_morale_vol_45_jours.classe_contravention_sanction = Présent contenu 0
+  # Alinéa 1 : vol établi le quarante-sixième jour, preuve sans délai (première lecture).
   définition personne_morale_vol_46_jours.date_d_application égal à |2025-12-31|
   définition personne_morale_vol_46_jours.infraction_constatee_art_L130_9 égal à vrai
   définition personne_morale_vol_46_jours.personne_morale_concernee égal à vrai
   définition personne_morale_vol_46_jours.personne_physique_immatriculant_pour_pm égal à faux
   définition personne_morale_vol_46_jours.jours_depuis_avis égal à 46
   définition personne_morale_vol_46_jours.jour_indication_identite égal à Absent
-  définition personne_morale_vol_46_jours.vol_usurpation_ou_force_majeure égal à vrai
+  définition personne_morale_vol_46_jours.jour_preuve_exoneration égal à Présent contenu 46
+  définition personne_morale_vol_46_jours.appréciation_preuve_soumise_au_delai égal à Présent contenu faux
   définition personne_morale_vol_46_jours.jour_justification_immatriculation égal à Absent
   définition personne_morale_vol_46_jours.infraction_est_delit égal à faux
   assertion personne_morale_vol_46_jours.etat_obligation = Satisfaite
-  assertion personne_morale_vol_46_jours.classe_contravention_sanction = 0
+  assertion personne_morale_vol_46_jours.classe_contravention_sanction = Présent contenu 0
+  # Alinéa 1 : même preuve, soumise au délai de quarante-cinq jours (seule lecture changée).
+  définition personne_morale_vol_46_jours_soumis.date_d_application égal à |2025-12-31|
+  définition personne_morale_vol_46_jours_soumis.infraction_constatee_art_L130_9 égal à vrai
+  définition personne_morale_vol_46_jours_soumis.personne_morale_concernee égal à vrai
+  définition personne_morale_vol_46_jours_soumis.personne_physique_immatriculant_pour_pm égal à faux
+  définition personne_morale_vol_46_jours_soumis.jours_depuis_avis égal à 46
+  définition personne_morale_vol_46_jours_soumis.jour_indication_identite égal à Absent
+  définition personne_morale_vol_46_jours_soumis.jour_preuve_exoneration égal à Présent contenu 46
+  définition personne_morale_vol_46_jours_soumis.appréciation_preuve_soumise_au_delai égal à Présent contenu vrai
+  définition personne_morale_vol_46_jours_soumis.jour_justification_immatriculation égal à Absent
+  définition personne_morale_vol_46_jours_soumis.infraction_est_delit égal à faux
+  assertion personne_morale_vol_46_jours_soumis.etat_obligation = NonSatisfaite
+  assertion personne_morale_vol_46_jours_soumis.classe_contravention_sanction = Présent contenu 4
+  # Alinéa 1 : même preuve, aucune lecture retenue.
+  définition personne_morale_vol_46_jours_a_qualifier.date_d_application égal à |2025-12-31|
+  définition personne_morale_vol_46_jours_a_qualifier.infraction_constatee_art_L130_9 égal à vrai
+  définition personne_morale_vol_46_jours_a_qualifier.personne_morale_concernee égal à vrai
+  définition personne_morale_vol_46_jours_a_qualifier.personne_physique_immatriculant_pour_pm égal à faux
+  définition personne_morale_vol_46_jours_a_qualifier.jours_depuis_avis égal à 46
+  définition personne_morale_vol_46_jours_a_qualifier.jour_indication_identite égal à Absent
+  définition personne_morale_vol_46_jours_a_qualifier.jour_preuve_exoneration égal à Présent contenu 46
+  définition personne_morale_vol_46_jours_a_qualifier.appréciation_preuve_soumise_au_delai égal à Absent
+  définition personne_morale_vol_46_jours_a_qualifier.jour_justification_immatriculation égal à Absent
+  définition personne_morale_vol_46_jours_a_qualifier.infraction_est_delit égal à faux
+  assertion personne_morale_vol_46_jours_a_qualifier.etat_obligation = AQualifier
+  assertion personne_morale_vol_46_jours_a_qualifier.classe_contravention_sanction = Absent
   # Alinéa 2 : l'alinéa 1 s'applique à la personne physique ; identité du conducteur indiquée dans le délai.
   définition personne_physique_identite_45_jours.date_d_application égal à |2025-12-31|
   définition personne_physique_identite_45_jours.infraction_constatee_art_L130_9 égal à vrai
@@ -291,12 +370,13 @@ champ d'application TestRouteL121_6:
   définition personne_physique_identite_45_jours.personne_physique_immatriculant_pour_pm égal à vrai
   définition personne_physique_identite_45_jours.jours_depuis_avis égal à 45
   définition personne_physique_identite_45_jours.jour_indication_identite égal à Présent contenu 45
-  définition personne_physique_identite_45_jours.vol_usurpation_ou_force_majeure égal à faux
+  définition personne_physique_identite_45_jours.jour_preuve_exoneration égal à Absent
+  définition personne_physique_identite_45_jours.appréciation_preuve_soumise_au_delai égal à Absent
   définition personne_physique_identite_45_jours.jour_justification_immatriculation égal à Absent
   définition personne_physique_identite_45_jours.infraction_est_delit égal à faux
   assertion non personne_physique_identite_45_jours.obligation_reputee_satisfaite
   assertion personne_physique_identite_45_jours.etat_obligation = Satisfaite
-  assertion personne_physique_identite_45_jours.classe_contravention_sanction = 0
+  assertion personne_physique_identite_45_jours.classe_contravention_sanction = Présent contenu 0
   # Alinéa 2 : le justificatif ne vaut que pour la personne physique ; une personne morale reste tenue d'indiquer l'identité.
   définition justificatif_personne_morale.date_d_application égal à |2025-12-31|
   définition justificatif_personne_morale.infraction_constatee_art_L130_9 égal à vrai
@@ -304,10 +384,11 @@ champ d'application TestRouteL121_6:
   définition justificatif_personne_morale.personne_physique_immatriculant_pour_pm égal à faux
   définition justificatif_personne_morale.jours_depuis_avis égal à 46
   définition justificatif_personne_morale.jour_indication_identite égal à Absent
-  définition justificatif_personne_morale.vol_usurpation_ou_force_majeure égal à faux
+  définition justificatif_personne_morale.jour_preuve_exoneration égal à Absent
+  définition justificatif_personne_morale.appréciation_preuve_soumise_au_delai égal à Absent
   définition justificatif_personne_morale.jour_justification_immatriculation égal à Présent contenu 30
   définition justificatif_personne_morale.infraction_est_delit égal à faux
   assertion non justificatif_personne_morale.obligation_reputee_satisfaite
   assertion justificatif_personne_morale.etat_obligation = NonSatisfaite
-  assertion justificatif_personne_morale.classe_contravention_sanction = 4
+  assertion justificatif_personne_morale.classe_contravention_sanction = Présent contenu 4
 ```
