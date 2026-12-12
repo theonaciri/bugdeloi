@@ -1,0 +1,79 @@
+#### Article L233-2|LEGIARTI000039099703
+
+I.-Le fait pour tout conducteur de refuser de se soumettre à toutes vérifications prescrites concernant son véhicule ou sa personne est puni de trois mois d'emprisonnement et de 3 750 euros d'amende. II.-Toute personne coupable de ce délit encourt également les peines complémentaires suivantes : 1° La suspension, pour une durée de trois ans au plus, du permis de conduire, cette suspension pouvant être limitée à la conduite en dehors de l'activité professionnelle ; 2° La peine de travail d'intérêt général selon les modalités prévues à l'article 131-8 du code pénal et selon les conditions prévues aux articles 131-22 à 131-24 du même code et à l'article L. 122-1 du code de la justice pénale des mineurs ; 3° La peine de jours-amende, dans les conditions fixées aux articles 131-5 et 131-25 du code pénal. III.-Ce délit donne lieu de plein droit à la réduction de la moitié du nombre maximal de points du permis de conduire.
+
+Interface `RouteL233_2@v1`.
+
+```catala
+déclaration champ d'application RouteL233_2:
+  entrée date_d_application contenu date
+  entrée est_conducteur contenu booléen
+  entrée refus_verification contenu booléen
+  entrée limitation_hors_activite_pro contenu booléen
+  résultat delit contenu booléen
+  résultat emprisonnement_mois contenu entier
+  résultat amende contenu argent
+  résultat suspension_permis_plafond_ans contenu entier
+  résultat suspension_limitee_hors_pro contenu booléen
+  résultat tig_et_jours_amende_encourus contenu booléen
+  résultat reduction_points_moitie contenu booléen
+
+champ d'application RouteL233_2:
+  # Début de version LEGI 2021-09-30 · LEGIARTI000039099703
+  assertion date_d_application >= |2021-09-30|
+  # Article L233-2 | LEGIARTI000039099703@2021-09-30 — I : refus de se soumettre aux vérifications prescrites (véhicule ou personne) par un conducteur : délit puni de trois mois d'emprisonnement et de 3 750 euros d'amende (chiffres fixés par le I). II : peines complémentaires encourues : 1° suspension du permis pour trois ans au plus, limitable à la conduite hors activité professionnelle (entrée limitation_hors_activite_pro) ; 2° travail d'intérêt général et 3° jours-amende, renvoyés au code pénal (131-8, 131-22 à 131-24, 131-5, 131-25) et au CJPM L. 122-1 : formalisés seulement par un indicateur d'encourue, la mise en œuvre relevant de la juridiction. III : réduction de moitié du nombre maximal de points, de plein droit, par la règle du III. Les délais sont des plafonds ; aucune durée n'est imposée.
+  définition delit égal à est_conducteur et refus_verification
+  définition emprisonnement_mois égal à si (est_conducteur et refus_verification) alors 3 sinon 0
+  définition amende égal à si (est_conducteur et refus_verification) alors 3 750 € sinon 0 €
+  # Source : article L233-2 (LEGIARTI000039099703), voir le détail par alinéa ci-dessus.
+  définition suspension_permis_plafond_ans égal à si (est_conducteur et refus_verification) alors 3 sinon 0
+  définition suspension_limitee_hors_pro égal à (est_conducteur et refus_verification) et limitation_hors_activite_pro
+  définition tig_et_jours_amende_encourus égal à (est_conducteur et refus_verification)
+  définition reduction_points_moitie égal à (est_conducteur et refus_verification)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL233_2:
+  cas_refus champ d'application RouteL233_2
+  cas_non_conducteur champ d'application RouteL233_2
+  cas_sans_refus champ d'application RouteL233_2
+  cas_hors_limitation champ d'application RouteL233_2
+
+champ d'application TestRouteL233_2:
+  # Cas d'essai synthétique : conducteur qui refuse les vérifications ; délit, 3 mois, 3 750 € (I), suspension de 3 ans au plus (II 1°), réduction de moitié des points (III).
+  définition cas_refus.date_d_application égal à |2021-09-30|
+  définition cas_refus.est_conducteur égal à vrai
+  définition cas_refus.refus_verification égal à vrai
+  définition cas_refus.limitation_hors_activite_pro égal à vrai
+  assertion cas_refus.delit
+  assertion cas_refus.emprisonnement_mois = 3
+  assertion cas_refus.amende = 3 750 €
+  assertion cas_refus.suspension_permis_plafond_ans = 3
+  assertion cas_refus.suspension_limitee_hors_pro
+  assertion cas_refus.tig_et_jours_amende_encourus
+  assertion cas_refus.reduction_points_moitie
+  # Cas d'essai synthétique : même refus, mais la personne n'est pas conducteur ; l'infraction du I n'est pas constituée.
+  définition cas_non_conducteur.date_d_application égal à |2021-09-30|
+  définition cas_non_conducteur.est_conducteur égal à faux
+  définition cas_non_conducteur.refus_verification égal à vrai
+  définition cas_non_conducteur.limitation_hors_activite_pro égal à vrai
+  assertion non cas_non_conducteur.delit
+  assertion cas_non_conducteur.emprisonnement_mois = 0
+  assertion cas_non_conducteur.amende = 0 €
+  assertion non cas_non_conducteur.reduction_points_moitie
+  # Cas d'essai synthétique : conducteur qui ne refuse pas la vérification ; aucune infraction.
+  définition cas_sans_refus.date_d_application égal à |2021-09-30|
+  définition cas_sans_refus.est_conducteur égal à vrai
+  définition cas_sans_refus.refus_verification égal à faux
+  définition cas_sans_refus.limitation_hors_activite_pro égal à vrai
+  assertion non cas_sans_refus.delit
+  assertion cas_sans_refus.suspension_permis_plafond_ans = 0
+  # Cas d'essai synthétique : refus avec suspension non limitée à la conduite hors activité professionnelle (II 1°, sans la limitation).
+  définition cas_hors_limitation.date_d_application égal à |2021-09-30|
+  définition cas_hors_limitation.est_conducteur égal à vrai
+  définition cas_hors_limitation.refus_verification égal à vrai
+  définition cas_hors_limitation.limitation_hors_activite_pro égal à faux
+  assertion cas_hors_limitation.delit
+  assertion non cas_hors_limitation.suspension_limitee_hors_pro
+```

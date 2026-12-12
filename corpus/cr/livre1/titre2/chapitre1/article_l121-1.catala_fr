@@ -1,0 +1,73 @@
+#### Article L121-1|LEGIARTI000006840868
+
+Le conducteur d'un véhicule est responsable pénalement des infractions commises par lui dans la conduite dudit véhicule. Toutefois, lorsque le conducteur a agi en qualité de préposé, le tribunal pourra, compte tenu des circonstances de fait et des conditions de travail de l'intéressé, décider que le paiement des amendes de police prononcées en vertu du présent code sera, en totalité ou en partie, à la charge du commettant si celui-ci a été cité à l'audience.
+
+Interface `RouteL121_1@v1`.
+
+```catala
+déclaration champ d'application RouteL121_1:
+  entrée date_d_application contenu date
+  entrée conducteur_auteur_infraction contenu booléen
+  entrée agit_en_qualite_de_prepose contenu booléen
+  entrée commettant_cite_a_l_audience contenu booléen
+  entrée appreciation_part_transferee contenu décimal
+  résultat part_amende_commettant contenu décimal
+  résultat responsabilite_penale_conducteur contenu booléen
+
+champ d'application RouteL121_1:
+  # Début de version LEGI 2001-06-01 · LEGIARTI000006840868
+  assertion date_d_application >= |2001-06-01|
+  # Article L121-1 | LEGIARTI000006840868@2001-06-01 — Le conducteur est pénalement responsable des infractions commises dans la conduite. Dérogation (second alinéa) : s'il a agi en qualité de préposé, le tribunal peut, compte tenu des circonstances et des conditions de travail (appréciation du tribunal, entrée), mettre tout ou partie des amendes de police à la charge du commettant cité à l'audience. La part est une décision non calculable : entrée appreciation_part_transferee en fraction de 0 à 1 (0,0 à 1,0), la règle n'opère que si les deux conditions de préposé et de citation sont réunies.
+  assertion appreciation_part_transferee >= 0,0 et appreciation_part_transferee <= 1,0
+  définition part_amende_commettant égal à si (agit_en_qualite_de_prepose et commettant_cite_a_l_audience) alors appreciation_part_transferee sinon 0,0
+  définition responsabilite_penale_conducteur égal à conducteur_auteur_infraction
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL121_1:
+  conducteur_seul champ d'application RouteL121_1
+  preposé_cite_moitie champ d'application RouteL121_1
+  preposé_non_cite champ d'application RouteL121_1
+  cite_sans_preposé champ d'application RouteL121_1
+  non_conducteur_auteur champ d'application RouteL121_1
+
+champ d'application TestRouteL121_1:
+  # Alinéa 1 : le conducteur est responsable pénalement, sans dérogation.
+  définition conducteur_seul.date_d_application égal à |2001-06-01|
+  définition conducteur_seul.conducteur_auteur_infraction égal à vrai
+  définition conducteur_seul.agit_en_qualite_de_prepose égal à faux
+  définition conducteur_seul.commettant_cite_a_l_audience égal à faux
+  définition conducteur_seul.appreciation_part_transferee égal à 0,0
+  assertion conducteur_seul.responsabilite_penale_conducteur
+  assertion conducteur_seul.part_amende_commettant = 0,0
+  # Alinéa 2 : préposé et commettant cité ; part fixée par le tribunal (entrée, cas d'essai synthétique de 0,5).
+  définition preposé_cite_moitie.date_d_application égal à |2001-06-01|
+  définition preposé_cite_moitie.conducteur_auteur_infraction égal à vrai
+  définition preposé_cite_moitie.agit_en_qualite_de_prepose égal à vrai
+  définition preposé_cite_moitie.commettant_cite_a_l_audience égal à vrai
+  définition preposé_cite_moitie.appreciation_part_transferee égal à 0,5
+  assertion preposé_cite_moitie.responsabilite_penale_conducteur
+  assertion preposé_cite_moitie.part_amende_commettant = 0,5
+  # Alinéa 2 : commettant non cité à l'audience : aucun transfert, seule la citation change.
+  définition preposé_non_cite.date_d_application égal à |2001-06-01|
+  définition preposé_non_cite.conducteur_auteur_infraction égal à vrai
+  définition preposé_non_cite.agit_en_qualite_de_prepose égal à vrai
+  définition preposé_non_cite.commettant_cite_a_l_audience égal à faux
+  définition preposé_non_cite.appreciation_part_transferee égal à 1,0
+  assertion preposé_non_cite.part_amende_commettant = 0,0
+  # Alinéa 2 : conducteur non préposé : aucun transfert.
+  définition cite_sans_preposé.date_d_application égal à |2001-06-01|
+  définition cite_sans_preposé.conducteur_auteur_infraction égal à vrai
+  définition cite_sans_preposé.agit_en_qualite_de_prepose égal à faux
+  définition cite_sans_preposé.commettant_cite_a_l_audience égal à vrai
+  définition cite_sans_preposé.appreciation_part_transferee égal à 1,0
+  assertion cite_sans_preposé.part_amende_commettant = 0,0
+  # Alinéa 1 : seul le conducteur auteur de l'infraction en répond pénalement.
+  définition non_conducteur_auteur.date_d_application égal à |2001-06-01|
+  définition non_conducteur_auteur.conducteur_auteur_infraction égal à faux
+  définition non_conducteur_auteur.agit_en_qualite_de_prepose égal à faux
+  définition non_conducteur_auteur.commettant_cite_a_l_audience égal à faux
+  définition non_conducteur_auteur.appreciation_part_transferee égal à 0,0
+  assertion non non_conducteur_auteur.responsabilite_penale_conducteur
+```

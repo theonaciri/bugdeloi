@@ -1,0 +1,110 @@
+#### Article L234-1|LEGIARTI000054724895
+
+I.-Même en l'absence de tout signe d'ivresse manifeste, le fait de conduire un véhicule sous l'empire d'un état alcoolique caractérisé par une concentration d'alcool dans le sang égale ou supérieure à 0,80 gramme par litre ou par une concentration d'alcool dans l'air expiré égale ou supérieure à 0,40 milligramme par litre est puni de trois ans d'emprisonnement et de 9 000 euros d'amende. II.-(Abrogé). III.-Dans le cas prévu au I du présent article, l'immobilisation peut être prescrite dans les conditions prévues aux articles L. 325-1 à L. 325-3. IV.-Ce délit donne lieu de plein droit à la réduction de la moitié du nombre maximal de points du permis de conduire. V.-Les dispositions du présent article sont applicables à l'accompagnateur d'un élève conducteur.
+
+Interface `RouteL234_1@v1`.
+
+```catala
+déclaration champ d'application RouteL234_1:
+  entrée date_d_application contenu date
+  entrée est_conducteur contenu booléen
+  entrée est_accompagnateur_eleve contenu booléen
+  entrée alcool_sang_g_l contenu décimal
+  entrée alcool_air_mg_l contenu décimal
+  entrée appréciation_immobilisation contenu booléen
+  résultat delit contenu booléen
+  résultat emprisonnement_ans contenu entier
+  résultat amende contenu argent
+  résultat immobilisation_prescrite contenu booléen
+  résultat reduction_points_moitie contenu booléen
+
+champ d'application RouteL234_1:
+  # Début de version LEGI 2026-08-20 · LEGIARTI000054724895
+  assertion date_d_application >= |2026-08-20|
+  # Article L234-1 | LEGIARTI000054724895@2026-08-20 — I : conduite d'un véhicule avec une alcoolémie d'au moins 0,80 g/l de sang ou 0,40 mg/l d'air expiré, sans signe d'ivresse requis : délit puni de trois ans d'emprisonnement et de 9 000 euros d'amende (chiffres fixés par le I). Les seuils 0,80 et 0,40 sont des entrées mesurées (taux réel), comparés par égal ou supérieur. II : abrogé, donc hors calcul. III : immobilisation possible selon L. 325-1 à L. 325-3 : décision de la juridiction, entrée appréciation_immobilisation. IV : réduction de moitié du nombre maximal de points de plein droit. V : même régime pour l'accompagnateur d'un élève conducteur, qui est donc ajouté au champ des personnes visées.
+  assertion alcool_sang_g_l >= 0,0
+  assertion alcool_air_mg_l >= 0,0
+  définition delit égal à (est_conducteur ou est_accompagnateur_eleve) et (alcool_sang_g_l >= 0,80 ou alcool_air_mg_l >= 0,40)
+  # Source : article L234-1 (LEGIARTI000054724895), voir le détail par alinéa ci-dessus.
+  définition emprisonnement_ans égal à si ((est_conducteur ou est_accompagnateur_eleve) et (alcool_sang_g_l >= 0,80 ou alcool_air_mg_l >= 0,40)) alors 3 sinon 0
+  définition amende égal à si ((est_conducteur ou est_accompagnateur_eleve) et (alcool_sang_g_l >= 0,80 ou alcool_air_mg_l >= 0,40)) alors 9 000 € sinon 0 €
+  définition immobilisation_prescrite égal à ((est_conducteur ou est_accompagnateur_eleve) et (alcool_sang_g_l >= 0,80 ou alcool_air_mg_l >= 0,40)) et appréciation_immobilisation
+  # Source : article L234-1 (LEGIARTI000054724895), voir le détail par alinéa ci-dessus.
+  définition reduction_points_moitie égal à ((est_conducteur ou est_accompagnateur_eleve) et (alcool_sang_g_l >= 0,80 ou alcool_air_mg_l >= 0,40))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL234_1:
+  cas_sang_seuil champ d'application RouteL234_1
+  cas_sang_sous_seuil champ d'application RouteL234_1
+  cas_air_seuil champ d'application RouteL234_1
+  cas_air_sous_seuil champ d'application RouteL234_1
+  cas_accompagnateur champ d'application RouteL234_1
+  cas_non_conducteur champ d'application RouteL234_1
+  cas_immobilisation champ d'application RouteL234_1
+
+champ d'application TestRouteL234_1:
+  # Cas d'essai synthétique : conducteur, alcoolémie égale au seuil de 0,80 g/l de sang (I) ; délit, 3 ans et 9 000 € (I), réduction de moitié des points (IV).
+  définition cas_sang_seuil.date_d_application égal à |2026-08-20|
+  définition cas_sang_seuil.est_conducteur égal à vrai
+  définition cas_sang_seuil.est_accompagnateur_eleve égal à faux
+  définition cas_sang_seuil.alcool_sang_g_l égal à 0,80
+  définition cas_sang_seuil.alcool_air_mg_l égal à 0,00
+  définition cas_sang_seuil.appréciation_immobilisation égal à faux
+  assertion cas_sang_seuil.delit
+  assertion cas_sang_seuil.emprisonnement_ans = 3
+  assertion cas_sang_seuil.amende = 9 000 €
+  assertion cas_sang_seuil.reduction_points_moitie
+  assertion non cas_sang_seuil.immobilisation_prescrite
+  # Cas d'essai synthétique : conducteur, 0,79 g/l de sang, juste sous le seuil, air expiré à 0,00 mg/l ; aucun délit.
+  définition cas_sang_sous_seuil.date_d_application égal à |2026-08-20|
+  définition cas_sang_sous_seuil.est_conducteur égal à vrai
+  définition cas_sang_sous_seuil.est_accompagnateur_eleve égal à faux
+  définition cas_sang_sous_seuil.alcool_sang_g_l égal à 0,79
+  définition cas_sang_sous_seuil.alcool_air_mg_l égal à 0,00
+  définition cas_sang_sous_seuil.appréciation_immobilisation égal à faux
+  assertion non cas_sang_sous_seuil.delit
+  assertion cas_sang_sous_seuil.amende = 0 €
+  # Cas d'essai synthétique : conducteur, air expiré au seuil de 0,40 mg/l, sang à 0,00 g/l ; délit par le seul second taux (I).
+  définition cas_air_seuil.date_d_application égal à |2026-08-20|
+  définition cas_air_seuil.est_conducteur égal à vrai
+  définition cas_air_seuil.est_accompagnateur_eleve égal à faux
+  définition cas_air_seuil.alcool_sang_g_l égal à 0,00
+  définition cas_air_seuil.alcool_air_mg_l égal à 0,40
+  définition cas_air_seuil.appréciation_immobilisation égal à faux
+  assertion cas_air_seuil.delit
+  assertion cas_air_seuil.emprisonnement_ans = 3
+  # Cas d'essai synthétique : conducteur, air expiré à 0,39 mg/l et sang à 0,79 g/l, juste sous les deux seuils ; aucun délit.
+  définition cas_air_sous_seuil.date_d_application égal à |2026-08-20|
+  définition cas_air_sous_seuil.est_conducteur égal à vrai
+  définition cas_air_sous_seuil.est_accompagnateur_eleve égal à faux
+  définition cas_air_sous_seuil.alcool_sang_g_l égal à 0,79
+  définition cas_air_sous_seuil.alcool_air_mg_l égal à 0,39
+  définition cas_air_sous_seuil.appréciation_immobilisation égal à faux
+  assertion non cas_air_sous_seuil.delit
+  # Cas d'essai synthétique : accompagnateur d'un élève conducteur (V), sang à 0,81 g/l ; délit.
+  définition cas_accompagnateur.date_d_application égal à |2026-08-20|
+  définition cas_accompagnateur.est_conducteur égal à faux
+  définition cas_accompagnateur.est_accompagnateur_eleve égal à vrai
+  définition cas_accompagnateur.alcool_sang_g_l égal à 0,81
+  définition cas_accompagnateur.alcool_air_mg_l égal à 0,00
+  définition cas_accompagnateur.appréciation_immobilisation égal à faux
+  assertion cas_accompagnateur.delit
+  # Cas d'essai synthétique : personne ni conductrice ni accompagnatrice, alcoolémie élevée ; le I ne vise pas cette personne.
+  définition cas_non_conducteur.date_d_application égal à |2026-08-20|
+  définition cas_non_conducteur.est_conducteur égal à faux
+  définition cas_non_conducteur.est_accompagnateur_eleve égal à faux
+  définition cas_non_conducteur.alcool_sang_g_l égal à 0,90
+  définition cas_non_conducteur.alcool_air_mg_l égal à 0,00
+  définition cas_non_conducteur.appréciation_immobilisation égal à faux
+  assertion non cas_non_conducteur.delit
+  # Cas d'essai synthétique : délit du I avec immobilisation prescrite par la juridiction (III) ; entrée d'appréciation vraie.
+  définition cas_immobilisation.date_d_application égal à |2026-08-20|
+  définition cas_immobilisation.est_conducteur égal à vrai
+  définition cas_immobilisation.est_accompagnateur_eleve égal à faux
+  définition cas_immobilisation.alcool_sang_g_l égal à 0,80
+  définition cas_immobilisation.alcool_air_mg_l égal à 0,00
+  définition cas_immobilisation.appréciation_immobilisation égal à vrai
+  assertion cas_immobilisation.immobilisation_prescrite
+```

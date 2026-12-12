@@ -1,0 +1,149 @@
+#### Article L211-1 A|LEGIARTI000047713333
+
+I.-Informé d'un dépôt de plainte pour des faits de violence ou d'outrage prévus aux articles 222-9 à 222-13 et 433-5 du code pénal commis à l'encontre d'un inspecteur du permis de conduire et de la sécurité routière, d'un examinateur mentionné à l'article L. 221-5 du présent code ou d'un examinateur auquel a recours l'organisateur agréé mentionné à l'article L. 221-6, dans l'exercice ou à l'occasion de l'exercice de ses fonctions, le représentant de l'Etat dans le département où l'infraction a été commise peut, dans les vingt-quatre heures suivant la transmission cette information, à titre provisoire, interdire à l'auteur des faits de se présenter à l'examen théorique ou pratique du permis de conduire. La durée de l'interdiction ne peut excéder deux mois pour les faits d'outrage et six mois pour les faits de violence. II.-Quelle que soit sa durée, l'interdiction prononcée par le représentant de l'Etat dans le département cesse d'avoir effet lorsqu'est exécutoire une décision judiciaire prononçant une peine d'interdiction de se présenter à l'examen du permis de conduire. L'interdiction prononcée par le représentant de l'Etat dans le département est considérée comme non avenue en cas d'ordonnance de non-lieu ou de jugement de relaxe ou si la juridiction ne prononce pas de peine d'interdiction de se présenter à l'examen du permis de conduire. La durée de l'interdiction administrative s'impute, le cas échéant, sur la durée de la peine d'interdiction de se présenter à l'examen du permis de conduire prononcée par le tribunal.
+
+Interface `RouteL211_1_A@v1`.
+
+```catala
+déclaration champ d'application RouteL211_1_A:
+  entrée date_d_application contenu date
+  entrée faits_violence_222_9_a_222_13 contenu booléen
+  entrée faits_outrage_433_5 contenu booléen
+  entrée personne_protegee_l211_1a_i contenu booléen
+  entrée heures_depuis_transmission contenu entier
+  entrée duree_interdiction_mois contenu entier
+  entrée non_lieu_ou_relaxe contenu booléen
+  entrée peine_interdiction_prononcee contenu booléen
+  entrée decision_judiciaire_executoire contenu booléen
+  résultat interdiction_prefectorale_possible contenu booléen
+  résultat duree_interdiction_conforme contenu booléen
+  résultat interdiction_non_avenue contenu booléen
+  résultat interdiction_cesse contenu booléen
+
+champ d'application RouteL211_1_A:
+  # Début de version LEGI 2023-06-23 · LEGIARTI000047713333
+  assertion date_d_application >= |2023-06-23|
+  # Article L211-1 A | LEGIARTI000047713333@2023-06-23 — I : sur information d'un dépôt de plainte pour violences (222-9 à 222-13 CP) ou outrage (433-5 CP) contre un inspecteur ou examinateur du permis, le préfet peut, dans les 24 heures suivant la transmission, interdire à titre provisoire de se présenter à l'examen (constante 24 heures, calculée). Durée : au plus deux mois pour l'outrage, six mois pour la violence (constantes, calculées). II : l'interdiction cesse dès qu'une peine d'interdiction de se présenter est exécutoire ; elle est non avenue en cas de non-lieu, de relaxe ou si aucune peine d'interdiction n'est prononcée ; sa durée s'impute sur la peine judiciaire. Le préfet agit à titre provisoire : pas de constante autre.
+  assertion heures_depuis_transmission >= 0 et duree_interdiction_mois >= 0
+  définition interdiction_prefectorale_possible égal à (faits_violence_222_9_a_222_13 ou faits_outrage_433_5) et personne_protegee_l211_1a_i et (heures_depuis_transmission <= 24)
+  définition duree_interdiction_conforme égal à duree_interdiction_mois <= (si faits_violence_222_9_a_222_13 alors 6 sinon 2)
+  définition interdiction_non_avenue égal à non_lieu_ou_relaxe ou non peine_interdiction_prononcee
+  définition interdiction_cesse égal à decision_judiciaire_executoire
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRouteL211_1_A:
+  violence_24_heures_6_mois champ d'application RouteL211_1_A
+  violence_25_heures champ d'application RouteL211_1_A
+  violence_7_mois champ d'application RouteL211_1_A
+  outrage_2_mois champ d'application RouteL211_1_A
+  outrage_3_mois champ d'application RouteL211_1_A
+  non_avenue_non_lieu champ d'application RouteL211_1_A
+  non_avenue_peine_non_prononcee champ d'application RouteL211_1_A
+  peine_executoire_fait_cesser champ d'application RouteL211_1_A
+  sans_decision_executoire champ d'application RouteL211_1_A
+
+champ d'application TestRouteL211_1_A:
+  # I : violences contre un inspecteur ou examinateur ; transmission à 24 heures, délai égal au maximum ; six mois, maximum pour la violence.
+  définition violence_24_heures_6_mois.date_d_application égal à |2023-06-23|
+  définition violence_24_heures_6_mois.faits_violence_222_9_a_222_13 égal à vrai
+  définition violence_24_heures_6_mois.faits_outrage_433_5 égal à faux
+  définition violence_24_heures_6_mois.personne_protegee_l211_1a_i égal à vrai
+  définition violence_24_heures_6_mois.heures_depuis_transmission égal à 24
+  définition violence_24_heures_6_mois.duree_interdiction_mois égal à 6
+  définition violence_24_heures_6_mois.non_lieu_ou_relaxe égal à faux
+  définition violence_24_heures_6_mois.peine_interdiction_prononcee égal à faux
+  définition violence_24_heures_6_mois.decision_judiciaire_executoire égal à faux
+  assertion violence_24_heures_6_mois.interdiction_prefectorale_possible
+  assertion violence_24_heures_6_mois.duree_interdiction_conforme
+  # I : vingt-cinq heures après la transmission, au-delà du délai de vingt-quatre heures.
+  définition violence_25_heures.date_d_application égal à |2023-06-23|
+  définition violence_25_heures.faits_violence_222_9_a_222_13 égal à vrai
+  définition violence_25_heures.faits_outrage_433_5 égal à faux
+  définition violence_25_heures.personne_protegee_l211_1a_i égal à vrai
+  définition violence_25_heures.heures_depuis_transmission égal à 25
+  définition violence_25_heures.duree_interdiction_mois égal à 6
+  définition violence_25_heures.non_lieu_ou_relaxe égal à faux
+  définition violence_25_heures.peine_interdiction_prononcee égal à faux
+  définition violence_25_heures.decision_judiciaire_executoire égal à faux
+  assertion non violence_25_heures.interdiction_prefectorale_possible
+  # I : sept mois, au-delà du maximum de six mois pour la violence.
+  définition violence_7_mois.date_d_application égal à |2023-06-23|
+  définition violence_7_mois.faits_violence_222_9_a_222_13 égal à vrai
+  définition violence_7_mois.faits_outrage_433_5 égal à faux
+  définition violence_7_mois.personne_protegee_l211_1a_i égal à vrai
+  définition violence_7_mois.heures_depuis_transmission égal à 24
+  définition violence_7_mois.duree_interdiction_mois égal à 7
+  définition violence_7_mois.non_lieu_ou_relaxe égal à faux
+  définition violence_7_mois.peine_interdiction_prononcee égal à faux
+  définition violence_7_mois.decision_judiciaire_executoire égal à faux
+  assertion non violence_7_mois.duree_interdiction_conforme
+  # I : outrage, deux mois, maximum pour l'outrage.
+  définition outrage_2_mois.date_d_application égal à |2023-06-23|
+  définition outrage_2_mois.faits_violence_222_9_a_222_13 égal à faux
+  définition outrage_2_mois.faits_outrage_433_5 égal à vrai
+  définition outrage_2_mois.personne_protegee_l211_1a_i égal à vrai
+  définition outrage_2_mois.heures_depuis_transmission égal à 10
+  définition outrage_2_mois.duree_interdiction_mois égal à 2
+  définition outrage_2_mois.non_lieu_ou_relaxe égal à faux
+  définition outrage_2_mois.peine_interdiction_prononcee égal à faux
+  définition outrage_2_mois.decision_judiciaire_executoire égal à faux
+  assertion outrage_2_mois.interdiction_prefectorale_possible
+  assertion outrage_2_mois.duree_interdiction_conforme
+  # I : outrage, trois mois, au-delà du maximum de deux mois pour l'outrage.
+  définition outrage_3_mois.date_d_application égal à |2023-06-23|
+  définition outrage_3_mois.faits_violence_222_9_a_222_13 égal à faux
+  définition outrage_3_mois.faits_outrage_433_5 égal à vrai
+  définition outrage_3_mois.personne_protegee_l211_1a_i égal à vrai
+  définition outrage_3_mois.heures_depuis_transmission égal à 10
+  définition outrage_3_mois.duree_interdiction_mois égal à 3
+  définition outrage_3_mois.non_lieu_ou_relaxe égal à faux
+  définition outrage_3_mois.peine_interdiction_prononcee égal à faux
+  définition outrage_3_mois.decision_judiciaire_executoire égal à faux
+  assertion non outrage_3_mois.duree_interdiction_conforme
+  # II : ordonnance de non-lieu : interdiction non avenue.
+  définition non_avenue_non_lieu.date_d_application égal à |2023-06-23|
+  définition non_avenue_non_lieu.faits_violence_222_9_a_222_13 égal à faux
+  définition non_avenue_non_lieu.faits_outrage_433_5 égal à faux
+  définition non_avenue_non_lieu.personne_protegee_l211_1a_i égal à faux
+  définition non_avenue_non_lieu.heures_depuis_transmission égal à 0
+  définition non_avenue_non_lieu.duree_interdiction_mois égal à 0
+  définition non_avenue_non_lieu.non_lieu_ou_relaxe égal à vrai
+  définition non_avenue_non_lieu.peine_interdiction_prononcee égal à vrai
+  définition non_avenue_non_lieu.decision_judiciaire_executoire égal à faux
+  assertion non_avenue_non_lieu.interdiction_non_avenue
+  # II : juridiction ne prononçant pas de peine d'interdiction : non avenue.
+  définition non_avenue_peine_non_prononcee.date_d_application égal à |2023-06-23|
+  définition non_avenue_peine_non_prononcee.faits_violence_222_9_a_222_13 égal à faux
+  définition non_avenue_peine_non_prononcee.faits_outrage_433_5 égal à faux
+  définition non_avenue_peine_non_prononcee.personne_protegee_l211_1a_i égal à faux
+  définition non_avenue_peine_non_prononcee.heures_depuis_transmission égal à 0
+  définition non_avenue_peine_non_prononcee.duree_interdiction_mois égal à 0
+  définition non_avenue_peine_non_prononcee.non_lieu_ou_relaxe égal à faux
+  définition non_avenue_peine_non_prononcee.peine_interdiction_prononcee égal à faux
+  définition non_avenue_peine_non_prononcee.decision_judiciaire_executoire égal à faux
+  assertion non_avenue_peine_non_prononcee.interdiction_non_avenue
+  # II : décision judiciaire exécutoire prononçant une peine d'interdiction.
+  définition peine_executoire_fait_cesser.date_d_application égal à |2023-06-23|
+  définition peine_executoire_fait_cesser.faits_violence_222_9_a_222_13 égal à faux
+  définition peine_executoire_fait_cesser.faits_outrage_433_5 égal à faux
+  définition peine_executoire_fait_cesser.personne_protegee_l211_1a_i égal à faux
+  définition peine_executoire_fait_cesser.heures_depuis_transmission égal à 0
+  définition peine_executoire_fait_cesser.duree_interdiction_mois égal à 0
+  définition peine_executoire_fait_cesser.non_lieu_ou_relaxe égal à faux
+  définition peine_executoire_fait_cesser.peine_interdiction_prononcee égal à faux
+  définition peine_executoire_fait_cesser.decision_judiciaire_executoire égal à vrai
+  assertion peine_executoire_fait_cesser.interdiction_cesse
+  # II : aucune décision judiciaire exécutoire : l'interdiction n'est pas levée.
+  définition sans_decision_executoire.date_d_application égal à |2023-06-23|
+  définition sans_decision_executoire.faits_violence_222_9_a_222_13 égal à faux
+  définition sans_decision_executoire.faits_outrage_433_5 égal à faux
+  définition sans_decision_executoire.personne_protegee_l211_1a_i égal à faux
+  définition sans_decision_executoire.heures_depuis_transmission égal à 0
+  définition sans_decision_executoire.duree_interdiction_mois égal à 0
+  définition sans_decision_executoire.non_lieu_ou_relaxe égal à faux
+  définition sans_decision_executoire.peine_interdiction_prononcee égal à faux
+  définition sans_decision_executoire.decision_judiciaire_executoire égal à faux
+  assertion non sans_decision_executoire.interdiction_cesse
+```
