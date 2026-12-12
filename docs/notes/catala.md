@@ -7,16 +7,42 @@ Le Containerfile utilise le même chemin opam sur ARM64 et x64. OCaml est compil
 opam en parallèle. Le build ARM64 a duré environ 8 min 30 s. Python 3.13.5 est présent. Le rejeu utilise
 l’interpréteur Catala.
 
+Chaque architecture a son verrou, avec la même version de Catala :
+
+| Architecture     | Verrou                                                            | Image                                                    |
+| ---------------- | ----------------------------------------------------------------- | -------------------------------------------------------- |
+| x86_64 (`amd64`) | [image.lock.amd64.json](../../infra/catala/image.lock.amd64.json) | Publique sur GHCR, la même que la CI                     |
+| `arm64`          | [image.lock.json](../../infra/catala/image.lock.json)             | Construite localement, référence des certificats publiés |
+
+Sur x86_64 :
+
+```sh
+podman pull "ghcr.io/theonaciri/bugdeloi-catala@$(jq -r .digest infra/catala/image.lock.amd64.json)"
+```
+
+Sur arm64 :
+
 ```sh
 nice -n 10 podman build -t localhost/bugdeloi-catala:1.3.2 infra/catala
 podman image inspect --format '{{.Digest}} {{.Id}} {{.Architecture}}' localhost/bugdeloi-catala:1.3.2
 ```
 
-Le verrou [image.lock.json](../../infra/catala/image.lock.json) contient le digest du manifeste de
-l’image ARM64 construite localement. Le runner compare ce digest et l’architecture avant de lancer
-l’ID immuable de l’image avec `--pull=never`. Une reconstruction à partir des dépôts opam et Debian
-peut produire un autre digest. Il faut conserver l’image verrouillée pour rejouer avec ce digest.
-GHCR et la construction x64 restent à mettre en place.
+Le runner choisit le verrou de l’hôte, compare le digest et l’architecture, puis lance l’ID immuable de
+l’image avec `--pull=never`. Si l’image manque, l’erreur donne la commande d’installation. Une
+reconstruction à partir des dépôts opam et Debian peut produire un autre digest. Il faut conserver l’image
+verrouillée pour rejouer avec ce digest. `packages/runner/src/image-lock.test.ts` contrôle que les verrous
+concordent entre eux et avec la CI.
+
+## Travailler sur un poste sans Postgres
+
+`bun run verify:db` lance `bun run verify` avec une base `bugdeloi_test` jetable (Postgres 18 en conteneur).
+`bun scripts/with-test-db.ts <commande>` fait de même pour une autre commande. Sans base, `bun run verify`
+ignore les tests d’intégration. Si `TEST_DATABASE_URL` est définie, une base injoignable les fait échouer.
+
+## Rejouer un dossier N4
+
+`bun scripts/run-n4.ts replay <LEGIARTI>` relance le différentiel et les mutations d’un dossier publié avec
+l’image de l’hôte, puis compare les compteurs aux rapports déposés. La commande n’écrit rien dans `corpus/`.
 
 ## Rejouer C0.1 et relever la couverture
 

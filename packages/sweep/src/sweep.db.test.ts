@@ -19,6 +19,7 @@ import {
   schema,
   sweepRun,
 } from '@bugdeloi/db'
+import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { eq, like, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { legalUnit } from './certificate.ts'
@@ -27,30 +28,16 @@ import { listFindings } from './list.ts'
 import { replayFinding } from './replay.ts'
 import { runSweep } from './run.ts'
 
-const TEST_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://ubuntu@localhost:5432/bugdeloi_test?host=/var/run/postgresql'
 const TEXT_ID = 'LEGITEXT999999999998'
 const AS_OF = '2026-11-25'
-
-async function reachable(): Promise<boolean> {
-  const probe = createSql(TEST_URL, { max: 1, connect_timeout: 2 })
-  try {
-    await probe`select 1`
-    return true
-  } catch {
-    return false
-  } finally {
-    await probe.end()
-  }
-}
 
 const html =
   "<p>Pour l'application de l'article L. 200-1 du présent code, le montant (hors taxes est fixé.</p>"
 
 describe('sweep sur bugdeloi_test', async () => {
-  const ok = await reachable()
+  const ok = await testDatabaseReachable()
   test.skipIf(!ok)('run → findings dédoublonnés, rejeu identique, événement sans compteur', async () => {
-    const client = createSql(TEST_URL, { max: 1 })
+    const client = createSql(TEST_DATABASE_URL, { max: 1 })
     const db = drizzle(client, { schema })
     try {
       await db.transaction(async (tx) => {

@@ -7,6 +7,7 @@ import { type Certificate, candidates, compare, replay, type Simulator } from '.
 import { dgfipEngine } from './dgfip.ts'
 import { assertPythonLock, catalaImage, corpusHead, engines, parseScenario, pythonLock } from './engines.ts'
 import { listMappings, loadMapping, mappingId, record } from './mapping.ts'
+import { hostArch, pinsForPlatform } from './platform.ts'
 import { report, type Summary, summarize } from './report.ts'
 import { persistCandidates, proofLevels } from './storage.ts'
 
@@ -91,15 +92,25 @@ async function replayFile(ref: string) {
   if (typeof pinned.corpus_commit !== 'string' || !/^[a-f0-9]{40}$/.test(pinned.corpus_commit)) {
     throw new Error('Commit du corpus invalide.')
   }
-  const versions = Object.fromEntries(
+  const recorded = Object.fromEntries(
     Object.entries(record(pinned.oracle_versions, 'oracle_versions')).map(([name, v]) => {
       if (typeof v !== 'string') throw new Error(`Version invalide : ${name}.`)
       return [name, v]
     }),
   )
   const evidence = record(data.evidence, 'evidence')
+  const platform = await pinsForPlatform({
+    ...(pinned as unknown as Certificate['pinned']),
+    oracle_versions: recorded,
+  })
+  if (platform.from && platform.from !== hostArch()) {
+    console.error(
+      `Certificat établi sur ${platform.from}, rejoué sur ${hostArch()} : image Catala et binaire DGFiP du verrou local, mesures exigées à l’identique.`,
+    )
+  }
   const certificate = {
     ...data,
+    pinned: platform.pinned,
     evidence: {
       ...evidence,
       inputs_a: parseScenario(evidence.inputs_a),
@@ -113,7 +124,7 @@ async function replayFile(ref: string) {
     {
       catala_image: await catalaImage(),
       corpus_commit: pinned.corpus_commit,
-      oracle_versions: versions,
+      oracle_versions: platform.pinned.oracle_versions,
       python_lock_sha256: await pythonLock(),
       mapping_sha256: hashOf(mapping),
       dgfip_mapping_sha256: certificate.engine === 'dgfip_m' ? hashOf(dgfipEngine.mapping) : undefined,

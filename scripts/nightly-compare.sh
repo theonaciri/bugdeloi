@@ -140,9 +140,12 @@ compare_run() {
   fi
 }
 
+# Un verrou par architecture, comme infra/mlang/build.sh.
+MLANG_LOCK=infra/mlang/image.lock.json
+[[ "$(uname -m)" != x86_64 ]] || MLANG_LOCK=infra/mlang/image.lock.amd64.json
 binary_ok() {
   [[ -x .compare/mlang/dgfip-m ]] &&
-    [[ "$(sha256sum .compare/mlang/dgfip-m | cut -d' ' -f1)" == "$(jq -r .binarySha256 infra/mlang/image.lock.json)" ]]
+    [[ "$(sha256sum .compare/mlang/dgfip-m | cut -d' ' -f1)" == "$(jq -r .binarySha256 "$MLANG_LOCK")" ]]
 }
 status=0
 # OpenFisca d'abord : une reconstruction Mlang, longue, ne doit pas l'empêcher.

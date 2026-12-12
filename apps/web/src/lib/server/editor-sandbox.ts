@@ -11,7 +11,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { isIP } from 'node:net'
-import { arch, tmpdir, type } from 'node:os'
+import { tmpdir, type } from 'node:os'
 import { join, resolve } from 'node:path'
 import {
   extractScopeSchema,
@@ -29,6 +29,7 @@ import {
   SandboxServiceError,
   validateSandboxServiceUrl,
 } from '@bugdeloi/runner/client'
+import { imageRef, loadImageLock } from '@bugdeloi/runner/image-lock'
 import {
   classifyCatalaMessage,
   compareRuns,
@@ -620,7 +621,6 @@ export interface SandboxRunner {
 }
 
 const OUTPUT_LIMIT_BYTES = 16 * 1024 * 1024
-const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/u
 
 function execAsync(
   command: string,
@@ -762,33 +762,9 @@ export async function removeTimedOutContainer(
 
 async function resolveImageAsync(root: string, timeoutMs: number): Promise<string | null> {
   const started = performance.now()
-  const lockPath = join(root, 'infra', 'catala', 'image.lock.json')
-  if (!existsSync(lockPath)) return null
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(readFileSync(lockPath, 'utf8'))
-  } catch {
-    return null
-  }
-  if (typeof parsed !== 'object' || parsed === null) return null
-  const lock = parsed as {
-    catala?: unknown
-    image?: unknown
-    digest?: unknown
-    arch?: unknown
-  }
-  if (
-    typeof lock.catala !== 'string' ||
-    !/^\d+\.\d+\.\d+$/u.test(lock.catala) ||
-    lock.image !== `localhost/bugdeloi-catala:${lock.catala}` ||
-    typeof lock.digest !== 'string' ||
-    !DIGEST_PATTERN.test(lock.digest) ||
-    (lock.arch !== 'arm64' && lock.arch !== 'amd64')
-  ) {
-    return null
-  }
-  const nativeArch = arch() === 'x64' ? 'amd64' : arch()
-  if (type() !== 'Linux' || lock.arch !== nativeArch) return null
+  if (type() !== 'Linux') return null
+  const lock = await loadImageLock(join(root, 'infra', 'catala')).catch(() => null)
+  if (!lock) return null
 
   const rem = () => Math.max(100, Math.round(timeoutMs - (performance.now() - started)))
   const rootless = await execAsync(
@@ -799,7 +775,7 @@ async function resolveImageAsync(root: string, timeoutMs: number): Promise<strin
   if (!rootless || rootless.timedOut || rootless.exitCode !== 0 || rootless.stdout.trim() !== 'true') {
     return null
   }
-  for (const reference of [`${lock.image.split(':')[0]}@${lock.digest}`, lock.image]) {
+  for (const reference of [imageRef(lock), lock.image]) {
     const remaining = timeoutMs - (performance.now() - started)
     if (remaining <= 0) return null
     const info = await execAsync(

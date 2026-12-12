@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { CODES, legalTextHash, normalizeLegalText } from '@bugdeloi/core'
 import { createSql, schema } from '@bugdeloi/db'
+import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { loadContext } from '../context.ts'
@@ -28,6 +29,8 @@ const CODES_WITH_TNC: CodeState[] = [
     archiveSha256: 'tnc-sha',
   },
 ]
+
+const reachable = await testDatabaseReachable()
 
 describe('decret-attendu avec TNC réglementaires', () => {
   const oldLaw = {
@@ -455,10 +458,9 @@ describe('decret-attendu avec TNC réglementaires', () => {
     expect(incomplete).toContain(oldLaw.id)
   })
 
-  test('intégration Postgres (bugdeloi_test) : loadContext ne lit que les liens TNC sortants', async () => {
-    const url =
-      process.env.TEST_DATABASE_URL ??
-      'postgres://ubuntu@localhost:5432/bugdeloi_test?host=/var/run/postgresql'
+  const databaseTitle = 'intégration Postgres (bugdeloi_test) : loadContext ne lit que les liens TNC sortants'
+  test.skipIf(!reachable)(databaseTitle, async () => {
+    const url = TEST_DATABASE_URL
     const prevUrl = process.env.DATABASE_URL
     process.env.DATABASE_URL = url
     const client = createSql(url, { max: 1 })

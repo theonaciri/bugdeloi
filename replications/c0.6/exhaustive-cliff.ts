@@ -7,7 +7,7 @@
 import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { readImageLock, runInSandbox } from '../../packages/runner/src/index.ts'
+import { imageRef, readImageLock, runInSandbox } from '../../packages/runner/src/index.ts'
 import { buildPythonHarness } from '../../scripts/lib/catala-python.ts'
 
 const root = resolve(import.meta.dir, '../..')
@@ -97,7 +97,7 @@ const report = {
     arrondi_a_l_euro:
       'Impôt qui monte de plus de 1 € pour 1 € de revenu : arrondis successifs à l’euro du CGI 1657, 1 (cotisation puis décote).',
   },
-  catalaImage: `${lock.image.split(':')[0]}@${lock.digest}`,
+  catalaImage: imageRef(lock),
   catalaSource: sourcePath,
   catalaSourceSha256: new Bun.CryptoHasher('sha256').update(source).digest('hex'),
   range: { min: 0, max: maxEuros, step: 1 },

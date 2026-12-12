@@ -10,6 +10,7 @@ import {
   legalText,
   schema,
 } from '@bugdeloi/db'
+import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { claimTask, updateLease } from './desk.ts'
@@ -105,16 +106,8 @@ test('débit indépendant par IP, avec délai de reprise', () => {
   expect(limit('192.0.2.1', 60_000)).toBeNull()
 })
 
-const configuredUrl = process.env.TEST_DATABASE_URL
-const url = configuredUrl ?? 'postgres://ubuntu@localhost:5432/bugdeloi_test?host=/var/run/postgresql'
-const probe = createSql(url, { max: 1, connect_timeout: 2 })
-const reachable = await probe`select current_database() as name`
-  .catch((cause) => {
-    if (configuredUrl) throw cause
-    return null
-  })
-  .finally(() => probe.end())
-if (reachable && reachable[0]?.name !== 'bugdeloi_test') throw new Error('bugdeloi_test attendue.')
+const url = TEST_DATABASE_URL
+const reachable = await testDatabaseReachable()
 
 test.skipIf(!reachable)(
   'attribution concurrente, renouvellement, expiration et clôture sur Postgres',

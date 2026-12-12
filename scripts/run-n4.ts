@@ -33,11 +33,11 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { runN4Checks } from './check-n4.ts'
+import { detectEngineAndImage } from './lib/catala-image.ts'
 import { buildPythonHarness } from './lib/catala-python.ts'
 import { provenanceYaml } from './n4-provenance.ts'
 
 const LEGIARTI_RE = /^LEGIARTI\d{12}$/
-const IMAGES = ['localhost/bugdeloi-catala:1.3.2', 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2']
 
 interface ArticleMatch {
   relPath: string
@@ -48,30 +48,18 @@ interface ArticleMatch {
   source: string
 }
 
-function safeSpawn(cmd: string[]): number {
-  try {
-    return Bun.spawnSync(cmd, { stdout: 'ignore', stderr: 'ignore' }).exitCode ?? 1
-  } catch {
-    return 1
-  }
+interface DifferentialReport {
+  totalCases: number
+  thresholdCasesIncluded: number
+  thresholdsTested: string[]
+  unexplainedDivergences: number
 }
 
-function detectEngineAndImage(): { engine: string; image: string } {
-  const engines = process.env.BDL_CONTAINER_ENGINE ? [process.env.BDL_CONTAINER_ENGINE] : ['podman', 'docker']
-  for (const engine of engines) {
-    if (safeSpawn([engine, 'version']) !== 0) continue
-    const preferred = process.env.BDL_CATALA_IMAGE
-    const candidates = preferred ? [preferred, ...IMAGES] : IMAGES
-    for (const image of candidates) {
-      if (safeSpawn([engine, 'image', 'exists', image]) === 0) return { engine, image }
-      if (safeSpawn([engine, 'image', 'inspect', image]) === 0) return { engine, image }
-    }
-    return {
-      engine,
-      image: candidates[0] ?? IMAGES[1] ?? 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2',
-    }
-  }
-  throw new Error('Aucun moteur de conteneur (podman ou docker) disponible.')
+interface MutationReport {
+  totalMutants: number
+  killedMutants: number
+  killScorePct: number
+  details?: { id: string; description: string; killed: boolean }[]
 }
 
 function extractEuroThresholds(source: string): number[] {
@@ -113,8 +101,8 @@ function findArticle(legiarti: string, corpusDir = 'corpus'): ArticleMatch {
   throw new Error(`Article ${legiarti} introuvable dans ${corpusDir}/**/*.catala_fr.`)
 }
 
-function runInspect(article: ArticleMatch) {
-  const { engine, image } = detectEngineAndImage()
+async function runInspect(article: ArticleMatch) {
+  const { engine, image } = await detectEngineAndImage()
   const modName = article.declaredModule ?? `N4_${article.legiarti}`
   const script = `${buildPythonHarness(article.relPath, modName, article.declaredModule !== null)}
 info = {"module": "${modName}", "functions": [], "structs": {}, "enums": {}}
@@ -166,19 +154,12 @@ print(json.dumps(info, indent=2, ensure_ascii=False))
   console.log(rulePart.trim())
 }
 
-function runN4(article: ArticleMatch, specPath: string, customSlug?: string) {
+/** Lance le différentiel puis les mutations dans le conteneur. N'écrit rien dans le dépôt. */
+async function measure(article: ArticleMatch, specPath: string) {
   if (!existsSync(specPath)) {
     throw new Error(`Fichier spec introuvable : ${specPath}`)
   }
-  const lowerId = article.legiarti.toLowerCase()
-  const manifestPath = `corpus/redteam/${lowerId}.yaml`
-  if (existsSync(manifestPath)) {
-    throw new Error(
-      `Le dossier ${manifestPath} existe déjà. Ne l'écrase pas afin de préserver les contre-exemples acceptés et la date d'ouverture red team.`,
-    )
-  }
-
-  const { engine, image } = detectEngineAndImage()
+  const { engine, image } = await detectEngineAndImage()
   const modName = article.declaredModule ?? `N4_${article.legiarti}`
   const diffScript = `${buildPythonHarness(article.relPath, modName, article.declaredModule !== null)}
 import contextlib, importlib.util
@@ -254,12 +235,7 @@ print(json.dumps({"diff": diff_report, "mutants": mutants, "translation": getatt
   }
 
   const diffOut = JSON.parse(diffProc.stdout.toString()) as {
-    diff: {
-      totalCases: number
-      thresholdCasesIncluded: number
-      thresholdsTested: string[]
-      unexplainedDivergences: number
-    }
+    diff: DifferentialReport
     translation: unknown
     reference: unknown
     mutants: [string, string, string, string][]
@@ -329,14 +305,22 @@ print(json.dumps(mut_report, indent=2, ensure_ascii=False))
     process.exit(mutProc.exitCode ?? 1)
   }
 
-  const parsed = {
+  return {
     diff: diffOut.diff,
-    mut: JSON.parse(mutProc.stdout.toString()) as {
-      totalMutants: number
-      killedMutants: number
-      killScorePct: number
-    },
+    mut: JSON.parse(mutProc.stdout.toString()) as MutationReport,
+    provenance,
   }
+}
+
+async function runN4(article: ArticleMatch, specPath: string, customSlug?: string) {
+  const lowerId = article.legiarti.toLowerCase()
+  const manifestPath = `corpus/redteam/${lowerId}.yaml`
+  if (existsSync(manifestPath)) {
+    throw new Error(
+      `Le dossier ${manifestPath} existe déjà. Ne l'écrase pas afin de préserver les contre-exemples acceptés et la date d'ouverture red team. Pour le rejouer : bun scripts/run-n4.ts replay ${article.legiarti}`,
+    )
+  }
+  const { provenance, ...parsed } = await measure(article, specPath)
 
   if (parsed.diff.totalCases < 10_000 || parsed.diff.unexplainedDivergences !== 0) {
     console.error(
@@ -458,17 +442,47 @@ accepted_counterexamples: []
   console.log(`  - ${mutPath}`)
 }
 
+const readReport = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T
+
+/**
+ * Rejoue un dossier N4 publié avec l'image de l'architecture et compare les compteurs aux rapports déposés.
+ * Lecture seule : le dossier, ses contre-exemples et sa date d'ouverture restent tels quels.
+ */
+async function replayN4(article: ArticleMatch, specPath: string): Promise<boolean> {
+  const base = `corpus/redteam/reports/${article.legiarti.toLowerCase()}`
+  const before = {
+    diff: readReport<DifferentialReport>(`${base}.differential.json`),
+    mut: readReport<MutationReport>(`${base}.mutation.json`),
+  }
+  const { diff, mut } = await measure(article, specPath)
+  const holds = diff.totalCases >= 10_000 && diff.unexplainedDivergences === 0 && mut.killScorePct >= 80
+  const same =
+    diff.totalCases === before.diff.totalCases &&
+    diff.unexplainedDivergences === before.diff.unexplainedDivergences &&
+    mut.totalMutants === before.mut.totalMutants &&
+    mut.killedMutants === before.mut.killedMutants
+  const line = (d: DifferentialReport, m: MutationReport) =>
+    `${d.totalCases} cas, ${d.unexplainedDivergences} div., mutation ${m.killedMutants}/${m.totalMutants} (${m.killScorePct} %)`
+  console.log(
+    `[N4 REJEU ${!holds ? 'SOUS LES SEUILS' : same ? 'IDENTIQUE' : 'SEUILS TENUS, COMPTEURS DIFFÉRENTS'}] ${article.legiarti} (art. ${article.articleNumber})`,
+  )
+  console.log(`  déposé : ${line(before.diff, before.mut)}`)
+  console.log(`  rejoué : ${line(diff, mut)}`)
+  for (const m of mut.details ?? []) if (!m.killed) console.log(`  survivant : ${m.id} ${m.description}`)
+  return holds
+}
+
 if (import.meta.main) {
   const [cmd, legiarti, specPath, ...rest] = process.argv.slice(2)
   if (!cmd || !legiarti || !LEGIARTI_RE.test(legiarti)) {
     console.error(
-      'Usage:\n  bun scripts/run-n4.ts inspect <LEGIARTI>\n  bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <id>]',
+      'Usage:\n  bun scripts/run-n4.ts inspect <LEGIARTI>\n  bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <id>]\n  bun scripts/run-n4.ts replay <LEGIARTI> [spec.py]',
     )
     process.exit(2)
   }
   const article = findArticle(legiarti)
   if (cmd === 'inspect') {
-    runInspect(article)
+    await runInspect(article)
   } else if (cmd === 'run') {
     if (!specPath) {
       console.error('Usage : bun scripts/run-n4.ts run <LEGIARTI> <spec.py> [--slug <id>]')
@@ -476,9 +490,12 @@ if (import.meta.main) {
     }
     const slugIdx = rest.indexOf('--slug')
     const customSlug = slugIdx >= 0 ? rest[slugIdx + 1] : undefined
-    runN4(article, specPath, customSlug)
+    await runN4(article, specPath, customSlug)
+  } else if (cmd === 'replay') {
+    const spec = specPath ?? `replications/n4/${legiarti.toLowerCase()}.py`
+    if (!(await replayN4(article, spec))) process.exit(1)
   } else {
-    console.error(`Commande inconnue : ${cmd} (attendu : inspect | run)`)
+    console.error(`Commande inconnue : ${cmd} (attendu : inspect | run | replay)`)
     process.exit(2)
   }
 }

@@ -44,6 +44,17 @@
 
 ## Journal des décisions
 
+- 2026-12-12 — anthropic, claude-opus-5-5. Le projet fonctionne sur x86_64 comme sur arm64. Un verrou par
+  architecture pour l’image Catala et le moteur DGFiP (`image.lock.json` arm64, inchangé ;
+  `image.lock.amd64.json`, image GHCR déjà utilisée par la CI). Le runner, l’éditeur, les scripts N4 et le
+  comparateur choisissent celui de l’hôte. Contrôles sur x86_64 : `check-oracles.ts` réussit ; les 234 dossiers
+  N4 qui ont une spécification redonnent les mêmes compteurs (`run-n4.ts replay`, nouvelle commande en lecture
+  seule) ; le binaire DGFiP est identique sur deux compilations ; les certificats C0.9 et C0.10 du dépôt
+  redonnent les mêmes mesures ; les suites Inria (C0.1) donnent les mêmes résultats par dossier. `replay` transpose l’image et le binaire épinglés, rien d’autre.
+  `bun run verify:db` lance la vérification avec une base Postgres jetable : 821 tests réussis. Avec
+  `TEST_DATABASE_URL`, une base injoignable fait échouer les tests au lieu de les ignorer. Le workflow de
+  l’image ne se déclenche plus que si la recette change : il aurait republié le tag `1.3.2` avec un autre digest.
+
 - 2026-12-12 — openai. Fusions administratives après contrôles techniques, sans avis CodeRabbit.
   #357 `fda33eee637a8ca0772ed878ecff752365c853c5`
   #358 `37daee7befd6e9ccb3d29c189f0b67761b7b428c`

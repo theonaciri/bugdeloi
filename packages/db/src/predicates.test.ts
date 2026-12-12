@@ -11,8 +11,7 @@ import { createSql } from './client.ts'
 import { articleInForce } from './predicates.ts'
 import * as schema from './schema.ts'
 
-const TEST_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://ubuntu@localhost:5432/bugdeloi_test?host=/var/run/postgresql'
+import { TEST_DATABASE_URL, testDatabaseReachable } from './testing.ts'
 
 const TEXT_ID = 'LEGITEXT999999999999'
 const AS_OF = '2026-11-25'
@@ -31,22 +30,10 @@ const CASES: Array<{ etat: string | null; dateDebut: string | null; dateFin: str
   { etat: 'VIGUEUR', dateDebut: null, dateFin: null },
 ]
 
-async function reachable(): Promise<boolean> {
-  const probe = createSql(TEST_URL, { max: 1, connect_timeout: 2 })
-  try {
-    await probe`select 1`
-    return true
-  } catch {
-    return false
-  } finally {
-    await probe.end()
-  }
-}
-
 describe('articleInForce ≡ isInForce', async () => {
-  const ok = await reachable()
+  const ok = await testDatabaseReachable()
   test.skipIf(!ok)('mêmes articles retenus, avec et sans date explicite', async () => {
-    const client = createSql(TEST_URL, { max: 1 })
+    const client = createSql(TEST_DATABASE_URL, { max: 1 })
     const db = drizzle(client, { schema })
     try {
       await db.transaction(async (tx) => {
