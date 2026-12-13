@@ -1,0 +1,296 @@
+#### Article D254-6|LEGIARTI000006736336
+
+Les arrérages des pensions, rentes ou allocations afférentes à la période antérieure à la date du décès du pensionné sont payables aux ayants droit sur production du bulletin de décès et sur présentation des pièces établissant leur qualité. Les arrérages des prestations d'invalidité, des pensions de veuf ou de veuve invalide, des rentes d'accidents du travail ainsi que les arrérages des prestations de vieillesse contributives et non contributives, et leurs majorations et accessoires sont dus jusqu'à la fin du mois d'arrérages au cours duquel le prestataire est décédé. Ils sont payables aux ayants droit dans les conditions prévues à l'alinéa précédent.
+
+Interface `ArréragesAprèsDécès@v1`. Version applicable à compter du 1993-09-01, sans date de fin connue.
+
+L'appelant décrit la prestation du pensionné décédé (nature, majoration ou accessoire), fournit la date du
+décès, le dernier jour du mois d'arrérages du décès et les justifications produites par les ayants droit.
+`ExtensionÀQualifier` expose la lecture ouverte sur « leurs majorations et accessoires » (candidat
+`AMBIGUITE` de la fiche).
+
+```catala
+déclaration énumération ArréragesAprèsDécèsNature:
+  -- PrestationDInvalidité
+  -- PensionDeVeufOuVeuveInvalide
+  -- RenteDAccidentDuTravail
+  -- PrestationDeVieillesse
+  -- AutrePensionRenteOuAllocation
+
+déclaration énumération ArréragesAprèsDécèsÉtendue:
+  -- JusquÀLaFinDuMoisDArrérages contenu date
+  -- PériodeAntérieureAuDécès contenu date
+  # TODO juridique : « leurs majorations et accessoires » peut viser les seules prestations de vieillesse ou toutes les prestations énumérées (voir Candidat AMBIGUITE).
+  -- ExtensionÀQualifier
+
+déclaration champ d'application ArréragesAprèsDécès:
+  entrée date_d_application contenu date
+  entrée nature contenu ArréragesAprèsDécèsNature
+  entrée majoration_ou_accessoire contenu booléen
+  entrée date_du_décès contenu date
+  entrée fin_du_mois_d_arrérages_du_décès contenu date
+  entrée bulletin_de_décès_produit contenu booléen
+  entrée pièces_établissant_la_qualité_présentées contenu booléen
+  résultat étendue contenu ArréragesAprèsDécèsÉtendue
+  résultat payable_aux_ayants_droit contenu booléen
+
+champ d'application ArréragesAprèsDécès:
+  # LEGIARTI000006736336, début de validité de la version.
+  assertion date_d_application >= |1993-09-01|
+
+  # CSS, article D254-6, premier alinéa : pour une autre pension, rente ou allocation, la période
+  # antérieure au décès, majoration ou accessoire comprise.
+  définition étendue
+    sous condition nature = AutrePensionRenteOuAllocation
+    conséquence égal à PériodeAntérieureAuDécès contenu date_du_décès
+
+  # CSS, article D254-6, second alinéa, première phrase : les arrérages des quatre autres natures sont
+  # dus jusqu'à la fin du mois d'arrérages du décès.
+  étiquette fin_du_mois_d_arrérages
+  définition étendue
+    sous condition
+      nature = PrestationDInvalidité
+      ou nature = PensionDeVeufOuVeuveInvalide
+      ou nature = RenteDAccidentDuTravail
+      ou nature = PrestationDeVieillesse
+    conséquence égal à JusquÀLaFinDuMoisDArrérages contenu fin_du_mois_d_arrérages_du_décès
+
+  # CSS, article D254-6, second alinéa, première phrase : « leurs majorations et accessoires » peut ne
+  # viser que les prestations de vieillesse (candidat AMBIGUITE de la fiche).
+  exception fin_du_mois_d_arrérages
+  définition étendue
+    sous condition
+      majoration_ou_accessoire
+      et (
+        nature = PrestationDInvalidité
+        ou nature = PensionDeVeufOuVeuveInvalide
+        ou nature = RenteDAccidentDuTravail
+      )
+    conséquence égal à ExtensionÀQualifier
+
+  # CSS, article D254-6, premier alinéa et second alinéa, seconde phrase : payables aux ayants droit sur
+  # production du bulletin de décès et présentation des pièces établissant leur qualité.
+  définition payable_aux_ayants_droit égal à
+    bulletin_de_décès_produit et pièces_établissant_la_qualité_présentées
+
+#[test]
+déclaration champ d'application TestArreragesAutrePension:
+  cas champ d'application ArréragesAprèsDécès
+
+champ d'application TestArreragesAutrePension:
+  # LEGIARTI000006736336, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : autre pension, sans majoration, justifications réunies.
+  définition cas.nature égal à AutrePensionRenteOuAllocation
+  définition cas.majoration_ou_accessoire égal à faux
+  définition cas.date_du_décès égal à |2024-06-10|
+  définition cas.fin_du_mois_d_arrérages_du_décès égal à |2024-06-30|
+  définition cas.bulletin_de_décès_produit égal à vrai
+  définition cas.pièces_établissant_la_qualité_présentées égal à vrai
+  assertion cas.étendue = (PériodeAntérieureAuDécès contenu |2024-06-10|)
+  assertion cas.payable_aux_ayants_droit = vrai
+
+#[test]
+déclaration champ d'application TestArreragesAutrePensionMajoration:
+  cas champ d'application ArréragesAprèsDécès
+
+champ d'application TestArreragesAutrePensionMajoration:
+  # LEGIARTI000006736336, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : majoration d'une autre pension, la période antérieure au décès s'applique aussi.
+  définition cas.nature égal à AutrePensionRenteOuAllocation
+  définition cas.majoration_ou_accessoire égal à vrai
+  définition cas.date_du_décès égal à |2024-06-10|
+  définition cas.fin_du_mois_d_arrérages_du_décès égal à |2024-06-30|
+  définition cas.bulletin_de_décès_produit égal à vrai
+  définition cas.pièces_établissant_la_qualité_présentées égal à vrai
+  assertion cas.étendue = (PériodeAntérieureAuDécès contenu |2024-06-10|)
+  assertion cas.payable_aux_ayants_droit = vrai
+
+#[test]
+déclaration champ d'application TestArreragesInvalidite:
+  cas champ d'application ArréragesAprèsDécès
+
+champ d'application TestArreragesInvalidite:
+  # LEGIARTI000006736336, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : prestation d'invalidité principale, justifications réunies.
+  définition cas.nature égal à PrestationDInvalidité
+  définition cas.majoration_ou_accessoire égal à faux
+  définition cas.date_du_décès égal à |2024-06-10|
+  définition cas.fin_du_mois_d_arrérages_du_décès égal à |2024-06-30|
+  définition cas.bulletin_de_décès_produit égal à vrai
+  définition cas.pièces_établissant_la_qualité_présentées égal à vrai
+  assertion cas.étendue = (JusquÀLaFinDuMoisDArrérages contenu |2024-06-30|)
+  assertion cas.payable_aux_ayants_droit = vrai
+
+#[test]
+déclaration champ d'application TestArreragesVeufOuVeuveInvalide:
+  cas champ d'application ArréragesAprèsDécès
+
+champ d'application TestArreragesVeufOuVeuveInvalide:
+  # LEGIARTI000006736336, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : pension de veuf ou de veuve invalide.
+  définition cas.nature égal à PensionDeVeufOuVeuveInvalide
+  définition cas.majoration_ou_accessoire égal à faux
+  définition cas.date_du_décès égal à |2024-06-10|
+  définition cas.fin_du_mois_d_arrérages_du_décès égal à |2024-06-30|
+  définition cas.bulletin_de_décès_produit égal à vrai
+  définition cas.pièces_établissant_la_qualité_présentées égal à vrai
+  assertion cas.étendue = (JusquÀLaFinDuMoisDArrérages contenu |2024-06-30|)
+  assertion cas.payable_aux_ayants_droit = vrai
+
+#[test]
+déclaration champ d'application TestArreragesAccidentDuTravail:
+  cas champ d'application ArréragesAprèsDécès
+
+champ d'application TestArreragesAccidentDuTravail:
+  # LEGIARTI000006736336, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : rente d'accident du travail.
+  définition cas.nature égal à RenteDAccidentDuTravail
+  définition cas.majoration_ou_accessoire égal à faux
+  définition cas.date_du_décès égal à |2024-06-10|
+  définition cas.fin_du_mois_d_arrérages_du_décès égal à |2024-06-30|
+  définition cas.bulletin_de_décès_produit égal à vrai
+  définition cas.pièces_établissant_la_qualité_présentées égal à vrai
+  assertion cas.étendue = (JusquÀLaFinDuMoisDArrérages contenu |2024-06-30|)
+  assertion cas.payable_aux_ayants_droit = vrai
+
+#[test]
+déclaration champ d'application TestArreragesVieillesse:
+  cas champ d'application ArréragesAprèsDécès
+
+champ d'application TestArreragesVieillesse:
+  # LEGIARTI000006736336, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : prestation de vieillesse contributive ou non contributive.
+  définition cas.nature égal à PrestationDeVieillesse
+  définition cas.majoration_ou_accessoire égal à faux
+  définition cas.date_du_décès égal à |2024-06-10|
+  définition cas.fin_du_mois_d_arrérages_du_décès égal à |2024-06-30|
+  définition cas.bulletin_de_décès_produit égal à vrai
+  définition cas.pièces_établissant_la_qualité_présentées égal à vrai
+  assertion cas.étendue = (JusquÀLaFinDuMoisDArrérages contenu |2024-06-30|)
+  assertion cas.payable_aux_ayants_droit = vrai
+
+#[test]
+déclaration champ d'application TestArreragesVieillesseMajoration:
+  cas champ d'application ArréragesAprèsDécès
+
+champ d'application TestArreragesVieillesseMajoration:
+  # LEGIARTI000006736336, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : majoration d'une prestation de vieillesse, due jusqu'à la fin du mois.
+  définition cas.nature égal à PrestationDeVieillesse
+  définition cas.majoration_ou_accessoire égal à vrai
+  définition cas.date_du_décès égal à |2024-06-10|
+  définition cas.fin_du_mois_d_arrérages_du_décès égal à |2024-06-30|
+  définition cas.bulletin_de_décès_produit égal à vrai
+  définition cas.pièces_établissant_la_qualité_présentées égal à vrai
+  assertion cas.étendue = (JusquÀLaFinDuMoisDArrérages contenu |2024-06-30|)
+  assertion cas.payable_aux_ayants_droit = vrai
+
+#[test]
+déclaration champ d'application TestArreragesInvaliditeMajoration:
+  cas champ d'application ArréragesAprèsDécès
+
+champ d'application TestArreragesInvaliditeMajoration:
+  # LEGIARTI000006736336, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : majoration d'une prestation d'invalidité, lecture ouverte.
+  définition cas.nature égal à PrestationDInvalidité
+  définition cas.majoration_ou_accessoire égal à vrai
+  définition cas.date_du_décès égal à |2024-06-10|
+  définition cas.fin_du_mois_d_arrérages_du_décès égal à |2024-06-30|
+  définition cas.bulletin_de_décès_produit égal à vrai
+  définition cas.pièces_établissant_la_qualité_présentées égal à vrai
+  assertion cas.étendue = ExtensionÀQualifier
+  assertion cas.payable_aux_ayants_droit = vrai
+
+#[test]
+déclaration champ d'application TestArreragesVeufOuVeuveMajoration:
+  cas champ d'application ArréragesAprèsDécès
+
+champ d'application TestArreragesVeufOuVeuveMajoration:
+  # LEGIARTI000006736336, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : majoration d'une pension de veuf ou de veuve invalide, lecture ouverte.
+  définition cas.nature égal à PensionDeVeufOuVeuveInvalide
+  définition cas.majoration_ou_accessoire égal à vrai
+  définition cas.date_du_décès égal à |2024-06-10|
+  définition cas.fin_du_mois_d_arrérages_du_décès égal à |2024-06-30|
+  définition cas.bulletin_de_décès_produit égal à vrai
+  définition cas.pièces_établissant_la_qualité_présentées égal à vrai
+  assertion cas.étendue = ExtensionÀQualifier
+  assertion cas.payable_aux_ayants_droit = vrai
+
+#[test]
+déclaration champ d'application TestArreragesAccidentDuTravailMajoration:
+  cas champ d'application ArréragesAprèsDécès
+
+champ d'application TestArreragesAccidentDuTravailMajoration:
+  # LEGIARTI000006736336, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : majoration d'une rente d'accident du travail, lecture ouverte.
+  définition cas.nature égal à RenteDAccidentDuTravail
+  définition cas.majoration_ou_accessoire égal à vrai
+  définition cas.date_du_décès égal à |2024-06-10|
+  définition cas.fin_du_mois_d_arrérages_du_décès égal à |2024-06-30|
+  définition cas.bulletin_de_décès_produit égal à vrai
+  définition cas.pièces_établissant_la_qualité_présentées égal à vrai
+  assertion cas.étendue = ExtensionÀQualifier
+  assertion cas.payable_aux_ayants_droit = vrai
+
+#[test]
+déclaration champ d'application TestArreragesSansBulletinDeDeces:
+  cas champ d'application ArréragesAprèsDécès
+
+champ d'application TestArreragesSansBulletinDeDeces:
+  # LEGIARTI000006736336, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : pièces de qualité présentées, mais bulletin de décès absent.
+  définition cas.nature égal à PrestationDInvalidité
+  définition cas.majoration_ou_accessoire égal à faux
+  définition cas.date_du_décès égal à |2024-06-10|
+  définition cas.fin_du_mois_d_arrérages_du_décès égal à |2024-06-30|
+  définition cas.bulletin_de_décès_produit égal à faux
+  définition cas.pièces_établissant_la_qualité_présentées égal à vrai
+  assertion cas.étendue = (JusquÀLaFinDuMoisDArrérages contenu |2024-06-30|)
+  assertion cas.payable_aux_ayants_droit = faux
+
+#[test]
+déclaration champ d'application TestArreragesSansPiecesDeQualite:
+  cas champ d'application ArréragesAprèsDécès
+
+champ d'application TestArreragesSansPiecesDeQualite:
+  # LEGIARTI000006736336, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : bulletin de décès produit, mais pièces de qualité absentes.
+  définition cas.nature égal à PrestationDInvalidité
+  définition cas.majoration_ou_accessoire égal à faux
+  définition cas.date_du_décès égal à |2024-06-10|
+  définition cas.fin_du_mois_d_arrérages_du_décès égal à |2024-06-30|
+  définition cas.bulletin_de_décès_produit égal à vrai
+  définition cas.pièces_établissant_la_qualité_présentées égal à faux
+  assertion cas.étendue = (JusquÀLaFinDuMoisDArrérages contenu |2024-06-30|)
+  assertion cas.payable_aux_ayants_droit = faux
+
+#[test]
+déclaration champ d'application TestArreragesLendemainDebutValidite:
+  cas champ d'application ArréragesAprèsDécès
+
+champ d'application TestArreragesLendemainDebutValidite:
+  # LEGIARTI000006736336, lendemain de la date de début de la version (1993-09-02).
+  définition cas.date_d_application égal à |1993-09-02|
+  # Cas d'essai synthétique : rente d'accident du travail, justifications réunies.
+  définition cas.nature égal à RenteDAccidentDuTravail
+  définition cas.majoration_ou_accessoire égal à faux
+  définition cas.date_du_décès égal à |2024-06-10|
+  définition cas.fin_du_mois_d_arrérages_du_décès égal à |2024-06-30|
+  définition cas.bulletin_de_décès_produit égal à vrai
+  définition cas.pièces_établissant_la_qualité_présentées égal à vrai
+  assertion cas.étendue = (JusquÀLaFinDuMoisDArrérages contenu |2024-06-30|)
+  assertion cas.payable_aux_ayants_droit = vrai
+```

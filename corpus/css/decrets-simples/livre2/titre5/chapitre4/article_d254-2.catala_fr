@@ -1,0 +1,411 @@
+#### Article D254-2|LEGIARTI000006736328
+
+Les fonds mis à la disposition des sections locales, des correspondants locaux ou des correspondants d'entreprises correspondent aux besoins immédiats en trésorerie pour assurer le paiement des prestations. Toutefois, dans des cas exceptionnels, des avances de fonds pourront être consenties. Ces avances ne peuvent dépasser le montant moyen des paiements calculés sur la base de deux jours ouvrés. Elles ne peuvent être complétées ou renouvelées qu'au fur et à mesure des justifications fournies.
+
+Interface `AvanceDeFondsSectionLocale@v1`. Version applicable à compter du 1993-09-01, sans date de fin connue.
+
+L'appelant décrit l'opération consentie à une section locale, un correspondant local ou un correspondant
+d'entreprise (nature, montant, avances en cours du même destinataire), la limite du montant moyen des
+paiements de deux jours ouvrés et les justifications disponibles. Les deux contrôles sont indépendants :
+le plafond de la troisième phrase et les justifications de la quatrième. `CumulÀQualifier` et
+`MesureÀQualifier` exposent les lectures que le texte ne tranche pas (candidats `AMBIGUITE` de la fiche).
+
+```catala
+déclaration énumération AvanceDeFondsSectionLocaleNature:
+  -- AvanceInitiale
+  -- Complément
+  -- Renouvellement
+
+déclaration énumération AvanceDeFondsSectionLocalePlafond:
+  -- HorsCasExceptionnel
+  -- PlafondRespecté
+  -- PlafondDépassé
+  # TODO juridique : le texte ne dit pas si la limite vaut pour chaque avance ou pour leur cumul (voir Candidat AMBIGUITE).
+  -- CumulÀQualifier
+
+déclaration énumération AvanceDeFondsSectionLocaleJustification:
+  -- NonExigées
+  -- JustificationsSuffisantes
+  -- JustificationsAbsentes
+  # TODO juridique : « au fur et à mesure » peut borner le montant au montant justifié, ou seulement exiger des justifications (voir Candidat AMBIGUITE).
+  -- MesureÀQualifier
+
+déclaration champ d'application AvanceDeFondsSectionLocale:
+  entrée date_d_application contenu date
+  entrée nature contenu AvanceDeFondsSectionLocaleNature
+  entrée appréciation_cas_exceptionnel contenu booléen
+  entrée montant_de_l_opération contenu argent
+  entrée encours_des_autres_avances contenu argent
+  entrée montant_de_l_avance_précédente contenu argent
+  entrée montant_des_compléments_antérieurs contenu argent
+  entrée montant_des_compléments_dans_le_solde contenu argent
+  entrée montant_moyen_des_paiements_de_deux_jours_ouvrés contenu argent
+  entrée montant_des_justifications_fournies contenu argent
+  résultat contrôle_du_plafond contenu AvanceDeFondsSectionLocalePlafond
+  résultat contrôle_des_justifications contenu AvanceDeFondsSectionLocaleJustification
+
+champ d'application AvanceDeFondsSectionLocale:
+  # LEGIARTI000006736328, début de validité de la version.
+  assertion date_d_application >= |1993-09-01|
+
+  # CSS, article D254-2, troisième phrase : une avance qui ne dépasse pas la limite est respectée.
+  étiquette plafond_vérifié
+  définition contrôle_du_plafond
+    sous condition appréciation_cas_exceptionnel
+    conséquence égal à AvanceDeFondsSectionLocalePlafond.PlafondRespecté
+
+  # CSS, article D254-2, troisième phrase : la limite lue sur le total des avances en cours peut être dépassée
+  # (la fiche ne tranche pas entre la limite par avance et la limite du cumul).
+  étiquette cumul_à_qualifier
+  exception plafond_vérifié
+  définition contrôle_du_plafond
+    sous condition
+      appréciation_cas_exceptionnel
+      et (
+        encours_des_autres_avances
+        + montant_de_l_avance_précédente
+        + montant_des_compléments_antérieurs
+        + montant_des_compléments_dans_le_solde
+        + montant_de_l_opération
+      ) > montant_moyen_des_paiements_de_deux_jours_ouvrés
+    conséquence égal à AvanceDeFondsSectionLocalePlafond.CumulÀQualifier
+
+  # CSS, article D254-2, troisième phrase : l'avance complétée dépasse à elle seule la limite.
+  étiquette avance_complétée_dépassée
+  exception cumul_à_qualifier
+  définition contrôle_du_plafond
+    sous condition
+      appréciation_cas_exceptionnel
+      et nature = Complément
+      et (montant_de_l_avance_précédente + montant_de_l_opération)
+        > montant_moyen_des_paiements_de_deux_jours_ouvrés
+    conséquence égal à AvanceDeFondsSectionLocalePlafond.PlafondDépassé
+
+  # CSS, article D254-2, troisième phrase : l'opération dépasse à elle seule la limite.
+  exception avance_complétée_dépassée
+  définition contrôle_du_plafond
+    sous condition
+      appréciation_cas_exceptionnel
+      et montant_de_l_opération > montant_moyen_des_paiements_de_deux_jours_ouvrés
+    conséquence égal à AvanceDeFondsSectionLocalePlafond.PlafondDépassé
+
+  # CSS, article D254-2, deuxième phrase : hors cas exceptionnel, aucune avance n'est consentie.
+  définition contrôle_du_plafond
+    sous condition non appréciation_cas_exceptionnel
+    conséquence égal à AvanceDeFondsSectionLocalePlafond.HorsCasExceptionnel
+
+  # CSS, article D254-2, quatrième phrase : justifications au moins égales à l'opération.
+  étiquette justifications_suffisantes
+  définition contrôle_des_justifications
+    sous condition
+      appréciation_cas_exceptionnel
+      et (nature = Complément ou nature = Renouvellement)
+      et montant_des_justifications_fournies >= montant_de_l_opération
+    conséquence égal à AvanceDeFondsSectionLocaleJustification.JustificationsSuffisantes
+
+  # CSS, article D254-2, quatrième phrase : justifications inférieures à l'opération.
+  étiquette justifications_insuffisantes
+  exception justifications_suffisantes
+  définition contrôle_des_justifications
+    sous condition
+      appréciation_cas_exceptionnel
+      et (nature = Complément ou nature = Renouvellement)
+      et montant_des_justifications_fournies < montant_de_l_opération
+    conséquence égal à AvanceDeFondsSectionLocaleJustification.MesureÀQualifier
+
+  # CSS, article D254-2, quatrième phrase : aucune justification fournie.
+  exception justifications_insuffisantes
+  définition contrôle_des_justifications
+    sous condition
+      appréciation_cas_exceptionnel
+      et (nature = Complément ou nature = Renouvellement)
+      # CSS, article D254-2, quatrième phrase : zéro justification fournie.
+      et montant_des_justifications_fournies = 0 €
+    conséquence égal à AvanceDeFondsSectionLocaleJustification.JustificationsAbsentes
+
+  # CSS, article D254-2, deuxième et quatrième phrases : hors cas exceptionnel, ou pour une avance
+  # initiale, aucune justification n'est exigée.
+  définition contrôle_des_justifications
+    sous condition non appréciation_cas_exceptionnel ou nature = AvanceInitiale
+    conséquence égal à AvanceDeFondsSectionLocaleJustification.NonExigées
+
+#[test]
+déclaration champ d'application TestAvanceHorsCasExceptionnel:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestAvanceHorsCasExceptionnel:
+  # LEGIARTI000006736328, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : hors cas exceptionnel, aucune avance consentie.
+  définition cas.nature égal à AvanceInitiale
+  définition cas.appréciation_cas_exceptionnel égal à faux
+  définition cas.montant_de_l_opération égal à 100 €
+  définition cas.encours_des_autres_avances égal à 0 €
+  définition cas.montant_de_l_avance_précédente égal à 0 €
+  définition cas.montant_des_compléments_antérieurs égal à 0 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 0 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 0 €
+  assertion cas.contrôle_du_plafond = HorsCasExceptionnel
+  assertion cas.contrôle_des_justifications = NonExigées
+
+#[test]
+déclaration champ d'application TestAvanceInitialeRespectee:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestAvanceInitialeRespectee:
+  # LEGIARTI000006736328, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : avance initiale de 100 € avec 50 € déjà consentis, sous la limite de 200 €.
+  définition cas.nature égal à AvanceInitiale
+  définition cas.appréciation_cas_exceptionnel égal à vrai
+  définition cas.montant_de_l_opération égal à 100 €
+  définition cas.encours_des_autres_avances égal à 50 €
+  définition cas.montant_de_l_avance_précédente égal à 0 €
+  définition cas.montant_des_compléments_antérieurs égal à 0 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 0 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 0 €
+  assertion cas.contrôle_du_plafond = PlafondRespecté
+  assertion cas.contrôle_des_justifications = NonExigées
+
+#[test]
+déclaration champ d'application TestAvanceOperationEgaleLimite:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestAvanceOperationEgaleLimite:
+  # LEGIARTI000006736328, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : opération de 200 € pour une limite de 200 €, l'égalité ne dépasse pas.
+  définition cas.nature égal à AvanceInitiale
+  définition cas.appréciation_cas_exceptionnel égal à vrai
+  définition cas.montant_de_l_opération égal à 200 €
+  définition cas.encours_des_autres_avances égal à 0 €
+  définition cas.montant_de_l_avance_précédente égal à 0 €
+  définition cas.montant_des_compléments_antérieurs égal à 0 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 0 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 0 €
+  assertion cas.contrôle_du_plafond = PlafondRespecté
+  assertion cas.contrôle_des_justifications = NonExigées
+
+#[test]
+déclaration champ d'application TestAvanceOperationDepasseLimite:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestAvanceOperationDepasseLimite:
+  # LEGIARTI000006736328, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : opération de 201 € pour une limite de 200 €.
+  définition cas.nature égal à AvanceInitiale
+  définition cas.appréciation_cas_exceptionnel égal à vrai
+  définition cas.montant_de_l_opération égal à 201 €
+  définition cas.encours_des_autres_avances égal à 0 €
+  définition cas.montant_de_l_avance_précédente égal à 0 €
+  définition cas.montant_des_compléments_antérieurs égal à 0 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 0 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 0 €
+  assertion cas.contrôle_du_plafond = PlafondDépassé
+  assertion cas.contrôle_des_justifications = NonExigées
+
+#[test]
+déclaration champ d'application TestAvanceCumulEgalLimite:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestAvanceCumulEgalLimite:
+  # LEGIARTI000006736328, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : 100 € en cours et opération de 100 € pour une limite de 200 €.
+  définition cas.nature égal à AvanceInitiale
+  définition cas.appréciation_cas_exceptionnel égal à vrai
+  définition cas.montant_de_l_opération égal à 100 €
+  définition cas.encours_des_autres_avances égal à 100 €
+  définition cas.montant_de_l_avance_précédente égal à 0 €
+  définition cas.montant_des_compléments_antérieurs égal à 0 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 0 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 0 €
+  assertion cas.contrôle_du_plafond = PlafondRespecté
+  assertion cas.contrôle_des_justifications = NonExigées
+
+#[test]
+déclaration champ d'application TestAvanceCumulDepasse:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestAvanceCumulDepasse:
+  # LEGIARTI000006736328, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : 101 € en cours et opération de 100 € pour une limite de 200 €.
+  définition cas.nature égal à AvanceInitiale
+  définition cas.appréciation_cas_exceptionnel égal à vrai
+  définition cas.montant_de_l_opération égal à 100 €
+  définition cas.encours_des_autres_avances égal à 101 €
+  définition cas.montant_de_l_avance_précédente égal à 0 €
+  définition cas.montant_des_compléments_antérieurs égal à 0 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 0 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 0 €
+  assertion cas.contrôle_du_plafond = CumulÀQualifier
+  assertion cas.contrôle_des_justifications = NonExigées
+
+#[test]
+déclaration champ d'application TestComplementAvanceCompleteeDepassee:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestComplementAvanceCompleteeDepassee:
+  # LEGIARTI000006736328, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : avance de 150 € complétée de 60 € pour une limite de 200 €.
+  définition cas.nature égal à Complément
+  définition cas.appréciation_cas_exceptionnel égal à vrai
+  définition cas.montant_de_l_opération égal à 60 €
+  définition cas.encours_des_autres_avances égal à 0 €
+  définition cas.montant_de_l_avance_précédente égal à 150 €
+  définition cas.montant_des_compléments_antérieurs égal à 0 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 0 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 60 €
+  assertion cas.contrôle_du_plafond = PlafondDépassé
+  assertion cas.contrôle_des_justifications = JustificationsSuffisantes
+
+#[test]
+déclaration champ d'application TestComplementCumulDepasse:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestComplementCumulDepasse:
+  # LEGIARTI000006736328, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : avance de 100 €, 60 € de compléments antérieurs et complément de 50 €.
+  définition cas.nature égal à Complément
+  définition cas.appréciation_cas_exceptionnel égal à vrai
+  définition cas.montant_de_l_opération égal à 50 €
+  définition cas.encours_des_autres_avances égal à 0 €
+  définition cas.montant_de_l_avance_précédente égal à 100 €
+  définition cas.montant_des_compléments_antérieurs égal à 60 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 0 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 50 €
+  assertion cas.contrôle_du_plafond = CumulÀQualifier
+  assertion cas.contrôle_des_justifications = JustificationsSuffisantes
+
+#[test]
+déclaration champ d'application TestComplementJustificationsInsuffisantes:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestComplementJustificationsInsuffisantes:
+  # LEGIARTI000006736328, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : complément de 100 € justifié à hauteur de 40 €.
+  définition cas.nature égal à Complément
+  définition cas.appréciation_cas_exceptionnel égal à vrai
+  définition cas.montant_de_l_opération égal à 100 €
+  définition cas.encours_des_autres_avances égal à 0 €
+  définition cas.montant_de_l_avance_précédente égal à 0 €
+  définition cas.montant_des_compléments_antérieurs égal à 0 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 0 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 40 €
+  assertion cas.contrôle_du_plafond = PlafondRespecté
+  assertion cas.contrôle_des_justifications = MesureÀQualifier
+
+#[test]
+déclaration champ d'application TestComplementSansJustification:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestComplementSansJustification:
+  # LEGIARTI000006736328, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : complément de 100 € sans aucune justification.
+  définition cas.nature égal à Complément
+  définition cas.appréciation_cas_exceptionnel égal à vrai
+  définition cas.montant_de_l_opération égal à 100 €
+  définition cas.encours_des_autres_avances égal à 0 €
+  définition cas.montant_de_l_avance_précédente égal à 0 €
+  définition cas.montant_des_compléments_antérieurs égal à 0 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 0 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 0 €
+  assertion cas.contrôle_du_plafond = PlafondRespecté
+  assertion cas.contrôle_des_justifications = JustificationsAbsentes
+
+#[test]
+déclaration champ d'application TestRenouvellementSansJustification:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestRenouvellementSansJustification:
+  # LEGIARTI000006736328, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : renouvellement de 100 € sans aucune justification.
+  définition cas.nature égal à Renouvellement
+  définition cas.appréciation_cas_exceptionnel égal à vrai
+  définition cas.montant_de_l_opération égal à 100 €
+  définition cas.encours_des_autres_avances égal à 0 €
+  définition cas.montant_de_l_avance_précédente égal à 0 €
+  définition cas.montant_des_compléments_antérieurs égal à 0 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 0 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 0 €
+  assertion cas.contrôle_du_plafond = PlafondRespecté
+  assertion cas.contrôle_des_justifications = JustificationsAbsentes
+
+#[test]
+déclaration champ d'application TestRenouvellementSoldeCompteDansLeCumul:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestRenouvellementSoldeCompteDansLeCumul:
+  # LEGIARTI000006736328, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : solde de 100 € dont 50 € de compléments, renouvellement de 60 €.
+  définition cas.nature égal à Renouvellement
+  définition cas.appréciation_cas_exceptionnel égal à vrai
+  définition cas.montant_de_l_opération égal à 60 €
+  définition cas.encours_des_autres_avances égal à 0 €
+  définition cas.montant_de_l_avance_précédente égal à 100 €
+  définition cas.montant_des_compléments_antérieurs égal à 0 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 50 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 60 €
+  assertion cas.contrôle_du_plafond = CumulÀQualifier
+  assertion cas.contrôle_des_justifications = JustificationsSuffisantes
+
+#[test]
+déclaration champ d'application TestRenouvellementSoldeSansComplements:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestRenouvellementSoldeSansComplements:
+  # LEGIARTI000006736328, date de début de validité de la version.
+  définition cas.date_d_application égal à |1993-09-01|
+  # Cas d'essai synthétique : solde de 100 € sans compléments, renouvellement de 60 €.
+  définition cas.nature égal à Renouvellement
+  définition cas.appréciation_cas_exceptionnel égal à vrai
+  définition cas.montant_de_l_opération égal à 60 €
+  définition cas.encours_des_autres_avances égal à 0 €
+  définition cas.montant_de_l_avance_précédente égal à 100 €
+  définition cas.montant_des_compléments_antérieurs égal à 0 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 0 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 60 €
+  assertion cas.contrôle_du_plafond = PlafondRespecté
+  assertion cas.contrôle_des_justifications = JustificationsSuffisantes
+
+#[test]
+déclaration champ d'application TestAvanceLendemainDebutValidite:
+  cas champ d'application AvanceDeFondsSectionLocale
+
+champ d'application TestAvanceLendemainDebutValidite:
+  # LEGIARTI000006736328, lendemain de la date de début de la version (1993-09-02).
+  définition cas.date_d_application égal à |1993-09-02|
+  # Cas d'essai synthétique : avance initiale de 100 € sous la limite de 200 €.
+  définition cas.nature égal à AvanceInitiale
+  définition cas.appréciation_cas_exceptionnel égal à vrai
+  définition cas.montant_de_l_opération égal à 100 €
+  définition cas.encours_des_autres_avances égal à 0 €
+  définition cas.montant_de_l_avance_précédente égal à 0 €
+  définition cas.montant_des_compléments_antérieurs égal à 0 €
+  définition cas.montant_des_compléments_dans_le_solde égal à 0 €
+  définition cas.montant_moyen_des_paiements_de_deux_jours_ouvrés égal à 200 €
+  définition cas.montant_des_justifications_fournies égal à 0 €
+  assertion cas.contrôle_du_plafond = PlafondRespecté
+  assertion cas.contrôle_des_justifications = NonExigées
+```
