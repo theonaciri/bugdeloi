@@ -1,0 +1,76 @@
+#### Article L512-26|LEGIARTI000006655120
+
+Les sociétaires des caisses de crédit agricole mutuel ne peuvent, en principe, être libérés de leurs engagements envers celles-ci qu'après liquidation des opérations en cours au moment où ils se retirent. Dans tous les cas, leur responsabilité cesse cinq ans après la date de leur sortie. En aucun cas, la responsabilité des personnes morales de droit public n'est engagée au-delà des parts souscrites.
+
+Interface `ResponsabiliteSocietaireCaisseCreditAgricole@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération ResponsabiliteSocietaireEtat:
+  -- ResponsabiliteMaintenue
+  -- ResponsabiliteEteinte
+  -- AQualifierDateDeSortieInconnue
+
+déclaration énumération ResponsabiliteSocietairePlafond:
+  -- PlafonneeAuxPartsSouscrites
+  -- PlafondNonApplicable
+
+déclaration champ d'application ResponsabiliteSocietaireCaisseCreditAgricole:
+  entrée date_d_application contenu date
+  entrée date_de_sortie contenu optionnel de date
+  entrée operations_en_cours_liquidees contenu booléen
+  entrée personne_morale_de_droit_public contenu booléen
+  entrée parts_souscrites contenu argent
+  résultat liberation_possible contenu booléen
+  résultat etat_de_la_responsabilite contenu ResponsabiliteSocietaireEtat
+  résultat plafond_de_la_responsabilite contenu ResponsabiliteSocietairePlafond
+  résultat montant_du_plafond contenu optionnel de argent
+  assertion date_d_application >= |2001-01-01|
+```
+
+```catala
+# LEGIARTI000006655120
+définition date_debut_version égal à |2001-01-01|
+
+# LEGIARTI000006655120
+définition duree_responsabilite égal à 5 an
+
+champ d'application ResponsabiliteSocietaireCaisseCreditAgricole:
+  définition liberation_possible égal à
+    operations_en_cours_liquidees
+
+  définition etat_de_la_responsabilite égal à
+    filtrer date_de_sortie avec pattern
+    | Absent ⊢ AQualifierDateDeSortieInconnue
+    | Présent d ⊢
+      si date_d_application >= d + duree_responsabilite
+      alors ResponsabiliteEteinte
+      sinon ResponsabiliteMaintenue
+
+  définition plafond_de_la_responsabilite égal à
+    si personne_morale_de_droit_public
+    alors PlafonneeAuxPartsSouscrites
+    sinon PlafondNonApplicable
+
+  définition montant_du_plafond égal à
+    si personne_morale_de_droit_public
+    alors Présent parts_souscrites
+    sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSocietaireEteint:
+  résultat ok contenu booléen
+
+définition TestSocietaireEteint égal à
+  appel r champ d'application ResponsabiliteSocietaireCaisseCreditAgricole avec
+    date_d_application := |2026-12-13|,
+    date_de_sortie := Présent |2020-01-01|,
+    operations_en_cours_liquidees := vrai,
+    personne_morale_de_droit_public := faux,
+    parts_souscrites := 1000 €
+  assertion r.etat_de_la_responsabilite = ResponsabiliteEteinte
+  assertion r.liberation_possible = vrai
+  assertion r.montant_du_plafond = Absent
+  résultat vrai
+```

@@ -1,0 +1,97 @@
+#### Article L512-22|LEGIARTI000006655080
+
+Les caisses de crédit agricole mutuel admettent comme sociétaires les groupements agricoles ou leurs membres, les collectivités, associations et organismes dont la liste est fixée par décret ainsi que les artisans ruraux n'employant pas plus de deux ouvriers de façon permanente. Toutefois, les statuts peuvent prévoir la possibilité pour les caisses de crédit agricole mutuel d'admettre comme sociétaires les personnes pour lesquelles elles ont effectué une des opérations mentionnées aux articles L. 311-1, L. 311-2, L. 511-2 et L. 511-3. Les dispositions du premier alinéa ne font pas obstacle à l'application des dispositions de l'article 3 bis de la loi n° 47-1775 du 10 septembre 1947 portant statut de la coopération.
+
+Interface `AdmissionSociétaireCaisseCréditAgricole@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+```catala
+# Article L512-22 (Code monétaire et financier)
+déclaration énumération CatégorieDeCandidat:
+  -- GroupementAgricoleOuMembre
+  -- CollectivitéAssociationOuOrganisme
+  -- ArtisanRural
+  -- PersonneAyantBénéficiéDUneOpération
+  -- Autre
+
+# Article L512-22 (Code monétaire et financier)
+déclaration énumération LectureDuRattachementDuDécret:
+  -- ListePourLesCollectivitésSeules
+  -- ListePourTousLesSociétaires
+
+# Article L512-22 (Code monétaire et financier)
+déclaration énumération AdmissionIssue:
+  -- Admissible
+  -- NonAdmissible
+  -- ÀQualifier
+
+# LEGIARTI000006655080
+déclaration champ d'application AdmissionSociétaireCaisseCréditAgricole:
+  entrée date_d_application contenu date
+  entrée catégorie_du_candidat contenu CatégorieDeCandidat
+  entrée nombre_ouvriers_permanents contenu optionnel de entier
+  entrée inscrit_sur_la_liste_du_décret contenu optionnel de booléen
+  entrée lecture_du_rattachement_du_décret contenu LectureDuRattachementDuDécret
+  entrée statuts_prévoient_admission_des_clients contenu booléen
+  entrée opération_effectuée_mentionnée_aux_articles_visés contenu optionnel de booléen
+  résultat admission contenu AdmissionIssue
+
+champ d'application AdmissionSociétaireCaisseCréditAgricole:
+  # LEGIARTI000006655080, alinéa 1 : date d'application de la version
+  assertion date_d_application >= |2001-01-01|
+
+  # LEGIARTI000006655080, alinéa 1 : seuil d'effectif de l'artisan rural
+  définition seuil_ouvriers_permanents égal à 2
+
+  # LEGIARTI000006655080, alinéa 1 : groupements agricoles et leurs membres
+  # (lecture « ListePourTousLesSociétaires » : inscription au décret requise)
+  définition admission_alinéa_1 égal à
+    selon catégorie_du_candidat sous forme
+    -- GroupementAgricoleOuMembre :
+        si lecture_du_rattachement_du_décret = ListePourTousLesSociétaires alors
+          selon inscrit_sur_la_liste_du_décret sous forme
+          -- Absent : ÀQualifier
+          -- Présent b : si b alors Admissible sinon NonAdmissible
+        sinon Admissible
+    -- CollectivitéAssociationOuOrganisme :
+        selon inscrit_sur_la_liste_du_décret sous forme
+        -- Absent : ÀQualifier
+        -- Présent b : si b alors Admissible sinon NonAdmissible
+    -- ArtisanRural :
+        selon nombre_ouvriers_permanents sous forme
+        -- Absent : ÀQualifier
+        -- Présent n : si n <= seuil_ouvriers_permanents alors Admissible sinon NonAdmissible
+    -- PersonneAyantBénéficiéDUneOpération : NonAdmissible
+    -- Autre : NonAdmissible
+
+  # LEGIARTI000006655080, alinéa 2 : faculté statutaire (« Toutefois, les statuts peuvent prévoir… »)
+  définition admission_alinéa_2 égal à
+    si statuts_prévoient_admission_des_clients alors
+      selon opération_effectuée_mentionnée_aux_articles_visés sous forme
+      -- Absent : ÀQualifier
+      -- Présent b : si b alors Admissible sinon NonAdmissible
+    sinon NonAdmissible
+
+  # LEGIARTI000006655080, alinéas 1 et 2 combinés : admissible si l'un des deux alinéas l'admet
+  définition admission égal à
+    si admission_alinéa_1 = Admissible ou admission_alinéa_2 = Admissible alors Admissible
+    sinon si admission_alinéa_1 = ÀQualifier ou admission_alinéa_2 = ÀQualifier alors ÀQualifier
+    sinon NonAdmissible
+
+# LEGIARTI000006655080, alinéa 3 : hors périmètre (réserve de l'article 3 bis de la loi n° 47-1775), aucune règle calculée
+
+#[test]
+champ d'application TestArtisanRuralDeuxOuvriers:
+  définition résultat_test égal à
+    AdmissionSociétaireCaisseCréditAgricole {
+      -- date_d_application égal à |2026-12-13|
+      -- catégorie_du_candidat égal à ArtisanRural
+      -- nombre_ouvriers_permanents égal à Présent 2
+      -- inscrit_sur_la_liste_du_décret égal à Absent
+      -- lecture_du_rattachement_du_décret égal à ListePourLesCollectivitésSeules
+      -- statuts_prévoient_admission_des_clients égal à faux
+      -- opération_effectuée_mentionnée_aux_articles_visés égal à Absent
+    }
+  assertion résultat_test.admission = Admissible
+```
+
+Ce fichier n'a pas été compilé : je n'ai lancé aucun outil. La syntaxe Catala 1.3.2 (constantes au niveau de la définition, appels de champ d'application dans les tests) est à vérifier avec `catala` avant publication. Le candidat AMBIGUITE de la fiche est tronqué (« le rattachement de la relative est a »), donc le choix de lecture reste à confirmer.

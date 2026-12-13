@@ -1,0 +1,79 @@
+#### Article L313-39|LEGIARTI000006652157
+
+Les contrats prévus à l'article L. 313-36, qui bénéficient des mêmes avantages cambiaires que les effets auxquels ils se substituent, ne peuvent ouvrir droit à opposition.
+
+Interface `ContratsMoyenTermeL313_39@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération ContratsMoyenTermeL313_39AvantagesCambiaires:
+  -- MêmesAvantagesQueLesEffets
+  -- SansAvantages
+  -- HorsChamp
+  -- AvantagesÀQualifier
+
+déclaration énumération ContratsMoyenTermeL313_39SortOpposition:
+  -- Écartée
+  -- HorsChamp
+  -- SansObjet
+  # TODO juridique : la proposition relative « qui bénéficient… » peut être une condition ou une description (voir Candidat AMBIGUITE).
+  -- ÀQualifier
+
+déclaration champ d'application ContratsMoyenTermeL313_39:
+  entrée date_d_application contenu date
+  entrée contrat_prévu_à_L313_36 contenu booléen
+  entrée opposition_formée contenu booléen
+  entrée avantages_cambiaires_des_effets_remplacés contenu optionnel de booléen
+  résultat avantages_cambiaires_appliqués contenu ContratsMoyenTermeL313_39AvantagesCambiaires
+  résultat sort_de_l_opposition contenu ContratsMoyenTermeL313_39SortOpposition
+```
+
+```catala
+champ d'application ContratsMoyenTermeL313_39:
+  # Article L313-39 (LEGIARTI000006652157) : version applicable à compter du 2001-01-01
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L313-39 : avantages cambiaires, branche « contrat non prévu à L. 313-36 »
+  # puis branches « Absent », « vrai » et « faux » pour un contrat prévu à L. 313-36
+  définition avantages_cambiaires_appliqués égal à
+    si non contrat_prévu_à_L313_36
+    alors ContratsMoyenTermeL313_39AvantagesCambiaires.HorsChamp
+    sinon selon avantages_cambiaires_des_effets_remplacés sous forme
+      -- Absent :
+        ContratsMoyenTermeL313_39AvantagesCambiaires.AvantagesÀQualifier
+      -- Présent v :
+        si v
+        alors ContratsMoyenTermeL313_39AvantagesCambiaires.MêmesAvantagesQueLesEffets
+        sinon ContratsMoyenTermeL313_39AvantagesCambiaires.SansAvantages
+
+  # Article L313-39 : sort de l'opposition
+  # Lecture A retenue (condition) : sans avantages établis, le sort reste à qualifier
+  définition sort_de_l_opposition égal à
+    si non opposition_formée
+    alors ContratsMoyenTermeL313_39SortOpposition.SansObjet
+    sinon si non contrat_prévu_à_L313_36
+    alors ContratsMoyenTermeL313_39SortOpposition.HorsChamp
+    sinon selon avantages_cambiaires_appliqués sous forme
+      -- ContratsMoyenTermeL313_39AvantagesCambiaires.MêmesAvantagesQueLesEffets :
+        ContratsMoyenTermeL313_39SortOpposition.Écartée
+      -- ContratsMoyenTermeL313_39AvantagesCambiaires.SansAvantages :
+        ContratsMoyenTermeL313_39SortOpposition.ÀQualifier
+      -- ContratsMoyenTermeL313_39AvantagesCambiaires.AvantagesÀQualifier :
+        ContratsMoyenTermeL313_39SortOpposition.ÀQualifier
+      -- ContratsMoyenTermeL313_39AvantagesCambiaires.HorsChamp :
+        ContratsMoyenTermeL313_39SortOpposition.ÀQualifier
+
+#[test]
+champ d'application TestContratPrevuAvantagesEcarteOpposition:
+  # Article L313-39 : contrat prévu à L. 313-36, opposition formée, effets avantagés
+  sous-champ s contenu ContratsMoyenTermeL313_39
+  définition s.date_d_application égal à |2001-01-01|
+  définition s.contrat_prévu_à_L313_36 égal à vrai
+  définition s.opposition_formée égal à vrai
+  définition s.avantages_cambiaires_des_effets_remplacés égal à Présent vrai
+  assertion s.sort_de_l_opposition = ContratsMoyenTermeL313_39SortOpposition.Écartée
+```
+
+Points à vérifier avant intégration :
+- Je n'ai pas compilé ce fichier : la syntaxe française exacte (notamment `sous-champ`, `sous forme`, `Présent`, et la forme des tests) est à valider avec `catala` 1.3.2.
+- Le `#[test]` ne couvre qu'un cas (`Écartée`). Un second test pour `Absent` (attendu : `AvantagesÀQualifier` et `ÀQualifier`) serait utile.
+- La branche `ÀQualifier` suit la Lecture A de la fiche. Si la Lecture B est retenue, le cas `SansAvantages` et `AvantagesÀQualifier` deviendrait `Écartée`; ce choix relève de l'arbitrage juridique signalé par le TODO.

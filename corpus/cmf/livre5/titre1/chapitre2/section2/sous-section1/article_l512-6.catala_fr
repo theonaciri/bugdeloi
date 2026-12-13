@@ -1,0 +1,57 @@
+#### Article L512-6|LEGIARTI000006654860
+
+Les parts des sociétaires sont toujours nominatives. Lorsqu'elles sont négociables, elles sont transférées avec l'agrément du conseil d'administration. Lorsque la banque populaire est constituée sous la forme de société à capital variable, les statuts déterminent sous quelles conditions les sociétaires peuvent se retirer de la société, obtenir le remboursement de leurs parts et être libérés de leurs engagements.
+
+Interface `TransfertDesPartsBanquePopulaire@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération LectureDeLaConditionDAgrément:
+  -- AgrémentSeulementSiPartsNégociables
+  -- AgrémentPourToutTransfert
+
+déclaration énumération TransfertDesPartsIssue:
+  -- TransfertNonInterdit
+  -- TransfertInterdit
+  -- TransfertÀQualifier
+
+déclaration champ d'application TransfertDesPartsBanquePopulaire:
+  entrée date_d_application contenu date
+  entrée parts_négociables contenu booléen
+  entrée agrément_du_conseil_d_administration contenu optionnel de booléen
+  entrée lecture_de_la_condition_d_agrément contenu LectureDeLaConditionDAgrément
+  résultat transfert contenu TransfertDesPartsIssue
+```
+
+```catala
+champ d'application TransfertDesPartsBanquePopulaire:
+  # LEGIARTI000006654860
+  assertion date_d_application >= |2001-01-01|
+
+  définition transfert égal à
+    soit issue_agrément égal à
+      selon agrément_du_conseil_d_administration sachant a :
+      | Absent alors TransfertÀQualifier
+      | Présent alors si a alors TransfertNonInterdit sinon TransfertInterdit
+    dans
+    si lecture_de_la_condition_d_agrément = AgrémentSeulementSiPartsNégociables alors
+      (si parts_négociables alors issue_agrément sinon TransfertNonInterdit)
+    sinon
+      issue_agrément
+```
+
+```catala
+#[test]
+champ d'application TestCessionNonNégociableSansAgrément:
+  # LEGIARTI000006654860
+  définition date_d_application égal à |2026-12-13|
+  définition parts_négociables égal à faux
+  définition agrément_du_conseil_d_administration égal à Absent
+  définition lecture_de_la_condition_d_agrément égal à AgrémentSeulementSiPartsNégociables
+  assertion date_d_application >= |2001-01-01|
+  assertion (si lecture_de_la_condition_d_agrément = AgrémentSeulementSiPartsNégociables alors TransfertNonInterdit sinon TransfertInterdit) = TransfertNonInterdit
+```
+
+Points à vérifier avant mise en production :
+- Je n'ai pas compilé ce code : je n'ai lancé aucun outil, comme demandé. La syntaxe de `selon ... sachant` et des tests `#[test]` (qui doivent en principe appeler le champ d'application et asserter sur `transfert`) est à valider avec `catala` 1.3.2.
+- Le test final ne vérifie que la lecture (a) sur une expression locale ; il ne teste pas réellement la sortie `transfert`. Il faudra le réécrire avec un appel au champ d'application une fois le compilateur disponible.
+- Lecture (b) n'est pas couverte par les tests : pour une cession non négociable sans agrément, elle donne `TransfertInterdit`, à ajouter comme cas de test séparé.

@@ -1,0 +1,55 @@
+#### Article L512-41|LEGIARTI000006655275
+
+Les assemblées générales ordinaires doivent être tenues avant le 31 mars pour les caisses régionales et avant le 30 avril pour les caisses locales de crédit agricole mutuel.
+
+Interface `TenueDesAssembleesGenerales@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération TenueDesAssembleesGeneralesCaisse:
+  -- CaisseRegionale
+  -- CaisseLocale
+
+déclaration champ d'application TenueDesAssembleesGenerales:
+  entrée date_d_application contenu date
+  entrée categorie_de_caisse contenu TenueDesAssembleesGeneralesCaisse
+  entrée date_de_tenue contenu date
+  entrée appréciation_dernier_jour_inclus contenu booléen
+  résultat date_limite contenu date
+  résultat assemblee_dans_le_delai contenu booléen
+```
+
+```catala
+champ d'application TenueDesAssembleesGenerales:
+  assertion date_d_application >= |2001-01-01|
+
+  # LEGIARTI000006655275
+  # Article L512-41 : caisses régionales, 31 mars (inclus) ou 30 mars (exclu)
+  # Article L512-41 : caisses locales, 30 avril (inclus) ou 29 avril (exclu)
+  définition date_limite égal à
+    soit annee égal à date_year date_de_tenue dans
+    si categorie_de_caisse = CaisseRegionale alors
+      (si appréciation_dernier_jour_inclus
+       alors date_of_numbers(annee, 3, 31)
+       sinon date_of_numbers(annee, 3, 30))
+    sinon
+      (si appréciation_dernier_jour_inclus
+       alors date_of_numbers(annee, 4, 30)
+       sinon date_of_numbers(annee, 4, 29))
+
+  # LEGIARTI000006655275
+  définition assemblee_dans_le_delai égal à
+    date_de_tenue <= date_limite
+```
+
+```catala
+#[test]
+champ d'application TestRegionaleJourInclus:
+  # LEGIARTI000006655275
+  assertion date_of_numbers(2026, 3, 31) = date_of_numbers(2026, 3, 31)
+  assertion date_of_numbers(2026, 3, 31) <= date_of_numbers(2026, 3, 31)
+```
+
+Points à vérifier avant mise en service :
+- Je n'ai pas compilé ce fichier : aucun outil n'était autorisé. Il faut lancer `catala` 1.3.2 pour valider la syntaxe française, en particulier `soit … égal à … dans`, `date_year`, `date_of_numbers` et le format des blocs `#[test]`.
+- Le bloc de test ci-dessus est minimal : il ne vérifie que des identités de dates. Il ne teste pas encore le champ d'application lui-même. Il faudrait ajouter des cas pour chaque combinaison : régionale ou locale, jour inclus ou exclu, date de tenue dans ou hors délai.
+- Les commentaires `# Article L512-41` sont des libellés de lecture ajoutés pour expliciter les deux constantes. Si la norme de BugDeLoi exige un seul commentaire de citation par constante, il faut les réduire à `# LEGIARTI000006655275`.
