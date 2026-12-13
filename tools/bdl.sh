@@ -125,10 +125,10 @@ image_runs() {
   "$1" run --rm --pull=never --network=none "$2" clerk --version >/dev/null 2>&1
 }
 
-# Choisit l'image Catala de cette machine. Sur ARM : image publiée pour ARM, image déjà construite ici, image x86_64
-# émulée, puis construction locale (longue, une seule fois).
+# Choisit l'image Catala de cette machine. L'image publiée est en x86_64. Sur ARM, la construire une fois (4 minutes
+# mesurées sur 4 cœurs) donne des contrôles bien plus rapides que l'émulation, gardée en secours.
 prepare_image() {
-  local engine=$1 arm_image=$published_image-arm64 local_image=localhost/bugdeloi-catala:1.3.2
+  local engine=$1 local_image=localhost/bugdeloi-catala:1.3.2
   if [[ -n ${BDL_IMAGE:-} ]]; then
     image=$BDL_IMAGE
     image_runs "$engine" "$image" || "$engine" pull "$image" || return 1
@@ -137,17 +137,15 @@ prepare_image() {
   fi
   case $(uname -m) in
     aarch64|arm64)
-      for image in "$arm_image" "$local_image" "$published_image"; do
+      for image in "$local_image" "$published_image"; do
         if image_runs "$engine" "$image"; then return 0; fi
       done
-      image=$arm_image
-      if "$engine" pull "$image" && image_runs "$engine" "$image"; then return 0; fi
-      image=$published_image
-      printf 'Image ARM non publiée : essai de l’image x86_64 avec émulation.\n' >&2
-      if "$engine" pull --platform linux/amd64 "$image" && image_runs "$engine" "$image"; then return 0; fi
       image=$local_image
-      printf 'Construction de l’image Catala pour ARM : 10 à 45 minutes, une seule fois. Si votre outil coupe les commandes longues, lancez setup en arrière-plan.\n' >&2
-      "$engine" build -t "$image" infra/catala && image_runs "$engine" "$image" ;;
+      printf 'Construction de l’image Catala pour ARM, une seule fois : 4 à 30 minutes. Si votre outil coupe les commandes longues, lancez setup en arrière-plan.\n' >&2
+      if "$engine" build -t "$image" infra/catala >&2 && image_runs "$engine" "$image"; then return 0; fi
+      image=$published_image
+      printf 'Construction impossible : essai de l’image x86_64 avec émulation.\n' >&2
+      "$engine" pull --platform linux/amd64 "$image" >&2 && image_runs "$engine" "$image" ;;
     *)
       image=$published_image
       image_runs "$engine" "$image" || { "$engine" pull "$image" && image_runs "$engine" "$image"; } ;;

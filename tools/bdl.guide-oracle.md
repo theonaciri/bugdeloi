@@ -32,14 +32,14 @@ nécessaire.
 
 ## Valeurs
 
-| Type Catala              | YAML                                                            |
-| ------------------------ | --------------------------------------------------------------- |
-| booléen, entier, décimal | valeur directe                                                  |
-| argent                   | `"1 200 €"`                                                     |
-| date, durée              | `"AAAA-MM-JJ"`, `"3 mois"`, `"1 an"`                            |
-| liste                    | tableau `[…]`                                                   |
-| structure                | objet `{ champ: valeur }`                                       |
-| optionnel                | `null` ou `"Absent"`, sinon la valeur ou `{ Présent: valeur }`  |
+| Type Catala              | YAML                                                             |
+| ------------------------ | ---------------------------------------------------------------- |
+| booléen, entier, décimal | valeur directe                                                   |
+| argent                   | `"1 200 €"`                                                      |
+| date, durée              | `"AAAA-MM-JJ"`, `"3 mois"`, `"1 an"`                             |
+| liste                    | tableau `[…]`                                                    |
+| structure                | objet `{ champ: valeur }`                                        |
+| optionnel                | `null` ou `"Absent"`, sinon la valeur ou `{ Présent: valeur }`   |
 | énumération              | `"Variante"`, ou `{ Variante: valeur }` si elle porte un contenu |
 
 Un lot d'oracles ne contient que des oracles, et tu n'ouvres aucun fichier du `blind_to` d'une seule de ses tâches.

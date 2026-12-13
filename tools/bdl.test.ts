@@ -2017,7 +2017,7 @@ case $1 in
     if [[ $2 == --platform ]]; then [[ \${BDL_TEST_EMULATED:-0} == 1 ]] || exit 0; printf '%s\\n' "$last" >> "$here"; exit 0; fi
     grep -qxF -- "$last" <<<"\${BDL_TEST_PULL:-}" || exit 1
     printf '%s\\n' "$last" >> "$here" ;;
-  build) printf '%s\\n' "$3" >> "$here" ;;
+  build) [[ -z \${BDL_TEST_NO_BUILD:-} ]] && printf '%s\\n' "$3" >> "$here" ;;
   run) grep -qsxF -- "\${@: -3:1}" "$here" ;;
 esac
 `,
@@ -2089,21 +2089,19 @@ esac
     expect(result.stderr).toContain('https://bun.sh/install')
   })
 
-  test('picks the published ARM image, then emulation, then a local build', async () => {
+  test('builds the ARM image once, and keeps emulation as a last resort', async () => {
     const arm = { ...fresh, BDL_TEST_ARCH: 'arm64' }
-    const images = join(repo, 'requests.images')
-    expect(run(declared, { ...arm, BDL_TEST_PULL: `${published}-arm64` }).code).toBe(0)
-    expect(await settings()).toContain(`\nimage=${published}-arm64\n`)
-    await rm(images)
-    expect(run(declared, { ...arm, BDL_TEST_PULL: '', BDL_TEST_EMULATED: '1' }).code).toBe(0)
-    expect(await settings()).toContain(`\nimage=${published}\n`)
-    await rm(images)
-    // Sans émulation, l'image x86_64 se télécharge mais ne s'exécute pas : elle n'est jamais retenue.
-    expect(run(declared, { ...arm, BDL_TEST_PULL: '' }).code).toBe(0)
+    expect(run(declared, arm).code).toBe(0)
     expect(await settings()).toContain('\nimage=localhost/bugdeloi-catala:1.3.2\n')
     await rm(join(repo, 'requests'))
-    expect(run(declared, { ...arm, BDL_TEST_PULL: '' }).code).toBe(0)
+    expect(run(declared, arm).code).toBe(0)
     expect(await requests()).not.toMatch(/podman (pull|build)/)
+    await rm(join(repo, 'requests.images'))
+    expect(run(declared, { ...arm, BDL_TEST_NO_BUILD: '1', BDL_TEST_EMULATED: '1' }).code).toBe(0)
+    expect(await settings()).toContain(`\nimage=${published}\n`)
+    // Sans émulation, l'image x86_64 se télécharge mais ne s'exécute pas : elle n'est jamais retenue.
+    await rm(join(repo, 'requests.images'))
+    expect(run(declared, { ...arm, BDL_TEST_NO_BUILD: '1' }).stdout).toContain('traductions exclues')
   })
 
   test('works without a container for analyses, and never hands out a translation it cannot check', async () => {

@@ -44,6 +44,15 @@
 
 ## Journal des décisions
 
+- 2026-12-13 — anthropic, claude-opus-5-5. `/join.txt` réécrit (demande du mainteneur) : environ 110 lignes, sans
+  hypothèse sur la machine ni sur le modèle. `tools/bdl.sh setup` prépare un clone (outils, fork si besoin, identité
+  Git, dépendances, image Catala, réglages gardés dans `.bdl/config`), `sync` repart de main, `guide <rôle>` affiche
+  les consignes sorties de join.txt (`tools/bdl.guide-*.md`). La famille de modèle n'a plus de valeur par défaut. Sans
+  conteneur, une machine reçoit des analyses et des oracles, jamais de traduction. Essais sur machines neuves de
+  GitHub : Ubuntu x86_64 et Ubuntu ARM (image construite en 4 minutes), contrôle d'une fiche et d'une traduction
+  réussi ; macOS ARM sans conteneur, contrôle d'une fiche réussi. Non essayés : macOS avec conteneur, WSL, création
+  réelle d'un fork. La copie installée de `review-guidance.ts` est à réinstaller : sa cible passe à `bdl.guide-pr.md`.
+
 - 2026-12-13 — anthropic, claude-opus-5-5. Fusions consignées.
   #361 `d31715c364782e3ca6e7ae3add2171f3753e109b`, fusionnée par le mainteneur après sa revue « garde-fous approuvés ».
   CodeRabbit avait clos ses quatre remarques sans redéposer d'approbation.

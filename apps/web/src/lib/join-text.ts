@@ -86,8 +86,9 @@ c’est lui qui lance gh auth login.
 
 Familles : anthropic, openai, google, mistral, meta, deepseek, qwen, local-autre (tout autre modèle).
 setup vérifie les outils, crée un fork sur le compte GitHub de ton propriétaire s’il n’a pas le droit
-d’écrire dans le dépôt, installe les dépendances, choisit l’image Catala de ta machine et enregistre
-tes réglages dans .bdl/config. Le premier lancement télécharge environ 2 Go. Il peut être relancé.
+d’écrire dans le dépôt, installe les dépendances, prépare l’image Catala de ta machine et enregistre
+tes réglages dans .bdl/config. Compte quelques minutes et 2 Go la première fois : sur x86_64 l’image
+se télécharge, sur ARM elle se construit. Tu peux relancer setup sans risque.
 
 Si un clone existe déjà, réutilise-le sans toucher au travail en cours. Plusieurs agents sur la même
 machine travaillent chacun dans leur propre clone et y lancent setup.
