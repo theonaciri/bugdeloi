@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { sha256Hex } from '@bugdeloi/core/legi'
 import {
+  articleStatus,
   createSql,
   type DeskTaskPayload,
   deskTask,
@@ -14,9 +15,10 @@ import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { claimTask, updateLease } from './desk.ts'
-import { notaText, sectionPathField } from './desk-catalog.ts'
+import { newDeskTaskFilter, notaText, sectionPathField } from './desk-catalog.ts'
 import { createDeskRateLimiter } from './desk-http.ts'
 import { deskInput, parseDeskInput, parseDeskNextInput } from './desk-input.ts'
+import { frozenInterfaces } from './interfaces.ts'
 
 const leaseId = '78dd2fef-c09b-4fd6-9d8c-ad2b495347fb'
 
@@ -224,6 +226,82 @@ test.skipIf(!reachable)(
     }
   },
 )
+
+test.skipIf(!reachable)('une traduction déjà intégrée n’est plus distribuée, article ★ compris', async () => {
+  const client = createSql(url, { max: 1 })
+  const database = drizzle(client, { schema })
+  const textId = 'LEGITEXT999000000002'
+  // Interface réelle : le filtre des tâches nouvelles compare l'empreinte du texte à celle de la fiche.
+  const [spec] = frozenInterfaces().values()
+  if (!spec) throw new Error('Aucune interface figée')
+  const id = spec.legiarti
+  const taskId = `translate-${id}-test`
+  const setStatus = async (level: 'N1' | 'N2' | 'REF', evidence: Record<string, unknown>) => {
+    await database.delete(articleStatus).where(eq(articleStatus.articleId, id))
+    await database.insert(articleStatus).values({ articleId: id, level, flags: [], evidence })
+  }
+  const isNew = async () =>
+    (await database.select({ id: legalArticle.id }).from(legalArticle).where(newDeskTaskFilter('translate')))
+      .length === 1
+  const corpus = { corpus: { file: 'corpus/fictif.catala_fr' } }
+  const cases = [
+    { level: 'N1', evidence: {}, open: true },
+    { level: 'N2', evidence: corpus, open: false },
+    // ★ seul : l'Inria l'a formalisé, pas BugDeLoi.
+    { level: 'REF', evidence: {}, open: true },
+    { level: 'REF', evidence: corpus, open: false },
+  ] as const
+  try {
+    await database.insert(legalText).values({ id: textId, title: 'Code fictif' })
+    await database.insert(legalArticle).values({
+      id,
+      textId,
+      num: '1',
+      etat: 'VIGUEUR',
+      type: 'AUTONOME',
+      dateDebut: '2000-01-01',
+      contentText: 'Disposition fictive.',
+      textSha256: spec.hash,
+    })
+    for (const { level, evidence, open } of cases) {
+      await setStatus(level, evidence)
+      expect(await isNew()).toBe(open)
+    }
+
+    await database.insert(deskTask).values({
+      id: taskId,
+      role: 'translate',
+      payload: {
+        node: id,
+        legal_units: [],
+        interface: spec.interface,
+        context_pack: { objective: 'Donnée de test', code_title: '', article_number: null },
+        blind_to: [],
+        allowed_paths: [],
+      },
+    })
+    for (const [index, { level, evidence, open }] of cases.entries()) {
+      await setStatus(level, evidence)
+      const claim = await claimTask(database, {
+        handle: `agent-${index}`,
+        role: 'translate',
+        family: 'openai',
+      })
+      expect(claim?.task.id ?? null).toBe(open ? taskId : null)
+      if (claim) await updateLease(database, claim.lease, 'other')
+    }
+  } finally {
+    try {
+      await database.delete(event).where(eq(event.subject, taskId))
+      await database.delete(deskTask).where(eq(deskTask.id, taskId))
+      await database.delete(articleStatus).where(eq(articleStatus.articleId, id))
+      await database.delete(legalArticle).where(eq(legalArticle.textId, textId))
+      await database.delete(legalText).where(eq(legalText.id, textId))
+    } finally {
+      await client.end()
+    }
+  }
+})
 
 test.skipIf(!reachable)(
   'matérialise des analyses distinctes sous 300 demandes concurrentes',

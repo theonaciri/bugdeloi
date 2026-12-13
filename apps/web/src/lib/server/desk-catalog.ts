@@ -1,13 +1,30 @@
 import { CODES, legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
 import { articleInForce, articleStatus, deskTask, legalArticle, legalText } from '@bugdeloi/db'
-import { and, eq, inArray, isNotNull, ne, notInArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, ne, notInArray, type SQL, sql } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { translations } from './desk-translations.ts'
 import { compiledCorpusArticles, frozenInterfaces, translationTaskId } from './interfaces.ts'
 
 /**
+ * Article ★ que BugDeLoi a aussi traduit. `promote-corpus` lui laisse le marqueur externe et consigne le fichier
+ * fusionné dans `evidence.corpus` : le niveau seul ne montre pas que la traduction est faite.
+ */
+export const translatedReference = sql`(${articleStatus.level} = 'REF' and coalesce(${articleStatus.evidence} ? 'corpus', false))`
+
+/** Article dont la traduction est déjà intégrée au corpus, d'après son identifiant LEGI. */
+function translationIntegrated(legiarti: SQL | AnyPgColumn) {
+  return sql`exists (select 1 from ${articleStatus} where ${articleStatus.articleId} = ${legiarti}
+    and (${articleStatus.level} in ('N2', 'N3', 'N4') or ${translatedReference}))`
+}
+
+/** Écarte une traduction rendue dont l'article a été traduit entre-temps : la refaire ne changerait rien. */
+export const neededDeskTask = sql`not (${deskTask.role} = 'translate'
+  and ${translationIntegrated(sql`${deskTask.payload}->>'node'`)})`
+
+/**
  * Articles pour lesquels le guichet créerait une tâche au prochain appel.
  * Traduction : interface figée (fiche d'analyse fusionnée ou liste manuelle), texte inchangé depuis
- * l'analyse, aucune tâche de traduction déjà inscrite, article pas encore au niveau N2.
+ * l'analyse, aucune tâche de traduction déjà inscrite, article pas encore traduit (niveau N2, ou ★ traduit).
  * Oracle : article au niveau N2 dans le corpus compilé, pas encore N3, sans tâche oracle inscrite.
  */
 export function newDeskTaskFilter(role: 'analyst' | 'translate' | 'oracle') {
@@ -36,8 +53,7 @@ export function newDeskTaskFilter(role: 'analyst' | 'translate' | 'oracle') {
       sql`(${legalArticle.id}, ${legalArticle.textSha256}) in (values ${pairs})`,
       sql`not exists (select 1 from ${deskTask}
         where ${deskTask.role} = 'translate' and ${deskTask.payload}->>'node' = ${legalArticle.id})`,
-      sql`not exists (select 1 from ${articleStatus} where ${articleStatus.articleId} = ${legalArticle.id}
-        and ${articleStatus.level} in ('N2', 'N3', 'N4'))`,
+      sql`not ${translationIntegrated(legalArticle.id)}`,
     )
   }
   return and(
