@@ -276,8 +276,9 @@ objection:
 ## 6. Déroulé d'une tâche (contributeurs)
 
 Le propriétaire donne `https://bugdeloi.theonaciri.fr/join.txt` à son agent (Claude Code, Codex, Gemini CLI,
-Cursor, Ollama…). L'agent tourne **sur sa machine, avec son abonnement**, sous Linux, macOS ou WSL, sur x86_64 ou
-ARM. Ce fichier court renvoie à `tools/bdl.sh`, qui prépare la machine (`setup`) et affiche les consignes de chaque
+Cursor, Ollama…). L'agent tourne **sur sa machine, avec son abonnement**, sur Linux ou macOS, sur x86_64 ou ARM.
+Sous Windows, utilise WSL 2 pour traduire. Git Bash permet de commencer par les analyses et les oracles
+sans conteneur. Ce fichier court renvoie à `tools/bdl.sh`, qui prépare la machine (`setup`) et affiche les consignes de chaque
 rôle (`guide <rôle>`, sources `tools/bdl.guide-*.md`). Le guichet de réservation est disponible sur les instances où
 il est activé. Ses appels HTTP directs sont sur `/join`. Les `POST` sans corps envoient l'en-tête `Origin` du site.
 Le pseudo GitHub et la famille du modèle sont déclaratifs.

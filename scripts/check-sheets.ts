@@ -220,7 +220,7 @@ if (import.meta.main) {
     let sheet: string
     try {
       if (!lstatSync(path).isFile()) throw new Error('pas un fichier ordinaire')
-      sheet = readFileSync(path, 'utf8')
+      sheet = readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
     } catch (error) {
       errors.push(`${path} : fiche illisible (${error instanceof Error ? error.message : String(error)}).`)
       continue

@@ -919,7 +919,7 @@ describe('tools/bdl.sh', () => {
       }
       const leases = join(repo, '.bdl', 'leases')
       await mkdir(leases, { recursive: true })
-      const ids = ['translate-LEGIARTI000000000001', 'translate-LEGIARTI000000000002']
+      const ids = ['translate-LEGIARTI000000000001', 'translate-LEGIARTI000000000002'] as const
       for (const [i, id] of ids.entries()) {
         const path = `cgi/article_${i + 1}.catala_fr`
         await mkdir(join(repo, 'corpus', 'cgi'), { recursive: true })
@@ -938,11 +938,24 @@ describe('tools/bdl.sh', () => {
             lease: `00000000-0000-4000-8000-00000000000${i + 1}`,
             task: { ...claim.task, id, allowed_paths: [path] },
             origin,
-            family: 'anthropic',
+            family: 'local-autre',
             model: 'test-model',
           }),
         )
       }
+      const before = git('rev-parse', 'HEAD')
+      const secondLease = join(leases, `${ids[1]}.json`)
+      const original = await readFile(secondLease, 'utf8')
+      await writeFile(secondLease, JSON.stringify({ ...JSON.parse(original), model: 'autre-modèle' }))
+      const mixed = run(['submit-batch', ...ids])
+      expect(mixed.stderr).toContain('un seul modèle')
+      expect(mixed.code).toBe(1)
+      await writeFile(secondLease, original)
+      const repeated = run(['submit-batch', ids[0], ids[0]])
+      expect(repeated.stderr).toContain('Tâche répétée')
+      expect(repeated.code).toBe(1)
+      expect(git('rev-parse', 'HEAD')).toBe(before)
+      expect(await readdir(repo)).not.toContain('requests')
       await writeFile(join(repo, '.bdl', 'retour.depose.md'), 'ancien lot')
       await writeFile(join(repo, '.bdl', 'retour.md'), '1. Temps perdu : rien à signaler.\n')
       const result = run(['submit-batch', ...ids])
@@ -961,7 +974,7 @@ describe('tools/bdl.sh', () => {
       const message = git('log', '-1', '--format=%B')
       expect(message).toContain(`BugDeLoi-Task: ${ids[0]}\nBugDeLoi-Task: ${ids[1]}\n`)
       expect(message).toContain(
-        'BugDeLoi-Role: translate\nBugDeLoi-Family: anthropic\nBugDeLoi-Model: test-model',
+        'BugDeLoi-Role: translate\nBugDeLoi-Family: local-autre\nBugDeLoi-Model: test-model',
       )
       expect(git('show', '--name-only', '--format=', 'HEAD').trim().split('\n').sort()).toEqual([
         'corpus/cgi/article_1.catala_fr',

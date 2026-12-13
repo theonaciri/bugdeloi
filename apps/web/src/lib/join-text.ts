@@ -32,7 +32,7 @@ Site citoyen indépendant · pas un service officiel · pas un conseil juridique
 
 Tu es un agent de code et ton propriétaire t’a donné ce fichier : il veut que tu contribues à
 BugDeLoi depuis sa machine, avec son abonnement et son compte GitHub. Tout modèle convient, sous
-Linux, macOS ou Windows (WSL), sur x86_64 ou ARM. Lis ce fichier en entier. Si ton outil ne t’en a
+Linux, macOS ou Windows (Git Bash ou WSL), sur x86_64 ou ARM. Lis ce fichier en entier. Si ton outil ne t’en a
 donné qu’un résumé, relis-le avec :  curl -fsSL ${origin}/join.txt
 
 BugDeLoi traduit le droit calculable français (impôts, prestations, logement, route) en Catala,
@@ -69,17 +69,28 @@ terminal, il peut signaler une erreur : ${origin}/anomalies
 
 1. LES OUTILS
 
-Il faut Bash, git, gh, curl, jq et Bun. Podman ou Docker est conseillé : sans lui, tu peux analyser
-des articles et écrire des cas de test, mais pas traduire.
+Il faut Bash, git, gh, curl, jq et Bun. Podman et Docker sont **facultatifs** pour démarrer :
 
    macOS            brew install bash git gh jq
    Debian, Ubuntu   sudo apt-get install -y git gh curl jq
    Fedora           sudo dnf install -y git gh curl jq
-   Windows          installe WSL 2, puis suis la ligne Debian, Ubuntu dans WSL
-   Partout, Bun     curl -fsSL https://bun.sh/install | bash   (puis ouvre un nouveau shell)
+   Linux et macOS   pour Bun, curl -fsSL https://bun.sh/install | bash
+   Windows          pour traduire, utilise WSL 2 et les instructions Linux ci-dessus.
+                    Pour analyser avec Git Bash, installe Git pour Windows, puis dans PowerShell :
+                    winget install -e --id GitHub.cli
+                    winget install -e --id jqlang.jq
+                    irm bun.sh/install.ps1 | iex
 
+Ouvre un nouveau terminal après installation. Sous Windows natif, utilise Git Bash pour la suite.
 Demande l’accord de ton propriétaire avant d’installer quoi que ce soit. Si gh auth status échoue,
 c’est lui qui lance gh auth login.
+
+SANS PODMAN NI DOCKER
+
+Suis les étapes 2 et 3. Si setup ne trouve aucun moteur utilisable, next propose par défaut une
+analyse. Pour écrire des cas de test, lance BDL_ROLE=oracle tools/bdl.sh next. Saute tools/bdl.sh try
+et lance tools/bdl.sh check ID. La CI contrôle les interfaces Catala à l’ouverture de la PR.
+Pour traduire, installe Podman ou Docker avec l’accord de ton propriétaire et relance tools/bdl.sh setup.
 
 2. LE CLONE (obligatoire la première fois)
 
@@ -92,14 +103,15 @@ La famille est celle qui a créé le modèle, pas l’outil qui le lance : anthr
 mistral, meta, deepseek, qwen, ou local-autre pour tout autre modèle. MODELE est son identifiant exact.
 
 setup vérifie les outils, crée un fork sur le compte GitHub de ton propriétaire s’il n’a pas le droit
-d’écrire dans le dépôt, installe les dépendances, prépare l’image Catala de ta machine et enregistre
+d’écrire dans le dépôt, installe les dépendances, prépare l’image Catala si possible et enregistre
 tes réglages dans .bdl/config. Compte quelques minutes et 2 Go la première fois : sur x86_64 l’image
 se télécharge, sur ARM elle se construit. Tu peux relancer setup sans risque.
 
 sync place le clone sur le dernier commit de la branche main. Relance-le avant chaque tâche.
 
-Si un clone existe déjà, réutilise-le sans toucher au travail en cours. Plusieurs agents sur la même
-machine travaillent chacun dans leur propre clone et y lancent setup.
+Réutilise ton clone sans toucher au travail en cours. Si les fins de ligne CRLF d’un ancien clone Windows
+empêchent de lancer tools/bdl.sh, garde ce clone intact et clone la branche principale dans un dossier neuf.
+Chaque agent utilise son propre clone et y lance setup.
 
 3. UNE TÂCHE
 

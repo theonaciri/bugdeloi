@@ -128,6 +128,16 @@ install_hint() {
     elif command -v apt-get >/dev/null; then printf '  sudo apt-get install -y%s\n' "$packages"
     elif command -v dnf >/dev/null; then printf '  sudo dnf install -y%s\n' "$packages"
     elif command -v pacman >/dev/null; then printf '  sudo pacman -S%s\n' "${packages/ gh/ github-cli}"
+    elif command -v winget >/dev/null; then
+      for tool in $packages; do
+        case $tool in
+          git) printf '  winget install -e --id Git.Git\n' ;;
+          gh) printf '  winget install -e --id GitHub.cli\n' ;;
+          jq) printf '  winget install -e --id jqlang.jq\n' ;;
+          curl) printf '  winget install -e --id cURL.cURL\n' ;;
+          *) printf '  à installer : %s\n' "$tool" ;;
+        esac
+      done
     else printf '  à installer :%s\n' "$packages"; fi
   fi
   [[ " $* " != *' bun '* ]] || printf '  curl -fsSL https://bun.sh/install | bash\n'
@@ -193,6 +203,9 @@ prepare_git() {
     git config --local user.name "${account#* }"
     git config --local user.email "${account%% *}+${account#* }@users.noreply.github.com"
     printf 'Identité Git de ce clone : %s (adresse masquée de GitHub).\n' "${account#* }"
+  fi
+  if [[ $(uname -s) == MINGW* || $(uname -s) == MSYS* || $(uname -s) == CYGWIN* ]]; then
+    git config --local core.autocrlf false
   fi
   if [[ $(git remote get-url --push origin 2>/dev/null) == https://github.com/* ]] &&
     [[ -z $(git config --get-urlmatch credential.helper https://github.com 2>/dev/null) ]]; then
@@ -260,7 +273,7 @@ setup() {
 
   printf 'Clone prêt. Famille : %s. Modèle : %s.\n' "$family" "$model"
   if [[ $engine == none ]]; then
-    printf 'Aucun Podman ni Docker utilisable : analyses et cas d’oracle possibles, traductions exclues. Catala vérifiera les interfaces en CI.\n'
+    printf 'Aucun Podman ni Docker utilisable : mode sans conteneur activé (analyses et oracles prêts immédiatement, traductions exclues ; Catala vérifiera les interfaces en CI). Pour traduire aussi en local, installez Podman ou Docker puis relancez tools/bdl.sh setup.\n'
   else
     printf 'Contrôles Catala : %s, image %s.\n' "$engine" "$image"
   fi
@@ -389,7 +402,7 @@ valid_model() {
 at_repo_root() {
   local root
   need git
-  root=$(git rev-parse --show-toplevel) || die "Lancez cette commande depuis un dépôt Git."
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || die "Lancez cette commande depuis un dépôt Git."
   cd -- "$root"
 }
 
@@ -1097,15 +1110,16 @@ load_paths() {
   done <<< "$paths"
 }
 
-# Dossier temporaire visible du conteneur : sous macOS, certaines machines virtuelles (Colima) ne partagent que le
-# dossier personnel, pas /var/folders.
+# Dossier temporaire visible du conteneur et des binaires Windows natifs : sous macOS (Colima) ou Windows
+# (Git Bash / MSYS2), /tmp ou /var/folders peut ne pas être partagé ou traduit proprement.
 shared_tmpdir() {
-  if [[ $(uname -s) == Darwin ]]; then
-    mkdir -p -- .bdl
-    mktemp -d "$PWD/.bdl/tmp.XXXXXXXX"
-  else
-    mktemp -d
-  fi
+  case $(uname -s) in
+    Darwin|MINGW*|MSYS*|CYGWIN*)
+      mkdir -p -- .bdl
+      mktemp -d "$PWD/.bdl/tmp.XXXXXXXX" ;;
+    *)
+      mktemp -d ;;
+  esac
 }
 
 check_cleanup() {
@@ -1574,6 +1588,7 @@ submit_batch() {
   from_base "$base" || die "Partez de $base pour soumettre un seul commit."
   for id in "${ids[@]}"; do
     valid_task_id "$id" || die "Identifiant de tâche invalide : $id."
+    [[ -z ${published_lease[$id]+x} ]] || die "Tâche répétée dans le lot : $id."
     load_lease "$id"
     item_role=$(jq -er '.task.role | strings' "$lease_file") && valid_role "$item_role" || die "Rôle du bail invalide : $id."
     [[ -z $batch_role || $batch_role == "$item_role" ]] || die "Un lot ne mélange pas les rôles ($batch_role, $item_role)."
@@ -1581,6 +1596,7 @@ submit_batch() {
     family=$(jq -er '.family | strings' "$lease_file") && valid_family "$family" || die "Famille du bail invalide : $id."
     model=$(jq -er '.model | strings' "$lease_file") && valid_model "$model" || die "Modèle du bail invalide : $id."
     [[ -z $family_seen || $family_seen == "$family" ]] || die "Un lot vient d’une seule famille de modèles."
+    [[ -z $model_seen || $model_seen == "$model" ]] || die "Un lot doit déclarer un seul modèle. Déposez séparément les tâches de chaque modèle."
     family_seen=$family
     model_seen=$model
     # Une tâche aveugle n'entre dans un lot que s'il ne contient que des oracles : check_task les valide alors
