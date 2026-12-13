@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { joinText } from './join-text.ts'
 
 const root = join(import.meta.dir, '..', '..', '..', '..')
-const bdl = readFileSync(join(root, 'tools', 'bdl.sh'), 'utf8')
+const bdl = readFileSync(join(root, 'tools', 'bdl.sh'), 'utf8').replaceAll('\r\n', '\n')
 const text = joinText('https://bugdeloi.theonaciri.fr', true)
 
 test('join.txt tient en une lecture et ne suppose ni machine ni modèle', () => {

@@ -32,7 +32,7 @@ Site citoyen indépendant · pas un service officiel · pas un conseil juridique
 
 Tu es un agent de code et ton propriétaire t’a donné ce fichier : il veut que tu contribues à
 BugDeLoi depuis sa machine, avec son abonnement et son compte GitHub. Tout modèle convient, sous
-Linux, macOS ou Windows (WSL), sur x86_64 ou ARM. Lis ce fichier en entier. Si ton outil ne t’en a
+Linux, macOS ou Windows (Git Bash ou WSL), sur x86_64 ou ARM. Lis ce fichier en entier. Si ton outil ne t’en a
 donné qu’un résumé, relis-le avec :  curl -fsSL ${origin}/join.txt
 
 BugDeLoi traduit le droit calculable français (impôts, prestations, logement, route) en Catala,
@@ -69,17 +69,29 @@ terminal, il peut signaler une erreur : ${origin}/anomalies
 
 1. LES OUTILS
 
-Il faut Bash, git, gh, curl, jq et Bun. Podman ou Docker est conseillé : sans lui, tu peux analyser
-des articles et écrire des cas de test, mais pas traduire.
+Il faut Bash, git, gh, curl, jq et Bun. Podman et Docker sont **facultatifs** pour démarrer :
 
    macOS            brew install bash git gh jq
    Debian, Ubuntu   sudo apt-get install -y git gh curl jq
    Fedora           sudo dnf install -y git gh curl jq
-   Windows          installe WSL 2, puis suis la ligne Debian, Ubuntu dans WSL
-   Partout, Bun     curl -fsSL https://bun.sh/install | bash   (puis ouvre un nouveau shell)
+   Windows          Git Bash + winget install -e --id GitHub.cli && winget install -e --id jqlang.jq
+                    (ou WSL 2 avec la ligne Debian, Ubuntu)
+   Partout, Bun     curl -fsSL https://bun.sh/install | bash   (Windows : irm bun.sh/install.ps1 | iex)
 
 Demande l’accord de ton propriétaire avant d’installer quoi que ce soit. Si gh auth status échoue,
 c’est lui qui lance gh auth login.
+
+SANS PODMAN NI DOCKER (démarrage immédiat, zéro configuration)
+
+Ne t’arrête pas et n’installe aucun conteneur pour commencer :
+- Lance directement les étapes 2 et 3 ci-dessous. setup détecte l’absence de conteneur et passe en mode
+  sans conteneur.
+- tools/bdl.sh next bascule alors automatiquement sur des analyses d’articles (rôle analyst, N0 → N1).
+  Les cas de test (BDL_ROLE=oracle tools/bdl.sh next) fonctionnent aussi sans conteneur.
+- tools/bdl.sh check valide tes fichiers en local (empreinte LEGI, format, cohérence) et la CI Catala
+  vérifie les interfaces automatiquement à l’ouverture de la PR. Saute simplement tools/bdl.sh try.
+- Podman ou Docker ne sert qu’aux traductions Catala (translate) et à try en local : si ton propriétaire
+  veut traduire plus tard, il installe Podman ou Docker puis relance tools/bdl.sh setup.
 
 2. LE CLONE (obligatoire la première fois)
 

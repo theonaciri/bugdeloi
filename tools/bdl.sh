@@ -128,6 +128,16 @@ install_hint() {
     elif command -v apt-get >/dev/null; then printf '  sudo apt-get install -y%s\n' "$packages"
     elif command -v dnf >/dev/null; then printf '  sudo dnf install -y%s\n' "$packages"
     elif command -v pacman >/dev/null; then printf '  sudo pacman -S%s\n' "${packages/ gh/ github-cli}"
+    elif command -v winget >/dev/null; then
+      for tool in $packages; do
+        case $tool in
+          git) printf '  winget install -e --id Git.Git\n' ;;
+          gh) printf '  winget install -e --id GitHub.cli\n' ;;
+          jq) printf '  winget install -e --id jqlang.jq\n' ;;
+          curl) printf '  winget install -e --id cURL.cURL\n' ;;
+          *) printf '  à installer : %s\n' "$tool" ;;
+        esac
+      done
     else printf '  à installer :%s\n' "$packages"; fi
   fi
   [[ " $* " != *' bun '* ]] || printf '  curl -fsSL https://bun.sh/install | bash\n'
@@ -193,6 +203,9 @@ prepare_git() {
     git config --local user.name "${account#* }"
     git config --local user.email "${account%% *}+${account#* }@users.noreply.github.com"
     printf 'Identité Git de ce clone : %s (adresse masquée de GitHub).\n' "${account#* }"
+  fi
+  if [[ $(uname -s) == MINGW* || $(uname -s) == MSYS* || $(uname -s) == CYGWIN* ]]; then
+    git config --local core.autocrlf false
   fi
   if [[ $(git remote get-url --push origin 2>/dev/null) == https://github.com/* ]] &&
     [[ -z $(git config --get-urlmatch credential.helper https://github.com 2>/dev/null) ]]; then
@@ -260,7 +273,7 @@ setup() {
 
   printf 'Clone prêt. Famille : %s. Modèle : %s.\n' "$family" "$model"
   if [[ $engine == none ]]; then
-    printf 'Aucun Podman ni Docker utilisable : analyses et cas d’oracle possibles, traductions exclues. Catala vérifiera les interfaces en CI.\n'
+    printf 'Aucun Podman ni Docker utilisable : mode sans conteneur activé (analyses et oracles prêts immédiatement ; Catala vérifiera les interfaces en CI). Pour activer aussi les traductions en local, installez Podman ou Docker puis relancez tools/bdl.sh setup.\n'
   else
     printf 'Contrôles Catala : %s, image %s.\n' "$engine" "$image"
   fi
@@ -1009,15 +1022,16 @@ load_paths() {
   done <<< "$paths"
 }
 
-# Dossier temporaire visible du conteneur : sous macOS, certaines machines virtuelles (Colima) ne partagent que le
-# dossier personnel, pas /var/folders.
+# Dossier temporaire visible du conteneur et des binaires Windows natifs : sous macOS (Colima) ou Windows
+# (Git Bash / MSYS2), /tmp ou /var/folders peut ne pas être partagé ou traduit proprement.
 shared_tmpdir() {
-  if [[ $(uname -s) == Darwin ]]; then
-    mkdir -p -- .bdl
-    mktemp -d "$PWD/.bdl/tmp.XXXXXXXX"
-  else
-    mktemp -d
-  fi
+  case $(uname -s) in
+    Darwin|MINGW*|MSYS*|CYGWIN*)
+      mkdir -p -- .bdl
+      mktemp -d "$PWD/.bdl/tmp.XXXXXXXX" ;;
+    *)
+      mktemp -d ;;
+  esac
 }
 
 check_cleanup() {
