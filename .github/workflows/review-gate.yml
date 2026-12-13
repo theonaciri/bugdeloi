@@ -20,12 +20,21 @@ on:
 
 permissions: {}
 
+# La fin d'un contrôle sans effet sur le verdict (verify, GitGuardian…) ne lance aucun passage. Elle reçoit son
+# propre groupe : dans celui de la garde, elle évincerait le passage en attente. Les noms sont ceux de
+# JUDGED_CHECKS dans scripts/review-gate.ts.
 concurrency:
-  group: review-gate
+  group: >-
+    ${{ github.event_name == 'check_run'
+    && !contains(fromJSON('["CodeRabbit","corpus-check"]'), github.event.check_run.name)
+    && format('review-gate-ignored-{0}', github.run_id) || 'review-gate' }}
   cancel-in-progress: false
 
 jobs:
   gate:
+    if: >-
+      github.event_name != 'check_run'
+      || contains(fromJSON('["CodeRabbit","corpus-check"]'), github.event.check_run.name)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

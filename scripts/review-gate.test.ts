@@ -8,6 +8,7 @@ import {
   hidesHistory,
   holdSuccesses,
   isGuardReview,
+  JUDGED_CHECKS,
   type Judged,
   LIGHT_SCHEDULE,
   lightTargets,
@@ -716,6 +717,9 @@ describe('PR jugées par un passage d’événement', () => {
     const workflow = await Bun.file(`${import.meta.dir}/../.github/workflows/review-gate.yml`).text()
     expect(workflow).toContain(`cron: "${FULL_SCHEDULE}"`)
     expect(workflow).toContain(`cron: "${LIGHT_SCHEDULE}"`)
+    // Même liste pour le groupe de concurrence et pour le travail : un contrôle ignoré n'évince aucun passage.
+    const checks = `contains(fromJSON('${JSON.stringify(JUDGED_CHECKS)}'), github.event.check_run.name)`
+    expect(workflow.split(checks)).toHaveLength(3)
     // Bloqué par défaut par GitHub dans un dépôt public : le workflow ne doit pas en dépendre.
     expect(workflow).not.toMatch(/^\s*pull_request_target:/m)
   })

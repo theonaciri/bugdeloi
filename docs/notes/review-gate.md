@@ -144,9 +144,9 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
 ## Limites
 
 - La garde n'utilise pas `pull_request_target`, que GitHub bloque par défaut dans un dépôt public depuis
-  décembre 2026. Une PR ouverte, poussée ou passée en brouillon est jugée à la fin des contrôles de son commit
-  (`check_run`), au premier commentaire ou au passage planifié suivant. Tant qu'il n'est pas jugé, un commit poussé
-  sans statut de garde ne peut pas être fusionné. S'il porte déjà le statut réussi d'une autre PR qui partage
+  décembre 2026. Une PR ouverte, poussée ou passée en brouillon est jugée à la fin de `corpus-check` ou de
+  `CodeRabbit` sur son commit (`check_run` ; les autres contrôles ne changent aucun verdict), au premier
+  commentaire ou au passage planifié suivant. Tant qu'il n'est pas jugé, un commit poussé sans statut de garde ne peut pas être fusionné. S'il porte déjà le statut réussi d'une autre PR qui partage
   ce commit, la fusion reste possible avant ce jugement si les autres règles de GitHub sont satisfaites.
 
 - Les verdicts bloquants déjà connus (refus et attentes) sont publiés d'abord. Avant de publier un succès, la garde
@@ -164,7 +164,7 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
   toute fusion reste liée par GitHub au commit jugé (`expectedHeadOid`, `sha`). Ce risque est accepté.
 - Le statut est recalculé à chaque événement lu sur `main` : entre deux passages, il peut décrire l'état
   précédent. Un passage lancé par un événement ne lit que la PR concernée, celles modifiées depuis moins de
-  15 minutes et les PR qui partagent leur commit, y compris un commit révélé par la lecture. La liste des PR est
+  12 minutes et les PR qui partagent leur commit, y compris un commit révélé par la lecture. La liste des PR est
   relue juste avant de publier, pour juger aussi une PR écartée qui a rejoint entre-temps le commit d'une PR
   jugée. Le budget de 3 minutes est contrôlé avant la relecture, avant chaque PR ajoutée et une dernière fois
   avant de publier. Passé ce budget, les PR restantes ne sont pas jugées et les verdicts sont publiés sans

@@ -536,14 +536,21 @@ export async function pages<T>(path: string, read = readRestPage<T>) {
   return { nodes, truncated: true }
 }
 
-/** Toutes les entrées d'une liste d'une PR, page par page (20 pages au plus). */
-async function all<T>(number: number, list: string, fields: string) {
+/**
+ * Fils de revue lus par page. GitHub facture une requête GraphQL d'après la taille demandée, pas d'après la
+ * réponse : 100 fils de 50 commentaires avec leur historique coûtent 51 points sur les 1 000 que le jeton
+ * Actions reçoit par heure, même sur une PR sans fil ; 5 fils en coûtent 3.
+ */
+export const THREADS_PER_PAGE = 5
+
+/** Toutes les entrées d'une liste d'une PR, page par page (2 000 entrées au plus). */
+async function all<T>(number: number, list: string, fields: string, size = 100) {
   const nodes: T[] = []
   let after: string | null = null
-  for (let page = 0; page < 20; page++) {
+  for (let page = 0; page < 2000 / size; page++) {
     const data: { repository: { pullRequest: { list: Page<T> } } } = await graphql(
       `query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){
-        pullRequest(number:$number){list: ${list.replace('(', '(first:100,after:$after,')}{
+        pullRequest(number:$number){list: ${list.replace('(', `(first:${size},after:$after,`)}{
           pageInfo{hasNextPage endCursor} nodes{${fields}}}}}}`,
       { owner, name, number, after },
     )
@@ -619,6 +626,7 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     number,
     'reviewThreads()',
     `id isResolved resolvedBy{login} comments(first:50){pageInfo{hasNextPage} nodes{${written}}}`,
+    THREADS_PER_PAGE,
   )
   const events = await all<{ deletedCommentAuthor: Actor }>(
     number,
@@ -728,7 +736,12 @@ export interface Listed {
 }
 
 /** Une PR modifiée depuis moins longtemps est rejugée à chaque passage, quel que soit l'événement. */
-export const RECENT_MS = 15 * 60_000
+export const RECENT_MS = 12 * 60_000
+/**
+ * Contrôles dont la fin peut changer un verdict ; le workflow ignore les autres. `corpus-check` tourne sur
+ * toute PR et à chaque commit poussé : sa fin suffit à juger une PR nouvelle ou modifiée.
+ */
+export const JUDGED_CHECKS = ['CodeRabbit', 'corpus-check']
 /** Minuteries de `.github/workflows/review-gate.yml` : passage complet, et passage léger entre les deux. */
 export const FULL_SCHEDULE = '0,30 * * * *'
 /** Au-delà, un passage ciblé ne relit plus la liste et publie ses verdicts sans succès. */
