@@ -513,6 +513,7 @@ async function graphql<T>(query: string, variables: Record<string, unknown>): Pr
 }
 
 interface Page<T> {
+  totalCount: number
   pageInfo: { hasNextPage: boolean; endCursor: string | null }
   nodes: T[]
 }
@@ -536,23 +537,48 @@ export async function pages<T>(path: string, read = readRestPage<T>) {
   return { nodes, truncated: true }
 }
 
-/** Toutes les entrées d'une liste d'une PR, page par page (20 pages au plus). */
-async function all<T>(number: number, list: string, fields: string) {
+/**
+ * Fils de revue lus à la première page. GitHub facture une requête GraphQL d'après la taille demandée, pas
+ * d'après la réponse : 100 fils de 50 commentaires avec leur historique coûtent 51 points sur les 1 000 que le
+ * jeton Actions reçoit par heure, même sur une PR sans fil ; 5 fils en coûtent 3.
+ */
+export const FIRST_THREADS = 5
+const MAX_ENTRIES = 2000
+
+/**
+ * Toutes les entrées d'une liste, page par page (2 000 entrées au plus). Après une première page plus courte,
+ * les suivantes demandent ce qui reste d'après le total annoncé, entre `first` et 100 entrées.
+ */
+export async function collect<T>(
+  read: (size: number, after: string | null) => Promise<Page<T>>,
+  first = 100,
+): Promise<{ nodes: T[]; truncated: boolean }> {
   const nodes: T[] = []
   let after: string | null = null
-  for (let page = 0; page < 20; page++) {
-    const data: { repository: { pullRequest: { list: Page<T> } } } = await graphql(
-      `query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){
-        pullRequest(number:$number){list: ${list.replace('(', '(first:100,after:$after,')}{
-          pageInfo{hasNextPage endCursor} nodes{${fields}}}}}}`,
-      { owner, name, number, after },
-    )
-    const result = data.repository.pullRequest.list
+  let size = first
+  for (let asked = 0; asked < MAX_ENTRIES; ) {
+    size = Math.min(size, MAX_ENTRIES - asked)
+    const result = await read(size, after)
+    asked += size
     nodes.push(...result.nodes)
     if (!result.pageInfo.hasNextPage) return { nodes, truncated: false }
     after = result.pageInfo.endCursor
+    size = Math.min(100, Math.max(first, result.totalCount - nodes.length))
   }
   return { nodes, truncated: true }
+}
+
+/** Toutes les entrées d'une liste d'une PR. */
+function all<T>(number: number, list: string, fields: string, first = 100) {
+  return collect<T>(async (size, after) => {
+    const data: { repository: { pullRequest: { list: Page<T> } } } = await graphql(
+      `query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){
+        pullRequest(number:$number){list: ${list.replace('(', `(first:${size},after:$after,`)}{
+          totalCount pageInfo{hasNextPage endCursor} nodes{${fields}}}}}}`,
+      { owner, name, number, after },
+    )
+    return data.repository.pullRequest.list
+  }, first)
 }
 
 type Actor = { login: string; __typename?: string } | null
@@ -619,6 +645,7 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     number,
     'reviewThreads()',
     `id isResolved resolvedBy{login} comments(first:50){pageInfo{hasNextPage} nodes{${written}}}`,
+    FIRST_THREADS,
   )
   const events = await all<{ deletedCommentAuthor: Actor }>(
     number,
@@ -728,7 +755,13 @@ export interface Listed {
 }
 
 /** Une PR modifiée depuis moins longtemps est rejugée à chaque passage, quel que soit l'événement. */
-export const RECENT_MS = 15 * 60_000
+export const RECENT_MS = 12 * 60_000
+/**
+ * Seul contrôle dont la fin lance un passage ; le workflow ignore les autres. CodeRabbit le publie sur toute PR,
+ * même quand il ne la relit pas. GitHub n'envoie pas `check_run` pour les contrôles d'Actions (`verify`,
+ * `corpus-check`) : le passage léger arme la fusion automatique après eux.
+ */
+export const JUDGED_CHECK = 'CodeRabbit'
 /** Minuteries de `.github/workflows/review-gate.yml` : passage complet, et passage léger entre les deux. */
 export const FULL_SCHEDULE = '0,30 * * * *'
 /** Au-delà, un passage ciblé ne relit plus la liste et publie ses verdicts sans succès. */

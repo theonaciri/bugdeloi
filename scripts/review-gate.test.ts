@@ -1,13 +1,16 @@
 import {
   apply,
   autoMergeable,
+  collect,
   evaluate,
   eventTargets,
+  FIRST_THREADS,
   FULL_SCHEDULE,
   HOLD_REASON,
   hidesHistory,
   holdSuccesses,
   isGuardReview,
+  JUDGED_CHECK,
   type Judged,
   LIGHT_SCHEDULE,
   lightTargets,
@@ -716,6 +719,11 @@ describe('PR jugées par un passage d’événement', () => {
     const workflow = await Bun.file(`${import.meta.dir}/../.github/workflows/review-gate.yml`).text()
     expect(workflow).toContain(`cron: "${FULL_SCHEDULE}"`)
     expect(workflow).toContain(`cron: "${LIGHT_SCHEDULE}"`)
+    // Même nom pour le groupe de concurrence et pour le travail : un contrôle ignoré n'évince aucun passage.
+    expect(workflow).toContain(`&& github.event.check_run.name != '${JUDGED_CHECK}'`)
+    expect(workflow).toContain(
+      `if: github.event_name != 'check_run' || github.event.check_run.name == '${JUDGED_CHECK}'`,
+    )
     // Bloqué par défaut par GitHub dans un dépôt public : le workflow ne doit pas en dépendre.
     expect(workflow).not.toMatch(/^\s*pull_request_target:/m)
   })
@@ -727,6 +735,46 @@ test('une liste relue incomplète retient les succès sans toucher aux refus', (
   holdSuccesses(judged)
   expect(judged.map((j) => j.verdict.state)).toEqual(['pending', 'failure'])
   expect(mergeAction({ autoMergeBy: 'github-actions', pull: null }, held.verdict)).toBe('disarm')
+})
+
+describe('Coût de lecture des fils de revue', () => {
+  // Facturation GraphQL de GitHub pour une page de fils : la liste, puis 50 commentaires par fil et leur historique.
+  const points = (size: number) => Math.max(1, Math.round((1 + size + size * 50) / 100))
+  const readThreads = async (total: number) => {
+    const sizes: number[] = []
+    const result = await collect<number>(async (size, after) => {
+      sizes.push(size)
+      const start = Number(after ?? 0)
+      const nodes = Array.from({ length: Math.min(size, total - start) }, (_, i) => start + i)
+      const end = start + nodes.length
+      return { totalCount: total, nodes, pageInfo: { hasNextPage: end < total, endCursor: String(end) } }
+    }, FIRST_THREADS)
+    return { ...result, sizes, cost: sizes.reduce((sum, size) => sum + points(size), 0) }
+  }
+
+  test('la formule reproduit les coûts mesurés sur l’API', () => {
+    expect([1, 5, 10, 20, 95, 100].map(points)).toEqual([1, 3, 5, 10, 48, 51])
+  })
+
+  test('une PR sans fil ou de quelques fils coûte quelques points', async () => {
+    expect(await readThreads(0)).toMatchObject({ sizes: [5], cost: 3, truncated: false })
+    const six = await readThreads(6)
+    expect(six).toMatchObject({ sizes: [5, 5], cost: 6, truncated: false })
+    expect(six.nodes).toEqual([0, 1, 2, 3, 4, 5])
+  })
+
+  test('une PR de 1 800 fils reste lisible dans le quota horaire de 1 000 points', async () => {
+    const large = await readThreads(1800)
+    expect(large.nodes).toEqual(Array.from({ length: 1800 }, (_, i) => i))
+    expect(large).toMatchObject({ truncated: false, cost: 918 })
+  })
+
+  test('le plafond reste de 2 000 entrées, et une liste plus longue est signalée', async () => {
+    expect(await readThreads(2000)).toMatchObject({ truncated: false })
+    const over = await readThreads(2001)
+    expect(over.truncated).toBe(true)
+    expect(over.nodes).toHaveLength(2000)
+  })
 })
 
 describe('Relecture indépendante hors vérification', () => {
