@@ -1,0 +1,104 @@
+#### Article R163-3|LEGIARTI000006680087
+
+Le fait, pour toute personne chargée à un titre quelconque de la direction ou de l'administration d'un établissement de crédit, ou d'un des établissements ou services mentionnés à l'article L. 518-1 du code monétaire et financier, à l'exception du Trésor public, de facturer à un client pour ses opérations de paiement électronique en euros ou ses virements en euros d'un montant maximum de 50 000 euros opérés entre deux Etats membres des frais différents de ceux que l'établissement ou le service en cause lui facture pour des opérations nationales en euros à l'intérieur du territoire de l'Etat membre, de même nature et de même montant, pour lesquelles il dispose des mêmes renseignements, est puni de l'amende prévue pour les contraventions de 1re classe.
+
+Interface `FraisOpérationsTransfrontalières@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération FraisOpérationsTransfrontalièresQualitéAuteur:
+  -- DirectionOuAdministrationÉtablissementDeCrédit
+  -- DirectionOuAdministrationÉtablissementL518_1HorsTrésorPublic
+  -- AutrePersonne
+
+déclaration énumération FraisOpérationsTransfrontalièresNatureOpération:
+  -- PaiementÉlectronique
+  -- Virement
+  -- Autre
+
+déclaration énumération FraisOpérationsTransfrontalièresLectureDifférence:
+  -- TouteDifférence
+  -- SeulementFraisSupérieurs
+
+déclaration champ d'application FraisOpérationsTransfrontalières:
+  entrée date_d_application contenu date
+  entrée qualité_de_l_auteur contenu FraisOpérationsTransfrontalièresQualitéAuteur
+  entrée nature_de_l_opération contenu FraisOpérationsTransfrontalièresNatureOpération
+  entrée opération_en_euros contenu booléen
+  entrée opération_entre_deux_États_membres contenu booléen
+  entrée montant_de_l_opération contenu argent
+  entrée frais_facturés_pour_l_opération contenu argent
+  entrée montant_de_l_opération_nationale contenu argent
+  entrée frais_facturés_pour_l_opération_nationale contenu argent
+  entrée nature_de_l_opération_nationale_identique contenu booléen
+  entrée opération_nationale_en_euros contenu booléen
+  entrée opération_nationale_facturée_par_le_même_établissement_ou_service contenu booléen
+  entrée opération_nationale_sur_le_territoire_de_l_État_membre contenu booléen
+  entrée appréciation_mêmes_renseignements_disponibles contenu booléen
+  entrée lecture_de_la_différence_de_frais contenu FraisOpérationsTransfrontalièresLectureDifférence
+  résultat contravention_constituée contenu booléen
+```
+
+```catala
+# LEGIARTI000006680087
+déclaration seuil_montant_maximum_opération contenu argent égal à 50000 €
+```
+
+```catala
+champ d'application FraisOpérationsTransfrontalières:
+  assertion date_d_application >= |2006-01-01|
+
+  définition contravention_constituée égal à
+    si
+      (selon qualité_de_l_auteur sont
+        -- DirectionOuAdministrationÉtablissementDeCrédit alors vrai
+        -- DirectionOuAdministrationÉtablissementL518_1HorsTrésorPublic alors vrai
+        -- AutrePersonne alors faux)
+      et (selon nature_de_l_opération sont
+        -- PaiementÉlectronique alors vrai
+        -- Virement alors vrai
+        -- Autre alors faux)
+      et opération_en_euros
+      et opération_entre_deux_États_membres
+      et montant_de_l_opération <= seuil_montant_maximum_opération
+      et nature_de_l_opération_nationale_identique
+      et opération_nationale_en_euros
+      et opération_nationale_facturée_par_le_même_établissement_ou_service
+      et opération_nationale_sur_le_territoire_de_l_État_membre
+      et appréciation_mêmes_renseignements_disponibles
+      et montant_de_l_opération_nationale = montant_de_l_opération
+      et (selon lecture_de_la_différence_de_frais sont
+        -- TouteDifférence alors
+             frais_facturés_pour_l_opération <> frais_facturés_pour_l_opération_nationale
+        -- SeulementFraisSupérieurs alors
+             frais_facturés_pour_l_opération > frais_facturés_pour_l_opération_nationale)
+    alors vrai
+    sinon faux
+```
+
+```catala
+#[test]
+champ d'application TestContraventionConstituée:
+  définition FraisOpérationsTransfrontalières.date_d_application égal à |2026-12-13|
+  définition FraisOpérationsTransfrontalières.qualité_de_l_auteur égal à DirectionOuAdministrationÉtablissementDeCrédit
+  définition FraisOpérationsTransfrontalières.nature_de_l_opération égal à Virement
+  définition FraisOpérationsTransfrontalières.opération_en_euros égal à vrai
+  définition FraisOpérationsTransfrontalières.opération_entre_deux_États_membres égal à vrai
+  définition FraisOpérationsTransfrontalières.montant_de_l_opération égal à 50000 €
+  définition FraisOpérationsTransfrontalières.frais_facturés_pour_l_opération égal à 12 €
+  définition FraisOpérationsTransfrontalières.montant_de_l_opération_nationale égal à 50000 €
+  définition FraisOpérationsTransfrontalières.frais_facturés_pour_l_opération_nationale égal à 5 €
+  définition FraisOpérationsTransfrontalières.nature_de_l_opération_nationale_identique égal à vrai
+  définition FraisOpérationsTransfrontalières.opération_nationale_en_euros égal à vrai
+  définition FraisOpérationsTransfrontalières.opération_nationale_facturée_par_le_même_établissement_ou_service égal à vrai
+  définition FraisOpérationsTransfrontalières.opération_nationale_sur_le_territoire_de_l_État_membre égal à vrai
+  définition FraisOpérationsTransfrontalières.appréciation_mêmes_renseignements_disponibles égal à vrai
+  définition FraisOpérationsTransfrontalières.lecture_de_la_différence_de_frais égal à TouteDifférence
+  assertion FraisOpérationsTransfrontalières.contravention_constituée
+```
+
+Points à vérifier avant d'intégrer ce fichier :
+
+- **Non compilé.** Je n'ai lancé aucun outil. La syntaxe française des `selon … sont`, des comparaisons d'énumérations et du `#[test]` doit être validée avec le compilateur Catala 1.3.2 et corrigée si nécessaire.
+- **Fiche tronquée.** Le classement des alinéas s'arrête au milieu d'une phrase (« terme de comparais… »). Je n'ai donc pas la règle complète qu'elle fixe pour `SeulementFraisSupérieurs`. J'ai retenu « frais facturés strictement supérieurs à ceux de l'opération nationale », ce qui est une interprétation à confirmer. Pour `TouteDifférence`, j'ai retenu « frais différents », qui suit le texte officiel.
+- **Seuil inclus.** Le texte dit « d'un montant maximum de 50 000 euros » et la fiche précise « seuil inclus », d'où `<=`.
+- **Constante.** Une seule constante, citée `# LEGIARTI000006680087`, car le seuil de 50 000 € provient de cet article. Je n'ai pas créé de constante pour L. 518-1, qui est une référence de champ et non une valeur.

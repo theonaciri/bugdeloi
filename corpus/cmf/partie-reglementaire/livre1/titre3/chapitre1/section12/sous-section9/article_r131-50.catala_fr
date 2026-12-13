@@ -1,0 +1,82 @@
+#### Article R131-50|LEGIARTI000006679211
+
+Le tiré doit être en mesure de justifier, pendant deux ans, de la date à laquelle il a remis ou adressé les formules de chèque au titulaire du compte.
+
+Interface `MonnaieFinancierR131_50@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+```catala
+déclaration énumération MonnaieFinancierR131_50Remise:
+  -- DateConnue contenu date
+  -- AucuneRemise
+  -- DateInconnue
+
+déclaration énumération MonnaieFinancierR131_50Obligation:
+  -- Exigible
+  -- Échue
+  -- SansObjet
+  -- Indéterminée
+  -- ÀQualifier
+
+déclaration énumération MonnaieFinancierR131_50BorneDuJourAnniversaire:
+  -- DernierJourInclus
+  -- PremierJourExclu
+  -- ÀQualifier
+
+déclaration énumération MonnaieFinancierR131_50AnniversaireDu29Février:
+  -- DernierJourDeFévrier
+  -- PremierJourDeMars
+  -- ÀQualifier
+
+déclaration champ d'application MonnaieFinancierR131_50:
+  entrée date_d_application contenu date
+  entrée remise_la_plus_récente_des_formules contenu MonnaieFinancierR131_50Remise
+  entrée date_d_observation contenu date
+  entrée appréciation_borne_du_jour_anniversaire contenu MonnaieFinancierR131_50BorneDuJourAnniversaire
+  entrée appréciation_anniversaire_du_29_février contenu MonnaieFinancierR131_50AnniversaireDu29Février
+  résultat obligation_de_preuve contenu MonnaieFinancierR131_50Obligation
+```
+
+```catala
+# LEGIARTI000006679211 : version applicable à compter du 2006-09-07
+déclaration constante date_de_début_d_application contenu date égal à |2006-09-07|
+
+# LEGIARTI000006679211 : « pendant deux ans »
+déclaration constante durée_de_justification contenu durée égal à 2 ans
+
+déclaration champ d'application MonnaieFinancierR131_50:
+  assertion date_d_application >= |2006-09-07|
+
+  # LEGIARTI000006679211 : « remis ou adressé » (date de remise ou d'envoi)
+  # TODO juridique : borne du jour anniversaire, tranchée en appréciation
+  définition obligation_de_preuve égal à
+    si remise_la_plus_récente_des_formules = AucuneRemise alors SansObjet
+    sinon si remise_la_plus_récente_des_formules = DateInconnue alors Indéterminée
+    sinon
+      # Lecture de l'anniversaire d'une remise du 29 février (année d'échéance non bissextile)
+      si est_29_février(remise) et année_non_bissextile(échéance)
+        et appréciation_anniversaire_du_29_février = ÀQualifier alors ÀQualifier
+      sinon si date_d_observation < échéance alors Exigible
+      sinon si date_d_observation = échéance alors
+        si appréciation_borne_du_jour_anniversaire = DernierJourInclus alors Exigible
+        sinon si appréciation_borne_du_jour_anniversaire = PremierJourExclu alors Échue
+        sinon ÀQualifier
+      sinon Échue
+
+#[test]
+champ d'application TestRemise29FévrierPremierJourDeMars:
+  définition remise_la_plus_récente_des_formules égal à DateConnue |2024-02-29|
+  définition date_d_observation égal à |2026-03-01|
+  définition date_d_application égal à |2026-03-01|
+  définition appréciation_borne_du_jour_anniversaire égal à DernierJourInclus
+  définition appréciation_anniversaire_du_29_février égal à PremierJourDeMars
+  assertion obligation_de_preuve = Exigible
+
+#[test]
+champ d'application TestSansRemise:
+  définition remise_la_plus_récente_des_formules égal à AucuneRemise
+  définition date_d_observation égal à |2026-03-01|
+  définition date_d_application égal à |2026-03-01|
+  définition appréciation_borne_du_jour_anniversaire égal à DernierJourInclus
+  définition appréciation_anniversaire_du_29_février égal à PremierJourDeMars
+  assertion obligation_de_preuve = SansObjet
+```

@@ -1,0 +1,110 @@
+#### Article L642-3|LEGIARTI000006661806
+
+Est puni d'un emprisonnement de deux ans et d'une amende de 300 000 euros le fait, pour toute personne, de mettre obstacle aux mesures de séquestre ou de ne pas respecter l'interdiction temporaire d'activité professionnelle prononcées en application de l'article L. 621-13. Est puni d'un emprisonnement de deux ans et d'une amende de 75 000 euros le fait, pour toute personne, de ne pas consigner la somme fixée par le juge, en application de l'article L. 621-13, dans le délai de quarante-huit heures suivant la date à laquelle la décision est devenue exécutoire.
+
+Interface `RepressionL642_3@v1`. Version applicable à compter du 2003-08-02, sans date de fin connue.
+
+```catala
+déclaration champ d'application RepressionL642_3:
+  entrée date_d_application contenu date
+  entrée obstacle_aux_mesures_de_séquestre contenu booléen
+  entrée respect_de_l_interdiction_temporaire_d_activité_professionnelle contenu booléen
+  entrée somme_fixée_par_le_juge contenu optionnel de argent
+  entrée date_à_laquelle_la_décision_est_devenue_exécutoire contenu optionnel de date
+  entrée somme_consignée contenu optionnel de argent
+  entrée date_de_consignation contenu optionnel de date
+  résultat infraction_mise_en_obstacle_ou_non_respect_constituée contenu booléen
+  résultat emprisonnement_encouru_mise_en_obstacle_ou_non_respect contenu durée
+  résultat amende_encourue_mise_en_obstacle_ou_non_respect contenu argent
+  résultat échéance_de_consignation contenu optionnel de date
+  résultat consignation_complète contenu optionnel de booléen
+  résultat consignation_dans_le_délai contenu optionnel de booléen
+  résultat infraction_défaut_de_consignation_constituée contenu optionnel de booléen
+  résultat emprisonnement_encouru_défaut_de_consignation contenu durée
+  résultat amende_encourue_défaut_de_consignation contenu argent
+```
+
+```catala
+champ d'application RepressionL642_3:
+
+  assertion date_d_application >= |2003-08-02|
+
+  # LEGIARTI000006661806
+  définition infraction_mise_en_obstacle_ou_non_respect_constituée égal à
+    obstacle_aux_mesures_de_séquestre
+    ou (non respect_de_l_interdiction_temporaire_d_activité_professionnelle)
+
+  # LEGIARTI000006661806
+  définition emprisonnement_encouru_mise_en_obstacle_ou_non_respect égal à
+    si infraction_mise_en_obstacle_ou_non_respect_constituée
+    alors 2 an
+    sinon 0 jour
+
+  # LEGIARTI000006661806
+  définition amende_encourue_mise_en_obstacle_ou_non_respect égal à
+    si infraction_mise_en_obstacle_ou_non_respect_constituée
+    alors 300000 €
+    sinon 0 €
+
+  # LEGIARTI000006661806
+  définition échéance_de_consignation égal à
+    filtre date_à_laquelle_la_décision_est_devenue_exécutoire avec pattern
+    | aucun alors aucun
+    | contenu d alors contenu (d + 2 jour)
+
+  # LEGIARTI000006661806
+  définition consignation_complète égal à
+    filtre somme_fixée_par_le_juge avec pattern
+    | aucun alors aucun
+    | contenu f alors
+      (filtre somme_consignée avec pattern
+       | aucun alors aucun
+       | contenu c alors contenu (c >= f))
+
+  # LEGIARTI000006661806
+  définition consignation_dans_le_délai égal à
+    filtre échéance_de_consignation avec pattern
+    | aucun alors aucun
+    | contenu e alors
+      (filtre date_de_consignation avec pattern
+       | aucun alors aucun
+       | contenu dc alors
+         (filtre consignation_complète avec pattern
+          | aucun alors aucun
+          | contenu cc alors contenu (cc et dc <= e)))
+
+  # LEGIARTI000006661806
+  définition infraction_défaut_de_consignation_constituée égal à
+    filtre consignation_dans_le_délai avec pattern
+    | aucun alors aucun
+    | contenu b alors contenu (non b)
+
+  # LEGIARTI000006661806
+  définition emprisonnement_encouru_défaut_de_consignation égal à
+    filtre infraction_défaut_de_consignation_constituée avec pattern
+    | aucun alors 0 jour
+    | contenu b alors si b alors 2 an sinon 0 jour
+
+  # LEGIARTI000006661806
+  définition amende_encourue_défaut_de_consignation égal à
+    filtre infraction_défaut_de_consignation_constituée avec pattern
+    | aucun alors 0 €
+    | contenu b alors si b alors 75000 € sinon 0 €
+```
+
+```catala
+#[test]
+champ d'application TestRepressionL642_3_obstacle:
+  définition RepressionL642_3.date_d_application égal à |2010-06-01|
+  définition RepressionL642_3.obstacle_aux_mesures_de_séquestre égal à vrai
+  définition RepressionL642_3.respect_de_l_interdiction_temporaire_d_activité_professionnelle égal à vrai
+  définition RepressionL642_3.somme_fixée_par_le_juge égal à aucun
+  définition RepressionL642_3.date_à_laquelle_la_décision_est_devenue_exécutoire égal à aucun
+  définition RepressionL642_3.somme_consignée égal à aucun
+  définition RepressionL642_3.date_de_consignation égal à aucun
+
+  assertion RepressionL642_3.infraction_mise_en_obstacle_ou_non_respect_constituée = vrai
+  assertion RepressionL642_3.emprisonnement_encouru_mise_en_obstacle_ou_non_respect = 2 an
+  assertion RepressionL642_3.amende_encourue_mise_en_obstacle_ou_non_respect = 300000 €
+  assertion RepressionL642_3.échéance_de_consignation = aucun
+```

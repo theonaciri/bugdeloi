@@ -1,0 +1,56 @@
+#### Article R163-1|LEGIARTI000006680064
+
+Le fait d'exiger ou de provoquer, par quelque moyen que ce soit, directement ou indirectement, pour le paiement d'une somme supérieure à 15 euros, la remise d'un ou plusieurs chèques d'un montant inférieur ou égal à 15 euros est puni de l'amende prévue pour les contraventions de la 5e classe. La récidive de la contravention prévue au présent article est réprimée conformément à l'article 132-11 du code pénal.
+
+Interface `ChèquesPetitsMontants@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+```catala
+déclaration champ d'application ChèquesPetitsMontants:
+  entrée date_d_application contenu date
+  entrée somme_à_payer contenu argent
+  entrée montants_des_chèques_remis contenu liste de argent
+  entrée remise_exigée_ou_provoquée contenu booléen
+  résultat contravention_constituée contenu booléen
+  résultat nombre_de_chèques_au_plus_15_euros contenu entier
+```
+
+```catala
+# Article R163-1 : seuil de la somme à payer (supérieure à 15 euros)
+règle seuil_somme contenu argent égal à 15,00 €
+
+# Article R163-1 : seuil du montant de chaque chèque (inférieur ou égal à 15 euros)
+règle seuil_chèque contenu argent égal à 15,00 €
+
+champ d'application ChèquesPetitsMontants:
+  assertion date_d_application >= |2006-01-01|
+
+  # Article R163-1, alinéa 1, première phrase : le seuil qualifie chaque chèque, non leur total
+  définition nombre_de_chèques_au_plus_15_euros égal à
+    nombre de (filtre montants_des_chèques_remis selon (fun montant -> montant <= seuil_chèque))
+
+  # Article R163-1, alinéa 1, première phrase : constitution de la contravention
+  définition contravention_constituée égal à
+    somme_à_payer > seuil_somme
+    et remise_exigée_ou_provoquée
+    et nombre_de_chèques_au_plus_15_euros >= 1
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPaiementDeuxChèques:
+  résultat contravention_constituée
+  résultat nombre_de_chèques_au_plus_15_euros
+
+champ d'application TestPaiementDeuxChèques:
+  définition ChèquesPetitsMontants.date_d_application égal à |2026-12-13|
+  définition ChèquesPetitsMontants.somme_à_payer égal à 100,00 €
+  définition ChèquesPetitsMontants.montants_des_chèques_remis égal à [10,00 €; 20,00 €]
+  définition ChèquesPetitsMontants.remise_exigée_ou_provoquée égal à vrai
+
+  assertion ChèquesPetitsMontants.contravention_constituée
+  assertion ChèquesPetitsMontants.nombre_de_chèques_au_plus_15_euros = 1
+```
+
+```catala
+# Syntaxe non vérifiée par le compilateur Catala 1.3.2 : à valider avant publication.
+```

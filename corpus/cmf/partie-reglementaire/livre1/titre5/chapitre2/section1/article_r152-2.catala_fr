@@ -1,0 +1,87 @@
+#### Article R152-2|LEGIARTI000006679782
+
+Les résidents déclarent à la Banque de France les éléments statistiques nécessaires à la connaissance de la position extérieure de la France, lorsque l'encours de leurs biens et créances à l'étranger ou de leurs dettes envers l'étranger excède un montant fixé par arrêté du ministre chargé de l'économie.
+
+Interface `DéclarationStatistiqueRésidents@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération DéclarationStatistiqueRésidentsRésidence:
+  -- Résident
+  -- NonRésident
+  -- RésidenceÀQualifier
+
+déclaration énumération DéclarationStatistiqueRésidentsAssiette:
+  -- ChaqueCatégorieSéparément
+  -- SommeDesDeuxCatégories
+  -- AssietteÀQualifier
+
+déclaration énumération DéclarationStatistiqueRésidentsIssue:
+  -- DéclarationRequise
+  -- DéclarationNonRequise
+  -- HorsChampNonRésident
+  -- ÀQualifier
+
+déclaration champ d'application DéclarationStatistiqueRésidents:
+  entrée date_d_application contenu date
+  entrée appréciation_résidence contenu DéclarationStatistiqueRésidentsRésidence
+  entrée encours_des_biens_et_créances_à_l_étranger contenu argent
+  entrée encours_des_dettes_envers_l_étranger contenu argent
+  entrée montant_fixé_par_arrêté_du_ministre contenu optionnel de argent
+  entrée appréciation_assiette_du_seuil contenu DéclarationStatistiqueRésidentsAssiette
+  résultat déclaration_statistique_requise contenu DéclarationStatistiqueRésidentsIssue
+```
+
+```catala
+champ d'application DéclarationStatistiqueRésidents:
+
+  # LEGIARTI000006679782
+  assertion date_d_application >= |2005-08-25|
+
+  # LEGIARTI000006679782
+  règle déclaration_statistique_requise
+    sous condition appréciation_résidence égal à DéclarationStatistiqueRésidentsRésidence.NonRésident
+    conséquence égal à DéclarationStatistiqueRésidentsIssue.HorsChampNonRésident
+
+  règle déclaration_statistique_requise
+    sous condition appréciation_résidence égal à DéclarationStatistiqueRésidentsRésidence.RésidenceÀQualifier
+    conséquence égal à DéclarationStatistiqueRésidentsIssue.ÀQualifier
+
+  règle déclaration_statistique_requise
+    sous condition montant_fixé_par_arrêté_du_ministre est Absent
+    conséquence égal à DéclarationStatistiqueRésidentsIssue.ÀQualifier
+
+  règle déclaration_statistique_requise
+    sous condition appréciation_assiette_du_seuil égal à DéclarationStatistiqueRésidentsAssiette.ChaqueCatégorieSéparément
+    conséquence égal à
+      si max(encours_des_biens_et_créances_à_l_étranger, encours_des_dettes_envers_l_étranger) > montant_fixé_par_arrêté_du_ministre
+      alors DéclarationStatistiqueRésidentsIssue.DéclarationRequise
+      sinon DéclarationStatistiqueRésidentsIssue.DéclarationNonRequise
+
+  règle déclaration_statistique_requise
+    sous condition appréciation_assiette_du_seuil égal à DéclarationStatistiqueRésidentsAssiette.SommeDesDeuxCatégories
+    conséquence égal à
+      si encours_des_biens_et_créances_à_l_étranger + encours_des_dettes_envers_l_étranger > montant_fixé_par_arrêté_du_ministre
+      alors DéclarationStatistiqueRésidentsIssue.DéclarationRequise
+      sinon DéclarationStatistiqueRésidentsIssue.DéclarationNonRequise
+
+  règle déclaration_statistique_requise
+    sous condition appréciation_assiette_du_seuil égal à DéclarationStatistiqueRésidentsAssiette.AssietteÀQualifier
+    conséquence égal à
+      si (max(encours_des_biens_et_créances_à_l_étranger, encours_des_dettes_envers_l_étranger) > montant_fixé_par_arrêté_du_ministre)
+         = (encours_des_biens_et_créances_à_l_étranger + encours_des_dettes_envers_l_étranger > montant_fixé_par_arrêté_du_ministre)
+      alors (si max(encours_des_biens_et_créances_à_l_étranger, encours_des_dettes_envers_l_étranger) > montant_fixé_par_arrêté_du_ministre
+             alors DéclarationStatistiqueRésidentsIssue.DéclarationRequise
+             sinon DéclarationStatistiqueRésidentsIssue.DéclarationNonRequise)
+      sinon DéclarationStatistiqueRésidentsIssue.ÀQualifier
+
+#[test]
+champ d'application TestAssietteDivergente:
+  définition DéclarationStatistiqueRésidents.date_d_application égal à |2005-08-25|
+  définition DéclarationStatistiqueRésidents.appréciation_résidence égal à DéclarationStatistiqueRésidentsRésidence.Résident
+  définition DéclarationStatistiqueRésidents.encours_des_biens_et_créances_à_l_étranger égal à 60000 €
+  définition DéclarationStatistiqueRésidents.encours_des_dettes_envers_l_étranger égal à 70000 €
+  définition DéclarationStatistiqueRésidents.montant_fixé_par_arrêté_du_ministre égal à Présent(100000 €)
+  définition DéclarationStatistiqueRésidents.appréciation_assiette_du_seuil égal à DéclarationStatistiqueRésidentsAssiette.AssietteÀQualifier
+  # Lectures divergentes (non-requise / requise) : issue ÀQualifier
+  assertion déclaration_statistique_requise égal à DéclarationStatistiqueRésidentsIssue.ÀQualifier
+```

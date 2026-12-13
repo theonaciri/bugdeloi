@@ -1,0 +1,67 @@
+#### Article R144-2|LEGIARTI000006679614
+
+Les dépenses d'investissement ne peuvent être imputées que sur des réserves préalablement constituées.
+
+Interface `ImputationDepensesInvestissementReserves@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration champ d'application ImputationDepensesInvestissementReserves:
+  entrée date_d_application contenu date
+  entrée dépense_d_investissement contenu argent
+  entrée réserves_disponibles_constituées contenu argent
+  entrée date_de_constitution_des_réserves contenu date
+  entrée date_de_la_dépense contenu date
+  résultat réserves_constituées_préalablement contenu booléen
+  résultat montant_imputable_sur_réserves contenu argent
+  résultat imputation_intégrale_possible contenu booléen
+```
+
+```catala
+champ d'application ImputationDepensesInvestissementReserves:
+  # Article R144-2 (LEGIARTI000006679614) : version applicable à compter du 2005-08-25
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R144-2 : « préalablement constituées » = date de constitution strictement antérieure à la date de la dépense (lecture (a) retenue ; égalité de dates = non préalable)
+  règle réserves_constituées_préalablement =
+    date_de_constitution_des_réserves < date_de_la_dépense
+
+  # Article R144-2 : si les réserves sont préalables, imputation plafonnée au solde disponible
+  règle montant_imputable_sur_réserves =
+    si réserves_constituées_préalablement
+    alors Argent.min dépense_d_investissement réserves_disponibles_constituées
+    sinon 0 €
+
+  # Article R144-2 : imputation intégrale possible seulement si les réserves sont préalables et suffisantes
+  règle imputation_intégrale_possible =
+    réserves_constituées_préalablement
+    et dépense_d_investissement <= réserves_disponibles_constituées
+```
+
+```catala
+#[test]
+champ d'application TestReservesAnterieuresSuffisantes:
+  # Article R144-2 : réserves constituées le 2026-01-15, dépense le 2026-03-01
+  définition ImputationDepensesInvestissementReserves.date_d_application égal à |2005-08-25|
+  définition ImputationDepensesInvestissementReserves.date_de_constitution_des_réserves égal à |2026-01-15|
+  définition ImputationDepensesInvestissementReserves.date_de_la_dépense égal à |2026-03-01|
+  définition ImputationDepensesInvestissementReserves.réserves_disponibles_constituées égal à 10000 €
+  définition ImputationDepensesInvestissementReserves.dépense_d_investissement égal à 4000 €
+
+  assertion ImputationDepensesInvestissementReserves.réserves_constituées_préalablement
+  assertion ImputationDepensesInvestissementReserves.montant_imputable_sur_réserves = 4000 €
+  assertion ImputationDepensesInvestissementReserves.imputation_intégrale_possible
+```
+
+```catala
+#[test]
+champ d'application TestMemeDateNonPrealable:
+  # Article R144-2 : cas d'ambiguïté, réserves constituées le jour même de la dépense (lecture stricte)
+  définition ImputationDepensesInvestissementReserves.date_d_application égal à |2005-08-25|
+  définition ImputationDepensesInvestissementReserves.date_de_constitution_des_réserves égal à |2026-03-01|
+  définition ImputationDepensesInvestissementReserves.date_de_la_dépense égal à |2026-03-01|
+  définition ImputationDepensesInvestissementReserves.réserves_disponibles_constituées égal à 10000 €
+  définition ImputationDepensesInvestissementReserves.dépense_d_investissement égal à 4000 €
+
+  assertion non ImputationDepensesInvestissementReserves.réserves_constituées_préalablement
+  assertion ImputationDepensesInvestissementReserves.montant_imputable_sur_réserves = 0 €
+```

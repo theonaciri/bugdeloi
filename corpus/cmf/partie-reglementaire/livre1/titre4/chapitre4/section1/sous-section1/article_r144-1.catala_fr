@@ -1,0 +1,78 @@
+#### Article R144-1|LEGIARTI000006679610
+
+Un budget de dépenses et un état prévisionnel de recettes sont préparés pour chaque exercice. Ils sont communiqués aux membres du conseil général, au censeur et à son suppléant deux semaines au moins avant la date de la séance au cours de laquelle le conseil général doit délibérer. Des états prévisionnels et des budgets rectificatifs peuvent être, en cas de besoin, établis et délibérés dans les mêmes conditions en cours d'exercice.
+
+Interface `CommunicationBudgetBanqueDeFrance@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération CommunicationBudgetBanqueDeFranceDestinataire:
+  -- MembresDuConseilGénéral
+  -- Censeur
+  -- SuppléantDuCenseur
+
+déclaration énumération CommunicationBudgetBanqueDeFranceDocument:
+  -- BudgetDeDépenses
+  -- ÉtatPrévisionnelDeRecettes
+
+déclaration structure CommunicationBudgetBanqueDeFranceRectificatif:
+  donnée document contenu CommunicationBudgetBanqueDeFranceDocument
+  donnée date_de_la_séance contenu date
+  donnée date_de_communication contenu date
+  donnée destinataires_informés contenu liste de CommunicationBudgetBanqueDeFranceDestinataire
+
+déclaration champ d'application CommunicationBudgetBanqueDeFrance:
+  entrée date_d_application contenu date
+  entrée date_de_la_séance_du_conseil_général contenu date
+  entrée date_de_communication_du_budget_de_dépenses contenu date
+  entrée date_de_communication_de_l_état_prévisionnel_de_recettes contenu date
+  entrée destinataires_informés_du_budget_de_dépenses contenu liste de CommunicationBudgetBanqueDeFranceDestinataire
+  entrée destinataires_informés_de_l_état_prévisionnel_de_recettes contenu liste de CommunicationBudgetBanqueDeFranceDestinataire
+  entrée communications_rectificatives contenu liste de CommunicationBudgetBanqueDeFranceRectificatif
+  résultat communication_régulière contenu booléen
+  résultat nombre_de_jours_d_avance contenu entier
+
+# Article R144-1 (Code monétaire et financier), LEGIARTI000006679610 : « deux semaines au moins avant la séance »
+déclaration délai_minimal_en_jours contenu entier égal à 14
+
+# Article R144-1 (Code monétaire et financier), LEGIARTI000006679610 : destinataires obligatoires
+déclaration destinataires_obligatoires contenu liste de CommunicationBudgetBanqueDeFranceDestinataire égal à
+  [MembresDuConseilGénéral; Censeur; SuppléantDuCenseur]
+
+champ d'application CommunicationBudgetBanqueDeFrance:
+  assertion date_d_application >= |2005-08-25|
+
+  # Fait de gestion : la différence de dates est exprimée en jours (opérateur à vérifier dans la bibliothèque Catala 1.3.2)
+  définition nombre_de_jours_d_avance égal à
+    soit jours_budget égal à
+      (date_de_la_séance_du_conseil_général -- date_de_communication_du_budget_de_dépenses) dans
+    soit jours_etat égal à
+      (date_de_la_séance_du_conseil_général -- date_de_communication_de_l_état_prévisionnel_de_recettes) dans
+    si jours_budget <= jours_etat alors jours_budget sinon jours_etat
+
+  # Article R144-1 : communication régulière des deux documents initiaux, puis de chaque rectificatif
+  définition communication_régulière égal à
+    soit budget_ok égal à
+      (nombre_de_jours_d_avance_budget >= délai_minimal_en_jours
+        et destinataires_obligatoires inclus dans destinataires_informés_du_budget_de_dépenses) dans
+    soit etat_ok égal à
+      (nombre_de_jours_d_avance_etat >= délai_minimal_en_jours
+        et destinataires_obligatoires inclus dans destinataires_informés_de_l_état_prévisionnel_de_recettes) dans
+    soit rectificatifs_ok égal à
+      (pour tout r dans communications_rectificatives,
+        (date_de_la_séance_du_conseil_général -- r.date_de_communication) >= délai_minimal_en_jours
+        et destinataires_obligatoires inclus dans r.destinataires_informés) dans
+    budget_ok et etat_ok et rectificatifs_ok
+
+#[test]
+champ d'application TestCommunicationRégulière:
+  sous-champ c champ d'application CommunicationBudgetBanqueDeFrance
+  définition c.date_d_application égal à |2005-08-25|
+  définition c.date_de_la_séance_du_conseil_général égal à |2026-03-01|
+  définition c.date_de_communication_du_budget_de_dépenses égal à |2026-02-10|
+  définition c.date_de_communication_de_l_état_prévisionnel_de_recettes égal à |2026-02-15|
+  définition c.destinataires_informés_du_budget_de_dépenses égal à destinataires_obligatoires
+  définition c.destinataires_informés_de_l_état_prévisionnel_de_recettes égal à destinataires_obligatoires
+  définition c.communications_rectificatives égal à []
+  assertion c.communication_régulière
+  assertion c.nombre_de_jours_d_avance = 14
+```

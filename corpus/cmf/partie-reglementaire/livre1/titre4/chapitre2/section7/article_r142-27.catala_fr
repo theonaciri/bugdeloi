@@ -1,0 +1,70 @@
+#### Article R142-27|LEGIARTI000006679600
+
+L'observatoire adopte un règlement intérieur à la majorité absolue de ses membres. Ce règlement prévoit la fréquence des réunions, qui ne peut être inférieure à deux réunions par an. L'observatoire est convoqué par son président. Ses réunions ne sont pas publiques. Il remet, chaque année, au ministre chargé de l'économie, ainsi qu'au Parlement, un rapport adopté à la majorité absolue de ses membres. Ce rapport est rendu public dans les deux mois suivant sa remise.
+
+Interface `ObservatoireSecuriteMoyensPaiement@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration champ d'application ObservatoireSecuriteMoyensPaiement:
+  entrée date_d_application contenu date
+  entrée nombre_de_membres contenu entier
+  entrée voix_pour_adoption_du_règlement_intérieur contenu entier
+  entrée voix_pour_adoption_du_rapport_annuel contenu entier
+  entrée nombre_de_réunions_par_an_prévu_par_le_règlement contenu entier
+  entrée date_de_remise_du_rapport_annuel contenu date
+  résultat règlement_intérieur_adopté contenu booléen
+  résultat rapport_annuel_adopté contenu booléen
+  résultat fréquence_des_réunions_conforme contenu booléen
+  résultat date_limite_de_publication_du_rapport contenu date
+```
+
+```catala
+# LEGIARTI000006679600
+# Majorité absolue : plus de la moitié des membres, présents ou non.
+constante facteur_majorité_absolue égal à 2
+
+# LEGIARTI000006679600
+# Fréquence minimale de réunions par an prévue par le règlement.
+constante minimum_réunions_par_an égal à 2
+
+# LEGIARTI000006679600
+# Délai de publication du rapport, en mois calendaires, jour limite inclus.
+constante délai_publication_en_mois égal à 2
+
+champ d'application ObservatoireSecuriteMoyensPaiement:
+  assertion date_d_application >= |2005-08-25|
+
+  définition règlement_intérieur_adopté égal à
+    facteur_majorité_absolue * voix_pour_adoption_du_règlement_intérieur > nombre_de_membres
+
+  définition fréquence_des_réunions_conforme égal à
+    nombre_de_réunions_par_an_prévu_par_le_règlement >= minimum_réunions_par_an
+
+  définition rapport_annuel_adopté égal à
+    facteur_majorité_absolue * voix_pour_adoption_du_rapport_annuel > nombre_de_membres
+
+  définition date_limite_de_publication_du_rapport égal à
+    Date.ajout_arrondi_inférieur date_de_remise_du_rapport_annuel, délai_publication_en_mois mois
+```
+
+```catala
+#[test]
+champ d'application Test_adoption_majorité_absolue_atteinte:
+  définition ObservatoireSecuriteMoyensPaiement.date_d_application égal à |2005-08-25|
+  définition ObservatoireSecuriteMoyensPaiement.nombre_de_membres égal à 10
+  définition ObservatoireSecuriteMoyensPaiement.voix_pour_adoption_du_règlement_intérieur égal à 6
+  définition ObservatoireSecuriteMoyensPaiement.voix_pour_adoption_du_rapport_annuel égal à 5
+  définition ObservatoireSecuriteMoyensPaiement.nombre_de_réunions_par_an_prévu_par_le_règlement égal à 2
+  définition ObservatoireSecuriteMoyensPaiement.date_de_remise_du_rapport_annuel égal à |2026-12-31|
+  assertion ObservatoireSecuriteMoyensPaiement.règlement_intérieur_adopté
+  assertion non ObservatoireSecuriteMoyensPaiement.rapport_annuel_adopté
+  assertion ObservatoireSecuriteMoyensPaiement.fréquence_des_réunions_conforme
+  assertion ObservatoireSecuriteMoyensPaiement.date_limite_de_publication_du_rapport = |2027-02-28|
+```
+
+Notes de traduction :
+- Vote : la règle `2 × voix > nombre_de_membres` compte les membres absents ou abstenus contre l'adoption. Dans le test, 5 voix sur 10 membres ne suffisent pas (`10 > 10` est faux).
+- Délai : remise le 31 décembre 2026, la limite retenue est le 28 février 2027 (lecture (a) de la fiche, `Date.ajout_arrondi_inférieur`). Le 2027 n'étant pas bissextile, la limite tombe le 28.
+- Hors périmètre, non codés : convocation par le président, non-publicité des réunions, destinataires de la remise, date effective de publication.
+
+Je n'ai pas compilé ce code (aucun outil autorisé). Les noms de fonctions de date (`Date.ajout_arrondi_inférieur`) et la syntaxe exacte des tests (`#[test]` sur un champ d'application) sont repris de la fiche et de mon usage habituel de Catala ; à vérifier avec `catala` 1.3.2 avant livraison.
