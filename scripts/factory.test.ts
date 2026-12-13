@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { buildSkeletonHeader, inferFamily, isQuotaError, parseModelSpec } from './factory.ts'
+import {
+  buildSkeletonHeader,
+  extractSections,
+  groupByFamilyModel,
+  inferFamily,
+  isQuotaError,
+  parseModelSpec,
+} from './factory.ts'
 
 describe('scripts/factory.ts', () => {
   test('infère correctement la famille de chaque fournisseur/modèle', () => {
@@ -26,7 +33,29 @@ describe('scripts/factory.ts', () => {
     expect(isQuotaError('Free usage limit reached. Connect a provider')).toBe(true)
     expect(isQuotaError("You've hit your weekly limit · resets 5pm")).toBe(true)
     expect(isQuotaError('Claude API rate limit reached.')).toBe(true)
+    expect(isQuotaError('Error: Upstream request failed: Model is unavailable.')).toBe(true)
     expect(isQuotaError('syntax error in catala block')).toBe(false)
+  })
+
+  test('nettoie les codes ANSI et le pied de page opencode dans extractSections', () => {
+    const raw =
+      '\x1b[32mIntro\x1b[0m\n## Interface proposée\n\nHors périmètre.\n\n## Classement des alinéas\n\n- Alinéa 1 : hors périmètre.\n> build · muse-ember-1.1-free\n'
+    expect(extractSections(raw)).toBe(
+      '## Interface proposée\n\nHors périmètre.\n\n## Classement des alinéas\n\n- Alinéa 1 : hors périmètre.',
+    )
+  })
+
+  test('regroupe les fiches par (famille, modèle) pour garantir 1 seul BugDeLoi-Family par commit', () => {
+    const m1 = parseModelSpec('opencode:opencode/muse-ember-1.1-free')
+    const m2 = parseModelSpec('opencode:opencode/subq-savant-1.4-free')
+    const grouped = groupByFamilyModel([
+      { id: 1, writer: m1 },
+      { id: 2, writer: m2 },
+      { id: 3, writer: m1 },
+    ])
+    expect(grouped.size).toBe(2)
+    expect(grouped.get('meta\0opencode/muse-ember-1.1-free')?.map((x) => x.id)).toEqual([1, 3])
+    expect(grouped.get('local-autre\0opencode/subq-savant-1.4-free')?.map((x) => x.id)).toEqual([2])
   })
 
   test('génère un en-tête LEGI LF propre conforme au format des fiches', () => {
