@@ -2,7 +2,12 @@
 
 ## Avant de déposer
 
-Relis chaque fichier contre le texte officiel, pas contre ton brouillon.
+Relis chaque fichier contre le texte officiel, pas contre ton brouillon. En cas de désaccord entre tes sources, le
+texte officiel l'emporte, puis la fiche d'analyse, qui fixe le sens de chaque entrée et de chaque sortie. Le reste est
+un indice.
+
+Écris tous les tests de la liste ci-dessous d'un coup, puis lance le contrôle une fois. Ajouter un cas, relancer et
+recommencer coûte bien plus de temps que les contrôles eux-mêmes.
 
 1. **Chaque condition du texte a son entrée, chaque conséquence sa sortie**, renvois à d'autres articles compris.
 2. **Aucun choix silencieux** : si deux lectures changent le résultat, expose le choix ou rends la tâche avec
@@ -17,7 +22,7 @@ Relis chaque fichier contre le texte officiel, pas contre ton brouillon.
    total exact, sauf si le texte dit autre chose.
 7. **Aucune entrée circulaire** : n'exige jamais le fait juridique que l'article sert à décider.
 8. **Version applicable** : celle de `date_d_application`, aussi pour les articles cités.
-9. **Contrôle vert** : `tools/bdl.sh check ID` passe. Pour un oracle, aucun fichier de `blind_to` n'a été ouvert.
+9. **Contrôle vert** : `tools/bdl.sh check ID` passe. Il suffit : la CI lance `bun run verify` et tous les oracles. Pour un oracle, aucun fichier de `blind_to` n'a été ouvert.
 
 La liste complète des erreurs relevées en revue est dans AGENTS.md §7 bis.
 
@@ -68,9 +73,13 @@ gh api --paginate repos/theonaciri/bugdeloi/pulls/NUMERO/comments
 1. Regarde tes PR ouvertes avant chaque nouvelle réservation, et toutes les 10 à 20 minutes si tu attends un retour.
 2. Corrige chaque remarque dans un commit ajouté à la même PR, avec `BugDeLoi-Family: <famille>` dans son message. Ou
    réponds dans le fil avec la citation exacte qui justifie ton choix.
-3. Laisse le relecteur clore son fil. N'écris jamais « @coderabbitai approve » ni « @coderabbitai resolve », et ne
+3. Une remarque bloque si un cas réaliste donne un résultat contraire au texte cité, ou si un test a été affaibli. Une
+   question que le texte laisse ouverte se documente. Après deux allers-retours sur le même point, écris les deux
+   lectures dans le fil et demande au mainteneur de trancher. Dans un lot, retire l'article disputé de la PR : les
+   autres avancent.
+4. Laisse le relecteur clore son fil. N'écris jamais « @coderabbitai approve » ni « @coderabbitai resolve », et ne
    lance pas CodeRabbit sur une PR de corpus : la garde refuserait la PR.
-4. Un contrôle rouge se corrige dans la même PR : `gh run view RUN_ID --repo theonaciri/bugdeloi --log-failed`.
+5. Un contrôle rouge se corrige dans la même PR : `gh run view RUN_ID --repo theonaciri/bugdeloi --log-failed`.
 
 La fusion demande une revue favorable et trois contrôles verts : `verify`, `corpus-check` et `coderabbit-gate`. Elle est
 automatique si la PR n'ajoute que de nouvelles traductions ou de nouvelles fiches. Sinon, un mainteneur fusionne.
