@@ -19,56 +19,90 @@ export interface Signature {
   outputs: { name: string; type: string }[]
 }
 
-/** Champ d'application déclaré par la fiche : le dernier du bloc, après les types qu'il utilise. */
-export function signature(block: string): Signature | null {
-  const heads = [...block.matchAll(/^déclaration\s+champ\s+d['’]application\s+([^\s:]+)\s*:/gm)]
-  const head = heads.at(-1)
-  if (!head?.[1]) return null
-  const body = block.slice(head.index + head[0].length).split(/^déclaration\s/m)[0] ?? ''
-  const fields = (keyword: string) =>
-    [...body.matchAll(new RegExp(`^\\s+${keyword}\\s+(\\S+)\\s+contenu\\s+([^#\\n]+)`, 'gm'))].map((m) => ({
-      name: m[1] as string,
-      type: (m[2] as string).trim(),
-    }))
-  return { scope: head[1], inputs: fields('entrée'), outputs: fields('résultat') }
+/** Champs d'application déclarés par la fiche, avec leurs entrées et leurs résultats. */
+export function signatures(block: string): Signature[] {
+  const parts = block.split(/^(?=déclaration\s)/m)
+  return parts.flatMap((part) => {
+    const scope = /^déclaration\s+champ\s+d['’]application\s+([^\s:]+)\s*:/.exec(part)?.[1]
+    if (!scope) return []
+    const fields = (keyword: string) =>
+      [...part.matchAll(new RegExp(`^\\s+${keyword}\\s+(\\S+)\\s+contenu\\s+([^#\\n]+)`, 'gm'))].map((m) => ({
+        name: m[1] as string,
+        type: (m[2] as string).trim(),
+      }))
+    return [{ scope, inputs: fields('entrée'), outputs: fields('résultat') }]
+  })
 }
 
 /** Valeurs laissées à écrire par le modèle. */
 const PLACEHOLDER = '??'
 
-export function template({ scope, inputs, outputs }: Signature): string {
-  const test = `Essai_${scope}`
-  return `${[
-    '```catala',
-    `champ d'application ${scope}:`,
-    "  # Suis la table des sorties de la fiche. Si un cas n'a pas de ligne dans la fiche, c'est la fiche qu'il faut",
-    "  # compléter, pas l'essai. `selon … sous forme` oblige à traiter chaque variante.",
-    ...outputs.map((o) => `  définition ${o.name} égal à ${PLACEHOLDER} # ${o.type}`),
-    '```',
-    '',
-    '```catala',
-    '#[test]',
-    `déclaration champ d'application ${test}:`,
-    `  cas1 champ d'application ${scope}`,
-    `champ d'application ${test}:`,
-    '  # Un cas par issue de la fiche, un par lecture ouverte, un par donnée inconnue, et chaque borne.',
-    ...inputs.map((i) => `  définition cas1.${i.name} égal à ${PLACEHOLDER} # ${i.type}`),
-    ...outputs.map((o) => `  assertion cas1.${o.name} = ${PLACEHOLDER} # ${o.type}`),
-    '```',
-  ].join('\n')}\n`
+const LITERALS: [RegExp, string][] = [
+  [/^optionnel de /, 'Absent, ou Présent contenu …'],
+  [/^liste de /, '[], ou [a; b]'],
+  [/^date$/, '|2026-01-31|'],
+  [/^booléen$/, 'vrai ou faux'],
+  [/^argent$/, '1 000 €'],
+  [/^entier$/, '3'],
+  [/^décimal$/, '0,25 ou 20%'],
+  [/^durée$/, '8 jour, 3 mois ou 2 an'],
+]
+
+function described(type: string): string {
+  const example = LITERALS.find(([pattern]) => pattern.test(type))?.[1]
+  return `# ${type}${example ? ` : ${example}` : ', une variante de la fiche'}`
 }
 
-/** Motifs de refus d'un essai avant de lancer Catala : un essai sans test ou sans assertion réussirait toujours. */
-export function trialErrors(trial: string): string[] {
+export function template(declared: Signature[]): string {
+  return declared
+    .map(({ scope, inputs, outputs }) =>
+      [
+        '```catala',
+        `champ d'application ${scope}:`,
+        "  # Suis le classement et les formules de la fiche. Si un cas n'y a pas de réponse, complète la fiche, pas",
+        "  # l'essai. `selon … sous forme` oblige à traiter chaque variante. Syntaxe : corpus/CATALA.md.",
+        ...outputs.map((o) => `  définition ${o.name} égal à ${PLACEHOLDER} ${described(o.type)}`),
+        '```',
+        '',
+        '```catala',
+        '#[test]',
+        `déclaration champ d'application Essai_${scope}:`,
+        `  cas1 champ d'application ${scope}`,
+        `champ d'application Essai_${scope}:`,
+        '  # Un cas par issue de la fiche, un par lecture ouverte, un par donnée inconnue, et chaque borne.',
+        ...inputs.map((i) => `  définition cas1.${i.name} égal à ${PLACEHOLDER} ${described(i.type)}`),
+        ...outputs.map((o) => `  assertion cas1.${o.name} = ${PLACEHOLDER} ${described(o.type)}`),
+        '```',
+        '',
+      ].join('\n'),
+    )
+    .join('\n')
+}
+
+/** Motifs de refus d'un essai avant de lancer Catala : il doit contrôler chaque résultat de la fiche. */
+export function trialErrors(trial: string, declared: Signature[]): string[] {
   const errors: string[] = []
-  const code = [...trial.matchAll(/^```catala\n([\s\S]*?)^```/gm)].map((m) => m[1]).join('\n')
-  const active = code.replace(/(?<!#\[test\].*)#(?!\[test\]).*/g, '')
-  if (!code) errors.push('aucun bloc ```catala : Catala ne compile que le contenu de ces blocs.')
-  else if (active.includes(PLACEHOLDER))
+  const code = [...trial.replace(/\r\n/g, '\n').matchAll(/^```catala[ \t]*\n([\s\S]*?)^```/gm)]
+    .map((m) => m[1])
+    .join('\n')
+  if (!code) return ['aucun bloc ```catala : Catala ne compile que le contenu de ces blocs.']
+  const active = code
+    .split('\n')
+    .map((line) => (/^\s*#\[test\]/.test(line) ? line : line.replace(/#.*/, '')))
+    .join('\n')
+  if (active.includes(PLACEHOLDER))
     errors.push(`il reste ${active.split(PLACEHOLDER).length - 1} valeur(s) « ${PLACEHOLDER} » à écrire.`)
-  if (code && !/^#\[test\]/m.test(code)) errors.push('aucun champ « #[test] » : rien ne serait contrôlé.')
-  if (code && !/^\s*assertion\s+\S/m.test(active))
-    errors.push('aucune assertion : le test réussirait toujours.')
+  if (!/^\s*#\[test\]/m.test(active)) errors.push('aucun champ « #[test] » : rien ne serait contrôlé.')
+  const asserted = new Set(
+    [
+      ...active.matchAll(
+        /^\s*assertion\b([\s\S]*?)(?=^\s*(?:assertion|définition|déclaration|champ|#)|(?![\s\S]))/gm,
+      ),
+    ].flatMap((assertion) => [...(assertion[1] ?? '').matchAll(/\.([\p{L}\p{N}_]+)/gu)].map((m) => m[1])),
+  )
+  const missing = declared.flatMap((d) => d.outputs.map((o) => o.name)).filter((name) => !asserted.has(name))
+  if (missing.length)
+    errors.push(`aucun cas ne contrôle ${missing.join(', ')} : écris « assertion cas1.${missing[0]} = … ».`)
   return errors
 }
 
@@ -83,8 +117,8 @@ if (import.meta.main) {
     console.error('Cette fiche ne déclare aucune interface : il n’y a rien à essayer.')
     process.exit(1)
   }
-  const declared = signature(block)
-  if (!declared) {
+  const declared = signatures(block)
+  if (declared.length === 0) {
     console.error('Le bloc de la fiche ne déclare aucun champ d’application.')
     process.exit(1)
   }
@@ -95,7 +129,7 @@ if (import.meta.main) {
     process.exit(3)
   }
   const trial = readFileSync(trialPath, 'utf8')
-  const errors = trialErrors(trial)
+  const errors = trialErrors(trial, declared)
   if (errors.length) {
     for (const error of errors) console.error(`${trialPath} : ${error}`)
     process.exit(1)

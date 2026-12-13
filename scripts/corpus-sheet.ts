@@ -166,7 +166,7 @@ export function sheetConsistencyErrors(sheet: string, versionNum: number): strin
 
 /** Tournures qui posent souvent une condition, un délai, un seuil ou une mention à respecter. */
 const RULE_WORDING =
-  /(?<![\p{L}\p{N}_])(?:lorsqu[e’']|en cas d[e’']|sous réserve|à défaut|à condition|sauf|sans délai|préalablement|au plus tard|dans (?:un|le) délai|au moins|supérieure?s?|inférieure?s?|excède(?:nt)?|excéder|atteint|atteignent|doit|doivent|ne peu(?:t|vent)|mentionne(?:nt)?|indique(?:nt)?|précise(?:nt)?|comporte(?:nt)? les mentions)(?![\p{L}\p{N}_])/iu
+  /(?<![\p{L}\p{N}_])(?:(?:lorsqu|en cas d)[’']|(?:lorsque|en cas de|sous réserve|à défaut|à condition|sauf|sans délai|préalablement|au plus tard|dans (?:un|le) délai|au moins|supérieure?s?|inférieure?s?|excède(?:nt)?|excéder|atteint|atteignent|doit|doivent|ne peu(?:t|vent)|mentionne(?:nt)?|indique(?:nt)?|précise(?:nt)?|comporte(?:nt)? les mentions)(?![\p{L}\p{N}_]))/iu
 
 /** Phrases du texte cité, sans couper les numéros d'articles (« L. 341-8 », « art. 2 »). */
 function sentences(text: string): string[] {
@@ -262,6 +262,7 @@ export function boundsVersion(code: string, date: string): boolean {
 
 /** Bloc ```catala de la section « Interface proposée ». */
 export function interfaceBlock(sheet: string): string | null {
-  const section = sheet.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
-  return /```catala\n([\s\S]*?)```/.exec(section)?.[1] ?? null
+  const text = sheet.replace(/\r\n/g, '\n')
+  const section = text.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
+  return /```catala[ \t]*\n([\s\S]*?)```/.exec(section)?.[1] ?? null
 }

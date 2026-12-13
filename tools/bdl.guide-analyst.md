@@ -35,7 +35,7 @@ Classe chaque alinéa : calculable, entrée d'appréciation ou hors périmètre.
   calcule rien. Une faculté laissée à celui qui applique l'article se décrit, sans candidat AMBIGUITE.
 - **Liste de mentions ou condition à respecter** (document d'information, publicité, remise avant une date) : ce
   n'est pas un article déclaratif. Donne une entrée par mention, avec « sans objet », « présente » et « manquante »
-  si elle est conditionnelle. Modèle : `corpus/analyses/LEGIARTI000006841959.md`.
+  si elle est conditionnelle. Exemple de dix mentions obligatoires : `corpus/analyses/LEGIARTI000048547719.md`.
 - **Mots que le contrôle cherche dans cette section** : une fiche hors périmètre y écrit « hors périmètre », et
   jamais « calculable » seul (« non calculable » convient). Sinon il réclame un bloc ` ```catala `.
 - **Ambiguïté**, si le texte laisse vraiment deux lectures ouvertes (« ces seuils ne sont pas cumulatifs » n'en laisse
@@ -54,7 +54,7 @@ précédente reste telle quelle.
 ## Essayer l'interface
 
 `tools/bdl.sh try analyses/LEGIARTI….md` écrit un modèle dans `.bdl/essais`. Remplis-le en suivant ta fiche, puis relance la
-même commande : elle l'exécute dans Catala. Un cas par issue, par lecture ouverte, par donnée inconnue et par borne. Si un
+même commande : elle l'exécute dans Catala, avec Podman ou Docker. Chaque résultat doit être contrôlé par un cas. Un cas par issue, par lecture ouverte, par donnée inconnue et par borne. Si un
 cas n'a pas de réponse, complète la fiche, pas l'essai. Le relecteur fera le même essai.
 
 `check` affiche aussi des lignes `[À RELIRE]` : corrige la fiche, ou écris-y pourquoi elle est juste.

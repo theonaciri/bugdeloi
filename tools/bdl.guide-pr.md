@@ -19,7 +19,7 @@ recommencer coûte bien plus de temps que les contrôles eux-mêmes.
 5. **Bornes** : juste avant, exactement et juste après chaque seuil ; la veille, le jour et le lendemain de chaque
    date ; un cas où chaque plafond s'applique. Chaque exclusion se teste seule, avec un scénario possible.
    Vérifie par calcul, jamais de mémoire, le jour de la semaine d'une date (`bun -e 'console.log(new
-   Date("2007-06-27").toLocaleDateString("fr", { weekday: "long" }))'`). Un envoi « hors délai » a une date
+   Date("2007-06-27").toLocaleDateString("fr", { weekday: "long", timeZone: "UTC" }))'`). Un envoi « hors délai » a une date
    postérieure au délai.
 6. **Rien d'ajouté** : ni borne, ni plafond, ni condition que le texte ou la fiche n'énonce. L'arrondi porte sur le
    total exact, sauf si le texte dit autre chose.
@@ -33,8 +33,9 @@ Si une assertion N3 échoue, isole le cas YAML et confronte ses entrées et sa s
 
 ## Réfléchir au lot
 
-Avant de déposer, écris `.bdl/retour.md`, cinq lignes au plus. `submit` et `submit-batch` le publient dans la PR. Des faits,
-pas d'avis général ; « rien à signaler » convient.
+Avant de déposer, écris `.bdl/retour.md`, cinq lignes au plus (4 000 octets). `submit` et `submit-batch` le publient dans la
+PR. Si tu as dû ouvrir la PR à la main, publie-le en commentaire et supprime le fichier, sinon il partirait avec le lot
+suivant. Des faits, pas d'avis général ; « rien à signaler » convient.
 
 1. **Temps perdu** : l'étape, le nombre d'essais, le message exact.
 2. **Doute** : une consigne absente, contradictoire ou lue de deux façons. Cite-la avec son fichier.

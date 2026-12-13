@@ -1225,16 +1225,19 @@ try_sheet() {
     [[ $commit =~ ^[0-9a-f]{7,40}$ ]] || die "Usage : try <commit>:<fiche.md>, avec 7 à 40 caractères du commit."
   fi
   [[ $target == corpus/* ]] || target=corpus/$target
-  safe_path "$target" && [[ $target == corpus/analyses/*.md ]] ||
-    die "Usage : try <analyses/LEGIARTI….md> | try <commit>:<analyses/LEGIARTI….md>."
+  [[ $target == corpus/analyses/*.md ]] ||
+    die "Seule une fiche d’analyse s’essaie : try <analyses/LEGIARTI….md> | try <commit>:<analyses/LEGIARTI….md>."
+  safe_path "$target" || die "Chemin refusé (« .. », caractère inattendu ou lien symbolique) : $target."
   name=${target##*/} name=${name%.md}
   sheet_dir=$(shared_tmpdir)
   trap check_cleanup EXIT
   sheet=$target
   if [[ -n $commit ]]; then
     sheet=$sheet_dir/fiche.md
+    git rev-parse --verify --quiet "$commit^{commit}" >/dev/null ||
+      die "Commit $commit absent de ce clone, ou abrégé de façon ambiguë. Récupérez la PR (git fetch origin pull/NUMERO/head) et donnez le SHA complet."
     git show "$commit:$target" > "$sheet" 2>/dev/null ||
-      die "Fiche introuvable au commit $commit : $target. Récupérez la PR (git fetch origin pull/NUMERO/head)."
+      die "Le commit $commit ne contient pas $target. Fiches de la PR : git diff --name-only origin/main...$commit"
     name+=-${commit:0:8}
   fi
   [[ -f $sheet ]] || die "Fiche introuvable : $sheet."
@@ -1352,11 +1355,14 @@ pr_notes_section() {
 # Réflexion de fin de lot, écrite par l'agent dans .bdl/retour.md et publiée dans la PR : docs/notes/retours-agents.md
 # en tire les corrections des outils et des guides. Son absence n'arrête pas un dépôt.
 feedback_file=.bdl/retour.md
-feedback_ready() { [[ -f $feedback_file && ! -L $feedback_file && ! -L .bdl ]] && [[ -n $(tr -d '[:space:]' < "$feedback_file") ]]; }
+feedback_max=4000
+feedback_ready() {
+  [[ -f $feedback_file && ! -L $feedback_file && ! -L .bdl ]] && [[ -n $(tr -d '[:space:]' < "$feedback_file") ]] &&
+    (( $(wc -c < "$feedback_file") <= feedback_max ))
+}
 
 feedback_section() {
   feedback_ready || return 0
-  (( $(wc -c < "$feedback_file") <= 4000 )) || { printf 'Réflexion ignorée : %s dépasse 4 000 octets.\n' "$feedback_file" >&2; return 0; }
   printf '\n\n## Retour d’expérience\n\n%s\n' "$(< "$feedback_file")"
 }
 
@@ -1364,6 +1370,8 @@ feedback_section() {
 feedback_done() {
   if feedback_ready; then
     mv -f -- "$feedback_file" "${feedback_file%.md}.depose.md"
+  elif [[ -s $feedback_file ]]; then
+    printf 'Réflexion non publiée : %s dépasse %s octets, est vide ou passe par un lien symbolique. Raccourcissez-la et publiez-la en commentaire de la PR.\n' "$feedback_file" "$feedback_max" >&2
   else
     printf 'Réflexion absente. Dites en commentaire de la PR ce qui vous a ralenti (tools/bdl.sh guide pr), ou « rien à signaler ».\n' >&2
   fi

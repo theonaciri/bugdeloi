@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
 import { changedSheets, explicitSheetStatus, fetchRecord, sheetErrors } from './check-sheets.ts'
 import { boundsVersion, sheetHints } from './corpus-sheet.ts'
-import { signature, template, trialErrors } from './sheet-try.ts'
+import { signatures, template, trialErrors } from './sheet-try.ts'
 
 const text = 'Texte fictif du test : 12, 13.'
 const hash = sha256Hex(normalizeLegalText(text))
@@ -232,7 +232,11 @@ describe('points à relire dans une fiche', () => {
     expect(sheetHints(cited('Les conditions mentionnées au I sont fixées par arrêté.', 'Aucune.'))).toEqual(
       [],
     )
-    expect(sheetHints(cited('Toute publicité mentionne le document.', 'Aucune.'))).toHaveLength(1)
+    for (const rule of [
+      'Toute publicité mentionne le document.',
+      "Lorsqu'il est complet, un récépissé est délivré.",
+    ])
+      expect(sheetHints(cited(rule, 'Aucune.'))).toHaveLength(1)
   })
 
   test('nomme la variante partagée par deux énumérations', () => {
@@ -268,28 +272,48 @@ describe('essai d’une interface', () => {
     '',
   ].join('\n')
 
-  test('lit la signature du champ déclaré et propose un cas complet', () => {
-    const declared = signature(block)
-    expect(declared).toEqual({
-      scope: 'T',
-      inputs: [
-        { name: 'date_d_application', type: 'date' },
-        { name: 'montants', type: 'liste de argent' },
-      ],
-      outputs: [{ name: 'issue', type: 'TIssue' }],
-    })
-    if (!declared) throw new Error('signature absente')
+  const declared = signatures(block)
+  const code = (body: string) => `\`\`\`catala\n${body}\n\`\`\`\n`
+
+  test('lit chaque champ déclaré et propose un cas complet', () => {
+    expect(declared).toEqual([
+      {
+        scope: 'T',
+        inputs: [
+          { name: 'date_d_application', type: 'date' },
+          { name: 'montants', type: 'liste de argent' },
+        ],
+        outputs: [{ name: 'issue', type: 'TIssue' }],
+      },
+    ])
     const model = template(declared)
-    expect(model).toContain('définition cas1.montants égal à ?? # liste de argent')
-    expect(trialErrors(model)).toEqual(['il reste 4 valeur(s) « ?? » à écrire.'])
-    expect(signature('déclaration énumération Seule:\n  -- Un\n')).toBeNull()
+    expect(model).toContain('définition cas1.date_d_application égal à ?? # date : |2026-01-31|')
+    expect(trialErrors(model, declared)).toEqual(['il reste 4 valeur(s) « ?? » à écrire.'])
+    expect(signatures('déclaration énumération Seule:\n  -- Un\n')).toEqual([])
+
+    const two = signatures(`${block}\ndéclaration champ d'application U:\n  résultat autre contenu entier\n`)
+    expect(two.map((d) => d.scope)).toEqual(['T', 'U'])
+    expect(
+      trialErrors(template(two).replaceAll('??', '1').replace('cas1.autre = 1', 'vrai'), two)[0],
+    ).toContain('autre')
   })
 
   test('refuse un essai qui réussirait sans rien contrôler', () => {
-    const code = (body: string) => `\`\`\`catala\n${body}\n\`\`\`\n`
-    expect(trialErrors("champ d'application T:")[0]).toContain('aucun bloc')
-    expect(trialErrors(code("champ d'application T:"))).toHaveLength(2)
-    expect(trialErrors(code('#[test]\n  # assertion cas1.x = vrai'))[0]).toContain('aucune assertion')
-    expect(trialErrors(code('#[test]\n  assertion cas1.x = vrai # ?? résolu'))).toEqual([])
+    expect(trialErrors("champ d'application T:", declared)[0]).toContain('aucun bloc')
+    expect(trialErrors(code("champ d'application T:"), declared)).toHaveLength(2)
+    for (const empty of [
+      '# assertion cas1.issue = TOui',
+      'assertion vrai = vrai',
+      'assertion date_d_application = date_d_application',
+    ])
+      expect(trialErrors(code(`#[test]\n  ${empty}`), declared)).toEqual([
+        'aucun cas ne contrôle issue : écris « assertion cas1.issue = … ».',
+      ])
+  })
+
+  test('accepte ce que Catala accepte : retrait, fin de ligne Windows, assertion sur plusieurs lignes', () => {
+    const valid = '  #[test]\n  assertion\n    cas1.issue = TOui # ?? résolu'
+    expect(trialErrors(code(valid), declared)).toEqual([])
+    expect(trialErrors(code(valid).replaceAll('\n', '\r\n'), declared)).toEqual([])
   })
 })

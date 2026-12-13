@@ -25,7 +25,8 @@ Ordre d'autorité : le texte officiel, puis la dernière fiche d'analyse, puis l
    - deux sorties qui se contredisent pour les mêmes entrées ;
    - un commentaire ou un TODO qui ne décrit pas la ligne qui suit.
 3. Exécute au moins un cas que l'auteur n'a pas écrit :
-   - une analyse : `tools/bdl.sh try SHA:analyses/LEGIARTI….md` écrit un modèle d'essai, puis le lance une fois rempli ;
+   - une analyse : `tools/bdl.sh try SHA:analyses/LEGIARTI….md` écrit un modèle d'essai dans `.bdl/essais`, puis le
+     lance une fois rempli. Un essai porte le commit dans son nom : recopie ton ancien essai pour un nouveau commit ;
    - une traduction : copie le fichier hors du dépôt, ajoute un champ `#[test]` et une assertion, puis `clerk test`.
 
 ## Ce qui bloque

@@ -18,7 +18,7 @@ DeepSeek V4.1 Flash et Muse Ember 1.1.
 
 | Cause                                                                                                   | Vue dans                     | Correction                                                                                                |
 | ------------------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Condition, délai ou liste de mentions classés hors périmètre                                            | 7 fiches sur 5 PR            | `[À RELIRE]` cite les phrases en cause. Sur les 50 premières fiches : les 7 retrouvées, 2 fausses alertes |
+| Condition, délai ou liste de mentions classés hors périmètre                                            | 7 fiches sur 5 PR            | `[À RELIRE]` cite les phrases en cause. Sur les 50 premières fiches : les 7 retrouvées, 4 fausses alertes |
 | Lecture annoncée sans l'entrée qui la calcule ; cas absent de la table                                  | #388, #389                   | `tools/bdl.sh try` : un cas par lecture et par issue, avant de déposer                                    |
 | « N'a pas eu lieu » et « inconnu » confondus                                                            | #385, #389, #390, #391, #393 | `[À RELIRE]` sur les dates optionnelles ; règle des trois états                                           |
 | Ambiguïté que la phrase tranche déjà                                                                    | #385, #389, #391             | Guide d'analyse                                                                                           |
@@ -30,3 +30,17 @@ DeepSeek V4.1 Flash et Muse Ember 1.1.
 | Calcul de proche en proche cru impossible                                                               | #382                         | `corpus/CATALA.md`, `combine`                                                                             |
 | Traductions déjà intégrées redonnées par le guichet                                                     | #386                         | #387                                                                                                      |
 | Garde de relecture à court de quota                                                                     | toutes                       | #383                                                                                                      |
+
+## Premier essai de `try` par un nouvel arrivant
+
+Un agent de relecture (Muse Ember 1.1) a utilisé les nouveaux outils sans aide. Huit défauts, tous corrigés avant la
+fusion :
+
+- `assertion vrai = vrai` obtenait `[OK]` : chaque résultat de la fiche doit maintenant être contrôlé par un cas ;
+- une fiche à plusieurs champs d'application n'en essayait qu'un ;
+- un essai que Catala accepte était refusé (retrait, fins de ligne Windows) ;
+- « lorsqu'il » échappait aux indices ;
+- une réflexion trop longue était rangée comme publiée ;
+- trois messages disaient l'usage, pas la cause ;
+- le guide citait en modèle une fiche qui ne montrait pas ce qu'il décrivait ;
+- le calcul du jour de la semaine dépendait du fuseau horaire.

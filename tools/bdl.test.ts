@@ -1850,7 +1850,8 @@ fi
     const commit = git('rev-parse', 'HEAD')
     await rm(join(repo, 'corpus', 'analyses', `${name}.md`))
     expect(run(['try', `${commit}:analyses/${name}.md`]).stdout).toContain(`${name}-${commit.slice(0, 8)}`)
-    expect(run(['try', `${'0'.repeat(40)}:analyses/${name}.md`]).stderr).toContain('introuvable')
+    expect(run(['try', `${'0'.repeat(40)}:analyses/${name}.md`]).stderr).toContain('absent de ce clone')
+    expect(run(['try', `${commit}:analyses/LEGIARTI000000000043.md`]).stderr).toContain('ne contient pas')
     for (const refused of [
       'analyses/../../secret.md',
       'cgi/article_42.catala_fr',
