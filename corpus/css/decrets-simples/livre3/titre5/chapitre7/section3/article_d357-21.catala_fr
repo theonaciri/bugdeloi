@@ -1,0 +1,77 @@
+#### Article D357-21|LEGIARTI000006736577
+
+L'article L. 357-9 ne modifie pas les conditions d'ouverture du droit aux pensions de veuves ou de veufs dues au titre de la loi du 20 décembre 1911. Toutefois, ces pensions ne sont calculées sur la base d'une pension de vieillesse supérieure à la pension d'invalidité qu'au cas où le " de cujus " justifiait de la période de stage exigée pour la pension de vieillesse.
+Interface `PensionVeuvageLoi1911Base@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit les pensions de vieillesse et d’invalidité du « de cujus », pour la même période, et le fait qu’il justifiait de la période de stage exigée pour la pension de vieillesse. La sortie dit si l’article traite le cas, si la base de vieillesse est écartée faute de stage, ou si elle est autorisée sans trancher son utilisation.
+
+```catala
+déclaration énumération PensionVeuvageBase:
+  -- NonVisé
+  -- NonFondéeSurVieillesse
+  # TODO juridique : la condition de stage est nécessaire mais le texte ne dit pas si la pension est effectivement calculée sur la vieillesse (voir Candidat AMBIGUITE).
+  -- AutoriséeÀQualifier
+
+déclaration champ d'application PensionVeuvageLoi1911Base:
+  entrée date_d_application contenu date
+  entrée pension_de_vieillesse_du_de_cujus contenu argent
+  entrée pension_d_invalidité_du_de_cujus contenu argent
+  entrée période_de_stage_justifiée contenu booléen
+  résultat base_de_vieillesse contenu PensionVeuvageBase
+
+champ d'application PensionVeuvageLoi1911Base:
+  # LEGIARTI000006736577, début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D357-21 : l’article ne vise que la pension de vieillesse supérieure à la pension d’invalidité ; une égalité n’est pas visée.
+  définition base_de_vieillesse
+    sous condition pension_de_vieillesse_du_de_cujus <= pension_d_invalidité_du_de_cujus
+    conséquence égal à NonVisé
+
+  # CSS, article D357-21 : « au cas où le " de cujus " justifiait de la période de stage exigée pour la pension de vieillesse ».
+  définition base_de_vieillesse
+    sous condition pension_de_vieillesse_du_de_cujus > pension_d_invalidité_du_de_cujus et non période_de_stage_justifiée
+    conséquence égal à NonFondéeSurVieillesse
+
+  # TODO juridique : le texte autorise la base de vieillesse sans dire si la pension y est effectivement calculée (Candidat AMBIGUITE).
+  # CSS, article D357-21 : stage justifié, la base de vieillesse est autorisée.
+  définition base_de_vieillesse
+    sous condition pension_de_vieillesse_du_de_cujus > pension_d_invalidité_du_de_cujus et période_de_stage_justifiée
+    conséquence égal à AutoriséeÀQualifier
+
+#[test]
+déclaration champ d'application TestPensionVeuvageLoi1911Base:
+  egales champ d'application PensionVeuvageLoi1911Base
+  inferieure champ d'application PensionVeuvageLoi1911Base
+  sans_stage champ d'application PensionVeuvageLoi1911Base
+  avec_stage champ d'application PensionVeuvageLoi1911Base
+
+champ d'application TestPensionVeuvageLoi1911Base:
+  # Cas d'essai synthétique : montants choisis pour les tests, absents du texte ; égalité des deux pensions.
+  définition egales.date_d_application égal à |1985-12-21|
+  définition egales.pension_de_vieillesse_du_de_cujus égal à 1 000 €
+  définition egales.pension_d_invalidité_du_de_cujus égal à 1 000 €
+  définition egales.période_de_stage_justifiée égal à vrai
+  assertion egales.base_de_vieillesse = NonVisé
+
+  # Cas d'essai synthétique : pension de vieillesse inférieure.
+  définition inferieure.date_d_application égal à |1985-12-21|
+  définition inferieure.pension_de_vieillesse_du_de_cujus égal à 900 €
+  définition inferieure.pension_d_invalidité_du_de_cujus égal à 1 000 €
+  définition inferieure.période_de_stage_justifiée égal à vrai
+  assertion inferieure.base_de_vieillesse = NonVisé
+
+  # Cas d'essai synthétique : pension de vieillesse supérieure, stage non justifié.
+  définition sans_stage.date_d_application égal à |1985-12-21|
+  définition sans_stage.pension_de_vieillesse_du_de_cujus égal à 1 200 €
+  définition sans_stage.pension_d_invalidité_du_de_cujus égal à 1 000 €
+  définition sans_stage.période_de_stage_justifiée égal à faux
+  assertion sans_stage.base_de_vieillesse = NonFondéeSurVieillesse
+
+  # Cas d'essai synthétique : pension de vieillesse supérieure, stage justifié.
+  définition avec_stage.date_d_application égal à |1985-12-21|
+  définition avec_stage.pension_de_vieillesse_du_de_cujus égal à 1 200 €
+  définition avec_stage.pension_d_invalidité_du_de_cujus égal à 1 000 €
+  définition avec_stage.période_de_stage_justifiée égal à vrai
+  assertion avec_stage.base_de_vieillesse = AutoriséeÀQualifier
+```

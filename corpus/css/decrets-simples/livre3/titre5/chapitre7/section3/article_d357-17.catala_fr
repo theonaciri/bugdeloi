@@ -1,0 +1,143 @@
+#### Article D357-17|LEGIARTI000006736573
+
+La pension de veuve ou de veuf prévue à l'article L. 357-9 ne peut être inférieure au montant minimum de base mentionné au premier alinéa de l'article L. 357-10 lorsqu'elle correspond à une durée d'assurance d'au moins quinze années (soit 60 trimestres) accomplies dans l'ex-régime local des départements du Haut-Rhin, du Bas-Rhin et de la Moselle et dans le régime général. Lorsque cette durée est inférieure à quinze années, le montant minimum de base est réduit à autant de soixantièmes que l'assuré justifiait de trimestres d'assurance. Les dispositions de l'alinéa précédent ne s'appliquent pas à la pension de veuve ou de veuf attribuée sur justification d'invalidité avant l'âge de cinquante-cinq ans.
+Interface `MinimumPensionVeuf@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit la pension calculée de l’article L. 357-9, le montant minimum de base de l’article L. 357-10 et les trimestres accomplis dans les deux régimes. La sortie donne le statut du minimum, le minimum applicable et la pension retenue, qui ne peut être inférieure à ce minimum ; la pension attribuée sur justification d’invalidité avant cinquante-cinq ans reste à qualifier.
+
+```catala
+déclaration énumération MinimumPensionVeufStatut:
+  -- MinimumDeBase
+  -- MinimumRéduit
+  # TODO juridique : « l’alinéa précédent » peut désigner la seule réduction ou l’ensemble du minimum (voir Candidat AMBIGUITE).
+  -- ExceptionÀQualifier
+
+déclaration champ d'application MinimumPensionVeuf:
+  entrée date_d_application contenu date
+  entrée pension_calculée contenu argent
+  entrée montant_minimum_de_base contenu argent
+  entrée trimestres_accomplis_dans_les_deux_régimes contenu entier
+  entrée attribuée_sur_invalidité_avant_55_ans contenu booléen
+  interne minimum_applicable_calculé contenu argent
+  résultat statut contenu MinimumPensionVeufStatut
+  résultat minimum_applicable contenu optionnel de argent
+  résultat pension_retenue contenu optionnel de argent
+
+champ d'application MinimumPensionVeuf:
+  # LEGIARTI000006736573, début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D357-17, premier alinéa : « au moins quinze années (soit 60 trimestres) », le minimum de base s'applique.
+  définition minimum_applicable_calculé
+    sous condition trimestres_accomplis_dans_les_deux_régimes >= 60
+    conséquence égal à montant_minimum_de_base
+
+  # TODO juridique : le texte ne fixe pas l’arrondi ; Catala arrondit au centime le plus proche.
+  # CSS, article D357-17, deuxième alinéa : « réduit à autant de soixantièmes que l’assuré justifiait de trimestres d’assurance ».
+  définition minimum_applicable_calculé
+    sous condition trimestres_accomplis_dans_les_deux_régimes < 60
+    conséquence égal à
+      # CSS, article D357-17, deuxième alinéa : la réduction s’exprime en soixantièmes.
+      montant_minimum_de_base * ((décimal de trimestres_accomplis_dans_les_deux_régimes) / 60,0)
+
+  # CSS, article D357-17, troisième alinéa : « ne s’appliquent pas à la pension de veuve ou de veuf attribuée sur justification d’invalidité avant l’âge de cinquante-cinq ans ».
+  définition statut
+    sous condition attribuée_sur_invalidité_avant_55_ans
+    conséquence égal à ExceptionÀQualifier
+
+  # CSS, article D357-17, premier alinéa : au moins quinze années de durée d’assurance.
+  définition statut
+    sous condition non attribuée_sur_invalidité_avant_55_ans et trimestres_accomplis_dans_les_deux_régimes >= 60
+    conséquence égal à MinimumDeBase
+
+  # CSS, article D357-17, deuxième alinéa : « Lorsque cette durée est inférieure à quinze années ».
+  définition statut
+    sous condition non attribuée_sur_invalidité_avant_55_ans et trimestres_accomplis_dans_les_deux_régimes < 60
+    conséquence égal à MinimumRéduit
+
+  # CSS, article D357-17, troisième alinéa : aucune valeur de minimum n’est retenue dans l’exception.
+  définition minimum_applicable
+    sous condition attribuée_sur_invalidité_avant_55_ans
+    conséquence égal à Absent
+
+  définition minimum_applicable
+    sous condition non attribuée_sur_invalidité_avant_55_ans
+    conséquence égal à Présent contenu minimum_applicable_calculé
+
+  # CSS, article D357-17, premier alinéa : la pension « ne peut être inférieure au montant minimum de base ».
+  définition pension_retenue
+    sous condition attribuée_sur_invalidité_avant_55_ans
+    conséquence égal à Absent
+
+  définition pension_retenue
+    sous condition non attribuée_sur_invalidité_avant_55_ans
+    conséquence égal à Présent contenu (Argent.max de pension_calculée, minimum_applicable_calculé)
+
+#[test]
+déclaration champ d'application TestMinimumPensionVeuf:
+  minimum_de_base champ d'application MinimumPensionVeuf
+  pension_au_dessus champ d'application MinimumPensionVeuf
+  reduit_59 champ d'application MinimumPensionVeuf
+  reduit_zero champ d'application MinimumPensionVeuf
+  soixante_et_un champ d'application MinimumPensionVeuf
+  exception_invalidité champ d'application MinimumPensionVeuf
+
+champ d'application TestMinimumPensionVeuf:
+  # Cas d'essai synthétique : montants et trimestres choisis pour les tests, absents du texte ; 60 trimestres, minimum 1 000 €, pension 400 € : le minimum s’applique.
+  définition minimum_de_base.date_d_application égal à |1985-12-21|
+  définition minimum_de_base.pension_calculée égal à 400 €
+  définition minimum_de_base.montant_minimum_de_base égal à 1 000 €
+  définition minimum_de_base.trimestres_accomplis_dans_les_deux_régimes égal à 60
+  définition minimum_de_base.attribuée_sur_invalidité_avant_55_ans égal à faux
+  assertion minimum_de_base.statut = MinimumDeBase
+  assertion minimum_de_base.minimum_applicable = Présent contenu 1 000 €
+  assertion minimum_de_base.pension_retenue = Présent contenu 1 000 €
+
+  # Cas d'essai synthétique : la pension calculée dépasse le minimum, elle est retenue.
+  définition pension_au_dessus.date_d_application égal à |1985-12-21|
+  définition pension_au_dessus.pension_calculée égal à 1 200 €
+  définition pension_au_dessus.montant_minimum_de_base égal à 1 000 €
+  définition pension_au_dessus.trimestres_accomplis_dans_les_deux_régimes égal à 60
+  définition pension_au_dessus.attribuée_sur_invalidité_avant_55_ans égal à faux
+  assertion pension_au_dessus.statut = MinimumDeBase
+  assertion pension_au_dessus.pension_retenue = Présent contenu 1 200 €
+
+  # Cas d'essai synthétique : 59 trimestres, 1 200 € × 59 / 60 = 1 180 €.
+  définition reduit_59.date_d_application égal à |1985-12-21|
+  définition reduit_59.pension_calculée égal à 400 €
+  définition reduit_59.montant_minimum_de_base égal à 1 200 €
+  définition reduit_59.trimestres_accomplis_dans_les_deux_régimes égal à 59
+  définition reduit_59.attribuée_sur_invalidité_avant_55_ans égal à faux
+  assertion reduit_59.statut = MinimumRéduit
+  assertion reduit_59.minimum_applicable = Présent contenu 1 180 €
+  assertion reduit_59.pension_retenue = Présent contenu 1 180 €
+
+  # Cas d'essai synthétique : aucun trimestre, le minimum réduit est nul et la pension calculée reste due.
+  définition reduit_zero.date_d_application égal à |1985-12-21|
+  définition reduit_zero.pension_calculée égal à 400 €
+  définition reduit_zero.montant_minimum_de_base égal à 1 200 €
+  définition reduit_zero.trimestres_accomplis_dans_les_deux_régimes égal à 0
+  définition reduit_zero.attribuée_sur_invalidité_avant_55_ans égal à faux
+  assertion reduit_zero.statut = MinimumRéduit
+  assertion reduit_zero.minimum_applicable = Présent contenu 0 €
+  assertion reduit_zero.pension_retenue = Présent contenu 400 €
+
+  # Cas d'essai synthétique : au-delà de 60 trimestres, le minimum de base n’est pas réduit.
+  définition soixante_et_un.date_d_application égal à |1985-12-21|
+  définition soixante_et_un.pension_calculée égal à 400 €
+  définition soixante_et_un.montant_minimum_de_base égal à 1 200 €
+  définition soixante_et_un.trimestres_accomplis_dans_les_deux_régimes égal à 61
+  définition soixante_et_un.attribuée_sur_invalidité_avant_55_ans égal à faux
+  assertion soixante_et_un.statut = MinimumDeBase
+  assertion soixante_et_un.minimum_applicable = Présent contenu 1 200 €
+
+  # Cas d'essai synthétique : pension attribuée sur justification d’invalidité avant 55 ans, aucune valeur retenue.
+  définition exception_invalidité.date_d_application égal à |1985-12-21|
+  définition exception_invalidité.pension_calculée égal à 400 €
+  définition exception_invalidité.montant_minimum_de_base égal à 1 200 €
+  définition exception_invalidité.trimestres_accomplis_dans_les_deux_régimes égal à 30
+  définition exception_invalidité.attribuée_sur_invalidité_avant_55_ans égal à vrai
+  assertion exception_invalidité.statut = ExceptionÀQualifier
+  assertion exception_invalidité.minimum_applicable = Absent
+  assertion exception_invalidité.pension_retenue = Absent
+```

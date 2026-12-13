@@ -1,0 +1,192 @@
+#### Article D357-19|LEGIARTI000006736575
+
+La majoration de la pension de veuve ou de veuf prévue au deuxième alinéa de l'article L. 357-10 s'élève à 10 p. 100. L'âge prévu au dernier alinéa de ce même article en cas d'inaptitude au travail est soixante ans.
+Interface `MajorationPensionVeuveInaptitude@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit la pension avant minimum, le minimum de base, les trimestres d’assurance et les faits établis ailleurs : majoration due, pension attribuée sur justification d’invalidité avant cinquante-cinq ans, inaptitude au travail, pension sans justification d’invalidité. La sortie donne le statut et le montant de la majoration de 10 p. 100, ainsi que l’âge requis.
+
+```catala
+déclaration énumération StatutDeLaMajoration:
+  -- NonDue
+  -- Calculée
+  # TODO juridique : le texte ne précise pas sur quelle base les 10 p. 100 s’appliquent (voir Candidat AMBIGUITE).
+  -- ÀQualifierBaseDuMinimum
+
+déclaration énumération StatutDeLÂge:
+  -- SansObjet
+  -- ÂgeRéduitEnInaptitude
+  -- ÂgeDuPremierAlinéaDeL357_2
+
+déclaration champ d'application MajorationPensionVeuveInaptitude:
+  entrée date_d_application contenu date
+  entrée majoration_due contenu booléen
+  entrée pension_avant_minimum contenu argent
+  entrée minimum_de_base contenu argent
+  entrée trimestres_d_assurance contenu entier
+  entrée pension_attribuée_sur_justification_d_invalidité_avant_55_ans contenu booléen
+  entrée en_inaptitude_au_travail contenu booléen
+  entrée pension_sans_justification_d_invalidité contenu booléen
+  interne minimum_applicable_du_veuf contenu argent
+  résultat statut_de_la_majoration contenu StatutDeLaMajoration
+  résultat montant_de_la_majoration contenu optionnel de argent
+  résultat statut_de_l_âge contenu StatutDeLÂge
+  résultat âge_requis contenu optionnel de entier
+
+champ d'application MajorationPensionVeuveInaptitude:
+  # LEGIARTI000006736575, début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D357-17 : « au moins quinze années (soit 60 trimestres) » ; le minimum de base s’applique sans réduction.
+  définition minimum_applicable_du_veuf
+    sous condition trimestres_d_assurance >= 60 ou pension_attribuée_sur_justification_d_invalidité_avant_55_ans
+    conséquence égal à minimum_de_base
+
+  # TODO juridique : le texte ne fixe pas l’arrondi de la réduction proportionnelle ; Catala arrondit au centime.
+  # CSS, article D357-17 : « réduit à autant de soixantièmes que l’assuré justifiait de trimestres d’assurance ».
+  définition minimum_applicable_du_veuf
+    sous condition trimestres_d_assurance < 60 et non pension_attribuée_sur_justification_d_invalidité_avant_55_ans
+    conséquence égal à minimum_de_base * ((décimal de trimestres_d_assurance) / 60,0)
+
+  # CSS, article D357-19 : quand la majoration n’est pas due.
+  définition statut_de_la_majoration
+    sous condition non majoration_due
+    conséquence égal à NonDue
+
+  # CSS, article D357-19 : le minimum applicable ne dépasse pas la pension avant minimum, les deux bases coïncident.
+  définition statut_de_la_majoration
+    sous condition majoration_due et minimum_applicable_du_veuf <= pension_avant_minimum
+    conséquence égal à Calculée
+
+  # TODO juridique : le texte ne tranche pas la base des 10 p. 100 quand la pension est portée au minimum (Candidat AMBIGUITE).
+  # CSS, article D357-19 : le minimum applicable dépasse la pension avant minimum, les deux lectures divergent.
+  définition statut_de_la_majoration
+    sous condition majoration_due et minimum_applicable_du_veuf > pension_avant_minimum
+    conséquence égal à ÀQualifierBaseDuMinimum
+
+  définition montant_de_la_majoration
+    sous condition non majoration_due
+    conséquence égal à Absent
+
+  définition montant_de_la_majoration
+    sous condition majoration_due et minimum_applicable_du_veuf > pension_avant_minimum
+    conséquence égal à Absent
+
+  # CSS, article D357-19 : « La majoration ... s’élève à 10 p. 100 » de la pension avant minimum quand les bases coïncident.
+  définition montant_de_la_majoration
+    sous condition majoration_due et minimum_applicable_du_veuf <= pension_avant_minimum
+    conséquence égal à Présent contenu (pension_avant_minimum * 0,10)
+
+  # CSS, article D357-19 : la pension attribuée sur justification d’invalidité n’a pas d’âge réduit à appliquer.
+  définition statut_de_l_âge
+    sous condition non pension_sans_justification_d_invalidité
+    conséquence égal à SansObjet
+
+  # CSS, article D357-19 : « L’âge prévu au dernier alinéa de ce même article en cas d’inaptitude au travail est soixante ans. »
+  définition statut_de_l_âge
+    sous condition pension_sans_justification_d_invalidité et en_inaptitude_au_travail
+    conséquence égal à ÂgeRéduitEnInaptitude
+
+  # CSS, article D357-19 : hors inaptitude, l’âge est celui du premier alinéa de L. 357-2, non formalisé.
+  définition statut_de_l_âge
+    sous condition pension_sans_justification_d_invalidité et non en_inaptitude_au_travail
+    conséquence égal à ÂgeDuPremierAlinéaDeL357_2
+
+  définition âge_requis
+    sous condition non pension_sans_justification_d_invalidité
+    conséquence égal à Absent
+
+  # CSS, article D357-19 : soixante ans en cas d’inaptitude au travail.
+  définition âge_requis
+    sous condition pension_sans_justification_d_invalidité et en_inaptitude_au_travail
+    conséquence égal à Présent contenu 60
+
+  définition âge_requis
+    sous condition pension_sans_justification_d_invalidité et non en_inaptitude_au_travail
+    conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestMajorationPensionVeuveInaptitude:
+  non_due champ d'application MajorationPensionVeuveInaptitude
+  calculee champ d'application MajorationPensionVeuveInaptitude
+  base_du_minimum champ d'application MajorationPensionVeuveInaptitude
+  reduite champ d'application MajorationPensionVeuveInaptitude
+  age_sans_objet champ d'application MajorationPensionVeuveInaptitude
+  age_hors_inaptitude champ d'application MajorationPensionVeuveInaptitude
+
+champ d'application TestMajorationPensionVeuveInaptitude:
+  # Cas d'essai synthétique : montants choisis pour les tests, absents du texte ; majoration non due, âge réduit en inaptitude.
+  définition non_due.date_d_application égal à |1985-12-21|
+  définition non_due.majoration_due égal à faux
+  définition non_due.pension_avant_minimum égal à 800 €
+  définition non_due.minimum_de_base égal à 1 000 €
+  définition non_due.trimestres_d_assurance égal à 60
+  définition non_due.pension_attribuée_sur_justification_d_invalidité_avant_55_ans égal à faux
+  définition non_due.en_inaptitude_au_travail égal à vrai
+  définition non_due.pension_sans_justification_d_invalidité égal à vrai
+  assertion non_due.statut_de_la_majoration = NonDue
+  assertion non_due.montant_de_la_majoration = Absent
+  assertion non_due.statut_de_l_âge = ÂgeRéduitEnInaptitude
+  assertion non_due.âge_requis = Présent contenu 60
+
+  # Cas d'essai synthétique : minimum 1 000 € sous la pension de 1 200 €, 10 p. 100 de 1 200 € = 120 €.
+  définition calculee.date_d_application égal à |1985-12-21|
+  définition calculee.majoration_due égal à vrai
+  définition calculee.pension_avant_minimum égal à 1 200 €
+  définition calculee.minimum_de_base égal à 1 000 €
+  définition calculee.trimestres_d_assurance égal à 60
+  définition calculee.pension_attribuée_sur_justification_d_invalidité_avant_55_ans égal à faux
+  définition calculee.en_inaptitude_au_travail égal à faux
+  définition calculee.pension_sans_justification_d_invalidité égal à vrai
+  assertion calculee.statut_de_la_majoration = Calculée
+  assertion calculee.montant_de_la_majoration = Présent contenu 120 €
+  assertion calculee.statut_de_l_âge = ÂgeDuPremierAlinéaDeL357_2
+  assertion calculee.âge_requis = Absent
+
+  # Cas d'essai synthétique : minimum 1 000 € au-dessus de la pension de 800 €, les deux bases divergent (100 € ou 80 €).
+  définition base_du_minimum.date_d_application égal à |1985-12-21|
+  définition base_du_minimum.majoration_due égal à vrai
+  définition base_du_minimum.pension_avant_minimum égal à 800 €
+  définition base_du_minimum.minimum_de_base égal à 1 000 €
+  définition base_du_minimum.trimestres_d_assurance égal à 60
+  définition base_du_minimum.pension_attribuée_sur_justification_d_invalidité_avant_55_ans égal à faux
+  définition base_du_minimum.en_inaptitude_au_travail égal à vrai
+  définition base_du_minimum.pension_sans_justification_d_invalidité égal à vrai
+  assertion base_du_minimum.statut_de_la_majoration = ÀQualifierBaseDuMinimum
+  assertion base_du_minimum.montant_de_la_majoration = Absent
+
+  # Cas d'essai synthétique : 30 trimestres, minimum réduit à 1 000 € × 30 / 60 = 500 €, au-dessus de la pension de 400 €.
+  définition reduite.date_d_application égal à |1985-12-21|
+  définition reduite.majoration_due égal à vrai
+  définition reduite.pension_avant_minimum égal à 400 €
+  définition reduite.minimum_de_base égal à 1 000 €
+  définition reduite.trimestres_d_assurance égal à 30
+  définition reduite.pension_attribuée_sur_justification_d_invalidité_avant_55_ans égal à faux
+  définition reduite.en_inaptitude_au_travail égal à vrai
+  définition reduite.pension_sans_justification_d_invalidité égal à vrai
+  assertion reduite.statut_de_la_majoration = ÀQualifierBaseDuMinimum
+  assertion reduite.montant_de_la_majoration = Absent
+
+  # Cas d'essai synthétique : pension avec justification d’invalidité, l’âge réduit ne s’applique pas.
+  définition age_sans_objet.date_d_application égal à |1985-12-21|
+  définition age_sans_objet.majoration_due égal à vrai
+  définition age_sans_objet.pension_avant_minimum égal à 800 €
+  définition age_sans_objet.minimum_de_base égal à 1 000 €
+  définition age_sans_objet.trimestres_d_assurance égal à 30
+  définition age_sans_objet.pension_attribuée_sur_justification_d_invalidité_avant_55_ans égal à vrai
+  définition age_sans_objet.en_inaptitude_au_travail égal à vrai
+  définition age_sans_objet.pension_sans_justification_d_invalidité égal à faux
+  assertion age_sans_objet.statut_de_l_âge = SansObjet
+  assertion age_sans_objet.âge_requis = Absent
+
+  # Cas d'essai synthétique : pension sans justification d’invalidité et sans inaptitude, renvoi à L. 357-2.
+  définition age_hors_inaptitude.date_d_application égal à |1985-12-21|
+  définition age_hors_inaptitude.majoration_due égal à faux
+  définition age_hors_inaptitude.pension_avant_minimum égal à 800 €
+  définition age_hors_inaptitude.minimum_de_base égal à 1 000 €
+  définition age_hors_inaptitude.trimestres_d_assurance égal à 60
+  définition age_hors_inaptitude.pension_attribuée_sur_justification_d_invalidité_avant_55_ans égal à faux
+  définition age_hors_inaptitude.en_inaptitude_au_travail égal à faux
+  définition age_hors_inaptitude.pension_sans_justification_d_invalidité égal à vrai
+  assertion age_hors_inaptitude.statut_de_l_âge = ÂgeDuPremierAlinéaDeL357_2
+  assertion age_hors_inaptitude.âge_requis = Absent
+```
