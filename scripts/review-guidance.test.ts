@@ -2,7 +2,7 @@ import { propose } from './review-guidance.ts'
 
 const files = {
   'AGENTS.md': '## 2. Glossaire',
-  'apps/web/src/lib/join-text.ts': 'PR ET LOTS',
+  'tools/bdl.guide-pr.md': '## Déposer',
   '.github/PULL_REQUEST_TEMPLATE.md': '## Provenance déclarée',
 }
 const log =
@@ -13,7 +13,7 @@ test('deux PR distinctes, aucun texte de log, conseil idempotent', () => {
   expect(propose(files, [failure, { ...failure, run: 102 }]).changed.size).toBe(0)
   const failures = [failure, { ...failure, pr: 12, run: 103 }]
   const { changed, findings } = propose(files, failures)
-  expect([...changed.keys()]).toEqual(['AGENTS.md', 'apps/web/src/lib/join-text.ts'])
+  expect([...changed.keys()]).toEqual(['AGENTS.md', 'tools/bdl.guide-pr.md'])
   expect([...changed.values(), ...findings].join('')).not.toContain('NE PAS COPIER')
   expect(findings[0]).toContain('/runs/103')
   expect(propose({ ...files, ...Object.fromEntries(changed) }, failures).changed.size).toBe(0)

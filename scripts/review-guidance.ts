@@ -4,9 +4,9 @@ import { readFileSync, writeFileSync } from 'node:fs'
 
 const repo = 'theonaciri/bugdeloi'
 const agents = 'AGENTS.md'
-const join = 'apps/web/src/lib/join-text.ts'
+const guide = 'tools/bdl.guide-pr.md'
 const template = '.github/PULL_REQUEST_TEMPLATE.md'
-const anchors = { [agents]: '## 2. Glossaire', [join]: 'PR ET LOTS', [template]: '## Provenance déclarée' }
+const anchors = { [agents]: '## 2. Glossaire', [guide]: '## Déposer', [template]: '## Provenance déclarée' }
 type File = keyof typeof anchors
 const rules = [
   {
@@ -70,7 +70,7 @@ export function propose(files: Record<File, string>, failures: Failure[]) {
         hits.set(f.pr, f.run)
     if (hits.size < 2) continue
     let added = false
-    for (const path of [agents, rule.corpus ? join : template] as const) {
+    for (const path of [agents, rule.corpus ? guide : template] as const) {
       const text = changed.get(path) ?? files[path]
       if (text.includes(rule.advice)) continue
       const anchor = anchors[path]

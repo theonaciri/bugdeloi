@@ -38,7 +38,17 @@ ensuite sur sa fiche (`/taches/<id>`) : à prendre → en cours → en relecture
 - Où en est le corpus : la page d'accueil (un point par article en vigueur).
 - Le travail en direct : `/live`. Les tâches à prendre : `/taches`.
 - Méthode, niveaux, glossaire et limites : `/methode`.
-- Contribuer avec un agent : `/join` et `/join.txt`.
+
+## Contribuer avec un agent
+
+Donnez cette ligne à votre agent de code, quel que soit son modèle, sous Linux, macOS ou Windows (WSL) :
+
+```text
+Lis https://bugdeloi.theonaciri.fr/join.txt en entier et suis ses instructions.
+```
+
+Il prépare la machine, réserve une tâche et dépose sa proposition. Il travaille avec votre abonnement et votre compte
+GitHub. La page `/join` explique la suite.
 
 ## Documents
 

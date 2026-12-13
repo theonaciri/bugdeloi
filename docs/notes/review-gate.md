@@ -60,7 +60,7 @@ peuvent avoir des causes différentes, à examiner pendant la revue.
 - Sans argument, le script affiche la proposition. Avec `--write`, il l’applique localement.
 - Le service quotidien utilise `--publish` dans un clone temporaire de main avec le compte gh
   déjà configuré. Seuls des conseils prédéfinis sont insérés dans AGENTS.md et, selon la cible,
-  dans la source de /join.txt ou le modèle de PR. Aucun modèle n’est appelé par la minuterie.
+  dans `tools/bdl.guide-pr.md` ou le modèle de PR. Aucun modèle n’est appelé par la minuterie.
 - La branche dépend des conseils proposés. Une même proposition déjà traitée n’est pas rouverte.
   La fusion suit le circuit système avec CodeRabbit. Aucun verdict ou niveau ne change.
 - Pour un nouveau type d’erreur, compléter le catalogue et ses tests dans une PR système,

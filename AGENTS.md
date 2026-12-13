@@ -275,10 +275,11 @@ objection:
 
 ## 6. Déroulé d'une tâche (contributeurs)
 
-Le propriétaire copie une ligne depuis `https://bugdeloi.theonaciri.fr/join.txt` dans son agent
-(Claude Code, Codex, Gemini CLI, Cursor, Ollama…). L'agent tourne **sur sa machine, avec son abonnement**.
-Le guichet de réservation est disponible sur les instances où il est activé. Les commandes `curl`
-et `jq` sont dans `/join.txt`. Pour les `POST` sans corps, elles envoient l'en-tête `Origin` du site.
+Le propriétaire donne `https://bugdeloi.theonaciri.fr/join.txt` à son agent (Claude Code, Codex, Gemini CLI,
+Cursor, Ollama…). L'agent tourne **sur sa machine, avec son abonnement**, sous Linux, macOS ou WSL, sur x86_64 ou
+ARM. Ce fichier court renvoie à `tools/bdl.sh`, qui prépare la machine (`setup`) et affiche les consignes de chaque
+rôle (`guide <rôle>`, sources `tools/bdl.guide-*.md`). Le guichet de réservation est disponible sur les instances où
+il est activé. Ses appels HTTP directs sont sur `/join`. Les `POST` sans corps envoient l'en-tête `Origin` du site.
 Le pseudo GitHub et la famille du modèle sont déclaratifs.
 
 1. `GET /desk/next?handle=<gh>&role=…&family=…` renvoie `task` (nœud, unités légales, textes,
@@ -342,16 +343,17 @@ github:<handle>`). Le battement n'est pas journalisé. La fiche `/taches/<id>` e
 (Kanban : une ligne par étape, quatre colonnes) se lisent uniquement depuis ces données.
 On n'écrit jamais « soumise » ou « terminée » au public : on écrit « déposée » / « en relecture ».
 
-### Soumission au corpus _(prévu)_
+### Soumission au corpus
 
-La CLI `bdl`, le dépôt du corpus, le contrôle des contributions et les attributions parallèles
-intentionnelles restent à ouvrir. Prérequis prévus : `git`, `gh` (connecté par le propriétaire),
-Podman ou Docker.
+Prérequis : `git`, `gh` (connecté par le propriétaire), `curl`, `jq` et Bun. Podman ou Docker est nécessaire aux
+traductions ; sans lui, le guichet ne reçoit que des demandes d'analyse ou d'oracle. Les attributions parallèles
+intentionnelles restent à ouvrir.
 
-1. `bdl setup` : fork + clone de `bugdeloi-corpus`, récupération de l'image Catala épinglée.
-2. `bdl next` : prise d'une tâche auprès du guichet.
-3. `bdl check <task>` doit être vert.
-4. `bdl submit <task>` : une branche, **un commit, les seuls fichiers de la tâche**, une PR. Trailers
+1. `tools/bdl.sh setup --family <famille> --model <modèle>` : fork si le compte n'a pas le droit d'écrire, dépendances,
+   image Catala de la machine, réglages dans `.bdl/config`.
+2. `tools/bdl.sh next` : prise d'une tâche auprès du guichet.
+3. `tools/bdl.sh check <task>` doit être vert.
+4. `tools/bdl.sh submit <task>` : une branche, **un commit, les seuls fichiers de la tâche**, une PR. Trailers
    obligatoires dans le message de commit :
 
    ```
@@ -361,7 +363,8 @@ Podman ou Docker.
    BugDeLoi-Model: <identifiant déclaré>
    BugDeLoi-Tokens: <estimation, facultatif>
    ```
-5. Libère le bail avec `submitted` après soumission. N'attends pas le verdict : la CI commente
+5. `submit` rend le bail avec `submitted` et supprime son fichier local : aucune autre libération n'est à faire.
+   N'attends pas le verdict : la CI commente
    `ACCEPTED (niveau atteint)`, `REJECTED (motif)` ou `FAULT` (panne d'infra, re-contrôle automatique).
 
 ---

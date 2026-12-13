@@ -1,5 +1,16 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test'
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -86,12 +97,15 @@ fi
 let repo: string
 
 beforeEach(async () => {
-  repo = await mkdtemp(join(tmpdir(), 'bdl-wrapper-'))
+  // Chemin réel : sous macOS, le dossier temporaire passe par un lien symbolique.
+  repo = await realpath(await mkdtemp(join(tmpdir(), 'bdl-wrapper-')))
   const init = Bun.spawnSync(['git', 'init', '--quiet', repo])
   if (init.exitCode !== 0) throw new Error(init.stderr.toString())
   await mkdir(join(repo, 'bin'))
   await writeFile(join(repo, 'bin', 'curl'), mockCurl, { mode: 0o755 })
   await writeFile(join(repo, 'bin', 'gh'), '#!/bin/sh\nprintf "default-handle\\n"\n', { mode: 0o755 })
+  // Machine avec un conteneur, que celle qui lance les tests en ait un ou non.
+  await writeFile(join(repo, 'bin', 'podman'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
 })
 
 afterEach(async () => {
@@ -106,8 +120,8 @@ function run(args: string[], overrides: Record<string, string | undefined> = {})
       PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
       BDL_HANDLE: 'test-handle',
       BDL_ORIGIN: origin,
-      BDL_FAMILY: undefined,
-      BDL_MODEL: undefined,
+      BDL_FAMILY: 'openai',
+      BDL_MODEL: 'modele-test',
       BDL_ROLE: undefined,
       BDL_TEST_CLAIM: JSON.stringify(claim),
       BDL_TEST_REQUESTS: join(repo, 'requests'),
@@ -148,7 +162,18 @@ describe('tools/bdl.sh', () => {
   test('lists contributor commands without calling the desk', async () => {
     const result = run(['--help'])
     expect(result.code).toBe(0)
-    for (const command of ['setup', 'next', 'beat', 'check', 'submit', 'submit-batch', 'release', 'doc']) {
+    for (const command of [
+      'setup',
+      'sync',
+      'guide',
+      'next',
+      'beat',
+      'check',
+      'submit',
+      'submit-batch',
+      'release',
+      'doc',
+    ]) {
       expect(result.stdout).toContain(command)
     }
     expect((await readdir(repo)).sort()).toEqual(['.git', 'bin'])
@@ -179,14 +204,14 @@ describe('tools/bdl.sh', () => {
     expect(result).toEqual({
       code: 0,
       stderr: '',
-      stdout: `Tâche réservée : ${task} → ${allowedPath}\nJ’ai rejoint BugDeLoi. Suivre mon avancement : ${origin}/a/default-handle\n`,
+      stdout: `Tâche réservée : ${task} (rôle translate) → corpus/${allowedPath}\nJ’ai rejoint BugDeLoi. Suivre mon avancement : ${origin}/a/default-handle\nConsignes à lire avant d’écrire : tools/bdl.sh guide translate\n`,
     })
     expect(await readFile(skeleton(), 'utf8')).toBe(`#### Article 42|LEGIARTI000000000001\n\n${legalText}`)
     expect(JSON.parse(await readFile(savedLease(), 'utf8'))).toEqual({
       ...claim,
       origin,
       family: 'openai',
-      model: 'unknown',
+      model: 'modele-test',
     })
     expect((await stat(savedLease())).mode & 0o777).toBe(0o600)
     expect((await stat(join(repo, '.bdl', 'leases'))).mode & 0o777).toBe(0o700)
@@ -709,6 +734,8 @@ describe('tools/bdl.sh', () => {
         PATH: `${join(repo, 'bin')}:${process.env.PATH}`,
         BDL_HANDLE: 'test-handle',
         BDL_ORIGIN: origin,
+        BDL_FAMILY: 'openai',
+        BDL_MODEL: 'modele-test',
         BDL_TEST_CLAIM: JSON.stringify(claim),
         BDL_TEST_REQUESTS: join(repo, 'requests'),
         BDL_TEST_FALLBACK: 'no',
@@ -1948,5 +1975,254 @@ fi
     const bad = run(['check', oracleTask])
     expect(bad.code).toBe(1)
     expect(bad.stderr).toContain('[N3 ORACLE TYPE]')
+  })
+})
+
+describe('tools/bdl.sh : préparer une machine', () => {
+  const published = 'ghcr.io/theonaciri/bugdeloi-catala:1.3.2'
+  const settings = () => readFile(join(repo, '.bdl', 'config'), 'utf8')
+  const git = (...args: string[]) => {
+    const r = Bun.spawnSync(['git', ...args], { cwd: repo })
+    if (r.exitCode !== 0) throw new Error(r.stderr.toString())
+    return r.stdout.toString().trim()
+  }
+  const mock = (name: string, body: string) =>
+    writeFile(join(repo, 'bin', name), `#!/usr/bin/env bash\n${body}`, { mode: 0o755 })
+  let remote: string
+
+  /**
+   * Fausse machine. `BDL_TEST_PULL` liste les images que le registre sert à cette architecture ; `BDL_TEST_EMULATED`
+   * vaut 1 si une image x86_64 s'exécute aussi ici. Une image ne tourne qu'après « pull » ou « build ».
+   */
+  beforeEach(async () => {
+    remote = await mkdtemp(join(tmpdir(), 'bdl-setup-'))
+    const url = 'https://github.com/theonaciri/bugdeloi.git'
+    Bun.spawnSync(['git', 'init', '--quiet', '--bare', '-b', 'main', remote])
+    git('config', `url.${remote}.insteadOf`, url)
+    git('config', 'commit.gpgsign', 'false')
+    git('remote', 'add', 'origin', url)
+    git(
+      '-c',
+      'user.name=T',
+      '-c',
+      'user.email=t@example.invalid',
+      'commit',
+      '--quiet',
+      '--allow-empty',
+      '-m',
+      'base',
+    )
+    git('branch', '-M', 'main')
+    git('push', '--quiet', 'origin', 'main')
+    await mock('uname', '[[ $1 == -m ]] && printf "%s\\n" "${BDL_TEST_ARCH:-x86_64}" || printf "Linux\\n"\n')
+    await mock('bun', 'exit 0\n')
+    const engine = `name=\${0##*/}
+printf '%s %s\\n' "$name" "$*" >> "$BDL_TEST_REQUESTS"
+here=$BDL_TEST_REQUESTS.images
+last=
+for arg; do last=$arg; done
+case $1 in
+  info) [[ $name == "\${BDL_TEST_ENGINE:-podman}" ]] ;;
+  pull)
+    if [[ $2 == --platform ]]; then [[ \${BDL_TEST_EMULATED:-0} == 1 ]] || exit 0; printf '%s\\n' "$last" >> "$here"; exit 0; fi
+    grep -qxF -- "$last" <<<"\${BDL_TEST_PULL:-}" || exit 1
+    printf '%s\\n' "$last" >> "$here" ;;
+  build) [[ -z \${BDL_TEST_NO_BUILD:-} && "$2 $3 $4" == '-f infra/catala/Containerfile -t' ]] && printf '%s\\n' "$5" >> "$here" ;;
+  run) grep -qsxF -- "\${@: -3:1}" "$here" ;;
+esac
+`
+    for (const name of ['podman', 'docker']) await mock(name, engine)
+    await mock(
+      'gh',
+      `printf 'gh %s\\n' "$*" >> "$BDL_TEST_REQUESTS"
+case "$1 $2" in
+  'auth status') exit "\${BDL_TEST_GH_DOWN:-0}" ;;
+  'api user') [[ $* == *.id* ]] && printf '42 camille\\n' || printf 'camille\\n' ;;
+  'api repos/theonaciri/bugdeloi') printf '%s\\n' "\${BDL_TEST_PUSH:-true}" ;;
+  'repo fork') git remote rename origin upstream && git remote add origin https://github.com/camille/bugdeloi.git ;;
+esac
+`,
+    )
+  })
+  afterEach(() => rm(remote, { recursive: true, force: true }))
+
+  // Réglages Git de l'utilisateur ignorés : le test vérifie ce que setup ajoute sur une machine neuve.
+  const fresh = {
+    BDL_ORIGIN: undefined,
+    BDL_FAMILY: undefined,
+    BDL_MODEL: undefined,
+    BDL_HANDLE: undefined,
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_SYSTEM: '/dev/null',
+    BDL_TEST_PULL: published,
+  }
+  const declared = ['setup', '--family', 'mistral', '--model', 'devstral-3']
+
+  test('remembers the declared model for every later shell, and the environment still wins', async () => {
+    // setup ne contacte pas le dépôt distant : sans redirection, l'adresse de poussée reste celle de GitHub.
+    git('config', '--unset', `url.${remote}.insteadOf`)
+    const result = run(declared, fresh)
+    expect(result.stderr).toBe('')
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain(`Contrôles Catala : podman, image ${published}.`)
+    expect((await stat(join(repo, '.bdl', 'config'))).mode & 0o777).toBe(0o600)
+    // Un lien posé à l'ancien nom temporaire n'est jamais suivi, et rien ne reste à côté des réglages.
+    await writeFile(join(repo, 'precieux'), 'intact\n')
+    await symlink(join(repo, 'precieux'), join(repo, '.bdl', 'config.tmp'))
+    expect(run(declared, fresh).code).toBe(0)
+    expect(await readFile(join(repo, 'precieux'), 'utf8')).toBe('intact\n')
+    expect((await readdir(join(repo, '.bdl'))).sort()).toEqual(['config', 'config.tmp'])
+    expect(git('config', '--local', 'user.email')).toBe('42+camille@users.noreply.github.com')
+    expect(git('config', '--local', 'credential.https://github.com.helper')).toBe('!gh auth git-credential')
+    // Nouveau shell, sans aucune variable BDL_*.
+    expect(run(['next'], fresh).code).toBe(0)
+    expect(JSON.parse(await readFile(savedLease(), 'utf8'))).toMatchObject({
+      origin: 'https://bugdeloi.theonaciri.fr',
+      family: 'mistral',
+      model: 'devstral-3',
+    })
+    expect(run(['next'], { ...fresh, BDL_FAMILY: 'qwen' }).code).toBe(0)
+    expect(JSON.parse(await readFile(savedLease(), 'utf8')).family).toBe('qwen')
+  })
+
+  test('never passes a container option taken from the settings file', async () => {
+    expect(run(declared, fresh).code).toBe(0)
+    await writeFile(
+      join(repo, '.bdl', 'config'),
+      (await settings()).replace(/^image=.*$/m, 'image=--privileged'),
+    )
+    await mkdir(join(repo, 'corpus', 'cgi'), { recursive: true })
+    await writeFile(skeleton(), 'fictif\n')
+    await rm(join(repo, 'requests'))
+    run(['check', allowedPath], fresh)
+    expect(await requests()).toContain(`podman run`)
+    expect(await requests()).toContain(`${published} clerk test`)
+    expect(await requests()).not.toContain('--privileged')
+  })
+
+  test('restarts an old Bash without leaking the batch token to a child process', async () => {
+    const source = await readFile(script, 'utf8')
+    const seen = join(repo, 'bash-seen')
+    // Bash 3.2 simulé : la condition de version est forcée, et le « Bash récent » note le jeton reçu par chaque appel.
+    const newer = join(repo, 'bin', 'bash-recent')
+    await writeFile(newer, `#!/bin/sh\nprintf '%s %s\\n' "$1" "\${BDL_LEASE_TOKEN:-aucun}" >> '${seen}'\n`, {
+      mode: 0o755,
+    })
+    const old = join(repo, 'bdl-ancien.sh')
+    const patched = source
+      .replace('if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 404)); then', 'if true; then')
+      .replace(/for newer in .*; do/, `for newer in '${newer}'; do`)
+    expect(patched).not.toBe(source)
+    await writeFile(old, patched, { mode: 0o755 })
+    Bun.spawnSync([old, 'doc'], { cwd: repo, env: { ...process.env, BDL_LEASE_TOKEN: lease } })
+    // Sondage de version sans jeton ; seul le script relancé, dans le même processus, le reprend.
+    expect(await readFile(seen, 'utf8')).toBe(`-c aucun\n${old} ${lease}\n`)
+  })
+
+  test('refuses to guess a family or a model', async () => {
+    expect(run(['setup', '--family', 'openai', '--model', 'MODELE'], fresh).stderr).toContain('--model')
+    expect(run(['setup'], fresh).stderr).toContain('--family <famille>')
+    expect(run(['setup', '--family', 'grok', '--model', 'x'], fresh).stderr).toContain('local-autre')
+    expect(run(['setup', '--family', 'google'], fresh).stderr).toContain('--model')
+    expect(run(['next'], fresh).stderr).toContain('tools/bdl.sh setup')
+    expect(await requests()).not.toContain('translate')
+  })
+
+  test('names every missing tool at once and leaves the login to the owner', async () => {
+    expect(run(declared, { ...fresh, BDL_TEST_GH_DOWN: '1' }).stderr).toContain('gh auth login')
+    const tools = join(repo, 'minimal')
+    await mkdir(tools)
+    for (const name of ['bash', 'git', 'realpath', 'env', 'cat'])
+      await symlink(Bun.which(name) ?? '', join(tools, name))
+    const result = run(declared, { ...fresh, PATH: tools })
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain('Outils manquants : gh curl jq bun.')
+    expect(result.stderr).toContain('https://bun.sh/install')
+  })
+
+  test('builds the ARM image once, and keeps emulation as a last resort', async () => {
+    const arm = { ...fresh, BDL_TEST_ARCH: 'arm64' }
+    expect(run(declared, arm).code).toBe(0)
+    expect(await settings()).toContain('\nimage=localhost/bugdeloi-catala:1.3.2\n')
+    await rm(join(repo, 'requests'))
+    expect(run(declared, arm).code).toBe(0)
+    expect(await requests()).not.toMatch(/podman (pull|build)/)
+    // Docker exige le nom du Containerfile : mêmes arguments pour les deux moteurs.
+    await rm(join(repo, 'requests.images'))
+    expect(run(declared, { ...arm, BDL_TEST_ENGINE: 'docker' }).stdout).toContain('Contrôles Catala : docker')
+    expect(await settings()).toContain('\nengine=docker\nimage=localhost/bugdeloi-catala:1.3.2\n')
+    await rm(join(repo, 'requests.images'))
+    expect(run(declared, { ...arm, BDL_TEST_NO_BUILD: '1', BDL_TEST_EMULATED: '1' }).code).toBe(0)
+    expect(await settings()).toContain(`\nimage=${published}\n`)
+    // Sans émulation, l'image x86_64 se télécharge mais ne s'exécute pas : elle n'est jamais retenue.
+    await rm(join(repo, 'requests.images'))
+    expect(run(declared, { ...arm, BDL_TEST_NO_BUILD: '1' }).stdout).toContain('traductions exclues')
+  })
+
+  test('works without a container for analyses, and never hands out a translation it cannot check', async () => {
+    const bare = { ...fresh, BDL_TEST_ENGINE: 'aucun' }
+    const result = run(declared, bare)
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain('traductions exclues')
+    expect(await settings()).toContain('\nengine=none\n')
+    await rm(join(repo, 'requests'))
+    run(['next'], bare)
+    expect(await requests()).toContain('analyst')
+    expect(await requests()).not.toContain('translate')
+    expect(run(['next'], { ...bare, BDL_ROLE: 'translate' }).stderr).toContain('Podman ou Docker')
+  })
+
+  test('creates the owner’s fork only without write access', async () => {
+    expect(run(declared, fresh).code).toBe(0)
+    expect(await requests()).not.toContain('gh repo fork')
+    const result = run(declared, { ...fresh, BDL_TEST_PUSH: 'false' })
+    expect(result.code).toBe(0)
+    expect(git('config', 'remote.origin.url')).toBe('https://github.com/camille/bugdeloi.git')
+    expect(git('config', 'remote.upstream.url')).toBe('https://github.com/theonaciri/bugdeloi.git')
+    await rm(join(repo, 'requests'))
+    expect(run(declared, { ...fresh, BDL_TEST_PUSH: 'false' }).code).toBe(0)
+    expect(await requests()).not.toContain('gh repo fork')
+  })
+
+  test('declares the main repository when the clone comes from a fork', () => {
+    git('remote', 'set-url', 'origin', 'https://github.com/camille/bugdeloi.git')
+    expect(run(declared, fresh).code).toBe(0)
+    expect(git('config', 'remote.upstream.url')).toBe('https://github.com/theonaciri/bugdeloi.git')
+  })
+
+  test('syncs to the main branch without touching unfinished work', async () => {
+    await writeFile(join(repo, 'suivi'), 'a\n')
+    git('add', 'suivi')
+    git('-c', 'user.name=T', '-c', 'user.email=t@example.invalid', 'commit', '--quiet', '-m', 'suite')
+    git('push', '--quiet', 'origin', 'HEAD:main')
+    git('switch', '--quiet', '-c', 'ancienne', 'HEAD^')
+    await writeFile(join(repo, 'brouillon'), 'en cours\n')
+    expect(run(['sync']).stdout).toContain('À jour : origin/main')
+    expect(git('rev-parse', 'HEAD')).toBe(git('rev-parse', 'origin/main'))
+    expect(await readFile(join(repo, 'brouillon'), 'utf8')).toBe('en cours\n')
+    await writeFile(join(repo, 'suivi'), 'modifié\n')
+    expect(run(['sync']).code).toBe(1)
+    expect(await readFile(join(repo, 'suivi'), 'utf8')).toBe('modifié\n')
+  })
+
+  test('ignores a settings file that is not one, and never executes it', async () => {
+    await mkdir(join(repo, '.bdl'))
+    await writeFile(join(repo, '.bdl', 'config'), 'family=$(touch piege)\nPATH=/nulle-part\n`touch piege`\n')
+    expect(run(['next'], fresh).stderr).toContain('Famille de modèle non déclarée ou invalide')
+    expect(await readdir(repo)).not.toContain('piege')
+  })
+
+  test('prints the guide of every role named by the desk and in join.txt', () => {
+    for (const [topic, title] of [
+      ['translate', '# Traduire un article'],
+      ['analyst', '# Analyser un article'],
+      ['oracle', '# Écrire des cas d'],
+      ['redteam', '# Éprouver un article'],
+      ['pr', '# Relire, déposer et suivre une PR'],
+    ] as const) {
+      expect(run(['guide', topic]).stdout).toStartWith(title)
+    }
+    expect(run(['guide']).code).toBe(1)
+    expect(run(['guide', '../secret']).code).toBe(1)
   })
 })
