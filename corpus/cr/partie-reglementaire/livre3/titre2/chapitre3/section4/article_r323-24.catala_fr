@@ -22,8 +22,9 @@ champ d'application RouteR323_24:
   assertion date_d_application >= |2004-06-19|
   # Article R323-24 | LEGIARTI000006841864@2004-06-19 — Véhicule de moins de dix places conducteur compris affecté au transport public de personnes : contrôle au plus tard un an après la première mise en circulation, ou avant son usage au transport public si celui-ci commence plus d'un an après. Renouvellement annuel. Le premier point se calcule par une condition conditionnelle entre la date de début d'usage et la date de première mise en circulation.
   définition soumis_article égal à moins_de_dix_places_transport_public
-  définition controle_initial_dans_delai égal à (si jour_debut_transport_public > (Date.ajout_arrondi_inférieur de jour_premiere_mise_en_circulation, 1 an) alors jour_controle <= jour_debut_transport_public sinon jour_controle <= (Date.ajout_arrondi_inférieur de jour_premiere_mise_en_circulation, 1 an))
-  définition controle_annuel_dans_delai égal à jour_prochain_controle <= (Date.ajout_arrondi_inférieur de jour_dernier_controle, 1 an)
+  # Article R323-24 : contrôle initial « au plus tard un an après la première mise en circulation » ou « préalablement à son utilisation au transport public » si celle-ci commence plus d'un an après ; contrôle « renouvelé tous les ans ».
+  définition controle_initial_dans_delai égal à moins_de_dix_places_transport_public et jour_premiere_mise_en_circulation <= jour_controle et (si jour_debut_transport_public > (Date.ajout_arrondi_inférieur de jour_premiere_mise_en_circulation, 1 an) alors jour_controle < jour_debut_transport_public sinon jour_controle <= (Date.ajout_arrondi_inférieur de jour_premiere_mise_en_circulation, 1 an))
+  définition controle_annuel_dans_delai égal à moins_de_dix_places_transport_public et jour_dernier_controle <= jour_prochain_controle et jour_prochain_controle <= (Date.ajout_arrondi_inférieur de jour_dernier_controle, 1 an)
 ```
 
 ```catala
@@ -33,6 +34,12 @@ déclaration champ d'application TestRouteR323_24:
   cas2 champ d'application RouteR323_24
   cas3 champ d'application RouteR323_24
   cas4 champ d'application RouteR323_24
+  cas5 champ d'application RouteR323_24
+  cas6 champ d'application RouteR323_24
+  cas7 champ d'application RouteR323_24
+  cas8 champ d'application RouteR323_24
+  cas9 champ d'application RouteR323_24
+  cas10 champ d'application RouteR323_24
 
 champ d'application TestRouteR323_24:
   # R323-24 · délai annuel · LEGIARTI000006841864@2004-06-19
@@ -78,4 +85,66 @@ champ d'application TestRouteR323_24:
   définition cas4.jour_dernier_controle égal à |2026-01-10|
   définition cas4.jour_prochain_controle égal à |2026-01-10|
   assertion cas4.soumis_article = faux
+  assertion cas4.controle_initial_dans_delai = faux
+  assertion cas4.controle_annuel_dans_delai = faux
+  # Cas d'essai synthétique : R323-24, délai annuel (cas 5) : contrôle le jour même du début d'usage, non « préalable ».
+  définition cas5.date_d_application égal à |2004-06-19|
+  définition cas5.moins_de_dix_places_transport_public égal à vrai
+  définition cas5.jour_premiere_mise_en_circulation égal à |2020-01-01|
+  définition cas5.jour_debut_transport_public égal à |2022-01-01|
+  définition cas5.jour_controle égal à |2022-01-01|
+  définition cas5.jour_dernier_controle égal à |2024-01-01|
+  définition cas5.jour_prochain_controle égal à |2025-01-01|
+  assertion cas5.controle_initial_dans_delai = faux
+  assertion cas5.controle_annuel_dans_delai = vrai
+  # Cas d'essai synthétique : R323-24, délai annuel (cas 6) : contrôle la veille du début d'usage.
+  définition cas6.date_d_application égal à |2004-06-19|
+  définition cas6.moins_de_dix_places_transport_public égal à vrai
+  définition cas6.jour_premiere_mise_en_circulation égal à |2020-01-01|
+  définition cas6.jour_debut_transport_public égal à |2022-01-01|
+  définition cas6.jour_controle égal à |2021-12-31|
+  définition cas6.jour_dernier_controle égal à |2024-01-01|
+  définition cas6.jour_prochain_controle égal à |2025-01-01|
+  assertion cas6.controle_initial_dans_delai = vrai
+  assertion cas6.controle_annuel_dans_delai = vrai
+  # Cas d'essai synthétique : R323-24, délai annuel (cas 7) : début d'usage entre un et deux ans après la mise en circulation.
+  définition cas7.date_d_application égal à |2004-06-19|
+  définition cas7.moins_de_dix_places_transport_public égal à vrai
+  définition cas7.jour_premiere_mise_en_circulation égal à |2020-01-01|
+  définition cas7.jour_debut_transport_public égal à |2021-06-01|
+  définition cas7.jour_controle égal à |2021-03-01|
+  définition cas7.jour_dernier_controle égal à |2020-01-01|
+  définition cas7.jour_prochain_controle égal à |2020-06-01|
+  assertion cas7.controle_initial_dans_delai = vrai
+  assertion cas7.controle_annuel_dans_delai = vrai
+  # Cas d'essai synthétique : R323-24, délai annuel (cas 8) : véhicule hors du champ malgré des dates dans les délais.
+  définition cas8.date_d_application égal à |2004-06-19|
+  définition cas8.moins_de_dix_places_transport_public égal à faux
+  définition cas8.jour_premiere_mise_en_circulation égal à |2020-01-01|
+  définition cas8.jour_debut_transport_public égal à |2020-01-01|
+  définition cas8.jour_controle égal à |2020-06-01|
+  définition cas8.jour_dernier_controle égal à |2020-01-01|
+  définition cas8.jour_prochain_controle égal à |2020-06-01|
+  assertion cas8.controle_initial_dans_delai = faux
+  assertion cas8.controle_annuel_dans_delai = faux
+  # Cas d'essai synthétique : R323-24, délai annuel (cas 9) : contrôle le jour de la mise en circulation (borne basse).
+  définition cas9.date_d_application égal à |2004-06-19|
+  définition cas9.moins_de_dix_places_transport_public égal à vrai
+  définition cas9.jour_premiere_mise_en_circulation égal à |2020-01-01|
+  définition cas9.jour_debut_transport_public égal à |2020-01-01|
+  définition cas9.jour_controle égal à |2020-01-01|
+  définition cas9.jour_dernier_controle égal à |2020-01-01|
+  définition cas9.jour_prochain_controle égal à |2020-06-01|
+  assertion cas9.controle_initial_dans_delai = vrai
+  assertion cas9.controle_annuel_dans_delai = vrai
+  # Cas d'essai synthétique : R323-24, délai annuel (cas 10) : prochain contrôle le jour même du dernier (borne incluse).
+  définition cas10.date_d_application égal à |2004-06-26|
+  définition cas10.moins_de_dix_places_transport_public égal à vrai
+  définition cas10.jour_premiere_mise_en_circulation égal à |2005-06-19|
+  définition cas10.jour_debut_transport_public égal à |2006-06-19|
+  définition cas10.jour_controle égal à |2005-06-19|
+  définition cas10.jour_dernier_controle égal à |2004-06-19|
+  définition cas10.jour_prochain_controle égal à |2004-06-19|
+  assertion cas10.controle_initial_dans_delai = vrai
+  assertion cas10.controle_annuel_dans_delai = vrai
 ```
