@@ -25,9 +25,9 @@ champ d'application RouteL330_2:
   assertion date_d_application < |2029-01-01|
   # Article L330-2 | LEGIARTI000054336412@2026-06-27 — Traduit : (a) I, règle générale : les informations sont communiquées aux destinataires énumérés au I (1° à 21°, dont titulaire, autorités judiciaires, police judiciaire, préfets, services de l'État, assureurs, constructeurs pour les rappels, gestionnaires d'autoroutes à péage, dispositif eCall), sauf les informations sur les gages et oppositions, exclues de ce régime (traitées en L. 330-3). Deux faits : destinataire énuméré, nature de l'information. (b) 8° : assureurs, communication admise si le véhicule est assuré par le demandeur ou si celui-ci indemnise une victime ; II : l'assureur doit produire les preuves du sinistre. (c) 19° eCall : seules les données techniques sont communicables. Restant non formalisé : la liste exhaustive des 21 catégories (entrée destinataire_visé_au_I agrège les catégories, à détailler en v2), les services de 4° bis à 5° ter, 11° et 12° (péages de poids lourds, distinction pour le redevable), 14° à 16° (agents de voirie), et le III (exploitants de péage, preuve de contravention) et IV (taxe poids lourds, ordonnance 2021-659), renvois hors lot. TODO juridique : l'agrégation par destinataire_visé_au_I masque des distinctions de champ (aux seules fins de...).
   assertion date_d_application < |2029-01-01|
-  définition communication_au_titre_du_I égal à destinataire_visé_au_I et non information_gage_ou_opposition
-  définition communication_assurance_8_admise égal à destinataire_assurance_8 et demandeur_chargé_indemnisation_ou_véhicule_assuré et preuves_fournies_par_assureur
-  définition communication_eCall_admise égal à destinataire_eCall_19 et non donnée_demandée_hors_données_techniques
+  définition communication_au_titre_du_I égal à non information_gage_ou_opposition et (destinataire_visé_au_I ou communication_assurance_8_admise ou communication_eCall_admise)
+  définition communication_assurance_8_admise égal à non information_gage_ou_opposition et destinataire_assurance_8 et demandeur_chargé_indemnisation_ou_véhicule_assuré et preuves_fournies_par_assureur
+  définition communication_eCall_admise égal à non information_gage_ou_opposition et destinataire_eCall_19 et non donnée_demandée_hors_données_techniques
 ```
 
 ```catala
@@ -41,6 +41,7 @@ déclaration champ d'application TestRouteL330_2:
   ecall_donnees_techniques champ d'application RouteL330_2
   ecall_hors_donnees_techniques champ d'application RouteL330_2
   fin_de_version champ d'application RouteL330_2
+  communication_sur_gage champ d'application RouteL330_2
 
 champ d'application TestRouteL330_2:
   # Cas d'essai synthétique : destinataire énuméré au I, information autre que gage ou opposition.
@@ -103,6 +104,7 @@ champ d'application TestRouteL330_2:
   définition ecall_donnees_techniques.destinataire_eCall_19 égal à vrai
   définition ecall_donnees_techniques.donnée_demandée_hors_données_techniques égal à faux
   assertion ecall_donnees_techniques.communication_eCall_admise
+  assertion ecall_donnees_techniques.communication_au_titre_du_I
   # Exclusion : donnée hors données techniques, seul ce fait change.
   définition ecall_hors_donnees_techniques.date_d_application égal à |2026-06-27|
   définition ecall_hors_donnees_techniques.destinataire_visé_au_I égal à faux
@@ -113,6 +115,18 @@ champ d'application TestRouteL330_2:
   définition ecall_hors_donnees_techniques.destinataire_eCall_19 égal à vrai
   définition ecall_hors_donnees_techniques.donnée_demandée_hors_données_techniques égal à vrai
   assertion non ecall_hors_donnees_techniques.communication_eCall_admise
+  # I : information relative à un gage, donc exclue, même demandée par un assureur ou l'eCall.
+  définition communication_sur_gage.date_d_application égal à |2026-06-27|
+  définition communication_sur_gage.destinataire_visé_au_I égal à faux
+  définition communication_sur_gage.information_gage_ou_opposition égal à vrai
+  définition communication_sur_gage.destinataire_assurance_8 égal à vrai
+  définition communication_sur_gage.demandeur_chargé_indemnisation_ou_véhicule_assuré égal à vrai
+  définition communication_sur_gage.preuves_fournies_par_assureur égal à vrai
+  définition communication_sur_gage.destinataire_eCall_19 égal à vrai
+  définition communication_sur_gage.donnée_demandée_hors_données_techniques égal à faux
+  assertion non communication_sur_gage.communication_assurance_8_admise
+  assertion non communication_sur_gage.communication_eCall_admise
+  assertion non communication_sur_gage.communication_au_titre_du_I
   # Cas d'essai synthétique : dernier jour avant la date de fin de version (2029-01-01 exclue).
   définition fin_de_version.date_d_application égal à |2028-12-31|
   définition fin_de_version.destinataire_visé_au_I égal à vrai
