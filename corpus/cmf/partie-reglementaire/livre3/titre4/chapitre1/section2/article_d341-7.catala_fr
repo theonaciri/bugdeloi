@@ -1,0 +1,80 @@
+#### Article D341-7|LEGIARTI000006640695
+
+En cas de cessation de l'activité de démarchage pour quelque motif que ce soit, le titulaire de la carte délivrée en application de l'article L. 341-8 restitue cette carte sans délai.
+
+```catala
+Interface `RestitutionCarteDémarchageD341_7@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+déclaration énumération RestitutionCarteCessation:
+  -- RestitutionCarteAucuneCessation
+  -- RestitutionCarteCessationLe contenu date
+  -- RestitutionCarteCessationInconnue
+
+déclaration énumération RestitutionCarteRemise:
+  -- RestitutionCarteNonRemise
+  -- RestitutionCarteRemiseLe contenu date
+  -- RestitutionCarteRemiseInconnue
+
+déclaration énumération RestitutionCarteDémarchageÉtat:
+  -- RestitutionCarteSansObjet
+  -- RestitutionCarteRestituéeSansDélai
+  -- RestitutionCarteRestituéeTardivement
+  -- RestitutionCarteNonRestituée
+  -- RestitutionCarteÀQualifier
+  -- RestitutionCarteDonnéeInconnue
+
+déclaration champ d'application RestitutionCarteDémarchageD341_7:
+  entrée date_d_application contenu date
+  entrée cessation_de_l_activité contenu RestitutionCarteCessation
+  entrée restitution_de_la_carte contenu RestitutionCarteRemise
+  entrée appréciation_délai_maximal_admis_pour_une_restitution_sans_délai contenu optionnel de durée
+  résultat restitution_requise contenu optionnel de booléen
+  résultat état_de_l_obligation contenu RestitutionCarteDémarchageÉtat
+
+champ d'application RestitutionCarteDémarchageD341_7:
+  # Article D341-7 (LEGIARTI000006640695) : version applicable à compter du 2005-08-25
+  assertion date_d_application >= |2005-08-25|
+
+  définition restitution_requise égal à
+    selon cessation_de_l_activité sous forme
+    -- RestitutionCarteAucuneCessation :
+      Présent contenu faux
+    -- RestitutionCarteCessationInconnue :
+      Absent
+    -- RestitutionCarteCessationLe contenu date_cessation :
+      si date_cessation > date_d_application alors Présent contenu faux
+      sinon Présent contenu vrai
+
+  définition état_de_l_obligation égal à
+    selon cessation_de_l_activité sous forme
+    -- RestitutionCarteAucuneCessation :
+      RestitutionCarteSansObjet
+    -- RestitutionCarteCessationInconnue :
+      RestitutionCarteDonnéeInconnue
+    -- RestitutionCarteCessationLe contenu date_cessation :
+      si date_cessation > date_d_application alors RestitutionCarteSansObjet
+      sinon selon restitution_de_la_carte sous forme
+        -- RestitutionCarteNonRemise :
+          RestitutionCarteNonRestituée
+        -- RestitutionCarteRemiseInconnue :
+          RestitutionCarteDonnéeInconnue
+        -- RestitutionCarteRemiseLe contenu date_restitution :
+          si date_restitution > date_d_application alors RestitutionCarteNonRestituée
+          sinon si date_restitution <= date_cessation alors RestitutionCarteRestituéeSansDélai
+          sinon selon appréciation_délai_maximal_admis_pour_une_restitution_sans_délai sous forme
+            -- Absent :
+              RestitutionCarteÀQualifier
+            -- Présent contenu délai_admis :
+              si (date_restitution - date_cessation) <= délai_admis
+              alors RestitutionCarteRestituéeSansDélai
+              sinon RestitutionCarteRestituéeTardivement
+
+#[test]
+champ d'application TestRestitutionTardive:
+  définition RestitutionCarteDémarchageD341_7.date_d_application égal à |2010-01-01|
+  définition RestitutionCarteDémarchageD341_7.cessation_de_l_activité égal à RestitutionCarteCessationLe |2009-01-01|
+  définition RestitutionCarteDémarchageD341_7.restitution_de_la_carte égal à RestitutionCarteRemiseLe |2009-03-01|
+  définition RestitutionCarteDémarchageD341_7.appréciation_délai_maximal_admis_pour_une_restitution_sans_délai égal à Présent contenu 10 jours
+  assertion RestitutionCarteDémarchageD341_7.état_de_l_obligation = RestitutionCarteRestituéeTardivement
+  assertion RestitutionCarteDémarchageD341_7.restitution_requise = Présent contenu vrai
+```

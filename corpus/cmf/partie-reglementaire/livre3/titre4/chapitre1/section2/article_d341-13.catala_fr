@@ -1,0 +1,127 @@
+#### Article D341-13|LEGIARTI000006640739
+
+En application du II de l'article L. 341-4, le renouvellement du mandat est déclaré au plus tard cinq jours avant la date d'expiration de ce dernier. Le défaut de déclaration, dans les délais impartis, du renouvellement d'un mandat de démarcheur par les personnes mentionnées aux 1° et 3° de l'article L. 341-3 auprès des autorités dont elles relèvent, a pour effet la suppression automatique du fichier des informations relatives au mandat concerné, à l'issue du délai de deux ans prévu au II de l'article L. 341-4. Le cas échéant, la suppression des informations relatives à l'ensemble des mandats dont est titulaire un même démarcheur entraîne la radiation automatique du démarcheur du fichier. En cas de cessation de l'activité de démarchage, pour quelque motif que ce soit, les personnes mentionnées aux 1° et 3° de l'article L. 341-3 demandent aux autorités dont elles relèvent de procéder à la radiation du fichier de leurs mandataires, personnes physiques et morales, de leurs salariés ou employés ainsi que des salariés ou employés des personnes morales mandatées dans les conditions prévues au I de l'article L. 341-4. Ces radiations sont demandées dès la cessation de l'activité de démarchage des personnes concernées. Les informations supprimées du fichier des démarcheurs en application des deux alinéas précédents ou qui ont été modifiées en raison de modifications affectant les conditions d'exercice de l'activité de démarchage sont conservées pendant une durée de dix ans.
+
+Interface `SuiviMandatsDémarcheur@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération SuiviMandatsDémarcheurDéclaration:
+  -- DéclaréeLe contenu date
+  -- NonDéclarée
+  -- DéclarationInconnue
+
+déclaration énumération SuiviMandatsDémarcheurSuppressionEnregistrée:
+  -- SuppriméeLe contenu date
+  -- NonSupprimée
+  -- SuppressionInconnue
+
+déclaration structure SuiviMandatsDémarcheurMandat:
+  donnée identifiant_du_mandat contenu entier
+  donnée date_d_expiration contenu date
+  donnée déclaration_du_renouvellement contenu SuiviMandatsDémarcheurDéclaration
+  donnée date_de_fin_du_délai_de_deux_ans contenu date
+  donnée information_supprimée contenu SuiviMandatsDémarcheurSuppressionEnregistrée
+
+déclaration énumération SuiviMandatsDémarcheurSuiteDuDéfaut:
+  -- SuppressionRéaliséeLe contenu date
+  -- SuppressionPrévueLe contenu date
+  -- AucuneSuppression
+  -- SuiteIndéterminée
+
+déclaration structure SuiviMandatsDémarcheurRésultatMandat:
+  donnée identifiant_du_mandat contenu entier
+  donnée date_limite_de_déclaration contenu date
+  donnée suite_du_défaut contenu SuiviMandatsDémarcheurSuiteDuDéfaut
+
+déclaration énumération SuiviMandatsDémarcheurRadiation:
+  -- DémarcheurRadié
+  -- DémarcheurNonRadié
+  -- RadiationIndéterminée
+
+déclaration énumération SuiviMandatsDémarcheurOrigine:
+  -- SuppressionAutomatique
+  -- RadiationAprèsCessation
+  -- Modification
+
+déclaration structure SuiviMandatsDémarcheurInformation:
+  donnée identifiant_du_mandat contenu entier
+  donnée origine contenu SuiviMandatsDémarcheurOrigine
+  donnée date_de_l_événement contenu optionnel de date
+
+déclaration énumération SuiviMandatsDémarcheurConservation:
+  -- ConservéeJusquAu contenu date
+  -- NonConcernée
+  -- QualificationManquante
+  -- DateDeLEvènementManquante
+
+déclaration structure SuiviMandatsDémarcheurRésultatConservation:
+  donnée identifiant_du_mandat contenu entier
+  donnée origine contenu SuiviMandatsDémarcheurOrigine
+  donnée conservation contenu SuiviMandatsDémarcheurConservation
+
+déclaration champ d'application SuiviMandatsDémarcheur:
+  entrée date_d_application contenu date
+  entrée mandats contenu liste de SuiviMandatsDémarcheurMandat
+  entrée informations_du_fichier contenu liste de SuiviMandatsDémarcheurInformation
+  sortie resultats_mandats contenu liste de SuiviMandatsDémarcheurRésultatMandat
+  sortie radiation contenu SuiviMandatsDémarcheurRadiation
+  sortie conservations contenu liste de SuiviMandatsDémarcheurRésultatConservation
+
+champ d'application SuiviMandatsDémarcheur:
+  assertion date_d_application >= |2005-08-25|
+
+  # Article D341-13 (II de l'article L. 341-4) : déclaration au plus tard cinq jours avant l'expiration
+  règle délai_de_déclaration_en_jours contenu entier égal à 5
+
+  # Article D341-13 : conservation pendant une durée de dix ans
+  règle durée_de_conservation_en_années contenu entier égal à 10
+
+  # Article D341-13 : date limite = expiration moins le délai ; suite du défaut selon le renouvellement et la suppression
+  règle résultats_mandats contenu liste de SuiviMandatsDémarcheurRésultatMandat égal à
+    pour tout m dans mandats, SuiviMandatsDémarcheurRésultatMandat {
+      -- identifiant_du_mandat égal à m.identifiant_du_mandat
+      -- date_limite_de_déclaration égal à m.date_d_expiration - délai_de_déclaration_en_jours jours
+      -- suite_du_défaut égal à
+           si m.déclaration_du_renouvellement est DéclarationInconnue alors SuiteIndéterminée
+           sinon si m.déclaration_du_renouvellement est DéclaréeLe _ alors AucuneSuppression
+           sinon si m.information_supprimée est SuppriméeLe d alors SuppressionRéaliséeLe d
+           sinon si m.information_supprimée est SuppressionInconnue alors SuiteIndéterminée
+           sinon SuppressionPrévueLe m.date_de_fin_du_délai_de_deux_ans
+    }
+
+  # Article D341-13 : radiation automatique si toutes les informations du démarcheur sont supprimées
+  règle radiation contenu SuiviMandatsDémarcheurRadiation égal à
+    si il existe m dans mandats tel que m.information_supprimée est SuppressionInconnue
+      alors RadiationIndéterminée
+    sinon si tous les m dans mandats satisfont m.information_supprimée est SuppriméeLe _
+      alors DémarcheurRadié
+    sinon DémarcheurNonRadié
+
+  # Article D341-13 : conservation pendant dix ans des informations supprimées ou modifiées
+  règle conservations contenu liste de SuiviMandatsDémarcheurRésultatConservation égal à
+    pour tout i dans informations_du_fichier, SuiviMandatsDémarcheurRésultatConservation {
+      -- identifiant_du_mandat égal à i.identifiant_du_mandat
+      -- origine égal à i.origine
+      -- conservation égal à
+           si i.date_de_l_événement est vide alors DateDeLEvènementManquante
+           sinon ConservéeJusquAu (i.date_de_l_événement + durée_de_conservation_en_années ans)
+    }
+
+#[test]
+champ d'application TestSuiviMandatsDémarcheur:
+  assertion (SuiviMandatsDémarcheur.résultats_mandats de
+    [SuiviMandatsDémarcheurMandat {
+       -- identifiant_du_mandat égal à 1
+       -- date_d_expiration égal à |2026-03-01|
+       -- déclaration_du_renouvellement égal à NonDéclarée
+       -- date_de_fin_du_délai_de_deux_ans égal à |2027-03-01|
+       -- information_supprimée égal à NonSupprimée }]
+  ).(0).date_limite_de_déclaration = |2026-02-24|
+```
+
+Points à vérifier avant de valider ce fichier :
+
+- **Ligne tronquée** : dans la fiche, `entrée informations_du_fichier contenu liste de SuiviMan` est coupée. J'ai complété par `SuiviMandatsDémarcheurInformation`, qui est le type déclaré juste au-dessus. C'est une inférence, pas une recopie : à confirmer avec la source.
+- **Hors champ** : l'interface ne porte aucun champ de catégorie de démarcheur (1° / 3° de l'article L. 341-3). L'exclusion des autres catégories ne peut donc pas être vérifiée dans le code et doit être garantie par l'appelant.
+- **Non compilé** : je n'ai lancé aucun outil. Les opérations de date (`- 5 jours`, `+ 10 ans`), le filtrage de listes (`pour tout`, `il existe`, `tous les ... satisfont`) et la syntaxe exacte des constantes sont à vérifier avec le compilateur Catala 1.3.2.
+- **Test** : la valeur attendue est calculée à la main (2026-03-01 moins 5 jours = 2026-02-24). Elle doit être confirmée par l'exécution.

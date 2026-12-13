@@ -1,0 +1,78 @@
+#### Article D121-2|LEGIARTI000006639259
+
+La Monnaie de Paris et la Banque de France, agissant pour le compte du Trésor public, sont autorisées à reprendre à leurs détenteurs, pour leur valeur nominale et après vérification de leur authenticité, les pièces de monnaies détériorées émises par l'Etat et ayant cours légal. Pour ce qui concerne les pièces bimétalliques, le remboursement n'est effectué que sur présentation d'un minimum résiduel constitué de la partie centrale.
+
+Interface `RepriseDesPiecesDeteriorees@v1`. Version applicable à compter du 2007-02-28, sans date de fin connue.
+
+```catala
+déclaration énumération RepriseDesPiecesDeterioreesAuthenticite:
+  -- AuthenticiteVerifiee
+  -- AuthenticiteNonVerifiee
+  -- NonAuthentique
+
+déclaration énumération RepriseDesPiecesDeterioreesEtatDuResiduCentral:
+  -- PieceNonBimetallique
+  -- PartieCentralePresente
+  -- PartieCentraleAbsente
+  -- ResiduCentralAQualifier
+
+déclaration énumération RepriseDesPiecesDeterioreesIssue:
+  -- RepriseAutorisee
+  -- RepriseNonAutorisee
+  -- AQualifierAuthenticiteEnAttente
+  -- AQualifierMinimumResiduel
+
+déclaration champ d'application RepriseDesPiecesDeteriorees:
+  entrée date_d_application contenu date
+  entrée valeur_nominale contenu argent
+  entrée piece_deterioree contenu booléen
+  entrée emise_par_l_etat contenu booléen
+  entrée ayant_cours_legal contenu booléen
+  entrée etat_de_l_authenticite contenu RepriseDesPiecesDeterioreesAuthenticite
+  entrée etat_du_residu_central contenu RepriseDesPiecesDeterioreesEtatDuResiduCentral
+  résultat issue_de_la_reprise contenu RepriseDesPiecesDeterioreesIssue
+  résultat montant_remboursable_maximal contenu optionnel de argent
+
+  assertion date_d_application >= |2007-02-28|
+
+# LEGIARTI000006639259
+déclaration date_d_entree_en_vigueur contenu date
+définition date_d_entree_en_vigueur égal à |2007-02-28|
+
+définition issue_de_la_reprise égal à
+  si non (piece_deterioree et emise_par_l_etat et ayant_cours_legal) alors RepriseDesPiecesDeterioreesIssue.RepriseNonAutorisee
+  sinon selon etat_de_l_authenticite sous forme
+    -- AuthenticiteNonVerifiee : RepriseDesPiecesDeterioreesIssue.AQualifierAuthenticiteEnAttente
+    -- NonAuthentique : RepriseDesPiecesDeterioreesIssue.RepriseNonAutorisee
+    -- AuthenticiteVerifiee : selon etat_du_residu_central sous forme
+      -- PieceNonBimetallique : RepriseDesPiecesDeterioreesIssue.RepriseAutorisee
+      -- PartieCentralePresente : RepriseDesPiecesDeterioreesIssue.RepriseAutorisee
+      -- PartieCentraleAbsente : RepriseDesPiecesDeterioreesIssue.RepriseNonAutorisee
+      -- ResiduCentralAQualifier : RepriseDesPiecesDeterioreesIssue.AQualifierMinimumResiduel
+
+définition montant_remboursable_maximal égal à
+  si issue_de_la_reprise = RepriseDesPiecesDeterioreesIssue.RepriseAutorisee
+  alors Présent valeur_nominale
+  sinon Absent
+
+#[test]
+déclaration champ d'application TestPieceBimetalliqueCentrePresente:
+  résultat issue contenu RepriseDesPiecesDeterioreesIssue
+
+définition issue égal à
+  appel RepriseDesPiecesDeteriorees
+    avec {
+      date_d_application: |2010-01-01|,
+      valeur_nominale: 2,00 €,
+      piece_deterioree: vrai,
+      emise_par_l_etat: vrai,
+      ayant_cours_legal: vrai,
+      etat_de_l_authenticite: AuthenticiteVerifiee,
+      etat_du_residu_central: PartieCentralePresente
+    }
+  .issue_de_la_reprise
+
+assertion issue = RepriseDesPiecesDeterioreesIssue.RepriseAutorisee
+```
+
+Je n'ai pas pu compiler ce fichier (aucun outil lancé, comme demandé). La syntaxe des constructeurs `Présent`/`Absent`, du littéral monétaire `2,00 €` et de l'appel de sous-scope dans le test est à vérifier avec `catala` 1.3.2 avant intégration.

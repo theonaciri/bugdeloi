@@ -1,0 +1,82 @@
+#### Article D221-91|LEGIARTI000006640113
+
+Aucune opération de retrait ne peut avoir pour effet de rendre le compte débiteur.
+
+Interface `RetraitLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération RetraitLivretJeuneLecture:
+  -- SoldeAprèsNonNégatif
+  -- InterdictionSeulementSiNouveauDécouvert
+
+déclaration énumération RetraitLivretJeuneSort:
+  -- Autorisé
+  -- RefuséSoldeInsuffisant
+  -- ÀQualifierCompteDéjàDébiteur
+  -- DonnéeManquante
+
+déclaration champ d'application RetraitLivretJeune:
+  entrée date_d_application contenu date
+  entrée solde_avant_retrait contenu optionnel de argent
+  entrée montant_du_retrait contenu argent
+  entrée appréciation_effet_sur_compte_déjà_débiteur contenu optionnel de RetraitLivretJeuneLecture
+  résultat sort_du_retrait contenu RetraitLivretJeuneSort
+  résultat solde_après_retrait contenu optionnel de argent
+```
+
+```catala
+champ d'application RetraitLivretJeune:
+
+# LEGIARTI000006640113
+assertion date_d_application >= |2005-08-25|
+
+# LEGIARTI000006640113
+définition sort_du_retrait égal à
+  selon solde_avant_retrait sous forme
+  -- Absent : DonnéeManquante
+  -- Présent s :
+    # LEGIARTI000006640113
+    si s >= 0 € alors
+      si s - montant_du_retrait >= 0 € alors Autorisé
+      sinon RefuséSoldeInsuffisant
+    sinon
+      selon appréciation_effet_sur_compte_déjà_débiteur sous forme
+      -- Absent : ÀQualifierCompteDéjàDébiteur
+      -- Présent l :
+        selon l sous forme
+        -- SoldeAprèsNonNégatif : RefuséSoldeInsuffisant
+        -- InterdictionSeulementSiNouveauDécouvert : Autorisé
+
+# LEGIARTI000006640113
+définition solde_après_retrait égal à
+  selon solde_avant_retrait sous forme
+  -- Absent : vide
+  -- Présent s :
+    # LEGIARTI000006640113
+    si s >= 0 € alors
+      si s - montant_du_retrait >= 0 € alors contenu (s - montant_du_retrait)
+      sinon vide
+    sinon
+      selon appréciation_effet_sur_compte_déjà_débiteur sous forme
+      -- Absent : vide
+      -- Présent l :
+        selon l sous forme
+        -- SoldeAprèsNonNégatif : vide
+        -- InterdictionSeulementSiNouveauDécouvert : contenu (s - montant_du_retrait)
+
+#[test]
+champ d'application TestRetraitSoldePositifSuffisant:
+# LEGIARTI000006640113
+définition résultat_test égal à RetraitLivretJeune {
+  -- date_d_application égal à |2026-01-01|
+  -- solde_avant_retrait égal à contenu 100 €
+  -- montant_du_retrait égal à 30 €
+  -- appréciation_effet_sur_compte_déjà_débiteur égal à vide
+}
+# LEGIARTI000006640113
+assertion résultat_test.sort_du_retrait = Autorisé
+# LEGIARTI000006640113
+assertion résultat_test.solde_après_retrait = contenu 70 €
+
+# À valider par compilation avec catala 1.3.2 : non exécuté.
+```

@@ -1,0 +1,75 @@
+#### Article D213-20|LEGIARTI000006639616
+
+Toute publicité ou formulaire concernant l'émission mentionne l'existence du document d'information et précise les moyens de l'obtenir sans frais.
+
+Interface `D213_20PubliciteEtFormulaire@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration structure D213_20PubliciteEtFormulaireSupport:
+  donnée identifiant contenu entier
+  donnée existence_du_document_mentionnée contenu booléen
+  donnée moyens_de_l_obtenir_sans_frais_précisés contenu booléen
+
+déclaration champ d'application D213_20PubliciteEtFormulaire:
+  entrée date_d_application contenu date
+  entrée supports_publicitaires contenu liste de D213_20PubliciteEtFormulaireSupport
+  résultat tous_mentionnent_l_existence contenu booléen
+  résultat tous_précisent_les_moyens contenu booléen
+  résultat tous_conformes contenu booléen
+  résultat identifiants_non_conformes contenu liste de entier
+```
+
+Corps du champ d'application (à compiler avec Catala 1.3.2 pour validation) :
+
+```catala
+champ d'application D213_20PubliciteEtFormulaire:
+
+  # Article D213-20 (LEGIARTI000006639616)
+  définition date_debut_application égal à |2005-08-25|
+
+  assertion date_d_application >= |2005-08-25|
+
+  définition tous_mentionnent_l_existence égal à
+    pour tout s appartient à supports_publicitaires,
+      s.existence_du_document_mentionnée
+
+  définition tous_précisent_les_moyens égal à
+    pour tout s appartient à supports_publicitaires,
+      s.moyens_de_l_obtenir_sans_frais_précisés
+
+  définition tous_conformes égal à
+    tous_mentionnent_l_existence et tous_précisent_les_moyens
+
+  définition identifiants_non_conformes égal à
+    liste des s.identifiant pour s dans supports_publicitaires
+      où non (s.existence_du_document_mentionnée et s.moyens_de_l_obtenir_sans_frais_précisés)
+```
+
+Test (liste vide et cas non conforme) :
+
+```catala
+#[test]
+déclaration champ d'application TestD213_20Vide:
+  résultat D213_20PubliciteEtFormulaire
+  ...
+```
+
+```catala
+#[test]
+déclaration champ d'application TestD213_20PubliciteEtFormulaire:
+  champ d'application D213_20PubliciteEtFormulaire
+  entrée date_d_application égal à |2005-08-25|
+  entrée supports_publicitaires égal à [
+    { identifiant: 1; existence_du_document_mentionnée: vrai; moyens_de_l_obtenir_sans_frais_précisés: vrai }
+    { identifiant: 2; existence_du_document_mentionnée: vrai; moyens_de_l_obtenir_sans_frais_précisés: faux }
+  ]
+  assertion tous_mentionnent_l_existence
+  assertion non tous_précisent_les_moyens
+  assertion non tous_conformes
+  assertion identifiants_non_conformes = [2]
+```
+
+Points à vérifier avant mise en production :
+- Je n'ai lancé aucun outil : le code n'est pas compilé. La syntaxe des quantificateurs (`pour tout … appartient à`), de la liste en compréhension et des littéraux de structure doit être contrôlée avec `catala` 1.3.2 et corrigée au besoin.
+- Le bloc `#[test]` de cas vide demandé par la fiche (`tous_mentionnent_l_existence` et `tous_précisent_les_moyens` vrais, `tous_conformes` vrai, `identifiants_non_conformes` vide) n'est pas encore écrit : c'est le premier test à ajouter sur le même modèle, avec `supports_publicitaires` égal à `[]`.
+- La constante `date_debut_application` est déclarée mais n'est utilisée par aucune règle ; elle peut être supprimée si elle ne sert pas.

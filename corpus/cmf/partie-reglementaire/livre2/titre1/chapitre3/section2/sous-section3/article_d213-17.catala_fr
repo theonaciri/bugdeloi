@@ -1,0 +1,88 @@
+#### Article D213-17|LEGIARTI000006639578
+
+Le document d'information mentionné à l'article L. 213-11 est établi préalablement à toute émission. Il est remis ou adressé à toute personne dont la souscription est sollicitée.
+
+Interface `D213_17DocumentDInformation@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+# Article D213-17
+déclaration énumération D213_17LectureDePréalablement:
+  -- AvantLeJourDeLÉmission
+  -- AuPlusTardLeJourDeLÉmission
+
+# Article D213-17
+déclaration énumération D213_17IssueDuPréalable:
+  -- ÉtabliAvantLÉmission
+  -- ÉtabliLeJourDeLÉmission
+  -- ÉtabliAprèsLÉmission
+  -- DatesIncomplètes
+
+# Article D213-17
+déclaration énumération D213_17RespectDuPréalable:
+  -- Respecté
+  -- NonRespecté
+  -- ÀQualifier
+  -- Inconnu
+
+# Article D213-17
+déclaration énumération D213_17Transmission:
+  -- RemiseEnMainPropre
+  -- Envoi
+  -- Aucune
+
+# Article D213-17
+déclaration structure D213_17PersonneSollicitée:
+  donnée identifiant contenu entier
+  donnée transmission contenu D213_17Transmission
+
+# Article D213-17
+déclaration champ d'application D213_17DocumentDInformation:
+  entrée date_d_application contenu date
+  entrée date_d_établissement contenu optionnel de date
+  entrée date_d_émission contenu optionnel de date
+  entrée appréciation_lecture_de_préalablement contenu optionnel de D213_17LectureDePréalablement
+  entrée personnes_sollicitées contenu liste de D213_17PersonneSollicitée
+  résultat issue_du_préalable contenu D213_17IssueDuPréalable
+  résultat respect_du_préalable contenu D213_17RespectDuPréalable
+  résultat personnes_non_destinataires contenu liste de entier
+  résultat toutes_personnes_destinataires contenu booléen
+
+# LEGIARTI000006639578
+champ d'application D213_17DocumentDInformation:
+  assertion date_d_application >= |2005-08-25|
+
+  définition issue_du_préalable égal à
+    si date_d_établissement est vide ou date_d_émission est vide alors DatesIncomplètes
+    sinon si date_d_établissement < date_d_émission alors ÉtabliAvantLÉmission
+    sinon si date_d_établissement = date_d_émission alors ÉtabliLeJourDeLÉmission
+    sinon ÉtabliAprèsLÉmission
+
+  définition respect_du_préalable égal à
+    selon issue_du_préalable:
+    -- DatesIncomplètes alors Inconnu
+    -- ÉtabliAvantLÉmission alors Respecté
+    -- ÉtabliAprèsLÉmission alors NonRespecté
+    -- ÉtabliLeJourDeLÉmission alors
+         si appréciation_lecture_de_préalablement est vide alors ÀQualifier
+         sinon selon appréciation_lecture_de_préalablement:
+         -- AvantLeJourDeLÉmission alors NonRespecté
+         -- AuPlusTardLeJourDeLÉmission alors Respecté
+
+  définition personnes_non_destinataires égal à
+    liste des identifiant de p pour p dans
+      (filtre personnes_sollicitées selon p.transmission = Aucune)
+
+  définition toutes_personnes_destinataires égal à
+    personnes_non_destinataires est vide
+```
+
+```catala
+#[test]
+champ d'application TestDocumentDInformationAvantÉmission:
+  résultat doc contenu D213_17DocumentDInformation
+  assertion doc.issue_du_préalable = ÉtabliAvantLÉmission
+  assertion doc.respect_du_préalable = Respecté
+  assertion doc.toutes_personnes_destinataires = vrai
+```
+
+Points à vérifier avant intégration : je n'ai pas pu compiler ce fichier (aucun outil lancé). La syntaxe des appels de champ d'application dans les tests, les opérateurs « est vide » sur options et le filtre de liste sont à confirmer avec `catala` 1.3.2. Les commentaires de citation utilisent `# Article D213-17` ; à adapter si vous voulez `# CGI`, `# CSS` ou `# LEGIARTI` selon la convention du corpus.

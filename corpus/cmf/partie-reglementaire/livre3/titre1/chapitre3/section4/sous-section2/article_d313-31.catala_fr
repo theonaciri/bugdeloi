@@ -1,0 +1,72 @@
+#### Article D313-31|LEGIARTI000006640553
+
+Les informations destinées aux bénéficiaires ainsi que les documents relatifs aux conditions et formalités à remplir pour bénéficier d'un versement au titre du mécanisme de garantie des cautions sont rédigés en langue française, de façon détaillée et aisément compréhensible.
+
+```catala
+# LEGIARTI000006640553
+déclaration énumération DocumentsGarantieDesCautionsCatégorie:
+  -- InformationsAuxBénéficiaires
+  -- DocumentsConditionsEtFormalités
+  -- AutreDocument
+
+déclaration énumération DocumentsGarantieDesCautionsLangue:
+  -- Français
+  -- NonFrançais
+  -- LangueInconnue
+
+déclaration énumération DocumentsGarantieDesCautionsMotif:
+  -- LangueNonFrançaise
+  -- InformationNonDétaillée
+  -- InformationNonAisémentCompréhensible
+
+déclaration énumération DocumentsGarantieDesCautionsConformité:
+  -- HorsChamp
+  -- Conforme
+  -- NonConforme contenu liste de DocumentsGarantieDesCautionsMotif
+  -- DonnéeManquante
+
+déclaration champ d'application DocumentsGarantieDesCautions:
+  entrée date_d_application contenu date
+  entrée catégorie_du_document contenu DocumentsGarantieDesCautionsCatégorie
+  entrée langue_du_document contenu DocumentsGarantieDesCautionsLangue
+  entrée appréciation_information_détaillée contenu optionnel de booléen
+  entrée appréciation_information_aisément_compréhensible contenu optionnel de booléen
+  résultat conformité_du_document contenu DocumentsGarantieDesCautionsConformité
+```
+
+```catala
+# LEGIARTI000006640553
+champ d'application DocumentsGarantieDesCautions:
+
+assertion date_d_application >= |2005-08-25|
+
+définition conformité_du_document égal à
+  si catégorie_du_document est AutreDocument alors HorsChamp
+  sinon
+    si (si langue_du_document est NonFrançais alors [LangueNonFrançaise] sinon [])
+       ++ (si appréciation_information_détaillée est faux alors [InformationNonDétaillée] sinon [])
+       ++ (si appréciation_information_aisément_compréhensible est faux alors [InformationNonAisémentCompréhensible] sinon [])
+       est non vide
+    alors NonConforme (
+      (si langue_du_document est NonFrançais alors [LangueNonFrançaise] sinon [])
+       ++ (si appréciation_information_détaillée est faux alors [InformationNonDétaillée] sinon [])
+       ++ (si appréciation_information_aisément_compréhensible est faux alors [InformationNonAisémentCompréhensible] sinon [])
+    )
+    sinon
+      si langue_du_document est LangueInconnue
+         ou appréciation_information_détaillée est absent
+         ou appréciation_information_aisément_compréhensible est absent
+      alors DonnéeManquante
+      sinon Conforme
+
+#[test]
+champ d'application TestDocumentConforme:
+  définition résultat_test égal à DocumentsGarantieDesCautions.conformité_du_document
+    avec { date_d_application: |2026-01-01|,
+           catégorie_du_document: DocumentsConditionsEtFormalités,
+           langue_du_document: Français,
+           appréciation_information_détaillée: vrai,
+           appréciation_information_aisément_compréhensible: vrai }
+
+  assertion résultat_test est égal à Conforme
+```

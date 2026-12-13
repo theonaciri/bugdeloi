@@ -1,0 +1,111 @@
+#### Article D421-3|LEGIARTI000006640910
+
+Le représentant de l'entreprise de marché doit adresser ses observations à l'Autorité des marchés financiers dans un délai fixé par la lettre mentionnée à l'article D. 421-2. Ce délai ne peut être inférieur à trois jours. Le représentant de l'entreprise de marché est convoqué pour être entendu par le collège de l'Autorité des marchés financiers. Cette convocation doit lui parvenir trois jours au moins avant la date de la réunion du collège. Il peut se faire assister par un avocat.
+
+Interface `DélaisAuditionEntrepriseDeMarché@v1`. Version applicable à compter du 2007-11-01, sans date de fin connue.
+
+```catala
+déclaration énumération DélaisAuditionEntrepriseDeMarchéLectureDuDélai:
+  -- ÉcartDeDates
+  -- TroisJoursEntiersAvant
+
+déclaration énumération DélaisAuditionEntrepriseDeMarchéLectureDuDélaiDesObservations:
+  -- DépartCompté
+  -- DépartNonCompté
+
+déclaration énumération DélaisAuditionEntrepriseDeMarchéÉtatDesObservations:
+  -- ReçuesDansLeDélai
+  -- ReçuesHorsDélai
+  -- PasEncoreReçues
+  -- NonReçues
+
+déclaration énumération DélaisAuditionEntrepriseDeMarchéÉtatDeLaConvocation:
+  -- ÀTemps
+  -- Tardive
+  -- PasEncoreReçue
+  -- NonReçue
+
+déclaration champ d'application DélaisAuditionEntrepriseDeMarché:
+  entrée date_d_application contenu date
+  entrée date_d_observation contenu date
+  entrée date_de_départ_du_délai_des_observations contenu date
+  entrée délai_fixé_par_la_lettre_en_jours contenu entier
+  entrée lecture_du_délai_des_observations contenu DélaisAuditionEntrepriseDeMarchéLectureDuDélaiDesObservations
+  entrée date_de_réception_des_observations contenu optionnel de date
+  entrée date_de_réception_de_la_convocation contenu optionnel de date
+  entrée date_de_la_réunion_du_collège contenu date
+  entrée lecture_du_délai_de_convocation contenu DélaisAuditionEntrepriseDeMarchéLectureDuDélai
+  résultat délai_de_la_lettre_au_moins_trois_jours contenu booléen
+  résultat date_limite_des_observations contenu date
+  résultat état_des_observations contenu DélaisAuditionEntrepriseDeMarchéÉtatDesObservations
+  résultat date_limite_de_la_convocation contenu date
+  résultat état_de_la_convocation contenu DélaisAuditionEntrepriseDeMarchéÉtatDeLaConvocation
+```
+
+```catala
+# LEGIARTI000006640910
+déclaration délai_minimal_de_la_lettre_en_jours contenu entier égal à 3
+
+# LEGIARTI000006640910
+déclaration nombre_de_jours_de_convocation_minimum contenu entier égal à 3
+
+champ d'application DélaisAuditionEntrepriseDeMarché:
+  assertion date_d_application >= |2007-11-01|
+
+  définition délai_de_la_lettre_au_moins_trois_jours égal à
+    délai_fixé_par_la_lettre_en_jours >= délai_minimal_de_la_lettre_en_jours
+
+  définition date_limite_des_observations égal à
+    si lecture_du_délai_des_observations = DépartCompté
+    alors ajouter_jours(date_de_départ_du_délai_des_observations, délai_fixé_par_la_lettre_en_jours − 1)
+    sinon ajouter_jours(date_de_départ_du_délai_des_observations, délai_fixé_par_la_lettre_en_jours)
+
+  définition état_des_observations égal à
+    si date_de_réception_des_observations est présent
+    alors (
+      si date_de_réception_des_observations ≤ date_limite_des_observations
+      alors ReçuesDansLeDélai
+      sinon ReçuesHorsDélai
+    )
+    sinon (
+      si date_d_observation ≤ date_limite_des_observations
+      alors PasEncoreReçues
+      sinon NonReçues
+    )
+
+  # LEGIARTI000006640910
+  définition date_limite_de_la_convocation égal à
+    si lecture_du_délai_de_convocation = ÉcartDeDates
+    alors ajouter_jours(date_de_la_réunion_du_collège, − nombre_de_jours_de_convocation_minimum)
+    sinon ajouter_jours(date_de_la_réunion_du_collège, − (nombre_de_jours_de_convocation_minimum + 1))
+
+  définition état_de_la_convocation égal à
+    si date_de_réception_de_la_convocation est présent
+    alors (
+      si date_de_réception_de_la_convocation ≤ date_limite_de_la_convocation
+      alors ÀTemps
+      sinon Tardive
+    )
+    sinon (
+      si date_d_observation ≤ date_limite_de_la_convocation
+      alors PasEncoreReçue
+      sinon NonReçue
+    )
+```
+
+```catala
+#[test]
+champ d'application TestDélaisAuditionDépartCompté:
+  assertion date_d_application >= |2007-11-01|
+  définition date_limite_des_observations égal à
+    ajouter_jours(|2026-12-01|, 5 − 1)
+  assertion date_limite_des_observations = |2026-12-05|
+```
+
+Points à vérifier avant compilation, car je n'ai pas pu lancer `catala` :
+
+- **Fiche tronquée** : la phrase 4 du classement s'arrête à « une ent » ; je n'ai donc pas pu vérifier la suite de l'analyse.
+- **Article D. 421-2 absent** : le délai de la lettre et son point de départ sont des entrées, je n'ai rien supposé sur leur valeur.
+- **Syntaxe non vérifiée** : les formes `déclaration ... contenu entier égal à`, `est présent`, `ajouter_jours` et la comparaison de dates ne sont pas confirmées pour Catala 1.3.2. Il faut les contrôler contre la stdlib et la grammaire française de la version.
+- **Convocation** : la lecture `TroisJoursEntiersAvant` (réunion − 4 jours) est une interprétation de ma part ; elle doit être validée, car la fiche ne la définit pas explicitement.
+- **Test** : il vérifie seulement le cas `DépartCompté` ; un cas `DépartNonCompté` et un cas de convocation tardive restent à ajouter.
