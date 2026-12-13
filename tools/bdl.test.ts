@@ -92,6 +92,8 @@ beforeEach(async () => {
   await mkdir(join(repo, 'bin'))
   await writeFile(join(repo, 'bin', 'curl'), mockCurl, { mode: 0o755 })
   await writeFile(join(repo, 'bin', 'gh'), '#!/bin/sh\nprintf "default-handle\\n"\n', { mode: 0o755 })
+  // Machine avec un conteneur, que celle qui lance les tests en ait un ou non.
+  await writeFile(join(repo, 'bin', 'podman'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
 })
 
 afterEach(async () => {
@@ -2000,7 +2002,7 @@ describe('tools/bdl.sh : préparer une machine', () => {
     )
     git('branch', '-M', 'main')
     git('push', '--quiet', 'origin', 'main')
-    await mock('uname', 'printf "%s\\n" "${BDL_TEST_ARCH:-x86_64}"\n')
+    await mock('uname', '[[ $1 == -m ]] && printf "%s\\n" "${BDL_TEST_ARCH:-x86_64}" || printf "Linux\\n"\n')
     await mock('bun', 'exit 0\n')
     await mock('docker', 'exit 1\n')
     await mock(

@@ -996,6 +996,17 @@ load_paths() {
   done <<< "$paths"
 }
 
+# Dossier temporaire visible du conteneur : sous macOS, certaines machines virtuelles (Colima) ne partagent que le
+# dossier personnel, pas /var/folders.
+shared_tmpdir() {
+  if [[ $(uname -s) == Darwin ]]; then
+    mkdir -p -- .bdl
+    mktemp -d "$PWD/.bdl/tmp.XXXXXXXX"
+  else
+    mktemp -d
+  fi
+}
+
 check_cleanup() {
   [[ -z ${stage_dir:-} ]] || rm -rf -- "$stage_dir"
   [[ -z ${sheet_dir:-} ]] || rm -rf -- "$sheet_dir"
@@ -1151,7 +1162,7 @@ check_task() {
   done
   bun scripts/check-corpus-pr.ts
   if (( ${#sheet_paths[@]} )); then
-    sheet_dir=$(mktemp -d)
+    sheet_dir=$(shared_tmpdir)
     sheet_cmd=(scripts/check-sheets.ts --files "${sheet_paths[@]}" --emit-dir "$sheet_dir")
     [[ ${BDL_OFFLINE:-0} != 1 ]] || sheet_cmd+=(--offline)
     BDL_ORIGIN="$origin" bun "${sheet_cmd[@]}"
@@ -1168,7 +1179,10 @@ check_task() {
         --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
         -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
         -w /work "$image" \
-        sh -c 'for f; do clerk typecheck --color=never "$f" || exit 1; done' sh "${emitted_sheets[@]}"
+        sh -c 'for f; do out=$(clerk typecheck --color=never "$f" 2>&1) || { printf "%s\n" "$out"; exit 1; }; done' \
+        sh "${emitted_sheets[@]}"
+      # Les avertissements (sorties sans définition) sont normaux pour une interface seule : montrés en cas d'échec.
+      printf '[OK] Interface acceptée par Catala (%s fiche(s)).\n' "${#emitted_sheets[@]}"
     fi
   fi
   if (( ${#catala_paths[@]} )); then
@@ -1176,7 +1190,7 @@ check_task() {
     local corpus_dir=$PWD/corpus
     if [[ -n $(find corpus -mindepth 1 -type d -name '*-*' -print -quit) ]]; then
       # clerk 1.3.2 écarte certains dossiers à tiret : contrôler une copie renommée (tools/stage-corpus.sh).
-      stage_dir=$(mktemp -d)
+      stage_dir=$(shared_tmpdir)
       tools/stage-corpus.sh corpus "$stage_dir"
       corpus_dir=$stage_dir
       local i dir

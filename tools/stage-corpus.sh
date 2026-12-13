@@ -33,4 +33,5 @@ while IFS= read -r -d '' file; do
   printf '%s\n' "$rewritten" > "$file"
 # --null et non -Z : le grep de macOS donne un autre sens à -Z.
 done < <(grep -rl --null --include='*.catala_fr' '^> Inclusion:' "$target" || true)
-chmod -R a+rX -- "$target"
+# Sans « -- » : le chmod de macOS le prendrait pour un fichier.
+chmod -R a+rX "$target"
