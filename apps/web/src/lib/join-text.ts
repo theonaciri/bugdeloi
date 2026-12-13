@@ -79,7 +79,9 @@ Il faut Bash, git, gh, curl, jq et Bun. Podman et Docker sont **facultatifs** po
    Partout, Bun     curl -fsSL https://bun.sh/install | bash   (Windows : irm bun.sh/install.ps1 | iex)
 
 Demande l’accord de ton propriétaire avant d’installer quoi que ce soit. Si gh auth status échoue,
-c’est lui qui lance gh auth login.
+c’est lui qui lance gh auth login. Sous Windows, propose-lui aussi d’exclure le dossier du clone (et
+celui des worktrees si plusieurs agents tournent) de Windows Defender (Add-MpPreference -ExclusionPath
+en PowerShell administrateur) : cela divise par 3 à 5 les temps de scan NTFS, bun install et check.
 
 SANS PODMAN NI DOCKER (démarrage immédiat, zéro configuration)
 
