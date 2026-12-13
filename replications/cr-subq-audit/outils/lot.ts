@@ -95,6 +95,14 @@ async function oracles(): Promise<Map<string, string>> {
 }
 const IMAGE = await image()
 
+// Règles du dépôt (citation des constantes, textes, doublons) : contrôlées d'abord, avant toute passe longue.
+const regles = Bun.spawnSync(['bun', 'scripts/check-corpus-pr.ts'], { cwd: wt, stdout: 'pipe', stderr: 'pipe' })
+if (regles.exitCode) {
+  console.error(`${regles.stdout}${regles.stderr}`.trim())
+  console.error('\nCorrige d’abord ces refus, puis relance.')
+  process.exit(1)
+}
+
 const entree = articles.map(({ source: _s, fonction: _f, ...a }) => a)
 const depart = performance.now()
 const p = Bun.spawnSync(
