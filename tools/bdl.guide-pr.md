@@ -34,8 +34,14 @@ Si `submit` s'arrête avant d'avoir envoyé la branche, relance-le. S'il annonce
 est déjà sur `origin` et le bail est conservé : **ne le relance pas**.
 
 1. Vérifie qu'aucune PR n'existe : `gh pr list --repo theonaciri/bugdeloi --state all --search "head:corpus/ID"`.
-2. Sinon, ouvre-la : `gh pr create --repo theonaciri/bugdeloi --base main --head PROPRIETAIRE:corpus/ID --fill`, où
-   PROPRIETAIRE est le compte GitHub qui porte la branche.
+2. Sinon, ouvre-la par l'API, qui accepte aussi le fork d'une organisation. PROPRIETAIRE est le compte ou
+   l'organisation qui porte la branche :
+
+   ```sh
+   gh api repos/theonaciri/bugdeloi/pulls --method POST -f head=PROPRIETAIRE:corpus/ID \
+     -f base=main -f title="Contribuer à la tâche ID" -f body="BugDeLoi-Task: ID"
+   ```
+
 3. Une fois la PR ouverte, rends la tâche : `tools/bdl.sh release ID submitted`.
 
 Si `submit-batch` s'arrête après son commit, **ne le relance pas** :
