@@ -1,0 +1,190 @@
+#### Article D325-1-2|LEGIARTI000006736486
+
+Les titulaires d'un avantage vieillesse remplissant les conditions fixées au 10° de l'article L. 325-1 peuvent faire une demande d'affiliation au régime local d'assurance maladie dans le délai d'un an à compter de la date de l'attribution de l'avantage vieillesse.
+
+Interface `DemandeAffiliationRégimeLocalRetraité@v1`. Version applicable à compter du 2002-10-27, sans date de fin connue.
+
+L'appelant dit si le demandeur remplit les autres conditions du 10° du II de l'article L. 325-1, et donne la date d'attribution de l'avantage de vieillesse et celle de la demande. `issue` situe la demande : hors champ, dans le délai d'un an, après, ou dans un cas que le texte ne tranche pas.
+
+```catala
+déclaration énumération DemandeAffiliationRégimeLocalRetraitéIssue:
+  -- HorsChamp
+  -- DansLeDélai
+  -- HorsDélai
+  # TODO juridique : le texte ouvre le délai « à compter de » l'attribution sans dire le sort d'une demande déposée avant (voir Candidat AMBIGUITE).
+  -- DemandeAntérieureÀQualifier
+  # TODO juridique : un an après un 29 février, le dernier jour n'est pas fixé par le texte (voir Candidat AMBIGUITE).
+  -- ÉchéanceÀQualifier
+
+déclaration champ d'application DemandeAffiliationRégimeLocalRetraité:
+  entrée date_d_application contenu date
+  entrée remplit_les_autres_conditions_du_10 contenu booléen
+  entrée date_d_attribution_de_l_avantage contenu date
+  entrée date_de_la_demande contenu date
+  résultat issue contenu DemandeAffiliationRégimeLocalRetraitéIssue
+  interne échéance_inférieure contenu date
+  interne échéance_supérieure contenu date
+
+champ d'application DemandeAffiliationRégimeLocalRetraité:
+  # LEGIARTI000006736486, début de validité de la version.
+  assertion date_d_application >= |2002-10-27|
+
+  # CSS, article D. 325-1-2 : « dans le délai d'un an à compter de la date de l'attribution de l'avantage vieillesse ».
+  définition échéance_inférieure égal à
+    Date.ajout_arrondi_inférieur de date_d_attribution_de_l_avantage, 1 an
+  # CSS, article D. 325-1-2 : même délai d'un an, avec l'anniversaire arrondi au jour supérieur.
+  définition échéance_supérieure égal à
+    Date.ajout_arrondi_supérieur de date_d_attribution_de_l_avantage, 1 an
+
+  # CSS, article D. 325-1-2 : la demande suppose de remplir les conditions du 10° de l'article L. 325-1.
+  définition issue
+    sous condition non remplit_les_autres_conditions_du_10
+    conséquence égal à HorsChamp
+
+  # CSS, article D. 325-1-2 : « à compter de » l'attribution ; une demande antérieure n'est pas dans cette période et le texte ne tranche pas sa recevabilité.
+  définition issue
+    sous condition
+      remplit_les_autres_conditions_du_10
+      et date_de_la_demande < date_d_attribution_de_l_avantage
+    conséquence égal à DemandeAntérieureÀQualifier
+
+  # CSS, article D. 325-1-2 : de la date d'attribution à sa date anniversaire un an plus tard, comprises.
+  définition issue
+    sous condition
+      remplit_les_autres_conditions_du_10
+      et date_de_la_demande >= date_d_attribution_de_l_avantage
+      et date_de_la_demande <= échéance_inférieure
+    conséquence égal à DansLeDélai
+
+  # TODO juridique : pour une attribution un 29 février, le texte ne dit pas si l'échéance tombe le 28 février ou le 1er mars.
+  définition issue
+    sous condition
+      remplit_les_autres_conditions_du_10
+      et date_de_la_demande > échéance_inférieure
+      et date_de_la_demande <= échéance_supérieure
+    conséquence égal à ÉchéanceÀQualifier
+
+  # CSS, article D. 325-1-2 : passé l'anniversaire, la demande est hors délai.
+  définition issue
+    sous condition
+      remplit_les_autres_conditions_du_10
+      et date_de_la_demande > échéance_supérieure
+    conséquence égal à HorsDélai
+
+#[test]
+déclaration champ d'application TestDemandeAffiliationDansLeDélai:
+  cas champ d'application DemandeAffiliationRégimeLocalRetraité
+
+champ d'application TestDemandeAffiliationDansLeDélai:
+  # LEGIARTI000006736486, date de début de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d'essai synthétique : conditions remplies, demande six mois après l'attribution.
+  définition cas.remplit_les_autres_conditions_du_10 égal à vrai
+  définition cas.date_d_attribution_de_l_avantage égal à |2005-01-10|
+  définition cas.date_de_la_demande égal à |2005-07-10|
+  assertion cas.issue = DansLeDélai
+
+#[test]
+déclaration champ d'application TestDemandeAffiliationJourDeLAttribution:
+  cas champ d'application DemandeAffiliationRégimeLocalRetraité
+
+champ d'application TestDemandeAffiliationJourDeLAttribution:
+  # LEGIARTI000006736486, date de début de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d'essai synthétique : demande le jour de l'attribution, première borne du délai.
+  définition cas.remplit_les_autres_conditions_du_10 égal à vrai
+  définition cas.date_d_attribution_de_l_avantage égal à |2005-01-10|
+  définition cas.date_de_la_demande égal à |2005-01-10|
+  assertion cas.issue = DansLeDélai
+
+#[test]
+déclaration champ d'application TestDemandeAffiliationJourAnniversaire:
+  cas champ d'application DemandeAffiliationRégimeLocalRetraité
+
+champ d'application TestDemandeAffiliationJourAnniversaire:
+  # LEGIARTI000006736486, date de début de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d'essai synthétique : demande le jour anniversaire, dernière borne comprise du délai.
+  définition cas.remplit_les_autres_conditions_du_10 égal à vrai
+  définition cas.date_d_attribution_de_l_avantage égal à |2005-01-10|
+  définition cas.date_de_la_demande égal à |2006-01-10|
+  assertion cas.issue = DansLeDélai
+
+#[test]
+déclaration champ d'application TestDemandeAffiliationLendemainAnniversaire:
+  cas champ d'application DemandeAffiliationRégimeLocalRetraité
+
+champ d'application TestDemandeAffiliationLendemainAnniversaire:
+  # LEGIARTI000006736486, date de début de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d'essai synthétique : demande le lendemain de l'anniversaire, hors délai.
+  définition cas.remplit_les_autres_conditions_du_10 égal à vrai
+  définition cas.date_d_attribution_de_l_avantage égal à |2005-01-10|
+  définition cas.date_de_la_demande égal à |2006-01-11|
+  assertion cas.issue = HorsDélai
+
+#[test]
+déclaration champ d'application TestDemandeAffiliationAvantAttribution:
+  cas champ d'application DemandeAffiliationRégimeLocalRetraité
+
+champ d'application TestDemandeAffiliationAvantAttribution:
+  # LEGIARTI000006736486, date de début de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d'essai synthétique : demande déposée un mois avant l'attribution.
+  définition cas.remplit_les_autres_conditions_du_10 égal à vrai
+  définition cas.date_d_attribution_de_l_avantage égal à |2005-01-10|
+  définition cas.date_de_la_demande égal à |2004-12-10|
+  assertion cas.issue = DemandeAntérieureÀQualifier
+
+#[test]
+déclaration champ d'application TestDemandeAffiliationHorsChamp:
+  cas champ d'application DemandeAffiliationRégimeLocalRetraité
+
+champ d'application TestDemandeAffiliationHorsChamp:
+  # LEGIARTI000006736486, date de début de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d'essai synthétique : une autre condition du 10° manque ; le délai n'est pas examiné.
+  définition cas.remplit_les_autres_conditions_du_10 égal à faux
+  définition cas.date_d_attribution_de_l_avantage égal à |2005-01-10|
+  définition cas.date_de_la_demande égal à |2005-07-10|
+  assertion cas.issue = HorsChamp
+
+#[test]
+déclaration champ d'application TestDemandeAffiliationVingtNeufFévrierVeille:
+  cas champ d'application DemandeAffiliationRégimeLocalRetraité
+
+champ d'application TestDemandeAffiliationVingtNeufFévrierVeille:
+  # LEGIARTI000006736486, date de début de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d'essai synthétique : attribution un 29 février, demande le 28 février de l'année suivante.
+  définition cas.remplit_les_autres_conditions_du_10 égal à vrai
+  définition cas.date_d_attribution_de_l_avantage égal à |2008-02-29|
+  définition cas.date_de_la_demande égal à |2009-02-28|
+  assertion cas.issue = DansLeDélai
+
+#[test]
+déclaration champ d'application TestDemandeAffiliationVingtNeufFévrierPremierMars:
+  cas champ d'application DemandeAffiliationRégimeLocalRetraité
+
+champ d'application TestDemandeAffiliationVingtNeufFévrierPremierMars:
+  # LEGIARTI000006736486, date de début de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d'essai synthétique : attribution un 29 février, demande le 1er mars de l'année suivante.
+  définition cas.remplit_les_autres_conditions_du_10 égal à vrai
+  définition cas.date_d_attribution_de_l_avantage égal à |2008-02-29|
+  définition cas.date_de_la_demande égal à |2009-03-01|
+  assertion cas.issue = ÉchéanceÀQualifier
+
+#[test]
+déclaration champ d'application TestDemandeAffiliationVingtNeufFévrierDeuxMars:
+  cas champ d'application DemandeAffiliationRégimeLocalRetraité
+
+champ d'application TestDemandeAffiliationVingtNeufFévrierDeuxMars:
+  # LEGIARTI000006736486, date de début de la version.
+  définition cas.date_d_application égal à |2002-10-27|
+  # Cas d'essai synthétique : attribution un 29 février, demande le 2 mars de l'année suivante.
+  définition cas.remplit_les_autres_conditions_du_10 égal à vrai
+  définition cas.date_d_attribution_de_l_avantage égal à |2008-02-29|
+  définition cas.date_de_la_demande égal à |2009-03-02|
+  assertion cas.issue = HorsDélai
+```
