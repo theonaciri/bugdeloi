@@ -273,7 +273,7 @@ setup() {
 
   printf 'Clone prêt. Famille : %s. Modèle : %s.\n' "$family" "$model"
   if [[ $engine == none ]]; then
-    printf 'Aucun Podman ni Docker utilisable : mode sans conteneur activé (analyses et oracles prêts immédiatement ; Catala vérifiera les interfaces en CI). Pour activer aussi les traductions en local, installez Podman ou Docker puis relancez tools/bdl.sh setup.\n'
+    printf 'Aucun Podman ni Docker utilisable : mode sans conteneur activé (analyses et oracles prêts immédiatement, traductions exclues ; Catala vérifiera les interfaces en CI). Pour traduire aussi en local, installez Podman ou Docker puis relancez tools/bdl.sh setup.\n'
   else
     printf 'Contrôles Catala : %s, image %s.\n' "$engine" "$image"
   fi
