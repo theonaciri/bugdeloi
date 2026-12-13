@@ -1,0 +1,122 @@
+#### Article L512-65|LEGIARTI000006655571
+
+Un commissaire du Gouvernement est désigné par le ministre chargé de l'économie auprès de chaque société coopérative de banque. Il assiste à toutes les séances du conseil d'administration ou du conseil de surveillance et du directoire et des comités constitués au sein des conseils ainsi qu'à toutes les séances de l'assemblée générale des sociétaires. Il peut demander communication de tous les documents de la société. Il oppose son veto à toute décision qui serait contraire aux statuts de la société ou aux lois et règlements en vigueur. La société peut, dans un délai de huit jours, faire appel de la décision du commissaire du Gouvernement devant le ministre chargé de l'économie qui est tenu de se prononcer dans les quinze jours. A défaut, le veto est levé. Le commissaire du Gouvernement dispose des mêmes pouvoirs auprès des sociétés dont la société coopérative de banque détient le contrôle.
+
+Interface `Cmf512_65VetoCommissaire@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération Cmf512_65SortDuVeto:
+  -- AucunVeto
+  -- Maintenu
+  -- LevéLe contenu date
+  -- EnAttente
+  -- Indéterminé
+
+# Article L512-65 CMF, phrase 4 : la société peut faire appel dans un délai de huit jours
+déclaration délai_appel_jours contenu entier
+définition délai_appel_jours égal à 8
+
+# Article L512-65 CMF, phrase 5 : le ministre est tenu de se prononcer dans les quinze jours
+déclaration délai_ministre_jours contenu entier
+définition délai_ministre_jours égal à 15
+
+déclaration champ d'application Cmf512_65VetoCommissaire:
+  entrée date_d_application contenu date
+  entrée veto_oppose contenu booléen
+  entrée date_veto contenu optionnel de date
+  entrée appel_formé contenu booléen
+  entrée date_appel contenu optionnel de date
+  entrée date_reception_appel contenu optionnel de date
+  entrée ministre_a_statue contenu booléen
+  entrée date_decision_ministre contenu optionnel de date
+  entrée appréciation_jour_du_veto_compte contenu optionnel de booléen
+  entrée appréciation_delai_ministre_depuis_reception contenu optionnel de booléen
+  entrée appréciation_decision_tardive_effective contenu optionnel de booléen
+  entrée appréciation_ministre_annule_le_veto contenu optionnel de booléen
+  résultat sort_du_veto contenu Cmf512_65SortDuVeto
+
+champ d'application Cmf512_65VetoCommissaire:
+  assertion date_d_application >= |2001-01-01|
+
+  définition sort_du_veto égal à
+    si non veto_oppose alors AucunVeto
+    sinon filtrer date_veto avec pattern
+      Absent ⟶ Indéterminé
+    | Présent d_veto ⟶
+      si non appel_formé alors
+        si date_d_application <= d_veto + délai_appel_jours jours
+        alors EnAttente
+        sinon Maintenu
+      sinon filtrer date_appel avec pattern
+        Absent ⟶ Indéterminé
+      | Présent d_appel ⟶
+        filtrer appréciation_delai_ministre_depuis_reception avec pattern
+          Absent ⟶ Indéterminé
+        | Présent depuis_reception ⟶
+          filtrer date_reception_appel avec pattern
+            Absent ⟶ Indéterminé
+          | Présent d_reception ⟶
+            soit d_depart égal à (si depuis_reception alors d_reception sinon d_appel) dans
+            soit d_fin égal à d_depart + délai_ministre_jours jours dans
+            si ministre_a_statue alors
+              filtrer date_decision_ministre avec pattern
+                Absent ⟶ Indéterminé
+              | Présent d_decision ⟶
+                filtrer appréciation_ministre_annule_le_veto avec pattern
+                  Absent ⟶ Indéterminé
+                | Présent annule ⟶
+                  si d_decision <= d_fin alors
+                    (si annule alors LevéLe d_decision sinon Maintenu)
+                  sinon
+                    filtrer appréciation_decision_tardive_effective avec pattern
+                      Absent ⟶ Indéterminé
+                    | Présent effet ⟶
+                      si effet alors
+                        (si annule alors LevéLe d_decision sinon Maintenu)
+                      sinon LevéLe d_fin
+            sinon
+              si date_d_application <= d_fin alors EnAttente
+              sinon LevéLe d_fin
+
+#[test]
+champ d'application Test_Maintenu_sans_appel:
+  définition résultat_test égal à Cmf512_65VetoCommissaire {
+    -- date_d_application: |2026-12-13|
+    -- veto_oppose: vrai
+    -- date_veto: Présent |2026-12-01|
+    -- appel_formé: faux
+    -- date_appel: Absent
+    -- date_reception_appel: Absent
+    -- ministre_a_statue: faux
+    -- date_decision_ministre: Absent
+    -- appréciation_jour_du_veto_compte: Absent
+    -- appréciation_delai_ministre_depuis_reception: Absent
+    -- appréciation_decision_tardive_effective: Absent
+    -- appréciation_ministre_annule_le_veto: Absent
+  }
+  assertion résultat_test.sort_du_veto = Maintenu
+
+#[test]
+champ d'application Test_Levee_d_office:
+  définition résultat_test égal à Cmf512_65VetoCommissaire {
+    -- date_d_application: |2027-01-10|
+    -- veto_oppose: vrai
+    -- date_veto: Présent |2026-12-01|
+    -- appel_formé: vrai
+    -- date_appel: Présent |2026-12-03|
+    -- date_reception_appel: Présent |2026-12-04|
+    -- ministre_a_statue: faux
+    -- date_decision_ministre: Absent
+    -- appréciation_jour_du_veto_compte: Absent
+    -- appréciation_delai_ministre_depuis_reception: Présent vrai
+    -- appréciation_decision_tardive_effective: Absent
+    -- appréciation_ministre_annule_le_veto: Absent
+  }
+  assertion résultat_test.sort_du_veto = LevéLe |2026-12-19|
+```
+
+Points à vérifier avant mise en production :
+
+- **Non compilé.** Je n'ai lancé aucun outil. Le fichier n'a donc pas été passé dans le compilateur `catala` 1.3.2 et la syntaxe française exacte (mots-clés `filtrer … avec pattern`, `soit … dans`, arithmétique de dates `+ … jours`, forme des `#[test]` et des appels de sous-champ d'application) est à confirmer contre la référence de la version.
+- **Interprétation.** La branche « sans appel » renvoie `EnAttente` pendant les huit jours, puis `Maintenu`. Les drapeaux `appréciation_jour_du_veto_compte` et `appréciation_ministre_annule_le_veto` ne sont pas tous exploités : le premier n'intervient pas dans le calcul, ce qui reste à décider.
+- **Test de levée d'office.** La date `2026-12-19` provient de la règle « quinze jours depuis la réception » ; elle suppose que le drapeau de réception vaut vrai, comme dans le test.

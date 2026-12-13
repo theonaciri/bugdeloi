@@ -1,0 +1,62 @@
+#### Article L515-9|LEGIARTI000006656099
+
+Les statuts déterminent les prélèvements et commissions perçus au profit de la société sur les opérations faites par elle. Il est constitué, selon les modalités prévues au premier alinéa de l'article L. 232-10 du code de commerce, un fonds de réserve dit " réserve légale ", égal à la moitié du capital social. Sous réserve de la possibilité de servir au capital effectivement versé un intérêt fixé par les statuts, les excédents d'exploitation sont mis en réserve ou ristournés aux sociétaires au prorata des opérations effectuées avec eux. A la dissolution de la société, le fonds de réserve et le reste de l'actif net sont partagés entre les sociétaires, proportionnellement à leurs souscriptions, à moins que les statuts n'en aient affecté l'emploi à une oeuvre de crédit.
+
+Interface `AffectationsSociétéDeCautionMutuelle@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+```catala
+# Article L515-9 (Code monétaire et financier), interface figée de la fiche N1
+déclaration énumération PartageÀLaDissolution:
+  -- PartagéEntreSociétaires contenu liste de argent
+  -- AffectéÀUneOeuvreDeCrédit
+
+déclaration champ d'application AffectationsSociétéDeCautionMutuelle:
+  entrée date_d_application contenu date
+  entrée capital_social contenu argent
+  entrée montant_des_excédents_ristournés contenu argent
+  entrée opérations_par_sociétaire contenu liste de argent
+  entrée fonds_de_réserve contenu argent
+  entrée reste_de_l_actif_net contenu argent
+  entrée souscriptions_par_sociétaire contenu liste de argent
+  entrée statuts_affectent_à_une_oeuvre_de_crédit contenu booléen
+  résultat réserve_légale contenu argent
+  résultat ristourne_par_sociétaire contenu liste de argent
+  résultat partage_à_la_dissolution contenu PartageÀLaDissolution
+```
+
+```catala
+# LEGIARTI000006656099
+déclaration date_début_version contenu date égal à |2001-01-01|
+
+# Article L515-9, deuxième phrase : réserve légale égale à la moitié du capital social
+déclaration fraction_réserve_légale contenu décimal égal à 0.5
+
+champ d'application AffectationsSociétéDeCautionMutuelle:
+  assertion date_d_application >= |2001-01-01|
+  assertion taille de opérations_par_sociétaire = taille de souscriptions_par_sociétaire
+
+  définition réserve_légale égal à fraction_réserve_légale *$ capital_social
+
+  définition total_opérations égal à somme de opérations_par_sociétaire
+  définition total_souscriptions égal à somme de souscriptions_par_sociétaire
+
+  # Article L515-9, troisième phrase : ristourne au prorata des opérations (TODO juridique : arrondi)
+  définition ristourne_par_sociétaire égal à
+    map (fun o -> montant_des_excédents_ristournés *$ (o /$ total_opérations)) opérations_par_sociétaire
+
+  # Article L515-9, quatrième phrase : partage proportionnel aux souscriptions, sauf affectation statutaire
+  définition partage_à_la_dissolution égal à
+    si statuts_affectent_à_une_oeuvre_de_crédit
+    alors AffectéÀUneOeuvreDeCrédit
+    sinon PartagéEntreSociétaires
+      (map (fun s -> (fonds_de_réserve +$ reste_de_l_actif_net) *$ (s /$ total_souscriptions))
+        souscriptions_par_sociétaire)
+```
+
+```catala
+#[test]
+champ d'application TestRéserveLégale:
+  définition capital_social égal à 1000 €
+  définition réserve_légale égal à fraction_réserve_légale *$ 1000 €
+  assertion réserve_légale = 500 €
+```
