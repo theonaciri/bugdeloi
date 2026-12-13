@@ -1,0 +1,453 @@
+#### Article D315-2|LEGIARTI000006736463
+
+Préalablement à l'entretien prévu à l'article R. 315-1-2, le service du contrôle médical communique au professionnel de santé contrôlé l'ensemble des éléments nécessaires à la préparation de cet entretien, comportant notamment la liste des faits reprochés au professionnel et l'identité des patients concernés. Cet entretien fait l'objet d'un compte-rendu qui est adressé, par lettre recommandée avec demande d'avis de réception, au professionnel de santé dans un délai de quinze jours. A compter de sa réception, le professionnel de santé dispose d'un délai de quinze jours pour renvoyer ce compte-rendu signé, accompagné d'éventuelles réserves. A défaut, il est réputé approuvé.
+
+Interface `CompteRenduEntretienContrôleMédical@v1`. Version applicable à compter du 2007-02-04, sans date de fin connue.
+
+L'appelant fournit les faits établis de l'entretien : communication préalable, dates d'envoi, de réception et de renvoi du compte rendu, prorogations lues au calendrier, date d'observation. Les sorties disent si la communication préalable comporte les deux mentions, si l'envoi est conforme, l'échéance de renvoi et le statut du renvoi. Le caractère complet des autres éléments communiqués relève d'une appréciation non calculée. Les deux lectures divergentes du texte sur la prorogation d'un délai qui finit un jour non ouvré restent exposées par `ÀQualifier` et `ProrogationÀQualifier`.
+
+```catala
+déclaration énumération ConformitéDeLEnvoi:
+  -- Conforme
+  -- NonConforme
+  -- ÀQualifier
+
+déclaration énumération CompteRenduEntretienContrôleMédicalStatut:
+  -- CompteRenduNonReçu
+  -- DélaiDeRenvoiEnCours
+  -- RenvoyéDansLeDélai
+  -- RéputéApprouvé
+  # TODO juridique : le texte ne dit pas si le délai est prorogé quand son dernier jour n’est pas ouvré (voir Candidat AMBIGUITE).
+  -- ProrogationÀQualifier
+
+déclaration champ d'application CompteRenduEntretienContrôleMédical:
+  entrée date_d_application contenu date
+  entrée liste_des_faits_communiquée_avant contenu booléen
+  entrée identité_des_patients_communiquée_avant contenu booléen
+  entrée date_de_l_entretien contenu date
+  entrée date_d_envoi_du_compte_rendu contenu optionnel de date
+  entrée envoi_en_recommandé_avec_avis_de_réception contenu booléen
+  entrée date_de_réception contenu optionnel de date
+  entrée date_de_renvoi_signé contenu optionnel de date
+  entrée prorogation_si_l_échéance_n_est_pas_ouvrée contenu optionnel de date
+  entrée prorogation_du_délai_d_envoi contenu optionnel de date
+  entrée date_d_observation contenu date
+  résultat communication_préalable_comporte_les_deux_mentions contenu booléen
+  # TODO juridique : le texte ne dit pas si le délai d’envoi est prorogé quand son quinzième jour n’est pas ouvré (voir Candidat AMBIGUITE).
+  résultat envoi_conforme contenu optionnel de ConformitéDeLEnvoi
+  # TODO juridique : le texte ne dit rien d'une prorogation quand le dernier jour du délai n'est pas ouvré (voir Limite de la fiche).
+  résultat échéance_de_renvoi contenu optionnel de date
+  résultat statut contenu CompteRenduEntretienContrôleMédicalStatut
+  interne dates_ordonnées contenu booléen
+  interne échéance_d_envoi contenu date
+  interne échéance_du_renvoi_calculée contenu optionnel de date
+
+champ d'application CompteRenduEntretienContrôleMédical:
+  # LEGIARTI000006736463, début de validité de la version.
+  assertion date_d_application >= |2007-02-04|
+  # Cohérence des entrées : les dates présentes se suivent dans l'ordre entretien, envoi, réception,
+  # renvoi, sans dépasser la date d'observation ; une réception suppose un envoi et un renvoi une réception.
+  assertion dates_ordonnées
+
+  # CSS, article D315-2, premier alinéa : la communication préalable comporte la liste des faits
+  # reprochés au professionnel et l'identité des patients concernés.
+  définition communication_préalable_comporte_les_deux_mentions égal à
+    liste_des_faits_communiquée_avant et identité_des_patients_communiquée_avant
+
+  # CSS, article D315-2, deuxième alinéa : le compte rendu est adressé dans un délai de quinze jours.
+  définition échéance_d_envoi égal à Date.ajout_arrondi_inférieur de date_de_l_entretien, 15 jour
+
+  # CSS, article D315-2, deuxième alinéa : envoi par lettre recommandée avec demande d'avis de
+  # réception, dans le délai. Sans envoi, `Absent` tant que le délai court ; `ÀQualifier` quand les
+  # deux lectures du délai divergent (le quinzième jour n'est pas ouvré).
+  définition envoi_conforme égal à
+    selon date_d_envoi_du_compte_rendu sous forme
+    -- Absent :
+      si date_d_observation <= échéance_d_envoi
+      alors Absent
+      sinon (selon prorogation_du_délai_d_envoi sous forme
+            -- Absent : Présent contenu NonConforme
+            -- Présent contenu date_prorogée :
+              si date_d_observation <= date_prorogée
+              alors Présent contenu ÀQualifier
+              sinon Présent contenu NonConforme)
+    -- Présent contenu envoi :
+      si non envoi_en_recommandé_avec_avis_de_réception
+      alors Présent contenu NonConforme
+      sinon si envoi <= échéance_d_envoi
+        alors Présent contenu Conforme
+        sinon (selon prorogation_du_délai_d_envoi sous forme
+              -- Absent : Présent contenu NonConforme
+              -- Présent contenu date_prorogée :
+                si envoi <= date_prorogée
+                alors Présent contenu ÀQualifier
+                sinon Présent contenu NonConforme)
+
+  # CSS, article D315-2, troisième alinéa : quinze jours à compter de la réception du compte rendu.
+  définition échéance_du_renvoi_calculée égal à
+    selon date_de_réception sous forme
+    -- Absent : Absent
+    # CSS, article D315-2, troisième alinéa : quinze jours après la réception.
+    -- Présent contenu réception : Présent contenu (Date.ajout_arrondi_inférieur de réception, 15 jour)
+
+  # CSS, article D315-2, troisième alinéa : l'échéance de renvoi n'est affichée que si elle est certaine.
+  # Avec une prorogation, le texte ne tranche pas : l'échéance est à qualifier.
+  définition échéance_de_renvoi égal à
+    selon prorogation_si_l_échéance_n_est_pas_ouvrée sous forme
+    -- Absent : échéance_du_renvoi_calculée
+    -- Présent contenu date_prorogée : Absent
+
+  # CSS, article D315-2, troisième et quatrième alinéas : le professionnel dispose de quinze jours à
+  # compter de la réception pour renvoyer le compte rendu signé ; à défaut, il est réputé approuvé.
+  # Les branches s'appliquent dans l'ordre retenu par la fiche : la première qui correspond l'emporte.
+  définition statut égal à
+    selon date_de_réception sous forme
+    -- Absent : CompteRenduNonReçu
+    -- Présent contenu réception :
+      (selon date_de_renvoi_signé sous forme
+       -- Présent contenu renvoi :
+         # CSS, article D315-2, troisième alinéa : renvoi dans les quinze jours de la réception.
+         (si renvoi <= Date.ajout_arrondi_inférieur de réception, 15 jour
+          alors RenvoyéDansLeDélai
+          sinon (selon prorogation_si_l_échéance_n_est_pas_ouvrée sous forme
+                -- Présent contenu date_prorogée :
+                  (si renvoi <= date_prorogée alors ProrogationÀQualifier sinon RéputéApprouvé)
+                -- Absent : RéputéApprouvé))
+       -- Absent :
+         # CSS, article D315-2, troisième alinéa : sans renvoi, le délai court jusqu'à l'échéance.
+         (si date_d_observation <= Date.ajout_arrondi_inférieur de réception, 15 jour
+          alors DélaiDeRenvoiEnCours
+          sinon (selon prorogation_si_l_échéance_n_est_pas_ouvrée sous forme
+                -- Présent contenu date_prorogée :
+                  (si date_d_observation <= date_prorogée alors ProrogationÀQualifier sinon RéputéApprouvé)
+                -- Absent : RéputéApprouvé)))
+
+  # Cohérence des entrées : entretien ≤ envoi ≤ réception ≤ renvoi ≤ observation.
+  définition dates_ordonnées égal à
+    (selon date_d_envoi_du_compte_rendu sous forme
+     -- Absent : vrai
+     -- Présent contenu envoi : envoi >= date_de_l_entretien et envoi <= date_d_observation)
+    et (selon date_de_réception sous forme
+        -- Absent : vrai
+        -- Présent contenu réception :
+          réception <= date_d_observation
+          et (selon date_d_envoi_du_compte_rendu sous forme
+              -- Absent : faux
+              -- Présent contenu envoi : réception >= envoi))
+    et (selon date_de_renvoi_signé sous forme
+        -- Absent : vrai
+        -- Présent contenu renvoi :
+          renvoi <= date_d_observation
+          et (selon date_de_réception sous forme
+              -- Absent : faux
+              -- Présent contenu réception : renvoi >= réception))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCompteRenduEntretienContrôleMédical:
+  dans_le_délai champ d'application CompteRenduEntretienContrôleMédical
+  mentions_incomplètes champ d'application CompteRenduEntretienContrôleMédical
+  envoi_au_quinzième_jour champ d'application CompteRenduEntretienContrôleMédical
+  envoi_après_le_quinzième_jour champ d'application CompteRenduEntretienContrôleMédical
+  envoi_non_recommandé champ d'application CompteRenduEntretienContrôleMédical
+  sans_envoi_délai_en_cours champ d'application CompteRenduEntretienContrôleMédical
+  sans_envoi_délai_dépassé champ d'application CompteRenduEntretienContrôleMédical
+  envoi_prorogé champ d'application CompteRenduEntretienContrôleMédical
+  sans_envoi_observation_prorogée champ d'application CompteRenduEntretienContrôleMédical
+  sans_envoi_après_prorogation champ d'application CompteRenduEntretienContrôleMédical
+  sans_réception champ d'application CompteRenduEntretienContrôleMédical
+  renvoi_à_l_échéance champ d'application CompteRenduEntretienContrôleMédical
+  renvoi_tardif_prorogé champ d'application CompteRenduEntretienContrôleMédical
+  renvoi_après_prorogation champ d'application CompteRenduEntretienContrôleMédical
+  renvoi_tardif_sans_prorogation champ d'application CompteRenduEntretienContrôleMédical
+  sans_renvoi_délai_en_cours champ d'application CompteRenduEntretienContrôleMédical
+  sans_renvoi_observation_prorogée champ d'application CompteRenduEntretienContrôleMédical
+  sans_renvoi_après_prorogation champ d'application CompteRenduEntretienContrôleMédical
+  sans_renvoi_après_échéance_sans_prorogation champ d'application CompteRenduEntretienContrôleMédical
+  ambiguïté_du_renvoi champ d'application CompteRenduEntretienContrôleMédical
+  ambiguïté_de_l_envoi champ d'application CompteRenduEntretienContrôleMédical
+
+champ d'application TestCompteRenduEntretienContrôleMédical:
+  # Cas d'essai synthétique : entretien le 2007-06-01, envoi recommandé le 2007-06-10, réception le
+  # 2007-06-12, renvoi signé le 2007-06-20, observation le 2007-06-25.
+  définition dans_le_délai.date_d_application égal à |2007-02-04|
+  définition dans_le_délai.liste_des_faits_communiquée_avant égal à vrai
+  définition dans_le_délai.identité_des_patients_communiquée_avant égal à vrai
+  définition dans_le_délai.date_de_l_entretien égal à |2007-06-01|
+  définition dans_le_délai.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-10|
+  définition dans_le_délai.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition dans_le_délai.date_de_réception égal à Présent contenu |2007-06-12|
+  définition dans_le_délai.date_de_renvoi_signé égal à Présent contenu |2007-06-20|
+  définition dans_le_délai.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition dans_le_délai.prorogation_du_délai_d_envoi égal à Absent
+  définition dans_le_délai.date_d_observation égal à |2007-06-25|
+  # Cas d'essai synthétique : seule l'identité des patients manque à la communication préalable.
+  définition mentions_incomplètes.date_d_application égal à |2007-02-04|
+  définition mentions_incomplètes.liste_des_faits_communiquée_avant égal à vrai
+  définition mentions_incomplètes.identité_des_patients_communiquée_avant égal à faux
+  définition mentions_incomplètes.date_de_l_entretien égal à |2007-06-01|
+  définition mentions_incomplètes.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-10|
+  définition mentions_incomplètes.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition mentions_incomplètes.date_de_réception égal à Présent contenu |2007-06-12|
+  définition mentions_incomplètes.date_de_renvoi_signé égal à Présent contenu |2007-06-20|
+  définition mentions_incomplètes.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition mentions_incomplètes.prorogation_du_délai_d_envoi égal à Absent
+  définition mentions_incomplètes.date_d_observation égal à |2007-06-25|
+  # Cas d'essai synthétique : envoi le quinzième jour après l'entretien, borne incluse.
+  définition envoi_au_quinzième_jour.date_d_application égal à |2007-02-04|
+  définition envoi_au_quinzième_jour.liste_des_faits_communiquée_avant égal à vrai
+  définition envoi_au_quinzième_jour.identité_des_patients_communiquée_avant égal à vrai
+  définition envoi_au_quinzième_jour.date_de_l_entretien égal à |2007-06-01|
+  définition envoi_au_quinzième_jour.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-16|
+  définition envoi_au_quinzième_jour.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition envoi_au_quinzième_jour.date_de_réception égal à Absent
+  définition envoi_au_quinzième_jour.date_de_renvoi_signé égal à Absent
+  définition envoi_au_quinzième_jour.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition envoi_au_quinzième_jour.prorogation_du_délai_d_envoi égal à Absent
+  définition envoi_au_quinzième_jour.date_d_observation égal à |2007-06-20|
+  # Cas d'essai synthétique : envoi le seizième jour après l'entretien, juste au-delà de la borne.
+  définition envoi_après_le_quinzième_jour.date_d_application égal à |2007-02-04|
+  définition envoi_après_le_quinzième_jour.liste_des_faits_communiquée_avant égal à vrai
+  définition envoi_après_le_quinzième_jour.identité_des_patients_communiquée_avant égal à vrai
+  définition envoi_après_le_quinzième_jour.date_de_l_entretien égal à |2007-06-01|
+  définition envoi_après_le_quinzième_jour.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-17|
+  définition envoi_après_le_quinzième_jour.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition envoi_après_le_quinzième_jour.date_de_réception égal à Absent
+  définition envoi_après_le_quinzième_jour.date_de_renvoi_signé égal à Absent
+  définition envoi_après_le_quinzième_jour.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition envoi_après_le_quinzième_jour.prorogation_du_délai_d_envoi égal à Absent
+  définition envoi_après_le_quinzième_jour.date_d_observation égal à |2007-06-20|
+  # Cas d'essai synthétique : envoi dans le délai mais sans recommandé ni avis de réception.
+  définition envoi_non_recommandé.date_d_application égal à |2007-02-04|
+  définition envoi_non_recommandé.liste_des_faits_communiquée_avant égal à vrai
+  définition envoi_non_recommandé.identité_des_patients_communiquée_avant égal à vrai
+  définition envoi_non_recommandé.date_de_l_entretien égal à |2007-06-01|
+  définition envoi_non_recommandé.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-10|
+  définition envoi_non_recommandé.envoi_en_recommandé_avec_avis_de_réception égal à faux
+  définition envoi_non_recommandé.date_de_réception égal à Absent
+  définition envoi_non_recommandé.date_de_renvoi_signé égal à Absent
+  définition envoi_non_recommandé.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition envoi_non_recommandé.prorogation_du_délai_d_envoi égal à Absent
+  définition envoi_non_recommandé.date_d_observation égal à |2007-06-20|
+  # Cas d'essai synthétique : aucun envoi, observation le jour de l'échéance d'envoi.
+  définition sans_envoi_délai_en_cours.date_d_application égal à |2007-02-04|
+  définition sans_envoi_délai_en_cours.liste_des_faits_communiquée_avant égal à vrai
+  définition sans_envoi_délai_en_cours.identité_des_patients_communiquée_avant égal à vrai
+  définition sans_envoi_délai_en_cours.date_de_l_entretien égal à |2007-06-01|
+  définition sans_envoi_délai_en_cours.date_d_envoi_du_compte_rendu égal à Absent
+  définition sans_envoi_délai_en_cours.envoi_en_recommandé_avec_avis_de_réception égal à faux
+  définition sans_envoi_délai_en_cours.date_de_réception égal à Absent
+  définition sans_envoi_délai_en_cours.date_de_renvoi_signé égal à Absent
+  définition sans_envoi_délai_en_cours.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition sans_envoi_délai_en_cours.prorogation_du_délai_d_envoi égal à Absent
+  définition sans_envoi_délai_en_cours.date_d_observation égal à |2007-06-16|
+  # Cas d'essai synthétique : aucun envoi, observation le lendemain de l'échéance d'envoi.
+  définition sans_envoi_délai_dépassé.date_d_application égal à |2007-02-04|
+  définition sans_envoi_délai_dépassé.liste_des_faits_communiquée_avant égal à vrai
+  définition sans_envoi_délai_dépassé.identité_des_patients_communiquée_avant égal à vrai
+  définition sans_envoi_délai_dépassé.date_de_l_entretien égal à |2007-06-01|
+  définition sans_envoi_délai_dépassé.date_d_envoi_du_compte_rendu égal à Absent
+  définition sans_envoi_délai_dépassé.envoi_en_recommandé_avec_avis_de_réception égal à faux
+  définition sans_envoi_délai_dépassé.date_de_réception égal à Absent
+  définition sans_envoi_délai_dépassé.date_de_renvoi_signé égal à Absent
+  définition sans_envoi_délai_dépassé.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition sans_envoi_délai_dépassé.prorogation_du_délai_d_envoi égal à Absent
+  définition sans_envoi_délai_dépassé.date_d_observation égal à |2007-06-17|
+  # Cas d'essai synthétique : envoi recommandé le lundi 2007-06-18, jour prorogé du samedi 2007-06-16.
+  définition envoi_prorogé.date_d_application égal à |2007-02-04|
+  définition envoi_prorogé.liste_des_faits_communiquée_avant égal à vrai
+  définition envoi_prorogé.identité_des_patients_communiquée_avant égal à vrai
+  définition envoi_prorogé.date_de_l_entretien égal à |2007-06-01|
+  définition envoi_prorogé.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-18|
+  définition envoi_prorogé.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition envoi_prorogé.date_de_réception égal à Absent
+  définition envoi_prorogé.date_de_renvoi_signé égal à Absent
+  définition envoi_prorogé.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition envoi_prorogé.prorogation_du_délai_d_envoi égal à Présent contenu |2007-06-18|
+  définition envoi_prorogé.date_d_observation égal à |2007-06-20|
+  # Cas d'essai synthétique : aucun envoi, observation le jour prorogé.
+  définition sans_envoi_observation_prorogée.date_d_application égal à |2007-02-04|
+  définition sans_envoi_observation_prorogée.liste_des_faits_communiquée_avant égal à vrai
+  définition sans_envoi_observation_prorogée.identité_des_patients_communiquée_avant égal à vrai
+  définition sans_envoi_observation_prorogée.date_de_l_entretien égal à |2007-06-01|
+  définition sans_envoi_observation_prorogée.date_d_envoi_du_compte_rendu égal à Absent
+  définition sans_envoi_observation_prorogée.envoi_en_recommandé_avec_avis_de_réception égal à faux
+  définition sans_envoi_observation_prorogée.date_de_réception égal à Absent
+  définition sans_envoi_observation_prorogée.date_de_renvoi_signé égal à Absent
+  définition sans_envoi_observation_prorogée.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition sans_envoi_observation_prorogée.prorogation_du_délai_d_envoi égal à Présent contenu |2007-06-18|
+  définition sans_envoi_observation_prorogée.date_d_observation égal à |2007-06-17|
+  # Cas d'essai synthétique : aucun envoi, observation après le jour prorogé.
+  définition sans_envoi_après_prorogation.date_d_application égal à |2007-02-04|
+  définition sans_envoi_après_prorogation.liste_des_faits_communiquée_avant égal à vrai
+  définition sans_envoi_après_prorogation.identité_des_patients_communiquée_avant égal à vrai
+  définition sans_envoi_après_prorogation.date_de_l_entretien égal à |2007-06-01|
+  définition sans_envoi_après_prorogation.date_d_envoi_du_compte_rendu égal à Absent
+  définition sans_envoi_après_prorogation.envoi_en_recommandé_avec_avis_de_réception égal à faux
+  définition sans_envoi_après_prorogation.date_de_réception égal à Absent
+  définition sans_envoi_après_prorogation.date_de_renvoi_signé égal à Absent
+  définition sans_envoi_après_prorogation.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition sans_envoi_après_prorogation.prorogation_du_délai_d_envoi égal à Présent contenu |2007-06-18|
+  définition sans_envoi_après_prorogation.date_d_observation égal à |2007-06-19|
+  # Cas d'essai synthétique : envoi reçu, aucune réception du compte rendu.
+  définition sans_réception.date_d_application égal à |2007-02-04|
+  définition sans_réception.liste_des_faits_communiquée_avant égal à vrai
+  définition sans_réception.identité_des_patients_communiquée_avant égal à vrai
+  définition sans_réception.date_de_l_entretien égal à |2007-06-01|
+  définition sans_réception.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-10|
+  définition sans_réception.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition sans_réception.date_de_réception égal à Absent
+  définition sans_réception.date_de_renvoi_signé égal à Absent
+  définition sans_réception.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition sans_réception.prorogation_du_délai_d_envoi égal à Absent
+  définition sans_réception.date_d_observation égal à |2007-06-20|
+  # Cas d'essai synthétique : réception le 2007-06-12, renvoi le jour de l'échéance 2007-06-27.
+  définition renvoi_à_l_échéance.date_d_application égal à |2007-02-04|
+  définition renvoi_à_l_échéance.liste_des_faits_communiquée_avant égal à vrai
+  définition renvoi_à_l_échéance.identité_des_patients_communiquée_avant égal à vrai
+  définition renvoi_à_l_échéance.date_de_l_entretien égal à |2007-06-01|
+  définition renvoi_à_l_échéance.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-10|
+  définition renvoi_à_l_échéance.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition renvoi_à_l_échéance.date_de_réception égal à Présent contenu |2007-06-12|
+  définition renvoi_à_l_échéance.date_de_renvoi_signé égal à Présent contenu |2007-06-27|
+  définition renvoi_à_l_échéance.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition renvoi_à_l_échéance.prorogation_du_délai_d_envoi égal à Absent
+  définition renvoi_à_l_échéance.date_d_observation égal à |2007-06-28|
+  # Cas d'essai synthétique : renvoi le jour prorogé 2007-06-28, après l'échéance du 2007-06-27.
+  définition renvoi_tardif_prorogé.date_d_application égal à |2007-02-04|
+  définition renvoi_tardif_prorogé.liste_des_faits_communiquée_avant égal à vrai
+  définition renvoi_tardif_prorogé.identité_des_patients_communiquée_avant égal à vrai
+  définition renvoi_tardif_prorogé.date_de_l_entretien égal à |2007-06-01|
+  définition renvoi_tardif_prorogé.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-10|
+  définition renvoi_tardif_prorogé.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition renvoi_tardif_prorogé.date_de_réception égal à Présent contenu |2007-06-12|
+  définition renvoi_tardif_prorogé.date_de_renvoi_signé égal à Présent contenu |2007-06-28|
+  définition renvoi_tardif_prorogé.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Présent contenu |2007-06-28|
+  définition renvoi_tardif_prorogé.prorogation_du_délai_d_envoi égal à Absent
+  définition renvoi_tardif_prorogé.date_d_observation égal à |2007-06-29|
+  # Cas d'essai synthétique : renvoi après le jour prorogé.
+  définition renvoi_après_prorogation.date_d_application égal à |2007-02-04|
+  définition renvoi_après_prorogation.liste_des_faits_communiquée_avant égal à vrai
+  définition renvoi_après_prorogation.identité_des_patients_communiquée_avant égal à vrai
+  définition renvoi_après_prorogation.date_de_l_entretien égal à |2007-06-01|
+  définition renvoi_après_prorogation.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-10|
+  définition renvoi_après_prorogation.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition renvoi_après_prorogation.date_de_réception égal à Présent contenu |2007-06-12|
+  définition renvoi_après_prorogation.date_de_renvoi_signé égal à Présent contenu |2007-06-29|
+  définition renvoi_après_prorogation.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Présent contenu |2007-06-28|
+  définition renvoi_après_prorogation.prorogation_du_délai_d_envoi égal à Absent
+  définition renvoi_après_prorogation.date_d_observation égal à |2007-06-30|
+  # Cas d'essai synthétique : renvoi après l'échéance, sans prorogation.
+  définition renvoi_tardif_sans_prorogation.date_d_application égal à |2007-02-04|
+  définition renvoi_tardif_sans_prorogation.liste_des_faits_communiquée_avant égal à vrai
+  définition renvoi_tardif_sans_prorogation.identité_des_patients_communiquée_avant égal à vrai
+  définition renvoi_tardif_sans_prorogation.date_de_l_entretien égal à |2007-06-01|
+  définition renvoi_tardif_sans_prorogation.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-10|
+  définition renvoi_tardif_sans_prorogation.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition renvoi_tardif_sans_prorogation.date_de_réception égal à Présent contenu |2007-06-12|
+  définition renvoi_tardif_sans_prorogation.date_de_renvoi_signé égal à Présent contenu |2007-06-28|
+  définition renvoi_tardif_sans_prorogation.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition renvoi_tardif_sans_prorogation.prorogation_du_délai_d_envoi égal à Absent
+  définition renvoi_tardif_sans_prorogation.date_d_observation égal à |2007-06-29|
+  # Cas d'essai synthétique : pas de renvoi, observation le jour de l'échéance de renvoi.
+  définition sans_renvoi_délai_en_cours.date_d_application égal à |2007-02-04|
+  définition sans_renvoi_délai_en_cours.liste_des_faits_communiquée_avant égal à vrai
+  définition sans_renvoi_délai_en_cours.identité_des_patients_communiquée_avant égal à vrai
+  définition sans_renvoi_délai_en_cours.date_de_l_entretien égal à |2007-06-01|
+  définition sans_renvoi_délai_en_cours.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-10|
+  définition sans_renvoi_délai_en_cours.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition sans_renvoi_délai_en_cours.date_de_réception égal à Présent contenu |2007-06-12|
+  définition sans_renvoi_délai_en_cours.date_de_renvoi_signé égal à Absent
+  définition sans_renvoi_délai_en_cours.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition sans_renvoi_délai_en_cours.prorogation_du_délai_d_envoi égal à Absent
+  définition sans_renvoi_délai_en_cours.date_d_observation égal à |2007-06-27|
+  # Cas d'essai synthétique : pas de renvoi, observation le jour prorogé 2007-06-28.
+  définition sans_renvoi_observation_prorogée.date_d_application égal à |2007-02-04|
+  définition sans_renvoi_observation_prorogée.liste_des_faits_communiquée_avant égal à vrai
+  définition sans_renvoi_observation_prorogée.identité_des_patients_communiquée_avant égal à vrai
+  définition sans_renvoi_observation_prorogée.date_de_l_entretien égal à |2007-06-01|
+  définition sans_renvoi_observation_prorogée.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-10|
+  définition sans_renvoi_observation_prorogée.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition sans_renvoi_observation_prorogée.date_de_réception égal à Présent contenu |2007-06-12|
+  définition sans_renvoi_observation_prorogée.date_de_renvoi_signé égal à Absent
+  définition sans_renvoi_observation_prorogée.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Présent contenu |2007-06-28|
+  définition sans_renvoi_observation_prorogée.prorogation_du_délai_d_envoi égal à Absent
+  définition sans_renvoi_observation_prorogée.date_d_observation égal à |2007-06-28|
+  # Cas d'essai synthétique : pas de renvoi, observation après le jour prorogé.
+  définition sans_renvoi_après_prorogation.date_d_application égal à |2007-02-04|
+  définition sans_renvoi_après_prorogation.liste_des_faits_communiquée_avant égal à vrai
+  définition sans_renvoi_après_prorogation.identité_des_patients_communiquée_avant égal à vrai
+  définition sans_renvoi_après_prorogation.date_de_l_entretien égal à |2007-06-01|
+  définition sans_renvoi_après_prorogation.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-10|
+  définition sans_renvoi_après_prorogation.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition sans_renvoi_après_prorogation.date_de_réception égal à Présent contenu |2007-06-12|
+  définition sans_renvoi_après_prorogation.date_de_renvoi_signé égal à Absent
+  définition sans_renvoi_après_prorogation.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Présent contenu |2007-06-28|
+  définition sans_renvoi_après_prorogation.prorogation_du_délai_d_envoi égal à Absent
+  définition sans_renvoi_après_prorogation.date_d_observation égal à |2007-06-29|
+  # Cas d'essai synthétique : pas de renvoi, observation après l'échéance, sans prorogation.
+  définition sans_renvoi_après_échéance_sans_prorogation.date_d_application égal à |2007-02-04|
+  définition sans_renvoi_après_échéance_sans_prorogation.liste_des_faits_communiquée_avant égal à vrai
+  définition sans_renvoi_après_échéance_sans_prorogation.identité_des_patients_communiquée_avant égal à vrai
+  définition sans_renvoi_après_échéance_sans_prorogation.date_de_l_entretien égal à |2007-06-01|
+  définition sans_renvoi_après_échéance_sans_prorogation.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-10|
+  définition sans_renvoi_après_échéance_sans_prorogation.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition sans_renvoi_après_échéance_sans_prorogation.date_de_réception égal à Présent contenu |2007-06-12|
+  définition sans_renvoi_après_échéance_sans_prorogation.date_de_renvoi_signé égal à Absent
+  définition sans_renvoi_après_échéance_sans_prorogation.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition sans_renvoi_après_échéance_sans_prorogation.prorogation_du_délai_d_envoi égal à Absent
+  définition sans_renvoi_après_échéance_sans_prorogation.date_d_observation égal à |2007-06-28|
+  # Cas d'essai synthétique : le cas du Candidat AMBIGUITE de la fiche (réception le vendredi
+  # 2007-06-01, observation le dimanche 2007-06-17, jour ouvré suivant le lundi 2007-06-18).
+  définition ambiguïté_du_renvoi.date_d_application égal à |2007-02-04|
+  définition ambiguïté_du_renvoi.liste_des_faits_communiquée_avant égal à vrai
+  définition ambiguïté_du_renvoi.identité_des_patients_communiquée_avant égal à vrai
+  définition ambiguïté_du_renvoi.date_de_l_entretien égal à |2007-05-15|
+  définition ambiguïté_du_renvoi.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-05-20|
+  définition ambiguïté_du_renvoi.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition ambiguïté_du_renvoi.date_de_réception égal à Présent contenu |2007-06-01|
+  définition ambiguïté_du_renvoi.date_de_renvoi_signé égal à Absent
+  définition ambiguïté_du_renvoi.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Présent contenu |2007-06-18|
+  définition ambiguïté_du_renvoi.prorogation_du_délai_d_envoi égal à Absent
+  définition ambiguïté_du_renvoi.date_d_observation égal à |2007-06-17|
+  # Cas d'essai synthétique : le cas du Candidat AMBIGUITE de la fiche pour le délai d'envoi
+  # (entretien le vendredi 2007-06-01, envoi recommandé le lundi 2007-06-18).
+  définition ambiguïté_de_l_envoi.date_d_application égal à |2007-02-04|
+  définition ambiguïté_de_l_envoi.liste_des_faits_communiquée_avant égal à vrai
+  définition ambiguïté_de_l_envoi.identité_des_patients_communiquée_avant égal à vrai
+  définition ambiguïté_de_l_envoi.date_de_l_entretien égal à |2007-06-01|
+  définition ambiguïté_de_l_envoi.date_d_envoi_du_compte_rendu égal à Présent contenu |2007-06-18|
+  définition ambiguïté_de_l_envoi.envoi_en_recommandé_avec_avis_de_réception égal à vrai
+  définition ambiguïté_de_l_envoi.date_de_réception égal à Absent
+  définition ambiguïté_de_l_envoi.date_de_renvoi_signé égal à Absent
+  définition ambiguïté_de_l_envoi.prorogation_si_l_échéance_n_est_pas_ouvrée égal à Absent
+  définition ambiguïté_de_l_envoi.prorogation_du_délai_d_envoi égal à Présent contenu |2007-06-18|
+  définition ambiguïté_de_l_envoi.date_d_observation égal à |2007-06-20|
+  assertion dans_le_délai.communication_préalable_comporte_les_deux_mentions
+  assertion non mentions_incomplètes.communication_préalable_comporte_les_deux_mentions
+  assertion dans_le_délai.envoi_conforme = Présent contenu Conforme
+  assertion envoi_au_quinzième_jour.envoi_conforme = Présent contenu Conforme
+  assertion envoi_après_le_quinzième_jour.envoi_conforme = Présent contenu NonConforme
+  assertion envoi_non_recommandé.envoi_conforme = Présent contenu NonConforme
+  assertion sans_envoi_délai_en_cours.envoi_conforme = Absent
+  assertion sans_envoi_délai_dépassé.envoi_conforme = Présent contenu NonConforme
+  assertion envoi_prorogé.envoi_conforme = Présent contenu ÀQualifier
+  assertion sans_envoi_observation_prorogée.envoi_conforme = Présent contenu ÀQualifier
+  assertion sans_envoi_après_prorogation.envoi_conforme = Présent contenu NonConforme
+  assertion ambiguïté_de_l_envoi.envoi_conforme = Présent contenu ÀQualifier
+  assertion dans_le_délai.échéance_de_renvoi = Présent contenu |2007-06-27|
+  assertion sans_réception.échéance_de_renvoi = Absent
+  assertion renvoi_tardif_prorogé.échéance_de_renvoi = Absent
+  assertion dans_le_délai.statut = RenvoyéDansLeDélai
+  assertion sans_réception.statut = CompteRenduNonReçu
+  assertion renvoi_à_l_échéance.statut = RenvoyéDansLeDélai
+  assertion renvoi_tardif_prorogé.statut = ProrogationÀQualifier
+  assertion renvoi_après_prorogation.statut = RéputéApprouvé
+  assertion renvoi_tardif_sans_prorogation.statut = RéputéApprouvé
+  assertion sans_renvoi_délai_en_cours.statut = DélaiDeRenvoiEnCours
+  assertion sans_renvoi_observation_prorogée.statut = ProrogationÀQualifier
+  assertion sans_renvoi_après_prorogation.statut = RéputéApprouvé
+  assertion sans_renvoi_après_échéance_sans_prorogation.statut = RéputéApprouvé
+  assertion ambiguïté_du_renvoi.statut = ProrogationÀQualifier
+```

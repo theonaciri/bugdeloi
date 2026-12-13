@@ -1,0 +1,229 @@
+#### Article D323-3|LEGIARTI000006736472
+
+En cas d'interruption de travail de plus de trois mois, le médecin-conseil peut, à son initiative ou à celle du médecin traitant, saisir le médecin du travail pour avis sur la capacité de l'assuré à reprendre son travail. Lorsqu'il saisit le médecin du travail à son initiative, le médecin-conseil en informe préalablement le médecin traitant. Dans tous les cas, l'assuré est également informé. Dans le cadre de ses missions, le médecin du travail, après l'examen médical de préreprise mentionné à l'article R. 241-51 du code du travail, organisé avec l'accord de l'intéressé, communique au médecin-conseil, sous vingt jours à compter de la réception de sa saisine, les éléments pertinents à prendre en compte par ce dernier dans l'exercice de ses missions, notamment celles mentionnées aux articles L. 315-1, L. 315-2, L. 323-3 et L. 341-1 du code de la sécurité sociale, afin de préparer le retour à l'emploi.
+
+Interface `SaisineMédecinDuTravailArrêtLong@v1`. Version applicable à compter du 2004-12-30, sans date de fin connue.
+
+L'appelant fournit le début de l'interruption de travail, la date de la saisine du médecin du travail et son auteur, l'état de l'examen médical de préreprise et la date de réception de la saisine. Les sorties disent si l'interruption dépasse trois mois à la date de la saisine, si les informations du médecin traitant et de l'assuré sont dues, et le délai de communication des éléments au médecin-conseil. Le seuil de trois mois et le délai de vingt jours sont appréciés comme le texte les écrit : quantième absent et jour du début restent à qualifier quand les lectures divergent.
+
+```catala
+déclaration énumération SaisineMédecinDuTravailArrêtLongStatut:
+  -- SeuilNonDépassé
+  # TODO juridique : le texte ne dit ni si le jour du début compte, ni comment compter un quantième absent.
+  -- SeuilÀQualifier
+  -- SaisineOuverte
+
+déclaration énumération SaisineMédecinDuTravailArrêtLongDélaiDeCommunication:
+  -- DélaiNonApplicable
+  -- DélaiIndéterminéFauteDeRéception
+  -- DélaiÀQualifier
+  -- DélaiFixé contenu date
+
+déclaration énumération SaisineMédecinDuTravailArrêtLongExamen:
+  -- ExamenRéalisé
+  -- ExamenEnAttente
+  -- ConsentementNonDemandé
+  -- ExamenRefusé
+
+déclaration champ d'application SaisineMédecinDuTravailArrêtLong:
+  entrée date_d_application contenu date
+  entrée début_de_l_interruption contenu date
+  entrée date_de_la_saisine contenu date
+  entrée à_l_initiative_du_médecin_conseil contenu booléen
+  entrée examen_de_préreprise contenu SaisineMédecinDuTravailArrêtLongExamen
+  entrée date_de_réception_de_la_saisine contenu optionnel de date
+  résultat statut contenu SaisineMédecinDuTravailArrêtLongStatut
+  résultat information_préalable_du_médecin_traitant_due contenu optionnel de booléen
+  résultat information_de_l_assuré_due contenu optionnel de booléen
+  résultat délai_de_communication contenu SaisineMédecinDuTravailArrêtLongDélaiDeCommunication
+  interne fin_au_plus_tôt_du_seuil contenu date
+  interne fin_au_plus_tard_du_seuil contenu date
+  interne borne_du_jour_de_début_compté contenu date
+
+champ d'application SaisineMédecinDuTravailArrêtLong:
+  # LEGIARTI000006736472, début de validité de la version.
+  assertion date_d_application >= |2004-12-30|
+  # Cohérence des entrées : la saisine ne précède pas le début de l'interruption.
+  assertion date_de_la_saisine >= début_de_l_interruption
+
+  # CSS, article D323-3, première phrase : trois mois après le début, arrondi bas.
+  définition fin_au_plus_tôt_du_seuil égal à
+    Date.ajout_arrondi_inférieur de début_de_l_interruption, 3 mois
+
+  # CSS, article D323-3, première phrase : trois mois après le début, arrondi haut.
+  définition fin_au_plus_tard_du_seuil égal à
+    Date.ajout_arrondi_supérieur de début_de_l_interruption, 3 mois
+
+  # CSS, article D323-3, première phrase : borne de la lecture où le jour du début compte.
+  définition borne_du_jour_de_début_compté égal à
+    Date.soustraction_arrondi_inférieur de fin_au_plus_tôt_du_seuil, 1 jour
+
+  # CSS, article D323-3, première phrase : « interruption de travail de plus de trois mois »,
+  # appréciée à la date de la saisine.
+  définition statut égal à
+    si date_de_la_saisine < borne_du_jour_de_début_compté alors SeuilNonDépassé
+    sinon si date_de_la_saisine > fin_au_plus_tard_du_seuil alors SaisineOuverte
+    sinon SeuilÀQualifier
+
+  # CSS, article D323-3, deuxième phrase : « Lorsqu'il saisit le médecin du travail à son
+  # initiative, le médecin-conseil en informe préalablement le médecin traitant. »
+  définition information_préalable_du_médecin_traitant_due égal à
+    selon statut sous forme
+    -- SeuilNonDépassé : Présent contenu faux
+    -- SeuilÀQualifier : Absent
+    -- SaisineOuverte : Présent contenu à_l_initiative_du_médecin_conseil
+
+  # CSS, article D323-3, troisième phrase : « Dans tous les cas, l'assuré est également informé. »
+  définition information_de_l_assuré_due égal à
+    selon statut sous forme
+    -- SeuilNonDépassé : Présent contenu faux
+    -- SeuilÀQualifier : Absent
+    -- SaisineOuverte : Présent contenu vrai
+
+  # CSS, article D323-3, quatrième phrase : le médecin du travail communique les éléments sous
+  # vingt jours à compter de la réception de la saisine.
+  définition délai_de_communication égal à
+    selon statut sous forme
+    -- SeuilNonDépassé : DélaiNonApplicable
+    -- SeuilÀQualifier : DélaiÀQualifier
+    -- SaisineOuverte :
+      (selon examen_de_préreprise sous forme
+       # CSS, article D323-3, quatrième phrase : le texte ne dit pas l'effet du refus sur le délai.
+       -- ExamenRefusé : DélaiÀQualifier
+       # CSS, article D323-3, quatrième phrase : examen pas encore réalisé.
+       -- ExamenEnAttente : DélaiÀQualifier
+       # CSS, article D323-3, quatrième phrase : accord pas encore recueilli.
+       -- ConsentementNonDemandé : DélaiÀQualifier
+       -- ExamenRéalisé :
+         (selon date_de_réception_de_la_saisine sous forme
+          -- Absent : DélaiIndéterminéFauteDeRéception
+          # CSS, article D323-3, quatrième phrase : vingt jours à compter de la réception.
+          -- Présent contenu réception : DélaiFixé contenu (Date.ajout_arrondi_inférieur de réception, 20 jour)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSaisineMédecinDuTravailArrêtLong:
+  seuil_non_dépassé champ d'application SaisineMédecinDuTravailArrêtLong
+  borne_basse champ d'application SaisineMédecinDuTravailArrêtLong
+  borne_haute champ d'application SaisineMédecinDuTravailArrêtLong
+  saisine_ouverte champ d'application SaisineMédecinDuTravailArrêtLong
+  initiative_traitant champ d'application SaisineMédecinDuTravailArrêtLong
+  réalisé_sans_réception champ d'application SaisineMédecinDuTravailArrêtLong
+  examen_en_attente champ d'application SaisineMédecinDuTravailArrêtLong
+  examen_refusé champ d'application SaisineMédecinDuTravailArrêtLong
+  consentement_non_demandé champ d'application SaisineMédecinDuTravailArrêtLong
+  quantième_absent champ d'application SaisineMédecinDuTravailArrêtLong
+  jour_de_début champ d'application SaisineMédecinDuTravailArrêtLong
+  exemple_de_la_fiche champ d'application SaisineMédecinDuTravailArrêtLong
+
+champ d'application TestSaisineMédecinDuTravailArrêtLong:
+  # Cas d'essai synthétique : début le 2026-03-15, saisine la veille de la borne basse du seuil.
+  définition seuil_non_dépassé.date_d_application égal à |2004-12-30|
+  définition seuil_non_dépassé.début_de_l_interruption égal à |2026-03-15|
+  définition seuil_non_dépassé.date_de_la_saisine égal à |2026-06-13|
+  définition seuil_non_dépassé.à_l_initiative_du_médecin_conseil égal à vrai
+  définition seuil_non_dépassé.examen_de_préreprise égal à ExamenRéalisé
+  définition seuil_non_dépassé.date_de_réception_de_la_saisine égal à Présent contenu |2026-07-01|
+  # Cas d'essai synthétique : saisine le 2026-06-14, première borne de la zone à qualifier.
+  définition borne_basse.date_d_application égal à |2004-12-30|
+  définition borne_basse.début_de_l_interruption égal à |2026-03-15|
+  définition borne_basse.date_de_la_saisine égal à |2026-06-14|
+  définition borne_basse.à_l_initiative_du_médecin_conseil égal à vrai
+  définition borne_basse.examen_de_préreprise égal à ExamenRéalisé
+  définition borne_basse.date_de_réception_de_la_saisine égal à Présent contenu |2026-07-01|
+  # Cas d'essai synthétique : saisine le 2026-06-15, seconde borne de la zone à qualifier.
+  définition borne_haute.date_d_application égal à |2004-12-30|
+  définition borne_haute.début_de_l_interruption égal à |2026-03-15|
+  définition borne_haute.date_de_la_saisine égal à |2026-06-15|
+  définition borne_haute.à_l_initiative_du_médecin_conseil égal à vrai
+  définition borne_haute.examen_de_préreprise égal à ExamenRéalisé
+  définition borne_haute.date_de_réception_de_la_saisine égal à Présent contenu |2026-07-01|
+  # Cas d'essai synthétique : saisine le 2026-06-16, au-delà de la zone à qualifier, réception le 2026-07-01.
+  définition saisine_ouverte.date_d_application égal à |2004-12-30|
+  définition saisine_ouverte.début_de_l_interruption égal à |2026-03-15|
+  définition saisine_ouverte.date_de_la_saisine égal à |2026-06-16|
+  définition saisine_ouverte.à_l_initiative_du_médecin_conseil égal à vrai
+  définition saisine_ouverte.examen_de_préreprise égal à ExamenRéalisé
+  définition saisine_ouverte.date_de_réception_de_la_saisine égal à Présent contenu |2026-07-01|
+  # Cas d'essai synthétique : saisine ouverte à l'initiative du médecin traitant.
+  définition initiative_traitant.date_d_application égal à |2004-12-30|
+  définition initiative_traitant.début_de_l_interruption égal à |2026-03-15|
+  définition initiative_traitant.date_de_la_saisine égal à |2026-06-16|
+  définition initiative_traitant.à_l_initiative_du_médecin_conseil égal à faux
+  définition initiative_traitant.examen_de_préreprise égal à ExamenRéalisé
+  définition initiative_traitant.date_de_réception_de_la_saisine égal à Présent contenu |2026-07-01|
+  # Cas d'essai synthétique : saisine ouverte, examen réalisé, réception inconnue.
+  définition réalisé_sans_réception.date_d_application égal à |2004-12-30|
+  définition réalisé_sans_réception.début_de_l_interruption égal à |2026-03-15|
+  définition réalisé_sans_réception.date_de_la_saisine égal à |2026-06-16|
+  définition réalisé_sans_réception.à_l_initiative_du_médecin_conseil égal à vrai
+  définition réalisé_sans_réception.examen_de_préreprise égal à ExamenRéalisé
+  définition réalisé_sans_réception.date_de_réception_de_la_saisine égal à Absent
+  # Cas d'essai synthétique : saisine ouverte, examen en attente.
+  définition examen_en_attente.date_d_application égal à |2004-12-30|
+  définition examen_en_attente.début_de_l_interruption égal à |2026-03-15|
+  définition examen_en_attente.date_de_la_saisine égal à |2026-06-16|
+  définition examen_en_attente.à_l_initiative_du_médecin_conseil égal à vrai
+  définition examen_en_attente.examen_de_préreprise égal à ExamenEnAttente
+  définition examen_en_attente.date_de_réception_de_la_saisine égal à Présent contenu |2026-07-01|
+  # Cas d'essai synthétique : saisine ouverte, examen refusé.
+  définition examen_refusé.date_d_application égal à |2004-12-30|
+  définition examen_refusé.début_de_l_interruption égal à |2026-03-15|
+  définition examen_refusé.date_de_la_saisine égal à |2026-06-16|
+  définition examen_refusé.à_l_initiative_du_médecin_conseil égal à vrai
+  définition examen_refusé.examen_de_préreprise égal à ExamenRefusé
+  définition examen_refusé.date_de_réception_de_la_saisine égal à Présent contenu |2026-07-01|
+  # Cas d'essai synthétique : saisine ouverte, consentement non demandé.
+  définition consentement_non_demandé.date_d_application égal à |2004-12-30|
+  définition consentement_non_demandé.début_de_l_interruption égal à |2026-03-15|
+  définition consentement_non_demandé.date_de_la_saisine égal à |2026-06-16|
+  définition consentement_non_demandé.à_l_initiative_du_médecin_conseil égal à vrai
+  définition consentement_non_demandé.examen_de_préreprise égal à ConsentementNonDemandé
+  définition consentement_non_demandé.date_de_réception_de_la_saisine égal à Présent contenu |2026-07-01|
+  # Cas d'essai synthétique : début le 2026-01-31, saisine le 2026-04-30.
+  définition quantième_absent.date_d_application égal à |2004-12-30|
+  définition quantième_absent.début_de_l_interruption égal à |2026-01-31|
+  définition quantième_absent.date_de_la_saisine égal à |2026-04-30|
+  définition quantième_absent.à_l_initiative_du_médecin_conseil égal à vrai
+  définition quantième_absent.examen_de_préreprise égal à ExamenRéalisé
+  définition quantième_absent.date_de_réception_de_la_saisine égal à Présent contenu |2026-05-05|
+  # Cas d'essai synthétique : début le 2026-03-15, saisine le 2026-06-14.
+  définition jour_de_début.date_d_application égal à |2004-12-30|
+  définition jour_de_début.début_de_l_interruption égal à |2026-03-15|
+  définition jour_de_début.date_de_la_saisine égal à |2026-06-14|
+  définition jour_de_début.à_l_initiative_du_médecin_conseil égal à vrai
+  définition jour_de_début.examen_de_préreprise égal à ExamenRéalisé
+  définition jour_de_début.date_de_réception_de_la_saisine égal à Présent contenu |2026-06-20|
+  # Cas d'essai synthétique de la fiche : début le 2026-03-15, saisine et réception le 2026-06-15,
+  # examen réalisé avec accord.
+  définition exemple_de_la_fiche.date_d_application égal à |2004-12-30|
+  définition exemple_de_la_fiche.début_de_l_interruption égal à |2026-03-15|
+  définition exemple_de_la_fiche.date_de_la_saisine égal à |2026-06-15|
+  définition exemple_de_la_fiche.à_l_initiative_du_médecin_conseil égal à vrai
+  définition exemple_de_la_fiche.examen_de_préreprise égal à ExamenRéalisé
+  définition exemple_de_la_fiche.date_de_réception_de_la_saisine égal à Présent contenu |2026-06-15|
+  assertion seuil_non_dépassé.statut = SeuilNonDépassé
+  assertion seuil_non_dépassé.information_préalable_du_médecin_traitant_due = Présent contenu faux
+  assertion seuil_non_dépassé.information_de_l_assuré_due = Présent contenu faux
+  assertion seuil_non_dépassé.délai_de_communication = DélaiNonApplicable
+  assertion borne_basse.statut = SeuilÀQualifier
+  assertion borne_basse.information_préalable_du_médecin_traitant_due = Absent
+  assertion borne_basse.information_de_l_assuré_due = Absent
+  assertion borne_basse.délai_de_communication = DélaiÀQualifier
+  assertion borne_haute.statut = SeuilÀQualifier
+  assertion saisine_ouverte.statut = SaisineOuverte
+  assertion saisine_ouverte.information_préalable_du_médecin_traitant_due = Présent contenu vrai
+  assertion saisine_ouverte.information_de_l_assuré_due = Présent contenu vrai
+  assertion saisine_ouverte.délai_de_communication = DélaiFixé contenu |2026-07-21|
+  assertion initiative_traitant.information_préalable_du_médecin_traitant_due = Présent contenu faux
+  assertion initiative_traitant.information_de_l_assuré_due = Présent contenu vrai
+  assertion réalisé_sans_réception.délai_de_communication = DélaiIndéterminéFauteDeRéception
+  assertion examen_en_attente.délai_de_communication = DélaiÀQualifier
+  assertion examen_refusé.délai_de_communication = DélaiÀQualifier
+  assertion consentement_non_demandé.délai_de_communication = DélaiÀQualifier
+  assertion quantième_absent.statut = SeuilÀQualifier
+  assertion jour_de_début.statut = SeuilÀQualifier
+  assertion exemple_de_la_fiche.statut = SeuilÀQualifier
+  assertion exemple_de_la_fiche.délai_de_communication = DélaiÀQualifier
+```
