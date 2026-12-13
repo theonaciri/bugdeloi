@@ -1,0 +1,364 @@
+#### Article D323-2|LEGIARTI000006736471
+
+En cas d'envoi à la caisse primaire d'assurance maladie de l'avis d'interruption de travail ou de prolongation d'arrêt de travail au-delà du délai prévu à l'article R. 321-2, la caisse informe l'assuré du retard constaté et de la sanction à laquelle il s'expose en cas de nouvel envoi tardif dans les vingt-quatre mois suivant la date de prescription de l'arrêt considéré. En cas de nouvel envoi tardif, sauf si l'assuré est hospitalisé ou s'il établit l'impossibilité d'envoyer son avis d'arrêt de travail en temps utile, le montant des indemnités journalières afférentes à la période écoulée entre la date de prescription de l'arrêt et la date d'envoi est réduit de 50 %.
+
+Interface `EnvoiTardifArrêtDeTravail@v1`. Version applicable à compter du 2004-12-30, sans date de fin connue.
+
+L'appelant fournit un avis d'arrêt de travail envoyé à la caisse, le dépassement du délai de l'article R. 321-2, les envois tardifs antérieurs de l'assuré avec leur information par la caisse, l'hospitalisation, l'impossibilité d'envoi en temps utile et les indemnités journalières de la période. Les sorties disent si la caisse doit informer l'assuré du retard, l'issue de l'envoi et la réduction appliquée. La fenêtre de vingt-quatre mois est calculée depuis la prescription de chaque arrêt antérieur ; le jour anniversaire d'une prescription du 29 février est incertain.
+
+```catala
+déclaration structure EnvoiTardifArrêtDeTravailAntécédent:
+  donnée date_de_prescription_antérieure contenu date
+  # TODO juridique : l’information est attendue avant le nouvel envoi ; une information postérieure n’est pas traitée (voir Candidat AMBIGUITE).
+  donnée assuré_informé_par_la_caisse contenu booléen
+
+déclaration énumération EnvoiTardifArrêtDeTravailIssue:
+  -- EnvoiDansLeDélai
+  -- InformationDuRetard
+  -- RéductionApplicable
+  -- RéductionÉcartée
+  # TODO juridique : le texte ne dit pas si la réduction suppose que la caisse ait informé l'assuré du premier retard (voir Candidat AMBIGUITE).
+  -- InformationAntérieureÀQualifier
+  # TODO juridique : vingt-quatre mois après un 29 février, le dernier jour n'est pas fixé par le texte (voir Candidat AMBIGUITE).
+  -- FenêtreÀQualifier
+
+déclaration champ d'application EnvoiTardifArrêtDeTravail:
+  entrée date_d_application contenu date
+  entrée envoyé_au_delà_du_délai contenu booléen
+  entrée date_de_prescription contenu date
+  entrée date_d_envoi contenu date
+  entrée envois_tardifs_antérieurs contenu liste de EnvoiTardifArrêtDeTravailAntécédent
+  entrée assuré_hospitalisé contenu booléen
+  entrée impossibilité_d_envoi_en_temps_utile_établie contenu booléen
+  entrée indemnités_journalières_de_la_période contenu argent
+  résultat information_due_au_retard contenu booléen
+  résultat issue contenu EnvoiTardifArrêtDeTravailIssue
+  # TODO juridique : le texte ne fixe pas l'arrondi des 50 % ; l'écart ne dépasse pas un centime.
+  résultat montant_de_la_réduction contenu optionnel de argent
+  interne antécédents_certains contenu liste de EnvoiTardifArrêtDeTravailAntécédent
+  interne antécédents_au_jour_incertain contenu liste de EnvoiTardifArrêtDeTravailAntécédent
+  interne antécédents_dans_la_fenêtre contenu liste de EnvoiTardifArrêtDeTravailAntécédent
+  interne antécédents_certains_informés contenu liste de EnvoiTardifArrêtDeTravailAntécédent
+  interne nombre_d_antécédents_certains contenu entier
+  interne nombre_d_antécédents_incertains contenu entier
+  interne nombre_d_antécédents_dans_la_fenêtre contenu entier
+  interne nombre_d_antécédents_certains_informés contenu entier
+  interne information_antérieure_complète contenu booléen
+
+champ d'application EnvoiTardifArrêtDeTravail:
+  # LEGIARTI000006736471, début de validité de la version.
+  assertion date_d_application >= |2004-12-30|
+
+  # CSS, article D323-2, première phrase : la caisse informe l'assuré du retard constaté et de la
+  # sanction encourue. Les exceptions de la seconde phrase ne visent pas cette information.
+  définition information_due_au_retard égal à envoyé_au_delà_du_délai
+
+  # CSS, article D323-2, première phrase : un antécédent est dans la fenêtre des vingt-quatre mois
+  # suivant sa prescription, jour anniversaire compris (arrondi bas).
+  définition antécédents_certains égal à
+    liste de antécédent parmi envois_tardifs_antérieurs tel que
+      # CSS, article D323-2, première phrase : prescription antérieure à l'envoi.
+      antécédent.date_de_prescription_antérieure <= date_d_envoi
+      et date_d_envoi <= Date.ajout_arrondi_inférieur de antécédent.date_de_prescription_antérieure, 24 mois
+
+  # CSS, article D323-2, première phrase : le jour anniversaire d'une prescription du 29 février
+  # n'est pas fixé par le texte ; il est incertain entre l'arrondi bas et l'arrondi haut.
+  définition antécédents_au_jour_incertain égal à
+    liste de antécédent parmi envois_tardifs_antérieurs tel que
+      # CSS, article D323-2, première phrase : prescription antérieure à l'envoi.
+      antécédent.date_de_prescription_antérieure <= date_d_envoi
+      # CSS, article D323-2, première phrase : après l'arrondi bas de vingt-quatre mois.
+      et date_d_envoi > Date.ajout_arrondi_inférieur de antécédent.date_de_prescription_antérieure, 24 mois
+      # CSS, article D323-2, première phrase : jusqu'à l'arrondi haut de vingt-quatre mois.
+      et date_d_envoi <= Date.ajout_arrondi_supérieur de antécédent.date_de_prescription_antérieure, 24 mois
+
+  # CSS, article D323-2, première phrase : antécédents dans la fenêtre, jour incertain compris.
+  définition antécédents_dans_la_fenêtre égal à
+    liste de antécédent parmi envois_tardifs_antérieurs tel que
+      # CSS, article D323-2, première phrase : prescription antérieure à l'envoi.
+      antécédent.date_de_prescription_antérieure <= date_d_envoi
+      et date_d_envoi <= Date.ajout_arrondi_supérieur de antécédent.date_de_prescription_antérieure, 24 mois
+
+  # CSS, article D323-2, première phrase : antécédents certains dont la caisse a informé l'assuré.
+  définition antécédents_certains_informés égal à
+    liste de antécédent parmi antécédents_certains tel que antécédent.assuré_informé_par_la_caisse
+
+  définition nombre_d_antécédents_certains égal à nombre de antécédents_certains
+  définition nombre_d_antécédents_incertains égal à nombre de antécédents_au_jour_incertain
+  définition nombre_d_antécédents_dans_la_fenêtre égal à nombre de antécédents_dans_la_fenêtre
+  définition nombre_d_antécédents_certains_informés égal à nombre de antécédents_certains_informés
+
+  # CSS, article D323-2, première phrase : l'information est complète dès qu'au moins un antécédent
+  # certain de la fenêtre a donné lieu à une information de l'assuré.
+  définition information_antérieure_complète égal à
+    nombre_d_antécédents_certains_informés > 0
+
+  # CSS, article D323-2, première phrase : envoi de l'avis dans le délai de l'article R. 321-2.
+  définition issue
+    sous condition non envoyé_au_delà_du_délai
+    conséquence égal à EnvoiDansLeDélai
+
+  # CSS, article D323-2, première phrase : envoi tardif sans antécédent dans la fenêtre des
+  # vingt-quatre mois ; la caisse n'informe que du retard.
+  définition issue
+    sous condition envoyé_au_delà_du_délai et nombre_d_antécédents_dans_la_fenêtre = 0
+    conséquence égal à InformationDuRetard
+
+  # CSS, article D323-2, première phrase : seul le jour anniversaire incertain reste dans la fenêtre.
+  définition issue
+    sous condition envoyé_au_delà_du_délai
+      et nombre_d_antécédents_certains = 0 et nombre_d_antécédents_incertains > 0
+    conséquence égal à FenêtreÀQualifier
+
+  # CSS, article D323-2, second alinéa : « En cas de nouvel envoi tardif, ... le montant des
+  # indemnités journalières afférentes à la période écoulée ... est réduit de 50 % ».
+  étiquette réduction
+  # CSS, article D323-2, second alinéa : envoi tardif après information de l'antécédent.
+  définition issue
+    sous condition envoyé_au_delà_du_délai et nombre_d_antécédents_certains > 0
+      et information_antérieure_complète
+    conséquence égal à RéductionApplicable
+
+  # CSS, article D323-2, second alinéa : « sauf si l'assuré est hospitalisé ».
+  exception réduction
+  définition issue
+    sous condition envoyé_au_delà_du_délai et nombre_d_antécédents_certains > 0 et assuré_hospitalisé
+    conséquence égal à RéductionÉcartée
+
+  # CSS, article D323-2, second alinéa : « ou s'il établit l'impossibilité d'envoyer son avis
+  # d'arrêt de travail en temps utile ».
+  exception réduction
+  # CSS, article D323-2, second alinéa : impossibilité d'envoi en temps utile établie.
+  définition issue
+    sous condition envoyé_au_delà_du_délai et nombre_d_antécédents_certains > 0
+      et impossibilité_d_envoi_en_temps_utile_établie
+    conséquence égal à RéductionÉcartée
+
+  # CSS, article D323-2, première phrase : un antécédent certain n'a pas donné lieu à information.
+  définition issue
+    sous condition envoyé_au_delà_du_délai et nombre_d_antécédents_certains > 0
+      et non assuré_hospitalisé et non impossibilité_d_envoi_en_temps_utile_établie
+      et non information_antérieure_complète
+    conséquence égal à InformationAntérieureÀQualifier
+
+  # CSS, article D323-2, second alinéa : montant de la réduction selon l'issue.
+  définition montant_de_la_réduction égal à
+    selon issue sous forme
+    # CSS, article D323-2, première phrase : envoi dans le délai, aucune réduction.
+    -- EnvoiDansLeDélai : Présent contenu 0 €
+    # CSS, article D323-2, première phrase : information du retard, aucune réduction.
+    -- InformationDuRetard : Présent contenu 0 €
+    # CSS, article D323-2, second alinéa : la réduction est nulle dans les deux lectures si l'assuré
+    # est hospitalisé ou établit l'impossibilité d'envoi.
+    -- FenêtreÀQualifier :
+      # CSS, article D323-2, second alinéa : réduction nulle dans les deux lectures.
+      si assuré_hospitalisé ou impossibilité_d_envoi_en_temps_utile_établie
+      alors Présent contenu 0 €
+      sinon Absent
+    # CSS, article D323-2, second alinéa : réduction écartée, aucune réduction.
+    -- RéductionÉcartée : Présent contenu 0 €
+    # CSS, article D323-2, première phrase : information antérieure à qualifier, montant à qualifier.
+    -- InformationAntérieureÀQualifier : Absent
+    # CSS, article D323-2, second alinéa : réduction de 50 % des indemnités journalières.
+    -- RéductionApplicable : Présent contenu (indemnités_journalières_de_la_période * 50 %)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEnvoiTardifArrêtDeTravail:
+  dans_le_délai champ d'application EnvoiTardifArrêtDeTravail
+  information_du_retard champ d'application EnvoiTardifArrêtDeTravail
+  fenêtre_incertaine_hospitalisé champ d'application EnvoiTardifArrêtDeTravail
+  fenêtre_incertaine_sans_exception champ d'application EnvoiTardifArrêtDeTravail
+  réduction_écartée_hospitalisation champ d'application EnvoiTardifArrêtDeTravail
+  réduction_écartée_impossibilité champ d'application EnvoiTardifArrêtDeTravail
+  réduction_écartée_information_manquante champ d'application EnvoiTardifArrêtDeTravail
+  information_antérieure_à_qualifier champ d'application EnvoiTardifArrêtDeTravail
+  réduction_applicable champ d'application EnvoiTardifArrêtDeTravail
+  borne_anniversaire champ d'application EnvoiTardifArrêtDeTravail
+  après_la_borne champ d'application EnvoiTardifArrêtDeTravail
+  vingt_neuf_février_borne_basse champ d'application EnvoiTardifArrêtDeTravail
+  vingt_neuf_février_après champ d'application EnvoiTardifArrêtDeTravail
+  information_partielle champ d'application EnvoiTardifArrêtDeTravail
+  arrondi_de_la_réduction champ d'application EnvoiTardifArrêtDeTravail
+
+champ d'application TestEnvoiTardifArrêtDeTravail:
+  # Cas d'essai synthétique : avis envoyé dans le délai.
+  définition dans_le_délai.date_d_application égal à |2004-12-30|
+  définition dans_le_délai.envoyé_au_delà_du_délai égal à faux
+  définition dans_le_délai.date_de_prescription égal à |2008-01-10|
+  définition dans_le_délai.date_d_envoi égal à |2008-01-20|
+  définition dans_le_délai.envois_tardifs_antérieurs égal à []
+  définition dans_le_délai.assuré_hospitalisé égal à faux
+  définition dans_le_délai.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition dans_le_délai.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : envoi tardif sans antécédent.
+  définition information_du_retard.date_d_application égal à |2004-12-30|
+  définition information_du_retard.envoyé_au_delà_du_délai égal à vrai
+  définition information_du_retard.date_de_prescription égal à |2008-01-10|
+  définition information_du_retard.date_d_envoi égal à |2008-02-01|
+  définition information_du_retard.envois_tardifs_antérieurs égal à []
+  définition information_du_retard.assuré_hospitalisé égal à faux
+  définition information_du_retard.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition information_du_retard.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : prescription antérieure le 2008-02-29, envoi le 2010-03-01 (jour incertain), hospitalisé.
+  définition fenêtre_incertaine_hospitalisé.date_d_application égal à |2004-12-30|
+  définition fenêtre_incertaine_hospitalisé.envoyé_au_delà_du_délai égal à vrai
+  définition fenêtre_incertaine_hospitalisé.date_de_prescription égal à |2010-02-15|
+  définition fenêtre_incertaine_hospitalisé.date_d_envoi égal à |2010-03-01|
+  définition fenêtre_incertaine_hospitalisé.envois_tardifs_antérieurs égal à
+    [ EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-02-29| -- assuré_informé_par_la_caisse: vrai } ]
+  définition fenêtre_incertaine_hospitalisé.assuré_hospitalisé égal à vrai
+  définition fenêtre_incertaine_hospitalisé.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition fenêtre_incertaine_hospitalisé.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : même jour incertain, sans hospitalisation ni impossibilité.
+  définition fenêtre_incertaine_sans_exception.date_d_application égal à |2004-12-30|
+  définition fenêtre_incertaine_sans_exception.envoyé_au_delà_du_délai égal à vrai
+  définition fenêtre_incertaine_sans_exception.date_de_prescription égal à |2010-02-15|
+  définition fenêtre_incertaine_sans_exception.date_d_envoi égal à |2010-03-01|
+  définition fenêtre_incertaine_sans_exception.envois_tardifs_antérieurs égal à
+    [ EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-02-29| -- assuré_informé_par_la_caisse: vrai } ]
+  définition fenêtre_incertaine_sans_exception.assuré_hospitalisé égal à faux
+  définition fenêtre_incertaine_sans_exception.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition fenêtre_incertaine_sans_exception.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : antécédent certain et informé, assuré hospitalisé.
+  définition réduction_écartée_hospitalisation.date_d_application égal à |2004-12-30|
+  définition réduction_écartée_hospitalisation.envoyé_au_delà_du_délai égal à vrai
+  définition réduction_écartée_hospitalisation.date_de_prescription égal à |2009-01-10|
+  définition réduction_écartée_hospitalisation.date_d_envoi égal à |2009-01-20|
+  définition réduction_écartée_hospitalisation.envois_tardifs_antérieurs égal à
+    [ EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-01-10| -- assuré_informé_par_la_caisse: vrai } ]
+  définition réduction_écartée_hospitalisation.assuré_hospitalisé égal à vrai
+  définition réduction_écartée_hospitalisation.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition réduction_écartée_hospitalisation.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : antécédent certain et informé, impossibilité d'envoi établie.
+  définition réduction_écartée_impossibilité.date_d_application égal à |2004-12-30|
+  définition réduction_écartée_impossibilité.envoyé_au_delà_du_délai égal à vrai
+  définition réduction_écartée_impossibilité.date_de_prescription égal à |2009-01-10|
+  définition réduction_écartée_impossibilité.date_d_envoi égal à |2009-01-20|
+  définition réduction_écartée_impossibilité.envois_tardifs_antérieurs égal à
+    [ EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-01-10| -- assuré_informé_par_la_caisse: vrai } ]
+  définition réduction_écartée_impossibilité.assuré_hospitalisé égal à faux
+  définition réduction_écartée_impossibilité.impossibilité_d_envoi_en_temps_utile_établie égal à vrai
+  définition réduction_écartée_impossibilité.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : antécédent certain non informé, assuré hospitalisé : l'exception
+  # s'applique avant la règle de l'information antérieure.
+  définition réduction_écartée_information_manquante.date_d_application égal à |2004-12-30|
+  définition réduction_écartée_information_manquante.envoyé_au_delà_du_délai égal à vrai
+  définition réduction_écartée_information_manquante.date_de_prescription égal à |2009-01-10|
+  définition réduction_écartée_information_manquante.date_d_envoi égal à |2009-01-20|
+  définition réduction_écartée_information_manquante.envois_tardifs_antérieurs égal à
+    [ EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-01-10| -- assuré_informé_par_la_caisse: faux } ]
+  définition réduction_écartée_information_manquante.assuré_hospitalisé égal à vrai
+  définition réduction_écartée_information_manquante.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition réduction_écartée_information_manquante.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : antécédent certain non informé.
+  définition information_antérieure_à_qualifier.date_d_application égal à |2004-12-30|
+  définition information_antérieure_à_qualifier.envoyé_au_delà_du_délai égal à vrai
+  définition information_antérieure_à_qualifier.date_de_prescription égal à |2009-01-10|
+  définition information_antérieure_à_qualifier.date_d_envoi égal à |2009-01-20|
+  définition information_antérieure_à_qualifier.envois_tardifs_antérieurs égal à
+    [ EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-01-10| -- assuré_informé_par_la_caisse: faux } ]
+  définition information_antérieure_à_qualifier.assuré_hospitalisé égal à faux
+  définition information_antérieure_à_qualifier.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition information_antérieure_à_qualifier.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : antécédent certain informé, réduction de 50 % de 100 €.
+  définition réduction_applicable.date_d_application égal à |2004-12-30|
+  définition réduction_applicable.envoyé_au_delà_du_délai égal à vrai
+  définition réduction_applicable.date_de_prescription égal à |2009-01-10|
+  définition réduction_applicable.date_d_envoi égal à |2009-01-20|
+  définition réduction_applicable.envois_tardifs_antérieurs égal à
+    [ EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-01-10| -- assuré_informé_par_la_caisse: vrai } ]
+  définition réduction_applicable.assuré_hospitalisé égal à faux
+  définition réduction_applicable.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition réduction_applicable.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : envoi le jour anniversaire des vingt-quatre mois, borne incluse.
+  définition borne_anniversaire.date_d_application égal à |2004-12-30|
+  définition borne_anniversaire.envoyé_au_delà_du_délai égal à vrai
+  définition borne_anniversaire.date_de_prescription égal à |2009-12-10|
+  définition borne_anniversaire.date_d_envoi égal à |2010-01-10|
+  définition borne_anniversaire.envois_tardifs_antérieurs égal à
+    [ EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-01-10| -- assuré_informé_par_la_caisse: vrai } ]
+  définition borne_anniversaire.assuré_hospitalisé égal à faux
+  définition borne_anniversaire.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition borne_anniversaire.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : envoi le lendemain de la borne des vingt-quatre mois.
+  définition après_la_borne.date_d_application égal à |2004-12-30|
+  définition après_la_borne.envoyé_au_delà_du_délai égal à vrai
+  définition après_la_borne.date_de_prescription égal à |2009-12-11|
+  définition après_la_borne.date_d_envoi égal à |2010-01-11|
+  définition après_la_borne.envois_tardifs_antérieurs égal à
+    [ EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-01-10| -- assuré_informé_par_la_caisse: vrai } ]
+  définition après_la_borne.assuré_hospitalisé égal à faux
+  définition après_la_borne.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition après_la_borne.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : prescription antérieure le 2008-02-29, envoi le 2010-02-28 (arrondi bas).
+  définition vingt_neuf_février_borne_basse.date_d_application égal à |2004-12-30|
+  définition vingt_neuf_février_borne_basse.envoyé_au_delà_du_délai égal à vrai
+  définition vingt_neuf_février_borne_basse.date_de_prescription égal à |2009-12-28|
+  définition vingt_neuf_février_borne_basse.date_d_envoi égal à |2010-02-28|
+  définition vingt_neuf_février_borne_basse.envois_tardifs_antérieurs égal à
+    [ EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-02-29| -- assuré_informé_par_la_caisse: vrai } ]
+  définition vingt_neuf_février_borne_basse.assuré_hospitalisé égal à faux
+  définition vingt_neuf_février_borne_basse.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition vingt_neuf_février_borne_basse.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : même prescription, envoi le 2010-03-02, après l'arrondi haut.
+  définition vingt_neuf_février_après.date_d_application égal à |2004-12-30|
+  définition vingt_neuf_février_après.envoyé_au_delà_du_délai égal à vrai
+  définition vingt_neuf_février_après.date_de_prescription égal à |2009-12-02|
+  définition vingt_neuf_février_après.date_d_envoi égal à |2010-03-02|
+  définition vingt_neuf_février_après.envois_tardifs_antérieurs égal à
+    [ EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-02-29| -- assuré_informé_par_la_caisse: vrai } ]
+  définition vingt_neuf_février_après.assuré_hospitalisé égal à faux
+  définition vingt_neuf_février_après.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition vingt_neuf_février_après.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : deux antécédents certains, un seul informé : un antécédent informé suffit.
+  définition information_partielle.date_d_application égal à |2004-12-30|
+  définition information_partielle.envoyé_au_delà_du_délai égal à vrai
+  définition information_partielle.date_de_prescription égal à |2009-06-01|
+  définition information_partielle.date_d_envoi égal à |2009-06-10|
+  définition information_partielle.envois_tardifs_antérieurs égal à
+    [ EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-01-10| -- assuré_informé_par_la_caisse: vrai } ;
+      EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-06-01| -- assuré_informé_par_la_caisse: faux } ]
+  définition information_partielle.assuré_hospitalisé égal à faux
+  définition information_partielle.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition information_partielle.indemnités_journalières_de_la_période égal à 100 €
+  # Cas d'essai synthétique : réduction de 50 % de 101 €, arrondie au centime.
+  définition arrondi_de_la_réduction.date_d_application égal à |2004-12-30|
+  définition arrondi_de_la_réduction.envoyé_au_delà_du_délai égal à vrai
+  définition arrondi_de_la_réduction.date_de_prescription égal à |2009-01-10|
+  définition arrondi_de_la_réduction.date_d_envoi égal à |2009-01-20|
+  définition arrondi_de_la_réduction.envois_tardifs_antérieurs égal à
+    [ EnvoiTardifArrêtDeTravailAntécédent { -- date_de_prescription_antérieure: |2008-01-10| -- assuré_informé_par_la_caisse: vrai } ]
+  définition arrondi_de_la_réduction.assuré_hospitalisé égal à faux
+  définition arrondi_de_la_réduction.impossibilité_d_envoi_en_temps_utile_établie égal à faux
+  définition arrondi_de_la_réduction.indemnités_journalières_de_la_période égal à 101 €
+  assertion non dans_le_délai.information_due_au_retard
+  assertion dans_le_délai.issue = EnvoiDansLeDélai
+  assertion dans_le_délai.montant_de_la_réduction = Présent contenu 0 €
+  assertion information_du_retard.information_due_au_retard
+  assertion information_du_retard.issue = InformationDuRetard
+  assertion information_du_retard.montant_de_la_réduction = Présent contenu 0 €
+  assertion fenêtre_incertaine_hospitalisé.issue = FenêtreÀQualifier
+  assertion fenêtre_incertaine_hospitalisé.montant_de_la_réduction = Présent contenu 0 €
+  assertion fenêtre_incertaine_sans_exception.issue = FenêtreÀQualifier
+  assertion fenêtre_incertaine_sans_exception.montant_de_la_réduction = Absent
+  assertion réduction_écartée_hospitalisation.issue = RéductionÉcartée
+  assertion réduction_écartée_hospitalisation.montant_de_la_réduction = Présent contenu 0 €
+  assertion réduction_écartée_impossibilité.issue = RéductionÉcartée
+  assertion réduction_écartée_impossibilité.montant_de_la_réduction = Présent contenu 0 €
+  assertion réduction_écartée_information_manquante.issue = RéductionÉcartée
+  assertion réduction_écartée_information_manquante.montant_de_la_réduction = Présent contenu 0 €
+  assertion information_antérieure_à_qualifier.issue = InformationAntérieureÀQualifier
+  assertion information_antérieure_à_qualifier.montant_de_la_réduction = Absent
+  assertion réduction_applicable.issue = RéductionApplicable
+  assertion réduction_applicable.montant_de_la_réduction = Présent contenu 50 €
+  assertion borne_anniversaire.issue = RéductionApplicable
+  assertion borne_anniversaire.montant_de_la_réduction = Présent contenu 50 €
+  assertion après_la_borne.issue = InformationDuRetard
+  assertion vingt_neuf_février_borne_basse.issue = RéductionApplicable
+  assertion vingt_neuf_février_après.issue = InformationDuRetard
+  assertion information_partielle.issue = RéductionApplicable
+  assertion information_partielle.montant_de_la_réduction = Présent contenu 50 €
+  assertion arrondi_de_la_réduction.montant_de_la_réduction = Présent contenu 50,50 €
+```

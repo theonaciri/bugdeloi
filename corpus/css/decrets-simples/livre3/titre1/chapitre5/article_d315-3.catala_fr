@@ -1,0 +1,202 @@
+#### Article D315-3|LEGIARTI000006736464
+
+A l'expiration des délais prévus au second alinéa de l'article D. 315-2 ou, à défaut, à l'expiration du délai d'un mois mentionné à l'article R. 315-1-2, la caisse informe dans un délai de trois mois le professionnel de santé des suites qu'elle envisage de donner aux griefs initialement notifiés. A défaut, la caisse est réputée avoir renoncé à poursuivre le professionnel de santé contrôlé.
+
+Interface `SuitesDesGriefsContrôleMédical@v1`. Version applicable à compter du 2007-02-04, sans date de fin connue.
+
+L'appelant fournit l'état du compte rendu de l'entretien (aucun entretien, entretien sans compte rendu reçu, ou expiration connue), l'expiration du délai d'un mois de l'article R. 315-1-2, la date d'information du professionnel si elle a eu lieu et la date examinée. Les sorties donnent le point de départ du délai de trois mois, ses deux termes possibles quand le quantième manque dans le mois d'arrivée, et le statut. Quand un entretien a eu lieu sans compte rendu reçu, le point de départ n'est pas connu : les trois dates valent `Absent` et le statut vaut `TermeÀQualifier`.
+
+```catala
+déclaration énumération SuitesDesGriefsContrôleMédicalStatut:
+  -- InforméDansLeDélai
+  -- DélaiEnCours
+  -- RenonciationRéputée
+  # TODO juridique : le texte ne dit pas comment compter trois mois quand le quantième manque dans le mois d'arrivée.
+  -- TermeÀQualifier
+
+déclaration énumération CompteRendu:
+  -- AucunEntretien
+  -- EntretienSansCompteRenduReçu
+  -- ExpirationConnue contenu date
+
+déclaration champ d'application SuitesDesGriefsContrôleMédical:
+  entrée date_d_application contenu date
+  entrée compte_rendu contenu CompteRendu
+  entrée expiration_du_délai_d_un_mois contenu date
+  entrée date_d_information contenu optionnel de date
+  entrée date_examinée contenu date
+  résultat point_de_départ contenu optionnel de date
+  résultat terme_au_plus_tôt contenu optionnel de date
+  résultat terme_au_plus_tard contenu optionnel de date
+  résultat statut contenu SuitesDesGriefsContrôleMédicalStatut
+  interne information_avant_l_examen contenu booléen
+  interne date_de_référence contenu date
+  interne information_présente contenu booléen
+
+champ d'application SuitesDesGriefsContrôleMédical:
+  # LEGIARTI000006736464, début de validité de la version.
+  assertion date_d_application >= |2007-02-04|
+  # Cohérence des entrées : une date d'information présente ne suit pas la date examinée.
+  assertion information_avant_l_examen
+
+  # CSS, article D315-3, première phrase : point de départ à l'expiration des délais du second
+  # alinéa de l'article D. 315-2 ou, à défaut, à l'expiration du délai d'un mois de l'article R. 315-1-2.
+  définition point_de_départ égal à
+    selon compte_rendu sous forme
+    -- AucunEntretien : Présent contenu expiration_du_délai_d_un_mois
+    -- EntretienSansCompteRenduReçu : Absent
+    -- ExpirationConnue contenu date_d_expiration : Présent contenu date_d_expiration
+
+  # CSS, article D315-3, première phrase : la caisse informe dans un délai de trois mois.
+  définition terme_au_plus_tôt égal à
+    selon point_de_départ sous forme
+    -- Absent : Absent
+    # CSS, article D315-3, première phrase : trois mois après le point de départ, quantième absent
+    # arrondi au dernier jour du mois d'arrivée.
+    -- Présent contenu départ : Présent contenu (Date.ajout_arrondi_inférieur de départ, 3 mois)
+
+  # CSS, article D315-3, première phrase : même délai, quantième absent arrondi au premier jour du
+  # mois suivant.
+  définition terme_au_plus_tard égal à
+    selon point_de_départ sous forme
+    -- Absent : Absent
+    # CSS, article D315-3, première phrase : trois mois après le point de départ.
+    -- Présent contenu départ : Présent contenu (Date.ajout_arrondi_supérieur de départ, 3 mois)
+
+  # CSS, article D315-3, seconde phrase : la date examinée sert quand l'information n'a pas eu lieu.
+  définition date_de_référence égal à
+    selon date_d_information sous forme
+    -- Absent : date_examinée
+    -- Présent contenu information : information
+
+  définition information_présente égal à
+    selon date_d_information sous forme
+    -- Absent : faux
+    -- Présent contenu information : vrai
+
+  # CSS, article D315-3, première et seconde phrases : informé dans le délai, délai en cours,
+  # renonciation réputée, ou terme à qualifier entre les deux lectures du quantième absent.
+  définition statut égal à
+    selon terme_au_plus_tôt sous forme
+    -- Absent : TermeÀQualifier
+    -- Présent contenu terme_tôt :
+      (selon terme_au_plus_tard sous forme
+       -- Absent : TermeÀQualifier
+       -- Présent contenu terme_tard :
+         si date_de_référence <= terme_tôt
+         alors (si information_présente alors InforméDansLeDélai sinon DélaiEnCours)
+         sinon si date_de_référence > terme_tard alors RenonciationRéputée
+         sinon TermeÀQualifier)
+
+  # Cohérence des entrées : une date d'information présente ne suit pas la date examinée.
+  définition information_avant_l_examen égal à
+    selon date_d_information sous forme
+    -- Absent : vrai
+    -- Présent contenu information : information <= date_examinée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSuitesDesGriefsContrôleMédical:
+  avant_le_terme champ d'application SuitesDesGriefsContrôleMédical
+  au_terme_au_plus_tôt champ d'application SuitesDesGriefsContrôleMédical
+  entre_les_termes champ d'application SuitesDesGriefsContrôleMédical
+  après_le_terme_au_plus_tard champ d'application SuitesDesGriefsContrôleMédical
+  information_dans_le_délai champ d'application SuitesDesGriefsContrôleMédical
+  information_entre_les_termes champ d'application SuitesDesGriefsContrôleMédical
+  information_après_le_terme champ d'application SuitesDesGriefsContrôleMédical
+  expiration_connue champ d'application SuitesDesGriefsContrôleMédical
+  entretien_sans_compte_rendu champ d'application SuitesDesGriefsContrôleMédical
+  entretien_sans_compte_rendu_avec_information champ d'application SuitesDesGriefsContrôleMédical
+  ambiguïté_du_terme champ d'application SuitesDesGriefsContrôleMédical
+
+champ d'application TestSuitesDesGriefsContrôleMédical:
+  # Cas d'essai synthétique : aucun entretien, expiration du délai d'un mois le 2027-01-31,
+  # observation la veille du terme au plus tôt (2027-04-30).
+  définition avant_le_terme.date_d_application égal à |2007-02-04|
+  définition avant_le_terme.compte_rendu égal à AucunEntretien
+  définition avant_le_terme.expiration_du_délai_d_un_mois égal à |2027-01-31|
+  définition avant_le_terme.date_d_information égal à Absent
+  définition avant_le_terme.date_examinée égal à |2027-04-29|
+  # Cas d'essai synthétique : observation le jour du terme au plus tôt.
+  définition au_terme_au_plus_tôt.date_d_application égal à |2007-02-04|
+  définition au_terme_au_plus_tôt.compte_rendu égal à AucunEntretien
+  définition au_terme_au_plus_tôt.expiration_du_délai_d_un_mois égal à |2027-01-31|
+  définition au_terme_au_plus_tôt.date_d_information égal à Absent
+  définition au_terme_au_plus_tôt.date_examinée égal à |2027-04-30|
+  # Cas d'essai synthétique : observation entre les deux lectures du terme (2027-04-30 et 2027-05-01).
+  définition entre_les_termes.date_d_application égal à |2007-02-04|
+  définition entre_les_termes.compte_rendu égal à AucunEntretien
+  définition entre_les_termes.expiration_du_délai_d_un_mois égal à |2027-01-31|
+  définition entre_les_termes.date_d_information égal à Absent
+  définition entre_les_termes.date_examinée égal à |2027-05-01|
+  # Cas d'essai synthétique : observation le lendemain du terme au plus tard (2027-05-01).
+  définition après_le_terme_au_plus_tard.date_d_application égal à |2007-02-04|
+  définition après_le_terme_au_plus_tard.compte_rendu égal à AucunEntretien
+  définition après_le_terme_au_plus_tard.expiration_du_délai_d_un_mois égal à |2027-01-31|
+  définition après_le_terme_au_plus_tard.date_d_information égal à Absent
+  définition après_le_terme_au_plus_tard.date_examinée égal à |2027-05-02|
+  # Cas d'essai synthétique : information dans le délai de trois mois.
+  définition information_dans_le_délai.date_d_application égal à |2007-02-04|
+  définition information_dans_le_délai.compte_rendu égal à AucunEntretien
+  définition information_dans_le_délai.expiration_du_délai_d_un_mois égal à |2027-01-31|
+  définition information_dans_le_délai.date_d_information égal à Présent contenu |2027-04-15|
+  définition information_dans_le_délai.date_examinée égal à |2027-04-20|
+  # Cas d'essai synthétique : information entre les deux lectures du terme.
+  définition information_entre_les_termes.date_d_application égal à |2007-02-04|
+  définition information_entre_les_termes.compte_rendu égal à AucunEntretien
+  définition information_entre_les_termes.expiration_du_délai_d_un_mois égal à |2027-01-31|
+  définition information_entre_les_termes.date_d_information égal à Présent contenu |2027-05-01|
+  définition information_entre_les_termes.date_examinée égal à |2027-05-01|
+  # Cas d'essai synthétique : information après le terme au plus tard.
+  définition information_après_le_terme.date_d_application égal à |2007-02-04|
+  définition information_après_le_terme.compte_rendu égal à AucunEntretien
+  définition information_après_le_terme.expiration_du_délai_d_un_mois égal à |2027-01-31|
+  définition information_après_le_terme.date_d_information égal à Présent contenu |2027-05-02|
+  définition information_après_le_terme.date_examinée égal à |2027-05-03|
+  # Cas d'essai synthétique : expiration connue le 2027-01-15, quantième présent, un seul terme.
+  définition expiration_connue.date_d_application égal à |2007-02-04|
+  définition expiration_connue.compte_rendu égal à ExpirationConnue contenu |2027-01-15|
+  définition expiration_connue.expiration_du_délai_d_un_mois égal à |2027-01-31|
+  définition expiration_connue.date_d_information égal à Absent
+  définition expiration_connue.date_examinée égal à |2027-04-15|
+  # Cas d'essai synthétique : entretien sans compte rendu reçu, point de départ inconnu.
+  définition entretien_sans_compte_rendu.date_d_application égal à |2007-02-04|
+  définition entretien_sans_compte_rendu.compte_rendu égal à EntretienSansCompteRenduReçu
+  définition entretien_sans_compte_rendu.expiration_du_délai_d_un_mois égal à |2027-01-31|
+  définition entretien_sans_compte_rendu.date_d_information égal à Absent
+  définition entretien_sans_compte_rendu.date_examinée égal à |2027-05-02|
+  # Cas d'essai synthétique : entretien sans compte rendu reçu, avec une information.
+  définition entretien_sans_compte_rendu_avec_information.date_d_application égal à |2007-02-04|
+  définition entretien_sans_compte_rendu_avec_information.compte_rendu égal à EntretienSansCompteRenduReçu
+  définition entretien_sans_compte_rendu_avec_information.expiration_du_délai_d_un_mois égal à |2027-01-31|
+  définition entretien_sans_compte_rendu_avec_information.date_d_information égal à Présent contenu |2027-01-01|
+  définition entretien_sans_compte_rendu_avec_information.date_examinée égal à |2027-05-02|
+  # Cas d'essai synthétique : le cas du Candidat AMBIGUITE de la fiche (expiration le 2027-01-31,
+  # observation le 2027-05-01) : renonciation si le terme est le 2027-04-30, délai en cours s'il est le 2027-05-01.
+  définition ambiguïté_du_terme.date_d_application égal à |2007-02-04|
+  définition ambiguïté_du_terme.compte_rendu égal à AucunEntretien
+  définition ambiguïté_du_terme.expiration_du_délai_d_un_mois égal à |2027-01-31|
+  définition ambiguïté_du_terme.date_d_information égal à Absent
+  définition ambiguïté_du_terme.date_examinée égal à |2027-05-01|
+  assertion avant_le_terme.point_de_départ = Présent contenu |2027-01-31|
+  assertion avant_le_terme.terme_au_plus_tôt = Présent contenu |2027-04-30|
+  assertion avant_le_terme.terme_au_plus_tard = Présent contenu |2027-05-01|
+  assertion avant_le_terme.statut = DélaiEnCours
+  assertion au_terme_au_plus_tôt.statut = DélaiEnCours
+  assertion entre_les_termes.statut = TermeÀQualifier
+  assertion après_le_terme_au_plus_tard.statut = RenonciationRéputée
+  assertion information_dans_le_délai.statut = InforméDansLeDélai
+  assertion information_entre_les_termes.statut = TermeÀQualifier
+  assertion information_après_le_terme.statut = RenonciationRéputée
+  assertion expiration_connue.point_de_départ = Présent contenu |2027-01-15|
+  assertion expiration_connue.terme_au_plus_tôt = Présent contenu |2027-04-15|
+  assertion expiration_connue.terme_au_plus_tard = Présent contenu |2027-04-15|
+  assertion expiration_connue.statut = DélaiEnCours
+  assertion entretien_sans_compte_rendu.point_de_départ = Absent
+  assertion entretien_sans_compte_rendu.terme_au_plus_tôt = Absent
+  assertion entretien_sans_compte_rendu.terme_au_plus_tard = Absent
+  assertion entretien_sans_compte_rendu.statut = TermeÀQualifier
+  assertion entretien_sans_compte_rendu_avec_information.statut = TermeÀQualifier
+  assertion ambiguïté_du_terme.statut = TermeÀQualifier
+```
