@@ -49,7 +49,9 @@ champ d'application <Nom>:
   tâche avec `interface_too_weak`. Si ton bail ne correspond plus à la fiche de la branche principale, rends-la
   avec `other`.
 - **Types décrits en mots** dans une ancienne fiche : déclare-les avec le type le plus précis que le texte justifie.
-- **Constantes** : chacune est citée dans un commentaire, dans les trois lignes au-dessus.
+- **Constantes** : chacune est citée dans un commentaire, dans les trois lignes au-dessus. Un `# TODO
+  juridique` se place avant la citation, jamais entre elle et la définition, et décrit exactement la ligne qui suit.
+- **Délais** : un délai n'est « respecté » que si l'acte a eu lieu. Un rapport établi mais jamais envoyé ne l'est pas.
 - **Placement** : un bloc de code suit l'alinéa qu'il applique quand l'article en a plusieurs.
 - **Dates** : `date_fin` au 2999-01-01 signifie « sans fin connue ». N'écris alors aucune assertion de fin.
 - **Note LEGI** : si `context_pack.nota` limite le calcul (entrée en vigueur, abrogation différée, champ

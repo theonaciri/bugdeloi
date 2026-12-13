@@ -77,7 +77,7 @@ aucune assertion de fin. Une vraie date de fin donne `assertion date_d_applicati
 | Besoin                  | Catala                                                      | Exemple dans le corpus |
 | ----------------------- | ----------------------------------------------------------- | ---------------------- |
 | Montant                 | `argent`, littéral `1 000 €`                                | CGI 28                 |
-| Taux ou proportion      | `décimal`, littéral `0,25` ou `20%`                         | CGI 8 bis, CGI 278     |
+| Taux ou proportion      | `décimal`, littéral `0,25`, `20%`, `2080,0` (sans espace)   | CGI 8 bis, CGI 278     |
 | Année, compte, code     | `entier`                                                    | CGI 11, CGI 12         |
 | Date                    | `date`, littéral `                                          | 2026-01-01             | `   | tous |
 | Oui ou non              | `booléen`, `vrai`, `faux`                                   | CGI 4 bis              |
@@ -155,6 +155,9 @@ premier argument calculé : `Date.depuis_année_mois_jour de ((Date.accès_anné
 l'exécution si `d` est exprimée en jours. Quand deux dates sont connues, compare les dates
 (`fin >= Date.ajout_arrondi_inférieur de début, 3 an`). Quand l'interface ne donne qu'une durée, écris dans
 la prose du fichier qu'elle se fournit en mois ou en années.
+Une échéance sans quantième (31 janvier plus un mois) est ramenée au dernier jour du mois par
+`Date.ajout_arrondi_inférieur` : 28 ou 29 février. `date -d` déborde au 2 ou 3 mars : n'en tire pas la valeur
+attendue d'un test.
 
 **Arrondi** : le produit d’un `argent` par un `décimal` est arrondi au centime par Catala. Si le texte ne
 fixe pas d’arrondi, écris au-dessus de la définition
