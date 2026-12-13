@@ -1252,6 +1252,7 @@ try_sheet() {
   [[ -f $sheet ]] || die "Fiche introuvable : $sheet."
   [[ ! -L .bdl && ! -L .bdl/essais ]] || die "Le dossier .bdl/essais ne doit pas être un lien symbolique."
   mkdir -p -- .bdl/essais
+  chmod 700 -- .bdl/essais
   trial=.bdl/essais/$name.catala_fr
   [[ ! -L $trial ]] || die "L’essai ne doit pas être un lien symbolique : $trial."
   bun scripts/sheet-try.ts "$sheet" "$trial" "$sheet_dir" || status=$?

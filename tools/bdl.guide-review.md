@@ -39,7 +39,10 @@ Ordre d'autorité : le texte officiel, puis la dernière fiche d'analyse, puis l
      ```sh
      engine=$(sed -n 's/^engine=//p' .bdl/config)
      image=$(sed -n 's/^image=//p' .bdl/config)
-     timeout 300 "$engine" run --rm --pull=never --network=none --read-only \
+     # L'image tourne en nobody : l'option d'identité lui donne accès à vos fichiers privés.
+     if [[ $(basename "$engine") == docker ]]; then identity=(--user "$(id -u):$(id -g)")
+     else identity=(--userns=keep-id:uid=65534,gid=65534); fi
+     timeout 300 "$engine" run --rm "${identity[@]}" --pull=never --network=none --read-only \
        --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL \
        --cpus=2 --memory=2g --pids-limit=128 \
        -v "$PWD/.bdl/essais:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
