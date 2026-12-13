@@ -1,0 +1,72 @@
+#### Article D325-10|LEGIARTI000006736496
+
+Le régime local d'assurance maladie comporte les fonds ci-après : a) Un fonds de l'assurance maladie ; Les recettes du fonds de l'assurance maladie sont constituées par le produit des cotisations prévues à l'article L. 242-13, par les majorations de retard, par les produits des recours contre tiers exercés en application de l'article L. 376-1 et par les revenus des disponibilités du fonds de réserve. Elles sont encaissées par les unions de recouvrement des cotisations de sécurité sociale et d'allocations familiales. Les dépenses du fonds sont constituées par les prestations visées à l'article D. 325-4 (4°). La liquidation des prestations servies par le régime local est assurée par les caisses primaires d'assurance maladie auxquelles sont affiliés les bénéficiaires du régime local ; b) Un fonds de gestion administrative comportant, en dépenses, les frais de fonctionnement du régime local et alimenté, en recettes, par un prélèvement d'équilibre sur les cotisations. Ce fonds rémunère les services rendus au régime local par les organismes du régime général. Les frais de gestion sont fixés au taux de 0,50 p. 100. Ils s'appliquent aux cotisations encaissées et aux prestations versées ; c) Un fonds de réserve.
+
+Interface `FondsRegimeLocalAssuranceMaladie@v1`. Version applicable à compter du 1996-05-30, sans date de fin connue.
+
+L'appelant donne, pour un exercice, les recettes du fonds de l'assurance maladie et les prestations versées, tous montants établis par la comptabilité du régime. Le résultat donne les recettes et dépenses du fonds de l'assurance maladie, et les frais de gestion.
+
+```catala
+déclaration champ d'application FondsRegimeLocalAssuranceMaladie:
+  entrée date_d_application contenu date
+  entrée cotisations_encaissées contenu argent
+  entrée majorations_de_retard contenu argent
+  entrée produits_des_recours_contre_tiers contenu argent
+  entrée revenus_des_disponibilités_du_fonds_de_réserve contenu argent
+  entrée prestations_versées contenu argent
+  résultat recettes_du_fonds_de_l_assurance_maladie contenu argent
+  résultat dépenses_du_fonds_de_l_assurance_maladie contenu argent
+  # TODO juridique : le texte ne fixe pas d'arrondi ; au centime, l'écart entre arrondir la somme ou chaque terme reste inférieur à 1 €.
+  résultat frais_de_gestion contenu argent
+
+champ d'application FondsRegimeLocalAssuranceMaladie:
+  # LEGIARTI000006736496, début de validité de la version.
+  assertion date_d_application >= |1996-05-30|
+
+  # CSS, article D. 325-10, a) : les recettes du fonds de l'assurance maladie sont le produit des cotisations, les majorations de retard, les produits des recours contre tiers et les revenus des disponibilités du fonds de réserve.
+  définition recettes_du_fonds_de_l_assurance_maladie égal à
+    cotisations_encaissées
+    + majorations_de_retard
+    + produits_des_recours_contre_tiers
+    + revenus_des_disponibilités_du_fonds_de_réserve
+
+  # CSS, article D. 325-10, a) : les dépenses du fonds sont les prestations visées à l'article D. 325-4 (4°).
+  définition dépenses_du_fonds_de_l_assurance_maladie égal à prestations_versées
+
+  # CSS, article D. 325-10, b) : « Les frais de gestion sont fixés au taux de 0,50 p. 100. Ils s'appliquent aux cotisations encaissées et aux prestations versées ».
+  définition frais_de_gestion égal à
+    (cotisations_encaissées + prestations_versées) * 0,50 %
+
+#[test]
+déclaration champ d'application TestFondsRegimeLocalExercice:
+  cas champ d'application FondsRegimeLocalAssuranceMaladie
+
+champ d'application TestFondsRegimeLocalExercice:
+  # LEGIARTI000006736496, date de début de la version.
+  définition cas.date_d_application égal à |1996-05-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; recettes 1 000 € + 10 € + 20 € + 30 € = 1 060 €, frais 0,50 % de (1 000 € + 500 €) = 7,50 €.
+  définition cas.cotisations_encaissées égal à 1 000 €
+  définition cas.majorations_de_retard égal à 10 €
+  définition cas.produits_des_recours_contre_tiers égal à 20 €
+  définition cas.revenus_des_disponibilités_du_fonds_de_réserve égal à 30 €
+  définition cas.prestations_versées égal à 500 €
+  assertion cas.recettes_du_fonds_de_l_assurance_maladie = 1 060 €
+  assertion cas.dépenses_du_fonds_de_l_assurance_maladie = 500 €
+  assertion cas.frais_de_gestion = 7,50 €
+
+#[test]
+déclaration champ d'application TestFondsRegimeLocalAssietteDesFrais:
+  cas champ d'application FondsRegimeLocalAssuranceMaladie
+
+champ d'application TestFondsRegimeLocalAssietteDesFrais:
+  # LEGIARTI000006736496, date de début de la version.
+  définition cas.date_d_application égal à |1996-05-30|
+  # Cas d'essai synthétique : les majorations et recours n'entrent pas dans l'assiette des frais ; 0,50 % de (200 € + 300 €) = 2,50 €.
+  définition cas.cotisations_encaissées égal à 200 €
+  définition cas.majorations_de_retard égal à 100 €
+  définition cas.produits_des_recours_contre_tiers égal à 50 €
+  définition cas.revenus_des_disponibilités_du_fonds_de_réserve égal à 25 €
+  définition cas.prestations_versées égal à 300 €
+  assertion cas.recettes_du_fonds_de_l_assurance_maladie = 375 €
+  assertion cas.frais_de_gestion = 2,50 €
+```
