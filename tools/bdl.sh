@@ -1257,7 +1257,10 @@ try_sheet() {
     -v "$sheet_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
     --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
     -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
-    -w /work "$image" clerk test --color=never essai.catala_fr || status=$?
+    -w /work "$image" clerk test --color=never essai.catala_fr > "$sheet_dir/sortie" 2>&1 || status=$?
+  cat -- "$sheet_dir/sortie"
+  # Sans test découvert, clerk réussit : ce serait un faux vert.
+  if grep -q 'NO TESTS WERE RUN' "$sheet_dir/sortie"; then status=1; fi
   check_cleanup
   trap - EXIT
   (( status == 0 )) || die "L’essai échoue. Corrigez $trial, ou la fiche si un cas n’y a pas de réponse."
