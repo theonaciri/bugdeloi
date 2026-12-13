@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  assistantError,
+  assistantText,
   buildSkeletonHeader,
   buildTranslateHeader,
   effectiveConcurrency,
@@ -9,29 +11,39 @@ import {
   inferFamily,
   isQuotaError,
   parseModelSpec,
+  parseServerInfo,
   validateOracleYaml,
   validateTranslateContent,
 } from './factory.ts'
 
 describe('scripts/factory.ts', () => {
-  test('infère correctement la famille de chaque fournisseur/modèle', () => {
-    expect(inferFamily('opencode', 'opencode/deepseek-v4.1-flash-free')).toBe('deepseek')
-    expect(inferFamily('opencode', 'opencode/subq-savant-1.4-free')).toBe('local-autre')
-    expect(inferFamily('opencode', 'opencode/muse-ember-1.1-free')).toBe('meta')
-    expect(inferFamily('claude', 'claude-haiku-5-5')).toBe('anthropic')
-    expect(inferFamily('codex', 'gpt-6.3-astra')).toBe('openai')
-    expect(inferFamily('gemini', 'gemini-4-neon')).toBe('google')
+  test('infère correctement la famille de chaque modèle', () => {
+    expect(inferFamily('deepseek-v4.1-flash-free')).toBe('deepseek')
+    expect(inferFamily('subq-savant-1.4-free')).toBe('local-autre')
+    expect(inferFamily('muse-ember-1.1-free')).toBe('meta')
+    expect(inferFamily('claude-haiku-5-5')).toBe('anthropic')
+    expect(inferFamily('gpt-6.3-astra')).toBe('openai')
+    expect(inferFamily('gemini-4-neon')).toBe('google')
   })
 
-  test('parse les spécifications fournisseur:modèle et refuse les formats invalides', () => {
+  test('parse les références fournisseur/modèle et refuse les formats invalides', () => {
+    expect(parseModelSpec('opencode-go/muse-ember-1.1-free')).toEqual({
+      raw: 'opencode-go/muse-ember-1.1-free',
+      providerID: 'opencode-go',
+      model: 'muse-ember-1.1-free',
+      family: 'meta',
+    })
+    // Ancien format CLI accepté pour compatibilité : le préfixe est ignoré.
     expect(parseModelSpec('opencode:opencode/subq-savant-1.4-free')).toEqual({
       raw: 'opencode:opencode/subq-savant-1.4-free',
-      provider: 'opencode',
-      model: 'opencode/subq-savant-1.4-free',
+      providerID: 'opencode',
+      model: 'subq-savant-1.4-free',
       family: 'local-autre',
     })
     expect(() => parseModelSpec('invalide')).toThrow()
     expect(() => parseModelSpec('inconnu:modele')).toThrow()
+    expect(() => parseModelSpec('/modele')).toThrow()
+    expect(() => parseModelSpec('fournisseur/')).toThrow()
   })
 
   test('détecte les erreurs de plafond / quota pour la bascule automatique', () => {
@@ -40,8 +52,42 @@ describe('scripts/factory.ts', () => {
     expect(isQuotaError('Claude API rate limit reached.')).toBe(true)
     expect(isQuotaError('Error: Upstream request failed: Model is unavailable.')).toBe(true)
     expect(isQuotaError('Réservation refusée (HTTP 429).')).toBe(true)
+    expect(isQuotaError('Insufficient balance.')).toBe(true)
     expect(isQuotaError('Article L. 429-1 : montant de 429 €.')).toBe(false)
     expect(isQuotaError('syntax error in catala block')).toBe(false)
+  })
+
+  test('extrait l’URL du serveur de la réponse /api/info', () => {
+    expect(parseServerInfo('{"version":"2.5.1","urls":["http://127.0.0.1:28894"]}')).toBe(
+      'http://127.0.0.1:28894',
+    )
+    expect(parseServerInfo('{"urls":["http://127.0.0.1:28894/"]}')).toBe('http://127.0.0.1:28894')
+    expect(parseServerInfo('{"urls":[]}')).toBeNull()
+    expect(parseServerInfo('pas du json')).toBeNull()
+  })
+
+  test('extrait le texte et l’erreur des messages assistant d’une session', () => {
+    const messages = [
+      { type: 'user', text: 'question' },
+      {
+        type: 'assistant',
+        content: [
+          { type: 'reasoning', text: 'réflexion' },
+          { type: 'text', text: '## Interface proposée\n\nHors périmètre.' },
+        ],
+        finish: 'stop',
+      },
+      { type: 'assistant', content: [{ type: 'text', text: 'Suite.' }] },
+      { type: 'idle' },
+    ]
+    expect(assistantText(messages)).toBe('## Interface proposée\n\nHors périmètre.\nSuite.')
+    expect(assistantError(messages)).toBeNull()
+    expect(
+      assistantError([
+        { type: 'assistant', finish: 'error', error: { message: 'Free usage limit reached', status: 429 } },
+      ]),
+    ).toBe('Free usage limit reached')
+    expect(assistantError([{ type: 'assistant', finish: 'error' }])).toBe('erreur du modèle sans message')
   })
 
   test('nettoie les codes ANSI et le pied de page opencode dans extractSections', () => {
@@ -53,16 +99,16 @@ describe('scripts/factory.ts', () => {
   })
 
   test('regroupe les fiches par (famille, modèle) pour garantir 1 seul BugDeLoi-Family par commit', () => {
-    const m1 = parseModelSpec('opencode:opencode/muse-ember-1.1-free')
-    const m2 = parseModelSpec('opencode:opencode/subq-savant-1.4-free')
+    const m1 = parseModelSpec('opencode-go/muse-ember-1.1-free')
+    const m2 = parseModelSpec('opencode-go/subq-savant-1.4-free')
     const grouped = groupByFamilyModel([
       { id: 1, writer: m1 },
       { id: 2, writer: m2 },
       { id: 3, writer: m1 },
     ])
     expect(grouped.size).toBe(2)
-    expect(grouped.get('meta\0opencode/muse-ember-1.1-free')?.map((x) => x.id)).toEqual([1, 3])
-    expect(grouped.get('local-autre\0opencode/subq-savant-1.4-free')?.map((x) => x.id)).toEqual([2])
+    expect(grouped.get('meta\0muse-ember-1.1-free')?.map((x) => x.id)).toEqual([1, 3])
+    expect(grouped.get('local-autre\0subq-savant-1.4-free')?.map((x) => x.id)).toEqual([2])
   })
 
   test('plafonne la concurrence quand la RAM libre est faible', () => {

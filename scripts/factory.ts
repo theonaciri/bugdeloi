@@ -1,22 +1,27 @@
 #!/usr/bin/env bun
 /**
- * Usine batch stateless BugDeLoi (multi-fournisseurs, vrai parallélisme async, 0 token de plomberie).
+ * Usine batch native BugDeLoi : pilote le serveur OpenCode local par son API HTTP
+ * (sessions, prompts, attente) au lieu de lancer un process CLI par article.
  *
  * Exemples :
  *   bun scripts/factory.ts --count 30 --concurrency 6 --submit --loop
- *   bun scripts/factory.ts --count 30 --writers opencode:opencode/muse-ember-1.1-free,opencode:opencode/subq-savant-1.4-free --submit
- *   bun scripts/factory.ts --review-open-prs --reviewer opencode:opencode/muse-ember-1.1-free --auto-merge
+ *   bun scripts/factory.ts --writers opencode-go/muse-ember-1.1-free,opencode/subq-savant-1.4-free --submit
+ *   bun scripts/factory.ts --review-open-prs --reviewer opencode-go/muse-ember-1.1-free --auto-merge
  *
  * Fonctionnement :
- * 1. Réserve N articles en 1 seule requête HTTP (`GET /desk/next?limit=N`, retry 429).
- * 2. Filtre d’emblée les articles déjà présents sur `origin/main` ou dans une PR ouverte (0 doublon).
- * 3. Renouvelle tous les baux en arrière-plan via `POST /desk/beat-batch` (repli individuel sur 404).
- * 4. Exécute N travailleurs asynchrones (`Bun.spawn`) avec prompt pur (texte LEGI + gabarit),
- *    valide aussitôt avec `check-sheets.ts --offline` (0 token) et fait au plus 1 retry ciblé.
- * 5. En cas de plafond/quota ou modèle indisponible, bascule automatiquement sur le rédacteur suivant.
- * 6. Avec `--submit`, crée un worktree propre sur `origin/main`, 1 commit par `(famille, modèle)`
+ * 1. Découvre le serveur OpenCode (`OPENCODE_SERVER` ou `opencode api get /api/info`).
+ * 2. Réserve N articles en 1 seule requête HTTP (`GET /desk/next?limit=N`, retry 429).
+ * 3. Filtre d'emblée les articles déjà présents sur `origin/main` ou dans une PR ouverte (0 doublon).
+ * 4. Renouvelle tous les baux en arrière-plan via `POST /desk/beat-batch` (repli individuel sur 404).
+ * 5. Exécute N travailleurs asynchrones : chaque article est un prompt pur envoyé à une session
+ *    OpenCode fraîche (`POST /api/session`, `POST /api/session/<id>/prompt`,
+ *    `POST /api/experimental/session/<id>/wait`), puis validé aussitôt par
+ *    `check-sheets.ts --offline` (0 token) avec au plus 1 retry ciblé. Les sessions restent
+ *    visibles dans l'interface pendant le travail puis sont archivées.
+ * 6. En cas de plafond/quota ou modèle indisponible, bascule automatiquement sur le rédacteur suivant.
+ * 7. Avec `--submit`, crée un worktree propre sur `origin/main`, 1 commit par `(famille, modèle)`
  *    (strictement conforme à `scripts/review-gate.ts`), ouvre la PR par API REST GitHub et libère les baux.
- * 7. Avec `--review-open-prs --reviewer <p:m>`, audite les PR corpus ouvertes d’une autre famille
+ * 8. Avec `--review-open-prs --reviewer <p:m>`, audite les PR corpus ouvertes d'une autre famille
  *    (`verify=success` + `corpus-check=success`), consigne `BugDeLoi-Local-Review: <famille>` et peut fusionner.
  */
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -25,12 +30,13 @@ import { join } from 'node:path'
 import { isQualifyingNonLlmOracle, validateOracleCases } from '../packages/core/src/oracles.ts'
 import { sheetErrors } from './check-sheets.ts'
 
-export type ProviderKind = 'opencode' | 'claude' | 'codex' | 'gemini'
 export type DeskRole = 'analyst' | 'translate' | 'oracle'
 
 export interface ModelSpec {
   raw: string
-  provider: ProviderKind
+  /** Fournisseur du serveur OpenCode (ex. `opencode`, `opencode-go`). */
+  providerID: string
+  /** Identifiant du modèle dans ce fournisseur (ex. `muse-ember-1.1-free`). */
   model: string
   family: string
 }
@@ -73,24 +79,29 @@ interface DoneItem {
   attempts: number
 }
 
+export interface NativeRun {
+  ok: boolean
+  out: string
+  quota: boolean
+}
+
 const QUOTA_RE =
-  /free usage limit reached|rate limit|usage limit|hit your weekly limit|quota exceeded|too many requests|model is unavailable|upstream request failed|http\s*429|status\s*429/i
+  /free usage limit reached|rate limit|usage limit|hit your weekly limit|quota exceeded|too many requests|model is unavailable|upstream request failed|http\s*429|status\s*429|insufficient balance|payment required/i
 
 export const DEFAULT_WRITERS = [
-  'opencode:opencode/muse-ember-1.1-free',
-  'opencode:opencode/subq-savant-1.4-free',
-  'opencode:opencode/deepseek-v4.1-flash-free',
-  'opencode:opencode/iceman-free',
-  'opencode:opencode/flint-v1.1-free',
-  'claude:claude-sonnet-5-5',
-  'codex:gpt-6.3-astra',
+  'opencode-go/muse-ember-1.1-free',
+  'opencode-go/subq-savant-1.4-free',
+  'opencode-go/iceman-contributor-free',
+  'opencode/muse-ember-1.1-free',
+  'opencode/subq-savant-1.4-free',
+  'opencode/deepseek-v4.1-flash-free',
 ]
 
-export function inferFamily(provider: ProviderKind, model: string): string {
+export function inferFamily(model: string): string {
   const m = model.toLowerCase()
-  if (provider === 'claude' || m.includes('claude')) return 'anthropic'
-  if (provider === 'codex' || m.includes('gpt-')) return 'openai'
-  if (provider === 'gemini' || m.includes('gemini')) return 'google'
+  if (m.includes('claude')) return 'anthropic'
+  if (m.includes('gpt-')) return 'openai'
+  if (m.includes('gemini')) return 'google'
   if (m.includes('deepseek')) return 'deepseek'
   if (m.includes('muse') || m.includes('llama')) return 'meta'
   if (m.includes('mistral')) return 'mistral'
@@ -98,21 +109,190 @@ export function inferFamily(provider: ProviderKind, model: string): string {
   return 'local-autre'
 }
 
+/**
+ * Accepte `provider/model` et l'ancien format `<cli>:provider/model`
+ * (`opencode:opencode-go/muse-ember-1.1-free`).
+ */
 export function parseModelSpec(raw: string): ModelSpec {
-  const idx = raw.indexOf(':')
-  if (idx <= 0) {
-    throw new Error(`Format attendu <opencode|claude|codex|gemini>:<modele>, reçu : ${raw}`)
+  let rest = raw.trim()
+  const colon = rest.indexOf(':')
+  if (colon > 0 && rest.slice(colon + 1).includes('/')) rest = rest.slice(colon + 1)
+  const slash = rest.indexOf('/')
+  if (slash <= 0 || slash === rest.length - 1) {
+    throw new Error(`Format attendu <fournisseur>/<modèle>, reçu : ${raw}`)
   }
-  const provider = raw.slice(0, idx) as ProviderKind
-  const model = raw.slice(idx + 1).trim()
-  if (!['opencode', 'claude', 'codex', 'gemini'].includes(provider) || !model) {
+  const providerID = rest.slice(0, slash)
+  const model = rest.slice(slash + 1)
+  if (!/^[a-z0-9-]+$/i.test(providerID) || /\s/.test(model)) {
     throw new Error(`Fournisseur ou modèle invalide : ${raw}`)
   }
-  return { raw, provider, model, family: inferFamily(provider, model) }
+  return { raw, providerID, model, family: inferFamily(model) }
 }
 
 export function isQuotaError(output: string): boolean {
   return QUOTA_RE.test(output)
+}
+
+/** Extrait l'URL du serveur de la réponse `opencode api get /api/info`. */
+export function parseServerInfo(raw: string): string | null {
+  try {
+    const info = JSON.parse(raw) as { urls?: unknown }
+    if (Array.isArray(info.urls)) {
+      const first = info.urls.find((u): u is string => typeof u === 'string' && u.length > 0)
+      if (first) return first.replace(/\/$/, '')
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+function opencodeBin(): string {
+  const fromPath = Bun.which('opencode')
+  if (fromPath) return fromPath
+  if (process.platform === 'win32') {
+    const winDefault = join(process.env.USERPROFILE ?? '', '.bun', 'bin', 'opencode.exe')
+    if (existsSync(winDefault)) return winDefault
+  }
+  return 'opencode'
+}
+
+/** URL du serveur OpenCode : `OPENCODE_SERVER` sinon découverte par le CLI. */
+export function discoverServer(): string {
+  const fromEnv = process.env.OPENCODE_SERVER?.trim()
+  if (fromEnv) return fromEnv.replace(/\/$/, '')
+  const res = Bun.spawnSync([opencodeBin(), 'api', 'get', '/api/info'])
+  const url = res.exitCode === 0 ? parseServerInfo(res.stdout.toString()) : null
+  if (!url) {
+    throw new Error(
+      'Serveur OpenCode introuvable : lance `opencode` (ou `opencode service start`) ou définis OPENCODE_SERVER.',
+    )
+  }
+  return url
+}
+
+async function call(
+  server: string,
+  method: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<Response> {
+  return fetch(`${server}${path}`, {
+    method,
+    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  })
+}
+
+async function createSession(server: string, spec: ModelSpec, title: string): Promise<string> {
+  const res = await call(server, 'POST', '/api/session', {
+    title,
+    model: { providerID: spec.providerID, id: spec.model },
+  })
+  if (!res.ok) throw new Error(`création de session HTTP ${res.status}`)
+  const json = (await res.json()) as { data?: { id?: string } }
+  const id = json.data?.id
+  if (!id) throw new Error('réponse de session sans identifiant')
+  return id
+}
+
+async function waitSession(
+  server: string,
+  sessionID: string,
+  timeoutMs: number,
+): Promise<'done' | 'timeout' | 'error'> {
+  try {
+    await call(
+      server,
+      'POST',
+      `/api/experimental/session/${sessionID}/wait`,
+      undefined,
+      AbortSignal.timeout(timeoutMs),
+    )
+    return 'done'
+  } catch (err) {
+    if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) return 'timeout'
+    return 'error'
+  }
+}
+
+async function readMessages(server: string, sessionID: string): Promise<unknown[]> {
+  const res = await call(
+    server,
+    'GET',
+    `/api/session/${sessionID}/message?type=assistant&order=asc&limit=100`,
+  )
+  if (!res.ok) return []
+  const json = (await res.json()) as { data?: unknown[] }
+  return json.data ?? []
+}
+
+/** Concatène le texte des messages assistant d'une session. */
+export function assistantText(messages: unknown[]): string {
+  const parts: string[] = []
+  for (const m of messages) {
+    const msg = m as { type?: string; content?: unknown }
+    if (msg.type !== 'assistant' || !Array.isArray(msg.content)) continue
+    for (const c of msg.content) {
+      const item = c as { type?: string; text?: unknown }
+      if (item.type === 'text' && typeof item.text === 'string') parts.push(item.text)
+    }
+  }
+  return parts.join('\n').trim()
+}
+
+/** Première erreur structurée d'un message assistant, s'il y en a une. */
+export function assistantError(messages: unknown[]): string | null {
+  for (const m of messages) {
+    const msg = m as { type?: string; finish?: string; error?: { message?: string; status?: number } }
+    if (msg.type !== 'assistant') continue
+    if (msg.error?.message) return msg.error.message
+    if (msg.finish === 'error') return 'erreur du modèle sans message'
+  }
+  return null
+}
+
+/**
+ * Envoie un prompt à une session OpenCode fraîche et attend sa réponse.
+ * La session est archivée à la fin : elle reste consultable dans l'interface.
+ */
+export async function runNativeModel(
+  server: string,
+  spec: ModelSpec,
+  prompt: string,
+  timeoutMs = 180_000,
+): Promise<NativeRun> {
+  let sessionID: string
+  try {
+    sessionID = await createSession(server, spec, `factory · ${spec.model}`)
+  } catch (err) {
+    return { ok: false, out: String(err), quota: false }
+  }
+  try {
+    const sent = await call(server, 'POST', `/api/session/${sessionID}/prompt`, { text: prompt })
+    if (!sent.ok) {
+      const body = (await sent.text()).slice(0, 300)
+      return { ok: false, out: `envoi du prompt HTTP ${sent.status} : ${body}`, quota: sent.status === 429 }
+    }
+    const outcome = await waitSession(server, sessionID, timeoutMs)
+    if (outcome === 'timeout') {
+      await call(server, 'POST', `/api/session/${sessionID}/interrupt`).catch(() => {})
+      return { ok: false, out: `Timeout (${Math.round(timeoutMs / 1000)}s)`, quota: false }
+    }
+    if (outcome === 'error') return { ok: false, out: 'attente de session interrompue', quota: false }
+    const messages = await readMessages(server, sessionID)
+    const err = assistantError(messages)
+    if (err) return { ok: false, out: err, quota: isQuotaError(err) }
+    const text = assistantText(messages)
+    if (!text) return { ok: false, out: 'réponse vide', quota: false }
+    return { ok: true, out: text, quota: false }
+  } catch (err) {
+    return { ok: false, out: String(err), quota: false }
+  } finally {
+    await call(server, 'PATCH', `/api/session/${sessionID}`, { archived: true }).catch(() => {})
+  }
 }
 
 function stripControlChars(value: string): string {
@@ -237,7 +417,7 @@ function buildTranslatePrompt(task: DeskTask, header: string, n1Sheet: string, e
     'Règles strictes :',
     `- Commence par : Interface \`<Nom>@v1\`. Version applicable à compter du ${dateDebut}, sans date de fin connue.`,
     '- Recopie la déclaration d’interface de la fiche N1 à l’identique (sans `@v1` dans le code Catala).',
-    `- Ajoute \`assertion date_d_application >= |${dateDebut}|\` dans le champ d’application.`,
+    `- Ajoute \`assertion date_d_application >= |${dateDebut}|\` dans le champ d’application, précédée d'une citation LEGI.`,
     '- Chaque constante est précédée d’un commentaire de citation (`# CGI`, `# CSS`, `# CCH`, `# LEGIARTI`, `# Article`).',
     '- Ajoute au moins un bloc ```catala contenant `#[test]` et une `assertion` vérifiable.',
     task.context_pack?.objective ? `\nObjectif guichet : ${task.context_pack.objective}` : '',
@@ -354,55 +534,6 @@ function buildWriterPrompt(header: string, extraError?: string): string {
     .join('\n')
 }
 
-async function runCliModel(
-  spec: ModelSpec,
-  prompt: string,
-  timeoutMs = 180_000,
-): Promise<{ ok: boolean; out: string; quota: boolean }> {
-  let cmd: string[]
-  if (spec.provider === 'opencode') cmd = ['opencode', 'run', '--archived', '-m', spec.model, prompt]
-  else if (spec.provider === 'claude') cmd = ['claude', '-p', '--model', spec.model, prompt]
-  else if (spec.provider === 'codex') cmd = ['codex', 'exec', '-m', spec.model, prompt]
-  else cmd = ['gemini', '-p', prompt]
-
-  const emptyCwd = join(tmpdir(), 'bdl-factory-empty')
-  mkdirSync(emptyCwd, { recursive: true })
-  let proc: Bun.Subprocess<'ignore', 'pipe', 'pipe'>
-  try {
-    proc = Bun.spawn(cmd, { cwd: emptyCwd, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' })
-  } catch (err) {
-    return { ok: false, out: String(err), quota: false }
-  }
-
-  let timedOut = false
-  const timer = setTimeout(() => {
-    timedOut = true
-    try {
-      proc.kill()
-    } catch {
-      // déjà arrêté
-    }
-  }, timeoutMs)
-
-  const [stdoutRaw, stderrRaw, exitCode] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ])
-  clearTimeout(timer)
-
-  const stdout = stdoutRaw.trim()
-  const stderr = stderrRaw.trim()
-  const combined = `${stdout}\n${stderr}`.trim()
-  if (timedOut) return { ok: false, out: `Timeout (${Math.round(timeoutMs / 1000)}s)`, quota: false }
-  if (isQuotaError(combined)) return { ok: false, out: combined, quota: true }
-  return {
-    ok: exitCode === 0 && stdout.length > 0,
-    out: exitCode === 0 ? stdout : combined,
-    quota: false,
-  }
-}
-
 async function claimBatch(
   origin: string,
   handle: string,
@@ -502,6 +633,7 @@ function listOpenPrFiles(ghBin: string | null, repo: string): Set<string> {
 }
 
 async function reviewOpenCorpusPrs(
+  server: string,
   ghBin: string | null,
   repo: string,
   reviewer: ModelSpec,
@@ -610,7 +742,7 @@ async function reviewOpenCorpusPrs(
       samples.join('\n\n'),
     ].join('\n')
 
-    const res = await runCliModel(reviewer, prompt, 180_000)
+    const res = await runNativeModel(server, reviewer, prompt, 180_000)
     if (!res.ok) {
       console.error(`[review] PR #${pr.number} échec relecteur ${reviewer.raw} : ${res.out.slice(0, 200)}`)
       if (res.quota) break
@@ -691,8 +823,8 @@ function parseArgs(argv: string[]) {
       }
     } else if (a === '--help' || a === '-h') {
       console.log(
-        'Usage: bun scripts/factory.ts [--role analyst|translate|oracle] [--count 30] [--concurrency 6] [--writers p:m,p:m] [--submit] [--loop [N]] [--dry-run]\n' +
-          '       bun scripts/factory.ts --review-open-prs --reviewer p:m [--auto-merge]',
+        'Usage: bun scripts/factory.ts [--role analyst|translate|oracle] [--count 30] [--concurrency 6] [--writers p/m,p/m] [--submit] [--loop [N]] [--dry-run]\n' +
+          '       bun scripts/factory.ts --review-open-prs --reviewer p/m [--auto-merge]',
       )
       process.exit(0)
     }
@@ -701,6 +833,7 @@ function parseArgs(argv: string[]) {
 }
 
 async function runSingleBatch(
+  server: string,
   opts: ReturnType<typeof parseArgs>,
   ghBin: string | null,
   writerIdxRef: { current: number },
@@ -797,13 +930,14 @@ async function runSingleBatch(
         const writer = opts.writers[writerIdxRef.current]
         if (!writer) break
         attempts++
+        console.log(`[EN COURS] ${relPath} (${writer.model})`)
         const prompt =
           opts.role === 'analyst'
             ? buildWriterPrompt(header, lastErr)
             : opts.role === 'translate'
               ? buildTranslatePrompt(claim.task, header, n1Sheet, lastErr)
               : buildOraclePrompt(claim.task, bofipExcerpts, opts.handle, writer, lastErr)
-        const res = await runCliModel(writer, prompt)
+        const res = await runNativeModel(server, writer, prompt)
         if (res.quota) {
           console.error(`[factory] Plafond/indispo sur ${writer.raw} — bascule sur le rédacteur suivant.`)
           writerIdxRef.current++
@@ -932,7 +1066,7 @@ async function runSingleBatch(
         model: primaryModel,
       })
       const body = [
-        `Lot de ${okClaims.length} tâches ${opts.role} (usine asynchrone \`scripts/factory.ts\`).`,
+        `Lot de ${okClaims.length} tâches ${opts.role} (usine native \`scripts/factory.ts\`, sessions OpenCode).`,
         '',
         `Famille(s) : ${families.join(', ')} ; modèle principal : ${primaryModel}.`,
         '',
@@ -1007,11 +1141,13 @@ async function main() {
     }
   }
 
+  const server = discoverServer()
+
   if (opts.reviewOpenPrs) {
     if (!opts.reviewer) {
-      throw new Error('--review-open-prs exige --reviewer <fournisseur:modele>.')
+      throw new Error('--review-open-prs exige --reviewer <fournisseur/modèle>.')
     }
-    await reviewOpenCorpusPrs(ghBin, opts.repo, opts.reviewer, opts.autoMerge)
+    await reviewOpenCorpusPrs(server, ghBin, opts.repo, opts.reviewer, opts.autoMerge)
     return
   }
 
@@ -1020,6 +1156,7 @@ async function main() {
       JSON.stringify(
         {
           mode: 'dry-run',
+          server,
           role: opts.role,
           origin: opts.origin,
           repo: opts.repo,
@@ -1040,7 +1177,7 @@ async function main() {
   const writerIdxRef = { current: 0 }
   for (let round = 1; round <= opts.loop; round++) {
     console.log(`[factory] === Cycle ${round} ===`)
-    const keepGoing = await runSingleBatch(opts, ghBin, writerIdxRef)
+    const keepGoing = await runSingleBatch(server, opts, ghBin, writerIdxRef)
     if (!keepGoing) break
   }
 }
