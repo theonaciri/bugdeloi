@@ -419,6 +419,17 @@ safe_path() {
   done
 }
 
+# Publier le fichier complet sans écraser une contribution créée pendant sa génération.
+write_skeleton() (
+  local target=$1 tmp
+  shift
+  mkdir -p -- "${target%/*}" || exit 1
+  tmp=$(mktemp "${target%/*}/.skeleton.XXXXXXXX") || exit 1
+  trap 'rm -f -- "$tmp"' EXIT
+  jq "$@" > "$tmp" || exit 1
+  ln -- "$tmp" "$target" || [[ -f $target ]]
+)
+
 save_skeleton() {
   local file=$1
   safe_path "$file" || die "Chemin Catala non autorisé."
@@ -431,15 +442,11 @@ save_skeleton() {
       and ($unit.legiarti | type == "string" and test("^LEGIARTI[0-9]{12}$"))
       and ($unit.text | type == "string" and length > 0)
   ' "$lease_file" >/dev/null || die "Numéro d’article ou texte LEGI manquant ou invalide. Bail conservé."
-  mkdir -p -- "${file%/*}"
-  (
-    set -o noclobber
-    jq -jr '
+  write_skeleton "$file" -jr '
       .task.context_pack.article_number as $number
       | .task.legal_units[0]
       | "#### Article \($number)|\(.legiarti)\n\n", .text
-    ' "$lease_file" > "$file"
-  )
+    ' "$lease_file" || die "Écriture du squelette impossible. Bail conservé."
 }
 
 save_analysis_skeleton() {
@@ -452,10 +459,7 @@ save_analysis_skeleton() {
     | ($unit.legiarti | type == "string" and test("^LEGIARTI[0-9]{12}$"))
       and ($unit.text | type == "string" and length > 0)
   ' "$lease_file" >/dev/null || die "Identifiant ou texte LEGI manquant ou invalide. Bail conservé."
-  mkdir -p -- "${file%/*}"
-  (
-    set -o noclobber
-    jq -jr '
+  write_skeleton "$file" -jr '
       .task.context_pack as $ctx
       | .task.legal_units[0] as $u
       | ($ctx.article_number | if type == "string" and length > 0 then gsub("[[:cntrl:]]"; " ") else "" end) as $num
@@ -484,21 +488,16 @@ save_analysis_skeleton() {
            "\n\n### Note LEGI (hors empreinte)\n\n\($ctx.nota)"
          else "" end) as $nota
       | "\($title)\n\n\($source)\($hierarchy)\($hash)\n\n\($quote)\($nota)\n\n## Interface proposée\n\n<!-- À compléter : nom `NomDescriptif@v1`, entrées/sorties typées et bloc catala de déclaration (sauf si l’article est entièrement hors périmètre ou à préciser). -->\n\n## Classement des alinéas\n\n<!-- À compléter : classer chaque alinéa (calculable, entrée d’appréciation ou hors périmètre), lister les renvois et trancher les ambiguïtés éventuelles. -->\n"
-    ' "$lease_file" > "$file"
-  )
+    ' "$lease_file" || die "Écriture du squelette impossible. Bail conservé."
 }
 
 save_oracle_skeleton() {
   local file=$1
   safe_path "$file" || die "Chemin de fichier oracle refusé."
   [[ -e $file ]] && return 0
-  mkdir -p -- "$(dirname -- "$file")"
   local today
   today=$(date -u +%Y-%m-%d)
-  (
-    set -C
-    umask 022
-    jq -er --arg handle "$handle" --arg family "$family" --arg model "$model" --arg today "$today" '
+  write_skeleton "$file" -er --arg handle "$handle" --arg family "$family" --arg model "$model" --arg today "$today" '
       .task as $t
       | $t.legal_units[0] as $u
       | ($t.context_pack.article_number // $u.legiarti) as $art
@@ -528,20 +527,32 @@ save_oracle_skeleton() {
         + "    # Compléter les entrées selon la signature publique de context_pack.objective\n"
         + "  expected:\n"
         + "    # Compléter les sorties attendues\n"
-    ' "$lease_file" > "$file"
-  )
+    ' "$lease_file" || die "Écriture du squelette impossible. Bail conservé."
+}
+
+desk_retry() {
+  local status attempt
+  for attempt in 1 2 3; do
+    status=$("$@") || return 1
+    [[ $status == 429 && $attempt != 3 ]] || break
+    printf 'Quota du guichet atteint : nouvel essai dans %s s.\n' "${BDL_THROTTLE_SECONDS:-60}" >&2
+    sleep "${BDL_THROTTLE_SECONDS:-60}" || return 1
+  done
+  printf '%s' "$status"
 }
 
 desk_next() {
   curl --disable --silent --max-time 15 --globoff --get \
     --data-urlencode "handle=$handle" --data-urlencode "role=$role" --data-urlencode "family=$family" \
-    --data-urlencode "limit=1" \
+    --data-urlencode "limit=$count" \
     --output "$response" --write-out '%{http_code}' "$origin/desk/next" ||
     die "Impossible de joindre le guichet."
 }
 
-next_task() {
-  local handle=${BDL_HANDLE:-} status task_id temp_lease= response lease_file first_path
+next_tasks() {
+  local count=$1
+  [[ $count =~ ^([1-9][0-9]?|100)$ ]] || die "Usage : next [N], avec 1 ≤ N ≤ 100."
+  local handle=${BDL_HANDLE:-} status response
   if [[ -z $handle ]] && command -v gh >/dev/null; then
     handle=$(gh api user --jq .login 2>/dev/null) || handle=
   fi
@@ -565,39 +576,66 @@ next_task() {
   (umask 077; mkdir -p -- "$lease_dir")
   chmod 700 .bdl "$lease_dir"
   response=$(mktemp "$lease_dir/.response.XXXXXXXX")
-  trap 'rm -f -- "${response:-}" "${temp_lease:-}"' EXIT
+  trap 'rm -f -- "${response:-}"' EXIT
 
-  status=$(desk_next)
+  status=$(desk_retry desk_next)
   if [[ $status == 204 && $role == translate ]] && (( ! role_chosen )); then
     role=analyst
-    status=$(desk_next)
+    status=$(desk_retry desk_next)
   fi
   case $status in
-    204) rm -f -- "$response"; trap - EXIT; printf 'Aucune tâche disponible.\n'; return 3 ;;
+    204) rm -f -- "$response"; trap - EXIT; printf 'Aucune tâche disponible.\n'; return 0 ;;
     200) ;;
     *) die "Réservation refusée (HTTP $status)." ;;
   esac
 
+  # Isoler chaque réservation : un squelette invalide ne doit pas faire perdre les baux suivants.
+  local claim failed=0 announced=
+  jq -ec --argjson limit "$count" '
+    (if has("tasks") then .tasks else [.] end)
+    | select(type == "array" and length > 0 and length <= $limit) | .[]
+  ' "$response" | while IFS= read -r claim; do
+    if ( save_claim ); then
+      if [[ -z ${announced:-} ]]; then
+        printf 'J’ai rejoint BugDeLoi. Suivre mon avancement : %s/a/%s\n' "$origin" "$handle"
+        announced=1
+        if [[ -f $guide_prefix$role.md ]]; then
+          printf 'Consignes à lire avant d’écrire : tools/bdl.sh guide %s\n' "$role"
+        fi
+      fi
+    else
+      failed=1
+    fi
+    # Le statut de la boucle est celui de sa dernière itération.
+    (( ! failed ))
+  done || die "Impossible d’enregistrer toutes les réservations."
+  rm -f -- "$response"
+  trap - EXIT
+}
+
+save_claim() {
+  local task_id temp_lease= lease_file first_path
+  trap 'rm -f -- "${temp_lease:-}"' EXIT
   task_id=$(jq -er --arg role "$role" '
     .task | select(.role == $role) | .id | strings | select(test("^[A-Za-z0-9][A-Za-z0-9_-]{0,127}\\z"))
-  ' "$response") || die "Identifiant ou rôle de tâche invalide."
+  ' <<< "$claim") || die "Identifiant ou rôle de tâche invalide."
   lease_file=$lease_dir/$task_id.json
   safe_path "$lease_file" && [[ ! -e $lease_file || -f $lease_file ]] ||
     die "Emplacement du bail non autorisé."
   # La réponse et les métadonnées sont assemblées dans un fichier privé puis publiées atomiquement.
-  temp_lease=$(mktemp "$lease_dir/.lease.XXXXXXXX")
+  temp_lease=$(mktemp "$lease_dir/.lease.XXXXXXXX") || die "Création du fichier de bail impossible."
   jq -e --arg origin "$origin" --arg family "$family" --arg model "$model" \
     --arg lease_pattern "$lease_pattern" --arg path_pattern "$path_pattern" '
     select(.lease | type == "string" and test($lease_pattern))
     | select(.task.allowed_paths | type == "array" and length > 0 and all(.[]; type == "string" and test($path_pattern)))
     | . + {origin: $origin, family: $family, model: $model}
-  ' "$response" > "$temp_lease" || die "Réponse de réservation invalide."
+  ' <<< "$claim" > "$temp_lease" || die "Réponse de réservation invalide."
   # Le bail n'est publié au chemin partagé que sous le verrou : une suppression en cours (410 d'un ancien jeton) ne
   # peut pas le retirer. Avant toute attente, il est d'abord conservé à part, dans un fichier propre à cette
   # réservation (<id>.pending.XXXXXXXX, hors du motif *.json) : une interruption, une attente dépassée (400 essais de
   # 50 ms, BDL_NEXT_LOCK_TRIES) ou une réservation concurrente de la même tâche ne le perd ni ne l'écrase jamais.
   # Sous le verrou, un bail local plus récent (autre jeton, échéance plus tardive) n'est jamais remplacé.
-  # Chaque déplacement est contrôlé (next_tasks appelle next_task hors de set -e) : sur échec, le fichier qui porte le
+  # Chaque déplacement est contrôlé : sur échec, le fichier qui porte le
   # nouveau jeton est conservé et nommé, le verrou est rendu, et la commande échoue.
   local pending kept
   if ! pending=$(mktemp "$lease_dir/$task_id.pending.XXXXXXXX") || ! mv -f -- "$temp_lease" "$pending"; then
@@ -629,40 +667,87 @@ next_task() {
     [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
     save_oracle_skeleton "$first_path"
   fi
-  rm -f -- "$response"
-  trap - EXIT
   printf 'Tâche réservée : %s (rôle %s) → %s\n' "$task_id" "$role" "$first_path"
-  if [[ -z ${announced:-} ]]; then
-    printf 'J’ai rejoint BugDeLoi. Suivre mon avancement : %s/a/%s\n' "$origin" "$handle"
-    announced=1
-  fi
-  if [[ -z ${guided:-} && -f $guide_prefix$role.md ]]; then
-    printf 'Consignes à lire avant d’écrire : tools/bdl.sh guide %s\n' "$role"
-    guided=1
-  fi
 }
 
-next_tasks() {
-  local count=$1 i status
-  [[ $count =~ ^[1-9][0-9]?$ && $count -le 50 ]] || die "Usage : next [N], avec 1 ≤ N ≤ 50."
-  for ((i = 0; i < count; i++)); do
-    status=0
-    next_task || status=$?
-    [[ $status == 0 ]] && continue
-    [[ $status == 3 ]] && break
-    return "$status"
-  done
+desk_beat_batch() {
+  printf '%s\n' "$payload" |
+    curl --disable --silent --max-time 15 --globoff --request POST --header "Origin: $origin" \
+      --header 'Content-Type: application/json' --data-binary @- --output "$body" \
+      --write-out '%{http_code}' "$origin/desk/beat-batch" || die "Impossible de joindre le guichet."
 }
+
+beat_batch() (
+  local body payload status statuses id lease lease_file i failed=0
+  body=$(mktemp "$lease_dir/.beat.XXXXXXXX") || exit 1
+  trap 'rm -f -- "$body"' EXIT
+  payload=$(printf '%s\n' "${tokens[@]}" | jq -Rcn '{leases: [inputs]}') || exit 1
+  status=$(desk_retry desk_beat_batch) || exit 1
+  case $status in
+    404) ;; # Ancien guichet : utiliser le même jeton et la même origine que pour le lot.
+    200)
+      # Contrôler le lot entier avant toute suppression, y compris l’ordre des jetons.
+      statuses=$(printf '%s\n' "$payload" | jq -er --slurpfile reply "$body" '
+        .leases as $leases | $reply[0].results
+        | select(type == "array" and map(.lease) == $leases and all(.[]; .status == 200 or .status == 410))
+        | map(.status) | join(" ")
+      ') || die "Réponse de renouvellement invalide."
+      local -a codes
+      read -r -a codes <<< "$statuses"
+      ;;
+    *) die "Renouvellement refusé (HTTP $status)." ;;
+  esac
+  for i in "${!ids[@]}"; do
+    id=${ids[i]}
+    lease=${tokens[i]}
+    lease_file=$lease_dir/$id.json
+    printf '%s : ' "$id"
+    if [[ $status == 404 ]]; then
+      ( beat ) || failed=1
+    elif [[ ${codes[i]} == 410 ]]; then
+      drop_lease_file
+      printf 'STOPPED\n'
+      failed=1
+    else
+      printf 'Bail renouvelé.\n'
+    fi
+  done
+  return "$failed"
+)
 
 beat_all() {
-  local file id failed=0
+  local file id origin lease pair failed=0
+  local -A groups=()
+  local -a ids tokens
   at_repo_root
+  need jq
+  need curl
   shopt -s nullglob
   for file in "$lease_dir"/*.json; do
-    id=$(basename -- "$file" .json)
+    id=${file##*/}
+    id=${id%.json}
     valid_task_id "$id" || continue
-    printf '%s : ' "$id"
-    ( load_lease "$id" && beat ) || failed=1
+    if ! pair=$(load_lease "$id" && printf '%s %s' "$origin" "$lease"); then
+      failed=1
+      continue
+    fi
+    read -r origin lease <<< "$pair"
+    groups[$origin]+="$id $lease"$'\n'
+  done
+  for origin in "${!groups[@]}"; do
+    ids=()
+    tokens=()
+    while read -r id lease; do
+      [[ -n $id ]] || continue
+      ids+=("$id")
+      tokens+=("$lease")
+      if (( ${#ids[@]} == 50 )); then
+        beat_batch || failed=1
+        ids=()
+        tokens=()
+      fi
+    done <<< "${groups[$origin]}"
+    if (( ${#ids[@]} )); then beat_batch || failed=1; fi
   done
   return "$failed"
 }
@@ -673,11 +758,14 @@ load_lease() {
   at_repo_root
   lease_file=$lease_dir/$task_id.json
   safe_path "$lease_file" && [[ -f $lease_file ]] || die "Aucun bail local pour $task_id."
-  lease=$(jq -er --arg id "$task_id" --arg pattern "$lease_pattern" '
-    select(.task.id == $id) | .lease | strings
-    | select(test($pattern))
+  # Lire l’origine et le jeton dans le même fichier, même si une réservation le remplace.
+  local pair
+  pair=$(jq -er --arg id "$task_id" --arg pattern "$lease_pattern" '
+    select(.task.id == $id and (.lease | type == "string" and test($pattern)))
+    | select(.origin | type == "string" and (test("[[:space:][:cntrl:]]") | not))
+    | [.origin, .lease] | @tsv
   ' "$lease_file") || die "Bail local invalide."
-  origin=$(jq -er '.origin | strings' "$lease_file") || die "Origine du bail manquante."
+  IFS=$'\t' read -r origin lease <<< "$pair"
   valid_origin "$origin" || die "Origine du bail invalide."
 }
 
