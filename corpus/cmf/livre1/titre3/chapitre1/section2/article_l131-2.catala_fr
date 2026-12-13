@@ -1,0 +1,111 @@
+#### Article L131-2|LEGIARTI000006644381
+
+Le chèque contient : 1. La dénomination de chèque, insérée dans le texte même du titre et exprimée dans la langue employée pour la rédaction de ce titre ; 2. Le mandat pur et simple de payer une somme déterminée ; 3. Le nom de celui qui doit payer, nommé le tiré ; 4. L'indication du lieu où le paiement doit s'effectuer ; 5. L'indication de la date et du lieu où le chèque est créé ; 6. La signature de celui qui émet le chèque, nommé le tireur.
+
+Interface `FormeDuChèqueL131_2@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération DénominationL131_2:
+  -- DénominationConforme
+  -- DénominationEnAutreLangue
+  -- DénominationAbsente
+
+déclaration énumération DéfautDeFormeL131_2:
+  -- DéfautDénominationAbsente
+  -- DéfautDénominationEnAutreLangue
+  -- DéfautMandatDePayer
+  -- DéfautMandatNonPurEtSimple
+  -- DéfautSommeIndéterminée
+  -- DéfautNomDuTiré
+  -- DéfautLieuDePaiement
+  -- DéfautDateDeCréation
+  -- DéfautLieuDeCréation
+  -- DéfautSignatureDuTireur
+
+déclaration champ d'application FormeDuChèqueL131_2:
+  entrée date_d_application contenu date
+  entrée dénomination contenu DénominationL131_2
+  entrée mandat_de_payer_présent contenu booléen
+  entrée mandat_pur_et_simple contenu optionnel de booléen
+  entrée somme_à_payer_déterminée contenu booléen
+  entrée nom_du_tiré_indiqué contenu booléen
+  entrée lieu_de_paiement_indiqué contenu booléen
+  entrée date_de_création_indiquée contenu booléen
+  entrée lieu_de_création_indiqué contenu booléen
+  entrée signature_du_tireur_présente contenu booléen
+  résultat défauts_de_forme contenu liste de DéfautDeFormeL131_2
+  résultat toutes_les_mentions_présentes contenu booléen
+```
+
+```catala
+# LEGIARTI000006644381
+déclaration date_d_entrée_en_vigueur contenu date
+définition date_d_entrée_en_vigueur égal à |2005-12-31|
+
+champ d'application FormeDuChèqueL131_2:
+  assertion date_d_application >= |2005-12-31|
+  # Un mandat présent doit avoir une réponse : pur et simple (vrai) ou conditionnel (faux)
+  assertion (si mandat_de_payer_présent alors (selon mandat_pur_et_simple sous forme -- Présent p : vrai -- Absent : faux) sinon vrai)
+
+  définition défauts_de_forme égal à
+    (selon dénomination sous forme
+      -- DénominationAbsente : [DéfautDénominationAbsente]
+      -- DénominationEnAutreLangue : [DéfautDénominationEnAutreLangue]
+      -- DénominationConforme : [])
+    ++
+    (si non mandat_de_payer_présent
+     alors [DéfautMandatDePayer]
+     sinon (selon mandat_pur_et_simple sous forme
+             -- Présent p : (si p alors [] sinon [DéfautMandatNonPurEtSimple])
+             -- Absent : [DéfautMandatNonPurEtSimple]))
+    ++
+    (si non somme_à_payer_déterminée alors [DéfautSommeIndéterminée] sinon [])
+    ++
+    (si non nom_du_tiré_indiqué alors [DéfautNomDuTiré] sinon [])
+    ++
+    (si non lieu_de_paiement_indiqué alors [DéfautLieuDePaiement] sinon [])
+    ++
+    (si non date_de_création_indiquée alors [DéfautDateDeCréation] sinon [])
+    ++
+    (si non lieu_de_création_indiqué alors [DéfautLieuDeCréation] sinon [])
+    ++
+    (si non signature_du_tireur_présente alors [DéfautSignatureDuTireur] sinon [])
+
+  définition toutes_les_mentions_présentes égal à
+    défauts_de_forme égal à []
+
+#[test]
+champ d'application TestChèqueComplet:
+  définition FormeDuChèqueL131_2.date_d_application égal à |2026-01-01|
+  définition FormeDuChèqueL131_2.dénomination égal à DénominationConforme
+  définition FormeDuChèqueL131_2.mandat_de_payer_présent égal à vrai
+  définition FormeDuChèqueL131_2.mandat_pur_et_simple égal à Présent vrai
+  définition FormeDuChèqueL131_2.somme_à_payer_déterminée égal à vrai
+  définition FormeDuChèqueL131_2.nom_du_tiré_indiqué égal à vrai
+  définition FormeDuChèqueL131_2.lieu_de_paiement_indiqué égal à vrai
+  définition FormeDuChèqueL131_2.date_de_création_indiquée égal à vrai
+  définition FormeDuChèqueL131_2.lieu_de_création_indiqué égal à vrai
+  definition FormeDuChèqueL131_2.signature_du_tireur_présente égal à vrai
+  assertion FormeDuChèqueL131_2.toutes_les_mentions_présentes
+  assertion FormeDuChèqueL131_2.défauts_de_forme égal à []
+
+#[test]
+champ d'application TestDénominationAbsenteMandatConditionnel:
+  définition FormeDuChèqueL131_2.date_d_application égal à |2026-01-01|
+  définition FormeDuChèqueL131_2.dénomination égal à DénominationAbsente
+  définition FormeDuChèqueL131_2.mandat_de_payer_présent égal à vrai
+  définition FormeDuChèqueL131_2.mandat_pur_et_simple égal à Présent faux
+  définition FormeDuChèqueL131_2.somme_à_payer_déterminée égal à vrai
+  définition FormeDuChèqueL131_2.nom_du_tiré_indiqué égal à vrai
+  définition FormeDuChèqueL131_2.lieu_de_paiement_indiqué égal à vrai
+  définition FormeDuChèqueL131_2.date_de_création_indiquée égal à vrai
+  définition FormeDuChèqueL131_2.lieu_de_création_indiqué égal à vrai
+  définition FormeDuChèqueL131_2.signature_du_tireur_présente égal à vrai
+  assertion FormeDuChèqueL131_2.toutes_les_mentions_présentes = faux
+  assertion FormeDuChèqueL131_2.défauts_de_forme égal à [DéfautDénominationAbsente; DéfautMandatNonPurEtSimple]
+```
+
+Points à vérifier avant publication :
+- La fiche N1 est tronquée après « DéfautNom » : le classement du 3° est donc complété à partir du texte officiel (`nom_du_tiré_indiqué` → `DéfautNomDuTiré`), et les 4° à 6° viennent aussi du texte officiel. Le classement complet de la fiche est à reprendre.
+- Je n'ai lancé aucun outil : ni compilation Catala, ni exécution des tests. La syntaxe (`selon … sous forme`, `++` sur les listes, `définition … égal à`, comparaison de listes dans les assertions de test) est à valider avec `catala` 1.3.2.
+- La 2e assertion de test emploie `=` alors que le reste utilise `égal à` ; à harmoniser lors de la compilation.

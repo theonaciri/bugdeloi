@@ -1,0 +1,64 @@
+#### Article L131-11|LEGIARTI000006644495
+
+Si le chèque porte des signatures de personnes incapables de s'obliger par chèques, des signatures fausses ou des signatures de personnes imaginaires, ou des signatures qui, pour toute autre raison, ne sauraient obliger les personnes qui ont signé le chèque, ou au nom desquelles il a été signé, les obligations des autres signataires n'en sont pas moins valables.
+
+Interface `SignaturesDuChèqueL131_11@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération ValiditéSignatureL131_11:
+  -- SignatureValable
+  -- SignatureDunePersonneIncapable
+  -- SignatureFausse
+  -- SignatureDunePersonneImaginaire
+  -- SignatureNonObligatoirePourAutreRaison
+  -- SignatureValiditéÀQualifier
+
+déclaration structure SignatureL131_11:
+  donnée identifiant contenu entier
+  donnée validité contenu ValiditéSignatureL131_11
+
+déclaration champ d'application SignaturesDuChèqueL131_11:
+  entrée date_d_application contenu date
+  entrée signatures contenu liste de SignatureL131_11
+  résultat signataires_obligés contenu liste de entier
+  résultat signatures_sans_effet contenu liste de entier
+  résultat signatures_à_qualifier contenu liste de entier
+```
+
+```catala
+champ d'application SignaturesDuChèqueL131_11:
+  assertion date_d_application >= |2005-12-31|
+
+  définition signataires_obligés égal à
+    filtrer signatures tel que validité égal à SignatureValable, et garder identifiant
+
+  définition signatures_sans_effet égal à
+    filtrer signatures tel que
+      validité égal à SignatureDunePersonneIncapable
+      ou validité égal à SignatureFausse
+      ou validité égal à SignatureDunePersonneImaginaire
+      ou validité égal à SignatureNonObligatoirePourAutreRaison,
+    et garder identifiant
+
+  définition signatures_à_qualifier égal à
+    filtrer signatures tel que validité égal à SignatureValiditéÀQualifier, et garder identifiant
+```
+
+```catala
+#[test]
+champ d'application TestSignaturesDuChèqueL131_11:
+  définition date_d_application égal à |2005-12-31|
+  définition signatures égal à [
+    { identifiant: 1  validité: SignatureValable };
+    { identifiant: 2  validité: SignatureFausse };
+    { identifiant: 3  validité: SignatureValiditéÀQualifier };
+    { identifiant: 4  validité: SignatureDunePersonneImaginaire }
+  ]
+  assertion signataires_obligés = [1]
+  assertion signatures_sans_effet = [2; 4]
+  assertion signatures_à_qualifier = [3]
+```
+
+Aucune constante n'est définie : le seuil de date reste un littéral dans l'assertion, conformément à la fiche.
+
+Note : ce fichier n'a pas été compilé avec Catala 1.3.2. Les mots-clés de filtrage (`filtrer … tel que … garder`) et la syntaxe des tests sont à vérifier avec `catala` avant publication.

@@ -1,0 +1,94 @@
+#### Article L131-3|LEGIARTI000006644389
+
+Le titre dans lequel une des énonciations indiquées à l'article L. 131-2 fait défaut ne vaut pas comme chèque, sauf dans les cas déterminés par les alinéas suivants. A défaut d'indication spéciale, le lieu désigné à côté du nom du tiré est réputé être le lieu de paiement. Si plusieurs lieux sont indiqués à côté du nom du tiré, le chèque est payable au premier lieu indiqué. A défaut de ces indications ou de toute autre indication, le chèque est payable au lieu où le tiré a son établissement principal. Le chèque sans indication du lieu de sa création est considéré comme souscrit dans le lieu désigné à côté du nom du tireur.
+
+Je n'ai lancé aucun outil et je n'ai lu aucun fichier. Le code ci-dessous n'a pas été compilé : il faut le faire passer par `catala typecheck` avant intégration, car la syntaxe exacte des listes, des motifs et des tests en français doit être vérifiée contre Catala 1.3.2.
+
+Interface `ValiditéEtLieuxDuChèqueL131_3@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération ÉnonciationL131_3:
+  -- ÉnonciationDénomination
+  -- ÉnonciationMandatDePayer
+  -- ÉnonciationSommeDéterminée
+  -- ÉnonciationNomDuTiré
+  -- ÉnonciationLieuDePaiement
+  -- ÉnonciationDateDeCréation
+  -- ÉnonciationLieuDeCréation
+  -- ÉnonciationSignatureDuTireur
+
+déclaration énumération ValiditéDuTitreL131_3:
+  -- VautCommeChèque
+  -- NeVautPasCommeChèque
+  -- ValiditéÀQualifier
+
+déclaration champ d'application ValiditéEtLieuxDuChèqueL131_3:
+  entrée date_d_application contenu date
+  entrée énonciations_manquantes contenu liste de ÉnonciationL131_3
+  entrée lieu_de_paiement_indiqué contenu optionnel de entier
+  entrée lieux_indiqués_à_côté_du_tiré contenu liste de entier
+  entrée autre_indication_de_lieu_de_paiement contenu optionnel de entier
+  entrée établissement_principal_du_tiré contenu optionnel de entier
+  entrée lieu_de_création_indiqué contenu optionnel de entier
+  entrée lieu_indiqué_à_côté_du_tireur contenu optionnel de entier
+  résultat validité_du_titre contenu ValiditéDuTitreL131_3
+  résultat lieu_de_paiement contenu optionnel de entier
+  résultat lieu_de_souscription contenu optionnel de entier
+```
+
+Définition du champ d'application (suite de la traduction) :
+
+```catala
+# LEGIARTI000006644389
+champ d'application ValiditéEtLieuxDuChèqueL131_3:
+  assertion date_d_application >= |2005-12-31|
+
+  définition lieu_de_paiement égal à
+    filtre lieu_de_paiement_indiqué avec pattern
+    | Présent l ⇒ Présent l
+    | Absent ⇒
+      filtre lieux_indiqués_à_côté_du_tiré avec pattern
+      | h :: _ ⇒ Présent h
+      | liste vide ⇒
+        filtre autre_indication_de_lieu_de_paiement avec pattern
+        | Présent l ⇒ Présent l
+        | Absent ⇒ établissement_principal_du_tiré
+
+  définition lieu_de_souscription égal à
+    filtre lieu_de_création_indiqué avec pattern
+    | Présent l ⇒ Présent l
+    | Absent ⇒ lieu_indiqué_à_côté_du_tireur
+
+  définition validité_du_titre égal à
+    si existe é parmi énonciations_manquantes
+       tel que é ≠ ÉnonciationLieuDePaiement et é ≠ ÉnonciationLieuDeCréation
+    alors NeVautPasCommeChèque
+    sinon si existe é parmi énonciations_manquantes tel que é = ÉnonciationLieuDePaiement
+       et lieu_de_paiement est absent
+    alors ValiditéÀQualifier
+    sinon si existe é parmi énonciations_manquantes tel que é = ÉnonciationLieuDeCréation
+       et lieu_de_souscription est absent
+    alors ValiditéÀQualifier
+    sinon VautCommeChèque
+```
+
+Aucune constante n'est déclarée : l'article ne contient pas de valeur numérique ou de seuil à figer, seulement des entrées fournies par l'appelant.
+
+Test de vérification :
+
+```catala
+#[test]
+champ d'application TestTitreSansNomDuTiréVautPasCommeChèque:
+  appel ValiditéEtLieuxDuChèqueL131_3 avec
+    date_d_application := |2006-01-01|,
+    énonciations_manquantes := liste (ÉnonciationNomDuTiré),
+    lieu_de_paiement_indiqué := Absent,
+    lieux_indiqués_à_côté_du_tiré := liste vide,
+    autre_indication_de_lieu_de_paiement := Absent,
+    établissement_principal_du_tiré := Absent,
+    lieu_de_création_indiqué := Absent,
+    lieu_indiqué_à_côté_du_tireur := Absent
+  assertion validité_du_titre = NeVautPasCommeChèque
+```
+
+Ce test vérifie qu'une énonciation autre que les deux lieux rend le titre invalide, même quand les lieux sont inconnus.

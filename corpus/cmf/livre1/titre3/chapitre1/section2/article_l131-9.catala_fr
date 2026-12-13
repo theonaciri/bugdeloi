@@ -1,0 +1,85 @@
+#### Article L131-9|LEGIARTI000006644467
+
+Le chèque peut être payable au domicile d'un tiers soit dans la localité où le tiré a son domicile, soit dans une autre localité, à condition toutefois que le tiers soit un banquier ou un centre de chèques postaux. Cette domiciliation ne peut, au surplus, être faite contre la volonté du porteur, à moins que le chèque ne soit barré et que la domiciliation n'ait lieu à la Banque de France, sur la même place.
+
+Interface `DomiciliationDuChèqueL131_9@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération ValiditéDomiciliationL131_9:
+  -- DomiciliationValable
+  -- DomiciliationNonValable
+  -- SansDomiciliationChezUnTiers
+  -- DomiciliationÀQualifier
+
+déclaration énumération PlaceDeRéférenceL131_9:
+  -- PlaceDuTiré
+  -- PlaceDuTiersDomiciliataire
+
+déclaration champ d'application DomiciliationDuChèqueL131_9:
+  entrée date_d_application contenu date
+  entrée domiciliation_chez_un_tiers contenu booléen
+  entrée tiers_est_banquier_ou_centre_de_chèques_postaux contenu optionnel de booléen
+  entrée domiciliation_contre_la_volonté_du_porteur contenu optionnel de booléen
+  entrée chèque_barré contenu optionnel de booléen
+  entrée domiciliation_à_la_banque_de_france contenu optionnel de booléen
+  entrée banque_de_france_sur_la_même_place_que_le_tiré contenu optionnel de booléen
+  entrée banque_de_france_sur_la_même_place_que_le_tiers contenu optionnel de booléen
+  entrée appréciation_place_de_référence_pour_la_même_place contenu optionnel de PlaceDeRéférenceL131_9
+  résultat validité_de_la_domiciliation contenu ValiditéDomiciliationL131_9
+```
+
+```catala
+# LEGIARTI000006644467 — Article L131-9, alinéa 1 : la qualité du tiers domiciliataire est reçue, non recalculée (L131-1)
+champ d'application DomiciliationDuChèqueL131_9:
+  assertion date_d_application >= |2005-12-31|
+
+  définition validité_de_la_domiciliation égal à
+    si non domiciliation_chez_un_tiers
+    alors SansDomiciliationChezUnTiers
+    sinon selon tiers_est_banquier_ou_centre_de_chèques_postaux sous forme
+      -- Absent :
+        DomiciliationÀQualifier
+      -- Présent est_banquier :
+        si non est_banquier
+        alors DomiciliationNonValable
+        sinon selon domiciliation_contre_la_volonté_du_porteur sous forme
+          -- Absent :
+            DomiciliationÀQualifier
+          -- Présent contre_volonté :
+            si non contre_volonté
+            alors DomiciliationValable
+            sinon soit même_place égal à
+                selon appréciation_place_de_référence_pour_la_même_place sous forme
+                  -- Présent PlaceDuTiré :
+                    banque_de_france_sur_la_même_place_que_le_tiré
+                  -- Présent PlaceDuTiersDomiciliataire :
+                    banque_de_france_sur_la_même_place_que_le_tiers
+                  -- Absent :
+                    selon banque_de_france_sur_la_même_place_que_le_tiré sous forme
+                      -- Absent : Absent
+                      -- Présent fait_tiré :
+                        selon banque_de_france_sur_la_même_place_que_le_tiers sous forme
+                          -- Absent : Absent
+                          -- Présent fait_tiers :
+                            si fait_tiré = fait_tiers
+                            alors Présent fait_tiré
+                            sinon Absent
+            dans
+            si (chèque_barré = Présent faux)
+              ou (domiciliation_à_la_banque_de_france = Présent faux)
+              ou (même_place = Présent faux)
+            alors DomiciliationNonValable
+            sinon si (chèque_barré = Présent vrai)
+              et (domiciliation_à_la_banque_de_france = Présent vrai)
+              et (même_place = Présent vrai)
+            alors DomiciliationValable
+            sinon DomiciliationÀQualifier
+```
+
+```catala
+#[test]
+champ d'application TestDomiciliationNonBanquier:
+  assertion date_d_application >= |2005-12-31|
+  assertion DomiciliationDuChèqueL131_9.validité_de_la_domiciliation
+    = DomiciliationNonValable
+```

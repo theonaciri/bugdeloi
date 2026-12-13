@@ -1,0 +1,139 @@
+#### Article L122-1|LEGIARTI000006644286
+
+Les billets ayant cours légal sont émis dans les conditions prévues à l'article L. 141-5. Le cours légal d'un type déterminé de billets libellés en francs peut, sur proposition de la Banque de France, être supprimé par décret. La Banque reste tenue d'en assurer dans un délai de dix ans l'échange à ses guichets contre d'autres types de billets ayant cours légal. Les dispositions relatives aux titres au porteur perdus ou volés ne sont pas applicables aux billets ayant cours légal.
+
+Interface `ÉchangeBilletsFrancs@v1`. Version applicable à compter du 2001-01-01, sans date de fin connue.
+
+```catala
+déclaration structure ÉchangeBilletsFrancsDatesDeRetrait:
+  donnée date_d_effet contenu date
+  donnée date_de_publication_du_décret contenu optionnel de date
+
+déclaration énumération ÉchangeBilletsFrancsRetrait:
+  -- AucunRetrait
+  -- RetraitÀUneDate contenu ÉchangeBilletsFrancsDatesDeRetrait
+  -- RetraitInconnu
+
+déclaration énumération ÉchangeBilletsFrancsPointDeDépart:
+  -- DateDEffet
+  -- DateDePublication
+
+déclaration énumération ÉchangeBilletsFrancsBorneDuJourAnniversaire:
+  -- JourAnniversaireInclus
+  -- JourAnniversaireExclu
+
+déclaration énumération ÉchangeBilletsFrancsÉtat:
+  -- HorsChamp
+  -- DonnéeInconnue
+  -- RetraitNonPrononcé
+  -- AvantLeRetrait
+  -- ÉchangeObligatoire
+  -- ÉchéanceÀQualifier
+  -- DélaiExpiré
+
+déclaration énumération ÉchangeBilletsFrancsRégimeTitresAuPorteur:
+  -- ÉcartéParLeCoursLégal
+  -- NonRégleParCetArticle
+
+déclaration champ d'application ÉchangeBilletsFrancs:
+  entrée date_d_application contenu date
+  entrée type_de_billet_libellé_en_francs contenu booléen
+  entrée retrait_du_cours_légal contenu ÉchangeBilletsFrancsRetrait
+  entrée date_de_présentation_à_l_échange contenu optionnel de date
+  entrée présentation_à_un_guichet_de_la_banque contenu booléen
+  entrée contrepartie_en_billets_ayant_cours_légal contenu booléen
+  entrée billet_a_cours_légal contenu booléen
+  entrée appréciation_point_de_départ_du_délai contenu optionnel de ÉchangeBilletsFrancsPointDeDépart
+  entrée appréciation_borne_du_jour_anniversaire contenu optionnel de ÉchangeBilletsFrancsBorneDuJourAnniversaire
+  résultat état_de_l_obligation_d_échange contenu ÉchangeBilletsFrancsÉtat
+  résultat échéance_du_délai contenu optionnel de date
+  résultat régime_des_titres_au_porteur_perdus_ou_volés contenu ÉchangeBilletsFrancsRégimeTitresAuPorteur
+
+champ d'application ÉchangeBilletsFrancs:
+  assertion date_d_application >= |2001-01-01|
+
+  # Article L122-1 (LEGIARTI000006644286) : circonstances de l'échange
+  définition état_de_l_obligation_d_échange égal à
+    si non (billet_a_cours_légal et type_de_billet_libellé_en_francs
+            et présentation_à_un_guichet_de_la_banque
+            et contrepartie_en_billets_ayant_cours_légal) alors HorsChamp
+    sinon selon retrait_du_cours_légal sous forme
+      -- AucunRetrait : RetraitNonPrononcé
+      -- RetraitInconnu : DonnéeInconnue
+      -- RetraitÀUneDate r :
+           selon date_de_présentation_à_l_échange sous forme
+             -- Absent : DonnéeInconnue
+             -- Présent p :
+                  si p < r.date_d_effet alors AvantLeRetrait
+                  sinon selon appréciation_point_de_départ_du_délai sous forme
+                    -- Absent :
+                         si r.date_de_publication_du_décret est présent
+                         alors ÉchéanceÀQualifier
+                         sinon DonnéeInconnue
+                    -- Présent DateEffet :
+                         selon appréciation_borne_du_jour_anniversaire sous forme
+                           -- Absent : ÉchéanceÀQualifier
+                           -- Présent JourAnniversaireInclus :
+                                si p <= Date.ajout_arrondi_inférieur de r.date_d_effet, 10 an
+                                alors ÉchangeObligatoire sinon DélaiExpiré
+                           -- Présent JourAnniversaireExclu :
+                                si p < Date.ajout_arrondi_inférieur de r.date_d_effet, 10 an
+                                alors ÉchangeObligatoire sinon DélaiExpiré
+                    -- Présent DateDePublication :
+                         selon r.date_de_publication_du_décret sous forme
+                           -- Absent : DonnéeInconnue
+                           -- Présent pub :
+                                selon appréciation_borne_du_jour_anniversaire sous forme
+                                  -- Absent : ÉchéanceÀQualifier
+                                  -- Présent JourAnniversaireInclus :
+                                       si p <= Date.ajout_arrondi_inférieur de pub, 10 an
+                                       alors ÉchangeObligatoire sinon DélaiExpiré
+                                  -- Présent JourAnniversaireExclu :
+                                       si p < Date.ajout_arrondi_inférieur de pub, 10 an
+                                       alors ÉchangeObligatoire sinon DélaiExpiré
+
+  # Article L122-1 : échéance, seulement si une lecture est choisie
+  définition échéance_du_délai égal à
+    selon appréciation_point_de_départ_du_délai sous forme
+      -- Absent : Absent
+      -- Présent DateEffet :
+           selon retrait_du_cours_légal sous forme
+             -- RetraitÀUneDate r : Présent (Date.ajout_arrondi_inférieur de r.date_d_effet, 10 an)
+             -- AucunRetrait : Absent
+             -- RetraitInconnu : Absent
+      -- Présent DateDePublication :
+           selon retrait_du_cours_légal sous forme
+             -- RetraitÀUneDate r :
+                  selon r.date_de_publication_du_décret sous forme
+                    -- Absent : Absent
+                    -- Présent pub : Présent (Date.ajout_arrondi_inférieur de pub, 10 an)
+             -- AucunRetrait : Absent
+             -- RetraitInconnu : Absent
+
+  # Article L122-1 : titres au porteur perdus ou volés
+  définition régime_des_titres_au_porteur_perdus_ou_volés égal à
+    si billet_a_cours_légal alors ÉcartéParLeCoursLégal
+    sinon NonRégleParCetArticle
+
+#[test]
+champ d'application TestÉchangeDansLeDélai:
+  # Article L122-1 : billet ayant cours légal, retrait au 2002-01-01, présentation au 2008-06-01
+  définition ÉchangeBilletsFrancs.date_d_application égal à |2001-01-01|
+  définition ÉchangeBilletsFrancs.type_de_billet_libellé_en_francs égal à vrai
+  définition ÉchangeBilletsFrancs.présentation_à_un_guichet_de_la_banque égal à vrai
+  définition ÉchangeBilletsFrancs.contrepartie_en_billets_ayant_cours_légal égal à vrai
+  définition ÉchangeBilletsFrancs.billet_a_cours_légal égal à vrai
+  définition ÉchangeBilletsFrancs.retrait_du_cours_légal égal à RetraitÀUneDate (date_d_effet = |2002-01-01|, date_de_publication_du_décret = Présent |2001-12-20|)
+  définition ÉchangeBilletsFrancs.date_de_présentation_à_l_échange égal à Présent |2008-06-01|
+  définition ÉchangeBilletsFrancs.appréciation_point_de_départ_du_délai égal à Présent DateEffet
+  définition ÉchangeBilletsFrancs.appréciation_borne_du_jour_anniversaire égal à Présent JourAnniversaireExclu
+  assertion ÉchangeBilletsFrancs.état_de_l_obligation_d_échange = ÉchangeObligatoire
+  assertion ÉchangeBilletsFrancs.échéance_du_délai = Présent |2012-01-01|
+```
+
+Points à vérifier avant d'utiliser ce brouillon :
+
+- **Non compilé.** Je n'ai lancé aucun outil. Il faut le passer dans `catala` 1.3.2 pour valider la syntaxe (notamment `selon … sous forme`, `Absent`/`Présent`, `est présent`, les littéraux de durée `10 an` et la fonction `Date.ajout_arrondi_inférieur`, à confirmer dans la bibliothèque standard de 1.3.2).
+- **Fiche tronquée.** La fiche s'interrompt au milieu de la phrase « Sans lecture choisie mais avec… ». J'ai reconstruit ce cas comme `ÉchéanceÀQualifier` lorsque la date de publication est connue, en m'appuyant sur la phrase « Sans lecture choisie ni date de publication, l'état est DonnéeInconnue ». Ce choix doit être confirmé sur la fiche complète.
+- **Entrée ajoutée.** `billet_a_cours_légal` est traité comme une circonstance (absence → `HorsChamp`), ce que la fiche ne mentionne pas explicitement.
+- **Test.** Le bloc `#[test]` suit la forme générale de Catala mais n'a pas été vérifié ; la syntaxe d'appel d'un champ d'application de test est à ajuster.

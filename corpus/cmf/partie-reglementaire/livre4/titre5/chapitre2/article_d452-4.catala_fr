@@ -1,0 +1,130 @@
+#### Article D452-4|LEGIARTI000006641271
+
+Lorsque plusieurs associations, dont l'une au moins est agréée, se transforment en une seule, l'agrément doit être à nouveau sollicité. Dans ce cas, le critère d'ancienneté mentionné à l'article L. 452-1 s'apprécie à compter de la date de création de la plus ancienne des associations parmi celles qui bénéficiaient déjà d'un agrément. Lorsque l'agrément est demandé par une fédération d'associations, le critère du nombre de membres cotisants s'apprécie à partir du nombre des membres cotisants des associations adhérentes de la fédération.
+
+```catala
+déclaration structure AgrementAssociationTransforméeD452_4Association:
+  donnée identifiant contenu entier
+  donnée date_de_création contenu date
+  donnée bénéficiait_déjà_d_un_agrément contenu booléen
+  donnée nombre_de_membres_cotisants contenu entier
+
+déclaration structure AgrementAssociationTransforméeD452_4AssociationAdhérente:
+  donnée identifiant contenu entier
+  donnée nombre_de_membres_cotisants contenu entier
+
+déclaration énumération AgrementAssociationTransforméeD452_4Situation:
+  -- TransformationAvecAuMoinsUnAgrément
+  -- TransformationSansAgrément
+  -- PasDeTransformationDePlusieursAssociations
+  -- SituationÀQualifier
+
+déclaration énumération AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres:
+  -- AdhérentesSeules
+  -- MembresDirectsAjoutés
+  -- LectureNonChoisie
+
+déclaration énumération AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres:
+  -- NombreFerme
+  -- NombreÀQualifier
+  -- HorsChamp
+
+déclaration champ d'application AgrementAssociationTransforméeD452_4:
+  entrée date_d_application contenu date
+  entrée associations_transformées contenu liste de AgrementAssociationTransforméeD452_4Association
+  entrée est_une_fédération contenu booléen
+  entrée associations_adhérentes contenu liste de AgrementAssociationTransforméeD452_4AssociationAdhérente
+  entrée nombre_de_membres_cotisants_directs contenu optionnel de entier
+  entrée appréciation_lecture_du_nombre_de_membres contenu AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres
+  résultat situation contenu AgrementAssociationTransforméeD452_4Situation
+  résultat date_de_référence_de_l_ancienneté contenu optionnel de date
+  résultat nombre_de_membres_cotisants_retenu contenu optionnel de entier
+  résultat état_du_nombre_de_membres contenu AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres
+
+champ d'application AgrementAssociationTransforméeD452_4:
+  assertion date_d_application >= |2005-09-28|
+
+  # LEGIARTI000006641271
+  définition situation égal à
+    soit n égal à longueur de associations_transformées dans
+    si (il existe a dans associations_transformées tel que a.nombre_de_membres_cotisants < 0)
+       ou (il existe a dans associations_transformées tel que
+             longueur de (filtrer associations_transformées selon b.identifiant = a.identifiant) > 1)
+    alors AgrementAssociationTransforméeD452_4Situation.SituationÀQualifier
+    sinon si n >= 2 alors
+      si il existe a dans associations_transformées tel que a.bénéficiait_déjà_d_un_agrément
+      alors AgrementAssociationTransforméeD452_4Situation.TransformationAvecAuMoinsUnAgrément
+      sinon AgrementAssociationTransforméeD452_4Situation.TransformationSansAgrément
+    sinon AgrementAssociationTransforméeD452_4Situation.PasDeTransformationDePlusieursAssociations
+
+  # LEGIARTI000006641271
+  définition date_de_référence_de_l_ancienneté égal à
+    si situation = AgrementAssociationTransforméeD452_4Situation.TransformationAvecAuMoinsUnAgrément
+    alors Présent (minimum de (liste des date_de_création des associations agréées))
+    sinon Absent
+
+  # LEGIARTI000006641271
+  définition nombre_de_membres_cotisants_retenu égal à
+    si est_une_fédération alors
+      soit somme égal à somme de (liste des nombre_de_membres_cotisants de associations_adhérentes) dans
+      selon appréciation_lecture_du_nombre_de_membres sous forme
+      -- AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.AdhérentesSeules :
+           Présent somme
+      -- AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.MembresDirectsAjoutés :
+           selon nombre_de_membres_cotisants_directs sous forme
+           -- Présent d : Présent (somme + d)
+           -- Absent : Absent
+      -- AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.LectureNonChoisie :
+           selon nombre_de_membres_cotisants_directs sous forme
+           -- Présent d : si d = 0 alors Présent somme sinon Absent
+           -- Absent : Absent
+    sinon Absent
+
+  # LEGIARTI000006641271
+  définition état_du_nombre_de_membres égal à
+    si non est_une_fédération alors AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.HorsChamp
+    sinon selon appréciation_lecture_du_nombre_de_membres sous forme
+    -- AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.AdhérentesSeules :
+         AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.NombreFerme
+    -- AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.MembresDirectsAjoutés :
+         selon nombre_de_membres_cotisants_directs sous forme
+         -- Présent _ : AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.NombreFerme
+         -- Absent : AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.NombreÀQualifier
+    -- AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.LectureNonChoisie :
+         selon nombre_de_membres_cotisants_directs sous forme
+         -- Présent d : si d = 0 alors AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.NombreFerme
+                       sinon AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.NombreÀQualifier
+         -- Absent : AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.NombreÀQualifier
+```
+
+```catala
+#[test]
+champ d'application Test_AgrementAssociationTransforméeD452_4_DeuxAssociationsDontUneAgréée:
+  définition résultat égal à
+    AgrementAssociationTransforméeD452_4 {
+      -- date_d_application : |2010-01-01|
+      -- associations_transformées :
+           [ AgrementAssociationTransforméeD452_4Association {
+               -- identifiant : 1
+               -- date_de_création : |1990-01-01|
+               -- bénéficiait_déjà_d_un_agrément : vrai
+               -- nombre_de_membres_cotisants : 10 } ;
+             AgrementAssociationTransforméeD452_4Association {
+               -- identifiant : 2
+               -- date_de_création : |2000-01-01|
+               -- bénéficiait_déjà_d_un_agrément : faux
+               -- nombre_de_membres_cotisants : 5 } ]
+      -- est_une_fédération : faux
+      -- associations_adhérentes : []
+      -- nombre_de_membres_cotisants_directs : Absent
+      -- appréciation_lecture_du_nombre_de_membres :
+           AgrementAssociationTransforméeD452_4LectureDuNombreDeMembres.LectureNonChoisie
+    }
+  assertion résultat.situation =
+    AgrementAssociationTransforméeD452_4Situation.TransformationAvecAuMoinsUnAgrément
+  assertion résultat.date_de_référence_de_l_ancienneté = Présent |1990-01-01|
+  assertion résultat.état_du_nombre_de_membres =
+    AgrementAssociationTransforméeD452_4ÉtatDuNombreDeMembres.HorsChamp
+```
+
+Note : je n'ai pas pu compiler ni exécuter ce code (aucun outil autorisé). Les fonctions de liste (`longueur de`, `filtrer … selon`, `minimum de`, `somme de`, `liste des … de`) et la syntaxe des littéraux de structure sont à vérifier avec le compilateur Catala 1.3.2 et sa bibliothèque standard en français. Deux choix d'interprétation à valider : avec `LectureNonChoisie` et un nombre direct non reçu, le nombre est traité comme à qualifier ; et le cas « plusieurs associations, aucune agréée » est rendu en `TransformationSansAgrément` sans décider du régime d'agrément.

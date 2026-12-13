@@ -1,0 +1,83 @@
+#### Article L131-6|LEGIARTI000006644420
+
+Le chèque peut être stipulé payable : - à une personne dénommée, avec ou sans clause expresse " à ordre " ; - à une personne dénommée, avec la clause " non à ordre " ou une clause équivalente ; - au porteur. Le chèque au profit d'une personne dénommée, avec la mention " ou au porteur " ou un terme équivalent, vaut comme chèque au porteur. Le chèque sans indication du bénéficiaire vaut comme chèque au porteur.
+
+Interface `BénéficiaireDuChèqueL131_6@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération BénéficiaireL131_6:
+  -- BénéficiairePersonneDénommée
+  -- BénéficiaireAuPorteur
+  -- BénéficiaireNonIndiqué
+
+déclaration énumération ClauseL131_6:
+  -- ClauseÀOrdre
+  -- ClauseNonÀOrdre
+  -- AucuneClause
+  -- ClauseÉquivalente
+
+déclaration énumération MentionOuAuPorteurL131_6:
+  -- MentionOuAuPorteur
+  -- MentionÉquivalenteÀOuAuPorteur
+  -- AucuneMentionOuAuPorteur
+
+déclaration énumération EffetClauseÉquivalenteL131_6:
+  -- EffetÀOrdre
+  -- EffetNonÀOrdre
+  -- EffetAuPorteur
+
+déclaration énumération RégimeDuChèqueL131_6:
+  -- RégimeÀOrdre
+  -- RégimeNonÀOrdre
+  -- RégimeAuPorteur
+  -- RégimeÀQualifier
+
+déclaration champ d'application BénéficiaireDuChèqueL131_6:
+  entrée date_d_application contenu date
+  entrée bénéficiaire contenu BénéficiaireL131_6
+  entrée clause_portée contenu ClauseL131_6
+  entrée mention_ou_au_porteur contenu MentionOuAuPorteurL131_6
+  entrée appréciation_effet_de_la_clause_équivalente contenu optionnel de EffetClauseÉquivalenteL131_6
+  résultat régime_du_chèque contenu RégimeDuChèqueL131_6
+```
+
+```catala
+champ d'application BénéficiaireDuChèqueL131_6:
+  assertion date_d_application >= |2005-12-31|
+
+  # LEGIARTI000006644420, 5e alinéa : bénéficiaire non indiqué (priorité 1)
+  # LEGIARTI000006644420, 3e alinéa : bénéficiaire au porteur (priorité 2)
+  # LEGIARTI000006644420, 4e alinéa : mention « ou au porteur » ou terme équivalent (priorité 3)
+  # LEGIARTI000006644420, 1er et 2e alinéas : clause portée (priorité 4)
+  définition régime_du_chèque égal à
+    si bénéficiaire = BénéficiaireNonIndiqué alors RégimeAuPorteur
+    sinon si bénéficiaire = BénéficiaireAuPorteur alors RégimeAuPorteur
+    sinon si mention_ou_au_porteur ≠ AucuneMentionOuAuPorteur alors RégimeAuPorteur
+    sinon si clause_portée = ClauseNonÀOrdre alors RégimeNonÀOrdre
+    sinon si clause_portée = ClauseÉquivalente alors
+      (filtre appréciation_effet_de_la_clause_équivalente avec
+        | Absent ⊢ RégimeÀQualifier
+        | Présent effet ⊢
+          si effet = EffetÀOrdre alors RégimeÀOrdre
+          sinon si effet = EffetNonÀOrdre alors RégimeNonÀOrdre
+          sinon RégimeAuPorteur)
+    sinon RégimeÀOrdre
+
+#[test]
+champ d'application TestBénéficiaireNonIndiquéEstAuPorteur:
+  assertion (BénéficiaireDuChèqueL131_6 avec
+    date_d_application := |2005-12-31|,
+    bénéficiaire := BénéficiaireNonIndiqué,
+    clause_portée := ClauseÀOrdre,
+    mention_ou_au_porteur := AucuneMentionOuAuPorteur,
+    appréciation_effet_de_la_clause_équivalente := Absent).régime_du_chèque = RégimeAuPorteur
+
+#[test]
+champ d'application TestClauseÉquivalenteSansAppréciation:
+  assertion (BénéficiaireDuChèqueL131_6 avec
+    date_d_application := |2005-12-31|,
+    bénéficiaire := BénéficiairePersonneDénommée,
+    clause_portée := ClauseÉquivalente,
+    mention_ou_au_porteur := AucuneMentionOuAuPorteur,
+    appréciation_effet_de_la_clause_équivalente := Absent).régime_du_chèque = RégimeÀQualifier
+```

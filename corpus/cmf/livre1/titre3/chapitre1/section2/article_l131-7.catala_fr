@@ -1,0 +1,69 @@
+#### Article L131-7|LEGIARTI000006644429
+
+Le chèque peut être à l'ordre du tireur lui-même. Le chèque peut être tiré pour le compte d'un tiers. Le chèque ne peut être tiré sur le tireur lui-même, sauf dans le cas où il s'agit d'un chèque tiré entre différents établissements d'un même tireur et à condition que ce chèque ne soit pas au porteur.
+
+Interface `ÉmissionDuChèqueL131_7@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération PermisDÉmissionL131_7:
+  -- ÉmissionPermise
+  -- ÉmissionInterdite
+  -- ÉmissionÀQualifier
+
+déclaration énumération ÉtablissementsDuTireurL131_7:
+  -- ÉtablissementsDifférents
+  -- MêmeÉtablissement
+  -- ÉtablissementsInconnus
+
+déclaration champ d'application ÉmissionDuChèqueL131_7:
+  entrée date_d_application contenu date
+  entrée tiré_est_le_tireur contenu booléen
+  entrée établissements_du_tireur contenu optionnel de ÉtablissementsDuTireurL131_7
+  entrée chèque_au_porteur contenu booléen
+  résultat permis_d_émission contenu PermisDÉmissionL131_7
+```
+
+```catala
+# LEGIARTI000006644429 : alinéa 3 (seul alinéa calculable ; alinéas 1 et 2 hors périmètre)
+champ d'application ÉmissionDuChèqueL131_7:
+  assertion date_d_application >= |2005-12-31|
+
+  # Absent n'est pas admis quand le tiré est le tireur
+  condition si tiré_est_le_tireur alors
+    selon établissements_du_tireur sous forme
+      -- Présent e : vrai
+      -- Absent : faux
+
+  définition permis_d_émission égal à
+    si non tiré_est_le_tireur alors ÉmissionPermise
+    sinon selon établissements_du_tireur sous forme
+      -- Présent e :
+        si e = ÉtablissementsInconnus alors ÉmissionÀQualifier
+        sinon si e = MêmeÉtablissement alors ÉmissionInterdite
+        sinon si chèque_au_porteur alors ÉmissionInterdite
+        sinon ÉmissionPermise
+      -- Absent :
+        ÉmissionÀQualifier # inatteignable : exclu par la condition ci-dessus
+
+# LEGIARTI000006644429 : test de l'interdiction (même établissement)
+#[test]
+champ d'application TestMêmeÉtablissementInterdit:
+  assertion ÉmissionDuChèqueL131_7 {
+    date_d_application: |2010-01-01|
+    tiré_est_le_tireur: vrai
+    établissements_du_tireur: Présent MêmeÉtablissement
+    chèque_au_porteur: faux
+  }.permis_d_émission = ÉmissionInterdite
+
+# LEGIARTI000006644429 : test de l'exception permise (établissements distincts, chèque non au porteur)
+#[test]
+champ d'application TestÉtablissementsDistinctsPermis:
+  assertion ÉmissionDuChèqueL131_7 {
+    date_d_application: |2010-01-01|
+    tiré_est_le_tireur: vrai
+    établissements_du_tireur: Présent ÉtablissementsDifférents
+    chèque_au_porteur: faux
+  }.permis_d_émission = ÉmissionPermise
+```
+
+Ces blocs n'ont pas été compilés : la syntaxe française des conditions `selon … sous forme`, des appels de champ d'application dans les tests et de `condition` est à vérifier avec Catala 1.3.2 avant intégration.

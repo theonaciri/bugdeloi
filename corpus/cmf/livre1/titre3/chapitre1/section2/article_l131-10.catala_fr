@@ -1,0 +1,102 @@
+#### Article L131-10|LEGIARTI000006644484
+
+Le chèque dont le montant est écrit à la fois en toutes lettres et en chiffres ne vaut, en cas de différence, que pour la somme écrite en toutes lettres. Le chèque dont le montant est écrit plusieurs fois, soit en toutes lettres, soit en chiffres, ne vaut, en cas de différence, que pour la moindre somme.
+
+Interface `MontantDuChèqueL131_10@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération RègleDeMontantL131_10:
+  -- AucunMontantInscrit
+  -- MontantUnique
+  -- RèglesConcordantes
+  -- LettresPrévalent
+  -- MoindreSommePrévaut
+  -- RègleÀQualifier
+
+déclaration énumération PrioritéDeRègleL131_10:
+  -- PrioritéAuxLettres
+  -- PrioritéÀLaMoindreSomme
+
+déclaration champ d'application MontantDuChèqueL131_10:
+  entrée date_d_application contenu date
+  entrée montants_en_lettres contenu liste de argent
+  entrée montants_en_chiffres contenu liste de argent
+  entrée appréciation_priorité_entre_les_deux_règles contenu optionnel de PrioritéDeRègleL131_10
+  résultat montant_valable contenu optionnel de argent
+  résultat règle_appliquée contenu RègleDeMontantL131_10
+
+champ d'application MontantDuChèqueL131_10:
+  # LEGIARTI000006644484
+  assertion date_d_application >= |2005-12-31|
+
+  # LEGIARTI000006644484 (alinéa 1 : phrase « lettres »; alinéa 2 : phrase « moindre somme »)
+  définition montant_valable égal à
+    soit L égal à
+      si montants_en_lettres est vide alors Absent
+      sinon Présent (minimum de montants_en_lettres) dans
+    soit C égal à
+      si montants_en_chiffres est vide alors Absent
+      sinon Présent (minimum de montants_en_chiffres) dans
+    selon (L, C) :
+    -- (Absent, Absent) : Absent
+    -- (Présent l, Absent) : Présent l
+    -- (Absent, Présent c) : Présent c
+    -- (Présent l, Présent c) :
+      si l = c alors Présent l
+      sinon si longueur de montants_en_lettres = 1 et longueur de montants_en_chiffres = 1 alors Présent l
+      sinon si c > l alors Présent l
+      sinon selon appréciation_priorité_entre_les_deux_règles :
+        -- Présent PrioritéAuxLettres : Présent l
+        -- Présent PrioritéÀLaMoindreSomme : Présent c
+        -- Absent : Absent
+
+  # LEGIARTI000006644484 (même découpage que montant_valable)
+  définition règle_appliquée égal à
+    soit L égal à
+      si montants_en_lettres est vide alors Absent
+      sinon Présent (minimum de montants_en_lettres) dans
+    soit C égal à
+      si montants_en_chiffres est vide alors Absent
+      sinon Présent (minimum de montants_en_chiffres) dans
+    selon (L, C) :
+    -- (Absent, Absent) : AucunMontantInscrit
+    -- (Présent l, Absent) :
+      si longueur de montants_en_lettres = 1 alors MontantUnique
+      sinon MoindreSommePrévaut
+    -- (Absent, Présent c) :
+      si longueur de montants_en_chiffres = 1 alors MontantUnique
+      sinon MoindreSommePrévaut
+    -- (Présent l, Présent c) :
+      si l = c alors RèglesConcordantes
+      sinon si longueur de montants_en_lettres = 1 et longueur de montants_en_chiffres = 1 alors LettresPrévalent
+      sinon si c > l alors RèglesConcordantes
+      sinon selon appréciation_priorité_entre_les_deux_règles :
+        -- Présent PrioritéAuxLettres : LettresPrévalent
+        -- Présent PrioritéÀLaMoindreSomme : MoindreSommePrévaut
+        -- Absent : RègleÀQualifier
+
+#[test]
+champ d'application TestMoindreSommeLettres:
+  définition MontantDuChèqueL131_10 de
+    date_d_application égal à |2005-12-31|
+    montants_en_lettres égal à [100 €; 80 €]
+    montants_en_chiffres égal à []
+    appréciation_priorité_entre_les_deux_règles égal à Absent
+  assertion montant_valable = Présent 80 €
+  assertion règle_appliquée = MoindreSommePrévaut
+
+#[test]
+champ d'application TestAmbiguitéPrioritéLettres:
+  définition MontantDuChèqueL131_10 de
+    date_d_application égal à |2005-12-31|
+    montants_en_lettres égal à [100 €; 90 €]
+    montants_en_chiffres égal à [50 €]
+    appréciation_priorité_entre_les_deux_règles égal à Présent PrioritéAuxLettres
+  assertion montant_valable = Présent 90 €
+  assertion règle_appliquée = LettresPrévalent
+```
+
+Points à vérifier avant intégration (non testé : je n'ai lancé aucun outil) :
+- Les noms de primitives (`est vide`, `minimum de`, `longueur de`), la syntaxe `selon` sur tuples, `#[test]` et `définition ... de` doivent être confirmés contre le compilateur Catala 1.3.2 (`catala Interpret` / `catala Test`).
+- La fiche est tronquée à la fin du candidat AMBIGUITE (« `mo` »). Le cas `C < L` sans appréciation est traité selon la formule donnée dans la consigne (`Absent`, `RègleÀQualifier`) ; je n'ai pas pu confirmer la rédaction exacte de la fiche sur ce point.
+- Les commentaires de citation sont tous `# LEGIARTI000006644484`, faute de constantes distinctes dans cette traduction.

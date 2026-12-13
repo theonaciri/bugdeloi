@@ -1,0 +1,85 @@
+#### Article L131-12|LEGIARTI000006644528
+
+Quiconque appose sa signature sur un chèque, comme représentant d'une personne pour laquelle il n'avait pas le pouvoir d'agir, est obligé lui-même en vertu du chèque et, s'il a payé, a les mêmes droits qu'aurait eus le prétendu représenté. Il en est de même du représentant qui a dépassé ses pouvoirs.
+
+Interface `ChequeSignatureSansPouvoirL131_12@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+# LEGIARTI000006644528
+déclaration énumération ChequeSignatureSansPouvoirL131_12Pouvoir:
+  -- PouvoirSuffisant
+  -- PouvoirAbsent
+  -- PouvoirDépassé
+  -- PouvoirIndéterminé
+
+# LEGIARTI000006644528
+déclaration énumération ChequeSignatureSansPouvoirL131_12Paiement:
+  -- PaiementEffectué
+  -- PaiementNonEffectué
+  -- PaiementIndéterminé
+
+# LEGIARTI000006644528
+déclaration énumération ChequeSignatureSansPouvoirL131_12Obligation:
+  -- ObligationÉtablie
+  -- ObligationÉcartée
+  -- ObligationHorsChamp
+  -- ObligationIndéterminée
+
+# LEGIARTI000006644528
+déclaration énumération ChequeSignatureSansPouvoirL131_12Droits:
+  -- DroitsSansObjet
+  -- AucunDroitParticulier
+  -- DroitsDuReprésenté
+  -- DroitsIndéterminés
+
+# LEGIARTI000006644528
+déclaration champ d'application ChequeSignatureSansPouvoirL131_12:
+  entrée date_d_application contenu date
+  entrée appréciation_signature_comme_représentant contenu booléen
+  entrée appréciation_pouvoir_pour_l_acte contenu ChequeSignatureSansPouvoirL131_12Pouvoir
+  entrée situation_du_paiement contenu ChequeSignatureSansPouvoirL131_12Paiement
+  résultat obligation_personnelle_du_signataire contenu ChequeSignatureSansPouvoirL131_12Obligation
+  résultat droits_du_signataire_ayant_payé contenu ChequeSignatureSansPouvoirL131_12Droits
+
+# LEGIARTI000006644528
+champ d'application ChequeSignatureSansPouvoirL131_12:
+  assertion date_d_application >= |2005-12-31|
+
+  # LEGIARTI000006644528, alinéa 1, première phrase
+  définition obligation_personnelle_du_signataire égal à
+    si non appréciation_signature_comme_représentant
+    alors ChequeSignatureSansPouvoirL131_12Obligation.ObligationHorsChamp
+    sinon si appréciation_pouvoir_pour_l_acte = ChequeSignatureSansPouvoirL131_12Pouvoir.PouvoirSuffisant
+    alors ChequeSignatureSansPouvoirL131_12Obligation.ObligationÉcartée
+    sinon si appréciation_pouvoir_pour_l_acte = ChequeSignatureSansPouvoirL131_12Pouvoir.PouvoirAbsent
+         ou appréciation_pouvoir_pour_l_acte = ChequeSignatureSansPouvoirL131_12Pouvoir.PouvoirDépassé
+    alors ChequeSignatureSansPouvoirL131_12Obligation.ObligationÉtablie
+    sinon ChequeSignatureSansPouvoirL131_12Obligation.ObligationIndéterminée
+
+  # LEGIARTI000006644528, alinéa 1, seconde phrase et alinéa 2
+  définition droits_du_signataire_ayant_payé égal à
+    si obligation_personnelle_du_signataire = ChequeSignatureSansPouvoirL131_12Obligation.ObligationIndéterminée
+    alors ChequeSignatureSansPouvoirL131_12Droits.DroitsIndéterminés
+    sinon si obligation_personnelle_du_signataire = ChequeSignatureSansPouvoirL131_12Obligation.ObligationÉcartée
+         ou obligation_personnelle_du_signataire = ChequeSignatureSansPouvoirL131_12Obligation.ObligationHorsChamp
+    alors ChequeSignatureSansPouvoirL131_12Droits.DroitsSansObjet
+    sinon si situation_du_paiement = ChequeSignatureSansPouvoirL131_12Paiement.PaiementEffectué
+    alors ChequeSignatureSansPouvoirL131_12Droits.DroitsDuReprésenté
+    sinon si situation_du_paiement = ChequeSignatureSansPouvoirL131_12Paiement.PaiementNonEffectué
+    alors ChequeSignatureSansPouvoirL131_12Droits.AucunDroitParticulier
+    sinon ChequeSignatureSansPouvoirL131_12Droits.DroitsIndéterminés
+```
+
+```catala
+# LEGIARTI000006644528, cas de test : représentant sans pouvoir ayant payé
+#[test]
+champ d'application TestSignatureSansPouvoirPayée:
+  définition ChequeSignatureSansPouvoirL131_12.date_d_application égal à |2006-01-15|
+  définition ChequeSignatureSansPouvoirL131_12.appréciation_signature_comme_représentant égal à vrai
+  définition ChequeSignatureSansPouvoirL131_12.appréciation_pouvoir_pour_l_acte égal à ChequeSignatureSansPouvoirL131_12Pouvoir.PouvoirAbsent
+  définition ChequeSignatureSansPouvoirL131_12.situation_du_paiement égal à ChequeSignatureSansPouvoirL131_12Paiement.PaiementEffectué
+  assertion ChequeSignatureSansPouvoirL131_12.obligation_personnelle_du_signataire = ChequeSignatureSansPouvoirL131_12Obligation.ObligationÉtablie
+  assertion ChequeSignatureSansPouvoirL131_12.droits_du_signataire_ayant_payé = ChequeSignatureSansPouvoirL131_12Droits.DroitsDuReprésenté
+```
+
+Note : ce fichier n'a pas été compilé avec Catala 1.3.2 (aucun outil lancé). La syntaxe française des tests, des `définition` dans un bloc `#[test]` et des comparaisons d'énumérations (`=`, `ou`, `non`) doit être vérifiée avec `catala` avant intégration.

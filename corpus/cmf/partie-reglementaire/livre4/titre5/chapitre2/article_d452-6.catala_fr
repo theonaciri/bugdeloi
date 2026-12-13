@@ -1,0 +1,132 @@
+#### Article D452-6|LEGIARTI000006641291
+
+La décision d'agrément ou de refus est notifiée dans un délai de six mois à compter de la délivrance du récépissé. Les décisions de refus doivent être motivées.
+
+Interface `NotificationDécisionAgrémentD452_6@v1`. Version applicable à compter du 2005-09-28, sans date de fin connue.
+
+```catala
+déclaration énumération NotificationDécisionAgrémentD452_6Décision:
+  -- Agrément
+  -- Refus
+  -- AucuneDécision
+
+déclaration énumération NotificationDécisionAgrémentD452_6Notification:
+  -- Notifiée contenu date
+  -- NonNotifiée
+  -- DateInconnue
+
+déclaration énumération NotificationDécisionAgrémentD452_6MotivationReçue:
+  -- MotivationÉtablie
+  -- MotivationAbsente
+  -- MotivationNonÉtablie
+
+déclaration énumération NotificationDécisionAgrémentD452_6ÉtatDuDélai:
+  -- DansLeDélai
+  -- HorsDélai
+  -- DélaiEnCours
+  -- ÉtatDuDélaiÀQualifier
+
+déclaration énumération NotificationDécisionAgrémentD452_6Motivation:
+  -- Motivée
+  -- NonMotivée
+  -- SansObjet
+  -- MotivationÀQualifier
+
+déclaration champ d'application NotificationDécisionAgrémentD452_6:
+  entrée date_d_application contenu date
+  entrée date_du_récépissé contenu date
+  entrée décision contenu NotificationDécisionAgrémentD452_6Décision
+  entrée notification contenu NotificationDécisionAgrémentD452_6Notification
+  entrée motivation_reçue contenu NotificationDécisionAgrémentD452_6MotivationReçue
+  entrée date_d_observation contenu date
+  entrée appréciation_prolongation_si_échéance_non_ouvrable contenu booléen
+  entrée jours_non_ouvrables contenu liste de date
+  résultat date_limite_de_notification contenu date
+  résultat état_du_délai_de_notification contenu NotificationDécisionAgrémentD452_6ÉtatDuDélai
+  résultat motivation_du_refus contenu NotificationDécisionAgrémentD452_6Motivation
+
+# LEGIARTI000006641291
+règle délai_en_mois contenu entier égal 6
+
+champ d'application NotificationDécisionAgrémentD452_6:
+  assertion date_d_application >= |2005-09-28|
+
+  # Six mois de calendrier : mois = mois du récépissé + 6, jour borné au dernier jour du mois cible
+  règle mois_brut contenu entier égal date_to_month(date_du_récépissé) +@ délai_en_mois -@ 1
+  règle année_échéance contenu entier égal date_to_year(date_du_récépissé) +@ mois_brut /@ 12
+  règle mois_échéance contenu entier égal mois_brut %@ 12 +@ 1
+  règle bissextile contenu booléen égal
+    (année_échéance %@ 4 =@ 0 et non (année_échéance %@ 100 =@ 0)) ou année_échéance %@ 400 =@ 0
+  règle jours_du_mois contenu entier égal
+    si mois_échéance =@ 2 alors (si bissextile alors 29 sinon 28)
+    sinon si mois_échéance =@ 4 ou mois_échéance =@ 6 ou mois_échéance =@ 9 ou mois_échéance =@ 11 alors 30
+    sinon 31
+  règle jour_échéance contenu entier égal
+    si date_to_day(date_du_récépissé) <=@ jours_du_mois alors date_to_day(date_du_récépissé) sinon jours_du_mois
+  règle échéance contenu date égal date_of_numbers(année_échéance, mois_échéance, jour_échéance)
+
+  # Report : la liste reçue fixe seule le caractère non ouvrable ; le report n'a lieu que si l'appréciation le prévoit
+  règle échéance_non_ouvrable contenu booléen égal
+    existe j dans jours_non_ouvrables tel que date_to_int(j) =@ date_to_int(échéance)
+  règle jour_1_ouvrable contenu booléen égal
+    non (existe j dans jours_non_ouvrables tel que date_to_int(j) =@ date_to_int(échéance) +@ 1)
+  règle jour_2_ouvrable contenu booléen égal
+    non (existe j dans jours_non_ouvrables tel que date_to_int(j) =@ date_to_int(échéance) +@ 2)
+  règle jour_3_ouvrable contenu booléen égal
+    non (existe j dans jours_non_ouvrables tel que date_to_int(j) =@ date_to_int(échéance) +@ 3)
+  règle décalage_report contenu entier égal
+    si jour_1_ouvrable alors 1 sinon si jour_2_ouvrable alors 2 sinon si jour_3_ouvrable alors 3 sinon 4
+  règle échéance_effective_int contenu entier égal
+    date_to_int(échéance) +@
+    (si échéance_non_ouvrable et appréciation_prolongation_si_échéance_non_ouvrable alors décalage_report sinon 0)
+
+  définition date_limite_de_notification égal échéance
+
+  définition état_du_délai_de_notification égal
+    selon notification sous forme
+    -- Notifiée contenu d :
+        si date_to_int(d) <=@ échéance_effective_int alors DansLeDélai sinon HorsDélai
+    -- NonNotifiée :
+        si date_to_int(date_d_observation) <=@ échéance_effective_int alors DélaiEnCours sinon HorsDélai
+    -- DateInconnue :
+        ÉtatDuDélaiÀQualifier
+
+  # La présence de la motivation est jugée ici, pas sa suffisance
+  définition motivation_du_refus égal
+    selon décision sous forme
+    -- Agrément : SansObjet
+    -- AucuneDécision : SansObjet
+    -- Refus :
+        selon motivation_reçue sous forme
+        -- MotivationÉtablie : Motivée
+        -- MotivationAbsente : NonMotivée
+        -- MotivationNonÉtablie : MotivationÀQualifier
+
+# LEGIARTI000006641291
+#[test]
+champ d'application TestNotificationHorsDélaiSansReport:
+  définition date_d_application égal |2005-09-28|
+  définition date_du_récépissé égal |2026-08-31|
+  définition décision égal Refus
+  définition notification égal Notifiée contenu |2027-03-01|
+  définition motivation_reçue égal MotivationAbsente
+  définition date_d_observation égal |2027-03-01|
+  définition appréciation_prolongation_si_échéance_non_ouvrable égal faux
+  définition jours_non_ouvrables égal [ |2027-02-28| ]
+  assertion date_limite_de_notification = |2027-02-28|
+  assertion état_du_délai_de_notification = HorsDélai
+  assertion motivation_du_refus = NonMotivée
+
+#[test]
+champ d'application TestNotificationDansLeDélaiAvecReport:
+  définition date_d_application égal |2005-09-28|
+  définition date_du_récépissé égal |2026-08-31|
+  définition décision égal Refus
+  définition notification égal Notifiée contenu |2027-03-01|
+  définition motivation_reçue égal MotivationÉtablie
+  définition date_d_observation égal |2027-03-01|
+  définition appréciation_prolongation_si_échéance_non_ouvrable égal vrai
+  définition jours_non_ouvrables égal [ |2027-02-28| ]
+  assertion état_du_délai_de_notification = DansLeDélai
+  assertion motivation_du_refus = Motivée
+```

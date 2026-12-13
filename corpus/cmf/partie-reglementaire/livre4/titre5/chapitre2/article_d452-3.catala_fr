@@ -1,0 +1,59 @@
+#### Article D452-3|LEGIARTI000006641267
+
+L'agrément est accordé par le préfet du département dans lequel l'association a son siège, après avis du ministère public et de l'Autorité des marchés financiers. Il est publié au Journal officiel de la République française. L'avis du ministère public est donné par le procureur général près la cour d'appel dans le ressort de laquelle l'association a son siège. L'agrément est accordé pour trois années. Il est renouvelable dans les mêmes conditions que l'agrément initial.
+
+Interface `ValiditéAgrémentAssociationInvestisseurs@v1`. Version applicable à compter du 2005-09-28, sans date de fin connue.
+
+```catala
+# Article D452-3 (LEGIARTI000006641267) : l'agrément est accordé pour trois années.
+déclaration constante durée_agrément_années contenu entier égal à 3
+
+déclaration énumération ValiditéAgrémentAssociationInvestisseursÉtat:
+  -- PasEncoreAccordé
+  -- EnVigueur
+  -- Expiré
+
+déclaration champ d'application ValiditéAgrémentAssociationInvestisseurs:
+  entrée date_d_application contenu date
+  entrée date_d_octroi contenu date
+  entrée dates_de_renouvellement contenu liste de date
+  entrée date_d_observation contenu date
+  résultat date_d_expiration contenu optionnel de date
+  résultat état_à_la_date_d_observation contenu ValiditéAgrémentAssociationInvestisseursÉtat
+
+  assertion date_d_application >= |2005-09-28|
+
+  # Article D452-3 (LEGIARTI000006641267) : renouvellement dans les mêmes conditions que l'agrément initial ; seuls les renouvellements datés au plus tard à l'observation sont pris en compte.
+  définition dates_retenues égal à
+    filtrer dates_de_renouvellement avec (fonction d -> d <= date_d_observation)
+
+  # Article D452-3 (LEGIARTI000006641267) : le dernier acte intervenu au plus tard à l'observation détermine l'échéance (octroi ou renouvellement + trois années, borne exclue).
+  définition dernier_acte égal à
+    maximum (liste de date_d_octroi ++ dates_retenues)
+
+  définition date_d_expiration égal à
+    si date_d_octroi > date_d_observation alors absent
+    sinon si liste vide dates_retenues
+      alors Date.ajout_arrondi_inférieur(date_d_octroi, durée_agrément_années, année)
+      sinon Date.ajout_arrondi_inférieur(dernier_acte, durée_agrément_années, année)
+
+  définition état_à_la_date_d_observation égal à
+    si date_d_octroi > date_d_observation alors PasEncoreAccordé
+    sinon si date_d_observation < date_d_expiration alors EnVigueur
+    sinon Expiré
+
+#[test]
+déclaration champ d'application TestAvantOctroi:
+  résultat résultat contenu ValiditéAgrémentAssociationInvestisseurs
+
+  définition résultat égal à ValiditéAgrémentAssociationInvestisseurs avec {
+    -- date_d_application: |2005-09-28|
+    -- date_d_octroi: |2024-03-01|
+    -- dates_de_renouvellement: []
+    -- date_d_observation: |2024-02-15|
+  }
+
+  assertion résultat.état_à_la_date_d_observation = PasEncoreAccordé
+```
+
+Point à vérifier avant intégration : la fiche suppose une fonction `Date.ajout_arrondi_inférieur` et des opérateurs de liste (`filtrer`, `maximum`, `liste vide`) dont je n'ai pas confirmé les noms exacts dans Catala 1.3.2. Le fichier n'a pas été compilé ; lancez `catala` dessus pour valider la syntaxe et les noms de fonctions.
