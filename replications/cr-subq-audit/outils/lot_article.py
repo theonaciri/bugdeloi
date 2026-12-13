@@ -6,7 +6,8 @@ def charger(nom, chemin):
     src = open(chemin, encoding='utf-8').read().replace('/tmp/', W + '/'); m = type(sys)(nom); m.__file__ = chemin
     sys.modules[nom] = m; exec(compile(src, chemin, 'exec'), m.__dict__); return m
 def clerk(src, sous):
-    d = f'{W}/{sous}'; shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    # Même dossier d'un mutant à l'autre : la bibliothèque standard n'est compilée qu'une fois.
+    d = f'{W}/{sous}'; os.makedirs(d, exist_ok=True)
     open(f'{d}/clerk.toml', 'w').close(); open(f'{d}/' + os.path.basename(art['file']), 'w').write(src)
     e = dict(os.environ); e.pop('CLERK_BUILD_DIR', None)
     return subprocess.run(['clerk', 'test', '.'], cwd=d, capture_output=True, text=True, env=e)
