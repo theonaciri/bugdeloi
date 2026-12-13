@@ -18,6 +18,9 @@ recommencer coûte bien plus de temps que les contrôles eux-mêmes.
 4. **Délais** : le jour d'un acte n'est pas le jour où on l'évalue. « Pas encore fait » n'est pas « fait à temps ».
 5. **Bornes** : juste avant, exactement et juste après chaque seuil ; la veille, le jour et le lendemain de chaque
    date ; un cas où chaque plafond s'applique. Chaque exclusion se teste seule, avec un scénario possible.
+   Vérifie par calcul, jamais de mémoire, le jour de la semaine d'une date (`bun -e 'console.log(new
+   Date("2007-06-27").toLocaleDateString("fr", { weekday: "long" }))'`). Un envoi « hors délai » a une date
+   postérieure au délai.
 6. **Rien d'ajouté** : ni borne, ni plafond, ni condition que le texte ou la fiche n'énonce. L'arrondi porte sur le
    total exact, sauf si le texte dit autre chose.
 7. **Aucune entrée circulaire** : n'exige jamais le fait juridique que l'article sert à décider.
