@@ -130,6 +130,20 @@ définition fin égal à
 assertion x.issue = Expire contenu |2027-01-15|
 ```
 
+**Calcul de proche en proche** : quand chaque élément dépend du précédent (incidents successifs, dernière option
+connue, solde), `combine` parcourt la liste dans l'ordre et porte un état, au besoin une structure :
+
+```catala
+# Un rejet plus de 30 jours après le premier rejet de l'incident en ouvre un autre. La liste est triée.
+combine tout r parmi rejets
+dans s initialement Suivi { -- début: |1900-01-01| -- incidents: 0 }
+avec (si s.incidents = 0 ou r - s.début > 30 jour alors
+  Suivi { -- début: r -- incidents: s.incidents + 1 }
+sinon s)
+```
+
+Sur une liste vide, le résultat est l'état initial. Modèle : CGI 100 bis.
+
 **Précédence** : `Argent.somme de` et `transforme … en` s’étendent jusqu’à la fin de l’expression. Mets des
 parenthèses avant une comparaison, sinon Catala compare à l’intérieur :
 `(Argent.somme de (transforme chaque r parmi l en r.montant)) = 1 000 €`.
