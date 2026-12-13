@@ -1,0 +1,69 @@
+#### Article R512-10|LEGIARTI000006684545
+
+Les directeurs reçoivent, à l'exclusion de tout pourcentage sur les bénéfices ou les opérations, un traitement fixe approuvé par l'organe central du Crédit agricole. Une gratification exceptionnelle peut, chaque année, suivant les services, leur être accordée par le conseil d'administration après approbation de l'organe central du Crédit agricole.
+
+Interface `RemunerationDirecteurCreditAgricole@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+Déclaration reprise à l'identique de la fiche N1 :
+
+```catala
+déclaration champ d'application RemunerationDirecteurCreditAgricole:
+  entrée date_d_application contenu date
+  entrée traitement_fixe contenu argent
+  entrée taux_sur_benefices_ou_operations contenu décimal
+  entrée montant_gratification_envisagee contenu argent
+  entrée appreciation_services_rendus contenu booléen
+  entrée decision_conseil_administration contenu booléen
+  entrée approbation_traitement_par_organe_central contenu booléen
+  entrée approbation_gratification_par_organe_central contenu booléen
+  résultat remuneration_conforme contenu booléen
+  résultat traitement_verse contenu optionnel de argent
+  résultat gratification_accordee contenu argent
+```
+
+Définition du champ d'application, avec la règle de version et les règles de calcul :
+
+```catala
+champ d'application RemunerationDirecteurCreditAgricole:
+  assertion date_d_application >= |2005-08-25|
+
+  # LEGIARTI000006684545
+  définition remuneration_conforme égal à
+    taux_sur_benefices_ou_operations = 0
+
+  # LEGIARTI000006684545
+  définition traitement_verse égal à
+    si approbation_traitement_par_organe_central
+    alors Présent traitement_fixe
+    sinon Absent
+
+  # LEGIARTI000006684545
+  définition gratification_accordee égal à
+    si decision_conseil_administration
+       et approbation_gratification_par_organe_central
+       et appreciation_services_rendus
+    alors montant_gratification_envisagee
+    sinon 0 €
+```
+
+Test :
+
+```catala
+#[test]
+champ d'application TestRemunerationDirecteurCreditAgricole:
+  définition RemunerationDirecteurCreditAgricole.date_d_application égal à |2006-01-01|
+  définition RemunerationDirecteurCreditAgricole.traitement_fixe égal à 50000 €
+  définition RemunerationDirecteurCreditAgricole.taux_sur_benefices_ou_operations égal à 0
+  définition RemunerationDirecteurCreditAgricole.montant_gratification_envisagee égal à 5000 €
+  définition RemunerationDirecteurCreditAgricole.appreciation_services_rendus égal à vrai
+  définition RemunerationDirecteurCreditAgricole.decision_conseil_administration égal à vrai
+  définition RemunerationDirecteurCreditAgricole.approbation_traitement_par_organe_central égal à vrai
+  définition RemunerationDirecteurCreditAgricole.approbation_gratification_par_organe_central égal à faux
+
+  assertion RemunerationDirecteurCreditAgricole.remuneration_conforme
+  assertion RemunerationDirecteurCreditAgricole.gratification_accordee = 0 €
+```
+
+Points à vérifier avant livraison :
+- Je n'ai pas pu compiler ce code : la syntaxe française exacte de Catala 1.3.2 (notamment `optionnel de`, `Présent`/`Absent`, l'appel de champ d'application dans le test et les constantes) doit être validée avec `catala` avant de publier.
+- La clause « peut » (pouvoir discrétionnaire du conseil) n'est pas modélisable autrement que par le booléen `decision_conseil_administration` : c'est ce que fait la règle de `gratification_accordee`.

@@ -1,0 +1,87 @@
+#### Article R518-12|LEGIARTI000006685175
+
+Dans le second mois de l'année qui suit chaque exercice, le directeur général fait adresser aux administrateurs et établissements pour lesquels la Caisse des dépôts et consignations est chargée de faire des recettes et des dépenses le compte annuel des opérations concernant chaque administration et établissement. Ces comptes doivent être renvoyés dans le mois suivant au directeur général, après avoir été arrêtés par lesdits établissements et administrations. Ils sont joints au compte général de la Caisse des dépôts et consignations.
+
+Interface `ComptesAnnuelsCaisseDépôts@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération ComptesAnnuelsCaisseDépôtsLectureDuDélai:
+  -- MoisCivilSuivant
+  -- UnMoisAprèsLEnvoi
+
+déclaration énumération ComptesAnnuelsCaisseDépôtsLectureDeLAnnéeQuiSuit:
+  -- AnnéeCivileSuivante
+  -- DouzeMoisAprèsLaClôture
+
+déclaration énumération ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi:
+  -- Déterminée contenu date
+  -- ÀQualifier
+
+déclaration énumération ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi:
+  -- Déterminée contenu date
+  -- EnvoiInconnu
+  -- ÀQualifier
+
+déclaration champ d'application ComptesAnnuelsCaisseDépôts:
+  entrée date_d_application contenu date
+  entrée date_de_clôture_de_l_exercice contenu date
+  entrée date_d_envoi_aux_administrateurs contenu optionnel de date
+  # TODO juridique : « l'année qui suit » peut s'entendre de l'année civile suivante ou des douze mois qui suivent la clôture de l'exercice.
+  entrée appréciation_lecture_de_l_année_qui_suit contenu optionnel de ComptesAnnuelsCaisseDépôtsLectureDeLAnnéeQuiSuit
+  entrée appréciation_lecture_du_mois_suivant contenu optionnel de ComptesAnnuelsCaisseDépôtsLectureDuDélai
+  résultat date_limite_d_envoi contenu ComptesAnnuelsCaisseDépôtsDateLimiteDEnvoi
+  résultat date_limite_de_renvoi contenu ComptesAnnuelsCaisseDépôtsDateLimiteDeRenvoi
+```
+
+```catala
+champ d'application ComptesAnnuelsCaisseDépôts:
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R518-12 : « dans le second mois de l'année qui suit chaque exercice »
+  # lecture AnnéeCivileSuivante : dernier jour de février de l'année civile suivant la clôture
+  # lecture DouzeMoisAprèsLaClôture : dernier jour du deuxième mois après la clôture
+  # TODO technique : les helpers de calendrier (dernier_jour_de_février_de, dernier_jour_du_mois_après, un_mois_après) sont à fournir ou à vérifier contre le module Dates de Catala 1.3.2.
+  définition date_limite_d_envoi égal à
+    selon appréciation_lecture_de_l_année_qui_suit sous forme
+    -- Présent lecture :
+      selon lecture sous forme
+      -- AnnéeCivileSuivante :
+        Déterminée (dernier_jour_de_février_de (année_de date_de_clôture_de_l_exercice + 1))
+      -- DouzeMoisAprèsLaClôture :
+        Déterminée (dernier_jour_du_mois_après date_de_clôture_de_l_exercice 2)
+    -- Absent :
+      si dernier_jour_de_février_de (année_de date_de_clôture_de_l_exercice + 1)
+         = dernier_jour_du_mois_après date_de_clôture_de_l_exercice 2
+      alors Déterminée (dernier_jour_de_février_de (année_de date_de_clôture_de_l_exercice + 1))
+      sinon ÀQualifier
+
+  # Article R518-12 : « renvoyés dans le mois suivant au directeur général »
+  # lecture MoisCivilSuivant : dernier jour du mois civil qui suit le mois de l'envoi
+  # lecture UnMoisAprèsLEnvoi : même quantième un mois plus tard, ramené au dernier jour du mois si besoin
+  # Le renvoi suit l'arrêté des comptes : la date d'arrêté n'est pas une entrée et ne fixe aucun terme.
+  définition date_limite_de_renvoi égal à
+    selon date_d_envoi_aux_administrateurs sous forme
+    -- Absent : EnvoiInconnu
+    -- Présent envoi :
+      selon appréciation_lecture_du_mois_suivant sous forme
+      -- Présent lecture :
+        selon lecture sous forme
+        -- MoisCivilSuivant : Déterminée (dernier_jour_du_mois_après envoi 1)
+        -- UnMoisAprèsLEnvoi : Déterminée (un_mois_après envoi)
+      -- Absent :
+        si dernier_jour_du_mois_après envoi 1 = un_mois_après envoi
+        alors Déterminée (un_mois_après envoi)
+        sinon ÀQualifier
+
+#[test]
+champ d'application TestRenvoiUnMoisAprèsLEnvoi:
+  définition ComptesAnnuelsCaisseDépôts.date_d_application égal à |2005-08-25|
+  définition ComptesAnnuelsCaisseDépôts.date_de_clôture_de_l_exercice égal à |2025-06-30|
+  définition ComptesAnnuelsCaisseDépôts.date_d_envoi_aux_administrateurs égal à Présent |2026-02-10|
+  définition ComptesAnnuelsCaisseDépôts.appréciation_lecture_de_l_année_qui_suit égal à Présent AnnéeCivileSuivante
+  définition ComptesAnnuelsCaisseDépôts.appréciation_lecture_du_mois_suivant égal à Présent UnMoisAprèsLEnvoi
+  assertion ComptesAnnuelsCaisseDépôts.date_limite_d_envoi = Déterminée |2026-02-28|
+  assertion ComptesAnnuelsCaisseDépôts.date_limite_de_renvoi = Déterminée |2026-03-10|
+```
+
+Points à vérifier avant compilation : la syntaxe `Présent`/`Absent` des contenus optionnels, et les helpers de calendrier (`dernier_jour_de_février_de`, `dernier_jour_du_mois_après`, `un_mois_après`, `année_de`) qui ne sont pas encore définis. Je n'ai pas compilé ce fichier avec Catala 1.3.2.

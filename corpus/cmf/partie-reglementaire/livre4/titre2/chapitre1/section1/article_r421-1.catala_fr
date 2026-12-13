@@ -1,0 +1,62 @@
+#### Article R421-1|LEGIARTI000006684348
+
+Lorsqu'elle a désigné un mandataire sans procédure contradictoire, conformément aux dispositions du troisième alinéa de l'article L. 421-3, l'Autorité des marchés financiers en avertit immédiatement l'entreprise de marché et dispose alors d'un délai de trois mois pour faire connaître sa décision de confirmer cette mesure selon une procédure contradictoire définie par décret. La mesure provisoire cesse de produire ses effets, si elle n'a pas été confirmée dans ce délai de trois mois.
+
+Interface `MesureProvisoireAmfR421_1@v1`. Version applicable à compter du 2007-11-01, sans date de fin connue.
+
+```catala
+déclaration champ d'application MesureProvisoireAmfR421_1:
+  entrée date_d_application contenu date
+  entrée date_désignation_du_mandataire contenu date
+  entrée date_confirmation_par_l_amf contenu optionnel de date
+  entrée appréciation_dernier_jour_du_délai_inclus contenu booléen
+  résultat date_limite_de_confirmation contenu date
+  résultat confirmation_intervenue_dans_le_délai contenu booléen
+  résultat mesure_provisoire_cesse_de_produire_ses_effets contenu booléen
+```
+
+```catala
+champ d'application MesureProvisoireAmfR421_1:
+  # Article R421-1, précondition de version (applicable à compter du 2007-11-01)
+  assertion date_d_application >= |2007-11-01|
+
+  # Article R421-1, première phrase : délai de trois mois, de quantième à quantième
+  définition date_limite_de_confirmation égal à
+    date_désignation_du_mandataire +@ 3 mois
+
+  # Article R421-1, première phrase : confirmation dans le délai
+  # (le dernier jour est inclus ou exclu selon l'entrée reçue, cf. Candidat AMBIGUITE)
+  définition confirmation_intervenue_dans_le_délai égal à
+    selon date_confirmation_par_l_amf sauf
+    | Présent d alors
+        si appréciation_dernier_jour_du_délai_inclus
+        alors d <= date_limite_de_confirmation
+        sinon d < date_limite_de_confirmation
+    | Absent alors faux
+
+  # Article R421-1, seconde phrase : la mesure cesse de produire ses effets
+  # si elle n'a pas été confirmée dans le délai de trois mois
+  définition mesure_provisoire_cesse_de_produire_ses_effets égal à
+    si confirmation_intervenue_dans_le_délai alors faux
+    sinon
+      si appréciation_dernier_jour_du_délai_inclus
+      alors date_d_application > date_limite_de_confirmation
+      sinon date_d_application >= date_limite_de_confirmation
+```
+
+```catala
+#[test]
+champ d'application TestConfirmationLeDernierJourInclus:
+  # Article R421-1, cas daté du Candidat AMBIGUITE : désignation le 2026-01-15,
+  # confirmation le 2026-04-15, dernier jour inclus
+  définition MesureProvisoireAmfR421_1.date_d_application égal à |2026-04-15|
+  définition MesureProvisoireAmfR421_1.date_désignation_du_mandataire égal à |2026-01-15|
+  définition MesureProvisoireAmfR421_1.date_confirmation_par_l_amf égal à Présent |2026-04-15|
+  définition MesureProvisoireAmfR421_1.appréciation_dernier_jour_du_délai_inclus égal à vrai
+
+  assertion MesureProvisoireAmfR421_1.date_limite_de_confirmation = |2026-04-15|
+  assertion MesureProvisoireAmfR421_1.confirmation_intervenue_dans_le_délai
+  assertion MesureProvisoireAmfR421_1.mesure_provisoire_cesse_de_produire_ses_effets = faux
+```
+
+Points à vérifier avant publication : la syntaxe exacte de l'addition de trois mois (`+@ 3 mois`), la forme des constantes et la syntaxe des tests `#[test]` doivent être contrôlées avec le compilateur Catala 1.3.2, car je n'ai pas pu les exécuter ici.

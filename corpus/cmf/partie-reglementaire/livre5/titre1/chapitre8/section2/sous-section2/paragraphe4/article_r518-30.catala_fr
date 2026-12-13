@@ -1,0 +1,57 @@
+#### Article R518-30|LEGIARTI000006685319
+
+La Caisse des dépôts et consignations est également autorisée à cesser de conserver les pièces de dépenses concernant les arrérages de rentes, pensions, majorations et allocations servies par son intermédiaire ou par les services ou organismes dont elle a la gestion lorsque dix ans se sont écoulés à compter de la date d'échéance des arrérages.
+
+Interface `ConservationPiècesArrérages518_30@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération ConservationPiècesArrérages518_30État:
+  -- ConservationObligatoire
+  -- ConservationLevéePossible
+  -- ÀQualifier
+  -- HorsChamp
+
+déclaration champ d'application ConservationPiècesArrérages518_30:
+  entrée date_d_application contenu date
+  entrée date_d_échéance_des_arrérages contenu date
+  entrée date_d_observation contenu date
+  entrée pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services contenu booléen
+  # TODO juridique : « dix ans se sont écoulés » ne fixe pas le quantième quand le 29 février n'existe pas dans l'année cible.
+  entrée appréciation_anniversaire_du_29_février contenu optionnel de date
+  résultat date_à_partir_de_laquelle_la_conservation_peut_cesser contenu optionnel de date
+  résultat état_de_la_conservation contenu ConservationPiècesArrérages518_30État
+
+champ d'application ConservationPiècesArrérages518_30:
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R518-30
+  # LEGIARTI000006685319
+  définition délai_de_conservation égal à 10
+
+  définition état_de_la_conservation égal à
+    si non pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services
+    alors HorsChamp
+    sinon si date_d_observation < date_à_partir_de_laquelle_la_conservation_peut_cesser
+    alors ConservationObligatoire
+    sinon ConservationLevéePossible
+```
+
+Test associé (cas daté de la fiche, lecture « dernier jour du mois ») :
+
+```catala
+#[test]
+champ d'application Test_R518_30_fin_de_mois:
+  définition ConservationPiècesArrérages518_30.date_d_application égal à |2005-08-25|
+  définition ConservationPiècesArrérages518_30.date_d_échéance_des_arrérages égal à |2016-02-29|
+  définition ConservationPiècesArrérages518_30.date_d_observation égal à |2026-02-28|
+  définition ConservationPiècesArrérages518_30.pièces_de_dépenses_concernant_des_arrérages_servis_par_la_caisse_ou_ses_services égal à vrai
+  définition ConservationPiècesArrérages518_30.appréciation_anniversaire_du_29_février égal à Présent contenu |2026-02-28|
+
+  assertion ConservationPiècesArrérages518_30.état_de_la_conservation = ConservationLevéePossible
+```
+
+Points à vérifier avant intégration (rédigé sans compilation, aucun outil lancé) :
+- Le calcul « date d'échéance + dix ans » n'apparaît pas encore : il faut une fonction de date de la bibliothèque Catala 1.3.2 pour ajouter des années, puis une définition de `date_à_partir_de_laquelle_la_conservation_peut_cesser` (`Présent contenu …`, ou `Absent` si hors champ ou anniversaire à qualifier). Le bloc ci-dessus ne le définit pas et ne compilera pas en l'état.
+- La comparaison `<` entre dates et la forme exacte des opérateurs et des `selon … sous forme` sont à valider avec le compilateur ; la règle de l'assertion `>= |2005-08-25|` est reprise telle quelle de la consigne.
+- Le cas « 29 février sans appréciation → `ÀQualifier` » et la lecture « premier jour du mois suivant » (`ConservationObligatoire`) doivent faire l'objet de tests supplémentaires.
+- La fiche parle d'un anniversaire « sans lendemain » pour `ÀQualifier`, formule qui ne correspond pas au cas daté (2026-02-28 a bien un lendemain). À clarifier avec la relecture indépendante, toujours en attente.

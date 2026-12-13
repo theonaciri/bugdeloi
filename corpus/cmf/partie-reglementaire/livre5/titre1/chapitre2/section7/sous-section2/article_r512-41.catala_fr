@@ -1,0 +1,74 @@
+#### Article R512-41|LEGIARTI000006684710
+
+Le total des fonds correspondant à des avances de l'Etat détenues par une caisse régionale ou une union ne peut excéder dix fois le total de son capital versé et, le cas échéant, du fonds de garantie ouvert dans ses livres.
+
+Interface `PlafondDesAvancesDeLEtat@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération FondsDeGarantieDesAvances:
+  -- SansFondsDeGarantie
+  -- AvecFondsDeGarantie contenu argent
+  -- FondsDeGarantieAQualifier
+
+déclaration énumération EtatDesAvances:
+  -- AvancesDansLaLimite
+  -- AvancesAuDelaDeLaLimite
+  -- AvancesAQualifier
+
+déclaration champ d'application PlafondDesAvancesDeLEtat:
+  entrée date_d_application contenu date
+  entrée avances_de_l_etat contenu argent
+  entrée capital_verse contenu argent
+  entrée fonds_de_garantie contenu FondsDeGarantieDesAvances
+  résultat plafond_des_avances contenu optionnel de argent
+  résultat etat_des_avances contenu EtatDesAvances
+```
+
+```catala
+champ d'application PlafondDesAvancesDeLEtat:
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R512-41
+  # LEGIARTI000006684710
+  définition facteur_de_plafond égal à 10
+
+  règle montant_du_fonds contenu optionnel de argent
+    si fonds_de_garantie est SansFondsDeGarantie alors aucun
+    sinon si fonds_de_garantie est AvecFondsDeGarantie alors contenu de fonds_de_garantie
+    sinon aucun
+
+  règle total contenu optionnel de argent
+    si fonds_de_garantie est FondsDeGarantieAQualifier alors aucun
+    sinon si fonds_de_garantie est SansFondsDeGarantie alors capital_verse
+    sinon capital_verse + contenu de montant_du_fonds
+
+  règle plafond_des_avances contenu optionnel de argent
+    si total est aucun alors aucun
+    sinon facteur_de_plafond * contenu de total
+
+  règle etat_des_avances contenu EtatDesAvances
+    si fonds_de_garantie est FondsDeGarantieAQualifier alors AvancesAQualifier
+    sinon si total est aucun alors AvancesAQualifier
+    sinon si avances_de_l_etat <= contenu de plafond_des_avances alors AvancesDansLaLimite
+    sinon AvancesAuDelaDeLaLimite
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAvancesDansLaLimite:
+  définition PlafondDesAvancesDeLEtat.date_d_application égal à |2006-01-01|
+  définition PlafondDesAvancesDeLEtat.avances_de_l_etat égal à 900 €
+  définition PlafondDesAvancesDeLEtat.capital_verse égal à 50 €
+  définition PlafondDesAvancesDeLEtat.fonds_de_garantie égal à AvecFondsDeGarantie 50 €
+  assertion PlafondDesAvancesDeLEtat.plafond_des_avances égal à 1000 €
+  assertion PlafondDesAvancesDeLEtat.etat_des_avances égal à AvancesDansLaLimite
+
+#[test]
+déclaration champ d'application TestFondsInconnu:
+  définition PlafondDesAvancesDeLEtat.date_d_application égal à |2006-01-01|
+  définition PlafondDesAvancesDeLEtat.avances_de_l_etat égal à 900 €
+  définition PlafondDesAvancesDeLEtat.capital_verse égal à 50 €
+  définition PlafondDesAvancesDeLEtat.fonds_de_garantie égal à FondsDeGarantieAQualifier
+  assertion PlafondDesAvancesDeLEtat.plafond_des_avances est aucun
+  assertion PlafondDesAvancesDeLEtat.etat_des_avances égal à AvancesAQualifier
+```

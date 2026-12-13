@@ -1,0 +1,69 @@
+#### Article R512-3|LEGIARTI000006684476
+
+Sont considérés comme appartenant au milieu rural les communes de moins de 7 500 habitants agglomérés au chef-lieu, à l'exception des communes dont la population agglomérée au chef-lieu est comprise entre 2 001 et 7 500 habitants et qui font partie d'agglomérations de plus de 65 000 habitants.
+
+Interface `MilieuRuralR512_3@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération StatutMilieuRuralR512_3:
+  -- MilieuRural
+  -- HorsMilieuRural
+  -- ÀQualifier
+
+déclaration champ d'application MilieuRuralR512_3:
+  entrée date_d_application contenu date
+  entrée population_agglomérée_au_chef_lieu contenu entier
+  entrée commune_fait_partie_d_une_agglomération contenu booléen
+  entrée population_de_l_agglomération contenu optionnel de entier
+  entrée appréciation_bornes_de_l_intervalle_incluses contenu booléen
+  résultat appartient_au_milieu_rural contenu StatutMilieuRuralR512_3
+```
+
+```catala
+champ d'application MilieuRuralR512_3:
+  assertion date_d_application >= |2005-08-25|
+
+  # LEGIARTI000006684476 : seuil strict « moins de 7 500 habitants agglomérés au chef-lieu »
+  définition seuil_milieu_rural égal à 7500
+
+  # LEGIARTI000006684476 : borne basse de « comprise entre 2 001 et 7 500 habitants »
+  définition seuil_borne_basse égal à 2001
+
+  # LEGIARTI000006684476 : seuil strict « agglomérations de plus de 65 000 habitants »
+  définition seuil_agglomeration égal à 65000
+
+  # Article R512-3 : bornes de l'intervalle selon l'appréciation reçue en entrée
+  # Note : la borne haute n'a pas d'effet, car toute population >= 7 500 est déjà HorsMilieuRural
+  # (fiche N1, « atteint 7 500 »). La fiche (Candidat AMBIGUITE) dit le contraire pour 7 500 en lecture
+  # exclue : à faire trancher avant validation.
+  définition dans_intervalle égal à
+    si appréciation_bornes_de_l_intervalle_incluses
+    alors population_agglomérée_au_chef_lieu >= seuil_borne_basse
+    sinon population_agglomérée_au_chef_lieu > seuil_borne_basse
+
+  définition appartient_au_milieu_rural égal à
+    si population_agglomérée_au_chef_lieu >= seuil_milieu_rural
+    alors HorsMilieuRural
+    sinon si non commune_fait_partie_d_une_agglomération ou non dans_intervalle
+    alors MilieuRural
+    sinon selon population_de_l_agglomération sous forme
+      -- Absent : ÀQualifier
+      -- Présent p :
+        si p > seuil_agglomeration
+        alors HorsMilieuRural
+        sinon MilieuRural
+```
+
+```catala
+#[test]
+champ d'application TestAgglomerationInconnue:
+  appel MilieuRuralR512_3 avec
+    date_d_application égal à |2010-01-01|,
+    population_agglomérée_au_chef_lieu égal à 5000,
+    commune_fait_partie_d_une_agglomération égal à vrai,
+    population_de_l_agglomération égal à Absent,
+    appréciation_bornes_de_l_intervalle_incluses égal à vrai
+  assertion résultat.appartient_au_milieu_rural égal à ÀQualifier
+```
+
+Note : ce bloc n'a pas été compilé (aucun outil autorisé). À valider avec le compilateur Catala 1.3.2 avant intégration.

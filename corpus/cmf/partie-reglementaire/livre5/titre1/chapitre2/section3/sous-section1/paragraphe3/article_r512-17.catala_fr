@@ -1,0 +1,45 @@
+#### Article R512-17|LEGIARTI000006684609
+
+Les caisses régionales remboursent à l'organe central les avances que celui-ci leur a consenties au fur et à mesure qu'elles obtiennent le remboursement des prêts accordés à l'aide de ces avances et au plus tard dans le délai fixé lors de l'octroi de chaque avance.
+
+Interface `RemboursementAvancesCaisseRegionale@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration champ d'application RemboursementAvancesCaisseRegionale:
+  entrée date_d_application contenu date
+  entrée montant_de_l_avance contenu argent
+  entrée cumul_des_prets_rembourses contenu argent
+  entrée date_limite_de_remboursement contenu date
+  entrée date_d_evaluation contenu date
+  résultat montant_restant_du contenu argent
+```
+
+```catala
+champ d'application RemboursementAvancesCaisseRegionale:
+  assertion date_d_application >=@ |2005-08-25|
+  définition montant_restant_du égal à
+    si montant_de_l_avance -€ cumul_des_prets_rembourses >€ 0 € alors
+      montant_de_l_avance -€ cumul_des_prets_rembourses
+    sinon 0 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRemboursementPartiel:
+  contexte remboursement champ d'application RemboursementAvancesCaisseRegionale
+
+champ d'application TestRemboursementPartiel:
+  définition remboursement.date_d_application égal à |2005-09-01|
+  définition remboursement.montant_de_l_avance égal à 1000 €
+  définition remboursement.cumul_des_prets_rembourses égal à 300 €
+  définition remboursement.date_limite_de_remboursement égal à |2006-01-01|
+  définition remboursement.date_d_evaluation égal à |2005-10-01|
+  assertion remboursement.montant_restant_du =€ 700 €
+```
+
+Points à vérifier avant mise en production :
+
+- **Non compilé** : je n'ai lancé aucun outil. La syntaxe des opérateurs (`-€`, `>€`, `=€`, `>=@`) et la forme du bloc de test (`contexte`, `définition ... égal à`) sont à valider avec `catala` 1.3.2.
+- **Écart avec la consigne** : l'assertion utilise `>=@` au lieu de `>=`, car Catala n'accepte pas `>=` sur des dates.
+- **Désaccord avec la fiche N1** : la fiche indique que le restant dû vaut 0 € à partir de la date limite. Le texte dit seulement que le remboursement doit intervenir « au plus tard » dans ce délai. Il ne prévoit pas l'extinction de la dette à cette date. J'ai donc appliqué `max(0, avance − cumul)` sans condition de date. Les entrées `date_limite_de_remboursement` et `date_d_evaluation` ne sont alors pas utilisées dans le calcul. Il faut trancher ce point avant validation.
+- **Constantes** : aucune constante n'est définie, donc aucun commentaire de citation n'a été ajouté.

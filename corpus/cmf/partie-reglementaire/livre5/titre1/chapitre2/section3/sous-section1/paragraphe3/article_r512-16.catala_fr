@@ -1,0 +1,53 @@
+#### Article R512-16|LEGIARTI000006684601
+
+Les fonds attribués aux caisses régionales de crédit agricole mutuel par l'organe central du Crédit agricole soit à titre d'avances pour la réalisation de leurs propres opérations d'avances ou de prêts, soit pour la réalisation par leur intermédiaire de prêts de l'organe central du Crédit agricole, sont mis à leur disposition sur justification de leurs besoins et ne peuvent être affectés qu'à la réalisation des opérations pour lesquelles elles ont obtenu l'accord de l'organe central du Crédit agricole.
+
+Interface `MiseADispositionDesFondsOrganeCentral@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération MiseADispositionDesFondsOrganeCentralConventionPlafonnement:
+  -- PlafonnementAuxBesoinsJustifies
+  -- MontantAttribueEntier
+
+déclaration champ d'application MiseADispositionDesFondsOrganeCentral:
+  entrée date_d_application contenu date
+  entrée montant_attribue_par_l_organe_central contenu argent
+  entrée montant_des_besoins_justifies contenu argent
+  entrée convention_de_plafonnement contenu MiseADispositionDesFondsOrganeCentralConventionPlafonnement
+  entrée accord_de_l_organe_central_pour_l_operation contenu booléen
+  résultat montant_mis_a_disposition contenu argent
+  résultat emploi_autorise contenu booléen
+```
+
+```catala
+champ d'application MiseADispositionDesFondsOrganeCentral:
+  # LEGIARTI000006684601
+  assertion date_d_application >= |2005-08-25|
+
+  # LEGIARTI000006684601
+  définition montant_mis_a_disposition égal à
+    si convention_de_plafonnement = MiseADispositionDesFondsOrganeCentralConventionPlafonnement.PlafonnementAuxBesoinsJustifies alors
+      (si montant_attribue_par_l_organe_central <= montant_des_besoins_justifies
+       alors montant_attribue_par_l_organe_central
+       sinon montant_des_besoins_justifies)
+    sinon montant_attribue_par_l_organe_central
+
+  # LEGIARTI000006684601
+  définition emploi_autorise égal à accord_de_l_organe_central_pour_l_operation
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMiseADispositionPlafonnee:
+  contexte appel contenu champ d'application MiseADispositionDesFondsOrganeCentral
+
+champ d'application TestMiseADispositionPlafonnee:
+  définition appel.date_d_application égal à |2026-01-01|
+  définition appel.montant_attribue_par_l_organe_central égal à 1000000 €
+  définition appel.montant_des_besoins_justifies égal à 600000 €
+  définition appel.convention_de_plafonnement égal à MiseADispositionDesFondsOrganeCentralConventionPlafonnement.PlafonnementAuxBesoinsJustifies
+  définition appel.accord_de_l_organe_central_pour_l_operation égal à vrai
+  # LEGIARTI000006684601
+  assertion appel.montant_mis_a_disposition = 600000 €
+  assertion appel.emploi_autorise
+```

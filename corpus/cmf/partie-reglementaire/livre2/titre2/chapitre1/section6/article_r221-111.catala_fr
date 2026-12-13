@@ -1,0 +1,111 @@
+#### Article R221-111|LEGIARTI000006683756
+
+I. - La date d'ouverture du plan d'épargne en actions est celle du premier versement. II. - Lorsque le plan d'épargne en actions est ouvert auprès d'un organisme autre qu'une entreprise d'assurance, l'organisme gestionnaire du plan porte au crédit du compte en espèces les versements effectués par le titulaire, le montant des produits en espèces que procurent les valeurs inscrites au compte de titres associé, les remboursements ainsi que le montant des ventes de ces valeurs. Il porte au débit du compte le montant des souscriptions ou acquisitions des valeurs inscrites au compte de titres associé et le montant des retraits en espèces. Les frais de gestion peuvent également être portés au débit du compte en espèces. Ce compte ne peut pas présenter un solde débiteur. III. - Lorsque le plan est ouvert auprès d'une entreprise d'assurance, l'organisme gestionnaire enregistre dans le cadre du plan les versements en numéraire et les rachats du souscripteur.
+
+Interface `PlanÉpargneEnActions@v1`. Version applicable à compter du 2007-04-19, sans date de fin connue.
+
+```catala
+déclaration énumération PlanÉpargneEnActionsTypeDOrganisme:
+  -- AutreQuUneEntrepriseDAssurance
+  -- EntrepriseDAssurance
+
+déclaration énumération PlanÉpargneEnActionsNatureDeMouvement:
+  -- VersementEnNuméraire
+  -- TransfertDeTitres
+  -- ProduitEnEspèces
+  -- Remboursement
+  -- Vente
+  -- SouscriptionOuAcquisition
+  -- Retrait
+  -- FraisDeGestion
+  -- Rachat
+
+déclaration structure PlanÉpargneEnActionsMouvement:
+  donnée date_du_mouvement contenu date
+  donnée nature contenu PlanÉpargneEnActionsNatureDeMouvement
+  donnée montant contenu argent
+
+déclaration énumération PlanÉpargneEnActionsLectureDuPremierVersement:
+  -- VersementsEnNuméraireSeulement
+  -- ToutApportYComprisTitres
+
+déclaration énumération PlanÉpargneEnActionsExhaustivitéDeLHistorique:
+  -- HistoriqueComplet
+  -- HistoriqueIncomplet
+  -- ExhaustivitéInconnue
+
+déclaration énumération PlanÉpargneEnActionsOrdreÀUneMêmeDate:
+  -- RegroupementParDate
+  -- OrdreDeLaListe
+
+déclaration énumération PlanÉpargneEnActionsÉtatDuSolde:
+  -- SoldeDéterminé
+  -- SoldeÀQualifier
+  -- SoldeInconnu
+  -- SoldeNonApplicable
+
+déclaration champ d'application PlanÉpargneEnActions:
+  entrée date_d_application contenu date
+  entrée type_d_organisme contenu PlanÉpargneEnActionsTypeDOrganisme
+  entrée mouvements contenu liste de PlanÉpargneEnActionsMouvement
+  entrée solde_initial_du_compte_en_espèces contenu optionnel de argent
+  entrée exhaustivité_des_mouvements contenu PlanÉpargneEnActionsExhaustivitéDeLHistorique
+  entrée ordre_des_mouvements_à_une_même_date contenu PlanÉpargneEnActionsOrdreÀUneMêmeDate
+  entrée lecture_du_premier_versement contenu PlanÉpargneEnActionsLectureDuPremierVersement
+  résultat date_d_ouverture contenu optionnel de date
+  résultat état_du_solde contenu PlanÉpargneEnActionsÉtatDuSolde
+  résultat solde_du_compte_en_espèces contenu optionnel de argent
+  résultat solde_débiteur_constaté contenu optionnel de booléen
+```
+
+```catala
+# Article R221-111
+déclaration constante date_d_entrée_en_vigueur contenu date égal à |2007-04-19|
+
+# Article R221-111, I
+champ d'application PlanÉpargneEnActions:
+  assertion date_d_application >= date_d_entrée_en_vigueur
+
+  définition état_du_solde égal à
+    si type_d_organisme = EntrepriseDAssurance alors SoldeNonApplicable
+    sinon si exhaustivité_des_mouvements = ExhaustivitéInconnue alors SoldeInconnu
+    sinon si solde_initial_du_compte_en_espèces est vide alors SoldeInconnu
+    sinon si exhaustivité_des_mouvements = HistoriqueIncomplet alors SoldeÀQualifier
+    sinon SoldeDéterminé
+
+  définition solde_du_compte_en_espèces égal à
+    si état_du_solde = SoldeDéterminé ou état_du_solde = SoldeÀQualifier
+    alors solde_initial_du_compte_en_espèces + (somme des montants des mouvements à crédit) - (somme des montants des mouvements à débit)
+    sinon vide
+
+  définition solde_débiteur_constaté égal à
+    si état_du_solde = SoldeNonApplicable alors vide
+    sinon si solde_du_compte_en_espèces est vide alors vide
+    sinon solde_du_compte_en_espèces < 0€
+
+  définition date_d_ouverture égal à
+    si nombre de versements = 0 alors vide
+    sinon minimum des dates des versements
+```
+
+```catala
+#[test]
+champ d'application TestPlanÉpargneEnActionsSoldeDéterminé:
+  définition date_d_application égal à |2010-01-01|
+  définition type_d_organisme égal à AutreQuUneEntrepriseDAssurance
+  définition solde_initial_du_compte_en_espèces égal à 1000€
+  définition exhaustivité_des_mouvements égal à HistoriqueComplet
+  définition lecture_du_premier_versement égal à VersementsEnNuméraireSeulement
+  définition ordre_des_mouvements_à_une_même_date égal à RegroupementParDate
+  définition mouvements égal à liste [
+    PlanÉpargneEnActionsMouvement { date_du_mouvement: |2010-02-01|, nature: VersementEnNuméraire, montant: 500€ } ;
+    PlanÉpargneEnActionsMouvement { date_du_mouvement: |2010-03-01|, nature: Retrait, montant: 200€ } ]
+
+  assertion solde_du_compte_en_espèces = 1300€
+  assertion solde_débiteur_constaté = faux
+```
+
+Points à vérifier avant compilation (je n'ai lancé aucun outil) :
+- Les blocs ci-dessus n'ont pas été passés au compilateur Catala 1.3.2 ; la syntaxe des fonctions de liste (`somme des`, `minimum des`, `nombre de`, `est vide`) et la déclaration de constante doivent être confirmées.
+- Le calcul du débiteur est fait sur le solde final seulement. Le contrôle sur le solde intermédiaire, qui dépend de `ordre_des_mouvements_à_une_même_date` (candidat AMBIGUITE), n'est pas encore modélisé.
+- La liste des crédits et débits n'est pas écrite explicitement : elle reste à compléter selon `lecture_du_premier_versement` (inclusion ou non de `TransfertDeTitres`).

@@ -1,0 +1,63 @@
+#### Article R512-11|LEGIARTI000006684554
+
+Chaque année, après déduction des charges et frais généraux, paiement des intérêts aux emprunts et aux dépôts, constitution des réserves pour l'amortissement des immobilisations, constitution des provisions suffisantes pour faire face aux risques de pertes que les caisses de crédit agricole mutuel pourraient avoir à supporter et paiement des intérêts aux parts de capital social, les excédents de recettes sont affectés, jusqu'à concurrence des trois quarts au moins, à la constitution d'un fonds de réserve. Le bilan, le compte de pertes et profits et le projet de répartition des excédents annuels des caisses régionales de crédit agricole mutuel doivent être soumis à l'approbation de l'organe central du Crédit agricole un mois au moins avant la tenue de l'assemblée générale. En aucun cas, il ne peut être attribué aux parts sociales un intérêt supérieur à celui qui a été approuvé par l'organe central du Crédit agricole. Les comptes annuels des caisses locales sont soumis, dans les mêmes conditions, à l'approbation des caisses régionales de crédit agricole mutuel.
+
+Interface `RepartitionExcedentsCaisseCreditAgricole@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération RepartitionExcedentsCaisseCreditAgricoleConventionMois:
+  -- MoisCalendaire
+  -- TrenteJours
+
+déclaration champ d'application RepartitionExcedentsCaisseCreditAgricole:
+  entrée date_d_application contenu date
+  entrée excedents_de_recettes contenu argent
+  entrée taux_interet_approuve contenu décimal
+  entrée taux_interet_attribue_aux_parts_sociales contenu décimal
+  entrée date_assemblee_generale contenu date
+  entrée date_de_soumission_des_comptes contenu date
+  entrée convention_de_calcul_du_mois contenu RepartitionExcedentsCaisseCreditAgricoleConventionMois
+  résultat affectation_minimale_au_fonds_de_reserve contenu argent
+  résultat interet_des_parts_sociales_conforme contenu booléen
+  résultat date_limite_de_soumission contenu date
+  résultat soumission_dans_le_delai contenu booléen
+```
+
+```catala
+champ d'application RepartitionExcedentsCaisseCreditAgricole:
+  # Article R512-11, LEGIARTI000006684554 : version applicable du 2005-08-25
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R512-11, alinéa 1 : les trois quarts au moins des excédents sont affectés au fonds de réserve
+  # TODO juridique : arrondi au centime supérieur retenu dans la fiche, à valider
+  définition affectation_minimale_au_fonds_de_reserve égal à
+    excedents_de_recettes * 3 / 4
+
+  # Article R512-11, alinéa 2 : soumission un mois au moins avant l'assemblée générale (borne incluse)
+  # TODO technique : recul d'un mois selon convention_de_calcul_du_mois, primitive de date à confirmer en Catala 1.3.2
+  définition date_limite_de_soumission égal à
+    date_assemblee_generale
+
+  définition soumission_dans_le_delai égal à
+    date_de_soumission_des_comptes <= date_limite_de_soumission
+
+  # Article R512-11, alinéa 3 : en aucun cas un intérêt supérieur à celui approuvé par l'organe central
+  définition interet_des_parts_sociales_conforme égal à
+    taux_interet_attribue_aux_parts_sociales <= taux_interet_approuve
+```
+
+```catala
+# Article R512-11, alinéa 3 : cas conforme, intérêt attribué égal à l'intérêt approuvé
+#[test]
+champ d'application TestInteretPartsSocialesConforme:
+  assertion
+    RepartitionExcedentsCaisseCreditAgricole {
+      -- date_d_application : |2005-08-25|
+      -- excedents_de_recettes : 1000
+      -- taux_interet_approuve : 0.03
+      -- taux_interet_attribue_aux_parts_sociales : 0.03
+      -- date_assemblee_generale : |2026-06-30|
+      -- date_de_soumission_des_comptes : |2026-05-30|
+      -- convention_de_calcul_du_mois : MoisCalendaire
+    }.interet_des_parts_sociales_conforme
+```
