@@ -1,0 +1,86 @@
+#### Article R221-73|LEGIARTI000006683449
+
+En cas de versement dépassant la somme prévue à l'article R. 221-68, la totalité des sommes figurant sur le plan d'épargne populaire est réputée retirée immédiatement. Il en est de même si, plus de dix ans après l'ouverture du plan d'épargne populaire, un versement est effectué après qu'un retrait a été opéré. Toutefois, cette mesure n'est pas appliquée si l'intéressé fait la preuve que le dépassement ou le versement a été involontaire.
+
+```catala
+déclaration énumération MesureSurPlanÉpargnePopulaireIssue:
+  -- AucuneMesure
+  -- SommesRéputéesRetirées
+  -- ÀQualifier
+
+déclaration énumération MesureSurPlanÉpargnePopulairePreuveDuCaractèreInvolontaire:
+  -- PreuveÉtablie
+  -- AucunePreuve
+  -- PreuveÀQualifier
+
+déclaration champ d'application MesureSurPlanÉpargnePopulaire:
+  entrée date_d_application contenu date
+  entrée date_d_ouverture_du_plan contenu date
+  entrée plafond_de_versement_R221_68 contenu argent
+  entrée cumul_des_versements_avant_le_versement contenu argent
+  entrée montant_du_versement contenu argent
+  entrée date_du_versement contenu date
+  entrée un_retrait_a_été_opéré_avant_le_versement contenu booléen
+  entrée appréciation_caractère_involontaire_du_dépassement_ou_du_versement contenu MesureSurPlanÉpargnePopulairePreuveDuCaractèreInvolontaire
+  résultat dépassement_du_plafond contenu booléen
+  résultat plus_de_dix_ans_à_la_date_du_versement contenu optionnel de booléen
+  résultat mesure_appliquée contenu MesureSurPlanÉpargnePopulaireIssue
+```
+
+```catala
+champ d'application MesureSurPlanÉpargnePopulaire:
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R221-73 (lecture cumulative : cumul déjà versé plus versement, strictement supérieur au plafond)
+  définition dépassement_du_plafond égal à
+    cumul_des_versements_avant_le_versement + montant_du_versement > plafond_de_versement_R221_68
+
+  # LEGIARTI000006683449 (dix ans après l'ouverture du plan, borne au dixième anniversaire : Absent)
+  définition plus_de_dix_ans_à_la_date_du_versement égal à
+    si date_du_versement > Date.ajout_arrondi_inférieur date_d_ouverture_du_plan 10 an alors
+      Présent de vrai
+    sinon si date_du_versement = Date.ajout_arrondi_inférieur date_d_ouverture_du_plan 10 an alors
+      Absent
+    sinon
+      Présent de faux
+
+  # LEGIARTI000006683449 (déclencheur de retrait : retrait antérieur et plus de dix ans)
+  définition déclencheur_retrait égal à
+    selon plus_de_dix_ans_à_la_date_du_versement dans
+    | Absent ->
+      si un_retrait_a_été_opéré_avant_le_versement alors Absent sinon Présent de faux
+    | Présent de p ->
+      Présent de (un_retrait_a_été_opéré_avant_le_versement et p)
+
+  # LEGIARTI000006683449 (mesure non appliquée si preuve établie du caractère involontaire)
+  définition mesure_appliquée égal à
+    si dépassement_du_plafond alors
+      selon appréciation_caractère_involontaire_du_dépassement_ou_du_versement dans
+      | PreuveÉtablie -> AucuneMesure
+      | AucunePreuve -> SommesRéputéesRetirées
+      | PreuveÀQualifier -> ÀQualifier
+    sinon si déclencheur_retrait est Absent alors
+      ÀQualifier
+    sinon si déclencheur_retrait = Présent de vrai alors
+      selon appréciation_caractère_involontaire_du_dépassement_ou_du_versement dans
+      | PreuveÉtablie -> AucuneMesure
+      | AucunePreuve -> SommesRéputéesRetirées
+      | PreuveÀQualifier -> ÀQualifier
+    sinon
+      AucuneMesure
+```
+
+```catala
+#[test]
+champ d'application TestVersementAuDelàDuPlafondSansPreuve:
+  définition date_d_application égal à |2005-09-01|
+  définition date_d_ouverture_du_plan égal à |2005-09-01|
+  définition plafond_de_versement_R221_68 égal à 6000 €
+  définition cumul_des_versements_avant_le_versement égal à 5000 €
+  définition montant_du_versement égal à 1500 €
+  définition date_du_versement égal à |2006-01-15|
+  définition un_retrait_a_été_opéré_avant_le_versement égal à faux
+  définition appréciation_caractère_involontaire_du_dépassement_ou_du_versement égal à AucunePreuve
+  assertion dépassement_du_plafond
+  assertion mesure_appliquée = SommesRéputéesRetirées
+```

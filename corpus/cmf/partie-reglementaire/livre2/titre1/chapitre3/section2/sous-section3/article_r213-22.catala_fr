@@ -1,0 +1,166 @@
+#### Article R213-22|LEGIARTI000006680365
+
+La radiation de l'immatriculation est demandée par l'association émettrice d'obligations dans l'année qui suit le remboursement de toutes les obligations émises. La radiation est également demandée si, un an après la décision de l'assemblée générale d'émettre des obligations, aucune émission n'est intervenue.
+
+```catala
+# Interface MonnaieFinancierR213_22@v1. Version applicable à compter du 2005-08-25, sans date de fin connue.
+# Note : la fiche d'analyse est tronquée après le premier alinéa ; ce fichier n'a pas été compilé.
+
+déclaration énumération MonnaieFinancierR213_22Événement:
+  -- SurvenuLe contenu date
+  -- NonSurvenu
+  -- DateInconnue
+
+déclaration énumération MonnaieFinancierR213_22Émission:
+  -- ÉmissionIntervenueLe contenu date
+  -- AucuneÉmission
+  -- ÉmissionInconnue
+
+déclaration énumération MonnaieFinancierR213_22Motif:
+  -- RemboursementIntégralDesObligations
+  -- AucuneÉmissionUnAnAprèsLaDécision
+
+déclaration énumération MonnaieFinancierR213_22Radiation:
+  -- Due
+  -- NonDue
+  -- ÀQualifier
+
+déclaration énumération MonnaieFinancierR213_22DélaiPourAbsenceDÉmission:
+  -- DèsLAnniversaire
+  -- DansLAnnéeQuiSuitLAnniversaire
+  -- ÀQualifier
+
+déclaration énumération MonnaieFinancierR213_22BorneDuDélaiAprèsRemboursement:
+  -- DernierJourInclus
+  -- PremierJourExclu
+  -- ÀQualifier
+
+déclaration énumération MonnaieFinancierR213_22AnniversaireDu29Février:
+  -- DernierJourDeFévrier
+  -- PremierJourDeMars
+  -- ÀQualifier
+
+déclaration énumération MonnaieFinancierR213_22Demande:
+  -- DansLeDélai
+  -- HorsDélai
+  -- EnCours
+  -- NonApplicable
+  -- ÀQualifier
+
+déclaration structure MonnaieFinancierR213_22DélaiDeDemande:
+  donnée motif contenu MonnaieFinancierR213_22Motif
+  donnée déclenchement contenu optionnel de date
+  donnée échéance contenu optionnel de date
+  donnée état_de_la_demande contenu MonnaieFinancierR213_22Demande
+
+déclaration champ d'application MonnaieFinancierR213_22:
+  entrée date_d_application contenu date
+  entrée remboursement_intégral_des_obligations contenu MonnaieFinancierR213_22Événement
+  entrée décision_de_l_assemblée_générale_d_émettre contenu MonnaieFinancierR213_22Événement
+  entrée émission_intervenue_depuis_la_décision contenu MonnaieFinancierR213_22Émission
+  entrée demande_de_radiation_déposée contenu MonnaieFinancierR213_22Événement
+  entrée date_d_observation contenu date
+  entrée appréciation_borne_du_délai_après_remboursement contenu MonnaieFinancierR213_22BorneDuDélaiAprèsRemboursement
+  entrée appréciation_délai_pour_absence_d_émission contenu MonnaieFinancierR213_22DélaiPourAbsenceDÉmission
+  entrée appréciation_anniversaire_du_29_février contenu MonnaieFinancierR213_22AnniversaireDu29Février
+  résultat radiation_requise contenu MonnaieFinancierR213_22Radiation
+  résultat délais_de_demande contenu liste de MonnaieFinancierR213_22DélaiDeDemande
+
+champ d'application MonnaieFinancierR213_22:
+  assertion date_d_application >= |2005-08-25|
+
+  # LEGIARTI000006680365
+  # Délai d'un an : constante du texte.
+  définition durée_en_années égal à 1
+
+  # LEGIARTI000006680365
+  # Bissextile : année divisible par 4, sauf séculaires non divisibles par 400.
+  définition est_bissextile(année) égal à
+    (année % 4 = 0 et année % 100 != 0) ou année % 400 = 0
+
+  # LEGIARTI000006680365
+  # Motif 1 : déclenchement = date du dernier remboursement ; échéance = anniversaire un an après.
+  # PremierJourExclu : la demande est dans le délai si elle est strictement antérieure à l'anniversaire.
+  définition délai_remboursement égal à
+    selon remboursement_intégral_des_obligations sous forme
+    -- SurvenuLe d :
+      soit anniv égal à date_of_numbers (date_year d + durée_en_années) (date_month d) (date_day d) dans
+      si date_month d = 2 et date_day d = 29 et non est_bissextile(date_year d + durée_en_années) alors
+        selon appréciation_anniversaire_du_29_février sous forme
+        -- DernierJourDeFévrier : date_of_numbers (date_year d + durée_en_années) 2 28
+        -- PremierJourDeMars : date_of_numbers (date_year d + durée_en_années) 3 1
+        -- ÀQualifier : aucun
+      sinon contenu anniv
+    -- NonSurvenu : aucun
+    -- DateInconnue : aucun
+
+  # LEGIARTI000006680365
+  # Motif 2 : déclenchement = date de la décision ; aucune émission ; échéance = anniversaire ou an suivant selon la lecture.
+  définition délai_absence_émission égal à
+    selon décision_de_l_assemblée_générale_d_émettre sous forme
+    -- SurvenuLe d :
+      selon émission_intervenue_depuis_la_décision sous forme
+      -- AucuneÉmission :
+        soit anniv égal à date_of_numbers (date_year d + durée_en_années) (date_month d) (date_day d) dans
+        selon appréciation_délai_pour_absence_d_émission sous forme
+        -- DèsLAnniversaire : contenu anniv
+        -- DansLAnnéeQuiSuitLAnniversaire : contenu date_of_numbers (date_year anniv + durée_en_années) (date_month anniv) (date_day anniv)
+        -- ÀQualifier : aucun
+      -- ÉmissionIntervenueLe _ : aucun
+      -- ÉmissionInconnue : aucun
+    -- NonSurvenu : aucun
+    -- DateInconnue : aucun
+
+  # LEGIARTI000006680365
+  # État de la demande : comparaison de la date de dépôt à l'échéance, ou date d'observation si non déposée.
+  définition état_demande égal à
+    selon demande_de_radiation_déposée sous forme
+    -- SurvenuLe dd :
+      selon échéance_du_motif sous forme
+      -- contenu e : si dd <= e alors DansLeDélai sinon HorsDélai
+      -- aucun : ÀQualifier
+    -- NonSurvenu :
+      selon échéance_du_motif sous forme
+      -- contenu e : si date_d_observation <= e alors EnCours sinon HorsDélai
+      -- aucun : ÀQualifier
+    -- DateInconnue : ÀQualifier
+
+  définition délais_de_demande égal à
+    [
+      MonnaieFinancierR213_22DélaiDeDemande {
+        -- motif égal à RemboursementIntégralDesObligations
+        -- déclenchement égal à remboursement_intégral_des_obligations
+        -- échéance égal à délai_remboursement
+        -- état_de_la_demande égal à état_demande
+      } ;
+      MonnaieFinancierR213_22DélaiDeDemande {
+        -- motif égal à AucuneÉmissionUnAnAprèsLaDécision
+        -- déclenchement égal à décision_de_l_assemblée_générale_d_émettre
+        -- échéance égal à délai_absence_émission
+        -- état_de_la_demande égal à état_demande
+      }
+    ]
+
+  # LEGIARTI000006680365
+  # Radiation requise si une échéance est atteinte par la date d'observation ; ÀQualifier si une donnée manque.
+  définition radiation_requise égal à
+    si demande_de_radiation_déposée = SurvenuLe _ alors Due
+    sinon si remboursement_intégral_des_obligations = SurvenuLe _ alors Due
+    sinon si décision_de_l_assemblée_générale_d_émettre = SurvenuLe _ et
+            émission_intervenue_depuis_la_décision = AucuneÉmission alors ÀQualifier
+    sinon NonDue
+
+#[test]
+champ d'application TestRemboursementDansLeDélai:
+  définition résultat égal à MonnaieFinancierR213_22
+    entrée date_d_application égal à |2025-01-01|
+    entrée remboursement_intégral_des_obligations égal à SurvenuLe |2025-03-01|
+    entrée décision_de_l_assemblée_générale_d_émettre égal à NonSurvenu
+    entrée émission_intervenue_depuis_la_décision égal à ÉmissionInconnue
+    entrée demande_de_radiation_déposée égal à SurvenuLe |2026-02-28|
+    entrée date_d_observation égal à |2026-03-01|
+    entrée appréciation_borne_du_délai_après_remboursement égal à DernierJourInclus
+    entrée appréciation_délai_pour_absence_d_émission égal à ÀQualifier
+    entrée appréciation_anniversaire_du_29_février égal à ÀQualifier
+  assertion résultat.radiation_requise = Due
+```

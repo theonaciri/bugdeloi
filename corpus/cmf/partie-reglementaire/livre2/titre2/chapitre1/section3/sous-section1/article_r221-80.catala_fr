@@ -1,0 +1,71 @@
+#### Article R221-80|LEGIARTI000006683531
+
+La méconnaissance, par le titulaire, des conditions fixées à l'ouverture de son livret jeune entraîne la clôture du livret. Dans ce cas, l'établissement ou l'organisme dépositaire applique les dispositions du deuxième alinéa de l'article R. 221-79.
+
+Interface `ClôturePourMéconnaissanceLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération ClôturePourMéconnaissanceLivretJeuneMéconnaissance:
+  -- MéconnaissanceÉtablie
+  -- AucuneMéconnaissance
+  -- MéconnaissanceÀQualifier
+
+déclaration énumération ClôturePourMéconnaissanceLivretJeuneIssue:
+  -- LivretClos
+  -- LivretMaintenu
+  -- ClôtureÀQualifier
+
+déclaration énumération ClôturePourMéconnaissanceLivretJeuneDestination:
+  -- CompteDésignéParLeTitulaire
+  -- CompteDAttente
+  -- DestinationIndéterminée
+  -- DestinationÀQualifier
+  -- AucuneClôture
+
+déclaration champ d'application ClôturePourMéconnaissanceLivretJeune:
+  entrée date_d_application contenu date
+  entrée appréciation_méconnaissance_des_conditions_d_ouverture contenu ClôturePourMéconnaissanceLivretJeuneMéconnaissance
+  entrée un_autre_compte_a_été_désigné_par_le_titulaire contenu optionnel de booléen
+  résultat issue_de_la_clôture contenu ClôturePourMéconnaissanceLivretJeuneIssue
+  résultat destination_des_sommes contenu ClôturePourMéconnaissanceLivretJeuneDestination
+```
+
+```catala
+# LEGIARTI000006683531
+définition date_minimale_d_application égal à |2005-08-25|
+
+champ d'application ClôturePourMéconnaissanceLivretJeune:
+  assertion date_d_application >= date_minimale_d_application
+
+  définition issue_de_la_clôture égal à
+    selon appréciation_méconnaissance_des_conditions_d_ouverture avec
+    | MéconnaissanceÉtablie ⇒ LivretClos
+    | AucuneMéconnaissance ⇒ LivretMaintenu
+    | MéconnaissanceÀQualifier ⇒ ClôtureÀQualifier
+
+  # LEGIARTI000006683531
+  définition destination_des_sommes égal à
+    selon issue_de_la_clôture avec
+    | LivretClos ⇒
+      selon un_autre_compte_a_été_désigné_par_le_titulaire avec
+      | Absent ⇒ DestinationIndéterminée
+      | Présent b ⇒ si b alors CompteDésignéParLeTitulaire sinon CompteDAttente
+    | LivretMaintenu ⇒ AucuneClôture
+    | ClôtureÀQualifier ⇒ DestinationÀQualifier
+```
+
+```catala
+#[test]
+champ d'application TestClôtureMéconnaissanceÉtablieSansAutreCompte:
+  # LEGIARTI000006683531
+  définition date_d_application égal à |2026-12-13|
+  définition appréciation_méconnaissance_des_conditions_d_ouverture égal à MéconnaissanceÉtablie
+  définition un_autre_compte_a_été_désigné_par_le_titulaire égal à Absent
+  assertion issue_de_la_clôture = LivretClos
+  assertion destination_des_sommes = DestinationIndéterminée
+```
+
+Points à vérifier avant intégration :
+- Je n'ai pas pu compiler ce fichier : la syntaxe Catala 1.3.2 (notamment `selon … avec`, `Présent`/`Absent`, et la forme des tests `#[test]`) est à valider avec le compilateur `catala`.
+- La fiche ne dit pas explicitement si une constante doit être nommée d'une façon particulière ; `date_minimale_d_application` est mon choix.
+- Le texte du deuxième alinéa de l'article R. 221-79 n'est pas fourni : la règle de destination reprend uniquement ce que la fiche décrit (compte désigné, sinon compte d'attente, sinon indéterminée).

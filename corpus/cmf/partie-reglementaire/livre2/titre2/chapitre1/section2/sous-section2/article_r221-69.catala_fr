@@ -1,0 +1,66 @@
+#### Article R221-69|LEGIARTI000006683415
+
+La date d'ouverture du plan d'épargne populaire est celle du premier versement effectué sur le compte ou au titre du contrat d'assurance.
+
+```catala
+Interface `DateOuverturePlanEpargnePopulaire@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+```
+
+```catala
+déclaration énumération DateOuverturePlanEpargnePopulaireÉtat:
+  -- Ouvert
+  -- DateDeVersementInconnue
+  -- ÀQualifier
+
+déclaration structure DateOuverturePlanEpargnePopulaireVersement:
+  donnée date_du_versement contenu optionnel de date
+
+déclaration champ d'application DateOuverturePlanEpargnePopulaire:
+  entrée date_d_application contenu date
+  entrée versements contenu liste de DateOuverturePlanEpargnePopulaireVersement
+  résultat date_d_ouverture contenu optionnel de date
+  résultat état_d_ouverture contenu DateOuverturePlanEpargnePopulaireÉtat
+```
+
+```catala
+# LEGIARTI000006683415
+déclaration constante DateOuverturePlanEpargnePopulaireDébutVersion contenu date égal à |2005-08-25|
+
+champ d'application DateOuverturePlanEpargnePopulaire:
+  assertion date_d_application >= |2005-08-25|
+
+  définition état_d_ouverture égal à
+    si versements est vide alors ÀQualifier
+    sinon si il existe v dans versements tel que date_du_versement de v est Absent
+      alors DateDeVersementInconnue
+    sinon Ouvert
+
+  définition date_d_ouverture égal à
+    si état_d_ouverture est Ouvert
+      alors Présent (minimum de (date_du_versement de v pour v dans versements))
+    sinon Absent
+```
+
+```catala
+# LEGIARTI000006683415
+#[test]
+champ d'application TestDateOuverturePlanEpargnePopulaireDateConnue:
+  définition DateOuverturePlanEpargnePopulaire.date_d_application égal à |2012-01-01|
+  définition DateOuverturePlanEpargnePopulaire.versements égal à
+    [ DateOuverturePlanEpargnePopulaireVersement { date_du_versement : Présent (|2010-05-10|) }
+    ; DateOuverturePlanEpargnePopulaireVersement { date_du_versement : Présent (|2008-03-01|) } ]
+  assertion DateOuverturePlanEpargnePopulaire.date_d_ouverture = Présent (|2008-03-01|)
+  assertion DateOuverturePlanEpargnePopulaire.état_d_ouverture = Ouvert
+
+# LEGIARTI000006683415
+#[test]
+champ d'application TestDateOuverturePlanEpargnePopulaireDateInconnue:
+  définition DateOuverturePlanEpargnePopulaire.date_d_application égal à |2012-01-01|
+  définition DateOuverturePlanEpargnePopulaire.versements égal à
+    [ DateOuverturePlanEpargnePopulaireVersement { date_du_versement : Présent (|2010-05-10|) }
+    ; DateOuverturePlanEpargnePopulaireVersement { date_du_versement : Absent } ]
+  assertion DateOuverturePlanEpargnePopulaire.date_d_ouverture = Absent
+  assertion DateOuverturePlanEpargnePopulaire.état_d_ouverture = DateDeVersementInconnue
+```
+
+Remarque : ce fragment n'a pas été compilé avec Catala 1.3.2 (aucun outil lancé). La syntaxe des listes, des constructeurs `Présent`/`Absent`, de `minimum de` et des compréhensions de liste est à vérifier au compilateur avant intégration au corpus.

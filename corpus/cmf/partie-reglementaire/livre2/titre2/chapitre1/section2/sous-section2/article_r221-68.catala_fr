@@ -1,0 +1,75 @@
+#### Article R221-68|LEGIARTI000006683405
+
+Les versements sont limités à 92 000 euros par plan.
+
+Interface `PlafondVersementsPlanÉpargnePopulaire@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération PlafondVersementsPlanÉpargnePopulaireTraitementDuDépassement:
+  -- RefusTotal
+  -- AdmissionÀConcurrenceDuSolde
+
+déclaration énumération PlafondVersementsPlanÉpargnePopulaireÉtat:
+  -- MontantsInvalides
+  -- AucunVersementEnvisagé
+  -- VersementAdmisEnTotalité
+  -- VersementPartiellementAdmis
+  -- VersementRefuséEnTotalité
+  -- PlafondAtteint
+
+déclaration champ d'application PlafondVersementsPlanÉpargnePopulaire:
+  entrée date_d_application contenu date
+  entrée versements_déjà_effectués contenu argent
+  entrée versement_envisagé contenu argent
+  entrée traitement_du_dépassement contenu PlafondVersementsPlanÉpargnePopulaireTraitementDuDépassement
+  résultat plafond_des_versements contenu argent
+  résultat solde_disponible contenu argent
+  résultat montant_admis contenu argent
+  résultat montant_refusé contenu argent
+  résultat état_du_versement contenu PlafondVersementsPlanÉpargnePopulaireÉtat
+```
+
+```catala
+champ d'application PlafondVersementsPlanÉpargnePopulaire:
+  assertion date_d_application >= |2005-08-25|
+
+  # LEGIARTI000006683405 : Article R221-68, plafond de 92 000 euros par plan
+  définition plafond_des_versements égal à 92000 €
+
+  définition solde_disponible égal à
+    si versements_déjà_effectués < 0 € ou versement_envisagé < 0 € alors 0 €
+    sinon si plafond_des_versements - versements_déjà_effectués > 0 € alors plafond_des_versements - versements_déjà_effectués
+    sinon 0 €
+
+  définition état_du_versement égal à
+    si versements_déjà_effectués < 0 € ou versement_envisagé < 0 € alors MontantsInvalides
+    sinon si versement_envisagé = 0 € alors AucunVersementEnvisagé
+    sinon si solde_disponible = 0 € alors PlafondAtteint
+    sinon si versement_envisagé <= solde_disponible alors VersementAdmisEnTotalité
+    sinon si traitement_du_dépassement = RefusTotal alors VersementRefuséEnTotalité
+    sinon VersementPartiellementAdmis
+
+  définition montant_admis égal à
+    si état_du_versement = MontantsInvalides ou état_du_versement = AucunVersementEnvisagé
+       ou état_du_versement = PlafondAtteint ou état_du_versement = VersementRefuséEnTotalité alors 0 €
+    sinon si état_du_versement = VersementAdmisEnTotalité alors versement_envisagé
+    sinon solde_disponible
+
+  définition montant_refusé égal à
+    si état_du_versement = MontantsInvalides ou état_du_versement = AucunVersementEnvisagé then 0 €
+    sinon si état_du_versement = PlafondAtteint ou état_du_versement = VersementRefuséEnTotalité alors versement_envisagé
+    sinon si état_du_versement = VersementAdmisEnTotalité alors 0 €
+    sinon versement_envisagé - solde_disponible
+```
+
+```catala
+#[test]
+champ d'application TestAdmissionPartielle:
+  définition PlafondVersementsPlanÉpargnePopulaire.date_d_application égal à |2006-01-01|
+  définition PlafondVersementsPlanÉpargnePopulaire.versements_déjà_effectués égal à 90000 €
+  définition PlafondVersementsPlanÉpargnePopulaire.versement_envisagé égal à 5000 €
+  définition PlafondVersementsPlanÉpargnePopulaire.traitement_du_dépassement égal à AdmissionÀConcurrenceDuSolde
+  assertion PlafondVersementsPlanÉpargnePopulaire.état_du_versement = VersementPartiellementAdmis
+  assertion PlafondVersementsPlanÉpargnePopulaire.montant_admis = 2000 €
+  assertion PlafondVersementsPlanÉpargnePopulaire.montant_refusé = 3000 €
+```

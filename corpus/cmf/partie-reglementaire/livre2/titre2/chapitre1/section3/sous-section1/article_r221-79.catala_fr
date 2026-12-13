@@ -1,0 +1,93 @@
+#### Article R221-79|LEGIARTI000006683521
+
+Le titulaire d'un livret jeune est tenu d'en demander la clôture au plus tard le 31 décembre de l'année de son 25e anniversaire. Les établissements dépositaires sont tenus de solder d'office au 31 décembre les comptes des titulaires ayant atteint dans l'année l'âge de vingt-cinq ans. Les sommes figurant au crédit de compte soldé sont transférées sur un autre compte désigné par le titulaire du livret jeune ou, à défaut, sur un compte d'attente dont le solde est restitué sur première demande à l'intéressé.
+
+Interface `ClôtureParÂgeLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération ClôtureParÂgeLivretJeuneÉtatDeLaDemande:
+  -- DemandeÀTemps
+  -- DemandeTardive
+  -- AucuneDemandeDéposée
+  -- DépôtDeDemandeInconnu
+  -- DateDeDemandeInconnue
+
+déclaration énumération ClôtureParÂgeLivretJeuneDestinationDesSommes:
+  -- CompteDésignéParLeTitulaire
+  -- CompteDAttente
+  -- SommesMaintenuesSurLeLivret
+  -- DestinationIndéterminée
+
+déclaration champ d'application ClôtureParÂgeLivretJeune:
+  entrée date_d_application contenu date
+  entrée date_de_naissance_du_titulaire contenu date
+  entrée une_demande_de_clôture_a_été_déposée contenu optionnel de booléen
+  entrée date_de_la_demande_de_clôture contenu optionnel de date
+  entrée un_autre_compte_a_été_désigné_par_le_titulaire contenu booléen
+  entrée le_compte_a_été_soldé_à_date_d_application contenu optionnel de booléen
+  résultat année_des_vingt_cinq_ans contenu entier
+  résultat date_limite_de_demande_de_clôture contenu date
+  résultat date_du_solde_d_office contenu date
+  résultat solde_d_office_échu_à_date_d_application contenu booléen
+  résultat état_de_la_demande contenu ClôtureParÂgeLivretJeuneÉtatDeLaDemande
+  résultat destination_des_sommes contenu ClôtureParÂgeLivretJeuneDestinationDesSommes
+
+champ d'application ClôtureParÂgeLivretJeune:
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R221-79
+  définition année_des_vingt_cinq_ans égal à
+    Date.accès_année de date_de_naissance_du_titulaire + 25
+
+  # Article R221-79
+  définition date_limite_de_demande_de_clôture égal à
+    Date.depuis_année_mois_jour de année_des_vingt_cinq_ans, 12, 31
+
+  # Article R221-79
+  définition date_du_solde_d_office égal à date_limite_de_demande_de_clôture
+
+  # Article R221-79
+  définition solde_d_office_échu_à_date_d_application égal à
+    date_d_application >= date_du_solde_d_office
+
+  # Article R221-79
+  définition état_de_la_demande égal à
+    selon une_demande_de_clôture_a_été_déposée
+    sous forme
+      -- Absent ⇒ DépôtDeDemandeInconnu
+      -- Présent de déposée ⇒
+        si déposée alors
+          selon date_de_la_demande_de_clôture
+          sous forme
+            -- Absent ⇒ DateDeDemandeInconnue
+            -- Présent de d ⇒
+              si d <= date_limite_de_demande_de_clôture
+              alors DemandeÀTemps
+              sinon DemandeTardive
+        sinon AucuneDemandeDéposée
+
+  # Article R221-79
+  # Alinéa 3 : le fichier source est tronqué après « inco » ; la branche
+  # DestinationIndéterminée est reconstituée d'après la fiche (état inconnu = Absent).
+  définition destination_des_sommes égal à
+    selon le_compte_a_été_soldé_à_date_d_application
+    sous forme
+      -- Absent ⇒ DestinationIndéterminée
+      -- Présent de soldé ⇒
+        si soldé alors
+          si un_autre_compte_a_été_désigné_par_le_titulaire
+          alors CompteDésignéParLeTitulaire
+          sinon CompteDAttente
+        sinon SommesMaintenuesSurLeLivret
+
+#[test]
+champ d'application TestSoldeNonÉchuCasDaté:
+  assertion ClôtureParÂgeLivretJeune {
+    -- date_d_application: |2025-06-01|
+    -- date_de_naissance_du_titulaire: |2000-07-01|
+  }.solde_d_office_échu_à_date_d_application = faux
+```
+
+Points à vérifier avant intégration :
+- Le texte de la fiche N1 est tronqué à l'alinéa 3 (« …l'état du compte est inco »). La branche `DestinationIndéterminée` est reconstituée, à valider contre la source complète.
+- Je n'ai pas compilé ce code : la syntaxe française exacte (`Date.accès_année`, `sous forme`, `⇒`, appel de champ d'application dans le test) est à confirmer avec `catala` 1.3.2.

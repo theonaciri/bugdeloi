@@ -1,0 +1,56 @@
+#### Article R221-74|LEGIARTI000006683459
+
+L'opération de transfert d'un plan d'épargne populaire d'un organisme gestionnaire à un autre ne constitue pas un retrait, si le titulaire remet à l'organisme gestionnaire du plan d'épargne populaire un certificat d'identification du plan d'épargne populaire sur lequel le transfert doit avoir lieu ; ce certificat est établi par l'organisme auprès duquel le plan d'épargne populaire est transféré. En ce cas, l'organisme gestionnaire du plan est tenu de communiquer au nouveau gestionnaire la date d'ouverture du plan et le montant des versements annuels et les sommes figurant sur un compte de dépôt dans le premier organisme sont transférées par virement sur le compte ouvert à cet effet dans le nouveau. Le capital acquis dans le cadre d'un contrat d'assurance est transféré à concurrence du montant de la provision mathématique constituée au moyen des primes versées dans le cadre du plan d'épargne populaire.
+
+Interface `TransfertPlanÉpargnePopulaire@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération TransfertPlanÉpargnePopulaireQualification:
+  -- NonRetrait
+  -- Retrait
+  -- NonQualifié
+
+déclaration champ d'application TransfertPlanÉpargnePopulaire:
+  entrée date_d_application contenu date
+  entrée certificat_d_identification_remis_au_gestionnaire_entrant contenu booléen
+  entrée sommes_sur_le_compte_de_dépôt contenu argent
+  entrée capital_acquis_du_contrat_d_assurance contenu argent
+  entrée provision_mathématique_constituée_par_les_primes_versées_dans_le_plan contenu argent
+  résultat qualification_du_transfert contenu TransfertPlanÉpargnePopulaireQualification
+  résultat montant_du_compte_de_dépôt_transféré contenu optionnel de argent
+  résultat montant_du_capital_d_assurance_transféré contenu argent
+```
+
+```catala
+# Article R221-74
+champ d'application TransfertPlanÉpargnePopulaire:
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R221-74, alinéa 1
+  définition qualification_du_transfert égal à
+    si certificat_d_identification_remis_au_gestionnaire_entrant
+    alors NonRetrait
+    sinon NonQualifié
+
+  # Article R221-74, alinéa 2 (« En ce cas » : certificat remis)
+  définition montant_du_compte_de_dépôt_transféré égal à
+    si certificat_d_identification_remis_au_gestionnaire_entrant
+    alors Présent sommes_sur_le_compte_de_dépôt
+    sinon Absent
+
+  # Article R221-74, alinéa 3 (« à concurrence de » la provision)
+  définition montant_du_capital_d_assurance_transféré égal à
+    Argent.min capital_acquis_du_contrat_d_assurance
+      provision_mathématique_constituée_par_les_primes_versées_dans_le_plan
+```
+
+```catala
+# Article R221-74
+#[test]
+champ d'application TestTransfertAvecCertificat:
+  assertion qualification_du_transfert = NonRetrait
+  assertion montant_du_compte_de_dépôt_transféré = Présent 1000 €
+  assertion montant_du_capital_d_assurance_transféré = 500 €
+```
+
+Le test ci-dessus est une ébauche : sa syntaxe n'a pas été compilée avec Catala 1.3.2 et reste à valider avec le compilateur.

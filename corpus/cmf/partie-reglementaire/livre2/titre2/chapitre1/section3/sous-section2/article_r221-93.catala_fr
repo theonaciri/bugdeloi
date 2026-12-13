@@ -1,0 +1,65 @@
+#### Article R221-93|LEGIARTI000006683679
+
+Les versements portent intérêt à compter du premier jour de la quinzaine suivant le dépôt. Ils cessent de courir à la fin de la quinzaine qui précède le jour du remboursement.
+
+```catala
+déclaration énumération ConventionQuinzaine:
+  -- DemiMoisCalendaire
+  -- QuinzeJoursGlissantsDepuisLeDépôt
+
+déclaration champ d'application IntérêtsLivretJeune:
+  entrée date_d_application contenu date
+  entrée date_du_dépôt contenu date
+  entrée date_du_remboursement contenu date
+  # TODO juridique : le texte ne définit pas « quinzaine » ; l'appelant choisit la convention (Candidat AMBIGUITE).
+  entrée appréciation_convention_quinzaine contenu ConventionQuinzaine
+  résultat début_de_la_période_productrice contenu date
+  résultat fin_de_la_période_productrice contenu date
+  résultat nombre_de_quinzaines_productrices contenu entier
+
+champ d'application IntérêtsLivretJeune:
+  # LEGIARTI000006683679
+  assertion date_d_application >= |2005-08-25|
+
+  # LEGIARTI000006683679, alinéa 1, première phrase
+  # Demi-mois : dépôt jusqu'au 15 -> début le 16 du même mois ; dépôt après le 15 -> 1er du mois suivant.
+  # Glissant : début = dépôt + 15 jours.
+  # TODO : fonctions de date (jour, mois, année, dates à partir de nombres, arithmétique de jours) à vérifier dans la bibliothèque standard Catala 1.3.2.
+  définition début_de_la_période_productrice égal à
+    si appréciation_convention_quinzaine = DemiMoisCalendaire alors
+      si jour_du_mois(date_du_dépôt) <= 15
+      alors date_de_nombres(année(date_du_dépôt), mois(date_du_dépôt), 16)
+      sinon premier_jour_du_mois_suivant(date_du_dépôt)
+    sinon ajouter_jours(date_du_dépôt, 15)
+
+  # LEGIARTI000006683679, alinéa 1, seconde phrase
+  # Demi-mois : remboursement jusqu'au 15 -> fin le dernier jour du mois précédent ; après le 15 -> fin le 15.
+  # Glissant : fin = dépôt + 15 × (quinzaine du remboursement) − 1 jour.
+  # TODO : à vérifier avec la même bibliothèque de dates.
+  définition fin_de_la_période_productrice égal à
+    si appréciation_convention_quinzaine = DemiMoisCalendaire alors
+      si jour_du_mois(date_du_remboursement) <= 15
+      alors dernier_jour_du_mois_précédent(date_du_remboursement)
+      sinon date_de_nombres(année(date_du_remboursement), mois(date_du_remboursement), 15)
+    sinon ajouter_jours(date_du_dépôt, 15 × quinzaine_glissante(date_du_dépôt, date_du_remboursement) − 1)
+
+  # LEGIARTI000006683679, alinéa 1 et Hypothèse d'analyse
+  # Compte les quinzaines entières bornes incluses ; zéro si la fin précède le début.
+  définition nombre_de_quinzaines_productrices égal à
+    si appréciation_convention_quinzaine = DemiMoisCalendaire alors
+      max(0, indice_quinzaine(date_du_remboursement) − indice_quinzaine(date_du_dépôt) − 1)
+    sinon max(0, quinzaine_glissante(date_du_dépôt, date_du_remboursement) − 1)
+
+#[test]
+champ d'application TestCasAmbiguïté:
+  # Cas daté du Candidat AMBIGUITE, lecture A (demi-mois calendaire)
+  définition date_d_application égal à |2026-01-01|
+  définition date_du_dépôt égal à |2026-03-10|
+  définition date_du_remboursement égal à |2026-04-20|
+  définition appréciation_convention_quinzaine égal à DemiMoisCalendaire
+  assertion début_de_la_période_productrice = |2026-03-16|
+  assertion fin_de_la_période_productrice = |2026-04-15|
+  assertion nombre_de_quinzaines_productrices = 2
+```
+
+Réserve : ce fichier n'a pas été compilé (aucun outil lancé, comme demandé). Les fonctions de date (`jour_du_mois`, `date_de_nombres`, `ajouter_jours`, `indice_quinzaine`, `quinzaine_glissante`, etc.) sont des noms de substitution à vérifier dans la bibliothèque standard de Catala 1.3.2 ; la syntaxe du bloc `#[test]` et la forme des constantes sont également à valider au compilateur. La logique suit la fiche N1 et le cas daté du Candidat AMBIGUITE (lecture A : 2026-03-16 / 2026-04-15 / 2 quinzaines ; lecture B : 2026-03-25 / 2026-04-08 / 1 quinzaine, non testée ici).

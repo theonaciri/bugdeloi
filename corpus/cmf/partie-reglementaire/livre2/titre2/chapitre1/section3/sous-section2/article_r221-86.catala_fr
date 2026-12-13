@@ -1,0 +1,60 @@
+#### Article R221-86|LEGIARTI000006683580
+
+La capitalisation peut porter le solde du compte au-delà du plafond prévu à l'article R. 221-84.
+
+Interface `DépassementPlafondLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration champ d'application DépassementPlafondLivretJeune:
+  entrée date_d_application contenu date
+  entrée plafond contenu argent
+  entrée solde_avant_capitalisation contenu argent
+  entrée intérêts_capitalisés contenu argent
+  entrée appréciation_capitalisation_d_un_solde_déjà_au_dessus_du_plafond contenu booléen
+  résultat solde_après_capitalisation contenu argent
+  résultat dépassement_après_capitalisation contenu booléen
+  résultat dépassement_permis_par_r221_86 contenu optionnel de booléen
+
+champ d'application DépassementPlafondLivretJeune:
+  # Article R221-86 (LEGIARTI000006683580) : version applicable du 2005-08-25
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R221-86 : la capitalisation s'ajoute au solde
+  définition solde_après_capitalisation égal à
+    solde_avant_capitalisation + intérêts_capitalisés
+
+  # Article R221-86 : dépassement constaté après capitalisation (plafond renvoyé à R. 221-84, valeur en entrée)
+  définition dépassement_après_capitalisation égal à
+    solde_après_capitalisation > plafond
+
+  # Article R221-86 : autorisation du dépassement ; Absent = rien à autoriser, pas « interdit »
+  définition dépassement_permis_par_r221_86 égal à
+    si intérêts_capitalisés <= 0 € alors Absent
+    sinon si solde_après_capitalisation <= plafond alors Absent
+    sinon si solde_avant_capitalisation <= plafond alors Présent (vrai)
+    sinon Présent (appréciation_capitalisation_d_un_solde_déjà_au_dessus_du_plafond)
+
+#[test]
+déclaration champ d'application TestCas2LectureB:
+  résultat dépassement_ok contenu booléen
+
+champ d'application TestCas2LectureB:
+  # Cas 2 (lecture B) : plafond 100 €, solde avant 105 €, intérêts 5 € → dépassement permis = faux
+  définition dépassement_ok égal à
+    (DépassementPlafondLivretJeune {
+      -- date_d_application: |2026-01-01|
+      -- plafond: 100 €
+      -- solde_avant_capitalisation: 105 €
+      -- intérêts_capitalisés: 5 €
+      -- appréciation_capitalisation_d_un_solde_déjà_au_dessus_du_plafond: faux
+    }.dépassement_permis_par_r221_86 = Présent (faux))
+
+  assertion dépassement_ok
+```
+
+Points à vérifier avant d'intégrer :
+
+- **Non compilé.** Je n'ai lancé aucun outil : la syntaxe exacte (notamment l'appel de sous-champ dans le test, les constructeurs `Présent`/`Absent` et la forme des assertions) n'est pas vérifiée avec `clerk test`. Les « 4 tests réussis sur 4 » mentionnés dans la fiche ne sont pas reproduits ici et ne peuvent pas être tenus pour vérifiés par moi.
+- **Pas de constante.** Le plafond est une entrée (valeur fixée par décret, non inventée), donc aucune constante n'est déclarée ; seul un commentaire de citation `# Article R221-86` précède les définitions.
+- **Fiche tronquée.** Le journal de test de la fiche s'arrête à « (`Présent » ; je ne m'appuie pas sur sa fin.
+- **Ambiguïté conservée.** L'entrée `appréciation_…` tranche le cas du solde déjà au-dessus du plafond ; le test ne couvre que la lecture B. Une deuxième assertion pour la lecture A (`vrai` → `Présent (vrai)`) serait utile.

@@ -1,0 +1,54 @@
+#### Article R221-95|LEGIARTI000006683681
+
+En cas de clôture du compte en cours d'année, l'intérêt acquis est crédité au jour de la clôture du compte.
+
+Interface `ClôtureLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération ClôtureLivretJeuneLectureDu31Décembre:
+  -- ExclusionDu31Décembre
+  -- ClôtureLe31DécembreIncluse
+
+déclaration champ d'application ClôtureLivretJeune:
+  entrée date_d_application contenu date
+  entrée date_de_clôture contenu date
+  entrée intérêt_acquis contenu argent
+  entrée lecture_du_31_décembre contenu ClôtureLivretJeuneLectureDu31Décembre
+  résultat clôture_en_cours_d_année contenu booléen
+  résultat date_de_crédit_des_intérêts contenu optionnel de date
+  résultat intérêts_crédités contenu optionnel de argent
+
+  # Article R221-95 : version applicable à compter du 2005-08-25
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R221-95 : « en cours d'année » est vrai hors 31 décembre ;
+  # le 31 décembre, il dépend de la lecture retenue (voir Candidat AMBIGUITE)
+  définition clôture_en_cours_d_année égal à
+    si date_month(date_de_clôture) = 12 et date_day(date_de_clôture) = 31 alors
+      (lecture_du_31_décembre = ClôtureLe31DécembreIncluse)
+    sinon vrai
+
+  # Article R221-95 : crédit au jour de la clôture ; sinon Absent, jamais zéro
+  définition date_de_crédit_des_intérêts égal à
+    si clôture_en_cours_d_année alors Présent date_de_clôture sinon Absent
+
+  # Article R221-95 : l'intérêt acquis est reçu en entrée
+  définition intérêts_crédités égal à
+    si clôture_en_cours_d_année alors Présent intérêt_acquis sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestClôture2026Exclusion:
+  # Article R221-95 : clôture le 31 décembre, lecture ExclusionDu31Décembre
+  résultat test_intérêts contenu optionnel de argent
+  définition test_intérêts égal à
+    ClôtureLivretJeune {
+      date_d_application: |2005-08-25|,
+      date_de_clôture: |2026-12-31|,
+      intérêt_acquis: 50 €,
+      lecture_du_31_décembre: ExclusionDu31Décembre
+    }.intérêts_crédités
+
+  assertion test_intérêts = Absent
+```

@@ -1,0 +1,96 @@
+#### Article R221-81|LEGIARTI000006683535
+
+Lorsqu'en application du deuxième alinéa de l'article L. 221-26, l'autorité administrative compétente envisage de sanctionner une infraction aux règles fixées par cet article par la perte des intérêts du livret, elle notifie cette intention en indiquant le motif, par lettre recommandée avec demande d'avis de réception au titulaire du livret jeune concerné et, le cas échéant, à son représentant légal de manière à permettre à l'intéressé, dans un délai de trente jours, soit de formuler ses observations, soit de faire connaître son acceptation. Lorsque l'autorité administrative compétente écarte ces observations, sa décision doit être motivée. Les établissements et organismes concernés par cette procédure sont tenus informés par l'autorité administrative compétente qui, à cet effet, leur adresse copie de ses correspondances et de ses décisions.
+
+Interface `ProcédureSanctionLivretJeune@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération ProcédureSanctionLivretJeuneDécompteDuDélai:
+  -- JourDeNotificationExclu
+  -- JourDeNotificationInclus
+
+déclaration énumération ProcédureSanctionLivretJeuneObservations:
+  -- Aucune
+  -- FormuléesNonÉcartées
+  -- FormuléesÉcartées
+
+déclaration énumération ProcédureSanctionLivretJeuneSituationDeLaRéponse:
+  -- DansLeDélai
+  -- HorsDuDélai
+  -- DateDeRéponseInconnue
+  -- ÀQualifier
+
+déclaration champ d'application ProcédureSanctionLivretJeune:
+  entrée date_d_application contenu date
+  entrée date_de_notification contenu date
+  entrée date_de_réponse contenu optionnel de date
+  # TODO juridique : le texte fixe un délai de trente jours sans dire à quelle date il commence.
+  entrée appréciation_date_de_départ_du_délai contenu optionnel de date
+  entrée appréciation_décompte_du_délai contenu optionnel de ProcédureSanctionLivretJeuneDécompteDuDélai
+  entrée observations contenu ProcédureSanctionLivretJeuneObservations
+  résultat date_limite_de_réponse contenu optionnel de date
+  résultat situation_de_la_réponse contenu ProcédureSanctionLivretJeuneSituationDeLaRéponse
+  résultat motivation_exigée contenu booléen
+```
+
+```catala
+# Article R221-81 LEGIARTI000006683535
+définition délai_de_trente_jours_exclu égal à 30 jours
+
+# Article R221-81 LEGIARTI000006683535
+définition délai_jour_inclus_après_départ égal à 29 jours
+
+champ d'application ProcédureSanctionLivretJeune:
+  # Article R221-81 LEGIARTI000006683535
+  assertion date_d_application >= |2005-08-25|
+
+  définition date_limite_de_réponse égal à
+    selon appréciation_date_de_départ_du_délai sous forme
+    -- Présent départ :
+      selon appréciation_décompte_du_délai sous forme
+      -- Présent décompte :
+        Présent (si décompte = JourDeNotificationExclu
+                 alors départ + délai_de_trente_jours_exclu
+                 sinon départ + délai_jour_inclus_après_départ)
+      -- Absent : Absent
+    -- Absent : Absent
+
+  définition situation_de_la_réponse égal à
+    selon date_de_réponse sous forme
+    -- Absent : DateDeRéponseInconnue
+    -- Présent réponse :
+      selon appréciation_date_de_départ_du_délai sous forme
+      -- Absent : ÀQualifier
+      -- Présent départ :
+        selon appréciation_décompte_du_délai sous forme
+        -- Présent décompte :
+          si réponse <= (si décompte = JourDeNotificationExclu
+                         alors départ + délai_de_trente_jours_exclu
+                         sinon départ + délai_jour_inclus_après_départ)
+          alors DansLeDélai
+          sinon HorsDuDélai
+        -- Absent :
+          si réponse <= (départ + délai_jour_inclus_après_départ)
+          alors DansLeDélai
+          sinon si réponse > (départ + délai_de_trente_jours_exclu)
+          alors HorsDuDélai
+          sinon ÀQualifier
+
+  définition motivation_exigée égal à
+    observations = FormuléesÉcartées
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTermeDuDélai:
+  résultat terme_exclu_conforme contenu booléen
+  résultat terme_inclus_conforme contenu booléen
+
+champ d'application TestTermeDuDélai:
+  # Article R221-81 LEGIARTI000006683535
+  définition terme_exclu_conforme égal à |2026-01-10| + délai_de_trente_jours_exclu = |2026-02-09|
+  # Article R221-81 LEGIARTI000006683535
+  définition terme_inclus_conforme égal à |2026-01-10| + délai_jour_inclus_après_départ = |2026-02-08|
+  assertion terme_exclu_conforme
+  assertion terme_inclus_conforme
+```
