@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   assistantError,
   assistantText,
@@ -11,6 +14,7 @@ import {
   groupByFamilyModel,
   inferFamily,
   isQuotaError,
+  opencodeAuthHeaders,
   parseModelSpec,
   parseServerInfo,
   parseT3ThreadJson,
@@ -85,6 +89,20 @@ describe('scripts/factory.ts', () => {
       error: null,
     })
     expect(parseT3ThreadJson('pas de json')).toBeNull()
+  })
+
+  test('lit l’authentification Basic du service OpenCode', () => {
+    expect(opencodeAuthHeaders('C:\\home-inexistant')).toEqual({})
+    const home = mkdtempSync(join(tmpdir(), 'bdl-auth-'))
+    mkdirSync(join(home, '.config', 'opencode'), { recursive: true })
+    writeFileSync(
+      join(home, '.config', 'opencode', 'service.json'),
+      JSON.stringify({ password: 'secret-de-test' }),
+      'utf8',
+    )
+    expect(opencodeAuthHeaders(home)).toEqual({
+      authorization: `Basic ${Buffer.from('opencode:secret-de-test').toString('base64')}`,
+    })
   })
 
   test('extrait le texte et l’erreur des messages assistant d’une session', () => {

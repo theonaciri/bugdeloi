@@ -30,7 +30,7 @@
  * 8. Avec `--review-open-prs --reviewer <p:m>`, audite les PR corpus ouvertes d'une autre famille
  *    (`verify=success` + `corpus-check=success`), consigne `BugDeLoi-Local-Review: <famille>` et peut fusionner.
  */
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isQualifyingNonLlmOracle, validateOracleCases } from '../packages/core/src/oracles.ts'
@@ -293,6 +293,27 @@ export function discoverServer(): string {
   return url
 }
 
+/**
+ * En-têtes d'authentification du serveur OpenCode local : Basic
+ * `opencode:<mot de passe>` lu dans `~/.config/opencode/service.json`
+ * (`OPENCODE_AUTH` peut fournir la valeur complète de l'en-tête).
+ */
+export function opencodeAuthHeaders(
+  home = process.env.USERPROFILE ?? process.env.HOME ?? '',
+): Record<string, string> {
+  const explicit = process.env.OPENCODE_AUTH?.trim()
+  if (explicit) return { authorization: explicit }
+  try {
+    const file = join(home, '.config', 'opencode', 'service.json')
+    if (!existsSync(file)) return {}
+    const data = JSON.parse(readFileSync(file, 'utf8')) as { password?: string }
+    if (!data.password) return {}
+    return { authorization: `Basic ${Buffer.from(`opencode:${data.password}`).toString('base64')}` }
+  } catch {
+    return {}
+  }
+}
+
 async function call(
   server: string,
   method: string,
@@ -300,9 +321,11 @@ async function call(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<Response> {
+  const headers: Record<string, string> = { ...opencodeAuthHeaders() }
+  if (body !== undefined) headers['content-type'] = 'application/json'
   return fetch(`${server}${path}`, {
     method,
-    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
   })
