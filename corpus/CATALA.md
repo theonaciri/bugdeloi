@@ -120,6 +120,14 @@ selon loyer_par_comparaison sous forme
 selon catégorie sous forme
 -- AutreBien : faux
 -- n'importe quel : vrai
+
+# Énumération dont un cas porte une valeur : « -- Expire contenu date » dans la déclaration
+définition issue égal à si expiré alors Expire contenu |2027-01-15| sinon SansObjet
+définition fin égal à
+  selon issue sous forme
+  -- Expire contenu jour_de_fin : Présent contenu jour_de_fin
+  -- SansObjet : Absent
+assertion x.issue = Expire contenu |2027-01-15|
 ```
 
 **Précédence** : `Argent.somme de` et `transforme … en` s’étendent jusqu’à la fin de l’expression. Mets des

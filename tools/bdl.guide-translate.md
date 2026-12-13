@@ -66,4 +66,7 @@ champ d'application <Nom>:
   rends la tâche avec `ambiguous_text`. Pour un choix secondaire (arrondi d'un euro au plus, portée d'une réserve),
   écris-le avec `# TODO juridique : …` juste au-dessus. Le script recopie ces lignes dans la PR.
 
+Dans un lot, écris tous les fichiers avant le premier contrôle : `check` lit tout le corpus et refuse un squelette encore
+vide, avec « Aucun bloc Catala formalisé ».
+
 La tâche est prête quand `tools/bdl.sh check ID` passe et que tu as relu `tools/bdl.sh guide pr`.
