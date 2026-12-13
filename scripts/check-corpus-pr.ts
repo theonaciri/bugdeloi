@@ -32,6 +32,11 @@ import { testsWithoutAssertion } from './catala-test-assertions.ts'
 import { runN4Checks } from './check-n4.ts'
 import { boundsVersion, citedText, interfaceBlock, RESERVED, sheetVersion } from './corpus-sheet.ts'
 
+// Même lecture pour les fiches, les traductions et les déclarations utilisées par les oracles.
+function readCorpusText(path: string): string {
+  return readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
+}
+
 /** Fiche la plus récente d'un article : `<LEGIARTI>.vN.md` remplace `<LEGIARTI>.md` (v1). */
 function latestAnalysisPath(legiarti: string): string | null {
   const dir = join(workdir, 'analyses')
@@ -88,7 +93,7 @@ function frozenAnalysis(path: string): {
   file: string
   declared: Map<string, string> | null
 } | null {
-  const fiche = readFileSync(path, 'utf8')
+  const fiche = readCorpusText(path)
   const text = citedText(fiche)
   if (text === null) return null
   const section = fiche.split(/^##\s+Interface[^\n]*\n/im)[1]?.split(/^##\s+/m)[0] ?? ''
@@ -156,7 +161,9 @@ const WITHOUT_SHEET = new Map([
 ])
 
 const workdir = 'corpus'
-const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: workdir })).sort()
+const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: workdir }))
+  .map((f) => f.replaceAll('\\', '/'))
+  .sort()
 
 if (files.length === 0) {
   console.error('[ECHEC] Aucun fichier .catala_fr trouvé dans corpus/.')
@@ -207,7 +214,7 @@ function uncitedConstants(raw: string): { line: number; text: string }[] {
 }
 
 for (const file of files) {
-  const raw = readFileSync(join(workdir, file), 'utf8')
+  const raw = readCorpusText(join(workdir, file))
   const isInterface = file.startsWith('interfaces/')
   const headings = [...raw.matchAll(/^#{1,6}\s+.*\|(LEGIARTI\d+)\s*$/gm)].map((m) => m[1]).filter(Boolean)
   if (!isInterface && headings.length === 0) {
@@ -366,9 +373,9 @@ for (const file of files) {
 }
 
 // Contrôle liste blanche §8 : aucun script exécutable imprévu dans corpus/ (hors outils corpus/doctrine/*.ts)
-const forbiddenScripts = Array.from(
-  new Bun.Glob('**/*.{sh,py,js,mjs,cjs,ts}').scanSync({ cwd: workdir }),
-).filter((f) => !f.startsWith('doctrine/'))
+const forbiddenScripts = Array.from(new Bun.Glob('**/*.{sh,py,js,mjs,cjs,ts}').scanSync({ cwd: workdir }))
+  .map((f) => f.replaceAll('\\', '/'))
+  .filter((f) => !f.startsWith('doctrine/'))
 if (forbiddenScripts.length > 0) {
   console.error(
     `[§8 ECHEC] Fichiers exécutables/scripts interdits dans corpus/ : ${forbiddenScripts.join(', ')}`,
@@ -377,9 +384,11 @@ if (forbiddenScripts.length > 0) {
 }
 
 // Contrôle des fiches d'analyse v2+ : empreinte LEGI, bloc Catala figé et absence de mots réservés
-const v2Analyses = Array.from(new Bun.Glob('analyses/LEGIARTI*.v*.md').scanSync({ cwd: workdir })).sort()
+const v2Analyses = Array.from(new Bun.Glob('analyses/LEGIARTI*.v*.md').scanSync({ cwd: workdir }))
+  .map((f) => f.replaceAll('\\', '/'))
+  .sort()
 for (const file of v2Analyses) {
-  const fiche = readFileSync(join(workdir, file), 'utf8')
+  const fiche = readCorpusText(join(workdir, file))
   if (citedText(fiche) === null) {
     console.error(
       `[N1 ECHEC] ${file} : empreinte SHA-256 absente ou incohérente avec le texte cité en \`>\`.`,
@@ -402,7 +411,9 @@ for (const file of v2Analyses) {
   }
 }
 
-const oracleFiles = Array.from(new Bun.Glob('oracles/**/*.yaml').scanSync({ cwd: workdir })).sort()
+const oracleFiles = Array.from(new Bun.Glob('oracles/**/*.yaml').scanSync({ cwd: workdir }))
+  .map((f) => f.replaceAll('\\', '/'))
+  .sort()
 let oracleCasesCount = 0
 const byModuleScope = new Map<string, ScopeSchema>()
 const byScope = new Map<string, ScopeSchema[]>()
@@ -410,7 +421,7 @@ if (oracleFiles.length > 0) {
   const rawByFile = new Map<string, string>()
   const moduleTypes = new Map<string, ModuleTypes>()
   for (const file of files) {
-    const raw = readFileSync(join(workdir, file), 'utf8')
+    const raw = readCorpusText(join(workdir, file))
     rawByFile.set(file, raw)
     const types = extractModuleTypes(raw)
     if (types.moduleName) moduleTypes.set(types.moduleName, types)

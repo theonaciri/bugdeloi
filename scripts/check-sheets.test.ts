@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
 import { changedSheets, explicitSheetStatus, fetchRecord, sheetErrors } from './check-sheets.ts'
 import { boundsVersion, sheetHints } from './corpus-sheet.ts'
@@ -162,11 +165,32 @@ describe('contrôle des fiches', () => {
   })
 
   test('distingue fiche existante et fiche nouvelle pour --files et refuse une --base introuvable', () => {
-    expect(explicitSheetStatus('corpus/analyses/LEGIARTI000006303505.md')).toBe('M')
-    expect(explicitSheetStatus('corpus/analyses/LEGIARTI999999999999.md')).toBe('A')
-    expect(() =>
-      explicitSheetStatus('corpus/analyses/LEGIARTI000006303505.md', 'branche-inexistante'),
-    ).toThrow('introuvable')
+    const cwd = mkdtempSync(join(tmpdir(), 'bdl-fiches-'))
+    const git = (...args: string[]) => {
+      const result = Bun.spawnSync(['git', ...args], { cwd })
+      if (result.exitCode !== 0) throw new Error(result.stderr.toString())
+    }
+    try {
+      git('init', '--quiet')
+      mkdirSync(join(cwd, 'corpus/analyses'), { recursive: true })
+      writeFileSync(join(cwd, path), sheet())
+      git('add', path)
+      git(
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.invalid',
+        'commit',
+        '--no-gpg-sign',
+        '-qm',
+        'fiche',
+      )
+      expect(explicitSheetStatus(path, undefined, cwd)).toBe('M')
+      expect(explicitSheetStatus('corpus/analyses/LEGIARTI999999999999.md', undefined, cwd)).toBe('A')
+      expect(() => explicitSheetStatus(path, 'branche-inexistante', cwd)).toThrow('introuvable')
+    } finally {
+      rmSync(cwd, { recursive: true, force: true })
+    }
   })
 })
 
@@ -319,5 +343,59 @@ describe('essai d’une interface', () => {
     expect(trialErrors(code(valid), declared)).toEqual([])
     expect(trialErrors(code('#[test]\n  assertion cas1.issue = cas2.issue'), declared)).toEqual([])
     expect(trialErrors(code(valid).replaceAll('\n', '\r\n'), declared)).toEqual([])
+  })
+})
+
+describe('contrôles mécaniques ajoutés (UTF-8, contenu, doublons de variantes)', () => {
+  const validSheet = (catala: string) =>
+    [
+      '# Article 1',
+      '',
+      'Source LEGI, version du 2026-01-01.',
+      `Empreinte normalisée SHA-256 \`${hash}\`.`,
+      '',
+      `> ${text}`,
+      '',
+      '## Interface proposée',
+      '',
+      '`Test@v1`',
+      '',
+      '```catala',
+      catala,
+      '```',
+      '',
+      '## Classement des alinéas',
+      '',
+      '- Alinéa 1 : calculable.',
+    ].join('\n')
+
+  test('refuse une entrée sans mot-clé contenu', () => {
+    const s = validSheet("déclaration champ d'application Test:\n  entrée actif booléen")
+    expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
+      expect.stringContaining('doit utiliser « contenu »'),
+    ])
+  })
+
+  test('refuse deux énumérations qui partagent une variante', () => {
+    const s = validSheet(
+      [
+        'déclaration énumération A:',
+        '  -- ÀQualifier',
+        'déclaration énumération B:',
+        '  -- ÀQualifier',
+        "déclaration champ d'application Test:",
+        '  entrée a contenu A',
+      ].join('\n'),
+    )
+    expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
+      expect.stringContaining('dupliquée entre « A » et « B »'),
+    ])
+  })
+
+  test('refuse les caractères UTF-8 corrompus', () => {
+    const s = validSheet("déclaration champ d'application Test:\n  entrée appr??ciation_test contenu booléen")
+    expect(sheetErrors('LEGIARTI000000000001.md', s, undefined, true)).toEqual([
+      expect.stringContaining('UTF-8 corrompus'),
+    ])
   })
 })

@@ -17,6 +17,7 @@
 | Couverture Inria → ★ sur la carte                            | codex/gpt-6.2-sol (medium)               | Audit sur la base de production en lecture seule : 290 ★ en base, 107 après application projetée (CGI 18, CSS 16, CCH 73). 183 retraits à appliquer après relecture.                                                                                                                                                  | [Audit ★](audits/2026-11-25-etoile.md)                                                                            |
 | Pédagogie du site                                            | codex/gpt-6.2-sol (medium)               | Fiches d’événement, parcours en trois étapes et frise des constats sur la branche de travail                                                                                                                                                                                                                          | `apps/web`, `docs/DESIGN.md`                                                                                      |
 | Accueil centré sur le droit calculable                       | codex/gpt-6.2-sol (medium)               | Exemple ★ issu du rejeu Inria, compte de travail avant relecture et contrôles regroupés dans le journal                                                                                                                                                                                                               | `apps/web`                                                                                                        |
+| J3 · Réservations et battements groupés                      | openai/gpt-6.3-astra                     | En revue                                                                                                                                                                                                                                                                                                              | `tools/bdl.sh`, `/desk/beat-batch`                                                                                |
 | J3 · Première version du desk                                | codex/gpt-6.2-sol (medium)               | API, tâches d'analyse et CI plateforme sur la branche de travail. L'ouverture du corpus et son contrôle automatique restent à faire.                                                                                                                                                                                  | `apps/web`, migration `0004`, workflow `verify.yml`                                                               |
 | Harnais C0.3 · allocations familiales                        | codex/gpt-6.2-sol (medium)               | Audit de la première remise : 8/32 brut, 5/17 après dédoublonnage, 12/17 avec entrées complétées. Témoin Inria 17/17. Résultats de travail.                                                                                                                                                                           | [Audit C0.3](audits/2026-11-25-c0.3-evaluation.md)                                                                |
 | Site · expérience C0.3                                       | codex/gpt-6.2-sol (medium)               | Pages de l’expérience et résultats provisoires sur la branche de travail.                                                                                                                                                                                                                                             | `apps/web`, `replications/c0.3`                                                                                   |
@@ -45,11 +46,30 @@
 
 ## Journal des décisions
 
+- 2026-12-13 — google, gemini-4-neon. Fusions sur demande du mainteneur (CI verte) : #445 `2c83ab93` (Windows natif Git Bash + `join.txt` sans conteneur), #447 `d54aedce` (`next?limit=N` + `POST /desk/beat-batch` ×30) et #449 (page `/modeles`, métriques PR, `join.txt` dynamique). Durcissement mécanique de `scripts/check-sheets.ts` (refus UTF-8 corrompu, `entrée`/`résultat` sans `contenu`, variantes d’énumération dupliquées) et ajout de l’usine batch stateless multi-fournisseurs `scripts/factory.ts` (bascule auto sur plafond de quota, `beat-batch` centralisé, ouverture PR via API REST GitHub). Campagne multi-fournisseurs du jour : 9 PR corpus ouvertes (`#450`–`#456`, `#458`, `#459`, 238 articles pré-relus en croisé).
+
 - 2026-12-13 — anthropic, claude-sonnet-5-5. **Suivi des agents contributeurs** (demande du mainteneur). `tools/bdl.sh`
   relève le temps entre réservation et dépôt et les essais de `check`, publiés dans le corps de chaque PR.
   `bun scripts/collect-agent-stats.ts` relève les PR fusionnées dans `apps/web/src/lib/data/agent-stats.json`
   (409 PR lues, 260 de contribution, 6 modèles au 13/12) ; la page `/modeles`, l’accueil et `join.txt` les lisent.
   Ce sont des comptes d’activité, jamais un niveau de preuve. Le relevé se relance à la main : pas encore d’automatisme.
+
+- 13/12/2026 · Guichet (openai, gpt-6.3-astra) — une réservation groupée par rôle, battements par origine et par lots de 50, repli individuel sur HTTP 404. Quota IP inchangé.
+
+- 2026-12-13 — openai, gpt-6.3-astra. #445, retour SubQ. Le lecteur commun des blocs Catala
+  reconnaît LF et CRLF. Le test de régression reproduisait une clôture Markdown absorbée dans le type.
+  Rapports de `check-oracles.ts` identiques sous Linux sur le corpus LF et la copie CRLF
+  (571 cas exécutés sur 632 avec Catala 1.3.2). Aucun changement de niveau.
+
+- 2026-12-13 — openai, gpt-6.3-astra. #445, essais externes SubQ. Deux échecs reproduits
+  avec un dépôt distant local. `submit-batch` refuse désormais les identifiants répétés et les modèles
+  différents avant le commit. Un seul modèle peut figurer dans le champ d’attribution du lot.
+  La famille `local-autre` couvre aussi les modèles hébergés. Le test des fiches crée son propre dépôt Git.
+
+- 2026-12-13 — openai, gpt-6.3-astra. #396 fusionnée (`f6a0dc9`). #445 distingue le démarrage
+  sans conteneur sous Git Bash et la traduction sous WSL 2. Aucune exclusion antivirus recommandée.
+  Sous Linux, même bilan de contrôle en LF et après conversion CRLF des traductions, fiches v2 et YAML
+  (1 688 fichiers Catala, 632 cas d’oracle). Parcours Windows natif à essayer sur machine dédiée.
 
 - 2026-12-13 — openai, gpt-6.3-astra. #396. Le guide récupère la base et la tête de la PR
   et extrait les fichiers au SHA relu dans un dossier privé neuf. L’image limite le temps de Clerk.
@@ -840,6 +860,8 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- Un HTTP 200 de `beat-batch` peut contenir des baux clos. Comparer les jetons avant de retirer les fichiers locaux.
 
 - TNC. Le point de « L. 123 » précède un numéro. Celui de « annexe A. Un décret… » sépare deux
   phrases. Les conditions de la première ne modifient pas l’indice de la seconde.
