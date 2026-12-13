@@ -1,0 +1,117 @@
+#### Article D325-14|LEGIARTI000006736500
+
+Lorsque le fonds de réserve est supérieur au seuil de 20 p. 100 des prestations versées l'année précédente, le conseil d'administration peut, pour les cotisations mentionnées à l'article L. 242-13, diminuer les taux de cotisations mentionnés à l'article L. 242-13 dans la limite du seuil de 0,75 p. 100 prévu au 5° de l'article D. 325-4. Il peut également proposer au ministre chargé de la sécurité sociale et au ministre chargé du budget une diminution du ou des taux de cotisations mises à la charge des bénéficiaires du régime local, en application de l'article L. 242-13 en deçà du seuil de 0,75 p. 100.
+
+Interface `BaisseTauxReserveExcedentaireRegimeLocal@v1`. Version applicable à compter du 1995-04-02, sans date de fin connue.
+
+L’appelant fournit le fonds de réserve, les prestations de l’année précédente et les deux taux
+(en fractions décimales). Les sorties disent si le seuil de réserve est dépassé, si le conseil
+peut diminuer le taux dans la limite de 0,75 p. 100, et si une proposition aux ministres pour une
+diminution en deçà de ce seuil est ouverte. Elles décrivent les facultés du conseil, pas sa décision.
+
+```catala
+déclaration champ d'application BaisseTauxReserveExcedentaireRegimeLocal:
+  entrée date_d_application contenu date
+  entrée fonds_de_réserve contenu argent
+  entrée prestations_versées_l_année_précédente contenu argent
+  entrée taux_en_vigueur contenu décimal
+  entrée taux_envisagé contenu décimal
+  résultat seuil_du_fonds_de_réserve_dépassé contenu booléen
+  résultat diminution_ouverte_au_conseil contenu booléen
+  # TODO juridique : « également » ne dit pas expressément si la proposition suppose le même seuil de réserve.
+  résultat proposition_aux_ministres_ouverte contenu optionnel de booléen
+
+champ d'application BaisseTauxReserveExcedentaireRegimeLocal:
+  # LEGIARTI000006736500, début de validité de la version.
+  assertion date_d_application >= |1995-04-02|
+
+  # CSS, article D. 325-14, première phrase : seuil de 20 p. 100 des prestations versées
+  # l'année précédente, dépassé au sens strict et sans arrondi du seuil.
+  définition seuil_du_fonds_de_réserve_dépassé égal à
+    fonds_de_réserve > prestations_versées_l_année_précédente * 20%
+
+  # CSS, article D. 325-14, première phrase : le conseil peut diminuer le taux dans la limite
+  # du seuil de 0,75 p. 100 prévu au 5° de l'article D. 325-4.
+  définition diminution_ouverte_au_conseil égal à
+    # CSS, article D. 325-14 : dans la limite du seuil de 0,75 p. 100.
+    seuil_du_fonds_de_réserve_dépassé
+    et taux_envisagé < taux_en_vigueur
+    et taux_envisagé >= 0,75%
+
+  # CSS, article D. 325-14, seconde phrase : le conseil peut proposer aux ministres une
+  # diminution en deçà du seuil de 0,75 p. 100.
+  # TODO juridique : « également » ne dit pas expressément si la proposition suppose le même seuil
+  # de réserve (candidat AMBIGUITE de la fiche) : Absent quand le seuil n'est pas dépassé.
+  définition proposition_aux_ministres_ouverte égal à
+    # CSS, article D. 325-14, seconde phrase : diminution en deçà de 0,75 p. 100.
+    si non (taux_envisagé < taux_en_vigueur et taux_envisagé < 0,75%)
+    alors Présent contenu faux
+    sinon si seuil_du_fonds_de_réserve_dépassé alors Présent contenu vrai
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestBaisseTauxReserveExcedentaireRegimeLocalProposition:
+  cas champ d'application BaisseTauxReserveExcedentaireRegimeLocal
+
+champ d'application TestBaisseTauxReserveExcedentaireRegimeLocalProposition:
+  # LEGIARTI000006736500, date de début de la version.
+  définition cas.date_d_application égal à |1995-04-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seuil de réserve
+  # de 20 % × 1 000 € = 200 €, dépassé par 300 €, diminution sous 0,75 p. 100.
+  définition cas.fonds_de_réserve égal à 300 €
+  définition cas.prestations_versées_l_année_précédente égal à 1 000 €
+  définition cas.taux_en_vigueur égal à 0,80%
+  définition cas.taux_envisagé égal à 0,70%
+  assertion cas.seuil_du_fonds_de_réserve_dépassé
+  assertion non cas.diminution_ouverte_au_conseil
+  assertion cas.proposition_aux_ministres_ouverte = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestBaisseTauxReserveExcedentaireRegimeLocalDansLaLimite:
+  cas champ d'application BaisseTauxReserveExcedentaireRegimeLocal
+
+champ d'application TestBaisseTauxReserveExcedentaireRegimeLocalDansLaLimite:
+  # LEGIARTI000006736500, date de début de la version.
+  définition cas.date_d_application égal à |1995-04-02|
+  # Cas d'essai synthétique : borne basse de la diminution ouverte au conseil, taux envisagé
+  # exactement à 0,75 p. 100.
+  définition cas.fonds_de_réserve égal à 300 €
+  définition cas.prestations_versées_l_année_précédente égal à 1 000 €
+  définition cas.taux_en_vigueur égal à 0,80%
+  définition cas.taux_envisagé égal à 0,75%
+  assertion cas.seuil_du_fonds_de_réserve_dépassé
+  assertion cas.diminution_ouverte_au_conseil
+  assertion cas.proposition_aux_ministres_ouverte = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestBaisseTauxReserveExcedentaireRegimeLocalSeuilÉgal:
+  cas champ d'application BaisseTauxReserveExcedentaireRegimeLocal
+
+champ d'application TestBaisseTauxReserveExcedentaireRegimeLocalSeuilÉgal:
+  # LEGIARTI000006736500, date de début de la version.
+  définition cas.date_d_application égal à |1995-04-02|
+  # Cas d'essai synthétique : fonds égal au seuil de 200 €, qui n'est donc pas dépassé.
+  définition cas.fonds_de_réserve égal à 200 €
+  définition cas.prestations_versées_l_année_précédente égal à 1 000 €
+  définition cas.taux_en_vigueur égal à 0,80%
+  définition cas.taux_envisagé égal à 0,70%
+  assertion non cas.seuil_du_fonds_de_réserve_dépassé
+  assertion non cas.diminution_ouverte_au_conseil
+  assertion cas.proposition_aux_ministres_ouverte = Absent
+
+#[test]
+déclaration champ d'application TestBaisseTauxReserveExcedentaireRegimeLocalSansDiminution:
+  cas champ d'application BaisseTauxReserveExcedentaireRegimeLocal
+
+champ d'application TestBaisseTauxReserveExcedentaireRegimeLocalSansDiminution:
+  # LEGIARTI000006736500, date de début de la version.
+  définition cas.date_d_application égal à |1995-04-02|
+  # Cas d'essai synthétique : taux envisagé égal au taux en vigueur, ce n'est pas une diminution.
+  définition cas.fonds_de_réserve égal à 300 €
+  définition cas.prestations_versées_l_année_précédente égal à 1 000 €
+  définition cas.taux_en_vigueur égal à 0,80%
+  définition cas.taux_envisagé égal à 0,80%
+  assertion cas.seuil_du_fonds_de_réserve_dépassé
+  assertion non cas.diminution_ouverte_au_conseil
+  assertion cas.proposition_aux_ministres_ouverte = Présent contenu faux
+```

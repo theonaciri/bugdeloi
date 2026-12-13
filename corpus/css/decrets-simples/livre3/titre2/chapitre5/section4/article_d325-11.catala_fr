@@ -1,0 +1,68 @@
+#### Article D325-11|LEGIARTI000006736497
+
+En fin d'exercice, après l'attribution des dotations prévues à l'article D. 325-10, le conseil d'administration affecte au fonds de réserve le solde disponible du fonds de l'assurance maladie.
+
+Interface `AffectationSoldeFondsMaladieRegimeLocal@v1`. Version applicable à compter du 1995-04-02, sans date de fin connue.
+
+Le conseil d’administration du régime local affecte au fonds de réserve le solde disponible du
+fonds de l’assurance maladie, après attribution des dotations prévues à l’article D. 325-10.
+L’appelant fournit ce solde après dotations ; la sortie donne l’affectation, ou `Absent` quand
+aucun solde n’est disponible.
+
+```catala
+déclaration champ d'application AffectationSoldeFondsMaladieRegimeLocal:
+  entrée date_d_application contenu date
+  entrée solde_après_dotations contenu argent
+  # TODO juridique : le texte vise un solde « disponible » et ne dit rien d'un solde négatif.
+  résultat affectation_au_fonds_de_réserve contenu optionnel de argent
+
+champ d'application AffectationSoldeFondsMaladieRegimeLocal:
+  # LEGIARTI000006736497, début de validité de la version.
+  assertion date_d_application >= |1995-04-02|
+
+  # CSS, article D. 325-11 : le conseil d'administration affecte au fonds de réserve le solde
+  # disponible du fonds de l'assurance maladie.
+  définition affectation_au_fonds_de_réserve
+    sous condition solde_après_dotations >= 0 €
+    conséquence égal à Présent contenu solde_après_dotations
+
+  # TODO juridique : le texte vise un solde « disponible » et ne dit rien d'un solde négatif.
+  # CSS, article D. 325-11 : un solde négatif n'est pas un solde « disponible ».
+  définition affectation_au_fonds_de_réserve
+    sous condition solde_après_dotations < 0 €
+    conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestAffectationSoldeFondsMaladieRegimeLocalPositif:
+  cas champ d'application AffectationSoldeFondsMaladieRegimeLocal
+
+champ d'application TestAffectationSoldeFondsMaladieRegimeLocalPositif:
+  # LEGIARTI000006736497, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1995-04-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un solde positif
+  # est affecté tel quel au fonds de réserve.
+  définition cas.solde_après_dotations égal à 1 000 €
+  assertion cas.affectation_au_fonds_de_réserve = Présent contenu 1 000 €
+
+#[test]
+déclaration champ d'application TestAffectationSoldeFondsMaladieRegimeLocalNul:
+  cas champ d'application AffectationSoldeFondsMaladieRegimeLocal
+
+champ d'application TestAffectationSoldeFondsMaladieRegimeLocalNul:
+  # LEGIARTI000006736497, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1995-04-02|
+  # Cas d'essai synthétique : borne du seuil de disponibilité, un solde nul reste disponible.
+  définition cas.solde_après_dotations égal à 0 €
+  assertion cas.affectation_au_fonds_de_réserve = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestAffectationSoldeFondsMaladieRegimeLocalDéficit:
+  cas champ d'application AffectationSoldeFondsMaladieRegimeLocal
+
+champ d'application TestAffectationSoldeFondsMaladieRegimeLocalDéficit:
+  # LEGIARTI000006736497, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1995-04-02|
+  # Cas d'essai synthétique : un solde négatif n'est pas un solde disponible.
+  définition cas.solde_après_dotations égal à -100 €
+  assertion cas.affectation_au_fonds_de_réserve = Absent
+```

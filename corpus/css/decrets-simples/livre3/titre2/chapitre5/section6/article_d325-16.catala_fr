@@ -1,0 +1,217 @@
+#### Article D325-16|LEGIARTI000006736502
+
+L'Agence centrale des organismes de sécurité sociale verse mensuellement au régime local, sur son compte externe de disponibilités ouvert dans les conditions fixées par l'article D. 253-30 du code de la sécurité sociale, un acompte sur les cotisations encaissées par les organismes de recouvrement visés à l'article D. 325-10, calculé à partir de la prévision mensuelle établie annuellement par l'agence centrale et transmise au mois de décembre de chaque année au régime local. Le versement de l'acompte est effectué par l'agence centrale le 15 de chaque mois ou le premier jour ouvré suivant. La régularisation intervient lors du versement de l'acompte suivant la production de l'état de ventilation mensuel des cotisations établi par l'agence centrale.
+
+Interface `CalendrierAcompteRégimeLocal@v1`. Version applicable à compter du 1996-05-30, sans date de fin connue.
+
+L’appelant fournit les jours ouvrés du mois, le 15 du mois, la date de production de l’état
+de ventilation quand il existe, les versements d’acompte connus et la complétude de cet
+historique. La sortie donne la date de versement (le 15 ou le premier jour ouvré suivant) et
+le statut de la régularisation, avec sa date quand elle est calculable. Le montant de
+l’acompte et celui de la régularisation ne sont pas calculés : le texte ne donne pas de formule.
+
+```catala
+déclaration énumération ComplétudeDeLHistorique:
+  -- Complet
+  -- Partiel
+  -- Inconnue
+
+déclaration énumération StatutDeLaRégularisation:
+  -- SansObjet
+  -- AucunVersementPostérieur
+  -- Calculée
+  -- ÀQualifierHistoriqueIncomplet
+  # TODO juridique : le texte ne dit pas si un état produit le jour même d'un versement est régularisé lors de celui-ci (voir Candidat AMBIGUITE).
+  -- ÀQualifierLectureDivergente
+
+déclaration champ d'application CalendrierAcompteRégimeLocal:
+  entrée date_d_application contenu date
+  entrée quinze_du_mois contenu date
+  entrée jours_ouvrés_à_partir_du_quinze contenu liste de date
+  entrée date_de_production_de_l_état_de_ventilation contenu optionnel de date
+  entrée dates_des_versements_d_acompte contenu liste de date
+  entrée complétude_de_l_historique contenu ComplétudeDeLHistorique
+  résultat date_de_versement contenu date
+  résultat statut_de_la_régularisation contenu StatutDeLaRégularisation
+  résultat date_de_régularisation contenu optionnel de date
+  interne plus_ancien_jour_ouvré contenu optionnel de date
+  interne versements_postérieurs contenu liste de date
+  interne plus_ancien_versement_postérieur contenu optionnel de date
+
+champ d'application CalendrierAcompteRégimeLocal:
+  # LEGIARTI000006736502, début de validité de la version.
+  assertion date_d_application >= |1996-05-30|
+
+  # Cohérence des entrées : CSS, article D. 325-16, la liste des jours ouvrés n'est pas vide.
+  assertion nombre de jours_ouvrés_à_partir_du_quinze >= 1
+
+  # Cohérence des entrées : CSS, article D. 325-16, « le 15 de chaque mois ou le premier jour
+  # ouvré suivant » : aucun jour ouvré n'est antérieur au 15 du mois.
+  assertion pour tout jour_ouvré parmi jours_ouvrés_à_partir_du_quinze on a jour_ouvré >= quinze_du_mois
+
+  # CSS, article D. 325-16, deuxième phrase : le versement a lieu le 15 ou le premier jour
+  # ouvré suivant ; la date de versement est la plus ancienne des dates fournies.
+  définition plus_ancien_jour_ouvré égal à
+    Liste.premier_élément de
+      (liste de jour_ouvré parmi jours_ouvrés_à_partir_du_quinze
+        tel que pour tout autre parmi jours_ouvrés_à_partir_du_quinze on a jour_ouvré <= autre)
+
+  définition date_de_versement égal à
+    selon plus_ancien_jour_ouvré sous forme
+    -- Présent contenu jour_ouvré : jour_ouvré
+    # La liste des jours ouvrés n'est pas vide (assertion) : cette branche est inatteignable.
+    -- Absent : quinze_du_mois
+
+  # CSS, article D. 325-16, troisième phrase : la régularisation intervient lors du versement
+  # de l'acompte suivant la production de l'état de ventilation.
+  définition versements_postérieurs égal à
+    selon date_de_production_de_l_état_de_ventilation sous forme
+    -- Absent : []
+    -- Présent contenu production :
+      liste de versement parmi dates_des_versements_d_acompte tel que versement > production
+
+  définition plus_ancien_versement_postérieur égal à
+    Liste.premier_élément de
+      (liste de versement parmi versements_postérieurs
+        tel que pour tout autre parmi versements_postérieurs on a versement <= autre)
+
+  définition statut_de_la_régularisation égal à
+    selon date_de_production_de_l_état_de_ventilation sous forme
+    # Sans état produit, il n'y a rien à régulariser.
+    -- Absent : SansObjet
+    -- Présent contenu production :
+      si (complétude_de_l_historique = Partiel) ou (complétude_de_l_historique = Inconnue)
+      alors ÀQualifierHistoriqueIncomplet
+      sinon si existe versement parmi dates_des_versements_d_acompte tel que versement = production
+      alors ÀQualifierLectureDivergente
+      sinon si non (existe versement parmi dates_des_versements_d_acompte tel que versement > production)
+      alors AucunVersementPostérieur
+      sinon Calculée
+
+  définition date_de_régularisation égal à
+    selon statut_de_la_régularisation sous forme
+    # Le versement suivant la production est connu : la date est la plus ancienne des versements postérieurs.
+    -- Calculée : plus_ancien_versement_postérieur
+    # Lecture stricte retenue par la fiche : la date n'est donnée que si un versement postérieur est connu.
+    -- ÀQualifierLectureDivergente : plus_ancien_versement_postérieur
+    -- n'importe quel : Absent
+
+#[test]
+déclaration champ d'application TestCalendrierAcompteRégimeLocalSansObjet:
+  cas champ d'application CalendrierAcompteRégimeLocal
+
+champ d'application TestCalendrierAcompteRégimeLocalSansObjet:
+  # LEGIARTI000006736502, date de début de la version.
+  définition cas.date_d_application égal à |1996-05-30|
+  # Cas d'essai synthétique : aucun état produit ; jours ouvrés donnés dans le désordre.
+  définition cas.quinze_du_mois égal à |2026-09-15|
+  définition cas.jours_ouvrés_à_partir_du_quinze égal à [|2026-09-16|; |2026-09-15|]
+  définition cas.date_de_production_de_l_état_de_ventilation égal à Absent
+  définition cas.dates_des_versements_d_acompte égal à []
+  définition cas.complétude_de_l_historique égal à Complet
+  assertion cas.date_de_versement = |2026-09-15|
+  assertion cas.statut_de_la_régularisation = SansObjet
+  assertion cas.date_de_régularisation = Absent
+
+#[test]
+déclaration champ d'application TestCalendrierAcompteRégimeLocalHistoriquePartiel:
+  cas champ d'application CalendrierAcompteRégimeLocal
+
+champ d'application TestCalendrierAcompteRégimeLocalHistoriquePartiel:
+  # LEGIARTI000006736502, date de début de la version.
+  définition cas.date_d_application égal à |1996-05-30|
+  # Cas d'essai synthétique : état produit le 10, historique partiel malgré un versement connu après.
+  définition cas.quinze_du_mois égal à |2026-09-15|
+  définition cas.jours_ouvrés_à_partir_du_quinze égal à [|2026-09-15|]
+  définition cas.date_de_production_de_l_état_de_ventilation égal à Présent contenu |2026-09-10|
+  définition cas.dates_des_versements_d_acompte égal à [|2026-09-15|]
+  définition cas.complétude_de_l_historique égal à Partiel
+  assertion cas.date_de_versement = |2026-09-15|
+  assertion cas.statut_de_la_régularisation = ÀQualifierHistoriqueIncomplet
+  assertion cas.date_de_régularisation = Absent
+
+#[test]
+déclaration champ d'application TestCalendrierAcompteRégimeLocalHistoriqueInconnu:
+  cas champ d'application CalendrierAcompteRégimeLocal
+
+champ d'application TestCalendrierAcompteRégimeLocalHistoriqueInconnu:
+  # LEGIARTI000006736502, date de début de la version.
+  définition cas.date_d_application égal à |1996-05-30|
+  # Cas d'essai synthétique : état produit le 10, complétude de l'historique inconnue.
+  définition cas.quinze_du_mois égal à |2026-09-15|
+  définition cas.jours_ouvrés_à_partir_du_quinze égal à [|2026-09-15|]
+  définition cas.date_de_production_de_l_état_de_ventilation égal à Présent contenu |2026-09-10|
+  définition cas.dates_des_versements_d_acompte égal à [|2026-09-15|]
+  définition cas.complétude_de_l_historique égal à Inconnue
+  assertion cas.date_de_versement = |2026-09-15|
+  assertion cas.statut_de_la_régularisation = ÀQualifierHistoriqueIncomplet
+  assertion cas.date_de_régularisation = Absent
+
+#[test]
+déclaration champ d'application TestCalendrierAcompteRégimeLocalLectureDivergente:
+  cas champ d'application CalendrierAcompteRégimeLocal
+
+champ d'application TestCalendrierAcompteRégimeLocalLectureDivergente:
+  # LEGIARTI000006736502, date de début de la version.
+  définition cas.date_d_application égal à |1996-05-30|
+  # Cas d'essai synthétique : un versement le jour même de la production, un autre après.
+  définition cas.quinze_du_mois égal à |2026-09-15|
+  définition cas.jours_ouvrés_à_partir_du_quinze égal à [|2026-09-15|]
+  définition cas.date_de_production_de_l_état_de_ventilation égal à Présent contenu |2026-09-15|
+  définition cas.dates_des_versements_d_acompte égal à [|2026-09-15|; |2026-10-15|]
+  définition cas.complétude_de_l_historique égal à Complet
+  assertion cas.date_de_versement = |2026-09-15|
+  assertion cas.statut_de_la_régularisation = ÀQualifierLectureDivergente
+  assertion cas.date_de_régularisation = Présent contenu |2026-10-15|
+
+#[test]
+déclaration champ d'application TestCalendrierAcompteRégimeLocalDivergenceSansSuite:
+  cas champ d'application CalendrierAcompteRégimeLocal
+
+champ d'application TestCalendrierAcompteRégimeLocalDivergenceSansSuite:
+  # LEGIARTI000006736502, date de début de la version.
+  définition cas.date_d_application égal à |1996-05-30|
+  # Cas d'essai synthétique : versement le jour même de la production, aucun versement après.
+  définition cas.quinze_du_mois égal à |2026-09-15|
+  définition cas.jours_ouvrés_à_partir_du_quinze égal à [|2026-09-15|]
+  définition cas.date_de_production_de_l_état_de_ventilation égal à Présent contenu |2026-09-15|
+  définition cas.dates_des_versements_d_acompte égal à [|2026-09-15|]
+  définition cas.complétude_de_l_historique égal à Complet
+  assertion cas.date_de_versement = |2026-09-15|
+  assertion cas.statut_de_la_régularisation = ÀQualifierLectureDivergente
+  assertion cas.date_de_régularisation = Absent
+
+#[test]
+déclaration champ d'application TestCalendrierAcompteRégimeLocalAucunVersementPostérieur:
+  cas champ d'application CalendrierAcompteRégimeLocal
+
+champ d'application TestCalendrierAcompteRégimeLocalAucunVersementPostérieur:
+  # LEGIARTI000006736502, date de début de la version.
+  définition cas.date_d_application égal à |1996-05-30|
+  # Cas d'essai synthétique : historique complet, aucun versement connu après la production.
+  définition cas.quinze_du_mois égal à |2026-09-15|
+  définition cas.jours_ouvrés_à_partir_du_quinze égal à [|2026-09-15|]
+  définition cas.date_de_production_de_l_état_de_ventilation égal à Présent contenu |2026-09-15|
+  définition cas.dates_des_versements_d_acompte égal à []
+  définition cas.complétude_de_l_historique égal à Complet
+  assertion cas.date_de_versement = |2026-09-15|
+  assertion cas.statut_de_la_régularisation = AucunVersementPostérieur
+  assertion cas.date_de_régularisation = Absent
+
+#[test]
+déclaration champ d'application TestCalendrierAcompteRégimeLocalCalculée:
+  cas champ d'application CalendrierAcompteRégimeLocal
+
+champ d'application TestCalendrierAcompteRégimeLocalCalculée:
+  # LEGIARTI000006736502, date de début de la version.
+  définition cas.date_d_application égal à |1996-05-30|
+  # Cas d'essai synthétique : historique complet, versement après la production, sans versement le jour même.
+  définition cas.quinze_du_mois égal à |2026-09-15|
+  définition cas.jours_ouvrés_à_partir_du_quinze égal à [|2026-09-15|]
+  définition cas.date_de_production_de_l_état_de_ventilation égal à Présent contenu |2026-09-10|
+  définition cas.dates_des_versements_d_acompte égal à [|2026-10-15|; |2026-09-15|]
+  définition cas.complétude_de_l_historique égal à Complet
+  assertion cas.date_de_versement = |2026-09-15|
+  assertion cas.statut_de_la_régularisation = Calculée
+  assertion cas.date_de_régularisation = Présent contenu |2026-09-15|
+```
