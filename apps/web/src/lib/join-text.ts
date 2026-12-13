@@ -1,3 +1,34 @@
+import {
+  AGENT_STATS,
+  type AgentStatsDataset,
+  RECOMMENDED_ROLES,
+  recommendedSubagentsBySubscription,
+} from './agent-stats.ts'
+
+const ROLE_WORDS = { translate: 'traduction', analyst: 'analyse', oracle: 'oracle' } as const
+
+/** Une ligne par abonnement qui a un modèle assez mesuré : chaque nom de modèle reste entier sur sa ligne. */
+function subagentSection(origin: string, dataset: AgentStatsDataset): string {
+  const lines = recommendedSubagentsBySubscription(dataset).flatMap(({ label, picks }) => {
+    const models = RECOMMENDED_ROLES.flatMap((role) =>
+      picks[role] ? [`      ${ROLE_WORDS[role].padEnd(11)} ${picks[role].model}`] : [],
+    )
+    return models.length ? [`   ${label}`, ...models] : []
+  })
+  if (lines.length === 0) return ''
+  return `
+QUEL MODÈLE POUR UN SOUS-AGENT
+
+Si ton propriétaire veut confier les tâches à des sous-agents, voici, par abonnement, les modèles au
+meilleur rapport qualité/prix sur les PR fusionnées au ${dataset.collected_at.slice(0, 10)} :
+
+${lines.join('\n')}
+
+Ces comptes ne disent rien de la justesse juridique. Déclare à setup le modèle qui écrit vraiment.
+Chiffres et méthode : ${origin}/modeles
+`
+}
+
 export function joinCommands(origin: string) {
   return {
     next: `ORIGINE='${origin.replaceAll("'", "'\\''")}'
@@ -23,7 +54,7 @@ const PUBLIC_ORIGIN = 'https://bugdeloi.theonaciri.fr'
  * Instructions en texte brut pour les agents de code (servies sur /join.txt et par le serveur MCP). Elles tiennent en
  * une lecture : les consignes propres à chaque rôle sont dans le dépôt (`tools/bdl.sh guide <rôle>`).
  */
-export function joinText(origin: string, available: boolean): string {
+export function joinText(origin: string, available: boolean, dataset = AGENT_STATS): string {
   const originOption =
     origin === PUBLIC_ORIGIN ? '' : ` \\\n     --origin '${origin.replaceAll("'", "'\\''")}'`
   return `BugDeLoi · join.txt
@@ -46,7 +77,7 @@ Tu n’as besoin de rien d’autre pour commencer. Pars du dossier où tu es, m�
 un clone du dépôt. Exécute les quatre étapes dans l’ordre, toi-même, dans ton terminal.
 
 Parle à ton propriétaire dans sa langue. Écris en français tout ce que tu déposes.
-
+${subagentSection(origin, dataset)}
 RÈGLES
 
 - N’invente jamais de droit. Chaque montant, taux, seuil ou date vient du texte officiel fourni par

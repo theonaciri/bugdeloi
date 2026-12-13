@@ -242,6 +242,29 @@ describe('tools/bdl.sh', () => {
     expect(await Bun.file(savedLease()).exists()).toBe(true)
   })
 
+  test('records the reservation time and counts every check of a task', async () => {
+    for (const name of ['bun', 'podman']) {
+      await writeFile(join(repo, 'bin', name), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    }
+    const metrics = async () =>
+      JSON.parse(await readFile(join(repo, '.bdl', 'metrics', `${task}.json`), 'utf8'))
+    const before = Math.floor(Date.now() / 1000)
+    expect(run(['next']).code).toBe(0)
+    const started = await metrics()
+    expect(started.check_attempts).toBe(0)
+    expect(started.started_at).toBeGreaterThanOrEqual(before)
+    expect(run(['check', task]).code).toBe(0)
+    expect(run(['check', task]).code).toBe(0)
+    expect(await metrics()).toEqual({ ...started, check_attempts: 2 })
+
+    // Sans relevé, check reste silencieux et n'en invente pas.
+    await rm(join(repo, '.bdl', 'metrics'), { recursive: true })
+    const checked = run(['check', task])
+    expect(checked.code).toBe(0)
+    expect(checked.stderr).toBe('')
+    expect(await Bun.file(join(repo, '.bdl', 'metrics', `${task}.json`)).exists()).toBe(false)
+  })
+
   test('retains the lease on failed release and removes it after HTTP 204', async () => {
     expect(run(['next']).code).toBe(0)
     expect(run(['release', task, 'submitted'], { BDL_TEST_POST_STATUS: '503' }).code).toBe(1)
@@ -1652,6 +1675,10 @@ describe('tools/bdl.sh', () => {
         `gh api repos/theonaciri/bugdeloi/pulls --method POST -f head=fork-user:corpus/lot-${ids[0]} -f base=main -f title=`,
       )
       expect(await requests()).toContain('Relecture externe du corpus')
+      // Une des deux tâches n'a pas de relevé : aucune somme partielle n'est publiée.
+      expect(await requests()).toContain(
+        '<!-- bugdeloi-metrics: {"local_seconds":null,"check_attempts":null,"articles":2,"role":"translate","family":"anthropic","model":"test-model"} -->',
+      )
       expect(await readdir(leases)).toEqual([])
     } finally {
       await rm(remote, { recursive: true, force: true })
@@ -1706,10 +1733,18 @@ exec "${realGit}" "$@"
         join(leases, `${task}.json`),
         JSON.stringify({ ...claim, origin, family: 'anthropic', model: 'test-model' }),
       )
+      await mkdir(join(repo, '.bdl', 'metrics'), { recursive: true })
+      await writeFile(
+        join(repo, '.bdl', 'metrics', `${task}.json`),
+        JSON.stringify({ started_at: Math.floor(Date.now() / 1000) - 90, check_attempts: 3 }),
+      )
       const result = run(['submit', task])
       expect(result.code).toBe(0)
       expect(await requests()).toContain(
         `gh api repos/theonaciri/bugdeloi/pulls --method POST -f head=fork-user:corpus/${task} -f base=main -f title=`,
+      )
+      expect(await requests()).toMatch(
+        /### Métriques d’exécution locale\n\n<!-- bugdeloi-metrics: \{"local_seconds":\d+,"check_attempts":3,"articles":1,"role":"translate","family":"anthropic","model":"test-model"\} -->\n\nTemps local : 1 min \d+ s · essais `check` : 3 · articles : 1\./,
       )
 
       // Une réécriture pushInsteadOf vers un autre hébergeur est refusée au lieu de retomber sur origin.url.

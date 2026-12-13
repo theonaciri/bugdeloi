@@ -45,6 +45,12 @@
 
 ## Journal des décisions
 
+- 2026-12-13 — anthropic, claude-sonnet-5-5. **Suivi des agents contributeurs** (demande du mainteneur). `tools/bdl.sh`
+  relève le temps entre réservation et dépôt et les essais de `check`, publiés dans le corps de chaque PR.
+  `bun scripts/collect-agent-stats.ts` relève les PR fusionnées dans `apps/web/src/lib/data/agent-stats.json`
+  (409 PR lues, 260 de contribution, 6 modèles au 13/12) ; la page `/modeles`, l’accueil et `join.txt` les lisent.
+  Ce sont des comptes d’activité, jamais un niveau de preuve. Le relevé se relance à la main : pas encore d’automatisme.
+
 - 2026-12-13 — openai, gpt-6.3-astra. #396. Le guide récupère la base et la tête de la PR
   et extrait les fichiers au SHA relu dans un dossier privé neuf. L’image limite le temps de Clerk.
   Les égalités réflexives simples ne comptent plus comme contrôle. Chaque dépôt conserve son retour séparément.

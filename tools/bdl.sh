@@ -47,6 +47,7 @@ role=${BDL_ROLE-${config[role]:-translate}}
 published_image=ghcr.io/theonaciri/bugdeloi-catala:1.3.2
 image=${BDL_IMAGE:-${config[image]:-$published_image}}
 lease_dir=.bdl/leases
+metrics_dir=.bdl/metrics
 # Chemin absolu de ce script, pris avant tout changement de répertoire : les fichiers de reprise l'appellent.
 bdl_self=$(realpath -- "${BASH_SOURCE[0]}")
 guide_prefix=${bdl_self%/*}/bdl.guide-
@@ -519,6 +520,46 @@ save_oracle_skeleton() {
   )
 }
 
+# Relevé local d'une tâche (heure de réservation, essais de « check »), que submit publie dans la PR pour
+# scripts/collect-agent-stats.ts. Jamais bloquant : un relevé impossible à lire ou à écrire est abandonné sans message.
+metrics_start() {
+  local file=$metrics_dir/$1.json
+  safe_path "$file" || return 0
+  (umask 077; mkdir -p -- "$metrics_dir" && printf '{"started_at":%s,"check_attempts":0}\n' "$(date +%s)" > "$file") 2>/dev/null || true
+}
+
+metrics_check() {
+  local file=$metrics_dir/$1.json updated
+  safe_path "$file" && [[ -f $file ]] || return 0
+  updated=$(jq -ce '.check_attempts += 1' "$file" 2>/dev/null) || return 0
+  printf '%s\n' "$updated" > "$file" 2>/dev/null || true
+}
+
+# metrics_section <rôle> <famille> <modèle> <task_id>... : section du corps de PR, avec son marqueur lisible par
+# programme. Une mesure qui manque pour une tâche du lot vaut « null » pour tout le lot, jamais une somme partielle.
+metrics_section() {
+  local role=$1 family=$2 model=$3 id file data
+  local -a files=()
+  shift 3
+  for id in "$@"; do
+    file=$metrics_dir/$id.json
+    if safe_path "$file" && [[ -f $file ]]; then files+=("$file"); fi
+  done
+  data=$(jq -rs --argjson articles "$#" --argjson now "$(date +%s)" \
+    --arg role "$role" --arg family "$family" --arg model "$model" '
+    ([.[].started_at | numbers]) as $starts
+    | ([.[].check_attempts | numbers]) as $checks
+    | (if ($starts | length) == $articles then [$now - ($starts | min), 0] | max else null end) as $seconds
+    | (if ($checks | length) == $articles then $checks | add else null end) as $attempts
+    | ({local_seconds: $seconds, check_attempts: $attempts, articles: $articles, role: $role, family: $family,
+        model: $model} | tojson | gsub(">"; "\\u003e")) as $marker
+    | (if $seconds == null then "non mesuré" else "\($seconds / 60 | floor) min \($seconds % 60) s" end) as $time
+    | "<!-- bugdeloi-metrics: \($marker) -->\n\n"
+      + "Temps local : \($time) · essais `check` : \($attempts // "non mesuré") · articles : \($articles)."
+  ' "${files[@]}" < /dev/null 2>/dev/null) || return 0
+  printf '\n\n### Métriques d’exécution locale\n\n%s\n' "$data"
+}
+
 desk_next() {
   curl --disable --silent --max-time 15 --globoff --get \
     --data-urlencode "handle=$handle" --data-urlencode "role=$role" --data-urlencode "family=$family" \
@@ -605,6 +646,7 @@ next_task() {
     die "Tâche $task_id réservée, mais le bail n’a pas pu être enregistré : il est conservé dans $pending. Renommez-le en $lease_file."
   fi
   lease_unlock
+  metrics_start "$task_id"
   first_path=$(jq -r '.task.allowed_paths[0]' "$lease_file")
   if [[ $first_path == *.catala_fr ]]; then
     [[ $first_path == corpus/* ]] || first_path=corpus/$first_path
@@ -1466,7 +1508,8 @@ submit() {
   check_margin "avant l’envoi : rien n’est envoyé, le commit reste local (relancez submit $task_id pour le reprendre)" "$task_id"
   git push --set-upstream origin "$branch"
   start_keepalive "$task_id"
-  open_pr "$base" "$branch" "$title" "$message$(pr_notes_section "${allowed_paths[@]}")$(feedback_section)" ||
+  open_pr "$base" "$branch" "$title" \
+    "$message$(metrics_section "$role" "$family" "$model" "$task_id")$(pr_notes_section "${allowed_paths[@]}")$(feedback_section)" ||
     die "Création de la PR échouée. La branche $branch est sur origin et le bail est conservé."
   feedback_done
   release submitted
@@ -1625,7 +1668,9 @@ EOS
   start_keepalive "${ids[@]}"
   open_pr "$base" "$branch" "$title" \
     "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
-      "${#ids[@]}" "$batch_role" "$body" "$family_seen" "$model_seen")$(pr_notes_section "${batch_paths[@]}")$(feedback_section)" ||
+      "${#ids[@]}" "$batch_role" "$body" "$family_seen" "$model_seen")$(
+        metrics_section "$batch_role" "$family_seen" "$model_seen" "${ids[@]}"
+      )$(pr_notes_section "${batch_paths[@]}")$(feedback_section)" ||
     die "Création de la PR échouée. La branche $branch est sur origin et les baux sont conservés. Lancez bash $recovery : il vérifie les baux du lot et dit s’il faut ouvrir la PR."
   feedback_done
   # La PR est ouverte : chaque libération est tentée, même après un échec. Les dépôts confirmés sont consignés
@@ -1740,6 +1785,7 @@ main() {
         valid_task_id "$1" || die "Identifiant de tâche invalide."
         load_lease "$1"
         load_paths
+        metrics_check "$1"
         beat_or_stop "$1"
         start_keepalive "$1"
         check_task
