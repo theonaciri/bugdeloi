@@ -20,6 +20,7 @@ import {
   RESERVED,
   sheetConsistencyErrors,
   sheetHash,
+  sheetHints,
   sheetNeedsInterface,
   sheetVersion,
 } from './corpus-sheet.ts'
@@ -56,7 +57,9 @@ export function sheetErrors(
   }
   const block = interfaceBlock(sheet)
   if (isNew && block === null && sheetNeedsInterface(sheet))
-    fail('une fiche nouvelle calculable ou mixte déclare son interface dans un bloc ```catala.')
+    fail(
+      'une fiche nouvelle calculable ou mixte déclare son interface dans un bloc ```catala. Si l’article est hors périmètre, la section « Classement » dit « hors périmètre » et n’emploie ni « calculable » seul ni « entrée d’appréciation ».',
+    )
   for (const match of (block ?? '').matchAll(/^\s*(?:donnée|entrée|résultat)\s+(\S+)\s+contenu\b/gm)) {
     if (match[1] && RESERVED.has(match[1])) fail(`« ${match[1]} » est un mot réservé de Catala.`)
   }
@@ -211,6 +214,7 @@ if (import.meta.main) {
     changes = changedSheets(diff.stdout.toString())
   }
   const errors: string[] = []
+  const hints: string[] = []
   for (const { status, path } of changes) {
     // Un lien symbolique ferait contrôler un autre fichier que celui que la PR ajoute.
     let sheet: string
@@ -244,12 +248,18 @@ if (import.meta.main) {
       }
     }
     errors.push(...sheetErrors(path, sheet, record, requiresBlock))
+    for (const hint of sheetHints(sheet)) hints.push(`${path} : ${hint}`)
     const block = interfaceBlock(sheet)
     if (emitDir && block) {
       const name = `${basename(path, '.md').replace('.', '_')}.catala_fr`
       writeFileSync(join(emitDir, name), `## Interface\n\n\`\`\`catala\n${block.trimEnd()}\n\`\`\`\n`)
     }
   }
+  for (const hint of hints) console.error(`[À RELIRE] ${hint}`)
+  if (hints.length)
+    console.error(
+      'Ces points sont des indices, pas des refus : corrige la fiche, ou écris-y pourquoi elle est juste.',
+    )
   if (errors.length) {
     for (const error of errors) console.error(`[N1 ECHEC] ${error}`)
     process.exit(1)

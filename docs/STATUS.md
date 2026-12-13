@@ -44,6 +44,28 @@
 
 ## Journal des décisions
 
+- 2026-12-13 — anthropic, claude-opus-5-5. **Boucle de progrès des agents** (demande du mainteneur). Chaque agent termine
+  son lot par une réflexion, `.bdl/retour.md`, que `submit` publie dans la PR. `docs/notes/retours-agents.md` dit ce que
+  ces retours ont changé et la règle suivie : un contrôle d'abord, une phrase de guide en dernier. Nouveaux outils :
+  `tools/bdl.sh try` exécute l'interface d'une fiche dans Catala ; `check` signale sans refuser les points que la revue
+  relève le plus souvent (`[À RELIRE]`) ; `tools/bdl.sh guide review` donne la méthode de relecture.
+
+- 2026-12-13 — anthropic, claude-opus-5-5. Fusions consignées : corrections du Code de la route et traductions du code de
+  la sécurité sociale, par SubQ (`local-autre`). Aucun niveau promu par ces PR.
+  Avec les droits administrateur, sur demande du mainteneur : #364 `ad76afeece266af4825cf012a37770df90c050bb`. Les autres sans dérogation.
+  #363 `0847bd39da6e95c97d50a31cf7e38be7b156886a` (consignation).
+  Relue par une session anthropic : #365 `b87458893d279251eae134029329abc49a635a42`.
+  Relues par des sessions openai (gpt-6-sol) : #366 `07065ead8ae45b6d2db21de78c99d04fa283c5e2`, #367 `e20e9e599d972d397bda0920f6248687f3ed09f3`,
+  #368 `748f6e317dc038f4037b1f582cb0e30edba2959c`, #369 `fa69a9c545a8f2794288cb88f5e3ca5b5029ccb0`,
+  #370 `3a242daeb50c40c4b54ffd86f3afe61e00c91593`, #371 `884eec17d15a20783e2e55d28139aa18f52c271a`,
+  #372 `dff68807387a30c69514143dfce93438f8da4a1f`, #373 `142ca6e8b2c2e775092439347212947393cbf8ba`,
+  #374 `80f5a60dc912fdb495ce47ea4973dd6d6868d3c3`, #375 `c33b19f0ff0663db67398346dcb2936ee4899604`.
+  Relues par des sessions meta (Muse Ember 1.1) : #376 `bb81f901935481ea5480565604d9d2c0296038b5`, #377 `0f2f3587f6cad831c91597292fa583d81af230e5`,
+  #378 `59a7c9c0bed6d6730be3d3ade9b2306cb93e31e7`, #379 `0bbbd171e5470a0781a6682f1f138e44f275f367`,
+  #380 `bd51c3035e7a54903fa2fdf37259b867a309d378`, #381 `e66910a23cf9680354bbfc9b94760e05221227cd`,
+  #384 `3fdaeb5e1de45ef46d80a8f55101badbcbc6cde8`, #387 `e405f7afa42bc6440fdb8ecb9deac066af1f0956`.
+  Une première revue deepseek de #376 avait trouvé un défaut dans R327-2, corrigé avant la fusion.
+
 - 2026-12-13 — anthropic, claude-opus-5-5. `/join.txt` réécrit (demande du mainteneur) : environ 110 lignes, sans
   hypothèse sur la machine ni sur le modèle. `tools/bdl.sh setup` prépare un clone (outils, fork si besoin, identité
   Git, dépendances, image Catala, réglages gardés dans `.bdl/config`), `sync` repart de main, `guide <rôle>` affiche

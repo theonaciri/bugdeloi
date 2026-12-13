@@ -16,6 +16,9 @@ son interface en Catala, et applique la méthode de `corpus/README.md`.
   règle.
 - Une notion d'appréciation y est une entrée `appréciation_<notion>`.
 - Chaque état a sa variante. « Non applicable », « à qualifier » et « donnée inconnue » ne partagent jamais `Absent`.
+- Un fait qui peut manquer a trois états : il n'a pas eu lieu, il a eu lieu (avec sa date), il est inconnu. Un
+  `optionnel de date` confond les deux derniers avec le premier.
+- Une sortie date ou montant est `optionnel` si elle peut dépendre d'une donnée inconnue.
 - Aucune entrée ne suppose déjà connu le résultat que l'article sert à établir.
 - Aucun champ ne regroupe plusieurs règles calculables.
 - Deux énumérations ne partagent aucun nom de variante : Catala refuse `AQualifier` sans préfixe s'il existe deux fois.
@@ -41,12 +44,19 @@ Classe chaque alinéa : calculable, entrée d'appréciation ou hors périmètre.
   concordent, et vaut « à qualifier » sur tout l'intervalle où elles divergent, pas seulement à la borne.
 - **Ponctuation ou nombre douteux** : compare aux versions de `context_pack.other_versions` et cite celle qui lève le
   doute. N'écris pas « à faire confirmer » : personne ne reçoit cette demande.
-- **Note LEGI** : si elle limite le calcul (entrée en vigueur, abrogation différée), dis-le dans le classement. Sans note,
-  n'en parle pas : le contrôle cherche les mots « note LEGI » et réclame alors la section qui la reproduit.
+- **Note LEGI** : si elle limite le calcul (entrée en vigueur, abrogation différée), dis-le dans le classement.
 - **BOFiP** : tiens la doctrine à part de la loi.
 
 Une fiche « calculable » ou « mixte » ouvre la traduction de l'article. Pour changer une interface figée, écris une
 nouvelle fiche `corpus/analyses/<LEGIARTI>.v2.md` (puis `v3`) qui déclare `Nom@v2` et explique ce qui change. La fiche
 précédente reste telle quelle.
 
-La tâche est prête quand `tools/bdl.sh check ID` passe et que tu as relu `tools/bdl.sh guide pr`.
+## Essayer l'interface
+
+`tools/bdl.sh try analyses/LEGIARTI….md` écrit un modèle dans `.bdl/essais`. Remplis-le en suivant ta fiche, puis relance la
+même commande : elle l'exécute dans Catala. Un cas par issue, par lecture ouverte, par donnée inconnue et par borne. Si un
+cas n'a pas de réponse, complète la fiche, pas l'essai. Le relecteur fera le même essai.
+
+`check` affiche aussi des lignes `[À RELIRE]` : corrige la fiche, ou écris-y pourquoi elle est juste.
+
+La tâche est prête quand les essais et `tools/bdl.sh check ID` passent et que tu as relu `tools/bdl.sh guide pr`.

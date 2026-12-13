@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
 import { changedSheets, explicitSheetStatus, fetchRecord, sheetErrors } from './check-sheets.ts'
-import { boundsVersion } from './corpus-sheet.ts'
+import { boundsVersion, sheetHints } from './corpus-sheet.ts'
+import { signature, template, trialErrors } from './sheet-try.ts'
 
 const text = 'Texte fictif du test : 12, 13.'
 const hash = sha256Hex(normalizeLegalText(text))
@@ -90,6 +91,13 @@ describe('contrôle des fiches', () => {
 
     const complete = `${sheet(undefined, enumBlock).replace('## Interface', '### Note LEGI\n\nTexte de la note.\n\n## Interface')}\n## Classement des dispositions\n\n- Alinéa unique, calculable avec qualification reçue en entrée ; hors champ sinon. Remplace la v1.\n`
     expect(sheetErrors('corpus/analyses/LEGIARTI000000000001.v2.md', complete, record, true)).toEqual([])
+  })
+
+  test('« aucune note LEGI » ne réclame pas de section, un renvoi à la note si', () => {
+    const classified = (line: string) => `${sheet()}\n## Classement des alinéas\n\n- Calculable. ${line}\n`
+    for (const line of ['Aucune note LEGI.', 'Article sans note LEGI.', 'Pas de note LEGI ici.'])
+      expect(sheetErrors(path, classified(line), record, true)).toEqual([])
+    expect(sheetErrors(path, classified('Voir la note LEGI.'), record, true)[0]).toContain('retire ces mots')
   })
 
   test('valide hors ligne sans appel réseau', () => {
@@ -204,5 +212,84 @@ describe('borne de version et fiches touchées', () => {
       { status: 'A', path: 'corpus/analyses/a b.md' },
       { status: 'T', path: 'corpus/analyses/c.md' },
     ])
+  })
+})
+
+describe('points à relire dans une fiche', () => {
+  const cited = (quote: string, block: string) => sheet(`> ${quote}`, block)
+  const enums = (first: string, second: string) =>
+    `\`\`\`catala\ndéclaration énumération A:\n  -- ${first}\n  -- ADeux\n\ndéclaration énumération B:\n  -- ${second}\n\`\`\``
+
+  test('sans interface, cite les phrases qui posent une règle et elles seules', () => {
+    const hints = sheetHints(
+      cited(
+        "Le fichier prévu à l'article L. 341-7 est tenu par la Banque de France. Lorsque le dossier est complet, il en est délivré récépissé.",
+        'Aucune interface.',
+      ),
+    )
+    expect(hints).toHaveLength(1)
+    expect(hints[0]).toContain('« Lorsque le dossier est complet, il en est délivré récépissé. »')
+    expect(sheetHints(cited('Les conditions mentionnées au I sont fixées par arrêté.', 'Aucune.'))).toEqual(
+      [],
+    )
+    expect(sheetHints(cited('Toute publicité mentionne le document.', 'Aucune.'))).toHaveLength(1)
+  })
+
+  test('nomme la variante partagée par deux énumérations', () => {
+    expect(sheetHints(cited('Texte.', enums('ÀQualifier', 'ÀQualifier')))[0]).toContain(
+      '« ÀQualifier » est dans A et B',
+    )
+    expect(sheetHints(cited('Texte.', enums('AUn', 'BUn')))).toEqual([])
+  })
+
+  test('interroge une date optionnelle, une ambiguïté sans choix et deux seuils différents', () => {
+    const block = (input: string) =>
+      `\`\`\`catala\ndéclaration champ d'application T:\n  entrée ${input}\n\`\`\``
+    expect(sheetHints(cited('Texte.', block('date_de_remise contenu optionnel de date')))[0]).toContain(
+      'date_de_remise',
+    )
+    const ambiguous = `${cited('Texte.', block('montant contenu argent'))}\n### Candidat AMBIGUITE\n\nDeux lectures.\n`
+    expect(sheetHints(ambiguous)).toHaveLength(2)
+    const thresholds = 'Celui qui possède plus du dixième ; celui dont les titres atteignent le dixième.'
+    expect(sheetHints(cited(thresholds, block('montant contenu argent')))[0]).toContain('égalité')
+  })
+})
+
+describe('essai d’une interface', () => {
+  const block = [
+    'déclaration énumération TIssue:',
+    '  -- TOui',
+    '  -- TNon',
+    '',
+    "déclaration champ d'application T:",
+    '  entrée date_d_application contenu date',
+    '  entrée montants contenu liste de argent # un par ligne',
+    '  résultat issue contenu TIssue',
+    '',
+  ].join('\n')
+
+  test('lit la signature du champ déclaré et propose un cas complet', () => {
+    const declared = signature(block)
+    expect(declared).toEqual({
+      scope: 'T',
+      inputs: [
+        { name: 'date_d_application', type: 'date' },
+        { name: 'montants', type: 'liste de argent' },
+      ],
+      outputs: [{ name: 'issue', type: 'TIssue' }],
+    })
+    if (!declared) throw new Error('signature absente')
+    const model = template(declared)
+    expect(model).toContain('définition cas1.montants égal à ?? # liste de argent')
+    expect(trialErrors(model)).toEqual(['il reste 4 valeur(s) « ?? » à écrire.'])
+    expect(signature('déclaration énumération Seule:\n  -- Un\n')).toBeNull()
+  })
+
+  test('refuse un essai qui réussirait sans rien contrôler', () => {
+    const code = (body: string) => `\`\`\`catala\n${body}\n\`\`\`\n`
+    expect(trialErrors("champ d'application T:")[0]).toContain('aucun bloc')
+    expect(trialErrors(code("champ d'application T:"))).toHaveLength(2)
+    expect(trialErrors(code('#[test]\n  # assertion cas1.x = vrai'))[0]).toContain('aucune assertion')
+    expect(trialErrors(code('#[test]\n  assertion cas1.x = vrai # ?? résolu'))).toEqual([])
   })
 })

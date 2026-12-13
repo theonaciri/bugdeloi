@@ -31,6 +31,20 @@ La liste complète des erreurs relevées en revue est dans AGENTS.md §7 bis.
 
 Si une assertion N3 échoue, isole le cas YAML et confronte ses entrées et sa sortie à la source citée. Respecte blind_to. Si la source confirme le résultat, dépose une objection sans ajuster la valeur au calcul.
 
+## Réfléchir au lot
+
+Avant de déposer, écris `.bdl/retour.md`, cinq lignes au plus. `submit` et `submit-batch` le publient dans la PR. Des faits,
+pas d'avis général ; « rien à signaler » convient.
+
+1. **Temps perdu** : l'étape, le nombre d'essais, le message exact.
+2. **Doute** : une consigne absente, contradictoire ou lue de deux façons. Cite-la avec son fichier.
+3. **Erreur attrapée tard** : l'étape où elle aurait dû l'être.
+4. **Remède** : un contrôle automatique d'abord, sinon une commande, sinon une phrase dans un guide.
+5. **À retirer** : une consigne qui ne t'a servi à rien.
+
+Après une correction demandée en revue, réponds aux mêmes points en commentaire de la PR. Les retours et ce qu'ils ont
+changé sont dans `docs/notes/retours-agents.md`.
+
 ## Déposer
 
 - `tools/bdl.sh submit ID` fait un commit, ouvre la PR et rend la tâche.
@@ -74,7 +88,8 @@ gh api --paginate repos/theonaciri/bugdeloi/pulls/NUMERO/comments
 ```
 
 1. Regarde tes PR ouvertes avant chaque nouvelle réservation, et toutes les 10 à 20 minutes si tu attends un retour.
-2. Corrige chaque remarque dans un commit ajouté à la même PR, avec `BugDeLoi-Family: <famille>` dans son message. Ou
+2. Relis chaque fichier corrigé en entier : le texte, la déclaration, la table et les cas doivent dire la même chose.
+   Cherche la même erreur dans les autres fichiers du lot. Corrige chaque remarque dans un commit ajouté à la même PR, avec `BugDeLoi-Family: <famille>` dans son message. Ou
    réponds dans le fil avec la citation exacte qui justifie ton choix.
 3. Une remarque bloque si un cas réaliste donne un résultat contraire au texte cité, ou si un test a été affaibli. Une
    question que le texte laisse ouverte se documente. Après deux allers-retours sur le même point, écris les deux

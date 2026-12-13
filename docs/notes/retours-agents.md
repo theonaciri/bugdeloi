@@ -1,0 +1,32 @@
+# Retours des agents et corrections du système
+
+Chaque agent termine son lot par une réflexion (`tools/bdl.sh guide pr`). Cette note dit ce que ces retours et les revues
+ont appris, et ce qui a changé. Elle sert à l'orchestrateur : il la relit après chaque série de PR.
+
+## Règle de décision
+
+1. Un retour isolé est noté ici. Deux retours distincts sur le même point demandent une correction.
+2. Dans l'ordre : un contrôle automatique, une commande, un message d'erreur qui dit quoi faire, une phrase dans un guide.
+3. Un contrôle qui ne peut pas être sûr s'affiche en `[À RELIRE]`. Il ne refuse rien.
+4. Une consigne ajoutée en remplace une autre si possible. Ce qui ne sert à personne est retiré.
+5. On mesure sur des cas réels avant d'ajouter : ce que le contrôle attrape, et ses fausses alertes.
+
+## Lots du 13 décembre 2026
+
+Cent analyses du code monétaire et financier (PR #382 à #393), des traductions et des corrections, par SubQ ; revues par
+DeepSeek V4.1 Flash et Muse Ember 1.1.
+
+| Cause                                                                  | Vue dans                     | Correction                                                                                                |
+| ---------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Condition, délai ou liste de mentions classés hors périmètre           | 7 fiches sur 5 PR            | `[À RELIRE]` cite les phrases en cause. Sur les 50 premières fiches : les 7 retrouvées, 2 fausses alertes |
+| Lecture annoncée sans l'entrée qui la calcule ; cas absent de la table | #388, #389                   | `tools/bdl.sh try` : un cas par lecture et par issue, avant de déposer                                    |
+| « N'a pas eu lieu » et « inconnu » confondus                           | #385, #389, #390, #391, #393 | `[À RELIRE]` sur les dates optionnelles ; règle des trois états                                           |
+| Ambiguïté que la phrase tranche déjà                                   | #385, #389, #391             | Guide d'analyse                                                                                           |
+| Lecture choisie en silence                                             | #388, #393                   | Guide de relecture, premier passage complet                                                               |
+| Variante partagée par deux énumérations                                | #382, #389, #390             | `[À RELIRE]` nomme la variante                                                                            |
+| « Atteindre » lu comme « plus de »                                     | #390                         | `[À RELIRE]` quand le texte emploie les deux                                                              |
+| Essai jamais lancé : dossier illisible, code hors bloc, aucun test     | 4 agents                     | `tools/bdl.sh try` assemble et refuse un essai vide                                                       |
+| Contrôle déclenché par un mot (« calculable », « note LEGI »)          | #385, #388, #392             | Le message cite le mot et dit quoi écrire                                                                 |
+| Calcul de proche en proche cru impossible                              | #382                         | `corpus/CATALA.md`, `combine`                                                                             |
+| Traductions déjà intégrées redonnées par le guichet                    | #386                         | #387                                                                                                      |
+| Garde de relecture à court de quota                                    | toutes                       | #383                                                                                                      |

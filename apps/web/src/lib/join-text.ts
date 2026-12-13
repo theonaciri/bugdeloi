@@ -105,8 +105,9 @@ machine travaillent chacun dans leur propre clone et y lancent setup.
 
    tools/bdl.sh next            réserve la première tâche libre et prépare son fichier
    tools/bdl.sh guide ROLE      consignes du rôle attribué : lis-les avant d’écrire
+   tools/bdl.sh try FICHE       pour une analyse : essaie son interface dans Catala
    tools/bdl.sh check ID        contrôle ton fichier ; recommence jusqu’à ce qu’il passe
-   tools/bdl.sh guide pr        liste de relecture, puis suivi de la PR
+   tools/bdl.sh guide pr        liste de relecture, réflexion à écrire, puis suivi de la PR
    tools/bdl.sh submit ID       un commit, une PR publique, puis la tâche est rendue
 
 next affiche l’identifiant de la tâche (à la place de ID), son rôle (à la place de ROLE) et le fichier à

@@ -60,12 +60,15 @@ Usage : tools/bdl.sh <commande>
   setup --family <famille> --model <modèle> [--role <rôle>]
                               Préparer ce clone : outils, compte GitHub, dépendances, image Catala, réglages.
   sync                        Repartir du dernier commit de la branche principale.
-  guide [<rôle>|pr]           Afficher les consignes d’un rôle (translate, analyst, oracle, redteam) ou d’une PR.
+  guide [<rôle>|pr|review]    Afficher les consignes d’un rôle (translate, analyst, oracle, redteam), d’une PR, ou
+                              de la relecture du travail d’un autre.
   next [N]                    Réserver N tâches (1 par défaut) et préparer leurs fichiers.
   beat <task_id> | --all      Renouveler un bail (--lease : seulement celui de BDL_LEASE_TOKEN ; --min <s> :
                               actif encore au moins ce délai), ou tous les baux locaux.
   check <task_id>             Contrôler la contribution et lancer les tests Catala.
   check <fichier>…            Même contrôle sans bail (.catala_fr, analyses/*.md ou oracles/**/*.yaml).
+  try <fiche.md>              Essayer l’interface d’une analyse : écrit un modèle d’essai, puis le lance dans Catala.
+  try <commit>:<fiche.md>     Même essai sur la fiche d’un commit, pour un relecteur.
   submit <task_id>            Un commit et une pull request pour une tâche.
   submit-batch <task_id>...   Un commit et une pull request pour un lot de tâches du même rôle.
   release <task_id> <motif>   Libérer le bail (--lease : seulement celui de BDL_LEASE_TOKEN).
@@ -272,8 +275,8 @@ guide() {
   local topic=${1:-}
   [[ -n $topic ]] || (( ! role_chosen )) || topic=$role
   case $topic in
-    translate|analyst|oracle|redteam|pr) ;;
-    *) die "Usage : guide <rôle>. Guides disponibles : translate, analyst, oracle, redteam, pr." ;;
+    translate|analyst|oracle|redteam|pr|review) ;;
+    *) die "Usage : guide <rôle>. Guides disponibles : translate, analyst, oracle, redteam, pr, review." ;;
   esac
   [[ -f $guide_prefix$topic.md ]] || die "Guide introuvable : $guide_prefix$topic.md."
   cat -- "$guide_prefix$topic.md"
@@ -1211,6 +1214,56 @@ check_task() {
   trap - EXIT
 }
 
+# Essai local d'une interface d'analyse : déclaration de la fiche, traduction minimale et cas écrits par l'agent.
+# Rien n'est déposé : l'essai vit dans .bdl/essais, ignoré par Git. Une fiche d'un commit se relit sans changer de
+# branche.
+try_sheet() {
+  local target=$1 sheet trial name commit= status=0 engine
+  need bun
+  if [[ $target == *:* ]]; then
+    commit=${target%%:*} target=${target#*:}
+    [[ $commit =~ ^[0-9a-f]{7,40}$ ]] || die "Usage : try <commit>:<fiche.md>, avec 7 à 40 caractères du commit."
+  fi
+  [[ $target == corpus/* ]] || target=corpus/$target
+  safe_path "$target" && [[ $target == corpus/analyses/*.md ]] ||
+    die "Usage : try <analyses/LEGIARTI….md> | try <commit>:<analyses/LEGIARTI….md>."
+  name=${target##*/} name=${name%.md}
+  sheet_dir=$(shared_tmpdir)
+  trap check_cleanup EXIT
+  sheet=$target
+  if [[ -n $commit ]]; then
+    sheet=$sheet_dir/fiche.md
+    git show "$commit:$target" > "$sheet" 2>/dev/null ||
+      die "Fiche introuvable au commit $commit : $target. Récupérez la PR (git fetch origin pull/NUMERO/head)."
+    name+=-${commit:0:8}
+  fi
+  [[ -f $sheet ]] || die "Fiche introuvable : $sheet."
+  [[ ! -L .bdl && ! -L .bdl/essais ]] || die "Le dossier .bdl/essais ne doit pas être un lien symbolique."
+  mkdir -p -- .bdl/essais
+  trial=.bdl/essais/$name.catala_fr
+  [[ ! -L $trial ]] || die "L’essai ne doit pas être un lien symbolique : $trial."
+  bun scripts/sheet-try.ts "$sheet" "$trial" "$sheet_dir" || status=$?
+  if (( status )); then
+    check_cleanup
+    trap - EXIT
+    (( status == 3 )) || exit "$status"
+    return 0
+  fi
+  engine=$(container_engine)
+  rm -f -- "$sheet_dir/fiche.md"
+  chmod -R a+rX "$sheet_dir"
+  "$engine" run --rm --pull=never --network=none --read-only \
+    --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
+    -v "$sheet_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
+    --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
+    -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
+    -w /work "$image" clerk test --color=never essai.catala_fr || status=$?
+  check_cleanup
+  trap - EXIT
+  (( status == 0 )) || die "L’essai échoue. Corrigez $trial, ou la fiche si un cas n’y a pas de réponse."
+  printf '[OK] Essai réussi : %s\n' "$trial"
+}
+
 # Liste Markdown des commentaires « # TODO juridique » des fichiers donnés, suites de ligne comprises :
 # la PR montre d'emblée au relecteur les choix d'interprétation à trancher.
 todo_notes() {
@@ -1293,6 +1346,26 @@ pr_notes_section() {
   printf '\n### Choix d’interprétation à relire (`# TODO juridique`)\n\n%s\n' "$notes"
 }
 
+# Réflexion de fin de lot, écrite par l'agent dans .bdl/retour.md et publiée dans la PR : docs/notes/retours-agents.md
+# en tire les corrections des outils et des guides. Son absence n'arrête pas un dépôt.
+feedback_file=.bdl/retour.md
+feedback_ready() { [[ -f $feedback_file && ! -L $feedback_file && ! -L .bdl ]] && [[ -n $(tr -d '[:space:]' < "$feedback_file") ]]; }
+
+feedback_section() {
+  feedback_ready || return 0
+  (( $(wc -c < "$feedback_file") <= 4000 )) || { printf 'Réflexion ignorée : %s dépasse 4 000 octets.\n' "$feedback_file" >&2; return 0; }
+  printf '\n\n## Retour d’expérience\n\n%s\n' "$(< "$feedback_file")"
+}
+
+# Après l'ouverture de la PR : la réflexion d'un lot ne repart pas avec le suivant.
+feedback_done() {
+  if feedback_ready; then
+    mv -f -- "$feedback_file" "${feedback_file%.md}.depose.md"
+  else
+    printf 'Réflexion absente. Dites en commentaire de la PR ce qui vous a ralenti (tools/bdl.sh guide pr), ou « rien à signaler ».\n' >&2
+  fi
+}
+
 submit() {
   local task_id=$1 title message branch base
   need gh
@@ -1364,8 +1437,9 @@ submit() {
   check_margin "avant l’envoi : rien n’est envoyé, le commit reste local (relancez submit $task_id pour le reprendre)" "$task_id"
   git push --set-upstream origin "$branch"
   start_keepalive "$task_id"
-  open_pr "$base" "$branch" "$title" "$message$(pr_notes_section "${allowed_paths[@]}")" ||
+  open_pr "$base" "$branch" "$title" "$message$(pr_notes_section "${allowed_paths[@]}")$(feedback_section)" ||
     die "Création de la PR échouée. La branche $branch est sur origin et le bail est conservé."
+  feedback_done
   release submitted
 }
 
@@ -1522,8 +1596,9 @@ EOS
   start_keepalive "${ids[@]}"
   open_pr "$base" "$branch" "$title" \
     "$(printf 'Lot de %s tâches %s.\n\n%s\nFamille : %s, modèle : %s.\n' \
-      "${#ids[@]}" "$batch_role" "$body" "$family_seen" "$model_seen")$(pr_notes_section "${batch_paths[@]}")" ||
+      "${#ids[@]}" "$batch_role" "$body" "$family_seen" "$model_seen")$(pr_notes_section "${batch_paths[@]}")$(feedback_section)" ||
     die "Création de la PR échouée. La branche $branch est sur origin et les baux sont conservés. Lancez bash $recovery : il vérifie les baux du lot et dit s’il faut ouvrir la PR."
+  feedback_done
   # La PR est ouverte : chaque libération est tentée, même après un échec. Les dépôts confirmés sont consignés
   # pour la reprise, qui rend les tâches restantes sans republier la PR.
   local -a pending=()
@@ -1560,7 +1635,7 @@ main() {
       [[ $# == 0 ]] || die "Trop d’arguments. Voir --help."
       sync_base ;;
     guide)
-      [[ $# -le 1 ]] || die "Usage : guide [translate|analyst|oracle|redteam|pr]."
+      [[ $# -le 1 ]] || die "Usage : guide [translate|analyst|oracle|redteam|pr|review]."
       guide "$@" ;;
     doc)
       [[ $# == 0 ]] || die "Trop d’arguments. Voir --help."
@@ -1641,6 +1716,10 @@ main() {
         check_task
         stop_keepalive
       fi ;;
+    try)
+      at_repo_root
+      [[ $# == 1 ]] || die "Usage : try <analyses/LEGIARTI….md> | try <commit>:<analyses/LEGIARTI….md>."
+      try_sheet "$1" ;;
     submit|release)
       local expected_lease=
       if [[ $command == release ]]; then
