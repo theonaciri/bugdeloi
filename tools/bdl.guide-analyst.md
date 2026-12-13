@@ -4,8 +4,8 @@ Tu lis l'article et tu écris une fiche, `corpus/analyses/<LEGIARTI>.md`, sans r
 fige l'interface que le traducteur et les auteurs de tests devront suivre.
 
 `tools/bdl.sh next` a pré-rempli l'en-tête : titre, lien LEGI, version, empreinte, texte cité en `>` et, si elle
-existe, la note LEGI. Garde-le tel quel. Prends pour modèle `corpus/analyses/LEGIARTI000006303505.md` et applique
-la méthode de `corpus/README.md`.
+existe, la note LEGI. Garde-le tel quel. Prends pour modèle `corpus/analyses/LEGIARTI000006841959.md`, qui déclare
+son interface en Catala, et applique la méthode de `corpus/README.md`.
 
 ## `## Interface proposée`
 
@@ -19,7 +19,8 @@ la méthode de `corpus/README.md`.
 - Aucune entrée ne suppose déjà connu le résultat que l'article sert à établir.
 - Aucun champ ne regroupe plusieurs règles calculables.
 - Deux énumérations ne partagent aucun nom de variante : Catala refuse `AQualifier` sans préfixe s'il existe deux fois.
-- Chaque montant calculé a sa formule exacte. Dis ce que valent les sorties pour une liste vide.
+- Chaque montant calculé a sa formule exacte. Dis ce que valent les sorties pour une liste vide, et quelle donnée
+  manquante l'emporte quand plusieurs manquent.
 - Un acte et le jour où l'on évalue la situation sont deux entrées : un acte fait à temps reste à temps.
 
 ## `## Classement des alinéas`
@@ -35,8 +36,9 @@ Classe chaque alinéa : calculable, entrée d'appréciation ou hors périmètre.
 - **Mots que le contrôle cherche dans cette section** : une fiche hors périmètre y écrit « hors périmètre », et
   jamais « calculable » seul (« non calculable » convient). Sinon il réclame un bloc ` ```catala `.
 - **Ambiguïté**, si le texte laisse vraiment deux lectures ouvertes (« ces seuils ne sont pas cumulatifs » n'en laisse
-  qu'une) : un bloc `### Candidat AMBIGUITE` avec un cas daté ou chiffré par lecture. L'interface laisse le
-  choix en entrée.
+  qu'une) : un bloc `### Candidat AMBIGUITE` avec un cas daté ou chiffré par lecture. L'interface reçoit
+  de quoi calculer chaque lecture et le choix en entrée. Sans ce choix, la sortie reste ferme quand les lectures
+  concordent, et vaut « à qualifier » sur tout l'intervalle où elles divergent, pas seulement à la borne.
 - **Ponctuation ou nombre douteux** : compare aux versions de `context_pack.other_versions` et cite celle qui lève le
   doute. N'écris pas « à faire confirmer » : personne ne reçoit cette demande.
 - **Note LEGI** : si elle limite le calcul (entrée en vigueur, abrogation différée), dis-le dans le classement.
