@@ -18,6 +18,8 @@ la méthode de `corpus/README.md`.
 - Chaque état a sa variante. « Non applicable », « à qualifier » et « donnée inconnue » ne partagent jamais `Absent`.
 - Aucune entrée ne suppose déjà connu le résultat que l'article sert à établir.
 - Aucun champ ne regroupe plusieurs règles calculables.
+- Deux énumérations ne partagent aucun nom de variante : Catala refuse `AQualifier` sans préfixe s'il existe deux fois.
+- Chaque montant calculé a sa formule exacte. Dis ce que valent les sorties pour une liste vide.
 - Un acte et le jour où l'on évalue la situation sont deux entrées : un acte fait à temps reste à temps.
 
 ## `## Classement des alinéas`
@@ -27,6 +29,11 @@ Classe chaque alinéa : calculable, entrée d'appréciation ou hors périmètre.
 - **Article déclaratif**, d'organisation ou de simple renvoi, sans seuil, taux, délai ni règle de décision : classe-le
   entièrement « hors périmètre », sans bloc ` ```catala `. Nomme quand même ses renvois et dis pourquoi il ne
   calcule rien. Une faculté laissée à celui qui applique l'article se décrit, sans candidat AMBIGUITE.
+- **Liste de mentions ou condition à respecter** (document d'information, publicité, remise avant une date) : ce
+  n'est pas un article déclaratif. Donne une entrée par mention, avec « sans objet », « présente » et « manquante »
+  si elle est conditionnelle. Modèle : `corpus/analyses/LEGIARTI000006841959.md`.
+- **Mot « calculable »** : le contrôle le cherche dans cette section. Dans une fiche hors périmètre, écris seulement
+  « non calculable » ou « ne calcule rien ».
 - **Ambiguïté** : un bloc `### Candidat AMBIGUITE` avec un cas daté ou chiffré par lecture. L'interface laisse le
   choix en entrée.
 - **Ponctuation ou nombre douteux** : compare aux versions de `context_pack.other_versions` et cite celle qui lève le
