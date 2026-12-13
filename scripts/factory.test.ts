@@ -34,6 +34,8 @@ describe('scripts/factory.ts', () => {
     expect(isQuotaError("You've hit your weekly limit · resets 5pm")).toBe(true)
     expect(isQuotaError('Claude API rate limit reached.')).toBe(true)
     expect(isQuotaError('Error: Upstream request failed: Model is unavailable.')).toBe(true)
+    expect(isQuotaError('Réservation refusée (HTTP 429).')).toBe(true)
+    expect(isQuotaError('Article L. 429-1 : montant de 429 €.')).toBe(false)
     expect(isQuotaError('syntax error in catala block')).toBe(false)
   })
 
