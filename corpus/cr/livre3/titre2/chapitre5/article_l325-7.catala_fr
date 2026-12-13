@@ -26,9 +26,9 @@ champ d'application RouteL325_7:
   # Article L325-7 | LEGIARTI000045072423@2022-04-01 — Véhicules en fourrière : abandonnés si non retirés à l'expiration d'un délai de quinze jours à compter de la mise en demeure (constante quinze jours, alinéa 1). Réduit à dix jours pour les véhicules de valeur marchande insuffisante, critères fixés par arrêté non ingéré (entrée valeur_marchande_insuffisante, alinéa 2). Réduit à sept jours pour les véhicules ayant servi à l'infraction de L236-1 (entrée infraction_l236_1, alinéa 4). Chevauchement : si les deux réductions s'appliquent, la valeur retenue est sept jours, plus courte que dix jours ; le texte ne règle pas ce cumul. TODO juridique : signaler que le texte ne précise pas quelle réduction l'emporte. Propriétaire non identifié : le délai court du jour où l'impossibilité d'identification a été constatée (entrée jours_depuis_constat_impossibilite) et non de la mise en demeure ; sans propriétaire identifié, la mise en demeure n'est pas requise. Propriétaire identifié : la mise en demeure doit avoir été faite (mise_en_demeure_faite). Abandon dès l'entrée (alinéa 5) : véhicules ayant servi à L236-1, sans immatriculation ou identification régulière, sans réclamation ou revendication du propriétaire dont le titre est connu. Décompte : le texte ne dit pas si le jour de la mise en demeure compte ; le seuil est atteint lorsque les jours écoulés sont au moins égaux au délai (>=). Notification au gagiste et adresse du traitement automatisé : non modélisées. Destruction : aval, non modélisé.
   assertion jours_depuis_mise_en_demeure >= 0
   assertion jours_depuis_constat_impossibilite >= 0
-  définition delai_abandon_jours égal à si infraction_l236_1 alors 7 sinon (si valeur_marchande_insuffisante alors 10 sinon 15)
+  définition delai_abandon_jours égal à si abandon_des_entree alors 0 sinon (si infraction_l236_1 alors 7 sinon (si valeur_marchande_insuffisante alors 10 sinon 15))
   # Source : article L325-7 (LEGIARTI000045072423), voir le détail par alinéa ci-dessus.
-  définition abandonne égal à (en_fourriere) et (si proprietaire_identifie alors ((mise_en_demeure_faite) et (jours_depuis_mise_en_demeure >= (si infraction_l236_1 alors 7 sinon (si valeur_marchande_insuffisante alors 10 sinon 15)))) sinon (jours_depuis_constat_impossibilite >= (si infraction_l236_1 alors 7 sinon (si valeur_marchande_insuffisante alors 10 sinon 15))))
+  définition abandonne égal à abandon_des_entree ou ((en_fourriere) et (si proprietaire_identifie alors ((mise_en_demeure_faite) et (jours_depuis_mise_en_demeure >= (si infraction_l236_1 alors 7 sinon (si valeur_marchande_insuffisante alors 10 sinon 15)))) sinon (jours_depuis_constat_impossibilite >= (si infraction_l236_1 alors 7 sinon (si valeur_marchande_insuffisante alors 10 sinon 15)))))
   définition abandon_des_entree égal à (en_fourriere) et (infraction_l236_1) et (immatriculation_non_satisfaite) et (non (reclamation_ou_revendication))
 ```
 
@@ -46,6 +46,12 @@ déclaration champ d'application TestRouteL325_7:
   mise_en_demeure_absente champ d'application RouteL325_7
   hors_fourriere champ d'application RouteL325_7
   abandon_des_entree_cas champ d'application RouteL325_7
+  abandon_sept_jours_exact champ d'application RouteL325_7
+  abandon_dix_jours_exact champ d'application RouteL325_7
+  abandon_quinze_jours_exact champ d'application RouteL325_7
+  prop_non_id_sept_jours champ d'application RouteL325_7
+  prop_non_id_dix_jours champ d'application RouteL325_7
+  prop_non_id_quinze_jours champ d'application RouteL325_7
   abandon_entree_reclamation champ d'application RouteL325_7
   abandon_entree_sans_infraction champ d'application RouteL325_7
 
@@ -185,6 +191,8 @@ champ d'application TestRouteL325_7:
   définition abandon_des_entree_cas.immatriculation_non_satisfaite égal à vrai
   définition abandon_des_entree_cas.reclamation_ou_revendication égal à faux
   assertion abandon_des_entree_cas.abandon_des_entree
+  assertion abandon_des_entree_cas.abandonne
+  assertion (abandon_des_entree_cas.delai_abandon_jours = 0)
   # L325-7 al. 5 : réclamation du propriétaire dont le titre est connu (seule condition changée).
   définition abandon_entree_reclamation.date_d_application égal à |2022-04-01|
   définition abandon_entree_reclamation.en_fourriere égal à vrai
@@ -209,4 +217,82 @@ champ d'application TestRouteL325_7:
   définition abandon_entree_sans_infraction.immatriculation_non_satisfaite égal à vrai
   définition abandon_entree_sans_infraction.reclamation_ou_revendication égal à faux
   assertion non abandon_entree_sans_infraction.abandon_des_entree
+  # L325-7 : borne exacte du délai (7 jours) pour un propriétaire identifié. Cas d'essai synthétique.
+  définition abandon_sept_jours_exact.date_d_application égal à |2022-04-01|
+  définition abandon_sept_jours_exact.en_fourriere égal à vrai
+  définition abandon_sept_jours_exact.proprietaire_identifie égal à vrai
+  définition abandon_sept_jours_exact.mise_en_demeure_faite égal à vrai
+  définition abandon_sept_jours_exact.jours_depuis_mise_en_demeure égal à 7
+  définition abandon_sept_jours_exact.jours_depuis_constat_impossibilite égal à 0
+  définition abandon_sept_jours_exact.valeur_marchande_insuffisante égal à faux
+  définition abandon_sept_jours_exact.infraction_l236_1 égal à vrai
+  définition abandon_sept_jours_exact.immatriculation_non_satisfaite égal à faux
+  définition abandon_sept_jours_exact.reclamation_ou_revendication égal à faux
+  assertion abandon_sept_jours_exact.abandonne
+  assertion (abandon_sept_jours_exact.delai_abandon_jours = 7)
+  # L325-7 : borne exacte du délai (7 jours) pour un propriétaire non identifié. Cas d'essai synthétique.
+  définition prop_non_id_sept_jours.date_d_application égal à |2022-04-01|
+  définition prop_non_id_sept_jours.en_fourriere égal à vrai
+  définition prop_non_id_sept_jours.proprietaire_identifie égal à faux
+  définition prop_non_id_sept_jours.mise_en_demeure_faite égal à faux
+  définition prop_non_id_sept_jours.jours_depuis_mise_en_demeure égal à 0
+  définition prop_non_id_sept_jours.jours_depuis_constat_impossibilite égal à 7
+  définition prop_non_id_sept_jours.valeur_marchande_insuffisante égal à faux
+  définition prop_non_id_sept_jours.infraction_l236_1 égal à vrai
+  définition prop_non_id_sept_jours.immatriculation_non_satisfaite égal à faux
+  définition prop_non_id_sept_jours.reclamation_ou_revendication égal à faux
+  assertion prop_non_id_sept_jours.abandonne
+  assertion (prop_non_id_sept_jours.delai_abandon_jours = 7)
+  # L325-7 : borne exacte du délai (10 jours) pour un propriétaire non identifié. Cas d'essai synthétique.
+  définition prop_non_id_dix_jours.date_d_application égal à |2022-04-01|
+  définition prop_non_id_dix_jours.en_fourriere égal à vrai
+  définition prop_non_id_dix_jours.proprietaire_identifie égal à faux
+  définition prop_non_id_dix_jours.mise_en_demeure_faite égal à faux
+  définition prop_non_id_dix_jours.jours_depuis_mise_en_demeure égal à 0
+  définition prop_non_id_dix_jours.jours_depuis_constat_impossibilite égal à 10
+  définition prop_non_id_dix_jours.valeur_marchande_insuffisante égal à vrai
+  définition prop_non_id_dix_jours.infraction_l236_1 égal à faux
+  définition prop_non_id_dix_jours.immatriculation_non_satisfaite égal à faux
+  définition prop_non_id_dix_jours.reclamation_ou_revendication égal à faux
+  assertion prop_non_id_dix_jours.abandonne
+  assertion (prop_non_id_dix_jours.delai_abandon_jours = 10)
+  # L325-7 : borne exacte du délai (15 jours) pour un propriétaire non identifié. Cas d'essai synthétique.
+  définition prop_non_id_quinze_jours.date_d_application égal à |2022-04-01|
+  définition prop_non_id_quinze_jours.en_fourriere égal à vrai
+  définition prop_non_id_quinze_jours.proprietaire_identifie égal à faux
+  définition prop_non_id_quinze_jours.mise_en_demeure_faite égal à faux
+  définition prop_non_id_quinze_jours.jours_depuis_mise_en_demeure égal à 0
+  définition prop_non_id_quinze_jours.jours_depuis_constat_impossibilite égal à 15
+  définition prop_non_id_quinze_jours.valeur_marchande_insuffisante égal à faux
+  définition prop_non_id_quinze_jours.infraction_l236_1 égal à faux
+  définition prop_non_id_quinze_jours.immatriculation_non_satisfaite égal à faux
+  définition prop_non_id_quinze_jours.reclamation_ou_revendication égal à faux
+  assertion prop_non_id_quinze_jours.abandonne
+  assertion (prop_non_id_quinze_jours.delai_abandon_jours = 15)
+  # L325-7 : borne exacte du délai (10 jours) pour un propriétaire identifié. Cas d'essai synthétique.
+  définition abandon_dix_jours_exact.date_d_application égal à |2022-04-01|
+  définition abandon_dix_jours_exact.en_fourriere égal à vrai
+  définition abandon_dix_jours_exact.proprietaire_identifie égal à vrai
+  définition abandon_dix_jours_exact.mise_en_demeure_faite égal à vrai
+  définition abandon_dix_jours_exact.jours_depuis_mise_en_demeure égal à 10
+  définition abandon_dix_jours_exact.jours_depuis_constat_impossibilite égal à 0
+  définition abandon_dix_jours_exact.valeur_marchande_insuffisante égal à vrai
+  définition abandon_dix_jours_exact.infraction_l236_1 égal à faux
+  définition abandon_dix_jours_exact.immatriculation_non_satisfaite égal à faux
+  définition abandon_dix_jours_exact.reclamation_ou_revendication égal à faux
+  assertion abandon_dix_jours_exact.abandonne
+  assertion (abandon_dix_jours_exact.delai_abandon_jours = 10)
+  # L325-7 : borne exacte du délai (15 jours) pour un propriétaire identifié. Cas d'essai synthétique.
+  définition abandon_quinze_jours_exact.date_d_application égal à |2022-04-01|
+  définition abandon_quinze_jours_exact.en_fourriere égal à vrai
+  définition abandon_quinze_jours_exact.proprietaire_identifie égal à vrai
+  définition abandon_quinze_jours_exact.mise_en_demeure_faite égal à vrai
+  définition abandon_quinze_jours_exact.jours_depuis_mise_en_demeure égal à 15
+  définition abandon_quinze_jours_exact.jours_depuis_constat_impossibilite égal à 0
+  définition abandon_quinze_jours_exact.valeur_marchande_insuffisante égal à faux
+  définition abandon_quinze_jours_exact.infraction_l236_1 égal à faux
+  définition abandon_quinze_jours_exact.immatriculation_non_satisfaite égal à faux
+  définition abandon_quinze_jours_exact.reclamation_ou_revendication égal à faux
+  assertion abandon_quinze_jours_exact.abandonne
+  assertion (abandon_quinze_jours_exact.delai_abandon_jours = 15)
 ```

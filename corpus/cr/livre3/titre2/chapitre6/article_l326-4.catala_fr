@@ -31,10 +31,10 @@ champ d'application RouteL326_4:
   # Article L326-4 | LEGIARTI000031643341@2016-01-01 — I. Seuls les ressortissants visés à L326-1 inscrits sur la liste nationale peuvent exercer, à titre habituel, la rédaction de rapports destinés à des tiers sur les dommages aux véhicules (1°) et la détermination de leur valeur (2°) : sortie exercice_illicite_activite. II. Un professionnel UE ou EEE légalement établi est réputé qualifié pour une prestation temporaire et occasionnelle ; si l'activité n'est réglementée ni dans son Etat ni pour sa formation, une année d'exercice (ou temps partiel équivalent) au cours des dix dernières années est requise (constante 1 an et 10 ans, II ; entrée annees_10_ans_exercice ; sortie qualification_presumee_ue). Inscription temporaire sur la liste. Première prestation en France : déclaration écrite préalable, puis vérification des qualifications pour protéger la sécurité et la santé (sortie declaration_prealable_requise). II bis : accès partiel accordable au cas par cas, si trois conditions sont réunies, avec refus possible pour raisons impérieuses d'intérêt général (appréciations non calculables, sortie acces_partiel_accordable). III : activités judiciaires ou de sécurité de l'Etat exclues du régime général (sortie regime_general_applicable). Contenu de la déclaration et conditions d'application renvoyés au décret.
   assertion annees_10_ans_exercice >= 0
   assertion annees_10_ans_exercice <= 10
-  définition exercice_illicite_activite égal à (activite_rapport_ou_valeur) et (non ((ressortissant_l326_1) et (sur_liste_nationale)))
+  définition exercice_illicite_activite égal à (activite_rapport_ou_valeur) et (non ((ressortissant_l326_1) et (sur_liste_nationale))) et (non activite_judiciaire_ou_securite_etat)
   # Source : article L326-4 (LEGIARTI000031643341), voir le détail par alinéa ci-dessus.
-  définition qualification_presumee_ue égal à (professionnel_ue_eee_etabli) et ((activite_reglementee_origine) ou (annees_10_ans_exercice >= 1))
-  définition declaration_prealable_requise égal à (professionnel_ue_eee_etabli) et (premiere_prestation_france)
+  définition qualification_presumee_ue égal à (professionnel_ue_eee_etabli) et ((activite_reglementee_origine) ou (annees_10_ans_exercice >= 1)) et (non activite_judiciaire_ou_securite_etat)
+  définition declaration_prealable_requise égal à (professionnel_ue_eee_etabli) et (premiere_prestation_france) et (non activite_judiciaire_ou_securite_etat)
   définition acces_partiel_accordable égal à (pleinement_qualifie_origine) et (appréciation_differences_importantes) et (activite_distincte) et (non (appréciation_raison_imperieuse))
   définition regime_general_applicable égal à (non (activite_judiciaire_ou_securite_etat))
 ```
@@ -54,7 +54,10 @@ déclaration champ d'application TestRouteL326_4:
   acces_partiel_accorde champ d'application RouteL326_4
   acces_partiel_refuse_raison_imperieuse champ d'application RouteL326_4
   acces_partiel_activite_non_distincte champ d'application RouteL326_4
+  acces_partiel_un_seul_critere champ d'application RouteL326_4
   activite_judiciaire champ d'application RouteL326_4
+  activite_judiciaire_non_inscrit champ d'application RouteL326_4
+  activite_judiciaire_professionnel champ d'application RouteL326_4
 
 champ d'application TestRouteL326_4:
   # L326-4 I : ressortissant visé à L326-1 inscrit sur la liste nationale pour rédiger des rapports sur des dommages : exercice licite, régime général. Cas d'essai synthétique.
@@ -239,6 +242,21 @@ champ d'application TestRouteL326_4:
   définition acces_partiel_activite_non_distincte.appréciation_differences_importantes égal à vrai
   définition acces_partiel_activite_non_distincte.appréciation_raison_imperieuse égal à faux
   assertion non acces_partiel_activite_non_distincte.acces_partiel_accordable
+  # II bis : une seule condition d'appréciation remplie ; les trois conditions du texte sont exigées.
+  définition acces_partiel_un_seul_critere.date_d_application égal à |2016-01-01|
+  définition acces_partiel_un_seul_critere.ressortissant_l326_1 égal à faux
+  définition acces_partiel_un_seul_critere.sur_liste_nationale égal à faux
+  définition acces_partiel_un_seul_critere.activite_rapport_ou_valeur égal à faux
+  définition acces_partiel_un_seul_critere.professionnel_ue_eee_etabli égal à faux
+  définition acces_partiel_un_seul_critere.activite_reglementee_origine égal à faux
+  définition acces_partiel_un_seul_critere.annees_10_ans_exercice égal à 0
+  définition acces_partiel_un_seul_critere.premiere_prestation_france égal à faux
+  définition acces_partiel_un_seul_critere.pleinement_qualifie_origine égal à faux
+  définition acces_partiel_un_seul_critere.activite_distincte égal à vrai
+  définition acces_partiel_un_seul_critere.activite_judiciaire_ou_securite_etat égal à faux
+  définition acces_partiel_un_seul_critere.appréciation_differences_importantes égal à vrai
+  définition acces_partiel_un_seul_critere.appréciation_raison_imperieuse égal à faux
+  assertion non acces_partiel_un_seul_critere.acces_partiel_accordable
   # L326-4 III : activité exercée dans une procédure judiciaire, régime particulier (seule condition changée). Cas d'essai synthétique.
   définition activite_judiciaire.date_d_application égal à |2016-01-01|
   définition activite_judiciaire.ressortissant_l326_1 égal à vrai
@@ -254,4 +272,35 @@ champ d'application TestRouteL326_4:
   définition activite_judiciaire.appréciation_differences_importantes égal à faux
   définition activite_judiciaire.appréciation_raison_imperieuse égal à faux
   assertion non activite_judiciaire.regime_general_applicable
+  # III : activité judiciaire, non inscrit sur la liste ; l'exclusion du I joue aussi.
+  définition activite_judiciaire_non_inscrit.date_d_application égal à |2016-01-01|
+  définition activite_judiciaire_non_inscrit.ressortissant_l326_1 égal à vrai
+  définition activite_judiciaire_non_inscrit.sur_liste_nationale égal à faux
+  définition activite_judiciaire_non_inscrit.activite_rapport_ou_valeur égal à vrai
+  définition activite_judiciaire_non_inscrit.professionnel_ue_eee_etabli égal à faux
+  définition activite_judiciaire_non_inscrit.activite_reglementee_origine égal à faux
+  définition activite_judiciaire_non_inscrit.annees_10_ans_exercice égal à 0
+  définition activite_judiciaire_non_inscrit.premiere_prestation_france égal à faux
+  définition activite_judiciaire_non_inscrit.pleinement_qualifie_origine égal à faux
+  définition activite_judiciaire_non_inscrit.activite_distincte égal à faux
+  définition activite_judiciaire_non_inscrit.activite_judiciaire_ou_securite_etat égal à vrai
+  définition activite_judiciaire_non_inscrit.appréciation_differences_importantes égal à faux
+  définition activite_judiciaire_non_inscrit.appréciation_raison_imperieuse égal à faux
+  assertion non activite_judiciaire_non_inscrit.exercice_illicite_activite
+  # III : professionnel établi, activité réglementée, première prestation, mais activité judiciaire ; les II ne s'appliquent pas.
+  définition activite_judiciaire_professionnel.date_d_application égal à |2016-01-01|
+  définition activite_judiciaire_professionnel.ressortissant_l326_1 égal à faux
+  définition activite_judiciaire_professionnel.sur_liste_nationale égal à faux
+  définition activite_judiciaire_professionnel.activite_rapport_ou_valeur égal à faux
+  définition activite_judiciaire_professionnel.professionnel_ue_eee_etabli égal à vrai
+  définition activite_judiciaire_professionnel.activite_reglementee_origine égal à vrai
+  définition activite_judiciaire_professionnel.annees_10_ans_exercice égal à 0
+  définition activite_judiciaire_professionnel.premiere_prestation_france égal à vrai
+  définition activite_judiciaire_professionnel.pleinement_qualifie_origine égal à faux
+  définition activite_judiciaire_professionnel.activite_distincte égal à faux
+  définition activite_judiciaire_professionnel.activite_judiciaire_ou_securite_etat égal à vrai
+  définition activite_judiciaire_professionnel.appréciation_differences_importantes égal à faux
+  définition activite_judiciaire_professionnel.appréciation_raison_imperieuse égal à faux
+  assertion non activite_judiciaire_professionnel.qualification_presumee_ue
+  assertion non activite_judiciaire_professionnel.declaration_prealable_requise
 ```
