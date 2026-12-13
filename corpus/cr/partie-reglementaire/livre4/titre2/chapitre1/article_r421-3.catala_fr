@@ -27,7 +27,11 @@ champ d'application RouteR421_3:
   définition suspension_permis_max_ans égal à si (conducteur et emprunte_bretelle et vehicules_autoroute_circulent et non cede_passage) alors 3 sinon 0
   # Source : article R421-3 (LEGIARTI000006842314), voir le détail par alinéa ci-dessus.
   définition points_retires égal à si (conducteur et emprunte_bretelle et vehicules_autoroute_circulent et non cede_passage) alors 4 sinon 0
-  définition suspension_limitee_hors_activite égal à appreciation_limitation_suspension
+  # Article R421-3, alinéa 3 : « Tout conducteur coupable de cette infraction encourt également la peine
+  # complémentaire de suspension … cette suspension pouvant être limitée à la conduite en dehors de
+  # l'activité professionnelle. » La limitation ne porte que sur la suspension encourue, donc sur la
+  # contravention ; sans contravention, elle n'a pas lieu d'être.
+  définition suspension_limitee_hors_activite égal à contravention_quatrieme_classe et appreciation_limitation_suspension
 ```
 
 ```catala
@@ -36,6 +40,10 @@ déclaration champ d'application TestRouteR421_3:
   cas_1 champ d'application RouteR421_3
   cas_2 champ d'application RouteR421_3
   cas_3 champ d'application RouteR421_3
+  cas_4 champ d'application RouteR421_3
+  cas_5 champ d'application RouteR421_3
+  cas_6 champ d'application RouteR421_3
+  cas_7 champ d'application RouteR421_3
 
 champ d'application TestRouteR421_3:
   # Cas d'essai synthétique : article R421-3 (LEGIARTI000006842314), scénario 1, version du 2001-06-01.
@@ -67,4 +75,48 @@ champ d'application TestRouteR421_3:
   définition cas_3.appreciation_limitation_suspension égal à faux
   assertion cas_3.obligation_ceder_passage = faux
   assertion cas_3.contravention_quatrieme_classe = faux
+  # Alinéa 1 : sans conducteur, l'obligation de céder le passage n'a pas lieu d'être, malgré la bretelle.
+  définition cas_4.date_d_application égal à |2001-06-01|
+  définition cas_4.conducteur égal à faux
+  définition cas_4.emprunte_bretelle égal à vrai
+  définition cas_4.vehicules_autoroute_circulent égal à vrai
+  définition cas_4.cede_passage égal à faux
+  définition cas_4.appreciation_limitation_suspension égal à faux
+  assertion cas_4.obligation_ceder_passage = faux
+  assertion cas_4.contravention_quatrieme_classe = faux
+  assertion cas_4.suspension_permis_max_ans = 0
+  assertion cas_4.points_retires = 0
+  # Alinéa 1 : sans véhicule circulant sur l'autoroute, bretelle empruntée ne suffit pas.
+  définition cas_5.date_d_application égal à |2001-06-01|
+  définition cas_5.conducteur égal à vrai
+  définition cas_5.emprunte_bretelle égal à faux
+  définition cas_5.vehicules_autoroute_circulent égal à vrai
+  définition cas_5.cede_passage égal à faux
+  définition cas_5.appreciation_limitation_suspension égal à faux
+  assertion cas_5.obligation_ceder_passage = faux
+  assertion cas_5.contravention_quatrieme_classe = faux
+  assertion cas_5.suspension_permis_max_ans = 0
+  assertion cas_5.points_retires = 0
+  # Alinéa 4 : sans contravention (passage cédé), aucune suspension ni aucun retrait de points.
+  définition cas_6.date_d_application égal à |2001-06-01|
+  définition cas_6.conducteur égal à vrai
+  définition cas_6.emprunte_bretelle égal à vrai
+  définition cas_6.vehicules_autoroute_circulent égal à vrai
+  définition cas_6.cede_passage égal à vrai
+  définition cas_6.appreciation_limitation_suspension égal à vrai
+  assertion cas_6.contravention_quatrieme_classe = faux
+  assertion cas_6.suspension_permis_max_ans = 0
+  assertion cas_6.points_retires = 0
+  assertion cas_6.suspension_limitee_hors_activite = faux
+  # Alinéa 3 : la limitation à la conduite hors activité professionnelle ne vaut que si l'infraction existe.
+  définition cas_7.date_d_application égal à |2001-06-01|
+  définition cas_7.conducteur égal à vrai
+  définition cas_7.emprunte_bretelle égal à vrai
+  définition cas_7.vehicules_autoroute_circulent égal à vrai
+  définition cas_7.cede_passage égal à faux
+  définition cas_7.appreciation_limitation_suspension égal à vrai
+  assertion cas_7.contravention_quatrieme_classe = vrai
+  assertion cas_7.suspension_permis_max_ans = 3
+  assertion cas_7.points_retires = 4
+  assertion cas_7.suspension_limitee_hors_activite = vrai
 ```
